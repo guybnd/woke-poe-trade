@@ -61,7 +61,7 @@ fn main() {
         "c-abort" => { unsafe extern "C" { fn abort() -> !; } unsafe { abort() } }
         "fail" => std::process::exit(7),
         "helper" | "helper-panic" => { let _ = std::process::Command::new(std::env::current_exe().unwrap()).arg("--helper").args((what.trim() != "helper").then_some("panic")).status(); say("helper ended"); wait() }
-        "update" => { let u = updater(); u.begin(); while u.state()["state"] != "update-downloaded" { std::thread::sleep(Duration::from_millis(50)) } if u.rollback_state()["phase"] == "ready" { say("restarting"); leave(); guard::restart_after_quit(); } else { wait() } }
+        "update" => { let u = updater(); u.begin(); while u.state()["state"] != "update-downloaded" { std::thread::sleep(Duration::from_millis(50)) } u.action("update-and-restart"); wait() }
         "back" => {
             let u = updater();
             u.answer("rollback-start", &serde_json::Value::Null);

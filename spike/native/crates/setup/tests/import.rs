@@ -529,7 +529,11 @@ fn a_player_who_went_back_and_came_again() {
     let (from, _) = player("came-again");
     let _ = std::fs::remove_dir_all(from.0.join("Local Storage"));
     let kept = Folder::new("came-again-kept");
-    for g in ["", "-poe2"] { from.put(&format!("woke-trades{g}/L.json"), json!([{ "id": "a", "at": 1 }]).to_string()) }
+    for g in ["", "-poe2"] {
+        from.put(&format!("woke-trades{g}/L.json"), json!([{ "id": "a", "at": 1 }]).to_string());
+        from.put(&format!("woke-docs/net-worth{g}/L-gains.json"), json!([{ "at": 1 }]).to_string());
+        from.put(&format!("woke-docs/net-worth{g}/L-ledger.json"), json!({ "points": [{ "at": 1 }], "diffs": [] }).to_string());
+    }
     assert_eq!(start(&kept, Some(&from.0)), Some(true));
     catch_up::done(&kept.0);
     // Changed and seen here, then there.
@@ -542,13 +546,28 @@ fn a_player_who_went_back_and_came_again() {
     for g in ["", "-poe2"] {
         kept.put(&format!("woke-trades{g}/L.json"), json!([{ "id": "a", "at": 1 }, { "id": "b", "at": 2 }]).to_string());
         from.put(&format!("woke-trades{g}/L.json"), json!([{ "id": "a", "at": 1 }, { "id": "c", "at": 3 }]).to_string());
+        for (to, at) in [(&kept, 2), (&from, 3)] {
+            to.put(&format!("woke-docs/net-worth{g}/L-gains.json"), json!([{ "at": 1 }, { "at": at }]).to_string());
+            to.put(&format!("woke-docs/net-worth{g}/L-ledger.json"), json!({ "points": [{ "at": 1 }, { "at": at }], "diffs": [{ "at": at }] }).to_string());
+        }
     }
     let before = from.all();
-    kept.put("takeover.json", json!({ "again": true, "back": true }).to_string());
+    // The first try finds no folder, and one is cut short after today's files came: it still ends.
+    kept.put("takeover.json", json!({ "again": true, "back": true, "since": 1 }).to_string());
+    assert_eq!(start(&kept, None), Some(false));
+    assert_eq!(start(&kept, Some(&from.0)), None);
+    takeover::ask(&kept.0);
+    let mut cut = kept.json("takeover.json");
+    (cut["again"], cut["why"]) = (Value::Null, Value::Null);
+    import::run(&from.0, &kept.0).unwrap();
+    kept.put("takeover.json", cut.to_string());
     assert_eq!(start(&kept, Some(&from.0)), Some(true));
     assert_eq!(kept.json("apt-data/config.json")["league"], "There");
     for g in ["", "-poe2"] {
         assert_eq!(kept.json(&format!("woke-trades{g}/L.json")).as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap()).collect::<Vec<_>>(), ["a", "b", "c"]);
+        let all = json!([{ "at": 1 }, { "at": 2 }, { "at": 3 }]);
+        assert_eq!(kept.json(&format!("woke-docs/net-worth{g}/L-gains.json")), all);
+        assert_eq!(kept.json(&format!("woke-docs/net-worth{g}/L-ledger.json")), json!({ "points": all, "diffs": [{ "at": 2 }, { "at": 3 }] }));
     }
     // What was set here is kept aside, and it's done once.
     assert!(kept.names().iter().any(|n| n.starts_with("before-import-") && n.ends_with("apt-data/config.json")));

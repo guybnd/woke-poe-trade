@@ -100,7 +100,7 @@ Section
   DetailPrint "Installing"
   !insertmacro Starter "$PLUGINSDIR\new\woke-start.exe" '--woke-install "$PLUGINSDIR\new"$Updated' "$PLUGINSDIR\new"
   ${If} $0 != 0
-    MessageBox MB_OK|MB_ICONSTOP "${NAME} couldn't be installed.$\r$\n$\r$\n$1$\r$\nNothing that was there before has changed." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "${NAME} couldn't be installed.$\r$\n$\r$\n$1" /SD IDOK
     ; An app that started its own update has closed for it: it comes back.
     ${If} $Updated != ""
     ${AndIf} $Open == 1

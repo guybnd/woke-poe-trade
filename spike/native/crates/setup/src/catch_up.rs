@@ -67,7 +67,7 @@ pub fn once(kept: &Path, source: impl FnOnce() -> Option<PathBuf>) -> Option<Add
     let copy = kept.join(COPY);
     let _ = std::fs::remove_dir_all(&copy);
     make_dir(&copy).ok()?;
-    let mut run = Run { from: &from, kept, copy: &copy, aside: kept.join(format!("before-import-{}", now_ms())), out: Added::default() };
+    let mut run = Run { from: &from, kept, copy: &copy, aside: kept.join(format!("before-import-{}", now_ms())), apart: false, out: Added::default() };
     if lists {
         for at in SHARED.iter().chain(PER_GAME) {
             run.walk(at);
@@ -104,7 +104,7 @@ pub(crate) fn lists_of(aside: &Path, kept: &Path) -> Added {
     let copy = kept.join(COPY);
     let _ = std::fs::remove_dir_all(&copy);
     if make_dir(&copy).is_err() { return Added::default() }
-    let mut run = Run { from: aside, kept, copy: &copy, aside: aside.join("joined"), out: Added::default() };
+    let mut run = Run { from: aside, kept, copy: &copy, aside: aside.join("joined"), apart: true, out: Added::default() };
     for at in SHARED.iter().chain(PER_GAME) {
         run.walk(at);
         if PER_GAME.contains(at) { run.walk(&format!("{at}-poe2")) }
@@ -260,6 +260,8 @@ struct Run<'a> {
     kept: &'a Path,
     copy: &'a Path,
     aside: PathBuf,
+    /// The two were never used in the same hours: one stood in the place of the other.
+    apart: bool,
     out: Added,
 }
 
@@ -281,7 +283,7 @@ impl Run<'_> {
             }
         } else if kind.is_file() {
             let here = std::fs::symlink_metadata(self.kept.join(at));
-            let how = joins(at);
+            let how = joins(at, self.apart);
             let done = match here {
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => self.add(at),
                 Ok(m) if m.is_file() && how.is_some() => self.join(at, how.expect("just looked")),
@@ -363,7 +365,7 @@ impl Run<'_> {
 type Join = fn(&mut Value, &Value) -> usize;
 
 /// How two copies of a file are joined. None: ours stays as it is.
-fn joins(at: &str) -> Option<Join> {
+fn joins(at: &str, apart: bool) -> Option<Join> {
     let mut parts = at.split('/');
     let mut top = parts.next()?;
     if top == "woke-docs" {
@@ -384,6 +386,8 @@ fn joins(at: &str) -> Option<Join> {
         },
         "map-history" => |a, b| list(a, b, &["key"], "enteredAt"),
         "session-story" if name == "nights" => nights,
+        "net-worth" if apart && name.ends_with("-ledger") => |a, b| part(a, b, "points", |a, b| list(a, b, &["at"], "at")) + part(a, b, "diffs", |a, b| list(a, b, &["at"], "at")),
+        "net-worth" if apart && name.ends_with("-gains") => |a, b| list(a, b, &["at"], "at"),
         "net-worth" if name.ends_with("-ledger") => |a, b| part(a, b, "points", earlier) + part(a, b, "diffs", earlier),
         "net-worth" if name.ends_with("-gains") => earlier,
         "net-worth" if name.ends_with("-runs") => |a, b| part(a, b, "done", |a, b| list(a, b, &["id"], "")),

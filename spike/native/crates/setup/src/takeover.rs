@@ -76,17 +76,22 @@ fn was_used(kept: &Path) -> bool {
 pub fn at_start(setup: &Setup, kept: &Path, source: impl FnOnce() -> Option<PathBuf>) -> Option<(String, bool)> {
     let before = read(kept);
     let again = before["again"] == true;
-    // The player went back to today's app, and is here once more (crates/install, before.rs).
-    let back = again && before["back"] == true;
-    if again {
-        write(kept, &json!({ "why": before["why"], "partly": before["partly"] }));
+    // The player went back to today's app, and is here once more (crates/install, before.rs):
+    // written down until all of it has worked, a start cut short goes on with it.
+    let tries = before["tries"].as_u64().unwrap_or(0) + 1;
+    let since = before["since"].as_u64().filter(|_| before["back"] == true);
+    let back = before["back"] == true && (again || !before["why"].is_string() && tries <= crate::catch_up::TRIES as u64);
+    let note = |mut v: Value| { if let Some(s) = since { (v["back"], v["since"], v["tries"]) = (true.into(), s.into(), tries.into()) } v };
+    if back && !again && before["join"] == true { return joined(kept, since, &note) }
+    if again || back {
+        write(kept, &note(json!({ "why": before["why"], "partly": before["partly"] })));
     // One that failed is offered (`problem`), never repeated by itself.
     } else if before["why"].is_string() || was_used(kept) {
         return None;
     }
-    let failed = |why: &str, partly: bool| write(kept, &json!({ "why": why, "partly": partly }));
+    let failed = |why: &str, partly: bool| write(kept, &note(json!({ "why": why, "partly": partly })));
     let Some(from) = source() else {
-        if !again { return None }
+        if !again && !back { return None }
         failed("Its folder isn't there any more.", false);
         return Some(("Couldn't take over the settings of the app you had: its folder isn't there any more".into(), false));
     };
@@ -96,12 +101,12 @@ pub fn at_start(setup: &Setup, kept: &Path, source: impl FnOnce() -> Option<Path
             failed(&e, false);
             Some((format!("Couldn't take over the settings of the app you had: {e}"), false))
         }
-        Ok(b) if back && b.kept_aside.is_some() => {
-            // Today's is the newer of the two. What only this app has seen joins it again.
-            let n = crate::catch_up::lists_of(b.kept_aside.as_deref().expect("just looked"), kept);
-            let _ = std::fs::remove_file(kept.join(FILE));
+        // Today's is the newer of the two. What only this app has seen joins it again.
+        Ok(b) if back => {
+            write(kept, &note(json!({ "join": true })));
+            let said = joined(kept, since, &note);
             if !b.left.is_empty() { failed(&format!("{} files couldn't be read, {} among them", b.left.len(), b.left[0]), true) }
-            Some((format!("Took over the settings of the app you went back to, as they are now. {} files and {} entries from this one were added again.", n.files, n.entries), true))
+            said.map(|(s, _)| (s, true))
         }
         Ok(b) if b.left.is_empty() && b.looks_problem.is_none() => {
             let _ = std::fs::remove_file(kept.join(FILE));
@@ -117,4 +122,19 @@ pub fn at_start(setup: &Setup, kept: &Path, source: impl FnOnce() -> Option<Path
             Some((format!("Took over the settings of the app you had, not all of it. {why}"), true))
         }
     }
+}
+
+/// Everything this app had put aside since the player came again goes into what today's app brought.
+fn joined(kept: &Path, since: Option<u64>, note: &dyn Fn(Value) -> Value) -> Option<(String, bool)> {
+    let when = |n: &str| n.strip_prefix("before-import-")?.parse::<u64>().ok();
+    let mut asides: Vec<(u64, PathBuf)> = std::fs::read_dir(kept).into_iter().flatten().flatten().filter_map(|e| Some((when(e.file_name().to_str()?)?, e.path()))).filter(|(t, _)| Some(*t) >= since).collect();
+    asides.sort();
+    let (mut files, mut entries, mut left) = (0, 0, 0);
+    for (_, at) in asides {
+        let n = crate::catch_up::lists_of(&at, kept);
+        (files, entries, left) = (files + n.files, entries + n.entries, left + n.left.len());
+    }
+    // Held by another program: once more at the next start.
+    if left == 0 { let _ = std::fs::remove_file(kept.join(FILE)); } else { write(kept, &note(json!({ "join": true }))) }
+    Some((format!("Took over the settings of the app you went back to, as they are now. {files} files and {entries} entries from this one were added again{}.", if left > 0 { format!(", {left} files couldn't be read") } else { String::new() }), false))
 }

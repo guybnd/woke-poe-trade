@@ -34,6 +34,7 @@ pub(crate) const DONE: u32 = 2;
 pub(crate) const PANICKED: u32 = 3;
 pub(crate) const UP: u32 = 1;
 pub(crate) const ASKS: u32 = 2;
+pub(crate) const WORKS: u32 = 3;
 
 /// Memory both see. All zero to begin with; one for each run of the app.
 #[repr(C)]
@@ -152,9 +153,12 @@ fn stack() -> String {
 /// never says this is taken for one that hangs, and left.
 pub fn ready() { if let Some(s) = SHARED.get() { s.ready.store(UP, Release) } }
 /// While the app waits for an answer before it is up, that isn't hanging.
-pub fn asks<T>(f: impl FnOnce() -> T) -> T {
+pub fn asks<T>(f: impl FnOnce() -> T) -> T { while_(ASKS, f) }
+/// While it does something long before it is up: bringing over years of files from a slow disk.
+pub fn works<T>(f: impl FnOnce() -> T) -> T { while_(WORKS, f) }
+fn while_<T>(what: u32, f: impl FnOnce() -> T) -> T {
     let Some(s) = SHARED.get() else { return f() };
-    let had = s.ready.swap(ASKS, Release);
+    let had = s.ready.swap(what, Release);
     let out = f();
     s.ready.store(had, Release);
     out

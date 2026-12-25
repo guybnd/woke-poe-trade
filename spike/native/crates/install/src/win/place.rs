@@ -67,9 +67,9 @@ pub fn forget_saved(over: &Over) { let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_
 pub fn forget_folder(over: &Over) { let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(woke_home::key(&format!(r"Software\{}", over.entry)))) }; }
 pub fn unlist(who: &Identity) { let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(woke_home::key(&entry(who)))) }; }
 /// Windows runs it once at the next sign-in, should this PC go off in the middle. None: not any more.
-pub fn next_sign_in(who: &Identity, exe: Option<&Path>) {
+pub fn next_sign_in(who: &Identity, exe: Option<&Path>) -> std::result::Result<(), String> {
     let sub = r"Software\Microsoft\Windows\CurrentVersion\RunOnce";
-    match exe { Some(e) => { let _ = set(sub, &who.id, &format!("\"{}\" --woke-mend", e.display())); } None => unset(sub, &who.id) }
+    match exe { Some(e) => set(sub, &who.id, &format!("\"{}\" --woke-mend", e.display())).map_err(|e| format!("Couldn't note it for the next sign-in: {}", e.message())), None => { unset(sub, &who.id); Ok(()) } }
 }
 /// In Settings › Apps, with its way out.
 pub fn list(who: &Identity, root: &Path, v: Version, bytes: u64) -> std::result::Result<(), String> {

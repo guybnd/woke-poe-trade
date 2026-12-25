@@ -280,8 +280,12 @@ impl Skip {
 }
 /// Whoever comes to this app again brings over today's app as it is then: what was
 /// done there meanwhile is newer (crates/setup, takeover.rs).
-pub fn comes_again(kept: &Path) {
-    if kept.join("apt-data").is_dir() { let _ = write_whole(&kept.join("takeover.json"), br#"{"again":true,"back":true}"#); }
+pub fn comes_again(kept: &Path) -> Result<(), String> {
+    if !kept.join("apt-data").is_dir() { return Ok(()) }
+    let file = kept.join("takeover.json");
+    // One that hasn't ended yet goes on with this one.
+    let since = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).and_then(|v| v["since"].as_u64()).unwrap_or_else(now_ms);
+    write_whole(&file, serde_json::json!({ "again": true, "back": true, "since": since }).to_string().as_bytes())
 }
 
 /// After this app has worked for a while.

@@ -44,11 +44,17 @@ fn free(dir: &Path) -> Option<u64> { let mut n = 0u64; unsafe { GetDiskFreeSpace
 pub fn mend(who: &Identity, local: &Path) -> Result<bool, String> {
     let Some(over) = &who.over else { return Ok(false) };
     let b = Beside::of(who, local);
+    // Started with Windows, or by a click: half an app, and it holds its files.
+    if b.moving.exists() { gone(&b.root, &who.starter(), Duration::from_secs(1)); }
     let moved = before::undo(&b)?;
     let native = b.root.join("state.json").exists();
-    if native && place::has_saved(over) && place::listed_at(who).is_none_or(|l| !l.ends_with("Uninstall.exe\"")) { list_again(who, &b.root)? }
-    if !native && b.has_todays(who) { place::restore(over)? }
-    place::next_sign_in(who, None);
+    if native && place::listed_at(who).is_none_or(|l| !l.ends_with("Uninstall.exe\"")) { list_again(who, &b.root)? }
+    if !native && b.has_todays(who) {
+        place::restore(over)?;
+        // Nobody else tidies up while it is in use.
+        for d in [&b.new, &b.left] { let _ = before::clear(d); }
+    }
+    let _ = place::next_sign_in(who, None);
     Ok(moved)
 }
 fn list_again(who: &Identity, root: &Path) -> Result<(), String> {
@@ -57,15 +63,45 @@ fn list_again(who: &Identity, root: &Path) -> Result<(), String> {
     place::list(who, root, v, Manifest::at(&r.version(v))?.on_disk())
 }
 
+/// One setup, repair or way back at a time: held until all of it is done.
+pub fn turn(who: &Identity, ms: u32) -> Option<super::Turn> { super::Turn::take(&super::name(&who.id, "-moving").to_string(), ms) }
+/// Files of a move that didn't end are still where they shouldn't be.
+fn is_half(who: &Identity) -> bool { local().is_ok_and(|l| Beside::of(who, &l).moving.exists()) }
+/// For the end of what went wrong: how it is now.
+pub fn how_it_is(from: &Path) -> &'static str {
+    if Identity::at(from).is_ok_and(|w| w.over.is_some() && is_half(&w)) { HALF } else { "Nothing that was there before has changed." }
+}
+const HALF: &str = "Another program still holds some files of the version you had, so they couldn't be put back yet. Restart this PC: that puts them back by itself.";
+/// A move that failed and couldn't be undone at once: whoever holds the file may let go of it soon.
+/// Until it is undone, what is needed for that at the next sign-in stays.
+fn undone(who: &Identity, b: &Beside) -> bool {
+    let end = Instant::now() + Duration::from_secs(60);
+    while b.moving.exists() && before::undo(b).is_err() {
+        if Instant::now() >= end { return false }
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    let _ = place::next_sign_in(who, None);
+    let _ = std::fs::remove_file(&b.mend);
+    true
+}
+/// Before anything moves: should this PC go off in the middle, the next sign-in puts it right.
+fn net(who: &Identity, b: &Beside, starter: &Path) -> Result<(), String> {
+    std::fs::copy(starter, &b.mend).map_err(|e| crate::said("Couldn't write", &b.mend, e))?;
+    place::next_sign_in(who, Some(&b.mend)).inspect_err(|_| { let _ = std::fs::remove_file(&b.mend); })
+}
+/// Today's app was put somewhere else: this one only knows the usual folder.
+pub fn elsewhere(who: &Identity, over: &Over, root: &Path) -> Option<String> {
+    let at = place::text(windows::Win32::System::Registry::HKEY_CURRENT_USER, &woke_home::key(&format!("Software\\{}", over.entry)), "InstallLocation").filter(|a| !a.is_empty())?;
+    // Written down by one that is gone since.
+    (known_path(Path::new(&at)) != known_path(root) && Path::new(&at).join(who.starter()).exists()).then(|| format!("The {} you have is in {at}, and this setup only knows {}. Remove that one first: your settings stay.", who.name, root.display()))
+}
+
 /// Setup over today's app. Nothing of it is touched until this version is whole beside it,
 /// today's app has closed and this version is still given out; on any error it is as it was.
 pub fn over(from: &Path, who: &Identity, over: &Over, m: &Manifest, updated: bool) -> Result<Root, String> {
     let local = local()?;
     let b = Beside::of(who, &local);
     let v = m.version;
-    if let Some(at) = place::text(windows::Win32::System::Registry::HKEY_CURRENT_USER, &woke_home::key(&format!("Software\\{}", over.entry)), "InstallLocation") && !at.is_empty() && known_path(Path::new(&at)) != known_path(&b.root) {
-        return Err(format!("The {} you have is in {at}, and this setup only knows {}.", who.name, b.root.display()));
-    }
     if updated { before::may_come(&*crate::fetch::web()?, over, v)? }
     // All of it and as much again as today's app may write meanwhile.
     let need = m.on_disk() + m.on_disk() / 10 + (100 << 20);
@@ -81,25 +117,30 @@ pub fn over(from: &Path, who: &Identity, over: &Over, m: &Manifest, updated: boo
     // Held to the end: a click on the shortcut meanwhile opens nothing of this one.
     let Some(_closed) = stop(&who.id) else { return end(format!("{} is still running. Close it and try again.", who.name)) };
     if !gone(&b.root, &who.starter(), Duration::from_secs(if updated { 25 } else { 5 })) { return end(format!("{} is still running. Close it and try again.", who.name)) }
+    let setup = sum_of(&local.join(&over.cache).join("installer.exe"));
     // It had time to come: once more, now that nothing else is left to wait for.
     if updated && let Err(e) = before::may_come(&*crate::fetch::web()?, over, v) { return end(e) }
 
     let (files, bytes) = match before::size_of(&b.root) { Ok(s) => s, Err(e) => return end(crate::said("Couldn't read", &b.root, e)) };
     let had = place::entry_text(who, "DisplayVersion").as_deref().and_then(Version::read);
-    let r = Record { version: had, at: now_ms(), files, bytes, setup: sum_of(&local.join(&over.cache).join("installer.exe")) };
+    let r = Record { version: had, at: now_ms(), files, bytes, setup };
     let ready = before::write_record(&b.new, &r).and_then(|_| place::save(over));
     if let Err(e) = ready { return end(e) }
-    if std::fs::copy(b.new.join(who.starter()), &b.mend).is_ok() { place::next_sign_in(who, Some(&b.mend)); }
+    // Who was here before has gone on in today's app since: that is the newer of the two.
+    if let Err(e) = before::comes_again(&who.settle_data(&local).0) { return end(e) }
+    if !new.is_whole(v) { return end("The new version isn't whole".into()) }
+    // The question took a moment, and today's app may have been opened again.
+    if !gone(&b.root, &who.starter(), Duration::from_secs(2)) { return end(format!("{} is still running. Close it and try again.", who.name)) }
+    if let Err(e) = net(who, &b, &b.new.join(who.starter())) { return end(e) }
     println!("Putting it in place");
-    if let Err(e) = before::exchange(&b, &b.before, Some(&b.new)) { place::next_sign_in(who, None); let _ = std::fs::remove_file(&b.mend); return end(e) }
+    if let Err(e) = before::exchange(&b, &b.before, Some(&b.new)) { return if undone(who, &b) { place::forget_saved(over); end(e) } else { Err(e) } }
     let root = Root(b.root.clone());
     if let Err(e) = place::list(who, &root.0, v, m.on_disk()) {
         let back = before::exchange(&b, &b.left, Some(&b.before)).and_then(|_| place::restore(over));
-        place::next_sign_in(who, None);
-        let _ = before::clear(&b.left);
+        if undone(who, &b) { let _ = before::clear(&b.left); }
         return Err(match back { Ok(()) => e, Err(b) => format!("{e}\n{b}") });
     }
-    place::next_sign_in(who, None);
+    let _ = place::next_sign_in(who, None);
     let _ = std::fs::remove_file(&b.mend);
     if let Err(e) = place::shortcuts(who, &root.0, false) { println!("{e}") }
     Ok(root)
@@ -138,6 +179,8 @@ pub const BACK: &str = "--woke-back";
 pub fn go(root: &Root, who: &Identity, why: Why) -> Result<(), String> {
     let web = crate::fetch::web()?;
     before::prepare(root, who, &local()?, &*web, &Default::default(), &|_, _| {}).map_err(|e| e.to_string())?;
+    // Those of earlier times; one still in use stays.
+    for e in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("woke-back-")) { let _ = std::fs::remove_dir_all(e.path()); }
     let dir = std::env::temp_dir().join(format!("woke-back-{}-{}", std::process::id(), now_ms()));
     std::fs::create_dir(&dir).map_err(|e| crate::said("Couldn't make", &dir, e))?;
     let exe = dir.join(watch::STARTER);
@@ -164,8 +207,10 @@ pub fn back(root: &Root, why: &str) -> i32 {
         }
         Err(e) => {
             let _ = root.change(|s| (s.leave, s.trying) = (false, None));
-            let _ = std::process::Command::new(root.0.join(who.starter())).arg(watch::AFTER).current_dir(&root.0).spawn();
-            say(&who.name, &format!("Couldn't go back to the version before:\n{e}\n\nNothing has changed: this version is still here, and so is everything of the one before. Try again from Settings."), false);
+            let half = is_half(&who);
+            if !half { let _ = std::process::Command::new(root.0.join(who.starter())).arg(watch::AFTER).current_dir(&root.0).spawn(); }
+            let now = if half { "Another program still holds some files of this app, so they couldn't be put back yet. Restart this PC: that puts them back by itself." } else { "Nothing has changed: this version is still here, and so is everything of the one before. Try again from Settings." };
+            say(&who.name, &format!("Couldn't go back to the version before:\n{e}\n\n{now}"), false);
             1
         }
     }
@@ -174,40 +219,42 @@ fn swap(root: &Root, who: &Identity, over: &Over) -> Result<(Version, PathBuf), 
     let local = local()?;
     let b = Beside::of(who, &local);
     if known_path(&b.root) != known_path(&root.0) { return Err("It isn't in its usual folder".into()) }
+    let _turn = turn(who, 90_000).ok_or("A setup of it is at work")?;
     let _closed = stop(&who.id).ok_or("The app is still running")?;
     if !gone(&b.root, &who.starter(), Duration::from_secs(5)) { return Err("The app is still running".into()) }
     let way = before::way(root, who, &b).ok_or("The version before isn't on this PC any more")?;
     let v = over.goes_to(before::record(root).unwrap_or_default().version);
-    let kept = who.settle_data(&local).0;
     // First of all: were this cut off, it would skip updates it has no need to, and nothing more.
     let skip = Skip::write(&app_data().ok_or("Windows didn't say where your app folder is")?, over)?;
     let own = std::env::current_exe().map_err(|e| e.to_string())?;
-    if std::fs::copy(&own, &b.mend).is_ok() { place::next_sign_in(who, Some(&b.mend)); }
+    if let Err(e) = net(who, &b, &own) { skip.take_back(); return Err(e) }
     let done = match &way {
         Way::Folder => before::exchange(&b, &b.left, Some(&b.before)).and_then(|_| place::restore(over)).or_else(|e| if b.root.join("state.json").exists() { Err(e) } else {
             // Its files are back, Windows' list isn't: that is no reason to undo it.
             println!("{e}"); Ok(())
         }),
-        Way::Setup(at) => by_setup(at, who, over, &b),
+        Way::Setup(at) => by_setup(at, own.parent().ok_or("It isn't in its usual folder")?, who, over, &b),
     };
-    place::next_sign_in(who, None);
-    let _ = std::fs::remove_file(&b.mend);
-    if let Err(e) = done { skip.take_back(); return Err(e) }
-    before::comes_again(&kept);
+    let ended = undone(who, &b);
+    if let Err(e) = done { if ended { skip.take_back() } return Err(e) }
     for d in [&b.left, &b.before] { let _ = before::clear(d); }
     Ok((v, b.root.join(who.starter())))
 }
-fn by_setup(at: &Path, who: &Identity, over: &Over, b: &Beside) -> Result<(), String> {
+/// `dir`: this copy's own. Today's setup ends every program below a path that begins with the
+/// app's folder, itself too: `<folder>-left` is one.
+fn by_setup(at: &Path, dir: &Path, who: &Identity, over: &Over, b: &Beside) -> Result<(), String> {
+    let exe = dir.join(at.file_name().unwrap_or_default());
+    std::fs::copy(at, &exe).map_err(|e| crate::said("Couldn't copy", at, e))?;
     let links: Vec<PathBuf> = place::links(who).into_iter().filter(|l| !l.exists()).collect();
     before::exchange(b, &b.left, None)?;
     // With no entry it finds nothing to remove first.
     place::unlist(who);
-    let exe = b.left.join(at.file_name().unwrap_or_default());
     let end = std::process::Command::new(&exe).args(["--updated", "/S"]).current_dir(std::env::temp_dir()).status().map_err(|e| crate::said("Couldn't start", &exe, e));
+    let _ = std::fs::remove_file(&exe);
     let good = end.and_then(|s| if s.success() && b.has_todays(who) { Ok(()) } else { Err(format!("Its setup stopped with {}", s.code().unwrap_or(-1))) });
     if let Err(e) = good.and_then(|_| before::settled(b)) {
         let _ = gone(&b.root, &who.starter(), Duration::from_secs(1));
-        before::undo(b).map_err(|u| format!("{e}\n{u}"))?;
+        if !undone(who, b) { return Err(e) }
         list_again(who, &b.root)?;
         return Err(e);
     }
@@ -217,8 +264,9 @@ fn by_setup(at: &Path, who: &Identity, over: &Over, b: &Beside) -> Result<(), St
     Ok(())
 }
 /// Its own setup was started by hand and asks this app to make room: it is the player's way back too.
-pub fn makes_room(who: &Identity, local: &Path) {
-    if let (Some(over), Some(data)) = (&who.over, app_data()) { let _ = Skip::write(&data, over); before::comes_again(&who.settle_data(local).0); }
+pub fn makes_room(who: &Identity) -> Result<(), String> {
+    if let (Some(over), Some(data)) = (&who.over, app_data()) { Skip::write(&data, over)?; }
+    Ok(())
 }
 /// Nothing of the one before stays either, but its data.
 pub fn forget(who: &Identity, local: &Path, all: bool) {
@@ -226,7 +274,7 @@ pub fn forget(who: &Identity, local: &Path, all: bool) {
     let b = Beside::of(who, local);
     for d in [&b.before, &b.new, &b.left] { let _ = before::clear(d); }
     let _ = std::fs::remove_file(&b.mend);
-    place::next_sign_in(who, None);
+    let _ = place::next_sign_in(who, None);
     place::forget_saved(over);
     if all { let _ = before::clear(&local.join(&over.cache)); place::forget_folder(over); }
 }

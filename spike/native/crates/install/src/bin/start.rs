@@ -17,7 +17,7 @@ fn main() {
     // Also in a file that setup and the uninstaller read, in the folder they unpacked.
     let told = |r: Result<(), String>| {
         if let (Err(e), Some(at)) = (&r, args.get(1)) {
-            let _ = std::fs::write(std::path::Path::new(at).join("said.txt"), format!("{}\r\n", e.replace('\n', "\r\n")).encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>());
+            let _ = std::fs::write(std::path::Path::new(at).join("said.txt"), format!("{}\r\n\r\n{}", e.replace('\n', "\r\n"), win::before::how_it_is(std::path::Path::new(at))).encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>());
         }
         end(r)
     };
@@ -39,7 +39,21 @@ fn mend(local: &std::path::Path) -> Result<(), String> {
     let own = std::env::current_exe().map_err(|e| e.to_string())?;
     let folder = own.file_stem().and_then(|s| s.to_str()?.strip_suffix("-mend")).ok_or("Not where it belongs")?.to_string();
     let who = ["", "-new", "-left"].iter().find_map(|end| Identity::at(&local.join("Programs").join(format!("{folder}{end}"))).ok()).ok_or("Nothing to put back")?;
-    win::before::mend(&who, local).map(|moved| println!("{}", if moved { "Put back" } else { "Nothing was moved" }))
+    // Windows has forgotten it already: noted again until it has worked.
+    let _ = win::place::next_sign_in(&who, Some(&own));
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(180);
+    loop {
+        let done = win::before::turn(&who, 5000).ok_or_else(|| "A setup of it is at work".to_string()).and_then(|_turn| win::before::mend(&who, local));
+        match done {
+            Ok(moved) => { println!("{}", if moved { "Put back" } else { "Nothing was moved" }); return Ok(()) }
+            Err(e) if std::time::Instant::now() >= end => {
+                win::say(&who.name, &format!("Its files were being moved when this PC went off, and they couldn't be put back:\n{e}\n\nIt is tried again when you sign in to Windows the next time. Your settings and saved files are untouched."), false);
+                return Err(e)
+            }
+            // At a sign-in everything is busy.
+            Err(_) => std::thread::sleep(std::time::Duration::from_secs(3)),
+        }
+    }
 }
 #[cfg(not(windows))]
 fn main() { eprintln!("Only on Windows") }

@@ -3,7 +3,7 @@
 //! doesn't start.
 use super::before::{self as back, Why};
 use super::{Handle, event, mutex, name, say, signal, system};
-use crate::guard::{APP_ID, ASKED, ASKS, DONE, GUARD, KEPT, MAGIC, PANICKED, QUITS, REOPENED, ROOT, Shared, Slot, UP, VERSION};
+use crate::guard::{APP_ID, ASKED, ASKS, DONE, GUARD, KEPT, MAGIC, PANICKED, QUITS, REOPENED, ROOT, Shared, Slot, UP, VERSION, WORKS};
 use crate::identity::Identity;
 use crate::layout::Root;
 use crate::pack::Manifest;
@@ -24,6 +24,8 @@ use windows::core::{HSTRING, PCWSTR};
 
 /// A new version that ran this long starts on this PC.
 const RUNS: Duration = Duration::from_secs(60);
+/// Bringing over what a player had may take this long.
+const LONG: Duration = Duration::from_secs(1800);
 /// A new version that isn't up by then: the player is asked whether to wait for it.
 /// After the second it is left without an answer, when there is something to go back to.
 const SLOW: (Duration, Duration) = (Duration::from_secs(90), Duration::from_secs(300));
@@ -214,14 +216,17 @@ fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle,
     loop {
         let bell = guard.as_ref().map(|g| g.bell.0).unwrap_or(process);
         let all = [process, bell, quit.0];
-        let ms = match leaving { Some(t) => QUITS.saturating_sub(t.elapsed()).as_millis() as u32, None if !well => 500, None => INFINITE };
+        let ms = match leaving { Some(t) => QUITS.saturating_sub(t.elapsed()).as_millis() as u32, None if !well || answer.load(Acquire) == 1 => 500, None => INFINITE };
         // Once asked to go, the lasting signal is left out.
         let got = unsafe { WaitForMultipleObjects(if leaving.is_some() { &all[..2] } else { &all }, false, ms) };
+        // It came up while the question was open, and the player wants to go back all the same: it quits first.
+        if leaving.is_none() && answer.load(Acquire) == 2 && ready() == UP { let _ = unsafe { SetEvent(quit.0) }; leaving = Some(Instant::now()); continue }
         match got {
-            WAIT_TIMEOUT if leaving.is_some() => { let _ = child.kill(); let _ = child.wait(); return End::Quit }
+            WAIT_TIMEOUT if leaving.is_some() => { let _ = child.kill(); let _ = child.wait(); if answer.load(Acquire) == 2 { break } return End::Quit }
+            WAIT_TIMEOUT if well => {}
             // Neither up nor gone: it may hang.
             WAIT_TIMEOUT if is_new && ready() != UP => {
-                if ready() == ASKS { since = Instant::now(); continue }
+                if ready() == ASKS || ready() == WORKS && started.0.elapsed() < LONG { since = Instant::now(); continue }
                 if answer.load(Acquire) == 0 && since.elapsed() >= ask && let Some(b) = before {
                     answer.store(1, Release);
                     let (to, title) = (answer.clone(), who.name.clone());
@@ -262,6 +267,12 @@ fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle,
             e if e.0 == WAIT_OBJECT_0.0 + 2 => leaving = Some(Instant::now()),
             _ => break,
         }
+    }
+    if answer.swap(3, Release) == 2 {
+        let _ = child.wait();
+        let _ = unsafe { ResetEvent(quit.0) };
+        let _ = root.change(|s| s.leave = true);
+        return End::Restart;
     }
     let code = child.wait().ok().and_then(|s| s.code()).unwrap_or(0) as u32;
     let shared = guard.as_ref().map(|g| g.shared);

@@ -104,7 +104,7 @@ pub(crate) fn signal(name: &HSTRING) -> bool {
     unsafe { OpenEventW(EVENT_MODIFY_STATE, false, name).ok().map(Handle).is_some_and(|e| SetEvent(e.0).is_ok()) }
 }
 /// One at a time, over all programs of this Windows user.
-pub(crate) struct Turn(Handle);
+pub struct Turn(Handle);
 impl Turn { pub fn take(name: &str, ms: u32) -> Option<Turn> { mutex(&HSTRING::from(name)).filter(|m| m.wait(ms)).map(Turn) } }
 impl Drop for Turn { fn drop(&mut self) { let _ = unsafe { ReleaseMutex(self.0.0) }; } }
 

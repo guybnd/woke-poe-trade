@@ -15,9 +15,15 @@ pub fn install(from: &Path, updated: bool) -> Result<Root, String> {
     let root = Root(who.root(&local));
     let m = Manifest::at(from)?;
     let v = m.version;
+    // Today's app, opened again while its update waits for it to close, starts the setup once more.
+    let _turn = before::turn(&who, 90_000).ok_or("Another setup of it is at work. Try again in a moment.")?;
     if let Some(over) = &who.over {
         before::mend(&who, &local)?;
+        // That other one has done it.
+        if updated && root.0.join("state.json").exists() && root.state().current == Some(v) && root.is_whole(v) { return Ok(root) }
+        if let Some(e) = before::elsewhere(&who, over, &root.0) { return Err(e) }
         if crate::before::Beside::of(&who, &local).has_todays(&who) { return before::over(from, &who, over, &m, updated) }
+        if updated && !root.0.join("state.json").exists() { crate::before::may_come(&*crate::fetch::web()?, over, v)? }
     }
     std::fs::create_dir_all(&root.0).map_err(|e| crate::said("Couldn't make", &root.0, e))?;
     let first = !root.0.join("state.json").exists();
@@ -54,7 +60,8 @@ pub fn install(from: &Path, updated: bool) -> Result<Root, String> {
     root.change(|s| {
         // The player chose this one, also when it is older or one they went back from.
         s.ready = (s.current != Some(v)).then_some(Ready { version: v, back: false });
-        (s.skip, s.trying) = (None, None);
+        // One that hasn't got going yet is still watched for that.
+        (s.skip, s.trying) = (None, s.trying.filter(|t| t.version == v).map(|_| Trying { version: v, starts: 0 }));
     })?;
     root.choose()?;
     // Setup itself says it's done, and a version put in by hand has nothing to be measured against.
@@ -74,12 +81,15 @@ pub fn remove(from: &Path, room: bool) -> Result<(), String> {
     let who = Identity::at(from)?;
     let local = super::local()?;
     let root = &Root(who.root(&local));
+    let _turn = before::turn(&who, 90_000).ok_or("A setup of it is at work. Try again in a moment.")?;
     let _closed = stop(&who.id).ok_or_else(|| format!("{} is still running. Close it and try again.", who.name))?;
+    // First: without it the app that comes in would fetch this one again.
+    if room { before::makes_room(&who)? }
     // One that only waits for Microsoft's installer holds the file, and nothing else.
     end_own(&root.0.join(who.starter()));
     root.clear()?;
     let _ = std::fs::remove_file(root.0.join("starter.json"));
-    if room { before::makes_room(&who, &local); place::unlist(&who) } else { place::leave(&who, &root.0) }
+    if room { place::unlist(&who) } else { place::leave(&who, &root.0) }
     before::forget(&who, &local, !room);
     Ok(())
 }

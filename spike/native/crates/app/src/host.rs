@@ -291,7 +291,7 @@ impl Host {
         });
         crate::performance::watch();
         if bring_over {
-            today(&setup, &tell);
+            woke_install::guard::works(|| today(&setup, &tell));
             for said in woke_setup::poe_re::once(&paths::kept(), woke_setup::windows::source) { let _ = tell.unbounded_send(Word::Log(said)); }
         }
         if let Some(script) = woke_setup::poe_re::script(&paths::kept()) { woke_pages::sites::start_with(script) }
