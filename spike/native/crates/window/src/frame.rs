@@ -85,6 +85,7 @@ impl Frame {
     }
     /// Where it is drawn now, and where its open menu is.
     pub fn place(&self, cx: &App) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) { (self.drawn.get(), self.popups.read(cx).place()) }
+    pub(crate) fn close_menu(&self, cx: &mut Context<Self>) { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
     pub fn is_small(&self) -> bool { self.kept.small.is_some() }
 
     // ---- told by others ----
@@ -341,7 +342,7 @@ impl Frame {
         let n = self.note.as_ref()?;
         let undo = n.undo.is_some().then(|| ghost("note-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(|f, _, w, cx| { f.undo_note(w, cx); })));
         Some(div().absolute().bottom(px(20.)).left(px(INSET)).right(px(INSET)).flex().justify_center().child(
-            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().child(div().min_w_0().child(n.text.clone())).children(undo)))
+            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().relative().child(crate::site::over()).child(div().min_w_0().child(n.text.clone())).children(undo)))
     }
 }
 /// In a bar too narrow for all of it the title stays readable: the key goes first, then the age.
@@ -393,13 +394,13 @@ impl Render for Frame {
         }).bg(PANEL_SOLID).text_color(FG).num(MD)
             .on_mouse_down(MouseButton::Right, cx.listener(|f, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); if !typing(w) { f.menu(e.position, cx) } }));
         let inside = if small { inside.child(title).child(self.popups.clone()) } else {
-            inside.border_1().border_color(c(0))
+            inside.border_1().border_color(c(0)).child(crate::site::inside(Some(cx.entity_id())))
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().size_full())
                 .child(div().flex().flex_col().flex_1().min_h_0().mt(px(BAR)).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(ca(0x0a0806, 0.55)).child(self.body.view()))
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())
                 .child(title)
-                .children(self.next_time.as_ref().map(|n| div().absolute().top(px(BAR + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child("Next time:").child(keys(&n.0)).child(n.1)))
-                .children(self.note_drawn(cx)).child(self.popups.clone())
+                .children(self.next_time.as_ref().map(|n| div().absolute().top(px(BAR + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child(crate::site::over()).child("Next time:").child(keys(&n.0)).child(n.1)))
+                .children(self.note_drawn(cx)).child(crate::site::inside(None)).child(self.popups.clone())
         };
         let (cell, me) = (self.drawn.clone(), cx.entity().downgrade());
         let measure = canvas(move |b, w, cx| if cell.replace(b) != b {

@@ -89,7 +89,7 @@ pub struct World {
     asks: Vec<(Id, Ask)>,
 }
 /// What a tool asks of its icon.
-enum Ask { Line { key: String, text: String, ms: Option<f64> }, NoLine(Option<String>), Hold }
+enum Ask { Line { key: String, text: String, ms: Option<f64> }, NoLine(Option<String>), Hold, Note { text: String, undo: Option<(String, String)> } }
 impl World {
     pub fn say(&mut self, e: PlayEvent) { self.out.push(e) }
     /// A line in the shelf for a few seconds.
@@ -102,6 +102,10 @@ impl World {
     pub fn hold(&mut self, id: Id) { self.asks.push((id, Ask::Hold)) }
     /// That window is about to open.
     pub fn opens(&self, window: i64) -> bool { self.out.iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)) }
+    /// A few words by its icon for `notes::STAYS`, in place of the one there. `undo`: with that button, which comes to `act` under this name.
+    pub fn note(&mut self, id: Id, text: &str, undo: Option<(&str, &str)>) { self.asks.push((id, Ask::Note { text: text.into(), undo: undo.map(|(act, arg)| (act.into(), arg.into())) })) }
+    /// A tool's window, by its kind: for `Look::wm_id`.
+    pub fn window(&self, kind: &str) -> Option<i64> { self.settings.borrow().widget(kind)["wmId"].as_i64() }
     pub fn poe2(&self) -> bool { self.facts.poe2 }
     pub fn change(&mut self, f: impl FnOnce(&mut Settings)) {
         f(&mut self.settings.borrow_mut());
@@ -368,6 +372,7 @@ impl Core {
                 Ask::Line { key, text, ms } => self.peek(id, &key, &text, ms),
                 Ask::NoLine(key) => if let Some(l) = self.lines.get_mut(id) { l.list.retain(|m| key.as_ref().is_some_and(|k| *k != m.key)) },
                 Ask::Hold => self.hold(id),
+                Ask::Note { text, undo } => self.tool_note(id, text, undo.map(|(act, arg)| Back::Tool(id, act, arg))),
             }
         }
     }

@@ -48,7 +48,7 @@ fn main() {
         kit.read_unid_rules();
         let client = Client::with(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, Box::new(Saved(fixtures.clone())), Box::new(woke_net::client::SystemClock::default()));
         let prices = Prices::new(&client, kept.clone(), folder, || {});
-        prices.set_league(Some(league), game == Game::Poe2);
+        prices.play(&woke_settings::played::Played::new(if game == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 }, league));
         while prices.book().is_empty() { std::thread::sleep(Duration::from_millis(10)) }
         let sources = Sources { history: History::new(&client, &kept), unid: Arc::new(UnidPrices::new(&client, kept.clone(), || {})), chances: None, league_start: None, leagues: Arc::new([league.into()]) };
         let items = names.iter().map(|n| (n.to_string(), std::fs::read_to_string(fixtures.join(dir).join(format!("{n}.txt"))).unwrap())).collect();

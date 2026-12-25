@@ -71,25 +71,7 @@ impl SavedList {
     }
     /// The picture the player gave a folder.
     pub fn folder_art(&self, name: &str, data: &GameData) -> Option<String> {
-        let key = self.folders.iter().find(|f| f.0 == name)?.1.as_deref()?;
-        let (kind, art) = key.split_once(':')?;
-        let item = |name: &str| data.items_by_ref(Namespace::Item, name)?.first().map(|i| i.icon.clone()).filter(|i| !i.is_empty() && i != "%NOT_FOUND%");
-        if kind != "mechanic" { return item(art) }
-        Some(match art {
-            "map" => "/images/maps/normal.png".into(),
-            "essence" => "/images/essence.png".into(),
-            "delve" => "/images/delve.png".into(),
-            "stash" => "/images/stash.png".into(),
-            "expedition" => return item("Exotic Coinage"),
-            "delirium" => return item("Simulacrum Splinter"),
-            "blight" => return item("Clear Oil"),
-            "harvest" => return item("Wild Crystallised Lifeforce"),
-            "legion" => return item("Timeless Karui Splinter"),
-            "breach" => return item("Breach Ring"),
-            "heist" => return item("Rogue's Marker"),
-            "sanctum" => return item("Forbidden Tome"),
-            _ => return None,
-        })
+        icon_art(self.folders.iter().find(|f| f.0 == name)?.1.as_deref()?, data)
     }
     /// The folder a search goes to with none typed: one that has none keeps none.
     pub fn blank_folder(&self, url: &str, replace: Option<i64>) -> &'static str {
@@ -118,12 +100,43 @@ impl SavedList {
     }
 }
 
+/// A folder's picture by its key: "item:Chaos Orb", "mechanic:delve".
+pub fn icon_art(key: &str, data: &GameData) -> Option<String> {
+    let (kind, art) = key.split_once(':')?;
+    let item = |name: &str| data.items_by_ref(Namespace::Item, name)?.first().map(|i| i.icon.clone()).filter(|i| !i.is_empty() && i != "%NOT_FOUND%");
+    if kind != "mechanic" { return item(art) }
+    Some(match art {
+        "map" => "/images/maps/normal.png".into(),
+        "essence" => "/images/essence.png".into(),
+        "delve" => "/images/delve.png".into(),
+        "stash" => "/images/stash.png".into(),
+        "expedition" => return item("Exotic Coinage"),
+        "delirium" => return item("Simulacrum Splinter"),
+        "blight" => return item("Clear Oil"),
+        "harvest" => return item("Wild Crystallised Lifeforce"),
+        "legion" => return item("Timeless Karui Splinter"),
+        "breach" => return item("Breach Ring"),
+        "heist" => return item("Rogue's Marker"),
+        "sanctum" => return item("Forbidden Tome"),
+        _ => return None,
+    })
+}
+
+/// A tool put on the overlay but not seen yet (`Settings::place`) gets what a new one
+/// starts with. Today's window would do it as it opens, and empty the list with that.
+pub fn set_up(widget: &mut Value) {
+    if !widget["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == "uninitialized")) { return }
+    (widget["wmFlags"], widget["wmTitle"]) = (json!(["invisible-on-blur"]), "Trade searches".into());
+    for (key, new) in [("anchor", json!({ "pos": "tl", "x": 10, "y": 12 })), ("enableHotkeys", true.into()), ("entries", json!([]))] { if widget[key].is_null() { widget[key] = new } }
+}
+
 /// Saves it in the window's settings. False when nothing changed.
 pub fn save(widget: &mut Value, poe2: bool, ask: &ToSave) -> bool {
     let name = ask.name.trim();
     if name.is_empty() || !is_link(&ask.url) { return false }
     if poe2 && widget.is_object() && !widget["poe2"]["entries"].is_array() { widget["poe2"] = json!({ "entries": [] }) }
     let Some(seen) = SavedList::read(widget, poe2) else { return false };
+    set_up(widget);
     let list = if poe2 { &mut widget["poe2"] } else { widget };
     if !list["entries"].is_array() { list["entries"] = json!([]) }
     let folder = match ask.folder.trim() { "" => seen.blank_folder(&ask.url, ask.replace), f => f }.to_owned();
@@ -268,6 +281,15 @@ mod tests {
         assert_eq!((w["entries"].as_array().unwrap().len(), &w["poe2"]["entries"][0]["id"], &w["poe2"]["lastFolder"]), (1, &json!(1), &json!("Mine")));
         assert_eq!(SavedList::read(&Value::Null, false), None);
         assert!(!save(&mut Value::Null, true, &ask("Two", "Mine", B, None)));
+    }
+    #[test]
+    fn a_window_not_seen_yet_keeps_what_is_saved() {
+        for poe2 in [false, true] {
+            let mut w = json!({ "wmId": 4, "wmWants": "hide", "wmFlags": ["uninitialized"], "wmTitle": "", "liveAlert": true });
+            assert!(save(&mut w, poe2, &ask("One", "Mine", A, None)));
+            assert_eq!((&w["wmFlags"], &w["wmWants"], &w["enableHotkeys"], &w["liveAlert"], list(&w, poe2)["entries"].as_array().unwrap().len()), (&json!(["invisible-on-blur"]), &json!("hide"), &json!(true), &json!(true), 1));
+            assert_eq!(w["entries"].as_array().unwrap().len(), usize::from(!poe2));
+        }
     }
     #[test]
     fn a_saved_link_is_renamed_and_keeps_its_place() {

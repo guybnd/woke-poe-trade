@@ -152,11 +152,15 @@ impl Setup {
         self.on_settings.lock().unwrap().push(Arc::new(f));
     }
 
-    /// New settings from a page (`CLIENT->MAIN::save-config`), whole: they replace what is
-    /// there. Never waits for the disk. `quiet`: the pages aren't told.
-    /// Something that holds a copy for longer saves with `save_since`.
-    pub fn save(&self, contents: &str, temporary: bool, quiet: bool) {
-        let one = self.changing.lock().unwrap();
+    /// One change at a time. One that broke halfway saved nothing: the next goes on from what is there.
+    fn one(&self) -> std::sync::MutexGuard<'_, ()> { self.changing.lock().unwrap_or_else(|e| e.into_inner()) }
+
+    /// These settings instead of what is there: an import, a restored backup, a page that said
+    /// it couldn't bring its own up to date. Never waits for the disk. `quiet`: the pages
+    /// aren't told. Whoever holds a copy changes things with `held::Copied` or `save_since`, and
+    /// whoever holds none with `edit`: this would take back what others changed.
+    pub fn replace(&self, contents: &str, temporary: bool, quiet: bool) {
+        let one = self.one();
         self.store.save(contents, temporary);
         drop(one);
         self.saved_now(contents, quiet);
@@ -165,7 +169,7 @@ impl Setup {
     /// change: `f` gets them as they are now and says what they become. One at a time with
     /// every other, so none is lost. No page is told, `on_settings` is.
     pub fn save_with(&self, f: impl FnOnce(&Arc<Value>) -> Value) -> Arc<Value> {
-        let one = self.changing.lock().unwrap();
+        let one = self.one();
         let now = Arc::new(f(&self.settings()));
         self.store.save_value(now.clone());
         drop(one);
@@ -183,10 +187,10 @@ impl Setup {
     /// Whole settings, an import and a restored backup all come through here.
     pub fn save_from(&self, contents: &str, temporary: bool, quiet: bool, keys: Keys) -> Option<Arc<Value>> {
         if let Some(v) = files::parse(contents).and_then(|v| self.allowed(&v, keys)) {
-            self.save(&v.to_string(), temporary, quiet);
+            self.replace(&v.to_string(), temporary, quiet);
             return Some(Arc::new(v));
         }
-        self.save(contents, temporary, quiet);
+        self.replace(contents, temporary, quiet);
         None
     }
     /// What such a page may save instead. None: all of it.
@@ -207,16 +211,24 @@ impl Setup {
         }
     }
 
-    /// A native window's change to the settings as they are now.
-    pub fn change(&self, f: impl FnOnce(&mut Value)) {
-        // One at a time, so that neither of two changes at once is lost.
-        let one = self.changing.lock().unwrap();
-        let mut v = (*self.settings()).clone();
+    /// A change to the settings as they are now, by something that holds no copy: "this is now
+    /// that". One at a time with every other. False: it changed nothing, so nothing is saved
+    /// and nobody hears. No page is told, `on_settings` is.
+    pub fn edit(&self, f: impl FnOnce(&mut Value)) -> bool {
+        let one = self.one();
+        let had = self.settings();
+        let mut v = (*had).clone();
         f(&mut v);
-        let contents = v.to_string();
-        self.store.save(&contents, false);
+        if v == *had { return false }
+        let now = Arc::new(v);
+        self.store.save_value(now.clone());
         drop(one);
-        self.saved_now(&contents, false);
+        tell(&self.on_settings, &now);
+        true
+    }
+    /// The same, and the pages are told.
+    pub fn change(&self, f: impl FnOnce(&mut Value)) {
+        if self.edit(f) { self.events.send("MAIN->CLIENT::config-changed", json!({ "contents": self.settings().to_string() })) }
     }
 
     /// Why the settings aren't simply the file's, for the page's banner:
@@ -467,7 +479,7 @@ impl Setup {
         match name {
             "CLIENT->MAIN::save-config" => {
                 if let Some(contents) = payload["contents"].as_str() {
-                    self.save(contents, payload["isTemporary"] == true, payload["quiet"] == true);
+                    self.replace(contents, payload["isTemporary"] == true, payload["quiet"] == true);
                 }
             }
             "CLIENT->MAIN::config-flushed" => {

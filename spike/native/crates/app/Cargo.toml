@@ -12,6 +12,8 @@ woke-settings = { path = "../settings" }
 woke-dock = { path = "../dock" }
 woke-window = { path = "../window" }
 woke-feature = { path = "../feature" }
+woke-trades = { path = "../trades" }
+woke-searches = { path = "../searches" }
 woke-price = { path = "../price" }
 woke-choices = { path = "../choices" }
 woke-desktop = { path = "../desktop" }

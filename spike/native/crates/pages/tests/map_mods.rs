@@ -9,12 +9,10 @@ mod map_mods;
 use held::Held;
 use map_mods::{Kept, keep};
 use serde_json::{Value, json};
-use std::time::{Duration, Instant};
 use woke_price::maps::settings::{MapMods, Rating};
 use woke_price::maps::{poe2, shared, valdo};
 use woke_settings::{Game, Settings};
 
-const LONG: Duration = Duration::from_secs(60);
 const GAMES: [Game; 2] = [Game::Poe1, Game::Poe2];
 
 fn rate(m: &mut MapMods, game: Game, what: &str, to: Rating) {
@@ -47,7 +45,6 @@ fn used(game: Game) -> Settings {
 fn both_windows_open_and_the_same_rating() {
     for game in GAMES {
         let mut s = used(game);
-        let mut at = Instant::now();
         let mut held = Held::new(s.value.clone());
         held.loads(&s.value);
         held.up();
@@ -55,24 +52,22 @@ fn both_windows_open_and_the_same_rating() {
         // The page first: the price check has it.
         let mut page = s.value.clone();
         on_page(&mut page, game)["Same"] = json!("deadly");
-        s.value = held.saved(&s.value, page.clone(), at).0;
+        s.value = held.saved(&s.value, page.clone(), 0).0;
         assert_eq!(rated(&s, game, "Same"), Some(Rating::Deadly));
 
         // Then the price check: the page is told.
-        at += LONG;
         assert!(matches!(check(&mut s, game, "Same", Rating::Good), Kept::Yes));
-        assert_eq!(held.pass(&s.value, at), Some(s.value.to_string()));
-        held.taken();
+        assert_eq!(held.pass(&s.value).map(|t| t.contents), Some(s.value.to_string()));
+        held.taken(1);
         page = s.value.clone();
         assert_eq!(on_page(&mut page, game)["Same"], "good");
 
         // Both before either hears of the other: the other mods are all kept, and the price check's click counts for the same one.
-        at += LONG;
         on_page(&mut page, game)["Page"] = json!("warn");
         on_page(&mut page, game)["Same"] = json!("warn");
         check(&mut s, game, "Check", Rating::Deadly);
         check(&mut s, game, "Same", Rating::Deadly);
-        s.value = held.saved(&s.value, page, at).0;
+        s.value = held.saved(&s.value, page, 1).0;
         assert_eq!(["First", "Page", "Check", "Same"].map(|m| rated(&s, game, m)), [Some(Rating::Warn), Some(Rating::Warn), Some(Rating::Deadly), Some(Rating::Deadly)]);
     }
 }
@@ -87,7 +82,7 @@ fn a_rating_taken_off_in_one_window_stays_off() {
         let mut page = s.value.clone();
         on_page(&mut page, game)["Page"] = json!("good");
         check(&mut s, game, "First", Rating::Ok);
-        s.value = held.saved(&s.value, page, Instant::now()).0;
+        s.value = held.saved(&s.value, page, 0).0;
         assert_eq!((rated(&s, game, "First"), rated(&s, game, "Page")), (None, Some(Rating::Good)));
     }
 }

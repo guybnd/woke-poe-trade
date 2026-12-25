@@ -121,7 +121,7 @@ impl Overlay {
         self.price_dock(cx);
         // The last check, for the key with nothing under the mouse: by the new data too.
         if let Some(Checked { view: View::Check(p), right, at, .. }) = self.last.take() && let Some(books) = self.books.clone() {
-            let made = match &self.item { Some(i) => books.check_in(i.clone(), &self.league, Some(p.read(cx).currency())), None => books.check(&self.text, &self.league) };
+            let made = match &self.item { Some(i) => books.check_in(i.clone(), &self.played.league, Some(p.read(cx).currency())), None => books.check(&self.text, &self.played.league) };
             self.last = self.make(made, Ask::No, true, right, at, cx);
         }
         // Read again; the saved file gets the new items now.

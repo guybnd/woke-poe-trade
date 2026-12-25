@@ -372,6 +372,35 @@ fn added_in_settings_it_is_listed_there() {
     assert_eq!((&w["wmFlags"], &w["wmTitle"]), (&json!(["invisible-on-blur", "menu::skip"]), &json!("Campaign")));
 }
 
+/// An entry of a version from before boss times, the bin and pins were kept.
+#[test]
+fn entries_of_an_older_version() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let lines = evening(game, 5);
+        let app = fake(game, &lines);
+        let run = json!({ "id": 5, "charName": "Mia", "className": "Witch", "level": 40, "startedAt": 5, "act": 3, "zone": "", "elapsedMs": 60_000, "runningSince": null, "finished": true, "endedAt": 65_000, "splits": [{ "act": 1, "totalMs": 30_000, "level": 12 }] });
+        let part = json!({ "lastLogAt": lines[0].1 - 2000, "run": null, "history": [run] });
+        app.change(&mut |s| {
+            s["widgets"][0] = json!({ "wmId": 18, "wmType": GUIDE, "wmTitle": "Campaign", "wmWants": "show", "wmFlags": ["invisible-on-blur"], "charName": "", "step": 3, "poe2": { "step": 3 } });
+            let mut old = part.clone();
+            (old["wmId"], old["wmType"], old["poe2"]) = (19.into(), TIMER.into(), part.clone());
+            s["widgets"][1] = old;
+        });
+        let d = Desk::new(&app, game);
+        let s = d.until("both", |s| s.guide.is_some() && s.timer.is_some());
+        let t = s.timer.as_ref().unwrap();
+        assert!(t.bosses, "{game:?}: on unless turned off");
+        assert_eq!((t.st.history.len(), t.st.history[0].char_name.as_str(), t.st.history[0].splits[0].total_ms), (1, "Mia", 30_000));
+        assert_eq!(s.guide.as_ref().unwrap().progress.unwrap().0, 3);
+        // One that comes in later, from another PC, is read the same way.
+        app.change(&mut |s| { let w = &mut s["widgets"][1]; let p = if game == Game::Poe2 { &mut w["poe2"] } else { w }; p["history"].as_array_mut().unwrap().push(run.clone()); p["history"][1]["id"] = 6.into(); });
+        d.told(game);
+        d.until("two", |s| s.timer.as_ref().is_some_and(|t| t.st.history.len() == 2 && t.bosses));
+        d.end();
+        assert_eq!(store(&app, game).history.len(), 2);
+    }
+}
+
 /// Everything heard as it's written, with one of the two switched off for a third of it.
 #[test]
 fn one_switched_off_and_on_misses_nothing() {

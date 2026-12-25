@@ -35,7 +35,6 @@ const OFFERING: &str = "/images/app-icons/offering-to-the-goddess.png";
 /// Of the reset's countdown.
 const HALF_MINUTE: f64 = 30_000.;
 
-fn window(w: &World, kind: &str) -> Option<i64> { w.settings.borrow().widget(kind)["wmId"].as_i64() }
 /// The game's own: for a moment after the other was started the feature still has that one's.
 fn mine(h: &Handle<Levelling>, poe2: bool) -> Option<Arc<Shown>> { h.state().filter(|s| (s.game == Game::Poe2) == poe2) }
 fn seen(c: &Card, w: &World) -> bool { c.shows && !w.away.contains(GUIDE_ICON) }
@@ -413,7 +412,7 @@ impl Tool for TimerIcon {
         let Some(t) = s.as_ref().and_then(|s| s.timer.as_ref()) else { return Look::of(w.facts, TIMER_ICON, "Run timer", false) };
         let past = Numbers::of(&t.st, t.rules, w.now as i64).delta;
         let pause = if going(t).is_some() { Choice::new("Pause run", "fas fa-pause", "pause") } else { Choice::new("Resume run", "fas fa-play", "pause") };
-        Look { badge: past.map(delta), tone: ahead(past), wm_id: window(w, TIMER), card_width: 272., menu: vec![pause, Choice::new("End run", "fas fa-flag-checkered", "end")], ..Look::of(w.facts, TIMER_ICON, "Run timer", true) }
+        Look { badge: past.map(delta), tone: ahead(past), wm_id: w.window(TIMER), card_width: 272., menu: vec![pause, Choice::new("End run", "fas fa-flag-checkered", "end")], ..Look::of(w.facts, TIMER_ICON, "Run timer", true) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let s = mine(&self.of, w.poe2());
@@ -457,7 +456,7 @@ impl Tool for LabIcon {
     fn look(&self, w: &World) -> Look {
         let Some(s) = self.of.state().filter(|s| s.shows()) else { return Look::of(w.facts, LAB_ICON, "Labyrinth", false) };
         let menu = s.room.map(|_| vec![Choice::new("Open today's layout", "fas fa-map", "show"), Choice::new("Open poelab in your browser", "fas fa-external-link-alt", "room-page")]).unwrap_or_default();
-        Look { badge: s.lab().map(|l| l.name()[..1].into()), wm_id: window(w, LAB), card_width: 720., menu, ..Look::of(w.facts, LAB_ICON, "Labyrinth", true) }
+        Look { badge: s.lab().map(|l| l.name()[..1].into()), wm_id: w.window(LAB), card_width: 720., menu, ..Look::of(w.facts, LAB_ICON, "Labyrinth", true) }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.of.state() else { return div().into_any_element() };
@@ -493,7 +492,7 @@ impl Tool for LabIcon {
     fn opened(&mut self, on: bool, w: &mut World) { self.open = on; self.beat(w) }
     fn held(&mut self, by: Option<Held>, w: &mut World) {
         self.beat(w);
-        if by.is_none() { self.of.act(labs::Do::LetGo { opens: window(w, LAB).is_some_and(|id| w.opens(id)) }) }
+        if by.is_none() { self.of.act(labs::Do::LetGo { opens: w.window(LAB).is_some_and(|id| w.opens(id)) }) }
     }
     fn changed(&mut self, w: &mut World) {
         let Some(s) = self.of.state() else { return };

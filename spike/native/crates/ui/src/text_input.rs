@@ -149,6 +149,8 @@ impl Field {
         self.align = TextAlign::Center;
         self
     }
+    /// What it says while it's empty.
+    pub fn set_placeholder(&mut self, words: impl Into<SharedString>) { self.placeholder = words.into() }
     pub fn text(&self) -> &str {
         &self.text
     }

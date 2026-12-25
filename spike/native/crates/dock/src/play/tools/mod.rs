@@ -16,4 +16,4 @@ pub fn all(game: Game) -> Vec<Box<dyn Tool>> {
 }
 
 /// A tool's own window, by its kind.
-fn window(w: &World, kind: &str) -> Option<i64> { w.settings.borrow().widget(kind)["wmId"].as_i64() }
+fn window(w: &World, kind: &str) -> Option<i64> { w.window(kind) }
