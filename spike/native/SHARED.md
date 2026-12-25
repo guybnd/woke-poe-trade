@@ -168,7 +168,8 @@ blocks and picture, with the mouse on them: `--example controls -- out/assets <f
 `item::names(div().id(..), Named::new(name).kind(type).variant(v), &at.popups, || vec![..the row's own lines..])`
 gives a row the game tooltip and the item's right-click menu; `item::art` is its
 picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
-("UniqueArmour"), for where a list knows it. `item::is(Is::Unique, name)` and
+("UniqueArmour"), for where a list knows it, and
+`.note(text)` puts your row's own lines under the tooltip's. `item::is(Is::Unique, name)` and
 `item::bases(unique)` answer what a name is. What a menu did ("Watching X", with
 Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
 a name is plain and its menu has the row's own lines only.

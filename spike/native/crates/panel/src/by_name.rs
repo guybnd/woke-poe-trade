@@ -77,13 +77,13 @@ pub(crate) fn priced_tip(data: &Arc<GameData>, name: impl Into<String>, shop: Op
         wrap(view, poe2, cx)
     }
 }
-/// The same where a list says what it is, in poe.ninja's word ("UniqueArmour"), and which version.
-pub(crate) fn kind_tip(data: &Arc<GameData>, name: &str, kind: Option<&str>, variant: Option<&str>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    let (data, name, variant) = (data.clone(), name.to_owned(), variant.map(String::from));
+/// The same where a list says what it is, in poe.ninja's word ("UniqueArmour"), and which version. `note`: its own lines under the rest.
+pub(crate) fn kind_tip(data: &Arc<GameData>, name: &str, kind: Option<&str>, variant: Option<&str>, note: Option<&str>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let (data, name, variant, note) = (data.clone(), name.to_owned(), variant.map(String::from), note.map(String::from));
     let is = kind.map(woke_net::prices::book::namespace_for_type);
     move |_, cx| {
-        let (data, name, variant, poe2) = (data.clone(), name.clone(), variant.clone(), data.is_poe2());
-        let view = cx.new(|cx| NameTip::of(data, name, is, variant, cx)).into();
+        let (data, name, variant, note, poe2) = (data.clone(), name.clone(), variant.clone(), note.clone(), data.is_poe2());
+        let view = cx.new(|cx| NameTip { note, ..NameTip::of(data, name, is, variant, cx) }).into();
         wrap(view, poe2, cx)
     }
 }
@@ -119,6 +119,8 @@ struct NameTip {
     facts: Vec<Vec<name_facts::Line>>,
     /// Its price, as of when it opened.
     price: Option<named::Priced>,
+    /// Of the row it's on.
+    note: Option<String>,
     /// The item tooltip, once a unique's mods or a gem's text are read.
     whole: Option<AnyView>,
 }
@@ -163,7 +165,7 @@ impl NameTip {
             cx.spawn(async move |this, cx| { let facts = read.await; let _ = this.update(cx, |this, cx| { this.facts = facts; cx.notify() }); }).detach();
         }
         let shop = shop.or_else(|| cx.try_global::<Ties>().and_then(Shop::now));
-        NameTip { data, name, info, shop, version, facts: vec![], price, whole: None }
+        NameTip { data, name, info, shop, version, facts: vec![], price, note: None, whole: None }
     }
     fn unique(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
         let info = self.info.as_ref().filter(|i| i.namespace == Namespace::Unique)?;
@@ -206,11 +208,13 @@ impl NameTip {
         out.retain(|g| !g.is_empty());
         out
     }
+    fn noted(&self) -> Vec<Div> { self.note.iter().flat_map(|n| n.lines()).map(|l| lit(l.into(), div().max_w_full().text_color(DIM)).child(l.to_string())).collect() }
 }
 impl Render for NameTip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.whole.is_none() { self.whole = self.unique(window, cx).or_else(|| self.gem(window, cx)) }
-        if let Some(view) = &self.whole { return div().flex().flex_col().items_start().child(view.clone()).children(self.price.as_ref().map(|p| tip_frame().p(px(0.)).mt(px(2.)).child(p.draw()))) }
+        let note = self.noted();
+        if let Some(view) = &self.whole { return div().flex().flex_col().items_start().child(view.clone()).when(!note.is_empty(), |d| d.child(tip_frame().mt(px(2.)).flex().flex_col().children(note))).children(self.price.as_ref().map(|p| tip_frame().p(px(0.)).mt(px(2.)).child(p.draw()))) }
         let ink = match self.info.as_ref().map(|i| (i.namespace, i.trade_tag.is_some())) {
             Some((Namespace::Unique, _)) => UNIQUE,
             Some((Namespace::Gem, _)) => GEM,
@@ -224,6 +228,7 @@ impl Render for NameTip {
             .children(self.words().into_iter().map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center().children(g)))
             .children(self.facts.iter().map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center()
                 .children(g.iter().map(|l| lit(l.iter().map(|p| p.0.as_str()).collect(), div().w_full().flex().flex_wrap().justify_center()).children(l.iter().map(|(t, ink)| div().max_w_full().text_color(*ink).child(whole(t))))))))
+            .when(!note.is_empty(), |d| d.child(div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center().children(note)))
             .children(self.price.as_ref().map(|p| div().w_full().mt(px(6.)).child(p.draw())))
     }
 }
