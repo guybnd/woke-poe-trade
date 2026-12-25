@@ -7332,6 +7332,7 @@ dependencies = [
  "woke-background",
  "woke-base",
  "woke-boss-runs",
+ "woke-campaign",
  "woke-capture",
  "woke-choices",
  "woke-core",

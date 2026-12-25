@@ -451,7 +451,7 @@ impl Play {
         let words = |t: Option<Tone>| match t { Some(Tone::Up) => UP, Some(Tone::Down) => DOWN, Some(Tone::Dim) => DIM, _ => FG };
         let active = self.core.active;
         let body = div().id(SharedString::from(id)).group(SharedString::from(id)).relative().flex().items_center().h(px(SLOT)).cursor_default()
-            .when(beside, |d| d.gap(px(9.)).pr(px(10.)).bg(ca(0x18110a, 0.55)).shadow(edge(false)).opacity(if hot { 1. } else { 0.85 }).hover(|s| s.opacity(1.)))
+            .when(beside, |d| d.gap(px(9.)).pr(px(10. + if l.badge.is_some() { (gpui::text_scale() - 1.).max(0.) * 60. } else { 0. })).bg(ca(0x18110a, 0.55)).shadow(edge(false)).opacity(if hot { 1. } else { 0.85 }).hover(|s| s.opacity(1.)))
             .occlude()
             .child(self.area(Spot::Icon(id), true, move |b| { icons.borrow_mut().insert(id, b); }))
             .child(slot)

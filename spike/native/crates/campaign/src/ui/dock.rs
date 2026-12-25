@@ -225,7 +225,7 @@ impl Drawn<'_> {
     fn steps(&self) -> Div {
         let (c, ink) = (self.c, self.ink);
         if c.steps.is_empty() { return div().text_color(DIM).child("Route finished.").children(word(|| "Route finished.")) }
-        let mark = |inner: AnyElement| div().relative().flex_none().w(ink.px(10.)).h(ink.px(18.2)).flex().items_center().justify_center().child(inner);
+        let mark = |inner: AnyElement| div().relative().flex_none().w(ink.px(10.)).h(tall(18.2 * ink.z)).flex().items_center().justify_center().child(inner);
         let dot = |of: Div| of.size(ink.px(7.)).into_any_element();
         let head = ink.row(6.).mt(ink.px(4.)).label(ink.px(13.)).text_color(DIM).child(div().flex_1().min_w_0().truncate().children(c.head.clone())).children(c.progress.map(|(done, all)| div().flex_none().num(ink.px(11.5)).child(format!("{done} of {all}"))));
         let bar = c.progress.map(|(done, all)| div().h(ink.px(4.)).mb(ink.px(3.)).rounded(px(2.)).overflow_hidden().bg(LINE).child(div().h_full().w(relative(done as f32 / all.max(1) as f32)).bg(ACCENT)));
@@ -248,7 +248,7 @@ impl Drawn<'_> {
             let d = div().relative().flex().flex_col().child(line).children(subs);
             if now { d.mx(ink.px(-12.)).px(ink.px(12.)).py(ink.px(3.)).bg(ACCENT_SOFT).shadow(vec![shadow(2. * ink.z, 0., 0., 0., ACCENT, true)]) } else { d.text_color(DIM) }
         });
-        let rail = ink.col(3.).relative().child(div().absolute().left(ink.px(4.5)).top(ink.px(8.)).bottom(ink.px(8.)).w(px(1.)).bg(LINE)).children(behind).children(ahead);
+        let rail = ink.col(3.).relative().child(div().absolute().left(ink.px(4.5)).top(tall(8. * ink.z)).bottom(tall(8. * ink.z)).w(px(1.)).bg(LINE)).children(behind).children(ahead);
         ink.steps(ink.col(3.).child(head).children(bar).child(rail))
     }
     fn viscera(&self, v: &Viscera) -> Div {
@@ -270,7 +270,8 @@ impl Drawn<'_> {
         let why = "Timed before town and AFK time were kept, so this still has some of them in";
         let count = t.st.history.len();
         let runs = self.quiet("runs", "runs", "history").tooltip(tip("Past runs")).child(ink.sign("fa-list", 11.)).child("Runs").children((count > 0).then(|| div().num(ink.px(11.5)).text_color(FAINT).child(count.to_string())));
-        let line = self.under(ink.row(6.)).whitespace_nowrap();
+        // Bigger text takes a second line.
+        let line = self.under(ink.row(6.)).flex_wrap().whitespace_nowrap();
         let Some(run) = &t.st.run else {
             let line = if count == 0 { line.child(self.name("No run yet")).child(div().min_w_0().truncate().text_color(FAINT).child(format!("Starts in {}", t.rules.first_zone().replacen("the ", "The ", 1)))) } else {
                 let best = n.best.map(|(id, ms)| {
@@ -287,7 +288,7 @@ impl Drawn<'_> {
         let delta = n.delta.map(|d| ink.chip().num(ink.px(11.5)).text_color(tone(Some(d))).children(rough("run-rough", n.rough(), why)).child(delta(d)));
         line.child(open).child(div().flex_1()).children(delta)
             .children(paused.then(|| ink.chip().text_color(WARN).id("paused").child(ink.sign("fa-pause", 9.)).tooltip(tip("Paused"))))
-            .child(self.quiet("splits", "runs", "splits").tooltip(tip("Splits: each act against your best run")).child(ink.sign("fa-stopwatch", 11.)).child("Splits")).child(runs)
+            .child(ink.row(6.).flex_none().child(self.quiet("splits", "runs", "splits").tooltip(tip("Splits: each act against your best run")).child(ink.sign("fa-stopwatch", 11.)).child("Splits")).child(runs))
     }
 
     fn gem(&self, id: impl Into<ElementId>, name: &str, shown: &str) -> gpui::Stateful<Div> {
@@ -339,7 +340,7 @@ impl Drawn<'_> {
             let title = match &p.set { Some(s) => format!("Your links · {s}"), None => "Your links".into() };
             d = d.child(self.name(title)).children(p.links.iter().take(if self.all { 2 } else { 1 }).enumerate().map(|(i, l)| {
                 let gems = l.gems.iter().enumerate().flat_map(|(j, g)| [(j > 0).then(|| div().flex_none().text_color(GEM).child("·").into_any_element()), Some(self.gem(("link", i * 100 + j), g, &bare(g)).flex_none().into_any_element())]).flatten();
-                row().items_start().child(div().h(ink.px(20.)).flex().items_center().child(self.sockets(i, &l.colours))).child(div().flex().flex_1().min_w_0().flex_wrap().gap_x(ink.px(4.)).children(gems))
+                row().items_start().child(div().h(tall(20. * ink.z)).flex().items_center().child(self.sockets(i, &l.colours))).child(div().flex().flex_1().min_w_0().flex_wrap().gap_x(ink.px(4.)).children(gems))
             }));
         }
         d
@@ -362,7 +363,7 @@ impl Drawn<'_> {
         let keys = [&c.back_key, &c.on_key].into_iter().flatten().map(|k| ink.keys(k)).collect::<Vec<_>>();
         let does = |act: Act, words: &'static str| ink.row(4.).child(act.sign()).child(words);
         let known = !keys.is_empty();
-        let line = ink.row(10.).text_size(ink.px(11.)).text_color(FAINT).whitespace_nowrap().child(does(Act::Wheel, "Step"))
+        let line = ink.row(10.).flex_wrap().text_size(ink.px(11.)).text_color(FAINT).whitespace_nowrap().child(does(Act::Wheel, "Step"))
             .children(known.then(|| ink.row(4.).children(keys).child("Step"))).child(does(Act::Click, "Unpin")).child(div().flex_1())
             .children((!known).then(|| ink.does(ink.keys("Set keys"), "set-keys", "settings", "").hover(|s| s.text_color(FG)).tooltip(tip("Set step keys in Settings"))));
         ink.col(3.).child(self.under(ink.row(4.)).child(arrow("back", "fa-chevron-left", "Step back", "-1")).child(arrow("on", "fa-chevron-right", "Step done", "1")).child(div().flex_1()).children(other)).child(line)

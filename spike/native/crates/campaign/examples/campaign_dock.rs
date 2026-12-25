@@ -88,9 +88,14 @@ impl Eye {
         let mut found = vec![];
         for _ in 0..3 { self.raw(|w, cx| { w.refresh(); let _ = places::taken(); w.draw(cx).clear(cx); }); }
         let [areas, words] = places::taken();
-        found.extend(areas.iter().chain(&words).filter(|a| a.0 == name).map(|(_, b)| Bounds::new(point(px(b[0] as f32), px(b[1] as f32)), size(px(b[2] as f32), px(b[3] as f32)))));
+        // They're told in the screen's own pixels.
+        let mut scale = 1.;
+        self.raw(|w, _| scale = w.scale_factor());
+        found.extend(areas.iter().chain(&words).filter(|a| a.0 == name).map(|(_, b)| Bounds::new(point(px(b[0] as f32 / scale), px(b[1] as f32 / scale)), size(px(b[2] as f32 / scale), px(b[3] as f32 / scale)))));
         found.pop().unwrap_or_else(|| panic!("no \"{name}\""))
     }
+    /// Bigger text can leave a button below the card's fold.
+    fn has(&mut self, name: &str) -> bool { self.raw(|w, cx| { let _ = places::taken(); w.draw(cx).clear(cx); }); places::taken()[0].iter().any(|a| a.0 == name) }
     fn click(&mut self, name: &str) {
         let position = self.at(name).center();
         self.raw(|w, cx| {
@@ -133,11 +138,10 @@ fn guide(eye: &mut Eye, tag: &str, game: Game, which: i64, f: impl Fn(&Card) -> 
     eye.shot(&format!("{tag}-held"));
     let at = || s.runs.state().unwrap().guide.as_ref().unwrap().progress.unwrap().0;
     let was = at();
-    eye.click("on");
-    assert_eq!(at(), was + 1, "its button moves the step");
+    if eye.has("on") { eye.click("on"); assert_eq!(at(), was + 1, "its button moves the step") } else { eye.play(&s, |c| c.act("campaign", "wheel", "1")) }
     eye.play(&s, |c| c.act("campaign", "wheel", "-1"));
     assert_eq!(at(), was, "the wheel moves it back");
-    if let Some(b) = c.plan.as_ref().and_then(|p| p.buys.first().cloned()) {
+    if let Some(b) = c.plan.as_ref().and_then(|p| p.buys.first().cloned()).filter(|_| eye.has("bought-0")) {
         eye.click("bought-0");
         assert!(s.runs.state().unwrap().guide.as_ref().unwrap().got.contains(&b.name), "a gem that was bought");
         eye.shot(&format!("{tag}-bought"));

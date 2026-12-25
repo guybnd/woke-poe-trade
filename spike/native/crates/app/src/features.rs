@@ -9,17 +9,32 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
+use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIcon, LabIcon, TimerIcon}, lab::LabWindow, timer::TimerWindow}};
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_settings::Game;
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
-fn all(_to: &Features) {}
+fn all(to: &Features) {
+    to.add(Levelling::default);
+    to.add(Labs::default);
+}
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
-pub fn windows(_of: &Features, _to: &mut Windows) {}
+pub fn windows(of: &Features, to: &mut Windows) {
+    if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
+}
+/// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
+pub const NO_WINDOW: [&str; 1] = [GUIDE];
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
-pub fn icons(_of: &Features, _to: &mut Play, _cx: &mut gpui::Context<Play>) {}
+pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
+    if let Some(h) = of.get::<Levelling>() {
+        to.add(&h, |h, _| Some(Box::new(GuideIcon::new(h))), cx);
+        to.add(&h, |h, _| Some(Box::new(TimerIcon::new(h))), cx);
+    }
+    if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx) }
+}
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
