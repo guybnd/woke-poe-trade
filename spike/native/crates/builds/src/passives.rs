@@ -5,7 +5,7 @@ use crate::clusters::Clusters;
 use indexmap::IndexMap;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use woke_pob::parse::Tree;
 
@@ -88,6 +88,8 @@ pub struct Class { pub name: String, pub start: u64, #[serde(default)] overrides
 
 pub struct Passives {
     pub poe2: bool,
+    /// The app's data folder: its pictures are there too.
+    pub root: PathBuf,
     pub nodes: Nodes,
     /// The game's jewel sockets in its own order: a read's jewel is a place in it.
     pub jewel_slots: Vec<u64>,
@@ -129,7 +131,8 @@ impl Passives {
         let path = data_root.join(file(poe2));
         let bytes = std::fs::read(&path).map_err(|e| format!("The passive tree didn't load ({}: {e})", path.display()))?;
         let bad = |e: serde_json::Error| format!("The passive tree didn't load ({}: {e})", path.display());
-        if poe2 { Ok(Passives::of2(serde_json::from_slice(&bytes).map_err(bad)?)) } else { Passives::of1(serde_json::from_slice(&bytes).map_err(bad)?).map_err(bad) }
+        let all = if poe2 { Passives::of2(serde_json::from_slice(&bytes).map_err(bad)?) } else { Passives::of1(serde_json::from_slice(&bytes).map_err(bad)?).map_err(bad)? };
+        Ok(Passives { root: data_root.into(), ..all })
     }
     fn of1(f: File1) -> Result<Passives, serde_json::Error> {
         let mut nodes = Nodes::with_capacity(f.nodes.len());
@@ -141,7 +144,7 @@ impl Passives {
             let (id, x, y, kind, name, stats, out, icon, group, radius, angle): Row = serde_json::from_value(row)?;
             nodes.insert(id, Arc::new(Node { id, x, y, kind, name, stats, out, icon, group, radius, angle, asc, placed: false, option: false, reads: vec![], raw: None }));
         }
-        Ok(Passives { poe2: false, nodes, jewel_slots: f.jewel_slots, art: Art { groups: f.groups, sprites: f.sprites }, masteries: f.mastery_effects, clusters: f.clusters, version: String::new(), classes: vec![], links: vec![] })
+        Ok(Passives { poe2: false, root: PathBuf::new(), nodes, jewel_slots: f.jewel_slots, art: Art { groups: f.groups, sprites: f.sprites }, masteries: f.mastery_effects, clusters: f.clusters, version: String::new(), classes: vec![], links: vec![] })
     }
     fn of2(f: File2) -> Passives {
         let of: HashMap<u64, &Node2> = f.nodes.iter().map(|n| (n.id, n)).collect();
@@ -175,7 +178,7 @@ impl Passives {
             out: next.remove(&n.id).unwrap_or_default(), asc: n.asc.clone(), placed: false, option: n.choice_of.is_some(), reads: reads.remove(&n.id).unwrap_or_default(),
             raw: Some(Raw { kind: n.kind, name: n.name.clone(), plus: n.any_attribute, hide_links: n.hide_links }),
         }))).collect();
-        Passives { poe2: true, nodes, jewel_slots: f.jewel_slots, art: Art::default(), masteries: HashMap::new(), clusters: None, version: f.version, classes: f.classes, links }
+        Passives { poe2: true, root: PathBuf::new(), nodes, jewel_slots: f.jewel_slots, art: Art::default(), masteries: HashMap::new(), clusters: None, version: f.version, classes: f.classes, links }
     }
 
     /// A mastery says what the effect picked for it gives.

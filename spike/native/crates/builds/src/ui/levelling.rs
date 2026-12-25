@@ -7,7 +7,7 @@ use super::whole::ink;
 use crate::feature::{Do, Shown};
 use crate::open::{GemList, Open};
 use crate::passives::{Kind, Node};
-use gpui::{AnyElement, App, Context, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, RenderImage, SharedString, Window, div, prelude::*, px};
 use serde_json::json;
 use std::sync::Arc;
 use woke_pob::gems::{Gems, ways_to};
@@ -69,7 +69,7 @@ impl BuildsWindow {
         let other = |t: &str| (t != stage).then(|| div().ml_auto().flex_none().num(SM).text_color(FAINT).child(t.to_string()));
         if let Some((title, d)) = &n.tree {
             let to = title.clone();
-            let mut row = line().child(label("Tree").placed("next-tree").cursor_pointer().reach().hover(|s| s.text_color(FG)).tooltip(tip(format!("Show {title} on the tree"))).on_click(cx.listener(move |this, _, _, cx| this.open_tree(&to, false, cx))));
+            let mut row = line().child(label("Tree").placed("next-tree").cursor_pointer().reach().hover(|s| s.text_color(FG)).tooltip(tip(format!("Show {title} on the tree"))).on_click(cx.listener(move |this, _, w, cx| this.open_tree(&to, false, w, cx))));
             if let Some(d) = d {
                 row = row.child(div().flex().flex_none().num(MD).child(div().text_color(UP).child(format!("+{}", d.added)))
                     .children((d.added_asc > 0).then(|| div().text_color(DIM).child(format!(" · {} asc", d.added_asc)))).children((d.removed > 0).then(|| div().text_color(DOWN).child(format!(" · −{}", d.removed)))));
@@ -79,10 +79,11 @@ impl BuildsWindow {
                 let shown = if self.all_nodes { names.len() } else { FIRST.min(names.len()) };
                 for (i, n) in names[..shown].iter().enumerate() {
                     let (to, name) = (title.clone(), SharedString::from(n.name.clone()));
-                    row = row.child(div().placed(("node", i)).flex().items_center().gap(px(5.)).min_w_0().cursor_pointer().child(self.passive(s, n, 20.))
+                    row = row.child(div().placed(("node", i)).flex().items_center().gap(px(5.)).min_w_0().cursor_pointer().child(self.passive(n, 20.))
                         .child(div().min_w_0().truncate().when(matches!(n.kind, Kind::Key | Kind::Asc), |d| d.text_color(ACCENT)).children(word(|| name.clone())).child(name))
-                        .tooltip(passive::tip(s.poe2, node_tip(n, format!("New at {title}")))).on_click(cx.listener(move |this, _, _, cx| this.open_tree(&to, false, cx))));
+                        .tooltip(passive::tip(s.poe2, node_tip(n, format!("New at {title}")))).on_click(cx.listener(move |this, _, w, cx| this.open_tree(&to, false, w, cx))));
                 }
+                self.ask_icons(s, &names, cx);
                 let more = names.len() - shown;
                 row = row.children((more > 0).then(|| div().placed("more-nodes").flex_none().num(SM).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child(format!("+{more}")).on_click(cx.listener(|this, _, _, cx| { this.all_nodes = true; cx.notify() }))));
             }
@@ -186,8 +187,20 @@ impl BuildsWindow {
         out.into_any_element()
     }
     /// A passive's own picture, in the frame of its kind.
-    pub(super) fn passive(&self, _s: &Shown, n: &Node, size: f32) -> AnyElement {
+    fn passive(&self, n: &Node, size: f32) -> AnyElement {
         let edge = match n.kind { Kind::Notable | Kind::Jewel => 0xb49a5e, Kind::Key => 0xd8b867, Kind::Asc | Kind::AscStart => 0xc9a45a, _ => 0x4a3d29 };
-        div().flex_none().size(px(size)).rounded_full().overflow_hidden().bg(PANEL_2).border_1().border_color(gpui::rgb(edge)).into_any_element()
+        div().flex_none().size(px(size)).rounded_full().overflow_hidden().bg(PANEL_2).border_1().border_color(gpui::rgb(edge))
+            .children(self.icons.get(&n.id).cloned().flatten().map(|i| gpui::img(i).size_full())).into_any_element()
+    }
+    /// Their pictures are cut from the tree's own, on another thread.
+    fn ask_icons(&mut self, s: &Shown, nodes: &[Arc<Node>], cx: &mut Context<Self>) {
+        let new: Vec<_> = nodes.iter().filter(|n| !self.icons.contains_key(&n.id)).cloned().collect();
+        let Some(p) = s.passives.clone().filter(|_| !new.is_empty()) else { return };
+        self.icons.extend(new.iter().map(|n| (n.id, None)));
+        let made = cx.background_executor().spawn(async move { crate::paint::icons(&p, &new, woke_ui::art::fetched) });
+        cx.spawn(async move |this, cx| {
+            let made = made.await;
+            let _ = this.update(cx, |this, cx| { this.icons.extend(made.into_iter().map(|(id, i)| (id, Some(Arc::new(RenderImage::new(vec![image::Frame::new(i)])))))); cx.notify() });
+        }).detach();
     }
 }

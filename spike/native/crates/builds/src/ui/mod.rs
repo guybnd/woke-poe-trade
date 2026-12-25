@@ -8,11 +8,12 @@ mod gear;
 mod gems;
 mod levelling;
 mod other;
+mod tree;
 mod whole;
 
 use crate::feature::{Build, Builds, Do, KIND, Shown};
 use futures::StreamExt;
-use gpui::{AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle, Task, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, RenderImage, ScrollHandle, Task, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -38,6 +39,8 @@ pub(super) const PAD: f32 = 12.;
 const NOTE: Duration = Duration::from_millis(5200);
 /// A size of its own, so the list keeps its width when the build is there too.
 const DETAIL: f32 = 480.;
+/// The tree beside it, before the player gives it another size.
+const TREE: f32 = 960.;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Tab { Levelling, Gear, Filter, Notes, Trades, Character }
@@ -78,6 +81,12 @@ pub struct BuildsWindow {
     /// What was last asked to be worked out.
     wants: (bool, bool, bool),
     known: HashMap<usize, (Arc<Item>, Arc<whole::Known>)>,
+    /// Passives' own pictures; none while they're made.
+    icons: HashMap<u64, Option<Arc<RenderImage>>>,
+    /// The tree of the build that's looked at, and that build.
+    tree: Option<(String, Entity<tree::TreeView>)>,
+    /// Show the weapon sets once a build is read.
+    sets_next: bool,
 }
 impl EventEmitter<Say> for BuildsWindow {}
 impl Focusable for BuildsWindow { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
@@ -94,7 +103,7 @@ impl BuildsWindow {
         let (told, imported, renamed) = feature.state().map_or((0, 0, 0), |s| (s.note.as_ref().map_or(0, |n| n.n), s.imported.0, s.rename.map_or(0, |r| r.0)));
         BuildsWindow {
             at, feature, searches, focus: cx.focus_handle(), saved, filter, link, pasted: None, importing: false, selected: None, scroll: ScrollHandle::new(), sort: Spot::default(), more: Spot::default(),
-            seen: false, fresh: true, told, imported, renamed, tab: Tab::Levelling, gems: None, detail: ScrollHandle::new(), all_nodes: false, typed: None, regex: None, wants: Default::default(), known: HashMap::new(),
+            seen: false, fresh: true, told, imported, renamed, tab: Tab::Levelling, gems: None, detail: ScrollHandle::new(), all_nodes: false, typed: None, regex: None, wants: Default::default(), known: HashMap::new(), icons: HashMap::new(), tree: None, sets_next: false,
         }
     }
     /// What there is to show, unless you have just gone to the other game.
@@ -141,7 +150,7 @@ impl BuildsWindow {
     /// Tells the feature what is on screen, so nothing is worked out for a tab that's shut.
     fn want(&mut self) {
         let open = self.seen && self.state().is_some_and(|s| s.open().is_some());
-        let now = (open && self.tab == Tab::Gear, open && self.tab == Tab::Character, false);
+        let now = (open && self.tab == Tab::Gear, open && self.tab == Tab::Character, open && self.tree.is_some());
         if now != self.wants { self.wants = now; self.feature.act(Do::Want { costs: now.0, character: now.1, tree: now.2 }) }
     }
 }
@@ -272,10 +281,16 @@ impl Body for BuildsWindow {
         let look = s.picked.as_ref()?.1.clone();
         let size = w.viewport_size();
         let zoom = woke_ui::look::now().panel_zoom(size.height.into());
+        // It was another build's.
+        if self.tree.as_ref().is_some_and(|t| t.0 != b.e.rel_path) { self.tree = None }
+        if self.sets_next && let Some(o) = s.open() { self.sets_next = false; self.show_sets(o.clone(), w, cx) }
         let view = self.detail(&s, &b, &look, w, cx);
-        Some(Beside { width: DETAIL * zoom / f32::from(size.width), tall: 0.7, view })
+        let width = |points: f32| points * zoom / f32::from(size.width);
+        let Some((_, tree)) = &self.tree else { return Some(Beside { width: width(DETAIL), tall: 0.7, view }) };
+        let view = div().flex().size_full().min_h_0().child(div().flex().flex_col().flex_none().w(px(DETAIL)).h_full().min_h_0().child(view)).child(div().flex().flex_1().min_w_0().h_full().border_l_1().border_color(LINE_STRONG).child(tree.clone()));
+        Some(Beside { width: width(DETAIL + TREE), tall: 0.85, view: view.into_any_element() })
     }
-    fn room(&self) -> Room { Room::Detail }
+    fn room(&self) -> Room { if self.tree.is_some() { Room::Wide } else { Room::Detail } }
     fn go(&mut self, to: &Value, w: &mut Window, cx: &mut Context<Self>) {
         // Picked in the Ctrl + Space search: its folder unfolded, its build beside.
         if let Some(rel) = to["saved"].as_str() {
@@ -286,6 +301,7 @@ impl Body for BuildsWindow {
         }
         match to["spot"].as_str() {
             Some("import") => self.import_box(true, w, cx),
+            Some("weapon-sets") => self.sets_next = true,
             Some("uncut-gems" | "gem-view") => { self.tab = Tab::Levelling; self.gems = Some(true) }
             _ => {}
         }
@@ -301,11 +317,30 @@ impl Body for BuildsWindow {
     fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.saved.back_out(cx) || self.regex.take().is_some() { cx.notify(); return true }
         if self.importing { self.import_box(false, w, cx); return true }
+        if self.tree.take().is_some() { cx.notify(); return true }
         false
     }
     fn search_box(&self) -> Option<Entity<Field>> { (!self.importing).then(|| self.filter.clone()) }
 }
 impl BuildsWindow {
+    /// A build's tree, beside it. `yours`: with your character's own, and what is new over that.
+    pub(super) fn open_tree(&mut self, title: &str, yours: bool, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(rel) = self.state().and_then(|s| Some(s.picked.as_ref()?.0.clone())) else { return };
+        if self.tree.as_ref().is_none_or(|t| t.0 != rel) {
+            let view = cx.new(|cx| tree::TreeView::new(self.feature.clone(), self.at.poe2, self.at.popups.clone(), w, cx));
+            cx.subscribe(&view, |this, _, _: &tree::Closed, cx| { this.tree = None; cx.notify() }).detach();
+            self.tree = Some((rel, view));
+        }
+        if let Some((_, t)) = &self.tree { t.update(cx, |t, cx| t.show(title, yours, cx)) }
+        cx.notify()
+    }
+    /// The first of its trees with weapon sets, else its last.
+    fn show_sets(&mut self, o: Arc<crate::open::Open>, w: &mut Window, cx: &mut Context<Self>) {
+        let trees = o.trees();
+        let Some(t) = trees.iter().find(|t| t.weapon_sets.values().any(|s| *s > 0)).or(trees.last()) else { return };
+        let title = t.title.clone();
+        self.open_tree(&title, false, w, cx)
+    }
     /// The box for a link stands where the filter does.
     fn import_box(&mut self, open: bool, w: &mut Window, cx: &mut Context<Self>) {
         self.importing = open;

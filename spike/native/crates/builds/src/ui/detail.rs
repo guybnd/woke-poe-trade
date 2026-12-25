@@ -81,7 +81,6 @@ fn strips(s: &Shown, o: &Open, l: &Loadout) -> (Vec<Strip>, bool, bool) {
 }
 
 impl BuildsWindow {
-    pub(super) fn open_tree(&mut self, _title: &str, _yours: bool, cx: &mut Context<Self>) { cx.notify() }
     /// What Use build does, or why there is nothing to do.
     pub(super) fn use_hint(s: &Shown, used: bool) -> String {
         if used { return "Other windows use this build".into() }
@@ -106,7 +105,7 @@ impl BuildsWindow {
         let entries = self.more_menu(s, &rel, cx);
         let row = div().flex().flex_none().items_center().gap(px(6.)).px(px(PAD)).pt(px(8.)).pb(px(6.)).child(use_it)
             .child(button("open-pob").placed("open-pob").h(woke_ui::look::tall(22.)).gap(px(5.)).child(out()).child("Open in PoB").on_click(act(Do::OpenInPob(rel.clone()))))
-            .children(tree.map(|t| button("open-tree").placed("open-tree").h(woke_ui::look::tall(22.)).child(icon('\u{f542}', XS)).tooltip(tip("This loadout's passive tree")).on_click(cx.listener(move |this, _, _, cx| this.open_tree(&t, false, cx)))))
+            .children(tree.map(|t| button("open-tree").placed("open-tree").h(woke_ui::look::tall(22.)).child(icon('\u{f542}', XS)).tooltip(tip("This loadout's passive tree")).on_click(cx.listener(move |this, _, w, cx| this.open_tree(&t, false, w, cx)))))
             .child(ghost("more").relative().child(self.more.mark()).child(icon('\u{f141}', XS)).tooltip(tip("More")).on_click(opener(&self.more, &self.at.popups, "more".into(), move |p| menu(p, entries.clone()))));
 
         let mut all = vec![tab(Tab::Levelling, "Leveling"), tab(Tab::Gear, "Gear")];
@@ -199,7 +198,7 @@ impl BuildsWindow {
                 let (rel, text) = (rel.clone(), SharedString::from(title));
                 div().placed(("set", i)).flex_none().max_w_full().truncate().px(px(9.)).py(px(2.)).label(SM).cursor_pointer().reach().when(i < last, |d| d.border_r_1().border_color(LINE_SOFT))
                     .map(|d| if lit { d.bg(ACCENT).text_color(gpui::rgb(0x1a1208)) } else { d.text_color(DIM).hover(|s| s.text_color(FG).bg(LINE_SOFT)) }).children(word(|| text.clone())).child(text).tooltip(tip(hint))
-                    .on_click(cx.listener(move |this, _, _, cx| match &go { Go::Pick(p) => this.feature.act(Do::SetPick(rel.clone(), p.clone())), Go::Tree(t) => this.open_tree(t, false, cx) }))
+                    .on_click(cx.listener(move |this, _, w, cx| match &go { Go::Pick(p) => this.feature.act(Do::SetPick(rel.clone(), p.clone())), Go::Tree(t) => this.open_tree(t, false, w, cx) }))
             }).collect::<Vec<_>>();
             let link = (can && n == 0).then(|| { let rel = rel.clone(); icon_button("link-sets", if linked { '\u{f0c1}' } else { '\u{f127}' }, if linked { "Gems and gear move together. Click to pick them apart" } else { "Gems and gear are picked apart. Click to move them together" })
                 .when(linked, |d| d.text_color(ACCENT)).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Unlink(rel.clone(), linked)))) });

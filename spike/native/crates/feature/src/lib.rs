@@ -85,4 +85,8 @@ pub mod topics {
     pub const DOC: &str = "doc-changed";
     /// Newer items, mods and tables are in use for the game played now: `cx.data_root()` is another.
     pub const DATA: &str = "new-data";
+    /// The overlay opened over the game, with the keyboard, or went: true or false.
+    pub const OVERLAY: &str = "overlay";
+    /// Every panel was hidden by its key, or they're back: true or false.
+    pub const HIDDEN: &str = "panels-hidden";
 }

@@ -72,6 +72,8 @@ impl Run {
     }
     /// What is called that, as last drawn: the last of those is the one on top.
     pub fn find(&mut self, name: &str) -> Option<Bounds<Pixels>> { self.all(name).pop() }
+    /// Whether any thing's name starts so.
+    pub fn any(&mut self, start: &str) -> bool { let _ = self.all(""); let _ = places::taken(); self.raw(|w, cx| { w.refresh(); w.draw(cx).clear(cx); }); places::taken()[0].iter().any(|a| a.0.starts_with(start)) }
     pub fn at(&mut self, name: &str) -> Bounds<Pixels> { self.find(name).unwrap_or_else(|| panic!("{}: no \"{name}\"", self.tag)) }
     /// Waits for it, 5 s at most.
     pub fn wait(&mut self, name: &str) -> Bounds<Pixels> {

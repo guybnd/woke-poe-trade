@@ -89,7 +89,7 @@ impl BuildsWindow {
             line.placed("notables").cursor_pointer().reach().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS).text_color(FAINT)).children(counts).tooltip(tip(if open { "Hide the notables" } else { "Show which notables" }))
                 .on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Set("notablesOpen", json!(!open))))).into_any_element()
         };
-        let show = a.it.tree_title.clone().map(|t| button("show-tree").placed("show-tree").h(woke_ui::look::tall(22.)).ml_auto().gap(px(5.)).child(icon('\u{f542}', XS)).child("Show on tree").on_click(cx.listener(move |this, _, _, cx| this.open_tree(&t, true, cx))));
+        let show = a.it.tree_title.clone().map(|t| button("show-tree").placed("show-tree").h(woke_ui::look::tall(22.)).ml_auto().gap(px(5.)).child(icon('\u{f542}', XS)).child("Show on tree").on_click(cx.listener(move |this, _, w, cx| this.open_tree(&t, true, w, cx))));
         let named = |word: &'static str, all: &[Arc<Node>], c: Rgba| (open && !all.is_empty()).then(|| {
             let more = all.len().saturating_sub(NAMED);
             let text = format!("{word}: {}{}", all.iter().take(NAMED).map(|n| n.name.as_str()).collect::<Vec<_>>().join(", "), if more > 0 { format!(" and {more} more") } else { String::new() });

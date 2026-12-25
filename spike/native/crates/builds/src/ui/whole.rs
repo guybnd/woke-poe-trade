@@ -54,6 +54,8 @@ fn base_in(name: &str, data: &GameData) -> Option<String> {
     (1..=words.len()).rev().flat_map(|n| words.windows(n)).map(|w| w.join(" ")).find(|run| data.items_by_ref(woke_core::data::Namespace::Item, run).is_some_and(|i| !i.is_empty()))
 }
 
+/// For its tooltip and its menu.
+pub(super) fn whole_of(i: &Item, poe2: bool) -> Whole { Whole { named: Named::new(i.name.clone()), text: i.game_text().into(), item: Arc::new(listed(i, poe2)) } }
 /// What is worked out once for each item that's drawn.
 pub struct Known { pub whole: Whole, art: Named, /** The price check can read it: PoB has old uniques the game's data doesn't. */ pub readable: bool }
 
@@ -66,12 +68,12 @@ impl BuildsWindow {
         // Not kept until the game's data is there.
         let key = Arc::as_ptr(i) as usize;
         if let Some((_, k)) = self.known.get(&key) { return k.clone() }
-        let (poe2, text) = (self.at.poe2, i.game_text());
+        let text = i.game_text();
         let base = || if i.base.is_empty() { data.as_ref().and_then(|d| base_in(&i.name, d)).unwrap_or_else(|| i.name.clone()) } else { i.plain_base() };
         let k = Arc::new(Known {
             readable: data.as_ref().is_some_and(|d| woke_core::parse(d, &text).is_ok()),
             art: Named::new(if i.unique() { i.name.clone() } else { base() }),
-            whole: Whole { named: Named::new(i.name.clone()), text: text.into(), item: Arc::new(listed(i, poe2)) },
+            whole: whole_of(i, self.at.poe2),
         });
         if data.is_some() {
             if self.known.len() > 600 { self.known.clear() }

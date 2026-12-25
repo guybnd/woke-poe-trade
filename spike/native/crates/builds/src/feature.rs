@@ -92,6 +92,8 @@ pub struct Shown {
     /// Why there are none.
     pub no_passives: Option<String>,
     pub gems2: Option<Arc<Gems2>>,
+    /// What was asked last of Timeless jewels, and the answer.
+    pub timeless: Option<Arc<(Value, Value)>>,
     /// Of the one that's looked at, while its gear is on screen.
     pub costs: Option<Arc<Vec<Stage>>>,
     pub rates: Rates,
@@ -186,6 +188,8 @@ pub enum Do {
     ReadCharacter,
     /// PoE 2: this build is your character.
     IsMe(String),
+    /// What the Timeless jewels of the tree on screen do (`Map::ask`).
+    Timeless(Value),
     Undo(u32),
     NoteOver(u32),
 }
@@ -232,6 +236,7 @@ pub struct Builds {
     opening: bool,
     /// A character was seen before the list was.
     waits: bool,
+    timeless: Option<Arc<(Value, Value)>>,
     passives: Option<Arc<Passives>>,
     no_passives: Option<String>,
     reading_passives: bool,
@@ -266,7 +271,7 @@ impl Builds {
         Builds {
             outside, poe2: false, tool: Arc::default(), campaign: Value::Null, me: Me::default(), dir: String::new(), entries: vec![], builds: Arc::default(), ids: HashMap::new(), last_id: 0, read: false, loading: false, error: None,
             picked: None, kept: vec![], unread: HashMap::new(), look: None, in_use: None, opening: false, waits: false, passives: None, no_passives: None, reading_passives: false, free: Arc::default(), gems2: None, needs: None,
-            character: Character::default(), live_saved: 0., hint: None, want: (false, false, false), costs: None, asked: 0, importing: false, imported: (0, None), rename: None, trouble: None, others: Others::default(), unit: PriceUnit::default(), rates: Rates::default(), notes: 0, note: None,
+            character: Character::default(), live_saved: 0., hint: None, want: (false, false, false), timeless: None, costs: None, asked: 0, importing: false, imported: (0, None), rename: None, trouble: None, others: Others::default(), unit: PriceUnit::default(), rates: Rates::default(), notes: 0, note: None,
         }
     }
     fn mine(&self) -> &Value { mine(&self.tool, self.poe2) }
@@ -758,7 +763,7 @@ impl Feature for Builds {
         Shown {
             poe2: self.poe2, tool: self.tool.clone(), dir: self.dir.clone(), builds: self.builds.clone(), error: self.error.clone(), loading: self.loading, picked: self.look.clone(), in_use: self.in_use.clone(), me: self.me.clone(),
             got: got.is_object().then(|| Arc::new(words(&got["gemsGot"]).into_iter().collect())), character: self.character.clone(), passives: self.passives.clone(), no_passives: self.no_passives.clone(), gems2: self.gems2.clone(),
-            costs: self.costs.clone(), rates: self.rates, others: self.others.clone(), importing: self.importing, imported: self.imported.clone(), rename: self.rename, trouble: self.trouble.clone(),
+            timeless: self.timeless.clone(), costs: self.costs.clone(), rates: self.rates, others: self.others.clone(), importing: self.importing, imported: self.imported.clone(), rename: self.rename, trouble: self.trouble.clone(),
             note: self.note.as_ref().map(|s| Note { n: s.n, text: s.text.clone(), undo: s.undo.is_some(), over_game: s.over_game }),
         }
     }
@@ -872,6 +877,15 @@ impl Feature for Builds {
             }
             Do::ReadCharacter => if self.poe2 { self.character.pending = true; self.refresh(cx) } else { self.ask_character(true, cx) },
             Do::IsMe(rel) => { cx.change_tool(KIND, |w| w["poe2CharacterBuild"] = rel.into()); self.look_at_settings(cx); self.look_for_import(cx) }
+            Do::Timeless(ask) => {
+                if self.timeless.as_ref().is_some_and(|t| t.0 == ask) { return }
+                self.timeless = None;
+                let args = self.args(ask.clone());
+                cx.ask_later(Lane::Aside, "pob-timeless", args, move |a, f, cx| match answer(a) {
+                    Ok(a) => { f.timeless = Some(Arc::new((ask, a))); cx.changed() }
+                    Err(e) => cx.log(&format!("PoB builds: Timeless jewels weren't read: {e}")),
+                });
+            }
             Do::Undo(n) => if let Some(u) = self.note.take_if(|s| s.n == n).and_then(|s| s.undo) { cx.changed(); self.undo(u, cx) },
             Do::NoteOver(n) => if self.note.take_if(|s| s.n == n).is_some() { cx.changed() },
         }

@@ -66,6 +66,39 @@ impl Play {
         self.r.shot(&format!("{name}-end"));
         self.r.wheel(b.center(), 60.);
     }
+    /// Until the tree is drawn as it's asked for now.
+    fn drawn(&mut self) { for _ in 0..6 { std::thread::sleep(Duration::from_millis(60)); self.r.settle() } }
+    /// Its tree, beside the build: moved, stretched, searched and compared.
+    fn tree(&mut self) {
+        self.r.click("open-tree");
+        let map = self.r.wait("tree-map");
+        self.drawn();
+        self.r.shot("tree");
+        self.r.click("totals");
+        self.r.wait("tree-side");
+        self.drawn();
+        self.r.shot("tree-totals");
+        let map2 = self.r.at("tree-map");
+        assert!(map2.size.width < map.size.width, "the totals stand beside the tree");
+        for _ in 0..6 { self.r.wheel(map2.center(), 1.) }
+        self.drawn();
+        let mut met = 0;
+        'all: for y in 1..12 { for x in 1..12 {
+            self.r.hover(map2.origin + point(map2.size.width * (x as f32 / 12.), map2.size.height * (y as f32 / 12.)));
+            if self.r.any("tree-node") { met += 1; if met == 3 { break 'all } }
+        } }
+        assert!(met > 0, "no passive under the mouse");
+        // It shows its tooltip at once, with the mouse at rest or moving.
+        let at = self.r.with(|_, w, _| w.mouse_position());
+        self.r.hover(at);
+        self.r.later(Duration::from_millis(50));
+        self.r.shot("tree-node");
+        self.r.hold(map2.center(), map2.center() + point(px(150.), px(80.)));
+        self.r.shot("tree-held");
+        self.r.release(map2.center() + point(px(150.), px(80.)));
+        self.drawn();
+        self.r.shot("tree-moved");
+    }
 }
 
 pub fn main() {
@@ -99,6 +132,8 @@ pub fn main() {
         p.until("priced", |s| s.rates.divine.is_some());
         p.shots("gear");
         for t in ["Filter", "Notes", "Trades"] { p.tab(t); p.shots(&t.to_lowercase()) }
+        p.tab("Leveling");
+        p.tree();
         let _ = (Do::ReadCharacter, point(px(0.), px(0.)), PathBuf::new(), matches!(s.picked.as_ref().unwrap().1, Look::Is(_)));
         std::mem::forget(p);
         println!("{tag}: all steps");
