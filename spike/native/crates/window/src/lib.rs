@@ -102,6 +102,9 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     /// opening another shuts it: a card that is looked at and gone. They come back when it goes.
     /// It can't be minimized.
     const ALONE: bool = false;
+    /// Its title bar has a pin. Pinned it stays on the screen while you play, and clicks go through it to
+    /// the game; not pinned it shuts when the overlay goes. The player's choice is `pinned` in its entry.
+    const PIN: bool = false;
     fn spec(poe2: bool) -> Spec;
     /// What its entry in the settings starts with, its keys, `anchor` and `wmTitle` too
     /// (its `widget.ts`): an object. An entry that lacks some of it is given that. A tool has one
@@ -134,6 +137,7 @@ pub fn follow<F: Feature, B: 'static>(handle: &Handle<F>, cx: &mut Context<B>) {
 trait Held {
     fn has_settings(&self) -> bool;
     fn shrinks(&self) -> bool;
+    fn pins(&self) -> bool;
     fn view(&self) -> AnyView;
     fn focus(&self, cx: &App) -> FocusHandle;
     fn head(&self, w: &mut Window, cx: &mut App) -> Head;
@@ -149,6 +153,7 @@ trait Held {
 impl<B: Body> Held for Entity<B> {
     fn has_settings(&self) -> bool { B::SETTINGS }
     fn shrinks(&self) -> bool { !B::ALONE }
+    fn pins(&self) -> bool { B::PIN }
     fn view(&self) -> AnyView { self.clone().into() }
     fn focus(&self, cx: &App) -> FocusHandle { self.focus_handle(cx) }
     fn head(&self, w: &mut Window, cx: &mut App) -> Head { self.update(cx, |b, cx| b.head(w, cx)) }

@@ -150,6 +150,11 @@ impl Body for TradesWindow {
   no other tool is drawn, nor covers anything, neither the loot filter nor a pinned check nor a page's
   window, and opening any other tool shuts it. The others aren't shut; `shown` tells them.
   It has no minimize button.
+- **`const PIN: bool = true`** puts the pin in the title bar (Craft): pinned it stays on the screen while
+  you play, clicks going through it to the game, and `shown` stays on; not pinned it shuts when the
+  overlay goes. The window writes `pinned` and the `hide-on-blur` flag into your entry; you draw nothing.
+- **A window that shuts when the overlay goes** without a pin (`first` has `"wmFlags": ["hide-on-blur"]`)
+  needs nothing more. The X of either kind also takes you back to the game.
 - **The gear** goes to the tool's page in Settings. A tool whose window had none
   (`readonly` in its Widget.vue) says `const SETTINGS: bool = false`. The "?" is always
   there: `Head::keys` are the lines in it.

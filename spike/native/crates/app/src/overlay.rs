@@ -260,6 +260,8 @@ pub struct Overlay {
     pinned: bool,
     /// Unpinned by a click while you play: it goes once the mouse leaves it.
     leaves: bool,
+    /// A tool's window is pinned to stay while you play.
+    stays: bool,
     /// A window that has the overlay to itself is up, so the check is out of sight.
     covered: bool,
     /// The overlay was asked to open for a box on the pinned window.
@@ -866,7 +868,8 @@ impl Overlay {
         let loot = self.loot_up.as_ref().filter(|_| self.loot_seen(cx)).map(|_| self.loot_standing(screen));
         let menu = self.loot_up.as_ref().filter(|_| self.loot_seen(cx)).and_then(|w| w.editor.read(cx).popup_at(cx));
         let seen = self.windows_seen();
-        let own = self.windows.update(cx, |w, cx| { w.see(seen, cx); if seen { w.cover(cx) } else { vec![] } });
+        let play = self.stays_seen();
+        let own = self.windows.update(cx, |w, cx| { w.see_or_play(seen, play, cx); if seen { w.cover(cx) } else { vec![] } });
         let front = loot.into_iter().chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden))
             .map(|b| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)).collect();
         // Out of sight nothing draws that would say so.
@@ -2221,7 +2224,7 @@ pub fn run(args: &[String]) {
                 keys: cx.focus_handle(),
                 pinned: false,
                 peek: false,
-                leaves: false, covered: false,
+                leaves: false, covered: false, stays: false,
                 boxed: false,
                 hovered: false,
                 rest: Default::default(),
