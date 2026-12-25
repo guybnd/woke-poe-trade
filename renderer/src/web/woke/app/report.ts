@@ -6,6 +6,7 @@ import { AppConfig } from '@/web/Config'
 import type { WokeIssue } from '@ipc/woke-ops'
 import { MODULES, isModuleOn } from '../modules'
 import { hostRequest } from '../shared/host'
+import { noteDrawError } from '../shared/empty-window'
 import { gameProfile } from '../game'
 
 export function toolsContext (): string {
@@ -81,6 +82,7 @@ function send (text: string) {
 // without this they never reach the window handlers below or the log.
 export function captureVueError (err: unknown, instance: ComponentPublicInstance | null, info: string) {
   console.error(err)
+  noteDrawError(`${String(err)} (${info})`, instance)
   const where = instance?.$options.name ?? instance?.$options.__name ?? 'app'
   send(`Vue error in <${where}> (${info}): ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`)
 }
