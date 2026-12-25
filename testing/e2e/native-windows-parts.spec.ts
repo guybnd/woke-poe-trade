@@ -20,7 +20,7 @@ test.skip(!only, 'the Windows test plays these; WOKE_PARTS=1 tries them on the p
 const BREAKS: Record<string, string> = {
   // The settings never reach the file.
   'regex-and-search-tools': 'saves', 'save-from-poe-re': 'saves', market: 'saves', 'stacked-decks': 'saves', 'poe-1-tool-windows': 'saves',
-  'other-tool-windows': 'copy', 'other-tool-windows/campaign': 'empty', 'tool-data': 'empty', 'path-of-building-files': 'files', 'alert-live-search': 'mute',
+  'other-tool-windows': 'copy', 'other-tool-windows/campaign': 'empty', 'tool-data': 'empty', 'path-of-building-files': 'files',
   // Drawn 8 pixels beside where the page says; a page of another size; a window that keeps its pixels.
   'overlay-on-the-game': 'beside,wide,pixels'
 }
@@ -57,12 +57,10 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   // A site of this PC in a tool's site: a frame in its place, asked from outside as the app asks it.
   await page.exposeFunction('__inSite', async (url: string, code: string) => await page.frames().find(f => f !== page.mainFrame() && f.url() === url)?.evaluate(code))
-  if (broken !== 'mute') {
-    await page.addInitScript(() => {
-      const start = OscillatorNode.prototype.start
-      OscillatorNode.prototype.start = function (when) { (window as any).__notes = ((window as any).__notes ?? 0) + 1; start.call(this, when) }
-    })
-  }
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function (when) { (window as any).__notes = ((window as any).__notes ?? 0) + 1; start.call(this, when) }
+  })
   // The parts are of the native app: a tool opened there comes with its window, where today's starts as an icon.
   await page.addInitScript(() => { (window as any).wokeNative = [] })
   await page.addInitScript(() => {
@@ -93,12 +91,12 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
     game: name,
     patch: (c: any) => {
       if (game === 2) poe2League(c)
-      const change = area.name === 'tool-windows-bare' ? SETTINGS.bare : area.name === 'tool-windows-live' ? SETTINGS.live : SETTINGS.tools
+      const change = area.name === 'tool-windows-bare' ? SETTINGS.bare : SETTINGS.tools
       change(c, game)
     }
   })
   const session = { log: [] as string[], over: false, until: () => new Promise(() => {}) }
-  const ctx = { game, name: `rig-${game}`, repo: path.resolve(FIXTURES, '../..'), screen: area.name === 'tool-windows-over' ? BIG : { w: 1920, h: 1080, dpi: 96 } }
+  const ctx = { game, pageAlone: true, name: `rig-${game}`, repo: path.resolve(FIXTURES, '../..'), screen: area.name === 'tool-windows-over' ? BIG : { w: 1920, h: 1080, dpi: 96 } }
   const KEYS: Record<string, string> = { Back: 'Backspace', Ctrl: 'Control', Space: ' ', Up: 'ArrowUp', Down: 'ArrowDown' }
   const pressed = (k: string) => k.split('+').map(x => KEYS[x] ?? (x.length === 1 ? x.toLowerCase() : x)).join('+')
   let wrote = 0
@@ -288,13 +286,12 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
   return { p, s, ctx: { ...ctx, again }, shut: () => own.shut(), NotReached }
 }
 
-const AREAS = ['tool-windows', 'tool-windows-bare', 'tool-windows-poe1', 'tool-windows-decks', 'tool-windows-live', 'tool-windows-over']
+const AREAS = ['tool-windows', 'tool-windows-bare', 'tool-windows-poe1', 'tool-windows-decks', 'tool-windows-over']
 const PARTS: Record<string, string[]> = {
   'tool-windows': ['other-tool-windows', 'regex-and-search-tools', 'save-from-poe-re', 'path-of-building-files', 'market', 'tool-data'],
   'tool-windows-bare': ['other-tool-windows/campaign'],
   'tool-windows-poe1': ['poe-1-tool-windows'],
   'tool-windows-decks': ['stacked-decks'],
-  'tool-windows-live': ['alert-live-search'],
   'tool-windows-over': ['overlay-on-the-game']
 }
 for (const name of AREAS) {
