@@ -27,7 +27,7 @@ const NOTE: Duration = Duration::from_secs(5);
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
 /// What a window tells whoever has them all.
-pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Away, Settings, ToGame, /** It went out of sight with a note still up. */ Left(NoteLeft) }
+pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Away, Settings, ToGame, /** It went out of sight with a note still up. */ Left(NoteLeft), /** It has a new note. */ Noted }
 /// The mouse is down on the title bar (None) or on edges.
 #[derive(Clone, Copy)]
 struct Drag { by: Option<Sides>, from: Point<Pixels>, start: Start, moving: bool }
@@ -179,6 +179,7 @@ impl Frame {
             let _ = this.update(cx, |f, cx| { f.note = None; cx.notify() });
         });
         self.note = Some(Note { text, undo, since, _ends });
+        if self.in_sight { cx.emit(FrameEvent::Noted) }
         self.leave_note(cx);
         cx.notify();
     }

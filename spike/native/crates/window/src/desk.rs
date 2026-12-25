@@ -29,6 +29,7 @@ pub enum Told {
     /** Its gear. */ Settings(i64),
     ToGame,
     /** Notes of windows that went: `Windows::notes_left` has them. */ Notes,
+    /** One has a new note: it takes the place of what stands at the foot of the screen, as the only one there. */ Noted,
 }
 
 pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** They can be seen: the overlay is up. */ seen: bool, /** You play, and nothing hides those that are pinned. */ playing: bool, count: usize, data: Shelf, left: Vec<NoteLeft> }
@@ -97,6 +98,7 @@ impl Windows {
                 FrameEvent::Settings => cx.emit(Told::Settings(id)),
                 FrameEvent::Shut { undo } => { this.shut(id, cx); cx.emit(Told::Shut { id, undo: *undo }) }
                 FrameEvent::Away => { this.shut(id, cx); cx.emit(Told::Away(id)) }
+                FrameEvent::Noted => cx.emit(Told::Noted),
                 FrameEvent::Left(n) => { this.left.push(n.clone()); cx.emit(Told::Notes) }
             });
             self.all.push(One { id, kind: name, frame, open: false, first: None, rest: None, _heard });

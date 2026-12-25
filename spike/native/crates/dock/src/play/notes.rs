@@ -87,6 +87,9 @@ impl Core {
         self.look_again();
         true
     }
+    /// A window of a tool has a newer one: ours at the foot of the screen goes, as each takes the last one's place.
+    /// Its Undo may be of the same step, of which a tool keeps only the last.
+    pub fn end_foot(&mut self) { self.notes.all.retain(|n| n.there || n.place != Place::Foot); self.look_again() }
     /// The one the app put beside the others is over.
     pub fn end_beside(&mut self) { self.notes.all.retain(|n| n.place != Place::Beside); self.look_again() }
     /// All the page's notes that are up (dock/notes-out.ts). `there`: it is on screen and shows them itself.

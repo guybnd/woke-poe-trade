@@ -253,6 +253,7 @@ fn boxed() -> Div { div().flex_none().bg(WELL).border_1().border_color(FRAME).ro
 
 impl Render for SetupWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        woke_ui::look::draws(self.poe2);
         let now = self.now();
         let body: Vec<AnyElement> = match self.step {
             0 => self.game(&now, cx),
