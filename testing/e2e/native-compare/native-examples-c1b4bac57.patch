@@ -1,0 +1,44 @@
+diff --git a/spike/native/crates/atlas/examples/atlas_window.rs b/spike/native/crates/atlas/examples/atlas_window.rs
+index 4c706298d..d4ad98478 100644
+--- a/spike/native/crates/atlas/examples/atlas_window.rs
++++ b/spike/native/crates/atlas/examples/atlas_window.rs
+@@ -193,6 +193,7 @@ fn worked(out: &str, m: &Model) {
+     // A passive's tooltip, and it's refunded with what hangs on it.
+     let node = p.node(|_| true);
+     p.r.later(Duration::from_millis(600));
++    p.r.hover(node + point(px(1.), px(0.))); p.r.later(Duration::from_millis(600));
+     p.r.shot("node");
+     let was = p.h.state().unwrap().library.tree_of(p.h.state().unwrap().library.picked().unwrap()).to_string();
+     p.r.left(node);
+diff --git a/spike/native/crates/panel/examples/prices.rs b/spike/native/crates/panel/examples/prices.rs
+index a118f082f..5a6465ea9 100644
+--- a/spike/native/crates/panel/examples/prices.rs
++++ b/spike/native/crates/panel/examples/prices.rs
+@@ -1016,6 +1016,15 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
+     }
+ 
+     // Tooltips by name.
++    if let Ok(all) = std::env::var("TIP_NAMES") {
++        let poe2 = std::env::var("TIP_POE2").is_ok();
++        for (i, n) in all.split('|').enumerate() {
++            let (n, name): (&'static str, &'static str) = (Box::leak(n.to_string().into_boxed_str()), Box::leak(format!("tip-{i:02}").into_boxed_str()));
++            let shop = if poe2 { two.clone() } else { one.clone() };
++            let kept = kept.clone();
++            add(name, (700., 1000.), 2500, Box::new(move |w, cx| (vec![Part::Row(16., { lend(&shop, &kept, cx); [n] }.iter().map(|n| woke_panel::by_name::name_tip(&shop.data, *n)(w, cx)).collect())], false)));
++        }
++    }
+     for (name, poe2, names) in [("name-tips", false, &["Headhunter", "The Doctor", "Divine Orb", "Fireball"][..]), ("name-tips-poe2", true, &["Headhunter", "Iron Rune", "Exalted Orb", "Fireball"]),
+         ("name-facts", false, &["Vaal Regalia", "Quicksilver Flask", "Deafening Essence of Greed", "Strand Map"]), ("name-facts-poe2", true, &["Heavy Belt", "Gemini Bow", "Iron Rune"])] {
+         let shop = if poe2 { two.clone() } else { one.clone() };
+diff --git a/spike/native/crates/panel/examples/stand_in.rs b/spike/native/crates/panel/examples/stand_in.rs
+index ae3353cfe..c281937c4 100644
+--- a/spike/native/crates/panel/examples/stand_in.rs
++++ b/spike/native/crates/panel/examples/stand_in.rs
+@@ -288,6 +288,7 @@ mod linux {
+         cx.allow_parking();
+         let (window, stand) = cx.update(|cx| {
+             woke_ui::init(&assets, cx);
++        woke_ui::look::set(woke_ui::look::Look::from_env(), cx);
+             cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay")), KeyBinding::new("ctrl-w", Escape, Some("Overlay"))]);
+             let files = public.join("data");
+             let kit = Arc::new(Kit::new(Arc::new(GameData::load(&public, game).unwrap()), Tables::load(&files, game).unwrap(), &files, &kept));
