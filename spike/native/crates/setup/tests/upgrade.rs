@@ -172,7 +172,17 @@ fn settings_that_cannot_be_used_never_take_the_place_of_good_ones() {
     for bad in ["", "{", "{\"configVersion\":18}", "{\"configVersion\":12,\"widgets\":[]}", "{\"configVersion\":19,\"widgets\":[]}"] {
         assert!(!a.replace(bad, false, true), "{bad}");
         assert_eq!(a.settings(), now);
+        // The page that sent them hears what counts instead.
+        assert_eq!(a.save_from(bad, false, true, woke_setup::Keys::AsSaid), Some(now.clone()));
     }
+    // Nor while saving beside a file for another reason than that it's newer.
+    let f = Folder::new("replace-beside");
+    f.put("config.json", "{\"configVersion\":12,\"widgets\":[]}");
+    let b = f.start(Game::Poe1);
+    let now = b.settings();
+    assert_eq!(b.notice(), Some("upgrade-failed"));
+    assert!(!b.replace("{\"configVersion\":19,\"widgets\":[]}", false, true));
+    assert_eq!(b.settings(), now);
     // An older one is brought up to date, whoever brings it.
     let mut older = old();
     older["fontSize"] = 27.into();
@@ -241,7 +251,9 @@ fn settings_that_come_before_the_file_was_read() {
         assert!(a.replace(&new.to_string(), false, true));
         a.store_flushed();
         assert_eq!(a.settings()["fontSize"], 31);
-        assert!(f.all().values().any(|t| *t == file), "{name}: {:?}", f.all().keys());
+        // By name: the backup has an old one's text too, but only until the next.
+        let at = match name { "first-old" => "config.before-upgrade-", "first-broken" => "config.broken-", _ => "config.json" };
+        assert!(f.all().iter().any(|(k, t)| k.starts_with(at) && *t == file), "{name}: {:?}", f.all().keys());
         assert_eq!(f.get("config.json").unwrap() == file, stays, "{name}");
     }
     // What a page then changes in the newer one's settings is saved too, beside it.
@@ -281,6 +293,14 @@ fn what_waited_beside_an_old_file_does_not_cover_it() {
     let a = f.start(Game::Poe1);
     assert_eq!(a.settings()["fontSize"], 28);
     assert!(f.all().values().any(|t| *t == old().to_string()), "{:?}", f.all().keys());
+
+    // Nor the backup, when that is all there is.
+    let f = Folder::new("beside-backup");
+    f.put("config.backup.json", &old().to_string());
+    f.put("config.unsaved.json", &newer.to_string());
+    let a = f.start(Game::Poe1);
+    assert_eq!(a.settings()["fontSize"], 28);
+    assert!(f.all().iter().any(|(k, t)| k.starts_with("config.before-upgrade") && *t == old().to_string()), "{:?}", f.all().keys());
 
     // Nor one that is damaged, or that can't be read just then (a folder is in its place).
     for held in [false, true] {

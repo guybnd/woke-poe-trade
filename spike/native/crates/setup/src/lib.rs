@@ -185,7 +185,7 @@ impl Setup {
             woke_settings::upgrade::Found::Now { value, .. } if value == new => contents,
             woke_settings::upgrade::Found::Now { value, .. } => { newer = value.to_string(); &newer }
             // Changed by a page that was given the newer file's: these are saved beside that file.
-            woke_settings::upgrade::Found::Newer(_) if self.store.temp() => contents,
+            woke_settings::upgrade::Found::Newer(_) if self.store.notice() == Some("newer") => contents,
             woke_settings::upgrade::Found::Newer(_) => { drop(one); return self.not_these("they are from a newer version") }
             woke_settings::upgrade::Found::Unusable(why) => { drop(one); return self.not_these(&why) }
         };

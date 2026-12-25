@@ -163,7 +163,7 @@ impl Store {
         self.dir.join("config.backup.json")
     }
     /// This run saves beside the file, which it couldn't read or be sure of.
-    pub(crate) fn temp(&self) -> bool {
+    fn temp(&self) -> bool {
         self.state.lock().anyway().temp
     }
     fn log(&self, text: String) {
@@ -174,9 +174,13 @@ impl Store {
     /// to do that the other hasn't.
     pub fn play(&self, game: Game) -> Option<Value> {
         *self.game.lock().anyway() = game;
-        // A load that is under way may have looked at the game before this: it ends first.
-        drop(self.first.lock().anyway());
-        let now = self.state.lock().anyway().now.clone()?;
+        let have = || self.state.lock().anyway().now.clone();
+        // A first load that is under way may have looked at the game before this: it ends first.
+        // Not a later one, which waits for the disk.
+        let now = have().or_else(|| {
+            drop(self.first.lock().anyway());
+            have()
+        })?;
         match upgrade::read(game, (*now).clone(), now_ms()) {
             Found::Now { value, moved: true } => Some(value),
             _ => None,
@@ -434,13 +438,17 @@ impl Store {
         if let Some(contents) = s.pending.clone().filter(|_| !s.worker) {
             if (s.temp || !s.older || keep_older(&self.dir).is_ok()) && write_swapped(&self.path(s.temp), &contents).is_ok() {
                 (s.pending, s.refused) = (None, 0);
-                let _ = std::fs::remove_file(self.dir.join(UNSAVED));
+                // What waits there is for the file itself, which a temporary save isn't.
+                if !s.temp {
+                    let _ = std::fs::remove_file(self.dir.join(UNSAVED));
+                }
             } else {
                 s.refused += 1;
                 s.lost = s.temp || write_swapped(&self.dir.join(UNSAVED), &contents).is_err();
             }
         }
-        if s.refused > 0 && s.pending.is_some() {
+        // Without a thread nobody would ever say that it ended.
+        if s.worker && s.refused > 0 && s.pending.is_some() {
             s.writing = true;
             self.again.notify_all();
         }

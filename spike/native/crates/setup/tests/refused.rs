@@ -220,18 +220,41 @@ fn an_older_leftover_doesnt_go_over_newer_settings() {
     assert!(!pc.unsaved().exists());
 }
 
+struct Breaks(Mutex<bool>);
+impl Events for Breaks {
+    fn send(&self, _: &str, _: Value) {}
+    fn log(&self, line: &str) {
+        if line.contains("Couldn't save") && !std::mem::replace(&mut *self.0.lock().unwrap(), true) {
+            std::panic::resume_unwind(Box::new(()))
+        }
+    }
+}
+
+/// What waits beside the file goes only when the file has it, not when a page's temporary save is written.
+#[test]
+fn a_temporary_save_leaves_what_waits() {
+    let pc = Pc::new("temporary", &first());
+    pc.hold();
+    std::thread::sleep(Duration::from_millis(50));
+    let waits = with(&first(), |v| v["fontSize"] = 20.into());
+    std::fs::write(pc.unsaved(), waits.to_string()).unwrap();
+    let log = Arc::new(Breaks(Mutex::default()));
+    let app = Setup::new(&pc.kept, Arc::new(Quiet), log.clone());
+    assert_eq!(app.settings()["fontSize"], 20);
+    let tmp = pc.kept.join("apt-data/config.json.tmp");
+    std::fs::create_dir(&tmp).unwrap();
+    std::fs::write(tmp.join("in use"), "").unwrap();
+    assert!(app.replace(&with(&waits, |v| v["fontSize"] = 21.into()).to_string(), true, true));
+    assert!(soon(|| *log.0.lock().unwrap()));
+    std::fs::remove_dir_all(&tmp).unwrap();
+    // The thread says so a moment after it broke off.
+    assert!(soon(|| app.last_try(Duration::from_secs(1)) == End::Saved));
+    assert_eq!((read(&tmp)["fontSize"].clone(), read(&pc.unsaved())), (21.into(), waits));
+}
+
 /// A panic in a write leaves the next save to be written, and the end of the app doesn't wait.
 #[test]
 fn a_write_that_broke_off_is_not_the_last() {
-    struct Breaks(Mutex<bool>);
-    impl Events for Breaks {
-        fn send(&self, _: &str, _: Value) {}
-        fn log(&self, line: &str) {
-            if line.contains("Couldn't save") && !std::mem::replace(&mut *self.0.lock().unwrap(), true) {
-                std::panic::resume_unwind(Box::new(()))
-            }
-        }
-    }
     let pc = Pc::new("broke", &json!({ "widgets": [], "n": 0 }));
     let log = Arc::new(Breaks(Mutex::default()));
     let app = Setup::new(&pc.kept, Arc::new(Quiet), log.clone());
@@ -250,6 +273,16 @@ fn a_write_that_broke_off_is_not_the_last() {
     assert!(soon(|| *log.0.lock().unwrap()));
     assert_eq!(app.last_try(Duration::from_secs(1)), End::Beside);
     assert_eq!(read(&pc.unsaved())["n"], 3);
+    // Nobody waits for a write that no thread is at: the app ends right after this.
+    let (done, ended) = std::sync::mpsc::channel();
+    let same = app.clone();
+    std::thread::spawn(move || {
+        same.store_flushed();
+        same.host_state(Value::Null);
+        same.playing(woke_setup::Game::Poe2);
+        let _ = done.send(same.settings()["n"].clone());
+    });
+    assert_eq!(ended.recv_timeout(Duration::from_secs(10)), Ok(3.into()));
     pc.let_go();
     assert_eq!(app.last_try(Duration::from_secs(5)), End::Saved);
     assert_eq!((read(&pc.at())["n"].clone(), pc.unsaved().exists()), (3.into(), false));
