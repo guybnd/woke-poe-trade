@@ -1196,6 +1196,63 @@ mod bigger_text {
         }
         for text in [100., 120., 140., 150.] { assert!(fits(game, text, true, cx).2, "{text} %: the time is cut off") }
     }
+    /// Corrupted copies, one twice and one of them too cheap to be true, with two rune sockets in PoE 2.
+    fn corrupted(poe2: bool) -> Trade {
+        let plain = site(poe2, true);
+        Arc::new(move |req| {
+            let mut answer = plain(req)?;
+            let mut body: Value = serde_json::from_slice(&answer.body).unwrap();
+            for (i, x) in body["result"].as_array_mut().unwrap().iter_mut().enumerate().filter(|(_, x)| x.is_object()) {
+                x["item"]["corrupted"] = json!(true);
+                x["item"]["doubleCorrupted"] = json!(i == 0);
+                if poe2 { x["item"]["sockets"] = json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }]) }
+            }
+            answer.body = body.to_string().into_bytes();
+            Ok(answer)
+        })
+    }
+    #[gpui::test]
+    fn the_time_stays_beside_corrupted_copies(cx: &mut TestAppContext) {
+        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareRingResLife")] {
+            for text in [100., 115., 125., 150.] {
+                gpui::set_text_scale(text / 100.);
+                let mut o = open(game, &item(game, name), corrupted(game == Game::Poe2), |p, _| p, cx);
+                o.step("search");
+                o.until("listings", |p, _| p.table_fits().is_some());
+                assert!(o.panel.read_with(o.cx, |p, _| p.table_fits().unwrap().2), "{name} at {text} %: the time is cut off");
+            }
+        }
+        gpui::set_text_scale(1.);
+    }
+    /// A line nobody picked wraps only once it has the whole row.
+    #[gpui::test]
+    fn a_line_uses_its_whole_row(cx: &mut TestAppContext) {
+        let mut wrapped = [0; 2];
+        for (game, name) in [(Game::Poe1, "rare-body-armour-tiers"), (Game::Poe1, "unique-belt-catalysed"), (Game::Poe1, "rare-eldritch"), (Game::Poe2, "RareWaystoneT15Corrupted"), (Game::Poe2, "HighDamageRareItem")] {
+            for text in [100., 115., 125., 150.] {
+                gpui::set_text_scale(text / 100.);
+                let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+                o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(900.)));
+                o.cx.run_until_parked();
+                woke_ui::places::on();
+                woke_ui::places::taken();
+                o.cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) });
+                let all = woke_ui::places::taken()[0].clone();
+                let words: Vec<_> = all.iter().filter_map(|p| Some((p.0.strip_prefix("words-")?, p.1))).collect();
+                assert!(!words.is_empty(), "{name}: no lines in {all:?}");
+                let one = words.iter().map(|w| w.1[3]).min().unwrap();
+                for (id, [_, _, w, h]) in words {
+                    let row = all.iter().find(|p| p.0 == format!("row-{id}")).unwrap().1;
+                    if h * 2 < one * 3 { continue }
+                    wrapped[(game == Game::Poe2) as usize] += 1;
+                    let tier = all.iter().find(|p| p.0 == format!("tier-{id}")).map_or(0, |p| p.1[2]);
+                    assert!(w + tier >= row[2] * 9 / 10, "{name} at {text} %: line {id} wraps at {w} with a tier of {tier} in a row of {}", row[2]);
+                }
+            }
+        }
+        gpui::set_text_scale(1.);
+        assert!(wrapped.iter().all(|n| *n > 0), "nothing long enough to wrap: {wrapped:?}");
+    }
     #[gpui::test]
     fn one_mod_and_yours_stay_poe1(cx: &mut TestAppContext) { one_mod_and_yours_stay(Game::Poe1, cx) }
     #[gpui::test]

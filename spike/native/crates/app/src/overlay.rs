@@ -313,6 +313,8 @@ pub struct Overlay {
     found: bool,
     /// `--title`: a stand-in's window, whatever the settings say.
     titled: bool,
+    /// Settings' own title of the game's window, as it was at the start: a changed one counts from the next, as today's.
+    own_title: String,
     /// The note that it's ready is still to come: it waits for the game to be in front.
     greeting: bool,
     /// The settings hold a test's own keys: never saved.
@@ -619,7 +621,7 @@ impl Overlay {
         let price = s.widget("price-check");
         let now = crate::web::Settings { builtin_browser: price["builtinBrowser"] == true, circle: price["showCursor"] != false, stash_reader: prefs.stash_reader };
         self.web.update(cx, |w, _| w.settings = now);
-        if !self.titled { platform::send(Cmd::Titles(titles(&s.value, &prefs))) }
+        if !self.titled { platform::send(Cmd::Titles(woke_setup::game::titles(&self.own_title, prefs.game, prefs.last_game))) }
     }
     /// What the Price check page says, for the next checks and the trade client.
     fn apply_choices(&self, cx: &mut Context<Self>) {
@@ -942,7 +944,7 @@ impl Overlay {
     }
     /// A tool's own key: over the game it opens, and shuts again.
     fn toggle_tool(&mut self, id: i64, cx: &mut Context<Self>) {
-        let open = self.active && self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| w["wmWants"] == "show") && self.by_itself(cx).is_none();
+        let open = self.active && self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| w["wmWants"] == "show") && self.windows_seen() && self.by_itself(cx).is_none();
         if open { self.tools.update(cx, |t, cx| t.set(id, false, cx)) } else { self.open_page_tool(id, cx) }
         if !open { platform::open_overlay_now() }
     }
@@ -1026,16 +1028,20 @@ impl Overlay {
         crate::memory::let_go();
         self.say(format!("memory: spare parts given back in {:.1} ms, with {files} answers the page had read ({:.1} MB)", ms(start.elapsed()), bytes as f64 / 1048576.));
     }
-    /// The dock shows whenever the overlay has the keyboard, but not over a price check, unless that is pinned:
-    /// then it's a window like any other, as today.
-    fn dock_up(&self) -> bool {
-        let over = match self.open.as_ref().map(|o| &o.shown) {
-            Some(Shown::Window(_)) => !self.pinned,
-            Some(Shown::Card { .. } | Shown::Rule { .. }) => true,
-            Some(Shown::Ready) | None => false,
-        };
-        self.active && !self.hidden && !self.search.up && !over
+    /// A price check has the overlay to itself while it's open, as today: the dock and the tools are out of
+    /// sight till it closes. Pinned, it is a window like any other.
+    fn check_alone(&self) -> bool {
+        match &self.open {
+            Some(Open { shown: Shown::Window(_), fade: Some(_), .. }) => !self.pinned,
+            Some(Open { shown: Shown::Card { .. }, .. }) => true,
+            // `fade`: the one that only readies the pictures isn't on screen.
+            _ => false,
+        }
     }
+    /// So does the loot filter's card for an item. Its own window stays: the help page there opens that card.
+    fn card_alone(&self) -> bool { self.check_alone() || matches!(&self.open, Some(Open { shown: Shown::Rule { .. }, .. })) }
+    /// The dock shows whenever the overlay has the keyboard, but not over those.
+    fn dock_up(&self) -> bool { self.active && !self.hidden && !self.search.up && !self.card_alone() }
     /// Its menus and All tools lie over every window, a pinned check too, as today. The dock itself lies under them.
     fn dock_drawn(&self, menu: bool, cx: &App) -> Option<AnyElement> {
         (self.dock_up() && self.dock.read(cx).has_popup() == menu).then(|| div().absolute().top_0().left_0().size_full().child(look::frame(1., self.dock.clone())).into_any_element())
@@ -1441,9 +1447,8 @@ impl Overlay {
     }
     /// The loot filter's window: as it was left, or on a rule's own page.
     pub(crate) fn open_loot_at(&mut self, to: Option<(woke_filter_ui::altf::Rule, Option<woke_loot::rows::Row>)>, window: &mut Window, cx: &mut Context<Self>) {
-        // A check on screen to stay is kept beside it; one that goes with the mouse isn't.
-        let stays = (self.active || self.pinned) && matches!(&self.open, Some(Open { shown: Shown::Window(_), .. }));
-        if !stays { self.close(cx) }
+        // A pinned check stays beside it. One that isn't has the overlay to itself, so it goes, as today.
+        if !self.pinned { self.close(cx) }
         let editor = match self.loot.clone() {
             Some(e) => e,
             None => {
@@ -2183,6 +2188,7 @@ impl Render for Overlay {
         woke_ui::look::draws(self.settings.borrow().poe2());
         self.see_tools(screen, cx);
         self.windows_in_sight(window, cx);
+        window.keep_scrolled(self.kept_scrolled(cx));
         self.tips_here(cx);
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         if self.peek && !self.active {
@@ -2277,8 +2283,6 @@ pub fn start(offline: bool, cx: &mut App) {
     woke_ui::art::set_fetch(move |url| pictures.get(url));
 }
 
-/// The game windows to look for.
-fn titles(settings: &serde_json::Value, prefs: &woke_setup::AppPrefs) -> Vec<String> { woke_setup::game::titles(settings["windowTitle"].as_str().unwrap_or(""), prefs.game, prefs.last_game) }
 pub(crate) fn settings_game(game: Game) -> woke_settings::Game { if game == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 } }
 /// One file for both games, as today's.
 fn open_settings(host: &Host, game: Game) -> Settings {
@@ -2342,6 +2346,8 @@ pub fn run(args: &[String]) {
         host.with_looks(|l| looks::first(l, cx));
         let span = checks::first_span(|| host.setup.page_storage());
         let (first, sight, titled) = (host.clone(), host.clone(), stand_in.is_some());
+        let own_title = host.setup.settings()["windowTitle"].as_str().unwrap_or("").to_string();
+        let looked_for = own_title.clone();
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1280.), px(800.))))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, is_movable: false,
@@ -2388,6 +2394,7 @@ pub fn run(args: &[String]) {
                 scans_on: None,
                 found: false,
                 titled,
+                own_title,
                 greeting: false,
                 tools,
                 _tools,
@@ -2479,7 +2486,7 @@ pub fn run(args: &[String]) {
                 Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(),
                 _ => 0,
             }).unwrap_or(0);
-            let titles = stand_in.map_or_else(|| titles(&first.setup.settings(), &first.setup.prefs()), |t| t.split('|').map(str::to_owned).collect());
+            let titles = stand_in.map_or_else(|| { let prefs = first.setup.prefs(); woke_setup::game::titles(&looked_for, prefs.game, prefs.last_game) }, |t| t.split('|').map(str::to_owned).collect());
             platform::start(titles, move |e| {
                 // The item's picture is kept before anything is drawn over it.
                 match (&e, sight.sight()) {
