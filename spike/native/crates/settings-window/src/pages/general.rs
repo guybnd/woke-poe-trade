@@ -5,7 +5,6 @@ use crate::{icons, modules, says};
 use gpui::{AnyElement, IntoElement, div, prelude::*, px, relative};
 use serde_json::{Value, json};
 use std::rc::Rc;
-use woke_ui::parts::bits::toggle;
 use woke_ui::parts::ink;
 use woke_ui::parts::look::*;
 use woke_ui::parts::reach::ByKey;
@@ -439,14 +438,8 @@ pub fn performance(_: bool) -> Page {
     let more = look_switch("woke.perfAdvanced", false);
     let m = more.clone();
     Page::new("").ask("perf-stats", Value::Null).part("", vec![
-        Row::own("health", "", move |see, hands, _, _| {
-            let p = see.get(&asked("perf-stats"));
-            let (line, light, on) = (says::health(&p), says::light(&p), see.on(&more));
-            let (more, hands) = (more.clone(), hands.clone());
-            div().flex().items_center().gap(px(8.)).w_full().px(px(8.)).body(MD).text_color(FG).child(div().flex_none().size(px(10.)).rounded_full().bg(light))
-                .child(div().relative().flex_1().min_w_0().children(word(|| line.clone())).child(line))
-                .child(toggle("perf-more", on, "Advanced", woke_ui::parts::on(move |on: bool, w, cx| (hands.set)(&more, on.into(), "Advanced", w, cx)))).into_any_element()
-        }),
+        Row::switch("more", "Advanced", more, false).no_reset().shown(|see| says::health(&see.get(&asked("perf-stats")))).tag(|see| says::light(&see.get(&asked("perf-stats")))),
+    ]).dress(Dress::Light).part("", vec![
         Row::block("report", "This session", |see| says::report(&see.get(&asked("perf-stats")))).when(move |see| see.on(&m)).hint("Updates every few seconds while this page is open. \"p95\" is the slowest of the usual cases (95th percentile of the last 50). To share the numbers, copy them."),
     ])
 }

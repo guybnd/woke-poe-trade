@@ -189,6 +189,15 @@ impl SettingsWindow {
             return row.w_full().max_w(woke_ui::look::wide(TOOLS)).px(px(8.)).items_center().gap(px(12.)).child(div().flex().flex_1().min_w_0().items_center().gap(px(8.)).child(named(div())).children(hint(id(format!("{}-hint", cell.key)), &r.hint)))
                 .children(control).children(beside).into_any_element()
         }
+        if dress == Dress::Light {
+            let light = r.tag.as_ref().map_or(FAINT, |f| f(&see));
+            let control = self.control(&cell, r, &name, off, docs, w, cx);
+            // Its name works the switch too.
+            let set = r.at().map(|at| (self.sets(&cell, at, &name, false, cx), !see.on(at)));
+            return row.items_center().gap(px(8.)).w_full().px(px(8.)).child(div().flex_none().size(px(10.)).rounded_full().bg(light))
+                .child(div().relative().flex_1().min_w_0().children(word(|| under.clone())).child(under)).children(control)
+                .child(named(div()).id("name").flex_none().cursor_pointer().on_click(move |_, w, cx| if let Some((set, to)) = &set { set((*to).into(), w, cx) })).into_any_element()
+        }
         if let Control::Chips { at, picks, .. } = &r.control {
             let (now, set) = (see.get(at), self.sets(&cell, at, &name, false, cx));
             return row.flex_wrap().px(px(12.)).pb(px(10.)).children(picks(&see).into_iter().enumerate().map(|(i, (v, label))| {

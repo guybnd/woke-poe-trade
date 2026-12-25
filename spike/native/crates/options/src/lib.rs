@@ -55,6 +55,8 @@ pub enum Dress {
     Links,
     /// One line of its own: the words at the start, the control at the end.
     Line,
+    /// How it is now, after a light of the row's colour; a switch and its name at the end.
+    Light,
 }
 impl Page {
     pub fn new(kind: &'static str) -> Page { Page { kind, ..Page::default() } }
