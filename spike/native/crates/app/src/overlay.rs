@@ -2136,7 +2136,7 @@ pub fn run(args: &[String]) {
                 // A box that had the keyboard is gone: Escape and the overlay's key still work.
                 cx.on_focus_lost(window, |this: &mut Overlay, w, cx| { let to = this.front_focus(cx).unwrap_or_else(|| this.keys.clone()); w.focus(&to, cx) }),
             ];
-            let play = play::new(settings.clone(), log && told, window, cx);
+            let play = play::new(settings.clone(), log && told, &host.features, window, cx);
             let kept = kept::new(cx);
             let marks = marks::new(host.clone(), settings.clone(), window, cx);
             let web = cx.new(Web::new);

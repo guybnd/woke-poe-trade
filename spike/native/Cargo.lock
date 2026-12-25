@@ -7437,6 +7437,7 @@ name = "woke-dock"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "futures",
  "gpui",
  "gpui_platform",
  "gpui_renderer_wgpu",
@@ -7687,6 +7688,16 @@ dependencies = [
  "image",
  "serde_json",
  "woke-base",
+]
+
+[[package]]
+name = "woke-search-rows"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "woke-core",
+ "woke-net",
 ]
 
 [[package]]

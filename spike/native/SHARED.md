@@ -156,12 +156,30 @@ switch, key caps). `parts::look` has the colours. A new one is a file beside the
 number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`; of the chart,
 blocks and picture, with the mouse on them: `--example controls -- out/assets <folder>`.
 
-## 3. The dock
+## 3. The dock (ready)
 
-`dock::play::Tool` stays the shape of an icon with its card. It gets methods
-with a default body, none changes: a wheel notch, a message closed by the
-player, a card held open by a key. What is new is that a tool is handed in from
-outside (`Play::add`). A `Tool` only reads the feature's state and asks it.
+An icon over the game with its card is a `woke_dock::play::Tool`. A tool of your crate
+is handed in by one line in `crates/app/src/features.rs`, `icons`:
+
+```rust
+if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesIcon(h))), cx) }
+```
+
+- `id` is one of `row::ORDER`. From then on the page's icon of that name counts for
+  nothing, in both games. `make` runs again when the game changes, so nothing is kept in a
+  tool that must last: a `Tool` only reads the feature's state (`h.state()`: none while it
+  is off, so `Look::show` is false) and asks it (`h.act(..)`).
+- `look` says what the icon shows, `card` draws under its title with `Ink` (`ink.px`,
+  `row`, `button`, `chip`, `keys`, `wheel`, `help`: sized for a pinned card too).
+- `changed` runs when the feature's state is another, and once when it's made: put up lines
+  (`w.peek_as(id, key, text, ms)`, `w.unpeek`), or hold the card for a key (`w.hold(id)`,
+  the same key lets go). Compare with what you had, so an old line doesn't come back.
+- `held` hears that its card is held open, by a click or a key, or let go, whoever did it;
+  `World::held` has it for `look` and `card`. `lines` hears which of its lines are still
+  up: one the player closed, or whose time is over, is gone.
+- The wheel over the icon (`Look::wheel`) or a card (`ink.steps`) comes as `act("wheel", "1")`,
+  a click while you play (`Look::game_click`) as `"game-click"`, a part of the card under
+  the name you gave it.
 
 ## 4. Controls (crates/ui)
 

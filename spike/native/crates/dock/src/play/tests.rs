@@ -725,3 +725,56 @@ fn a_card_makes_way_for_its_window() {
         assert!(c.is_open("trade"), "{g:?}");
     }
 }
+
+/// An icon as another crate has it: it holds its card by a key and keeps a line for each offer.
+struct Offers { heard: Rc<RefCell<Vec<String>>>, new: Rc<RefCell<Vec<&'static str>>> }
+impl Tool for Offers {
+    fn id(&self) -> Id { "trade" }
+    fn look(&self, w: &World) -> Look { Look { badge: Some(format!("{:?}", w.held.get("trade"))), pinnable: true, wheel: true, ..Look::of(w.facts, "trade", "Trades", true) } }
+    fn card(&self, _: &World, _: &Ink) -> gpui::AnyElement { unreachable!() }
+    fn act(&mut self, act: &str, arg: &str, _: &mut World) { self.heard.borrow_mut().push(format!("{act} {arg}")) }
+    fn held(&mut self, by: Option<Held>, _: &mut World) { self.heard.borrow_mut().push(format!("held {by:?}")) }
+    fn lines(&mut self, up: &[String], _: &mut World) { self.heard.borrow_mut().push(format!("lines {}", up.join(","))) }
+    fn changed(&mut self, w: &mut World) {
+        for n in self.new.take() {
+            match n { "key" => w.hold("trade"), "sold" => w.unpeek("trade", Some("1")), n => w.peek_as("trade", n, &format!("offer {n}"), Some(if n == "2" { 1_000. } else { f64::INFINITY })) }
+        }
+    }
+}
+#[test]
+fn an_icon_from_another_crate() {
+    for g in BOTH {
+        let mut c = core(g);
+        let (heard, new): (Rc<RefCell<Vec<String>>>, Rc<RefCell<Vec<&'static str>>>) = Default::default();
+        let (h, n) = (heard.clone(), new.clone());
+        c.from_page(&json!({ "icons": [{ "id": "trade", "title": "The page's", "show": true, "lines": [{ "key": "x", "text": "old", "at": T0 }] }] }));
+        let i = c.add(Box::new(move |_| Some(Box::new(Offers { heard: h.clone(), new: n.clone() }))));
+        c.state(true, false, false);
+        assert!(c.look("trade").unwrap().title == "Trades" && c.lines().0.is_empty());
+        let mut hears = |c: &mut Core, n: &[&'static str]| { new.borrow_mut().extend(n); c.changed(i); c.see(); heard.take().join("; ") };
+        // Its key: open while you play, and the tool's look knows how. The same key lets go.
+        assert_eq!(hears(&mut c, &["key"]), "held Some(Key)");
+        assert!(c.is_open("trade") && c.look("trade").unwrap().badge.as_deref() == Some("Some(Key)"));
+        assert_eq!(hears(&mut c, &["key"]), "held None");
+        assert!(!c.is_open("trade"));
+        // Let go by the player, not by the tool.
+        assert_eq!(hears(&mut c, &["key"]), "held Some(Key)");
+        c.press("trade", true);
+        assert!(hears(&mut c, &[]).contains("held None"), "{g:?}");
+        // A line each: one closed by the player, one whose time is over, one it takes down.
+        assert_eq!(hears(&mut c, &["1", "2", "3"]), "lines 1,2,3");
+        c.close_line("trade", "3");
+        assert_eq!(hears(&mut c, &[]), "lines 1,2");
+        assert_eq!(hears(&mut c, &["3"]), "", "closed stays closed");
+        at(&mut c, 2_000.);
+        assert_eq!(hears(&mut c, &[]), "lines 1");
+        assert_eq!(hears(&mut c, &["sold"]), "lines ");
+        // The page's icon of that name is nothing any more, in the other game neither.
+        c.from_page(&json!({ "icons": [{ "id": "trade", "title": "The page's", "show": true }] }));
+        assert_eq!(c.look("trade").unwrap().title, "Trades");
+        c.game(if g == Game::Poe1 { Game::Poe2 } else { Game::Poe1 });
+        assert_eq!(c.look("trade").unwrap().title, "Trades");
+        c.act("trade", "wheel", "1");
+        assert!(heard.take().contains(&"wheel 1".to_string()));
+    }
+}
