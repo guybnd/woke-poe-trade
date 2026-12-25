@@ -176,8 +176,8 @@ impl Panel {
     /// a match by name alone may be another copy.
     fn rank_listed(&mut self, cx: &mut Context<Self>) {
         let b = &self.listed;
-        // Without its league's prices yet, asks in divines would be left out of the rank.
-        if self.market.as_ref().is_some_and(|m| m.prices.is_loading() && m.prices.book().updated_at.is_none()) { return }
+        // Without its league's prices, not here yet or not to be had, asks in divines would be left out of the rank.
+        if self.market.as_ref().is_some_and(|m| { let b = m.prices.book(); !b.league.is_empty() && b.updated_at.is_none() }) { return }
         let (Some(l), Some(found)) = (b.picked.as_ref().and_then(|id| b.copies.iter().find(|c| c.id == *id)), &b.found) else { return };
         let Some(mut check) = rules::rank(l, &b.rates, &found.asks, found.total, found.all, self.data.is_poe2(), now_ms().round()) else { return };
         let key = format!("{}|{:?}|{:?}|{}|{:?}", l.id, l.price, found.total, found.all, found.asks);
