@@ -1,4 +1,5 @@
 //! Always on: what shows or hides whatever the prices (AlwaysOnPage.vue).
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::{PageCx, priced};
 use crate::always::{self, Is, Line, Lists, Reason};
@@ -116,7 +117,7 @@ impl Always {
         let least = l.step.filter(|_| l.is == Is::Section).map(|s| step_chip(s).tooltip(tip(format!("Shows at least {}", STEP_NAMES[s as usize]))));
         let (a, b, d_, e_) = (l.clone(), l.clone(), l.clone(), l.clone());
         let line = div().placed(id.clone()).group(id.clone()).flex().items_center().gap(px(7.)).px(px(9.)).py(px(2.)).min_h(px(24.)).when(!last || open, |d| d.border_b_1().border_color(LINE))
-            .child(div().w(px(14.)).flex_none().when(folds, |d| d.child(div().placed("fold").reach().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS)).tooltip(tip(if open { "Fold" } else { "Unfold its rows here" }))
+            .child(div().w(px(14.)).flex_none().when(folds, |d| d.child(div().placed("fold").folds(open).reach().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS)).tooltip(tip(if open { "Fold" } else { "Unfold its rows here" }))
                 .on_click(cx.listener(move |this, _, w, cx| this.unfold(&a, w, cx))))))
             .child(div().placed("why").w(px(12.)).flex_none().flex().justify_center().text_color(if l.mine() { ACCENT } else { FAINT }).child(icon(sign, XS)).tooltip(tip(format!("{word}: {}", l.why))))
             .child(self.picture(&l.art, cx))

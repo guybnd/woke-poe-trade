@@ -1,4 +1,5 @@
 //! Drawing a setting: its words, its control, and the marks every one has.
+use woke_ui::parts::moves::Folds as _;
 use super::{Cell, Picking, SettingsWindow, hint, small, told};
 use crate::feature::Do as Ask;
 use gpui::{AnyElement, App, ClipboardItem, Context, Div, IntoElement, SharedString, Window, canvas, div, point, prelude::*, px, relative};
@@ -79,7 +80,7 @@ impl SettingsWindow {
             let head = head.gap(px(8.)).when_some(self.met(&p.title, true), |d, spot| d.relative().bg(ACCENT_SOFT).child(spot.mark()));
             out = out.child(if p.folded {
                 let (at, cell, label) = (p.open_at.clone(), cell.clone(), p.title.clone());
-                div().placed(key.clone()).cursor_pointer().reach().when(more, |d| d.mt(px(-20.)).self_start().hover(|s| s.text_color(FG))).child(head.when(!more, |d| d.child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).text_color(DIM)))).on_click(cx.listener(move |this, _, _, cx| {
+                div().placed(key.clone()).folds(open).cursor_pointer().reach().when(more, |d| d.mt(px(-20.)).self_start().hover(|s| s.text_color(FG))).child(head.when(!more, |d| d.child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).text_color(DIM)))).on_click(cx.listener(move |this, _, _, cx| {
                     if open { this.open.remove(&key); } else { this.open.insert(key.clone()); }
                     // No change of the player's: nothing to undo.
                     if let Some(at) = &at { let had = this.undo.len(); this.put(&cell, at, (!open).into(), label.clone(), false, cx); this.undo.truncate(had) }

@@ -64,6 +64,7 @@ mod view;
 mod window;
 mod bars;
 mod cut_off;
+mod folds;
 pub mod scroll_keys;
 pub mod select;
 mod moves;

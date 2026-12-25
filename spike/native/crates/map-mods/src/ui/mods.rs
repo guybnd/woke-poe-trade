@@ -1,4 +1,5 @@
 //! The lists of mods to rate: PoE 1's Maps, Heist and Charts, PoE 2's Waystones, Tablets, Juice, Trials and Expedition.
+use woke_ui::parts::moves::Folds as _;
 use super::bits::*;
 use super::rows::{Cell, FOUND, Found, Mod, Row, Trial, by_rating};
 use super::{Filter, MapModsWindow, Now, Tab, View, key_of};
@@ -163,7 +164,7 @@ impl MapModsWindow {
             .map(|d| if r == Rating::Ok { d.text_color(DIM).border_color(LINE).bg(PANEL_2).hover(|s| s.text_color(FG)) } else { d.text_color(ink(r)).border_color(Rgba { a: 0.45, ..ink(r) }).bg(Rgba { a: 0.13, ..ink(r) }) });
         let (fold, unfold) = (n.tell.clone(), n.tell.clone());
         wrap().min_w_0()
-            .child(div().placed("presets").flex().flex_none().items_center().gap(px(5.)).mr(px(2.)).num(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child("Presets").child(icon(if open { '\u{f077}' } else { '\u{f078}' }, px(9.)))
+            .child(div().placed("presets").folds(open).flex().flex_none().items_center().gap(px(5.)).mr(px(2.)).num(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child("Presets").child(icon(if open { '\u{f077}' } else { '\u{f078}' }, px(9.)))
                 .tooltip(tip("Groups of mods rated together")).on_click(move |_, _, _| fold(Do::Fold(!open))))
             .children(shown.into_iter().map(|&(p, r)| {
                 let words = if p.why.is_empty() { "Click: Care → Bad → off".to_owned() } else { format!("{}. Click: Care → Bad → off", p.why) };

@@ -1,5 +1,6 @@
 //! The Character tab: the build against what you wear, socket and have
 //! allocated (CharacterTab.vue, CharacterTabPoe2.vue and CharDiffRows.vue).
+use woke_ui::parts::moves::Folds as _;
 use super::BuildsWindow;
 use super::bits::{caps, caps_row, dim, small};
 use super::gear::{price, price_range};
@@ -86,7 +87,7 @@ impl BuildsWindow {
         let counts = [div().text_color(ACCENT).child(format!("{} to take", d.added)), div().text_color(DOWN).child(format!("{} to refund", d.removed))];
         let line = div().flex().items_center().gap(px(8.));
         let line = if d.added_names.is_empty() && d.removed_names.is_empty() { line.children(counts).into_any_element() } else {
-            line.placed("notables").cursor_pointer().reach().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS).text_color(FAINT)).children(counts).tooltip(tip(if open { "Hide the notables" } else { "Show which notables" }))
+            line.placed("notables").folds(open).cursor_pointer().reach().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS).text_color(FAINT)).children(counts).tooltip(tip(if open { "Hide the notables" } else { "Show which notables" }))
                 .on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Set("notablesOpen", json!(!open))))).into_any_element()
         };
         let show = a.it.tree_title.clone().map(|t| button("show-tree").placed("show-tree").ml_auto().gap(px(5.)).child(icon('\u{f542}', XS)).child("Show on tree").on_click(cx.listener(move |this, _, w, cx| this.open_tree(&t, true, w, cx))));

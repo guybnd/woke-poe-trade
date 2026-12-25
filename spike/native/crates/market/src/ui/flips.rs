@@ -1,4 +1,5 @@
 //! The Flips window and its icon over the game (WidgetScarabFlip.vue). PoE 1 only.
+use woke_ui::parts::moves::Folds as _;
 use super::*;
 use crate::flip_tool::{Do, Flips, KIND, Note, Shown, Table as Numbers, View, capital, percent};
 use crate::flips::{Bucket, By, Flip, How, Range, Row, Source, Supply, short, tribe_icon};
@@ -163,6 +164,7 @@ impl FlipsWindow {
                 }
             };
             let d = l.cells(cells);
+            let d = if let Line::Tribe(_, open) = row { d.folds(*open) } else { d };
             match row.item() {
                 Some(n) => names(d, Named::new(n.to_string()).kind(Some(kind)), &popups, Vec::new).into_any_element(),
                 None => d.tooltip(tip(if matches!(row, Line::Tribe(_, true)) { "Hides its Tattoos" } else { "Shows its Tattoos" })).into_any_element(),

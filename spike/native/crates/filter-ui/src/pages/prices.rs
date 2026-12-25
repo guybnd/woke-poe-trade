@@ -1,5 +1,6 @@
 //! The Price updates tab (PriceReviewTab.vue): how the filter follows prices,
 //! what waits for your answer, what moves soon and what moved.
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::look::*;
@@ -440,7 +441,7 @@ fn hint_(t: impl Into<SharedString>) -> Div { div().min_w_0().truncate().num(XS)
 fn badge(n: usize, ink: Rgba) -> Div { div().flex_none().px(px(7.)).rounded(px(9.)).bg(if ink == WARN { WARN } else { GOLD }).text_color(PANEL_SOLID).num(XS).child(n.to_string()) }
 /// A list's header: a click folds it.
 fn band(id: SharedString, open: bool, ink: Rgba) -> Stateful<Div> {
-    div().placed(id).flex().flex_none().items_center().gap(px(10.)).px(px(12.)).py(px(6.)).bg(PANEL_2).border_t_1().border_b_1().border_color(LINE_STRONG).label(px(16.)).text_color(ink).cursor_pointer().reach().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS))
+    div().placed(id).folds(open).flex().flex_none().items_center().gap(px(10.)).px(px(12.)).py(px(6.)).bg(PANEL_2).border_t_1().border_b_1().border_color(LINE_STRONG).label(px(16.)).text_color(ink).cursor_pointer().reach().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS))
 }
 fn fold_button(id: &'static str) -> Stateful<Div> { div().placed(id).flex_none().px(px(12.)).py(px(1.)).border_1().border_color(FRAME_HI).rounded(px(2.)).label(px(13.)).text_color(GOLD_HI).cursor_pointer().hover(|s| s.border_color(ACCENT).text_color(ACCENT)) }
 fn link(id: &'static str) -> Stateful<Div> { div().placed(id).flex_none().num(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.underline()) }

@@ -1,5 +1,6 @@
 //! A card's side: its sections, each with numbers to set, words, lines, a
 //! table and how it is sorted, and its buttons.
+use woke_ui::parts::moves::Folds as _;
 use crate::SearchBox;
 use crate::detail::{Detail, Whose};
 use crate::draw::*;
@@ -252,7 +253,7 @@ impl SearchBox {
                 match caret { Some(c) => place(k).child(div().flex().items_start().child(c).child(inner)), None => place(k).child(inner) }
             });
             let line = div().placed(SharedString::from(format!("row {at} {j}"))).flex().flex_none().items_start().py(px(3.)).border_b_1().border_color(LINE_SOFT).when(at_level(r), |d| d.bg(ACCENT_SOFT)).children(cells)
-                .when(opens, |d| d.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(ACCENT_SOFT)).on_click(cx.listener(move |b, _, _, cx| { if !b.ladders.remove(&(at, j)) { b.ladders.insert((at, j)); } cx.notify() })));
+                .when(opens, |d| d.folds(is_open).cursor(woke_ui::cursors::ROW).hover(|s| s.bg(ACCENT_SOFT)).on_click(cx.listener(move |b, _, _, cx| { if !b.ladders.remove(&(at, j)) { b.ladders.insert((at, j)); } cx.notify() })));
             body.push(line.into_any_element());
             if is_open && opens { body.push(ladder(&r.ladder).into_any_element()) }
         }

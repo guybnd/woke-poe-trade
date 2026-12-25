@@ -1,4 +1,5 @@
 //! A gem's other versions with their poe.ninja prices, and "Vaal it?".
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::by_name::version_tip;
 use super::item_menu::Named;
@@ -70,7 +71,7 @@ impl Panel {
         let g = self.extras.gem.as_ref().filter(|g| g.count > 1 && !self.by_exchange())?;
         let (rates, poe2, open) = (self.rates(), self.data.is_poe2(), self.kit.folds.is_open("gem-versions"));
         let price = |c: f64| coined(&rates, c, 11.5, 16., poe2);
-        let head = div().placed("gem-fold").flex().items_center().gap(px(5.)).py(px(1.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+        let head = div().placed("gem-fold").folds(open).flex().items_center().gap(px(5.)).py(px(1.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
             .child(div().w(px(8.)).flex().justify_center().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(8.))))
             .child(div().text_color(FG).child(format!("{} versions", g.count)))
             .on_click(cx.listener(|this, _, _, cx| { this.kit.folds.toggle("gem-versions"); cx.notify() }))

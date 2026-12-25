@@ -9,6 +9,7 @@ mod prices;
 
 pub use dock::{MechanicsIcon, key_used};
 
+use woke_ui::parts::moves::Folds as _;
 use crate::feature::{BETRAYAL, Do, KIND, Mechanics, State, View};
 use crate::prefs::Edit;
 use crate::table::{Mechanic, table};
@@ -157,7 +158,7 @@ impl MechanicsWindow {
             }));
         }
         let open = self.now.prefs.tips;
-        let head = group("Rules of thumb", set).placed("tips").cursor_pointer().reach().child(count(v.of.tips.len()))
+        let head = group("Rules of thumb", set).placed("tips").folds(open).cursor_pointer().reach().child(count(v.of.tips.len()))
             // To go when WOKEPOET-156 rewrites the guide for 3.30.
             .when(!self.now.poe2, |d| d.child(chip(false).id("guide-version").relative().text_color(WARN).border_color(WARN.alpha(0.45)).child("3.29").tooltip(tip("Written for 3.29: many mechanics change in 3.30, and this guide is being updated."))))
             .child(div().relative().flex_1()).child(icon(if open { '\u{f107}' } else { '\u{f105}' }, SM).relative().flex_none())

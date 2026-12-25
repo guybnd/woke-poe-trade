@@ -1,6 +1,7 @@
 //! PoE 2's Mageblood lookup (MagebloodLookup.vue): folded to one line of its
 //! picks; open, each legacy as the PoE 1 flask it is named after, and a last
 //! tile for extra copies.
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use super::picker::{frame, tick};
@@ -36,7 +37,7 @@ impl Panel {
             .when(f.picks.is_empty(), |d| d.child(small().child("No legacies ticked")))
             .when(f.shown_extra() > 0, |d| d.child(div().px(px(4.)).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(3.)).child(format!("+{} {}", f.shown_extra(), if f.is_any() { "any" } else { "extra" })))));
         let head = div().flex().items_center().gap(px(6.)).px(px(8.)).py(px(3.)).min_w_0().when(open, |d| d.border_b_1().border_color(LINE))
-            .child(turn(div().placed("legacies-fold")).flex_none().w(px(16.)).text_color(DIM).hover(|s| s.text_color(FG)).tooltip(tip(if open { "Fold the lookup to one line" } else { "Open the lookup to change the legacies" }))
+            .child(turn(div().placed("legacies-fold")).folds(open).flex_none().w(px(16.)).text_color(DIM).hover(|s| s.text_color(FG)).tooltip(tip(if open { "Fold the lookup to one line" } else { "Open the lookup to change the legacies" }))
                 .child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, px(12.))))
             .child(tick("legacies-on", on, "Mage's Legacies").tooltip(tip("Search by the legacies below. Off, the search ignores legacies."))
                 .on_click(cx.listener(|this, _, _, cx| this.change_legacies(cx, |f| f.disabled = !f.disabled))))

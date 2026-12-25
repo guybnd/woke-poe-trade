@@ -1,5 +1,6 @@
 //! What a strategy's maps take, what they earned, its regexes, and its tree read out
 //! (AtlasLoadout.vue).
+use woke_ui::parts::moves::Folds as _;
 use super::bits::*;
 use super::tree::{primary, whole_picture};
 use crate::feature::{Atlas, Do, Shown};
@@ -250,7 +251,7 @@ impl Loadout {
         let folded = s.library.totals_folded;
         let fold = act(&self.feature, Do::Edit(Edit::FoldTotals(!folded)));
         let count = (t.of.is_some() && t.error.is_none() && !t.url.is_empty()).then(|| div().ml_auto().num(SM).text_color(DIM).child(format!("{} points · {} notables", t.taken.len(), t.notables)));
-        let mut out = div().flex().flex_col().flex_none().gap(px(3.)).child(div().placed("totals-fold").flex().items_center().gap(px(6.)).pt(px(8.)).pb(px(2.)).label(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(FG)).child(icon(if folded { '\u{f054}' } else { '\u{f078}' }, px(9.))).child("Tree totals").children(count).tooltip(tip("What the taken passives add up to")).on_click(fold));
+        let mut out = div().flex().flex_col().flex_none().gap(px(3.)).child(div().placed("totals-fold").folds(!folded).flex().items_center().gap(px(6.)).pt(px(8.)).pb(px(2.)).label(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(FG)).child(icon(if folded { '\u{f054}' } else { '\u{f078}' }, px(9.))).child("Tree totals").children(count).tooltip(tip("What the taken passives add up to")).on_click(fold));
         if t.url.is_empty() {
             out = out.child(div().flex().flex_wrap().text_color(FAINT).child("Nothing taken yet.\u{a0}").child(div().placed("open-tree").text_color(ACCENT).cursor_pointer().reach().hover(|s| s.text_color(GOLD_HI)).child("Open the tree").on_click(cx.listener(|_, _, _, cx| cx.emit(Did::Tree(true))))).child("\u{a0}and click passives,").child("or paste a link:"))
         }

@@ -1,6 +1,7 @@
 //! One offer (OfferRow.vue): a line, or all of it with what can be sent. In a
 //! folded line the item's name has all the room there is, and what a click does
 //! comes up over the price and the time under the mouse.
+use woke_ui::parts::moves::Folds as _;
 use super::item::{name, picture};
 use super::{PAD, Tell, chip, small};
 use crate::book::{Closed, Dir, Offer, Reply, Step, StepState, steps};
@@ -93,7 +94,7 @@ pub fn offer(o: &Offer, r: Option<&Row>, l: Look, tell: &Tell) -> AnyElement {
             .child(div().flex().items_center().gap(px(6.)).min_h(woke_ui::look::tall(20.)).child(faint(div().flex().min_w_0().items_center().gap(px(6.))).child(who()).children(status.map(|(sign, says, ink)| tag(ink).children(spot(|| format!("is {says}"))).child(icon(sign, XS)).child(says))).children(again)).child(time))
             .child(faint(div().flex().items_center().gap(px(6.)).min_h(woke_ui::look::tall(20.))).children(picture(&o.item, o.bulk)).child(item_name()).child(price().ml_auto()).children(delta))
     };
-    let head = div().id("head").child(head).when(!closed, |d| d.cursor_pointer().reach().on_click(act(Do::Expand(o.id.clone()))));
+    let head = div().id("head").child(head).when(!closed, |d| d.folds(l.open).cursor_pointer().reach().on_click(act(Do::Expand(o.id.clone()))));
     div().placed(id.clone()).group(id).flex().flex_none().flex_col().gap(px(2.)).px(px(PAD)).py(px(4.)).when(!l.first, |d| d.border_t_1().border_color(LINE)).child(head)
         .when(l.open && !closed, |d| d.children(all_of_it(o, r, &l, tell))).into_any_element()
 }

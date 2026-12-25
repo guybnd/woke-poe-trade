@@ -1,5 +1,6 @@
 //! What stands beside the price check window and the instant card: the item's
 //! family, recipes, drops and kinds, and under them a beast's Blood Altar.
+use woke_ui::parts::moves::Folds as _;
 use woke_base::lock;
 use woke_ui::places::Placed as _;
 use super::Panel;
@@ -399,7 +400,7 @@ impl Side {
         div().flex_none().num(SM * self.k()).text_color(FAINT).whitespace_nowrap().child(text.into())
     }
     fn fold(&self, id: String, open: bool, first: bool, title: String) -> Stateful<Div> {
-        self.head().when(!first, |d| d.border_t_1()).placed(SharedString::from(id)).cursor_pointer().hover(|s| s.bg(c(0x16120d)))
+        self.head().when(!first, |d| d.border_t_1()).placed(SharedString::from(id)).folds(open).cursor_pointer().hover(|s| s.bg(c(0x16120d)))
             .child(div().w(self.z(10.)).flex_none().child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS * self.k()).text_color(FAINT)))
             // A long base goes on under it, as on the page.
             .child(div().min_w_0().child(title))

@@ -61,6 +61,7 @@ struct Depths {
     opacity: f32,
     layers: usize,
     moves: usize,
+    heads: usize,
 }
 
 impl Window {
@@ -74,6 +75,7 @@ impl Window {
             opacity: self.element_opacity,
             layers: self.next_frame.scene.open_layers(),
             moves: self.next_frame.scene.groups.depth(),
+            heads: self.fold_heads.len(),
         }
     }
 
@@ -85,6 +87,7 @@ impl Window {
         self.image_cache_stack.truncate(was.images);
         self.element_opacity = was.opacity;
         self.next_frame.scene.groups.back_to(was.moves);
+        self.fold_heads.truncate(was.heads);
         while self.next_frame.scene.open_layers() > was.layers {
             self.next_frame.scene.pop_layer();
         }

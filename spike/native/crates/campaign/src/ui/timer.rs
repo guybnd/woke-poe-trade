@@ -1,4 +1,5 @@
 //! The run timer's window: the run you're on by act, its timeline, and past runs.
+use woke_ui::parts::moves::Folds as _;
 use super::review::{Looked, View, review};
 use super::*;
 use crate::feature::{Do, Found, Levelling, Looking, Shown, TIMER, Times};
@@ -175,7 +176,7 @@ impl TimerWindow {
         if quit.is_empty() { return out }
         let open = self.now().is_some_and(|s| s.quits);
         let sign = if open { '\u{f078}' } else { '\u{f054}' };
-        out.push(row("quits").cursor_pointer().reach().text_color(DIM).gap(px(6.)).child(div().w(px(10.)).child(icon(sign, px(9.)))).child(format!("Quit early ({})", quit.len())).on_click(cx.listener(move |s, _, _, _| s.runs.act(Do::Quits(!open)))).into_any_element());
+        out.push(row("quits").folds(open).cursor_pointer().reach().text_color(DIM).gap(px(6.)).child(div().w(px(10.)).child(icon(sign, px(9.)))).child(format!("Quit early ({})", quit.len())).on_click(cx.listener(move |s, _, _, _| s.runs.act(Do::Quits(!open)))).into_any_element());
         if open { out.extend(quit.iter().map(|r| self.past_row(r, t, l, cx))) }
         out
     }

@@ -148,3 +148,52 @@ fn off_is_off(cx: &mut TestAppContext) {
     r.set(|s| (s.red, s.note, s.menu) = (false, None, false));
     assert!(r.quads(RED).is_empty() && r.quads(0x00ff01).is_empty() && !r.moving());
 }
+
+/// Two parts that fold in a box that scrolls, and something beside it that doesn't move.
+struct Folding(Rc<RefCell<(bool, bool)>>);
+impl Render for Folding {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        use moves::Folds as _;
+        let open = *self.0.borrow();
+        let line = |ink: u32, tall: f32| div().flex_none().w(px(80.)).h(px(tall)).bg(rgb(ink));
+        let part = |n: usize, open: bool, inside: u32| div().flex_none().flex().flex_col().w(px(100.)).bg(rgb(0x101010 * (n as u32 + 1))).child(line(0x00aa00 + n as u32, 20.).id(("head", n)).folds(open)).children(open.then(|| line(inside, 60.)));
+        div().size_full().flex().flex_col().child(div().id("all").h(px(300.)).flex_none().flex().flex_col().overflow_y_scroll().child(part(0, open.0, RED)).child(part(1, open.1, BLUE)).child(line(0xffff00, 10.)))
+            .child(line(0x00ffff, 10.))
+    }
+}
+#[gpui::test]
+fn a_part_that_opens_glides_and_so_does_what_is_under_it(cx: &mut TestAppContext) {
+    let of = Rc::new(RefCell::new((false, false)));
+    let given = of.clone();
+    let (view, cx) = cx.add_window_view(|_, _| Folding(given));
+    let mut r = Rig { of: Rc::default(), view: cx.update(|_, cx| gpui::AppContext::new(cx, |_| View(Rc::default()))), cx };
+    let set = |r: &mut Rig, to: (bool, bool)| { *of.borrow_mut() = to; view.update(r.cx, |_, cx| cx.notify()); r.cx.run_until_parked(); r.at(0) };
+    let foot = |r: &mut Rig, ink: u32| { let s = r.cx.update(|w, _| w.scale_factor()); let q = &r.quads(ink)[0]; (q.bounds.origin.y.0 / s, q.bounds.size.height.0 / s, (q.content_mask.bounds.origin.y.0 + q.content_mask.bounds.size.height.0) / s) };
+    set(&mut r, (false, false));
+    assert!(!r.moving());
+    set(&mut r, (true, false));
+    assert!(r.moving());
+    // The next head is still near its old place, and so is the last line. What opened is there, seen a little.
+    let (next, last, red) = (r.one(0x00aa01).1, r.one(0xffff00).1, r.one(RED));
+    assert!(next > 20. && next < 60. && last - next == 20., "{next} {last}");
+    assert!(red.1 == 20. && red.2 > 0. && red.2 < 0.3 && (foot(&mut r, RED).2 - next).abs() <= 1., "{red:?}");
+    assert!((foot(&mut r, 0x101010).1 - next).abs() <= 1., "its ground ends there too");
+    assert_eq!(r.one(0x00ffff).1, 300., "what is beside the box stays");
+    r.at(140);
+    assert_eq!((r.one(0x00aa01).1, r.one(0xffff00).1, r.one(RED).2, r.moving()), (80., 100., 1., false));
+    // Another draw on the way goes on, and a second click goes back from where it is.
+    set(&mut r, (true, true));
+    r.cx.executor().advance_clock(Duration::from_millis(40));
+    set(&mut r, (true, true));
+    let half = r.one(0xffff00).1;
+    assert!(half > 130. && half < 160., "{half}");
+    set(&mut r, (true, false));
+    let back = r.one(0xffff00).1;
+    assert!(back <= half + 1. && back > 100. && r.quads(BLUE).is_empty(), "{half} {back}");
+    r.at(140);
+    assert_eq!((r.one(0xffff00).1, foot(&mut r, 0x202020).1), (100., 20.));
+    // Off is off.
+    r.cx.update(|_, cx| cx.set_reduce_motion(true));
+    set(&mut r, (false, false));
+    assert_eq!((r.one(0xffff00).1, r.moving()), (40., false));
+}

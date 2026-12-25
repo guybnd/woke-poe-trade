@@ -105,6 +105,10 @@ pub(crate) struct Group {
     within: Option<Bounds<ScaledPixels>>,
     /// Where it's wider or narrower from.
     left: f32,
+    /// So much of `within` isn't open yet, at its foot.
+    shut: f32,
+    /// So much lower than in the end are its boxes.
+    low: f32,
     /// The movement it's in.
     outer: u16,
 }
@@ -112,13 +116,25 @@ impl Group {
     pub fn outer_of(&self) -> u16 {
         self.outer
     }
+    pub fn new(of: Moving, outer: u16) -> Group {
+        Group { of, from: point(0., 0.), within: None, left: 0., shut: 0., low: 0., outer }
+    }
+    pub fn from(self, down: f32) -> Group {
+        Group { from: point(0., down), ..self }
+    }
+    pub fn within(self, within: Bounds<ScaledPixels>, shut: f32) -> Group {
+        Group { within: Some(within), shut, ..self }
+    }
+    pub fn low(self, low: f32) -> Group {
+        Group { low, ..self }
+    }
     /// Both are the one movement.
     pub fn is_of(&self, other: &Group) -> bool {
         Rc::ptr_eq(&self.of.0, &other.of.0)
     }
     /// The same in another scene.
     pub fn again(&self, outer: u16) -> Group {
-        Group { of: self.of.clone(), from: self.from, within: self.within, left: self.left, outer }
+        Group { of: self.of.clone(), from: self.from, within: self.within, left: self.left, shut: self.shut, low: self.low, outer }
     }
 }
 /// The movements of a scene.
@@ -143,6 +159,16 @@ impl Groups {
     }
     pub fn back_to(&mut self, depth: usize) {
         self.open.truncate(depth)
+    }
+    /// That movement or one it's in is this one.
+    pub fn is_in(&self, mut at: u16, way: &Moving) -> bool {
+        while let Some(g) = self.all.get(at as usize) {
+            if Rc::ptr_eq(&g.of.0, &way.0) {
+                return true;
+            }
+            at = g.outer;
+        }
+        false
     }
     /// Its number. Past the most there can be, the one that is open.
     pub fn add(&mut self, group: Group) -> u16 {
@@ -169,6 +195,8 @@ impl Groups {
             far.origin.x.0 += g.from.x;
             far.origin.y.0 += g.from.y;
             all = all.union(&far);
+            // One that was higher.
+            all.size.height.0 += (-g.low).max(0.);
             at = g.outer;
         }
         all
@@ -180,13 +208,17 @@ impl Groups {
             let (off, seen, goes) = g.of.at(now);
             self.going |= goes;
             let wide = (g.of.0.wide != 1. && goes).then(|| (g.left, 1. + (g.of.0.wide - 1.) * off));
-            Pose { wide, by: point((g.from.x * off).round(), (g.from.y * off).round()), seen, within: g.within.filter(|_| goes), outer: g.outer }
+            Pose { wide, by: point((g.from.x * off).round(), (g.from.y * off).round()), seen, low: (g.low * off).round(), outer: g.outer, within: g.within.filter(|_| goes).map(|mut within| {
+                within.size.height.0 -= (g.shut * off).round();
+                within
+            }) }
         }).collect()
     }
 }
 pub(crate) struct Pose {
     /// From this side on, and how wide against what it was painted.
     wide: Option<(f32, f32)>,
+    low: f32,
     by: Point<f32>,
     seen: f32,
     within: Option<Bounds<ScaledPixels>>,
@@ -208,11 +240,15 @@ pub(crate) fn placed(poses: &[Pose], mut at: u16, mask: Bounds<ScaledPixels>) ->
     (by, seen, mask)
 }
 
-/// A box of this movement as wide as it is now.
-pub(crate) fn widened(poses: &[Pose], at: u16, mut bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
+/// A box of this movement as wide and as high as it is now.
+pub(crate) fn widened(poses: &[Pose], mut at: u16, mut bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
     if let Some((left, wide)) = poses.get(at as usize).and_then(|p| p.wide) {
         bounds.origin.x.0 = left + (bounds.origin.x.0 - left) * wide;
         bounds.size.width.0 *= wide;
+    }
+    while let Some(p) = poses.get(at as usize) {
+        bounds.size.height.0 = (bounds.size.height.0 - p.low).max(0.);
+        at = p.outer;
     }
     bounds
 }
@@ -236,7 +272,8 @@ impl Window {
             within
         });
         let outer = self.next_frame.scene.groups.now();
-        self.next_frame.scene.groups.begin(Group { of: moving.clone(), from, within, left: 0., outer });
+        let group = Group { from, within, ..Group::new(moving.clone(), outer) };
+        self.next_frame.scene.groups.begin(group);
     }
     /// Paints a part that comes into place, or goes.
     pub fn with_moving<R>(&mut self, moving: &Moving, f: impl FnOnce(&mut Self) -> R) -> R {

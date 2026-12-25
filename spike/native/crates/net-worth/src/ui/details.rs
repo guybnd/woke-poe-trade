@@ -1,5 +1,6 @@
 //! Under Details: the line and what you make an hour, side by side, then what
 //! came and went beside your sales, where it all is, and how prices moved.
+use woke_ui::parts::moves::Folds as _;
 use super::bits::*;
 use super::hold::{Known, Now, rate_tip};
 use super::items::{Hold as Held, hold_line};
@@ -335,7 +336,7 @@ fn changes_col(v: &NetWorthWindow, ui: &Ui, n: &Now, tonight: Option<&Session>, 
         let spends = spend_rows(ui, &g.group, &shares);
         let key = g.group.key.clone();
         let title = if open { g.group.title.clone() } else { format!("{} · {}", g.group.title, words::many(g.group.rows.len(), "change", "changes")) };
-        rows.push(div().placed(SharedString::from(format!("group {key}"))).flex().flex_none().items_center().gap(px(6.)).mt(px(4.)).num(XS).text_color(DIM).border_b_1().border_dashed().border_color(LINE).cursor_pointer().reach().hover(|s| s.text_color(FG))
+        rows.push(div().placed(SharedString::from(format!("group {key}"))).folds(open).flex().flex_none().items_center().gap(px(6.)).mt(px(4.)).num(XS).text_color(DIM).border_b_1().border_dashed().border_color(LINE).cursor_pointer().reach().hover(|s| s.text_color(FG))
             .child(div().flex_none().w(px(8.)).child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, px(10.)))).child(div().min_w_0().truncate().child(title))
             .children(spends.iter().any(|r| r.spent).then(|| mark("purchase", "purchase", INFO, "A purchase: it counts 0 toward profit per hour and the session"))).children((!g.sales.is_empty()).then(|| mark("sale", "sale", GOLD, "Items sold on pathofexile.com in this refresh"))).child(div().flex_1())
             .child(div().id("net").flex_none().text_color(tone(Some(g.group.net))).child(ui.change(g.group.net, 12.)).tooltip(tip(ui.money.raw(g.group.net)))).on_click(ui.click(move |v, _, _| { v.hold.more.toggled.insert(key.clone(), !open); })).into_any_element());

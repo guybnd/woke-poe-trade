@@ -1,4 +1,5 @@
 //! The mods: their heading, the tiles over them and the rows in order.
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::{Panel, by_name::priced_tip, magic_menu::BASE_ITEM};
 use gpui::{AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, Rgba, Window, div, prelude::*, px, relative};
@@ -147,7 +148,7 @@ impl Panel {
                 .tooltip(tip(if !none { "Untick every mod. Searches only when you press Search." } else { "Tick the mods back. Searches only when you press Search." }))
                 .on_click(cx.listener(|this, _, _, cx| { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) })).into_any_element());
         }
-        out.push(div().placed("fold").flex().flex_none().items_center().gap(px(5.)).cursor_pointer().text_color(FG)
+        out.push(div().placed("fold").folds(self.list_open).flex().flex_none().items_center().gap(px(5.)).cursor_pointer().text_color(FG)
             .child(self.counted()).child(icon(if self.list_open { '\u{f077}' } else { '\u{f078}' }, px(9.)).text_color(DIM))
             .tooltip(tip(if self.list_open { "Fold the mods away. Doesn't change the search." } else { "Show the mods" }))
             .on_click(cx.listener(|this, _, _, cx| { this.list_open = !this.list_open; cx.notify() })).into_any_element());

@@ -560,9 +560,11 @@ impl Element for UniformList {
             window,
             cx,
             |_, window, cx| {
+                let (heads, begun) = window.boxes_begin();
                 for item in &mut request_layout.items {
                     item.paint(window, cx);
                 }
+                window.box_ends(heads, begun, bounds, Some(bounds.size.height));
                 for decoration in &mut request_layout.decorations {
                     decoration.paint(window, cx);
                 }

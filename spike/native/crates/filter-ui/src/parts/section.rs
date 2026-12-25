@@ -1,4 +1,5 @@
 //! A section's header row: fold arrow, picture, name, what it shows, its state.
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::On;
 use super::reach::ByKey;
@@ -12,7 +13,7 @@ use woke_ui::widgets::tip;
 pub fn card() -> Div { div().flex().flex_col().flex_none().max_w(px(960.)).border_1().border_color(LINE).rounded(px(2.)) }
 /// The header: click to fold. Put the columns in as children; `col` sizes them.
 pub fn header(id: impl Into<SharedString>, open: bool, fold: On<()>) -> Stateful<Div> {
-    div().placed(id.into()).flex().items_center().gap(px(10.)).px(px(8.)).py(px(4.)).min_h(px(32.)).cursor_pointer().reach().hover(|s| s.bg(ca(0xffffff, 0.02)))
+    div().placed(id.into()).folds(open).flex().items_center().gap(px(10.)).px(px(8.)).py(px(4.)).min_h(px(32.)).cursor_pointer().reach().hover(|s| s.bg(ca(0xffffff, 0.02)))
         .on_click(move |_, w, cx| fold((), w, cx))
         .child(div().flex_none().w(px(10.)).text_color(DIM).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.))))
 }

@@ -1,6 +1,7 @@
 //! The Market window (WidgetMarketTracker.vue) with Movers, the Watchlist and
 //! the search of every price, and its icon over the game. The Prices tab is in
 //! shelf.rs, the Map tab in map_view.rs.
+use woke_ui::parts::moves::Folds as _;
 use super::*;
 use crate::alerts::{self, Side};
 use crate::feature::{Do, Id as ItemId, KIND, LEAST, Market, Picks, Row, Shown, Tab, Why};
@@ -296,7 +297,7 @@ impl MarketWindow {
                     let shut = { let (me, of) = (me.clone(), key(r)); move |_: &gpui::ClickEvent, w: &mut Window, cx: &mut App| { cx.stop_propagation(); let _ = me.update(cx, |this, cx| if this.editor.as_ref().is_some_and(|e| e.of == of) { this.editor = None; cx.notify() } else { this.edit(of.clone(), w, cx) }); } };
                     names(l.cells([
                         star(key(r), true, "Remove from watchlist", "Del"), with_art(&x.kind, &x.name, &x.variant).into_any_element(),
-                        alert_chips(r, &s).on_click(shut).into_any_element(),
+                        alert_chips(r, &s).folds(matches!(all.get(l.i + 1), Some(Entry_::Editor))).on_click(shut).into_any_element(),
                         div().w_full().h(px(20.)).children(spark(r, &s)).into_any_element(),
                         price_as("now", r.now.map(|c| s.rates.format(c, Show::Auto, x.name == "Exalted Orb")), live.and_then(|i| thin_mark(i.gaps, i.vol, s.poe2)).map(|t| t.text()), s.poe2).into_any_element(),
                         div().placed("change").child(delta(r.line.as_ref().and_then(|l| l.change))).tooltip(tip("Change over 24h")).into_any_element(),

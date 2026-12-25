@@ -1,5 +1,6 @@
 //! The one style editor: a rule, a step, a section and an item all open this
 //! one (StyleEditor.vue): size, colours, sound, beam and map icon.
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::bits::{COLOURS, NONE, SHAPES, Spot, css, game_colour, glyph, icon_button, slide};
 use super::choose::{segmented, select};
@@ -144,7 +145,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
     let fold = |n: u8, title: &'static str, now: AnyElement, is_on: bool, flip: On<bool>| {
         let mem = mem.clone();
         div().flex().items_center().gap(px(6.)).pr(px(6.)).bg(PANEL_2).rounded(px(2.))
-            .child(div().placed(title).flex().flex_1().min_w_0().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).border_1().border_color(NONE).rounded(px(2.)).num(SM).text_color(DIM).cursor_pointer().hover(|s| s.border_color(LINE)).reach()
+            .child(div().placed(title).folds(open == Some(n)).flex().flex_1().min_w_0().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).border_1().border_color(NONE).rounded(px(2.)).num(SM).text_color(DIM).cursor_pointer().hover(|s| s.border_color(LINE)).reach()
                 .child(icon(if open == Some(n) { '\u{f078}' } else { '\u{f054}' }, px(9.))).child(div().flex_none().child(title)).child(div().flex().flex_auto().min_w_0().justify_end().child(now))
                 .on_click(move |_, _, cx| mem.update(cx, |m, cx| { m.open = if m.open == Some(n) { None } else { Some(n) }; cx.notify() })))
             .child(slide(SharedString::from(format!("{title}-on")), is_on).tooltip(tip(format!("Turn {} {}", title.to_lowercase(), if is_on { "off" } else { "on" }))).on_click(move |_, w, cx| flip(!is_on, w, cx)))

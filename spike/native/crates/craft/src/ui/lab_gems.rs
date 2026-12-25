@@ -1,4 +1,5 @@
 //! The Lab gems window (WidgetLabGems.vue) and its part of the Labyrinth's card over the game.
+use woke_ui::parts::moves::Folds as _;
 use super::bits::{caret, grow, tag};
 use crate::gems::{Colour, Mode, STATES, state_text};
 use crate::lab_gems::{Do, KIND, LabGems, Row, Shown, Sums};
@@ -151,7 +152,7 @@ impl LabGemsWindow {
         let (toggled, base, told) = (name.clone(), r.pick.base_chaos, if s.set.runner { "Profit after the base gem and the lab entry" } else { "Profit after buying the base gem" });
         names(row(id("base")), of.clone(), &self.popups, Vec::new).cursor_pointer().reach()
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.open = (this.open.as_ref() != Some(&toggled)).then(|| toggled.clone()); cx.notify() }))
-            .child(caret(open)).child(dot(ink_of(r.pick.colour), 10.))
+            .folds(open).child(caret(open)).child(dot(ink_of(r.pick.colour), 10.))
             .child(div().flex().flex_1().items_center().gap(px(6.)).min_w_0().child(art(&of, 20., '\u{f3a5}')).child(div().relative().min_w_0().truncate().children(word(|| name.clone())).child(name.clone())))
             .child(cell(70.).text_color(DIM).child(div().placed(id("paid")).when(base.is_some(), |d| d.tooltip(tip("Base gem price"))).child(price_or_none(id("no-price"), &s.rates, base))))
             .child(cell(70.).child(price(&s.rates, r.value)))

@@ -2183,6 +2183,7 @@ impl Element for Div {
             .as_mut()
             .map(|provider| provider.provide(window, cx));
 
+        let all_high = self.interactivity.content_size.height;
         window.with_image_cache(image_cache, |window| {
             self.interactivity.paint(
                 global_id,
@@ -2197,9 +2198,11 @@ impl Element for Div {
                         return;
                     }
 
+                    let (heads, begun) = window.boxes_begin();
                     for child in &mut self.children {
                         child.paint(window, cx);
                     }
+                    window.box_ends(heads, begun, bounds, (style.overflow.y == Overflow::Scroll).then_some(all_high));
                 },
             )
         });

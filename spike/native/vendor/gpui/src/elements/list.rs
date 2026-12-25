@@ -1658,9 +1658,12 @@ impl Element for List {
         });
 
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
+            let (heads, begun) = window.boxes_begin();
             for item in &mut prepaint.layout.item_layouts {
                 item.element.paint(window, cx);
             }
+            let all_high = self.state.0.borrow().items.summary().height;
+            window.box_ends(heads, begun, bounds, Some(all_high));
         });
         if let Some(bar) = prepaint.bar.take() {
             let (at, state) = (-self.state.scroll_px_offset_for_scrollbar().y, self.state.clone());

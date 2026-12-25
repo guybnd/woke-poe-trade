@@ -1,5 +1,6 @@
 //! PoE 1's map strip: the verdict and juice, the farming goal, the map's kind,
 //! its numbers as tiles, and its mods with Any, Has and Not. Nothing here searches.
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::{BOSS_RUNS, Panel, tool_on};
@@ -59,7 +60,7 @@ impl Panel {
             .when(!f.headline.is_empty(), |d| d.child(div().min_w_0().truncate().font_weight(FontWeight::MEDIUM).when_some(tone, |d, t| d.text_color(t)).child(f.headline)))
             .child(div().flex_none().px(px(6.)).py(px(1.)).rounded(px(2.)).text_size(XS).line_height(px(15.)).semibold().map(|d| match tone { Some(t) => d.bg(t).text_color(ON_ACCENT), None => d.bg(HIGH).text_color(DIM) }).child(f.badge))
             .when_some(f.juice, |d, j| d.child(div().text_size(XS).text_color(DIM).child("Juice")).child(div().num(MD).semibold().text_color(ACCENT).child(woke_price::maps::num(j))))
-            .child(help("map-help", HELP)).child(chevron(open))
+            .child(help("map-help", HELP)).child(chevron(open)).folds(open)
             .on_click(cx.listener(move |this, _, _, cx| this.open_mods(!open, cx)));
         let both = !f.summary.is_empty() && !f.picked.is_empty();
         let mut zone = zone().when(f.tone == Some(Verdict::Skip), |d| d.border_color(faint(DOWN, 0.55))).when(f.tone == Some(Verdict::Careful), |d| d.border_color(faint(WARN, 0.45)))

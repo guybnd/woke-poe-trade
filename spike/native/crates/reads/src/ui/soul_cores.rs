@@ -1,5 +1,6 @@
 //! Soul cores' window: every skill gem a core can imbue, best paying first, and under
 //! the one picked what it can roll.
+use woke_ui::parts::moves::Folds as _;
 use super::{NO_PRICE, PAD, price, word};
 use crate::soul_cores::{Do, Found, KIND, SoulCores, State};
 use gpui::{AnyElement, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Pixels, Render, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
@@ -136,7 +137,7 @@ impl SoulCoresWindow {
             }
             Line::More(n) => {
                 let me = fold.clone();
-                div().flex().size_full().items_center().pl(px(IN)).child(div().placed("more-rolls").flex().items_center().gap(px(6.)).body(SM).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG))
+                div().flex().size_full().items_center().pl(px(IN)).child(div().placed("more-rolls").folds(all).flex().items_center().gap(px(6.)).body(SM).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG))
                     .child(icon(if all { '\u{f0d7}' } else { '\u{f0da}' }, XS).w(px(8.))).child(format!("+{n} more"))
                     .on_click(move |_, _, cx| { let _ = me.update(cx, |this, cx| { this.all_rolls = !this.all_rolls; cx.notify() }); })).into_any_element()
             }

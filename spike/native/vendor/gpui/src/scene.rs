@@ -69,6 +69,8 @@ pub struct Scene {
     /// See `moves.rs`.
     pub(crate) groups: Groups,
     moved: Moved,
+    /// See `folds.rs`.
+    pub(crate) folds: Vec<crate::folds::Fold>,
 }
 
 /// The shapes of a scene's movements as they were painted: where each is in the scene's list, and its movement.
@@ -135,6 +137,7 @@ impl Scene {
         self.animations.clear();
         self.groups.clear();
         self.moved = Moved::default();
+        self.folds.clear();
     }
 
     /// Shows everything that moves where it is at that time.
@@ -466,8 +469,57 @@ impl Scene {
         }
     }
 
+    /// Paints all of it once more, with the parts that a fold moves in their movements.
+    fn fold(&mut self) {
+        let folds = std::mem::take(&mut self.folds);
+        let was = std::mem::take(self);
+        let mut known = Vec::new();
+        let mut groups = was.groups;
+        groups.back_to(0);
+        self.groups = groups;
+        for (index, operation) in was.paint_operations.into_iter().enumerate() {
+            match operation {
+                PaintOperation::Primitive(primitive, mut group) => {
+                    let is_box = matches!(primitive, Primitive::Quad(_) | Primitive::Shadow(_));
+                    for (n, fold) in folds.iter().enumerate() {
+                        let Some(part) = fold.part(index, primitive.bounds(), is_box) else { continue };
+                        // Painted again as it was, in it.
+                        if self.groups.is_in(group, fold.way()) {
+                            continue;
+                        }
+                        let key = (n, part, group);
+                        group = match known.iter().find(|(k, _)| *k == key) {
+                            Some((_, to)) => *to,
+                            None => {
+                                let to = fold.group(part, group, &mut self.groups);
+                                known.push((key, to));
+                                to
+                            }
+                        };
+                    }
+                    if group != STILL {
+                        self.groups.enter(group);
+                    }
+                    if let Primitive::MonochromeSprite(sprite) = &primitive
+                        && let Some(animation) = was.animations.get(sprite.animation.0 as usize).copied()
+                    {
+                        self.insert_animated_sprite(*sprite, animation);
+                    } else {
+                        self.insert_primitive(primitive);
+                    }
+                    self.groups.back_to(0);
+                }
+                PaintOperation::StartLayer => self.push_layer(),
+                PaintOperation::EndLayer => self.pop_layer(),
+            }
+        }
+    }
+
     pub fn finish(&mut self) {
         debug_assert!(self.layer_stack.is_empty(), "unbalanced scene layers");
+        if !self.folds.is_empty() {
+            self.fold();
+        }
         let keys = &mut Vec::new();
         follow(&self.shadows, &mut self.moved.shadows, |shadow| (shadow.order, 0));
         follow(&self.quads, &mut self.moved.quads, |quad| (quad.order, 0));

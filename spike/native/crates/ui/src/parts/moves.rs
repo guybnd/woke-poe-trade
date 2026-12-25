@@ -31,6 +31,24 @@ pub fn popover_comes() -> Moving { Moving::new().fade(0., 1., ms(120), evenly) }
 /// The page of another tab, from the side that tab is on.
 pub fn page_comes(right: bool) -> Moving { Moving::new().slide(point(px(if right { 28. } else { -28. }), px(0.)), ms(150), ease).fade(0., 1., ms(150), ease) }
 
+/// The head of a part that opens and shuts under it: what that moves glides there (motion.ts, `glideFold`).
+/// Not for one that opens a menu. The head needs an id of its own.
+pub trait Folds: ParentElement + Sized { fn folds(self, open: bool) -> Self { self.child(FoldMark(open)) } }
+impl<T: ParentElement> Folds for T {}
+struct FoldMark(bool);
+impl Element for FoldMark {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+    fn id(&self) -> Option<ElementId> { Some("folds".into()) }
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> { None }
+    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, w: &mut Window, cx: &mut App) -> (LayoutId, ()) {
+        let all = gpui::Edges::all(px(0.).into());
+        (w.request_layout(Style { position: Position::Absolute, inset: all, ..Style::default() }, None, cx), ())
+    }
+    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), _: &mut Window, _: &mut App) {}
+    fn paint(&mut self, id: Option<&GlobalElementId>, _: Option<&InspectorElementId>, b: Bounds<Pixels>, _: &mut (), _: &mut (), w: &mut Window, cx: &mut App) { if let Some(id) = id { w.fold_head(id, b, self.0, ms(130), ease, cx) } }
+}
+
 /// Something that is there or isn't: what it's called among those beside it, and how it comes and goes.
 pub struct Part { n: u64, el: Option<AnyElement>, comes: Option<fn() -> Moving>, now: Option<Moving>, turn: usize, goes: Option<fn() -> Moving> }
 pub fn part(n: u64, el: impl IntoElement) -> Part { Part { n, el: Some(el.into_any_element()), comes: None, now: None, turn: 0, goes: None } }
