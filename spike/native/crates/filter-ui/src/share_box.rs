@@ -253,13 +253,13 @@ impl ShareBox {
         let warn = (!o.missing.is_empty()).then(|| div().num(XS).text_color(WARN).child(missing_line(&o.missing)));
         let foot = if !o.import {
             Some(div().flex().flex_wrap().items_center().gap(px(8.))
-                .child(button("copy").border_color(ACCENT).text_color(GOLD_HI).child(icon(if o.copied > 0 { '\u{f00c}' } else { '\u{f0c5}' }, XS)).child(div().pl(px(5.)).child(if o.copied > 0 { "Copied" } else { "Copy code" })).on_click(cx.listener(|this, _, _, cx| this.copy(cx))))
+                .child(button("copy").child(icon(if o.copied > 0 { '\u{f00c}' } else { '\u{f0c5}' }, XS)).child(div().pl(px(5.)).child(if o.copied > 0 { "Copied" } else { "Copy code" })).on_click(cx.listener(|this, _, _, cx| this.copy(cx))))
                 .child(button("save-file").child(icon('\u{f0c7}', XS)).child(div().pl(px(5.)).child("Save file…")).on_click(cx.listener(|this, _, _, cx| this.save_code(cx))))
                 .child(ghost("save-filter").child(icon('\u{f56e}', XS)).child("Save .filter…").tooltip(tip("The finished .filter as it is now, for players without Woke. Its prices stay as they are today, and it doesn't follow your later changes.")).on_click(cx.listener(|this, _, _, cx| this.save_filter(cx))))
                 .children(o.size.map(|n| div().num(XS).text_color(FAINT).child(format!("{:.1} KB", n as f64 / 1024.)))))
         } else {
             o.code.is_some().then(|| div().flex().flex_wrap().items_center().gap(px(8.))
-                .child(button("as-new").border_color(ACCENT).text_color(GOLD_HI).when(none, |d| d.opacity(0.5)).child("As a new profile").on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(true, cx) })))
+                .child(button("as-new").when(none, |d| d.opacity(0.5)).child("As a new profile").on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(true, cx) })))
                 .child(button("into").when(none, |d| d.opacity(0.5)).child(format!("Into “{name}”")).tooltip(tip(o.code.as_ref().filter(|s| !whole(s)).map_or(format!("Replaces everything in {name}. Undo works."), |s| format!("Replaces only what the code holds: {}. Undo works.", held(s))))).on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(false, cx) }))))
         };
         div().placed("share-box").occlude().flex().flex_col().gap(px(8.)).w(px(544.)).px(px(10.)).py(px(8.)).bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(3.)).num(SM).text_color(FG)

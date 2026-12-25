@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, test as one } from 'node:test'
 import { badFolder, badMoment, changed, hostRules, look, mayStart, real, sites } from './safe.mjs'
-import { AREAS, badNames } from './run.mjs'
+import { AREAS, badNames, newerCode } from './run.mjs'
 import { fileURLToPath } from 'node:url'
 import { cross, grown } from './png.mjs'
 import { begin, of, pc, play, results } from './fake/pc.mjs'
@@ -21,14 +21,14 @@ test('all well: both games, one start an area, and nothing left', async () => {
   const root = pc(), { code, said } = await play(root, [], { WOKE_EXTRA: 'of the player' })
   assert.equal(code, 0, said)
   const r = results(root)
-  assert.equal(r.results.length, 1 + 14 * 2 + 1 + 2 + 4)
+  assert.equal(r.results.length, 1 + 18 * 2 + 1 + 2 + 4)
   assert.ok(r.results.every(x => x.result === 'PASS'), said)
   const s = starts(root)
   assert.equal(s.length, 2 + 1 + 2 + 4, 'parts of an area share the app')
   assert.ok(s.every(x => x.args.includes('--title') && x.extra === null && [x.kept, x.home].every(f => f.startsWith(path.join(root, 'out/data')))))
   assert.deepEqual(fs.readdirSync(path.join(root, 'out/data')), [], 'the folders of the run are gone')
   assert.deepEqual(alive(root), [])
-  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /36 PASS[\s\S]*doesn't show/)
+  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /44 PASS[\s\S]*doesn't show/)
   assert.ok(fs.existsSync(path.join(r.dir, 'files')), 'the pictures of the reads are kept')
 })
 test('a failure, a hang, a crash and one that leaves a mess: each is its own, and the next starts afresh', { timeout: 180000 }, async () => {
@@ -166,7 +166,7 @@ test("an app that won't start: the rest is not reached, and it says so", async (
   const root = pc(), { code } = await play(root, ['--game', '1'], { FAKE_DO: '{"start":"fail"}' })
   const r = results(root).results.filter(x => x.area === 'game')
   assert.equal(code, 1)
-  assert.deepEqual(r.map(x => x.result), ['FAIL', 'FAIL', ...Array(12).fill('NOT REACHED')])
+  assert.deepEqual(r.map(x => x.result), ['FAIL', 'FAIL', ...Array(16).fill('NOT REACHED')])
 })
 test("the app's own guard says no: a mistake of the script, and the run stops there", async () => {
   const root = pc(), { code, said } = await play(root, [], { FAKE_GUARD: '1' })
@@ -512,6 +512,22 @@ test('two parts of one name, or one that is not on the list, end the run before 
   assert.equal(code, 2)
   assert.match(said, /Not started: the parts' names are wrong/)
   assert.ok(!fs.existsSync(path.join(root, 'starts.txt')) && !fs.existsSync(path.join(root, 'out')))
+})
+test('a program older than its code is not started', async () => {
+  const root = pc(), exe = path.join(root, 'bin/woke-app'), at = (f, s) => fs.utimesSync(f, s, s)
+  assert.equal(newerCode(exe), null, 'no list beside it: an installed app')
+  const made = fs.statSync(exe).mtimeMs / 1000, files = ['a.rs', 'with a space.rs'].map(f => path.join(root, f))
+  for (const f of files) { fs.writeFileSync(f, ''); at(f, made - 60) }
+  fs.writeFileSync(exe + '.d', `${exe}: ${files.map(f => f.replaceAll(' ', '\\ ')).join(' ')}\n`)
+  assert.deepEqual(newerCode(exe), [])
+  at(files[1], made + 60)
+  const { code, said } = await play(root, [])
+  assert.equal(code, 2)
+  assert.match(said, /Not started: the app is older than its code.*with a space\.rs/)
+  assert.ok(!fs.existsSync(path.join(root, 'starts.txt')))
+  at(files[1], made - 60)
+  fs.rmSync(files[0])
+  assert.deepEqual(newerCode(exe), [files[0]])
 })
 test('a tool may wait for two stand-ins, never for the game', () => {
   const home = path.join(pc(), 'data'), kept = path.join(home, 'a')

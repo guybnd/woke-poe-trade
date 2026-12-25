@@ -136,7 +136,9 @@ fn keep_older(dir: &Path) -> Result<(), Fail> {
     };
     let copies = std::fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| e.file_name().to_str().is_some_and(|n| n.starts_with(BEFORE)));
     if copies.filter_map(|e| read_text(&e.path()).ok()).any(|t| t == text) { return Ok(()) }
-    write_swapped(&dir.join(format!("{BEFORE}{}.json", now_ms())), &text)
+    // Two copies in one millisecond are two files.
+    let at = (now_ms()..).map(|ms| dir.join(format!("{BEFORE}{ms}.json"))).find(|p| !p.exists());
+    at.map_or(Ok(()), |at| write_swapped(&at, &text))
 }
 /// Settings that never reached the file, unless it was written since.
 fn left_over(dir: &Path) -> Option<(String, PathBuf)> {

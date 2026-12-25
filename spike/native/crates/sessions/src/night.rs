@@ -111,6 +111,8 @@ pub struct NightMap {
     pub other_ms: i64,
     #[serde(deserialize_with = "whole")]
     pub deaths: i64,
+    #[serde(flatten)]
+    pub more: More,
 }
 /// A part of the strip.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -126,6 +128,8 @@ pub struct Part {
     pub skipped: bool,
     #[serde(deserialize_with = "soft", skip_serializing_if = "no")]
     pub afk: bool,
+    #[serde(flatten)]
+    pub more: More,
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

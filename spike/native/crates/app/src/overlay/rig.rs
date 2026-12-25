@@ -11,7 +11,7 @@ const PLACES: [HitArea; 3] = [
     HitArea { id: 2, rect: Rect { x: 100, y: 350, w: 200, h: 100 }, takes: false },
     HitArea { id: 3, rect: Rect { x: 100, y: 500, w: 200, h: 100 }, takes: true },
 ];
-pub(super) struct Rig { up: bool, typing: bool, places: [HitArea; 3], /** Dragging the first one takes it along: from where, and it was where. */ drag: Option<((i32, i32), Rect)>, moves: bool, /** What a click on the first one types in the chat. */ says: Option<String> }
+pub(super) struct Rig { up: bool, pub(super) typing: bool, places: [HitArea; 3], /** Dragging the first one takes it along: from where, and it was where. */ drag: Option<((i32, i32), Rect)>, moves: bool, /** What a click on the first one types in the chat. */ says: Option<String>, /** The next item takes so many ms. */ slow: u64 }
 
 fn tell(line: String) { println!("rig {line}"); }
 
@@ -26,6 +26,8 @@ pub(super) fn listen() -> mpsc::UnboundedReceiver<String> {
 }
 
 impl Overlay {
+    /// An item whose window hangs the overlay as it is made, once.
+    pub(super) fn rig_hangs(&mut self) { if let Some(ms) = self.rig.as_mut().map(|r| std::mem::take(&mut r.slow)).filter(|ms| *ms > 0) { std::thread::sleep(Duration::from_millis(ms)) } }
     pub(super) fn rig_up(&self) -> bool { self.rig.as_ref().is_some_and(|r| r.up) }
     pub(super) fn rig_told(&mut self, line: &str, window: &mut Window, cx: &mut Context<Self>) {
         let (word, rest) = line.trim_end().split_once(' ').unwrap_or((line.trim_end(), ""));
@@ -39,6 +41,7 @@ impl Overlay {
             }
             // This thread draws the window and answers Windows for it: now it doesn't.
             ("hang", ms) => { tell("hangs".into()); std::thread::sleep(Duration::from_millis(ms.parse().unwrap_or(3000))) }
+            ("slow", ms) => if let Some(r) = &mut self.rig { r.slow = ms.parse().unwrap_or(0) },
             ("restore", on) => platform::send(Cmd::RestoreClipboard(on == "on")),
             ("stash", text) => { platform::page_asked(&Said::StashSearch(text.into())); }
             ("chat", text) => { platform::page_asked(&Said::Chat { text: text.into(), at_once: true, id: None, version: None }); }
@@ -47,7 +50,7 @@ impl Overlay {
             ("says", text) => if let Some(r) = &mut self.rig { r.says = Some(text.into()) },
             ("moves", _) => if let Some(r) = &mut self.rig { r.moves = true },
             // As a click on a window of the app's does, and as if Windows then kept the front from it.
-            ("open", _) => platform::send(Cmd::OpenOverlay),
+            ("open", _) => platform::open_overlay_now(),
             ("refuse", on) => platform::REFUSES.store(on == "on", std::sync::atomic::Ordering::Relaxed),
             ("keys", on) => platform::send(Cmd::LogKeys(on == "on")),
             ("hide", _) => self.hide_all(!self.hidden, cx),
@@ -72,7 +75,7 @@ impl Overlay {
             };
             weigh(&this, 0, cx).await;
             for n in 1..=told.iter().copied().max().unwrap_or(0) {
-                let _ = this.update(cx, |_, _| platform::send(Cmd::OpenOverlay));
+                let _ = this.update(cx, |_, _| platform::open_overlay_now());
                 wait(cx, 400).await;
                 let seen = this.update_in(cx, |this, w, cx| { this.dock.update(cx, |d, cx| d.show(woke_dock::Popup::Launcher, point(px(300.), px(100.)), w, cx)); this.active }).unwrap_or(false);
                 wait(cx, 700).await;
@@ -159,4 +162,4 @@ impl Overlay {
 }
 /// In real pixels from the window's top left, as the places are.
 fn real_at(p: Point<Pixels>, w: &Window) -> (i32, i32) { let k = w.scale_factor(); ((f32::from(p.x) * k).round() as i32, (f32::from(p.y) * k).round() as i32) }
-pub(super) fn new() -> Rig { Rig { up: false, typing: false, places: PLACES, drag: None, moves: false, says: None } }
+pub(super) fn new() -> Rig { Rig { up: false, typing: false, places: PLACES, drag: None, moves: false, says: None, slow: 0 } }

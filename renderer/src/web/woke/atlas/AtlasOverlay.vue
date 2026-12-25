@@ -294,15 +294,7 @@ const unregister = registerAtlasDrawer({
   stop
 })
 
-// The native app has the tree key, and draws the build itself: it hands the key
-// on when the passive tree isn't open, with what to say if this one isn't either.
-async function handedOn (why: string) {
-  if (on.value) { stop(); return }
-  if (!isWidgetTypeOn(AppConfig(), ATLAS_TYPE) || !selected()) { note(why); return }
-  await start()
-}
 const events = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
-  if (topic === 'tree-key') { handedOn(data as string).catch(() => {}); return }
   if (topic !== 'atlas-overlay' || !on.value) return
   const e = data as { kind: 'move', dx: number, dy: number } | { kind: 'settle' } | { kind: 'hide' }
   if (e.kind === 'move') {

@@ -187,6 +187,12 @@ pub fn stacked_decks(_: bool) -> Page {
 const WEIGHTS: [(&str, &str, f64); 7] = [("quantity", "Atlas drops", 1.), ("rarity", "Item rarity", 0.4), ("packSize", "Pack size", 0.8), ("currency", "More currency", 1.), ("scarabs", "More threads", 1.), ("maps", "More maps", 0.6), ("divCards", "More div cards", 0.6)];
 /// The profile in use, else the first.
 fn profile(v: &Value) -> Option<usize> { let l = v["profiles"].as_array()?; l.iter().position(|p| p["id"] == v["activeProfile"]).or((!l.is_empty()).then_some(0)) }
+/// What the profile in use rates that isn't in the game any more.
+fn dead_ratings(tool: &Value, facts: &Value) -> Vec<String> {
+    let gone = &facts["asked"][crate::feature::MAP_MODS_GONE];
+    let ratings = profile(tool).and_then(|i| tool["profiles"][i]["ratings"].as_object());
+    ratings.into_iter().flat_map(|r| r.keys()).filter(|m| each(gone).any(|g| g == m.as_str())).cloned().collect()
+}
 pub fn map_mods(poe2: bool) -> Page {
     let page = Page::new("woke-map-mods").part("", vec![Row::switch("strip", "Verdict strip on price check and item info", tool("stripOnPriceCheck"), true)]);
     if poe2 { return page }
@@ -206,7 +212,12 @@ pub fn map_mods(poe2: bool) -> Page {
         l.remove(i);
         v["activeProfile"] = v["profiles"][0]["id"].clone();
     }));
-    page.part("Profiles", vec![
+    // Ratings nothing in the game has any more: they can't match a map.
+    let clean = Do::Change(Doc::Tool, Rc::new(|v: &mut Value, a: &Around| {
+        let dead = dead_ratings(v, a.facts);
+        if let Some(r) = profile(v).and_then(|i| v["profiles"][i]["ratings"].as_object_mut()) { r.retain(|m, _| !dead.contains(m)) }
+    }));
+    page.ask(crate::feature::MAP_MODS_GONE, Value::Null).part("Profiles", vec![
         Row::pick("profile", "Profile in use", tool("activeProfile"), 1, names).drop().no_reset(),
         Row::text("name", "Its name", name, "Profile name"),
         Row::buttons("profiles", "", vec![
@@ -214,6 +225,11 @@ pub fn map_mods(poe2: bool) -> Page {
             button("Copy", add(|was, id| { let mut p = was.clone(); p["id"] = id.into(); p["name"] = format!("{} copy", text(&was["name"])).into(); for k in ["ratings", "heistRatings", "chartRatings", "tabSearch", "mins"] { if p[k].is_null() { p[k] = json!({}) } } p })),
             button("Remove", gone).sure("Remove this profile, with its ratings?").when(|see| each(&see.tool()["profiles"]).count() > 1),
         ]),
+        Row::buttons("gone", "Ratings of the past", vec![button("Remove them", clean)]).when(|see| !dead_ratings(see.tool(), see.facts()).is_empty()).shown(|see| {
+            let dead = dead_ratings(see.tool(), see.facts());
+            let one = dead.len() == 1;
+            format!("{} rated {} in the game any more, so {} can't match a map:\n{}", dead.len(), if one { "mod isn't" } else { "mods aren't" }, if one { "it" } else { "they" }, dead.join("\n"))
+        }),
     ]).hint("One profile per build.\n- Rate mods and set rewards (minimums and juice weights) in the Map mods window.\n- Maps, heist and charts each keep their own picks.")
     .part("Juice weights", WEIGHTS.iter().map(|(k, name, first)| Row::slider(format!("weight-{k}"), *name, tool("weights").at(*k), *first, (0., 2., 0.1), "")).collect()).hint("How much each stat counts toward the juice score. Set a stat to 0 to ignore it.")
 }

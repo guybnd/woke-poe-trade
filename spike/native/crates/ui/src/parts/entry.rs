@@ -5,34 +5,61 @@ use crate::text_input::{Field, FieldEvent, well};
 use crate::widgets::button;
 use gpui::{AnyElement, App, Div, Entity, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
 
-struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, _heard: [Subscription; 2] }
+/// What a box is for. `now`: what there is.
+pub(super) struct Calls<T: 'static> {
+    now: T,
+    /// Handed over, and what there is doesn't show it yet: its feature answers in its own time.
+    given: Option<T>,
+    /// Something was typed since: a box just looked into doesn't undo what another one changed meanwhile.
+    typed: bool,
+    set: On<T>,
+}
+impl<T: Clone + PartialEq + 'static> Calls<T> {
+    pub fn new(now: T, set: On<T>) -> Calls<T> { Calls { now, given: None, typed: false, set } }
+    /// As drawn now. `in_use`: somebody types in it.
+    pub fn drawn(&mut self, now: T, in_use: bool, set: On<T>) {
+        if !in_use || self.given.as_ref() == Some(&now) { self.given = None }
+        if !in_use { self.typed = false }
+        (self.now, self.set) = (now, set);
+    }
+    pub fn typed(&mut self) { self.typed = true }
+    /// What was typed is no good: what there is shows again.
+    pub fn undone(&mut self) -> T { self.typed = false; self.now.clone() }
+    pub fn give(me: &Entity<Calls<T>>, v: T, w: &mut Window, cx: &mut App) {
+        let set = me.update(cx, |c, _| {
+            let new = std::mem::take(&mut c.typed) && v != *c.given.as_ref().unwrap_or(&c.now);
+            new.then(|| { c.given = Some(v.clone()); c.set.clone() })
+        });
+        if let Some(set) = set { set(v, w, cx) }
+    }
+}
+struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, _heard: Subscription }
 /// The box's own field, with `now` in it while nobody types there. `live`: every letter is handed over, else what is there once it's left.
 fn field(id: &SharedString, now: &str, like: &SharedString, tall: bool, live: bool, set: On<String>, window: &mut Window, cx: &mut App) -> Entity<Field> {
-    let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, |_, _| None::<(String, On<String>)>);
-    calls.update(cx, |c, _| *c = Some((now.into(), set)));
+    let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, { let (now, set) = (now.to_string(), set.clone()); move |_, _| Calls::new(now, set) });
     let (first, like_) = (SharedString::from(now.to_string()), like.clone());
+    let (its, last) = (calls.clone(), calls.clone());
     let state = window.use_keyed_state(id.clone(), cx, move |window, cx| {
         let field = cx.new(|cx| { let mut f = if tall { Field::lines(like_, window, cx) } else { Field::new(like_, window, cx) }; f.set(first, cx); f });
         // Taken off the screen with the box still in use: a page turned, the overlay shut.
-        let last = calls.clone();
-        let gone = cx.on_release_in(window, move |me: &mut Boxed, w, cx| {
-            if !me.focused { return }
+        cx.on_release_in(window, move |me: &mut Boxed, w, cx| {
             let typed = me.field.read(cx).text().to_string();
-            if let Some((_, set)) = last.read(cx).clone().filter(|l| l.0 != typed) { set(typed, w, cx) }
-        });
+            if me.focused { w.defer(cx, move |w, cx| Calls::give(&last, typed, w, cx)) }
+        }).detach();
         let heard = cx.subscribe_in(&field, window, move |me: &mut Boxed, field, e: &FieldEvent, window, cx| {
-            match e { FieldEvent::Focus => me.focused = true, FieldEvent::Blur => me.focused = false, _ => {} }
+            match e { FieldEvent::Focus => me.focused = true, FieldEvent::Blur => me.focused = false, FieldEvent::Changed => its.update(cx, |c, _| c.typed()), _ => {} }
             if !matches!((e, live), (FieldEvent::Changed, true) | (FieldEvent::Submit | FieldEvent::Blur, _)) { return }
             // As it is now: by the time it's handed over the box may show something else.
-            let (typed, calls) = (field.read(cx).text().to_string(), calls.clone());
-            window.defer(cx, move |w, cx| { let Some((was, set)) = calls.read(cx).clone() else { return }; if typed != was { set(typed, w, cx) } });
+            let (typed, calls) = (field.read(cx).text().to_string(), its.clone());
+            window.defer(cx, move |w, cx| Calls::give(&calls, typed, w, cx));
         });
-        Boxed { field, focused: false, _heard: [heard, gone] }
+        Boxed { field, focused: false, _heard: heard }
     });
     let field = state.read(cx).field.clone();
     let typing = field.read(cx).is_focused(window);
     // A box just left still has what was typed: its field says that it was left only after this drawing.
     let typing = typing || state.read(cx).focused;
+    calls.update(cx, |c, _| c.drawn(now.into(), typing, set));
     field.update(cx, |f, cx| { f.set_placeholder(like.clone()); if !typing { f.set(now.to_string(), cx) } });
     field
 }
@@ -56,8 +83,8 @@ pub fn lines_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedS
     let focused = field.read(cx).is_focused(window);
     let to = field.clone();
     well(focused).w_full().min_h(crate::look::tall(64.)).cursor_text().line_height(crate::look::tall(18.)).px(px(8.)).py(px(5.))
-        // Under the last line too, the whole box is to click in.
-        .on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| { let f = gpui::Focusable::focus_handle(to.read(cx), cx); if !f.is_focused(w) { w.focus(&f, cx) } })
+        // Under the last line too, the whole box is to click in; the window round it would take the keyboard back.
+        .on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| { w.prevent_default(); let f = gpui::Focusable::focus_handle(to.read(cx), cx); if !f.is_focused(w) { w.focus(&f, cx) } })
         .child(field).into_any_element()
 }
 /// What is at a path, in a word.

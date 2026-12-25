@@ -1,7 +1,8 @@
-//! What a price is in chaos, whatever orb of either game it asks for. Every
-//! listing, sale and quote goes through this one.
+//! What a price is in chaos, whatever orb of either game it asks for. Your own
+//! listings and sales count in every orb ([`Worth::from_book`]). Other sellers' count
+//! in fewer, as today's app has it: [`Worth::of_listings`] and [`Worth::plain`].
 use super::book::{PriceBook, Query};
-use super::tags::{POE1_TAGS, POE2_TAGS};
+use super::tags::{POE1_TAGS, POE2_TAGS, is_listed};
 use super::units::{PriceUnit, Rates};
 use crate::trade::listing::Listing;
 use std::collections::HashMap;
@@ -16,20 +17,44 @@ pub struct Worth {
 }
 
 impl Worth {
-    /// The rates of `book`, when the prices are from its league.
+    /// What the price check goes by: the rates of `book`, when the prices are
+    /// from its league. With no price for a divine only chaos counts, so a
+    /// verdict never rests on the few listings in other orbs.
     pub fn from_book(book: &PriceBook, pick: PriceUnit, league: &str) -> Worth {
+        let mut worth = Worth::of_sales(book, pick, league);
+        if book.divine.is_none() { worth.other.clear() }
+        worth
+    }
+    /// What sales and your own listings go by: every orb with a price counts,
+    /// also while a divine has none.
+    pub fn of_sales(book: &PriceBook, pick: PriceUnit, league: &str) -> Worth {
         if book.league != league {
             // The unit itself stays: exalts are still PoE 2's small unit.
             return Worth { rates: Rates { divine: None, ..book.rates(pick) }, other: HashMap::new() };
         }
-        // With no divine the others would be all there is to go by, so none count.
-        let mut other = HashMap::new();
-        if book.divine.is_some() {
-            other.clone_from(book.orbs.get_or_init(|| orbs(book)));
-            // The last rate stays when its row is missing.
-            if let Some(e) = book.exalt { other.entry("exalted".into()).or_insert(e); }
-        }
+        let mut other = book.orbs.get_or_init(|| orbs(book)).clone();
+        // The last rate stays when its row is missing.
+        if let Some(e) = book.exalt { other.entry("exalted".into()).or_insert(e); }
         Worth { rates: book.rates(pick), other }
+    }
+
+    /// For the estimate of others' listings: an ask in an orb it doesn't count has no value.
+    pub fn of_listings(book: &PriceBook, pick: PriceUnit, league: &str) -> Worth {
+        let mut all = Worth::from_book(book, pick, league);
+        all.other.retain(|tag, _| is_listed(tag, book.poe2));
+        all
+    }
+
+    /// An ask in chaos, divines or PoE 2's exalts. In anything else it has no say in a
+    /// suggested price, nor in what an unidentified unique sells for.
+    pub fn plain(&self, l: &Listing) -> Option<f64> {
+        let rate = match l.price_currency.as_str() {
+            "chaos" => Some(1.0),
+            "divine" => self.rates.divine,
+            "exalted" => self.rates.exalt,
+            _ => None,
+        };
+        rate.map(|r| r * l.price_amount).filter(|c| *c > 0.0)
     }
 
     pub fn chaos(&self, amount: f64, currency: &str) -> Option<f64> {
@@ -100,14 +125,27 @@ mod tests {
             }
         }
     }
-    /// A suggested price goes by every ask, whatever orb it's in.
+    /// As in today's app for sales. Asks for your own listing count them too; today's app takes chaos, divines and exalts there.
     #[test]
-    fn asks_in_every_orb() {
-        let at = |amount: f64, orb: &str| Listing { id: format!("{amount} {orb}"), price_amount: amount, price_currency: orb.into(), ..Default::default() };
+    fn sales_count_every_orb_without_a_divine() {
         for (poe2, orb, tag) in [(false, "Orb of Alteration", "alt"), (true, "Greater Exalted Orb", "greater-exalted-orb")] {
-            let w = Worth::from_book(&book(poe2, &[("Divine Orb", 200.0), (orb, 0.5)]), PriceUnit::Chaos, "Now");
-            let found = crate::table::asks::asks(&[at(3.0, "chaos"), at(4.0, tag), at(1.0, "mystery")], &HashMap::new(), &w);
-            assert_eq!((found.chaos, found.cheapest.map(|c| c.currency)), (vec![2.0, 3.0], Some(tag.into())));
+            let bare = book(poe2, &[("Exalted Orb", 8.0), (orb, 0.5)]);
+            let w = Worth::of_sales(&bare, PriceUnit::Chaos, "Now");
+            assert_eq!(["chaos", "divine", "exalted", tag].map(|t| w.chaos(2.0, t)), [Some(2.0), None, Some(16.0), Some(1.0)]);
+            let other = Worth::of_sales(&bare, PriceUnit::Chaos, "Before");
+            assert_eq!(["chaos", "divine", "exalted", tag].map(|t| other.chaos(2.0, t)), [Some(2.0), None, None, None]);
+        }
+    }
+    /// A suggested price goes by asks in chaos, divines and PoE 2's exalts, whatever else has a rate.
+    #[test]
+    fn asks_a_suggestion_goes_by() {
+        let at = |amount: f64, orb: &str| Listing { id: format!("{amount} {orb}"), price_amount: amount, price_currency: orb.into(), ..Default::default() };
+        let all = [at(1.0, "aug"), at(1.0, "regal"), at(4.0, "exalted"), at(3.0, "chaos"), at(1.0, "divine"), at(0.0, "chaos")];
+        for (poe2, chaos, first) in [(false, vec![3.0, 200.0], "chaos"), (true, vec![2.0, 3.0, 200.0], "exalted")] {
+            let w = Worth::from_book(&book(poe2, &[("Divine Orb", 200.0), ("Exalted Orb", 0.5), ("Orb of Augmentation", 0.01), ("Regal Orb", 0.1)]), PriceUnit::Exalt, "Now");
+            assert!(all[..5].iter().all(|l| w.listing(l).is_some()), "each has a rate");
+            let found = crate::table::asks::asks(&all, &HashMap::new(), &w);
+            assert_eq!((found.chaos, found.cheapest.map(|c| c.currency)), (chaos, Some(first.into())));
         }
     }
 }

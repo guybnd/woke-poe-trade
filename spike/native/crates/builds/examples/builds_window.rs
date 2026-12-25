@@ -24,7 +24,7 @@ use std::time::Duration;
 use woke_builds::feature::{Do, KIND, Look, Shown};
 use woke_builds::ui::{BuildIcon, BuildsWindow};
 use woke_dock::play::{Play as Dock, Spot};
-use woke_on_tree::feature::{OnTree, Outside, Sources};
+use woke_on_tree::feature::{No, OnTree, Outside, Sources};
 use woke_net::prices::book::PriceBook;
 use woke_settings::{Game, Settings};
 
@@ -93,7 +93,7 @@ impl Play {
         let id = set.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == KIND)).unwrap().id.clone();
         set.set_module(&id, true);
         let seen = Arc::new(Over::default());
-        let from = Sources { build: Some(woke_builds::drawn::source(self.m.h.clone())), atlas: None };
+        let from = Sources { build: woke_builds::drawn::source(self.m.h.clone()), atlas: Arc::new(|| Err(No::Picked(String::new()))) };
         let out = seen.clone();
         let tree = self.m.all.add(move || OnTree::new(out.clone(), from.clone()));
         self.m.set(|_| {});
@@ -230,6 +230,12 @@ pub fn main() {
         p.shots("gear");
         for t in ["Filter", "Notes", "Trades"] { p.tab(t); p.shots(&t.to_lowercase()) }
         p.tab("Notes");
+        // Under the line it has, too, the box takes the keyboard.
+        let b = p.r.at("my-notes");
+        p.r.left(gpui::point(b.center().x, b.bottom() - px(4.)));
+        p.r.key("x");
+        p.r.later(Duration::from_secs(2));
+        p.until("a note typed", |s| s.mine()["myNotes"]["a.xml"].as_str().is_some_and(|n| n.contains('x')));
         p.r.click("regex-new");
         assert!(p.r.wait("regex-add").size.width > px(0.));
         p.pick("Boss killer.xml");

@@ -3,14 +3,14 @@
 //! points at. Prices, levels and amounts are all drawn by it; what they mean,
 //! and how a number or a date is written, comes from who draws it.
 use super::On;
-use super::draw::{dot, ground, stroke};
+use super::draw::{dot, ground, stroke, strip};
 use super::fit::within;
 use super::look::*;
 use super::mark_labels::{self, LETTER};
 use crate::look::widened;
 use crate::places::Placed as _;
 use crate::widgets::{tip, tip_frame};
-use gpui::{AnyElement, App, Bounds, ElementId, IntoElement, MouseMoveEvent, Pixels, Rgba, SharedString, Window, anchored, canvas, deferred, div, point, prelude::*, px};
+use gpui::{AnyElement, App, Bounds, ElementId, IntoElement, MouseMoveEvent, Pixels, Point, Rgba, SharedString, Window, anchored, canvas, deferred, div, point, prelude::*, px};
 use std::rc::Rc;
 
 /// (when, how much). When is in any unit, as long as all of a chart is in the same.
@@ -60,7 +60,22 @@ impl Line {
 pub enum Scale {
     /** Around what the lines hold. For prices. */ Fit,
     /** From nothing to the next multiple of this. */ Whole(f64),
+    /** From one to the other, with the numbers of `Chart::values`. */ Between(f64, f64),
 }
+/// A filled strip from one line up to another: one of several stacked parts,
+/// or what comes on top of a line.
+#[derive(Clone, Debug)]
+pub struct Band {
+    /// (when, its bottom, its top).
+    pub points: Vec<(f64, f64, f64)>,
+    /// With how much of the ground it lets through.
+    pub ink: Rgba,
+    /// A dashed line along its top.
+    pub edge: Option<Rgba>,
+}
+/// A stretch of time, tinted from top to bottom.
+#[derive(Clone, Debug)]
+pub struct Column { pub from: f64, pub to: f64, pub ink: Rgba, /** In it, where there is room. */ pub label: SharedString }
 /// A dashed line from top to bottom.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mark {
@@ -91,10 +106,21 @@ pub struct Chart {
     pub left: f32,
     /// Drawn this many times as big, words too.
     pub zoom: f32,
+    /// Behind the lines, the first at the back.
+    pub bands: Vec<Band>,
+    pub columns: Vec<Column>,
+    /// Which numbers stand at the left, with `Scale::Between`.
+    pub values: Vec<f64>,
+    /// A dashed line all the way across: a goal.
+    pub level: Option<(f64, Rgba)>,
+    /// Small ticks standing on the bottom.
+    pub feet: Vec<(f64, Rgba)>,
+    /// A full line from top to bottom: where something began.
+    pub begins: Option<(f64, Rgba)>,
 }
 impl Default for Chart {
     fn default() -> Chart {
-        Chart { lines: vec![], span: None, scale: Scale::Fit, number: Rc::new(|v| format!("{}", (v * 10.).round() / 10.).into()), under: vec![], marks: vec![], notes: vec![], height: 88., left: 0., zoom: 1. }
+        Chart { lines: vec![], span: None, scale: Scale::Fit, number: Rc::new(|v| format!("{}", (v * 10.).round() / 10.).into()), under: vec![], marks: vec![], notes: vec![], height: 88., left: 0., zoom: 1., bands: vec![], columns: vec![], values: vec![], level: None, feet: vec![], begins: None }
     }
 }
 /// What is said of the place the mouse is at.
@@ -114,11 +140,13 @@ pub struct Hover {
     pub point_at: On<Option<f32>>,
     /// What to say of a time.
     pub read: Rc<dyn Fn(f64, &App) -> Option<Reading>>,
+    /// A click: the time there, and where on the window.
+    pub press: Option<On<(f64, Point<Pixels>)>>,
 }
 impl Hover {
     /// Reads the point nearest to the mouse.
     pub fn points(part: Option<f32>, point_at: On<Option<f32>>, points: Vec<At>, say: impl Fn(At) -> Vec<Vec<(SharedString, bool)>> + 'static) -> Hover {
-        Hover { part, point_at, read: Rc::new(move |t, _| nearest(&points, t).map(|p| Reading { at: p.0, dots: vec![(p, 3., ACCENT)], says: say(p) })) }
+        Hover { part, point_at, press: None, read: Rc::new(move |t, _| nearest(&points, t).map(|p| Reading { at: p.0, dots: vec![(p, 3., ACCENT)], says: say(p) })) }
     }
 }
 pub fn nearest(points: &[At], t: f64) -> Option<At> { points.iter().copied().min_by(|a, b| (a.0 - t).abs().total_cmp(&(b.0 - t).abs())) }
@@ -127,8 +155,8 @@ const TOP: f32 = 6.;
 const RIGHT: f32 = 6.;
 
 /// The chart laid out on a room this wide, before it's made bigger.
-#[derive(Clone, Copy, Debug)]
-struct Laid { left: f32, right: f32, bottom: f32, from: f64, to: f64, lo: f64, hi: f64, ys: [Option<f64>; 3] }
+#[derive(Clone, Debug)]
+struct Laid { left: f32, right: f32, bottom: f32, from: f64, to: f64, lo: f64, hi: f64, ys: Vec<f64> }
 impl Laid {
     fn new(c: &Chart, width: f32) -> Option<Laid> {
         let all = || c.lines.iter().flat_map(|l| l.corners());
@@ -143,15 +171,19 @@ impl Laid {
                 lo = (lo - pad).max(0.);
                 hi += pad;
                 if hi <= lo { hi = lo + 1. }
-                ys = [Some(hi - pad), Some((hi + lo) / 2.), Some(lo + if lo > 0. { pad } else { 0. })];
+                ys = vec![hi - pad, (hi + lo) / 2., lo + if lo > 0. { pad } else { 0. }];
             }
             Scale::Whole(step) => {
                 let step = if step > 0. { step } else { 1. };
                 (lo, hi) = (0., (hi.max(step) / step).ceil() * step);
-                ys = [Some(hi), Some(hi / 2.), None];
+                ys = vec![hi, hi / 2.];
+            }
+            Scale::Between(a, b) => {
+                (lo, hi) = (a, if b > a { b } else { a + 1. });
+                ys = c.values.iter().copied().filter(|v| (lo..=hi).contains(v)).collect();
             }
         }
-        let letters = ys.iter().flatten().map(|v| (c.number)(*v).chars().count()).max().unwrap_or(0) as f32;
+        let letters = ys.iter().map(|v| (c.number)(*v).chars().count()).max().unwrap_or(0) as f32;
         let bottom = c.height - if c.under.is_empty() { 3. } else { 16. * widened() };
         Some(Laid { left: ((letters * 6.5 * widened()).ceil() + 6.).max(c.left), right: width - RIGHT, bottom, from, to, lo, hi, ys })
     }
@@ -193,7 +225,7 @@ fn drawing(c: Chart, hover: Option<Hover>, b: Bounds<Pixels>, cx: &App) -> Optio
     let (main, soft) = (lines.last().unwrap_or(&none), if lines.len() > 1 { &lines[lines.len() - 2] } else { &none });
 
     // Words: where, which side of it they are, and what. A line sits 11 above and 3 under its base.
-    let mut words: Vec<(f32, f32, Side, SharedString, Rgba)> = l.ys.iter().flatten().map(|v| (l.left - 4., l.y(*v) + 3., Side::Left, (c.number)(*v), crate::theme::FAINT)).collect();
+    let mut words: Vec<(f32, f32, Side, SharedString, Rgba)> = l.ys.iter().map(|v| (l.left - 4., l.y(*v) + 3., Side::Left, (c.number)(*v), crate::theme::FAINT)).collect();
     words.extend(under(&c, &l).into_iter().map(|(x, side, text)| (x, c.height - 3., side, text, crate::theme::FAINT)));
     words.extend(c.notes.iter().map(|(p, text, ink)| {
         let (x, y) = l.at(*p);
@@ -215,6 +247,18 @@ fn drawing(c: Chart, hover: Option<Hover>, b: Bounds<Pixels>, cx: &App) -> Optio
     let titles: Vec<_> = marks.iter().enumerate().filter(|(_, m)| !m.1.title.is_empty()).map(|(i, (x, m))| {
         div().placed(("mark", i)).absolute().left(px((x - 3.) * k)).top(px(TOP * k)).w(px(6. * k)).h(px((l.bottom - TOP) * k)).tooltip(tip(m.title.clone()))
     }).collect();
+    let inside = |t: f64| t >= l.from && t <= l.to;
+    let bands: Vec<(Vec<(f32, f32)>, Vec<(f32, f32)>, Rgba, Option<Rgba>)> = c.bands.iter().map(|b| {
+        let of = |f: fn(&(f64, f64, f64)) -> f64| b.points.iter().filter(|p| p.0.is_finite() && p.1.is_finite() && p.2.is_finite()).map(|p| l.at((p.0, f(p)))).collect::<Vec<_>>();
+        (of(|p| p.2), of(|p| p.1), b.ink, b.edge)
+    }).collect();
+    let columns: Vec<(f32, f32, Rgba)> = c.columns.iter().filter(|m| m.to >= l.from && m.from <= l.to).map(|m| (l.x(m.from.max(l.from)), l.x(m.to.min(l.to)), m.ink)).collect();
+    let column_words: Vec<_> = c.columns.iter().zip(&columns).filter(|(m, (a, b, _))| !m.label.is_empty() && b - a >= m.label.chars().count() as f32 * LETTER * widened() + 4.).map(|(m, (a, b, ink))| {
+        div().absolute().top(px((TOP - 2.) * k)).left(px(a * k)).w(px((b - a) * k)).h(px(14. * k)).flex().justify_center().whitespace_nowrap().num(px(10. * k)).text_color(Rgba { a: 1., ..*ink }).child(m.label.clone())
+    }).collect();
+    let feet: Vec<(f32, Rgba)> = c.feet.iter().filter(|f| inside(f.0)).map(|f| (l.x(f.0), f.1)).collect();
+    let begins = c.begins.filter(|b| inside(b.0)).map(|b| (l.x(b.0), b.1));
+    let level = c.level.filter(|v| v.0 >= l.lo && v.0 <= l.hi).map(|v| (l.y(v.0), v.1));
     let marks: Vec<(f32, Rgba)> = marks.iter().map(|(x, m)| (*x, m.ink)).collect();
 
     let reading = hover.as_ref().and_then(|h| (h.read)(l.time(h.part? * wide), cx));
@@ -222,6 +266,7 @@ fn drawing(c: Chart, hover: Option<Hover>, b: Bounds<Pixels>, cx: &App) -> Optio
     let dots: Vec<((f32, f32), f32, Rgba)> = reading.iter().flat_map(|r| &r.dots).map(|(p, r, ink)| (l.at(*p), *r, *ink))
         .filter(|d| (TOP - 0.5..=l.bottom + 0.5).contains(&d.0.1)).collect();
     let looks = c.lines;
+    let spot = l.clone();
     let paint = canvas(|_, _, _| (), move |b, _, w, _| {
         let to = |(x, y): (f32, f32)| b.origin + point(px(x * k), px(y * k));
         let line = |w: &mut Window, at: &[(f32, f32)], look: &Line| {
@@ -232,9 +277,19 @@ fn drawing(c: Chart, hover: Option<Hover>, b: Bounds<Pixels>, cx: &App) -> Optio
         };
         let upright = |w: &mut Window, x: f32, dash: &[f32], ink: Rgba| stroke(w, &[to((x, TOP)), to((x, l.bottom))], k, dash, ink);
         let last = lines.len().saturating_sub(1);
+        for (from, till, ink) in &columns { w.paint_quad(gpui::fill(Bounds::from_corners(to((*from, TOP)), to((till.max(from + 1.), l.bottom))), *ink)) }
+        for (top, under, ink, edge) in &bands {
+            let (top, under): (Vec<_>, Vec<_>) = (top.iter().map(|p| to(*p)).collect(), under.iter().map(|p| to(*p)).collect());
+            if top.len() < 2 { continue }
+            strip(w, &top, &under, *ink);
+            if let Some(ink) = edge { stroke(w, &top, k, &[3. * k, 2. * k], *ink) }
+        }
         for (at, look) in lines.iter().zip(&looks).take(last) { line(w, at, look) }
-        for v in l.ys.iter().flatten() { let y = l.y(*v); stroke(w, &[to((l.left, y)), to((l.right, y))], k, &[], LINE_SOFT) }
+        for v in l.ys.iter() { let y = l.y(*v); stroke(w, &[to((l.left, y)), to((l.right, y))], k, &[], LINE_SOFT) }
         for (x, ink) in &marks { upright(w, *x, &[3. * k, 3. * k], Rgba { a: ink.a * 0.8, ..*ink }) }
+        if let Some((y, ink)) = level { stroke(w, &[to((l.left, y)), to((l.right, y))], k, &[4. * k, 3. * k], ink) }
+        if let Some((x, ink)) = begins { stroke(w, &[to((x, TOP)), to((x, l.bottom))], 2. * k, &[], ink) }
+        for (x, ink) in &feet { w.paint_quad(gpui::fill(Bounds::from_corners(to((x - 1., l.bottom - 7.)), to((x + 1., l.bottom))), *ink)) }
         if let Some(x) = guide { upright(w, x, &[], LINE_STRONG) }
         if let (Some(at), Some(look)) = (lines.last(), looks.last()) { line(w, at, look) }
         for (at, r, ink) in dots { dot(w, to(at), r * k, ink) }
@@ -245,14 +300,19 @@ fn drawing(c: Chart, hover: Option<Hover>, b: Bounds<Pixels>, cx: &App) -> Optio
             }
         }
     }).absolute().size_full();
-    let all = div().id("chart").relative().size_full().child(paint).children(words).children(titles);
+    let all = div().id("chart").relative().size_full().child(paint).children(column_words).children(words).children(titles);
     let Some(h) = hover else { return Some(all.into_any_element()) };
     let gone = h.point_at.clone();
+    let press = h.press.clone();
     Some(all
+        .when_some(press, |d, press| d.cursor_pointer().on_click(move |e, w, cx| {
+            let at = e.position();
+            press((spot.time(f32::from(at.x - b.origin.x) / k), at), w, cx)
+        }))
         .on_mouse_move(move |e: &MouseMoveEvent, w, cx| (h.point_at)(Some((e.position.x - b.origin.x) / b.size.width), w, cx))
         .on_hover(move |on, w, cx| if !on { gone(None, w, cx) })
         .children(reading.filter(|r| !r.says.is_empty()).map(|r| deferred(anchored().position(point(b.right() + px(8.), b.top() - px(4.))).snap_to_window_with_margin(px(8.))
-            .child(tip_frame().max_w(px(300.)).num(SM).flex().flex_col().gap(px(3.)).children(r.says.into_iter().map(|l| {
+            .child(tip_frame().relative().children(crate::places::word(|| format!("reading {}", r.says.iter().map(|l| l.iter().map(|t| &*t.0).collect::<String>()).collect::<Vec<_>>().join(" | ")))).max_w(px(300.)).num(SM).flex().flex_col().gap(px(3.)).children(r.says.into_iter().map(|l| {
                 div().flex().flex_wrap().children(l.into_iter().map(|(t, strong)| div().when(strong, |d| d.semibold()).child(t)))
             })))).with_priority(2)))
         .into_any_element())
@@ -277,7 +337,7 @@ mod tests {
     fn whole_numbers_go_from_nothing_to_a_round_one() {
         let top = |v: f64| laid(vec![Line::steps(vec![(0., 1.), (9., v)], 10.)], Scale::Whole(10.));
         assert_eq!([top(3.).hi, top(10.).hi, top(31.).hi], [10., 10., 40.]);
-        assert_eq!(top(31.).ys, [Some(40.), Some(20.), None]);
+        assert_eq!(top(31.).ys, [40., 20.]);
     }
     #[test]
     fn a_price_that_never_moves_lies_in_the_middle() {

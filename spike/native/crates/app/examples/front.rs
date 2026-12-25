@@ -2,18 +2,25 @@
 //! needed: this is the game (a full screen window) and the hand, and it starts
 //! itself once more as the app, so the two are different programs as in play.
 //!
-//! `front.exe` runs for about 20 s and prints. It takes the mouse and the front
+//! `front.exe` runs for about 45 s and prints. It takes the mouse and the front
 //! meanwhile. Each case has one line that starts with RESULT.
 //!
 //! `front.exe nobody` does the other half instead, for about two minutes: which
 //! ways leave the front to nobody, and what brings the game back from there?
+//!
+//! `front.exe clipboard`, for about 25 s: what does a copy in the game wait for while the program that
+//! copied last hangs, and who has the clipboard open then? A text that was copied before is put back,
+//! anything else isn't.
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering::SeqCst};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
 use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::DataExchange::*;
+use windows::Win32::System::Memory::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::*;
@@ -189,6 +196,15 @@ fn app() {
             "small" => { let h = window(w!("ProbeSmall"), Some(small), WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE, PLACE, Some(1), true, 0); SMALL.store(h.0 as isize, SeqCst); }
             "hang" => { HANG.store(rest[0].parse().unwrap(), SeqCst); unsafe { let _ = PostMessageW(Some(hwnd(BIG.load(SeqCst))), WM_HANG, WPARAM(0), LPARAM(0)); } }
             "alpha" => { let r = unsafe { SetLayeredWindowAttributes(hwnd(BIG.load(SeqCst)), COLORREF(0), rest[0].parse().unwrap(), LWA_ALPHA) }; println!("  app: alpha {}: {r:?}", rest[0]) }
+            // Off the screen by Windows' own drawing, asked by a thread that isn't the window's.
+            "cloak" => {
+                let (from, set) = (Instant::now(), windows::core::BOOL(on as i32));
+                let r = unsafe { DwmSetWindowAttribute(hwnd(BIG.load(SeqCst)), DWMWA_CLOAK, (&raw const set).cast(), 4) };
+                println!("RESULT cloak {}: {r:?} after {:.1} ms", rest[0], from.elapsed().as_secs_f64() * 1000.);
+            }
+            "hide" => { let from = Instant::now(); unsafe { let _ = ShowWindowAsync(hwnd(BIG.load(SeqCst)), SW_HIDE); } println!("  app: asked to hide, {:.1} ms", from.elapsed().as_secs_f64() * 1000.) }
+            // Copies a text, or only promises one.
+            "copy" => { let h = hwnd(BIG.load(SeqCst)); println!("  app: copied: {}", put(h, (rest[0] == "whole").then_some("woke probe"))) }
             // What the app does for a box to type in.
             "keys" => to_front(hwnd(BIG.load(SeqCst))),
             "game" => { GAME.store(rest[0].parse().unwrap(), SeqCst); std::thread::spawn(platform); }
@@ -198,6 +214,53 @@ fn app() {
             _ => {}
         }
         println!("did {line}");
+    }
+}
+
+// ---- The clipboard ----
+
+const TEXT: u32 = 13;
+fn open(h: HWND) -> bool { (0..200).any(|_| { let ok = unsafe { OpenClipboard(Some(h)) }.is_ok(); if !ok { wait(2) } ok }) }
+/// None: only promised.
+fn put(h: HWND, text: Option<&str>) -> bool {
+    if !open(h) { return false }
+    unsafe {
+        let _ = EmptyClipboard();
+        let given = text.and_then(|t| {
+            let w: Vec<u16> = t.encode_utf16().chain([0]).collect();
+            let g = GlobalAlloc(GMEM_MOVEABLE, w.len() * 2).ok()?;
+            std::ptr::copy_nonoverlapping(w.as_ptr(), GlobalLock(g) as *mut u16, w.len());
+            let _ = GlobalUnlock(g);
+            Some(HANDLE(g.0))
+        });
+        let _ = SetClipboardData(TEXT, given);
+        let _ = CloseClipboard();
+    }
+    true
+}
+fn text(h: HWND) -> Option<String> {
+    if !open(h) { return None }
+    unsafe {
+        let out = GetClipboardData(TEXT).ok().map(|d| {
+            let g = HGLOBAL(d.0);
+            let w: Vec<u16> = std::slice::from_raw_parts(GlobalLock(g) as *const u16, GlobalSize(g) / 2).iter().copied().take_while(|c| *c != 0).collect();
+            let _ = GlobalUnlock(g);
+            String::from_utf16_lossy(&w)
+        });
+        let _ = CloseClipboard();
+        out
+    }
+}
+/// The program's file name alone, for its folder may hold the player's name.
+fn holder() -> String {
+    unsafe {
+        let Ok(h) = GetOpenClipboardWindow() else { return "a program that doesn't say".into() };
+        let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, owner(h)) else { return "a program Windows won't name".into() };
+        let (mut path, mut n) = ([0u16; 1024], 1024);
+        let got = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, windows::core::PWSTR(path.as_mut_ptr()), &mut n);
+        let _ = CloseHandle(p);
+        if got.is_err() { return "a program Windows won't name".into() }
+        String::from_utf16_lossy(&path[..n as usize]).rsplit(['\\', '/']).next().unwrap_or_default().to_string()
     }
 }
 
@@ -342,6 +405,37 @@ impl Hand {
 }
 struct Hand { app: Child, game: HWND }
 impl Hand {
+    /// A copy of the game's, while the program that copied last hangs for 4 s: each call by itself.
+    fn clipboard(&mut self) {
+        let before = text(self.game);
+        self.tell("big noactivate");
+        for (name, how, hangs) in [
+            ("the program that copied last answers, and gave its text", "whole", false),
+            ("it hangs, and gave its text", "whole", true),
+            ("it answers, and only promised a text", "promise", false),
+            ("it hangs, and only promised a text", "promise", true),
+        ] {
+            println!("\nA copy in the game: {name}");
+            self.tell(&format!("copy {how}"));
+            if hangs { self.tell("hang 4000") }
+            let from = Instant::now();
+            let mut by: Vec<String> = vec![];
+            let mut ok = unsafe { OpenClipboard(Some(self.game)) }.is_ok();
+            while !ok && from.elapsed() < Duration::from_secs(8) {
+                let who = holder();
+                if !by.contains(&who) { by.push(who) }
+                wait(2);
+                ok = unsafe { OpenClipboard(Some(self.game)) }.is_ok();
+            }
+            let opened = from.elapsed().as_millis();
+            let from = Instant::now();
+            if ok { unsafe { let _ = EmptyClipboard(); let _ = CloseClipboard(); } }
+            println!("RESULT {name}: open {} after {opened} ms, held till then by {by:?}; emptied in {} ms", if ok { "" } else { "NEVER" }, from.elapsed().as_millis());
+            wait(if hangs { 4500 } else { 300 });
+        }
+        self.tell("gone");
+        if let Some(t) = before { put(self.game, Some(&t)); }
+    }
     fn tell(&mut self, line: &str) { let i = self.app.stdin.as_mut().unwrap(); let _ = writeln!(i, "{line}"); let _ = i.flush(); wait(150) }
     fn go(&self, (x, y): (i32, i32)) {
         let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
@@ -386,6 +480,7 @@ fn main() {
     let out = BufReader::new(app.stdout.take().unwrap());
     std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { println!("  {l}") });
     let mut h = Hand { app, game };
+    if std::env::args().nth(1).as_deref() == Some("clipboard") { h.clipboard(); let _ = h.app.kill(); return }
     if std::env::args().nth(1).as_deref() == Some("nobody") { h.nobody(); let _ = h.app.kill(); return }
 
     for (name, big) in [("A. as the app is now: MA_NOACTIVATE", "big"), ("B. the same with WS_EX_NOACTIVATE", "big noactivate"), ("Control: MA_ACTIVATE, has to lose it", "big activate")] {
@@ -429,6 +524,24 @@ fn main() {
     h.tell("alpha 0");
     h.click("E. hung, off the place, alpha 0");
     wait(3000);
+
+    // What takes a hung window's clicks away, asked by another thread? 
+    for (name, word) in [("F. hung, cloaked by another thread", "cloak on"), ("G. hung, asked to hide without waiting", "hide")] {
+        h.fresh(name);
+        h.tell("big");
+        h.go(OFF);
+        h.tell("through off");
+        h.tell("hang 4000");
+        h.click(&format!("{name}: before it"));
+        h.tell(word);
+        h.click(&format!("{name}: after it"));
+        wait(1000);
+        h.click(&format!("{name}: a second later"));
+        wait(3500);
+        if word == "hide" { continue }
+        h.tell("cloak off");
+        h.click("F. it answers and is back: it has to take the click");
+    }
     h.tell("gone");
     let _ = h.app.kill();
 }

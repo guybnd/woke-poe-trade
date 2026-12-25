@@ -15,7 +15,8 @@ import { loadPoe2Areas } from '@/assets/data/poe2/areas'
 import { NEWS, newsExpired, newsInGame, setNewsGame } from '@/web/woke/tab-bar/news'
 import '@/web/woke/tab-bar/news-files'
 import { groupNews } from '@/web/woke/tab-bar/news-groups'
-import { hasShowMe } from '@/web/woke/tab-bar/news-demos'
+import { hasShowMe, NEWS_DEMOS, SHOW_ME_NEEDS } from '@/web/woke/tab-bar/news-demos'
+import { NEWS_SPOTS } from '@/web/woke/tab-bar/goto-targets'
 import { WORTH } from '@/web/woke/tab-bar/worth-knowing'
 import { artFor, iconFor } from '@/web/woke/tab-bar/tools'
 import { DOCK_ORDER, DOCK_NAMES, DOCK_LIST_NAMES } from '@/web/woke/dock/dock'
@@ -38,8 +39,10 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
     useAreaRules(poe2AreaRules(areas))
     useLogReader(poe2LogEvent)
   }
-  const news = NEWS.filter(n => newsInGame(n)).map(n => ({ ...n, show: hasShowMe(n, !poe2) }))
-  const worth = WORTH.map(n => ({ ...n, since: '', show: hasShowMe(n, !poe2) }))
+  // What Show me does: a sample check or search, or the part of a tab it's about.
+  const how = (id: string) => ({ ...NEWS_DEMOS[id], ...(NEWS_SPOTS[id] ? { spot: NEWS_SPOTS[id] } : {}), needs: SHOW_ME_NEEDS[id] })
+  const news = NEWS.filter(n => newsInGame(n)).map(n => ({ ...n, ...how(n.id), show: hasShowMe(n, !poe2) }))
+  const worth = WORTH.map(n => ({ ...n, ...how(n.id), since: '', show: hasShowMe(n, !poe2) }))
   const data = {
     // The version these lines of news are counted from.
     version: JSON.parse(read('main/package.json')).version,
@@ -56,6 +59,8 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
       name: DOCK_NAMES[id] ?? DOCK_LIST_NAMES[id],
       ...(id === 'toolkit' ? { art: null, fa: 'fas fa-exclamation' }
         : id === 'whats-new' ? { art: gameIcon(DOCK_ART_ITEMS.whatsNew), fa: 'fas fa-gift' }
+          // A module only while its reader is on.
+          : id === 'net-worth' ? { art: artFor('woke-net-worth') ?? null, fa: 'fas fa-scale-balanced' }
           : id === 'trade-live' ? { ...moduleIcon('trade-searches'), fa: 'fas fa-bolt' } : moduleIcon(id))
     }]))
   }

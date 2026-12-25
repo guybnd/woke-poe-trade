@@ -13,7 +13,7 @@ import { panelsHidden } from '../shared/hide-all'
 import { useHotkeyHealth } from '../switchboard/hotkey-health'
 import { HOTKEY_PROBLEMS, healthProblems } from './health'
 import { MAIN_KEY } from './shelf'
-import { clockEvery, earlyDock, nativeActs, onClocks, pageDock, runClocks } from './native'
+import { clockEvery, earlyDock, nativeActs, newsAsked, onClocks, pageDock, runClocks } from './native'
 import { HOVER, hoverLooks, isTextBox, pictureOf } from './native-card'
 import { pinScale, pins } from '../pins/pins'
 import { setAppHover } from '../ui/app-hover'
@@ -451,6 +451,7 @@ const RAIL_ACTS: Record<string, (arg: string) => void> = {
   // What the app's Ctrl+Space asks of a tool that is still the page's.
   'open-saved': (arg) => { savedOpenRequest.value = { ...JSON.parse(arg) as { tool: string, id: string }, at: Date.now() } }
 }
+nativeActs.set('whats-new:show', id => { newsAsked.value = id })
 for (const [act, run] of Object.entries(RAIL_ACTS)) nativeActs.set(`rail:${act}`, run)
 onUnmounted(() => { for (const act of Object.keys(RAIL_ACTS)) nativeActs.delete(`rail:${act}`) })
 const ear = Host.onEvent('MAIN->OVERLAY::woke-dock', heard)

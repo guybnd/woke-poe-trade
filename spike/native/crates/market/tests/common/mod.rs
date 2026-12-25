@@ -73,5 +73,15 @@ pub fn until<T>(what: &str, f: impl Fn() -> Option<T>) -> T {
         std::thread::sleep(Duration::from_millis(1));
     }
 }
+/// What it says once nothing has changed for a while.
+pub fn settled<T>(f: impl Fn() -> Arc<T>) -> Arc<T> {
+    let (mut had, mut since) = (f(), Instant::now());
+    while since.elapsed() < Duration::from_millis(50) {
+        std::thread::sleep(Duration::from_millis(2));
+        let now = f();
+        if !Arc::ptr_eq(&now, &had) { (had, since) = (now, Instant::now()) }
+    }
+    had
+}
 pub fn end(all: &Features, app: &Fake) { assert!(all.stop(Duration::from_secs(5))); assert_eq!(*app.logged.lock().unwrap(), Vec::<String>::new()); }
 pub const MARKET: &str = KIND;

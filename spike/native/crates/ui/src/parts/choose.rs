@@ -29,23 +29,27 @@ pub fn choose<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: 
 }
 /// Buttons side by side, one lit (WSegmented). Each: value, words, icon, colour when lit.
 pub fn segmented<T: Copy + PartialEq + 'static, S: Clone + Into<SharedString>>(id: impl Into<ElementId>, now: T, all: &[(T, S, Option<char>, Rgba)], set: On<T>) -> Stateful<Div> {
-    parts_of(id, now, all.iter().map(|(v, label, sign, ink)| (*v, label.clone().into(), *sign, *ink, "")), set)
+    parts_of(id, now, all.iter().map(|(v, label, sign, ink)| (*v, label.clone().into(), *sign, *ink, "".into(), true)), set)
 }
 /// The same, each part with its words on hover.
 pub fn segmented_told<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, &'static str)], set: On<T>) -> Stateful<Div> {
-    parts_of(id, now, all.iter().map(|(v, label, says)| (*v, (*label).into(), None, GOLD_HI, *says)), set)
+    parts_of(id, now, all.iter().map(|(v, label, says)| (*v, (*label).into(), None, GOLD_HI, (*says).into(), true)), set)
 }
 /// Each part with a sign, its colour when lit, and its words on hover.
 pub fn segmented_signs<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, char, Rgba, &'static str)], set: On<T>) -> Stateful<Div> {
-    parts_of(id, now, all.iter().map(|(v, label, sign, ink, says)| (*v, (*label).into(), Some(*sign), *ink, *says)), set)
+    parts_of(id, now, all.iter().map(|(v, label, sign, ink, says)| (*v, (*label).into(), Some(*sign), *ink, (*says).into(), true)), set)
 }
-fn parts_of<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: impl Iterator<Item = (T, SharedString, Option<char>, Rgba, &'static str)>, set: On<T>) -> Stateful<Div> {
-    div().placed(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.enumerate().map(|(i, (v, label, sign, ink, says))| {
+/// The same; a part with false can't be picked now, and its words say why.
+pub fn segmented_some<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: impl IntoIterator<Item = (T, SharedString, SharedString, bool)>, set: On<T>) -> Stateful<Div> {
+    parts_of(id, now, all.into_iter().map(|(v, label, says, can)| (v, label, None, GOLD_HI, says, can)), set)
+}
+fn parts_of<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: impl Iterator<Item = (T, SharedString, Option<char>, Rgba, SharedString, bool)>, set: On<T>) -> Stateful<Div> {
+    div().placed(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.enumerate().map(|(i, (v, label, sign, ink, says, can))| {
         let (lit, set) = (v == now, set.clone());
-        div().placed(i).flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(10.)).h(crate::look::tall(22.)).label(SM).whitespace_nowrap().cursor_pointer().reach()
-            .when(i > 0, |d| d.border_l_1().border_color(LINE)).when(lit, |d| d.bg(ACCENT_SOFT).text_color(ink)).when(!lit, |d| d.text_color(DIM).hover(|s| s.text_color(FG)))
+        div().placed(i).flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(10.)).h(crate::look::tall(22.)).label(SM).whitespace_nowrap().map(|d| if can { d.cursor_pointer().reach() } else { d.opacity(0.45) })
+            .when(i > 0, |d| d.border_l_1().border_color(LINE)).when(lit, |d| d.bg(ACCENT_SOFT).text_color(ink)).when(!lit, |d| d.text_color(DIM)).when(!lit && can, |d| d.hover(|s| s.text_color(FG)))
             .children(sign.map(|s| icon(s, XS))).children(crate::places::word(|| label.clone())).child(label).when(!says.is_empty(), |d| d.tooltip(crate::widgets::tip(says)))
-            .on_click(move |_, w, cx| if !lit { set(v, w, cx) })
+            .on_click(move |_, w, cx| if !lit && can { set(v, w, cx) })
     }))
 }
 
@@ -100,58 +104,47 @@ fn suggestions<N: std::ops::Deref<Target = str>>(popups: &Entity<Popups>, field:
     }).collect())
 }
 
-/// What a box is for. `now`: the number there is; `had`: the one that it was entered with, or handed over last.
-struct Calls { now: Option<f64>, had: Option<f64>, set: On<Option<f64>> }
-impl Calls {
-    /// Only what is new to both: a box just looked into doesn't undo what another one changed meanwhile.
-    fn give(me: &Entity<Calls>, v: Option<f64>, w: &mut Window, cx: &mut App) {
-        let set = me.update(cx, |c, _| {
-            let new = v != c.now && v != c.had;
-            if new || v == c.now { (c.now, c.had) = (v, v) }
-            new.then(|| c.set.clone())
-        });
-        if let Some(set) = set { set(v, w, cx) }
-    }
-}
+use super::entry::Calls;
 struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, _heard: Subscription }
 /// A box with a number in it; Enter or leaving it hands over what was typed. What it's for never sees half a number.
 pub fn number_box(id: impl Into<SharedString>, v: f64, width: f32, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement {
-    boxed(id.into(), Some(v), "", "", width, false, on(move |n: Option<f64>, w: &mut Window, cx: &mut App| if let Some(n) = n { set(n, w, cx) }), window, cx)
+    boxed(id.into(), Some(v), "", "", width, Takes::ANumber, on(move |n: Option<f64>, w: &mut Window, cx: &mut App| if let Some(n) = n { set(n, w, cx) }), window, cx)
 }
 /// The same for a number there needn't be: empty it shows `none`, and emptied it hands over None. Each letter typed
 /// counts at once, as in today's app. `unit` stands behind it.
 pub fn number_or_none(id: impl Into<SharedString>, v: Option<f64>, none: &'static str, unit: &'static str, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
-    boxed(id.into(), v, none, unit, width, true, set, window, cx)
-}
-#[allow(clippy::too_many_arguments)]
-fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static str, width: f32, can_be_none: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
-    let (field, at) = number_field(id, v, none, can_be_none, false, set, window, cx);
-    well(field.read(cx).is_focused(window)).relative().flex().flex_none().items_center().w(px(width)).h(crate::look::tall(22.)).px(px(5.)).children(at).child(div().flex_1().min_w_0().child(field))
-        .when(!unit.is_empty(), |d| d.child(div().flex_none().num(XS).text_color(FAINT).child(unit))).into_any_element()
+    boxed(id.into(), v, none, unit, width, Takes::EachLetter, set, window, cx)
 }
 /// `number_or_none` with no box of its own, as wide as it's told and to the right: for a chip.
 pub fn plain_number(id: impl Into<SharedString>, v: Option<f64>, none: &'static str, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
-    let (field, at) = number_field(id.into(), v, none, true, true, set, window, cx);
-    div().relative().flex_none().w(px(width)).children(at).child(field).into_any_element()
+    let id = id.into();
+    let (field, _) = field_of(id.clone(), v, none.into(), Takes::EachLetter, true, set, window, cx);
+    div().relative().flex_none().w(px(width)).children(crate::places::spot(move || id.clone())).child(field).into_any_element()
 }
+#[derive(Clone, Copy, PartialEq)]
+enum Takes { ANumber, /** None too. */ Nothing, /** None too, and what is typed at once. */ EachLetter }
+/// The bare field of a number there needn't be, for a box of your own: Enter or leaving it hands over what was typed,
+/// None for nothing. With it, whether it has the keyboard.
+pub fn number_field(id: impl Into<SharedString>, v: Option<f64>, none: impl Into<SharedString>, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> (Entity<Field>, bool) { field_of(id.into(), v, none.into(), Takes::Nothing, false, set, window, cx) }
 #[allow(clippy::too_many_arguments)]
-fn number_field(id: SharedString, v: Option<f64>, none: &'static str, can_be_none: bool, plain: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> (Entity<Field>, Option<AnyElement>) {
+fn field_of(id: SharedString, v: Option<f64>, none: SharedString, takes: Takes, plain: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> (Entity<Field>, bool) {
+    let can_be_none = takes != Takes::ANumber;
     let first = set.clone();
-    let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, move |_, _| Calls { now: v, had: v, set: first });
-    calls.update(cx, |c, _| (c.now, c.set) = (v, set));
+    let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, move |_, _| Calls::new(v, first));
     let (its, last) = (calls.clone(), calls.clone());
-    let state = window.use_keyed_state(id.clone(), cx, move |window, cx| {
-        let field = cx.new(|cx| { let f = Field::number(none, window, cx); let mut f = if plain { f.plain() } else { f }; f.set_value(v, cx); f });
+    let empty = none.clone();
+    let state = window.use_keyed_state(id, cx, move |window, cx| {
+        let field = cx.new(|cx| { let f = Field::number(empty, window, cx); let mut f = if plain { f.plain() } else { f }; f.set_value(v, cx); f });
         let heard = cx.subscribe_in(&field, window, move |me: &mut Boxed, field, e: &FieldEvent, window, cx| {
-            match e { FieldEvent::Focus => me.focused = true, FieldEvent::Blur => me.focused = false, _ => {} }
-            let typing = can_be_none && matches!(e, FieldEvent::Changed);
+            match e { FieldEvent::Focus => me.focused = true, FieldEvent::Blur => me.focused = false, FieldEvent::Changed => its.update(cx, |c, _| c.typed()), _ => {} }
+            let typing = takes == Takes::EachLetter && matches!(e, FieldEvent::Changed);
             if !typing && !matches!(e, FieldEvent::Submit | FieldEvent::Blur) { return }
             // As it is now: by the time it's handed over the box may show something else.
             let (now, blank) = { let f = field.read(cx); (f.value(), f.text().trim().is_empty()) };
             let (field, calls) = (field.clone(), its.clone());
             window.defer(cx, move |w, cx| {
                 // What is no number goes, though there was none before either.
-                if now.is_some() || (can_be_none && blank) { Calls::give(&calls, now, w, cx) } else if !typing { let was = calls.read(cx).now; field.update(cx, |f, cx| f.set_value(was, cx)) }
+                if now.is_some() || (can_be_none && blank) { Calls::give(&calls, now, w, cx) } else if !typing { let was = calls.update(cx, |c, _| c.undone()); field.update(cx, |f, cx| f.set_value(was, cx)) }
             });
         });
         // Its page went with somebody still in it, so nobody hears that it was left.
@@ -164,10 +157,16 @@ fn number_field(id: SharedString, v: Option<f64>, none: &'static str, can_be_non
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);
     // A box just left still has what was typed: its field says that it was left only after this drawing.
-    if !focused && !state.read(cx).focused {
-        calls.update(cx, |c, _| c.had = v);
-        if field.read(cx).value() != v { field.update(cx, |f, cx| f.set_value(v, cx)) }
-    }
-    let at = can_be_none.then(|| crate::places::spot(move || id.clone())).flatten().map(IntoElement::into_any_element);
-    (field, at)
+    let in_use = focused || state.read(cx).focused;
+    calls.update(cx, |c, _| c.drawn(v, in_use, set));
+    if !in_use && field.read(cx).value() != v { field.update(cx, |f, cx| f.set_value(v, cx)) }
+    if takes == Takes::Nothing { field.update(cx, |f, _| f.set_placeholder(none)) }
+    (field, focused)
+}
+#[allow(clippy::too_many_arguments)]
+fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static str, width: f32, takes: Takes, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    let (field, focused) = field_of(id.clone(), v, none.into(), takes, false, set, window, cx);
+    let at = (takes != Takes::ANumber).then(|| crate::places::spot(move || id.clone())).flatten();
+    well(focused).relative().flex().flex_none().items_center().w(px(width)).h(crate::look::tall(22.)).px(px(5.)).children(at).child(div().flex_1().min_w_0().child(field))
+        .when(!unit.is_empty(), |d| d.child(div().flex_none().num(XS).text_color(FAINT).child(unit))).into_any_element()
 }

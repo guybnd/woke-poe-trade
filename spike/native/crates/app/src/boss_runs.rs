@@ -1,5 +1,5 @@
-//! What Boss runs needs of the rest of the app: the trade site's prices of
-//! unidentified uniques, which the price check looks up and keeps too, and PoE 2's bosses.
+//! What Boss runs and Net worth need of the rest of the app: the trade site, its
+//! prices of unidentified uniques, which the price check looks up and keeps too, and PoE 2's tables.
 use crate::host::lock;
 use crate::items;
 use std::path::PathBuf;
@@ -13,6 +13,7 @@ use woke_net::prices::store::Prices;
 use woke_net::prices::unid::{Shop, UnidPrices, trade_url};
 use woke_net::prices::units::PriceUnit;
 use woke_net::prices::worth::Worth;
+use woke_play::areas::Table;
 use woke_settings::Game;
 
 /// The trade site of the game played, as the overlay has it. Not held any longer than there.
@@ -38,6 +39,10 @@ impl Asks {
     fn unid(&self, poe2: bool) -> Option<Arc<UnidPrices>> { lock(&OPEN).as_ref().filter(|o| o.poe2 == poe2)?.unid.upgrade() }
     pub fn data(&self, game: Game) -> Option<Arc<GameData>> { items::of(game, self.root) }
 }
+impl woke_jewels::feature::Outside for Asks {
+    fn data(&self, game: Game) -> Option<Arc<GameData>> { self.data(game) }
+    fn client(&self, poe2: bool) -> Option<Client> { Some(lock(&OPEN).as_ref().filter(|o| o.poe2 == poe2)?.client.clone()) }
+}
 impl woke_builds::feature::Outside for Asks {
     fn data(&self, game: Game) -> Option<Arc<GameData>> { self.data(game) }
     fn pictures(&self) -> std::path::PathBuf { crate::paths::data() }
@@ -59,4 +64,10 @@ impl Outside for Asks {
         let client = lock(&OPEN).as_ref().filter(|o| o.poe2 == played.poe2())?.client.clone();
         Some(trade_url(&client, &*self.data(played.game)?, &played.league, name, false))
     }
+}
+impl woke_net_worth::feature::Outside for Asks {
+    fn data(&self, game: Game) -> Option<Arc<GameData>> { Asks::data(self, game) }
+    fn areas(&self) -> Option<Table> { Table::read(&std::fs::read((self.root)(Game::Poe2).join("data/poe2/areas.json")).ok()?).ok() }
+    fn client(&self, game: Game) -> Option<Client> { lock(&OPEN).as_ref().filter(|o| o.poe2 == (game == Game::Poe2)).map(|o| o.client.clone()) }
+    fn unid(&self, name: &str, league: &str, start: Option<i64>) -> Option<f64> { Asks::unid(self, false)?.get(league, start.map(|t| t as f64), name)?.chaos }
 }

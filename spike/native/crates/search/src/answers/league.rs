@@ -5,6 +5,7 @@ use crate::text::{one_line, plain, rank, small, starts};
 use serde::Deserialize;
 use std::collections::HashSet;
 use woke_core::data::Namespace;
+use woke_net::prices::special::{Hit, Tier, VisceraTable};
 use woke_net::related::locale_cmp;
 use woke_search_rows::{Row, Tip};
 
@@ -51,34 +52,12 @@ pub fn recipes(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
 
 // ---- Viscera ----
 
-#[derive(Deserialize, Default)]
-struct VisceraFile { viscera: Vec<Viscera> }
-#[derive(Deserialize)]
-struct Viscera { name: String, slot: String, tiers: Vec<Tier>, act: Option<Act>, #[serde(default)] maps: Vec<Place> }
-#[derive(Deserialize)]
-struct Tier { label: String, text: String }
-#[derive(Deserialize)]
-struct Act { n: u32, boss: String, zone: Option<String>, #[serde(default)] unsure: bool }
-#[derive(Deserialize)]
-struct Place { boss: String, map: String, kind: String, #[serde(default)] unsure: bool }
-
-fn parts(text: &str) -> Vec<String> { plain(text).split(|c: char| !(c.is_alphanumeric() || c == '%' || c == '+')).filter(|w| !w.is_empty()).map(String::from).collect() }
+fn viscera_table(w: &World) -> std::sync::Arc<VisceraTable> { w.kept(|w| w.json("league/viscera.json")) }
 /// By name, by who or where drops it, or by what it does: "ignite".
 pub fn viscera(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
-    let q = plain(typed);
-    let words = parts(&q);
-    if q.chars().count() < 3 || words.is_empty() || !ask.settings.module_on("wickerman") { return vec![] }
-    let all = w.kept::<VisceraFile>(|w| w.json("league/viscera.json"));
-    let has = |text: &str| crate::text::all_start(&parts(text), &words);
-    let mut hits: Vec<(u8, &Viscera, Option<&str>)> = all.viscera.iter().filter_map(|v| -> Option<(u8, &Viscera, Option<&str>)> {
-        if plain(&v.name).starts_with(&q) { return Some((0, v, None)) }
-        if has(&v.name) { return Some((1, v, None)) }
-        let act = v.act.iter().flat_map(|a| std::iter::once(&a.boss).chain(&a.zone));
-        if let Some(p) = act.chain(v.maps.iter().flat_map(|m| [&m.boss, &m.map])).find(|p| has(p)) { return Some((2, v, Some(p))) }
-        v.tiers.iter().find(|t| has(&t.text)).map(|t| (3, v, Some(&*t.label)))
-    }).collect();
-    hits.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| locale_cmp(&a.1.name, &b.1.name)));
-    hits.into_iter().take(6).map(|(_, v, why)| {
+    if !ask.settings.module_on("wickerman") { return vec![] }
+    let all = viscera_table(w);
+    all.search(typed).into_iter().take(6).map(|Hit { v, why, .. }| {
         let unsure = |u: bool| if u { " (not confirmed)" } else { "" };
         let act = v.act.iter().map(|a| Row::new(format!("Act {}", a.n)).value(format!("{}{}", std::iter::once(&a.boss).chain(&a.zone).cloned().collect::<Vec<_>>().join(", "), unsure(a.unsure))));
         let drops: Vec<Row> = act.chain(v.maps.iter().map(|m| Row::new(if m.kind == "Map boss" { "Map" } else { &m.kind }).value(format!("{}, {}{}", m.boss, m.map, unsure(m.unsure))))).collect();
@@ -96,11 +75,11 @@ pub fn viscera(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
 /// search from it finds the whole range. The version is the one its Lesser or
 /// Greater says, else the one that reads like `effect`, a poe.ninja row's variant.
 pub fn viscera_text(w: &World, name: &str, effect: Option<&str>) -> Option<String> {
-    let all = w.kept::<VisceraFile>(|w| w.json("league/viscera.json"));
+    let all = viscera_table(w);
     let low = name.trim().to_lowercase();
     let word = [("lesser ", "Low"), ("greater ", "High")].into_iter().find(|x| low.starts_with(x.0));
     let plain = word.map_or(&*low, |x| low[x.0.len()..].trim_start());
-    let v = all.viscera.iter().find(|v| v.name.to_lowercase() == plain && !v.tiers.is_empty())?;
+    let v = all.all().iter().find(|v| v.name.to_lowercase() == plain && !v.tiers.is_empty())?;
     let labelled = |l: &str| v.tiers.iter().find(|t| t.label == l);
     let tier = word.and_then(|x| labelled(x.1)).or_else(|| {
         // Low, Med and High often read alike: a plain name among them is Med.

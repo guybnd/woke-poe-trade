@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
+use woke_atlas::{feature::Atlas, ui::{AtlasIcon, AtlasWindow}};
 use woke_boss_runs::feature::BossRuns;
 use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
 use woke_builds::{feature::Builds, ui::{BuildIcon, BuildsWindow}};
@@ -21,13 +22,14 @@ use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_mechanics::{feature::Mechanics, ui::{MechanicsIcon, MechanicsWindow}};
 use woke_reads::{essence::Essences, solver::Solver, soul_cores::SoulCores, ui::{EssenceIcon, EssenceWindow, SolverIcon, SolverWindow, SoulCoresWindow, WickermanIcon, WickermanWindow}, wickerman::Wickerman};
+use woke_jewels::{feature::Jewels, ui::{EyeWindow, JewelWindow}};
 use woke_on_tree::feature::{OnTree, Sources};
 use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsIcon, FlipsWindow, MarketIcon, MarketWindow};
 use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_regex_library::{feature::Regexes, ui::RegexWindow};
 use woke_scrying::{feature::Scrying, ui::ScryingWindow};
+use woke_net_worth::{feature::NetWorth, ui::{NetWorthIcon, NetWorthWindow}};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
-use woke_search::kept::Strategies;
 use woke_search_rows::{Offers, saved::{Keeps, SavedItems}};
 use woke_sessions::{feature::Sessions, ui::{SessionsIcon, SessionsWindow}};
 use woke_settings::Game;
@@ -62,7 +64,9 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     to.add(Craft::new);
     to.add(LabGems::default);
     let builds = to.add(|| Builds::new(Arc::new(boss_runs::Asks { root })));
-    let from = Sources { build: Some(woke_builds::drawn::source(builds)), atlas: None };
+    let atlas = to.add(|| Atlas::new(crate::paths::data));
+    let from = Sources { build: woke_builds::drawn::source(builds), atlas: woke_atlas::drawn::source(atlas) };
+    to.add(|| Jewels::new(Arc::new(boss_runs::Asks { root })));
     to.add(move || OnTree::new(drawn.clone(), from.clone()));
     to.add(Recorder::default);
     to.add(Market::default);
@@ -73,9 +77,11 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     to.add(ItemInfo::default);
     to.add(Challenges::default);
     to.add(|| Scrying::new(Arc::new(crate::scrying::Trade(boss_runs::Asks { root }))));
+    to.add(|| NetWorth::new(Arc::new(boss_runs::Asks { root })));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
-pub fn windows(of: &Features, to: &mut Windows) {
+pub fn windows(host: &Arc<Host>, to: &mut Windows) {
+    let of = &host.features;
     if let Some(h) = of.get::<Trades>() { to.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| { let mine = h.of(at.id); SearchesWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Options>() { to.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)) }
@@ -86,7 +92,7 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<MapMods>() {
         let card = h.clone();
-        to.add(move |at, w, cx| MapModsWindow::new(at, h.clone(), w, cx));
+        to.add(move |at, w, cx| { let mine = h.of(at.id); MapModsWindow::new(at, mine, w, cx) });
         to.add(move |at, w, cx| MapCheckWindow::new(at, card.clone(), w, cx));
     }
     if let Some(h) = of.get::<Essences>() { to.add(move |at, w, cx| EssenceWindow::new(h.clone(), at, w, cx)) }
@@ -99,6 +105,13 @@ pub fn windows(of: &Features, to: &mut Windows) {
         let searches = of.get::<Searches>();
         to.add(move |at, w, cx| BuildsWindow::new(at, h.clone(), searches.clone(), w, cx))
     }
+    if let Some(h) = of.get::<Atlas>() { to.add(move |at, w, cx| { let mine = h.of(at.id); AtlasWindow::new(at, mine, w, cx) }) }
+    if let Some(h) = of.get::<Jewels>() {
+        let (builds, host) = (of.get::<Builds>(), Arc::downgrade(host));
+        let (h2, builds2, host2) = (h.clone(), builds.clone(), host.clone());
+        to.add(move |at, w, cx| { let saves = saved_searches(&host, at.poe2); JewelWindow::new(at, h.clone(), builds.clone(), Arc::new(boss_runs::Asks { root }), Some(saves), w, cx) });
+        to.add(move |at, w, cx| { let saves = saved_searches(&host2, at.poe2); EyeWindow::new(at, h2.clone(), builds2.clone(), Arc::new(boss_runs::Asks { root }), Some(saves), w, cx) });
+    }
     if let Some((h, saved)) = of.get::<Market>().zip(of.get::<Recorder>()) { to.add(move |at, w, cx| { let mine = h.of(at.id); MarketWindow::new(at, mine, saved.clone(), w, cx) }) }
     if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| { let mine = h.of(at.id); FlipsWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
@@ -107,6 +120,10 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Challenges>() { to.add(move |at, w, cx| ChallengesWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Scrying>() { to.add(move |at, w, cx| ScryingWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<NetWorth>() {
+        let nights = of.get::<Sessions>();
+        to.add(move |at, w, cx| NetWorthWindow::new(at, h.clone(), nights.clone(), w, cx))
+    }
 }
 /// Tools with no window among the others, all of whose work is done here: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 2] = [GUIDE, woke_settings::opens::SEARCH];
@@ -114,7 +131,7 @@ pub const NO_WINDOW: [&str; 2] = [GUIDE, woke_settings::opens::SEARCH];
 pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
     let mut saved: Vec<Arc<dyn Keeps>> = vec![];
     if let Some(h) = of.get::<Regexes>() { saved.push(Arc::new(woke_regex_library::search_box::InSearch(h))) }
-    saved.push(Arc::new(Strategies));
+    if let Some(h) = of.get::<Atlas>() { saved.push(Arc::new(woke_atlas::search_box::InSearch(h))) }
     if let Some(h) = of.get::<Builds>() { saved.push(Arc::new(woke_builds::search_box::InSearch::new(h))) }
     if let Some(h) = of.get::<Searches>() { saved.push(Arc::new(woke_searches::search_box::InSearch(h))) }
     let mut all: Vec<Arc<dyn Offers>> = vec![Arc::new(SavedItems(saved))];
@@ -123,8 +140,21 @@ pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
         all.push(Arc::new(woke_builds::search_box::Yours(h)));
     }
     all.extend(woke_campaign::offers::all());
+    all.extend(woke_market::offers::all());
     all.extend(woke_mechanics::offers::all());
+    if let Some(h) = of.get::<NetWorth>() { all.extend(woke_net_worth::offers::all(&h)) }
+    all.extend(woke_boss_runs::offers::all());
+    if let Some(h) = of.get::<Sessions>() { all.extend(woke_sessions::offers::all(h)) }
     all
+}
+/// Where a window's bookmark keeps a search: the Trade searches tool's settings, while it's on.
+fn saved_searches(host: &Weak<Host>, poe2: bool) -> woke_panel::Searches {
+    const KIND: &str = woke_searches::feature::KIND;
+    let (host, game) = (host.clone(), if poe2 { Game::Poe2 } else { Game::Poe1 });
+    std::rc::Rc::new(move |edit, _| {
+        let Some(host) = host.upgrade() else { return };
+        host.change(|v| if woke_settings::is_on(game, v, KIND) && let Some(w) = v["widgets"].as_array_mut().and_then(|all| all.iter_mut().find(|w| w["wmType"] == KIND)) { edit(w); });
+    })
 }
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature
 /// wants it, with the window shut too.
@@ -143,6 +173,8 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx); }
     if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx); }
     if let Some(h) = of.get::<Sessions>() { to.add(&h, |h, _| Some(Box::new(SessionsIcon::new(h))), cx); }
+    if let Some(h) = of.get::<NetWorth>() { to.add(&h, |h, _| Some(Box::new(NetWorthIcon::new(h))), cx); }
+    if let Some(h) = of.get::<Atlas>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(AtlasIcon::new(h)) as _), cx); }
     if let Some(h) = of.get::<Mechanics>() { to.add(&h, |h, _| Some(Box::new(MechanicsIcon::new(h))), cx); }
     if let Some(h) = of.get::<Essences>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(EssenceIcon::new(h)) as _), cx); }
     if let Some(h) = of.get::<Solver>() { to.add(&h, |h, game| (game == Game::Poe2).then(|| Box::new(SolverIcon::new(h)) as _), cx); }
@@ -232,10 +264,7 @@ impl App for Ours {
         if let Err(e) = woke_pages::desk::Windows.open_link(url) { self.log(&format!("a link didn't open: {e}")) }
     }
     fn alert(&self, title: &str, body: &str) { crate::tray::say(title, body) }
-    fn tell_page(&self, topic: &str, data: Value) {
-        if topic == woke_on_tree::feature::PAGE_KEY { return self.say(Word::TreeKey(data.as_str().unwrap_or_default().into())) }
-        if let Some(h) = self.host() { h.tell_pages("MAIN->CLIENT::woke-event", json!({ "topic": topic, "data": data })) }
-    }
+    fn tell_page(&self, topic: &str, data: Value) { if let Some(h) = self.host() { h.tell_pages("MAIN->CLIENT::woke-event", json!({ "topic": topic, "data": data })) } }
     fn data_root(&self, game: Game) -> PathBuf { root(game) }
     fn prices_again(&self) -> Duration {
         let wait = self.ask(None, woke_net::prices::overview::PAUSED, &Value::Null).ok().and_then(|ms| ms.parse().ok()).map(Duration::from_millis).unwrap_or_default();

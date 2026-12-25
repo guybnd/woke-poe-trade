@@ -17,17 +17,22 @@ mod play {
     use std::time::{Duration, Instant};
     use woke_core::data::{Game as Data, GameData};
     use woke_net::prices::book::PriceBook;
-    use woke_search::kept::{Regexes, Strategies};
+    use woke_search::kept::Strategies;
     use woke_search::world::World;
     use woke_search::{Reading, Search};
     use woke_search_box::{By, Event, Given, SearchBox, Shelf, Unid};
-    use woke_search_rows::saved::SavedItems;
+    use woke_search_rows::saved::{Keeps, Saved, SavedItems};
     use woke_settings::{Game, Settings};
 
     /// As if each thing had cost 50 chaos at the start of Market's range.
     fn saved_half(ask: Value) -> Option<Value> {
         let name = ask["names"][0].as_str()?;
         Some(serde_json::json!({ "times": [0], "rows": { format!("{name}\0"): [50.] } }))
+    }
+    /// The Regex library's own, off the settings.
+    struct Regexes;
+    impl Keeps for Regexes {
+        fn kept(&self, cx: &woke_search_rows::Cx) -> Vec<Saved> { (cx.tool)(woke_regex_library::KIND).map_or(vec![], |t| woke_regex_library::search_box::kept(&woke_regex_library::list::Library::read(&t, cx.poe2))) }
     }
     /// Nothing here goes out.
     struct Nobody;

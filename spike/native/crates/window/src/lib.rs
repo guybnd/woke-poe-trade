@@ -10,7 +10,7 @@ pub mod site;
 
 pub use desk::{Told, Windows};
 pub use shelf::Shelf;
-pub use frame::{Frame, edges};
+pub use frame::{Frame, NoteLeft, edges};
 
 use futures::StreamExt;
 use gpui::{AnyElement, AnyView, App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, Render, Rgba, SharedString, Subscription, Window};
@@ -47,6 +47,10 @@ impl Default for Spec {
 pub struct Head {
     /// In place of the spec's.
     pub title: Option<SharedString>,
+    /// In place of the spec's, for a tool whose tabs want another: how wide it is until the player sizes it,
+    /// and what is in the crest ("/images/…" or an item's picture).
+    pub width: Option<f32>,
+    pub picture: Option<SharedString>,
     /// Lights with their words: live, connected, a problem.
     pub lights: Vec<(Rgba, SharedString)>,
     /// When its data was had, in ms. Said once it's older than `Age::fresh`.
@@ -127,6 +131,9 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     fn page(&self) -> Option<(f32, f32)> { None }
     /// Shut, not only out of sight: what it needs only while open can go (a site). It's kept a minute, and `up` says when it's open again.
     fn closed(&mut self, _: &mut Context<Self>) {}
+    /// The player shuts it: its X, its menu, its key. True: it has something to ask first, and says
+    /// `Say::Shut` itself once that's answered. Never asked when the overlay goes.
+    fn asks(&mut self, _: &mut Context<Self>) -> bool { false }
     /// Opened at a place: `{ "tab", "spot", .. }`, with the names of tab-bar/goto-targets.ts.
     fn go(&mut self, _to: &Value, _: &mut Window, _: &mut Context<Self>) {}
     /// It came into sight, or went: the overlay, its X, and its title bar alone count.
@@ -159,6 +166,7 @@ trait Held {
     fn page(&self, cx: &App) -> Option<(f32, f32)>;
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App);
     fn shown(&self, on: bool, cx: &mut App);
+    fn asks(&self, cx: &mut App) -> bool;
     fn closed(&self, cx: &mut App);
     fn up(&self, on: bool, cx: &mut App);
     fn back_out(&self, w: &mut Window, cx: &mut App) -> bool;
@@ -177,6 +185,7 @@ impl<B: Body> Held for Entity<B> {
     fn page(&self, cx: &App) -> Option<(f32, f32)> { self.read(cx).page() }
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App) { self.update(cx, |b, cx| { b.go(to, w, cx); cx.notify() }) }
     fn closed(&self, cx: &mut App) { self.update(cx, |b, cx| b.closed(cx)) }
+    fn asks(&self, cx: &mut App) -> bool { self.update(cx, |b, cx| b.asks(cx)) }
     fn shown(&self, on: bool, cx: &mut App) { self.update(cx, |b, cx| b.shown(on, cx)) }
     fn up(&self, on: bool, cx: &mut App) { self.update(cx, |b, cx| b.up(on, cx)) }
     fn back_out(&self, w: &mut Window, cx: &mut App) -> bool { self.update(cx, |b, cx| b.back_out(w, cx)) }

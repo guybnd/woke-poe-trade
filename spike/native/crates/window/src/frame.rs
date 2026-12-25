@@ -27,11 +27,14 @@ const NOTE: Duration = Duration::from_secs(5);
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
 /// What a window tells whoever has them all.
-pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Away, Settings, ToGame }
+pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Away, Settings, ToGame, /** It went out of sight with a note still up. */ Left(NoteLeft), /** It has a new note. */ Noted }
 /// The mouse is down on the title bar (None) or on edges.
 #[derive(Clone, Copy)]
 struct Drag { by: Option<Sides>, from: Point<Pixels>, start: Start, moving: bool }
 struct Note { text: SharedString, undo: Option<On<()>>, since: Instant, _ends: Task<()> }
+/// A note whose window went before its time was up: whoever draws the windows shows it on, since its Undo is wanted most then.
+#[derive(Clone)]
+pub struct NoteLeft { pub text: SharedString, pub undo: Option<On<()>>, /** When it came up. */ pub since: Instant, /** What it has still to go. */ pub stays: Duration }
 
 /// A page beside a tool gets no narrower.
 const PAGE: f64 = 320.;
@@ -140,6 +143,13 @@ impl Frame {
             Say::Note(text, undo) => self.note(text.clone(), undo.clone(), cx),
         }
     }
+    fn shut(&mut self, undo: bool, cx: &mut Context<Self>) { if !self.asks(cx) { cx.emit(FrameEvent::Shut { undo }) } }
+    /// Whole again, if it has something to ask: its bar alone can't show that.
+    pub(crate) fn asks(&mut self, cx: &mut Context<Self>) -> bool {
+        let asks = self.body.asks(cx);
+        if asks { self.small(false, cx) }
+        asks
+    }
     pub(crate) fn sight(&mut self, up: bool, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.up, up) != up { self.body.up(up, cx) }
         // Back again, it doesn't come with an old menu open.
@@ -159,6 +169,14 @@ impl Frame {
         // The overlay went in the middle of it.
         if !on && self.drag.take().is_some_and(|d| d.moving) { cx.emit(FrameEvent::Kept) }
         self.body.shown(on, cx);
+        self.leave_note(cx);
+    }
+    /// Nobody can see it here, so it goes on elsewhere.
+    fn leave_note(&mut self, cx: &mut Context<Self>) {
+        if self.in_sight { return }
+        let Some(n) = self.note.take() else { return };
+        let stays = NOTE.saturating_sub(n.since.elapsed());
+        if !stays.is_zero() { cx.emit(FrameEvent::Left(NoteLeft { text: n.text, undo: n.undo, since: n.since, stays })) }
     }
     pub(crate) fn shown_again(&self, cx: &mut Context<Self>) { if self.in_sight { self.body.shown(true, cx) } }
     fn note(&mut self, text: SharedString, undo: Option<On<()>>, cx: &mut Context<Self>) {
@@ -168,6 +186,8 @@ impl Frame {
             let _ = this.update(cx, |f, cx| { f.note = None; cx.notify() });
         });
         self.note = Some(Note { text, undo, since, _ends });
+        if self.in_sight { cx.emit(FrameEvent::Noted) }
+        self.leave_note(cx);
         cx.notify();
     }
     /// When its note with an Undo came up: Ctrl + Z is for the newest on the screen.
@@ -278,7 +298,7 @@ impl Frame {
             let mut all = vec![];
             if shrinks { all.push(if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into()) }
             // A page alone is gone once it's shut, so there is nothing to have back.
-            if !paged { all.push(item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into()) }
+            if !paged { all.push(item("Hide window", tell(|f, cx| f.shut(true, cx))).sign('\u{f00d}').into()) }
             if gear { all.push(item("Edit", tell(|_, cx| cx.emit(FrameEvent::Settings))).sign('\u{f013}').into()) }
             if !small { all.push(item(if choosing { "Done choosing anchor" } else { "Choose anchor corner" }, tell(|f, cx| { f.choosing = !f.choosing; cx.notify() })).sign('\u{f13d}').into()) }
             if sized && !small { all.push(item("Reset size", tell(|f, cx| f.own_size(cx))).sign('\u{f0e2}').into()) }
@@ -317,6 +337,7 @@ impl Frame {
     fn title(&self, head: &mut Head, bar: f32, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (set, small) = (woke_ui::look::art(self.poe2), self.kept.small.is_some());
         let words = head.title.take().unwrap_or_else(|| self.spec.title.into());
+        let picture_of = head.picture.take().or(self.spec.picture.map(SharedString::from));
         // The dark socket of the bar's right end.
         let right = if set == art::Set::Poe2 { 14. } else { 10. };
         let gear = !small && self.body.has_settings();
@@ -328,20 +349,21 @@ impl Frame {
                     .tooltip(tip(if on { "Pinned: stays open while you play. Click to unpin" } else { "Pin: stay open when you go back to the game" })).on_click(cx.listener(|f, _, _, cx| f.pin(cx)))
             }))
             .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))))
-            .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Shut { undo: false }))));
+            .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
         let (clear, measure) = measured("ends", 60., w, cx);
         let wide = text_width(&words, LABEL, f32::from(LG) * gpui::text_scale(), w);
         if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. } - if self.body.pins() { 26. } else { 0. }) }
         let own = (!small).then(|| self.head(head));
         let ends = div().absolute().top(px(7.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
-        // The crest stands in the middle where it has the room, beside the buttons and the carved ends.
+        // The crest stands in the middle where it has the room beside the carved ends, 80 and 76 wide, and the
+        // buttons before the close coin, which has a socket of its own (title-fit.ts).
         let cap = if set == art::Set::Poe1 { 33. } else { 85. };
-        let crest = !small && (wide + 12.) / 2. + cap <= bar / 2. - (clear + right).max(62.) - 8.;
+        let crest = !small && (wide + 12.) / 2. + cap <= bar / 2. - (76. + clear - 22.).max(80.) - 8.;
         let title = if crest {
             // The picture stands in the crest's dome.
             let up = if set == art::Set::Poe1 { 20. } else { 25. };
             div().absolute().top_0().left_0().right_0().h(px(BAR)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded(words))
-                .children(self.spec.picture.map(|p| div().absolute().top(px(BAR / 2. - 1. - up - 11.)).left_0().right_0().flex().justify_center().child(item_picture(p, 22.))))
+                .children(picture_of.map(|p| div().absolute().top(px(BAR / 2. - 1. - up - 11.)).left_0().right_0().flex().justify_center().child(item_picture(&p, 22.))))
         } else {
             div().absolute().top_0().left(px(52.)).right(px(clear + right + 8.)).h(px(BAR)).flex().items_center().label(LG).text_color(c(0xf3e2bd)).child(div().min_w_0().truncate().child(words))
         };
@@ -432,6 +454,7 @@ pub fn edges(grab: impl Fn(&(Sides, MouseDownEvent), &mut Window, &mut App) + 's
 
 impl Render for Frame {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        woke_ui::look::draws(self.poe2);
         let s = screen_of(window);
         self.screen = s;
         let z = zoom_of(s);
@@ -439,6 +462,7 @@ impl Render for Frame {
         let mut head = if self.kept.small.is_some() { Head::default() } else { self.body.clone().head(window, cx) };
         self.wider = head.wider;
         self.beside = beside.as_ref().map(|(b, room)| (b.width.into(), b.tall.into(), *room as usize));
+        if let Some(w) = head.width { self.spec.width = w }
         self.page = self.body.page(cx).map(|(w, h)| (w.into(), h.into()));
         let (w, h, high) = self.size(s, z);
         let was = self.drawn.get().size.height;

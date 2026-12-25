@@ -8,6 +8,7 @@ use crate::world::Ordered;
 use serde::Deserialize;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
+use woke_base::text::finished;
 use woke_core::data::Namespace;
 use woke_net::related::locale_cmp;
 use woke_net::related::tips::Poe2Unique;
@@ -22,7 +23,7 @@ fn low(s: &str) -> String { one_line(&s.to_lowercase().replace(['’', '`'], "'"
 impl Words {
     fn read(w: &World) -> Words {
         let file: File = w.json(if w.poe2 { "poe2/keywords.json" } else { "tips/keywords.json" });
-        let mut all: Vec<Word> = file.k.0.into_iter().map(|(id, (term, means))| Word { id, term, means, phrases: vec![] }).collect();
+        let mut all: Vec<Word> = file.k.0.into_iter().filter_map(|(id, (term, means))| Some(Word { id, means: finished(&means)?.into(), term, phrases: vec![] })).collect();
         let ids: HashMap<String, usize> = all.iter().enumerate().map(|(i, w)| (w.id.clone(), i)).collect();
         let mut by_letter: HashMap<char, Vec<(String, usize)>> = HashMap::new();
         for (phrase, id) in file.p {
@@ -88,7 +89,7 @@ impl Reader<'_> {
         let mut by: HashMap<usize, Vec<Mention>> = HashMap::new();
         for (name, is, lines) in things {
             let (name, mut seen): (Arc<str>, HashSet<usize>) = (name.into(), HashSet::new());
-            for line in lines.iter().flat_map(|l| sentences(l)) {
+            for line in lines.iter().filter_map(|l| finished(l)).flat_map(sentences) {
                 let (line, found) = self.words.split(line);
                 for i in found { if seen.insert(i) { by.entry(i).or_default().push(Mention { name: name.clone(), line: line.clone(), is }) } }
             }

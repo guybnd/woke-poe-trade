@@ -87,6 +87,8 @@ pub struct Shown {
     pub picked: Option<(String, Look)>,
     /// The one in use, once it's read.
     pub in_use: Option<Arc<Open>>,
+    /// Why the one in use can't be read: its file was moved or deleted, say.
+    pub unread: Option<String>,
     pub me: Me,
     /// The gems you ticked off; None: the campaign guide has no character yet.
     pub got: Option<Arc<HashSet<String>>>,
@@ -800,7 +802,7 @@ impl Feature for Builds {
     fn state(&self) -> Shown {
         let got = state_of(&self.campaign, self.poe2);
         Shown {
-            poe2: self.poe2, tool: self.tool.clone(), dir: self.dir.clone(), builds: self.builds.clone(), error: self.error.clone(), loading: self.loading, picked: self.look.clone(), in_use: self.in_use.clone(), me: self.me.clone(),
+            poe2: self.poe2, tool: self.tool.clone(), dir: self.dir.clone(), builds: self.builds.clone(), error: self.error.clone(), loading: self.loading, picked: self.look.clone(), in_use: self.in_use.clone(), unread: self.active().and_then(|r| self.unread.get(&r).cloned()), me: self.me.clone(),
             got: got.is_object().then(|| Arc::new(words(&got["gemsGot"]).into_iter().collect())), character: self.character.clone(), passives: self.passives.clone(), no_passives: self.no_passives.clone(), weapons: self.weapons.clone(), gems2: self.gems2.clone(),
             timeless: self.timeless.clone(), costs: self.costs.clone(), rates: self.rates, others: self.others.clone(), importing: self.importing, imported: self.imported.clone(), rename: self.rename, trouble: self.trouble.clone(),
             note: self.note.as_ref().map(|s| Note { n: s.n, text: s.text.clone(), undo: s.undo.is_some(), over_game: s.over_game }),

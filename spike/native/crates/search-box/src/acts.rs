@@ -257,18 +257,7 @@ fn url_of(g: &Given, mut query: serde_json::Value) -> String {
     query["stats"] = serde_json::json!([{ "type": "and", "filters": [] }]);
     woke_net::client::trade_link(&g.client.options(), &g.league, &serde_json::json!({ "query": query, "sort": { "price": "asc" } }), None)
 }
-/// Gear or a jewel, or a unique on one.
 fn crafts(data: &GameData, info: &BaseType) -> bool {
-    const NO_LIST: [&str; 6] = ["Large Cluster Jewel", "Medium Cluster Jewel", "Small Cluster Jewel", "Timeless Jewel", "Mycelium Core", "Assembled Eye Jewel"];
-    const BOTH: [&str; 17] = ["Jewel", "Helmet", "Gloves", "Boots", "Shield", "Body Armour", "Ring", "Amulet", "Belt", "Quiver", "Sceptre", "Dagger", "Claw", "Wand", "Staff", "Warstaff", "Bow"];
-    const ONE: [&str; 8] = ["Abyss Jewel", "Rune Dagger", "One-Handed Sword", "One-Handed Axe", "One-Handed Mace", "Two-Handed Sword", "Two-Handed Axe", "Two-Handed Mace"];
-    const TWO: [&str; 15] = ["Buckler", "Focus", "One Hand Sword", "One Hand Axe", "One Hand Mace", "Two Hand Sword", "Two Hand Axe", "Two Hand Mace", "Crossbow", "Spear", "Flail", "Talisman", "TrapTool", "Flask", "Charm"];
-    match info.namespace {
-        Namespace::Unique => info.unique.as_ref().and_then(|u| data.items_by_ref(Namespace::Item, &u.base)?.first().map(|b| b.craftable.is_some())).unwrap_or(false),
-        Namespace::Item => info.craftable.as_ref().is_some_and(|c| {
-            let c = c.category.as_str();
-            BOTH.contains(&c) || if data.is_poe2() { TWO.contains(&c) } else { ONE.contains(&c) } 
-        }) && (data.is_poe2() || !NO_LIST.contains(&info.ref_name.as_str())),
-        _ => false,
-    }
+    let base = info.unique.as_ref().and_then(|u| data.items_by_ref(Namespace::Item, &u.base)?.first().cloned());
+    woke_craft::copy_text::takes_entry(data.game, info, base.as_deref())
 }

@@ -123,8 +123,8 @@ impl SettingsWindow {
             let (yes, at) = (cell.clone(), r.at().cloned());
             let name = name.clone();
             div().flex().flex_col().gap(px(8.)).mt(px(8.)).p(px(12.)).bg(WELL).border_1().border_color(FRAME).rounded(px(2.)).child(div().label(MD).text_color(GOLD_HI).children(word(|| question.clone())).child(question.clone())).child(div().text_color(DIM).child(words(know.trim_start_matches("- ")).replace("\n• ", "\n")))
-                .child(div().flex().gap(px(8.)).child(small("sure-yes", "Turn on", true).on_click(cx.listener(move |this, _, _, cx| { this.sure = None; if let Some(at) = &at { this.put(&yes, at, true.into(), name.clone(), false, cx) } cx.notify() })))
-                    .child(small("sure-no", "Cancel", false).on_click(cx.listener(|this, _, _, cx| { this.sure = None; cx.notify() }))))
+                .child(div().flex().gap(px(8.)).child(small("sure-yes", "Turn on").on_click(cx.listener(move |this, _, _, cx| { this.sure = None; if let Some(at) = &at { this.put(&yes, at, true.into(), name.clone(), false, cx) } cx.notify() })))
+                    .child(small("sure-no", "Cancel").on_click(cx.listener(|this, _, _, cx| { this.sure = None; cx.notify() }))))
         });
         // Without words of its own it starts where they would.
         let bare = r.label.is_empty() && r.shown.is_none() && !matches!(r.control, Control::Buttons(_));
@@ -141,7 +141,7 @@ impl SettingsWindow {
         let says = b.sure.clone().filter(|_| asks).unwrap_or(b.words.clone());
         let (act, sure, cell) = (b.act.clone(), b.sure.is_some(), cell.clone());
         let what: SharedString = if matches!(act, Do::Change(..)) { b.words.clone() } else { label.clone() };
-        Some(small(key.clone(), says, b.main || asks).when(off, |b| b.opacity(0.45)).when(!off, |b| b.on_click(cx.listener(move |this, _, w, cx| {
+        Some(small(key.clone(), says).when(off, |b| b.opacity(0.45)).when(!off, |b| b.on_click(cx.listener(move |this, _, w, cx| {
             if sure && !asks { this.sure = Some(key.clone()); return cx.notify() }
             this.sure = None;
             this.act(&act, what.clone(), &cell, w, cx);
@@ -289,7 +289,7 @@ impl SettingsWindow {
                 // A log's newest lines are its last.
                 let last = |t: &str| t.chars().rev().take(8000).collect::<Vec<_>>().into_iter().rev().collect::<String>();
                 div().relative().flex().flex_col().gap(px(6.)).w_full().children(word(|| format!("text {}", last(&t)))).child(div().id(scroll).max_h(px(320.)).overflow_y_scroll().p(px(8.)).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).num(SM).line_height(px(17.)).text_color(DIM).child(if t.is_empty() { "Nothing yet.".into() } else { t }))
-                    .child(div().flex().child(small(id(format!("{key}-copy")), "Copy", false).on_click(cx.listener(move |_, _, _, cx| { cx.write_to_clipboard(ClipboardItem::new_string(copy.clone())); cx.emit(Say::Note("Copied".into(), None)) })))).into_any_element()
+                    .child(div().flex().child(small(id(format!("{key}-copy")), "Copy").on_click(cx.listener(move |_, _, _, cx| { cx.write_to_clipboard(ClipboardItem::new_string(copy.clone())); cx.emit(Say::Note("Copied".into(), None)) })))).into_any_element()
             }
             Control::List(l) => self.list(cell, l, name, docs, w, cx),
             Control::Own(f) => { let hands = self.hands(cell, cx); let f = f.clone(); f(&see, &hands, w, cx) }
@@ -372,7 +372,7 @@ impl SettingsWindow {
         let mut foot = div().flex().gap(px(8.)).pt(px(8.));
         if let Some(new) = l.new.clone() {
             let (l, cell) = (l.clone(), cell.clone());
-            foot = foot.child(small(id(format!("{}-add", cell.key)), l.add.clone(), true).on_click(cx.listener(move |this, _, _, cx| {
+            foot = foot.child(small(id(format!("{}-add", cell.key)), l.add.clone()).on_click(cx.listener(move |this, _, _, cx| {
                 let docs = this.docs();
                 let made = new(See { docs: &docs, tool: cell.tool, poe2: this.poe2 }.get(&l.at).as_array().map_or(&[], |a| a), &See { docs: &docs, tool: cell.tool, poe2: this.poe2 });
                 let at = See { docs: &docs, tool: cell.tool, poe2: this.poe2 }.get(&l.at).as_array().map_or(0, Vec::len);
@@ -384,8 +384,8 @@ impl SettingsWindow {
         if let Some(share) = l.share.clone() {
             let (out_, all_) = (share.out.clone(), all.clone());
             let (l, cell2, name) = (l.clone(), cell.clone(), name.clone());
-            foot = foot.when(!all.is_empty(), |d| d.child(small(id(format!("{}-copy", cell.key)), "Copy all", false).tooltip(tip("To the clipboard, to share or keep")).on_click(cx.listener(move |_, _, _, cx| { cx.write_to_clipboard(ClipboardItem::new_string(out_(&all_))); cx.emit(Say::Note("Copied".into(), None)) }))))
-                .child(small(id(format!("{}-paste", cell.key)), "Paste", false).tooltip(tip("Adds what someone shared, from the clipboard")).on_click(cx.listener(move |this, _, _, cx| {
+            foot = foot.when(!all.is_empty(), |d| d.child(small(id(format!("{}-copy", cell.key)), "Copy all").tooltip(tip("To the clipboard, to share or keep")).on_click(cx.listener(move |_, _, _, cx| { cx.write_to_clipboard(ClipboardItem::new_string(out_(&all_))); cx.emit(Say::Note("Copied".into(), None)) }))))
+                .child(small(id(format!("{}-paste", cell.key)), "Paste").tooltip(tip("Adds what someone shared, from the clipboard")).on_click(cx.listener(move |this, _, _, cx| {
                     let got = cx.read_from_clipboard().and_then(|c| c.text()).unwrap_or_default();
                     let docs = this.docs();
                     let see = See { docs: &docs, tool: cell2.tool, poe2: this.poe2 };

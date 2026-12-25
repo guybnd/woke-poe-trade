@@ -20,7 +20,7 @@ const FADED: f32 = 0.3;
 const MIDDLE: f64 = HOLE - 10.;
 
 type Ink = u32;
-const KEEP: Ink = 0xd4a64a; const ADD: Ink = 0x6cc77a; const REMOVE: Ink = 0xe0675a;
+const KEEP: Ink = 0xd4a64a; pub const ADD: Ink = 0x6cc77a; const REMOVE: Ink = 0xe0675a;
 const KEEP_2: Ink = 0xd9b25f; const ADD_2: Ink = 0x5ec26a; const REMOVE_2: Ink = 0xe05a4a;
 /// PoE 2: PoB's own colours of the weapon sets.
 pub const SETS: [Ink; 3] = [0xe0303f, 0x3fe07a, 0x40a0ff];
@@ -74,11 +74,11 @@ fn pixmap(i: image::RgbaImage) -> Option<Pixmap> {
     Pixmap::from_vec(raw, tiny_skia::IntSize::from_wh(w, h)?)
 }
 fn read(path: &Path) -> Option<image::RgbaImage> { Some(image::load_from_memory(&std::fs::read(path).ok()?).ok()?.into_rgba8()) }
-/// The app's own copy of a sheet of PoE 1's, only for the very same version: another's art sits elsewhere.
-fn spare(root: &Path, url: &str) -> Option<PathBuf> {
+/// The app's own copy of a sheet of PoE 1's, in its data folder, only for the very same version: another's art sits elsewhere.
+pub fn spare_of(url: &str) -> Option<String> {
     let ours: Vec<&str> = serde_json::from_str(include_str!("../../../../../renderer/src/web/woke/pob-builds/spare-sheets.json")).ok()?;
     let name = url.rsplit('/').next()?;
-    ours.contains(&name).then(|| root.join("spare-tree/assets").join(name.split('?').next().unwrap_or(name)))
+    ours.contains(&name).then(|| format!("spare-tree/assets/{}", name.split('?').next().unwrap_or(name)))
 }
 impl Art {
     /// `fetch`: a picture of the game's site.
@@ -102,22 +102,22 @@ impl Art {
             a.two = Some(two);
             return a
         }
-        let mut urls: Vec<&str> = vec![];
+        let mut urls: Vec<&Sheet> = vec![];
         let mut behind_all = None;
         for (kind, s) in &p.art.sprites {
-            if kind == "background" { behind_all = Some(&s.url); continue }
-            let i = urls.iter().position(|u| *u == s.url).unwrap_or_else(|| { urls.push(&s.url); urls.len() - 1 });
+            if kind == "background" { behind_all = Some(s); continue }
+            let i = urls.iter().position(|u| u.url == s.url).unwrap_or_else(|| { urls.push(s); urls.len() - 1 });
             a.at.insert(kind.clone(), i);
         }
         let last = urls.len();
-        urls.extend(behind_all.map(|u| u.as_str()));
+        urls.extend(behind_all);
         let mut all = each(&urls, |u| Self::sheet(root, u, &fetch));
         a.ground = all.drain(last..).next().flatten().map(behind);
         a.sheets = all.into_iter().map(|i| i.and_then(pixmap)).collect();
         a
     }
-    fn sheet(root: &Path, url: &str, fetch: &(dyn Fn(&str) -> Option<Vec<u8>> + Sync)) -> Option<image::RgbaImage> {
-        spare(root, url).and_then(|p| read(&p)).or_else(|| Some(image::load_from_memory(&fetch(url)?).ok()?.into_rgba8()))
+    fn sheet(root: &Path, s: &Sheet, fetch: &(dyn Fn(&str) -> Option<Vec<u8>> + Sync)) -> Option<image::RgbaImage> {
+        s.spare.clone().or_else(|| spare_of(&s.url)).and_then(|p| read(&root.join(p))).or_else(|| Some(image::load_from_memory(&fetch(&s.url)?).ok()?.into_rgba8()))
     }
     /// How big a passive is for the mouse: its art's size, or its dot's.
     pub fn reach(&self, m: &Map, n: &Node) -> f64 {
@@ -290,6 +290,11 @@ pub fn icons(p: &Passives, art: &Art, nodes: &[Arc<Node>]) -> Vec<(u64, image::R
         Some((n.id, straight(cut)?))
     }).collect()
 }
+/// Pictures off one sheet, by their names there, as big as they are on it. PoE 1's.
+pub fn cuts(p: &Passives, art: &Art, sheet: &str, names: &[String]) -> Vec<(String, image::RgbaImage)> {
+    let Some((at, coords)) = art.at.get(sheet).zip(p.art.sprites.get(sheet)).map(|(i, s)| (*i, &s.coords)) else { return vec![] };
+    names.iter().filter_map(|n| { let r = *coords.get(n)?; Some((n.clone(), straight(shrunk(art.sheets.get(at)?.as_ref()?, r, [r[2] as u32, r[3] as u32], false)?)?)) }).collect()
+}
 /// Straight colours, blue first, as a window's picture wants them.
 fn straight(p: Pixmap) -> Option<image::RgbaImage> {
     let (w, h) = (p.width(), p.height());
@@ -324,7 +329,7 @@ fn one(m: &Map, c: &mut Canvas) {
     let off = Color::from_rgba8(212, 166, 74, 97);
     for b in &m.bubbles { c.dot(b.x, b.y, b.r * c.v.zoom, ink(GROUND, 1.)); c.ring(b.x, b.y, b.r * c.v.zoom, off, 2. * c.px) }
     // The dim lines first. Two on one ring of a group are joined along it, as in the game.
-    let mut paths = [(State::Not, off, 1.5), (State::Remove, ink(REMOVE, 1.), 3.5), (State::Keep, ink(KEEP, 1.), 3.5), (State::Add, ink(ADD, 1.), 4.)].map(|l| (l, PathBuilder::new()));
+    let mut paths = [(State::Not, off, 1.5), (State::Remove, ink(REMOVE, 1.), 3.5), (State::Keep, ink(KEEP, 1.), 3.5), (State::Add, ink(m.adds, 1.), 4.)].map(|l| (l, PathBuilder::new()));
     let drawn = |n: &Node| n.radius(false) > 0. && n.kind != Kind::Mastery;
     for n in m.nodes.values().filter(|n| drawn(n)) {
         for b in n.out.iter().filter_map(|id| m.nodes.get(id)).filter(|b| drawn(b)) {
@@ -343,7 +348,7 @@ fn one(m: &Map, c: &mut Canvas) {
     }
     let px = c.px;
     for ((_, ink, width), p) in paths { c.stroke(p, ink, width * px, None) }
-    let of = |s: State| match s { State::Add => Some(ink(ADD, 1.)), State::Remove => Some(ink(REMOVE, 1.)), State::Keep => Some(ink(KEEP, 1.)), State::Not => None };
+    let of = |s: State| match s { State::Add => Some(ink(m.adds, 1.)), State::Remove => Some(ink(REMOVE, 1.)), State::Keep => Some(ink(KEEP, 1.)), State::Not => None };
     // A mastery has no lit art here, so a ring says which you have.
     for n in m.nodes.values().filter(|n| n.kind == Kind::Mastery) {
         if !c.seen(n.x, n.y, room) { continue }

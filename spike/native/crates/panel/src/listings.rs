@@ -366,12 +366,12 @@ impl Panel {
         // Filtered here, the columns are the filters' own.
         let own = matches!(l.now, Results::Narrowed(_)).then(|| self.columns());
         let columns = own.as_deref().unwrap_or(&l.columns);
-        let worth = Worth::from_book(&market.prices.book(), self.kit.unit(), &l.query.search.league);
+        let worth = Worth::of_listings(&market.prices.book(), self.kit.unit(), &l.query.search.league);
         let now = now_ms();
         let times: HashMap<String, u32> = grouped.iter().map(|g| (g.listing.id.clone(), g.listed_times)).collect();
         let plain: Vec<_> = grouped.iter().map(|g| g.listing.clone()).collect();
         let found: Insight = insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now);
-        let asks = self.listed.is_shown().then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &worth));
+        let asks = self.listed.is_shown().then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league)));
         let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
         let mut listings: Vec<Grouped> = grouped.iter().filter(|g| coins.holds(&g.listing.price_currency)).cloned().collect();
         let in_coin = listings.len();

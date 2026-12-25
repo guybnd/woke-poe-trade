@@ -34,7 +34,7 @@ pub use woke_settings::opens::PAGES as READY;
 /// Nothing of it is ever on the browser window: drawn here, or an icon over the game only.
 fn no_window(kind: &str) -> bool { NATIVE.contains(&kind) || matches!(opens(kind), Opens::Native | Opens::Search | Opens::Settings) }
 /// The one a kept browser draws unseen after launch.
-const TRIED: &str = "woke-megalo";
+const TRIED: &str = "woke-session-analytics";
 /// An item can be for a look only, with the game still in front.
 fn with_overlay(words: &str) -> bool { !words.contains("\"focusOverlay\":false") }
 /// `near`: the game or the overlay is in front, not another program.
@@ -663,6 +663,8 @@ impl Tools {
                 Event::Said(words) if words == r#"!{"line":true}"# => { drop_sites(); pages.hear(&words); return }
                 Event::Said(words) => match pages.hear(&words) {
                     Said::Nothing => return,
+                    // At once: what a page asked for before the overlay hung is too late once it answers.
+                    Said::OpenOverlay => return crate::platform::open_overlay_now(),
                     Said::Site(ask) => return show_site(ask, &back),
                     Said::PanelKeys(keys) => { site_keys().1 = keys; return }
                     said => {
@@ -835,8 +837,6 @@ impl Tools {
     pub fn ask_page(&mut self, what: &Value, wake: bool, cx: &mut Context<Self>) {
         self.hand(Hand { words: woke_pages::event("MAIN->OVERLAY::woke-dock", what.clone()), wake }, cx)
     }
-    /// The tree's key, for the atlas tree. Not lost on a page that is still on its way.
-    pub fn tree_key(&mut self, why: &str, cx: &mut Context<Self>) { self.hand(game_actions::tree_key(why, self.hears()), cx) }
     fn any_open(&self) -> bool {
         let s = self.settings.borrow();
         // The page draws nothing of one that is switched off, though it may be left open.

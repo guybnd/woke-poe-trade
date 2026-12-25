@@ -49,7 +49,6 @@ pub const NEEDS: &[Need] = &[
     need("mechanics", Tool("woke-mechanics"), BOTH, "Follows the area you are in and prices; its icon, and its key over the game", "Small tools", &["woke/mechanics/WidgetMechanics.vue", "woke/mechanics/zone.ts"]),
     need("challenges", Tool("woke-challenges"), ONE, "Its icon, and its key over the game", "Small tools", &["woke/challenges/WidgetChallenges.vue"]),
     need("atlas", Tool("woke-atlas-strategies"), ONE, "Its icon, by the area you are in", "Small tools", &["woke/atlas/WidgetAtlas.vue"]),
-    need("atlas-marks", Switch("atlas"), ONE, "Marks a strategy on the game's atlas tree", "Small tools", &["woke/atlas/AtlasOverlay.vue"]),
     need("regexes", Tool("woke-regex-library"), BOTH, "Its icon, with the regexes to put in the game's search", "Small tools", &["woke/regex-library/WidgetRegexLibrary.vue"]),
     need("essence-scan", Tool("woke-essence-scan"), ONE, "Its scan by key, over the game; its icon. Adds the tool, with its key, as it's switched on, which only a page that runs then does", "On-screen reads", &["woke/essence-scan/WidgetEssenceScan.vue", "overlay/OverlayWindow.vue"]),
     need("expedition", Tool("woke-runeshape-scan"), TWO, "Its scan by key, over the game; its icon. Adds the tool, with its key, as it's switched on, which only a page that runs then does", "On-screen reads", &["woke/runeshape/WidgetRuneshapeScan.vue", "overlay/OverlayWindow.vue"]),
@@ -60,9 +59,6 @@ pub const NEEDS: &[Need] = &[
     need("net-worth", Tool("woke-net-worth"), BOTH, "Reads your stash and writes down its worth and your sales; its icon and keys", "Net worth",
         &["woke/net-worth/WidgetNetWorth.vue", "woke/net-worth/WidgetSalesPoe2.vue", "woke/net-worth/run-store.ts", "woke/net-worth/sales-store.ts"]),
     need("search", Tool("woke-search"), BOTH, "Its key, over the game", "Ctrl + Space", &["woke/search/WidgetSearch.vue"]),
-    need("toolkit", App, BOTH, "The Toolkit icon's warnings: keys that another program holds or that are used twice, and in PoE 2 the game files it can't find", "Settings",
-        &["woke/dock/ToolkitHealth.vue", "woke/switchboard/hotkey-health.ts", "woke/poe2/game-health.ts"]),
-    need("whats-new", App, BOTH, "The What's new icon: an update's news and the Worth knowing line of the day", "Settings", &["woke/WokeOverlay.vue", "woke/dock/WhatsNew.vue"]),
 ];
 
 /// Tools of the page that do nothing with their window shut: the page can go. With why it is so.
@@ -190,6 +186,7 @@ mod tests {
             ("woke/dock/DockItem.vue", "what icons are made of"), ("woke/dock/dock.ts", "what icons are made of"), ("woke/shared/", "what the tools are built on"), ("woke/ui/", "what the tools are built on"),
             ("woke/craft/open.ts", "opens Craft from a button in another tool"), ("woke/index.ts", "keeps a key until the code of its tool is there"), ("woke/early-keys.ts", "keeps a key until the code of its tool is there"),
             ("woke/pob-builds/BuildTrades.vue", "only presses such a key itself, from its window"), ("woke/search/", "part of Ctrl + Space"), ("overlay/WidgetMenu.vue", "native"),
+            ("woke/dock/ToolkitHealth.vue", "native"), ("woke/dock/WhatsNew.vue", "native; the page only opens a tab of a tool it still draws"),
         ];
         const HEARD: [&str; 5] = ["<DockItem", "followGameLog(", "useMarketCollector(", "'MAIN->CLIENT::item-text'", "'MAIN->CLIENT::widget-action'"];
         let web = repo().join("renderer/src/web");
@@ -212,20 +209,21 @@ mod tests {
     #[test]
     fn page_needs_go_with_their_tool() {
         let two = wanted(Game::Poe2, &[], &[], "");
-        assert!(["sessions", "market", "expedition", "builds", "whats-new"].iter().all(|id| two.contains(id)) && !two.contains(&"flips") && !two.contains(&"essence-scan"));
+        assert!(["sessions", "market", "expedition", "builds"].iter().all(|id| two.contains(id)) && !two.contains(&"flips") && !two.contains(&"essence-scan"));
         let one = wanted(Game::Poe1, &[], &[], "");
-        assert!(["sessions", "flips", "essence-scan", "atlas-marks", "whats-new"].iter().all(|id| one.contains(id)) && !one.contains(&"expedition"));
+        assert!(["sessions", "flips", "essence-scan"].iter().all(|id| one.contains(id)) && !one.contains(&"expedition"));
         for game in [Game::Poe1, Game::Poe2] {
-            // Its window is native: the tool's own line goes, a switch's stays until its owner removes it.
+            // Its window is native: the tool's own line goes.
             let native = wanted(game, &[], &["woke-session-analytics", "woke-pob-builds"], "");
-            assert!(!native.contains(&"sessions") && !native.contains(&"builds") && native.contains(&"atlas-marks") == (game == Game::Poe1));
+            assert!(!native.contains(&"sessions") && !native.contains(&"builds"));
             // Switched off, both go.
-            let off = wanted(game, &["session-analytics", "pob-builds", "atlas"], &[], "");
-            assert!(!off.contains(&"sessions") && !off.contains(&"builds") && !off.contains(&"atlas-marks"));
-            // Everything off: what is the app's own is still wanted, as long as it's on the list.
+            let off = wanted(game, &["session-analytics", "pob-builds"], &[], "");
+            assert!(!off.contains(&"sessions") && !off.contains(&"builds"));
+            // Everything off: only what has no switch of its own.
             let all: Vec<&str> = Book::of(game).modules.iter().map(|m| m.id.as_str()).collect();
-            assert_eq!(wanted(game, &all, &[], ""), ["search", "toolkit", "whats-new"]);
-            assert_eq!(wanted(game, &all, &["woke-search"], "toolkit, whats-new"), [""; 0]);
+            assert_eq!(wanted(game, &all, &[], ""), ["search"]);
+            assert_eq!(wanted(game, &all, &["woke-search"], ""), [""; 0]);
+            assert_eq!(wanted(game, &all, &[], "search"), [""; 0]);
             assert_eq!(wanted(game, &[], &[], "all"), [""; 0]);
         }
     }

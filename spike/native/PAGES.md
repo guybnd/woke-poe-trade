@@ -26,7 +26,7 @@ already (`crates/pages/src/docs.rs`).
 | Craft | `woke-craft` | both | Alt + C hands it the hovered item | here (message), app (key) |
 | Sessions | `woke-session-analytics` | both | game log lines, `sessions-*`, `death-recap-*`, `area-mods-read` | background, builds |
 | Boss runs | `woke-boss-runs` | both | game log lines | background |
-| Atlas strategies | `woke-atlas-strategies` | PoE 1 | poeplanner through `/proxy/`; `atlas-overlay-*`, `atlas-shot-*`; stash search | builds, here |
+| Atlas strategies | `woke-atlas-strategies` | PoE 1 | nothing more: drawn by the app, crates/atlas (its calls are in crates/pages/src/atlas.rs) | crates/atlas |
 | Campaign | `woke-campaign` | both | game log lines, `game-log-tail`, `game-log-range`, three keys | background, here |
 | Run timer | `woke-run-timer` | both | the same, two keys | background, here |
 | Map mods | `woke-map-mods` | both | Alt + M hands it the hovered map; paste regex key; stash search | here (message), app (key) |
@@ -35,7 +35,7 @@ already (`crates/pages/src/docs.rs`).
 | Market | `woke-market-tracker` | both | `market-*`; the shared price feed | background |
 | Trades | `woke-trade` | both | game log lines, `trades-*`, `offer-history-*`; chat replies; three keys | background, app (chat) |
 | Trade searches | `woke-trade-searches` | both | a web page inside the window (`<webview>`) | here |
-| Jewel searcher | `woke-megalo` | both | opens the trade site | ready |
+| Jewel searcher | `woke-megalo` | both | opens the trade site | native window (crates/jewels) |
 | Regex library | `woke-regex-library` | both | stash search; poe.re inside a window (`<webview>`) | here |
 | Item lookup, item info | `item-check` | both | six keys with the hovered item; wiki, poedb and Craft of Exile inside a window | native window (crates/item-info) |
 | Settings | `settings` | both | app options, `path-stat`, `browse-path`, `perf-stats`, `update-check`, `rollback-*`, reports | setup, here |
@@ -51,7 +51,7 @@ already (`crates/pages/src/docs.rs`).
 | Lab layouts | `woke-lab` | PoE 1 | `lab-layout-image`; poelab inside the window (`<webview>`); two keys | here |
 | Lab gems | `woke-lab-gems` | PoE 1 | nothing more | ready |
 | Challenges | `woke-challenges` | PoE 1 | the guide and the profile page inside the window (`<webview>`); one key | here |
-| Watcher's Eye | `woke-watchers-eye` | PoE 1 | opens the trade site | ready |
+| Watcher's Eye | `woke-watchers-eye` | PoE 1 | opens the trade site | native window (crates/jewels) |
 | Price check, loot filter, dock row | | both | | native |
 
 Left out because master has dropped them: Map scan, Drop counter, Farming,

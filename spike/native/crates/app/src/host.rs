@@ -68,6 +68,8 @@ pub enum Word {
     Scan(Value),
     /// The last read of your character from pathofexile.com, and how it went.
     Character(Value),
+    /// Signed in to pathofexile.com, or no longer, or the reader that asks for it was switched.
+    Signed(bool),
     /// What a browser tab asks of the overlay.
     Page(Said),
     /// Picked at the icon: today's page in a browser tab, or a link to it for another device.
@@ -81,8 +83,6 @@ pub enum Word {
     Show(String),
     /// Work of the marks over the game, by its key's target.
     Marks(String),
-    /// The tree's key found no passive tree to draw on, and why: the page has the atlas tree.
-    TreeKey(String),
     /// A line of a feature's own at the foot of the game, for so long.
     Note(String, std::time::Duration),
     /// A feature shows something over the game, or takes it away.
@@ -236,6 +236,7 @@ impl woke_background::Events for Events {
         }
         if name == "MAIN->CLIENT::game-log-opened" { let _ = self.tell.unbounded_send(Word::LogOpened); }
         if name == "MAIN->CLIENT::woke-event" && let Some(topic) = payload["topic"].as_str() { self.features.told(topic, &payload["data"]) }
+        if payload["topic"] == "personal" { let d = &payload["data"]; let _ = self.tell.unbounded_send(Word::Signed(d["on"] != false && d["signedIn"] == true)); }
         if payload["topic"] == "character-sync" { let _ = self.tell.unbounded_send(Word::Character(payload["data"].clone())); }
         self.mouths.say(&woke_pages::event(name, payload))
     }
@@ -486,7 +487,7 @@ impl Host {
     pub fn ask_in(&self, game: Option<woke_settings::Game>, op: &str, args: &Value) -> Result<String, String> {
         // Kept documents are the same in both games.
         if let Some(said) = woke_pages::doc_answer(&paths::kept(), op, args) {
-            if op == "doc-put" && said.is_ok() { self.tell_pages("MAIN->CLIENT::woke-event", changed(&args["collection"], &args["key"])) }
+            if op == "doc-put" && said.is_ok() { self.doc_changed(&args["collection"], &args["key"]) }
             return said.map(|v| v.to_string())
         }
         if let Some(said) = self.own_answer(op, args) { return said.map(|v| v.to_string()) }

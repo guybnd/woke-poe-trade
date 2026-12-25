@@ -44,7 +44,7 @@ pub fn row() -> Div { div().flex().flex_none().items_center().gap(px(8.)).min_h(
 /// Over the columns.
 pub fn head() -> Div { div().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(PAD).border_b_1().border_color(LINE_SOFT).label(MD).text_color(GOLD) }
 pub fn col(width: f32) -> Div { div().flex().flex_none().items_center().justify_end().w(wide(width)) }
-pub fn strong(id: impl Into<ElementId>) -> Stateful<Div> { woke_ui::widgets::button(id).reach().bg(BEVEL_PRIMARY).border_color(FRAME_HI).text_color(GOLD_HI) }
+pub fn strong(id: impl Into<ElementId>) -> Stateful<Div> { woke_ui::widgets::button(id).reach() }
 /// A page on the web.
 pub fn link(id: impl Into<ElementId>, url: &str) -> Stateful<Div> {
     let url = url.to_string();

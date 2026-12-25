@@ -26,6 +26,7 @@ use woke_dock::{Dock, DockEvent, Shared};
 use woke_settings::{Settings, keys, opens::{Opens, opens}};
 mod dock;
 mod checks;
+mod health;
 mod item_ties;
 mod kept;
 mod leagues;
@@ -355,8 +356,12 @@ pub struct Overlay {
     loot_rest: Option<Task<()>>,
     /// When the overlay's own key last came as one still held.
     held_key: Option<Instant>,
+    /// When the player was last told that a key came to nothing.
+    stuck: Option<Instant>,
     /// Runs since the last window closed: then unused memory goes back.
     unused: Option<Task<()>>,
+    /// A window of our own was on screen since then.
+    windows_used: Cell<bool>,
     /// Asks where the mouse is, after an opening.
     mouse_again: Option<Task<()>>,
     /// Cluster jewels' prices, only the filter's.
@@ -365,9 +370,12 @@ pub struct Overlay {
     pub(crate) filter: Option<Entity<Filter>>,
     /// What the last switch of the strictness can go back to, and what the filter knows of the game and the build.
     undo: Option<Back>,
+    /// The Undo of the last note that a tool's window left behind, and its number.
+    left: (u64, Option<woke_ui::parts::On<()>>),
     /// Letters typed beside every box, until search has the keyboard.
     typed: crate::typed::Typed,
     ties: loot_ties::Ties,
+    health: health::Health,
     /// The Ctrl + Space search, over all else.
     search: search::Searching,
     /// The last areas you entered, for a filter that is read later.
@@ -424,6 +432,7 @@ impl Overlay {
                 // Gone from the overlay, the search goes with it; on its way there it stays.
                 if !overlay && self.active { self.shut_search(cx) }
                 (self.active, self.in_game) = (overlay, game);
+                self.keys_let_go();
                 crate::features::overlay_is(overlay);
                 self.host.features.told(woke_feature::topics::OVERLAY, &overlay.into());
                 // Once it's drawn, and once more when the icons that only an open overlay has have moved the rest.
@@ -466,7 +475,24 @@ impl Overlay {
                 self.see_tools(window.viewport_size(), cx);
                 cx.notify();
             }
-            Event::ItemText { target, focus_overlay, text, at, pressed } => {
+            // It came while this thread was stuck: `NotOpened` tells the player, and the game goes on.
+            Event::ItemText { target, came, .. } | Event::Trigger { target, came, .. } | Event::ItemFailed { target, came, .. } if !platform::wanted(came) => {
+                self.say(format!("the key for {target} came too late, so it does nothing"));
+                if came.opening.is_none() { self.was_stuck(cx) }
+            }
+            Event::LetGo(n) => {
+                if !self.active { self.shut_search(cx) }
+                platform::heard_let_go(n)
+            }
+            Event::NotOpened { late } => {
+                // What was made ready for it goes too, unless it's open as it was.
+                if !self.active && !self.pinned && self.open.is_some() { self.close(cx) }
+                if !self.active { self.shut_search(cx) }
+                self.boxed = false;
+                if late { self.was_stuck(cx) }
+            }
+            Event::ItemText { target, focus_overlay, text, at, pressed, .. } => {
+                self.rig_hangs();
                 // As in today's app, the page used last gets it: you check an item in a tab beside the game.
                 if self.host.tabs().takes(|| game_actions::item_for_tab(&target, &text, at, focus_overlay, pressed)) { return }
                 let corner = (self.rect.x, self.rect.y);
@@ -486,7 +512,7 @@ impl Overlay {
                     _ => if !game_actions::hand(copy(&text)) { self.other(&target, cx) } else if focus_overlay && !self.pinned { self.close(cx) },
                 }
             }
-            Event::ItemFailed { target, at } if self.host.tabs().takes(|| game_actions::no_item_for_tab(&target, at)) => {}
+            Event::ItemFailed { target, at, .. } if self.host.tabs().takes(|| game_actions::no_item_for_tab(&target, at)) => {}
             Event::ItemFailed { target, .. } => {
                 self.say(format!("no item text for {target}"));
                 match missed::missed(&target, self.last_seen(), self.open.is_some()) {
@@ -495,7 +521,7 @@ impl Overlay {
                     Missed::Nothing => {}
                 }
             }
-            Event::Trigger { target, focus_overlay } => self.key_used(&target, focus_overlay, window, cx),
+            Event::Trigger { target, focus_overlay, .. } => self.key_used(&target, focus_overlay, window, cx),
             Event::HideExclusive => if !self.pinned { self.close(cx) },
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
@@ -519,7 +545,8 @@ impl Overlay {
             Event::KeyElsewhere(line) => { crate::faults::log().show(&line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
                 if !keys.is_empty() { self.say(format!("hotkeys taken: {}", keys.join(", "))) }
-                self.host.setup.hotkeys_failed(keys);
+                self.host.setup.hotkeys_failed(keys.clone());
+                self.keys_failed(keys, cx);
             }
         }
         self.playing(cx);
@@ -542,6 +569,10 @@ impl Overlay {
                 None => if !game_actions::hand(game_actions::action(target, focus_overlay || self.active)) { self.other(target, cx) },
             },
         }
+    }
+    /// Once for all keys of one hang: they are all heard in one go.
+    fn was_stuck(&mut self, cx: &mut Context<Self>) {
+        if self.stuck.replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(2)) { self.note("Woke was stuck for a moment, so that key did nothing. Press it again.", cx) }
     }
     /// The page tells the player of the lines it named, and the note of all others: never both.
     fn line_lost(&mut self, l: Lost, cx: &mut Context<Self>) {
@@ -663,6 +694,7 @@ impl Overlay {
         self.tools.update(cx, |t, cx| t.needs(cx));
         self.see_features(cx);
         self.play.icons.update(cx, |p, cx| p.settings(cx));
+        self.see_health(cx);
         self.see_tray();
         self.follow_windows(cx);
         // Another settings file of the game may have been picked.
@@ -724,7 +756,7 @@ impl Overlay {
                 self.tools.read(cx).told();
             }
             DockEvent::Open { id, kind } => self.open_tool(Some(*id), kind, &serde_json::Value::Null, window, cx),
-            DockEvent::Close { id, kind } if opens(kind) == Opens::Native => self.shut_own(*id, cx),
+            DockEvent::Close { id, kind } if opens(kind) == Opens::Native => self.shut_from_dock(*id, cx),
             DockEvent::Close { id, kind } if READY.contains(&kind.as_str()) => self.tools.update(cx, |t, cx| t.set(*id, false, cx)),
             DockEvent::Close { kind, .. } => if kind == "woke-loot-filter" { self.shut_loot(cx) },
             DockEvent::Settings(kind) => self.open_settings(kind, cx),
@@ -774,7 +806,7 @@ impl Overlay {
     fn asked(&mut self, said: &Said, window: &mut Window, cx: &mut Context<Self>) {
         if platform::page_asked(said) { return }
         match said {
-            Said::OpenOverlay => platform::send(Cmd::OpenOverlay),
+            Said::OpenOverlay => platform::open_overlay_now(),
             Said::ShowMe { kind, spot, .. } if kind == "woke-loot-filter" => {
                 self.open_loot_at(None, window, cx);
                 if let Some(e) = &self.loot { e.update(cx, |e, cx| e.show_me(spot, cx)) }
@@ -895,15 +927,13 @@ impl Overlay {
             Word::LogOpened => self.read_back(cx),
             Word::Zones(lines) => { self.moved = true; self.zones(&lines, cx); self.play.icons.update(cx, |p, cx| p.log(&lines, cx)) }
             Word::Scan(said) => self.marks_heard(&said, cx),
+            Word::Signed(is) => self.signed(is, cx),
             Word::Character(status) => self.loot_character(&status, cx),
             Word::MapMods(c) => self.keep_maps(&c.0, &c.1, cx),
             Word::Over(what) => self.marks_told(&what, cx),
             // `to` is for a window of ours: a page opens as it was.
             Word::Open(kind, id, to) => self.open_later(self.own_id(id, &kind), &kind, to, cx),
             Word::Show(kind) => self.show_later(&kind, cx),
-            // With no atlas tool there is nothing the page could draw: no browser starts for a note.
-            Word::TreeKey(why) => if self.settings.borrow().widget_on("woke-atlas-strategies") { self.tools.update(cx, |t, cx| t.tree_key(&why, cx)) }
-                else { self.note_at(why, std::time::Duration::from_secs(3), woke_dock::play::notes::Place::Foot, None, cx) },
             Word::Marks(target) => { self.marks_key(&target, cx); }
             Word::Note(text, stays) => self.note_at(text, stays, woke_dock::play::notes::Place::Foot, None, cx),
             Word::PricesAgain => if let Some((m, _)) = &self.market { m.prices.again() },
@@ -914,7 +944,7 @@ impl Overlay {
     fn toggle_tool(&mut self, id: i64, cx: &mut Context<Self>) {
         let open = self.active && self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| w["wmWants"] == "show") && self.by_itself(cx).is_none();
         if open { self.tools.update(cx, |t, cx| t.set(id, false, cx)) } else { self.open_page_tool(id, cx) }
-        if !open { platform::send(Cmd::OpenOverlay) }
+        if !open { platform::open_overlay_now() }
     }
     /// The other tools show beside the dock, but not over a price check.
     fn see_tools(&self, screen: Size<Pixels>, cx: &mut Context<Self>) {
@@ -924,6 +954,7 @@ impl Overlay {
         let seen = self.windows_seen();
         let play = self.stays_seen();
         let own = self.windows.update(cx, |w, cx| { w.see_or_play(seen, play, cx); if seen { w.cover(cx) } else { vec![] } });
+        if !own.is_empty() { self.windows_used.set(true) }
         // The page's windows make way for the scan area's box, all of them: it's moved anywhere.
         let area = self.area_drawn(cx).map(|_| Bounds::new(Point::default(), screen));
         let front = loot.into_iter().chain(area).chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden));
@@ -997,6 +1028,15 @@ impl Overlay {
     fn dock_up(&self) -> bool {
         self.active && !self.hidden && !self.search.up && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
     }
+    /// The overlay's own key puts it away, whatever has the keyboard.
+    fn own_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+        // A test types here itself.
+        if self.rig.as_ref().is_some_and(|r| r.typing) || !self.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed(e).to_lowercase()) { return false }
+        if !e.is_held { self.leave(cx) }
+        // Said once a hold: a press that comes as one, with nobody holding it, does nothing here.
+        else if self.held_key.replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { self.say("the overlay's own key came as one still held, so it does nothing".into()) }
+        true
+    }
     /// A click beside everything, or the overlay's own key: back to the game.
     #[track_caller]
     fn leave(&mut self, cx: &mut Context<Self>) {
@@ -1011,6 +1051,12 @@ impl Overlay {
     #[track_caller]
     fn say_who(&self, what: &str) {
         if self.active { let by = std::panic::Location::caller(); self.say(format!("the overlay is {what} by {}:{}", by.file().rsplit(['/', '\\']).next().unwrap_or(""), by.line())) }
+    }
+    /// Shift + Space shuts the overlay, the game hears both let go, and Windows now and then never tells us:
+    /// the next Escape was Shift + Escape then, and did nothing. The toolkit puts it right, and here it's said.
+    fn keys_let_go(&self) {
+        let keys = gpui_platform_windows::keys_let_go();
+        if !keys.is_empty() { self.say(format!("keys that nobody held any more counted as down, put right: {}", keys.iter().map(|k| format!("{k:#x}")).collect::<Vec<_>>().join(", "))) }
     }
     fn say(&self, line: String) {
         crate::faults::note(&line);
@@ -1034,6 +1080,7 @@ impl Overlay {
         crate::performance::mark(if game == Game::Poe2 { "game poe2" } else { "game poe1" });
         self.settings.borrow_mut().game = settings_game(game);
         self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
+        self.health_anew(cx);
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
         self.read_back(cx);
@@ -1126,6 +1173,7 @@ impl Overlay {
         self.game = game;
         self.settings.borrow_mut().game = settings_game(game);
         self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
+        self.health_anew(cx);
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
         self.tools.update(cx, |t, cx| t.before_game(cx));
@@ -1296,7 +1344,7 @@ impl Overlay {
             CardEvent::Open(to) => this.open_loot_at(to.clone(), w, cx),
         });
         self.show(Shown::Rule { card, right }, vec![events], pressed, copied, window, cx);
-        platform::send(Cmd::OpenOverlay);
+        platform::open_overlay_now();
         cx.notify();
     }
     /// Tips stay away from a fight.
@@ -1407,7 +1455,7 @@ impl Overlay {
         self.layers.raise(Layer::Loot);
         self.loot_up = Some(LootWindow { editor, opened, next_time: None, small: None, _showing, _events });
         self.loot_told(cx);
-        platform::send(Cmd::OpenOverlay);
+        platform::open_overlay_now();
         cx.notify();
     }
     /// Escape: a menu in the loot filter first, then what is open.
@@ -1552,7 +1600,7 @@ impl Overlay {
         self.carded = Some((text.into(), at, focus));
         let shown = Shown::Card { card, mouse: at, size: Default::default(), side, side_size: Default::default(), tracked: None, text: text.into(), focus, since: Instant::now() };
         self.show(shown, vec![events, side_events], pressed, copied, window, cx);
-        if focus { platform::send(Cmd::OpenOverlay) }
+        if focus { platform::open_overlay_now() }
         cx.notify();
     }
 
@@ -1594,7 +1642,7 @@ impl Overlay {
         self.item_copied("woke-craft-item", text, at);
         if !game_actions::hand(game_actions::item("woke-craft-item", text, at, (0, 0), true, Instant::now())) && !game_actions::drawn_here("woke-craft-item") { return self.say("no tools to open Craft in".into()) }
         if !self.pinned { self.close(cx) }
-        platform::send(Cmd::OpenOverlay);
+        platform::open_overlay_now();
     }
 
     /// From the card to the window, with a search.
@@ -1693,7 +1741,7 @@ impl Overlay {
         self.stand(cx);
         // One before it, just unpinned, no longer goes with the mouse.
         if std::mem::take(&mut self.leaves) { self.feel() }
-        if focus { platform::send(Cmd::OpenOverlay) } else if self.pinned {
+        if focus { platform::open_overlay_now() } else if self.pinned {
             self.feel();
         } else {
             platform::send(Cmd::Track { from: at, area: self.reach(right, at.0), close_px: 40. * self.scale as f64, hold: self.hold() });
@@ -1855,7 +1903,7 @@ impl Overlay {
         if self.active || !self.rest.takes() || !self.pinned { return }
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(50)).await;
-            let _ = this.update_in(cx, |this, w, _| if !this.active && this.pinned && this.rest.takes() && w.context_stack().iter().any(|c| c.contains("Field")) { this.boxed = true; platform::send(Cmd::OpenOverlay) });
+            let _ = this.update_in(cx, |this, w, _| if !this.active && this.pinned && this.rest.takes() && w.context_stack().iter().any(|c| c.contains("Field")) { this.boxed = true; platform::open_overlay_now() });
         }).detach();
     }
     /// The key with no item under the mouse: the last check comes back as it was left, to be used.
@@ -1867,7 +1915,7 @@ impl Overlay {
         let events = self.hear(&checked, window, cx);
         self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window, cx);
         self.stand(cx);
-        platform::send(Cmd::OpenOverlay);
+        platform::open_overlay_now();
         cx.notify();
     }
 
@@ -1923,7 +1971,7 @@ impl Overlay {
         self.web.update(cx, |w, _| w.browse(url, at, seen));
         if !seen { self.note("The trade site opens once you close the steps for your new filter.", cx) }
         // From a pinned check while you play: the site is there with the overlay only.
-        if !self.active { platform::send(Cmd::OpenOverlay) }
+        if !self.active { platform::open_overlay_now() }
     }
 
     /// The sign-in ended: the listings it was for, if they still stand, are asked for again.
@@ -1932,7 +1980,7 @@ impl Overlay {
         if !matches!(&self.last, Some(Checked { view: View::Check(p), .. }) if *p == panel) { return }
         panel.update(cx, |p, cx| p.signed_in(how, cx));
         // The window that had the keyboard is gone.
-        if self.open.is_some() && how == SignIn::Done { platform::send(Cmd::OpenOverlay) }
+        if self.open.is_some() && how == SignIn::Done { platform::open_overlay_now() }
     }
 
     /// The instant card or its lists are laid out: the mouse can move into them from the item.
@@ -1974,11 +2022,16 @@ impl Overlay {
         platform::send(Cmd::StopTrack);
         // The dock stays while the overlay has the keyboard.
         self.on_screen();
+        self.rest_soon(cx);
+        cx.notify();
+    }
+    /// What was open is shut: unless something opens again, the memory it needed goes back.
+    fn rest_soon(&mut self, cx: &mut Context<Self>) {
+        self.windows_used.set(false);
         self.unused = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(UNUSED).await;
             let _ = this.update(cx, |this, cx| this.give_back(cx));
         }));
-        cx.notify();
     }
     /// Closed by the player: the game gets the keyboard back.
     fn shut_side_menu(&mut self, cx: &mut Context<Self>) -> bool {
@@ -1995,7 +2048,11 @@ impl Overlay {
         self.kept_opened(false, cx);
         self.filter_told_open(cx);
         self.playing(cx);
-        if self.open.is_some() { self.close(cx) } else { self.on_screen() }
+        if self.open.is_some() { self.close(cx) } else {
+            self.on_screen();
+            // The tools' page says so of its own windows (`ToolsEvent::Quiet`), and of nobody else's.
+            if self.windows_used.get() { self.rest_soon(cx) }
+        }
         cx.notify();
         platform::send(Cmd::FocusGame);
     }
@@ -2088,10 +2145,16 @@ impl Overlay {
     }
 }
 
+/// "ctrl + shift + d", as the settings have a key.
+fn pressed(e: &KeyDownEvent) -> String {
+    let m = e.keystroke.modifiers;
+    [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect()
+}
 impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
         woke_window::site::begin();
+        woke_ui::look::draws(self.settings.borrow().poe2());
         self.see_tools(screen, cx);
         self.windows_in_sight(window, cx);
         self.tips_here(cx);
@@ -2099,21 +2162,18 @@ impl Render for Overlay {
         if self.peek && !self.active {
             return div().id("overlay").track_focus(&self.keys).key_context("Overlay").size_full().children(self.kept_drawn(cx)).children(woke_ui::places::told()).into_any_element()
         }
-        div().id("overlay").track_focus(&self.keys)
+        let me = cx.entity();
+        woke_ui::parts::hotkey::ahead(div().id("overlay").track_focus(&self.keys), move |e, _, cx| me.update(cx, |this, cx| this.own_key(e, cx)))
             // Before what is under the mouse hears it: a click that asks the page for a tool counts anew.
             .capture_any_mouse_down(cx.listener(|this, _, _, cx| this.tools.update(cx, |t, _| t.went_elsewhere())))
             // Letters typed before the tool is there don't count, nor a key still held from the game.
             .capture_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
+                this.keys_let_go();
                 if !e.is_held && w.focused(cx).is_some_and(|f| f != this.keys) { this.tools.update(cx, |t, _| t.went_elsewhere()) }
             }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
                 if this.rig_typed(&e.keystroke.key) { return cx.stop_propagation() }
-                let m = e.keystroke.modifiers;
-                let pressed: String = [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect();
-                let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
-                if own && !e.is_held { cx.stop_propagation(); return this.leave(cx) }
-                // Said once a hold: a press that comes as one, with nobody holding it, does nothing here.
-                if own && this.held_key.replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { this.say("the overlay's own key came as one still held, so it does nothing".into()) }
+                let pressed = pressed(e);
                 // The hotkeys are the game's, off while the overlay has the keyboard: its button names this one.
                 let pin = this.pin_key().is_some_and(|k| keys::key_id(&k) == pressed.to_lowercase());
                 if pin && matches!(&this.open, Some(Open { shown: Shown::Window(_), .. })) && !this.hidden && this.by_itself(cx).is_none() {
@@ -2287,7 +2347,7 @@ pub fn run(args: &[String]) {
             let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
             let windows = cx.new(|_| {
                 let mut all = woke_window::Windows::new(false);
-                crate::features::windows(&host.features, &mut all);
+                crate::features::windows(&host, &mut all);
                 woke_settings::opens::draws([all.kinds(), crate::features::NO_WINDOW.to_vec()].concat(), all.alone_kinds());
                 all
             });
@@ -2353,14 +2413,18 @@ pub fn run(args: &[String]) {
                 layers: Default::default(), sites_at: vec![],
                 loot: None,
                 undo: None,
+                left: (0, None),
                 typed: Default::default(),
                 ties: Default::default(),
+                health: Default::default(),
                 search,
                 loot_up: None,
                 loot_place: loot_window::saved_place(), steps_drawn: Rc::default(), filter_step: 0,
                 loot_rest: None,
                 held_key: None,
+                stuck: None,
                 unused: None,
+                windows_used: Cell::default(),
                 mouse_again: None,
                 clusters: None,
                 filter: None,

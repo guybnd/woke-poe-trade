@@ -143,7 +143,7 @@ impl U {
 /// The box a field stands in, as wide as its row.
 pub fn field_box(field: &Entity<Field>, focused: bool) -> Div { woke_ui::text_input::well(focused).flex().items_center().h(woke_ui::look::tall(24.)).px(px(7.)).child(div().flex_1().min_w_0().child(field.clone())) }
 /// The gold button.
-pub fn primary(id: impl Into<ElementId>) -> Stateful<Div> { woke_ui::widgets::button(id).reach().bg(BEVEL_PRIMARY).border_color(FRAME_HI).text_color(GOLD_HI) }
+pub fn primary(id: impl Into<ElementId>) -> Stateful<Div> { woke_ui::widgets::button(id).reach() }
 pub trait Off { /** Pale, with no hand over it. */ fn off(self, off: bool) -> Self; }
 impl Off for Stateful<Div> { fn off(self, off: bool) -> Self { self.when(off, |d| d.opacity(0.4).cursor_default()) } }
 /// The head of a box under the card: a caret, a picture and its name; a click folds it.

@@ -37,7 +37,7 @@ impl Game for Playing {
     fn rest(&self) { if let Ok(mut grab) = self.grab.try_lock() && let Some((_, g)) = &mut *grab { g.rest() } }
     fn cursor(&self) -> (i32, i32) { cursor() }
 }
-fn cursor() -> (i32, i32) {
+pub(crate) fn cursor() -> (i32, i32) {
     let mut p = POINT::default();
     unsafe { let _ = GetCursorPos(&mut p); }
     (p.x, p.y)

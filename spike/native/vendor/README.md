@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus six changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus nine changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -68,3 +68,12 @@ is open; `crates/ui/tests/spare.rs` proves it. Apply it after `trim.patch` and `
 The seventh is `tooltip-at.patch`: `Window::tooltip_at` says where the tooltip on screen was last
 drawn. A site in a tool's own window is another program's window over ours, and gets a hole there
 (`crates/app/src/overlay/sites.rs`). Apply it after `kept-tooltip.patch`.
+
+The eighth is `clipboard.patch`: a paste asks the program that copied last whether it answers, for 50 ms at
+most, before it opens the clipboard. A program may only promise what it copied, and Windows waits for it: a
+hung one held the window with it, and kept every other program from copying.
+
+The ninth is `keys-let-go.patch`: every thread has its own record of which keys are down, and Windows now and
+then leaves a key down in ours that was let go in the game (Shift + Space, which shuts the overlay at the press).
+The next Escape was then Shift + Escape and shut nothing. The record is put right when a window comes to the front and at each key
+pressed (`gpui_platform_windows/src/held.rs`); `crates/ui/tests/held.rs` proves the rule. Apply it after `idle.patch`.

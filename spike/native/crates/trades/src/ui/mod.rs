@@ -19,14 +19,14 @@ use std::time::Duration;
 use woke_base::time::now_ms;
 use woke_core::Game;
 use woke_feature::Handle;
-use woke_ui::parts::bits::{ghost, keys};
+use woke_ui::parts::bits::keys;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::parts::popup::Popups;
 use woke_ui::parts::reach::ByKey;
 use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::places::Placed as _;
-use woke_ui::widgets::{Act, button, item_picture, tip};
+use woke_ui::widgets::{Act, bevel, button, item_picture, tip};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
 
 /// The room at a row's ends.
@@ -107,7 +107,7 @@ fn chip(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
 }
 /// A small button; the lit one is what's next.
 fn small(id: impl Into<gpui::ElementId>, lit: bool) -> Stateful<Div> {
-    button(id).reach().h(woke_ui::look::tall(22.)).gap(px(4.)).when(lit, |d| d.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI))
+    bevel(id).reach().h(woke_ui::look::tall(22.)).gap(px(4.)).when(lit, |d| d.bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI))
 }
 /// How old the prices are (WAgeDot).
 fn prices_age(at: Option<i64>) -> Stateful<Div> {
@@ -156,12 +156,12 @@ impl Render for TradesWindow {
         let head = div().flex_none().px(px(8.)).pt(px(8.)).bg(ca(0, 0.18)).child(tabs("trades-tabs", &s.on_log, vec![tab(false, "Offers").count(open), tab(true, "Log")], woke_ui::look::art(self.at.poe2), pick, window, cx));
         let problem = s.sales_error.as_ref().map(|e| { let tell = tell.clone();
             div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(6.)).num(SM).bg(Rgba { a: 0.1, ..DOWN }).border_b_1().border_color(Rgba { a: 0.3, ..DOWN })
-                .child(icon('\u{f071}', XS).text_color(DOWN)).child(div().flex_1().min_w_0().child(format!("Couldn't read the sales log: {e}"))).child(ghost("retry").child("Retry").on_click(move |_, _, _| tell(Do::ReadSales))) });
+                .child(icon('\u{f071}', XS).text_color(DOWN)).child(div().flex_1().min_w_0().child(format!("Couldn't read the sales log: {e}"))).child(button("retry").flex_none().child("Retry").on_click(move |_, _, _| tell(Do::ReadSales))) });
         let page = div().id(if s.on_log { "log" } else { "offers" }).flex().flex_col().flex_auto().min_h_0().overflow_y_scroll();
         let page = if s.on_log { page.children(log::page(&s, &self.at.popups, &tell)) } else {
             let more = { let me = cx.weak_entity(); on(move |(), _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.older += history::PAGE; cx.notify() }); }) };
             let none = s.offers.is_empty().then(|| {
-                let set = s.step_key.is_none().then(|| { let tell = tell.clone(); small("set-next-step", true).child(icon('\u{f11c}', XS)).child("Set next-step key").on_click(move |_, _, _| tell(Do::Settings)) });
+                let set = s.step_key.is_none().then(|| { let tell = tell.clone(); button("set-next-step").reach().child(icon('\u{f11c}', XS)).child("Set next-step key").on_click(move |_, _, _| tell(Do::Settings)) });
                 nothing("no-offers", "/images/divine.png", "No open offers", "Trade whispers you get (and send) show up here and in the trade icon while you play.").children(set)
             });
             page.children(none).children(offers(&s, Some(&self.at.popups), &tell)).children(history::history(&s, self.older, more, Some(&self.at.popups), &tell))

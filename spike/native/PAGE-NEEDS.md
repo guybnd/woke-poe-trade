@@ -18,7 +18,6 @@ How a line goes away:
 | mechanics | Follows the area you are in and prices; its icon, and its key over the game | a tool: League mechanics | both | Small tools | woke/mechanics/WidgetMechanics.vue, woke/mechanics/zone.ts |
 | challenges | Its icon, and its key over the game | a tool: Challenges | PoE 1 | Small tools | woke/challenges/WidgetChallenges.vue |
 | atlas | Its icon, by the area you are in | a tool: Atlas strategies | PoE 1 | Small tools | woke/atlas/WidgetAtlas.vue |
-| atlas-marks | Marks a strategy on the game's atlas tree | a switch in Settings: Atlas strategies | PoE 1 | Small tools | woke/atlas/AtlasOverlay.vue |
 | regexes | Its icon, with the regexes to put in the game's search | a tool: Regex library | both | Small tools | woke/regex-library/WidgetRegexLibrary.vue |
 | essence-scan | Its scan by key, over the game; its icon. Adds the tool, with its key, as it's switched on, which only a page that runs then does | a tool: Essence scan | PoE 1 | On-screen reads | woke/essence-scan/WidgetEssenceScan.vue, overlay/OverlayWindow.vue |
 | expedition | Its scan by key, over the game; its icon. Adds the tool, with its key, as it's switched on, which only a page that runs then does | a tool: Expedition Solver | PoE 2 | On-screen reads | woke/runeshape/WidgetRuneshapeScan.vue, overlay/OverlayWindow.vue |
@@ -28,8 +27,6 @@ How a line goes away:
 | builds | Follows your character and the build in use; its icon | a tool: PoB builds | both | PoB builds | woke/pob-builds/WidgetPobBuilds.vue, woke/pob-builds/active.ts, woke/pob-builds/character.ts |
 | net-worth | Reads your stash and writes down its worth and your sales; its icon and keys | a tool: Net worth | both | Net worth | woke/net-worth/WidgetNetWorth.vue, woke/net-worth/WidgetSalesPoe2.vue, woke/net-worth/run-store.ts, woke/net-worth/sales-store.ts |
 | search | Its key, over the game | a tool: Search | both | Ctrl + Space | woke/search/WidgetSearch.vue |
-| toolkit | The Toolkit icon's warnings: keys that another program holds or that are used twice, and in PoE 2 the game files it can't find | the app | both | Settings | woke/dock/ToolkitHealth.vue, woke/switchboard/hotkey-health.ts, woke/poe2/game-health.ts |
-| whats-new | The What's new icon: an update's news and the Worth knowing line of the day | the app | both | Settings | woke/WokeOverlay.vue, woke/dock/WhatsNew.vue |
 
 ## Tools of the page that do nothing while they are shut
 
