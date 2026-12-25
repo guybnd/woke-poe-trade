@@ -1419,8 +1419,12 @@ fn open_now() {
     if ov == 0 || open && !with(|s| s.kept) { return }
     // The bare key is ours before Ctrl goes up, so that one more press isn't the game's.
     let lifts = with(|s| std::mem::take(&mut s.ctrl_kept)) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0;
-    // Without the listener nobody hears that Ctrl is let go.
-    with(|s| { if lifts && s.listener != 0 { s.again.lifted() } s.again.opens(true) });
+    with(|s| {
+        // Without the listener nobody hears that Ctrl is let go. And over a check without the keyboard it may be up
+        // for Windows and still held.
+        if lifts && s.listener != 0 { s.again.lifted() } else if !s.kept { s.again.ctrl() }
+        s.again.opens(true)
+    });
     check_again();
     if lifts { send_keys(&[key(0x11, false)]); }
     // Clickable and on screen before it's focused.
@@ -1478,8 +1482,13 @@ fn escape_as_kept() {
     }
     with(|s| s.escape_on = on);
 }
+/// The player holds the Ctrl of the check's key, and Windows counts it as up.
+static CTRL_LIFTED: AtomicBool = AtomicBool::new(false);
+/// A letter then is the check's key once more, and nothing typed.
+pub fn ctrl_lifted() -> bool { CTRL_LIFTED.load(Ordering::SeqCst) }
 /// The check's key for as long as [`front::Again`] says.
 fn check_again() {
+    CTRL_LIFTED.store(with(|s| s.again.is_lifted()), Ordering::SeqCst);
     let (wants, on, keys) = with(|s| (s.again.wants(), s.again_on, s.check.as_ref().and_then(|c| parse_keys(&c.shortcut))));
     let Some((held, vk)) = keys else { return };
     let one = |id: i32, held: HOT_KEY_MODIFIERS, wants: bool, on: bool| {

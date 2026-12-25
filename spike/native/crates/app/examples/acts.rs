@@ -1469,7 +1469,19 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
                 let right = (checks == 1 || (kept || newer) && checks == 2) && plain == 0 && up && !search && back && all_shut(&s2) && s2.contains("pinned=false") && free.is_ok() && clip == "MINE" && item.is_some() && (moves || item == Some(0));
                 t.say(&format!("Ctrl held and D twice, {gap} ms apart, {what}, copied after {lag} ms: one check, no plain D, nothing typed, and the clipboard is put back"), right,
                     format!("{checks} checks, {copies} copies, plain D in the game: {plain}, it shows the item of press {:?}, the keyboard: {ours}, on screen: {up}, search open: {search}, shut: {back}, {s2}, {free:?}, clipboard {:?}, game {g:?} then {g2:?}", item.map(|i| i + 1), clip.lines().next().unwrap_or("")));
-                if !right { combo(&RESCUE); back_in(t, 1500); wait(200) }
+                if !right {
+                    combo(&RESCUE);
+                    back_in(t, 1500);
+                    wait(200);
+                    // Not to be in the way of all that follows.
+                    if state(t).contains("pinned=true") {
+                        combo(&[VK_CONTROL, d]);
+                        let mut s = vec![];
+                        opened(t, &mut s);
+                        if let Some(at) = on_part(&s, "pin") { go(at); click(); }
+                        shut(t);
+                    }
+                }
             }
         }
     }

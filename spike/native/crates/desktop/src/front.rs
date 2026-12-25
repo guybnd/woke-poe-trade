@@ -58,6 +58,7 @@ impl Again {
     pub fn lifted(&mut self) { self.lifted = true }
     /// The player let go of it, or pressed it anew.
     pub fn ctrl(&mut self) { self.lifted = false }
+    pub fn is_lifted(&self) -> bool { self.lifted }
     /// The overlay is on its way to the front, for this key or another.
     pub fn opens(&mut self, on: bool) { self.opens = on }
     /// It lies over the game without the keyboard: the key checks once more there.
@@ -146,8 +147,9 @@ mod tests {
         a.opens(false);
         a.kept(true);
         assert_eq!(a.wants(), (true, false));
+        assert!(a.is_lifted(), "nor a letter for the overlay");
         a.ctrl();
-        assert_eq!(a.wants(), (false, false), "let go: D is the game's again");
+        assert_eq!((a.wants(), a.is_lifted()), ((false, false), false), "let go: D is the game's again");
         // A quick tap: nothing was lifted.
         a.kept(false);
         a.opens(true);
