@@ -9,7 +9,7 @@ use crate::model::Filter;
 use crate::ground::{self, Fall};
 use crate::names;
 use crate::nav::Focus;
-use crate::parts::bits::{NAME, NONE, STEP_CSS, css, empty, game_colour, ghost, icon_button, info, measured, text_width, toggle};
+use crate::parts::bits::{NAME, NONE, STEP_CSS, css, empty, game_colour, ghost, icon_button, info, measured, square_chip, still_chip, text_width, toggle};
 use crate::parts::item::{name_tip, picture, section_picture};
 use crate::parts::label::{SIZE, as_in_game, label, text_px};
 use crate::parts::style_editor::{Edits, Reach, StyleEditor, style_editor};
@@ -241,8 +241,7 @@ impl Priced {
         let all = self.facts.rows.len();
         let chip = |id: &'static str, only: Only, sign: char, n: usize, title: &'static str, cx: &mut Context<Self>| {
             let lit = self.only == only;
-            div().placed(id).flex().items_center().gap(px(5.)).h(woke_ui::look::tall(20.)).px(px(8.)).rounded(px(10.)).border_1().num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { GOLD_HI } else { DIM })
-                .when(lit, |d| d.bg(ACCENT_SOFT)).hover(|s| s.text_color(FG)).child(icon(sign, XS)).child(n.to_string()).tooltip(tip(title)).on_click(cx.listener(move |this, _, _, cx| this.set_only(only, cx)))
+            square_chip(id, lit).child(icon(sign, XS)).child(n.to_string()).tooltip(tip(title)).on_click(cx.listener(move |this, _, _, cx| this.set_only(only, cx)))
         };
         div().flex().flex_none().items_center().gap(px(8.))
             .child(chip("all", Only::All, '\u{f03a}', all, "All items", cx)).child(chip("shown", Only::Shown, '\u{f06e}', self.facts.shown, "Can show", cx))
@@ -299,7 +298,7 @@ impl Priced {
             .when(cat != Cat::Mapnormal, |d| d.child(tool(Panel::Look, '\u{f53f}', look_set, format!("Look: how every item in {} looks and sounds{}", s.name, if look_set { " (custom)" } else { "" }))))
             .child(tool(Panel::Steps, '\u{f1de}', custom, if custom { format!("Customize (custom: {})", self.custom_words(c, cat)) } else { "Customize".into() }));
         let head = header(format!("head-{}", cat.as_str()), is_open, { let this = this.clone(); on(move |(), _, cx| this.update(cx, |p, cx| p.fold((cat, ""), cx))) }).group(group.clone())
-            .child(section_picture(f, s.icon, 18.))
+            .child(section_picture(f, s.icon, 18., names::stand_in(s.cat)))
             .child(div().relative().flex().flex_none().items_center().w(px(NAME_W)).min_w(px(112.)).min_h(px(22.)).flex_shrink(1.).overflow_hidden().child(name(s.name, s.edited).flex_1().min_w_0()).child(tools))
             .child(ladder).child(count(s.shown, s.all)).child(bar(&s.steps))
             .child(if cat == Cat::Mapnormal { normal_maps("mode-mapnormal", &self.p, cx).flex_none().w(mode_w()) } else { div().relative().child(crate::tour::mark("mode")).flex().flex_none().w(mode_w()).child(state_chip(format!("mode-{}", cat.as_str()), s.name, Some(mode), &MODES, mode != cat.mode(), &self.p.popups, set)) });
@@ -435,6 +434,7 @@ impl Priced {
                 move |this, _, _, cx| { cx.stop_propagation(); let name = name.clone(); this.edit(cx, move |c| { let e = edit::cycle(c.items.get(&name), pinnable); edit::set_item(&mut c.items, &name, Some(e)) }) }
             })));
         let price = if gold { "by size".to_string() } else if r.fixed || it.none { "–".into() } else { rates.text(it.chaos, Some(&it.name)) };
+        let now = crate::store::now();
         let tag = facts::price_tag(it, r.fixed, &rates).unwrap_or_default();
         let picked = self.picked.as_ref() == Some(&r.name);
         let star = (self.kind == Kind::Cards).then(|| {
@@ -469,12 +469,12 @@ impl Priced {
             None => div().flex().flex_1().min_w_0().flex_wrap().gap(px(3.)).children(r.pills.iter().map(|p| div().px(px(5.)).rounded(px(2.)).num(XS).bg(STEP_CSS[p.step as usize]).text_color(if p.step >= 3 { c_(0x140f08) } else { c_(0xefe4cc) }).child(p.text.clone()))),
         };
         line().placed(SharedString::from(format!("row-{}", r.name))).relative().children(bring.flatten()).when(picked && self.brought.is_some(), |d| d.child(crate::tour::mark(crate::show_me::FOCUS))).group("row").cursor(woke_ui::cursors::ROW).rounded(px(2.)).hover(|s| s.bg(PANEL_2)).when(picked, |d| d.bg(PANEL_2))
-            .child(match r.cat { Cat::Gold => section_picture(f, "/images/gold.png", 20.), _ => picture(f, picture_name(it), 20.) })
+            .child(match r.cat { Cat::Gold => section_picture(f, "/images/gold.png", 20., '\u{f51e}'), _ => picture(f, picture_name(it), 20.) })
             .child(div().flex().flex_1().min_w(px(128.)).max_w(px(240.)).items_center().overflow_hidden().child(if gold { div().flex_none().w(px(22.)).into_any_element() } else { state.into_any_element() }).children(star)
                 .child(div().placed("name").flex_none().max_w_full().truncate().when(r.never, |d| d.opacity(0.5)).text_color(NAME).child(names::row_name(&r.name, r.cat).to_string()).map(|d| if gold { d } else { d.tooltip(uniques::row_tip(&self.p.filter, it)) }))
                 .child(div().flex().flex_1().min_w_0().overflow_hidden().items_center().children(self.notes.get(i).into_iter().flatten().enumerate().map(|(k, n)| uniques::note_view(k, n, f)))))
-            .child(div().placed("price").flex().flex_none().justify_end().w(px(PRICE)).num(SM).whitespace_nowrap().when(r.never, |d| d.opacity(0.5)).when(it.own, |d| d.text_color(GOLD_HI)).child(price).tooltip(tip(facts::price_tip(it, r.fixed, &eff, &rates))))
-            .child(div().flex_none().w(px(TAG)).num(XS).text_color(FAINT).whitespace_nowrap().overflow_hidden().child(tag))
+            .child(div().placed("price").flex().flex_none().justify_end().w(px(PRICE)).num(SM).whitespace_nowrap().when(r.never, |d| d.opacity(0.5)).when(it.own, |d| d.text_color(GOLD_HI)).child(price).tooltip(tip(facts::price_tip(it, r.fixed, &eff, &rates, now))))
+            .child(div().flex_none().w(px(TAG)).num(XS).text_color(FAINT).whitespace_nowrap().overflow_hidden().child(div().placed("tag").child(tag).when_some(facts::held_title(it, &rates, now), |d, t| d.tooltip(tip(t)))))
             .child(steps)
             .child(div().flex_none().w(px(14.)).text_color(if r.edited { ACCENT } else { FAINT }).when(!r.edited, |d| d.opacity(0.)).group_hover("row", |s| s.opacity(1.)).child(icon('\u{f304}', XS)))
             .on_click(cx.listener(move |this, _, _, cx| { this.picked = if this.picked.as_ref() == Some(&name) { None } else { Some(name.clone()) }; cx.notify() }))
@@ -546,15 +546,14 @@ impl Priced {
         let hidden = self.pile.as_ref().map_or(0, |p| p.hidden);
         let ghosts = self.ghosts;
         let all = self.pile.as_ref().map_or(0, |p| p.drops.len()) + if ghosts { 0 } else { hidden };
-        let chip = |id: &'static str, sign: char, n: usize| div().placed(id).flex().flex_none().items_center().gap(px(4.)).h(woke_ui::look::tall(18.)).px(px(6.)).rounded(px(9.)).border_1().num(XS).border_color(LINE).text_color(DIM).child(icon(sign, XS)).child(n.to_string());
+        let chip = |id: &'static str, sign: char, n: usize, lit: bool| square_chip(id, lit).child(icon(sign, XS)).child(n.to_string());
         let head = div().flex().flex_wrap().items_center().gap(px(4.)).pb(px(6.))
             .child(icon_button("fold", '\u{f054}', "Fold the drops preview to a strip").on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.fold("ground", cx)))))
-            // Short, so both counts fit beside it.
-            .child(div().placed("name").label(MD).text_color(ACCENT).whitespace_nowrap().child("Drops").tooltip(tip("Drops preview: how this page's loot drops as it is now")))
+            .child(div().placed("name").label(MD).text_color(ACCENT).whitespace_nowrap().child("Drops preview").tooltip(tip("Drops preview: how this page's loot drops as it is now")))
             .child(icon_button("legend", '\u{f518}', "Legend: every class from Small to Tink, with its map icon").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.ask_legend(kind, cx))))
             .child(icon_button("dice", '\u{f522}', "Drop a new pile").on_click(cx.listener(|this, _, _, cx| { this.seed += 1; cx.notify() })))
-            .child(chip("falls", '\u{f06e}', all - hidden).tooltip(tip(format!("{} of {all} drops show", all - hidden))))
-            .child(chip("ghosts", '\u{f070}', hidden).cursor_pointer().when(ghosts, |d| d.border_color(ACCENT).text_color(GOLD_HI).bg(ACCENT_SOFT))
+            .child(still_chip("falls").child(icon('\u{f06e}', XS)).child((all - hidden).to_string()).tooltip(tip(format!("{} of {all} drops show", all - hidden))))
+            .child(chip("ghosts", '\u{f070}', hidden, ghosts)
                 .tooltip(tip(format!("Show filtered: also show the {hidden} drops the filter hides, struck through. {hint}"))).on_click(cx.listener(|this, _, _, cx| { this.ghosts = !this.ghosts; cx.notify() })));
         let ground = self.pile.as_ref().map(|p| {
             div().relative().w_full().h(px(p.height)).overflow_hidden().rounded(px(2.)).border_1().border_color(LINE).bg(vertical(c_(0x24221d), c_(0x191814))).child(sizer)

@@ -4,7 +4,7 @@ use crate::level::{choice_label, copy_choices};
 use crate::move_log::day_of;
 use crate::nav::Tab;
 use crate::pages::PageCx;
-use crate::parts::bits::{Spot, ghost, info};
+use crate::parts::bits::{Spot, dotted, ghost, info};
 use crate::parts::on;
 use crate::parts::popup::{Entry, item, menu};
 use crate::model::Filter;
@@ -38,8 +38,8 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     let left = if dirty {
         let (n, nav) = (changes.len(), p.nav.clone());
         div().flex().items_center().gap(px(8.)).child(div().size(px(8.)).rounded_full().bg(ACCENT))
-            .child(div().px(px(5.)).border_1().border_color(ACCENT).rounded(px(2.)).num(XS).semibold().text_color(GOLD_HI).child("UNSAVED"))
-            .when(n > 0, |d| d.child(div().placed("changes").border_b_1().border_dashed().border_color(DIM).cursor_pointer().child(format!("{n} change{}", if n == 1 { "" } else { "s" }))
+            .child(div().num(XS).semibold().spaced(0.08).text_color(ACCENT).child("UNSAVED"))
+            .when(n > 0, |d| d.child(div().placed("changes").cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child(dotted(format!("{n} change{}", if n == 1 { "" } else { "s" })))
                 .tooltip(move |_, cx| { let c = changes.clone(); cx.new(|_| Changes(c)).into() }).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::History, None, cx)))))
     } else { div() };
     let copied = f.copied.as_ref().map(|x| format!("Saved {}, {}{}", x.name, LEVEL_NAMES[x.level], if x.no_start { " · League start: not included" } else { "" }));
@@ -53,7 +53,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
         ghost("undo").child(icon('\u{f0e2}', XS)).child("Undo").child(div().max_w(px(224.)).truncate().opacity(0.75).child(l.to_string())).child(div().num(XS).text_color(FAINT).child("Ctrl Z"))
             .tooltip(tip(format!("Undo: {l} (Ctrl + Z)"))).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.undo(cx)))
     });
-    let discard = (dirty && saved).then(|| { let filter = p.filter.clone(); ghost("discard").text_color(DOWN).child("Discard").tooltip(tip("Back to what your last save wrote; Undo brings it all back")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.discard(cx))) });
+    let discard = (dirty && saved).then(|| { let filter = p.filter.clone(); ghost("discard").text_color(DOWN).child(icon('\u{f2ed}', XS)).child("Discard").tooltip(tip("Back to what your last save wrote; Undo brings it all back")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.discard(cx))) });
     let folder = folder(&p.filter, cx).tooltip(tip("Open the filter folder"));
     let old = Spot::default();
     let before = (!f.before.is_empty()).then(|| {
@@ -74,7 +74,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     let spot = Spot::default();
     let offline = {
         let (popups, filter, at) = (p.popups.clone(), p.filter.clone(), spot.clone());
-        ghost("offline").when(!f.ready(), |d| d.opacity(0.5).cursor_default()).child(spot.mark()).child(crate::tour::mark("offline")).child("Offline copy").when(!p.popups.read(cx).is_open("offline"), |d| d.tooltip(tip("Save a copy: pick its Strictness"))).on_click(move |_, _, cx| {
+        ghost("offline").when(!f.ready(), |d| d.opacity(0.5).cursor_default()).child(spot.mark()).child(crate::tour::mark("offline")).child(icon('\u{f56e}', XS)).child("Offline copy").when(!p.popups.read(cx).is_open("offline"), |d| d.tooltip(tip("Save a copy: pick its Strictness"))).on_click(move |_, _, cx| {
             let (filter, inner) = (filter.clone(), popups.clone());
             popups.update(cx, |p, cx| p.toggle("offline", at.under(), cx, move |_, cx| {
                 let level = filter.read(cx).level();

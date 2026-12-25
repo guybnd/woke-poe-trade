@@ -6,7 +6,7 @@ use crate::drops::{self, Drop, Shown};
 use crate::jump::open_rule;
 use crate::look::*;
 use crate::nav::Tab;
-use crate::parts::bits::{css, empty, game_colour, ghost, glyph, info, measured, text_width, toggle};
+use crate::parts::bits::{css, empty, game_colour, glyph, info, measured, square_chip, text_width, toggle};
 use crate::parts::choose::{choose, segmented};
 use crate::parts::item::name_tip;
 use crate::parts::label::{SIZE, as_in_game, label, sound_name, text_px};
@@ -23,7 +23,7 @@ use woke_loot::matcher::Matcher;
 use woke_loot::names::rule_label;
 use woke_loot::style::Patch;
 use woke_loot::{LEVEL_NAMES, js};
-use woke_ui::widgets::tip;
+use woke_ui::widgets::{button, tip};
 
 const SCALE: f32 = 1.15;
 const DROPS: usize = 40;
@@ -185,7 +185,7 @@ impl Preview {
             .tooltip(tip(if self.pile == Pile::Steps { "A few drops from each step, Hidden to Tink, as your filter shows them" } else { "Drops as often as they really fall: on a strict filter, mostly hidden" }));
         let show = on(move |v, _: &mut Window, cx: &mut App| this.update(cx, |t, cx| { t.ghosts = v; t.stir(); cx.notify() }));
         div().flex().flex_none().flex_wrap().items_center().gap(px(12.)).child(area).child(compare).child(kind).child(toggle("preview-ghosts", self.ghosts, "Show hidden", show)).child(div().flex_1())
-            .child(ghost("reroll").child(icon('\u{f522}', XS)).child("Reroll").tooltip(tip("Drop a new pile")).on_click(cx.listener(|t, _, _, cx| { t.seed += 1; t.read(cx) }))).into_any_element()
+            .child(button("reroll").child(icon('\u{f522}', XS)).child("Reroll").tooltip(tip("Drop a new pile")).on_click(cx.listener(|t, _, _, cx| { t.seed += 1; t.read(cx) }))).into_any_element()
     }
     fn searched(&self, cx: &App) -> Option<AnyElement> {
         let nav = &self.p.nav;
@@ -194,7 +194,7 @@ impl Preview {
             let nav = nav.clone();
             let gear = d.facts.width.is_some() && matches!(d.facts.rarity.as_deref(), Some("Magic" | "Rare"));
             let words = if gear { format!("{} · {}", d.label, d.facts.rarity.as_deref().unwrap_or_default()) } else { d.label.clone() };
-            div().placed(("pick", i)).flex().items_center().gap(px(5.)).h(woke_ui::look::tall(20.)).px(px(8.)).rounded(px(10.)).border_1().border_color(LINE).bg(PANEL_2).cursor_pointer().hover(|s| s.border_color(ACCENT)).child(words).child(icon('\u{f00d}', XS).text_color(DIM))
+            square_chip(("pick", i), false).child(words).child(icon('\u{f00d}', XS))
                 .tooltip(name_tip(&self.p.filter, d.facts.name.to_string(), frame(d), Some("Click to take it off the ground".into()))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.take_pick(i, cx)))
         })).into_any_element())
     }

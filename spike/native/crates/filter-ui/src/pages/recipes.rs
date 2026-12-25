@@ -2,22 +2,34 @@
 use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::look::*;
-use crate::parts::bits::{NAME, Spot, control, css, info, toggle};
+use crate::parts::bits::{NAME, NONE, Spot, css, square_chip, info, toggle};
 use crate::parts::item::{name_tip, picture};
 use crate::parts::label::label;
 use crate::parts::on;
+use crate::parts::reach::ByKey as _;
 use crate::parts::popup::{Entry, item, menu, opener};
 use gpui::{AnyElement, AnyView, App, Context, Window, div, prelude::*, px};
 use woke_loot::Str;
 use woke_loot::cats::Cat;
 use woke_loot::currency::{Currency, STEP_NAMES};
 use woke_loot::look::full;
+use woke_loot::style::Patch;
 use woke_loot::loot::{RECIPES, Recipe};
 use woke_loot::presets::SLOTS;
 use woke_ui::widgets::tip;
 
 const INFO_: &str = "Items worth vendoring for currency, shown in maps (area level 68+).\n- By price: the step the reward's price reaches, like that currency's own.\n- Pick a step to set it by hand. Off leaves the item to the filter's plain rules.\n- Equipment and the valuable rules come first, so a recipe never makes a better item quieter.\n- While levelling, the presets (6 sockets, vendor quality) still decide.";
 
+const WAITS: &str = "By price: waiting for prices";
+const BY_PRICE: &str = "By price: the step its reward's price reaches";
+/// The button that opens a recipe's steps (WDropChip), in its step's own look.
+fn step_button(id: impl Into<gpui::ElementId>, look: Option<Patch>) -> gpui::Stateful<gpui::Div> {
+    let d = div().placed(id).relative().flex().flex_none().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(9.)).rounded(px(2.)).border_1().shadow(vec![shadow(0., 0., 0., 1., c(0), false)]).label(MD).spaced(0.03).whitespace_nowrap().cursor_pointer().reach();
+    match look {
+        Some(l) => d.text_color(l.text.as_ref().map_or(FG, css)).bg(l.background.as_ref().map_or(c(0x211a12), css)).border_color(l.border.as_ref().and_then(|b| b.as_ref()).map_or(NONE, css)),
+        None => d.text_color(c(0xe6c98a)).bg(vertical(c(0x211a12), c(0x16110c))).border_color(c(0x6a5030)).hover(|s| s.text_color(c(0xf2d38c)).border_color(c(0xa07a44))),
+    }
+}
 struct Page { p: PageCx }
 pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
     let p = p.clone();
@@ -46,9 +58,10 @@ impl Page {
         let ink = |s: u8| full(s, Cat::Other, c, None, None, false);
         let inks: Vec<gpui::Rgba> = (1..=4).map(|s| ink(s).text.as_ref().map_or(FG, css)).collect();
         let (sign, words) = match own { None => ('\u{f51e}', by_price.clone()), Some(0) => ('\u{f070}', "Off".into()), Some(s) => ('\u{f08d}', STEP_NAMES[s as usize].to_string()) };
+        let says = match own { Some(0) => r.name.to_string(), Some(s) => format!("Always {}, whatever the price", STEP_NAMES[s as usize]), None => (if worth.is_none() { WAITS } else { BY_PRICE }).into() };
         let spot = Spot::default();
         let filter = self.p.filter.clone();
-        let title = if worth.is_none() { "By price: waiting for prices" } else { "By price: the step its reward's price reaches" };
+        let title = if worth.is_none() { WAITS } else { BY_PRICE };
         let open = opener(&spot, &self.p.popups, format!("recipe-{}", r.id), move |pop| {
             let go = |s: Option<u8>| { let filter = filter.clone(); on(move |(), _: &mut Window, cx: &mut App| filter.update(cx, |f, cx| f.edit_currency(cx, |c| set_step(c, r.id, s)))) };
             let mut all: Vec<Entry> = vec![item(by_price.clone(), go(None)).sign('\u{f51e}').title(title).checked(own.is_none()).into(), item("Off", go(Some(0))).sign('\u{f070}').checked(own == Some(0)).into()];
@@ -61,7 +74,7 @@ impl Page {
             .child(div().flex().min_w(px(115.)).num(XS).text_color(DIM).child(div().pr(px(4.)).child("→")).child(div().placed(("gives", i)).child(gives(r)).tooltip(name_tip(&self.p.filter, r.gives, "currency", None)))
                 .children(worth.map(|w| div().child(format!(" · {}", f.rates().text(w, None))))))
             .child(div().flex_1()).children(look)
-            .child(control(("step", i)).relative().cursor_pointer().child(spot.mark()).child(icon(sign, XS).text_color(GOLD)).child(words).child(icon('\u{f0d7}', XS).opacity(0.6)).tooltip(tip(r.name)).on_click(open))
+            .child(step_button(("step", i), (step > 0).then(|| ink(step))).child(spot.mark()).child(icon(sign, px(11.))).child(words).child(icon('\u{f0d7}', px(10.)).opacity(0.7)).tooltip(tip(says)).on_click(open))
             .into_any_element()
     }
     fn chaos(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -73,8 +86,7 @@ impl Page {
             let filter = self.p.filter.clone();
             let title = if lit { format!("Stop showing {name} (that slot is full)") } else { format!("Show {name} again") };
             let shown: String = name.chars().enumerate().map(|(i, c)| if i == 0 { c.to_ascii_uppercase() } else { c }).collect();
-            div().placed(*key).flex().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(8.)).rounded(px(2.)).border_1().num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { GOLD_HI } else { DIM })
-                .when(lit, |d| d.bg(ACCENT_SOFT)).hover(|s| s.text_color(FG)).child(div().size(px(8.)).rounded(px(2.)).bg(gpui::Rgba { r: (rgb[0] / 255.) as f32, g: (rgb[1] / 255.) as f32, b: (rgb[2] / 255.) as f32, a: 1. })).child(shown)
+            square_chip(*key, lit).child(div().size(px(8.)).rounded(px(2.)).bg(gpui::Rgba { r: (rgb[0] / 255.) as f32, g: (rgb[1] / 255.) as f32, b: (rgb[2] / 255.) as f32, a: 1. })).child(shown)
                 .tooltip(tip(title)).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit(cx, |c| {
                     let s = &mut c.presets.chaos_recipe.slots;
                     match s.iter().position(|x| x == *key) { Some(i) => { s.remove(i); } None => s.push(Str::from(*key)) }

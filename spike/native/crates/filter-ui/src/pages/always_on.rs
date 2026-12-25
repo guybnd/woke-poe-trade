@@ -18,7 +18,7 @@ use woke_loot::Str;
 use woke_loot::cats::{Kind, Mode};
 use woke_loot::currency::{Currency, STEP_NAMES};
 use woke_ui::text_input::{Field, FieldEvent};
-use woke_ui::widgets::{chip, item_picture, tip};
+use woke_ui::widgets::{chip, picture_or_sign, tip};
 
 const STEPS: [Choice<u8>; 6] = {
     const fn s(value: u8, sign: char) -> Choice<u8> { Choice { value, label: STEP_NAMES[value as usize], says: "", ink: STEP_CSS[value as usize], sign } }
@@ -89,7 +89,7 @@ impl Always {
     }
     fn picture(&self, art: &str, cx: &App) -> AnyElement {
         let file = if art == "Gold" { Some("/images/gold.png".into()) } else { self.p.filter.read(cx).icon(art) };
-        div().flex_none().size(px(18.)).flex().items_center().justify_center().map(|d| match file { Some(i) => d.child(item_picture(&i, 18.)), None => d.child(icon('\u{f0c8}', XS).text_color(FAINT)) }).into_any_element()
+        div().flex_none().size(px(18.)).flex().items_center().justify_center().child(picture_or_sign(file.as_deref(), 18., '\u{f0c8}')).into_any_element()
     }
     fn tab(&self, hidden: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (n, mine, lit) = (self.lists.count(hidden), self.lists.mine(hidden), self.hidden == hidden);

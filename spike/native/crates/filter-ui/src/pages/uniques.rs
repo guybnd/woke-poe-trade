@@ -10,7 +10,7 @@ use crate::model::Filter;
 use crate::names;
 use crate::parts::bits::{STEP_CSS, icon_button, info};
 use crate::parts::item::{frame_of, name_tip, picture, price_note};
-use crate::parts::number::shown;
+use crate::parts::number::lined;
 use crate::parts::on;
 use crate::parts::section::{card, header};
 use crate::price::Rates;
@@ -112,7 +112,7 @@ pub fn exceptional(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement 
         let set = move |to: Option<f64>, f: Entity<Filter>, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| set_mult(c, id, to)));
         let (a, b) = (p.filter.clone(), p.filter.clone());
         let v = own.unwrap_or(built_in);
-        let box_ = shown(format!("mult-{id}"), js::num(v).to_string(), v, on(move |n, _: &mut Window, cx: &mut App| set(Some(n), a.clone(), cx)), window, cx);
+        let box_ = lined(format!("mult-{id}"), js::num(v).to_string(), v, on(move |n, _: &mut Window, cx: &mut App| set(Some(n), a.clone(), cx)), window, cx);
         div().placed(id).flex().items_center().gap(px(3.)).whitespace_nowrap().w(px(178.)).child(div().text_color(DIM).child(name)).child(div().text_color(FAINT).child("×"))
             .child(div().placed("n").text_color(GOLD_HI).child(box_).tooltip(tip(format!("{name}: times its base's price (built-in ×{})", js::num(built_in)))))
             .when(own.is_some(), |d| d.child(icon_button("undo", '\u{f0e2}', format!("Back to ×{}", js::num(built_in))).on_click(move |_, _, cx| set(None, b.clone(), cx)))).into_any_element()

@@ -2,7 +2,7 @@
 use woke_ui::places::Placed as _;
 use super::bits::{NONE, control, icon_button, switch};
 use super::label::{label, sound_name};
-use super::number::number;
+use super::number::lined;
 use super::popup::Popups;
 use super::ruler::{RulerOpts, eye_does, size_of, step_look};
 use super::slider::bias;
@@ -98,7 +98,7 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
         let i = s as usize - 1;
         let set = on(move |n: f64, w: &mut Window, cx: &mut App| act(Do::Start(i, if gold { n } else { rates.from(n, unit) }), w, cx));
         control("from").tooltip(tip(format!("{name} starts at this many {unit_word} (the ruler's handle)"))).child("From")
-            .child(div().text_color(if moved { c(0xffe196) } else { GOLD_HI }).child(number("step-from", n, set, window, cx))).when(!gold, |d| d.child(unit.as_str()))
+            .child(div().text_color(if moved { c(0xffe196) } else { GOLD_HI }).child(lined("step-from", woke_ui::text_input::show_number(n), n, set, window, cx))).when(!gold, |d| d.child(unit.as_str()))
             .when(moved, |d| d.child(div().placed("was").line_through().text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG)).child(js::num(was_n).to_string())
                 .tooltip(tip(format!("{}: {}{}. Click to go back", o.built_in, js::num(was_n), if gold { "" } else { unit.as_str() }))).on_click(move |_, w, cx| back(Do::Start(i, was), w, cx))))
     };
