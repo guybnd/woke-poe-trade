@@ -81,6 +81,8 @@ impl<F: Feature> Cx<F> {
     /// The settings of a tool; null when it was never used. Of one that is there twice the first, or
     /// this feature's own (`OWN_COPY`).
     pub fn tool(&self, kind: &str) -> Value { let is = self.is_it(kind); widgets(&self.settings()).find(|w| is(w)).cloned().unwrap_or(Value::Null) }
+    /// This one is for another entry of its tool than the first (`OWN_COPY`): what comes once is the first's to do.
+    pub fn is_copy(&self) -> bool { self.entry.is_some() }
     pub fn tool_by_id(&self, id: i64) -> Value { widgets(&self.settings()).find(|w| w["wmId"] == id).cloned().unwrap_or(Value::Null) }
     /// Changes one thing in the settings as they are now. Set only what is meant:
     /// a value read earlier and put back undoes what others did meanwhile.
