@@ -985,7 +985,11 @@ impl Tools {
         match h {
             Heard::Due(asking, due) => self.overdue(asking, due, cx),
             Heard::Site(id, heard) => cx.emit(ToolsEvent::Site(id, heard)),
-            Heard::Web(Event::Opened { window }) => platform::send(Cmd::Friend(window)),
+            Heard::Web(Event::Opened { window }) => {
+                platform::send(Cmd::Friend(window));
+                // One for sites was asked up before it was there.
+                if self.seen { self.on_top(false) }
+            }
             Heard::Web(Event::Link(url)) => cx.emit(ToolsEvent::Link(url)),
             Heard::Web(Event::Failed(e)) => {
                 if e.ends_with(woke_web::BY_ITSELF) { crate::faults::tools_ended(&e) }
