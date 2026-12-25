@@ -24,7 +24,7 @@ use woke_core::data::Namespace;
 use woke_feature::{Features, Handle};
 use woke_net::prices::book::PriceBook;
 use woke_net_worth::feature::{Do, KIND, NetWorth, State};
-use woke_dock::play::{Play as Dock, Spot};
+use woke_dock::play::{Play as Dock, PlayEvent, Spot, notes::Own};
 use woke_net_worth::ui::{NetWorthIcon, NetWorthWindow};
 use woke_settings::{Game, Settings};
 use woke_ui::parts::{item::Named, on, popup::{Did, Entry, Popups, item, open_menu}};
@@ -348,6 +348,108 @@ fn icon(out: &std::path::Path, game: Game, p: &mut Play) {
     p.until("it starts", |s| s.runs.live.as_ref().is_some_and(|r| r.name == "x"));
     p.r.shot("card-started");
 }
+/// How often those words are on the screen now.
+fn words(p: &mut Play, what: &str) -> usize { p.r.settle(); let [_, words] = p.r.places(); words.iter().filter(|w| w.0.contains(what)).count() }
+/// Said by one of them, the icon or the window, whichever opens or shuts meanwhile, and taken back once.
+fn notes(out: &std::path::Path, game: Game, by: i64) {
+    let poe2 = game == Game::Poe2;
+    let mut p = Play::new(out, game, if poe2 { "notes-poe2" } else { "notes-poe1" }, json!({}), by);
+    let d = p.dock(game, json!({}));
+    // As the app does it: a window that went leaves its note at the foot, whose Undo is still the window's.
+    let backs: std::rc::Rc<std::cell::RefCell<Vec<woke_ui::parts::On<()>>>> = Default::default();
+    p.r.with(|s, w, cx| {
+        let win = w.window_handle();
+        let (d2, all, b) = (d.clone(), s.all.clone(), backs.clone());
+        cx.subscribe(&all, move |_, all, e: &woke_window::Told, cx| if let woke_window::Told::Notes = e {
+            for n in all.update(cx, |a, _| a.notes_left()) {
+                let own = n.undo.is_some().then_some(Own::Said(1));
+                if d2.update(cx, |d, cx| d.say_left(n.text.to_string(), n.stays, n.since, own, cx)) { b.borrow_mut().extend(n.undo) }
+            }
+        }).detach();
+        let b = backs.clone();
+        cx.subscribe(&d, move |_, _, e: &PlayEvent, cx| if let PlayEvent::Undo(_) = e {
+            for undo in std::mem::take(&mut *b.borrow_mut()) { cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| undo((), w, cx)); }) }
+        }).detach();
+    });
+    let overlay = |p: &mut Play, on: bool| { let d = d.clone(); p.r.with(|s, _, cx| { s.all.update(cx, |a, cx| a.see(on, cx)); d.update(cx, |d, cx| d.state(true, on, false, cx)) }); p.r.settle() };
+    let shut = |p: &mut Play| { p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx))); p.r.settle() };
+    // The icons go by the real clock.
+    let over = |p: &mut Play, what: &str| { let end = Instant::now() + Duration::from_secs(20); while words(p, what) > 0 { assert!(Instant::now() < end, "\"{what}\" stayed"); std::thread::sleep(Duration::from_millis(500)); p.r.later(Duration::from_millis(500)) } };
+    let left_out = |p: &Play| p.h.state().map_or(0, |s| s.out.sale.len());
+    let out_with = |p: &mut Play| { p.h.act(Do::LeaveOut { listed: false, id: "s0".into(), name: "Divine Orb".into(), out: true }); p.until("it's out", |s| s.out.sale.len() == 1) };
+    if !poe2 {
+        let at = now_ms() - 10 * MIN;
+        p.app.now.store(at, SeqCst);
+        p.all.prices(book(false, at));
+        *p.app.stash.lock().unwrap() = stash(at, 3, 9);
+        let status = |at: i64| json!({ "running": false, "progress": null, "league": LEAGUE, "account": "me#1", "lastReadAt": at, "waiting": 0, "error": null });
+        p.all.told("stash-reader", &status(at));
+        p.until("the read", |s| !s.ledger.points.is_empty());
+        // Which note the run ends with: the last read of the stash that fails, or your listings.
+        for (what, stash_fails) in [("Stopped on the last stash read: Choose which tabs to read first.", true), ("Stopped without your Faustus listings", false)] {
+            overlay(&mut p, false);
+            if !stash_fails { *p.app.client.lock().unwrap() = None }
+            p.h.act(Do::Start { name: "Strand".into(), at: None, kit: Some(vec![]), craft: false });
+            p.until("it starts", |s| s.run.is_some());
+            assert_eq!(words(&mut p, "Started without your Faustus listings"), !stash_fails as usize, "Start, by the icon");
+            over(&mut p, "Started without");
+            let now = p.app.now.fetch_add(MIN, SeqCst) + MIN;
+            *p.app.read.lock().unwrap() = Some(Ok(if stash_fails { let mut s = status(at); s["error"] = json!({ "code": "no-tabs", "message": "Choose which tabs to read first." }); s } else { status(now) }.to_string()));
+            if !stash_fails { *p.app.stash.lock().unwrap() = stash(now, 3, 9) }
+            let n = p.app.opened.lock().unwrap().len();
+            p.h.act(Do::Stop);
+            p.until("it stops", |s| s.run.is_none() && s.summary.is_some());
+            assert_eq!(p.app.opened.lock().unwrap().len(), n + 1, "its summary opens");
+            // The overlay comes up with the window on the summary.
+            overlay(&mut p, true);
+            p.r.open(0, Some(json!({ "tab": "runs" })));
+            p.until("the window is there", |s| s.open);
+            assert_eq!(words(&mut p, what), 1, "{what}: with the window on its summary");
+            p.r.shot(if stash_fails { "stop-window" } else { "stop-listings-window" });
+            overlay(&mut p, false);
+            assert_eq!(words(&mut p, what), 1, "{what}: with the overlay shut");
+            p.r.shot(if stash_fails { "stop-game" } else { "stop-listings-game" });
+            over(&mut p, what);
+            overlay(&mut p, true);
+            shut(&mut p);
+        }
+    }
+    p.until("the sales", |s| s.sales.known && !s.sales.list.is_empty());
+    // Told by the icon with no window; one that opens then, new or kept, doesn't say it too.
+    for (k, whose) in ["the icon's button", "Ctrl + Z"].into_iter().enumerate() {
+        overlay(&mut p, true);
+        out_with(&mut p);
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "told with no window");
+        p.r.open(0, None);
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "a window opened");
+        if k == 0 { let u = p.r.at("button undo").center(); p.r.left(u) } else { p.r.with(|_, _, cx| assert!(d.update(cx, |d, cx| d.undo_note(cx)))) }
+        p.until(whose, |s| s.out.sale.is_empty());
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 0, "taken back by {whose}");
+        // Told in the window: its own, and by its Undo once.
+        out_with(&mut p);
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "told in the window");
+        p.r.click("note-undo");
+        p.until("back by the window's Undo", |s| s.out.sale.is_empty());
+        out_with(&mut p);
+        // It goes on at the foot of the screen, and its Undo with it.
+        overlay(&mut p, false);
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "at the foot");
+        p.r.with(|_, _, cx| assert!(d.update(cx, |d, cx| d.undo_note(cx))));
+        p.until("back by the foot's Undo", |s| s.out.sale.is_empty());
+        assert_eq!((words(&mut p, "Left out Divine Orb"), left_out(&p)), (0, 0), "taken back at the foot");
+        p.r.with(|_, _, cx| assert!(!d.update(cx, |d, cx| d.undo_note(cx)), "taken back once"));
+        overlay(&mut p, true);
+        // Told while the window was shown, which went before it heard of it.
+        p.r.settle();
+        p.h.act(Do::LeaveOut { listed: false, id: "s0".into(), name: "Divine Orb".into(), out: true });
+        let _ = until("told", &p.h, |s| s.note.is_some());
+        shut(&mut p);
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "told as the window went");
+        p.r.with(|_, _, cx| assert!(d.update(cx, |d, cx| d.undo_note(cx))));
+        p.until("back after the window went", |s| s.out.sale.is_empty());
+    }
+    std::mem::forget(p);
+}
 /// So many quad tabs, full: a fifth uniques, a third things that stack, the rest rares. Prices for all but the rares.
 fn many(tabs: usize, at: i64) -> (Value, String) {
     let d = data(false);
@@ -622,6 +724,7 @@ pub fn main() {
     woke_panel::item_tip::set_data_root(public());
     let only = std::env::args().nth(2).unwrap_or_default();
     if only == "big2" { big2(&out, by); std::process::exit(0) }
+    if only == "notes" { for game in [Game::Poe1, Game::Poe2] { notes(&out, game, by) } std::process::exit(0) }
     if only == "big" { big(&out, by); std::process::exit(0) }
     let names = |poe2: bool| woke_ui::parts::item::set(Some(std::rc::Rc::new(Items(woke_panel::Names { data: Arc::new(data(poe2)), league: LEAGUE.into() }))));
     if only != "poe2" {
@@ -664,6 +767,7 @@ pub fn main() {
         p.r.shot("summary");
         icon(&out, Game::Poe1, &mut p);
         std::mem::forget(p);
+        notes(&out, Game::Poe1, by);
     }
     if only != "poe1" {
         names(true);
@@ -688,6 +792,7 @@ pub fn main() {
         meter(&mut p, true);
         read_again(&mut p);
         icon(&out, Game::Poe2, &mut p);
+        notes(&out, Game::Poe2, by);
         std::mem::forget(p);
     }
     std::process::exit(0)

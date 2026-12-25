@@ -100,7 +100,11 @@ impl Set { fn of(tool: Value) -> Set { Set { stale_days: tool["staleDays"].as_f6
 struct Seen { at: Where, from: i64, read: bool, /** Being read from further back; what comes meanwhile. */ asked: Option<i64>, held: Vec<Line> }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Note { pub n: u32, pub text: String, pub undo: bool }
+pub struct Note {
+    pub n: u32, pub text: String, pub undo: bool,
+    /// Who says it, settled as it's told: its window, which was shown, or else the icon. A window that opens after it doesn't say it again.
+    pub in_window: bool,
+}
 
 /// For its window and card: cheap to make.
 #[derive(Clone, Default)]
@@ -177,8 +181,6 @@ pub struct State {
     pub time: RateTime,
     pub home: bool,
     pub note: Option<Note>,
-    /// Its window is on screen, and says the notes itself.
-    pub window: bool,
     /// The list of your tabs, open to pick from; and whether it has to be.
     pub picker: Option<Picker>,
     pub needs_pick: bool,
@@ -348,7 +350,7 @@ impl NetWorth {
     /// Says it at the foot of the window, or by the icon. `undo` does it back.
     fn tell(&mut self, text: &str, undo: Option<Do>, cx: &mut Cx<Self>) {
         self.notes += 1;
-        self.note = Some((Note { n: self.notes, text: text.into(), undo: undo.is_some() }, undo));
+        self.note = Some((Note { n: self.notes, text: text.into(), undo: undo.is_some(), in_window: self.shown }, undo));
         cx.changed();
     }
 
@@ -535,7 +537,7 @@ impl Feature for NetWorth {
             signed_in: self.signed_in, uniques: self.uniques[b.poe2 as usize].clone(), today: self.today.0, since_day: self.today.1.clone(), hours: self.hours.clone(), loot: self.loot.clone(), moved: self.moved, inflation: self.inflation, basket: self.basket.clone().filter(|_| !b.poe2), asks: self.asks.clone(), picker: self.picker.clone(), needs_pick: !b.poe2 && self.needs_pick(), signing: self.signing, sales: b.sales.clone(), rates: self.sale_rates.clone(), reading_listed: self.reading_up, listed_error: self.up_error.clone(),
             checking: Arc::new(self.checking.clone()), check_errors: Arc::new(self.check_errors.clone()), out: b.small.out.get().0.clone(), looked: self.looked.clone(), starting: self.starting, stopping: self.stop.as_ref().map(|s| s.phase), summary: self.summary.as_ref().map(|s| s.0.clone()),
             sync_on: if self.two_off { Some(false) } else { None }, glance: b.small.glance.get().clone().filter(|g| g.league == *b.league), run: b.small.run.get().clone().filter(|g| g.league == *b.league),
-            stale: self.stale.0, stale_new: self.stale.1, at_faustus: self.at_faustus, found: self.found.clone(), time: self.time, home: self.zone.kind == Some(Kind::Hideout), note: self.note.as_ref().map(|n| n.0.clone()), window: self.shown, site: self.calls.clone().map(|ask| Site { rest: self.rest.clone(), game: if b.poe2 { Game::Poe2 } else { Game::Poe1 }, ask }), set: Arc::new(self.set.tool.clone()), ..State::default()
+            stale: self.stale.0, stale_new: self.stale.1, at_faustus: self.at_faustus, found: self.found.clone(), time: self.time, home: self.zone.kind == Some(Kind::Hideout), note: self.note.as_ref().map(|n| n.0.clone()), site: self.calls.clone().map(|ask| Site { rest: self.rest.clone(), game: if b.poe2 { Game::Poe2 } else { Game::Poe1 }, ask }), set: Arc::new(self.set.tool.clone()), ..State::default()
         };
         let Some(f) = &b.full else { return s };
         s.open = if b.poe2 { f.two.points.is_some() } else { f.history.ready() && f.ledger.ready() && f.runs.ready() && f.stash_of.is_some() && (f.stash.is_some() || f.waiting == 0) };

@@ -69,7 +69,6 @@ pub struct NetWorthWindow {
     /// Tonight's session, where that tool is on.
     nights: Option<Handle<Sessions>>,
     focus: FocusHandle,
-    seen: bool,
     /// The last note handed to the frame.
     told: u32,
     clock: Option<Task<()>>,
@@ -96,7 +95,7 @@ impl NetWorthWindow {
         let mut rings = feature.watch();
         cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.hear(cx); cx.notify() }).is_err() { break } }).detach();
         if let Some(n) = &nights { woke_window::follow(n, cx) }
-        NetWorthWindow { at, feature, nights, focus: cx.focus_handle(), seen: false, told: 0, clock: None, edit: None, hold: hold::Hold::new(w, cx), sold: sold::SoldList::new(w, cx), up: up::Up::new(w, cx), picks: picks::Picks::new(w, cx), runs: runs::RunList::new(w, cx), two: two::Two::default(), second: None, held: None, meter: Default::default(), draft: None }
+        NetWorthWindow { at, feature, nights, focus: cx.focus_handle(), told: 0, clock: None, edit: None, hold: hold::Hold::new(w, cx), sold: sold::SoldList::new(w, cx), up: up::Up::new(w, cx), picks: picks::Picks::new(w, cx), runs: runs::RunList::new(w, cx), two: two::Two::default(), second: None, held: None, meter: Default::default(), draft: None }
     }
     /// What there is to show, unless you have just gone to the other game.
     fn state(&self) -> Option<Arc<State>> { self.feature.state().filter(|s| s.poe2 == self.at.poe2) }
@@ -106,8 +105,9 @@ impl NetWorthWindow {
         // What you dragged is saved: from here on it's the settings'.
         if self.held.is_none() { self.draft = None }
         self.hold.heard(&s);
-        let Some(note) = s.note.clone().filter(|n| self.seen && n.n != self.told) else { return };
+        let Some(note) = s.note.clone().filter(|n| n.in_window && n.n != self.told) else { return };
         self.told = note.n;
+        // Shut by now: the frame leaves it at the foot of the screen.
         let (n, f) = (note.n, self.feature.clone());
         cx.emit(Say::Note(note.text.into(), note.undo.then(|| on(move |(), _: &mut Window, _: &mut App| f.act(Do::Undo(n))))));
         let f = self.feature.clone();
@@ -265,7 +265,6 @@ impl Body for NetWorthWindow {
         }
     }
     fn shown(&mut self, on: bool, cx: &mut Context<Self>) {
-        self.seen = on;
         if on { self.runs.again() }
         self.feature.act(Do::Shown(on));
         self.clock = on.then(|| cx.spawn(async move |this, cx| loop { cx.background_executor().timer(CLOCK).await; if this.update(cx, |_, cx| cx.notify()).is_err() { break } }));

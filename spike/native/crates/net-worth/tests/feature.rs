@@ -277,6 +277,24 @@ fn a_run_stops_without_the_reader() {
     assert_eq!(runs["done"][0]["final"]["profitChaos"], json!(0));
 }
 
+/// Its window says a note only when it was shown as it was told; else the icon does, whatever opens or shuts after.
+#[test]
+fn who_says_a_note_is_settled_as_its_told() {
+    for poe2 in [false, true] {
+        let (_app, _all, h) = made(poe2);
+        for shown in [false, true, false] {
+            h.act(Do::Shown(shown));
+            h.act(Do::LeaveOut { listed: false, id: "s".into(), name: "Divine Orb".into(), out: true });
+            let n = until("told", &h, |s| s.note.as_ref().is_some_and(|n| n.in_window == shown)).note.clone().unwrap();
+            h.act(Do::Shown(!shown));
+            h.act(Do::Card(!shown));
+            until("still the same one's", &h, |s| s.note.as_ref().is_some_and(|m| (m.n, m.in_window) == (n.n, shown)));
+            for _ in 0..2 { h.act(Do::Undo(n.n)) }
+            until("taken back", &h, |s| s.note.is_none() && s.out.sale.is_empty());
+        }
+    }
+}
+
 /// Held by another program: nothing goes over a file that wasn't read, and what it had is there after.
 #[test]
 fn held_files_are_never_written_over() {
