@@ -465,3 +465,21 @@ fn any_time_the_settings_hold_is_taken() {
         assert_eq!(p.d.lines()[0].stays, stays);
     }
 }
+
+/// Today it would come back in the history as one that wasn't traded.
+#[test]
+fn one_opened_again_and_traded_leaves_the_history() {
+    for g in BOTH {
+        let mut p = play(g);
+        let id = p.whisper("Kaltenhalt");
+        p.d.dismiss(&id, &mut p.h);
+        assert!(p.in_history(&id));
+        p.wait(1000);
+        p.d.reopen(&id, &mut p.h);
+        p.reply(&id, Reply::Step(Step::Invite));
+        p.line(": Kaltenhalt has joined the area.");
+        p.line(": Trade accepted.");
+        assert_eq!((p.h.sold.len(), p.h.saved.last()), (1, Some(&("delete", id.clone()))));
+        assert!(p.d.history.get(&id).is_none());
+    }
+}

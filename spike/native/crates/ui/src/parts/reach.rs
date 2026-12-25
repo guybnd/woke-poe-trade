@@ -1,21 +1,22 @@
 //! What the keyboard reaches: Tab goes to it, Enter or Space clicks it, and
 //! the arrows move what is held on a track.
 use super::On;
-use gpui::{App, Div, ElementId, FocusHandle, KeyDownEvent, Stateful, Window, prelude::*};
+use gpui::{App, Div, ElementId, FocusHandle, KeyDownEvent, SharedString, Stateful, Window, prelude::*};
 use super::look::*;
 
-pub trait ByKey { fn reach(self) -> Self; fn grip(self, at: &FocusHandle, step: On<f64>) -> Self; }
+pub trait ByKey { fn reach(self) -> Self; /** The same for what is only seen with the mouse in its group, or with the keyboard on it. */ fn reach_in(self, group: SharedString) -> Self; fn grip(self, at: &FocusHandle, step: On<f64>) -> Self; }
 impl ByKey for Stateful<Div> {
     /// Tab stops here; gpui clicks what has the keyboard on Enter and Space.
     fn reach(self) -> Self { self.tab_index(0).focus_visible(|s| s.shadow(ring(ACCENT))) }
+    fn reach_in(self, group: SharedString) -> Self { self.tab_index(0).opacity(0.).group_hover(group, |s| s.opacity(1.)).focus_visible(|s| s.opacity(1.).shadow(ring(ACCENT))) }
     /// The arrow keys move it: +1 for right and up, -1 for left and down.
     fn grip(self, at: &FocusHandle, step: On<f64>) -> Self {
         self.track_focus(at).focus_visible(|s| s.shadow(ring(FG))).on_key_down(move |e, w, cx| if let Some(d) = arrow(e) { cx.stop_propagation(); step(d, w, cx) })
     }
 }
 /// Inside the edge: a shadow outside fills all of what is see-through. A thumb
-/// is gold itself, so what the arrows move gets a white one.
-fn ring(ink: gpui::Rgba) -> Vec<gpui::BoxShadow> { vec![shadow(0., 0., 0., 1., ink, true)] }
+/// is gold itself, so what the arrows move gets a white one. Two wide: a border lies over the first.
+fn ring(ink: gpui::Rgba) -> Vec<gpui::BoxShadow> { vec![shadow(0., 0., 0., 2., ink, true)] }
 /// The keyboard's hold on one thumb. A press on it takes it by hand, since it
 /// stops the event before gpui would.
 pub fn hold(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> FocusHandle {

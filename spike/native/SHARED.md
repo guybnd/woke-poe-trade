@@ -191,6 +191,10 @@ again. You never give it a place. pathofexile.com is shown with the player's log
   `site::led_by(KIND, &handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
   of the state, `tell` makes what the feature does with an answer or the page's end. The
   window draws `site::of(KIND, cx)`.
+- Next to a list, in a window that gets wider for it: `Body::beside` gives a `Beside` with
+  the bar and the pane. The list keeps its width, the player's size for the page is kept
+  apart (`wokeSizes.browser`, as today), and the window is moved when there's no room.
+  `bar_as` is a bar with a title of your own.
 - `run` and `read` run scripts, seen or not. On pathofexile.com only those in
   `woke_pages::signed::SCRIPTS` run: a new one is added there, and reviewed.
 - The page is a real browser over what we draw. Menus, tooltips, the window's notes and
@@ -222,6 +226,12 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
   a click while you play (`Look::game_click`) as `"game-click"`, a part of the card under
   the name you gave it.
 
+- An item's name in a card gets its tooltip and menu as in a window:
+  `names(d, named, ink.popups(), more)`. The menu works while the game has the keyboard, and
+  goes with its card. What a line did is said by the icon.
+- `w.note(id, text, undo)` says something by the icon, with Undo when `undo` names what
+  `act` gets for it.
+
 ### Prices, and rows in the Ctrl + Space search
 
 - Every price of the league is one list, `woke_net::prices::list::List`, from
@@ -237,6 +247,9 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 - A feature with answers for the search implements `woke_search_rows::Offers`
   (`crates/search-rows`): plain cards, no window code. The line that hands it in
   (`searches` in `features.rs`) comes with the search itself (1171).
+- What the player saved (a search, a regex, a build) goes in "Your saved items" with the
+  other tools' and is ranked with them: implement `woke_search_rows::saved::Keeps`, not
+  `Offers`. The Trade searches one is `woke_searches::search_box::InSearch(handle)`.
 
 ## 4. Controls (crates/ui)
 

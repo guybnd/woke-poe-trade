@@ -13,27 +13,34 @@ use std::time::Duration;
 use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIcon, LabIcon, TimerIcon}, lab::LabWindow, timer::TimerWindow}};
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
+use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
+use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
-///
-/// Trades (woke_trades) and Trade searches (woke_searches) join with their windows:
-/// as long as today's pages do the same work, each line would be heard twice.
 fn all(to: &Features) {
     to.add(Levelling::default);
     to.add(Labs::default);
+    // Outlives the feature: one made anew after a fault doesn't announce the same offers.
+    let around = Around::new(woke_base::time::now_ms());
+    to.add(move || Trades::new(around.clone()));
+    to.add(Searches::new);
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Levelling>() { to.add(move |at, w, cx| TimerWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<Trades>() { to.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| SearchesWindow::new(at, h.clone(), w, cx)) }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 1] = [GUIDE];
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature
-/// wants it, with the window shut too. `if let Some(h) = of.get::<Searches>() { woke_window::site::led_by(KIND, &h, wish, tell, cx) }`.
-pub fn sites(_of: &Features, _cx: &mut gpui::App) {}
+/// wants it, with the window shut too.
+pub fn sites(of: &Features, cx: &mut gpui::App) {
+    if let Some(h) = of.get::<Searches>() { woke_searches::ui::led(&h, cx) }
+}
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
 pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     if let Some(h) = of.get::<Levelling>() {
@@ -41,6 +48,8 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
         to.add(&h, |h, _| Some(Box::new(TimerIcon::new(h))), cx);
     }
     if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx) }
+    if let Some(h) = of.get::<Trades>() { to.add(&h, |h, _| Some(Box::new(TradesIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Searches>() { to.add(&h, |h, _| Some(Box::new(LiveIcon::new(h))), cx) }
 }
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
