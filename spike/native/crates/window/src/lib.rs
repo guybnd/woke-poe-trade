@@ -92,6 +92,8 @@ pub struct At {
 pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     /// Its wmType.
     const KIND: &'static str;
+    /// Its title bar has the gear, to its page in Settings. Not for one that had none (`readonly` in its Widget).
+    const SETTINGS: bool = true;
     fn spec(poe2: bool) -> Spec;
     /// What its entry in the settings starts with, its keys, `anchor` and `wmTitle` too
     /// (its `widget.ts`): an object. An entry that lacks some of it is given that. A tool has one
@@ -118,6 +120,7 @@ pub fn follow<F: Feature, B: 'static>(handle: &Handle<F>, cx: &mut Context<B>) {
 
 /// A body, whichever it is.
 trait Held {
+    fn has_settings(&self) -> bool;
     fn view(&self) -> AnyView;
     fn focus(&self, cx: &App) -> FocusHandle;
     fn head(&self, w: &mut Window, cx: &mut App) -> Head;
@@ -129,6 +132,7 @@ trait Held {
     fn heard(&self, cx: &mut Context<Frame>) -> [Subscription; 2];
 }
 impl<B: Body> Held for Entity<B> {
+    fn has_settings(&self) -> bool { B::SETTINGS }
     fn view(&self) -> AnyView { self.clone().into() }
     fn focus(&self, cx: &App) -> FocusHandle { self.focus_handle(cx) }
     fn head(&self, w: &mut Window, cx: &mut App) -> Head { self.update(cx, |b, cx| b.head(w, cx)) }
