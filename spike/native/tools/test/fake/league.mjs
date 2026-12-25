@@ -53,7 +53,7 @@ export default ({ game, how, say, where }) => {
     if (over && !up) {
       a[`tool-${json(CONFIG).widgets.find(x => x.wmType === 'settings').wmId}`] = [1200, 10, 40, 40]
       if (open) {
-        Object.assign(a, { settings: [0, 0, 800, 600], list: [0, 50, 200, 500], main: [200, 50, 600, 500] })
+        Object.assign(a, { settings: [0, 0, 800, 600], close: [770, 5, 25, 25], list: [0, 50, 200, 500], main: [200, 50, 600, 500] })
         w['Game & league'] = [10, 100, 100, 20]
         if (page) {
           w['page Game & league'] = [210, 60, 200, 20]
