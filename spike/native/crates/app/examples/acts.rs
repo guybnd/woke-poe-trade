@@ -18,7 +18,7 @@ mod shot;
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
@@ -48,6 +48,9 @@ static ITEM: Mutex<String> = Mutex::new(String::new());
 const HANG: u32 = WM_APP + 1;
 /// How long the stand-in takes to copy it, in ms.
 static LAG: AtomicU64 = AtomicU64::new(0);
+/// How long after the C it looks which keys are down, in ms, as a game may that does so once a picture. Below 0: it goes
+/// by what was down as the C was sent.
+static LOOKS: AtomicI64 = AtomicI64::new(-1);
 /// It reads one message in so many ms, as a game does that looks once a picture. And how long it takes over no longer being in front.
 static READS: AtomicU64 = AtomicU64::new(0);
 static LEAVES: AtomicU64 = AtomicU64::new(0);
@@ -122,7 +125,20 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             }
             let again = lp.0 & (1 << 30) != 0;
             got(format!("{}{}", if again { "again " } else { "+" }, name(vk)));
-            if unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0 && !again {
+            let looks = LOOKS.load(Ordering::Relaxed);
+            if game && looks >= 0 {
+                let down = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } < 0;
+                if vk == b'C' as u16 {
+                    let to = h.0 as isize;
+                    std::thread::spawn(move || {
+                        wait(looks as u64);
+                        let (ctrl, alt) = (down(VK_CONTROL), down(VK_MENU));
+                        GOT.lock().unwrap().push(format!("looked: Ctrl {}, Alt {}", if ctrl { "down" } else { "up" }, if alt { "down" } else { "up" }));
+                        let item = ITEM.lock().unwrap().clone();
+                        if ctrl && !alt && !item.is_empty() { put_text(HWND(to as *mut _), &item) }
+                    });
+                } else if ![VK_CONTROL, VK_MENU, VK_SHIFT].iter().any(|k| k.0 == vk) && down(VK_CONTROL) { got(format!("{} with Ctrl", name(vk))) }
+            } else if unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0 && !again {
                 if vk == b'V' as u16 { got(format!("paste[{}]", text(h))) }
                 if vk == b'C' as u16 { let item = ITEM.lock().unwrap().clone(); if game && !item.is_empty() {
                     let (lag, to) = (LAG.load(Ordering::Relaxed), h.0 as isize);
@@ -143,7 +159,7 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         // As a game does that turns or walks with it: it hears the end wherever the mouse is by then.
         WM_RBUTTONDOWN if game => { let _ = unsafe { SetCapture(h) }; got("+right".into()) }
         WM_RBUTTONUP if game => { got("-right".into()); let _ = unsafe { ReleaseCapture() }; }
-        WM_LBUTTONDOWN => got("press".into()),
+        WM_LBUTTONDOWN => got(if game && LOOKS.load(Ordering::Relaxed) >= 0 && unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0 { "press with Ctrl".into() } else { "press".into() }),
         WM_LBUTTONUP => got("let go".into()),
         _ => return unsafe { DefWindowProcW(h, m, wp, lp) },
     }
@@ -788,6 +804,182 @@ fn items(t: &mut Try, files: &[std::path::PathBuf]) {
     wait(900);
     let (now, s) = (text(t.game), said());
     t.say("no item under the mouse: the clipboard is as it was", now == "MINE" && s.iter().any(|l| l.contains("no item text")), format!("{now:?}, {s:?}"));
+}
+
+/// The game looks at the keys only a while after the C was sent, and copies nothing with Alt down or Ctrl up.
+fn items_late(t: &mut Try, other: HWND, files: &[std::path::PathBuf]) {
+    let item = std::fs::read_to_string(&files[0]).unwrap();
+    let (f, q) = (letter('F'), letter('Q'));
+    let up = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } >= 0;
+    // Wine lets go of what is held as a window changes, and tells the game nothing of it: then the game's word counts.
+    let held_by_game = |k: VIRTUAL_KEY| std::env::var_os("WOKE_WINE").is_some() && DOWN.lock().unwrap().contains(&k.0);
+    let tap = |k: VIRTUAL_KEY| { keys(&[(k, true)]); wait(15); keys(&[(k, false)]) };
+    t.tell("restore on");
+    // Then nobody is told of the item.
+    const AWAY: &str = "wasn't in front all along";
+    // `ends`: what the app may say of left Alt at the end; any, where that is a matter of a moment.
+    let round = |t: &mut Try, late: i64, what: &str, main: VIRTUAL_KEY, with_item: bool, ends: &[&str], play: &dyn Fn(&mut Try) -> Result<(), String>| {
+        t.fresh();
+        LOOKS.store(late, Ordering::Relaxed);
+        *ITEM.lock().unwrap() = if with_item { item.clone() } else { String::new() };
+        put_text(t.game, "MINE");
+        wait(60);
+        got();
+        said();
+        let played = play(t);
+        let (from, mut s) = (Instant::now(), said());
+        while from.elapsed() < Duration::from_millis(900) && !s.iter().any(|l| l.contains("item key ")) { wait(10); s.extend(said()) }
+        wait(250);
+        for k in [main, VK_MENU, VK_SHIFT, VK_CONTROL] { if !up(k) || held_by_game(k) { keys(&[(k, false)]) } }
+        wait(60);
+        s.extend(said());
+        let g = got();
+        let (copies, looked): (usize, Vec<&String>) = (g.iter().filter(|k| *k == "+C").count(), g.iter().filter(|k| k.starts_with("looked")).collect());
+        let plain = g.iter().filter(|k| **k == format!("+{}", name(main.0)) || **k == format!("again {}", name(main.0))).count();
+        let told: Vec<&String> = s.iter().filter(|l| l.contains("item key ")).collect();
+        let end = told.len() == 1 && (ends.is_empty() || ends.iter().any(|e| told[0].contains(e)));
+        let failed = s.iter().any(|l| l.starts_with("no item text for "));
+        // What the item opened.
+        for _ in 0..3 { if t.playing() { break } combo(&[VK_ESCAPE]); back_in(t, 800); wait(150); }
+        let (free, clip, g2) = (t.free(&BTreeSet::from([VK_CONTROL.0, VK_MENU.0, VK_SHIFT.0, VK_ESCAPE.0, main.0])), text(t.game), got());
+        let right = played.is_ok() && copies == 1 && looked.iter().all(|l| *l == "looked: Ctrl down, Alt up") && looked.len() == 1 && plain == 0 && end && (failed != with_item || ends == [AWAY]) && free.is_ok() && clip == "MINE";
+        t.say(&format!("{what}, and the game looks at the keys {late} ms after the C: it copies once, no plain key, none stuck, the clipboard put back"), right,
+            format!("{played:?}, {copies} copies, {looked:?}, plain {}: {plain}, no item: {failed}, {told:?}, {free:?}, clipboard {:?}, game {g:?} then {g2:?}, in front {}", name(main.0), clip.chars().take(12).collect::<String>(), who()));
+    };
+    const AGAIN: &str = "let go and pressed again";
+    const GO: &[&str] = &["left Alt wasn't let go", "the player let go too", "pressed again:", "it opens the overlay", AGAIN];
+    for late in [0i64, 16, 50, 120] {
+        round(t, late, "Alt held and F, with an item", f, true, &["it opens the overlay"], &|_| { keys(&[(VK_MENU, true)]); wait(60); tap(f); wait(500); Ok(()) });
+        round(t, late, "Alt held and F, with no item", f, false, &[AGAIN], &|_| {
+            keys(&[(VK_MENU, true)]);
+            wait(60);
+            tap(f);
+            wait(850);
+            if up(VK_MENU) && !held_by_game(VK_MENU) { return Err("Alt isn't down again".into()) }
+            Ok(())
+        });
+        round(t, late, "Alt let go together with F", f, true, &[], &|_| { keys(&[(VK_MENU, true)]); wait(60); keys(&[(f, true), (f, false), (VK_MENU, false)]); Ok(()) });
+        round(t, late, "Alt let go during the copy", f, true, GO, &|_| { keys(&[(VK_MENU, true)]); wait(60); keys(&[(f, true), (f, false)]); wait(late as u64 / 2); keys(&[(VK_MENU, false)]); Ok(()) });
+        round(t, late, "Alt let go right as the copy ends", f, false, &["the player let go too", AGAIN], &|_| { keys(&[(VK_MENU, true)]); wait(60); tap(f); wait(485); keys(&[(VK_MENU, false)]); Ok(()) });
+        round(t, late, "Alt held and F held, so that it repeats", f, false, &[AGAIN], &|_| {
+            keys(&[(VK_MENU, true)]);
+            wait(60);
+            keys(&[(f, true)]);
+            wait(250);
+            for _ in 0..20 { keys(&[(f, true)]); wait(33) }
+            Ok(())
+        });
+        round(t, late, "Alt held and F twice, 100 ms apart", f, false, &[AGAIN], &|_| { keys(&[(VK_MENU, true)]); wait(60); tap(f); wait(85); tap(f); wait(700); Ok(()) });
+        round(t, late, "Alt held, F, and Q 100 ms later", q, false, &["Alt + F, Alt + Q"], &|_| { keys(&[(VK_MENU, true)]); wait(60); tap(f); wait(85); tap(q); wait(700); Ok(()) });
+        round(t, late, "Alt held and Q, whose check leaves the game the keyboard", q, true, &[AGAIN], &|t| {
+            keys(&[(VK_MENU, true)]);
+            wait(60);
+            tap(q);
+            wait(500);
+            if !t.playing() { return Err("the game lost the keyboard".into()) }
+            if up(VK_MENU) && !held_by_game(VK_MENU) { return Err("Alt isn't down again".into()) }
+            if !overlay_shows(t.pid) { return Err("the check doesn't show".into()) }
+            keys(&[(VK_MENU, false)]);
+            Ok(())
+        });
+        for (what, held) in [("Ctrl and Alt held and W", [VK_CONTROL, VK_MENU]), ("Alt and Shift held and J", [VK_SHIFT, VK_MENU])] {
+            let k = letter(if held[0] == VK_CONTROL { 'W' } else { 'J' });
+            round(t, late, what, k, false, &[AGAIN], &|_| { keys(&[(held[0], true), (held[1], true)]); wait(60); tap(k); wait(700); Ok(()) });
+        }
+        round(t, late, "Ctrl held and D", letter('D'), true, &["wasn't let go"], &|_| { keys(&[(VK_CONTROL, true)]); wait(60); tap(letter('D')); wait(500); Ok(()) });
+        round(t, late, "a tap of 40 ms on Alt + F", f, true, &[], &|_| { combo(&[VK_MENU, f]); Ok(()) });
+        // To another program meanwhile, with Alt held all along.
+        OTHER.lock().unwrap().clear();
+        round(t, late, "Alt held and F, and to another program meanwhile", f, false, &[AWAY], &|t| {
+            keys(&[(VK_MENU, true)]);
+            wait(60);
+            tap(f);
+            wait(late as u64 + 40);
+            to_front(other);
+            wait(700);
+            let was = up(VK_MENU);
+            keys(&[(VK_MENU, false)]);
+            wait(100);
+            let o = std::mem::take(&mut *OTHER.lock().unwrap());
+            to_front(t.game);
+            wait(300);
+            if !was || o.iter().any(|k| k.starts_with(['+', 'a', 'p'])) { return Err(format!("the other program got {o:?}, Alt up there: {was}")) }
+            Ok(())
+        });
+    }
+    // One item after the other with Alt held all along: the check of the first is shut by then.
+    for (what, k) in [("Alt + F", f), ("Alt + Q", q)] {
+        t.fresh();
+        LOOKS.store(16, Ordering::Relaxed);
+        *ITEM.lock().unwrap() = item.clone();
+        got();
+        said();
+        keys(&[(VK_MENU, true)]);
+        wait(60);
+        tap(k);
+        wait(700);
+        let opened = t.ours();
+        if opened { combo(&[VK_ESCAPE]); back_in(t, 1500); wait(400); }
+        // Wine may have let go of it as the first check came on screen: seen the first time after a start.
+        if up(VK_MENU) && held_by_game(VK_MENU) { keys(&[(VK_MENU, true)]) }
+        tap(k);
+        wait(700);
+        keys(&[(VK_MENU, false)]);
+        wait(60);
+        for _ in 0..3 { if t.playing() { break } combo(&[VK_ESCAPE]); back_in(t, 800); wait(150); }
+        let (g, n) = (got(), name(k.0));
+        // The check that left the game the keyboard goes as the mouse does.
+        go((300, 300));
+        go((900, 700));
+        let right = g.iter().filter(|k| *k == "+C").count() == 2 && g.iter().filter(|k| k.starts_with("looked")).all(|k| k == "looked: Ctrl down, Alt up") && !has(&g, &format!("+{n}"));
+        t.say(&format!("{what} twice with Alt held all along, the second after the first was seen: both copy, no plain key"), right, format!("the overlay opened: {opened}, game {g:?}"));
+    }
+    // A click right after the key, with Ctrl down for the copy.
+    t.fresh();
+    LOOKS.store(120, Ordering::Relaxed);
+    ITEM.lock().unwrap().clear();
+    got();
+    keys(&[(VK_MENU, true)]);
+    wait(60);
+    tap(f);
+    mouse(MOUSEEVENTF_LEFTDOWN, 0, 0, 0);
+    mouse(MOUSEEVENTF_LEFTUP, 0, 0, 0);
+    wait(700);
+    keys(&[(VK_MENU, false)]);
+    wait(60);
+    let g = got();
+    t.say("a click right after Alt + F is a plain click", has(&g, "press") && !has(&g, "press with Ctrl"), format!("{g:?}"));
+    // A key of the player's while Ctrl is down for the copy.
+    t.fresh();
+    LOOKS.store(60, Ordering::Relaxed);
+    ITEM.lock().unwrap().clear();
+    keys(&[(VK_MENU, true)]);
+    wait(60);
+    got();
+    tap(f);
+    tap(letter('G'));
+    wait(800);
+    keys(&[(VK_MENU, false)]);
+    wait(100);
+    let g = got();
+    t.say("another key right after Alt + F reaches the game without our Ctrl", has(&g, "+G") && !g.iter().any(|k| k.ends_with("with Ctrl")), format!("{g:?}"));
+    t.stuck("that key");
+    // Seen through with Alt it's back at the F, and our own Alt after the copy doesn't hide it once more.
+    t.tell("areas on");
+    t.fresh();
+    LOOKS.store(50, Ordering::Relaxed);
+    wait(300);
+    keys(&[(VK_MENU, true)]);
+    wait(60);
+    tap(f);
+    let (from, mut away) = (Instant::now(), 0);
+    while from.elapsed() < Duration::from_millis(1100) { away += !overlay_shows(t.pid) as usize; wait(10) }
+    keys(&[(VK_MENU, false)]);
+    wait(300);
+    t.say("the overlay stays on screen all through Alt + F", away == 0 && overlay_shows(t.pid), format!("away {away} times"));
+    t.tell("areas off");
+    t.stuck("Alt + F with the dock's places on");
+    LOOKS.store(-1, Ordering::Relaxed);
 }
 
 const RESCUE: [VIRTUAL_KEY; 4] = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_SPACE];
@@ -1932,7 +2124,15 @@ fn profile(poe2: bool, files: bool) -> std::path::PathBuf {
     at["gameConfig"] = config.to_str().unwrap().into();
     // Its icon is over the game all along, and "nothing of ours shows" couldn't be told.
     if !c["woke"].is_object() { c["woke"] = serde_json::json!({}) }
-    c["woke"]["dock"] = serde_json::json!({ "x": 50, "y": 92, "centred": true, "vertical": false, "peeks": true, "noPeek": [], "hidden": ["net-worth"], "dismissed": {} });
+    c["woke"]["dock"] = serde_json::json!({ "x": 50, "y": 92, "centred": true, "vertical": false, "peeks": true, "noPeek": [], "hidden": ["net-worth", "loot-filter"], "dismissed": {} });
+    // Item keys of each kind beside Alt + F: a check that leaves the game the keyboard, and two with one more key held.
+    for w in c["widgets"].as_array_mut().unwrap() {
+        match w["wmType"].as_str() {
+            Some("price-check") => (w["hotkey"], w["hotkeyHold"]) = ("Q".into(), "Alt".into()),
+            Some("item-check") => (w["wikiKey"], w["poedbKey"]) = ("Ctrl + Alt + W".into(), "Alt + Shift + J".into()),
+            _ => {}
+        }
+    }
     std::fs::write(dir.join("apt-data/config.json"), c.to_string()).unwrap();
     dir
 }
@@ -2109,7 +2309,7 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 23] = [
+const PARTS: [(&str, Part); 24] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -2117,6 +2317,7 @@ const PARTS: [(&str, Part); 23] = [
     ("game-typing", |t, other, _| typing(t, other)),
     ("game-lines", |t, other, _| lines_close_together(t, other)),
     ("item-keys", |t, _, files| items(t, files)),
+    ("item-keys-late", |t, other, files| items_late(t, other, files)),
     ("refused-front", |t, other, files| { refused(t, other); refused_check(t, other, &files[0]) }),
     ("refused-by-windows", |t, other, files| refused_by_windows(t, other, &files[0])),
     ("hung-open", |t, _, _| hung_open(t)),

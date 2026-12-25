@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 use woke_net::Client;
-use woke_net::trade::allowance::{Card, Kind, Level, Sync, Tool, Traffic, TypeRow, period_label, short_wait, wait_label, level_of, meter_line};
+use woke_net::trade::allowance::{Card, Span, Kind, Level, Sync, Tool, Traffic, TypeRow, period_label, short_wait, wait_label, level_of, meter_line};
 use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{bar_button, tip};
@@ -245,6 +245,14 @@ fn leave_out_button<T: Metered>(id: String, words: String, key: &str, name: &str
         .tooltip(tip(format!("Leave {name} out of the stash sync from its next read. Undo in Settings.")))
 }
 
+/// "55 of 60 left · 5 min": of each of the site's rules that was used and lasts a minute or more. The
+/// shorter ones are over before you've read them. `shown`: the one the card's head tells of already.
+fn still_left(rules: &[(usize, f64, f64)], shown: Option<&Span>) -> Vec<String> {
+    let num = woke_net::client::number_text;
+    rules.iter().filter(|(used, max, sec)| *used > 0 && *sec >= 60. && shown.is_none_or(|w| w.max != *max))
+        .map(|(used, max, sec)| format!("{} of {} left \u{b7} {}", num((max - *used as f64).max(0.)), num(*max), period_label(*sec))).collect()
+}
+
 /// Which window is fullest, and what used it. `sync`: the stash sync, while it is on.
 fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, poe2: bool, cx: &mut Context<T>) -> Div {
     let (tone, period) = (tone(card.level), period_label(card.window.period));
@@ -283,8 +291,15 @@ fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, p
         if paused <= 0. { return row.child(pause("pause-sync", "Pause sync 1 h", 60, cx)) }
         row.child(div().text_color(DIM).child(format!("Stash sync paused for {}", wait_label(paused)))).child(pause("resume-sync", "Resume", 0, cx))
     });
+    let left: Vec<_> = client.map(Client::rules).into_iter().flatten().filter_map(|(label, rules, waiting)| {
+        let says = still_left(&rules, (label == card.kind.label()).then_some(&card.window));
+        if says.is_empty() && waiting == 0 { return None }
+        Some(div().flex().gap(px(6.)).text_size(XS).child(div().w(px(69.)).flex_none().text_color(if waiting > 0 { WARN } else { DIM }).child(label))
+            .child(div().placed(SharedString::from(format!("allowance-left {label}"))).flex().flex_col().flex_1().min_w_0().children(says))
+            .when(waiting > 0, |d| d.child(div().flex_none().text_color(WARN).relative().children(woke_ui::places::word(|| format!("{waiting} waiting"))).child(format!("{waiting} waiting")))))
+    }).collect();
     div().min_w(px(219.)).max_w(px(320.)).w(px(300.)).px(px(10.)).py(px(8.)).flex().flex_col().gap(px(4.)).num(SM).text_color(FG)
-        .bg(TIP_BG).border_1().border_color(FRAME).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+        .bg(Rgba { a: 1., ..TIP_BG }).border_1().border_color(FRAME).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
         .child(div().flex().items_center().gap(px(6.)).pb(px(4.)).mb(px(2.)).border_b_1().border_color(LINE).child(ring(share, tone))
             .child(div().label(SM).child(card.kind.label())).child(div().bold().relative().children(woke_ui::places::word(|| format!("used {}/{}", num(card.window.hits), num(card.window.max)))).text_color(if card.level == Level::Ok { FG } else { tone }).child(format!("{}/{}", num(card.window.hits), num(card.window.max))))
             .child(div().text_color(DIM).child(format!("in {period}"))).child(div().flex_1())
@@ -299,9 +314,7 @@ fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, p
         .when(!types.is_empty(), |d| d.child(sub(format!("{} by item type", card.kind.label()))).children(types))
         .when(card.blocked_for > 0., |d| d.child(div().mt(px(2.)).flex().child(chip(DOWN, '\u{f023}', format!("locked {}", short_wait(card.blocked_for))).placed("allowance-locked").tooltip(tip(format!("Locked by the trade site for {}.", wait_label(card.blocked_for)))))))
         .children(tips).children(acts)
-        .child(sub("Trade site rules".into()))
-        .children(client.map(Client::rules).into_iter().flatten().map(|(label, rules, waiting)| div().flex().gap(px(6.)).text_size(XS).child(div().w(px(69.)).flex_none().text_color(if waiting > 0 { WARN } else { DIM }).child(label))
-            .child(rules.iter().map(|(used, max, sec)| format!("{used}/{} in {}s", num(*max), num(*sec))).collect::<Vec<_>>().join(" \u{b7} ")).when(waiting > 0, |d| d.child(div().ml_auto().flex_none().text_color(WARN).relative().children(woke_ui::places::word(|| format!("{waiting} waiting"))).child(format!("{waiting} waiting"))))))
+        .when(!left.is_empty(), |d| d.child(sub("Still left".into())).children(left))
 }
 
 /// Under the price check's "Retry after" error: which limit ran out and which
@@ -320,3 +333,16 @@ pub fn why<T: Metered>(meter: &Meter, client: Option<&Client>, cx: &mut Context<
 impl Meter { pub fn traffic(&self, client: &Client) -> Traffic { self.now(Some(client)) } }
 pub fn leave_out<T: Metered>(this: &mut T, key: &str, cx: &mut Context<T>) { exclude(this, key, cx) }
 pub fn ask_app<T: Metered>(this: &mut T, op: &'static str, args: Value, cx: &mut Context<T>) { refresh(this, Duration::ZERO, Some((op, args)), cx) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn what_is_left_is_told_in_minutes() {
+        // As the site gave them, with the seconds of grace the app adds.
+        let rules = [(0, 3., 7.), (1, 15., 14.), (0, 15., 62.), (5, 60., 302.), (39, 600., 10802.)];
+        assert_eq!(still_left(&rules, None), ["55 of 60 left \u{b7} 5 min", "561 of 600 left \u{b7} 3 h"]);
+        assert_eq!(still_left(&[(9, 6., 302.)], None), ["0 of 6 left \u{b7} 5 min"]);
+        assert!(still_left(&[(0, 1., 5.)], None).is_empty(), "nothing used, nothing said");
+    }
+}

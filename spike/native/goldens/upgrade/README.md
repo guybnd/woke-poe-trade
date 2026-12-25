@@ -18,7 +18,8 @@ Make them again after a change to `Config.ts` or a new release, from `renderer/`
 `node node_modules/vitest/vitest.mjs run --config ../spike/native/goldens/upgrade/upgrade.config.mts`
 
 They also write `crates/settings/data/start-poe{1,2}.json`: a new window of each tool, as
-the page makes it.
+the page makes it. The Expedition Solver's own keys here (Watch on Alt + J, the next Remnant
+on Alt + X) are put over it in `crates/settings/src/upgrade.rs`.
 
 Where native means to differ, the tests count each kind and fail on anything else: a file
 without the price check or item info gets it back and keeps everything else, new windows

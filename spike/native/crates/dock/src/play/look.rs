@@ -32,6 +32,12 @@ impl Choice {
 #[serde(default)]
 pub struct Steady { pub text: String, pub sub: Option<String>, pub menu: Vec<Choice> }
 
+/// The window of a tool. One that was never opened has no entry in the settings yet, and so no number: opening it makes the entry.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Window { Own(i64), New(&'static str) }
+/// The page gives a number.
+fn own<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Window>, D::Error> { Ok(Option::<i64>::deserialize(d)?.map(Window::Own)) }
+
 #[derive(Clone, PartialEq, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Look {
@@ -46,7 +52,8 @@ pub struct Look {
     /// Its card goes inside this one's while that's in the row.
     pub into: Option<String>,
     /// The window a click opens.
-    pub wm_id: Option<i64>,
+    #[serde(deserialize_with = "own")]
+    pub wm_id: Option<Window>,
     /// A click while you play is the tool's own.
     pub game_click: bool,
     /// The page leaves the usual one out.

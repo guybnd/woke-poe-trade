@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+futures = "0.3"
 woke-base = { path = "../base" }
 woke-choices = { path = "../choices" }
 woke-dock = { path = "../dock" }

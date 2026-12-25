@@ -69,6 +69,12 @@ pub fn main() {
                 p.r.shot(&format!("page-{}", page.id));
             }
         }
+        // A part with columns to type in, unfolded.
+        if !poe2 {
+            p.go(json!({ "page": "mechanics", "find": "Betrayal rewards" }));
+            p.r.later(Duration::from_millis(300));
+            p.r.shot("betrayal");
+        }
         work(&mut p, poe2);
         println!("{}: done; not answered here: {:?}", p.r.tag, { let mut u = p.app.unknown.lock().unwrap().clone(); u.sort(); u.dedup(); u });
         std::mem::forget(p);
@@ -324,7 +330,8 @@ fn work(p: &mut Play, poe2: bool) {
 
     // A report: kept while other pages are looked at, seen first as it will be, then opened, and nothing before that.
     let opened = |p: &Play| p.app.asked.lock().unwrap().iter().filter(|a| a.0 == "issue-report" && a.1["open"] == true).map(|a| a.1.clone()).collect::<Vec<_>>();
-    p.go(json!({ "page": "install" }));
+    p.go(json!({ "page": "install", "find": "Report an issue" }));
+    p.r.settle();
     p.r.click("Report an issue…");
     p.r.click("report-send");
     p.r.click("report-title");

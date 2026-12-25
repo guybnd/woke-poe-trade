@@ -20,17 +20,21 @@ use woke_net::table::tip::{TipItem, tip_item};
 use woke_ui::theme::*;
 
 /// How a tooltip is laid out, and what of it is marked.
+#[derive(Clone)]
 pub(crate) struct Place {
     pub max: f32,
     margin: f32,
     /// Drawn in place, where the pointer reaches its words.
-    here: bool,
+    pub here: bool,
+    /// Its numbers are what it can roll, not what it did.
+    pub ranges: bool,
     poe2: bool,
     lit: Option<String>,
     faint: Vec<String>,
 }
-impl Default for Place { fn default() -> Place { Place { max: MAX, margin: MARGIN, here: false, poe2: false, lit: None, faint: vec![] } } }
+impl Default for Place { fn default() -> Place { Place { max: MAX, margin: MARGIN, here: false, ranges: false, poe2: false, lit: None, faint: vec![] } } }
 impl Place {
+    pub fn of_ranges(self, ranges: bool) -> Place { Place { ranges, ..self } }
     pub fn margin(&self) -> f32 { self.margin }
     /// What the lines of its mods have.
     pub fn middle(&self) -> f32 { self.max - 2. - 12. - 2. * self.margin }
@@ -41,27 +45,28 @@ impl Place {
 
 /// A skill a line of an item grants, triggers or supports with.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Granted { /** As the line says it. */ pub name: String, /** Its gem or skill in the data. */ pub of: String, /** The least and most level it comes at. */ pub level: Option<(u32, u32)>, pub poe2: bool }
+pub struct Granted { /** As the line says it. */ pub name: String, /** Its gem or skill in the data. */ pub of: String, /** The least and most level it comes at. */ pub level: Option<(u32, u32)>, /** It isn't cast. */ pub triggered: bool, pub poe2: bool }
 impl Granted {
     pub(crate) fn span(&self, color: Rgba) -> Span { Span { under: Some(Hsla::from(Rgba { a: 0.7, ..color })), skill: Some(Rc::new(self.clone())), ..span(self.name.as_str(), LINE_FACE, color) } }
 }
 /// The skill of a line, where there is something to say of it. Nothing until the gems' files are read.
 pub fn granted(line: &str, poe2: bool) -> Option<Granted> {
     let Gives { level, rest, supports } = gives(line)?;
+    let triggered = line.contains("rigger");
     let words: Vec<&str> = rest.split(' ').collect();
     // The longest that is a name: "Summon Raging Spirit on Kill".
     (1..=words.len()).rev().find_map(|n| {
         let name = words[..n].join(" ").trim_end_matches([',', '.']).to_string();
         let support = format!("{name} Support");
-        let of = supports.then_some(support).into_iter().chain([name.clone()]).find(|t| named::knows(t, poe2))?;
-        Some(Granted { name, of, level, poe2 })
+        let of = supports.then_some(support).into_iter().chain([name.clone()]).find(|t| named::knows(t, supports, poe2))?;
+        Some(Granted { name, of, level, triggered, poe2 })
     })
 }
 /// The whole tooltip of a skill an item gives: at the level it gives it, and what quality adds.
 pub fn skill_card(g: &Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     let view = if g.poe2 {
         let level = g.level.map(|l| json!([{ "name": "Level", "values": [[l.1.to_string(), 0]] }]));
-        cx.new_opt(gem::GemView::read(&json!({ "frameType": 4, "typeLine": g.of, "properties": level, "given": true }), window))?
+        cx.new_opt(gem::GemView::read(&json!({ "frameType": 4, "typeLine": g.of, "properties": level, "given": true, "triggered": g.triggered }), window))?
     } else { named::skill_by_name(g, window, cx)? };
     Some(wrap(view, g.poe2, cx))
 }
@@ -138,7 +143,7 @@ pub fn in_place(data: &GameData, of: &Here, wide: f32, window: &Window, cx: &mut
     item["exact"] = of.exact.into();
     if let Some(l) = of.level { item["level"] = l.into() }
     let tip = tip_item(&item).unwrap_or_else(|| TipItem { rarity: "UNIQUE", name: of.name.clone(), base: of.mods.base.clone(), ..TipItem::default() });
-    let place = Place { max: wide, margin: 10., here: true, poe2: data.is_poe2(), lit: of.lit.as_deref().map(plain_line), faint: of.faint.iter().map(|l| plain_line(l)).collect() };
+    let place = Place { max: wide, margin: 10., here: true, ranges: true, poe2: data.is_poe2(), lit: of.lit.as_deref().map(plain_line), faint: of.faint.iter().map(|l| plain_line(l)).collect() };
     let mut view = read(data, &item, tip, &place, window, cx);
     view.w = wide;
     Some(cx.new(|_| view).into())
@@ -153,7 +158,7 @@ pub fn base_in_place(data: &GameData, name: &str, wide: f32, window: &Window, cx
     let groups = name_facts::base_of(data, name);
     if groups.is_empty() { return None }
     let head = Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, &look, wide, window);
-    let mut view = ItemTip { w: wide.max(MIN.min(wide)), look, head, blocks: vec![], foot: None, strip: None, max: wide };
+    let mut view = ItemTip { w: wide.max(MIN.min(wide)), look, head, blocks: vec![], foot: None, strip: None, max: wide, live: true };
     let ink = |c: Rgba| if c == DIM { look.label } else if c == FG { look.value } else { c };
     for g in groups {
         let lines = g.into_iter().map(|l| {
@@ -223,6 +228,10 @@ mod tests {
         assert_eq!(granted("25% chance to Trigger Level 10 Summon Raging Spirit on Kill", false).unwrap().of, "Summon Raging Spirit");
         assert_eq!(granted("Trigger Decompose every 1.2 metres travelled", true).unwrap().of, "Decompose");
         assert_eq!(granted("Skills Socketed in your Boots are Supported by level 20 Trap", false).unwrap().of, "Trap Support");
-        assert!(granted("Grants 44 Life per Enemy Hit", false).is_none() && granted("Trigger Curtain Call when your Marks Activate", true).is_none());
+        // Skills that no gem has, and one whose name only a support has.
+        assert_eq!(granted("Triggers Level 20 Death Walk when Equipped", false).map(|g| (g.of, g.triggered)), Some(("Death Walk".into(), true)));
+        assert_eq!(granted("Grants Summon Harbinger of Time Skill", false).map(|g| (g.of, g.level)), Some(("Summon Harbinger of Time".into(), None)));
+        assert_eq!(granted("Trigger Curtain Call when your Marks Activate", true).unwrap().of, "Curtain Call");
+        assert!(granted("Grants 44 Life per Enemy Hit", false).is_none() && granted("Triggers Crater on Slam", true).is_none());
     }
 }

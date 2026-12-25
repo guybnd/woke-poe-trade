@@ -57,8 +57,8 @@ pub fn cell(n: f32) -> Div { div().flex().flex_none().items_center().justify_end
 /// poe.ninja's word for a thing gives its colour.
 pub fn ink(kind: &str) -> Rgba { if kind.starts_with("Unique") { UNIQUE } else if kind.contains("Gem") { GEM } else if kind == "DivinationCard" { DIVINATION } else { CURRENCY } }
 
-/// The gold button, for what Enter does.
-pub fn primary(id: &'static str) -> Stateful<Div> { button(id).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI) }
+/// The brighter button, for what Enter does. Its ground is the plate alone: one behind it stuck out under PoE 2's.
+pub fn primary(id: &'static str) -> Stateful<Div> { button(id).text_color(GOLD_HI) }
 
 /// The item a card or one of its lines is about: its tooltip, and its menu.
 pub fn about(d: Stateful<Div>, t: &Tip, popups: &Entity<Popups>) -> Stateful<Div> {
@@ -94,10 +94,12 @@ pub fn clicked(e: &ClickEvent, w: &Window) -> Point<Pixels> { e.position() * w.z
 pub fn lit(d: Stateful<Div>, on: bool) -> Stateful<Div> {
     if on { d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)) } else { d.hover(|s| s.bg(PANEL_2)) }
 }
-/// A line of a mod in its colour. `lit`: the one searched for.
-pub fn mod_line(text: &str, ink: Rgba, lit: bool) -> Div {
+/// How wide it is with all the room it wants.
+pub fn natural(e: impl IntoElement, w: &mut Window, cx: &mut gpui::App) -> f32 { f32::from(e.into_any_element().layout_as_root(gpui::AvailableSpace::min_size().map(|_| gpui::AvailableSpace::MaxContent), w, cx).width) }
+/// A line of a mod in its colour, its keywords explained on hover. `lit`: the one searched for.
+pub fn mod_line(id: impl Into<gpui::ElementId>, text: &str, ink: Rgba, lit: bool, poe2: bool) -> Div {
     let text = woke_net::related::unique::plain_line(text);
-    div().relative().body(MD).line_height(relative(1.35)).text_color(ink).when(lit, |d| d.bg(PANEL_2).pl(px(6.)).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT))).children(word(|| text.clone())).child(text.clone())
+    div().relative().body(MD).line_height(relative(1.35)).text_color(ink).when(lit, |d| d.bg(PANEL_2).pl(px(6.)).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT))).children(word(|| text.clone())).child(woke_panel::item_tip::explained(id, text, poe2))
 }
 
 /// One the game has something of exactly this name.

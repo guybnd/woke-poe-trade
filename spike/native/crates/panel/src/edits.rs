@@ -2,7 +2,7 @@
 //! row can do.
 use super::Panel;
 use super::chips::Folds;
-use super::menu::Menu;
+use super::menu::{Menu, Of};
 use gpui::{Context, Pixels, Point, SharedString};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -108,6 +108,8 @@ pub(crate) struct Fact {
     pub quality: Option<(f64, bool)>,
     /// Whether it's searched as a fractured mod only.
     pub fractured: Option<bool>,
+    /// A total whose mods can be opened, and whether they are.
+    pub unfolded: Option<bool>,
 }
 
 #[derive(Default)]
@@ -127,6 +129,7 @@ impl Panel {
     }
 
     pub(crate) fn lay_out(&mut self) {
+        self.act(|p| p.keep_apart());
         let shown = self.edits.shown(self.hidden_too, &self.preset().filters);
         self.map_facts();
         self.layout = layout_without(&self.data, &self.item, self.stats(), &shown, &self.maps.owned);
@@ -139,6 +142,7 @@ impl Panel {
                     quality: quality.as_ref().and_then(|q| Some((scope::tag_quality(f, q)?, !q.disabled))),
                     // The chip sits on a fractured mod's row, and on one the row's menu made fractured only.
                     fractured: { let on = actions::is_fractured_only(f, &item); (on || actions::fractured_copy(f).is_some()).then_some(on) },
+                    unfolded: p.unfolded(f.id),
                 });
             }
             facts
@@ -161,6 +165,14 @@ impl Panel {
         self.changed(cx);
     }
 
+    /// A click on a total's left side: its mods open as rows of their own, or fold again.
+    pub(crate) fn toggle_unfold(&mut self, id: RowId, cx: &mut Context<Self>) {
+        let (range, by_value) = (self.kit.player().stat_range, self.is_by_value());
+        self.edit(cx, |p| p.toggle_unfold(id, range));
+        // More rows to see isn't a change by hand.
+        if by_value { self.by_value = Some(ticks(self.stats())) }
+    }
+
     /// A click on a row's words.
     pub(crate) fn click(&mut self, id: RowId, keys: Keys, cx: &mut Context<Self>) {
         if keys.ctrl || (keys.alt && self.row(id).is_some_and(actions::can_exclude)) { self.retire_tip() }
@@ -174,13 +186,19 @@ impl Panel {
         let item = self.row(id).and_then(super::row::named_item);
         self.item_menu = None;
         if let Some(n) = item { self.open_name_menu(&super::item_menu::Named::Item(n), at, cx) }
-        if !items.is_empty() { self.retire_tip(); self.menu = Some(Menu::new(id, at, items)); cx.notify() }
+        if !items.is_empty() { self.retire_tip(); self.menu = Some(Menu::new(Of::Row(id), at, items)); cx.notify() }
+    }
+    /// The same of an added mod.
+    pub(crate) fn open_added_menu(&mut self, mod_at: usize, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let items = self.act(|p| p.added_menu(mod_at));
+        (self.item_menu, self.adding.menu) = (None, None);
+        if !items.is_empty() { self.menu = Some(Menu::new(Of::Added(mod_at), at, items)); cx.notify() }
     }
     pub(crate) fn shut_menu(&mut self) { (self.menu, self.item_menu) = (None, None) }
     /// Does a menu line's work and closes the menu.
-    pub(crate) fn pick(&mut self, id: RowId, action: Action, cx: &mut Context<Self>) {
+    pub(crate) fn pick(&mut self, of: Of, action: Action, cx: &mut Context<Self>) {
         self.shut_menu();
-        self.edit(cx, |p| p.run_from_menu(id, action));
+        match of { Of::Row(id) => self.edit(cx, |p| p.run_from_menu(id, action)), Of::Added(at) => self.run_added(at, action, cx) }
     }
     pub(crate) fn choose_tick(&mut self, id: RowId, choice: Option<bool>, cx: &mut Context<Self>) {
         let Some(row) = self.row(id).cloned() else { return };

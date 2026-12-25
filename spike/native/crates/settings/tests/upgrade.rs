@@ -102,6 +102,10 @@ fn check(name: &str, game: Game) {
         }
         let mut out = vec![];
         differs(String::new(), &value, &today, &mut out);
+        // Expedition Solver's own keys here: Watch has one, and carrying another.
+        let had = out.len();
+        out.retain(|d| ![".keysJX: native true / today \"(not there)\"", ".hotkey: native \"Alt + J\" / today null", ".carryHotkey: native \"Alt + X\" / today \"Alt + U\"", ".carryHotkey: native \"Alt + X\" / today null"].iter().any(|k| d.ends_with(k)));
+        if out.len() < had { *better.entry("the Expedition Solver's easier keys").or_default() += 1 }
         // A damaged number makes today's count of windows and steps "not a number" from then on.
         let had = out.len();
         out.retain(|d| !(d.contains(".wmId: native ") || d.contains(".woke.version: native 5 ")) || !(d.ends_with(" / today null") || d.ends_with(" / today 1e+300")) || d.contains("native null"));
@@ -117,6 +121,47 @@ fn check(name: &str, game: Game) {
     for w in wrong.iter().take(if std::env::var_os("ALL").is_some() { 999 } else { 20 }) { println!("  {w}") }
     assert!(wrong.is_empty(), "{name}: {} of {} differ", wrong.len(), all.len() - 1);
     assert!(all.len() > 2500);
+}
+
+#[test]
+fn the_expedition_solver_gets_its_easier_keys_once() {
+    for game in [Game::Poe1, Game::Poe2] {
+        // Its Watch, carry and read key, and what else has a key: what they are then.
+        let after = |watch: Value, carry: Value, read_key: &str, other: Value| {
+            let mut v = Book::of(game).default.clone();
+            v["widgets"].as_array_mut().unwrap().extend([
+                json!({ "wmId": 90, "wmType": "woke-runeshape-scan", "wmFlags": [], "hotkey": watch, "scanHotkey": read_key, "carryHotkey": carry }),
+                json!({ "wmId": 91, "wmType": "woke-trade", "wmFlags": [], "keys": [{ "key": other }] }),
+            ]);
+            let Found::Now { value, moved: true } = read(game, v, 0) else { panic!("not read") };
+            value
+        };
+        let solver = |v: &Value| v["widgets"].as_array().unwrap().iter().find(|w| w["wmId"] == 90).unwrap().clone();
+        let keys = |v: &Value| { let w = solver(v); (w["hotkey"].clone(), w["carryHotkey"].clone()) };
+        let (none, j, x, u) = (Value::Null, json!("Alt + J"), json!("Alt + X"), json!("Alt + U"));
+        for (watch, carry, read_key, other, want) in [
+            (&none, &u, "Alt + Q", &none, (&j, &x)),
+            // Watch on Alt + J by hand.
+            (&j, &u, "Alt + Q", &none, (&j, &x)),
+            // Changed or cleared.
+            (&json!("F7"), &json!("Alt + G"), "Alt + Q", &none, (&json!("F7"), &json!("Alt + G"))),
+            (&none, &none, "Alt + Q", &none, (&j, &none)),
+            // In use, by another tool or by the Solver itself.
+            (&none, &u, "Alt + Q", &json!("J + Alt"), (&j, &x)),
+            (&none, &u, "Alt + Q", &j, (&none, &x)),
+            (&none, &u, "Alt + Q", &x, (&j, &u)),
+            (&none, &u, "Alt + J", &none, (&none, &x)),
+            (&x, &u, "Alt + Q", &none, (&x, &u)),
+        ] {
+            let got = keys(&after(watch.clone(), carry.clone(), read_key, other.clone()));
+            assert_eq!((&got.0, &got.1), want, "{game:?}: {watch} {carry} {read_key} {other}");
+        }
+        // Cleared or put back to the old one after that, they stay.
+        let mut v = after(none.clone(), u.clone(), "Alt + Q", none.clone());
+        let w = v["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmId"] == 90).unwrap();
+        (w["hotkey"], w["carryHotkey"]) = (none.clone(), u.clone());
+        assert_eq!(read(game, v.clone(), 0), Found::Now { value: v, moved: false });
+    }
 }
 #[test] fn poe1() { check("poe1", Game::Poe1) }
 #[test] fn poe2() { check("poe2", Game::Poe2) }

@@ -116,6 +116,44 @@ const solver = mine('scan-results-expedition', 2, 150, 'The runes you carry are 
   await q.overlay(false)
 })
 
+const bar = mine('runes-bar', 2, 120, 'In a map the runes you carry stand in a bar over the game. A click on one goes to the game, its tooltip comes with the mouse, your key takes it off; in town the bar is away and back in the same map it is there; another map clears the list, with an Undo.', 'Taking a rune from a Remnant: over.mjs. The real game.', async (p, finds, s, ctx) => {
+  const at = name => p.place('overlay', name), list = () => own(s, SOLVER).carried, up = () => p.wait(() => at('carried-bar') && at('rune-moon'), 10000)
+  const go = (id, level, seed) => ctx.logged(s.kept, 2, [`Generating level ${level} area "${id}" with seed ${seed}`])
+  await p.overlay(false)
+  finds.check('outside a map there is no bar', !at('carried-bar'), names(p))
+  go('MapBloomingField', 80, 71)
+  if (!finds.check('in a map it is there', await up(), names(p))) return
+  await p.keep('bar')
+  await p.got()
+  const rune = middle(at('rune-moon')).map(Math.round)
+  await p.act(`move ${rune.join(' ')}`)
+  await sleep(500)
+  await p.keep('tooltip')
+  await p.click(rune)
+  await sleep(300)
+  const got = await p.got()
+  finds.check('a click on a rune goes to the game, which stays in front', got.split(' ').includes('click') && await p.front() && show(list()) === '["power","moon"]', got || 'nothing')
+  go('G1_town', 1, 1)
+  finds.check('in town it is away', await p.wait(() => !at('carried-bar'), 10000), names(p))
+  go('MapBloomingField', 80, 71)
+  finds.check('back in the same map it is there again', await up(), names(p))
+  await p.act('move 5 5')
+  await sleep(200)
+  await p.act(`move ${rune.join(' ')}`)
+  await sleep(300)
+  const key = own(s, SOLVER).carryHotkey
+  await p.key(key.replaceAll(' ', ''))
+  finds.check(`${key} takes off the rune under the mouse`, await saved(p, s, SOLVER, w => show(w.carried) === '["power"]') && await p.wait(() => !at('rune-moon'), 3000), show(list()))
+  await p.act('move 5 5')
+  go('MapBloomingField', 80, 72)
+  finds.check('another map clears the list', await saved(p, s, SOLVER, w => w.carried.length === 0) && await p.wait(() => !at('carried-bar'), 3000), show(list()))
+  await p.overlay(true)
+  // Its note stands over the icons, not in the tool's window.
+  await p.tap('overlay', 'button undo')
+  finds.check('and Undo brings it back', await saved(p, s, SOLVER, w => show(w.carried) === '["power"]'), show(list()))
+  await p.overlay(false)
+})
+
 const area = mine('scan-results-area', 2, 120, 'The chip "Area" brings the box over the game. Dragged and sized it is saved where it was let go, it opens there again, Cancel changes nothing, Automatic takes the place back, and shutting the overlay takes the box away.', 'That the reader looks there: the reads\' own tests.', async (p, finds, s) => {
   const now = () => own(s, SOLVER).area, box = () => p.place('overlay', 'scan-area-box')
   const up = async () => { await must(p, SOLVER); await press(p, SOLVER, 'scan-area'); const b = await p.at('overlay', 'scan-area-box', 4000); await sleep(300); return b && box() }
@@ -254,7 +292,7 @@ function imbued (web) {
   fs.writeFileSync(path.join(to, 'ImbuedGem.json'), JSON.stringify({ lines }))
 }
 export default [{
-  name: 'scan-results', page: true, start: 60000, parts: [essence, solver, area, cores, wicker],
+  name: 'scan-results', page: true, start: 60000, parts: [essence, solver, bar, area, cores, wicker],
   open: start(ctx => ({
     run: 'tools', title: `Woke scan results ${ctx.game}`, page: false, saved: ctx.game === 1 ? imbued : true,
     change: c => {

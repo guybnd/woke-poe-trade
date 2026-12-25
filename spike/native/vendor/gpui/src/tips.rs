@@ -1,8 +1,8 @@
 //! When a tooltip shows, when it doesn't, and where it stands: the rules of the web app's tooltips
 //! (title-tip.ts, item-tip.ts, GameTooltip.vue and help-tip.ts there), for every window.
 //!
-//! Three kinds, told apart by what the tooltip's maker says with [`tooltip_is`] while it is built:
-//! words (a button's hint), an item's own, and the card of a help mark.
+//! Four kinds, told apart by what the tooltip's maker says with [`tooltip_is`] while it is built:
+//! words (a button's hint), an item's own, the card of a help mark, and one that hangs under its thing.
 use crate::{App, Bounds, Pixels, Point, Size, Window, point, px};
 use gpui_scheduler::Instant;
 use std::cell::Cell;
@@ -22,6 +22,8 @@ pub enum TipKind {
     },
     /// A help mark's card: at once, on the mark's right.
     Help,
+    /// A card of what it hangs under, as long as the pointer is on that: at once, from its left edge.
+    Under,
 }
 
 /// Before an item's tooltip shows, and before anything is asked what it is.
@@ -82,6 +84,8 @@ pub(crate) struct Tips {
     pub pressed: Option<Point<Pixels>>,
     /// Something is held on the mouse: only the items' that say so show.
     pub quiet: bool,
+    /// Looks what is under the pointer once a scroll has settled.
+    looks: Option<crate::Task<()>>,
 }
 /// How things stood when a tooltip was asked for: when they no longer do, it goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -105,6 +109,15 @@ impl Window {
     pub(crate) fn tips_scrolled(&mut self, cx: &App) {
         self.tips.scrolls = self.tips.scrolls.wrapping_add(1);
         self.tips.scrolled = Some(cx.background_executor().now());
+        // No move of the mouse need follow, and none would say that another thing is under it.
+        self.tips.looks = Some(self.spawn(cx, async move |cx| {
+            cx.background_executor().timer(SETTLE).await;
+            let _ = cx.update(|window, cx| {
+                if window.pointer_away() || window.tips.held() || window.last_input_was_keyboard() { return }
+                let (position, modifiers) = (window.mouse_position(), window.modifiers());
+                window.dispatch_event(crate::PlatformInput::MouseMove(crate::MouseMoveEvent { position, pressed_button: None, modifiers }), cx);
+            });
+        }));
     }
     /// Every tooltip goes, also one on its way, and none is back until the pointer has left its thing.
     pub(crate) fn shut_tips(&mut self) {
@@ -155,6 +168,11 @@ pub(crate) fn place(kind: TipKind, at: Point<Pixels>, of: Bounds<Pixels>, size: 
             let right = of.right() + EDGE;
             let x = if right + size.width <= all.width - EDGE { right } else { (of.left() - EDGE - size.width).max(EDGE) };
             point(x, within(of.top() - px(4.), size.height, all.height))
+        }
+        TipKind::Under => {
+            let below = of.bottom() + px(6.);
+            let y = if below + size.height <= all.height - EDGE { below } else { (of.top() - px(6.) - size.height).max(EDGE) };
+            point(within(of.left(), size.width, all.width), y)
         }
     }
 }

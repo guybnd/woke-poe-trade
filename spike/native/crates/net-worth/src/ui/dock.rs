@@ -80,7 +80,7 @@ impl Tool for NetWorthIcon {
     fn id(&self) -> Id { ID }
     fn look(&self, w: &World) -> Look {
         let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "Net worth", false) };
-        let look = Look { wm_id: w.window(KIND), card_width: if s.poe2 { 320. } else { 400. }, ..Look::of(w.facts, ID, "Net worth", s.set["dockIcon"] != false) };
+        let look = Look { wm_id: Some(w.window(KIND)), card_width: if s.poe2 { 320. } else { 400. }, ..Look::of(w.facts, ID, "Net worth", s.set["dockIcon"] != false) };
         if s.poe2 { return look }
         let badge = if s.reader.running { Some("…".into()) } else if s.reader.error.is_some() { Some("!".into()) } else { (s.home && s.stale_new && s.stale > 0).then(|| s.stale.to_string()) };
         Look { badge, stack: number(&s, now_ms()), glow: s.run.is_some(), wheel: true, menu: vec![Choice::new("Open net worth", "fas fa-window-maximize", "open"), Choice::new("Read stash now", "fas fa-sync-alt", "read")], ..look }
@@ -95,7 +95,7 @@ impl Tool for NetWorthIcon {
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
         let Some(s) = self.state(w) else { return };
         match act {
-            "open" => if let Some(id) = w.window(KIND) { w.say(woke_dock::play::PlayEvent::Open(id)) },
+            "open" => w.say(woke_dock::play::PlayEvent::Open(w.window(KIND))),
             "read" => self.feature.act(Do::ReadStash),
             "wheel" => {
                 if let Some(r) = &s.run { return w.peek_as(ID, "main", &format!("Run: {}", r.name), Some(PEEK)) }

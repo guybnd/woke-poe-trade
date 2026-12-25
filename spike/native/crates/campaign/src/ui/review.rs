@@ -124,7 +124,7 @@ pub fn review(l: &Looked) -> Vec<AnyElement> {
 fn summary(l: &Looked, mine: &Cut, full: Option<&Review>) -> Div {
     let run = l.run;
     let who = [Some(if run.class_name.is_empty() { "Unknown".into() } else { run.class_name.clone() }), run.level.map(|l| l.to_string())].into_iter().flatten().collect::<Vec<_>>().join(" ");
-    let named = |id: &'static str, name: &'static str, words: String| div().placed(id).flex().flex_none().items_center().gap(px(4.)).child(name).child(words);
+    let named = |id: &'static str, name: &'static str, words: String| div().placed(id).flex().flex_none().items_center().gap(px(4.)).child(name).child(div().num(SM).child(words));
     // The real one, struck through when it's left out.
     let town = full.map(|r| town_sec(&r.visits()));
     let afk = l.leave.afk && full.is_some_and(|r| !r.tl.afk);
@@ -133,12 +133,12 @@ fn summary(l: &Looked, mine: &Cut, full: Option<&Review>) -> Div {
         None => l.rules.total(&mine.run).or(Some(if mine.run.splits.is_empty() { mine.run.elapsed_ms } else { mine.run.last_total() })),
     };
     // A long name or time puts the numbers on a line of their own.
-    div().flex().flex_none().flex_wrap().items_center().justify_between().gap_x(px(8.)).gap_y(px(3.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).num(SM).text_color(DIM).whitespace_nowrap()
+    div().flex().flex_none().flex_wrap().items_center().justify_between().gap_x(px(8.)).gap_y(px(3.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).body(SM).text_color(DIM).whitespace_nowrap()
         .child(div().flex_none().child(format!("{who} · {}", date(run.started_at))))
         .child(div().flex().flex_none().items_center().gap(px(8.))
             .children(full.map(|r| named("run-deaths", "Deaths", r.tl.deaths().to_string())))
             .children(town.map(|t| named("run-town", "Town", clock(t * 1000)).when(l.leave.town, |d| d.line_through().opacity(0.6).tooltip(tip("Left out of every time here")))))
-            .child(div().flex().flex_none().items_center().gap(px(4.)).child("Run").children(rough("run-rough", afk, "AFK wasn't kept for this run, so its AFK time is still in")).child(div().placed("run-total").child(total.map_or(NONE.into(), clock)))))
+            .child(div().flex().flex_none().items_center().gap(px(4.)).child("Run").children(rough("run-rough", afk, "AFK wasn't kept for this run, so its AFK time is still in")).child(div().placed("run-total").num(SM).child(total.map_or(NONE.into(), clock)))))
 }
 
 /// A bar for each act: a block is a zone, as wide as the time spent there.
@@ -150,9 +150,9 @@ fn acts(l: &Looked, mine: &Cut, r: &Review, deaths: usize) -> Div {
         end: mine.act(*act, l.rules).map_or(NONE.into(), |ms| clock(ms).into()),
     }).collect();
     let on: Option<&Visit> = l.lit.and_then(|(a, i)| all.get(a)?.1.get(i));
-    let words = div().flex().items_center().gap(px(8.)).h(tall(18.)).num(XS).text_color(DIM).whitespace_nowrap().overflow_hidden();
+    let words = div().flex().items_center().gap(px(8.)).h(tall(18.)).body(XS).text_color(DIM).whitespace_nowrap().overflow_hidden();
     let words = match on {
-        Some(v) => words.child(div().min_w_0().truncate().text_color(FG).child(v.name.clone())).child(clock(v.dur.unwrap_or(0) * 1000)).children(v.level.map(|l| format!("lv {l}"))).children(skull("pointed-deaths", v.deaths, true)),
+        Some(v) => words.child(div().min_w_0().truncate().text_color(FG).child(v.name.clone())).child(div().num(XS).child(clock(v.dur.unwrap_or(0) * 1000))).children(v.level.map(|l| format!("lv {l}"))).children(skull("pointed-deaths", v.deaths, true)),
         // Nothing pointed at: that one can, and the run as a whole.
         None => words.child(icon('\u{f245}', px(10.)).text_color(FAINT).opacity(0.6)).child(r.summary()).when(deaths > 0, |d| d.child("·").child(div().flex().items_center().gap(px(4.)).child(icon('\u{f54c}', XS)).child(deaths.to_string()))),
     };
@@ -172,8 +172,8 @@ fn levels(l: &Looked, mine: &Review, other: Option<&Review>) -> Option<Div> {
     let end = end.max(theirs.as_ref().map_or(0, |t| t.1)).max(1);
     // Where each act but the first began: not the split that ended the run.
     let marks = mine.run.splits.iter().filter(|s| !(l.run.finished && s.act == l.run.act)).map(|s| Mark { at: s.total_ms as f64 / 1000., label: "".into(), title: format!("{} done", l.rules.label(s.act)).into(), ink: LINE_STRONG }).collect();
-    let keys = div().flex().items_center().gap(px(12.)).pb(px(6.)).child(key(&own, "Level")).children(theirs.as_ref().map(|t| key(&t.0, l.beside.clone())))
-        .when(mine.tl.rebuilt, |d| d.child(div().flex_1()).child(div().placed("rebuilt").num(XS).text_color(DIM).child("rebuilt").tooltip(tip("Rebuilt from Client.txt: times between act splits are estimates"))));
+    let keys = div().flex().items_center().gap(px(12.)).pb(px(6.)).child(key(&own, "Level").body(XS)).children(theirs.as_ref().map(|t| key(&t.0, l.beside.clone()).body(XS)))
+        .when(mine.tl.rebuilt, |d| d.child(div().flex_1()).child(div().placed("rebuilt").body(XS).text_color(DIM).child("rebuilt").tooltip(tip("Rebuilt from Client.txt: times between act splits are estimates"))));
     let c = Chart {
         lines: theirs.map(|t| t.0).into_iter().chain([own]).collect(), span: Some((0., end as f64)), scale: Scale::Whole(10.), number: Rc::new(|v| format!("{v:.0}").into()),
         under: vec![(0., Side::Right, "0:00".into()), (end as f64, Side::Left, clock(end * 1000).into())], marks, height: 92., ..Chart::default()
@@ -188,5 +188,5 @@ fn waiting(l: &Looked) -> Div {
     let words = if *l.mine == Found::Reading { "Reading Client.txt for this run" } else { "Loading" };
     under_line(div().px(px(PAD)).pt(px(6.)).pb(px(2.)).gap(px(3.))
         .children((0..n).map(|i| div().h(tall(15.)).flex().items_center().pl(wide(27.)).pr(wide(60.)).child(div().h(px(9.)).w(gpui::relative(1. - (i * 13 % 30) as f32 / 100.)).rounded(px(2.)).bg(PANEL_2))))
-        .child(div().h(tall(18.)).flex().items_center().num(XS).text_color(FAINT).child(words)))
+        .child(div().h(tall(18.)).flex().items_center().body(XS).text_color(FAINT).child(words)))
 }

@@ -78,7 +78,7 @@ pub fn high_roll(stats: &[FilterOrGroup], item: &ParsedItem) -> Option<HighRoll>
     let key = |s: &StatSource| (s.stat.stat.ref_.to_string(), s.stat.roll.as_ref().map(|r| r.value.to_bits()), s.modifier.info.kind);
     let in_totals: HashSet<_> = lone(stats).filter(|f| f.sources.len() > 1).flat_map(|f| f.sources.iter().map(key)).collect();
     let (mut lines, mut sum) = (Vec::new(), 0.0);
-    for f in lone(stats).filter(|f| f.hidden.is_none()) {
+    for f in lone(stats).filter(|f| f.hidden.is_none() && !f.opened) {
         if let [s] = &f.sources[..] && in_totals.contains(&key(s)) { continue }
         let Some(pct) = unique_roll_pct(f, item) else { continue };
         lines.push(f.id);

@@ -13,7 +13,6 @@ use woke_ui::parts::bits::keys;
 use woke_ui::parts::in_sight::in_sight;
 use woke_ui::parts::item::Named;
 use woke_ui::parts::look::*;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::tip;
 
@@ -24,7 +23,7 @@ const UNDER: f32 = 39.;
 const WORDS: f32 = 12. + MIDDLE + 8.;
 
 impl SearchBox {
-    pub(crate) fn draw_list(&mut self, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn draw_list(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let me = cx.entity();
         let loading = self.given.as_ref().is_none_or(|g| g.prices_say().0 == Price::Loading);
         let picked = self.model.picked().map(|l| l.id().to_string());
@@ -69,8 +68,7 @@ impl SearchBox {
         }
         if std::mem::take(&mut self.moved) && let Some(i) = at { self.list.scroll_to_item(i) }
         div().relative().flex().flex_col().flex_1().min_h_0()
-            .child(div().id("list").flex().flex_col().flex_1().min_h_0().pb(px(4.)).overflow_y_scroll().track_scroll(&self.list).children(all))
-            .child(scrollbar("list-bar", &self.list, w, cx)).into_any_element()
+            .child(div().id("list").flex().flex_col().flex_1().min_h_0().pb(px(4.)).overflow_y_scroll().track_scroll(&self.list).children(all)).into_any_element()
     }
 }
 

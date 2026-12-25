@@ -5,6 +5,7 @@ use crate::{icons, modules, says};
 use gpui::{IntoElement, ParentElement, Styled, div, px};
 use serde_json::{Value, json};
 use std::rc::Rc;
+use woke_ui::parts::ink;
 use woke_options::{Button, Do, Doc, List, Page, Part, Picks, Place, Row, See, When, all, app, button, by, fact, look, num, picks, show_id};
 
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
@@ -40,7 +41,7 @@ pub fn setup_tools(poe2: bool) -> Page {
         let rows = d.modules.iter().filter(|m| m.group == g.id && !m.opt).map(|m| {
             let costs: Vec<&str> = m.needs.iter().filter_map(|n| Some(match n.as_str() { "poll" => "poe.ninja", "prices" => "prices", "log" => "Client.txt", "ocr" => "OCR", "hotkeys" => "hotkeys", "account" => "account name", _ => return None })).collect();
             let costs = costs.join(" · ");
-            module(m, poe2).no_reset().status(move |_| costs.clone())
+            module(m, poe2).shown(move |_| m.about.clone()).no_reset().status(move |_| costs.clone())
         }).collect();
         p = p.part(g.label.clone(), rows);
     }
@@ -81,8 +82,8 @@ pub fn game(poe2: bool) -> Page {
         .part("League", vec![Row::chips("league", "League", of_game("leagueId", "woke.poe2.leagueId"), leagues).typed("Private", "My League (PL12345)", "A private league: type its full name, like My League (PL12345)")
             .hint(if poe2 { "Price check, market, trade searches and your sales all use this one." } else { "Price check, market, lab gems, trade searches and sessions all use this one." }).words("private league")
             .status(|see| if see.facts()["leaguesLoading"] == true { "Loading leagues…" } else if each(&see.facts()["leagues"]).next().is_none() { "Couldn't load the league list" } else { "" }.into())
-            .beside(button("Load again", Do::Ask("leagues", json!({ "again": true }))).off(|see| see.facts()["leaguesLoading"] == true))])
-        .hint(format!("{name} is read in English: set the game client to English for price checks and the tools that read its log."))
+            .beside(button("Load again", Do::Ask("leagues", json!({ "again": true }))).off(|see| see.facts()["leaguesLoading"] == true)).beside_words(),
+            Row::note("english", "").shown(move |_| format!("{name} is read in English: set the game client to English for price checks and the tools that read its log."))])
         .part("Prices", vec![Row::pick("unit", "Prices in", unit, units[0].0, picks(if poe2 { &[("ex", "Exalted"), ("chaos", "Chaos"), ("div", "Divines")] } else { &[("chaos", "Chaos"), ("div", "Divines")] }))
             .hint(if poe2 { "Under a divine in exalts or chaos, or every price in divines. Also on a right-click on any price." } else { "Under a divine in chaos, or every price in divines. Also on a right-click on any price." })])
         .part("Game folders", vec![
@@ -97,13 +98,17 @@ pub fn game(poe2: bool) -> Page {
             Row::text("account", "Account name", all("accountName"), "Account name").whole().hint(if poe2 { "Highlights your own listings in price check." } else { "Highlights your own listings in price check, and syncs the challenge guide from your public profile." }),
         ])
         .part("Per hour", vec![Row::pick("time", "Time counted", time, "play", picks(&[("play", "Play"), ("hub", "+ Hideout"), ("all", "All")]))
-            .hint(format!("Every per hour number uses this: {}Sessions and [[Ctrl + Space]].\n- **Play** counts only maps and other areas.\n- **Play + hideout** adds hideout and town.\n- **All time** also counts AFK and the game closed.", if poe2 { "" } else { "Net worth, strategy runs, " }))])
+            .shown(move |_| format!("Every per hour number uses this: {}Sessions and [[Ctrl + Space]].\n- **Play** counts only maps and other areas.\n- **Play + hideout** adds hideout and town.\n- **All time** also counts AFK and the game closed.", if poe2 { "" } else { "Net worth, strategy runs, " }))])
         .part("Stash reader", vec![sign_in()]).when(|see| see.on(&app("stashReader"))).ask("stash-auth-status", json!({ "verify": true }))
 }
 const TERMS: &str = "It uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared.";
-fn sign_in() -> Row {
+const SIGNED: &str = "Signs in inside the app. The login stays in the app's own store and is never shown or copied.";
+pub(super) fn sign_in() -> Row {
     let who = |see: &See| see.get(&asked("stash-auth-status"));
-    Row::note("sign-in", "pathofexile.com").hint(TERMS)
+    Row::note("sign-in", "pathofexile.com").hint(SIGNED)
+        // On the screen until you are signed in, not behind the coin.
+        .shown(move |see| if who(see)["signedIn"] == true { String::new() } else { TERMS.into() })
+        .tells(move |see| if who(see)["signedIn"] == true { SIGNED.into() } else { String::new() })
         .status(move |see| match who(see) { v if v.is_null() => "Checking…".into(), v if v["signedIn"] == true => format!("● Signed in as {}", text(&v["account"])), _ => "Not signed in".into() })
         .beside(ask("Sign out", "stash-sign-out").when(move |see| who(see)["signedIn"] == true))
         .beside(ask("Sign in", "stash-sign-in").main().when(move |see| who(see)["signedIn"] == false).off(|see| see.facts()["asking"]["stash-sign-in"] == true))
@@ -166,7 +171,7 @@ pub fn look_page(poe2: bool) -> Page {
     let app_icons: Picks = Rc::new(move |_| d.icons.iter().map(|i| (i.id.as_str().into(), i.name.clone().into())).collect());
     let mut colour_rows = vec![
         Row::switch("own-colours", "Own colours for the app", own, false).hint("Settings, the tab bar and the dock in colours you pick. Tool panels keep the theme."),
-        Row::cards("colours", "Presets", colours.clone(), presets, |v, _, _| div().size(px(16.)).rounded_full().overflow_hidden().flex().child(div().w(px(8.)).h_full().bg(says::hex(&v["panel"]))).child(div().w(px(8.)).h_full().bg(says::hex(&v["accent"]))).into_any_element()).when(coloured.clone()),
+        Row::cards("colours", "Presets", colours.clone(), presets, |v, _, _| div().size(px(16.)).child(ink::swatch(says::hex(&v["panel"]), Some(says::hex(&v["accent"])))).into_any_element()).when(coloured.clone()),
     ];
     for (key, label) in [("accent", "Accent"), ("panel", "Background"), ("fg", "Text")] { colour_rows.push(Row::colour(key, label, colours.at(key)).when(coloured.clone())) }
     let hidden = dock("hidden").or(json!([]));
@@ -174,17 +179,17 @@ pub fn look_page(poe2: bool) -> Page {
         .part("Size", vec![Row::slider("size", "UI size", look_number("woke.uiSize", 100.), 100., (70., 160., 5.), "%").late().hint("Makes everything bigger or smaller together: panels, the price check, pinned things, menus and tooltips. Fine-tune each part below.").words("scale zoom bigger")])
         .part("Fine-tune each part", vec![
             Row::slider("text", "Text size", look_number("woke.textScale", 100.), 100., (70., 150., 5.), "%").late().hint("Makes text bigger or smaller everywhere. Windows keep their width."),
-            Row::switch("auto", "Match the game window", match_window, true).hint("Panel size 100% at 1080p, about 135% at 1440p."),
             Row::slider("panels", "Panel size", look_number("woke.uiScale", 100.), 100., (70., 160., 5.), "%").late().hint("Sizes the toolkit's panels, text included.").off(auto).no_reset(),
+            Row::switch("auto", "Match the game window", match_window, true).hint("Panel size 100% at 1080p, about 135% at 1440p."),
             Row::slider("window", "Price check window size", window, 100., (62.5, 200., 6.25), "%").late().hint("Mainly sizes price check, map check and this settings window, text included."),
             Row::slider("pinned", "Pinned size", look_number("woke.pinScale", 100.), 100., (50., 100., 5.), "%").hint("Sizes the cards you pinned to stay on screen while you play, apart from the rest."),
         ]).folded_at(look_switch("woke.sizeFineTune", false))
         .part("Theme", vec![
-            Row::cards("theme", "", look(art).or(if poe2 { "poe2" } else { "poe1" }), looks, |v, _, _| icons::theme(*v == "poe2")),
-            Row::pick("density", "Row density", look("woke.density"), "comfortable", picks(&[("comfortable", "Comfortable"), ("compact", "Compact")])).shown(|see| if see.get(&look("woke.density")) == "compact" { "24 px rows, more on screen at 1440p and up." } else { "28 px rows, easiest to hit mid-map." }.into()),
+            Row::cards("theme", "", look(art).or(if poe2 { "poe2" } else { "poe1" }), looks, |v, _, _| icons::theme(*v == "poe2")).grid(2).each(move |v| d.looks.iter().find(|l| *v == *l.id).map_or("".into(), |l| l.hint.clone().into())),
+            Row::pick("density", "Row density", look("woke.density"), "comfortable", picks(&[("comfortable", "Comfortable"), ("compact", "Compact")])).tells(|see| if see.get(&look("woke.density")) == "compact" { "24 px rows, more on screen at 1440p and up." } else { "28 px rows, easiest to hit mid-map." }.into()),
         ])
         .part("App colours", colour_rows)
-        .part("App icon", vec![Row::cards("icon", "", all("appIcon").or("eternal-orb"), app_icons, |v, _, _| icons::app(text(v)))]).hint("Shown in the tray and on the overlay. The exe keeps the Eternal Orb.")
+        .part("App icon", vec![Row::cards("icon", "", all("appIcon").or("eternal-orb"), app_icons, |v, _, _| icons::app(text(v))).grid(3)]).hint("Shown in the tray and on the overlay. The exe keeps the Eternal Orb.")
         .part("Overlay", vec![
             Row::slider("opacity", "Panel opacity", look_number("woke.panelOpacity", 100.), 100., (30., 100., 5.), "%").hint("How much of the game shows through panels. Text stays solid."),
             Row::switch("solid", "Solid when the mouse is over a panel", look_switch("woke.panelSolidOnHover", true), true).hint("Works while the overlay is open or the mouse is on a dock icon.").when(see_through),
@@ -193,7 +198,7 @@ pub fn look_page(poe2: bool) -> Page {
             Row::switch("animations", "Animations", all("animations"), true),
             Row::switch("ready", "Say when the overlay is ready", all("showAttachNotification"), true),
             Row::switch("clipboard", "Put back what was on the clipboard", all("restoreClipboard"), false),
-            Row::text("title", "Game window title", all("windowTitle"), "Path of Exile").whole().hint("Only change this for a renamed game window.").restart(),
+            Row::text("title", "Game window title", all("windowTitle"), "Path of Exile").whole().shown(|_| "Only change this for a renamed game window.".into()).restart(),
         ])
         .part("Icon row", icon_row()).hint("Small icons show while you play.\n- Rest the mouse on one for its card.\n- [[Right-click]] for its menu.\n- [[Click]] one for its full window.\n- With the overlay open, drag the row by its grip.");
     let rows = d.dock.iter().map(|i| {
@@ -256,7 +261,7 @@ pub fn screen(poe2: bool) -> Page {
 /// A tool's switch.
 pub fn module(m: &'static crate::data::Module, poe2: bool) -> Row {
     let id = m.id.as_str();
-    Row::switch(format!("on-{id}"), m.name.clone(), by(Doc::All, move |v, _| modules::on(v, poe2, id).into(), move |v, on, _| modules::set(v, id, on == true)), true).shown(move |_| m.about.clone())
+    Row::switch(format!("on-{id}"), m.name.clone(), by(Doc::All, move |v, _| modules::on(v, poe2, id).into(), move |v, on, _| modules::set(v, id, on == true)), true).tells(move |_| m.about.clone())
 }
 
 pub fn modules_page(poe2: bool) -> Page {

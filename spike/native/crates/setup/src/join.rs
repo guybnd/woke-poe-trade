@@ -24,12 +24,12 @@ pub struct Joined {
 /// Each app's own, or only where it was last: never taken, never named.
 const OWN: &[&str] = &[
     "wmId", "wmType", "wmWants", "wmZorder", "wmFlags", "wmTitle", "configVersion", "version", "setupDone", "logKeys", "fieldsGame", "alertState", "lastOpened", "openCount", "seenUntil",
-    "seenLines", "session", "recent", "queries", "newsOpen", "welcome", "rateTime", "inflation", "dismissed", "aptImported", "aptImportedFinal", "keysCV", "keyMoved", "poeReFolders",
+    "seenLines", "session", "recent", "queries", "newsOpen", "welcome", "rateTime", "inflation", "dismissed", "aptImported", "aptImportedFinal", "keysCV", "keysJX", "carriedIn", "keyMoved", "poeReFolders",
 ];
 /// Where a window or its page was left: taken where we have none, never named.
 const VIEW: &[&str] = &["tab", "view", "kind", "sort", "sortBy", "lastFolder", "closedFolders", "folderOrder", "buildOrder", "wokeSizes", "leagues", "hints", "betrayalAt", "poe2View", "lastBase", "lastLevel", "leftW"];
 /// Their parts only make sense together.
-const WHOLE: &[&str] = &["anchor", "cardAnchor", "hitPos", "area", "goal"];
+const WHOLE: &[&str] = &["anchor", "cardAnchor", "hitPos", "barPlace", "area", "goal"];
 /// Lists of words where more is simply more.
 const WORDS: &[&str] = &["seenNews", "valdoSeen", "closedTips", "carried", "staleHidden", "followOff", "pinned", "folders", "folderOrder", "buildOrder", "unlinkedSets"];
 /// Words under the player's own names: a league's bought items, say.

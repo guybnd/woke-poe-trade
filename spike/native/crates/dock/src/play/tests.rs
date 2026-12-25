@@ -248,7 +248,33 @@ fn a_press_opens_the_window_only_when_it_was_ours() {
     assert!(!c.press("boss-runs", false));
     assert!(!c.said().iter().any(|e| matches!(e, PlayEvent::Open(_))));
     assert!(c.press("boss-runs", true));
-    assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)));
+    assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Open(look::Window::Own(id)) if *id == window)));
+}
+/// A tool nobody opened yet has no entry in the settings: its icon opens it all the same, by its kind.
+#[test]
+fn an_icon_opens_a_tool_that_was_never_opened() {
+    for g in BOTH {
+        let mut c = core(g);
+        c.add(Box::new(|_| Some(Box::new(Never))));
+        assert!(c.world.settings.borrow().widget("woke-trade").is_null());
+        let new = |c: &mut Core| c.said().iter().any(|e| matches!(e, PlayEvent::Open(look::Window::New("woke-trade"))));
+        c.said();
+        // While you play, from its card or menu, and with the overlay open.
+        assert!(c.press("trade", true) && new(&mut c), "{g:?}: the icon");
+        c.open_window("trade");
+        assert!(new(&mut c), "{g:?}: the card's line");
+        c.click("trade");
+        assert!(new(&mut c), "{g:?}: with the overlay open");
+        let id = c.world.settings.borrow_mut().place("woke-trade");
+        c.look_again();
+        assert!(c.press("trade", true) && c.said().iter().any(|e| matches!(e, PlayEvent::Open(look::Window::Own(n)) if *n == id)), "{g:?}: by its number from then on");
+    }
+}
+struct Never;
+impl Tool for Never {
+    fn id(&self) -> Id { "trade" }
+    fn look(&self, w: &World) -> Look { Look { wm_id: Some(w.window("woke-trade")), ..Look::of(w.facts, "trade", "Trades", true) } }
+    fn card(&self, _: &World, _: &view::Ink) -> gpui::AnyElement { gpui::IntoElement::into_any_element(gpui::Empty) }
 }
 #[test]
 fn dismissed_for_this_map_lasts_through_a_trip_home() {
@@ -847,4 +873,16 @@ fn an_icon_from_another_crate() {
         c.act("trade", "wheel", "1");
         assert!(heard.take().contains(&"wheel 1".to_string()));
     }
+}
+
+/// A card's hint put away stays away for every later start, and can be had back.
+#[test]
+fn a_hint_goes_for_good_and_comes_back() {
+    let mut s = Settings::new(Game::Poe2, json!({ "widgets": [], "woke": { "dock": { "x": 10, "closedTips": ["other"] } } }));
+    row::set_tip(&mut s, "steps", false);
+    row::set_tip(&mut s, "steps", false);
+    let mut again = Settings::new(Game::Poe2, serde_json::from_str(&s.value.to_string()).unwrap());
+    assert_eq!((row::Row::of(&again).tip_closed("steps"), &again.value["woke"]["dock"]["closedTips"]), (true, &json!(["other", "steps"])));
+    row::set_tip(&mut again, "steps", true);
+    assert!(!row::Row::of(&again).tip_closed("steps") && row::Row::of(&again).tip_closed("other"));
 }
