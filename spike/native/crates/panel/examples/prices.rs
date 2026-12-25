@@ -34,6 +34,8 @@ const POE1_NOW: f64 = 1_796_320_800_000.; // 2026-12-03 18:00 UTC
 const POE2_NOW: f64 = 1_796_666_400_000.; // 2026-12-07 18:00 UTC
 
 /// As testing/e2e/merc-warrant.spec.ts writes one: the parser's format, not a copy from the game.
+/// A belt as Guy checked one, with a Mage's Legacy of its own.
+const BELT: &str = "Item Class: Belts\r\nRarity: Rare\r\nDoom Hold\r\nOrnate Belt\r\n--------\r\nItem Level: 79\r\n--------\r\n{ Prefix Modifier \"Rotund\" (Tier: 2) \u{2014} Life }\r\n+150(150-174) to maximum Life\r\n{ Fractured Suffix Modifier \"of Blood\" (Tier: 1) }\r\n18(15-20)% increased bonuses gained from right Equipped Ring (fractured)\r\n{ Suffix Modifier \"of Blood\" (Tier: 1) }\r\nLegacy of Topaz(Amethyst-Topaz)\r\n--------\r\nFractured Item\r\n";
 const WARRANT: &str = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
 
 /// Long lines and one of two rows. Written by hand in the game's format, not a copy from it.
@@ -803,6 +805,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("frame-tour-mods", false, armour.clone(), Site::Listed, "Covens", &["search", "tour"]), ("frame-tour-listings", false, armour.clone(), Site::Listed, "Covens", &["search", "tour", "later:next"]),
         ("frame-tour-ninja", true, own("Orb of Annulment", "10/20"), Site::Offers, "Forbidden Rites", &["tour"]),
         ("add-build", false, armour.clone(), Site::Listed, "Covens", &["later:type="]), ("add-build-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["later:type="]),
+        ("add-legacy-poe2", true, BELT.into(), Site::Listed, "Forbidden Rites", &["later:type=lega"]), ("add-legacy-in-poe2", true, BELT.into(), Site::Listed, "Forbidden Rites", &["later:add=legacy ruby"]),
         ("ties-menu", false, armour.clone(), Site::Listed, "Covens", &["search", "later:item-menu=0"]), ("flash-add", false, armour.clone(), Site::Listed, "Covens", &["later:flash=add-mod"]),
         ("odd-quest", false, read("quest-items/baleful-gem"), Site::Empty, "Covens", &[]), ("odd-quest-poe2", true, read("quest-items/poe2-sacrificial-heart"), Site::Empty, "Forbidden Rites", &[]),
         ("odd-quest-none", false, "Item Class: Quest Items\r\nRarity: Quest\r\nBrand New Relic\r\n--------\r\n".into(), Site::Empty, "Covens", &[]),

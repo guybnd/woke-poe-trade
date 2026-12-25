@@ -302,7 +302,7 @@ impl Panel {
         let rows = stat_rows(&p.stats, self.data.is_poe2());
         let places: Vec<Option<u8>> = p.stats.iter().map(|s| s.head().roll.as_ref().and_then(|r| r.dp_places)).collect();
         let mut columns = cols::stat_columns_with_places(&rows, &places);
-        let added: Vec<AddedRow> = p.filters.added_mods.iter().map(|m| AddedRow {
+        let added: Vec<AddedRow> = p.filters.added_mods.iter().filter(|m| m.option.is_none()).map(|m| AddedRow {
             stat_ref: m.stat_ref.clone(), trade_id: m.trade_id.clone(), kind: format!("{:?}", m.kind).to_lowercase(), min: m.min, max: m.max, disabled: m.disabled, group: m.group,
             not_group: p.filters.added_groups.iter().any(|g| g.id == m.group && g.kind == AddedGroupType::Not), total: parts(&m.stat_ref, self.data.is_poe2()),
         }).collect();
