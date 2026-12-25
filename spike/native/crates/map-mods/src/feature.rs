@@ -113,6 +113,8 @@ pub enum Do {
     /// The window, or the card, came into sight or went.
     Window(bool), Card(bool),
     Rate(List, Vec<String>, Rating),
+    /// The presets, all of them or only those in use.
+    Fold(bool),
     /// One of the card's mods.
     RateCard(String, Rating),
     Remnant(String, Rating),
@@ -331,6 +333,7 @@ impl MapMods {
             Do::Weight(key, to) => w["weights"][key] = json!(to),
             Do::Bad(l, bad) => { let to = Value::from(if bad { "bad" } else { "good" }); if l.poe2() { w["poe2"][l.key()]["highlight"] = to } else { active(w, |p| options_at(p, l.mode())["highlight"] = to) } }
             Do::Trim(l, on) => if l.poe2() { w["poe2"][l.key()]["autoTrim"] = on.into() } else { active(w, |p| options_at(p, l.mode())["autoTrim"] = on.into()) },
+            Do::Fold(open) => if poe2 { w["poe2"]["presetsOpen"] = open.into() } else { w["presetsOpen"] = open.into() },
             Do::Profile(id) => w["activeProfile"] = id.into(),
             Do::Tab(to) => { w["poe2"]["tab"] = to.into(); if to == "waystone" || to == "tablet" { w["poe2"]["kind"] = to.into() } }
             Do::Tablet(kind) => w["poe2"]["tablet"]["type"] = json!(kind),
@@ -457,8 +460,8 @@ impl Feature for MapMods {
                 cx.change(|v| how = library::save(v, self.poe2, &name, &text, folder));
                 self.kept(how.words(), cx);
             }
-            Do::Rename { text, name } => { let mut ok = false; cx.change(|v| ok = library::rename(v, self.poe2, &text, &name)); self.kept(if ok { "Renamed" } else { GONE }, cx) }
-            Do::Overwrite(at, text) => { let mut ok = false; cx.change(|v| ok = library::overwrite(v, self.poe2, &at, &text)); self.kept(if ok { "Saved" } else { GONE }, cx) }
+            Do::Rename { text, name } => { let mut ok = false; cx.change(|v| ok = library::rename(v, self.poe2, &text, &name)); self.kept(&if ok { format!("Renamed to \"{name}\"") } else { GONE.into() }, cx) }
+            Do::Overwrite(at, text) => { let mut ok = false; cx.change(|v| ok = library::overwrite(v, self.poe2, &at, &text)); self.kept(&if ok { format!("Overwrote \"{}\"", at.name) } else { GONE.into() }, cx) }
             Do::RateCard(m, r) => { self.rate_card(&m, r, cx); self.stale = true; self.again(cx) }
             what => {
                 self.change(what, cx);

@@ -9,6 +9,7 @@ woke-base = { path = "../base" }
 woke-core = { path = "../core" }
 woke-feature = { path = "../feature" }
 woke-net = { path = "../net" }
+woke-panel = { path = "../panel" }
 woke-price = { path = "../price" }
 woke-search-rows = { path = "../search-rows" }
 woke-settings = { path = "../settings" }
@@ -25,7 +26,6 @@ flate2 = "1"
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 image = "0.25"
-woke-panel = { path = "../panel" }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 gpui_renderer_wgpu = { version = "=0.3.0", default-features = false, features = ["test-support"] }

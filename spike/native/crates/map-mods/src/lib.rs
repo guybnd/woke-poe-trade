@@ -12,3 +12,4 @@ pub mod poe2;
 pub mod search;
 pub mod texts;
 pub mod token;
+pub mod ui;
