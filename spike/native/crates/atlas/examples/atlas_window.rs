@@ -14,6 +14,7 @@ use gpui::{AppContext as _, Bounds, ClipboardItem, Image, ImageFormat, Pixels, P
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_atlas::feature::{Atlas, Do, How, Shown};
@@ -86,10 +87,12 @@ fn settings(m: &Model) -> Value {
     ] })
 }
 fn runs() -> Value { json!({ "league": "Mirage", "rows": [{ "name": "Breach rush", "count": 3, "maps": 24, "fights": 0, "perHour": { "play": 812., "hub": 640., "all": 600. }, "perMapChaos": 61. }, { "name": "White maps", "count": 1, "maps": 4, "fights": 0, "perHour": { "play": -12., "hub": -12., "all": -12. }, "perMapChaos": -3. }] }) }
+/// Net worth has the "late" runs once it's set.
+static COME: AtomicBool = AtomicBool::new(false);
 fn answers(net: &'static str) -> impl Fn(&str, &Value) -> Asked + Send + Sync + 'static {
     let screen = woke_screen::Screen::new(Arc::new(NoGame), Arc::new(|_: &str, _: Value| {}), woke_screen::Ocr::with(PathBuf::from("none"), 1), None);
     move |op, a| match op {
-        "doc-get" => Ok(runs().to_string()),
+        "doc-get" => Ok(if net == "late" && !COME.load(Ordering::Relaxed) { "null".into() } else { runs().to_string() }),
         "atlas-short-link" => Err("404".into()),
         "atlas-data-kept" | "atlas-data-keep" => Ok("null".into()),
         "atlas-data-download" => { if net == "slow" { std::thread::sleep(Duration::from_secs(3)) } Err("No internet".into()) }
@@ -151,6 +154,7 @@ pub fn main() {
 
     empty(&out);
     worked(&out, &m);
+    results(&out, &m);
     imports(&out, &m);
     failed(&out, &m);
     icon(&out, &m);
@@ -302,6 +306,54 @@ fn worked(out: &str, m: &Model) {
     p.r.settle();
     p.r.shot("no-match");
     p.end();
+}
+
+/// "Show me" what runs earned: to the one that has them, though its folder is shut and a filter hides it.
+/// A player who types meanwhile keeps the keyboard.
+fn results(out: &str, m: &Model) {
+    let mut set = settings(m);
+    let tool = &mut set["widgets"][0];
+    (tool["selectedId"], tool["closedFolders"]) = (4.into(), json!(["Juicing"]));
+    let mut p = Play::new(out, "results", set.clone(), "off");
+    p.until("the runs", |s| !s.earned.is_empty());
+    p.r.gone("saved-1");
+    p.r.click("filter");
+    for k in ["w", "h", "i"] { p.r.key(k) }
+    p.r.gone("saved-4");
+    p.r.open(0, Some(json!({ "spot": "results" })));
+    p.until("the one with most runs", |s| s.library.selected == Some(1));
+    p.r.wait("saved-1");
+    p.r.wait("saved-4");
+    p.r.shot("found");
+    // The keyboard is on its row.
+    p.r.key("f2");
+    for k in ["q", "enter"] { p.r.key(k) }
+    p.until("renamed", |s| s.library.get(1).unwrap().name == "q");
+    p.end();
+
+    // In the filter, in the import's box and in the loadout, before the runs are there.
+    for (tag, at) in [("typing", "filter"), ("importing", "import"), ("noting", "edit")] {
+        COME.store(false, Ordering::Relaxed);
+        let mut p = Play::new(out, tag, set.clone(), "late");
+        p.r.wait("tree-map");
+        p.drawn();
+        let asked = Instant::now();
+        p.r.open(0, Some(json!({ "spot": "results" })));
+        p.r.click(at);
+        assert!(p.h.state().unwrap().earned.is_empty() && asked.elapsed() < Duration::from_secs(4), "it still waits for them");
+        COME.store(true, Ordering::Relaxed);
+        p.h.act(Do::Need { again: false });
+        p.until("the runs", |s| !s.earned.is_empty());
+        p.drawn();
+        assert_eq!(p.h.state().unwrap().library.selected, Some(4), "{at}");
+        p.r.gone("saved-1");
+        if at == "filter" {
+            for k in ["w", "h"] { p.r.key(k) }
+            p.r.wait("saved-3");
+            p.r.gone("saved-4");
+        }
+        p.end();
+    }
 }
 
 fn imports(out: &str, m: &Model) {
