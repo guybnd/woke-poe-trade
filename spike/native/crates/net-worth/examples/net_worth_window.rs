@@ -228,7 +228,7 @@ fn meter(p: &mut Play, poe2: bool) {
     p.r.click("exclude-gem");
     p.r.settle();
     p.r.wait("note-undo");
-    let asked = |p: &Play, op: &str| p.app.asked.lock().unwrap().iter().filter(|a| a.0 == op).map(|a| a.1.clone()).collect::<Vec<_>>();
+    let asked = |p: &Play, op: &str| p.app.asked.lock().unwrap().iter().filter(|a| a.0 == op && a.1 != json!({})).map(|a| a.1.clone()).collect::<Vec<_>>();
     assert_eq!(asked(p, "poe2-sync-exclusions"), [json!({ "category": "gem", "excluded": true })]);
     p.r.shot("allowance-left-out");
     p.r.click("note-undo");

@@ -12,7 +12,7 @@ use woke_net::Client;
 use woke_net::trade::allowance::{Card, Kind, Level, Sync, Tool, Traffic, TypeRow, period_label, short_wait, wait_label, level_of, meter_line};
 use woke_ui::look;
 use woke_ui::theme::*;
-use woke_ui::widgets::{button, tip};
+use woke_ui::widgets::{bar_button, tip};
 
 /// Asks the app one of its own calls ("trade-allowance"). None: nobody answers it.
 /// Called off the drawing thread.
@@ -224,7 +224,7 @@ fn type_colour(t: &TypeRow) -> Rgba {
     }
 }
 
-fn small_button(id: SharedString, words: String) -> Stateful<Div> { button(id).child(words) }
+fn small_button(id: SharedString, words: String) -> Stateful<Div> { bar_button(id).h(look::tall(20.)).label(XS).child(words) }
 /// A small button that asks the app something.
 fn act<T: Metered>(id: impl Into<SharedString>, words: String, op: &'static str, args: Value, cx: &mut Context<T>) -> Stateful<Div> {
     small_button(id.into(), words)
@@ -267,15 +267,16 @@ fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, p
             div().text_size(XS).text_color(DIM).child(if t.tool == Tool::PriceCheck { "price check" } else { "" }).into_any_element()
         };
         div().flex().items_center().gap(px(6.)).child(div().w(px(104.)).flex_none().truncate().text_color(type_colour(t)).child(t.label.clone()))
-            .child(track(t.n as f64 / most as f64, 5., fill(t.tool))).child(number(t.n)).child(div().w(px(60.)).flex_none().flex().justify_end().child(end))
+            .child(track(t.n as f64 / most as f64, 5., fill(t.tool))).child(number(t.n)).child(div().min_w(px(66.)).flex_none().flex().justify_end().child(end))
     }).collect();
     let tips: Vec<_> = card.tips.iter().enumerate().map(|(i, t)| {
-        let row = div().mt(px(2.)).flex().items_center().gap(px(6.))
+        // What it says whole; its buttons go under it when both don't fit.
+        let row = div().mt(px(2.)).flex().flex_wrap().items_center().gap(px(6.))
             .child(chip(WARN, if t.sync { '\u{f2f1}' } else { '\u{f071}' }, t.short.clone()).placed(("allowance-tip", i)).tooltip(tip(t.line.clone())));
         if !t.sync || sync.is_none() { return row }
-        row.child(div().flex_1())
+        row.child(div().flex_grow(1.).flex().justify_end().gap(px(6.))
             .children(t.exclude.as_ref().map(|(key, name)| leave_out_button("exclude-top".into(), format!("Exclude {name}"), key, name, cx)))
-            .when(paused <= 0., |d| d.child(pause("pause-tip", "Pause 1 h", 60, cx).tooltip(tip("Pause the stash sync for an hour"))))
+            .when(paused <= 0., |d| d.child(pause("pause-tip", "Pause 1 h", 60, cx).tooltip(tip("Pause the stash sync for an hour")))))
     }).collect();
     let acts = (sync.is_some() && (synced || paused > 0.) && !in_tip).then(|| {
         let row = div().mt(px(2.)).flex().items_center().gap(px(6.));
