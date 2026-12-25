@@ -88,6 +88,12 @@ pub struct SettingsWindow {
     picking: Option<Picking>,
     /// Paths whose place was looked up.
     paths: HashSet<String>,
+    /// Of parts in tabs: the one picked, its list, and whether what is looked for is in it.
+    tab: Option<SharedString>,
+    tab_list: ScrollHandle,
+    in_tab: bool,
+    /// Number boxes stand in a column, their figures at its end.
+    sums: bool,
     key_field: Entity<Field>,
     clashes: bool,
     /// Clicks on the Economy heading: five in a row show the experimental settings.
@@ -145,7 +151,7 @@ impl SettingsWindow {
         let poe2 = at.poe2;
         SettingsWindow {
             at, feature, focus: cx.focus_handle(), page: "game".into(), typed, lit: 0, lit_seek: None, scroll: ScrollHandle::new(), list: ScrollHandle::new(), seek: None, undo: vec![], saved: None, target: None, made: HashMap::new(),
-            open: HashSet::new(), sure: None, picking: None, paths: HashSet::new(), key_field, clashes: false, knocks: vec![], shown: false, fresh: false, added: false, told, poe2, in_setup: false, slim: false, report: None, reporting: false,
+            open: HashSet::new(), sure: None, picking: None, paths: HashSet::new(), tab: None, tab_list: ScrollHandle::new(), in_tab: false, key_field, clashes: false, knocks: vec![], shown: false, fresh: false, added: false, told, poe2, in_setup: false, slim: false, sums: false, report: None, reporting: false,
         }
     }
     /// Everything as it is now. Read on every draw: the window holds no copy.
@@ -259,7 +265,7 @@ impl SettingsWindow {
         self.typed.update(cx, |f, cx| f.set("", cx));
         self.target = None;
         self.sure = None;
-        if let Some(p) = self.info(id) && self.page != p.id { self.page = p.id.clone(); self.paths.clear(); self.ask_page(); self.seek = Some(Spot::default()) }
+        if let Some(p) = self.info(id) && self.page != p.id { self.page = p.id.clone(); self.paths.clear(); self.tab = None; self.ask_page(); self.seek = Some(Spot::default()) }
         self.scroll.set_offset(point(px(0.), px(0.)));
         cx.notify();
     }
@@ -270,22 +276,30 @@ impl SettingsWindow {
         // Words that no row has: a row's other words, its explanation, or its heading.
         let has = |t: &str| t.to_lowercase().contains(&needle);
         let (mut best, mut opens) = (None, vec![]);
+        let (mut exact, mut met) = (false, false);
         for b in self.blocks(&id, &docs) {
             let (What::Switches(p, _) | What::Rows(p)) = &b.what else { continue };
             let see = See { docs: &docs, tool: b.cell.tool, poe2: self.poe2 };
             for (i, part) in p.parts.iter().enumerate().filter(|(_, p)| p.when.as_ref().is_none_or(|f| f(&see))) {
                 let fold = || part.folded.then(|| rows::fold_key(&b.cell, i));
-                if has(&part.title) && part.rows.iter().any(|r| r.here(&see)) && best.as_ref().is_none_or(|b: &(u8, _, _)| b.0 > 2) { best = Some((2, part.title.to_lowercase(), fold())) }
-                for r in part.rows.iter().filter(|r| r.here(&see)) {
+                let tab = part.tab.as_ref().map(|t| t.name.clone());
+                // Among tabs that all have the words, the open one stays.
+                let kept = tab.is_some() && rows::open_tab(p, &self.tab, &see) == Some(i);
+                if has(&part.title) && part.rows.iter().any(|r| r.here(&see)) && best.as_ref().is_none_or(|b: &(u8, _, _, _)| b.0 > 2 || b.0 == 2 && kept) { best = Some((2, part.title.to_lowercase(), fold(), tab.clone())) }
+                for r in part.rows.iter().filter(|r| r.here(&see) && (tab.is_none() || !r.label.is_empty())) {
                     let name = if r.label.is_empty() { &r.id } else { &r.label };
-                    let how = if has(name) { 0 } else if has(r.words) { 1 } else if has(&r.hint) || r.shown.as_ref().or(r.tells.as_ref()).is_some_and(|f| has(&f(&see))) { 3 } else { continue };
+                    // Its very name goes before a longer one with it, which can be in another tab.
+                    let how = if name.to_lowercase() == needle { exact = true; 0 } else if has(name) { 0 } else if has(r.words) { 1 } else if has(&r.hint) || r.shown.as_ref().or(r.tells.as_ref()).is_some_and(|f| has(&f(&see))) { 3 } else { continue };
+                    let exact = std::mem::take(&mut exact) && !std::mem::replace(&mut met, true);
                     if how == 0 && part.folded { opens.push(rows::fold_key(&b.cell, i)) }
-                    if best.as_ref().is_none_or(|b: &(u8, _, _)| how < b.0) { best = Some((how, name.to_lowercase(), fold())) }
+                    if best.as_ref().is_none_or(|b: &(u8, _, _, _)| how < b.0) || exact { best = Some((how, name.to_lowercase(), fold(), tab.clone())) }
                 }
             }
         }
         self.open.extend(opens);
-        if let Some((how @ 1.., name, fold)) = best { (needle, heading) = (name, how == 2); self.open.extend(fold) }
+        if let Some((_, _, _, Some(tab))) = &best { self.tab = Some(tab.clone()) }
+        self.in_tab = false;
+        if let Some((how @ 1.., name, fold, _)) = best { (needle, heading) = (name, how == 2); self.open.extend(fold) }
         self.target = Some(Target { label: needle, heading, spot: Spot::default(), until: Instant::now() + FLASH, there: false, met: false });
         cx.spawn(async move |this, cx| { cx.background_executor().timer(FLASH).await; let _ = this.update(cx, |this, cx| { if this.target.as_ref().is_some_and(|t| t.until <= Instant::now()) { this.target = None } cx.notify() }); }).detach();
         cx.notify();
@@ -433,12 +447,19 @@ impl SettingsWindow {
         for (spot, of) in [(row, Of::Row), (self.seek.clone(), Of::Page), (self.lit_seek.clone(), Of::Hit)] {
             let Some(spot) = spot else { continue };
             let scroll = if of == Of::Page { &self.list } else { &self.scroll };
-            let (row, view) = (spot.get(), scroll.bounds());
+            let (mut row, view) = (spot.get(), scroll.bounds());
             if row.size.height <= px(0.) || view.size.height <= px(0.) {
                 // Known once it's drawn.
                 let me = cx.weak_entity();
                 w.on_next_frame(move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); });
                 continue
+            }
+            // In a list that scrolls by itself: that first, then the list as a whole.
+            if of == Of::Row && self.in_tab {
+                let list = &self.tab_list;
+                let (at, down) = (list.bounds(), row.center().y - list.bounds().center().y);
+                list.set_offset(point(px(0.), (list.offset().y - down).max(-list.max_offset().y).min(px(0.))));
+                row = at;
             }
             if of == Of::Row || row.top() < view.top() || row.bottom() > view.bottom() {
                 let down = row.center().y - view.center().y;

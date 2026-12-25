@@ -1,6 +1,6 @@
 //! Font Awesome's signs by the names today's app has them under.
 use crate::theme::{icon, outline_icon};
-use gpui::{AnyElement, PathBuilder, Pixels, Rgba, canvas, point, prelude::*, px};
+use gpui::{AnyElement, Bounds, Hsla, PathBuilder, Pixels, Rgba, Window, canvas, point, prelude::*, px};
 
 /// Font Awesome's signs the tools use. A window's own sign that isn't here shows a plain window.
 pub fn glyph(name: &str) -> char {
@@ -74,9 +74,16 @@ pub fn sign(class: &str, size: Pixels, ink: Rgba) -> AnyElement {
     }
 }
 
+/// Stands for Discord's mark where a sign is one letter: none of the fonts here has it, `discord_in_text` draws it.
+pub const DISCORD: char = '\u{f392}';
 /// Discord's mark: the solid signs' font has none of the brands.
 /// `ink`: its colour, and with the mouse on it.
 pub fn discord(high: Pixels, ink: impl Fn(bool) -> Rgba + 'static) -> impl IntoElement {
+    discord_mark(high, move |b, w| ink(b.dilate(px(4.)).contains(&w.mouse_position())).into())
+}
+/// The same in the colour of the words beside it.
+pub fn discord_in_text(high: Pixels) -> impl IntoElement { discord_mark(high, |_, w| w.text_style().color) }
+fn discord_mark(high: Pixels, ink: impl Fn(Bounds<Pixels>, &Window) -> Hsla + 'static) -> impl IntoElement {
     // Font Awesome's drawing (CC BY 4.0), 640 by 512, its curves in short lines.
     const FACE: &[(f32, f32)] = &[(525., 70.), (493., 56.), (460., 45.), (404., 32.), (387., 62.), (344., 59.), (309., 59.), (252., 62.), (236., 31.), (192., 42.), (116., 69.), (104., 88.), (86., 118.), (71., 149.), (58., 180.), (46., 213.), (38., 246.), (31., 280.), (27., 314.), (26., 349.), (28., 405.), (68., 431.), (98., 448.), (129., 463.), (177., 480.), (208., 430.), (161., 406.), (172., 395.), (228., 416.), (262., 423.), (296., 428.), (331., 428.), (365., 425.), (399., 419.), (432., 410.), (469., 395.), (480., 405.), (433., 429.), (463., 478.), (499., 468.), (531., 454.), (561., 438.), (611., 405.), (614., 362.), (613., 327.), (610., 293.), (605., 259.), (597., 225.), (587., 192.), (574., 160.), (560., 129.), (543., 99.)];
     const EYE: &[(f32, f32)] = &[(222., 338.), (198., 331.), (180., 314.), (171., 291.), (171., 266.), (180., 243.), (199., 225.), (223., 219.), (247., 226.), (265., 243.), (274., 266.), (274., 291.), (265., 314.), (247., 331.)];
@@ -90,7 +97,7 @@ pub fn discord(high: Pixels, ink: impl Fn(bool) -> Rgba + 'static) -> impl IntoE
             }
             p.close();
         }
-        let ink = ink(b.dilate(px(4.)).contains(&w.mouse_position()));
+        let ink = ink(b, w);
         if let Ok(p) = p.build() { w.paint_path(p, ink) }
     }).w(high * 1.25).h(high).flex_none()
 }

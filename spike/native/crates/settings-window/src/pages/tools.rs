@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::rc::Rc;
 use woke_options::{Around, Do, Doc, Dress, List, Page, Place, Row, See, all, button, by, fact, next_id, num, numbers, picks, tool};
 use woke_settings::game_fields::on_top;
+use woke_ui::theme::{DIM, INFO, WARN};
 
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
 fn each(v: &Value) -> impl Iterator<Item = &Value> { v.as_array().into_iter().flatten() }
@@ -340,8 +341,10 @@ fn weight_row(f: &'static Flip, i: usize) -> Row {
         if of.read(v, x).as_object().is_some_and(|o| o.is_empty()) { of.write(v, Value::Null, x) }
     });
     let own = move |see: &See| !see.tool()["weights"][&f.id][&item.name].is_null();
-    Row::number(format!("{}-{}", f.id, item.name), item.short.clone(), at, 0., (0., 99.), "%").clears("–").back(own)
+    Row::number(format!("{}-{}", f.id, item.name), item.short.clone(), at, // More than 99 is 99, as it's written.
+        0., (0., 1e6), "").clears("–").back(own)
         .shown(move |see| if own(see) { "Yours".into() } else if item.estimate { "Estimated".into() } else if item.weight.is_some() { f.source.clone() } else { "No weight".into() })
+        .tag(move |see| if own(see) { INFO } else if item.estimate { WARN } else { DIM })
 }
 pub fn flips(_: bool) -> Page {
     let page = Page::new("woke-scarab-flip").part("", vec![
@@ -353,8 +356,8 @@ pub fn flips(_: bool) -> Page {
     Data::of(false).flips.iter().fold(page, |p, f| {
         let reset = Do::Change(Doc::Tool, Rc::new(move |v: &mut Value, x: &Around| tool("weights").at(f.id.as_str()).write(v, Value::Null, x)));
         let mut rows: Vec<Row> = (0..f.items.len()).map(|i| weight_row(f, i)).collect();
-        rows.push(Row::buttons(format!("{}-reset", f.id), "", vec![button("Back to the listed weights", reset).when(move |see| see.tool()["weights"][&f.id].is_object())]));
-        p.part(format!("Drop weights: {}", f.name), rows).columns(2).folded().hint("How often each comes up, as a share of all results. Changing one scales the rest. Your numbers stay through updates. Blank goes back to the listed weight, and 0 means it never comes up.")
+        rows.push(Row::buttons(format!("{}-reset", f.id), "", vec![button("Reset this tab", reset).when(move |see| see.tool()["weights"][&f.id].is_object())]));
+        p.part(format!("Drop weights: {}", f.name), rows).tab(f.name.clone(), woke_base::text::capital(&f.noun), move |see| see.tool()["family"] == f.id).hint("Weights are relative: changing one scales the rest. Your numbers stay through updates. Blank goes back to the listed weight, and 0 means it never comes up.")
     })
 }
 pub fn disenchant(_: bool) -> Page {

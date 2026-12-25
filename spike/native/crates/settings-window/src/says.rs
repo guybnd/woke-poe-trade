@@ -12,12 +12,12 @@ pub fn ago(at: &Value, facts: &Value) -> String {
     woke_net::prices::units::ago_phrase(at.as_f64(), now)
 }
 
-fn each(v: &Value) -> &[Value] { v.as_array().map_or(&[], |l| l) }
-fn n(v: &Value) -> f64 { v.as_f64().unwrap_or(0.) }
+pub fn each(v: &Value) -> &[Value] { v.as_array().map_or(&[], |l| l) }
+pub fn n(v: &Value) -> f64 { v.as_f64().unwrap_or(0.) }
 fn one(n: f64) -> f64 { (n * 10.).round() / 10. }
-fn ms(v: &Value) -> String { let n = n(v); if n >= 100. { format!("{}", n.round()) } else { format!("{n:.1}") } }
-/// Of a processor core, while the game is in front.
-fn playing(p: &Value) -> Option<f64> {
+pub fn ms(v: &Value) -> String { let n = n(v); if n >= 100. { format!("{}", n.round()) } else { format!("{n:.1}") } }
+/// How much of the processor, while the game is in front.
+pub fn playing(p: &Value) -> Option<f64> {
     let of: Vec<f64> = each(&p["processes"]).iter().filter(|s| s["gameFocused"] == true).map(|s| n(&s["cpuPercent"])).collect();
     (!of.is_empty()).then(|| one(of.iter().sum::<f64>() / of.len() as f64))
 }
@@ -32,6 +32,11 @@ pub fn light(p: &Value) -> Rgba {
     let Some(last) = each(&p["processes"]).last() else { return gpui::rgb(0x718096) };
     match playing(p).unwrap_or_else(|| n(&last["cpuPercent"])) { c if c >= 15. => gpui::rgb(0xf56565), c if c >= 5. => gpui::rgb(0xecc94b), _ => gpui::rgb(0x48bb78) }
 }
+/// A slow climb over hours shows here: the samples only reach back 10 minutes.
+pub fn trend(p: &Value) -> Option<String> {
+    let [first, .., last] = each(&p["history"]) else { return None };
+    Some(format!("Over this session ({} h): {} MB to {} MB", one((n(&last["at"]) - n(&first["at"])) / 3_600_000.), n(&first["memoryMb"]), n(&last["memoryMb"])))
+}
 pub fn report(p: &Value) -> String {
     let mut out = vec!["Poetools performance report".to_string(), String::new(), "Startup (ms after launch)".into()];
     out.extend(each(&p["marks"]).iter().map(|m| format!("  {}: {}", m["name"].as_str().unwrap_or(""), ms(&m["ms"]))));
@@ -42,6 +47,6 @@ pub fn report(p: &Value) -> String {
         out.extend([String::new(), format!("CPU while playing: {}% avg; now {}%, {} MB", playing(p).map_or("-".into(), |c| c.to_string()), n(&last["cpuPercent"]), n(&last["memoryMb"]))]);
         out.extend(each(&last["byType"]).iter().map(|t| format!("  {}: {}% / {} MB", t["type"].as_str().unwrap_or(""), n(&t["cpuPercent"]), n(&t["memoryMb"]))));
     }
-    if let [first, .., last] = each(&p["history"]) { out.push(format!("Over this session ({} h): {} MB to {} MB", one((n(&last["at"]) - n(&first["at"])) / 3_600_000.), n(&first["memoryMb"]), n(&last["memoryMb"]))) }
+    out.extend(trend(p));
     out.join("\n")
 }
