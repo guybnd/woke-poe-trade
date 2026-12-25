@@ -8,6 +8,7 @@ import { part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { round as everyTool } from './memory-rounds.mjs'
 import { withFilter } from './loot-filter.mjs'
+import { PAGED } from './library-window.mjs'
 import { SETTINGS, allShut } from './tool-windows.mjs'
 
 /**
@@ -17,7 +18,6 @@ import { SETTINGS, allShut } from './tool-windows.mjs'
  */
 export const TODAY = { 1: { start: 78, tools: 188 }, 2: { start: 31, tools: 78 } }
 const ITEM = { 1: 'items/rare-belt-catalysed.txt', 2: 'poe2/RareWaystoneT15Corrupted.txt' }
-const LIB = 'woke-regex-library'
 const LONG = 10
 
 /** The app's line, or null: `{ ms, cycles, split, counts }`. */
@@ -80,7 +80,7 @@ const rest = async (p, finds, ctx, s) => {
   }
   await rests('after the start', 2, TODAY[ctx.game].start)
 
-  await p.must(LIB, 'regex library')
+  await p.must(PAGED.type, PAGED.name)
   await p.tidy()
   await p.item(ITEM[ctx.game])
   await p.mark().act('move 600 500')

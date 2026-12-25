@@ -5,11 +5,13 @@ import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, player } from '../player.mjs'
 import { cross, grown } from '../png.mjs'
-import { PINK, site } from '../site.mjs'
+import { PINK } from '../site.mjs'
 import { sleep } from '../session.mjs'
 import { searchUp } from './ctrl-space.mjs'
+import { LIB, PAGED, filter, inRow, moveWindow, mustLibrary, rows, saved, siteIn, withSite } from './library-window.mjs'
+import { mustWindow, openWindow, says, shutWindow, spot, tapIn, windowOf, wordsIn } from './trades-read.mjs'
 
-const LIB = 'woke-regex-library', RE = 'woke-poe-re'
+const TRADES = 'woke-trade'
 const show = v => JSON.stringify(v)
 /** PoE 2's saved searches come a moment after its first start: here they are there at once. */
 export const library = c => {
@@ -34,213 +36,214 @@ export const wants = (c, type, more) => {
 const traded = c => { library(c); wants(c, 'woke-trade', { ping: true }) }
 
 const open = o => async ctx => {
-  const own = await site()
-  try {
-    const s = await player(ctx, { run: 'tools', title: `Woke windows ${ctx.game}`, change: library, ...o(ctx) })
-    s.site = own
-    s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
-    const after = s.after
-    s.after = () => { own.shut(); after() }
-    return s
-  } catch (e) { own.shut(); throw e }
+  // The three test searches in both games: PoE 1's own list is a new player's.
+  const own = o(ctx), change = c => { (own.change ?? library)(c); if (ctx.game === 1) { const w = c.widgets.find(w => w.wmType === LIB); w.entries = structuredClone(w.poe2.entries) } }
+  const s = await player(ctx, { run: 'tools', title: `Woke windows ${ctx.game}`, ...own, change })
+  s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
+  return s
 }
 
 /**
- * The Undo of the note about a removed search, or null: other notes can be up, each with an Undo. This is of a note the app draws:
- * over the game, and with the overlay open while no tool of the page is. With one open the page draws it: `undoOnPage`.
+ * The Undo of the note about a removed search, or null: other notes can be up, each with an Undo.
  */
 export function undoRemoved (p) {
   const z = p.ctx.screen.dpi / 96, mid = b => b[1] + b[3] / 2
   const note = p.places('overlay', 'words').find(w => /^Removed ["\d]/.test(w[0]))?.[1]
   return note && (p.places('overlay').filter(a => a[0] === 'button undo' && a[1][0] >= note[0] && a[1][0] < note[0] + 360 * z && Math.abs(mid(a[1]) - mid(note)) < 12 * z)[0]?.[1] ?? null)
 }
-export const undoOnPage = p => p.js(`(() => { const note = [...document.querySelectorAll('[role="status"]')].find(e => /^Removed ["\\d]/.test(e.innerText.trim())), b = [...(note?.querySelectorAll('button') ?? [])].find(b => b.textContent.trim() === 'Undo'), r = b?.getBoundingClientRect(), z = devicePixelRatio; return r?.width ? [r.x * z, r.y * z, r.width * z, r.height * z].map(Math.round) : null })()`)
 
-/** The regex site's window, with the page of this PC in it; where the site is, in real pixels. */
-async function withSite (p, s, hash = '') {
-  await p.must(LIB, 'regex library')
-  if (!await p.shows(RE)) await p.press('[data-qa="regex-poe-re"]', LIB)
-  if (!await p.wait(() => p.shows(RE), 5000)) throw new NotReached("the site's window didn't open")
-  await sleep(700)
-  s.site.said.length = 0
-  await p.js(`document.querySelector('[data-wm-type="${RE}"] webview').src = ${show(s.site.url + hash)}; 0`)
-  if (!await p.wait(() => s.site.said.includes('up'), 10000)) throw new NotReached('the page of this PC never came up in the site')
-  await sleep(500)
-  return p.box('webview', RE)
+/** The tool of the page shut, with the overlay left open. */
+const alone = async p => { await p.js(`[...document.querySelectorAll('[data-wm-type="${PAGED.type}"] button')].find(b => /^(close|hide)/i.test(b.title || b.getAttribute('aria-label') || ''))?.click()`); await sleep(500) }
+const ROW = 'saved-2'
+/** The library with a search of the start's in sight, which is then taken out by its bin. */
+async function removed (p, s, id = 2) {
+  const there = () => saved(s, p.ctx.game).some(e => e.id === id), row = `saved-${id}`
+  if (!there()) throw new NotReached('no saved search to remove')
+  await mustLibrary(p)
+  await filter(p, `test ${id}`)
+  await inRow(p, row, 'remove')
+  if (!await p.wait(() => !there() && !rows(p).includes(row), 6000, 150)) throw new NotReached(`its bin doesn't take it out: ${rows(p).join(', ')}`)
+  return there
 }
-const alone = async p => { await p.js(`[...document.querySelectorAll('[data-wm-type="${LIB}"] button')].find(b => /^(close|hide)/i.test(b.title || b.getAttribute('aria-label') || ''))?.click()`); await sleep(500) }
 
 const parts = [
-  part('site-over', 90, 'A site inside a tool: dragged away it leaves nothing where it was, and a window, a menu and a tooltip lie over it.', "The site is a page of this PC. A trail in the middle of a drag isn't looked for, only what is left at the end.", async (p, finds, ctx, s) => {
+  part('site-over', 90, 'A site inside a tool: dragged away with its window it leaves nothing where it was, and another window, a menu and a tooltip lie over it.', "The site is a made-up page at its own address. A trail in the middle of a drag isn't looked for, only what is left at the end.", async (p, finds, ctx, s) => {
     await p.overlay(true)
     await sleep(700)
-    const clean = await p.shot('site-none')
-    let at = await withSite(p, s)
-    await alone(p)
-    const { w, h } = ctx.screen
-    // Its first place well inside, so that a drag has room.
-    await p.moveTo(RE, w * 0.08, h * 0.04)
-    at = await p.box('webview', RE)
-    const first = await p.shot('site-there'), pink = first.share(grown(at, -8), PINK).share
-    if (!finds.check('the site shows in its window', pink > 0.8, `${Math.round(pink * 100)} % of its place, at ${show(at)}`)) return
-    await p.moveTo(RE, w * 0.24, h * 0.14)
-    const now = await p.box('webview', RE), moved = await p.shot('site-moved'), window = grown(await p.js(`(() => { const e = [...document.querySelectorAll('[data-wm-type="${RE}"] *')].find(e => e.getBoundingClientRect().width > 200).getBoundingClientRect(), z = devicePixelRatio; return [e.x * z, e.y * z, e.width * z, e.height * z].map(Math.round) })()`), 60)
-    finds.check('it moved, with its window', now[0] > at[0] + 50 && moved.share(grown(now, -8), PINK).share > 0.8, `${show(at)} to ${show(now)}`)
-    const left = moved.changed(clean, at, [window])
-    finds.check('nothing is left where it was', left.all > 5000 && left.share < 0.002, `${left.yes} of ${left.all} pixels are other than before it was there`)
+    const clean = await p.shot('site-none'), { w, h } = ctx.screen
+    const page = await withSite(p, ctx.game)
+    try {
+      // It goes down, not across: beside its list it's too wide to leave its place.
+      await moveWindow(p, LIB, w * 0.05, h * 0.01)
+      await p.act('move 5 5'); await sleep(300)
+      const first = await p.shot('site-there'), at = siteIn(first)
+      if (!finds.check('the site shows in its window', at && at[2] > w * 0.15 && first.share(grown(at, -8), PINK).share > 0.8, `at ${show(at)}`)) return
+      await moveWindow(p, LIB, w * 0.05, h * 0.17)
+      await p.act('move 5 5'); await sleep(300)
+      const moved = await p.shot('site-moved'), now = siteIn(moved)
+      if (!finds.check('it moved, with its window', now && now[1] > at[1] + 50 && moved.share(grown(now, -8), PINK).share > 0.8, `${show(at)} to ${show(now)}`)) return
+      const left = moved.changed(clean, at, [grown(windowOf(p, LIB), 60)])
+      finds.check('nothing is left where it was', left.all > 5000 && left.share < 0.002, `${left.yes} of ${left.all} pixels are other than before it was there`)
 
-    await p.must(LIB, 'regex library')
-    await p.moveTo(LIB, now[0] + 60, now[1] + 60)
-    const over = async (name, box, pic) => { const c = cross(box, now), v = pic.share(grown(c, -6), PINK); finds.check(`${name} lies over the site`, v.all > 400 && v.share < 0.03, `${Math.round(v.share * 100)} % of ${show(c)} is still the site`) }
-    const lib = await p.js(`(() => { const e = document.querySelector('[data-wm-type="${LIB}"] .w-surface')?.getBoundingClientRect(), z = devicePixelRatio; return e && [e.x * z, e.y * z, e.width * z, e.height * z].map(Math.round) })()`)
-    if (lib) await over('another window', lib, await p.shot('site-window')); else throw new NotReached("the library's window has no box")
-    await alone(p)
-    const bar = await p.box('[data-widget-drag]', RE)
-    await p.act(`right ${bar[0] + 90} ${bar[1] + Math.round(bar[3] / 2)}`)
-    const menu = await p.wait(() => p.box('[role="menu"]'), 2000)
-    await sleep(300)
-    if (finds.check("the window's menu opens on a right click", menu)) await over('the menu', menu, await p.shot('site-menu'))
-    await p.key('Escape')
-    await p.overlay(true)
-    await sleep(300)
-    const again = await p.box('button[title="Reload"]', RE)
-    if (!again) throw new NotReached('no button with a tooltip on the title bar')
-    await p.act(`move ${middle(again).map(Math.round).join(' ')}`)
-    await sleep(900)
-    const tip = await p.js(`(() => { const e = [...document.body.children, ...document.querySelectorAll('#overlay-window > *')].find(e => getComputedStyle(e).position === 'fixed' && getComputedStyle(e).zIndex === '1002' && e.getBoundingClientRect().width > 8 && e.textContent.includes('Reload')); if (!e) return null; const r = e.getBoundingClientRect(), z = devicePixelRatio; return [r.x * z, r.y * z, r.width * z, r.height * z].map(Math.round) })()`)
-    if (finds.check('a tooltip comes on the title bar', tip)) await over('the tooltip', tip, await p.shot('site-tooltip'))
-    await p.act('move 5 5')
+      const over = (name, box, pic) => {
+        const c = cross(box, now), v = pic.share(grown(c, -6), PINK)
+        if (v.all <= 400) return finds.unproven(`${name} wasn't over the site: ${show(box)}, ${show(now)}`)
+        finds.check(`${name} lies over the site`, v.share < 0.03, `${Math.round(v.share * 100)} % of ${show(c)} is still the site`)
+      }
+      await mustWindow(p, TRADES, 'trades')
+      const trades = await moveWindow(p, TRADES, now[0] + 60, now[1] + 60)
+      await p.act('move 5 5'); await sleep(300)
+      over('another window', trades, await p.shot('site-window'))
+      await shutWindow(p, TRADES)
+      const bar = await spot(p, LIB, 'title')
+      await p.act(`right ${Math.round(now[0] + 100)} ${Math.round(middle(bar)[1])}`)
+      const menu = await p.at('overlay', 'menu', 2000)
+      await sleep(300)
+      if (finds.check("the window's menu opens on a right click", menu)) over('the menu', menu, await p.shot('site-menu'))
+      await p.key('Escape')
+      await p.overlay(true)
+      await sleep(300)
+      const again = await spot(p, LIB, 'site-reload')
+      if (!again) throw new NotReached("no button with a tooltip over the site")
+      await p.act(`move ${middle(again).map(Math.round).join(' ')}`)
+      const tip = await p.at('overlay', 'tip Load again', 3000)
+      await sleep(300)
+      if (finds.check('a tooltip comes over the site', tip)) over('the tooltip', tip, await p.shot('site-tooltip'))
+      await p.act('move 5 5')
+    } finally { page.shut() }
+    await tapIn(p, LIB, 'site-close')
+    await shutWindow(p, LIB)
   }),
-  part('all-tools-over-tools', 60, 'All tools opened by its icon lies over a site in a tool that had the keyboard, takes typing, and opens what was typed.', 'Its icon is clicked at a fixed place of a new player\'s bar.', async (p, finds, ctx, s) => {
-    await withSite(p, s)
-    await alone(p)
-    await p.moveTo(RE, 30, 30)
-    const at = await p.box('webview', RE)
-    await p.click([at[0] + at[2] - 60, at[1] + 60])
-    finds.check('the site had the click', await p.wait(() => s.site.said.includes('click'), 2000), show(s.site.said))
-    s.site.said.length = 0
-    await p.allTools()
-    const box = await p.wait(() => p.place('overlay', 'popup'), 1500)
-    if (box) {
+  part('all-tools-over-tools', 60, 'All tools opened by its icon lies over a site in a tool that had the keyboard, takes typing, and opens what was typed.', '', async (p, finds, ctx) => {
+    const page = await withSite(p, ctx.game)
+    try {
+      await moveWindow(p, LIB, 30, 30)
+      const at = siteIn(await p.shot('site-before'))
+      if (!at) throw new NotReached("the site isn't drawn")
+      await p.click([at[0] + at[2] - 60, at[1] + 60])
+      finds.check('the site had the click', await p.wait(() => page.said.includes('click'), 2000), show(page.said))
+      page.said.length = 0
+      await p.tap('overlay', 'all-tools')
+      const box = await p.at('overlay', 'popup', 2000)
+      if (!box) throw new NotReached("All tools didn't open")
       const c = cross(box, at), v = (await p.shot('all-tools')).share(grown(c, -6), PINK)
       if (c[2] * c[3] > 4000) finds.check('it lies over the site', v.share < 0.03, `${Math.round(v.share * 100)} % of ${show(c)} is still the site`)
       else finds.unproven(`All tools and the site weren't at the same place: ${show(box)}, ${show(at)}`)
-    } else finds.unproven("this build doesn't say where All tools is, so whether it lay over the site is only in the picture")
-    await p.act('type regex library')
-    await sleep(400)
-    await p.key('Enter')
-    finds.check('what was typed opens', await p.wait(() => p.shows(LIB), 5000))
-    finds.check('none of it went to the site', !s.site.said.some(l => l.startsWith('key')), show(s.site.said))
+      await p.act('type trades')
+      await sleep(400)
+      await p.key('Enter')
+      finds.check('what was typed opens', await spot(p, TRADES, 'close', 5000), p.places('overlay').map(a => a[0]).slice(0, 40).join(', '))
+      finds.check('none of it went to the site', !page.said.some(l => l.startsWith('key')), show(page.said))
+    } finally { page.shut() }
+    if (await spot(p, TRADES, 'close', 500)) await shutWindow(p, TRADES)
+    await tapIn(p, LIB, 'site-close')
+    await shutWindow(p, LIB)
   }),
-  part('undo-with-nothing-open', 60, 'A saved search is removed and its window, the last one, shut: Undo on the note brings it back, with the overlay open.', '', async (p, finds) => {
-    await p.must(LIB, 'regex library')
-    const rows = () => p.js(`document.querySelectorAll('[data-wm-type="${LIB}"] [data-qa="regex-remove"]').length`)
-    const had = await rows()
-    if (!had) throw new NotReached('no saved search to remove')
-    await p.js(`document.querySelector('[data-wm-type="${LIB}"] [data-qa="regex-remove"]').click()`)
-    finds.check('one is gone', await p.wait(async () => await rows() === had - 1, 2000), `${had}, then ${await rows()}`)
-    await alone(p)
+  part('undo-with-nothing-open', 60, 'A saved search is removed and its window, the last one, shut: Undo on the note brings it back, with the overlay open.', '', async (p, finds, ctx, s) => {
+    const there = await removed(p, s)
+    await shutWindow(p, LIB)
     finds.check('the overlay is still open', !await p.front())
     const undo = await p.wait(() => undoRemoved(p), 2500)
     await p.keep('undo-overlay')
-    if (!undo) {
-      if (!p.session.log.some(l => l.includes('app: overlay where'))) throw new NotReached("this build doesn't say where the note's Undo is")
-      return finds.check('the note with Undo shows', false, `the words there: ${show(p.places('overlay', 'words').map(w => w[0]).slice(0, 12))}`)
-    }
+    if (!finds.check('the note with Undo shows', undo, `the words there: ${show(p.places('overlay', 'words').map(w => w[0]).slice(0, 12))}`)) return
     await p.click(middle(undo))
-    finds.check('it is back', await p.wait(async () => await rows() === had, 3000), `${had}, now ${await rows()}`)
+    finds.check('it is back', await p.wait(there, 6000, 150), show(saved(s, ctx.game).map(e => e.name)))
     finds.check('the note goes', await p.wait(() => !p.places('overlay', 'words').some(w => /^Removed ["\d]/.test(w[0])), 2000))
   }),
-  part('notes-over-the-game', 60, 'The same with the overlay shut: the note shows over the game, Undo works there, and the game gets no click.', '', async (p, finds) => {
-    await p.must(LIB, 'regex library')
-    const rows = () => p.js(`document.querySelectorAll('[data-wm-type="${LIB}"] [data-qa="regex-remove"]').length`)
-    const had = await rows()
-    if (!had) throw new NotReached('no saved search to remove')
-    await p.js(`document.querySelector('[data-wm-type="${LIB}"] [data-qa="regex-remove"]').click()`)
-    await p.wait(async () => await rows() === had - 1, 2000)
+  part('notes-over-the-game', 60, 'The same with the overlay shut: the note shows over the game, Undo works there, and the game gets no click.', '', async (p, finds, ctx, s) => {
+    // The part before this one may have left it out.
+    const id = saved(s, ctx.game).some(e => e.id === 2) ? 2 : 3
+    const there = await removed(p, s, id)
     finds.check('the overlay shuts', await p.overlay(false))
     await p.got()
     const button = await p.wait(() => undoRemoved(p), 3000)
     await p.keep('undo-play')
-    if (!button) return finds.check('the note with Undo shows over the game', false, `the words there: ${show(p.places('overlay', 'words').map(w => w[0]).slice(0, 12))}`)
-    await p.click(middle(button))
-    finds.check('it is back', await p.wait(async () => await rows() === had, 3000), `${had}, now ${await rows()}`)
-    const got = await p.got()
-    finds.check('the game got nothing, and stays in front', !got && await p.front(), got)
+    if (finds.check('the note with Undo shows over the game', button, `the words there: ${show(p.places('overlay', 'words').map(w => w[0]).slice(0, 12))}`)) {
+      await p.click(middle(button))
+      finds.check('it is back', await p.wait(there, 6000, 150), show(saved(s, ctx.game).map(e => e.name)))
+      const got = await p.got()
+      finds.check('the game got nothing, and stays in front', !got && await p.front(), got)
+    }
+    await mustLibrary(p)
+    await shutWindow(p, LIB)
   }),
-  part('hotkey-with-alt', 45, 'A field that waits for a hotkey takes Alt + J, and Escape only ends the waiting.', "The key itself isn't pressed in the game after that.", async (p, finds) => {
-    await p.must(LIB, 'regex library')
-    await p.js(`document.querySelector('[data-wm-type="${LIB}"] [data-qa="regex-edit"]').click()`)
-    const cell = 'button[title="Click, then press a key"]', words = () => p.js(`(document.querySelector('[data-wm-type="${LIB}"] [data-qa="regex-entry-form"] ${cell}')?.textContent ?? '').replace(/\\s+/g, ' ').trim()`)
-    await p.press(cell, LIB)
-    finds.check('it waits for a key', await p.wait(() => p.box('[data-takes-hotkey="all"]', LIB), 2000))
+  part('hotkey-with-alt', 45, 'A field that waits for a hotkey takes Alt + J, and Escape only ends the waiting.', "The key itself isn't pressed in the game after that.", async (p, finds, ctx, s) => {
+    const hotkey = () => saved(s, ctx.game).find(e => e.id === 1)?.hotkey ?? null, waits = () => says(p, LIB, 'Press a key')
+    await mustLibrary(p)
+    await filter(p, 'test 1')
+    await inRow(p, 'saved-1', 'edit')
+    await tapIn(p, LIB, 'entry-hotkey')
+    finds.check('it waits for a key', await p.wait(waits, 2000), wordsIn(p, windowOf(p, LIB)).join(', '))
     await p.key('Alt+J')
-    // Under the mouse a button has no title: the page's own tooltip takes it.
-    await p.act('move 5 5')
-    await sleep(400)
-    const now = await words()
-    finds.check('Alt + J is in it', /Alt/.test(now) && /J/.test(now), now)
-    await p.press(cell, LIB)
+    finds.check('a key ends the waiting', await p.wait(() => !waits(), 2000))
+    await tapIn(p, LIB, 'form-save')
+    finds.check('Alt + J is saved', await p.wait(() => hotkey() === 'Alt + J', 6000, 150), String(hotkey()))
+    await inRow(p, 'saved-1', 'edit')
+    await tapIn(p, LIB, 'entry-hotkey')
+    if (!await p.wait(waits, 2000)) throw new NotReached("it doesn't wait for a key a second time")
     await p.key('Escape')
-    await p.act('move 5 5')
-    await sleep(400)
-    finds.check('Escape leaves the key as it was, and the window open', await words() === now && await p.shows(LIB) && !await p.front(), await words())
-    await p.js(`document.querySelector('[data-wm-type="${LIB}"] [data-qa="regex-cancel"]').click()`)
+    finds.check('Escape ends the waiting, and the window and its form stay', await p.wait(() => !waits(), 2000) && !!windowOf(p, LIB) && !!await spot(p, LIB, 'form') && !await p.front())
+    await tapIn(p, LIB, 'form-save')
+    await sleep(1500)
+    finds.check('with the key as it was', hotkey() === 'Alt + J', String(hotkey()))
+    await shutWindow(p, LIB)
   }),
-  part('f5-and-zoom-in-tools', 60, "With the keyboard in a tool, F5, Ctrl + R, Ctrl + F and zoom do nothing; copy, paste and a row's right click work.", '', async (p, finds) => {
-    await p.must(LIB, 'regex library')
-    const box = await p.press('input', LIB)
-    const text = () => p.js('document.activeElement?.value ?? null'), state = () => p.js('JSON.stringify([window.__stays === 1, devicePixelRatio, innerWidth])')
-    await p.js('window.__stays = 1; 0')
-    const before = await state()
-    await p.act('type abc')
-    for (const k of ['F5', 'Ctrl+R', 'Ctrl+Plus', 'Ctrl+Minus']) { await p.key(k); await sleep(700); finds.check(`${k} does nothing`, await state() === before && await text() === 'abc', `${before}, now ${await state()}, ${await text()}`) }
+  part('f5-and-zoom-in-tools', 60, "With the keyboard in a tool, F5, Ctrl + R, Ctrl + F and zoom do nothing; copy, paste and a row's right click work.", '', async (p, finds, ctx) => {
+    await mustLibrary(p)
+    await filter(p, 'test 2')
+    if (!await p.wait(() => show(rows(p)) === show([ROW]), 3000)) throw new NotReached(`the filter leaves ${rows(p).join(', ') || 'nothing'}`)
+    const state = () => show([windowOf(p, LIB), rows(p), !!p.inside('overlay', windowOf(p, LIB) ?? [0, 0, 0, 0], 'filter')]), before = state(), was = await p.shot('before-keys')
+    const { w, h } = ctx.screen, corner = [Math.round(w / 2), 0, w / 2 - 80, Math.round(h / 4)]
+    for (const k of ['F5', 'Ctrl+R', 'Ctrl+Plus', 'Ctrl+Minus', 'Ctrl+F']) { await p.key(k); await sleep(700); finds.check(`${k} does nothing`, state() === before, `${before}, now ${state()}`) }
     await p.act('down Ctrl'); await p.act('wheel 120'); await p.act('wheel 120'); await p.act('up Ctrl')
     await sleep(500)
-    finds.check('Ctrl + wheel does nothing', await state() === before, `${before}, now ${await state()}`)
-    const was = await p.shot('before-find')
-    await p.key('Ctrl+F')
-    await sleep(700)
-    const { w, h } = p.ctx.screen, bar = (await p.shot('after-find')).changed(was, [Math.round(w / 2), 0, w / 2 - 80, Math.round(h / 4)], [grown(box, 30)])
-    finds.check('Ctrl + F opens no bar of the browser', bar.share < 0.01, `${bar.yes} pixels changed`)
-    await p.click(middle(box))
-    await p.key('Ctrl+A'); await p.key('Ctrl+C'); await p.key('End'); await p.key('Ctrl+V')
-    finds.check('copy and paste work', await p.wait(async () => await text() === 'abcabc', 1500), await text())
-    await p.key('Ctrl+A'); await p.key('Delete')
-    await sleep(400)
-    const row = await p.box('[data-qa="regex-remove"]', LIB) ?? await p.box('.w-icon-btn[title="Copy to clipboard"]', LIB)
+    finds.check('Ctrl + wheel does nothing', state() === before, `${before}, now ${state()}`)
+    const bar = (await p.shot('after-keys')).changed(was, corner, [grown(windowOf(p, LIB), 30)])
+    finds.check('and no bar of a browser is there', bar.all > 5000 && bar.share < 0.01, `${bar.yes} of ${bar.all} pixels changed`)
+    if (await p.act('clip something else') !== 'true') throw new NotReached("the clipboard can't be set")
+    await tapIn(p, LIB, 'filter')
+    await p.key('Ctrl+A'); await p.key('Ctrl+C')
+    finds.check('copy works, and the text is as it was typed', await p.wait(async () => await p.act('clip') === 'test 2', 1500), await p.act('clip'))
+    await p.act('clip test 3')
+    await p.key('Ctrl+A'); await p.key('Ctrl+V')
+    finds.check('and so does paste', await p.wait(() => show(rows(p)) === show(['saved-3']), 2000), rows(p).join(', '))
+    const row = await spot(p, LIB, 'saved-3')
     if (!row) throw new NotReached('no saved search to right-click')
-    await p.act(`right ${row[0] - 160} ${Math.round(row[1] + row[3] / 2)}`)
-    finds.check("a right click opens the row's menu", await p.wait(() => p.box('[role="menu"]'), 2000))
+    await p.act(`right ${middle(row).map(Math.round).join(' ')}`)
+    finds.check("a right click opens the row's menu", await p.at('overlay', 'menu', 2000))
     await p.key('Escape')
     const got = await p.got()
     finds.check('the game got none of it', !got, got)
+    await p.overlay(true)
+    if (await spot(p, LIB, 'close', 1000)) await shutWindow(p, LIB)
   }),
-  part('site-keys', 75, 'With the keyboard in a site: Escape, Ctrl + W and Shift + Space go back to the game, Ctrl + Space stays the site\'s own, as in today\'s app.', "The site is a page of this PC, not one of the internet's.", async (p, finds, ctx, s) => {
-    const at = await withSite(p, s)
-    await alone(p)
+  part('site-keys', 75, 'With the keyboard in a site: Escape, Ctrl + W and Shift + Space go back to the game, Ctrl + Space stays the site\'s own, as in today\'s app.', "The site is a made-up page at its own address.", async (p, finds, ctx) => {
+    const page = await withSite(p, ctx.game)
     const inSite = async () => {
-      if (!await p.overlay(true) || !await p.wait(() => p.shows(RE), 3000)) return false
-      await sleep(400)
-      const b = await p.box('webview', RE) ?? at
-      await p.click(middle(b))
-      s.site.said.length = 0
+      if (!await p.overlay(true) || !await spot(p, LIB, 'beside', 3000)) return false
+      await sleep(600)
+      const at = siteIn(await p.shot('site-keys'))
+      if (!at) return false
+      await p.click(middle(at))
+      page.said.length = 0
       await p.act('type a')
-      return p.wait(() => s.site.said.includes('key KeyA'), 2000)
+      return p.wait(() => page.said.includes('key KeyA'), 2000)
     }
-    for (const k of ['Escape', 'Ctrl+W', 'Shift+Space']) {
-      if (!finds.check(`the site has the keyboard before ${k}`, await inSite(), show(s.site.said))) continue
-      await p.key(k)
-      finds.check(`${k} on a site goes back to the game`, await p.wait(() => p.front(), 2000))
-    }
-    if (finds.check('the site has the keyboard before Ctrl+Space', await inSite(), show(s.site.said))) {
-      await p.key('Ctrl+Space')
-      finds.check('Ctrl+Space goes to the site', await p.wait(() => s.site.said.includes('key Ctrl+Space'), 2000), show(s.site.said))
-      await sleep(700)
-      finds.check('and opens nothing: no search, no All tools, and the overlay stays', !searchUp(p) && !p.place('overlay', 'popup') && await p.shows(RE) && !await p.front())
-      await p.key('Escape')
-      await sleep(400)
-    }
+    try {
+      for (const k of ['Escape', 'Ctrl+W', 'Shift+Space']) {
+        if (!finds.check(`the site has the keyboard before ${k}`, await inSite(), show(page.said))) continue
+        await p.key(k)
+        finds.check(`${k} on a site goes back to the game`, await p.wait(() => p.front(), 2000))
+      }
+      if (finds.check('the site has the keyboard before Ctrl+Space', await inSite(), show(page.said))) {
+        await p.key('Ctrl+Space')
+        finds.check('Ctrl+Space goes to the site', await p.wait(() => page.said.includes('key Ctrl+Space'), 2000), show(page.said))
+        await sleep(700)
+        finds.check('and opens nothing: no search, no All tools, and the overlay stays', !searchUp(p) && !p.place('overlay', 'popup') && windowOf(p, LIB) && !await p.front())
+      }
+    } finally { page.shut() }
+    await p.overlay(true)
+    if (await spot(p, LIB, 'close', 3000)) await shutWindow(p, LIB)
   }),
   part('price-alert', 20, 'A price alert of the page reaches the app.', '', async (p, finds) => {
     p.mark()
@@ -306,21 +309,23 @@ async function alerts (p, finds, s, name, line) {
   finds.check(`${name}: one sound, closed after`, after.length > 0 && after.every(l => l.includes('now closed')) && after.filter(l => !l.includes(' 0 notes')).length === 1, show(after))
 }
 const sounds = [
-  part('tool-sounds', 60, 'A site is silent until it is clicked, and heard after.', "Measured as what the app's processes give to Windows, not at the speakers. The site is a page of this PC. The tools' own sounds: alert-sounds.", async (p, finds, ctx, s) => {
+  part('tool-sounds', 60, 'A site is silent until it is clicked, and heard after.', "Measured as what the app's processes give to Windows, not at the speakers. The site is a made-up page at its own address. The tools' own sounds: alert-sounds.", async (p, finds, ctx, s) => {
     if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')
     s.lines(whisper(buyer()))
     const own = await hears(p)
     finds.check("a tool's sound is heard, with nothing clicked yet", own.first !== null, `${own.first} ms, ${own.top} of 1000`)
-    const at = await withSite(p, s, '#sound')
-    await alone(p)
-    finds.check('the site plays', await p.wait(() => s.site.said.includes('sound running'), 4000), show(s.site.said.slice(-3)))
+    const page = await withSite(p, ctx.game, '#sound'), at = siteIn(await p.shot('site-sound'))
+    if (!at) throw new NotReached("the site isn't drawn")
+    finds.check('the site plays', await p.wait(() => page.said.includes('sound running'), 4000), show(page.said.slice(-3)))
     const muted = +await p.act('sound 1200')
     finds.check('but nobody hears it before a click', muted <= 1, `${muted} of 1000`)
     await p.click(middle(at))
     const loud = await hears(p)
     finds.check('and after a click it is heard', loud.first !== null, `${loud.first} ms, ${loud.top} of 1000`)
-    await p.js(`document.querySelector('[data-wm-type="${RE}"] webview').src = 'about:blank'; 0`)
-    await sleep(300)
+    page.shut()
+    await tapIn(p, LIB, 'site-close')
+    finds.check('and no more once the site is shut', await p.wait(async () => +await p.act('sound 400') <= 1, 5000))
+    await shutWindow(p, LIB)
   })
 ]
 /** Each with the page in another state. A run that hears nothing fails. */
@@ -331,7 +336,7 @@ const alarms = [
     // Windows lets go of a sound device after a while with nothing on it.
     await sleep(12000)
     await whispered(p, finds, s, 'after a pause')
-    await p.must(LIB, 'regex library')
+    await p.must(PAGED.type, PAGED.name)
     p.mark()
     await alone(p)
     await p.overlay(false)
@@ -360,9 +365,9 @@ const alarms = [
 ]
 const goes = [
   part('game-closes', 90, 'The game closes with a tool open: the app stays, and the same game again has the tool with what was in it.', '', async (p, finds) => {
-    await p.must(LIB, 'regex library')
-    await p.press('input', LIB)
-    await p.act('type flec')
+    await mustLibrary(p)
+    await filter(p, 'test 2')
+    if (!await p.wait(() => show(rows(p)) === show([ROW]), 3000)) throw new NotReached(`the filter leaves ${rows(p).join(', ') || 'nothing'}`)
     p.mark()
     if (await p.act('leave') !== 'true') throw new NotReached("the stand-in's window didn't shut")
     await sleep(2500)
@@ -372,14 +377,13 @@ const goes = [
     finds.check('the app finds the game again', await p.wait(() => p.said(`game: Woke windows ${p.ctx.game}`), 8000))
     await sleep(2500)
     finds.check('the overlay opens over it', await p.overlay(true))
-    const back = await p.open(LIB, 'regex library')
-    finds.check('the tool opens', back)
-    const text = await p.js(`document.querySelector('[data-wm-type="${LIB}"] input')?.value ?? null`)
-    finds.check("the same page, with what was typed in it", text === 'flec', String(text))
+    finds.check('the tool opens', await openWindow(p, LIB, 'regex library'), p.places('overlay').map(a => a[0]).slice(0, 40).join(', '))
+    finds.check('with what was typed in it', await p.wait(() => show(rows(p)) === show([ROW]), 3000), rows(p).join(', '))
+    await shutWindow(p, LIB)
   }),
   part('game-switch', 90, "The game closes and the other one starts: the tools are the other game's.", 'Back to the first game.', async (p, finds) => {
     const to = 3 - p.ctx.game, [type, name] = to === 2 ? ['woke-runeshape-scan', 'expedition solver'] : ['woke-wickerman', 'wickerman']
-    await p.must(LIB, 'regex library')
+    await mustLibrary(p)
     p.mark()
     if (await p.act('leave') !== 'true') throw new NotReached("the stand-in's window didn't shut")
     await sleep(1500)
@@ -389,9 +393,7 @@ const goes = [
     await sleep(3000)
     await p.look()
     await sleep(2500)
-    // The app itself draws the solver: the page knows nothing of it.
-    if (to === 2) { await p.overlay(true); await p.allTools(); await p.act(`type ${name}`); await sleep(350); await p.key('Enter') }
-    finds.check(`${name}, only in PoE ${to}, opens`, to === 2 ? await p.at('overlay', type, 10000) : await p.open(type, name))
+    finds.check(`${name}, only in PoE ${to}, opens`, await openWindow(p, type, name), p.places('overlay').map(a => a[0]).slice(0, 40).join(', '))
     await p.keep('other-game')
   })
 ]
