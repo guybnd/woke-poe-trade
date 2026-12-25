@@ -55,7 +55,7 @@ impl Words {
     }
 }
 /// What a card is drawn with: a pinned one can be smaller.
-pub struct Ink { pub words: Option<Words>, pub z: f32, pub id: Id, pub lies: Lies, scroll: Option<ScrollHandle>, pub poe2: bool, set: Set, play: WeakEntity<Play>, typing: Option<(u32, Entity<Field>)> }
+pub struct Ink { pub words: Option<Words>, pub z: f32, pub id: Id, pub lies: Lies, scroll: Option<ScrollHandle>, pub poe2: bool, set: Set, play: WeakEntity<Play>, typing: Option<(u32, Entity<Field>)>, /** The one a tool's own card has open, by its name. */ box_of: Option<(SharedString, Entity<Field>)> }
 impl Ink {
     /// The box typed in now, when it's this one.
     pub fn typing(&self, u: u32) -> Option<Entity<Field>> { self.typing.as_ref().filter(|t| t.0 == u).map(|t| t.1.clone()) }
@@ -152,6 +152,14 @@ impl Ink {
     pub fn does(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
         let tell = self.tells(act, arg);
         d.placed(id).cursor_pointer().on_click(move |_, _, cx| tell(cx))
+    }
+    /// A box to type a number in, open under this name: put it where the number was.
+    pub fn box_of(&self, name: &str) -> Option<Entity<Field>> { self.box_of.as_ref().filter(|b| *b.0 == *name).map(|b| b.1.clone()) }
+    /// Opens it with `now` in it, also while the game has the keyboard. Enter, or a press
+    /// elsewhere, comes to the tool as `act(name, what was typed)`, Escape as nothing.
+    pub fn types(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> {
+        let (play, tool, name, now) = (self.play.clone(), self.id, SharedString::from(name.to_string()), now.to_string());
+        move |w, cx| { let _ = play.update(cx, |p, cx| p.open_box(tool, name.clone(), &now, w, cx)); }
     }
     /// The same for a part that has its own click.
     pub fn tells(&self, act: &str, arg: &str) -> impl Fn(&mut App) + use<> {
@@ -434,7 +442,7 @@ impl Play {
     // ---- drawing ----
 
     fn set(&self) -> Set { woke_ui::look::art(self.core.world.poe2()) }
-    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { words: self.words.clone(), z, id, lies: Lies::InCard, scroll: None, set: self.set(), poe2: self.core.world.poe2(), play: cx.entity().downgrade(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())) } }
+    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { words: self.words.clone(), z, id, lies: Lies::InCard, scroll: None, set: self.set(), poe2: self.core.world.poe2(), play: cx.entity().downgrade(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())), box_of: self.typing.as_ref().filter(|t| t.id == id).and_then(|t| Some((t.own.as_ref()?.name.clone(), t.field.clone()))) } }
 
     fn icon(&self, g: &Group, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);

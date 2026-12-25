@@ -37,6 +37,8 @@ impl Feature for Recorder {
         let (league, poe2) = (book.league.clone(), book.poe2);
         cx.ask_later(Lane::Files, "market-save", json!({ "snapshot": snapshot }), move |said, me, cx| {
             me.last = Saved { league, poe2, at, count: me.last.count + 1, error: said.err() };
+            // The pages that look back in them save none of their own in this app.
+            if me.last.error.is_none() { cx.tell_page("market-saved", json!({ "league": me.last.league, "ts": at })) }
             cx.changed();
         });
     }

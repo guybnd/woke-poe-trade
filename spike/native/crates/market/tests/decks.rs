@@ -196,6 +196,9 @@ fn a_big_card() {
     draw(&all, &[line(t + 2, "The Doctor")]);
     at(&h, "no popup", |s| s.hit.is_none());
     until("heard", || (app.sounds.lock().unwrap().len() == 3).then_some(()));
+    let shown = app.shown.lock().unwrap().clone();
+    assert_eq!(shown[0], json!({ "kind": "deck-hit", "hit": { "name": "The Doctor", "deck": 2, "chaosText": "9 div", "resultText": "+12 div", "sample": false } }));
+    assert_eq!((shown.len(), &shown[1]["hit"]["name"], &shown[2]["hit"]["sample"], &shown[3]["hit"]), (4, &json!("The Nurse"), &json!(true), &Value::Null));
     end(&all, &app);
 }
 #[test]

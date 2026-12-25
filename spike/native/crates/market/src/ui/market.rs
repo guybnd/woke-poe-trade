@@ -429,7 +429,7 @@ impl Body for MarketWindow {
     fn go(&mut self, to: &Value, _: &mut Window, cx: &mut Context<Self>) {
         match to["tab"].as_str() { Some("prices") => { self.look_for("", cx); self.turn(Tab::Prices, cx) } Some("map") => { self.look_for("", cx); self.turn(Tab::Map, cx) } _ => () }
         // From the search over the game: you asked for this item, so an old filter mustn't hide it.
-        if let Some(text) = to["search"].as_str() {
+        if let Some(text) = to["search"].as_str().or_else(|| to["tab"].as_str()?.strip_prefix("search:")) {
             if self.state().is_none_or(|s| s.picks.tab == Tab::Prices) { self.turn(Tab::Movers, cx) }
             self.feature.act(Do::Corrupted(Corrupted::Any));
             self.look_for(text, cx);

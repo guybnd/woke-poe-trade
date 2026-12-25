@@ -12,6 +12,8 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
+use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsIcon, FlipsWindow, MarketIcon, MarketWindow};
+use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_settings::Game;
 use woke_window::Windows;
 
@@ -19,14 +21,29 @@ use woke_window::Windows;
 ///
 /// Trades (woke_trades) and Trade searches (woke_searches) join with their windows:
 /// as long as today's pages do the same work, each line would be heard twice.
-fn all(_to: &Features) {}
+fn all(to: &Features) {
+    to.add(Recorder::default);
+    to.add(Market::default);
+    to.add(Flips::default);
+    to.add(Decks::default);
+    to.add(Disenchant::default);
+}
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
-pub fn windows(_of: &Features, _to: &mut Windows) {}
+pub fn windows(of: &Features, to: &mut Windows) {
+    if let Some((h, saved)) = of.get::<Market>().zip(of.get::<Recorder>()) { to.add(move |at, w, cx| MarketWindow::new(at, h.clone(), saved.clone(), w, cx)) }
+    if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| FlipsWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Disenchant>() { to.add(move |at, w, cx| DustWindow::new(at, h.clone(), w, cx)) }
+}
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature
 /// wants it, with the window shut too. `if let Some(h) = of.get::<Searches>() { woke_window::site::led_by(KIND, &h, wish, tell, cx) }`.
 pub fn sites(_of: &Features, _cx: &mut gpui::App) {}
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
-pub fn icons(_of: &Features, _to: &mut Play, _cx: &mut gpui::Context<Play>) {}
+pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
+    if let Some(h) = of.get::<Market>() { to.add(&h, |h, _| Some(Box::new(MarketIcon(h))), cx) }
+    if let Some(h) = of.get::<Flips>() { to.add(&h, |h, _| Some(Box::new(FlipsIcon(h))), cx) }
+    if let Some(h) = of.get::<Decks>() { to.add(&h, |h, _| Some(Box::new(DecksIcon(h))), cx) }
+}
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
@@ -82,6 +99,7 @@ impl App for Ours {
     fn search_stash(&self, text: &str) { platform::search_stash(text) }
     fn sound(&self, sound: Sound) { play(sound) }
     fn open(&self, kind: &str, to: Value) { self.say(Word::Open(kind.into(), to)) }
+    fn over(&self, what: Value) { self.say(Word::Over(what)) }
     fn link(&self, url: &str) {
         use woke_pages::desk::Desk as _;
         // It looks at the address itself, and a test's start opens nothing.

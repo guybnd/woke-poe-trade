@@ -3,7 +3,9 @@ import { createGlobalState } from '@/util/vue'
 import { usePoeninja } from '@/web/background/Prices'
 import { onWokePricesLoaded, replayWokePrices } from './hook'
 import { findDivinePrice, parseDenseChunks } from './parse'
-import { saveSnapshot } from './db'
+import { forgetLatest, saveSnapshot } from './db'
+import { MainProcess } from '@/web/background/IPC'
+import { drawnNatively } from '../shared/native'
 import type { Snapshot } from './types'
 import { perfTime, perfTimeAsync, whenIdle } from '../shared/perf'
 
@@ -27,8 +29,17 @@ const useCollectorState = createGlobalState(() => {
   // Bumped after every save so views can reload.
   const revision = shallowRef(0)
 
+  // The native app saves them itself, whichever tool is on: the page only hears of it.
+  const native = drawnNatively('woke-market-tracker')
+  if (native) {
+    MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
+      if (topic !== 'market-saved') return
+      forgetLatest((data as { league: string }).league)
+      revision.value++
+    })
+  }
   onWokePricesLoaded((league, chunks, ts) => {
-    if (users === 0) return
+    if (users === 0 || native) return
     // Parsing and saving a few thousand rows takes a while; wait for a quiet
     // moment so it never delays a price check.
     whenIdle(() => { collect(league, chunks, ts) })

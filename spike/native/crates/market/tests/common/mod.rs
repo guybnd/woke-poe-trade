@@ -34,10 +34,10 @@ pub fn same(what: &str, got: Value, want: &Value) {
 
 type Files = dyn Fn(Option<Game>, &str, &Value) -> Asked + Send + Sync;
 /// The app's files are `files`; everything it was asked to do is kept.
-pub struct Fake { pub settings: Mutex<Arc<Value>>, pub files: Box<Files>, pub asked: Mutex<Vec<(Game, String, Value)>>, pub told: Mutex<Vec<(String, String)>>, pub logged: Mutex<Vec<String>>, pub saves: Mutex<u32>, /** The game's log from before. */ pub old: Mutex<Vec<(String, Option<i64>)>>, pub sounds: Mutex<Vec<Sound>> }
+pub struct Fake { pub settings: Mutex<Arc<Value>>, pub files: Box<Files>, pub asked: Mutex<Vec<(Game, String, Value)>>, pub told: Mutex<Vec<(String, String)>>, pub logged: Mutex<Vec<String>>, pub saves: Mutex<u32>, /** The game's log from before. */ pub old: Mutex<Vec<(String, Option<i64>)>>, pub sounds: Mutex<Vec<Sound>>, /** Shown over the game, and told to the pages. */ pub shown: Mutex<Vec<Value>> }
 impl Fake {
     pub fn new(tool: Value, woke: Value, files: impl Fn(Option<Game>, &str, &Value) -> Asked + Send + Sync + 'static) -> Arc<Fake> {
-        Arc::new(Fake { settings: Mutex::new(Arc::new(json!({ "widgets": [tool], "woke": woke }))), files: Box::new(files), asked: Mutex::default(), told: Mutex::default(), logged: Mutex::default(), saves: Mutex::default(), old: Mutex::default(), sounds: Mutex::default() })
+        Arc::new(Fake { settings: Mutex::new(Arc::new(json!({ "widgets": [tool], "woke": woke }))), files: Box::new(files), asked: Mutex::default(), told: Mutex::default(), logged: Mutex::default(), saves: Mutex::default(), old: Mutex::default(), sounds: Mutex::default(), shown: Mutex::default() })
     }
     pub fn tool(&self) -> Value { self.settings.lock().unwrap()["widgets"][0].clone() }
     pub fn ops(&self) -> Vec<String> { self.asked.lock().unwrap().iter().map(|a| a.1.clone()).collect() }
@@ -53,7 +53,8 @@ impl App for Fake {
     fn open(&self, _: &str, _: Value) {}
     fn link(&self, _: &str) {}
     fn alert(&self, title: &str, body: &str) { self.told.lock().unwrap().push((title.into(), body.into())) }
-    fn tell_page(&self, _: &str, _: Value) {}
+    fn over(&self, what: Value) { self.shown.lock().unwrap().push(what) }
+    fn tell_page(&self, topic: &str, data: Value) { self.shown.lock().unwrap().push(json!([topic, data])) }
     fn data_root(&self, _: Game) -> std::path::PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public") }
     fn log(&self, line: &str) { self.logged.lock().unwrap().push(line.into()) }
 }

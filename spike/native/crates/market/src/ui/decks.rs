@@ -162,7 +162,7 @@ impl DecksWindow {
     // ---- a card's own price, and left out ----
 
     fn type_price(&mut self, id: &Arc<str>, r: &Row, w: &mut Window, cx: &mut Context<Self>) {
-        let was = r.each.filter(|e| *e > 0.).map(|e| js::num(js::fixed(e, (5. - e.log10().floor()).clamp(0., 12.) as usize))).unwrap_or_default();
+        let was = typed_as(r);
         let field = cx.new(|cx| { let mut f = Field::number("price", w, cx); f.set(was.clone(), cx); f.select_all_text(cx); f });
         w.focus(&field.read(cx).focus_handle(cx), cx);
         let heard = cx.subscribe_in(&field, w, |this, _, e: &FieldEvent, w, cx| if matches!(e, FieldEvent::Submit | FieldEvent::Blur) { this.typed(true, w, cx); });
@@ -172,8 +172,7 @@ impl DecksWindow {
     fn typed(&mut self, keep: bool, w: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some((id, name, was, field, _)) = self.typing.take() else { return false };
         let now = field.read(cx).text().trim().to_string();
-        // The same, emptied, or no number: nothing changes.
-        if keep && now != was && let Some(n) = now.parse::<f64>().ok().filter(|n| n.is_finite() && *n >= 0.) { self.feature.act(Do::Price(id, name, Some(n))) }
+        if keep && now != was && let Some(n) = read(&now) { self.feature.act(Do::Price(id, name, Some(n))) }
         if field.read(cx).is_focused(w) { w.focus(&self.focus, cx) }
         cx.notify();
         true
@@ -329,6 +328,11 @@ impl Render for DecksWindow {
 // ---- its icon ----
 
 /// Over the game while a session runs, with how many decks.
+/// A card's price as its box starts with it, in chaos.
+fn typed_as(r: &Row) -> String { r.each.filter(|e| *e > 0.).map(|e| js::num(js::fixed(e, (5. - e.log10().floor()).clamp(0., 12.) as usize))).unwrap_or_default() }
+/// What was typed. Emptied, or no number: nothing changes.
+fn read(typed: &str) -> Option<f64> { typed.parse().ok().filter(|n: &f64| n.is_finite() && *n >= 0.) }
+
 pub struct DecksIcon(pub Handle<Decks>);
 impl DecksIcon { fn state(&self, w: &World) -> Option<Arc<Shown>> { self.0.state().filter(|s| !s.poe2 && !w.poe2()) } }
 impl Tool for DecksIcon {
@@ -347,8 +351,13 @@ impl Tool for DecksIcon {
             let id: SharedString = format!("card-{}", r.name).into();
             let act = div().absolute().right_0().top_0().bottom_0().flex().items_center().invisible().group_hover(id.clone(), |d| d.visible()).child(
                 ink.does(div().px(px(5.)).py(px(3.)).rounded(px(2.)).bg(PANEL_SOLID).text_color(DIM), "leave", if r.out { "back" } else { "out" }, &r.name).hover(|d| d.text_color(GOLD)).child(icon(if r.out { '\u{f0e2}' } else { '\u{f05e}' }, XS)).tooltip(tip(if r.out { "Count it again" } else { "Leave out: it stops counting" })));
-            let number = Profit { edits: false, ..Profit::priced(r.out, r.mine) }.number("price", worth(r, &n.rates), &on(|_, _: &mut Window, _: &mut App| ()));
-            cells_of(div().placed(id.clone()).group(id).relative().flex().flex_none().items_center(), r, false, act, div().flex().items_center().gap(px(3.)).children(paused(&sum, r)).child(hint(number, &sum, r)).into_any_element()).into_any_element()
+            let (name, line) = (format!("price:{}", r.name), Profit::priced(r.out, r.mine));
+            let opens = ink.types(&name, &typed_as(r));
+            let end = match ink.box_of(&name) {
+                Some(f) => well(true).placed("price-box").w(woke_ui::look::wide(70.)).h(woke_ui::look::tall(20.)).px(px(4.)).child(f).into_any_element(),
+                None => div().flex().items_center().gap(px(3.)).children(paused(&sum, r)).child(hint(line.number(SharedString::from(format!("price {}", r.name)), worth(r, &n.rates), &on(move |_, w: &mut Window, cx: &mut App| opens(w, cx))), &sum, r)).into_any_element(),
+            };
+            cells_of(div().placed(id.clone()).group(id).relative().flex().flex_none().items_center(), r, false, act, end).into_any_element()
         };
         let more = t.rows.len().saturating_sub(IN_CARD);
         div().flex().flex_col().gap(px(6.)).px(px(PAD)).pt(px(6.)).child(stats(&sum, &n.rates)).children(chips(&sum)).children(chart(&sum.chart))
@@ -364,6 +373,7 @@ impl Tool for DecksIcon {
                 self.0.act(Do::New)
             }
             "out" | "back" => if let Some(id) = now { self.0.act(Do::Out(id, arg.into(), act == "out")) },
+            _ if act.starts_with("price:") => if let (Some(id), Some(n)) = (now, read(arg)) { self.0.act(Do::Price(id, act[6..].into(), Some(n))) },
             "place" | "window" => {
                 if act == "place" { self.0.act(Do::Place(true)) }
                 if let Some(id) = w.window(KIND) { w.say(PlayEvent::Open(id)) }

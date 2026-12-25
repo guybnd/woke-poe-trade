@@ -7344,6 +7344,7 @@ dependencies = [
  "woke-live",
  "woke-loot",
  "woke-made-up",
+ "woke-market",
  "woke-net",
  "woke-over",
  "woke-pages",

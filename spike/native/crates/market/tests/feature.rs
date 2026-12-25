@@ -108,6 +108,29 @@ fn stopping_to_watch_can_be_undone_with_its_alert() {
 }
 
 #[test]
+fn what_an_items_menu_watches_is_watched_here() {
+    for poe2 in [false, true] {
+        let app = Fake::new(tool(poe2, 0.5), json!({}), none);
+        let all = Features::new(app.clone(), Played::new(game(poe2), "L"));
+        let h = all.add(Market::default);
+        all.settings(&on(KIND));
+        all.prices(prices(10., poe2, "L", 1.));
+        until("one", || h.state().filter(|s| s.watched.len() == 1 && s.watched[0].now.is_some()));
+        // It writes to the settings by itself (app/src/overlay/item_ties.rs).
+        let list = |v: &mut Value, f: &dyn Fn(&mut Vec<Value>)| { let w = &mut v["widgets"][0]; f((if poe2 { &mut w["poe2"]["watchlist"] } else { &mut w["watchlist"] }).as_array_mut().unwrap()) };
+        woke_feature::App::change(&*app, &mut |v| list(v, &|l| l.push(json!({ "type": "Currency", "name": "Divine Orb", "variant": "" }))));
+        all.settings(&on(KIND));
+        let s = until("two", || h.state().filter(|s| s.watched.len() == 2));
+        assert!(s.watched[1].now.is_some());
+        // Its alert is set in the window, and Undo in the menu takes it out again.
+        woke_feature::App::change(&*app, &mut |v| list(v, &|l| { l.pop(); }));
+        all.settings(&on(KIND));
+        until("one again", || h.state().filter(|s| s.watched.len() == 1));
+        end(&all, &app);
+    }
+}
+
+#[test]
 fn before_poe_ninja_answers_the_last_saved_prices_show() {
     for poe2 in [false, true] {
         let app = Fake::new(tool(poe2, 0.5), json!({}), |_, op, _| Ok(if op == "market-latest" { json!([{ "league": "L", "ts": 7, "divine": 100, "items": [{ "type": "Currency", "name": "Divine Orb", "variant": "", "chaos": 100 }, { "type": "Currency", "name": "Divine Orb", "variant": "", "chaos": 100 }, { "type": "Currency", "name": "Orb of Annulment", "variant": "", "chaos": 90 }] }]).to_string() } else { "null".into() }));
@@ -143,6 +166,7 @@ fn every_price_is_saved_once_whichever_tool_is_on() {
         all.prices(prices(11., poe2, "L", 6.));
         let s = until("saved", || h.state().filter(|s| s.error.is_none()));
         assert_eq!((s.count, s.at), (2, 6.));
+        assert_eq!(*app.shown.lock().unwrap(), [json!(["market-saved", { "league": "L", "ts": 6. }])], "the pages hear of what was saved, and only of that");
         let asked = app.asked.lock().unwrap().clone();
         assert_eq!(asked.len(), 2);
         let snap = &asked[1].2["snapshot"];

@@ -231,14 +231,15 @@ impl Decks {
         let deck = s.deck_chaos.or(self.prices.deck);
         let result = decks::totals(&s.draws, &self.prices, deck, Some(Filter::read(&self.tool)), &|_| false, &s.edits).result;
         let rates = self.rates_at(divine);
-        if self.tool["hitPopup"] == true { self.show(Some((f.name, f.deck, rates.price(chaos), result.map_or("—".into(), |r| decks::signed(r, |c| rates.price(c))), false))) }
-        else if self.hit.as_ref().is_some_and(|h| h.sample) { self.show(None) }
+        if self.tool["hitPopup"] == true { self.show(Some((f.name, f.deck, rates.price(chaos), result.map_or("—".into(), |r| decks::signed(r, |c| rates.price(c))), false)), cx) }
+        else if self.hit.as_ref().is_some_and(|h| h.sample) { self.show(None, cx) }
         if self.tool["hitSound"] == true { cx.sound(Sound::BigCard) }
     }
-    fn show(&mut self, hit: Option<(String, usize, String, String, bool)>) {
+    fn show(&mut self, hit: Option<(String, usize, String, String, bool)>, cx: &Cx<Self>) {
         self.count += 1;
         let n = self.count;
         self.hit = hit.map(|(name, deck, price, result, sample)| Arc::new(Hit { n, name, deck, price, result, sample }));
+        cx.over(json!({ "kind": "deck-hit", "hit": self.hit.as_ref().map(|h| json!({ "name": h.name, "deck": h.deck, "chaosText": h.price, "resultText": h.result, "sample": h.sample })) }));
     }
 
     // ---- what is in sight ----
@@ -361,7 +362,7 @@ impl Feature for Decks {
             Do::Look(on) => {
                 self.look = on;
                 // The sample is only for putting it in its place.
-                if !on && self.hit.as_ref().is_some_and(|h| h.sample) { self.show(None) }
+                if !on && self.hit.as_ref().is_some_and(|h| h.sample) { self.show(None, cx) }
                 self.load_if_seen(cx)
             }
             Do::Card(on) => self.card = on,
@@ -378,8 +379,8 @@ impl Feature for Decks {
             },
             Do::Back(id) => if let Some(r) = self.gone.iter().find(|r| *r.id == *id).cloned() { self.keep(cx, r, |e, me, _| me.say(format!("Couldn't save it: {e}"))) },
             Do::Read => self.load(cx),
-            Do::Place(true) => { let rates = self.rates_at(self.session.as_ref().and_then(|s| s.divine).or(self.prices.divine)); self.show(Some(("The Doctor".into(), 1, rates.price(900.), "—".into(), true))) }
-            Do::Place(false) => if self.hit.as_ref().is_some_and(|h| h.sample) { self.show(None) },
+            Do::Place(true) => { let rates = self.rates_at(self.session.as_ref().and_then(|s| s.divine).or(self.prices.divine)); self.show(Some(("The Doctor".into(), 1, rates.price(900.), "—".into(), true)), cx) }
+            Do::Place(false) => if self.hit.as_ref().is_some_and(|h| h.sample) { self.show(None, cx) },
         }
         self.look_again(cx);
     }
@@ -392,7 +393,10 @@ impl Feature for Decks {
         if self.save_at.is_some_and(|at| at <= now) { self.write(cx) }
         self.look_again(cx);
     }
-    fn stop(&mut self, cx: &mut Cx<Self>) { self.write(cx) }
+    fn stop(&mut self, cx: &mut Cx<Self>) {
+        if self.hit.as_ref().is_some_and(|h| h.sample) { self.show(None, cx) }
+        self.write(cx)
+    }
 }
 impl Decks {
     fn load_if_seen(&mut self, cx: &mut Cx<Self>) { if self.look && self.files.is_none() { self.load(cx) } }

@@ -200,6 +200,8 @@ pub struct Core {
     kept: Option<Kept>,
     /// What the page shows for the part of a card the mouse is on.
     page_tip: Option<PageTip>,
+    /// A box on this tool's own card is typed in: the card stays, wherever the mouse goes.
+    typing: Option<Id>,
     /// The menu a right-click in this icon's card opened, and when it goes: the mouse left both.
     item_menu: Option<(Id, picture::Picture)>,
     item_menu_due: Option<f64>,
@@ -251,7 +253,7 @@ impl Core {
         let game = settings.borrow().game;
         let mut c = Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
-            tools: tools::all(game), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
+            tools: tools::all(game), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, typing: None, item_menu: None, item_menu_due: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, notes: Notes::default(), found: false, active: false, blocked: false, seen: false,
         };
@@ -735,7 +737,7 @@ impl Core {
         let due: Vec<(Id, bool)> = self.due.iter().filter(|(_, d)| d.0 <= now).map(|(id, d)| (*id, d.1)).collect();
         for (id, on) in due {
             self.due.remove(id);
-            if !on && self.tip_held() { self.due.insert(id, (now + CLOSE_AFTER, false)); continue }
+            if !on && (self.tip_held() || self.typing == Some(id)) { self.due.insert(id, (now + CLOSE_AFTER, false)); continue }
             if on { self.show_card(id) } else {
                 if self.card == Some(id) { self.card = None }
                 if self.menu == Some(id) { self.menu = None }
