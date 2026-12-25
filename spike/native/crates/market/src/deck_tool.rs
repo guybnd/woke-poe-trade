@@ -51,6 +51,8 @@ pub struct Shown {
     pub open: Option<Opened>,
     pub filter: Filter,
     pub popup: bool,
+    /// The cheap cards' line is unfolded, in the window and on the card.
+    pub cheap: bool,
     pub hit: Option<Arc<Hit>>,
     /// Something to say, by its number: a file couldn't be written.
     pub note: Option<(u32, String)>,
@@ -78,6 +80,8 @@ pub enum Do {
     Back(Arc<str>),
     /// Reads the saved ones again.
     Read,
+    /// The cheap cards' line unfolded, or folded.
+    Cheap(bool),
     /// The popup's sample is up, or gone.
     Place(bool),
 }
@@ -295,7 +299,7 @@ impl Feature for Decks {
         Shown {
             poe2: self.poe2, rates: self.rates, at: self.prices.at(), files: self.files.clone().unwrap_or(Files::Reading), saved: self.records.len(), past: self.list.clone(), own: self.own, deck: self.prices.deck, open: self.opened.clone(),
             now: self.session.as_ref().filter(|_| !self.poe2).map(|s| Now { id: s.id.as_str().into(), started_at: s.started_at, decks: s.draws.len(), glow: glow(s), summary: self.summary.clone(), rates: self.rates_at(s.divine.or(self.prices.divine)) }),
-            filter: Filter::read(&self.tool), popup: self.tool["hitPopup"] == true, hit: self.hit.clone(), note: self.note.clone(),
+            filter: Filter::read(&self.tool), popup: self.tool["hitPopup"] == true, cheap: self.tool["cheapOpen"] == true, hit: self.hit.clone(), note: self.note.clone(),
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) {
@@ -317,7 +321,7 @@ impl Feature for Decks {
         let (now, mut any) = (cx.now(), false);
         for l in log.lines() {
             let Some(name) = decks::card(&l.text) else { continue };
-            if !self.seen.count(&l.text, l.written.unwrap_or(l.at)) { continue }
+            if !self.seen.count(&l.text, l.written.unwrap_or(l.at), log.live()) { continue }
             if self.session.as_ref().is_some_and(|s| s.over(l.at)) { self.finish(cx) }
             let (deck, divine) = (self.prices.deck, self.prices.divine);
             let s = self.session.get_or_insert_with(|| Live::begin(l.at, &cx.played().league, deck, divine));
@@ -361,8 +365,6 @@ impl Feature for Decks {
         match what {
             Do::Look(on) => {
                 self.look = on;
-                // The sample is only for putting it in its place.
-                if !on && self.hit.as_ref().is_some_and(|h| h.sample) { self.show(None, cx) }
                 self.load_if_seen(cx)
             }
             Do::Card(on) => self.card = on,
@@ -372,6 +374,7 @@ impl Feature for Decks {
             Do::Price(id, name, each) => self.edit(cx, &id, |e| decks::edit(e, &name, |e| e.each = each)),
             Do::Out(id, name, out) => self.edit(cx, &id, |e| decks::edit(e, &name, |e| e.out = out)),
             Do::Count(on) => { self.tool["countCheap"] = on.into(); cx.change_tool(KIND, |w| w["countCheap"] = on.into()) }
+            Do::Cheap(on) => { self.tool["cheapOpen"] = on.into(); cx.change_tool(KIND, |w| w["cheapOpen"] = on.into()) }
             Do::Remove(id) => if let Some(at) = self.records.iter().position(|r| *r.id == *id) {
                 if self.open.as_ref() == Some(&id) { self.open = None }
                 self.gone.push(self.records.remove(at));

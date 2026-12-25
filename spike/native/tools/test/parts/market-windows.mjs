@@ -275,7 +275,9 @@ const small = part('flips-and-disenchant', 130, "Flips has its families, each wi
   for (const t of tabs()) {
     await press(p, FLIPS, t)
     // Its prices, or in words that poe.ninja has none: never a skeleton that stays.
-    finds.check(`Flips, ${t.slice(4)}: it shows something`, await p.wait(() => inBox(p, flips()).some(a => /^(row-\d+|odds|no-|none-)/.test(a[0])), 6000), names(p, flips()))
+    // The saved answers price Scarabs and Essences: there it has rows, or finds none worth it.
+    const priced = /scarab|essence/i.test(t)
+    finds.check(`Flips, ${t.slice(4)}: ${priced ? 'it has its list' : 'it shows something'}`, await p.wait(() => inBox(p, flips()).some(a => (priced ? /^(row-\d+$|odds$|none-)/ : /^(row-\d+|odds$|no-|none-)/).test(a[0])), 6000), names(p, flips()))
   }
   await p.keep('flips')
   const last = tabs().at(-1), picked = () => show(['family', 'method', 'tab', 'recipe', 'reroll'].map(k => keptOf(s, FLIPS)?.[k] ?? null))

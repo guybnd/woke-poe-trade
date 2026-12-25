@@ -17,6 +17,7 @@ use woke_ui::parts::bits::{ghost, info};
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::draw::stroke;
 use woke_ui::parts::item::{self, Named, names, tipped};
+use woke_ui::parts::popup::Popups;
 use woke_ui::parts::profit::{Ask, Profit, said};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::scrollbar::scrollbar;
@@ -49,12 +50,12 @@ fn lasted(ms: i64) -> String { let m = (ms.max(0) + 30_000) / 60_000; if m < 60 
 
 // ---- a session's numbers, in the window and in the icon's card ----
 
-fn stats(s: &Summary, rates: &Rates) -> AnyElement {
+fn stats(s: &Summary, rates: &Rates, popups: &Entity<Popups>) -> AnyElement {
     let t = &s.totals;
     let value = |n: Option<f64>, ink: Rgba| n.map_or_else(|| div().child("—"), |n| text(&rates.price(n), MD)).text_color(ink);
     let all = vec![Tile::new("Result", text(&result(t.result, rates), LG).semibold()).ink(tone(t.result)).big(), Tile::new("Opened", js::locale(t.decks as f64)), Tile::new("Spent", value(t.spent, FG)), Tile::new("Got", value(Some(t.got), FG))];
     div().flex().flex_none().flex_col().gap(px(3.)).child(cells("stats", all)).children(t.top.as_ref().map(|top| {
-        div().flex().items_center().gap(px(4.)).num(XS).child(div().text_color(DIM).child("without")).child(tipped(div().placed("top-card").flex_none(), card(&top.name)).child(item::art(&card(&top.name), 16., CARD)))
+        div().flex().items_center().gap(px(4.)).num(XS).child(div().text_color(DIM).child("without")).child(names(div().placed("top-card").flex_none(), card(&top.name), popups, Vec::new).child(item::art(&card(&top.name), 16., CARD)))
             .child(div().placed("without-top").child(text(&result(t.without_top, rates), XS)).text_color(tone(t.without_top)).tooltip(tip(format!("The result without one {}", top.name))))
     })).into_any_element()
 }
@@ -124,7 +125,6 @@ pub struct DecksWindow {
     scroll: ScrollHandle,
     /// The price being typed: of which session, which card, and what was in the box.
     typing: Option<(Arc<str>, Arc<str>, String, Entity<Field>, Subscription)>,
-    cheap: bool,
     /// The session last seen: a new one brings the window back to it.
     session: Option<Arc<str>>,
     noted: u32,
@@ -136,7 +136,7 @@ impl DecksWindow {
         let mut rings = feature.watch();
         cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| this.heard(cx)).is_err() { break } }).detach();
         let now = feature.state();
-        DecksWindow { at, focus: cx.focus_handle(), past: false, table: Table::new(), scroll: ScrollHandle::new(), typing: None, cheap: false, session: now.as_ref().and_then(|s| Some(s.now.as_ref()?.id.clone())), noted: now.and_then(|s| Some(s.note.as_ref()?.0)).unwrap_or(0), feature }
+        DecksWindow { at, focus: cx.focus_handle(), past: false, table: Table::new(), scroll: ScrollHandle::new(), typing: None, session: now.as_ref().and_then(|s| Some(s.now.as_ref()?.id.clone())), noted: now.and_then(|s| Some(s.note.as_ref()?.0)).unwrap_or(0), feature }
     }
     fn state(&self) -> Option<Arc<Shown>> { self.feature.state().filter(|s| !s.poe2 && !self.at.poe2) }
     fn heard(&mut self, cx: &mut Context<Self>) {
@@ -208,13 +208,14 @@ impl DecksWindow {
         let t = &s.totals;
         let mut rows: Vec<AnyElement> = t.rows.iter().map(|r| self.row(id, r, s, rates, false, w, cx)).collect();
         if !t.cheap.is_empty() {
-            let open = self.cheap;
+            let open = shown.cheap;
+            let f = self.feature.clone();
             rows.push(div().placed("cheap").flex().flex_none().items_center().gap(px(6.)).min_h(woke_ui::look::tall(22.)).mt(px(2.)).border_t_1().border_dashed().border_color(LINE).num(MD).text_color(DIM).cursor_pointer().reach().hover(|d| d.text_color(FG).bg(LINE_SOFT))
                 .child(div().flex_none().w(px(16.)).flex().justify_center().child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS))).child(div().flex_1().min_w_0().truncate().child(shown.filter.line(t, rates))).child(text(&rates.price(t.cheap_chaos), MD))
-                .tooltip(tip_acts(shown.filter.title(), vec![(Act::Click, if open { "Fold" } else { "Show the cards" }.into())], None)).on_click(cx.listener(|this, _, _, cx| { this.cheap = !this.cheap; cx.notify() })).into_any_element());
+                .tooltip(tip_acts(shown.filter.title(), vec![(Act::Click, if open { "Fold" } else { "Show the cards" }.into())], None)).on_click(move |_, _, _| f.act(Do::Cheap(!open))).into_any_element());
             if open { rows.extend(t.cheap.iter().map(|r| self.row(id, r, s, rates, true, w, cx))) }
         }
-        [Some(stats(s, rates)), chips(s), switch, chart(&s.chart), luck(s, rates), Some(div().flex().flex_none().flex_col().children(rows).into_any_element())].into_iter().flatten().collect()
+        [Some(stats(s, rates, &self.at.popups)), chips(s), switch, chart(&s.chart), luck(s, rates), Some(div().flex().flex_none().flex_col().children(rows).into_any_element())].into_iter().flatten().collect()
     }
     fn now(&self, n: &Now, s: &Shown, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (f, had) = (self.feature.clone(), n.decks > 0);
@@ -243,7 +244,7 @@ impl DecksWindow {
         let totals = div().flex().flex_none().items_center().justify_between().px(px(PAD)).pt(px(8.)).num(MD).child(div().text_color(DIM).child(format!("{n} {} · {} decks", if n == 1 { "session" } else { "sessions" }, js::locale(p.decks as f64)))).child(text(&p.text, MD).semibold().text_color(tone(p.result)));
         let cols = [Col::new("when", "When").wide(118.).plain(), Col::new("decks", "Decks").wide(46.).right().plain(), Col::new("best", "Best card").plain(), Col::new("result", "").wide(76.).right().plain().beside(|| sign("in-chaos", "chaos.png", 14., "In chaos").into_any_element())];
         let (list, popups, f, me) = (p.clone(), self.at.popups.clone(), self.feature.clone(), cx.weak_entity());
-        let ids = p.clone();
+        let (ids, keys) = (p.clone(), p.clone());
         let rows = Rows::new(n, move |l, _, _| {
             let r = &list.rows[l.i];
             let best = match &r.best {
@@ -253,7 +254,7 @@ impl DecksWindow {
             let ink = tone(r.result);
             let gain = div().relative().size_full().flex().items_center().justify_end().text_color(ink).when(r.result.is_some(), |d| d.child(div().absolute().right_0().top(px(3.)).bottom(px(3.)).w(gpui::relative(r.bar as f32 / 100.)).rounded(px(2.)).bg(Rgba { a: 0.22, ..ink }))).child(div().relative().child(text(&r.text, MD)));
             l.cells([div().truncate().text_color(DIM).child(when(r.started_at)).into_any_element(), div().child(js::locale(r.decks as f64)).into_any_element(), best, gain.into_any_element()]).tooltip(tip_acts("Saved session", vec![(Act::Click, "Open".into())], Some("Delete".into()))).into_any_element()
-        }).open(on(move |i: usize, _: &mut Window, cx: &mut App| { f.act(Do::Open(Some(ids.rows[i].id.clone()))); let _ = me.update(cx, |this, _| { this.table.top(); this.scroll.set_offset(point(px(0.), px(0.))) }); }));
+        }).key(move |i| keys.rows[i].id.to_string().into()).open(on(move |i: usize, _: &mut Window, cx: &mut App| { f.act(Do::Open(Some(ids.rows[i].id.clone()))); let _ = me.update(cx, |this, _| { this.table.top(); this.scroll.set_offset(point(px(0.), px(0.))) }); }));
         // As high as its rows, and scrolled where there is no room for them.
         let body = div().flex().flex_col().flex_shrink(1.).min_h_0().h(one_line() * n as f32).child(self.table.rows("sessions", &cols, rows, w, cx));
         let mut all = vec![totals.into_any_element(), heads(&cols, Sort { by: "", down: true }, on(|_, _: &mut Window, _: &mut App| ())).into_any_element(), body.into_any_element()];
@@ -309,7 +310,7 @@ impl Body for DecksWindow {
     }
     fn key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(s) = self.state().filter(|s| self.past && s.open.is_none()) else { return false };
-        if e.keystroke.key == "delete" && !e.keystroke.modifiers.modified() && let Some(r) = s.past.as_ref().zip(self.table.picked()).and_then(|(p, i)| p.rows.get(i)) { self.remove(&r.id, cx); return true }
+        if e.keystroke.key == "delete" && !e.keystroke.modifiers.modified() && let Some(r) = s.past.as_ref().zip(self.table.picked_key()).and_then(|(p, k)| p.rows.iter().find(|r| *r.id == *k)) { self.remove(&r.id, cx); return true }
         self.table.key(e, w, cx)
     }
 }
@@ -327,12 +328,16 @@ impl Render for DecksWindow {
 
 // ---- its icon ----
 
-/// Over the game while a session runs, with how many decks.
 /// A card's price as its box starts with it, in chaos.
 fn typed_as(r: &Row) -> String { r.each.filter(|e| *e > 0.).map(|e| js::num(js::fixed(e, (5. - e.log10().floor()).clamp(0., 12.) as usize))).unwrap_or_default() }
 /// What was typed. Emptied, or no number: nothing changes.
 fn read(typed: &str) -> Option<f64> { typed.parse().ok().filter(|n: &f64| n.is_finite() && *n >= 0.) }
 
+/// A card of a session, in one word.
+const IN: char = '\n';
+fn of_session(id: &str, name: &str) -> String { format!("{id}{IN}{name}") }
+
+/// Over the game while a session runs, with how many decks.
 pub struct DecksIcon(pub Handle<Decks>);
 impl DecksIcon { fn state(&self, w: &World) -> Option<Arc<Shown>> { self.0.state().filter(|s| !s.poe2 && !w.poe2()) } }
 impl Tool for DecksIcon {
@@ -347,17 +352,17 @@ impl Tool for DecksIcon {
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some((n, sum)) = self.state(w).and_then(|s| Some((s.now.clone()?, s))).and_then(|(n, s)| Some((n.summary.clone()?, (n, s)))).map(|(sum, n)| (n, sum)) else { return div().into_any_element() };
         let ((n, s), t) = (n, &sum.totals);
-        let row = |r: &Row| {
+        let row = |r: &Row, cheap: bool| {
             let id: SharedString = format!("card-{}", r.name).into();
             let act = div().absolute().right_0().top_0().bottom_0().flex().items_center().invisible().group_hover(id.clone(), |d| d.visible()).child(
-                ink.does(div().px(px(5.)).py(px(3.)).rounded(px(2.)).bg(PANEL_SOLID).text_color(DIM), "leave", if r.out { "back" } else { "out" }, &r.name).hover(|d| d.text_color(GOLD)).child(icon(if r.out { '\u{f0e2}' } else { '\u{f05e}' }, XS)).tooltip(tip(if r.out { "Count it again" } else { "Leave out: it stops counting" })));
-            let (name, line) = (format!("price:{}", r.name), Profit::priced(r.out, r.mine));
+                ink.does(div().px(px(5.)).py(px(3.)).rounded(px(2.)).bg(PANEL_SOLID).text_color(DIM), "leave", if r.out { "back" } else { "out" }, &of_session(&n.id, &r.name)).hover(|d| d.text_color(GOLD)).child(icon(if r.out { '\u{f0e2}' } else { '\u{f05e}' }, XS)).tooltip(tip(if r.out { "Count it again" } else { "Leave out: it stops counting" })));
+            let (name, line) = (format!("price:{}", of_session(&n.id, &r.name)), Profit::priced(r.out, r.mine));
             let opens = Arc::new(ink.types(&name, &typed_as(r)));
             // Its menu, as in the window.
-            let menu: On<Ask> = { let (opens, f, session, of) = (opens.clone(), self.0.clone(), n.id.clone(), r.name.clone()); on(move |a, w: &mut Window, cx: &mut App| match a {
+            let menu: On<Ask> = { let (opens, f, session, of) = (opens.clone(), self.0.clone(), n.id.clone(), r.name.clone()); let (out, back) = (ink.tells("out", &of_session(&n.id, &r.name)), ink.tells("back", &of_session(&n.id, &r.name))); on(move |a, w: &mut Window, cx: &mut App| match a {
                 Ask::Edit => opens(w, cx),
                 Ask::Reset => f.act(Do::Price(session.clone(), of.clone(), None)),
-                Ask::Out(out) => f.act(Do::Out(session.clone(), of.clone(), out)),
+                Ask::Out(yes) => if yes { out(cx) } else { back(cx) },
                 Ask::Remove => (),
             }) };
             let (popups, of) = (ink.popups().clone(), card(&r.name));
@@ -365,13 +370,16 @@ impl Tool for DecksIcon {
                 Some(f) => well(true).placed("price-box").w(woke_ui::look::wide(70.)).h(woke_ui::look::tall(20.)).px(px(4.)).child(f).into_any_element(),
                 None => div().flex().items_center().gap(px(3.)).children(paused(&sum, r)).child(hint(line.number(SharedString::from(format!("price {}", r.name)), worth(r, &n.rates), &on(move |_, w: &mut Window, cx: &mut App| opens(w, cx))), &sum, r)).into_any_element(),
             };
-            cells_of(div().placed(id.clone()).group(id).relative().flex().flex_none().items_center(), r, false, act, end)
+            cells_of(div().placed(id.clone()).group(id).relative().flex().flex_none().items_center(), r, cheap, act, end)
                 .on_mouse_down(gpui::MouseButton::Right, move |e: &gpui::MouseDownEvent, w, cx| { cx.stop_propagation(); item::menu(&of, line.menu(&menu), e.position, &popups, w, cx) }).into_any_element()
         };
         let more = t.rows.len().saturating_sub(IN_CARD);
-        div().flex().flex_col().gap(px(6.)).px(px(PAD)).pt(px(6.)).child(stats(&sum, &n.rates)).children(chips(&sum)).children(chart(&sum.chart))
-            .child(div().flex().flex_none().flex_col().children(t.rows.iter().take(IN_CARD).map(row)).when(more > 0, |d| d.child(div().pt(px(2.)).num(XS).text_color(FAINT).child(format!("and {more} more cards"))))
-                .when(!t.cheap.is_empty(), |d| d.child(div().placed("cheap").flex().items_center().justify_between().min_h(woke_ui::look::tall(22.)).border_t_1().border_dashed().border_color(LINE).num(MD).text_color(DIM).child(s.filter.line(t, &n.rates)).child(text(&n.rates.price(t.cheap_chaos), MD)).tooltip(tip(s.filter.title())))))
+        div().flex().flex_col().gap(px(6.)).px(px(PAD)).pt(px(6.)).child(stats(&sum, &n.rates, ink.popups())).children(chips(&sum)).children(chart(&sum.chart))
+            .child(div().flex().flex_none().flex_col().children(t.rows.iter().take(IN_CARD).map(|r| row(r, false))).when(more > 0, |d| d.child(div().pt(px(2.)).num(XS).text_color(FAINT).child(format!("and {more} more cards"))))
+                .when(!t.cheap.is_empty(), |d| d.child(ink.does(div().flex().flex_none().items_center().gap(px(6.)).min_h(woke_ui::look::tall(22.)).border_t_1().border_dashed().border_color(LINE).num(MD).text_color(DIM), "cheap", "cheap", if s.cheap { "" } else { "1" }).hover(|d| d.text_color(FG).bg(LINE_SOFT))
+                    .child(div().flex_none().w(px(16.)).flex().justify_center().child(icon(if s.cheap { '\u{f0d7}' } else { '\u{f0da}' }, XS))).child(div().flex_1().min_w_0().truncate().child(s.filter.line(t, &n.rates))).child(text(&n.rates.price(t.cheap_chaos), MD))
+                    .tooltip(tip_acts(s.filter.title(), vec![(Act::Click, if s.cheap { "Fold" } else { "Show the cards" }.into())], None))))
+                .when(s.cheap, |d| d.children(t.cheap.iter().map(|r| row(r, true)))))
             .child(ink.does(div().flex().items_center().justify_center().gap(px(6.)).h(px(30.)).mx(px(-PAD)).border_t_1().border_color(LINE).label(MD).text_color(DIM), "new", "new", "").hover(|d| d.text_color(FG).bg(LINE_SOFT)).child(icon('\u{f01e}', XS)).child("New session")).into_any_element()
     }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
@@ -381,14 +389,21 @@ impl Tool for DecksIcon {
                 if now.is_some() { w.note("stacked-decks", "Saved. The next card starts a new session.", None) }
                 self.0.act(Do::New)
             }
-            "out" | "back" => if let Some(id) = now { self.0.act(Do::Out(id, arg.into(), act == "out")) },
-            _ if act.starts_with("price:") => if let (Some(id), Some(n)) = (now, read(arg)) { self.0.act(Do::Price(id, act[6..].into(), Some(n))) },
-            "place" | "window" => {
-                if act == "place" { self.0.act(Do::Place(true)) }
-                if let Some(id) = w.window(KIND) { w.say(PlayEvent::Open(id)) }
-            }
+            "out" | "back" => if let Some((id, name)) = arg.split_once(IN) {
+                let out = act == "out";
+                self.0.act(Do::Out(id.into(), name.into(), out));
+                if let Some(says) = said(Ask::Out(out), name) { w.note("stacked-decks", &says, Some((if out { "undo-out" } else { "undo-back" }, arg))) }
+            },
+            "undo-out" | "undo-back" => if let Some((id, name)) = arg.split_once(IN) { self.0.act(Do::Out(id.into(), name.into(), act == "undo-back")) },
+            "cheap" => self.0.act(Do::Cheap(!arg.is_empty())),
+            // Of the session it was typed for, also when that one ended meanwhile.
+            _ if act.starts_with("price:") => if let (Some((id, name)), Some(n)) = (act[6..].split_once(IN), read(arg)) { self.0.act(Do::Price(id.into(), name.into(), Some(n))) },
+            "place" => { self.0.act(Do::Place(true)); w.say(PlayEvent::Overlay) }
+            "window" => if let Some(id) = w.window(KIND) { w.say(PlayEvent::Open(id)) },
             _ => (),
         }
     }
     fn opened(&mut self, on: bool, _: &mut World) { self.0.act(Do::Card(on)) }
+    /// The sample is there to be put in its place, and gone with the overlay.
+    fn overlay(&mut self, on: bool, _: &mut World) { if !on { self.0.act(Do::Place(false)) } }
 }

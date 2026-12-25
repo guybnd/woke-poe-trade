@@ -23,7 +23,7 @@ use woke_net::js;
 use woke_panel::chart::{patches, want_patches};
 use woke_ui::parts::bits::{info, keys, text_width};
 use woke_ui::parts::choose::{choose, segmented};
-use woke_ui::parts::item::{self, Named, names, tipped};
+use woke_ui::parts::item::{self, Named, names};
 use woke_ui::parts::popup::{Entry, item as entry};
 use woke_ui::parts::price::coin_file;
 use woke_ui::parts::reach::{ByKey as _, typing};
@@ -86,6 +86,13 @@ impl Focusable for MarketWindow { fn focus_handle(&self, _: &App) -> FocusHandle
 
 /// One line of Movers, of the search or of the Watchlist.
 enum Entry_ { /** An item with several variants. */ Group(Arc<str>, Arc<str>), Price { item: Item, then: Option<f64>, change: Option<f64>, /** Under its group's line. */ sub: bool }, Watched(Row, /** As high as it is. */ f32), Editor }
+impl Entry_ {
+    /// What it is, on whichever line.
+    fn key(&self) -> SharedString {
+        let of = |mark: &str, kind: &str, name: &str, variant: &str| format!("{mark}|{kind}|{name}|{variant}").into();
+        match self { Entry_::Group(k, n) => of("group", k, n, ""), Entry_::Price { item: i, .. } => of("", &i.kind, &i.name, &i.variant), Entry_::Watched(r, _) => { let k = r.watched.key(); of("", k.0, k.1, k.2) } Entry_::Editor => "editor".into() }
+    }
+}
 
 pub(super) fn id_of(i: &Item) -> ItemId { (i.kind.to_string(), i.name.to_string(), i.variant.to_string()) }
 pub(super) fn named_of(kind: &str, name: &str, variant: &str) -> Named { Named::new(name.to_string()).kind(Some(kind.to_string())).variant(Some(variant.to_string()).filter(|v| !v.is_empty())) }
@@ -144,6 +151,8 @@ impl MarketWindow {
     fn turn(&mut self, to: Tab, cx: &mut Context<Self>) {
         self.list.top();
         (self.editor, self.mouse) = (None, None);
+        // Its words were for that visit.
+        self.filter.update(cx, |f, cx| f.set("", cx));
         self.feature.act(Do::Tab(to));
         cx.notify();
     }
@@ -164,10 +173,10 @@ impl MarketWindow {
     fn watch(&mut self, of: ItemId, cx: &mut Context<Self>) {
         let was = self.state().is_some_and(|s| is_watched(&s, &of));
         let name = of.1.clone();
-        self.feature.act(Do::Watch(of));
+        self.feature.act(Do::Watch(of.clone()));
         if !was { return }
         let f = self.feature.clone();
-        let undo = { let name = name.clone(); on(move |(), _: &mut Window, _: &mut App| if let Some(n) = f.state().and_then(|s| s.stopped.clone()).filter(|x| x.name == name) { f.act(Do::Undo(n.n)) }) };
+        let undo = on(move |(), _: &mut Window, _: &mut App| if let Some(n) = f.state().and_then(|s| s.stopped.iter().rev().find(|x| x.of == of).map(|x| x.n)) { f.act(Do::Undo(n)) });
         cx.emit(Say::Note(format!("Stopped watching {name}").into(), Some(undo)));
     }
     /// The alerts of an item, open or shut.
@@ -230,8 +239,8 @@ impl MarketWindow {
         }
     }
     fn picked(&mut self, w: &Window, cx: &App) -> Option<ItemId> {
-        let (s, i) = (self.state()?, self.list.picked()?);
-        match self.entries(&s, w, cx).into_iter().nth(i)? { Entry_::Price { item, .. } => Some(id_of(&item)), Entry_::Watched(r, _) => Some(key(&r)), _ => None }
+        let (s, key_) = (self.state()?, self.list.picked_key()?);
+        match self.entries(&s, w, cx).into_iter().find(|e| e.key() == key_)? { Entry_::Price { item, .. } => Some(id_of(&item)), Entry_::Watched(r, _) => Some(key(&r)), _ => None }
     }
     /// The lines under an item's own: made when the menu opens.
     fn more(&self, of: ItemId, cx: &mut Context<Self>) -> impl Fn() -> Vec<Entry> + use<> {
@@ -253,7 +262,8 @@ impl MarketWindow {
         let highs: Rc<Vec<Pixels>> = Rc::new(all.iter().map(|e| match e { Entry_::Watched(_, high) => one_line().max(woke_ui::look::tall(*high)), Entry_::Editor => woke_ui::look::tall(34.), _ => one_line() }).collect());
         let skip: Vec<bool> = all.iter().map(|e| matches!(e, Entry_::Group(..) | Entry_::Editor)).collect();
         let sum = highs.iter().fold(px(0.), |a, b| a + *b);
-        let count = all.len();
+        let (count, all) = (all.len(), Rc::new(all));
+        let keys = all.clone();
         let more: Vec<_> = all.iter().map(|e| match e { Entry_::Price { item, .. } => Some(id_of(item)), Entry_::Watched(r, _) => Some(key(r)), _ => None }.map(|of| Rc::new(self.more(of, cx)))).collect();
         let editor = self.editor.as_ref().map(|e| e.sides.clone());
         let (s, me, popups) = (s.clone(), cx.weak_entity(), self.at.popups.clone());
@@ -266,7 +276,7 @@ impl MarketWindow {
             };
             let menu = |i: usize| { let m = more[i].clone(); move || m.as_ref().map_or(vec![], |m| m()) };
             match &all[l.i] {
-                Entry_::Group(kind, name) => tipped(l.cells([div().into_any_element(), with_art(kind, name, "").into_any_element()]), named_of(kind, name, "")).into_any_element(),
+                Entry_::Group(kind, name) => names(l.cells([div().into_any_element(), with_art(kind, name, "").into_any_element()]), named_of(kind, name, ""), &popups, Vec::new).into_any_element(),
                 Entry_::Price { item: i, then, change, sub } => {
                     let of = id_of(i);
                     let lit = is_watched(&s, &of);
@@ -294,7 +304,7 @@ impl MarketWindow {
                 }
                 Entry_::Editor => edit_row(l, &s, editor.as_ref(), w, cx),
             }
-        }).tall(move |i| highs[i]).skip(move |i| skip[i]);
+        }).tall(move |i| highs[i]).skip(move |i| skip[i]).key(move |i| keys[i].key());
         let body = as_high(sum, self.list.rows("list", &cols, rows, w, cx));
         if watching { vec![body] } else { vec![heads(&cols, Sort { by: "", down: true }, on(|_, _: &mut Window, _: &mut App| ())).into_any_element(), body] }
     }
@@ -505,7 +515,7 @@ impl Tool for MarketIcon {
         let row = |r: &Row| {
             let x = &r.watched;
             let above = x.past == Some(Side::Above);
-            tipped(div().placed(SharedString::from(format!("past-{}", x.name))), named_of(&x.kind, &x.name, &x.variant)).flex().items_center().justify_between().gap(ink.px(8.)).child(full_name(&x.kind, &x.name, &x.variant).text_color(FG).text_size(ink.px(13.)))
+            names(div().placed(SharedString::from(format!("past-{}", x.name))), named_of(&x.kind, &x.name, &x.variant), ink.popups(), Vec::new).flex().items_center().justify_between().gap(ink.px(8.)).child(full_name(&x.kind, &x.name, &x.variant).text_color(FG).text_size(ink.px(13.)))
                 .child(div().flex().flex_none().items_center().gap(ink.px(4.)).text_color(if above { UP } else { DOWN }).children(r.now.map(|c| price_text(&s.rates.format(c, Show::Auto, x.name == "Exalted Orb"), 13. * ink.z, s.poe2))).children(x.past.and_then(|p| x.text(p, &s.rates))))
         };
         let divine = s.rates.divine.filter(|d| *d > 0.).map(|d| match s.rates.exalt.filter(|e| *e > 0.) { Some(e) => format!("Divine {} ex · poe.ninja", js::num(js::round(d / e))), None => format!("Divine {}c · poe.ninja", js::num(js::round(d))) });

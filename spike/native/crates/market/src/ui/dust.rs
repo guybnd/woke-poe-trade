@@ -10,7 +10,7 @@ use woke_net::js;
 use woke_net::prices::units::ago_phrase;
 use woke_ui::parts::bits::{ghost, icon_button, info};
 use woke_ui::parts::choose::segmented;
-use woke_ui::parts::item::{Named, names, tipped};
+use woke_ui::parts::item::{Named, names};
 use woke_ui::parts::popup::item;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::search::search;
@@ -97,13 +97,13 @@ impl DustWindow {
         ];
         if s.counts.is_some() { cols.push(Col::new("listed", "Listed").wide(46.).right().plain().title("Listings on poe.ninja when you counted")) }
         cols.push(Col::new("acts", "").wide(48.).plain());
-        let (list, f, popups) = (s.clone(), self.feature.clone(), self.at.popups.clone());
+        let (keyed, list, f, popups) = (s.clone(), s.clone(), self.feature.clone(), self.at.popups.clone());
         let trade = |f: &Handle<Disenchant>, r: &Row| { let (f, name) = (f.clone(), r.name.clone()); move || f.act(Do::Trade(name.clone())) };
         let rows = Rows::new(s.rows.len(), move |l, _, _| {
             let r = &list.rows[l.i];
             let whole = |n: f64| js::locale(half_up(n) as f64);
             let ticked = list.bought.contains(&r.name);
-            let base = tipped(div().placed("base").child(r.base.to_string()), Named::new(r.base.to_string()));
+            let base = names(div().placed("base").child(r.base.to_string()), Named::new(r.base.to_string()), &popups, Vec::new);
             let under = div().flex().min_w_0().child(base).map(|d| match Shown::note(r) {
                 "" => d,
                 n if r.catalyse => d.child(div().placed("catalyse").text_color(ACCENT).whitespace_nowrap().child(n).tooltip(tip(format!("Buy {CATALYSTS} catalysts for 20% quality first; the cost includes them")))),
@@ -126,7 +126,7 @@ impl DustWindow {
             let open = trade(&f, r);
             let more = move || { let open = open.clone(); vec![item("Open on the trade site", on(move |(), _: &mut Window, _: &mut App| open())).sign('\u{f002}').into()] };
             names(l.cells(cells).when(ticked, |d| d.opacity(0.45)), Named::new(r.name.to_string()), &popups, more).into_any_element()
-        }).tall(|_| two_lines());
+        }).tall(|_| two_lines()).key(move |i| keyed.rows[i].name.to_string().into());
         // Nothing sorts here: the ranking does.
         [heads(&cols, Sort { by: "", down: true }, on(|_, _: &mut Window, _: &mut App| ())).into_any_element(), self.table.rows("uniques", &cols, rows, w, cx).into_any_element()]
     }

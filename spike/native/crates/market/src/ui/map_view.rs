@@ -13,7 +13,8 @@ use woke_ui::parts::bits::{icon_button, measured, text_width};
 use woke_ui::parts::chart::{Chart, Hover, Line, Side, chart};
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::fit::fit;
-use woke_ui::parts::item::{self, Named, names, tipped};
+use woke_ui::parts::reach::ByKey as _;
+use woke_ui::parts::item::{self, Named, names};
 use woke_ui::parts::states::{delta, empty_with, skeleton};
 use woke_ui::parts::{On, on};
 use woke_ui::widgets::{Act, tip_acts};
@@ -63,11 +64,11 @@ impl MarketWindow {
                 match &t.what {
                     What::Item(it) => {
                         let (f, id) = (f.clone(), (it.kind.to_string(), it.name.to_string(), it.variant.to_string()));
-                        names(d, named_of(&it.kind, &it.name, &it.variant), &popups, Vec::new).cursor_pointer().on_click(move |_, _, _| f.act(Do::Pick(Some(id.clone())))).into_any_element()
+                        names(d, named_of(&it.kind, &it.name, &it.variant), &popups, Vec::new).cursor_pointer().reach().on_click(move |_, _, _| f.act(Do::Pick(Some(id.clone())))).into_any_element()
                     }
                     What::Rest(kind, ..) => {
                         let (go, kind) = (go.clone(), kind.to_string());
-                        d.tooltip(tip_acts(t.hint().unwrap_or_default(), vec![(Act::Click, "Open in Prices".into())], None)).cursor_pointer().on_click(move |_, w, cx| go(kind.clone(), w, cx)).into_any_element()
+                        d.tooltip(tip_acts(t.hint().unwrap_or_default(), vec![(Act::Click, "Open in Prices".into())], None)).cursor_pointer().reach().on_click(move |_, w, cx| go(kind.clone(), w, cx)).into_any_element()
                     }
                     What::Other(_) => d.tooltip(tip(t.hint().unwrap_or_default())).into_any_element(),
                 }
@@ -86,7 +87,7 @@ impl MarketWindow {
         let range = if can.contains(&self.range) { self.range } else { ChartRange::League };
         let me = cx.weak_entity();
         let head = div().flex().items_center().gap(px(8.)).pt(px(4.))
-            .child(tipped(div().placed("picked").min_w_0(), named_of(&i.kind, &i.name, &i.variant)).child(full_name(&i.kind, &i.name, &i.variant)))
+            .child(names(div().placed("picked").min_w_0(), named_of(&i.kind, &i.name, &i.variant), &self.at.popups, Vec::new).child(full_name(&i.kind, &i.name, &i.variant)))
             .child(price_as("picked-price", Some(text), None, s.poe2))
             .child(div().placed("picked-change").child(delta(i.change.map(|c| c / 100.))).tooltip(tip("Change over the last 24 hours")))
             .child(div().flex_1())

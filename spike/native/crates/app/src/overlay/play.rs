@@ -58,6 +58,7 @@ impl Overlay {
                 self.see_play(*on);
             }
             PlayEvent::Open(id) => self.open_from_play(*id, window, cx),
+            PlayEvent::Overlay => platform::send(Cmd::OpenOverlay),
             PlayEvent::Settings(page) => self.open_page(page, cx),
             PlayEvent::Search(text) => platform::search_stash(text),
             PlayEvent::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text.clone())),

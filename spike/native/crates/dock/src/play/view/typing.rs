@@ -52,6 +52,16 @@ impl Play {
         if asked { cx.emit(PlayEvent::Keyboard(Some(self.core.area_of(id, pin).number()))) }
         cx.notify();
     }
+    /// A press anywhere but in the box ends it, before the press does what it does: what was typed
+    /// is told first. The parts of a card take no keyboard, so the box itself wouldn't hear of it.
+    pub(super) fn press_elsewhere(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let field = self.typing.as_ref().filter(|t| t.own.is_some())?.field.clone();
+        let me = cx.entity().downgrade();
+        Some(canvas(|_, _, _| (), move |_, _, w, _| w.on_mouse_event(move |e: &MouseDownEvent, phase, _, cx| {
+            if !phase.capture() || field.read(cx).at().is_some_and(|b| b.dilate(px(6.)).contains(&e.position)) { return }
+            let _ = me.update(cx, |p, cx| p.own_done(true, cx));
+        })).absolute().size_0())
+    }
     /// It's over: `keep` what was typed, when it's something else than before.
     fn own_done(&mut self, keep: bool, cx: &mut Context<Self>) {
         let Some(t) = self.typing.take_if(|t| t.own.is_some()) else { return };
@@ -172,7 +182,7 @@ mod tests {
         cx.run_until_parked();
         // The mouse is off the card, and it stays as long as the box does.
         play.update(cx, |p, cx| p.with(cx, |c| { c.due.insert("stacked-decks", (0., false)); let now = c.world.now; c.tick(now); assert!(c.is_open("stacked-decks")) }));
-        for k in keys.split(' ') { if k.len() == 1 { cx.simulate_input(k) } else if k == "lost" { play.update(cx, |p, cx| p.keyboard_lost(cx)) } else { cx.simulate_keystrokes(k) } }
+        for k in keys.split(' ') { if k == "elsewhere" { cx.simulate_click(point(px(3.), px(3.)), Modifiers::default()) } else if k == "inside" { /* The window is drawn 1.3 times as big. */ let at = play.read_with(cx, |p, cx| p.typing.as_ref().unwrap().field.read(cx).at().unwrap().center().map(|v| v * 1.3)); cx.simulate_click(at, Modifiers::default()) } else if k.len() == 1 { cx.simulate_input(k) } else if k == "lost" { play.update(cx, |p, cx| p.keyboard_lost(cx)) } else { cx.simulate_keystrokes(k) } }
         cx.run_until_parked();
         let r = (heard.borrow().clone(), keyboard.borrow().clone());
         r
@@ -184,7 +194,9 @@ mod tests {
             assert_eq!(own(game, "7 5 enter", cx), (vec!["price:A 75".to_string()], both.clone()));
             assert_eq!(own(game, "7 escape", cx), (vec![], both.clone()));
             assert_eq!(own(game, "enter", cx), (vec![], both.clone()), "the same as before");
-            assert_eq!(own(game, "9 lost", cx), (vec!["price:A 9".to_string()], both));
+            assert_eq!(own(game, "9 lost", cx), (vec!["price:A 9".to_string()], both.clone()));
+            assert_eq!(own(game, "9 elsewhere", cx), (vec!["price:A 9".to_string()], both.clone()));
+            assert_eq!(own(game, "9 inside escape", cx), (vec![], both), "a press in the box leaves it open");
         }
     }
 }

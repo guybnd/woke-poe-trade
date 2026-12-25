@@ -137,6 +137,28 @@ fn counted_once_with_no_window() {
     until("kept", || (next.tool()["session"]["draws"].as_array()?.len() == 4).then_some(()));
     end(&all, &next);
 }
+/// The log is read back from the last card's second on: those of the second before aren't new.
+#[test]
+fn cards_a_second_apart_are_counted_once() {
+    let t = now_ms() / 1000 * 1000;
+    for ago in [MIN, 60 * MIN] {
+        let drawn = vec![line(t - ago - 1000, "The Doctor"), line(t - ago - 1000 + 1, "The Nurse"), line(t - ago, "Rain of Chaos")];
+        let (mut tool, mut starts) = (tool(json!({})), vec![]);
+        for _ in 0..3 {
+            let (app, all, h) = made(tool, "L", fine);
+            *app.old.lock().unwrap() = drawn.clone();
+            all.settings(&on(KIND));
+            all.prices(priced());
+            open(&all, 1);
+            at(&h, "read back", |_| true);
+            std::thread::sleep(Duration::from_millis(60));
+            starts.push((h.state().unwrap().now.as_ref().map_or(0, |n| n.decks), saved(&app).len()));
+            end(&all, &app);
+            tool = app.tool();
+        }
+        assert_eq!(starts, if ago == MIN { [(3, 0); 3] } else { [(0, 1), (0, 0), (0, 0)] });
+    }
+}
 #[test]
 fn an_old_one_waits_for_the_log_and_for_prices() {
     let t = now_ms();
@@ -191,6 +213,11 @@ fn a_big_card() {
     // The sample to place it by, and with the popup off only the sound.
     h.act(Do::Place(true));
     at(&h, "sample", |s| s.hit.as_ref().is_some_and(|h| h.sample && h.name == "The Doctor"));
+    // It stays when the window shuts, and goes with the overlay.
+    h.act(Do::Look(true));
+    h.act(Do::Look(false));
+    h.act(Do::Cheap(true));
+    at(&h, "still there", |s| s.cheap && s.hit.as_ref().is_some_and(|h| h.sample));
     woke_feature::App::change(&*app, &mut |v| v["widgets"][0]["hitPopup"] = false.into());
     all.settings(&on(KIND));
     draw(&all, &[line(t + 2, "The Doctor")]);

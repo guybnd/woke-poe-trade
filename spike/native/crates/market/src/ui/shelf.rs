@@ -155,12 +155,13 @@ impl MarketWindow {
         let highs: Vec<_> = found.iter().map(|i| if two(&x.rows[*i]) { two_lines() } else { one_line() }).collect();
         let (draw, tall) = (s.clone(), move |i: usize| highs[i]);
         let (popups, all) = (self.at.popups.clone(), found.clone());
+        let (keys, x_keys) = (found.clone(), x.clone());
         let rows = Rows::new(found.len(), move |l, _, _| {
             let Some(x) = &draw.shelf else { return div().into_any_element() };
             let Some(r) = x.rows.get(all[l.i]) else { return div().into_any_element() };
             let more = { let (s, at) = (draw.clone(), all[l.i]); move || links(&s, at) };
             names(l.cells([name(&x.kind, r, draw.poe2), value(r, &draw), trend(r, &draw, x.reading)]), about(&x.kind, r, draw.picks.range), &popups, more).into_any_element()
-        }).tall(tall);
+        }).tall(tall).key(move |i| x_keys.rows.get(keys[i]).map_or_else(Default::default, |r| format!("{}|{}|{}", x_keys.kind, r.name, r.variant).into()));
         vec![head, self.shelf.rows("prices", &cols, rows, w, cx).flex_1().min_h_0().into_any_element()]
     }
     pub(super) fn shelf_key(&mut self, s: &Arc<Shown>, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) -> bool {

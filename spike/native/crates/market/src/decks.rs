@@ -139,13 +139,14 @@ pub fn records(text: &str) -> Result<Vec<Record>, String> {
 pub struct Seen { pub until: Option<i64>, pub lines: Vec<String> }
 impl Seen {
     pub fn read(tool: &Value) -> Seen { Seen { until: tool["seenUntil"].as_f64().map(|n| n as i64), lines: tool["seenLines"].as_array().into_iter().flatten().filter_map(|l| Some(l.as_str()?.into())).collect() } }
-    /// From when on the log is read back.
-    pub fn back_to(&self, now: i64) -> Option<i64> { Some((self.until? - 1000).max(now - BACK_MS)) }
-    /// False: this line was counted.
-    pub fn count(&mut self, line: &str, at: i64) -> bool {
+    /// From when on the log is read back: that second whole, as `lines` knows which of it are counted.
+    pub fn back_to(&self, now: i64) -> Option<i64> { Some((self.until?.div_euclid(1000) * 1000).max(now - BACK_MS)) }
+    /// False: this line was counted. `live`: just written, and not read back.
+    pub fn count(&mut self, line: &str, at: i64, live: bool) -> bool {
         let second = at.div_euclid(1000) * 1000;
         match self.until.map(|u| second.cmp(&(u.div_euclid(1000) * 1000))) {
-            Some(Ordering::Less) => return true,
+            // Live, the PC's clock was set back.
+            Some(Ordering::Less) => return live,
             Some(Ordering::Equal) => { if self.lines.iter().any(|l| l == line) { return false } }
             _ => { self.until = Some(second); self.lines.clear() }
         }

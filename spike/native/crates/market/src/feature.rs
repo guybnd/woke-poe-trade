@@ -90,7 +90,7 @@ pub enum Why { /** The app hasn't saved prices so far back. */ History, Filters 
 pub struct Row { pub watched: Watched, /** In chaos, by poe.ninja. */ pub now: Option<f64>, /** While the Watchlist is in sight. */ pub line: Option<Arc<Line>> }
 /// For the note with Undo.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Stopped { pub n: u32, pub name: String }
+pub struct Stopped { pub n: u32, pub of: Id }
 
 /// What the Prices tab draws. Typing and its filters are the window's (`browse::filter`).
 #[derive(Clone, Debug)]
@@ -155,7 +155,7 @@ pub struct Shown {
     pub movers: Arc<Vec<Mover>>,
     pub why: Option<Why>,
     pub divine_move: Option<f64>,
-    pub stopped: Option<Stopped>,
+    pub stopped: Vec<Stopped>,
     /// While the Prices tab is in sight and poe.ninja's prices are here.
     pub shelf: Option<Shelf>,
     /// While the Map tab is.
@@ -235,7 +235,7 @@ pub struct Market {
     watched: Vec<Watched>,
     /// Of what is watched, with no window open.
     prices: HashMap<Id, f64>,
-    seen: HashSet<(Id, Side)>,
+    seen: HashSet<(bool, Id, Side)>,
     /// The prices the alerts were looked at with.
     checked: Option<f64>,
     then: Read<(Period, Arc<Then>)>,
@@ -247,7 +247,7 @@ pub struct Market {
     why: Option<Why>,
     divine_move: Option<f64>,
     lines: HashMap<Id, Arc<Line>>,
-    stopped: Option<(Stopped, Value)>,
+    stopped: Vec<(Stopped, Value)>,
     /// PoE 2: what the game has, by the data folder it's from.
     known: Option<(PathBuf, Arc<Known>)>,
     /// The categories, of the prices loaded then.
@@ -357,7 +357,8 @@ impl Market {
 
     /// Until poe.ninja's are here, or when it doesn't answer.
     fn last_saved(&mut self, cx: &mut Cx<Self>) {
-        let of: For = (self.league.clone(), 0., Id::default());
+        // The other game's league can have the same name.
+        let of: For = (self.league.clone(), 0., (if self.poe2 { "PoE 2".into() } else { String::new() }, String::new(), String::new()));
         if self.league.is_empty() || !self.last.wants(&of) { return }
         cx.ask_later(Lane::Files, "market-latest", json!({ "league": self.league(), "count": 1 }), move |said, me, cx| {
             let got = said.ok().and_then(|t| crate::pages::last_saved(&t, me.poe2)).map(|(at, list)| Now { list: Arc::new(list), at, live: false });
@@ -529,8 +530,8 @@ impl Feature for Market {
         let watched: Vec<Row> = self.watched.iter().map(|w| { let i = id(w); Row { now: self.prices.get(&i).copied(), line: self.lines.get(&i).cloned(), watched: w.clone() } }).collect();
         Shown {
             poe2: self.poe2, league: self.league.clone(), picks: self.picks.clone(), rates: self.rates, now: self.now.clone(), late: self.late, home: self.zone.at_home(),
-            unseen: self.watched.iter().filter(|w| w.past.is_some_and(|p| !self.seen.contains(&(id(w), p)))).count(),
-            watched, then: self.compared().cloned(), movers: self.movers.clone(), why: self.why, divine_move: self.divine_move, stopped: self.stopped.as_ref().map(|s| s.0.clone()), shelf: self.shelf.clone(), map: self.map.clone(),
+            unseen: self.watched.iter().filter(|w| w.past.is_some_and(|p| !self.seen.contains(&(self.poe2, id(w), p)))).count(),
+            watched, then: self.compared().cloned(), movers: self.movers.clone(), why: self.why, divine_move: self.divine_move, stopped: self.stopped.iter().map(|s| s.0.clone()).collect(), shelf: self.shelf.clone(), map: self.map.clone(),
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) { self.place(cx) }
@@ -576,12 +577,13 @@ impl Feature for Market {
                 let mut was = None;
                 self.change(cx, |w| was = alerts::toggle(w, poe2, key(&i)));
                 self.count += 1;
-                self.stopped = was.map(|was| (Stopped { n: self.count, name: i.1 }, was));
+                // Each can be brought back as long as its note is up, whatever was starred since.
+                if let Some(was) = was { self.stopped.push((Stopped { n: self.count, of: i }, was)); if self.stopped.len() > 8 { self.stopped.remove(0); } }
                 cx.changed();
             }
-            Do::Undo(n) => if let Some((_, was)) = self.stopped.take_if(|s| s.0.n == n) { self.change(cx, |w| alerts::back(w, poe2, &was)) },
+            Do::Undo(n) => if let Some(at) = self.stopped.iter().position(|s| s.0.n == n) { let (_, was) = self.stopped.remove(at); self.change(cx, |w| alerts::back(w, poe2, &was)) },
             Do::Alert(i, side, typed) => { let rates = self.rates; self.change(cx, |w| alerts::set(w, poe2, key(&i), side, typed, &rates)) }
-            Do::Seen => { self.seen = self.watched.iter().filter_map(|w| Some((id(w), w.past?))).collect(); cx.changed() }
+            Do::Seen => { let two = self.poe2; self.seen.retain(|s| s.0 != two); self.seen.extend(self.watched.iter().filter_map(|w| Some((two, id(w), w.past?)))); cx.changed() }
             Do::Again => {
                 (self.wait, self.late) = Default::default();
                 let pause = cx.prices_again();

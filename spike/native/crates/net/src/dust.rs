@@ -66,10 +66,10 @@ struct Craft<'a> { #[serde(borrow, default)] category: Option<Cow<'a, str>> }
 /// Every unique that gives dust, in the item data's order. `public`: as `GameData::load` takes it.
 pub fn uniques(public: &Path) -> std::io::Result<Vec<Unique>> {
     let text = std::fs::read_to_string(public.join("data/en/items.ndjson"))?;
-    let read = |l| serde_json::from_str::<Raw>(l).map_err(std::io::Error::other);
+    let read = |l| serde_json::from_str::<Raw>(l);
     let mut found = vec![];
     for l in text.lines().filter(|l| l.contains(r#""disenchantValue""#)) {
-        let r = read(l)?;
+        let Ok(r) = read(l) else { continue };
         if r.namespace != "UNIQUE" || r.gone { continue }
         let Some(u) = r.unique else { continue };
         if let Some(d) = taken(&r.ref_name, u.disenchant_value) { found.push((r.ref_name, u.base, d)) }
@@ -78,7 +78,7 @@ pub fn uniques(public: &Path) -> std::io::Result<Vec<Unique>> {
     // The first of its name is the one.
     let mut bases: HashMap<&str, (bool, bool, u32)> = HashMap::new();
     for l in text.lines().filter(|l| l.contains(r#""namespace":"ITEM""#)) {
-        let r = read(l)?;
+        let Ok(r) = read(l) else { continue };
         let Some(name) = wanted.get(&*r.ref_name) else { continue };
         let kind = r.craftable.and_then(|c| c.category);
         let kind = kind.as_deref().unwrap_or("");

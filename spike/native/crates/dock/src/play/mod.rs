@@ -49,6 +49,8 @@ pub enum PlayEvent {
     Shown(bool),
     /// The overlay opens, with this window.
     Open(i64),
+    /// The overlay opens, with nothing new on it.
+    Overlay,
     /// The overlay opens, at this page of the settings.
     Settings(String),
     /// Typed into the stash's search.
@@ -122,6 +124,8 @@ pub trait Tool {
     /// or its card (`Ink::steps`) is "wheel" with "1" or "-1"; a click while you play, with
     /// `Look::game_click`, is "game-click"; one with the overlay open is "activate".
     fn act(&mut self, _act: &str, _arg: &str, _w: &mut World) {}
+    /// The overlay opened or shut.
+    fn overlay(&mut self, _on: bool, _w: &mut World) {}
     /// Its card opened or shut.
     fn opened(&mut self, _on: bool, _w: &mut World) {}
     /// Its card is held open now (`World::held`), or let go: by its key, a click, its window, or its icon gone.
@@ -514,7 +518,9 @@ impl Core {
         if self.active && !active { self.held.retain(|_, h| *h == Held::Key) }
         if self.active != active { self.shut_item_menu(); self.leave_pins(); self.over.clear(); self.due.clear(); (self.card, self.menu) = (None, None) }
         (self.found, self.active, self.blocked) = (found, active, blocked);
-        self.world.active = active;
+        if std::mem::replace(&mut self.world.active, active) != active {
+            for t in &mut self.tools { t.overlay(active, &mut self.world) }
+        }
         self.look_again();
     }
 

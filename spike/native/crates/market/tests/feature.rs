@@ -91,17 +91,20 @@ fn stopping_to_watch_can_be_undone_with_its_alert() {
         all.settings(&on(KIND));
         let id = ("Currency".to_string(), "Orb of Annulment".to_string(), String::new());
         let was = app.tool();
-        h.act(Do::Watch(id));
-        let s = until("gone", || h.state().filter(|s| s.stopped.is_some()));
-        assert!(s.watched.is_empty());
-        // Another is starred meanwhile, and stays.
-        h.act(Do::Watch(("Currency".into(), "Divine Orb".into(), String::new())));
-        let other = until("starred", || h.state().filter(|s| s.watched.len() == 1));
-        assert!(other.stopped.is_none());
-        h.act(Do::Watch(("Currency".into(), "Divine Orb".into(), String::new())));
-        let n = until("gone again", || h.state().and_then(|s| s.stopped.clone())).n;
-        h.act(Do::Undo(n));
-        until("back", || h.state().filter(|s| s.watched.len() == 1 && s.stopped.is_none()));
+        let watch = |name: &str| h.act(Do::Watch(("Currency".into(), name.into(), String::new())));
+        h.act(Do::Watch(id.clone()));
+        let s = until("gone", || h.state().filter(|s| s.stopped.len() == 1));
+        assert!(s.watched.is_empty() && s.stopped[0].of == id);
+        // Another is starred meanwhile and stays, and one that is taken off has an Undo of its own.
+        watch("Divine Orb");
+        watch("Exalted Orb");
+        watch("Exalted Orb");
+        until("both gone", || h.state().filter(|s| s.watched.len() == 1 && s.stopped.len() == 2));
+        h.act(Do::Undo(s.stopped[0].n));
+        until("back", || h.state().filter(|s| s.watched.len() == 2 && s.stopped.len() == 1 && s.watched.iter().any(|r| r.watched.name == "Orb of Annulment")));
+        assert!(app.tool().to_string().contains("0.5"), "with its alert");
+        // Once is enough.
+        h.act(Do::Undo(s.stopped[0].n));
         assert_ne!(app.tool(), was);
         end(&all, &app);
     }

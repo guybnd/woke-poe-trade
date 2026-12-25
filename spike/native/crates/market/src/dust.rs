@@ -214,7 +214,7 @@ pub struct Disenchant {
     rows: Arc<Vec<Row>>,
     typed: String,
     bought: Arc<HashSet<Arc<str>>>,
-    cleared: Vec<Value>,
+    cleared: (Arc<str>, Vec<Value>),
     counts: Option<Arc<Counts>>,
     /// The pages that came, of the three asked for by this number.
     count: (u32, Vec<Value>),
@@ -224,7 +224,7 @@ pub struct Disenchant {
 impl Default for Disenchant {
     fn default() -> Self {
         Disenchant {
-            look: false, poe2: false, league: "".into(), tool: Value::Null, rates: Rates::default(), uniques: None, reading: false, prices: None, saved: false, all: vec![], unknown: 0, rows: Arc::default(), typed: String::new(), bought: Arc::default(), cleared: vec![],
+            look: false, poe2: false, league: "".into(), tool: Value::Null, rates: Rates::default(), uniques: None, reading: false, prices: None, saved: false, all: vec![], unknown: 0, rows: Arc::default(), typed: String::new(), bought: Arc::default(), cleared: ("".into(), vec![]),
             counts: None, count: (0, vec![]), counting: false, failed: None,
         }
     }
@@ -237,7 +237,7 @@ impl Disenchant {
     }
     fn place(&mut self, cx: &mut Cx<Self>) {
         let count = self.count.0 + 1;
-        *self = Disenchant { look: self.look, uniques: self.uniques.take(), reading: self.reading, typed: std::mem::take(&mut self.typed), poe2: cx.played().poe2(), league: cx.played().league.clone(), count: (count, vec![]), ..Disenchant::default() };
+        *self = Disenchant { look: self.look, uniques: self.uniques.take(), reading: self.reading, typed: std::mem::take(&mut self.typed), cleared: std::mem::replace(&mut self.cleared, ("".into(), vec![])), poe2: cx.played().poe2(), league: cx.played().league.clone(), count: (count, vec![]), ..Disenchant::default() };
         self.read(cx);
         self.again(cx);
     }
@@ -303,14 +303,13 @@ impl Disenchant {
             });
         }
     }
-    fn tick_names(&mut self, cx: &mut Cx<Self>, f: impl Fn(&mut Vec<Value>)) {
-        let league = self.league.clone();
+    fn tick_names(&mut self, cx: &mut Cx<Self>, league: &Arc<str>, f: impl Fn(&mut Vec<Value>)) {
         if league.is_empty() { return }
         self.change(cx, |w| {
             if !w["bought"].is_object() { w["bought"] = json!({}) }
-            let mut l = w["bought"][&*league].as_array().cloned().unwrap_or_default();
+            let mut l = w["bought"][&**league].as_array().cloned().unwrap_or_default();
             f(&mut l);
-            if l.is_empty() { if let Some(o) = w["bought"].as_object_mut() { o.shift_remove(&*league); } } else { w["bought"][&*league] = l.into() }
+            if l.is_empty() { if let Some(o) = w["bought"].as_object_mut() { o.shift_remove(&**league); } } else { w["bought"][&**league] = l.into() }
         });
     }
 }
@@ -346,10 +345,10 @@ impl Feature for Disenchant {
             Do::SkipThin(on) => self.change(cx, |w| w["hideThin"] = on.into()),
             Do::Find(t) => { self.typed = t; self.sort() }
             Do::Count => self.count(cx),
-            Do::Tick(name) => self.tick_names(cx, |l| match l.iter().position(|n| *n == *name) { Some(at) => { l.remove(at); } None => l.push((*name).into()) }),
-            Do::Clear => { self.cleared = self.tool["bought"][&*self.league].as_array().cloned().unwrap_or_default(); self.tick_names(cx, Vec::clear) }
+            Do::Tick(name) => self.tick_names(cx, &self.league.clone(), |l| match l.iter().position(|n| *n == *name) { Some(at) => { l.remove(at); } None => l.push((*name).into()) }),
+            Do::Clear => { let was = self.tool["bought"][&*self.league].as_array().cloned().unwrap_or_default(); self.cleared = (self.league.clone(), was); self.tick_names(cx, &self.league.clone(), Vec::clear) }
             // Those ticked since stay.
-            Do::Back => { let was = std::mem::take(&mut self.cleared); self.tick_names(cx, |l| for n in &was { if !l.contains(n) { l.push(n.clone()) } }) }
+            Do::Back => { let (of, was) = std::mem::replace(&mut self.cleared, ("".into(), vec![])); self.tick_names(cx, &of, |l| for n in &was { if !l.contains(n) { l.push(n.clone()) } }) }
             Do::Trade(name) => if let Some(r) = self.all.iter().find(|r| r.name == name) {
                 let level = self.tool["tradeIlvl"].as_f64().filter(|l| *l > 0.).unwrap_or(LEVEL);
                 cx.link(&link(&self.league, r, level));

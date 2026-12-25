@@ -216,9 +216,9 @@ impl Feature for Flips {
     fn start(&mut self, cx: &mut Cx<Self>) { self.place(cx) }
     fn back_to(&self, cx: &Cx<Self>) -> Option<i64> { Some(cx.now() - BACK_MS) }
     fn log(&mut self, log: Log<'_>, cx: &mut Cx<Self>) {
-        let was = self.wanted();
+        let (was, home) = (self.wanted(), self.zone.at_home());
         for l in log.lines() { if let Some(said) = &l.said { self.zone.hear(Facts::of(cx.played().game), said, log.live()); } }
-        if was != self.wanted() || (self.zone.at_home() && self.best.is_none() && self.items.is_some()) { self.again(cx) }
+        if was != self.wanted() || (!home && self.zone.at_home() && self.best.is_none() && self.items.is_some()) { self.again(cx) }
     }
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) { if !was.same_place(cx.played()) { self.place(cx) } }
     fn prices(&mut self, cx: &mut Cx<Self>) { if self.wanted() { self.again(cx) } }
