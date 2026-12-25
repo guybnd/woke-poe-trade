@@ -76,6 +76,18 @@ pub fn on_sheet(menu: impl IntoElement) -> Div {
     div().relative().occlude().p(px(6.)).child(sheet(crate::look::worn(), 6., 1.)).child(crate::look::dented(menu))
 }
 
+/// A note of what was just done, in the pop-ups' frame, with its `undo_word` and the keys that press it (ToastRow.vue).
+/// Never cut short: a long one wraps. It takes no clicks of its own, `occlude` is for whoever shows it.
+pub fn note(text: impl Into<SharedString>, undo: Option<Stateful<Div>>) -> Div {
+    let (text, keys) = (text.into(), undo.is_some());
+    div().relative().flex().items_center().gap(px(8.)).max_w(px(372.)).pl(px(16.)).pr(px(12.)).py(px(11.)).child(sheet(crate::look::worn(), 6., 1.)).body(SM).text_color(FG)
+        .child(div().relative().min_w_0().child(text.clone()).children(word(|| text))).children(undo)
+        .when(keys, |d| d.child(crate::parts::bits::keys("Ctrl + Z").relative()))
+}
+pub fn undo_word(id: impl Into<ElementId>) -> Stateful<Div> {
+    div().placed(id).relative().flex_none().px(px(4.)).text_color(ACCENT).font_weight(gpui::FontWeight::SEMIBOLD).cursor_pointer().hover(|s| s.underline()).child("Undo")
+}
+
 struct Tip(SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {

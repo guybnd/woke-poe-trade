@@ -89,6 +89,12 @@ pub fn time_of_day(ms: i64) -> (i64, i64) {
     let s = (s + offset_at(s)).rem_euclid(DAY);
     (s / 3600, s % 3600 / MIN)
 }
+/// "Nov 20, 2026, 14:05", on the PC's clock.
+pub fn date_and_time(ms: i64) -> String {
+    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let ((y, m, d), (h, min)) = (local_date(ms), time_of_day(ms));
+    format!("{} {d}, {y}, {h:02}:{min:02}", MONTHS[m as usize - 1])
+}
 /// "2026/11/04 12:22:37 ...", as every line of the log starts.
 pub fn line_time(line: impl AsRef<[u8]>) -> Option<i64> {
     let b = line.as_ref().first_chunk::<20>()?;
@@ -104,6 +110,7 @@ mod tests {
     fn a_lines_time_is_the_clocks() {
         let at = line_time("2026/11/04 12:22:37 1 [INFO]").unwrap();
         assert_eq!((day_key(at).as_str(), time_of_day(at), at % 60_000), ("2026-11-04", (12, 22), 37_000));
+        assert_eq!(date_and_time(at), "Nov 4, 2026, 12:22");
         assert_eq!(line_time("2026/11/04 12:22"), None);
         assert_eq!(line_time("[SCENE] 11/04 12:22:37 x"), None);
         assert_eq!(last_days(at, 5), ["2026-11-04", "2026-11-03", "2026-11-02", "2026-11-01", "2026-10-31"]);

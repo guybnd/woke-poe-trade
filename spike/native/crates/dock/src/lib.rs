@@ -572,8 +572,7 @@ impl Dock {
     fn undo_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (said, ..) = self.undo.as_ref()?;
         Some(div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(
-            div().placed("undo").occlude().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(said.clone())
-                .child(woke_ui::widgets::bevel("undo-button").child("Undo").on_click(cx.listener(|this, _, _, cx| { this.undo_note(cx); })))).into_any_element())
+            woke_ui::widgets::note(said.clone(), Some(woke_ui::widgets::undo_word("undo-button").on_click(cx.listener(|this, _, _, cx| { this.undo_note(cx); })))).placed("undo").occlude()).into_any_element())
     }
 }
 
