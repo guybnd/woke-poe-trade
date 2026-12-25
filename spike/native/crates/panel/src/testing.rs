@@ -1633,6 +1633,9 @@ mod by_name {
     struct Host(Entity<Popups>);
     impl Render for Host { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().child(self.0.clone()) } }
 
+    struct Tip(gpui::AnyView);
+    impl Render for Tip { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().child(self.0.clone()) } }
+
     /// Its market and data are lent as the app does.
     fn lent(game: Game, cx: &mut TestAppContext) -> (Rc<Names>, Log) {
         let o = open(game, &item(game, if game == Game::Poe2 { "RareItem" } else { "rare-ring" }), empty(), |p, _| p, cx);
@@ -1670,6 +1673,29 @@ mod by_name {
         let art = |k: Option<&'static str>| two.picture(&Named::new("Briarpatch").kind(k)).unwrap();
         assert_ne!(art(Some("SkillGem")), art(None));
         assert_eq!(art(Some("UniqueArmour")), art(None));
+    }
+    /// The game's data has no picture of a Viscera: PoE 1's list from poe.ninja does.
+    #[gpui::test]
+    fn a_picture_the_data_lacks(cx: &mut TestAppContext) {
+        let head = Named::new("Al-Hezmin's Head");
+        let (one, _) = lent(Game::Poe1, cx);
+        let art = one.picture(&head.clone().kind(Some("Viscera"))).unwrap();
+        assert!(art.starts_with("https://web.poecdn.com/gen/image/") && art.ends_with("VisceraAlHezminsHead.png"), "{art}");
+        assert_eq!(one.picture(&Named::new("Nothing like it").kind(Some("Viscera"))), None);
+        let (two, _) = lent(Game::Poe2, cx);
+        assert_eq!(two.picture(&head.kind(Some("Viscera"))), None);
+    }
+    /// A row's own lines stand in its tooltip, of an item the data knows and of one it doesn't.
+    #[gpui::test]
+    fn a_rows_note_is_in_its_tooltip(cx: &mut TestAppContext) {
+        for (game, name) in [(Game::Poe1, "Windscream"), (Game::Poe2, "Iron Rune"), (Game::Poe1, "Nothing like it")] {
+            let (names, _) = lent(game, cx);
+            woke_ui::places::on();
+            let (_, cx) = cx.add_window_view(|w, cx| Tip(names.tip(&Named::new(name).note("Few sales\nLast 7 days"), w, cx)));
+            cx.run_until_parked();
+            let all = woke_ui::places::taken();
+            for line in ["Few sales", "Last 7 days"] { assert!(all.iter().any(|w| w.iter().any(|p| p.0 == line)), "{name}: {all:?}") }
+        }
     }
 
     fn the_menu_works(game: Game, name: &'static str, kind: &'static str, cx: &mut TestAppContext) {
