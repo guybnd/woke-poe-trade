@@ -1,0 +1,189 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 28528 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.60  ## app 21900 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   2.12    app: marks say {}
+   2.12    app: overlay where {"areas":[],"words":[]}
+   2.12    app: dock where {"areas":[],"words":[]}
+   2.12    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+   2.12    app: game: Path of Exile
+   2.12    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+   2.12    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+   2.12    app: window kept up by: dock
+   2.12    app: dock over the game: net-worth
+   2.12    app: another one in front: in front is the game (0x6f80a6e), the overlay is shut
+   2.12    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.12    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.12    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+   2.12    app: setup where {"areas":[["step-0",[665,350,299,45]],["at step 0",[665,350,299,45]],["step-1",[665,398,299,45]],["step-2",[665,446,299,45]],["step-3",[665,494,299,45]],["step-4",[665,542,299,45]],["log-0",[1006,439,849,87]],["browse",[1004,602,140,42]],["again",[1156,602,180,42]],["next",[1769,1094,102,42]]],"words":[["Where is Path of Exile?",[1004,284,852,53]],["Looking on every drive…",[1006,527,849,56]],["Browse…",[1004,602,140,42]],["Search again",[1156,602,180,42]],["Next",[1769,1094,102,42]]]}
+   2.12    app: info [personal] stash reader on.
+   2.12    app: data: read in 11.1 ms
+   2.12    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   2.12    app: overlay where {"areas":[["row-grip",[960,917,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["corrupted",[929,141,106,34]],["influence-0",[1046,141,135,34]],["rarity",[1192,141,134,34]],["num-0",[1406,80,162,23]],["word",[1418,77,47,29]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,200,53,31]],["fold",[993,198,144,36]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["es",[930,297,298,45]],["base",[1236,297,331,45]],["row-1",[930,363,637,87]],["tier-1",[936,376,30,27]],["text",[1064,372,213,29]],["compared-1",[1290,379,41,21]],["worth-1",[1344,378,60,24]],["min-1",[1411,373,70,34]],["box min",[1411,374,70,31]],["max-1",[1484,373,70,34]],["box max",[1484,374,70,31]],["any-value-1",[1383,373,26,34]],["slider-1",[1009,421,346,13]],["Any",[1412,416,45,23]],["Near",[1457,416,51,23]],["Top",[1509,416,44,23]],["row-6",[929,507,639,38]],["tier-6",[938,512,30,27]],["words-6",[1094,511,309,30]],["row-5",[930,549,637,87]],["tier-5",[936,562,30,27]],["text",[1071,558,273,29]],["worth-5",[1344,564,60,24]],["min-5",[1411,559,70,34]],["box min",[1411,560,70,31]],["max-5",[1484,559,70,34]],["box max",[1484,560,70,31]],["any-value-5",[1383,559,26,34]],["slider-5",[1009,607,346,13]],["Any",[1412,602,45,23]],["Near",[1457,602,51,23]],["Top",[1509,602,44,23]],["row-3",[930,678,637,87]],["tier-3",[936,691,30,27]],["text",[984,687,360,29]],["worth-3",[1344,693,60,24]],["min-3",[1411,688,70,34]],["box min",[1411,689,70,31]],["max-3",[1484,688,70,34]],["box max",[1484,689,70,31]],["any-value-3",[1383,688,26,34]],["slider-3",[1003,736,358,13]],["Any",[1412,731,45,23]],["Near",[1457,731,51,23]],["Top",[1509,731,44,23]],["add-0",[920,769,551,45]],["box Add a mod to search for…",[968,773,464,41]],["new-group",[1481,777,95,32]],["search",[929,837,118,37]],["bulk",[1055,837,134,37]],["trade",[1481,838,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,890]],["edge-bottom",[900,908,697,7]],["corner",[1591,897,18,18]]],"words":[["Body Armour",[928,79,148,36]],["1",[1161,81,21,31]],["1",[1254,81,21,31]],["6",[1346,81,21,31]],["6",[1525,76,21,31]],["86",[1513,104,33,31]],["20",[1513,132,33,31]],["Energy Shield: #",[1070,372,201,29]],["1089",[1411,374,70,31]],["",[1484,374,70,31]],["#% increased Energy Shield",[1094,511,309,30]],["+# total maximum Life ",[1077,558,261,29]],["110",[1411,560,70,31]],["",[1484,560,70,31]],["+#% total Elemental Resistance ",[990,687,348,29]],["31",[1411,689,70,31]],["",[1484,689,70,31]],["",[968,773,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   2.12    app: ready
+   2.12    app: check: copied 0.0 ms, built 0.0 ms
+   2.12    app: league: Testleague
+   2.12    app: another one in front: in front is another window (0x895094e), the overlay is shut
+   2.12    app: setup where {"areas":[["step-0",[665,365,299,45]],["at step 0",[665,365,299,45]],["step-1",[665,413,299,45]],["step-2",[665,461,299,45]],["step-3",[665,509,299,45]],["step-4",[665,557,299,45]],["game-auto",[1005,356,134,40]],["picked auto",[1005,356,134,40]],["game-poe1",[1153,356,153,40]],["game-poe2",[1320,356,168,40]],["log-0",[1006,620,849,87]],["browse",[1004,783,140,42]],["again",[1156,783,180,42]],["next",[1769,1094,102,42]]],"words":[["Which game do you play?",[1004,284,852,53]],["Where is Path of Exile?",[1004,465,852,53]],["No Client.txt found yet. That's fine: Automatic picks it up when you start the game.",[1006,708,849,56]],["Browse…",[1004,783,140,42]],["Search again",[1156,783,180,42]],["Next",[1769,1094,102,42]]]}
+   2.12    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   2.12    app: asked: poe.ninja/poe1/api/economy/current/dense/overviews?league=Testleague&language=en
+   2.12    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+   2.12    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   2.12  did front false
+   2.19  did front false
+   2.25  did front false
+   2.32  did front false
+   2.38  did front false
+   2.44  did front false
+   2.50  did front false
+   2.56  did front false
+   2.63  did front false
+   2.69  did front false
+   2.75  did front false
+   2.80    app: tools: none open, the browser window rests
+   2.81    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+   2.81    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+   2.81  did front false
+   2.88  did front false
+   2.94  did front false
+   3.00  did front false
+   3.06  did front false
+   3.13  did front false
+   3.19  did front false
+   3.25  did front false
+   3.31  did front false
+   3.38  did front false
+   3.44  did front false
+   3.50  did front false
+   3.56  did front false
+   3.63  did front false
+   3.69  did front false
+   3.75  did front false
+   3.82  did front false
+   3.88  did front false
+   3.94  did front false
+   4.01  did front false
+   4.07  did front false
+   4.13  did front false
+   4.20  did front false
+   4.26  did front false
+   4.32  did front false
+   4.38  did front false
+   4.45  did front false
+   4.51  did front false
+   4.57  did front false
+   4.63  did front false
+   4.70  did front false
+   4.76  did front false
+   4.82  did front false
+   4.88  did front false
+   4.95  did front false
+   5.01  did front false
+   5.07  did front false
+   5.13  did front false
+   5.20  did front false
+   5.26  did front false
+   5.32  did front false
+   5.38  did front false
+   5.44  did front false
+   5.51  did front false
+   5.57  did front false
+   5.63  did front false
+   5.69  did front false
+   5.75  did front false
+   5.82  did front false
+   5.88  did front false
+   5.94  did front false
+   6.00  did front false
+   6.07  did front false
+   6.13  did front false
+   6.19  did front false
+   6.25  did front false
+   6.32  did front false
+   6.38  did front false
+   6.44  did front false
+   6.50  did front false
+   6.56  did front false
+   6.62  did front false
+   6.69  did front false
+   6.75  did front false
+   6.81  did front false
+   6.88  did front false
+   6.94  did front false
+   7.00  did front false
+   7.06  did front false
+   7.12  did front false
+   8.84  no picture import-setup-poe1-18-setup.png: a window of explorer.exe lies over the stand-in
+   8.84  did shot none
+   8.95  did click 
+   8.96    app: setup where {"areas":[["step-0",[665,365,299,45]],["at step 0",[665,365,299,45]],["step-1",[665,413,299,45]],["step-2",[665,461,299,45]],["step-3",[665,509,299,45]],["step-4",[665,557,299,45]],["game-auto",[1005,356,134,40]],["game-poe1",[1153,356,153,40]],["picked poe1",[1153,356,153,40]],["game-poe2",[1320,356,168,40]],["log-0",[1006,620,849,87]],["browse",[1004,783,140,42]],["again",[1156,783,180,42]],["next",[1769,1094,102,42]]],"words":[["Which game do you play?",[1004,284,852,53]],["Where is Path of Exile?",[1004,465,852,53]],["No Client.txt found yet. That's fine: Automatic picks it up when you start the game.",[1006,708,849,56]],["Browse…",[1004,783,140,42]],["Search again",[1156,783,180,42]],["Next",[1769,1094,102,42]]]}
+   9.13  did click 
+   9.13    app: setup where {"areas":[["step-0",[665,365,299,45]],["step-1",[665,413,299,45]],["at step 1",[665,413,299,45]],["step-2",[665,461,299,45]],["step-3",[665,509,299,45]],["step-4",[665,557,299,45]],["row league",[1004,405,852,64]],["league.league-0",[1005,430,107,26]],["league.league-1",[1123,430,116,26]],["league.league-2",[1250,430,211,26]],["league.league-type",[1472,430,86,26]],["back",[1655,1094,102,42]],["next",[1769,1094,102,42]]],"words":[["Which league do you play?",[1004,284,852,53]],["= Testleague",[1004,405,852,64]],["Standard",[1005,430,107,26]],["Testleague",[1123,430,116,26]],["Hardcore Testleague",[1250,430,211,26]],["Private",[1472,430,86,26]],["Back",[1655,1094,102,42]],["Next",[1769,1094,102,42]]]}
+   9.33  did click 
+   9.33    app: setup where {"areas":[["step-0",[665,365,299,45]],["at step 0",[665,365,299,45]],["step-1",[665,413,299,45]],["step-2",[665,461,299,45]],["step-3",[665,509,299,45]],["step-4",[665,557,299,45]],["game-auto",[1005,356,134,40]],["game-poe1",[1153,356,153,40]],["picked poe1",[1153,356,153,40]],["game-poe2",[1320,356,168,40]],["log-0",[1006,620,849,87]],["browse",[1004,783,140,42]],["again",[1156,783,180,42]],["next",[1769,1094,102,42]]],"words":[["Which game do you play?",[1004,284,852,53]],["Where is Path of Exile?",[1004,465,852,53]],["No Client.txt found yet. That's fine: Automatic picks it up when you start the game.",[1006,708,849,56]],["Browse…",[1004,783,140,42]],["Search again",[1156,783,180,42]],["Next",[1769,1094,102,42]]]}
+   9.53  did click 
+   9.53    app: setup where {"areas":[["step-0",[665,365,299,45]],["step-1",[665,413,299,45]],["at step 1",[665,413,299,45]],["step-2",[665,461,299,45]],["step-3",[665,509,299,45]],["step-4",[665,557,299,45]],["row league",[1004,405,852,64]],["league.league-0",[1005,430,107,26]],["league.league-1",[1123,430,116,26]],["league.league-2",[1250,430,211,26]],["league.league-type",[1472,430,86,26]],["back",[1655,1094,102,42]],["next",[1769,1094,102,42]]],"words":[["Which league do you play?",[1004,284,852,53]],["= Testleague",[1004,405,852,64]],["Standard",[1005,430,107,26]],["Testleague",[1123,430,116,26]],["Hardcore Testleague",[1250,430,211,26]],["Private",[1472,430,86,26]],["Back",[1655,1094,102,42]],["Next",[1769,1094,102,42]]]}
+   9.75  did click 
+   9.76    app: setup where {"areas":[["step-0",[665,365,299,45]],["step-1",[665,413,299,45]],["step-2",[665,461,299,45]],["at step 2",[665,461,299,45]],["step-3",[665,509,299,45]],["step-4",[665,557,299,45]],["row Start from",[1004,437,852,96]],["tools.start-0",[1005,494,122,26]],["tools.start-1",[1138,494,86,26]],["tools.start-2",[1235,494,97,26]],["tools.start-3",[1343,494,83,26]],["tools.start-4",[1437,494,173,26]],["row Market",[1004,601,852,91]],["tools.on-market",[1824,638,31,16]],["row Flips",[1004,693,852,123]],["tools.on-scarab-flip",[1824,746,31,16]],["row Disenchant",[1004,817,852,91]],["tools.on-disenchant",[1824,854,31,16]],["row Soul cores",[1004,909,852,91]],["tools.on-soul-cores",[1824,946,31,16]],["row Stacked decks",[1004,1001,852,77]],["tools.on-stacked-decks",[1824,1038,31,16]],["back",[1655,1094,102,42]],["next",[1769,1094,102,42]]],"words":[["Which tools do you want?",[1004,284,852,53]],["= Everything",[1004,437,852,96]],["Start from",[1004,449,852,32]],["Everything",[1005,494,122,26]],["Mapper",[1138,494,86,26]],["Leveling",[1235,494,97,26]],["Trader",[1343,494,83,26]],["Price check only",[1437,494,173,26]],["Economy",[1004,558,852,42]],["= On",[1004,601,852,91]],["Market",[1004,613,703,32]],["Every poe.ninja price by category, plus movers and a watchlist",[1004,648,703,32]],["poe.ninja",[1731,630,80,32]],["= On",[1004,693,852,123]],["Flips",[1004,705,703,32]],["Vendor recipes and Harvest rerolls worth doing: threads, catalysts, delirium orbs and more",[1004,740,703,64]],["poe.ninja",[1731,738,80,32]],["= On",[1004,817,852,91]],["Disenchant",[1004,829,730,32]],["Uniques with the most Thaumaturgic Dust per chaos, to buy and disenchant",[1004,864,730,32]],["prices",[1758,846,53,32]],["= On",[1004,909,852,91]],["Soul cores",[1004,921,730,32]],["Which skill gems pay most with each Soul Core",[1004,956,730,32]],["prices",[1758,938,53,32]],["= On",[1004,1001,852,77]],["Stacked decks",[1004,1013,634,32]],["Cards from the Stacked Decks you open: profit, big hits and luck",[1004,1048,634,30]],["Client.txt · prices",[1662,1030,149,32]],["Back",[1655,1094,102,42]],["Next",[1769,1094,102,42]]]}
+   9.95  did click 
+   9.96    app: setup where {"areas":[["step-0",[665,365,299,45]],["step-1",[665,413,299,45]],["step-2",[665,461,299,45]],["step-3",[665,509,299,45]],["at step 3",[665,509,299,45]],["step-4",[665,557,299,45]],["row Updates",[1004,355,852,123]],["row Offer to report crashes",[1004,479,852,123]],["updates.crashes",[1824,532,31,16]],["back",[1655,1094,102,42]],["next",[1769,1094,102,42]]],"words":[["Updates and problems",[1004,284,852,53]],["",[1004,355,852,123]],["Updates",[1004,367,828,32]],["This copy can't update itself (portable or development build). Get new versions from the releases page.",[1004,402,828,64]],["= On",[1004,479,852,123]],["Offer to report crashes",[1004,491,795,32]],["If the app crashes, it asks next time whether to report it. Nothing is sent unless you press Report, and you see the report first.",[1004,526,795,64]],["Back",[1655,1094,102,42]],["Next",[1769,1094,102,42]]]}
+  10.16  did click 
+  10.16    app: setup where {"areas":[["step-0",[665,365,299,45]],["step-1",[665,413,299,45]],["step-2",[665,461,299,45]],["step-3",[665,509,299,45]],["step-4",[665,557,299,45]],["at step 4",[665,557,299,45]],["back",[1640,1094,102,42]],["next",[1754,1094,117,42]]],"words":[["You're set",[1004,284,852,53]],["Open or close the overlay",[1250,405,224,32]],["Price check the item under your cursor",[1250,449,344,32]],["Search items, prices, tools and settings",[1250,493,338,32]],["Craft: what each currency can do to the hovered item",[1250,537,473,32]],["Essence scan on / off",[1250,581,180,32]],["Loot filter rule for the hovered item",[1250,625,315,32]],["Open the loot filter editor",[1250,669,227,32]],["Reload the saved loot filter in game",[1250,713,311,32]],["Loot filter one step stricter",[1250,757,236,32]],["Loot filter one step looser",[1250,801,225,32]],["Back",[1640,1094,102,42]],["Finish",[1754,1094,117,42]]]}
+  10.27  no picture import-setup-poe1-18-setup-end.png: a window of explorer.exe lies over the stand-in
+  10.27  did shot none
+  10.37  did click 
+  10.38    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+  10.38    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+  10.44    app: setup shut
+  10.44    app: another one in front: in front is the game (0x6f80a6e), the overlay is shut
+  10.44    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+  10.44    app: dock where {"areas":[["icon net-worth",[1273,1325,43,43]]],"words":[]}
+  10.71    app: steps: window shown 7.5, window shown 7.5, window shown 8.6, window shown 9647.9, window shown 9650.3, frame 9653.0, painted 9653.4, frame 9686.1, frame 9719.4, frame 9752.7, frame 9786.4, frame 9819.4, frame 9852.9, frame 9886.0, frame 9919.1
+  10.81    app: memory: spare parts given back in 2.6 ms, with 0 answers the page had read (0.0 MB)
+  19.67  did click 
+  19.67  did front true
+  19.67  did front true
+  19.68    app: hotkey Shift + Space
+  19.68    app: window kept up by: the open overlay
+  19.69    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+  19.69    app: dock over the game: put away
+  19.69    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+  19.70    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["welcome-try",[529,263,68,25]],["welcome-help-in",[153,412,85,25]],["welcome-discord-in",[249,412,117,25]],["welcome-done",[388,406,104,38]],["welcome-fold",[560,172,30,30]],["row-grip",[1243,1325,22,40]]],"words":[]}
+  19.70    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+  19.71    app: filters where …\data\import-setup-poe1-18-user-26\Documents\My Games\Path of Exile
+  19.71    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["woke-market-tracker",[11,578,79,79]],["woke-map-mods",[11,664,79,79]],["woke-atlas-strategies",[11,750,79,79]],["woke-pob-builds",[11,836,79,79]],["woke-trade",[11,922,79,79]],["grip",[11,1008,79,33]],["welcome-try",[529,263,68,25]],["welcome-help-in",[153,412,85,25]],["welcome-discord-in",[249,412,117,25]],["welcome-done",[388,406,104,38]],["welcome-fold",[560,172,30,30]],["row-grip",[1243,1325,22,40]]],"words":[]}
+  19.71  did key 
+  19.72  did front false
+  19.79  did shot 0 0
+  19.79  did front false
+  19.80    app: the overlay is shut by overlay.rs:2143
+  19.80    app: window kept up by: dock
+  19.80    app: dock over the game: net-worth
+  19.80    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+  19.83    app: another one in front: in front is the game (0x6f80a6e), the overlay is shut
+  19.84  did key 
+  19.84  did front true
+  19.90  did move 
+  19.90  did up 
+  19.90  did up 
+  19.90  did up 
+  19.90  did front true
+  19.90    app: hotkey Shift + Space
+  19.91    app: window kept up by: the open overlay
+  19.91    app: dock over the game: put away
+  19.91    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["woke-market-tracker",[11,578,79,79]],["woke-map-mods",[11,664,79,79]],["woke-atlas-strategies",[11,750,79,79]],["woke-pob-builds",[11,836,79,79]],["woke-trade",[11,922,79,79]],["grip",[11,1008,79,33]],["welcome-try",[529,263,68,25]],["welcome-help-in",[153,412,85,25]],["welcome-discord-in",[249,412,117,25]],["welcome-done",[388,406,104,38]],["welcome-fold",[560,172,30,30]],["row-grip",[1243,1325,22,40]]],"words":[]}
+  19.94  did key 
+  19.94  did front false
+  19.96    app: the overlay is open, the mouse is on it
+  20.24  did front false
+  20.24    app: the overlay is shut by overlay.rs:2143
+  20.24    app: window kept up by: dock
+  20.24    app: dock over the game: net-worth
+  20.25    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+  20.26    app: another one in front: in front is the game (0x6f80a6e), the overlay is shut
+  20.28  did key 
+  20.28  did front true
+  20.34  did move 
+  20.34  did got click
+  20.34  did front true
+  20.67  ## left keys=[] clipboard=untouched
