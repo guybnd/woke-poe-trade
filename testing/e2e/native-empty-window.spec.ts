@@ -33,7 +33,8 @@ async function native (page: Page) {
     ${SHIM()} }` })
 }
 const told = (page: Page) => page.evaluate(() => (window as any).told as any[])
-const send = (overlay: Overlay, c: any) => { overlay.app.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: JSON.stringify(c) } }) }
+/** The app's settings, sent as it sends them (crates/app/src/held.rs): `had` none of the page's saves, and the first ones with what the page loaded with. */
+const send = (overlay: Overlay, c: any, of: { nth?: number, had?: number, from?: string } = {}) => { overlay.app.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: JSON.stringify(c), ...of } as any }) }
 const text = (page: Page, type: string) => page.evaluate(t => document.querySelector(`#overlay-window > [data-wm-type="${t}"]`)?.textContent?.trim() ?? null, type)
 
 const DATA = fileURLToPath(new URL('../../spike/native/crates/settings/data', import.meta.url))
@@ -68,14 +69,15 @@ for (const game of GAMES) {
           c = JSON.parse(JSON.stringify(all))
         }
       })
+      const from = JSON.stringify(c)
       await page.waitForTimeout(wait)
       const wants = (type: string, w: string) => { c.widgets.find((x: any) => x.wmType === type).wmWants = w }
       wants('woke-regex-library', 'show')
-      send(overlay, c)
+      send(overlay, c, { nth: 1, had: 0, from })
       await page.waitForTimeout(300)
       wants('woke-regex-library', 'hide')
       wants('woke-map-mods', 'show')
-      send(overlay, c)
+      send(overlay, c, { nth: 2, had: 0 })
       await expect.poll(() => text(page, 'woke-map-mods')).toMatch(/Map mods/)
       expect((await told(page)).filter(t => t.empty)).toEqual([])
       expect(overlay.errors).toEqual([])
