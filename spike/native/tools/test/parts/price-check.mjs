@@ -1172,7 +1172,6 @@ const worth = (kept, game) => {
 const tools = {
   name: 'price-check-tools', page: true, start: 60000,
   open: open(ctx => ({
-    page: true,
     // The searches of the last ten minutes count, not only the last second's.
     env: { WOKE_SAVED_LIMIT: '100:600:60' },
     before: kept => { signedIn(kept); worth(kept, ctx.game); fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true }) },
