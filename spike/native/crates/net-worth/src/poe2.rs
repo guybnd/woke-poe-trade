@@ -165,7 +165,7 @@ impl Status {
         if !self.running { return String::new() }
         match self.progress {
             Some(p) if self.phase.as_deref() == Some("reading") => format!("Reading items {} of {}…", p.done, p.total),
-            Some(p) => format!("Listing your tabs ({} searches)…", p.done),
+            Some(p) => format!("Listing your tabs ({})…", crate::words::many(p.done as usize, "search", "searches")),
             None => "Starting…".into(),
         }
     }

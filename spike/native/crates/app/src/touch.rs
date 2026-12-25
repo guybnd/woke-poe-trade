@@ -131,6 +131,8 @@ impl Touch {
         self.hold(now, &mut out);
         out
     }
+    /// The areas under the last left click that was ours.
+    pub fn clicked(&self) -> &[u32] { &self.clicked.0 }
     /// Our window may be in front for a box, not as the open overlay.
     pub fn typing(&self) -> bool { self.claim.is_some() }
     /// Windows was asked to bring it there, and hasn't yet.
