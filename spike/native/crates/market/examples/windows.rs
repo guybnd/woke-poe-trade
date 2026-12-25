@@ -177,7 +177,7 @@ fn flips(out: PathBuf) {
     p.end();
 }
 fn decks(out: PathBuf) {
-    use woke_market::deck_tool::{Do, KIND};
+    use woke_market::deck_tool::{Do, KIND, Place};
     // By how often each comes, so most are cheap.
     let weights: Value = serde_json::from_str(&std::fs::read_to_string(public().join("../src/web/woke/stacked-decks/pl-weights.json")).unwrap()).unwrap();
     let all: Vec<(String, f64)> = weights["weights"].as_object().unwrap().iter().map(|(n, w)| (n.clone(), w.as_f64().unwrap())).collect();
@@ -259,7 +259,7 @@ fn decks(out: PathBuf) {
     p.r.shot("dock-typing");
     p.r.click("new");
     p.until("ended", |s| s.now.is_none() && s.saved == 9);
-    p.h.act(Do::Open(Some("deck-now".into())));
+    p.h.act(Do::Open(Place::Window, Some("deck-now".into())));
     p.until("kept for it", |s| s.open.as_ref().is_some_and(|o| o.summary.totals.rows.iter().any(|r| r.name == first && r.mine && r.each == Some(55.))));
     p.end();
     let mut p = Play::new(out, false, "decks-none", json!({ "seenUntil": now }), Decks::default, DecksWindow::new, |_: Option<Game>, _: &str, _: &Value| Ok("[]".into()));

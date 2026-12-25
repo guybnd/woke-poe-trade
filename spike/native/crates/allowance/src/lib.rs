@@ -1,8 +1,9 @@
 //! The trade allowance: the bar under a check once half of it is used, its
 //! hover card with who used it, and the line under a "Retry after" error. And
 //! the meter Net worth has at its foot: both kinds, always, with the same card.
+use woke_ui::look::wide;
 use woke_ui::places::Placed as _;
-use gpui::{AnyElement, App, Bounds, Context, Div, FocusHandle, PathBuilder, Pixels, Rgba, SharedString, Stateful, Task, Window, anchored, canvas, deferred, div, point, prelude::*, px, relative};
+use gpui::{AnyElement, App, Bounds, Context, Div, FocusHandle, PathBuilder, Pixels, Rgba, SharedString, Stateful, Task, Window, anchored, canvas, deferred, div, fill, point, prelude::*, px, relative, size};
 use serde_json::{Value, json};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -140,7 +141,7 @@ pub fn bar<T: Metered>(this: &mut T, cx: &mut Context<T>) -> Option<AnyElement> 
     Some(div().placed("allowance").relative().flex_none().flex().items_center().gap(px(8.)).px(px(10.)).pt(px(2.)).pb(px(3.)).border_t_1().border_color(LINE).num(XS)
         .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full())
         .on_hover(cx.listener(|this, on: &bool, _, cx| { this.meter().on_bar = *on; hovered(this, cx) }))
-        .child(div().text_color(DIM).whitespace_nowrap().child("TRADE ALLOWANCE")).child(track(share, 4., tone(level)))
+        .child(div().label(MD).text_color(DIM).whitespace_nowrap().child("Trade allowance")).child(track(share, 4., tone(level)))
         .child(div().whitespace_nowrap().text_color(tone(level)).relative().children(woke_ui::places::word(|| format!("allowance {words}"))).child(words.clone())).children(card).into_any_element())
 }
 
@@ -189,9 +190,9 @@ pub fn meter<T: Metered>(this: &mut T, w: &Window, cx: &mut Context<T>) -> AnyEl
                 hovered(this, cx)
             }))
             .child(div().w(px(86.)).flex_none().label(XS).text_color(DIM).whitespace_nowrap().child(k.label())).child(track(share, 4., tone(level)).max_w(px(160.)))
-            .child(div().relative().whitespace_nowrap().text_color(tone(level)).children(woke_ui::places::word(|| format!("{} {words}", k.label()))).child(words.clone()))
+            .child(div().relative().digits().whitespace_nowrap().text_color(tone(level)).children(woke_ui::places::word(|| format!("{} {words}", k.label()))).child(words.clone()))
     };
-    div().placed("trade-allowance").flex_none().flex().flex_col().gap(px(2.)).px(px(12.)).pt(px(4.)).num(XS).children(Kind::ALL.map(|k| row(k, cx))).children(open).into_any_element()
+    div().placed("trade-allowance").flex_none().flex().flex_col().gap(px(2.)).px(px(12.)).pt(px(4.)).body(XS).children(Kind::ALL.map(|k| row(k, cx))).children(open).into_any_element()
 }
 
 fn ring(share: f64, tone: Rgba) -> impl IntoElement {
@@ -253,13 +254,26 @@ fn still_left(rules: &[(usize, f64, f64)], shown: Option<&Span>) -> Vec<String> 
         .map(|(used, max, sec)| format!("{} of {} left \u{b7} {}", num((max - *used as f64).max(0.)), num(*max), period_label(*sec))).collect()
 }
 
+/// The lit marks at a card's four corners (game-look.css .w-corners).
+fn corners() -> impl IntoElement {
+    canvas(|_, _, _| (), |b, _, w, _| {
+        let (long, thin) = (px(10.), px(2.));
+        for (x, y) in [(b.left(), b.top()), (b.right(), b.top()), (b.left(), b.bottom()), (b.right(), b.bottom())] {
+            for (wide, high) in [(long, thin), (thin, long)] {
+                let at = point(if x == b.left() { x } else { x - wide }, if y == b.top() { y } else { y - high });
+                w.paint_quad(fill(Bounds::new(at, size(wide, high)), FRAME_HI));
+            }
+        }
+    }).absolute().inset_0()
+}
+
 /// Which window is fullest, and what used it. `sync`: the stash sync, while it is on.
 fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, poe2: bool, cx: &mut Context<T>) -> Div {
     let (tone, period) = (tone(card.level), period_label(card.window.period));
     let share = if card.blocked_for > 0. { 1. } else { card.window.share() };
     let paused = sync.map_or(0., |s| s.paused_for);
-    let number = |n: usize| div().w(px(23.)).flex_none().flex().justify_end().child(n.to_string());
-    let sub = |s: String| div().mt(px(4.)).text_size(XS).text_color(DIM).child(s.to_uppercase());
+    let number = |n: usize| div().w(wide(23.)).flex_none().flex().justify_end().num(SM).child(n.to_string());
+    let sub = |s: String| div().mt(px(4.)).label(MD).text_color(DIM).child(s);
     let fill = |t: Tool| if t == Tool::StashSync { INFO } else { ACCENT };
     let chip = |tone: Rgba, sign: char, words: String| div().flex().items_center().gap(px(4.)).px(px(7.)).h(look::tall(20.)).min_w_0().text_size(XS).text_color(tone)
         .border_1().border_color(mix(tone, 0.45)).bg(mix(tone, 0.1)).rounded(px(2.)).child(icon(sign, px(10.))).child(div().min_w_0().truncate().child(words));
@@ -274,8 +288,8 @@ fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, p
         } else {
             div().text_size(XS).text_color(DIM).child(if t.tool == Tool::PriceCheck { "price check" } else { "" }).into_any_element()
         };
-        div().flex().items_center().gap(px(6.)).child(div().w(px(104.)).flex_none().truncate().text_color(type_colour(t)).child(t.label.clone()))
-            .child(track(t.n as f64 / most as f64, 5., fill(t.tool))).child(number(t.n)).child(div().min_w(px(66.)).flex_none().flex().justify_end().child(end))
+        div().flex().items_center().gap(px(6.)).child(div().w(wide(104.)).flex_none().truncate().text_color(type_colour(t)).child(t.label.clone()))
+            .child(track(t.n as f64 / most as f64, 5., fill(t.tool))).child(number(t.n)).child(div().min_w(wide(66.)).flex_none().flex().justify_end().child(end))
     }).collect();
     let tips: Vec<_> = card.tips.iter().enumerate().map(|(i, t)| {
         // What it says whole; its buttons go under it when both don't fit.
@@ -294,27 +308,28 @@ fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, p
     let left: Vec<_> = client.map(Client::rules).into_iter().flatten().filter_map(|(label, rules, waiting)| {
         let says = still_left(&rules, (label == card.kind.label()).then_some(&card.window));
         if says.is_empty() && waiting == 0 { return None }
-        Some(div().flex().gap(px(6.)).text_size(XS).child(div().w(px(69.)).flex_none().text_color(if waiting > 0 { WARN } else { DIM }).child(label))
-            .child(div().placed(SharedString::from(format!("allowance-left {label}"))).flex().flex_col().flex_1().min_w_0().children(says))
+        Some(div().flex().gap(px(6.)).text_size(XS).child(div().w(wide(69.)).flex_none().text_color(if waiting > 0 { WARN } else { DIM }).child(label))
+            .child(div().placed(SharedString::from(format!("allowance-left {label}"))).flex().flex_col().flex_1().min_w_0().num(XS).children(says))
             .when(waiting > 0, |d| d.child(div().flex_none().text_color(WARN).relative().children(woke_ui::places::word(|| format!("{waiting} waiting"))).child(format!("{waiting} waiting")))))
     }).collect();
-    div().min_w(px(219.)).max_w(px(320.)).w(px(300.)).px(px(10.)).py(px(8.)).flex().flex_col().gap(px(4.)).num(SM).text_color(FG)
-        .bg(Rgba { a: 1., ..TIP_BG }).border_1().border_color(FRAME).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+    div().min_w(wide(219.)).max_w(wide(320.)).w(wide(300.)).px(px(10.)).py(px(8.)).flex().flex_col().gap(px(4.)).body(SM).text_color(FG)
+        .bg(Rgba { a: 1., ..TIP_BG }).border_1().border_color(LINE).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
         .child(div().flex().items_center().gap(px(6.)).pb(px(4.)).mb(px(2.)).border_b_1().border_color(LINE).child(ring(share, tone))
-            .child(div().label(SM).child(card.kind.label())).child(div().bold().relative().children(woke_ui::places::word(|| format!("used {}/{}", num(card.window.hits), num(card.window.max)))).text_color(if card.level == Level::Ok { FG } else { tone }).child(format!("{}/{}", num(card.window.hits), num(card.window.max))))
+            .child(div().label(SM).child(card.kind.label())).child(div().num(SM).bold().relative().children(woke_ui::places::word(|| format!("used {}/{}", num(card.window.hits), num(card.window.max)))).text_color(if card.level == Level::Ok { FG } else { tone }).child(format!("{}/{}", num(card.window.hits), num(card.window.max))))
             .child(div().text_color(DIM).child(format!("in {period}"))).child(div().flex_1())
-            .when(card.blocked_for <= 0. && card.clears_in > 0., |d| d.child(div().flex().items_center().gap(px(3.)).placed("allowance-clears").text_size(XS).text_color(DIM).tooltip(tip(format!("The {period} window clears within {}.", wait_label(card.clears_in)))).child(icon('\u{f017}', px(10.))).child(short_wait(card.clears_in))))
+            .when(card.blocked_for <= 0. && card.clears_in > 0., |d| d.child(div().flex().items_center().gap(px(3.)).placed("allowance-clears").num(XS).text_color(DIM).tooltip(tip(format!("The {period} window clears within {}.", wait_label(card.clears_in)))).child(icon('\u{f017}', px(10.))).child(short_wait(card.clears_in))))
             .child(div().text_size(XS).text_color(DIM).child(if poe2 { "PoE 2" } else { "PoE 1" })))
         .children(card.tools.iter().map(|(t, n)| {
             let sign = ['\u{f688}', '\u{f2f1}', '\u{f00a}'][*t as usize];
             let words = if *t == Tool::StashSync && paused > 0. { "Stash sync \u{b7} paused" } else { t.label() };
-            div().flex().items_center().gap(px(6.)).child(div().w(px(12.)).flex_none().text_color(DIM).child(icon(sign, px(11.)))).child(div().min_w(px(80.)).flex_none().child(words))
+            div().flex().items_center().gap(px(6.)).child(div().w(wide(12.)).flex_none().text_color(DIM).child(icon(sign, px(11.)))).child(div().min_w(wide(80.)).flex_none().child(words))
                 .child(track(*n as f64 / top as f64, 5., fill(*t))).child(number(*n))
         }))
         .when(!types.is_empty(), |d| d.child(sub(format!("{} by item type", card.kind.label()))).children(types))
         .when(card.blocked_for > 0., |d| d.child(div().mt(px(2.)).flex().child(chip(DOWN, '\u{f023}', format!("locked {}", short_wait(card.blocked_for))).placed("allowance-locked").tooltip(tip(format!("Locked by the trade site for {}.", wait_label(card.blocked_for)))))))
         .children(tips).children(acts)
         .when(!left.is_empty(), |d| d.child(sub("Still left".into())).children(left))
+        .child(corners())
 }
 
 /// Under the price check's "Retry after" error: which limit ran out and which

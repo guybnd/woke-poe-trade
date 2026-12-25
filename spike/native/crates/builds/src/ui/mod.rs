@@ -195,12 +195,12 @@ impl Host for BuildsWindow {
         let mut inside = vec![];
         if used { inside.push(div().placed("used").flex_none().text_color(UP).child(icon('\u{f058}', XS)).tooltip(tip("In use")).into_any_element()) }
         inside.push(div().placed("name").relative().min_w_0().truncate().children(word(|| name.clone())).child(name).tooltip(tip(rel.clone())).into_any_element());
-        if !stats.is_empty() { inside.push(div().id("stats").ml_auto().flex_none().num(XS).text_color(DIM).whitespace_nowrap().child(stats).tooltip(tip("Saved in PoB")).into_any_element()) }
+        if !stats.is_empty() { inside.push(div().id("stats").ml_auto().flex_none().num(SM).text_color(DIM).whitespace_nowrap().child(stats).tooltip(tip("Saved in PoB")).into_any_element()) }
         let small = |id: &'static str, c: char, says: &'static str, key: &'static str, lit: bool| bare_icon(id, c).tooltip(tip_acts(says, vec![], Some(key.into()))).when(lit, |d| d.text_color(ACCENT));
         // Its main skill, with that gem's picture, its class and its level.
         let (skill, about) = (&b.e.summary.main_skill, describe(b));
         let art = (!skill.is_empty()).then(|| item::art(&Named::new(gems::full_name(skill, s.poe2)).kind(Some("SkillGem")), 14., ' '));
-        let under = div().flex().items_center().gap(px(4.)).min_w_0().num(XS).text_color(DIM).children(art).child(div().relative().min_w_0().truncate().children(word(|| about.clone())).child(about)).into_any_element();
+        let under = div().flex().items_center().gap(px(4.)).min_w_0().body(SM).text_color(DIM).children(art).child(div().relative().min_w_0().truncate().children(word(|| about.clone())).child(about)).into_any_element();
         let to = rel.clone();
         Line {
             inside,

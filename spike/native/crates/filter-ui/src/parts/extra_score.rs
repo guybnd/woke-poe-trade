@@ -22,6 +22,6 @@ pub fn extra_score(id: &'static str, v: Option<f64>, title: impl Into<SharedStri
     };
     let set = { let act = act.clone(); on(move |n: Option<f64>, w: &mut Window, cx: &mut App| act(Extra::Set(n.unwrap_or(0.)), w, cx)) };
     let number = points_for(format!("{id}-number"), v, set, window, cx);
-    div().placed(id).flex().flex_none().items_center().gap(px(4.)).num(SM).text_color(extra_ink(v.unwrap_or(0.)))
+    div().placed(id).flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(extra_ink(v.unwrap_or(0.)))
         .child(button("\u{2212}", -5., "5 less")).child(div().placed("points").tooltip(tip(title)).child(number)).child(button("+", 5., "5 more")).into_any_element()
 }

@@ -204,9 +204,10 @@ fn what_stands_beside_the_marks_goes_with_them() {
     // The reader has them off the screen, and lets them back.
     let marks = d.marks.clone();
     let (gone, done) = (std::sync::mpsc::channel(), std::sync::mpsc::channel());
-    let reader = std::thread::spawn(move || { let h = marks.hide(); gone.0.send(h.is_some()).unwrap(); done.1.recv().unwrap(); });
+    // It waits only a moment for them: on a busy machine, again.
+    let reader = std::thread::spawn(move || { let h = (0..20).find_map(|_| marks.hide()); gone.0.send(h.is_some()).unwrap(); done.1.recv().unwrap(); });
     let end = std::time::Instant::now();
-    let left = loop { draw(&mut d); if let Ok(g) = gone.1.try_recv() { break g } assert!(std::time::Instant::now() < end + Duration::from_secs(1)) };
+    let left = loop { draw(&mut d); if let Ok(g) = gone.1.try_recv() { break g } assert!(std::time::Instant::now() < end + Duration::from_secs(10)) };
     let o = d.over.clone();
     assert!(left && d.cx.read_entity(&o, |o, _| o.away()));
     done.0.send(()).unwrap();

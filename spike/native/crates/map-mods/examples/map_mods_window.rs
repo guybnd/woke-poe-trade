@@ -167,6 +167,15 @@ fn one(out: PathBuf) {
     p.r.open(1, None);
     p.r.wait("verdict");
     p.shot("card");
+    // Folded it's its title bar alone, and whole again when another map is checked.
+    let whole = p.r.at("verdict");
+    p.r.click("small");
+    p.shot("card-folded");
+    assert!(p.r.all("verdict").is_empty() && p.r.all("close-card").is_empty());
+    p.r.open(1, None);
+    p.r.wait("verdict");
+    assert_eq!(p.r.at("verdict"), whole);
+    assert!(p.r.at("close-card").top() > p.r.at("card").bottom());
     p.copy("Item Class: Belts\nRarity: Normal\nLeather Belt\n--------\nItem Level: 80");
     p.shot("card-not-a-map");
     p.r.open(0, Some(json!({ "rewards": true })));

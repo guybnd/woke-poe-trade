@@ -3,13 +3,13 @@
 use woke_ui::places::Placed as _;
 use super::On;
 use super::bits::NONE;
-use super::item::picture;
+use super::item::picture_or;
 use super::number::points;
 use super::on;
 use crate::model::Filter;
 use gpui::{AnyElement, App, Entity, Rgba, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use crate::look::*;
-use woke_ui::widgets::{item_picture, tip};
+use woke_ui::widgets::tip;
 
 pub const NEG: Rgba = c(0xe09080);
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,8 +43,7 @@ pub fn score_row(filter: &Entity<Filter>, r: ScoreRow, act: On<RowDo>, window: &
     let pts = r.pts.round() + 0.;
     let off_title = if r.off { format!("{}: off. It counts as nothing{}. Click to turn it on.", r.label, if r.mark { " and has no rules" } else { "" }) } else { format!("{}: click to turn it off", r.label) };
     let face = match r.art {
-        Some(a) if !r.off && a.starts_with('/') => item_picture(a, 14.),
-        Some(a) if !r.off && filter.read(cx).icon(a).is_some() => picture(filter.read(cx), a, 14.),
+        Some(a) if !r.off => picture_or(filter.read(cx), a, 14., r.sign),
         _ => icon(if r.off { '\u{f070}' } else { r.sign }, XS).text_color(if r.off { FAINT } else { r.ink }).into_any_element(),
     };
     // Its icon turns into a tick box under the mouse, in the same place.
@@ -70,7 +69,7 @@ pub fn score_row(filter: &Entity<Filter>, r: ScoreRow, act: On<RowDo>, window: &
             .on_click(move |_, w, cx| act(RowDo::Pin, w, cx))
     });
     let title = r.title.clone().or_else(|| r.short.as_ref().map(|_| r.label.clone()));
-    div().placed(SharedString::from(format!("row-{}", r.key))).group(hover).flex().flex_none().items_center().gap(px(6.)).px(px(8.)).h(woke_ui::look::tall(19.)).num(XS).hover(|s| s.bg(PANEL)).when(r.off, |d| d.opacity(0.5))
+    div().placed(SharedString::from(format!("row-{}", r.key))).group(hover).flex().flex_none().items_center().gap(px(6.)).px(px(8.)).h(woke_ui::look::tall(19.)).body(XS).hover(|s| s.bg(PANEL)).when(r.off, |d| d.opacity(0.5))
         .child(toggle)
         .child(div().placed("name").flex_1().min_w_0().truncate().text_color(FG).when(r.off, |d| d.line_through()).child(r.short.unwrap_or(r.label)).when_some(title, |d, t| d.tooltip(tip(t))))
         .map(|d| match r.hand.filter(|_| !r.off) {

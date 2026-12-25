@@ -84,7 +84,7 @@ impl Rares {
         }).collect();
         div().placed("ajar").absolute().top_0().right_0().bottom_0().w(px(58.)).flex().flex_col().overflow_hidden().cursor_pointer().occlude().border_1().border_r_0().border_color(ca(0xc8a565, 0.45)).rounded_l(px(2.))
             .bg(vertical(c(0x1a150e), c(0x14100b))).shadow(vec![shadow(-8., 0., 16., 0., ca(0, 0.7), false)]).hover(|s| s.border_color(ACCENT))
-            .child(div().flex().flex_none().items_center().gap(px(2.)).px(px(3.)).py(px(3.)).border_b_1().border_color(LINE).num(px(10.)).text_color(GOLD_HI).whitespace_nowrap().child(icon('\u{f053}', px(8.))).child(format!("{} of {}", self.shown(cx), self.drops.len())))
+            .child(div().flex().flex_none().items_center().gap(px(2.)).px(px(3.)).py(px(3.)).border_b_1().border_color(LINE).body(px(10.)).text_color(GOLD_HI).whitespace_nowrap().child(icon('\u{f053}', px(8.))).child(format!("{} of {}", self.shown(cx), self.drops.len())))
             .child(div().flex().flex_col().gap(px(2.)).pt(px(4.)).pl(px(4.)).children(list))
             // The labels run out to the right instead of being cut.
             .child(div().absolute().top(px(22.)).right_0().bottom_0().w(px(28.)).bg(gpui::linear_gradient(90., gpui::linear_color_stop(ca(0x14100b, 0.), 0.), gpui::linear_color_stop(c(0x14100b), 1.))))
@@ -95,7 +95,7 @@ impl Rares {
         let entity: Entity<Self> = cx.entity();
         let seg = |id: &'static str, sign: char, words: Option<String>, lit: bool, says: &'static str, act: fn(&mut Self, &mut Context<Self>)| {
             let this = entity.clone();
-            div().placed(id).flex().items_center().gap(px(4.)).px(px(7.)).h(woke_ui::look::tall(18.)).num(XS).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(lit, |d| d.bg(PANEL_2).border_b_2().border_color(ACCENT)).hover(|s| s.text_color(FG)).child(icon(sign, XS)).children(words).tooltip(tip(says))
+            div().placed(id).flex().items_center().gap(px(4.)).px(px(7.)).h(woke_ui::look::tall(18.)).body(XS).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(lit, |d| d.bg(PANEL_2).border_b_2().border_color(ACCENT)).hover(|s| s.text_color(FG)).child(icon(sign, XS)).children(words).tooltip(tip(says))
                 .on_click(move |_, _, cx| this.update(cx, |t, cx| { act(t, cx); cx.notify() }))
         };
         let group = || div().flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).overflow_hidden();
@@ -112,7 +112,7 @@ impl Rares {
         let at = self.pinned.unwrap_or(self.over).min(self.drops.len().saturating_sub(1));
         let rows: Vec<AnyElement> = self.order.iter().map(|i| self.drop_row(*i, *i == at, cx)).collect();
         div().placed("gear-preview").absolute().top_0().right_0().bottom_0().w(px(352.)).occlude().flex().flex_col().gap(px(4.)).p(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(vertical(c(0x2a261f), c(0x14120f))).shadow(vec![shadow(-10., 0., 24., 0., ca(0, 0.7), false)])
-            .child(head).when(!self.note.is_empty(), |d| d.child(div().num(XS).text_color(FAINT).child(self.note.clone()))).children(self.drops.get(at).map(|d| self.why(at, d, cx)))
+            .child(head).when(!self.note.is_empty(), |d| d.child(div().body(XS).text_color(FAINT).child(self.note.clone()))).children(self.drops.get(at).map(|d| self.why(at, d, cx)))
             .child(div().placed("drops").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().gap(px(2.)).children(rows)).into_any_element()
     }
     fn pick_source(&mut self, s: Source, cx: &mut Context<Self>) {
@@ -134,15 +134,15 @@ impl Rares {
             let (sign, ink) = gear::sign(*k);
             let p = counted.iter().position(|x| x == k).map_or_else(|| gear::points_of(&d.live, *k), |i| fit[i]);
             let says = if *counts { name(*k).to_string() } else { format!("{}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)", name(*k)) };
-            div().placed(n).flex().flex_none().items_center().gap(px(4.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.35)).num(XS).line_height(px(15.)).text_color(FG).whitespace_nowrap().when(!counts, |d| d.opacity(0.45).line_through())
+            div().placed(n).flex().flex_none().items_center().gap(px(4.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.35)).body(XS).line_height(px(15.)).text_color(FG).whitespace_nowrap().when(!counts, |d| d.opacity(0.45).line_through())
                 .child(icon(sign, px(9.)).text_color(ink)).child(gear::chip_label(*k, poe2)).child(div().text_color(if p < 0. { NEG } else { GOLD_HI }).child(points_text(p))).tooltip(tip(says))
         });
         let by = self.decided.as_ref().and_then(|x| x.by.get(i)).filter(|b| !b.is_empty()).cloned();
         // One height for all: the list under it never moves as the mouse goes over it.
         div().flex_none().h(px(56.)).overflow_hidden().flex().flex_wrap().items_start().content_start().gap(px(3.)).p(px(3.)).border_b_1().border_color(LINE)
-            .children(chips).children(extra.map(|p| div().placed("extra").flex().flex_none().items_center().gap(px(4.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.35)).num(XS).line_height(px(15.)).text_color(FG).whitespace_nowrap()
+            .children(chips).children(extra.map(|p| div().placed("extra").flex().flex_none().items_center().gap(px(4.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.35)).body(XS).line_height(px(15.)).text_color(FG).whitespace_nowrap()
                 .child(icon('\u{e43c}', px(9.))).child("Extra").child(div().text_color(if p < 0. { NEG } else { GOLD_HI }).child(points_text(p))).tooltip(tip("Your extra score for this base and its class, on top of its rank"))))
-            .child(div().ml_auto().num(XS).text_color(GEAR_CSS[d.step.max(1) as usize]).whitespace_nowrap().child(format!("= {} · {}", points_text(d.pts), STEP_NAMES[d.step as usize]))).children(by.map(|b| div().num(XS).text_color(FAINT).child(b))).into_any_element()
+            .child(div().ml_auto().body(XS).text_color(GEAR_CSS[d.step.max(1) as usize]).whitespace_nowrap().child(format!("= {} · {}", points_text(d.pts), STEP_NAMES[d.step as usize]))).children(by.map(|b| div().body(XS).text_color(FAINT).child(b))).into_any_element()
     }
     fn drop_row(&self, i: usize, lit: bool, cx: &mut Context<Self>) -> AnyElement {
         let d = &self.drops[i];

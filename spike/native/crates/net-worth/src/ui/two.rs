@@ -10,7 +10,7 @@ use super::{NetWorthWindow, View};
 use crate::away::Away;
 use crate::feature::{Against, Do, State};
 use crate::ledger::{self, Filter, Selling};
-use crate::poe2::{self, Held, Point, Rows};
+use crate::poe2::{self, Held, Point, Rows, Start};
 use crate::rates;
 use crate::sale;
 use crate::value::{Line, Off};
@@ -92,7 +92,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let mut all = vec![match &counted { Some(n) => super::hold::summary(v, ui, n, priced(ui, &t), w, cx), None => summary(ui, &t, total) }.into_any_element()];
     // While it waits for its share of the site's limit, it counts down.
     let waits = st.resumes(ui.now);
-    v.second = waits.is_some().then(|| cx.spawn(async move |this, cx| { cx.background_executor().timer(Duration::from_secs(1)).await; let _ = this.update(cx, |_, cx| cx.notify()); }));
+    v.second = waits.is_some().then(|| each_second(cx));
     if st.running { let words = st.words(); all.push(progress(if words.is_empty() { "Reading your public tabs".into() } else { words }, st.progress.map(|p| (p.done, p.total)), waits, !items.is_empty()).into_any_element()) }
     // Not counted yet: what it was worth last stands meanwhile, above.
     if uncounted(&s, items.len()) {
@@ -103,18 +103,46 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     }
     if items.is_empty() {
         v.hold.rows = None;
-        if !st.running {
-            let off = st.next_sync_at.is_some_and(|n| n > ui.now) || s.league.is_empty();
-            all.push(empty_with(Some(sign('\u{f49e}')), "Nothing read yet", vec![button("sync-tabs").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Sync tabs").when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(ui.tells(|| Do::ReadStash))).into_any_element()]).into_any_element());
-        }
-        all.extend([div().flex_1().into_any_element(), cues(v, ui, &t, items.len()).into_any_element()]);
-        return all
+        let page = match sync.start(s.signed_in) {
+            _ if s.sync.is_none() => div().flex_1(),
+            // With what signing in risks, as everywhere.
+            Start::SignIn => super::parts::sign_in(ui, "Sign in to pathofexile.com to see what your public tabs are worth.").flex_1().justify_center(),
+            start => first(ui, &start, st),
+        };
+        return vec![page.into_any_element(), cues(v, ui, &t, 0).into_any_element()]
     }
     if let Some(n) = counted.as_ref().filter(|n| n.details) { all.extend(super::details::draw(v, ui, n, w, cx)) }
     if words::section_on(&s.set, "tabs") { all.push(tab_line(v, ui, &t).into_any_element()) } else { v.hold.picks.tabs.clear() }
     all.extend(list(v, ui, &t, &items, w, cx));
     all.push(cues(v, ui, &t, items.len()).into_any_element());
     all
+}
+
+/// Draws again when a countdown on it has moved.
+fn each_second(cx: &mut Context<NetWorthWindow>) -> gpui::Task<()> { cx.spawn(async move |this, cx| { cx.background_executor().timer(Duration::from_secs(1)).await; let _ = this.update(cx, |_, cx| cx.notify()); }) }
+/// What there is to do before there is anything to show, in the middle of the window.
+fn first(ui: &Ui, start: &Start, st: &poe2::Status) -> Div {
+    let (lead, more) = start.words(st, ui.now);
+    let top = if *start == Start::Reading { progress(lead, st.progress.map(|p| (p.done, p.total)), None, false).w_full().max_w(px(420.)) } else {
+        let art = match start { Start::Never => '\u{f24e}', Start::Failed(_) => '\u{f252}', _ => '\u{f49e}' };
+        div().flex().flex_col().items_center().gap(px(8.)).child(sign(art)).child(div().placed("first-lead").max_w(px(420.)).body(MD).text_color(FG).text_center().child(lead))
+    };
+    div().flex().flex_col().flex_1().items_center().justify_center().gap(px(10.)).py(px(24.)).px(px(PAD)).child(top)
+        .child(div().flex().flex_col().items_center().gap(px(4.)).max_w(px(420.)).body(SM).text_color(DIM).text_center().children(more.into_iter().map(|l| div().child(l))))
+        .children(first_button(ui, start, st))
+}
+fn first_button(ui: &Ui, start: &Start, st: &poe2::Status) -> Option<AnyElement> {
+    let waits = st.next_sync_at.is_some_and(|n| n > ui.now);
+    let big = |id: &'static str, sign: char, text: SharedString, off: bool| button(id).gap(px(5.)).child(icon(sign, XS)).child(text).when(off, |d| d.opacity(0.5).cursor_default());
+    Some(match start {
+        Start::Reading | Start::Done | Start::Pick(_) | Start::SignIn => return None,
+        Start::AllOut => big("pick-tabs", '\u{f5fd}', "Pick tabs".into(), false).on_click(ui.click(|v, _, _| v.two.tabs.toggle())),
+        Start::Never | Start::Nothing | Start::Failed(_) => big("sync-tabs", '\u{f2f1}', if *start == Start::Never { "Read my stash now" } else { "Try again" }.into(), waits).when(!waits, |d| d.on_click(ui.tells(|| Do::ReadStash))),
+    }.into_any_element())
+}
+/// The bars of the site's limit say nothing to someone who has read nothing, unless they are what it waits for.
+pub fn limit_matters(s: &State) -> bool {
+    s.sync.as_ref().is_some_and(|x| !x.tabs.is_empty() || x.status.resume_at.is_some() || x.status.error.as_ref().is_some_and(|e| matches!(&*e.kind, "rate-limited" | "busy")))
 }
 
 fn summary(ui: &Ui, t: &Told, total: Option<f64>) -> Div {
@@ -149,7 +177,7 @@ pub fn rate_says(ui: &Ui, i: usize) -> String {
 fn change_line(ui: &Ui, rows: &Rows, items: &[Held], c: &poe2::Change) -> AnyElement {
     let l = &rows.lines[c.line];
     let value = if c.chaos == 0. { div().child("—") } else { change(ui, c.chaos, 12.) };
-    small_line(ui, format!("change {}", l.key), known(items, rows, c.line), &l.icon, ink_of(l.frame), format!("{}{} {}", if c.count > 0. { '+' } else { '−' }, format_amount(c.count.abs()), l.name), value)
+    small_line(ui, format!("change {}", l.key), known(items, rows, c.line).count(c.count), &l.icon, ink_of(l.frame), format!("{}{} {}", if c.count > 0. { '+' } else { '−' }, format_amount(c.count.abs()), l.name), value)
 }
 /// The first of what came and went with the last sync, for the icon's card.
 pub fn changed(ui: &Ui, most: usize) -> Vec<AnyElement> {
@@ -239,7 +267,7 @@ fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Div {
     let rest = if st.running { String::new() } else { st.rest(items) };
     if st.unseen > 0 && !st.running { all.push(cue("cue-unseen", '\u{f070}', format!("{} not seen", st.unseen), rest, None)) }
         else if !rest.is_empty() { all.push(cue("cue-rest", '\u{f252}', rest.clone(), rest, None)) }
-    let label = |k: &str| ui.s.kinds["options"].as_array().and_then(|l| l.iter().find(|o| o["key"] == k)).and_then(|o| o["label"].as_str()).unwrap_or(k).to_string();
+    let label = |k: &str| ui.s.kinds["options"].as_array().and_then(|l| l.iter().find(|o| o["key"] == k)).and_then(|o| o["label"].as_str()).unwrap_or(poe2::kind_name(k)).to_string();
     let left = st.left_out(label);
     if !left.is_empty() { all.push(cue("cue-kinds", '\u{f0b0}', left.clone(), left, None)) }
     foot(all.into_iter().map(IntoElement::into_any_element).collect(), read_age(ui, "Public tabs", st.read_at, st.running))

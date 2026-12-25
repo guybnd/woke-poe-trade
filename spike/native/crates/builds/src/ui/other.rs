@@ -60,7 +60,7 @@ impl BuildsWindow {
                 this.typed = Some((rel.clone(), text, wait));
             });
         });
-        let mine = lines_box(SharedString::from(format!("notes {}", o.rel)), &now, "What to buy next, what to swap at which act…", set, w, cx);
+        let mine = lines_box(SharedString::from(format!("notes {}", o.rel)), &now, "What to buy next, what to swap at which act…", set, w, cx).min_h(woke_ui::look::tall(88.));
         let raw = if o.d.notes_raw.is_empty() { &o.d.notes } else { &o.d.notes_raw };
         let out = div().placed("notes").flex().flex_col().flex_none().child(caps_row().child("Your notes").child(info("notes-info", "Kept by this app, not in the build file: PoB rewrites the whole file when it saves.")))
             .child(div().placed("my-notes").child(mine)).child(caps("Regex")).child(self.regexes(s, &o.rel, w, cx));
@@ -105,7 +105,7 @@ impl BuildsWindow {
         let name = r.shown().to_string();
         div().placed(("regex", i)).flex().flex_none().items_center().gap(px(6.)).min_w_0().border_b_1().border_color(LINE_SOFT)
             .child(div().id("name").flex_none().max_w(gpui::relative(0.4)).truncate().child(name.clone()).tooltip(tip(name)))
-            .child(div().id("text").flex_1().min_w_0().truncate().num(XS).text_color(DIM).child(r.text.clone()).tooltip(tip(r.text.clone())))
+            .child(div().id("text").flex_1().min_w_0().truncate().num(SM).text_color(DIM).child(r.text.clone()).tooltip(tip(r.text.clone())))
             .child(icon_button("copy", '\u{f0c5}', "Copy").on_click(cx.listener(move |_, _, _, cx| copied(&copy, cx))))
             .child(icon_button("search", '\u{f002}', "Type it into the in-game search box").on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::SearchStash(look.clone())))))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
@@ -143,7 +143,7 @@ impl BuildsWindow {
             let x = kept.get(id)?;
             let name: SharedString = if x.name.is_empty() { "Untitled search".into() } else { x.name.clone().into() };
             let open = |at: Where| cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, _, _| this.search(id, at));
-            let inside = (!sub.is_empty()).then(|| div().id("sub").flex().items_center().gap(px(4.)).min_w_0().max_w(gpui::relative(0.4)).num(XS).text_color(FAINT).child(icon('\u{f07b}', px(9.))).child(div().min_w_0().truncate().child(sub.clone())).tooltip(tip(format!("In {folder}/{sub}"))));
+            let inside = (!sub.is_empty()).then(|| div().id("sub").flex().items_center().gap(px(4.)).min_w_0().max_w(gpui::relative(0.4)).body(SM).text_color(FAINT).child(icon('\u{f07b}', px(9.))).child(div().min_w_0().truncate().child(sub.clone())).tooltip(tip(format!("In {folder}/{sub}"))));
             Some(div().placed(("search", i)).flex().flex_none().items_center().gap(px(4.)).border_b_1().border_color(LINE_SOFT).hover(|s| s.bg(ACCENT_SOFT))
                 .child(div().placed("open-search").flex().flex_1().items_center().gap(px(6.)).min_w_0().px(px(4.)).py(px(5.)).cursor_pointer().reach().children(x.pinned.then(|| icon('\u{f08d}', XS).text_color(FAINT)))
                     .child(div().min_w_0().truncate().children(word(|| name.clone())).child(name.clone())).children(inside)

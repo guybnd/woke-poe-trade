@@ -27,7 +27,7 @@ const NUMBERS: &str = "What a waystone must have.\n- Minimums apply to Waystones
 /// The search's own text, to be read: it wraps anywhere, and scrolls when it's long.
 pub(super) fn code(text: &str, none: &str) -> gpui::Stateful<Div> {
     let shown: SharedString = if text.is_empty() { none.to_owned() } else { text.to_owned() }.into();
-    div().id("search-text").max_h(px(88.)).overflow_y_scroll().num(SM).line_height(px(16.)).text_color(if text.is_empty() { DIM } else { FG }).children(word(|| shown.clone())).child(shown)
+    div().id("search-text").max_h(px(88.)).overflow_y_scroll().mono(SM).line_height(px(16.)).text_color(if text.is_empty() { DIM } else { FG }).children(word(|| shown.clone())).child(shown)
 }
 
 impl MapModsWindow {
@@ -62,9 +62,9 @@ impl MapModsWindow {
         if !s.too_long && s.dropped.is_empty() && s.missing.is_empty() { return None }
         let row = div().flex().flex_wrap().items_center().gap(px(5.));
         let row = if s.too_long {
-            row.child(pill("too-long", Some(DOWN)).child(format!("+{} too long", s.len() - MAX_SEARCH))).child(div().num(XS).text_color(DIM).child("Biggest")).children(biggest(s).into_iter().enumerate().map(|(i, (key, token))| {
+            row.child(pill("too-long", Some(DOWN)).child(format!("+{} too long", s.len() - MAX_SEARCH))).child(div().body(SM).text_color(DIM).child("Biggest")).children(biggest(s).into_iter().enumerate().map(|(i, (key, token))| {
                 let key = key.to_owned();
-                pill(("biggest", i), None).cursor_pointer().reach().hover(|s| s.text_color(FG).border_color(LINE_STRONG)).child(div().min_w_0().max_w(px(150.)).truncate().child(key.replace('#', "N"))).child(cost(token).to_string())
+                pill(("biggest", i), None).cursor_pointer().reach().hover(|s| s.text_color(FG).border_color(LINE_STRONG)).child(div().min_w_0().max_w(px(150.)).truncate().child(key.replace('#', "N"))).child(div().num(XS).child(cost(token).to_string()))
                     .tooltip(tip(format!("{key}\nSearched as \"{token}\", {} characters. Click to show it in the list", cost(token))))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         // The search has the ratings of every kind of tablet.
@@ -140,17 +140,17 @@ impl MapModsWindow {
         let focused = x.name.read(cx).is_focused(w);
         let open = x.open;
         let form = div().placed("save-box").flex().flex_wrap().items_center().gap(px(6.)).px(px(6.)).py(px(5.)).rounded(px(2.)).border_1().border_color(ACCENT).bg(ACCENT_SOFT)
-            .child(div().flex_none().num(XS).text_color(ACCENT).child(what))
+            .child(div().flex_none().body(SM).text_color(ACCENT).child(what))
             .child(well(focused).flex().flex_1().min_w(px(140.)).items_center().h(woke_ui::look::tall(24.)).px(px(6.)).child(div().flex_1().min_w_0().child(x.name.clone())))
             .when(!all.is_empty(), |d| d.child(ghost("saved-ones").folds(open).child(icon(if open { '\u{f077}' } else { '\u{f078}' }, XS)).tooltip(tip("Pick a saved search to overwrite")).on_click(cx.listener(move |this, _, _, cx| { if let Some(x) = &mut this.saving { x.open = !open } cx.notify() }))))
             .child(div().flex().ml_auto().gap(px(6.)).child(small("save-it", None, verb, empty).when(!empty, |d| d.on_click(cx.listener(|this, _, _, cx| this.save(cx))))).child(ghost("cancel").child("Cancel").on_click(cx.listener(|this, _, _, cx| { this.saving = None; cx.notify() }))));
         let picks = (open && !all.is_empty()).then(|| div().id("saved").flex().flex_col().max_h(px(160.)).overflow_y_scroll().border_1().border_color(LINE).rounded(px(2.)).bg(PANEL).children(all.into_iter().enumerate().map(|(i, e)| {
             let name = e.name.clone();
-            div().placed(("saved", i)).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).num(SM).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach().hover(|s| s.bg(PANEL_2)).when(over.as_ref() == Some(&e), |d| d.text_color(ACCENT))
-                .child(div().flex_1().min_w_0().truncate().child(e.name)).child(div().flex_1().min_w_0().truncate().num(XS).text_color(FAINT).child(e.text.clone())).tooltip(tip(e.text))
+            div().placed(("saved", i)).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).body(SM).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach().hover(|s| s.bg(PANEL_2)).when(over.as_ref() == Some(&e), |d| d.text_color(ACCENT))
+                .child(div().flex_1().min_w_0().truncate().child(e.name)).child(div().flex_1().min_w_0().truncate().mono(XS).text_color(FAINT).child(e.text.clone())).tooltip(tip(e.text))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(x) = &mut this.saving { x.open = false; let n = name.clone(); x.name.update(cx, |f, cx| f.set(n, cx)) } cx.notify() }))
         })));
-        div().flex().flex_col().gap(px(7.)).child(form).children(picks).child(div().num(XS).text_color(FAINT).child(words))
+        div().flex().flex_col().gap(px(7.)).child(form).children(picks).child(div().body(SM).text_color(FAINT).child(words))
     }
 
     // ---- what you want from a map ----
@@ -161,10 +161,10 @@ impl MapModsWindow {
         let tell = n.tell.clone();
         let meet = segmented("must-meet", any, &[(false, "Every", None, GOLD_HI), (true, "Any one", None, GOLD_HI)], on(move |to: bool, _: &mut Window, _: &mut App| tell(Do::Any(to))));
         let head = div().flex().items_center().gap(px(8.)).child(group("Rewards")).child(info("rewards-help", REWARDS)).child(div().flex_1().min_w_0())
-            .child(div().id("must-meet-words").min_w_0().line_height(px(13.)).num(XS).text_color(DIM).child("Must meet").tooltip(tip(format!("{set} {} set", if set == 1 { "minimum" } else { "minimums" })))).child(meet);
+            .child(div().id("must-meet-words").min_w_0().line_height(px(13.)).body(SM).text_color(DIM).child("Must meet").tooltip(tip(format!("{set} {} set", if set == 1 { "minimum" } else { "minimums" })))).child(meet);
         let cols = || div().flex().items_center().gap(px(8.)).px(px(4.));
         let table = div().flex().flex_col()
-            .child(cols().pb(px(3.)).num(XS).text_color(DIM).child(div().flex_1()).child(div().id("must-have").w(px(80.)).child("Map must have").whitespace_nowrap().tooltip(tip("Leave blank for no minimum"))).child(div().w(px(104.)).pl(px(8.)).child("Juice score")))
+            .child(cols().pb(px(3.)).body(XS).text_color(DIM).child(div().flex_1()).child(div().id("must-have").w(px(80.)).child("Map must have").whitespace_nowrap().tooltip(tip("Leave blank for no minimum"))).child(div().w(px(104.)).pl(px(8.)).child("Juice score")))
             .children(MINS.map(|m| {
                 let v = Some(n.own.min(m)).filter(|v| *v > 0.);
                 let weight = if m == Min::Quality { 0. } else { n.own.raw["weights"][m.key()].as_f64().unwrap_or(0.) };
@@ -172,15 +172,15 @@ impl MapModsWindow {
                 let lit = if weight > 0. { ((weight / 0.5).round() as usize).clamp(1, 4) } else { 0 };
                 let tell = n.tell.clone();
                 let min = number_or_none(format!("min-{}", m.key()), v, "–", "%", 80., on(move |to: Option<f64>, _: &mut Window, _: &mut App| tell(Do::Min(m, to))), w, cx);
-                let pic = min_pic(m).map_or_else(|| div().flex().justify_center().w(px(15.)).num(XS).text_color(DIM).child("Q").into_any_element(), |p| p.draw(15.));
+                let pic = min_pic(m).map_or_else(|| div().flex().justify_center().w(px(15.)).body(XS).text_color(DIM).child("Q").into_any_element(), |p| p.draw(15.));
                 let squares = if m == Min::Quality { div().text_color(FAINT).child("–") } else {
                     div().flex().items_center().gap(px(3.)).children((1..=4usize).map(|i| {
                         let (tell, on) = (n.tell.clone(), lit >= i);
                         div().placed(SharedString::from(format!("weight-{}-{i}", m.key()))).flex_none().size(px(12.)).rounded(px(2.)).border_1().cursor_pointer().reach().map(|d| if on { d.bg(ACCENT).border_color(ACCENT) } else { d.bg(PANEL_3).border_color(LINE_STRONG).hover(|s| s.border_color(ACCENT)) })
                             .tooltip(tip(format!("Counts {weight:.1}× toward the juice score. Click the last lit square to lower it"))).on_click(move |_, _, _| tell(Do::Weight(m.key(), if lit == i { i - 1 } else { i } as f64 * 0.5)))
-                    })).child(div().ml(px(4.)).num(XS).text_color(FAINT).child(["off", "low", "normal", "high", "max"][lit]))
+                    })).child(div().ml(px(4.)).body(XS).text_color(FAINT).child(["off", "low", "normal", "high", "max"][lit]))
                 };
-                cols().py(px(3.)).border_t_1().border_color(LINE_SOFT).num(SM).text_color(if weight == 0. && v.is_none() { DIM } else { FG })
+                cols().py(px(3.)).border_t_1().border_color(LINE_SOFT).body(SM).text_color(if weight == 0. && v.is_none() { DIM } else { FG })
                     .child(div().flex().flex_1().min_w_0().items_center().gap(px(5.)).child(pic).child(div().truncate().child(m.label()))).child(min).child(div().w(px(104.)).pl(px(8.)).child(squares))
             }));
         part(false).when(self.flash.is_some(), |d| d.bg(ACCENT_SOFT)).child(head).child(table)
@@ -197,7 +197,7 @@ impl MapModsWindow {
                 let tell = n.tell.clone();
                 number_or_none(format!("min-{}", k.key()), v, "–", unit, 80., on(move |to: Option<f64>, _: &mut Window, _: &mut App| tell(Do::Number(k, to))), w, cx)
             };
-            div().flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).border_t_1().border_color(LINE_SOFT).num(SM).child(div().id(k.word()).flex_1().child(Self::number_words(k)).tooltip(tip(k.title()))).child(field)
+            div().flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).border_t_1().border_color(LINE_SOFT).body(SM).child(div().id(k.word()).flex_1().child(Self::number_words(k)).tooltip(tip(k.title()))).child(field)
         });
         part(false).when(self.flash.is_some(), |d| d.bg(ACCENT_SOFT)).child(head).child(div().flex().flex_col().when(off, |d| d.opacity(0.45)).children(rows))
     }

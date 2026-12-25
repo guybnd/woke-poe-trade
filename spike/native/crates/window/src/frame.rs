@@ -63,6 +63,8 @@ pub struct Frame {
     /// Where its note is, on the screen: beside a low window, so not in what that covers.
     noted: Rc<Cell<Bounds<Pixels>>>,
     drag: Option<Drag>,
+    /// How much of its height is the row under its frame (`Body::row_under`), on the screen.
+    under: f64,
     /// The points it can be held by are shown.
     choosing: bool,
     note: Option<Note>,
@@ -87,8 +89,9 @@ impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
-        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), noted: Rc::default(), drag: None, choosing: false, note: None, noted_so_far: 0, next_time: None, up: false, in_sight: false, _heard }
+        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), noted: Rc::default(), drag: None, under: 0., choosing: false, note: None, noted_so_far: 0, next_time: None, up: false, in_sight: false, _heard }
     }
+    fn zoom(&self, cx: &App) -> f64 { self.body.zoom(cx).map_or_else(|| zoom_of(self.screen), f64::from) }
     /// How big it may be now: its width, its height if it has one, and the most.
     fn size(&self, s: Screen, z: f64) -> (f64, Option<f64>, f64) {
         if self.kept.small.is_some() { return (f64::from(SMALL.0) * z, Some(f64::from(SMALL.1) * z), s.h) }
@@ -241,7 +244,7 @@ impl Frame {
         if self.kept.small.is_some() == small || small && !self.body.shrinks() { return }
         let at = start_of(self.drawn.get());
         // Not drawn yet: it stands where it is kept.
-        let at = if at.width > 0. { at } else { let (w, h, most) = self.size(s, zoom_of(s)); standing(self.kept.anchor, (w, h.unwrap_or(most)), s) };
+        let at = if at.width > 0. { at } else { let (w, h, most) = self.size(s, self.zoom(cx)); standing(self.kept.anchor, (w, h.unwrap_or(most)), s) };
         (self.drag, self.choosing) = (None, false);
         match self.kept.small.take() {
             Some(was) => self.kept.anchor = grow(was, self.kept.anchor, at, s),
@@ -267,10 +270,11 @@ impl Frame {
     }
     fn drag_to(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let s = self.screen;
-        let z = zoom_of(s);
+        let z = self.zoom(cx);
         // With a page beside it, an edge is the page's: the list stays as wide as it is.
         let own = self.beside.map(|b| self.parts((b.0, b.2), s, z)[0]);
-        let least = (own.map_or(f64::from(self.spec.least.0) * z, |w| w + PAGE * z), f64::from(self.spec.least.1) * z);
+        let least = (own.map_or(f64::from(self.spec.least.0) * z, |w| w + PAGE * z), f64::from(self.spec.least.1) * z + self.under);
+        let under = self.under;
         let Some(d) = &mut self.drag else { return };
         let (dx, dy) = (f64::from(f32::from(at.x - d.from.x)), f64::from(f32::from(at.y - d.from.y)));
         if !d.moving && dx.hypot(dy) < if d.by.is_some() { 1. } else { DRAG_FROM } { return }
@@ -282,7 +286,7 @@ impl Frame {
         if let Some(by) = d.by {
             let size = self.sized();
             if by.x != 0 { size.0 = Some(((to.width - own.unwrap_or(0.)) / z).round()) }
-            if by.y != 0 { size.1 = Some((to.height / z).round()) }
+            if by.y != 0 { size.1 = Some(((to.height - under) / z).round()) }
         }
         self.kept.anchor = Anchor::of(self.kept.anchor.hold, to, s);
         cx.notify();
@@ -361,7 +365,7 @@ impl Frame {
         div().placed("title").absolute().top_0().left_0().right_0().h(px(OPTIONS_BAR))
             .child(canvas(|_, _, _| (), move |b, _, w, _| { art::title_bar(w, set, b); art::options_crest(w, set, point(b.center().x, b.center().y - px(1.))) }).absolute().size_full())
             .child(letters(1., ca(0xffecbe, 0.35))).child(letters(0., c(0x2a1a0b)))
-            .on_mouse_down(MouseButton::Left, cx.listener(move |f, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); if e.click_count == 1 { f.grab(None, e.position * zoom_of(f.screen) as f32, cx) } }))
+            .on_mouse_down(MouseButton::Left, cx.listener(move |f, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); if e.click_count == 1 { f.grab(None, e.position * f.zoom(cx) as f32, cx) } }))
             .child(ends.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()))
             .into_any_element()
     }
@@ -407,7 +411,7 @@ impl Frame {
             .on_mouse_down(MouseButton::Left, cx.listener(move |f, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
                 // Heard in its own pixels.
-                if e.click_count == 2 { f.small(!small, cx) } else { f.grab(None, e.position * zoom_of(f.screen) as f32, cx) }
+                if e.click_count == 2 { f.small(!small, cx) } else { f.grab(None, e.position * f.zoom(cx) as f32, cx) }
             }))
             .children([ends, close].map(|d| d.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())))
             .children(busy.then(|| {
@@ -474,6 +478,9 @@ impl Frame {
 const STEEL: Rgba = c(0xb39a73);
 const STEEL_LIT: Rgba = c(0xf0dcb2);
 const SPACED: f32 = 0.04;
+/// The row under the frame, with the gap over it.
+fn under() -> f32 { UNDER_GAP + 24. * gpui::text_scale() }
+const UNDER_GAP: f32 = 4.;
 /// How much of the title bar's right end is carved: nothing but the close coin stands there.
 const CARVED: f32 = 76.;
 /// How far from the end the buttons stand where the crest has no room (poe-frame.css, `data-title-tight`).
@@ -530,16 +537,21 @@ impl Render for Frame {
         woke_ui::look::draws(self.poe2);
         let s = screen_of(window);
         self.screen = s;
-        let z = zoom_of(s);
+        let z = self.zoom(cx);
         let beside = if self.kept.small.is_some() { None } else { self.body.clone().beside(window, cx) };
-        let mut head = if self.kept.small.is_some() { Head::default() } else { self.body.clone().head(window, cx) };
+        let mut head = self.body.clone().head(window, cx);
+        if self.kept.small.is_some() { head = Head { title: head.title, ..Head::default() } }
         self.wider = head.wider;
         self.beside = beside.as_ref().map(|(b, room)| (b.width.into(), b.tall.into(), *room as usize));
         if let Some(w) = head.width { self.spec.width = w }
         self.page = self.body.page(cx).map(|(w, h)| (w.into(), h.into()));
+        let under = if self.kept.small.is_some() { None } else { self.body.clone().row_under(window, cx) };
+        self.under = if under.is_some() { f64::from(self::under()) * z } else { 0. };
         let (w, h, high) = self.size(s, z);
+        // The row under the frame has its room in the height the window may have.
+        let (high, h) = (high - self.under, h.map(|h| h.min(high - self.under)));
         let was = self.drawn.get().size.height;
-        let known = h.unwrap_or(f64::from(f32::from(was)));
+        let known = h.map_or(f64::from(f32::from(was)), |h| h + self.under);
         let a = self.kept.anchor;
         let at = standing(a, (w, known), s);
         let (small, own) = (self.kept.small.is_some(), |v: f64| px((v / z) as f32));
@@ -550,16 +562,16 @@ impl Render for Frame {
         let inside = div().placed(self.kind).track_focus(&focus).on_key_down(cx.listener(Self::key)).relative().flex().flex_col().w(own(w)).map(|d| match h {
             Some(h) => d.h(own(h)),
             // Rows that are on their way don't make it jump.
-            None => d.max_h(own(high)).when(busy, |d| d.min_h(own(f64::from(f32::from(was)).min(high)))),
-        }).text_color(FG).num(MD)
+            None => d.max_h(own(high)).when(busy, |d| d.min_h(own((f64::from(f32::from(was)) - self.under).min(high)))),
+        }).text_color(FG).body(MD)
             .on_mouse_down(MouseButton::Right, cx.listener(|f, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); if !price::units_menu(e.position, &f.popups, cx) && !typing(w) { f.menu(e.position, cx) } }))
             .capture_any_mouse_down(|_, _, _| price::forget());
-        let note = self.note_drawn(known / z, (at.top / z, (s.h - at.top - known) / z), cx).filter(|_| !small);
+        let note = self.note_drawn((known - self.under) / z, (at.top / z, (s.h - at.top - known) / z), cx).filter(|_| !small);
         let note = moves::come_and_go("note", self.note.as_ref().zip(note).map(|(n, el)| moves::note(n.n, el)).into_iter().collect(), window, cx);
         let inside = if small { inside.bg(PANEL_SOLID).child(title).child(self.popups.clone()) } else {
             inside.border_1().border_color(c(0)).child(crate::site::inside(Some(cx.entity_id())))
                 .child(art::floor(set))
-                .child(div().flex().flex_col().flex_1().min_h_0().mt(px(self.bar())).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(woke_ui::look::VEIL).map(|d| match beside {
+                .child(div().flex().flex_col().flex_1().min_h_0().mt(px(self.bar())).mx(px(INSET)).mb(px(INSET)).overflow_hidden().when(!self.body.options(), |d| d.bg(woke_ui::look::VEIL)).map(|d| match beside {
                     None => d.child(gpui::selectable("words", self.body.view())),
                     Some((b, room)) => {
                         let list = self.parts((b.width.into(), room as usize), s, z)[0];
@@ -590,8 +602,10 @@ impl Render for Frame {
                 let focus = f.body.focus(cx);
                 if !focus.contains_focused(w, cx) { w.focus(&focus, cx) }
             }))
-            .child(if self.body.options() { woke_ui::look::own_panel(z as f32, inside) } else { woke_ui::look::panel(z as f32, inside) }).child(measure)
-            .when(!small, |d| d.children(self.edges(cx)).child(grips())).children(self.holds(cx)).children(self.ears(cx));
+            .child(div().relative().child(if self.body.options() { woke_ui::look::own_panel(z as f32, inside) } else { woke_ui::look::panel(z as f32, inside) })
+                .when(!small, |d| d.children(self.edges(cx)).child(grips())))
+            .children(under.map(|u| woke_ui::look::panel(z as f32, div().w(own(w)).h(px(self::under())).pt(px(UNDER_GAP)).flex().flex_col().justify_center().text_color(FG).child(u))))
+            .child(measure).children(self.holds(cx)).children(self.ears(cx));
         window
     }
 }

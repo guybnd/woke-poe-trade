@@ -58,7 +58,7 @@ impl Page {
             filter.update(cx, |f, cx| f.edit(cx, |c| flip(&mut c.presets.chancing, b, line)));
         });
         let dim = |d: gpui::Div| d.when(!on_, |d| d.opacity(0.45));
-        div().flex().flex_none().items_start().gap(px(8.)).num(SM)
+        div().flex().flex_none().items_start().gap(px(8.)).body(SM)
             .child(div().pt(px(3.)).child(tick(("tick", i), on_, Some(set))))
             .child(dim(div()).flex_none().w(px(208.)).child(div().placed(("base", i)).text_color(FG).when(!on_, |d| d.line_through()).child(b.base.to_string()).tooltip(name_tip(&self.p.filter, b.base.to_string(), "normal", None))))
             .child(dim(div()).flex_none().w(px(72.)).flex().justify_end().child(div().placed(("avg", i)).child(rates.divs(b.avg)).tooltip(tip(format!("Average unique from a Chance Orb on {}", b.base)))))
@@ -91,11 +91,11 @@ impl Render for Page {
         div().placed("chancing").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(12.)).py(px(10.))
             .child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).mb(px(4.))
                 .child(toggle("on", c.on, "Show bases worth chancing: uniques on them average", set_on))
-                .child(div().flex().items_center().gap(px(5.)).w(px(88.)).h(woke_ui::look::tall(24.)).px(px(7.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).num(SM).child(div().flex_1().child(field)).child(div().text_color(FAINT).child("div")))
+                .child(div().flex().items_center().gap(px(5.)).w(px(88.)).h(woke_ui::look::tall(24.)).px(px(7.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).body(SM).child(div().flex_1().child(field)).child(div().text_color(FAINT).child("div")))
                 .child(info("info", INFO)))
-            .when(c.on, |d| d.child(div().num(XS).text_color(FAINT).child(words)).child(div().flex().flex_col().flex_none().gap(px(2.)).children(above)))
+            .when(c.on, |d| d.child(div().body(XS).text_color(FAINT).child(words)).child(div().flex().flex_col().flex_none().gap(px(2.)).children(above)))
             .when(under > 0, |d| d
-                .child(div().placed("below").folds(open).reach().flex().flex_none().items_center().gap(px(6.)).mt(px(6.)).num(SM).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+                .child(div().placed("below").folds(open).reach().flex().flex_none().items_center().gap(px(6.)).mt(px(6.)).body(SM).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
                     .child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.)))
                     .child(SharedString::from(format!("Under the line: {under} base{}{}", if under == 1 { "" } else { "s" }, if more > 0 { format!(", {more} ticked") } else { String::new() })))
                     .on_click(cx.listener(|this, _, _, cx| { this.below = !this.below; cx.notify() })))

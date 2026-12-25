@@ -10,20 +10,28 @@ pub fn button(id: impl Into<ElementId>) -> Stateful<Div> { button_in(crate::look
 pub fn button_in(set: Set, id: impl Into<ElementId>) -> Stateful<Div> {
     let (end, ink) = if set == Set::Poe2 { (20., c(0xe3cf9e)) } else { (16., c(0xf1c48c)) };
     div().placed(id).relative().flex().flex_none().items_center().justify_center().gap(px(6.)).px(px(end + 4.)).h(crate::look::row_height()).whitespace_nowrap()
-        .label(MD).spaced(0.04).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, end))
+        .label(MD).spaced(0.04).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, end, false))
+}
+/// One of a few choices, each a plate, the picked one lit (`.w-plates`).
+pub fn choice(id: impl Into<ElementId>, lit: bool) -> Stateful<Div> {
+    let set = crate::look::worn();
+    let end = if set == Set::Poe2 { 20. } else { 16. };
+    div().placed(id).relative().flex().flex_none().items_center().justify_center().px(px(end + 2.)).h(crate::look::row_height()).whitespace_nowrap()
+        .body(MD).text_color(if lit { c(0xfff3d6) } else { c(0xc9a77a) }).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, end, lit))
 }
 /// The compact plate that stands in a title bar.
 pub fn bar_button(id: impl Into<ElementId>) -> Stateful<Div> {
     let set = crate::look::worn();
     let ink = if set == Set::Poe2 { c(0xe3cf9e) } else { c(0xf1c48c) };
     div().placed(id).relative().flex().flex_none().items_center().justify_center().gap(px(4.)).px(px(11.)).h(crate::look::tall(24.)).whitespace_nowrap()
-        .label(SM).spaced(0.04).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, 10.))
+        .label(SM).spaced(0.04).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, 10., false))
 }
 thread_local! { /** The plate that is held down. */ static HELD: std::cell::Cell<Option<Bounds<Pixels>>> = const { std::cell::Cell::new(None) }; }
-fn plate(set: Set, end: f32) -> impl IntoElement {
+/// The art behind a button, `end` wide at each side, lit as under the mouse where asked: for one with a size of its own, which is `relative()`.
+pub fn plate(set: Set, end: f32, lit: bool) -> impl IntoElement {
     canvas(|b, w, _| w.insert_hitbox(b, HitboxBehavior::Normal), move |b, hit, w, _| {
         let over = hit.is_hovered(w);
-        let name = if !over { "button" } else if HELD.get() == Some(b) { "button-pressed" } else { "button-hover" };
+        let name = if lit || over && HELD.get() != Some(b) { "button-hover" } else if !over { "button" } else { "button-pressed" };
         if let Some(img) = set.get(name) { crate::art::plate(w, &img, b, if set == Set::Poe2 { 30. } else { 21. }, end) }
         w.on_mouse_event(move |e: &MouseDownEvent, phase, w, _| if phase.capture() {
             if e.button == MouseButton::Left && hit.is_hovered(w) { HELD.set(Some(b)); w.refresh() } else if HELD.get() == Some(b) { HELD.set(None) }
@@ -183,6 +191,18 @@ pub fn picture_or(icon: &str, size: f32, instead: impl Fn() -> AnyElement + 'sta
     }));
     gpui::img(source).size(px(size)).aspect_square().object_fit(gpui::ObjectFit::Contain).flex_none().with_fallback(instead).into_any_element()
 }
+/// The same with a small dim sign until the picture is in, and for good when it can't be had (WIcon's fallback).
+pub fn picture_or_sign(icon_: Option<&str>, size: f32, sign: char) -> AnyElement {
+    let instead = move || div().flex_none().size(px(size)).flex().items_center().justify_center().text_color(crate::parts::look::DIM).child(icon(sign, px(size * 0.7))).into_any_element();
+    let Some(at) = icon_ else { return instead() };
+    if at.starts_with("/images/") { return picture_or(at, size, instead) }
+    let url: SharedString = at.to_owned().into();
+    let source = gpui::ImageSource::Custom(std::sync::Arc::new(move |w: &mut Window, cx: &mut App| {
+        if super::art::web_failed(&url, w, cx) { return Some(Err(gpui::ImageCacheError::Asset("no picture".into()))) }
+        super::art::web(&url, w, cx).map(Ok)
+    }));
+    gpui::img(source).size(px(size)).aspect_square().object_fit(gpui::ObjectFit::Contain).flex_none().with_fallback(instead).with_loading(instead).into_any_element()
+}
 pub fn picture(path: &str, size: f32) -> AnyElement {
     match super::art::image(path) {
         Some(img) => gpui::img(img).size(px(size)).aspect_square().flex_none().into_any_element(),
@@ -194,5 +214,5 @@ pub fn picture(path: &str, size: f32) -> AnyElement {
 /// "Wheel", with the mouse it's on.
 pub fn wheel_cap() -> Div { key_cap("").flex().items_center().gap(px(4.)).child(Act::Wheel.sign()).child("Wheel") }
 pub fn key_cap(key: &'static str) -> Div {
-    div().flex_none().num(XS).line_height(px(14.)).px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).text_color(FG).child(key)
+    div().flex_none().num(XS).line_height(px(14.)).px(px(5.)).border_1().border_b_2().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).text_color(FG).child(key)
 }

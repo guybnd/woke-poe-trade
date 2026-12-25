@@ -110,7 +110,7 @@ pub fn night_card(s: &State, n: &Night, live: bool, selected: Option<i64>, pick:
             .child(div().num(XS).text_color(DIM).whitespace_nowrap().child(if live { format!("since {}", words::time(n.started_at)) } else { format!("{} \u{2192} {}", words::time(n.started_at), words::time(n.ended_at)) }))
             .child(div().ml_auto().num(XS).whitespace_nowrap().children(word(|| long.clone())).child(long)))
         .child(div().py(px(3.)).child(strip("night-strip", parts(s, n), marks, picked, pick)))
-        .child(tiles("night-tiles", 5, facts(n, from.as_ref().map(|f| f.chaos), ms).iter().map(|t| tile(s, n, t, from.as_ref(), &hours)).collect()))
+        .child(tiles("night-tiles", 5, facts(n, from.as_ref().map(|f| f.chaos), ms).iter().map(|t| tile(s, n, t, from.as_ref(), &hours).plain()).collect()))
         .child(div().flex().justify_end().child(per_hour_of("card-per-hour", time, per)))
         .when_some(n.level_ups.as_ref().filter(|l| !l.is_empty()), |d, ups| d.child(line().children(ups.iter().map(|l| div().flex().gap(px(4.))
             .child(div().text_color(DIM).child(if many { l.char.clone() } else { "Level".into() })).children(word(|| format!("{} \u{2192} {}", l.from, l.to))).child(format!("{} \u{2192} {}", l.from, l.to))))))

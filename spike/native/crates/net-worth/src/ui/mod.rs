@@ -56,7 +56,7 @@ impl View {
     /// Which it is, as it's saved for each game. PoE 2 has only sales until your tabs are synced.
     fn of(s: &State) -> View {
         if s.poe2 && s.sync_on != Some(true) { return View::Sales }
-        match s.set[if s.poe2 { "poe2View" } else { "view" }].as_str() { Some("sales") => View::Sales, Some("listed") => View::Listed, Some("runs") if !s.poe2 => View::Runs, _ => View::Holdings }
+        match s.set[if s.poe2 { "poe2View" } else { "view" }].as_str() { Some("sales") => View::Sales, Some("listed") => View::Listed, Some("runs") => View::Runs, _ => View::Holdings }
     }
     fn save(self, poe2: bool) -> Do {
         let id = match self { View::Holdings if poe2 => "stash", View::Holdings => "holdings", View::Sales => "sales", View::Listed => "listed", View::Runs => "runs" };
@@ -176,6 +176,8 @@ impl NetWorthWindow {
         let now = now_ms();
         let (e, slow): (&Trouble, fn(i64) -> String) = match v {
             View::Sales => (s.sales.error.as_ref()?, |m| format!("pathofexile.com allows few trade history reads. Try again in {m} min.")),
+            // Before there is anything to show, the page itself says it.
+            View::Holdings if s.poe2 && s.sync.as_ref().is_some_and(|x| x.items.is_empty() && !x.needs_pick()) => return None,
             _ if s.poe2 => return s.sync.as_ref()?.status.error.as_ref().filter(|e| !over(&e.kind, e.retry_at, now)).map(|e| said(&e.kind, &e.message, e.retry_at, now, |m| format!("The trade site asked to slow down. The next sync can start in {m} min."))),
             View::Listed => return s.listed_error.as_ref().map(|e| banner(Tone::Error, format!("Couldn't read your Faustus listings: {e}"), vec![]).into_any_element()),
             _ if picking(s) => return None,
@@ -251,7 +253,7 @@ impl Body for NetWorthWindow {
     fn go(&mut self, to: &Value, _: &mut Window, cx: &mut Context<Self>) {
         let poe2 = self.at.poe2;
         let see = |this: &Self, v: View| this.feature.act(v.save(poe2));
-        match to["tab"].as_str() { Some("holdings") => see(self, View::Holdings), Some("sales") => see(self, View::Sales), Some("listed") => see(self, View::Listed), Some("runs") if !poe2 => see(self, View::Runs), _ => {} }
+        match to["tab"].as_str() { Some("holdings") => see(self, View::Holdings), Some("sales") => see(self, View::Sales), Some("listed") => see(self, View::Listed), Some("runs") => see(self, View::Runs), _ => {} }
         if to["spot"] == "stale" { self.up.stale(); cx.notify() }
         let Some(s) = self.state() else { return };
         match to["spot"].as_str() {
@@ -261,6 +263,8 @@ impl Body for NetWorthWindow {
                 self.feature.act(Do::Set("hiddenSections", words::listed(&s.set["hiddenSections"], "perHour", false)));
                 if words::folded(&s.set, "perHour") { self.fold("perHour") }
             }
+            // From Settings, where the sync was just switched on.
+            Some("first-read") => self.feature.act(Do::ReadStash),
             Some("past-runs") => { self.runs.to_past(); cx.notify() }
             Some("worth-selling") => { self.hold.reveal(now_ms()); cx.notify() }
             _ => {}
@@ -313,8 +317,7 @@ impl NetWorthWindow {
     }
     fn tabs(&self, ui: &Ui, v: View, w: &mut Window, cx: &mut App) -> Option<AnyElement> {
         if ui.poe2 && ui.s.sync_on != Some(true) { return None }
-        let mut all = vec![tab(View::Holdings, "Holdings"), tab(View::Sales, "Sales"), tab(View::Listed, "Listed")];
-        if !ui.poe2 { all.push(tab(View::Runs, "Runs")) }
+        let all = vec![tab(View::Holdings, "Holdings"), tab(View::Sales, "Sales"), tab(View::Listed, "Listed"), tab(View::Runs, "Runs")];
         let (f, poe2) = (ui.feature.clone(), ui.poe2);
         let pick: On<View> = on(move |to: View, _: &mut Window, _: &mut App| f.act(to.save(poe2)));
         Some(div().flex_none().px(px(8.)).pt(px(8.)).bg(ca(0, 0.18)).child(tabs("net-worth-tabs", &v, all, woke_ui::look::art(ui.poe2), pick, w, cx)).into_any_element())
@@ -330,13 +333,13 @@ impl NetWorthWindow {
             View::Sales => sold::draw(self, ui, w, cx),
             _ if s.poe2 && self.two.tabs.shown(s) => tabs_two::draw(self, ui, w, cx),
             View::Listed => up::draw(self, ui, w, cx),
+            View::Runs if s.worth.is_some() || s.poe2 && !s.points.is_empty() => runs::draw(self, ui, w, cx),
             _ if s.poe2 => { self.hold.settle(); two::draw(self, ui, w, cx) }
-            View::Runs if s.worth.is_some() => runs::draw(self, ui, w, cx),
             _ if picking(s) => picks::draw(self, ui, w, cx),
             _ if s.worth.is_none() && s.reader.running => one(parts::progress("Reading your tabs", s.reader.progress.as_ref().map(|p| (p.done, p.total)), None, false)),
             _ if asks => one(parts::sign_in(ui, "Sign in to pathofexile.com to see what your stash is worth.")),
-            _ if s.worth.is_none() && s.reader.last_read_at.is_none() => one(empty_with(Some(sign('\u{f49e}')), "Not read yet", vec![
-                button("read-now").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Read now").on_click(ui.tells(|| Do::ReadStash)).into_any_element(),
+            _ if s.worth.is_none() && s.reader.last_read_at.is_none() => one(empty_with(Some(sign('\u{f24e}')), "See what your stash is worth, and how it changes. You pick which tabs count.", vec![
+                button("read-now").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Read my stash now").on_click(ui.tells(|| Do::ReadStash)).into_any_element(),
                 button("choose").gap(px(5.)).child(icon('\u{f5fd}', XS)).child("Choose tabs").on_click(ui.tells(|| Do::Tabs(PickDo::Open))).into_any_element(),
             ])),
             _ if s.worth.is_none() => one(empty_with(Some(sign('\u{f252}')), "Waiting for poe.ninja prices…", vec![])),
@@ -356,8 +359,11 @@ impl Render for NetWorthWindow {
         if ui.poe2 && !ui.s.league.is_empty() {
             // The meter and the foot stand at the window's bottom, however little is above them.
             let foot = (page.len() > 1).then(|| page.pop()).flatten();
-            if foot.is_none() { page.push(div().flex_1().into_any_element()) }
-            page.extend(two::turn_on(&ui, &ui.s).into_iter().chain([allowance::draw(self, w, cx)]).chain(foot));
+            let last = foot.is_none();
+            if last { page.push(div().flex_1().into_any_element()) }
+            // With no foot under it, it keeps off the window's edge.
+            let meter = two::limit_matters(&ui.s).then(|| div().flex_none().when(last, |d| d.pb(px(8.))).child(allowance::draw(self, w, cx)).into_any_element());
+            page.extend(two::turn_on(&ui, &ui.s).into_iter().chain(meter).chain(foot));
         }
         root.children(head).children(banner).children(pages("net-worth-tabs", page, w, cx)).children(follow(&ui, self.held))
     }

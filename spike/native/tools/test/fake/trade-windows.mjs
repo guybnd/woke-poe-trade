@@ -86,7 +86,8 @@ export default ({ game, how, say, where, gets }) => {
       const x = 20 + by[0], y = 100 + by[1], W = [x, y, site ? 1500 + by[2] : 608, 500 + (site ? by[3] : 0)]
       put('woke-trade-searches', W); put('title', [x, y, W[2], 26]); put('close', [x + W[2] - 26, y + 4, 20, 20]); put('filter', [x + 10, y + 40, 580, 24])
       list.filter(e => `${e.name} ${e.url}`.toLowerCase().includes(search.toLowerCase())).forEach((e, i) => put(`saved-${e.id}`, [x + 190, y + 80 + i * 26, 400, 26], [e.name]))
-      if (over) words.push(['The live search stopped. Open it again from the list.', [x + 200, y + 460, 300, 20]])
+      // As in the app: below a window as short as this one.
+      if (over) put('note', [x + 150, y + W[3] + 6, 300, 30], ['The live search stopped. Open it again from the list.'])
       if (site && broken && how !== 'says-no-more') put('site-again', [x + 900, y + 200, 90, 26])
       if (site) { put('beside', [x + 610, y + 30, 880 + by[2], 460 + by[3]]); put('site-close', [x + 1460 + by[2], y + 32, 20, 20]); first ??= every('beside')[0] }
     }

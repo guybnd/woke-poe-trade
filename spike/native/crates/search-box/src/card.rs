@@ -157,7 +157,7 @@ impl SearchBox {
         let (money, wordy) = (self.money(), wordy(r));
         let label: SharedString = r.label.clone().into();
         let picture = pictures.then(|| match &r.item {
-            Some(t) => art(&Named::new(t.name.clone()).kind(t.kind.clone()).variant(t.variant.clone()), MIDDLE, '\u{f128}'),
+            Some(t) => art(&item_of(t), MIDDLE, '\u{f128}'),
             None => div().flex_none().size(px(MIDDLE)).into_any_element(),
         });
         let name = div().flex().items_center().gap(px(8.)).min_w_0().map(|d| if r.value.is_none() && r.chaos.is_none() && r.note.is_none() { d.flex_1() } else { d.flex_none().w(px(column)).max_w(relative(0.55)) }).children(picture)

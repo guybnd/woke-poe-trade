@@ -82,7 +82,7 @@ impl Dock {
                 .on_click(cx.listener(move |this, _, _, cx| this.search(&name, cx))).into_any_element()
         }).collect();
         Some(div().flex().flex_col().flex_none().mb(px(8.)).pb(px(6.)).border_b_1().border_color(LINE)
-            .child(div().px(px(8.)).pt(px(5.)).pb(px(3.)).label(MD).text_color(DIM).child("Prices")).children(rows).into_any_element())
+            .child(div().px(px(8.)).pt(px(5.)).pb(px(3.)).label(MD).spaced(0.05).text_color(DIM).child("Prices")).children(rows).into_any_element())
     }
 
     // ---- what's new ----
@@ -177,12 +177,12 @@ impl Dock {
         let columns: Vec<AnyElement> = groups.iter().map(|(label, items)| {
             let head = (!items.is_empty()).then(|| div().relative().h(tall(32.)).mb(px(4.)).flex().items_center().justify_center()
                 .child(carved::bar(set, 22.))
-                .child(div().relative().label(XL).text_color(c(0xe3c48d)).whitespace_nowrap().child(label.clone())));
+                .child(div().relative().label(XL).spaced(0.05).text_color(c(0xe3c48d)).whitespace_nowrap().child(label.clone())));
             div().w(column).flex_none().flex().flex_col().children(head).children(items.iter().map(|e| self.tool_row(e, fresh(e), cx))).into_any_element()
         }).collect();
         let find = div().flex().flex_none().items_center().gap(px(9.)).h(tall(40.)).px(px(10.)).mb(px(10.)).rounded(px(2.)).border_1().border_color(LINE_STRONG).text_color(DIM)
             .capture_action(cx.listener(|this, _: &Paste, _, cx| this.pasted(cx)))
-            .child(icon('\u{f002}', LG)).child(div().flex_1().min_w_0().body(LG).child(self.find.clone()));
+            .child(icon('\u{f002}', MD)).child(div().flex_1().min_w_0().body(LG).child(self.find.clone()));
         // With only prices found there is no tool to describe, so no line for one.
         let foot = if no_tools && !self.priced.is_empty() {
             div()

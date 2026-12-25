@@ -1568,7 +1568,7 @@ mod header {
             let (named, shop) = o.panel.read_with(o.cx, |p, _| (p.stats().iter().filter_map(|s| s.head().mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| s.head().text.clone()).or(s.head().item_tip.clone())).collect::<Vec<_>>(), p.shop()));
             assert_eq!(named, gems);
             for gem in gems {
-                o.cx.update(|w, cx| assert!(gem_by_name(gem, game == Game::Poe2, None, shop.as_ref(), w, cx).is_some(), "{gem}"));
+                o.cx.update(|w, cx| assert!(gem_by_name(gem, game == Game::Poe2, None, shop.as_ref(), (0., None), w, cx).is_some(), "{gem}"));
             }
         }
     }
@@ -1976,6 +1976,39 @@ mod pointed {
         let (all, seller) = (o.cx.debug_bounds("item-tip"), o.cx.debug_bounds("tip-seller"));
         let (all, seller) = (all.unwrap_or_else(|| panic!("{game:?}: no tooltip for {kind}")), seller.unwrap());
         assert!(all.size.height > seller.size.height * 2., "{game:?}: it only names the seller of {kind}: {all:?}");
+    }
+    /// What is said under a short item wraps in its width, so its bar reaches both edges.
+    fn the_bar_reaches_both_edges(game: Game, name: &str, base: &str, cx: &mut TestAppContext) {
+        let plain = sells(json!({ "frameType": 0, "name": "", "typeLine": base, "baseType": base, "identified": true }));
+        let long: Trade = Arc::new(move |req| {
+            let mut answer = plain(req)?;
+            answer.body = String::from_utf8(answer.body).unwrap().replace("#", "WithAVeryLongAccountNameThatGoesOnAndOn#").into_bytes();
+            Ok(answer)
+        });
+        for text in [1., 1.5] {
+            gpui::set_text_scale(text);
+            let mut o = open(game, &item(game, name), long.clone(), |p, _| p, cx);
+            super::super::related::read_tips(&o.panel.read_with(o.cx, |p, _| p.data.clone()));
+            o.cx.simulate_resize(size(px(1500.), px(2400.)));
+            o.step("search");
+            o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() >= 10));
+            draw(o.cx);
+            let at = o.cx.debug_bounds("listing-1").unwrap().center();
+            o.cx.simulate_mouse_move(at, None, Modifiers::none());
+            o.cx.executor().advance_clock(Duration::from_millis(700));
+            draw(o.cx);
+            let (of, seller) = (o.cx.debug_bounds("tip-item").unwrap(), o.cx.debug_bounds("tip-seller").unwrap());
+            gpui::set_text_scale(1.);
+            assert!(of.size.width >= px(200.) && (of.size.width - seller.size.width).abs() < px(1.), "{game:?}, text {text}: {of:?} over {seller:?}");
+            assert!(seller.size.height > px(30.), "{game:?}, text {text}: the words don't wrap, so nothing was tried: {seller:?}");
+        }
+    }
+    #[gpui::test]
+    fn the_bar_of_a_short_tooltip_reaches_both_edges(cx: &mut TestAppContext) {
+        the_bar_reaches_both_edges(Game::Poe1, "rare-ring", "Mirror of Nothing", cx);
+        the_bar_reaches_both_edges(Game::Poe2, "UniqueItem", "Mirror of Nothing", cx);
+        // As the test's own trade site answers: no name at all.
+        the_bar_reaches_both_edges(Game::Poe1, "rare-ring", "", cx);
     }
     #[gpui::test]
     fn a_copy_with_nothing_known_has_a_tooltip(cx: &mut TestAppContext) {

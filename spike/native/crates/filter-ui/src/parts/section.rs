@@ -18,14 +18,14 @@ pub fn header(id: impl Into<SharedString>, open: bool, fold: On<()>) -> Stateful
         .child(div().flex_none().w(px(10.)).text_color(DIM).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.))))
 }
 pub fn name(text: &'static str, custom: usize) -> Div {
-    div().flex().items_center().gap(px(6.)).num(SM).text_color(NAME).child(div().min_w_0().truncate().child(text))
+    div().flex().items_center().gap(px(6.)).body(SM).text_color(NAME).child(div().min_w_0().truncate().child(text))
         .when(custom > 0, |d| d.child(div().flex_none().text_size(XS).text_color(ACCENT).child(format!("{custom} custom"))))
 }
 /// Room for "132 of 132", also with a big "Text size".
 pub fn count_w() -> gpui::Pixels { px(67.).max(woke_ui::look::tall(56.)) }
 /// "12 of 40".
 pub fn count(shown: usize, all: usize) -> Stateful<Div> {
-    div().placed("count").flex().flex_none().gap(px(3.)).w(count_w()).num(XS).text_color(DIM).child(div().bold().text_color(FG).child(shown.to_string())).child(format!("of {all}"))
+    div().placed("count").flex().flex_none().gap(px(3.)).w(count_w()).body(XS).text_color(DIM).child(div().bold().text_color(FG).child(shown.to_string())).child(format!("of {all}"))
         .tooltip(tip(format!("{shown} of {all} items can show")))
 }
 /// How many items are on each step, loudest first.

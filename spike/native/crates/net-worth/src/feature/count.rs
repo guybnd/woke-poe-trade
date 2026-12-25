@@ -18,7 +18,7 @@ impl NetWorth {
         let b = self.books.first_mut()?;
         if b.league.is_empty() { return None }
         let f = b.full.get_or_insert_with(|| Full::new(&b.league, b.poe2));
-        if b.poe2 { let _ = f.listed.load(cx) & f.ledger.load(cx) & f.gains.load(cx); return Some(f) }
+        if b.poe2 { let _ = f.listed.load(cx) & f.ledger.load(cx) & f.gains.load(cx) & f.runs.load(cx); return Some(f) }
         let _ = f.history.load(cx) & f.ledger.load(cx) & f.gains.load(cx) & f.prefs.load(cx) & f.base.load(cx) & f.listed.load(cx) & f.cheapest.load(cx) & f.runs.load(cx);
         Some(f)
     }
@@ -221,6 +221,7 @@ impl NetWorth {
         let inflation = self.inflation;
         let divine = truthy(cx.prices().divine);
         let Some(b) = self.books.first() else { return };
+        if b.poe2 { return self.glance_two(cx) }
         let (Some(was), Some(f)) = (b.small.glance.get().clone().filter(|g| g.league == *b.league), &b.full) else { return };
         let mut g = was.clone();
         if let Some(w) = &f.worth { g.selling = Some(selling(w, divine)) }
@@ -237,11 +238,10 @@ impl NetWorth {
         let time = RateTime::of(&cx.settings());
         let seen = &self.seen[cx.played().poe2() as usize];
         let Some(f) = self.books.first().and_then(|b| b.full.as_ref()) else { return Rates::default() };
-        let two = cx.played().poe2().then(|| { let mut l = Ledger { points: f.two.points.as_ref().map_or(vec![], |p| poe2::ledger(p)), ..Ledger::default() }; l.with_spends(&f.gains.get().0.0); l.points });
-        let points = two.as_ref().unwrap_or(&f.ledger.get().points);
+        let points = f.line(cx.played().poe2());
         let at = now.max(points.last().map_or(0, |p| p.at));
         let marks = seen.at.until(at);
-        let moves = inflation.then(|| { let times: Vec<i64> = points.iter().map(|p| p.at).collect(); inflation::shared(&inflation::by_read(points), &times, |a, b| rates::share(&marks, seen.read, time, a, b)) });
+        let moves = inflation.then(|| { let times: Vec<i64> = points.iter().map(|p| p.at).collect(); inflation::shared(&inflation::by_read(&points), &times, |a, b| rates::share(&marks, seen.read, time, a, b)) });
         let reads: Vec<rates::Read> = points.iter().map(|p| (p.at, match (p.gain(), &moves) { (Some(g), Some(m)) => Some(g + m.get(&p.at).unwrap_or(&0.)), (g, _) => g })).collect();
         Rates::of(&reads, &marks, at, seen.read, time, &seen.at.maps)
     }
@@ -279,7 +279,7 @@ pub(super) enum Again { Prices, Hours, Today }
 
 /// poe.ninja's price for an item for sale, unless a card's is more than one can be worth.
 pub(super) fn market(prices: &mut Prices, i: &crate::item::Item) -> Option<Arc<crate::price::Priced>> { prices.of(i).filter(|p| p.chaos > 0. && !p.cap.is_some_and(|c| p.chaos > c)) }
-fn selling(w: &Worth, divine: Option<f64>) -> Vec<glance::Sell> { glance::Sell::all(&w.lines, &worth_selling(&w.lines, sell_from(divine))) }
+pub(super) fn selling(w: &Worth, divine: Option<f64>) -> Vec<glance::Sell> { glance::Sell::all(&w.lines, &worth_selling(&w.lines, sell_from(divine))) }
 /// "Today" as of a time, and the day it compares with.
 pub(super) fn today_of(h: &History, l: &Ledger, chaos: f64, divine: Option<f64>, at: i64, with: bool) -> (inflation::Today, Option<String>) {
     let day = h.since_day(at);

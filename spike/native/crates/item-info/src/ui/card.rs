@@ -19,7 +19,7 @@ impl ItemInfoWindow {
         if let Some([phys, elem, both]) = a.dps { for (id, name, v) in [("dps-physical", "Physical DPS", phys), ("dps-elemental", "Elemental DPS", elem), ("dps", "Total DPS", both)] { lines.push(line(id, name, format!("{v}"))) } }
         if let Some(dust) = a.dust { lines.push(line("dust", "Disenchanting", locale(dust))) }
         div().placed("card").flex().flex_col()
-            .when(a.unrated, |d| d.child(div().placed("unrated").px(px(PAD)).py(px(6.)).num(SM).text_color(DIM).border_b_1().border_color(LINE).child("Turn on Map mods in Settings to rate this.")))
+            .when(a.unrated, |d| d.child(div().placed("unrated").px(px(PAD)).py(px(6.)).body(SM).text_color(DIM).border_b_1().border_color(LINE).child("Turn on Map mods in Settings to rate this.")))
             .child(div().flex().items_center().gap(px(6.)).px(px(PAD)).py(px(9.))
                 .child(go("open-wiki", "Wiki", || Do::Open(Site::Wiki), cx)).child(go("open-poedb", "poedb", || Do::Open(Site::Poedb), cx))
                 .when(a.item.can_craft, |d| d.child(go("open-coe", "CoE", || Do::Open(Site::Coe), cx)))

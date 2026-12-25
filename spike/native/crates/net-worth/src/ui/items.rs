@@ -153,7 +153,7 @@ fn row(ui: &Ui, line: &woke_ui::parts::table::Line, r: &Row, tabs: &Rc<Vec<Share
     // Its tooltip says where it is, and why its price is held.
     let place: Vec<&str> = l.tabs.iter().filter_map(|t| tabs.get(*t as usize)).map(|t| t.as_ref()).collect();
     let note = [(!place.is_empty()).then(|| format!("In {}", place.join(", "))), words::held_short(l, price)].into_iter().flatten().collect::<Vec<_>>().join(". ");
-    let of = named(&l.tip, l.frame, l.variant.as_ref()).note(note.clone());
+    let of = named(&l.tip, l.frame, l.variant.as_ref()).count(l.count).note(note.clone());
     let name = div().id("name").flex().flex_1().min_w_0().body(SM).items_center().gap(px(6.)).h_full().child(art(&l.icon, 20.))
         .child(div().min_w_0().truncate().text_color(if out { DIM } else { ink_of(l.frame) }).when(out, |d| d.line_through()).children(woke_ui::places::word(|| l.name.to_string())).child(SharedString::from(l.name.clone())));
     let own = r.whole();
@@ -197,11 +197,11 @@ pub fn key(v: &mut NetWorthWindow, k: &str, rows: &[Row], w: &mut Window, cx: &m
 }
 
 /// One held item outside the list: what came or went, what moved in price.
-pub struct Hold<'a> { pub id: SharedString, pub key: &'a str, pub icon: &'a str, pub name: &'a str, pub text: String, /** Its line, while it's held. */ pub held: Option<&'a Line>, /** Else one you hold under the same name. */ pub like: Option<&'a Line>, pub prefs: &'a Arc<Prefs>, pub title: String }
+pub struct Hold<'a> { pub id: SharedString, pub key: &'a str, pub icon: &'a str, pub name: &'a str, /** How many, 0 where the row isn't about that. */ pub count: f64, pub text: String, /** Its line, while it's held. */ pub held: Option<&'a Line>, /** Else one you hold under the same name. */ pub like: Option<&'a Line>, pub prefs: &'a Arc<Prefs>, pub title: String }
 pub fn hold_line(ui: &Ui, h: Hold, value: impl IntoElement, edit: Option<&(SharedString, Entity<Field>, bool)>, w: &mut Window, cx: &mut App) -> AnyElement {
     let out = h.prefs.ignored.contains(h.key);
     let p = Profit::priced(out, h.held.is_some_and(|l| l.mine));
-    let of = match h.held.or(h.like) { Some(l) => named(&l.tip, l.frame, l.variant.as_ref()), None => named(words::plain_name(h.name), -1, None) };
+    let of = match h.held.or(h.like) { Some(l) => named(&l.tip, l.frame, l.variant.as_ref()), None => named(words::plain_name(h.name), -1, None) }.count(h.count);
     let at = match h.held { Some(l) => priced(h.id.clone(), l, false, true), None => Priced { id: h.id.clone(), key: h.key.into(), chaos: None, mine: false, div: false, keeps: true } };
     let act = acts(ui, at, h.name);
     let end = edit_box(ui, edit, &h.id).unwrap_or_else(|| p.number("price", value, &act).when(!h.title.is_empty(), |d| d.tooltip(tip(h.title.clone()))).into_any_element());

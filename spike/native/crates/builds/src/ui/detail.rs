@@ -95,7 +95,7 @@ impl BuildsWindow {
         let name: SharedString = b.e.name.clone().into();
         let head = div().flex().flex_none().items_center().gap(px(6.)).h(px(32.)).pl(px(PAD)).pr(px(8.)).border_b_1().border_color(LINE)
             .child(div().placed("build-name").min_w_0().truncate().label(LG).text_color(GOLD).children(word(|| name.clone())).child(name))
-            .children((!used).then(|| div().placed("preview").flex_none().label(XS).text_color(FAINT).child("preview").tooltip(tip(hint.clone()))))
+            .children((!used).then(|| div().placed("preview").flex_none().label(XS).spaced(0.04).text_color(FAINT).child("preview").tooltip(tip(hint.clone()))))
             .child(div().ml_auto().child(icon_button("detail-close", '\u{f00d}', "Close").on_click(act(Do::Pick(None)))));
         let open = if let Look::Is(o) = look { Some(o.clone()) } else { None };
         let use_it = button("use-build").placed("use-build").gap(px(5.)).tooltip(tip(hint))
@@ -137,7 +137,7 @@ impl BuildsWindow {
         if matches!(look, Look::Reading) { body = body.child(div().mx(px(-PAD)).child(skeleton("build-loading", 8))) }
         if let Some(o) = &open {
             let l = o.loadout();
-            body = body.children(o.old_tree.clone().map(|t| div().placed("old-tree").flex_none().num(XS).text_color(WARN).child(t))).children(self.stats(o, &l));
+            body = body.children(o.old_tree.clone().map(|t| div().placed("old-tree").flex_none().body(SM).text_color(WARN).child(t))).children(self.stats(o, &l));
             if matches!(self.tab, Tab::Levelling | Tab::Gear) { body = body.children(self.strips(s, o, &l, cx)) }
             body = body.child(match self.tab {
                 Tab::Levelling => self.levelling(s, o, &l, cx),
@@ -148,8 +148,8 @@ impl BuildsWindow {
                 Tab::Character => self.character(s, o, cx),
             });
         }
-        div().placed("detail").flex().flex_col().flex_1().min_w_0().min_h_0().body(MD).border_l_1().border_color(LINE).child(head).child(row).child(div().flex_none().px(px(PAD)).child(bar))
-            .children(said.map(|d| div().flex_none().px(px(PAD)).pt(px(4.)).num(XS).child(d))).children(unread).child(page("build-tabs", body, w, cx)).into_any_element()
+        div().placed("detail").flex().flex_col().flex_1().min_w_0().min_h_0().body(MD).border_l_1().border_color(LINE).child(head).children(unread).child(div().flex_none().px(px(PAD)).child(bar)).child(row)
+            .children(said.map(|d| div().flex_none().px(px(PAD)).pt(px(4.)).body(SM).child(d))).child(page("build-tabs", body, w, cx)).into_any_element()
     }
     fn more_menu(&self, s: &Shown, rel: &str, cx: &mut Context<Self>) -> Vec<Entry> {
         let act = |what: Do| move |this: &mut Self, _: &mut Window, _: &mut Context<Self>| this.feature.act(what.clone());
@@ -171,10 +171,10 @@ impl BuildsWindow {
         if cells.is_empty() { return None }
         let set = &o.d.stats_set;
         let elsewhere = !set.is_empty() && real(&o.d.skill_sets).len() > 1 && l.skills.as_ref().is_none_or(|x| x.item.title != *set);
-        let one = |label: &'static str, v: AnyElement| div().flex().flex_col().flex_none().whitespace_nowrap().child(v).child(div().label(SM).text_color(FAINT).child(label));
+        let one = |label: &'static str, v: AnyElement| div().flex().flex_col().flex_none().whitespace_nowrap().child(v).child(div().label(MD).text_color(FAINT).child(label));
         Some(div().placed("stats").flex().flex_none().flex_wrap().gap_x(px(16.)).gap_y(px(2.)).pt(px(2.)).pb(px(6.)).border_b_1().border_color(LINE_SOFT).children(cells.into_iter().map(|c| match c {
-            Cell::Number(k, v) => one(k, div().num(MD).when(k == "Life", |d| d.text_color(gpui::rgb(0xe0675a))).when(k == "ES", |d| d.text_color(gpui::rgb(0x8fb4e8))).child(v).into_any_element()),
-            Cell::Resists(r) => one("Res", div().flex().num(MD).children(LIFE.iter().zip(r).enumerate().flat_map(|(i, ((name, ink), v))| {
+            Cell::Number(k, v) => one(k, div().num(MD).when(k == "Life", |d| d.text_color(gpui::rgb(0xe0605a))).when(k == "ES", |d| d.text_color(gpui::rgb(0x78c8d0))).child(v).into_any_element()),
+            Cell::Resists(r) => one("Resists", div().flex().num(MD).children(LIFE.iter().zip(r).enumerate().flat_map(|(i, ((name, ink), v))| {
                 let low = v < CAP;
                 [(i > 0).then(|| div().px(px(3.)).text_color(FAINT).child("/").into_any_element()),
                  Some(div().id(*name).text_color(gpui::rgb(*ink)).when(low, |d| d.border_b_2().border_color(WARN)).child(v.to_string()).tooltip(tip(if low { format!("{name} {v}%: under {CAP}%") } else { format!("{name} {v}%") })).into_any_element())]
@@ -196,14 +196,14 @@ impl BuildsWindow {
             let last = x.sets.len().saturating_sub(1);
             let sets = x.sets.into_iter().enumerate().map(|(i, (title, lit, hint, go))| {
                 let (rel, text) = (rel.clone(), SharedString::from(title));
-                div().placed(("set", i)).flex_none().max_w_full().truncate().px(px(9.)).py(px(2.)).label(SM).cursor_pointer().reach().when(i < last, |d| d.border_r_1().border_color(LINE_SOFT))
+                div().placed(("set", i)).flex_none().max_w_full().truncate().px(px(9.)).py(px(2.)).body(SM).cursor_pointer().reach().when(i < last, |d| d.border_r_1().border_color(LINE_SOFT))
                     .map(|d| if lit { d.bg(ACCENT).text_color(gpui::rgb(0x1a1208)) } else { d.text_color(DIM).hover(|s| s.text_color(FG).bg(LINE_SOFT)) }).children(word(|| text.clone())).child(text).tooltip(tip(hint))
                     .on_click(cx.listener(move |this, _, w, cx| match &go { Go::Pick(p) => this.feature.act(Do::SetPick(rel.clone(), p.clone())), Go::Tree(t) => this.open_tree(t, false, w, cx) }))
             }).collect::<Vec<_>>();
             let link = (can && n == 0).then(|| { let rel = rel.clone(); icon_button("link-sets", if linked { '\u{f0c1}' } else { '\u{f127}' }, if linked { "Gems and gear move together. Click to pick them apart" } else { "Gems and gear are picked apart. Click to move them together" })
                 .when(linked, |d| d.text_color(ACCENT)).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Unlink(rel.clone(), linked)))) });
             div().placed(("strip", n)).flex().flex_none().items_center().gap(px(6.)).pt(px(4.)).min_w_0()
-                .children((!x.label.is_empty()).then(|| div().flex_none().w(woke_ui::look::wide(38.)).label(SM).text_color(FAINT).child(x.label)))
+                .children((!x.label.is_empty()).then(|| div().flex_none().w(woke_ui::look::wide(42.)).label(MD).text_color(FAINT).child(x.label)))
                 .child(div().flex().flex_wrap().min_w_0().border_1().border_color(LINE_STRONG).rounded(px(2.)).overflow_hidden().bg(PANEL_2).children(mode).children(sets)).children(link).into_any_element()
         }).collect()
     }

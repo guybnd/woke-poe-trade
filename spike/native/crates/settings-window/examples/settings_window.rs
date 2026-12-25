@@ -1,6 +1,7 @@
 //! The Settings window off screen with made-up settings, in both games:
 //! `settings_window <out folder> [poe1|poe2] [pages]`. On Linux. It's worked as a player
-//! does, and a step that does nothing fails it. With `pages` every page is drawn too.
+//! does, and a step that does nothing fails it. With `pages` every page is drawn too, whole ones
+//! with `tall`, beside today's.
 //! With `drive` it's worked by lines, as `press.exe ... drive` hears them, for tools/test/fake/settings.mjs:
 //! the settings are written to the out folder as the app writes them.
 #[cfg(not(target_os = "linux"))]
@@ -32,12 +33,18 @@ struct Play { r: Run, app: Arc<Fake>, _all: Features }
 impl Play {
     fn new(out: PathBuf, poe2: bool) -> Play {
         let app = Fake::new(poe2);
+        // As tools/test/parts/league.mjs names them.
+        for (game, ids) in [("poe1", ["Standard", "Testleague", "Hardcore Testleague"]), ("poe2", ["Standard", "Forbidden Rites", "HC Forbidden Rites"])] {
+            app.answers.lock().unwrap().insert(format!("leagues-of {game}"), ids.map(|id| json!({ "id": id })).to_vec().into());
+        }
         let all = Features::new(app.clone(), Played::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, "Mirage"));
         let h = all.add(Options::new);
         all.settings(&|_| true);
+        let tall = std::env::args().any(|a| a == "tall");
         let mut entry = <SettingsWindow as woke_window::Body>::first(poe2);
         for (k, v) in json!({ "wmId": ID, "wmType": KIND, "wmWants": "show" }).as_object().unwrap() { entry[k] = v.clone() }
-        let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, (1280., 1000.), vec![entry], move |a| a.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)));
+        if tall { entry["wokeSizes"] = json!({ "main": { "w": 960, "h": 2800 } }) }
+        let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, (1280., if tall { 3000. } else { 1000. }), vec![entry], move |a| a.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)));
         r.open(0, None);
         r.settle();
         Play { r, app, _all: all }
@@ -68,6 +75,7 @@ pub fn main() {
                 p.go(json!({ "page": page.id }));
                 p.r.shot(&format!("page-{}", page.id));
             }
+            if std::env::args().any(|a| a == "tall") { std::mem::forget(p); continue }
         }
         // The cards of two help marks.
         for (page, mark) in [("general", "own.unit-hint"), ("loot-filter", "t33.safe-hint")] {
@@ -94,9 +102,6 @@ fn drive(p: &mut Play, out: &std::path::Path) {
     std::fs::create_dir_all(out.join("apt-data")).unwrap();
     // For the game picked by hand, which only shows then.
     p.app.app.lock().unwrap()["experimental"] = true.into();
-    for (game, ids) in [("poe1", ["Standard", "Testleague", "Hardcore Testleague"]), ("poe2", ["Standard", "Forbidden Rites", "HC Forbidden Rites"])] {
-        p.app.answers.lock().unwrap().insert(format!("leagues-of {game}"), ids.map(|id| json!({ "id": id })).to_vec().into());
-    }
     let (mut at, mut said, mut kept) = (gpui::point(gpui::px(5.), gpui::px(5.)), String::new(), [Value::Null, Value::Null]);
     let (mut times, mut last, mut clip) = (1, Instant::now(), String::new());
     println!("  app: ready");

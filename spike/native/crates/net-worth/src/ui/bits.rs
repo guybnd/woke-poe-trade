@@ -75,12 +75,6 @@ impl Ui {
     pub fn said(&self, chaos: f64) -> String { format!("{} {}", self.signed(chaos), self.money.unit()) }
     pub fn amount(&self, chaos: f64) -> String { format!("{} {}", self.money.text(chaos), self.money.unit()) }
 }
-/// Words are in the game's font, numbers in Inter, as in today's app: a number among words takes this,
-/// and keeps their size.
-pub trait Digits: Styled + Sized {
-    fn digits(self) -> Self { self.font_family(woke_ui::theme::NUM).font_features(gpui::FontFeatures(Arc::new(vec![("tnum".into(), 1)]))) }
-}
-impl<T: Styled> Digits for T {}
 /// Up in green, down in red; nothing to speak of: as the text is.
 pub fn tone(n: Option<f64>) -> Rgba { match n { Some(n) if n > 0. => UP, Some(n) if n < 0. => DOWN, _ => FG } }
 

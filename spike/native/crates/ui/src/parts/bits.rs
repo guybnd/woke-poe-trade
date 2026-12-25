@@ -24,7 +24,7 @@ fn key_label(key: &str) -> &str {
 }
 /// Key caps: "Alt + BracketLeft" as Alt [.
 pub fn keys(all: &str) -> Div {
-    div().flex().flex_none().items_center().gap(px(3.)).children(all.split('+').map(str::trim).filter(|k| !k.is_empty()).map(|k| div().px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).num(XS).line_height(px(14.)).text_color(FG).child(key_label(k).to_string())))
+    div().flex().flex_none().items_center().gap(px(3.)).children(all.split('+').map(str::trim).filter(|k| !k.is_empty()).map(|k| div().px(px(5.)).border_1().border_b_2().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).num(XS).line_height(px(14.)).text_color(FG).child(key_label(k).to_string())))
 }
 /// One of the game's coins, a little brighter under the mouse.
 pub(crate) fn coin_of(art: &'static str, size: f32) -> Div {
@@ -93,6 +93,18 @@ pub fn control(id: impl Into<ElementId>) -> Stateful<Div> {
 /// A line that says a list is empty (WEmpty).
 pub fn empty(text: impl Into<SharedString>) -> Div {
     div().flex().flex_1().items_center().justify_center().p(px(24.)).body(MD).text_color(DIM).text_center().child(div().max_w(px(420.)).child(text.into()))
+}
+
+/// Words with a dotted line under them: they can be clicked or say more (text-decoration: underline dotted).
+pub fn dotted(words: impl Into<SharedString>) -> Div {
+    div().relative().child(words.into()).child(canvas(|_, _, _| (), |b, _, w, _| {
+        let style = w.text_style();
+        let size = f32::from(style.font_size.to_pixels(w.rem_size()));
+        // Three under the letters' foot.
+        let y = px((f32::from(b.center().y) + size * 0.36 + 3.).min(f32::from(b.bottom())).floor());
+        let mut x = b.left().floor();
+        while x < b.right() { w.paint_quad(fill(Bounds::new(point(x, y), gpui::size(px(1.), px(1.))), style.color)); x += px(2.) }
+    }).absolute().top_0().left_0().size_full())
 }
 
 /// How wide a text is in one of the app's fonts.

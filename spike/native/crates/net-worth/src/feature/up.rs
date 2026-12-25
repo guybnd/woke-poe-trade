@@ -82,7 +82,7 @@ impl NetWorth {
         let glance = listed::Glance::of(&new);
         // Not read yet: it goes on top of what the file has.
         f.listed.update(cx, move |l| *l = if l.0.read_at > new.0.read_at && l.0.league == new.0.league { l.clone() } else { Shared(Arc::new(l.0.merge(&new.0.league, listed::Read { at: new.0.read_at, listings: new.0.listings.clone(), more: new.0.more }))) });
-        if let Some(b) = self.books.first_mut().filter(|b| !b.poe2) { b.small.up.update(cx, move |x| *x = Some(glance.clone())); }
+        if let Some(b) = self.books.first_mut() { b.small.up.update(cx, move |x| *x = Some(glance.clone())); }
         // PoE 2's come with a sync, and are summed with it.
         if !self.books.first().is_some_and(|b| b.poe2) { self.value(cx) }
     }

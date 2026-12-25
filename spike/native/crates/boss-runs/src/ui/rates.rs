@@ -62,7 +62,7 @@ impl BossRunsWindow {
         let added = self.now.prefs.extra.get(&self.boss).is_some_and(|l| l.iter().any(|x| x.name == d.name));
         row().placed(SharedString::from(format!("rate-{}", d.name))).hover(|s| s.bg(ACCENT_SOFT))
             .child(item::names(div().id("name"), named, &self.at.popups, Vec::new).flex_1().min_w_0().truncate().child(d.name.clone()))
-            .child(div().flex_none().w(wide(80.)).num(XS).text_color(DIM).child(words::rate_from(d.rate_from)))
+            .child(div().flex_none().w(wide(80.)).body(XS).text_color(DIM).child(words::rate_from(d.rate_from)))
             .child(chance)
             .child(div().flex().flex_none().w(wide(44.))
                 .when(d.rate_from == RateFrom::Typed, |x| x.child(icon_button("own-rate", '\u{f0e2}', "Remove my rate").on_click(cx.listener(move |this, _, _, _| this.edit(Edit::Rate { boss: this.boss.clone(), drop: back.clone(), chance: None })))))

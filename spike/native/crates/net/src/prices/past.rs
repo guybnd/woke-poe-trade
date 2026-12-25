@@ -17,11 +17,12 @@ pub struct Past {
     pub days: Vec<Day>,
     /// From the first of them to today, in %.
     pub change: Option<f64>,
+    /// How many days the change is over: fewer than asked for when the prices don't go back that far.
+    covers: usize,
 }
 
 impl Past {
-    /// How many days the change is over: fewer than asked for when the prices don't go back that far.
-    pub fn covers(&self) -> usize { self.days.first().map_or(0, |d| d.ago) }
+    pub fn covers(&self) -> usize { self.covers }
     pub fn line(&self) -> Vec<f64> { self.days.iter().map(|d| d.chaos).collect() }
     /// "7d", or "2d" when that is all there is.
     pub fn short(&self) -> String { format!("{}d", self.covers()) }
@@ -40,6 +41,11 @@ pub fn past(chaos: f64, graph: &[Option<f64>], span: usize, poe2: bool) -> Past 
     let last = tail.len().saturating_sub(1);
     let days: Vec<Day> = graph_chaos(chaos, tail).into_iter().enumerate().filter_map(|(i, c)| Some(Day { ago: last - i, chaos: c? })).collect();
     let told = poe2 || graph.iter().flatten().any(|v| *v != 0.);
+    // A line that starts above or below 0 is in % from a price older than any
+    // it shows (poe.ninja only): its last value is still the week's change.
+    if !poe2 && span >= WEEK && let Some(v) = tail.iter().flatten().next().filter(|_| !days.is_empty()) && *v != 0. {
+        return Past { days, change: tail[last], covers: WEEK };
+    }
     let since = days.first().filter(|d| told && d.ago > 0 && d.chaos > 0.);
     // A whole line says its own change: it's in % since its first price.
     let own = graph.last().copied().flatten().filter(|_| span >= WEEK);
@@ -47,7 +53,8 @@ pub fn past(chaos: f64, graph: &[Option<f64>], span: usize, poe2: bool) -> Past 
         let part = |i: usize| 1. + tail[i].unwrap_or(0.) / 100.;
         (part(last) / part(last - d.ago) - 1.) * 100.
     }));
-    Past { days, change }
+    let covers = days.first().map_or(0, |d| d.ago);
+    Past { days, change, covers }
 }
 
 #[cfg(test)]
@@ -64,6 +71,10 @@ mod tests {
         let gap = [Some(0.), None, None, Some(5.), None, None, Some(10.)];
         assert_eq!(past(110., &gap, 1, true).change, None);
         assert_eq!((past(110., &gap, 3, true).covers(), past(110., &gap, WEEK, true).covers()), (3, 6));
+        // poe.ninja's week starts at a price it doesn't show: still its week's change.
+        let one = [None, None, None, None, None, None, Some(18.)];
+        assert_eq!((past(118., &one, WEEK, false).change, past(118., &one, WEEK, false).covers()), (Some(18.), WEEK));
+        assert_eq!((past(118., &one, 3, false).change, past(118., &one, WEEK, true).change), (None, None));
         assert_eq!(past(1., &[], WEEK, true), Past::default());
         assert_eq!(past(1., &[Some(0.); 7], WEEK, true).change, Some(0.));
         assert_eq!(past(1., &[Some(0.); 7], WEEK, false).change, None);

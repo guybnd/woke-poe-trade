@@ -101,11 +101,11 @@ impl Rows {
 pub struct Line { pub i: usize, pub picked: bool, cols: Rc<[Col]>, table: Table, open: Option<On<usize>> }
 impl Line {
     /// The row, with one cell for each column.
-    pub fn cells(&self, cells: impl IntoIterator<Item = AnyElement>) -> Stateful<Div> { self.row().children(self.cols.iter().zip(cells).map(|(c, cell)| c.cell().h_full().child(cell))) }
+    pub fn cells(&self, cells: impl IntoIterator<Item = AnyElement>) -> Stateful<Div> { self.row().children(self.cols.iter().zip(cells).map(|(c, cell)| c.cell().h_full().when(c.right, |d| d.digits()).child(cell))) }
     /// The row without cells, for one that isn't cut in columns.
     pub fn row(&self) -> Stateful<Div> {
         let (i, table, open) = (self.i, self.table.clone(), self.open.clone());
-        div().placed(("row", i)).relative().flex().items_center().size_full().gap(px(8.)).px(px(12.)).border_b_1().border_color(ROW_FADE).num(MD).text_color(FG)
+        div().placed(("row", i)).relative().flex().items_center().size_full().gap(px(8.)).px(px(12.)).border_b_1().border_color(ROW_FADE).body(MD).text_color(FG)
             .hover(|s| s.bg(ACCENT_SOFT)).when(self.picked, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             // The arrows go on from here.
             .on_mouse_down(MouseButton::Left, move |_, w, _| if table.picked.replace(Some(i)) != Some(i) { w.refresh() })
@@ -215,8 +215,8 @@ pub fn stepped<T: Copy + PartialEq>(now: T, all: &[T], by: isize) -> Option<T> {
 /// The line that says which keys work.
 pub fn key_line(time: bool) -> Div {
     let key = |k: &str| super::bits::keys(k);
-    div().flex().flex_shrink(1.).min_w_0().overflow_hidden().items_center().gap(px(4.)).px(px(12.)).py(px(2.)).num(XS).text_color(FAINT).whitespace_nowrap()
-        .child(key("/")).child("search ·").child(key("Up + Down")).child("move").when(time, |d| d.child("·").child(key("Shift + Left + Right")).child("time window"))
+    div().flex().flex_shrink(1.).min_w_0().overflow_hidden().items_center().gap(px(4.)).px(px(12.)).py(px(2.)).body(XS).text_color(FAINT).whitespace_nowrap()
+        .child(key("/")).child("search ·").child(key("Up + Down")).child("move").when(time, |d| d.child("·").child(key("Shift")).child("+").child(key("Left + Right")).child("time window"))
 }
 
 #[cfg(test)]

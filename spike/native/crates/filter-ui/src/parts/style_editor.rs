@@ -136,7 +136,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
         let none = patch.clone();
         div().flex().items_center().gap(px(4.))
             .child(div().placed(name).relative().size(px(22.)).border_1().border_color(LINE_STRONG).bg(now.as_ref().map_or(c(0), css)).cursor_pointer().child(spot.mark()).tooltip(tip(words)).on_click(opens))
-            .child(div().num(XS).text_color(DIM).child(short))
+            .child(div().body(XS).text_color(DIM).child(short))
             .when(i == 1 && now.is_some(), |d| d.child(icon_button("no-border", '\u{f00d}', "No border").on_click(move |_, w, cx| none(Patch { border: Some(None), ..Patch::default() }, w, cx))))
     });
     let name = |t: &'static str| div().w(px(56.)).flex_none().text_color(DIM).child(t);
@@ -145,13 +145,13 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
     let fold = |n: u8, title: &'static str, now: AnyElement, is_on: bool, flip: On<bool>| {
         let mem = mem.clone();
         div().flex().items_center().gap(px(6.)).pr(px(6.)).bg(PANEL_2).rounded(px(2.))
-            .child(div().placed(title).folds(open == Some(n)).flex().flex_1().min_w_0().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).border_1().border_color(NONE).rounded(px(2.)).num(SM).text_color(DIM).cursor_pointer().hover(|s| s.border_color(LINE)).reach()
+            .child(div().placed(title).folds(open == Some(n)).flex().flex_1().min_w_0().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).border_1().border_color(NONE).rounded(px(2.)).body(SM).text_color(DIM).cursor_pointer().hover(|s| s.border_color(LINE)).reach()
                 .child(icon(if open == Some(n) { '\u{f078}' } else { '\u{f054}' }, px(9.))).child(div().flex_none().child(title)).child(div().flex().flex_auto().min_w_0().justify_end().child(now))
                 .on_click(move |_, _, cx| mem.update(cx, |m, cx| { m.open = if m.open == Some(n) { None } else { Some(n) }; cx.notify() })))
             .child(slide(SharedString::from(format!("{title}-on")), is_on).tooltip(tip(format!("Turn {} {}", title.to_lowercase(), if is_on { "off" } else { "on" }))).on_click(move |_, w, cx| flip(!is_on, w, cx)))
     };
-    let body = || div().px(px(6.)).pt(px(2.)).pb(px(6.)).num(SM).flex().flex_col().gap(px(4.));
-    let words = |t: String| div().min_w_0().truncate().num(XS).child(t).into_any_element();
+    let body = || div().px(px(6.)).pt(px(2.)).pb(px(6.)).body(SM).flex().flex_col().gap(px(4.));
+    let words = |t: String| div().min_w_0().truncate().body(XS).child(t).into_any_element();
 
     let sounds = (!s.no_sound).then(|| {
         let (put, was) = (put_sound.clone(), was.sound.clone().flatten());
@@ -183,17 +183,17 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
     let beams = {
         let (put, was) = (put_beam.clone(), was.effect.clone().flatten());
         let flip = on(move |yes: bool, w: &mut Window, cx: &mut App| put(yes.then(|| was.clone().unwrap_or(Effect { color: "White".into(), temp: false })), w, cx));
-        let line = div().flex().items_center().gap(px(6.)).num(XS).children(beam.as_ref().map(|b| bar(game_colour(&b.color)))).child(beam.as_ref().map_or("None".into(), |b| format!("{}{}", b.color, if b.temp { ", on drop" } else { "" })));
+        let line = div().flex().items_center().gap(px(6.)).body(XS).children(beam.as_ref().map(|b| bar(game_colour(&b.color)))).child(beam.as_ref().map_or("None".into(), |b| format!("{}{}", b.color, if b.temp { ", on drop" } else { "" })));
         let head = fold(1, "Beam", line.into_any_element(), beam.is_some(), flip);
         let mut more = None;
         if open == Some(1) {
             let temp = beam.as_ref().is_some_and(|b| b.temp);
             let none = put_beam.clone();
             let step = s.edits == Edits::Step;
-            more = Some(body().child(div().flex().flex_wrap().items_center().gap(px(4.)).when(step, |d| d.child(div().num(XS).text_color(FAINT).child("Colour: each section's own.")))
+            more = Some(body().child(div().flex().flex_wrap().items_center().gap(px(4.)).when(step, |d| d.child(div().body(XS).text_color(FAINT).child("Colour: each section's own.")))
                 .when(!step, |d| d.child(dot("no-beam", beam.is_none(), "No beam").text_color(FAINT).child(icon('\u{f05e}', XS)).on_click(move |_, w, cx| none(None, w, cx)))
                 .children(COLOURS.iter().map(|(n, ink)| { let put = put_beam.clone(); dot(*n, beam.as_ref().is_some_and(|b| *b.color == **n), *n).child(bar(*ink)).on_click(move |_, w, cx| put(Some(Effect { color: (*n).into(), temp }), w, cx)) })))
-                .children(beam.clone().map(|b| { let put = put_beam.clone(); super::bits::toggle("on-drop", b.temp, "Only on drop", on(move |t, w, cx| put(Some(Effect { temp: t, ..b.clone() }), w, cx))).num(XS).ml(px(6.)).tooltip(tip("A temporary beam shows for a few seconds when the item drops")) }))));
+                .children(beam.clone().map(|b| { let put = put_beam.clone(); super::bits::toggle("on-drop", b.temp, "Only on drop", on(move |t, w, cx| put(Some(Effect { temp: t, ..b.clone() }), w, cx))).body(XS).ml(px(6.)).tooltip(tip("A temporary beam shows for a few seconds when the item drops")) }))));
         }
         (head, more)
     };
@@ -203,7 +203,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
         let base = plain.clone();
         let flip = on(move |yes: bool, w: &mut Window, cx: &mut App| put(yes.then(|| was.clone().unwrap_or(base.clone())), w, cx));
         let size_name = |n: f64| ["Large", "Medium", "Small"].get(n as usize).copied().unwrap_or_default();
-        let line = div().flex().min_w_0().items_center().gap(px(6.)).num(XS).children(mark.as_ref().map(|m| div().text_color(game_colour(&m.color)).child(glyph(&m.shape)))).child(div().min_w_0().truncate().child(mark.as_ref().map_or("None".into(), |m| if s.edits == Edits::Section { m.color.to_lowercase() } else { format!("{} {}", size_name(m.size), m.color.to_lowercase()) })));
+        let line = div().flex().min_w_0().items_center().gap(px(6.)).body(XS).children(mark.as_ref().map(|m| div().text_color(game_colour(&m.color)).child(glyph(&m.shape)))).child(div().min_w_0().truncate().child(mark.as_ref().map_or("None".into(), |m| if s.edits == Edits::Section { m.color.to_lowercase() } else { format!("{} {}", size_name(m.size), m.color.to_lowercase()) })));
         let head = fold(2, "Map icon", line.into_any_element(), mark.is_some(), flip);
         let mut more = None;
         if open == Some(2) {
@@ -213,7 +213,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
             let mut b = body().child(div().flex().items_center().gap(px(4.))
                 .child(dot("no-icon", mark.is_none(), "No minimap icon").text_color(FAINT).child(icon('\u{f05e}', XS)).on_click(to(None)))
                 .children([15., 11., 8.].into_iter().enumerate().filter(|_| s.edits != Edits::Section).map(|(i, big)| dot(size_name(i as f64), mark.as_ref().is_some_and(|m| m.size == i as f64), format!("{} icon", size_name(i as f64))).text_size(px(big)).text_color(ink).child(glyph(&cur.shape)).on_click(to(Some(Icon { size: i as f64, ..cur.clone() }))))));
-            if s.edits == Edits::Step { b = b.child(div().num(XS).text_color(FAINT).child("Shape and colour: each section's own.")) } else if mark.is_some() {
+            if s.edits == Edits::Step { b = b.child(div().body(XS).text_color(FAINT).child("Shape and colour: each section's own.")) } else if mark.is_some() {
                 b = b.child(div().flex().flex_wrap().gap(px(4.)).children(COLOURS.iter().map(|(n, ink)| dot(*n, *cur.color == **n, *n).child(div().size(px(10.)).rounded_full().bg(*ink)).on_click(to(Some(Icon { color: (*n).into(), ..cur.clone() }))))))
                     .child(div().flex().flex_wrap().gap(px(4.)).children(SHAPES.iter().map(|(n, g)| dot(*n, *cur.shape == **n, *n).text_size(px(13.)).text_color(ink).child(*g).on_click(to(Some(Icon { shape: (*n).into(), ..cur.clone() }))))));
             }
@@ -223,7 +223,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
     };
     let hidden = s.visibility == Visibility::Hide;
     let head: AnyElement = match s.reach {
-        Some(r) => div().flex().items_center().gap(px(8.)).child(label(s.text.clone(), &shown, 0.75, false)).child(div().flex_1()).child(div().num(XS).text_color(FAINT).child(r.says))
+        Some(r) => div().flex().items_center().gap(px(8.)).child(label(s.text.clone(), &shown, 0.75, false)).child(div().flex_1()).child(div().body(XS).text_color(FAINT).child(r.says))
             .child(icon_button("reset", '\u{f0e2}', format!("Back to {}", r.back_to)).when(!r.custom, |d| d.opacity(0.35).cursor_default()).when(r.custom, |d| d.on_click(move |_, w, cx| (r.reset)((), w, cx)))).into_any_element(),
         None if !compact => div().flex().flex_col().gap(px(10.))
             .child(div().flex().items_center().justify_center().gap(px(6.)).min_h(px(56.)).p(px(10.)).bg(c(0x2b2a26)).rounded(px(2.)).child(label(s.text.clone(), &shown, 1.3, hidden)).when(!hidden, |d| d.child(super::label::extras(&shown, filter))))
@@ -237,7 +237,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
         div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).children(heads.into_iter().map(|h| h.flex_auto().min_w(px(126.))))).children(more.into_iter().flatten())
     } else { div().flex().flex_col().gap(px(10.)).children(folds.into_iter().map(|(h, more)| div().flex().flex_col().gap(px(4.)).child(h).children(more))) };
     div().flex().flex_col().gap(px(if compact { 6. } else { 10. })).child(head)
-        .child(div().flex().flex_col().gap(px(8.)).num(SM)
+        .child(div().flex().flex_col().gap(px(8.)).body(SM)
             .child(div().flex().items_center().gap(px(10.)).child(name("Size")).child(div().flex().flex_1().child(track)).child(div().w(px(18.)).child(woke_loot::js::num(size).to_string())))
             .when(s.edits != Edits::Step, |d| d.child(div().flex().items_center().gap(px(10.)).child(name("Colours")).child(div().flex().flex_wrap().items_center().gap_x(px(10.)).gap_y(px(4.)).children(swatches)))))
         .child(folds).into_any_element()
@@ -261,12 +261,12 @@ fn sound_list(now: &Option<Sound>, list: &Sounds, put: &On<Option<Sound>>) -> An
     let volume = now.as_ref().map_or(300., |s| s.volume);
     let one = |id: &str, words: String, to: Option<Sound>| {
         let (put, lit) = (put.clone(), now.as_ref().map(|s| &s.id) == to.as_ref().map(|s| &s.id));
-        div().placed(SharedString::from(id.to_string())).flex().items_center().h(woke_ui::look::tall(20.)).px(px(5.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
+        div().placed(SharedString::from(id.to_string())).flex().items_center().h(woke_ui::look::tall(20.)).px(px(5.)).border_1().rounded(px(2.)).body(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
             .border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { FG }).child(words).on_click(move |_, w, cx| put(to.clone(), w, cx))
     };
     div().placed("sounds").flex().flex_wrap().gap(px(3.)).max_h(px(170.)).overflow_y_scroll().child(one("none", "None".into(), None))
         .children(sounds_in(list).into_iter().flat_map(|(head, all)| {
-            std::iter::once(div().w_full().num(XS).text_color(DIM).child(head).into_any_element()).chain(all.into_iter().map(|(id, words)| one(&id, words, Some(Sound { id: id.as_str().into(), volume })).into_any_element())).collect::<Vec<_>>()
+            std::iter::once(div().w_full().body(XS).text_color(DIM).child(head).into_any_element()).chain(all.into_iter().map(|(id, words)| one(&id, words, Some(Sound { id: id.as_str().into(), volume })).into_any_element())).collect::<Vec<_>>()
         })).into_any_element()
 }
 fn sound_menu(pop: &Entity<Popups>, now: &Option<Sound>, list: &Sounds, put: On<Option<Sound>>) -> AnyElement {

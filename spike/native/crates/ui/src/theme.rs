@@ -103,9 +103,14 @@ pub trait Type: Styled + Sized {
     fn label(self, size: Pixels) -> Self {
         self.font_family(LABEL).font_weight(FontWeight::NORMAL).text_size(size)
     }
-    /// Inter with even-width digits: numbers, tables, anything under 13px.
+    /// Inter with even-width digits: numbers, prices, key caps and fields. Words are in `body` at any size, in a table too;
+    /// only the price check is in Inter all over (game-look.css).
     fn num(self, size: Pixels) -> Self {
-        self.font_family(NUM).font_features(TABULAR.clone()).text_size(size)
+        self.digits().text_size(size)
+    }
+    /// The same at the size of the text round it, for a number among words.
+    fn digits(self) -> Self {
+        self.font_family(NUM).font_features(TABULAR.clone())
     }
     /// Numbers in an item's tooltip and big prices on a card: the game's own font, as its tooltips have them.
     /// What stands in columns or is typed in stays in `num`, whose digits line up.

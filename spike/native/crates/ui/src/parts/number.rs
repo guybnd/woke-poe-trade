@@ -1,9 +1,12 @@
 //! A number you click to type over (ClickNum.vue).
 use crate::places::Placed as _;
 use super::{On, on};
+use super::bits::dotted;
+use super::look::GOLD_HI;
 use gpui::{AnyElement, App, Focusable, Entity, KeyDownEvent, ScrollEvent, SharedString, Subscription, Window, div, prelude::*, px};
 use std::time::Duration;
 use crate::text_input::{Field, FieldEvent, show_number};
+use crate::theme::Type as _;
 
 #[derive(Default)]
 struct Typing { field: Option<Entity<Field>>, /** What was last handed over. */ given: Option<f64>, /** The wheel's last turn. */ turn: usize, notch: f64, _heard: Option<Subscription> }
@@ -20,20 +23,33 @@ fn notch(now: f64, up: f64, signed: bool) -> f64 {
 
 /// Shows `v`; a click turns it into a box, Enter or leaving it hands over the number.
 pub fn number(id: impl Into<SharedString>, v: f64, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement { shown(id, show_number(v), v, set, window, cx) }
+/// The same with a dotted line under it, which says it can be typed over (ClickNum.vue).
+pub fn lined(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement {
+    typed(id, text, v, 48., Kind::Lined, on(move |n: Option<f64>, w, cx| if let Some(n) = n { set(n, w, cx) }), window, cx)
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Kind { Plain, Lined, Points }
+/// What stands before the number, the number, and its unit: only the number has the line.
+fn parts(text: &str) -> (&str, &str, &str) {
+    let from = usize::from(text.starts_with('+'));
+    let to = text[from..].find(|c: char| !c.is_ascii_digit() && !".,-".contains(c)).map_or(text.len(), |i| from + i);
+    if to == from { ("", text, "") } else { (&text[..from], &text[from..to], &text[to..]) }
+}
 /// The same with words of its own ("1.2k").
 pub fn shown(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement {
-    typed(id, text, v, 48., false, on(move |n: Option<f64>, w, cx| if let Some(n) = n { set(n, w, cx) }), window, cx)
+    typed(id, text, v, 48., Kind::Plain, on(move |n: Option<f64>, w, cx| if let Some(n) = n { set(n, w, cx) }), window, cx)
 }
 /// Points: a sign in front, the wheel steps them, and an emptied box sends None.
 pub fn points(id: impl Into<SharedString>, v: f64, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
     let v = v.round() + 0.;
-    typed(id, if v > 0. { format!("+{v}") } else { format!("{v}") }, v, 30., true, set, window, cx)
+    typed(id, if v > 0. { format!("+{v}") } else { format!("{v}") }, v, 30., Kind::Points, set, window, cx)
 }
 /// Points for several things at once: "mixed" where they differ.
 pub fn points_for(id: impl Into<SharedString>, v: Option<f64>, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
-    match v { Some(v) => points(id, v, set, window, cx), None => typed(id, "mixed", f64::NAN, 30., true, set, window, cx) }
+    match v { Some(v) => points(id, v, set, window, cx), None => typed(id, "mixed", f64::NAN, 30., Kind::Points, set, window, cx) }
 }
-fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, width: f32, signed: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, width: f32, kind: Kind, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    let signed = kind == Kind::Points;
     let id = id.into();
     let state = window.use_keyed_state(SharedString::from(format!("{id}-typing")), cx, |_, _| Typing::default());
     if let Some(f) = state.read(cx).field.clone() {
@@ -68,7 +84,13 @@ fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, wid
                 }).detach();
             }).into_any_element();
     }
-    div().placed(id).cursor_text().hover(|s| s.underline()).child(text.into()).on_click(move |_, window, cx| {
+    let text: SharedString = text.into();
+    let shown = div().placed(id).digits().cursor_text();
+    let shown = if kind == Kind::Plain { shown.hover(|s| s.underline()).child(text) } else {
+        let (sign, n, unit) = parts(&text);
+        shown.flex().flex_none().hover(|s| s.text_color(GOLD_HI)).when(!sign.is_empty(), |d| d.child(sign.to_string())).child(dotted(n.to_string())).when(!unit.is_empty(), |d| d.child(unit.trim_start().to_string()).when(unit.starts_with(' '), |d| d.gap(px(3.))))
+    };
+    shown.on_click(move |_, window, cx| {
         let set = set.clone();
         state.update(cx, |s, cx| {
             let field = cx.new(|cx| { let mut f = Field::number("", window, cx).stepped(); f.set_value((!v.is_nan()).then_some(v), cx); f.select_all_text(cx); f });
@@ -94,7 +116,12 @@ fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, wid
 
 #[cfg(test)]
 mod tests {
-    use super::notch;
+    use super::{notch, parts};
+    #[test]
+    fn the_line_is_under_the_number_alone() {
+        assert_eq!((parts("+60"), parts("-12"), parts("0.29ex")), (("+", "60", ""), ("", "-12", ""), ("", "0.29", "ex")));
+        assert_eq!((parts("mixed"), parts("1.2k"), parts("3")), (("", "mixed", ""), ("", "1.2", "k"), ("", "3", "")));
+    }
     #[test]
     fn a_notch_of_the_wheel() {
         assert_eq!((notch(3., 1., false), notch(3.2, -1., false)), (4., 2.2));

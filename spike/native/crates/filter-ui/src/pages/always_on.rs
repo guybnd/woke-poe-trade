@@ -19,7 +19,7 @@ use woke_loot::Str;
 use woke_loot::cats::{Kind, Mode};
 use woke_loot::currency::{Currency, STEP_NAMES};
 use woke_ui::text_input::{Field, FieldEvent};
-use woke_ui::widgets::{chip, item_picture, tip};
+use woke_ui::widgets::{chip, picture_or_sign, tip};
 
 const STEPS: [Choice<u8>; 6] = {
     const fn s(value: u8, sign: char) -> Choice<u8> { Choice { value, label: STEP_NAMES[value as usize], says: "", ink: STEP_CSS[value as usize], sign } }
@@ -90,12 +90,12 @@ impl Always {
     }
     fn picture(&self, art: &str, cx: &App) -> AnyElement {
         let file = if art == "Gold" { Some("/images/gold.png".into()) } else { self.p.filter.read(cx).icon(art) };
-        div().flex_none().size(px(18.)).flex().items_center().justify_center().map(|d| match file { Some(i) => d.child(item_picture(&i, 18.)), None => d.child(icon('\u{f0c8}', XS).text_color(FAINT)) }).into_any_element()
+        div().flex_none().size(px(18.)).flex().items_center().justify_center().child(picture_or_sign(file.as_deref(), 18., '\u{f0c8}')).into_any_element()
     }
     fn tab(&self, hidden: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (n, mine, lit) = (self.lists.count(hidden), self.lists.mine(hidden), self.hidden == hidden);
         let says = format!("{}: {n}{}", if hidden { "Hidden by hand" } else { "Always shown" }, if mine > 0 { format!(", {mine} you set") } else { String::new() });
-        div().placed(if hidden { "hidden" } else { "shown" }).flex().items_center().gap(px(5.)).px(px(9.)).py(px(2.)).border_1().rounded(px(2.)).bg(PANEL_2).num(XS).cursor_pointer()
+        div().placed(if hidden { "hidden" } else { "shown" }).flex().items_center().gap(px(5.)).px(px(9.)).py(px(2.)).border_1().rounded(px(2.)).bg(PANEL_2).body(XS).cursor_pointer()
             .border_color(if lit { ACCENT } else { LINE }).text_color(if lit { FG } else { DIM })
             .child(icon(if hidden { '\u{f070}' } else { '\u{f06e}' }, XS)).child(n.to_string()).when(mine > 0, |d| d.child(div().text_color(ACCENT).child(format!("· {mine} yours"))))
             .tooltip(tip(says)).on_click(cx.listener(move |this, _, _, cx| { this.hidden = hidden; cx.notify() }))
@@ -121,17 +121,17 @@ impl Always {
                 .on_click(cx.listener(move |this, _, w, cx| this.unfold(&a, w, cx))))))
             .child(div().placed("why").w(px(12.)).flex_none().flex().justify_center().text_color(if l.mine() { ACCENT } else { FAINT }).child(icon(sign, XS)).tooltip(tip(format!("{word}: {}", l.why))))
             .child(self.picture(&l.art, cx))
-            .child(div().placed("name").min_w_0().truncate().num(SM).text_color(NAME).child(l.name.to_string())
+            .child(div().placed("name").min_w_0().truncate().body(SM).text_color(NAME).child(l.name.to_string())
                 .map(|d| if l.item { d.tooltip(name_tip(&self.p.filter, l.name.to_string(), frame, None)) } else { d.tooltip(tip(if l.open { format!("{}. Click to open", l.why) } else { l.why.clone() })) })
                 .when(l.open, |d| d.cursor_pointer().hover(|s| s.underline()).on_click(cx.listener(move |this, _, _, cx| this.go(&b, cx)))))
-            .child(div().flex_1()).children(l.count.map(|n| div().placed("count").num(XS).text_color(FAINT).child(n.to_string()).tooltip(tip(l.why.clone())))).children(least).child(state)
+            .child(div().flex_1()).children(l.count.map(|n| div().placed("count").body(XS).text_color(FAINT).child(n.to_string()).tooltip(tip(l.why.clone())))).children(least).child(state)
             .when(l.mine(), |d| d.child(icon_button("reset", '\u{f0e2}', format!("Reset: back to what Strictness and prices say for {}", l.name)).opacity(0.45).group_hover(id, |s| s.opacity(1.)).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |c| always::reset(c, &d_))))))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| this.menu(&e_, e, cx)));
         let body = self.open.as_ref().filter(|_| open).map(|o| div().border_b_1().border_color(LINE).bg(PANEL_2).child(o.1.clone()));
         div().flex().flex_col().child(line).children(body).into_any_element()
     }
 }
-fn step_chip(s: u8) -> gpui::Stateful<gpui::Div> { div().placed("step").num(XS).px(px(6.)).rounded(px(2.)).bg(STEP_CSS[s as usize]).text_color(if s >= 3 { c_(0x140f08) } else { c_(0xefe4cc) }).child(STEP_NAMES[s as usize]) }
+fn step_chip(s: u8) -> gpui::Stateful<gpui::Div> { div().placed("step").body(XS).px(px(6.)).rounded(px(2.)).bg(STEP_CSS[s as usize]).text_color(if s >= 3 { c_(0x140f08) } else { c_(0xefe4cc) }).child(STEP_NAMES[s as usize]) }
 fn c_(hex: u32) -> gpui::Rgba { c(hex) }
 impl Render for Always {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -145,7 +145,7 @@ impl Render for Always {
         let groups: Vec<AnyElement> = pages.iter().map(|(kind, art, rows)| {
             let n = rows.len();
             div().flex().flex_none().flex_col().border_1().border_color(LINE).rounded(px(2.)).bg(PANEL)
-                .child(div().flex().items_center().gap(px(6.)).px(px(9.)).py(px(3.)).border_b_1().border_color(LINE).num(XS).text_color(ACCENT).when(*kind != Kind::Special, |d| d.child(self.picture(art, cx)))
+                .child(div().flex().items_center().gap(px(6.)).px(px(9.)).py(px(3.)).border_b_1().border_color(LINE).body(XS).text_color(ACCENT).when(*kind != Kind::Special, |d| d.child(self.picture(art, cx)))
                     .child(always::page_label(*kind).to_uppercase()).child(div().flex_1()).child(div().text_color(FAINT).child(n.to_string())))
                 .children(rows.iter().enumerate().map(|(i, l)| self.row(l, i + 1 == n, cx)).collect::<Vec<_>>()).into_any_element()
         }).collect();
@@ -154,7 +154,7 @@ impl Render for Always {
             let n = steps.len();
             div().placed("steps").group("steps").flex().flex_none().items_center().gap(px(7.)).px(px(9.)).py(px(2.)).min_h(px(24.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL)
                 .tooltip(tip(steps.iter().map(|r| format!("{}: {}", r.name, r.why)).collect::<Vec<_>>().join("\n")))
-                .child(div().w(px(12.)).flex().justify_center().text_color(ACCENT).child(icon('\u{f1de}', XS))).child(div().num(SM).text_color(NAME).child(format!("Custom steps on {n}"))).child(div().flex_1())
+                .child(div().w(px(12.)).flex().justify_center().text_color(ACCENT).child(icon('\u{f1de}', XS))).child(div().body(SM).text_color(NAME).child(format!("Custom steps on {n}"))).child(div().flex_1())
                 .child(icon_button("reset-steps", '\u{f0e2}', format!("Reset all {n} back to All loot's steps: {}", steps.iter().map(|r| r.name.to_string()).collect::<Vec<_>>().join(", "))).opacity(0.45).group_hover("steps", |s| s.opacity(1.))
                     .on_click(cx.listener(|this, _, _, cx| { let all = this.lists.clone(); this.edit(cx, |c| for l in &all.steps { always::reset(c, l) }) })))
         });

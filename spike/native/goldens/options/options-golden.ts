@@ -182,7 +182,7 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
     icons: APP_ICONS.map(i => ({ id: i.id, name: i.label })),
     looks: WOKE_LOOKS,
     colours: APP_COLOR_PRESETS.map(p => ({ name: p.label, ...p.colors })),
-    runes: game === 'poe2' ? RUNES.map(r => ({ id: r.id, name: r.name, effect: r.effect, weight: r.weight, icon: !!r.icon })) : [],
+    runes: game === 'poe2' ? RUNES.map(r => ({ id: r.id, name: r.name, effect: r.effect, weight: r.weight, icon: !!r.icon, tier: r.tier })) : [],
     flips: game === 'poe1' ? flips() : [],
     // Steps of the campaign's route, by "leagueStart library bandit".
     steps: await steps(game),

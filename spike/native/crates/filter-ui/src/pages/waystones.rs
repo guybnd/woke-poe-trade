@@ -47,12 +47,12 @@ pub fn map_from(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
     let now = now as i64;
     div().flex().flex_col().flex_none().gap(px(6.))
         .child(div().flex().flex_wrap().items_center().gap(px(10.)).px(px(10.)).py(px(6.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
-            .child(div().num(SM).text_color(NAME).child(if poe2 { "Show waystones from" } else { "Show normal maps from" })).child(info("map-info", if poe2 { WAYSTONES } else { MAPS }))
-            .child(div().flex().w(px(352.)).child(track)).child(div().num(SM).semibold().text_color(ACCENT).min_w(px(58.)).child(tier_words(now, poe2))))
+            .child(div().body(SM).text_color(NAME).child(if poe2 { "Show waystones from" } else { "Show normal maps from" })).child(info("map-info", if poe2 { WAYSTONES } else { MAPS }))
+            .child(div().flex().w(px(352.)).child(track)).child(div().body(SM).semibold().text_color(ACCENT).min_w(px(58.)).child(tier_words(now, poe2))))
         .child(div().flex().flex_wrap().gap(px(3.)).children((1..=16).map(|t| {
-            div().w(px(26.)).flex().justify_center().py(px(2.)).border_1().border_color(c(0xc8c8c8)).bg(c(0x141414)).text_color(c(0xebebeb)).num(XS).when(t < now, |d| d.opacity(0.35).line_through()).child(t.to_string())
+            div().w(px(26.)).flex().justify_center().py(px(2.)).border_1().border_color(c(0xc8c8c8)).bg(c(0x141414)).text_color(c(0xebebeb)).body(XS).when(t < now, |d| d.opacity(0.35).line_through()).child(t.to_string())
         })))
-        .child(div().num(SM).text_color(DIM).child(note(is_on, now, poe2))).into_any_element()
+        .child(div().body(SM).text_color(DIM).child(note(is_on, now, poe2))).into_any_element()
 }
 
 #[cfg(test)]

@@ -5,7 +5,7 @@ use super::NetWorthWindow;
 use super::bits::*;
 use super::parts::{cue, foot, progress, read_age};
 use crate::feature::{Do, State};
-use crate::poe2::{Choice, StashTab, prices_all};
+use crate::poe2::{Choice, StashTab, is_dump, prices_all};
 use crate::words::many;
 use gpui::{AnyElement, App, Context, Rgba, SharedString, Window, div, prelude::*, px};
 use std::collections::HashMap;
@@ -37,7 +37,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, _: &mut Window, _: &mut Context<Net
     let worth: HashMap<&str, f64> = ui.s.two.iter().flat_map(|r| &r.tabs).chain(ui.s.left.iter().flat_map(|l| l.iter())).map(|t| (t.name.as_str(), t.chaos)).collect();
     let of = |t: &StashTab| worth.get(t.name.as_str()).copied().unwrap_or(0.);
     let mut tabs: Vec<&StashTab> = sync.tabs.iter().collect();
-    tabs.sort_by(|a, b| b.new.cmp(&a.new).then(prices_all(&a.name).cmp(&prices_all(&b.name))).then(of(b).total_cmp(&of(a))).then_with(|| locale_cmp(&a.name, &b.name)));
+    tabs.sort_by(|a, b| b.new.cmp(&a.new).then(is_dump(&a.name).cmp(&is_dump(&b.name))).then(of(b).total_cmp(&of(a))).then_with(|| locale_cmp(&a.name, &b.name)));
     let pick = &v.two.tabs;
     let ticked: Vec<&&StashTab> = tabs.iter().filter(|t| pick.on(t)).collect();
     let (count, sum) = (ticked.len(), ticked.iter().map(|t| of(t)).sum::<f64>());
@@ -49,7 +49,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, _: &mut Window, _: &mut Context<Net
         chip_button(id, lit).child(text).tooltip(tip(says)).on_click(ui.click(move |v, _, _| v.two.tabs.ticks = names.iter().map(|n| (n.clone(), to(n))).collect())).into_any_element()
     };
     let mut chips = vec![set("tabs-all", "All", "Tick every tab", |_| true)];
-    if tabs.iter().any(|t| prices_all(&t.name)) { chips.push(set("tabs-plain", "Without dump tabs", "Every tab but those whose name puts one price on all in them", |n| !prices_all(n))) }
+    if tabs.iter().any(|t| is_dump(&t.name)) { chips.push(set("tabs-plain", "Without dump tabs", "Every tab but those called dump and those whose name puts one price on all in them", |n| !is_dump(n))) }
     chips.push(set("tabs-none", "None", "Untick every tab", |_| false));
 
     let list = div().id("tab-list").flex().flex_col().flex_1().min_h(px(120.)).max_h(px(400.)).overflow_y_scroll().border_1().border_color(LINE).rounded(px(2.)).children(tabs.iter().map(|t| line(ui, t, pick.on(t), worth.get(t.name.as_str()).copied())));
@@ -65,7 +65,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, _: &mut Window, _: &mut Context<Net
     let mut all = vec![];
     if st.running { all.push(progress(st.words(), st.progress.map(|p| (p.done, p.total)), st.resumes(ui.now), true).into_any_element()) }
     all.push(div().flex().flex_col().flex_auto().min_h_0().gap(px(8.)).px(px(PAD)).py(px(8.))
-        .child(div().flex().flex_col().gap(px(3.)).child(caps("Tabs to count")).child(div().body(SM).text_color(DIM).child(if must { "Nothing is counted before you pick. A tab whose name sets a price starts unticked: most are dump tabs." } else { "Tabs left out don't count in your total, in Listed or as stale." })))
+        .child(div().flex().flex_col().gap(px(3.)).child(caps("Tabs to count")).child(div().body(SM).text_color(DIM).child(if must { "Nothing is counted before you pick. Dump tabs start unticked: those called dump, and those whose name sets a price." } else { "Tabs left out don't count in your total, in Listed or as stale." })))
         .child(div().flex().flex_wrap().gap(px(4.)).children(chips)).child(list)
         .child(div().flex().items_center().justify_between().gap(px(8.)).child(div().placed("tabs-sum").flex().items_center().body(SM).text_color(DIM).child(format!("{count} of {}", many(tabs.len(), "tab", "tabs"))).when(!worth.is_empty(), |d| d.child("\u{a0}·\u{a0}").child(ui.sum(sum, 13.))))
             .child(div().flex().gap(px(6.)).children(cancel).child(main))).into_any_element());

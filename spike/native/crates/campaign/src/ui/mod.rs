@@ -70,6 +70,6 @@ fn nothing(sign: char, words: impl Into<SharedString>) -> Div {
 /// One line over what it's about: what is wrong, or to know.
 fn banner(ink: Rgba, words: impl Into<SharedString>) -> Div {
     let see = |a: f32| Rgba { a, ..ink };
-    div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(6.)).num(SM).bg(see(0.1)).border_b_1().border_color(see(0.3))
+    div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(6.)).body(SM).bg(see(0.1)).border_b_1().border_color(see(0.3))
         .child(icon('\u{f06a}', SM).text_color(ink)).child(div().flex_1().min_w_0().child(words.into()))
 }
