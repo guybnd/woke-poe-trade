@@ -149,6 +149,7 @@ impl Filter {
     pub(crate) fn remind_afresh(&mut self) { (self.follow.reminded, self.follow.reminded_prices) = (false, false) }
 
     pub(crate) fn switches(&self) -> bool { self.follow.switch.is_some() }
+    pub(crate) fn switch_is_yours(&self) -> bool { self.follow.switch.as_ref().is_some_and(|s| s.yours) }
     fn busy(&self) -> bool { self.saving || self.switches() }
     fn pause(&mut self, paused: bool) {
         let mut auto = self.auto();
@@ -168,8 +169,7 @@ impl Filter {
         // One reminder covers both.
         self.follow.reminded_prices = true;
         self.follow.reminded |= yours;
-        let said = if self.is_new_in_game() { "Saved as a new filter file, which the game can't see yet: in Options › Game, press Reload next to Item Filter, then press Reload now.".into() }
-            else { format!("{} {hint}", if yours { "Loot filter saved." } else { self.why_waiting().note() }) };
-        cx.emit(FilterEvent::Toast(said.into()));
+        if self.is_new_in_game() { return self.note_new_file(cx) }
+        cx.emit(FilterEvent::Toast(format!("{} {hint}", if yours { "Loot filter saved." } else { self.why_waiting().note() }).into()));
     }
 }

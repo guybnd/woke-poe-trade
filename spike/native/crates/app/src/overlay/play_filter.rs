@@ -19,11 +19,19 @@ fn state(f: &Filter) -> Value {
 impl Overlay {
     /// The filter was read: from now on its icon hears how it stands.
     pub(super) fn watch_filter(&mut self, filter: &Entity<Filter>, cx: &mut Context<Self>) {
+        // From the start, and again for one that was let go: its key and its icon reload with no window opened.
+        filter.update(cx, |f, _| f.reloads_with(crate::loot::reload()));
+        self.filter_told_open(cx);
         let mut last = Value::Null;
+        let mut steps = false;
         self.play.filter = Some(cx.observe(filter, move |this, f, cx| {
             let now = state(f.read(cx));
             if now != last { last = now; this.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &last, cx)) }
             this.loot_rules(&f, cx);
+            // Drawn by the overlay itself.
+            let up = f.read(cx).new_file_steps().is_some();
+            if up || steps { cx.notify() }
+            steps = up;
         }));
         cx.subscribe(filter, |this, _, e: &woke_filter_ui::FilterEvent, cx| if matches!(e, woke_filter_ui::FilterEvent::Rested) { this.give_back(cx) }).detach();
         let now = state(filter.read(cx));

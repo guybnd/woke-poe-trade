@@ -97,6 +97,7 @@ impl Editor {
             }),
             cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| match e {
                 FilterEvent::Toast(t) => this.say(t.clone(), None, cx),
+                FilterEvent::Steps(t) => this.say_for(crate::STEPS_STAY, t.clone(), None, cx),
                 FilterEvent::Undoable(t, part, level) => this.say(t.clone(), Some(Undo::Settings(part.clone(), *level)), cx),
                 FilterEvent::Switched(t, back) => this.say(t.clone(), Some(Undo::Level(*back)), cx),
                 FilterEvent::Written(_) | FilterEvent::Rested => {}
@@ -141,21 +142,21 @@ impl Editor {
         if self.p.popups.read(cx).any() { self.p.popups.update(cx, |p, cx| p.close(cx)); return true }
         if self.tour.read(cx).help_open() { self.tour.update(cx, |t, cx| t.toggle_help(cx)); return true }
         if self.ask.read(cx).any() { self.ask.update(cx, |a, cx| a.stop(cx)); return true }
-        if self.p.filter.read(cx).new_file_steps().is_some() { self.p.filter.update(cx, |f, cx| f.close_new_file(false, cx)); return true }
         if self.share.read(cx).is_open() { self.share.update(cx, |s, cx| s.close(cx)); return true }
         self.tour.update(cx, |t, cx| t.closed(cx));
         false
     }
     /// Shows the steps for a new file, as after its first save.
     pub fn show_new_file(&mut self, cx: &mut Context<Self>) { self.p.filter.update(cx, |f, cx| f.show_new_file(cx)) }
-    fn say(&mut self, t: SharedString, undo: Option<Undo>, cx: &mut Context<Self>) {
+    fn say(&mut self, t: SharedString, undo: Option<Undo>, cx: &mut Context<Self>) { self.say_for(Duration::from_secs(5), t, undo, cx) }
+    fn say_for(&mut self, stays: Duration, t: SharedString, undo: Option<Undo>, cx: &mut Context<Self>) {
         let f = self.p.filter.read(cx);
         self.then = undo.is_some().then(|| (f.profiles.active(), f.settings_now(), f.cfg.level));
         (self.toast, self.toast_at) = (Some((t, undo)), std::time::Instant::now());
         self.toasts += 1;
         let mine = self.toasts;
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(5)).await;
+            cx.background_executor().timer(stays).await;
             let _ = this.update(cx, |this, cx| if this.toasts == mine { this.toast = None; cx.notify() });
         }).detach();
         cx.notify();
@@ -315,7 +316,6 @@ impl Render for Editor {
                     .children(undo.map(|undo| ghost("toast-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(move |this, _, _, cx| {
                         this.take_back(&undo, cx);
                     })))))))
-            .children(new_file::steps(&self.p.filter, cx).map(|s| div().absolute().top(gpui::relative(0.18)).left_0().right_0().flex().justify_center().child(s)))
             .child(self.p.popups.clone())
     }
 }
