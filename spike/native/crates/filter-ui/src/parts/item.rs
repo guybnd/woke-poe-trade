@@ -9,7 +9,7 @@ use woke_loot::rows::Row;
 use woke_panel::item_tip::words_tip;
 use crate::look::*;
 use woke_ui::parts::item::{self, Is, Named};
-use woke_ui::widgets::item_picture;
+use woke_ui::widgets::{item_picture, picture_or_sign};
 
 /// The tooltip of a named item, for `.tooltip(...)` on anything that names one.
 /// `frame`: "currency", "unique", "gem" or "normal". `note`: a last line, dim.
@@ -51,13 +51,17 @@ pub fn price_note_in(rates: &Rates, r: &Row) -> Option<String> {
 pub fn picture(filter: &Filter, name: &str, size: f32) -> AnyElement {
     match filter.icon(name) { Some(i) => item_picture(&i, size), None => div().flex_none().size(px(size)).into_any_element() }
 }
-/// A section's picture: an item's, a file's or one icon.
-pub fn section_picture(filter: &Filter, icon_: &'static str, size: f32) -> AnyElement {
+/// The same by name or "/images/…", with a small sign until it's in.
+pub fn picture_or(filter: &Filter, name: &str, size: f32, sign: char) -> AnyElement {
+    if name.starts_with('/') { return picture_or_sign(Some(name), size, sign) }
+    picture_or_sign(filter.icon(name).as_deref(), size, sign)
+}
+/// A section's picture: an item's, a file's or one icon. `sign` stands in for it.
+pub fn section_picture(filter: &Filter, icon_: &'static str, size: f32, sign: char) -> AnyElement {
     let mut chars = icon_.chars();
     match (chars.next(), chars.next()) {
-        (Some('/'), _) => item_picture(icon_, size),
         (Some(sign), None) => div().flex_none().w(px(size)).flex().justify_center().text_color(GOLD).child(icon(sign, px(size * 0.75))).into_any_element(),
-        _ => picture(filter, icon_, size),
+        _ => picture_or(filter, icon_, size, sign),
     }
 }
 /// A chip that names an item: picture, name and tooltip.

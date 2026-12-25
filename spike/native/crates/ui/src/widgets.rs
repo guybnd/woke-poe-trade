@@ -184,6 +184,18 @@ pub fn picture_or(icon: &str, size: f32, instead: impl Fn() -> AnyElement + 'sta
     }));
     gpui::img(source).size(px(size)).aspect_square().object_fit(gpui::ObjectFit::Contain).flex_none().with_fallback(instead).into_any_element()
 }
+/// The same with a small dim sign until the picture is in, and for good when it can't be had (WIcon's fallback).
+pub fn picture_or_sign(icon_: Option<&str>, size: f32, sign: char) -> AnyElement {
+    let instead = move || div().flex_none().size(px(size)).flex().items_center().justify_center().text_color(crate::parts::look::DIM).child(icon(sign, px(size * 0.7))).into_any_element();
+    let Some(at) = icon_ else { return instead() };
+    if at.starts_with("/images/") { return picture_or(at, size, instead) }
+    let url: SharedString = at.to_owned().into();
+    let source = gpui::ImageSource::Custom(std::sync::Arc::new(move |w: &mut Window, cx: &mut App| {
+        if super::art::web_failed(&url, w, cx) { return Some(Err(gpui::ImageCacheError::Asset("no picture".into()))) }
+        super::art::web(&url, w, cx).map(Ok)
+    }));
+    gpui::img(source).size(px(size)).aspect_square().object_fit(gpui::ObjectFit::Contain).flex_none().with_fallback(instead).with_loading(instead).into_any_element()
+}
 pub fn picture(path: &str, size: f32) -> AnyElement {
     match super::art::image(path) {
         Some(img) => gpui::img(img).size(px(size)).aspect_square().flex_none().into_any_element(),
@@ -195,5 +207,5 @@ pub fn picture(path: &str, size: f32) -> AnyElement {
 /// "Wheel", with the mouse it's on.
 pub fn wheel_cap() -> Div { key_cap("").flex().items_center().gap(px(4.)).child(Act::Wheel.sign()).child("Wheel") }
 pub fn key_cap(key: &'static str) -> Div {
-    div().flex_none().num(XS).line_height(px(14.)).px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).text_color(FG).child(key)
+    div().flex_none().num(XS).line_height(px(14.)).px(px(5.)).border_1().border_b_2().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).text_color(FG).child(key)
 }

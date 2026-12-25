@@ -43,9 +43,9 @@ pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> 
     let notch = NOTCH * (1. + woke_ui::look::widened()) / 2.;
     let high = px(16.) + woke_ui::look::tall(18.);
     let notches = (0..7).map(|i| {
-        let dot = if i == now { div().flex_none().mt(px(1.5)).size(px(12.)).bg(c_(0xffd27a)).border_1().border_color(c_(0xfff2c8)).rounded(px(6.)).shadow(vec![shadow(0., 0., 6., 0., ACCENT, false)]) }
-            else if i < now { div().flex_none().mt(px(3.)).size(px(9.)).bg(c_(0x8a6a3a)).border_1().border_color(ACCENT).rounded(px(5.)) }
-            else { div().flex_none().mt(px(3.)).size(px(9.)).bg(c_(0x241c12)).border_1().border_color(c_(0x6b5a40)).rounded(px(5.)) };
+        let dot = if i == now { diamond(12., c_(0xffd27a), c_(0xfff2c8), true) }
+            else if i < now { diamond(9., c_(0x8a6a3a), ACCENT, false) }
+            else { diamond(9., c_(0x241c12), c_(0x6b5a40), false) };
         div().w(px(notch)).h(high).flex().flex_col().items_center().justify_between().when(capped(i), |d| d.opacity(0.5)).child(dot)
             .child(if i == now { div().label(SM).text_color(ACCENT).whitespace_nowrap().child(LEVEL_NAMES[i]) }
                 else { div().flex().items_center().gap(px(3.)).label(XS).text_color(FAINT).when(capped(i), |d| d.child(icon('\u{f023}', px(8.)))).child(SHORT[i]) })
@@ -92,6 +92,26 @@ pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> 
     });
     let (maps, fold) = crate::ladder::maps(p, window, cx);
     div().flex().flex_wrap().items_center().gap(px(8.)).child(div().label(SM).text_color(NAME).child("Strictness")).child(ladder).children(tunes).children(by_hand).children(league).child(maps).children(hand).children(fold).into_any_element()
+}
+/// A mark of the ladder: a square on its point, `size` wide before it's turned.
+fn diamond(size: f32, ground: gpui::Rgba, line: gpui::Rgba, lit: bool) -> gpui::Div {
+    div().flex_none().size(px(16.)).child(gpui::canvas(|_, _, _| (), move |b, _, w, _| {
+        let at = b.center();
+        let mut turned = |half: f32, ink: gpui::Rgba| {
+            let half = px(half * std::f32::consts::SQRT_2);
+            let mut p = gpui::PathBuilder::fill();
+            p.move_to(gpui::point(at.x, at.y - half));
+            p.line_to(gpui::point(at.x + half, at.y));
+            p.line_to(gpui::point(at.x, at.y + half));
+            p.line_to(gpui::point(at.x - half, at.y));
+            p.close();
+            if let Ok(p) = p.build() { w.paint_path(p, ink) }
+        };
+        // Its glow, softer outwards.
+        if lit { for (more, a) in [(4., 0.10), (3., 0.12), (2., 0.16), (1., 0.24)] { turned(size / 2. + more, gpui::Rgba { a, ..ACCENT }) } }
+        turned(size / 2., line);
+        turned(size / 2. - 1., ground);
+    }).size_full())
 }
 fn c_(hex: u32) -> gpui::Rgba { c(hex) }
 

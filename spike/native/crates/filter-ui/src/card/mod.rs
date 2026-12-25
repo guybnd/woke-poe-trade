@@ -12,12 +12,12 @@ use crate::look::*;
 use crate::model::{Filter, FilterEvent, Showing};
 use crate::nav::{Focus, Gear, Loot, Nav, Tab};
 use crate::pages::PageCx;
-use crate::parts::bits::{empty, ghost, icon_button};
+use crate::parts::bits::{dotted, empty, ghost, icon_button, info, keys};
 use crate::parts::item::picture as item_art;
 use crate::parts::label::{extras, label};
 use crate::parts::number::number;
 use crate::parts::on;
-use crate::parts::popup::Popups;
+use crate::parts::popup::{Popups, item, menu};
 use crate::score_card::{self, Score};
 use gpui::{AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, DispatchPhase, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Subscription, Task, Window, bounds, canvas, div, point, prelude::*, px, size};
 use std::cell::Cell;
@@ -41,6 +41,9 @@ use woke_ui::widgets::{button, shaded, tip};
 /// 27rem, and no smaller than its keys need.
 const WIDTH: f32 = 432.;
 const LEAST: (f32, f32) = (330., 220.);
+/// Its title bar, and how wide that is alone.
+const BAR: f32 = 40.;
+const SMALL: f32 = 256.;
 #[derive(Clone, Copy, PartialEq)]
 enum Edge { Title, Right, Bottom, Corner }
 /// A drag: what of, the mouse, where the card was moved to and how big it was then.
@@ -88,6 +91,8 @@ pub struct ItemCard {
     /// How far its title bar was dragged, and a drag now: the mouse, and where it was then.
     moved: Point<Pixels>,
     grab: Option<Grab>,
+    /// Its title bar alone, and how far that moves it: the bar stays where it was.
+    folded: Option<Pixels>,
     /// The size you gave it: its width, and its height once you dragged that.
     size: (f32, Option<f32>),
     /// Where it was last drawn, and whether it stands at the right.
@@ -139,7 +144,7 @@ impl ItemCard {
         let (moved, size) = (placed(filter.read(cx)).unwrap_or_default(), sized(filter.read(cx)));
         ItemCard {
             p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, showing: None, older: None, finding: None, stamp: None, score: None, says: None,
-            trail: None, tour: 0, toast: None, toasts: 0, moved, grab: None, size, drawn: Rc::default(), right: false, had: false, lost: None, _subs: subs,
+            trail: None, tour: 0, toast: None, toasts: 0, moved, grab: None, folded: None, size, drawn: Rc::default(), right: false, had: false, lost: None, _subs: subs,
         }
     }
     /// It was closed: it doesn't take the keyboard back.
@@ -147,7 +152,7 @@ impl ItemCard {
     /// Another item under the mouse.
     pub fn show(&mut self, text: String, parsed: Option<Arc<ParsedItem>>, cx: &mut Context<Self>) {
         self.copy = Some(Copy { text, parsed, facts: None });
-        self.area = None;
+        (self.area, self.folded) = (None, None);
         (self.found, self.of, self.older, self.finding, self.stamp, self.trail, self.score, self.says, self.toast) = (None, None, None, None, None, None, None, None, None);
         self.p.popups.update(cx, |p, cx| if p.any() { p.close(cx) });
         self.showing = Some(self.p.filter.update(cx, |f, cx| f.show(cx)));
@@ -174,15 +179,30 @@ impl ItemCard {
     // ---- its size and place ----
 
     fn hold(&mut self, edge: Edge, e: &MouseDownEvent, cx: &mut Context<Self>) {
-        // Twice on the title: back to its own size and place.
-        if edge == Edge::Title && e.click_count == 2 {
-            (self.grab, self.moved, self.size) = (None, Point::default(), (WIDTH, None));
-            self.keep(cx);
-            return cx.notify();
-        }
+        if edge == Edge::Title && e.click_count == 2 { return self.fold(cx) }
         let b = self.drawn.get().size;
         self.grab = Some(Grab { edge, from: e.position, moved: self.moved, size: (b.width.into(), b.height.into()) });
         cx.notify();
+    }
+    /// To its title bar alone, or back (Widget.vue's Minimize). It hangs from its middle, so the bar is held up to where it was.
+    fn fold(&mut self, cx: &mut Context<Self>) {
+        self.grab = None;
+        self.folded = if self.folded.is_some() { None } else { Some((self.drawn.get().size.height - px(BAR)) / 2.) };
+        cx.notify();
+    }
+    /// The title bar's right-click.
+    fn menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let (me, small, own) = (cx.entity(), self.folded.is_some(), self.size == (WIDTH, None) && self.moved == Point::default());
+        let inner = self.p.popups.clone();
+        self.p.popups.update(cx, |p, cx| p.show("window-menu", at, cx, move |_, _| {
+            let act = |f: fn(&mut Self, &mut Context<Self>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, f)) };
+            let mut all = vec![
+                item(if small { "Restore window" } else { "Minimize window" }, act(Self::fold)).sign(if small { '\u{f2d0}' } else { '\u{f068}' }).into(),
+                item("Hide window", act(|_, cx| cx.emit(CardEvent::Close))).sign('\u{f00d}').into(),
+            ];
+            if !own && !small { all.push(item("Reset size", act(|this, cx| { (this.moved, this.size) = (Point::default(), (WIDTH, None)); this.keep(cx); cx.notify() })).sign('\u{f0e2}').into()) }
+            menu(&inner, all)
+        }));
     }
     fn pull(&mut self, g: &Grab, to: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
         let by = to - g.from;
@@ -354,7 +374,7 @@ impl ItemCard {
         let me = cx.entity();
         let area = levels.then(|| {
             let set = on(move |v: f64, _: &mut Window, cx: &mut App| me.update(cx, |this, cx| if (1. ..=86.).contains(&v) { this.area = Some(v.round()); this.work(cx); cx.notify() }));
-            div().placed("area").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).child("AL").child(number("area-level", self.area.unwrap_or_else(|| self.p.filter.read(cx).area_level()), set, window, cx)).tooltip(tip("Area level: AreaLevel conditions use it. It follows the last map or zone you entered."))
+            div().placed("area").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).child("AL").child(div().w(px(51.)).px(px(4.)).py(px(1.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).text_color(FG).child(number("area-level", self.area.unwrap_or_else(|| self.p.filter.read(cx).area_level()), set, window, cx))).tooltip(tip("Area level: AreaLevel conditions use it. It follows the last map or zone you entered."))
         });
         let go = self.go_words().map(|words| div().placed("go").flex().flex_none().items_center().gap(px(6.)).px(px(10.)).py(px(4.)).border_1().border_color(c(0xe0b860)).rounded(px(2.)).num(SM).text_color(c(0xf3d48a)).bg(ca(0xe0b860, 0.16)).cursor_pointer().hover(|s| s.bg(ca(0xe0b860, 0.26)))
             .child(Self::cap("G", lit)).child("Go to rule ›").tooltip(tip(words)).on_click(cx.listener(|this, _, _, cx| this.go(cx))));
@@ -379,13 +399,13 @@ impl ItemCard {
         let key = |k: &Key, cx: &mut Context<Self>| {
             let (auto, off) = (k.key == 9, k.act.is_none() && k.key != 9);
             let top = if auto { div().text_color(DIM).child(icon('\u{f0e2}', XS)) } else { Self::cap(k.key.to_string(), lit) };
-            div().placed(("key", k.key as usize)).map(|d| if auto { d.flex_none().w(woke_ui::look::tall(58.)) } else { d.flex_auto().whitespace_nowrap() }).flex().flex_col().items_center().gap(px(2.)).px(px(2.)).py(px(4.)).border_1().rounded(px(2.)).num(XS)
+            div().placed(("key", k.key as usize)).flex_1().min_w_0().flex().flex_col().items_center().gap(px(2.)).px(px(2.)).py(px(4.)).border_1().rounded(px(2.)).num(XS)
                 .border_color(if k.on { ACCENT } else { LINE }).bg(if k.on { ACCENT_SOFT } else { PANEL_2 }).tooltip(tip(k.title.clone())).when(off, |d| d.opacity(0.4))
-                .child(top).child(div().max_w_full().flex().items_center().justify_center().gap(px(4.)).text_center().line_height(px(14.)).children(k.css.map(|ink| div().flex_none().size(px(7.)).rounded_full().bg(ink))).child(div().min_w_0().child(k.label.clone())))
+                .child(top).child(div().w_full().flex().flex_wrap().items_center().justify_center().gap_x(px(4.)).text_center().line_height(woke_ui::look::tall(14.)).children(k.css.map(|ink| div().flex_none().size(px(7.)).rounded_full().bg(ink))).child(div().max_w_full().child(k.label.clone())))
                 .when_some(k.act.clone(), |d, act| d.cursor_pointer().hover(|s| s.border_color(ACCENT)).on_click(cx.listener(move |this, _, _, cx| this.run(act.clone(), cx))))
         };
         let last = s.keys.last().map_or(1, |k| k.key);
-        div().flex().flex_col().gap(px(4.)).child(div().flex().flex_wrap().gap(px(4.)).child(key(&s.auto, cx)).child(key(&s.hide, cx)).children(s.keys.iter().map(|k| key(k, cx))))
+        div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).child(key(&s.auto, cx)).child(key(&s.hide, cx)).children(s.keys.iter().map(|k| key(k, cx))))
             .when(!lit, |d| d.child(div().num(XS).text_color(FAINT).child(format!("Move the mouse onto this card, then press {}, or 0 to hide it.", if last > 1 { format!("1-{last}") } else { "1".into() }))))
     }
     /// The tour's card under the part it is about.
@@ -418,15 +438,15 @@ impl ItemCard {
             (None, 0) => (if f.waits_for_reload() { "Saved, not in the game until you reload" } else if saved { "Saved" } else { "" }).into_any_element(),
             (None, n) => {
                 let list = mine.iter().rev().take(12).cloned().collect::<Vec<_>>().join("\n");
-                div().flex().child("Unsaved · ").child(div().placed("changes").border_b_1().border_dashed().border_color(DIM).child(format!("{n} change{}", if n == 1 { "" } else { "s" })).tooltip(tip(list))).into_any_element()
+                div().flex().child("Unsaved · ").child(div().placed("changes").child(dotted(format!("{n} change{}", if n == 1 { "" } else { "s" }))).tooltip(tip(list))).into_any_element()
             }
         };
         let off = f.saving || !f.ready();
-        let undo = mine.last().map(|l| ghost("undo").child(icon('\u{f0e2}', XS)).child("Undo").child(div().num(XS).text_color(FAINT).child("Ctrl + Z")).tooltip(tip(format!("Undo: {l}"))).on_click(cx.listener(|this, _, _, cx| this.step_back(false, cx))));
+        let undo = mine.last().map(|l| ghost("undo").child(icon('\u{f0e2}', XS)).child("Undo").child(keys("Ctrl + Z")).tooltip(tip(format!("Undo: {l}"))).on_click(cx.listener(|this, _, _, cx| this.step_back(false, cx))));
         let open = self.go_words().is_none().then(|| ghost("editor").child("Open editor").on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Open(None)))));
         div().flex().flex_none().items_center().gap(px(8.)).min_h(px(36.)).px(px(10.)).py(px(5.)).border_t_1().border_color(LINE).num(XS).text_color(DIM)
             .child(div().flex_1().min_w_0().child(left)).children(undo).children(open)
-            .child(button("save").when(off, |d| d.opacity(0.5).cursor_default()).child(f.save_name()).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl + S"))
+            .child(button("save").when(off, |d| d.opacity(0.5).cursor_default()).child(f.save_name()).child(keys("Ctrl + S"))
                 .when(!off, |d| d.on_click(cx.listener(|this, _, _, cx| this.save(cx))))).into_any_element()
     }
 }
@@ -469,28 +489,32 @@ impl Render for ItemCard {
             edge("card-bottom", Edge::Bottom, gpui::CursorStyle::ResizeUpDown).bottom_0().left_0().right(px(14.)).h(px(6.)),
             edge("card-corner", Edge::Corner, gpui::CursorStyle::ResizeUpLeftDownRight).right_0().bottom_0().size(px(14.)),
         ];
-        let (wide, tall) = self.size;
+        let folded = self.folded.is_some();
+        let (wide, tall) = if folded { (SMALL, None) } else { self.size };
         // No room for the crest between the carved ends: a plain name at the left, as in every tool's window (title-fit.ts).
         let name = crate::title_width(TITLE, window);
-        let crest = (name + 12.) / 2. + if poe2 { 85. } else { 33. } <= wide / 2. - 88.;
-        div().placed("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).pt(px(40.)).px(px(11.)).pb(px(11.)).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
-            .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
+        let crest = (name + 12.) / 2. + if poe2 { 85. } else { 33. } <= wide / 2. - 138.;
+        div().placed("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y - self.folded.unwrap_or_default()).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).map(|d| if folded { d.h(px(BAR)) } else { d.pt(px(BAR)).px(px(11.)).pb(px(11.)) }).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
+            .when(dirty && !folded, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
             .child(art::floor(set))
-            .child(div().relative().flex().flex_col().when(tall.is_some(), |d| d.flex_1().min_h_0()).bg(woke_ui::look::VEIL).children(banner).child(div().placed("card-body").flex().flex_col().map(|d| if tall.is_some() { d.flex_1().min_h_0() } else { d.max_h(most) }).overflow_y_scroll().child(body)).child(footer))
+            .when(!folded, |d| d.child(div().relative().flex().flex_col().when(tall.is_some(), |d| d.flex_1().min_h_0()).bg(woke_ui::look::VEIL).children(banner).child(div().placed("card-body").flex().flex_col().map(|d| if tall.is_some() { d.flex_1().min_h_0() } else { d.max_h(most) }).overflow_y_scroll().child(body)).child(footer)))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
-                if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
+                if let Some(img) = set.get("frame").filter(|_| !folded) { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(40.)));
                 art::title_bar(w, set, bar);
                 if crest { art::crest(w, set, bounds(point(bar.center().x - px(name / 2.), bar.origin.y + px(14.)), size(px(name), px(10.)))) }
             }).absolute().top_0().left_0().size_full())
-            .child(follow).child(div().placed("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor(woke_ui::cursors::MOVE).on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).flex().items_center().label(LG).text_color(c(0xf3e2bd))
-                .map(|d| if crest { d.justify_center().child(shaded(TITLE.into())) } else { d.pl(px(52.)).pr(px(44.)).child(div().min_w_0().truncate().child(TITLE)) }))
+            .child(follow).child(div().placed("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor(woke_ui::cursors::MOVE).on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.menu(e.position, cx) })).flex().items_center().label(LG).text_color(c(0xf3e2bd))
+                .map(|d| if crest { d.justify_center().child(shaded(TITLE.into())) } else { d.pl(px(52.)).pr(px(if folded { 102. } else { 130. })).child(div().min_w_0().truncate().child(TITLE)) }))
+            .when(!folded, |d| d.child(div().absolute().top(px(8.)).right(px(102.)).child(info("window-keys", KEYS))))
+            .child(div().placed("small").absolute().top(px(7.)).right(px(76.)).flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if folded { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if folded { "Restore" } else { "Minimize" })).on_click(cx.listener(|this, _, _, cx| this.fold(cx))))
             .child(div().placed("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(woke_ui::parts::bits::close_coin(woke_ui::look::art(poe2))).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
-            .children(edges).children(toast).child(self.p.popups.clone())
+            .when(!folded, |d| d.children(edges).children(toast)).child(self.p.popups.clone())
     }
 }
 
 const TITLE: &str = "Filter rule for this item";
+const KEYS: &str = "Keys and mouse in this window\n- Ctrl + Z: Undo\n- Ctrl + Y: Redo\n- Ctrl + S: Save\n- Double-click: The title: minimize";
 /// "Briskwrap Rhoahide Coat": the name on top, the base under it.
 fn named(f: &Facts) -> (&str, &str) {
     let full: &str = if f.name.is_empty() { f.base_type.as_deref().unwrap_or_default() } else { &f.name };
