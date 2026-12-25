@@ -1714,7 +1714,8 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
     let opened = |t: &mut Try, s: &mut Vec<String>| { let from = Instant::now(); while from.elapsed() < Duration::from_millis(1500) && !(s.iter().any(|l| l.starts_with("check: copied")) && on_check(s).is_some()) { s.extend(said()); wait(10) } wait(200); s.extend(said()); t.ours() };
     // (Wine lets go of every held key as the mouse moves, so it stays put there.)
     let shut = |t: &mut Try| { combo(&[VK_ESCAPE]); let back = back_in(t, 1500); wait(300); back.is_some() };
-    // `ACTS_AGAIN=8`: only the step "D again, refused the front", so many times over, for what goes wrong once in many tries.
+    // `ACTS_AGAIN=8`: only the steps "D again as the copy ends", so many times over, for what goes wrong once in many tries.
+    // `ACTS_WAY=refused`: only the ways of it with that in their words.
     let again: usize = std::env::var("ACTS_AGAIN").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
     for (what, moves, pinned) in [("on one item", false, false), ("the mouse on another item for the second", true, false), ("with another check pinned", false, true)] {
         if again > 0 { break }
@@ -1766,7 +1767,7 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
                 // Off again by the same click on its pin.
                 if pinned && ours && let Some(at) = on_part(&s, "pin").or(pin) { go(at); click(); }
                 let back = shut(t);
-                let (g2, s2, free, clip) = (got(), state(t), t.free(&BTreeSet::from([VK_ESCAPE.0])), text(t.game));
+                let (g2, s2, free, clip) = (got(), state(t), t.free_by_now(&BTreeSet::from([VK_ESCAPE.0])), text(t.game));
                 // One in the moment between the copy and the check on screen takes the first one's place: the newest press counts.
                 let newer = copies == 2 && gap > lag && gap < lag + 40 && item == Some(if moves { 1 } else { 0 });
                 let right = (checks == 1 || (kept || newer) && checks == 2) && plain == 0 && up && !search && back && all_shut(&s2) && s2.contains("pinned=false") && free.is_ok() && clip == "MINE" && item.is_some() && (moves || item == Some(0));
@@ -1792,7 +1793,8 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
     let dropped = |s: &[String]| std::env::var_os("WOKE_WINE").is_some() && s.iter().any(|l| l.contains("Ctrl is up already as the overlay opens"));
     // Pressed again as the first copy ends and the overlay is on its way, is refused the front, or gets it the other way.
     for (way, tell) in [("", "refuse off"), (", the overlay refused the front", "refuse on"), (", with the ordinary way off", "refuse plain")] {
-        if again > 0 && tell != "refuse on" { continue }
+        if again > 0 && std::env::var("ACTS_WAY").is_ok_and(|w| !way.contains(&w)) { continue }
+        t.tell("bare on");
         let (mut wrong, mut tries, mut bare, mut lost) = (vec![], 0, 0, 0);
         for gap in (0..again.max(1)).flat_map(|_| (10..=60u64).step_by(2)) {
             t.fresh();
@@ -1836,6 +1838,7 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
         t.say(&format!("Ctrl held and D again as the copy ends, 10 to 60 ms after the first{way}: a check each time and never a plain D"), wrong.is_empty() && lost < tries / 2, format!("{tries} tries, in {bare} the second D came with Ctrl up for Windows, {lost} spoilt by Wine, wrong {wrong:?}"));
         if bare == 0 { println!("UNPROVEN Ctrl held and D again{way}: no second D came with Ctrl up for Windows, so that this app takes that one isn't shown") }
     }
+    t.tell("bare off");
     if again > 0 { t.tell("refuse off"); return ITEM.lock().unwrap().clear() }
     // Right after Escape, on the way back to the game, with Ctrl held still.
     for (way, tell) in [("", "refuse off"), (", the check without the keyboard", "refuse on")] {

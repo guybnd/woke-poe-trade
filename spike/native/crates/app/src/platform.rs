@@ -691,7 +691,8 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
             // game. A key pressed while they're all let go and taken again would be the game's.
             if with(|s| s.hotkeys == picked.keep) { return }
             unregister();
-            with(|s| { s.again.ctrl(); s.lifted.forget(End::Taken) });
+            ctrl_ended("other hotkeys");
+            with(|s| s.lifted.forget(End::Taken));
             check_again();
             with(|s| s.hotkeys = picked.keep);
             for k in &picked.reserved { log(format!("hotkey {k} is the game's own, so it stays off")) }
@@ -1150,7 +1151,7 @@ fn win_event(ev: u32, w: HWND, obj: i32) {
             on_foreground();
         }
         // To or from a screen of Windows' own, an admin prompt say: what was let go there nobody heard.
-        EVENT_SYSTEM_DESKTOPSWITCH => { with(|s| { s.again.ctrl(); s.lifted.forget(End::Away) }); check_again() }
+        EVENT_SYSTEM_DESKTOPSWITCH => { ctrl_ended("a screen of Windows' own"); with(|s| s.lifted.forget(End::Away)); check_again() }
         EVENT_OBJECT_LOCATIONCHANGE if w.0 as isize == game && obj == OBJID_WINDOW.0 => place(),
         EVENT_OBJECT_DESTROY if w.0 as isize == game && obj == OBJID_WINDOW.0 => game_gone(),
         _ => {}
@@ -1160,6 +1161,7 @@ fn win_event(ev: u32, w: HWND, obj: i32) {
 fn with_nobody() {
     if COMES.load(Ordering::SeqCst) || LEAVING.load(Ordering::SeqCst) || with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING) { return }
     with(|s| { s.lifted.forget(End::Away); s.again.unheard() });
+    bare_says(|| "nobody in front".into());
     check_again();
 }
 /// Puts right what no event told, see `front::missed`.
@@ -1282,13 +1284,16 @@ fn on_foreground() {
     if fg != 0 && !is_game { with(|s| s.escape.let_go()) }
     // On the lock screen, say: Ctrl may be let go there unheard, and D is the game's again after it. A click on a check
     // without the keyboard only gives it that.
-    if !is_game { with(|s| if s.kept { if !is_overlay && fg != 0 { s.again.ctrl() } s.lifted.forget(End::Away) }) }
+    if !is_game && with(|s| s.kept) {
+        if !is_overlay && fg != 0 { ctrl_ended("another program over a check without the keyboard") }
+        with(|s| s.lifted.forget(End::Away));
+    }
     if fg == 0 { with_nobody() }
     if is_game && with(|s| std::mem::take(&mut s.ctrl_owed)) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } >= 0 { send_keys(&[key(0x11, false)]); }
     // Nothing of a copy stays down in another window, and Alt isn't pressed again there.
     if fg != 0 && !is_game {
         ctrl_off();
-        if !is_overlay { with(|s| { s.lifted.forget(End::Away); s.again.ctrl() }) }
+        if !is_overlay { with(|s| s.lifted.forget(End::Away)); ctrl_ended("another program in front") }
     }
     escape_as_kept();
     // From one of ours to another nothing below changes. And with the game in front it goes before the game's own come.
@@ -1576,6 +1581,7 @@ fn open_now() {
         if s.listener == 0 { s.again.ctrl() } else if lifts { s.again.lifted() }
         s.again.opens(true)
     });
+    bare_says(|| format!("the overlay opens, Ctrl held for it {kept}, let go by us {lifts}, heard {}", with(|s| s.listener != 0)));
     check_again();
     if lifts { send_keys(&[key(0x11, false)]); }
     // Clickable and on screen before it's focused.
@@ -1619,6 +1625,7 @@ fn open_now() {
 
 /// Escape is ours only while the overlay lies over the game without the keyboard, and till that press is over: held
 /// for longer it would open the game's menu.
+#[track_caller]
 fn escape_as_kept() {
     let fg = unsafe { GetForegroundWindow() }.0 as isize;
     let (wants, on) = with(|s| { let kept = s.kept && (fg == s.game || fg == 0); s.escape.kept(kept); s.again.kept(kept); (s.escape.wants(), s.escape_on) });
@@ -1638,8 +1645,23 @@ fn escape_as_kept() {
 static CTRL_LIFTED: AtomicBool = AtomicBool::new(false);
 /// A letter then is the check's key once more, and nothing typed.
 pub fn ctrl_lifted() -> bool { CTRL_LIFTED.load(Ordering::SeqCst) }
+/// For examples/acts.rs: the log tells of each step of the check's key alone, as with the keys logged.
+pub static BARE_TOLD: AtomicBool = AtomicBool::new(false);
+/// One in many second presses reaches the game, and only the order of these tells why. Never of a key in another program.
+fn bare_says(what: impl FnOnce() -> String) {
+    let ms = since_key().as_millis();
+    if ms > 3000 || !with(|s| (s.log_keys || BARE_TOLD.load(Ordering::Relaxed)) && (s.game_active || s.open)) { return }
+    log(format!("the check's key alone, {ms} ms after the hotkey: {}", what()))
+}
+/// The player let go of the check's Ctrl, pressed it anew, or may have without a word.
+fn ctrl_ended(by: &str) {
+    let was = with(|s| { let was = s.again.is_lifted(); s.again.ctrl(); was });
+    bare_says(|| format!("Ctrl is the player's again by {by}{}", if was { "" } else { ", as before" }))
+}
 /// The check's key for as long as [`front::Again`] says, and back in the game while that Ctrl is still held.
+#[track_caller]
 fn check_again() {
+    let by = std::panic::Location::caller().line();
     CTRL_LIFTED.store(with(|s| s.again.is_lifted() || s.lifted.is_up()), Ordering::SeqCst);
     alt_keys();
     let fg = unsafe { GetForegroundWindow() }.0 as isize;
@@ -1651,9 +1673,13 @@ fn check_again() {
     let Some((held, vk)) = keys else { return };
     let wants = with(|s| s.again.wants(s.hotkeys.iter().any(|h| parse_keys(&h.shortcut) == Some((MOD_NOREPEAT, vk)))));
     let one = |id: i32, held: HOT_KEY_MODIFIERS, wants: bool, on: bool| {
-        if wants && !on { return unsafe { RegisterHotKey(None, id, held | MOD_NOREPEAT, vk) }.is_ok() }
-        if !wants && on { unsafe { let _ = UnregisterHotKey(None, id); } }
-        wants && on
+        if wants == on { return on }
+        let done = unsafe { if wants { RegisterHotKey(None, id, held | MOD_NOREPEAT, vk) } else { UnregisterHotKey(None, id) } };
+        let which = if id == BARE_ID { "it" } else { "the one with Ctrl" };
+        bare_says(|| format!("{which} is {}, by line {by}, in front {fg:#x}{}", if wants { "taken" } else { "given back" }, done.as_ref().map_or_else(|e| format!(", refused: {e}"), |_| String::new())));
+        // With its Ctrl it can't be beside the hotkey itself, and is tried once more.
+        if let Err(e) = &done && wants && id == BARE_ID { log(format!("the check's key alone can't be taken: {e}")) }
+        wants && done.is_ok()
     };
     let on = (one(BARE_ID, HOT_KEY_MODIFIERS(0), wants.0, on.0), one(AGAIN_ID, held, wants.1, on.1));
     with(|s| s.again_on = on);
@@ -1910,7 +1936,7 @@ pub fn windows_moves() -> bool {
 fn hear_keys() {
     let on = with(|s| s.game_active || s.open || s.log_keys);
     // It may be let go unheard.
-    if !on { with(|s| { s.own_key = quick::OwnKey::default(); s.plays_on.unheard() }); OWN_HELD.store(false, Ordering::SeqCst); with(|s| { s.again.ctrl(); s.lifted.forget(End::Away) }); check_again() }
+    if !on { with(|s| { s.own_key = quick::OwnKey::default(); s.plays_on.unheard() }); OWN_HELD.store(false, Ordering::SeqCst); ctrl_ended("the keyboard isn't heard any more"); with(|s| s.lifted.forget(End::Away)); check_again() }
     hear(6, on)
 }
 /// Which keys are heard. Called as the game or the overlay gets the keyboard.
@@ -1939,7 +1965,8 @@ fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool, bool)> {
         }
         if k.VKey == VK_CONTROL.0 {
             if !down { with(|s| s.ctrl_kept = false) }
-            if k.ExtraInformation != OURS as u32 { with(|s| s.again.ctrl()); check_again() }
+            if k.ExtraInformation != OURS as u32 { ctrl_ended(if down { "the keyboard: Ctrl down" } else { "the keyboard: Ctrl up" }); check_again() }
+            else { bare_says(|| format!("the keyboard: our own Ctrl {}", if down { "down" } else { "up" })) }
             // Not for a copy's own: the wheel stays the game's.
             hear_wheel(down && !ours && with(|s| s.game_active && s.stash_scroll));
         }
@@ -2153,7 +2180,7 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
             with(|s| s.ctrl_kept = kept);
             if focus_overlay || target == woke_settings::keys::PRICE_CHECK { with(|s| s.check_at = Some(at)) }
             // Taken under the one before: that goes first.
-            if focus_overlay && !with(|s| s.check.as_ref() == Some(hk)) { with(|s| s.again.ctrl()); check_again(); with(|s| s.check = Some(hk.clone())) }
+            if focus_overlay && !with(|s| s.check.as_ref() == Some(hk)) { ctrl_ended("another check's key"); check_again(); with(|s| s.check = Some(hk.clone())) }
             let mut pt = POINT::default();
             unsafe { let _ = GetCursorPos(&mut pt); }
             let held = |k: &str| (hk.keep_mod_keys || k == "Alt") && parts.contains(&k);
