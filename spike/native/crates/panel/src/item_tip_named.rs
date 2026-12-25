@@ -42,6 +42,8 @@ impl PerQuality {
 }
 /// The note of a skill that an item gives: it asks for nothing of its own, and the item is where it's from.
 const GIVEN: &str = "given";
+/// The same of one that something else sets off.
+const TRIGGERED: &str = "triggered";
 /// A copy of a gem as poe.ninja lists it ("20/20c"), and what a click on it does.
 #[derive(Clone)]
 pub(crate) struct Version { pub key: String, pub note: &'static str }
@@ -179,6 +181,8 @@ impl Strip {
 }
 
 const NO_LEVEL: u32 = 999;
+/// A line without its numbers: an item's own level of a gem can change one that every other level shares.
+fn shape(line: &str) -> String { line.chars().filter(|c| !c.is_ascii_digit() && !"+-.".contains(*c)).collect() }
 /// "20/20c": level, quality, corrupted.
 fn version(variant: &str) -> (u32, u32, bool) {
     let mut n = variant.trim_end_matches('c').split('/').map(|n| n.parse().ok());
@@ -218,7 +222,7 @@ fn source(name: &str, table: &HashMap<String, Source>) -> Option<String> {
 /// A PoE 1 gem at level 1, or as `of` is, as the game's tooltip groups it, then its versions and where to get it.
 fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Prices>) -> Option<Vec<Vec<Vec<Span>>>> {
     let texts = TEXTS.get()?;
-    let given = of.is_some_and(|v| v.note == GIVEN);
+    let given = of.is_some_and(|v| [GIVEN, TRIGGERED].contains(&v.note));
     let g = if given { texts.given(name) } else { texts.gem(name) }?;
     let (level, quality, corrupted) = of.map_or((1, 0, false), |v| version(&v.key));
     // Above what the data holds (a corrupted 23): the highest it has.
@@ -233,7 +237,7 @@ fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Price
     let mut figures = if unsure { vec![] } else { vec![pair("Level", level.to_string())] };
     if let Some(m) = g.cm { figures.push(pair("Cost & Reservation Multiplier", format!("{m}%"))) }
     if let Some(c) = row.c.as_ref().filter(|_| !unsure) { figures.push(pair("Cost", c.clone())) }
-    if let Some(ms) = g.ct.filter(|_| !g.t.iter().any(|t| t == "Attack")) { figures.push(pair("Cast Time", format!("{:.2} sec", ms / 1000.))) }
+    if let Some(ms) = g.ct.filter(|_| of.is_none_or(|v| v.note != TRIGGERED) && !g.t.iter().any(|t| t == "Attack")) { figures.push(pair("Cast Time", format!("{:.2} sec", ms / 1000.))) }
     if quality > 0 { figures.push(pair("Quality", format!("+{quality}%"))) }
     let needs: Vec<String> = row.r.filter(|r| *r > 0.).map(|r| format!("Level {r}")).into_iter()
         .chain([(row.a.s, "Str"), (row.a.d, "Dex"), (row.a.i, "Int")].into_iter().filter_map(|(n, w)| Some(format!("{} {w}", n.filter(|n| *n > 0.)?)))).collect();
@@ -242,7 +246,7 @@ fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Price
         figures,
         if given || needs.is_empty() { vec![] } else { vec![[words("Requires ", look.label), vec![span(needs.join(", "), LINE_FACE, look.value)]].concat()] },
         g.d.iter().filter_map(|d| finished(d)).map(|d| words(d, GEM)).collect(),
-        g.st.iter().chain(row.x.iter().filter(|_| !unsure)).cloned().chain(texts.at(name, &g, quality)).filter_map(|l| Some(words(finished(&l)?, MAGIC))).collect(),
+        g.st.iter().filter(|l| !given || !row.x.iter().any(|x| shape(x) == shape(l))).chain(row.x.iter().filter(|_| !unsure)).cloned().chain(texts.at(name, &g, quality)).filter_map(|l| Some(words(finished(&l)?, MAGIC))).collect(),
         if *at != level { vec![words(&format!("Numbers at level {at}: the game data stops there"), DIM)] } else { vec![] },
         if corrupted { vec![words("Corrupted", MOD_CORRUPTED)] } else { vec![] },
     ];
@@ -282,9 +286,9 @@ fn laid(name: &str, look: &Look, sections: Vec<Vec<Vec<Span>>>, max: f32, window
     (Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, look, max, window), blocks)
 }
 
-/// Whether there is a text for a skill of this name.
-pub(super) fn knows(name: &str, poe2: bool) -> bool {
-    if poe2 { return gem::is_read() && gem::texts().is_some_and(|t| t.knows(name)) }
+/// Whether there is a text for a skill of this name, or for a support where `support`.
+pub(super) fn knows(name: &str, support: bool, poe2: bool) -> bool {
+    if poe2 { return gem::is_read() && gem::texts().is_some_and(|t| t.knows(name, support)) }
     TEXTS.get().and_then(|t| t.gem(name)).is_some_and(|g| g.d.is_some() || !g.st.is_empty() || !g.lv.is_empty())
 }
 /// What quality adds, as PoE 2's tooltip says it.
@@ -297,7 +301,7 @@ fn at_twenty(name: &str, look: &Look) -> Option<Vec<Vec<Span>>> {
 /// A PoE 1 skill an item gives, at the level it gives it.
 pub(super) fn skill_by_name(g: &super::Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     let look = look_of(&g.of)?;
-    let of = Version { key: g.level.map(|l| l.1.to_string()).unwrap_or_default(), note: GIVEN };
+    let of = Version { key: g.level.map(|l| l.1.to_string()).unwrap_or_default(), note: if g.triggered { TRIGGERED } else { GIVEN } };
     let mut all = sections(&g.of, &look, Some(&of), None)?;
     all.extend(at_twenty(&g.of, &look));
     let (head, blocks) = laid(&g.of, &look, all, MAX, window);
