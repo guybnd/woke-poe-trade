@@ -182,12 +182,12 @@ impl FlipsWindow {
         let key = |ink: Rgba, words: &'static str| div().flex().items_center().gap(px(4.)).child(div().w(px(10.)).h(px(7.)).rounded(px(2.)).bg(ink)).child(words);
         let bar = |part: f64, ink: Rgba| div().h(px(7.)).min_w(px(1.)).w(gpui::relative((part / top) as f32)).rounded(px(2.)).bg(ink);
         let cell = |wide: f32| div().flex_none().w(woke_ui::look::wide(wide)).text_right();
-        let bucket = |b: &Bucket| div().flex().items_center().gap(px(8.)).px(px(PAD)).py(px(3.)).num(MD).child(cell(62.).text_left().child(b.label)).child(div().flex().flex_col().flex_1().gap(px(2.)).child(bar(b.chance, DIM)).child(bar(b.value, ACCENT))).child(cell(42.).text_color(DIM).child(percent(b.chance))).child(cell(42.).text_color(ACCENT).child(percent(b.value)));
-        let source = |(i, (n, chaos, part)): (usize, &(Arc<str>, f64, f64))| names(div().placed(("source", i)).flex().items_center().gap(px(8.)).px(px(PAD)).h(one_line()).border_b_1().border_color(LINE_SOFT).num(MD).hover(|d| d.bg(ACCENT_SOFT))
-            .child(line(short(n), FG).flex_1().min_w_0()).child(cell(80.).flex().justify_end().child(price("price", Some(*chaos), false, &s.rates, false))).child(cell(48.).text_color(DIM).child(percent(*part))), Named::new(n.to_string()).kind(Some(kind)), &self.at.popups, Vec::new);
+        let bucket = |b: &Bucket| div().flex().items_center().gap(px(8.)).px(px(PAD)).py(px(3.)).num(MD).child(cell(62.).text_left().child(b.label)).child(div().flex().flex_col().flex_1().gap(px(2.)).child(bar(b.chance, DIM)).child(bar(b.value, ACCENT))).child(cell(42.).digits().text_color(DIM).child(percent(b.chance))).child(cell(42.).digits().text_color(ACCENT).child(percent(b.value)));
+        let source = |(i, (n, chaos, part)): (usize, &(Arc<str>, f64, f64))| names(div().placed(("source", i)).flex().items_center().gap(px(8.)).px(px(PAD)).h(one_line()).border_b_1().border_color(LINE_SOFT).body(MD).hover(|d| d.bg(ACCENT_SOFT))
+            .child(line(short(n), FG).flex_1().min_w_0()).child(cell(80.).flex().justify_end().child(price("price", Some(*chaos), false, &s.rates, false))).child(cell(48.).digits().text_color(DIM).child(percent(*part))), Named::new(n.to_string()).kind(Some(kind)), &self.at.popups, Vec::new);
         div().placed("odds").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll()
             .child(div().flex_none().px(px(PAD)).pt(px(8.)).pb(px(6.)).child(cells("odds-cells", tiles)))
-            .child(div().flex().flex_none().flex_wrap().gap(px(16.)).px(px(PAD)).pb(px(6.)).num(SM).text_color(DIM).child(key(DIM, "Chance of this result")).child(key(ACCENT, "Share of the value")))
+            .child(div().flex().flex_none().flex_wrap().gap(px(16.)).px(px(PAD)).pb(px(6.)).body(SM).text_color(DIM).child(key(DIM, "Chance of this result")).child(key(ACCENT, "Share of the value")))
             .children(o.buckets.iter().map(bucket))
             .child(div().flex_none().px(px(PAD)).pt(px(10.)).pb(px(4.)).label(SM).text_color(GOLD).child("Biggest sources of value")).children(o.sources.iter().enumerate().map(source)).into_any_element()
     }

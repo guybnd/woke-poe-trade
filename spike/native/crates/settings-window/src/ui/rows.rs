@@ -413,7 +413,7 @@ impl SettingsWindow {
                 let (bad, width) = (wrong.as_ref().and_then(|f| f(text(&now))), if r.wide { 1000. } else if options { 216. } else { 260. });
                 let set = on(move |t: String, w: &mut Window, cx: &mut App| set(t.into(), w, cx));
                 div().flex().flex_col().gap(px(4.)).max_w_full().child(if *whole { whole_text_box(key, text(&now), placeholder.clone(), width, bad.is_some(), set, w, cx) } else { text_box(key, text(&now), placeholder.clone(), width, bad.is_some(), set, w, cx) })
-                    .children(bad.map(|b| div().relative().num(SM).text_color(DOWN).children(word(|| b.clone())).child(b))).into_any_element()
+                    .children(bad.map(|b| div().relative().body(SM).text_color(DOWN).children(word(|| b.clone())).child(b))).into_any_element()
             }
             Control::Lines { at, placeholder } => {
                 let (now, set) = (see.get(at), self.sets(cell, at, name, true, cx));

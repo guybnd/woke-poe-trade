@@ -190,7 +190,7 @@ impl Preview {
     fn searched(&self, cx: &App) -> Option<AnyElement> {
         let nav = &self.p.nav;
         let picks = &nav.read(cx).picks;
-        (!picks.is_empty()).then(|| div().flex().flex_none().flex_wrap().items_center().gap(px(4.)).num(XS).child(div().text_color(DIM).child("Searched")).children(picks.iter().enumerate().map(|(i, d)| {
+        (!picks.is_empty()).then(|| div().flex().flex_none().flex_wrap().items_center().gap(px(4.)).body(XS).child(div().text_color(DIM).child("Searched")).children(picks.iter().enumerate().map(|(i, d)| {
             let nav = nav.clone();
             let gear = d.facts.width.is_some() && matches!(d.facts.rarity.as_deref(), Some("Magic" | "Rare"));
             let words = if gear { format!("{} · {}", d.label, d.facts.rarity.as_deref().unwrap_or_default()) } else { d.label.clone() };
@@ -221,8 +221,8 @@ impl Preview {
         });
         let head = div().flex().flex_wrap().items_center().gap(px(8.)).child(div().font_weight(gpui::FontWeight::BOLD).child(title))
             .child(div().num(XS).text_color(DIM).child(format!("{} of {} shown · {beams} beam{} · {heard} with sound", shown.len(), side.list.len(), if beams == 1 { "" } else { "s" })))
-            .when(only > 0, |d| d.child(div().num(XS).text_color(ACCENT).child(format!("· {only} shown here, hidden there"))))
-            .when(kept > 0, |d| d.child(div().placed("levelling").flex().items_center().gap(px(4.)).num(XS).text_color(c(0xb8d48a)).child(icon('\u{f4d8}', XS)).child(format!("{kept} kept by levelling, whatever the strictness")).tooltip(tip(format!("Shown by levelling rules below area level {}, whatever the strictness", maps_from(self.p.filter.read(cx).poe2()))))))
+            .when(only > 0, |d| d.child(div().body(XS).text_color(ACCENT).child(format!("· {only} shown here, hidden there"))))
+            .when(kept > 0, |d| d.child(div().placed("levelling").flex().items_center().gap(px(4.)).body(XS).text_color(c(0xb8d48a)).child(icon('\u{f4d8}', XS)).child(format!("{kept} kept by levelling, whatever the strictness")).tooltip(tip(format!("Shown by levelling rules below area level {}, whatever the strictness", maps_from(self.p.filter.read(cx).poe2()))))))
             .children(counts);
         let (w, h) = (side.width.max(1.), side.height);
         let ground = div().relative().w_full().h(px(h)).overflow_hidden().rounded(px(2.)).border_1().border_color(LINE).bg(vertical(c(0x24221d), c(0x191814)))
@@ -244,7 +244,7 @@ impl Preview {
                 let (cx_, cy) = ((x.rect.x + x.rect.w / 2.) / w * 92., (x.rect.y + x.rect.h / 2.) / h.max(1.) * 70.);
                 Some(div().absolute().left(px(cx_ - s / 2.)).top(px(cy - s / 2.)).text_size(px(as_in_game(s))).line_height(px(as_in_game(s))).text_color(game_colour(&m.color)).child(glyph(&m.shape)))
             })));
-        let sounds = (!sounds.is_empty()).then(|| div().flex().flex_wrap().items_center().gap(px(6.)).num(XS).child(div().text_color(DIM).child("Sounds")).children(sounds.into_iter().enumerate().map(|(i, (id, volume, k))| {
+        let sounds = (!sounds.is_empty()).then(|| div().flex().flex_wrap().items_center().gap(px(6.)).body(XS).child(div().text_color(DIM).child("Sounds")).children(sounds.into_iter().enumerate().map(|(i, (id, volume, k))| {
             let (ok, name, filter) = (can_play(&id), sound_name(&id), self.p.filter.clone());
             div().placed(("sound", i)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).rounded(px(10.)).border_1().border_color(LINE).bg(PANEL_2)
                 .tooltip(tip(if ok { format!("Play {name}") } else { "This sound can't be played here".to_string() })).child(icon(if ok { '\u{f04b}' } else { '\u{f028}' }, XS)).child(name).child(div().text_color(FAINT).child(format!("×{k}")))
@@ -327,8 +327,8 @@ impl Render for Preview {
         div().placed("preview").size_full().overflow_y_scroll().flex().flex_col().gap(px(8.)).px(px(10.)).pt(px(6.)).pb(px(12.)).child(self.head(cx)).children(self.searched(cx))
             .child(div().relative().w_full().h(px(0.)).flex_none().child(sizer)).children(sides)
             .when(waits, |d| d.child(empty("Loading the filter…")))
-            .when(self.comparing, |d| d.child(div().num(XS).text_color(FAINT).child(self.name(self.against, cx)).child(" …")))
-            .child(div().flex().flex_none().items_center().gap(px(8.)).pt(px(2.)).num(XS).text_color(FAINT).child(format!("Area level {}", self.area)).child(info("preview-says", "Sample drops for this area level. Click a label to open its rule.")))
+            .when(self.comparing, |d| d.child(div().body(XS).text_color(FAINT).child(self.name(self.against, cx)).child(" …")))
+            .child(div().flex().flex_none().items_center().gap(px(8.)).pt(px(2.)).body(XS).text_color(FAINT).child(format!("Area level {}", self.area)).child(info("preview-says", "Sample drops for this area level. Click a label to open its rule.")))
     }
 }
 

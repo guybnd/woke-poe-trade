@@ -6,6 +6,7 @@ use super::look::GOLD_HI;
 use gpui::{AnyElement, App, Focusable, Entity, KeyDownEvent, ScrollEvent, SharedString, Subscription, Window, div, prelude::*, px};
 use std::time::Duration;
 use crate::text_input::{Field, FieldEvent, show_number};
+use crate::theme::Type as _;
 
 #[derive(Default)]
 struct Typing { field: Option<Entity<Field>>, /** What was last handed over. */ given: Option<f64>, /** The wheel's last turn. */ turn: usize, notch: f64, _heard: Option<Subscription> }
@@ -84,7 +85,7 @@ fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, wid
             }).into_any_element();
     }
     let text: SharedString = text.into();
-    let shown = div().placed(id).cursor_text();
+    let shown = div().placed(id).digits().cursor_text();
     let shown = if kind == Kind::Plain { shown.hover(|s| s.underline()).child(text) } else {
         let (sign, n, unit) = parts(&text);
         shown.flex().flex_none().hover(|s| s.text_color(GOLD_HI)).when(!sign.is_empty(), |d| d.child(sign.to_string())).child(dotted(n.to_string())).when(!unit.is_empty(), |d| d.child(unit.trim_start().to_string()).when(unit.starts_with(' '), |d| d.gap(px(3.))))

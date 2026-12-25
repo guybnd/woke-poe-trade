@@ -52,7 +52,7 @@ impl Legend {
         let cats: Vec<Cat> = Cat::ALL.iter().copied().filter(|x| x.kind() == kind && in_game(*x, poe2)).collect();
         let note = cats.iter().any(|x| rarity_text(*x, c)).then(|| {
             let one = |t: &'static str, ink: u32| div().font_weight(FontWeight::BOLD).text_color(crate::look::c(ink)).child(t);
-            div().flex().num(XS).text_color(DIM).child("Text: each item's own rarity colour, ").child(one("white", 0xc8c8c8)).child(", ").child(one("magic", 0x8888ff)).child(", ").child(one("rare", 0xffff77)).child(", ").child(one("unique", 0xaf6025)).child("; shown here in the usual one.")
+            div().flex().body(XS).text_color(DIM).child("Text: each item's own rarity colour, ").child(one("white", 0xc8c8c8)).child(", ").child(one("magic", 0x8888ff)).child(", ").child(one("rare", 0xffff77)).child(", ").child(one("unique", 0xaf6025)).child("; shown here in the usual one.")
         });
         // Columns as wide as their widest label, as a table would. All five
         // steps fit the window: columns give way, and a label leaves out what
@@ -65,7 +65,7 @@ impl Legend {
             let mark = look.icon.clone().flatten();
             cell().child(label(section(*x).0.split(" (").next().unwrap_or_default(), &look, if poe2 { 0.55 } else { 0.6 }, false)).children(mark.map(|m| div().placed((x.as_str(), s as usize)).flex_none().text_color(game_colour(&m.color)).child(glyph(&m.shape)).tooltip(tip(format!("{} {}", m.color, m.shape)))))
         })));
-        div().flex().flex_col().gap(px(8.)).children(note).child(div().w_full().flex().gap(px(if poe2 { 6. } else { 10. })).num(XS).child(names).children(steps)).into_any_element()
+        div().flex().flex_col().gap(px(8.)).children(note).child(div().w_full().flex().gap(px(if poe2 { 6. } else { 10. })).body(XS).child(names).children(steps)).into_any_element()
     }
 }
 impl Render for Legend {
@@ -73,7 +73,7 @@ impl Render for Legend {
         let body = match self.kind { Some(k) => self.grid(k, cx), None => self.rares(cx) };
         let tabs = TABS.map(|(kind, name, color, shape)| {
             let lit = kind == self.kind;
-            div().placed(name).flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).border_1().rounded(px(2.)).bg(PANEL_2).num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { ACCENT } else { DIM })
+            div().placed(name).flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).border_1().rounded(px(2.)).bg(PANEL_2).body(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { ACCENT } else { DIM })
                 .child(div().text_color(game_colour(color)).child(glyph(shape))).child(name).on_click(cx.listener(move |this, _, _, cx| { this.kind = kind; cx.notify() }))
         });
         div().placed("legend").size_full().overflow_y_scroll().flex().flex_col().gap(px(8.)).px(px(10.)).py(px(8.)).child(div().flex().flex_none().flex_wrap().gap(px(4.)).children(tabs)).child(body)

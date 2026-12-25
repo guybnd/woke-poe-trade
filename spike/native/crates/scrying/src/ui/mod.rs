@@ -172,10 +172,10 @@ impl ScryingWindow {
     fn hero<C: Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static>(&self, r: &Row, act: impl Fn(fn(String) -> Do) -> C) -> Div {
         let cell = |name: &'static str, help: Option<&'static str>, value: AnyElement| div().flex().flex_col().flex_1().min_w_0()
             .child(div().flex().items_center().gap(px(4.)).label(MD).text_color(FAINT).child(name).children(help.map(|h| info(name, h)))).child(div().flex().items_center().min_h(tall(28.)).num(XL).child(value));
-        let quiet = |id: &'static str, words: &'static str| div().placed(id).num(SM).text_color(FAINT).child(words).into_any_element();
+        let quiet = |id: &'static str, words: &'static str| div().placed(id).body(SM).text_color(FAINT).child(words).into_any_element();
         let orb = match r.orb {
             _ if self.now.asked.contains(&r.map) => div().placed("orb-asked").text_color(DIM).child(icon('\u{f110}', MD)).into_any_element(),
-            Some(o) => div().placed("orb").flex().items_center().gap(px(4.)).child(window_price(&self.now.rates.price(o.chaos), XL.into(), false)).when(o.ninja, |d| d.child(div().num(SM).text_color(FAINT).child("poe.ninja")))
+            Some(o) => div().placed("orb").flex().items_center().gap(px(4.)).child(window_price(&self.now.rates.price(o.chaos), XL.into(), false)).when(o.ninja, |d| d.child(div().body(SM).text_color(FAINT).child("poe.ninja")))
                 .tooltip(tip(if o.ninja { "poe.ninja's price for this map's Scrying Orb" } else { "From trade listings" })).into_any_element(),
             None if self.now.none_listed.contains(&r.map) => quiet("orb-none", "none listed"),
             None => ghost("orb-price").child(icon('\u{f002}', XS)).child("Price").tooltip(tip("Look up this map's Scrying Orb on trade")).on_click(act(Do::PriceOne)).into_any_element(),

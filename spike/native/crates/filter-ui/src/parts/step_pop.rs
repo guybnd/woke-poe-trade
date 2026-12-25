@@ -80,7 +80,7 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
     }
     if s == 0 {
         let until = [1., 1.25, 1.55, 1.95, 2.45, 99.];
-        rows.push(div().flex().flex_wrap().items_center().gap(px(6.)).num(XS).when(!cur.faint.on, |d| d.text_color(FAINT)).child("while Strictness is under").children(until.map(|v| {
+        rows.push(div().flex().flex_wrap().items_center().gap(px(6.)).body(XS).when(!cur.faint.on, |d| d.text_color(FAINT)).child("while Strictness is under").children(until.map(|v| {
             let act = act.clone();
             pick(SharedString::from(format!("until-{v}")), if v >= 99. { "always".into() } else { format!("×{v:.2}") }, (cur.faint.until - v).abs() < 0.13).on_click(move |_, w, cx| act(Do::FaintUntil(v), w, cx))
         })).into_any_element());
@@ -110,17 +110,17 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
         let rest = o.others.iter().skip(3).map(art).collect::<Vec<_>>();
         rows.push(div().flex().flex_wrap().items_center().gap(px(6.)).pt(px(6.)).border_t_1().border_color(LINE)
             .children(o.others.iter().take(3).map(|x| label(art(x), &full(s, *x, &cur, None, None, false), 0.6, false)))
-            .when(!rest.is_empty(), |d| d.child(div().placed("more").num(XS).text_color(FAINT).child(format!("+{}", rest.len())).tooltip(tip(rest.join(", ")))))
+            .when(!rest.is_empty(), |d| d.child(div().placed("more").body(XS).text_color(FAINT).child(format!("+{}", rest.len())).tooltip(tip(rest.join(", ")))))
             .into_any_element());
     }
     frame(rows)
 }
 fn frame(rows: Vec<AnyElement>) -> AnyElement {
-    div().w(px(500.)).flex().flex_col().gap(px(7.)).px(px(10.)).py(px(8.)).bg(vertical(c(0x211a12), c(0x15110c))).border_1().border_color(FRAME).rounded(px(2.)).num(SM).text_color(FG)
+    div().w(px(500.)).flex().flex_col().gap(px(7.)).px(px(10.)).py(px(8.)).bg(vertical(c(0x211a12), c(0x15110c))).border_1().border_color(FRAME).rounded(px(2.)).body(SM).text_color(FG)
         .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 28., 0., ca(0, 0.7), false)]).children(rows).into_any_element()
 }
 /// One of a row of small choices.
 fn pick(id: impl Into<SharedString>, words: String, lit: bool) -> gpui::Stateful<Div> {
-    div().placed(id.into()).flex().items_center().justify_center().min_w(px(20.)).h(woke_ui::look::tall(20.)).px(px(5.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
+    div().placed(id.into()).flex().items_center().justify_center().min_w(px(20.)).h(woke_ui::look::tall(20.)).px(px(5.)).border_1().rounded(px(2.)).body(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
         .border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { FG }).child(words)
 }

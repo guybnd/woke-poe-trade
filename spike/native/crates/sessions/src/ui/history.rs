@@ -90,7 +90,7 @@ impl SessionsWindow {
         }
         let (away, to) = (self.away, std::mem::take(&mut self.to_picked));
         let mut rows: Vec<AnyElement> = vec![self.totals(&l, cx).into_any_element()];
-        rows.extend(away.map(|a| div().flex_none().px(PAD).pb(px(6.)).num(XS).text_color(DIM).child(match a { Away::Range => "That map is outside this range. Pick League or All above to see it.", Away::Later => "That map shows here once you start the next one." }).into_any_element()));
+        rows.extend(away.map(|a| div().flex_none().px(PAD).pb(px(6.)).body(XS).text_color(DIM).child(match a { Away::Range => "That map is outside this range. Pick League or All above to see it.", Away::Later => "That map shows here once you start the next one." }).into_any_element()));
         for (i, r) in l.rows.iter().enumerate() {
             if to && matches!(r, Row::Map { map, .. } if Some(map.entered_at) == self.map) { self.scroll[0].scroll_to_item(rows.len()) }
             let (me, l) = (cx.entity(), l.clone());

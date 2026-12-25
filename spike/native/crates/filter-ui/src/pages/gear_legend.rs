@@ -35,7 +35,7 @@ pub(super) fn legend(p: &PageCx, bases: &Bases, cx: &App) -> AnyElement {
     let look = &f.cfg.presets.weights.look;
     let key = |k: Look, says: String| div().placed(k.as_str()).flex().flex_none().items_center().gap(px(3.)).px(px(4.)).rounded(px(2.)).bg(ca(0xffffff, 0.05)).child(swatch(k)).child(k.label()).tooltip(tip(says));
     let order = [(Channel::Border, "Edge", '\u{f0c8}'), (Channel::Bg, "Ground", '\u{f0c8}'), (Channel::Text, "Text", '\u{f031}')].map(|(ch, name, sign)| {
-        div().placed(name).flex().flex_wrap().items_center().gap(px(4.)).num(XS).text_color(FG).child(icon(sign, XS)).child(div().bold().mr(px(4.)).child(name)).child(key(Look::Exotop, "A valuable exotic base (Tink level) beats everything else".into()))
+        div().placed(name).flex().flex_wrap().items_center().gap(px(4.)).body(XS).text_color(FG).child(icon(sign, XS)).child(div().bold().mr(px(4.)).child(name)).child(key(Look::Exotop, "A valuable exotic base (Tink level) beats everything else".into()))
             .children(look.get(ch).iter().filter(|k| look_in_game(&c_, **k)).flat_map(|k| [icon('\u{f105}', px(9.)).opacity(0.5).into_any_element(), key(*k, format!("{}: used when nothing before it applies", k.label())).into_any_element()]))
     });
     // One class's bases, so a row reads one kind of item; a rank it has none of borrows.
@@ -54,7 +54,7 @@ pub(super) fn legend(p: &PageCx, bases: &Bases, cx: &App) -> AnyElement {
         let mark = look.icon.clone().flatten();
         let frame = match it.rarity { Wm => "magic", Wn => "normal", _ => "rare" };
         div().flex().flex_none().w(px(COL)).items_center().gap(px(3.)).child(div().placed(gpui::SharedString::from(id)).min_w_0().flex().child(label(row.name.to_string(), &look, 0.7, false)).tooltip(name_tip(&p.filter, row.name.to_string(), frame, None)))
-            .children(mark.map(|m| div().flex_none().num(XS).text_color(game_colour(&m.color)).child("⬢"))).children(borrowed.map(|n| div().placed("borrowed").flex_none().opacity(0.6).child(icon('\u{f074}', px(9.))).tooltip(tip(n)))).into_any_element()
+            .children(mark.map(|m| div().flex_none().body(XS).text_color(game_colour(&m.color)).child("⬢"))).children(borrowed.map(|n| div().placed("borrowed").flex_none().opacity(0.6).child(icon('\u{f074}', px(9.))).tooltip(tip(n)))).into_any_element()
     };
     let none = || div().placed("none").flex_none().w(px(COL)).text_color(FAINT).child("–").tooltip(tip("No base has this rank")).into_any_element();
     let head = |sign: char, name: &'static str, cols: Vec<&'static str>| div().flex().items_center().gap(px(8.)).pt(px(6.)).child(div().flex().flex_none().w(px(112.)).items_center().gap(px(4.)).semibold().child(icon(sign, XS)).child(name)).children(cols.into_iter().map(|n| div().flex_none().w(px(COL)).truncate().text_color(FAINT).child(n)));
@@ -74,5 +74,5 @@ pub(super) fn legend(p: &PageCx, bases: &Bases, cx: &App) -> AnyElement {
     for k in look.border.iter().chain(&look.bg).chain(&look.text).copied().filter(|k| look_in_game(&c_, *k) && mark(*k, &mut Item::plain(sample))) {
         out.push(line(k.label(), vec![cell(format!("mark-{}", k.as_str()), sample, &|it| { mark(k, it); }, 3, None)]));
     }
-    div().flex().flex_col().gap(px(8.)).py(px(6.)).child(div().flex().flex_col().gap(px(4.)).children(order)).child(div().flex().flex_col().gap(px(4.)).num(XS).children(out)).into_any_element()
+    div().flex().flex_col().gap(px(8.)).py(px(6.)).child(div().flex().flex_col().gap(px(4.)).children(order)).child(div().flex().flex_col().gap(px(4.)).body(XS).children(out)).into_any_element()
 }

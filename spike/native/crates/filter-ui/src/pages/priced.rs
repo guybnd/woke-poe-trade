@@ -205,7 +205,7 @@ impl Priced {
         div().flex().flex_wrap().items_center().gap(px(8.))
             .child(toggle("prices-decide", is_on, "Prices decide", on(move |v, _, cx: &mut App| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.on = v))))
                 .tooltip(tip(format!("Prices decide endgame currency{}. {}", if self.kind == Kind::Currency { String::new() } else { format!(" and {}", names::page_name(self.kind).to_lowercase()) }, if state.is_empty() { size.as_str() } else { state }))))
-            .child(info("info", &info_text(self.kind))).when(!state.is_empty(), |d| d.child(div().num(XS).text_color(FAINT).child(state))).child(div().flex_1())
+            .child(info("info", &info_text(self.kind))).when(!state.is_empty(), |d| d.child(div().body(XS).text_color(FAINT).child(state))).child(div().flex_1())
             .when(changed, |d| d.child(icon_button("defaults", '\u{f0e2}', "Defaults: min price, step prices and section price bias back to the start. Your item edits stay")
                 .on_click(cx.listener(move |this, _, _, cx| { let cats = cats.clone(); this.edit(cx, move |c| edit::reset_page(c, game, &cats)) }))))
             .into_any_element()
@@ -223,7 +223,7 @@ impl Priced {
         let r = ruler("page-steps", &self.p.filter, &self.p.popups, opts, window, cx);
         div().relative().child(crate::tour::mark("page-steps")).flex().flex_none().items_center().gap(px(10.)).px(px(8.)).pt(px(4.)).pb(px(2.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
             .child(div().flex().flex_col().flex_none().gap(px(2.))
-                .child(div().placed("page-name").flex().items_center().gap(px(4.)).num(MD).bold().child(title).when(custom, |d| d.child(div().size(px(6.)).rounded_full().bg(ACCENT))).tooltip(tip(says)))
+                .child(div().placed("page-name").flex().items_center().gap(px(4.)).body(MD).bold().child(title).when(custom, |d| d.child(div().size(px(6.)).rounded_full().bg(ACCENT))).tooltip(tip(says)))
                 .child(div().flex().gap(px(2.))
                     .when(off, |d| d.child(icon_button("off-back", '\u{f0e2}', format!("{title} steps back to All loot's")).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |c| edit::set_off(c, scope.key(), None))))))
                     .when(prices, |d| d.child(icon_button("prices-back", '\u{f1de}', format!("{title} back to All loot's step prices")).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |c| edit::set_ruler(c, scope.key(), None))))))))
@@ -250,7 +250,7 @@ impl Priced {
     }
     fn heads(&self) -> AnyElement {
         let h = |id: &'static str, sign: char, title: &'static str| div().placed(id).child(icon(sign, XS)).tooltip(tip(title));
-        div().flex().flex_none().items_center().gap(px(10.)).px(px(9.)).max_w(px(960.)).num(XS).text_color(FAINT)
+        div().flex().flex_none().items_center().gap(px(10.)).px(px(9.)).max_w(px(960.)).body(XS).text_color(FAINT)
             .child(div().flex_none().w(px(10.))).child(div().flex_none().w(px(18.))).child(div().w(px(NAME_W)).min_w(px(112.)).flex_shrink(1.))
             .child(div().flex_none().w(px(LADDER)).child(h("looks", '\u{f53f}', "Looks: the section's label on each step")))
             .child(div().flex_none().w(count_w()).flex().justify_end().child(h("shows", '\u{f06e}', "Shows: how many of its items can show")))
@@ -354,19 +354,19 @@ impl Priced {
         let set = { let f = self.p.filter.clone(); on(move |n: f64, _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.ruler_do(Scope::Section(cat), Do::Bias(n), cx))) };
         let name = s.name;
         panel_box().child(div().flex().child(r)).child(div().flex().items_center().gap(px(8.))
-            .child(div().placed("bias").num(XS).text_color(c_(0xa89a7a)).child("Price bias").tooltip(tip("Every item in this section counts at this share of its price. An item's own bias is on its Alt + F card")))
+            .child(div().placed("bias").body(XS).text_color(c_(0xa89a7a)).child("Price bias").tooltip(tip("Every item in this section counts at this share of its price. An item's own bias is on its Alt + F card")))
             .child(div().flex().w(px(260.)).child(bias("section-bias", &format!("{name} price bias"), b, ruled || hidden, set, window, cx)))
-            .when(!state.is_empty(), |d| d.child(div().placed("state").num(XS).text_color(FAINT).child(state).tooltip(tip(why))))
+            .when(!state.is_empty(), |d| d.child(div().placed("state").body(XS).text_color(FAINT).child(state).tooltip(tip(why))))
             .when(custom, |d| d.child(icon_button("reset", '\u{f0e2}', format!("{name}: steps, step prices and price bias back to {base}'s")).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |c| edit::reset_section(c, cat)))))))
             .into_any_element()
     }
 
     fn gold_steps(&self, cx: &mut Context<Self>) -> AnyElement {
         let off = edit::off_in(self.p.filter.read(cx).currency(), Scope::Gold);
-        panel_box().child(div().flex().items_center().gap(px(8.)).child(div().num(XS).text_color(c_(0xa89a7a)).child("Steps")).children((1..=4u8).map(|s| {
+        panel_box().child(div().flex().items_center().gap(px(8.)).child(div().body(XS).text_color(c_(0xa89a7a)).child("Steps")).children((1..=4u8).map(|s| {
             let f = self.p.filter.clone();
             let set = on(move |_, _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| edit::toggle_step(c, Scope::Gold, s))));
-            div().placed(("gold-step", s as usize)).flex().items_center().gap(px(4.)).num(XS).text_color(c_(0xa89a7a)).cursor(woke_ui::cursors::ROW).child(tick("tick", !off.contains(&s), Some(set.clone()))).child(STEP_NAMES[s as usize])
+            div().placed(("gold-step", s as usize)).flex().items_center().gap(px(4.)).body(XS).text_color(c_(0xa89a7a)).cursor(woke_ui::cursors::ROW).child(tick("tick", !off.contains(&s), Some(set.clone()))).child(STEP_NAMES[s as usize])
                 .tooltip(tip(format!("Show {} in Gold", STEP_NAMES[s as usize]))).on_click(move |_, w, cx| set(true, w, cx))
         }))).into_any_element()
     }
@@ -375,7 +375,7 @@ impl Priced {
 
     fn row_head(&self, cx: &App) -> AnyElement {
         let coin = picture(self.p.filter.read(cx), "Chaos Orb", 14.);
-        line().h(px(20.)).num(XS).text_color(FAINT).child(div().flex_none().w(px(20.)))
+        line().h(px(20.)).body(XS).text_color(FAINT).child(div().flex_none().w(px(20.)))
             .child(div().flex_1().min_w(px(128.)).max_w(px(240.)).flex().child(div().placed("eye").child(icon('\u{f06e}', XS)).tooltip(tip("Click a row's spot here: the price decides, hidden, or always shown (pinned)"))))
             .child(div().placed("price").flex().flex_none().justify_end().w(px(PRICE)).child(coin).tooltip(tip("Price for one, poe.ninja"))).child(div().flex_none().w(px(TAG)))
             .child(div().placed("steps").flex().flex_1().items_center().gap(px(4.)).child(icon('\u{f5fd}', XS)).child("1 → full").tooltip(tip("Its step by pile size, from 1 to a full stack. Hover a piece for its sizes")))
@@ -390,9 +390,9 @@ impl Priced {
             let now = match g.whole { Whole::One(m) => Some(m), Whole::Mixed => None };
             div().flex().items_center().gap(px(8.)).px(px(2.)).py(px(3.)).mt(px(2.)).border_b_1().border_color(LINE)
                 .child(div().placed(g.name).reach().flex().flex_shrink(1.).min_w_0().items_center().gap(px(8.)).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.fold(at, cx)))
-                    .child(div().w(px(10.)).text_color(DIM).child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)))).child({ let d = div().placed("group-name").min_w(px(88.)).num(SM).text_color(c_(0xd8c89c)).child(g.name); if s.cat == Cat::Jewclus && g.name != "Any size" { d.tooltip(name_tip(&self.p.filter, g.name, "normal", None)) } else { d } })
-                    .child(div().flex_none().num(XS).text_color(DIM).child(format!("{} of {} show", g.shown, g.all))).child(div().flex().w(px(128.)).min_w_0().flex_shrink(1.).child(bar(&g.steps))))
-                .child(div().flex_1()).child(div().flex_none().num(XS).text_color(DIM).child(if self.kind == Kind::Gems { "Whole band" } else if s.cat == Cat::Jewclus { "Whole size" } else { "Whole tier" }))
+                    .child(div().w(px(10.)).text_color(DIM).child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)))).child({ let d = div().placed("group-name").min_w(px(88.)).body(SM).text_color(c_(0xd8c89c)).child(g.name); if s.cat == Cat::Jewclus && g.name != "Any size" { d.tooltip(name_tip(&self.p.filter, g.name, "normal", None)) } else { d } })
+                    .child(div().flex_none().body(XS).text_color(DIM).child(format!("{} of {} show", g.shown, g.all))).child(div().flex().w(px(128.)).min_w_0().flex_shrink(1.).child(bar(&g.steps))))
+                .child(div().flex_1()).child(div().flex_none().body(XS).text_color(DIM).child(if self.kind == Kind::Gems { "Whole band" } else if s.cat == Cat::Jewclus { "Whole size" } else { "Whole tier" }))
                 .child(div().flex_none().child(state_chip(format!("whole-{}", g.name), format!("Every {} item", g.name), now, &MODES, now != Some(Mode::Auto), &self.p.popups, set)))
         });
         let rows: Vec<AnyElement> = if is_open { g.rows.iter().flat_map(|i| {
@@ -414,7 +414,7 @@ impl Priced {
         let f = self.p.filter.read(cx);
         let look = full(cut.step, cat, f.currency(), None, None, false);
         let price = cut.price.map(|p| f.rates().ruler_text(p)).unwrap_or_default();
-        div().placed(("cut", cut.step as usize)).flex().items_center().gap(px(6.)).py(px(2.)).num(XS).child(chip_of(&look).px(px(6.)).child(STEP_NAMES[cut.step as usize]))
+        div().placed(("cut", cut.step as usize)).flex().items_center().gap(px(6.)).py(px(2.)).body(XS).child(chip_of(&look).px(px(6.)).child(STEP_NAMES[cut.step as usize]))
             .when(cut.price.is_some(), |d| d.child(div().text_color(GOLD_HI).child(price.clone()))).child(div().flex_1().h(px(1.)).bg(LINE))
             .tooltip(tip(format!("Above: one shows as at least {}. Below: one {}", STEP_NAMES[cut.step as usize], if cut.price.is_some() { format!("is under {price}") } else { "doesn't".into() }))).into_any_element()
     }
@@ -460,13 +460,13 @@ impl Priced {
                     } else {
                         let look = full(s.step, r.cat, f.currency(), None, None, false);
                         d.bg(look.background.as_ref().map_or(STEP_CSS[s.step as usize], css)).border_1().border_color(look.border.as_ref().and_then(|b| b.as_ref()).map_or(NONE, css))
-                            .num(px(8.)).bold().text_color(look.text.as_ref().map_or(FG, css)).when(*w > 7., |d| d.child(&STEP_NAMES[s.step as usize][..1]))
+                            .body(px(8.)).bold().text_color(look.text.as_ref().map_or(FG, css)).when(*w > 7., |d| d.child(&STEP_NAMES[s.step as usize][..1]))
                     }
                 }));
                 let note = if !r.note.is_empty() { r.note.clone() } else if it.full >= 2. { format!("1–{}", crate::price::grouped(it.full.floor())) } else { String::new() };
-                div().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(bar).child(div().min_w_0().truncate().num(XS).text_color(DIM).child(note))
+                div().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(bar).child(div().min_w_0().truncate().body(XS).text_color(DIM).child(note))
             }
-            None => div().flex().flex_1().min_w_0().flex_wrap().gap(px(3.)).children(r.pills.iter().map(|p| div().px(px(5.)).rounded(px(2.)).num(XS).bg(STEP_CSS[p.step as usize]).text_color(if p.step >= 3 { c_(0x140f08) } else { c_(0xefe4cc) }).child(p.text.clone()))),
+            None => div().flex().flex_1().min_w_0().flex_wrap().gap(px(3.)).children(r.pills.iter().map(|p| div().px(px(5.)).rounded(px(2.)).body(XS).bg(STEP_CSS[p.step as usize]).text_color(if p.step >= 3 { c_(0x140f08) } else { c_(0xefe4cc) }).child(p.text.clone()))),
         };
         line().placed(SharedString::from(format!("row-{}", r.name))).relative().children(bring.flatten()).when(picked && self.brought.is_some(), |d| d.child(crate::tour::mark(crate::show_me::FOCUS))).group("row").cursor(woke_ui::cursors::ROW).rounded(px(2.)).hover(|s| s.bg(PANEL_2)).when(picked, |d| d.bg(PANEL_2))
             .child(match r.cat { Cat::Gold => section_picture(f, "/images/gold.png", 20., '\u{f51e}'), _ => picture(f, picture_name(it), 20.) })
@@ -474,7 +474,7 @@ impl Priced {
                 .child(div().placed("name").flex_none().max_w_full().truncate().when(r.never, |d| d.opacity(0.5)).text_color(NAME).child(names::row_name(&r.name, r.cat).to_string()).map(|d| if gold { d } else { d.tooltip(uniques::row_tip(&self.p.filter, it)) }))
                 .child(div().flex().flex_1().min_w_0().overflow_hidden().items_center().children(self.notes.get(i).into_iter().flatten().enumerate().map(|(k, n)| uniques::note_view(k, n, f)))))
             .child(div().placed("price").flex().flex_none().justify_end().w(px(PRICE)).num(SM).whitespace_nowrap().when(r.never, |d| d.opacity(0.5)).when(it.own, |d| d.text_color(GOLD_HI)).child(price).tooltip(tip(facts::price_tip(it, r.fixed, &eff, &rates, now))))
-            .child(div().flex_none().w(px(TAG)).num(XS).text_color(FAINT).whitespace_nowrap().overflow_hidden().child(div().placed("tag").child(tag).when_some(facts::held_title(it, &rates, now), |d, t| d.tooltip(tip(t)))))
+            .child(div().flex_none().w(px(TAG)).body(XS).text_color(FAINT).whitespace_nowrap().overflow_hidden().child(div().placed("tag").child(tag).when_some(facts::held_title(it, &rates, now), |d, t| d.tooltip(tip(t)))))
             .child(steps)
             .child(div().flex_none().w(px(14.)).text_color(if r.edited { ACCENT } else { FAINT }).when(!r.edited, |d| d.opacity(0.)).group_hover("row", |s| s.opacity(1.)).child(icon('\u{f304}', XS)))
             .on_click(cx.listener(move |this, _, _, cx| { this.picked = if this.picked.as_ref() == Some(&name) { None } else { Some(name.clone()) }; cx.notify() }))
@@ -565,7 +565,7 @@ impl Priced {
                     let r = d.at;
                     let of = d.row.as_ref().and_then(|n| self.rows.iter().find(|x| x.name == *n));
                     let el = div().placed(i).absolute().left(px(r.x)).top(px(r.y)).w(px(r.w)).h(px(r.h)).flex().flex_col().items_center()
-                        .hover(|s| s.border_1().border_color(ACCENT)).children(d.tag.clone().map(|t| div().h(px(TAG_H)).line_height(px(TAG_H)).num(XS).text_color(c_(0xb9ab8a)).whitespace_nowrap().when(d.hidden, |d| d.opacity(0.55)).child(t)))
+                        .hover(|s| s.border_1().border_color(ACCENT)).children(d.tag.clone().map(|t| div().h(px(TAG_H)).line_height(px(TAG_H)).body(XS).text_color(c_(0xb9ab8a)).whitespace_nowrap().when(d.hidden, |d| d.opacity(0.55)).child(t)))
                         .child(label(d.words.clone(), &d.look, d.fit, d.hidden));
                     let el = match (of, &d.by) {
                         (Some(row), None) if row.kind != "gold" => el.tooltip(uniques::row_tip(&self.p.filter, row)),
@@ -592,14 +592,14 @@ fn picture_name(it: &Row) -> &str { it.top.as_deref().or(it.bt.as_deref()).unwra
 fn c_(hex: u32) -> gpui::Rgba { c(hex) }
 /// How tall an item's row is.
 const ROW: f32 = 23.;
-fn line() -> gpui::Div { div().flex().flex_none().items_center().gap(px(8.)).px(px(2.)).py(px(1.)).min_h(px(ROW)).num(SM) }
+fn line() -> gpui::Div { div().flex().flex_none().items_center().gap(px(8.)).px(px(2.)).py(px(1.)).min_h(px(ROW)).body(SM) }
 fn panel_box() -> gpui::Div { div().flex().flex_col().gap(px(6.)).mt(px(2.)).mb(px(4.)).px(px(8.)).py(px(6.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2) }
 fn chip_of(look: &Patch) -> gpui::Div {
     div().flex_none().border_1().text_color(look.text.as_ref().map_or(FG, css)).bg(look.background.as_ref().map_or(c(0), css)).border_color(look.border.as_ref().and_then(|b| b.as_ref()).map_or(NONE, css))
 }
 /// A step's look as one letter.
 fn mini(step: u8, cat: Cat, f: &Filter) -> gpui::Div {
-    chip_of(&full(step, cat, f.currency(), None, None, false)).w(px(16.)).h(px(13.)).flex().items_center().justify_center().num(px(8.)).bold().child(&STEP_NAMES[step as usize][..1])
+    chip_of(&full(step, cat, f.currency(), None, None, false)).w(px(16.)).h(px(13.)).flex().items_center().justify_center().body(px(8.)).bold().child(&STEP_NAMES[step as usize][..1])
 }
 
 /// The section's label on each step, over its five letters.

@@ -188,21 +188,21 @@ impl Render for Finder {
         let typed = self.typed(cx).trim().to_string();
         let any = hits.len() > 0;
         let gear = hits.clone().any(|h| h.gear);
-        let chips = gear.then(|| div().flex().flex_none().items_center().gap(px(4.)).px(px(6.)).py(px(4.)).border_b_1().border_color(LINE).child(div().num(XS).text_color(FAINT).child("Gear as")).children(RARITIES.iter().enumerate().map(|(i, r)| {
+        let chips = gear.then(|| div().flex().flex_none().items_center().gap(px(4.)).px(px(6.)).py(px(4.)).border_b_1().border_color(LINE).child(div().body(XS).text_color(FAINT).child("Gear as")).children(RARITIES.iter().enumerate().map(|(i, r)| {
             let lit = i == self.rarity;
-            div().placed(*r).px(px(7.)).py(px(1.)).border_1().rounded(px(9.)).num(XS).cursor_pointer().map(|d| if lit { d.border_color(ACCENT).bg(ACCENT_SOFT).text_color(GOLD_HI) } else { d.border_color(LINE).text_color(DIM).hover(|s| s.text_color(FG)) }).child(*r)
+            div().placed(*r).px(px(7.)).py(px(1.)).border_1().rounded(px(9.)).body(XS).cursor_pointer().map(|d| if lit { d.border_color(ACCENT).bg(ACCENT_SOFT).text_color(GOLD_HI) } else { d.border_color(LINE).text_color(DIM).hover(|s| s.text_color(FG)) }).child(*r)
                 .on_click(cx.listener(move |this, _, _, cx| { this.rarity = i; cx.notify() }))
         })));
         let lines: Vec<_> = hits.enumerate().map(|(i, h)| {
             div().placed(i).children(woke_ui::places::word(|| format!("found {}: {}", h.name, h.line))).flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).cursor_pointer().bg(if i == self.at { ACCENT_SOFT } else { NONE })
                 .child(picture(filter.read(cx), &h.art, 18.))
-                .child(div().flex().flex_col().flex_1().min_w_0().gap(px(1.)).items_start().child(div().max_w_full().overflow_hidden().child(label(h.words.clone(), &h.look, 1., h.hidden))).child(div().w_full().truncate().num(XS).text_color(DIM).child(h.line.clone())))
+                .child(div().flex().flex_col().flex_1().min_w_0().gap(px(1.)).items_start().child(div().max_w_full().overflow_hidden().child(label(h.words.clone(), &h.look, 1., h.hidden))).child(div().w_full().truncate().body(XS).text_color(DIM).child(h.line.clone())))
                 .tooltip(name_tip(filter, h.name.to_string(), h.frame, Some(h.title.clone())))
                 .on_mouse_move(cx.listener(move |this, _, _, cx| if this.at != i { this.at = i; cx.notify() })).on_click(cx.listener(move |this, _, _, cx| this.pick(i, cx)))
         }).collect();
         let list = showing.then(|| deferred(div().placed("found").shuts_with_its_box().occlude().absolute().top(px(26.)).left_0().w(px(416.)).max_h(px(480.)).overflow_y_scroll().on_scroll(cx.listener(|this, _, _, cx| if !this.all { this.all = true; cx.notify() })).flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(woke_ui::theme::POPUP)
             .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).on_mouse_down(gpui::MouseButton::Left, |_, w, _| w.prevent_default()).children(chips).children(lines)
-            .when(!any, |d| d.child(div().px(px(6.)).py(px(4.)).num(XS).text_color(FAINT).child(format!("No item matches \"{typed}\". A rare's name is random: search its base, or copy it in game (Ctrl + C) and paste it here."))))).with_priority(5));
+            .when(!any, |d| d.child(div().px(px(6.)).py(px(4.)).body(XS).text_color(FAINT).child(format!("No item matches \"{typed}\". A rare's name is random: search its base, or copy it in game (Ctrl + C) and paste it here."))))).with_priority(5));
         div().placed("find").relative().flex_none().when_some(self.p.filter.read(cx).hotkey("sampleHotkey").filter(|_| !showing), |d, k| d.tooltip(tip(format!("In game, hover an item and press {k} to find its rule: inventory, stash or ground labels. Hold Alt for items your filter hides."))))
             .capture_action(cx.listener(|this, _: &Paste, _, cx| this.paste(cx))).on_key_down(cx.listener(Self::key)).child(search(&self.field, 304., window, cx)).children(list)
     }

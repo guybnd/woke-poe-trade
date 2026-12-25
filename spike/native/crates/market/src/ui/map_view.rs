@@ -33,7 +33,7 @@ impl MarketWindow {
         let views = segmented("map-view", view, &[(View::Traded, "Traded", None, ACCENT), (View::Uniques, "Uniques", None, ACCENT)], on(move |v, _: &mut Window, _: &mut App| f.act(Do::Map(v))));
         let says = if uniques { "Uniques, sized by what is listed of them (listings × price): poe.ninja has no trade count for uniques" } else { "Everything that trades on the exchange, sized by what changes hands a day" };
         let tiles = self.tiles(s, uniques, cx);
-        let gaps = s.map.as_ref().and_then(|m| m.gaps.as_ref()).filter(|g| !g.all).map(|g| div().placed("gaps").flex_none().w_full().num(XS).text_color(FAINT).child(g.text(&g.wait.map(clock).unwrap_or_default())));
+        let gaps = s.map.as_ref().and_then(|m| m.gaps.as_ref()).filter(|g| !g.all).map(|g| div().placed("gaps").flex_none().w_full().body(XS).text_color(FAINT).child(g.text(&g.wait.map(clock).unwrap_or_default())));
         let picked = s.map.as_ref().and_then(|m| m.picked.as_ref()).map(|p| self.history(s, p, uniques, w, cx));
         vec![div().flex().flex_col().flex_1().min_h_0().gap(px(4.)).px(px(PAD)).py(px(8.))
             .child(div().flex().flex_none().child(div().placed("map-view-is").flex_none().child(views).tooltip(tip(says))))
@@ -91,18 +91,18 @@ impl MarketWindow {
             .child(price_as("picked-price", Some(text), None, s.poe2))
             .child(div().placed("picked-change").child(delta(i.change.map(|c| c / 100.))).tooltip(tip("Change over the last 24 hours")))
             .child(div().flex_1())
-            .child(div().placed("picked-worth").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(FAINT).child(if uniques { "Listed" } else { "Traded a day" }).child(window_price(&grouped(&rates.price(i.worth)), f32::from(XS), s.poe2)))
+            .child(div().placed("picked-worth").flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(FAINT).child(if uniques { "Listed" } else { "Traded a day" }).child(window_price(&grouped(&rates.price(i.worth)), f32::from(XS), s.poe2)))
             .child(icon_button("close-history", '\u{f00d}', "Close price history").on_click(move |_, _, _| f.act(Do::Pick(None))));
         let ranges = if can.len() > 1 {
             segmented("history-range", range, &can.iter().map(|r| (*r, r.label(), None, ACCENT)).collect::<Vec<_>>(), on(move |r, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { (this.range, this.mouse) = (r, None); cx.notify() }); })).into_any_element()
-        } else { div().num(SM).text_color(DIM).child(range.label()).into_any_element() };
+        } else { div().body(SM).text_color(DIM).child(range.label()).into_any_element() };
         let none = Arc::default();
         let points = if range == ChartRange::Week { &p.week } else { &**p.league.as_ref().unwrap_or(&none) };
         // A Divine Orb's own line is in chaos.
         let rates = Rates { divine: rates.divine.filter(|_| !divine), ..rates };
         let line = self.line(s, points, rates, w, cx).unwrap_or_else(|| {
             let words = match range { ChartRange::League if p.league.is_none() => "Reading saved prices…", ChartRange::League => "No league history on this PC yet. Turn on the Market module to save poe.ninja prices daily.", _ => "Not enough points to draw." };
-            div().placed("no-line").py(px(6.)).num(SM).text_color(FAINT).child(words).into_any_element()
+            div().placed("no-line").py(px(6.)).body(SM).text_color(FAINT).child(words).into_any_element()
         });
         div().placed("history").flex().flex_none().flex_col().gap(px(4.)).border_t_1().border_color(LINE_SOFT).child(head).child(div().flex().child(ranges)).child(line).into_any_element()
     }
@@ -162,10 +162,10 @@ fn legend(uniques: bool) -> AnyElement {
     let (low, none, high) = (ground(Some(-full)), ground(Some(0.)), ground(Some(full)));
     let half = |a, b| div().flex_1().h_full().bg(linear_gradient(90., linear_color_stop(a, 0.), linear_color_stop(b, 1.)));
     let what = if uniques { "listed value (listings × price)" } else { "traded value" };
-    div().placed("legend").flex().flex_none().items_center().gap(px(12.)).num(XS).text_color(FAINT)
+    div().placed("legend").flex().flex_none().items_center().gap(px(12.)).body(XS).text_color(FAINT)
         .child(div().flex().items_center().gap(px(4.)).child(outline_icon('\u{f0c8}', XS)).child(if uniques { "listed value" } else { "traded a day" }))
         .child(div().flex().flex_col().gap(px(1.)).w(px(144.)).child(div().flex().h(px(6.)).rounded(px(2.)).border_1().border_color(LINE).child(half(low, none)).child(half(none, high)))
-            .child(div().flex().justify_between().line_height(relative(1.)).child(format!("−{full}%")).child("0").child(format!("+{full}%"))))
+            .child(div().flex().justify_between().digits().line_height(relative(1.)).child(format!("−{full}%")).child("0").child(format!("+{full}%"))))
         .child("24h").tooltip(tip(format!("Size: {what} · colour: 24h change, −{full}% to +{full}%"))).into_any_element()
 }
 

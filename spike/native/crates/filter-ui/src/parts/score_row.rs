@@ -69,7 +69,7 @@ pub fn score_row(filter: &Entity<Filter>, r: ScoreRow, act: On<RowDo>, window: &
             .on_click(move |_, w, cx| act(RowDo::Pin, w, cx))
     });
     let title = r.title.clone().or_else(|| r.short.as_ref().map(|_| r.label.clone()));
-    div().placed(SharedString::from(format!("row-{}", r.key))).group(hover).flex().flex_none().items_center().gap(px(6.)).px(px(8.)).h(woke_ui::look::tall(19.)).num(XS).hover(|s| s.bg(PANEL)).when(r.off, |d| d.opacity(0.5))
+    div().placed(SharedString::from(format!("row-{}", r.key))).group(hover).flex().flex_none().items_center().gap(px(6.)).px(px(8.)).h(woke_ui::look::tall(19.)).body(XS).hover(|s| s.bg(PANEL)).when(r.off, |d| d.opacity(0.5))
         .child(toggle)
         .child(div().placed("name").flex_1().min_w_0().truncate().text_color(FG).when(r.off, |d| d.line_through()).child(r.short.unwrap_or(r.label)).when_some(title, |d, t| d.tooltip(tip(t))))
         .map(|d| match r.hand.filter(|_| !r.off) {

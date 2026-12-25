@@ -190,9 +190,9 @@ pub fn meter<T: Metered>(this: &mut T, w: &Window, cx: &mut Context<T>) -> AnyEl
                 hovered(this, cx)
             }))
             .child(div().w(px(86.)).flex_none().label(XS).text_color(DIM).whitespace_nowrap().child(k.label())).child(track(share, 4., tone(level)).max_w(px(160.)))
-            .child(div().relative().whitespace_nowrap().text_color(tone(level)).children(woke_ui::places::word(|| format!("{} {words}", k.label()))).child(words.clone()))
+            .child(div().relative().digits().whitespace_nowrap().text_color(tone(level)).children(woke_ui::places::word(|| format!("{} {words}", k.label()))).child(words.clone()))
     };
-    div().placed("trade-allowance").flex_none().flex().flex_col().gap(px(2.)).px(px(12.)).pt(px(4.)).num(XS).children(Kind::ALL.map(|k| row(k, cx))).children(open).into_any_element()
+    div().placed("trade-allowance").flex_none().flex().flex_col().gap(px(2.)).px(px(12.)).pt(px(4.)).body(XS).children(Kind::ALL.map(|k| row(k, cx))).children(open).into_any_element()
 }
 
 fn ring(share: f64, tone: Rgba) -> impl IntoElement {

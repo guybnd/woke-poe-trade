@@ -156,16 +156,16 @@ impl Rules {
             let (id, own) = (r.id, r.clone());
             div().placed(i).flex().flex_none().items_center().gap(px(10.)).px(px(8.)).py(px(6.)).border_1().rounded(px(2.)).cursor_pointer().bg(if lit { ACCENT_SOFT } else { PANEL_2 }).border_color(if lit { LINE_STRONG } else { NONE })
                 .when(!lit, |d| d.hover(|s| s.border_color(LINE))).when(off, |d| d.opacity(0.5).line_through())
-                .child(div().placed("name").w(px(128.)).flex_none().truncate().num(SM).text_color(DIM).child(r.name.to_string()).tooltip(tip(r.name.to_string())))
+                .child(div().placed("name").w(px(128.)).flex_none().truncate().body(SM).text_color(DIM).child(r.name.to_string()).tooltip(tip(r.name.to_string())))
                 .child(div().w(px(176.)).flex_none().overflow_hidden().flex().items_center().gap(px(6.)).child(label(text.to_string(), &r.patch, 1., r.visibility == Visibility::Hide)).when(r.visibility != Visibility::Hide, |d| d.child(extras(&r.patch, &self.p.filter))))
-                .child(says.flex_1().min_w_0().truncate().num(XS)).children(told)
+                .child(says.flex_1().min_w_0().truncate().body(XS)).children(told)
                 .on_click(cx.listener(move |this, _, _, cx| this.pick(Some(id), cx)))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| this.menu(&own, e, cx)))
                 .into_any_element()
         }).collect();
         let none = rows.is_empty();
         div().placed("rules").flex_1().min_w_0().h_full().overflow_y_scroll().p(px(8.)).flex().flex_col().gap(px(4.))
-            .child(div().flex().flex_none().items_center().gap(px(8.)).pb(px(4.)).child(div().label(LG).text_color(FG).child("Your rules")).child(div().num(XS).text_color(FAINT).child("top of the filter, first one wins")).child(div().flex_1())
+            .child(div().flex().flex_none().items_center().gap(px(8.)).pb(px(4.)).child(div().label(LG).text_color(FG).child("Your rules")).child(div().body(XS).text_color(FAINT).child("top of the filter, first one wins")).child(div().flex_1())
                 .child(ghost("new").child(icon('\u{f067}', XS)).child("New rule").tooltip(tip("Make a rule from any conditions, ahead of everything else")).on_click(cx.listener(|this, _, _, cx| this.add(cx)))))
             .when(none, |d| d.child(empty("No rules of your own yet. Make one to show, hide or restyle anything by its conditions.")))
             .children(rows)
@@ -205,7 +205,7 @@ impl Rules {
                 // Its names come with the first read of the filter.
                 let id = key(if names.is_empty() { "add0" } else { "add" });
                 let add = adder(id, hint, names, pops, on(move |v: String, _, cx| { let v = Str::from(rules::clean(&v)); if !v.is_empty() { edit(Box::new(move |c| if !c.has(&v) { c.values.push(v) }), cx) } }), window, cx);
-                div().flex().flex_col().gap(px(4.)).when(!chips.is_empty(), |d| d.child(line().children(chips))).child(add).children(bad.map(|b| div().num(XS).text_color(WARN).child(b))).into_any_element()
+                div().flex().flex_col().gap(px(4.)).when(!chips.is_empty(), |d| d.child(line().children(chips))).child(add).children(bad.map(|b| div().body(XS).text_color(WARN).child(b))).into_any_element()
             }
             Input::Number(min, max) => {
                 let n = js::number(&first);
@@ -218,7 +218,7 @@ impl Rules {
             Input::Bool => line().child(segmented(SharedString::from(key("yes")), first == "True", &[(true, "Yes", None, GOLD_HI), (false, "No", None, GOLD_HI)], on(move |yes, w, cx| set_value(if yes { "True" } else { "False" }.into(), w, cx)))).into_any_element(),
             Input::Tier(..) => line().children(rules::ITEM_TIERS.map(|t| {
                 let (lit, edit) = (rules::tier_lit(&op, js::number(&first), t), edit.clone());
-                div().placed(t as usize).w(px(32.)).py(px(2.)).flex().justify_center().border_1().num(SM).cursor_pointer().child(format!("T{t}"))
+                div().placed(t as usize).w(px(32.)).py(px(2.)).flex().justify_center().border_1().body(SM).cursor_pointer().child(format!("T{t}"))
                     .map(|d| if lit { d.bg(ACCENT).border_color(ACCENT).text_color(c(0x14100a)).semibold() } else { d.bg(PANEL_2).border_color(LINE).text_color(DIM).hover(|s| s.border_color(LINE_STRONG).text_color(FG)) })
                     .tooltip(tip(if t == 5 { "Tier 5 only".into() } else { format!("Tier {t} and up") }))
                     .on_click(move |_, _, cx| edit(Box::new(move |c| { c.op = ">=".into(); c.values = vec![Str::from(t.to_string())] }), cx))
@@ -226,7 +226,7 @@ impl Rules {
             Input::Influence => line().child(choose(key("inf"), &first, same(&[&["None"][..], &rules::INFLUENCES].concat()), pops, set_value).w(px(110.))).into_any_element(),
         };
         div().placed(i).flex().items_start().gap(px(6.)).py(px(4.)).border_b_1().border_color(LINE_SOFT)
-            .child(div().w(px(88.)).flex_none().pt(px(4.)).num(XS).text_color(DIM).child(name.clone())).child(div().flex_1().min_w_0().child(value))
+            .child(div().w(px(88.)).flex_none().pt(px(4.)).body(XS).text_color(DIM).child(name.clone())).child(div().flex_1().min_w_0().child(value))
             .child(icon_button("gone", '\u{f00d}', format!("Remove {name}")).on_click(cx.listener(move |this, _, _, cx| this.change(id, cx, |r| if i < r.conditions.len() { r.conditions.remove(i); }))))
             .into_any_element()
     }
@@ -265,7 +265,7 @@ impl Rules {
                 .child(slide("on", is_on).tooltip(tip(if is_on { "Switch this rule off" } else { "Switch it on" })).on_click(cx.listener(move |this, _, _, cx| this.change(id, cx, |r| r.on = !is_on))))
                 .child(icon_button("remove", '\u{f1f8}', "Remove this rule").on_click(cx.listener(move |this, _, _, cx| this.remove(id, cx))))
                 .child(info("first", "Goes above every other rule, so it wins for every item it catches.")))
-            .child(heading("When the item is")).children(conditions).child(div().flex().child(more)).child(line.num(XS))
+            .child(heading("When the item is")).children(conditions).child(div().flex().child(more)).child(line.body(XS))
             .child(heading("Show it like")).child(look).into_any_element()
     }
 }

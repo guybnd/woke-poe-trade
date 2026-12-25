@@ -64,7 +64,7 @@ impl SessionsWindow {
         let words: SharedString = r.text.clone().into();
         div().flex().items_start().gap(px(8.)).px(PAD).py(px(3.)).body(MD).when(r.rating == Rating::Ok, |d| d.text_color(DIM))
             .child(chip.map_or_else(|| div().flex_none().w(px(37.4)).into_any_element(), |c| c.into_any_element()))
-            .child(div().placed(("mod", i)).flex_1().min_w_0().tooltip(mod_tip(if self.now.poe2 { "Waystone mod" } else { "Map mod" }, &r.text, vec![says])).child(words).when(!known, |d| d.child(div().text_color(FAINT).num(XS).child("(not recognised)"))))
+            .child(div().placed(("mod", i)).flex_1().min_w_0().tooltip(mod_tip(if self.now.poe2 { "Waystone mod" } else { "Map mod" }, &r.text, vec![says])).child(words).when(!known, |d| d.child(div().text_color(FAINT).body(XS).child("(not recognised)"))))
     }
     /// How to have them next time, with the player's own key.
     fn cues(&self) -> Div {

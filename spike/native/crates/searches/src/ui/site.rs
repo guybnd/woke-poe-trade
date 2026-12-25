@@ -58,7 +58,7 @@ impl SearchesWindow {
         let mut ends = vec![];
         if open.live {
             let (feature, on) = (feature.clone(), s.ping);
-            ends.push(div().placed("site-ping").flex().flex_none().items_center().gap(px(4.)).h(px(20.)).px(px(7.)).rounded(px(2.)).border_1().num(XS).cursor_pointer().reach()
+            ends.push(div().placed("site-ping").flex().flex_none().items_center().gap(px(4.)).h(px(20.)).px(px(7.)).rounded(px(2.)).border_1().body(XS).cursor_pointer().reach()
                 .map(|d| if on { d.border_color(ACCENT).bg(ACCENT_SOFT).text_color(ACCENT) } else { d.border_color(LINE).text_color(DIM).hover(|s| s.text_color(FG)) })
                 .child(icon('\u{f0f3}', XS)).child("Ping").tooltip(tip(if on { "Beeps when a new result appears" } else { "Beep and flash when a new result appears on this page" }))
                 .on_click(move |_, _, _| feature.act(Do::Ping(!on))).into_any_element());

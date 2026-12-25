@@ -74,7 +74,7 @@ impl Flasks {
     fn put(&self, cx: &mut App, f: impl FnOnce(&mut FlaskSettings)) { let set = self.set; change(&self.p, cx, |_, w| f(w.flasks.get_mut(set))) }
     fn card(&self, sign: char, title: &'static str, says: String, body: AnyElement) -> gpui::Stateful<gpui::Div> {
         let head = div().placed("head").flex().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(8.)).mb(px(2.)).border_b_1().border_color(LINE).bg(vertical(ca(0xffffff, 0.04), ca(0xffffff, 0.))).label(XS).text_color(GOLD_HI).child(icon(sign, XS).text_color(ACCENT)).child(title);
-        let head = if says.is_empty() { head.child(div().num(XS).text_color(FAINT).child("white or magic, in maps")) } else { head.tooltip(tip(says)) };
+        let head = if says.is_empty() { head.child(div().body(XS).text_color(FAINT).child("white or magic, in maps")) } else { head.tooltip(tip(says)) };
         div().placed(title).min_w_0().pb(px(2.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.22)).child(head).child(body)
     }
     fn top(&self, f: &FlaskSettings, is_on: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -88,7 +88,7 @@ impl Flasks {
         div().flex().flex_none().items_center().gap(px(8.))
             .child(toggle("flasks-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Score endgame rares, flasks and tinctures" } else { "Off: the filter's plain rules decide" })))
             .child(info("info", &words)).child(ladder)
-            .child(div().placed("bias").num(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
+            .child(div().placed("bias").body(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
                 .tooltip(tip(format!("The line is {} at {}: where Strictness puts it{}. Strictness still moves it.", points_text(pts(line_at(f.need, self.level))), LEVEL_NAMES[self.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))
             .when(bias != 0., |d| d.child(tool("line-back", "The line back to where Strictness puts it").on_click(cx.listener(|this, _, _, cx| this.put(cx, |f| f.need = 4.)))))
             .child(div().flex_1())
@@ -137,7 +137,7 @@ impl Flasks {
             }));
             Self::box_of(v).placed(i).when(f.off.iter().any(|o| **o == *format!("q{}", 20 + i)), |d| d.opacity(0.5)).tooltip(tip(format!("Quality {}%{}", 20 + i, if i == 10 { "+" } else { "" }))).child(points(format!("flask-q{i}"), v, put, window, cx))
         }).collect();
-        div().flex().flex_col().gap(px(3.)).px(px(8.)).pt(px(3.)).pb(px(4.)).num(XS)
+        div().flex().flex_col().gap(px(3.)).px(px(8.)).pt(px(3.)).pb(px(4.)).body(XS)
             .child(line().children((0..f.q.len()).map(|i| div().flex().flex_1().justify_center().text_color(FAINT).child((20 + i).to_string())))).child(line().children(cells)).into_any_element()
     }
     fn level_card(&self, f: &FlaskSettings, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -145,7 +145,7 @@ impl Flasks {
         let put = on(move |n: Option<f64>, _: &mut Window, cx: &mut App| if let Some(n) = n { change(&p, cx, |_, w| w.flasks.get_mut(set).i85 = js::precision(from_pts(n), 4).max(1.)) });
         let line = || div().flex().items_center().gap(px(3.));
         let head = |t: String| div().flex().flex_1().justify_center().text_color(FAINT).child(t);
-        div().flex().flex_col().gap(px(3.)).px(px(8.)).pt(px(3.)).pb(px(4.)).num(XS).child(line().child(head(format!("Under {}", self.top))).child(head(format!("{}+", self.top))))
+        div().flex().flex_col().gap(px(3.)).px(px(8.)).pt(px(3.)).pb(px(4.)).body(XS).child(line().child(head(format!("Under {}", self.top))).child(head(format!("{}+", self.top))))
             .child(line().child(Self::box_of(0.).child("0")).child(Self::box_of(v).child(points("flask-i85", v, put, window, cx)))).into_any_element()
     }
     fn chart(&self, f: &FlaskSettings, cx: &mut Context<Self>) -> AnyElement {
@@ -164,7 +164,7 @@ impl Flasks {
                     .child(label(r.name.as_str(), &self.looks[*s as usize], 0.7, *s == 0)).child(div().flex_none().text_color(if *s == 0 { FAINT } else { GOLD_HI }).child(points_text(*n)))
                     .tooltip(name_tip(&self.p.filter, r.name.as_str(), "magic", Some(format!("{}: {} points, {}", bands[i].1, points_text(*n), STEP_NAMES[*s as usize]))))))
         }).collect();
-        div().flex().flex_col().gap(px(2.)).px(px(8.)).pt(px(3.)).pb(px(4.)).num(XS)
+        div().flex().flex_col().gap(px(2.)).px(px(8.)).pt(px(3.)).pb(px(4.)).body(XS)
             .child(line().child(first()).child(div().placed("rank").flex().flex_none().w(px(120.)).justify_center().text_color(FAINT).child(icon('\u{f3ed}', XS)).tooltip(tip("Rank"))).children(bands.iter().map(|b| div().flex().flex_1().justify_center().text_color(FAINT).child(b.0.clone()))))
             .children(rows).into_any_element()
     }

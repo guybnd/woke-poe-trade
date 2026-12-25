@@ -362,7 +362,7 @@ impl ItemCard {
     }
 
     fn cap(key: impl Into<SharedString>, lit: bool) -> gpui::Div {
-        div().px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).num(XS).bold().when(!lit, |d| d.opacity(0.55)).child(key.into())
+        div().px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).mono(XS).bold().when(!lit, |d| d.opacity(0.55)).child(key.into())
     }
     /// The item: its art, its name in its rarity's colour, its base under it.
     fn head(&self, facts: &Facts, levels: bool, lit: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -374,12 +374,12 @@ impl ItemCard {
         let me = cx.entity();
         let area = levels.then(|| {
             let set = on(move |v: f64, _: &mut Window, cx: &mut App| me.update(cx, |this, cx| if (1. ..=86.).contains(&v) { this.area = Some(v.round()); this.work(cx); cx.notify() }));
-            div().placed("area").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).child("AL").child(div().w(px(51.)).px(px(4.)).py(px(1.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).text_color(FG).child(number("area-level", self.area.unwrap_or_else(|| self.p.filter.read(cx).area_level()), set, window, cx))).tooltip(tip("Area level: AreaLevel conditions use it. It follows the last map or zone you entered."))
+            div().placed("area").flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(DIM).child("AL").child(div().w(px(51.)).px(px(4.)).py(px(1.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).text_color(FG).child(number("area-level", self.area.unwrap_or_else(|| self.p.filter.read(cx).area_level()), set, window, cx))).tooltip(tip("Area level: AreaLevel conditions use it. It follows the last map or zone you entered."))
         });
-        let go = self.go_words().map(|words| div().placed("go").flex().flex_none().items_center().gap(px(6.)).px(px(10.)).py(px(4.)).border_1().border_color(c(0xe0b860)).rounded(px(2.)).num(SM).text_color(c(0xf3d48a)).bg(ca(0xe0b860, 0.16)).cursor_pointer().hover(|s| s.bg(ca(0xe0b860, 0.26)))
+        let go = self.go_words().map(|words| div().placed("go").flex().flex_none().items_center().gap(px(6.)).px(px(10.)).py(px(4.)).border_1().border_color(c(0xe0b860)).rounded(px(2.)).body(SM).text_color(c(0xf3d48a)).bg(ca(0xe0b860, 0.16)).cursor_pointer().hover(|s| s.bg(ca(0xe0b860, 0.26)))
             .child(Self::cap("G", lit)).child("Go to rule ›").tooltip(tip(words)).on_click(cx.listener(|this, _, _, cx| this.go(cx))));
         div().flex().items_center().gap(px(8.)).child(art)
-            .child(div().flex_1().min_w_0().flex().flex_col().child(div().label(LG).line_clamp(2).text_color(ink).child(title.to_string()).children(places::word(|| format!("card: {title}{}{sub}", if sub.is_empty() { "" } else { " " })))).when(!sub.is_empty(), |d| d.child(div().num(XS).text_color(DIM).truncate().child(sub.to_string()))))
+            .child(div().flex_1().min_w_0().flex().flex_col().child(div().label(LG).line_clamp(2).text_color(ink).child(title.to_string()).children(places::word(|| format!("card: {title}{}{sub}", if sub.is_empty() { "" } else { " " })))).when(!sub.is_empty(), |d| d.child(div().body(XS).text_color(DIM).truncate().child(sub.to_string()))))
             .children(area).children(go).into_any_element()
     }
     fn answer(&self, s: &Says, found: &Found, facts: &Facts) -> gpui::Div {
@@ -389,9 +389,9 @@ impl ItemCard {
         let drawn = match &s.look { Some(l) => div().min_w_0().child(label(text, l, 0.6, !s.visible)), None => div().flex().min_w_0().items_center().gap(px(6.)).child(label(text, &found.look, 1.15, !s.visible)).child(extras(&found.look, &self.p.filter)) };
         div().flex().flex_col().gap(px(4.)).px(px(10.)).py(px(8.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.))
             .child(div().flex().items_center().gap(px(8.)).child(div().flex_none().label(LG).text_color(if s.maybe { WARN } else if up { UP } else { DOWN }).child(s.verdict.clone()).children(places::word(|| format!("card says: {}", s.verdict))).children(places::word(|| format!("card keys: {}", std::iter::once(&s.hide).chain(&s.keys).chain([&s.auto]).filter(|k| k.on).map(|k| k.label.as_ref()).collect::<Vec<_>>().join(", "))))).child(drawn))
-            .child(div().num(XS).text_color(DIM).child(s.why.clone()).children(places::word(|| format!("card why: {}", s.why))))
+            .child(div().body(XS).text_color(DIM).child(s.why.clone()).children(places::word(|| format!("card why: {}", s.why))))
             // Rules above that may catch it first, when the copy doesn't say (Vaal...).
-            .when(!found.maybe.is_empty(), |d| d.child(div().placed("maybe").num(XS).text_color(WARN).child(found.maybe_label()).tooltip(tip(found.maybe_tip()))))
+            .when(!found.maybe.is_empty(), |d| d.child(div().placed("maybe").body(XS).text_color(WARN).child(found.maybe_label()).tooltip(tip(found.maybe_tip()))))
             .child(div().num(XS).child(s.price.clone()))
     }
     /// What the filter picks, Hide, and the steps on their number keys.
@@ -399,21 +399,21 @@ impl ItemCard {
         let key = |k: &Key, cx: &mut Context<Self>| {
             let (auto, off) = (k.key == 9, k.act.is_none() && k.key != 9);
             let top = if auto { div().text_color(DIM).child(icon('\u{f0e2}', XS)) } else { Self::cap(k.key.to_string(), lit) };
-            div().placed(("key", k.key as usize)).flex_1().min_w_0().flex().flex_col().items_center().gap(px(2.)).px(px(2.)).py(px(4.)).border_1().rounded(px(2.)).num(XS)
+            div().placed(("key", k.key as usize)).flex_1().min_w_0().flex().flex_col().items_center().gap(px(2.)).px(px(2.)).py(px(4.)).border_1().rounded(px(2.)).body(XS)
                 .border_color(if k.on { ACCENT } else { LINE }).bg(if k.on { ACCENT_SOFT } else { PANEL_2 }).tooltip(tip(k.title.clone())).when(off, |d| d.opacity(0.4))
                 .child(top).child(div().w_full().flex().flex_wrap().items_center().justify_center().gap_x(px(4.)).text_center().line_height(woke_ui::look::tall(14.)).children(k.css.map(|ink| div().flex_none().size(px(7.)).rounded_full().bg(ink))).child(div().max_w_full().child(k.label.clone())))
                 .when_some(k.act.clone(), |d, act| d.cursor_pointer().hover(|s| s.border_color(ACCENT)).on_click(cx.listener(move |this, _, _, cx| this.run(act.clone(), cx))))
         };
         let last = s.keys.last().map_or(1, |k| k.key);
         div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).child(key(&s.auto, cx)).child(key(&s.hide, cx)).children(s.keys.iter().map(|k| key(k, cx))))
-            .when(!lit, |d| d.child(div().num(XS).text_color(FAINT).child(format!("Move the mouse onto this card, then press {}, or 0 to hide it.", if last > 1 { format!("1-{last}") } else { "1".into() }))))
+            .when(!lit, |d| d.child(div().body(XS).text_color(FAINT).child(format!("Move the mouse onto this card, then press {}, or 0 to hide it.", if last > 1 { format!("1-{last}") } else { "1".into() }))))
     }
     /// The tour's card under the part it is about.
     fn tour(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
         if at != self.tour || !self.p.filter.read(cx).is_open(SEEN) { return None }
         let (title, text) = TOUR[at];
         let more = at + 1 < TOUR.len();
-        Some(div().flex().flex_col().gap(px(4.)).px(px(8.)).py(px(6.)).bg(PANEL_SOLID).border_1().border_color(ACCENT).num(XS)
+        Some(div().flex().flex_col().gap(px(4.)).px(px(8.)).py(px(6.)).bg(PANEL_SOLID).border_1().border_color(ACCENT).body(XS)
             .child(div().flex().items_center().justify_between().label(XS).text_color(ACCENT).child(format!("{} of {} · {title}", at + 1, TOUR.len())).child(icon_button("tour-end", '\u{f00d}', "End the tour").on_click(cx.listener(|this, _, _, cx| this.end_tour(cx)))))
             .child(div().body(XS).child(text))
             .child(div().flex().justify_end().gap(px(4.)).child(ghost("tour-done").child("Got it").on_click(cx.listener(|this, _, _, cx| this.end_tour(cx))))
@@ -494,7 +494,7 @@ impl Render for ItemCard {
         // No room for the crest between the carved ends: a plain name at the left, as in every tool's window (title-fit.ts).
         let name = crate::title_width(TITLE, window);
         let crest = (name + 12.) / 2. + if poe2 { 85. } else { 33. } <= wide / 2. - 138.;
-        div().placed("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y - self.folded.unwrap_or_default()).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).map(|d| if folded { d.h(px(BAR)) } else { d.pt(px(BAR)).px(px(11.)).pb(px(11.)) }).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
+        div().placed("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y - self.folded.unwrap_or_default()).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).map(|d| if folded { d.h(px(BAR)) } else { d.pt(px(BAR)).px(px(11.)).pb(px(11.)) }).border_1().border_color(c(0)).text_color(FG).body(MD).occlude()
             .when(dirty && !folded, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
             .child(art::floor(set))
             .when(!folded, |d| d.child(div().relative().flex().flex_col().when(tall.is_some(), |d| d.flex_1().min_h_0()).bg(woke_ui::look::VEIL).children(banner).child(div().placed("card-body").flex().flex_col().map(|d| if tall.is_some() { d.flex_1().min_h_0() } else { d.max_h(most) }).overflow_y_scroll().child(body)).child(footer)))

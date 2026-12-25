@@ -70,8 +70,8 @@ impl Page {
         });
         let look = (step > 0).then(|| div().flex().child(label(r.name, &ink(step), 0.7, false)));
         div().flex().flex_none().items_center().gap(px(10.)).px(px(10.)).py(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
-            .child(picture(f, r.gives, 18.)).child(div().flex_none().min_w(px(110.)).num(SM).text_color(NAME).child(r.name))
-            .child(div().flex().min_w(px(115.)).num(XS).text_color(DIM).child(div().pr(px(4.)).child("→")).child(div().placed(("gives", i)).child(gives(r)).tooltip(name_tip(&self.p.filter, r.gives, "currency", None)))
+            .child(picture(f, r.gives, 18.)).child(div().flex_none().min_w(px(110.)).body(SM).text_color(NAME).child(r.name))
+            .child(div().flex().min_w(px(115.)).body(XS).text_color(DIM).child(div().pr(px(4.)).child("→")).child(div().placed(("gives", i)).child(gives(r)).tooltip(name_tip(&self.p.filter, r.gives, "currency", None)))
                 .children(worth.map(|w| div().child(format!(" · {}", f.rates().text(w, None))))))
             .child(div().flex_1()).children(look)
             .child(step_button(("step", i), (step > 0).then(|| ink(step))).child(spot.mark()).child(icon(sign, px(11.))).child(words).child(icon('\u{f0d7}', px(10.)).opacity(0.7)).tooltip(tip(says)).on_click(open))
@@ -109,8 +109,8 @@ impl Render for Page {
         let rows: Vec<_> = RECIPES.iter().enumerate().map(|(i, r)| self.row(i, r, cx)).collect();
         div().placed("recipes").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(12.)).py(px(10.))
             .child(div().flex().flex_none().items_center().gap(px(8.)).mb(px(4.)).child(toggle("on", is_on, "Prices decide endgame loot", set))
-                .child(div().px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).num(XS).text_color(DIM).child("Beta")).child(info("info", INFO_)))
-            .children(rows).child(div().num(SM).text_color(DIM).child(note)).child(self.chaos(cx))
+                .child(div().px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).body(XS).text_color(DIM).child("Beta")).child(info("info", INFO_)))
+            .children(rows).child(div().body(SM).text_color(DIM).child(note)).child(self.chaos(cx))
     }
 }
 

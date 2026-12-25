@@ -61,7 +61,7 @@ pub fn notes(it: &Row, r: &RowFacts, eff: &Eff, rates: &Rates) -> Vec<Note> {
 pub fn note_view(i: usize, n: &Note, f: &Filter) -> AnyElement {
     let ink = match n.ink { Ink::Unique => UNIQUE, Ink::Corrupted => c(0xd26b6b), Ink::Edited => ACCENT };
     let words = SharedString::from(n.tip.clone());
-    div().placed(("note", i)).flex().flex_none().max_w_full().items_center().gap(px(3.)).num(XS).text_color(ink).whitespace_nowrap()
+    div().placed(("note", i)).flex().flex_none().max_w_full().items_center().gap(px(3.)).body(XS).text_color(ink).whitespace_nowrap()
         .when(n.ink == Ink::Corrupted, |d| d.ml(px(6.)).child(picture(f, "Vaal Orb", 14.))).when(n.text.starts_with(' '), |d| d.pl(px(3.)))
         .child(div().min_w_0().truncate().child(SharedString::from(n.text.trim_start().to_string()))).when(!words.is_empty(), |d| d.tooltip(tip(words))).into_any_element()
 }
@@ -138,7 +138,7 @@ pub fn exceptional(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement 
         if line.is_empty() { break }
         rows.push(div().flex().gap(px(18.)).children(line));
     }
-    div().flex().flex_col().flex_none().gap(px(4.)).px(px(8.)).py(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).num(SM)
+    div().flex().flex_col().flex_none().gap(px(4.)).px(px(8.)).py(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).body(SM)
         .child(div().flex().items_center().gap(px(6.)).child(div().placed("exceptional").bold().text_color(UNIQUE).child("Exceptional uniques").tooltip(tip("Exceptional uniques: price multipliers"))).child(info("exceptional-info", HELP)))
         .child(div().flex().flex_col().gap(px(4.)).children(rows)).into_any_element()
 }
@@ -155,16 +155,16 @@ pub fn jewel_card(p: &PageCx, list: &[(Row, u8)], cx: &App) -> AnyElement {
     let f = p.filter.read(cx);
     let (rates, open) = (f.rates(), f.is_open("unique-jewels"));
     let fold = { let f = p.filter.clone(); on(move |(), _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.fold("unique-jewels", cx))) };
-    let head = header("unique-jewels", open, fold).child(picture(f, "Prismatic Jewel", 18.)).child(div().num(SM).text_color(crate::parts::bits::NAME).child("Unique jewels"))
-        .child(div().num(XS).text_color(DIM).child(format!("{} of {} show · set in Uniques", list.iter().filter(|x| x.1 > 0).count(), list.len())));
+    let head = header("unique-jewels", open, fold).child(picture(f, "Prismatic Jewel", 18.)).child(div().body(SM).text_color(crate::parts::bits::NAME).child("Unique jewels"))
+        .child(div().body(XS).text_color(DIM).child(format!("{} of {} show · set in Uniques", list.iter().filter(|x| x.1 > 0).count(), list.len())));
     let rows = list.iter().enumerate().filter(|_| open).map(|(i, (r, step))| {
         let (nav, name) = (p.nav.clone(), r.name.clone());
         let top = r.top.clone();
-        div().placed(("jewel", i)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(1.)).num(SM).cursor(woke_ui::cursors::ROW).rounded(px(2.)).hover(|s| s.bg(PANEL_2))
+        div().placed(("jewel", i)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(1.)).body(SM).cursor(woke_ui::cursors::ROW).rounded(px(2.)).hover(|s| s.bg(PANEL_2))
             .child(picture(f, top.as_deref().unwrap_or(&r.name), 18.))
             .child(div().placed("name").flex().flex_1().min_w_0().truncate().text_color(c(0xc9b98c)).child(top.as_ref().unwrap_or(&r.name).to_string()).children(top.as_ref().map(|_| div().text_color(FAINT).child(format!(" · {}", r.name)))).tooltip(row_tip(&p.filter, r)))
             .child(div().placed("price").flex().flex_none().justify_end().w(px(88.)).child(rates.text(r.chaos, None)).when(r.est, |d| d.child(div().text_color(FAINT).child(" est."))).tooltip(tip(price_note(f, r).unwrap_or_default())))
-            .child(div().flex_none().px(px(5.)).rounded(px(2.)).num(XS).bg(STEP_CSS[*step as usize]).text_color(if *step >= 3 { c(0x140f08) } else { c(0xefe4cc) }).child(STEP_NAMES[*step as usize]))
+            .child(div().flex_none().px(px(5.)).rounded(px(2.)).body(XS).bg(STEP_CSS[*step as usize]).text_color(if *step >= 3 { c(0x140f08) } else { c(0xefe4cc) }).child(STEP_NAMES[*step as usize]))
             .child(div().placed("go").flex_none().text_color(FAINT).child(icon('\u{f061}', XS)).tooltip(tip("Open in Uniques")))
             .on_click(move |_, _, cx| nav.update(cx, |n, cx| n.open_item(Kind::Uniques, name.clone(), cx)))
     }).collect::<Vec<_>>();

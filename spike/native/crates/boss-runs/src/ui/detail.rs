@@ -86,7 +86,7 @@ impl BossRunsWindow {
         let id = b.id.clone();
         div().placed("side").flex().flex_col().flex_none().w(wide(240.)).gap(px(10.)).px(PAD).py(px(10.)).overflow_y_scroll()
             .children(it.luck.as_ref().map(|l| self.luck(l)))
-            .child(boxed().child(caps("Entry")).children(entry).children(note.map(|n| div().num(XS).text_color(FAINT).child(n))))
+            .child(boxed().child(caps("Entry")).children(entry).children(note.map(|n| div().body(XS).text_color(FAINT).child(n))))
             .child(strong("log-kill").child(icon('\u{2b}', XS)).child("Log a kill").on_click(cx.listener(move |this, _, _, cx| this.start_log(id.clone(), cx))))
     }
     fn luck(&self, l: &Luck) -> impl IntoElement + use<> {
@@ -102,7 +102,7 @@ impl BossRunsWindow {
             .children(top.map(|runs| line(format!("Runs for one {}", name.strip_suffix(" Support").unwrap_or(name)).into(), format!("~{}", js::num(js::round(runs))).into_any_element())))
             .children(top.map(|_| line("Profit without it".into(), price("without", l.profit_without_top))))
             .child(div().placed("luck-bar").flex().items_center().gap(px(8.)).tooltip(tip(bar.tip.clone()))
-                .child(div().flex_none().num(XS).text_color(DIM).child("Top drop"))
+                .child(div().flex_none().body(XS).text_color(DIM).child("Top drop"))
                 .child(div().flex_1().min_w_0().child(bars::share(bar.share, if bar.swingy { WARN } else { UP }, Some(SWINGY))))
                 .child(chip("luck-word", false, false).line_height(relative(1.2)).child(bar.word())))
     }

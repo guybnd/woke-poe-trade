@@ -78,7 +78,7 @@ impl LabGemsWindow {
                 .child(switch("runner", '\u{f70c}', s.set.runner, "Runner: count the lab entry, the gem you insert and your run time").on_click(self.click(move || Do::Runner(runner)))))
     }
     fn tools(&self, s: &Shown, w: &mut Window, cx: &mut App) -> Div {
-        let label = |t: &'static str| div().flex_none().num(SM).text_color(FAINT).whitespace_nowrap().child(t);
+        let label = |t: &'static str| div().flex_none().body(SM).text_color(FAINT).whitespace_nowrap().child(t);
         let about = format!("EV: the best of 3 offered gems. Unpriced{} gems count as 0. poe.ninja prices, uncorrupted only.", if s.set.skip_thin { " and thin" } else { "" });
         let states = STATES.map(|x| (x, state_text(x).into())).to_vec();
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.)).child(label("Bring"))
@@ -92,7 +92,7 @@ impl LabGemsWindow {
     }
     fn runner(&self, s: &Shown, sums: &Sums) -> Option<Stateful<Div>> {
         let ran = sums.ran?;
-        let part = || div().flex().flex_none().items_center().gap(px(3.)).num(XS).text_color(DIM).whitespace_nowrap();
+        let part = || div().flex().flex_none().items_center().gap(px(3.)).body(XS).text_color(DIM).whitespace_nowrap();
         let minutes = woke_net::js::num(s.set.minutes);
         Some(div().placed("runner-line").flex().flex_none().flex_wrap().items_center().gap(px(10.)).px(PAD).py(px(6.)).border_b_1().border_color(LINE)
             .child(icon('\u{f70c}', MD).text_color(FAINT))

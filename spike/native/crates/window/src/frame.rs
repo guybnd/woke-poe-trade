@@ -558,7 +558,7 @@ impl Render for Frame {
             Some(h) => d.h(own(h)),
             // Rows that are on their way don't make it jump.
             None => d.max_h(own(high)).when(busy, |d| d.min_h(own((f64::from(f32::from(was)) - self.under).min(high)))),
-        }).text_color(FG).num(MD)
+        }).text_color(FG).body(MD)
             .on_mouse_down(MouseButton::Right, cx.listener(|f, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); if !price::units_menu(e.position, &f.popups, cx) && !typing(w) { f.menu(e.position, cx) } }))
             .capture_any_mouse_down(|_, _, _| price::forget());
         let inside = if small { inside.bg(PANEL_SOLID).child(title).child(self.popups.clone()) } else {

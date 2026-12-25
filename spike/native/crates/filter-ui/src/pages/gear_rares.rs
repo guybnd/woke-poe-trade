@@ -168,7 +168,7 @@ impl Rares {
         div().flex().flex_none().items_center().gap(px(8.))
             .child(toggle("weights-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Weights decide endgame gear" } else { "Off: our own gear rules decide" })))
             .child(info("info", &words)).child(ladder)
-            .child(div().placed("bias").num(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
+            .child(div().placed("bias").body(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
                 .tooltip(tip(format!("The line is {line} at {}: where Strictness puts it{}. Strictness still moves it.", LEVEL_NAMES[now.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))
             .when(bias != 0., |d| d.child(tool("line-back", '\u{f0e2}', "Gear line back to where Strictness puts it".into(), false).on_click(cx.listener(|this, _, _, cx| change(&this.p, cx, |_, w| { w.need = woke_loot::weight_settings::need_default(); w.line_v = 1 })))))
             .child(div().flex_1())
@@ -280,7 +280,7 @@ impl Rares {
         let own = (!self.now.own.is_empty()).then(|| {
             let list = self.now.own.iter().map(|(n, was, to)| format!("{n} {} → {}", gear::rank_text(*was), gear::rank_text(*to))).collect::<Vec<_>>().join(", ");
             let nav = self.p.nav.clone();
-            div().placed("own-ranks").flex().items_center().gap(px(3.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).num(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f007}', px(9.))).child(self.now.own.len().to_string())
+            div().placed("own-ranks").flex().items_center().gap(px(3.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).body(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f007}', px(9.))).child(self.now.own.len().to_string())
                 .tooltip(tip(format!("Ranks you set: {list}. Click to see them in Base ranks."))).on_click(move |_, _, cx| { cx.stop_propagation(); nav.update(cx, |n, cx| n.pick_gear(crate::nav::Gear::Ranks, cx)) }).into_any_element()
         });
         let h = |n: usize| 28. + 19. * n as f32 + 6.;
@@ -327,13 +327,13 @@ impl Rares {
         let line = || div().flex().items_center().gap(px(3.));
         let heads = line().child(div().flex_none().w(woke_ui::look::wide(34.))).children((1..=5).map(|n| div().placed(n as usize).flex().flex_1().justify_center().text_color(FAINT).child(if n == 1 { "None".to_string() } else { format!("T{n}") }).tooltip(tip(if n == 1 { "No drop tier: the label shows no tier".to_string() } else { format!("Tier {n}") }))));
         let rows: Vec<_> = gear::TIERS.iter().map(|(label, ink, keys)| line().child(div().flex_none().w(woke_ui::look::wide(34.)).text_color(c(*ink)).child(*label)).children(keys.iter().map(|k| self.cell(*k, format!("{label}, {}", k.label()), window, cx)).collect::<Vec<_>>())).collect();
-        div().flex().flex_col().gap(px(3.)).px(px(8.)).pt(px(3.)).pb(px(4.)).num(XS).child(heads).children(rows).into_any_element()
+        div().flex().flex_col().gap(px(3.)).px(px(8.)).pt(px(3.)).pb(px(4.)).body(XS).child(heads).children(rows).into_any_element()
     }
     fn quality(&self, keys: Vec<Wk>, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let line = || div().flex().items_center().gap(px(2.));
         let heads = line().children(keys.iter().map(|k| div().flex().flex_1().min_w_0().justify_center().text_color(FAINT).child(k.label().replace('%', ""))));
         let cells: Vec<_> = keys.iter().map(|k| self.cell(*k, format!("Quality {}", k.label()), window, cx)).collect();
-        div().flex().flex_col().gap(px(2.)).px(px(6.)).pt(px(3.)).pb(px(4.)).num(px(10.)).child(heads).child(line().children(cells)).into_any_element()
+        div().flex().flex_col().gap(px(2.)).px(px(6.)).pt(px(3.)).pb(px(4.)).body(px(10.)).child(heads).child(line().children(cells)).into_any_element()
     }
 
     // ---- looks ----
@@ -372,7 +372,7 @@ impl Rares {
             });
             div().placed(name).flex().items_start().gap(px(6.)).p(px(3.)).border_1().border_dashed().border_color(crate::parts::bits::NONE).rounded(px(2.)).bg(ca(0, 0.22)).tooltip(tip(job))
                 .drag_over::<Dragged>(|s, _, _, _| s.border_color(ACCENT)).on_drop(cx.listener(move |this, d: &Dragged, _, cx| { let k = d.0; change(&this.p, cx, |_, w| gear::move_look(w, k, Some(ch), None)) }))
-                .child(div().flex_none().w(px(104.)).num(XS).semibold().text_color(FG).child(name)).child(div().flex().flex_1().flex_wrap().items_center().gap(px(3.)).children(chips).children(add))
+                .child(div().flex_none().w(px(104.)).body(XS).semibold().text_color(FG).child(name)).child(div().flex().flex_1().flex_wrap().items_center().gap(px(3.)).children(chips).children(add))
         })).into_any_element()
     }
 }
@@ -389,7 +389,7 @@ pub(super) fn swatch(k: Look) -> gpui::Div {
     if let [one] = list { return d.bg(c(*one)) }
     d.children(list.windows(2).map(|w| div().flex_1().h_full().bg(linear_gradient(90., linear_color_stop(c(w[0]), 0.), linear_color_stop(c(w[1]), 1.)))))
 }
-fn look_chip(_: Look) -> gpui::Div { div().relative().flex().flex_none().items_center().gap(px(4.)).num(XS).h(woke_ui::look::tall(18.)).px(px(6.)).rounded(px(2.)).bg(PANEL).border_1().border_color(LINE).whitespace_nowrap() }
+fn look_chip(_: Look) -> gpui::Div { div().relative().flex().flex_none().items_center().gap(px(4.)).body(XS).h(woke_ui::look::tall(18.)).px(px(6.)).rounded(px(2.)).bg(PANEL).border_1().border_color(LINE).whitespace_nowrap() }
 /// A look chip under the mouse.
 struct Dragged(Look);
 impl Render for Dragged { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { look_chip(self.0).text_color(FG).child(swatch(self.0)).child(self.0.label()) } }

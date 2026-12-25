@@ -122,7 +122,7 @@ fn coin(unit: &str, (gap, size): Coins, poe2: bool) -> Div {
 /// A price on one line, each unit as its coin. `size` is the text's own.
 pub fn price_text(text: &str, size: f32, poe2: bool) -> Div { priced(text, size, beside(size), poe2) }
 /// The same in a tool's window, with the coins its tables have.
-pub fn window_price(text: &str, size: f32, poe2: bool) -> Div { priced(text, size, IN_WINDOW, poe2) }
+pub fn window_price(text: &str, size: f32, poe2: bool) -> Div { priced(text, size, IN_WINDOW, poe2).digits() }
 fn priced(text: &str, size: f32, coins: Coins, poe2: bool) -> Div {
     let parts = split_price(text).into_iter().map(|(t, unit)| {
         div().flex().flex_none().items_center().child(SharedString::from(t)).children(unit.map(|u| coin(u, coins, poe2)))
