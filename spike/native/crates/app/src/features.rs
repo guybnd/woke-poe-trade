@@ -22,6 +22,7 @@ use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_mechanics::{feature::Mechanics, ui::{MechanicsIcon, MechanicsWindow}};
 use woke_reads::{essence::Essences, solver::Solver, soul_cores::SoulCores, ui::{EssenceIcon, EssenceWindow, SolverIcon, SolverWindow, SoulCoresWindow, WickermanIcon, WickermanWindow}, wickerman::Wickerman};
+use woke_jewels::{feature::Jewels, ui::{EyeWindow, JewelWindow}};
 use woke_on_tree::feature::{OnTree, Sources};
 use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsIcon, FlipsWindow, MarketIcon, MarketWindow};
 use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
@@ -65,6 +66,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     let builds = to.add(|| Builds::new(Arc::new(boss_runs::Asks { root })));
     let atlas = to.add(|| Atlas::new(crate::paths::data));
     let from = Sources { build: woke_builds::drawn::source(builds), atlas: woke_atlas::drawn::source(atlas) };
+    to.add(|| Jewels::new(Arc::new(boss_runs::Asks { root })));
     to.add(move || OnTree::new(drawn.clone(), from.clone()));
     to.add(Recorder::default);
     to.add(Market::default);
@@ -78,7 +80,8 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     to.add(|| NetWorth::new(Arc::new(boss_runs::Asks { root })));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
-pub fn windows(of: &Features, to: &mut Windows) {
+pub fn windows(host: &Arc<Host>, to: &mut Windows) {
+    let of = &host.features;
     if let Some(h) = of.get::<Trades>() { to.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| { let mine = h.of(at.id); SearchesWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Options>() { to.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)) }
@@ -103,6 +106,12 @@ pub fn windows(of: &Features, to: &mut Windows) {
         to.add(move |at, w, cx| BuildsWindow::new(at, h.clone(), searches.clone(), w, cx))
     }
     if let Some(h) = of.get::<Atlas>() { to.add(move |at, w, cx| { let mine = h.of(at.id); AtlasWindow::new(at, mine, w, cx) }) }
+    if let Some(h) = of.get::<Jewels>() {
+        let (builds, host) = (of.get::<Builds>(), Arc::downgrade(host));
+        let (h2, builds2, host2) = (h.clone(), builds.clone(), host.clone());
+        to.add(move |at, w, cx| { let saves = saved_searches(&host, at.poe2); JewelWindow::new(at, h.clone(), builds.clone(), Arc::new(boss_runs::Asks { root }), Some(saves), w, cx) });
+        to.add(move |at, w, cx| { let saves = saved_searches(&host2, at.poe2); EyeWindow::new(at, h2.clone(), builds2.clone(), Arc::new(boss_runs::Asks { root }), Some(saves), w, cx) });
+    }
     if let Some((h, saved)) = of.get::<Market>().zip(of.get::<Recorder>()) { to.add(move |at, w, cx| { let mine = h.of(at.id); MarketWindow::new(at, mine, saved.clone(), w, cx) }) }
     if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| { let mine = h.of(at.id); FlipsWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
@@ -135,6 +144,15 @@ pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
     all.extend(woke_mechanics::offers::all());
     if let Some(h) = of.get::<NetWorth>() { all.extend(woke_net_worth::offers::all(&h)) }
     all
+}
+/// Where a window's bookmark keeps a search: the Trade searches tool's settings, while it's on.
+fn saved_searches(host: &Weak<Host>, poe2: bool) -> woke_panel::Searches {
+    const KIND: &str = woke_searches::feature::KIND;
+    let (host, game) = (host.clone(), if poe2 { Game::Poe2 } else { Game::Poe1 });
+    std::rc::Rc::new(move |edit, _| {
+        let Some(host) = host.upgrade() else { return };
+        host.change(|v| if woke_settings::is_on(game, v, KIND) && let Some(w) = v["widgets"].as_array_mut().and_then(|all| all.iter_mut().find(|w| w["wmType"] == KIND)) { edit(w); });
+    })
 }
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature
 /// wants it, with the window shut too.

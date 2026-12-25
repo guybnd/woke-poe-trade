@@ -87,7 +87,8 @@ const item = part('craft-item', 180, "Craft opens from the price check with that
 const scratch = part('craft-scratch', 150, 'With no item Craft starts from a base: the kind, a base found by typing, its level, Start. Made rare, a mod from the list goes on by a click on its tier and comes off by its menu.', '', async (p, finds) => {
   await must(p, CRAFT, 'craft')
   await press(p, CRAFT, 'craft-type')
-  const anywhere = name => p.wait(() => p.place(O, name), 4000)
+  // A menu's lines go by their words.
+  const anywhere = name => p.wait(() => p.place(O, name) ?? p.places(O, 'words').findLast(a => a[0] === name)?.[1], 4000)
   const tap = async name => { const at = await anywhere(name); if (!at) throw new NotReached(`no ${name}: ${names(p)}`); await p.click(middle(at)); await sleep(350) }
   await tap('type-Ring')
   if (!finds.check('Ring has its bases', await p.wait(() => p.place(O, 'base-0') && p.place(O, 'base-1'), 4000), names(p))) return

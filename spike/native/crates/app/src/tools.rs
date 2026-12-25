@@ -32,7 +32,7 @@ pub use woke_settings::opens::PAGES as READY;
 /// Nothing of it is ever on the browser window: drawn here, or an icon over the game only.
 fn no_window(kind: &str) -> bool { NATIVE.contains(&kind) || matches!(opens(kind), Opens::Native | Opens::Search | Opens::Settings) }
 /// The one a kept browser draws unseen after launch.
-const TRIED: &str = "woke-megalo";
+const TRIED: &str = "woke-session-analytics";
 /// An item can be for a look only, with the game still in front.
 fn with_overlay(words: &str) -> bool { !words.contains("\"focusOverlay\":false") }
 /// `near`: the game or the overlay is in front, not another program.
