@@ -200,8 +200,7 @@ const site = part('regex-site', 120, "The regex site opens beside the library. W
       finds.check(`${name}: and the small form is gone`, await p.wait(() => !form(), 3000))
     }
     await tapIn(p, LIB, 'site-save')
-    await sleep(1200)
-    finds.check('with nothing built it saves nothing', !form())
+    finds.check('with nothing built it says so, and saves nothing', await p.wait(() => has(p, LIB, 'note'), 3000) && !form(), names(p, LIB).join(', '))
     await page.show(BUILT('woke.*boots'), '/vendor')
     await saved('From the box', 'woke.*boots')
     await page.show('<!doctype html><title>Woke test page</title><h1>Another page</h1>')
@@ -246,7 +245,9 @@ const challenges = part('challenges-window', 120, "Challenges lists the guide's 
     finds.check('a click shows its place in the guide', await p.wait(async () => await page.js('scrollY') > 300, 3000, 150), String(await page.js('scrollY')))
     await p.keep('challenges-ticked')
     if (!await again(p, finds, CHALLENGES)) return
-    finds.check('with the tick counted', await p.wait(() => rowsOf(p).length === 3, 6000) && await done(p, s, 1), summary(s))
+    // The guide is read again within two seconds.
+    await sleep(2500)
+    finds.check('with the tick still there and counted', rowsOf(p).length === 3 && (await page.keeps())?.ticks === '[1]' && await done(p, s, 1), `${summary(s)}; ${show(await page.keeps())}`)
     await shutWindow(p, CHALLENGES)
   } finally { page.shut() }
   await sleep(1500)
@@ -301,7 +302,7 @@ const real = part('challenge-ticks-real', 200, "The real guide keeps a tick in i
     // Off again, and forgotten here: only what comes from the other folder can bring it back.
     await tapIn(p, CHALLENGES, n)
     if (!await kept(p, s, CHALLENGES, w => w.summary?.done === 0)) throw new NotReached("the tick doesn't come off again")
-    await page.js('localStorage.clear(); 0')
+    await page.js("localStorage.clear(); location.href = 'about:blank'; 0")
   } finally { page.shut() }
   await shutWindow(p, CHALLENGES)
   await sleep(1500)
@@ -343,11 +344,12 @@ const scrying = part('scrying-window', 120, "Scrying lists the maps with the sav
   await p.keep('scrying-orb')
   if (!await again(p, finds, SCRYING)) return
   finds.check('with the same map', await p.wait(() => open(p) === other, 5000), String(open(p)))
+  const order = show(maps(p))
   await shutWindow(p, SCRYING)
   await sleep(1000)
   const q = await ctx.again()
   await must(q, SCRYING)
-  finds.check('after a restart too, sorted the same way', await q.wait(() => open(q) === other, 8000) && entry(s, SCRYING)?.sort === 'payback', String(open(q)))
+  finds.check('after a restart too, sorted the same way', await q.wait(() => open(q) === other && show(maps(q)) === order, 8000), `${open(q)}: ${show(maps(q))}, before ${order}`)
   await shutWindow(q, SCRYING)
   await q.overlay(false)
 }, { covers: [] })
