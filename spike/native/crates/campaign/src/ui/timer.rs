@@ -13,7 +13,7 @@ use woke_settings::Game;
 use woke_ui::parts::bits::{empty, icon_button};
 use woke_ui::parts::blocks::At as BlockAt;
 use woke_ui::parts::popup::{Entry, item, open_menu};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{page, tab, tabs};
 use woke_ui::widgets::{Act, tip_acts};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
 
@@ -271,9 +271,9 @@ impl Render for TimerWindow {
             _ => ("splits".into(), self.splits(t, &l)),
         };
         let counts = self.tab != Tab::Past || past.is_some();
-        body.child(row).children(counts.then(|| self.counted(t)))
+        body.child(row).children(counts.then(|| page("tabs", self.counted(t), w, cx)))
             // Each keeps its own place when you come back to it.
-            .child(div().id(SharedString::from(place)).flex().flex_col().flex_1().min_h_0().overflow_y_scroll().children(inside))
+            .child(page("tabs", div().id(SharedString::from(place)).flex().flex_col().flex_1().min_h_0().overflow_y_scroll().children(inside), w, cx))
             .children(self.foot(t, &l, cx))
     }
 }

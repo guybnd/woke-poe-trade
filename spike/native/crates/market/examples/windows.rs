@@ -225,7 +225,7 @@ fn decks(out: PathBuf) {
     p.r.shot("menu");
     assert!(p.r.back(3), "the menu");
     // Past sessions.
-    p.r.with(|s, w, cx| s.all.update(cx, |a, cx| { let e = s.entries[0].clone(); a.open(&e, Some(&json!({ "tab": "past" })), Duration::ZERO, w, cx) }));
+    p.r.with(|s, w, cx| s.all.update(cx, |a, cx| { let e = s.entries[0].clone(); a.open(&e, Some(&json!({ "tab": "past" })), w, cx) }));
     p.until("the list", |s| s.past.is_some());
     p.r.shot("past");
     p.r.key("down");

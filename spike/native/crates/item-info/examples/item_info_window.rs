@@ -82,7 +82,7 @@ impl Play {
     fn open(&mut self) {
         self.follow();
         let e = self.entry();
-        self.r.with(move |s, w, cx| s.all.clone().update(cx, |a, cx| a.open(&e, None, Duration::ZERO, w, cx)));
+        self.r.with(move |s, w, cx| s.all.clone().update(cx, |a, cx| a.open(&e, None, w, cx)));
         self.r.settle();
     }
     fn is_open(&mut self) -> bool { self.r.with(|s, _, cx| s.all.read(cx).is_open(3)) }
@@ -90,7 +90,7 @@ impl Play {
     fn follow(&mut self) {
         let (mut e, poe2) = (self.entry(), self.r.tag == "poe2");
         e["wmWants"] = "show".into();
-        self.r.with(move |s, w, cx| { s.entries = vec![e.clone()]; s.all.clone().update(cx, |a, cx| a.follow(&[e], poe2, |_| true, Duration::ZERO, w, cx)) });
+        self.r.with(move |s, w, cx| { s.entries = vec![e.clone()]; s.all.clone().update(cx, |a, cx| a.follow(&[e], poe2, |_| true, w, cx)) });
         self.r.settle();
     }
     fn asked(&mut self) -> Vec<(u64, Ask)> { self.r.settle(); std::mem::take(&mut *self.asks.borrow_mut()) }

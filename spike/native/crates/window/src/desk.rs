@@ -32,11 +32,11 @@ pub enum Told {
     /** One has a new note: it takes the place of what stands at the foot of the screen, as the only one there. */ Noted,
 }
 
-pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** They can be seen: the overlay is up. */ seen: bool, /** You play, and nothing hides those that are pinned. */ playing: bool, count: usize, data: Shelf, left: Vec<NoteLeft> }
+pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** They can be seen: the overlay is up. */ seen: bool, /** You play, and nothing hides those that are pinned. */ playing: bool, data: Shelf, left: Vec<NoteLeft> }
 impl EventEmitter<Told> for Windows {}
 
 impl Windows {
-    pub fn new(poe2: bool) -> Windows { Windows { kinds: vec![], all: vec![], poe2, seen: false, playing: false, count: 0, data: Shelf::default(), left: vec![] } }
+    pub fn new(poe2: bool) -> Windows { Windows { kinds: vec![], all: vec![], poe2, seen: false, playing: false, data: Shelf::default(), left: vec![] } }
     /// One line per tool, in crates/app/src/features.rs.
     pub fn add<B: Body>(&mut self, make: impl Fn(At, &mut Window, &mut Context<B>) -> B + 'static) {
         let make = Rc::new(make);
@@ -68,8 +68,8 @@ impl Windows {
 
     /// Asked for: on the screen, in front, whole, with the keyboard, and at `to`.
     /// `entry`: the tool's in the settings. False: no window of ours.
-    pub fn open(&mut self, entry: &Value, to: Option<&Value>, fade: Duration, w: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(id) = self.bring(entry, fade, w, cx) else { return false };
+    pub fn open(&mut self, entry: &Value, to: Option<&Value>, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(id) = self.bring(entry, w, cx) else { return false };
         let Some(frame) = self.frame(id).cloned() else { return false };
         frame.update(cx, |f, cx| {
             f.small(false, cx);
@@ -83,7 +83,7 @@ impl Windows {
         true
     }
     /// On the screen as it was left.
-    fn bring(&mut self, entry: &Value, fade: Duration, w: &mut Window, cx: &mut Context<Self>) -> Option<i64> {
+    fn bring(&mut self, entry: &Value, w: &mut Window, cx: &mut Context<Self>) -> Option<i64> {
         let id = entry["wmId"].as_i64()?;
         let k = self.kinds.iter().find(|k| entry["wmType"] == k.name)?;
         if !self.all.iter().any(|o| o.id == id) {
@@ -110,9 +110,6 @@ impl Windows {
         let one = self.all.iter_mut().find(|o| o.id == id)?;
         one.rest = None;
         if !std::mem::replace(&mut one.open, true) {
-            self.count += 1;
-            let n = self.count;
-            one.frame.update(cx, |f, _| f.fade = (n, fade));
             self.look(cx);
             cx.notify();
         }
@@ -135,7 +132,7 @@ impl Windows {
     /// The settings changed, or were read for another game: windows open and
     /// shut as they say, each where it is kept. `on`: the tool isn't switched off.
     /// One that is alone opens only when asked for: what it was about isn't there after a start, or in the other game.
-    pub fn follow(&mut self, widgets: &[Value], poe2: bool, on: impl Fn(&str) -> bool, fade: Duration, w: &mut Window, cx: &mut Context<Self>) {
+    pub fn follow(&mut self, widgets: &[Value], poe2: bool, on: impl Fn(&str) -> bool, w: &mut Window, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.poe2, poe2) != poe2 {
             for id in self.open_ones().collect::<Vec<_>>() { self.shut(id, cx) }
             self.all.clear();
@@ -145,7 +142,7 @@ impl Windows {
         for id in self.open_ones().collect::<Vec<_>>() { if !wanted.iter().any(|e| e["wmId"] == id) { self.shut(id, cx) } }
         for e in wanted {
             if e["wmId"].as_i64().is_none_or(|id| !self.is_open(id)) && self.kinds.iter().any(|k| k.alone && e["wmType"] == k.name) { continue }
-            let Some(id) = self.bring(e, fade, w, cx) else { continue };
+            let Some(id) = self.bring(e, w, cx) else { continue };
             let kept = Kept::read(e);
             if let Some(f) = self.frame(id) { f.update(cx, |f, cx| f.keeps(kept, cx)) }
         }

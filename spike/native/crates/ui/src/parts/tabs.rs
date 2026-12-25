@@ -1,17 +1,18 @@
 //! A window's tabs, as today's WTabs: words on a thin rule, the open one lit,
-//! with a short bar under it that glides to the next.
+//! with a short bar under it that glides to the next, and the picked one's page that slides in from its side (motion.ts).
 use super::On;
 use super::bits::keys;
 use super::item::{Named, tipped};
 use super::look::*;
+use super::moves;
 use super::reach::ByKey;
 use crate::art::Set;
 use crate::places::{Placed as _, word};
 use crate::widgets::tip;
-use gpui::{App, Bounds, Pixels, Point, Rgba, SharedString, Stateful, Window, canvas, div, fill, linear_color_stop, linear_gradient, point, prelude::*, px, size};
+use gpui::{App, Bounds, Pixels, Point, Rgba, SharedString, Stateful, Window, canvas, div, fill, linear_color_stop, linear_gradient, point, prelude::*, px, size, AnyElement, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Moving};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const GLIDE: Duration = Duration::from_millis(120);
 
@@ -46,25 +47,56 @@ impl Bar {
         Bar { x: f32::from(at.x) - 6., y: f32::from(at.y + tab.size.height) - 1., w: f32::from(tab.size.width) + 12. }
     }
 }
+/// What a row of tabs knows from one draw to the next: its bar, and the page that is on its way.
 #[derive(Default)]
-struct Glide { to: Option<Bar>, from: Option<(Bar, Instant)> }
-impl Glide {
-    /// Where it is now, and whether it's still on its way. The first time it's just there.
-    fn at(&mut self, to: Bar, tab_changed: bool, now: Instant) -> (Bar, bool) {
-        if self.to != Some(to) {
-            // The same tab at another place: the window was sized, or its words changed.
-            self.from = if tab_changed && let Some(was) = self.to { Some((self.now(was, now).0, now)) } else { None };
-            self.to = Some(to);
+struct Row {
+    lit: Cell<Option<usize>>,
+    bar: Cell<Option<Bar>>,
+    /// The bar's way, and where it began.
+    glide: RefCell<Option<(Moving, Bar)>>,
+    /// The tab a click asked for, and whether it's to the right of the one that was open.
+    asked: Cell<Option<(usize, bool)>>,
+    page: RefCell<Option<Moving>>,
+}
+impl Row {
+    fn of(id: &str, w: &mut Window, cx: &mut App) -> Rc<Row> { w.use_keyed_state(SharedString::from(format!("{id}-glide")), cx, |_, _| Rc::<Row>::default()).read(cx).clone() }
+    /// The way of the bar to `to`, if it's on one. The first time it's just there, and so it is when its own tab moved or grew.
+    fn glide(&self, to: Bar, lit: Option<usize>, cx: &App) -> Option<Moving> {
+        let other = self.lit.replace(lit).is_some_and(|was| Some(was) != lit);
+        let mut now = self.glide.borrow_mut();
+        if let Some(was) = self.bar.replace(Some(to)) && was != to {
+            // Another pick on its way: from where it is.
+            let at = now.as_ref().map_or(was, |(m, from)| was.off(*from, m.off(cx)));
+            *now = (other && !cx.reduce_motion()).then(|| (Moving::new().glide(at.bounds(), to.bounds(), GLIDE, moves::ease), at));
         }
-        self.now(to, now)
+        now.take_if(|(m, _)| m.done(cx) || cx.reduce_motion());
+        now.as_ref().map(|(m, _)| m.clone())
     }
-    fn now(&self, to: Bar, now: Instant) -> (Bar, bool) {
-        let Some((from, since)) = self.from else { return (to, false) };
-        let t = now.duration_since(since).as_secs_f32() / GLIDE.as_secs_f32();
-        if t >= 1. { return (to, false) }
-        let eased = 1. - (1. - t).powi(3);
-        let mix = |a: f32, b: f32| a + (b - a) * eased;
-        (Bar { x: mix(from.x, to.x), y: mix(from.y, to.y), w: mix(from.w, to.w) }, true)
+}
+impl Bar {
+    fn bounds(self) -> Bounds<Pixels> { Bounds { origin: point(px(self.x), px(self.y)), size: size(px(self.w), px(2.)) } }
+    fn off(self, from: Bar, off: f32) -> Bar { let mix = |a: f32, b: f32| b + (a - b) * off; Bar { x: mix(from.x, self.x), y: mix(from.y, self.y), w: mix(from.w, self.w) } }
+}
+
+/// What the tabs called `id` show, drawn by the same view: after a click on another tab it slides in from that tab's
+/// side. Not what stays: a window's tools over it, its foot.
+pub fn page(id: &str, el: impl IntoElement, w: &mut Window, cx: &mut App) -> Page { Page { row: Row::of(id, w, cx), child: el.into_any_element() } }
+/// The same for a page of more than one part.
+pub fn pages(id: &str, all: Vec<AnyElement>, w: &mut Window, cx: &mut App) -> Vec<Page> { let row = Row::of(id, w, cx); all.into_iter().map(|child| Page { row: row.clone(), child }).collect() }
+/// For tabs drawn in a way of their own: what to tell when one was clicked, and whether it's right of the one that was open.
+pub fn turns(id: &str, w: &mut Window, cx: &mut App) -> impl Fn(bool, &App) + Clone + use<> { let row = Row::of(id, w, cx); move |right, cx| *row.page.borrow_mut() = (!cx.reduce_motion()).then(|| moves::page_comes(right)) }
+pub struct Page { row: Rc<Row>, child: AnyElement }
+impl Element for Page {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+    fn id(&self) -> Option<ElementId> { None }
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> { None }
+    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, w: &mut Window, cx: &mut App) -> (LayoutId, ()) { (self.child.request_layout(w, cx), ()) }
+    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), w: &mut Window, cx: &mut App) { self.child.prepaint(w, cx); }
+    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, b: Bounds<Pixels>, _: &mut (), _: &mut (), w: &mut Window, cx: &mut App) {
+        let mut page = self.row.page.borrow_mut();
+        page.take_if(|m| m.done(cx) || cx.reduce_motion());
+        match &*page { Some(m) => w.with_moving_within(m, b, |w| self.child.paint(w, cx)), None => self.child.paint(w, cx) }
     }
 }
 
@@ -89,22 +121,26 @@ pub fn tabs<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: &T
     let id: SharedString = id.into();
     let ink = Rc::new(ink(art));
     let lit_at = all.iter().position(|t| t.value == *now);
-    let glide = window.use_keyed_state(SharedString::from(format!("{id}-glide")), cx, |_, _| Rc::new((RefCell::new(Glide::default()), Cell::new(None::<usize>)))).read(cx).clone();
+    let row = Row::of(&id, window, cx);
+    if let Some((_, right)) = row.asked.get().filter(|a| Some(a.0) == lit_at) {
+        row.asked.set(None);
+        *row.page.borrow_mut() = (!cx.reduce_motion()).then(|| moves::page_comes(right));
+    }
+    let asks = row.clone();
     let place = Rc::new(Cell::new(None::<Bounds<Pixels>>));
     let bar = {
         let (place, ink) = (place.clone(), ink.clone());
-        canvas(|_, _, _| (), move |row, _, w, _| {
+        canvas(|_, _, _| (), move |b, _, w, cx| {
             let Some(tab) = place.get() else { return };
-            let changed = glide.1.replace(lit_at).is_some_and(|was| Some(was) != lit_at);
-            let (b, moving) = glide.0.borrow_mut().at(Bar::of(tab, row.origin), changed, Instant::now());
-            draw_bar(b, row.origin, &ink, w);
-            if moving { w.request_animation_frame() }
+            let bar = Bar::of(tab, b.origin);
+            let to = bar.bounds() + b.origin;
+            match row.glide(bar, lit_at, cx) { Some(m) => w.with_glide(&m, to, |w| draw_bar(bar, b.origin, &ink, w)), None => draw_bar(bar, b.origin, &ink, w) }
         }).absolute().top_0().left_0().size_full()
     };
     let first_quiet = all.iter().position(|t| t.quiet).filter(|i| *i > 0);
     div().placed(id).relative().flex().flex_none().flex_wrap().items_end().gap_x(px(22.)).gap_y(px(4.)).px(px(8.)).border_b_1().border_color(ink.rule)
         .children(all.into_iter().enumerate().map(|(i, t)| {
-            let (lit, pick, value, mark) = (lit_at == Some(i), pick.clone(), t.value, place.clone());
+            let (lit, pick, value, mark, asks) = (lit_at == Some(i), pick.clone(), t.value, place.clone(), asks.clone());
             let hi = ink.lit;
             div().placed(SharedString::from(format!("tab-{}", t.words))).relative().flex().flex_none().items_baseline().whitespace_nowrap().px(px(2.)).pt(px(4.)).pb(px(7.)).label(MD).spaced(0.05).cursor_pointer().reach()
                 .text_color(if lit { hi } else if t.quiet { FAINT } else { ink.text }).hover(move |s| s.text_color(hi))
@@ -114,29 +150,10 @@ pub fn tabs<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: &T
                 .children(t.count.map(|n| div().ml(px(5.)).text_size(XS).opacity(0.75).child(n)))
                 .children(t.keys.map(|k| div().ml(px(7.)).child(keys(&k))))
                 .when_some(t.title, |d, t| d.tooltip(tip(t))).when_some(t.item, tipped)
-                .on_click(move |_, w, cx| if !lit { pick(value.clone(), w, cx) })
+                .on_click(move |_, w, cx| if !lit {
+                    asks.asked.set(lit_at.map(|was| (i, i > was)));
+                    pick(value.clone(), w, cx)
+                })
         }))
         .child(bar)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn the_bar_glides_to_another_tab_and_only_then() {
-        let (a, b) = (Bar { x: 0., y: 20., w: 50. }, Bar { x: 100., y: 20., w: 80. });
-        let (mut g, t) = (Glide::default(), Instant::now());
-        assert!(g.at(a, false, t) == (a, false));
-        // Its words grew: it's there at once.
-        let wider = Bar { w: 60., ..a };
-        assert!(g.at(wider, false, t) == (wider, false));
-        let (at, moving) = g.at(b, true, t);
-        assert!(at == wider && moving);
-        let (half, moving) = g.at(b, false, t + GLIDE / 2);
-        assert!(moving && half.x > 50. && half.x < 100. && half.w > 60.);
-        // Back in the middle of it: from where it is.
-        let (from, _) = g.at(wider, true, t + GLIDE / 2);
-        assert!((from.x - half.x).abs() < 0.01);
-        assert!(g.at(wider, false, t + GLIDE * 2) == (wider, false));
-    }
 }

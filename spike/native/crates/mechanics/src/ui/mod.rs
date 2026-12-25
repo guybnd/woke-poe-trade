@@ -131,7 +131,7 @@ impl MechanicsWindow {
     // ---- what it drops ----
 
     fn drops(&self, v: &View, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if v.of.id == BETRAYAL { return std::iter::once(self.divisions(w, cx).into_any_element()).chain(self.slots()).collect() }
+        if v.of.id == BETRAYAL { return std::iter::once(self.divisions(w, cx).into_any_element()).chain(woke_ui::parts::tabs::pages("divisions", self.slots(), w, cx).into_iter().map(IntoElement::into_any_element)).collect() }
         let skip = self.now.prefs.skip_thin;
         let me = self.of.clone();
         let list = Prices {

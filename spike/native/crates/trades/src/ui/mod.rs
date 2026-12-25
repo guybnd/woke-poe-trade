@@ -26,7 +26,7 @@ use woke_ui::parts::popup::Popups;
 use woke_ui::parts::price::coin_file;
 use woke_ui::parts::reach::ByKey;
 use woke_ui::parts::states::age_light;
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{page, tab, tabs};
 use woke_ui::places::Placed as _;
 use woke_ui::widgets::{Act, bevel, button, picture, tip};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
@@ -160,7 +160,7 @@ impl Render for TradesWindow {
             });
             page.children(none).children(offers(&s, Some(&self.at.popups), &tell)).children(history::history(&s, self.older, more, Some(&self.at.popups), &tell))
         };
-        root.children(problem).child(head).child(page).child(self.foot(&s, &tell, window, cx))
+        root.children(problem).child(head).child(self::page("trades-tabs", page, window, cx)).child(self.foot(&s, &tell, window, cx))
     }
 }
 

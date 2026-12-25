@@ -42,9 +42,9 @@ impl Render for FilterChip {
         let chip = chip.capture_any_mouse_down(cx.listener(|this, _, _, _| this.was = this.open));
         // Its menu hangs from the chip's own corner.
         let menu = self.open.then(|| div().absolute().left_0().bottom_0().child(deferred(anchored().offset(point(px(0.), px(2.))).snap_to_window_with_margin(px(8.)).child(
-            woke_ui::widgets::on_sheet(div().placed("filter-menu").occlude().min_w(px(150.)).p(px(4.)).body(MD).text_color(FG)
+            woke_ui::parts::moves::menu("menu comes", woke_ui::widgets::on_sheet(div().placed("filter-menu").occlude().min_w(px(150.)).p(px(4.)).body(MD).text_color(FG)
                 .child(div().placed("go").flex().items_center().gap(px(9.)).h(look::row_height()).px(px(8.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).child(icon('\u{f061}', XS).text_color(GOLD)).child("Go to rule")
-                    .on_click(cx.listener(|this, _, _, cx| { this.open = false; cx.stop_propagation(); cx.notify(); cx.emit(GoToRule) })))).shuts_beside(cx, |this, _| std::mem::take(&mut this.open)))).with_priority(10)));
+                    .on_click(cx.listener(|this, _, _, cx| { this.open = false; cx.stop_propagation(); cx.notify(); cx.emit(GoToRule) })))).shuts_beside(cx, |this, _| std::mem::take(&mut this.open))))).with_priority(10)));
         div().relative().flex_none().child(chip).children(menu).into_any_element()
     }
 }

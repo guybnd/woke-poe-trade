@@ -108,8 +108,8 @@ impl Panel {
                 right.push(pick(word.into(), radio(on), on, word.into(), Box::new(move |t| t.currency = value.map(Into::into)), cx));
             }
         }
-        Some(deferred(anchored().position(o.at).snap_to_window_with_margin(px(8.)).child(
+        Some(deferred(anchored().position(o.at).snap_to_window_with_margin(px(8.)).child(woke_ui::parts::moves::came("list comes", woke_ui::parts::moves::popover_comes, 
             woke_ui::widgets::on_sheet(div().placed("online-menu").occlude().p(px(8.)).flex().gap(px(32.)).body(MD)
-                .child(div().flex().flex_col().gap(px(4.)).children(left)).child(div().flex().flex_col().gap(px(4.)).children(right))).id("online-sheet").on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.menu = *on; if !on { this.leave_online(cx) } })).shuts_beside(cx, |this, cx| this.shut_online(cx)))).with_priority(10).into_any_element())
+                .child(div().flex().flex_col().gap(px(4.)).children(left)).child(div().flex().flex_col().gap(px(4.)).children(right))).id("online-sheet").on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.menu = *on; if !on { this.leave_online(cx) } })).shuts_beside(cx, |this, cx| this.shut_online(cx))))).with_priority(10).into_any_element())
     }
 }

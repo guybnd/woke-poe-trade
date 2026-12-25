@@ -59,7 +59,7 @@ fn start(cx: &mut TestAppContext, up: bool, poe2: bool) -> Run<'_> {
                 Tool { site, shows: true, covers: false, filter: cx.new(|cx| Field::new("Filter", w, cx)), focus: cx.focus_handle() }
             });
             all.see(true, cx);
-            all.open(&json!({ "wmId": 1, "wmType": KIND, "wmWants": "show", "anchor": { "pos": "tl", "x": 10., "y": 10. } }), None, Duration::ZERO, w, cx);
+            all.open(&json!({ "wmId": 1, "wmType": KIND, "wmWants": "show", "anchor": { "pos": "tl", "x": 10., "y": 10. } }), None, w, cx);
             all
         });
         Root { all, front: vec![] }
@@ -157,7 +157,7 @@ fn each_window_has_what_lies_over_its_own_page(cx: &mut TestAppContext) {
     let mut r = start(cx, true, false);
     r.act(|s, cx| s.go(WIKI, cx));
     let all = r.root.read_with(r.cx, |root, _| root.all.clone());
-    r.cx.update(|w, cx| all.update(cx, |all, cx| all.open(&json!({ "wmId": 2, "wmType": KIND, "wmWants": "show", "anchor": { "pos": "tl", "x": 11., "y": 11. } }), None, Duration::ZERO, w, cx)));
+    r.cx.update(|w, cx| all.update(cx, |all, cx| all.open(&json!({ "wmId": 2, "wmType": KIND, "wmWants": "show", "anchor": { "pos": "tl", "x": 11., "y": 11. } }), None, w, cx)));
     r.cx.run_until_parked();
     let ids: Vec<u64> = r.cx.update(|_, cx| site::kinds(cx)).into_iter().map(|k| k.0).collect();
     let second = r.made.borrow_mut().take().unwrap().0;
@@ -251,7 +251,7 @@ fn leaves_nothing(cx: &mut TestAppContext, poe2: bool) {
     let all = r.root.read_with(r.cx, |root, _| root.all.clone());
     let mut gone = vec![];
     for id in 2..12 {
-        r.cx.update(|w, cx| all.update(cx, |all, cx| all.open(&json!({ "wmId": id, "wmType": KIND, "wmWants": "show" }), None, Duration::ZERO, w, cx)));
+        r.cx.update(|w, cx| all.update(cx, |all, cx| all.open(&json!({ "wmId": id, "wmType": KIND, "wmWants": "show" }), None, w, cx)));
         r.cx.run_until_parked();
         let (site, tool) = r.made.borrow_mut().take().unwrap();
         r.cx.update(|_, cx| site.update(cx, |s, cx| { s.go(WIKI, cx); s.read(Some(("count", every)), cx) }));

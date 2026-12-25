@@ -1080,6 +1080,8 @@ pub(crate) struct Frame {
     pub(crate) tooltip_requests: Vec<Option<TooltipRequest>>,
     pub(crate) cursor_styles: Vec<CursorStyleRequest>,
     pub(crate) painted_images: Vec<RenderImageParams>,
+    /// See `moves.rs`.
+    pub(crate) kept: Vec<crate::moves::Kept>,
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) debug_bounds: FxHashMap<String, Bounds<Pixels>>,
     #[cfg(any(test, feature = "test-support"))]
@@ -1138,6 +1140,7 @@ impl Frame {
             tooltip_requests: Vec::new(),
             cursor_styles: Vec::new(),
             painted_images: Vec::new(),
+            kept: Vec::new(),
 
             #[cfg(any(test, feature = "test-support"))]
             debug_bounds: FxHashMap::default(),
@@ -1163,6 +1166,7 @@ impl Frame {
         self.tooltip_requests.clear();
         self.cursor_styles.clear();
         self.painted_images.clear();
+        self.kept.clear();
         self.hitboxes.clear();
         self.window_control_hitboxes.clear();
         self.deferred_draws.clear();
@@ -2416,6 +2420,7 @@ impl Window {
                                     .window_profiler
                                     .record_frame_signal(request_frame_options.signal_at);
                                 if force_render {
+                                    window.rendered_frame.kept.clear();
                                     // Bypass cached view reuse so we don't replay stale
                                     // atlas tile references after a GPU device recovery.
                                     window.refresh();
@@ -3480,8 +3485,13 @@ impl Window {
     }
 
     pub(crate) fn advance_scene_animations(&mut self, cx: &App) {
-        let elapsed = cx.background_executor().now() - cx.synced_animation_epoch;
-        self.rendered_frame.scene.advance_animations(elapsed);
+        let now = cx.background_executor().now();
+        self.rendered_frame.scene.advance_animations(now - cx.synced_animation_epoch);
+        if self.rendered_frame.scene.groups.going {
+            self.rendered_frame.scene.move_groups(now);
+            self.scene_animation_interval
+                .set(self.rendered_frame.scene.animation_frame_interval());
+        }
     }
 
     /// Runs all callbacks scheduled via [`Self::on_next_frame`], returning how many ran.

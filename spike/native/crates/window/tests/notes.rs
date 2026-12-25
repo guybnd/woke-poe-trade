@@ -38,7 +38,7 @@ fn a_note_outlives_its_window(cx: &mut TestAppContext) {
         let took = || std::mem::take(&mut *left.borrow_mut());
         macro_rules! act { ($f:expr) => {{ cx.update(|w, cx| all.read(cx).0.clone().update(cx, |a, cx| { let f: &dyn Fn(&mut Windows, &mut Window, &mut Context<Windows>) = &$f; f(a, w, cx) })); cx.run_until_parked(); }} }
         macro_rules! say { ($i:expr, $text:expr) => {{ let (tool, n) = (made.borrow()[$i].clone(), undone.clone()); tool.update(cx, |_, cx| cx.emit(Say::Note($text.into(), Some(on(move |(), _, _| n.set(n.get() + 1)))))); cx.run_until_parked(); }} }
-        act!(|a, w, cx| { a.see(true, cx); for id in [1, 2] { a.open(&entry(id), None, Duration::ZERO, w, cx); } });
+        act!(|a, w, cx| { a.see(true, cx); for id in [1, 2] { a.open(&entry(id), None, w, cx); } });
         say!(0, "first");
         assert!(took().is_empty(), "its window shows it");
         // Shut: it goes on for what is left of its time.
@@ -47,7 +47,7 @@ fn a_note_outlives_its_window(cx: &mut TestAppContext) {
         assert!(had.len() == 1 && had[0].text == "first" && !had[0].stays.is_zero() && had[0].stays <= Duration::from_secs(5), "poe2 {poe2}");
         cx.update(|w, cx| had[0].undo.clone().unwrap()((), w, cx));
         assert_eq!(undone.get(), 1);
-        act!(|a, w, cx| { a.open(&entry(1), None, Duration::ZERO, w, cx); assert!(a.undo_since(cx).is_none(), "not there twice") });
+        act!(|a, w, cx| { a.open(&entry(1), None, w, cx); assert!(a.undo_since(cx).is_none(), "not there twice") });
         // The overlay goes: all of them, the oldest first.
         say!(1, "second");
         say!(0, "third");

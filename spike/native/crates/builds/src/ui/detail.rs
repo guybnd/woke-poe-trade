@@ -15,7 +15,7 @@ use woke_ui::parts::popup::{Entry, menu, opener};
 use woke_ui::parts::on;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::{Tone, banner, skeleton};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{page, tab, tabs};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::{button, tip};
 
@@ -149,7 +149,7 @@ impl BuildsWindow {
             });
         }
         div().placed("detail").flex().flex_col().flex_1().min_w_0().min_h_0().body(MD).border_l_1().border_color(LINE).child(head).child(row).child(div().flex_none().px(px(PAD)).child(bar))
-            .children(said.map(|d| div().flex_none().px(px(PAD)).pt(px(4.)).num(XS).child(d))).children(unread).child(body).into_any_element()
+            .children(said.map(|d| div().flex_none().px(px(PAD)).pt(px(4.)).num(XS).child(d))).children(unread).child(page("build-tabs", body, w, cx)).into_any_element()
     }
     fn more_menu(&self, s: &Shown, rel: &str, cx: &mut Context<Self>) -> Vec<Entry> {
         let act = |what: Do| move |this: &mut Self, _: &mut Window, _: &mut Context<Self>| this.feature.act(what.clone());

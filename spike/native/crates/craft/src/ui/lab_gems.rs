@@ -19,7 +19,7 @@ use woke_ui::parts::popup::Popups;
 use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::{chip, empty_with, skeleton};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{page, pages, tab, tabs};
 use woke_ui::parts::{On, on};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::{item_picture, picture, tip};
@@ -174,10 +174,14 @@ impl Render for LabGemsWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.state();
         let root = div().flex().flex_col().flex_auto().min_h_0().body(MD).child(self.tabs(&s, w, cx)).child(self.tools(&s, w, cx));
-        let Some(sums) = s.sums.clone() else { return root.child(div().flex_none().px(PAD).pb(px(6.)).num(SM).text_color(DIM).child("Waiting for poe.ninja prices.")).child(skeleton("lab-gems-load", 8)) };
+        let Some(sums) = s.sums.clone() else { 
+            let waits = vec![div().flex_none().px(PAD).pb(px(6.)).num(SM).text_color(DIM).child("Waiting for poe.ninja prices.").into_any_element(), skeleton("lab-gems-load", 8).into_any_element()];
+            return root.children(pages("lab-gems-tabs", waits, w, cx))
+        };
         let rows = if s.set.one_gem { self.bases(&s, &sums, cx) } else { self.colours(&s, &sums) };
-        root.children(self.runner(&s, &sums)).child(div().relative().flex().flex_col().flex_auto().min_h_0()
-            .child(div().placed("gems").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(rows)))
+        let gems = div().relative().flex().flex_col().flex_auto().min_h_0()
+            .child(div().placed("gems").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(rows));
+        root.children(self.runner(&s, &sums).map(|r| page("lab-gems-tabs", r, w, cx))).child(page("lab-gems-tabs", gems, w, cx))
     }
 }
 

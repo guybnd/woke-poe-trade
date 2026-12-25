@@ -22,7 +22,7 @@ use woke_ui::parts::profit::{Ask, Profit, said};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::{empty_with, sign as big_sign, skeleton};
 use woke_ui::parts::table::{Col, Rows, Sort, Table, one_line};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{pages, tab, tabs};
 use woke_ui::parts::tiles::{Tile, cells};
 use woke_ui::parts::{On, on};
 use woke_ui::text_input::{Field, FieldEvent, well};
@@ -320,7 +320,10 @@ impl Render for DecksWindow {
         let pick = on(move |past: bool, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.turn(past, cx)); });
         let bar = div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("deck-tabs", &self.past, vec![tab(false, "Session"), tab(true, "Past sessions").count(s.saved)], woke_ui::look::art(false), pick, w, cx));
         root.on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), cx.listener(|this, _, w, cx| { this.back_out(w, cx); })).child(bar)
-            .map(|d| if self.past { d.children(self.history(&s, w, cx)) } else { match &s.now { Some(n) => { let all = self.now(n, &s, w, cx); d.child(self.page("session", all)) } None => d.child(self.none(&s, cx)) } })
+            .children({
+                let all = if self.past { self.history(&s, w, cx).into_iter().map(IntoElement::into_any_element).collect() } else { match &s.now { Some(n) => { let all = self.now(n, &s, w, cx); vec![self.page("session", all).into_any_element()] } None => vec![self.none(&s, cx).into_any_element()] } };
+                pages("deck-tabs", all, w, cx)
+            })
     }
 }
 

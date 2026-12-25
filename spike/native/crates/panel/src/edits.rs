@@ -204,6 +204,7 @@ impl Panel {
     /// The same with an Undo button, a little longer.
     pub fn say_with(&mut self, text: impl Into<SharedString>, undo: Option<super::ties::Undo>, cx: &mut Context<Self>) {
         let stays = Duration::from_millis(if undo.is_some() { 6000 } else { 2500 });
+        self.noted += 1;
         (self.note, self.undo, self.note_at) = (Some(text.into()), undo, std::time::Instant::now());
         self.note_gone = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(stays).await;

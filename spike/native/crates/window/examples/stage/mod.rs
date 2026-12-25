@@ -12,7 +12,7 @@ use woke_window::{Told, Windows};
 
 pub struct Stage { pub all: Entity<Windows>, pub order: Vec<i64>, pub entries: Vec<Value>, pub told: Vec<Told>, /** Over the windows: the icons of the dock. */ pub over: Option<AnyView> }
 impl Render for Stage {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The pages of other sites go where their panes are, as the app does it.
         woke_window::site::begin();
         let me = self.all.clone();
@@ -21,7 +21,9 @@ impl Render for Stage {
             woke_window::site::place(&at, cx)
         })).size_0();
         let all = self.all.read(cx);
-        div().size_full().bg(woke_ui::look::Look::behind(0x0b0b0b)).children(self.order.iter().filter_map(|id| all.frame(*id).cloned())).children(self.over.clone()).child(places)
+        let windows = self.order.iter().filter_map(|id| Some(woke_ui::parts::moves::window(*id as u64, all.frame(*id)?.clone()))).collect();
+        let windows = woke_ui::parts::moves::come_and_go("windows", windows, w, cx);
+        div().size_full().bg(woke_ui::look::Look::behind(0x0b0b0b)).children(windows).children(self.over.clone()).child(places)
     }
 }
 
@@ -139,7 +141,7 @@ impl Run {
     fn key_down(&mut self, k: &'static str) { self.raw(|w, cx| { w.dispatch_keystroke(Keystroke { key_char: (k.chars().count() == 1).then(|| k.into()), ..Keystroke::parse(k).unwrap() }, cx); }) }
     pub fn open(&mut self, i: usize, to: Option<Value>) { self.open_now(i, to); self.settle() }
     /// Without the wait after it: for timing.
-    pub fn open_now(&mut self, i: usize, to: Option<Value>) { self.with(|s, w, cx| { let e = s.entries[i].clone(); assert!(s.all.update(cx, |a, cx| a.open(&e, to.as_ref(), Duration::ZERO, w, cx))) }) }
+    pub fn open_now(&mut self, i: usize, to: Option<Value>) { self.with(|s, w, cx| { let e = s.entries[i].clone(); assert!(s.all.update(cx, |a, cx| a.open(&e, to.as_ref(), w, cx))) }) }
     pub fn back(&mut self, id: i64) -> bool { self.with(|s, w, cx| s.all.clone().update(cx, |a, cx| a.back_out(id, w, cx))) }
     /// As big and where that window is drawn now.
     /// All it covers: what a page behind it makes way for.
@@ -148,6 +150,7 @@ impl Run {
     pub fn place(&mut self, id: i64) -> Bounds<Pixels> { let _ = self.find("title"); self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).place(cx).0) }
     pub fn shot(&mut self, name: &str) {
         self.settle();
+        if std::env::var_os("DRAW_TIMES").is_some() { let mut t: Vec<_> = (0..21).map(|_| self.draw_time()).collect(); t.sort(); println!("{name}-{}: a drawing takes {:.2} ms", self.tag, t[10].as_secs_f64() * 1000.) }
         let all = self.cx.capture_screenshot(self.win.into()).unwrap();
         // The windows and what lies over them, not the empty game round them.
         let ground = *all.get_pixel(0, 0);

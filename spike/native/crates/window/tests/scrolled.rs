@@ -59,7 +59,7 @@ fn it_comes_back_as_it_was(cx: &mut TestAppContext) {
                     Tool { site: Site::new(KIND, cx), filter: cx.new(|cx| Field::new("Filter", w, cx)), focus: cx.focus_handle(), top: its.clone(), tab: false }
                 });
                 all.see(true, cx);
-                all.open(&json!({ "wmId": 1, "wmType": KIND, "wmWants": "show", "anchor": { "pos": "tl", "x": 10., "y": 10. } }), None, Duration::ZERO, w, cx);
+                all.open(&json!({ "wmId": 1, "wmType": KIND, "wmWants": "show", "anchor": { "pos": "tl", "x": 10., "y": 10. } }), None, w, cx);
                 all
             });
             Root { all, up: true, keeps }

@@ -26,7 +26,7 @@ use woke_ui::parts::bits::keys;
 use woke_ui::parts::choose::choose;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
-use woke_ui::parts::tabs::{Tab as Label, tab, tabs};
+use woke_ui::parts::tabs::{Tab as Label, page, tab, tabs};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
 
@@ -220,7 +220,7 @@ impl Render for MapModsWindow {
             Tab::Trials => (self.trials(&n, w, cx), None),
         };
         let right = right.map(|r| div().id("right").track_scroll(&self.right).flex().flex_col().flex_none().w(woke_ui::look::wide(336.)).min_h_0().overflow_y_scroll().border_l_1().border_color(LINE).bg(ca(0x1d1a16, 0.6)).children(r));
-        root.child(head).child(div().flex().flex_1().min_h_0().child(div().flex().flex_col().flex_1().min_w_0().min_h_0().child(left)).children(right))
+        root.child(head).child(page("map-mods-tabs", div().flex().flex_1().min_h_0().child(div().flex().flex_col().flex_1().min_w_0().min_h_0().child(left)).children(right), w, cx))
     }
 }
 pub(crate) fn key_of(k: &Value) -> Option<gpui::Div> { k.as_str().filter(|k| !k.is_empty()).map(keys) }

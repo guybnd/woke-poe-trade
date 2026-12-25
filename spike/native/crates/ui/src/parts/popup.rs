@@ -170,8 +170,11 @@ impl Render for Popups {
             DRAWN.set(None);
             self.hand_over(window, cx);
             let of = self.keyboard.as_ref().filter(|_| !lines.drawn.borrow().is_empty()).map(|k| k.of.clone());
-            deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-                div().placed(id).occlude().when_some(of, |d, of| d.track_focus(&of).on_key_down(cx.listener(Popups::key))).shuts_beside(cx, |this, cx| { let open = this.any() && this.seen.get(); this.close(cx); open }).child(inside).child(self.measure(cx)))).with_priority(10)
+            // Only a menu moves: a popover is there at once, as today.
+            let is_menu = !lines.drawn.borrow().is_empty();
+            let named = SharedString::from(format!("{id} comes"));
+            deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(super::moves::came(named, if is_menu { super::moves::opens } else { gpui::Moving::new },
+                div().placed(id).occlude().when_some(of, |d, of| d.track_focus(&of).on_key_down(cx.listener(Popups::key))).shuts_beside(cx, |this, cx| { let open = this.any() && this.seen.get(); this.close(cx); open }).child(inside).child(self.measure(cx))))).with_priority(10)
         });
         if self.open.is_none() { self.hand_over(window, cx) }
         div().absolute().top_0().left_0().children(shown)

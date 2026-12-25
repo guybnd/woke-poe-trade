@@ -220,10 +220,10 @@ pub(crate) fn layer<V: MenuHost>(m: &ItemMenu, unit: PriceUnit, poe2: bool, cx: 
     let units = m.units.then(|| unit_switch::<V>(unit, poe2, |this, unit, cx| this.show_in(unit, cx), cx)
         .when(item.is_some(), |d| d.border_t_1().border_color(LINE)));
     let wide = item.is_some();
-    deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(
+    deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(woke_ui::parts::moves::menu("menu comes", 
         woke_ui::widgets::on_sheet(div().placed("item-menu").occlude().min_w(px(if wide { 320. } else { 200. })).max_w(px(420.)).p(px(4.)).flex().flex_col()
             .body(MD).text_color(FG)
-            .children(item).children(units)).shuts_beside(cx, |this, _| this.item_menu().take().is_some()))).with_priority(10).into_any_element()
+            .children(item).children(units)).shuts_beside(cx, |this, _| this.item_menu().take().is_some())))).with_priority(10).into_any_element()
 }
 
 /// Items by name for the tools' own windows (`woke_ui::parts::item`). One is of

@@ -38,7 +38,7 @@ use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{item, menu, opener};
 use woke_ui::parts::states::{Tone, banner, empty_with, sign};
 use woke_ui::parts::table::{stepped, time_key};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{pages, tab, tabs};
 use woke_ui::parts::{On, on};
 use woke_ui::text_input::Field;
 use woke_ui::widgets::{button, tip};
@@ -353,7 +353,7 @@ impl Render for NetWorthWindow {
             let at = if page.len() > 1 { page.len() - 1 } else { page.len() };
             page.splice(at..at, two::turn_on(&ui, &ui.s).into_iter().chain([allowance::draw(self, w, cx)]));
         }
-        root.children(head).children(banner).children(page).children(follow(&ui, self.held))
+        root.children(head).children(banner).children(pages("net-worth-tabs", page, w, cx)).children(follow(&ui, self.held))
     }
 }
 /// The box that is open, for the rows to look in.

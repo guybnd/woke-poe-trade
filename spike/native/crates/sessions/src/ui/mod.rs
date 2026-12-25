@@ -30,7 +30,7 @@ use woke_ui::parts::on;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::{Tone, banner};
 use woke_ui::parts::table::{Table, stepped, time_key};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{page, tab, tabs};
 use woke_ui::widgets::button;
 use woke_window::{At, Body, Head, Say, Spec, Tall, follow};
 use words::Money;
@@ -213,6 +213,6 @@ impl Render for SessionsWindow {
         });
         let page = match self.tab { Tab::History => self.history(w, cx), Tab::Nights => self.play_sessions(w, cx), Tab::Sessions => self.old_sessions(w, cx), Tab::Maps => self.old_maps(w, cx) };
         body.children(top).child(self.tabs(w, cx)).child(self.tools()).children(self.faults())
-            .child(div().flex().flex_col().flex_basis(px(380.)).flex_grow(1.).flex_shrink(1.).min_h_0().border_t_1().border_color(LINE).child(page))
+            .child(div().flex().flex_col().flex_basis(px(380.)).flex_grow(1.).flex_shrink(1.).min_h_0().border_t_1().border_color(LINE).child(self::page("sessions-tabs", page, w, cx)))
     }
 }

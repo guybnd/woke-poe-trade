@@ -31,7 +31,7 @@ use woke_ui::parts::search::search;
 use woke_ui::parts::spark::{Level, Moment, Spark, marked};
 use woke_ui::parts::states::{Tone, banner, chip_button, delta, empty_with, no_match, sign as big_sign, skeleton};
 use woke_ui::parts::table::{Col, Line, Rows, Sort, Table, one_line};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{page, pages, tab, tabs};
 use woke_ui::parts::{On, on};
 use woke_ui::text_input::{Field, FieldEvent, well};
 use woke_ui::widgets::{button, item_picture, tip_acts};
@@ -489,11 +489,11 @@ impl Render for MarketWindow {
         let root = root.children(failed).child(div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("market-tabs", &now, all, woke_ui::look::art(s.poe2), pick, w, cx)));
         // These two take all the height there is.
         let filled = |parts: Vec<AnyElement>| div().flex().flex_col().flex_shrink(1.).min_h_0().h(px(4000.)).children(parts);
-        if now == Tab::Prices { let parts = self.shelf(&s, w, cx); return root.child(filled(parts)) }
+        if now == Tab::Prices { let parts = self.shelf(&s, w, cx); return root.child(page("market-tabs", filled(parts), w, cx)) }
         let root = root.child(self.toolbar(&s, searching, w, cx)).children(self.meta(&s, searching, cx));
-        if now == Tab::Map && !searching { let parts = self.map(&s, w, cx); return root.child(filled(parts)) }
+        if now == Tab::Map && !searching { let parts = self.map(&s, w, cx); return root.child(page("market-tabs", filled(parts), w, cx)) }
         let parts = if s.league.is_empty() { vec![self.no_league()] } else if searching { self.found(&s, w, cx) } else if now == Tab::Movers { self.movers(&s, w, cx) } else { self.watchlist(&s, w, cx) };
-        root.children(parts)
+        root.children(pages("market-tabs", parts, w, cx))
     }
 }
 

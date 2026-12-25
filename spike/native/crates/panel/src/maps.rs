@@ -330,10 +330,10 @@ impl Panel {
                 }).collect())
             }
         };
-        Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
+        Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(woke_ui::parts::moves::menu("menu comes", 
             woke_ui::widgets::on_sheet(div().placed("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
-                .children(lines)).shuts_beside(cx, |this, _| this.maps.menu.take().is_some()))).with_priority(10).into_any_element())
+                .children(lines)).shuts_beside(cx, |this, _| this.maps.menu.take().is_some())))).with_priority(10).into_any_element())
     }
 
     /// For off-screen drawing: a click on one part of a strip, `not=Extra Lightning`.

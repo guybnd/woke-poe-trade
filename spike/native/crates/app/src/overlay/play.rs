@@ -5,6 +5,7 @@ use crate::platform::{self, HitArea, Rect};
 use gpui::{ClipboardItem, Context, Entity, Subscription, Window, prelude::*};
 use serde_json::Value;
 use woke_dock::play::{Play, PlayEvent};
+use woke_ui::parts::moves;
 
 /// All the overlay keeps for them.
 pub(super) struct Playing {
@@ -38,9 +39,14 @@ impl Overlay {
         let covered = self.hidden || self.active && open;
         let (found, active) = (self.found, self.active);
         let seen = self.play.icons.update(cx, |p, cx| { p.state(found, active, covered, cx); p.core().wanted() });
-        self.see_play(seen);
+        self.see_play(seen, cx);
     }
-    fn see_play(&mut self, on: bool) { if std::mem::replace(&mut self.play.seen, on) != on { self.on_screen() } }
+    fn see_play(&mut self, on: bool, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.play.seen, on) == on { return }
+        // The last of it may be a note.
+        if !on { self.fades_out(moves::NOTE_GOES, cx) }
+        self.on_screen()
+    }
     pub(super) fn league_play(&self, cx: &mut Context<Self>) {
         self.play.icons.update(cx, |p, cx| p.league(&self.played.league, cx));
     }
@@ -54,7 +60,7 @@ impl Overlay {
             }
             PlayEvent::Shown(on) => {
                 self.say(format!("dock over the game: {}", if *on { self.play.icons.read(cx).names() } else { "put away".into() }));
-                self.see_play(*on);
+                self.see_play(*on, cx);
             }
             PlayEvent::Open(id) => self.open_from_play(*id, window, cx),
             PlayEvent::Overlay => platform::open_overlay_now(),

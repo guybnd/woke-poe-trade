@@ -14,6 +14,7 @@ use woke_settings::Settings;
 use woke_net::prices::{book::PriceBook, search::{Group, Names}, units::{PriceUnit, Rates, group_amount}};
 use woke_ui::art::{self, Set};
 use woke_ui::parts::carved::{self, SLOT_LINE};
+use woke_ui::parts::moves::{self, Part};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::places::Placed as _;
 pub use woke_ui::signs::glyph;
@@ -117,6 +118,8 @@ pub struct Dock {
     /// The window that hides all others now: another's icon brings that one, open or not.
     pub alone: Option<i64>,
     undo: Option<(SharedString, Vec<Gone>, std::time::Instant)>,
+    /// How many of them there were.
+    undone: u64,
     _undo: Option<Task<()>>,
     scroll: ScrollHandle,
     _fields: [Subscription; 2],
@@ -188,7 +191,7 @@ impl Dock {
         let on_name = cx.subscribe_in(&name, window, |this: &mut Dock, _, e: &FieldEvent, _, cx| if matches!(e, FieldEvent::Submit) { this.rename(cx) });
         Dock {
             settings, rail: Rc::default(), cells: Rc::default(), popup: None, popup_size: Rc::default(), popup_spot: Rc::default(), tip: None, over: false, drag: None, dragged: false,
-            reshape: None, find, name, renaming: false, lit: None, lit_news: None, undo: None, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
+            reshape: None, find, name, renaming: false, lit: None, lit_news: None, undo: None, undone: 0, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
             book: None, items: None, reads: None, names: None, _names: None, priced: vec![], marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false, alone: None,
         }
     }
@@ -554,6 +557,7 @@ impl Dock {
         let mut gone = vec![];
         self.change(cx, |s| gone = s.remove(ids));
         self.close_popup(cx);
+        self.undone += 1;
         self.undo = Some((said.into(), gone, std::time::Instant::now()));
         self._undo = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(UNDO).await;
@@ -569,18 +573,21 @@ impl Dock {
     }
     /// When that note came up.
     pub fn undo_since(&self) -> Option<std::time::Instant> { self.undo.as_ref().map(|u| u.2) }
-    fn undo_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn undo_layer(&self, cx: &mut Context<Self>) -> Option<Part> {
         let (said, ..) = self.undo.as_ref()?;
-        Some(div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(
+        // Another in its place comes anew.
+        Some(moves::note(self.undone, div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(
             div().placed("undo").occlude().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(said.clone())
-                .child(woke_ui::widgets::bevel("undo-button").child("Undo").on_click(cx.listener(|this, _, _, cx| { this.undo_note(cx); })))).into_any_element())
+                .child(woke_ui::widgets::bevel("undo-button").child("Undo").on_click(cx.listener(|this, _, _, cx| { this.undo_note(cx); }))))))
     }
 }
 
 impl Render for Dock {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
+        let undo = self.undo_layer(cx).into_iter().collect();
+        let undo = moves::come_and_go("undo", undo, window, cx);
         div().absolute().top_0().left_0().size_full().body(MD).text_color(FG)
-            .child(self.row(screen, cx)).children(self.tip_layer(screen)).children(self.welcome_layer(screen, window, cx)).children(self.popup_layer(screen, cx)).children(self.undo_layer(cx)).children(self.ghost()).children(self.ears(cx))
+            .child(self.row(screen, cx)).children(self.tip_layer(screen)).children(self.welcome_layer(screen, window, cx)).children(self.popup_layer(screen, cx)).children(undo).children(self.ghost()).children(self.ears(cx))
     }
 }

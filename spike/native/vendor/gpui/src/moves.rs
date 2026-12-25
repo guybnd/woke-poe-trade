@@ -1,0 +1,317 @@
+//! Not in the published crate: things that come into place, or fade away, without being drawn anew.
+//!
+//! A part is painted once, where it belongs and as it will be. What moves is only the picture: before
+//! each frame is shown its shapes are shifted and made fainter in the finished scene, as the published crate
+//! does with a turning icon (`Scene::advance_animations`). So nothing is laid out, no view is rendered and no
+//! text is shaped for it, a click finds everything in its place from the first frame on, and when it's over the window
+//! rests. A frame that is drawn meanwhile, since something else changed, goes on where the movement was.
+//!
+//! - [`Window::with_moving`]: a part that comes into place.
+//! - [`Window::with_moving_within`]: the same, not seen left or right of a box on its way.
+//! - [`Window::with_kept`] and [`Window::paint_kept`]: a part that isn't there any more, as it was last painted.
+use crate::{App, Bounds, Pixels, Point, ScaledPixels, Window, point, px};
+use gpui_scheduler::Instant;
+use std::cell::Cell;
+use std::ops::Range;
+use std::rc::Rc;
+use std::time::Duration;
+
+/// No more frames than this for a movement: 60 a second on a screen of 60, half of them on one of 144.
+pub(crate) const EVERY: Duration = Duration::from_millis(12);
+/// The first frame isn't the start itself, with nothing to be seen, but this far on.
+const AHEAD: Duration = Duration::from_millis(8);
+
+/// A movement that runs once. Its clock starts with the first frame that is shown.
+#[derive(Clone)]
+pub struct Moving(Rc<Of>);
+struct Of {
+    /// From how far off it comes, and in what time.
+    slide: Option<(Point<Pixels>, Duration, fn(f32) -> f32)>,
+    /// How wide it is at first, against what it is in the end, from its left side on. Boxes and their shadows only.
+    wide: f32,
+    /// How much of it is seen, at first and at last.
+    fade: Option<(f32, f32, Duration, fn(f32) -> f32)>,
+    began: Cell<Option<Instant>>,
+}
+impl Default for Moving {
+    fn default() -> Self {
+        Moving::new()
+    }
+}
+impl Moving {
+    /// One that does nothing yet.
+    pub fn new() -> Moving {
+        Moving(Rc::new(Of { slide: None, wide: 1., fade: None, began: Cell::new(None) }))
+    }
+    fn with(self, f: impl FnOnce(&mut Of)) -> Moving {
+        let mut of = Of { slide: self.0.slide, wide: self.0.wide, fade: self.0.fade, began: Cell::new(None) };
+        f(&mut of);
+        Moving(Rc::new(of))
+    }
+    /// It comes from `from` its place.
+    pub fn slide(self, from: Point<Pixels>, takes: Duration, ease: fn(f32) -> f32) -> Moving {
+        self.with(|of| of.slide = Some((from, takes, ease)))
+    }
+    /// It comes from `from` to `to`, two places on one plane, and grows or shrinks sideways to it. For plain boxes.
+    pub fn glide(self, from: Bounds<Pixels>, to: Bounds<Pixels>, takes: Duration, ease: fn(f32) -> f32) -> Moving {
+        self.with(|of| {
+            of.slide = Some((from.origin - to.origin, takes, ease));
+            of.wide = if to.size.width > px(0.) { from.size.width / to.size.width } else { 1. };
+        })
+    }
+    /// How far off it is of the whole way: 1 before it's shown, 0 at its end.
+    pub fn off(&self, cx: &App) -> f32 {
+        if self.0.began.get().is_none() { 1. } else { self.at(cx.background_executor().now()).0 }
+    }
+    /// From so much of it to so much, 0 to 1.
+    pub fn fade(self, from: f32, to: f32, takes: Duration, ease: fn(f32) -> f32) -> Moving {
+        self.with(|of| of.fade = Some((from, to, takes, ease)))
+    }
+    fn takes(&self) -> Duration {
+        self.0.slide.map_or(Duration::ZERO, |s| s.1).max(self.0.fade.map_or(Duration::ZERO, |f| f.2))
+    }
+    fn is_over(&self, now: Instant) -> bool {
+        self.0.began.get().is_some_and(|began| now.saturating_duration_since(began) >= self.takes())
+    }
+    /// It came to its end.
+    pub fn done(&self, cx: &App) -> bool {
+        self.is_over(cx.background_executor().now())
+    }
+    /// How far off it is of the whole way, how much of it is seen, and whether it goes on.
+    fn at(&self, now: Instant) -> (f32, f32, bool) {
+        let began = self.0.began.get().unwrap_or_else(|| {
+            let began = now.checked_sub(AHEAD).unwrap_or(now);
+            self.0.began.set(Some(began));
+            began
+        });
+        let gone = now.saturating_duration_since(began);
+        let part = |takes: Duration, ease: fn(f32) -> f32| {
+            if gone >= takes { 1. } else { ease(gone.as_secs_f32() / takes.as_secs_f32()) }
+        };
+        let off = self.0.slide.map_or(0., |(_, takes, ease)| 1. - part(takes, ease));
+        let seen = self.0.fade.map_or(1., |(from, to, takes, ease)| from + (to - from) * part(takes, ease));
+        (off, seen, gone < self.takes())
+    }
+}
+
+/// No movement.
+pub(crate) const STILL: u16 = u16::MAX;
+/// One of a scene.
+pub(crate) struct Group {
+    of: Moving,
+    /// From how far off, in the screen's pixels.
+    from: Point<f32>,
+    /// It isn't seen outside of this.
+    within: Option<Bounds<ScaledPixels>>,
+    /// Where it's wider or narrower from.
+    left: f32,
+    /// The movement it's in.
+    outer: u16,
+}
+impl Group {
+    pub fn outer_of(&self) -> u16 {
+        self.outer
+    }
+    /// Both are the one movement.
+    pub fn is_of(&self, other: &Group) -> bool {
+        Rc::ptr_eq(&self.of.0, &other.of.0)
+    }
+    /// The same in another scene.
+    pub fn again(&self, outer: u16) -> Group {
+        Group { of: self.of.clone(), from: self.from, within: self.within, left: self.left, outer }
+    }
+}
+/// The movements of a scene.
+#[derive(Default)]
+pub(crate) struct Groups {
+    pub all: Vec<Group>,
+    open: Vec<u16>,
+    /// At least one goes on.
+    pub going: bool,
+}
+impl Groups {
+    pub fn clear(&mut self) {
+        self.all.clear();
+        self.open.clear();
+        self.going = false;
+    }
+    pub fn now(&self) -> u16 {
+        self.open.last().copied().unwrap_or(STILL)
+    }
+    pub fn depth(&self) -> usize {
+        self.open.len()
+    }
+    pub fn back_to(&mut self, depth: usize) {
+        self.open.truncate(depth)
+    }
+    /// Its number. Past the most there can be, the one that is open.
+    pub fn add(&mut self, group: Group) -> u16 {
+        if self.all.len() >= STILL as usize {
+            return self.now();
+        }
+        self.all.push(group);
+        self.going = true;
+        self.all.len() as u16 - 1
+    }
+    pub fn enter(&mut self, group: u16) {
+        self.open.push(group)
+    }
+    pub fn begin(&mut self, group: Group) {
+        let group = self.add(group);
+        self.enter(group)
+    }
+    /// All that a shape in this may cover on its way.
+    pub fn covers(&self, mut at: u16, bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
+        let mut all = bounds;
+        while let Some(g) = self.all.get(at as usize) {
+            let mut far = all;
+            far.size.width.0 *= g.of.0.wide.max(1.);
+            far.origin.x.0 += g.from.x;
+            far.origin.y.0 += g.from.y;
+            all = all.union(&far);
+            at = g.outer;
+        }
+        all
+    }
+    /// Where each has its shapes now.
+    pub fn poses(&mut self, now: Instant) -> Vec<Pose> {
+        self.going = false;
+        self.all.iter().map(|g| {
+            let (off, seen, goes) = g.of.at(now);
+            self.going |= goes;
+            let wide = (g.of.0.wide != 1. && goes).then(|| (g.left, 1. + (g.of.0.wide - 1.) * off));
+            Pose { wide, by: point((g.from.x * off).round(), (g.from.y * off).round()), seen, within: g.within.filter(|_| goes), outer: g.outer }
+        }).collect()
+    }
+}
+pub(crate) struct Pose {
+    /// From this side on, and how wide against what it was painted.
+    wide: Option<(f32, f32)>,
+    by: Point<f32>,
+    seen: f32,
+    within: Option<Bounds<ScaledPixels>>,
+    outer: u16,
+}
+/// How far a shape of this movement is off now, how much of it is seen, and its new mask.
+pub(crate) fn placed(poses: &[Pose], mut at: u16, mask: Bounds<ScaledPixels>) -> (Point<f32>, f32, Bounds<ScaledPixels>) {
+    let (mut by, mut seen, mut mask) = (point(0., 0.), 1., mask);
+    while let Some(p) = poses.get(at as usize) {
+        by = point(by.x + p.by.x, by.y + p.by.y);
+        mask.origin.x.0 += p.by.x;
+        mask.origin.y.0 += p.by.y;
+        if let Some(within) = p.within {
+            mask = mask.intersect(&within);
+        }
+        seen *= p.seen;
+        at = p.outer;
+    }
+    (by, seen, mask)
+}
+
+/// A box of this movement as wide as it is now.
+pub(crate) fn widened(poses: &[Pose], at: u16, mut bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
+    if let Some((left, wide)) = poses.get(at as usize).and_then(|p| p.wide) {
+        bounds.origin.x.0 = left + (bounds.origin.x.0 - left) * wide;
+        bounds.size.width.0 *= wide;
+    }
+    bounds
+}
+
+/// A part as it was painted, by its number.
+pub(crate) struct Kept {
+    key: u64,
+    scene: Range<usize>,
+    images: Range<usize>,
+    scale: f32,
+}
+
+impl Window {
+    fn begin_moving(&mut self, moving: &Moving, within: Option<Bounds<Pixels>>) {
+        let scale = self.scale_factor();
+        let from = moving.0.slide.map_or(point(0., 0.), |(from, ..)| point(f32::from(from.x) * scale, f32::from(from.y) * scale));
+        let within = within.map(|within| {
+            let mut within = within.scale(scale);
+            // Only its sides: down it's as long as what is in it.
+            (within.origin.y.0, within.size.height.0) = (-1e6, 2e6);
+            within
+        });
+        let outer = self.next_frame.scene.groups.now();
+        self.next_frame.scene.groups.begin(Group { of: moving.clone(), from, within, left: 0., outer });
+    }
+    /// Paints a part that comes into place, or goes.
+    pub fn with_moving<R>(&mut self, moving: &Moving, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.moving(moving, None, 0., f)
+    }
+    /// The same, not seen left or right of this box until it's there.
+    pub fn with_moving_within<R>(&mut self, moving: &Moving, within: Bounds<Pixels>, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.moving(moving, Some(within), 0., f)
+    }
+    /// Paints boxes that [`Moving::glide`] to where they are; `to` as they were given to it, on the window.
+    pub fn with_glide<R>(&mut self, moving: &Moving, to: Bounds<Pixels>, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.moving(moving, None, f32::from(to.origin.x) * self.scale_factor(), f)
+    }
+    fn moving<R>(&mut self, moving: &Moving, within: Option<Bounds<Pixels>>, left: f32, f: impl FnOnce(&mut Self) -> R) -> R {
+        let depth = self.next_frame.scene.groups.depth();
+        self.begin_moving(moving, within);
+        if let Some(group) = self.next_frame.scene.groups.all.last_mut() {
+            group.left = left;
+        }
+        let result = f(self);
+        self.next_frame.scene.groups.back_to(depth);
+        result
+    }
+    /// Paints a part so that it can be painted once more when it's gone.
+    pub fn with_kept<R>(&mut self, key: u64, f: impl FnOnce(&mut Self) -> R) -> R {
+        let (scene, images) = (self.next_frame.scene.len(), self.next_frame.painted_images.len());
+        let result = f(self);
+        self.keep(key, scene, images);
+        result
+    }
+    fn keep(&mut self, key: u64, scene: usize, images: usize) {
+        let scene = scene..self.next_frame.scene.len();
+        let images = images..self.next_frame.painted_images.len();
+        self.next_frame.kept.push(Kept { key, scene, images, scale: self.scale_factor });
+    }
+    /// The picture of that part from the frame before, without anything that hears the mouse. False: there is none.
+    pub fn paint_kept(&mut self, key: u64, moving: &Moving) -> bool {
+        let Some(was) = self.rendered_frame.kept.iter().find(|k| k.key == key && k.scale == self.scale_factor) else { return false };
+        let (scene, images) = (was.scene.clone(), was.images.clone());
+        let begun = (self.next_frame.scene.len(), self.next_frame.painted_images.len());
+        let depth = self.next_frame.scene.groups.depth();
+        self.begin_moving(moving, None);
+        self.next_frame.scene.replay_picture(scene, &self.rendered_frame.scene);
+        self.next_frame.painted_images.extend_from_slice(&self.rendered_frame.painted_images[images]);
+        self.next_frame.scene.groups.back_to(depth);
+        self.keep(key, begun.0, begun.1);
+        true
+    }
+    /// Something moves, or is about to.
+    pub fn is_moving(&self) -> bool {
+        self.rendered_frame.scene.groups.going
+    }
+    /// What the pictures of this frame look like so much later than now, for a test that draws without a screen.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn show_at(&mut self, later: Duration, cx: &App) {
+        let now = cx.background_executor().now() + later;
+        self.rendered_frame.scene.move_groups(now);
+    }
+}
+
+/// CSS's `cubic-bezier(x1, y1, x2, y2)` at `x`.
+pub fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, x: f32) -> f32 {
+    let at = |a: f32, b: f32, t: f32| 3. * a * t * (1. - t) * (1. - t) + 3. * b * t * t * (1. - t) + t * t * t;
+    let (mut from, mut to) = (0f32, 1f32);
+    for _ in 0..14 {
+        let half = (from + to) / 2.;
+        if at(x1, x2, half) < x { from = half } else { to = half }
+    }
+    at(y1, y2, (from + to) / 2.)
+}
+/// As it goes by the clock.
+pub fn evenly(x: f32) -> f32 {
+    x
+}
+/// So far under its place.
+pub fn from_below(by: f32) -> Point<Pixels> {
+    point(px(0.), px(by))
+}
