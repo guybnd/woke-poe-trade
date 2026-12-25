@@ -358,7 +358,12 @@ impl Feature for Decks {
     }
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
         match what {
-            Do::Look(on) => { self.look = on; self.load_if_seen(cx) }
+            Do::Look(on) => {
+                self.look = on;
+                // The sample is only for putting it in its place.
+                if !on && self.hit.as_ref().is_some_and(|h| h.sample) { self.show(None) }
+                self.load_if_seen(cx)
+            }
             Do::Card(on) => self.card = on,
             Do::Past(on) => self.past = on,
             Do::Open(id) => self.open = id,

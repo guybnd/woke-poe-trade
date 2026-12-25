@@ -14,6 +14,7 @@ pub mod map;
 pub mod moves;
 pub mod pages;
 pub mod recorder;
+pub mod ui;
 
 pub use feature::{Do, KIND, Market, Shown, Tab};
 pub use flip_tool::Flips;

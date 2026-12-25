@@ -219,13 +219,14 @@ fn changed_removed_and_back() {
     h.act(Do::Open(Some("old".into())));
     h.act(Do::Price("old".into(), "The Doctor".into(), Some(1.)));
     at(&h, "a saved one", |s| s.open.as_ref().is_some_and(|o| o.summary.totals.got == 2.));
-    assert_eq!((&saved(&app)[0]["edits"], &saved(&app)[0]["later"]), (&json!({ "The Doctor": { "each": 1. } }), &json!(1)));
+    // The files are written after it shows.
+    let first = until("saved", || saved(&app).first().cloned());
+    assert_eq!((&first["edits"], &first["later"]), (&json!({ "The Doctor": { "each": 1. } }), &json!(1)));
     h.act(Do::Remove("old".into()));
     at(&h, "removed", |s| s.saved == 0 && s.open.is_none() && s.past.is_some());
     h.act(Do::Back("old".into()));
     at(&h, "back", |s| s.saved == 1);
-    let ops = app.ops();
-    assert_eq!(ops[ops.len() - 2..], ["deck-sessions-delete", "deck-sessions-save"]);
+    until("written back", || app.ops().ends_with(&["deck-sessions-delete".into(), "deck-sessions-save".into()]).then_some(()));
     h.act(Do::Count(false));
     at(&h, "not counted", |s| !s.filter.count);
     assert_eq!(app.tool()["countCheap"], false);

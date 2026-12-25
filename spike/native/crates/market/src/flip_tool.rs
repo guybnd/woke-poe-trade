@@ -52,6 +52,8 @@ pub struct Shown {
     pub method: &'static Method,
     pub view: View,
     pub sort: Sort,
+    /// You're in town or your hideout: its icon shows.
+    pub home: bool,
     /// None with prices there: poe.ninja has none of the family.
     pub table: Option<Arc<Table>>,
     /// One of the family, for its picture.
@@ -74,6 +76,8 @@ pub enum Do {
     Method(How),
     View(View),
     Sort(By),
+    /// A page of the settings, by its name.
+    Settings(&'static str),
 }
 
 #[derive(Default)]
@@ -206,7 +210,7 @@ impl Feature for Flips {
             view: Some(View::of(&self.tool["tab"])).filter(|v| views.contains(v)).unwrap_or_default(), sort: self.sort(table.as_ref().is_some_and(|t| t.flip.has_volume())),
             any: self.items.as_ref().and_then(|i| i.1.iter().find(|i| family.has(&i.name))).map(|i| i.name.clone()),
             volume: match self.feeds.get(family.kind) { Some(Some(_)) => Volume::There, None => Volume::Loading, Some(None) => Volume::Missing },
-            own: !flips::own(&self.tool["weights"], family).is_empty(), best: self.best.clone(), table,
+            home: self.zone.at_home(), own: !flips::own(&self.tool["weights"], family).is_empty(), best: self.best.clone(), table,
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) { self.place(cx) }
@@ -236,6 +240,7 @@ impl Feature for Flips {
                 let Some(m) = family.methods.iter().find(|m| m.how == how) else { return };
                 self.change(cx, |w| { if !w["methods"].is_object() { w["methods"] = json!({}) } w["methods"][family.id] = m.id().into() });
             }
+            Do::Settings(page) => cx.open("settings", json!({ "page": page })),
             Do::View(v) => self.change(cx, |w| w["tab"] = v.id().into()),
             Do::Sort(by) => { let s = self.sort(self.table.as_ref().is_some_and(|t| t.flip.has_volume())).click(by); self.change(cx, |w| w["sort"] = json!({ "key": s.by.id(), "dir": if s.desc { "desc" } else { "asc" } })) }
         }
@@ -261,7 +266,7 @@ pub struct Cell { pub label: String, pub value: String, pub title: String, /** T
 
 /// "0.4%", "12%".
 pub fn percent(part: f64) -> String { let v = part * 100.; format!("{}%", js::num(if v < 1. { js::fixed(v, 2) } else { round(v) })) }
-fn capital(s: &str) -> String { let mut c = s.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect()) }
+pub(crate) fn capital(s: &str) -> String { let mut c = s.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect()) }
 
 impl Shown {
     pub fn views(&self) -> Vec<View> { views(self.table.as_deref(), self.family) }
