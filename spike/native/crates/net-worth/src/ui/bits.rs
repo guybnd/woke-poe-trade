@@ -3,7 +3,7 @@
 use super::NetWorthWindow;
 use crate::feature::{Do, NetWorth, State};
 use crate::words::{self, Money};
-use gpui::{AnyElement, AnyView, App, Context, CursorStyle, Focusable as _, Div, DispatchPhase, ElementId, Entity, FontWeight, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Render, Rgba, SharedString, Stateful, StyledText, Subscription, WeakEntity, Window, canvas, div, prelude::*, px};
+use gpui::{AnyElement, AnyView, App, Context, CursorStyle, Focusable as _, Div, DispatchPhase, ElementId, Entity, FontWeight, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Rgba, SharedString, Stateful, StyledText, Subscription, WeakEntity, Window, canvas, div, prelude::*, px};
 use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
