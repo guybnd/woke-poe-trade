@@ -49,6 +49,10 @@ impl Asks {
         })
     }
 }
+impl woke_jewels::feature::Outside for Asks {
+    fn data(&self, game: Game) -> Option<Arc<GameData>> { self.data(game) }
+    fn client(&self, poe2: bool) -> Option<Client> { Some(lock(&OPEN).as_ref().filter(|o| o.poe2 == poe2)?.client.clone()) }
+}
 impl woke_builds::feature::Outside for Asks {
     fn data(&self, game: Game) -> Option<Arc<GameData>> { self.data(game) }
     fn pictures(&self) -> std::path::PathBuf { crate::paths::data() }

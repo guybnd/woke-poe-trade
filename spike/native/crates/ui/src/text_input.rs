@@ -167,6 +167,8 @@ impl Field {
         self.align = TextAlign::Center;
         self
     }
+    /// Where its text stands. Call while drawing: doesn't ask for another draw.
+    pub fn set_align(&mut self, to: TextAlign) { self.align = to }
     /// What it says while it's empty.
     pub fn set_placeholder(&mut self, words: impl Into<SharedString>) { self.placeholder = words.into() }
     pub fn text(&self) -> &str {

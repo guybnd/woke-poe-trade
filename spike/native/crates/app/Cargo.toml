@@ -31,6 +31,7 @@ woke-net = { path = "../net" }
 woke-boss-runs = { path = "../boss-runs" }
 woke-settings-window = { path = "../settings-window" }
 woke-builds = { path = "../builds" }
+woke-jewels = { path = "../jewels" }
 woke-on-tree = { path = "../on-tree" }
 woke-campaign = { path = "../campaign" }
 woke-craft = { path = "../craft" }

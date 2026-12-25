@@ -19,7 +19,6 @@ test.skip(!only, 'the Windows test plays these; WOKE_PARTS=1 tries them on the p
 /** One thing gone wrong on purpose, for each part: it then has to fail. */
 const BREAKS: Record<string, string> = {
   // The settings never reach the file.
-  'poe-1-tool-windows': 'saves',
   'other-tool-windows': 'copy', 'tool-data': 'empty',
   // Drawn 8 pixels beside where the page says; a page of another size; a window that keeps its pixels.
   'overlay-on-the-game': 'beside,wide,pixels'
@@ -279,16 +278,14 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
   return { p, s, ctx: { ...ctx, again }, shut: () => own.shut(), NotReached }
 }
 
-const AREAS = ['tool-windows', 'tool-windows-poe1', 'tool-windows-over']
+const AREAS = ['tool-windows', 'tool-windows-over']
 const PARTS: Record<string, string[]> = {
   'tool-windows': ['other-tool-windows', 'tool-data'],
-  'tool-windows-poe1': ['poe-1-tool-windows'],
   'tool-windows-over': ['overlay-on-the-game']
 }
 for (const name of AREAS) {
   for (const id of PARTS[name]) {
     for (const game of [1, 2] as const) {
-      if (game === 2 && /poe1/.test(name)) continue
       if (only && only !== '1' && !only.split(',').includes(id)) continue
       const big = name === 'tool-windows-over'
       for (const broken of process.env.WOKE_PARTS_BREAK ? (BREAKS[id]?.split(',') ?? []) : [null]) {

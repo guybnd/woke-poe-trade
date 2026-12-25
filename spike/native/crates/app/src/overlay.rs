@@ -2284,7 +2284,7 @@ pub fn run(args: &[String]) {
             let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
             let windows = cx.new(|_| {
                 let mut all = woke_window::Windows::new(false);
-                crate::features::windows(&host.features, &mut all);
+                crate::features::windows(&host, &mut all);
                 woke_settings::opens::draws([all.kinds(), crate::features::NO_WINDOW.to_vec()].concat(), all.alone_kinds());
                 all
             });

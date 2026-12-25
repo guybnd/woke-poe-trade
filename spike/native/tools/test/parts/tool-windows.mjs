@@ -10,6 +10,7 @@ import { middle, part, player } from '../player.mjs'
 import { Picture, cross, grown } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import craftWindows, { CRAFT, GEMS } from './craft-windows.mjs'
+import jewelWindows, { EYE, JEWELS } from './jewel-windows.mjs'
 import { HOST, LIB, PAGED, moveWindow, mustLibrary } from './library-window.mjs'
 import marketWindows, { DECKS, DUST, FLIPS, MARKET } from './market-windows.mjs'
 import { CORES, ESSENCE, SOLVER, WICKER } from './scan-results.mjs'
@@ -53,7 +54,7 @@ export const EVERY = [
   ['woke-watchers-eye', "watcher's eye", '[data-qa="we-add-open"]', 1]
 ].map(([type, name, sign, game]) => ({ type, name, sign, game }))
 /** Drawn by the app itself: what looks into a window on the page doesn't find them there. */
-const OWN = [TRADES, SEARCHES, MARKET, FLIPS, DECKS, DUST, ESSENCE, CORES, WICKER, SOLVER, CRAFT, GEMS, 'woke-scrying', 'woke-pob-builds', 'woke-challenges', 'woke-regex-library', 'woke-boss-runs', 'woke-map-mods', 'woke-mechanics']
+const OWN = [TRADES, SEARCHES, MARKET, FLIPS, DECKS, DUST, ESSENCE, CORES, WICKER, SOLVER, CRAFT, GEMS, JEWELS, EYE, 'woke-scrying', 'woke-pob-builds', 'woke-challenges', 'woke-regex-library', 'woke-boss-runs', 'woke-map-mods', 'woke-mechanics']
 /** Those that the tools' page draws. */
 export const TOOLS = EVERY.filter(t => !OWN.includes(t.type))
 const nameOf = type => EVERY.find(t => t.type === type).name
@@ -224,45 +225,6 @@ const data = part('tool-data', 300, "Every tool the tools' page draws opens from
   finds.check('no file of ours was asked for that is not there', !no.length, show(no.slice(0, 6)))
 }, { covers: ['tool-data'] })
 
-
-/** Each: what is done in it, and what has to be there of it after a restart. */
-const EIGHT = {
-  'woke-watchers-eye': {
-    use: async (p, finds, s, t) => {
-      await tap(p, t, '[data-qa="we-add-open"]')
-      await p.act('type hatred')
-      await sleep(400)
-      await p.key('Enter')
-      finds.check("Watcher's Eye: Hatred and its mods are there", await p.wait(async () => await count(p, t, '[data-qa="we-aura-Hatred"]') === 1 && await count(p, t, '[data-qa="we-mod"]') > 2, 4000), (await text(p, t)).slice(0, 200))
-      // Its box: the list of auras stays open over the middle of the row.
-      await tap(p, t, '[data-qa="we-mod"] > span:first-child')
-      finds.check("Watcher's Eye: a click ticks a mod", await p.wait(async () => await count(p, t, '[data-qa="we-mod"][aria-checked="true"]') === 1, 2000))
-    },
-    still: async (p, t) => await count(p, t, '[data-qa="we-aura-Hatred"]') === 1 && await count(p, t, '[data-qa="we-mod"][aria-checked="true"]') === 1
-  }
-}
-const eight = part('poe-1-tool-windows', 300, 'Each tool of the page only PoE 1 has is used once: a filter, an order, a tick, a tab. What was picked is there after it was shut and after a restart.', "What their numbers say. The guide of Challenges is a page of this PC, and its own ticks are the guide's to keep.", async (p, finds, ctx, s) => {
-  const did = []
-  for (const [type, { use, still }] of Object.entries(EIGHT)) {
-    const name = nameOf(type)
-    if (!finds.check(`${name} opens`, await p.open(type, name))) { await p.tidy(); continue }
-    // One that can't be used is a FAIL of that one: the others are still played.
-    try { await use(p, finds, s, type) } catch (e) { finds.check(`${name} can be used`, false, e.message); await p.tidy(); continue }
-    if (!finds.check(`${name}: what was picked is there`, await p.wait(() => still(p, type, s), 7000))) { await p.tidy(); continue }
-    await p.keep(type)
-    await shut(p, finds, type)
-    finds.check(`${name}: and after it was shut`, await p.open(type, name) && await p.wait(() => still(p, type, s), 4000))
-    await p.tidy()
-    did.push([type, still])
-  }
-  if (!finds.check('there is something to look for after a restart', did.length > 0)) return
-  const p2 = await ctx.again()
-  for (const [type, still] of did) {
-    const name = nameOf(type)
-    finds.check(`${name}: and after a restart`, await p2.open(type, name) && await p2.wait(() => still(p2, type, s), 9000), (await text(p2, type)).slice(0, 200))
-    await p2.tidy()
-  }
-}, { covers: ['poe-1-tool-windows'] })
 
 // ---- the real sites: only with --live, signed in nowhere ----
 
@@ -451,10 +413,10 @@ export const SETTINGS = {
 export default [
   ...tradeWindows,
   ...craftWindows,
+  ...jewelWindows,
   ...marketWindows,
   { name: 'tool-windows', page: true, start: 90000, open: open(() => ({})), parts: [others, link, data] },
   { name: 'tool-windows-bare', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.bare(c, ctx.game) })), parts: [campaign] },
-  { name: 'tool-windows-poe1', page: true, games: [1], start: 90000, open: open(() => ({})), parts: [eight] },
   { name: 'tool-windows-over', page: true, start: 90000, open: open(() => ({})), parts: [over] },
   { name: 'tool-windows-sites', page: true, start: 90000, open: open(() => ({})), parts: [real] }
 ]

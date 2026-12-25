@@ -1,13 +1,16 @@
 //! Saving the search: the bookmark beside Trade, and its box to name it and pick
 //! its folder (SaveSearchButton.vue). The app keeps the saved searches; the box
-//! reads them when it opens and hands back what to save.
+//! reads them when it opens and hands back what to save. Any window with a trade
+//! search of its own can have one: `Saving::new`, `button`, and `layer` over it all.
 use woke_ui::places::Placed as _;
 use super::Panel;
-use gpui::{AnyElement, App, Bounds, Context, Div, Entity, FocusHandle, Focusable, KeyDownEvent, MouseButton, Pixels, ScrollHandle, SharedString, Stateful, Subscription, Task, Window, anchored, canvas, deferred, div, point, prelude::*, px};
+use gpui::{AnyElement, App, Bounds, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Pixels, ScrollHandle, SharedString, Stateful, Subscription, Task, Window, anchored, canvas, deferred, div, point, prelude::*, px};
 use serde_json::Value;
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
+use woke_core::GameData;
 use woke_price::saved_search::{NAME_MAX, SAVED_FROM_PRICE_CHECK, SavedList, ToSave, is_link, propose_name, save};
 use woke_ui::text_input::{Field, FieldEvent, well};
 use woke_ui::look;
@@ -25,16 +28,14 @@ const WIDE: f32 = 352.;
 /// How long the bookmark shows a tick.
 const TICKED: Duration = Duration::from_millis(1500);
 
-#[derive(Default)]
-pub(crate) struct Saving { pub(crate) searches: Option<Searches>, open: Option<SaveBox>, saved: bool, _tick: Option<Task<()>> }
-
-#[cfg(test)]
-impl Saving {
-    pub fn is_saved(&self) -> bool { self.saved }
-    pub fn is_open(&self) -> bool { self.open.is_some() }
-}
+/// The bookmark and its box, for one window.
+pub struct Saving { searches: Searches, open: Option<SaveBox>, saved: bool, _tick: Option<Task<()>> }
+/// A search was saved, under this name.
+pub struct Saved(pub String);
+impl EventEmitter<Saved> for Saving {}
 
 struct SaveBox {
+    data: Arc<GameData>,
     /// The bookmark it hangs from.
     from: Bounds<Pixels>,
     /// Its own height, once drawn.
@@ -74,7 +75,7 @@ impl SaveBox {
 }
 
 /// The bookmark. `press` gets where it stands.
-pub(crate) fn bookmark(high: f32, saved: bool, press: impl Fn(Bounds<Pixels>, &mut Window, &mut App) + 'static) -> AnyElement {
+pub fn bookmark(high: f32, saved: bool, press: impl Fn(Bounds<Pixels>, &mut Window, &mut App) + 'static) -> AnyElement {
     let at: Rc<Cell<Bounds<Pixels>>> = Default::default();
     let seen = at.clone();
     let mark = icon(if saved { '\u{f00c}' } else { '\u{f02e}' }, px(12.)).when(!saved, |d| d.font_family(if cfg!(windows) { "Font Awesome 6 Free" } else { "Font Awesome 6 Free Regular" }));
@@ -88,47 +89,78 @@ pub(crate) fn bookmark(high: f32, saved: bool, press: impl Fn(Bounds<Pixels>, &m
 impl Panel {
     /// Where searches are saved. Without it, or without a Trade searches window, there is no bookmark.
     pub fn with_searches(mut self, searches: Searches, cx: &mut Context<Self>) -> Panel {
-        let mut has = false;
-        searches(&mut |w| { has = w.is_object(); false }, cx);
-        if has { self.saving.searches = Some(searches) }
+        self.saving = Saving::new(searches, cx);
+        if let Some(s) = &self.saving { cx.observe(s, |this: &mut Panel, _, cx| { this.saved_shown(cx); cx.notify() }).detach() }
         self.saved_shown(cx);
         self
     }
+    fn open_save(&mut self, from: Bounds<Pixels>, url: String, proposed: String, w: &mut Window, cx: &mut Context<Self>) {
+        let data = self.data.clone();
+        if let Some(s) = &self.saving { s.update(cx, |s, cx| s.open(from, url, proposed, data, w, cx)) }
+    }
     /// The bulk exchange's own bookmark: that search goes by the item's name.
     pub(crate) fn bulk_save(&self, cx: &mut Context<Self>) -> Option<(bool, SaveAt)> {
-        self.saving.searches.as_ref()?;
+        let saved = self.saving.as_ref()?.read(cx).saved;
         let this = cx.weak_entity();
-        Some((self.saving.saved, Rc::new(move |at, url, w, cx| { let _ = this.update(cx, |this, cx| { let name = this.item.info.name.clone(); this.open_save(at, url, name, w, cx) }); })))
+        Some((saved, Rc::new(move |at, url, w, cx| { let _ = this.update(cx, |this, cx| { let name = this.item.info.name.clone(); this.open_save(at, url, name, w, cx) }); })))
     }
     fn saved_shown(&self, cx: &mut Context<Self>) {
         let save = self.bulk_save(cx);
         if let Some(table) = self.bulk_table() { table.update(cx, |t, cx| { t.save = save; cx.notify() }) }
     }
-
     pub(crate) fn save_button(&self, high: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
-        self.saving.searches.as_ref()?;
         let this = cx.weak_entity();
-        Some(bookmark(high, self.saving.saved, move |at, w, cx| {
+        Some(bookmark(high, self.saving.as_ref()?.read(cx).saved, move |at, w, cx| {
             let _ = this.update(cx, |this, cx| if let Some(url) = this.trade_link() {
                 let name = propose_name(&this.item, this.stats());
                 this.open_save(at, url, name, w, cx)
             });
         }))
     }
+    pub(crate) fn shut_save(&mut self, cx: &mut Context<Self>) -> bool { self.saving.as_ref().is_some_and(|s| s.update(cx, |s, cx| s.shut(cx))) }
+    pub(crate) fn save_layer(&mut self, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> { self.saving.clone()?.update(cx, |s, cx| s.layer(w, cx)) }
+    #[cfg(test)]
+    pub(crate) fn saving_is(&self, cx: &App) -> (bool, bool) { self.saving.as_ref().map_or((false, false), |s| { let s = s.read(cx); (s.saved, s.is_open()) }) }
 
-    pub(crate) fn open_save(&mut self, from: Bounds<Pixels>, url: String, proposed: String, window: &mut Window, cx: &mut Context<Self>) {
-        if self.saving.open.take().is_some() { return cx.notify() }
-        let Some(searches) = self.saving.searches.clone().filter(|_| is_link(&url)) else { return };
-        let (mut list, poe2) = (None, self.data.is_poe2());
+    /// For off-screen drawing and tests: `save` presses the bookmark, `save=words` names
+    /// it, `save-folder=name`, `save-new=name`, `save-replace=words`, `save-list`, `save-now`.
+    pub(crate) fn save_step(&mut self, step: &str, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(saving) = self.saving.clone() else { return };
+        if step == "save" && !saving.read(cx).is_open() {
+            let Some(url) = self.trade_link() else { return };
+            let name = propose_name(&self.item, self.stats());
+            let from = Bounds::new(point(self.frame.at.get().right() - px(58.), px(496.)), gpui::size(px(30.), px(24.)));
+            return self.open_save(from, url, name, window, cx)
+        }
+        saving.update(cx, |s, cx| s.step(step, text, cx))
+    }
+}
+
+impl Saving {
+    /// None without a Trade searches window.
+    pub fn new(searches: Searches, cx: &mut App) -> Option<Entity<Saving>> {
+        let mut has = false;
+        searches(&mut |w| { has = w.is_object(); false }, cx);
+        has.then(|| cx.new(|_| Saving { searches, open: None, saved: false, _tick: None }))
+    }
+    pub fn is_open(&self) -> bool { self.open.is_some() }
+    pub(crate) fn searches(&self) -> Searches { self.searches.clone() }
+    /// For its bookmark: it shows a tick for a moment after a save.
+    pub fn is_saved(&self) -> bool { self.saved }
+
+    pub fn open(&mut self, from: Bounds<Pixels>, url: String, proposed: String, data: Arc<GameData>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.open.take().is_some() { return cx.notify() }
+        if !is_link(&url) { return }
+        let (mut list, poe2, searches) = (None, data.is_poe2(), self.searches.clone());
         searches(&mut |w| { list = SavedList::read(w, poe2); false }, cx);
         let Some(list) = list else { return };
         let name = cx.new(|cx| Field::new("", window, cx));
         let fresh = cx.new(|cx| Field::new(list.blank_folder(&url, None), window, cx));
-        let events = [&name, &fresh].map(|f| cx.subscribe(f, |this: &mut Panel, field, e: &FieldEvent, cx| match e {
+        let events = [&name, &fresh].map(|f| cx.subscribe(f, |this: &mut Saving, field, e: &FieldEvent, cx| match e {
             FieldEvent::Submit => this.save_search(cx),
             FieldEvent::Changed => {
                 let long = field.read(cx).text().chars().count() > NAME_MAX;
-                if long && this.saving.open.as_ref().is_some_and(|b| b.name == field) {
+                if long && this.open.as_ref().is_some_and(|b| b.name == field) {
                     field.update(cx, |f, cx| { let cut: String = f.text().chars().take(NAME_MAX).collect(); f.set(cut, cx) });
                 }
                 cx.notify();
@@ -136,45 +168,45 @@ impl Panel {
             FieldEvent::Focus | FieldEvent::Blur | FieldEvent::Step(_) => cx.notify(),
         }));
         // The game took the focus: never left standing over it.
-        let gone = cx.observe_window_activation(window, |this, w, cx| if !w.is_window_active() && this.saving.open.take().is_some() { cx.notify() });
-        let mut b = SaveBox { from, high: Default::default(), url, list, proposed, name: name.clone(), fresh, typing: false, folder: String::new(), replace: None, picks: None, picks_focus: cx.focus_handle(), scroll: ScrollHandle::new(), _events: (events, gone) };
+        let gone = cx.observe_window_activation(window, |this, w, cx| if !w.is_window_active() && this.open.take().is_some() { cx.notify() });
+        let mut b = SaveBox { data, from, high: Default::default(), url, list, proposed, name: name.clone(), fresh, typing: false, folder: String::new(), replace: None, picks: None, picks_focus: cx.focus_handle(), scroll: ScrollHandle::new(), _events: (events, gone) };
         b.fill(cx);
-        self.saving.open = Some(b);
+        self.open = Some(b);
         window.focus(&name.focus_handle(cx), cx);
         name.update(cx, |f, cx| f.select_all_text(cx));
         cx.notify();
     }
 
     /// Esc: the Replace list first, then the box.
-    pub(crate) fn shut_save(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(b) = &mut self.saving.open else { return false };
-        if b.picks.take().is_none() { self.saving.open = None }
+    pub fn shut(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(b) = &mut self.open else { return false };
+        if b.picks.take().is_none() { self.open = None }
         cx.notify();
         true
     }
 
     fn save_search(&mut self, cx: &mut Context<Self>) {
-        let Some(b) = &self.saving.open else { return };
+        let Some(b) = &self.open else { return };
         let folder = if b.typing { b.fresh.read(cx).text().to_owned() } else { b.folder.clone() };
         let ask = ToSave { name: b.name.read(cx).text().to_owned(), folder, url: b.url.clone(), replace: b.replace };
-        let Some(searches) = self.saving.searches.clone().filter(|_| !ask.name.trim().is_empty()) else { return };
-        let poe2 = self.data.is_poe2();
+        if ask.name.trim().is_empty() { return }
+        let (searches, poe2) = (self.searches.clone(), b.data.is_poe2());
         let mut done = false;
         searches(&mut |w| { done = save(w, poe2, &ask); done }, cx);
-        self.saving.open = None;
+        self.open = None;
         if done {
-            self.saving.saved = true;
-            self.saved_shown(cx);
-            self.saving._tick = Some(cx.spawn(async move |this, cx| {
+            self.saved = true;
+            cx.emit(Saved(ask.name.trim().to_owned()));
+            self._tick = Some(cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(TICKED).await;
-                let _ = this.update(cx, |this, cx| { this.saving.saved = false; this.saved_shown(cx); cx.notify() });
+                let _ = this.update(cx, |this, cx| { this.saved = false; cx.notify() });
             }));
         }
         cx.notify();
     }
 
     fn pick_replace(&mut self, id: Option<i64>, cx: &mut Context<Self>) {
-        let Some(b) = &mut self.saving.open else { return };
+        let Some(b) = &mut self.open else { return };
         (b.replace, b.picks) = (id, None);
         b.fill(cx);
         cx.notify();
@@ -182,7 +214,7 @@ impl Panel {
 
     /// The Replace list by keys: arrows, Home, End, Enter, or the first letter.
     fn replace_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) {
-        let Some(b) = &mut self.saving.open else { return };
+        let Some(b) = &mut self.open else { return };
         let options = b.options();
         let (n, open, picked) = (options.len(), b.picks, b.picked());
         let key = e.keystroke.key.as_str();
@@ -214,7 +246,7 @@ impl Panel {
 
     /// Tab goes on to the next field, Shift+Tab back.
     fn save_tab(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(b) = &mut self.saving.open else { return };
+        let Some(b) = &mut self.open else { return };
         b.picks = None;
         let mut stops = vec![b.name.focus_handle(cx)];
         if b.typing { stops.push(b.fresh.focus_handle(cx)) }
@@ -225,8 +257,9 @@ impl Panel {
         cx.notify();
     }
 
-    pub(crate) fn save_layer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let b = self.saving.open.as_ref()?;
+    /// The box, over everything in the window.
+    pub fn layer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let b = self.open.as_ref()?;
         let named = !b.name.read(cx).text().trim().is_empty();
         let label = |s: &'static str| div().flex_none().w(look::wide(56.)).label(MD).text_color(DIM).child(s);
         let line = || div().flex().items_center().gap(px(8.));
@@ -237,14 +270,14 @@ impl Panel {
                 .hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI))
         };
         let mut chips = b.list.folder_names().into_iter().enumerate().map(|(i, f)| {
-            let art = b.list.folder_art(&f, &self.data);
+            let art = b.list.folder_art(&f, &b.data);
             let to = f.clone();
             chip(format!("folder-{i}").into(), !b.typing && b.folder == f)
                 .child(match &art { Some(a) => item_picture(a, 16.), None => icon(if f == SAVED_FROM_PRICE_CHECK { '\u{f02e}' } else { '\u{f07b}' }, px(12.)).into_any_element() })
                 .child(div().min_w_0().truncate().child(f))
-                .on_click(cx.listener(move |this, _, _, cx| if let Some(b) = &mut this.saving.open { (b.folder, b.typing) = (to.clone(), false); cx.notify() })).into_any_element()
+                .on_click(cx.listener(move |this, _, _, cx| if let Some(b) = &mut this.open { (b.folder, b.typing) = (to.clone(), false); cx.notify() })).into_any_element()
         }).collect::<Vec<_>>();
-        chips.push(chip("folder-new".into(), b.typing).child(icon('\u{2b}', px(11.))).child("New").on_click(cx.listener(|this, _, w, cx| if let Some(b) = &mut this.saving.open {
+        chips.push(chip("folder-new".into(), b.typing).child(icon('\u{2b}', px(11.))).child("New").on_click(cx.listener(|this, _, w, cx| if let Some(b) = &mut this.open {
             if !b.typing { b.fresh.update(cx, |f, cx| f.set("", cx)) }
             b.typing = true;
             let to = b.fresh.focus_handle(cx);
@@ -259,7 +292,7 @@ impl Panel {
             .bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
             .children(b.options().into_iter().enumerate().map(|(i, (id, words))| row(i, i == lit, id == b.replace)
                 .when(id.is_none(), |d| d.child(icon('\u{2b}', px(11.)).text_color(FAINT))).child(div().min_w_0().truncate().child(words))
-                .on_hover(cx.listener(move |this, on: &bool, _, cx| if let (true, Some(b)) = (*on, &mut this.saving.open) { b.picks = Some(i); cx.notify() }))
+                .on_hover(cx.listener(move |this, on: &bool, _, cx| if let (true, Some(b)) = (*on, &mut this.open) { b.picks = Some(i); cx.notify() }))
                 .on_mouse_down(MouseButton::Left, |_, w, _| w.prevent_default())
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_replace(id, cx))))));
         let replace = any.then(|| line().child(label("Replace")).child(div().relative().flex_1().min_w_0()
@@ -267,7 +300,7 @@ impl Panel {
                 .child(icon('\u{f362}', px(12.)).text_color(FAINT)).child(div().flex_1().min_w_0().truncate().child(replaced.map_or("New search".into(), |e| e.label())))
                 .child(icon('\u{f078}', px(11.)).text_color(FAINT))
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.replace_key(e, cx)))
-                .on_click(cx.listener(|this, _, w, cx| if let Some(b) = &mut this.saving.open {
+                .on_click(cx.listener(|this, _, w, cx| if let Some(b) = &mut this.open {
                     b.picks = if b.picks.is_some() { None } else { Some(b.picked()) };
                     if let Some(i) = b.picks { b.scroll.scroll_to_item(i) }
                     w.focus(&b.picks_focus.clone(), cx);
@@ -279,7 +312,7 @@ impl Panel {
         let key = |k: &'static str| div().num(XS).px(px(5.)).h(look::tall(16.)).flex().items_center().rounded(px(2.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).text_color(DIM).child(k);
         let foot = line().mt(px(4.)).child(div().flex_1())
             .child(div().placed("save-cancel").flex().items_center().gap(px(6.)).h(look::tall(24.)).px(px(8.)).label(MD).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("Cancel").child(key("Esc"))
-                .on_click(cx.listener(|this, _, _, cx| { this.saving.open = None; cx.notify() })))
+                .on_click(cx.listener(|this, _, _, cx| { this.open = None; cx.notify() })))
             .child(button("save-ok").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Save").child(key("Enter"))
                 .map(|d| if named { d.on_click(cx.listener(|this, _, _, cx| this.save_search(cx))) } else { d.opacity(0.5) }));
         // Under the bookmark, right edges lined up; over it when there is no room below.
@@ -301,22 +334,15 @@ impl Panel {
             .when(b.typing, |d| d.child(line().child(label("New")).child(field(&b.fresh, cx))))
             .children(replace).children(will).child(foot);
         Some(div().child(deferred(anchored().position(point(px(0.), px(0.))).child(div().placed("save-back").occlude().w(view.width).h(view.height)
-                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.saving.open = None; cx.notify() })))).with_priority(10))
+                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.open = None; cx.notify() })))).with_priority(10))
             .child(deferred(anchored().position(point(left, top)).child(panel)).with_priority(11)).into_any_element())
     }
 
-    /// For off-screen drawing and tests: `save` presses the bookmark, `save=words` names
-    /// it, `save-folder=name`, `save-new=name`, `save-replace=words`, `save-list`, `save-now`.
-    pub(crate) fn save_step(&mut self, step: &str, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+    fn step(&mut self, step: &str, text: &str, cx: &mut Context<Self>) {
         match step {
-            "save" if self.saving.open.is_none() => if let Some(url) = self.trade_link() {
-                let name = propose_name(&self.item, self.stats());
-                let from = Bounds::new(point(self.frame.at.get().right() - px(58.), px(496.)), gpui::size(px(30.), px(24.)));
-                self.open_save(from, url, name, window, cx);
-            },
             "save-now" => self.save_search(cx),
-            "save-replace" => if let Some(o) = self.saving.open.as_ref().and_then(|b| b.options().into_iter().find(|o| o.1.contains(text))) { self.pick_replace(o.0, cx) },
-            _ => if let Some(b) = &mut self.saving.open { match step {
+            "save-replace" => if let Some(o) = self.open.as_ref().and_then(|b| b.options().into_iter().find(|o| o.1.contains(text))) { self.pick_replace(o.0, cx) },
+            _ => if let Some(b) = &mut self.open { match step {
                 "save" => b.name.update(cx, |f, cx| f.set(text.to_owned(), cx)),
                 "save-folder" => (b.folder, b.typing) = (text.into(), false),
                 "save-new" => { b.typing = true; b.fresh.update(cx, |f, cx| f.set(text.to_owned(), cx)) }

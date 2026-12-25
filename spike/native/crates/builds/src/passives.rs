@@ -43,7 +43,7 @@ pub struct Node {
 /// The game's own kind, where `Node::kind` only says it's an ascendancy's, and its name.
 /// `plus`: "+5 to any Attribute", which has its own frame.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Raw { pub kind: Kind, pub name: String, pub plus: bool, pub hide_links: bool }
+pub struct Raw { pub kind: Kind, pub name: String, pub plus: bool, pub hide_links: bool, /** Only an anoint gives it. */ pub anoint_only: bool }
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Words { pub name: String, pub stats: Vec<String>, pub icon: String }
 impl Node {
@@ -117,7 +117,7 @@ struct File1 {
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Node2 { id: u64, kind: Kind, name: String, stats: Vec<String>, #[serde(default)] icon: String, x: f64, y: f64, group: usize, asc: Option<String>, choice_of: Option<u64>, #[serde(default)] any_attribute: bool, #[serde(default)] hide_links: bool }
+struct Node2 { id: u64, kind: Kind, name: String, stats: Vec<String>, #[serde(default)] icon: String, x: f64, y: f64, group: usize, asc: Option<String>, choice_of: Option<u64>, #[serde(default)] any_attribute: bool, #[serde(default)] hide_links: bool, #[serde(default)] anoint_only: bool }
 #[derive(Deserialize)]
 struct File2 { version: String, classes: Vec<Class>, #[serde(rename = "jewelSlots")] jewel_slots: Vec<u64>, nodes: Vec<Node2>, links: Vec<Vec<f64>>, overrides: HashMap<u64, Override> }
 #[derive(Deserialize)]
@@ -176,7 +176,7 @@ impl Passives {
             kind: if n.asc.is_some() && n.kind != Kind::AscStart { Kind::Asc } else { n.kind },
             name: if small_asc(n) { String::new() } else { n.name.clone() },
             out: next.remove(&n.id).unwrap_or_default(), asc: n.asc.clone(), placed: false, option: n.choice_of.is_some(), reads: reads.remove(&n.id).unwrap_or_default(),
-            raw: Some(Raw { kind: n.kind, name: n.name.clone(), plus: n.any_attribute, hide_links: n.hide_links }),
+            raw: Some(Raw { kind: n.kind, name: n.name.clone(), plus: n.any_attribute, hide_links: n.hide_links, anoint_only: n.anoint_only }),
         }))).collect();
         Passives { poe2: true, root: PathBuf::new(), nodes, jewel_slots: f.jewel_slots, art: Art::default(), masteries: HashMap::new(), clusters: None, version: f.version, classes: f.classes, links }
     }
