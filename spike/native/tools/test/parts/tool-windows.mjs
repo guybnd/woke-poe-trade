@@ -8,6 +8,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, player, start } from '../player.mjs'
 import { Picture, cross, grown } from '../png.mjs'
 import { sleep } from '../session.mjs'
+import { away, shown } from './away.mjs'
 import craftWindows, { CRAFT, GEMS } from './craft-windows.mjs'
 import jewelWindows, { EYE, JEWELS } from './jewel-windows.mjs'
 import { HOST, LIB, moveWindow, mustLibrary, siteIn, withSite } from './library-window.mjs'
@@ -253,7 +254,7 @@ export function edgesOff (pic, [x, y, w, h], reach = 24) {
   return { left: most(down.map(d => out => [x - out, y + d])), right: most(down.map(d => out => [x + w - 1 + out, y + d])), below: most(across.map(d => out => [x + d, y + h - 1 + out])) }
 }
 /** The stand-in moved, sized, minimised and behind another program. The Regex library is what is measured. */
-const over = part('overlay-on-the-game', 200, "With the game moved, made smaller, given another shape and moved while the overlay is open, a window lies at the same share of the game and has the size its panels have at that height, both as in today's app, and it's drawn where the app says; so is a site in it. At the first size again it's the same to the pixel. Minimised or with another program in front nothing of it is left, and back in the game the overlay opens with the window as it was.", 'A second screen and a screen of another scale: the script has one screen. The site is a made-up page at its own address.', async (p, finds, ctx) => {
+const over = part('overlay-on-the-game', 200, "With the game moved, made smaller, given another shape and moved while the overlay is open, a window lies at the same share of the game and has the size its panels have at that height, both as in today's app, and it's drawn where the app says; so is a site in it. At the first size again it's the same to the pixel. Minimised or with another program in front none of its windows is on the screen by Windows' own word, a click where they were isn't theirs, and the overlay's key is free: the other program gets it. Back in the game the overlay opens with the window as it was.", 'A second screen and a screen of another scale: the script has one screen. The site is a made-up page at its own address.', async (p, finds, ctx) => {
   const did = async line => { const told = await p.act(line); if (told !== 'true') throw new NotReached(`${line}: ${told}`) }
   /** A picture of the game's window wherever it is: `at` its corner on the screen. */
   const look = async name => {
@@ -310,34 +311,28 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
     await p.overlay(true)
     await lies('moved under the open overlay', to)
 
-    const gone = async name => {
-      finds.check(`${name}: no window is left on the screen`, await p.wait(() => !whole(), 4000), names(p))
-      finds.check(`${name}: the game isn't in front`, !await p.front())
-    }
+    const spots = await shown(p, finds, whole, to)
     const back = async name => {
       finds.check(`${name}: the game is in front again`, await p.wait(() => p.front(), 4000))
-      finds.check(`${name}: with the overlay shut`, !whole(), names(p))
+      // Back in the game the first drawing says what is there: the toolbar.
+      finds.check(`${name}: with the overlay shut`, await p.wait(() => p.place(O, 'row-grip'), 4000) && !whole(), names(p))
       if (!finds.check(`${name}: its key opens it again`, await p.overlay(true) && await p.wait(whole, 4000))) return
       return await lies(name, to)
     }
     await did('minimise')
-    await gone('minimised')
+    await away(p, finds, 'minimised', whole, spots)
     await did('restore')
     // Windows need not give it the front by itself.
     if (!await p.front()) await did('game')
     const up = await back('brought back')
 
     await did('other')
-    await gone('another program in front')
+    await away(p, finds, 'another program in front', whole, spots, true)
     // Against the picture of it from just before, in a game of the same size.
     if (up) {
       const { pic } = await look('other'), share = other(pic, up.pic, up.now)
       finds.check('another program in front: nor in the picture', share > 0.1, `${Math.round(share * 100)} % of the title bar's place is other`)
     }
-    // The overlay's key is the other program's own now: that is the test's own window.
-    await p.key('Shift+Space')
-    await sleep(700)
-    finds.check("another program in front: the overlay's key does nothing there", !whole(), names(p))
     await did('game')
     await back('back from the other program')
 
