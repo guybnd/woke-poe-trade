@@ -170,7 +170,7 @@ impl SessionsWindow {
             .child(div().flex_none().w(wide(TIME)).border_t_1().border_dashed().border_color(LINE_STRONG))
             .child(div().flex_1().min_w_0().truncate().text_color(DIM).children(word(|| words::read_line(r, money))).child(words::read_line(r, money)))
             .child(div().text_color(sign_of(r.chaos)).child(window_price(&words::signed(r.chaos, |c| money.row(c, r.rate)), XS.into(), self.now.poe2)))
-            .tooltip(tip(words::read(r, money)))
+            .tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(words::read(r, money)))
     }
     fn row(&self, id: SharedString, at: i64) -> Stateful<Div> {
         div().placed(id).relative().flex().items_center().size_full().gap(px(8.)).px(PAD).border_b_1().border_color(LINE_SOFT).body(MD).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.bg(ACCENT_SOFT))

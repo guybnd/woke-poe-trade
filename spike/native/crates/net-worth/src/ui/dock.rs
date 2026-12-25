@@ -276,7 +276,7 @@ impl NetWorthIcon {
             }
             let r = &s.hours.each[i];
             let rate = match r.per_hour { Some(h) => div().flex().child(ui.change(h, 12.)).child("/h"), None => div().child(if r.hub_only { "No maps" } else { "—" }) };
-            cells.push(cell("card-rate", "Per hour", r.per_hour.map_or(DIM, |h| tone(Some(h))), false, rate).tooltip(help(rate_tip(ui, i))).into_any_element());
+            cells.push(cell("card-rate", "Per hour", r.per_hour.map_or(DIM, |h| tone(Some(h))), false, rate).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(rate_tip(ui, i))).into_any_element());
             if s.at_faustus != 0. { cells.push(cell("card-faustus", "At Faustus", FG, false, ui.sum(s.at_faustus, 12.)).tooltip(tip("Listed at Faustus, not sold yet: counted in Net worth")).into_any_element()) }
             let f = ui.clone();
             let pick = segmented("card-window", i, &[(0, "1h", None, FG), (1, "2h", None, FG), (2, "3h", None, FG), (3, "Today", None, FG)], on(move |i: usize, _: &mut Window, _: &mut App| f.set("rateWindow", rates::WINDOWS[i])));

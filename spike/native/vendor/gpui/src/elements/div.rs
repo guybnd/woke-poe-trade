@@ -3900,7 +3900,7 @@ pub(crate) struct TipSource {
 }
 
 /// Takes a tooltip off the screen, or off its way there, for `then`.
-fn end_tooltip(
+pub(crate) fn end_tooltip(
     active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
     then: Option<ActiveTooltip>,
     window: &mut Window,
@@ -3950,6 +3950,10 @@ pub(crate) fn register_tooltip_mouse_handlers(
     window: &mut Window,
 ) {
     let current_view = window.current_view();
+    // The mouse left the window, and so the thing.
+    if window.pointer_away() && matches!(*active_tooltip.borrow(), Some(ActiveTooltip::Muted)) {
+        active_tooltip.borrow_mut().take();
+    }
     let of = TooltipOf {
         active: Rc::downgrade(active_tooltip),
         build: build_tooltip,
@@ -3997,7 +4001,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
                 // One kept with Alt goes with a click beside it.
                 Some(ActiveTooltip::Visible { tooltip, is_hoverable }) => match tooltip.kind {
                     _ if *is_hoverable && tooltip_id.is_some_and(|id| id.is_hovered(window)) => false,
-                    TipKind::Item { .. } if window.modifiers().alt => false,
+                    TipKind::Item { .. } if window.modifiers().alt => {
+                        !tooltip_id.is_some_and(|id| id.is_hovered(window))
+                    }
                     TipKind::Item { .. } => e.button == MouseButton::Right || !hovered,
                     TipKind::Words => true,
                     TipKind::Help => !hovered,

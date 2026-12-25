@@ -223,7 +223,7 @@ fn hour_part(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Cont
     let rate = |size: f32| match r.per_hour { Some(p) => ui.change(p, size), None => div().child(if r.hub_only { "No maps" } else { "—" }) };
     let block = div().placed("per-hour").flex().flex_col().size_full().gap(px(6.)).p(px(8.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2);
     if folded(&s.set, "perHour") {
-        return block.child(div().flex().items_center().justify_between().child(shut(ui, "perHour", "Open Per hour", "Per hour")).child(div().id("rate-folded").num(MD).text_color(tone(r.per_hour)).child(rate(13.)).tooltip(help(rate_tip(ui, i))))).into_any_element();
+        return block.child(div().flex().items_center().justify_between().child(shut(ui, "perHour", "Open Per hour", "Per hour")).child(div().id("rate-folded").num(MD).text_color(tone(r.per_hour)).child(rate(13.)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(rate_tip(ui, i))))).into_any_element();
     }
     let f = ui.clone();
     let head = div().flex().flex_wrap().items_center().gap(px(8.)).child(fold("fold-hour", true, None, Some("Fold Per hour"), folds(ui, "perHour")))
@@ -237,7 +237,7 @@ fn hour_part(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Cont
         if way.is_some() { u.with_coin_of(t.clone(), coin, 16.) } else { div().child(t.clone()) }.text_color(ink).into_any_element()
     }, w, cx);
     let tiles = four([
-        div().placed("rate-big").flex().flex_col().gap(px(1.)).child(caps("Per hour")).child(div().num(px(18.)).child(big)).tooltip(help(rate_tip(ui, i))),
+        div().placed("rate-big").flex().flex_col().gap(px(1.)).child(caps("Per hour")).child(div().num(px(18.)).child(big)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(rate_tip(ui, i))),
         number("Maps", r.maps.to_string()),
         number("Median map", r.median_map.map_or("—".into(), rates::short_span)).tooltip(tip("The middle map's time: short visits barely move it")),
         number("Played", span(r.rate_ms)).tooltip(tip(words::played_tip(r, h.from_log, with_hub, with_off))),
@@ -264,7 +264,7 @@ fn hour_part(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Cont
         };
         let dot = || div().text_color(FAINT).child("·");
         let says = list(format!("**{}**", b.sentence()), [format!("Divine {} in chaos over the last {}", basket::percent(b.divine), b.span), format!("Basket of {} staple currencies {} in chaos, {} in divines", b.items, basket::percent(b.chaos), basket::percent(b.divines))]);
-        div().placed("basket").flex().items_center().gap(px(8.)).mt(px(2.)).pt(px(8.)).border_t_1().border_dashed().border_color(LINE).num(XS).whitespace_nowrap().overflow_hidden().child(one("Divine", b.divine)).child(dot()).child(one("Basket", b.chaos)).child(dot()).child(div().text_color(DIM).child(b.span.clone())).tooltip(help(says))
+        div().placed("basket").flex().items_center().gap(px(8.)).mt(px(2.)).pt(px(8.)).border_t_1().border_dashed().border_color(LINE).num(XS).whitespace_nowrap().overflow_hidden().child(one("Divine", b.divine)).child(dot()).child(one("Basket", b.chaos)).child(dot()).child(div().text_color(DIM).child(b.span.clone())).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(says))
     });
     block.child(head).child(tiles).children(hub).children(split(v, ui, r, w, cx)).children(moved).into_any_element()
 }

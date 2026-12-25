@@ -288,7 +288,7 @@ impl Priced {
             icon_button(if which == Panel::Look { "look" } else { "steps" }, sign, title).when(set || lit, |d| d.text_color(ACCENT)).when(lit, |d| d.bg(PANEL_2)).when(!set && !lit, |d| d.opacity(0.)).group_hover(group.clone(), |s| s.opacity(1.))
                 .on_click(move |_, _, cx| { cx.stop_propagation(); this.update(cx, |p, cx| p.show_panel(cat, which, cx)) })
         };
-        let ladder = div().placed("ladder").flex().flex_none().gap(px(2.)).w(px(LADDER)).children((1..=5u8).map(|k| mini(k, cat, f))).tooltip({
+        let ladder = div().placed("ladder").flex().flex_none().gap(px(2.)).w(px(LADDER)).children((1..=5u8).map(|k| mini(k, cat, f))).tooltip_show_delay(std::time::Duration::ZERO).tooltip({
             let (page, rows, filter, s) = (self.facts.clone(), self.rows.clone(), self.p.filter.clone(), s.clone());
             move |_, cx| cx.new(|_| Ladder { page: page.clone(), rows: rows.clone(), filter: filter.clone(), s: s.clone() }).into()
         });

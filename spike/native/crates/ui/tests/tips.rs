@@ -10,7 +10,7 @@ impl Render for Sized { fn render(&mut self, _: &mut Window, _: &mut Context<Sel
 
 /// The things a mouse can be on, and what a test changes.
 #[derive(Default)]
-struct Room { scroll: ScrollHandle, gone: Rc<Cell<bool>>, covered: Rc<Cell<bool>>, says: Rc<Cell<&'static str>>, held: Rc<Cell<bool>>, big: Rc<Cell<bool>>, menus: Rc<Cell<usize>> }
+struct Room { scroll: ScrollHandle, gone: Rc<Cell<bool>>, covered: Rc<Cell<bool>>, says: Rc<Cell<&'static str>>, held: Rc<Cell<bool>>, big: Rc<Cell<bool>>, menus: Rc<Cell<usize>>, zoom: Rc<Cell<f32>> }
 
 fn item(big: Rc<Cell<bool>>) -> impl Fn(&mut Window, &mut App) -> AnyView {
     move |_, cx| { let inner = cx.new(|_| if big.get() { Sized(200., 900.) } else { Sized(200., 100.) }); kept::wrap(inner, None, false, cx) }
@@ -20,12 +20,17 @@ impl Render for Room {
         if self.held.get() { w.quiet_tooltips() }
         let at = |id: &'static str, x: f32, y: f32| div().id(id).absolute().left(px(x)).top(px(y)).w(px(80.)).h(px(20.));
         let menus = self.menus.clone();
-        div().size_full().relative()
+        let line = gpui::StyledText::new("one name and another");
+        let all = div().size_full().relative()
             .when(!self.gone.get(), |d| d.child(at("words", 100., 100.).tooltip(tip(self.says.get())).on_drag(1usize, |_, _, _, cx| cx.new(|_| Empty))))
             .child(at("more", 100., 140.).tooltip(tip("more")))
             .child(at("item", 300., 100.).tooltip(item(self.big.clone())).on_mouse_down(MouseButton::Right, move |_, _, _| menus.set(menus.get() + 1))
                 .child(div().id("part").absolute().left_0().top_0().w(px(20.)).h(px(20.)).tooltip(tip("in an item")))
                 .child(div().id("now").absolute().right_0().top_0().w(px(20.)).h(px(20.)).tooltip_show_delay(Duration::ZERO).tooltip(tip("at once"))))
+            .child(div().absolute().left(px(500.)).top(px(200.)).w(px(280.)).h(px(20.)).child(gpui::InteractiveText::new("line", line).tooltip_ranges(vec![0..8, 13..20]).tooltip({
+                let show = item(self.big.clone());
+                move |i, w, cx| (i < 8 || i >= 13).then(|| { LAST.set(i / 8); show(w, cx) })
+            })))
             .child(at("item-2", 300., 140.).tooltip(item(self.big.clone())))
             .child(at("pick", 300., 180.).tooltip({ let show = item(self.big.clone()); move |w, cx| { let v = show(w, cx); gpui::tooltip_waits(Duration::from_millis(300)); gpui::tooltip_while_quiet(); v } }))
             .child(at("mark", 500., 100.).tooltip_show_delay(Duration::ZERO).tooltip(help_tip("a long explanation")))
@@ -34,10 +39,12 @@ impl Render for Room {
                 let d = div().id(("row", i)).flex_none().h(px(40.)).w(px(300.));
                 if i % 2 == 0 { d.tooltip(item(self.big.clone())) } else { d.tooltip(tip("row")) }
             })))
-            .when(self.covered.get(), |d| d.child(div().absolute().size_full().occlude()))
+            .when(self.covered.get(), |d| d.child(div().absolute().size_full().occlude()));
+        gpui::zoomed(match self.zoom.get() { 0. => 1., z => z }, all)
     }
 }
 
+thread_local!(static LAST: Cell<usize> = const { Cell::new(9) });
 struct T<'a> { cx: &'a mut VisualTestContext, room: gpui::Entity<Room> }
 const WORDS: Point<Pixels> = Point { x: px(110.), y: px(110.) };
 const MORE: Point<Pixels> = Point { x: px(110.), y: px(150.) };
@@ -355,6 +362,67 @@ fn alt_keeps_an_items_in_its_place_until_a_click_beside_it(cx: &mut TestAppConte
     }
     t.go(OFF);
     assert!(!t.any(), "let go of Alt, it goes");
+    t.go(ITEM);
+    t.after(70);
+    t.alt(ITEM_2);
+    t.cx.simulate_mouse_down(OFF, MouseButton::Left, Modifiers::alt());
+    assert!(!t.any());
+    t.cx.simulate_mouse_up(OFF, MouseButton::Left, Modifiers::alt());
+}
+/// A window drawn bigger or smaller: the gaps are the screen's own, the tooltip as big as its window.
+#[gpui::test]
+fn they_stand_as_far_from_the_mouse_in_a_window_of_any_size(cx: &mut TestAppContext) {
+    for z in [0.8, 1.5, 2.] {
+        let mut t = T::new(cx);
+        t.cx.simulate_resize(size(px(800. * z), px(600. * z)));
+        t.set(|r| r.zoom.set(z));
+        let near = |a: Point<Pixels>, b: Point<Pixels>| (a - b).magnitude() < 0.6;
+        for step in [0., 6.] {
+            let at = ITEM * z + point(px(step), px(0.));
+            t.go(at);
+            t.after(70);
+            let b = t.cx.debug_bounds("item-tip").unwrap();
+            let to = at + point(px(16. - 15. * z), px(16. - 15. * z));
+            assert!(near(b.origin, to), "{z}: {b:?}, not {to:?}");
+        }
+        t.go(WORDS * z);
+        t.after(460);
+        let b = t.words().unwrap();
+        assert!(near(b.origin, WORDS * z + point(px(-8.), px(20.))), "{z}: {b:?}");
+        t.go(MARK * z);
+        t.after(0);
+        let b = t.words().unwrap();
+        assert!(near(b.origin, point(px(580. * z + 8.), px(100. * z - 4.))), "{z}: {b:?}");
+    }
+}
+#[gpui::test]
+fn one_too_tall_in_a_bigger_window_is_made_smaller_and_stays(cx: &mut TestAppContext) {
+    let mut t = T::new(cx);
+    t.cx.simulate_resize(size(px(1500.), px(1000.)));
+    t.set(|r| { r.zoom.set(1.5); r.big.set(true) });
+    t.go(ITEM * 1.5);
+    t.after(70);
+    let b = t.cx.debug_bounds("item-tip").expect("it shows");
+    assert!(b.size.height <= px(1000.), "{b:?}");
+    t.go(ITEM * 1.5 + point(px(5.), px(0.)));
+    assert!(t.item().is_some(), "and stays while the mouse is on its row");
+}
+#[gpui::test]
+fn each_name_in_a_line_has_its_own(cx: &mut TestAppContext) {
+    let mut t = T::new(cx);
+    let y = px(208.);
+    t.go(point(px(504.), y));
+    t.after(70);
+    assert!(t.item().is_some());
+    assert_eq!(LAST.get(), 0);
+    let end = (0..280).rev().map(|x| px(500. + x as f32)).find(|x| { t.go(OFF); t.go(point(*x, y)); t.after(70); t.item().is_some() }).expect("the last name");
+    t.go(point(px(504.), y));
+    t.after(70);
+    assert_eq!(LAST.get(), 0);
+    t.go(point(end - px(4.), y));
+    t.after(70);
+    assert!(t.item().is_some());
+    assert_ne!(LAST.get(), 0, "the next name's");
 }
 #[gpui::test]
 fn the_mouse_goes_through_one(cx: &mut TestAppContext) {

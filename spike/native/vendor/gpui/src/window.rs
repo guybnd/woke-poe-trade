@@ -2611,7 +2611,10 @@ impl Window {
                     .update(&mut cx, |_, window, _| {
                         window.hovered.set(active);
                         // One without the keyboard is told so each time another window hands it the mouse.
-                        window.pointer_away = !active && window.active.get();
+                        // The mouse isn't in it when it is outside its frame.
+                        let at = window.platform_window.mouse_position();
+                        let inside = Bounds::new(Point::default(), window.viewport_size).contains(&at);
+                        window.pointer_away = !active && (window.active.get() || !inside);
                         window.refresh();
                     })
                     .with_context(|| {
@@ -4177,6 +4180,11 @@ impl Window {
                 .contains_key(&action.as_any().type_id())
     }
 
+    /// Whether the mouse left the window.
+    pub(crate) fn pointer_away(&self) -> bool {
+        self.pointer_away
+    }
+
     /// The position of the mouse relative to the window.
     pub fn mouse_position(&self) -> Point<Pixels> {
         self.mouse_position
@@ -4667,9 +4675,10 @@ impl Window {
         self.tips.item_up = false;
         let mut requests: Vec<TooltipRequest> =
             self.next_frame.tooltip_requests.iter().rev().flatten().cloned().collect();
-        // The innermost of each sort; an item's before words, unless those need no wait.
+        // The innermost of each sort; what needs no wait first, then an item's.
         requests.sort_by_key(|r| match r.tooltip.kind {
             _ if r.tooltip.at_once => 0,
+            crate::TipKind::Help => 0,
             crate::TipKind::Item { .. } => 1,
             _ => 2,
         });
@@ -4725,7 +4734,7 @@ impl Window {
         let around = match tooltip.kind {
             crate::TipKind::Item { around } => {
                 if !self.modifiers().alt {
-                    tooltip.mouse_position.set(self.mouse_position);
+                    tooltip.mouse_position.set(self.mouse_position * self.zoom);
                 }
                 around * self.zoom
             }
@@ -4741,8 +4750,12 @@ impl Window {
 
         // It's possible for an element to have an active tooltip while not being painted (e.g.
         // via the `visible_on_hover` method). Since mouse listeners are not active in this
-        // case, instead update the tooltip's visibility here.
-        if !(tooltip.check_visible_and_update)(tooltip_bounds, self, cx) {
+        // case, instead update the tooltip's visibility here. It asks after the element, which
+        // isn't made smaller with its tooltip.
+        let theirs = crate::zoom::zoom_bounds(tooltip_bounds, self.zoom / request.drawn.zoom);
+        if !self.at_zoom(request.drawn.zoom, |window| {
+            (tooltip.check_visible_and_update)(theirs, window, cx)
+        }) {
             return None;
         }
         // One with nothing to say leaves the place to what is around it.

@@ -203,7 +203,7 @@ fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Contex
         None => div().child("— today"),
     };
     let i = n.window;
-    let rate = s.hours.each[i].per_hour.filter(|_| !(n.details && on_section("perHour"))).map(|p| div().placed("rate").flex().items_center().gap(px(4.)).text_color(tone(Some(p))).child(ui.change(p, 13.)).child(format!("/h {}", rates::WINDOWS[i])).tooltip(help(rate_tip(ui, i))));
+    let rate = s.hours.each[i].per_hour.filter(|_| !(n.details && on_section("perHour"))).map(|p| div().placed("rate").flex().items_center().gap(px(4.)).text_color(tone(Some(p))).child(ui.change(p, 13.)).child(format!("/h {}", rates::WINDOWS[i])).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(rate_tip(ui, i))));
     let sold = (n.sold[0].count > 0).then(|| link("sold-today", GOLD).child(div().child("Sold")).child(ui.sum(n.sold[0].chaos, 13.)).child(div().child("today")).tooltip(tip(format!("{} today. Click for the Sales view", words::many(n.sold[0].count, "sale", "sales")))).on_click(ui.tells(|| View::Sales.save(false))));
     let counts = s.set["countListed"] != false;
     let faustus = (n.listed.count > 0).then(|| {
@@ -214,7 +214,7 @@ fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Contex
         ]);
         let f = ui.clone();
         div().placed("faustus-box").flex().flex_none().items_center().gap(px(5.)).child(tick("count-listed", counts, Some(on(move |to: bool, _: &mut Window, _: &mut gpui::App| f.set("countListed", to)))).tooltip(tip(if counts { "Counted in your total. Click to leave it out" } else { "Left out of your total. Click to count it" })))
-            .child(link("at-faustus", GOLD).child(div().flex().items_center().gap(px(4.)).when(!counts, |d| d.text_color(DIM).line_through()).child("At Faustus").child(ui.sum(l.worth, 13.))).children((l.stale > 0).then(|| div().text_color(WARN).child(format!("· {} stale", l.stale)))).tooltip(help(says)).on_click(ui.tells(|| View::Listed.save(false))))
+            .child(link("at-faustus", GOLD).child(div().flex().items_center().gap(px(4.)).when(!counts, |d| d.text_color(DIM).line_through()).child("At Faustus").child(ui.sum(l.worth, 13.))).children((l.stale > 0).then(|| div().text_color(WARN).child(format!("· {} stale", l.stale)))).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(says)).on_click(ui.tells(|| View::Listed.save(false))))
     });
     let run = s.run.as_ref().filter(|_| s.runs.live.is_some()).map(|g| link("run-chip", tone(Some(g.profit_chaos))).child(div().child("Run")).child(ui.change(g.profit_chaos, 13.)).tooltip(tip(format!("Run {}: {}. Click for the Runs view", g.name, runs::count_label(g.maps, g.fights)))).on_click(ui.tells(|| View::Runs.save(false))));
     let week = v.hold.last_week(s, ui.now);
@@ -229,8 +229,8 @@ fn summary(v: &NetWorthWindow, ui: &Ui, n: &Now, w: &mut Window, cx: &mut Contex
     let (u, figure) = (ui.clone(), (ui.money.text(all), ui.money.coin()));
     let figure = roll("total-roll", figure, 24., move |(t, coin)| u.with_coin_of(t.clone(), coin, 18.).into_any_element(), w, cx);
     div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).num(SM)
-        .child(div().placed("total").num(px(20.)).text_color(FG).child(figure).tooltip(help(total)))
-        .child(div().placed("today").child(today).tooltip(help(list(since, more))))
+        .child(div().placed("total").num(px(20.)).text_color(FG).child(figure).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(total)))
+        .child(div().placed("today").child(today).tooltip_show_delay(std::time::Duration::ZERO).tooltip(help(list(since, more))))
         .children(rate).children(sold).children(faustus).children(run).children((line.is_some() || numbers.is_some()).then(|| div().flex_1())).children(line).children(numbers).children(toggle)
 }
 

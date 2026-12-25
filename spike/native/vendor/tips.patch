@@ -21,7 +21,7 @@ index a126f1f70..923571ec1 100644
      /// Given the bounds of the tooltip, checks whether the tooltip should still be visible and
      /// updates its state accordingly. This is needed atop the hovered element's mouse move handler
 diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
-index e27bdb4e7..13428823d 100644
+index e27bdb4e7..427323c17 100644
 --- a/spike/native/vendor/gpui/src/elements/div.rs
 +++ b/spike/native/vendor/gpui/src/elements/div.rs
 @@ -24,9 +24,10 @@ use crate::{
@@ -192,7 +192,7 @@ index e27bdb4e7..13428823d 100644
  
 -pub(crate) fn clear_active_tooltip_if_not_hoverable(
 +/// Takes a tooltip off the screen, or off its way there, for `then`.
-+fn end_tooltip(
++pub(crate) fn end_tooltip(
      active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
 +    then: Option<ActiveTooltip>,
      window: &mut Window,
@@ -241,7 +241,7 @@ index e27bdb4e7..13428823d 100644
  pub(crate) fn register_tooltip_mouse_handlers(
      active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
      tooltip_id: Option<TooltipId>,
-@@ -3925,52 +3946,72 @@ pub(crate) fn register_tooltip_mouse_handlers(
+@@ -3925,52 +3946,78 @@ pub(crate) fn register_tooltip_mouse_handlers(
      check_is_hovered_during_prepaint: Rc<dyn Fn(&Window) -> bool>,
      long_press_tooltip_active: Rc<Cell<bool>>,
      show_delay: Option<Duration>,
@@ -250,6 +250,10 @@ index e27bdb4e7..13428823d 100644
  ) {
      let current_view = window.current_view();
 -    let show_delay = show_delay.unwrap_or(DEFAULT_TOOLTIP_SHOW_DELAY);
++    // The mouse left the window, and so the thing.
++    if window.pointer_away() && matches!(*active_tooltip.borrow(), Some(ActiveTooltip::Muted)) {
++        active_tooltip.borrow_mut().take();
++    }
 +    let of = TooltipOf {
 +        active: Rc::downgrade(active_tooltip),
 +        build: build_tooltip,
@@ -320,7 +324,9 @@ index e27bdb4e7..13428823d 100644
 +                // One kept with Alt goes with a click beside it.
 +                Some(ActiveTooltip::Visible { tooltip, is_hoverable }) => match tooltip.kind {
 +                    _ if *is_hoverable && tooltip_id.is_some_and(|id| id.is_hovered(window)) => false,
-+                    TipKind::Item { .. } if window.modifiers().alt => false,
++                    TipKind::Item { .. } if window.modifiers().alt => {
++                        !tooltip_id.is_some_and(|id| id.is_hovered(window))
++                    }
 +                    TipKind::Item { .. } => e.button == MouseButton::Right || !hovered,
 +                    TipKind::Words => true,
 +                    TipKind::Help => !hovered,
@@ -340,7 +346,7 @@ index e27bdb4e7..13428823d 100644
          move |event: &LongPressEvent, phase, window, cx| {
              if !phase.bubble() {
                  return;
-@@ -3978,14 +4019,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
+@@ -3978,14 +4025,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
  
              match event.phase {
                  TouchPhase::Started if !window.default_prevented() && check_is_hovered(window) => {
@@ -358,7 +364,7 @@ index e27bdb4e7..13428823d 100644
                          long_press_tooltip_active.set(true);
                          window.prevent_default();
                          cx.stop_propagation();
-@@ -3994,7 +4030,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
+@@ -3994,7 +4036,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
                  TouchPhase::Ended | TouchPhase::Cancelled
                      if long_press_tooltip_active.replace(false) =>
                  {
@@ -367,7 +373,7 @@ index e27bdb4e7..13428823d 100644
                      cx.stop_propagation();
                  }
                  TouchPhase::Started
-@@ -4004,48 +4040,20 @@ pub(crate) fn register_tooltip_mouse_handlers(
+@@ -4004,48 +4046,20 @@ pub(crate) fn register_tooltip_mouse_handlers(
              }
          }
      });
@@ -418,7 +424,7 @@ index e27bdb4e7..13428823d 100644
      window: &mut Window,
      cx: &mut App,
  ) {
-@@ -4053,48 +4061,40 @@ fn handle_tooltip_mouse_move(
+@@ -4053,48 +4067,40 @@ fn handle_tooltip_mouse_move(
      // RefCell borrows.
      enum Action {
          None,
@@ -491,7 +497,7 @@ index e27bdb4e7..13428823d 100644
              } else {
                  Action::None
              }
-@@ -4103,94 +4103,131 @@ fn handle_tooltip_mouse_move(
+@@ -4103,94 +4109,131 @@ fn handle_tooltip_mouse_move(
  
      match action {
          Action::None => {}
@@ -588,8 +594,7 @@ index e27bdb4e7..13428823d 100644
 +        }
 +        if now.shut != then.shut {
 +            return end(Some(ActiveTooltip::Muted));
-         }
--        Action::CheckVisible => cx.notify(current_view),
++        }
 +        let (made, said) = built(|| (self.build)(window, cx));
 +        let Some(made) = made else { return end(None) };
 +        let is_item = matches!(said.kind, TipKind::Item { .. });
@@ -602,7 +607,8 @@ index e27bdb4e7..13428823d 100644
 +        // It is asked again when the button is let go.
 +        if window.tips.held() {
 +            return end(None);
-+        }
+         }
+-        Action::CheckVisible => cx.notify(current_view),
 +        let own = said.wait.or(self.wait);
 +        let whole = own.unwrap_or_else(|| match said.kind {
 +            TipKind::Item { .. } => crate::tips::REST,
@@ -700,7 +706,7 @@ index e27bdb4e7..13428823d 100644
  }
  
  /// Returns a callback which will be called by window prepaint to update tooltip visibility. The
-@@ -4198,8 +4235,10 @@ fn show_tooltip(
+@@ -4198,8 +4241,10 @@ fn show_tooltip(
  /// handler won't get called when the element is not painted (e.g. via use of `visible_on_hover`).
  fn handle_tooltip_check_visible_and_update(
      active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
@@ -712,7 +718,7 @@ index e27bdb4e7..13428823d 100644
      tooltip_bounds: Bounds<Pixels>,
      window: &mut Window,
      cx: &mut App,
-@@ -4213,12 +4252,24 @@ fn handle_tooltip_check_visible_and_update(
+@@ -4213,12 +4258,24 @@ fn handle_tooltip_check_visible_and_update(
          CancelHide(AnyTooltip),
      }
  
@@ -741,7 +747,7 @@ index e27bdb4e7..13428823d 100644
          || (tooltip_is_hoverable && tooltip_bounds.contains(&window.mouse_position()));
      let action = match active_tooltip.borrow().as_ref() {
          Some(ActiveTooltip::Visible { tooltip, .. }) => {
-@@ -4239,12 +4290,12 @@ fn handle_tooltip_check_visible_and_update(
+@@ -4239,12 +4296,12 @@ fn handle_tooltip_check_visible_and_update(
                  Action::None
              }
          }
@@ -756,7 +762,7 @@ index e27bdb4e7..13428823d 100644
          Action::ScheduleHide(tooltip) => {
              let delayed_hide_task = window.spawn(cx, {
                  let weak_active_tooltip = Rc::downgrade(active_tooltip);
-@@ -4276,7 +4327,7 @@ fn handle_tooltip_check_visible_and_update(
+@@ -4276,7 +4333,7 @@ fn handle_tooltip_check_visible_and_update(
          }
      }
  
@@ -765,7 +771,7 @@ index e27bdb4e7..13428823d 100644
  }
  
  #[derive(Default)]
-@@ -4686,6 +4737,8 @@ mod tests {
+@@ -4686,6 +4743,8 @@ mod tests {
      };
      use std::{cell::Cell, rc::Weak};
  
@@ -774,7 +780,7 @@ index e27bdb4e7..13428823d 100644
      struct GroupHoverTestView {
          render_count: Rc<Cell<usize>>,
          anonymous_paint_count: Rc<Cell<usize>>,
-@@ -5386,7 +5439,7 @@ mod tests {
+@@ -5386,7 +5445,7 @@ mod tests {
      }
  
      #[test]
@@ -783,7 +789,7 @@ index e27bdb4e7..13428823d 100644
          let (mut test_app, any_window, captured_active_tooltip) = setup_tooltip_owner_test(None);
  
          let weak_active_tooltip = captured_active_tooltip.borrow().clone().unwrap();
-@@ -5410,14 +5463,20 @@ mod tests {
+@@ -5410,14 +5469,20 @@ mod tests {
              })
              .unwrap();
  
@@ -819,14 +825,127 @@ index 136e31606..74a15dec9 100644
      }
  
 diff --git a/spike/native/vendor/gpui/src/elements/text.rs b/spike/native/vendor/gpui/src/elements/text.rs
-index 256119bfd..01a75c9a8 100644
+index 256119bfd..f9f345cae 100644
 --- a/spike/native/vendor/gpui/src/elements/text.rs
 +++ b/spike/native/vendor/gpui/src/elements/text.rs
-@@ -1363,6 +1363,7 @@ impl Element for InteractiveText {
+@@ -3,7 +3,7 @@ use crate::{
+     HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
+     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Size, TextOverflow,
+     TextRun, TextStyle, TooltipId, TruncateFrom, WhiteSpace, Window, WrappedLine,
+-    WrappedLineLayout, register_tooltip_mouse_handlers, set_tooltip_on_window,
++    WrappedLineLayout, TipSource, end_tooltip, register_tooltip_mouse_handlers, set_tooltip_on_window,
+ };
+ use anyhow::Context as _;
+ use gpui_util::ResultExt;
+@@ -1089,6 +1089,7 @@ pub struct InteractiveText {
+         Option<Box<dyn Fn(&[Range<usize>], InteractiveTextClickEvent, &mut Window, &mut App)>>,
+     hover_listener: Option<Box<dyn Fn(Option<usize>, MouseMoveEvent, &mut Window, &mut App)>>,
+     tooltip_builder: Option<Rc<dyn Fn(usize, &mut Window, &mut App) -> Option<AnyView>>>,
++    tooltip_ranges: Vec<Range<usize>>,
+     tooltip_id: Option<TooltipId>,
+     clickable_ranges: Vec<Range<usize>>,
+ }
+@@ -1105,6 +1106,9 @@ pub struct InteractiveTextState {
+     hovered_index: Rc<Cell<Option<usize>>>,
+     active_tooltip: Rc<RefCell<Option<ActiveTooltip>>>,
+     long_press_tooltip_active: Rc<Cell<bool>>,
++    tooltip_source: Rc<Cell<TipSource>>,
++    /// Which of the ranges the tooltip was made for.
++    tooltip_range: Rc<Cell<Option<usize>>>,
+ }
+ 
+ /// InteractiveTest is a wrapper around StyledText that adds mouse interactions.
+@@ -1117,6 +1121,7 @@ impl InteractiveText {
+             click_listener: None,
+             hover_listener: None,
+             tooltip_builder: None,
++            tooltip_ranges: Vec::new(),
+             tooltip_id: None,
+             clickable_ranges: Vec::new(),
+         }
+@@ -1159,6 +1164,12 @@ impl InteractiveText {
+         self.tooltip_builder = Some(Rc::new(builder));
+         self
+     }
++
++    /// The parts of the text that have a tooltip of their own: from one to the next another shows.
++    pub fn tooltip_ranges(mut self, ranges: Vec<Range<usize>>) -> Self {
++        self.tooltip_ranges = ranges;
++        self
++    }
+ }
+ 
+ impl Element for InteractiveText {
+@@ -1220,6 +1231,11 @@ impl Element for InteractiveText {
+                 self.text
+                     .prepaint(None, inspector_id, bounds, state, window, cx);
+                 let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
++                if let Some(interactive_state) = interactive_state.as_ref() {
++                    interactive_state
++                        .tooltip_source
++                        .set(TipSource { bounds: hitbox.bounds, hitbox: Some(hitbox.id) });
++                }
+                 (hitbox, interactive_state)
+             },
+         )
+@@ -1316,10 +1332,33 @@ impl Element for InteractiveText {
+ 
+                 if let Some(tooltip_builder) = self.tooltip_builder.clone() {
+                     let active_tooltip = interactive_state.active_tooltip.clone();
++                    let range_at = Rc::new({
++                        let (ranges, text_layout) = (self.tooltip_ranges.clone(), text_layout.clone());
++                        move |window: &Window| {
++                            let at = text_layout.index_for_position(window.mouse_position()).ok()?;
++                            ranges.iter().position(|r| r.contains(&at))
++                        }
++                    });
++                    window.on_mouse_event({
++                        let (active_tooltip, range_at) = (active_tooltip.clone(), range_at.clone());
++                        let made_for = interactive_state.tooltip_range.clone();
++                        move |_: &MouseMoveEvent, phase, window, cx| {
++                            // The one for the next range comes as if the mouse was new here.
++                            if phase.capture()
++                                && !window.modifiers().alt
++                                && matches!(*active_tooltip.borrow(), Some(ActiveTooltip::Visible { .. }))
++                                && range_at(window) != made_for.get()
++                            {
++                                end_tooltip(&active_tooltip, None, window, cx);
++                            }
++                        }
++                    });
+                     let build_tooltip = Rc::new({
+                         let tooltip_is_hoverable = false;
+                         let text_layout = text_layout.clone();
++                        let (range_at, made_for) = (range_at.clone(), interactive_state.tooltip_range.clone());
+                         move |window: &mut Window, cx: &mut App| {
++                            made_for.set(range_at(window));
+                             text_layout
+                                 .index_for_position(window.mouse_position())
+                                 .ok()
+@@ -1328,16 +1367,15 @@ impl Element for InteractiveText {
+                         }
+                     });
+ 
+-                    // Use bounds instead of testing hitbox since this is called during prepaint.
+                     let check_is_hovered_during_prepaint = Rc::new({
+-                        let source_bounds = hitbox.bounds;
++                        let source = interactive_state.tooltip_source.clone();
+                         let text_layout = text_layout.clone();
+                         let pending_mouse_down = interactive_state.mouse_down_index.clone();
+                         move |window: &Window| {
+                             text_layout
+                                 .index_for_position(window.mouse_position())
+                                 .is_ok()
+-                                && source_bounds.contains(&window.mouse_position())
++                                && source.get().hitbox.is_some_and(|h| h.is_hovered(window))
+                                 && pending_mouse_down.get().is_none()
+                         }
+                     });
+@@ -1363,6 +1401,7 @@ impl Element for InteractiveText {
                          check_is_hovered_during_prepaint,
                          interactive_state.long_press_tooltip_active.clone(),
                          None,
-+                        None,
++                        Some(interactive_state.tooltip_source.clone()),
                          window,
                      );
                  }
@@ -1024,7 +1143,7 @@ index 000000000..aa45c43dc
 +    room.min(1.).max((1. / zoom).min(1.))
 +}
 diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
-index f41f943c2..235bb35cf 100644
+index f41f943c2..47c4cf0fe 100644
 --- a/spike/native/vendor/gpui/src/window.rs
 +++ b/spike/native/vendor/gpui/src/window.rs
 @@ -54,7 +54,6 @@ use std::{
@@ -1068,16 +1187,19 @@ index f41f943c2..235bb35cf 100644
                          if active && let Some(tabs) = window.platform_window.tabbed_windows() {
                              SystemWindowTabController::sync_tab_group(cx, tabs);
                          }
-@@ -2603,6 +2610,8 @@ impl Window {
+@@ -2603,6 +2610,11 @@ impl Window {
                  handle
                      .update(&mut cx, |_, window, _| {
                          window.hovered.set(active);
 +                        // One without the keyboard is told so each time another window hands it the mouse.
-+                        window.pointer_away = !active && window.active.get();
++                        // The mouse isn't in it when it is outside its frame.
++                        let at = window.platform_window.mouse_position();
++                        let inside = Bounds::new(Point::default(), window.viewport_size).contains(&at);
++                        window.pointer_away = !active && (window.active.get() || !inside);
                          window.refresh();
                      })
                      .with_context(|| {
-@@ -2796,7 +2805,8 @@ impl Window {
+@@ -2796,7 +2808,8 @@ impl Window {
              next_tooltip_id: TooltipId::default(),
              tooltip_bounds: None,
              tooltip_let_go: false,
@@ -1087,7 +1209,19 @@ index f41f943c2..235bb35cf 100644
              dirty_views: FxHashSet::default(),
              focus_listeners: SingleSubscriberSet::new(),
              focus_lost_listeners: SingleSubscriberSet::new(),
-@@ -4504,7 +4514,7 @@ impl Window {
+@@ -4167,6 +4180,11 @@ impl Window {
+                 .contains_key(&action.as_any().type_id())
+     }
+ 
++    /// Whether the mouse left the window.
++    pub(crate) fn pointer_away(&self) -> bool {
++        self.pointer_away
++    }
++
+     /// The position of the mouse relative to the window.
+     pub fn mouse_position(&self) -> Point<Pixels> {
+         self.mouse_position
+@@ -4504,7 +4522,7 @@ impl Window {
      fn draw_roots(&mut self, cx: &mut App) {
          self.invalidator.set_phase(DrawPhase::Prepaint);
          self.tooltip_bounds.take();
@@ -1096,7 +1230,7 @@ index f41f943c2..235bb35cf 100644
  
          self.a11y.sync_active_flag();
          if self.a11y.is_active() {
-@@ -4573,7 +4583,12 @@ impl Window {
+@@ -4573,7 +4591,12 @@ impl Window {
              element.prepaint_as_root(offset, AvailableSpace::min_size(), self, cx);
              active_drag_element = Some(element);
              cx.active_drag = Some(active_drag);
@@ -1109,7 +1243,7 @@ index f41f943c2..235bb35cf 100644
              tooltip_element = self.prepaint_tooltip(cx);
              self.tooltip_let_go = false;
          }
-@@ -4647,33 +4662,49 @@ impl Window {
+@@ -4647,33 +4670,50 @@ impl Window {
      pub fn tooltip_at(&self) -> Option<Bounds<Pixels>> {
          self.tooltip_bounds.as_ref().map(|t| t.bounds)
      }
@@ -1135,9 +1269,10 @@ index f41f943c2..235bb35cf 100644
 +        self.tips.item_up = false;
 +        let mut requests: Vec<TooltipRequest> =
 +            self.next_frame.tooltip_requests.iter().rev().flatten().cloned().collect();
-+        // The innermost of each sort; an item's before words, unless those need no wait.
++        // The innermost of each sort; what needs no wait first, then an item's.
 +        requests.sort_by_key(|r| match r.tooltip.kind {
 +            _ if r.tooltip.at_once => 0,
++            crate::TipKind::Help => 0,
 +            crate::TipKind::Item { .. } => 1,
 +            _ => 2,
 +        });
@@ -1178,7 +1313,7 @@ index f41f943c2..235bb35cf 100644
                  bounds: crate::zoom::zoom_bounds(tooltip_bounds, drawn.zoom),
              });
              return Some((element, drawn));
-@@ -4685,49 +4716,37 @@ impl Window {
+@@ -4685,49 +4725,41 @@ impl Window {
      fn prepaint_tooltip_element(
          &mut self,
          element: &mut AnyElement,
@@ -1223,7 +1358,7 @@ index f41f943c2..235bb35cf 100644
 +        let around = match tooltip.kind {
 +            crate::TipKind::Item { around } => {
 +                if !self.modifiers().alt {
-+                    tooltip.mouse_position.set(self.mouse_position);
++                    tooltip.mouse_position.set(self.mouse_position * self.zoom);
 +                }
 +                around * self.zoom
              }
@@ -1240,11 +1375,16 @@ index f41f943c2..235bb35cf 100644
  
          // It's possible for an element to have an active tooltip while not being painted (e.g.
          // via the `visible_on_hover` method). Since mouse listeners are not active in this
-         // case, instead update the tooltip's visibility here.
+-        // case, instead update the tooltip's visibility here.
 -        let is_visible =
 -            (tooltip_request.tooltip.check_visible_and_update)(tooltip_bounds, self, cx);
 -        if !is_visible {
-+        if !(tooltip.check_visible_and_update)(tooltip_bounds, self, cx) {
++        // case, instead update the tooltip's visibility here. It asks after the element, which
++        // isn't made smaller with its tooltip.
++        let theirs = crate::zoom::zoom_bounds(tooltip_bounds, self.zoom / request.drawn.zoom);
++        if !self.at_zoom(request.drawn.zoom, |window| {
++            (tooltip.check_visible_and_update)(theirs, window, cx)
++        }) {
 +            return None;
 +        }
 +        // One with nothing to say leaves the place to what is around it.
@@ -1252,7 +1392,7 @@ index f41f943c2..235bb35cf 100644
              return None;
          }
  
-@@ -6752,16 +6771,22 @@ impl Window {
+@@ -6752,16 +6784,22 @@ impl Window {
              // Track the mouse position with our own state, since accessing the platform
              // API for the mouse position can only occur on the main thread.
              PlatformInput::MouseMove(mouse_move) => {
