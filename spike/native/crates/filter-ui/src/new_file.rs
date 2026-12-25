@@ -9,8 +9,8 @@ use crate::model::Filter;
 use gpui::{AnyElement, App, Entity, SharedString, Window, div, prelude::*, px};
 use woke_ui::widgets::{button, tip};
 
-/// `act` gets true for "I've done it".
-pub fn new_file(name: SharedString, poe2: bool, act: On<bool>) -> AnyElement {
+/// `act` gets true for "I've done it". `on_dock`: the dock keeps the steps after "Later".
+pub fn new_file(name: SharedString, poe2: bool, on_dock: bool, act: On<bool>) -> AnyElement {
     let game = if poe2 { "Path of Exile 2" } else { "Path of Exile" };
     let step = |n: usize, parts: &[(&'static str, bool)], last: Option<SharedString>| {
         let word = |t: SharedString, lit: bool| div().when(lit, |d| d.text_color(ACCENT)).child(t);
@@ -33,14 +33,14 @@ pub fn new_file(name: SharedString, poe2: bool, act: On<bool>) -> AnyElement {
                 .child(div().flex().flex_1().min_w_0().items_center().justify_between().px(px(8.)).py(px(2.)).border_1().border_color(LINE).text_color(DIM).child(div().truncate().child(name)).child(icon('\u{f0d7}', SM)))
                 .child(cell(true, '\u{f01e}')).child(cell(false, '\u{f07c}'))))
         .child(div().flex().justify_end().gap(px(8.)).px(px(12.)).pb(px(12.))
-            .child(ghost("later").child("Later").tooltip(tip("Your filter stays saved. These steps come back at your next save.")).on_click(press(later, false)))
+            .child(ghost("later").child("Later").tooltip(tip(if on_dock { "Your filter stays saved. The loot filter icon keeps these steps." } else { "Your filter stays saved. These steps come back at your next save." })).on_click(press(later, false)))
             .child(button("done").border_color(ACCENT).text_color(GOLD_HI).child("I've done it").on_click(press(done, true)))).into_any_element()
 }
 /// As the game's list shows it.
 pub fn listed_as(file: &str) -> SharedString { file.strip_suffix(".filter").unwrap_or(file).to_string().into() }
-/// The steps, while they're asked for.
+/// The steps, while they're asked for. Whoever draws the filter's windows draws them over all of it.
 pub fn steps(filter: &Entity<Filter>, cx: &App) -> Option<AnyElement> {
     let f = filter.read(cx);
     let (name, me) = (listed_as(f.new_file_steps()?), filter.clone());
-    Some(new_file(name, f.poe2(), on(move |done, _, cx: &mut App| me.update(cx, |f, cx| f.close_new_file(done, cx)))))
+    Some(new_file(name, f.poe2(), f.reload().is_some(), on(move |done, _, cx: &mut App| me.update(cx, |f, cx| f.close_new_file(done, cx)))))
 }

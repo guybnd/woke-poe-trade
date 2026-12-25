@@ -18,7 +18,7 @@ fn tell(line: String) { println!("rig {line}"); }
 /// Its lines, from a thread of their own.
 pub(super) fn listen() -> mpsc::UnboundedReceiver<String> {
     let (tx, rx) = mpsc::unbounded();
-    std::thread::spawn(move || for line in std::io::stdin().lines() {
+    woke_base::spawn("rig", move || for line in std::io::stdin().lines() {
         let Ok(line) = line else { return };
         if tx.unbounded_send(line).is_err() { return }
     });

@@ -76,6 +76,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.boot({ overlayActive: true, game, patch: game === 'poe2' ? poe2League : undefined })
     await expect(page.locator('[data-dock-row]')).toBeHidden()
     await openTool(overlay)
+    // The page's part for the dock loads after the rest.
+    await expect(page.locator('[data-dock-row]')).toBeAttached()
     const row = (await page.evaluate(() => { const r = document.querySelector('[data-dock-row]')!.getBoundingClientRect(); return { top: r.top, bottom: r.bottom } }))
     await overlay.widget('woke-regex-library').locator('[data-widget-drag]').first().click({ button: 'right' })
     await page.getByRole('menu').getByRole('menuitem', { name: 'Hide window' }).click()

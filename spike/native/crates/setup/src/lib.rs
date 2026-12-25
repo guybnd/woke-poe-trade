@@ -10,6 +10,7 @@ pub mod filter_again;
 pub mod held;
 pub mod import;
 pub mod join;
+pub mod looks;
 mod pages;
 pub mod poe_re;
 pub mod prefs;
@@ -31,6 +32,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use woke_settings::merge::merge;
+use woke_base::sync::Anyway;
 
 /// Messages for every open page. Called from whichever thread has news, never
 /// with anything of ours locked.
@@ -47,7 +49,7 @@ impl<F: Fn(&str, Value) + Send + Sync> Events for F {
 
 type Heard<T> = Mutex<Vec<Arc<dyn Fn(&T) + Send + Sync>>>;
 fn tell<T>(to: &Heard<T>, what: &T) {
-    let all = to.lock().unwrap().clone();
+    let all = to.lock().anyway().clone();
     all.iter().for_each(|f| f(what));
 }
 
@@ -120,19 +122,19 @@ impl Setup {
     pub fn start(&self, running: &[Game]) -> Game {
         let p = self.prefs.get();
         let game = game::pick(p.game, running, p.last_game);
-        self.run.lock().unwrap().game = game;
+        self.run.lock().anyway().game = game;
         if p.last_game != Some(game) {
             let _ = self.change_prefs(&json!({ "lastGame": game::id(game) }));
         }
         game
     }
     pub fn game(&self) -> Game {
-        self.run.lock().unwrap().game
+        self.run.lock().anyway().game
     }
     /// A game's window appeared: from here on the settings are read for that
     /// one, without starting again. Not on the UI thread: it writes a file.
     pub fn playing(&self, game: Game) {
-        self.run.lock().unwrap().game = game;
+        self.run.lock().anyway().game = game;
         if self.prefs.get().last_game != Some(game) {
             let _ = self.change_prefs(&json!({ "lastGame": game::id(game) }));
         }
@@ -149,7 +151,7 @@ impl Setup {
     /// Called at once with every change, whichever window made it, on the
     /// thread that saved: hand it on to your own and return.
     pub fn on_settings(&self, f: impl Fn(&Arc<Value>) + Send + Sync + 'static) {
-        self.on_settings.lock().unwrap().push(Arc::new(f));
+        self.on_settings.lock().anyway().push(Arc::new(f));
     }
 
     /// One change at a time. One that broke halfway saved nothing: the next goes on from what is there.
@@ -257,16 +259,16 @@ impl Setup {
     }
 
     fn ask_pages(&self, wait: Duration) {
-        let from = *self.said_saved.lock().unwrap();
+        let from = *self.said_saved.lock().anyway();
         self.events.send("MAIN->CLIENT::config-flush", Value::Null);
         let until = Instant::now() + wait;
-        let mut said = self.said_saved.lock().unwrap();
+        let mut said = self.said_saved.lock().anyway();
         while *said == from {
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 break;
             }
-            said = self.saved.wait_timeout(said, left).unwrap().0;
+            said = self.saved.wait_timeout(said, left).anyway().0;
         }
     }
 
@@ -293,7 +295,7 @@ impl Setup {
         self.prefs.get()
     }
     pub fn on_prefs(&self, f: impl Fn(&AppPrefs) + Send + Sync + 'static) {
-        self.on_prefs.lock().unwrap().push(Arc::new(f));
+        self.on_prefs.lock().anyway().push(Arc::new(f));
     }
     /// By their names in the file. An error, for the player: nothing changed.
     pub fn change_prefs(&self, patch: &Value) -> Result<AppPrefs, String> {
@@ -311,7 +313,7 @@ impl Setup {
     fn prefs_view(&self) -> Value {
         let mut v = serde_json::to_value(self.prefs.fresh()).expect("preferences are JSON");
         let login = self.desk.opens_at_login();
-        let run = self.run.lock().unwrap();
+        let run = self.run.lock().anyway();
         let (gpu, game, brought) = (run.gpu, run.game, run.brought_over);
         drop(run);
         for (key, value) in [
@@ -370,7 +372,7 @@ impl Setup {
     /// for the restart, when the app can.
     pub fn setup_closed(&self, quitting: bool) -> Option<Game> {
         let choice = self.prefs.get().game;
-        let mut run = self.run.lock().unwrap();
+        let mut run = self.run.lock().anyway();
         let next = game::after_setup(run.finished.take(), choice, run.game).filter(|_| !quitting);
         drop(run);
         if next.is_some() && self.desk.can_restart() {
@@ -380,7 +382,7 @@ impl Setup {
     }
 
     fn finish_setup(self: &Arc<Self>, args: &Value) {
-        let mut run = self.run.lock().unwrap();
+        let mut run = self.run.lock().anyway();
         // The game setup was for. When the app runs for the other one it starts
         // again once the window closes; lastGame has Automatic pick it too.
         let done = args["game"].as_str().and_then(game::of_id).unwrap_or(run.game);
@@ -389,7 +391,7 @@ impl Setup {
         let _ = self.change_prefs(&json!({ "wizardShown": true, "lastGame": game::id(done) }));
         // Let the answer reach the page before it goes away.
         let desk = self.desk.clone();
-        std::thread::spawn(move || {
+        woke_base::spawn("setup closes", move || {
             std::thread::sleep(Duration::from_millis(50));
             desk.close_setup();
         });
@@ -422,7 +424,7 @@ impl Setup {
 
     /// Hotkeys that another program holds.
     pub fn hotkeys_failed(&self, keys: Vec<String>) {
-        let mut run = self.run.lock().unwrap();
+        let mut run = self.run.lock().anyway();
         if run.hotkeys_failed == keys {
             return;
         }
@@ -443,7 +445,7 @@ impl Setup {
         // Also when it stopped half way: what is in memory must not go over what came.
         self.prefs.forget();
         let out = out?;
-        let mut run = self.run.lock().unwrap();
+        let mut run = self.run.lock().anyway();
         run.brought_over = true;
         run.gpu = self.prefs.get().gpu_drawing;
         drop(run);
@@ -483,7 +485,7 @@ impl Setup {
                 }
             }
             "CLIENT->MAIN::config-flushed" => {
-                *self.said_saved.lock().unwrap() += 1;
+                *self.said_saved.lock().anyway() += 1;
                 self.saved.notify_all();
             }
             // The rest of it (hotkeys, the log, the window) is the app's: pass it on.
@@ -522,7 +524,7 @@ impl Setup {
                 }
                 Ok(true.into())
             }
-            "draw-mode" => Ok(json!({ "gpu": cfg!(target_os = "macos") || self.run.lock().unwrap().gpu })),
+            "draw-mode" => Ok(json!({ "gpu": cfg!(target_os = "macos") || self.run.lock().anyway().gpu })),
             "path-stat" => Ok(pages::path_stat(args)),
             "browse-path" => Ok(pages::browse(desk, args)),
             "text-file-save" => pages::save_text(desk, args),
@@ -530,7 +532,7 @@ impl Setup {
             "game" => Ok(json!({ "game": game::id(self.game()), "choice": self.prefs.get().game.id() })),
             "game-files" => Ok(json!({ "log": desk.game_log(), "config": self.game_config.path() })),
             "game-binds" => Ok(json!(self.game_config.binds())),
-            "hotkey-failures" => Ok(json!({ "failed": self.run.lock().unwrap().hotkeys_failed })),
+            "hotkey-failures" => Ok(json!({ "failed": self.run.lock().anyway().hotkeys_failed })),
             _ => return None,
         })
     }

@@ -7,10 +7,16 @@ any crate can use it.
 - `file`: `whole` writes beside a file and swaps it in. What differs between
   its callers is an argument: the name beside, the waits while another program
   holds the file, and whether it is flushed to the disk. `keep` is it for what
-  the player would miss, `cache` for what can be had again.
+  the player would miss, `cache` for what can be had again. `load` is what a
+  store starts with: a damaged file is put aside, and one that is there but
+  can't be read is left alone by `keep` until a read works. What goes through
+  `cache` is simply read.
+- `sync`: `lock` and `anyway` for locks that a panic elsewhere left behind,
+  and `on_panic` to take back "under way" when others wait for its end.
 - `node`: Node's words for a failed file call, which reach the page and the log.
 - `time`: the clock and ISO dates.
 - `place`: where a window stands, dragged and sized.
+- `spawn`: a thread with a name, so that what it costs has an owner.
 - `num`, `text`: rounding, the middle of a list, UTF-16 lengths, base36, base64.
 
 `woke_core::js` and `woke_net::js` give out the ones their own callers know

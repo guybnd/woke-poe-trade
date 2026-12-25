@@ -30,6 +30,19 @@ pub fn capital(s: &str) -> String {
 /// A file's bytes as text, as Node reads them: what isn't UTF-8 becomes the replacement character.
 pub fn lossy(bytes: Vec<u8>) -> String { String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()) }
 
+/// A line of the game's data as a player may read it. The game marks some that
+/// aren't finished "DNT" (do not translate): "DNT Deals 10% more Damage per
+/// active wall", "[DNT] Danced with Death is a ...". Those are in the game, so
+/// only the mark goes. None: nothing to read is left, or the line is unused.
+pub fn finished(line: &str) -> Option<&str> {
+    let t = trim_start(line);
+    let Some(rest) = t.strip_prefix('[').unwrap_or(t).strip_prefix("DNT") else { return Some(line) };
+    if rest.starts_with('-') { return None }
+    // "DNTs" is a word.
+    if rest.starts_with(|c: char| c.is_alphanumeric()) { return Some(line) }
+    Some(trim(rest.strip_prefix(']').unwrap_or(rest))).filter(|t| !t.is_empty() && *t != "Description")
+}
+
 /// A league or an id as a file name: short words with spaces.
 pub fn safe_name(s: &str) -> String {
     let mut name = String::new();
@@ -159,6 +172,13 @@ mod tests {
         assert_eq!((utf16("a😀"), cut("a😀b", 2), cut("a😀b", 3), cut("ab", 9)), (3, "a", "a😀", "ab"));
         assert_eq!((trim("\u{feff} a \u{a0}\n"), trim("\u{85}a")), ("a", "\u{85}a"));
         assert_eq!((capital("élan vital"), capital("")), ("Élan vital".into(), String::new()));
+    }
+    #[test]
+    fn the_games_unfinished_lines() {
+        assert_eq!(finished("DNT Deals 10% more Damage per active wall"), Some("Deals 10% more Damage per active wall"));
+        assert_eq!(finished("[DNT] Hits with [Parry]"), Some("Hits with [Parry]"));
+        for none in ["DNT Description", "[DNT]", "DNT-UNUSED Blasphemy has no Reservation", "[DNT-UNUSED] Howl"] { assert_eq!(finished(none), None, "{none}") }
+        for same in ["", "Deals 5 Damage", "DNTs"] { assert_eq!(finished(same), Some(same)) }
     }
     #[test]
     fn names_as_today() {

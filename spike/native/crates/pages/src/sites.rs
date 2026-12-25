@@ -20,6 +20,8 @@ pub enum Ask {
     /// Runs a script on it; answer with `value` or `failed`.
     Run { call: u64, code: String },
     Shut,
+    /// Keys that are the window's it is in, besides the app's own. Only of the app's own windows.
+    Keys(Vec<String>),
 }
 
 /// Left, top, width and height in real pixels from the page's corner.
@@ -69,7 +71,7 @@ pub fn read(v: &Value) -> Option<Site> {
     Some(Site { id, ask, tool: v["tool"].as_i64() })
 }
 /// A sheet of its own: a site's rules for inline styles don't stop it.
-fn styles(css: &str) -> String {
+pub fn styles(css: &str) -> String {
     format!("(() => {{ const s = new CSSStyleSheet(); s.replaceSync({}); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; return '' }})()", json!(css))
 }
 

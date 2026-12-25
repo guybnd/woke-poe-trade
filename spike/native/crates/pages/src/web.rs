@@ -10,6 +10,6 @@ pub type Fetch = Arc<dyn Fn(&Request) -> Result<Response, String> + Send + Sync>
 pub fn within(fetch: &Fetch, req: Request, wait: Duration) -> Option<Result<Response, String>> {
     let (tell, told) = std::sync::mpsc::channel();
     let fetch = fetch.clone();
-    std::thread::spawn(move || { let _ = tell.send(fetch(&req)); });
+    woke_base::spawn("page request", move || { let _ = tell.send(fetch(&req)); });
     told.recv_timeout(wait).ok()
 }

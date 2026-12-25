@@ -12,6 +12,7 @@
 mod empty;
 mod ending;
 mod loader;
+pub mod body;
 pub mod page;
 pub mod vault;
 mod window;
@@ -126,7 +127,7 @@ pub enum Event {
     Closed { cleanly: bool },
 }
 
-enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Vec<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed; true clears what it can at once. */ Lean(bool), /** The page's garbage goes now, not when the engine finds the time. */ Tidy, Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf), Do(Box<dyn FnOnce() + Send>), /** Waits until there is a page. */ Page(OnPage), Size(i32, i32) }
+enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Vec<[i32; 4]>), /** And with it. */ UnderAlways(Vec<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed; true clears what it can at once. */ Lean(bool), /** The page's garbage goes now, not when the engine finds the time. */ Tidy, Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf), Do(Box<dyn FnOnce() + Send>), /** Waits until there is a page. */ Page(OnPage), Size(i32, i32) }
 type OnPage = Box<dyn FnOnce(&ICoreWebView2Controller, &ICoreWebView2) + Send>;
 
 #[derive(Default)]
@@ -262,6 +263,7 @@ impl Browser {
     /// The app's own window at this place in it, if one is open: the one of the two
     /// that has the keyboard is in front.
     pub fn under(&self, front: Vec<[i32; 4]>) { self.send(Cmd::Under(front)) }
+    pub fn under_always(&self, over: Vec<[i32; 4]>) { self.send(Cmd::UnderAlways(over)) }
     /// Draws without a pixel on screen. `forget`: what it showed is over.
     pub fn unseen(&self, on: bool, forget: bool) { self.send(Cmd::Unseen(on, forget)) }
     pub fn place(&self, x: i32, y: i32, w: i32, h: i32) { self.send(Cmd::Move([x, y, w, h])) }

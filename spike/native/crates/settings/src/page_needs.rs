@@ -61,10 +61,6 @@ pub const NEEDS: &[Need] = &[
     need("net-worth", Tool("woke-net-worth"), BOTH, "Reads your stash and writes down its worth and your sales; its icon and keys", "Net worth",
         &["woke/net-worth/WidgetNetWorth.vue", "woke/net-worth/WidgetSalesPoe2.vue", "woke/net-worth/run-store.ts", "woke/net-worth/sales-store.ts"]),
     need("search", Tool("woke-search"), BOTH, "Its key, over the game", "Ctrl + Space", &["woke/search/WidgetSearch.vue"]),
-    need("map-check", Switch("map-mods"), BOTH, "Checks the map under the mouse, by key", "Map mods", &["woke/map-mods/WidgetMapCheck.vue"]),
-    need("item-info", Switch("apt-item-info"), BOTH, "The item info window and its keys: wiki, poedb, Craft of Exile, similar items, bookmarks", "Map mods", &["item-check/WidgetItemCheck.vue", "item-check/hotkeyable-actions.ts"]),
-    need("no-item", App, BOTH, "Says \"No item under the mouse\"", "Trades", &["woke/WokeOverlay.vue"]),
-    need("first-save", Switch("loot-filter"), BOTH, "The pop-up after the loot filter's first save", "Loot filter", &["woke/WokeOverlay.vue", "woke/loot-filter/NewFilePopup.vue"]),
     need("old-settings", App, BOTH, "Brings settings of older versions up to date as it starts", "Find what native still lacks", &["Config.ts"]),
     need("toolkit", App, BOTH, "The Toolkit icon's warnings: keys that another program holds or that are used twice, and in PoE 2 the game files it can't find", "Settings",
         &["woke/dock/ToolkitHealth.vue", "woke/switchboard/hotkey-health.ts", "woke/poe2/game-health.ts"]),
@@ -76,14 +72,14 @@ pub const QUIET: &[(&str, &str)] = &[
     ("woke-disenchant", "Prices are followed only while it's open"),
     ("woke-soul-cores", "Prices are followed only while it's open"),
     ("woke-scrying", "Reads your maps when it opens"),
-    ("woke-map-mods", "Its window only makes regexes. The check by key has a line of its own"),
-    ("woke-map-check", "The card of the check by key, which has a line of its own"),
+    ("woke-map-mods", "Its window only makes regexes, and the check by key is the app's own"),
+    ("woke-map-check", "The card of the check by key, which is the app's own"),
     ("woke-megalo", "Searches only while it's open"),
     ("woke-watchers-eye", "Searches only while it's open"),
     ("woke-poe-re", "Another site in a window"),
     ("woke-forbidden", "A tab of the Jewel searcher now"),
     ("settings", "Saves as you change something, and as it shuts"),
-    ("item-check", "Its keys have a line of their own"),
+    ("item-check", "Its keys are the app's own"),
     ("item-search", "Opens Ctrl + Space, which has a line of its own"),
 ];
 
@@ -191,7 +187,7 @@ mod tests {
     fn page_needs_knows_who_listens() {
         // Of native tools; what the others are built on; and what only hears with its window open.
         const KNOWN: &[(&str, &str)] = &[
-            ("woke/boss-runs/", "native"), ("woke/campaign/", "native"), ("woke/lab/", "native"), ("woke/trade/", "native"), ("woke/trade-searches/", "native"), ("price-check/", "native"),
+            ("woke/boss-runs/", "native"), ("woke/campaign/", "native"), ("woke/lab/", "native"), ("woke/trade/", "native"), ("woke/trade-searches/", "native"), ("price-check/", "native"), ("woke/map-mods/", "native"), ("item-check/", "native"),
             ("woke/loot-filter/", "native; the page only keeps its settings"),
             ("woke/dock/DockItem.vue", "what icons are made of"), ("woke/dock/dock.ts", "what icons are made of"), ("woke/shared/", "what the tools are built on"), ("woke/ui/", "what the tools are built on"),
             ("woke/craft/open.ts", "opens Craft from a button in another tool"), ("woke/index.ts", "keeps a key until the code of its tool is there"), ("woke/early-keys.ts", "keeps a key until the code of its tool is there"),
@@ -218,9 +214,9 @@ mod tests {
     #[test]
     fn page_needs_go_with_their_tool() {
         let two = wanted(Game::Poe2, &[], &[], "");
-        assert!(["sessions", "market", "expedition", "map-check", "no-item"].iter().all(|id| two.contains(id)) && !two.contains(&"flips") && !two.contains(&"essence-scan"));
+        assert!(["sessions", "market", "expedition", "build-marks", "whats-new"].iter().all(|id| two.contains(id)) && !two.contains(&"flips") && !two.contains(&"essence-scan"));
         let one = wanted(Game::Poe1, &[], &[], "");
-        assert!(["sessions", "flips", "essence-scan", "atlas-marks", "no-item"].iter().all(|id| one.contains(id)) && !one.contains(&"expedition"));
+        assert!(["sessions", "flips", "essence-scan", "atlas-marks", "whats-new"].iter().all(|id| one.contains(id)) && !one.contains(&"expedition"));
         for game in [Game::Poe1, Game::Poe2] {
             // Its window is native: the tool's own line goes, a switch's stays until its owner removes it.
             let native = wanted(game, &[], &["woke-session-analytics", "woke-pob-builds"], "");
@@ -230,8 +226,8 @@ mod tests {
             assert!(!off.contains(&"sessions") && !off.contains(&"builds") && !off.contains(&"build-marks"));
             // Everything off: what is the app's own is still wanted, as long as it's on the list.
             let all: Vec<&str> = Book::of(game).modules.iter().map(|m| m.id.as_str()).collect();
-            assert_eq!(wanted(game, &all, &[], ""), ["search", "no-item", "old-settings", "toolkit", "whats-new"]);
-            assert_eq!(wanted(game, &all, &["woke-search"], "no-item, old-settings,toolkit,whats-new"), [""; 0]);
+            assert_eq!(wanted(game, &all, &[], ""), ["search", "old-settings", "toolkit", "whats-new"]);
+            assert_eq!(wanted(game, &all, &["woke-search"], "old-settings, toolkit,whats-new"), [""; 0]);
             assert_eq!(wanted(game, &[], &[], "all"), [""; 0]);
         }
     }

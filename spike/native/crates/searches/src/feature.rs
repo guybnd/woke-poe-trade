@@ -144,7 +144,7 @@ impl Searches {
         if all.iter().any(saves) {
             // In one save: a folder that moved, its searches and the builds that show it.
             cx.change(|settings| {
-                if let Some(w) = settings["widgets"].as_array_mut().and_then(|w| w.iter_mut().find(|w| w["wmType"] == KIND)) {
+                if let Some(w) = cx.tool_in(settings, KIND) {
                     let list = change::list_mut(w, poe2);
                     for c in &all { change::apply(list, c) }
                 }
@@ -166,6 +166,7 @@ impl Searches {
 
 impl Feature for Searches {
     const KINDS: &'static [&'static str] = &[KIND];
+    const OWN_COPY: bool = true;
     type State = Shown;
     type Do = Do;
 

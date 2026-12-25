@@ -17,6 +17,7 @@ mod text;
 mod timeless;
 
 use launch::{Desk, Flavour};
+use woke_base::sync::Anyway;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -52,7 +53,7 @@ impl Pob {
     /// Where PoB keeps its builds. Finding PoB asks the registry, so it's
     /// looked up at most once a minute, or on each list.
     fn own_dir(&self, again: bool) -> PathBuf {
-        let mut own = self.own.lock().unwrap();
+        let mut own = self.own.lock().anyway();
         if !again && let Some((at, dir)) = &*own && at.elapsed() < Duration::from_secs(60) { return dir.clone() }
         let dir = match launch::find(&*self.desk, self.flavour(), None) {
             Some(exe) => {
@@ -87,12 +88,12 @@ impl Pob {
         let build = || { let root = root(); folder::build(&root, word("relPath")).map(|full| (root, full)) };
         let went = |rel: String| Ok(Some(json!({ "relPath": rel })));
         let is_build = |xml: Option<&str>| xml.filter(|x| x.contains("<PathOfBuilding")).map(str::to_string).ok_or("That is not a Path of Building build".to_string());
-        let changing = || self.changing.lock().unwrap();
+        let changing = || self.changing.lock().anyway();
         match op {
             "pob-list" => {
                 let dir = dir();
                 let root = disk::resolve(&dir, "");
-                if self.recovered.lock().unwrap().insert(root.clone()) { let _one = changing(); folder::recover(&root, 0) }
+                if self.recovered.lock().anyway().insert(root.clone()) { let _one = changing(); folder::recover(&root, 0) }
                 json(&json!({ "dir": dir.to_string_lossy(), "builds": folder::list(&root, &self.seen)? }))
             }
             "pob-read" => {
@@ -116,7 +117,7 @@ impl Pob {
             "pob-move-folder" => {
                 let _one = changing();
                 let to = folder::moved_folder(&root(), word("from"), word("to"))?;
-                self.seen.lock().unwrap().clear();
+                self.seen.lock().anyway().clear();
                 Ok(Some(json!({ "to": to })))
             }
             "pob-delete" => {
@@ -125,7 +126,7 @@ impl Pob {
                 // Undo writes this back.
                 let xml = disk::text(&full).map_err(|e| disk::said(&e, "open", &full))?;
                 self.desk.trash(&full)?;
-                self.seen.lock().unwrap().remove(&full);
+                self.seen.lock().anyway().remove(&full);
                 Ok(Some(json!({ "xml": xml })))
             }
             "pob-restore" => {
@@ -168,11 +169,11 @@ impl Pob {
         let safe: String = safe.trim().chars().take(60).collect();
         let rel = format!("Live/{}.xml", if safe.is_empty() { "character" } else { &safe });
         let full = folder::build(root, Some(&rel))?;
-        let _one = self.changing.lock().unwrap();
+        let _one = self.changing.lock().anyway();
         if disk::text(&full).is_ok_and(|was| !was.contains(LIVE_MARK)) { return Err(format!("{rel} isn't a file this app wrote, so it was left as it is.")) }
         let xml = if xml.contains("treeVersion=\"latest\"") { xml.replace("treeVersion=\"latest\"", &format!("treeVersion=\"{}\"", launch::latest_tree(&*self.desk, self.flavour()))) } else { xml };
         disk::write(&full, &xml, false)?;
-        self.seen.lock().unwrap().remove(&full);
+        self.seen.lock().anyway().remove(&full);
         Ok(rel)
     }
 }

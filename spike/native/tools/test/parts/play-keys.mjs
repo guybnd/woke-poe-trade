@@ -6,11 +6,12 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { TIMER, shutOwn, step } from './campaign.mjs'
+import { INFO, pageOf } from './item-info.mjs'
 import { openOffers, whisper } from './trades-read.mjs'
 import { readerOn } from './net-worth.mjs'
 import { library, wants } from './windows.mjs'
 
-const O = 'overlay', TRADES = 'woke-trade', INFO = 'item-check', LIB = 'woke-regex-library'
+const O = 'overlay', TRADES = 'woke-trade', LIB = 'woke-regex-library'
 const show = v => JSON.stringify(v)
 /** `Ctrl + Alt + J` as `key` wants it. */
 const chord = k => k.replaceAll(' ', '')
@@ -136,6 +137,7 @@ const hotkeys = [
       finds.check(`${k.name}: heard once, and it does its one thing`, heard === 1 && want, `heard ${heard} times, the game got "${got}", in front ${front ? 'the game' : 'the overlay'}`)
       finds.check(`${k.name}: the key doesn't reach the game and none stays held`, !leaked(got, k.key) && !held, `the game got "${got}", held: ${held || 'none'}`)
       if (k.hide) await pressed(p, k.key, 300)
+      if (p.place(O, INFO)) await shutOwn(p, INFO)
       await p.tidy()
     }
     if (without.length) finds.unproven(`every key tried for them is another program's: ${without.map(k => k.name).join(', ')}`)
@@ -145,13 +147,6 @@ const hotkeys = [
 // ---- the hovered item ----
 
 const ITEM_KEYS = { wikiKey: 'Ctrl + Alt + W', poedbKey: 'Ctrl + Alt + P', craftOfExileKey: 'Ctrl + Alt + X', stashSearchKey: 'Ctrl + Alt + S', bookmarksKey: 'Ctrl + Alt + B' }
-/** The address in the item page's window, or its title with no item. */
-const lookup = p => p.js(`(() => {
-  const w = document.querySelector('#overlay-window > [data-wm-type="${INFO}"]')
-  if (!w || getComputedStyle(w).display === 'none') return null
-  const all = [...w.querySelectorAll('webview')].filter(v => getComputedStyle(v).display !== 'none')
-  return { urls: all.map(v => v.src || v.getAttribute('src') || ''), text: w.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200) }
-})()`)
 const items = part('hovered-item-keys', 150, "The keys for the wiki, poedb and Craft of Exile copy the hovered item once and open that item's page; the bookmarks open without a copy; Similar items pastes one search with its name. The clipboard has the player's own words again after each.", "The sites themselves don't load: only this PC answers. The address is what is checked.", async (p, finds, ctx) => {
   const [file, base] = RARE[ctx.game], words = base.replaceAll(' ', '_')
   await item(p, file)
@@ -161,17 +156,16 @@ const items = part('hovered-item-keys', 150, "The keys for the wiki, poedb and C
     if (!await p.overlay(false) || await p.act('clip MINE') !== 'true') throw new NotReached("the clipboard doesn't take what is put there")
     const { heard, got } = await pressed(p, ITEM_KEYS[prop], 700)
     finds.check(`${what} copies the item once`, heard === 1 && copies(got) === 1 && !lines(got).length, `heard ${heard} times, the game got "${got}"`)
-    let seen
-    const ok = await p.wait(async () => { seen = await lookup(p); return seen?.urls.some(u => site.test(u) && u.includes(name)) }, 6000, 150)
-    finds.check(`${what} opens the page of that item`, ok, show(seen))
+    const ok = await p.wait(() => { const u = pageOf(p); return u && site.test(u) && u.includes(name) }, 6000, 150)
+    finds.check(`${what} opens the page of that item`, ok, String(pageOf(p)))
     finds.check(`after ${what} the clipboard is as it was`, await p.act('clip') === 'MINE', `${(await p.act('clip')).length} characters`)
     await p.keep(prop)
+    if (p.place(O, INFO)) await shutOwn(p, INFO)
     await p.tidy()
   }
   const mark = await pressed(p, ITEM_KEYS.bookmarksKey, 700)
-  await p.wait(() => lookup(p), 4000, 150)
-  const book = await lookup(p)
-  finds.check('the bookmarks key opens the bookmarks, and copies nothing', mark.heard === 1 && !mark.got && /Bookmarks/.test(book?.text ?? ''), `the game got "${mark.got}", ${show(book)}`)
+  finds.check('the bookmarks key opens the bookmarks, and copies nothing', mark.heard === 1 && !mark.got && await p.at(O, INFO, 4000) && await p.at(O, 'tab-Bookmarks'), `the game got "${mark.got}"`)
+  if (p.place(O, INFO)) await shutOwn(p, INFO)
   await p.tidy()
   await p.overlay(false)
   await p.act('clip MINE')
@@ -246,7 +240,8 @@ const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window fr
   if (had.length) finds.unproven(`another program has ${had.join(', ')}`)
   for (const [name, key, types, copied] of list.filter(l => !had.includes(l[1]))) {
     if (copied) await item(p, copied)
-    const open = async () => (await p.tools() ?? []).find(t => types.includes(t))
+    // Those the app draws itself are places of its own.
+    const open = async () => types.find(t => p.place(O, t)) ?? (await p.tools() ?? []).find(t => types.includes(t))
     await pressed(p, key, 300)
     const type = await p.wait(open, 8000)
     if (!finds.check(`${name}'s key opens it`, type && !await p.front(), `open: ${show(await p.tools())}, in front ${await p.front() ? 'the game' : 'the overlay'}`)) { await p.tidy(); continue }
@@ -410,6 +405,69 @@ const back = part('mouse-back', 90, "The mouse's Back button over a price check 
   finds.check('Back shuts the tool under it', await p.wait(async () => !await p.shows(LIB), 3000), show(await p.tools()))
 })
 
+// ---- a key with nothing to work on ----
+
+const NOTES = { item: 'No item under the mouse. Hover over an item and try again.', page: "Woke can't read this item yet, so it can't find its page." }
+// A magic item no game has: it can't be read, and its name isn't its base's.
+const UNREAD = ['Item Class: Belts', 'Rarity: Magic', 'Smouldering Made Up Belt of the Whale', '--------', 'Item Level: 84', ''].join('\r\n')
+const CARD = { 1: 'items/currency-divine.txt', 2: 'native/poe2-divine.txt' }
+const missed = part('notes-with-no-item', 120, "The price check key with nothing under the mouse says so while nothing was checked yet, and after a check brings that one back, one from the small card too, also by the pin key. The wiki key says so as well, and that an item can't be read, with no tool's page woken. The notes leave the game its keys and clicks.", 'How the notes look beside today\'s: the pictures are for a person.', async (p, finds, ctx) => {
+  const note = words => p.places(O, 'words').find(a => a[0] === words)?.[1], check = () => p.place(O, 'close')
+  const nothing = async () => { await p.act('move 900 700'); await p.act('item') }
+  const says = async (name, key, words) => {
+    const r = await pressed(p, key, 100)
+    const box = await p.wait(() => note(words), 3000)
+    if (!finds.check(`${name}: the note is over the game`, r.heard === 1 && box, `heard ${r.heard} times; ${p.since().slice(-5).join(' | ')}`)) return
+    await p.keep(name.replace(/\W+/g, '-'))
+    finds.check(`${name}: the game stays in front, and got only the copy`, await p.wait(() => p.front(), 1500) && copies(r.got) === 1 && !lines(r.got).length, `in front ${await p.front() ? 'the game' : 'the overlay'}, the game got "${r.got}"`)
+    await p.got()
+    await p.act(`click ${middle(box).map(Math.round).join(' ')}`)
+    await p.key('K')
+    await sleep(300)
+    const got = await p.got()
+    finds.check(`${name}: a click on the note and a key go to the game`, got === 'click K' && await p.front(), `the game got "${got}"`)
+    finds.check(`${name}: it goes by itself`, await p.wait(() => !note(words), 8000))
+    finds.check(`${name}: no check opened`, !check())
+  }
+  await nothing()
+  await says('nothing checked yet', 'Ctrl + D', NOTES.item)
+  await says('the wiki key over nothing', ITEM_KEYS.wikiKey, NOTES.item)
+  const made = path.join(p.shots, '../items/unread.txt')
+  fs.writeFileSync(made, UNREAD)
+  await p.act(`item ${made}`)
+  await says("the wiki key on an item that can't be read", ITEM_KEYS.wikiKey, NOTES.page)
+  finds.check('no page was woken for it', p.said('no page for the item of open-wiki') && !p.since().some(l => /app: tools: .*(opens|opened|comes back|drawn)/.test(l)), p.since().filter(l => /tools:/.test(l)).join(' | '))
+  const back = async (name, file, was) => {
+    await item(p, file)
+    await p.key('Ctrl+D')
+    if (!await p.wait(() => p.place(O, was), 6000)) throw new NotReached(`${name}: no check of it: ${p.places(O).map(a => a[0]).slice(0, 12).join(', ')}`)
+    await p.act('move 5 5')
+    await p.overlay(false)
+    if (!await p.wait(() => !p.place(O, was), 4000)) throw new NotReached(`${name}: its check stays open`)
+    await nothing()
+    await pressed(p, 'Ctrl + D', 100)
+    finds.check(`${name}: the key over nothing brings it back as the window`, await p.wait(check, 4000), p.since().slice(-5).join(' | '))
+    finds.check(`${name}: and says nothing`, !note(NOTES.item))
+    await p.keep(`back-${name.replace(/\W+/g, '-')}`)
+    await p.key('Escape')
+    await p.wait(() => !check(), 3000)
+    await p.overlay(false)
+  }
+  await back('a ring', RARE[ctx.game][0], 'close')
+  await back('the small card', CARD[ctx.game], 'instant-name')
+  // By the pin key, over the game.
+  await item(p, CARD[ctx.game])
+  await p.key('Ctrl+D')
+  if (!await p.at(O, 'instant-name', 6000)) throw new NotReached('no small card a second time')
+  await p.overlay(false)
+  if (!await p.wait(() => !p.place(O, 'instant-name'), 4000)) throw new NotReached('the small card stays open')
+  await p.key('Ctrl+P')
+  finds.check('the pin key brings the small card back as a pinned window', await p.wait(check, 4000) && await p.front(), p.since().slice(-5).join(' | '))
+  await p.keep('card-pinned')
+  await p.key('Ctrl+P')
+  finds.check('and closes it', await p.wait(() => !check(), 3000))
+}, { covers: [] })
+
 // ---- the starts ----
 
 export default [
@@ -443,5 +501,9 @@ export default [
   {
     name: 'play-odd', page: true, start: 60000,
     open: start(ctx => ({ run: 'keys', title: `Woke odd keys ${ctx.game}`, page: false, change: c => { c.commands = ODD.map(k => ({ text: `/test ${k}`, hotkey: k, send: true })) } })), parts: [odd]
+  },
+  {
+    name: 'play-notes', page: true, start: 60000,
+    open: start(ctx => ({ run: 'keys', title: `Woke notes ${ctx.game}`, page: false, saved: true, change: c => { set(c, 'price-check', { wokePinKey: 'Ctrl + P' }); set(c, INFO, { wikiKey: ITEM_KEYS.wikiKey }) } })), parts: [missed]
   }
 ]

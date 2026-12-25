@@ -4,9 +4,9 @@ use std::{cell::RefCell, rc::Rc};
 use woke_ui::parts::{item::Named, on, picker::{Found, picker}, popup::Popups, table::*};
 use woke_ui::text_input::{Field, bind_keys};
 
-struct Root { table: Table, sort: Sort, count: usize, opened: Vec<usize>, made: Rc<RefCell<Vec<usize>>>, focus: FocusHandle, field: Entity<Field>, popups: Entity<Popups> }
+struct Root { /** What each row is, when it says so. */ keys: Option<Vec<&'static str>>, table: Table, sort: Sort, count: usize, opened: Vec<usize>, made: Rc<RefCell<Vec<usize>>>, focus: FocusHandle, field: Entity<Field>, popups: Entity<Popups> }
 impl Root {
-    fn new(w: &mut Window, cx: &mut Context<Self>) -> Root { Root { table: Table::new(), sort: Sort { by: "value", down: true }, count: 5000, opened: vec![], made: Rc::default(), focus: cx.focus_handle(), field: cx.new(|cx| Field::new("Find", w, cx)), popups: cx.new(|_| Popups::alone()) } }
+    fn new(w: &mut Window, cx: &mut Context<Self>) -> Root { Root { keys: None, table: Table::new(), sort: Sort { by: "value", down: true }, count: 5000, opened: vec![], made: Rc::default(), focus: cx.focus_handle(), field: cx.new(|cx| Field::new("Find", w, cx)), popups: cx.new(|_| Popups::alone()) } }
 }
 impl Render for Root {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -18,6 +18,7 @@ impl Render for Root {
             if l.i == 0 { return div().child("Today").into_any_element() }
             l.cells([div().child(format!("Item {}", l.i)).into_any_element(), div().debug_selector(|| format!("value-{}", l.i)).child("1").into_any_element()]).into_any_element()
         }).tall(|i| px(if i % 2 == 0 { 40. } else { 28. })).skip(|i| i == 0).open(on(move |i, _, cx| a.update(cx, |r, _| r.opened.push(i))));
+        let rows = match self.keys.clone() { Some(k) => rows.key(move |i| k[i].into()), None => rows };
         let typed = self.field.read(cx).text().to_string();
         let found = ["Divine Orb", "Divine Vessel", "Exalted Orb"].into_iter().filter(|n| !typed.is_empty() && n.to_lowercase().contains(&typed)).map(|n| Found { of: Named::new(n), price: Some("1 div".into()) }).collect();
         let c = cx.entity();
@@ -73,6 +74,21 @@ fn the_keys_and_a_click(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_keystrokes("down up enter");
     assert_eq!(picked(&root, cx), None);
+}
+#[gpui::test]
+fn what_is_picked_stays_picked_in_another_order(cx: &mut TestAppContext) {
+    let (root, cx) = start(cx);
+    let give = |cx: &mut VisualTestContext, keys: &[&'static str]| { root.update(cx, |r, cx| { (r.count, r.keys) = (keys.len(), Some(keys.to_vec())); cx.notify() }); cx.run_until_parked() };
+    give(cx, &["", "a", "b", "c"]);
+    root.update_in(cx, |r, w, cx| w.focus(&r.focus, cx));
+    cx.simulate_keystrokes("down down");
+    assert_eq!(picked(&root, cx), Some(2));
+    give(cx, &["", "b", "c", "a"]);
+    assert_eq!((picked(&root, cx), root.read_with(cx, |r, _| r.table.picked_key())), (Some(1), Some("b".into())));
+    give(cx, &["", "x", "c", "a", "b"]);
+    assert_eq!(picked(&root, cx), Some(4));
+    give(cx, &["", "x", "c", "a", "y"]);
+    assert_eq!(picked(&root, cx), None, "it's gone");
 }
 #[gpui::test]
 fn the_bar_is_dragged(cx: &mut TestAppContext) {

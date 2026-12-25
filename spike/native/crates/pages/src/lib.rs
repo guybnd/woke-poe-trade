@@ -136,7 +136,9 @@ pub enum Said {
     /// A card's button needs the whole overlay.
     OpenOverlay,
     /// `seen`: the last of the app's settings that it had by then, by number (`tell::changed_after`); 0 for none.
-    Save { value: Value, text: String, temporary: bool, quiet: bool, seen: u32 },
+    /// `had`: the settings that it was made from, of a page that has no such numbers (a browser tab).
+    /// `from`: the same as that page held them before anyone changed something, if that's not the same text.
+    Save { value: Value, text: String, temporary: bool, quiet: bool, seen: u32, had: Option<Value>, from: Option<Value> },
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
     Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
@@ -158,7 +160,9 @@ pub enum Said {
     /// A box to pick a file opens.
     PickedFile,
     /// A window the app draws itself, asked for on the page.
-    OpenNative { kind: String, id: Option<i64> },
+    OpenNative { kind: String, id: Option<i64>, /** At a place in it. */ to: Value },
+    /// The page of an item on another site, in Item info's window, which is the app's. `right`: the mouse was on that half.
+    Lookup { site: String, item: Value, right: Option<bool> },
     /// What's new's Show me on such a window: the tab and the spot to show, if the line has them.
     ShowMe { kind: String, id: Option<i64>, tab: String, spot: String, /** One of the things saved in it, picked in Ctrl + Space. */ saved: Option<String> },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
@@ -183,7 +187,8 @@ pub enum Said {
     /// The hotkeys and the few settings main acts on.
     HostConfig(Value),
     /// What the page keeps of its look, by name: as it starts, and on every change.
-    Look(Value),
+    /// With the number of the last look it was told of.
+    Look(Value, u64),
     Site(sites::Site),
     /// What the dock's icons show while you play, and their cards.
     Dock(Value),
@@ -335,7 +340,7 @@ impl Pages {
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
             "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(whole).filter(|w| settings_shaped(&w.0)) {
-                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true, seen: p["seen"].as_u64().unwrap_or(0) as u32 },
+                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true, seen: p["seen"].as_u64().unwrap_or(0) as u32, had: settings_in(&p["had"]), from: settings_in(&p["from"]) },
                 None => Said::Nothing,
             },
             "CLIENT->MAIN::user-action" => {
@@ -369,7 +374,7 @@ impl Pages {
         if let Some(words) = v["heard"].as_str() { self.o.heard.keep(words); return Said::Nothing }
         if v["pickedFile"] == true { return Said::PickedFile }
         if v["fresh"] == true { return Said::Fresh { holds: v["holds"].as_str().map(Into::into) } }
-        if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
+        if let Some(all) = v.get("look") { return Said::Look(all.clone(), v["heard"].as_u64().unwrap_or(0)) }
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
@@ -377,7 +382,8 @@ impl Pages {
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
         if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
-        if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64() } }
+        if let Some(site) = v["lookup"].as_str() { return Said::Lookup { site: site.into(), item: v["item"].clone(), right: v["right"].as_bool() } }
+        if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64(), to: v["to"].clone() } }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
             return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true, listing: p["listing"].as_str().map(Into::into) };
@@ -418,7 +424,7 @@ impl Pages {
             };
             (this.say)(words);
         });
-        let Some(lane) = lane else { std::thread::spawn(job); return };
+        let Some(lane) = lane else { woke_base::spawn("page call", job); return };
         let mut lanes = self.lanes.lock().unwrap_or_else(|e| e.into_inner());
         let to = lanes.entry(lane).or_insert_with(|| {
             let (to, jobs) = channel::<Job>();
@@ -555,6 +561,8 @@ pub mod tell {
     pub fn has(saves: u32) -> String { format!("!{{\"has\":{saves}}}") }
     /// May a new page take this one's place? `Said::Fresh` answers.
     pub fn fresh() -> String { r#"!{"fresh":true}"#.into() }
+    /// Settings › Look, changed in the app: by name, null for one put back (setup/src/looks.rs).
+    pub fn look(all: &Value) -> String { format!("!{all}") }
     /// Asks for the settings as the page has them; `Said::Flushed` follows the save.
     pub fn flush() -> String { event("MAIN->CLIENT::config-flush", Value::Null) }
     pub fn attached() -> String { event("MAIN->OVERLAY::overlay-attached", Value::Null) }
@@ -568,15 +576,14 @@ pub mod tell {
     pub fn item(target: &str, clipboard: &str, at: [f64; 2], focus: bool, pressed_ms: f64) -> String {
         event("MAIN->CLIENT::item-text", json!({ "target": target, "clipboard": clipboard, "px": { "x": at[0], "y": at[1] }, "focusOverlay": focus, "pressedMs": pressed_ms }))
     }
-    /// Nothing was under the mouse.
-    pub fn no_item(target: &str, at: [f64; 2]) -> String { event("MAIN->CLIENT::item-text-failed", json!({ "target": target, "px": { "x": at[0], "y": at[1] } })) }
     /// A line of the page's own that the game never got. `what`: "stash search" or
     /// "chat command". `busy`: the game was in front, but too many were waiting.
-    /// One without an id gets a note there, whoever sent it: say only the page's own.
-    pub fn chat_dropped(what: &str, text: &str, id: Option<&str>, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
+    /// `id`: the page's own name for it. One without gets a note there too, so the app never tells of it.
+    pub fn chat_dropped(what: &str, text: &str, id: &str, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 
+fn settings_in(text: &Value) -> Option<Value> { text.as_str().and_then(whole).map(|w| w.0).filter(settings_shaped) }
 /// The app writes into these, which only an object takes.
 fn settings_shaped(v: &Value) -> bool { v.is_object() && v.get("woke").is_none_or(|w| w.is_object() || w.is_null()) }
 
@@ -716,6 +723,8 @@ mod tests {
         let Said::Save { value, text, .. } = pages.hear(r#"{"name":"CLIENT->MAIN::save-config","payload":{"contents":"{\"a\":\"b\\ud83d\"}"}}"#) else { panic!("not saved") };
         let seen = |more: &str| match pages.hear(&format!(r#"{{"name":"CLIENT->MAIN::save-config","payload":{{"contents":"{{}}"{more}}}}}"#)) { Said::Save { seen, .. } => seen, _ => panic!("not saved") };
         assert_eq!((seen(""), seen(r#","quiet":true,"seen":3"#)), (0, 3));
+        let had = |more: &str| match pages.hear(&format!(r#"{{"name":"CLIENT->MAIN::save-config","payload":{{"contents":"{{}}"{more}}}}}"#)) { Said::Save { had, .. } => had, _ => panic!("not saved") };
+        assert_eq!([had(""), had(r#","had":null"#), had(r#","had":"[]""#), had(r#","had":"{\"a\":1}""#)], [None, None, None, Some(json!({ "a": 1 }))]);
         assert_eq!((value, text.as_str()), (json!({ "a": "b\u{fffd}" }), r#"{"a":"b\ufffd"}"#));
     }
     /// A page's words, whatever they are: nothing done, and nothing breaks.

@@ -31,16 +31,6 @@ enum Seen {
 #[derive(Default)]
 pub(crate) struct Expedition { running: bool, found: Option<Found>, seen: Option<Seen>, table: Arc<Table>, /** The list before it was cleared. */ before: Option<Vec<String>> }
 
-fn rules(w: &Value) -> Rules {
-    let named = |g: &Value| Some((g[0].as_str()?.to_owned(), g[1].as_i64()?, g[2].as_str()?.to_owned())).filter(|_| g.as_array().is_some_and(|g| g.len() == 3));
-    Rules {
-        weights: w["weights"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_f64()?))).collect()).unwrap_or_default(),
-        carried: carried(w),
-        glyphs: w["glyphs"].as_array().map(|g| g.iter().filter_map(named).collect()).unwrap_or_default(),
-    }
-}
-fn carried(w: &Value) -> Vec<String> { w["carried"].as_array().map(|l| l.iter().filter_map(|c| c.as_str().map(str::to_owned)).collect()).unwrap_or_default() }
-
 impl Expedition {
     pub fn any(&self) -> bool { self.running && self.seen.is_some() }
     pub fn clear(&mut self) { (self.found, self.seen, self.before) = (None, None, None) }
@@ -67,7 +57,7 @@ impl Expedition {
             Some(Found::Combos { rows }) => {
                 let book = (s.book)();
                 let each = |name: &str| { let b = book.as_ref()?; if name == "Chaos Orb" && b.updated_at.is_some() { Some(1.) } else { b.find(&Query::item(name)).map(|f| f.row.chaos) } };
-                let rows: Vec<_> = rune::score(rows, &self.table, &rules(w)).into_iter().zip(rows).map(|(r, f)| {
+                let rows: Vec<_> = rune::score(rows, &self.table, &Rules::of(w)).into_iter().zip(rows).map(|(r, f)| {
                     (r, f.text_rect, self.table.reward(&f.text).map(|r| { let p = each(&r.name).map(|p| p * r.quantity as f64); (r, p) }))
                 }).collect();
                 let best = rune::best_price(rows.iter().map(|r| r.2.as_ref()?.1));
@@ -192,7 +182,7 @@ impl Over {
     /// Read once: again while it watches, off when one read is up already.
     pub(crate) fn expedition_read(&mut self, cx: &mut Context<Self>) {
         let ask = self.from.ask.clone();
-        self.asked_for(cx, move || {
+        self.asked_for(Some(crate::RUNESHAPE), cx, move || {
             let is = value(ask("runeshape-scan-status", &Value::Null))?;
             let op = match (is["running"] == true, is["once"] == true, is["paused"] == true) { (true, false, _) => "reread", (true, true, false) => "stop", _ => "start" };
             value(ask(&format!("runeshape-scan-{op}"), &if op == "start" { json!({ "once": true }) } else { Value::Null }))
@@ -202,14 +192,14 @@ impl Over {
     pub(crate) fn expedition_carry(&mut self, cx: &mut Context<Self>) {
         let ask = self.from.ask.clone();
         let tip = { let ask = ask.clone(); move || value(ask("runeshape-scan-tooltip", &Value::Null)) };
-        let by_tip = move |o: &mut Over, cx: &mut Context<Over>| o.asked_for(cx, tip, |o, is, cx| {
+        let by_tip = move |o: &mut Over, cx: &mut Context<Over>| o.asked_for(None, cx, tip, |o, is, cx| {
             let lines: Vec<String> = serde_json::from_value(is["lines"].clone()).unwrap_or_default();
             let Some(r) = rune::of_tooltip(&lines) else { return cx.emit(OverEvent::Say { text: "No rune under the mouse: hover a gilded rune or a socketed rune's tooltip".into(), undo: false }) };
             let on = o.toggle(&r.id, cx);
             cx.emit(OverEvent::Say { text: if on { format!("{}: taking to the next Remnant", r.name) } else { format!("{}: off the list", r.name) }, undo: false });
         });
         if !matches!(self.expedition.seen, Some(Seen::Combos { .. })) { return by_tip(self, cx) }
-        self.asked_for(cx, move || value(ask("runeshape-scan-cursor", &Value::Null)), move |o, at, cx| {
+        self.asked_for(None, cx, move || value(ask("runeshape-scan-cursor", &Value::Null)), move |o, at, cx| {
             match at["x"].as_f64().zip(at["y"].as_f64()).and_then(|(x, y)| o.expedition.key_at(x, y)) { Some(id) => { o.toggle(&id, cx); } None => by_tip(o, cx) }
         });
     }
@@ -218,7 +208,7 @@ impl Over {
         if let Some(id) = at["x"].as_f64().zip(at["y"].as_f64()).and_then(|(x, y)| self.expedition.key_at(x, y)) { self.toggle(&id, cx); }
     }
     pub(crate) fn expedition_reset(&mut self, cx: &mut Context<Self>) {
-        let was = carried(self.from.settings.borrow().widget(KIND));
+        let was = rune::carried(self.from.settings.borrow().widget(KIND));
         if was.is_empty() { return }
         self.expedition.before = Some(was);
         self.carry(vec![], cx);
@@ -229,7 +219,7 @@ impl Over {
 
     /// True: it's on the list now.
     fn toggle(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
-        let mut list = carried(self.from.settings.borrow().widget(KIND));
+        let mut list = rune::carried(self.from.settings.borrow().widget(KIND));
         let was = list.len();
         list.retain(|c| c != id);
         let on = list.len() == was;

@@ -9,6 +9,9 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, player, start } from '../player.mjs'
 import { Picture, grown } from '../png.mjs'
 import { sleep } from '../session.mjs'
+import craftWindows, { CRAFT, GEMS } from './craft-windows.mjs'
+import marketWindows, { DECKS, DUST, FLIPS, MARKET } from './market-windows.mjs'
+import { CORES, ESSENCE, SOLVER, WICKER } from './scan-results.mjs'
 import { ITEMS, config, page as settingsPage } from './settings-page.mjs'
 import tradeWindows from './trade-windows.mjs'
 import { SEARCHES, TRADES, mustWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
@@ -18,7 +21,7 @@ const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
 
 /**
- * The tools of each game, with the name All tools has them under and something that is only there with its contents drawn. The guide, the run timer and the lab are in campaign.mjs.
+ * The tools of each game, with the name All tools has them under and something that is only there with its contents drawn. The guide, the run timer and the lab are in campaign.mjs, what is in Map mods in map-mods.mjs.
  * The name is the window's own title, which All tools goes by once the tool was there. testing/e2e/native-tool-names.spec.ts
  * types each into today's All tools, crates/dock/src/tests.rs into the native one.
  */
@@ -48,7 +51,7 @@ export const EVERY = [
   ['woke-watchers-eye', "watcher's eye", '[data-qa="we-add-open"]', 1]
 ].map(([type, name, sign, game]) => ({ type, name, sign, game }))
 /** Drawn by the app itself: what looks into a window on the page doesn't find them there. */
-const OWN = [TRADES, SEARCHES, 'woke-boss-runs']
+const OWN = [TRADES, SEARCHES, MARKET, FLIPS, DECKS, DUST, ESSENCE, CORES, WICKER, SOLVER, CRAFT, GEMS, 'woke-scrying', 'woke-challenges', 'woke-regex-library', 'woke-boss-runs', 'woke-map-mods', 'woke-mechanics']
 /** Those that the tools' page draws. */
 export const TOOLS = EVERY.filter(t => !OWN.includes(t.type))
 const nameOf = type => EVERY.find(t => t.type === type).name
@@ -145,7 +148,7 @@ export async function allShut (p) {
 const open = o => async ctx => {
   const own = await pages()
   try {
-    const s = await player(ctx, { run: 'tools', title: `Woke tools ${ctx.game}`, saved: true, change: c => all(c, ctx.game), ...o(ctx, own) })
+    const s = await player(ctx, { run: 'tools', title: `Woke tools ${ctx.game}`, saved: true, change: c => all(c, ctx.game), ...o(ctx) })
     // A start on the same folder is another session: the page server stays the first one's.
     s.pages = own
     const { after } = s
@@ -157,34 +160,13 @@ const open = o => async ctx => {
 
 // ---- the parts ----
 
-const LIB = 'woke-regex-library', RE = 'woke-poe-re', MAPS = 'woke-map-mods', MARKET = 'woke-market-tracker', POB = 'woke-pob-builds', DECKS = 'woke-stacked-decks'
+const LIB = 'woke-regex-library', RE = 'woke-poe-re', POB = 'woke-pob-builds'
 const listOf = (w, game) => (game === 2 ? w.poe2?.entries : w.entries) ?? []
-const HOLDS = {
-  1: { rare: ['Item', null], map: 'items/map-rare-t16.txt' },
-  2: { rare: ['Item', null], map: 'poe2/RareWaystoneT15Corrupted.txt' }
-}
 const SITE = game => `https://www.pathofexile.com/${game === 2 ? 'trade2/search/poe2' : 'trade/search'}/Standard`
 /** The item's own name in the text the game copies. */
 const itsName = (ctx, file) => fs.readFileSync(path.join(ctx.repo, 'testing/fixtures', file), 'utf8').split(/\r?\n/).filter(Boolean)[2]
 
-const others = part('other-tool-windows', 150, "Craft holds the item it was given from the price check, the search finds a unique and opens it, and Map check has the map's mods. Each comes back after it was shut.", 'What the numbers in them say.', async (p, finds, ctx) => {
-  const ring = ITEMS[ctx.game].ring, name = itsName(ctx, ring)
-  await p.overlay(false)
-  await p.item(ring)
-  await p.key('Ctrl+D')
-  await p.tap('overlay', 'craft', 8000)
-  if (finds.check('Craft opens from the price check', await p.wait(() => p.shows('woke-craft'), 6000))) {
-    finds.check('with the item', await p.wait(async () => (await text(p, 'woke-craft', '[data-craft-card]')).includes(name), 6000), `${name}; it says ${(await text(p, 'woke-craft')).slice(0, 200)}`)
-    if (await shut(p, finds, 'woke-craft')) {
-      await p.overlay(false)
-      await p.item(ring)
-      await p.key('Alt+C')
-      finds.check('Alt + C brings it back with the item', await p.wait(async () => await p.shows('woke-craft') && (await text(p, 'woke-craft', '[data-craft-card]')).includes(name), 6000), (await text(p, 'woke-craft')).slice(0, 200))
-    }
-  }
-  await p.key('Escape')
-  await p.overlay(false)
-
+const others = part('other-tool-windows', 60, "The search finds a unique and opens it, and comes back after it was shut.", 'What the numbers in them say.', async (p, finds, ctx) => {
   const search = async () => { await p.key('Ctrl+Space'); return p.wait(() => p.shows('woke-search'), 6000) }
   if (finds.check('Ctrl + Space opens the search', await search())) {
     await p.act('type headhunter')
@@ -199,19 +181,6 @@ const others = part('other-tool-windows', 150, "Craft holds the item it was give
     finds.check('and it opens again', await search())
     for (let i = 0; i < 4 && !await p.front(); i++) { await p.key('Escape'); await sleep(400) }
   }
-
-  await p.overlay(false)
-  await p.item(HOLDS[ctx.game].map)
-  const check = async () => { await p.key('Alt+M'); return p.wait(async () => await p.shows('woke-map-check') && /resist|damage|monster|player/i.test(await text(p, 'woke-map-check')), 6000) }
-  if (finds.check("Alt + M shows the map's mods", await check(), (await text(p, 'woke-map-check')).slice(0, 200))) {
-    const said = await text(p, 'woke-map-check')
-    if (await shut(p, finds, 'woke-map-check')) {
-      await p.overlay(false)
-      await p.item(HOLDS[ctx.game].map)
-      finds.check('and once more after it was shut', await check() && await text(p, 'woke-map-check') === said, (await text(p, 'woke-map-check')).slice(0, 200))
-    }
-  }
-  await p.key('Escape')
 }, { covers: ['other-tool-windows'] })
 
 const campaign = part('other-tool-windows/campaign', 120, "Campaign opens its page of the settings, and League mechanics its window with the prices, for a new player and with an entry in the settings that says nothing but which tool it is.", '', async (p, finds, ctx, s) => {
@@ -237,7 +206,7 @@ const campaign = part('other-tool-windows/campaign', 120, "Campaign opens its pa
   finds.check('the entries were filled in, each with a number of its own', now && new Set(config(s).widgets.map(w => w.wmId)).size === config(s).widgets.length, show(bare.map(t => keptOf(s, t)?.wmId)))
 }, { covers: ['other-tool-windows/campaign'] })
 
-const regex = part('regex-and-search-tools', 170, 'A search added to the Regex library is found, sent to the game as Ctrl + F, paste and Enter once, removed and brought back. A trade link added in the settings opens in Trade searches. Two map mods make a search that is copied.', 'The trade site itself isn\'t asked for anything: only that the link counts as opened.', async (p, finds, ctx, s) => {
+const regex = part('regex-and-search-tools', 170, 'A search added to the Regex library is found, sent to the game as Ctrl + F, paste and Enter once, removed and brought back. A trade link added in the settings opens in Trade searches.', 'The trade site itself isn\'t asked for anything: only that the link counts as opened.', async (p, finds, ctx, s) => {
   const has = async name => (await words(p, LIB, '[data-row^="s:"]')).some(r => r.includes(name))
   await p.must(LIB, nameOf(LIB))
   await tap(p, LIB, '[data-qa="regex-new"]')
@@ -302,26 +271,6 @@ const regex = part('regex-and-search-tools', 170, 'A search added to the Regex l
     finds.check('a click on it opens it, once', await kept(p, s, SEARCHES, w => listOf(w, ctx.game).find(e => e.id === id)?.openCount === 1))
     finds.check('Trade searches shuts', await shutWindow(p, SEARCHES))
   }
-
-  // Map mods: two mods rated make a search for the game's box.
-  await p.must(MAPS, nameOf(MAPS))
-  const code = `[data-testid="${ctx.game === 2 ? 'poe2-stash-search' : 'map-stash-search'}"]`
-  const search = () => text(p, MAPS, `${code} code`)
-  if (!await p.wait(async () => await count(p, MAPS, code) === 1, 5000)) throw new NotReached(`no search box in Map mods: ${(await text(p, MAPS)).slice(0, 200)}`)
-  const start = await search()
-  for (let i = 0; i < 2; i++) await tap(p, MAPS, '[data-map-rate="ok"]')
-  await p.act('move 5 5')
-  finds.check('two mods rated Bad change the search', await p.wait(async () => await search() !== start && (await search()).length > 3, 3000), `${start}, then ${await search()}`)
-  await tap(p, MAPS, `${code} button`, 'Copy')
-  await sleep(500)
-  const copied = await search()
-  await tap(p, MAPS, 'input[type="search"], input.w-field')
-  await p.key('Ctrl+A')
-  await p.key('Ctrl+V')
-  const pasted = await p.wait(() => p.js('document.activeElement?.value || null'), 1500)
-  finds.check('Copy puts that search on the clipboard', pasted === copied, `the box says ${copied}, the clipboard ${pasted}`)
-  await p.key('Ctrl+A')
-  await p.key('Delete')
 }, { covers: ['regex-and-search-tools'] })
 
 const save = part('save-from-poe-re', 100, "What the regex site has built is saved to the Regex library with Save to library, and also when only the site's own Copy button is left.", 'The site is a page of this PC with the same result box, not poe.re or poe2.re.', async (p, finds, ctx, s) => {
@@ -350,70 +299,6 @@ const save = part('save-from-poe-re', 100, "What the regex site has built is sav
   if (!await p.wait(() => s.pages.said.includes('copied'), 3000)) throw new NotReached(`the page copied nothing: ${show(s.pages.said)}`)
   await saves('From the clipboard', 'woke.*gloves')
 }, { covers: ['save-from-poe-re'] })
-
-const market = part('market', 130, "The Market has the saved answers' prices, sorts them both ways, finds one by its name with its tooltip. One put on the watchlist is there after a restart, and its row there opens to set an alert.", 'Only the first list of prices is looked at. How a graph looks is in the picture.', async (p, finds, ctx, s) => {
-  const rows = p => words(p, MARKET, '.w-row:not(.w-row--head)')
-  const of = r => /^(.*?)\s/.exec(`${r} `)[1]
-  const drawn = async (p, more = 3) => p.wait(async () => (await rows(p)).length > more, 9000)
-  await p.must(MARKET, nameOf(MARKET))
-  if (!finds.check('it has prices', await drawn(p) && (await rows(p)).filter(r => /\d/.test(r)).length > (await rows(p)).length * 0.8, show((await rows(p)).slice(0, 5)))) return
-  const saved = answers(ctx)
-  const known = (await rows(p)).filter(r => [...saved.keys()].some(n => r.startsWith(n)))
-  finds.check("its names are the saved answers'", known.length > (await rows(p)).length * 0.8, `${known.length} of ${(await rows(p)).length}`)
-
-  const heads = await words(p, MARKET, '.w-row--head button')
-  const name = heads.find(h => /name|currency|item/i.test(h)) ?? heads[0]
-  if (!name) throw new NotReached('no head of a column to sort by')
-  const names = async () => (await rows(p)).map(r => r.replace(/[\d.,].*$/, '').trim())
-  const down = l => l.every((n, i) => !i || l[i - 1].localeCompare(n, 'en') >= 0), up = l => l.every((n, i) => !i || l[i - 1].localeCompare(n, 'en') <= 0)
-  const was = await names()
-  await tap(p, MARKET, '.w-row--head button', name)
-  await sleep(500)
-  const once = await names()
-  await tap(p, MARKET, '.w-row--head button', name)
-  await sleep(500)
-  const twice = await names()
-  finds.check(`a click on ${name} sorts by it, a second the other way round`, (up(once) && down(twice)) || (down(once) && up(twice)), `${show(was.slice(0, 4))}, ${show(once.slice(0, 4))}, ${show(twice.slice(0, 4))}`)
-
-  const want = twice.find(n => n.length > 6) ?? twice[0]
-  await write(p, MARKET, 'input[type="search"]', want)
-  finds.check('the search leaves what has those words', await p.wait(async () => { const n = await names(); return n.length > 0 && n.length < twice.length && n.every(x => x.toLowerCase().includes(want.toLowerCase())) }, 3000), `${want}: ${show((await names()).slice(0, 5))}`)
-
-  await tap(p, MARKET, '.w-row:not(.w-row--head)', want)
-  finds.check('its tooltip has the name and the price', await p.wait(async () => { const t = await p.js(`[...document.querySelectorAll('[role="tooltip"]')].map(e => e.innerText).join(' ')`); return t.includes(want) && /\d/.test(t) }, 3000))
-  await p.keep('market')
-  // Watch is in the row's right-click menu.
-  await p.act(`right ${middle(await p.box('.w-row:not(.w-row--head)', MARKET, want)).map(Math.round).join(' ')}`)
-  const item = await p.wait(() => p.box('[data-layer-menu] [role="menuitem"]', undefined, 'Watch'), 3000)
-  if (!finds.check('a right click on it has Watch in its menu', item, want)) return
-  await p.click(middle(item))
-  const watch = w => (ctx.game === 2 ? w.poe2?.watchlist : w.watchlist) ?? []
-  finds.check('its tab counts it', await p.wait(async () => /1/.test((await words(p, MARKET, '[role="tab"][data-tab="watchlist"]'))[0] ?? ''), 3000), show(await words(p, MARKET, '[role="tab"]')))
-  // The tool's own changes are saved when the overlay closes.
-  await p.overlay(false)
-  await sleep(600)
-  await p.overlay(true)
-  finds.check('that puts it on the watchlist', await kept(p, s, MARKET, w => watch(w).some(e => e.name === want)), show(watch(keptOf(s, MARKET) ?? {})))
-
-  const p2 = await ctx.again()
-  await p2.must(MARKET, nameOf(MARKET))
-  await tap(p2, MARKET, '[role="tab"][data-tab="watchlist"]')
-  finds.check('after a restart it is still there', await p2.wait(async () => (await rows(p2)).some(r => r.includes(want)), 6000), `${want}: ${show((await rows(p2)).slice(0, 5))}`)
-  await tap(p2, MARKET, '.w-row [data-alert-chips]')
-  finds.check('and its alert can be set there', await p2.wait(async () => await count(p2, MARKET, '[data-alert-editor] input') === 2, 2000))
-}, { covers: ['market'] })
-/** The names in the saved answers the Market's first list is made of: the file crates/net/src/saved.rs answers with. */
-function answers (ctx) {
-  const at = path.join(ctx.repo, 'testing/fixtures'), out = new Map()
-  if (ctx.game === 1) {
-    const d = JSON.parse(fs.readFileSync(path.join(at, 'native/overviews.json'), 'utf8'))
-    for (const o of [...d.currencyOverviews, ...d.itemOverviews]) for (const l of o.lines) out.set(l.name, l.chaos)
-  } else for (const f of fs.readdirSync(path.join(at, 'poe2-ninja'))) {
-    const d = JSON.parse(fs.readFileSync(path.join(at, 'poe2-ninja', f), 'utf8'))
-    for (const i of [...d.items ?? [], ...d.core?.items ?? [], ...d.lines ?? []]) if (i.name) out.set(i.name, i.primaryValue ?? 0)
-  }
-  return out
-}
 
 const data = part('tool-data', 300, "Every tool the tools' page draws opens from All tools with its contents, throws no error, and all its own files and pictures are there; shut, each opens again.", "Pictures from the game's site aren't there in a test, so whether those are drawn is only in the pictures of the other parts.", async (p, finds, ctx) => {
   const own = TOOLS.filter(t => !t.game || t.game === ctx.game)
@@ -475,124 +360,8 @@ const building = part('path-of-building-files', 90, "The builds of the game's ow
   finds.check('with the new build in it', await p.wait(() => there('Woke new build'), 5000), show(await words(p, POB, '[data-row]')))
 }, { covers: ['path-of-building-files'] })
 
-const deck = part('stacked-decks', 120, "The session's cards with the saved prices, the dearest first. A price of your own moves its card, and both hold after the window was shut and after a restart.", 'The past sessions.', async (p, finds, ctx, s) => {
-  s.lines(': Card drawn from the deck: <divination>{The Doctor}', ': Card drawn from the deck: <divination>{Rain of Chaos}', ': Card drawn from the deck: <divination>{The Nurse}')
-  await p.must(DECKS, nameOf(DECKS))
-  const cards = p => p.js(`[...(${top(DECKS)}?.querySelectorAll('[data-deck="card"], [data-deck="cheap-card"]') ?? [])].map(e => e.innerText.replace(/\\s+/g, ' ').trim())`)
-  if (!finds.check('the cards are there', await p.wait(async () => (await cards(p)).length + await count(p, DECKS, '[data-deck="cheap"]') > 1, 8000), show(await cards(p)))) return
-  const at = async (p, n) => (await cards(p)).findIndex(c => c.includes(n))
-  finds.check('The Doctor has its price, and comes first', /\d/.test((await cards(p))[0].replace(/×\d+/, '')) && await at(p, 'The Doctor') === 0, show(await cards(p)))
-  await p.keep('decks')
-  if (await count(p, DECKS, '[data-deck="cheap"][aria-expanded="false"]')) await tap(p, DECKS, '[data-deck="cheap"]')
-  await sleep(500)
-  // Yours for the cheapest: more than The Doctor.
-  const price = await p.js(`(() => { const e = [...${top(DECKS)}.querySelectorAll('[data-deck="card"], [data-deck="cheap-card"]')].find(e => e.innerText.includes('Rain of Chaos')), b = [...(e?.querySelectorAll('button') ?? [])].find(b => /\\d|[—–-]/.test(b.innerText)); b?.scrollIntoView({ block: 'nearest' }); const r = b?.getBoundingClientRect(), z = devicePixelRatio; return r ? [r.x * z, r.y * z, r.width * z, r.height * z].map(Math.round) : null })()`)
-  if (!price) throw new NotReached(`no price to click beside Rain of Chaos: ${show(await cards(p))}`)
-  await p.click(middle(price))
-  if (!finds.check('a click on its price opens a box', await p.wait(() => p.js(`document.activeElement?.getAttribute('aria-label')?.startsWith('Your price for one Rain of Chaos') ?? false`), 2000))) return
-  await p.key('Ctrl+A')
-  await p.act('type 90000')
-  await p.key('Enter')
-  finds.check('with a price of yours it comes first', await p.wait(async () => await at(p, 'Rain of Chaos') === 0, 3000), show(await cards(p)))
-  finds.check('and the settings file has it', await kept(p, s, DECKS, w => w.session?.edits?.['Rain of Chaos']?.each === 90000), show(keptOf(s, DECKS)?.session?.edits))
-  const now = await cards(p)
-  await shut(p, finds, DECKS)
-  await p.must(DECKS, nameOf(DECKS))
-  finds.check('shut and opened it is the same', await p.wait(async () => show(await cards(p)) === show(now) || await at(p, 'Rain of Chaos') === 0, 4000), show(await cards(p)))
-  const p2 = await ctx.again()
-  await p2.must(DECKS, nameOf(DECKS))
-  finds.check('and after a restart', await p2.wait(async () => await at(p2, 'Rain of Chaos') === 0 && await at(p2, 'The Doctor') > 0, 8000), show(await cards(p2)))
-}, { covers: ['stacked-decks'] })
-
 /** Each: what is done in it, and what has to be there of it after a restart. */
 const EIGHT = {
-  'woke-lab-gems': {
-    use: async (p, finds, s, t) => {
-      await tap(p, t, '[data-lab-switch="skip-thin"]')
-      await tap(p, t, '[role="tab"]', 'Specific gem')
-      finds.check('Lab gems: the other tab shows', await p.wait(() => p.js(`${top(t)}.querySelector('[role="tab"][aria-selected="true"]')?.textContent.includes('Specific gem') ?? false`), 2000))
-    },
-    still: async (p, t) => await p.js(`${top(t)}.querySelector('[role="tab"][aria-selected="true"]')?.textContent.includes('Specific gem') ?? false`)
-  },
-  'woke-disenchant': {
-    use: async (p, finds, s, t) => {
-      const rows = () => count(p, t, '.w-row:not(.w-row--head)')
-      await p.wait(async () => await rows() > 3, 9000)
-      const had = await rows(), name = (await p.js(`[...${top(t)}.querySelectorAll('button[aria-label^="Bought "], button[title^="Bought "]')].map(b => (b.getAttribute('aria-label') || b.title).slice(7))[0] ?? null`))
-      if (!name) throw new NotReached('no row to tick in Disenchant')
-      s.ticked = name
-      await tap(p, t, `button[aria-label="Bought ${name}"], button[title="Bought ${name}"]`)
-      finds.check('Disenchant: a tick counts', await p.wait(async () => await count(p, t, 'button', 'ticked') + await p.js(`[...${top(t)}.querySelectorAll('button')].filter(b => /Clear 1 ticked/.test((b.getAttribute('aria-label') || '') + b.title + b.textContent)).length`) > 0, 3000))
-      await write(p, t, 'input[placeholder="Unique or base"]', name)
-      finds.check('Disenchant: its filter leaves that one', await p.wait(async () => { const n = await rows(); return n > 0 && n < had }, 3000), `${had}, then ${await rows()}`)
-    },
-    still: (p, t) => p.js(`[...${top(t)}.querySelectorAll('button')].some(b => /Clear 1 ticked/.test((b.getAttribute('aria-label') || '') + b.title + b.textContent))`)
-  },
-  'woke-soul-cores': {
-    use: async (p, finds, s, t) => {
-      s.core = await p.wait(() => p.js(`${top(t)}.querySelector('[data-soul-core][aria-pressed="false"]')?.dataset.soulCore ?? null`), 5000)
-      if (!s.core) throw new NotReached('no other core to pick')
-      await tap(p, t, `[data-soul-core="${s.core}"]`)
-      await tap(p, t, '[data-soul-pays-only]')
-      finds.check('Soul cores: the other core is picked', await p.wait(() => p.js(`${top(t)}.querySelector('[data-soul-core="${s.core}"]').getAttribute('aria-pressed') === 'true'`), 2000))
-    },
-    still: (p, t, s) => p.js(`${top(t)}.querySelector('[data-soul-core="${s.core}"]')?.getAttribute('aria-pressed') === 'true'`)
-  },
-  'woke-wickerman': {
-    use: async (p, finds, s, t) => {
-      const rows = () => count(p, t, '[data-woke-wickerman-row]')
-      await p.wait(async () => await rows() > 3, 9000)
-      const had = await rows()
-      await write(p, t, 'input[placeholder^="Filter by Viscera"]', 'warden')
-      finds.check('Wickerman: the filter leaves what fits', await p.wait(async () => { const n = await rows(); return n > 0 && n < had }, 3000), `${had}, then ${await rows()}`)
-      await p.key('Ctrl+A'); await p.key('Delete')
-      finds.check('Wickerman: and all are back without it', await p.wait(async () => await rows() === had, 3000), String(await rows()))
-    },
-    still: async (p, t) => await count(p, t, '[data-woke-wickerman-row]') > 3
-  },
-  'woke-scrying': {
-    use: async (p, finds, s, t) => {
-      const seg = '.w-seg button', on = () => p.js(`[...${top(t)}.querySelectorAll('${seg}')].find(b => b.getAttribute('aria-pressed') === 'true')?.innerText.trim() ?? null`)
-      await p.wait(async () => await count(p, t, '[data-qa="scry-row"]') > 1, 9000)
-      const first = await words(p, t, '[data-qa="scry-row"]')
-      if (first.length < 2) throw new NotReached(`no list of maps in Scrying: ${(await text(p, t)).slice(0, 200)}`)
-      const other = await p.js(`[...${top(t)}.querySelectorAll('${seg}')].find(b => b.getAttribute('aria-pressed') !== 'true')?.innerText.trim() ?? null`)
-      await tap(p, t, seg, other)
-      s.sort = other
-      finds.check('Scrying: another order is picked', await p.wait(async () => await on() === other, 2000), `${other}, on is ${await on()}`)
-      await tap(p, t, '[data-qa="scry-row"]:nth-of-type(n+3), [data-qa="scry-row"]')
-      finds.check('Scrying: a click on a map shows it', /Card value/i.test(await text(p, t, '[data-qa="scry-detail"]')), (await text(p, t, '[data-qa="scry-detail"]')).slice(0, 120))
-    },
-    still: (p, t, s) => p.js(`[...${top(t)}.querySelectorAll('.w-seg button')].find(b => b.getAttribute('aria-pressed') === 'true')?.innerText.trim() === ${show(s.sort)}`)
-  },
-  'woke-challenges': {
-    use: async (p, finds, s, t) => {
-      await instead(p, s, t, s.pages.url('guide'))
-      const row = '[title="Mark as done"], [title="Mark as not done"]'
-      if (!finds.check("Challenges: the guide's three are listed", await p.wait(async () => await count(p, t, row) === 3, 6000), (await text(p, t)).slice(0, 200))) return
-      await tap(p, t, '[title="Mark as done"]')
-      await p.act('move 5 5')
-      finds.check('Challenges: a tick is counted', await p.wait(async () => /^1\b/.test(await text(p, t, '[data-challenges-progress]')), 4000), await text(p, t, '[data-challenges-progress]'))
-      await write(p, t, 'input[placeholder="Filter challenges"]', 'second')
-      finds.check('Challenges: the filter leaves one', await p.wait(async () => await count(p, t, row) === 1, 3000), String(await count(p, t, row)))
-      // The tool's own note of it is saved as the overlay shuts.
-      await p.overlay(false)
-      await sleep(600)
-      await p.overlay(true)
-    },
-    // The guide's own page keeps the ticks, and here it is another page: what the tool noted is in the settings.
-    still: async (p, t, s) => keptOf(s, t)?.summary?.done === 1 && keptOf(s, t).summary.total === 3
-  },
-  'woke-scarab-flip': {
-    use: async (p, finds, s, t) => {
-      const how = () => p.js(`[...${top(t)}.querySelectorAll('button[aria-pressed]')].map(b => [b.innerText.trim(), b.getAttribute('aria-pressed')])`)
-      s.method = (await p.wait(async () => (await how()).find(b => b[1] === 'false'), 6000))?.[0]
-      if (!s.method) throw new NotReached(`Flips has no second way to pick: ${(await text(p, t)).slice(0, 200)}`)
-      await tap(p, t, 'button[aria-pressed]', s.method)
-      finds.check(`Flips: ${s.method} is picked`, await p.wait(async () => (await how()).some(b => b[0] === s.method && b[1] === 'true'), 2000), show(await how()))
-    },
-    still: (p, t, s) => p.js(`[...${top(t)}.querySelectorAll('button[aria-pressed="true"]')].some(b => b.innerText.trim() === ${show(s.method)})`)
-  },
   'woke-watchers-eye': {
     use: async (p, finds, s, t) => {
       await tap(p, t, '[data-qa="we-add-open"]')
@@ -607,7 +376,7 @@ const EIGHT = {
     still: async (p, t) => await count(p, t, '[data-qa="we-aura-Hatred"]') === 1 && await count(p, t, '[data-qa="we-mod"][aria-checked="true"]') === 1
   }
 }
-const eight = part('poe-1-tool-windows', 300, 'Each of the eight tools only PoE 1 has is used once: a filter, an order, a tick, a tab. What was picked is there after it was shut and after a restart.', "What their numbers say. The guide of Challenges is a page of this PC, and its own ticks are the guide's to keep.", async (p, finds, ctx, s) => {
+const eight = part('poe-1-tool-windows', 300, 'Each tool of the page only PoE 1 has is used once: a filter, an order, a tick, a tab. What was picked is there after it was shut and after a restart.', "What their numbers say. The guide of Challenges is a page of this PC, and its own ticks are the guide's to keep.", async (p, finds, ctx, s) => {
   const did = []
   for (const [type, { use, still }] of Object.entries(EIGHT)) {
     const name = nameOf(type)
@@ -811,13 +580,12 @@ export const SETTINGS = {
 export const putBuilds = (user, game, repo) => { const to = folder(user, game); fs.mkdirSync(to, { recursive: true }); fs.cpSync(path.join(repo, 'testing/fixtures', BUILDS[game].from), to, { recursive: true }) }
 
 const builds = ctx => ({ before: kept => putBuilds(path.join(kept, 'user'), ctx.game, ctx.repo) })
-const drawn = o => async ctx => { const s = await open(o)(ctx); s.lines = (...said) => ctx.logged(s.kept, ctx.game, said); return s }
 /** Nothing on PAGE-NEEDS.md counts, and what is left ends sooner than for a player. */
 const ENDS = 20
-const needed = part('page-only-when-needed', 300, "With nothing switched on that needs the tools' page, the app starts without it. It comes for a tool from All tools, for one opened by its key and for an item's key, with the press; it ends some time after the last one is shut, and not while something typed is in it.",
+const needed = part('page-only-when-needed', 300, "With nothing switched on that needs the tools' page, the app starts without it. It comes for a tool of it from All tools and for one opened by its key, with the press, and not for a map checked by key, whose card is the app's own; it ends some time after the last one is shut, and not while something typed is in it.",
   "That it isn't started for a player: some of what it does by itself isn't native yet (PAGE-NEEDS.md). How long it stays there: 5 minutes, here 20 s.", async (p, finds, ctx, s) => {
     const there = async () => { try { return (await p.pages()).some(t => t.type === 'page' && t.url.includes('woke.invalid')) } catch { return false } }
-    const line = words => s.log.some(l => l.includes(words)), told = [], first = nameOf('woke-regex-library')
+    const line = words => s.log.some(l => l.includes(words)), told = [], first = nameOf(POB)
     if (!line('app: tools: ')) throw new NotReached('the app says nothing of the page: a build from before PAGE-NEEDS.md')
     finds.check('the app finds nothing that needs the page', line('tools: nothing needs the page with no tool open'), s.log.filter(l => l.includes('needed with no tool open')).at(-1))
     await sleep(8000)
@@ -849,7 +617,7 @@ const needed = part('page-only-when-needed', 300, "With nothing switched on that
       await p.act(`type ${first}`)
       await sleep(350)
       await p.key('Enter')
-    }, 'woke-regex-library')) return
+    }, POB)) return
     // Again, soon: no new page.
     await p.tidy()
     await sleep(5000)
@@ -857,14 +625,17 @@ const needed = part('page-only-when-needed', 300, "With nothing switched on that
     finds.check('and opens the next tool at once', await p.open('woke-megalo', nameOf('woke-megalo')) && !p.said('the page loads'))
     if (!await ends('the last tool was shut')) return
 
+    // One that the app draws itself.
     await p.item(ITEMS[ctx.game].map)
-    if (!await cold('a map checked by key', () => p.key('Alt+M'), 'woke-map-check')) return
-    finds.check('with the mods of that map', await p.wait(async () => /resist|damage|monster|player/i.test(await text(p, 'woke-map-check')), 6000), (await text(p, 'woke-map-check')).slice(0, 200))
-    if (!await ends('the map check')) return
+    await p.key('Alt+M')
+    finds.check('a map is checked by key', await p.wait(() => !!windowOf(p, 'woke-map-check'), 6000))
+    await sleep(3000)
+    finds.check('and that starts no page', !await there())
+    if (!await p.overlay(false)) throw new NotReached('the game is not in front')
     if (!await cold('search by its key', () => p.key('Ctrl+Space'), 'woke-search')) return
     // Something half written stays in the box of a tool that is shut.
-    if (!await p.open('woke-regex-library', first)) throw new NotReached(`${first} didn't open after it`)
-    await p.press('input[placeholder*="earch"], input[placeholder*="ilter"]', 'woke-regex-library')
+    if (!await p.open(POB, first)) throw new NotReached(`${first} didn't open after it`)
+    await p.press('input[placeholder*="earch"], input[placeholder*="ilter"]', POB)
     await p.act('type a')
     await sleep(400)
     p.mark()
@@ -875,11 +646,12 @@ const needed = part('page-only-when-needed', 300, "With nothing switched on that
   }, { covers: [] })
 export default [
   ...tradeWindows,
+  ...craftWindows,
+  ...marketWindows,
   { name: 'page-only-when-needed', page: true, start: 60000, open: start(ctx => ({ run: 'tools', page: false, title: `Woke page ${ctx.game}`, saved: true, env: { WOKE_PAGE_DONE: 'all', WOKE_PAGE_ENDS: String(ENDS) }, change: c => all(c, ctx.game) })), parts: [needed] },
-  { name: 'tool-windows', page: true, start: 90000, open: open(builds), parts: [others, regex, save, building, market, data] },
+  { name: 'tool-windows', page: true, start: 90000, open: open(builds), parts: [others, regex, save, building, data] },
   { name: 'tool-windows-bare', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.bare(c, ctx.game) })), parts: [campaign] },
   { name: 'tool-windows-poe1', page: true, games: [1], start: 90000, open: open(() => ({})), parts: [eight] },
-  { name: 'tool-windows-decks', page: true, games: [1], start: 90000, open: drawn(() => ({})), parts: [deck] },
   { name: 'tool-windows-over', page: true, start: 90000, open: open(() => ({})), parts: [over] },
   { name: 'tool-windows-sites', page: true, start: 90000, open: open(() => ({})), parts: [real] }
 ]

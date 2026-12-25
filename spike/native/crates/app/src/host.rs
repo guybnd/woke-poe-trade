@@ -10,7 +10,7 @@ use futures::channel::mpsc::UnboundedSender;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::thread::ThreadId;
 use std::time::Duration;
 use woke_background::{Background, PcClock, Signed};
@@ -18,18 +18,20 @@ use woke_core::Game;
 use woke_feature::log::Opened;
 use woke_feature::{Features, topics};
 use woke_net::Client;
-use woke_setup::held::{Copied, Held};
+use woke_setup::held::Copied;
+use woke_setup::looks::Looks;
 use woke_pages::log::Goes;
-use woke_pages::{Pages, Part, Said, Watched};
+use woke_pages::{Pages, Part, Said};
 use woke_pob::Pob;
 use woke_setup::{Ask, Setup};
-use woke_web::{Browser, Event, Mouth, Options, Own, Place, page};
+use woke_web::{Mouth, Own, page};
 
 /// Drawn natively, so never on a page.
 pub const NATIVE: [&str; 7] = ["menu", "price-check", "woke-loot-filter", "big-hit", "tree-marks", "scan-marks", "notices"];
 /// The scans whose results are drawn over the game here.
 const DRAWN: [&str; 4] = ["essence-scan", "runeshape-scan", "tree-overlay", "atlas-overlay"];
-const SETUP: (i32, i32) = (820, 600);
+/// Those of Settings › Look that no native window reads: only the page does.
+const PAGE_LOOKS: [&str; 3] = ["woke.pinScale", "woke.sizeFineTune", "woke.perfAdvanced"];
 
 /// For the overlay, from any thread.
 pub enum Word {
@@ -47,8 +49,11 @@ pub enum Word {
     TakeOver,
     /// A tip was shown or closed (ui/src/tips.rs).
     Tips,
-    /// The page's look settings, by name.
-    Look(Value),
+    /// How the windows look changed.
+    Look,
+    /// First setup's window: opened, or brought to the front; and shut.
+    SetupWindow,
+    ShutSetup,
     /// The app's own switches changed (woke-app.json).
     Prefs,
     /// The stash reader is on, or off: with it Net worth is a tool.
@@ -71,7 +76,13 @@ pub enum Word {
     /// Something of Map mods' was set in the price check: its settings before, and now.
     MapMods(Box<(woke_price::maps::settings::MapMods, woke_price::maps::settings::MapMods)>),
     /// A feature wants that tool's window opened, there.
-    Open(String, Value),
+    Open(String, /** Which, of one that is there twice. */ Option<i64>, Value),
+    /// The same, without the overlay: it's there the next time that is up.
+    Show(String),
+    /// Work of the marks over the game, by its key's target.
+    Marks(String),
+    /// A feature shows something over the game, or takes it away.
+    Over(Value),
     /// The player wants the prices tried again, after a download that failed.
     PricesAgain,
     Log(String),
@@ -79,12 +90,12 @@ pub enum Word {
 
 /// The pages that are open.
 #[derive(Default)]
-struct Mouths { tools: Mutex<Option<Mouth>>, setup: Mutex<Option<Mouth>>, tabs: Tabs }
-pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
+struct Mouths { tools: Mutex<Option<Mouth>>, tabs: Tabs }
+pub(crate) use woke_base::lock;
 impl Mouths {
     fn say(&self, words: &str) { self.here(words); self.tabs.say(words) }
     /// The app's own windows on this PC, and no browser tab.
-    fn here(&self, words: &str) { for m in [&self.tools, &self.setup] { if let Some(m) = &*lock(m) { m.say(words) } } }
+    fn here(&self, words: &str) { if let Some(m) = &*lock(&self.tools) { m.say(words) } }
 }
 
 pub struct Host {
@@ -100,10 +111,10 @@ pub struct Host {
     pub marks: Arc<woke_screen::marks::Marks>,
     /// The native windows' copy of the settings.
     copied: Mutex<Copied>,
-    /// And as the setup window has them, while it's open.
-    setup_has: Mutex<Option<Held>>,
-    /// The setup window, while it's open.
-    window: Mutex<Option<Browser>>,
+    /// Settings › Look.
+    looks: Mutex<Looks>,
+    /// The setup window is open.
+    setup_up: AtomicBool,
     /// Nothing is asked of the internet, for tests.
     offline: bool,
     /// Which alerts you heard, over a new browser and the other game.
@@ -203,9 +214,10 @@ impl woke_setup::Events for Events {
         }
         // The tools' page gets them from the overlay, once what it holds itself is in (`Tools::told`).
         if name == "MAIN->CLIENT::config-changed" {
-            if let Some(h) = self.host.get().and_then(Weak::upgrade) { h.tabs().changed(&h.setup); h.tell_setup() }
+            if let Some(h) = self.host.get().and_then(Weak::upgrade) { h.tabs().changed(&h.setup) }
             return
         }
+        if name == "MAIN->CLIENT::woke-event" && let Some(topic) = payload["topic"].as_str() { self.features.told(topic, &payload["data"]) }
         self.mouths.say(&woke_pages::event(name, payload));
     }
     fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }
@@ -235,7 +247,7 @@ impl woke_setup::Desk for Ours {
     fn places(&self) -> woke_setup::Places { woke_setup::windows::places() }
     fn game_log(&self) -> Option<String> { self.host()?.desk().background.log_path() }
     fn open_setup(&self) -> bool { self.host().is_some_and(|h| h.open_setup()) }
-    fn close_setup(&self) { if let Some(h) = self.host() { if let Some(w) = &*lock(&h.window) { w.close() } } }
+    fn close_setup(&self) { let _ = self.tell.unbounded_send(Word::ShutSetup); }
     fn can_restart(&self) -> bool { true }
     fn restart(&self) { let _ = self.tell.unbounded_send(Word::Restart); }
     fn version(&self) -> String { updates::version() }
@@ -282,8 +294,14 @@ impl Host {
         woke_web::use_card(prefs.gpu_drawing);
         let read = setup.clone();
         let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
-        updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
-        let host = Arc::new(Host { setup, features, chats, log: Arc::default(), mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), copied: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, heard: woke_pages::Heard::new(), ui });
+        let told = features.clone();
+        let hear = move |name: &str, payload: Value| {
+            match name { "MAIN->CLIENT::updater-state" => told.told("updater-state", &payload), _ => if let Some(topic) = payload["topic"].as_str() { told.told(topic, &payload["data"]) } }
+            open.say(&woke_pages::event(name, payload))
+        };
+        updates::start((prefs.auto_update, prefs.update_while_playing), switches, hear, tell.clone());
+        let looks = Looks::open(&paths::kept(), [&woke_ui::look::KEYS[..], &PAGE_LOOKS].concat());
+        let host = Arc::new(Host { setup, features, chats, log: Arc::default(), mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), copied: Mutex::default(), looks: Mutex::new(looks), setup_up: AtomicBool::new(false), offline, heard: woke_pages::Heard::new(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
     }
@@ -306,27 +324,25 @@ impl Host {
         if changed { self.tell_copies() }
         changed
     }
-    /// The setup window and the tabs hold copies of their own.
-    fn tell_copies(&self) {
-        self.tell_setup();
-        self.mouths.tabs.changed(&self.setup);
-    }
+    /// The tabs hold copies of their own.
+    fn tell_copies(&self) { self.mouths.tabs.changed(&self.setup) }
     /// The settings as they are now, with what the native windows changed and haven't saved.
     pub fn take_settings(&self, mine: &Value) -> Value { lock(&self.copied).take(&self.setup, mine) }
-    /// The setup window hears of the settings as they are now, unless it has them.
-    pub(crate) fn tell_setup(&self) {
-        // Held while it's said, so that it hears of two changes in their order.
-        let mut held = lock(&self.setup_has);
-        let Some(has) = held.as_mut() else { return };
-        if let Some(now) = has.news(&self.setup.settings()) { self.say_setup(&now) }
+    pub fn with_looks<R>(&self, f: impl FnOnce(&Looks) -> R) -> R { f(&lock(&self.looks)) }
+    /// Settings › Look, changed here: by name, null for one put back. On any thread.
+    pub fn change_looks(&self, patch: &Value) {
+        let mut looks = lock(&self.looks);
+        if !looks.change(patch) { return }
+        // Held while it's said, so that the page hears of two changes in their order.
+        let all = looks.to_page(patch);
+        if let Some(m) = &*lock(&self.mouths.tools) { m.say(woke_pages::tell::look(&all)) }
+        self.looks_told(&looks);
     }
-    fn say_setup(&self, contents: &str) { if let Some(m) = &*lock(&self.mouths.setup) { m.say(woke_pages::tell::changed(contents)) } }
-    /// The setup window saved.
-    fn setup_saved(&self, value: Value, text: &str, quiet: bool) {
-        let mut held = lock(&self.setup_has);
-        if let Some(back) = held.get_or_insert_with(|| Held::new(self.setup.settings())).saved(&self.setup, value, text, quiet) { self.say_setup(&back) }
-        drop(held);
-        if !quiet { self.mouths.tabs.changed(&self.setup) }
+    /// And as the page has them.
+    pub fn page_looks(&self, all: &Value, heard: u64) { let mut looks = lock(&self.looks); if looks.page_said(all, heard) { self.looks_told(&looks) } }
+    fn looks_told(&self, looks: &Looks) {
+        self.features.told("looks", &looks.all());
+        self.tell(Word::Look);
     }
     pub(crate) fn tabs(&self) -> &Tabs { &self.mouths.tabs }
     pub(crate) fn tell(&self, word: Word) { let _ = self.tell.unbounded_send(word); }
@@ -338,13 +354,13 @@ impl Host {
     }
     /// No tab is left. What only they needed goes too: no game made it, and no other page is open.
     pub(crate) fn tabs_gone(&self) {
-        if lock(&self.mouths.tools).is_some() || lock(&self.mouths.setup).is_some() { return }
+        if lock(&self.mouths.tools).is_some() { return }
         let mut now = lock(&self.playing);
         if now.sight.is_some() { return }
         let gone = (now.desk.take(), now.client.take());
         drop(now);
         // It waits for threads of its own.
-        std::thread::spawn(move || drop(gone));
+        woke_base::spawn("last game ends", move || drop(gone));
     }
     /// The stash reader is on. personal.flag keeps it on, whatever the switch says.
     pub fn reader(&self) -> bool { self.setup.prefs().stash_reader || paths::kept().join("personal.flag").is_file() }
@@ -363,7 +379,7 @@ impl Host {
         let setup = self.setup.clone();
         let game = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
         // The game's own keys, from its settings file.
-        std::thread::spawn(move || {
+        woke_base::spawn("game settings", move || {
             setup.playing(game);
             setup.read_game_config();
             setup.game_started();
@@ -379,7 +395,7 @@ impl Host {
         self.take_up(game == Game::Poe2, client);
         let setup = self.setup.clone();
         let game = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
-        std::thread::spawn(move || { setup.playing(game); setup.read_game_config() });
+        woke_base::spawn("game settings", move || { setup.playing(game); setup.read_game_config() });
     }
     /// The same game again, and its page is there: both go on with the calls they have.
     fn take_up(&self, poe2: bool, client: Option<Client>) -> Option<Arc<Desk>> {
@@ -388,15 +404,19 @@ impl Host {
         if now.sight.is_some() && now.poe2 == poe2 && now.client.is_some() == client.is_some() && now.desk.is_some() { return now.desk.clone() }
         let web = client.as_ref().and_then(|_| woke_net::saved::plain().ok());
         let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
+        let features = self.features.clone();
         let sight = Sight::new(Arc::new(move |name: &str, payload: Value| {
-            if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
+            if let Some(topic) = payload["topic"].as_str().filter(|t| DRAWN.contains(t)) {
+                features.told(topic, &payload["data"]);
+                let _ = tell.unbounded_send(Word::Scan(payload.clone()));
+            }
             // A right-click on a rune is answered where the rune is drawn.
             if payload["topic"] != "runeshape-scan" || payload["data"]["type"] != "right-click" { mouths.say(&woke_pages::event(name, payload)) }
         }), web, self.marks.clone());
         let was = std::mem::replace(&mut *now, Playing { poe2, client, desk: None, sight: Some(sight) });
         // A tab connects anew, to this game's calls.
         let mouths = self.mouths.clone();
-        std::thread::spawn(move || {
+        woke_base::spawn("last game ends", move || {
             mouths.tabs.renew();
             // It waits for threads of its own.
             drop(was);
@@ -421,7 +441,8 @@ impl Host {
     pub fn follow_log(&self) {
         if self.wants_log() {
             self.log.features.store(true, Relaxed);
-            self.desk().background.follow_log(self.setup.settings()["clientLog"].as_str());
+            let (all, poe2) = (self.setup.settings(), lock(&self.playing).poe2);
+            self.desk().background.follow_log(if poe2 { &all["woke"]["poe2"]["clientLog"] } else { &all["clientLog"] }.as_str());
         } else if self.log.features.swap(false, Relaxed) && !self.log.page.load(Relaxed) {
             let desk = lock(&self.playing).desk.clone();
             if let Some(d) = desk { d.background.stop_log() }
@@ -451,6 +472,7 @@ impl Host {
             if op == "doc-put" && said.is_ok() { self.tell_pages("MAIN->CLIENT::woke-event", changed(&args["collection"], &args["key"])) }
             return said.map(|v| v.to_string())
         }
+        if let Some(said) = self.own_answer(op, args) { return said.map(|v| v.to_string()) }
         let poe2 = game.map(|g| g == woke_settings::Game::Poe2);
         let desk = {
             let mut now = lock(&self.playing);
@@ -461,6 +483,27 @@ impl Host {
             return woke_background::files_of(&paths::kept(), game, op, args).unwrap_or_else(|| Err(format!("{op}: the other game is played now")));
         };
         desk.pages.answer(op, args)
+    }
+    /// What only Settings and setup ask, that is the app's own.
+    fn own_answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
+        let done = Ok(Value::Bool(true));
+        Some(match op {
+            "looks" => Ok(self.with_looks(Looks::all)),
+            "looks-set" => { self.change_looks(args); Ok(self.with_looks(Looks::all)) }
+            "leagues-of" => self.leagues_of(args["game"] == "poe2"),
+            "updater" => Ok(updates::state()),
+            "app-log" => Ok(crate::faults::log().last(2000).into()),
+            "licences" => std::fs::read_to_string(paths::page().join("THIRD_PARTY_NOTICES.txt")).map(Value::from).map_err(|e| e.to_string()),
+            "update-install" => if updates::install_now() { done } else { Err("No update is waiting any more".into()) },
+            "app-quit" => { self.tell(Word::Quit); done }
+            _ => return None,
+        })
+    }
+    fn leagues_of(&self, poe2: bool) -> Result<Value, String> {
+        let (now, client) = self.played();
+        if self.offline { return Err("offline".into()) }
+        let client = match client.filter(|_| now == poe2) { Some(c) => c, None => crate::overlay::client(poe2)? };
+        futures::executor::block_on(client.leagues()).and_then(|l| serde_json::to_value(l).map_err(|e| e.to_string()))
     }
     pub fn tell_pages(&self, name: &str, payload: Value) { self.mouths.say(&woke_pages::event(name, payload)) }
 
@@ -529,60 +572,13 @@ impl Host {
     pub fn filter_takes(&self, all: Value) { self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "loot-filter-takes", "data": all }))) }
     pub fn speaks(&self, mouth: Mouth) { *lock(&self.mouths.tools) = Some(mouth) }
 
-    /// The setup window: today's page in a window like any program's. True: a new one.
-    pub fn open_setup(self: &Arc<Self>) -> bool {
-        let mut window = lock(&self.window);
-        if let Some(w) = &*window { w.focus(); return false }
-        let kept = self.setup.clone();
-        let mouths = self.mouths.clone();
-        let (poe2, client) = { let now = lock(&self.playing); (now.poe2, now.client.clone()) };
-        // Its league list. The first setup is before any game, so there may be no client yet.
-        let client = client.or_else(|| if self.offline { None } else { crate::overlay::client(poe2).inspect_err(|e| { let _ = self.tell.unbounded_send(Word::Log(format!("setup: {e}"))); }).ok() });
-        let own = Arc::downgrade(self);
-        let saves = {
-            let own = own.clone();
-            move |answer: Option<&Value>| if let Some(host) = own.upgrade() && let Some(has) = lock(&host.setup_has).as_mut() { has.begins(answer) }
-        };
-        let parts: [Arc<dyn Part>; 1] = [Arc::new(Watched { part: Present(own.clone()), op: "config-fresh", look: saves })];
-        let contents = move || {
-            let Some(host) = own.upgrade() else { return kept.settings().to_string() };
-            let mut held = lock(&host.setup_has);
-            let now = kept.settings();
-            *held = Some(Held::new(now.clone()));
-            now.to_string()
-        };
-        let pages = self.pages(poe2, client, contents, &parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
-        let options = Options {
-            title: "Woke PoE Trade · Setup".into(), url: format!("{}/index.html#setup", woke_pages::SITE), place: Place::Window { w: SETUP.0, h: SETUP.1 },
-            data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(self.own(&pages, None)),
-        };
-        let this = Arc::downgrade(self);
-        let made = Browser::open(options, move |e| {
-            let Some(this) = this.upgrade() else { return };
-            match e {
-                Event::Said(words) => match pages.hear(&words) {
-                    Said::Save { text, temporary: true, quiet, .. } => this.setup.replace(&text, true, quiet),
-                    Said::Save { value, text, quiet, .. } => this.setup_saved(value, &text, quiet),
-                    Said::Restart => { let _ = this.tell.unbounded_send(Word::Restart); }
-                    Said::Quit => { let _ = this.tell.unbounded_send(Word::Quit); }
-                    Said::Look(all) => { let _ = this.tell.unbounded_send(Word::Look(all)); }
-                    _ => {}
-                },
-                Event::Link(url) => { let _ = woke_pages::desk::Desk::open_link(&woke_pages::desk::Windows, &url); }
-                Event::Failed(why) => { let _ = this.tell.unbounded_send(Word::Log(format!("setup: {why}"))); }
-                Event::Closed { .. } => {
-                    (*lock(&this.mouths.setup), *lock(&this.window)) = (None, None);
-                    *lock(&this.setup_has) = None;
-                    this.setup.setup_closed(false);
-                }
-                _ => {}
-            }
-        });
-        match made {
-            Ok(w) => { *lock(&self.mouths.setup) = Some(w.mouth()); *window = Some(w); true }
-            Err(e) => { let _ = self.tell.unbounded_send(Word::Log(format!("setup: {e}"))); false }
-        }
+    /// The setup window, drawn on the window's thread (overlay/setup.rs). True: a new one.
+    pub fn open_setup(&self) -> bool {
+        self.tell(Word::SetupWindow);
+        !self.setup_up.swap(true, Relaxed)
     }
+    /// It's gone, by whatever way.
+    pub fn setup_shut(&self) { if self.setup_up.swap(false, Relaxed) { self.setup.setup_closed(false); self.tell(Word::Log("setup shut".into())) } }
 
     /// A page's files and calls, answered away from its window's thread.
     fn own(&self, pages: &Arc<Pages>, key: Option<&str>) -> Own {
@@ -592,8 +588,10 @@ impl Host {
             page::Answer { status: got.status, headers: got.headers, body: got.body }
         };
         // The looks brought over from today's app go in before the page reads them.
-        let looks = self.setup.page_script().unwrap_or_default();
-        Own { desk: Arc::new(desk), script: format!("{looks}\n{}", pages.script(key, &[&NATIVE, woke_settings::opens::drawn()].concat(), woke_settings::opens::alone(), &woke_ui::look::KEYS)) }
+        let brought = self.setup.page_script().unwrap_or_default();
+        let ours = lock(&self.looks).script();
+        let names = [&woke_ui::look::KEYS[..], &PAGE_LOOKS].concat();
+        Own { desk: Arc::new(desk), script: format!("{brought}\n{ours}\n{}", pages.script(key, &[&NATIVE, woke_settings::opens::drawn()].concat(), woke_settings::opens::alone(), &names)) }
     }
 
     /// Before the app ends: what the features and the pages hold is written. 3 s at most.

@@ -1774,6 +1774,12 @@ pub(crate) fn is_window_presentable(hwnd: HWND) -> bool {
     unsafe { IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() && !is_cloaked(hwnd) }
 }
 
+/// Shown as far as the app goes, but minimized or cloaked: Windows may bring it back to the screen
+/// without telling. One that is hidden comes back with a message, see `FrameWish::shown`.
+pub(crate) fn is_window_kept_away(hwnd: HWND) -> bool {
+    unsafe { IsWindowVisible(hwnd).as_bool() && (IsIconic(hwnd).as_bool() || is_cloaked(hwnd)) }
+}
+
 fn is_cloaked(hwnd: HWND) -> bool {
     let mut cloaked = 0u32;
     unsafe {

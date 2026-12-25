@@ -10,8 +10,9 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 use woke_pages::log::Goes;
 use woke_pages::{Pages, Part, Said};
+use woke_settings::merge::merge;
 use woke_setup::Keys;
-use woke_tab::settings::{Theirs, may_ask_from_afar, names_new_paths};
+use woke_tab::settings::{Saved, Theirs, may_ask_from_afar, names_new_paths};
 use woke_tab::{Answer, App, Ask, Line, Listen, Options, Say, Server};
 
 /// How long it stays with no tab: a reload, or the PC waking up, isn't the end.
@@ -50,9 +51,9 @@ impl Tabs {
         self.tell(&mut theirs, &setup.settings());
     }
     fn tell(&self, theirs: &mut Theirs, now: &Value) {
-        if let Some(text) = theirs.changed(now, Instant::now()) { self.say(&woke_pages::tell::changed(&text)) }
+        for id in theirs.all() { if let Some(text) = theirs.news(id, now) { self.say_to(id, &woke_pages::tell::changed(&text)) } }
     }
-    fn say_to(&self, words: &str, which: impl Fn(u64) -> bool) { for l in lock(&self.lines).iter().filter(|l| which(l.id)) { (l.say)(words.into()) } }
+    fn say_to(&self, id: u64, words: &str) { for l in lock(&self.lines).iter().filter(|l| l.id == id) { (l.say)(words.into()) } }
     pub fn overlay_used(&self) { self.front.store(0, Relaxed) }
     /// For the tab that was used last. False: the overlay was, or none is there.
     pub fn takes(&self, words: impl FnOnce() -> String) -> bool {
@@ -70,7 +71,6 @@ impl Tabs {
         lines.retain(|l| l.id != id);
         drop(lines);
         if self.front.compare_exchange(id, 0, Relaxed, Relaxed).is_err() { *lock(&self.behind) = Some(Instant::now()) }
-        // What they had is kept: one that comes back by itself (a change of games) still holds that.
         lock(&self.theirs).went(id);
     }
 }
@@ -104,7 +104,7 @@ impl App for Page {
             let mut theirs = lock(&host.tabs().theirs);
             // The other tabs may not have heard of the last change yet.
             host.tabs().tell(&mut theirs, &now);
-            theirs.load((*now).clone());
+            theirs.load(now.clone());
             drop(theirs);
             let notice = host.setup.notice().or(host.tabs().moved.load(Relaxed).then_some("port-busy"));
             let body = json!({ "version": updates::version(), "updater": updates::state(), "contents": now.to_string(), "configNotice": notice });
@@ -142,11 +142,13 @@ impl Line for Tab {
         match said {
             Said::Ready if std::mem::take(&mut self.behind) => {}
             Said::Ready => host.tabs().front.store(self.id, Relaxed),
-            Said::Save { value, text, temporary, quiet, .. } => {
+            Said::Save { value, text, temporary, quiet, had, from, .. } => {
                 let now = host.setup.settings();
-                if self.afar && names_new_paths(&value, &now) {
+                // What would be saved: a path that changed here meanwhile is still in its copy, and no change of its own.
+                let asks = had.as_ref().filter(|had| **had != *now).map(|had| merge(from.as_ref().unwrap_or(had), &value, &now));
+                if self.afar && names_new_paths(asks.as_ref().unwrap_or(&value), &now) {
                     host.tell(Word::Log("tab: another device may not change a file or program in the settings".into()));
-                    return host.tabs().say(&woke_pages::tell::changed(&now.to_string()))
+                    return self.bring_up(&host, &mut lock(&host.tabs().theirs))
                 }
                 let mut theirs = lock(&host.tabs().theirs);
                 let keys = if self.afar { Keys::Stay("another device may not turn it on") } else if !theirs.is_current(self.id) { Keys::Stay("this tab is from before the app started again") } else { Keys::AsSaid };
@@ -156,21 +158,19 @@ impl Line for Tab {
                     if let Some(saved) = host.setup.save_from(&text, true, quiet, keys) && quiet { host.tabs().say(&woke_pages::tell::changed(&saved.to_string())) }
                     return
                 }
-                // From before the app started again: what it changed can't be told from what is old.
-                let Some(had) = theirs.base(Instant::now()) else {
+                let Some(had) = had.map(Arc::new).or_else(|| theirs.last(self.id)) else {
                     self.bring_up(&host, &mut theirs);
-                    return host.tell(Word::Log("tab: it held settings from before the app started again. It has the ones of now, its change wasn't saved.".into()))
+                    return host.tell(Word::Log("tab: it didn't say what its settings were made from. It has the ones of now, its change wasn't saved.".into()))
                 };
                 let (value, text, altered) = match host.setup.allowed(&value, keys) { Some(v) => { let t = v.to_string(); (v, t, true) } None => (value, text, false) };
-                host.setup.save_since(&had, &value);
-                // Its own words come back to it: until then it waits. Of a quiet save only the others are told, unless it isn't what it sent.
-                let own = self.id;
-                host.tabs().say_to(&woke_pages::tell::changed(&text), |id| !quiet || altered || id != own);
-                theirs.have(value);
-                // And what the app changed meanwhile.
-                host.tabs().tell(&mut theirs, &host.setup.settings());
+                // Nothing crossed it: as it is. `from` differs from `had` only until its first save.
+                let since = from.filter(|_| *had != *host.setup.settings()).map_or_else(|| had.clone(), Arc::new);
+                host.setup.save_since(&since, &value);
+                // Then every tab hears what it lacks of them, this one first.
+                let now = host.setup.settings();
+                if let Some(back) = theirs.saved(self.id, Saved { value, text: &text, had: &had, quiet, altered }, &now) { host.tabs().say_to(self.id, &woke_pages::tell::changed(&back)) }
+                host.tabs().tell(&mut theirs, &now);
                 drop(theirs);
-                host.tell_setup();
             }
             said @ (Said::StashSearch(_) | Said::Chat { .. } | Said::Quit | Said::Restart) => host.tell(Word::Page(said)),
             _ => {}
@@ -186,9 +186,8 @@ impl Tab {
     fn bring_up(&self, host: &Host, theirs: &mut Theirs) {
         let now = host.setup.settings();
         host.tabs().tell(theirs, &now);
-        theirs.catch_up(self.id, (*now).clone());
-        let own = self.id;
-        host.tabs().say_to(&woke_pages::tell::changed(&now.to_string()), |id| id == own);
+        theirs.catch_up(self.id, now.clone());
+        host.tabs().say_to(self.id, &woke_pages::tell::changed(&now.to_string()));
     }
 }
 impl Drop for Tab { fn drop(&mut self) { if let Some(h) = self.host.upgrade() { h.tabs().gone(self.id) } } }

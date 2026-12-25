@@ -56,7 +56,8 @@ impl Feature for Trades {
   save of the last game goes through `cx.ask_later_in(was.game, ..)`. An answer
   may come when another game or league is played: `then` checks that.
 - **Prices**: `cx.prices()` is poe.ninja's book for the league played now, the
-  one the price check has: `worth("Divine Orb")` in chaos, `find`, `by_name`,
+  one the price check has: `worth("Divine Orb")` in chaos, `woke_net::prices::worth::Worth` for a
+  price with the trade site's tag (every orb of both games, never a table of your own), `find`, `by_name`,
   `rates`. `prices(cx)` says there are new ones. Ask poe.ninja for nothing the
   book has.
 - **A line's own time** is `line.written`, the same when it's read back after a
@@ -74,6 +75,14 @@ impl Feature for Trades {
   changes. The change is made on the settings of that moment, under one lock, and
   every window hears of it. Set only the keys you mean. Never keep a copy and
   put it back.
+- **A tool that is there twice.** Until December a player could add any tool several
+  times, and settings from then still have them. When what yours shows is kept in its
+  entry (a list, a watchlist, filters), set `const OWN_COPY: bool = true` and make its
+  window with `h.of(at.id)` (see `app/src/features.rs`). Each entry then has a feature
+  of its own: `cx.tool`, `cx.change_tool`, `cx.open` and the hotkeys are its own entry's,
+  with nothing more to do. In `cx.change` take `cx.tool_in(settings, KIND)`, never a search
+  by `wmType`. Leave it off for one that writes files or counts what happens in the game:
+  two would write it twice. Its icon in the dock is the first's.
 - **Caches and prices** are kept by `Played::key()` (game and league), so one
   league's never show in another.
 - **Chat**: `cx.chat(text)` gives a number, `sent(number, how, cx)` says what
@@ -122,7 +131,10 @@ impl Body for TradesWindow {
   `poe2`; and nothing old is rewritten. Read the old form too, in `settings()`, which is
   called each time as well, and write the new one with the player's next change. Never
   fill or convert from a window's `new`: it runs once, and other settings may follow.
-- **`cx.emit(Say::..)`** closes it, makes it small, gives the game the keyboard,
+- **`closed`** says it was shut and not only out of sight: let go there of what only an open window
+  needs, a site above all. Never go by `wmWants` in the settings: that is the overlay's, and says
+  "hide" for one that is alone even while it's open.
+- **`cx.emit(Say::..)`** closes it (`Away`: for a page in the browser or another tool, so the overlay stays), makes it small, gives the game the keyboard,
   or puts a note at its foot; with an Undo that Ctrl + Z does too.
 - The frame is not yours: title, crest, buttons, double-click, right-click menu
   (a row with a menu of its own stops the event), moving, eight edges, the
@@ -149,7 +161,8 @@ impl Body for TradesWindow {
 - **`const ALONE: bool = true`** is for a card that is looked at and gone (the map check): while it's open
   no other tool is drawn, nor covers anything, neither the loot filter nor a pinned check nor a page's
   window, and opening any other tool shuts it. The others aren't shut; `shown` tells them.
-  It has no minimize button.
+  It has no minimize button. The settings never open it by themselves (a start, a change of game): only
+  `cx.open` and its key do.
 - **`const PIN: bool = true`** puts the pin in the title bar (Craft): pinned it stays on the screen while
   you play, clicks going through it to the game, and `shown` stays on; not pinned it shuts when the
   overlay goes. The window writes `pinned` and the `hide-on-blur` flag into your entry; you draw nothing.
@@ -160,7 +173,7 @@ impl Body for TradesWindow {
   there: `Head::keys` are the lines in it.
 
 Controls are in `crates/ui/src/parts`: `popup` (menus), `choose` (dropdown,
-segmented buttons, a box that suggests names, a number box), `search`, `slider`,
+segmented buttons, a box that suggests names, a number box: `number_box` hands over when it's left or on Enter, `number_or_none` with every letter), `search`, `slider`,
 `number` (typed in place), `tick`, `spark` (a bare line, or `marked`: by time, with
 moments and levels), `strip` (a stretch of time as blocks with marks), `tiles` (named
 numbers: a grid of boxes, or a row of `cells`), `bars` (share, progress, pace, whisker), `chart`
@@ -170,7 +183,9 @@ it, a hover you write; `woke_panel::chart::patches` gives it the game's patches)
 item), `price` (numbers with their coins), `zoomable` (a picture that fits or shows at its
 real size), `draw` (the strokes under all lines), `fit` (draws once it knows its width), `help` (the "?"), `in_sight` (rows
 made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
-switch, key caps), `price` (`price_text("6.9 div", 13., poe2)`, with the coins). `parts::look` has the colours. A new one is a file beside them. A picture of the
+switch, key caps), `carved` (`group(words, set)`, the bar over a group of rows, and `slot(size, lit, set)`,
+the bag slot an icon sits in; what else is on them is a child), `price` (`price_text("6.9 div", 13., poe2)`, with the coins; a right-click on it adds "Prices in" to the menu
+that opens, or opens it alone: nothing for you to do). `parts::look` has the colours. A new one is a file beside them. A picture of the
 number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`; of the chart,
 blocks and picture, with the mouse on them: `--example controls -- out/assets <folder>`.
 
@@ -211,6 +226,12 @@ again. You never give it a place. pathofexile.com is shown with the player's log
   the bar and the pane. The list keeps its width, the player's size for the page is kept
   apart (`wokeSizes.browser`, as today), and the window is moved when there's no room.
   `bar_as` is a bar with a title of your own.
+- Pages with no list or card beside them, in a window that also has a small card (Item info):
+  `Body::page` says how wide and high while they show, in shares of the game's window, and the
+  player's size for them is kept apart (`wokeSizes.item-lookup`, as today).
+- A key of your tool with the keyboard on the page: `site.keys(vec!["Alt + W".into()], cx)`,
+  and `SiteEvent::Key` says it was pressed. Escape is the app's by itself. `Tab::keys` shows a
+  tab's key on it.
 - `run` and `read` run scripts, seen or not. On pathofexile.com only those in
   `woke_pages::signed::SCRIPTS` run: a new one is added there, and reviewed.
 - The page is a real browser over what we draw. Menus, tooltips, the window's notes and
@@ -245,6 +266,9 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 - An item's name in a card gets its tooltip and menu as in a window:
   `names(d, named, ink.popups(), more)`. The menu works while the game has the keyboard, and
   goes with its card. What a line did is said by the icon.
+- A number typed on the card: `ink.box_of(name)` is the box when it's open, else draw the number with
+  `ink.types(name, now)` as its click. What was typed comes once, as `act(name, text)`; the card stays meanwhile.
+- `overlay(on)` hears the overlay open and shut. `PlayEvent::Overlay` opens it with nothing new.
 - `w.note(id, text, undo)` says something by the icon, with Undo when `undo` names what
   `act` gets for it.
 
@@ -288,6 +312,8 @@ A table in a window, whole: `crates/window/examples/table.rs`. In short:
 
 - Keep one `Table` and one `Sort` in your window. Filter and sort when the rows,
   the words or the sort change, never in `render`; then `table.top()`.
+- `Rows::key(|i| ..)` says what a row is, so the picked one stays picked when prices change the order;
+  `table.picked_key()` has it for a key press.
 - `Body::key` gives its key to `table.key(..)`; `Body::search_box` names the
   filter box. Then `/`, the arrows, Enter, Down out of the box and Escape in it
   work as in every table.

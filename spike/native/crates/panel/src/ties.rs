@@ -29,6 +29,9 @@ pub trait MenuTies {
     fn trade(&self, url: &str, cx: &mut App);
     /// The wiki's page in Item info. `plate`: the item's text down to its name.
     fn wiki(&self, plate: &str, cx: &mut App);
+    /// One of its pages there, asked for by name and not with the mouse on the item (Ctrl + Space): it stays on the
+    /// side it was on last. `site`: "wiki", "poedb" or "coe", the played game's own.
+    fn lookup(&self, site: &'static str, plate: &str, cx: &mut App);
     /// Whether Market watches it. `kind`: poe.ninja's word for it, `variant`: its version, "" for none. None: Market is off.
     fn watched(&self, kind: &str, name: &str, variant: &str) -> Option<bool>;
     /// Whether a tooltip still says what a right-click opens; counts as shown.

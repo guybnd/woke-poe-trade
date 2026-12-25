@@ -20,7 +20,7 @@ pub fn pick(ask: &Ask, owner: Option<isize>) -> Option<PathBuf> {
     let mut ask = ask.clone();
     // Where it opens; for `Save` only a name.
     ask.start = ask.start.filter(|s| (ask.what == What::Save && !s.contains(['\\', '/', ':'])) || woke_made_up::may(std::path::Path::new(s)));
-    std::thread::spawn(move || unsafe {
+    woke_base::spawn("file window", move || unsafe {
         let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
         let out = show(&ask, owner).ok();
         if com {

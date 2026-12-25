@@ -7,6 +7,9 @@ import path from 'node:path'
 import { middle, part, start } from '../player.mjs'
 import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
+import { shutOwn } from './campaign.mjs'
+import { INFO, WIKI, pageOf } from './item-info.mjs'
+import { must } from './market-windows.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
 import { leaveReads } from './net-worth.mjs'
 import { SEARCHES, mustWindow, says, shutWindow, windowOf, wordsIn } from './trades-read.mjs'
@@ -1077,9 +1080,9 @@ const tools = {
       await c.window(c.of('ring'))
       if (!finds.check('the button is there', p.place(O, 'craft'), c.names(/./).join(' '))) return
       await p.tap(O, 'craft')
-      if (!finds.check('Craft opens', await p.wait(() => p.shows(CRAFT), 10000))) return
-      finds.check('with the item in it', await p.wait(async () => base.test(await p.js(inTool(CRAFT))), 8000, 200), (await p.js(inTool(CRAFT)))?.slice(0, 200))
-      finds.check('the browser window is shown', p.said('opens the browser window, shown') || p.said('the browser window comes back'))
+      if (!finds.check('Craft opens', await p.at(O, CRAFT, 10000))) return
+      const its = () => { const w = p.place(O, CRAFT), card = w && p.inside(O, w, 'card'); return card ? wordsIn(p, card).join(' | ') : '' }
+      finds.check('with the item in it', await p.wait(() => base.test(its()), 8000, 200), its() || c.names(/./).join(' '))
       await p.keep('craft')
     }, { app: true }),
     of('save-search', 90, 'The bookmark saves the search under a name, and Trade searches has it.', null, async (c, finds, ctx, s) => {
@@ -1127,11 +1130,11 @@ const tools = {
       if (!finds.check('a unique is named beside the check', at)) return
       await c.right(at[1])
       await p.tap(O, 'Wiki')
-      const sites = () => p.js(`[...document.querySelectorAll('webview')].map(e => e.getAttribute('src') ?? '')`)
-      const site = await p.wait(async () => (await sites())?.find(u => /poe2?wiki/.test(u)), 10000, 200)
-      finds.check('its wiki page opens in the overlay', site, JSON.stringify(await sites()))
+      const site = await p.wait(() => WIKI.test(pageOf(p) ?? '') && pageOf(p), 10000, 200)
+      finds.check('its wiki page opens in the overlay', site, String(pageOf(p)))
       finds.check("of that unique", site && decodeURIComponent(site).replace(/[_+]/g, ' ').includes(UNIQUES[ctx.game - 1][0]), site)
       await p.keep('wiki')
+      await shutOwn(p, INFO)
     }, { app: true }),
     of('ctrl-w', 90, "Ctrl + W shuts the price check and the filter's window, goes back to the game from a tool, and the game gets no key.", null, async (c, finds, ctx) => {
       const { p } = ctx
@@ -1152,14 +1155,14 @@ const tools = {
         await none("the filter's window")
       }
       await mustWindow(p, SEARCHES, 'trade searches')
-      await p.must(CRAFT, 'craft')
+      await must(p, CRAFT, 'craft')
       await p.got()
       await p.key('Ctrl+W')
       finds.check('from a tool it goes back to the game', await p.wait(() => p.front(), 3000))
-      finds.check('with no tool left over it', await p.wait(async () => !(await p.tools())?.length && !windowOf(p, SEARCHES), 3000), [...await p.tools() ?? [], ...(windowOf(p, SEARCHES) ? ['Trade searches'] : [])].join(', '))
+      finds.check('with no tool left over it', await p.wait(async () => !p.place(O, CRAFT) && !(await p.tools())?.length && !windowOf(p, SEARCHES), 3000), [...await p.tools() ?? [], ...[SEARCHES, CRAFT].filter(t => p.place(O, t))].join(', '))
       await none('a tool')
       await p.overlay(true)
-      finds.check('and both are there again with the overlay', await p.wait(async () => await p.shows(CRAFT) && windowOf(p, SEARCHES), 3000), [...await p.tools() ?? [], windowOf(p, SEARCHES) ? 'Trade searches' : 'no Trade searches'].join(', '))
+      finds.check('with the overlay Trade searches is there again, and Craft, not pinned, stays shut', await p.wait(() => windowOf(p, SEARCHES), 3000) && !p.place(O, CRAFT), [...await p.tools() ?? [], ...[SEARCHES, CRAFT].filter(t => p.place(O, t))].join(', '))
       await shutWindow(p, SEARCHES)
       await p.overlay(false)
     }, { app: true }),

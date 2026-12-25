@@ -7,7 +7,8 @@ use serde_json::Value;
 use woke_net::prices::book::PriceBook;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -31,18 +32,43 @@ pub(crate) enum Msg<F: Feature> {
 /// Rings when there is something new to draw. Rings for many changes at once count as one.
 pub type Watch = wake::Receiver<()>;
 
-pub(crate) struct Shared<F: Feature> { state: Mutex<Option<Arc<F::State>>>, /** With which of its runs this is. */ to: Mutex<(u64, Option<Sender<Msg<F>>>)>, watches: Mutex<Vec<wake::Sender<()>>> }
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
+pub(crate) struct Shared<F: Feature> {
+    state: Mutex<Option<Arc<F::State>>>,
+    /// With which of its runs this is.
+    to: Mutex<(u64, Option<Sender<Msg<F>>>)>,
+    /// One list for the first and its copies: what rings one rings all.
+    watches: Arc<Mutex<Vec<wake::Sender<()>>>>,
+    /// Of a tool that is there twice: those after the first, by their number in the settings.
+    copies: Mutex<Vec<(i64, Handle<F>)>>,
+    /// Of a copy: the first's handle, and whether that has its entry now, because the one before it was removed.
+    first: Option<(Handle<F>, AtomicBool)>,
+}
+use woke_base::lock;
 
 /// For a window, a card or a menu: good as long as the app runs, whether the
 /// feature is on or not. Nothing here waits.
 pub struct Handle<F: Feature>(pub(crate) Arc<Shared<F>>);
 impl<F: Feature> Clone for Handle<F> { fn clone(&self) -> Self { Handle(self.0.clone()) } }
 impl<F: Feature> Handle<F> {
-    pub(crate) fn new() -> Self { Handle(Arc::new(Shared { state: Mutex::default(), to: Mutex::new((0, None)), watches: Mutex::default() })) }
+    pub(crate) fn new() -> Self { Self::made(Arc::default(), None) }
+    fn made(watches: Arc<Mutex<Vec<wake::Sender<()>>>>, first: Option<(Handle<F>, AtomicBool)>) -> Self { Handle(Arc::new(Shared { state: Mutex::default(), to: Mutex::new((0, None)), watches, copies: Mutex::default(), first })) }
+    /// The one for the window with this number (`at.id`): its own with `OWN_COPY` and a tool that is
+    /// there twice, else this. Ask as the window is made.
+    pub fn of(&self, id: i64) -> Handle<F> { lock(&self.0.copies).iter().find(|c| c.0 == id).map_or(self, |c| &c.1).clone() }
+    pub(crate) fn copy(&self, id: i64) -> Handle<F> {
+        let mut all = lock(&self.0.copies);
+        if let Some(c) = all.iter().find(|c| c.0 == id) { return c.1.clone() }
+        let new = Self::made(self.0.watches.clone(), Some((self.clone(), AtomicBool::new(false))));
+        all.push((id, new.clone()));
+        new
+    }
+    /// Its entry is the tool's first now, or no longer.
+    pub(crate) fn is_first(&self, now: bool) { if let Some((_, is)) = &self.0.first && is.swap(now, SeqCst) != now { self.ring() } }
+    /// Who speaks for it.
+    fn now(&self) -> &Handle<F> { self.0.first.as_ref().filter(|f| f.1.load(SeqCst)).map_or(self, |f| &f.0) }
     /// None: its tool is off, or it hasn't started yet.
-    pub fn state(&self) -> Option<Arc<F::State>> { lock(&self.0.state).clone() }
-    pub fn act(&self, what: F::Do) { self.send(Msg::Do(what)) }
+    pub fn state(&self) -> Option<Arc<F::State>> { lock(&self.now().0.state).clone() }
+    pub fn act(&self, what: F::Do) { self.now().send(Msg::Do(what)) }
     pub fn watch(&self) -> Watch {
         let (ring, heard) = wake::channel(0);
         lock(&self.0.watches).push(ring);
@@ -51,6 +77,9 @@ impl<F: Feature> Handle<F> {
     pub(crate) fn send(&self, m: Msg<F>) { if let Some(to) = &lock(&self.0.to).1 { let _ = to.send(m); } }
     fn show(&self, state: Option<F::State>) {
         *lock(&self.0.state) = state.map(Arc::new);
+        self.ring();
+    }
+    fn ring(&self) {
         // Full: it was rung before, and nobody has looked yet.
         lock(&self.0.watches).retain_mut(|w| !w.try_send(()).is_err_and(|e| e.is_disconnected()));
     }
@@ -59,24 +88,25 @@ impl<F: Feature> Handle<F> {
 /// So often in a minute it's made anew, then it stays off.
 const FAULTS: usize = 3;
 
-pub(crate) fn start<F: Feature>(handle: &Handle<F>, make: Arc<dyn Fn() -> F + Send + Sync>, app: Arc<dyn App>, played: Played, after: Option<JoinHandle<()>>) -> JoinHandle<()> {
+/// `entry`: of a copy, its number in the settings.
+pub(crate) fn start<F: Feature>(handle: &Handle<F>, entry: Option<i64>, make: Arc<dyn Fn() -> F + Send + Sync>, app: Arc<dyn App>, played: Played, after: Option<JoinHandle<()>>) -> JoinHandle<()> {
     let (to, asked) = channel();
     let n = { let mut now = lock(&handle.0.to); *now = (now.0 + 1, Some(to.clone())); now.0 };
     let handle = handle.clone();
     std::thread::Builder::new().name(F::KINDS[0].into()).spawn(move || {
         // It reads the files the other one may still be writing.
         if let Some(t) = after { let _ = t.join(); }
-        run(&handle, &*make, app, played, to, &asked);
+        run(&handle, entry, &*make, app, played, to, &asked);
         // Another may have been started since, and waits.
         let mut now = lock(&handle.0.to);
         if now.0 == n { now.1 = None; drop(now); handle.show(None) }
     }).expect("a thread")
 }
 
-fn run<F: Feature>(handle: &Handle<F>, make: &dyn Fn() -> F, app: Arc<dyn App>, played: Played, to: Sender<Msg<F>>, asked: &Receiver<Msg<F>>) {
+fn run<F: Feature>(handle: &Handle<F>, entry: Option<i64>, make: &dyn Fn() -> F, app: Arc<dyn App>, played: Played, to: Sender<Msg<F>>, asked: &Receiver<Msg<F>>) {
     let name = F::KINDS[0];
     let mut faults: Vec<Instant> = vec![];
-    let mut cx = Cx::new(app.clone(), played, to);
+    let mut cx = Cx::new(app.clone(), played, entry, to);
     let mut logs = Logs::default();
     'anew: loop {
         let guarded = |f: &mut dyn FnMut()| catch_unwind(AssertUnwindSafe(f)).is_ok();

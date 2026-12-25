@@ -3,7 +3,7 @@
 //! that brings it up to date (store.ts's gameFilter, gameDoc and reloadInGame).
 //! It all stays quiet while the filters are in the app's own folder.
 use crate::footer::woke_reload::Reload;
-use crate::model::{Filter, Saved};
+use crate::model::{Filter, FilterEvent, Saved};
 use crate::{sound, store};
 use gpui::{Context, prelude::*};
 use std::sync::Arc;
@@ -40,10 +40,12 @@ fn same_file(a: &str, b: &str) -> bool { stem(a) == stem(b) }
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum GameRun { #[default] Unknown, No, Since(f64) }
 /// A file made while the game ran, which it can't load before its list is
-/// refreshed; `told`: you've seen the steps for that. `shown`: they're up now.
+/// refreshed; `told`: you've seen the steps for that. `shown`: they're up now,
+/// or as the overlay opens again.
 /// `at`: when it was made. Kept on disk: the app may start again meanwhile.
 struct NewFile { file: String, at: f64, told: bool, shown: bool, /** From before this run of the app. */ recalled: bool }
 const NEW_FILES: &str = "new-filters.json";
+const RELOAD_STEPS: &str = "in Options › Game, press Reload next to Item Filter";
 #[derive(Default)]
 pub(crate) struct InGame {
     uses: GameFilter,
@@ -63,6 +65,8 @@ pub(crate) struct InGame {
     run: GameRun,
     /// The save under way is a key's: it reloads at once in town only.
     pub(crate) by_key: bool,
+    /// Nothing over the game can be clicked: the steps for a new file are a note.
+    shut: bool,
 }
 
 impl Filter {
@@ -187,8 +191,28 @@ impl Filter {
 
     fn new_file(&self) -> Option<&NewFile> { let f = self.file(); self.game_side.new.iter().find(|n| same_file(&n.file, &f)) }
     fn new_file_mut(&mut self) -> Option<&mut NewFile> { let f = self.file(); self.game_side.new.iter_mut().find(|n| same_file(&n.file, &f)) }
-    /// The steps for a file the game hasn't listed, over the page: the file's name.
-    pub fn new_file_steps(&self) -> Option<&str> { self.new_file().filter(|n| n.shown).map(|n| n.file.as_str()) }
+    /// The steps for a file the game hasn't listed, over all else: the file's
+    /// name. A switch to another profile shuts them, as today.
+    pub fn new_file_steps(&self) -> Option<&str> { self.game_side.new.iter().find(|n| n.shown).map(|n| n.file.as_str()) }
+    /// Whether the overlay has the mouse and keyboard. One that never says is always open.
+    pub fn overlay_open(&mut self, open: bool) { self.game_side.shut = !open }
+    /// The steps the game needs first: over all else, or a note where nothing can be clicked.
+    fn tell_new_file(&mut self, cx: &mut Context<Self>) {
+        if self.game_side.shut { return self.note_new_file(cx) }
+        let file = self.file();
+        for n in &mut self.game_side.new { n.shown = same_file(&n.file, &file); n.told |= n.shown }
+        cx.notify();
+    }
+    pub(crate) fn note_new_file(&mut self, cx: &mut Context<Self>) {
+        // A key's step says it at the end of its own note.
+        let (last, quiet) = (if self.reload().is_some() { "press Reload now" } else { "pick it in that list" }, self.game_side.by_key);
+        let Some(n) = self.new_file_mut() else { return };
+        n.told = true;
+        if n.shown || quiet { return }
+        cx.emit(FilterEvent::Steps(format!("Saved as a new filter file, which the game can't see yet: {RELOAD_STEPS}, then {last}.").into()));
+    }
+    /// The steps on the end of a note that takes the place of theirs.
+    pub fn new_file_hint(&self) -> Option<String> { (self.is_new_in_game() && self.new_file_steps().is_none()).then(|| format!("To use it, {RELOAD_STEPS}.")) }
     pub fn show_new_file(&mut self, cx: &mut Context<Self>) {
         let file = self.file();
         self.game_side.new.retain(|n| !same_file(&n.file, &file));
@@ -197,10 +221,12 @@ impl Filter {
     }
     /// "Later", and "I've done it".
     pub fn close_new_file(&mut self, done: bool, cx: &mut Context<Self>) {
-        if let Some(n) = self.new_file_mut() { n.shown = false }
+        let own = self.file();
+        let file = self.new_file_steps().map_or_else(|| own.clone(), String::from);
+        for n in &mut self.game_side.new { n.shown = false }
         if done {
-            if self.reload().is_some() { return self.reload_now(cx) }
-            let file = self.file();
+            // Another profile since: only this file is known to the game now.
+            if self.reload().is_some() && same_file(&file, &own) { return self.reload_now(cx) }
             self.forget_listed(|n| same_file(&n.file, &file), cx);
         }
         cx.notify();
@@ -219,9 +245,14 @@ impl Filter {
         }
         // It wrote over the version kept here, or read here from the file.
         self.let_go();
-        if !s.asked { return }
-        match self.new_file_mut() {
-            Some(n) => { (n.told, n.shown) = (true, true); self.game_side.pending = can; self.remind_again() }
+        if !s.asked {
+            // A level you picked made the file.
+            if s.new && self.switch_is_yours() { self.tell_new_file(cx) }
+            return
+        }
+        match self.new_file() {
+            // Saved again by a key, a rebuild or a switch: you know them, and the dock keeps them.
+            Some(_) => { if s.new || self.save_pressed() { self.tell_new_file(cx) } self.game_side.pending = can; self.remind_again() }
             None if waits => { self.game_side.pending = true; self.remind_again() }
             None if can => self.reload_now(cx),
             None => self.forget(),
@@ -230,9 +261,9 @@ impl Filter {
     /// Has the game read the saved file. One it can't know yet shows its steps first.
     pub fn reload_now(&mut self, cx: &mut Context<Self>) {
         let Some(r) = self.reload() else { return };
-        if let Some(n) = self.new_file_mut().filter(|n| !n.told) {
-            (n.told, n.shown) = (true, true);
+        if self.new_file().is_some_and(|n| !n.told) {
             self.game_side.pending = true;
+            self.tell_new_file(cx);
             return cx.notify();
         }
         let file = self.file();

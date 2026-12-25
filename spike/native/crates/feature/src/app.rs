@@ -31,10 +31,21 @@ pub trait App: Send + Sync + 'static {
     fn sound(&self, sound: Sound);
     /// Opens a tool's window. `to`: where in it, as its window understands it.
     fn open(&self, kind: &str, to: Value);
+    /// That tool's window is there the next time the overlay is, or now when it is: nothing comes between
+    /// the player and the game.
+    fn show(&self, _kind: &str) {}
+    /// Does what one of the scans' keys does over the game (crates/over, `Over::key`), by the key's
+    /// target: "woke-essence-once:7".
+    fn marks(&self, _target: &str) {}
+    /// The same for the window with this number, of a tool that is there twice.
+    fn open_copy(&self, kind: &str, _id: i64, to: Value) { self.open(kind, to) }
     /// A web page, in the player's own browser: http and https only.
     fn link(&self, url: &str);
     /// A notification of Windows' own.
     fn alert(&self, title: &str, body: &str);
+    /// Something over the game, with no window open, as crates/over draws it
+    /// (`Over::told`): `{"kind":"deck-hit","hit":{..}}`, null for gone. A new one gets its kind there.
+    fn over(&self, _what: Value) {}
     /// An event for today's pages that are still open.
     fn tell_page(&self, topic: &str, data: Value);
     /// The folder with the newest data of that game: what `GameData::load` and its like take.

@@ -24,18 +24,19 @@ export function limitsOf (rarity: Rarity, kind: string | null): Limits {
   return { prefix: 0, suffix: 0 }
 }
 
-/** How many mods a reroll rolls: a PoE 1 rare jewel takes 3 or 4, not gear's 4 to 6. */
-export function rollsOf (action: CraftAction, kind: string | null): [number, number] {
+/** How many mods a reroll rolls: a PoE 1 rare jewel takes 3 or 4, not gear's 4 to 6, and no item more than its room. */
+export function rollsOf (action: CraftAction, kind: string | null, room: Limits): [number, number] {
   const r = action.rolls ?? [1, 1]
-  return action.game === 'poe1' && kind && JEWEL.test(kind) && r[1] > 4 ? [3, 4] : r
+  const [lo, hi] = action.game === 'poe1' && kind && JEWEL.test(kind) && r[1] > 4 ? [3, 4] : r
+  const most = room.prefix + room.suffix
+  return [Math.min(lo, most), Math.min(hi, most)]
 }
 
-/** The item's room for this rarity, with any extra a rune gives. */
+/** The item's room for this rarity, with what a rune gives and its base gives or takes. */
 export function limitsFor (item: CraftItem, rarity: Rarity = item.rarity): Limits {
   const l = limitsOf(rarity, item.kind)
-  const x = item.extraSlots
-  if (!x) return l
-  return { prefix: l.prefix ? l.prefix + (x.prefix ?? 0) : 0, suffix: l.suffix ? l.suffix + (x.suffix ?? 0) : 0 }
+  const of = (side: Gen) => l[side] ? Math.max(0, l[side] + (item.extraSlots?.[side] ?? 0) + (item.baseRoom?.[side] ?? 0)) : 0
+  return { prefix: of('prefix'), suffix: of('suffix') }
 }
 
 /** How many mods of each side the item has, and how many more it can take. */
@@ -446,7 +447,7 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
       o.mode = chances.size ? 'share' : 'none'
       o.unknown = all.filter(m => !(m.weight > 0)).length
       o.adds = linesOf(all, chances.size ? chances : null)
-      const [lo, hi] = rollsOf(action, item.kind)
+      const [lo, hi] = rollsOf(action, item.kind, limits)
       o.notes.push(`Rolls ${lo === hi ? lo : `${lo} to ${hi}`} modifiers. A chance is the mod's share of its side's weight, for each one rolled there.`)
       const most = omens.find(x => x.most)?.most
       if (most) {

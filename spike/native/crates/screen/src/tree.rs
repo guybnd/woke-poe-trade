@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use woke_base::sync::Anyway;
 
 /// After the last scroll or key, the game redraws for this long.
 const SETTLE: Duration = Duration::from_millis(160);
@@ -45,12 +46,12 @@ impl Tree {
     fn new(game: Arc<dyn Game>, emit: Emit, marks: Arc<Marks>, topic: &'static str, kind: Kind, tone: Tone) -> Tree {
         let told = Arc::new(Told { topic, emit, state: Mutex::default() });
         let late = told.clone();
-        let settle = Later::new(move || { let s = late.state.lock().unwrap(); if s.watching { late.say(json!({ "kind": "settle" })) } });
+        let settle = Later::new(move || { let s = late.state.lock().anyway(); if s.watching { late.say(json!({ "kind": "settle" })) } });
         Tree { game, kind, tone, told, settle, listening: AtomicBool::new(false), marks }
     }
 
     pub fn set_points(&self, args: &Value) {
-        let mut s = self.told.state.lock().unwrap();
+        let mut s = self.told.state.lock().anyway();
         (s.points, s.zoom) = (Some(Arc::new(points(args))), None);
     }
 
@@ -58,7 +59,7 @@ impl Tree {
     /// press of the hotkey, so the last zoom doesn't count.
     pub fn fit(&self, args: &Value) -> Result<Value, String> {
         let (points, extra, hint) = {
-            let mut s = self.told.state.lock().unwrap();
+            let mut s = self.told.state.lock().anyway();
             let Some(p) = s.points.clone() else { return Ok(json!({ "ok": false, "reason": "no-points" })) };
             // A few thousand lines, so they're sent only when they change.
             if args["extra"].is_array() { s.extra = Arc::new(runs(&args["extra"])) }
@@ -74,7 +75,7 @@ impl Tree {
         let shot = Shot { px: &img.data, w: img.w, h: img.h };
         let ms = |d: Duration| crate::image::round(d.as_secs_f64() * 1e3);
         let Some(f) = fit::fit(shot, &points, hint, &self.kind) else {
-            let mut s = self.told.state.lock().unwrap();
+            let mut s = self.told.state.lock().anyway();
             s.zoom = None;
             self.unwatch(&mut s);
             return Ok(json!({ "ok": false, "reason": "no-tree", "ms": ms(from.elapsed()) }));
@@ -82,7 +83,7 @@ impl Tree {
         let fitted = from.elapsed() - taken;
         let lit = fit::lit(shot, &f, &runs(&args["probes"]), self.tone);
         let extra = if extra.is_empty() { vec![] } else { fit::lit_strict(shot, &f, &extra, &points, self.tone, false) };
-        let mut s = self.told.state.lock().unwrap();
+        let mut s = self.told.state.lock().anyway();
         s.zoom = Some(f.zoom);
         s.drag.fitted(&f, b.w, b.h);
         s.watching = true;
@@ -91,7 +92,7 @@ impl Tree {
     }
 
     pub fn stop(&self) {
-        let mut s = self.told.state.lock().unwrap();
+        let mut s = self.told.state.lock().anyway();
         s.zoom = None;
         self.unwatch(&mut s);
     }
@@ -101,7 +102,7 @@ impl Tree {
         self.listen(s);
     }
     pub fn tip(&self, on: bool) {
-        let mut s = self.told.state.lock().unwrap();
+        let mut s = self.told.state.lock().anyway();
         s.tip = on;
         self.listen(&s);
     }
@@ -109,7 +110,7 @@ impl Tree {
     pub fn listening(&self) -> bool { self.listening.load(Ordering::Relaxed) }
 
     pub fn input(&self, what: Input) {
-        let mut s = self.told.state.lock().unwrap();
+        let mut s = self.told.state.lock().anyway();
         if !s.watching {
             if s.tip && matches!(what, Input::Key { key: Key::P, held: false }) && self.game.focused() { self.told.say(json!({ "kind": "tree-key" })) }
             return;
@@ -153,10 +154,10 @@ impl Tree {
 #[derive(Default)]
 pub struct Pictures { points: Mutex<Option<Arc<Points>>>, /** One at a time: each takes several cores. */ busy: Mutex<()> }
 impl Pictures {
-    pub fn set_points(&self, args: &Value) { *self.points.lock().unwrap() = Some(Arc::new(points(args))) }
+    pub fn set_points(&self, args: &Value) { *self.points.lock().anyway() = Some(Arc::new(points(args))) }
     pub fn read(&self, args: &Value) -> Value {
         let no = |why: &str| json!({ "ok": false, "reason": why });
-        let Some(points) = self.points.lock().unwrap().clone() else { return no("no-points") };
+        let Some(points) = self.points.lock().anyway().clone() else { return no("no-points") };
         let img = match args["image"].as_str().map(crate::picture::data_url) {
             Some(Ok(img)) => img,
             Some(Err(crate::picture::Bad::TooBig)) => return no("too-big"),

@@ -71,9 +71,11 @@ async function boot (overlay: Overlay, page: Page, game: Game) {
     }
   })
   // Some open at their very first start. Every tool shut from here on.
-  await page.waitForTimeout(3000)
-  overlay.app.sendToOverlay({ name: 'MAIN->CLIENT::config-flush', payload: undefined })
-  await expect.poll(() => overlay.app.lastSavedContents()).toBeTruthy()
+  await expect.poll(() => {
+    overlay.app.sendToOverlay({ name: 'MAIN->CLIENT::config-flush', payload: undefined })
+    const all: Any[] = JSON.parse(overlay.app.lastSavedContents() ?? '{}').widgets ?? []
+    return all.filter(w => ids[w.wmType] === w.wmId && !w.wmFlags.includes('uninitialized')).length
+  }, { timeout: 60_000, intervals: [1000] }).toBe(TYPES[game].length)
   await page.waitForTimeout(500)
   return ids
 }

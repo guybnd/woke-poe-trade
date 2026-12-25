@@ -124,11 +124,32 @@
   // all of it now, and again whenever one of them changes, here or in the setup window.
   const looks = /*looks*/[]
   let looked = ''
-  const tellLook = () => {
+  // One the app itself changes here is told to the page alone, as if another window had.
+  let given = false
+  // The last it was told of, by its number.
+  let heardLook = 0
+  const giveLook = (all, nth) => {
+    heardLook = nth
+    given = true
+    try {
+      for (const [key, newValue] of Object.entries(all)) {
+        const oldValue = localStorage.getItem(key)
+        if (oldValue === newValue) continue
+        if (newValue === null) localStorage.removeItem(key); else localStorage.setItem(key, newValue)
+        window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue, storageArea: localStorage }))
+      }
+    } finally { given = false }
+    looked = lookNow()[1]
+  }
+  const lookNow = () => {
     const all = {}
     for (const k of looks) { const v = localStorage.getItem(k); if (v !== null) all[k] = v }
-    const text = JSON.stringify(all)
-    if (text !== looked) { looked = text; tellApp({ look: all }) }
+    return [all, JSON.stringify(all)]
+  }
+  const tellLook = () => {
+    if (given) return
+    const [all, text] = lookNow()
+    if (text !== looked) { looked = text; tellApp({ look: all, heard: heardLook }) }
   }
   if (looks.length) {
     for (const name of ['setItem', 'removeItem', 'clear']) {
@@ -311,7 +332,8 @@
   }
   const fills = (s, r) => s.content !== 'none' && s.position === 'absolute' && paints(s) && parseFloat(s.width) >= r.width * 0.9 && parseFloat(s.height) >= r.height * 0.9
 
-  function heard ({ site: said, key, fresh }) {
+  function heard ({ site: said, key, fresh, look, nth }) {
+    if (look) giveLook(look, nth)
     if (key) pressed(key)
     if (fresh) tellApp({ fresh: true, holds: holds() })
     if (!said) return

@@ -213,3 +213,37 @@ fn an_older_leftover_doesnt_go_over_newer_settings() {
     assert_eq!(a.settings()["fontSize"], 24);
     assert!(!pc.unsaved().exists());
 }
+
+/// A panic in a write leaves the next save to be written, and the end of the app doesn't wait.
+#[test]
+fn a_write_that_broke_off_is_not_the_last() {
+    struct Breaks(Mutex<bool>);
+    impl Events for Breaks {
+        fn send(&self, _: &str, _: Value) {}
+        fn log(&self, line: &str) {
+            if line.contains("Couldn't save") && !std::mem::replace(&mut *self.0.lock().unwrap(), true) {
+                std::panic::resume_unwind(Box::new(()))
+            }
+        }
+    }
+    let pc = Pc::new("broke", &json!({ "widgets": [], "n": 0 }));
+    let log = Arc::new(Breaks(Mutex::default()));
+    let app = Setup::new(&pc.kept, Arc::new(Quiet), log.clone());
+    app.settings();
+    pc.hold();
+    app.edit(|v| v["n"] = 1.into());
+    assert!(soon(|| *log.0.lock().unwrap()));
+    pc.let_go();
+    app.edit(|v| v["n"] = 2.into());
+    assert!(soon(|| read(&pc.at())["n"] == 2));
+    assert_eq!(app.last_try(Duration::from_secs(5)), End::Saved);
+    // The app ends before another save comes: the one that broke off goes in, or is told of.
+    *log.0.lock().unwrap() = false;
+    pc.hold();
+    app.edit(|v| v["n"] = 3.into());
+    assert!(soon(|| *log.0.lock().unwrap()));
+    assert_eq!(app.last_try(Duration::from_secs(1)), End::Lost);
+    pc.let_go();
+    assert_eq!(app.last_try(Duration::from_secs(5)), End::Saved);
+    assert_eq!(read(&pc.at())["n"], 3);
+}

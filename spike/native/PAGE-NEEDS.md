@@ -29,10 +29,6 @@ How a line goes away:
 | build-marks | Marks a build on the game's passive tree | a switch in Settings: PoB builds | both | PoB builds | woke/pob-builds/TreeOverlay.vue |
 | net-worth | Reads your stash and writes down its worth and your sales; its icon and keys | a tool: Net worth | both | Net worth | woke/net-worth/WidgetNetWorth.vue, woke/net-worth/WidgetSalesPoe2.vue, woke/net-worth/run-store.ts, woke/net-worth/sales-store.ts |
 | search | Its key, over the game | a tool: Search | both | Ctrl + Space | woke/search/WidgetSearch.vue |
-| map-check | Checks the map under the mouse, by key | a switch in Settings: Map mods | both | Map mods | woke/map-mods/WidgetMapCheck.vue |
-| item-info | The item info window and its keys: wiki, poedb, Craft of Exile, similar items, bookmarks | a switch in Settings: Item info hotkeys | both | Map mods | item-check/WidgetItemCheck.vue, item-check/hotkeyable-actions.ts |
-| no-item | Says "No item under the mouse" | the app | both | Trades | woke/WokeOverlay.vue |
-| first-save | The pop-up after the loot filter's first save | a switch in Settings: Loot filter editor | both | Loot filter | woke/WokeOverlay.vue, woke/loot-filter/NewFilePopup.vue |
 | old-settings | Brings settings of older versions up to date as it starts | the app | both | Find what native still lacks | Config.ts |
 | toolkit | The Toolkit icon's warnings: keys that another program holds or that are used twice, and in PoE 2 the game files it can't find | the app | both | Settings | woke/dock/ToolkitHealth.vue, woke/switchboard/hotkey-health.ts, woke/poe2/game-health.ts |
 | whats-new | The What's new icon: an update's news and the Worth knowing line of the day | the app | both | Settings | woke/WokeOverlay.vue, woke/dock/WhatsNew.vue |
@@ -44,12 +40,12 @@ How a line goes away:
 | Disenchant (`woke-disenchant`) | Prices are followed only while it's open |
 | Soul cores (`woke-soul-cores`) | Prices are followed only while it's open |
 | Scrying (`woke-scrying`) | Reads your maps when it opens |
-| Map mods (`woke-map-mods`) | Its window only makes regexes. The check by key has a line of its own |
-| woke-map-check (`woke-map-check`) | The card of the check by key, which has a line of its own |
+| Map mods (`woke-map-mods`) | Its window only makes regexes, and the check by key is the app's own |
+| woke-map-check (`woke-map-check`) | The card of the check by key, which is the app's own |
 | Jewel searcher (`woke-megalo`) | Searches only while it's open |
 | Watcher's Eye finder (`woke-watchers-eye`) | Searches only while it's open |
 | woke-poe-re (`woke-poe-re`) | Another site in a window |
 | Jewel searcher: Forbidden Flame and Flesh (`woke-forbidden`) | A tab of the Jewel searcher now |
 | Settings (`settings`) | Saves as you change something, and as it shuts |
-| item-check (`item-check`) | Its keys have a line of their own |
+| item-check (`item-check`) | Its keys are the app's own |
 | Item search (`item-search`) | Opens Ctrl + Space, which has a line of its own |

@@ -7,7 +7,7 @@ import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
-import { IN, ask, check, config, files, names, of, page, press, saved, show, shut, without } from './settings-page.mjs'
+import { ask, button, check, config, files, names, of, page, press, saved, show, shut, up, valueOf, without, write } from './settings-page.mjs'
 
 const json = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
 const GAME = { 1: 'Path of Exile', 2: 'Path of Exile 2' }
@@ -41,7 +41,7 @@ async function enter (p, title, ms = 8000) {
 /** Its page is the other game's now, and drawn once unseen. */
 async function pageAgain (p) { await sleep(3000); await p.look(); await sleep(2500) }
 
-const GAMES = `${of('Game')} .w-seg button`
+const GAMES = of('Game')
 const gameChoice = part('game-choice', 200, 'With the other game picked on Install & updates only its window is taken for the game; on Auto the first one is again.', "The segment shows only with the experimental switch on, as in today's app, so it's on here.", async (p, finds, ctx, s) => {
   const mine = ctx.game, other = 3 - mine, small = () => json(path.join(s.kept, 'apt-data/woke-app.json'))?.game
   const pick = async (word, id) => {
@@ -68,17 +68,14 @@ const gameChoice = part('game-choice', 200, 'With the other game picked on Insta
   await p.overlay(false)
 })
 
-const NEW = 'Woke renamed window', FIELD = `${of('Game window title')} input`
+const NEW = 'Woke renamed window', FIELD = of('Game window title')
 const ownTitle = part('own-window-title', 200, "A title typed in Settings is the game's from then on, the game's own isn't, and both hold over a restart. The old title brings the old window back.", 'The game stays the one played last: a title of your own says nothing of it.', async (p, finds, ctx, s) => {
-  const write = async (q, title) => {
+  const type = async (q, title) => {
     await page(q, 'Look & icon row')
-    await press(q, FIELD)
-    await q.key('Ctrl+A')
-    await q.act(`type ${title}`)
-    await q.key('Tab')
+    await write(q, FIELD, title)
     return finds.check(`"${title}" is typed and saved`, await saved(files(q, s), c => c.windowTitle === title), show(config(s)?.windowTitle))
   }
-  if (!await write(p, NEW)) return
+  if (!await type(p, NEW)) return
   await p.keep('typed')
   await leave(p)
   if (!finds.check('a window with that title is the game', await enter(p, NEW))) return
@@ -88,7 +85,7 @@ const ownTitle = part('own-window-title', 200, "A title typed in Settings is the
   if (!await enter(p, NEW)) throw new NotReached(`${NEW} wasn't found a second time`)
   const q = await ctx.again({ title: NEW })
   finds.check('after a restart it is found by that title', run(q.session).some(l => l.endsWith(`app: game: ${NEW}`)) && await q.overlay(true))
-  if (!await write(q, 'Path of Exile')) return
+  if (!await type(q, 'Path of Exile')) return
   await leave(q)
   finds.check("with the old title back the game's own window is", await enter(q, GAME[ctx.game]))
 })
@@ -223,7 +220,7 @@ const reminders = part('reminders', 90, 'With Settings left open and the game in
   await p.keep('left-open')
   finds.check('the game stays in front', await p.front())
   await p.overlay(true)
-  finds.check('back in the overlay it goes, and Settings is there', await p.gone('overlay', LEFT) && await p.wait(() => p.shows(IN), 3000))
+  finds.check('back in the overlay it goes, and Settings is there', await p.gone('overlay', LEFT) && await p.wait(() => up(p), 3000))
   await p.overlay(false)
   await sleep(1500)
   finds.check('in the game again it is not said twice', await p.front() && !p.place('overlay', LEFT), names(p))
@@ -270,11 +267,10 @@ const boxes = part('pop-ups-with-no-tool-open', 120, 'With no tool open, Report 
   const word = await p.wait(() => [...p.places('overlay', 'words'), ...p.places('dock', 'words')].find(a => a[0] === 'Set scan area'), 3000)
   if (!word) throw new NotReached(`its menu has no Set scan area: ${[...p.places('overlay', 'words'), ...p.places('dock', 'words')].map(a => a[0]).join(' | ')}`)
   await p.click(middle(word[1]))
-  const area = () => p.js('!!document.querySelector(\'[data-testid="runeshape-area-setup"]\')')
-  finds.check('the scan box comes', await p.wait(area, 5000))
+  finds.check('the scan box comes', await p.at('overlay', 'scan-area-box', 5000))
   await p.keep('scan-area')
-  await p.press('[data-testid="runeshape-area-setup"] button', null, 'Cancel')
-  finds.check('Cancel shuts it', await p.wait(async () => !await area(), 2000))
+  await p.tap('overlay', 'scan-area-cancel')
+  finds.check('Cancel shuts it', await p.gone('overlay', 'scan-area-box'))
   await keys('after the scan box')
 })
 

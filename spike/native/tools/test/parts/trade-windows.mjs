@@ -179,12 +179,59 @@ const typing = part('trade-searches-window', 150, 'The saved searches of the gam
   finds.check('the window shuts', await shutWindow(p, SEARCHES))
 }, { covers: [] })
 
+/** What a player without any tool of the tools' page has: nothing starts it before a window shows a site. */
+const ENDS = 20
+const alone = part('site-without-the-page', 120, "With nothing that needs the tools' page and the overlay opened first, a saved search still shows its page beside the list: clicks and typing reach it. The overlay's key and Escape in it go back to the game, whose clicks it leaves alone then, and Ctrl + W shuts its window. Some time after that the browser ends.", "The trade site itself: the page is one of this PC. That the browser stays 5 minutes for a player: here 20 s.", async (p, finds, ctx, s) => {
+  const said = s.site.said, there = async () => { try { return (await p.pages()).length > 0 } catch { return false } }
+  if (!s.log.some(l => l.includes('app: tools: '))) throw new NotReached('the app says nothing of the page: a build from before PAGE-NEEDS.md')
+  finds.check('the app finds nothing that needs the page', s.log.some(l => l.includes('tools: nothing needs the page with no tool open')), s.log.filter(l => l.includes('needed with no tool open')).at(-1))
+  await mustWindow(p, SEARCHES, 'trade searches')
+  await sleep(3000)
+  finds.check('with the overlay up and the list there, no browser runs', !await there() && !said.length)
+  const page = () => { const w = windowOf(p, SEARCHES); return w && p.inside(O, w, 'beside') }
+  let at = null
+  const inPage = async () => { at = page(); if (!at) throw new NotReached(`no page beside the list: ${names(p, windowOf(p, SEARCHES))}`); said.length = 0; await p.click([at[0] + at[2] / 2, at[1] + at[3] * 0.6]); return p.wait(() => said.includes('click'), 2000) }
+  const back = async () => await openWindow(p, SEARCHES, 'trade searches') && await spot(p, SEARCHES, 'beside', 4000)
+  await tapIn(p, SEARCHES, 'saved-1')
+  if (!finds.check('a click opens the page beside the list', await spot(p, SEARCHES, 'beside', 6000) && await p.wait(() => said.includes('up'), 20000), `${names(p, windowOf(p, SEARCHES))}; the page: ${show(said)}`)) return
+  // After the browser's own first rest, which is when it once went out of sight.
+  await sleep(3000)
+  await p.keep('beside')
+  if (!finds.check('a click in it reaches it', await inPage(), show(said))) return
+  await p.act('type belt')
+  const keys = () => said.filter(l => l.startsWith('key ')).map(l => l.slice(4))
+  finds.check('and so does what is typed', await p.wait(() => show(keys()) === show(['KeyB', 'KeyE', 'KeyL', 'KeyT']), 3000), show(keys()))
+
+  await p.key('Shift+Space')
+  finds.check("the overlay's key in it goes back to the game", await p.wait(() => p.front(), 3000))
+  await sleep(500)
+  said.length = 0
+  await p.got()
+  await p.click([at[0] + at[2] / 2, at[1] + at[3] * 0.6])
+  await sleep(700)
+  const got = await p.got()
+  finds.check('where it was, a click is the game\'s', /click/.test(got) && !said.length, `the game got "${got}", the page ${show(said)}`)
+  finds.check('the overlay opened again, it is there and takes clicks', await back() && await inPage(), show(said))
+  await p.key('Escape')
+  finds.check('Escape in it goes back to the game', await p.wait(() => p.front(), 3000))
+  finds.check('and it is there once more', await back() && await inPage(), show(said))
+  p.mark()
+  await p.key('Ctrl+W')
+  finds.check('Ctrl + W in it shuts its window', await p.gone(O, SEARCHES))
+  await p.overlay(false)
+  finds.check('some time after, the browser ends', await p.wait(async () => p.said('tools: nothing needs the page any more, it ends') && !await there(), (ENDS + 20) * 1000, 300), p.since().filter(l => l.includes('tools: ')).slice(-4).join(' / '))
+}, { covers: [] })
+
 /** The loudest the app was in that time. */
 const heard = async (p, ms) => { let top = 0; for (const end = Date.now() + ms; Date.now() < end;) top = Math.max(top, +await p.act('sound 200') || 0); return top }
-const live = part('alert-live-search', 120, 'A new result of a live search is counted on its icon and heard, once, with the overlay shut and its window too. Its card names it, and is seen after that. Stop ends it.', 'Its results are a page of this PC. The real trade site is never asked.', async (p, finds, ctx, s) => {
+const live = part('alert-live-search', 120, 'A new result of a live search is counted on its icon and heard, once, with the overlay shut and its window too. Its card names it, and is seen after that. Stop ends it. One whose site can\'t be shown says that it stopped, and stays in the list.', 'Its results are a page of this PC. The real trade site is never asked.', async (p, finds, ctx, s) => {
   const g = ctx.game, icon = () => p.place('dock', 'icon trade-live'), card = () => p.place('dock', 'card trade-live'), found = SOLD[g].item
   await mustWindow(p, SEARCHES, 'trade searches')
   finds.check('no live search runs by itself', !icon() && !s.pages.said.length, show(s.pages.said))
+  // A start with saved answers has no browser for the trade site (crates/signin), as on a PC where that can't start.
+  await tapIn(p, SEARCHES, 'saved-10')
+  finds.check("one at the trade site, whose browser can't start: it says that it stopped", await p.wait(() => says(p, SEARCHES, 'The live search stopped'), 6000) && !icon(), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
+  finds.check('and it is still in the list, to be opened again', await spot(p, SEARCHES, 'saved-10'), names(p, windowOf(p, SEARCHES)))
   await tapIn(p, SEARCHES, 'saved-9')
   if (!await p.wait(() => s.pages.said.includes('up'), 12000)) throw new NotReached("the page of this PC never came up beside the list")
   // What is there at first isn't new.
@@ -229,10 +276,10 @@ const settings = (c, game, entries) => {
 }
 const saved = (id, name, url) => ({ id, name, url, category: '', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null })
 /** `own`: a server of this PC's page, that lives as long as the start. */
-const open = (own, entries) => async ctx => {
+const open = (own, entries, env = {}) => async ctx => {
   const web = await own?.()
   try {
-    const s = await player(ctx, { run: 'tools', title: `Woke trades ${ctx.game}`, saved: true, page: false, change: c => settings(c, ctx.game, entries?.(web) ?? []) })
+    const s = await player(ctx, { run: 'tools', title: `Woke trades ${ctx.game}`, saved: true, page: false, env, change: c => settings(c, ctx.game, entries?.(web, ctx.game) ?? []) })
     s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
     Object.assign(s, { site: web, pages: web })
     const { after } = s
@@ -243,8 +290,10 @@ const open = (own, entries) => async ctx => {
 /** From the list of tool-windows.mjs, which names the parts of this file too: asked for at the start only. */
 const livePage = async () => (await import('./tool-windows.mjs')).pages()
 
+const three = w => [saved(1, 'Ring', w.url), saved(2, 'Belt', `${w.url}#belt`), saved(3, 'Amulet', `${w.url}#amulet`)]
 export default [
   { name: 'trade-windows', page: true, start: 60000, open: open(), parts: [offers, menu] },
-  { name: 'trade-searches', page: true, start: 60000, open: open(site, w => [saved(1, 'Ring', w.url), saved(2, 'Belt', `${w.url}#belt`), saved(3, 'Amulet', `${w.url}#amulet`)]), parts: [typing] },
-  { name: 'trade-live', page: true, start: 60000, open: open(livePage, w => [saved(9, 'Live one', w.url('live', '', '/live'))]), parts: [live] }
+  { name: 'trade-searches', page: true, start: 60000, open: open(site, three), parts: [typing] },
+  { name: 'site-without-the-page', page: true, start: 60000, open: open(site, three, { WOKE_PAGE_DONE: 'all', WOKE_PAGE_ENDS: String(ENDS) }), parts: [alone] },
+  { name: 'trade-live', page: true, start: 60000, open: open(livePage, (w, game) => [saved(9, 'Live one', w.url('live', '', '/live')), saved(10, 'At the trade site', `https://www.pathofexile.com/${game === 2 ? 'trade2/search/poe2' : 'trade/search'}/Standard/a/live`)]), parts: [live] }
 ]
