@@ -22,7 +22,8 @@ impl Overlay {
     }
     fn sites_drawn(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         // The small cards beside the mouse go in a moment: no hole is cut for them, the pages wait.
-        let away = !self.windows_seen() || matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Card { .. } | Shown::Rule { .. }));
+        // So do they while the scan area is set, all over the screen.
+        let away = !self.windows_seen() || self.area_drawn(cx).is_some() || matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Card { .. } | Shown::Rule { .. }));
         let screen = w.viewport_size();
         let tip = w.tooltip_at();
         let now = if away { vec![] } else {

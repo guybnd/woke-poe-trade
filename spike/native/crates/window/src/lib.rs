@@ -77,6 +77,7 @@ pub enum Say {
     /** To its title bar, or back. */ Small(bool),
     /** Shut, for what the player goes to instead: a page in the browser, another tool. The overlay stays as it is. */ Away,
     /** The overlay goes and the game has the keyboard. */ ToGame,
+    /** Its page in Settings, as its gear opens it: for "+ key". */ Settings,
     /** A note at its foot, with what Undo and Ctrl + Z do. */ Note(SharedString, Option<On<()>>),
 }
 

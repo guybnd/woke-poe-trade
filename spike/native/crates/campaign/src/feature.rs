@@ -12,7 +12,6 @@ use crate::route::{Step, hint, text};
 use crate::runs::{Habits, Rules, Run, Store};
 use crate::timeline::{self, FOLDER, Timeline};
 use crate::timer::{Removed, Timer};
-use crate::viscera::{self, Viscera};
 use crate::words::craft_chip;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -20,6 +19,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use woke_feature::{Asked, Cx, Doc, Feature, Kept, Lane, Line, Log, Played, topics};
 use woke_pob::in_use::{Live, build_of, no_points};
+use woke_net::prices::special::{Viscera, VisceraTable};
 use woke_settings::{Game, is_module_on, is_on};
 
 pub const GUIDE: &str = "woke-campaign";
@@ -163,7 +163,7 @@ pub struct Levelling {
     /// The last read of your character, and which passives cost no point.
     character: Value,
     free: Option<Arc<HashSet<u64>>>,
-    viscera: Option<Vec<Viscera>>,
+    viscera: Option<VisceraTable>,
 }
 impl Default for Levelling {
     fn default() -> Levelling {
@@ -407,7 +407,7 @@ impl Levelling {
             peek: self.peek.clone(),
             pins, steady,
             plan: self.plan.clone(),
-            viscera: viscera::here(self.viscera.as_deref().unwrap_or_default(), &s.zone, g.game.act_of(&s.area_id)),
+            viscera: self.viscera.iter().flat_map(|t| t.in_zone(&s.zone, g.game.act_of(&s.area_id).and_then(|a| a.try_into().ok()))).map(|h| h.v.clone()).collect(),
             back_key: self.key_of("hotkeyPrev"), on_key: self.key_of("hotkeyNext"), tree_key: self.tree_key.clone(),
             now_is: if self.run_goes() { "This run" } else if s.char_name.is_empty() { "For now" } else { "This character" },
             hold: self.hold,
@@ -469,7 +469,7 @@ impl Levelling {
     fn guide_since(&self, cx: &Cx<Self>) -> Option<i64> { self.guide.as_ref().map(|g| match g.progress.at.state.updated_at { 0 => cx.now() - FIRST_LOOK, at => at }) }
     fn know_viscera(&mut self, cx: &Cx<Self>) {
         let on = !self.poe2() && self.guide.is_some() && is_module_on(self.game, &cx.settings(), "wickerman");
-        if !on { self.viscera = None } else if self.viscera.is_none() { self.viscera = Some(viscera::read(&cx.data_root())) }
+        if !on { self.viscera = None } else if self.viscera.is_none() { self.viscera = Some(VisceraTable::read(&cx.data_root()).unwrap_or_default()) }
     }
     /// The run timer's window: opened on this tab, or shut when it's there.
     fn toggle_runs(&self, cx: &Cx<Self>) {

@@ -77,6 +77,10 @@ pub enum Word {
     MapMods(Box<(woke_price::maps::settings::MapMods, woke_price::maps::settings::MapMods)>),
     /// A feature wants that tool's window opened, there.
     Open(String, Value),
+    /// The same, without the overlay: it's there the next time that is up.
+    Show(String),
+    /// Work of the marks over the game, by its key's target.
+    Marks(String),
     /// A feature shows something over the game, or takes it away.
     Over(Value),
     /// The player wants the prices tried again, after a download that failed.
@@ -400,8 +404,12 @@ impl Host {
         if now.sight.is_some() && now.poe2 == poe2 && now.client.is_some() == client.is_some() && now.desk.is_some() { return now.desk.clone() }
         let web = client.as_ref().and_then(|_| woke_net::saved::plain().ok());
         let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
+        let features = self.features.clone();
         let sight = Sight::new(Arc::new(move |name: &str, payload: Value| {
-            if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
+            if let Some(topic) = payload["topic"].as_str().filter(|t| DRAWN.contains(t)) {
+                features.told(topic, &payload["data"]);
+                let _ = tell.unbounded_send(Word::Scan(payload.clone()));
+            }
             // A right-click on a rune is answered where the rune is drawn.
             if payload["topic"] != "runeshape-scan" || payload["data"]["type"] != "right-click" { mouths.say(&woke_pages::event(name, payload)) }
         }), web, self.marks.clone());

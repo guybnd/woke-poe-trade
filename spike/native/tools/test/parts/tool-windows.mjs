@@ -10,6 +10,7 @@ import { middle, part, player } from '../player.mjs'
 import { Picture, grown } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import marketWindows, { DECKS, DUST, FLIPS, MARKET } from './market-windows.mjs'
+import { CORES, ESSENCE, SOLVER, WICKER } from './scan-results.mjs'
 import { ITEMS, config, page as settingsPage } from './settings-page.mjs'
 import tradeWindows from './trade-windows.mjs'
 import { SEARCHES, TRADES, mustWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
@@ -49,7 +50,7 @@ export const EVERY = [
   ['woke-watchers-eye', "watcher's eye", '[data-qa="we-add-open"]', 1]
 ].map(([type, name, sign, game]) => ({ type, name, sign, game }))
 /** Drawn by the app itself: what looks into a window on the page doesn't find them there. */
-const OWN = [TRADES, SEARCHES, MARKET, FLIPS, DECKS, DUST, 'woke-regex-library', 'woke-boss-runs', 'woke-map-mods', 'woke-mechanics']
+const OWN = [TRADES, SEARCHES, MARKET, FLIPS, DECKS, DUST, ESSENCE, CORES, WICKER, SOLVER, 'woke-regex-library', 'woke-boss-runs', 'woke-map-mods', 'woke-mechanics']
 /** Those that the tools' page draws. */
 export const TOOLS = EVERY.filter(t => !OWN.includes(t.type))
 const nameOf = type => EVERY.find(t => t.type === type).name
@@ -385,28 +386,6 @@ const EIGHT = {
       finds.check('Lab gems: the other tab shows', await p.wait(() => p.js(`${top(t)}.querySelector('[role="tab"][aria-selected="true"]')?.textContent.includes('Specific gem') ?? false`), 2000))
     },
     still: async (p, t) => await p.js(`${top(t)}.querySelector('[role="tab"][aria-selected="true"]')?.textContent.includes('Specific gem') ?? false`)
-  },
-  'woke-soul-cores': {
-    use: async (p, finds, s, t) => {
-      s.core = await p.wait(() => p.js(`${top(t)}.querySelector('[data-soul-core][aria-pressed="false"]')?.dataset.soulCore ?? null`), 5000)
-      if (!s.core) throw new NotReached('no other core to pick')
-      await tap(p, t, `[data-soul-core="${s.core}"]`)
-      await tap(p, t, '[data-soul-pays-only]')
-      finds.check('Soul cores: the other core is picked', await p.wait(() => p.js(`${top(t)}.querySelector('[data-soul-core="${s.core}"]').getAttribute('aria-pressed') === 'true'`), 2000))
-    },
-    still: (p, t, s) => p.js(`${top(t)}.querySelector('[data-soul-core="${s.core}"]')?.getAttribute('aria-pressed') === 'true'`)
-  },
-  'woke-wickerman': {
-    use: async (p, finds, s, t) => {
-      const rows = () => count(p, t, '[data-woke-wickerman-row]')
-      await p.wait(async () => await rows() > 3, 9000)
-      const had = await rows()
-      await write(p, t, 'input[placeholder^="Filter by Viscera"]', 'warden')
-      finds.check('Wickerman: the filter leaves what fits', await p.wait(async () => { const n = await rows(); return n > 0 && n < had }, 3000), `${had}, then ${await rows()}`)
-      await p.key('Ctrl+A'); await p.key('Delete')
-      finds.check('Wickerman: and all are back without it', await p.wait(async () => await rows() === had, 3000), String(await rows()))
-    },
-    still: async (p, t) => await count(p, t, '[data-woke-wickerman-row]') > 3
   },
   'woke-scrying': {
     use: async (p, finds, s, t) => {

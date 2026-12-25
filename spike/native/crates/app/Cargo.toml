@@ -34,6 +34,7 @@ woke-tab = { path = "../tab" }
 woke-pages = { path = "../pages" }
 woke-setup = { path = "../setup" }
 woke-install = { path = "../install" }
+woke-reads = { path = "../reads" }
 woke-screen = { path = "../screen" }
 woke-capture = { path = "../capture" }
 woke-background = { path = "../background" }
