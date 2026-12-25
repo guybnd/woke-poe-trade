@@ -4,8 +4,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { LIB, mustLibrary } from './library-window.mjs'
-import { withFilter } from './loot-filter.mjs'
-import { folder } from './toolbar.mjs'
+import { mustCard } from './toolbar.mjs'
 import { spot, tapIn, windowOf } from './trades-read.mjs'
 
 /** The gold of the line round what the mouse is on, over whatever lies under it. */
@@ -13,7 +12,7 @@ const GOLD = (r, g, b) => r > 120 && r > b + 30 && g > b + 15 && r >= g
 
 export default [{
   name: 'pointers', page: true, start: 60000,
-  open: start(ctx => ({ run: 'tools', title: `Woke pointers ${ctx.game}`, saved: true, page: false, change: withFilter, before: kept => folder(kept, ctx) })),
+  open: start(ctx => ({ run: 'tools', title: `Woke pointers ${ctx.game}`, saved: true, page: false })),
   parts: [
     part('mouse-pointers', 90, "Windows shows the game's own mouse pointers, as big as this display has them: dark, gold over what can be clicked, two ways on a window's sides, a hand on the toolbar's handle. In a field it's Windows' text one. What the mouse is on has a gold line round it.",
       'How they look: a picture of the screen has no pointer in it.', async (p, finds, ctx) => {
@@ -27,13 +26,13 @@ export default [{
           const ok = await p.wait(async () => (now = await p.act('pointer')) === want, 1500)
           finds.check(what, !!ok, `Windows shows "${now}", wanted "${want}"`)
         }
-        const icon = await p.wait(() => p.place('dock', 'icon loot-filter'), 10000)
+        const icon = await p.wait(() => p.place('dock', 'icon net-worth'), 10000)
         await move([5, 5]); await sleep(300)
         const game = await p.act('pointer')
         finds.check("over the game it is the game's", /^(windows|none|another)/.test(game), game)
         await shows('dark on an icon of the toolbar', `dark ${side}`, icon && middle(icon))
-        const level = await p.wait(() => p.place('overlay', 'level-2'), 3000)
-        await shows('gold on a button of its card, the game in front', `gold ${side}`, level && middle(level))
+        const card = await mustCard(p, 'net-worth'), line = p.inside('overlay', card, 'open')
+        await shows('gold on the line of its card, the game in front', `gold ${side}`, line && middle(line))
         finds.check('the game is still in front', await p.front())
         await move([5, 5]); await sleep(600)
 

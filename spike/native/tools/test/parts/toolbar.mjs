@@ -913,7 +913,7 @@ const change = game => having(widget('woke-trade', { ping: false, trackBuying: t
 const title = ({ game }) => `Woke toolbar ${game}`
 /** The made-up game's folder, and a filter this player has set up: before that it has no icon. With a profile, as
     today's app keeps it: without one it's an older player's, whose file has another name. */
-export function folder (kept, ctx) {
+function folder (kept, ctx) {
   fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true })
   const own = path.join(kept, 'loot', `poe${ctx.game}`)
   fs.mkdirSync(own, { recursive: true })
