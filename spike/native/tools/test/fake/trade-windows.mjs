@@ -172,7 +172,7 @@ export default ({ game, how, say, where, gets }) => {
       if (on('filter')) field = 'filter'
       else if (on('beside')) { if (!broken && how !== 'unseen-page' && !(how === 'under' && ups > 2) && !(how === 'too-small' && mouse[0] > first[0] + 600) && !(how === 'left-behind' && !inside(mouse, first))) { field = 'page'; ask('/said?click') } }
     }
-    if (on('close', w)) { if (site && how === 'stays') return; if (site) leave(); opened = null; note = null; return }
+    if (on('close', w)) { if (site && how === 'stays') return; if (site && !site.live) leave(); opened = null; note = null; return }
     if (front && !card) { if (how === 'in-the-way' && site) ask('/said?click'); else gets('click') }
   }
   const app = {
