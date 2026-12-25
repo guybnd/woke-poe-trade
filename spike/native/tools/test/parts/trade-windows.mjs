@@ -64,6 +64,8 @@ const offers = part('trades-window', 330, 'Whispers that come with every window 
     return p.wait(() => second() && !Object.keys(second().steps).length, 3000)
   }
   finds.check('a click dismisses the other', await dismiss(), show(second()))
+  // The window gets shorter just as the note comes, which then stands lower.
+  await sleep(200)
   await p.tap(O, 'note-undo')
   finds.check('Undo brings it back', await p.wait(() => Object.keys(second()?.steps ?? {}).length, 3000), show(second()))
   finds.check('and it can be dismissed again', await dismiss(), show(second()))
