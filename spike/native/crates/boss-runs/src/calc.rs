@@ -59,8 +59,11 @@ pub fn price(name: &str, variant: Option<&str>, variable: bool, px: &dyn Prices,
         }
     }
 }
+/// Priced by what its unidentified copies sell for. PoE 2's aren't looked up:
+/// there poe.ninja's one price stands.
+fn by_roll(name: &str, poe2: bool) -> bool { !poe2 && is_variable(name, false) }
 /// A logged drop, priced as its row in the list.
-pub fn logged_price(d: &Got, poe2: bool, px: &dyn Prices, prefs: &Prefs) -> Option<f64> { price(&d.name, d.variant.as_deref(), is_variable(&d.name, poe2), px, prefs).chaos }
+pub fn logged_price(d: &Got, poe2: bool, px: &dyn Prices, prefs: &Prefs) -> Option<f64> { price(&d.name, d.variant.as_deref(), by_roll(&d.name, poe2), px, prefs).chaos }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
@@ -112,7 +115,7 @@ fn drops_of(boss: &Boss, poe2: bool, prefs: &Prefs) -> Vec<Drop> {
     let mut known: HashSet<String> = out.iter().map(|d| d.name.clone()).collect();
     let more = prefs.extra.get(&boss.id).into_iter().flatten().chain(prefs.kills_of(&boss.id).iter().flat_map(|k| &k.drops));
     for d in more {
-        if known.insert(d.name.clone()) { out.push(Drop { variant: d.variant.clone(), variable: is_variable(&d.name, poe2), ..Drop::new(&d.name) }) }
+        if known.insert(d.name.clone()) { out.push(Drop { variant: d.variant.clone(), variable: by_roll(&d.name, poe2), ..Drop::new(&d.name) }) }
     }
     out
 }
@@ -192,7 +195,7 @@ pub fn weigh(boss: &Arc<Boss>, poe2: bool, prefs: &Prefs, px: &dyn Prices) -> Wo
 pub fn to_look_up(boss: &Boss, poe2: bool, prefs: &Prefs, px: &dyn Prices) -> Vec<String> {
     drops_of(boss, poe2, prefs).into_iter().filter(|d| match prefs.modes.get(&d.name) {
         Some(m) => *m == Mode::Unid,
-        None => is_variable(&d.name, poe2) || px.price(&d.name, d.variant.as_deref()).is_none(),
+        None => by_roll(&d.name, poe2) || px.price(&d.name, d.variant.as_deref()).is_none(),
     }).map(|d| d.name).collect()
 }
 /// The logged kills, in their order, each with what it gave.

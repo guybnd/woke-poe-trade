@@ -11,6 +11,7 @@ use crate::places::{Placed as _, spot, word};
 use crate::text_input::{Field, FieldEvent, well};
 use gpui::{AnyElement, App, ClickEvent, Context, Div, DragMoveEvent, Entity, FocusHandle, Focusable, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, SharedString, Stateful, Subscription, Task, WeakEntity, Window, div, prelude::*, px, relative};
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::time::Duration;
 use woke_tree::paths::{self, Arrow};
 use woke_tree::{At, Change, Click, Key, Kind, List, Mark, Row, Tree};
@@ -56,6 +57,10 @@ pub struct SavedTree {
     rows: HashMap<At, FocusHandle>,
     /// The folded folder that opens soon.
     held: Option<(String, Task<()>)>,
+    /// The list as it is drawn: made once for all its rows.
+    drawn: Rc<List<'static>>,
+    /// No row was drawn.
+    empty: bool,
     _heard: Subscription,
 }
 impl SavedTree {
@@ -66,7 +71,7 @@ impl SavedTree {
             FieldEvent::Submit | FieldEvent::Blur => { let said = field.read(cx).text().to_string(); finish(h, said, w, cx) }
             FieldEvent::Focus | FieldEvent::Step(_) => {}
         });
-        SavedTree { tree: Tree::default(), popups: popups.clone(), field, under: Spot::default(), rows: HashMap::new(), held: None, _heard: heard }
+        SavedTree { tree: Tree::default(), popups: popups.clone(), field, under: Spot::default(), rows: HashMap::new(), held: None, drawn: Rc::new(List::new(vec![], Default::default())), empty: true, _heard: heard }
     }
     /// Escape: the field goes with nothing changed, or what is held is let go. False: there was neither.
     pub fn back_out(&mut self, cx: &mut App) -> bool {
@@ -80,8 +85,8 @@ impl SavedTree {
     pub fn filtered(&mut self) { self.tree.filtered() }
     /// These are gone from the list.
     pub fn forget(&mut self, ids: &[i64]) { self.tree.forget(ids) }
-    /// Whether any row is there.
-    pub fn is_empty(&self, list: &List) -> bool { self.tree.rows(list).is_empty() }
+    /// Whether `rows` just drew none.
+    pub fn is_empty(&self) -> bool { self.empty }
     /// How far down that row is, to scroll to it.
     pub fn top_of(&self, list: &List, at: &At) -> Option<Pixels> {
         let mut y = px(0.);
@@ -169,10 +174,12 @@ impl Render for Dragged {
 
 /// The list. Put it in what scrolls.
 pub fn rows<H: Host>(h: &mut H, w: &mut Window, cx: &mut Context<H>) -> Stateful<Div> {
-    let list = h.list(cx);
+    let list = Rc::new(h.list(cx));
+    h.saved().drawn = list.clone();
     // Let go somewhere else, or Escape.
     if h.saved().tree.drag.is_some() && !cx.has_active_drag() { h.saved().tree.drag_end(); h.saved().held = None }
     let all = h.saved().tree.rows(&list);
+    h.saved().empty = all.is_empty();
     for r in &all { h.saved().rows.entry(r.at.clone()).or_insert_with(|| cx.focus_handle().tab_index(0).tab_stop(true)); }
     // Those of rows that are gone go with them.
     if h.saved().rows.len() > all.len() * 2 + 50 { h.saved().rows.retain(|at, _| all.iter().any(|r| r.at == *at)) }
@@ -269,7 +276,7 @@ fn key(e: &KeyDownEvent) -> Option<Key> {
 }
 
 fn item_row<H: Host>(h: &mut H, id: i64, depth: usize, w: &mut Window, cx: &mut Context<H>) -> AnyElement {
-    let (at, list) = (At::Item(id), h.list(cx));
+    let (at, list) = (At::Item(id), h.saved().drawn.clone());
     let picked = h.saved().tree.is_picked(id);
     let words = match h.saved().tree.group(&list, id).len() { 1 => list.items.iter().find(|i| i.id == id).map(|i| i.name.clone()).unwrap_or_default(), n => format!("{n} picked") };
     let l = h.line(id, w, cx);

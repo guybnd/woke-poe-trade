@@ -114,6 +114,8 @@ pub struct Dock {
     labelled: bool,
     /// Opened with Enter: no word about its key.
     quiet: bool,
+    /// The window that hides all others now: another's icon brings that one, open or not.
+    pub alone: Option<i64>,
     undo: Option<(SharedString, Vec<Gone>, std::time::Instant)>,
     _undo: Option<Task<()>>,
     scroll: ScrollHandle,
@@ -261,7 +263,7 @@ impl Dock {
         Dock {
             settings, rail: Rc::default(), cells: Rc::default(), popup: None, popup_size: Rc::default(), popup_spot: Rc::default(), tip: None, over: false, drag: None, dragged: false,
             reshape: None, find, name, renaming: false, lit: None, lit_news: None, undo: None, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
-            book: None, items: None, reads: None, names: None, _names: None, priced: vec![], looks: None, marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false,
+            book: None, items: None, reads: None, names: None, _names: None, priced: vec![], looks: None, marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false, alone: None,
         }
     }
 
@@ -327,7 +329,7 @@ impl Dock {
         self.tip = None;
         if std::mem::take(&mut self.dragged) { return }
         if tab.kind == OLD_SEARCH { return self.search("", cx) }
-        let (id, kind, open) = (tab.id, tab.kind.clone(), !tab.open);
+        let (id, kind, open) = (tab.id, tab.kind.clone(), !tab.open || self.alone.is_some_and(|a| a != tab.id));
         self.change(cx, |s| s.set_open(id, open));
         if !open { return cx.emit(DockEvent::Close { id, kind }) }
         cx.emit(DockEvent::Open { id, kind: kind.clone() });

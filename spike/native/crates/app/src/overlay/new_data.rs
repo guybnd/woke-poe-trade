@@ -48,6 +48,7 @@ impl Overlay {
         if let Some((market, _)) = &self.market { market.prices.read_from(books.root.join("data")) }
         if crate::features::data_is(super::settings_game(self.game), &books.root) { self.host.features.told(woke_feature::topics::DATA, &serde_json::Value::Null) }
         if let Some(set) = &books.set { self.say(format!("data: version {}", set.version)) }
+        crate::boss_runs::data_is(&books.kit.data);
         self.windows.update(cx, |w, cx| w.use_data(Some(books.kit.data.clone()), cx));
         self.books = Some(books);
         self.apply_choices(cx);

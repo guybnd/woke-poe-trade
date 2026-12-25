@@ -55,6 +55,22 @@ describe('the overlay windows', () => {
     expect(o.shown()).toEqual([])
   })
 
+  it('make way for one the native app draws only if the app says it is alone', () => {
+    vi.stubGlobal('wokeNative', ['card', 'tool'])
+    vi.stubGlobal('wokeAlone', ['card'])
+    vi.stubGlobal('wokeTell', () => {})
+    try {
+      state.config.widgets.push(widget(5, 'card', 'exclusive', 'hide'), widget(6, 'tool', 'exclusive', 'show'))
+      o.setActive(true)
+      expect(o.shown()).toEqual(['menu', 'timer', 'tool'])
+      o.wm.show(5)
+      expect(o.shown()).toEqual(['card'])
+      o.wm.show(3)
+      expect(o.shown()).toEqual(['menu', 'timer', 'price-check', 'tool'])
+      expect(o.wm.widgets.value.find(w => w.wmId === 5)!.wmWants).toBe('hide')
+    } finally { vi.unstubAllGlobals() }
+  })
+
   it('make way for Settings, which closes when another opens', () => {
     o.setActive(true)
     o.wm.show(4)

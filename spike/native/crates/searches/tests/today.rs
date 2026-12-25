@@ -98,3 +98,17 @@ fn pictures() {
         assert!(art::FOLDER_ICONS.iter().filter(|i| art::of_folder(i, &data).is_some()).count() > 10);
     }
 }
+
+#[test]
+fn the_search_finds_them() {
+    for v in answers("box") {
+        for poe2 in [false, true] {
+            let saved = Saved::read(&list(&v["list"], poe2), poe2);
+            for f in v["found"].as_array().unwrap() {
+                let (typed, want) = (s(&f[0]), &f[1]);
+                let got = if typed.trim().encode_utf16().count() < 3 { vec![] } else { woke_search_rows::saved::find(woke_searches::search_box::kept(&saved), typed) };
+                assert_eq!(json!(got), *want, "{typed:?} {}", v["list"]);
+            }
+        }
+    }
+}
