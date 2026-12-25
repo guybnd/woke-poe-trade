@@ -285,7 +285,7 @@ export class FakeApp {
     await runWokeHandler('personal-set', { on: true })
   }
 
-  // OCR workers (tesseract, about 100 MB each) loaded right now.
+  // OCR workers (tesseract, about 80 MB each) loaded right now.
   ocrWorkers () { return OcrWorker.live }
 }
 

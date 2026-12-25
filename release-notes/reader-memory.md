@@ -1,0 +1,1 @@
+- Essence scan and Expedition Solver: their text reader sets aside about 220 MB less of your PC's memory.
