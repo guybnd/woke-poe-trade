@@ -1669,6 +1669,46 @@ mod shown {
     #[gpui::test]
     fn alt_keeps_a_tooltip_poe2(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe2, true, cx) }
 
+    /// Drawn in place, each underlined word opens what it means under the pointer, with no key held; so does a line outside a tooltip.
+    struct InPlace { tip: gpui::AnyView, line: &'static str, poe2: bool }
+    impl Render for InPlace {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().flex().flex_col().child(self.tip.clone()).child(div().h(px(60.)).child(crate::item_tip::explained("line", self.line, self.poe2)))
+        }
+    }
+    fn words_open_in_place(game: Game, unique: &str, line: &'static str, terms: &[&str], cx: &mut TestAppContext) {
+        use crate::item_tip::{Here, in_place, is_prepared, prepare};
+        cx.executor().allow_parking();
+        crate::item_tip::set_data_root(public());
+        woke_ui::places::on();
+        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        prepare(&data);
+        while !is_prepared(&data) { std::thread::sleep(Duration::from_millis(5)) }
+        let tips = super::super::related::read_tips(&data).unwrap();
+        let info = data.items_by_ref(woke_core::Namespace::Unique, unique).unwrap()[0].clone();
+        let mods = woke_net::related::made::shown_mods(&data, &tips, &info).unwrap();
+        let of = Here { name: unique.into(), mods, ..Here::default() };
+        let (_, cx) = cx.add_window_view(|w, cx| InPlace { tip: in_place(&data, &of, 460., w, cx).unwrap(), line, poe2: game == Game::Poe2 });
+        cx.simulate_resize(size(px(1200.), px(800.)));
+        shows(cx);
+        let _ = woke_ui::places::taken();
+        assert!(!shows(cx));
+        let scale = cx.update(|w, _| w.scale_factor());
+        let all: Vec<_> = woke_ui::places::taken().into_iter().flatten().filter_map(|(n, b)| Some((n.strip_prefix("keyword ")?.to_string(), b.map(|v| px(v as f32 / scale))))).collect();
+        for t in terms { assert!(all.iter().any(|a| a.0 == *t), "{t}: {all:?}") }
+        for (term, [x, y, w, h]) in all {
+            cx.simulate_mouse_move(point(x + w / 2., y + h / 2.), None, Modifiers::none());
+            cx.executor().advance_clock(Duration::from_millis(600));
+            assert!(shows(cx), "{term}");
+            cx.simulate_mouse_move(point(px(1100.), px(700.)), None, Modifiers::none());
+            assert!(!shows(cx), "{term} goes with the pointer");
+        }
+    }
+    #[gpui::test]
+    fn words_open_in_place_poe1(cx: &mut TestAppContext) { words_open_in_place(Game::Poe1, "Cloak of Tawm'r Isley", "You have Onslaught while on Low Life", &["Blind", "Onslaught"], cx) }
+    #[gpui::test]
+    fn words_open_in_place_poe2(cx: &mut TestAppContext) { words_open_in_place(Game::Poe2, "Greentusk", "Bow: 16% increased Projectile Speed", &["Parried", "Hit Damage", "Projectile"], cx) }
+
     use gpui::{Bounds, Entity, MouseButton, Pixels, Point};
     use woke_ui::kept::KeptTips;
 

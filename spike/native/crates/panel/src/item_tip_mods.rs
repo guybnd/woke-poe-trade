@@ -81,7 +81,8 @@ impl Line {
         let color = place.shade(&whole).unwrap_or(color);
         let skill = place.skill(&whole);
         let mut spans: Vec<Span> = line.parts.iter().flat_map(|p| match p {
-            p if p.number => vec![span(p.text.as_str(), NUMBER_FACE, c(0xffffff))],
+            // The game writes what a mod can roll as the rest of its line.
+            p if p.number && !place.ranges => vec![span(p.text.as_str(), NUMBER_FACE, c(0xffffff))],
             p if p.raw => vec![span(p.text.as_str(), RAW_FACE, c(0x8888ff))],
             p if p.range => vec![span(p.text.as_str(), RANGE_FACE, RANGE)],
             p => match skill.as_ref().and_then(|s| Some((s, p.text.split_once(&s.name)?))) {
@@ -90,7 +91,7 @@ impl Line {
             },
         }).collect();
         if place.faint(&whole) { for s in &mut spans { s.color.a *= 0.6 } }
-        let small = Face { size: 11., lead: 1., ..NUMBER_FACE };
+        let small = Face { size: 11., lead: 1., ..BADGE_FACE };
         let quality = line.quality.map(|q| {
             let s = Span { color: roll_colour(q as f32), ..span(format!("{q}%"), small, FG) };
             (q as f32, Rc::new(lay(&[s], small, 100., true, window)))
@@ -106,10 +107,10 @@ impl Line {
         }
     }
 
-    fn draw(&self) -> Div {
+    fn draw(&self, live: Option<bool>) -> Div {
         let under = if self.quality.is_some() { 4. } else { 2. };
         let hang = |d: Div| d.absolute().left(relative(1.));
-        div().flex().justify_center().child(div().relative().flex_none().w(px(self.text.w)).pb(px(under)).child(self.text.draw_with_skills())
+        div().flex().justify_center().child(div().relative().flex_none().w(px(self.text.w)).pb(px(under)).map(|d| match live { Some(poe2) => d.child(self.text.draw_live(poe2)), None => d.child(self.text.draw()) })
             .when(self.corrupt, |d| d.child(diamond().absolute().left(px(-16.)).top(px(4.75))))
             .children(self.icon.iter().map(|i| div().absolute().left(px(-21.)).top(px((self.text.h + under) / 2. - 9.)).child(picture(i, 16.))))
             .children(self.spot.iter().map(|(s, t)| hang(div()).top_0().bottom_0().flex().items_center().child(spot(s, t))))
@@ -217,7 +218,7 @@ impl Group {
         self.lines.iter().map(|l| l.text.w).fold(head, f32::max) + 2. * self.margin + 12.
     }
 
-    pub fn draw(&self) -> Div {
+    pub fn draw(&self, live: Option<bool>) -> Div {
         let badges = |by_name: bool| self.tags.iter().map(move |(t, crafted)| badge(t, *crafted, by_name));
         div().relative().flex().flex_col().px(px(self.margin)).mt(px(self.gap))
             .children(self.heading.as_ref().map(|(text, icon)| div().flex().justify_center().h(px(text.h))
@@ -228,6 +229,6 @@ impl Group {
                 Some(m) => d.child(altar(m)),
                 None => d.children(badges(false)),
             })))
-            .children(self.lines.iter().map(Line::draw))
+            .children(self.lines.iter().map(|l| l.draw(live)))
     }
 }

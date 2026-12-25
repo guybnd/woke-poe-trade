@@ -2352,6 +2352,7 @@ pub fn run(args: &[String]) {
         if !listen.is_empty() { let host = host.clone(); woke_base::spawn("page listener", move || host.listen(&listen)); }
         if !test { crate::admin::start(host.setup.clone(), word) }
         host.with_looks(|l| looks::first(l, cx));
+        checks::keep_tip_days();
         let span = checks::first_span(|| host.setup.page_storage());
         let (first, sight, titled) = (host.clone(), host.clone(), stand_in.is_some());
         let own_title = host.setup.settings()["windowTitle"].as_str().unwrap_or("").to_string();

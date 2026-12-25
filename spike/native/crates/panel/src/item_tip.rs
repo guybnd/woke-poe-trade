@@ -12,11 +12,14 @@ pub(crate) mod inspect;
 pub(crate) mod named;
 #[path = "item_tip_here.rs"]
 pub(crate) mod here;
+pub use inspect::explained;
 pub use here::{Granted, Here, base_in_place, gem_in_place, granted, implicits_of, in_place, is_gear, is_prepared, prepare, skill_card};
 use here::Place;
 #[path = "item_tip_mods.rs"]
 mod mods;
 pub(crate) use mods::spot_box;
+#[path = "item_tip_stack.rs"]
+pub(crate) mod stack;
 #[path = "item_tip_text.rs"]
 pub(crate) mod text;
 
@@ -83,6 +86,17 @@ impl Look {
         let look = Look { poe2, frame, relic: rarity == "RELIC", name, edge, label: FAINT, value: c(0xffffff), aug: MAGIC, corrupted: DOWN, enchant: MOD_ENCHANT };
         if poe2 { Look { label: c(0x858585), value: c(0xdedcd8), aug: c(0x8e8cf0), corrupted: c(0xbf6669), enchant: c(0xc5def1), ..look } } else { look }
     }
+    /// One of the game's frames by its name, for what has no rarity.
+    fn framed(poe2: bool, frame: &'static str) -> Look {
+        let look = Look::new(poe2, match frame { "unique" => "UNIQUE", "rare" => "RARE", "magic" => "MAGIC", _ => "NORMAL" });
+        let (name, edge) = match frame {
+            "currency" => (CURRENCY, 0xaa9e82),
+            "card" => (DIVINATION, 0x7fb5d6),
+            "gem" => (GEM, 0x1ba29b),
+            _ => return look,
+        };
+        Look { frame, name, edge, ..look }
+    }
     fn flavour(&self) -> Rgba { UNIQUE }
     /// Whose pictures its bars are.
     fn kind(&self) -> &'static str { if self.relic { "relic" } else { self.frame } }
@@ -106,13 +120,17 @@ enum Block {
     Lines(Vec<Rc<Rich>>),
     Sockets { label: Rc<Rich>, count: String, full: bool, groups: Vec<Vec<char>> },
     Mods(Vec<Group>),
+    /// What it does on each kind of gear.
+    Slots(stack::Rows),
+    /// Goes on from the one above it: no line between them.
+    On(Box<Block>),
     /// A mod's tiers in three columns: which, its values, the item level it needs.
     Ladder(Vec<[Rc<Rich>; 3]>),
 }
 
 struct Foot { stats: Vec<Rc<Rich>>, note: Option<Rc<Rich>> }
 
-struct ItemTip { look: Look, w: f32, head: Head, blocks: Vec<Block>, foot: Option<Foot>, strip: Option<named::Strip>, /** As wide as it can be. */ max: f32 }
+struct ItemTip { look: Look, w: f32, head: Head, blocks: Vec<Block>, foot: Option<Foot>, strip: Option<Rc<named::Priced>>, /** As wide as it can be. */ max: f32, /** Drawn in place, where the pointer reaches its words. */ live: bool }
 
 impl Head {
     fn read(tip: &TipItem, look: &Look, max: f32, window: &Window) -> Head {
@@ -213,8 +231,9 @@ impl ItemTip {
         let worded: Vec<String> = detail.implicits.iter().chain(detail.groups.iter().flat_map(|g| &g.lines)).map(|l| l.parts.iter().filter(|p| !p.range && !p.raw).map(|p| p.text.as_str()).collect()).collect();
         let base = if tip.base.is_empty() { &tip.name } else { &tip.base };
         let base = data.items_by_ref(woke_core::data::Namespace::Item, base.split(" (").next().unwrap_or(base)).and_then(|l| l.first()?.armour.clone());
-        // By name its numbers are ranges, which no steps lead to.
+        // By name its numbers are ranges, which no steps lead to and no roll stands out in.
         let by_name = item["byName"] == true;
+        let place = &place.clone().of_ranges(by_name);
         let adds_up = |l: &[PropPart]| {
             if by_name { return None }
             let label = l.first().filter(|p| p.tone == Tone::Label)?.text.trim_end().trim_end_matches(':');
@@ -268,7 +287,7 @@ impl ItemTip {
         });
         let head = Head::read(&tip, &look, max, window);
         let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), foot.as_ref().map_or(0., Foot::width)]).fold(0., f32::max);
-        ItemTip { w: (inner + 2.).ceil().clamp(MIN.min(max), max), look, head, blocks, foot, strip: None, max }
+        ItemTip { w: (inner + 2.).ceil().clamp(MIN.min(max), max), look, head, blocks, foot, strip: None, max, live: place.here }
     }
 }
 
@@ -288,6 +307,11 @@ impl ItemTip {
         self.w = self.w.max((block.width(window) + 2.).ceil()).min(self.max);
         self.blocks.push(block);
     }
+    /// Its price, as the last row of its box.
+    fn sell(&mut self, price: Option<Rc<named::Priced>>) {
+        if price.is_some() { self.w = self.w.max(named::ROOM).min(self.max) }
+        self.strip = price;
+    }
 }
 
 impl Block {
@@ -295,24 +319,28 @@ impl Block {
         match self {
             Block::Lines(l) => l.iter().map(|l| l.w).fold(0., f32::max) + 28.,
             Block::Ladder(rows) => (0..3).map(|i| rows.iter().map(|r| r[i].w).fold(0., f32::max)).sum::<f32>() + 24. + 28.,
+            Block::Slots(r) => r.width(),
+            Block::On(b) => b.width(window),
             Block::Mods(g) => g.iter().map(Group::width).fold(0., f32::max),
             Block::Sockets { label, count, groups, .. } => {
-                let count = lay(&[span(count.as_str(), Face { size: 11.5, ..NUMBER_FACE }, FG)], LINE_FACE, MAX, false, window).w + 14.;
+                let count = lay(&[span(count.as_str(), BADGE_FACE, FG)], LINE_FACE, MAX, false, window).w + 14.;
                 let group = |g: &Vec<char>| if g.len() > 1 { 24. * g.len() as f32 + 2. } else { 18. };
                 28. + label.w + count + groups.iter().map(group).sum::<f32>() + 14. * (groups.len() + 1) as f32
             }
         }
     }
-    fn draw(&self) -> Div {
+    /// `live`: in place, and in which game.
+    fn draw(&self, live: Option<bool>) -> Div {
         let body = div().relative().flex().flex_col().items_center().px(px(14.)).py(px(5.));
         match self {
-            Block::Lines(l) if l.iter().any(|l| l.has_skill()) => body.children(l.iter().map(|l| l.draw_with_skills())),
-            Block::Lines(l) => body.child(stack(l, true)),
+            Block::Lines(l) => match live { Some(poe2) => body.child(stack_live(l, poe2)), None => body.child(stack(l, true)) },
             Block::Ladder(rows) => {
                 let column = |i: usize| div().flex().flex_col().gap(px(1.)).children(rows.iter().map(|r| r[i].draw()));
                 body.child(div().w_full().flex().gap(px(12.)).child(column(0)).child(column(1).flex_1()).child(column(2)))
             }
-            Block::Mods(g) => body.px(px(6.)).items_stretch().children(g.iter().map(Group::draw)),
+            Block::Slots(r) => body.child(r.draw()),
+            Block::On(b) => return b.draw(live).pt(px(0.)),
+            Block::Mods(g) => body.px(px(6.)).items_stretch().children(g.iter().map(|g| g.draw(live))),
             Block::Sockets { label, count, full, groups } => {
                 let count = div().flex_none().num(SM).font_weight(FontWeight::SEMIBOLD).line_height(px(17.25)).px(px(6.)).border_1().map(|d| if *full {
                     d.text_color(c(0x1a1209)).bg(vertical(c(0xe8c470), c(0xa8792a))).border_color(c(0x7a5518))
@@ -337,12 +365,13 @@ impl Foot {
 }
 
 impl Render for ItemTip {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, w: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let look = self.look;
+        let live = self.live.then_some(look.poe2);
         look.shell(self.w).child(self.head.draw(&look))
-            .children(self.blocks.iter().enumerate().map(|(i, b)| b.draw().when(i > 0, |d| d.child(look.separator()))))
+            .children(self.blocks.iter().enumerate().map(|(i, b)| b.draw(live).when(i > 0 && !matches!(b, Block::On(_)), |d| d.child(look.separator()))))
             .children(self.foot.as_ref().map(|f| f.draw(&look)))
-            .children(self.strip.as_ref().map(|s| s.draw(look.edge)))
+            .children(self.strip.as_ref().map(|s| s.draw(look.edge, w)))
     }
 }
 
@@ -373,6 +402,16 @@ pub(crate) fn bare(data: &GameData, item: &Value, window: &mut Window, cx: &mut 
     }
 }
 
+/// An item's tooltip with its row's own lines and its price in the same box. False: it is one that can't take them.
+pub(crate) fn finish(view: &AnyView, note: Option<&str>, price: Option<Rc<named::Priced>>, window: &Window, cx: &mut App) -> bool {
+    let Ok(tip) = view.clone().downcast::<ItemTip>() else { return false };
+    tip.update(cx, |t, _| {
+        if let Some(n) = note { t.add(vec![n.lines().map(|l| vec![(l.to_string(), DIM)]).collect()], window) }
+        t.sell(price);
+    });
+    true
+}
+
 /// A mod row's tiers (`ladder`: each tier's name, values and item level, with its colour).
 pub(crate) fn ladder_tip(poe2: bool, name: &str, sub: &str, ladder: &[([String; 3], Rgba)], sections: [Vec<(String, Rgba, Face)>; 2], window: &mut Window, cx: &mut App) -> AnyView {
     let look = Look::new(poe2, "NORMAL");
@@ -382,7 +421,7 @@ pub(crate) fn ladder_tip(poe2: bool, name: &str, sub: &str, ladder: &[([String; 
     let mut blocks = vec![Block::Lines(vec![line(sub, LINE_FACE, look.label)]), Block::Ladder(ladder.iter().map(|(t, color)| [cell(&t[0], *color), cell(&t[1], *color), cell(&t[2], *color)]).collect())];
     blocks.extend(sections.iter().filter(|s| !s.is_empty()).map(|s| Block::Lines(s.iter().map(|(t, color, face)| line(t, *face, *color)).collect())));
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX, live: false };
     let view = cx.new(|_| view).into();
     wrap(view, poe2, cx)
 }
@@ -392,16 +431,7 @@ pub(crate) fn ladder_tip(poe2: bool, name: &str, sub: &str, ladder: &[([String; 
 /// lines with their colours.
 pub fn words_tip(poe2: bool, frame: &'static str, name: String, sections: Vec<Vec<(String, Rgba)>>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     move |window, cx| {
-        let mut look = Look::new(poe2, "NORMAL");
-        let (color, edge) = match frame {
-            "currency" => (CURRENCY, 0xaa9e82),
-            "unique" => (if poe2 { c(0xcf7745) } else { UNIQUE }, 0xaf6025),
-            "gem" => (GEM, 0x1ba29b),
-            "rare" => (if poe2 { c(0xeedc99) } else { RARE }, 0xffff77),
-            "magic" => (MAGIC, 0x8888ff),
-            _ => (NORMAL, 0xc8c8c8),
-        };
-        (look.frame, look.name, look.edge) = (frame, color, edge);
+        let look = Look::framed(poe2, frame);
         let tip = TipItem { name: name.clone(), ..TipItem::default() };
         const WIDE: f32 = 420.;
         let blocks: Vec<Block> = sections.iter().filter(|s| !s.is_empty()).map(|s| {
@@ -409,7 +439,7 @@ pub fn words_tip(poe2: bool, frame: &'static str, name: String, sections: Vec<Ve
         }).collect();
         let head = Head::read(&tip, &look, MAX, window);
         let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-        let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX };
+        let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX, live: false };
         let view = cx.new(|_| view).into();
         wrap(view, poe2, cx)
     }
@@ -425,7 +455,7 @@ pub fn passive_tip(poe2: bool, of: &passive::Passive, window: &mut Window, cx: &
     let blocks: Vec<Block> = [stats, note].into_iter().filter(|l| !l.is_empty()).map(Block::Lines).collect();
     let head = Head::read(&TipItem { name: of.name.to_string(), ..TipItem::default() }, &look, MAX, window);
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX, live: false };
     let view = cx.new(|_| view).into();
     wrap(view, poe2, cx)
 }

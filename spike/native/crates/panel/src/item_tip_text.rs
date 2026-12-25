@@ -27,8 +27,11 @@ pub const LINE_FACE: Face = face(LABEL, 15., FontWeight::NORMAL);
 pub const NAME_FACE: Face = face(LABEL, 18., FontWeight::NORMAL);
 pub const HEADING_FACE: Face = face(LABEL, 13., FontWeight::NORMAL);
 pub const FOOT_FACE: Face = face(BODY, 11.5, FontWeight::NORMAL);
-pub const NUMBER_FACE: Face = face(NUM, 13., FontWeight::SEMIBOLD);
-pub const RANGE_FACE: Face = face(NUM, 13., FontWeight::NORMAL);
+/// Numbers stand in the game's own font, as its tooltips have them.
+pub const NUMBER_FACE: Face = LINE_FACE;
+pub const RANGE_FACE: Face = LINE_FACE;
+/// What is written small on a badge.
+pub const BADGE_FACE: Face = face(NUM, 11.5, FontWeight::SEMIBOLD);
 pub const RAW_FACE: Face = Face { lead: 0., rise: 5., ..face(NUM, 11., FontWeight::NORMAL) };
 pub const DESC_FACE: Face = Face { italic: true, ..face(BODY, 15., FontWeight::NORMAL) };
 
@@ -158,7 +161,8 @@ impl Rich {
             let _ = s.line.paint(point(x, baseline - s.line.ascent), s.line.ascent + s.line.descent, TextAlign::Left, None, window, cx);
         }
     }
-    fn words(&self, lit: bool, b: Bounds<Pixels>, w: &Window) {
+    /// `live`: its words open by themselves, without Alt.
+    fn words(&self, lit: bool, live: bool, b: Bounds<Pixels>, w: &Window) {
         if lit { line_placed(&self.text) }
         woke_ui::places::line(&self.text, b, w);
         for s in &self.segs {
@@ -166,33 +170,55 @@ impl Rich {
             let l = &s.line;
             let at = Bounds::new(point(b.origin.x + px(s.x), b.origin.y + px(s.baseline) - l.ascent), size(px(s.width), l.ascent + l.descent));
             if let super::inspect::Say::Keyword { term, .. } = &**say { woke_ui::places::line(&format!("keyword {term}"), at, w) }
-            super::inspect::word(say, at, w);
+            if !live { super::inspect::word(say, at, w) }
         }
     }
-    pub fn has_skill(&self) -> bool { self.segs.iter().any(|s| s.skill.is_some()) }
-    /// With the tooltip of each skill it names over that skill's words.
-    pub fn draw_with_skills(self: &Rc<Self>) -> gpui::Stateful<gpui::Div> {
-        let over = self.segs.iter().filter_map(|s| {
-            let skill = s.skill.clone()?;
-            // `granted` only names skills that have a text.
-            Some(gpui::div().placed(SharedString::from(format!("skill {}", skill.name))).absolute().left(px(s.x)).top(px(s.baseline - f32::from(s.line.ascent))).w(px(s.width)).h(px(f32::from(s.line.ascent + s.line.descent) + 3.))
-                .tooltip(move |w, cx| super::skill_card(&skill, w, cx).unwrap_or_else(|| cx.new(|_| gpui::Empty).into())))
-        });
-        // Two lines can name one skill.
-        gpui::div().id(SharedString::from(self.text.clone())).relative().flex_none().child(self.draw()).children(over.collect::<Vec<_>>())
+    /// Over each word that says more, its tooltip: a skill's, or what a keyword means.
+    fn over(&self, poe2: bool) -> Vec<gpui::Stateful<gpui::Div>> {
+        let mut out = vec![];
+        let mut segs = self.segs.iter().peekable();
+        while let Some(s) = segs.next() {
+            if s.skill.is_none() && s.say.is_none() { continue }
+            // A keyword is drawn in parts where one of its words has a colour of its own.
+            let mut right = s.x + s.width;
+            while let Some(n) = segs.next_if(|n| n.baseline == s.baseline && s.say.as_ref().zip(n.say.as_ref()).is_some_and(|(a, b)| Arc::ptr_eq(a, b))) { right = n.x + n.width }
+            let at = |d: gpui::Stateful<gpui::Div>| d.absolute().left(px(s.x)).top(px(s.baseline - f32::from(s.line.ascent))).w(px(right - s.x)).h(px(f32::from(s.line.ascent + s.line.descent) + 3.));
+            out.push(match (&s.skill, &s.say) {
+                // `granted` only names skills that have a text.
+                (Some(skill), _) => { let skill = skill.clone(); at(gpui::div().placed(SharedString::from(format!("skill {}", skill.name)))).tooltip(move |w, cx| super::skill_card(&skill, w, cx).unwrap_or_else(|| cx.new(|_| gpui::Empty).into())) }
+                (_, Some(say)) => at(gpui::div().id(("word", out.len()))).tooltip(super::inspect::word_tip(say.clone(), poe2)),
+                _ => continue,
+            });
+        }
+        out
     }
+    /// Drawn in place, where the pointer reaches its words.
+    pub fn draw_live(self: &Rc<Self>, poe2: bool) -> gpui::Div { stack_live(std::slice::from_ref(self), poe2) }
     pub fn draw(self: &Rc<Self>) -> gpui::Canvas<()> { self.placed(true) }
     /// The name bar's and the foot's, which two tooltips don't compare.
     pub fn draw_plain(self: &Rc<Self>) -> gpui::Canvas<()> { self.placed(false) }
     fn placed(self: &Rc<Self>, lit: bool) -> gpui::Canvas<()> {
         let (rich, words) = (self.clone(), self.clone());
-        canvas(move |b, w, _| words.words(lit, b, w), move |b, _, w, cx| rich.paint(lit, b, w, cx)).flex_none().w(px(self.w)).h(px(self.h))
+        canvas(move |b, w, _| words.words(lit, false, b, w), move |b, _, w, cx| rich.paint(lit, b, w, cx)).flex_none().w(px(self.w)).h(px(self.h))
     }
 }
 
 /// Lines one under the other, drawn as one: each line's height ends in a part of a
 /// pixel, and rounded one by one they would drift apart.
-pub fn stack(lines: &[Rc<Rich>], lit: bool) -> gpui::Canvas<()> {
+pub fn stack(lines: &[Rc<Rich>], lit: bool) -> gpui::Canvas<()> { stacked(lines, lit, false) }
+/// The same in place: each word that says more opens its tooltip under the pointer.
+pub fn stack_live(lines: &[Rc<Rich>], poe2: bool) -> gpui::Div {
+    let w = lines.iter().map(|l| l.w).fold(0., f32::max);
+    let mut y = 0.;
+    let over: Vec<_> = lines.iter().enumerate().filter_map(|(i, l)| {
+        let (top, over) = (y, l.over(poe2));
+        y += l.h;
+        // Two lines can name one skill.
+        (!over.is_empty()).then(|| gpui::div().id(SharedString::from(format!("{i} {}", l.text))).absolute().left(px((w - l.w) / 2.)).top(px(top)).w(px(l.w)).h(px(l.h)).children(over))
+    }).collect();
+    gpui::div().relative().flex_none().child(stacked(lines, true, true)).children(over)
+}
+fn stacked(lines: &[Rc<Rich>], lit: bool, live: bool) -> gpui::Canvas<()> {
     let (lines, words) = (lines.to_vec(), lines.to_vec());
     let (w, h) = (lines.iter().map(|l| l.w).fold(0., f32::max), lines.iter().map(|l| l.h).sum::<f32>());
     fn each(lines: &[Rc<Rich>], b: Bounds<Pixels>, mut f: impl FnMut(&Rich, Bounds<Pixels>)) {
@@ -202,7 +228,7 @@ pub fn stack(lines: &[Rc<Rich>], lit: bool) -> gpui::Canvas<()> {
             y += px(l.h);
         }
     }
-    canvas(move |b, window, _| each(&words, b, |l, b| l.words(lit, b, window)), move |b, _, window, cx| each(&lines, b, |l, b| l.paint(lit, b, window, cx))).flex_none().w(px(w)).h(px(h))
+    canvas(move |b, window, _| each(&words, b, |l, b| l.words(lit, live, b, window)), move |b, _, window, cx| each(&lines, b, |l, b| l.paint(lit, b, window, cx))).flex_none().w(px(w)).h(px(h))
 }
 
 // ---- words ----
@@ -261,12 +287,14 @@ fn shown(text: &str) -> String {
 
 /// The phrases the game links in its tooltips (keywords.json).
 #[derive(Default)]
-pub struct Keywords(HashMap<char, Vec<(String, bool, Option<Arc<Say>>)>>);
+pub struct Keywords(HashMap<char, Vec<Phrase>>);
+/// Its words, whether it's a buff, and what it means.
+type Phrase = (String, bool, Option<Arc<Say>>);
 
 impl Keywords {
     pub fn read(json: &str) -> Option<Keywords> {
         let file: serde_json::Value = serde_json::from_str(json).ok()?;
-        let mut by: HashMap<char, Vec<(String, bool, Option<Arc<Say>>)>> = HashMap::new();
+        let mut by: HashMap<char, Vec<Phrase>> = HashMap::new();
         let mut said: HashMap<&str, Arc<Say>> = HashMap::new();
         for (id, k) in file.get("k")?.as_object()? {
             let (Some(term), Some(means)) = (k[0].as_str(), k[1].as_str()) else { continue };
@@ -285,23 +313,34 @@ impl Keywords {
     #[cfg(test)]
     pub fn means(&self) -> impl Iterator<Item = &str> { self.0.values().flatten().filter_map(|p| match p.2.as_deref()? { Say::Keyword { means, .. } => Some(means.as_str()), _ => None }) }
 
-    /// Item text as the tooltip draws it: keywords underlined, words coloured.
-    pub fn spans(&self, text: &str, face: Face, color: Rgba) -> Vec<Span> {
+    /// The keywords of a text: where each begins, and what it is.
+    fn found(&self, text: &str) -> Vec<(usize, &Phrase)> {
         let joins = |ch: char| is_word(ch) || ch == '\'' || ch == '-';
         let mut out = vec![];
-        let (mut from, mut at) = (0, 0);
+        let mut at = 0;
         while at < text.len() {
             let ch = text[at..].chars().next().unwrap();
             let hit = if text[..at].ends_with(joins) { None } else {
                 self.0.get(&ch).and_then(|l| l.iter().find(|(p, ..)| text[at..].starts_with(p.as_str()) && !text[at + p.len()..].starts_with(joins)))
             };
-            let Some((phrase, buff, say)) = hit else { at += ch.len_utf8(); continue };
+            match hit { Some(p) => { out.push((at, p)); at += p.0.len() } None => at += ch.len_utf8() }
+        }
+        out
+    }
+    /// Where the words are that there is something to say of, and what.
+    pub fn said(&self, text: &str) -> Vec<(std::ops::Range<usize>, Arc<Say>)> { self.found(text).into_iter().filter_map(|(at, (p, _, say))| Some((at..at + p.len(), say.clone()?))).collect() }
+
+    /// Item text as the tooltip draws it: keywords underlined, words coloured.
+    pub fn spans(&self, text: &str, face: Face, color: Rgba) -> Vec<Span> {
+        let mut out = vec![];
+        let mut from = 0;
+        for (at, (phrase, buff, say)) in self.found(text) {
             words(&text[from..at], face, color, None, None, &mut out);
             let own = if *buff { BUFF } else { color };
-            let under = Some(Hsla::from(Rgba { a: own.a * 0.7, ..own }));
+            // A word that opens nothing doesn't look as if it did.
+            let under = say.as_ref().map(|_| Hsla::from(Rgba { a: own.a * 0.7, ..own }));
             if *buff { out.push(Span { under, say: say.clone(), ..span(phrase.as_str(), face, own) }) } else { words(phrase, face, own, under, say.as_ref(), &mut out) }
-            at += phrase.len();
-            from = at;
+            from = at + phrase.len();
         }
         words(&text[from..], face, color, None, None, &mut out);
         out

@@ -20,17 +20,21 @@ use woke_net::table::tip::{TipItem, tip_item};
 use woke_ui::theme::*;
 
 /// How a tooltip is laid out, and what of it is marked.
+#[derive(Clone)]
 pub(crate) struct Place {
     pub max: f32,
     margin: f32,
     /// Drawn in place, where the pointer reaches its words.
-    here: bool,
+    pub here: bool,
+    /// Its numbers are what it can roll, not what it did.
+    pub ranges: bool,
     poe2: bool,
     lit: Option<String>,
     faint: Vec<String>,
 }
-impl Default for Place { fn default() -> Place { Place { max: MAX, margin: MARGIN, here: false, poe2: false, lit: None, faint: vec![] } } }
+impl Default for Place { fn default() -> Place { Place { max: MAX, margin: MARGIN, here: false, ranges: false, poe2: false, lit: None, faint: vec![] } } }
 impl Place {
+    pub fn of_ranges(self, ranges: bool) -> Place { Place { ranges, ..self } }
     pub fn margin(&self) -> f32 { self.margin }
     /// What the lines of its mods have.
     pub fn middle(&self) -> f32 { self.max - 2. - 12. - 2. * self.margin }
@@ -139,7 +143,7 @@ pub fn in_place(data: &GameData, of: &Here, wide: f32, window: &Window, cx: &mut
     item["exact"] = of.exact.into();
     if let Some(l) = of.level { item["level"] = l.into() }
     let tip = tip_item(&item).unwrap_or_else(|| TipItem { rarity: "UNIQUE", name: of.name.clone(), base: of.mods.base.clone(), ..TipItem::default() });
-    let place = Place { max: wide, margin: 10., here: true, poe2: data.is_poe2(), lit: of.lit.as_deref().map(plain_line), faint: of.faint.iter().map(|l| plain_line(l)).collect() };
+    let place = Place { max: wide, margin: 10., here: true, ranges: true, poe2: data.is_poe2(), lit: of.lit.as_deref().map(plain_line), faint: of.faint.iter().map(|l| plain_line(l)).collect() };
     let mut view = read(data, &item, tip, &place, window, cx);
     view.w = wide;
     Some(cx.new(|_| view).into())
@@ -154,7 +158,7 @@ pub fn base_in_place(data: &GameData, name: &str, wide: f32, window: &Window, cx
     let groups = name_facts::base_of(data, name);
     if groups.is_empty() { return None }
     let head = Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, &look, wide, window);
-    let mut view = ItemTip { w: wide.max(MIN.min(wide)), look, head, blocks: vec![], foot: None, strip: None, max: wide };
+    let mut view = ItemTip { w: wide.max(MIN.min(wide)), look, head, blocks: vec![], foot: None, strip: None, max: wide, live: true };
     let ink = |c: Rgba| if c == DIM { look.label } else if c == FG { look.value } else { c };
     for g in groups {
         let lines = g.into_iter().map(|l| {

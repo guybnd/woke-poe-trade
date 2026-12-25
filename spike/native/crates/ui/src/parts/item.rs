@@ -12,8 +12,9 @@ use std::sync::Arc;
 /// `kind`: poe.ninja's word for what it is ("UniqueArmour"), where it's known:
 /// some names are two things. `variant`: which of its versions. `note`: your own lines under its tooltip's.
 /// `instead`: what its tooltip says when nothing is known of the name. `unpriced`: the name's price isn't this one's, so its menu says none.
+/// `gear`: the class of the item it's to be used on, whose lines its tooltip puts first (`on_gear`).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Named { pub name: SharedString, pub kind: Option<SharedString>, pub variant: Option<SharedString>, pub note: Option<SharedString>, pub instead: Option<SharedString>, pub unpriced: bool }
+pub struct Named { pub name: SharedString, pub kind: Option<SharedString>, pub variant: Option<SharedString>, pub note: Option<SharedString>, pub instead: Option<SharedString>, pub unpriced: bool, pub gear: Option<SharedString> }
 impl Named {
     pub fn new(name: impl Into<SharedString>) -> Named { Named { name: name.into(), ..Named::default() } }
     pub fn kind(self, kind: Option<impl Into<SharedString>>) -> Named { Named { kind: kind.map(Into::into), ..self } }
@@ -57,6 +58,16 @@ pub fn is(what: Is, name: &str) -> bool { items().is_some_and(|i| i.is(what, nam
 /// `Items::bases`.
 pub fn bases(unique: &str) -> Vec<String> { items().map_or(vec![], |i| i.bases(unique)) }
 
+thread_local! { static GEAR: RefCell<Option<SharedString>> = const { RefCell::new(None) } }
+fn gear() -> Option<SharedString> { GEAR.with_borrow(Clone::clone) }
+/// Every item named while `draw` runs is there to be used on one of this class: the Craft window's.
+pub fn on_gear<T>(class: &str, draw: impl FnOnce() -> T) -> T {
+    let was = GEAR.replace(Some(class.to_owned().into()).filter(|c: &SharedString| !c.is_empty()));
+    let out = draw();
+    GEAR.set(was);
+    out
+}
+
 /// Its picture alone, as `widgets::item_picture` takes it.
 pub fn picture(of: &Named) -> Option<String> { items().and_then(|i| i.picture(of)) }
 /// Its picture, or `instead`, a Font Awesome sign.
@@ -86,11 +97,13 @@ pub fn names(d: Stateful<Div>, of: Named, popups: &Entity<Popups>, more: impl Fn
 pub fn tooltip(of: &Named, w: &mut Window, cx: &mut App) -> Option<gpui::AnyView> { Some(items()?.tip(of, w, cx)) }
 /// Its tooltip alone.
 pub fn tipped(d: Stateful<Div>, of: Named) -> Stateful<Div> {
+    let of = Named { gear: of.gear.clone().or_else(gear), ..of };
     if items().is_none() { return d }
     d.tooltip(move |w, cx| tooltip(&of, w, cx).unwrap_or_else(|| cx.new(|_| gpui::Empty).into()))
 }
 /// The same after `wait`, and also while something is held on the mouse, when the others stay away.
 pub fn tipped_in_hand(d: Stateful<Div>, of: Named, wait: std::time::Duration) -> Stateful<Div> {
+    let of = Named { gear: of.gear.clone().or_else(gear), ..of };
     if items().is_none() { return d }
     d.tooltip(move |w, cx| {
         let tip = tooltip(&of, w, cx).unwrap_or_else(|| cx.new(|_| gpui::Empty).into());

@@ -37,6 +37,7 @@ mod maps;
 pub use maps::{mod_tip, rating_box};
 mod menu;
 mod name_facts;
+mod name_rows;
 mod nightmare_strip;
 pub mod own;
 mod no_answer;

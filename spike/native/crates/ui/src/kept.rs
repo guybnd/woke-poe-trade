@@ -36,6 +36,8 @@ thread_local! {
     static KEPT: Cell<bool> = const { Cell::new(false) };
     /// Alt is held in the game, which has the keyboard.
     static IN_GAME: Cell<bool> = const { Cell::new(false) };
+    /// The kept tooltip being drawn takes clicks.
+    static NEAR: Cell<bool> = const { Cell::new(false) };
 }
 /// Alt shows more in the tooltip being made: it says so at its foot.
 pub fn says() { SAID.set(true) }
@@ -43,6 +45,9 @@ pub fn says() { SAID.set(true) }
 pub fn is_kept() -> bool { KEPT.get() }
 /// Alt is held, in our window or in the game under it.
 pub fn alt(w: &Window) -> bool { w.modifiers().alt || IN_GAME.get() }
+
+/// The tooltip being drawn stays where it is, so what is in it can be clicked: one kept, or with Alt held.
+pub fn holds(w: &Window) -> bool { w.modifiers().alt || NEAR.get() }
 
 /// Drawn over a tooltip, outside its box: a word's own card. `true`: over the kept ones.
 pub type Layer = Rc<dyn Fn(bool) -> AnyElement>;
@@ -122,14 +127,17 @@ impl RenderOnce for KeyLine {
 
 /// `top` as wide as it wants to be, and `foot` under it in that width: words that wrap
 /// can only say how tall they are once the width is known.
-struct Under { top: AnyElement, foot: AnyElement }
+/// `near`: it's a kept one that takes clicks.
+struct Under { top: AnyElement, foot: AnyElement, near: bool }
 impl Element for Under {
     type RequestLayoutState = Pixels;
     type PrepaintState = ();
     fn id(&self) -> Option<ElementId> { None }
     fn source_location(&self) -> Option<&'static std::panic::Location<'static>> { None }
     fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, w: &mut Window, cx: &mut App) -> (LayoutId, Pixels) {
+        let was = NEAR.replace(self.near);
         let top = self.top.layout_as_root(AvailableSpace::min_size(), w, cx);
+        NEAR.set(was);
         let foot = self.foot.layout_as_root(gpui::size(AvailableSpace::Definite(top.width), AvailableSpace::MinContent), w, cx);
         let style = Style { size: gpui::size(top.width.into(), (top.height + foot.height).into()), flex_shrink: 0., ..Default::default() };
         (w.request_layout(style, None, cx), top.height)
@@ -188,6 +196,7 @@ impl Render for Tip {
         let away = kept.is_some_and(|k| !k.2);
         div().relative().children(crate::places::spot(move || id.map_or("item-tip".to_string(), |id| format!("kept-tip-{id}")))).debug_selector(|| "item-tip".into()).when(!is_kept, |d| d.p(px(GAP))).flex().flex_col().items_start()
             .child(Under {
+                near: kept.is_some_and(|k| k.2),
                 top: div().relative().child(start).child(self.inner.clone()).child(end).children(handle).children(buttons.into_iter().flatten()).into_any_element(),
                 foot: KeyLine { says: self.says.clone(), kept: kept.map(|_| (away, paired)), menu: self.menu }.into_any_element(),
             })

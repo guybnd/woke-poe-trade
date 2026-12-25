@@ -2,7 +2,7 @@
 //! unit it names (divines so far). They become the text PoE 1's reader already
 //! searches, in Chaos Orbs, with a 7-day line from our own daily record.
 
-use super::book::{OLD_NAMES, Row, is_runic_base};
+use super::book::{OLD_NAMES, Row, is_runic_base, slug_for_type, type_for_slug};
 use crate::js;
 use crate::trade::leagues::{DAY_MS, poe2_league_start};
 use serde::{Deserialize, Serialize};
@@ -250,7 +250,9 @@ pub fn overviews(
         blocks.extend(stand_ins(t, &kept));
     }
     let live = if kept.iter().any(|c| c.fresh) { "" } else { "\"live\":false," };
-    Ok(format!("{{{live}\"overviews\":[{}]}}", blocks.join(",")))
+    // Which days there are prices of (`PriceBook::settled`), after the last block.
+    let ago: Vec<String> = days.ago(now).iter().map(usize::to_string).collect();
+    Ok(format!("{{{live}\"overviews\":[{}]{RECORDED}{}]}}", blocks.join(","), ago.join(",")))
 }
 
 /// What each item was worth over the last league's first days, or the
@@ -320,6 +322,8 @@ pub fn row_key(kind: &str, r: &Row) -> String {
 }
 
 const DAYS_KEPT: usize = 7;
+/// Before the days a download's lines are of.
+pub(super) const RECORDED: &str = ",\"recorded\":[";
 
 /// Our own record: one price per item per day the app loaded prices. A day
 /// nobody played isn't a gap.
@@ -368,21 +372,51 @@ impl PriceDays {
         self.prices.retain(|_, p| p.iter().any(Option::is_some));
     }
 
+    /// How many days ago each kept day was, oldest first, today last. Only the
+    /// last week's: a line is by the calendar, whatever days the app ran on.
+    fn ago(&self, now: f64) -> Vec<usize> {
+        let today = (now / DAY_MS).floor();
+        let mut ago: Vec<usize> = self.days.iter().filter_map(|d| Some(today - (js::date_parse(d)? / DAY_MS).floor())).filter(|a| *a >= 1.0 && *a < DAYS_KEPT as f64).map(|a| a as usize).collect();
+        ago.push(0);
+        ago
+    }
+
     /// A row's line in poe.ninja's units (% change from its first priced day),
-    /// 7 days long, today last at `chaos`.
+    /// a week long, today last at `chaos`. A day without a price is empty,
+    /// also one the app didn't run on.
     pub fn graph(&self, key: &str, chaos: f64, now: f64) -> Vec<Option<f64>> {
-        let mut series = self.prices.get(key).cloned().unwrap_or_else(|| vec![None; self.days.len()]);
-        match series.last_mut() {
-            Some(last) if self.days.last() == Some(&utc_day(now)) => *last = Some(chaos),
-            _ => series.push(Some(chaos)),
+        let today = (now / DAY_MS).floor();
+        let mut week = vec![None; DAYS_KEPT];
+        for (day, price) in self.days.iter().zip(self.prices.get(key).into_iter().flatten()) {
+            let ago = js::date_parse(day).map_or(-1.0, |d| today - (d / DAY_MS).floor());
+            if ago >= 1.0 && ago < DAYS_KEPT as f64 {
+                week[DAYS_KEPT - 1 - ago as usize] = price.filter(|v| *v > 0.0);
+            }
         }
-        let mut series = series.split_off(series.len().saturating_sub(DAYS_KEPT));
-        // Days before the record started take the first recorded price.
-        let first = series[0].filter(|v| *v > 0.0);
-        let pad = DAYS_KEPT - series.len();
-        series.splice(0..0, vec![first; pad]);
-        let Some(base) = series.iter().flatten().copied().find(|v| *v > 0.0) else { return vec![Some(0.0); DAYS_KEPT] };
-        series.iter().map(|v| v.filter(|v| *v > 0.0).map(|v| js::round((v / base - 1.0) * 10000.0) / 100.0)).collect()
+        week[DAYS_KEPT - 1] = Some(chaos).filter(|v| *v > 0.0);
+        let Some(base) = week.iter().flatten().copied().next() else { return week };
+        week.iter().map(|v| v.map(|v| js::round((v / base - 1.0) * 10000.0) / 100.0)).collect()
+    }
+
+    /// Both records' days, for one that was kept in two places. What `self` has of a day stays.
+    pub fn joined(&self, other: &PriceDays) -> PriceDays {
+        let mut all: BTreeMap<&str, Vec<(&PriceDays, usize)>> = BTreeMap::new();
+        for from in [self, other].into_iter().filter(|d| d.is_valid()) {
+            for (i, d) in from.days.iter().enumerate() {
+                all.entry(d).or_default().push((from, i));
+            }
+        }
+        let kept: Vec<_> = all.into_iter().rev().take(DAYS_KEPT).collect::<Vec<_>>().into_iter().rev().collect();
+        let mut out = PriceDays { days: kept.iter().map(|(d, _)| d.to_string()).collect(), ..Default::default() };
+        for key in self.prices.keys().chain(other.prices.keys()) {
+            if !out.prices.contains_key(key) {
+                let row: Vec<_> = kept.iter().map(|(_, at)| at.iter().find_map(|(from, i)| *from.prices.get(key)?.get(*i)?)).collect();
+                if row.iter().any(Option::is_some) {
+                    out.prices.insert(key.clone(), row);
+                }
+            }
+        }
+        out
     }
 }
 
@@ -405,17 +439,43 @@ impl DaysStore<'_> {
         // Days gone by can't be asked for again.
         let _ = woke_base::file::keep(&self.file(league), &json);
     }
+    /// A record that lacks days this app was open on takes them from the prices
+    /// that Market saved those days (background/src/files/market.rs), by the same
+    /// names. `kinds`: the categories a download has. Whether any came in.
+    pub fn fill(&self, league: &str, days: &mut PriceDays, kinds: &[&str], now: f64) -> bool {
+        let folder = self.0.join("woke-market-poe2").join(woke_base::text::safe_name(league)).join("daily");
+        let mut found = PriceDays::default();
+        for ago in (1..DAYS_KEPT).rev() {
+            let day = utc_day(now - ago as f64 * DAY_MS);
+            if days.days.contains(&day) { continue }
+            let Ok(text) = std::fs::read(folder.join(format!("{day}.json"))) else { continue };
+            #[derive(Deserialize)]
+            struct Saved { #[serde(rename = "type")] kind: String, name: String, #[serde(default)] variant: String, chaos: f64 }
+            let Ok(rows) = serde_json::from_slice::<Vec<Saved>>(&text) else { continue };
+            // Market files a category under PoE 1's name for it where there is one.
+            let of: HashMap<&str, &str> = kinds.iter().map(|k| (type_for_slug(&slug_for_type(k, true), k, true), *k)).collect();
+            let prices = rows.into_iter().filter(|r| r.chaos > 0.0).filter_map(|r| Some((format!("{}|{}|{}", of.get(&*r.kind)?, r.name, r.variant), vec![Some(r.chaos)]))).collect::<BTreeMap<_, _>>();
+            if !prices.is_empty() {
+                found = found.joined(&PriceDays { days: vec![day], prices });
+            }
+        }
+        let more = !found.days.is_empty();
+        if more { *days = days.joined(&found) }
+        more
+    }
     /// The records today's page kept (`setup::storage::DAYS`), by league. One of
-    /// our own stays unless theirs goes on longer. How many came in.
+    /// our own gets the days it lacks: days gone by can't be asked for again. How many came in.
     pub fn take_over<'b>(&self, theirs: impl Iterator<Item = (&'b str, &'b str)>) -> usize {
         theirs
             .filter(|(league, text)| {
                 let Some(days) = serde_json::from_str::<PriceDays>(text).ok().filter(|d| d.is_valid() && !d.days.is_empty()) else { return false };
-                let newer = self.load(league).days.last() < days.days.last();
-                if newer {
-                    self.save(league, &days);
+                let ours = self.load(league);
+                let both = ours.joined(&days);
+                let more = both.days != ours.days;
+                if more {
+                    self.save(league, &both);
                 }
-                newer
+                more
             })
             .count()
     }
@@ -469,6 +529,40 @@ mod tests {
         assert!(!store.file("Old").exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
+    /// Two days of prices are two points, where they were, not a week.
+    #[test]
+    fn a_line_has_only_days_with_a_price() {
+        let now = js::date_parse("2025-12-25").unwrap() + 3_600_000.0;
+        let days = |d: &[&str], p: &[Option<f64>]| PriceDays { days: d.iter().map(|d| d.to_string()).collect(), prices: [("a".to_string(), p.to_vec())].into() };
+        let two = days(&["2025-12-24", "2025-12-25"], &[Some(100.0), Some(105.0)]);
+        assert_eq!(two.graph("a", 110.0, now), [None, None, None, None, None, Some(0.0), Some(10.0)]);
+        assert_eq!((two.ago(now), two.graph("new", 5.0, now)), (vec![1, 0], vec![None, None, None, None, None, None, Some(0.0)]));
+        // Not run for days, and one over a week ago.
+        let far = days(&["2025-12-10", "2025-12-20", "2025-12-23"], &[Some(1.0), Some(50.0), None]);
+        assert_eq!((far.graph("a", 100.0, now), far.ago(now)), (vec![None, Some(0.0), None, None, None, None, Some(100.0)], vec![5, 2, 0]));
+    }
+    /// Guy's record of 25 December: one record had taken the other's place, and Market's own files still had the day.
+    #[test]
+    fn a_lost_day_comes_back_from_the_saved_prices() {
+        let dir = std::env::temp_dir().join(format!("woke-days-filled-{}", std::process::id()));
+        let daily = dir.join("woke-market-poe2/Made up/daily");
+        std::fs::create_dir_all(&daily).unwrap();
+        let row = |kind: &str, name: &str, variant: &str, chaos: f64| serde_json::json!({ "date": "x", "ts": 1, "type": kind, "name": name, "variant": variant, "chaos": chaos, "gaps": 0 });
+        let kind = type_for_slug(&slug_for_type("Essences", true), "Essences", true);
+        assert_ne!(kind, "Essences");
+        std::fs::write(daily.join("2025-12-23.json"), serde_json::json!([row(kind, "Essence of X", "", 3.0), row("UniqueWeapon", "Hymn", "Oak", 7.0), row("Gone", "Y", "", 1.0)]).to_string()).unwrap();
+        // One that is there already, and a broken one.
+        std::fs::write(daily.join("2025-12-24.json"), serde_json::json!([row("UniqueWeapon", "Hymn", "Oak", 99.0)]).to_string()).unwrap();
+        std::fs::write(daily.join("2025-12-22.json"), "[{").unwrap();
+        let now = js::date_parse("2025-12-25").unwrap() + 1.0;
+        let mut days: PriceDays = serde_json::from_value(serde_json::json!({ "days": ["2025-12-24", "2025-12-25"], "prices": { "UniqueWeapon|Hymn|Oak": [8.0, 9.0] } })).unwrap();
+        let store = DaysStore(&dir);
+        assert!(store.fill("Made up", &mut days, &["Essences", "UniqueWeapon"], now));
+        assert_eq!(days.days, ["2025-12-23", "2025-12-24", "2025-12-25"]);
+        assert_eq!((&days.prices["UniqueWeapon|Hymn|Oak"], &days.prices["Essences|Essence of X|"], days.prices.len()), (&vec![Some(7.0), Some(8.0), Some(9.0)], &vec![Some(3.0), None, None], 2));
+        assert!(!store.fill("Made up", &mut days, &["Essences", "UniqueWeapon"], now));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn days_of_todays_app() {
         let dir = std::env::temp_dir().join(format!("woke-days-{}", std::process::id()));
@@ -478,8 +572,12 @@ mod tests {
         let take = |league: &str, t: &str| store.take_over([(league, t)].into_iter());
         assert_eq!(take("HC Made up/\u{1f600}", &text("2025-12-23")), 1);
         assert_eq!(store.load("HC Made up/\u{1f600}"), serde_json::from_str(&text("2025-12-23")).unwrap());
-        // Ours goes on as long or longer.
-        assert_eq!((take("HC Made up/\u{1f600}", &text("2025-12-23")), take("HC Made up/\u{1f600}", &text("2025-12-22"))), (0, 0));
+        assert_eq!(take("HC Made up/\u{1f600}", &text("2025-12-23")), 0);
+        // A day we lack comes in, ours stay.
+        assert_eq!(take("HC Made up/\u{1f600}", r#"{"days":["2025-12-20","2025-12-22"],"prices":{"Made up":[9,3],"Other":[null,4]}}"#), 1);
+        let both = store.load("HC Made up/\u{1f600}");
+        assert_eq!(both.days, ["2025-12-20", "2025-12-22", "2025-12-23"]);
+        assert_eq!((&both.prices["Made up"], &both.prices["Other"]), (&vec![Some(1.5), Some(3.0), None], &vec![None, Some(4.0), None]));
         assert_eq!(take("HC Made up/\u{1f600}", &text("2025-12-24")), 1);
         for bad in ["", "{", "null", r#"{"days":[],"prices":{}}"#, r#"{"days":["2025-12-24"],"prices":{"a":[1,2]}}"#] {
             assert_eq!(take("Bad", bad), 0, "{bad}");
