@@ -390,7 +390,7 @@ async function buildPoe2 (openGame, statText) {
     for (let i = 1; i <= 8; i++) if (m[`Stat${i}`] != null) values[stats[m[`Stat${i}`]].Id] = m[`Stat${i}Value`]
     try { return words.lines(values).flatMap(l => unlink(l).split('\n')) } catch { return [] }
   })
-  const itemLines = [...['poe2/uniques.json', 'poe2/forgemarks.json'].flatMap(f => linesIn(read(f))), ...linesIn(read('poe2/item-text.json').stackables), ...modLines]
+  const itemLines = [...['poe2/uniques.json', 'poe2/granted-skills.json', 'poe2/forgemarks.json'].flatMap(f => linesIn(read(f))), ...linesIn(read('poe2/item-text.json').stackables), ...modLines]
   const { gems: granted, ambiguous, unknown } = poe2Granted({ skillGems, gemEffects, effects, activeSkills, bases, inherent }, itemLines)
 
   const text = read('poe2/item-text.json').gems
