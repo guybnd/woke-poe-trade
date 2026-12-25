@@ -147,6 +147,14 @@ impl Arena {
         }
     }
 
+    /// Gives back all but the first chunk, if nothing lives in here now.
+    pub fn trim(&mut self) {
+        if self.scope_depth == 0 && self.elements.is_empty() && self.current_chunk_index == 0 {
+            self.chunks.truncate(1);
+            self.elements = Vec::new();
+        }
+    }
+
     fn force_clear(&mut self) {
         self.valid.set(false);
         self.valid = Rc::new(Cell::new(true));

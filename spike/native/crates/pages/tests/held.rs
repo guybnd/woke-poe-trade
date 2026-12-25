@@ -4,7 +4,7 @@
 #[path = "../../app/src/held.rs"]
 #[allow(dead_code)]
 mod held;
-use held::Held;
+use held::{Due, HUNG, Held, PATIENCE};
 use serde_json::{Value, json};
 
 /// What each game keeps under a name of its own, and what both share.
@@ -131,4 +131,37 @@ fn a_save_only_counts_against_what_it_had_seen() {
         let (last, owed) = held.saved(&now, with(now.clone(), |v| v["fontSize"] = 16.into()), 2);
         assert!(!owed && last["fontSize"] == 16);
     }
+}
+
+/// A page that hangs: no pile of settings is kept for it, and once it goes on it has the newest,
+/// with what it saves meanwhile and nothing undone.
+#[test]
+fn a_page_that_hangs_gets_the_newest_when_it_goes_on() {
+    for game in ["poe1", "poe2"] {
+        let first = start(game);
+        let mut held = Held::new(first.clone());
+        held.loads(&first);
+        held.up();
+        let mut now = first.clone();
+        let mut sent = vec![];
+        for n in 0..500 {
+            now["fontSize"] = n.into();
+            sent.extend(held.pass(&now));
+        }
+        assert_eq!((sent.len(), held.behind()), (8, true));
+        // It took the first three in, then saves with something of its own.
+        let mut page: Value = serde_json::from_str(&sent[2].contents).unwrap();
+        page["woke"]["priceUnit"][game] = "divine".into();
+        (now, _) = held.saved(&now, page, 3);
+        assert_eq!((&now["fontSize"], &now["woke"]["priceUnit"][game]), (&json!(499), &json!("divine")));
+        let last = held.pass(&now).expect("the newest");
+        assert_eq!((last.contents, last.had), (now.to_string(), 1));
+    }
+}
+#[test]
+fn a_silent_page_is_done_without_then_asked_again_then_ended() {
+    let mut all = vec![Due::GoOn];
+    while let Some(next) = all.last().unwrap().next() { all.push(next) }
+    assert_eq!(all, [Due::GoOn, Due::AskAgain, Due::End]);
+    assert_eq!(all.iter().map(|d| d.after()).collect::<Vec<_>>(), [PATIENCE, HUNG, HUNG]);
 }

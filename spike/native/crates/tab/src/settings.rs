@@ -1,53 +1,64 @@
-//! The settings as the tabs have them. Which windows are open is each side's
+//! The settings as each tab has them. Which windows are open is each side's
 //! own: a tab isn't the overlay.
+//!
+//! A tab's save says which settings it was made from (`had`, renderer/src/web/Config.ts), so
+//! only what was changed in it is saved, whatever it hadn't heard yet. What it is told it puts
+//! under its own unsaved changes. Here is only what a tab was last told or said, for what to tell it next.
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// A tab takes new settings in at once. What it saves sooner than this after it was told may
-/// have been on its way already.
-const TAKES: Duration = Duration::from_secs(2);
-
 /// A page asks for the settings right after it connected.
 const SOON: Duration = Duration::from_secs(10);
-struct Tab { id: u64, came: Instant, /** The settings, in this run. */ loaded: bool }
+struct Tab { id: u64, came: Instant, /** The settings, in this run. */ loaded: bool, /** As it was last told of them, or saved them. */ last: Option<Arc<Value>> }
+/// The newest last.
 #[derive(Default)]
-pub struct Theirs { all: Option<Arc<Value>>, /** And as they had them until they take in what they were told last. */ before: Option<(Arc<Value>, Instant)>, /** The newest last. */ tabs: Vec<Tab> }
+pub struct Theirs { tabs: Vec<Tab> }
+/// A tab's save, for the answer to it.
+pub struct Saved<'a> { pub value: Value, pub text: &'a str, /** What it was made from. */ pub had: &'a Value, pub quiet: bool, /** Not quite what the tab sent. */ pub altered: bool }
 impl Theirs {
-    /// A tab loaded these, saved them, or was told of them.
-    pub fn have(&mut self, all: Value) { (self.all, self.before) = (Some(Arc::new(all)), None) }
-    /// As they have them: what a save of theirs is told from.
-    pub fn base(&self, at: Instant) -> Option<Arc<Value>> { self.before.as_ref().filter(|b| at.duration_since(b.1) < TAKES).map(|b| b.0.clone()).or_else(|| self.all.clone()) }
     /// A tab connected.
-    pub fn came(&mut self, tab: u64) { self.tabs.push(Tab { id: tab, came: Instant::now(), loaded: false }) }
+    pub fn came(&mut self, tab: u64) { self.tabs.push(Tab { id: tab, came: Instant::now(), loaded: false, last: None }) }
     pub fn went(&mut self, tab: u64) { self.tabs.retain(|t| t.id != tab) }
+    fn tab(&mut self, id: u64) -> Option<&mut Tab> { self.tabs.iter_mut().find(|t| t.id == id) }
+    pub fn all(&self) -> Vec<u64> { self.tabs.iter().map(|t| t.id).collect() }
+    /// As it had them last: the start of a save that doesn't say.
+    pub fn last(&self, tab: u64) -> Option<Arc<Value>> { self.tabs.iter().find(|t| t.id == tab)?.last.clone() }
     /// A tab's page starts with these. It asks right after it connected, without saying which
     /// it is: the newest that didn't yet, for two can open at once. One that came a while ago never
     /// counts by it.
-    pub fn load(&mut self, all: Value) { self.load_at(all, Instant::now()) }
-    fn load_at(&mut self, all: Value, now: Instant) {
-        self.have(all);
-        if let Some(t) = self.tabs.iter_mut().rev().find(|t| !t.loaded && now.saturating_duration_since(t.came) < SOON) { t.loaded = true }
+    pub fn load(&mut self, all: Arc<Value>) { self.load_at(all, Instant::now()) }
+    fn load_at(&mut self, all: Arc<Value>, now: Instant) {
+        if let Some(t) = self.tabs.iter_mut().rev().find(|t| !t.loaded && now.saturating_duration_since(t.came) < SOON) { (t.loaded, t.last) = (true, Some(all)) }
     }
-    /// It loaded them itself. One that didn't is from before the app started again: what it
-    /// holds says nothing about now.
+    /// It loaded them itself. One that didn't is from before the app started again.
     pub fn is_current(&self, tab: u64) -> bool { self.tabs.iter().any(|t| t.id == tab && t.loaded) }
     /// It is told of them as they are now, whatever it held.
-    pub fn catch_up(&mut self, tab: u64, now: Value) { self.have(now); for t in self.tabs.iter_mut().filter(|t| t.id == tab) { t.loaded = true } }
-    /// They changed in the app. What to tell the tabs; None when it's nothing
-    /// new to them: a page that is told drops what it holds, and shuts Settings.
-    pub fn changed(&mut self, now: &Value, at: Instant) -> Option<String> {
-        let theirs = self.all.as_deref()?;
+    pub fn catch_up(&mut self, tab: u64, now: Arc<Value>) { if let Some(t) = self.tab(tab) { (t.loaded, t.last) = (true, Some(now)) } }
+    /// They changed in the app. What to tell this tab; None when it's nothing
+    /// new to it: a page that is told shuts Settings.
+    pub fn news(&mut self, tab: u64, now: &Value) -> Option<String> {
+        let t = self.tab(tab)?;
         let mut next = now.clone();
-        for w in next["widgets"].as_array_mut().into_iter().flatten() {
-            let old = theirs["widgets"].as_array().into_iter().flatten().find(|o| o["wmId"] == w["wmId"]);
-            if let Some(wants) = old.and_then(|o| o.get("wmWants")) { w["wmWants"] = wants.clone() }
+        if let Some(had) = &t.last {
+            for w in next["widgets"].as_array_mut().into_iter().flatten() {
+                let old = had["widgets"].as_array().into_iter().flatten().find(|o| o["wmId"] == w["wmId"]);
+                if let Some(wants) = old.and_then(|o| o.get("wmWants")) { w["wmWants"] = wants.clone() }
+            }
+            if next == **had { return None }
         }
-        if next == *theirs { return None }
         let text = next.to_string();
-        let had = self.all.replace(Arc::new(next));
-        if self.before.as_ref().is_none_or(|b| at.duration_since(b.1) >= TAKES) { self.before = had.map(|h| (h, at)) }
+        t.last = Some(Arc::new(next));
         Some(text)
+    }
+    /// It saved, and `now` is what the settings became. The answer: its own words, which it waits
+    /// for, or all of them if there is more. Of a quiet save it hears only what it lacks.
+    pub fn saved(&mut self, tab: u64, s: Saved, now: &Value) -> Option<String> {
+        let t = self.tab(tab)?;
+        // Told of others' changes that its save hadn't taken in: it has them now in place of its own.
+        let crossed = t.last.as_ref().is_some_and(|l| **l != *s.had);
+        t.last = Some(Arc::new(s.value));
+        self.news(tab, now).or_else(|| (!s.quiet || s.altered || crossed).then(|| s.text.into()))
     }
 }
 
@@ -89,40 +100,42 @@ mod tests {
     use super::*;
     use serde_json::json;
     fn all(league: &str, open: &str) -> Value { json!({ "league": league, "widgets": [{ "wmId": 1, "wmWants": open }, { "wmId": 2, "wmWants": "hide" }] }) }
+    fn read(text: Option<String>) -> Value { serde_json::from_str(&text.unwrap()).unwrap() }
+    fn loaded(all: Value) -> Theirs { let mut t = Theirs::default(); t.came(1); t.load(Arc::new(all)); t }
     #[test]
     fn a_tab_hears_what_changed_and_keeps_its_own_windows() {
-        let mut t = Theirs::default();
-        assert_eq!(t.changed(&all("Mirage", "show"), Instant::now()), None, "no tab");
-        t.have(all("Mirage", "hide"));
-        assert_eq!(t.changed(&all("Mirage", "show"), Instant::now()), None, "a window opened over the game");
-        let told: Value = serde_json::from_str(&t.changed(&all("Standard", "show"), Instant::now()).unwrap()).unwrap();
-        assert_eq!(told, all("Standard", "hide"));
-        assert_eq!(t.changed(&all("Standard", "show"), Instant::now()), None, "once");
+        assert_eq!(Theirs::default().news(1, &all("Mirage", "show")), None, "no tab");
+        let mut t = loaded(all("Mirage", "hide"));
+        assert_eq!(t.news(1, &all("Mirage", "show")), None, "a window opened over the game");
+        assert_eq!(read(t.news(1, &all("Standard", "show"))), all("Standard", "hide"));
+        assert_eq!(t.news(1, &all("Standard", "show")), None, "once");
         // One that is new comes as it is.
         let mut more = all("Standard", "hide");
         more["widgets"].as_array_mut().unwrap().push(json!({ "wmId": 3, "wmWants": "show" }));
-        let told: Value = serde_json::from_str(&t.changed(&more, Instant::now()).unwrap()).unwrap();
-        assert_eq!(told["widgets"][2]["wmWants"], "show");
+        assert_eq!(read(t.news(1, &more))["widgets"][2]["wmWants"], "show");
     }
-    /// A save that was on its way when they were told: what they were told isn't taken back by it.
     #[test]
-    fn a_save_is_told_from_what_the_tab_had_when_it_sent_it() {
-        let (mut t, at) = (Theirs::default(), Instant::now());
-        t.have(all("Mirage", "hide"));
-        assert!(t.changed(&all("Standard", "hide"), at).is_some() && t.changed(&all("Hardcore", "hide"), at + TAKES / 2).is_some());
-        assert_eq!(*t.base(at + TAKES / 2).unwrap(), all("Mirage", "hide"));
-        assert_eq!(*t.base(at + TAKES).unwrap(), all("Hardcore", "hide"));
-        // Once it saved, that is what it has.
-        t.have(all("Standard", "show"));
-        assert_eq!(*t.base(at).unwrap(), all("Standard", "show"));
+    fn a_save_is_answered_with_what_the_tab_lacks() {
+        let mut t = loaded(all("Mirage", "hide"));
+        let (had, mine) = (all("Mirage", "hide"), all("Standard", "show"));
+        let save = |had, quiet| Saved { value: mine.clone(), text: "its own", had, quiet, altered: false };
+        assert_eq!(t.saved(1, save(&had, false), &all("Standard", "hide")).as_deref(), Some("its own"));
+        assert_eq!(t.saved(1, save(&mine, true), &mine), None, "quiet");
+        // It was told of Hardcore, and its save from before that wins.
+        assert!(t.news(1, &all("Hardcore", "hide")).is_some());
+        assert_eq!(t.saved(1, save(&had, true), &mine).as_deref(), Some("its own"));
+        // Something else changed meanwhile.
+        let mut more = mine.clone();
+        more["size"] = 1.into();
+        assert_eq!(read(t.saved(1, save(&mine, true), &more)), more);
     }
     #[test]
     fn a_tab_from_before_stays_one_whatever_another_loads() {
-        let (mut t, now) = (Theirs::default(), || all("Mirage", "hide"));
+        let (mut t, now) = (Theirs::default(), || Arc::new(all("Mirage", "hide")));
         // The old one comes back by itself, then a new one opens.
         t.came(1);
         t.tabs[0].came -= SOON;
-        t.have(now());
+        t.news(1, &now());
         assert!(!t.is_current(1), "told or saving isn't loading");
         t.came(2);
         t.load(now());
@@ -136,18 +149,16 @@ mod tests {
         t.load(now());
         assert_eq!((t.is_current(1), t.is_current(2), t.is_current(3)), (false, true, true));
         // The new one was first.
-        let mut t = Theirs::default();
-        t.came(1);
-        t.load(now());
+        let mut t = loaded(all("Mirage", "hide"));
         t.came(2);
         assert_eq!((t.is_current(1), t.is_current(2)), (true, false));
         // It hears of the settings as they are.
-        t.catch_up(2, all("Standard", "hide"));
-        assert_eq!((t.is_current(1), t.is_current(2), t.base(Instant::now()).as_deref()), (true, true, Some(&all("Standard", "hide"))));
+        t.catch_up(2, Arc::new(all("Standard", "hide")));
+        assert_eq!((t.is_current(2), t.last(2).as_deref()), (true, Some(&all("Standard", "hide"))));
     }
     #[test]
     fn two_tabs_that_open_at_once_both_count() {
-        let (mut t, now) = (Theirs::default(), || all("Mirage", "hide"));
+        let (mut t, now) = (Theirs::default(), || Arc::new(all("Mirage", "hide")));
         t.came(1);
         t.came(2);
         t.load(now());

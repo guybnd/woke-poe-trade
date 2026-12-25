@@ -7342,9 +7342,11 @@ dependencies = [
  "woke-filter-ui",
  "woke-home",
  "woke-install",
+ "woke-item-info",
  "woke-live",
  "woke-loot",
  "woke-made-up",
+ "woke-map-mods",
  "woke-market",
  "woke-net",
  "woke-over",
@@ -7567,6 +7569,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-item-info"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "regex",
+ "serde_json",
+ "woke-core",
+ "woke-feature",
+ "woke-net",
+ "woke-pages",
+ "woke-price",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
+]
+
+[[package]]
 name = "woke-live"
 version = "0.0.0"
 dependencies = [
@@ -7624,6 +7648,30 @@ name = "woke-made-up"
 version = "0.0.0"
 dependencies = [
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "woke-map-mods"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-core",
+ "woke-feature",
+ "woke-net",
+ "woke-panel",
+ "woke-price",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
 ]
 
 [[package]]
@@ -7923,6 +7971,7 @@ dependencies = [
  "sha1 0.11.0",
  "woke-base",
  "woke-pages",
+ "woke-settings",
 ]
 
 [[package]]

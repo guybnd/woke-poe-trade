@@ -20,6 +20,7 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import MapRegexBuilder from './MapRegexBuilder.vue'
 import { initMapModsWidget, normalizeMapModsWidget } from './widget'
+import { keepFilled } from '../shared/fill-defaults'
 
 const props = defineProps<{
   config: MapModsWidget
@@ -33,5 +34,5 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   initMapModsWidget(props.config)
   wm.show(props.config.wmId)
 }
-normalizeMapModsWidget(props.config)
+keepFilled(() => { normalizeMapModsWidget(props.config) })
 </script>

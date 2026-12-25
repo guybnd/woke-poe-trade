@@ -451,12 +451,19 @@ impl Overlay {
                 // As in today's app, the page used last gets it: you check an item in a tab beside the game.
                 if self.host.tabs().takes(|| game_actions::item_for_tab(&target, &text, at, focus_overlay, pressed)) { return }
                 let corner = (self.rect.x, self.rect.y);
-                self.host.features.told(woke_feature::topics::ITEM, &serde_json::json!({ "text": &text, "position": { "x": at.0 - corner.0, "y": at.1 - corner.1 } }));
+                self.item_copied(&target, &text, (at.0 - corner.0, at.1 - corner.1));
                 let copy = |text: &str| game_actions::item(&target, text, at, corner, focus_overlay, pressed);
                 match target.as_str() {
                     keys::PRICE_CHECK => { self.check(&text, at, focus_overlay, pressed, window, cx); game_actions::hand(copy(&text)); }
                     keys::FILTER_RULE => { game_actions::hand(copy(&text)); self.open_rule(text, at, pressed, window, cx) }
+                    t if woke_item_info::press::is_ours(t) => {
+                        game_actions::hand(copy(&text));
+                        let opens = self.item_info(t, &text, (at.0 - corner.0, at.1 - corner.1), cx);
+                        // The overlay came up for a window that isn't coming.
+                        if focus_overlay { if !opens { self.leave(cx) } else if !self.pinned { self.close(cx) } }
+                    }
                     // A price check in the way closes: the tools don't show under one.
+                    t if game_actions::drawn_here(t) => { game_actions::hand(copy(&text)); if focus_overlay && !self.pinned { self.close(cx) } }
                     _ => if !game_actions::hand(copy(&text)) { self.other(&target, cx) } else if focus_overlay && !self.pinned { self.close(cx) },
                 }
             }
@@ -469,6 +476,7 @@ impl Overlay {
             Event::Trigger { target, focus_overlay } => match target.as_str() {
                 keys::HIDE_ALL => self.hide_all(!self.hidden, cx),
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
+                keys::BOOKMARKS => self.saved_pages(cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
                 t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
                 t => match keys::window_key(t, focus_overlay).filter(|(kind, _)| READY.contains(kind)) {
@@ -742,7 +750,8 @@ impl Overlay {
             Said::FilterKey(what) => self.filter_key(what, window, cx),
             Said::ToolKey(target) => if !self.host.features.key(target) { self.other(target, cx) },
             Said::FilterTakes(items) => self.filter_takes(items.clone(), cx),
-            Said::ShowMe { kind, id, tab, spot } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::json!({ "tab": tab, "spot": spot }), window, cx),
+            Said::ShowMe { kind, id, tab, spot, saved } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::json!({ "tab": tab, "spot": spot, "saved": saved }), window, cx),
+            Said::Lookup { site, item, right } => self.page_of(site, item, *right, cx),
             Said::OpenNative { kind, id } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::Value::Null, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
@@ -908,6 +917,7 @@ impl Overlay {
         if self.trial { return }
         let s = self.settings.borrow();
         // One that has the overlay to itself (Settings) doesn't open with the next start.
+        // What of ours is alone (Item info, the map check) isn't opened by the settings at all.
         let alone = |w: &serde_json::Value| w["wmZorder"] == "exclusive" && w["wmWants"] == "show";
         if !s.widgets().iter().any(alone) {
             self.host.save(&s.value);
@@ -933,6 +943,7 @@ impl Overlay {
         let start = Instant::now();
         // What shows while you play keeps its pictures.
         if !self.drawn_in_play() { woke_ui::art::let_go(cx) }
+        gpui::spare::let_go(cx);
         crate::memory::let_go();
         self.say(format!("memory: spare parts given back in {:.1} ms", ms(start.elapsed())));
     }
@@ -1513,10 +1524,15 @@ impl Overlay {
         })
     }
 
+    /// For the features: an item was copied, by the key of `target`. `at`: from the game's corner, on a `screen` of that size.
+    fn item_copied(&self, target: &str, text: &str, at: (i32, i32)) {
+        self.host.features.told(woke_feature::topics::ITEM, &serde_json::json!({ "target": target, "text": text, "position": { "x": at.0, "y": at.1 }, "screen": { "w": self.rect.w, "h": self.rect.h } }));
+    }
     /// Craft on the checked item, as its own key's copy would open it. The tools don't show under a price check.
     fn craft(&mut self, text: &str, at: Point<Pixels>, cx: &mut Context<Self>) {
         let at = ((f32::from(at.x) * self.scale) as i32, (f32::from(at.y) * self.scale) as i32);
-        if !game_actions::hand(game_actions::item("woke-craft-item", text, at, (0, 0), true, Instant::now())) { return self.say("no tools to open Craft in".into()) }
+        self.item_copied("woke-craft-item", text, at);
+        if !game_actions::hand(game_actions::item("woke-craft-item", text, at, (0, 0), true, Instant::now())) && !game_actions::drawn_here("woke-craft-item") { return self.say("no tools to open Craft in".into()) }
         if !self.pinned { self.close(cx) }
         platform::send(Cmd::OpenOverlay);
     }
@@ -2314,7 +2330,7 @@ pub fn run(args: &[String]) {
             if rigged {
                 let mut lines = rig::listen();
                 cx.spawn(async move |cx| while let Some(l) = lines.next().await {
-                    if told.update(cx, |this, _, cx| this.rig_told(&l, cx)).is_err() { break }
+                    if told.update(cx, |this, w, cx| this.rig_told(&l, w, cx)).is_err() { break }
                 }).detach();
             }
             while let Some(e) = heard.next().await {

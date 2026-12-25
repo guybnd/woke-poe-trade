@@ -567,6 +567,33 @@ fn a_file_changed_outside_stays_until_you_save(cx: &mut TestAppContext) {
         }
     }
 }
+/// The dock's Rebuild: only for a league without prices yet, as they'd go in by themselves. A
+/// file changed outside waits for Save instead.
+#[gpui::test]
+fn another_league_offers_a_rebuild(cx: &mut TestAppContext) {
+    let league = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.rebuild_league().map(str::to_owned));
+    let new = |f: &mut Filter, cx: &mut gpui::Context<Filter>| f.set_market(Market { league: "New one".into(), ..Market::default() }, cx);
+    both(cx, true, |mut r, _| {
+        r.act(|f, cx| f.save(cx)); r.wait(1);
+        assert_eq!(league(&r), None);
+        let path = r.games.join(r.filter.read_with(&r.cx, |f, _| f.file()));
+        let wrote = || std::fs::metadata(&path).unwrap().modified().unwrap();
+        let was = wrote();
+        r.act(new); r.wait(1);
+        assert_eq!((league(&r).as_deref(), wrote()), (Some("New one"), was));
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(r.act(|f, cx| f.rebuild_saved(cx))); r.wait(1);
+        assert!(wrote() > was);
+        assert_eq!(league(&r), None);
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().league), Some("New one".into()));
+    });
+    both(cx, true, |mut r, _| {
+        r.act(|f, cx| f.save(cx)); r.wait(1);
+        std::fs::write(r.games.join(r.filter.read_with(&r.cx, |f, _| f.file())), "theirs").unwrap();
+        r.act(|f, cx| { let m = Market { league: "New one".into(), at: Some(woke_filter_ui::store::now()), ..f.market.clone() }; f.set_market(m, cx) }); r.wait(1);
+        assert_eq!((league(&r), r.file().as_str()), (None, "theirs"));
+    });
+}
 /// A filter saved while they went into the app's own folder isn't put over yours by itself.
 #[gpui::test]
 fn a_try_before_the_switch_stays_out(cx: &mut TestAppContext) {

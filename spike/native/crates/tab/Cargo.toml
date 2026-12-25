@@ -13,3 +13,4 @@ sha1 = { version = "0.11", default-features = false }
 
 [dev-dependencies]
 woke-pages = { path = "../pages" }
+woke-settings = { path = "../settings" }

@@ -37,7 +37,7 @@ already (`crates/pages/src/docs.rs`).
 | Trade searches | `woke-trade-searches` | both | a web page inside the window (`<webview>`) | here |
 | Jewel searcher | `woke-megalo` | both | opens the trade site | ready |
 | Regex library | `woke-regex-library` | both | stash search; poe.re inside a window (`<webview>`) | here |
-| Item lookup, item info | `item-check` | both | six keys with the hovered item; wiki and poedb inside a window (`<webview>`) | here, app (key) |
+| Item lookup, item info | `item-check` | both | six keys with the hovered item; wiki, poedb and Craft of Exile inside a window | native window (crates/item-info) |
 | Settings | `settings` | both | app options, `path-stat`, `browse-path`, `perf-stats`, `update-check`, `rollback-*`, reports | setup, here |
 | First setup | its own window | both | `setup-*`, `config-fresh`, `setup-game-logs` | setup, background |
 | Flips | `woke-scarab-flip` | PoE 1 | nothing more | ready |

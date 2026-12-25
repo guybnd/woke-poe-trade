@@ -45,7 +45,8 @@ fn cell(label: &'static str, big: bool, ink: Rgba, value: String, count: Option<
 }
 fn totals(s: &Shown, now: i64) -> Div {
     let today = day_of(now);
-    let (all, of_today) = (Totals::of(s.sales.iter()), Totals::of(s.sales.iter().take_while(|x| day_of(x.at) >= today)));
+    // Only the day's own are looked at; the league's were added up as the log changed.
+    let (all, of_today) = (s.totals, Totals::of(s.sales.iter().take_while(|x| day_of(x.at) >= today)));
     let mut cells = vec![
         cell("Today", true, signed(of_today.net() >= 0.), net(s, of_today.net()), None, None),
         cell("League net", false, signed(all.net() >= 0.), net(s, all.net()), None, None),
@@ -61,14 +62,15 @@ fn sale(s: &Shown, x: &Sale, popups: &Entity<Popups>, tell: &Tell) -> AnyElement
     let tall = f32::from(woke_ui::look::row_height());
     in_sight(tall, move |_, _| {
         let sold = x.dir == Dir::Sell;
+        let price = format!("{}{}", if sold { "+" } else { "−" }, price_label(x.price.as_ref(), game));
         let who = if sold { x.who.clone() } else { format!("from {}", x.who) };
         let lines = { let (tell, id) = (tell.clone(), x.id.clone()); move || { let (tell, id) = (tell.clone(), id.clone()); vec![item("Remove from the log", on(move |(), _, _| tell(Do::RemoveSale(id.clone())))).sign('\u{f1f8}').ink(DOWN).into()] } };
         div().placed(SharedString::from(format!("sale-{}", x.id))).flex().flex_none().items_center().gap(px(6.)).h(px(tall)).px(px(PAD)).border_b_1().border_color(LINE_SOFT).hover(|s| s.bg(ACCENT_SOFT))
             .on_mouse_down(MouseButton::Right, { let (popups, lines) = (popups.clone(), lines.clone()); move |e: &MouseDownEvent, _, cx| { cx.stop_propagation(); open_menu("sale-menu", lines(), e.position, &popups, cx) } })
             .child(div().flex_none().w(woke_ui::look::wide(51.)).num(MD).text_color(FAINT).child(clock(x.at)))
             .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(picture(&x.item, x.qty != 1.)).child(name(&x.item, x.qty, x.qty != 1., Some((&popups, Box::new(lines.clone()))))))
-            .child(div().min_w_0().max_w(woke_ui::look::wide(112.)).truncate().text_size(XS).text_color(DIM).child(who))
-            .child(div().flex_none().num(MD).whitespace_nowrap().text_color(signed(sold)).child(format!("{}{}", if sold { "+" } else { "−" }, price_label(x.price.as_ref(), game))))
+            .child(div().min_w_0().max_w(woke_ui::look::wide(112.)).truncate().text_size(XS).text_color(DIM).children(word(|| who.clone())).child(who))
+            .child(div().flex_none().num(MD).whitespace_nowrap().text_color(signed(sold)).children(word(|| price.clone())).child(price.clone()))
             .into_any_element()
     }).into_any_element()
 }
@@ -82,12 +84,11 @@ pub fn page(s: &Shown, popups: &Entity<Popups>, tell: &Tell) -> Vec<AnyElement> 
         else { out.push(nothing("no-sales", "/images/chaos.png", "Nothing traded this league yet", "A trade is logged when the trade window completes with a buyer from your offers.").into_any_element()) }
         return out
     }
-    let list: Vec<&Sale> = s.sales.iter().collect();
     let today = day_of(now);
-    for d in days(&list, MOST, day_of) {
+    for d in days(&s.sales, MOST, day_of) {
         out.push(div().placed(SharedString::from(format!("day-{}", d.day))).flex().flex_none().justify_between().gap(px(8.)).px(px(PAD)).pt(px(4.)).pb(px(2.)).label(XS).text_color(DIM).border_b_1().border_color(LINE_SOFT).child(name_of(d.day, today))
             .child(div().num(XS).text_color(signed(d.net >= 0.)).child(net(s, d.net))).when(d.partial, |x| x.tooltip(tip("Net of the trades shown; older trades this day are not listed"))).into_any_element());
-        out.extend(list[d.trades].iter().map(|x| sale(s, x, popups, tell)));
+        out.extend(s.sales[d.trades].iter().map(|x| sale(s, x, popups, tell)));
     }
     out
 }

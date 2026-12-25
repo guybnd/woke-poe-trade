@@ -11,3 +11,23 @@ test('each line of the tools that a part looks for is one the app writes', () =>
   // `said` finds a line by its start: one without its "tools: " is never found.
   for (const l of looks.filter(l => /page|browser window/.test(l))) assert.ok(says.includes(`"${l}`), l)
 })
+
+test('the keys `wants` gives a tool are those it gives itself as it is added', async () => {
+  const { KEYS, wants } = await import('./parts/windows.mjs')
+  const web = p => here(`../../../../renderer/src/web/woke/${p}`)
+  const from = { 'woke-map-mods': 'map-mods', 'woke-essence-scan': 'essence-scan', 'woke-runeshape-scan': 'runeshape', 'woke-loot-filter': 'loot-filter' }
+  const named = Object.fromEntries([...(web('shared/scan-key.ts') + web('runeshape/widget.ts') + web('loot-filter/widget.ts')).matchAll(/const (\w+_KEY) = '(.+?)'/g)].map(m => [m[1], m[2]]))
+  for (const [type, folder] of Object.entries(from)) {
+    const init = /export function init\w+Widget \(w: \w+\) \{\n([\s\S]*?)\n\}/.exec(web(`${folder}/widget.ts`))[1]
+    const own = Object.fromEntries([...init.matchAll(/^ {2}w\.(\w*[hH]otkey) = (?:'(.+?)'|(\w+_KEY))$/gm)].map(m => [m[1], m[2] ?? named[m[3]]]))
+    assert.deepEqual(KEYS[type], own, type)
+  }
+  // No other tool has keys of its own that its page doesn't fill in for a saved one.
+  // Craft has one, and every new player's settings hold Craft with it.
+  for (const game of [1, 2]) assert.ok(JSON.parse(here(`../../crates/settings/data/poe${game}.json`)).default.widgets.some(w => w.wmType === 'woke-craft' && w.hotkey), `craft, PoE ${game}`)
+  const more = fs.readdirSync(new URL('../../../../renderer/src/web/woke', import.meta.url)).filter(d => ![...Object.values(from), 'craft'].includes(d)).filter(d => { try { return /\n {2}w\.\w*[hH]otkey = (?!null)/.test(web(`${d}/widget.ts`)) } catch { return false } })
+  assert.deepEqual(more, [])
+  const c = { widgets: [{ wmId: 4, wmType: 'menu' }] }
+  assert.deepEqual([wants(c, 'woke-map-mods').hotkey, wants(c, 'woke-map-mods').wmFlags, c.widgets.length], ['Alt + M', ['invisible-on-blur'], 2])
+  assert.equal(wants(c, 'woke-essence-scan', { hotkey: 'Ctrl + Alt + V' }).hotkey, 'Ctrl + Alt + V')
+})

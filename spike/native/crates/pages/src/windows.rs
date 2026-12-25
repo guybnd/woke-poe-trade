@@ -385,7 +385,7 @@ impl Sites {
                     c.SetIsVisible(true)
                 }
                 Ask::Run { call, code } => run(id, call, v, &code, self.say.clone()).inspect_err(|_| self.no_answer(id, &[Ask::Run { call, code: String::new() }])),
-                Ask::Open(_) | Ask::Shut => Ok(()),
+                Ask::Open(_) | Ask::Shut | Ask::Keys(_) => Ok(()),
             }
         }
     }

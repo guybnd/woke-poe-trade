@@ -115,7 +115,7 @@ import { POB_BUILDS_TYPE, buildMatches, describe, lastBuildList, migratePobWidge
 import { onSavedOpen } from '../shared/saved-open'
 import type { PobBuildEntry, PobDetails } from './widget'
 import { folderMenuEntries } from '../shared/folder-menu'
-import { fillTool } from '../shared/fill-defaults'
+import { fillTool, keepFilled } from '../shared/fill-defaults'
 
 // The window's "?": the saved list's keys.
 const LIST_KEYS = [...savedListKeys({ copy: false }), { keys: 'P', label: 'Pin to top (again: unpin)' }]
@@ -148,7 +148,7 @@ if (fillTool(props.config, w => {
   if (activeGame.value !== 'poe1') props.config.fieldsGame = activeGame.value
   wm.show(props.config.wmId)
 }
-migratePobWidget(props.config)
+keepFilled(() => { migratePobWidget(props.config) })
 
 const builds = shallowRef<PobBuildEntry[]>([])
 const dir = shallowRef('')

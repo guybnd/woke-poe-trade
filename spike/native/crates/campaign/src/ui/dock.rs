@@ -167,13 +167,13 @@ impl Drawn<'_> {
     fn place(&self) -> Div {
         let (c, ink) = (self.c, self.ink);
         let zone = if c.zone.is_empty() { "Waiting for a zone change".to_string() } else { c.zone.clone() };
-        let zone = match &c.who { Some(w) => div().placed("zone").min_w_0().truncate().child(zone).tooltip(tip(format!("Following {}'s level-ups", w.name))), None => whole("zone", zone) };
+        let zone = match &c.who { Some(w) => div().placed("zone").min_w_0().truncate().children({ let z = zone.clone(); word(move || z) }).child(zone).tooltip(tip(format!("Following {}'s level-ups", w.name))), None => whole("zone", zone) };
         let level = c.level.map(|l| {
             let chip = c.pill.as_ref().map(|p| {
                 let ink_of = match p.band { Band::Safe => UP, Band::Edge => WARN, Band::Penalty => DOWN };
                 ink.chip().num(ink.px(11.5)).text_color(if p.band == Band::Penalty { DOWN } else { FG }).child(div().flex_none().size(ink.px(6.)).rounded_full().bg(ink_of)).child(p.chip.clone())
             });
-            let d = ink.row(5.).flex_none().num(ink.px(13.)).whitespace_nowrap().child(format!("Lv {l}")).children(chip).placed("level");
+            let d = ink.row(5.).flex_none().num(ink.px(13.)).whitespace_nowrap().relative().children(word(|| format!("Lv {l}"))).child(format!("Lv {l}")).children(chip).placed("level");
             match &c.pill { Some(p) => d.tooltip(tip(p.title.clone())), None => d }
         });
         ink.row(8.).child(zone.flex_1().label(ink.px(15.)).text_color(ACCENT)).children(level)
@@ -292,10 +292,10 @@ impl Drawn<'_> {
         };
         let paused = !run.finished && run.running_since.is_none();
         let open = ink.does(ink.row(6.).flex_none(), "run-times", "runs", "splits").tooltip(tip("Open your splits")).hover(|s| s.text_color(ACCENT))
-            .child(self.name("Run")).child(time(n.total)).children(n.act.map(|a| ink.row(6.).ml(ink.px(4.)).child(self.name("Act")).child(time(a))));
+            .child(self.name("Run")).child(time(n.total).relative().children(word(|| clock(n.total)))).children(n.act.map(|a| ink.row(6.).ml(ink.px(4.)).child(self.name("Act")).child(time(a))));
         let delta = n.delta.map(|d| ink.chip().num(ink.px(11.5)).text_color(tone(Some(d))).children(rough("run-rough", n.rough(), why)).child(delta(d)));
         line.child(open).child(div().flex_1()).children(delta)
-            .children(paused.then(|| ink.chip().text_color(WARN).id("paused").child(ink.sign("fa-pause", 9.)).tooltip(tip("Paused"))))
+            .children(paused.then(|| ink.chip().text_color(WARN).placed("paused").child(ink.sign("fa-pause", 9.)).tooltip(tip("Paused"))))
             .child(ink.row(6.).flex_none().child(self.quiet("splits", "runs", "splits").tooltip(tip("Splits: each act against your best run")).child(ink.sign("fa-stopwatch", 11.)).child("Splits")).child(runs))
     }
 
@@ -464,7 +464,7 @@ impl Tool for LabIcon {
         let left = duration(until_reset(now));
         let small = || div().text_size(ink.px(11.)).text_color(DIM);
         let head = ink.row(8.).px(ink.px(12.)).py(ink.px(4.)).text_size(ink.px(11.)).text_color(DIM)
-            .child(ink.row(4.).flex_1().when(s.last_run(), |d| d.text_color(FG)).child(s.lab().map_or("Labyrinth".into(), |l| format!("{} Labyrinth", l.name())))
+            .child(ink.row(4.).flex_1().when(s.last_run(), |d| d.text_color(FG)).relative().children(s.lab().and_then(|l| word(|| format!("{} Labyrinth", l.name())))).child(s.lab().map_or("Labyrinth".into(), |l| format!("{} Labyrinth", l.name())))
                 .children(s.last_run().then(|| ink.chip().id("last-run").child("Last run").tooltip(tip("Your last lab, until the first room")))))
             .child(ink.row(4.).flex_none().whitespace_nowrap().id("resets").child(outline_icon('\u{f017}', ink.px(11.))).child(div().num(ink.px(11.)).child(left.clone())).tooltip(tip(format!("Resets in {left} (labs reset at midnight UTC)"))));
         let picks = s.picks().then(|| div().flex().flex_wrap().gap(ink.px(4.)).px(ink.px(12.)).pb(ink.px(4.)).children(LABS.into_iter().map(|l| {

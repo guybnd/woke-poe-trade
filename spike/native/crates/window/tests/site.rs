@@ -170,6 +170,25 @@ fn each_window_has_what_lies_over_its_own_page(cx: &mut TestAppContext) {
     assert_eq!((*id, at(place).cuts.len()), (ids[0], 1));
 }
 
+/// The tool's keys go to its page each time that opens, and only those come back.
+#[gpui::test]
+fn the_tools_keys_with_the_keyboard_on_the_page(cx: &mut TestAppContext) {
+    let mut r = start(cx, false, true);
+    let heard = r.follow();
+    let keys = || Ask::Keys(vec!["Alt + W".into()]);
+    r.act(|s, cx| { s.keys(vec!["Alt + W".into()], cx); s.go(WIKI, cx) });
+    r.up.set(true);
+    r.act(|_, cx| cx.notify());
+    let took = r.took();
+    let opened = took.iter().position(|a| matches!(a, Ask::Open(_))).expect("it opens");
+    assert_eq!(took[opened + 1], keys());
+    r.act(|s, cx| s.keys(vec!["Alt + W".into()], cx));
+    assert!(!r.took().contains(&keys()), "the same ones aren't told again");
+    r.hears(Heard::Key("Alt + W".into()));
+    r.hears(Heard::Key("Alt + X".into()));
+    assert_eq!(heard.borrow_mut().split_off(0), [SiteEvent::Key("Alt + W".into())]);
+}
+
 /// Its browser ends, or another takes its place: that is told once for all, whoever still talks.
 #[gpui::test]
 fn all_go_with_their_browser(cx: &mut TestAppContext) {

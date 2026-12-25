@@ -45,6 +45,12 @@ export function tellHeard (heard: string): void {
 export function heardBefore (): string | undefined {
   return (globalThis as { wokeHeard?: string }).wokeHeard
 }
+/** An item's page on another site, where Item info's window is the app's. `right`: on that half of the screen. */
+export function lookupNatively (site: string, item: { name: string, refName: string, text: string, craft: boolean }, right?: boolean): boolean {
+  const ours = windowIsNative('item-check')
+  if (ours) (window as { wokeTell?: (what: object) => void }).wokeTell?.({ lookup: site, item, right })
+  return ours
+}
 /** The page opens a window that is all the app's. */
 export function openNatively (id: number, wmType: string): void {
   (window as { wokeTell?: (what: object) => void }).wokeTell?.({ open: wmType, id })
@@ -55,6 +61,13 @@ export function showMeNatively (wmType: string, spot?: string, tab?: string, id?
   if (!list()?.includes(wmType)) return false
   const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
   app?.postMessage('!' + JSON.stringify({ showMe: wmType, spot, tab, id }))
+  return app != null
+}
+// Something you saved in a tool that is all the app's, picked in Ctrl+Space: it opens there.
+export function openSavedNatively (wmType: string, saved: string, id?: number): boolean {
+  if (!windowIsNative(wmType)) return false
+  const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
+  app?.postMessage('!' + JSON.stringify({ showMe: wmType, saved, id }))
   return app != null
 }
 // Ctrl+Space's loot filter commands: the native app steps the filter it draws.

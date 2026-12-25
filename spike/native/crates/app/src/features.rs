@@ -21,22 +21,31 @@ use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
+use woke_item_info::{feature::ItemInfo, ui::ItemInfoWindow};
+use woke_map_mods::{feature::MapMods, ui::{MapCheckWindow, MapModsWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
-fn all(to: &Features) {
+fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
+    let kept = host.clone();
     // Outlives the feature: one made anew after a fault doesn't announce the same offers.
-    let around = Around::new(woke_base::time::now_ms());
+    let host = host.clone();
+    let around = Around::after(woke_base::time::now_ms(), move || host.get().and_then(Weak::upgrade).is_some_and(|h| h.setup.page_storage().get(woke_trades::feature::FOLD).is_some_and(|v| v == "1")));
     to.add(move || Trades::new(around.clone()));
     to.add(Searches::new);
     to.add(Levelling::default);
     to.add(Labs::default);
+    to.add(move || {
+        let host = kept.clone();
+        MapMods::after(Box::new(move |name| host.get()?.upgrade()?.setup.page_storage().get(name)?.as_str().map(Into::into)))
+    });
     to.add(|| BossRuns::new(Arc::new(Asks { root })));
     to.add(Recorder::default);
     to.add(Market::default);
     to.add(Flips::default);
     to.add(Decks::default);
     to.add(Disenchant::default);
+    to.add(ItemInfo::default);
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -49,6 +58,12 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| { let mine = h.of(at.id); FlipsWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Disenchant>() { to.add(move |at, w, cx| { let mine = h.of(at.id); DustWindow::new(at, mine, w, cx) }) }
+    if let Some(h) = of.get::<MapMods>() {
+        let card = h.clone();
+        to.add(move |at, w, cx| MapModsWindow::new(at, h.clone(), w, cx));
+        to.add(move |at, w, cx| MapCheckWindow::new(at, card.clone(), w, cx));
+    }
+    if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 1] = [GUIDE];
@@ -74,8 +89,8 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
-    let features = Arc::new(Features::new(Arc::new(Ours { host, tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
-    all(&features);
+    let features = Arc::new(Features::new(Arc::new(Ours { host: host.clone(), tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
+    all(&features, &host);
     (features, chats)
 }
 

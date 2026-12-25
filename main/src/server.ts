@@ -185,6 +185,10 @@ export async function startServer (
     }
   })
 
+  // A page left open from before saves as soon as it's back: that goes next to
+  // what is in the file, also before anyone has asked for it.
+  await store.load()
+
   // woke: a fixed port, because the overlay's saved data (market history) is
   // tied to its address. Falls back to any free port if something else has it.
   let port = (process.env.VITE_DEV_SERVER_URL) ? 8584 : 8585
