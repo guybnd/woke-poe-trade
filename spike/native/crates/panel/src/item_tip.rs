@@ -16,7 +16,7 @@ pub(crate) use mods::spot_box;
 #[path = "item_tip_text.rs"]
 pub(crate) mod text;
 
-use gpui::{AnyElement, AnyView, App, Bounds, Context, Div, FontWeight, Pixels, Rgba, Window, canvas, div, fill, linear_color_stop, linear_gradient, prelude::*, px};
+use gpui::{AnyElement, AnyView, App, Bounds, Context, Div, FontWeight, Pixels, Rgba, Window, canvas, div, prelude::*, px};
 use inspect::wrap;
 use mods::{Group, clusters};
 use serde_json::Value;
@@ -27,7 +27,7 @@ use text::*;
 use woke_core::GameData;
 use woke_net::table::detail::{self, ImplicitTable, LineKind, PropPart, Tone};
 use woke_net::table::tip::{TipItem, tip_item};
-use woke_ui::{art, parts::passive};
+use woke_ui::{art, parts::{item_bar, passive}};
 use woke_ui::theme::*;
 use woke_ui::widgets::picture;
 
@@ -89,10 +89,8 @@ impl Look {
         let look = Look { poe2, frame, relic: rarity == "RELIC", name, edge, label: FAINT, value: c(0xffffff), aug: MAGIC, corrupted: DOWN, enchant: MOD_ENCHANT };
         if poe2 { Look { label: c(0x858585), value: c(0xdedcd8), aug: c(0x8e8cf0), corrupted: c(0xbf6669), enchant: c(0xc5def1), ..look } } else { look }
     }
-    fn art(&self, part: &str) -> Option<Arc<gpui::RenderImage>> {
-        let name = if self.relic { "relic" } else { self.frame };
-        art::image(&format!("item-frame/{}{}.png", if self.poe2 { "poe2/" } else { "" }, part.replace('*', name)))
-    }
+    /// Whose pictures its bars are.
+    fn kind(&self) -> &'static str { if self.relic { "relic" } else { self.frame } }
     /// The tooltip's box: its ground, edge and shadow.
     fn shell(&self, w: f32) -> Div {
         let ground = if self.poe2 { ca(0x0a0a0a, 0.97) } else { TIP_BG };
@@ -101,26 +99,9 @@ impl Look {
     }
     /// The line between two sections: the game's own, or one that fades out at both ends.
     fn separator(&self) -> AnyElement {
-        let color = ca(self.edge, 0.6);
         // PoE 1 has no relic line.
-        let line = if self.relic && !self.poe2 { None } else { self.art("separator-*") };
-        canvas(|_, _, _| (), move |b: Bounds<Pixels>, _, w, _| match &line {
-            Some(img) => {
-                let s = img.size(0);
-                let wide = 8. * s.width.0 as f32 / s.height.0 as f32;
-                art::whole(w, img, art::rect(f32::from(b.center().x) - wide / 2., f32::from(b.origin.y), wide, 8.));
-            }
-            None => fading(w, b, 0.8, color),
-        }).absolute().top_0().left_0().w_full().h(px(8.)).into_any_element()
+        item_bar::section_line((!self.relic || self.poe2).then_some(self.kind()), self.poe2, c(self.edge))
     }
-}
-
-/// A 1px line at the top of `b`, `part` of its width, solid only in the middle.
-fn fading(w: &mut Window, b: Bounds<Pixels>, part: f32, color: Rgba) {
-    let (half, none) = (f32::from(b.size.width) * part / 2., Rgba { a: 0., ..color });
-    let (x, y) = (f32::from(b.center().x), f32::from(b.origin.y));
-    w.paint_quad(fill(art::rect(x - half, y, half, 1.), linear_gradient(90., linear_color_stop(none, 0.), linear_color_stop(color, 1.))));
-    w.paint_quad(fill(art::rect(x, y, half, 1.), linear_gradient(90., linear_color_stop(color, 0.), linear_color_stop(none, 1.))));
 }
 
 struct Head { lines: Vec<Rc<Rich>>, pad: f32, least: f32, influences: Vec<String> }
@@ -153,29 +134,8 @@ impl Head {
         self.lines.iter().map(|l| l.w).fold(0., f32::max) + 2. * self.pad
     }
     fn draw(&self, look: &Look) -> Div {
-        let kind = if self.lines.len() > 1 { "double-" } else { "" };
-        let bar = ["left", "middle", "right"].map(|side| look.art(&format!("header-{kind}*-{side}")));
-        let edge = look.edge;
         div().relative().flex().flex_col().items_center().justify_center().min_h(px(self.least)).py(px(2.))
-            .child(canvas(|_, _, _| (), move |b: Bounds<Pixels>, _, w, _| {
-                let [Some(left), Some(middle), Some(right)] = &bar else {
-                    let (x, y, wide, h) = (f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height));
-                    let (lo, hi) = (ca(edge, 0.08), ca(edge, 0.26));
-                    let side = wide * 0.22;
-                    w.paint_quad(fill(art::rect(x, y, side, h), linear_gradient(90., linear_color_stop(lo, 0.), linear_color_stop(hi, 1.))));
-                    w.paint_quad(fill(art::rect(x + side, y, wide - 2. * side, h), hi));
-                    w.paint_quad(fill(art::rect(x + wide - side, y, side, h), linear_gradient(90., linear_color_stop(hi, 0.), linear_color_stop(lo, 1.))));
-                    w.paint_quad(fill(art::rect(x, y + h - 1., wide, 1.), ca(edge, 0.7)));
-                    return;
-                };
-                let (wide, h) = (f32::from(b.size.width), f32::from(b.size.height));
-                let scaled = |img: &gpui::RenderImage| { let s = img.size(0); s.width.0 as f32 * h / s.height.0 as f32 };
-                let m = scaled(middle);
-                art::tile(w, middle, b, (m, h), ((wide - m) / 2., 0.));
-                let (x, y, r) = (f32::from(b.origin.x), f32::from(b.origin.y), scaled(right));
-                art::whole(w, right, art::rect(x + wide - r, y, r, h));
-                art::whole(w, left, art::rect(x, y, scaled(left), h));
-            }).absolute().top_0().left_0().size_full())
+            .child(item_bar::name_bar(Some(look.kind()), self.lines.len() > 1, look.poe2, c(look.edge)))
             .children(self.influences.iter().enumerate().map(|(i, name)| {
                 div().absolute().top_0().bottom_0().flex().items_center().map(|d| if i == 0 { d.left(px(5.)) } else { d.right(px(5.)) }).child(picture(&format!("influence-{name}.png"), 24.))
             }))

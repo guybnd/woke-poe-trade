@@ -109,10 +109,10 @@ impl SettingsWindow {
         });
         let (previews, preview_words) = (r.preview, if r.preview { "Hide preview" } else { "Preview" });
         let foot = div().flex().flex_none().items_center().gap(px(8.))
-            .child(small("report-preview", preview_words, false).on_click(cx.listener(move |this, _, _, cx| { if let Some(r) = &mut this.report { r.preview = !previews } this.preview_soon(cx); cx.notify() })))
+            .child(small("report-preview", preview_words).on_click(cx.listener(move |this, _, _, cx| { if let Some(r) = &mut this.report { r.preview = !previews } this.preview_soon(cx); cx.notify() })))
             .child(div().flex_1())
-            .child(small("report-cancel", "Cancel", false).on_click(cx.listener(|this, _, _, cx| { this.shut_report(cx); })))
-            .child(small("report-send", "Open on GitHub", true).when(off, |b| b.opacity(0.45)).when(!off, |b| b.on_click(cx.listener(|this, _, _, cx| this.send_report(cx)))));
+            .child(small("report-cancel", "Cancel").on_click(cx.listener(|this, _, _, cx| { this.shut_report(cx); })))
+            .child(small("report-send", "Open on GitHub").when(off, |b| b.opacity(0.45)).when(!off, |b| b.on_click(cx.listener(|this, _, _, cx| this.send_report(cx)))));
         div().flex().flex_none().flex_col().gap(px(12.)).max_w(px(640.))
             .child(div().flex().flex_none().items_center().gap(px(10.)).pb(px(10.)).border_b_1().border_color(LINE).child(icon('\u{f188}', px(18.)).text_color(GOLD)).child(div().flex_1().label(px(20.)).text_color(c(0xe3c48d)).child("Report an issue"))
                 .child(icon_button("report-shut", '\u{f00d}', "Close").on_click(cx.listener(|this, _, _, cx| { this.shut_report(cx); }))))

@@ -294,7 +294,8 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.settle();
     p.r.click("t6.entries.i1-up");
     p.until("moved back", |v| list(v)[0] == had[0]);
-    while p.r.find("undo").is_some() { p.r.click("undo") }
+    // The button stays when nothing is left to undo.
+    for _ in 0..4 { p.r.click("undo") }
     p.until("the list as it was", |v| list(v) == had);
     assert_eq!(p.now()["elsewhere"], "kept", "Undo took another window's change back");
     p.app.change(&mut |v| { v.as_object_mut().unwrap().remove("elsewhere"); });
@@ -345,7 +346,7 @@ fn work(p: &mut Play, poe2: bool) {
     if poe2 { asks.remove(0); }
     for (page, find, at, heading) in asks {
         p.go(json!({ "page": page, "find": find }));
-        let name = if page == "market" { "Market" } else { page };
+        let name = if page == "market" { "Market & flips" } else { page };
         assert!(p.r.find(&format!("page {name}")).is_some(), "{page} didn't open");
         if find.is_empty() { continue }
         p.r.later(Duration::from_millis(300));

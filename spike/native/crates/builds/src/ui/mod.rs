@@ -365,7 +365,7 @@ impl BuildsWindow {
         let (off, focused) = (s.importing || self.link.read(cx).text().trim().is_empty(), self.link.read(cx).is_focused(w));
         div().placed("import-box").flex().items_center().gap(px(4.)).capture_action(cx.listener(|this, _: &Paste, _, cx| this.paste(cx)))
             .child(well(focused).flex().flex_1().min_w_0().items_center().gap(px(6.)).h(woke_ui::look::tall(26.)).px(px(8.)).child(icon('\u{f0c1}', XS).text_color(FAINT)).child(div().flex_1().min_w_0().child(self.link.clone())))
-            .child(button("import-go").h(woke_ui::look::tall(26.)).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).when(off, |d| d.opacity(0.5)).child(if s.importing { "…" } else { "Import" }).on_click(cx.listener(|this, _, _, cx| this.import(cx))))
+            .child(button("import-go").when(off, |d| d.opacity(0.5)).child(if s.importing { "…" } else { "Import" }).on_click(cx.listener(|this, _, _, cx| this.import(cx))))
             .into_any_element()
     }
 }

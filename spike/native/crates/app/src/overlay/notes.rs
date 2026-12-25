@@ -29,6 +29,13 @@ impl Overlay {
         if back.is_some() { self.undo = back }
         self.note_at(words, NOTE, Place::Foot, back.map(|_| Own::Strictness), cx);
     }
+    /// A tool's window went while its note was up: over the game, or over what else is open, it goes on till its time is up.
+    pub(super) fn note_left(&mut self, n: woke_window::NoteLeft, cx: &mut Context<Self>) {
+        let own = n.undo.is_some().then_some(Own::Said(self.left.0 + 1));
+        if !self.play.icons.update(cx, |p, cx| p.say_left(n.text.to_string(), n.stays, n.since, own, cx)) { return }
+        if n.undo.is_some() { self.left = (self.left.0 + 1, n.undo) }
+        self.playing(cx);
+    }
     /// A window that takes its time. Today's are there at once, so it takes no other note's place.
     pub(super) fn opening(&mut self, name: Option<&str>, cx: &mut Context<Self>) {
         self.play.icons.update(cx, |p, cx| p.end_beside(cx));
@@ -47,6 +54,7 @@ impl Overlay {
             Own::Scan => self.marks.over.update(cx, |o, cx| o.undo(cx)),
             Own::Strictness => if let (Some(back), Some(f)) = (self.undo.take(), &self.filter) { f.update(cx, |f, cx| f.undo_switch(back, cx)) },
             Own::Window(id, kind) => self.show_again(id, kind, cx),
+            Own::Said(n) => if let (true, Some(undo), Some(win)) = (self.left.0 == n, self.left.1.take(), self.win) { cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| undo((), w, cx)); }) },
             Own::Search => self.undo_search(cx),
         }
     }

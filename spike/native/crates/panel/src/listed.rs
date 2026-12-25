@@ -24,7 +24,7 @@ use woke_price::actions::number;
 use woke_ui::text_input::{Field, FieldEvent, well, wheel};
 use woke_ui::look;
 use woke_ui::theme::*;
-use woke_ui::widgets::{button, item_picture, tip};
+use woke_ui::widgets::{bevel, item_picture, tip};
 
 const VIRTUAL: &str = "VIRTUAL_ITEM";
 /// Copies the check can't tell apart: a few chips, the rest behind "+N more".
@@ -140,7 +140,7 @@ impl Panel {
     }
     fn listed_rates(&self) -> Rates {
         let Some(market) = &self.market else { return Rates::default() };
-        Rates(Worth::from_book(&market.prices.book(), self.kit.unit(), &self.title))
+        Rates(Worth::of_sales(&market.prices.book(), self.kit.unit(), &self.title))
     }
 
     /// The loaded listings as asks; only those that fit what was tightened here.
@@ -361,7 +361,7 @@ impl Panel {
     pub(crate) fn listed_failed(&self) -> bool { self.listed.failed }
 }
 
-fn small(id: &'static str) -> Stateful<Div> { button(id).h(look::tall(22.)).px(px(7.)) }
+fn small(id: &'static str) -> Stateful<Div> { bevel(id).h(look::tall(22.)).px(px(7.)) }
 fn chip(id: impl Into<gpui::ElementId>, on: bool) -> Stateful<Div> {
     div().placed(id).flex().flex_none().items_center().h(look::tall(20.)).px(px(7.)).label(MD).border_1().rounded(px(2.)).cursor_pointer()
         .map(|d| if on { d.border_color(FRAME_HI).text_color(GOLD_HI).bg(CHIP_ON) } else { d.border_color(CHIP_LINE).text_color(DIM).bg(CHIP_GROUND) })

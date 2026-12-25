@@ -280,7 +280,7 @@ impl Panel {
         let foot = line().mt(px(4.)).child(div().flex_1())
             .child(div().placed("save-cancel").flex().items_center().gap(px(6.)).h(look::tall(24.)).px(px(8.)).label(MD).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("Cancel").child(key("Esc"))
                 .on_click(cx.listener(|this, _, _, cx| { this.saving.open = None; cx.notify() })))
-            .child(button("save-ok").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Save").child(key("Enter"))
+            .child(button("save-ok").child("Save").child(key("Enter"))
                 .map(|d| if named { d.on_click(cx.listener(|this, _, _, cx| this.save_search(cx))) } else { d.opacity(0.5) }));
         // Under the bookmark, right edges lined up; over it when there is no room below.
         let (high, view) = (b.high.clone(), window.viewport_size());
