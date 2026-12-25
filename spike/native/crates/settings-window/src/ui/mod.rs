@@ -3,9 +3,10 @@
 mod find;
 mod keys_page;
 mod rows;
+pub mod setup;
 
 use crate::data::{Art, Data, PageInfo};
-use crate::feature::{Do as Ask, KIND, Options};
+use crate::feature::{Do as Ask, GAMES, KIND, Options};
 use crate::{keys, modules, pages};
 use find::Hit;
 use futures::StreamExt;
@@ -89,6 +90,8 @@ pub struct SettingsWindow {
     shown: bool,
     told: u32,
     poe2: bool,
+    /// Its rows stand in the setup window, for the game picked there.
+    in_setup: bool,
 }
 impl EventEmitter<Say> for SettingsWindow {}
 impl Focusable for SettingsWindow { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
@@ -126,19 +129,28 @@ impl SettingsWindow {
         let poe2 = at.poe2;
         SettingsWindow {
             at, feature, focus: cx.focus_handle(), page: "game".into(), typed, lit: 0, scroll: ScrollHandle::new(), list: ScrollHandle::new(), seek: None, undo: vec![], saved: None, target: None, made: HashMap::new(),
-            open: HashSet::new(), sure: None, picking: None, picks: 0, paths: HashSet::new(), key_field, clashes: false, knocks: vec![], shown: false, told: 0, poe2,
+            open: HashSet::new(), sure: None, picking: None, picks: 0, paths: HashSet::new(), key_field, clashes: false, knocks: vec![], shown: false, told: 0, poe2, in_setup: false,
         }
     }
     /// Everything as it is now. Read on every draw: the window holds no copy.
-    fn docs(&self) -> Docs { self.feature.state().map(|s| s.docs.clone()).unwrap_or_default() }
+    fn docs(&self) -> Docs {
+        let mut docs = self.feature.state().map(|s| s.docs.clone()).unwrap_or_default();
+        if self.in_setup {
+            let mut facts = (*docs.facts).clone();
+            let of = facts["leaguesOf"][GAMES[usize::from(self.poe2)]].clone();
+            (facts["leagues"], facts["leaguesLoading"]) = (of["ids"].clone(), of["loading"].clone());
+            docs.facts = Arc::new(facts);
+        }
+        docs
+    }
     fn hear(&mut self, cx: &mut Context<Self>) {
         let Some(s) = self.feature.state() else { return };
-        if s.poe2 != self.poe2 { self.poe2 = s.poe2; self.made.clear(); self.undo.clear(); self.ask_page() }
+        if s.poe2 != self.poe2 && !self.in_setup { self.poe2 = s.poe2; self.made.clear(); self.undo.clear(); self.ask_page() }
         if let Some((n, path)) = &s.picked && self.picking.as_ref().is_some_and(|p| p.number == *n) {
             let p = self.picking.take().expect("just seen");
             self.put(&p.cell, &p.at, path.clone().into(), p.label, false, cx);
         }
-        if let Some((n, what)) = s.note.clone().filter(|n| n.0 != self.told) { self.told = n; if self.shown { cx.emit(Say::Note(what.into(), None)) } }
+        if let Some((n, what)) = s.note.clone().filter(|n| n.0 != self.told) { self.told = n; if self.shown || self.in_setup { cx.emit(Say::Note(what.into(), None)) } }
     }
 
     // ---- changes ----

@@ -1,5 +1,5 @@
 //! Every page of Settings, said as rows.
-pub(crate) use general::module;
+pub(crate) use general::{game_log, module, setup_league, setup_tools, setup_updates};
 mod general;
 mod lists;
 #[cfg(test)]

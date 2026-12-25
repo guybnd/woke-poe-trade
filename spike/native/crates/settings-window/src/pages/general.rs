@@ -21,13 +21,49 @@ fn of_game(one: &'static str, two: &'static str) -> Place {
 }
 const DISCORD: &str = "https://discord.gg/XrUcvXrt4e";
 
+pub fn game_log() -> Place { of_game("clientLog", "woke.poe2.clientLog") }
+
+// ---- setup ----
+
+/// The league of the game setup is for: nothing there to ask again, its step says when the list failed.
+pub fn setup_league(poe2: bool) -> Page {
+    let mut row = game(poe2).parts.remove(0).rows.remove(0);
+    (row.status, row.hint, row.label) = (None, "".into(), "".into());
+    row.beside.clear();
+    Page::new("").part("", vec![row.no_reset()])
+}
+/// The tools' switches, each with what it costs to run.
+pub fn setup_tools(poe2: bool) -> Page {
+    let d = Data::of(poe2);
+    let mut p = Page::new("").part("", vec![modules_page(poe2).parts.remove(0).rows.remove(0)]);
+    for g in d.module_groups.iter().filter(|g| g.id != "apt") {
+        let rows = d.modules.iter().filter(|m| m.group == g.id && !m.opt).map(|m| {
+            let costs: Vec<&str> = m.needs.iter().filter_map(|n| Some(match n.as_str() { "poll" => "poe.ninja", "prices" => "prices", "log" => "Client.txt", "ocr" => "OCR", "hotkeys" => "hotkeys", "account" => "account name", _ => return None })).collect();
+            let costs = costs.join(" · ");
+            module(m, poe2).no_reset().status(move |_| costs.clone())
+        }).collect();
+        p = p.part(g.label.clone(), rows);
+    }
+    p
+}
+pub fn setup_updates() -> Page {
+    let can = |name: &'static str| move |see: &See| see.docs.app[name] == true;
+    let cannot = |see: &See| see.docs.app["canAutoUpdate"] == false;
+    Page::new("").part("", vec![
+        Row::switch("updates", "Install updates automatically", app("autoUpdate"), true).no_reset().when(can("canAutoUpdate")).shown(|_| "Downloads in the background and installs when Path of Exile is closed, or when you quit. Never in the middle of a map.".into()),
+        Row::note("by-hand", "Updates").when(cannot).shown(|_| "This copy can't update itself (portable or development build). Get new versions from the releases page.".into()),
+        Row::switch("crashes", "Offer to report crashes", app("crashPrompt"), true).no_reset().shown(|_| "If the app crashes, it asks next time whether to report it. Nothing is sent unless you press Report, and you see the report first.".into()),
+        Row::switch("login", "Start with Windows", app("openAtLogin"), false).no_reset().when(can("canOpenAtLogin")).shown(|_| "Waits in the tray, ready when the game is.".into()),
+    ])
+}
+
 pub fn game(poe2: bool) -> Page {
     let name = if poe2 { "Path of Exile 2" } else { "Path of Exile" };
     let config = if poe2 { "poe2_production_Config.ini" } else { "production_Config.ini" };
     let leagues: Picks = Rc::new(|see| each(&see.facts()["leagues"]).map(|l| (l.clone(), text(l).to_string().into())).collect());
     let units: &[(&str, &str)] = if poe2 { &[("ex", "Exalted"), ("chaos", "Chaos"), ("div", "Divines")] } else { &[("chaos", "Chaos"), ("div", "Divines")] };
     let unit = all("woke.priceUnit").at(if poe2 { "poe2" } else { "poe1" });
-    let log = of_game("clientLog", "woke.poe2.clientLog");
+    let log = game_log();
     let found: Picks = Rc::new(|see| each(&see.get(&asked("setup-game-logs"))).take(4).map(|f| (f["path"].clone(), format!("{} · {}", text(&f["path"]), if f["source"] == "running" { "running game".into() } else { format!("written {}", says::ago(&f["modified"], see.facts())) }).into())).collect());
     let filter = by(Doc::All, |v, x| of_first("woke-loot-filter", "folder").read(v, x), |v, n, x| of_first("woke-loot-filter", "folder").write(v, if n.is_null() { "".into() } else { n }, x));
     let has_filter = |see: &See| !see.other("woke-loot-filter").is_null();

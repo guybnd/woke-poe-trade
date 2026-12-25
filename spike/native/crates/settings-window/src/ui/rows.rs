@@ -144,6 +144,12 @@ impl SettingsWindow {
             this.act(&act, what.clone(), &cell, w, cx);
         }))).into_any_element())
     }
+    /// A window of Windows to pick what goes there. No `file`: a folder.
+    pub(super) fn browse(&mut self, cell: &Cell, at: &Place, name: &SharedString, file: Option<&'static [&'static str]>, start: &str) {
+        self.picks += 1;
+        self.picking = Some(Picking { number: self.picks, cell: cell.clone(), at: at.clone(), label: name.clone() });
+        self.feature.act(Ask::Browse(self.picks, json!({ "kind": if file.is_some() { "file" } else { "dir" }, "defaultPath": (!start.is_empty()).then_some(start), "extensions": file })));
+    }
     /// What writes that place.
     fn sets(&self, cell: &Cell, at: &Place, name: &SharedString, flows: bool, cx: &Context<Self>) -> On<Value> {
         let (cell, at, name) = (cell.clone(), at.clone(), name.clone());
@@ -253,11 +259,7 @@ impl SettingsWindow {
                 };
                 let set = self.sets(cell, at, name, false, cx);
                 let (cell, at, name, file, start) = (cell.clone(), at.clone(), name.clone(), *file, path.clone());
-                let browse = told(cx, move |this, (), _, _| {
-                    this.picks += 1;
-                    this.picking = Some(Picking { number: this.picks, cell: cell.clone(), at: at.clone(), label: name.clone() });
-                    this.feature.act(Ask::Browse(this.picks, json!({ "kind": if file.is_some() { "file" } else { "dir" }, "defaultPath": (!start.is_empty()).then_some(&start), "extensions": file })));
-                });
+                let browse = told(cx, move |this, (), _, _| this.browse(&cell, &at, &name, file, &start));
                 path_box(key, &path, placeholder.clone(), there, on(move |t: String, w, cx| set(if t.is_empty() { Value::Null } else { t.into() }, w, cx)), browse, w, cx).flex_1().into_any_element()
             }
             Control::Key { at, keep, held } => {

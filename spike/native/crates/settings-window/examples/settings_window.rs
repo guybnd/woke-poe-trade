@@ -7,15 +7,16 @@ fn main() {}
 #[path = "../../window/examples/stage/mod.rs"]
 mod stage;
 #[cfg(target_os = "linux")]
+mod fake;
+#[cfg(target_os = "linux")]
 fn main() { linux::main() }
 #[cfg(target_os = "linux")]
 mod linux {
+use super::fake::Fake;
 use super::stage::Run;
-use flate2::read::GzDecoder;
 use serde_json::{Value, json};
-use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use woke_feature::*;
 use woke_settings::Game;
@@ -25,43 +26,10 @@ use woke_settings_window::ui::SettingsWindow;
 
 const ID: i64 = 9001;
 
-/// The app, with everything in memory.
-struct Fake { settings: Mutex<Arc<Value>>, app: Mutex<Value>, looks: Mutex<Value>, asked: Mutex<Vec<(String, Value)>>, opened: Mutex<Vec<String>>, unknown: Mutex<Vec<String>> }
-impl App for Fake {
-    fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
-    fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
-    fn ask(&self, _: Option<Game>, op: &str, args: &Value) -> Asked {
-        self.asked.lock().unwrap().push((op.into(), args.clone()));
-        Ok(match op {
-            "setup-prefs" => self.app.lock().unwrap().to_string(),
-            "setup-prefs-set" => { let mut a = self.app.lock().unwrap(); for (k, v) in args.as_object().unwrap() { a[k] = v.clone() } a.to_string() }
-            "looks" => self.looks.lock().unwrap().to_string(),
-            "looks-set" => { let mut a = self.looks.lock().unwrap(); for (k, v) in args.as_object().unwrap() { a[k] = v.clone() } a.to_string() }
-            "path-stat" => json!({ "exists": args["path"] == "C:\\Games\\Client.txt", "isDir": false }).to_string(),
-            "browse-path" => json!("C:\\Games\\Client.txt").to_string(),
-            "hotkey-failures" => json!({ "failed": [] }).to_string(),
-            "app-log" => json!("12:00 started\n12:01 all is well").to_string(),
-            "licences" => json!("MIT").to_string(),
-            "news-ids" | "setup-game-logs" => "[]".into(),
-            _ => { self.unknown.lock().unwrap().push(op.into()); return Err("not in this test".into()) }
-        })
-    }
-    fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
-    fn chat(&self, _: &str) -> u32 { 0 }
-    fn search_stash(&self, _: &str) {}
-    fn sound(&self, _: Sound) {}
-    fn open(&self, kind: &str, _: Value) { self.opened.lock().unwrap().push(kind.into()) }
-    fn link(&self, url: &str) { self.opened.lock().unwrap().push(url.into()) }
-    fn alert(&self, _: &str, _: &str) {}
-    fn tell_page(&self, _: &str, _: Value) {}
-    fn log(&self, line: &str) { println!("log: {line}") }
-}
 struct Play { r: Run, app: Arc<Fake>, _all: Features }
 impl Play {
     fn new(out: PathBuf, poe2: bool) -> Play {
-        let file = format!("{}/../../goldens/options/controls-{}.ndjson.gz", env!("CARGO_MANIFEST_DIR"), if poe2 { "poe2" } else { "poe1" });
-        let first: Value = serde_json::from_str(&BufReader::new(GzDecoder::new(std::fs::File::open(file).unwrap())).lines().next().unwrap().unwrap()).unwrap();
-        let app = Arc::new(Fake { settings: Mutex::new(Arc::new(first["base"].clone())), app: Mutex::new(json!({ "stashReader": true })), looks: Mutex::new(json!({})), asked: Mutex::default(), opened: Mutex::default(), unknown: Mutex::default() });
+        let app = Fake::new(poe2);
         let all = Features::new(app.clone(), Played::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, "Mirage"));
         let h = all.add(Options::new);
         all.settings(&|_| true);

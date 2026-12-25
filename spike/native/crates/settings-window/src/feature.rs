@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use woke_feature::{Cx, Feature, Lane, Played, topics};
 use woke_net::prices::units::PriceUnit;
+use woke_net::trade::leagues::{League, Leagues};
 use woke_options::Docs;
 use woke_settings::merge::merge;
 
@@ -32,6 +33,12 @@ pub enum Do {
     /// A page opened: what it asks. Empty: the window went.
     Page(Vec<(&'static str, Value)>),
     Ask(&'static str, Value),
+    /// The same with the answer kept under a name of its own, as setup asks it for both games.
+    As(&'static str, &'static str, Value),
+    /// Setup: the leagues of one game, and the one to start in picked there.
+    Leagues(bool),
+    /// Setup is through, for that game.
+    Finish(bool),
     /// Whether something is at that path.
     Path(String),
     Browse(u32, Value),
@@ -43,6 +50,21 @@ pub enum Do {
 
 #[derive(Default)]
 pub struct Options { docs: Docs, facts: Value, page: Vec<(&'static str, Value)>, shown: bool, picked: Option<(u32, String)>, note: Option<(u32, String)>, notes: u32, poe2: bool }
+
+pub const GAMES: [&str; 2] = ["poe1", "poe2"];
+/// Only the first time is a first run: then the welcome is due, and nothing is news.
+fn finish(now: &mut Value, news: &Value) {
+    if !now["woke"].is_object() { now["woke"] = json!({ "setupDone": false, "version": VERSION, "off": [] }) }
+    let woke = &mut now["woke"];
+    if woke["setupDone"] != true && woke["welcome"].is_null() {
+        woke["welcome"] = json!({ "due": true, "labelOpens": 3 });
+        if news.is_array() { woke["seenNews"] = news.clone() }
+    }
+    woke["setupDone"] = true.into();
+    if woke["version"].is_null() { woke["version"] = VERSION.into() }
+}
+/// The shape of today's settings (modules.ts WOKE_CONFIG_VERSION).
+const VERSION: u32 = 5;
 
 /// The fields that differ; null for one that is gone.
 fn patch(before: &Value, after: &Value) -> Value {
@@ -160,7 +182,10 @@ impl Feature for Options {
     fn prices(&mut self, cx: &mut Cx<Self>) { self.read(cx) }
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
         if was.game != cx.played().game {
-            (self.facts["asked"], self.page) = (json!({}), vec![]);
+            let kept = json!({ "logs-poe1": self.facts["asked"]["logs-poe1"], "logs-poe2": self.facts["asked"]["logs-poe2"] });
+            self.page = vec![];
+            // Setup's own are for both games.
+            self.facts["asked"] = kept;
             if self.shown { self.ask("game-binds", Value::Null, false, cx); self.ask("looks", Value::Null, false, cx) }
         }
         self.read(cx);
@@ -202,6 +227,39 @@ impl Feature for Options {
             }
             Do::Ask("update-page", _) => if let Some(u) = self.facts["update"]["url"].as_str() { cx.link(u) },
             Do::Ask(op, args) => self.ask(op, args, true, cx),
+            Do::As(name, op, args) => {
+                self.facts["asking"][name] = true.into();
+                cx.changed();
+                cx.ask_later(Lane::Aside, op, args, move |a, me, cx| {
+                    me.facts["asking"][name] = false.into();
+                    me.facts["asked"][name] = a.ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+                    cx.changed();
+                });
+            }
+            Do::Leagues(poe2) => {
+                self.facts["leaguesOf"][GAMES[usize::from(poe2)]] = json!({ "loading": true });
+                cx.changed();
+                cx.ask_later(Lane::Aside, "leagues-of", json!({ "game": GAMES[usize::from(poe2)] }), move |a, me, cx| {
+                    let list = a.and_then(|t| serde_json::from_str::<Vec<League>>(&t).map_err(|e| e.to_string())).and_then(|l| if l.is_empty() { Err("no league in it".into()) } else { Ok(l) });
+                    let of = match &list { Ok(l) => json!({ "ids": l.iter().map(|l| &l.id).collect::<Vec<_>>() }), Err(e) => { cx.log(&format!("setup: leagues: {e}")); json!({ "failed": true }) } };
+                    me.facts["leaguesOf"][GAMES[usize::from(poe2)]] = of;
+                    if let Ok(list) = list {
+                        let at = woke_base::time::now_ms() as f64;
+                        cx.change(|now| {
+                            let mut l = Leagues::new(poe2, woke_choices::league(now, poe2));
+                            l.loaded(Ok(list.clone()), at, 0.);
+                            woke_choices::keep_league(now, poe2, &l.saved);
+                        });
+                    }
+                    me.read(cx);
+                });
+            }
+            Do::Finish(poe2) => {
+                let news = self.facts["news"].clone();
+                cx.change(|now| finish(now, &news));
+                self.read(cx);
+                self.ask("setup-finish", json!({ "game": GAMES[usize::from(poe2)] }), true, cx);
+            }
             Do::Path(p) => cx.ask_later(Lane::Aside, "path-stat", json!({ "path": p }), move |a, me, cx| if let Ok(a) = a {
                 if !me.facts["paths"].is_object() { me.facts["paths"] = json!({}) }
                 me.facts["paths"][&p] = serde_json::from_str(&a).unwrap_or_default();
@@ -233,6 +291,17 @@ impl Feature for Options {
 
 #[cfg(test)]
 mod tests {
+    use super::finish;
+    #[test]
+    fn only_the_first_finish_is_a_first_run() {
+        let mut fresh = serde_json::json!({});
+        finish(&mut fresh, &serde_json::json!(["a", "b"]));
+        assert_eq!(fresh["woke"], serde_json::json!({ "setupDone": true, "version": 5, "off": [], "welcome": { "due": true, "labelOpens": 3 }, "seenNews": ["a", "b"] }));
+        let had = serde_json::json!({ "woke": { "setupDone": true, "version": 5, "off": ["x"] } });
+        let mut again = had.clone();
+        finish(&mut again, &serde_json::json!(["a"]));
+        assert_eq!(again, had);
+    }
     use super::*;
     #[test]
     fn only_what_changed_goes_out() {
