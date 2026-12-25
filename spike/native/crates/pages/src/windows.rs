@@ -176,9 +176,9 @@ impl Sites {
     /// The page's window moved: menus of the sites follow.
     pub fn moved(&self) {
         for (c, _) in self.shown() { let _ = unsafe { c.NotifyParentWindowPositionChanged() }; }
-        self.tabs(|t, _| t.moved())
+        self.tabs(|t, _| t.moved());
     }
-    /// The pages of this browser, to ask something of with nothing borrowed: it may call back.
+    /// Copies, so nothing is held while the browser is asked something: it may call back.
     fn shown(&self) -> Vec<(ICoreWebView2Controller, ICoreWebView2)> {
         self.all.borrow().values().filter_map(|h| if let State::Shown(c, v) = &h.state { Some((c.clone(), v.clone())) } else { None }).collect()
     }
