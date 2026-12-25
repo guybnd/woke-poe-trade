@@ -143,6 +143,9 @@ impl Panel {
             ("tour", _) => { self.start_tour(); cx.notify() }
             ("next", _) => self.tour_next(cx),
             ("flash", _) => if let Some(s) = super::flash::SPOTS.iter().find(|s| **s == text) { self.flash(s, cx) },
+            // Held on one row of the list, over another: "sweep=1 4".
+            ("sweep", _) => { let at: Vec<usize> = text.split(' ').filter_map(|n| n.parse().ok()).collect(); if let [from, to] = at[..] { self.hold_sweep(from, to); cx.notify() } }
+            ("sweep-drop", _) => { self.finish_sweep(cx); cx.notify() }
             ("mods-fold", _) => { self.list_open = !self.list_open; cx.notify() }
             ("hidden", _) => { self.hidden_too = !self.hidden_too; self.changed(cx) }
             ("base", _) => self.price_as_base(cx),

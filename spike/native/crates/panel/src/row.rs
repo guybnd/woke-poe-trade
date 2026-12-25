@@ -11,6 +11,7 @@ use woke_core::parser::mods::Eldritch;
 use woke_price::actions::Keys;
 use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::look::kind::{self, Kind};
+use woke_price::look::order::Line;
 use woke_price::look::slider::{self, End};
 use woke_price::look::text::{self, Part, Word};
 use woke_price::*;
@@ -84,6 +85,14 @@ pub(crate) fn named_item(f: &StatFilter) -> Option<String> {
     f.mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| f.text.clone()).or_else(|| f.item_tip.clone())
 }
 
+/// What letting go makes the row under it. `framed`: a ticked row, whose boxes stand where the sign would.
+fn sweep_mark(to: bool, framed: bool) -> gpui::Div {
+    let edge = if to { GOLD } else { Rgba { a: 0.7, ..DIM } };
+    div().absolute().inset_0().flex().items_center().justify_end().pr(px(6.)).rounded(px(4.)).border_1().border_color(edge)
+        .when(to, |d| d.bg(Rgba { a: 0.12, ..GOLD })).label(XS).bold().text_color(if to { GOLD_HI } else { DIM })
+        .when(!framed, |d| d.child(if to { icon('\u{f00c}', XS) } else { div().child("\u{2013}") }))
+}
+
 impl Panel {
     pub(crate) fn shop(&self) -> Option<Shop> {
         Some(Shop { market: self.market.clone()?, league: self.preset().filters.trade.league.clone(), unit: self.kit.unit() })
@@ -127,18 +136,53 @@ impl Panel {
 
     pub(crate) fn click_row(&mut self, id: RowId, e: &ClickEvent, cx: &mut Context<Self>) {
         // The end of a sweep isn't a click.
-        if matches!(self.drag, Some(Drag::Paint { moved: true, .. })) { return }
+        if self.sweeping() { return }
         self.click(id, Keys { ctrl: e.modifiers().control, alt: e.modifiers().alt }, cx);
     }
 
-    /// Ticks or unticks every row the held mouse passes, as the first one.
+    /// The held mouse is over this row: the sweep reaches to it, back or forth. Nothing changes before the button is up.
     fn sweep(&mut self, id: RowId, e: &MouseMoveEvent, cx: &mut Context<Self>) {
-        let Some(Drag::Paint { first, on, moved }) = &mut self.drag else { return };
-        if e.pressed_button != Some(MouseButton::Left) || (*first == id && !*moved) { return }
-        let (start, on, fresh) = (*first, *on, !std::mem::replace(moved, true));
-        self.edit(cx, |p| for id in if fresh { vec![start, id] } else { vec![id] } {
-            if p.row(id).is_some_and(|r| r.disabled == on) { p.tick(id) }
-        });
+        let Some(Drag::Paint { last, .. }) = &mut self.drag else { return };
+        // It was let go where the window didn't see it.
+        if e.pressed_button != Some(MouseButton::Left) { self.drag = None; return cx.notify() }
+        if *last != id { *last = id; cx.notify() }
+    }
+    /// The held mouse went from one row to another.
+    fn sweeping(&self) -> bool { matches!(self.drag, Some(Drag::Paint { first, last, .. }) if first != last) }
+    /// The rows a sweep can cover, from the top down. A group takes no part in it.
+    pub(crate) fn sweepable(&self) -> Vec<RowId> {
+        self.layout.lines.iter().filter_map(|l| match l {
+            Line::Row { at, .. } => match self.stats().get(*at)? { FilterOrGroup::Row(f) => Some(f.id), _ => None },
+            _ => None,
+        }).collect()
+    }
+    /// The button is held since the `from`th row and the mouse is over the `to`th.
+    pub(crate) fn hold_sweep(&mut self, from: usize, to: usize) {
+        let rows = self.sweepable();
+        let (Some(&first), Some(&last)) = (rows.get(from), rows.get(to)) else { return };
+        self.drag = self.row(first).map(|r| Drag::Paint { first, last, on: r.disabled });
+    }
+    /// The rows this sweep covers.
+    fn swept(&self) -> Vec<RowId> {
+        let Some(Drag::Paint { first, last, .. }) = &self.drag else { return vec![] };
+        if first == last { return vec![] }
+        let rows = self.sweepable();
+        let at = |id: &RowId| rows.iter().position(|r| r == id);
+        match (at(first), at(last)) { (Some(a), Some(b)) => rows[a.min(b)..=a.max(b)].to_vec(), _ => vec![] }
+    }
+    /// What letting go makes this row: ticked or not. None for a row the sweep doesn't cover.
+    pub(crate) fn will_be(&self, id: RowId) -> Option<bool> {
+        let Some(Drag::Paint { on, .. }) = &self.drag else { return None };
+        self.swept().contains(&id).then_some(*on)
+    }
+    /// The button is up: each row the sweep covers becomes what it was marked with.
+    pub(crate) fn finish_sweep(&mut self, cx: &mut Context<Self>) {
+        let Some(Drag::Paint { on, .. }) = &self.drag else { return };
+        let (on, rows) = (*on, self.swept());
+        self.drag = None;
+        if rows.is_empty() { return }
+        // One at a time: a total takes its parts along.
+        self.edit(cx, |p| for id in rows { if p.row(id).is_some_and(|r| r.disabled == on) { p.tick(id) } });
     }
 
     pub(crate) fn mod_row(&mut self, f: &StatFilter, faded: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -148,15 +192,20 @@ impl Panel {
         let id = f.id;
         let on = !f.disabled;
         let fact = self.facts.of(id);
-        let row = div().placed(("row", id.0 as usize))
+        let row = div().placed(("row", id.0 as usize)).debug_selector(|| format!("row-{}", id.0))
             .when(self.filters_here(id), |d| d.shadow(vec![shadow(2., 0., 0., 0., INFO, true)]))
             .when(faded, |d| d.opacity(0.5))
-            .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, _| this.drag = Some(Drag::Paint { first: id, on: !on, moved: false })))
+            .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, _| if !e.modifiers.modified() { this.drag = Some(Drag::Paint { first: id, last: id, on: !on }) }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| {
                 this.open_menu(id, e.position, cx);
                 w.focus(&this.menu_focus, cx);
             }))
             .on_mouse_move(cx.listener(move |this, e, _, cx| this.sweep(id, e, cx)));
+        // Laid over the row, so nothing moves under the mouse.
+        let row = match self.will_be(id) {
+            Some(to) => row.relative().when(!to, |d| d.opacity(0.6)).child(sweep_mark(to, on).children(places::word(|| if to { "will tick" } else { "will untick" }))),
+            None => row,
+        };
         if on { self.ticked(row, f, &fact, window, cx) } else { self.line(row, f, &fact, cx) }
     }
 

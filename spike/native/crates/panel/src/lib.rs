@@ -135,8 +135,8 @@ enum Drag {
     Number { target: NumberBox, from: Point<Pixels>, start: f64, drag: number::Drag },
     /// An end of a roll bar.
     Slide { row: RowId, end: End, track: Bounds<Pixels>, /** It set a number. */ moved: bool },
-    /// Down the rows, ticking or unticking each.
-    Paint { first: RowId, on: bool, moved: bool },
+    /// Down the rows: each from the first to the last is marked with what letting go makes it.
+    Paint { first: RowId, last: RowId, on: bool },
 }
 
 pub struct Panel {

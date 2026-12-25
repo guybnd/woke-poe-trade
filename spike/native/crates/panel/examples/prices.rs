@@ -493,6 +493,8 @@ fn main() {
     let shots = shots(one, two, kept);
     let full = size(px(1620.), px(1800.));
     let icons = fixtures.join("icons");
+    // `LOOK_LATER=700` draws them that many ms on, for what moves by itself.
+    let later: u64 = std::env::var("LOOK_LATER").ok().and_then(|n| n.parse().ok()).unwrap_or(60);
     // `LOOK_MOUSE=200,300` holds the mouse there.
     let mouse = std::env::var("LOOK_MOUSE").ok().and_then(|m| { let (x, y) = m.split_once(',')?; Some(point(px(x.parse().ok()?), px(y.parse().ok()?))) });
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
@@ -516,7 +518,7 @@ fn main() {
                     view.downcast::<Stage>().unwrap().update(cx, |st, cx| { (st.parts, st.inside) = (parts, inside); cx.notify() });
                 }).unwrap();
                 // Twice: a hover card is placed by where its owner was drawn.
-                for wait in [shot.wait, 60] {
+                for wait in [shot.wait, later] {
                     cx.background_executor().timer(Duration::from_millis(wait)).await;
                     if let Some(at) = mouse {
                         win.update(cx, |_, w, cx| { w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: at, modifiers: Default::default(), pressed_button: None }), cx); }).unwrap();
@@ -826,6 +828,11 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("top-6l-own", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["scope"]), ("top-6l-base", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["scope", "scope"]),
         ("top-jack", false, one.item("unique-carcass-jack-6l"), Site::Listed, "Covens", &[]), ("top-colours", false, one.item("unique-carcass-jack-6l"), Site::Listed, "Covens", &["colours"]),
         ("top-cluster", false, one.item("rare-cluster-large"), Site::Listed, "Covens", &[]), ("top-magic", false, one.item("magic-ring"), Site::Listed, "Covens", &["scope"]),
+        ("sweep-tick", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &["sweep=1 3"]), ("sweep-tick-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["sweep=2 0"]),
+        ("sweep-ticked", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &["sweep=1 3", "sweep-drop"]),
+        ("waiting-rows", false, armour.clone(), Site::Slow, "Covens", &["search"]), ("waiting-rows-poe2", true, poe2_rare.clone(), Site::Slow, "Forbidden Rites", &["search"]),
+        ("waiting-old-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["search", "later:click=Attack Speed"]),
+        ("waiting-old", false, armour.clone(), Site::Listed, "Covens", &["search", "later:click=maximum Life"]),
         ("top-folded", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["mods-fold"]),
         ("tabs-pseudo", false, one.item("rare-eldritch"), Site::Listed, "Covens", &[]), ("tabs-base", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["area=filters.preset_base_item"]),
         ("tabs-map", false, one.item("map-rare-t16"), Site::Listed, "Covens", &["craft"]), ("tabs-map-bulk", false, one.item("map-rare-t16"), Site::Listed, "Covens", &["area=filters.preset_bulk"]),
