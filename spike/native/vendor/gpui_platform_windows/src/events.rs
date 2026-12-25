@@ -306,7 +306,7 @@ impl WindowsWindowInner {
         if wparam.0 == SIZE_MOVE_LOOP_TIMER_ID {
             let mut runnables = self.main_receiver.clone().try_iter();
             while let Some(Ok(runnable)) = runnables.next() {
-                WindowsDispatcher::execute_runnable(runnable);
+                WindowsDispatcher::execute_on_main(runnable);
             }
             self.handle_paint_msg(handle)
         } else {

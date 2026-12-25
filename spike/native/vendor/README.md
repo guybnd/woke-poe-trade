@@ -147,3 +147,6 @@ it is one with `arrow_row()` (ours do with `reach_row()`); `Window::arrow_row` g
 scrolls to it, `Window::reveal_row` scrolls to where Tab landed (`scroll_keys.rs`). `crates/window/src/frame.rs`
 calls it for every tool window. `crates/window/tests/arrows.rs` proves it. Apply it after
 `moves.patch`.
+
+And `slow.patch`: `gpui::slow` tells the app's log what held the windows' thread for 60 ms or more: a task (by the place
+it was started), putting a picture on screen, giving memory back. Apply it last.

@@ -91,6 +91,8 @@ pub struct D3D11Renderer {
     /// In that case we want to discard the first frame that we draw as we got reset in the middle of a frame
     /// meaning we lost all the allocated gpu textures and scene resources.
     skip_draws: bool,
+    /// When it drew last.
+    drawn: Option<std::time::Instant>,
 }
 
 /// Direct3D objects
@@ -235,6 +237,7 @@ impl D3D11Renderer {
             width: 1,
             height: 1,
             skip_draws: false,
+            drawn: None,
         })
     }
 
@@ -310,13 +313,8 @@ impl D3D11Renderer {
 
     #[inline]
     fn present(&mut self) -> Result<()> {
-        let result = unsafe {
-            self.resources
-                .as_ref()
-                .expect("resources missing")
-                .swap_chain
-                .Present(0, DXGI_PRESENT(0))
-        };
+        let swap_chain = &self.resources.as_ref().expect("resources missing").swap_chain;
+        let result = gpui::slow::timed(|| "putting a picture on screen".into(), || unsafe { swap_chain.Present(0, DXGI_PRESENT(0)) });
         result.ok().context("Presenting swap chain failed")
     }
 
@@ -406,7 +404,9 @@ impl D3D11Renderer {
             // and so likely do not have the textures anymore that are required for drawing
             return Ok(());
         }
-        self.render(scene, background_appearance)?;
+        // A graphics card at rest is woken by the first picture, which waits for it.
+        let rest = self.drawn.replace(std::time::Instant::now()).map_or(0, |t| t.elapsed().as_millis());
+        gpui::slow::timed(|| format!("drawing a picture, the first for {rest} ms,"), || self.render(scene, background_appearance))?;
         self.present()
     }
 

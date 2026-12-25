@@ -226,9 +226,10 @@ pub fn let_go() {
     let all = [1u32, 0];
     // SAFETY: the struct is the one that word asks for, and its size is given.
     unsafe {
-        let _ = HeapSetInformation(None, HeapOptimizeResources, Some(all.as_ptr().cast()), size_of_val(&all));
+        // Every thread that wants memory waits for these two.
+        gpui::slow::timed(|| "giving memory back".into(), || { let _ = HeapSetInformation(None, HeapOptimizeResources, Some(all.as_ptr().cast()), size_of_val(&all)); });
         // Only the one we know is safe from every thread.
-        if let Ok(heap) = GetProcessHeap() { HeapCompact(heap, HEAP_FLAGS(0)); }
+        if let Ok(heap) = GetProcessHeap() { gpui::slow::timed(|| "giving the heap back".into(), || HeapCompact(heap, HEAP_FLAGS(0))); }
     }
 }
 

@@ -6,6 +6,23 @@ use std::time::Duration;
 /// The game has answered by now, or has nothing under the mouse: Ctrl isn't held for longer, as a click would be Ctrl + click.
 pub const ANSWERS: Duration = Duration::from_millis(150);
 
+/// For how long the game had its chance, as seen by an app that looks every few ms. A longer gap between two looks was a
+/// stall, of ours or of the whole PC: the game may have stood still too, so it counts as a short one.
+#[derive(Clone, Copy, Debug)]
+pub struct Waited { from: Duration, last: Duration, sum: Duration }
+impl Waited {
+    const LOOK: Duration = Duration::from_millis(40);
+    /// Nobody waits for longer than this, stalls and all.
+    const MOST: Duration = Duration::from_millis(1500);
+    pub fn from(now: Duration) -> Waited { Waited { from: now, last: now, sum: Duration::ZERO } }
+    pub fn till(&mut self, now: Duration) -> Duration {
+        self.sum += now.saturating_sub(self.last).min(Self::LOOK);
+        self.last = now;
+        let all = now.saturating_sub(self.from);
+        if all >= Self::MOST { all } else { self.sum }
+    }
+}
+
 /// How the copy ended for the left Alt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum End { /** It never went up. */ Untouched, /** It's to be pressed again. */ Press, /** The player let go. */ LetGo, /** The player pressed it anew. */ Anew, /** Another program was or is in front. */ Away, /** The overlay opens for it, or may. */ Opens, /** Another of our keys let go of it. */ Taken, /** Windows didn't let it go up. */ Refused }
@@ -36,8 +53,10 @@ pub struct Lifted {
     sent: bool,
     /// We pressed it again, and the player's release hasn't been heard since.
     again: bool,
-    /// Ctrl is down by us, since then.
-    ctrl: Option<Duration>,
+    /// Ctrl is down by us, for so long.
+    ctrl: Option<Waited>,
+    /// The copy's keys are being handed over. Some(true): Ctrl was let go of meanwhile, maybe before it went down.
+    sending: Option<bool>,
 }
 impl Lifted {
     /// A copy begins, with none under way. An Alt still up from the last one stays the player's.
@@ -69,13 +88,21 @@ impl Lifted {
     }
     /// Someone has to hear the keys: whether the player lets go, before our press or right as it comes.
     pub fn listens(&self) -> bool { self.up || self.sent || self.ctrl.is_some() }
-    pub fn ctrl_down(&mut self, now: Duration) { self.ctrl = Some(now) }
+    pub fn ctrl_down(&mut self, now: Duration) { self.ctrl = Some(Waited::from(now)) }
     pub fn has_ctrl(&self) -> bool { self.ctrl.is_some() }
     /// The player pressed that very key: it's theirs now.
-    pub fn ctrl_theirs(&mut self) { self.ctrl = None }
+    pub fn ctrl_theirs(&mut self) { self.ctrl = None; if let Some(gone) = &mut self.sending { *gone = false } }
     /// True: it's to go up now.
-    pub fn ctrl_ends(&mut self) -> bool { self.ctrl.take().is_some() }
-    pub fn ctrl_due(&self, now: Duration) -> bool { self.ctrl.is_some_and(|t| now.saturating_sub(t) >= ANSWERS) }
+    pub fn ctrl_ends(&mut self) -> bool {
+        let is = self.ctrl.take().is_some();
+        if is && let Some(gone) = &mut self.sending { *gone = true }
+        is
+    }
+    /// The copy's keys go out: another key of the player's may come by before all of them did.
+    pub fn sends(&mut self) { self.sending = Some(false) }
+    /// They're out. True: our Ctrl has to go up once more, or it would stay down.
+    pub fn sent(&mut self) -> bool { self.sending.take() == Some(true) }
+    pub fn ctrl_due(&mut self, now: Duration) -> bool { self.ctrl.as_mut().is_some_and(|w| w.till(now) >= ANSWERS) }
 }
 
 #[cfg(test)]
@@ -83,6 +110,24 @@ mod tests {
     use super::*;
     const T: Duration = Duration::from_millis(1000);
     fn up() -> Lifted { let mut l = Lifted::default(); l.alt_up(); l }
+    #[test]
+    fn a_key_while_the_copys_keys_go_out_leaves_no_ctrl_down() {
+        let mut l = Lifted::default();
+        l.ctrl_down(T);
+        l.sends();
+        // It lets go of a Ctrl that has yet to go down.
+        assert!(l.ctrl_ends() && l.sent() && !l.has_ctrl() && !l.sent());
+        // The player's own Ctrl since then stays theirs.
+        l.ctrl_down(T);
+        l.sends();
+        l.ctrl_ends();
+        l.ctrl_theirs();
+        assert!(!l.sent());
+        // And with nothing in between it stays till the copy ends.
+        l.ctrl_down(T);
+        l.sends();
+        assert!(!l.sent() && l.ctrl_ends() && !l.sent());
+    }
     #[test]
     fn alt_held_all_along_is_pressed_again_once() {
         let mut l = up();
@@ -153,11 +198,22 @@ mod tests {
         assert_eq!(l.ends(true, false), End::Press);
     }
     #[test]
+    fn a_stall_isnt_time_the_game_had() {
+        let ms = Duration::from_millis;
+        let mut w = Waited::from(T);
+        assert_eq!((w.till(T + ms(10)), w.till(T + ms(26))), (ms(10), ms(26)));
+        assert_eq!(w.till(T + ms(426)), ms(66), "400 ms without a look");
+        assert_eq!(w.till(T + ms(436)), ms(76));
+        assert!(w.till(T + ms(1500)) >= ms(1500), "and never for longer than that");
+    }
+    #[test]
     fn our_ctrl_ends_once_and_is_never_taken_from_the_player() {
         let mut l = Lifted::default();
         assert!(!l.ctrl_ends());
         l.ctrl_down(T);
-        assert!(l.listens() && !l.ctrl_due(T + ANSWERS / 2) && l.ctrl_due(T + ANSWERS));
+        assert!(l.listens());
+        for n in 1..15 { assert!(!l.ctrl_due(T + Duration::from_millis(n * 10))) }
+        assert!(l.ctrl_due(T + ANSWERS));
         assert!(l.ctrl_ends() && !l.ctrl_ends() && !l.listens());
         l.ctrl_down(T);
         l.ctrl_theirs();
