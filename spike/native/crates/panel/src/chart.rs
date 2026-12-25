@@ -3,9 +3,8 @@
 use woke_ui::places::Placed as _;
 use super::files::PATCHES;
 use super::saved_day::{Ask, SavedPrices};
-use super::ninja::{About, CARD_WELL, Kept, NINJA_BLUE, dot, line_and_fill, ninja_face, segments, stroke};
-use gpui::{Bounds, Context, Div, MouseMoveEvent, Pixels, SharedString, Window, anchored, canvas, deferred, div, point, prelude::*, px};
-use std::cell::Cell;
+use super::ninja::{About, CARD_WELL, Kept, NINJA_BLUE, ninja_face, segments};
+use gpui::{AnyElement, Context, SharedString, Window, div, prelude::*, px};
 use std::rc::Rc;
 use woke_net::js::civil_from_days;
 use woke_net::prices::book::details_id;
@@ -16,62 +15,14 @@ use woke_net::prices::history::{
 use woke_net::prices::units::Show;
 use woke_net::trade::leagues::league_day;
 use woke_ui::theme::*;
-use woke_ui::widgets::{tip, tip_frame};
+use woke_ui::parts::chart::{self as drawn, Dots, Hover, Line, Mark, Reading, Side};
+use woke_ui::parts::on;
+use woke_ui::widgets::tip;
 
+/// What it was drawn for; a window of another width draws it bigger or smaller.
 const W: f32 = 400.;
-const H: f32 = 88.;
-const TOP: f32 = 6.;
-const RIGHT: f32 = 6.;
-const BOTTOM: f32 = 16.;
-/// Last league's line and its dot.
-const LAST: gpui::Rgba = c(0x6a6256);
+/// The dot on last league's line.
 const LAST_DOT: gpui::Rgba = c(0x8a8070);
-
-// ---- the shape ----
-
-/// A line laid out on the 400 by 88 the chart is drawn in.
-#[derive(Clone, Debug)]
-pub struct Shape {
-    pub dots: Vec<(f32, f32)>,
-    /// The grid lines, top first: where, and the price there.
-    pub ys: Vec<(f32, f64)>,
-    pub left: f32,
-    from: f64,
-    to: f64,
-    lo: f64,
-    hi: f64,
-}
-impl Shape {
-    /// `extend`: last league's line, which widens the box past today.
-    pub fn new(points: &[Point], left: f32, extend: &[Point]) -> Option<Shape> {
-        let [first, .., last] = points else { return None };
-        let to = extend.iter().map(|p| p.ts).fold(last.ts, f64::max);
-        let all = || points.iter().chain(extend).map(|p| p.chaos);
-        let (mut lo, mut hi) = (all().fold(f64::INFINITY, f64::min), all().fold(f64::NEG_INFINITY, f64::max));
-        if hi - lo < hi * 0.02 {
-            lo *= 0.98;
-            hi *= 1.02;
-        }
-        let pad = (hi - lo) * 0.08;
-        lo = (lo - pad).max(0.);
-        hi += pad;
-        let mut s = Shape { dots: vec![], ys: vec![], left, from: first.ts, to, lo, hi };
-        s.dots = points.iter().map(|p| (s.x(p.ts), s.y(p.chaos))).collect();
-        s.ys = [hi - pad, (hi + lo) / 2., lo + if lo > 0. { pad } else { 0. }].map(|v| (s.y(v), v)).to_vec();
-        Some(s)
-    }
-    fn x(&self, ts: f64) -> f32 {
-        let w = W - self.left - RIGHT;
-        self.left + if self.to == self.from { w } else { ((ts - self.from) / (self.to - self.from)) as f32 * w }
-    }
-    fn y(&self, chaos: f64) -> f32 {
-        TOP + (1. - (chaos - self.lo) / (self.hi - self.lo)) as f32 * (H - TOP - BOTTOM)
-    }
-    fn time(&self, x: f32) -> f64 {
-        let part = (x.clamp(self.left, W - RIGHT) - self.left) / (W - RIGHT - self.left);
-        self.from + f64::from(part) * (self.to - self.from)
-    }
-}
 
 // ---- dates in the PC's time ----
 
@@ -137,6 +88,15 @@ impl Local {
     }
 }
 
+/// The game's patches in this time, as marks on a chart: none until `want_patches` read them.
+pub fn patches(poe2: bool, from: f64, to: f64) -> Vec<Mark> {
+    let local = Local(local_offset());
+    PATCHES.get().map(|p| p.within(poe2, from, to)).unwrap_or_default().into_iter()
+        .map(|m| Mark { at: m.at, title: format!("{} · {}", m.title, local.day_first(m.at)).into(), label: m.label.into(), ink: INFO }).collect()
+}
+/// Reads the patches, and draws `cx`'s view again once they are there.
+pub fn want_patches<E: 'static>(cx: &mut Context<E>) { PATCHES.want(cx, |_, _| ()) }
+
 // ---- the chart ----
 
 pub struct Chart {
@@ -154,27 +114,18 @@ pub struct Chart {
     /// The app's own prices, and which item's last 24 hours were asked of them.
     saved: Option<SavedPrices>,
     day_of: Option<String>,
-    /// Where the mouse is, along the 400.
+    /// Where the mouse is, from 0 to 1 over its width.
     mouse: Option<f32>,
     /// The window's.
     width: f32,
-    at: Rc<Cell<Bounds<Pixels>>>,
     local: Local,
-}
-
-/// What the mouse points at.
-struct Pointed {
-    x: f32,
-    own: Option<(f32, f32)>,
-    last: Option<(f32, f32)>,
-    lines: Vec<Vec<(SharedString, bool)>>,
 }
 
 impl Chart {
     pub fn new(about: About, history: History, kept: Kept, _: &mut Context<Self>) -> Self {
         Chart {
             about, history, kept, open: false, picked: None, league: vec![], last: None, asked: false, loading: false, saved: None, day_of: None, mouse: None, width: super::WIDTH,
-            at: Rc::default(), local: Local(local_offset()),
+            local: Local(local_offset()),
         }
     }
     pub fn set_width(&mut self, window: f32, cx: &mut Context<Self>) {
@@ -191,7 +142,7 @@ impl Chart {
     }
     pub fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
         (self.open, self.mouse) = (open, None);
-        if open { PATCHES.want(cx, |_, _| ()) }
+        if open { want_patches(cx) }
         self.load_day(cx);
         self.load(cx);
         cx.notify();
@@ -222,7 +173,7 @@ impl Chart {
     }
     /// Points at a part of the chart's width, 0 to 1.
     pub fn point_at(&mut self, part: Option<f32>, cx: &mut Context<Self>) {
-        self.mouse = part.map(|p| p * W);
+        self.mouse = part;
         cx.notify();
     }
 
@@ -307,116 +258,71 @@ impl Chart {
         self.about.rates().format(chaos, if divines { Show::Divine } else { Show::Chaos }, false)
     }
 
-    fn pointed(&self, s: &Shape, points: &[Point], ghost: &[Point], range: ChartRange, divines: bool) -> Option<Pointed> {
-        let mouse = self.mouse?;
+    /// Last league's line, as far as it's drawn.
+    fn ghost(&self, range: ChartRange, points: &[Point]) -> Vec<Point> {
+        match &self.last {
+            Some(l) if range == ChartRange::League => same_day_extend(&l.points, points),
+            _ => vec![],
+        }
+    }
+    /// Prices are written in divines when one of them reaches one.
+    fn divines(&self, points: &[Point]) -> bool { self.about.rates().divine.is_some_and(|d| d > 0. && points.iter().any(|p| p.chaos >= d)) }
+
+    fn pointed(&self, ts: f64, range: ChartRange) -> Option<Reading> {
+        let points = self.series(range);
+        let (ghost, divines) = (self.ghost(range, &points), self.divines(&points));
         let near = |list: &[Point], ts: f64| list.iter().copied().min_by(|a, b| (a.ts - ts).abs().total_cmp(&(b.ts - ts).abs()));
-        let ts = s.time(mouse);
         let plain = |t: String| (SharedString::from(t), false);
         let bold = |t: String| (SharedString::from(t), true);
         if let (Some(last), true) = (&self.last, ghost.len() >= 2) {
             // Each line's point of the same league day; past today only last league has one.
             let past = ts > points.last()?.ts + DAY_MS / 2.;
-            let at = if past { near(ghost, ts)?.ts } else { near(points, ts)?.ts };
-            let own = same_day_point(points, last.start, at).filter(|_| !past);
+            let at = if past { near(&ghost, ts)?.ts } else { near(&points, ts)?.ts };
+            let own = same_day_point(&points, last.start, at).filter(|_| !past);
             let was = same_day_point(&last.points, last.start, at);
-            let mut lines = vec![vec![plain(format!("League day {}", league_day(last.start, at)))]];
+            let mut says = vec![vec![plain(format!("League day {}", league_day(last.start, at)))]];
             if let Some(p) = own {
-                lines.push(vec![bold(self.about.league.clone()), plain(format!(" {}: {}", self.local.date(p.ts), self.price(p.chaos, divines)))]);
+                says.push(vec![bold(self.about.league.clone()), plain(format!(" {}: {}", self.local.date(p.ts), self.price(p.chaos, divines)))]);
             }
             if let Some(p) = was {
-                lines.push(vec![bold(last.league.clone()), plain(format!(" (last league) {}: {}", self.local.date(p.ts - last.shift), self.price(p.chaos, divines)))]);
+                says.push(vec![bold(last.league.clone()), plain(format!(" (last league) {}: {}", self.local.date(p.ts - last.shift), self.price(p.chaos, divines)))]);
             }
-            let dot = was.and_then(|p| Some((s.x(same_day_point(ghost, last.start, at)?.ts), s.y(p.chaos)))).filter(|d| (TOP - 0.5..=H - BOTTOM + 0.5).contains(&d.1));
-            return Some(Pointed { x: s.x(own.map_or(at, |p| p.ts)), own: own.map(|p| (s.x(p.ts), s.y(p.chaos))), last: dot, lines });
+            let dot = was.and_then(|p| Some(((same_day_point(&ghost, last.start, at)?.ts, p.chaos), 2.6, LAST_DOT)));
+            return Some(Reading { at: own.map_or(at, |p| p.ts), dots: own.map(|p| ((p.ts, p.chaos), 3., ACCENT)).into_iter().chain(dot).collect(), says });
         }
-        let p = near(points, ts)?;
+        let p = near(&points, ts)?;
         // The app's own prices are times of day; poe.ninja's are daily.
         let timed = matches!(range, ChartRange::Day | ChartRange::Mine);
         let when = if timed { format!("{}, {}", self.local.day(p.ts), self.local.time(p.ts)) } else { self.local.day(p.ts) };
         let prices = point_prices(p.chaos, &self.about.market.prices.book().rates(self.about.unit));
         let rest: String = prices[1..].iter().map(|t| format!(" · {t}")).collect();
-        let at = (s.x(p.ts), s.y(p.chaos));
-        Some(Pointed { x: at.0, own: Some(at), last: None, lines: vec![vec![plain(when)], vec![bold(prices[0].clone()), plain(rest)]] })
+        Some(Reading { at: p.ts, dots: vec![((p.ts, p.chaos), 3., ACCENT)], says: vec![vec![plain(when)], vec![bold(prices[0].clone()), plain(rest)]] })
     }
 
-    fn drawing(&self, range: ChartRange, cx: &mut Context<Self>) -> Option<Div> {
+    fn drawing(&self, range: ChartRange, cx: &mut Context<Self>) -> Option<AnyElement> {
         let points = self.series(range);
-        let ghost = match &self.last {
-            Some(l) if range == ChartRange::League => same_day_extend(&l.points, &points),
-            _ => vec![],
-        };
-        let divine = self.about.rates().divine;
-        let divines = divine.is_some_and(|d| d > 0. && points.iter().any(|p| p.chaos >= d));
-        let wide = |s: &Shape| s.ys.iter().map(|y| self.price(y.1, divines).chars().count()).max().unwrap_or(0) as f32 * 6.5;
-        // Room on the left for the widest price.
-        let left = Shape::new(&points, 34., &ghost).map(|s| (wide(&s).ceil() + 6.).max(34.))?;
-        let s = Shape::new(&points, left, &ghost)?;
-        let k = (self.width - super::frame::SIDES) / W;
-        let span = points[points.len() - 1].ts - points[0].ts;
-        let day = |ts: f64| if span > 2. * DAY_MS { self.local.day(ts) } else { self.local.time(ts) };
-        let (start, end) = (s.dots[0], s.dots[s.dots.len() - 1]);
-
-        // Words: where, which side of it they sit, and what.
-        let mut words: Vec<(f32, f32, bool, String, gpui::Rgba)> = s.ys.iter().map(|(y, v)| (left - 4., y + 3., true, self.price(*v, divines), FAINT)).collect();
-        words.push((start.0, H - 3., false, day(points[0].ts), FAINT));
-        if ghost.is_empty() || end.0 - start.0 >= 70. { words.push((end.0, H - 3., true, day(points[points.len() - 1].ts), FAINT)) }
+        let [first, .., last] = points[..] else { return None };
+        let (ghost, divines) = (self.ghost(range, &points), self.divines(&points));
+        let to = ghost.iter().map(|p| p.ts).fold(last.ts, f64::max);
+        let day = |ts: f64| SharedString::from(if last.ts - first.ts > 2. * DAY_MS { self.local.day(ts) } else { self.local.time(ts) });
+        let mut under = vec![(first.ts, Side::Right, day(first.ts)), (last.ts, Side::Left, day(last.ts))];
+        let mut notes = vec![];
         if let (Some(l), Some(g)) = (&self.last, ghost.last()) {
-            let edge = W - RIGHT;
-            if edge - end.0 >= 40. { words.push((edge, H - 3., true, format!("day {}", league_day(l.start, g.ts)), FAINT)) }
-            let (x, y, back) = if end.0 > W - 44. { (end.0 - 6., end.1 - 6., true) } else { (end.0 + 6., end.1 + 3., false) };
-            words.push((x, y, back, format!("day {}", l.day), DIM));
+            under.push((to, Side::Left, format!("day {}", league_day(l.start, g.ts)).into()));
+            notes.push(((last.ts, last.chaos), format!("day {}", l.day).into(), DIM));
         }
-        // A thin line at each game patch, its version beside it where there's room.
-        let patches: Vec<_> = PATCHES.get().map(|p| p.within(self.about.poe2(), s.from, s.to)).unwrap_or_default().into_iter().map(|m| (s.x(m.at), m)).collect();
-        let line: Vec<(f32, f32)> = ghost.iter().map(|p| (s.x(p.ts), s.y(p.chaos))).collect();
-        let labels = super::patch_marks::place(&patches.iter().map(|(x, m)| (*x, m.label.len())).collect::<Vec<_>>(), (s.left, W - RIGHT), (TOP, H - BOTTOM), &s.dots, &line);
-        words.extend(patches.iter().zip(labels).filter_map(|((_, m), at)| at.map(|(x, y)| (x, y + 10., false, m.label.clone(), INFO))));
-        let marks: Vec<_> = patches.iter().enumerate().map(|(i, (x, m))| {
-            div().placed(("patch", i)).absolute().left(px((x - 3.) * k)).top(px(TOP * k)).w(px(6. * k)).h(px((H - TOP - BOTTOM) * k))
-                .tooltip(tip(format!("{} · {}", m.title, self.local.day_first(m.at))))
-        }).collect();
-        let patched: Vec<f32> = patches.iter().map(|p| p.0).collect();
-        let words = words.into_iter().map(|(x, y, back, text, colour)| {
-            // The words' line sits 11 above and 3 under its base.
-            let d = div().absolute().top(px((y - 11.) * k)).h(px(14. * k)).flex().items_center().whitespace_nowrap().num(px(11. * k)).text_color(colour).child(text);
-            if back { d.right(px((W - x) * k)) } else { d.left(px(x * k)) }
-        }).collect::<Vec<_>>();
-
-        let pointed = self.pointed(&s, &points, &ghost, range, divines);
-        let ghost: Vec<(f32, f32)> = ghost.iter().map(|p| (s.x(p.ts), s.y(p.chaos))).collect();
-        let every = range == ChartRange::Mine || s.dots.len() <= 10;
-        let hover = pointed.as_ref().map(|p| (p.x, p.own, p.last));
-        let at = self.at.clone();
-        let paint = canvas(move |b, _, _| at.set(b), move |b, _, w, _| {
-            let to = |(x, y): (f32, f32)| b.origin + point(px(x * k), px(y * k));
-            let all = |l: &[(f32, f32)]| l.iter().map(|p| to(*p)).collect::<Vec<_>>();
-            let base = H - BOTTOM;
-            stroke(w, &all(&ghost), 2. * k, &[4. * k, 3. * k], LAST);
-            for (y, _) in &s.ys { stroke(w, &all(&[(s.left, *y), (W - RIGHT, *y)]), k, &[], LINE_SOFT) }
-            for x in &patched { stroke(w, &all(&[(*x, TOP), (*x, base)]), k, &[3. * k, 3. * k], gpui::Rgba { a: 0.8, ..INFO }) }
-            if let Some((x, ..)) = hover { stroke(w, &all(&[(x, TOP), (x, base)]), k, &[], LINE_STRONG) }
-            line_and_fill(w, &all(&s.dots), to((0., base)).y, ACCENT, 0.12, 1.6 * k);
-            if let Some((_, own, last)) = hover {
-                if let Some(p) = own { dot(w, to(p), 3. * k, ACCENT) }
-                if let Some(p) = last { dot(w, to(p), 2.6 * k, LAST_DOT) }
-            }
-            for (i, p) in s.dots.iter().enumerate() {
-                let end = i == s.dots.len() - 1;
-                if every || end { dot(w, to(*p), if end { 3.2 } else { 2.2 } * k, ACCENT) }
-            }
-        }).absolute().size_full();
-        let b = self.at.get();
-        Some(div().relative().w_full().h(px(H * k)).child(div().placed("price-chart").absolute().size_full()
-            .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
-                let b = this.at.get();
-                this.point_at(Some((e.position.x - b.origin.x) / b.size.width), cx);
-            }))
-            .on_hover(cx.listener(|this, on: &bool, _, cx| if !on { this.point_at(None, cx) }))
-            .child(paint).children(words).children(marks))
-            .children(pointed.map(|p| deferred(anchored().position(point(b.origin.x + b.size.width + px(8.), b.origin.y - px(4.))).snap_to_window_with_margin(px(8.))
-                .child(tip_frame().max_w(px(300.)).num(SM).flex().flex_col().gap(px(3.)).children(p.lines.into_iter().map(|l| {
-                    div().flex().flex_wrap().children(l.into_iter().map(|(t, strong)| div().when(strong, |d| d.semibold()).child(t)))
-                })))).with_priority(2))))
+        let at = |all: &[Point]| all.iter().map(|p| (p.ts, p.chaos)).collect::<Vec<_>>();
+        let mut own = Line::price(at(&points));
+        if range == ChartRange::Mine { own.dots = Dots::All }
+        let (rates, me, me2) = (self.about.rates(), cx.entity(), cx.entity());
+        let c = drawn::Chart {
+            lines: vec![Line::before(at(&ghost)), own], span: Some((first.ts, to)), left: 34., zoom: (self.width - super::frame::SIDES) / W, under, notes,
+            number: Rc::new(move |v| rates.format(v, if divines { Show::Divine } else { Show::Chaos }, false).into()),
+            marks: patches(self.about.poe2(), first.ts, to),
+            ..Default::default()
+        };
+        let hover = Hover { part: self.mouse, point_at: on(move |part, _, cx| me.update(cx, |c, cx| c.point_at(part, cx))), read: Rc::new(move |t, cx| me2.read(cx).pointed(t, range)) };
+        Some(drawn::chart("price-chart", c, Some(hover)).into_any_element())
     }
 
     fn empty_text(&self, range: ChartRange) -> &'static str {
