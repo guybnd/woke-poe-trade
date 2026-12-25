@@ -56,6 +56,8 @@ pub enum Cmd {
     OpenOverlay,
     /// The same from the menu by the clock, which any program can be behind.
     OpenFromMenu,
+    /// From a window beside the overlay, a tool of the page say, to the overlay itself.
+    Front,
     FocusGame,
     /// The overlay is drawn as an open one: where is the mouse?
     MouseAgain { slipped: bool },
@@ -490,6 +492,10 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         Cmd::Show(on) => { with(|s| s.show = on); place(); }
         Cmd::OpenOverlay => open_overlay(),
         Cmd::OpenFromMenu => open_now(),
+        Cmd::Front => {
+            let fg = unsafe { GetForegroundWindow() }.0 as isize;
+            if with(|s| s.open && s.friends.contains(&fg)) { force_foreground(hwnd(with(|s| s.overlay))); }
+        }
         Cmd::FocusGame => focus_game(),
         Cmd::MouseAgain { slipped } => if with(|s| s.open) { catcher::mouse_again(slipped) },
         // Late, with the game in front again: its own hotkeys are on.
