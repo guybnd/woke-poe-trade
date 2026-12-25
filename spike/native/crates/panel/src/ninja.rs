@@ -6,7 +6,7 @@ use super::cards::Special;
 use super::chart::Chart;
 use super::item_tip::inspect::with_menu;
 use gpui::{MouseButton, MouseDownEvent,
-    AnyElement, Context, Div, Entity, EventEmitter, Hsla, PathBuilder, Pixels, Point, RenderImage, Rgba, ScrollDelta, ScrollEvent,
+    AnyElement, Context, Div, Entity, EventEmitter, PathBuilder, Pixels, Point, RenderImage, Rgba, ScrollDelta, ScrollEvent,
     SharedString, Size, Window, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
 };
 use std::sync::Arc;
@@ -22,6 +22,7 @@ use woke_net::prices::unid::{UnidPrices, Worth, identified_spread, range_text, t
 use woke_net::prices::units::{PriceUnit, Rates, Show, ago_phrase, display_rounding};
 use woke_ui::art;
 use woke_ui::look;
+use woke_ui::parts::draw::{dot, ground, stroke};
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, picture, tip, key_cap};
 
@@ -202,37 +203,10 @@ pub(crate) fn spark(values: Vec<f64>, height: f32) -> impl IntoElement {
             let x = 2. + i as f32 / (values.len() - 1) as f32 * (width - 4.);
             b.origin + point(px(x), px(h - 3. - ((v - lo) / span) as f32 * (h - 6.)))
         }).collect();
-        line_and_fill(w, &at, b.origin.y + b.size.height, colour, 0.12, 1.3);
+        ground(w, &at, b.origin.y + b.size.height, Rgba { a: 0.12, ..colour });
+        stroke(w, &at, 1.3, &[], colour);
         dot(w, at[at.len() - 1], 1.8, colour);
     }).h(px(height)).w_full()
-}
-
-/// A line with the ground under it tinted.
-pub(crate) fn line_and_fill(w: &mut Window, at: &[Point<Pixels>], base: Pixels, colour: Rgba, tint: f32, width: f32) {
-    let mut fill = PathBuilder::fill();
-    fill.move_to(point(at[0].x, base));
-    for p in at { fill.line_to(*p) }
-    fill.line_to(point(at[at.len() - 1].x, base));
-    fill.close();
-    if let Ok(p) = fill.build() { w.paint_path(p, Rgba { a: tint, ..colour }) }
-    stroke(w, at, width, &[], colour);
-}
-pub(crate) fn stroke(w: &mut Window, at: &[Point<Pixels>], width: f32, dash: &[f32], colour: impl Into<Hsla>) {
-    let Some(first) = at.first() else { return };
-    let mut line = PathBuilder::stroke(px(width));
-    if !dash.is_empty() {
-        let dash: Vec<Pixels> = dash.iter().map(|d| px(*d)).collect();
-        line = line.dash_array(&dash);
-    }
-    line.move_to(*first);
-    for p in &at[1..] { line.line_to(*p) }
-    let colour: Hsla = colour.into();
-    if let Ok(p) = line.build() { w.paint_path(p, colour) }
-}
-pub(crate) fn dot(w: &mut Window, at: Point<Pixels>, r: f32, colour: impl Into<Hsla>) {
-    let colour: Hsla = colour.into();
-    let b = gpui::bounds(at - point(px(r), px(r)), gpui::size(px(r * 2.), px(r * 2.)));
-    w.paint_quad(gpui::fill(b, colour).corner_radii(px(r)));
 }
 
 /// poe.ninja's face.
