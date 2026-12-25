@@ -97,11 +97,12 @@ fn suggestions<N: std::ops::Deref<Target = str>>(popups: &Entity<Popups>, field:
 }
 
 struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, _heard: Subscription }
-/// A box with a number in it; Enter or leaving it hands over what was typed.
+/// A box with a number in it; Enter or leaving it hands over what was typed. What it's for never sees half a number.
 pub fn number_box(id: impl Into<SharedString>, v: f64, width: f32, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement {
     boxed(id.into(), Some(v), "", "", width, false, on(move |n: Option<f64>, w: &mut Window, cx: &mut App| if let Some(n) = n { set(n, w, cx) }), window, cx)
 }
-/// The same for a number there needn't be: empty it shows `none`, and emptied it hands over None. `unit` stands behind it.
+/// The same for a number there needn't be: empty it shows `none`, and emptied it hands over None. Each letter typed
+/// counts at once, as in today's app. `unit` stands behind it.
 pub fn number_or_none(id: impl Into<SharedString>, v: Option<f64>, none: &'static str, unit: &'static str, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
     boxed(id.into(), v, none, unit, width, true, set, window, cx)
 }
@@ -113,7 +114,8 @@ fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static st
         let field = cx.new(|cx| { let mut f = Field::number(none, window, cx); f.set_value(v, cx); f });
         let heard = cx.subscribe_in(&field, window, move |me: &mut Boxed, field, e: &FieldEvent, window, cx| {
             match e { FieldEvent::Focus => me.focused = true, FieldEvent::Blur => me.focused = false, _ => {} }
-            if !matches!(e, FieldEvent::Submit | FieldEvent::Blur) { return }
+            let typing = can_be_none && matches!(e, FieldEvent::Changed);
+            if !typing && !matches!(e, FieldEvent::Submit | FieldEvent::Blur) { return }
             // As it is now: by the time it's handed over the box may show something else.
             let (now, blank) = { let f = field.read(cx); (f.value(), f.text().trim().is_empty()) };
             let (field, calls) = (field.clone(), calls.clone());
@@ -121,7 +123,7 @@ fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static st
                 let Some((was, set)) = calls.read(cx).clone() else { return };
                 // What is no number goes, though there was none before either.
                 if now == was && (now.is_some() || blank) { return }
-                if now.is_some() || (can_be_none && blank) { set(now, w, cx) } else { field.update(cx, |f, cx| f.set_value(was, cx)) }
+                if now.is_some() || (can_be_none && blank) { set(now, w, cx) } else if !typing { field.update(cx, |f, cx| f.set_value(was, cx)) }
             });
         });
         Boxed { field, focused: false, _heard: heard }
