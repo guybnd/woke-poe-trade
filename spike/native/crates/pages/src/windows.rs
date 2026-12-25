@@ -37,9 +37,9 @@ enum State {
 pub struct Keys {
     /// The app's name for a key that is its own, or the page's: the site doesn't get it.
     pub ours: Arc<dyn Fn(Pressed) -> Option<String> + Send + Sync>,
-    /// A site has the keyboard, or has it no longer. The keys that type
+    /// This site has the keyboard, or has it no longer (`sites::Holder`). The keys that type
     /// something (Shift + Space) are never told by the browser.
-    pub held: Arc<dyn Fn(bool) + Send + Sync>,
+    pub held: Arc<dyn Fn(u64, bool) + Send + Sync>,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pressed { pub ctrl: bool, pub shift: bool, pub alt: bool, /** Windows' number of it. */ pub key: u32 }
@@ -188,8 +188,8 @@ impl Sites {
         for (id, h) in all {
             if let State::Shown(c, _) = &h.state { let _ = unsafe { c.Close() }; }
             if let Some(words) = sites::gone(id) { (self.say)(words) }
+            (self.keys.held)(id, false)
         }
-        (self.keys.held)(false);
     }
     /// No tool is open: those out of sight sleep until the page wants something of them.
     pub fn rest(&self) {
@@ -235,7 +235,7 @@ impl Sites {
     }
     /// A page that goes with the keyboard on it says nothing of that.
     fn no_keys(&self, id: u64) {
-        (self.keys.held)(false);
+        (self.keys.held)(id, false);
         if let Some(words) = sites::held(id, false) { (self.say)(words) }
     }
     fn is_busy(&self, id: u64) -> bool { self.all.borrow().get(&id).is_some_and(|h| matches!(h.state, State::Busy)) }
@@ -534,13 +534,13 @@ unsafe fn listen(id: u64, c: &ICoreWebView2Controller, v: &ICoreWebView2, keys: 
         let (held, tell) = (keys.held.clone(), say.clone());
         c.add_GotFocus(&FocusChangedEventHandler::create(Box::new(move |_, _| {
             if let Some(l) = &loud { l.SetIsMuted(false)? }
-            held(true);
+            held(id, true);
             if let Some(words) = sites::held(id, true) { tell(words) }
             Ok(())
         })), &mut token)?;
         let held = keys.held.clone();
         c.add_LostFocus(&FocusChangedEventHandler::create(Box::new(move |_, _| {
-            held(false);
+            held(id, false);
             if let Some(words) = sites::held(id, false) { say(words) }
             Ok(())
         })), &mut token)
@@ -805,7 +805,7 @@ mod tests {
             for url in ["https://www.pathofexile.com/trade/search/L/abc", "https://www.pathofexile.com/trade2/search/poe2/L/abc"] {
                 let page = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, w!("STATIC"), None, WS_POPUP | WS_VISIBLE, 100, 80, 800, 600, None, None, None, None).unwrap();
                 let told = Rc::new(RefCell::new(vec![]));
-                let keys = Keys { ours: Arc::new(|_| None), held: Arc::new(|_| ()) };
+                let keys = Keys { ours: Arc::new(|_| None), held: Arc::new(|_, _| ()) };
                 let all = Sites::with(Box::new(|_, _| Ok(())), page, keys, Box::new(Made(told.clone())), true, |_| ());
                 let ask = |ask| all.hear(Site { id: 1, ask, tool: Some(3) });
                 let at = |spot| Ask::Place(Some(Placed { at: spot, cuts: vec![] }));

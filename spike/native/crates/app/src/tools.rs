@@ -78,7 +78,7 @@ fn show_site(ask: Site, back: &Back) {
     let all = SITES.with(|s| s.borrow().clone()).or_else(|| {
         if ask.ask == sites::Ask::Shut { return None }
         let made = (|| {
-            let keys = Keys { ours: Arc::new(is_ours), held: Arc::new(|on| platform::send(Cmd::SiteKey(on.then(|| site_keys().0.clone())))) };
+            let keys = Keys { ours: Arc::new(is_ours), held: Arc::new(|id, on| sites::HOLDER.heard(id, on, || platform::send(Cmd::SiteKey(on.then(|| site_keys().0.clone()))))) };
             // The trade site is the only one shown signed in, by the browser that has the login.
             let signed: Box<dyn signed::Opener> = match crate::web::login() {
                 Ok(login) => Box::new(Opener { closes: signed::CLOSES, login, home: stand_in().map_or_else(signed::Home::poe, |s| signed::Home::of(&[&s])), stand_in: stand_in().is_some(), site: stand_in().unwrap_or("https://www.pathofexile.com".into()), data: crate::web::data_folder(), keys: keys.clone(), mouth: page::mouth()?, log: Arc::new(|line| crate::faults::note(&line)) }),
