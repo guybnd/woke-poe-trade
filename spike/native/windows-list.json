@@ -1413,7 +1413,7 @@
    "proof": "`js`: rows with prices from the made-up answers, the own price kept; picture.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2244,7 +2244,7 @@
    "proof": "Log `hotkeys taken: Ctrl + Alt + J`; picture: the Toolkit icon says which key; neither after it's free.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2306,7 +2306,7 @@
    "proof": "Pictures: the warning on the Toolkit icon, then none.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
