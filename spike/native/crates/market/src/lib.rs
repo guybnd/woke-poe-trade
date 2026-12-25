@@ -4,7 +4,9 @@
 pub mod alerts;
 pub mod browse;
 pub mod feature;
+pub mod map;
 pub mod moves;
+pub mod pages;
 pub mod recorder;
 
 pub use feature::{Do, KIND, Market, Shown, Tab};

@@ -236,10 +236,10 @@ pub struct Price {
 }
 impl Price { fn value(&self) -> f64 { self.chaos.unwrap_or(0.) } }
 
-fn part(v: Option<f64>) -> Option<f64> { v.map(|v| 1. + v / 100.).filter(|p| *p > 0.) }
+pub(crate) fn part(v: Option<f64>) -> Option<f64> { v.map(|v| 1. + v / 100.).filter(|p| *p > 0.) }
 /// poe.ninja has a line for it, not only zeros ("Not enough data" there).
 fn moved(graph: &[Option<f64>]) -> bool { graph.iter().any(|v| v.is_some_and(|v| v != 0.)) }
-fn day_change(graph: &[Option<f64>]) -> Option<f64> {
+pub(crate) fn day_change(graph: &[Option<f64>]) -> Option<f64> {
     let [.., before, today] = graph else { return None };
     Some(((1. + (*today)? / 100.) / part(*before)? - 1.) * 100.)
 }
