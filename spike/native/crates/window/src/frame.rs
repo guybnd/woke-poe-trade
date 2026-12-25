@@ -42,6 +42,8 @@ pub struct Frame {
     beside: Option<(f64, f64)>,
     /// The same of a page alone (`Body::page`).
     page: Option<(f64, f64)>,
+    /// `Head::wider`, as last drawn.
+    wider: f32,
     poe2: bool,
     pub(crate) body: Rc<dyn Held>,
     popups: Entity<Popups>,
@@ -75,7 +77,7 @@ impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
-        Frame { screen: screen_of(w), kind, spec, beside: None, page: None, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
+        Frame { screen: screen_of(w), kind, spec, beside: None, page: None, wider: 0., poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
     }
     /// How big it may be now: its width, its height if it has one, and the most.
     fn size(&self, s: Screen, z: f64) -> (f64, Option<f64>, f64) {
@@ -90,7 +92,7 @@ impl Frame {
             let own = |kept: Option<f64>, share: f64, all: f64| kept.map_or(share * all, |v| v * z);
             return (own(self.kept.page.0, p.0, s.w).min(wide), Some(own(self.kept.page.1, p.1, s.h).min(high)), high)
         }
-        let w = (self.kept.size.0.unwrap_or(self.spec.width.into()) * z).min(wide);
+        let w = (self.kept.size.0.unwrap_or((self.spec.width + self.wider).into()) * z).min(wide);
         match (self.kept.size.1, self.spec.tall) {
             (Some(h), _) => (w, Some((h * z).min(high)), high),
             (None, Tall::Px(h)) => (w, Some((f64::from(h) * z).min(high)), high),
@@ -101,7 +103,7 @@ impl Frame {
     /// How wide the tool and what stands beside it are. With too little room for both the page gives way first, then the list.
     fn parts(&self, share: f64, s: Screen, z: f64) -> [f64; 2] {
         let all = s.w - 8.;
-        let own = self.kept.size.0.unwrap_or(self.spec.width.into()) * z;
+        let own = self.kept.size.0.unwrap_or((self.spec.width + self.wider).into()) * z;
         let own = own.min((all - PAGE * z).max(f64::from(self.spec.least.0) * z));
         [own, self.kept.beside.0.map_or(share * s.w, |w| w * z).min(all - own).max(0.)]
     }
@@ -433,6 +435,8 @@ impl Render for Frame {
         self.screen = s;
         let z = zoom_of(s);
         let beside = if self.kept.small.is_some() { None } else { self.body.clone().beside(window, cx) };
+        let mut head = if self.kept.small.is_some() { Head::default() } else { self.body.clone().head(window, cx) };
+        self.wider = head.wider;
         self.beside = beside.as_ref().map(|b| (b.width.into(), b.tall.into()));
         self.page = self.body.page(cx).map(|(w, h)| (w.into(), h.into()));
         let (w, h, high) = self.size(s, z);
@@ -442,7 +446,6 @@ impl Render for Frame {
         let at = standing(a, (w, known), s);
         let (small, own) = (self.kept.small.is_some(), |v: f64| px((v / z) as f32));
         let set = woke_ui::look::art(self.poe2);
-        let mut head = if small { Head::default() } else { self.body.clone().head(window, cx) };
         let busy = head.busy;
         let title = self.title(&mut head, (w / z) as f32, window, cx);
         let focus = self.body.focus(cx);

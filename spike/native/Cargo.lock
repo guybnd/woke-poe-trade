@@ -7348,12 +7348,14 @@ dependencies = [
  "woke-made-up",
  "woke-map-mods",
  "woke-market",
+ "woke-mechanics",
  "woke-net",
  "woke-over",
  "woke-pages",
  "woke-panel",
  "woke-pob",
  "woke-price",
+ "woke-regex-library",
  "woke-screen",
  "woke-searches",
  "woke-settings",
@@ -7700,6 +7702,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-mechanics"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-choices",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-net",
+ "woke-panel",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
+]
+
+[[package]]
 name = "woke-net"
 version = "0.0.0"
 dependencies = [
@@ -7828,6 +7854,28 @@ dependencies = [
  "serde_json",
  "woke-base",
  "woke-core",
+]
+
+[[package]]
+name = "woke-regex-library"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "serde_json",
+ "woke-base",
+ "woke-feature",
+ "woke-pages",
+ "woke-panel",
+ "woke-search-rows",
+ "woke-settings",
+ "woke-tree",
+ "woke-ui",
+ "woke-window",
 ]
 
 [[package]]

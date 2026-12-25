@@ -59,6 +59,8 @@ pub struct Head {
     pub keys: Vec<(&'static str, &'static str)>,
     /// Its own buttons (`parts::bits::icon_button`).
     pub buttons: Vec<AnyElement>,
+    /// So much more than the spec's width now, for a part that is unfolded. A width the player set stays.
+    pub wider: f32,
 }
 /// What stands beside the tool in the same window, on its right: the window is so much wider for as
 /// long, and as high as this wants. The player's size for it is kept apart from the tool's own.
