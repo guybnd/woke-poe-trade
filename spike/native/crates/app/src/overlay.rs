@@ -230,6 +230,8 @@ enum Ask {
     Wanted,
     /// Live offers were asked for.
     Now,
+    /// The small card's, back as the window: no new check to count. `locked`: the card was opened to be used.
+    Back { locked: bool },
 }
 
 /// What stands on screen for a check.
@@ -276,8 +278,8 @@ pub struct Overlay {
     active: bool,
     /// The last check in the window, for the key with nothing under the mouse.
     last: Option<Checked>,
-    /// The small card came after it: its item and where, for the window it comes back as.
-    carded: Option<(String, (i32, i32))>,
+    /// The small card came after it: its item, where, and whether it was opened to be used, for the window it comes back as.
+    carded: Option<(String, (i32, i32), bool)>,
     /// The side list's groups the player keeps open or folded.
     folds: Arc<Folds>,
     /// The window's item, as copied; and as read, when it could be.
@@ -1497,7 +1499,7 @@ impl Overlay {
             NinjaEvent::ItemMenu { name, at, units } => if let Some(Open { shown: Shown::Card { side, .. }, .. }) = &this.open { side.clone().update(cx, |s, cx| s.menu_of(name, *at, *units, cx)) },
             NinjaEvent::UnitMenu(_) => {}
         });
-        self.carded = Some((text.into(), at));
+        self.carded = Some((text.into(), at, focus));
         let shown = Shown::Card { card, mouse: at, size: Default::default(), side, side_size: Default::default(), tracked: None, text: text.into(), focus, since: Instant::now() };
         self.show(shown, vec![events, side_events], pressed, copied, window, cx);
         if focus { platform::send(Cmd::OpenOverlay) }
@@ -1625,7 +1627,8 @@ impl Overlay {
         self.web.update(cx, |w, _| w.close_trade());
         // On the item's side of the screen, beside the game's own panel.
         let right = at.0 > self.rect.x + self.rect.w / 2;
-        let Some(checked) = self.make(made, live, focus, right, at, cx) else { return };
+        let back = match live { Ask::Back { locked } => Some(locked), _ => None };
+        let Some(checked) = self.make(made, live, back.unwrap_or(focus), right, at, cx) else { return };
         // A Listed row's Reprice: this check is of that very listing.
         let reprice = self.reprice.take().filter(|(_, at)| at.elapsed() < REPRICE).map(|(id, _)| id);
         if let View::Check(p) = &checked.view { p.update(cx, |p, _| p.set_reprice(reprice)) }
@@ -1633,7 +1636,7 @@ impl Overlay {
         let flash = self.flash.take().filter(|f| f.1.elapsed() < SAMPLE);
         // The first checks' tour would cover what a sample shows.
         if let (View::Check(p), Some((spot, _))) = (&checked.view, flash) { p.update(cx, |p, cx| p.flash(spot, cx)) }
-        if let View::Check(p) = &checked.view && flash.is_none() && { self.tips_here(cx); self.count_check() } { p.update(cx, |p, _| p.start_tour()) }
+        if let View::Check(p) = &checked.view && flash.is_none() && back.is_none() && { self.tips_here(cx); self.count_check() } { p.update(cx, |p, _| p.start_tour()) }
         let events = self.hear(&checked, window, cx);
         (self.last, self.carded) = (Some(checked.clone()), None);
         self.show(Shown::Window(checked), events, pressed, copied, window, cx);
@@ -1730,7 +1733,7 @@ impl Overlay {
             panel.frame.ask_with(ask);
             panel.set_pinned(pinned, cx);
             panel.stays_open(stays);
-            match live { Ask::Now => panel.search(false, false, cx), Ask::Itself => panel.begin(cx), Ask::Wanted => panel.begin_for(true, cx), Ask::No => {} }
+            match live { Ask::Now => panel.search(false, false, cx), Ask::Itself | Ask::Back { .. } => panel.begin(cx), Ask::Wanted => panel.begin_for(true, cx), Ask::No => {} }
             panel
         })))
     }
@@ -1750,16 +1753,16 @@ impl Overlay {
                 let Some(made) = self.books.clone().map(|b| b.check(&text, &self.played.league)) else { return };
                 self.text = text;
                 platform::send(Cmd::StopTrack);
-                self.pinned = true;
+                (self.pinned, self.hovered) = (true, false);
                 self.open_window(made, at, false, Ask::Itself, Instant::now(), Duration::ZERO, window, cx);
             }
             Some(Shown::Rule { .. } | Shown::Ready) => {}
             None if self.carded.is_some() => {
-                self.pinned = true;
+                (self.pinned, self.hovered) = (true, false);
                 self.uncard(false, window, cx);
             }
             None => {
-                let Some(checked) = self.last.clone() else { return };
+                let Some(checked) = self.last.clone().filter(|_| self.last_seen()) else { return };
                 self.judge_checked(&checked, window, cx);
                 let events = self.hear(&checked, window, cx);
                 self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window, cx);
@@ -1822,11 +1825,11 @@ impl Overlay {
     fn last_seen(&self) -> bool { self.carded.is_some() || self.last.is_some() && self.item.is_some() }
     /// The small card's item comes back as the window: the spot it was at is gone with the mouse.
     fn uncard(&mut self, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(books), Some((text, at))) = (self.books.clone(), self.carded.take()) else { return };
+        let (Some(books), Some((text, at, locked))) = (self.books.clone(), self.carded.take()) else { return };
         let made = books.check(&text, &self.played.league);
         self.text = text;
         window.focus(&self.keys, cx);
-        self.open_window(made, at, focus, Ask::Itself, Instant::now(), Duration::ZERO, window, cx);
+        self.open_window(made, at, focus, Ask::Back { locked }, Instant::now(), Duration::ZERO, window, cx);
     }
 
     /// How far from the screen's edge the window stands, unscaled.

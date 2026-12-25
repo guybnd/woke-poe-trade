@@ -416,7 +416,7 @@ const NOTES = { item: 'No item under the mouse. Hover over an item and try again
 // A magic item no game has: it can't be read, and its name isn't its base's.
 const UNREAD = ['Item Class: Belts', 'Rarity: Magic', 'Smouldering Made Up Belt of the Whale', '--------', 'Item Level: 84', ''].join('\r\n')
 const CARD = { 1: 'items/currency-divine.txt', 2: 'native/poe2-divine.txt' }
-const missed = part('notes-with-no-item', 120, "The price check key with nothing under the mouse says so while nothing was checked yet, and after a check brings that one back, one from the small card too. The wiki key says so as well, and that an item can't be read, with no tool's page woken. The notes leave the game its keys and clicks.", 'How the notes look beside today\'s: the pictures are for a person.', async (p, finds, ctx) => {
+const missed = part('notes-with-no-item', 120, "The price check key with nothing under the mouse says so while nothing was checked yet, and after a check brings that one back, one from the small card too, also by the pin key. The wiki key says so as well, and that an item can't be read, with no tool's page woken. The notes leave the game its keys and clicks.", 'How the notes look beside today\'s: the pictures are for a person.', async (p, finds, ctx) => {
   const note = words => p.places(O, 'words').find(a => a[0] === words)?.[1], check = () => p.place(O, 'close')
   const nothing = async () => { await p.act('move 900 700'); await p.act('item') }
   const says = async (name, key, words) => {
@@ -441,7 +441,7 @@ const missed = part('notes-with-no-item', 120, "The price check key with nothing
   fs.writeFileSync(made, UNREAD)
   await p.act(`item ${made}`)
   await says("the wiki key on an item that can't be read", ITEM_KEYS.wikiKey, NOTES.page)
-  finds.check('no page was woken for it', !p.since().some(l => /app: tools: .*(opens|opened|comes back|drawn)/.test(l)), p.since().filter(l => /tools:/.test(l)).join(' | '))
+  finds.check('no page was woken for it', p.said('no page for the item of open-wiki') && !p.since().some(l => /app: tools: .*(opens|opened|comes back|drawn)/.test(l)), p.since().filter(l => /tools:/.test(l)).join(' | '))
   const back = async (name, file, was) => {
     await item(p, file)
     await p.key('Ctrl+D')
@@ -460,6 +460,17 @@ const missed = part('notes-with-no-item', 120, "The price check key with nothing
   }
   await back('a ring', RARE[ctx.game][0], 'close')
   await back('the small card', CARD[ctx.game], 'instant-name')
+  // By the pin key, over the game.
+  await item(p, CARD[ctx.game])
+  await p.key('Ctrl+D')
+  if (!await p.at(O, 'instant-name', 6000)) throw new NotReached('no small card a second time')
+  await p.overlay(false)
+  if (!await p.wait(() => !p.place(O, 'instant-name'), 4000)) throw new NotReached('the small card stays open')
+  await p.key('Ctrl+P')
+  finds.check('the pin key brings the small card back as a pinned window', await p.wait(check, 4000) && await p.front(), p.since().slice(-5).join(' | '))
+  await p.keep('card-pinned')
+  await p.key('Ctrl+P')
+  finds.check('and closes it', await p.wait(() => !check(), 3000))
 }, { covers: [] })
 
 // ---- the starts ----
@@ -498,6 +509,6 @@ export default [
   },
   {
     name: 'play-notes', page: true, start: 60000,
-    open: start(ctx => ({ run: 'keys', title: `Woke notes ${ctx.game}`, page: false, saved: true, change: c => { set(c, INFO, { wikiKey: ITEM_KEYS.wikiKey }) } })), parts: [missed]
+    open: start(ctx => ({ run: 'keys', title: `Woke notes ${ctx.game}`, page: false, saved: true, change: c => { set(c, 'price-check', { wokePinKey: 'Ctrl + P' }); set(c, INFO, { wikiKey: ITEM_KEYS.wikiKey }) } })), parts: [missed]
   }
 ]

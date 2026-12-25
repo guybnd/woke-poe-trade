@@ -23,7 +23,8 @@ export default ({ how, say, where, gets }) => {
       else { up = 'window'; front = false }
       if (how === 'both' && !item) tell(NO_ITEM)
     } else {
-      if (item && how === 'wakes') say('tools: item-check opens the browser window, unseen')
+      if (item && how !== 'wakes') say('no page for the item of open-wiki')
+      else if (item) say('tools: item-check opens the browser window, unseen')
       tell(item ? NO_PAGE : NO_ITEM)
     }
   }
@@ -37,6 +38,7 @@ export default ({ how, say, where, gets }) => {
       if (what === 'key') {
         if (rest === 'Ctrl+D') press('Ctrl + D')
         else if (rest === 'Ctrl+Alt+W') press('Ctrl + Alt + W')
+        else if (rest === 'Ctrl+P') up = up ? null : how === 'no-pin' ? null : 'window'
         else if (rest === 'Escape') up = null
         else gets(rest)
       }
