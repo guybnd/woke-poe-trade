@@ -59,7 +59,9 @@ const league = part('league-choice/settings', 480, "A league picked in Settings 
   /** The number of chaos on the small card of a divine. */
   const worth = q => { const b = q.place(O, 'instant-price'); return b && q.places(O, 'words').find(w => within(b, w[1]) && /^price [\d.]+$/.test(w[0]))?.[0] }
   const link = async (q, id, when) => {
-    const from = lines(q).length
+    const from = lines(q).length, at = q.place(O, 'trade')
+    // Its key brings a check back pinned: over the game that has the mouse only once it rests there.
+    if (at) { await q.act(`move ${middle(at).map(Math.round).join(' ')}`); await sleep(900) }
     await q.tap(O, 'trade')
     const said = await q.wait(() => since(q, from, /not opened, this start calls no real site/).at(-1), 3000)
     finds.check(`${when}: the Trade button's link is of ${id}`, inIt(said, id), said ?? 'no link')

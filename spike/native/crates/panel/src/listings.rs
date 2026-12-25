@@ -659,6 +659,12 @@ impl Panel {
         let id = shown.and_then(|l| l.table.view.result.as_ref()).map(|r| r.id.as_str());
         Some(woke_net::client::trade_link(&market.client.options(), &self.preset().filters.trade.league, &self.body()?, id))
     }
+    /// For a click: the log says so when there is none.
+    fn clicked_link(&self) -> Option<String> {
+        let link = self.trade_link();
+        if link.is_none() { woke_base::links::note(&format!("Trade was clicked, and there is no link: {}", if self.market.is_none() { "no trade site to ask" } else { "its search can't be made" })) }
+        link
+    }
     /// The check changed since its search.
     pub(crate) fn is_old(&self) -> bool {
         self.listings.as_ref().is_some_and(|l| !matches!(l.now, Results::Current))
@@ -733,8 +739,8 @@ impl Panel {
 
     pub(crate) fn trade_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let (inside, outside) = (cx.weak_entity(), cx.weak_entity());
-        let links = trade_links(24., self.web.builtin, move |cx| { let _ = inside.update(cx, |this, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }); },
-            move |cx| { let _ = outside.update(cx, |this, cx| if let Some(url) = this.trade_link() { woke_ui::open_link(&url, cx) }); });
+        let links = trade_links(24., self.web.builtin, move |cx| { let _ = inside.update(cx, |this, cx| if let Some(url) = this.clicked_link() { this.open_link(&url, cx) }); },
+            move |cx| { let _ = outside.update(cx, |this, cx| if let Some(url) = this.clicked_link() { woke_ui::open_link(&url, cx) }); });
         div().flex().flex_none().child(links).children(self.save_button(24., cx)).into_any_element()
     }
     pub(crate) fn ways(&self) -> impl Iterator<Item = &Way> {
