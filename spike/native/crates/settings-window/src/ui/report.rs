@@ -135,7 +135,7 @@ impl SettingsWindow {
         let boxed = |f: &Entity<Field>, name: &'static str, like: &'static str, tall: bool, cx: &mut Context<Self>| {
             f.update(cx, |f, _| f.set_placeholder(like));
             let to = f.focus_handle(cx);
-            div().placed(name).cursor_text().on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| if !to.is_focused(w) { w.focus(&to, cx) }).flex().flex_none().w_full().px(px(8.)).py(px(4.)).when(tall, |d| d.min_h(px(80.))).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).body(MD).child(f.clone())
+            div().placed(name).cursor_text().on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| { w.prevent_default(); if !to.is_focused(w) { w.focus(&to, cx) } }).flex().flex_none().w_full().px(px(8.)).py(px(4.)).when(tall, |d| d.min_h(px(80.))).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).body(MD).child(f.clone())
         };
         let (title, text) = (r.title.clone(), r.text.clone());
         let kind = segmented("report-kind", r.idea, &[(false, "Bug", None, GOLD_HI), (true, "Idea", None, GOLD_HI)], told(cx, |this, idea, _, cx| { if let Some(r) = &mut this.report { r.idea = idea } this.preview_soon(cx); cx.notify() }));
