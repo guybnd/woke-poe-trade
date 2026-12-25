@@ -3187,7 +3187,7 @@
    "proof": "The tab is back in the list and in `config.json`.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3283,7 +3283,7 @@
    "proof": "It loads again by itself twice; the third time its place says so and has a button, which brings it back; the list stays.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   }
  ],
