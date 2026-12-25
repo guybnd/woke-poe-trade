@@ -1621,6 +1621,7 @@ mod by_name {
         fn check(&self, i: woke_core::ParsedItem, _: Point<Pixels>, _: &mut App) { self.say(format!("check {}", i.info.ref_name)) }
         fn trade(&self, url: &str, _: &mut App) { self.say(format!("trade {url}")) }
         fn wiki(&self, _: &str, _: &mut App) {}
+        fn lookup(&self, _: &'static str, _: &str, _: &mut App) {}
         fn watched(&self, _: &str, _: &str, _: &str) -> Option<bool> { Some(false) }
         fn menu_hint(&self) -> bool { false }
         fn menu_known(&self, _: &mut App) {}
