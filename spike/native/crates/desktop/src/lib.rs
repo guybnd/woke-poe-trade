@@ -7,5 +7,6 @@ pub mod lifted;
 pub mod quick;
 pub mod shot;
 pub mod snip;
+pub mod through;
 pub mod turns;
 pub mod typing;
