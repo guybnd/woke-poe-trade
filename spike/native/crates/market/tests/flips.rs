@@ -27,8 +27,8 @@ fn case(n: usize, c: &Value) {
     let kinds = flips::FAMILIES.iter().map(|f| f.kind).collect::<std::collections::HashSet<_>>().len();
     until("asked", || (app.ops().len() == kinds).then_some(()));
     until("answered", || h.state().filter(|_| app.ops().len() == kinds));
-    std::thread::sleep(std::time::Duration::from_millis(15));
-    let s = h.state().unwrap();
+    // The last answer may still be on its way in.
+    let s = settled(|| h.state().unwrap());
     let is = |part: &str, got: Value| same(&format!("case {n} {} {} {part}", s.family.id, s.method.id()), got, &c[part]);
     let t = s.table.as_deref();
     let flip = t.map(|t| &t.flip);
