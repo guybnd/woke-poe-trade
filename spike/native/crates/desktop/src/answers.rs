@@ -64,6 +64,9 @@ impl Opening {
     pub fn left(&mut self) -> bool { !self.waits.is_some_and(|a| a.anywhere) && self.end() }
     /// The game has closed. What came with the newest one is over too, though it had opened already.
     pub fn end(&mut self) -> bool { self.over = true; self.waits.take().is_some() }
+    /// The overlay's thread has nothing to show for what came with this number. True: that one was still on its way,
+    /// and is over. A newer one goes on.
+    pub fn called_off(&mut self, n: u32) -> bool { n == self.n && self.waits() && self.end() }
     /// The game gets everything back, by the rescue key or by itself. All the overlay's thread asks for before it
     /// has heard of that is for a time that's over, also what it is only now done with.
     pub fn let_go(&mut self, now: Duration) -> bool { self.let_go = (now, self.let_go.1 + 1); self.end() }
@@ -119,6 +122,24 @@ impl Deaf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_opening_is_called_off_by_its_own_number_only() {
+        let mut o = Opening::new();
+        let first = o.ask(true, false, ms(1000));
+        assert!(o.called_off(first) && !o.waits() && !o.wanted(first, ms(1001)));
+        assert!(o.answered(first, ms(1002)).is_none() && o.pressed(ms(1002)).is_none(), "it doesn't open after that");
+        assert!(!o.called_off(first), "once");
+        // A second key right after: the word for the first one is no word on it.
+        let first = o.ask(true, false, ms(2000));
+        let second = o.ask(true, false, ms(2005));
+        assert!(!o.called_off(first) && o.waits() && o.answered(second, ms(2010)) == Some(false));
+        // Open already: that is shut the ordinary way, and what came with it stays wanted.
+        assert!(!o.called_off(second) && o.wanted(second, ms(2011)));
+        // None has a number of 0.
+        o.ask(true, false, ms(3000));
+        assert!(!o.called_off(0) && o.waits());
+    }
 
     #[derive(Clone, Copy, Debug, PartialEq)]
     enum Front { Game, Overlay, Other }

@@ -1,7 +1,7 @@
 //! Tries the game's own actions, the dock's places and Alt on a real PC, with a
 //! window that stands in for the game and one for another program.
 //!
-//! `acts <title> <items folder> -- <woke-app.exe> --log --offline --title <title> --rig --key "item-check.hotkey=Alt + I"`
+//! `acts <title> <items folder> -- <woke-app.exe> --log --offline --title <title> --rig --key "item-check.hotkey=Alt + I" --key "item-check.wikiKey=Alt + W"`
 //!
 //! A line for each check: PASS or FAIL, and what was seen. NOTE is for a person
 //! to judge. It ends with an error when one failed.
@@ -2070,6 +2070,68 @@ fn held_as_it_opens(t: &mut Try, item: &std::path::Path) {
     works_again(t, "after all that");
     ITEM.lock().unwrap().clear();
 }
+/// A key whose item brings no window: the overlay was asked to the front for it, and its thread says "back to the game"
+/// before it is there. It has to stay shut, however Windows would have let it in, and a key right after is its own.
+/// 25 December: it came up empty and stayed, and the player's next keys were its.
+fn nothing_to_show(t: &mut Try, item: &std::path::Path) {
+    // No game has it.
+    const UNREAD: &str = "Item Class: Belts\r\nRarity: Magic\r\nSmouldering Made Up Belt of the Whale\r\n--------\r\nItem Level: 84\r\n";
+    let real = std::fs::read_to_string(item).unwrap();
+    const WIKI: &[VIRTUAL_KEY] = &[VK_MENU, VIRTUAL_KEY(b'W' as u16)];
+    for (way, how) in [("refuse off", "the ordinary way"), ("refuse plain", "joined to the game"), ("refuse on", "refused the front")] {
+        let (mut fine, mut saw) = (0, vec![]);
+        const ROUNDS: usize = 6;
+        for n in 0..ROUNDS {
+            t.fresh();
+            t.tell(way);
+            *ITEM.lock().unwrap() = UNREAD.into();
+            LAG.store([0, 16, 60][n % 3], Ordering::Relaxed);
+            said();
+            combo(WIKI);
+            wait(900);
+            let (s, g) = (said(), got());
+            let (now, shows) = (state(t), overlay_shows(t.pid));
+            let there = t.playing();
+            combo(&[letter('K')]);
+            wait(100);
+            let k = got();
+            let asked = s.iter().any(|l| l.starts_with("no page for the item"));
+            if asked && all_shut(&now) && there && line(&k) == "K" && g.iter().filter(|k| *k == "+C").count() == 1 { fine += 1 }
+            else { saw.push(format!("no page said: {asked}, {now}, on screen: {shows}, in front {}, game {g:?} then {k:?}, the app {s:?}", who())) }
+            if !there { combo(&RESCUE); back_in(t, 1500); }
+        }
+        t.say(&format!("an item that can't be read, {how}: the overlay stays shut, and the next key is the game's"), fine == ROUNDS, format!("{fine} of {ROUNDS}; {}", saw.join("; ")));
+        // The check's key right after: what was said about the first item doesn't shut the second one's window.
+        let (mut fine, mut saw) = (0, vec![]);
+        for n in 0..ROUNDS {
+            t.fresh();
+            *ITEM.lock().unwrap() = UNREAD.into();
+            LAG.store(0, Ordering::Relaxed);
+            said();
+            combo(WIKI);
+            // Once the first one is copied, from right then to a little later.
+            let from = Instant::now();
+            while !has(&GOT.lock().unwrap(), "+C") && from.elapsed() < Duration::from_millis(500) { wait(1) }
+            wait([1, 5, 10, 20, 40, 80][n % 6]);
+            *ITEM.lock().unwrap() = real.clone();
+            combo(&[VK_CONTROL, letter('D')]);
+            wait(1200);
+            let s = said();
+            let (open, shows) = (is_open(t), overlay_shows(t.pid));
+            if s.iter().any(|l| l.starts_with("check: copied")) && open && shows { fine += 1 } else { saw.push(format!("open: {open}, on screen: {shows}, in front {}, the app {s:?}", who())) }
+            combo(&[VK_ESCAPE]);
+            back_in(t, 1500);
+            wait(200);
+        }
+        t.say(&format!("the check's key right after it, {how}: the check opens and stays"), fine == ROUNDS, format!("{fine} of {ROUNDS}; {}", saw.join("; ")));
+    }
+    LAG.store(0, Ordering::Relaxed);
+    t.tell("refuse off");
+    t.stuck("keys with nothing to show");
+    *ITEM.lock().unwrap() = real;
+    works_again(t, "after all that");
+    ITEM.lock().unwrap().clear();
+}
 /// Nothing of ours opens or stays over another program, and the game is the window the player went to.
 fn went_elsewhere(t: &mut Try, other: HWND, item: &std::path::Path) {
     t.fresh();
@@ -2585,7 +2647,7 @@ fn usual() -> &'static str { if std::env::var_os("WOKE_RAW_DOWNS").is_some() { "
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 24] = [
+const PARTS: [(&str, Part); 25] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -2602,6 +2664,7 @@ const PARTS: [(&str, Part); 24] = [
     ("hung-item", |t, _, files| hung_item(t, &files[0])),
     ("hung-play", |t, other, files| hung_play(t, other, &files[0])),
     ("hung-game", |t, other, files| hung_others(t, other, &files[0])),
+    ("nothing-to-show", |t, _, files| nothing_to_show(t, &files[0])),
     ("quick-tap", |t, other, files| quick_tap(t, other, &files[0])),
     ("check-key-twice", |t, _, files| check_key_twice(t, files)),
     ("held-as-it-opens", |t, _, files| held_as_it_opens(t, &files[0])),

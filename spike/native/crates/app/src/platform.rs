@@ -222,8 +222,16 @@ fn came(opening: Option<u32>) -> Sent { Sent { opening, at: since_start() } }
 pub fn wanted(it: Sent) -> bool {
     let now = since_start();
     let o = lock(&OPENING);
-    match it.opening { Some(n) => o.wanted(n, now), None => o.fresh(it.at, now) }
+    let Some(n) = it.opening else { return o.fresh(it.at, now) };
+    let wanted = o.wanted(n, now);
+    if wanted { TAKEN.store(n, Ordering::SeqCst) }
+    wanted
 }
+/// The opening whose item or key the overlay's thread took last. Back to the game, asked for after that, is its answer
+/// to it: there was nothing to show, and the overlay may not even be open yet.
+static TAKEN: AtomicU32 = AtomicU32::new(0);
+/// The same as it last asked for the game. One asked for before a newer key's item was taken says nothing of that.
+static BACK_FROM: AtomicU32 = AtomicU32::new(0);
 /// The last [`Event::LetGo`] the overlay's thread has heard of.
 static HEARD: AtomicU32 = AtomicU32::new(0);
 fn has_heard() -> bool { HEARD.load(Ordering::SeqCst) == lock(&OPENING).times() }
@@ -313,7 +321,7 @@ pub fn type_line(text: impl Into<String>) -> u32 {
 /// The main screen, for what is laid out before a game says where it is.
 pub fn screen() -> Rect { let of = |i| unsafe { GetSystemMetrics(i) }; Rect { x: 0, y: 0, w: of(SM_CXSCREEN), h: of(SM_CYSCREEN) } }
 pub fn send(c: Cmd) {
-    if matches!(c, Cmd::FocusGame) { GOING.fetch_add(1, Ordering::SeqCst); }
+    if matches!(c, Cmd::FocusGame) { GOING.fetch_add(1, Ordering::SeqCst); BACK_FROM.store(TAKEN.load(Ordering::SeqCst), Ordering::SeqCst) }
     // 0: a thread that has no messages.
     let at = match unsafe { GetMessageTime() } as u32 { 0 => ticks() as u32, at => at };
     CMDS.lock().anyway().push_back((c, at));
@@ -717,8 +725,14 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
                 // Its thread thinks it shut.
                 if with(|s| s.open) { emit(Event::Focus { game: false, overlay: true }) }
             }
-            // Escape, right after the overlay's key.
-            else if !own_opening_ends() { focus_game_now() }
+            else {
+                // Nothing to show for an item or a key: the overlay is on its way for it, and may lie over the game
+                // already without the keyboard.
+                let off = lock(&OPENING).called_off(BACK_FROM.load(Ordering::SeqCst));
+                if off { not_opened(false); log("nothing to show for that key: the overlay stays shut") }
+                // Or Escape, right after the overlay's key.
+                if !own_opening_ends() { focus_game_now() }
+            }
             GOING.fetch_sub(1, Ordering::SeqCst);
             if let Some(at) = again { own_key_pressed(at) }
         }
