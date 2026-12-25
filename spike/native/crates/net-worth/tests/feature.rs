@@ -761,6 +761,28 @@ fn poe2_an_unidentified_one_looked_up_later() {
     assert_eq!(sum(&again(&app, &h)), Some(77.));
     assert_eq!(sum(&again(&app, &h)), Some(77.));
 }
+/// Nothing new but the day, with the window shut or open: today begins again.
+#[test]
+fn poe2_the_day_turns() {
+    let (app, all, h) = made(true);
+    let day = woke_clock::day_start(T0);
+    let put = |at: i64, n: i64| { app.now.store(at, SeqCst); *app.sync.lock().unwrap() = synced("L", at, json!([orb("1", "Divine Orb", n, "currency", Value::Null)])) };
+    for (k, n) in [(1, 1), (2, 3)] { put(day + k * HOUR, n); again(&app, &h); }
+    let today = |s: &State| { let a = s.against.clone().expect("today"); (a.day, a.today) };
+    assert_eq!(today(&again(&app, &h)), (day, Some(400.)));
+    app.now.store(woke_clock::day_start(day + 30 * HOUR) + HOUR, SeqCst);
+    let next = woke_clock::day_start(day + 30 * HOUR);
+    let s = again(&app, &h);
+    assert!(next > day && s.sync.is_some());
+    let (at, gain) = today(&s);
+    assert_eq!((at, gain.unwrap_or(0.)), (next, 0.));
+    // Open all the while: whatever comes next brings it.
+    let after = woke_clock::day_start(next + 30 * HOUR);
+    app.now.store(after + HOUR, SeqCst);
+    all.told("poe2-stash", &app.sync.lock().unwrap().clone());
+    rests(&app);
+    assert_eq!(today(&h.state().unwrap()).0, after);
+}
 /// PoE 1's the same: its stash isn't read again, and its rows and sales stay the ones there are.
 #[test]
 fn poe1_opened_again() {
