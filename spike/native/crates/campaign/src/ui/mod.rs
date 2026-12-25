@@ -15,6 +15,8 @@ use woke_ui::places::Placed as _;
 use woke_ui::widgets::tip;
 
 const PAD: f32 = 12.;
+/// Of a difference: hours, with its sign.
+const GAP: f32 = 66.;
 /// Not known.
 const NONE: &str = "—";
 

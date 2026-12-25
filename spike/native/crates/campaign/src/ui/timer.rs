@@ -136,7 +136,7 @@ impl TimerWindow {
                     .children(who.map(|w| div().min_w_0().truncate().body(MD).text_color(DIM).child(w)))))
             .child(div().flex().flex_col().flex_none().items_end().child(small().child(format!("vs {}", raced(l))).children(rough("cmp-rough", l.cmp_rough, ROUGH)))
                 .child(big().text_color(tone(l.delta)).child(l.delta.map_or(NONE.into(), delta))));
-        let heads = head().child(first().child("Act")).child(div().id("split-head").child(cell(SPLIT).child("Split")).tooltip(tip("Time spent in this act"))).child(cell(TOTAL).child("Total")).child(cell(SPLIT).child("±"));
+        let heads = head().child(first().child("Act")).child(div().id("split-head").child(cell(SPLIT).child("Split")).tooltip(tip("Time spent in this act"))).child(cell(TOTAL).child("Total")).child(cell(GAP).num(MD).child("±"));
         let mut out = vec![hero.into_any_element(), heads.into_any_element()];
         for (i, r) in l.rows.iter().enumerate() {
             let label = t.rules.label(r.act);
@@ -145,11 +145,11 @@ impl TimerWindow {
                 .child(cell(SPLIT).gap(px(3.)).num(MD).when(r.gold, |d| d.child(crown())).child(r.segment.map_or(String::new(), clock)));
             let total = number(TOTAL, r.total.or(r.cmp_total).map_or(String::new(), clock)).when(r.state != RowState::Done, |d| d.text_color(FAINT));
             out.push(row(("act", i)).when(r.state == RowState::Current, here).when(r.state == RowState::Todo, |d| d.text_color(FAINT))
-                .child(first().child(label).children(after.map(|a| div().flex_none().text_color(FAINT).child(a)))).child(segment).child(total).child(gap(SPLIT, r.delta, "")).into_any_element());
+                .child(first().child(label).children(after.map(|a| div().flex_none().text_color(FAINT).child(a)))).child(segment).child(total).child(gap(GAP, r.delta, "")).into_any_element());
             if !t.bosses { continue }
             out.extend(r.marks.iter().enumerate().map(|(k, m)| {
                 row(("boss", i * 100 + k)).min_h(tall(22.)).num(SM).text_color(if m.total.is_none() { FAINT } else { DIM })
-                    .child(first().pl(px(14.)).child(m.label)).child(cell(SPLIT)).child(number(TOTAL, m.total.or(m.cmp_total).map_or(String::new(), clock)).num(SM)).child(gap(SPLIT, m.delta, "").num(SM)).into_any_element()
+                    .child(first().pl(px(14.)).child(m.label)).child(cell(SPLIT)).child(number(TOTAL, m.total.or(m.cmp_total).map_or(String::new(), clock)).num(SM)).child(gap(GAP, m.delta, "").num(SM)).into_any_element()
             }));
         }
         out
@@ -184,14 +184,15 @@ impl TimerWindow {
         let ms = t.rules.total(shown).unwrap_or(if shown.splits.is_empty() { shown.elapsed_ms } else { shown.last_total() });
         let is_rough = r.is_rough(t.st.leave());
         let name: SharedString = if r.char_name.is_empty() { "Unknown".into() } else { r.char_name.clone().into() };
-        let after = if whole { (!r.class_name.is_empty()).then(|| div().min_w_0().truncate().text_color(FAINT).child(format!("{} {}", r.class_name, r.level.map_or(String::new(), |l| l.to_string())))) } else { None };
+        let after = r.level.filter(|_| whole).map(|l| div().flex_none().text_color(FAINT).child(format!("lv {l}")));
+        let who = if r.class_name.is_empty() { "Open this run's timeline".into() } else { format!("{} {}. Open this run's timeline", r.class_name, r.level.map_or(String::new(), |l| l.to_string())) };
         let quit_in = (!whole).then(|| tag("quit-in", false).child(t.rules.label(r.act)).tooltip(tip(format!("Quit in {}", t.rules.label(r.act)))));
-        let mark = if best { Some(seal().into_any_element()) } else if racing { Some(flag(XS).tooltip(tip("Racing this run")).into_any_element()) } else { None };
+        let mark = if best { Some(div().placed("best").flex_none().child(crown()).tooltip(tip("Personal best")).into_any_element()) } else if racing { Some(flag(XS).tooltip(tip("Racing this run")).into_any_element()) } else { None };
         let menu = { let me = cx.entity(); move |at, cx: &mut App| me.update(cx, |s, cx| s.row_menu(id, whole && !racing, at, cx)) };
         let more = menu.clone();
         let line = SharedString::from(format!("run-{id}"));
         row(line.clone()).group(line.clone()).when(racing, here).cursor_pointer().reach()
-            .tooltip(tip_acts("Open this run's timeline", vec![(Act::Click, "Timeline".into()), (Act::Right, "More".into())], None))
+            .tooltip(tip_acts(who, vec![(Act::Click, "Timeline".into()), (Act::Right, "More".into())], None))
             .child(first().child(div().flex_none().max_w(px(150.)).truncate().when(!whole, |d| d.text_color(FAINT)).child(name)).children(quit_in).children(after).children(mark))
             .child(cell(TOTAL).gap(px(2.)).num(MD).text_color(if !whole { FAINT } else if best { WARN } else { FG }).children(rough("rough", is_rough, ROUGH)).child(clock(ms)))
             .child(number(50., date(r.started_at)).text_color(DIM))

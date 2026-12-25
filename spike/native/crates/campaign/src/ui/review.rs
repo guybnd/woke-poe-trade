@@ -63,8 +63,10 @@ pub fn review(l: &Looked) -> Vec<AnyElement> {
     let full = tl.map(|tl| Review { run: l.run.clone(), tl: tl.clone(), end, rules });
     let mut out = vec![summary(l, &mine, full.as_ref()).into_any_element()];
     let shown = mine.review.as_ref().filter(|r| !r.tl.ev.is_empty());
-    let act_row = |i: usize, act: i64| row(("act", i)).text_color(ACCENT).child(first().label(MD).child(rules.label(act))).child(cell(COUNT)).child(time(TIME, mine.act(act, rules))).child(gap(TIME, act_gap(act), NONE)).into_any_element();
-    let heads = |what: &'static str, times: &'static str| head().child(first().child(what)).child(cell(COUNT).child(times)).child(cell(TIME).child("Time")).child(cell(TIME).child("±")).into_any_element();
+    // With nothing beside it there's no difference, and the names get the room.
+    let beside = l.cmp.is_some();
+    let act_row = |i: usize, act: i64| row(("act", i)).text_color(ACCENT).child(first().label(MD).child(rules.label(act))).child(cell(COUNT)).child(time(TIME, mine.act(act, rules))).when(beside, |d| d.child(gap(GAP, act_gap(act), NONE))).into_any_element();
+    let heads = |what: &'static str, times: &'static str| head().child(first().child(what)).child(cell(COUNT).child(times)).child(cell(TIME).child("Time")).when(beside, |d| d.child(cell(GAP).num(MD).child("±"))).into_any_element();
 
     let Some(r) = shown else {
         if matches!(l.mine, Found::Loading | Found::Reading) { out.push(waiting(l).into_any_element()); return out }
@@ -73,7 +75,7 @@ pub fn review(l: &Looked) -> Vec<AnyElement> {
         out.push(nothing('\u{f4d7}', why).into_any_element());
         out.push(heads("Act", ""));
         out.extend(mine.run.splits.iter().enumerate().map(|(i, s)| {
-            row(("act", i)).child(first().child(rules.label(s.act)).children(s.level.map(|l| div().text_color(FAINT).child(format!("lv {l}"))))).child(cell(COUNT)).child(time(TIME, mine.act(s.act, rules))).child(gap(TIME, act_gap(s.act), NONE)).into_any_element()
+            row(("act", i)).child(first().child(rules.label(s.act)).children(s.level.map(|l| div().text_color(FAINT).child(format!("lv {l}"))))).child(cell(COUNT)).child(time(TIME, mine.act(s.act, rules))).when(beside, |d| d.child(gap(GAP, act_gap(s.act), NONE))).into_any_element()
         }));
         return out
     };
@@ -94,7 +96,7 @@ pub fn review(l: &Looked) -> Vec<AnyElement> {
             if last.replace(s.act) != Some(s.act) { out.push(act_row(i, s.act)) }
             out.push(line(Box::new(move || {
                 let words: SharedString = s.text.into();
-                row(("step", i)).child(div().flex_1().min_w_0().truncate().child(words.clone())).child(cell(COUNT)).child(time(TIME, s.took.map(|t| t * 1000))).child(gap(TIME, less(s.took, s.cmp_took).map(|t| t * 1000), NONE)).tooltip(tip(words)).into_any_element()
+                row(("step", i)).child(div().flex_1().min_w_0().truncate().child(words.clone())).child(cell(COUNT)).child(time(TIME, s.took.map(|t| t * 1000))).when(beside, |d| d.child(gap(GAP, less(s.took, s.cmp_took).map(|t| t * 1000), NONE))).tooltip(tip(words)).into_any_element()
             })));
         }
         return out
@@ -111,7 +113,7 @@ pub fn review(l: &Looked) -> Vec<AnyElement> {
                 row(("zone", a * 1000 + i)).when(z.town, |d| d.text_color(FAINT).tooltip(tip("Town or hideout"))).when(now, here)
                     .child(first().child(name).when(now, |d| d.child(div().flex_none().text_color(FAINT).child("· now"))).children(skull("deaths", z.deaths, false)))
                     .child(number(COUNT, if z.visits > 1 { z.visits.to_string() } else { String::new() }).text_color(FAINT))
-                    .child(time(TIME, Some(z.sec * 1000))).child(gap(TIME, less(Some(z.sec), z.cmp_sec).map(|t| t * 1000), NONE)).into_any_element()
+                    .child(time(TIME, Some(z.sec * 1000))).when(beside, |d| d.child(gap(GAP, less(Some(z.sec), z.cmp_sec).map(|t| t * 1000), NONE))).into_any_element()
             })));
         }
     }
@@ -130,11 +132,13 @@ fn summary(l: &Looked, mine: &Cut, full: Option<&Review>) -> Div {
         Some(ms) => Some(mine.review.as_ref().and_then(|r| r.end).map_or(ms, |s| s * 1000)),
         None => l.rules.total(&mine.run).or(Some(if mine.run.splits.is_empty() { mine.run.elapsed_ms } else { mine.run.last_total() })),
     };
-    div().flex().flex_none().items_center().justify_between().gap(px(8.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).num(SM).text_color(DIM).whitespace_nowrap()
-        .child(div().min_w_0().truncate().child(format!("{who} · {}", date(run.started_at))))
-        .children(full.map(|r| named("run-deaths", "Deaths", r.tl.deaths().to_string())))
-        .children(town.map(|t| named("run-town", "Town", clock(t * 1000)).when(l.leave.town, |d| d.line_through().opacity(0.6).tooltip(tip("Left out of every time here")))))
-        .child(div().flex().flex_none().items_center().gap(px(4.)).child("Run").children(rough("run-rough", afk, "AFK wasn't kept for this run, so its AFK time is still in")).child(div().placed("run-total").child(total.map_or(NONE.into(), clock))))
+    // A long name or time puts the numbers on a line of their own.
+    div().flex().flex_none().flex_wrap().items_center().justify_between().gap_x(px(8.)).gap_y(px(3.)).px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE).num(SM).text_color(DIM).whitespace_nowrap()
+        .child(div().flex_none().child(format!("{who} · {}", date(run.started_at))))
+        .child(div().flex().flex_none().items_center().gap(px(8.))
+            .children(full.map(|r| named("run-deaths", "Deaths", r.tl.deaths().to_string())))
+            .children(town.map(|t| named("run-town", "Town", clock(t * 1000)).when(l.leave.town, |d| d.line_through().opacity(0.6).tooltip(tip("Left out of every time here")))))
+            .child(div().flex().flex_none().items_center().gap(px(4.)).child("Run").children(rough("run-rough", afk, "AFK wasn't kept for this run, so its AFK time is still in")).child(div().placed("run-total").child(total.map_or(NONE.into(), clock)))))
 }
 
 /// A bar for each act: a block is a zone, as wide as the time spent there.
