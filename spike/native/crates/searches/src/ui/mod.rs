@@ -13,7 +13,7 @@ use crate::saved::{Sort, View};
 use futures::StreamExt;
 use gpui::{AnyElement, App, ClipboardItem, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle, SharedString, Window, div, point, prelude::*, px};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 use woke_base::time::now_ms;
@@ -264,9 +264,9 @@ impl Render for SearchesWindow {
         let root = div().flex().flex_col().flex_auto().min_h_0().body(MD);
         let Some(s) = self.state() else { return root };
         let typed = self.typed(cx);
-        self.pictures.retain(|id, _| s.saved.get(*id).is_some());
+        if self.pictures.len() > s.saved.searches.len() { let all: HashSet<i64> = s.saved.searches.iter().map(|x| x.id).collect(); self.pictures.retain(|id, _| all.contains(id)) }
         let list = saved_tree::rows(self, w, cx);
-        let empty = { let l = self.list(cx); self.saved.is_empty(&l) };
+        let empty = self.saved.is_empty();
         let head = || div().flex().flex_none().gap(px(8.)).pt(px(4.)).pb(px(2.)).pl(px(PAD)).pr(px(40.)).label(SM).text_color(DIM).child(div().mr_auto().child("Name"))
             .children(["Opened", "Times"].map(|x| div().flex_none().w(woke_ui::look::wide(line::COLUMN)).text_right().child(x)));
         let side = div().flex().flex_col().flex_1().min_w_0().min_h_0()
