@@ -258,7 +258,7 @@ impl Render for NameTip {
             .child(div().relative().label(LG).text_color(ink).child(self.name.clone()).children(woke_ui::places::word(|| self.name.clone()))).children(base)
             .children(self.words().into_iter().chain(instead).map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center().children(g)))
             .children(self.facts.iter().map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center()
-                .children(g.iter().map(|l| lit(l.iter().map(|p| p.0.as_str()).collect(), div().w_full().flex().flex_wrap().justify_center()).children(l.iter().map(|(t, ink)| div().max_w_full().text_color(*ink).child(whole(t))))))))
+                .children(g.iter().map(|l| if let Some(l) = super::item_tip::skill_line(l, self.data.is_poe2(), window) { div().child(l) } else { lit(l.iter().map(|p| p.0.as_str()).collect(), div().w_full().flex().flex_wrap().justify_center()).children(l.iter().map(|(t, ink)| div().max_w_full().text_color(*ink).child(whole(t)))) }))))
             .when(!note.is_empty(), |d| d.child(div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center().children(note)))
             .children(self.price.as_ref().map(|p| div().w_full().mt(px(6.)).child(p.draw())))
     }

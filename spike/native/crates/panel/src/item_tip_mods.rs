@@ -79,16 +79,13 @@ impl Line {
         };
         let whole: String = line.parts.iter().filter(|p| !p.raw).map(|p| p.text.as_str()).collect();
         let color = place.shade(&whole).unwrap_or(color);
-        let skill = place.skill(&whole);
+        let skill = super::granted(&whole, look.poe2);
         let mut spans: Vec<Span> = line.parts.iter().flat_map(|p| match p {
             // The game writes what a mod can roll as the rest of its line.
             p if p.number && !place.ranges => vec![span(p.text.as_str(), NUMBER_FACE, c(0xffffff))],
             p if p.raw => vec![span(p.text.as_str(), RAW_FACE, c(0x8888ff))],
             p if p.range => vec![span(p.text.as_str(), RANGE_FACE, RANGE)],
-            p => match skill.as_ref().and_then(|s| Some((s, p.text.split_once(&s.name)?))) {
-                Some((s, (before, after))) => [kw.spans(before, LINE_FACE, color), vec![s.span(color)], kw.spans(after, LINE_FACE, color)].concat(),
-                None => kw.spans(&p.text, LINE_FACE, color),
-            },
+            p => kw.line(&p.text, LINE_FACE, color, skill.as_ref()),
         }).collect();
         if place.faint(&whole) { for s in &mut spans { s.color.a *= 0.6 } }
         let small = Face { size: 11., lead: 1., ..NUMBER_FACE };

@@ -76,8 +76,12 @@ pub fn first_art(of: impl IntoIterator<Item = Named>, size: f32, instead: char) 
 }
 /// What names an item: its tooltip, and its menu. `more`: the lines of the row it stands in, made when the menu opens.
 pub fn names(d: Stateful<Div>, of: Named, popups: &Entity<Popups>, more: impl Fn() -> Vec<Entry> + 'static) -> Stateful<Div> {
+    with_menu(tipped(d, of.clone()), of, popups, more)
+}
+/// Its menu alone, where its tooltip is drawn beside it.
+pub fn with_menu(d: Stateful<Div>, of: Named, popups: &Entity<Popups>, more: impl Fn() -> Vec<Entry> + 'static) -> Stateful<Div> {
     let popups = popups.clone();
-    tipped(d, of.clone()).on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
+    d.on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
         cx.stop_propagation();
         menu(&of, more(), e.position, &popups, w, cx);
     })
