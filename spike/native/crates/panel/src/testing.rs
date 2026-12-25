@@ -72,7 +72,7 @@ pub(crate) fn open_made<'a>(game: Game, made: impl FnOnce(&Arc<GameData>) -> wok
     let kit = Arc::new(Kit::new(data.clone(), Tables::load(&folder, game).unwrap(), &folder, &kept));
     let client = Client::with(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, Box::new(Fake { trade }), Box::new(Fast(Instant::now())));
     let prices = Prices::new(&client, kept.clone(), folder.clone(), || {});
-    prices.set_league(Some(league), game == Game::Poe2);
+    prices.play(&woke_settings::played::Played::new(if game == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 }, league));
     let end = Instant::now() + Duration::from_secs(20);
     while prices.book().is_empty() && Instant::now() < end { std::thread::sleep(Duration::from_millis(5)) }
     let sources = Sources { history: History::new(&client, &kept), unid: Arc::new(UnidPrices::new(&client, kept.clone(), || {})), chances: None, league_start: None, leagues: Arc::new([league.into()]) };

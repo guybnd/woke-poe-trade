@@ -1,5 +1,6 @@
 //! The client against a stand-in site and a clock the tests move.
 
+use woke_settings::played::Played;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -255,7 +256,7 @@ fn prices_load_and_outlive_a_failure() {
     site.answers(text);
     let p = Prices::new(&client, dir.0.clone(), dir.0.clone(), || {});
     p.want();
-    p.set_league(Some("Covens"), false);
+    p.play(&Played::new(woke_settings::Game::Poe1, "Covens"));
     until("prices", || p.book().divine);
     until("loaded", || (!p.is_loading()).then_some(()));
     assert_eq!(p.book().find(&Query::item("Divine Orb")).map(|f| f.row.chaos), Some(180.0));
@@ -270,9 +271,9 @@ fn prices_load_and_outlive_a_failure() {
     p.want();
     assert_eq!(site.asked().len(), 2, "a failure waits a minute");
 
-    p.set_league(Some("Standard"), false);
+    p.play(&Played::new(woke_settings::Game::Poe1, "Standard"));
     assert_eq!(p.book().divine, None, "another league's prices go at once");
-    p.set_league(None, false);
+    p.play(&Played::new(woke_settings::Game::Poe1, ""));
     until("idle", || p.book().is_empty().then_some(()));
 }
 
@@ -304,9 +305,8 @@ const WORTH: Worth = Worth { divine: Some(200.0), exalt: None };
 #[test]
 fn unid_quotes_take_turns() {
     let mut q = Quotes::new(Default::default(), START);
-    q.set_league("Covens", None, WORTH);
-    q.request(&["A", "B"], START);
-    q.ask("C", START);
+    q.request("Covens", WORTH, &["A", "B"], START);
+    q.ask("Covens", WORTH, "C", START);
     let look = |n: &str| Next::LookUp { league: "Covens".into(), name: n.into(), worth: WORTH };
     assert_eq!(q.next(START), look("C"));
     assert_eq!(q.next(START), Next::Nothing, "one at a time");
@@ -318,15 +318,15 @@ fn unid_quotes_take_turns() {
     assert_eq!(q.next(START + 11_000.0), Next::Wait(59_000.0));
     assert_eq!(q.next(START + 70_000.0), look("B"));
     q.done("Covens", "B", Ok(quote(None)), START + 70_000.0);
-    assert_eq!(q.get("Covens", "C", START).and_then(|q| q.chaos), Some(50.0));
-    assert!(q.none_listed("Covens", "B", START + 1000.0) && q.get("Covens", "B", START).is_none());
+    assert_eq!(q.get("Covens", None, "C", START).and_then(|q| q.chaos), Some(50.0));
+    assert!(q.none_listed("Covens", "B", START + 1000.0) && q.get("Covens", None, "B", START).is_none());
     // Just failed, or just answered: not asked again yet.
-    q.request(&["A", "B", "C"], START + 80_000.0);
+    q.request("Covens", WORTH, &["A", "B", "C"], START + 80_000.0);
     assert_eq!(q.next(START + 90_000.0), Next::Nothing);
-    q.request(&["A"], START + 320_000.0);
+    q.request("Covens", WORTH, &["A"], START + 320_000.0);
     assert!(q.is_pending("A"));
-    q.set_league("Standard", None, WORTH);
-    assert!(!q.is_pending("A"));
+    q.ask("Standard", WORTH, "D", START + 320_000.0);
+    assert!(!q.is_pending("A") && q.is_pending("D"), "another league's questions go");
 }
 
 #[test]

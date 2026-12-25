@@ -291,7 +291,7 @@ mod linux {
             let league = leagues.selected().unwrap_or("Standard").to_string();
             println!("  app: league: {league}");
             let prices = Prices::new(&client, kept.clone(), files, || {});
-            prices.set_league(leagues.popular(), poe2);
+            prices.play(&woke_settings::played::Played::new(if poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 }, leagues.popular().unwrap_or_default()));
             prices.want();
             for _ in 0..200 { if !prices.book().is_empty() && !prices.is_loading() { break } std::thread::sleep(Duration::from_millis(20)) }
             let weights = include_str!("../../../../../renderer/src/web/woke/stacked-decks/pl-weights.json");

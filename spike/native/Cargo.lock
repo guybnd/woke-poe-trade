@@ -7598,6 +7598,7 @@ dependencies = [
  "windows-sys 0.61.2",
  "woke-base",
  "woke-core",
+ "woke-settings",
 ]
 
 [[package]]
@@ -7658,6 +7659,7 @@ dependencies = [
  "woke-core",
  "woke-net",
  "woke-price",
+ "woke-settings",
  "woke-ui",
 ]
 
