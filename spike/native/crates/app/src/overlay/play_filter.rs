@@ -31,7 +31,7 @@ impl Overlay {
             // Drawn by the overlay itself.
             let up = f.read(cx).new_file_steps().is_some();
             if up || steps { cx.notify() }
-            if std::mem::replace(&mut steps, up) != up && this.active && this.open.is_some() { this.web.read(cx).show_trade(this.trade_seen(cx)) }
+            if std::mem::replace(&mut steps, up) != up && this.active { this.web.read(cx).show_trade(this.trade_seen(cx)) }
         }));
         cx.subscribe(filter, |this, _, e: &woke_filter_ui::FilterEvent, cx| if matches!(e, woke_filter_ui::FilterEvent::Rested) { this.give_back(cx) }).detach();
         let now = state(filter.read(cx));

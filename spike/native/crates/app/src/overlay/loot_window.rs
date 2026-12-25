@@ -3,7 +3,7 @@
 //! as the other tools' windows are. Minimized it is its title bar alone
 //! (window-anchor.ts); every edge and corner sizes it (WPanel.vue, panel-fit.ts).
 use super::place::{Drag, load, save};
-use super::{Layer, Overlay};
+use super::{Layer, Open, Overlay, Shown};
 use gpui::{prelude::FluentBuilder as _, *};
 use woke_filter_ui::Editor;
 use woke_panel::Edge;
@@ -137,8 +137,9 @@ impl Overlay {
         self.filter.as_ref().filter(|f| self.active && f.read(cx).new_file_steps().is_some())?;
         Some(self.steps_drawn.get()).filter(|b| b.size.width > px(0.))
     }
-    /// The trade site beside a check is a window of its own, over all of this one: away while the steps are up.
-    pub(super) fn trade_seen(&self, cx: &App) -> bool { self.by_itself(cx).is_none() && self.filter.as_ref().is_none_or(|f| f.read(cx).new_file_steps().is_none()) }
+    /// The trade site beside a check is a window of its own, over all of this one: away while the steps are up,
+    /// and not back beside an item card opened since.
+    pub(super) fn trade_seen(&self, cx: &App) -> bool { matches!(&self.open, Some(Open { shown: Shown::Window(_), .. })) && self.by_itself(cx).is_none() && self.filter.as_ref().is_none_or(|f| f.read(cx).new_file_steps().is_none()) }
     /// The filter hears whether anything over the game can be clicked.
     pub(super) fn filter_told_open(&self, cx: &mut Context<Self>) { if let Some(f) = &self.filter { f.update(cx, |f, _| f.overlay_open(self.active)) } }
 
