@@ -54,9 +54,11 @@ impl RateChip {
     /// Uses where the chip was last drawn.
     pub fn fit_before(&self, edge: Pixels) -> Fit {
         let Some(v) = self.rate() else { return Fit::Full };
-        let digits = v.text.trim_end_matches(|ch: char| !ch.is_ascii_digit()).chars().count() as f32 * 7.6 + 14.;
+        // Its words grow with the text size, its two pictures don't.
+        let text = gpui::text_scale();
+        let digits = v.text.trim_end_matches(|ch: char| !ch.is_ascii_digit()).chars().count() as f32 * 7.6 * text + 14.;
         let left = self.at.get().origin.x;
-        if left + px(digits + 36.) <= edge { Fit::Full } else if left + px(digits) <= edge { Fit::Short } else { Fit::Hidden }
+        if left + px(digits + 26. + 10. * text) <= edge { Fit::Full } else if left + px(digits) <= edge { Fit::Short } else { Fit::Hidden }
     }
     /// Shows or hides the ladder.
     pub fn show_ladder(&mut self, on: bool, cx: &mut Context<Self>) {
