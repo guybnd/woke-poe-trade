@@ -269,8 +269,8 @@ const movement = part('movement', 150, "Settings comes into place while a click 
     // Flips, whose drop weights are in tabs, is a tool of PoE 1.
     if (ctx.game !== 1) return
     await page(p, 'Market & flips')
-    const add = p.place('overlay', 'add-woke-scarab-flip')
-    if (add) { await p.click(middle(add)); await p.wait(() => !p.place('overlay', 'add-woke-scarab-flip'), 3000); await sleep(400) }
+    // Added first, where the settings don't have it yet.
+    if (on && await onPage(p, 'Add Flips')) { await p.click(middle(p.place('overlay', 'add-woke-scarab-flip'))); await p.wait(() => !p.place('overlay', 'add-woke-scarab-flip'), 3000) }
     if (!await onPage(p, 'Drop weights')) throw new NotReached(`no drop weights: ${names(p)}`)
     const tabs = () => p.places('overlay').filter(a => a[0].startsWith('tab-') && a[0] !== 'tab-list' && within(side(p, 'main'), a[1]))
     if (tabs().length < 2) throw new NotReached(`the drop weights have no tabs: ${names(p)}`)
