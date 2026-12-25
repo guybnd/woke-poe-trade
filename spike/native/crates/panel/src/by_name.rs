@@ -77,6 +77,16 @@ pub(crate) fn priced_tip(data: &Arc<GameData>, name: impl Into<String>, shop: Op
         wrap(view, poe2, cx)
     }
 }
+/// The same where a list says what it is, in poe.ninja's word ("UniqueArmour"), and which version.
+pub(crate) fn kind_tip(data: &Arc<GameData>, name: &str, kind: Option<&str>, variant: Option<&str>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let (data, name, variant) = (data.clone(), name.to_owned(), variant.map(String::from));
+    let is = kind.map(woke_net::prices::book::namespace_for_type);
+    move |_, cx| {
+        let (data, name, variant, poe2) = (data.clone(), name.clone(), variant.clone(), data.is_poe2());
+        let view = cx.new(|cx| NameTip::of(data, name, is, variant, cx)).into();
+        wrap(view, poe2, cx)
+    }
+}
 /// A gem at one of the versions poe.ninja lists, with what a click on it does.
 pub fn version_tip(data: &Arc<GameData>, name: String, key: &str, note: &'static str) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let (data, version) = (data.clone(), Version { key: key.into(), note });
@@ -113,10 +123,17 @@ struct NameTip {
     whole: Option<AnyView>,
 }
 impl NameTip {
-    fn new(data: Arc<GameData>, name: String, shop: Option<Shop>, version: Option<Version>, cx: &mut Context<Self>) -> NameTip {
+    fn new(data: Arc<GameData>, name: String, shop: Option<Shop>, version: Option<Version>, cx: &mut Context<Self>) -> NameTip { NameTip::made(data, name, shop, version, None, None, cx) }
+    fn of(data: Arc<GameData>, name: String, is: Option<&'static str>, variant: Option<String>, cx: &mut Context<Self>) -> NameTip {
+        let version = variant.clone().filter(|_| is == Some("GEM")).map(|key| Version { key, note: "" });
+        NameTip::made(data, name, None, version, is, variant, cx)
+    }
+    fn made(data: Arc<GameData>, name: String, shop: Option<Shop>, version: Option<Version>, is: Option<&'static str>, variant: Option<String>, cx: &mut Context<Self>) -> NameTip {
         // poe.ninja's Foulborn uniques share their unique's data.
         let plain = name.strip_prefix("Foulborn ").unwrap_or(&name);
-        let info = [Namespace::Unique, Namespace::Gem, Namespace::DivinationCard, Namespace::CapturedBeast, Namespace::Item].into_iter()
+        let mut all = [Namespace::Unique, Namespace::Gem, Namespace::DivinationCard, Namespace::CapturedBeast, Namespace::Item];
+        all.sort_by_key(|ns| is != Some(ns.as_str()));
+        let info = all.into_iter()
             .find_map(|ns| data.items_by_ref(ns, plain).and_then(|l| l.first().cloned()));
         match info.as_ref().map(|i| i.namespace) {
             Some(Namespace::Unique) => {
@@ -138,7 +155,7 @@ impl NameTip {
             _ => CARDS.want(cx, |_: &mut NameTip, _| {}),
         }
         let kind = info.as_ref().map(|i| i.namespace);
-        let price = if kind == Some(Namespace::Gem) { None } else { cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, kind.unwrap_or_default().as_str(), &name, data.is_poe2())) };
+        let price = if kind == Some(Namespace::Gem) { None } else { cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, kind.unwrap_or_default().as_str(), &name, variant.as_deref(), data.is_poe2())) };
         if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard | Namespace::CapturedBeast)) {
             let asked = cx.try_global::<Ties>().and_then(name_facts::Asked::now);
             let (data, info) = (data.clone(), info.clone());

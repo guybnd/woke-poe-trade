@@ -45,10 +45,12 @@ mod linux {
         fn search_keys(&self) -> Option<String> { Some("Ctrl + Space".into()) }
         fn search(&self, name: &str, _: &mut App) { println!("  app: search: {name}") }
         fn wiki(&self, plate: &str, _: &mut App) { println!("  app: wiki: {}", plate.replace('\n', " / ")) }
-        fn watched(&self, _: &str, _: &str) -> Option<bool> { Some(false) }
+        fn watched(&self, _: &str, _: &str, _: &str) -> Option<bool> { Some(false) }
         fn menu_hint(&self) -> bool { true }
         fn menu_known(&self, _: &mut App) {}
-        fn watch(&self, _: &str, _: &str, _: bool, _: &mut App) -> woke_panel::ties::Undo { Rc::new(|_| {}) }
+        fn check(&self, _: woke_core::ParsedItem, _: gpui::Point<gpui::Pixels>, _: &mut App) {}
+        fn trade(&self, _: &str, _: &mut App) {}
+        fn watch(&self, _: &str, _: &str, _: &str, _: bool, _: &mut App) -> woke_panel::ties::Undo { Rc::new(|_| {}) }
     }
     type Ask = Arc<dyn Fn(&str, &serde_json::Value) -> Option<serde_json::Value> + Send + Sync>;
     /// What the app's other parts keep in its folder, from their own files, without the site.
