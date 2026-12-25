@@ -1,0 +1,1 @@
+- The overlay wakes up less often while you play: a part of it that watched for the mouse every 6 seconds now rests while nothing of it is on screen.
