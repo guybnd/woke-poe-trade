@@ -1,0 +1,60 @@
+PASS        guard-stops poe1               14.0 s  21 of 21 checks
+PASS        alt-see-through poe1           13.9 s  7 of 7 checks
+PASS        refused-by-windows poe1        18.9 s  7 of 7 checks
+PASS        price-check-window poe1         7.2 s  15 of 15 checks
+PASS        kept-tooltips/over-game poe1    8.4 s  7 of 7 checks
+PASS        save-search poe1               13.1 s  7 of 7 checks
+FAIL        small-price-check-bits/watch poe1   11.2 s  8 of 9 checks. it says Watching
+PASS        dock-while-playing/opened-again poe1   10.3 s  4 of 4 checks
+PASS        filter-dock-icon poe1           7.3 s  3 of 3 checks
+FAIL        filter-dock-icon/rebuild poe1   63.8 s  1 of 2 checks. the card has Rebuild
+PASS        filter-warnings poe1           32.3 s  11 of 11 checks
+PASS        other-tool-windows poe1        23.0 s  16 of 16 checks
+FAIL        regex-and-search-tools poe1    31.6 s  7 of 8 checks. a note with Undo comes
+PASS        save-from-poe-re poe1          19.8 s  10 of 10 checks
+PASS        path-of-building-files poe1    10.8 s  8 of 8 checks
+FAIL        market poe1                    23.3 s  10 of 11 checks. its names are the saved answers'
+FAIL        tool-data poe1                200.6 s  109 of 112 checks. map mods opens (and 2 more)
+PASS        other-tool-windows/campaign poe1   34.4 s  18 of 18 checks
+FAIL        alert-live-search poe1          9.9 s  0 of 1 checks. the page: TypeError: Cannot set properties of null (setting 'src')
+FAIL        stacked-decks poe1             17.8 s  1 of 2 checks. the cards are there
+NOT REACHED closing-key-after-a-hover poe1   12.4 s  0 of 0 checks. the filter's window didn't open by its key
+PASS        filter-level-keys/quickly poe1   14.1 s  2 of 2 checks
+PASS        alt-f-card poe1                18.7 s  19 of 19 checks
+FAIL        hotkeys poe1                  100.6 s  54 of 64 checks. price check: heard once, and it does its one thing (and 9 more)
+FAIL        hovered-item-keys poe1         36.7 s  9 of 13 checks. the wiki key copies the item once (and 3 more)
+PASS        mouse-back poe1                13.7 s  12 of 12 checks
+PASS        tool-hotkeys/scan-key poe1      8.3 s  5 of 5 checks
+NOT REACHED trade-keys poe1                12.9 s  1 of 1 checks. Key_buyer's whisper made no offer: {}
+PASS        tool-hotkeys poe1              41.6 s  25 of 25 checks
+PASS        tool-hotkeys/odd-keys poe1     16.2 s  14 of 14 checks [the clipboard was busy 1 ms, held by a program Windows won't name]
+PASS        alt-see-through poe2           14.3 s  7 of 7 checks
+PASS        refused-by-windows poe2        18.9 s  7 of 7 checks
+PASS        price-check-window poe2         6.9 s  15 of 15 checks
+FAIL        kept-tooltips/over-game poe2   11.4 s  5 of 7 checks. and it can be dragged (and 1 more)
+PASS        save-search poe2               13.2 s  7 of 7 checks
+PASS        small-price-check-bits/watch poe2    7.0 s  4 of 4 checks
+PASS        dock-while-playing/opened-again poe2   10.3 s  4 of 4 checks
+PASS        filter-dock-icon poe2           6.9 s  3 of 3 checks
+FAIL        filter-dock-icon/rebuild poe2   63.9 s  1 of 2 checks. the card has Rebuild
+PASS        filter-warnings poe2           31.7 s  11 of 11 checks
+PASS        other-tool-windows poe2        22.9 s  16 of 16 checks
+FAIL        regex-and-search-tools poe2    31.6 s  7 of 8 checks. a note with Undo comes
+PASS        save-from-poe-re poe2          19.8 s  10 of 10 checks
+PASS        path-of-building-files poe2    10.8 s  8 of 8 checks
+PASS        market poe2                    23.2 s  11 of 11 checks
+PASS        tool-data poe2                 89.6 s  69 of 69 checks
+PASS        other-tool-windows/campaign poe2   34.5 s  18 of 18 checks
+FAIL        alert-live-search poe2          9.9 s  0 of 1 checks. the page: TypeError: Cannot set properties of null (setting 'src')
+NOT REACHED closing-key-after-a-hover poe2   12.4 s  0 of 0 checks. the filter's window didn't open by its key
+PASS        filter-level-keys/quickly poe2   14.1 s  2 of 2 checks
+PASS        alt-f-card poe2                18.4 s  19 of 19 checks
+FAIL        filter-in-ctrl-space/item-step poe2   61.0 s  10 of 11 checks. Sapphire Ring at the strictest: shown or hidden as in the editor
+FAIL        hotkeys poe2                   98.3 s  53 of 62 checks. price check: heard once, and it does its one thing (and 8 more)
+FAIL        hovered-item-keys poe2         36.7 s  9 of 13 checks. the wiki key copies the item once (and 3 more)
+PASS        mouse-back poe2                13.7 s  12 of 12 checks
+PASS        tool-hotkeys/expedition-key poe2    8.3 s  5 of 5 checks
+NOT REACHED trade-keys poe2                12.9 s  1 of 1 checks. Key_buyer's whisper made no offer: {}
+PASS        tool-hotkeys poe2              30.4 s  19 of 19 checks
+PASS        tool-hotkeys/odd-keys poe2     16.2 s  14 of 14 checks
+39 PASS, 16 FAIL, 4 NOT REACHED. Results: C:\GitHub\woke\wt\native-app\spike\native\out\test\20261225-113049

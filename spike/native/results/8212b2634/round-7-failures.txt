@@ -1,0 +1,68 @@
+{"PASS":39,"FAIL":16,"NOT REACHED":4}
+PASS: guard-stops 1, alt-see-through 1, refused-by-windows 1, price-check-window 1, kept-tooltips/over-game 1, save-search 1, dock-while-playing/opened-again 1, filter-dock-icon 1, filter-warnings 1, other-tool-windows 1, save-from-poe-re 1, path-of-building-files 1, other-tool-windows/campaign 1, filter-level-keys/quickly 1, al
+## small-price-check-bits/watch 1 FAIL | it says Watching
+   X it says Watching | saw 
+## filter-dock-icon/rebuild 1 FAIL | the card has Rebuild
+   X the card has Rebuild | saw layout, all-tools, tool-2, tool-3, tool-19, tool-90, grip, row-grip, pin, filter-keys, level-0, level-1, level-2, level-3, level-4, level-5, level-6, open
+## regex-and-search-tools 1 FAIL | a note with Undo comes
+   X a note with Undo comes | saw []
+## market 1 FAIL | its names are the saved answers'
+   X its names are the saved answers' | saw 6 of 15
+## tool-data 1 FAIL | map mods opens (and 2 more)
+   X map mods opens | saw 
+   X lab layouts opens | saw 
+   X challenge guide opens | saw 
+## alert-live-search 1 FAIL | the page: TypeError: Cannot set properties of null (setting 'src')
+    at <anonymous>:1:111
+   X the page: TypeError: Cannot set properties of null (setting 'src')
+    at <anonymous>:1:111 | saw 
+## stacked-decks 1 FAIL | the cards are there
+   X the cards are there | saw []
+## closing-key-after-a-hover 1 NOT REACHED | the filter's window didn't open by its key
+## hotkeys 1 FAIL | price check: heard once, and it does its one thing (and 9 more)
+   X price check: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X item info: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X wiki: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X poedb: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X Craft of Exile: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X similar items: heard once, and it does its one thing | saw heard 1 times, the game got "Ctrl+F paste["Two-Stone Ring"] Enter", in front the game
+   X woke-map-mods hotkey: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X woke-map-mods regexHotkey: heard once, and it does its one thing | saw heard 1 times, the game got "Ctrl+F paste["two"] Enter", in front the game
+   X woke-loot-filter sampleHotkey: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X woke-craft hotkey: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+## hovered-item-keys 1 FAIL | the wiki key copies the item once (and 3 more)
+   X the wiki key copies the item once | saw heard 1 times, the game got ""
+   X the poedb key copies the item once | saw heard 1 times, the game got ""
+   X the Craft of Exile key copies the item once | saw heard 1 times, the game got ""
+   X the Similar items key copies once and pastes one search with its name | saw heard 1 times, the game got "Ctrl+F paste["Two-Stone Ring"] Enter"
+## trade-keys 1 NOT REACHED | Key_buyer's whisper made no offer: {}
+## kept-tooltips/over-game 2 FAIL | and it can be dragged (and 1 more)
+   X and it can be dragged | saw 451,543,633,273 went to 451,543,633,273
+   X its cross closes it | saw 
+## filter-dock-icon/rebuild 2 FAIL | the card has Rebuild
+   X the card has Rebuild | saw layout, all-tools, tool-2, tool-3, tool-19, tool-90, grip, row-grip, pin, filter-keys, level-0, level-1, level-2, level-3, level-4, level-5, level-6, open
+## regex-and-search-tools 2 FAIL | a note with Undo comes
+   X a note with Undo comes | saw []
+## alert-live-search 2 FAIL | the page: TypeError: Cannot set properties of null (setting 'src')
+    at <anonymous>:1:111
+   X the page: TypeError: Cannot set properties of null (setting 'src')
+    at <anonymous>:1:111 | saw 
+## closing-key-after-a-hover 2 NOT REACHED | the filter's window didn't open by its key
+## filter-in-ctrl-space/item-step 2 FAIL | Sapphire Ring at the strictest: shown or hidden as in the editor
+   X Sapphire Ring at the strictest: shown or hidden as in the editor | saw Shown by Everything else › Uniques; the editor: Rare · Hidden · Gear › Hidden
+## hotkeys 2 FAIL | price check: heard once, and it does its one thing (and 8 more)
+   X price check: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X item info: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X wiki: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X poedb: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X Craft of Exile: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X similar items: heard once, and it does its one thing | saw heard 1 times, the game got "Ctrl+F paste["Gold Ring"] Enter", in front the game
+   X woke-map-mods hotkey: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X woke-loot-filter sampleHotkey: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+   X woke-craft hotkey: heard once, and it does its one thing | saw heard 1 times, the game got "", in front the overlay
+## hovered-item-keys 2 FAIL | the wiki key copies the item once (and 3 more)
+   X the wiki key copies the item once | saw heard 1 times, the game got ""
+   X the poedb key copies the item once | saw heard 1 times, the game got ""
+   X the Craft of Exile key copies the item once | saw heard 1 times, the game got ""
+   X the Similar items key copies once and pastes one search with its name | saw heard 1 times, the game got "Ctrl+F paste["Gold Ring"] Enter"
+## trade-keys 2 NOT REACHED | Key_buyer's whisper made no offer: {}
