@@ -142,6 +142,9 @@ impl Run {
     pub fn open_now(&mut self, i: usize, to: Option<Value>) { self.with(|s, w, cx| { let e = s.entries[i].clone(); assert!(s.all.update(cx, |a, cx| a.open(&e, to.as_ref(), Duration::ZERO, w, cx))) }) }
     pub fn back(&mut self, id: i64) -> bool { self.with(|s, w, cx| s.all.clone().update(cx, |a, cx| a.back_out(id, w, cx))) }
     /// As big and where that window is drawn now.
+    /// All it covers: what a page behind it makes way for.
+    #[allow(dead_code)]
+    pub fn covers(&mut self, id: i64) -> Vec<Bounds<Pixels>> { self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).covers(cx).collect()) }
     pub fn place(&mut self, id: i64) -> Bounds<Pixels> { let _ = self.find("title"); self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).place(cx).0) }
     pub fn shot(&mut self, name: &str) {
         self.settle();

@@ -182,8 +182,8 @@ impl Windows {
     /// Escape, for the one in front. False: it had nothing open.
     pub fn back_out(&self, id: i64, w: &mut Window, cx: &mut App) -> bool { self.frame(id).cloned().is_some_and(|f| f.update(cx, |f, cx| f.back_out(w, cx))) }
     pub fn kind(&self, id: i64) -> Option<&'static str> { self.all.iter().find(|o| o.id == id).map(|o| o.kind) }
-    /// What they cover, their menus too, on the screen.
-    pub fn cover(&self, cx: &App) -> Vec<Bounds<Pixels>> { self.drawn().flat_map(|o| { let (at, menu) = o.frame.read(cx).place(cx); std::iter::once(at).chain(menu) }).filter(|b| b.size.width > Pixels::ZERO).collect() }
+    /// What they cover, their notes and menus too, on the screen.
+    pub fn cover(&self, cx: &App) -> Vec<Bounds<Pixels>> { self.drawn().flat_map(|o| o.frame.read(cx).covers(cx)).collect() }
     /// The open one that this frame is of.
     pub fn of_frame(&self, frame: EntityId) -> Option<i64> { self.all.iter().find(|o| o.open && o.frame.entity_id() == frame).map(|o| o.id) }
     /// A page in this window has the keyboard now: a box in it is left as it is, and Escape isn't for that any more.

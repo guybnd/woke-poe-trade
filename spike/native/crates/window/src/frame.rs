@@ -25,7 +25,7 @@ const INSET: f32 = 11.;
 const NOTE: Duration = Duration::from_secs(5);
 /// A window lower than this has its note beside it, where there is this much room.
 const SHORT: f64 = 300.;
-const NOTE_ROOM: f64 = 60.;
+const NOTE_ROOM: f64 = 80.;
 /// "Next time: Alt + G from the game" (shared/key-peek.ts).
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
@@ -58,6 +58,8 @@ pub struct Frame {
     screen: Screen,
     /// On the screen as last drawn, in its pixels.
     drawn: Rc<Cell<Bounds<Pixels>>>,
+    /// Where its note is, on the screen: beside a low window, so not in what that covers.
+    noted: Rc<Cell<Bounds<Pixels>>>,
     drag: Option<Drag>,
     /// The points it can be held by are shown.
     choosing: bool,
@@ -83,7 +85,7 @@ impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
-        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
+        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), noted: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
     }
     /// How big it may be now: its width, its height if it has one, and the most.
     fn size(&self, s: Screen, z: f64) -> (f64, Option<f64>, f64) {
@@ -115,6 +117,12 @@ impl Frame {
     }
     /// Where it is drawn now, and where its open menu is.
     pub fn place(&self, cx: &App) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) { (self.drawn.get(), self.popups.read(cx).place()) }
+    /// All it covers on the screen: itself, its note, its open menu.
+    pub fn covers(&self, cx: &App) -> impl Iterator<Item = Bounds<Pixels>> {
+        let (at, menu) = self.place(cx);
+        let note = (self.note.is_some() && self.kept.small.is_none()).then(|| self.noted.get());
+        std::iter::once(at).chain(note).chain(menu).filter(|b| b.size.width > Pixels::ZERO)
+    }
     pub(crate) fn close_menu(&self, cx: &mut Context<Self>) { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
     /// Seen while you play.
     pub fn stays(&self) -> bool { self.body.pins() && self.kept.pinned }
@@ -428,10 +436,13 @@ impl Frame {
     fn note_drawn(&self, high: f64, (over, under): (f64, f64), cx: &mut Context<Self>) -> Option<Div> {
         let n = self.note.as_ref()?;
         let undo = n.undo.is_some().then(|| ghost("note-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(|f, _, w, cx| { f.undo_note(w, cx); })));
+        let (cell, me) = (self.noted.clone(), cx.entity().downgrade());
+        // A page of a window behind it makes way for it.
+        let told = canvas(move |b, w, cx| { let b = b.map(|v| v * w.zoom()); if cell.replace(b) != b { w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); }) } }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
         let place = div().absolute().left(px(INSET)).right(px(INSET)).flex().justify_center();
-        let place = if high >= SHORT || over.max(under) < NOTE_ROOM { place.bottom(px(20.)) } else if under >= NOTE_ROOM { place.top(relative(1.)).pt(px(4.)) } else { place.bottom(relative(1.)).pb(px(4.)) };
+        let place = if high >= SHORT || over.max(under) < NOTE_ROOM { place.bottom(px(20.)) } else if under >= NOTE_ROOM { place.top(relative(1.)).pt(px(4.)) } else { place.bottom(relative(1.)).pb(px(24.)) };
         Some(place.child(
-            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().relative().child(crate::site::over()).child(div().min_w_0().child(n.text.clone()).children(woke_ui::places::word(|| n.text.clone()))).children(undo)))
+            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().relative().child(crate::site::over()).child(told).child(div().min_w_0().child(n.text.clone()).children(woke_ui::places::word(|| n.text.clone()))).children(undo)))
     }
 }
 /// The title bar's own buttons, and the space between a title's letters.

@@ -36,7 +36,7 @@ impl Overlay {
                     match l {
                         Layer::Check => front.named.push(CHECK),
                         Layer::Loot => if let Some(up) = &self.loot_up { front.at.push(self.loot_standing(screen)); front.at.extend(up.editor.read(cx).popup_at(cx)) },
-                        Layer::Tool(id) => if let Some(f) = windows.frame(id) { let (at, menu) = f.read(cx).place(cx); front.at.push(at); front.at.extend(menu) },
+                        Layer::Tool(id) => if let Some(f) = windows.frame(id) { front.at.extend(f.read(cx).covers(cx)) },
                     }
                 }
                 front

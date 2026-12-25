@@ -117,6 +117,7 @@ fn steps(r: &mut Run) {
     // So few rows: it stands below them, not on one, and above the window at the foot of the screen.
     let (note, at) = (r.at("note"), r.place(1));
     assert!(note.top() >= at.bottom(), "{note:?} {at:?}");
+    assert_eq!(r.covers(1), [at, note]);
     drag(r, bar_of(at), (0., SCREEN.1 - f32::from(at.bottom()) - 5.));
     let (note, low) = (r.at("note"), r.place(1));
     assert!(note.bottom() <= low.top() && note.top() >= px(0.), "{note:?} {low:?}");
