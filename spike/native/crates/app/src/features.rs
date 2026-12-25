@@ -262,6 +262,7 @@ impl App for Ours {
         if let Err(e) = woke_pages::desk::Windows.open_link(url) { self.log(&format!("a link didn't open: {e}")) }
     }
     fn alert(&self, title: &str, body: &str) { crate::tray::say(title, body) }
+    fn tell_all(&self, topic: &str, data: Value) { if let Some(h) = self.host() { h.features.told(topic, &data) } }
     fn tell_page(&self, topic: &str, data: Value) { if let Some(h) = self.host() { h.tell_pages("MAIN->CLIENT::woke-event", json!({ "topic": topic, "data": data })) } }
     fn data_root(&self, game: Game) -> PathBuf { root(game) }
     fn prices_again(&self) -> Duration {

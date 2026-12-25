@@ -156,7 +156,11 @@ pub struct State {
     pub sync_on: Option<bool>,
     pub sync: Option<poe2::Sync>,
     pub points: Arc<Vec<poe2::Point>>,
+    /// None: not counted, for want of prices or of what `two_waits` for.
     pub two: Option<Arc<poe2::Rows>>,
+    /// The background hasn't said what it read; and couldn't, the last time.
+    pub two_waits: bool,
+    pub two_fails: bool,
     pub kinds: Arc<Value>,
     // The dock.
     pub glance: Option<Glance>,
@@ -172,6 +176,8 @@ pub struct State {
     pub time: RateTime,
     pub home: bool,
     pub note: Option<Note>,
+    /// Its window is on screen, and says the notes itself.
+    pub window: bool,
     /// The list of your tabs, open to pick from; and whether it has to be.
     pub picker: Option<Picker>,
     pub needs_pick: bool,
@@ -469,9 +475,11 @@ impl NetWorth {
     /// The next thing that comes by itself.
     fn wake(&mut self, now: i64, cx: &mut Cx<Self>) {
         let minute = self.looked_at().then_some(now + MINUTE);
-        let go = self.left_at.filter(|_| self.books.first().is_some_and(|b| b.full.is_some())).map(|l| l + LET_GO);
+        // Something is still owed or on its way: what brings it wakes this itself, and else it's looked at again a while later.
+        let held = !self.can_go();
+        let go = self.left_at.filter(|_| self.books.first().is_some_and(|b| b.full.is_some())).map(|l| l + LET_GO).map(|g| if held { g.max(now + LET_GO) } else { g });
         let summary = self.summary.as_ref().map(|s| s.1 + SUMMARY_FOR);
-        match [minute, go, summary, self.home_at.map(|h| h + up::HOME_WAIT), self.end_due()].into_iter().flatten().min() {
+        match [minute, go, summary, self.home_at.map(|h| h + up::HOME_WAIT), self.end_due(), self.due_two()].into_iter().flatten().min() {
             Some(at) => cx.tick_in(Duration::from_millis((at - now).max(1) as u64)),
             None => cx.no_tick(),
         }
@@ -485,11 +493,15 @@ impl NetWorth {
         self.feed(cx);
         self.save_board(cx);
     }
+    /// Nothing is under way in the bigger files, or only in them.
+    fn can_go(&mut self) -> bool {
+        if self.stop.is_some() || self.starting || self.reading_up || !self.checking.is_empty() { return false }
+        self.books.first_mut().filter(|b| b.want.is_none()).and_then(|b| b.full.as_mut()).is_some_and(|f| f.waiting == 0 && f.two.adding.is_none() && !f.two.owes_point() && !f.owes())
+    }
     /// Nothing looks and nothing is under way: the bigger files go.
     fn let_go(&mut self, now: i64) {
-        if self.looked_at() || self.left_at.is_none_or(|l| now - l < LET_GO) || self.stop.is_some() || self.starting || self.reading_up || !self.checking.is_empty() { return }
-        let Some(b) = self.books.first_mut().filter(|b| b.want.is_none()) else { return };
-        if b.full.as_mut().is_none_or(|f| f.waiting > 0 || f.two.adding.is_some() || f.owes()) { return }
+        if self.looked_at() || self.left_at.is_none_or(|l| now - l < LET_GO) || !self.can_go() { return }
+        let Some(b) = self.books.first_mut() else { return };
         b.full = None;
         (self.uniques, self.looked) = ([None, None], None);
         if b.sales.list.iter().any(|s| s.tip.is_some()) { b.sales.list = Arc::new(b.sales.list.iter().map(|s| Sale { tip: None, ..s.clone() }).collect()) }
@@ -508,7 +520,7 @@ impl Feature for NetWorth {
             signed_in: self.signed_in, uniques: self.uniques[b.poe2 as usize].clone(), today: self.today.0, since_day: self.today.1.clone(), hours: self.hours.clone(), loot: self.loot.clone(), moved: self.moved, inflation: self.inflation, basket: self.basket.clone().filter(|_| !b.poe2), asks: self.asks.clone(), picker: self.picker.clone(), needs_pick: !b.poe2 && self.needs_pick(), signing: self.signing, sales: b.sales.clone(), rates: self.sale_rates.clone(), reading_listed: self.reading_up, listed_error: self.up_error.clone(),
             checking: Arc::new(self.checking.clone()), check_errors: Arc::new(self.check_errors.clone()), out: b.small.out.get().0.clone(), looked: self.looked.clone(), starting: self.starting, stopping: self.stop.as_ref().map(|s| s.phase), summary: self.summary.as_ref().map(|s| s.0.clone()),
             sync_on: if self.two_off { Some(false) } else { None }, glance: b.small.glance.get().clone().filter(|g| g.league == *b.league), run: b.small.run.get().clone().filter(|g| g.league == *b.league),
-            stale: self.stale.0, stale_new: self.stale.1, at_faustus: self.at_faustus, found: self.found.clone(), time: self.time, home: self.zone.kind == Some(Kind::Hideout), note: self.note.as_ref().map(|n| n.0.clone()), set: Arc::new(self.set.tool.clone()), ..State::default()
+            stale: self.stale.0, stale_new: self.stale.1, at_faustus: self.at_faustus, found: self.found.clone(), time: self.time, home: self.zone.kind == Some(Kind::Hideout), note: self.note.as_ref().map(|n| n.0.clone()), window: self.shown, set: Arc::new(self.set.tool.clone()), ..State::default()
         };
         let Some(f) = &b.full else { return s };
         s.open = if b.poe2 { f.two.points.is_some() } else { f.history.ready() && f.ledger.ready() && f.runs.ready() && f.stash_of.is_some() && (f.stash.is_some() || f.waiting == 0) };
@@ -517,6 +529,7 @@ impl Feature for NetWorth {
         (s.rows, s.cheapest, s.runs) = (f.rows.clone(), f.cheapest.get().0.clone(), f.runs.get().0.clone());
         if f.listed.get().league == *b.league { s.listed = f.listed.get().0.clone() }
         (s.sync_on, s.sync, s.points, s.two, s.kinds) = (f.two.on.or(s.sync_on), f.two.sync.clone(), f.two.points.clone().unwrap_or_default(), f.two.rows.clone(), f.two.kinds.clone());
+        (s.two_waits, s.two_fails) = (b.poe2 && !f.two.heard, f.two.again.is_some());
         s
     }
 
@@ -594,6 +607,7 @@ impl Feature for NetWorth {
     fn tick(&mut self, cx: &mut Cx<Self>) {
         let now = self.now();
         self.end_waited(now, cx);
+        self.again_two(now, cx);
         if self.home_at.is_some_and(|h| h + up::HOME_WAIT <= now) { self.home_at = None; self.home_read(cx) }
         if self.summary.as_ref().is_some_and(|s| s.1 + SUMMARY_FOR <= now) { self.summary = None }
         self.let_go(now);
