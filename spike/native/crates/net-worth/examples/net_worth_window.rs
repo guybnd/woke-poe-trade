@@ -431,6 +431,120 @@ fn big(out: &std::path::Path, by: i64) {
     println!("your own price: all summed again in {:.0} ms; the slowest drawing {:.1} ms", ms(at.elapsed()), ms(worst));
     idle(&mut p);
 }
+/// PoE 2's stash of /home/guy/work/networth-bench-poe2 (BENCH), as today's app was timed with it.
+fn big2(out: &std::path::Path, by: i64) {
+    let dir = PathBuf::from(std::env::var("BENCH").expect("BENCH: the folder with sync-items.json"));
+    let read = |f: &str| -> Value { serde_json::from_slice(&std::fs::read(dir.join(f)).unwrap()).unwrap() };
+    woke_ui::parts::item::set(Some(std::rc::Rc::new(Items(woke_panel::Names { data: Arc::new(data(true)), league: LEAGUE.into() }))));
+    let mut p = Play::new(out, Game::Poe2, "big-poe2", json!({ "poe2": { "detailsOpen": true } }), by);
+    let now = now_ms();
+    let read_at = now - 5 * MIN;
+    // Prices, through the code that reads poe.ninja's replies.
+    {
+        use woke_net::prices::poe2;
+        let ninja = read("ninja.json");
+        let answers: Vec<_> = poe2::sources(LEAGUE, &[]).into_iter().map(|s| { let of = s.path.rsplit('=').next().unwrap(); let r = ninja[if s.exchange { "exchange" } else { "unique" }][of].clone(); (s, Some(r).filter(|r| !r.is_null())) }).collect();
+        let mut days = poe2::PriceDays { days: (0..7).map(|i| poe2::utc_day((now - (6 - i) * DAY) as f64)).collect(), prices: serde_json::from_value(read("days.json")).unwrap() };
+        let text = poe2::overviews(LEAGUE, &answers, &mut Default::default(), &mut days, None, now as f64).unwrap();
+        p.all.prices(Arc::new(PriceBook::read(text, LEAGUE, true, now as f64).unwrap()));
+    }
+    let mut items = read("sync-items.json");
+    for i in items.as_array_mut().unwrap() { let ago = i["indexedAgo"].as_i64().unwrap(); i["indexed"] = (read_at - ago).into(); i["readAt"] = read_at.into(); i.as_object_mut().unwrap().remove("indexedAgo"); }
+    let n = items.as_array().unwrap().len();
+    let h = read("history.json");
+    let shift = read_at - h["readAt"].as_i64().unwrap();
+    *p.app.points.lock().unwrap() = h["points"].as_array().unwrap().iter().map(|x| { let mut x = x.clone(); x["at"] = (x["at"].as_i64().unwrap() + shift).into(); x }).collect();
+    *p.app.sync.lock().unwrap() = json!({ "version": 1, "league": LEAGUE, "account": "me#1", "listedAt": read_at, "listed": n, "readAt": read_at, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "requests": {}, "items": items });
+    *p.app.sales.lock().unwrap() = json!([]);
+    p.app.now.store(now, SeqCst);
+    std::thread::sleep(Duration::from_millis(300));
+    p.r.settle();
+    let ms = |d: Duration| (d.as_secs_f64() * 10000.).round() / 10.;
+    let mut said = serde_json::Map::new();
+    // The first time: the saved sync read, priced and drawn, with the prices already in.
+    let at = Instant::now();
+    p.r.open_now(0, None);
+    let (mut worst, mut frame) = (Duration::ZERO, None);
+    loop {
+        let (there, took) = p.r.once("cue-unpriced");
+        frame.get_or_insert_with(|| at.elapsed());
+        worst = worst.max(took);
+        if there { break }
+        p.r.with(|_, _, _| ());
+        std::thread::sleep(Duration::from_millis(1));
+        assert!(at.elapsed().as_secs() < 120);
+    }
+    said.insert("first".into(), json!({ "ms": ms(at.elapsed()), "windowMs": ms(frame.unwrap()), "slowestDrawing": ms(worst) }));
+    p.r.settle();
+    p.until("a point for the sync", |s| s.two.is_some() && !s.points.is_empty());
+    let s = p.h.state().unwrap();
+    let t = s.two.as_ref().unwrap();
+    said.insert("holds".into(), json!({ "items": n, "lines": t.lines.len(), "unpriced": t.unpriced, "chaos": t.chaos, "divine": s.divine, "points": s.points.len() }));
+    drop(s);
+    let mut later = vec![];
+    let mut steps = vec![];
+    // How long it stays open before the next: its own read of the saved sync takes a while.
+    let wait = std::env::var("STAY").ok().and_then(|s| s.parse().ok()).unwrap_or(1700);
+    for _ in 0..4 {
+        let at = Instant::now();
+        p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx)));
+        let shut = at.elapsed();
+        p.r.settle();
+        let at = Instant::now();
+        p.r.open_now(0, None);
+        let opened = at.elapsed();
+        p.r.draw_time();
+        let drawn = at.elapsed();
+        later.push(ms(drawn));
+        // It reads the saved sync again behind that: how long the window is held up when the answer comes.
+        let mut held = Duration::ZERO;
+        while at.elapsed() < Duration::from_millis(wait) { let t = Instant::now(); p.r.with(|_, w, _| w.refresh()); p.r.draw_time(); held = held.max(t.elapsed()); std::thread::sleep(Duration::from_millis(2)); }
+        steps.push(json!({ "shut": ms(shut), "open": ms(opened), "draw": ms(opened.max(drawn) - opened), "heldAfter": ms(held) }));
+        p.r.settle();
+    }
+    said.insert("steps".into(), json!(steps));
+    said.insert("later".into(), json!(later));
+    p.r.shot("open");
+    let sorts = |p: &mut Play| -> Value { ["chaos", "name", "count", "unit", "change", "tab"].iter().map(|by| {
+        let took: Vec<f64> = (0..4).map(|_| { let head = p.r.at(&format!("sort-{by}")).center(); let at = Instant::now(); p.r.left(head); p.r.draw_time(); ms(at.elapsed()) }).collect();
+        (by.to_string(), json!(took))
+    }).collect::<serde_json::Map<_, _>>().into() };
+    let wheel = |p: &mut Play| -> Value {
+        let row = p.r.place(3);
+        let row = gpui::point(row.center().x, row.bottom() - gpui::px(220.));
+        let mut all: Vec<f64> = (0..400).map(|_| { p.r.wheel(row, -9.); ms(p.r.draw_time()) }).collect();
+        all.sort_by(f64::total_cmp);
+        json!({ "median": all[200], "p95": all[380], "slowest": all[399] })
+    };
+    let types = |p: &mut Play| -> Value {
+        let mut all = vec![];
+        p.r.key("/");
+        for word in [["s", "t", "o", "r"], ["g", "r", "e", "a"], ["s", "t", "o", "r"], ["g", "r", "e", "a"]] {
+            for k in word { let at = Instant::now(); p.r.key(k); p.r.draw_time(); all.push(ms(at.elapsed())); }
+            if all.len() == 4 { p.r.shot("typed") }
+            p.r.key("ctrl-a");
+            let at = Instant::now(); p.r.key("backspace"); p.r.draw_time(); all.push(ms(at.elapsed()));
+        }
+        p.r.settle();
+        json!(all)
+    };
+    let sort = sorts(&mut p);
+    while p.r.find("sort-chaos").is_none() { p.r.settle() }
+    p.r.click("sort-chaos");
+    let (typed, scrolled) = (types(&mut p), wheel(&mut p));
+    p.r.shot("down");
+    said.insert("priced".into(), json!({ "sort": sort, "typed": typed, "scroll": scrolled }));
+    // With what has no price too: every row there is.
+    let cue = p.r.at("cue-unpriced").center();
+    let at = Instant::now();
+    p.r.left(cue);
+    p.r.draw_time();
+    said.insert("noPrice".into(), json!(ms(at.elapsed())));
+    let (sort, typed, scrolled) = (sorts(&mut p), types(&mut p), wheel(&mut p));
+    said.insert("every".into(), json!({ "sort": sort, "typed": typed, "scroll": scrolled }));
+    p.r.shot("every");
+    println!("RESULT {}", Value::Object(said));
+}
 /// Processor time of this whole program, in ms, and its memory in MB.
 fn cost() -> (f64, f64) {
     let stat = std::fs::read_to_string("/proc/self/schedstat").unwrap();
@@ -458,6 +572,7 @@ pub fn main() {
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
     woke_panel::item_tip::set_data_root(public());
     let only = std::env::args().nth(2).unwrap_or_default();
+    if only == "big2" { big2(&out, by); std::process::exit(0) }
     if only == "big" { big(&out, by); std::process::exit(0) }
     let names = |poe2: bool| woke_ui::parts::item::set(Some(std::rc::Rc::new(Items(woke_panel::Names { data: Arc::new(data(poe2)), league: LEAGUE.into() }))));
     if only != "poe2" {
