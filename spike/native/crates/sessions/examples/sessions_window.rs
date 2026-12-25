@@ -179,6 +179,13 @@ impl Play {
         *app.file.lock().unwrap() = lines;
         *app.old.lock().unwrap() = old;
         let g = if poe2 { "-poe2" } else { "" };
+        // Of an older version, with no hideout time: a log is read back only as far as was seen.
+        if live > 0 {
+            let (at, name) = (from - 6 * DAY, if poe2 { "Riverhold" } else { "Strand" });
+            let key = format!("{}:9", if poe2 { "MapRiverhold" } else { "MapWorldsStrand" });
+            app.docs.lock().unwrap().insert(format!("session-story{g}/nights"), json!([{ "id": at.to_string(), "startedAt": at, "endedAt": at + 10 * MIN, "maps": [{ "name": name, "level": 80, "enteredAt": at, "mapMs": 5 * MIN, "deaths": 0 }], "strip": [{ "ms": 5 * MIN, "map": 0 }, { "ms": 5 * MIN, "map": null }], "mapMs": 5 * MIN, "otherMs": 5 * MIN, "deathsAt": [], "profitChaos": -40, "divine": 150, "best": null }]));
+            app.docs.lock().unwrap().insert(format!("session-story{g}/recent-maps"), json!([{ "key": key, "name": name, "areaLevel": 80, "enteredAt": at, "leftAt": at + 5 * MIN, "mapMs": 5 * MIN, "deaths": 0, "npcs": [], "char": "Zed", "className": null, "charLevel": null, "levelsGained": 0 }]));
+        }
         // Net worth read the stash after yesterday's maps.
         let read = from - DAY - 50 * MIN;
         app.docs.lock().unwrap().insert(format!("net-worth{g}/Mirage-gains"), json!([{ "at": read, "since": read - 40 * MIN, "netChaos": 700, "netDivine": 4.2, "added": 800, "removed": 100 }]));
@@ -197,7 +204,7 @@ impl Play {
     }
     fn until(&mut self, what: &str, f: impl Fn(&State, &Fake) -> bool) {
         let end = Instant::now() + Duration::from_secs(8);
-        while !self.h.state().is_some_and(|s| f(&s, &self.app)) { self.r.settle(); assert!(Instant::now() < end, "{}: {what}", self.r.tag) }
+        while !self.h.state().is_some_and(|s| f(&s, &self.app)) { self.r.settle(); assert!(Instant::now() < end, "{}: {what}: {}", self.r.tag, self.h.state().map_or("nothing".into(), |s| format!("{} sessions, live {}, {} maps, all {:?}, old {:?}, errors {:?}", s.nights.len(), s.live.is_some(), s.maps.len(), s.all.as_ref().map(|a| a.len()), s.desk.farming.as_ref().map(|f| f.len()), [&s.nights_error, &s.maps_error, &s.deaths_error, &s.desk.farming_error]))) }
         self.r.settle();
     }
     /// The old session as its file has it now.
@@ -215,8 +222,7 @@ pub fn main() {
         woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data, league: "Mirage".into() })));
         // New: nothing yet, and no old tabs.
         let mut p = Play::new(out.clone(), poe2, vec![], vec![], json!({}));
-        p.r.later(Duration::from_secs(1)); p.r.shot("first");
-        p.r.wait("Run a map. Maps show here as you run them. They're read from the game's log.");
+        p.until("read", |s, _| s.all.is_some() && s.desk.farming.is_some());
         assert!(p.r.find("tab-Maps").is_none());
         p.r.shot("empty");
         p.r.click("tab-Play sessions");
@@ -234,24 +240,27 @@ pub fn main() {
 }
 
 fn steps(p: &mut Play) {
-    p.until("the week", |s, _| s.nights.len() == 4 && s.desk.farming.is_some() && s.all.is_some());
+    p.r.shot("begin");
+    p.until("the week", |s, _| s.nights.len() == 5 && s.desk.farming.is_some() && s.all.is_some());
     p.r.shot("history");
     // A map now, checked before it was opened, and a death in it.
     let (text, tier) = checked(p.poe2);
     p.all.told(topics::ITEM, &json!({ "text": text }));
     let (id, name, level) = if p.poe2 { ("MapRiverhold", "[SCENE] Set Source [Riverhold]", 64 + tier) } else { ("MapWorldsStrand", ": You have entered Strand.", 84) };
     let now = now_ms();
+    p.all.log_lines("a", &evening(p.poe2, now - 21 * MIN, 4, 9), |l| line_time(l), 5);
     p.all.log_lines("a", &[at(now, &area(id, level, 7)), at(now, name), at(now, "Sister Cassia: Watch out!"), at(now, ": Zed has been slain."), at(now, &area("HideoutFelled", 60, 1)), at(now, &area(if p.poe2 { "MapSump" } else { "MapWorldsDunes" }, level, 8))], |l| line_time(l), 6);
-    p.until("tonight", |s, _| s.live.as_ref().is_some_and(|n| n.maps.len() == 2) && s.deaths.deaths.len() >= 5);
+    p.until("tonight", |s, _| s.live.as_ref().is_some_and(|n| n.maps.len() == 6) && s.deaths.deaths.len() >= 6);
     p.r.at("This session");
     p.r.shot("tonight");
     // The map in the strip: its row, unfolded.
-    let map = format!("map-{}", p.h.state().unwrap().live.as_ref().unwrap().maps[0].entered_at);
+    let map = format!("map-{}", p.h.state().unwrap().live.as_ref().unwrap().maps[4].entered_at);
     let strip = p.r.at("night-strip");
-    if let Some(part) = p.r.all("part-0").into_iter().find(|b| strip.contains(&b.center())) { p.r.left(part.center()) } else { p.r.left(point(strip.left() + px(3.), strip.center().y)) }
-    p.r.settle();
-    if p.r.find("fate").is_none() { p.r.click(&map); p.r.settle() }
-    if p.r.find("fate").is_none() { p.r.click(&map); p.r.settle() }
+    let first = p.h.state().unwrap().live.as_ref().unwrap().maps[0].entered_at;
+    p.r.left(point(strip.left() + px(12.), strip.center().y));
+    p.r.wait(&format!("map-{first}"));
+    p.r.shot("from-strip");
+    p.r.click(&map);
     p.until("its mods", |s, _| s.desk.mods.as_ref().is_some_and(|m| !m.rated.is_empty() && m.can_rate));
     p.r.shot("fate");
     // A rating by a click, then from its menu.
@@ -283,7 +292,7 @@ fn steps(p: &mut Play) {
     p.r.click("history-filter");
     p.r.click("All maps");
     p.r.click("7 days");
-    p.until("the range", |_, a| a.settings()["widgets"][0]["range"] == "week" || a.settings()["widgets"][0]["poe2"]["range"] == "week");
+    p.until("the range", |_, a| a.settings()["widgets"][0]["range"] == "7d" || a.settings()["widgets"][0]["poe2"]["range"] == "7d");
     p.r.key("shift-right");
     p.until("the range by key", |s, _| s.desk.range == woke_sessions::totals::Range::League);
 
@@ -292,7 +301,8 @@ fn steps(p: &mut Play) {
     p.r.shot("sessions");
     p.r.click("row-2");
     p.r.settle();
-    p.r.at(&{ let s = p.h.state().unwrap(); let (y, m, d) = local_date(s.nights[1].started_at); let _ = (y, m); format!("Session of {}", { let t = s.nights[1].started_at; let _ = d; say(t) }) });
+    let title = { let s = p.h.state().unwrap(); format!("Session of {}", say(s.nights[1].started_at)) };
+    p.r.at(&title);
     p.r.shot("session-picked");
     p.r.key("up");
     p.r.key("enter");
@@ -302,7 +312,9 @@ fn steps(p: &mut Play) {
     p.r.click("tab-Sessions");
     p.r.at("Shrines");
     p.r.shot("old");
-    p.r.click("All");
+    // Per hour has an All too.
+    let (range, all) = (p.r.at("range"), p.r.all("All"));
+    p.r.left(all.iter().map(|b| b.center()).find(|c| range.contains(c)).unwrap());
     p.until("all", |s, _| s.desk.range == woke_sessions::totals::Range::All);
     p.r.shot("old-all");
     p.r.right("row-0");
@@ -311,7 +323,9 @@ fn steps(p: &mut Play) {
     assert!(p.r.find("row-2").is_none(), "two of that strategy");
     p.r.shot("old-only");
     p.r.click("export");
-    p.r.wait("Saved sessions-2.csv");
+    p.until("the file", |s, _| s.desk.exported.starts_with("Saved sessions-"));
+    let said = p.h.state().unwrap().desk.exported.clone();
+    p.r.at(&said);
     p.r.click("only");
     p.r.gone("only");
     p.r.key("down");
@@ -385,9 +399,12 @@ fn steps(p: &mut Play) {
     *p.app.fault.lock().unwrap() = None;
     p.r.click("again-Farming sessions");
     p.r.gone("again-Farming sessions");
+    p.kept("what couldn't be saved", "one", |s| s["runs"][0]["excluded"] == true);
     // From the card or a search: that map.
-    let last = p.h.state().unwrap().nights[0].maps[0].entered_at;
+    let last = p.h.state().unwrap().nights[0].maps[1].entered_at;
     p.r.open(0, Some(json!({ "tab": format!("map:{last}") })));
+    p.r.settle();
+    p.r.shot("went-to");
     p.r.wait(&format!("map-{last}"));
     p.r.wait("fate");
     p.r.shot("went-to");

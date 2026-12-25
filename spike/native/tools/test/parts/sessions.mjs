@@ -67,11 +67,8 @@ function inSight (p) {
   const whole = b => b[1] >= list[1] - 1 && b[1] + b[3] <= list[1] + list[3] + 1
   return list ? within(p, list, /^(day|map)-\d+$/).filter(a => whole(a[1])).sort((a, b) => a[1][1] - b[1][1]) : []
 }
-/** "Strand 3:50" of a map's row: its name stands after when it was, its time is the last. */
-function mapRow (p, box) {
-  const w = within(p, box, /./, 'words').filter(a => /[\p{L}\p{N}]/u.test(a[0])).sort((a, b) => a[1][0] - b[1][0]).map(a => a[0].trim())
-  return `${w[1]} ${w.at(-1)}`
-}
+/** "Strand 3:50" of a map's row: the app says it so. */
+const mapRow = (p, box) => says(p, box).find(w => /\d:\d\d$/.test(w)) ?? 'nothing'
 /** Goes down Map history from its top: `look` has the rows in sight, and whether that's its end. True: they moved, look again. */
 async function down (p, look) {
   const list = () => within(p, win(p), 'history')[0]?.[1], now = () => show(inSight(p).map(r => [r[0], Math.round(r[1][1])]))
@@ -106,7 +103,7 @@ export async function history (p) {
   return { rows: newest(maps), days: newest(days) }
 }
 /** A tile of the session on top. */
-export const tile = (p, label) => { const t = within(p, within(p, win(p), 'night-tiles')[0]?.[1], /^tile-\d+$/).find(a => says(p, a[1]).includes(label)); return t ? says(p, t[1]).filter(w => w !== label).join(' ') : null }
+export const tile = (p, label) => says(p, within(p, win(p), 'night-tiles')[0]?.[1]).find(w => w.startsWith(`${label} `))?.slice(label.length + 1) ?? null
 /** "11m · 2 maps" of the session on top. */
 export const long = p => says(p, win(p)).find(w => /^\d.* · \d+ maps?$/.test(w)) ?? null
 
@@ -144,7 +141,7 @@ const parts = [
     finds.check('the old maps are there with their times', show(seen.rows) === show([`${b[1]} 3:40`, `${a[1]} 3:30`]), show(seen.rows))
     await p.act('move 5 5'); await sleep(300)
     await p.keep('history')
-    const row = () => within(p, win(p), /^map-\d+$/).find(r => says(p, r[1]).includes(b[1]))
+    const row = () => within(p, win(p), /^map-\d+$/).find(r => mapRow(p, r[1]).startsWith(`${b[1]} `))
     if (!row()) throw new NotReached(`no row of ${b[1]}: ${names(p)}`)
     await p.act(`click ${at(row()[1])}`); await sleep(500)
     if (!within(p, win(p), 'fate').length) { await p.act(`click ${at(row()[1])}`); await sleep(500) }
@@ -153,7 +150,7 @@ const parts = [
     await p.act('move 5 5'); await sleep(300)
     await p.keep('death')
     await press(p, 'tab-Play sessions', () => win(p))
-    finds.check('the old play session is in the list', await p.wait(() => /Session of .*2 maps/.test(says(p, within(p, win(p), 'nights')[0]?.[1]).join(' ')), 4000), says(p, win(p)).join(' | '))
+    finds.check('the old play session is in the list', await p.wait(() => /Session of .*, 2 maps/.test(says(p, within(p, win(p), 'nights')[0]?.[1]).join(' ')), 4000), says(p, win(p)).join(' | '))
     await p.act('move 5 5'); await sleep(300)
     await p.keep('play-sessions')
     await press(p, 'tab-Sessions', () => win(p))
@@ -195,7 +192,7 @@ const parts = [
     await p.act(`right ${at(icon() ?? [0, 0, 0, 0])}`)
     if (!await p.at('dock', 'menu session-analytics')) throw new NotReached(`no menu on its icon: ${names(p)}`)
     await line(p, 'All play sessions')
-    finds.check('its menu opens the play sessions', await p.wait(() => within(p, win(p), 'nights').length && says(p, win(p)).includes('This session'), 8000), names(p))
+    finds.check('its menu opens the play sessions', await p.wait(() => within(p, win(p), 'nights').length && says(p, win(p)).some(w => w.startsWith('This session')), 8000), names(p))
     await p.act('move 5 5'); await sleep(300)
     await p.keep('window')
     await shut(p)

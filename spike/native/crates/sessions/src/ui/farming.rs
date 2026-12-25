@@ -18,7 +18,7 @@ use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{chip_button, empty_with, sign, skeleton};
 use woke_ui::parts::table::{Col, Rows, Sort, heads};
 use woke_ui::parts::{bits, choose, on};
-use woke_ui::places::Placed as _;
+use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent, well};
 use woke_ui::widgets::{button, item_picture, tip};
 use woke_window::Say;
@@ -96,7 +96,7 @@ impl SessionsWindow {
                 let old = x.imported.is_some().then(|| div().placed("old").flex_none().text_color(FAINT).child(icon('\u{f187}', XS)).tooltip(tip("From Farming's old history: totals only")));
                 line.cells([
                     div().text_color(DIM).num(SM).truncate().child(words::moment(x.started_at)).into_any_element(),
-                    div().flex().items_center().gap(px(4.)).min_w_0().body(MD).child(div().min_w_0().truncate().child(name_of(x).to_string())).children(old).into_any_element(),
+                    div().flex().items_center().gap(px(4.)).min_w_0().body(MD).child(div().min_w_0().truncate().children(word(|| name_of(x))).child(name_of(x).to_string())).children(old).into_any_element(),
                     woke_net::js::num(x.maps).into_any_element(), div().text_color(DIM).child(words::duration(x.duration_ms as f64)).into_any_element(),
                     div().text_color(sign_of(profit)).child(money.plus(profit)).into_any_element(), money.plain(x.per_hour(money.unit(), time)).into_any_element(),
                 ]).on_mouse_down(MouseButton::Right, move |e, _, cx| { let _ = menu.update(cx, |this, cx| this.session_menu(&one, e, cx)); }).into_any_element()
@@ -105,7 +105,7 @@ impl SessionsWindow {
         let of = self.of.clone();
         let export = button("export").reach().child(icon('\u{f6dd}', XS)).child("Export CSV").on_click(move |_, _, _| of.act(Do::Export(list.iter().map(|s| s.id.clone()).collect())));
         page.child(heads(&cols, NO_SORT, on(|_, _, _| {}))).child(self.sessions.rows("old-sessions", &cols, rows, w, cx))
-            .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).child(export).child(div().num(XS).text_color(DIM).child(s.desk.exported.clone()))).into_any_element()
+            .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).child(export).child(div().num(XS).text_color(DIM).children(word(|| s.desk.exported.clone())).child(s.desk.exported.clone()))).into_any_element()
     }
 
     // ---- one open ----
@@ -266,7 +266,7 @@ impl SessionsWindow {
         let rows = Rows::new(tiles.len(), move |line, _, _| {
             let t = &tiles[line.i];
             line.cells([
-                div().flex().items_center().gap(px(4.)).min_w_0().body(MD).child(item_picture(MAP, 16.)).child(div().min_w_0().truncate().child(t.name.clone())).into_any_element(),
+                div().flex().items_center().gap(px(4.)).min_w_0().body(MD).child(item_picture(MAP, 16.)).child(div().min_w_0().truncate().children(word(|| t.name.clone())).child(t.name.clone())).into_any_element(),
                 div().text_color(DIM).child(t.runs.to_string()).into_any_element(), div().text_color(sign_of(Some(t.per_map))).child(money.plain(Some(t.per_map))).into_any_element(),
                 money.plain(Some(t.typical)).into_any_element(), div().text_color(DIM).child(money.plain(Some(t.best))).into_any_element(), div().text_color(DIM).child(format!("{}m", woke_net::js::to_fixed(t.minutes, 1))).into_any_element(),
             ]).into_any_element()

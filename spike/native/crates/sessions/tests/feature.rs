@@ -280,7 +280,7 @@ fn what_the_window_asks_for() {
 
         h.act(Do::Range(woke_sessions::totals::Range::Week));
         h.act(Do::ListVaults(true));
-        until("saved", &h, |_| { turn(); let s = app.settings(); s["widgets"][0].to_string().contains("\"week\"") && s["widgets"][0].to_string().contains("\"historySkipped\":true") });
+        until("saved", &h, |_| { turn(); let s = app.settings(); s["widgets"][0].to_string().contains("\"7d\"") && s["widgets"][0].to_string().contains("\"historySkipped\":true") });
         until("shown", &h, |s| { turn(); s.desk.vaults && s.desk.range == woke_sessions::totals::Range::Week });
 
         // A map checked, then opened: its mods, and a rating of one.

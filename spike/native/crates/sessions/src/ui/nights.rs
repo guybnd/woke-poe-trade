@@ -9,6 +9,7 @@ use woke_ui::parts::on;
 use woke_ui::parts::price::price_text;
 use woke_ui::parts::states::{empty_with, sign};
 use woke_ui::parts::strip::thin;
+use woke_ui::places::word;
 use woke_ui::parts::table::Rows;
 
 impl SessionsWindow {
@@ -32,7 +33,7 @@ impl SessionsWindow {
             let lit = picked.as_ref().map_or(live, |p| *p == n.id);
             let parts = parts(&s, n).into_iter().map(|p| woke_ui::parts::strip::Part { tip: Default::default(), opens: false, ..p }).collect();
             line.row().when(lit, |d| d.bg(PANEL_2)).child(div().flex().flex_col().w_full().min_w_0().gap(px(4.))
-                .child(div().flex().items_center().gap(px(10.)).min_w_0().child(div().flex_1().min_w_0().truncate().body(MD).child(words::night_title(n, live)))
+                .child(div().flex().items_center().gap(px(10.)).min_w_0().child(div().flex_1().min_w_0().truncate().body(MD).children(word(|| format!("{}, {}", words::night_title(n, live), words::maps(n.maps.len())))).child(words::night_title(n, live)))
                     .child(div().num(SM).text_color(DIM).child(format!("{} · {}", words::duration(n.played_ms() as f64), words::maps(n.maps.len()))))
                     .children(earned(&s, n, live).map(|e| div().text_color(if e.chaos >= 0. { UP } else { DOWN }).child(price_text(&money.night(e.chaos, n.divine), SM.into(), s.poe2)))))
                 .child(thin("thin", parts))).into_any_element()

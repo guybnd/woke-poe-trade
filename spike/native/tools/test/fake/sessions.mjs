@@ -33,11 +33,11 @@ export default ({ game, how, say, where, gets }) => {
         const put = (name, h, said) => { if (top + h > LIST[1] && top < LIST[1] + LIST[3]) { seen[name] = [LIST[0], top, LIST[2], h]; said?.forEach((t, i) => says(t, [LIST[0] + 5 + i * 140, top + 4, 100, 18])) } top += h }
         for (const d of [...new Set(maps.map(m => day(m.enteredAt)))].sort((a, b) => b - a)) {
           const of = maps.filter(m => day(m.enteredAt) === d)
-          put(`day-${d}`, 32, ['Yesterday', `${of.length} maps`])
-          if (opened.has(d)) for (const m of of) { put(`map-${m.enteredAt}`, 28, ['09:05', m.name, 'T16', clock(m.mapMs)]); if (fate === m.enteredAt) put('fate', 60, how === 'no-death' ? ['Mods'] : ['1st death', '09:07']) }
+          put(`day-${d}`, 32, [`${of.length} maps`])
+          if (opened.has(d)) for (const m of of) { put(`map-${m.enteredAt}`, 28, [`${m.name} ${clock(m.mapMs)}`]); if (fate === m.enteredAt) put('fate', 60, how === 'no-death' ? [] : ['1st death']) }
         }
       }
-      if (tab === 'Play sessions') { seen.nights = LIST; if (live.length) says('This session', [LIST[0] + 5, LIST[1] + 5, 100, 18]); says('Session of Thu 24 Dec', [LIST[0] + 5, LIST[1] + 50, 140, 18]); says('1h · 2 maps', [LIST[0] + 300, LIST[1] + 50, 90, 18]) }
+      if (tab === 'Play sessions') { seen.nights = LIST; if (live.length) says('This session, 1 map', [LIST[0] + 5, LIST[1] + 5, 100, 18]); says('Session of Thu 24 Dec, 2 maps', [LIST[0] + 5, LIST[1] + 50, 140, 18]) }
       if (tab === 'Sessions' && !one) { seen['old-sessions'] = LIST; if (farm) { seen['row-0'] = [LIST[0], LIST[1] + 5, 580, 28]; says(farm.strategy, [LIST[0] + 120, LIST[1] + 8, 80, 20]) } }
       if (tab === 'Sessions' && one) {
         seen['run-0'] = [LIST[0], LIST[1] + 40, 580, 70]; seen['took-0'] = [LIST[0] + 30, LIST[1] + 60, 300, 4]; seen['loot-0-0'] = [LIST[0] + 30, LIST[1] + 75, 160, 20]; seen.remove = [LIST[0] + 480, LIST[1] + 410, 80, 24]

@@ -21,7 +21,7 @@ use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{empty_with, skeleton};
 use woke_ui::parts::tiles::{Tile, cells};
 use woke_ui::parts::{bars, bits, in_sight::in_sight, on};
-use woke_ui::places::Placed as _;
+use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::{item_picture, tip};
 
 /// The column of the times.
@@ -94,19 +94,22 @@ impl SessionsWindow {
         for (i, r) in l.rows.iter().enumerate() {
             if to && matches!(r, Row::Map { map, .. } if Some(map.entered_at) == self.map) { self.scroll[0].scroll_to_item(rows.len()) }
             let (me, l) = (cx.entity(), l.clone());
-            rows.push(in_sight(high(r).into(), move |w, cx| me.update(cx, |this, cx| this.line(&l.rows[i], w, cx))).into_any_element());
-            if !r.key().is_some_and(|k| self.unfolded.as_ref().is_some_and(|u| u.row == k)) { continue }
-            match r {
-                Row::Map { map, deaths, .. } if !deaths.is_empty() => rows.push(self.fate(deaths, Some(&map.key), map.char.as_deref(), cx)),
-                Row::Death(d) => rows.push(self.fate(std::slice::from_ref(d), d.run_key.as_deref(), None, cx)),
-                _ => {}
-            }
+            let line = in_sight(high(r).into(), move |w, cx| me.update(cx, |this, cx| this.line(&l.rows[i], w, cx))).into_any_element();
+            let open = r.key().is_some_and(|k| self.unfolded.as_ref().is_some_and(|u| u.row == k));
+            let fate = match r {
+                Row::Map { map, deaths, .. } if open && !deaths.is_empty() => Some(self.fate(deaths, Some(&map.key), map.char.as_deref(), cx)),
+                Row::Death(d) if open => Some(self.fate(std::slice::from_ref(d), d.run_key.as_deref(), None, cx)),
+                _ => None,
+            };
+            // One child with what is unfolded from it, so going to it brings both into sight.
+            rows.push(match fate { Some(f) => div().flex().flex_none().flex_col().child(line).child(f).into_any_element(), None => line });
         }
         if l.more > 0 {
             rows.push(div().flex().flex_none().px(PAD).py(px(6.)).child(bits::ghost("show-more").child(format!("Show more ({} older)", l.more)).on_click(cx.listener(|this, _, _, cx| { this.pick.rows += PAGE; cx.notify() }))).into_any_element());
         }
-        div().relative().flex().flex_col().flex_1().min_h_0()
-            .child(div().placed("history").flex().flex_col().flex_1().min_h_0().pb(px(8.)).overflow_y_scroll().track_scroll(&self.scroll[0]).children(rows))
+        // The list has an `id` alone: a place would be a child before the first row, which it counts from.
+        div().placed("history").relative().flex().flex_col().flex_1().min_h_0()
+            .child(div().id("history-rows").flex().flex_col().flex_1().min_h_0().pb(px(8.)).overflow_y_scroll().track_scroll(&self.scroll[0]).children(rows))
             .child(scrollbar("history-bar", &self.scroll[0], w, cx)).into_any_element()
     }
 
@@ -123,7 +126,7 @@ impl SessionsWindow {
                 Tile::new("Deaths", n).tip(died),
                 Tile::new("Vaults", if l.vaults > 0 { format!("{} out", l.vaults) } else { DASH.into() }).ink(DIM).tip("Vaults and other side areas are never counted. Filter › Also list vaults shows them."),
             ])))
-            .child(bits::ghost("history-filter").when(on_now, |d| d.text_color(ACCENT)).child(words).child(icon('\u{f0d7}', XS)).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.filters(e, cx))))
+            .child(bits::ghost("history-filter").when(on_now, |d| d.text_color(ACCENT)).children(word(|| words.clone())).child(words).child(icon('\u{f0d7}', XS)).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.filters(e, cx))))
     }
     fn filters(&self, e: &ClickEvent, cx: &mut Context<Self>) {
         let Some(l) = self.listed.as_ref().map(|l| l.is.clone()) else { return };
@@ -159,7 +162,7 @@ impl SessionsWindow {
         let money = (d.reads > 0).then(|| div().flex().child("\u{a0}· ").child(div().text_color(sign_of(d.chaos)).child(price_text(&self.money().day(d.chaos, d.rate, d.div), XS.into(), self.now.poe2))));
         div().placed(("day", at as usize)).flex().items_center().size_full().gap(px(8.)).px(PAD).pt(px(6.)).border_b_1().border_color(LINE_STRONG).cursor_pointer().reach()
             .child(caret(open)).child(div().label(px(13.5)).text_color(ACCENT).child(title)).when(!date.is_empty(), |x| x.child(div().num(XS).text_color(DIM).child(date)))
-            .child(div().ml_auto().flex().num(XS).text_color(DIM).child(format!("{}{avg}", words::maps(d.maps))).children(money))
+            .children(word(|| words::maps(d.maps))).child(div().ml_auto().flex().num(XS).text_color(DIM).child(format!("{}{avg}", words::maps(d.maps))).children(money))
             .on_click(cx.listener(move |this, _, _, cx| { if !this.pick.flipped.remove(&at) { this.pick.flipped.insert(at); } cx.notify() }))
     }
     /// A stash read, or in PoE 2 what sold: a thin line between maps, not a row of its own weight.
@@ -167,7 +170,7 @@ impl SessionsWindow {
         let money = self.money();
         div().placed(("read", r.at as usize)).flex().items_center().size_full().gap(px(8.)).px(PAD).num(XS)
             .child(div().flex_none().w(wide(TIME)).border_t_1().border_dashed().border_color(LINE_STRONG))
-            .child(div().flex_1().min_w_0().truncate().text_color(DIM).child(words::read_line(r, money)))
+            .child(div().flex_1().min_w_0().truncate().text_color(DIM).children(word(|| words::read_line(r, money))).child(words::read_line(r, money)))
             .child(div().text_color(sign_of(r.chaos)).child(price_text(&words::signed(r.chaos, |c| money.row(c, r.rate)), XS.into(), self.now.poe2)))
             .tooltip(tip(words::read(r, money)))
     }
@@ -195,7 +198,7 @@ impl SessionsWindow {
         let levels = (m.levels_gained > 0).then(|| chip(ACCENT).child(format!("+{} {}", m.levels_gained, if m.levels_gained == 1 { "level" } else { "levels" })));
         let ink = match pace.map(|p| p.tone) { Some(Tone::Fast) => UP, Some(Tone::Slow) => WARN, _ => FG };
         let bar = pace.map(|p| div().w(px(40.)).child(bars::pace(p.diff_ms / p.usual_ms * 2., if p.tone == Tone::Even { DIM } else { ink })));
-        let line = self.row(format!("map-{at}").into(), at)
+        let line = self.row(format!("map-{at}").into(), at).children(word(|| format!("{} {}", m.name, words::clock(m.map_ms as f64))))
             .when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             .child(div().flex().flex_1().min_w_0().overflow_hidden().items_center().gap(px(6.))
                 .child(div().flex_shrink(1.).min_w(px(60.)).truncate().when(vault, |d| d.text_color(DIM)).child(m.name.clone()))

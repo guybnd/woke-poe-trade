@@ -428,7 +428,7 @@ impl Feature for Sessions {
                     if !b.deaths_error.is_empty() { b.sync_deaths(x) }
                 });
                 if self.book().all.is_none() && !self.book().all_error.is_empty() { self.act(Do::History(true), cx) }
-                if !self.desk.shown.farming_error.is_empty() { self.read_farming(cx) }
+                if !self.desk.shown.farming_error.is_empty() { self.farming_again(cx) }
             }
             Do::Open(on) => self.open(on, cx),
             // The settings come back changed.

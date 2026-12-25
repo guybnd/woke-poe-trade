@@ -14,7 +14,7 @@ use woke_ui::parts::price::price_text;
 use woke_ui::parts::strip::{Fill, Mark, Part, strip};
 use woke_ui::parts::tiles::{Tile, tiles};
 use woke_ui::parts::{On, on};
-use woke_ui::places::Placed as _;
+use woke_ui::places::{Placed as _, word};
 
 /// One that ended is still the one shown for so long.
 const RECENT: i64 = 12 * 3_600_000;
@@ -56,15 +56,16 @@ pub fn parts(s: &State, n: &Night) -> Vec<Part> {
 fn tile(s: &State, n: &Night, t: &Fact, from: Option<&Earned>, hours: &str) -> Tile {
     let money = Money(s.desk.rates);
     let price = |text: String| price_text(&text, MD.into(), s.poe2).into_any_element();
+    let plain = |text: String| div().children(word(|| format!("{} {text}", t.label))).child(text).into_any_element();
     let shown = match t.value {
         None => Tile::none(t.label),
         Some(v) => Tile::new(t.label, match t.shows {
             Shows::Signed => price(words::signed(v, |c| money.night(c, n.divine))),
             Shows::Chaos => price(money.night(v, n.divine)),
-            Shows::Duration => words::duration(v).into_any_element(),
-            Shows::Clock => words::clock(v).into_any_element(),
-            Shows::Rate => woke_net::js::to_fixed(v, 1).into_any_element(),
-            Shows::Count => woke_net::js::num(v).into_any_element(),
+            Shows::Duration => plain(words::duration(v)),
+            Shows::Clock => plain(words::clock(v)),
+            Shows::Rate => plain(woke_net::js::to_fixed(v, 1)),
+            Shows::Count => plain(woke_net::js::num(v)),
         }).ink(match t.key { "profit" | "perMap" if v < 0. => DOWN, "profit" | "perMap" => UP, "deaths" if v > 0. => DOWN, _ => FG }),
     };
     shown.tip(match t.key {
@@ -100,18 +101,19 @@ pub fn night_card(s: &State, n: &Night, live: bool, selected: Option<i64>, pick:
     let picked = selected.and_then(|at| entered.iter().position(|e| *e == Some(at)));
     let pick = pick.map(|pick| on(move |i: usize, w: &mut gpui::Window, cx: &mut gpui::App| if let Some(at) = entered.get(i).copied().flatten() { pick(at, w, cx) }));
     let marks = n.deaths_at.iter().map(|at| Mark { at: (at - n.started_at) as f64, ink: DOWN }).collect();
+    let long = format!("{} · {}", words::duration(n.played_ms() as f64), words::maps(n.maps.len()));
     let line = || div().flex().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(2.)).num(SM);
     let many = n.level_ups.as_ref().is_some_and(|l| l.len() > 1);
     div().flex().flex_col().flex_none().gap(px(4.)).px(px(12.)).pt(px(4.)).pb(px(6.))
         .child(div().flex().items_baseline().gap(px(8.))
-            .child(div().label(px(14.5)).text_color(ACCENT).whitespace_nowrap().child(words::night_title(n, live)))
+            .child(div().label(px(14.5)).text_color(ACCENT).whitespace_nowrap().children(word(|| words::night_title(n, live))).child(words::night_title(n, live)))
             .child(div().num(XS).text_color(DIM).whitespace_nowrap().child(if live { format!("since {}", words::time(n.started_at)) } else { format!("{} \u{2192} {}", words::time(n.started_at), words::time(n.ended_at)) }))
-            .child(div().ml_auto().num(XS).whitespace_nowrap().child(format!("{} · {}", words::duration(n.played_ms() as f64), words::maps(n.maps.len())))))
+            .child(div().ml_auto().num(XS).whitespace_nowrap().children(word(|| long.clone())).child(long)))
         .child(div().py(px(3.)).child(strip("night-strip", parts(s, n), marks, picked, pick)))
         .child(tiles("night-tiles", 5, facts(n, from.as_ref().map(|f| f.chaos), ms).iter().map(|t| tile(s, n, t, from.as_ref(), &hours)).collect()))
         .child(div().flex().justify_end().child(per_hour_of("card-per-hour", time, per)))
         .when_some(n.level_ups.as_ref().filter(|l| !l.is_empty()), |d, ups| d.child(line().children(ups.iter().map(|l| div().flex().gap(px(4.))
-            .child(div().text_color(DIM).child(if many { l.char.clone() } else { "Level".into() })).child(format!("{} \u{2192} {}", l.from, l.to))))))
+            .child(div().text_color(DIM).child(if many { l.char.clone() } else { "Level".into() })).children(word(|| format!("{} \u{2192} {}", l.from, l.to))).child(format!("{} \u{2192} {}", l.from, l.to))))))
         .when_some(n.best.as_ref(), |d, b| d.child(line().child(best(s, n, b, popups))))
 }
 

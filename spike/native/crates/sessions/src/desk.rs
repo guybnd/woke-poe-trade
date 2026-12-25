@@ -61,7 +61,7 @@ impl Default for Shown {
     }
 }
 #[derive(Default)]
-pub(crate) struct Desk { pub shown: Shown, /** The map's instance whose mods are wanted. */ of: Option<String>, waystones: Option<Arc<WaystoneMods>> }
+pub(crate) struct Desk { pub shown: Shown, /** The map's instance whose mods are wanted. */ of: Option<String>, waystones: Option<Arc<WaystoneMods>>, /** Changes to old sessions that couldn't be saved, for Try again. */ unsaved: Vec<(&'static str, Value)> }
 
 /// What is done to one of Farming's old sessions.
 pub type Change = Box<dyn FnOnce(&mut Session) + Send>;
@@ -87,6 +87,7 @@ impl Sessions {
         (s.gains, s.sold, s.farmed, s.farming, s.mods) = (Arc::default(), None, Arc::default(), None, None);
         (s.farming_error, s.exported) = (String::new(), String::new());
         self.desk.of = None;
+        self.desk.unsaved.clear();
         self.look(cx);
         self.read_farming(cx);
         self.read_sold(cx);
@@ -182,7 +183,16 @@ impl Sessions {
     fn told_of(&mut self, op: &'static str, args: Value, cx: &mut Cx<Self>) {
         cx.changed();
         let here = Self::when_here(cx);
-        cx.ask_later(Lane::Files, op, args, move |said, me, cx| if let Err(e) = said && here(cx) { me.desk.shown.farming_error = e; cx.changed() });
+        // A later one of the same session has all of an earlier one.
+        let id = |a: &Value| a["id"].as_str().or(a["session"]["id"].as_str()).map(String::from);
+        self.desk.unsaved.retain(|(_, a)| id(a) != id(&args));
+        cx.ask_later(Lane::Files, op, args.clone(), move |said, me, cx| if let Err(e) = said && here(cx) { me.desk.unsaved.push((op, args)); me.desk.shown.farming_error = e; cx.changed() });
+    }
+    pub(crate) fn farming_again(&mut self, cx: &mut Cx<Self>) {
+        self.desk.shown.farming_error = String::new();
+        let left = std::mem::take(&mut self.desk.unsaved);
+        if left.is_empty() { return self.read_farming(cx) }
+        for (op, args) in left { self.told_of(op, args, cx) }
     }
     pub(crate) fn export(&mut self, ids: &[String], cx: &mut Cx<Self>) {
         let Some(all) = &self.desk.shown.farming else { return };
