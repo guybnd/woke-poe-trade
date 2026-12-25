@@ -41,6 +41,8 @@ pub fn name(k: &Keystroke) -> Option<String> {
 }
 /// `real`: the key itself. What it types is only a guess at it, right on an English keyboard alone.
 fn named(k: &Keystroke, real: Option<(String, bool)>) -> Option<String> {
+    // Ctrl let go with nothing pressed beside it comes as a key too. With the Windows key down it is Windows' own.
+    if k.is_modifier_key() || k.modifiers.platform { return None }
     let (key, shifted) = real.or_else(|| plain(&k.key))?;
     // Windows keeps it for debuggers.
     if key == "F12" || key.is_empty() { return None }
@@ -166,6 +168,7 @@ mod tests {
             ("1", "1", false, "Shift + 1"), ("a", "A", false, ""), ("\\", "", false, "Backslash")] {
             assert!(!same(named(&key(typed), Some((key_.into(), shift))), set), "{typed} for {set}");
         }
+        for (typed, name_) in [("control", "Ctrl"), ("shift", "Shift"), ("alt", "Alt"), ("cmd-home", "Home")] { assert_eq!(named(&key(typed), Some((name_.into(), false))), None, "{typed}") }
         assert!(is_key_of(&key("space"), "Ctrl + Space") && !is_key_of(&key("space"), "Ctrl + A") && !is_key_of(&key("space"), ""));
     }
     #[test]
