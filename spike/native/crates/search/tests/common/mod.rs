@@ -23,18 +23,39 @@ impl App {
         let mut first = lines.next().unwrap();
         let root: PathBuf = here.join("../../../../renderer/public");
         let data = Arc::new(GameData::load(&root, if poe2 { Data::Poe2 } else { Data::Poe1 }).unwrap());
-        let book = PriceBook::read(first["prices"].as_str().unwrap().into(), first["league"].as_str().unwrap(), poe2, first["at"].as_f64().unwrap()).unwrap();
+        let mut text = first["prices"].as_str().unwrap().to_string();
+        if poe2 { stand_ins(&mut text, first["league"].as_str().unwrap(), first["at"].as_f64().unwrap(), &root) }
+        let book = PriceBook::read(text.into(), first["league"].as_str().unwrap(), poe2, first["at"].as_f64().unwrap()).unwrap();
         let settings = Settings::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, first["settings"].take());
         App { poe2, searches: lines.collect(), now: first["now"].as_f64().unwrap(), start: first["start"].as_f64(), settings, prices: Prices::new(Arc::new(book)), search: Search::new(World::new(data, &root)) }
     }
     pub fn ask<T>(&self, run: impl FnOnce(&Ask) -> T) -> T {
-        let on = |k: &str| self.settings.widget_on(k);
+        // The stash reader was on when they were written down, and its page of the settings wasn't in yet.
+        let on = |k: &str| k == "woke-net-worth" || self.settings.widget_on(k);
         let tool = |k: &str| Some(self.settings.widget(k)).filter(|w| !w.is_null()).cloned();
         let cx = Cx { poe2: self.poe2, league: &self.prices.book.league, league_start: self.start, now: self.now, prices: &self.prices, rates: self.prices.book.rates(Default::default()), data: &self.search.world.data, root: &self.search.world.root, on: &on, unid: &|_| None, tool: &tool };
         run(&Ask { cx, settings: &self.settings, offers: &[], corrupted: Corrupted::Any, version: "0.0.00000", ui_size: 100 })
     }
     pub fn find(&self, q: &str) -> Vec<Section> { self.ask(|a| self.search.find(q, a)) }
     pub fn cards(&self, q: &str) -> Vec<Card> { self.ask(|a| woke_search::cards(&self.search, q, a)) }
+}
+
+/// A new league's estimates, which today's app has in a block of their own that wasn't written down.
+fn stand_ins(text: &mut String, league: &str, now: f64, root: &Path) {
+    use woke_net::prices::{book::Row, poe2::{Day1Table, Source, overviews}};
+    let live: Value = serde_json::from_str(text).unwrap();
+    let (mut answers, mut rows) = (vec![], std::collections::HashMap::new());
+    for b in live["overviews"].as_array().unwrap() {
+        let kind = b["type"].as_str().unwrap();
+        answers.push((Source { kind: kind.into(), exchange: false, path: String::new() }, None));
+        rows.insert(format!("{league}|{kind}"), serde_json::from_value::<Vec<Row>>(b["lines"].clone()).unwrap());
+    }
+    let table = Day1Table::read(&root.join("data"));
+    let all = overviews(league, &answers, &mut rows, &mut Default::default(), table.as_ref(), now).unwrap();
+    let est = regex::Regex::new(r#"\{"type":"[^"]+","est":1,.*"#).unwrap().find(&all).expect("estimates").as_str();
+    text.truncate(text.rfind("]}").unwrap());
+    text.push(',');
+    text.push_str(est);
 }
 
 /// 1 and 1.0 are the same to today's app.

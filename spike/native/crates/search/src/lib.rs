@@ -59,7 +59,7 @@ impl Search {
     pub fn find(&self, typed: &str, ask: &Ask) -> Vec<Section> {
         let cx = &ask.cx;
         let stock = self.stock(&cx.prices.list);
-        let examples = || grouped(answers::examples(&self.world, cx));
+        let examples = || grouped(answers::examples(&self.world, ask));
         if typed.trim() == HELP { return examples() }
         if letters_of(typed) < MIN_QUERY {
             let entry = ask.settings.widget("woke-search");
@@ -69,7 +69,7 @@ impl Search {
         }
         let q = Typed::new(typed);
         let (mut answer, mut cards, mut web) = (vec![], vec![], vec![]);
-        for s in grouped(answers::all(&self.world, typed, cx, ask.offers)) {
+        for s in grouped(answers::all(&self.world, typed, ask)) {
             match s.label.as_str() { "Answer" => answer.push(s), WEB => web.push(s), _ => cards.push(s) }
         }
         let (mut items, bases) = items::sections(&self.world, cx, &stock, ask.corrupted, typed);
@@ -109,4 +109,4 @@ fn exact_first(typed: &str, q: &Typed, sections: &mut [Section]) {
 }
 
 /// The answers of one kind, for a test.
-pub fn cards(search: &Search, typed: &str, ask: &Ask) -> Vec<Card> { answers::all(&search.world, typed, &ask.cx, ask.offers) }
+pub fn cards(search: &Search, typed: &str, ask: &Ask) -> Vec<Card> { answers::all(&search.world, typed, ask) }
