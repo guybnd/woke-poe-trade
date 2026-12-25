@@ -374,6 +374,9 @@ fn card(name: &str, asked: Option<&Asked>) -> Vec<Group> {
     out
 }
 
+/// PoE 1's maps are no items of their own in the data: known by their name.
+pub(crate) fn is_map(name: &str) -> bool { name.ends_with(" Map") }
+fn map_tier(name: &str) -> Option<u32> { DROPS.read().and_then(|d| d.map_tip(name, |_| None, |_| String::new()).tier) }
 /// The cards that drop in a map, priciest first, and what one is worth.
 fn map(name: &str, asked: Option<&Asked>) -> Vec<Group> {
     let price = |c: &str| asked.and_then(|a| cards::card_price(&a.book, a.chances.as_deref(), c));
@@ -470,8 +473,9 @@ fn beast(data: &GameData, name: &str) -> Vec<Group> {
 }
 
 /// What stands under its name in the bar: which kind of thing it is, where the name doesn't say.
-pub(crate) fn under(name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> String {
-    let Some(info) = info else { return DROPS.read().and_then(|d| d.map_tip(name, |_| None, |_| String::new()).tier).map_or_else(String::new, |t| format!("Map Tier {t}")) };
+pub(crate) fn under(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> String {
+    if !data.is_poe2() && is_map(name) && let Some(t) = map_tier(name) { return format!("Map Tier {t}") }
+    let Some(info) = info else { return String::new() };
     if info.namespace == Namespace::CapturedBeast { return "Captured beast".into() }
     if CORPSES.read().is_some_and(|c| c.contains_key(name)) { return "Raise Spectre corpse".into() }
     if !is_viscera(info) { return String::new() }
@@ -481,7 +485,7 @@ pub(crate) fn is_viscera(info: &BaseType) -> bool { info.craftable.as_ref().is_s
 /// Everything of it, group by group, and what is listed under those. `info`: none for a name the data doesn't have. `variant`: poe.ninja's word for which one.
 pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, variant: Option<&str>, asked: Option<&Asked>) -> (Vec<Group>, Option<List>) {
     // PoE 1's maps by the name of their area are no items of the game's data.
-    let Some(info) = info else { return (if data.is_poe2() { vec![] } else { map(name, asked).into_iter().filter(|g| !g.is_empty()).collect() }, None) };
+    let Some(info) = info else { return (if data.is_poe2() || !is_map(name) { vec![] } else { map(name, asked).into_iter().filter(|g| !g.is_empty()).collect() }, None) };
     let mut list = None;
     let poe2 = data.is_poe2();
     let mut out = match info.namespace {
@@ -494,7 +498,7 @@ pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, vari
             let mut out = if !poe2 { base(name) } else if gear { base2(name, &copies) } else { vec![] };
             if !poe2 {
                 out.extend(corpse(name));
-                if name.ends_with(" Map") { out.extend(map(name, asked)) }
+                if is_map(name) { out.extend(map(name, asked)) }
             }
             if gear && !name.ends_with(" Map") {
                 if let Some(t) = asked.and_then(|a| a.kit.as_ref()?.tiers.get()) && let Some(item) = make(data, info, true, None) { out.push(top_tiers(&t.top_levels(&item), poe2)) }
@@ -550,6 +554,18 @@ mod tests {
         assert_eq!(e[0], Slot { on: vec!["Amulet".into(), "Ring".into()], text: "(31-34)% increased Fire Damage".into(), side: Some(Side::Suffix), lit: false, ink: None });
         let c = read(Game::Poe1, "The Doctor");
         assert!(c.iter().any(|l| l.starts_with("Likeliest in ")), "{c:?}");
+        // A map's name is all the data has of it.
+        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let a = asked(serde_json::json!([{ "type": "DivinationCard", "lines": [{ "name": "Boundless Realms", "chaos": 7 }] }]), false);
+        assert!(data.items_by_ref(Namespace::Item, "Strand Map").is_none_or(|l| l.is_empty()));
+        assert_eq!(under(&data, "Strand Map", None, Some(&a)), format!("Map Tier {}", map_tier("Strand Map").unwrap()));
+        let map = said(of(&data, "Strand Map", None, None, Some(&a)).0);
+        assert!(map[0] == "Divination cards here" && map[1].starts_with("Boundless Realms  7") && map[1].contains("  1 in "), "{map:?}");
+        assert!(map.last().unwrap().starts_with("About ") && map.last().unwrap().ends_with(" per card from this map's list (by drop weight)"), "{map:?}");
+        assert!(said(of(&data, "Strand Map", None, None, None).0).len() == map.len() - 1);
+        assert!(of(&data, "Aspirants' Trial", None, None, Some(&a)).0.is_empty() && of(&data, "Nowhere Map", None, None, Some(&a)).0.is_empty());
+        let two = GameData::load(&public(), Game::Poe2).unwrap();
+        assert!(of(&two, "Strand Map", None, None, None).0.is_empty() && under(&two, "Strand Map", None, None).is_empty());
         let m = top_tiers(&[("MovementVelocity", 86.), ("FireResistance", 84.), ("ColdResistance", 80.), ("Else", 90.)], false);
         assert_eq!(m.iter().map(|l| l.iter().map(|p| p.0.as_str()).collect::<String>()).collect::<Vec<_>>(), ["Top tier needs", "Movement Speed: item level 86", "Resistances: item level 84"]);
     }
@@ -562,19 +578,6 @@ mod tests {
             let all = said(vec![pool(&crate::related::read_tips(&data).unwrap(), name)]);
             assert!(all.len() == count && all.first().is_none_or(|l| l.starts_with(first)), "{name}: {all:?}");
         }
-    }
-
-    /// The game's data has no "Strand Map", only its area.
-    #[test]
-    fn a_map_says_its_cards() {
-        crate::item_tip::set_data_root(public());
-        let data = GameData::load(&public(), Game::Poe1).unwrap();
-        let a = asked(serde_json::json!([{ "type": "DivinationCard", "lines": [{ "name": "The Messenger", "chaos": 100 }] }]), false);
-        assert!(data.items_by_ref(Namespace::Item, "Strand Map").is_none_or(|l| l.is_empty()));
-        assert!(under("Strand Map", None, None).starts_with("Map Tier "));
-        let said = said(of(&data, "Strand Map", None, None, Some(&a)).0);
-        assert!(said[0] == "Divination cards here" && said[1].starts_with("The Messenger  ") && said[1].contains("  1 in "), "{said:?}");
-        assert!(said.last().unwrap().ends_with("per card from this map's list (by drop weight)"), "{said:?}");
     }
 
     #[test]

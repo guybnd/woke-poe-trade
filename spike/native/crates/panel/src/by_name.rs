@@ -219,7 +219,7 @@ impl NameTip {
         }
         let kind = info.as_ref().map(|i| i.namespace);
         let price = if kind == Some(Namespace::Gem) { None } else { cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, kind.unwrap_or_default().as_str(), &name, variant.as_deref(), count, data.is_poe2())).map(Rc::new) };
-        if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard | Namespace::CapturedBeast)) || kind.is_none() && !data.is_poe2() && name.ends_with(" Map") {
+        if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard | Namespace::CapturedBeast)) || info.is_none() && !data.is_poe2() && name_facts::is_map(&name) {
             let asked = cx.try_global::<Ties>().and_then(name_facts::Asked::now);
             let (data, info, own) = (data.clone(), info.clone(), name.clone());
             let read = cx.background_spawn(async move { {
@@ -227,7 +227,7 @@ impl NameTip {
                 let essence = name.contains("Essence of ");
                 if essence && data.is_poe2() { read_sides() }
                 let slots = if essence && !data.is_poe2() { name_facts::essence(name) } else { vec![] };
-                (name_facts::under(name, info.as_ref(), asked.as_ref()), slots, name_facts::of(&data, name, info.as_ref(), variant.as_deref(), asked.as_ref()))
+                (name_facts::under(&data, name, info.as_ref(), asked.as_ref()), slots, name_facts::of(&data, name, info.as_ref(), variant.as_deref(), asked.as_ref()))
             } });
             cx.spawn(async move |this, cx| { let read = read.await; let _ = this.update(cx, |this, cx| { (this.under, this.slots, (this.facts, this.list)) = read; this.plain = None; cx.notify() }); }).detach();
         }

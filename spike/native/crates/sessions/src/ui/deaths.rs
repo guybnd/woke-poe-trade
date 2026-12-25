@@ -19,7 +19,7 @@ impl SessionsWindow {
     /// `char`: whose row it is, so that only another one's death is named.
     pub(super) fn fate(&self, deaths: &[Death], map: Option<&str>, char: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
         div().placed("fate").flex().flex_none().flex_col().pt(px(4.)).pb(px(8.)).bg(PANEL_2)
-            .children(deaths.iter().enumerate().map(|(i, d)| div().flex().flex_wrap().items_center().gap_x(px(10.)).gap_y(px(2.)).px(PAD).py(px(3.)).num(SM)
+            .children(deaths.iter().enumerate().map(|(i, d)| div().flex().flex_wrap().items_center().gap_x(px(10.)).gap_y(px(2.)).px(PAD).py(px(3.)).num(MD)
                 .child(icon('\u{f54c}', px(10.)).text_color(DOWN)).child(div().semibold().children(word(|| format!("{} death", ordinal(d.nth)))).child(format!("{} death", ordinal(d.nth))))
                 .child(div().text_color(DIM).child(words::time(d.at))).child(words::since_entering(d))
                 .children(d.voice.as_ref().map(|v| div().placed(("voice", i)).child(format!("{}, {} before", v.name, short_time(v.ms_before))).tooltip(tip("The last one to speak before you died"))))
@@ -32,11 +32,12 @@ impl SessionsWindow {
         let Some(mods) = s.desk.mods.as_ref().filter(|m| m.run.as_ref().is_none_or(|r| r.key == map)) else { return div() };
         let run = mods.run.as_ref();
         let (word, says) = words::sure(run);
+        let by_tier = run.is_some_and(|r| r.by_tier);
         let ink = match run.map(|r| (r.matched, r.by_tier)) { Some((Some(Match::Screen | Match::Exact), _)) => Some(UP), Some((Some(Match::Likely), false)) => Some(WARN), _ => None };
-        let tag = div().placed("sure").flex_none().px(px(6.)).rounded(px(2.)).num(XS).semibold().text_color(ink.unwrap_or(DIM)).when_some(ink, |d, ink| d.bg(Rgba { a: 0.14, ..ink })).when(run.is_none(), |d| d.bg(PANEL_3))
+        let tag = div().placed("sure").flex_none().body(XS).when(!by_tier, |d| d.px(px(6.)).rounded(px(2.)).semibold()).text_color(ink.unwrap_or(DIM)).when_some(ink, |d, ink| d.bg(Rgba { a: 0.14, ..ink })).when(run.is_none(), |d| d.bg(PANEL_3))
             .child(word).when(!says.is_empty(), |d| d.tooltip(tip(says)));
         let head = div().flex().items_center().gap(px(8.)).px(PAD).pt(px(8.)).pb(px(3.)).child(div().flex_1().label(MD).text_color(ACCENT).child("Mods")).child(tag);
-        let note = |d: Div| d.px(PAD).py(px(4.)).num(XS).line_height(relative(1.45)).text_color(DIM);
+        let note = |d: Div| d.px(PAD).py(px(4.)).body(SM).line_height(relative(1.45)).text_color(DIM);
         let Some(run) = run else { return div().child(head).child(note(div()).child(self.cues())) };
         div().flex().flex_col().child(head).children(mods.rated.iter().enumerate().map(|(i, r)| self.rated(i, r, mods.can_rate, mods.profile.as_deref(), cx)))
             .children(words::likely(run, s.poe2).map(|t| note(div()).child(t)))
