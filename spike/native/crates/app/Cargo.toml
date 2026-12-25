@@ -18,6 +18,7 @@ woke-price = { path = "../price" }
 woke-choices = { path = "../choices" }
 woke-desktop = { path = "../desktop" }
 woke-mechanics = { path = "../mechanics" }
+woke-regex-library = { path = "../regex-library" }
 woke-net = { path = "../net" }
 woke-boss-runs = { path = "../boss-runs" }
 woke-campaign = { path = "../campaign" }

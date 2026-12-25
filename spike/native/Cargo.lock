@@ -7352,6 +7352,7 @@ dependencies = [
  "woke-panel",
  "woke-pob",
  "woke-price",
+ "woke-regex-library",
  "woke-screen",
  "woke-searches",
  "woke-settings",
@@ -7779,6 +7780,28 @@ dependencies = [
  "serde_json",
  "woke-base",
  "woke-core",
+]
+
+[[package]]
+name = "woke-regex-library"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "serde_json",
+ "woke-base",
+ "woke-feature",
+ "woke-pages",
+ "woke-panel",
+ "woke-search-rows",
+ "woke-settings",
+ "woke-tree",
+ "woke-ui",
+ "woke-window",
 ]
 
 [[package]]

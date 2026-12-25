@@ -1,7 +1,7 @@
 //! The Immortal Syndicate in the window: a division's slots by worth, what to
 //! do about the ones you starred, and the whole board beside it.
 use super::MechanicsWindow;
-use super::bits::{PAD, group, row};
+use super::bits::{PAD, row};
 use crate::betrayal::{Advice, Slot, advice, divisions, goals, members, of_division, reward_first};
 use crate::feature::Do;
 use crate::prefs::Edit;
@@ -10,7 +10,7 @@ use woke_ui::look::{art, wide};
 use woke_ui::parts::bits::{icon_button, info};
 use woke_ui::parts::choose::choose;
 use woke_ui::parts::look::*;
-use woke_ui::parts::on;
+use woke_ui::parts::{group, on};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::search::search;
 use woke_ui::parts::tabs::{tab, tabs};
@@ -65,7 +65,7 @@ impl MechanicsWindow {
         let board = woke_ui::widgets::button("board").reach().child(icon('\u{f00a}', XS)).child(if self.board { "Hide board" } else { "Full board" }).on_click(cx.listener(|this, _, _, cx| { this.board = !this.board; cx.notify() }));
         let mut out: Vec<AnyElement> = vec![
             div().flex().flex_none().px(PAD).pt(px(8.)).pb(px(4.)).child(board).into_any_element(),
-            group(div().flex().gap(px(5.)).child("Goals").child(div().text_color(FAINT).child("(starred slots)")), set).into_any_element(),
+            group("Goals", set).child(div().relative().ml(px(-3.)).text_color(FAINT).child("(starred slots)")).into_any_element(),
         ];
         if goals.is_empty() {
             out.push(div().flex_none().px(PAD).pt(px(4.)).pb(px(8.)).body(XS).text_color(DIM).child("Star the slots you want (left) and this turns into a to-do list.").into_any_element());
