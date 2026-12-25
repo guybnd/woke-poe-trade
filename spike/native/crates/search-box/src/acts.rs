@@ -8,7 +8,7 @@ use std::sync::Arc;
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::list::Item;
 use woke_net::related::made::{make, unique_mods};
-use woke_net::related::{item_url, wiki_url};
+use woke_net::related::item_url;
 use woke_panel::ties::{MenuTies, Ties};
 use woke_search::found::{Act, Entry, What};
 use woke_search::items::plain_name;
@@ -181,19 +181,16 @@ impl SearchBox {
         let url = (!g.league.is_empty()).then(|| named_url(&g, name));
         self.page(url.as_deref(), cx)
     }
-    pub(crate) fn wiki(&mut self, cx: &mut Context<Self>) {
-        let (Some(g), Some(e)) = (self.given.clone(), self.model.entry().cloned()) else { return };
-        self.remember(&e, cx);
-        if let Some(c) = self.card_item() { return woke_ui::open_link(&c.wiki.clone(), cx) }
-        let Some(info) = self.picked_item().and_then(|i| i.info) else { return };
-        let rarity = match info.namespace { Namespace::Unique => "Unique", Namespace::Gem => "Gem", Namespace::DivinationCard => "Divination Card", _ => "Normal" };
-        match ties(cx) { Some(t) => t.wiki(&format!("Rarity: {rarity}\n{}", info.ref_name), cx), None => woke_ui::open_link(&wiki_url(g.poe2(), &info.ref_name), cx) }
-    }
-    pub(crate) fn database(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn wiki(&mut self, cx: &mut Context<Self>) { self.look_up("wiki", cx) }
+    pub(crate) fn database(&mut self, cx: &mut Context<Self>) { self.look_up("poedb", cx) }
+    /// Its page there: in Item info, or in the browser for a card that has addresses of its own.
+    fn look_up(&mut self, site: &'static str, cx: &mut Context<Self>) {
         let Some(e) = self.model.entry().cloned() else { return };
         self.remember(&e, cx);
-        let url = match self.card_item() { Some(c) => c.db.clone(), None => match e.item() { Some((_, name)) => format!("https://poedb.tw/us/{}", woke_net::js::encode_uri_component(&name.replace(' ', "_").replace('\'', ""))), None => return } };
-        woke_ui::open_link(&url, cx)
+        if let Some(c) = self.card_item() { return woke_ui::open_link(if site == "wiki" { &c.wiki } else { &c.db }, cx) }
+        let Some(info) = self.picked_item().and_then(|i| i.info) else { return };
+        let rarity = match info.namespace { Namespace::Unique => "Unique", Namespace::Gem => "Gem", Namespace::DivinationCard => "Divination Card", _ => "Normal" };
+        if let Some(t) = ties(cx) { t.lookup(site, &format!("Rarity: {rarity}\n{}", info.ref_name), cx) }
     }
     pub(crate) fn stash(&mut self, cx: &mut Context<Self>) { if let (Some(it), Some(t)) = (self.picked_item(), ties(cx)) { t.stash(&it.name) } }
     pub(crate) fn copy_name(&mut self, cx: &mut Context<Self>) {

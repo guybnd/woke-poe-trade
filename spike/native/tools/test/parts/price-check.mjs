@@ -7,6 +7,8 @@ import path from 'node:path'
 import { middle, part, start } from '../player.mjs'
 import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
+import { shutOwn } from './campaign.mjs'
+import { INFO, WIKI, pageOf } from './item-info.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
 import { leaveReads } from './net-worth.mjs'
 import { SEARCHES, mustWindow, says, shutWindow, windowOf, wordsIn } from './trades-read.mjs'
@@ -1128,11 +1130,11 @@ const tools = {
       if (!finds.check('a unique is named beside the check', at)) return
       await c.right(at[1])
       await p.tap(O, 'Wiki')
-      const sites = () => p.js(`[...document.querySelectorAll('webview')].map(e => e.getAttribute('src') ?? '')`)
-      const site = await p.wait(async () => (await sites())?.find(u => /poe2?wiki/.test(u)), 10000, 200)
-      finds.check('its wiki page opens in the overlay', site, JSON.stringify(await sites()))
+      const site = await p.wait(() => WIKI.test(pageOf(p) ?? '') && pageOf(p), 10000, 200)
+      finds.check('its wiki page opens in the overlay', site, String(pageOf(p)))
       finds.check("of that unique", site && decodeURIComponent(site).replace(/[_+]/g, ' ').includes(UNIQUES[ctx.game - 1][0]), site)
       await p.keep('wiki')
+      await shutOwn(p, INFO)
     }, { app: true }),
     of('ctrl-w', 90, "Ctrl + W shuts the price check and the filter's window, goes back to the game from a tool, and the game gets no key.", null, async (c, finds, ctx) => {
       const { p } = ctx

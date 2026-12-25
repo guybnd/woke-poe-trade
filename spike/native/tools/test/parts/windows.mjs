@@ -46,12 +46,16 @@ const open = o => async ctx => {
   } catch (e) { own.shut(); throw e }
 }
 
-/** The Undo of the note about a removed search, or null: other notes can be up, each with an Undo. */
+/**
+ * The Undo of the note about a removed search, or null: other notes can be up, each with an Undo. This is of a note the app draws:
+ * over the game, and with the overlay open while no tool of the page is. With one open the page draws it: `undoOnPage`.
+ */
 export function undoRemoved (p) {
   const z = p.ctx.screen.dpi / 96, mid = b => b[1] + b[3] / 2
   const note = p.places('overlay', 'words').find(w => /^Removed ["\d]/.test(w[0]))?.[1]
   return note && (p.places('overlay').filter(a => a[0] === 'button undo' && a[1][0] >= note[0] && a[1][0] < note[0] + 360 * z && Math.abs(mid(a[1]) - mid(note)) < 12 * z)[0]?.[1] ?? null)
 }
+export const undoOnPage = p => p.js(`(() => { const note = [...document.querySelectorAll('[role="status"]')].find(e => /^Removed ["\\d]/.test(e.innerText.trim())), b = [...(note?.querySelectorAll('button') ?? [])].find(b => b.textContent.trim() === 'Undo'), r = b?.getBoundingClientRect(), z = devicePixelRatio; return r?.width ? [r.x * z, r.y * z, r.width * z, r.height * z].map(Math.round) : null })()`)
 
 /** The regex site's window, with the page of this PC in it; where the site is, in real pixels. */
 async function withSite (p, s, hash = '') {

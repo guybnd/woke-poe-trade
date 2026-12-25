@@ -32,6 +32,8 @@ const icons = p => p.places('dock').flatMap(a => (a[0].startsWith('icon ') ? [a[
 const icon = (p, id) => p.place('dock', `icon ${id}`)
 /** The words of a card the page draws, from left to right. */
 const words = (p, box) => p.places('dock', 'words').filter(a => meet(a[1], box))
+/** The items on the Boss runs card, `[name, place]`, from the top. */
+const drops = (p, card) => all(p, /^here-/, card).map(a => [a[0].slice(5), a[1]]).filter(a => a[0][0] !== a[0][0].toLowerCase()).sort((a, b) => a[1][1] - b[1][1])
 const names = p => [...new Set(p.places('overlay').map(a => a[0]))].slice(0, 60).join(', ')
 
 async function press (p, name, box, how = 'click') {
@@ -341,24 +343,23 @@ const cards = [
     await needIcon(p, 'boss-runs', 15000)
     await p.overlay(true)
     const c = await mustCard(p, 'boss-runs')
-    const items = await p.js("[...document.querySelectorAll('[data-native-card=\"boss-runs\"] [data-item-tip]')].map(e => e.textContent.trim())") ?? []
-    const row = words(p, c).find(a => items.includes(a[0]))
-    if (!row) throw new NotReached(`no item's name on the Boss runs card. The page: ${items.slice(0, 5).join(', ')}. The card: ${words(p, c).map(a => a[0]).slice(0, 20).join(' | ')}`)
+    const row = drops(p, c)[0]
+    if (!row) throw new NotReached(`no item's name on the Boss runs card: ${names(p)}`)
     const [x, y] = [row[1][0] + 12, row[1][1] + row[1][3] / 2].map(Math.round)
     await p.act(`right ${x} ${y}`)
-    const box = await p.wait(() => p.place('dock', 'item menu'), 3000)
+    const box = await p.wait(() => at(p, 'item-menu'), 3000)
     if (finds.check(`a right click on ${row[0]} opens its menu`, box)) {
       await sleep(300)
       await p.keep('item-menu')
       await p.key('Escape')
-      finds.check('Escape shuts only the menu', await p.wait(() => !p.place('dock', 'item menu'), 2000) && !await p.front())
+      finds.check('Escape shuts only the menu', await p.wait(() => !at(p, 'item-menu'), 2000) && !await p.front())
       await mustCard(p, 'boss-runs')
       await p.act(`right ${x} ${y}`)
-      await p.wait(() => p.place('dock', 'item menu'), 3000)
+      await p.wait(() => at(p, 'item-menu'), 3000)
       await sleep(300)
-      const copy = words(p, p.place('dock', 'item menu') ?? [0, 0, 0, 0]).find(a => a[0] === 'Copy')
-      if (finds.check('it has Copy, for the name', copy, p.places('dock', 'words').map(a => a[0]).slice(-12).join(' | '))) {
-        await p.click(middle(copy[1]))
+      const copy = at(p, 'Copy', at(p, 'item-menu') ?? [0, 0, 0, 0])
+      if (finds.check('it has Copy, for the name', copy, names(p))) {
+        await p.click(middle(copy))
         // Asked of the clipboard itself. What else is on it is not for a log: its length does.
         let held = ''
         finds.check('the name is on the clipboard', await p.wait(async () => { held = await p.act('clip'); return held === row[0] }, 3000, 150), `${held.length} characters for the ${row[0].length} of ${row[0]}`)
@@ -369,7 +370,7 @@ const cards = [
     const m = await menu(p, 'boss-runs'), log = at(p, 'Log a kill', m, 'words')
     if (!finds.check("the icon's menu has Log a kill", log, all(p, /./, m, 'words').map(a => a[0]).join(' | '))) return
     await p.click(middle(log))
-    finds.check('it opens the form', await p.wait(async () => /Tick what this kill dropped/.test(await p.js("document.querySelector('[data-wm-type=\"woke-boss-runs\"]')?.textContent ?? ''")), 6000))
+    finds.check('it opens the form', await p.wait(() => at(p, 'save-kill', p.place('overlay', 'woke-boss-runs') ?? [0, 0, 0, 0]), 6000), names(p))
     await p.keep('log-a-kill')
   }),
   part('kept-tooltips/toolbar', 90, "An item's tooltip dragged off a card with Alt held stays, and a second one dropped on it stands beside it.", "The word's own card (Alt + click): it's tried, and in the pictures, only where the drop has a word that has one.", async (p, finds, game, ctx, s) => {
@@ -380,20 +381,20 @@ const cards = [
     const { w, h } = ctx.screen, to = [Math.round(w * 0.3), Math.round(h * 0.2)]
     const drag = async n => {
       const c = await mustCard(p, 'boss-runs')
-      const items = await p.js("[...document.querySelectorAll('[data-native-card=\"boss-runs\"] [data-item-tip]')].map(e => e.textContent.trim())") ?? []
-      const row = words(p, c).filter(a => items.includes(a[0]))[n]
-      if (!row) throw new NotReached(`the Boss runs card has no item number ${n + 1}: ${items.slice(0, 6).join(', ')}`)
+      const row = drops(p, c)[n]
+      if (!row) throw new NotReached(`the Boss runs card has no item number ${n + 1}: ${names(p)}`)
       await p.act(`move ${Math.round(row[1][0] + 12)} ${Math.round(row[1][1] + row[1][3] / 2)}`)
-      const there = await p.wait(() => at(p, /^row tooltip/), 4000)
+      const there = await p.wait(() => at(p, 'item-tip'), 4000)
       if (!there) throw new NotReached(`no tooltip on ${row[0]}`)
       await p.act('down Alt')
-      const held = await p.wait(() => at(p, 'row tooltip held'), 2000)
+      await p.act(`move ${Math.round(row[1][0] + 13)} ${Math.round(row[1][1] + row[1][3] / 2)}`)
+      const held = await p.wait(() => at(p, 'tip-handle'), 2000)
       finds.check(`Alt keeps the tooltip of ${row[0]}`, held)
       if (!held) { await p.act('up Alt'); return }
       await sleep(400)
       await p.keep(`tooltip-held-${n + 1}`)
-      const b = at(p, 'row tooltip held') ?? held
-      await p.act(`drag ${Math.round(b[0] + b[2] / 2)} ${Math.round(b[1] + 18)} ${to[0] + n * 20} ${to[1] + n * 10}`)
+      const b = at(p, 'tip-handle') ?? held
+      await p.act(`drag ${Math.round(b[0] + b[2] / 2)} ${Math.round(b[1] + b[3] / 2)} ${to[0] + n * 20} ${to[1] + n * 10}`)
       await sleep(400)
       await p.act('up Alt')
       await p.act('move 5 5')

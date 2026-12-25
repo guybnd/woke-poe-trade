@@ -45,6 +45,12 @@ export function tellHeard (heard: string): void {
 export function heardBefore (): string | undefined {
   return (globalThis as { wokeHeard?: string }).wokeHeard
 }
+/** An item's page on another site, where Item info's window is the app's. `right`: on that half of the screen. */
+export function lookupNatively (site: string, item: { name: string, refName: string, text: string, craft: boolean }, right?: boolean): boolean {
+  const ours = windowIsNative('item-check')
+  if (ours) (window as { wokeTell?: (what: object) => void }).wokeTell?.({ lookup: site, item, right })
+  return ours
+}
 /** The page opens a window that is all the app's. */
 export function openNatively (id: number, wmType: string): void {
   (window as { wokeTell?: (what: object) => void }).wokeTell?.({ open: wmType, id })

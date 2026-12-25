@@ -23,6 +23,8 @@ const KEPT: Duration = Duration::from_secs(300);
 const WAITS: Duration = Duration::from_secs(5);
 /// How soon poe.ninja is asked again after it failed.
 const RETRY: Duration = Duration::from_secs(60);
+/// The overlay is up by then, or it was refused.
+const COMES: Duration = Duration::from_secs(2);
 /// As ui/ui-size.ts.
 const UI_SIZES: (f32, f32, f32) = (70., 160., 5.);
 const SIZE_NOTE: Duration = Duration::from_millis(1800);
@@ -31,7 +33,20 @@ pub(super) const ALONE: i64 = -1;
 
 /// The Currency Exchange's numbers, for one league.
 #[derive(Default)]
-struct Rates { league: String, now: Reading<Exchange>, asked: Option<Instant>, task: Option<Task<()>> }
+struct Rates { league: String, now: Reading<Exchange>, /** When the last read ended. */ read: Option<Instant>, task: Option<Task<()>> }
+impl Rates {
+    fn fresh(&self) -> bool { self.read.is_some_and(|t| t.elapsed() < if let Reading::Read(_) = self.now { Duration::from_millis(KEEP as u64) } else { RETRY }) }
+}
+/// Its entry as today's page makes it (search/widget.ts), its key only if nothing else has it.
+fn place_search(s: &mut Settings) {
+    const KEY: &str = "Ctrl + Space";
+    fn has(v: &Value) -> bool { match v { Value::String(s) => s == KEY, Value::Array(a) => a.iter().any(has), Value::Object(o) => o.values().any(has), _ => false } }
+    let taken = has(&s.value);
+    s.place(KIND);
+    let Some(w) = s.widget_mut(KIND) else { return };
+    (w["wmZorder"], w["wmFlags"], w["anchor"]) = ("exclusive".into(), json!(["hide-on-blur", "menu::skip"]), json!({ "pos": "tc", "x": 50, "y": 16 }));
+    w["hotkey"] = if taken { Value::Null } else { KEY.into() };
+}
 pub(super) struct Searching {
     view: Entity<SearchBox>,
     /// It is open: seen as soon as the overlay is.
@@ -49,12 +64,14 @@ pub(super) struct Searching {
     /// What the Undo of its last note does.
     undo: Option<On<()>>,
     rest: Option<Task<()>>,
+    /// The overlay is on its way up for it.
+    comes: Option<Task<()>>,
     _heard: Subscription,
 }
 pub(super) fn new(window: &mut Window, cx: &mut Context<Overlay>) -> Searching {
     let view = cx.new(|cx| SearchBox::new(window, cx));
     let _heard = cx.subscribe_in(&view, window, |this: &mut Overlay, _, e: &Asks, w, cx| this.search_asks(e, w, cx));
-    Searching { view, up: false, search: None, shelf: None, offers: vec![], exchange: Rates::default(), loot: Arc::default(), loot_seen: None, client: None, waits: None, undo: None, rest: None, _heard }
+    Searching { view, up: false, search: None, shelf: None, offers: vec![], exchange: Rates::default(), loot: Arc::default(), loot_seen: None, client: None, waits: None, undo: None, rest: None, comes: None, _heard }
 }
 
 impl Overlay {
@@ -80,11 +97,16 @@ impl Overlay {
     }
     pub(super) fn open_search(&mut self, text: &str, by: By, window: &mut Window, cx: &mut Context<Self>) {
         let start = Instant::now();
-        self.search_loot(cx);
-        let Some(given) = self.search_given() else {
+        if !self.settings.borrow().widget_on(KIND) { return self.say("search: not opened, it's switched off".into()) }
+        // The filter isn't touched before that either: it would be made without the game's items.
+        if self.books.is_none() {
             self.search.waits = Some((text.into(), by, start));
             return self.say("search: it opens once the game's data is read".into())
-        };
+        }
+        self.search_loot(cx);
+        let Some(given) = self.search_given() else { return };
+        // It takes the keyboard, so it has to be seen.
+        if self.hidden { self.hide_all(false, cx) }
         self.search.waits = None;
         // One thing at a time over the game: what has the overlay to itself goes, and a check that isn't pinned.
         if !self.pinned { self.close(cx) }
@@ -96,12 +118,25 @@ impl Overlay {
         self.search.view.update(cx, |b, cx| { b.give(given, cx); b.open(text, by, window, cx) });
         if let Some((m, _)) = &self.market { m.prices.look() }
         self.keys_here(cx);
-        if !self.active { platform::send(Cmd::OpenOverlay) }
+        if !self.active {
+            platform::send(Cmd::OpenOverlay);
+            // Refused, with another program in front: it doesn't wait for the next time the overlay opens.
+            self.search.comes = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(COMES).await;
+                let _ = this.update(cx, |this, cx| if !this.active { this.shut_search(cx) });
+            }));
+        }
         if self.log {
             let this = cx.weak_entity();
             window.on_next_frame(move |_, cx| { let _ = this.update(cx, |this, _| this.say(format!("search: first drawn after {:.1} ms", ms(start.elapsed())))); });
         }
         cx.notify();
+    }
+    /// Letters typed while the page had the keyboard, one at a time.
+    pub(super) fn search_letters(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.search_seen() { return self.search.view.update(cx, |b, cx| b.more(text, cx)) }
+        let before = self.search.waits.take().filter(|w| w.1 == By::Letters && w.2.elapsed() < WAITS).map_or(String::new(), |w| w.0);
+        self.open_search(&(before + text), By::Letters, window, cx)
     }
     /// The same, from where there is no window at hand.
     pub(super) fn search_later(&mut self, text: String, by: By, cx: &mut Context<Self>) {
@@ -135,6 +170,9 @@ impl Overlay {
         self.search.view.update(cx, |b, cx| b.take_away(cx));
         (self.search.search, self.search.shelf, self.search.rest) = (None, None, None);
         self.search.offers.clear();
+        self.search_forget_loot();
+    }
+    pub(super) fn search_forget_loot(&mut self) {
         self.search.loot_seen = None;
         self.search.loot.forget();
     }
@@ -154,7 +192,7 @@ impl Overlay {
         let book = self.market.as_ref().map_or_else(|| Arc::new(PriceBook::empty(&self.played.league, poe2)), |(m, _)| m.prices.book());
         let client = match &self.market { Some((m, _)) => m.client.clone(), None => match &self.search.client { Some(c) => c.clone(), None => client(poe2).inspect_err(|e| self.say(format!("search: {e}"))).ok()? } };
         // Its own entry, for one that never had it.
-        if self.settings.borrow().widget(KIND).is_null() { self.settings.borrow_mut().place(KIND); }
+        if self.settings.borrow().widget(KIND).is_null() { place_search(&mut self.settings.borrow_mut()) }
         let s = &mut self.search;
         if self.market.is_none() { s.client = Some(client.clone()) }
         if s.search.as_ref().is_none_or(|had| !Arc::ptr_eq(&had.world.data, &books.kit.data)) { s.search = Some(Arc::new(Search::new(World::new(books.kit.data.clone(), &books.root)))) }
@@ -164,8 +202,7 @@ impl Overlay {
             s.offers.push(s.loot.clone());
         }
         // Old numbers, or a failure of a while ago: the search asks again.
-        let good = match s.exchange.now { Reading::Read(_) => Duration::from_millis(KEEP as u64), _ => RETRY };
-        let exchange = if *s.exchange.league == *self.played.league && s.exchange.asked.is_some_and(|t| t.elapsed() < good) { s.exchange.now.clone() } else { Reading::Waiting };
+        let exchange = if self.market.is_none() || self.played.league.is_empty() { Reading::Failed } else if *s.exchange.league == *self.played.league && s.exchange.fresh() { s.exchange.now.clone() } else { Reading::Waiting };
         let settings = { let s = self.settings.borrow(); let mut c = Settings::new(s.game, s.value.clone()); c.reader = s.reader; c };
         let (league, start) = (self.played.league.to_string(), self.played.league_start.map(|t| t as f64));
         let unid: Arc<dyn Fn(&str) -> Unid + Send + Sync> = match &self.market {
@@ -192,8 +229,7 @@ impl Overlay {
     /// PoE 2: your loot filter has its say, once it's read. Never set up, it has none.
     fn search_loot(&mut self, cx: &mut Context<Self>) {
         if self.game != Game::Poe2 || self.loot_off() || self.filter.is_none() && !self.disk().dir.join("settings.json").exists() {
-            self.search.loot_seen = None;
-            return self.search.loot.forget()
+            return self.search_forget_loot()
         }
         let filter = self.filter(cx);
         if self.search.loot_seen.as_ref().is_none_or(|s| s.0 != filter) {
@@ -212,7 +248,8 @@ impl Overlay {
     /// Something it searches is another now.
     pub(super) fn search_anew(&mut self, cx: &mut Context<Self>) {
         if let Some((text, by, at)) = self.search.waits.take_if(|_| self.books.is_some()) && at.elapsed() < WAITS { self.search_later(text, by, cx) }
-        if !self.search.up { return }
+        if !self.search.up || self.books.is_none() { return }
+        self.search_loot(cx);
         if let Some(g) = self.search_given() { self.search.view.update(cx, |b, cx| b.give(g, cx)) }
     }
     /// The Currency Exchange's numbers. What failed isn't kept.
@@ -220,9 +257,7 @@ impl Overlay {
         let Some((m, _)) = &self.market else { return };
         let (league, e) = (self.played.league.to_string(), &mut self.search.exchange);
         if e.league != league { *e = Rates { league: league.clone(), ..Rates::default() } }
-        let again = match e.now { Reading::Read(_) => Duration::from_millis(KEEP as u64), _ => RETRY };
-        if league.is_empty() || e.asked.is_some_and(|t| t.elapsed() < again) { return }
-        e.asked = Some(Instant::now());
+        if league.is_empty() || e.task.is_some() || e.fresh() { return }
         let client = m.client.clone();
         let read = cx.background_spawn({ let league = league.clone(); async move {
             Exchange::read(&league, |path| {
@@ -234,6 +269,7 @@ impl Overlay {
             let read = read.await;
             let _ = this.update(cx, |this, cx| {
                 if this.search.exchange.league != league { return }
+                (this.search.exchange.task, this.search.exchange.read) = (None, Some(Instant::now()));
                 this.search.exchange.now = match read { Ok(x) => Reading::Read(Arc::new(x)), Err(e) => { this.say(format!("exchange: {e}")); Reading::Failed } };
                 this.search_anew(cx);
             });
@@ -259,6 +295,7 @@ impl Overlay {
                 let kind = self.settings.borrow_mut().widget_by_id(*id).and_then(|w| w["wmType"].as_str().map(String::from));
                 if let Some(kind) = kind { self.open_tool(Some(*id), &kind, &Value::Null, window, cx) }
             }
+            Asks::Kind(kind) if opens(kind) == Opens::Page && self.settings.borrow().widget(kind).is_null() => self.note("Place that window from the dock first.", cx),
             Asks::Kind(kind) => self.open_tool(None, kind, &Value::Null, window, cx),
             Asks::Open { tool, id } => {
                 self.open_tool(None, tool, &json!({ "saved": id }), window, cx);
@@ -271,7 +308,11 @@ impl Overlay {
             Asks::Report => self.ask_rail("report", "", cx),
             Asks::Discord => woke_ui::open_link("https://discord.gg/XrUcvXrt4e", cx),
             Asks::CheckText(text) => { let at = self.beside_dock(window, cx); self.check_asked(text.clone(), Value::Null, at, window, cx) }
-            Asks::Craft { info, at } => self.ask_rail("craft", &json!({ "ns": info.namespace.as_str(), "name": info.ref_name.to_string(), "x": f32::from(at.x) * self.scale, "y": f32::from(at.y) * self.scale }).to_string(), cx),
+            Asks::Craft { info, at } => {
+                // While it's up the page isn't seen.
+                self.shut_search(cx);
+                self.ask_rail("craft", &json!({ "ns": info.namespace.as_str(), "name": info.ref_name.to_string(), "x": f32::from(at.x) * self.scale, "y": f32::from(at.y) * self.scale }).to_string(), cx)
+            }
             Asks::Market(name) => { self.open_tool(None, MARKET, &Value::Null, window, cx); if opens(MARKET) == Opens::Page { self.ask_rail("market", name, cx) } }
             Asks::Exchange => self.read_exchange(cx),
             Asks::Unid(name) => if let (Some((m, sources)), Some(b)) = (&self.market, &self.books) {
@@ -297,6 +338,8 @@ impl Overlay {
         let (least, most, step) = UI_SIZES;
         let size = (look::now().ui_size + by as f32 * step).clamp(least, most);
         self.keep_look(look::UI_SIZE, &size.to_string(), "ui-size", cx);
+        // A page that isn't there has to hear it too: its own size wins when it starts.
+        self.ask_rail("ui-size", &size.to_string(), cx);
         self.note_at(format!("UI size {size}%"), SIZE_NOTE, Place::Foot, None, cx);
         self.search_anew(cx);
     }

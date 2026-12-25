@@ -43,7 +43,8 @@ pub fn takes(b: &Built, asked: &Value, area: f64, prices: bool) -> Value {
 // ---- its rows in the native search ----
 
 /// The filter as the search reads it, on a thread of its own.
-struct Now { job: Job, area: f64, prices: bool, /** What was asked before, by the item's place. */ said: HashMap<usize, (bool, String)> }
+#[derive(Clone)]
+struct Now { job: Job, area: f64, prices: bool, /** What was asked before, by the item's place. */ said: Arc<Mutex<HashMap<usize, (bool, String)>>> }
 /// PoE 2: type an item and see whether the filter shows it, and which rule says
 /// so. It has nothing to say until the filter is built (`tell`).
 #[derive(Default)]
@@ -54,7 +55,7 @@ impl InSearch {
     pub fn tell(&self, job: Job, area: f64, prices: bool) -> bool {
         let mut now = self.now.lock().unwrap_or_else(PoisonError::into_inner);
         if now.as_ref().is_some_and(|n| Arc::ptr_eq(&n.job.built, &job.built) && n.area == area && n.prices == prices) { return false }
-        *now = Some(Now { job, area, prices, said: HashMap::new() });
+        *now = Some(Now { job, area, prices, said: Arc::default() });
         true
     }
     /// Its tool is off, or the game another: it lets the filter go.
@@ -68,12 +69,19 @@ impl Offers for InSearch {
     fn order(&self, _: bool) -> i32 { 90 }
     fn look_up(&self, typed: &str, cx: &Cx) -> Vec<Card> {
         if !cx.poe2 { return vec![] }
-        let mut now = self.now.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(Now { job, area, prices, said }) = &mut *now else { return vec![] };
-        let items = self.items.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_with(|| Arc::new(items(job.ctx().tables))).clone();
+        // Neither lock is held while it works: the window's own thread takes them too.
+        let Some(Now { job, area, prices, said }) = self.now.lock().unwrap_or_else(PoisonError::into_inner).clone() else { return vec![] };
+        let had = self.items.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let items = had.unwrap_or_else(|| {
+            let all = Arc::new(items(job.ctx().tables));
+            // Let go of meanwhile, it stays so.
+            if self.now.lock().unwrap_or_else(PoisonError::into_inner).is_some() { *self.items.lock().unwrap_or_else(PoisonError::into_inner) = Some(all.clone()) }
+            all
+        });
+        let mut said = said.lock().unwrap_or_else(PoisonError::into_inner);
         named(&items, typed).into_iter().map(|i| {
             let f = &items[i].0;
-            let (shown, place) = said.entry(i).or_insert_with(|| taken(&job.built, &Facts { area_level: Some(*area), ..f.clone() }, *prices)).clone();
+            let (shown, place) = said.entry(i).or_insert_with(|| taken(&job.built, &Facts { area_level: Some(area), ..f.clone() }, prices)).clone();
             card(f, shown, place)
         }).collect()
     }

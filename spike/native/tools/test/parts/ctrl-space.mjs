@@ -19,7 +19,10 @@ export const searchSays = p => inIt(p, 'words').map(a => a[0]).join(' | ')
 /** What is typed in it; null while it's shut. */
 export const searchTyped = p => { const at = p.place(O, 'words'); return at && searchUp(p) ? inIt(p, 'words').find(a => within(at, a[1]))?.[0] ?? '' : null }
 /** Its rows, top to bottom: `{ id, at, name, sub }`. */
-export const searchRows = p => inIt(p, 'areas').filter(a => a[0].startsWith('row ') && !/^row \d+ \d+$/.test(a[0])).map(([id, at]) => { const says = inIt(p, 'words').filter(w => within(at, w[1])).map(w => w[0]); return { id: id.slice(4), at, name: says[0] ?? '', sub: says[1] ?? '' } })
+export const searchRows = p => inIt(p, 'areas').filter(a => a[0].startsWith('row ') && !/^row \d+ \d+$/.test(a[0])).map(([id, at]) => {
+  const says = inIt(p, 'words').filter(w => within(at, w[1])), half = middle(at)[1]
+  return { id: id.slice(4), at, name: says[0]?.[0] ?? '', sub: says.slice(1).filter(w => middle(w[1])[1] > half).map(w => w[0]).join(' ') }
+})
 export const searchRow = (p, name) => searchRows(p).find(r => (name instanceof RegExp ? name.test(r.name) : r.name === name)) ?? null
 /** From the game, by its key. */
 export async function openSearch (p, what = '') {
@@ -124,19 +127,12 @@ const all = [
     finds.check('and the keyboard is still in the box', await p.wait(() => searchTyped(p) === 'orbs', 3000), searchTyped(p))
     await p.key('Escape')
   }, { covers: [] }),
-  part('ctrl-space-search/answers', 90, 'A sum, a currency amount and a setting are answered; a setting opens Settings on it.', 'That every answer is right: the devbox compares those with today\'s.', async (p, finds) => {
+  part('ctrl-space-search/answers', 90, 'A sum and a currency amount are answered.', 'That every answer is right: the devbox compares those with today\'s.', async (p, finds) => {
     await openSearch(p, '12 * 12')
     finds.check('a sum has its answer', await p.wait(() => searchSays(p).includes('144'), 4000), searchSays(p).slice(0, 300))
     await searchFor(p, '2 div in chaos')
     finds.check('2 div in chaos has a number', await p.wait(() => searchRows(p).some(r => /=\s*[\d.,]+/.test(r.name + r.sub)), 5000), searchSays(p).slice(0, 300))
     await p.keep('sum')
-    await searchFor(p, 'ui size')
-    const r = await p.wait(() => searchRows(p).find(r => /^Setting/.test(r.sub)), 5000)
-    if (!finds.check('a setting is found', r, searchSays(p).slice(0, 300))) return
-    await p.click(middle(r.at))
-    await p.key('Enter')
-    finds.check('Enter opens Settings in its place', await searchGone(p) && await p.wait(async () => await p.shows('settings') || p.places(O).some(a => /^settings/.test(a[0])), 8000), `${(await p.tools())?.join(', ')}; ${p.places(O).map(a => a[0]).slice(0, 30).join(', ')}`)
-    await p.keep('setting')
   }, { covers: [] }),
   part('ctrl-space-search/over', 120, 'Opened while a price check is up, that goes; a pinned one is there again after. With the overlay open its first letters go in the box, all of them.', '', async (p, finds, ctx) => {
     const item = ctx.game === 1 ? 'items/rare-ring.txt' : 'poe2/RareRingResLife.txt'
@@ -145,7 +141,7 @@ const all = [
     await p.key('Ctrl+P')
     await sleep(300)
     await openSearch(p)
-    finds.check('only the search is seen over a pinned check', !checking(p), p.places(O).map(a => a[0]).slice(0, 30).join(', '))
+    finds.check('only the search is seen over a pinned check', await p.wait(() => !checking(p), 1500), p.places(O).map(a => a[0]).slice(0, 30).join(', '))
     await p.keep('over-pinned')
     await p.key('Escape')
     finds.check('it shuts', await searchGone(p))
@@ -197,8 +193,20 @@ const all = [
   }, { covers: [] })
 ]
 
-export default [{
-  name: 'ctrl-space', page: true, start: 60000,
-  open: start(ctx => ({ run: 'dock', title: `Woke search ${ctx.game}`, saved: true, change: c => { withFilter(c); c.widgets.find(w => w.wmType === 'price-check').wokePinKey = 'Ctrl + P' } })),
-  parts: all
-}]
+const onPage = [
+  part('ctrl-space-search/setting', 90, 'A setting is found by its name, and Enter opens Settings on it.', '', async (p, finds) => {
+    await openSearch(p, 'ui size')
+    const r = await p.wait(() => searchRows(p).find(r => /^Setting/.test(r.sub)), 5000)
+    if (!finds.check('a setting is found', r, searchSays(p).slice(0, 300))) return
+    await p.click(middle(r.at))
+    await p.key('Enter')
+    finds.check('Enter opens Settings in its place', await searchGone(p) && await p.wait(async () => await p.shows('settings') || p.places(O).some(a => /^settings/.test(a[0])), 8000), `${(await p.tools())?.join(', ')}; ${p.places(O).map(a => a[0]).slice(0, 30).join(', ')}`)
+    await p.keep('setting')
+  }, { covers: [] })
+]
+
+const area = (name, parts, page) => ({
+  name, page: true, start: 60000, parts,
+  open: start(ctx => ({ run: 'dock', title: `Woke search ${ctx.game}`, saved: true, page, change: c => { withFilter(c); c.widgets.find(w => w.wmType === 'price-check').wokePinKey = 'Ctrl + P' } }))
+})
+export default [area('ctrl-space', all, false), area('ctrl-space-page', onPage, true)]

@@ -1,6 +1,7 @@
 import type { ServerEvents } from '../server'
 import type { Logger } from '../RemoteLogger'
 import type { ConfigNotice } from '../../../ipc/types'
+import { mergeSettingsText } from '../../../ipc/merge-settings'
 import { app } from 'electron'
 import fs from 'fs/promises'
 import path from 'path'
@@ -26,17 +27,26 @@ export class ConfigStore {
   private cfgPath = path.join(app.getPath('userData'), 'apt-data', 'config.json')
   private lastBackupAt = 0
   private firstLoad: Promise<string | null> | null = null
+  // The settings as they are, with saves that aren't on disk yet.
+  private now: string | null = null
+  // By a page of this run. From then on a file that can't be written, or read
+  // again, never brings older settings back.
+  private saved = false
   notice: ConfigNotice | null = null
 
   constructor (server: ServerEvents, private logger?: Pick<Logger, 'write'>) {
     server.onEventAnyClient('CLIENT->MAIN::save-config', (cfg) => {
-      this.save(cfg.contents, cfg.isTemporary)
+      // woke: another page saved since this one last heard: both their changes stay.
+      const crossed = cfg.had != null && this.now != null && cfg.had !== this.now && !cfg.isTemporary
+      const contents = crossed ? mergeSettingsText(cfg.from ?? cfg.had!, cfg.contents, this.now!) : cfg.contents
+      this.save(contents, cfg.isTemporary)
       // woke: a quiet save only reaches the disk. The echo would swap the page's
-      // config and close Settings, which is what it's saving from.
-      if (cfg.quiet) return
+      // config and close Settings, which is what it's saving from. Unless there
+      // is something in it that the page doesn't have.
+      if (cfg.quiet && !crossed) return
       server.sendEventTo('broadcast', {
         name: 'MAIN->CLIENT::config-changed',
-        payload: { contents: cfg.contents }
+        payload: { contents }
       })
     })
   }
@@ -46,6 +56,8 @@ export class ConfigStore {
     if (this.isTmpFile) this.cfgPath = this.cfgPath.slice(0, -'.tmp'.length)
     this.isTmpFile = false
     this.firstLoad = null
+    this.now = null
+    this.saved = false
     this.lastBackupAt = 0
     this.notice = null
   }
@@ -56,20 +68,17 @@ export class ConfigStore {
   // is moved aside and the backup takes over. One we can't read right now
   // (antivirus, a sync tool) is left alone, and this run's saves go elsewhere.
   async load (): Promise<string | null> {
-    if (!this.firstLoad) {
-      this.firstLoad = this.loadFirst()
-      return await this.firstLoad
-    }
-    // A later page load in this run (a reload after a crash) must see what the
-    // file holds now, and shouldn't move anything aside again.
-    const first = await this.firstLoad
-    // A write in progress may be holding the newest contents.
-    await this.writing
-    try {
-      return await fs.readFile(this.cfgPath, 'utf8')
-    } catch {
-      return first
-    }
+    if (this.saved) return this.now
+    const text = await this.read()
+    // A page may have saved meanwhile.
+    if (!this.saved) this.now = text
+    return this.now
+  }
+
+  // Read once: the page's load after the server's must not move anything aside
+  // again, nor find an earlier run's temporary copy where the first found none.
+  private async read (): Promise<string | null> {
+    return await (this.firstLoad ??= this.loadFirst())
   }
 
   // Null when the file doesn't exist. Throws if it's there but stays unreadable.
@@ -168,6 +177,8 @@ export class ConfigStore {
   }
 
   private save (contents: string, tmp: boolean) {
+    this.now = contents
+    this.saved = true
     // woke: scripts/woke-dev.ps1 opts in, so its dev copy keeps the player's
     // settings. A plain `npm run dev` still can't touch them.
     if (process.env.VITE_DEV_SERVER_URL && !process.env.WOKE_DEV_SAVE_CONFIG) return

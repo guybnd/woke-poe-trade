@@ -22,10 +22,13 @@ use woke_search::kept::{Regexes, Strategies};
 use woke_search_rows::{Offers, saved::{Keeps, SavedItems}};
 use woke_settings::Game;
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
+use woke_item_info::{feature::ItemInfo, ui::ItemInfoWindow};
+use woke_map_mods::{feature::MapMods, ui::{MapCheckWindow, MapModsWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
 fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
+    let kept = host.clone();
     // Outlives the feature: one made anew after a fault doesn't announce the same offers.
     let host = host.clone();
     let around = Around::after(woke_base::time::now_ms(), move || host.get().and_then(Weak::upgrade).is_some_and(|h| h.setup.page_storage().get(woke_trades::feature::FOLD).is_some_and(|v| v == "1")));
@@ -33,8 +36,13 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
     to.add(Searches::new);
     to.add(Levelling::default);
     to.add(Labs::default);
+    to.add(move || {
+        let host = kept.clone();
+        MapMods::after(Box::new(move |name| host.get()?.upgrade()?.setup.page_storage().get(name)?.as_str().map(Into::into)))
+    });
     to.add(|| BossRuns::new(Arc::new(Asks { root })));
     to.add(Mechanics::default);
+    to.add(ItemInfo::default);
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -44,6 +52,12 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Labs>() { to.add(move |at, w, cx| LabWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<MapMods>() {
+        let card = h.clone();
+        to.add(move |at, w, cx| MapModsWindow::new(at, h.clone(), w, cx));
+        to.add(move |at, w, cx| MapCheckWindow::new(at, card.clone(), w, cx));
+    }
+    if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
 }
 /// Tools with no window among the others, all of whose work is done here: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 2] = [GUIDE, woke_settings::opens::SEARCH];

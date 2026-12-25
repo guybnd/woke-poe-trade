@@ -2,7 +2,7 @@ import { createApp, watch } from 'vue'
 import App from './web/App.vue'
 import * as I18n from './web/i18n'
 import * as Data from './assets/data'
-import { initConfig, AppConfig, onConfigTaken } from './web/Config'
+import { initConfig, AppConfig, configStarted, onConfigTaken } from './web/Config'
 import { Host } from './web/background/IPC'
 import { perfMark, perfTimeAsync } from './web/woke/shared/perf'
 import { captureRendererErrors, captureVueError } from './web/woke/app/report'
@@ -63,5 +63,6 @@ const isSetupWindow = window.location.hash === '#setup'
   const app = createApp(App)
   app.config.errorHandler = captureVueError
   app.mount('#app')
+  configStarted()
   perfMark('App mounted')
 })()

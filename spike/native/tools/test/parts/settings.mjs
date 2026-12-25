@@ -7,9 +7,12 @@ import { NotReached } from '../runner.mjs'
 import { middle, part } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
+import { shutOwn, must } from './campaign.mjs'
+import { MAP, MOD, find, rate, ratingOf, rowOf } from './map-mods.mjs'
 import desktop from './desktop.mjs'
 import filterFolder from './filter-folder.mjs'
 import takeOver from './import.mjs'
+import { wants } from './windows.mjs'
 import { IN, ITEMS, TOP, area, check, config, files, hold, isOn, listed, looks, mustCheck, names, of, page, pct, press, row, rows, said, saved, search, seen, show, shut, slide, text, tickAlways, turn, widget, windowUp, without } from './settings-page.mjs'
 
 // ---- the parts ----
@@ -416,24 +419,18 @@ const off = part('tool-hotkeys/switched-off', 170, "Switched off on All modules,
   await shut(p)
 })
 
-const MAP = 'woke-map-mods', RED = (r, g, b) => r > 170 && g < 135 && b < 125 && r - g > 70
+const RED = (r, g, b) => r > 170 && g < 135 && b < 125 && r - g > 70
 const oneSet = part('map-and-item-strips/one-set', 150, "A mod rated Bad in Map mods is Bad on the price check's strip, a click there that changes it changes the window, and both keep it over a restart.", '', async (p, finds, ctx, s) => {
-  const find = ctx.game === 1 ? 'temporal chains' : 'penetrates', mod = ctx.game === 1 ? 'Temporal Chains' : 'Penetrat'
-  const inside = `document.querySelector('#overlay-window > [data-wm-type="${MAP}"]')`
-  const list = async q => {
-    await q.overlay(true)
-    if (!await q.wait(() => q.shows(MAP), 1000)) await q.must(MAP, 'map mods')
-    if (!await q.wait(() => q.js(`!!${inside}?.querySelector('input[placeholder]')`), 8000)) throw new NotReached('Map mods has no box to search in')
-    await q.press('input[placeholder]', MAP)
-    await q.key('Ctrl+A')
-    await q.act(`type ${find}`)
-    await sleep(900)
-  }
-  /** The chip of the mod's row says deadly (Bad), warn (Care), good (Want) or ok. */
-  const CHIP = `[...${inside}.querySelectorAll('[data-map-rate]')].find(e => new RegExp(${show(mod)}, 'i').test(e.parentElement.textContent))`
-  const rating = q => q.js(`${CHIP}?.dataset.mapRate ?? null`)
+  const mod = MOD[ctx.game]
+  const list = async q => { await must(q, MAP, 'map mods'); await find(q, mod.type) }
+  const now = () => ratingOf(s, ctx.game)
   const chips = q => q.places('overlay').filter(a => /^rate-\d+$/.test(a[0]))
-  const bad = async (q, name) => { await q.act('move 5 5'); await sleep(400); const pic = await q.shot(name); return chips(q).filter(a => pic.share(a[1], RED).share > 0.04) }
+  const bad = async (q, name, inWindow = false) => {
+    await q.act('move 5 5'); await sleep(400)
+    const pic = await q.shot(name), row = inWindow ? rowOf(q, mod.words) : null
+    if (inWindow && row === null) throw new NotReached(`Map mods lists no mod with "${mod.type}"`)
+    return chips(q).filter(a => (row === null || a[0] === `rate-${row}`) && pic.share(a[1], RED).share > 0.04)
+  }
   const strip = async q => {
     await mustCheck(q, ctx, 'map')
     if (!chips(q).length && q.place('overlay', 'map-head')) await q.tap('overlay', 'map-head')
@@ -443,30 +440,31 @@ const oneSet = part('map-and-item-strips/one-set', 150, "A mod rated Bad in Map 
   const none = await bad(p, 'strip-before')
   finds.check('before, no mod is Bad on the strip', !none.length, `${none.length} of ${chips(p).length}`)
   await shut(p)
+  const free = now()
+  if (free !== 'ok') throw new NotReached(`the mod is rated ${free} already on a new player's`)
   await list(p)
-  const was = await rating(p)
-  if (was === null) throw new NotReached(`Map mods lists no mod with "${mod}"`)
-  if (was !== 'ok') throw new NotReached(`the mod is rated ${was} already on a new player's`)
-  const spot = await p.js(`(() => { const r = ${CHIP}.getBoundingClientRect(), z = devicePixelRatio; return [r.x * z, r.y * z, r.width * z, r.height * z] })()`)
-  await p.click(middle(spot))
-  const first = await p.wait(async () => { const r = await rating(p); return r !== 'ok' && r }, 2000) || 'ok'
+  await rate(p, mod.words)
+  await p.wait(() => now() !== 'ok', 4000)
+  const first = now()
   if (!finds.check('a click in Map mods rates it Bad', first === 'deadly', first)) return
   await p.keep('window-bad')
-  await sleep(800)
+  await shutOwn(p, MAP)
   await strip(p)
   const one = await bad(p, 'strip-bad')
   if (!finds.check('the strip has one Bad mod', one.length === 1, `${one.length} of ${chips(p).length}`)) return
   await p.click(middle(one[0][1]))
   await sleep(700)
   finds.check('a click on it there changes it', !(await bad(p, 'strip-next')).length)
+  await p.wait(() => now() !== first, 4000)
+  const next = now()
   await shut(p)
+  finds.check('and is saved as another rating', next !== first && next !== 'ok', `${first}, then ${next}`)
   await list(p)
-  const next = await rating(p)
-  finds.check('and the window has the new rating', next !== null && next !== first && next !== 'ok', `${first}, then ${next}`)
+  finds.check('the window has no Bad on it either', !(await bad(p, 'window-next', true)).length, names(p))
+  await shutOwn(p, MAP)
   await sleep(1500)
   const q = await ctx.again()
-  await list(q)
-  finds.check('after a restart too', await rating(q) === next, `${next}, then ${await rating(q)}`)
+  finds.check('after a restart too', now() === next, `${next}, then ${now()}`)
   await strip(q)
   finds.check('and the strip has it as well', chips(q).length > 0 && !(await bad(q, 'strip-restarted')).length, names(q))
   await q.keep('strip-restarted-look')
@@ -539,6 +537,95 @@ const inMap = part('tips-and-tours/map', 120, "In a map three price checks show 
   await shut(p)
 })
 
+// ---- many changes at once ----
+
+const LINES = ['Put back what was on the clipboard', 'Say when the overlay is ready'].map(l => `${of(l)} .w-toggle`)
+// More than are used: one that a build draws itself isn't on the page.
+const MOVED = [['woke-regex-library', 'Regex library'], ['woke-pob-builds', 'PoB builds'], ['woke-boss-runs', 'Boss runs'], ['woke-market-tracker', 'Market'], ['woke-trade-searches', 'Trade searches'], ['woke-megalo', 'Jewel searcher']]
+const BAR = '[data-widget-drag]', NEAR = 40
+const hurry = part('settings-in-a-hurry', 280, "Four tools opened, moved and shut one right after the other, three times over, with two switches of Settings between: every last place and switch is in the file, on the screen when each is opened again, and after a restart. So is a change made right before the app quits, and a tool stays shut that was shut.", "A window that this build draws itself: these are the page's. Two changes at the very same moment: that is tried in every order by crates/pages/tests and renderer/test/woke/native-unsaved.test.ts.", async (p, finds, ctx, s) => {
+  const tools = []
+  for (const [type, name] of MOVED) {
+    if (tools.length === 4) break
+    if (await p.open(type, name)) tools.push({ type, name })
+    await p.tidy()
+  }
+  if (tools.length < 3) throw new NotReached(`only ${tools.map(t => t.name).join(', ') || 'none'} of these is a window of the page here`)
+  // No waiting but for what a hand needs: the window, and that it moved.
+  const open = async (q, t) => {
+    await q.overlay(true)
+    await q.allTools()
+    await q.act(`type ${t.name.toLowerCase()}`)
+    await sleep(150)
+    await q.key('Enter')
+    if (!await q.wait(() => q.box(BAR, t.type), 10000, 30)) throw new NotReached(`${t.name} didn't open: ${await q.tools()}`)
+  }
+  const shutIt = async (q, t) => {
+    const b = await q.box(`${BAR} button[aria-label="Hide"]`, t.type) ?? await q.box('button[aria-label="Hide"]', t.type) ?? await q.box('button[title="Close"]', t.type)
+    if (!b) throw new NotReached(`${t.name} has no button to shut it`)
+    await q.click(middle(b))
+  }
+  const spot = (i, n) => [140 + i * 60 + (n % 2) * 260, 70 + i * 40 + n * 60]
+  const move = async (q, t, [x, y]) => {
+    const was = await q.box(BAR, t.type), hold = [was[0] + 90, was[1] + Math.round(was[3] / 2)]
+    // It may stand about there already.
+    if (Math.hypot(x - was[0], y - was[1]) < NEAR * 3) x += NEAR * 5
+    await q.act(`drag ${hold.join(' ')} ${x + 90} ${Math.round(y + was[3] / 2)}`)
+    const now = await q.wait(async () => { const b = await q.box(BAR, t.type); return b && Math.hypot(b[0] - was[0], b[1] - was[1]) > NEAR ? b : null }, 1500, 30)
+    if (!now) throw new NotReached(`${t.name} didn't move from ${was}`)
+    t.before = was
+    t.at = now
+  }
+  const on = {}, switches = async (q, want) => {
+    await page(q, 'Look & icon row')
+    for (const sw of LINES) { await turn(q, sw, want); on[sw] = want }
+    await shutIt(q, { type: IN, name: 'Settings' })
+  }
+  for (let n = 0; n < 3; n++) {
+    for (const [i, t] of tools.entries()) {
+      await open(p, t)
+      await move(p, t, spot(i, n))
+      await shutIt(p, t)
+      if (i === 1) await switches(p, n % 2 === 0)
+    }
+  }
+  await p.overlay(false)
+  await sleep(3000)
+
+  const places = () => Object.fromEntries(tools.map(t => [t.name, widget(config(s), t.type)?.anchor]))
+  const right = async (q, when) => {
+    const c = config(s)
+    finds.check(`${when}: both switches are in the file`, c?.restoreClipboard === on[LINES[0]] && c?.showAttachNotification === on[LINES[1]], show([c?.restoreClipboard, c?.showAttachNotification, on]))
+    finds.check(`${when}: the tools are shut in the file`, c && tools.every(t => widget(c, t.type)?.wmWants === 'hide'), show(tools.map(t => [t.name, widget(c, t.type)?.wmWants])))
+    await q.overlay(true)
+    await sleep(700)
+    const up = await q.tools() ?? null
+    finds.check(`${when}: and on the screen`, up && !tools.some(t => up.includes(t.type)), show(up))
+    for (const t of tools) {
+      await open(q, t)
+      await sleep(400)
+      const b = await q.box(BAR, t.type)
+      finds.check(`${when}: ${t.name} is where it was put last`, b && Math.hypot(b[0] - t.at[0], b[1] - t.at[1]) < NEAR, `${b}, put at ${t.at}, before that at ${t.before}`)
+      await shutIt(q, t)
+    }
+    await page(q, 'Look & icon row')
+    for (const sw of LINES) finds.check(`${when}: ${sw} is as clicked`, await isOn(q, sw) === on[sw], show(await isOn(q, sw)))
+    await shutIt(q, { type: IN, name: 'Settings' })
+  }
+  await right(p, 'after the hurry')
+  await p.keep('after-the-hurry')
+  // Changed and gone: nothing waits for the file here.
+  const last = tools[0]
+  await open(p, last)
+  await move(p, last, [520, 330])
+  await shutIt(p, last)
+  const q = await ctx.again(), had = places()
+  await right(q, 'after a restart')
+  await q.overlay(false)
+  await sleep(1500)
+  finds.check('and looking at them changed no place in the file', show(places()) === show(had), `${show(had)}, then ${show(places())}`)
+}, { covers: [] })
+
 export default [
   area('settings-pages', [appLog, performance, essence, newKey]),
   area('settings-check', [priceCheck]),
@@ -552,6 +639,7 @@ export default [
   area('settings-tips', [tips], { change: withFilter, before: kept => { for (const g of [1, 2]) fs.mkdirSync(gameFolder(kept, g), { recursive: true }) } }),
   area('settings-tips-map', [inMap], { change: c => Object.assign(widget(c, 'price-check'), { hotkey: 'K', hotkeyHold: 'Alt' }) }),
   area('settings-file', [file]),
+  area('settings-hurry', [hurry], { change: c => { c.woke.hints = without; for (const [type, wmTitle] of MOVED) wants(c, type, { wmTitle, anchor: undefined }) } }),
   ...takeOver,
   ...desktop,
   ...filterFolder

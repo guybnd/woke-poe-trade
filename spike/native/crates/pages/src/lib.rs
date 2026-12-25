@@ -136,7 +136,9 @@ pub enum Said {
     /// A card's button needs the whole overlay.
     OpenOverlay,
     /// `seen`: the last of the app's settings that it had by then, by number (`tell::changed_after`); 0 for none.
-    Save { value: Value, text: String, temporary: bool, quiet: bool, seen: u32 },
+    /// `had`: the settings that it was made from, of a page that has no such numbers (a browser tab).
+    /// `from`: the same as that page held them before anyone changed something, if that's not the same text.
+    Save { value: Value, text: String, temporary: bool, quiet: bool, seen: u32, had: Option<Value>, from: Option<Value> },
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
     Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
@@ -161,6 +163,8 @@ pub enum Said {
     OpenNative { kind: String, id: Option<i64> },
     /// The Ctrl + Space search on these words. `typed`: the player began to type them.
     Search { text: String, typed: bool },
+    /// The page of an item on another site, in Item info's window, which is the app's. `right`: the mouse was on that half.
+    Lookup { site: String, item: Value, right: Option<bool> },
     /// What's new's Show me on such a window: the tab and the spot to show, if the line has them.
     ShowMe { kind: String, id: Option<i64>, tab: String, spot: String, /** One of the things saved in it, picked in Ctrl + Space. */ saved: Option<String> },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
@@ -337,7 +341,7 @@ impl Pages {
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
             "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(whole).filter(|w| settings_shaped(&w.0)) {
-                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true, seen: p["seen"].as_u64().unwrap_or(0) as u32 },
+                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true, seen: p["seen"].as_u64().unwrap_or(0) as u32, had: settings_in(&p["had"]), from: settings_in(&p["from"]) },
                 None => Said::Nothing,
             },
             "CLIENT->MAIN::user-action" => {
@@ -380,6 +384,7 @@ impl Pages {
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
         if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
+        if let Some(site) = v["lookup"].as_str() { return Said::Lookup { site: site.into(), item: v["item"].clone(), right: v["right"].as_bool() } }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64() } }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
@@ -580,6 +585,7 @@ pub mod tell {
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 
+fn settings_in(text: &Value) -> Option<Value> { text.as_str().and_then(whole).map(|w| w.0).filter(settings_shaped) }
 /// The app writes into these, which only an object takes.
 fn settings_shaped(v: &Value) -> bool { v.is_object() && v.get("woke").is_none_or(|w| w.is_object() || w.is_null()) }
 
@@ -721,6 +727,8 @@ mod tests {
         let Said::Save { value, text, .. } = pages.hear(r#"{"name":"CLIENT->MAIN::save-config","payload":{"contents":"{\"a\":\"b\\ud83d\"}"}}"#) else { panic!("not saved") };
         let seen = |more: &str| match pages.hear(&format!(r#"{{"name":"CLIENT->MAIN::save-config","payload":{{"contents":"{{}}"{more}}}}}"#)) { Said::Save { seen, .. } => seen, _ => panic!("not saved") };
         assert_eq!((seen(""), seen(r#","quiet":true,"seen":3"#)), (0, 3));
+        let had = |more: &str| match pages.hear(&format!(r#"{{"name":"CLIENT->MAIN::save-config","payload":{{"contents":"{{}}"{more}}}}}"#)) { Said::Save { had, .. } => had, _ => panic!("not saved") };
+        assert_eq!([had(""), had(r#","had":null"#), had(r#","had":"[]""#), had(r#","had":"{\"a\":1}""#)], [None, None, None, Some(json!({ "a": 1 }))]);
         assert_eq!((value, text.as_str()), (json!({ "a": "b\u{fffd}" }), r#"{"a":"b\ufffd"}"#));
     }
     /// A page's words, whatever they are: nothing done, and nothing breaks.

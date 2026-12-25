@@ -36,6 +36,9 @@ fn the_others_are_out_of_sight_and_come_back(cx: &mut TestAppContext) {
         act(&mut |a, w, cx| {
             assert_eq!(a.alone_kinds(), ["card"]);
             a.see(true, cx);
+            // The settings alone don't open it.
+            a.follow(&[entry(3, "card")], poe2, |_| true, Duration::ZERO, w, cx);
+            assert!(!a.is_open(3));
             for id in [1, 2] { a.open(&entry(id, "tool"), None, Duration::ZERO, w, cx); }
             assert!(a.alone().is_none() && a.is_drawn(1) && a.is_drawn(2));
         });

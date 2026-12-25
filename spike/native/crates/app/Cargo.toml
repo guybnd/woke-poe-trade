@@ -18,6 +18,8 @@ woke-search-box = { path = "../search-box" }
 woke-search-rows = { path = "../search-rows" }
 woke-searches = { path = "../searches" }
 woke-price = { path = "../price" }
+woke-map-mods = { path = "../map-mods" }
+woke-item-info = { path = "../item-info" }
 woke-choices = { path = "../choices" }
 woke-desktop = { path = "../desktop" }
 woke-mechanics = { path = "../mechanics" }
