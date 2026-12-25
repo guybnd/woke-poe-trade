@@ -464,7 +464,8 @@ pub fn give(wake: bool, page: Page) -> Give {
 /// after would only be in the way.
 #[derive(Default)]
 pub struct Waiting(Vec<(Instant, String)>);
-const KEPT_FOR: Duration = Duration::from_secs(10);
+/// A browser that has to start first takes a few seconds, more on the first start after Windows did.
+const KEPT_FOR: Duration = Duration::from_secs(20);
 /// Of more presses than this, the first ones are dropped.
 const KEPT_MOST: usize = 8;
 impl Waiting {

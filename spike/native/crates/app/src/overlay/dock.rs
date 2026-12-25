@@ -87,7 +87,11 @@ impl Overlay {
     pub(super) fn to_page(&mut self, what: &Value, cx: &mut Context<Self>) { self.tools.update(cx, |t, cx| t.ask_page(what, false, cx)) }
     /// "Next time: Alt + G from the game": the page says it for its own windows.
     pub(super) fn next_time(&mut self, id: i64, kind: &str, cx: &mut Context<Self>) {
-        if kind != "woke-loot-filter" && opens(kind) != Opens::Native { return self.to_page(&json!({ "id": "rail", "do": "key-peek", "arg": id.to_string() }), cx) }
+        if kind != "woke-loot-filter" && opens(kind) != Opens::Native { 
+            // The page may still be on its way up, for this very tool.
+            let waits = !self.tools.read(cx).hears();
+            return self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "rail", "do": "key-peek", "arg": id.to_string() }), waits, cx))
+        }
         let Some(next) = self.settings.borrow_mut().next_time(id) else { return };
         self.save_settings();
         if kind != "woke-loot-filter" { return self.windows.update(cx, |w, cx| w.next_time(id, next.keys.into(), next.what, cx)) }

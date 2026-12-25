@@ -419,7 +419,7 @@ impl Host {
     /// thread: it may make the game's calls. Again after every change of the
     /// settings or the game: following the same one goes on.
     pub fn follow_log(&self) {
-        if self.features.any() {
+        if self.wants_log() {
             self.log.features.store(true, Relaxed);
             self.desk().background.follow_log(self.setup.settings()["clientLog"].as_str());
         } else if self.log.features.swap(false, Relaxed) && !self.log.page.load(Relaxed) {
@@ -427,8 +427,13 @@ impl Host {
             if let Some(d) = desk { d.background.stop_log() }
         }
     }
+    /// The features do, and the loot filter: its strictness goes by the map you are in.
+    fn wants_log(&self) -> bool {
+        let game = if lock(&self.playing).poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
+        self.features.any() || woke_settings::is_on(game, &self.setup.settings(), "woke-loot-filter")
+    }
     /// Nothing for `follow_log` to do: nobody but a page wants it, now or before.
-    pub fn log_is_the_pages(&self) -> bool { !self.features.any() && !self.log.features.load(Relaxed) }
+    pub fn log_is_the_pages(&self) -> bool { !self.wants_log() && !self.log.features.load(Relaxed) }
 
     /// What reads the game's screen.
     pub fn sight(&self) -> Option<Arc<Sight>> { lock(&self.playing).sight.clone() }

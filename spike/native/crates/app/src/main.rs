@@ -23,6 +23,7 @@ mod heap;
 mod host;
 mod look;
 mod map_mods;
+mod life;
 mod loot;
 mod lost_lines;
 mod made_up;

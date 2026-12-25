@@ -26,5 +26,9 @@ export function runClocks (now = Date.now()) {
   for (const [fn, c] of [...clocks]) if (now - c.at >= c.ms - 50) { c.at = now; fn() }
 }
 
+/** What the app says to the dock before its code is there, as with a key pressed
+ *  while this page wasn't up yet. Null once NativeDock.vue listens itself. */
+export const earlyDock: { waits: unknown[] | null } = { waits: [] }
+
 /** Things of an icon that only its widget can do ("Show me"), by icon and name. */
 export const nativeActs = new Map<string, (arg: string) => void>()

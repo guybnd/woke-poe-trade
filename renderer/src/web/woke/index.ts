@@ -20,6 +20,8 @@ import { earlyMapCheck } from './map-mods/map-check'
 import { earlyCraft } from './craft/early'
 import { CRAFT_TARGET } from './craft/widget'
 import { drawnNatively } from './shared/native'
+import { earlyDock, nativeDock } from './dock/native'
+import { listenEarly } from './early-keys'
 
 // Ctrl+Space pressed before the palette's code has loaded: see earlySearchPress.
 Host.onEvent('MAIN->CLIENT::widget-action', (e) => {
@@ -47,6 +49,8 @@ Host.onEvent('MAIN->OVERLAY::focus-change', (s) => {
   earlyMapCheck.press = null
   earlyCraft.left = true
 })
+
+if (nativeDock) Host.onEvent('MAIN->OVERLAY::woke-dock', (e) => { earlyDock.waits?.push(e) })
 
 export const wokeWidgets: WidgetComponent[] = [
   lazy(specs.widgetRegexLibrarySpec, () => import('./regex-library/WidgetRegexLibrary.vue')),
@@ -82,6 +86,7 @@ export const wokeWidgets: WidgetComponent[] = [
   lazy(specs.widgetWatchersEyeSpec, () => import('./watchers-eye/WidgetWatchersEye.vue')),
   lazy(specs.widgetCraftSpec, () => import('./craft/WidgetCraft.vue'))
 ]
+listenEarly(new Set(wokeWidgets.map(w => w.widget.type)))
 
 export { wokeSettingsFor } from './editors'
 

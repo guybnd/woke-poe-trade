@@ -40,12 +40,27 @@ function workInHand ({ sites }) {
     return answer
   }
 
+  // Asked of the app over its line, by the number of the question. The page itself waits 30 s
+  // for most answers: one that never comes keeps it no longer than this.
+  const WAITS = 60_000
+  const asked = new Map()
+
   /** What keeps this page, for the log; null: nothing. */
-  return () => {
+  const holds = () => {
     const now = performance.now()
     for (const [el, at] of typed) if (left(el) && (isPage(el) || now - at < LINE_KEPT)) return 'something typed'
     if (sites().some(s => s.url && s.url !== s.src)) return 'a site'
-    if (busy > 0 || now - last < QUIET) return 'something on its way'
+    for (const [id, at] of asked) if (now - at >= WAITS) asked.delete(id)
+    if (busy > 0 || asked.size || now - last < QUIET) return 'something on its way'
     return null
   }
+  holds.asked = text => {
+    const id = /^\{"name":"CLIENT->MAIN::woke-request","payload":\{"id":(\d+)/.exec(text)?.[1]
+    if (id) asked.set(id, performance.now())
+  }
+  holds.heard = text => {
+    const id = /^\{"name":"MAIN->CLIENT::woke-response","payload":\{"id":(\d+)/.exec(text)?.[1]
+    if (id && asked.delete(id)) last = performance.now()
+  }
+  return holds
 }

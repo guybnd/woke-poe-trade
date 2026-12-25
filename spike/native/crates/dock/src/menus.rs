@@ -137,8 +137,8 @@ impl Dock {
         if was.size != to.size { cx.emit(DockEvent::Page(json!({ "id": "rail", "do": "ui-size", "arg": to.size.to_string() }))) }
         cx.notify();
     }
-    /// Until the page has said: the art kept for this game.
-    fn looks_now(&self) -> Looks { self.looks.unwrap_or_else(|| Looks { poe2: look::art(self.settings.borrow().poe2()) == Set::Poe2, size: 100 }) }
+    /// Until the page has said: the look kept.
+    fn looks_now(&self) -> Looks { self.looks.unwrap_or_else(|| Looks { poe2: look::art(self.settings.borrow().poe2()) == Set::Poe2, size: look::now().ui_size as i64 }) }
     fn layout_menu(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let (flat, size) = { let s = self.settings.borrow(); (s.dock_flat(), s.dock_size()) };
         let head = |t: &'static str| div().flex().items_center().gap(px(6.)).px(px(8.)).pt(px(5.)).pb(px(3.)).text_size(SM).text_color(DIM).child(t);

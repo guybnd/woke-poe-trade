@@ -13,6 +13,7 @@ pub mod keys;
 pub mod merge;
 pub mod fresh;
 pub mod opens;
+pub mod page_needs;
 pub mod played;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

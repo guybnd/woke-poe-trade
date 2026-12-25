@@ -46,6 +46,8 @@ const RECORDS = [
       const tool = page.locator('[data-wm-type="woke-boss-runs"]')
       await tool.getByRole('button', { name: 'Log a kill' }).click()
       await tool.getByRole('button', { name: 'Save kill' }).click()
+      // Saved as you go back to the game, not before.
+      await page.evaluate(() => { window.dispatchEvent(new Event('blur')) })
     },
     kept: (w: any) => Object.values((game === 'poe2' ? w.poe2 : w)?.kills ?? {}).flat().length || undefined, want: 1, sign: '\\"drops\\":[],\\"league'
   }))
