@@ -83,7 +83,10 @@ pub fn regex_library(_poe2: bool) -> Page {
             Row::switch("keys", "Use each string's hotkey", tool("enableHotkeys"), true),
         ])
         .part("Saved strings", vec![Row::list("entries", "", List::new(library_list(), name, regex_rows).add("Add a string", |all, _| new_regex(all)).ordered().share(regexes_out, |t, all, _| regexes_in(t, all)))])
-        .opens(|all, _, poe2| if poe2 && library::poe2::needs(all) { library::poe2::set_up(all) })
+        .opens(|all, id, poe2| if poe2 {
+            if library::poe2::needs(all) { library::poe2::set_up(all) }
+            library::poe2::make_for(all, id);
+        })
 }
 
 // ---- Trade searches ----
@@ -208,6 +211,15 @@ mod tests {
         assert_eq!(short, [(5, "No reflect", "\"!eflec\""), (6, "", "quality"), (7, "A", "b = c")]);
         assert_eq!(text(&regexes_in("[89]\\d%", &[]).unwrap()[0]["text"]), "[89]\\d%");
         assert!(regexes_in("  \n#x", &[]).is_err());
+    }
+    #[test]
+    fn a_second_library_brings_its_own_strings_to_poe2() {
+        let of = |id: i64, text: &str| json!({ "wmId": id, "wmType": library::KIND, "poe2Starters": true, "entries": [{ "id": 1, "name": "", "text": text, "category": "Mine", "tags": [], "notes": "" }] });
+        let mut all = json!({ "widgets": [of(3, "first"), of(4, "second")] });
+        (regex_library(true).opens.unwrap())(&mut all, 4, true);
+        let texts = |i: usize| all["widgets"][i]["poe2"]["entries"].as_array().unwrap().iter().map(|e| text(&e["text"]).to_string()).collect::<Vec<_>>();
+        assert!(texts(0).contains(&"first".into()) && !texts(0).contains(&"second".into()));
+        assert_eq!(texts(1), ["second"]);
     }
     #[test]
     fn what_is_copied_comes_back() {

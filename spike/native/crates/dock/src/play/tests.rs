@@ -124,6 +124,27 @@ fn ids(c: &Core) -> Vec<Id> { c.groups().iter().map(|g| g.host.id).collect() }
 fn trouble(c: &mut Core, key: &str, text: Option<&str>) { c.tell("toolkit", "problem", &json!({ "key": key, "text": text })) }
 
 #[test]
+fn the_days_line_waits_for_who_is_signed_in() {
+    for g in BOTH {
+        let mut c = core(g);
+        c.world.settings.borrow_mut().value["woke"] = json!({ "setupDone": true, "version": 5, "off": [], "seenNews": Facts::of(g).news.iter().map(|n| &n.id).collect::<Vec<_>>(), "hints": { "since": "2020-01-01" } });
+        let line = |c: &Core| c.world.settings.borrow().value["woke"]["hints"]["wk"]["id"].clone();
+        c.state(true, true, false);
+        assert!(line(&c).is_null(), "{g:?}: picked before it's known");
+        c.tell("whats-new", "signed", &false.into());
+        assert!(line(&c).is_string(), "{g:?}: no line");
+        // One for the signed in only stays the day's line at the next start.
+        let Some(own) = c.world.facts.worth.iter().find(|n| n.reader && (!n.by_name || !c.world.poe2())) else { continue };
+        c.world.settings.borrow_mut().reader = true;
+        c.world.settings.borrow_mut().value["woke"]["hints"]["wk"] = json!({ "id": own.id, "day": "2020-01-05" });
+        c.game(g);
+        c.state(true, false, false);
+        c.state(true, true, false);
+        c.tell("whats-new", "signed", &true.into());
+        assert_eq!(line(&c), own.id.as_str(), "{g:?}");
+    }
+}
+#[test]
 fn icons_come_and_go_with_the_zone() {
     for g in BOTH {
         let mut c = core(g);

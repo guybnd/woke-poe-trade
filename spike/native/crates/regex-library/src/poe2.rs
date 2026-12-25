@@ -40,10 +40,9 @@ fn pob_folders(settings: &Value, game: &str) -> HashSet<String> {
     out
 }
 /// The list a player starts PoE 2 with.
-fn list(settings: &Value) -> Value {
+fn list(settings: &Value, w: &Value) -> Value {
     let nothing = || json!({ "entries": [] });
     if !windows(settings).any(|w| w["poe2Starters"] == true) { return nothing() }
-    let Some(w) = windows(settings).next() else { return nothing() };
     let (one, two) = (pob_folders(settings, "poe1"), pob_folders(settings, "poe2"));
     let poe1_only = |path: &str| {
         let c = clean(path);
@@ -69,10 +68,14 @@ fn list(settings: &Value) -> Value {
     out
 }
 fn first(settings: &mut Value) -> Option<&mut Value> { settings["widgets"].as_array_mut()?.iter_mut().find(|w| w["wmType"] == KIND) }
+/// The same for the window with this number: a second library has a list of its own.
+pub fn make_for(settings: &mut Value, window: i64) {
+    let Some(new) = windows(settings).find(|w| w["wmId"] == window && !w["poe2"]["entries"].is_array()).map(|w| list(settings, w)) else { return };
+    if let Some(w) = settings["widgets"].as_array_mut().into_iter().flatten().find(|w| w["wmId"] == window) { w["poe2"] = new }
+}
 /// Makes it where it's missing.
 pub(crate) fn make(settings: &mut Value) {
-    if windows(settings).next().is_none_or(|w| w["poe2"]["entries"].is_array()) { return }
-    let new = list(settings);
+    let Some(new) = windows(settings).next().filter(|w| !w["poe2"]["entries"].is_array()).map(|w| list(settings, w)) else { return };
     if let Some(w) = first(settings) { w["poe2"] = new }
 }
 

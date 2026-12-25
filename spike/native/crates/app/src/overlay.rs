@@ -1035,6 +1035,7 @@ impl Overlay {
         crate::performance::mark(if game == Game::Poe2 { "game poe2" } else { "game poe1" });
         self.settings.borrow_mut().game = settings_game(game);
         self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
+        self.health_anew(cx);
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
         self.read_back(cx);
@@ -1067,7 +1068,6 @@ impl Overlay {
                 this.say("ready".into());
                 this.greeting = !this.titled;
                 this.tools.update(cx, |t, cx| t.warm(cx));
-                this.watch_health(cx);
                 cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(Duration::from_secs(40)).await;
                     // What reading the item data and starting up left behind.
@@ -1128,6 +1128,7 @@ impl Overlay {
         self.game = game;
         self.settings.borrow_mut().game = settings_game(game);
         self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
+        self.health_anew(cx);
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
         self.tools.update(cx, |t, cx| t.before_game(cx));

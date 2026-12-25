@@ -59,7 +59,7 @@ pub fn unseen(s: &Settings, facts: &'static Facts) -> Vec<&'static News> {
 pub fn mark_seen(s: &mut Settings, id: &str) { add(&mut s.value["woke"]["seenNews"], id) }
 
 #[derive(Default)]
-pub struct WhatsNew { /** The group opened or, empty, all folded; this time only. */ picked: Option<String>, /** Signed in to pathofexile.com. */ signed: bool }
+pub struct WhatsNew { /** The group opened or, empty, all folded; this time only. */ picked: Option<String>, /** Signed in to pathofexile.com. None: not known yet, and no line is picked before. */ signed: Option<bool>, /** Has a build in this game's list. */ builds: bool }
 
 /// Days after the first start before the first line worth knowing.
 const WORTH_AFTER: i64 = 2;
@@ -86,13 +86,13 @@ impl WhatsNew {
     /// Whether a line worth knowing is one for this player now.
     fn fits(&self, n: &News, hints: &Value, lines: &[&News], s: &Settings, poe2: bool) -> bool {
         let gone = |id: &str| has(&hints["done"], id);
-        !gone(&n.id) && !n.retired_by.as_deref().is_some_and(gone) && !n.same_as.as_ref().is_some_and(|a| lines.iter().any(|l| l.id == *a)) && (!n.by_name || !poe2) && (!n.reader || self.signed) && s.widget_on(&n.wm_type)
+        !gone(&n.id) && !n.retired_by.as_deref().is_some_and(gone) && !n.same_as.as_ref().is_some_and(|a| lines.iter().any(|l| l.id == *a)) && (!n.by_name || !poe2) && (!n.reader || self.signed == Some(true)) && s.widget_on(&n.wm_type)
     }
     /// Never in a map.
     fn place_ok(w: &World) -> bool { w.active || matches!(w.zone.kind, None | Some(Kind::Town | Kind::Hideout)) }
     /// The day's line, picked at the start, as the overlay opens, and on reaching town or a hideout.
     fn pick(&self, w: &mut World) {
-        if !Self::place_ok(w) { return }
+        if self.signed.is_none() || !Self::place_ok(w) { return }
         let mut hints = {
             let s = w.settings.borrow();
             let woke = &s.value["woke"];
@@ -111,8 +111,8 @@ impl WhatsNew {
     /// On this PC's clock.
     fn today(w: &World) -> String { utc_date(w.now + w.offset * 60_000.) }
     /// Whether Show me has somewhere to go.
-    fn shows(&self, w: &World, n: &News) -> bool {
-        n.show && (n.wm_type != "woke-net-worth" || self.signed || n.id == "net-worth-default") && (n.needs.as_deref() != Some("build") || w.settings.borrow().widget("woke-pob-builds")["activeBuild"].as_str().is_some_and(|b| !b.is_empty()))
+    fn shows(&self, n: &News) -> bool {
+        n.show && (n.wm_type != "woke-net-worth" || self.signed == Some(true) || n.id == "net-worth-default") && (n.needs.as_deref() != Some("build") || self.builds)
     }
     fn worth(&self, w: &World, lines: &[&News]) -> Option<&'static News> {
         let s = w.settings.borrow();
@@ -121,7 +121,7 @@ impl WhatsNew {
         if !Self::place_ok(w) { return None }
         let f: &'static Facts = w.facts;
         let n = f.worth.iter().find(|n| hints["wk"]["id"] == n.id.as_str())?;
-        (self.fits(n, hints, lines, &s, w.poe2()) && self.shows(w, n)).then_some(n)
+        (self.fits(n, hints, lines, &s, w.poe2()) && self.shows(n)).then_some(n)
     }
     fn open(&self, w: &World, groups: &[Lines]) -> Option<String> {
         let saved = w.settings.borrow().value["woke"]["newsOpen"].as_str().map(str::to_owned);
@@ -190,7 +190,7 @@ impl Tool for WhatsNew {
         let ghost = |d: Div| d.flex_none().flex().items_center().h(woke_ui::look::tall(22. * ink.z)).px(ink.px(8.)).rounded(ink.px(2.)).label(ink.px(13.)).text_color(c(0xab774c));
         let cross = |id: String, act: &str, arg: &str| ink.does(ghost(ink.row(0.)).child(ink.sign("fa-times", 11.)), gpui::SharedString::from(id), act, arg).hover(|s| s.text_color(c(0xf0dcb2)));
         let line = |n: &News, head: Option<Div>, text: AnyElement| ink.row(4.).child(ink.col(1.).flex_1().min_w_0().children(head).child(text))
-            .children(self.shows(w, n).then(|| ink.does(ghost(div()).child("Show me"), gpui::SharedString::from(format!("show-{}", n.id)), "show", &n.id).hover(|s| s.text_color(c(0xf0dcb2)))))
+            .children(self.shows(n).then(|| ink.does(ghost(div()).child("Show me"), gpui::SharedString::from(format!("show-{}", n.id)), "show", &n.id).hover(|s| s.text_color(c(0xf0dcb2)))))
             .child(cross(format!("seen-{}", n.id), "seen", &n.id).tooltip(tip("Dismiss")));
         let mut out: Vec<Div> = groups.iter().map(|g| {
             let many = g.lines.len() > 1;
@@ -210,8 +210,14 @@ impl Tool for WhatsNew {
     fn changed(&mut self, w: &mut World) { self.pick(w) }
     fn overlay(&mut self, on: bool, w: &mut World) { if on { self.pick(w) } }
     fn moved(&mut self, w: &mut World) { self.pick(w) }
-    /// "signed": in to pathofexile.com, or not.
-    fn told(&mut self, what: &str, v: &Value, _: &mut World) { if what == "signed" { self.signed = v == true } }
+    /// "signed": in to pathofexile.com, or not. "builds": the player has one in this game.
+    fn told(&mut self, what: &str, v: &Value, w: &mut World) {
+        match what {
+            "signed" => { self.signed = Some(v == true); self.pick(w) }
+            "builds" => self.builds = v == true,
+            _ => {}
+        }
+    }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
         let lines = Self::unseen(w);
         match act {

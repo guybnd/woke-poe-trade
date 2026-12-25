@@ -2,7 +2,9 @@
 use super::{Overlay, settings_game};
 use crate::platform::{self, Cmd};
 use crate::sight::cursor;
-use gpui::{AppContext as _, Context, Window};
+use crate::host::Host;
+use gpui::{AppContext as _, Context, Task, Window};
+use woke_builds::feature::Builds;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use woke_core::Game;
@@ -10,39 +12,54 @@ use woke_feature::facts::Facts;
 use woke_settings::opens::{Opens, opens};
 use woke_settings_window::health::{Files, problems};
 
+/// Who is signed in: soon, once the game is connected.
+const SOON: Duration = Duration::from_secs(1);
 /// The log is looked for once the app knows its settings: give it time. Then again and again: a tool can be placed, and a path set, at any time.
 const FIRST_LOOK: Duration = Duration::from_secs(30);
 const AGAIN: Duration = Duration::from_secs(60);
 
+fn ask(host: &Host, op: &str) -> Option<Value> { host.ask(op, &Value::Null)?.ok().and_then(|t| serde_json::from_str(&t).ok()) }
+fn is_signed(host: &Host) -> bool { host.reader() && ask(host, "stash-auth-status").is_some_and(|v| v["signedIn"] == true) }
+
 #[derive(Default)]
-pub(super) struct Health { game: Option<Game>, failed: Vec<String>, files: Option<Files>, said: Vec<Value>, signed: bool }
+pub(super) struct Health {
+    failed: Vec<String>, files: Option<Files>, said: Vec<Value>, builds: bool,
+    /// Its icons are made anew, and it is, for each game that starts: the old one's looks end with it.
+    _watch: Option<Task<()>>,
+}
 
 impl Overlay {
-    pub(super) fn watch_health(&mut self, cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(FIRST_LOOK).await;
+    /// The icons were made anew: they know nothing yet.
+    pub(super) fn health_anew(&mut self, cx: &mut Context<Self>) {
+        self.health = Health { failed: std::mem::take(&mut self.health.failed), ..Health::default() };
+        self.health._watch = Some(cx.spawn(async move |this, cx| {
+            // Who is signed in decides the day's line of What's new, which waits for it.
+            let mut signed = None;
+            let mut wait = SOON;
             loop {
-                let Ok((host, game)) = this.update(cx, |this, _| (this.host.clone(), this.game)) else { return };
-                let (files, signed) = cx.background_spawn(async move {
-                    let ask = |op: &str| host.ask(op, &Value::Null)?.ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
-                    let signed = host.reader() && ask("stash-auth-status").is_some_and(|v| v["signedIn"] == true);
-                    (ask("game-files").map(|f| Files { log: f["log"].is_string(), config: f["config"].is_string() }), signed)
+                cx.background_executor().timer(wait).await;
+                let Ok(host) = this.update(cx, |this, _| this.host.clone()) else { return };
+                let late = signed.is_some();
+                let (files, is) = cx.background_spawn(async move {
+                    let files = late.then(|| ask(&host, "game-files")).flatten();
+                    (files.map(|f| Files { log: f["log"].is_string(), config: f["config"].is_string() }), is_signed(&host))
                 }).await;
-                let _ = this.update(cx, |this, cx| {
-                    if this.game != game { return }
+                let there = this.update(cx, |this, cx| {
                     if files.is_some() { this.health.files = files }
-                    if std::mem::replace(&mut this.health.signed, signed) != signed { this.play.icons.update(cx, |p, cx| p.tell("whats-new", "signed", &signed.into(), cx)) }
+                    if signed != Some(is) { this.play.icons.update(cx, |p, cx| p.tell("whats-new", "signed", &is.into(), cx)) }
                     this.see_health(cx);
                 });
-                cx.background_executor().timer(AGAIN).await;
+                if there.is_err() { return }
+                wait = if signed.is_none() { FIRST_LOOK } else { AGAIN };
+                signed = Some(is);
             }
-        }).detach();
+        }));
     }
     pub(super) fn keys_failed(&mut self, keys: Vec<String>, cx: &mut Context<Self>) { self.health.failed = keys; self.see_health(cx) }
     /// Tells the icon what is wrong now, if that is something else.
     pub(super) fn see_health(&mut self, cx: &mut Context<Self>) {
-        // Its icons are made anew for another game, and its files are others.
-        if self.health.game != Some(self.game) { self.health = Health { game: Some(self.game), failed: std::mem::take(&mut self.health.failed), ..Health::default() } }
+        let builds = self.host.features.get::<Builds>().and_then(|h| h.state()).is_some_and(|s| !s.builds.is_empty());
+        if std::mem::replace(&mut self.health.builds, builds) != builds { self.play.icons.update(cx, |p, cx| p.tell("whats-new", "builds", &builds.into(), cx)) }
         let settings = self.host.setup.settings();
         let now: Vec<Value> = problems(&settings, self.game == Game::Poe2, self.host.reader(), &self.health.failed, self.health.files).into_iter().map(|(key, text)| json!({ "key": key, "text": text })).collect();
         let was = std::mem::replace(&mut self.health.said, now.clone());
@@ -63,7 +80,10 @@ impl Overlay {
             self.tools.read(cx).told();
         }
         // It opens the overlay itself.
-        if let Some(q) = &n.search { return self.open_search(q, woke_search_box::By::Click, window, cx) }
+        if let Some(q) = &n.search {
+            if !self.settings.borrow().widget_on("woke-search") { self.settings.borrow_mut().switch_on("woke-search"); self.save_settings(); self.apply_settings(cx); self.tools.read(cx).told(); }
+            return self.open_search(q, woke_search_box::By::Click, window, cx)
+        }
         if !self.active { platform::send(Cmd::OpenOverlay) }
         if let Some(c) = &n.check {
             self.flash = woke_panel::flash::spot_of(id).map(|s| (s, Instant::now()));
