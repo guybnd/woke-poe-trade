@@ -52,7 +52,9 @@ fn rows_as_today(game: &str) {
             // PoE 2's from answers.
             if !own(label) || (app.poe2 && label == MODS) { continue }
             let mine = got.iter().find(|g| g.label == label);
-            let got: Vec<Value> = mine.map_or(vec![], |g| g.entries.iter().filter(|e| !e.id.ends_with(":stricter") && !e.id.ends_with(":looser")).map(|e| row(&app, e)).collect());
+            // Today it's "Lab layouts" till it was opened once, and "Labyrinth" from then on.
+            let lab = !s["entries"].as_array().unwrap().iter().any(|e| e["name"] == "Labyrinth");
+            let got: Vec<Value> = mine.map_or(vec![], |g| g.entries.iter().filter(|e| !e.id.ends_with(":stricter") && !e.id.ends_with(":looser") && !(lab && e.name == "Labyrinth")).map(|e| row(&app, e)).collect());
             let want = s["entries"].as_array().unwrap();
             // Market's cards under Tools are its own crate's; there the search lists itself.
             if want.iter().any(|e| label == "Tools" && e["kind"] == "lookup") { continue }
@@ -62,7 +64,7 @@ fn rows_as_today(game: &str) {
             check(&mut wrong, &format!("{q:?} {label} note"), &json!([mine.map(|m| m.capped), mine.and_then(|m| m.note.clone())]), &json!([mine.map(|_| s["capped"] == true), s["note"]]));
         }
         for g in got.iter().filter(|g| own(&g.label)) {
-            let ours = |e: &Entry| e.id.ends_with(":stricter") || e.id.ends_with(":looser");
+            let ours = |e: &Entry| e.id.ends_with(":stricter") || e.id.ends_with(":looser") || e.name == "Labyrinth";
             if !g.entries.iter().all(ours) && !l["found"].as_array().unwrap().iter().any(|s| s["label"] == *g.label) { wrong.push(format!("{q:?} {} isn't there today: {:?}", g.label, g.entries.iter().map(|e| &e.id).collect::<Vec<_>>())) }
         }
     }

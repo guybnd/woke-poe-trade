@@ -19,3 +19,4 @@ serde_json = { workspace = true, features = ["float_roundtrip", "raw_value"] }
 
 [dev-dependencies]
 flate2 = "1"
+woke-mechanics = { path = "../mechanics" }

@@ -39,7 +39,7 @@ const POE1: &[Kind] = &[
     k(140, "gems", gems::sources), k(150, "vaal-gems", gems::vaal),
     k(160, "passive-lists", passives::lists), k(170, "passive-tree", passives::look_up), k(180, "ring-anoints", passives::rings), k(190, "anoints", passives::anoints),
     k(200, "megalo", jewels::searcher), k(210, "forbidden", jewels::forbidden), k(220, "watchers-eye", jewels::watchers_eye), k(230, "pantheon", gems::pantheon),
-    k(260, "betrayal", league::betrayal), k(270, "viscera", league::viscera), k(340, "valdo", league::valdo),
+    k(270, "viscera", league::viscera), k(340, "valdo", league::valdo),
     k(350, "unique-lists", uniques::look_up), k(360, "gear-lists", gear::look_up), k(370, "skill-lists", skills::look_up),
     k(380, "keywords", keywords::look_up), k(390, "trade-words", trade::words), k(400, "affix-names", trade::affixes),
     k(410, "quality", quality::look_up), k(420, "regex-words", stash::look_up),
@@ -55,7 +55,7 @@ const POE2: &[Kind] = &[
     k(55, "unique-lists", uniques::look_up), k(56, "gear-lists", gear::look_up), k(57, "skill-lists", skills::look_up),
     k(58, "trade-words", trade::words), k(59, "affix-names", trade::affixes), k(59, "charms", poe2::charms::look_up), k(60, "trials", poe2::trials::look_up), k(60, "unid", poe2::unid::look_up), k(60, "waystone-mods", poe2::waystones::look_up),
     k(61, "quality", quality::look_up), k(62, "regex-words", stash::look_up), k(63, "price-1", sums::others), k(63, "price-2", worth::history), k(63, "price-3", worth::compare),
-    k(65, "instill", passives::anoints), k(65, "keywords", keywords::look_up), k(65, "mechanics", poe2::mechanics::look_up), k(70, "quest-items", quest::look_up), k(70, "tree", passives::look_up), k(75, "megalo", jewels::searcher), k(76, "mageblood", jewels::mageblood),
+    k(65, "instill", passives::anoints), k(65, "keywords", keywords::look_up), k(70, "quest-items", quest::look_up), k(70, "tree", passives::look_up), k(75, "megalo", jewels::searcher), k(76, "mageblood", jewels::mageblood),
     k(LAST + 10, "keys", small::keys),
 ];
 

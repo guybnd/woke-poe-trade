@@ -8,6 +8,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { IN, ask, check, config, files, names, of, page, press, saved, show, shut, without } from './settings-page.mjs'
+import { openSearch } from './ctrl-space.mjs'
 
 const json = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
 const GAME = { 1: 'Path of Exile', 2: 'Path of Exile 2' }
@@ -246,11 +247,7 @@ const boxes = part('pop-ups-with-no-tool-open', 120, 'With no tool open, Report 
   const open = await p.tools()
   if (open?.length) throw new NotReached(`a tool is open: ${open.join(', ')}`)
   // From the game: the hotkeys are off while the overlay has the keyboard, in today's app too.
-  await p.overlay(false)
-  await p.key('Ctrl+Space')
-  if (!await p.wait(() => p.shows('woke-search'), 5000)) throw new NotReached("Ctrl + Space didn't open the search")
-  await sleep(400)
-  await p.act('type report an issue')
+  await openSearch(p, 'report an issue')
   await sleep(600)
   await p.key('Enter')
   if (!finds.check('the box comes', await p.wait(there, 5000))) return

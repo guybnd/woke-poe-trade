@@ -1,11 +1,10 @@
-//! PoE 1's league answers from small tables: vendor recipes, Betrayal, Viscera,
+//! PoE 1's league answers from small tables: vendor recipes, Viscera,
 //! the Templar Vaults and Valdo maps.
 use super::*;
 use crate::text::{one_line, plain, rank, small, starts};
 use serde::Deserialize;
 use std::collections::HashSet;
 use woke_core::data::Namespace;
-use woke_net::prices::trust::THIN_GAPS;
 use woke_net::related::locale_cmp;
 use woke_search_rows::{Row, Tip};
 
@@ -47,58 +46,6 @@ pub fn recipes(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
         Card::new(format!("recipe:{i}"), "Vendor recipes", format!("{made} from {}", small(&r.give[0])), format!("Vendor: {}", r.give.join(" + ")), "fas fa-store").title(made)
             .section(Section::rows(r.give.iter().map(Row::new).collect()).label("Sell to a vendor")).section(Section::rows(vec![got]).label("Get"))
             .sections(r.note.as_ref().map(Section::line)).action(Action::url("Recipe list on poedb", "https://poedb.tw/us/Vendor_recipe_system"))
-    }).collect()
-}
-
-// ---- Betrayal ----
-
-pub const MECHANICS: &str = "woke-mechanics";
-struct Syndicate(Vec<(String, [String; 4])>);
-
-/// What a reward sells for: the typical one of what it can be, thin markets left out.
-fn reward_price(cx: &Cx, reward: &str) -> Option<f64> {
-    let ember = reward.strip_prefix("Embers of ").map(|e| format!("Allflame Ember of {e}"));
-    let is = |kind: &str, name: &str| match reward {
-        // A Frayed Thread opens into a random one: not one itself.
-        "Threads" | "Trapped chest: Threads" => matches!(kind, "Thread" | "Fragment") && name.strip_suffix(" Thread").is_some_and(|n| n != "Frayed" && !n.contains(' ')),
-        "Ancient Orbs" => kind == "Currency" && name == "Ancient Orb",
-        "Fossils" => kind == "Fossil",
-        "Essences" => kind == "Essence",
-        "Catalysts" => kind == "Currency" && name.ends_with("Catalyst"),
-        "Orb of Unmaking" => kind == "Currency" && name == reward,
-        "Breach splinters" => kind == "Fragment" && name.starts_with("Splinter of "),
-        "Legion splinters" => kind == "Fragment" && name.starts_with("Timeless ") && name.ends_with("Splinter"),
-        "Expedition currency" => kind == "Artifact",
-        "Map fragments" => kind == "Fragment",
-        _ => ember.as_deref() == Some(name) && kind == "AllflameEmber",
-    };
-    let mut seen = HashSet::new();
-    let rows: Vec<_> = cx.prices.list.items.iter().filter(|i| is(&i.kind, &i.name) && seen.insert(&i.name)).filter_map(|i| cx.prices.rows(&i.name).filter(|r| r.kind == i.kind).min_by_key(|r| !r.variant.is_empty())).collect();
-    let solid: Vec<f64> = rows.iter().filter(|r| r.gaps < THIN_GAPS).map(|r| r.chaos).collect();
-    let mut pool = if solid.is_empty() { rows.iter().map(|r| r.chaos).collect() } else { solid };
-    pool.sort_by(f64::total_cmp);
-    let mid = pool.len() / 2;
-    if pool.len() % 2 == 1 { Some(pool[mid]) } else { Some((pool.get(mid.checked_sub(1)?)? + pool.get(mid)?) / 2.) }
-}
-
-/// By name, or by a reward: "veiled".
-pub fn betrayal(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
-    let q = typed.trim();
-    if q.chars().count() < 3 { return vec![] }
-    let all = w.kept(|_| Syndicate(table(false, "betrayal")));
-    // The slots the player wrote over in League mechanics.
-    let own = &ask.settings.widget(MECHANICS)["betrayalOverrides"];
-    let reward = |m: &(String, [String; 4]), i: usize| own[format!("{}|{i}", m.0)].as_str().map(str::trim).filter(|o| !o.is_empty()).unwrap_or(&m.1[i]).to_string();
-    // Not words in many members' rewards, which would list everyone.
-    let by_reward = q.chars().count() >= 4 && !re!(r"(?i)^(scarabs?|embers?|crafting|bench|trapped|chest|uniques?|items?)\b").is_match(q);
-    let gives = |m: &(String, [String; 4])| (0..4).any(|i| rank(&re!(r"(?i)^(Crafting bench|Trapped chest): (unique )?").replace(&reward(m, i), ""), q) == Some(0));
-    let (named, rest): (Vec<_>, Vec<_>) = all.0.iter().partition(|m| starts(&m.0, q));
-    named.into_iter().chain(rest.into_iter().filter(|m| by_reward && gives(m))).take(4).map(|m| {
-        let rows = ["Transportation", "Fortification", "Research", "Intervention"].iter().enumerate().map(|(i, d)| { let r = reward(m, i); Row::new(format!("{d}: {r}")).chaos(reward_price(&ask.cx, &r)) }).collect();
-        Card::new(format!("betrayal:{}", m.0), "Betrayal", &m.0, format!("Betrayal · Research: {}", reward(m, 2)), "fas fa-user-secret")
-            .section(Section::rows(rows).label("Rewards as safehouse leader"))
-            .section(Section::line("Prices are the typical item of that kind on poe.ninja. Edit a slot in League mechanics if a patch changed it."))
-            .action(if (ask.cx.on)(MECHANICS) { Action::tool("Open League mechanics", MECHANICS) } else { Action::url("poedb", "https://poedb.tw/us/Immortal_Syndicate") })
     }).collect()
 }
 

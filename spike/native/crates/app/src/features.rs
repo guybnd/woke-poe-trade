@@ -53,6 +53,7 @@ pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
     if let Some(h) = of.get::<Searches>() { saved.push(Arc::new(InSearch(h))) }
     let mut all: Vec<Arc<dyn Offers>> = vec![Arc::new(SavedItems(saved))];
     all.extend(woke_campaign::offers::all());
+    all.extend(woke_mechanics::offers::all());
     all
 }
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature

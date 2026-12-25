@@ -7,8 +7,9 @@ import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
 import { LEVELS, STRICTER, area, enter, home, open, saved, sent, settings, shut, size, stepOf, strict, whole, word } from './loot-filter.mjs'
 import { mustCard } from './toolbar.mjs'
+import { openSearch, pickRow, pressIn, searchRows, searchSays, searchTyped } from './ctrl-space.mjs'
 
-const O = 'overlay', ORB = 'Orb of Annulment', SEARCH = 'woke-search', DAY = 86400000
+const O = 'overlay', ORB = 'Orb of Annulment', DAY = 86400000
 
 // ---- what it keeps ----
 
@@ -81,26 +82,9 @@ const verdict = p => word(p, 'verdict: ')
 
 // ---- Ctrl + Space ----
 
-const palette = p => p.js(`document.querySelector('[data-wm-type="${SEARCH}"]')?.textContent.replace(/\\s+/g, ' ') ?? ''`)
-const typed = p => p.js(`document.querySelector('[data-wm-type="${SEARCH}"] input')?.value ?? ''`)
-/** From the game: that is where its hotkey works. */
-async function search (p, what) {
-  if (!await p.overlay(false)) throw new NotReached('the game is not in front')
-  await p.key('Ctrl+Space')
-  if (!await p.wait(() => p.shows(SEARCH), 8000)) throw new NotReached("Ctrl + Space didn't open the search")
-  await sleep(500)
-  await p.key('Ctrl+A')
-  await p.act(`type ${what}`)
-  return p.wait(async () => (await typed(p)).toLowerCase() === what.toLowerCase(), 4000)
-}
+const palette = p => searchSays(p)
 /** What the row of the filter says of an item in PoE 2. */
-const taken = (p, name) => p.js(`(() => {
-  for (const g of document.querySelectorAll('[data-wm-type="${SEARCH}"] button')) {
-    const t = g.textContent.replace(/\\s+/g, ' ').trim()
-    const m = t.startsWith(${JSON.stringify(name)}) && /(Unique: )?(Shown|Hidden) by (.*)$/.exec(t)
-    if (m) return (m[1] ?? '') + m[2] + ' by ' + m[3].trim()
-  }
-  return null })()`)
+const taken = (p, name) => searchRows(p).find(r => r.name === name && /^(Unique: )?(Shown|Hidden) by /.test(r.sub))?.sub ?? null
 
 const PAGED = { page: true }
 export default [
@@ -369,9 +353,9 @@ export default [
       await p.key('Escape')
       await p.overlay(false)
 
-      if (!finds.check("a tool's box has abc", await search(p, 'abc'), await typed(p))) return
-      for (let i = 0; i < 3 && await typed(p); i++) { await p.key('Ctrl+Z'); await sleep(250) }
-      finds.check('Ctrl+Z there takes back what was typed', !/abc/.test(await typed(p)), await typed(p))
+      if (!finds.check("a tool's box has abc", await openSearch(p, 'abc'), searchTyped(p))) return
+      for (let i = 0; i < 3 && searchTyped(p); i++) { await p.key('Ctrl+Z'); await sleep(250) }
+      finds.check('Ctrl+Z there takes back what was typed', !/abc/.test(searchTyped(p)), searchTyped(p))
       finds.check('and not the change', await same())
       await p.key('Escape')
 
@@ -384,12 +368,11 @@ export default [
     }),
     part('filter-in-ctrl-space', 120, 'Ctrl + Space, "strict" and Enter make the filter a step stricter, in the file and on the dock\'s icon. In PoE 2 an item\'s line there opens the filter.', "PoE 1's search has no such line on an item, as today's.", async (p, finds, ctx, s) => {
       const g = ctx.game, to = await saved(p, ctx, s), was = level(s, g)
-      await search(p, 'strict')
+      await openSearch(p, 'strict')
       const NAME = 'Make the loot filter stricter'
       if (!finds.check('"strict" finds the command', await p.wait(async () => (await palette(p)).includes(NAME), 5000), (await palette(p)).slice(0, 300))) return
       await p.keep('strict')
-      const lit = () => p.js(`document.querySelector('[data-wm-type="${SEARCH}"] [data-selected]')?.textContent.trim() ?? ''`)
-      if (!(await lit()).startsWith(NAME)) await p.press('button', SEARCH, NAME)
+      if (searchRows(p)[0]?.name !== NAME) await pickRow(p, NAME)
       await p.key('Enter')
       finds.check('Enter makes it one step stricter, in the file too', await p.wait(() => level(s, g) === was + 1 && strict(whole(to)) === was + 1, 25000), `${LEVELS[was]}, then ${LEVELS[level(s, g)]}, the file ${LEVELS[strict(whole(to))]}`)
       await sent(p)
@@ -400,13 +383,13 @@ export default [
       await p.keep('dock')
       await p.act('move 5 5')
       if (g === 2) {
-        await search(p, ORB)
+        await openSearch(p, ORB)
         finds.check('an item has its line of the filter', await p.wait(() => taken(p, ORB), 8000, 200), (await palette(p)).slice(0, 300))
-        await p.press('button', SEARCH, ORB)
+        const row = searchRows(p).find(r => r.name === ORB && / by /.test(r.sub))
+        if (!row) throw new NotReached(`no row of the filter: ${searchRows(p).map(r => `${r.name}: ${r.sub}`).join(' | ')}`)
+        await p.click(middle(row.at))
         await sleep(300)
-        const line = await p.js(`!![...document.querySelectorAll('[data-wm-type="${SEARCH}"] button')].find(b => b.textContent.includes('Open loot filter'))`)
-        if (!line) await p.press('[data-search-group="Loot filter"] ~ * button', SEARCH, ORB)
-        await p.press('button', SEARCH, 'Open loot filter')
+        await pressIn(p, 'action-0')
         finds.check('and its button opens the filter', await p.at(O, 'loot-filter', 8000))
         await p.keep('opened')
       }
@@ -418,7 +401,7 @@ export default [
       const inEditor = name => (name === 'Sapphire Ring' ? 'Dream Fragments' : name)
       const ask = async q => {
         const out = {}
-        for (const name of ITEMS) { await search(q, name); await q.wait(() => taken(q, name), 6000, 200); await sleep(2300); await q.key('Back'); await q.act(`type ${name.at(-1)}`); await sleep(900); out[name] = await taken(q, name); await q.key('Escape') }
+        for (const name of ITEMS) { await openSearch(q, name); await q.wait(() => taken(q, name), 6000, 200); await sleep(2300); await q.key('Back'); await q.act(`type ${name.at(-1)}`); await sleep(900); out[name] = await taken(q, name); await q.key('Escape') }
         return out
       }
       const own = async () => {
@@ -455,7 +438,7 @@ export default [
         c.woke.off = [...(c.woke.off ?? []), 'loot-filter']
         fs.writeFileSync(f, JSON.stringify(c))
       } })
-      await search(q, ITEMS[0])
+      await openSearch(q, ITEMS[0])
       await sleep(4000)
       finds.check('with the filter off the search says nothing of it', !await taken(q, ITEMS[0]) && (await palette(q)).includes(ITEMS[0]), await taken(q, ITEMS[0]))
       await q.key('Escape')

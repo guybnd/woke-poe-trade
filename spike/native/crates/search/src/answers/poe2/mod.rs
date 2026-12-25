@@ -16,7 +16,6 @@ pub mod exchange;
 pub mod gem_levels;
 pub mod items;
 pub mod maps;
-pub mod mechanics;
 pub mod mod_tiers;
 pub mod omens;
 pub mod socketables;

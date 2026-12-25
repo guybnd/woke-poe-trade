@@ -8,7 +8,6 @@ it('writes the tables of PoE 1', async () => {
   const Data = await import('@/assets/data')
   Data.useGameData('poe1')
   const { RECIPES } = await import('@/web/woke/search/lookups/recipe-list')
-  const { MEMBERS, REWARDS } = await import('@/web/woke/mechanics/betrayal')
   const { POE1_QUALITY } = await import('@/web/woke/search/lookups/quality')
   const { NIGHTMARE_MAPS } = await import('@/web/woke/boss-runs/nightmare')
   const { BOSSES } = await import('@/web/woke/boss-runs/bosses')
@@ -21,7 +20,6 @@ it('writes the tables of PoE 1', async () => {
   const boss = (f: string) => BOSSES.find(b => b.tier === 'uber' && b.entry.some(e => e.name === f))?.name
   write('poe1', {
     recipes: RECIPES,
-    betrayal: MEMBERS.map(m => [m, REWARDS[m]]),
     quality: POE1_QUALITY,
     // A map, and the bosses its fragments lead to.
     nightmare: NIGHTMARE_MAPS.map(m => [m.name.replace(/ Map$/, ''), m.favoured.map(boss).filter(Boolean)]),

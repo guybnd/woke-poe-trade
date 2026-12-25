@@ -115,7 +115,7 @@ fn row(me: &Entity<SearchBox>, b: &SearchBox, e: &Entry, on: bool, loading: bool
             }
             parts.child(div().min_w_0().truncate().child(gpui::StyledText::new(whole).with_highlights(marks))).into_any_element()
         }
-        None => div().min_w_0().truncate().body(SM).text_color(DIM).child(if waits { kind_of(e).to_string() } else { e.sub.clone() }).into_any_element(),
+        None => { let says: SharedString = if waits { kind_of(e).to_string() } else { e.sub.clone() }.into(); div().relative().min_w_0().truncate().body(SM).text_color(DIM).children(word(|| says.clone())).child(says).into_any_element() }
     };
     // A gem card that is picked has its tooltip drawn beside the list.
     let beside = on && matches!(&e.what, What::Card(c) if c.sections.iter().any(|s| s.tip.is_some()));

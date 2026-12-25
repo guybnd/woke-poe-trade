@@ -25,6 +25,7 @@ flate2 = "1"
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 image = "0.25"
+woke-mechanics = { path = "../mechanics" }
 woke-price = { path = "../price" }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]

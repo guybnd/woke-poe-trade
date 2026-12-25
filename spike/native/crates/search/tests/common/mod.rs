@@ -29,7 +29,9 @@ impl App {
         if poe2 { stand_ins(&mut text, first["league"].as_str().unwrap(), first["at"].as_f64().unwrap(), &root) }
         let book = PriceBook::read(text.into(), first["league"].as_str().unwrap(), poe2, first["at"].as_f64().unwrap()).unwrap();
         let settings = Settings::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, first["settings"].take());
-        App { poe2, searches: lines.collect(), now: first["now"].as_f64().unwrap(), start: first["start"].as_f64(), settings, prices: Prices::new(Arc::new(book)), search: Search::new(World::new(data, &root)), offers: vec![Arc::new(SavedItems(vec![Arc::new(Regexes), Arc::new(Strategies), Arc::new(OneBuild)]))] }
+        let mut offers: Vec<Arc<dyn Offers>> = vec![Arc::new(SavedItems(vec![Arc::new(Regexes), Arc::new(Strategies), Arc::new(OneBuild)]))];
+        offers.extend(woke_mechanics::offers::all());
+        App { poe2, searches: lines.collect(), now: first["now"].as_f64().unwrap(), start: first["start"].as_f64(), settings, prices: Prices::new(Arc::new(book)), search: Search::new(World::new(data, &root)), offers }
     }
     pub fn ask<T>(&self, run: impl FnOnce(&Ask) -> T) -> T {
         // The stash reader was on when they were written down, and its page of the settings wasn't in yet.
