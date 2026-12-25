@@ -55,7 +55,7 @@ impl Overlay {
         let side = |s: &Entity<Side>, cx: &App| (s.read(cx).undo_since(), In::Side(s.clone()));
         let mut all = vec![(self.play.icons.read(cx).undo_since(), In::Notes)];
         if self.dock_up() { all.push((self.dock.read(cx).undo_since(), In::Dock)) }
-        if let Some(up) = self.loot_up.as_ref().filter(|_| self.active && !self.hidden) { all.push((up.editor.read(cx).undo_since(), In::Filter(up.editor.clone()))) }
+        if let Some(up) = self.loot_up.as_ref().filter(|_| self.active && self.loot_seen(cx)) { all.push((up.editor.read(cx).undo_since(), In::Filter(up.editor.clone()))) }
         if self.windows_seen() { all.extend(self.windows.read(cx).undo_since(cx).map(|(at, f)| (Some(at), In::Window(f)))) }
         match self.open.as_ref().map(|o| &o.shown) {
             Some(Shown::Window(c)) => {

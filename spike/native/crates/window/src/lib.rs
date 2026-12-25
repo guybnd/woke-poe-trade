@@ -98,6 +98,9 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     const KIND: &'static str;
     /// Its title bar has the gear, to its page in Settings. Not for one that had none (`readonly` in its Widget).
     const SETTINGS: bool = true;
+    /// While it's open no other tool's window is drawn or covers anything, today's page's neither, and
+    /// opening another shuts it: a card that is looked at and gone. They come back when it goes.
+    const ALONE: bool = false;
     fn spec(poe2: bool) -> Spec;
     /// What its entry in the settings starts with, its keys, `anchor` and `wmTitle` too
     /// (its `widget.ts`): an object. An entry that lacks some of it is given that. A tool has one

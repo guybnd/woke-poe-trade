@@ -97,6 +97,7 @@ impl Body for TradesWindow {
     fn head(&mut self, w, cx) -> Head { Head { hotkey, lights, updated, busy, keys, buttons, title } }  // asked for on every draw
     fn go(&mut self, to: &Value, w, cx) {}        // opened at a place: { "tab", "spot", .. }
     fn shown(&mut self, on: bool, cx) {}          // in sight, or gone
+    fn up(&mut self, on: bool, cx) {}             // the same, but minimized still counts
     fn back_out(&mut self, w, cx) -> bool { false } // Escape, after open menus
     fn key(&mut self, e, w, cx) -> bool { false }   // a key nobody in the window took
     fn search_box(&self) -> Option<Entity<Field>> { None } // where "/" goes
@@ -145,6 +146,9 @@ impl Body for TradesWindow {
   with no display, in both games' looks: clicks, drags, keys, and pictures of it. Use it
   from an example of your own (`#[path = "../../window/examples/stage/mod.rs"] mod stage;`,
   as `crates/window/examples/window.rs` does). Every port has one.
+- **`const ALONE: bool = true`** is for a card that is looked at and gone (the map check): while it's open
+  no other tool is drawn, nor covers anything, neither the loot filter nor a pinned check nor a page's
+  window, and opening any other tool shuts it. The others aren't shut; `shown` tells them.
 - **The gear** goes to the tool's page in Settings. A tool whose window had none
   (`readonly` in its Widget.vue) says `const SETTINGS: bool = false`. The "?" is always
   there: `Head::keys` are the lines in it.
@@ -263,7 +267,7 @@ All shared looks come from `woke_ui::parts`, by what they are:
 | A box that finds an item, with prices | `picker` |
 | A filter box; a bar for what scrolls | `search`; `scrollbar` |
 | An item by name; a price with its coin | `item`; `price` |
-| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented`; `bits::toggle` |
+| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented` (`segmented_told`: with words on hover); `bits::toggle` |
 | A menu or a popover | `popup` |
 | A note with Undo | `Say::Note` of your window, `Did` of a menu |
 | Stat tiles, a strip, bars, a small line, a chart, blocks, a picture to zoom | `tiles`, `strip`, `bars`, `spark`, `chart`, `blocks`, `zoomable` |

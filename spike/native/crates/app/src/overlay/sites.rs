@@ -29,8 +29,9 @@ impl Overlay {
             let windows = self.windows.read(cx);
             site::placed(windows, |owner| {
                 let mut front = Front { at: tip.into_iter().chain(self.dock.read(cx).popup_at()).collect(), named: vec![] };
-                let from = owner.and_then(|id| self.layers.from_below().position(|l| l == Layer::Tool(id))).map_or(0, |i| i + 1);
-                for l in self.layers.from_below().skip(from) {
+                let layers = self.layers_drawn(cx);
+                let from = owner.and_then(|id| layers.iter().position(|l| *l == Layer::Tool(id))).map_or(0, |i| i + 1);
+                for l in layers.into_iter().skip(from) {
                     match l {
                         Layer::Check => front.named.push(CHECK),
                         Layer::Loot => if let Some(up) = &self.loot_up { front.at.push(self.loot_standing(screen)); front.at.extend(up.editor.read(cx).popup_at(cx)) },
