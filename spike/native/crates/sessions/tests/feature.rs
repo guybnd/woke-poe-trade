@@ -11,7 +11,9 @@ use woke_feature::{App, Asked, Features, Handle, Played, Sound, topics};
 use woke_play::areas::Table;
 use woke_clock::{day_key, local_date, time_of_day};
 fn line_time(line: &str) -> Option<i64> { woke_clock::line_time(line) }
+use woke_price::maps::poe2::WaystoneMods;
 use woke_sessions::feature::{Do, Outside, Sessions, State};
+use woke_sessions::sales::Sold;
 use woke_net::prices::book::PriceBook;
 use woke_settings::Game;
 
@@ -24,6 +26,9 @@ impl Outside for Rest {
         Some(D[i].get_or_init(|| Arc::new(GameData::load(&public(), g).unwrap())).clone())
     }
     fn areas(&self) -> Option<Table> { Table::read(&std::fs::read(public().join("data/poe2/areas.json")).unwrap()).ok() }
+    fn waystones(&self) -> Option<Arc<WaystoneMods>> { WaystoneMods::read(&std::fs::read(public().join("data/poe2/waystone-mods.json")).unwrap()).ok().map(Arc::new) }
+    /// One an hour ago for a divine, and one without a price.
+    fn sold(&self, _: &str, prices: &PriceBook) -> Option<Vec<Sold>> { Some(vec![Sold { at: now() - 110 * MIN * 1000, chaos: prices.divine }, Sold { at: now() - 109 * MIN * 1000, chaos: None }]) }
 }
 
 #[derive(Default)]
