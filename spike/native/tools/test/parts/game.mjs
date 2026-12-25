@@ -14,7 +14,7 @@ const open = (...first) => async ctx => {
   // acts writes the settings itself, in a folder for each game below this one.
   const s = ctx.start({
     run: 'game', kept, program: ctx.tool('examples/acts'),
-    app: ['--log', '--offline', '--title', title, '--rig', '--key', 'item-check.hotkey=Alt + I', '--key', 'item-check.wikiKey=Alt + W'],
+    app: ['--log', '--offline', '--title', title, '--rig', '--key', 'item-check.hotkey=Alt + I'],
     args: app => ['--serve', ...first, title, items, '--', ...app]
   })
   ctx.opened(s)

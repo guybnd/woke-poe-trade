@@ -1,7 +1,7 @@
 //! Tries the game's own actions, the dock's places and Alt on a real PC, with a
 //! window that stands in for the game and one for another program.
 //!
-//! `acts <title> <items folder> -- <woke-app.exe> --log --offline --title <title> --rig --key "item-check.hotkey=Alt + I" --key "item-check.wikiKey=Alt + W"`
+//! `acts <title> <items folder> -- <woke-app.exe> --log --offline --title <title> --rig --key "item-check.hotkey=Alt + I"`
 //!
 //! A line for each check: PASS or FAIL, and what was seen. NOTE is for a person
 //! to judge. It ends with an error when one failed.
@@ -2079,7 +2079,8 @@ fn nothing_to_show(t: &mut Try, item: &std::path::Path) {
     // No game has it.
     const UNREAD: &str = "Item Class: Belts\r\nRarity: Magic\r\nSmouldering Made Up Belt of the Whale\r\n--------\r\nItem Level: 84\r\n";
     let real = std::fs::read_to_string(item).unwrap();
-    const WIKI: &[VIRTUAL_KEY] = &[VK_MENU, VIRTUAL_KEY(b'W' as u16)];
+    // The test's own settings have it: Alt + W is none of the app's, for `items_late`.
+    const WIKI: &[VIRTUAL_KEY] = &[VK_CONTROL, VK_MENU, VIRTUAL_KEY(b'W' as u16)];
     for (way, how) in [("refuse off", "the ordinary way"), ("refuse plain", "joined to the game"), ("refuse on", "refused the front")] {
         let (mut fine, mut saw, mut before) = (0, vec![], 0);
         const ROUNDS: usize = 6;
@@ -2114,7 +2115,7 @@ fn nothing_to_show(t: &mut Try, item: &std::path::Path) {
             said();
             let copied = COPIED.load(Ordering::SeqCst);
             // Without a wait before the keys go up, else the first one is long over.
-            keys(&[(WIKI[0], true), (WIKI[1], true), (WIKI[1], false), (WIKI[0], false)]);
+            keys(&WIKI.iter().map(|k| (*k, true)).chain(WIKI.iter().rev().map(|k| (*k, false))).collect::<Vec<_>>());
             // Once the first one is copied, from right then to a little later.
             let from = Instant::now();
             while COPIED.load(Ordering::SeqCst) == copied && from.elapsed() < Duration::from_millis(500) { std::thread::yield_now() }
