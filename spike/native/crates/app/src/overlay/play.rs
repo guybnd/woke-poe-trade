@@ -72,7 +72,7 @@ impl Overlay {
             PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),
             PlayEvent::Keyboard(None) => platform::give_back_keyboard(),
             PlayEvent::Filter(what, arg) => self.filter_from_play(what, arg, window, cx),
-            PlayEvent::Where(all) => if self.log { println!("dock where {all}") },
+            PlayEvent::Where(all) => if self.log { woke_ui::places::dock(all.clone()) },
             // Drawn again, the pages in windows make room for it.
             PlayEvent::Front => {}
             PlayEvent::Areas(areas) => {
