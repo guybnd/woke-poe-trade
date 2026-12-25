@@ -325,7 +325,7 @@ fn work(p: &mut Play, poe2: bool) {
     let is = p.r.at("report");
     assert!(is.left() > was.left() && is.top() > was.top() && is.size == was.size, "{was:?} {is:?}");
     p.r.shot("report-moved");
-    p.r.key("escape");
+    assert!(p.r.back(ID), "Esc shuts it first");
     p.r.gone("report-title");
     p.go(json!({ "report": true }));
     p.r.click("report-preview");
@@ -350,12 +350,13 @@ fn work(p: &mut Play, poe2: bool) {
     p.until("What's new back", |v| *v == *before);
 
     // Other tools' buttons land on a row, or on the heading of a part, unfolded and in sight.
-    let mut asks = vec![("market", "Drop weights: Oils", "Drop weights: Oils", true), ("Game & league", "League", "League", false), ("Trades", "", "", false), ("Trade searches", "", "", false)];
+    let mut asks = vec![("market", "Drop weights: Essences", "Drop weights: Essences", true), ("Game & league", "League", "League", false), ("Trades", "", "", false), ("Trade searches", "", "", false)];
     if poe2 { asks.remove(0); }
     for (page, find, at, heading) in asks {
         p.go(json!({ "page": page, "find": find }));
         let name = if page == "market" { "Market & flips" } else { page };
-        assert!(p.r.find(&format!("page {name}")).is_some(), "{page} didn't open");
+        // The page's own heading is scrolled away where a part further down is landed on.
+        assert!(heading || p.r.find(&format!("page {name}")).is_some(), "{page} didn't open");
         if find.is_empty() { continue }
         p.r.later(Duration::from_millis(300));
         let (main, it) = (p.r.at("main"), if heading { p.r.at(at) } else { p.r.at(&format!("row {at}")) });
