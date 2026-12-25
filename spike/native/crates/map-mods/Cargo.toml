@@ -11,7 +11,6 @@ woke-feature = { path = "../feature" }
 woke-net = { path = "../net" }
 woke-panel = { path = "../panel" }
 woke-price = { path = "../price" }
-woke-search-rows = { path = "../search-rows" }
 woke-settings = { path = "../settings" }
 woke-ui = { path = "../ui" }
 woke-window = { path = "../window" }
