@@ -314,6 +314,25 @@ fn looked_at_removed_and_back() {
     assert!(store(&app, game).timeline_trash.is_empty());
 }
 
+/// "Quit early" stays as you left it, also after a restart.
+#[test]
+fn runs_quit_early_stay_open_or_folded() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let app = fake(game, &evening(game, if game == Game::Poe2 { 4 } else { 8 }));
+        for open in [true, false] {
+            let d = Desk::new(&app, game);
+            let s = d.until("started", |s| s.timer.is_some());
+            assert_eq!(s.quits, !open, "folded at first, then as it was left");
+            d.h.act(Do::Quits(open));
+            d.until("the other way", |s| s.quits == open);
+            d.end();
+        }
+        let d = Desk::new(&app, game);
+        assert!(!d.until("started", |s| s.timer.is_some()).quits);
+        d.end();
+    }
+}
+
 #[test]
 fn settings_changed_elsewhere_count() {
     for game in [Game::Poe1, Game::Poe2] {

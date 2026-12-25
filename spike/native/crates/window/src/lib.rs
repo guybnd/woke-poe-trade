@@ -116,6 +116,9 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     /// Its title bar has a pin. Pinned it stays on the screen while you play, and clicks go through it to
     /// the game; not pinned it shuts when the overlay goes. The player's choice is `pinned` in its entry.
     const PIN: bool = false;
+    /// The app's own window, not a tool's: it has the game's Options header with only its own buttons and
+    /// the close coin in it, and wears the player's own colours (`data-w-settings`).
+    const OPTIONS: bool = false;
     fn spec(poe2: bool) -> Spec;
     /// What its entry in the settings starts with, its keys, `anchor` and `wmTitle` too
     /// (its `widget.ts`): an object. An entry that lacks some of it is given that. A tool has one
@@ -159,6 +162,7 @@ trait Held {
     fn has_settings(&self) -> bool;
     fn shrinks(&self) -> bool;
     fn pins(&self) -> bool;
+    fn options(&self) -> bool;
     fn view(&self) -> AnyView;
     fn focus(&self, cx: &App) -> FocusHandle;
     fn head(&self, w: &mut Window, cx: &mut App) -> Head;
@@ -178,6 +182,7 @@ impl<B: Body> Held for Entity<B> {
     fn has_settings(&self) -> bool { B::SETTINGS }
     fn shrinks(&self) -> bool { !B::ALONE }
     fn pins(&self) -> bool { B::PIN }
+    fn options(&self) -> bool { B::OPTIONS }
     fn view(&self) -> AnyView { self.clone().into() }
     fn focus(&self, cx: &App) -> FocusHandle { self.focus_handle(cx) }
     fn head(&self, w: &mut Window, cx: &mut App) -> Head { self.update(cx, |b, cx| b.head(w, cx)) }

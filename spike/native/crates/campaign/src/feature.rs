@@ -52,6 +52,8 @@ pub enum Do {
     RaceBest,
     Remove(i64),
     Undo,
+    /// Runs quit early folded or unfolded; it stays so.
+    Quits(bool),
     /// A run's timeline is looked at, or none any more.
     Look(Option<i64>),
 }
@@ -112,7 +114,7 @@ pub struct Looking { pub run: i64, pub mine: Found, /** The run beside it. */ pu
 pub struct Times { pub rules: Rules, pub st: Arc<Store>, pub bosses: bool, pub looking: Option<Looking>, /** Removed last: it can come back. */ pub removed: Option<i64> }
 
 #[derive(Clone)]
-pub struct Shown { pub game: Game, /** When the feature started: it knows nothing of what was asked before. */ pub since: i64, /** None: switched off, or not placed. */ pub guide: Option<Arc<Card>>, pub timer: Option<Times> }
+pub struct Shown { pub game: Game, /** When the feature started: it knows nothing of what was asked before. */ pub since: i64, /** None: switched off, or not placed. */ pub guide: Option<Arc<Card>>, pub timer: Option<Times>, /** Runs quit early are unfolded in the timer's window. */ pub quits: bool }
 
 /// One tool's part of the settings, as it was last read or written.
 #[derive(Default)]
@@ -133,7 +135,10 @@ fn put(settings: &mut Value, kind: &str, poe2: bool, keys: &Map<String, Value>) 
 /// The character to follow, for each game.
 fn who_key(poe2: bool) -> &'static str { if poe2 { "charNamePoe2" } else { "charName" } }
 
+/// In the run timer's own settings.
+const QUITS: &str = "quitsOpen";
 pub struct Levelling {
+    quits: bool,
     game: Game,
     guide: Option<Guide>,
     timer: Option<Timer>,
@@ -167,7 +172,7 @@ pub struct Levelling {
 }
 impl Default for Levelling {
     fn default() -> Levelling {
-        Levelling { game: Game::Poe1, guide: None, timer: None, kept: Default::default(), tl: None, of: 0, asked: HashSet::new(), without: HashSet::new(), looking: None, found: HashMap::new(), removed: None, cleared: [false; 2], look: Value::Null, peek: None, session: 0, hold: 0, plan: None, planned: Value::Null, tree_key: None, read: 0, character: Value::Null, free: None, viscera: None }
+        Levelling { quits: false, game: Game::Poe1, guide: None, timer: None, kept: Default::default(), tl: None, of: 0, asked: HashSet::new(), without: HashSet::new(), looking: None, found: HashMap::new(), removed: None, cleared: [false; 2], look: Value::Null, peek: None, session: 0, hold: 0, plan: None, planned: Value::Null, tree_key: None, read: 0, character: Value::Null, free: None, viscera: None }
     }
 }
 impl Levelling {
@@ -497,6 +502,7 @@ impl Feature for Levelling {
         Shown {
             game: self.game,
             since: self.session,
+            quits: self.quits,
             guide: self.guide.as_ref().map(|g| Arc::new(self.card(g))),
             timer: self.timer.as_ref().map(|t| Times {
                 rules: t.rules, st: Arc::new(t.st.clone()), bosses: t.by.bosses, removed: self.removed.as_ref().map(Removed::id),
@@ -506,6 +512,7 @@ impl Feature for Levelling {
     }
     fn start(&mut self, cx: &mut Cx<Self>) {
         self.session = cx.now();
+        self.quits = cx.tool(TIMER)[QUITS] == true;
         self.read(cx);
         self.ask_character(cx);
     }
@@ -544,6 +551,7 @@ impl Feature for Levelling {
         if self.look != cx.tool(GUIDE) { Levelling::fill(cx, self.game) }
         let had = [self.guide.is_some(), self.timer.is_some()];
         self.look = cx.tool(GUIDE);
+        self.quits = cx.tool(TIMER)[QUITS] == true;
         let [guide, timer] = [GUIDE, TIMER].map(|k| Levelling::wants(cx, self.game, k));
         if self.guide.is_some() == guide.is_null() || self.guide.is_some() && self.kept[0].is_other(part(&guide, poe2)) { self.read_guide(&guide, cx) }
         if self.timer.is_some() == timer.is_null() || self.timer.is_some() && self.kept[1].is_other(part(&timer, poe2)) { self.read_timer(&timer, cx) }
@@ -581,6 +589,7 @@ impl Feature for Levelling {
             Do::HideStep { always: true } => cx.change_tool(GUIDE, |w| if let Some(p) = w["pins"].as_array_mut() { p.retain(|p| p != "step" && p != "hint") }),
             Do::Look(id) => { self.look_at(id, cx); cx.changed(); return }
             Do::Fresh => return self.look_at_build(true, cx),
+            Do::Quits(open) => { self.quits = open; cx.change_tool(TIMER, |w| w[QUITS] = open.into()); cx.changed(); return }
             Do::Runs(tab) => return cx.open(TIMER, json!({ "tab": tab })),
             what => {
                 let Some(t) = &mut self.timer else { return };

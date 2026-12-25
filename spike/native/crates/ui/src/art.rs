@@ -296,6 +296,23 @@ pub fn crest(window: &mut Window, set: Set, title: Bounds<Pixels>) {
     }
 }
 
+/// The game's Options header behind the title of Settings, `mid` its lettering's middle: PoE 1's wings and
+/// dome, PoE 2's hooded figure.
+pub fn options_crest(window: &mut Window, set: Set, mid: gpui::Point<Pixels>) {
+    let (high, up) = if set == Set::Poe1 { (96., 0.73) } else { (98., 0.779) };
+    let Some(img) = set.get("options-crest") else { return };
+    let (iw, ih) = natural(&img);
+    let wide = high * iw / ih;
+    whole(window, &img, rect(f32::from(mid.x) - wide / 2., f32::from(mid.y) - up * high, wide, high));
+}
+/// The game's bronze bar between two parts of a window: `down` its 12 pixels stand on end, else it lies, 8 high.
+pub fn rule(window: &mut Window, set: Set, area: Bounds<Pixels>, down: bool) {
+    let Some(img) = set.get(if down { "rule-v" } else { "rule-h" }) else { return };
+    let (iw, ih) = natural(&img);
+    let step = if down { (12., ih) } else { (iw * 8. / ih, 8.) };
+    tile(window, &img, area, step, (0., 0.));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -73,7 +73,7 @@ pub fn rewards(id: impl Into<SharedString>, all: impl Iterator<Item = (Reward, f
 }
 
 /// A heading of a part: small capitals, quiet.
-pub fn group(words: impl Into<SharedString>) -> Div { div().flex_none().label(MD).text_color(GOLD).child(words.into()) }
+pub fn group(words: impl Into<SharedString>) -> Div { woke_ui::parts::carved::head(words) }
 /// A small round tag.
 pub fn pill(id: impl Into<ElementId>, tone: Option<Rgba>) -> Stateful<Div> {
     div().placed(id).flex().flex_none().items_center().gap(px(4.)).max_w_full().px(px(7.)).num(XS).line_height(px(17.)).rounded(px(2.)).border_1().whitespace_nowrap()

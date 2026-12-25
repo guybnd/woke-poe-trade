@@ -19,6 +19,8 @@ use woke_ui::widgets::{item_picture, picture, shaded, tip};
 
 /// The title bar's height, and that bar alone.
 pub const BAR: f32 = 40.;
+/// The same of the app's own window.
+const OPTIONS_BAR: f32 = 44.;
 pub const SMALL: (f32, f32) = (256., BAR);
 /// Nothing lies under the solid part of the edge.
 const INSET: f32 = 11.;
@@ -346,6 +348,22 @@ impl Frame {
 
     // ---- drawing ----
 
+    fn bar(&self) -> f32 { if self.body.options() { OPTIONS_BAR } else { BAR } }
+    /// The bar of the app's own window: the Options header, dark letters on its bright plaque.
+    fn options_title(&self, head: &mut Head, cx: &mut Context<Self>) -> AnyElement {
+        let set = woke_ui::look::art(self.poe2);
+        let words = head.title.take().unwrap_or_else(|| self.spec.title.into());
+        let right = if set == art::Set::Poe2 { 14. } else { 10. };
+        let letters = |up: f32, ink: Rgba| div().absolute().top(px(up)).left_0().right_0().h(px(OPTIONS_BAR - 2.)).flex().items_center().justify_center().whitespace_nowrap().label(XL * 1.2).spaced(0.06).text_color(ink).child(words.clone());
+        let ends = div().absolute().top(px((OPTIONS_BAR - 22.) / 2.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(54. - right)).children(std::mem::take(&mut head.buttons))
+            .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
+        div().placed("title").absolute().top_0().left_0().right_0().h(px(OPTIONS_BAR))
+            .child(canvas(|_, _, _| (), move |b, _, w, _| { art::title_bar(w, set, b); art::options_crest(w, set, point(b.center().x, b.center().y - px(1.))) }).absolute().size_full())
+            .child(letters(1., ca(0xffecbe, 0.35))).child(letters(0., c(0x2a1a0b)))
+            .on_mouse_down(MouseButton::Left, cx.listener(move |f, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); if e.click_count == 1 { f.grab(None, e.position * zoom_of(f.screen) as f32, cx) } }))
+            .child(ends.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()))
+            .into_any_element()
+    }
     fn title(&self, head: &mut Head, bar: f32, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (set, small) = (woke_ui::look::art(self.poe2), self.kept.small.is_some());
         let words = head.title.take().unwrap_or_else(|| self.spec.title.into());
@@ -495,7 +513,7 @@ impl Render for Frame {
         let (small, own) = (self.kept.small.is_some(), |v: f64| px((v / z) as f32));
         let set = woke_ui::look::art(self.poe2);
         let busy = head.busy;
-        let title = self.title(&mut head, (w / z) as f32, window, cx);
+        let title = if self.body.options() && self.kept.small.is_none() { self.options_title(&mut head, cx) } else { self.title(&mut head, (w / z) as f32, window, cx) };
         let focus = self.body.focus(cx);
         let inside = div().placed(self.kind).track_focus(&focus).on_key_down(cx.listener(Self::key)).relative().flex().flex_col().w(own(w)).map(|d| match h {
             Some(h) => d.h(own(h)),
@@ -507,7 +525,7 @@ impl Render for Frame {
         let inside = if small { inside.bg(PANEL_SOLID).child(title).child(self.popups.clone()) } else {
             inside.border_1().border_color(c(0)).child(crate::site::inside(Some(cx.entity_id())))
                 .child(art::floor(set))
-                .child(div().flex().flex_col().flex_1().min_h_0().mt(px(BAR)).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(woke_ui::look::VEIL).map(|d| match beside {
+                .child(div().flex().flex_col().flex_1().min_h_0().mt(px(self.bar())).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(woke_ui::look::VEIL).map(|d| match beside {
                     None => d.child(gpui::selectable("words", self.body.view())),
                     Some((b, room)) => {
                         let list = self.parts((b.width.into(), room as usize), s, z)[0];
@@ -517,7 +535,7 @@ impl Render for Frame {
                 }))
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())
                 .child(title)
-                .children(self.next_time.as_ref().map(|n| div().absolute().top(px(BAR + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child(crate::site::over()).child("Next time:").child(keys(&n.0)).child(n.1)))
+                .children(self.next_time.as_ref().map(|n| div().absolute().top(px(self.bar() + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child(crate::site::over()).child("Next time:").child(keys(&n.0)).child(n.1)))
                 .children(self.note_drawn(known / z, (at.top / z, (s.h - at.top - known) / z), cx)).child(crate::site::inside(None)).child(self.popups.clone())
         };
         let (cell, me) = (self.drawn.clone(), cx.entity().downgrade());
@@ -535,7 +553,7 @@ impl Render for Frame {
                 let focus = f.body.focus(cx);
                 if !focus.contains_focused(w, cx) { w.focus(&focus, cx) }
             }))
-            .child(woke_ui::look::panel(z as f32, inside)).child(measure)
+            .child(if self.body.options() { woke_ui::look::own_panel(z as f32, inside) } else { woke_ui::look::panel(z as f32, inside) }).child(measure)
             .when(!small, |d| d.children(self.edges(cx))).children(self.holds(cx)).children(self.ears(cx));
         let (n, fade) = self.fade;
         if fade.is_zero() { return window.into_any_element() }
