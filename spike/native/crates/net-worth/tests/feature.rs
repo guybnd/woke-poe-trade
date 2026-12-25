@@ -451,3 +451,76 @@ fn what_prices_did_is_told() {
     h.act(Do::Inflation(false));
     while app.settings.lock().unwrap()["woke"] != json!({ "rateTime": "all" }) { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(2)) }
 }
+
+// ---- found in review: each fails at 4de970ecf ----
+fn clocks(app: &Fake, ms: u64) -> i64 { let a = app.clocks.load(SeqCst); std::thread::sleep(Duration::from_millis(ms)); app.clocks.load(SeqCst) - a }
+#[test]
+fn rests_while_a_read_waits_for_prices() {
+    zone();
+    let app = Arc::new(Fake::default());
+    *app.settings.lock().unwrap() = json!({ "widgets": [{ "wmType": KIND, "wmId": 1 }] });
+    (*app.sales.lock().unwrap(), *app.days.lock().unwrap()) = (json!([]), json!({ "dates": [], "rows": {} }));
+    app.now.store(T0, SeqCst);
+    let (all, h) = begin(&app, Game::Poe1, "L");
+    until("it starts", &h, |s| s.sales.known);
+    std::thread::sleep(Duration::from_millis(100));
+    let before = clocks(&app, 1000);
+    stash_read(&app, &all, T0 + 30_000, 1., 1.);
+    std::thread::sleep(Duration::from_millis(100));
+    let early = clocks(&app, 1000);
+    app.now.store(T0 + HOUR, SeqCst);
+    all.told("stash-reader", &status(T0 + HOUR));
+    std::thread::sleep(Duration::from_millis(100));
+    let late = clocks(&app, 1000);
+    assert!(late < 50, "clock asked in a second: idle {before}, waiting early {early}, waiting after an hour {late}");
+}
+#[test]
+fn rests_while_a_file_is_held() {
+    let (app, all, h) = made(false);
+    stash_read(&app, &all, T0, 1., 0.);
+    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(200));
+    *app.held.lock().unwrap() = "L-gains".into();
+    stash_read(&app, &all, T0 + HOUR, 2., 0.);
+    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(400));
+    std::thread::sleep(Duration::from_millis(100));
+    let n = clocks(&app, 1000);
+    drop(h);
+    assert!(n < 50);
+}
+#[test]
+fn there_and_back() {
+    let (app, all, h) = made(false);
+    stash_read(&app, &all, T0, 1., 0.);
+    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(200));
+    h.act(Do::Shown(true));
+    until("open", &h, |s| s.worth.is_some());
+    app.slow.store(150, SeqCst);
+    all.played(woke_feature::Played::new(Game::Poe1, "M"));
+    std::thread::sleep(Duration::from_millis(30));
+    all.played(woke_feature::Played::new(Game::Poe1, "L"));
+    all.prices(book(false, "L", T0));
+    std::thread::sleep(Duration::from_millis(20));
+    all.played(woke_feature::Played::new(Game::Poe1, "M"));
+    std::thread::sleep(Duration::from_millis(20));
+    all.played(woke_feature::Played::new(Game::Poe1, "L"));
+    all.prices(book(false, "L", T0));
+    std::thread::sleep(Duration::from_millis(1500));
+    app.slow.store(0, SeqCst);
+    stash_read(&app, &all, T0 + HOUR, 2., 0.);
+    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(400));
+}
+#[test]
+fn poe2_sync_before_prices() {
+    zone();
+    let app = Arc::new(Fake::default());
+    *app.settings.lock().unwrap() = json!({ "widgets": [{ "wmType": KIND, "wmId": 1 }] });
+    *app.sales.lock().unwrap() = json!([]);
+    app.now.store(T0, SeqCst);
+    let (all, h) = begin(&app, Game::Poe2, "L");
+    until("it starts", &h, |s| s.sales.known);
+    all.told("poe2-stash", &json!({ "league": "L", "readAt": T0, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": [{ "id": "1", "name": "", "typeLine": "Divine Orb", "baseType": "Divine Orb", "frameType": 5, "category": "currency", "icon": "", "stack": 2, "tab": "Sell", "x": 0, "y": 0, "ask": null, "indexed": T0, "readAt": T0 }] }));
+    std::thread::sleep(Duration::from_millis(200));
+    all.prices(book(true, "L", T0));
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(app.points.lock().unwrap().len(), 1, "the sync's point");
+}

@@ -21,7 +21,7 @@ pub struct Fake {
     /// The answer to "stash-reader-read".
     pub read: Mutex<Option<Asked>>, pub opened: Mutex<Vec<Value>>, pub client: Mutex<Option<Client>>,
     /// What the background answers to the rest, and what it was asked.
-    pub says: Mutex<HashMap<String, Value>>, pub asked: Mutex<Vec<(String, Value)>>,
+    pub says: Mutex<HashMap<String, Value>>, pub asked: Mutex<Vec<(String, Value)>>, pub clocks: AtomicI64, pub slow: AtomicI64, pub held: Mutex<String>,
 }
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { Arc::new(self.settings.lock().unwrap().clone()) }
@@ -29,6 +29,9 @@ impl App for Fake {
     fn ask(&self, _: Option<Game>, op: &str, args: &Value) -> Asked {
         let at = || format!("{}/{}", args["collection"].as_str().unwrap(), args["key"].as_str().unwrap());
         if self.locked.load(SeqCst) && op.starts_with("doc-") { return Err("held by another program".into()) }
+        let held = self.held.lock().unwrap().clone();
+        if !held.is_empty() && op.starts_with("doc-") && at().ends_with(&held) { return Err("held by another program".into()) }
+        if op == "stash-cache" { std::thread::sleep(Duration::from_millis(self.slow.load(SeqCst) as u64)) }
         Ok(match op {
             "doc-get-strict" | "doc-get" => self.docs.lock().unwrap().get(&at()).unwrap_or(&Value::Null).to_string(),
             "doc-put" => { self.docs.lock().unwrap().insert(at(), args["value"].clone()); "true".into() }
@@ -84,7 +87,7 @@ impl Outside for Rest {
     fn areas(&self) -> Option<Table> { Table::read(&std::fs::read(public().join("data/poe2/areas.json")).unwrap()).ok() }
     fn client(&self, _: Game) -> Option<Client> { self.0.client.lock().unwrap().clone() }
     fn unid(&self, name: &str, _: &str, _: Option<i64>) -> Option<f64> { self.0.unids.lock().unwrap()[name].as_f64() }
-    fn now(&self) -> i64 { self.0.now.load(SeqCst) }
+    fn now(&self) -> i64 { self.0.clocks.fetch_add(1, SeqCst); self.0.now.load(SeqCst) }
 }
 pub fn begin(app: &Arc<Fake>, game: Game, league: &str) -> (Features, Handle<NetWorth>) {
     let all = Features::new(app.clone(), Played::new(game, league));
