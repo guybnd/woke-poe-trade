@@ -129,7 +129,7 @@
    "proof": "Pictures before, after and after the restart: the ticks, range and columns follow; `config.json` has the values.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2116,7 +2116,7 @@
    "proof": "Each shuts that window only; the game got no key (`got`).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2418,7 +2418,7 @@
    "proof": "Pictures: what each one is; the point under the mouse, kept by a click, let go by the next.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2562,7 +2562,7 @@
    "proof": "Pictures; clipboard holds the name; `js`: the kill's form is open.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2577,7 +2577,7 @@
    "proof": "Escape keeps the old price, Enter saves 777; the game has the keyboard back after both and got no key or click.",
    "needs": "",
    "leaves": "One card of many, PoE 1 only. The Stacked decks window is a row of its own.",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
