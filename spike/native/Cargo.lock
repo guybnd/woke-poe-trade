@@ -7351,10 +7351,12 @@ dependencies = [
  "woke-pob",
  "woke-price",
  "woke-screen",
+ "woke-searches",
  "woke-settings",
  "woke-setup",
  "woke-signin",
  "woke-tab",
+ "woke-trades",
  "woke-ui",
  "woke-web",
  "woke-window",
@@ -7720,13 +7722,47 @@ dependencies = [
 ]
 
 [[package]]
-name = "woke-search-rows"
+name = "woke-searches"
 version = "0.0.0"
 dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "regex",
+ "serde_json",
+ "url",
+ "woke-base",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-net",
+ "woke-panel",
+ "woke-price",
+ "woke-settings",
+ "woke-tree",
+ "woke-ui",
+ "woke-window",
+]
+
+[[package]]
+name = "woke-sessions"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "regex",
  "serde",
  "serde_json",
+ "woke-base",
+ "woke-clock",
  "woke-core",
+ "woke-feature",
  "woke-net",
+ "woke-play",
+ "woke-price",
+ "woke-settings",
 ]
 
 [[package]]
@@ -7802,6 +7838,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-trades"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-choices",
+ "woke-clock",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-net",
+ "woke-panel",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
+]
+
+[[package]]
+name = "woke-tree"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde_json",
+ "woke-base",
+]
+
+[[package]]
 name = "woke-ui"
 version = "0.0.0"
 dependencies = [
@@ -7811,6 +7882,7 @@ dependencies = [
  "image",
  "serde_json",
  "woke-base",
+ "woke-tree",
 ]
 
 [[package]]

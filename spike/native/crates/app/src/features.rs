@@ -15,6 +15,9 @@ use woke_settings::Game;
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
+///
+/// Trades (woke_trades) and Trade searches (woke_searches) join with their windows:
+/// as long as today's pages do the same work, each line would be heard twice.
 fn all(_to: &Features) {}
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(_of: &Features, _to: &mut Windows) {}
