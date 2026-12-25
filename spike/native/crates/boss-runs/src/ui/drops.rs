@@ -73,7 +73,9 @@ impl BossRunsWindow {
         let cell = col(COLS[1]).gap(px(4.));
         if let Some(t) = self.typing.as_ref().filter(|t| self.is_typing(&t.what) && matches!(&t.what, What::Price { drop, .. } if *drop == d.name)) {
             let word = words::typed_unit(&s.rates, &d.name).word;
-            return cell.child(well(true).placed("price-box").w(wide(74.)).h(tall(22.)).px(px(4.)).child(t.field.clone()).tooltip(tip(format!("Your price for one, in {word}. Enter keeps it, Esc cancels"))))
+            return cell.child(well(true).placed("price-box").w(wide(74.)).h(tall(22.)).px(px(4.)).child(t.field.clone())
+                // The box's own, not the row's menu.
+                .on_mouse_down(gpui::MouseButton::Right, |_, _, cx| cx.stop_propagation()).tooltip(tip(format!("Your price for one, in {word}. Enter keeps it, Esc cancels"))))
         }
         let asked = s.asked.contains(&d.name);
         let tag = if d.price.mode.is_some() {

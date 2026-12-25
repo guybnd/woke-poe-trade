@@ -57,6 +57,9 @@ pub struct BossRunsWindow {
     focus: FocusHandle,
     /// As last drawn.
     now: Arc<State>,
+    /// How often the icon had opened it, once there was something to draw.
+    opened: Option<u32>,
+    in_sight: bool,
     /// The boss that is open.
     boss: String,
     tab: Tab,
@@ -93,11 +96,13 @@ impl Body for BossRunsWindow {
         if let Some(boss) = to["log"].as_str() { return self.start_log(boss.into(), cx) }
         match to["tab"].as_str() { Some("drops") => self.tab = Tab::Drops, Some("kills") => self.tab = Tab::Kills, Some("rates") => self.tab = Tab::Rates, _ => {} }
     }
-    fn shown(&mut self, on: bool, _: &mut Context<Self>) { self.of.act(Do::Open(on)) }
+    fn shown(&mut self, on: bool, _: &mut Context<Self>) { self.in_sight = on; self.of.act(Do::Open(on)) }
+    fn up(&mut self, on: bool, _: &mut Context<Self>) { if !on { self.of.act(Do::Away) } }
     fn back_out(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
         cx.notify();
         // What was typed is dropped.
-        self.typing.take().is_some() || self.other.clear(cx) || self.more.clear(cx) || self.pricing.take().is_some()
+        let form = self.tab == Tab::Kills && self.log.is_some();
+        self.typing.take().is_some() || (form && self.other.clear(cx)) || (self.tab == Tab::Rates && self.more.clear(cx)) || (self.tab == Tab::Drops && self.pricing.take().is_some())
     }
 }
 
@@ -106,7 +111,7 @@ impl BossRunsWindow {
         follow(&of, cx);
         let other = Finder::new("Something else… (search prices)", |this| &mut this.other, w, cx);
         let more = Finder::new("Add a drop to this boss…", |this| &mut this.more, w, cx);
-        BossRunsWindow { of, at, focus: cx.focus_handle(), now: Arc::default(), boss: String::new(), tab: Tab::default(), typing: None, ahead: None, pricing: None, log: None, other, more, scroll: Default::default() }
+        BossRunsWindow { of, at, focus: cx.focus_handle(), now: Arc::default(), opened: None, in_sight: false, boss: String::new(), tab: Tab::default(), typing: None, ahead: None, pricing: None, log: None, other, more, scroll: Default::default() }
     }
     fn edit(&self, e: Edit) { self.of.act(Do::Edit(e)) }
     fn open(&self) -> Option<&Weighed> { self.now.bosses.get(self.now.open) }
@@ -137,6 +142,8 @@ impl BossRunsWindow {
     fn keep(&mut self, cx: &mut Context<Self>) {
         let Some(t) = self.typing.take() else { return };
         cx.notify();
+        // What was typed is newer than the wheel's.
+        self.ahead = None;
         let text = t.field.read(cx).text().trim().to_string();
         if text == t.was { return }
         let number = times::number(&text).filter(|n| *n >= 0.);
@@ -213,11 +220,13 @@ impl Render for BossRunsWindow {
         let body = div().flex().flex_col().flex_1().min_h_0();
         let Some(now) = self.of.state() else { return body.h(px(544.)) };
         // The icon over the game opened it.
-        if now.opened != self.now.opened { self.tab = Tab::Drops }
+        if self.opened.replace(now.opened).is_some_and(|n| n != now.opened) { self.tab = Tab::Drops }
+        // Made anew after a fault, it doesn't know of this window.
+        if self.in_sight && !now.looked_at { self.of.act(Do::Open(true)) }
         self.now = now;
         // Its form goes with the boss it's for.
         let boss = self.open().map_or(String::new(), |w| w.worth.boss.id.clone());
-        if self.boss != boss { self.scroll[1].set_offset(Default::default()); self.log = self.log.take().filter(|l| l.boss == boss); (self.boss, self.pricing) = (boss, None) }
+        if self.boss != boss { self.keep(cx); self.scroll[1].set_offset(Default::default()); self.log = self.log.take().filter(|l| l.boss == boss); (self.boss, self.pricing) = (boss, None) }
         let waits = self.now.prices_at.is_none();
         body.child(self.tools(cx))
             .when(waits, |d| d.child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).num(SM).border_1().border_color(LINE).bg(ca(0, 0.55)).child(icon('\u{f05a}', XS).text_color(INFO)).child("Waiting for poe.ninja prices.")))

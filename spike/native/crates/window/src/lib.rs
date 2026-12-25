@@ -105,6 +105,8 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     fn go(&mut self, _to: &Value, _: &mut Window, _: &mut Context<Self>) {}
     /// It came into sight, or went: the overlay, its X, and its title bar alone count.
     fn shown(&mut self, _on: bool, _: &mut Context<Self>) {}
+    /// The same, but minimized it is still there: for what goes on then.
+    fn up(&mut self, _on: bool, _: &mut Context<Self>) {}
     /// Escape: something of its own first (an open field, a detail). Menus are the frame's. False: nothing was open.
     fn back_out(&mut self, _: &mut Window, _: &mut Context<Self>) -> bool { false }
     /// A key nobody in the window took. True: it did something.
@@ -127,6 +129,7 @@ trait Held {
     fn head(&self, w: &mut Window, cx: &mut App) -> Head;
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App);
     fn shown(&self, on: bool, cx: &mut App);
+    fn up(&self, on: bool, cx: &mut App);
     fn back_out(&self, w: &mut Window, cx: &mut App) -> bool;
     fn key(&self, e: &KeyDownEvent, w: &mut Window, cx: &mut App) -> bool;
     fn search_box(&self, cx: &App) -> Option<Entity<Field>>;
@@ -139,6 +142,7 @@ impl<B: Body> Held for Entity<B> {
     fn head(&self, w: &mut Window, cx: &mut App) -> Head { self.update(cx, |b, cx| b.head(w, cx)) }
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App) { self.update(cx, |b, cx| { b.go(to, w, cx); cx.notify() }) }
     fn shown(&self, on: bool, cx: &mut App) { self.update(cx, |b, cx| b.shown(on, cx)) }
+    fn up(&self, on: bool, cx: &mut App) { self.update(cx, |b, cx| b.up(on, cx)) }
     fn back_out(&self, w: &mut Window, cx: &mut App) -> bool { self.update(cx, |b, cx| b.back_out(w, cx)) }
     fn key(&self, e: &KeyDownEvent, w: &mut Window, cx: &mut App) -> bool { self.update(cx, |b, cx| b.key(e, w, cx)) }
     fn search_box(&self, cx: &App) -> Option<Entity<Field>> { self.read(cx).search_box() }

@@ -33,7 +33,12 @@ impl Asks {
     /// Read again for a question when no game runs: the overlay lets go of it then.
     fn data(&self, game: Game) -> Option<Arc<GameData>> {
         let had = lock(&DATA)[usize::from(game == Game::Poe2)].upgrade();
-        had.or_else(|| GameData::load(&(self.root)(game), if game == Game::Poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).ok().map(Arc::new))
+        had.or_else(|| {
+            let data = Arc::new(GameData::load(&(self.root)(game), if game == Game::Poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).ok()?);
+            // The next question finds it while a look-up still holds it.
+            data_is(&data);
+            Some(data)
+        })
     }
 }
 impl Outside for Asks {

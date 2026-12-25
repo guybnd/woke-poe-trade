@@ -189,6 +189,8 @@ fn icon(p: &mut Play) {
     // "Log a kill" of its menu, and a click with the overlay up.
     let act = |p: &mut Play, act: &'static str| { let d = d.clone(); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| c.act("boss-runs", act, "")))) };
     let boss = if p.poe2 { "poe2-xesht" } else { "uber-exarch" };
+    // Clicked before, with the window gone since: the form comes up all the same.
+    act(p, "activate");
     act(p, "log");
     p.saved("the arena's", |s| s["selected"] == boss);
     let end = Instant::now() + Duration::from_secs(5);
@@ -270,7 +272,7 @@ fn steps(p: &mut Play) {
     let row = p.r.at(&format!("rate-{drop}"));
     let at = p.beside("rate", row);
     p.r.left(at.center());
-    p.write("12.5");
+    p.write("12,5");
     p.r.key("enter");
     p.saved("my rate", |s| s["rates"][boss][drop] == 0.125);
     if !p.poe2 {
