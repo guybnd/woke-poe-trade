@@ -23,7 +23,7 @@ impl Panel {
         if g.expanded {
             for f in &g.stats { rows.push(cx.part(self, window, |t, w, cx| t.group_row(f, None, w, cx))) }
         }
-        div().flex().flex_col().when(faded && g.meta.disabled, |d| d.opacity(0.5)).children(rows).into_any_element()
+        div().flex().flex_col().when(faded, |d| d.opacity(0.5)).children(rows).into_any_element()
     }
 
     /// `head`: the group, on its own row.

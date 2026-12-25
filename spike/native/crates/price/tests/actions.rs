@@ -5,6 +5,7 @@
 mod print;
 #[allow(dead_code)]
 mod saved;
+mod as_today;
 
 use print::{Tally, differ, plain};
 use serde_json::{Value, json};
@@ -92,7 +93,9 @@ fn counts(o: &mut Open) -> Value {
 /// The list as laid out: headings, rows, and the gold lines over them.
 fn list_of(o: &mut Open) -> Value {
     let side = |s: AffixSide| match s { AffixSide::Prefix => "[prefix]", AffixSide::Suffix => "[suffix]", AffixSide::Both => "[both]" };
-    let l = layout(&o.g.data, o.item, &o.preset.stats, &o.edits.shown(false, &o.preset.filters));
+    let shown = o.edits.shown(false, &o.preset.filters);
+    let stats = as_today::fold_ticked(&o.g.data, o.item, &o.preset.stats, &shown).0;
+    let l = layout(&o.g.data, o.item, &stats, &shown);
     let rows: Vec<String> = l.lines.iter().map(|x| match x {
         Line::Separator => "---".into(),
         Line::Heading { side: s, .. } => side(*s).into(),

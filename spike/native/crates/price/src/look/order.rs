@@ -149,15 +149,16 @@ pub fn layout(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], shown
     let picks: HashSet<usize> = tiles.iter().flat_map(Tiles::cells).filter_map(|c| c.row).collect();
     let owned = |i: usize, f: &StatFilter| picks.contains(&i) && tiles::is_header_row(f);
     let at_top = |i: usize| matches!(&stats[i], FilterOrGroup::Row(f) if owned(i, f) || is_chip(f));
-    let kept_away = |i: usize| match &stats[i] {
-        FilterOrGroup::Row(f) => !(owned(i, f) || (!f.disabled && picks.contains(&i))) && f.hidden.is_some(),
+    // A ticked one is searched, so it stays in sight.
+    let kept_away = |i: usize| !is_ticked(&stats[i]) && match &stats[i] {
+        FilterOrGroup::Row(f) => !owned(i, f) && f.hidden.is_some(),
         FilterOrGroup::Group(g) => g.meta.hidden.is_some(),
     };
     let listed: Vec<usize> = (0..stats.len())
         .filter(|&i| !matches!(&stats[i], FilterOrGroup::Row(f) if (is_empty_row(f) && f.disabled) || is_header_box(f) || f.room_strip))
         .collect();
     let counted: Vec<usize> = listed.iter().copied()
-        .filter(|&i| (shown.hidden_too || is_ticked(&stats[i]) || !kept_away(i)) && (is_ticked(&stats[i]) || !at_top(i)))
+        .filter(|&i| (shown.hidden_too || !kept_away(i)) && (is_ticked(&stats[i]) || !at_top(i)))
         .collect();
 
     // In a tooltip's order.
