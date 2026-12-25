@@ -65,6 +65,7 @@ fn show_site(ask: Site, back: &Back) {
     if matches!(ask.ask, sites::Ask::Open(_) | sites::Ask::Shut | sites::Ask::Place(None)) { holds(ask.id, false) }
     // Made with nothing borrowed: Windows may call back meanwhile.
     let all = SITES.with(|s| s.borrow().clone()).or_else(|| {
+        if ask.ask == sites::Ask::Shut { return None }
         let made = (|| {
             let keys = Keys { ours: Arc::new(is_ours), held: Arc::new(|on| platform::send(Cmd::SiteKey(on.then(|| site_keys().0.clone())))) };
             // The trade site is the only one shown signed in, by the browser that has the login.
@@ -566,7 +567,11 @@ impl Tools {
     /// One of them wants something. False: there is no browser for it yet; `SitesReady` says when.
     pub fn site(&mut self, id: u64, ask: sites::Ask, cx: &mut Context<Self>) -> bool {
         if self.leaving.is_some() { self.starts = true; return false }
-        if self.window.is_none() && !self.worn() { self.start(cx) }
+        if self.window.is_none() {
+            // After this: the one that asks is in the middle of something.
+            if self.worn() { cx.defer(|cx| site::fail_all(cx)); return false }
+            self.start(cx)
+        }
         let Some(w) = self.window.as_ref().filter(|w| w.held.ready()) else { return false };
         let (tell, at) = (self.tell.clone(), w.id);
         let back: Back = Arc::new(move |site, heard| { let _ = tell.unbounded_send((at, Heard::Site(site, heard))); });
