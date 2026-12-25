@@ -652,11 +652,24 @@ impl Tools {
     pub fn own(&mut self, at: Vec<Placed>, away: bool) {
         let now = (at, away);
         if self.own == now { return }
+        let first = self.own.0.is_empty().then(|| now.0.first().map(|p| p.at)).flatten();
         self.own = now;
         let Some(w) = &self.window else { return };
         self.stand_own(&w.browser);
+        if let Some(at) = first { self.tell_site(at, w.browser.mouth()) }
         // At rest it was told that nothing on it is.
-        if self.seen && !self.own.0.is_empty() { sites_seen(&w.browser, true) }
+        if self.seen && !self.own.0.is_empty() {
+            sites_seen(&w.browser, true);
+            platform::send(Cmd::Lift)
+        }
+    }
+    /// To the log, once a site that came on screen had time to: whether it is really there.
+    fn tell_site(&self, at: [i32; 4], mouth: woke_web::Mouth) {
+        let clock = self.clock.clone();
+        self.clock.spawn(async move {
+            clock.timer(Duration::from_secs(1)).await;
+            mouth.later(move || if let Some((_, w)) = page::stage() { platform::log(format!("a site in a native window: {}", woke_web::above::told(w.0 as isize, platform::overlay(), at))) });
+        }).detach();
     }
     fn stand_own(&self, browser: &Browser) {
         let (at, away) = self.own.clone();
