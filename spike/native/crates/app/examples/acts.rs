@@ -47,6 +47,9 @@ static ITEM: Mutex<String> = Mutex::new(String::new());
 const HANG: u32 = WM_APP + 1;
 /// How long the stand-in takes to copy it, in ms.
 static LAG: AtomicU64 = AtomicU64::new(0);
+/// It reads one message in so many ms, as a game does that looks once a picture. And how long it takes over no longer being in front.
+static READS: AtomicU64 = AtomicU64::new(0);
+static LEAVES: AtomicU64 = AtomicU64::new(0);
 static SAID: Mutex<Vec<String>> = Mutex::new(vec![]);
 /// What the app last said keeps its window over the game.
 static HOLDS: Mutex<String> = Mutex::new(String::new());
@@ -132,6 +135,8 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             let up: Vec<u16> = DOWN.lock().unwrap().iter().copied().filter(|k| !sent.contains(k) && unsafe { GetAsyncKeyState(*k as i32) } >= 0).collect();
             GONE.lock().unwrap().extend(up);
         }
+        WM_ACTIVATE if game && wp.0 & 0xFFFF == 0 => { wait(LEAVES.swap(0, Ordering::Relaxed)); return unsafe { DefWindowProcW(h, m, wp, lp) } }
+        WM_CAPTURECHANGED if game && lp.0 != 0 && lp.0 != h.0 as isize => got("another has the right".into()),
         // See `odd`.
         WM_MOUSEACTIVATE if unsafe { GetWindowLongPtrW(h, GWL_USERDATA) } == 2 => return LRESULT(MA_NOACTIVATE as isize),
         // As a game does that turns or walks with it: it hears the end wherever the mouse is by then.
@@ -153,7 +158,7 @@ fn window(title: &str, at: (i32, i32, i32, i32), game: bool) -> HWND {
         SetWindowLongPtrW(h, GWL_USERDATA, game as isize);
         tx.send(h.0 as isize).unwrap();
         let mut m = MSG::default();
-        while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
+        while GetMessageW(&mut m, None, 0, 0).as_bool() { if game { wait(READS.load(Ordering::Relaxed)) } DispatchMessageW(&m); }
     });
     HWND(rx.recv().unwrap() as *mut _)
 }
@@ -1343,9 +1348,11 @@ fn refused_check(t: &mut Try, other: HWND, item: &std::path::Path) {
     wait(90);
     combo(&[VK_CONTROL, letter('D')]);
     wait(1500);
-    let g = got();
+    let (g, s) = (got(), said());
+    let shut = state(t);
+    let opened = s.iter().any(|l| l.contains("without the keyboard"));
     let last = g.iter().rposition(|k| k.starts_with("paste["));
-    t.say("refused the front, and a line that waited is typed: both lines come whole, and the game gets their last Escape", pastes(&g) == 2 && last.is_some_and(|i| has(&g[i..], "+Esc")), format!("game {g:?}"));
+    t.say("refused the front, and a line that waited is typed: both lines come whole, and the game gets their last Escape", pastes(&g) == 2 && last.is_some_and(|i| has(&g[i..], "+Esc")) && opened && all_shut(&shut), format!("the check opened without the keyboard: {opened}, then {shut}, game {g:?}"));
     t.say("refused the front, no check had the keyboard by itself", had == 0, format!("{had} had it"));
     t.tell("refuse off");
     t.fresh();
@@ -1412,11 +1419,13 @@ fn held_as_it_opens(t: &mut Try, item: &std::path::Path) {
                 wait(25);
                 if slow { keys(&[(letter('D'), false), (VK_CONTROL, false)]); }
                 wait(5);
-                if tapped { press(true); wait(10); press(false) } else if own == "Shift" { press(true) }
+                // As the item comes, in a game that reads its keys once a picture.
+                if tapped { READS.store(16, Ordering::Relaxed); wait(30); press(true); wait(10); press(false) } else if own == "Shift" { press(true) }
                 let (from, mut s) = (Instant::now(), vec![]);
                 while from.elapsed() < Duration::from_millis(1500) && !(t.ours() && s.iter().any(|l: &String| l.starts_with("check: copied"))) { s.extend(said()); wait(10) }
                 if !slow { keys(&[(letter('D'), false), (VK_CONTROL, false)]); }
                 wait(400);
+                READS.store(0, Ordering::Relaxed);
                 s.extend(said());
                 let (ours, g) = (t.ours(), got());
                 let joined = s.iter().any(|l| l.contains("asked joined to the game and the overlay: given"));
@@ -1434,10 +1443,14 @@ fn held_as_it_opens(t: &mut Try, item: &std::path::Path) {
                 wait(40);
                 press(false);
                 wait(100);
-                let after = of(&got());
+                let after = got();
+                let again = after.iter().any(|k| k.starts_with("again "));
+                let after: Vec<String> = of(&after).iter().map(|k| k.replace("again ", "+")).collect();
+                if again { println!("NOTE {what}, {way}: Windows counted that key as still down in the game") }
+                let g = of(&g);
                 let free = t.free(&BTreeSet::from([VK_CONTROL.0, VK_SHIFT.0, VK_SPACE.0, letter('D').0, w.0]));
-                let end = format!("the overlay in front: {ours}, before it the game heard {:?}, of the end {released:?}, its key shut it: {}, the next press {after:?}, a held one taken for let go: {forgot}, {free:?}", of(&g), back.is_some());
-                let right = ours && back.is_some() && after == [format!("+{own}"), format!("-{own}")] && !forgot && free.is_ok();
+                let end = format!("the overlay in front: {ours}, before it the game heard {g:?}, of the end {released:?}, its key shut it: {}, the next press {after:?}, a held one taken for let go: {forgot}, {free:?}", back.is_some());
+                let right = ours && back.is_some() && after == [format!("+{own}"), format!("-{own}")] && !forgot && free.is_ok() && (!tapped || g == ["+W", "-W"]);
                 ends.push((way, joined, right, end));
                 if back.is_none() { combo(&RESCUE); back_in(t, 1500); wait(200) }
             }
@@ -1451,9 +1464,36 @@ fn held_as_it_opens(t: &mut Try, item: &std::path::Path) {
             t.say(&format!("{what}: it ends the same whichever way the overlay came to the front"), ends.iter().all(|e| e.3 == ends[0].3), format!("{ways:?}"));
         } else { println!("UNPROVEN {what}: Windows gave the front one way only, {ways:?}, so the two can't be compared") }
     }
-    ITEM.lock().unwrap().clear();
     t.fresh();
     t.stuck("what was held as a check opened");
+    // The game stops right as it hears that it's no longer in front: nobody waits for it, and what comes of it late
+    // doesn't bring back what the player shut.
+    for shuts in [true, false] {
+        let what = if shuts { "the game stops as the check asks for the front, and Escape shuts the check meanwhile" } else { "the game stops as the check asks for the front" };
+        t.fresh();
+        t.tell("refuse plain");
+        LAG.store(60, Ordering::Relaxed);
+        LEAVES.store(1200, Ordering::Relaxed);
+        combo(&[VK_CONTROL, letter('D')]);
+        wait(600);
+        let s = said();
+        let gave_up = s.iter().any(|l| l.contains("no answer in time: taken apart"));
+        let up = s.iter().any(|l| l.starts_with("check: copied")) && overlay_shows(t.pid);
+        if shuts { combo(&[VK_ESCAPE]) }
+        wait(1500);
+        let (s2, front) = (state(t), who());
+        let (playing, shows) = (t.playing(), overlay_shows(t.pid));
+        let right = if shuts { playing && !shows && all_shut(&s2) } else { shows && (playing || t.ours()) };
+        LAG.store(0, Ordering::Relaxed);
+        LEAVES.store(0, Ordering::Relaxed);
+        t.tell("refuse off");
+        combo(&RESCUE);
+        let back = back_in(t, 1500);
+        wait(300);
+        t.say(what, gave_up && up && right && back.is_some(), format!("given up in time: {gave_up}, the check showed: {up}, 1.5 s later {s2}, on screen: {shows}, in front {front}, after the rescue key {back:?} ms; {:?}", s.iter().filter(|l| l.contains("asked joined") || l.contains("keyboard")).collect::<Vec<_>>()));
+    }
+    works_again(t, "after all that");
+    ITEM.lock().unwrap().clear();
 }
 /// Nothing of ours opens or stays over another program, and the game is the window the player went to.
 fn went_elsewhere(t: &mut Try, other: HWND, item: &std::path::Path) {

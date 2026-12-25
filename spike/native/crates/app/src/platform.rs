@@ -1101,6 +1101,14 @@ fn on_foreground() {
     with(|s| s.friends = friends.clone());
     let is_overlay = overlay != 0 && fg == overlay || friends.contains(&fg);
     if fg != 0 { nobody_yet_over() }
+    if fg == overlay && fg != 0 {
+        let last = LAST_FRONT.load(Ordering::SeqCst);
+        if MAY_COME_LATE.swap(false, Ordering::SeqCst) && !was_open && last != 0 && !with(|s| s.touch.typing()) {
+            log("the overlay came to the front long after it was asked for: it stays shut");
+            force_foreground(hwnd(last));
+            return
+        }
+    } else if fg != 0 && !is_overlay { LAST_FRONT.store(fg, Ordering::SeqCst) }
     // It was to be ready for the game, and the player went elsewhere.
     if fg != 0 && !is_game && !is_overlay && with(|s| s.own_registered) { unregister() }
     // Before all that returns here: a snipping tool has an Escape of its own.
@@ -1242,13 +1250,21 @@ fn force_foreground(target: HWND) -> bool {
     if let Asked { given: false, gone: false, .. } = a { log(format!("Windows refused to change who is in front: {}; {}", in_front(), a.how())) }
     a.given
 }
+/// A call for the front that was given up still runs, and may bring the overlay there once the game goes on.
+static MAY_COME_LATE: AtomicBool = AtomicBool::new(false);
+/// The last window in front that isn't the overlay.
+static LAST_FRONT: AtomicIsize = AtomicIsize::new(0);
 /// The ordinary way was refused. Only for a press of the player's that is still wanted, and with the game in front.
 fn ask_as_the_game(ov: isize) -> bool {
     let left = lock(&OPENING).pressed(since_start());
     let game = with(|s| s.game);
     let (Some(left), true) = (left, game != 0 && unsafe { GetForegroundWindow() }.0 as isize == game) else { return false };
     let from = Instant::now();
+    // Windows tells of the game once more after a refusal, and that may come while this waits: it's open all the same.
+    with(|s| s.kept = true);
     let said = shared::ask(game, ov, left);
+    with(|s| s.kept = false);
+    if said == shared::Said::TooLong { MAY_COME_LATE.store(true, Ordering::SeqCst) }
     log(format!("the overlay {}, {} ms", said.words(), from.elapsed().as_millis()));
     said == shared::Said::Given
 }
@@ -1361,6 +1377,8 @@ fn open_now() {
     nobody_yet_over();
     let given = !REFUSES.load(Ordering::Relaxed) && (!REFUSES_PLAIN.load(Ordering::Relaxed) && force_foreground(hwnd(ov)) || ask_as_the_game(ov));
     let (game, fg) = (with(|s| s.game), unsafe { GetForegroundWindow() }.0 as isize);
+    // The game closed or the player went elsewhere while that waited, and it is shut.
+    if !with(|s| s.open) { return on_foreground() }
     let own = with(|s| std::mem::take(&mut s.own_opens));
     with(|s| s.own_front = own.then_some(ticks() as u32));
     // Nobody in front: the game had it last, and the hotkeys are the way back to it.
@@ -1424,11 +1442,13 @@ fn escape_tick() {
 }
 /// Lines end with an Escape of the app's own, which is the game's. One that waited is typed over an overlay that
 /// opened since: that shuts, as for a line just asked for.
-fn escape_is_the_games() {
-    if !with(|s| s.escape_on) { return }
+/// True: something was done about it, which may have taken a while.
+fn escape_is_the_games() -> bool {
+    if !with(|s| s.escape_on) { return false }
     shut_kept();
     with(|s| s.escape.let_go());
     escape_as_kept();
+    true
 }
 
 /// A line is on its way to the game, and the overlay is open over it without the
@@ -1485,7 +1505,11 @@ impl Pc for Windows {
     fn held(&self) -> Vec<u16> {
         [VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU].into_iter().filter(|k| unsafe { GetAsyncKeyState(k.0 as i32) } < 0).map(|k| k.0).collect()
     }
-    fn send(&mut self, keys: &[Key]) -> bool { escape_is_the_games(); woke_background::log::soon(); send_keys(&keys.iter().map(|k| key(k.vk, k.down)).collect::<Vec<_>>()) }
+    fn send(&mut self, keys: &[Key]) -> bool {
+        // Then all is looked at once more: who is in front, and that no Shift or Ctrl went down since.
+        if escape_is_the_games() && (self.front() != Front::Game || self.held().iter().any(|vk| !keys.iter().any(|k| k.vk == *vk && !k.down))) { return false }
+        woke_background::log::soon(); send_keys(&keys.iter().map(|k| key(k.vk, k.down)).collect::<Vec<_>>())
+    }
     fn copy(&mut self, ctrl_held: bool, alt_held: bool) { copy_keys(ctrl_held, alt_held) }
     fn read(&mut self, whole: bool) -> Option<Kept> { clipboard::read(whole) }
     fn write(&mut self, what: &Kept) -> bool { clipboard::write(what) }

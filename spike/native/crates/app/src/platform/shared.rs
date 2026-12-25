@@ -19,6 +19,9 @@ use windows::Win32::System::Threading::{CreateEventW, SetEvent};
 /// The overlay may be at the item that came with the same key.
 const OVERLAY_ANSWERS: u32 = 200;
 const GAME_ANSWERS: u32 = 50;
+/// So long no key or button may have gone up or down. The game reads its keys once a picture, and the joined call isn't
+/// behind them as the ordinary one is: the end of one still waiting would go to the overlay, and the key be stuck.
+const QUIET: Duration = Duration::from_millis(30);
 /// For all of it. Nothing is asked after this.
 const ALL: Duration = Duration::from_millis(350);
 
@@ -26,7 +29,7 @@ const ALL: Duration = Duration::from_millis(350);
 pub enum Said { Given, Refused, /** One of the two didn't answer, or somebody else came to the front: nobody was asked. */ NotAsked, /** The call didn't come back in time. */ TooLong }
 impl Said {
     pub fn words(self) -> &'static str {
-        match self { Said::Given => "asked joined to the game and the overlay: given", Said::Refused => "asked joined to the game and the overlay too: refused", Said::NotAsked => "not asked joined to both, as one of them didn't answer or left the front", Said::TooLong => "asked joined to both, and no answer in time: taken apart" }
+        match self { Said::Given => "asked joined to the game and the overlay: given", Said::Refused => "asked joined to the game and the overlay too: refused", Said::NotAsked => "not asked joined to both, as one of them didn't answer, the game left the front or keys kept going up and down", Said::TooLong => "asked joined to both, and no answer in time: taken apart" }
     }
 }
 
@@ -65,7 +68,7 @@ pub fn ask(game: isize, overlay: isize, left: Duration) -> Said {
         let _ = unsafe { PeekMessageW(&mut none, None, 0, 0, PM_NOREMOVE) };
         let me = unsafe { GetCurrentThreadId() };
         said.store(3, SeqCst);
-        if !overlay_window::answers(hwnd(overlay), OVERLAY_ANSWERS) || !overlay_window::answers(hwnd(game), GAME_ANSWERS) || late() { return }
+        if !overlay_window::answers(hwnd(overlay), OVERLAY_ANSWERS) || !quiet(until) || !overlay_window::answers(hwnd(game), GAME_ANSWERS) || late() { return }
         asks.store(me, SeqCst);
         // They go in the reverse order.
         let Some(_game) = Joined::new(me, threads[0]) else { return };
@@ -83,6 +86,17 @@ pub fn ask(game: isize, overlay: isize, left: Duration) -> Said {
         return if me == 0 { Said::NotAsked } else { Said::TooLong }
     }
     match said.load(SeqCst) { 1 => Said::Given, 2 => Said::Refused, 3 => Said::NotAsked, _ => Said::TooLong }
+}
+fn quiet(until: Instant) -> bool {
+    let now = || std::array::from_fn::<bool, 255, _>(|vk| unsafe { GetAsyncKeyState(vk as i32) } < 0);
+    let (mut held, mut since) = (now(), Instant::now());
+    while since.elapsed() < QUIET {
+        if Instant::now() >= until { return false }
+        std::thread::sleep(Duration::from_millis(3));
+        let next = now();
+        if next != held { (held, since) = (next, Instant::now()) }
+    }
+    true
 }
 /// Windows still calls this thread meanwhile, for the mouse hook. False: not in time.
 fn wait(done: HANDLE, until: Instant) -> bool {
