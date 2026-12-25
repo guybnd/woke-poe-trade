@@ -3,7 +3,8 @@
 // the clickable card, and the sales log feeding Sessions.
 import fs from 'fs'
 import path from 'path'
-import { test, expect, logFixture, openWindow } from './harness'
+import type { Locator } from '@playwright/test'
+import { test, expect, logFixture, openWindow, type FakeApp, type Overlay } from './harness'
 
 // Each test boots its own overlay: the file's tests can spread over workers
 // and shards (one file alone otherwise sets how short a shard can be).
@@ -90,6 +91,112 @@ test('the trade card lists offers with the stash spot, and its buttons send repl
   await overlay.page.waitForTimeout(600)
   await icon.locator('[data-offer="xXLeagueStartXx"] [data-reply="sold"]').click()
   await expect.poll(() => fakeApp.game.chat.at(-1)).toBe('@xXLeagueStartXx Sorry, 10 × Divine Orb is already sold.')
+})
+
+// Clicks that land while another program is in front: the app drops their
+// lines by itself and tells Trades.
+async function whileAway (overlay: Overlay, fakeApp: FakeApp, clicks: Locator[]) {
+  for (const c of clicks) await expect(c).toBeVisible()
+  // A reply right after another is ignored.
+  await overlay.page.waitForTimeout(600)
+  fakeApp.focusGame(false)
+  for (const c of clicks) {
+    await c.evaluate((el: HTMLElement) => { el.click() })
+    await overlay.page.waitForTimeout(600)
+  }
+  fakeApp.focusGame(true)
+  await overlay.hoverDockIcon('trade')
+}
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`a line the game didn't take leaves its step to do (${game})`, async ({ overlay, fakeApp }) => {
+    await overlay.boot({ game, widgets: [TRADE] })
+    const whisper = '2026/11/04 21:40:00 1 2 [INFO Client 1] @From Kaltenhalt: Hi, I would like to buy your Tabula Rasa Simple Robe listed for 5 chaos in Standard (stash tab "Sale"; position: left 1, top 1)'
+    await overlay.log([game === 'poe2' ? whisper.replace('Tabula Rasa Simple Robe listed for 5 chaos', 'Tabula Rasa Garment listed for 5 exalted') : whisper])
+    await overlay.hoverDockIcon('trade')
+    const row = overlay.dockIcon('trade').locator('[data-offer="Kaltenhalt"]')
+    const invite = row.locator('[data-reply="invite"]')
+    const sent = fakeApp.game.chat.length
+    await whileAway(overlay, fakeApp, [invite])
+    await expect(row.locator('[data-unsent]')).toBeVisible()
+    await expect(invite).toHaveAttribute('data-step-state', 'now')
+    await overlay.snap(`trade card, a line that wasn't sent (${game})`)
+    // Nothing goes out by itself once the game is back; a click sends it.
+    await overlay.page.waitForTimeout(700)
+    expect(fakeApp.game.chat.length).toBe(sent)
+    await invite.click()
+    await expect.poll(() => fakeApp.game.chat.slice(sent)).toEqual(['/invite Kaltenhalt'])
+    await expect(row.locator('[data-unsent]')).toHaveCount(0)
+    // Another tool's line is no news here, even the very same words.
+    fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { text: '/invite Kaltenhalt' } } } as never)
+    await overlay.page.waitForTimeout(300)
+    await expect(invite).toHaveAttribute('data-step-state', 'done')
+    // One that closed the offer: it's open again, and out of the history.
+    await whileAway(overlay, fakeApp, [row.locator('[data-reply="sold"]')])
+    await expect(row.locator('[data-unsent]')).toBeVisible()
+    await expect(row.locator('[data-reply="trade"]')).toHaveAttribute('data-step-state', 'now')
+    const histories = () => ['woke-offer-history', 'woke-offer-history-poe2'].map(d => path.join(fakeApp.opts.userData, d))
+      .filter(d => fs.existsSync(d)).flatMap(d => fs.readdirSync(d).map(f => fs.readFileSync(path.join(d, f), 'utf8'))).join()
+    await expect.poll(histories).not.toContain('Kaltenhalt')
+    // The offer moved on by itself: nothing left to say.
+    await overlay.log(['2026/11/04 21:41:00 1 2 [INFO Client 1] : Kaltenhalt has joined the area.'])
+    await expect(row.locator('[data-unsent]')).toHaveCount(0)
+  })
+}
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`an early step the game didn't take isn't ticked when a later one goes out (${game})`, async ({ overlay, fakeApp }) => {
+    await overlay.boot({ game, widgets: [TRADE] })
+    const whisper = '2026/11/04 21:40:00 1 2 [INFO Client 1] @From Kaltenhalt: Hi, I would like to buy your Tabula Rasa Simple Robe listed for 5 chaos in Standard (stash tab "Sale"; position: left 1, top 1)'
+    await overlay.log([game === 'poe2' ? whisper.replace('Tabula Rasa Simple Robe listed for 5 chaos', 'Tabula Rasa Garment listed for 5 exalted') : whisper])
+    await overlay.hoverDockIcon('trade')
+    const row = overlay.dockIcon('trade').locator('[data-offer="Kaltenhalt"]')
+    const step = (id: string) => row.locator(`[data-reply="${id}"]`)
+    const sent = fakeApp.game.chat.length
+    await whileAway(overlay, fakeApp, [step('invite')])
+    await step('trade').click()
+    await expect.poll(() => fakeApp.game.chat.slice(sent)).toEqual(['/tradewith Kaltenhalt'])
+    await expect(step('invite')).toHaveAttribute('data-step-state', 'missed')
+    await expect(step('trade')).toHaveAttribute('data-step-state', 'done')
+    await expect(step('thanks')).toHaveAttribute('data-step-state', 'now')
+    await overlay.snap(`trade card, an early step that was not sent (${game})`)
+    // It can still be sent, and nothing else moves.
+    await overlay.page.waitForTimeout(600)
+    await step('invite').click()
+    await expect.poll(() => fakeApp.game.chat.slice(sent)).toEqual(['/tradewith Kaltenhalt', '/invite Kaltenhalt'])
+    await expect(step('invite')).toHaveAttribute('data-step-state', 'done')
+    await expect(step('thanks')).toHaveAttribute('data-step-state', 'now')
+  })
+}
+
+test('two lines on their way when the game never comes: both steps are taken back, folded rows say so', async ({ overlay, fakeApp }) => {
+  await overlay.boot({ widgets: [TRADE] })
+  await overlay.log(upTo('#Spammer'))
+  await overlay.hoverDockIcon('trade')
+  const row = overlay.dockIcon('trade').locator('[data-offer="Kaltenhalt"]')
+  const invite = row.locator('[data-reply="invite"]')
+  await whileAway(overlay, fakeApp, [invite, invite])
+  await expect(invite).toHaveAttribute('data-step-state', 'now')
+  await expect(row.locator('[data-status="unsent"]')).toBeVisible()
+  // Folded, the row still says it.
+  await row.locator('button').first().click()
+  await expect(invite).toHaveCount(0)
+  await expect(row.locator('[data-status="unsent"]')).toHaveAttribute('title', 'not sent')
+  await overlay.snap('trade card, folded row that was not sent')
+})
+
+test('replies on their way together all go out, in the order clicked', async ({ overlay, fakeApp }) => {
+  await overlay.boot({ widgets: [TRADE] })
+  const sent = fakeApp.game.chat.length
+  // As when their wait for the game ends at the same moment.
+  await overlay.page.evaluate(async () => {
+    const ws = new WebSocket(`ws://${location.host}/events`)
+    await new Promise(resolve => { ws.onopen = resolve })
+    for (const text of ['/invite Kaltenhalt', '/tradewith Kaltenhalt', '/kick Kaltenhalt']) {
+      ws.send(JSON.stringify({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text, immediate: true, id: text } }))
+    }
+  })
+  await expect.poll(() => fakeApp.game.chat.slice(sent)).toEqual(['/invite Kaltenhalt', '/tradewith Kaltenhalt', '/kick Kaltenhalt'])
 })
 
 test('offers close on click, show the next step on hover, and a dismissed one can be reopened', async ({ overlay, fakeApp }) => {

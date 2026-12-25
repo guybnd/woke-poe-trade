@@ -23,7 +23,10 @@
       <trade-links v-if="result"
         :get-link="makeTradeLink" :suggest-name="() => item.info.name" />
     </div>
-    <slow-answer :asked="result ? null : item" />
+    <no-answer v-if="noAnswer" @again="execSearch">
+      <button type="button" class="w-pc-bulk" @click="openTradeLink">{{ t('Browser') }}</button>
+    </no-answer>
+    <slow-answer v-else :asked="unanswered" :again="again" />
     <!-- woke: PoE 2's trade site has almost no online bulk sellers. -->
     <div v-if="thinNote" class="px-2 mb-1 text-gray-400" data-bulk-thin>{{ thinNote }}</div>
     <div class="w-pc-scroll layout-column overflow-y-auto overflow-x-hidden">
@@ -44,7 +47,7 @@
             </tr>
           </template>
           <tr v-else-if="selectedFailed">
-            <td colspan="100" class="px-2 py-1" data-testid="bulk-side-failed">These offers didn't load. <button class="btn" @click="retrySide">Try again</button></td>
+            <td colspan="100" class="px-2 py-1" data-testid="bulk-side-failed">{{ selectedUnanswered ? NO_ANSWER : "These offers didn't load" }}. <button class="btn" @click="retrySide">Try again</button></td>
           </tr>
           <template v-else>
             <template v-for="r in rows" :key="r.id">
@@ -112,6 +115,9 @@ import { ParsedItem } from '@/parser'
 import { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { artificialSlowdown } from './artificial-slowdown'
 import { useRetryCountdown } from './retry-countdown'
+import { AskAgain } from './ask-again'
+import { NO_ANSWER, isNoAnswer } from './ask-site'
+import NoAnswer from './NoAnswer.vue'
 import OnlineFilter from './OnlineFilter.vue'
 import SlowAnswer from './SlowAnswer.vue'
 import { thinExchangeNote } from './thin-exchange'
@@ -135,8 +141,11 @@ function useBulkApi () {
     /** Loads this side if it isn't yet: only from a click, never by itself. */
     load: () => void
     failed: Ref<boolean>
+    /** It failed because the trade site never answered. */
+    unanswered: Ref<boolean>
     /** This side's own search is running. */
     loading: Ref<boolean>
+    again: AskAgain
   }
   type BulkSearchExtended = Record<BulkCurr, BulkSide> & {
     /** The first search asked for more than one currency (not a Chaos or Divine Orb). */
@@ -147,6 +156,10 @@ function useBulkApi () {
 
   let searchId = 0
   const error = shallowRef<string | null>(null)
+  // The trade site never answered: the player says when to ask again.
+  const noAnswer = shallowRef(false)
+  // Each search has its own: a press never asks again for an item moved on from.
+  const again = shallowRef(new AskAgain())
   const result = shallowRef<BulkSearchExtended | null>(null)
 
   async function search (item: ParsedItem, filters: ItemFilters) {
@@ -154,6 +167,8 @@ function useBulkApi () {
     const _searchId = searchId
     try {
       error.value = null
+      noAnswer.value = false
+      again.value = new AskAgain()
       result.value = null
 
       // override, because at league start many players set wrong price, and this breaks optimistic search
@@ -162,7 +177,7 @@ function useBulkApi () {
 
       // woke: a search still waiting its turn when another item is checked isn't sent.
       const optimisticSearch = await execBulkSearch(
-        item, filters, have, { accountName: AppConfig().accountName, isCurrent: () => _searchId === searchId })
+        item, filters, have, { accountName: AppConfig().accountName, again: again.value, isCurrent: () => _searchId === searchId })
       if (_searchId === searchId) {
         result.value = {
           xchgStable: getResultsByHave(item, filters, optimisticSearch, 'divine'),
@@ -174,7 +189,9 @@ function useBulkApi () {
       }
     } catch (err) {
       // woke: a search that's been replaced has nothing to say.
-      if (_searchId === searchId) error.value = (err as Error).message
+      if (_searchId !== searchId) return
+      if (isNoAnswer(err)) noAnswer.value = true
+      else error.value = (err as Error).message
     }
   }
 
@@ -190,6 +207,8 @@ function useBulkApi () {
         : null)
     const items = shallowRef<PricingResult[]>(_result.value?.listed ?? [])
     const failed = shallowRef(false)
+    const unanswered = shallowRef(false)
+    const sideAgain = new AskAgain()
     const loading = shallowRef(false)
 
     // woke: a side the first search held back loads only when the player picks it:
@@ -203,7 +222,7 @@ function useBulkApi () {
       ;(async function () {
         try {
           const found = (await execBulkSearch(
-            item, filters, [have], { accountName: AppConfig().accountName, isCurrent: () => _searchId === searchId }))[0]!
+            item, filters, [have], { accountName: AppConfig().accountName, again: sideAgain, isCurrent: () => _searchId === searchId }))[0]!
           if (_searchId !== searchId) return
           _result.value = shallowReactive(found)
           items.value = _result.value.listed
@@ -217,7 +236,9 @@ function useBulkApi () {
           if (_searchId !== searchId) return
           // The side shows it failed and a click retries.
           failed.value = true
-          error.value = (err as Error).message
+          unanswered.value = isNoAnswer(err)
+          // The offers of the other sides stay.
+          if (!unanswered.value) error.value = (err as Error).message
         } finally {
           loading.value = false
         }
@@ -226,13 +247,13 @@ function useBulkApi () {
 
     const listedLazy = computed(() => items.value)
 
-    return { listed: _result, listedLazy, load, failed, loading }
+    return { listed: _result, listedLazy, load, failed, unanswered, loading, again: sideAgain }
   }
 
   // woke: an exchange view closed while its search waits its turn sends nothing.
   function cancel () { searchId += 1 }
 
-  return { error, result, search, cancel }
+  return { error, noAnswer, again, result, search, cancel }
 }
 
 interface MarketRatio extends Pick<PricingResult, 'exchangeAmount' | 'itemAmount'> {
@@ -272,7 +293,7 @@ function useMarketRatioFinder () {
 }
 
 export default defineComponent({
-  components: { OnlineFilter, SlowAnswer, TradeLinks, UiErrorBox },
+  components: { NoAnswer, OnlineFilter, SlowAnswer, TradeLinks, UiErrorBox },
   emits: ['reset'],
   props: {
     filters: {
@@ -286,7 +307,7 @@ export default defineComponent({
   },
   setup (props, ctx) {
     const widget = computed(() => AppConfig<PriceCheckWidget>('price-check')!)
-    const { error, result, search, cancel } = useBulkApi()
+    const { error, noAnswer, again: searchAgain, result, search, cancel } = useBulkApi()
     onUnmounted(cancel)
     const { retryIn, rateLimited } = useRetryCountdown(error)
     const { marketRatio, find: findMarketRatio } = useMarketRatioFinder()
@@ -377,21 +398,29 @@ export default defineComponent({
       const text = whisperText(r)
       if (text) send(r, text)
     }
-    // The game didn't have focus, so the whisper never went out.
+    // The whisper never went out: lost-lines.ts says so, also once this panel is gone.
     const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
       if (topic !== 'chat-dropped' || !lastWhisper || (data as { text?: string }).text !== lastWhisper) return
       lastWhisper = ''
-      showNote("Not sent: the game wasn't in front. Click again")
+      whisperNote.value = ''
     })
     onUnmounted(() => { chatDropped.abort() })
 
     // woke: real rows only once loaded, with placeholder rows until then.
     // Placeholder rows only while the shown side's own search runs, never for a side nobody asked to load.
     const tableLoading = computed(() => {
-      if (!slowdown.isReady.value || !result.value) return true
+      if (!slowdown.isReady.value) return true
+      if (!result.value) return !noAnswer.value
       const side = result.value[selectedCurr.value]
       return side.listed.value == null && !side.failed.value && side.loading.value
     })
+
+    // What the trade site is taking its time over: the search, or the shown side's own.
+    const sideLoading = computed(() => {
+      const side = result.value?.[selectedCurr.value]
+      return side?.loading.value ? side : null
+    })
+    const unanswered = computed(() => result.value ? sideLoading.value : props.item)
 
     watch(result, () => {
       userPicked = false
@@ -429,7 +458,7 @@ export default defineComponent({
       whisperText,
       canWhisper,
       whisper,
-      thinNote: computed(() => tableLoading.value || result.value?.[selectedCurr.value].failed.value === true ? null : thinExchangeNote(listedNow.value, { poe2: isPoe2Data(), offline: !!props.filters.trade.offline })),
+      thinNote: computed(() => tableLoading.value || !result.value || result.value[selectedCurr.value].failed.value ? null : thinExchangeNote(listedNow.value, { poe2: isPoe2Data(), offline: !!props.filters.trade.offline })),
       rows,
       maxItems,
       amountFor,
@@ -448,6 +477,11 @@ export default defineComponent({
       pickCurr,
       selectedFailed: computed(() => result.value?.[selectedCurr.value].failed.value === true && !result.value[selectedCurr.value].listed.value),
       retrySide: () => result.value?.[selectedCurr.value].load(),
+      selectedUnanswered: computed(() => result.value?.[selectedCurr.value].unanswered.value === true),
+      NO_ANSWER,
+      noAnswer,
+      unanswered,
+      again: computed(() => sideLoading.value?.again ?? searchAgain.value),
       error,
       retryIn,
       rateLimited,

@@ -3,7 +3,6 @@
 // list (rail, dock, Ctrl+Space, Settings, presets) and their windows aren't
 // mounted, with their settings kept for PoE 1.
 import { shallowRef } from 'vue'
-import { Host } from '@/web/background/IPC'
 import { hostRequest } from './shared/host'
 import { MODULES, limitModules } from './modules'
 import { useGameData } from '@/assets/data'
@@ -44,9 +43,9 @@ export function setupGame (app: Game, choice: GameChoice, search: string): Game 
   return found === 'poe1' || found === 'poe2' ? found : app
 }
 
-// Runs once at startup, before the overlay mounts.
+// Runs once at startup, before the overlay mounts. In a browser tab too: it
+// would read PoE 2's items as PoE 1's otherwise.
 export async function loadGame (setup = false): Promise<void> {
-  if (!Host.isElectron) return
   try {
     const r = await hostRequest('game', null, 5000)
     appGame.value = r.game === 'poe2' ? 'poe2' : 'poe1'

@@ -5,9 +5,10 @@ import path from 'path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { DEFAULT_ATLAS_DATA_URL } from '@/web/woke/atlas/tree'
 
+let idleIn = 0
 vi.mock('@/web/woke/shared/perf', () => ({
   perfTimeAsync: async <T>(_name: string, p: Promise<T>) => await p,
-  whenIdle: (fn: () => void) => { setTimeout(fn, 0) }
+  whenIdle: (fn: () => void) => { setTimeout(fn, idleIn) }
 }))
 
 const URL_A = 'https://example.test/atlas/data.json'
@@ -59,6 +60,24 @@ describe('atlas data cache', () => {
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(atlasTree.value?.points).toBe(150)
     expect(calls).toEqual([])
+  })
+
+  it("a key press doesn't wait for an idle moment, not even one already waited for", async () => {
+    localStorage.setItem('woke-atlas-data', JSON.stringify({ url: URL_A, json: atlas(150), at: Date.now() - HOUR }))
+    idleIn = 300
+    try {
+      const w = await loadWidget()
+      const { atlasTree } = w.useAtlasData(URL_A)
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(atlasTree.value).toBeNull()
+      w.atlasDataNow(URL_A)
+      await new Promise(resolve => setTimeout(resolve, 100))
+      const tree = atlasTree.value
+      expect(tree?.points).toBe(150)
+      // The idle moment comes: not read a second time.
+      await new Promise(resolve => setTimeout(resolve, 300))
+      expect(atlasTree.value).toBe(tree)
+    } finally { idleIn = 0 }
   })
 
   it('an unchanged download only stamps the check time', async () => {
@@ -183,6 +202,54 @@ describe('atlas data cache', () => {
       expect(urls.length).toBe(12)
       for (const u of urls) expect(fs.existsSync(path.join(__dirname, '../../public', u))).toBe(true)
       expect(localStorage.getItem('woke-atlas-data')).toBeNull()
+    })
+
+    it('a key press with nothing cached gets the shipped tree while the download runs, then the download', async () => {
+      let arrive!: (r: Response) => void
+      const calls: string[] = []
+      vi.stubGlobal('fetch', async (u: string) => {
+        calls.push(u)
+        return u === SPARE ? new Response(spareFile()) : await new Promise<Response>(resolve => { arrive = resolve })
+      })
+      const w = await loadWidget()
+      const { atlasTree } = w.atlasDataNow('')
+      await settle(() => atlasTree.value != null)
+      expect(calls.sort()).toEqual([SPARE, DEFAULT_ATLAS_DATA_URL].sort())
+      expect(atlasTree.value?.points).toBe(150)
+      expect(atlasTree.value!.nodes.size).toBeGreaterThan(500)
+      expect(localStorage.getItem('woke-atlas-data')).toBeNull()
+      arrive(new Response(JSON.stringify(atlas(151))))
+      await settle(() => atlasTree.value?.points === 151)
+      expect(atlasTree.value?.points).toBe(151)
+      expect(localStorage.getItem('woke-atlas-data')).not.toBeNull()
+    })
+
+    it('a shipped tree that comes in after the download leaves the download up', async () => {
+      let arrive!: (r: Response) => void
+      vi.stubGlobal('fetch', async (u: string) => u === SPARE
+        ? await new Promise<Response>(resolve => { arrive = resolve })
+        : new Response(JSON.stringify(atlas(151))))
+      const w = await loadWidget()
+      const { atlasTree } = w.atlasDataNow('')
+      await settle(() => atlasTree.value != null && arrive != null)
+      arrive(new Response(spareFile()))
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(atlasTree.value?.points).toBe(151)
+    })
+
+    it('a key press with a cached tree, or an address of your own, never asks for the shipped one', async () => {
+      localStorage.setItem('woke-atlas-data', JSON.stringify({ url: DEFAULT_ATLAS_DATA_URL, json: atlas(138), at: Date.now() - HOUR }))
+      const calls = respond('never read')
+      const w = await loadWidget()
+      const { atlasTree } = w.atlasDataNow('')
+      await settle(() => atlasTree.value != null)
+      expect(atlasTree.value?.points).toBe(138)
+      expect(calls).toEqual([])
+      const own = respond(JSON.stringify(atlas(140)))
+      const fresh = await loadWidget()
+      const mine = fresh.atlasDataNow(URL_A)
+      await settle(() => mine.atlasTree.value != null)
+      expect(own).toEqual([URL_A])
     })
 
     it('a download that works never touches the spare', async () => {

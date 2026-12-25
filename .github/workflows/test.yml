@@ -610,7 +610,7 @@ jobs:
         path: |
           testing/perf-results
           testing/test-results
-        retention-days: 14
+        retention-days: 7
 
   game:
     name: Fake-game tests
@@ -676,7 +676,7 @@ jobs:
       with:
         name: fake-game-report
         path: testing/report
-        retention-days: 14
+        retention-days: 7
 
   # The Windows installer built as release.yml builds it, without publishing,
   # so a broken install or package step fails a pull request instead of the

@@ -1,0 +1,1 @@
+- **Smaller download:** the installer no longer carries OpenCV, an image library the screen scans stopped using.

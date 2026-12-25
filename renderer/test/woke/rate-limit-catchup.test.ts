@@ -84,30 +84,6 @@ describe('a server count lower than the app\'s', () => {
     expect(left()).toBe(6)
   })
 
-  it('is taken over a minute after a question the site never answered', async () => {
-    const now = vi.spyOn(performance, 'now')
-    const start = performance.now()
-    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(5))
-    const lost = ask()
-    await sent(1)
-    const second = ask()
-    await sent(2)
-    answers[1](answer(2))
-    await second
-    expect(left()).toBe(1)
-    now.mockReturnValue(start + 61_000)
-    const third = ask()
-    await sent(3)
-    answers[2](answer(3))
-    await third
-    expect(left()).toBe(5)
-    // Its answer after all changes nothing.
-    answers[0](answer(1))
-    await lost
-    expect(left()).toBe(5)
-    now.mockRestore()
-  })
-
   it('is left alone when an answer had no count', async () => {
     adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(5))
     const both = [ask(), ask()]

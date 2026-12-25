@@ -8,7 +8,7 @@ import { getCurrentScope, onScopeDispose } from 'vue'
 import { Host } from '@/web/background/IPC'
 import { parseLogLine } from '../campaign/log-parse'
 import type { LogEvent } from '../campaign/log-parse'
-import { lineTime, logTail } from '../campaign/log-tail'
+import { lineTime, logOpened, logTail } from '../campaign/log-tail'
 import type { LogTail } from '../campaign/log-tail'
 
 export interface LogLine {
@@ -35,6 +35,7 @@ function listen () {
     for (const sub of [...subscribers]) sub(batch)
   })
   Host.onEvent('MAIN->CLIENT::game-log-opened', (e) => {
+    logOpened()
     for (const sub of [...openedSubscribers]) sub(e.path)
   })
 }
@@ -70,6 +71,9 @@ export function heldUntil (ready: Promise<unknown>, cb: Batch): Batch {
   return (lines) => { if (held) held.push(lines); else cb(lines) }
 }
 
+// Main looks for new lines about twice a second.
+const LIVE_LAG_MS = 5000
+
 // Live lines, after replaying the start-up tail. `since()` (ms) picks which
 // tail lines replay: only those written after it (null: none). `onTail` sees
 // each tail read (path null: Client.txt wasn't found, and it's called again when it is).
@@ -85,9 +89,19 @@ export function followGameLog (opts: {
   let tailPath: string | null = null
   let openedWhileLoading: string | null = null
   const queued: LogLine[][] = []
+  // The last read's lines: one written just before it still arrives live after.
+  let replayed = new Set<string>()
+  let replayedAt = 0
   const stop = onGameLog((lines) => {
-    if (caughtUp) opts.onLines(lines, true)
-    else queued.push(lines)
+    if (!caughtUp) {
+      queued.push(lines)
+      return
+    }
+    if (replayed.size) {
+      if (Date.now() - replayedAt > LIVE_LAG_MS) replayed = new Set()
+      else lines = lines.filter(l => !replayed.has(l.line))
+    }
+    if (lines.length) opts.onLines(lines, true)
   })
   const isNewLog = (path: string) => missing || path !== tailPath
   function catchUp (path?: string) {
@@ -110,8 +124,9 @@ export function followGameLog (opts: {
       if (replay.length) opts.onLines(replay, false)
       // Lines that arrived live while the tail was read can be in it too
       // (each line has its own counter, so the same text is the same line).
+      replayed = new Set(replay.map(l => l.line))
+      replayedAt = Date.now()
       if (replay.length && queued.length) {
-        const replayed = new Set(replay.map(l => l.line))
         for (let i = 0; i < queued.length; i++) queued[i] = queued[i].filter(l => !replayed.has(l.line))
       }
     }).catch(() => {}).finally(() => {

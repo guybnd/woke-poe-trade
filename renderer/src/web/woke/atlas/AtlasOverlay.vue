@@ -26,7 +26,7 @@ import type { TreeNode } from '../pob-builds/passive-tree'
 import type { BuildLine, BuildPath } from '../pob-builds/tree-overlay'
 import type { AtlasTreeModel } from './atlas-tree'
 import { decodeTree } from './tree'
-import { ATLAS_TYPE, retryAtlasData, useAtlasData, workingTree } from './widget'
+import { ATLAS_TYPE, retryAtlasData, atlasDataNow, workingTree } from './widget'
 import type { AtlasStrategy, AtlasWidget } from './widget'
 import { atlasOn, registerAtlasDrawer } from './atlas-overlay-toggle'
 import { NO_MECHANIC, planColours } from './mechanic-colours'
@@ -80,8 +80,8 @@ function selected (): { w: AtlasWidget, s: AtlasStrategy, url: string } | null {
 // The atlas tree data, loaded the way the Atlas window loads it. A failed
 // download is tried again on the next press.
 async function loadModel (dataUrl: string): Promise<AtlasTreeModel> {
-  let state = useAtlasData(dataUrl)
-  if (state.atlasDataError.value && !state.atlasTree.value) state = retryAtlasData(dataUrl)
+  let state = atlasDataNow(dataUrl)
+  if (state.atlasDataError.value && !state.atlasTree.value) state = retryAtlasData(dataUrl, true)
   const { atlasTree, atlasTreeError, atlasDataError } = state
   if (atlasTree.value) return atlasTree.value
   return await new Promise((resolve, reject) => {

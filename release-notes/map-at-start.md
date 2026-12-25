@@ -1,0 +1,1 @@
+- **Sessions:** A map you enter in the first seconds after the app starts now shows the mods of the map or waystone you checked for it. Before, they could be missing from a death in that map.

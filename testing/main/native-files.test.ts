@@ -1,5 +1,5 @@
-// main/native: the binaries and C source are the ones we took over, byte for
-// byte, and the installed app finds its addons where the build puts them.
+// main/native: the binaries and C source are the recorded ones, byte for byte
+// (taken over, or built by us: see its README.md), and the installed app finds its addons where the build puts them.
 import { describe, it, expect, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
@@ -31,8 +31,13 @@ describe('the native addons we keep', () => {
     }
   })
 
-  it('ship the binaries the npm packages did', () => {
-    expect(recorded.get('overlay-window/prebuilds/win32-x64/electron-overlay-window.node')).toBe('9eb50f2b304c0d6846f869de252568ff5df714c2d940292c2374e4d527ce7ca1')
+  it('ship our own overlay window build, and the input hook the npm package did', () => {
+    // Built by GitHub from source/ (README.md, "Our changes to the C source").
+    expect(recorded.get('overlay-window/prebuilds/win32-x64/electron-overlay-window.node')).toBe('828c982d828c92c9fa9afac55d29a31f419ad3d7e1eed542c7f1cc294f9e5e74')
+    // Without these, hiding falls back on Electron's focus answer.
+    const built = fs.readFileSync(path.join(NATIVE, 'overlay-window/prebuilds/win32-x64/electron-overlay-window.node'))
+    expect(built.includes('toOverlay')).toBe(true)
+    expect(built.includes('overlayInFront')).toBe(true)
     expect(recorded.get('uiohook/prebuilds/win32-x64/uiohook-napi.node')).toBe('ee68f046628d2e4406d8aa85c6489ad06578b64a0e19ed64822bd22e7c473b85')
   })
 
@@ -60,7 +65,7 @@ describe('the native addons we keep', () => {
   // may not have: the real-Electron smoke test covers it there.
   it.runIf(process.platform === 'win32' && process.arch === 'x64')('load, with the functions we call', () => {
     expect(slashes(addonFile('uiohook'))).toContain('main/native/uiohook/prebuilds/win32-x64/')
-    expect(Object.keys(loadAddon<object>('overlay-window')).sort()).toEqual(['activateOverlay', 'focusTarget', 'screenshot', 'start'])
+    expect(Object.keys(loadAddon<object>('overlay-window')).sort()).toEqual(['activateOverlay', 'focusTarget', 'overlayInFront', 'screenshot', 'start'])
     expect(Object.keys(loadAddon<object>('uiohook')).sort()).toEqual(['keyTap', 'start', 'stop'])
   })
 })

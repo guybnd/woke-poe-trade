@@ -53,8 +53,7 @@ asarUnpack:
   - "native/**"
 extraMetadata:
   main: "main.js"
-# OCR data (opencv + tesseract) for essence scan and Sessions,
-# unpacked from ocr-files/ by build/unpack-ocr.mjs.
+# OCR data (tesseract) for essence scan and Sessions, unpacked from ocr-files/ by build/unpack-ocr.mjs.
 extraResources:
   - from: "build/cv-ocr"
     to: "cv-ocr"

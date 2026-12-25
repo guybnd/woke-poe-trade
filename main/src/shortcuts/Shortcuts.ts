@@ -3,6 +3,7 @@ import { uIOhook, UiohookKey, UiohookWheelEvent } from '../../native/uiohook'
 import { noteHotkeyFailures } from '../woke/hotkey-failures'
 import { pickActions } from './pick-actions'
 import { makeRepeatGuard } from './repeat-guard'
+import { KeyLog } from './key-log'
 import { isModKey, KeyToElectron, mergeTwoHotkeys, RESERVED_SHORTCUTS, RESCUE_HOTKEY } from '../../../ipc/KeyToCode'
 import { typeInChat, stashSearch } from './text-box'
 import { WidgetAreaTracker } from '../windowing/WidgetAreaTracker'
@@ -21,7 +22,14 @@ import { cursorInScreenPixels, forgetUnidArt, keepUnidArt } from '../woke/unid-a
 type UiohookKeyT = keyof typeof UiohookKey
 const FOCUS_SETTLE_MS = 120
 const FOCUS_WAIT_MS = 600
-const UiohookToName = Object.fromEntries(Object.entries(UiohookKey).map(([k, v]) => ([v, k])))
+// The longest a line can take to go out after it was asked for: the wait for
+// the game, its moment to settle, and the ticks between. Later, it's dropped.
+const LINE_WAIT_MS = FOCUS_WAIT_MS + FOCUS_SETTLE_MS + 40
+// The same line asked for again this soon is a double click, not a second one.
+const DOUBLE_CLICK_MS = 500
+
+type LineKind = 'stash search' | 'chat command'
+interface GameLine { key: string, at: number, ids: string[] }
 
 export class Shortcuts {
   // woke: last key press anywhere, for whenKeysIdle.
@@ -45,22 +53,25 @@ export class Shortcuts {
   // woke: injected keys go to whichever window has focus, so a command asked for
   // from the overlay must never type into Discord or a browser. Dropped if
   // neither the game nor the overlay has focus, or the game never takes it.
-  private typeIntoGame (what: string, type: () => void, onDropped?: () => void) {
+  // `isFree`: held back until it says so, within the same short wait.
+  private typeIntoGame (what: string, type: () => void, onDropped?: () => void, isFree = () => true) {
     const dropped = () => {
-      this.logger.write(`warn [Shortcuts] Dropped a ${what}: the game doesn't have focus.`)
+      this.logger.write(`warn [Shortcuts] Dropped a ${what}: ${this.poeWindow.hasFocus ? 'the lines before it took too long' : "the game doesn't have focus"}.`)
       onDropped?.()
     }
-    if (this.poeWindow.hasFocus && !this.overlay.isInteractable) {
+    const ready = this.poeWindow.hasFocus && !this.overlay.isInteractable
+    if (ready && isFree()) {
       type()
       return
     }
     if (this.overlay.isInteractable) {
-      if (!this.overlay.isFocused) {
+      // The overlay can be open with the game still in front: Windows refused it.
+      if (!this.overlay.isFocused && !this.poeWindow.hasFocus) {
         dropped()
         return
       }
       this.overlay.assertGameActive()
-    } else if (!this.poeWindow.isActive) {
+    } else if (!ready && !this.poeWindow.isActive) {
       dropped()
       return
     }
@@ -69,9 +80,13 @@ export class Shortcuts {
     let focusedAt: number | undefined
     const tick = () => {
       const now = Date.now()
+      if (now - started > LINE_WAIT_MS) {
+        dropped()
+        return
+      }
       if (this.poeWindow.hasFocus) {
         focusedAt ??= now
-        if (now - focusedAt >= FOCUS_SETTLE_MS) {
+        if (now - focusedAt >= FOCUS_SETTLE_MS && isFree()) {
           type()
           return
         }
@@ -84,10 +99,49 @@ export class Shortcuts {
     setTimeout(tick, 20)
   }
 
+  // Lines not typed yet, oldest first: they go out one at a time, in that order.
+  private lines: GameLine[] = []
+  private lastLine?: GameLine
+
+  // Everything the app types into the game's chat or stash search goes through
+  // here, from a click or a hotkey. A second line waits for the one before it;
+  // one that can't go out in time is dropped, and the overlay says so.
+  private sendLine (what: LineKind, text: string, type: () => void, { id, key = text }: { id?: string, key?: string } = {}) {
+    const now = Date.now()
+    const line: GameLine = { key: `${what} ${key}`, at: now, ids: id == null ? [] : [id] }
+    const last = this.lastLine
+    if (last?.key === line.key && (now - last.at < DOUBLE_CLICK_MS || this.lines.includes(last) || this.clipboard.isTyping)) {
+      // Shares the first one's fate.
+      last.ids.push(...line.ids)
+      return
+    }
+    this.lastLine = line
+    this.lines.push(line)
+    const settled = () => { this.lines = this.lines.filter(x => x !== line) }
+    this.typeIntoGame(what, () => {
+      settled()
+      type()
+    }, () => {
+      settled()
+      if (this.lastLine === line) this.lastLine = undefined
+      // The game was there, but the lines before this one took too long.
+      const busy = this.poeWindow.hasFocus
+      for (const id of line.ids.length ? line.ids : [undefined]) {
+        this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { what, text, id, busy } } })
+      }
+    }, () => this.lines[0] === line && !this.clipboard.isBusy)
+  }
+
+  private stashSearch (text: string) {
+    this.sendLine('stash search', text, () => { stashSearch(text, this.clipboard, this.overlay) })
+  }
+
   private isKeyRepeat = makeRepeatGuard()
   private actions: ShortcutAction[] = []
+  private hotkeysOn = false
   private stashScroll = false
   private logKeys = false
+  private readonly keyLog = new KeyLog()
   private areaTracker: WidgetAreaTracker
   private clipboard: HostClipboard
 
@@ -114,28 +168,22 @@ export class Shortcuts {
     this.clipboard = new HostClipboard(logger)
     this.registerRescue()
 
-    this.poeWindow.on('active-change', (isActive) => {
-      process.nextTick(() => {
-        if (isActive === this.poeWindow.isActive) {
-          if (isActive) {
-            this.register()
-          } else {
-            this.unregister()
-          }
-        }
-      })
+    const followFront = () => process.nextTick(() => {
+      if (this.wantsHotkeys === this.hotkeysOn) return
+      if (this.wantsHotkeys) this.register()
+      else this.unregister()
     })
+    this.poeWindow.on('active-change', followFront)
+    this.poeWindow.onBlur(followFront)
 
     this.server.onEventAnyClient('CLIENT->MAIN::user-action', (e) => {
       if (e.action === 'stash-search') {
-        this.typeIntoGame('stash search', () => { stashSearch(e.text, this.clipboard, this.overlay) })
+        this.stashSearch(e.text)
       } else if (e.action === 'paste-in-chat') {
         // woke: wait for a pause in typing so the command never lands in the
         // middle of a chat message or a key you're holding.
         this.whenKeysIdle(() => {
-          this.typeIntoGame('chat command', () => { typeInChat(e.text, true, this.clipboard) }, () => {
-            this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { text: e.text } } })
-          })
+          this.sendLine('chat command', e.text, () => { typeInChat(e.text, true, this.clipboard) }, { id: e.id, key: e.version == null ? e.text : `${e.text} ${e.version}` })
         }, e.immediate ? 0 : undefined)
       }
     })
@@ -152,12 +200,12 @@ export class Shortcuts {
     uIOhook.on('keydown', () => { this.lastKeyAt = Date.now() })
     uIOhook.on('keydown', (e) => {
       if (!this.logKeys) return
-      const pressed = eventToString(e)
+      const pressed = this.keyLog.keydown(e, [RESCUE_HOTKEY, ...this.actions.map(action => action.shortcut)])
       this.logger.write(`debug [Shortcuts] Keydown ${pressed}`)
     })
     uIOhook.on('keyup', (e) => {
       if (!this.logKeys) return
-      this.logger.write(`debug [Shortcuts] Keyup ${UiohookToName[e.keycode] || 'not_supported_key'}`)
+      this.logger.write(`debug [Shortcuts] Keyup ${this.keyLog.keyup(e)}`)
     })
 
     uIOhook.on('wheel', (e) => {
@@ -180,6 +228,7 @@ export class Shortcuts {
     restoreClipboard: boolean
   ) {
     this.stashScroll = stashScroll
+    if (this.logKeys !== logKeys) this.keyLog.reset()
     this.logKeys = logKeys
     this.clipboard.updateOptions(restoreClipboard)
 
@@ -204,13 +253,20 @@ export class Shortcuts {
     // woke: hotkeys used to register only on the next game focus change, so
     // settings that arrived while the game had focus (e.g. the app starting
     // with the game already focused) left new hotkeys dead until an alt-tab.
-    if (this.poeWindow.isActive) {
+    if (this.wantsHotkeys) {
       this.unregister()
       this.register()
     }
   }
 
+  // isActive turns false as the overlay asks for the front. Windows can refuse
+  // it: the player is still in the game then, and needs the hotkeys.
+  private get wantsHotkeys () {
+    return this.poeWindow.isActive || (this.poeWindow.hasFocus && !this.overlay.isFocused)
+  }
+
   private register () {
+    this.hotkeysOn = true
     // woke: keys another program holds, for the toolkit's clash warning.
     const failed: string[] = []
     for (const entry of this.actions) {
@@ -234,7 +290,9 @@ export class Shortcuts {
           this.areaTracker.removeListeners()
           this.overlay.toggleActiveState()
         } else if (entry.action.type === 'paste-in-chat') {
-          typeInChat(entry.action.text, entry.action.send, this.clipboard)
+          const { text, send } = entry.action
+          // Put in the chat box to finish by hand, it isn't the line that gets sent.
+          this.sendLine('chat command', text, () => { typeInChat(text, send, this.clipboard) }, { key: send ? text : `${text} (not sent)` })
         } else if (entry.action.type === 'trigger-event') {
           this.server.sendEventTo('broadcast', {
             name: 'MAIN->CLIENT::widget-action',
@@ -247,7 +305,7 @@ export class Shortcuts {
             this.overlay.assertOverlayActive()
           }
         } else if (entry.action.type === 'stash-search') {
-          stashSearch(entry.action.text, this.clipboard, this.overlay)
+          this.stashSearch(entry.action.text)
         } else if (entry.action.type === 'copy-item') {
           const { action } = entry
           this.ctrlKept = Boolean(entry.keepModKeys && action.focusOverlay && action.target === 'price-check' && entry.shortcut.startsWith('Ctrl + '))
@@ -296,6 +354,7 @@ export class Shortcuts {
   }
 
   private unregister () {
+    this.hotkeysOn = false
     globalShortcut.unregisterAll()
     this.registerRescue()
   }
@@ -359,25 +418,6 @@ function isStashArea (mouse: UiohookWheelEvent, poeWindow: GameWindow): boolean 
 
   return (mouse.y > (poeWindow.bounds.y + poeWindow.bounds.height * 154 / 1600) &&
           mouse.y < (poeWindow.bounds.y + poeWindow.bounds.height * 1192 / 1600))
-}
-
-function eventToString (e: { keycode: number, ctrlKey: boolean, altKey: boolean, shiftKey: boolean }) {
-  const { ctrlKey, shiftKey, altKey } = e
-
-  let code = UiohookToName[e.keycode]
-  if (!code) return 'not_supported_key'
-
-  if (code === 'Shift' || code === 'Alt' || code === 'Ctrl') return code
-
-  if (ctrlKey && shiftKey && altKey) code = `Ctrl + Shift + Alt + ${code}`
-  else if (shiftKey && altKey) code = `Shift + Alt + ${code}`
-  else if (ctrlKey && shiftKey) code = `Ctrl + Shift + ${code}`
-  else if (ctrlKey && altKey) code = `Ctrl + Alt + ${code}`
-  else if (altKey) code = `Alt + ${code}`
-  else if (ctrlKey) code = `Ctrl + ${code}`
-  else if (shiftKey) code = `Shift + ${code}`
-
-  return code
 }
 
 function shortcutToElectron (shortcut: string) {

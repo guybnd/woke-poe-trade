@@ -103,6 +103,7 @@ export function useItemScore (store: LootFilterStore, config: LootFilterWidget, 
       const pts = points(weightOf(it, mult))
       const step = stepFor(it, ws)
       const has = new Set(termsOf(it))
+      const pin = step === 1 && pts < line ? pinnedKeys({ ...w.value, level: level.value }).find(k => has.has(k)) : undefined
       return {
         flask: false,
         base: row.name,
@@ -113,7 +114,7 @@ export function useItemScore (store: LootFilterStore, config: LootFilterWidget, 
         step,
         parts: whole([{ label: rankPart(it.rank), pts: points(mult[it.rank]) }, ...extraParts(it), ...termsOf(it).filter(k => !RANK_SET.has(k) && counted.has(k)).map(k => ({ label: partLabel(k), pts: points(mult[k]) }))], pts),
         // The pins the filter writes at this level (6-links always, 5-links through Strict).
-        pinned: step === 1 && pts < line ? WEIGHT_LABEL[pinnedKeys({ ...w.value, level: level.value }).find(k => has.has(k))!] ?? null : null
+        pinned: pin ? weightLabel(pin) : null
       }
     }
     // A utility flask, a tincture or a charm: rank × quality × item level.

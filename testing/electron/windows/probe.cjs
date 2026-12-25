@@ -48,6 +48,17 @@ const doors = {
     await webContents.executeJavaScript(`window.hostSocket.dispatchEvent(new MessageEvent('message', { data: ${JSON.stringify(JSON.stringify(event))} })); true`)
     return true
   },
+  // Asks Windows for the front, as the app does. Windows may say no.
+  async askFront () { page().focus(); return true },
+  // Asks to go back to the game, as closing a price check does. As a setup window's
+  // line, so the app doesn't take it for the page its item checks go to.
+  async backToGame () {
+    return await page().webContents.executeJavaScript(`new Promise((resolve, reject) => {
+      const s = new WebSocket('ws://' + location.host + '/events?role=setup')
+      s.onerror = () => reject(new Error('no answer from the app'))
+      s.onopen = () => { s.send(JSON.stringify({ name: 'OVERLAY->MAIN::focus-game' })); setTimeout(() => { s.close(); resolve(true) }, 100) }
+    })`)
+  },
   async quit () { setTimeout(() => app.quit(), 50); return true }
 }
 app.whenReady().then(() => {

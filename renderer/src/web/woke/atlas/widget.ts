@@ -71,7 +71,10 @@ async function readTree (json: unknown, url: string): Promise<AtlasTreeModel | n
   }
 }
 
-export function useAtlasData (url: string) {
+// `now`: someone waits for it, so it doesn't wait for an idle moment, which can
+// be 5 s off. One that was still waiting for that starts too.
+let queued: (() => void) | null = null
+export function useAtlasData (url: string, now = false) {
   const target = url || DEFAULT_ATLAS_DATA_URL
   const again = loadingUrl === target && spareAt > 0 && Date.now() - spareAt >= SPARE_RETRY_MS
   if (loadingUrl !== target || again) {
@@ -79,26 +82,50 @@ export function useAtlasData (url: string) {
     // Up while the download runs: not asked for twice.
     spareAt = again ? Date.now() : 0
     atlasDataError.value = ''
-    // Off the startup path: reading the cache parses a large JSON.
-    whenIdle(() => {
+    const start = queued = () => {
+      if (queued !== start) return
+      queued = null
       perfTimeAsync('Atlas: load tree data', load(target)).catch(async (err: Error) => {
         if (target === DEFAULT_ATLAS_DATA_URL && await showSpare(target)) return
         if (loadingUrl === target) atlasDataError.value = err.message
       })
-    })
+    }
+    // Off the startup path: reading the cache parses a large JSON.
+    if (!now) whenIdle(start)
   }
+  if (now) queued?.()
   return { atlasData, atlasDataError, atlasTree, atlasTreeError }
+}
+
+// The same, for a key press that waits for the tree. With nothing cached the
+// tree the app ships is up first: the download is 1.4 MB, and the first press
+// waited for all of it. The download still replaces it once it's in.
+export function atlasDataNow (url: string) {
+  const target = url || DEFAULT_ATLAS_DATA_URL
+  const state = useAtlasData(url, true)
+  if (!atlasTree.value && target === DEFAULT_ATLAS_DATA_URL && !isCached(target)) showSpare(target, true).catch(() => {})
+  return state
+}
+
+// Without parsing it: load() saves the address first.
+function isCached (url: string): boolean {
+  try {
+    return localStorage.getItem(CACHE_KEY)?.startsWith(`{"url":${JSON.stringify(url)},`) ?? false
+  } catch {
+    return false
+  }
 }
 
 // Nothing cached and the download failed: the tree the app ships. Not saved as
 // the cache, so the next start downloads again. Only for GGG's own address: a
 // mistyped one in the settings still says it failed.
-async function showSpare (target: string): Promise<boolean> {
+// `early`: the download is still running, and wins if it's in first.
+async function showSpare (target: string, early = false): Promise<boolean> {
   // Up already, and the download failed again: it stays.
   if (spareAt && loadingUrl === target) { spareAt = Date.now(); return true }
   try {
     const { nodes, tree } = await (await import('./atlas-tree')).loadSpareTree()
-    if (loadingUrl !== target) return true
+    if (loadingUrl !== target || (early && atlasTree.value)) return true
     atlasData.value = nodes
     atlasTree.value = tree
     spareAt = Date.now()
@@ -117,12 +144,12 @@ export function atlasDataState () {
 // load the same URL again, downloading even when the cache is fresh, since a
 // cached copy is what may have failed to draw.
 let forceDownload = false
-export function retryAtlasData (url: string) {
+export function retryAtlasData (url: string, now = false) {
   loadingUrl = null
   spareAt = 0
   forceDownload = true
   atlasTreeError.value = ''
-  return useAtlasData(url)
+  return useAtlasData(url, now)
 }
 
 async function load (url: string) {

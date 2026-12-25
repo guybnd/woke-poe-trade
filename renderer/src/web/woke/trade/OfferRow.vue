@@ -59,13 +59,14 @@
       <div :class="$style.path" data-step-path>
         <template v-for="(b, i) in stepButtons" :key="b.id">
           <i v-if="i" :class="[$style.link, { [$style.linkOn]: stepButtons[i - 1].state === 'done' }]" aria-hidden="true" />
-          <button type="button" class="w-skin-btn" :class="[$style.btn, $style.step, { [$style.primary]: b.state === 'now', 'w-skin-primary': b.state === 'now', [$style.done]: b.state === 'done' }]"
+          <button type="button" class="w-skin-btn" :class="[$style.btn, $style.step, { [$style.primary]: b.state === 'now', 'w-skin-primary': b.state === 'now', [$style.done]: b.state === 'done', [$style.warn]: b.state === 'missed' }]"
             :title="b.state === 'now' && stepKey ? 'Next step for the top offer' : b.title" :data-tip-keys="b.state === 'now' && stepKey ? stepKey : undefined"
             :data-tip-acts="b.state === 'done' ? 'click:Send again' : undefined" :data-reply="b.id" :data-step-state="b.state" @click="$emit('reply', b.id)">
-            <i v-if="b.state === 'done'" class="fas fa-check" :class="$style.tick" aria-hidden="true" />{{ b.label }}<WKbd v-if="b.state === 'now' && stepKey" :keys="stepKey" :class="$style.kbd" />
+            <i v-if="b.state === 'done'" class="fas fa-check" :class="$style.tick" aria-hidden="true" /><i v-else-if="b.state === 'missed'" class="fas fa-exclamation-triangle" :class="$style.tick" aria-hidden="true" />{{ b.label }}<WKbd v-if="b.state === 'now' && stepKey" :keys="stepKey" :class="$style.kbd" />
           </button>
         </template>
       </div>
+      <div v-if="unsent" class="text-xs" style="color: var(--w-warn);" data-unsent>{{ unsent }}</div>
       <div :class="$style.btns">
         <!-- Replies, not steps: small chips. -->
         <button v-for="b in otherButtons" :key="b.id" type="button" class="w-chip" :class="$style.reply"
@@ -82,9 +83,10 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { WKbd, itemRefFromText, vItemTip } from '../ui'
-import { belongsInHistory, nextStep, stepsOf } from './book'
+import { belongsInHistory, nextStep, stepState, stepsOf } from './book'
 import { deltaTone } from './value'
-import type { Offer, StepId } from './book'
+import type { Offer } from './book'
+import { STEP_LABELS } from './widget'
 import type { ReplyId, TradeRowStyle } from './widget'
 import { offerLabel, priceLabel } from './whispers'
 
@@ -100,20 +102,14 @@ const props = withDefaults(defineProps<{
   art?: string | null
   // Room in the one-line slot for the next-step key's cap, on every row so prices line up.
   keyRoom?: boolean
+  // What to say about a line to them that never reached the game.
+  unsent?: string
 }>(), { rowStyle: 'hover', expanded: false, keyRoom: false })
 
 defineEmits<{
   (e: 'expand' | 'traded' | 'dismiss' | 'reopen' | 'remove'): void
   (e: 'reply', id: ReplyId): void
 }>()
-
-const STEP_LABELS: Record<StepId, string> = {
-  invite: 'Invite',
-  trade: 'Trade',
-  thanks: 'Thanks',
-  kick: 'Kick',
-  hideout: 'Hideout'
-}
 
 const artFailed = shallowRef(false)
 const label = computed(() => offerLabel(props.offer))
@@ -132,11 +128,12 @@ const age = computed(() => {
 
 // tr-status: where the trade stands, as one icon chip (a word beside it on an
 // open row, the word as its hover on a folded one).
-const status = computed<{ kind: string, icon: string, word: string, tone?: 'up' | 'down' } | null>(() => {
+const status = computed<{ kind: string, icon: string, word: string, tone?: 'up' | 'down' | 'warn' } | null>(() => {
   const o = props.offer
   if (o.closed === 'done' || o.traded) return { kind: 'traded', icon: 'fas fa-check', word: 'traded', tone: 'up' }
   if (o.closed === 'expired') return { kind: 'expired', icon: 'fas fa-hourglass-end', word: 'expired' }
   if (o.closed) return { kind: o.closed, icon: 'fas fa-times', word: o.closed }
+  if (props.unsent) return { kind: 'unsent', icon: 'fas fa-exclamation-triangle', word: 'not sent', tone: 'warn' }
   if (o.inArea) return { kind: 'here', icon: 'fas fa-home', word: o.dir === 'sell' ? 'in your hideout' : 'with you', tone: 'up' }
   if (o.offline) return { kind: 'offline', icon: 'fas fa-moon', word: 'offline', tone: 'down' }
   return null
@@ -159,12 +156,11 @@ const cell = computed(() => {
   return (t.top - 1) * gridSize.value + t.left
 })
 
-const stepButtons = computed(() => stepsOf(props.offer).map((id, i) => ({
-  id,
-  label: STEP_LABELS[id],
-  state: (id === next.value?.id ? 'now' : i < props.offer.step ? 'done' : 'todo') as 'now' | 'done' | 'todo',
-  title: i < props.offer.step && id !== next.value?.id ? `${STEP_LABELS[id]}: done` : undefined
-})))
+const stepButtons = computed(() => stepsOf(props.offer).map(id => {
+  const state = stepState(props.offer, id)
+  const said = state === 'done' ? 'done' : state === 'missed' ? 'not sent' : null
+  return { id, label: STEP_LABELS[id], state, title: said ? `${STEP_LABELS[id]}: ${said}` : undefined }
+}))
 
 const otherButtons = computed<Array<{ id: ReplyId, label: string, title: string }>>(() => props.offer.dir === 'sell'
   ? [
@@ -195,6 +191,7 @@ const otherButtons = computed<Array<{ id: ReplyId, label: string, title: string 
 .chip i { font-size: var(--w-fs-xs); }
 .up { color: var(--w-up); border-color: color-mix(in srgb, var(--w-up) 45%, transparent); }
 .down { color: var(--w-down); border-color: color-mix(in srgb, var(--w-down) 45%, transparent); }
+.warn { color: var(--w-warn); border-color: color-mix(in srgb, var(--w-warn) 45%, transparent); }
 .item { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .art { width: 18px; height: 18px; object-fit: contain; flex: none; }
 /* The same width whether it holds the age or the button, so nothing jumps. */
@@ -232,6 +229,7 @@ const otherButtons = computed<Array<{ id: ReplyId, label: string, title: string 
 .done { color: var(--w-dim); border-color: color-mix(in srgb, var(--w-gold) 40%, var(--w-line)); opacity: .75; }
 .done:hover { opacity: 1; }
 .tick { font-size: var(--w-fs-xs); color: var(--w-gold); }
+.warn .tick { color: inherit; }
 .reply { cursor: pointer; }
 .action { padding: 0 6px; }
 </style>

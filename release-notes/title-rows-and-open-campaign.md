@@ -1,0 +1,1 @@
+- Tool windows are wide enough for their title row: Essence scan's buttons no longer run past the window's edge, and Atlas strategies, PoB builds, Labyrinth and Expedition Solver show their whole name. Windows you resized keep your size. In PoE 2, "Open Campaign" on a zone in Ctrl + Space opens the Campaign settings (it did nothing).

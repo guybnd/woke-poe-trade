@@ -141,10 +141,19 @@ start it again (`woke-check -Rerun`), and the next run picks GitHub's runners.
 ## Runners on the devbox
 
 `scripts/devbox-runner/devbox-runner.sh` keeps GitHub Actions runners on the
-devbox (Linux): one that takes test jobs (label `woke-devbox`, 8 CPUs and 6 GB)
+devbox (Linux): two that take test jobs (label `woke-devbox`, up to 10 GB each)
 and a small one (`woke-devbox-small`) for the jobs that only decide or add
-up. Together they never get more than 7 GB, and a test job waits up to 10
-minutes while the machine has less than 4 GB free. They start with the machine.
+up. Together they never get more than 16 GB. They start with the machine.
+
+The devbox is shared with other projects' CI and with local work, so a test job
+first waits for room in the machine's slot pool (`job-started.sh`). The pool
+lives on the machine, not in this repo (`/opt/slotpool`; `slots` there shows who
+runs and who waits): it sizes jobs by memory, lets any project use the whole
+machine while the others are idle, and decides who goes first when jobs wait.
+Its settings say how long a job may wait, shorter than the job's
+`timeout-minutes`, because GitHub counts that wait against it. If the pool is
+missing or broken, a job starts at once (with no pool at all, it waits up to 10
+minutes while the machine has less than 4 GB free).
 
 The repo variable `WOKE_DEVBOX` says who gets the owner's runs of the Tests
 workflow. `devbox-runner.sh use <mode>` sets it, and `gh variable set
@@ -162,7 +171,8 @@ jobs", which sends them back to the devbox. "Windows package" needs
 Windows: it runs on the laptop below, or on GitHub's.
 
 Each runner is a container with nothing of the machine's in it: no sudo, no
-docker, none of its folders. It can reach the internet but not the home network
+docker, none of its folders but the slot pool's (its program, settings and what the
+machine writes for it read-only, and its state: who waits and who runs). It can reach the internet but not the home network
 or the machine itself (`net.sh`; `devbox-runner.sh net-test` checks it). This repo is public, so outsiders are kept out three
 times over:
 
@@ -295,7 +305,7 @@ hashes in `manifest.json`) into `main/build/cv-ocr` first
 (`build/unpack-ocr.mjs`), so essence scan and Sessions work out
 of the box. An installed app that lost them downloads the same packed files
 from its own release tag, so never move or rename `main/ocr-files`. To change
-one, run `node ocr-files/pack.mjs <folder with the plain files>`.
+one, see `main/ocr-files/README.md`. Files marked `retired` there (OpenCV) are for app versions up to 1.330.47 only and don't ship.
 
 Useful flags: `--setup` opens the first-run setup window again, `--no-updates`
 turns off update downloads. Crash reports are saved in

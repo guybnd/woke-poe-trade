@@ -28,9 +28,9 @@ import crypto from 'crypto'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 export const FIXTURES = path.resolve(here, '../fixtures')
-// The app's OCR files (opencv + tesseract): `npm run get:ocr`.
+// The app's OCR files (tesseract): `npm run get:ocr`.
 export const OCR_DIR = process.env.WOKE_OCR_DIR ?? path.resolve(here, '../.cache/cv-ocr')
-export const haveOcr = fs.existsSync(path.join(OCR_DIR, 'opencv.js'))
+export const haveOcr = fs.existsSync(path.join(OCR_DIR, 'tesseract-core-simd.js'))
 const require = createRequire(import.meta.url)
 
 // Typed loosely: the bundle is built from TypeScript sources at test time.
@@ -553,10 +553,11 @@ export function tempDir (prefix: string): string {
   return dir
 }
 
-export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp: boolean }>({
+export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp: boolean | string }>({
   // `test.use({ ownApp: true })`: the file's tests get a worker (so a fake
   // app) of their own, for a spec that leaves main-side state behind (a
   // stash sync's cooldown, its left-out categories) other specs start without.
+  // A name instead of true: not even other ownApp specs share it.
   ownApp: [false, { scope: 'worker', option: true }],
   fakeApp: [async ({ ownApp: _ownApp }, use, workerInfo) => {
     const userData = fs.mkdtempSync(path.join(os.tmpdir(), `woke-e2e-${workerInfo.workerIndex}-`))
@@ -571,6 +572,12 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
       try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }) } catch {}
     }
   }, { scope: 'worker' }],
+
+  // The app lets its own windows in before they load the page (main.ts).
+  context: async ({ context, fakeApp }, use) => {
+    await context.addCookies([fakeApp.pageCookie])
+    await use(context)
+  },
 
   overlay: async ({ page, fakeApp }, use, testInfo) => {
     await page.route('**/__fake/screen.png*', async (route) => {

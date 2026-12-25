@@ -11,6 +11,7 @@
     "notices": "node build/notices.mjs",
     "unpack-ocr": "node build/unpack-ocr.mjs",
     "ocr-bench": "esbuild ocr-bench/bench.ts --bundle --platform=node --outfile=dist/ocr-bench.js --log-level=warning && node dist/ocr-bench.js",
+    "ocr-reads": "node ocr-bench/reads.mjs",
     "ocr-train-lines": "esbuild ocr-bench/train-lines.ts --bundle --platform=node --outfile=dist/ocr-train-lines.js --log-level=warning && node dist/ocr-train-lines.js"
   },
   "author": {

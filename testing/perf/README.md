@@ -55,8 +55,8 @@ no code left to load on the first check, and no set wait before the fade.
   on screen (`useVisibleClock`, `tickWhile`) or react to an event instead.
   `perf.json` → `details["map.still"].intervalsByDelay` shows the interval's
   delay, which usually finds it.
-- **An OCR worker before any scan**: something loads opencv + tesseract
-  (100-200 MB) at startup. Load it on first use.
+- **An OCR worker before any scan**: something loads tesseract
+  (about 100 MB) at startup. Load it on first use.
 - **All JS** (`bundle.allJs`): a fixed target (7000 KB, trimmed from 7500 on 2026-12-23 when eight packages left; before that Guy raised it from 5120 on 2026-11-28, from 5600 on 2026-11-30, from 7000 on 2026-12-17, when master sat at 7000.5, and from 7100 on 2026-12-20, when master sat at 7104.8 with the polish passes waiting; the headroom for PoE 2's lazy chunks, which PoE 1 never loads). Don't raise it per
   feature. Startup JS (`bundle.startupJs`) is the one that costs RAM: keep it strict (1850 KB; Guy raised it from 1650 on 2026-12-16, when master sat at 1650.7).
 - **Heap and DOM nodes**: expected to grow a little with features. The heap

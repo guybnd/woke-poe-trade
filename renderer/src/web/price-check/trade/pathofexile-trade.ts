@@ -5,6 +5,7 @@ import { relativeTime } from '@/util/relative-time'
 import { listingTipItem, type ListingItem } from '@/web/woke/price-insight/listing-tip'
 import type { PobItem } from '@/web/woke/pob-builds/widget'
 import { poe2ListingSeen } from '../filters/poe2-hooks'
+import type { AskAgain } from './ask-again'
 import { ANSWER_SECONDS, askTradeSite } from './ask-site'
 import { Cache } from './Cache'
 import { isOwnAccount, statusOf, type Account, type AccountStatus } from './common'
@@ -116,8 +117,9 @@ function throwIfStale (isCurrent?: () => boolean): void {
  * @param asIs the body is already in this game's own layout (the Claude link's searches)
  * @param tag which tool asks, for the trade allowance card (woke/trade-allowance)
  * @param isCurrent false once another item is checked: a search still waiting its turn isn't sent
+ * @param again lets the player ask once more while it's awaited
  */
-export async function requestTradeResultList (body: TradeRequest, leagueId: string, fresh = false, asIs = false, tag?: TradeCallTag, isCurrent?: () => boolean): Promise<SearchResult> {
+export async function requestTradeResultList (body: TradeRequest, leagueId: string, fresh = false, asIs = false, tag?: TradeCallTag, isCurrent?: () => boolean, again?: AskAgain): Promise<SearchResult> {
   const question = [body, leagueId]
   const known = fresh ? undefined : answers.get<SearchResult>(question)
   if (known) return known
@@ -133,6 +135,7 @@ export async function requestTradeResultList (body: TradeRequest, leagueId: stri
     // PoE 2's site has its own filter layout (poe2-trade.ts).
     body: asIs ? body : forActiveGame(body),
     tag,
+    again,
     beforeSending () { throwIfStale(isCurrent) }
   })
   answers.set(question, found, ANSWER_SECONDS)
@@ -147,7 +150,7 @@ export async function requestTradeResultList (body: TradeRequest, leagueId: stri
 export async function requestResults (
   queryId: string,
   resultIds: string[],
-  opts: { accountName: string, fresh?: boolean, tag?: TradeCallTag, isCurrent?: () => boolean, mostWait?: number, afterWaiting?: boolean }
+  opts: { accountName: string, fresh?: boolean, tag?: TradeCallTag, isCurrent?: () => boolean, mostWait?: number, afterWaiting?: boolean, again?: AskAgain }
 ): Promise<PricingResult[]> {
   let listings = opts.fresh ? undefined : answers.get<Listing[]>(resultIds)
   if (!listings) {
@@ -159,6 +162,7 @@ export async function requestResults (
       {
         limits: RATE_LIMIT_RULES.FETCH,
         tag: opts.tag,
+        again: opts.again,
         beforeSending () { throwIfStale(opts.isCurrent) }
       })
     // Null: sold or taken down since the search.

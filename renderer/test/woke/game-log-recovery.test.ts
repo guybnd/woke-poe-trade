@@ -110,7 +110,69 @@ describe('Client.txt found late', () => {
     await vi.advanceTimersByTimeAsync(9_000)
     host.emit(OPENED, { path: LOG.path })
     await vi.advanceTimersByTimeAsync(2_000)
-    expect(tails).toEqual([null, LOG.path])
+    // That try's wait ends at once, and the log is found without giving up first.
+    expect(tails).toEqual([LOG.path])
+  })
+
+  // Read as old lines, a map entered then took no mods from the map you had checked.
+  for (const [game, id] of [['PoE 1', 'MapWorldsStrand'], ['PoE 2', 'MapCrypt']]) {
+    it(`a map entered just after the log opened is live, not from before the start (${game})`, async () => {
+      vi.useFakeTimers()
+      vi.resetModules()
+      const log = { path: LOG.path, lines: [AT_12] }
+      const host = mockHost([MISSING, log])
+      const { followGameLog } = await import('@/web/woke/shared/game-log')
+      const got: Array<[string, boolean]> = []
+      followGameLog({ since: () => 0, onLines: (lines, live) => { for (const l of lines) got.push([l.line, live]) } })
+      // The first read is back, with no log yet.
+      await vi.advanceTimersByTimeAsync(500)
+      host.emit(OPENED, { path: LOG.path })
+      await vi.advanceTimersByTimeAsync(100)
+      const entered = `2026/11/04 12:06:00 1 2 [DEBUG Client 1] Generating level 79 area "${id}" with seed 42`
+      log.lines.push(entered)
+      host.emit('MAIN->CLIENT::game-log', { lines: [entered] })
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(got).toEqual([[AT_12, false], [entered, true]])
+      expect(host.requests.count).toBe(2)
+    })
+  }
+
+  it('a log opened over and over costs none of the tries, and leaves no timer behind', async () => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    const host = mockHost([MISSING, MISSING, MISSING, MISSING, MISSING, MISSING, LOG])
+    const { followGameLog } = await import('@/web/woke/shared/game-log')
+    const tails: Array<string | null> = []
+    followGameLog({ since: () => 0, onTail: tail => tails.push(tail.path), onLines: () => {} })
+    for (let i = 0; i < 5; i++) {
+      await vi.advanceTimersByTimeAsync(10)
+      host.emit(OPENED, { path: LOG.path })
+    }
+    await vi.advanceTimersByTimeAsync(10)
+    expect(tails).toEqual([])
+    await vi.advanceTimersByTimeAsync(2_500)
+    expect(tails).toEqual([LOG.path])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('a line in both the read and the live feed counts once, as old, when the log opens during the wait', async () => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    const host = mockHost([MISSING, { path: LOG.path, lines: [AT_12, NEXT] }])
+    const { followGameLog } = await import('@/web/woke/shared/game-log')
+    const got: Array<[string, boolean]> = []
+    followGameLog({ since: () => 0, onLines: (lines, live) => { for (const l of lines) got.push([l.line, live]) } })
+    await vi.advanceTimersByTimeAsync(500)
+    host.emit(OPENED, { path: LOG.path })
+    host.emit('MAIN->CLIENT::game-log', { lines: [NEXT] })
+    await vi.advanceTimersByTimeAsync(400)
+    // Or it only arrives live after that read.
+    host.emit('MAIN->CLIENT::game-log', { lines: [AT_12] })
+    expect(got).toEqual([[AT_12, false], [NEXT, false]])
+    // Only for that moment.
+    await vi.advanceTimersByTimeAsync(10_000)
+    host.emit('MAIN->CLIENT::game-log', { lines: [AT_12] })
+    expect(got.at(-1)).toEqual([AT_12, true])
   })
 
   it('every follower recovers, from one read', async () => {

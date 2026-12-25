@@ -163,6 +163,7 @@ import GlyphCue from '../trade/GlyphCue.vue'
 import { tradeArt } from '../trade/art'
 import { searchArt, searchItem } from './search-art'
 import { copyText } from '../ui/copy'
+import { playAlert } from '../shared/alert-sound'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { hideWhilePlaying, openSettingsPage, saveDock } from '../dock/dock'
@@ -268,15 +269,17 @@ async function pollLive () {
   }
   try {
     const n = Number(await el.executeJavaScript(ROWS_JS))
-    if (lastCount >= 0 && n > lastCount) {
-      unseen.value += n - lastCount
+    const more = lastCount >= 0 ? n - lastCount : 0
+    // First of all: a page that then fails to say what is new isn't counted twice.
+    lastCount = n
+    total.value = n
+    if (more > 0) {
+      unseen.value += more
       if (props.config.liveAlert) ping()
       latest.value = JSON.parse(String(await el.executeJavaScript(LATEST_JS))) as Array<{ name: string, price: string }>
       const top = latest.value[0]
       if (top && !wm.active.value) dockRef.value?.peek(`${top.name || 'New result'} · ${top.price}`)
     }
-    lastCount = n
-    total.value = n
   } catch {}
 }
 let livePoll: ReturnType<typeof setInterval> | undefined
@@ -288,18 +291,7 @@ onUnmounted(() => { clearInterval(livePoll) })
 function ping () {
   flashing.value = true
   setTimeout(() => { flashing.value = false }, 900)
-  try {
-    const ctx = new AudioContext()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.frequency.value = 880
-    gain.gain.setValueAtTime(0.15, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35)
-    osc.connect(gain).connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.35)
-    osc.onended = () => { ctx.close().catch(() => {}) }
-  } catch {}
+  playAlert('live search', [{ freq: 880, gain: 0.15, fade: 0.35 }])
 }
 
 const openEntry = computed(() => searchList.value.entries.find(e => e.id === openId.value))

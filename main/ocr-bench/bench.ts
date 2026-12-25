@@ -1,5 +1,5 @@
 // OCR bench: runs the map scan pipeline (the same vision + OCR code the app
-// runs, on the same tesseract/opencv wasm) over labelled screenshots and
+// runs, on the same tesseract wasm) over labelled screenshots and
 // reports how often it reads them right.
 //
 //   npm run ocr-bench -- --ocr <cv-ocr dir> [--samples <dir>] [--kind map|essence] [--out <dir>] [--model <name>]

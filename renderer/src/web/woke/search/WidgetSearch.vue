@@ -70,7 +70,7 @@
             <!-- Nothing but the web rows: say so, above the closest name if there is one. -->
             <div v-if="noMatch" :class="$style.noMatch" data-search-no-match>No item, tool or setting has all these words.</div>
             <template v-for="section in sections" :key="section.label">
-              <div v-if="!section.more" :class="$style.head" :data-search-group="section.label"><span :class="$style.headText"><span data-search-head>{{ section.label }}</span><span v-if="section.note" data-search-mod-note> · {{ section.note }}</span><template v-if="section.capped"> · first {{ PRICE_GROUP_LIMIT }}, keep typing</template></span>
+              <div v-if="!section.more" :class="$style.head" data-no-item-tip="a group's heading, not an item in it" :data-search-group="section.label"><span :class="$style.headText"><span data-search-head>{{ section.label }}</span><span v-if="section.note" data-search-mod-note> · {{ section.note }}</span><template v-if="section.capped"> · first {{ PRICE_GROUP_LIMIT }}, keep typing</template></span>
                 <!-- The group's size, folded rows included. -->
                 <span v-if="section.total != null" :class="$style.headN" :title="`${section.total} in ${section.label}`" data-search-count>{{ section.total }}</span></div>
               <template v-for="e in section.entries" :key="e.id">

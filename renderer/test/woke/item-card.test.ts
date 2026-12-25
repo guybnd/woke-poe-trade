@@ -16,6 +16,7 @@ import { lootPlaceOf } from '@/web/woke/loot-filter/loot-place'
 import type { LootFilterStore } from '@/web/woke/loot-filter/store'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { filterBases } from '@/web/woke/loot-filter/weights'
+import { chipLabel } from '@/web/woke/loot-filter/weight-samples'
 import { ownBaseText } from '@/web/woke/loot-filter/own-base'
 import { ownBaseText2 } from '@/web/woke/loot-filter/own-base2'
 import type { RowsCase, Base } from '../helpers/loot-rows'
@@ -311,5 +312,43 @@ describe('the Alt+F card on a special item', () => {
       expect(c.config.presets.currency.items[name].step).toBe(Number(key))
       expect(c.card.verdict.value, key).toBe(verdict)
     }
+  })
+})
+
+describe('the Alt+F card names the right mark', () => {
+  describe('a base called Imbued', () => {
+    beforeAll(() => setupRows('poe1'))
+    afterAll(() => teardownRows('poe1'))
+
+    it.each(['Normal', 'Magic'])('Imbued Wand, %s: a plain wand, not an imbued gem', rarity => {
+      const wand = (name: string) => lines('Item Class: Wands', `Rarity: ${rarity}`, name, '--------', 'Item Level: 60', ...(rarity === 'Magic' ? ['--------', 'Unidentified'] : []))
+      const c = open('poe1', wand('Imbued Wand'), { level: 4 })
+      expect(c.facts.imbued).toBe(false)
+      // As another wand no better than it.
+      const other = open('poe1', wand('Prophecy Wand'), { level: 4 })
+      expect(c.card.goTo.value?.label).toBe(other.card.goTo.value?.label)
+      expect(c.match().final?.block.conditions.some(x => x.key === 'Imbued')).toBe(false)
+    })
+
+    it('an imbued gem still is one, parsed or not', () => {
+      const gem = lines('Item Class: Skill Gems', 'Rarity: Gem', 'Arc', '--------', 'Imbued', '--------', 'Level: 20')
+      expect(itemFacts(gem, null).imbued).toBe(true)
+      expect(itemFacts(lines('Item Class: Stackable Currency', 'Rarity: Currency', 'Imbued Catalyst'), null).imbued).toBe(false)
+    })
+  })
+
+  describe.each([['poe1' as const, 86, 'Boots', 'Iron Greaves'], ['poe2' as const, 82, 'Boots', 'Rough Greaves']])('white or magic at the top item level, %s', (base, ilvl, cls, name) => {
+    beforeAll(() => setupRows(base))
+    afterAll(() => teardownRows(base))
+
+    it(`says ${ilvl}, as the rule in the filter does`, () => {
+      const c = open(base, lines(`Item Class: ${cls}`, 'Rarity: Normal', name, '--------', `Item Level: ${ilvl}`), { level: 4 })
+      c.config.presets.weights.always = ['w86']
+      const rule = c.again().final!.block
+      expect(rule.conditions.filter(x => x.key === 'ItemLevel').map(x => `${x.op} ${x.values}`)).toContain(`>= ${ilvl}`)
+      expect(rule.comment).toContain(`always: white or magic, ilvl ${ilvl}`)
+      expect(c.card.why.value).toMatch(new RegExp(`^Always shows: White or magic, ilvl ${ilvl}\\. `))
+      expect(chipLabel('i86')).toBe(`ilvl ${ilvl}`)
+    })
   })
 })

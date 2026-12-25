@@ -7,7 +7,9 @@ import * as path from 'path'
 import { app } from 'electron'
 import { IpcEvent, IpcEventPayload, HostState } from '../../ipc/types'
 import { ConfigStore } from './host-files/ConfigStore'
-import { isOwnPageRequest, sendFile } from './host-files/request-guard'
+import { guardAnswer, isOwnPageRequest, sendFile, TAB_HOST } from './host-files/request-guard'
+import { OPEN_PATH, PageKeys } from './host-files/page-keys'
+import { refusedFromAfar } from './host-files/other-devices'
 import { liveDataRoot } from './woke/live-data'
 import type { AppUpdater } from './AppUpdater'
 import type { Logger } from './RemoteLogger'
@@ -16,22 +18,103 @@ import type { Logger } from './RemoteLogger'
 export const httpRoutes = new EventEmitter()
 const listenOpt = process.argv.find(arg => arg.startsWith('--listen'))
 
+const listenHost = listenOpt?.split('=')[1]?.split(':')[0].toLowerCase() ?? ''
+const devServer = process.env.VITE_DEV_SERVER_URL
+
+// woke: with --listen the tabs' key is kept, so another device stays in.
+let keys: PageKeys | undefined
+const pageKeys = () => keys ??= new PageKeys(listenOpt ? path.join(app.getPath('userData'), 'browser-tab.key') : null)
+const portNow = () => (server.address() as AddressInfo | null)?.port ?? 0
+
 // With --listen, this PC's own addresses and the host named in the option.
 function extraHosts (): Set<string> | undefined {
   if (!listenOpt) return undefined
   const hosts = new Set<string>()
-  const named = listenOpt.split('=')[1]?.split(':')[0]
-  if (named) hosts.add(named.toLowerCase())
+  if (listenHost) hosts.add(listenHost)
   for (const addresses of Object.values(networkInterfaces())) {
     for (const a of addresses ?? []) hosts.add(a.family === 'IPv6' ? `[${a.address}]` : a.address)
   }
   return hosts
 }
 
+function isOwn (req: IncomingMessage, changes: boolean) {
+  const ports = [portNow(), ...(devServer ? [Number(new URL(devServer).port || 80)] : [])]
+  return isOwnPageRequest(req.headers, { hosts: extraHosts(), ports }, changes)
+}
+
+// From this PC, not from another device.
+function isNear (req: IncomingMessage) {
+  const from = req.socket.remoteAddress ?? ''
+  // By one of its own addresses the two ends are the same.
+  return from === '::1' || /^(::ffff:)?127\./.test(from) || (from !== '' && from === req.socket.localAddress)
+}
+
+// woke: the cookie the app's own windows load the page with.
+export function appPageCookie (port = portNow()) {
+  return { url: `http://localhost:${port}`, ...pageKeys().appCookie(port), httpOnly: true, sameSite: 'strict' as const }
+}
+
+// An address --listen names that isn't this PC's word for itself.
+const reachable = (host: string) => host !== '' && host !== '0.0.0.0' && host !== 'localhost' && !host.startsWith('127.')
+
+// woke: a link that lets one browser in (tray › Open in Browser).
+export function browserLink (): string {
+  // In dev the page is Vite's, at localhost: the cookie has to go there too.
+  // So is what a --no-overlay player's browser has stored for the page.
+  const atLocalhost = devServer != null || process.argv.includes('--no-overlay')
+  const host = reachable(listenHost) ? listenHost : atLocalhost ? 'localhost' : TAB_HOST
+  return pageKeys().link(`${host}:${portNow()}`, true)
+}
+
+// woke: the same for another device. Null when none can reach this PC.
+export function browserLinkFromAfar (): string | null {
+  if (reachable(listenHost)) return pageKeys().link(`${listenHost}:${portNow()}`, false)
+  if (listenHost !== '0.0.0.0') return null
+  // The home network before a VPN's or a virtual machine's.
+  const mine = Object.entries(networkInterfaces())
+    .flatMap(([name, all]) => (all ?? []).map(a => ({ ...a, virtual: /vethernet|wsl|virtual|vmware|vpn|tun|tap|docker/i.test(name) })))
+    .filter(a => a.family === 'IPv4' && !a.internal)
+    .sort((a, b) => Number(a.virtual) - Number(b.virtual) || Number(b.address.startsWith('192.168.')) - Number(a.address.startsWith('192.168.')))
+  return mine.length ? pageKeys().link(`${mine[0].address}:${portNow()}`, false) : null
+}
+
+function sendText (res: ServerResponse, status: number, html: string) {
+  res.statusCode = status
+  res.setHeader('content-type', 'text/html; charset=utf-8')
+  res.setHeader('cache-control', 'no-store')
+  res.end(html)
+}
+
 export const server = createServer((req, res) => {
-  if (!isOwnPageRequest(req.headers, extraHosts())) {
+  guardAnswer(res)
+  const url = req.url ?? ''
+  if (req.method === 'GET' && url.startsWith(OPEN_PATH)) {
+    // The code is the key here, so a link in a chat or a mail may lead to it.
+    const asPage = isOwn(req, false) || (req.headers['sec-fetch-dest'] === 'document' && req.headers.origin == null &&
+      isOwnPageRequest({ host: req.headers.host }, { hosts: extraHosts(), ports: [portNow()] }))
+    const cookie = asPage ? pageKeys().trade(url.slice(OPEN_PATH.length), portNow()) : null
+    if (cookie || (asPage && pageKeys().who(req.headers.cookie, portNow()))) {
+      if (cookie) res.setHeader('set-cookie', cookie)
+      // From a page of our own: after a redirect the browser would hold the cookie back.
+      sendText(res, 200, `<!doctype html><meta name="color-scheme" content="dark"><meta http-equiv="refresh" content="0;url=${devServer ? new URL(devServer).href : '/'}">`)
+      return
+    }
+  }
+  if (!isOwn(req, req.method !== 'GET')) {
     res.statusCode = 403
     res.end()
+    return
+  }
+  // The app's own pictures: main fetches some itself (woke/unid-art.ts).
+  const isArt = req.method === 'GET' && /^\/images\/[\w/.-]+$/.test(url) && !url.includes('..')
+  if (!isArt && !pageKeys().who(req.headers.cookie, portNow())) {
+    const isPage = /^\/(index\.html)?([?#]|$)/.test(url) || url.startsWith(OPEN_PATH)
+    if (isPage) {
+      sendText(res, 403, '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>Woke PoE Trade</title><p style="font:16px sans-serif;margin:3em">Open this page from the app: right-click its icon by the clock and pick Open in Browser.')
+    } else {
+      res.statusCode = 403
+      res.end()
+    }
     return
   }
   httpRoutes.emit('request', req, res)
@@ -78,13 +161,6 @@ if (!process.env.VITE_DEV_SERVER_URL) {
 
     const urlPath = req.url!.split(/[?#]/, 1)[0]
     const filePath = (urlPath === '/') ? '/index.html' : urlPath
-    switch (path.extname(filePath)) {
-      case '.html': res.setHeader('content-type', 'text/html'); break;
-      case '.js': res.setHeader('content-type', 'text/javascript'); break;
-      case '.json': res.setHeader('content-type', 'application/json'); break;
-      case '.svg': res.setHeader('content-type', 'image/svg+xml'); break;
-    }
-
     sendFile(__dirname, filePath, res)
   })
 }
@@ -113,17 +189,38 @@ export function sendEventTo (
   }
 }
 
+// woke: the page whose event is being handled, while its listeners run.
+let asking: WebSocket | undefined
+const farClients = new WeakSet<WebSocket>()
+
+// woke: how to answer the page that asked, taken before anything is awaited.
+// Its answer is nobody else's, least of all another device's. If its line
+// dropped meanwhile it may be back on a new one, so this PC's pages all hear it.
+export function answerTo (): (event: IpcEvent) => void {
+  const to = asking
+  return (event) => {
+    if (!to) { sendEventTo('broadcast', event); return }
+    const msg = JSON.stringify(event)
+    if (to.readyState === to.OPEN) { to.send(msg); return }
+    if (farClients.has(to)) return
+    for (const client of websocketServer.clients) if (!farClients.has(client)) client.send(msg)
+  }
+}
+
 export interface ServerEvents {
   onEventAnyClient: typeof onEventAnyClient
   sendEventTo: typeof sendEventTo
+  answerTo: typeof answerTo
 }
 export const eventPipe = {
   onEventAnyClient,
-  sendEventTo
+  sendEventTo,
+  answerTo
 }
 
 server.on('upgrade', (req, socket, head) => {
-  if ((req.url !== '/events' && req.url !== '/events?role=setup') || !isOwnPageRequest(req.headers, extraHosts())) {
+  if ((req.url !== '/events' && req.url !== '/events?role=setup') || !isOwn(req, true) ||
+    !pageKeys().who(req.headers.cookie, portNow())) {
     return req.destroy()
   }
   websocketServer.handleUpgrade(req, socket, head, (ws) => {
@@ -138,10 +235,31 @@ export async function startServer (
   const store = new ConfigStore(eventPipe, logger)
   configStore = store
 
-  websocketServer.on('connection', (socket, req) => {
+  websocketServer.on('connection', (socket, req: IncomingMessage) => {
     // woke: the setup window is never where item checks should go.
-    const isSetupWindow = Boolean((req as { url?: string } | undefined)?.url?.includes('role=setup'))
+    const isSetupWindow = Boolean(req.url?.includes('role=setup'))
     if (!isSetupWindow || !lastActiveClient) lastActiveClient = socket
+    const isFar = !isNear(req)
+    if (isFar) farClients.add(socket)
+    // Another device's events wait for the settings they're checked against, in turn.
+    let turn = Promise.resolve()
+    const handle = (event: IpcEvent) => {
+      if (event.name === 'CLIENT->MAIN::used-recently') lastActiveClient = socket
+      asking = socket
+      try { evBus.emit(event.name, event.payload) } finally { asking = undefined }
+    }
+    const handleFar = async (event: IpcEvent) => {
+      const settings = await store.load()
+      const refused = refusedFromAfar(event, settings)
+      if (!refused) { handle(event); return }
+      logger.write(`warn [server] Another device asked for something it can't have: ${event.name}`)
+      const reply = (e: IpcEvent) => { if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(e)) }
+      if (event.name === 'CLIENT->MAIN::woke-request') {
+        reply({ name: 'MAIN->CLIENT::woke-response', payload: { id: event.payload.id, ok: false, error: 'This only works on the PC the app runs on.' } })
+      } else if (refused === 'path' && event.name === 'CLIENT->MAIN::save-config' && settings != null) {
+        reply({ name: 'MAIN->CLIENT::config-changed', payload: { contents: settings } })
+      }
+    }
     socket.on('message', (bytes) => {
       let event: IpcEvent
       try {
@@ -154,10 +272,8 @@ export async function startServer (
         logger.write('warn [server] Ignored a message it couldn\'t read.')
         return
       }
-      if (event.name === 'CLIENT->MAIN::used-recently') {
-        lastActiveClient = socket
-      }
-      evBus.emit(event.name, event.payload)
+      if (!isFar) { handle(event); return }
+      turn = turn.then(async () => { await handleFar(event) }).catch((e: unknown) => { logger.write(`error [server] ${String(e)}`) })
     })
     socket.on('close', () => {
       const clients = websocketServer.clients
@@ -191,7 +307,7 @@ export async function startServer (
   let host = '127.0.0.1'
   // --listen=[host][:port]
   if (listenOpt) {
-    const [hostArg, portArg] = listenOpt.split('=')[1].split(':')
+    const [hostArg, portArg] = (listenOpt.split('=')[1] ?? '').split(':')
     if (hostArg) host = hostArg
     if (portArg) port = parseInt(portArg, 10)
   }

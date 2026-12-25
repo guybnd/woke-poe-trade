@@ -43,6 +43,15 @@ export const REPLY_LABELS: Record<keyof TradeReplies, string> = {
   buyThanks: 'Thanks (buying)'
 }
 
+// The steps on an offer's row.
+export const STEP_LABELS: Record<StepId, string> = {
+  invite: 'Invite',
+  trade: 'Trade',
+  thanks: 'Thanks',
+  kick: 'Kick',
+  hideout: 'Hideout'
+}
+
 // How closed offer rows look. 'hover': one line, next step button when the mouse
 // is on it. 'button': one line, button always there. 'full': two lines, no button.
 export type TradeRowStyle = 'hover' | 'button' | 'full'

@@ -27,7 +27,7 @@ export class HttpProxy {
       delete req.headers[TRADE_TAG_HEADER]
 
       for (const key in req.headers) {
-        if (key.startsWith('sec-') || key === 'host' || key === 'origin' || key === 'content-length') {
+        if (key.startsWith('sec-') || key === 'host' || key === 'origin' || key === 'cookie' || key === 'content-length') {
           delete req.headers[key]
         }
       }
@@ -82,6 +82,13 @@ export class HttpProxy {
         if (tradeOpen) { tradeOpen = false; tradeTraffic.failed(token) }
         logger.write(`error [cors-proxy] ${err.message} (${host})`)
         res.destroy(err)
+      })
+      // woke: the page gave up on the answer (trade/ask-site.ts), or closed: the
+      // site's side ends too, or it would stay open for good.
+      res.on('close', () => {
+        if (res.writableFinished) return
+        if (tradeOpen) { tradeOpen = false; tradeTraffic.failed(token) }
+        proxyReq.abort()
       })
       req.pipe(proxyReq as unknown as NodeJS.WritableStream)
     })

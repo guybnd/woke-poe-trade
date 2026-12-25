@@ -15,6 +15,7 @@ import type { LookupTab } from '../item-lookup/lookup'
 import { isFoulborn } from '../shared/item-identity'
 import { savedOpenRequest } from '../shared/saved-open'
 import { priceCheckTradeStatus } from '../shared/trade-status'
+import { isDockOnly, moduleSettingsPage } from '../tab-bar/tools'
 import { copyText, toast } from '../ui'
 import { refForNamespace, tradeSearch, virtualUnique } from '../ui/tooltip/item-menu-logic'
 import { canPriceCheck as canCheckByName, openPriceCheck } from '../ui/tooltip/item-price-check'
@@ -25,6 +26,7 @@ import { infoFor, nsOf } from './entries'
 import type { Entry, ItemEntry, PriceEntry } from './entries'
 import type { LookupAction } from './lookups/types'
 import { visceraTable } from './poe1/league'
+import { openSettings } from './rows/settings'
 import type { SearchPrices } from './prices'
 import { baseUniqueName, tradeUrl } from './search'
 
@@ -170,7 +172,10 @@ export function useItemActions ({ wm, prices, selected, foulPicked, remember, se
     if ('url' in action) openUrl(action.url)
     else if ('tool' in action) {
       const w = wm.widgets.value.find(w => w.wmType === action.tool)
-      if (w) wm.show(w.wmId)
+      // One with no window (Campaign): its page in Settings, placed or not.
+      if (isDockOnly(action.tool)) openSettings(wm, moduleSettingsPage(action.tool, type => type))
+      else if (w) wm.show(w.wmId)
+      else toast('Place that window from the dock first.', { ms: 2500 })
     } else if ('open' in action) {
       // The tool shows it; the palette steps aside. No window of that tool yet
       // (never placed): say so and stay open.

@@ -21,7 +21,7 @@ const out = path.resolve(process.argv[2] ?? path.join(HERE, '../dist/native-rebu
 const system = `${process.platform}-${process.arch}`
 
 const ADDONS = [
-  { name: 'overlay-window', built: 'overlay_window.node', file: 'electron-overlay-window.node', calls: ['activateOverlay', 'focusTarget', 'screenshot', 'start'] },
+  { name: 'overlay-window', built: 'overlay_window.node', file: 'electron-overlay-window.node', calls: ['activateOverlay', 'focusTarget', ...process.platform === 'win32' ? ['overlayInFront'] : [], 'screenshot', 'start'] },
   { name: 'uiohook', built: 'uiohook_napi.node', file: 'uiohook-napi.node', calls: ['keyTap', 'start', 'stop'] }
 ]
 

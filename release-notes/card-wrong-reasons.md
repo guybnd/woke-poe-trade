@@ -1,0 +1,1 @@
+- Loot filter: the Alt + F card no longer takes an Imbued Wand for an imbued gem, and in PoE 2 it and the Gear tab name PoE 2's own item levels (82 for the best white and magic bases, not 86).

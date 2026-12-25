@@ -7,7 +7,7 @@ vi.mock('../../main/src/vision/link-main', () => ({
     create: async () => {
       await new Promise<void>(resolve => { h.up.push(resolve) })
       h.live++
-      return { updateOptions: async () => {}, loadModel: async () => {}, terminate: async () => { h.live-- } }
+      return { terminate: async () => { h.live-- } }
     }
   }
 }))

@@ -57,7 +57,7 @@
         <div v-else :class="$style.empty" data-runeshape-empty>Empty.</div>
       </template>
     </DockItem>
-    <WPanel ref="panel" :title="config.wmTitle || 'Expedition Solver'" icon="runeshape" width="21rem">
+    <WPanel ref="panel" :title="config.wmTitle || 'Expedition Solver'" icon="runeshape" width="28.5rem">
       <template #actions>
         <!-- The scan area as a chip (Guy's pick A): a click opens the box. -->
         <WChip clickable :class="$style.areaChip" data-goto-spot="scan-area" data-testid="runeshape-area-open"
@@ -377,6 +377,10 @@ async function carryUnderMouse () {
 }
 
 const setupProblem = shallowRef<string | null>(null)
+// Opened, not just open since start-up: a read is likely next.
+watch(() => props.config.wmWants, (w) => {
+  if (w === 'show') hostRequest('ocr-warm', null).catch(() => {})
+})
 hostRequest('ocr-check', null)
   .then(c => { setupProblem.value = c.ok ? null : c.message })
   .catch(() => {})

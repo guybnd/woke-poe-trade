@@ -36,12 +36,23 @@ class HostTransport {
     const url = `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/events${hash === '#setup' ? '?role=setup' : ''}`
     await new Promise<void>(resolve => {
       this.socket = new LastingSocket(url, {
-        open: resolve,
-        message: text => { this.selfDispatch(JSON.parse(text)) }
+        open: () => {
+          // A browser tab whose line comes back missed what was said meanwhile,
+          // and the app may run for the other game by now.
+          if (this.connected && !this.isElectron) window.location.reload()
+          resolve()
+        },
+        message: text => { this.selfDispatch(JSON.parse(text)) },
+        lost: () => { if (this.connected && !this.isElectron) this.checkLetIn() }
       })
     })
     this.connected = true
     this.markConnected()
+  }
+
+  // After the app restarted it wants a new link from a tab: the page says so.
+  private checkLetIn () {
+    fetch('/config').then(({ status }) => { if (status === 403) window.location.reload() }, () => {})
   }
 
   private addLog (message: string) {
