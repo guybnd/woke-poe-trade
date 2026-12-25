@@ -158,7 +158,7 @@ impl SessionsWindow {
         let at = d.at;
         let avg = d.avg_ms.map_or(String::new(), |ms| format!(" · avg {}", words::clock(ms)));
         let money = (d.reads > 0).then(|| div().flex().child("\u{a0}· ").child(div().text_color(sign_of(d.chaos)).child(window_price(&self.money().day(d.chaos, d.rate, d.div), XS.into(), self.now.poe2))));
-        div().placed(("day", at as usize)).flex().items_center().size_full().gap(px(8.)).px(PAD).pt(px(6.)).border_b_1().border_color(LINE_STRONG).cursor_pointer().reach()
+        div().placed(("day", at as usize)).flex().items_center().size_full().gap(px(8.)).px(PAD).pt(px(6.)).border_b_1().border_color(LINE_STRONG).cursor(woke_ui::cursors::ROW).reach()
             .child(caret(open)).child(div().label(px(13.5)).text_color(ACCENT).child(title)).when(!date.is_empty(), |x| x.child(div().num(XS).text_color(DIM).child(date)))
             .children(word(|| words::maps(d.maps))).child(div().ml_auto().flex().num(XS).text_color(DIM).child(format!("{}{avg}", words::maps(d.maps))).children(money))
             .on_click(cx.listener(move |this, _, _, cx| { if !this.pick.flipped.remove(&at) { this.pick.flipped.insert(at); } cx.notify() }))
@@ -173,7 +173,7 @@ impl SessionsWindow {
             .tooltip(tip(words::read(r, money)))
     }
     fn row(&self, id: SharedString, at: i64) -> Stateful<Div> {
-        div().placed(id).relative().flex().items_center().size_full().gap(px(8.)).px(PAD).border_b_1().border_color(LINE_SOFT).body(MD).cursor_pointer().reach().hover(|s| s.bg(ACCENT_SOFT))
+        div().placed(id).relative().flex().items_center().size_full().gap(px(8.)).px(PAD).border_b_1().border_color(LINE_SOFT).body(MD).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.bg(ACCENT_SOFT))
             .child(div().flex_none().w(wide(TIME)).num(SM).text_color(DIM).child(words::time(at)))
     }
     fn death(&self, d: &Death, cx: &mut Context<Self>) -> Stateful<Div> {

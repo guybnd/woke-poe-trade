@@ -3,6 +3,7 @@
 use super::NetWorthWindow;
 use super::bits::*;
 use super::sold::Known;
+use crate::away::Away;
 use crate::feature::Do;
 use crate::ledger::{change_1d, change_7d};
 use crate::poe2::Held;
@@ -26,7 +27,8 @@ use woke_ui::widgets::{button, tip};
 const MOVED: f64 = 0.02;
 
 /// What a line is: a held item, its changes, and PoE 2's own item where it is one.
-pub struct Row { pub l: Line, pub day: Option<f64>, pub week: Option<f64>, pub own: Option<(Arc<Vec<Held>>, usize)> }
+pub struct Row { pub l: Line, pub day: Option<f64>, pub week: Option<f64>, pub own: Option<(Arc<Away<Held>>, usize)> }
+impl crate::away::Weigh for Row {}
 impl Row {
     /// Made as the row is drawn: there can be thousands.
     fn whole(&self) -> Option<Whole> { let (all, at) = self.own.as_ref()?; match Known::of(&all.get(*at)?.sale, true) { Known::Own(o, _) => Some(o), Known::Name(_) => None } }
@@ -91,7 +93,7 @@ pub fn sorted(mut rows: Vec<Row>, sort: Sort, tab: impl Fn(&Line) -> String) -> 
 
 pub struct Show<'a> {
     pub list: &'a List,
-    pub rows: Rc<Vec<Row>>,
+    pub rows: Rc<Away<Row>>,
     pub tabs: Rc<Vec<SharedString>>,
     /// All you own: a line's share is of it.
     pub whole: f64,

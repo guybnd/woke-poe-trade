@@ -84,7 +84,7 @@ fn draw(id: impl Into<ElementId>, tall: f32, parts: Vec<Part>, marks: Vec<Mark>,
                         Fill::Nothing => d,
                     })
                     .when(!p.tip.is_empty(), |d| d.tooltip(tip(p.tip)))
-                    .when_some(pick, |d, pick| d.cursor_pointer().on_click(move |_, w, cx| pick(i, w, cx)))
+                    .when_some(pick, |d, pick| d.cursor(crate::cursors::ROW).on_click(move |_, w, cx| pick(i, w, cx)))
             }))
             .children(frame).children(lines).into_any_element()
     })).into_any_element()

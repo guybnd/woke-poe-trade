@@ -60,6 +60,8 @@ impl Overlay {
             self.docked(&DockEvent::Paste(item), window, cx);
             return true
         }
+        // The check's key once more, with its Ctrl held all along.
+        if crate::platform::ctrl_lifted() { return false }
         // A stray flask key would lose a check, a menu or the filter's card.
         if !self.dock_up() || self.dock.read(cx).has_popup() { return false }
         {

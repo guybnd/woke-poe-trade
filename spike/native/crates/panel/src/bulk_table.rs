@@ -479,13 +479,13 @@ impl BulkTable {
     fn error_box(&self, error: &str, cx: &mut Context<Self>) -> Div {
         let wait = self.retry_at.map_or(0., |t| t.saturating_duration_since(Instant::now()).as_secs_f64().ceil());
         let link = self.trade_link();
-        let retry = Self::small("bulk-retry").child(if wait > 0. { format!("Retry ({wait}s)") } else { "Retry".into() });
+        let retry = woke_ui::widgets::bevel("bulk-retry").child(if wait > 0. { format!("Retry ({wait}s)") } else { "Retry".into() });
         div().mt(px(8.)).mb(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
             .relative().children(woke_ui::places::word(|| format!("failed {}", words::failure(error)))).child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(error))
             .child(div().flex().gap(px(6.))
                 .child(if wait > 0. { retry.opacity(0.5) } else { retry.on_click(cx.listener(|this, _, _, cx| this.search(cx))) })
-                .child(Self::small("bulk-browser").child("Browser").on_click(cx.listener(move |_, _, _, cx| cx.emit(BulkEvent::Browse(link.clone())))))
-                .when(self.is_map(), |d| d.child(Self::small("bulk-back").child("Back to listings").on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))))))
+                .child(woke_ui::widgets::bevel("bulk-browser").child("Browser").on_click(cx.listener(move |_, _, _, cx| cx.emit(BulkEvent::Browse(link.clone())))))
+                .when(self.is_map(), |d| d.child(woke_ui::widgets::bevel("bulk-back").child("Back to listings").on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))))))
     }
 }
 

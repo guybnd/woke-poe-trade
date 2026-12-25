@@ -68,7 +68,7 @@ impl Feature for Trades {
   was open at the press. `const ONLY_LISTENS: bool = true` is for a feature beside
   another of the same tool (a recorder): it never gets the tool's keys.
 - **The game's data**: `cx.data_root()` is the folder with the newest there is.
-  `told` hears `topics::DATA` when it's another, and `played` when the game is.
+  `told` hears `topics::DATA` when it's another, and `played` when the game is. Tables read from it belong to it: read them again then, and never keep that one failed to read (tooltips' own: `crates/panel/src/tables.rs`).
 - **A copied item**: `topics::ITEM`, `{ "text", "position": { "x", "y" } }`, in real
   pixels from the corner of the game's window.
 - **Settings**: `cx.tool(kind)` reads, `cx.change_tool(kind, |w| w["x"] = ..)`

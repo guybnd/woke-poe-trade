@@ -157,7 +157,7 @@ impl SettingsWindow {
             .child(small("report-preview", preview_words).on_click(cx.listener(move |this, _, _, cx| { if let Some(r) = &mut this.report { (r.preview, r.seen) = (!previews, Value::Null); r.since = r.nth } this.preview_soon(cx); cx.notify() })))
             .child(div().flex_1())
             .child(small("report-cancel", "Cancel").on_click(cx.listener(|this, _, _, cx| { this.shut_report(cx); })))
-            .child(small("report-send", "Open on GitHub").when(off, |b| b.opacity(0.45)).when(!off, |b| b.on_click(cx.listener(|this, _, _, cx| this.send_report(cx)))));
+            .child(small("report-send", "Open on GitHub").when(off, |b| b.opacity(0.45).cursor_default()).when(!off, |b| b.on_click(cx.listener(|this, _, _, cx| this.send_report(cx)))));
         let head = div().placed("report-head").flex().flex_none().items_center().gap(px(8.)).pl(px(12.)).pr(px(8.)).py(px(8.)).cursor_grab().border_b_1().border_color(LINE)
             .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| if let Some(r) = &mut this.report { r.drag = Some((e.position, r.spot)); cx.notify() }))
             .child(icon('\u{f188}', px(14.)).text_color(GOLD)).child(div().flex_1().label(LG).text_color(GOLD_HI).child("Report an issue"))

@@ -170,7 +170,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
                 let (at, track) = slider(SharedString::from(format!("{}-volume", s.id)), x.volume, Range { min: 0., max: 300., step: 10. }, false, on(move |n, w, cx| put(Some(Sound { id: keep.clone(), volume: n }), w, cx)), window, cx);
                 let can = sound::can_play(&x.id);
                 b = b.child(div().flex().items_center().gap(px(8.))
-                    .child(icon_button("play", '\u{f04b}', if can { "Play" } else { "This sound can't be played here" }).when(!can, |d| d.opacity(0.45)).on_click(move |_, _, cx| f.update(cx, |f, cx| {
+                    .child(icon_button("play", '\u{f04b}', if can { "Play" } else { "This sound can't be played here" }).when(!can, |d| d.opacity(0.45).cursor_default()).on_click(move |_, _, cx| f.update(cx, |f, cx| {
                         if can { f.play(&id, vol, cx) } else { cx.emit(crate::FilterEvent::Toast(format!("{} can't be played here", sound_name(&id)).into())) }
                     })))
                     .child(div().placed("volume").flex().flex_1().min_w_0().tooltip(tip(format!("Volume {}", woke_loot::js::num(at)))).child(track)).child(div().num(XS).text_color(FAINT).child(woke_loot::js::num(at).to_string())));
@@ -223,7 +223,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
     let hidden = s.visibility == Visibility::Hide;
     let head: AnyElement = match s.reach {
         Some(r) => div().flex().items_center().gap(px(8.)).child(label(s.text.clone(), &shown, 0.75, false)).child(div().flex_1()).child(div().num(XS).text_color(FAINT).child(r.says))
-            .child(icon_button("reset", '\u{f0e2}', format!("Back to {}", r.back_to)).when(!r.custom, |d| d.opacity(0.35)).when(r.custom, |d| d.on_click(move |_, w, cx| (r.reset)((), w, cx)))).into_any_element(),
+            .child(icon_button("reset", '\u{f0e2}', format!("Back to {}", r.back_to)).when(!r.custom, |d| d.opacity(0.35).cursor_default()).when(r.custom, |d| d.on_click(move |_, w, cx| (r.reset)((), w, cx)))).into_any_element(),
         None if !compact => div().flex().flex_col().gap(px(10.))
             .child(div().flex().items_center().justify_center().gap(px(6.)).min_h(px(56.)).p(px(10.)).bg(c(0x2b2a26)).rounded(px(2.)).child(label(s.text.clone(), &shown, 1.3, hidden)).when(!hidden, |d| d.child(super::label::extras(&shown, filter))))
             .child(segmented("seen", s.visibility, &ways, seen)).into_any_element(),

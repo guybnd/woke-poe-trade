@@ -43,7 +43,7 @@ fn stashes() {
         for (k, v) in reads.as_array().unwrap().iter().enumerate() {
             let at = |what: &str| format!("{n}/{k} {what}");
             let m = market(v, false);
-            let stash = Stash { tabs: read::<Vec<Tab>>(&v["tabs"]), ..Stash::default() };
+            let stash = Stash { tabs: read::<Vec<Tab>>(&v["tabs"]).into(), ..Stash::default() };
             let items = stash.items();
             let mut prefs: Prefs = if v["prefs"].is_null() { Prefs::default() } else { read(&v["prefs"]) };
             prefs.move_old(&items, &uniques, false);

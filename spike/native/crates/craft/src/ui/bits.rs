@@ -91,7 +91,7 @@ pub fn tag(ink: Rgba) -> Div { div().flex().flex_none().items_center().gap(px(4.
 /// The round "?" with its words on hover.
 pub fn help(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     let text: SharedString = text.into();
-    div().placed(id).flex().flex_none().items_center().justify_center().size(px(13.)).rounded_full().border_1().border_color(LINE_STRONG).num(px(9.)).bold().text_color(DIM).hover(|s| s.text_color(FG).border_color(DIM)).child("?").tooltip(tip(text))
+    div().placed(id).flex().flex_none().items_center().justify_center().size(px(13.)).rounded_full().border_1().border_color(LINE_STRONG).num(px(9.)).bold().text_color(DIM).hover(|s| s.text_color(FG).border_color(DIM)).cursor(woke_ui::cursors::HELP).child("?").tooltip(tip(text))
 }
 pub fn caret(open: bool) -> Div { div().flex().flex_none().items_center().justify_center().w(px(13.)).text_color(DIM).child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS)) }
 /// Slots as dots: filled taken, hollow open, red when none is.
@@ -113,7 +113,7 @@ pub fn grow() -> Div { div().flex_1() }
 /// A little head that folds what is under it: a source of mods, in its colour.
 pub fn group_head(u: &U, fold: Fold, id: impl Into<ElementId>, ink: Rgba, title: impl IntoElement, count: usize) -> Stateful<Div> {
     let open = u.s.folds.open(&fold);
-    div().placed(id).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).body(MD).bg(dim(ink, 0.12)).border_b_1().border_color(dim(ink, 0.35)).cursor_pointer().hover(move |s| s.bg(dim(ink, 0.2))).reach().on_click(u.click(move || Do::Fold(fold.clone())))
+    div().placed(id).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).body(MD).bg(dim(ink, 0.12)).border_b_1().border_color(dim(ink, 0.35)).cursor(woke_ui::cursors::ROW).hover(move |s| s.bg(dim(ink, 0.2))).reach().on_click(u.click(move || Do::Fold(fold.clone())))
         .child(caret(open)).child(div().semibold().text_color(ink).child(title)).child(tag(ink).child(count.to_string()))
 }
 pub fn group(lit: bool) -> Div {

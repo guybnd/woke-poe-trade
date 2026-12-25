@@ -68,17 +68,17 @@ fn on_item(u: &U, r: &Row, id: SharedString, note: Div) -> Stateful<Div> {
     let at = r.of.on.unwrap_or_default();
     let d = div().placed(id).relative().flex().flex_none().justify_end().num(XS);
     if !r.removable { return d.child(note).when(u.b.item.mods.get(at).is_some_and(|m| m.fractured), |d| d.tooltip(tip("Fractured: it stays on the item"))) }
-    d.min_w(px(56.)).cursor_pointer().child(note.group_hover("row", |s| s.opacity(0.)))
+    d.min_w(px(56.)).cursor(woke_ui::cursors::ROW).child(note.group_hover("row", |s| s.opacity(0.)))
         .child(div().absolute().inset_0().flex().items_center().justify_end().gap(px(3.)).text_color(DOWN).whitespace_nowrap().opacity(0.).group_hover("row", |s| s.opacity(1.)).child(icon('\u{f00d}', XS)).child("remove"))
         .tooltip(tip("Click to remove it from the item")).on_click(u.edit(move || Edit::TakeOff(at)))
 }
 /// A row's click: the essence that gives it, its tiers, or on the item with it.
 fn row_click(u: &U, d: Stateful<Div>, r: &Row) -> Stateful<Div> {
     let key = r.of.key.clone();
-    if r.of.state == State::Special { return d.cursor_pointer().on_click(u.click(move || Do::EssenceOf(key.clone()))) }
-    if r.of.tiers.len() > 1 { return d.cursor_pointer().on_click(u.own_click(move |o| if !o.open.remove(&key) { o.open.insert(key.clone()); })) }
+    if r.of.state == State::Special { return d.cursor(woke_ui::cursors::ROW).on_click(u.click(move || Do::EssenceOf(key.clone()))) }
+    if r.of.tiers.len() > 1 { return d.cursor(woke_ui::cursors::ROW).on_click(u.own_click(move |o| if !o.open.remove(&key) { o.open.insert(key.clone()); })) }
     let Some(m) = r.of.data.clone().or_else(|| r.of.tiers.iter().find(|t| !t.too_high).map(|t| t.data.clone())).filter(|_| r.addable) else { return d };
-    d.cursor_pointer().on_click(u.edit(move || Edit::Add(m.clone(), Comes::default())))
+    d.cursor(woke_ui::cursors::ROW).on_click(u.edit(move || Edit::Add(m.clone(), Comes::default())))
 }
 fn tiers(u: &U, r: &Row, by_rune: bool) -> AnyElement {
     let most = r.of.tiers.iter().filter_map(|t| t.chance).fold(0., f64::max);
@@ -93,7 +93,7 @@ fn tiers(u: &U, r: &Row, by_rune: bool) -> AnyElement {
         let bar = t.chance.filter(|p| !by_rune && *p > 0.).map(|p| div().h(px(6.)).w_full().bg(WELL).rounded(px(3.)).overflow_hidden().child(div().h_full().w(relative(part_of(p, most, 0.))).bg(ACCENT)));
         div().placed(SharedString::from(format!("tier-{}-{}", r.of.key, t.data.tier))).group("row").flex().items_center().gap(px(8.)).py(px(2.)).when(n > 0, |d| d.border_t_1().border_color(ROW_LIT)).body(SM)
             .when(t.on_item, |d| d.bg(CHIP_ON)).when(t.too_high || t.below_grade, |d| d.opacity(0.6))
-            .when(adds, |d| d.cursor_pointer().hover(|s| s.bg(dim(UP, 0.12))).on_click(u.edit(move || Edit::Add(m.clone(), Comes::default()))))
+            .when(adds, |d| d.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(dim(UP, 0.12))).on_click(u.edit(move || Edit::Add(m.clone(), Comes::default()))))
             .child(div().flex_none().w(wide(26.)).num(SM).child(format!("T{}", t.data.tier))).child(div().flex_none().w(wide(40.)).num(SM).text_color(DIM).child(format!("lvl {}", t.data.level)))
             .child(div().flex_1().min_w_0().child(line(&one_line(&t.data.text)))).child(div().flex_none().w(px(48.)).children(bar)).child(div().flex().flex_none().justify_end().w(wide(64.)).child(end))
     })).into_any_element()
@@ -155,7 +155,7 @@ fn bones(u: &U, g: Gen, rows: &[&Row]) -> AnyElement {
     pale(group(part.is_in(&u.b.lit)).id(SharedString::from(format!("bones-{}", g.word()))), u.b.faded(&part)).child(head).when(open, |d| d.children(rows.iter().enumerate().map(|(n, r)| {
         let m = r.of.data.clone().filter(|_| r.addable);
         div().placed(("bone", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(r.of.state == State::Blocked, |d| d.opacity(0.6))
-            .hover(|s| s.bg(ROW_LIT)).when_some(m, |d, m| d.cursor_pointer().tooltip(tip("Click to add it to the item")).on_click(u.edit(move || Edit::Add(m.clone(), Comes { desecrated: true, fractured: false }))))
+            .hover(|s| s.bg(ROW_LIT)).when_some(m, |d, m| d.cursor(woke_ui::cursors::ROW).tooltip(tip("Click to add it to the item")).on_click(u.edit(move || Edit::Add(m.clone(), Comes { desecrated: true, fractured: false }))))
             .child(div().flex().flex_none().w(wide(70.)).child(tag(if r.of.badge == "Normal" { DIM } else { lord_ink(r.of.lord) }).child(r.of.badge.clone())))
             .child(mod_lines(&r.of.text).flex_1().when(!r.of.why.is_empty(), |d| d.child(small(r.of.why.clone())))).child(pill(r.of.chance))
     }))).into_any_element()
@@ -185,7 +185,7 @@ fn blood(u: &U) -> AnyElement {
     pale(group(Part::Blood.is_in(&b.lit)).id("blood"), b.faded(&Part::Blood)).child(head).when(u.s.folds.part(&Part::Blood), |d| d.children(b.blood.iter().enumerate().map(|(n, x)| {
         let text = x.text.clone();
         div().placed(("blood", n)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(n > 0, |d| d.border_t_1().border_color(ROW_LINE)).when(b.vial.is_some() && !from(x), |d| d.opacity(0.6)).hover(|s| s.bg(ROW_LIT))
-            .when(room, |d| d.cursor_pointer().tooltip(tip("Click to add it to the item (fractured, as the bench makes it)")).on_click(u.edit(move || Edit::Blood(text.clone()))))
+            .when(room, |d| d.cursor(woke_ui::cursors::ROW).tooltip(tip("Click to add it to the item (fractured, as the bench makes it)")).on_click(u.edit(move || Edit::Blood(text.clone()))))
             .child(div().flex().flex_wrap().flex_none().gap(px(2.)).w(wide(70.)).children(x.vials.iter().enumerate().map(|(k, v)| named(div().placed(("vial", k)), v).child(pic(v, 18., '\u{f043}')))))
             .child(lines(&x.text).flex_1()).child(pill(from(x).then(|| 1. / many as f64)))
     }))).into_any_element()
@@ -203,7 +203,7 @@ fn side(u: &U, g: Gen, scroll: &ScrollHandle) -> AnyElement {
         None if b.odds_unknown => d.child(tag(DIM).placed("odds-unknown").child("odds unknown").tooltip(tip("No spawn weights are known for this kind of item, so Craft can't say how likely each mod is. Every mod that fits can still roll."))),
         None => d.child("share of the pool").child(help("share-help", "Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room.")),
     }));
-    let head = head_bar(div().placed(SharedString::from(format!("side-{}", g.word()))), LG).bg(HEAD_GROUND).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).reach().on_click(u.click(move || Do::Fold(fold.clone())))
+    let head = head_bar(div().placed(SharedString::from(format!("side-{}", g.word()))), LG).bg(HEAD_GROUND).cursor(woke_ui::cursors::ROW).hover(|s| s.text_color(GOLD_HI)).reach().on_click(u.click(move || Do::Fold(fold.clone())))
         .child(caret(open)).child(div().text_color(ink(slots.full(), GOLD)).child(plural(g))).child(grow()).children(note)
         .children(list.chance.map(|p| div().flex_none().num(SM).text_color(FG).child(pct(p))))
         .child(div().placed("slots").flex().flex_none().items_center().gap(px(5.)).when(slots.full(), |d| d.child(icon('\u{f023}', px(9.)).text_color(FULL))).child(pips(slots)).tooltip(tip(format!("{} {}/{}", plural(g), slots.used, slots.limit))));

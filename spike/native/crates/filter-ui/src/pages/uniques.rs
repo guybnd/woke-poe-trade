@@ -146,7 +146,7 @@ pub fn jewel_card(p: &PageCx, list: &[(Row, u8)], cx: &App) -> AnyElement {
     let rows = list.iter().enumerate().filter(|_| open).map(|(i, (r, step))| {
         let (nav, name) = (p.nav.clone(), r.name.clone());
         let top = r.top.clone();
-        div().placed(("jewel", i)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(1.)).num(SM).cursor_pointer().rounded(px(2.)).hover(|s| s.bg(PANEL_2))
+        div().placed(("jewel", i)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(1.)).num(SM).cursor(woke_ui::cursors::ROW).rounded(px(2.)).hover(|s| s.bg(PANEL_2))
             .child(picture(f, top.as_deref().unwrap_or(&r.name), 18.))
             .child(div().placed("name").flex().flex_1().min_w_0().truncate().text_color(c(0xc9b98c)).child(top.as_ref().unwrap_or(&r.name).to_string()).children(top.as_ref().map(|_| div().text_color(FAINT).child(format!(" · {}", r.name)))).tooltip(row_tip(&p.filter, r)))
             .child(div().placed("price").flex().flex_none().justify_end().w(px(88.)).child(rates.text(r.chaos, None)).when(r.est, |d| d.child(div().text_color(FAINT).child(" est."))).tooltip(tip(price_note(f, r).unwrap_or_default())))

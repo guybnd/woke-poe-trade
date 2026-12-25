@@ -12,6 +12,7 @@ and its tests in `loot-filter.test.mjs`.
 | `toolbar.mjs` | the toolbar and its cards, pins, notes, All tools |
 | `settings.mjs` | the Settings pages |
 | `tool-windows.mjs`, `windows.mjs` | the tools' own windows |
+| `pointers.mjs` | the mouse pointers over the toolbar and a tool's window, and the gold line round what they are on |
 | `ctrl-space.mjs` | the Ctrl + Space search. Its first functions open and read it, for any part |
 | `campaign.mjs` | the Campaign guide, the Run timer and the Labyrinth |
 | `trade-windows.mjs` | Trades and Trade searches. `trades-read.mjs` reads them, and offers on Trades' card, for any part |
@@ -125,6 +126,7 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.act('over')` | whether the overlay is on the screen, by Windows' word |
 | `p.act('ours')` | each window of the app's and its browser's that is on the screen, of any size, by Windows' word: its class, its place, and whether clicks go through it. `none` with nothing there, as with another program in front |
 | `p.act('hits 200 300')` | who would get a click there, without moving the mouse: `ours: <class>`, `the game`, `another program` |
+| `p.act('pointer')` | which pointer the mouse has, by Windows' word, and how wide: `dark 48`, `gold 48`, `across`, `down`, `a hand` are ours, `windows text` and its like Windows' own |
 | `p.act('under')` | the kind of window a click would go to where the mouse is, by its class: `woke-tools` is the tools' browser window |
 | `p.act('browser 9333 <folder>')` | Edge without a window, asked by that port, for what a player opens in a browser of his own: `up`, `none` without Edge, `refused` for a folder outside this run's. All it keeps goes in that folder, so make it with `ctx.folder(name)`, or under `s.kept`. It reaches only this PC, runs inside the app's guard, and ends with `p.act('browser')` or with the start |
 | `p.act('move 5 5')` | also `right x y`, `wheel -120`, `back`, `drag x y x y`, `down Alt`, `up Alt` |

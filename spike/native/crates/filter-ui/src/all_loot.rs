@@ -55,7 +55,7 @@ pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> 
     let press = { let (state, keys) = (state.clone(), keys.clone()); move |_: &gpui::MouseDownEvent, w: &mut Window, cx: &mut App| { w.focus(&keys, cx); state.update(cx, |s, cx| { *s = Held(Some((0, now as f64))); cx.notify() }); cx.stop_propagation() } };
     // Pressed notch by notch: each is its own target, a drag goes on from there.
     let targets = (0..7).map(|i| { let (state, keys) = (state.clone(), keys.clone()); div().w(px(notch)).h_full().on_mouse_down(MouseButton::Left, move |_, w, cx| { w.focus(&keys, cx); state.update(cx, |s, cx| { *s = Held(Some((0, i as f64))); cx.notify() }); cx.stop_propagation() }) });
-    let ladder = div().placed("ladder").relative().flex_none().w(px(notch * 7.)).h(high).cursor_pointer().grip(&keys, step).tooltip(tip(says)).on_mouse_down(MouseButton::Left, press)
+    let ladder = div().placed("ladder").relative().flex_none().w(px(notch * 7.)).h(high).cursor(woke_ui::cursors::ROW).grip(&keys, step).tooltip(tip(says)).on_mouse_down(MouseButton::Left, press)
         .child(div().absolute().left(px(notch / 2.)).right(px(notch / 2.)).top(px(7.)).h(px(2.)).bg(c_(0x3a2e1f)))
         .child(div().absolute().top_0().left_0().flex().children(notches))
         .child(div().absolute().top_0().left_0().size_full().flex().children(targets))

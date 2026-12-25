@@ -22,13 +22,13 @@ const LOOKS: u32 = 4;
 struct Asked { since: Duration, /** From the menu by the clock, which any program can be behind. */ anywhere: bool }
 /// Whether the overlay may open: asked with a number, and the newest one counts.
 #[derive(Debug, Default)]
-pub struct Opening { n: u32, waits: Option<Asked>, /** The newest one won't open any more. */ over: bool, /** When the game last got everything back, and how often. */ let_go: (Duration, u32) }
+pub struct Opening { n: u32, waits: Option<Asked>, /** The newest one won't open any more. */ over: bool, /** When the game last got everything back, and how often. */ let_go: (Duration, u32), /** When the newest one was asked for, by a key of the player's in the game. */ key: Option<Duration> }
 impl Opening {
-    pub const fn new() -> Opening { Opening { n: 0, waits: None, over: false, let_go: (Duration::ZERO, 0) } }
+    pub const fn new() -> Opening { Opening { n: 0, waits: None, over: false, let_go: (Duration::ZERO, 0), key: None } }
     /// `again`: a new press, which takes the place of one still waiting. Else that one goes on.
     pub fn ask(&mut self, again: bool, anywhere: bool, now: Duration) -> u32 {
         if self.waits.is_some() && !again { return self.n }
-        *self = Opening { n: self.n.wrapping_add(1).max(1), waits: Some(Asked { since: now, anywhere }), over: false, let_go: self.let_go };
+        *self = Opening { n: self.n.wrapping_add(1).max(1), waits: Some(Asked { since: now, anywhere }), over: false, let_go: self.let_go, key: (again && !anywhere).then_some(now) };
         self.n
     }
     /// The overlay's thread has answered. Some: it opens now; true: over any program.
@@ -49,6 +49,10 @@ impl Opening {
     pub fn let_go(&mut self, now: Duration) -> bool { self.let_go = (now, self.let_go.1 + 1); self.end() }
     /// How often it was let go.
     pub fn times(&self) -> u32 { self.let_go.1 }
+    /// Some: the newest one is by a key pressed in the game, and wanted for so long still.
+    pub fn pressed(&self, now: Duration) -> Option<Duration> {
+        self.key.filter(|_| !self.over).and_then(|since| LATE.checked_sub(now.saturating_sub(since))).filter(|left| !left.is_zero())
+    }
     /// Whether what came with this number is still to be shown.
     pub fn wanted(&self, n: u32, now: Duration) -> bool { n == self.n && !self.over && !self.is_late(now) }
     /// The same of what came without one, at `came`.
@@ -231,6 +235,28 @@ mod tests {
         // What came without a number, a quick check or a key of a tool's.
         assert!(!o.fresh(ms(2900), ms(3100)) && o.fresh(ms(3050), ms(3100)) && !o.fresh(ms(3050), ms(3750)));
         assert!(Opening::new().fresh(ms(0), ms(100)));
+    }
+    #[test]
+    fn only_a_key_pressed_just_now_is_a_press_of_the_player() {
+        let mut o = Opening::new();
+        assert_eq!(o.pressed(ms(0)), None);
+        let n = o.ask(true, false, ms(1000));
+        assert!(o.answered(n, ms(1100)).is_some());
+        assert_eq!((o.pressed(ms(1100)), o.pressed(ms(1699)), o.pressed(ms(1700)), o.pressed(ms(9000))), (Some(ms(600)), Some(ms(1)), None, None));
+        o.let_go(ms(1200));
+        assert_eq!(o.pressed(ms(1300)), None, "the rescue key");
+        o.ask(true, false, ms(2000));
+        o.left();
+        assert_eq!(o.pressed(ms(2010)), None, "the player went elsewhere");
+        // A page or a note of its own asks, or the menu by the clock.
+        o.ask(false, false, ms(3000));
+        assert_eq!(o.pressed(ms(3010)), None);
+        o.ask(true, true, ms(4000));
+        assert_eq!(o.pressed(ms(4010)), None);
+        // One of its own while a key's is on its way goes with that.
+        o.ask(true, false, ms(5000));
+        o.ask(false, false, ms(5100));
+        assert_eq!(o.pressed(ms(5200)), Some(ms(500)));
     }
     #[test]
     fn a_long_step_is_no_hang() {

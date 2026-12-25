@@ -410,9 +410,9 @@ const back = part('mouse-back', 90, "The mouse's Back button over a price check 
 // ---- another key for the overlay ----
 
 // Each types something else than its name says, or moves in a box, or is one of two with the same sign. The last is the usual one, for what comes after.
-// Not Home: the game's own keys stay off, as in today's app (RESERVED in crates/settings).
-const OVERLAY_KEYS = ['Shift + 1', 'NumpadAdd', 'End', 'Shift + Space']
-const overlayKey = part('overlay-key-changed', 240, "Set to another key, that key opens the overlay from the game and shuts it, also while you type in the search, and the game gets nothing of it.", 'Changing it in Settings: here it is in the settings at the start.', async (p, finds, ctx) => {
+// Home is the game's own: it is refused, and says so.
+const OVERLAY_KEYS = ['Shift + 1', 'NumpadAdd', 'End', 'Home', 'Shift + Space'], GAMES_OWN = ['Home']
+const overlayKey = part('overlay-key-changed', 240, "Set to another key, that key opens the overlay from the game and shuts it, also while you type in the search, and the game gets nothing of it. A key of the game's own is refused: it stays the game's.", 'Changing it in Settings: here it is in the settings at the start.', async (p, finds, ctx) => {
   for (const [i, key] of OVERLAY_KEYS.entries()) {
     if (i) p = await ctx.again({ before: kept => { const file = path.join(kept, 'apt-data/config.json'), c = JSON.parse(fs.readFileSync(file, 'utf8')); c.overlayKey = key; fs.writeFileSync(file, JSON.stringify(c)) } })
     if (!await p.wait(() => p.front(), 8000)) throw new NotReached('the game is not in front')
@@ -421,6 +421,15 @@ const overlayKey = part('overlay-key-changed', 240, "Set to another key, that ke
     const quiet = async when => { await sleep(300); const got = await p.got(), held = await p.act('held'); finds.check(`${key}: the game gets nothing of it, and none stays held, ${when}`, !got && !held, `the game got "${got}", held: ${held || 'none'}`) }
     await p.act('move 5 5')
     await p.got()
+    if (GAMES_OWN.includes(key)) {
+      finds.check(`${key} is refused, and the app says why`, p.session.log.some(l => l.includes(`app: hotkey ${key} is the game's own, so it stays off`)), p.session.log.filter(l => /app: hotkey/.test(l)).join(' | ') || 'not a word of it')
+      await p.key(chord(key))
+      await sleep(600)
+      const front = await p.front(), got = await p.got()
+      finds.check(`${key} stays the game's: it opens nothing, and the game gets it`, front && got.split(' ').includes(key), `in front ${front ? 'the game' : 'the overlay'}, the game got "${got}"`)
+      if (!front) await p.key('Escape')
+      continue
+    }
     if (!finds.check(`${key} opens the overlay`, await press(true), p.since().slice(-5).join(' | '))) continue
     await sleep(300)
     if (!finds.check(`${key} shuts it`, await press(false), p.since().slice(-5).join(' | '))) { await p.key('Escape'); continue }

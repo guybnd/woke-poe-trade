@@ -134,7 +134,7 @@ impl Panel {
             let is_now = l.tab == size && now.as_ref().is_some_and(|n| n.stat_ref == t.stat_ref);
             let is_own = l.tab == own && l.own.as_ref().is_some_and(|o| o.stat_ref == t.stat_ref);
             let kind = (*t).clone();
-            div().placed(("cluster-type", i)).flex_none().flex().items_center().gap(px(8.)).px(px(8.)).py(px(2.)).cursor_pointer().text_color(if is_now { GOLD_HI } else { FG })
+            div().placed(("cluster-type", i)).flex_none().flex().items_center().gap(px(8.)).px(px(8.)).py(px(2.)).cursor(woke_ui::cursors::ROW).text_color(if is_now { GOLD_HI } else { FG })
                 .when(i == l.sel, |d| d.bg(ca(0xaf8c50, 0.2)))
                 .child(div().flex_1().min_w_0().child(t.name.clone())).when(is_own, |d| d.child(div().placed(("cluster-own", i)).flex_none().text_color(GOLD_HI).tooltip(tip("Your jewel's type")).child("\u{2022}")))
                 .on_hover(cx.listener(move |this, on: &bool, _, cx| if let (true, Some(l)) = (*on, &mut this.cluster) { l.sel = i; cx.notify() }))
