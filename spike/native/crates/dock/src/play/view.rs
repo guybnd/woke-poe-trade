@@ -507,7 +507,7 @@ impl Play {
         let words = |t: Option<Tone>| match t { Some(Tone::Up) => UP, Some(Tone::Down) => DOWN, Some(Tone::Dim) => DIM, _ => FG };
         let active = self.core.active;
         let body = div().id(SharedString::from(id)).group(SharedString::from(id)).relative().flex().items_center().h(px(SLOT)).cursor_default()
-            .when(beside, |d| d.gap(px(9.)).pr(px(10.)).bg(ca(0x18110a, 0.55)).shadow(edge(false)).opacity(if hot { 1. } else { 0.85 }).hover(|s| s.opacity(1.)))
+            .when(beside, |d| d.gap(px(9.)).pr(px(10. + if l.badge.is_some() { (gpui::text_scale() - 1.).max(0.) * 60. } else { 0. })).bg(ca(0x18110a, 0.55)).shadow(edge(false)).opacity(if hot { 1. } else { 0.85 }).hover(|s| s.opacity(1.)))
             .occlude()
             .child(self.area(Spot::Icon(id), true, move |b| { icons.borrow_mut().insert(id, b); }))
             .child(slot)
@@ -578,8 +578,8 @@ impl Play {
     fn scroll(&self, area: Spot) -> ScrollHandle { self.scrolls.borrow_mut().entry(area.number()).or_default().clone() }
     /// A card's inside, and those of the icons folded into it. `area`: what it scrolls in.
     fn inside(&self, id: Id, area: Spot, z: f32, cx: &Context<Self>) -> AnyElement {
-        let page = || Ink { scroll: Some(self.scroll(area)), ..self.ink(id, z, cx) };
-        match self.core.tool(id) { Some(t) => div().id(("inside", super::row::order(id))).capture_any_mouse_down(cx.listener(move |this, e: &MouseDownEvent, _, _| (this.press_at, this.pressed, this.menu_of) = (e.position, Some((id, e.button == MouseButton::Right)), Some(id)))).child(t.card(&self.core.world, &self.ink(id, z, cx))).into_any_element(), None => match self.core.page_card(id) { Some(p) => p.draw(&page()), None => div().h(px(24. * z)).into_any_element() } }
+        let ink = Ink { scroll: Some(self.scroll(area)), ..self.ink(id, z, cx) };
+        match self.core.tool(id) { Some(t) => div().id(("inside", super::row::order(id))).capture_any_mouse_down(cx.listener(move |this, e: &MouseDownEvent, _, _| (this.press_at, this.pressed, this.menu_of) = (e.position, Some((id, e.button == MouseButton::Right)), Some(id)))).child(t.card(&self.core.world, &ink)).into_any_element(), None => match self.core.page_card(id) { Some(p) => p.draw(&ink), None => div().h(px(24. * z)).into_any_element() } }
     }
     fn card(&self, g: &Group, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);

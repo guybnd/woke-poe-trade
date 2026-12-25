@@ -69,7 +69,7 @@ impl Overlay {
     /// Where the mouse is felt while you play: on a pinned window, and on one just
     /// unpinned by a click there until the mouse leaves it.
     pub(super) fn feel(&mut self) {
-        let at = match &self.open { Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) if self.pinned || self.leaves => Some(self.ground(*right)), _ => None };
+        let at = match &self.open { Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) if (self.pinned || self.leaves) && !self.covered => Some(self.ground(*right)), _ => None };
         platform::send(Cmd::Zone(at));
         self.check_area(at.filter(|_| self.rest.takes()));
     }

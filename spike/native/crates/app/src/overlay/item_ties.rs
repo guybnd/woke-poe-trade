@@ -146,6 +146,7 @@ impl Overlay {
     /// Items by name in the tools' windows: this game's, in the league played.
     /// None while the data of the game just started is being read.
     pub(super) fn know_items(&self) {
+        woke_ui::parts::passive::set(woke_panel::item_tip::passive_tip);
         woke_ui::parts::item::set(self.books.as_ref().map(|b| Rc::new(Names { data: b.kit.data.clone(), league: self.played.league.to_string() }) as Rc<dyn Items>));
     }
     pub(super) fn lend(&self, cx: &mut Context<Self>) {
