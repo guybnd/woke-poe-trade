@@ -245,8 +245,11 @@ impl Panel {
     }
     /// Tight on the mods that carry the price, loose on the rest.
     pub(crate) fn roll_by_value(&mut self, cx: &mut Context<Self>) {
-        let worth = self.worth.mods.clone();
-        self.beside_strips(|p| worth::apply(&mut p.preset_mut().stats, &worth));
+        let (worth, wanted) = (self.worth.mods.clone(), self.wanted_mods().cloned());
+        self.beside_strips(|p| {
+            let stats = &mut p.preset_mut().stats;
+            match &wanted { Some(list) => worth::apply_wanted(stats, list), None => worth::apply(stats, &worth) }
+        });
         self.by_value = Some(ticks(self.stats()));
         self.changed(cx);
         self.search(false, false, cx);

@@ -1060,15 +1060,15 @@ mod header {
     }
 
     /// Near, Top and Base on every ticked mod, and what the box's edge says of them.
-    fn the_roll_buttons_work(game: Game, name: &str, by_value: bool, cx: &mut TestAppContext) {
+    fn the_roll_buttons_work(game: Game, name: &str, cx: &mut TestAppContext) {
         let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
         let now = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.roll_now(), p.reminded().contains(&p.roll_now().unwrap_or("none").to_string())));
         let words = o.panel.read_with(o.cx, |p, _| p.roll_words());
-        assert_eq!(words, if by_value { vec!["Base", "Any", "Near", "Top", "By value"] } else { vec!["Base", "Any", "Near", "Top"] });
+        assert_eq!(words, ["Base", "Any", "Near", "Top", "By value"]);
         assert_eq!(now(&o), (Some("Any"), false), "what it opened with isn't told");
         let body = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
         let before = body(&o);
-        for (step, word) in [("near", "Near"), ("top", "Top"), ("base", "Base")] {
+        for (step, word) in [("near", "Near"), ("value", "By value"), ("top", "Top"), ("base", "Base")] {
             o.step(step);
             assert_eq!(now(&o), (Some(word), true));
             assert_ne!(body(&o), before, "{word} searches for something else");
@@ -1079,9 +1079,18 @@ mod header {
         assert_eq!((now(&o), body(&o)), ((Some("Any"), false), before));
     }
     #[gpui::test]
-    fn the_roll_buttons_work_poe1(cx: &mut TestAppContext) { the_roll_buttons_work(Game::Poe1, "rare-ring", true, cx) }
+    fn the_roll_buttons_work_poe1(cx: &mut TestAppContext) { the_roll_buttons_work(Game::Poe1, "rare-ring", cx) }
     #[gpui::test]
-    fn the_roll_buttons_work_poe2(cx: &mut TestAppContext) { the_roll_buttons_work(Game::Poe2, "RareRingResLife", false, cx) }
+    fn the_roll_buttons_work_poe2(cx: &mut TestAppContext) { the_roll_buttons_work(Game::Poe2, "RareRingResLife", cx) }
+
+    /// By value is for rares with a list of wanted mods: not for a jewel or a unique in PoE 2.
+    #[gpui::test]
+    fn by_value_needs_a_list_in_poe2(cx: &mut TestAppContext) {
+        for name in ["RareRubyJewel", "UniqueItem"] {
+            let o = open(Game::Poe2, &item(Game::Poe2, name), empty(), |p, _| p, cx);
+            assert!(!o.panel.read_with(o.cx, |p, _| p.roll_words()).contains(&"By value"), "{name}");
+        }
+    }
 
     /// "+ 1 empty" adds a line whose number can go to 2, for each side.
     fn open_sides_count(game: Game, text: &str, names: [&str; 2], cx: &mut TestAppContext) {
