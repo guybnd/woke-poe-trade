@@ -56,24 +56,27 @@ unsafe fn run() {
         println!("the window is in front: {}", GetForegroundWindow() == front);
         let none = HOT_KEY_MODIFIERS(0);
         for (what, hotkey, beside, lets_go) in [
-            ("no hotkey", None, None, false),
-            ("a hotkey", Some(none), None, false),
-            ("a hotkey, MOD_NOREPEAT", Some(MOD_NOREPEAT), None, false),
-            ("a hotkey, MOD_NOREPEAT, let go by the program at once as the app does", Some(MOD_NOREPEAT), None, true),
-            ("a hotkey with Shift, MOD_NOREPEAT", Some(MOD_SHIFT | MOD_NOREPEAT), Some(VK_SHIFT), false),
-            ("a hotkey with Alt, MOD_NOREPEAT", Some(MOD_ALT | MOD_NOREPEAT), Some(VK_MENU), false),
+            ("no hotkey", None, None, None),
+            ("a hotkey", Some(none), None, None),
+            ("a hotkey, MOD_NOREPEAT", Some(MOD_NOREPEAT), None, None),
+            ("a hotkey, MOD_NOREPEAT, let go by the program at once as the app does", Some(MOD_NOREPEAT), None, Some(None)),
+            ("a hotkey with Shift, MOD_NOREPEAT", Some(MOD_SHIFT | MOD_NOREPEAT), Some(VK_SHIFT), None),
+            ("a hotkey with Alt, MOD_NOREPEAT", Some(MOD_ALT | MOD_NOREPEAT), Some(VK_MENU), None),
+            // What the front window gets of a key still held, with only what is beside it let go: today the app lets go of both.
+            ("a hotkey with Alt, MOD_NOREPEAT, only Alt let go by the program", Some(MOD_ALT | MOD_NOREPEAT), Some(VK_MENU), Some(Some(VK_MENU))),
+            ("a hotkey with Alt, MOD_NOREPEAT, both let go by the program", Some(MOD_ALT | MOD_NOREPEAT), Some(VK_MENU), Some(None)),
         ] {
             for vk in [VK_F23, VK_F24] {
+                // With nobody of ours in front the plain keys would be another program's.
+                if (hotkey.is_none() || lets_go.is_some()) && GetForegroundWindow() != front { println!("RESULT {what}: left out, another window is in front"); break }
                 if let Some(m) = hotkey && let Err(e) = RegisterHotKey(None, 1, m, vk.0 as u32) { println!("RESULT {what}, {vk:?}: another program has that hotkey ({e})"); continue }
                 let (mut all, mut held) = (vec![], vec![]);
-                // With nobody of ours in front the plain keys would be another program's.
-                if hotkey.is_none() && GetForegroundWindow() != front { println!("RESULT {what}: left out, another window is in front"); break }
                 if let Some(b) = beside { send(b, true) }
                 for n in 0..5 {
                     send(vk, true);
                     hear(20, vk, &mut all);
                     held.push(GetAsyncKeyState(vk.0 as i32) < 0);
-                    if lets_go && n == 0 { send(vk, false) }
+                    if n == 0 && let Some(up) = lets_go { if let Some(b) = beside { send(b, false) } if up.is_none() { send(vk, false) } }
                     hear(20, vk, &mut all);
                 }
                 send(vk, false);

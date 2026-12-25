@@ -5,8 +5,9 @@
 //! of it for the game. The overlay's window hears a new press as one still held, when the end of the one before went
 //! to the game. Only the keyboard itself (raw input) tells the two apart, but that is another message, which may be
 //! handled later than the press. So `crates/app/src/platform.rs` first takes in all the keyboard told until then.
-//! And of a press that is a hotkey Windows may tell as the hotkey only: that is the keyboard's word too, once what it
-//! told before is taken in, its end above all ([`OwnKey::hotkey`]).
+//! And a press that is a hotkey Windows tells as the hotkey only: that is the keyboard's word too, once what it told
+//! before is taken in, its end above all ([`OwnKey::hotkey`]). Measured on Windows 11 with `examples/rawkey.rs`, with
+//! and without Shift or Alt: never a raw press for a hotkey's key, always the raw end. Nothing may wait for that press.
 
 /// A key held repeats within a second, whatever the keyboard's settings: one not heard of for longer was let go unheard,
 /// in a program with more rights than this one say.

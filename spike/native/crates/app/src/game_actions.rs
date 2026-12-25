@@ -508,6 +508,8 @@ impl GameActions {
     pub fn ctrl_down(&mut self) { self.ctrl = true }
     /// The game lost the keyboard: keys go up unseen.
     pub fn keys_unseen(&mut self) { (self.ctrl, self.down) = (false, None); self.holds.unseen() }
+    /// The keyboard tells of keys let go: a hotkey with none since its last press is one still held.
+    pub fn hears(&mut self) { self.holds.hears = true }
     /// This hotkey only repeats: it's still held from its last press.
     pub fn repeats(&mut self, shortcut: &str, vk: u16, now: Duration) -> bool {
         // The keyboard tells of it too, after this: then it's no key of the player's for the game.
@@ -520,9 +522,12 @@ enum Go { Waits, Typed, Dropped(&'static str) }
 
 struct Press { vk: u16, at: Duration, up: bool }
 /// Letting go of a hotkey's main key (the first rule above) makes Windows take
-/// the next repeat for a new press, so its own guard against repeats is no help.
+/// the next repeat for a new press, so its own guard against repeats is no help:
+/// measured, a second hotkey in spite of MOD_NOREPEAT. The keyboard itself never
+/// tells of a hotkey's key going down, only of the player letting it go: that end
+/// is what makes the next hotkey a new press.
 #[derive(Default)]
-struct Holds { last: HashMap<String, Press>, /** Real keys are heard going up. */ hears: bool }
+struct Holds { last: HashMap<String, Press>, /** Real keys going up are heard. */ hears: bool }
 impl Holds {
     fn up(&mut self, vk: u16) {
         self.hears = true;
@@ -1429,6 +1434,23 @@ mod tests {
         assert!(press(&mut a, 6400));
         a.key(0x57, false, false, ms(6500));
         assert!(press(&mut a, 7600));
+    }
+    #[test]
+    fn a_hotkey_with_no_end_since_is_a_repeat_from_the_first_press_on() {
+        let mut a = GameActions::default();
+        // As the app does before each hotkey; what comes back from another program starts anew.
+        let press = |a: &mut GameActions, at: u64| { a.hears(); !a.repeats("Ctrl + D", b'D' as u16, ms(at)) };
+        for from in [1000, 20_000] {
+            assert!(press(&mut a, from));
+            // Our own end of it, then Windows' first repeat, a hotkey again in spite of MOD_NOREPEAT, and the next ones.
+            a.key(b'D' as u16, false, true, ms(from + 1));
+            assert!(!press(&mut a, from + 500) && !press(&mut a, from + 533));
+            // The player's end, and a second press as quick as a hand can.
+            a.key(b'D' as u16, false, false, ms(from + 560));
+            assert!(press(&mut a, from + 660));
+            a.key(b'D' as u16, false, false, ms(from + 700));
+            a.keys_unseen();
+        }
     }
 
     // ---- which keys, in each game ----

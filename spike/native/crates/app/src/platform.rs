@@ -1766,11 +1766,15 @@ impl Pc for Windows {
 
 // ---- What the player does in the game: when they last typed, and Ctrl + wheel ----
 
+/// The keyboard tells of keys let go, whoever has it.
+static HEARS: AtomicBool = AtomicBool::new(false);
 fn hear(usage: u16, on: bool) {
     let window = with(|s| s.listener);
     if window == 0 { return }
     let d = RAWINPUTDEVICE { usUsagePage: 1, usUsage: usage, dwFlags: if on { RIDEV_INPUTSINK } else { RIDEV_REMOVE }, hwndTarget: if on { hwnd(window) } else { HWND::default() } };
-    if let Err(e) = unsafe { RegisterRawInputDevices(&[d], size_of::<RAWINPUTDEVICE>() as u32) } { log(format!("input listener: {e}")) }
+    let done = unsafe { RegisterRawInputDevices(&[d], size_of::<RAWINPUTDEVICE>() as u32) };
+    if usage == 6 { HEARS.store(on && done.is_ok(), Ordering::Relaxed) }
+    if let Err(e) = done { log(format!("input listener: {e}")) }
 }
 /// The mouse only while Ctrl is down: it says a thing on every move.
 fn hear_wheel(on: bool) {
@@ -2067,7 +2071,9 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
     let main = parts.iter().find(|k| mod_vk(k).is_none()).and_then(|k| vk_of(k)).unwrap_or(0) as u16;
     let own = matches!(hk.action, Action::ToggleOverlay);
     if own { with(|s| s.check_at = None) }
-    if own { catch_up(at, actions, pc) }
+    // Its key may have been let go right before, which Windows hands out after the hotkey.
+    catch_up(at, actions, pc);
+    if HEARS.load(Ordering::Relaxed) { actions.hears() }
     hotkey_ends_look(at);
     let repeats = actions.repeats(&hk.shortcut, main, pc.now());
     if if own { !own_hotkey_acts(repeats, at) } else { repeats } { return }

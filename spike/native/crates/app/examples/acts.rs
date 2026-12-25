@@ -850,8 +850,8 @@ fn items_late(t: &mut Try, other: HWND, files: &[std::path::PathBuf]) {
     const AGAIN: &str = "let go and pressed again";
     const GO: &[&str] = &["left Alt wasn't let go", "the player let go too", "pressed again:", "it opens the overlay", AGAIN];
     for late in [0i64, 16, 50, 120] {
-        // Windows may tell of a hotkey's press as the hotkey only, where Wine tells of the key too.
-        t.tell(if late == 16 { "hotkeys-only off" } else { "hotkeys-only on" });
+        // Windows tells of a hotkey's press as the hotkey only, where Wine tells of the key too.
+        t.tell(if late == 16 { "hotkeys-only off" } else { AS_WINDOWS });
         round(t, late, "Alt held and F, with an item", f, true, &["it opens the overlay"], &|_| { keys(&[(VK_MENU, true)]); wait(60); tap(f); wait(500); Ok(()) });
         round(t, late, "Alt held and F, with no item", f, false, &[AGAIN], &|_| {
             keys(&[(VK_MENU, true)]);
@@ -1012,7 +1012,7 @@ fn items_late(t: &mut Try, other: HWND, files: &[std::path::PathBuf]) {
     wait(200);
     t.say("and Alt held alone after a plain key looks at the game once more", through && overlay_shows(t.pid), format!("looked at the game: {through}"));
     t.tell("areas off");
-    t.tell("hotkeys-only off");
+    t.tell(usual());
     t.stuck("Alt + F with the dock's places on");
     LOOKS.store(-1, Ordering::Relaxed);
 }
@@ -2455,9 +2455,9 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
     // What opens by a key and goes elsewhere to come up again: see `Try::stuck_but`.
     let normal = BTreeSet::from([VK_SHIFT.0, VK_ESCAPE.0]);
     ITEM.lock().unwrap().clear();
-    // Windows may tell of a hotkey's press as the hotkey only, where Wine tells of the key too.
+    // Windows tells of a hotkey's press as the hotkey only, where Wine tells of the key too.
     for (every, only) in [(20, true), (40, true), (80, true), (40, false)] {
-        t.tell(if only { "hotkeys-only on" } else { "hotkeys-only off" });
+        t.tell(if only { AS_WINDOWS } else { "hotkeys-only off" });
         for (what, opened, list, ends_open) in ALL {
             let (mut fine, mut saw) = (0, vec![]);
             const ROUNDS: usize = 2;
@@ -2493,7 +2493,7 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
             t.say(&format!("{every} ms from press to press{}, {what}: it ends {}", if only { "" } else { ", each told by the keyboard too" }, if ends_open { "open, with the keyboard" } else { "shut, with the game in front" }), fine == ROUNDS, format!("{fine} of {ROUNDS}; {}", saw.join("; ")));
         }
     }
-    t.tell("hotkeys-only on");
+    t.tell(AS_WINDOWS);
     // Held for longer than Windows waits with its repeats.
     t.fresh();
     keys(&[(VK_SHIFT, true), (VK_SPACE, true)]);
@@ -2516,11 +2516,16 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
     let open = is_open(t);
     t.say("held with the overlay open it shuts it, once", began && seen.iter().all(|s| *s) && t.playing() && !open, format!("open at first: {began}, the game in front at each repeat {seen:?}, then {}", who()));
     if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
-    t.tell("hotkeys-only off");
+    t.tell(usual());
     t.stuck_but("the overlay's key held", &BTreeSet::from([VK_SHIFT.0, VK_ESCAPE.0, VK_SPACE.0]));
     *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
     works_again(t, "after all that");
 }
+
+/// Windows never tells the raw keyboard of a press that is a hotkey (`rawkey.rs`). Wine does, which hid faults.
+const AS_WINDOWS: &str = "hotkeys-only on";
+/// Every part runs so. `WOKE_RAW_DOWNS`: as Wine has it, one more run.
+fn usual() -> &'static str { if std::env::var_os("WOKE_RAW_DOWNS").is_some() { "hotkeys-only off" } else { AS_WINDOWS } }
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
@@ -2556,6 +2561,7 @@ fn serve(t: &mut Try, other: HWND, files: &[std::path::PathBuf]) {
     for line in std::io::stdin().lines().map_while(Result::ok) {
         let Some(id) = line.strip_prefix("part ") else { continue };
         let Some((_, part)) = PARTS.iter().find(|p| p.0 == id) else { println!("## end {id} unknown"); continue };
+        t.tell(usual());
         part(t, other, files);
         println!("## end {id} {}", t.rest().err().unwrap_or("rested".into()));
     }
@@ -2591,7 +2597,7 @@ fn main() {
         std::process::exit(0)
     }
     if !t.playing() { println!("FAIL the stand-in doesn't come to the front: is somebody using the PC?"); t.fine = false } else {
-        for (_, part) in &PARTS[..PARTS.len() - 1] { part(&mut t, other, &files) }
+        for (_, part) in &PARTS[..PARTS.len() - 1] { t.tell(usual()); part(&mut t, other, &files) }
     }
     t.fresh();
     let mut fine = t.fine;
