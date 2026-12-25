@@ -44,8 +44,11 @@ async function soon (p, finds, name, happens, seen) {
 }
 /** The mouse on an icon until its card is open. */
 async function card (p, of) {
-  const icon = await p.wait(() => p.place('dock', ICON[of]), 3000)
-  if (!icon) throw new Error(`no ${ICON[of]} on the dock. Its places: ${p.places('dock').map(a => a[0]).join(', ') || 'none'}`)
+  const seen = await p.wait(() => p.place('dock', ICON[of]), 3000)
+  if (!seen) throw new Error(`no ${ICON[of]} on the dock. Its places: ${p.places('dock').map(a => a[0]).join(', ') || 'none'}`)
+  // The row is in the middle: an icon that just came moves the others, so where it stands is asked until it stays.
+  let icon = seen
+  for (let i = 0, was = ''; i < 10 && String(icon) !== was; i++) { was = String(icon); await sleep(300); icon = p.place('dock', ICON[of]) ?? icon }
   const name = ICON[of].replace('icon', 'card')
   await p.act(`move ${middle(icon).map(Math.round).join(' ')}`)
   if (!await p.wait(() => p.place('dock', name), 3000)) throw new Error(`${name} didn't open under the mouse`)

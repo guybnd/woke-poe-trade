@@ -1157,6 +1157,8 @@ const tools = {
         finds.check("it shuts the filter's window", await p.gone(O, 'loot-filter'))
         await none("the filter's window")
       }
+      // The game has just come to the front: its hotkeys are there a moment later.
+      await sleep(400)
       await mustWindow(p, SEARCHES, 'trade searches')
       await must(p, CRAFT, 'craft')
       await p.got()
