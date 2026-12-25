@@ -293,7 +293,7 @@ fn the_row_stays_whole_on_screen() {
 #[test]
 fn from_the_page_in_order_and_folded() {
     let mut c = core(Game::Poe1);
-    c.from_page(&json!({ "problems": [{ "key": "hotkeys", "text": "x" }], "icons": [
+    c.from_page(&json!({ "problems": [{ "key": "pob-active-build", "text": "x" }], "icons": [
         { "id": "lab-gems", "title": "Lab gems", "show": true, "into": "lab", "icon": "fas fa-gem" },
         { "id": "lab", "title": "Labyrinth", "show": true, "wmId": 7, "badge": "Merc" },
         { "id": "campaign", "title": "Campaign", "show": true, "lines": [{ "key": "main", "text": "Next", "at": T0, "until": T0 + 5000., "ms": 5000 }, { "key": "b", "text": "Stays", "at": T0 + 1. }] },
@@ -618,11 +618,15 @@ fn a_fresh_start_shows_nothing_until_something_is_wrong() {
         let mut c = core(g);
         c.from_page(&json!({ "icons": [], "problems": [], "kept": null, "pins": "[]" }));
         assert!(!c.wanted() && c.names() == "nothing");
-        c.from_page(&json!({ "icons": [], "problems": [{ "key": "client-log", "text": "Client.txt isn't found yet" }] }));
+        c.tell("toolkit", "problem", &json!({ "key": "client-log", "text": "Client.txt isn't found yet" }));
         assert!(c.wanted());
-        assert_eq!(c.names(), "toolkit");
+        // The page knows nothing of that one.
         c.from_page(&json!({ "icons": [], "problems": [] }));
+        assert_eq!(c.names(), "toolkit");
+        c.tell("toolkit", "problem", &json!({ "key": "client-log", "text": null }));
         assert!(!c.wanted());
+        c.from_page(&json!({ "icons": [], "problems": [{ "key": "pob-active-build", "text": "Pick your build again" }] }));
+        assert!(c.wanted());
     }
 }
 #[test]

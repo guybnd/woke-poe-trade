@@ -25,6 +25,7 @@ use woke_dock::{Dock, DockEvent, Shared};
 use woke_settings::{Settings, keys, opens::{Opens, opens}};
 mod dock;
 mod checks;
+mod health;
 mod item_ties;
 mod kept;
 mod leagues;
@@ -356,6 +357,7 @@ pub struct Overlay {
     /// Letters typed beside every box, until search has the keyboard.
     typed: crate::typed::Typed,
     ties: loot_ties::Ties,
+    health: health::Health,
     /// The last areas you entered, for a filter that is read later.
     areas: Vec<(String, u32)>,
     /// An area was entered since the log's end was asked for.
@@ -503,7 +505,8 @@ impl Overlay {
             Event::KeyElsewhere(line) => { crate::faults::log().show(&line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
                 if !keys.is_empty() { self.say(format!("hotkeys taken: {}", keys.join(", "))) }
-                self.host.setup.hotkeys_failed(keys);
+                self.host.setup.hotkeys_failed(keys.clone());
+                self.keys_failed(keys, cx);
             }
         }
         self.playing(cx);
@@ -626,6 +629,7 @@ impl Overlay {
         drop(s);
         self.see_features(cx);
         self.play.icons.update(cx, |p, cx| p.settings(cx));
+        self.see_health(cx);
         self.see_tray();
         self.follow_windows(cx);
         // Another settings file of the game may have been picked.
@@ -1010,6 +1014,7 @@ impl Overlay {
                 this.say("ready".into());
                 this.greeting = !this.titled;
                 this.tools.update(cx, |t, cx| t.warm(cx));
+                this.watch_health(cx);
                 cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(Duration::from_secs(40)).await;
                     // What reading the item data and starting up left behind.
@@ -2261,6 +2266,7 @@ pub fn run(args: &[String]) {
                 undo: None,
                 typed: Default::default(),
                 ties: Default::default(),
+                health: Default::default(),
                 loot_up: None,
                 loot_place: loot_window::saved_place(),
                 loot_rest: None,

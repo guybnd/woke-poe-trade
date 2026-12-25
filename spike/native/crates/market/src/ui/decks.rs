@@ -298,7 +298,7 @@ fn average(o: &Own, s: &Shown) -> Stateful<Div> {
 impl Body for DecksWindow {
     const KIND: &'static str = KIND;
     fn spec(_: bool) -> Spec { Spec { title: "Stacked decks", picture: Some(ART), width: 416., tall: Tall::Fits(0.75), least: (340., 200.) } }
-    fn first(_: bool) -> Value { json!({ "wmTitle": "Stacked decks", "anchor": { "pos": "tl", "x": 10, "y": 12 }, "hitPopup": true, "hitSound": true, "hitDiv": 1, "session": null, "seenUntil": null, "seenLines": [], "cheapUnder": 2, "countCheap": true }) }
+    fn first(_: bool) -> Value { json!({ "wmTitle": "Stacked decks", "anchor": { "pos": "tl", "x": 10, "y": 12 }, "hitPopup": true, "hitSound": false, "hitDiv": 1, "session": null, "seenUntil": null, "seenLines": [], "cheapUnder": 2, "countCheap": true }) }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head { Head { updated: self.state().and_then(|s| s.at).map(|t| (t as i64, Age { fresh: 40, old: 180 })), keys: if self.past { vec![("Mouse back", "Back"), ("Delete", "Removes the picked session")] } else { vec![] }, ..Head::default() } }
     fn go(&mut self, to: &Value, _: &mut Window, cx: &mut Context<Self>) { match to["tab"].as_str() { Some("past") => self.turn(true, cx), Some("session") => self.turn(false, cx), _ => () } }
     fn shown(&mut self, seen: bool, _: &mut Context<Self>) { self.feature.act(Do::Look(seen)) }

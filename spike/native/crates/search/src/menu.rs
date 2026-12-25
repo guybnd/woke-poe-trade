@@ -62,7 +62,7 @@ const KEYS: [(&str, &str, &str, &str); 9] = [
 fn keys(s: &Settings) -> Vec<Command> {
     let not_here = if s.poe2() { "woke-essence-scan" } else { "woke-runeshape-scan" };
     s.widgets().iter().filter(|w| w["wmType"] != not_here && s.widget_on(text(&w["wmType"]))).flat_map(|w| {
-        KEYS.iter().filter(|k| w["wmType"] == k.0 && (k.1 != "reloadHotkey" || w["reloadViaChat"] == true)).map(|k| Command {
+        KEYS.iter().filter(|k| w["wmType"] == k.0 && (k.1 != "reloadHotkey" || w["reloadViaChat"] != false)).map(|k| Command {
             name: k.2.into(), keys: Some(text(&w[k.1]).to_string()).filter(|k| !k.is_empty()), target: k.3.replace("{}", &w["wmId"].to_string()),
         })
     }).collect()
