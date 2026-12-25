@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use woke_base::sync::Anyway;
 
 /// Asked for right after the copy; an older square is another item's.
 const KEEP: Duration = Duration::from_secs(20);
@@ -45,19 +46,19 @@ impl Unid {
             let img = self.game.shot(Rect { x: x0, y: y0, w: b.w.min(x + half(BIGGEST.0)) - x0, h: b.h.min(y + half(BIGGEST.1)) - y0 }).ok()?;
             Some(Arc::new(Kept { at: Instant::now(), text: plain(text), square: Square { img, mouse: (x - x0, y - y0), cell } }))
         }).flatten();
-        *self.kept.lock().unwrap() = kept;
+        *self.kept.lock().anyway() = kept;
     }
     /// A failed copy, or another item's, leaves no square behind.
-    pub fn forget(&self) { *self.kept.lock().unwrap() = None }
+    pub fn forget(&self) { *self.kept.lock().anyway() = None }
 
     fn icon(&self, url: &str, cells: Cells) -> Result<Option<Arc<Icon>>, String> {
         let key = (url.to_string(), cells);
-        if let Some(had) = self.icons.lock().unwrap().get(&key) { return Ok(had.clone()) }
+        if let Some(had) = self.icons.lock().anyway().get(&key) { return Ok(had.clone()) }
         if !ours(url) { return Ok(None) }
         // A failed download is tried again next time.
         let bytes = self.fetch.as_ref().ok_or("No way to get icons")?(url)?;
         let icon = crate::picture::decode(&bytes, 4096 * 4096).ok().and_then(|img| Icon::of(&img, cells)).map(Arc::new);
-        self.icons.lock().unwrap().insert(key, icon.clone());
+        self.icons.lock().anyway().insert(key, icon.clone());
         Ok(icon)
     }
 
@@ -67,7 +68,7 @@ impl Unid {
         let side = |k: &str, most: i32| args["size"][k].as_f64().filter(|n| n.fract() == 0. && *n >= 1. && *n <= most as f64).map(|n| n as i32);
         let cells = side("w", BIGGEST.0).zip(side("h", BIGGEST.1)).unwrap_or((1, 1));
         let list: Vec<(&str, &str)> = args["candidates"].as_array().into_iter().flatten().take(60).map(|c| (c["name"].as_str().unwrap_or(""), c["icon"].as_str().unwrap_or(""))).collect();
-        let kept = self.kept.lock().unwrap().clone();
+        let kept = self.kept.lock().anyway().clone();
         let Some(kept) = kept.filter(|k| k.at.elapsed() <= KEEP && list.len() >= 2 && args["itemText"].as_str().is_some_and(|t| plain(t) == k.text)) else { return none("no-art") };
         // Together: most of the wait is the web's.
         let next = std::sync::atomic::AtomicUsize::new(0);
@@ -76,7 +77,7 @@ impl Unid {
             while let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed) && let Some((_, url)) = list.get(i) { got.push((i, self.icon(url, cells)?)) }
             Ok::<_, String>(got)
         };
-        let new = { let had = self.icons.lock().unwrap(); list.iter().filter(|(_, url)| !had.contains_key(&(url.to_string(), cells))).count() };
+        let new = { let had = self.icons.lock().anyway(); list.iter().filter(|(_, url)| !had.contains_key(&(url.to_string(), cells))).count() };
         let mut icons = vec![None; list.len()];
         let got: Result<Vec<_>, String> = std::thread::scope(|s| {
             let others: Vec<_> = (1..new.min(8)).map(|_| s.spawn(work)).collect();

@@ -8,7 +8,9 @@ publish = false
 woke-base = { path = "../base" }
 woke-feature = { path = "../feature" }
 woke-price = { path = "../price" }
+woke-choices = { path = "../choices" }
 woke-core = { path = "../core" }
+woke-net = { path = "../net" }
 woke-clock = { path = "../clock" }
 woke-play = { path = "../play" }
 woke-settings = { path = "../settings" }
@@ -18,4 +20,3 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 
 [dev-dependencies]
 flate2 = "1"
-woke-net = { path = "../net" }

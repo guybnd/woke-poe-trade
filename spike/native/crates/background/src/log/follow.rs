@@ -23,6 +23,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use woke_base::pulse;
+use woke_base::sync::Anyway;
 
 const LOOK: Duration = Duration::from_millis(220);
 const SOON: Duration = Duration::from_millis(110);
@@ -192,17 +193,17 @@ impl Follower {
 
     /// The log in use, also while it isn't written yet.
     pub fn path(&self) -> Option<String> {
-        self.shared.path.lock().unwrap().clone()
+        self.shared.path.lock().anyway().clone()
     }
 
     /// For the parts here that read the lines too. Called on the log's thread.
     pub fn on_lines(&self, each: Option<Listener>) {
-        *self.shared.lines.lock().unwrap() = each;
+        *self.shared.lines.lock().anyway() = each;
     }
 
     /// Asking again for the same path changes nothing.
     pub fn follow(&self, path: &str) {
-        let mut thread = self.thread.lock().unwrap();
+        let mut thread = self.thread.lock().anyway();
         let n = self.shared.asked.fetch_add(1, SeqCst) + 1;
         let runs = thread.get_or_insert_with(|| {
             let (tell, asked) = channel();
@@ -233,20 +234,20 @@ impl Follower {
     }
 
     fn tell(&self, ask: Ask) {
-        if let Some(runs) = &*self.thread.lock().unwrap() {
+        if let Some(runs) = &*self.thread.lock().anyway() {
             let _ = runs.tell.send(ask);
         }
     }
 
     pub fn running(&self) -> bool {
-        self.thread.lock().unwrap().is_some()
+        self.thread.lock().anyway().is_some()
     }
 }
 
 impl Drop for Follower {
     fn drop(&mut self) {
         self.shared.asked.fetch_add(1, SeqCst);
-        if let Some(Runs { tell, thread, look }) = self.thread.lock().unwrap().take() {
+        if let Some(Runs { tell, thread, look }) = self.thread.lock().anyway().take() {
             drop(look);
             let _ = tell.send(Ask::Quit);
             // Dropped from its own listener, it can't wait for itself.
@@ -338,7 +339,7 @@ impl Run {
 
     fn close(&mut self) {
         self.at = None;
-        *self.shared.path.lock().unwrap() = None;
+        *self.shared.path.lock().anyway() = None;
         self.watch();
     }
 
@@ -356,7 +357,7 @@ impl Run {
     }
 
     fn open(&mut self, path: String) {
-        *self.shared.path.lock().unwrap() = Some(path.clone());
+        *self.shared.path.lock().anyway() = Some(path.clone());
         let (file, read) = match open(&path) {
             Ok((f, i)) => { let at = line_start(&f, i.size); (Some(Arc::new(f)), Some((i.id, at))) }
             Err(_) => (None, None),
@@ -445,7 +446,7 @@ impl Run {
             };
             let lines = lines_of(&self.buf[..used]);
             *offset += used as u64;
-            if let Some(each) = &*self.shared.lines.lock().unwrap() {
+            if let Some(each) = &*self.shared.lines.lock().anyway() {
                 each(&lines);
             }
             self.shared.events.log_lines(path, &lines, *offset);

@@ -12,6 +12,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
+use woke_base::sync::{Anyway, on_panic};
 
 /// The last good copy is made anew at a run's first write (so it holds the
 /// settings from before any upgrade), then at most this often.
@@ -129,7 +130,7 @@ impl Store {
         self.dir.join("config.backup.json")
     }
     fn temp(&self) -> bool {
-        self.state.lock().unwrap().temp
+        self.state.lock().anyway().temp
     }
     fn log(&self, text: String) {
         self.events.log(&format!("error [ConfigStore] {text}"));
@@ -137,19 +138,19 @@ impl Store {
 
     /// Why the settings aren't simply the file's: "restored", "reset" or "unreadable".
     pub fn notice(&self) -> Option<&'static str> {
-        self.state.lock().unwrap().notice
+        self.state.lock().anyway().notice
     }
 
     /// The settings' text, None for a new player. A file that can't be used is
     /// never a reason to lose settings: a damaged one is moved aside and the
     /// backup takes over; one that can't be read right now is left alone.
     pub fn load(&self) -> Option<String> {
-        let mut first = self.first.lock().unwrap();
+        let mut first = self.first.lock().anyway();
         if let Some(first) = &*first {
             // A page that loads again in this run gets what the file holds now.
             let first = first.clone();
             self.flushed(None);
-            let s = self.state.lock().unwrap();
+            let s = self.state.lock().anyway();
             // What the disk refused is newer than the file.
             let (temp, unsaved) = (s.temp, s.pending.clone());
             let on = s.now.as_ref().is_some_and(|v| v["logKeys"] == true);
@@ -161,7 +162,7 @@ impl Store {
         // A file of an older version, a backup or today's app may have it on.
         let text = self.load_first().map(|t| keys(t, false));
         *first = Some(text.clone());
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         // A save that came in meanwhile is newer.
         if s.now.is_none() {
             s.now = text.as_deref().and_then(parse).map(Arc::new);
@@ -171,11 +172,11 @@ impl Store {
 
     /// The same as a value, for native's own parts. No disk after the first time.
     pub fn now(&self) -> Option<Arc<Value>> {
-        let have = |s: &Self| s.state.lock().unwrap().now.clone();
+        let have = |s: &Self| s.state.lock().anyway().now.clone();
         if let Some(v) = have(self) {
             return Some(v);
         }
-        if self.first.lock().unwrap().is_none() {
+        if self.first.lock().anyway().is_none() {
             self.load();
         }
         have(self)
@@ -183,7 +184,7 @@ impl Store {
 
     /// Something has read or saved the settings in this run.
     pub fn started(&self) -> bool {
-        self.first.lock().unwrap().is_some() || self.state.lock().unwrap().now.is_some()
+        self.first.lock().anyway().is_some() || self.state.lock().anyway().now.is_some()
     }
 
     /// None when there is no such file. An error if it stays unreadable.
@@ -203,7 +204,7 @@ impl Store {
 
     fn cant_read(&self, e: Fail) -> Option<String> {
         self.log(format!("Can't read the settings file: Error: {}", e.said));
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         s.temp = true;
         s.notice = Some("unreadable");
         None
@@ -229,7 +230,7 @@ impl Store {
                 Ok(()) => self.log(format!("The settings file was damaged. Kept it as {aside}.")),
                 Err(e) => {
                     self.log(format!("Couldn't move the damaged settings file: Error: {}", e.said));
-                    self.state.lock().unwrap().temp = true;
+                    self.state.lock().anyway().temp = true;
                 }
             }
         }
@@ -240,17 +241,17 @@ impl Store {
         };
         let backup = saved.filter(|t| is_config(t));
         if let Some(good) = &backup {
-            self.state.lock().unwrap().notice = Some("restored");
+            self.state.lock().anyway().notice = Some("restored");
             // Back in place now: a crash before the first save must still find it.
             if !self.temp()
                 && let Err(e) = files::make_dir(&self.dir).and_then(|_| write_swapped(&self.path(false), good))
             {
                 self.log(format!("Couldn't restore the settings file: Error: {}", e.said));
             }
-            self.state.lock().unwrap().last_backup = now_ms();
+            self.state.lock().anyway().last_backup = now_ms();
         } else if !missing {
             // Missing with no backup is simply a first run.
-            self.state.lock().unwrap().notice = Some("reset");
+            self.state.lock().anyway().notice = Some("reset");
         }
         backup
     }
@@ -268,7 +269,7 @@ impl Store {
         // Never on in the file, so no start has it on, also after a crash.
         let on = value.as_ref().is_some_and(|v| v["logKeys"] == true);
         let contents = if on { keys(contents, false) } else { contents };
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         s.temp |= temporary;
         s.pending = Some(contents);
         if value.is_some() {
@@ -288,8 +289,17 @@ impl Store {
     }
 
     fn write(&self) {
+        // Or no save would ever be written again, and the end of the app would wait for this one.
+        let under_way = Mutex::new(None::<String>);
+        let _ended = on_panic(|| {
+            let mut s = self.state.lock().anyway();
+            s.pending = s.pending.take().or(under_way.lock().anyway().take());
+            (s.writing, s.worker) = (false, false);
+            drop(s);
+            self.idle.notify_all();
+        });
         loop {
-            let mut s = self.state.lock().unwrap();
+            let mut s = self.state.lock().anyway();
             let Some(contents) = s.pending.take() else {
                 (s.writing, s.worker) = (false, false);
                 self.idle.notify_all();
@@ -297,6 +307,7 @@ impl Store {
             };
             let (temp, refused) = (s.temp, s.refused);
             drop(s);
+            *under_way.lock().anyway() = Some(contents.clone());
             let target = self.path(temp);
             let put = files::make_dir(&self.dir).and_then(|_| {
                 self.back_up(&target, temp);
@@ -307,7 +318,7 @@ impl Store {
                     let _ = std::fs::remove_file(self.dir.join(UNSAVED));
                     self.events.log("info [ConfigStore] The settings are saved now.");
                 }
-                self.state.lock().unwrap().refused = 0;
+                self.state.lock().anyway().refused = 0;
                 continue;
             };
             if refused == 0 {
@@ -316,7 +327,7 @@ impl Store {
             // The app may be ended while it waits.
             let beside = self.dir.join(UNSAVED);
             let kept = if temp { false } else { read_text(&beside).ok().as_ref() == Some(&contents) || write_swapped(&beside, &contents).is_ok() };
-            let mut s = self.state.lock().unwrap();
+            let mut s = self.state.lock().anyway();
             s.lost = !kept;
             s.refused += 1;
             if s.pending.is_some() {
@@ -328,7 +339,7 @@ impl Store {
             s.writing = false;
             self.idle.notify_all();
             let wait = Duration::from_millis(if s.hurry { HURRY_MS } else { SAVE_RETRY_MS[(s.refused - 1).min(SAVE_RETRY_MS.len() - 1)] });
-            let mut s = self.again.wait_timeout_while(s, wait, |s| !s.writing).unwrap().0;
+            let mut s = self.again.wait_timeout_while(s, wait, |s| !s.writing).anyway().0;
             s.writing = true;
         }
     }
@@ -336,8 +347,14 @@ impl Store {
     /// Before the app ends: tries for as long as `within`.
     pub fn last_try(&self, within: Duration) -> End {
         let until = Instant::now() + within;
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         s.hurry = true;
+        // Left by a write that broke off: nobody else is at it.
+        if let Some(contents) = s.pending.clone().filter(|_| !s.worker)
+            && write_swapped(&self.path(s.temp), &contents).is_ok()
+        {
+            (s.pending, s.refused) = (None, 0);
+        }
         if s.refused > 0 && s.pending.is_some() {
             s.writing = true;
             self.again.notify_all();
@@ -347,10 +364,10 @@ impl Store {
             if left.is_zero() {
                 break;
             }
-            s = self.idle.wait_timeout(s, left).unwrap().0;
+            s = self.idle.wait_timeout(s, left).anyway().0;
         }
         s.hurry = false;
-        match (s.worker, s.refused > 0 && !s.lost) {
+        match (s.worker || s.pending.is_some(), s.refused > 0 && !s.lost) {
             (false, _) => End::Saved,
             (_, true) => End::Beside,
             _ => End::Lost,
@@ -358,13 +375,13 @@ impl Store {
     }
 
     fn back_up(&self, target: &Path, temp: bool) {
-        if temp || now_ms() - self.state.lock().unwrap().last_backup < BACKUP_EVERY_MS {
+        if temp || now_ms() - self.state.lock().anyway().last_backup < BACKUP_EVERY_MS {
             return;
         }
         // Nothing there yet, or it's locked: the next write tries again.
         let Some(current) = read_text(target).ok().filter(|t| is_config(t)) else { return };
         if write_swapped(&self.backup(), &current).is_ok() {
-            self.state.lock().unwrap().last_backup = now_ms();
+            self.state.lock().anyway().last_backup = now_ms();
         }
     }
 
@@ -372,16 +389,16 @@ impl Store {
     /// False if it took longer than `within`.
     pub fn flushed(&self, within: Option<Duration>) -> bool {
         let until = within.map(|w| Instant::now() + w);
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.state.lock().anyway();
         while s.writing {
             s = match until {
-                None => self.idle.wait(s).unwrap(),
+                None => self.idle.wait(s).anyway(),
                 Some(until) => {
                     let left = until.saturating_duration_since(Instant::now());
                     if left.is_zero() {
                         return false;
                     }
-                    self.idle.wait_timeout(s, left).unwrap().0
+                    self.idle.wait_timeout(s, left).anyway().0
                 }
             };
         }

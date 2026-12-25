@@ -27,6 +27,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::SystemTime;
+use woke_base::sync::Anyway;
 
 const HOUR: f64 = 3_600_000.;
 const DAY: f64 = 24. * HOUR;
@@ -456,7 +457,7 @@ impl Market {
         let key = prices_key(&text(&snap["divine"]), parts.iter().flat_map(|p| p.hash.iter().copied()));
         // Every start sends the prices it has again: those get their snapshot,
         // and the day's rows, which wouldn't change, are left alone.
-        let last = self.last.lock().unwrap().get(&league).cloned().or_else(|| {
+        let last = self.last.lock().anyway().get(&league).cloned().or_else(|| {
             let prev = Self::snapshot(&dir, *Self::times(&dir).first()?)?;
             #[derive(Deserialize)]
             struct Snap<'a> {
@@ -503,7 +504,7 @@ impl Market {
                 remove(&dir.join("snapshots").join(format!("{name}.json")))?;
             }
         }
-        self.last.lock().unwrap().insert(league, (key, day));
+        self.last.lock().anyway().insert(league, (key, day));
         Ok(())
     }
 
@@ -523,7 +524,7 @@ impl Market {
         for (date, fresh) in by_date {
             let file = dir.join("daily").join(format!("{}.json", safe_name(&date)));
             // Taken: a save that fails leaves nothing known.
-            let known = self.written.lock().unwrap().remove(league).filter(|w| w.date == date);
+            let known = self.written.lock().anyway().remove(league).filter(|w| w.date == date);
             let (before, old, all_new) = match known.and_then(|w| Self::still(&file, w, &fresh)) {
                 Some(known) => known,
                 None => {
@@ -587,7 +588,7 @@ impl Market {
                 f.write_all(if out.is_empty() { b"[]" } else { b"]" })
             };
             // Nobody reads rows by their old places meanwhile.
-            let mut known = self.index.write().unwrap();
+            let mut known = self.index.write().anyway();
             let mut held = known.get_mut(league).and_then(|l| l.get_mut(&date));
             // Windows won't replace a file that is mapped.
             let mended = held.as_ref().is_some_and(|d| matches!(d.text, DayText::Mended(_)));
@@ -600,7 +601,7 @@ impl Market {
                 d.text = map(&file).map_or(DayText::Read, DayText::File);
             }
             written?;
-            let mut asked = self.asked.lock().unwrap();
+            let mut asked = self.asked.lock().anyway();
             *asked = Asked { saves: asked.saves + 1, ..Asked::default() };
             drop(asked);
             if let Some(d) = held {
@@ -609,7 +610,7 @@ impl Market {
             }
             drop(known);
             if let Some(stamp) = std::fs::metadata(&file).ok().and_then(|m| stamp(&m)).filter(|s| s.0 == len) {
-                self.written.lock().unwrap().insert(league.into(), Written { date, file: stamp, rows });
+                self.written.lock().anyway().insert(league.into(), Written { date, file: stamp, rows });
             }
         }
         Ok(())
@@ -637,7 +638,7 @@ impl Market {
     /// Knows where these days' rows are, then looks with that.
     fn days<T>(&self, league: &str, dir: &Path, dates: &[String], look: impl FnOnce(&BTreeMap<String, Day>) -> T) -> T {
         let missing: Vec<&String> = {
-            let known = self.index.read().unwrap();
+            let known = self.index.read().anyway();
             let days = known.get(league);
             dates.iter().filter(|d| !days.is_some_and(|l| l.contains_key(*d))).collect()
         };
@@ -659,9 +660,9 @@ impl Market {
                 };
                 Some(((*d).clone(), day))
             });
-            self.index.write().unwrap().entry(league.to_string()).or_default().extend(found.into_iter().flatten());
+            self.index.write().anyway().entry(league.to_string()).or_default().extend(found.into_iter().flatten());
         }
-        let known = self.index.read().unwrap();
+        let known = self.index.read().anyway();
         look(known.get(league).unwrap_or(&BTreeMap::new()))
     }
 
@@ -673,7 +674,7 @@ impl Market {
         };
         let item = [&*league, kind, name, variant].map(str::to_string);
         let (saves, dates) = {
-            let asked = self.asked.lock().unwrap();
+            let asked = self.asked.lock().anyway();
             if let Some(t) = asked.answers.get(&item) {
                 return Ok(Out::Text(t.clone()));
             }
@@ -716,7 +717,7 @@ impl Market {
             found.sort_by(|a, b| a.0.cmp(&b.0));
             all = format!("[{}]", found.iter().map(|f| &all[f.1.clone()]).collect::<Vec<_>>().join(","));
         }
-        let mut asked = self.asked.lock().unwrap();
+        let mut asked = self.asked.lock().anyway();
         if asked.saves == saves {
             if asked.answers.len() >= ASKED {
                 asked.answers.clear();
@@ -768,7 +769,7 @@ impl Market {
         let date = woke_net::js::text(&args["date"]);
         let bytes = std::fs::read(dir.join("daily").join(format!("{}.json", safe_name(&date)))).ok();
         // One in the index has been checked.
-        let known = self.index.read().unwrap().get(&league).is_some_and(|l| l.contains_key(&date));
+        let known = self.index.read().anyway().get(&league).is_some_and(|l| l.contains_key(&date));
         let text = bytes.and_then(|b| if known { String::from_utf8(b).ok() } else { checked(b) });
         Ok(Out::Text(text.filter(|t| t.trim_start().starts_with('[')).unwrap_or_else(|| "[]".into())))
     }
@@ -780,7 +781,7 @@ impl Market {
         if wanted.is_empty() {
             return Ok(json!({ "times": [], "rows": {} }).into());
         }
-        let mut lines = self.lines.lock().unwrap();
+        let mut lines = self.lines.lock().anyway();
         let prices = lines.entry(league).or_default();
         let missing: Vec<i64> = wanted.iter().map(|t| *t as i64).filter(|t| !prices.snaps.contains_key(t)).collect();
         let read = spread(&missing, 1, |&ts| {

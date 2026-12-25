@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+woke-base = { path = "../base" }
 woke-background = { path = "../background" }
 woke-net = { path = "../net" }
 serde_json = { workspace = true }
