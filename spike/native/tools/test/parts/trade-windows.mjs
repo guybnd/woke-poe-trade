@@ -181,10 +181,14 @@ const typing = part('trade-searches-window', 150, 'The saved searches of the gam
 
 /** The loudest the app was in that time. */
 const heard = async (p, ms) => { let top = 0; for (const end = Date.now() + ms; Date.now() < end;) top = Math.max(top, +await p.act('sound 200') || 0); return top }
-const live = part('alert-live-search', 120, 'A new result of a live search is counted on its icon and heard, once, with the overlay shut and its window too. Its card names it, and is seen after that. Stop ends it.', 'Its results are a page of this PC. The real trade site is never asked.', async (p, finds, ctx, s) => {
+const live = part('alert-live-search', 120, 'A new result of a live search is counted on its icon and heard, once, with the overlay shut and its window too. Its card names it, and is seen after that. Stop ends it. One whose site can\'t be shown says that it stopped, and stays in the list.', 'Its results are a page of this PC. The real trade site is never asked.', async (p, finds, ctx, s) => {
   const g = ctx.game, icon = () => p.place('dock', 'icon trade-live'), card = () => p.place('dock', 'card trade-live'), found = SOLD[g].item
   await mustWindow(p, SEARCHES, 'trade searches')
   finds.check('no live search runs by itself', !icon() && !s.pages.said.length, show(s.pages.said))
+  // A start with saved answers has no browser for the trade site (crates/signin), as on a PC where that can't start.
+  await tapIn(p, SEARCHES, 'saved-10')
+  finds.check("one at the trade site, whose browser can't start: it says that it stopped", await p.wait(() => says(p, SEARCHES, 'The live search stopped'), 6000) && !icon(), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
+  finds.check('and it is still in the list, to be opened again', await spot(p, SEARCHES, 'saved-10'), names(p, windowOf(p, SEARCHES)))
   await tapIn(p, SEARCHES, 'saved-9')
   if (!await p.wait(() => s.pages.said.includes('up'), 12000)) throw new NotReached("the page of this PC never came up beside the list")
   // What is there at first isn't new.
@@ -232,7 +236,7 @@ const saved = (id, name, url) => ({ id, name, url, category: '', pinned: false, 
 const open = (own, entries) => async ctx => {
   const web = await own?.()
   try {
-    const s = await player(ctx, { run: 'tools', title: `Woke trades ${ctx.game}`, saved: true, page: false, change: c => settings(c, ctx.game, entries?.(web) ?? []) })
+    const s = await player(ctx, { run: 'tools', title: `Woke trades ${ctx.game}`, saved: true, page: false, change: c => settings(c, ctx.game, entries?.(web, ctx.game) ?? []) })
     s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
     Object.assign(s, { site: web, pages: web })
     const { after } = s
@@ -246,5 +250,5 @@ const livePage = async () => (await import('./tool-windows.mjs')).pages()
 export default [
   { name: 'trade-windows', page: true, start: 60000, open: open(), parts: [offers, menu] },
   { name: 'trade-searches', page: true, start: 60000, open: open(site, w => [saved(1, 'Ring', w.url), saved(2, 'Belt', `${w.url}#belt`), saved(3, 'Amulet', `${w.url}#amulet`)]), parts: [typing] },
-  { name: 'trade-live', page: true, start: 60000, open: open(livePage, w => [saved(9, 'Live one', w.url('live', '', '/live'))]), parts: [live] }
+  { name: 'trade-live', page: true, start: 60000, open: open(livePage, (w, game) => [saved(9, 'Live one', w.url('live', '', '/live')), saved(10, 'At the trade site', `https://www.pathofexile.com/${game === 2 ? 'trade2/search/poe2' : 'trade/search'}/Standard/a/live`)]), parts: [live] }
 ]

@@ -85,8 +85,11 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
       }
     })
   })
+  const own = await pages()
   const name = `poe${game}` as 'poe1' | 'poe2'
   if (game === 2) await routePoe2(overlay)
+  // The prices the native app is answered with (crates/net/src/saved.rs), not the fake app's own.
+  else await page.route(/\/dense\/overviews/, r => r.fulfill({ contentType: 'application/json', path: path.join(FIXTURES, 'native/overviews.json') }))
   await overlay.boot({
     game: name,
     patch: (c: any) => {
@@ -119,16 +122,16 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
       for (;;) { await this.see(); const v = await what(); if (v || Date.now() > end) return v; await page.waitForTimeout(each) }
     }
 
-    // What the app draws itself is on the page here: a note's Undo, the price check's Craft button.
+    // What the app draws itself is on the page here: the price check, its Craft button. Notes are the page's own while
+    // a tool is open (woke/dock/notes-out.ts), as in all of these parts: the app says nothing of them then.
     async see () {
       const found = await page.evaluate(() => {
         const box = (e: Element) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round) }
-        const undo = [...document.querySelectorAll('button')].filter(b => b.textContent!.trim() === 'Undo')
         const check = [...document.querySelectorAll<HTMLElement>('#overlay-window > [data-wm-type="item-check"], #overlay-window > [data-wm-type="price-check"]')].filter(e => e.innerText.trim() && getComputedStyle(e).display !== 'none').map(e => [e.innerText.replace(/\s+/g, ' ').trim(), box(e)])
         const craft = document.querySelector('[data-testid="price-window-craft"]')
         return {
-          areas: [...undo.map(b => ['button undo', box(b)]), ...(craft ? [['craft', box(craft)]] : [])],
-          words: [...undo.map(b => [b.parentElement!.innerText.replace(/\s+/g, ' ').replace(/ Undo$/, '').trim(), box(b.parentElement!)]), ...check],
+          areas: craft ? [['craft', box(craft)]] : [],
+          words: check,
           dock: [...document.querySelectorAll<HTMLElement>('[data-dock]')].filter(e => e.offsetWidth).map(e => [`icon ${e.dataset.dock}`, box(e)])
         }
       }).catch(() => null)
@@ -248,7 +251,6 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
   }
   const p: any = new Page(session, 0, shots, ctx)
   page.on('pageerror', e => { if (!/abort/i.test(e.message)) p.errors.push(e.message.slice(0, 300)) })
-  const own = await pages()
   const s: any = {
     kept: broken === 'saves' ? tempDir('woke-nothing-') : kept,
     user: broken === 'files' ? tempDir('woke-elsewhere-') : user,
