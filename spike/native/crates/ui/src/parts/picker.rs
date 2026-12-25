@@ -67,7 +67,7 @@ fn list(state: &Entity<Picker>, popups: &Entity<Popups>, cx: &mut App) -> AnyEle
             .on_mouse_move(move |_, w, cx| if me.read(cx).lit != i { me.update(cx, |p, _| p.lit = i); w.refresh() }).on_click(move |_, w, cx| take((), w, cx))
             .child(art(&f.of, 20., '\u{f03e}'))
             .child(div().relative().flex().flex_1().min_w_0().gap(px(4.)).overflow_hidden().children(crate::places::word(|| f.of.name.clone())).child(div().min_w_0().truncate().child(f.of.name.clone())).children(f.of.variant.clone().map(|v| div().min_w_0().truncate().text_color(DIM).child(v))))
-            .children(f.price.as_ref().map(|t| price_text(t, 13., p.poe2).flex_none()));
+            .children(f.price.as_ref().map(|t| price_text(t, 13., p.poe2).digits().flex_none()));
         tipped(row, f.of.clone())
     });
     div().id("picks").track_scroll(&p.scroll).w(p.spot.get().size.width.max(crate::look::wide(260.))).max_h(px(320.)).overflow_y_scroll().py(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.))

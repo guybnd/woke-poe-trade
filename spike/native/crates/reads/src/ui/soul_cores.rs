@@ -128,7 +128,7 @@ impl SoulCoresWindow {
                 let cell = |w: f32| div().flex().flex_none().justify_end().w(wide(w));
                 div().flex().size_full().items_center().gap(px(6.)).pl(px(IN)).pr(PAD).body(SM)
                     .child(div().flex().flex_1().min_w_0().child(support(r, &popups).body(SM).truncate().text_color(gem_ink(r.colour)).child(r.support.clone())))
-                    .child(cell(52.).text_color(DIM).child(chance(*one)))
+                    .child(cell(52.).digits().text_color(DIM).child(chance(*one)))
                     .child(cell(66.).child(match r.chaos {
                         Some(c) => price(SharedString::from(format!("roll-{}", r.support)), &state.rates, Some(c), SM, NO_PRICE),
                         None => word(SharedString::from(format!("thin-{}", r.support)), "\u{b7}", format!("Under {MIN_LISTINGS} poe.ninja listings: counted as 0")).text_color(FAINT),

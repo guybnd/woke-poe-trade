@@ -109,7 +109,7 @@ impl LabGemsWindow {
             let (state, here) = (x.state, x.state == s.set.state);
             row(SharedString::from(format!("state-{state}"))).relative().cursor_pointer().reach().on_click(self.click(move || Do::State(state)))
                 .when(here, |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)).tooltip(tip("The gem you bring")))
-                .child(div().flex_1().body(MD).child(state_text(state)))
+                .child(div().flex_1().num(MD).child(state_text(state)))
                 .children(Colour::ALL.map(|c| {
                     let ev = price(&s.rates, x.ev[c as usize]);
                     cell(COLUMN).child(if sums.best[c as usize] == Some(state) { boxed(SharedString::from(format!("best-{}", c.name()))).child(ev).tooltip(tip("Best level / quality to bring for this colour")).into_any_element() } else { div().text_color(DIM).child(ev).into_any_element() })

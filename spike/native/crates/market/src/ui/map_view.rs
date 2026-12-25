@@ -165,7 +165,7 @@ fn legend(uniques: bool) -> AnyElement {
     div().placed("legend").flex().flex_none().items_center().gap(px(12.)).body(XS).text_color(FAINT)
         .child(div().flex().items_center().gap(px(4.)).child(outline_icon('\u{f0c8}', XS)).child(if uniques { "listed value" } else { "traded a day" }))
         .child(div().flex().flex_col().gap(px(1.)).w(px(144.)).child(div().flex().h(px(6.)).rounded(px(2.)).border_1().border_color(LINE).child(half(low, none)).child(half(none, high)))
-            .child(div().flex().justify_between().line_height(relative(1.)).child(format!("−{full}%")).child("0").child(format!("+{full}%"))))
+            .child(div().flex().justify_between().digits().line_height(relative(1.)).child(format!("−{full}%")).child("0").child(format!("+{full}%"))))
         .child("24h").tooltip(tip(format!("Size: {what} · colour: 24h change, −{full}% to +{full}%"))).into_any_element()
 }
 

@@ -173,7 +173,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
                     .child(icon_button("play", '\u{f04b}', if can { "Play" } else { "This sound can't be played here" }).when(!can, |d| d.opacity(0.45).cursor_default()).on_click(move |_, _, cx| f.update(cx, |f, cx| {
                         if can { f.play(&id, vol, cx) } else { cx.emit(crate::FilterEvent::Toast(format!("{} can't be played here", sound_name(&id)).into())) }
                     })))
-                    .child(div().placed("volume").flex().flex_1().min_w_0().tooltip(tip(format!("Volume {}", woke_loot::js::num(at)))).child(track)).child(div().body(XS).text_color(FAINT).child(woke_loot::js::num(at).to_string())));
+                    .child(div().placed("volume").flex().flex_1().min_w_0().tooltip(tip(format!("Volume {}", woke_loot::js::num(at)))).child(track)).child(div().num(XS).text_color(FAINT).child(woke_loot::js::num(at).to_string())));
             }
             more = Some(b);
         }

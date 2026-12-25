@@ -212,7 +212,7 @@ impl Render for TreeView {
         let rings = self.rings();
         self.board.update(cx, |b, cx| b.ring(rings, cx));
         out.child(head(m.url.clone(), cx)).child(div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).child(div().flex().flex_wrap().gap(px(4.)).min_w_0().children(chips)).children(sets).child(tools))
-            .children(m.old_note().map(|t| div().placed("tree-old").flex_none().px(px(PAD)).pb(px(4.)).body(XS).text_color(WARN).child(t))).children(news)
+            .children(m.old_note().map(|t| div().placed("tree-old").flex_none().px(px(PAD)).pb(px(4.)).num(XS).text_color(WARN).child(t))).children(news)
             .child(div().flex().flex_1().min_h_0().border_t_1().border_color(LINE).child(div().flex_1().min_w_0().h_full().child(self.board.clone())).children(side))
     }
 }

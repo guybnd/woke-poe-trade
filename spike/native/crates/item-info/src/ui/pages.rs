@@ -77,7 +77,7 @@ impl ItemInfoWindow {
         let row = tabs("pages", &p.tab, all, woke_ui::look::art(self.at.poe2), on(move |t: Tab, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.pick(t, cx)); }), w, cx);
         let inside = if p.tab == Tab::Bookmarks { self.list(p, s, w, cx) } else { self.page(p, named(p.tab), cx) };
         let hint = |k: &str, words: &'static str| div().flex().flex_none().items_center().gap(px(5.)).child(keys(k)).child(words);
-        let foot = div().flex().flex_none().items_center().gap(px(12.)).px(px(PAD)).py(px(4.)).border_t_1().border_color(LINE).body(SM).text_color(DIM)
+        let foot = div().flex().flex_none().items_center().gap(px(12.)).px(px(PAD)).py(px(4.)).border_t_1().border_color(LINE).num(SM).text_color(DIM)
             .children(s.keys.of(p.tab).filter(|_| p.tab != Tab::Bookmarks).map(|k| hint(k, "Your browser"))).child(hint("Esc", "Back to game"));
         root.child(div().flex_none().pt(px(6.)).child(row)).child(inside).child(foot)
     }

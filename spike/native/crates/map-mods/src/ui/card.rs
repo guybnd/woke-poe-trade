@@ -106,7 +106,7 @@ impl MapCheckWindow {
             let edit = ghost("edit-rewards").child(if goals.is_empty() && wanted.is_empty() { "Set rewards" } else { "Edit rewards" }).child(icon('\u{f054}', px(8.))).on_click(cx.listener(|this, _, _, cx| this.to_window(true, cx)));
             section().gap(px(4.)).child(div().flex().items_baseline().gap(px(8.)).child(group("Your rewards").flex_1()).when(!goals.is_empty(), |d| d.child(div().num(XS).text_color(if c.all_met() { UP } else { DOWN }).child(format!("{met} of {} met{}", goals.len(), if c.any { " · any one" } else { "" })))))
                 .children(goals.iter().map(|g| div().flex().items_baseline().gap(px(10.)).body(SM).child(div().flex_1().child(g.label)).child(div().body(XS).text_color(DIM).child(format!("need {}", num(g.need))))
-                    .child(div().flex().items_center().justify_end().gap(px(4.)).w(px(72.)).text_color(if g.met() { UP } else { DOWN }).child(format!("+{}%", num(g.value))).child(icon(if g.met() { '\u{f00c}' } else { '\u{f00d}' }, XS)))))
+                    .child(div().flex().items_center().justify_end().gap(px(4.)).w(px(72.)).digits().text_color(if g.met() { UP } else { DOWN }).child(format!("+{}%", num(g.value))).child(icon(if g.met() { '\u{f00c}' } else { '\u{f00d}' }, XS)))))
                 .child(div().flex().flex_wrap().items_center().gap(px(4.)).when(goals.is_empty() && wanted.is_empty(), |d| d.child(div().body(XS).text_color(DIM).child("No rewards set")))
                     .children(wanted.iter().enumerate().map(|(i, m)| pill(("want", i), Some(UP)).max_w(px(224.)).child(icon('\u{f00c}', XS)).child(div().min_w_0().truncate().child(crate::card::short_label(&m.matcher))).tooltip(tip(m.matcher.clone())))).child(div().flex_1()).child(edit))
         });

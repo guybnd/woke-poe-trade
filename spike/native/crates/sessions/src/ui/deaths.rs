@@ -19,7 +19,7 @@ impl SessionsWindow {
     /// `char`: whose row it is, so that only another one's death is named.
     pub(super) fn fate(&self, deaths: &[Death], map: Option<&str>, char: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
         div().placed("fate").flex().flex_none().flex_col().pt(px(4.)).pb(px(8.)).bg(PANEL_2)
-            .children(deaths.iter().enumerate().map(|(i, d)| div().flex().flex_wrap().items_center().gap_x(px(10.)).gap_y(px(2.)).px(PAD).py(px(3.)).body(SM)
+            .children(deaths.iter().enumerate().map(|(i, d)| div().flex().flex_wrap().items_center().gap_x(px(10.)).gap_y(px(2.)).px(PAD).py(px(3.)).num(SM)
                 .child(icon('\u{f54c}', px(10.)).text_color(DOWN)).child(div().semibold().children(word(|| format!("{} death", ordinal(d.nth)))).child(format!("{} death", ordinal(d.nth))))
                 .child(div().text_color(DIM).child(words::time(d.at))).child(words::since_entering(d))
                 .children(d.voice.as_ref().map(|v| div().placed(("voice", i)).child(format!("{}, {} before", v.name, short_time(v.ms_before))).tooltip(tip("The last one to speak before you died"))))

@@ -63,7 +63,7 @@ impl MapModsWindow {
         let row = if s.too_long {
             row.child(pill("too-long", Some(DOWN)).child(format!("+{} too long", s.len() - MAX_SEARCH))).child(div().body(XS).text_color(DIM).child("Biggest")).children(biggest(s).into_iter().enumerate().map(|(i, (key, token))| {
                 let key = key.to_owned();
-                pill(("biggest", i), None).cursor_pointer().reach().hover(|s| s.text_color(FG).border_color(LINE_STRONG)).child(div().min_w_0().max_w(px(150.)).truncate().child(key.replace('#', "N"))).child(cost(token).to_string())
+                pill(("biggest", i), None).cursor_pointer().reach().hover(|s| s.text_color(FG).border_color(LINE_STRONG)).child(div().min_w_0().max_w(px(150.)).truncate().child(key.replace('#', "N"))).child(div().digits().child(cost(token).to_string()))
                     .tooltip(tip(format!("{key}\nSearched as \"{token}\", {} characters. Click to show it in the list", cost(token))))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         // The search has the ratings of every kind of tablet.

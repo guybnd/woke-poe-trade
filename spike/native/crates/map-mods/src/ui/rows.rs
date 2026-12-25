@@ -123,7 +123,7 @@ pub const FOUND: f32 = 58.;
 fn found(i: usize, f: &Found) -> AnyElement {
     let d = div().id(("found", i)).flex_none().w(px(FOUND)).truncate().body(XS);
     match f {
-        Found::By(t) => d.text_color(FAINT).child(t.clone()).tooltip(tip(format!("Searched as \"{t}\", {} characters", cost(t)))).into_any_element(),
+        Found::By(t) => d.mono(XS).text_color(FAINT).child(t.clone()).tooltip(tip(format!("Searched as \"{t}\", {} characters", cost(t)))).into_any_element(),
         Found::Trimmed => d.text_color(WARN).child("trimmed").tooltip(tip("Left out to fit the search")).into_any_element(),
         Found::Not => d.into_any_element(),
     }

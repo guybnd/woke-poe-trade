@@ -312,7 +312,7 @@ impl Prices {
         let box_ = self.tick("tick-all".into(), ticked > 0, all).tooltip(tip("Tick all or none"));
         div().flex().flex_none().items_center().gap(px(10.)).px(px(12.)).py(px(6.)).bg(PANEL_2).border_b_1().border_color(LINE_STRONG).body(SM)
             .child(if n > 0 { box_.on_click(cx.listener(move |this, _, _, cx| this.put_ticks(None, |_| !all, cx))) } else { box_.opacity(0.45).cursor_default() })
-            .child(div().flex().gap(px(4.)).digits().child(strong(if waiting > 0 { waiting.to_string() } else { "Nothing".into() })).child("waiting for you").when(ticked > 0, |d| d.child("·").child(strong(ticked.to_string())).child("ticked")))
+            .child(div().flex().gap(px(4.)).child(strong(if waiting > 0 { waiting.to_string() } else { "Nothing".into() })).child("waiting for you").when(ticked > 0, |d| d.child("·").child(strong(ticked.to_string())).child("ticked")))
             .when(n > 0, |d| d
                 .child(div().placed("select").flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.border_color(ACCENT)).child("Select").child(icon('\u{f0d7}', XS)).tooltip(tip("Tick a whole list at once")).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.select(e, cx))))
                 .child(div().placed("tick-help").flex_none().text_color(DIM).hover(|s| s.text_color(ACCENT)).child(icon('\u{f059}', MD)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(TICK_HELP))))
@@ -471,7 +471,7 @@ impl Render for Prices {
         let at = self.p.filter.read(cx).market.at;
         let from = at.map_or("waiting for prices".to_string(), |at| format!("prices from {}", ago_phrase(Some(at), self.now.max(at))));
         let head = div().flex().flex_none().items_center().gap(px(12.)).px(px(12.)).pt(px(10.)).pb(px(8.)).border_b_1().border_color(LINE).child(div().label(px(15.)).text_color(GOLD).child("How your filter follows poe.ninja prices"))
-            .when(self.saved, |d| d.child(hint_("Saved"))).child(div().flex_1()).child(hint_(from));
+            .when(self.saved, |d| d.child(hint_("Saved"))).child(div().flex_1()).child(hint_(from).digits());
         let modes = div().flex().flex_none().gap(px(6.)).px(px(12.)).py(px(8.)).border_b_1().border_color(LINE).children(MODES.iter().enumerate().map(|(i, (id, name, hint, title))| {
             let lit = i == mode;
             div().placed(*id).flex().flex_1().min_w_0().flex_col().gap(px(2.)).px(px(8.)).py(px(5.)).border_1().rounded(px(2.)).cursor_pointer().border_color(if lit { ACCENT } else { LINE_STRONG }).bg(if lit { ACCENT_SOFT } else { CHIP_GROUND }).hover(|s| s.border_color(FRAME_HI))

@@ -205,7 +205,7 @@ impl Host for RegexWindow {
             .child(if copied { icon('\u{f00c}', XS) } else { outline_icon('\u{f0c5}', XS) }).tooltip(tip("Copy to clipboard"));
         Line {
             inside, under,
-            on_hover: no_key.then(|| div().placed("add-key").flex_none().mr(px(2.)).px(px(5.)).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).body(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child("+ key")
+            on_hover: no_key.then(|| div().placed("add-key").flex_none().mr(px(2.)).px(px(5.)).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).num(XS).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child("+ key")
                 .tooltip(tip("Give it a hotkey: press it in game and the string goes into the stash search")).on_click(cx.listener(move |this, _: &ClickEvent, w, cx| { cx.stop_propagation(); this.edit(id, w, cx) })).into_any_element()).into_iter().chain([
                 bare_icon("edit", '\u{f304}').tooltip(tip("Edit")).on_click(cx.listener(move |this, _: &ClickEvent, w, cx| { cx.stop_propagation(); this.edit(id, w, cx) })).into_any_element(),
                 bare_icon("remove", '\u{f1f8}').tooltip(tip_acts("Remove (Undo for a moment after)", vec![], Some("Del".into()))).on_click(cx.listener(move |this, _: &ClickEvent, w, cx| { cx.stop_propagation(); this.remove(vec![id], w, cx) })).into_any_element(),
