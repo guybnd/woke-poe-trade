@@ -86,8 +86,13 @@ fn an_evening_in_poe1() {
     h.act(Do::Edit(Edit::Tab("betrayal".into())));
     let s = until("betrayal", &h, |s| s.open.as_ref().is_some_and(|v| v.of.id == "betrayal"));
     assert!(s.slots.iter().any(|x| x.starred && x.member == "Aisling" && x.division == 0) && here(&s) == Some("expedition"));
+    h.act(Do::Edit(Edit::Star("Aisling|0".into())));
+    until("no star", &h, |s| s.slots.iter().all(|x| !x.starred));
+    h.act(Do::Edit(Edit::Star("Aisling|0".into())));
+    until("its star", &h, |s| s.slots.iter().any(|x| x.starred));
     hears(&all, "Generating level 83 area \"Delve_Main\" with seed 9");
-    until("delve", &h, |s| here(s) == Some("delve") && s.vendor.is_none() && s.open.as_ref().is_some_and(|v| v.of.id == "delve"));
+    let s = until("delve", &h, |s| here(s) == Some("delve") && s.vendor.is_none() && s.open.as_ref().is_some_and(|v| v.of.id == "delve"));
+    assert!(Arc::ptr_eq(s.open.as_ref().unwrap(), s.card.as_ref().unwrap()), "worked out once for the two");
     // A hidden one shows no icon and leaves the window alone.
     hears(&all, "Generating level 83 area \"MapWorldsBlightedTown\" with seed 9");
     let s = until("no icon", &h, |s| s.here.is_none());
@@ -134,6 +139,8 @@ fn an_evening_in_poe2() {
     h.act(Do::Open(true));
     // PoE 1's pick isn't there: the first that isn't the league's own.
     until("the first", &h, |s| s.open.as_ref().is_some_and(|v| v.of.id == "breach" && v.groups[0].rows.len() == 1));
+    all.prices(book(true, &[("Breach", "Tul's Catalyst", 5.), ("Currency", "Divine Orb", 100.)]));
+    until("its new price", &h, |s| s.open.as_ref().is_some_and(|v| v.groups[0].rows[0].chaos == 5.));
     // What PoE 1 hides shows here. It doesn't go along with the place.
     hears(&all, "Generating level 80 area \"BreachDomain_01\" with seed 5");
     until("breach", &h, |s| here(s) == Some("breach"));

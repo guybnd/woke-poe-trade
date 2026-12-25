@@ -94,7 +94,7 @@ impl Mechanics {
     /// All of them: ten thousand in PoE 1, so they aren't kept for nobody.
     fn prices(&mut self, cx: &Cx<Self>) -> Option<Arc<Vec<Price>>> {
         let book = cx.prices();
-        if book.is_empty() { return None }
+        if book.is_empty() { self.book = None; return None }
         if let Some((of, all)) = &self.book && Arc::ptr_eq(of, book) { return Some(all.clone()) }
         let all = Arc::new(prices(book));
         self.book = Some((book.clone(), all.clone()));
@@ -106,10 +106,17 @@ impl Mechanics {
         let (poe2, skip_thin) = (cx.played().poe2(), self.now.prefs.skip_thin);
         let from = From { book: cx.prices().clone(), of, skip_thin, kind };
         if let Some((was, v)) = &self.made[at] && *was == from { return v.clone() }
+        // The window's and the card's are the same, but for one.
+        let plain = of.id != EXPEDITION || poe2;
+        if plain && let Some((was, v)) = &self.made[1 - at] && *was == from {
+            let v = v.clone();
+            self.made[at] = Some((from, v.clone()));
+            return v
+        }
         let all = self.prices(cx).unwrap_or_default();
         let groups = of.groups.iter().map(|g| match at {
             // Its vendors' currencies all show on the card, thin or not.
-            CARD if of.id == EXPEDITION && !poe2 => Shown { rows: rows(g, &all, |_| false), only_thin: false, ..Shown::of(g, &all, skip_thin, None, poe2) },
+            CARD if !plain => Shown { rows: rows(g, &all, |_| false), only_thin: false, ..Shown::of(g, &all, skip_thin, None, poe2) },
             _ => Shown::of(g, &all, skip_thin, from.kind.as_deref(), poe2),
         }).collect();
         let v = Arc::new(View { of, groups, scarabs: scarabs(of, &all) });
@@ -172,7 +179,12 @@ impl Feature for Mechanics {
             // The settings come back changed, and with them the rest.
             Do::Edit(e) => self.edit(e, cx),
             Do::Kind(kind) => { self.kind = kind.map(|k| (opened(&self.now.prefs, self.now.poe2).id.clone(), k)); self.work(cx) }
-            Do::OpenHere => if let Some(m) = self.now.here && self.now.prefs.tab != m.id { self.edit(Edit::Tab(m.id.clone()), cx) },
+            Do::OpenHere => if let Some(m) = self.now.here && self.now.prefs.tab != m.id && !self.tool.is_null() {
+                // At once: the window is about to be drawn, and the settings take a moment.
+                self.tool["tab"] = m.id.clone().into();
+                self.work(cx);
+                self.edit(Edit::Tab(m.id.clone()), cx)
+            },
             Do::HideHere => if let Some(m) = self.now.here { self.edit(Edit::Hide(m.id.clone()), cx) },
         }
     }
