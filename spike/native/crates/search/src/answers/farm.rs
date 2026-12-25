@@ -5,13 +5,21 @@ use crate::world::Ordered;
 use serde::Deserialize;
 use std::collections::HashSet;
 use woke_net::js::num;
-use woke_net::prices::flips::{FAMILIES, Family, Flip, RANGE_NOTE, Settings, TATTOOS, TRIBES, Tribe, best, flip, short, tribe_of};
+use woke_net::prices::flips::{self, FAMILIES, Family, Feeds, Flip, How, Priced, RANGE_NOTE, Rules, Tribe, best, own, price, priced, short};
 use woke_net::related::locale_cmp;
 use woke_search_rows::{Cell, Row, Table, TableRow, Tip};
 
 // ---- flips ----
 
 const FLIPS: &str = "woke-scarab-flip";
+const TATTOOS: &str = "tattoos";
+/// The settings, and the prices the sums take.
+struct Sums { rules: Rules, prices: Vec<Priced> }
+impl Sums {
+    fn of(&self, f: &Family, m: &flips::Method) -> Option<Flip> { price(f, m, &self.prices, &Feeds::default(), &self.rules) }
+    /// What there is to say against its numbers.
+    fn doubt(&self, f: &Family) -> Option<&'static str> { f.low_confidence.filter(|_| f.id != TATTOOS || own(&self.rules.weights, f).is_empty()) }
+}
 fn signed(chaos: f64, cx: &Cx) -> String {
     match chaos { 0. => cx.rates.price(0.), c => format!("{}{}", if c > 0. { "+" } else { "−" }, cx.rates.price(c.abs())) }
 }
@@ -24,75 +32,77 @@ pub fn flips(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let items = &cx.prices.list.items;
     if letters_of(&q) < 3 || items.is_empty() { return vec![] }
     let Some(widget) = (cx.tool)(FLIPS) else { return vec![] };
-    let s = Settings::read(&widget);
-    if matches!(&*q, "flip" | "flips" | "best flip" | "flipping") { return vec![best_card(&s, cx)] }
-    if matches!(&*q, "tattoo" | "tattoos" | "tattoo flip" | "tattoo tribes") { return tribe_card(&s, None, cx).into_iter().collect() }
+    let sums = || Sums { rules: Rules::read(&widget), prices: priced(&cx.prices.list) };
+    if matches!(&*q, "flip" | "flips" | "best flip" | "flipping") { return vec![best_card(&sums(), cx)] }
+    if matches!(&*q, "tattoo" | "tattoos" | "tattoo flip" | "tattoo tribes") { return tribe_card(&sums(), None, cx).into_iter().collect() }
     let name = q.strip_suffix(" tattoos").or(q.strip_suffix(" tattoo")).unwrap_or(&q);
-    let tribe = TRIBES.iter().map(|t| t.0).find(|t| t.to_lowercase() == name).and_then(|t| tribe_card(&s, Some(t), cx));
+    let tribe = flips::tribe(&format!("Tattoo of the {} ", woke_base::text::capital(name))).and_then(|t| tribe_card(&sums(), Some(t), cx));
     let mut seen = HashSet::new();
     let mut hits: Vec<(u8, &str, &Family)> = items.iter().filter_map(|i| {
         let r = rank(&i.name, typed).filter(|r| *r < 2)?;
-        let f = Family::of(i)?;
+        let f = FAMILIES.iter().find(|f| f.kind == &*i.kind && f.has(&i.name))?;
         seen.insert(&*i.name).then_some((r, &*i.name, f))
     }).collect();
     hits.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| locale_cmp(a.1, b.1)));
+    if hits.is_empty() { return tribe.into_iter().collect() }
+    let s = sums();
     tribe.into_iter().chain(hits.into_iter().take(3).filter_map(|h| item_card(h.2, h.1, &s, cx))).collect()
 }
-fn doubt(f: &Family, s: &Settings) -> Option<&'static str> { f.doubt.filter(|_| f.id != TATTOOS || !s.has_own(f)) }
 
-fn item_card(f: &Family, name: &str, s: &Settings, cx: &Cx) -> Option<Card> {
+fn item_card(f: &Family, name: &str, s: &Sums, cx: &Cx) -> Option<Card> {
     let mut lines: Vec<(Row, Option<f64>)> = vec![];
-    for way in f.ways {
+    for way in f.methods {
         let made = |label: String, each: f64| (Row::new(label).value(format!("{} each{}", signed(each, cx), if each > 0. { "" } else { ", not worth it" })), Some(each));
-        let line = match flip(f, *way, &cx.prices.list.items, s) {
-            Some(Flip::Made(rows)) => rows.into_iter().find(|r| r.name == name).map(|r| made(r.into.map_or(way.label().into(), |to| format!("{} to {}", way.label(), short(&to))), r.each)),
-            Some(Flip::Range(rows)) => rows.into_iter().find(|r| r.name == name).map(|r| (Row::new(way.label()).value(format!("costs {}, gives back {} to {}", cx.rates.price(r.cost), cx.rates.price(r.low), cx.rates.price(r.high))), None)),
-            Some(Flip::Tribes(rows)) => rows.iter().find(|t| Some(t.name) == tribe_of(name)).and_then(|t| Some(made(way.label().into(), t.makes(t.tattoos.iter().find(|t| t.name == name)?.chaos)))),
-            Some(Flip::NoCost) => { let woke_net::prices::flips::Way::Harvest(colour) = way else { continue }; Some((Row::new(way.label()).value(format!("no {colour} lifeforce price yet")).dim(), None)) }
-            None => None,
+        let line = match s.of(f, way) {
+            Some(Flip::Pool(flips::Model { rows, .. }) | Flip::Upgrade(rows)) => rows.into_iter().find(|r| &*r.item == name).map(|r| made(r.into.map_or(way.label.into(), |to| format!("{} to {}", way.label, short(&to))), r.each)),
+            Some(Flip::Range(rows)) => rows.into_iter().find(|r| &*r.name == name).map(|r| (Row::new(way.label).value(format!("costs {}, gives back {} to {}", cx.rates.price(r.cost), cx.rates.price(r.low.1), cx.rates.price(r.high.1))), None)),
+            Some(Flip::Tribes(rows)) => rows.iter().find(|t| Some(t.tribe) == flips::tribe(name)).and_then(|t| Some(made(way.label.into(), t.each_of(t.tattoos.iter().find(|t| &*t.name == name)?.chaos)))),
+            Some(Flip::NoCost) => { let How::Harvest(colour) = way.how else { continue }; Some((Row::new(way.label).value(format!("no {colour} lifeforce price yet")).dim(), None)) }
+            Some(Flip::NoPool) | None => None,
         };
         lines.extend(line);
     }
     let first = lines.first()?;
     let said = |r: &Row| format!("{} {}", r.label.to_lowercase(), r.value.as_deref().unwrap_or(""));
-    let range = s.only_range(f);
+    let range = f.range_only(&own(&s.rules.weights, f));
     let pays = lines.iter().filter(|l| l.1.is_some_and(|e| e > 0.)).fold(None, |top: Option<&(Row, Option<f64>)>, l| if top.is_none_or(|t| l.1 > t.1) { Some(l) } else { top });
     let sub = pays.map_or_else(|| if range { said(&first.0) } else { "not worth flipping now".into() }, |l| said(&l.0));
     let tip = Tip::of(name).kind(f.kind);
     let card = Card::new(format!("flip:{name}"), "Flips", format!("Flip {name}"), format!("{}: {sub}", f.label), "fas fa-recycle").title(name).tip(tip.clone())
         .section(Section::rows(vec![Row::new("Price").tip(tip).chaos(cx.price(name)).bulk()]))
         .section(Section::rows(lines.into_iter().map(|l| l.0).collect()).label(if range { "One recipe" } else { "Profit per item put in" }))
-        .sections(if range { Some(RANGE_NOTE) } else { doubt(f, s) }.map(Section::line));
+        .sections(if range { Some(RANGE_NOTE) } else { s.doubt(f) }.map(Section::line));
     Some(open_flips(card, cx))
 }
-fn best_card(s: &Settings, cx: &Cx) -> Card {
+fn best_card(s: &Sums, cx: &Cx) -> Card {
     let card = |sub: String| Card::new("flip:best", "Flips", "Best flip right now", sub, "fas fa-recycle");
-    let card = match best(&cx.prices.list.items, s) {
+    let card = match best(&s.prices, &Feeds::default(), &s.rules) {
         None => card("Nothing is worth flipping right now".into()).section(Section::line("No flip makes a profit at today's prices.")),
         Some(b) => {
-            let tip = Tip::of(&b.name).kind(b.family.kind);
-            card(format!("{}: {}, {} each", b.name, b.way.label().to_lowercase(), signed(b.each, cx))).tip(tip.clone())
-                .section(Section::rows(vec![Row::new(b.family.label).value(b.way.label()), Row::new("Buy").tip(tip).chaos(cx.price(&b.name)).bulk(), Row::new("Profit per item").value(signed(b.each, cx))]))
+            let name = &*b.row.item;
+            let tip = Tip::of(name).kind(b.family.kind);
+            card(format!("{}: {}, {} each", name, b.method.label.to_lowercase(), signed(b.row.each, cx))).tip(tip.clone())
+                .section(Section::rows(vec![Row::new(b.family.label).value(b.method.label), Row::new("Buy").tip(tip).chaos(cx.price(name)).bulk(), Row::new("Profit per item").value(signed(b.row.each, cx))]))
                 .section(Section::line("By profit per item. The Flips panel also weighs how much trades a day."))
         }
     };
     open_flips(card, cx)
 }
 /// Every tribe, the best first, or one with its Tattoos.
-fn tribe_card(s: &Settings, only: Option<&str>, cx: &Cx) -> Option<Card> {
+fn tribe_card(s: &Sums, only: Option<&str>, cx: &Cx) -> Option<Card> {
     let f = FAMILIES.iter().find(|f| f.id == TATTOOS)?;
-    let Flip::Tribes(rows) = flip(f, f.ways[0], &cx.prices.list.items, s)? else { return None };
+    let Flip::Tribes(rows) = s.of(f, &f.methods[0])? else { return None };
     let line = |t: &Tribe| {
         let flip = t.each.map_or("no traded Tattoo to put in".into(), |e| format!("3 for 1 {} each", signed(e, cx)));
-        format!("average {}, {flip}{}", cx.rates.price(t.average), match t.unpriced() { 0 => String::new(), n => format!(", {n} unpriced") })
+        format!("average {}, {flip}{}", cx.rates.price(t.average), match t.unpriced { 0 => String::new(), n => format!(", {n} unpriced") })
     };
-    let one = only.map(|o| rows.iter().find(|t| t.name == o));
+    let one = only.map(|o| rows.iter().find(|t| t.tribe == o));
     let top = match one { Some(one) => one?, None => rows.first()? };
     let (name, sub, list) = if one.is_some() {
-        let rows = top.tattoos.iter().map(|t| { let r = Row::new(short(&t.name)).tip(Tip::of(&t.name).kind(f.kind)); if t.priced { r.chaos(t.chaos).bulk() } else { r.value("no price").dim() } }).collect();
-        (format!("{} Tattoos", top.name), line(top), Section::rows(rows).label(format!("{} Tattoos", top.name)))
-    } else { ("Tattoo tribes".into(), format!("Top: {}, {}", top.name, line(top)), Section::rows(rows.iter().map(|t| Row::new(t.name).value(line(t))).collect()).label("Average Tattoo and 3 for 1, per tribe")) };
-    let notes = std::iter::once("3 Tattoos of one tribe vendor for 1 random Tattoo of that tribe.").chain(doubt(f, s)).map(String::from).collect();
+        let rows = top.tattoos.iter().map(|t| { let r = Row::new(short(&t.name)).tip(Tip::of(&*t.name).kind(f.kind)); if !t.unpriced { r.chaos(t.chaos).bulk() } else { r.value("no price").dim() } }).collect();
+        (format!("{} Tattoos", top.tribe), line(top), Section::rows(rows).label(format!("{} Tattoos", top.tribe)))
+    } else { ("Tattoo tribes".into(), format!("Top: {}, {}", top.tribe, line(top)), Section::rows(rows.iter().map(|t| Row::new(t.tribe).value(line(t))).collect()).label("Average Tattoo and 3 for 1, per tribe")) };
+    let notes = std::iter::once("3 Tattoos of one tribe vendor for 1 random Tattoo of that tribe.").chain(s.doubt(f)).map(String::from).collect();
     Some(open_flips(Card::new(format!("flip:tattoos:{}", only.unwrap_or("all")), "Flips", name, sub, "fas fa-recycle").section(list).section(Section::text(notes)), cx))
 }
 

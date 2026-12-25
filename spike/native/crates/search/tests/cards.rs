@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 /// Cards other ports bring, by the start of their id.
 fn others(poe2: bool) -> &'static [&'static str] {
-    if poe2 { &["saved:trade:", "poe2-market", "answer:sales", "sales", "poe2-zone", "poe2-boss", "poe2-drop"] }
-    else { &["saved:trade:", "boss:", "nightmare", "answer:listed", "listed", "answer:sales", "sales", "zone:", "drop:", "answer:session", "net-worth", "worth-selling", "runs"] }
+    if poe2 { &["saved:trade:", "poe2-market", "answer:map-history", "answer:session-story", "answer:sales", "sales", "poe2-zone", "poe2-boss", "poe2-drop"] }
+    else { &["saved:trade:", "boss:", "nightmare", "answer:listed", "listed", "answer:sales", "sales", "zone:", "drop:", "answer:session", "answer:map-history", "answer:net-worth", "answer:strategy-run", "net-worth", "worth-selling", "runs"] }
 }
 /// Today's card in our words: what says nothing goes, "with" functions are texts.
 fn today(v: &Value) -> Value {
@@ -63,7 +63,8 @@ fn cards_as_today(game: &str) {
                 if let Some(o) = one.pop() { let k = wrong.entry(kind(id)).or_default(); k.0 += 1; k.1.push(o) }
             }
         }
-        for id in got.keys().filter(|id| id.starts_with(&only)) { let k = wrong.entry(kind(id)).or_default(); k.0 += 1; k.1.push(format!("{q:?} {id} isn't there today")) }
+        // "movers" is the Market's own answer, today's card for the item stood aside for it.
+        for id in got.keys().filter(|id| id.starts_with(&only) && q != "movers") { let k = wrong.entry(kind(id)).or_default(); k.0 += 1; k.1.push(format!("{q:?} {id} isn't there today")) }
         for (label, ids) in order { if let Some(w) = want_order.get(&label) && *w != ids && { let (mut a, mut b) = (w.clone(), ids.clone()); a.sort(); b.sort(); a == b } { let k = wrong.entry("order".into()).or_default(); k.0 += 1; k.1.push(format!("{q:?} {label}: {ids:?} for {w:?}")) } }
     }
     let list: Vec<String> = wrong.iter().map(|(k, w)| format!("{k}: {} differ\n    {}", w.0, w.1.iter().take(if only.is_empty() { 1 } else { 6 }).cloned().collect::<Vec<_>>().join("\n    "))).collect();

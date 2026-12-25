@@ -12,13 +12,17 @@ use woke_search_rows::Row;
 pub mod charms;
 pub mod corruption;
 pub mod essences;
+pub mod exchange;
 pub mod gem_levels;
 pub mod items;
+pub mod maps;
+pub mod mechanics;
 pub mod mod_tiers;
 pub mod omens;
 pub mod socketables;
 pub mod trials;
 pub mod unid;
+pub mod waystones;
 pub mod uncut;
 
 /// What the game and its wiki say of an item.

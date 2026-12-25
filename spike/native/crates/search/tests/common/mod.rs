@@ -35,8 +35,8 @@ impl App {
         // The stash reader was on when they were written down, and its page of the settings wasn't in yet.
         let on = |k: &str| k == "woke-net-worth" || self.settings.widget_on(k);
         let tool = |k: &str| Some(self.settings.widget(k)).filter(|w| !w.is_null()).cloned();
-        let cx = Cx { poe2: self.poe2, league: &self.prices.book.league, league_start: self.start, now: self.now, prices: &self.prices, rates: self.prices.book.rates(Default::default()), data: &self.search.world.data, root: &self.search.world.root, on: &on, unid: &|_| None, tool: &tool };
-        run(&Ask { cx, settings: &self.settings, offers: &self.offers, corrupted: Corrupted::Any, version: "0.0.00000", ui_size: 100 })
+        let cx = Cx { poe2: self.poe2, league: &self.prices.book.league, league_start: self.start, now: self.now, prices: &self.prices, rates: self.prices.book.rates(Default::default()), data: &self.search.world.data, root: &self.search.world.root, on: &on, unid: &|_| None, tool: &tool, ran: Some(&[]) };
+        run(&Ask { cx, settings: &self.settings, offers: &self.offers, corrupted: Corrupted::Any, exchange: exchange(), version: "0.0.00000", ui_size: 100 })
     }
     pub fn find(&self, q: &str) -> Vec<Section> { self.ask(|a| self.search.find(q, a)) }
     pub fn cards(&self, q: &str) -> Vec<Card> { self.ask(|a| woke_search::cards(&self.search, q, a)) }
@@ -64,6 +64,13 @@ fn stand_ins(text: &mut String, league: &str, now: f64, root: &Path) {
     text.truncate(text.rfind("]}").unwrap());
     text.push(',');
     text.push_str(est);
+}
+
+/// Its answers had no pairs, so only the names show: the 25 busiest, of which these were asked for.
+fn exchange() -> woke_search::Reading<woke_net::prices::exchange::Exchange> {
+    use woke_net::prices::exchange::{Exchange, Traded};
+    let names = ["Perfect Exalted Orb", "Exalted Orb", "Greater Exalted Orb"].into_iter().map(String::from).chain((3..25).map(|n| format!("Currency {n}")));
+    woke_search::Reading::Read(Arc::new(Exchange { items: names.map(|name| Traded { name, pairs: vec![] }).collect(), divines: [1., 1. / 400., 0.1] }))
 }
 
 /// 1 and 1.0 are the same to today's app.

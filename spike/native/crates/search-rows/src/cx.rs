@@ -29,13 +29,22 @@ pub struct Cx<'a> {
     pub unid: &'a dyn Fn(&str) -> Option<f64>,
     /// The settings of a tool's window; none while it's off.
     pub tool: &'a dyn Fn(&str) -> Option<serde_json::Value>,
+    /// The maps the player ran, as Sessions logged them; none until they're read.
+    pub ran: Option<&'a [Ran]>,
 }
+/// A map run. `area`: the game's id, "MapBurialBog"; `level`: its area's; `at`: when it was entered (ms).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ran { pub area: String, pub name: String, pub level: i64, pub at: f64, pub league: Option<String> }
+
 impl Cx<'_> {
     /// `Prices::of`.
     pub fn price(&self, name: &str) -> Option<f64> { self.prices.of(name) }
     /// Of one version, when one is named.
     pub fn price_of(&self, name: &str, variant: Option<&str>) -> Option<f64> { variant.map_or_else(|| self.price(name), |v| self.prices.variant(name, v)) }
 }
+
+/// A name and its price; `guess`: a new league's, until poe.ninja has one.
+pub struct Like<'a> { pub name: &'a str, pub chaos: f64, pub guess: bool }
 
 /// A league's prices, by name.
 pub struct Prices { pub book: Arc<PriceBook>, pub list: Arc<List>, by_name: HashMap<Arc<str>, Vec<u32>>, /** A new league's stand-ins, which aren't in the list. */ guesses: HashMap<String, Vec<(&'static str, Row)>> }
@@ -79,6 +88,15 @@ impl Prices {
         let drop = || wombgift_level(name, ASSUMED_LEVEL).and_then(|v| self.rows(name).find(|r| *r.variant == *v));
         let cheapest = |runic: bool| self.rows(name).filter(|r| runic || !is_runic_base(&r.variant)).fold(None, |m: Option<&Item>, r| if m.is_none_or(|m| r.chaos < m.chaos) { Some(r) } else { m });
         plain.or_else(drop).or_else(|| cheapest(false)).or_else(|| cheapest(true))
+    }
+    /// The dearest of the names that fit, each once; what's a new league's guess comes last.
+    pub fn like(&self, names: &regex::Regex, most: usize) -> Vec<Like<'_>> {
+        let mut out: Vec<Like> = vec![];
+        for name in self.by_name.keys().filter(|n| names.is_match(n)) { if let Some(r) = self.row(name) { out.push(Like { name, chaos: r.chaos, guess: false }) } }
+        for name in self.guesses.keys().filter(|n| !self.by_name.contains_key(n.as_str()) && names.is_match(n)) { if let Some(chaos) = self.guess("ITEM", name) { out.push(Like { name, chaos, guess: true }) } }
+        out.sort_by(|a, b| a.guess.cmp(&b.guess).then(b.chaos.total_cmp(&a.chaos)).then_with(|| a.name.cmp(b.name)));
+        out.truncate(most);
+        out
     }
     /// One version's price.
     pub fn variant(&self, name: &str, variant: &str) -> Option<f64> { self.rows(name).find(|r| &*r.variant == variant).map(|r| r.chaos) }
