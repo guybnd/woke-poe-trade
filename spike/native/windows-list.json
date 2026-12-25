@@ -3285,6 +3285,38 @@
    "leaves": "",
    "proven": true,
    "group": "b"
+  },
+  {
+   "id": "checkboxes-and-switches",
+   "row": "Checkboxes and switches",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Open Settings and the loot filter; switch something on and off in each.",
+   "proof": "Settings has the game's coin, ticked when on; the loot filter's coin slides, with On or Off beside it.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "age-of-prices-in-market",
+   "row": "Age of prices in Market",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Open Market, its Prices page, and in PoE 1 Flips, just after prices came in.",
+   "proof": "At the foot a green light and how old the prices are.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
   }
  ],
  "not_sorted_yet": []

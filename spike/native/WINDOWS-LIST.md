@@ -6,7 +6,7 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 |---|---|
 | a: needs no Windows test | 1 |
 | b: can be scripted | 55 |
-| c: needs a person at the laptop | 7 |
+| c: needs a person at the laptop | 9 |
 | d: needs the real game or Guy's sign-in | 11 |
 | proven, still run | 69 |
 
@@ -14,7 +14,7 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 
 **b** (55): Price check window, League choice, Price check settings, Price check switches, Tooltips by name, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Installer, Updates, Previous version, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info.
 
-**c** (7): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
+**c** (9): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon, Checkboxes and switches, Age of prices in Market.
 
 **d** (11): Travel and whispers, Your build in the filter, Sites in tools, Net worth, PoE 2 stash sync, Character sync, Sign-in, Overlay on the game, Dock while playing, Essence scan, Expedition Solver.
 
@@ -237,6 +237,8 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `regex-window` | Stash search | proven | both | script | Add a search to the Regex library, click it with the game's stash open. | `got`: the search is typed once; its copy button puts it on the clipboard. |  | nothing |
 | `map-mods-window` | Stash search | proven | both | script | In Map mods click a mod so it goes into the search, then send it to the game. | `got`: the search is typed once and is the one shown. |  | nothing |
 | `site-keeps-crashing` | Tools after a crash | proven | both | script | End a site's page beside a list by `Page.crash`, three times in a row; then its button. | It loads again by itself twice; the third time its place says so and has a button, which brings it back; the list stays. |  | nothing |
+| `checkboxes-and-switches` | Checkboxes and switches | c | both | person | Open Settings and the loot filter; switch something on and off in each. | Settings has the game's coin, ticked when on; the loot filter's coin slides, with On or Off beside it. |  | nothing |
+| `age-of-prices-in-market` | Age of prices in Market | c | both | person | Open Market, its Prices page, and in PoE 1 Flips, just after prices came in. | At the foot a green light and how old the prices are. |  | nothing |
 
 ## Run `dock`
 
