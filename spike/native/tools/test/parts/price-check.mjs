@@ -255,9 +255,12 @@ const window = {
     of('listing-texts/scrolled', 100, "Each listing's tooltip names its seller, also straight from one line to the next, and a line the wheel brings under a mouse at rest has its own without a move.", null, async (c, finds, ctx) => {
       let was, p
       /** The lines on the screen, from the top: `[number, place]`. */
-      const lines = () => p.places(O).flatMap(a => { const m = /^listing-(\d+)$/.exec(a[0]); return m && inBox(p.place(O, 'scroll'), middle(a[1])) ? [[+m[1], a[1]]] : [] }).sort((a, b) => a[1][1] - b[1][1])
+      const lines = () => p.places(O).flatMap(a => { const m = /^listing-(\d+)$/.exec(a[0]); return m && inBox(room(), middle(a[1])) ? [[+m[1], a[1]]] : [] }).sort((a, b) => a[1][1] - b[1][1])
+      /** Where the check scrolls. Its place is told as if it moved with what is in it, so the highest is the right one. */
+      let most = null
+      const room = () => { const b = p.place(O, 'scroll'); if (b && !(most?.[3] > b[3])) most = b; return most }
       const wheel = async by => {
-        const [x, y, , high] = p.place(O, 'scroll')
+        const [x, y, , high] = room()
         await p.act(`move ${Math.round(x + 4)} ${Math.round(y + high / 2)}`)
         await p.act(`wheel ${by}`)
         await c.quiet()
@@ -268,6 +271,7 @@ const window = {
       for (let size = Math.min(LARGEST, Math.round([16, 20][ctx.game - 1] * Math.max(1, ctx.screen.h / 1080))); ; size = Math.min(LARGEST, size + 6)) {
         c = await ctx.again({ before: kept => edit(kept, all => { was ??= all.fontSize ?? 16; all.fontSize = size }) })
         p = c.player
+        most = null
         await c.window(c.of('rare'))
         if (p.place(O, 'search')) await p.tap(O, 'search')
         if (!await p.at(O, 'count', 8000)) throw new NotReached('no list came')
