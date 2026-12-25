@@ -1,0 +1,76 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 2768 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke market 1"
+   0.68    app: marks say {}
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where …\data\market-alert-poe1-4-10\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke market 1
+   0.69    app: filters where …\data\market-alert-poe1-4-10\user\Documents\My Games\Path of Exile
+   0.69    app: filters where …\data\market-alert-poe1-4-10\user\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: another one in front: in front is the game (0x66b06b6), the overlay is shut
+   0.69    app: info [personal] stash reader on.
+   0.69    app: filters where …\data\market-alert-poe1-4-10\user\Documents\My Games\Path of Exile
+   0.69    app: info [game log] PoE 1: follows …\data\market-alert-poe1-4-10\Client1.txt from 468
+   0.70    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   0.70    app: data: read in 11.0 ms
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["corrupted",[929,141,106,34]],["influence-0",[1046,141,135,34]],["rarity",[1192,141,134,34]],["num-0",[1406,80,162,23]],["word",[1418,77,47,29]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,200,53,31]],["fold",[993,198,144,36]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["es",[930,297,298,45]],["base",[1236,297,331,45]],["row-1",[930,363,637,87]],["tier-1",[936,376,30,27]],["text",[1064,372,213,29]],["compared-1",[1290,379,41,21]],["worth-1",[1344,378,60,24]],["min-1",[1411,373,70,34]],["box min",[1411,374,70,31]],["max-1",[1484,373,70,34]],["box max",[1484,374,70,31]],["any-value-1",[1383,373,26,34]],["slider-1",[1009,421,346,13]],["Any",[1412,416,45,23]],["Near",[1457,416,51,23]],["Top",[1509,416,44,23]],["row-6",[929,507,639,38]],["tier-6",[938,512,30,27]],["words-6",[1094,511,309,30]],["row-5",[930,549,637,87]],["tier-5",[936,562,30,27]],["text",[1071,558,273,29]],["worth-5",[1344,564,60,24]],["min-5",[1411,559,70,34]],["box min",[1411,560,70,31]],["max-5",[1484,559,70,34]],["box max",[1484,560,70,31]],["any-value-5",[1383,559,26,34]],["slider-5",[1009,607,346,13]],["Any",[1412,602,45,23]],["Near",[1457,602,51,23]],["Top",[1509,602,44,23]],["row-3",[930,678,637,87]],["tier-3",[936,691,30,27]],["text",[984,687,360,29]],["worth-3",[1344,693,60,24]],["min-3",[1411,688,70,34]],["box min",[1411,689,70,31]],["max-3",[1484,688,70,34]],["box max",[1484,689,70,31]],["any-value-3",[1383,688,26,34]],["slider-3",[1003,736,358,13]],["Any",[1412,731,45,23]],["Near",[1457,731,51,23]],["Top",[1509,731,44,23]],["add-0",[920,769,551,45]],["box Add a mod to search for…",[968,773,464,41]],["new-group",[1481,777,95,32]],["search",[929,837,118,37]],["bulk",[1055,837,134,37]],["trade",[1481,838,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,890]],["edge-bottom",[900,908,697,7]],["corner",[1591,897,18,18]]],"words":[["Body Armour",[928,79,148,36]],["1",[1161,81,21,31]],["1",[1254,81,21,31]],["6",[1346,81,21,31]],["6",[1525,76,21,31]],["86",[1513,104,33,31]],["20",[1513,132,33,31]],["Energy Shield: #",[1070,372,201,29]],["1089",[1411,374,70,31]],["",[1484,374,70,31]],["#% increased Energy Shield",[1094,511,309,30]],["+# total maximum Life ",[1077,558,261,29]],["110",[1411,560,70,31]],["",[1484,560,70,31]],["+#% total Elemental Resistance ",[990,687,348,29]],["31",[1411,689,70,31]],["",[1484,689,70,31]],["",[968,773,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   0.72    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   0.75    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   0.75    app: league: Testleague
+   0.81    app: asked: poe.ninja/poe1/api/economy/current/dense/overviews?league=Testleague&language=en
+   0.82    app: filters where …\data\market-alert-poe1-4-10\user\Documents\My Games\Path of Exile
+   1.14    app: filters where …\data\market-alert-poe1-4-10\user\Documents\My Games\Path of Exile
+   1.17    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   1.58  did front true
+   2.66    app: tools: none open, the browser window rests
+   2.67    app: filters where …\data\market-alert-poe1-4-10\user\Documents\My Games\Path of Exile
+   2.67    app: filters where …\data\market-alert-poe1-4-10\user\Documents\My Games\Path of Exile
+  10.37  ## picture taken
+  10.37    app: overlay where {"areas":[["row-grip",[1167,1325,22,40]]],"words":[]}
+  10.37    app: dock where {"areas":[["icon whats-new",[1197,1325,43,43]],["icon regex-library",[1248,1325,43,43]],["icon market",[1299,1325,43,43]],["icon scarab-flip",[1350,1325,43,43]]],"words":[]}
+  10.40    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Tattoo
+  10.40    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Currency
+  10.40    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Runegraft
+  10.40    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=DeliriumOrb
+  10.40    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Essence
+  10.40    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Oil
+  10.40    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Fossil
+  10.40    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Thread
+  10.66    app: memory: spare parts given back in 0.9 ms, with 0 answers the page had read (0.0 MB)
+  10.95  did move 
+  11.01    app: overlay where {"areas":[["row-grip",[1167,1325,22,40]],["pin",[1686,1166,29,21]],["past-The Doctor",[1323,1201,384,27]],["open",[1307,1272,416,37]]],"words":[["Market",[1498,1163,69,27]],["The Doctor",[1323,1201,88,27]]]}
+  11.01    app: dock where {"areas":[["icon whats-new",[1197,1325,43,43]],["icon regex-library",[1248,1325,43,43]],["icon market",[1299,1325,43,43]],["icon scarab-flip",[1350,1325,43,43]],["card market",[1299,1150,432,167]]],"words":[]}
+  11.47  did front true
+  11.53  did shot 0 0
+  11.59  did move 
+  11.79    app: overlay where {"areas":[["row-grip",[1167,1325,22,40]]],"words":[]}
+  11.79    app: dock where {"areas":[["icon whats-new",[1197,1325,43,43]],["icon regex-library",[1248,1325,43,43]],["icon market",[1299,1325,43,43]],["icon scarab-flip",[1350,1325,43,43]]],"words":[]}
+  11.91  did move 
+  11.91  did up 
+  11.91  did up 
+  11.91  did up 
+  11.91  did front true
+  11.93    app: window kept up by: the open overlay
+  11.93    app: dock over the game: put away
+  11.93    app: hotkey Shift + Space
+  11.93    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-21",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1167,1325,22,40]]],"words":[]}
+  11.96  did key 
+  11.96  did front false
+  11.98    app: the overlay is open, the mouse is on it
+  12.26  did front false
+  12.27    app: the overlay is shut by overlay.rs:2111
+  12.27    app: window kept up by: dock
+  12.27    app: dock over the game: whats-new, regex-library, market, scarab-flip
+  12.27    app: overlay where {"areas":[["row-grip",[1167,1325,22,40]]],"words":[]}
+  12.28    app: another one in front: in front is the game (0x66b06b6), the overlay is shut
+  12.31  did key 
+  12.31  did front true
+  12.37  did move 
+  12.37  did got 
+  12.37  did front true
+  12.70  ## left keys=[] clipboard=untouched
