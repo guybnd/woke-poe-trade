@@ -162,6 +162,17 @@ fn work(p: &mut Play, poe2: bool) {
     p.until("map mods off", |v| off(v) != had);
     p.r.key("ctrl-z");
     p.until("map mods back", |v| *v == *first);
+    // The tick of a saved row stands beside it: the row stays as it is.
+    const LONG: &str = "Extra time to prevent spurious Rate limiting";
+    p.go(json!({ "page": "price-check", "find": LONG }));
+    p.r.later(Duration::from_secs(2));
+    let row = p.r.at(&format!("row {LONG}"));
+    p.r.wheel(gpui::point(row.left() + row.size.width * 0.44, row.center().y), 1.);
+    p.until("a number stepped", |v| *v != *first);
+    p.r.shot("saved");
+    assert_eq!(p.r.at(&format!("row {LONG}")), row, "a saved row doesn't move");
+    p.r.click("undo");
+    p.until("the number back", |v| *v == *first);
     if !poe2 {
         // A mod the game no longer has can be taken out of the ratings; one it has stays.
         const KNOWN: &str = "Players cannot Regenerate Life, Mana or Energy Shield";
@@ -433,7 +444,8 @@ fn work(p: &mut Play, poe2: bool) {
         // The wheel moves the list alone while it can.
         let title = p.r.at("Drop weights").top();
         p.r.wheel(list.center(), 1.);
-        assert!(p.r.at("Drop weights").top() == title && p.r.at(&format!("row {last}")).top() > it.top(), "the wheel moves the page too");
+        // One notch can take the last row out of the list.
+        assert!(p.r.at("Drop weights").top() == title && p.r.find(&format!("row {last}")).is_none_or(|r| r.top() > it.top()), "the wheel moves the page too");
         p.go(json!({ "page": "market", "find": "Suffering" }));
         p.r.later(Duration::from_millis(300));
         assert!(p.r.find("Runegraft").is_some() && p.r.find("row Suffering").is_some(), "Suffering is among the runegrafts");

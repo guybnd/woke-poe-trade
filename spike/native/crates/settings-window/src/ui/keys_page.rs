@@ -52,7 +52,7 @@ impl SettingsWindow {
         rows::frame(self, &cell, &k.label, changed, false, true).py(px(2.)).px(px(4.)).when(wrong && list, |d| d.bg(tint(DOWN, 0.1))).children(word(|| format!("= {}", k.whole(see).unwrap_or_default()))).child(
             div().flex().items_center().gap(px(12.)).w_full()
                 .child(div().relative().flex().map(|d| if tight { d.flex_1().min_w_0() } else { d.flex_none().max_w(gpui::relative(0.62)) }).items_center().gap(px(8.)).text_color(if k.off { DIM } else { FG }).children(word(|| k.label.clone())).child(div().min_w_0().truncate().child(k.label.clone())).children(hint(SharedString::from(format!("help-{}", k.id)), k.help(self.poe2))))
-                .child(status).children(self.tick_of(&cell)).children(hold.map(|h| div().flex().flex_none().items_center().gap(px(6.)).child(h).child(div().text_color(DIM).child("+"))))
+                .child(status).children(hold.map(|h| div().flex().flex_none().items_center().gap(px(6.)).child(h).child(div().text_color(DIM).child("+"))))
                 .child(hotkey(SharedString::from(format!("box-{}", k.id)), now.as_deref(), Rules { required: k.required, alone: k.hold.is_some(), bad }, set, w, cx))
                 .when(list, |d| d.child(div().flex().flex_none().w(px(20.)).children(page.map(|p| icon_button(SharedString::from(format!("open-{}", k.id)), '\u{f061}', format!("Open {} settings", k.group)).on_click(cx.listener(move |this, _, _, cx| this.turn_to(p, cx))))))))
             .into_any_element()

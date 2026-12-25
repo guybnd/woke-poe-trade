@@ -53,6 +53,7 @@ pub(super) fn frame(this: &mut SettingsWindow, cell: &Cell, label: &str, back: O
     let found = this.is_target(label);
     div().relative().flex().flex_none().children(place(|| format!("row {label}"))).min_h(if line { woke_ui::look::row_height() } else { woke_ui::look::tall(36.) }).py(px(8.)).when(line, |d| d.border_b_1().border_color(LINE_SOFT)).body(MD).text_color(FG).when(off, |d| d.opacity(0.6))
         .when_some(found, |d, spot| d.bg(ACCENT_SOFT).child(spot.mark()))
+        .children(this.tick_of(cell))
         .children(back.map(|b| div().placed(id(format!("reset-{}", cell.key))).absolute().left(px(-15.)).top(px(9.)).size(px(13.)).cursor_pointer().reach()
             .child(canvas(|_, _, _| (), |b, _, w, _| {
                 let (c, r) = (b.center(), px(4.5));
@@ -66,9 +67,9 @@ pub(super) fn frame(this: &mut SettingsWindow, cell: &Cell, label: &str, back: O
 }
 
 impl SettingsWindow {
-    /// "Saved", for a moment after a change.
-    pub(super) fn tick_of(&self, cell: &Cell) -> Option<Div> {
-        self.saved.as_ref().filter(|s| s.0 == cell.key && s.1.elapsed() < super::SAVED).map(|_| icon('\u{f00c}', XS).text_color(UP))
+    /// "Saved", for a moment after a change. In the page's right margin, so nothing in the row moves.
+    fn tick_of(&self, cell: &Cell) -> Option<Div> {
+        self.saved.as_ref().filter(|s| s.0 == cell.key && s.1.elapsed() < super::SAVED).map(|_| div().absolute().right(px(-16.)).top_0().bottom_0().flex().items_center().child(icon('\u{f00c}', XS).text_color(UP)))
     }
     pub(super) fn parts(&mut self, cell: &Cell, page: &Rc<Page>, docs: &Docs, w: &mut Window, cx: &mut Context<Self>) -> Div {
         let see = See { docs, tool: cell.tool, poe2: self.poe2 };
@@ -313,7 +314,7 @@ impl SettingsWindow {
         let quiet = options && matches!(r.control, Control::Note) && r.status.is_none() && r.beside.is_empty() && shown.is_none() && (!r.hint.is_empty() || r.label.ends_with('.'));
         let label = div().relative().flex().flex_wrap().items_center().gap(px(8.)).when(options, |d| d.text_size(LG).line_height(relative(1.33)).text_color(NAME)).when(quiet, |d| d.text_size(SM).text_color(DIM)).children(r.art.as_ref().map(|(picture, line)| div().flex().flex_none().items_center().gap(px(5.)).child(div().w(px(3.)).h(woke_ui::look::tall(22.)).when_some(*line, |d, ink| d.bg(ink))).child(div().size(px(20.)).children(picture.as_ref().map(|p| woke_ui::widgets::item_picture(p, 20.))))))
             .children(word(|| r.label.clone())).child(div().min_w_0().child(words(&r.label))).children(hint(id(format!("{}-hint", cell.key)), tells.as_deref().unwrap_or(&r.hint)))
-            .when(r.restart, |d| d.child(div().flex_none().px(px(6.)).border_1().border_color(WARN).rounded(px(2.)).body(XS).line_height(woke_ui::look::tall(16.)).text_color(WARN).child("Restart to apply"))).children(self.tick_of(&cell));
+            .when(r.restart, |d| d.child(div().flex_none().px(px(6.)).border_1().border_color(WARN).rounded(px(2.)).body(XS).line_height(woke_ui::look::tall(16.)).text_color(WARN).child("Restart to apply")));
         let left = div().flex().flex_col().min_w_0().when(!r.wide, |d| d.flex_1()).when(!r.label.is_empty(), |d| d.child(label))
             .children(shown.map(|t| { let t = words(&t).replace("\n• ", if options { " " } else { "\n• " }); div().relative().mt(px(2.)).body(SM).line_height(relative(1.4)).text_color(DIM).children(word(|| t.clone())).child(t) }));
         let status = r.status.as_ref().map(|f| f(&see)).filter(|t| !t.is_empty()).map(|t| {
