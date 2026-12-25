@@ -8,6 +8,10 @@
 //! `front.exe nobody` does the other half instead, for about two minutes: which
 //! ways leave the front to nobody, and what brings the game back from there?
 //!
+//! `front.exe late`, for about a minute and a half: a hotkey is pressed, and the overlay asks for the front 5 to 600 ms
+//! after it, with and without a Ctrl + C sent to the game first. Which ways of asking does Windows still let through?
+//! It asks as the app may: no key is made up to get the front, and none of Windows' settings is changed.
+//!
 //! `front.exe clipboard`, for about 25 s: what does a copy in the game wait for while the program that
 //! copied last hangs, and who has the clipboard open then? A text that was copied before is put back,
 //! anything else isn't.
@@ -117,10 +121,13 @@ fn platform() {
         PLATFORM.store(h.0 as isize, SeqCst);
         let raw = RegisterRawInputDevices(&[RAWINPUTDEVICE { usUsagePage: 1, usUsage: 6, dwFlags: RIDEV_INPUTSINK, hwndTarget: h }], size_of::<RAWINPUTDEVICE>() as u32);
         let hot = RegisterHotKey(None, 1, MOD_NOREPEAT, VK_F9.0 as u32);
+        let with_ctrl = RegisterHotKey(None, 2, MOD_NOREPEAT | MOD_CONTROL, VK_F9.0 as u32);
+        println!("app: hotkey Ctrl + F9 {with_ctrl:?}");
         println!("app: raw input {raw:?}, hotkey F9 {hot:?}");
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             match m.message {
+                WM_HOTKEY if m.wParam.0 == 2 => asked_late(),
                 WM_HOTKEY => back("hotkey"),
                 WM_BACK => back("nothing"),
                 WM_INPUT => {
@@ -136,6 +143,77 @@ fn platform() {
     }
 }
 
+/// What the next hotkey does: send nothing, let its own key go as the app always does (`up`), or copy too, how many ms later it asks, and in which way.
+static LATE: Mutex<Option<(String, u64, String, u32)>> = Mutex::new(None);
+const WM_ASK: u32 = WM_APP + 3;
+/// The ways, with what each is.
+const WAYS: [(&str, &str); 5] = [
+    ("joined", "as the app does it: joined to the game's thread for the call"),
+    ("alone", "the same thread, not joined"),
+    ("window", "the overlay's own thread, not joined"),
+    ("again", "joined, and asked again 30, 60, 100 and 150 ms after the first"),
+    ("allow", "AllowSetForegroundWindow for this program at the hotkey, then not joined"),
+];
+/// As the app's thread between the hotkey and the overlay's answer: it goes on with its messages.
+fn pump(ms: u64) {
+    let from = Instant::now();
+    while from.elapsed() < Duration::from_millis(ms) {
+        let mut m = MSG::default();
+        while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() { unsafe { DispatchMessageW(&m); } }
+        wait(1);
+    }
+}
+fn down(vk: VIRTUAL_KEY) -> bool { unsafe { GetAsyncKeyState(vk.0 as i32) < 0 } }
+/// (Windows said yes, its error, joined), of one try.
+fn try_front(big: HWND, join: bool) -> (bool, u32, bool) {
+    unsafe {
+        let (me, fg) = (GetCurrentThreadId(), GetWindowThreadProcessId(front(), None));
+        let answers = join && SendMessageTimeoutW(front(), WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 250, None).0 != 0;
+        let on = answers && fg != 0 && fg != me && AttachThreadInput(me, fg, true).as_bool();
+        SetLastError(WIN32_ERROR(0));
+        let ok = SetForegroundWindow(big).as_bool();
+        let e = GetLastError().0;
+        if on { let _ = AttachThreadInput(me, fg, false); }
+        (ok, e, on)
+    }
+}
+fn asked_late() {
+    let Some((sends, ms, way, n)) = LATE.lock().unwrap().take() else { return };
+    let (from, big) = (Instant::now(), hwnd(BIG.load(SeqCst)));
+    if way == "allow" { println!("  app: AllowSetForegroundWindow: {:?}", unsafe { AllowSetForegroundWindow(std::process::id()) }) }
+    // As platform.rs: the hotkey's main key goes up, and C with the Ctrl that is held.
+    if sends != "nothing" { key(VK_F9, false) }
+    if sends == "copy" {
+        let ctrl = down(VK_CONTROL);
+        if !ctrl { key(VK_CONTROL, true) }
+        key(VIRTUAL_KEY(b'C' as u16), true);
+        key(VIRTUAL_KEY(b'C' as u16), false);
+        if !ctrl { key(VK_CONTROL, false) }
+    }
+    pump(ms.saturating_sub(from.elapsed().as_millis() as u64));
+    let (at, held, before) = (from.elapsed().as_millis(), [("Ctrl", VK_CONTROL), ("F9", VK_F9)].into_iter().filter(|k| down(k.1)).map(|k| k.0).collect::<Vec<_>>(), front());
+    let mut tries = vec![];
+    // As the app has it by then: clicks don't go through.
+    through(false);
+    match way.as_str() {
+        "window" => { unsafe { let _ = PostMessageW(Some(big), WM_ASK, WPARAM(0), LPARAM(0)); } }
+        "again" => for next in [30, 30, 40, 50, 0] {
+            tries.push(try_front(big, true));
+            if front() == big { break }
+            pump(next);
+        },
+        _ => tries.push(try_front(big, way == "joined")),
+    }
+    pump(120);
+    let got = front() == big;
+    through(true);
+    let said = tries.iter().map(|(ok, e, on)| format!("returned {ok}, error {e}, {}", if *on { "joined" } else { "not joined" })).collect::<Vec<_>>().join("; ");
+    println!("RESULT late: {sends}, {ms} ms, {way}: {} | asked after {at} ms with {held:?} down and {} in front | {said}", if got { "GOT the front" } else { "REFUSED" }, if owner(before) == owner(hwnd(GAME.load(SeqCst))) { "the game" } else { "NOT the game" });
+    // It is this program's to give back.
+    if got { unsafe { let _ = SetForegroundWindow(hwnd(GAME.load(SeqCst))); } }
+    println!("late {n} {}", if got { "got" } else { "refused" });
+}
+
 static BIG: AtomicIsize = AtomicIsize::new(0);
 static SMALL: AtomicIsize = AtomicIsize::new(0);
 /// What the big window answers to WM_MOUSEACTIVATE.
@@ -148,6 +226,7 @@ unsafe extern "system" fn big(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT 
     if let Some(n) = message(m) { println!("  big: {n} ({:#x}); {}", w.0, now()) }
     match m {
         WM_HANG => { println!("  big: hangs"); std::thread::sleep(Duration::from_millis(HANG.load(SeqCst) as u64)); println!("  big: goes on"); LRESULT(0) }
+        WM_ASK => { let (ok, e, _) = try_front(h, false); println!("  big: its own thread asked: returned {ok}, error {e}"); LRESULT(0) }
         // As the toolkit does.
         WM_LBUTTONDOWN => { unsafe { SetCapture(h); if SMALL.load(SeqCst) != 0 { let _ = ReleaseCapture(); } } LRESULT(0) }
         WM_LBUTTONUP => { unsafe { let _ = ReleaseCapture(); } LRESULT(0) }
@@ -208,6 +287,7 @@ fn app() {
             // What the app does for a box to type in.
             "keys" => to_front(hwnd(BIG.load(SeqCst))),
             "game" => { GAME.store(rest[0].parse().unwrap(), SeqCst); std::thread::spawn(platform); }
+            "late" => *LATE.lock().unwrap() = Some((rest[0].into(), rest[1].parse().unwrap(), rest[2].into(), rest[3].parse().unwrap())),
             "arm" => *ARMED.lock().unwrap() = Some((rest[0].into(), rest[1].into())),
             "ask" => unsafe { let _ = PostMessageW(Some(hwnd(PLATFORM.load(SeqCst))), WM_BACK, WPARAM(0), LPARAM(0)); },
             "gone" => for w in [&BIG, &SMALL] { let h = w.swap(0, SeqCst); if h != 0 { unsafe { let _ = ShowWindowAsync(hwnd(h), SW_HIDE); } } },
@@ -404,7 +484,57 @@ impl Hand {
     }
 }
 struct Hand { app: Child, game: HWND }
+/// What the app said of each late ask, in order.
+static LATER: Mutex<Vec<(u32, bool)>> = Mutex::new(vec![]);
 impl Hand {
+    /// One case: the game in front by a click on it, the hotkey held for `held` ms. None: the app never heard it.
+    fn late_one(&mut self, sends: &str, ms: u64, way: &str, held: u64) -> Option<bool> {
+        self.go(OFF);
+        press();
+        if front() != self.game { println!("RESULT skipped, in front is {}", named(front())); return None }
+        static CASE: AtomicU32 = AtomicU32::new(0);
+        let n = CASE.fetch_add(1, SeqCst);
+        let told = || LATER.lock().unwrap().iter().find(|l| l.0 == n).map(|l| l.1);
+        self.tell(&format!("late {sends} {ms} {way} {n}"));
+        key(VK_CONTROL, true);
+        wait(15);
+        key(VK_F9, true);
+        wait(held);
+        key(VK_F9, false);
+        key(VK_CONTROL, false);
+        let from = Instant::now();
+        while told().is_none() && from.elapsed() < Duration::from_millis(2500) { wait(5) }
+        wait(60);
+        let got = told();
+        if got.is_none() { println!("RESULT late: the hotkey wasn't heard, or the ask never ended: {way}, {ms} ms") }
+        got
+    }
+    fn late(&mut self) {
+        const AFTER: [u64; 5] = [5, 50, 100, 270, 600];
+        let mut ms = 0u32;
+        let _ = unsafe { SystemParametersInfoW(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, Some(&mut ms as *mut _ as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
+        println!("the foreground lock timeout: {ms} ms");
+        self.tell(&format!("game {}", self.game.0 as isize));
+        self.tell("big");
+        let mut all = vec![];
+        for sends in ["up", "copy"] {
+            for (way, what) in WAYS {
+                println!("\n{way}: {what}");
+                let got: Vec<Option<bool>> = AFTER.iter().map(|ms| self.late_one(sends, *ms, way, 40)).collect();
+                all.push((sends, way, got));
+            }
+        }
+        println!("\nThe same with the hotkey still held as it asks");
+        for sends in ["up", "copy"] { for way in ["joined", "alone"] { self.late_one(sends, 270, way, 500); } }
+        println!("\nLet go, and nothing at all sent by the app");
+        for way in ["joined", "alone"] { self.late_one("nothing", 270, way, 40); }
+        println!("\nThe front {} ms after the hotkey", AFTER.map(|a| a.to_string()).join(", "));
+        for (sends, way, got) in all {
+            println!("RESULT table: {sends}, {way}: {}", got.iter().map(|g| match g { Some(true) => "got", Some(false) => "refused", None => "?" }).collect::<Vec<_>>().join(", "));
+        }
+        self.tell("gone");
+        for vk in [VK_F9, VK_CONTROL] { if down(vk) { key(vk, false) } }
+    }
     /// A copy of the game's, while the program that copied last hangs for 4 s: each call by itself.
     fn clipboard(&mut self) {
         let before = text(self.game);
@@ -478,9 +608,12 @@ fn main() {
     let mut app = Command::new(std::env::current_exe().unwrap()).arg("app").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
     println!("game: process {}, app: process {}, screen {sw}x{sh}, {} dpi", std::process::id(), app.id(), unsafe { GetDpiForWindow(game) });
     let out = BufReader::new(app.stdout.take().unwrap());
-    std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { println!("  {l}") });
+    std::thread::spawn(move || for l in out.lines().map_while(Result::ok) {
+        if let Some(got) = l.strip_prefix("late ") { if let Some((n, got)) = got.split_once(' ') { LATER.lock().unwrap().push((n.parse().unwrap_or(u32::MAX), got == "got")) } } else if l.starts_with("RESULT late") { println!("{l}") } else { println!("  {l}") }
+    });
     let mut h = Hand { app, game };
     if std::env::args().nth(1).as_deref() == Some("clipboard") { h.clipboard(); let _ = h.app.kill(); return }
+    if std::env::args().nth(1).as_deref() == Some("late") { h.late(); let _ = h.app.kill(); return }
     if std::env::args().nth(1).as_deref() == Some("nobody") { h.nobody(); let _ = h.app.kill(); return }
 
     for (name, big) in [("A. as the app is now: MA_NOACTIVATE", "big"), ("B. the same with WS_EX_NOACTIVATE", "big noactivate"), ("Control: MA_ACTIVATE, has to lose it", "big activate")] {
