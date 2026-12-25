@@ -1,0 +1,230 @@
+game: process 21588, app: process 25080, screen 2560x1440, 144 dpi
+  did gone
+
+A. as the app is now: MA_NOACTIVATE
+  before: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  did big
+  did through off
+    big: WM_MOUSEACTIVATE, answered 3; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: press (0x1); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  game: WM_ACTIVATE (0x0)
+  game: WM_ACTIVATEAPP (0x0)
+  game: WM_KILLFOCUS (0x0)
+  7 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: ProbeBig 0x67306b6 of process 25080
+  48 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: ProbeBig 0x67306b6 of process 25080
+    big: let go (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: ProbeBig 0x67306b6 of process 25080
+    big: WM_CAPTURECHANGED (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  59 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  209 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT A. as the app is now: MA_NOACTIVATE: the game LOST the front (NOBODY), and didn't get the click
+  did gone
+
+B. the same with WS_EX_NOACTIVATE
+  before: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  did big noactivate
+  did through off
+    big: WM_MOUSEACTIVATE, answered 3; front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    big: press (0x1); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  3 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  44 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    big: let go (0x0); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    big: WM_CAPTURECHANGED (0x0); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  54 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  204 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+RESULT B. the same with WS_EX_NOACTIVATE: the game KEPT the front (ProbeGame 0x14c002e of process 21588), and didn't get the click
+  did gone
+
+Control: MA_ACTIVATE, has to lose it
+  before: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  did big activate
+  did through off
+    big: WM_MOUSEACTIVATE, answered 1; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  game: WM_ACTIVATE (0x0)
+    big: WM_ACTIVATEAPP (0x1); front: ProbeBig 0x771085c of process 25080; that thread's active: ProbeBig 0x771085c of process 25080, focus: NOBODY, capture: NOBODY
+  game: WM_ACTIVATEAPP (0x0)
+  game: WM_KILLFOCUS (0x0)
+    big: WM_ACTIVATE (0x2); front: ProbeBig 0x771085c of process 25080; that thread's active: ProbeBig 0x771085c of process 25080, focus: NOBODY, capture: NOBODY
+  4 ms after the press: front: ProbeBig 0x771085c of process 25080; that thread's active: ProbeBig 0x771085c of process 25080, focus: ProbeBig 0x771085c of process 25080, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeBig 0x771085c of process 25080; that thread's active: ProbeBig 0x771085c of process 25080, focus: ProbeBig 0x771085c of process 25080, capture: NOBODY
+    big: press (0x1); front: ProbeBig 0x771085c of process 25080; that thread's active: ProbeBig 0x771085c of process 25080, focus: ProbeBig 0x771085c of process 25080, capture: NOBODY
+  44 ms after the press: front: ProbeBig 0x771085c of process 25080; that thread's active: ProbeBig 0x771085c of process 25080, focus: ProbeBig 0x771085c of process 25080, capture: ProbeBig 0x771085c of process 25080
+    big: let go (0x0); front: ProbeBig 0x771085c of process 25080; that thread's active: ProbeBig 0x771085c of process 25080, focus: ProbeBig 0x771085c of process 25080, capture: ProbeBig 0x771085c of process 25080
+    big: WM_CAPTURECHANGED (0x0); front: ProbeBig 0x771085c of process 25080; that thread's active: ProbeBig 0x771085c of process 25080, focus: ProbeBig 0x771085c of process 25080, capture: NOBODY
+  55 ms after the press, let go: front: ProbeBig 0x771085c of process 25080; that thread's active: ProbeBig 0x771085c of process 25080, focus: ProbeBig 0x771085c of process 25080, capture: NOBODY
+  206 ms after the press, let go: front: ProbeBig 0x771085c of process 25080; that thread's active: ProbeBig 0x771085c of process 25080, focus: ProbeBig 0x771085c of process 25080, capture: NOBODY
+RESULT Control: MA_ACTIVATE, has to lose it: the game LOST the front (ProbeBig 0x771085c of process 25080), and didn't get the click
+  did gone
+    big: WM_ACTIVATE (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: NOBODY, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: NOBODY, capture: NOBODY
+
+C. the small window hands it on, the big one lets every click through
+  before: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  did big
+  did small
+    small: WM_MOUSEACTIVATE, answered 3
+    small: press; front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    small: handed on as 200,250
+    big: press (0x1); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    big: WM_CAPTURECHANGED (0x0); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  6 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  46 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    small: let go; front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    small: handed on as 200,250
+    big: let go (0x0); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  57 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  207 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+RESULT C. on the place: the game KEPT the front (ProbeGame 0x14c002e of process 21588), and didn't get the click
+    big: WM_ACTIVATEAPP (0x1); front: ProbeBig 0x53e0300 of process 25080; that thread's active: ProbeBig 0x53e0300 of process 25080, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeBig 0x53e0300 of process 25080; that thread's active: ProbeBig 0x53e0300 of process 25080, focus: NOBODY, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeBig 0x53e0300 of process 25080; that thread's active: ProbeBig 0x53e0300 of process 25080, focus: ProbeBig 0x53e0300 of process 25080, capture: NOBODY
+  did keys
+RESULT C. then asked to the front for a box: ProbeBig 0x53e0300 of process 25080
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  game: press (0x1)
+  5 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  45 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  game: let go (0x0)
+  56 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  206 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+RESULT C. off the place: the game KEPT the front (ProbeGame 0x14c002e of process 21588), and GOT the click
+  did gone
+
+D. the same with the big window's thread hung for 3 s
+  before: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  did big
+  did small
+  did hang 3000
+    big: hangs
+    small: WM_MOUSEACTIVATE, answered 3
+    small: press; front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    small: handed on as 200,250
+  3 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  43 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    small: let go; front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    small: handed on as 200,250
+  54 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  204 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+RESULT D. hung, on the place: the game KEPT the front (ProbeGame 0x14c002e of process 21588), and didn't get the click
+  game: press (0x1)
+  2 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  42 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  game: let go (0x0)
+  53 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  203 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+RESULT D. hung, off the place: the game KEPT the front (ProbeGame 0x14c002e of process 21588), and GOT the click
+    big: goes on
+    big: press (0x1); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    big: WM_CAPTURECHANGED (0x0); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+    big: let go (0x0); front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  did gone
+
+E. as the app is now, hung with the mouse on the place, then alpha 0
+  before: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  did big
+  did through off
+  did hang 3000
+    big: hangs
+  did through on
+  game: WM_ACTIVATE (0x0)
+  game: WM_ACTIVATEAPP (0x0)
+  game: WM_KILLFOCUS (0x0)
+  6 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  46 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  57 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  208 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT E. hung, off the place, still taking clicks: the game LOST the front (NOBODY), and didn't get the click
+    app: alpha 0: Ok(())
+  did alpha 0
+  6 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  46 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  57 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  207 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT E. hung, off the place, alpha 0: the game LOST the front (NOBODY), and didn't get the click
+    big: goes on
+  did gone
+
+F. hung, cloaked by another thread
+  before: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  did big
+  did through off
+  did hang 4000
+    big: hangs
+  game: WM_ACTIVATE (0x0)
+  game: WM_ACTIVATEAPP (0x0)
+  game: WM_KILLFOCUS (0x0)
+  7 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  48 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  59 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  210 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT F. hung, cloaked by another thread: before it: the game LOST the front (NOBODY), and didn't get the click
+  RESULT cloak on: Ok(()) after 0.2 ms
+  did cloak on
+  game: WM_ACTIVATEAPP (0x1)
+  game: WM_ACTIVATE (0x2)
+  game: WM_SETFOCUS (0x0)
+  game: press (0x1)
+  5 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  46 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  game: let go (0x0)
+  57 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  207 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+RESULT F. hung, cloaked by another thread: after it: the game KEPT the front (ProbeGame 0x14c002e of process 21588), and GOT the click
+  game: press (0x1)
+  5 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  46 ms after the press: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  game: let go (0x0)
+  57 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  207 ms after the press, let go: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+RESULT F. hung, cloaked by another thread: a second later: the game KEPT the front (ProbeGame 0x14c002e of process 21588), and GOT the click
+    big: goes on
+  RESULT cloak off: Ok(()) after 0.3 ms
+  did cloak off
+    big: WM_MOUSEACTIVATE, answered 3; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: press (0x1); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  game: WM_ACTIVATE (0x0)
+  game: WM_ACTIVATEAPP (0x0)
+  game: WM_KILLFOCUS (0x0)
+  7 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: ProbeBig 0x5310836 of process 25080
+  47 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: ProbeBig 0x5310836 of process 25080
+    big: let go (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: ProbeBig 0x5310836 of process 25080
+    big: WM_CAPTURECHANGED (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  58 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  208 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT F. it answers and is back: it has to take the click: the game LOST the front (NOBODY), and didn't get the click
+  did gone
+
+G. hung, asked to hide without waiting
+  before: front: ProbeGame 0x14c002e of process 21588; that thread's active: ProbeGame 0x14c002e of process 21588, focus: ProbeGame 0x14c002e of process 21588, capture: NOBODY
+  did big
+  did through off
+  did hang 4000
+    big: hangs
+  game: WM_ACTIVATE (0x0)
+  game: WM_ACTIVATEAPP (0x0)
+  game: WM_KILLFOCUS (0x0)
+  7 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  47 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  58 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  209 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT G. hung, asked to hide without waiting: before it: the game LOST the front (NOBODY), and didn't get the click
+    app: asked to hide, 0.0 ms
+  did hide
+  5 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  45 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  56 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  207 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT G. hung, asked to hide without waiting: after it: the game LOST the front (NOBODY), and didn't get the click
+  3 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  43 ms after the press: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  54 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  205 ms after the press, let go: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT G. hung, asked to hide without waiting: a second later: the game LOST the front (NOBODY), and didn't get the click
+    big: goes on
+    big: WM_MOUSEACTIVATE, answered 3; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: press (0x1); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: let go (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: ProbeBig 0x861094e of process 25080
+    big: WM_CAPTURECHANGED (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  did gone
