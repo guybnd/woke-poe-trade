@@ -9,6 +9,7 @@ woke-base = { path = "../base" }
 woke-core = { path = "../core" }
 woke-price = { path = "../price" }
 woke-net = { path = "../net" }
+woke-boss-runs = { path = "../boss-runs" }
 woke-choices = { path = "../choices" }
 futures = "0.3"
 serde = { workspace = true }

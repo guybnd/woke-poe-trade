@@ -7331,6 +7331,7 @@ dependencies = [
  "windows 0.62.2",
  "woke-background",
  "woke-base",
+ "woke-boss-runs",
  "woke-capture",
  "woke-choices",
  "woke-core",
@@ -7382,6 +7383,20 @@ dependencies = [
 [[package]]
 name = "woke-base"
 version = "0.0.0"
+
+[[package]]
+name = "woke-boss-runs"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-feature",
+ "woke-net",
+ "woke-play",
+ "woke-settings",
+]
 
 [[package]]
 name = "woke-capture"
@@ -7637,11 +7652,23 @@ dependencies = [
  "serde_json",
  "woke-background",
  "woke-base",
+ "woke-boss-runs",
  "woke-choices",
  "woke-core",
  "woke-net",
  "woke-price",
  "woke-ui",
+]
+
+[[package]]
+name = "woke-play"
+version = "0.0.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-feature",
 ]
 
 [[package]]
@@ -7687,6 +7714,24 @@ dependencies = [
  "image",
  "serde_json",
  "woke-base",
+]
+
+[[package]]
+name = "woke-sessions"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-clock",
+ "woke-core",
+ "woke-feature",
+ "woke-net",
+ "woke-play",
+ "woke-price",
+ "woke-settings",
 ]
 
 [[package]]

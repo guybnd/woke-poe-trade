@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use woke_base::file::cache;
-use woke_net::nightmare::{self, Vaults};
+use woke_boss_runs::nightmare::{self, Vaults};
 use woke_price::RowId;
 use woke_price::maps::check::{self, MapCheck};
 use woke_price::maps::poe2::{self, Remnants, WaystoneMods};
