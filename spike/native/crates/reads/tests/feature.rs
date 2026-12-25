@@ -22,7 +22,7 @@ fn golden() -> Value {
 }
 
 #[derive(Default)]
-struct Fake { settings: Mutex<Arc<Value>>, all: OnceLock<Weak<Features>>, answers: Mutex<BTreeMap<String, Asked>>, /** Ops, marks and windows, as they were asked for. */ asked: Mutex<Vec<String>> }
+struct Fake { settings: Mutex<Arc<Value>>, all: OnceLock<Weak<Features>>, answers: Mutex<BTreeMap<String, Asked>>, /** Ops, marks and windows, as they were asked for. */ asked: Mutex<Vec<String>>, /** What the game's log had before the start. */ log: Mutex<Vec<String>> }
 impl Fake {
     fn say(&self, line: String) { self.asked.lock().unwrap().push(line) }
     fn answer(&self, op: &str, with: Result<Value, &str>) { self.answers.lock().unwrap().insert(op.into(), with.map(|v| v.to_string()).map_err(Into::into)); }
@@ -42,7 +42,7 @@ impl App for Fake {
         self.say(if op == "runeshape-scan-area" { format!("{op} {}", args["area"]) } else { op.into() });
         self.answers.lock().unwrap().get(op).cloned().unwrap_or(Ok("null".into()))
     }
-    fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
+    fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { self.log.lock().unwrap().iter().map(|l| (l.clone(), Some(woke_base::time::now_ms()))).collect() }
     fn chat(&self, _: &str) -> u32 { 0 }
     fn search_stash(&self, _: &str) {}
     fn sound(&self, _: Sound) {}
@@ -58,17 +58,20 @@ impl App for Fake {
 
 struct Desk<F: Feature> { app: Arc<Fake>, all: Arc<Features>, h: Handle<F>, line: u64 }
 impl<F: Feature + Default> Desk<F> {
-    fn new(kind: &str, game: Game, more: Value, answers: &[(&str, Value)]) -> Desk<F> {
+    fn new(kind: &str, game: Game, more: Value, answers: &[(&str, Value)]) -> Desk<F> { Desk::after(&[], kind, game, more, answers) }
+    /// `log`: written before the app started.
+    fn after(log: &[&str], kind: &str, game: Game, more: Value, answers: &[(&str, Value)]) -> Desk<F> {
         let mut tool = json!({ "wmId": 7, "wmType": kind, "wmWants": "hide" });
         for (k, v) in more.as_object().unwrap() { tool[k] = v.clone() }
         let app = Arc::new(Fake { settings: Mutex::new(Arc::new(json!({ "widgets": [tool] }))), ..Fake::default() });
+        *app.log.lock().unwrap() = log.iter().map(|l| l.to_string()).collect();
         app.answer("ocr-check", Ok(json!({ "ok": true })));
         for (op, v) in answers { app.answer(op, Ok(v.clone())) }
         let all = Arc::new(Features::new(app.clone(), Played::new(game, "Mirage")));
         app.all.set(Arc::downgrade(&all)).unwrap();
         let h = all.add(F::default);
         all.settings(&|_| true);
-        all.log_opened(Opened { path: "a".into(), poe2: game == Game::Poe2, id: 1, at: 0 });
+        all.log_opened(Opened { path: "a".into(), poe2: game == Game::Poe2, id: 1, at: if log.is_empty() { 0 } else { 100 } });
         Desk { app, all, h, line: 0 }
     }
     fn until(&self, what: &str, f: impl Fn(&F::State) -> bool) -> Arc<F::State> {
@@ -320,4 +323,236 @@ fn soul_cores_ask_only_for_a_window() {
     d.h.act(soul_cores::Do::Core(2));
     d.until("finesse", |s| s.core == 2 && matches!(&s.found, Found::Ranked { list, .. } if json!(list[0].skill) == g["soul"]["ranked"][2][0][0]));
     d.asks(&[woke_net::prices::overview::OP]);
+}
+
+const STEPPE: &str = "MapSteppe";
+const RAVINE: &str = "MapRavine";
+fn took(d: &Desk<Solver>, rune: &str) { let had = d.until("there", |_| true).carried.len(); d.h.act(solver::Do::Carry(rune.into())); d.until("taken", |s| s.carried.len() == had + 1); }
+fn made(area: &str, seed: u32) -> String { format!("2026/11/04 21:30:00 1 cff94598 [DEBUG Client 21088] Generating level 79 area \"{area}\" with seed {seed}") }
+
+/// The runes show in the map they were taken in, wait at home, and go in the next map.
+#[test]
+fn carried_runes_belong_to_their_map() {
+    let mut d = Desk::<Solver>::new(solver::KIND, Game::Poe2, json!({ "carried": [] }), &[]);
+    d.enter(STEPPE, 79, 11);
+    took(&d, "tidal");
+    d.until("shown", |s| s.bar);
+    d.enter("HideoutFelled", 65, 1);
+    d.until("not at home", |s| !s.bar && s.carried.len() == 1);
+    d.enter(STEPPE, 79, 11);
+    d.until("back", |s| s.bar);
+    // What a map leads to isn't another one.
+    for aside in ["Abyss_Depths1", "ExpeditionSubArea_Cavern", "Abyss_Boss1", "G1_town"] {
+        d.enter(aside, 79, 5);
+        d.until(aside, |s| !s.bar);
+        d.enter(STEPPE, 79, 11);
+        d.until("back", |s| s.bar);
+    }
+    took(&d, "moon");
+    d.asks(&[]);
+    // Nothing carried: nothing to show, and the next map has nothing to clear.
+    d.h.act(solver::Do::Off("moon".into()));
+    d.h.act(solver::Do::Off("moon".into()));
+    d.until("one", |s| s.carried.len() == 1 && s.bar);
+    // The same map run once more is another visit.
+    d.enter("HideoutFelled", 65, 1);
+    d.enter(STEPPE, 79, 12);
+    d.asks(&["marks woke-runeshape-reset:7"]);
+    d.until("not there", |s| !s.bar);
+    // As the marks do it, with their Undo: they're for this map then.
+    let set = |v: Value| d.app.change(&mut |s: &mut Value| s["widgets"][0]["carried"] = v.clone());
+    set(json!([]));
+    d.until("cleared", |s| s.carried.is_empty() && !s.bar);
+    set(json!(["tidal"]));
+    d.until("undone", |s| s.bar);
+    d.enter("ExpeditionLogBook_Atoll", 79, 3);
+    d.asks(&["marks woke-runeshape-reset:7"]);
+}
+#[test]
+fn carried_runes_outlive_a_restart() {
+    let start = |log: &[String], from: Value| Desk::<Solver>::after(&log.iter().map(String::as_str).collect::<Vec<_>>(), solver::KIND, Game::Poe2, json!({ "carried": ["tidal"], "carriedIn": from }), &[]);
+    let here = json!({ "area": STEPPE, "seed": "11" });
+    // In the middle of the map, with the ones before it in the log too.
+    let d = start(&[made(RAVINE, 4), made("HideoutFelled", 1), made(STEPPE, 11)], here.clone());
+    d.until("still there", |s| s.bar);
+    d.asks(&[]);
+    // At home when it started: they wait.
+    let mut d = start(&[made(STEPPE, 11), made("HideoutFelled", 1)], here.clone());
+    d.until("read", |s| !s.bar && s.carried.len() == 1);
+    d.enter(STEPPE, 79, 11);
+    d.until("back", |s| s.bar);
+    d.asks(&[]);
+    // Another map while the app was shut.
+    let d = start(&[made(STEPPE, 11), made(RAVINE, 4)], here.clone());
+    d.asks(&["marks woke-runeshape-reset:7"]);
+    // From a version that didn't know the map: this one's, till the next.
+    let mut d = start(&[made(STEPPE, 11)], Value::Null);
+    d.until("taken for this one's", |s| s.bar);
+    d.enter(RAVINE, 79, 4);
+    d.asks(&["marks woke-runeshape-reset:7"]);
+    // The game was started again: nobody is anywhere yet.
+    let d = start(&[made(STEPPE, 11), "2026/11/04 22:00:00 ***** LOG FILE OPENING *****".into()], here);
+    std::thread::sleep(Duration::from_millis(100));
+    d.until("nowhere", |s| !s.bar);
+}
+/// In the campaign there is no map to clear them: a rune taken in the next area ends the last one's.
+#[test]
+fn carried_runes_of_the_campaign() {
+    let mut d = Desk::<Solver>::new(solver::KIND, Game::Poe2, json!({ "carried": [] }), &[]);
+    d.enter("G1_5", 9, 1);
+    took(&d, "tidal");
+    d.until("shown", |s| s.bar);
+    d.enter("G1_6", 10, 2);
+    d.until("not there", |s| !s.bar && s.carried.len() == 1);
+    d.enter("G1_5", 9, 1);
+    d.until("back", |s| s.bar);
+    d.enter("G1_6", 10, 2);
+    d.h.act(solver::Do::Carry("moon".into()));
+    d.until("only the new one", |s| s.bar && s.carried.len() == 1 && s.carried[0].id == "moon");
+    d.asks(&[]);
+}
+#[test]
+fn no_carried_runes_in_poe1() {
+    let mut d = Desk::<Solver>::new(solver::KIND, Game::Poe1, json!({ "carried": ["tidal"] }), &[]);
+    d.until("there", |s| s.carried.len() == 1);
+    d.enter("MapWorldsStrand", 83, 1);
+    d.enter("MapWorldsBeach", 83, 2);
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(!d.h.state().unwrap().bar && d.app.tool()["carriedIn"].is_null());
+    d.asks(&[]);
+}
+
+mod bar {
+    use super::*;
+    use gpui::{AppContext as _, Bounds, Context, DevicePixels, Entity, IntoElement, Modifiers, MouseButton, ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point, px};
+    use std::cell::{Cell, RefCell};
+    use std::prelude::v1::test;
+    use std::rc::Rc;
+    use woke_reads::ui::{Bar, BarEvent};
+    use woke_settings::Settings;
+
+    struct Screen { bar: Entity<Bar> }
+    impl Render for Screen { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().child(woke_ui::look::window(1.5, self.bar.clone())) } }
+    struct Game2<'a> { d: Desk<Solver>, bar: Entity<Bar>, said: Rc<RefCell<Vec<BarEvent>>>, away: Rc<Cell<bool>>, cx: &'a mut VisualTestContext }
+    impl Game2<'_> {
+        fn new<'a>(cx: &'a mut TestAppContext, runes: Value) -> Game2<'a> {
+            let mut d = Desk::<Solver>::new(solver::KIND, Game::Poe2, json!({ "carried": runes, "carriedIn": { "area": STEPPE, "seed": "11" }, "carryHotkey": "Alt + X" }), &[]);
+            d.enter(STEPPE, 79, 11);
+            d.until("shown", |s| s.bar);
+            let (h, away) = (d.h.clone(), Rc::new(Cell::new(false)));
+            let gone = away.clone();
+            let settings = Rc::new(RefCell::new(Settings::new(Game::Poe2, json!({ "widgets": [] }))));
+            cx.executor().allow_parking();
+            let (screen, cx) = cx.add_window_view(|_, cx| Screen { bar: cx.new(|cx| Bar::new(h, settings, Rc::new(move |_| gone.get()), cx)) });
+            let bar = screen.read_with(cx, |s, _| s.bar.clone());
+            let said = Rc::new(RefCell::new(vec![]));
+            let all = said.clone();
+            cx.update(|_, cx| cx.subscribe(&bar, move |_, e: &BarEvent, _| all.borrow_mut().push(e.clone())).detach());
+            Game2 { d, bar, said, away, cx }
+        }
+        fn state(&mut self, free: bool, open: bool) { self.bar.update(self.cx, |b, cx| b.state(free, open, cx)); self.settle() }
+        fn settle(&mut self) { for _ in 0..4 { self.cx.update(|w, _| w.refresh()); self.cx.run_until_parked() } }
+        fn runes(&self) -> Vec<(u32, Bounds<DevicePixels>)> { self.said.borrow().iter().rev().find_map(|e| if let BarEvent::At(_, r) = e { Some(r.iter().map(|r| (r.id, r.at)).collect()) } else { None }).unwrap_or_default() }
+        fn mouse(&mut self, ids: &[u32]) { self.bar.update(self.cx, |b, cx| b.mouse_over(ids, cx)); self.settle() }
+        fn tip(&mut self) -> bool { self.cx.debug_bounds("rune-tip").is_some() }
+        fn until(&mut self, what: &str, f: impl Fn(&solver::State) -> bool) { self.d.until(what, f); std::thread::sleep(Duration::from_millis(20)); self.settle() }
+        fn middle(&self, i: usize) -> gpui::Point<gpui::Pixels> { let r = self.runes()[i].1; let z = 2.; point(px((r.origin.x.0 as f32 + r.size.width.0 as f32 / 2.) / z), px((r.origin.y.0 as f32 + r.size.height.0 as f32 / 2.) / z)) }
+    }
+
+    #[gpui::test]
+    fn the_game_keeps_its_clicks_and_the_key_takes_a_rune_off(cx: &mut TestAppContext) {
+        let mut g = Game2::new(cx, json!(["tidal", "moon", "power"]));
+        assert!(g.said.borrow().is_empty(), "nothing before the game is there");
+        g.state(true, false);
+        assert_eq!(g.said.borrow()[0], BarEvent::Shows(true));
+        let at = g.runes();
+        assert_eq!(at.len(), 3);
+        assert!(at.windows(2).all(|w| w[0].1.right() < w[1].1.left()), "{at:?}");
+        assert!(!g.tip());
+        // Nothing under the mouse: the key is the marks'.
+        assert!(!g.bar.update(g.cx, |b, cx| b.take_off(cx)));
+        g.mouse(&[at[1].0]);
+        assert!(g.tip(), "at once");
+        // With the mouse there its places stay while Alt is held (touch.rs, KEPT).
+        let held = g.runes();
+        assert!(held.iter().all(|r| r.0 >= 0x7000_0000) && at.iter().all(|r| r.0 < 0x7000_0000));
+        g.mouse(&[held[1].0]);
+        assert!(g.tip() && g.runes() == held);
+        // The tooltip is told of too, for a scan that reads there.
+        assert!(matches!(g.said.borrow().last(), Some(BarEvent::At(all, _)) if all.len() == 2 && all[1].bottom() > all[0].top()));
+        // An icon's card over it has the mouse.
+        g.mouse(&[held[1].0, 201]);
+        assert!(!g.tip());
+        g.mouse(&[held[1].0]);
+        assert!(g.bar.update(g.cx, |b, cx| b.take_off(cx)));
+        g.until("off", |s| s.carried.iter().map(|c| c.id.as_str()).collect::<Vec<_>>() == ["tidal", "power"]);
+        assert_eq!(g.runes().len(), 2);
+        // While the screen is read it isn't drawn, and its places stay.
+        let was = g.said.borrow().len();
+        g.away.set(true);
+        g.settle();
+        assert!(!g.tip() && g.said.borrow().len() == was);
+        g.away.set(false);
+        g.settle();
+        g.mouse(&[]);
+        // Something else has the screen, or the game is gone.
+        g.state(false, false);
+        assert_eq!(g.said.borrow().iter().rev().take(2).collect::<Vec<_>>(), [&BarEvent::Shows(false), &BarEvent::At(vec![], vec![])]);
+        // The last rune gone: no bar.
+        g.state(true, false);
+        for id in ["tidal", "power"] { g.d.h.act(solver::Do::Off(id.into())) }
+        g.until("none", |s| s.carried.is_empty());
+        assert_eq!(g.said.borrow().last(), Some(&BarEvent::Shows(false)));
+    }
+    #[gpui::test]
+    fn an_open_overlay_moves_it_and_takes_clicks(cx: &mut TestAppContext) {
+        let mut g = Game2::new(cx, json!(["tidal", "moon", "power"]));
+        g.state(true, true);
+        g.cx.update(|w, _| assert_eq!(w.scale_factor(), 2.));
+        let from = g.middle(1);
+        // A press that moves is a drag: no rune goes.
+        g.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        g.settle();
+        g.cx.simulate_mouse_move(point(from.x - px(60.), from.y - px(200.)), Some(MouseButton::Left), Modifiers::none());
+        g.settle();
+        g.cx.simulate_mouse_up(point(from.x - px(60.), from.y - px(200.)), MouseButton::Left, Modifiers::none());
+        g.until("moved", |s| s.bar_at.is_some() && s.carried.len() == 3);
+        let to = g.middle(1);
+        assert!((f32::from(from.x - to.x) - 60.).abs() < 2. && (f32::from(from.y - to.y) - 200.).abs() < 2., "{from:?} {to:?}");
+        // It stays there over the game.
+        g.state(true, false);
+        assert_eq!(g.middle(1), to);
+        g.state(true, true);
+        g.cx.simulate_mouse_move(to, None, Modifiers::none());
+        g.settle();
+        assert!(g.tip());
+        g.cx.simulate_click(to, Modifiers::none());
+        g.until("off", |s| s.carried.iter().map(|c| c.id.as_str()).collect::<Vec<_>>() == ["tidal", "power"]);
+        // Shut with the mouse on a rune: what was said of it meanwhile counts, and isn't said again.
+        let id = g.runes()[0].0;
+        g.mouse(&[id]);
+        g.state(true, false);
+        assert!(g.tip());
+        g.mouse(&[]);
+        // Shut in the middle of a drag: it stays where it got to.
+        g.state(true, true);
+        let was = g.d.h.state().unwrap().bar_at;
+        let from = g.middle(0);
+        g.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        g.settle();
+        g.cx.simulate_mouse_move(point(from.x + px(90.), from.y), Some(MouseButton::Left), Modifiers::none());
+        g.settle();
+        g.state(true, false);
+        g.until("kept", |s| s.bar_at != was && s.carried.len() == 2);
+    }
+    #[gpui::test]
+    fn names_are_a_choice(cx: &mut TestAppContext) {
+        let mut g = Game2::new(cx, json!(["tidal", "glyph:ab"]));
+        g.state(true, false);
+        let was = g.runes();
+        g.d.h.act(solver::Do::Names(true));
+        g.until("named", |s| s.names);
+        let now = g.runes();
+        assert!(now[0].1.size.width.0 > was[0].1.size.width.0 * 3 / 2 && now[1].1.size == was[1].1.size, "{was:?} {now:?}");
+    }
 }

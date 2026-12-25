@@ -104,6 +104,8 @@ pub struct Over {
     /// The reader grabs the screen: nothing is drawn. `news`: something else to draw since.
     held: bool,
     news: bool,
+    /// What is drawn over the game beside the marks and goes with them for a grab (`beside`).
+    beside: Vec<Rect>,
     /// The last key's work.
     asking: Option<Task<()>>,
     /// The box that sets where Expedition Solver looks.
@@ -126,14 +128,21 @@ impl Over {
             while let Ok(h) = told.try_recv() { last = h }
             if this.update(cx, |o, cx| o.hold(last, cx)).is_err() { break }
         }).detach();
-        Over { from, front: true, open: false, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, asking: None, area: None, told: Rc::default(), said: String::new() }
+        Over { from, front: true, open: false, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, beside: vec![], asking: None, area: None, told: Rc::default(), said: String::new() }
     }
 
     fn hold(&mut self, hold: bool, cx: &mut Context<Self>) {
         self.news = false;
         if hold { self.essence.unpin() }
-        if std::mem::replace(&mut self.held, hold) != hold && self.shows { cx.notify() }
+        if std::mem::replace(&mut self.held, hold) != hold && (self.shows || !self.beside.is_empty()) { cx.notify() }
     }
+    /// Another part of the app draws over the game there, in real pixels from the window's corner, but not while the
+    /// marks are `away`: a scan would read it too.
+    pub fn beside(&mut self, places: Vec<Rect>, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.beside, places.clone()) == places { return }
+        if self.shows || !places.is_empty() { cx.notify() } else { self.gone(cx) }
+    }
+    pub fn away(&self) -> bool { self.held }
 
     /// The game, or the app over it, is in front. Behind something else the
     /// marks are off the screen, and back with the game.
@@ -283,11 +292,14 @@ impl Over {
         // The window may be put away without being drawn once more.
         if !shows {
             self.say();
-            cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(GONE).await;
-                let _ = this.update(cx, |o, _| if !o.shows { Told { marks: o.from.marks.clone(), last: o.told.clone() }.now(vec![]) });
-            }).detach();
+            self.gone(cx);
         }
+    }
+    fn gone(&self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(GONE).await;
+            let _ = this.update(cx, |o, _| if !o.shows { Told { marks: o.from.marks.clone(), last: o.told.clone() }.now(if o.held { vec![] } else { o.beside.clone() }) });
+        }).detach();
     }
 }
 
@@ -328,13 +340,14 @@ impl Render for Over {
         let places = look::Places::default();
         let tips = look::Tips { open: self.open, item: &*self.from.tip };
         let told = Told { marks: self.from.marks.clone(), last: self.told.clone() };
+        let beside = if self.held { vec![] } else { self.beside.clone() };
         let all = self.zone.map_or(window.viewport_size(), |z| z.size);
         div().absolute().map(|d| match self.zone { Some(z) => d.left(z.origin.x).top(z.origin.y).w(z.size.width).h(z.size.height), None => d.top_0().left_0().size_full() }).overflow_hidden()
             .when(self.shows && !self.held, |d| d.children(self.trees.draw(&places, all.width)).children(self.essence.draw(&self.from, &self.prices, &rates, &places, tips)).children(self.expedition.draw(&self.from, &live_rates, all, &places, tips)).children(self.popup.draw(&self.from, &places, tips, cx)))
             // Last: the marks' places are known by now.
             .child(canvas(move |all, window, _| {
                 let scale = window.scale_factor();
-                told.drawing(places.0.borrow().iter().map(|b| pixels(b, &all, scale)).collect(), window)
+                told.drawing(places.0.borrow().iter().map(|b| pixels(b, &all, scale)).chain(beside.iter().copied()).collect(), window)
             }, |_, _, _, _| {}).absolute().top_0().left_0().size_full())
     }
 }

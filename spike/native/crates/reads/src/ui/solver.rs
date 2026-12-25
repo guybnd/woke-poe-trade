@@ -9,7 +9,7 @@ use std::time::Duration;
 use woke_feature::Handle;
 use woke_over::rules::rune::{self, Colour};
 use woke_settings::upgrade::{CARRY_KEY, KEYS_JX, WATCH_KEY};
-use woke_ui::parts::bits::{icon_button, keys};
+use woke_ui::parts::bits::{icon_button, keys, toggle};
 use woke_ui::parts::choose::choose;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
@@ -50,12 +50,13 @@ impl SolverWindow {
 struct Tile { id: &'static str, word: &'static str, is: Light, title: &'static str, key: Option<String>, key_id: &'static str, key_title: &'static str, what: fn() -> Do }
 
 fn edge(c: Option<Colour>) -> Rgba { match c { Some(Colour::Gold) => rgb(0xe6c35c), Some(Colour::Purple) => rgb(0xb07cff), Some(Colour::Silver) => rgb(0xd8dce4), Some(Colour::Blue) => rgb(0x5aa0ff), None => FRAME } }
-/// A rune's square, in the window and in the card: framed in the rune's colour, and what it is at once on hover.
-pub(super) fn slot(r: &Slot, more: &str) -> Stateful<Div> {
-    div().placed(SharedString::from(format!("rune-{}", r.id))).flex().flex_none().h(woke_ui::look::tall(34.)).min_w(woke_ui::look::tall(34.)).items_center().justify_center().border_1().border_color(edge(r.colour)).rounded(px(2.)).bg(WELL).shadow(vec![shadow(0., 0., 6., 0., ca(0, 0.6), true)])
+/// A rune's square, framed in the rune's colour.
+pub(super) fn square(r: &Slot) -> Stateful<Div> {
+    div().placed(SharedString::from(format!("rune-{}", r.id))).relative().flex().flex_none().h(woke_ui::look::tall(34.)).min_w(woke_ui::look::tall(34.)).items_center().justify_center().border_1().border_color(edge(r.colour)).rounded(px(2.)).bg(WELL).shadow(vec![shadow(0., 0., 6., 0., ca(0, 0.6), true)])
         .child(match &r.icon { Some(p) => item_picture(p, 27.), None if r.colour.is_none() => div().px(px(6.)).body(XS).text_color(DIM).child(r.name.clone()).into_any_element(), None => div().label(LG).text_color(GOLD_HI).child(r.letter.clone()).into_any_element() })
-        .tooltip_show_delay(Duration::ZERO).tooltip(tip(format!("{}{more}", r.title)))
 }
+/// The same in the window and in the card: what it is at once on hover.
+pub(super) fn slot(r: &Slot, more: &str) -> Stateful<Div> { square(r).tooltip_show_delay(Duration::ZERO).tooltip(tip(format!("{}{more}", r.title))) }
 pub(super) fn head(text: &'static str) -> Div { div().flex().flex_none().items_center().gap(px(6.)).px(PAD).pt(px(6.)).pb(px(2.)).min_h(woke_ui::look::tall(28.)).body(SM).text_color(DIM).child(text) }
 pub(super) fn count(n: usize) -> impl IntoElement { div().flex_none().px(px(5.)).rounded_full().bg(PANEL_2).num(XS).text_color(FG).child(n.to_string()) }
 
@@ -109,6 +110,10 @@ impl Render for SolverWindow {
                     slot(r, "\nClick: not carried after all").cursor_pointer().reach().hover(|s| s.bg(PANEL_2)).on_click(cx.listener(move |this, _, _, _| this.of.act(Do::Carry(id.clone()))))
                 }))
                 .child(div().placed("add").flex().flex_none().h(woke_ui::look::tall(34.)).min_w(woke_ui::look::tall(34.)).items_center().justify_center().px(px(4.)).border_1().border_dashed().border_color(FRAME).rounded(px(2.)).child(add).tooltip(tip(how))))
+            .child(div().flex().flex_none().px(PAD).pb(px(8.)).child({
+                let of = self.of.clone();
+                toggle("bar-names", s.names, "Names on the bar in game", on(move |is: bool, _, _| of.act(Do::Names(is)))).tooltip(tip("In the map you took them in, your runes stand in a row above the toolbar. On: with their names, off: only their pictures"))
+            }))
             .when(!s.unnamed.is_empty(), |d| d.child(head("Name these once (the reward beside them can't be read)")).child(div().flex().flex_col().flex_none().pb(px(6.)).children(s.unnamed.iter().enumerate().map(|(i, u)| self.unnamed(i, u)))))
     }
 }
