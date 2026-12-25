@@ -1231,7 +1231,7 @@ impl Panel {
                 d.child(self.small("load-pricier", false).tooltip(tip(words::pricier(&from))).child("Pricier").children(l.said(Spot::Pricier)).on_click(cx.listener(|this, _, _, cx| this.pricier(cx))))
             } else { d.child(link(cx)) }.children(failed.filter(|_| !l.loading_more).map(|f| div().num(SM).text_color(WARN).child(f))))))
             .when(settled && !t.warnings.is_empty(), |d| d.child(div().pt(px(4.)).px(px(8.)).label(SM).line_height(px(17.)).text_color(DIM)
-                .children(t.warnings.iter().map(|w| div().flex().gap(px(4.)).child(div().flex_none().text_color(WARN).child("⚑")).child(div().flex_1().min_w_0().child(w.clone()))))))
+                .children(t.warnings.iter().map(|w| div().flex().gap(px(4.)).child(div().flex_none().text_color(WARN).child("⚑")).child(div().debug_selector(|| "warning".into()).flex_1().min_w_0().child(w.clone()))))))
             .children(self.foot(l).filter(|_| settled))
             .into_any_element())
     }

@@ -1799,18 +1799,37 @@ mod as_today {
     #[gpui::test]
     fn an_unread_unique_waits_for_the_pick_poe2(cx: &mut TestAppContext) { an_unread_unique_waits_for_the_pick(Game::Poe2, &item(Game::Poe2, "UnidentifiedUnique"), cx) }
 
-    /// With every mod a column of its own: a dot only on those away, and a long name to read.
-    fn who_sells_on_a_crowded_table(game: Game, name: &str, cx: &mut TestAppContext) {
-        let trade: Trade = Arc::new(|req| {
-            if req.path.contains("/search/") { return json(200, json!({ "id": "Q", "total": 3, "result": ["a0", "a1", "a2"] })) }
+    const THREE: [&str; 3] = ["a0", "a1", "a2"];
+    fn three() -> Trade {
+        Arc::new(|req| {
+            if req.path.contains("/search/") { return json(200, json!({ "id": "Q", "total": 3, "result": THREE })) }
             let Some(ids) = req.path.split("/fetch/").nth(1) else { return json(200, json!({})) };
             json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
                 let online = match id { "a0" => json!({ "league": "Standard" }), "a1" => json!({ "league": "Standard", "status": "afk" }), _ => json!(null) };
                 json!({ "id": id, "item": { "name": "", "typeLine": "Vaal Regalia", "baseType": "Vaal Regalia", "ilvl": 84, "identified": true },
                     "listing": { "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": 1, "currency": "divine" }, "account": { "name": format!("Longsellername{id}#1234"), "lastCharacterName": id, "online": online }, "whisper": "@x hi" } })
             }).collect::<Vec<_>>() }))
-        });
-        let mut o = open(game, &item(game, name), trade, |p, _| p, cx);
+        })
+    }
+    /// With no mod ticked the list says so, on as many lines as it takes.
+    fn the_warning_wraps(game: Game, name: &str, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), three(), |p, _| p, cx);
+        while o.panel.read_with(o.cx, |p, _| p.stats().iter().any(|s| !s.head().disabled)) { o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.toggle_all())) }
+        o.cx.simulate_resize(size(px(crate::WIDTH), px(2400.)));
+        o.step("search");
+        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() == 3));
+        draw(o.cx);
+        let (row, says) = (o.cx.debug_bounds("listing-0").unwrap(), o.cx.debug_bounds("warning").expect("said under the list"));
+        assert!(says.right() <= row.right() && says.size.height > px(30.), "{game:?}: {says:?} in {row:?}");
+    }
+    #[gpui::test]
+    fn the_warning_wraps_poe1(cx: &mut TestAppContext) { the_warning_wraps(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn the_warning_wraps_poe2(cx: &mut TestAppContext) { the_warning_wraps(Game::Poe2, "RareRingResLife", cx) }
+
+    /// With every mod a column of its own: a dot only on those away, and a long name to read.
+    fn who_sells_on_a_crowded_table(game: Game, name: &str, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), three(), |p, _| p, cx);
         o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.toggle_all()));
         o.cx.simulate_resize(size(px(crate::WIDTH), px(2400.)));
         o.step("search");
