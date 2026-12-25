@@ -7742,6 +7742,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-net-worth"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "woke-net",
+ "woke-sessions",
+]
+
+[[package]]
 name = "woke-options"
 version = "0.0.0"
 dependencies = [

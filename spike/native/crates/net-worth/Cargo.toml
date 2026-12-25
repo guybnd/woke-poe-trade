@@ -1,0 +1,14 @@
+[package]
+name = "woke-net-worth"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-net = { path = "../net" }
+woke-sessions = { path = "../sessions" }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[dev-dependencies]
+flate2 = "1"
