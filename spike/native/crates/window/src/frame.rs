@@ -102,6 +102,14 @@ impl Frame {
     /// Where it is drawn now, and where its open menu is.
     pub fn place(&self, cx: &App) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) { (self.drawn.get(), self.popups.read(cx).place()) }
     pub(crate) fn close_menu(&self, cx: &mut Context<Self>) { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
+    /// Seen while you play.
+    pub fn stays(&self) -> bool { self.body.pins() && self.kept.pinned }
+    /// What the settings keep of it.
+    pub(crate) fn write(&self, entry: &mut serde_json::Value) {
+        self.kept.write(entry);
+        if self.body.pins() { crate::place::write_pin(entry, self.kept.pinned) }
+    }
+    fn pin(&mut self, cx: &mut Context<Self>) { self.kept.pinned = !self.kept.pinned; cx.emit(FrameEvent::Kept); cx.notify() }
     pub fn is_small(&self) -> bool { self.kept.small.is_some() }
 
     // ---- told by others ----
@@ -127,6 +135,13 @@ impl Frame {
         // Back again, it doesn't come with an old menu open.
         if !up { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
         self.see(cx);
+    }
+    /// The overlay went, and it may still be seen: nothing on it can be clicked now.
+    pub(crate) fn left(&mut self, cx: &mut Context<Self>) {
+        self.close_menu(cx);
+        self.choosing = false;
+        if self.drag.take().is_some_and(|d| d.moving) { cx.emit(FrameEvent::Kept) }
+        cx.notify();
     }
     fn see(&mut self, cx: &mut Context<Self>) {
         let on = self.up && self.kept.small.is_none();
@@ -177,7 +192,7 @@ impl Frame {
     /// To its title bar alone, or back.
     pub(crate) fn small(&mut self, small: bool, cx: &mut Context<Self>) {
         let s = self.screen;
-        if self.kept.small.is_some() == small { return }
+        if self.kept.small.is_some() == small || small && !self.body.shrinks() { return }
         let at = start_of(self.drawn.get());
         // Not drawn yet: it stands where it is kept.
         let at = if at.width > 0. { at } else { let (w, h, most) = self.size(s, zoom_of(s)); standing(self.kept.anchor, (w, h.unwrap_or(most)), s) };
@@ -244,13 +259,12 @@ impl Frame {
     }
     fn menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), (if self.beside.is_some() { self.kept.beside } else { self.kept.size }) != (None, None), self.choosing);
-        let (inner, gear) = (self.popups.clone(), self.body.has_settings());
+        let (inner, gear, shrinks) = (self.popups.clone(), self.body.has_settings(), small || self.body.shrinks());
         self.popups.update(cx, |p, cx| p.show("window-menu", at, cx, move |_, _| {
             let tell = |f: fn(&mut Frame, &mut Context<Frame>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, |it, cx| f(it, cx))) };
-            let mut all = vec![
-                if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into(),
-                item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into(),
-            ];
+            let mut all = vec![];
+            if shrinks { all.push(if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into()) }
+            all.push(item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into());
             if gear { all.push(item("Edit", tell(|_, cx| cx.emit(FrameEvent::Settings))).sign('\u{f013}').into()) }
             if !small { all.push(item(if choosing { "Done choosing anchor" } else { "Choose anchor corner" }, tell(|f, cx| { f.choosing = !f.choosing; cx.notify() })).sign('\u{f13d}').into()) }
             if sized && !small { all.push(item("Reset size", tell(|f, cx| f.own_size(cx))).sign('\u{f0e2}').into()) }
@@ -274,7 +288,14 @@ impl Frame {
             field.update(cx, Field::select_all_text);
             return cx.stop_propagation()
         }
-        if self.body.clone().key(e, w, cx) { cx.stop_propagation() }
+        // Enter and Space are the button's that has the keyboard: gpui clicks it when the key comes up.
+        let on_button = !focus.is_focused(w) && focus.contains_focused(w, cx);
+        if on_button && plain && !k.modifiers.shift && matches!(k.key.as_str(), "enter" | "space") { return cx.stop_propagation() }
+        if self.body.clone().key(e, w, cx) {
+            // From the header just clicked into the rows: Enter is the row's from here.
+            if on_button && matches!(k.key.as_str(), "up" | "down") { w.focus(&focus, cx) }
+            cx.stop_propagation()
+        }
     }
 
     // ---- drawing ----
@@ -287,11 +308,16 @@ impl Frame {
         let gear = !small && self.body.has_settings();
         let ends = div().flex().flex_none().items_center().gap(px(6.))
             .children(gear.then(|| div().placed("settings").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f013}', XS)).tooltip(tip("Edit")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Settings)))))
-            .child(div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx))))
+            .children((!small && self.body.pins()).then(|| {
+                let on = self.kept.pinned;
+                div().placed("pin").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(if on { ACCENT } else { GOLD }).hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f08d}', XS))
+                    .tooltip(tip(if on { "Pinned: stays open while you play. Click to unpin" } else { "Pin: stay open when you go back to the game" })).on_click(cx.listener(|f, _, _, cx| f.pin(cx)))
+            }))
+            .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))))
             .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Shut { undo: false }))));
         let (clear, measure) = measured("ends", 60., w, cx);
         let wide = text_width(&words, LABEL, f32::from(LG) * gpui::text_scale(), w);
-        if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. }) }
+        if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. } - if self.body.pins() { 26. } else { 0. }) }
         let own = (!small).then(|| self.head(head));
         let ends = div().absolute().top(px(7.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
         // The crest stands in the middle where it has the room, beside the buttons and the carved ends.
@@ -335,7 +361,7 @@ impl Frame {
             .children(std::mem::take(&mut head.lights).into_iter().enumerate().map(|(i, (ink, says))| div().placed(("light", i)).flex_none().size(px(8.)).rounded_full().bg(ink).tooltip(tip(says))))
             .children(age)
             .children(head.hotkey.take().filter(|k| !k.is_empty()).map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}")))))
-            .child(help("window-keys", "Keys and mouse in this window", std::mem::take(&mut head.keys).into_iter().chain([("Double-click", "The title: minimize")]).collect()))
+            .child(help("window-keys", "Keys and mouse in this window", std::mem::take(&mut head.keys).into_iter().chain(self.body.shrinks().then_some(("Double-click", "The title: minimize"))).collect()))
             .children(std::mem::take(&mut head.buttons))
     }
     fn edges(&self, cx: &mut Context<Self>) -> [Stateful<Div>; 8] {

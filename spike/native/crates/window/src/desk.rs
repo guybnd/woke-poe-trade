@@ -16,7 +16,7 @@ use woke_ui::parts::popup::Popups;
 const REST: Duration = Duration::from_secs(60);
 
 type Make = Rc<dyn Fn(At, &mut Window, &mut App) -> Rc<dyn Held>>;
-struct Kind { name: &'static str, spec: fn(bool) -> Spec, first: fn(bool) -> Value, make: Make }
+struct Kind { name: &'static str, alone: bool, pins: bool, spec: fn(bool) -> Spec, first: fn(bool) -> Value, make: Make }
 struct One { id: i64, kind: &'static str, frame: Entity<Frame>, open: bool, /** Lets it go. */ rest: Option<Task<()>>, _heard: Subscription }
 
 /// What the app does for them.
@@ -29,18 +29,27 @@ pub enum Told {
     ToGame,
 }
 
-pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** They can be seen: the overlay is up. */ seen: bool, count: usize, data: Shelf }
+pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** They can be seen: the overlay is up. */ seen: bool, /** You play, and nothing hides those that are pinned. */ playing: bool, count: usize, data: Shelf }
 impl EventEmitter<Told> for Windows {}
 
 impl Windows {
-    pub fn new(poe2: bool) -> Windows { Windows { kinds: vec![], all: vec![], poe2, seen: false, count: 0, data: Shelf::default() } }
+    pub fn new(poe2: bool) -> Windows { Windows { kinds: vec![], all: vec![], poe2, seen: false, playing: false, count: 0, data: Shelf::default() } }
     /// One line per tool, in crates/app/src/features.rs.
     pub fn add<B: Body>(&mut self, make: impl Fn(At, &mut Window, &mut Context<B>) -> B + 'static) {
         let make = Rc::new(make);
-        self.kinds.push(Kind { name: B::KIND, spec: B::spec, first: B::first, make: Rc::new(move |at, w, cx| { let make = make.clone(); Rc::new(cx.new(|cx| make(at, w, cx))) }) });
+        self.kinds.push(Kind { name: B::KIND, alone: B::ALONE, pins: B::PIN, spec: B::spec, first: B::first, make: Rc::new(move |at, w, cx| { let make = make.clone(); Rc::new(cx.new(|cx| make(at, w, cx))) }) });
     }
     /// Those drawn here, not by today's page.
     pub fn kinds(&self) -> Vec<&'static str> { self.kinds.iter().map(|k| k.name).collect() }
+    /// Those with `Body::ALONE`.
+    pub fn alone_kinds(&self) -> Vec<&'static str> { self.kinds.iter().filter(|k| k.alone).map(|k| k.name).collect() }
+    /// The open one that has the overlay to itself.
+    pub fn alone(&self) -> Option<i64> { self.all.iter().rev().find(|o| o.open && self.kinds.iter().any(|k| k.alone && k.name == o.kind)).map(|o| o.id) }
+    /// Open, and not out of sight for one that is alone.
+    pub fn is_drawn(&self, id: i64) -> bool { self.is_open(id) && self.alone().is_none_or(|a| a == id) }
+    fn drawn(&self) -> impl Iterator<Item = &One> { self.all.iter().filter(|o| self.is_drawn(o.id)) }
+    /// Tells each whether it can be seen now.
+    fn look(&self, cx: &mut Context<Self>) { for o in self.all.iter().filter(|o| o.open) { let on = if self.seen { self.is_drawn(o.id) } else { self.playing && o.frame.read(cx).stays() }; o.frame.update(cx, |f, cx| f.sight(on, cx)) } }
     /// What an entry of that tool starts with in that game.
     pub fn first(&self, kind: &str, poe2: bool) -> Option<Value> { self.kinds.iter().find(|k| k.name == kind).map(|k| (k.first)(poe2)) }
     /// The game's items and mods, once they are read, and again when they are newer.
@@ -96,8 +105,9 @@ impl Windows {
         one.rest = None;
         if !std::mem::replace(&mut one.open, true) {
             self.count += 1;
-            let (n, seen) = (self.count, self.seen);
-            one.frame.update(cx, |f, cx| { f.fade = (n, fade); f.sight(seen, cx) });
+            let n = self.count;
+            one.frame.update(cx, |f, _| f.fade = (n, fade));
+            self.look(cx);
             cx.notify();
         }
         Some(id)
@@ -111,6 +121,7 @@ impl Windows {
             cx.background_executor().timer(REST).await;
             let _ = this.update(cx, |this, _| this.all.retain(|o| o.id != id || o.open));
         }));
+        self.look(cx);
         cx.notify();
     }
     /// The settings changed, or were read for another game: windows open and
@@ -132,11 +143,22 @@ impl Windows {
         self.all.retain(|o| o.open || widgets.iter().any(|e| e["wmId"] == o.id));
     }
     /// Writes where the window is into its entry.
-    pub fn keep(&self, id: i64, entry: &mut Value, cx: &App) { if let Some(o) = self.all.iter().find(|o| o.id == id) { o.frame.read(cx).kept.write(entry) } }
+    pub fn keep(&self, id: i64, entry: &mut Value, cx: &App) { if let Some(o) = self.all.iter().find(|o| o.id == id) { o.frame.read(cx).write(entry) } }
+    /// Any open that is pinned, to stay while you play.
+    pub fn any_stays(&self, cx: &App) -> bool { self.all.iter().any(|o| o.open && o.frame.read(cx).stays()) }
+    /// Whether it shuts when the overlay goes. `entry`: its own in the settings.
+    pub fn goes(&self, entry: &Value) -> bool {
+        if self.kinds.iter().any(|k| k.pins && entry["wmType"] == k.name) { return entry["pinned"] != true }
+        entry["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == crate::place::GOES))
+    }
     /// The overlay came up, or went. Asked on every draw.
-    pub fn see(&mut self, on: bool, cx: &mut Context<Self>) {
-        if std::mem::replace(&mut self.seen, on) == on { return }
-        for o in self.all.iter().filter(|o| o.open) { o.frame.update(cx, |f, cx| f.sight(on, cx)) }
+    pub fn see(&mut self, on: bool, cx: &mut Context<Self>) { self.see_or_play(on, false, cx) }
+    /// `play`: you play, with nothing in the way of those that are pinned.
+    pub fn see_or_play(&mut self, on: bool, play: bool, cx: &mut Context<Self>) {
+        if (self.seen, self.playing) == (on, play) { return }
+        if self.seen && !on { for o in self.all.iter().filter(|o| o.open) { o.frame.update(cx, |f, cx| f.left(cx)) } }
+        (self.seen, self.playing) = (on, play);
+        self.look(cx);
     }
     /// "Next time: Alt + G from the game": `what` is what the key does.
     pub fn next_time(&self, id: i64, keys: SharedString, what: &'static str, cx: &mut App) { if let Some(f) = self.frame(id) { f.update(cx, |f, cx| f.next_time(keys, what, cx)) } }
@@ -146,11 +168,11 @@ impl Windows {
     pub fn back_out(&self, id: i64, w: &mut Window, cx: &mut App) -> bool { self.frame(id).cloned().is_some_and(|f| f.update(cx, |f, cx| f.back_out(w, cx))) }
     pub fn kind(&self, id: i64) -> Option<&'static str> { self.all.iter().find(|o| o.id == id).map(|o| o.kind) }
     /// What they cover, their menus too, on the screen.
-    pub fn cover(&self, cx: &App) -> Vec<Bounds<Pixels>> { self.all.iter().filter(|o| o.open).flat_map(|o| { let (at, menu) = o.frame.read(cx).place(cx); std::iter::once(at).chain(menu) }).filter(|b| b.size.width > Pixels::ZERO).collect() }
+    pub fn cover(&self, cx: &App) -> Vec<Bounds<Pixels>> { self.drawn().flat_map(|o| { let (at, menu) = o.frame.read(cx).place(cx); std::iter::once(at).chain(menu) }).filter(|b| b.size.width > Pixels::ZERO).collect() }
     /// The open one that this frame is of.
     pub fn of_frame(&self, frame: EntityId) -> Option<i64> { self.all.iter().find(|o| o.open && o.frame.entity_id() == frame).map(|o| o.id) }
     /// Something beside the overlay was clicked: no menu stays open.
     pub fn close_menus(&self, cx: &mut App) { for o in self.all.iter().filter(|o| o.open) { o.frame.update(cx, |f, cx| f.close_menu(cx)) } }
     /// The newest note with an Undo.
-    pub fn undo_since(&self, cx: &App) -> Option<(Instant, Entity<Frame>)> { self.all.iter().filter(|o| o.open).filter_map(|o| Some((o.frame.read(cx).undo_since()?, o.frame.clone()))).max_by_key(|a| a.0) }
+    pub fn undo_since(&self, cx: &App) -> Option<(Instant, Entity<Frame>)> { self.drawn().filter_map(|o| Some((o.frame.read(cx).undo_since()?, o.frame.clone()))).max_by_key(|a| a.0) }
 }

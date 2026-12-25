@@ -29,6 +29,7 @@ impl<const N: usize> EventEmitter<Say> for Offers<N> {}
 impl<const N: usize> Focusable for Offers<N> { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
 impl<const N: usize> Body for Offers<N> {
     const KIND: &'static str = if N == 0 { "offers" } else { "runs" };
+    const PIN: bool = N == 0;
     fn spec(_: bool) -> Spec {
         if N == 0 { Spec { title: "Offers and sales", picture: Some("/images/chaos.png"), width: 520., tall: Tall::Fits(0.6), least: (280., 200.) } }
         else { Spec { title: "Boss runs", picture: None, width: 300., tall: Tall::Px(260.), least: (200., 120.) } }
@@ -100,6 +101,9 @@ fn steps(r: &mut Run) {
     assert!(r.place(1).size.height < px(50.));
     r.click("small");
     assert_eq!(r.place(1), moved);
+    r.click("pin");
+    r.shot("pinned");
+    r.with(|s, _, cx| assert!(s.entries[0]["pinned"] == true && s.entries[0]["wmFlags"] == json!([]) && s.all.read(cx).any_stays(cx)));
     // Too narrow for the crest.
     drag(r, point(moved.right() - px(2.), moved.center().y), (-150., 0.));
     r.shot("tight");

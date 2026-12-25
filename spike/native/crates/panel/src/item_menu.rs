@@ -8,7 +8,7 @@ use super::item_tip::inspect::with_menu;
 use gpui::{AnyElement, AnyView, App, ClipboardItem, Context, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Window, anchored, deferred, div, prelude::*, px};
 use std::rc::Rc;
 use std::sync::Arc;
-use woke_core::{BaseType, GameData, Namespace, ParsedItem};
+use woke_core::{BaseType, GameData, Namespace, ParsedItem, parser::item::ItemRarity};
 use woke_net::prices::book::{Query, namespace_for_type};
 use woke_net::prices::units::PriceUnit;
 use woke_ui::parts::{item, on, popup};
@@ -262,6 +262,43 @@ impl Names {
         e.says = row.map(|r| book.rates(t.kit.as_ref().map(|k| k.unit()).unwrap_or_default()).unit_price(r.chaos));
         Some(e)
     }
+    /// One item: its own name in its rarity's colour, and what it is by the data.
+    fn whole(&self, of: &item::Whole, cx: &App) -> Option<Entry> {
+        let t = cx.try_global::<ties::Ties>()?;
+        let client = &t.market.as_ref()?.client;
+        let everyone = t.kit.as_ref().is_some_and(|k| !k.player().merchant_only);
+        let read = woke_core::parse(&self.data, &of.text).ok();
+        let (name, base) = (&*of.named.name, of.item["baseType"].as_str().or(of.item["typeLine"].as_str()).unwrap_or(""));
+        // The price check may not know an old unique: then it's what its name says.
+        let info = read.as_ref().map(|r| r.info.clone()).or_else(|| info_of(&self.data, name, of.named.kind.as_deref())).or_else(|| info_of(&self.data, base, None))?;
+        let mut e = Entry::new(&self.data, client, &self.league, &info, everyone);
+        e.colour = match read.as_ref().and_then(|r| r.rarity.as_ref()) { Some(ItemRarity::Rare) => RARE, Some(ItemRarity::Magic) => MAGIC, _ => e.colour };
+        e.name = name.into();
+        if let Some(k) = &of.named.kind { e.kind = Some(k.to_string()) }
+        if let Some(v) = &of.named.variant { e.variant = v.to_string() }
+        e.text = read.is_some().then(|| of.text.to_string());
+        e.check = read.map(Box::new);
+        Some(e)
+    }
+    fn show(&self, e: Entry, more: Vec<popup::Entry>, at: Point<Pixels>, popups: &Entity<popup::Popups>, cx: &mut App) {
+        if let Some(t) = ties::menu(cx) { t.menu_known(cx) }
+        let (e, poe2, inner) = (Rc::new(e), self.data.is_poe2(), popups.clone());
+        popups.update(cx, |p, cx| p.show("item-menu", at, cx, move |_, cx| {
+            let (of, host) = (e.clone(), inner.clone());
+            let acts: Acts = Rc::new(move |act, w, cx| {
+                host.update(cx, |p, cx| p.close(cx));
+                match act {
+                    Act::Price => if let (Some(t), Some(i)) = (ties::menu(cx), &of.check) { t.check((**i).clone(), at * w.zoom(), cx) },
+                    Act::Trade => match ties::menu(cx) { Some(t) => t.trade(&of.trade, cx), None => woke_ui::open_link(&of.trade, cx) },
+                    _ => if let Some((words, undo)) = copy_or_wiki(*act, &of, cx) {
+                        host.update(cx, |_, cx| cx.emit(popup::Did(words.into(), undo.map(|u| on(move |(), _, cx| u(cx))))));
+                    },
+                }
+            });
+            let top = buttons(&e, poe2, acts, cx).flex_none().when(!more.is_empty(), |d| d.border_b_1().border_color(LINE));
+            popup::menu_under(Some(top.into_any_element()), &inner, more.clone())
+        }));
+    }
 }
 impl item::Items for Names {
     fn is(&self, what: item::Is, name: &str) -> bool {
@@ -289,22 +326,18 @@ impl item::Items for Names {
     }
     fn menu(&self, of: &item::Named, more: Vec<popup::Entry>, at: Point<Pixels>, popups: &Entity<popup::Popups>, _: &mut Window, cx: &mut App) {
         let Some(e) = self.entry(of, cx) else { return popup::open_menu("item-menu", more, at, popups, cx) };
-        if let Some(t) = ties::menu(cx) { t.menu_known(cx) }
-        let (e, poe2, inner) = (Rc::new(e), self.data.is_poe2(), popups.clone());
-        popups.update(cx, |p, cx| p.show("item-menu", at, cx, move |_, cx| {
-            let (of, host) = (e.clone(), inner.clone());
-            let acts: Acts = Rc::new(move |act, w, cx| {
-                host.update(cx, |p, cx| p.close(cx));
-                match act {
-                    Act::Price => if let (Some(t), Some(i)) = (ties::menu(cx), &of.check) { t.check((**i).clone(), at * w.zoom(), cx) },
-                    Act::Trade => match ties::menu(cx) { Some(t) => t.trade(&of.trade, cx), None => woke_ui::open_link(&of.trade, cx) },
-                    _ => if let Some((words, undo)) = copy_or_wiki(*act, &of, cx) {
-                        host.update(cx, |_, cx| cx.emit(popup::Did(words.into(), undo.map(|u| on(move |(), _, cx| u(cx))))));
-                    },
-                }
-            });
-            let top = buttons(&e, poe2, acts, cx).flex_none().when(!more.is_empty(), |d| d.border_b_1().border_color(LINE));
-            popup::menu_under(Some(top.into_any_element()), &inner, more.clone())
-        }));
+        self.show(e, more, at, popups, cx)
+    }
+    fn whole_tip(&self, of: &item::Whole, w: &mut Window, cx: &mut App) -> AnyView {
+        if !super::item_tip::has_item_tip(&self.data, &of.item) { return self.tip(&of.named, w, cx) }
+        with_menu(super::by_name::whole_tip(&self.data, &of.item, of.named.note.as_deref()))(w, cx)
+    }
+    fn whole_menu(&self, of: &item::Whole, more: Vec<popup::Entry>, at: Point<Pixels>, popups: &Entity<popup::Popups>, _: &mut Window, cx: &mut App) {
+        match self.whole(of, cx) { Some(e) => self.show(e, more, at, popups, cx), None => popup::open_menu("item-menu", more, at, popups, cx) }
+    }
+    fn check(&self, text: &str, at: Point<Pixels>, w: &mut Window, cx: &mut App) -> bool {
+        let (Some(t), Ok(item)) = (ties::menu(cx), woke_core::parse(&self.data, text)) else { return false };
+        t.check(item, at * w.zoom(), cx);
+        true
     }
 }

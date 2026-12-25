@@ -124,7 +124,7 @@ impl Overlay {
     pub(super) fn loot_placed(&self) { save(FILE, &self.loot_place) }
 
     pub(super) fn loot_drawn(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let w = self.loot_up.as_ref().filter(|_| self.active && !self.hidden)?;
+        let w = self.loot_up.as_ref().filter(|_| self.active && self.loot_seen(cx))?;
         let front = self.layers.in_front(Layer::Loot);
         let b = self.loot_standing(screen);
         let edge = |id: &'static str, x: i8, y: i8, cursor: CursorStyle| div().id(id).absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, cx.listener(move |this, e, _, cx| { this.grab_loot(Some(Sides { x, y }), e, cx); cx.stop_propagation() }));
