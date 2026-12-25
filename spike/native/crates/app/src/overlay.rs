@@ -405,7 +405,7 @@ impl Overlay {
                 self.marks_front(game || overlay, overlay, cx);
                 self.tools.update(cx, |t, _| t.near(game || overlay));
                 if self.lost.front(game || overlay, Instant::now()) { self.lost_note(cx) }
-                if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
+                if !overlay { self.shut_with_overlay(cx); self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
                 // Nothing on it was clicked yet: Escape and the overlay's key work all the same.
                 if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }
                 // A box on a pinned check lets go: only a click there asks for the keyboard again.
@@ -671,6 +671,7 @@ impl Overlay {
         let id = id.or_else(|| self.settings.borrow().widget(kind)["wmId"].as_i64());
         match (opens(kind), id) {
             (Opens::Native, Some(id)) => return self.open_own(id, to, window, cx),
+            (Opens::Native, None) => { let id = self.new_own(kind, cx); return self.open_own(id, to, window, cx) }
             (Opens::Page, Some(id)) => return self.tools.update(cx, |t, cx| t.set(id, true, cx)),
             (Opens::Filter, _) => return self.open_loot_at(None, window, cx),
             _ => {}
@@ -709,8 +710,8 @@ impl Overlay {
             }
             Said::FilterKey(what) => self.filter_key(what, window, cx),
             Said::FilterTakes(items) => self.filter_takes(items.clone(), cx),
-            Said::ShowMe { kind, tab, spot } => self.open_tool(None, kind, &serde_json::json!({ "tab": tab, "spot": spot }), window, cx),
-            Said::OpenNative(kind) => self.open_tool(None, kind, &serde_json::Value::Null, window, cx),
+            Said::ShowMe { kind, id, tab, spot } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::json!({ "tab": tab, "spot": spot }), window, cx),
+            Said::OpenNative { kind, id } => self.open_tool(self.own_id(*id, kind), kind, &serde_json::Value::Null, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
                 let at = (self.rect.x + at[0] as i32, self.rect.y + at[1] as i32);
@@ -1008,6 +1009,7 @@ impl Overlay {
         self.hosted = Some(game);
         self.see_played();
         self.see_features(cx);
+        if self.fill_entries(cx) { self.save_settings(); self.tools.read(cx).told(); self.apply_settings(cx) } else { self.follow_windows(cx) }
     }
     /// No game runs yet: the page and the prices start all the same, for the
     /// game today's app would pick, the one set in Settings or else the last
@@ -1950,6 +1952,7 @@ impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
         self.see_tools(screen, cx);
+        self.windows_in_sight(window, cx);
         self.tips_here(cx);
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         if self.peek && !self.active {

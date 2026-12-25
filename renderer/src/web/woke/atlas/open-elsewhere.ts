@@ -22,7 +22,7 @@ export function netWorthOn (): boolean {
 export function openNetWorthRuns (wm: WidgetManager): boolean {
   const w = AppConfig().widgets.find(w => w.wmType === NET_WORTH_TYPE)
   if (!w || !isWidgetTypeOn(AppConfig(), NET_WORTH_TYPE)) return false
-  requestGoto(w.wmId, 'runs', 'past-runs')
+  requestGoto(w, 'runs', 'past-runs')
   showWithOverlay(wm, w.wmId)
   wm.bringToTop(w.wmId)
   return true

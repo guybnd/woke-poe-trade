@@ -3,7 +3,6 @@
 import { shallowReactive, watch } from 'vue'
 import type { Widget } from '@/web/overlay/widgets'
 import type { GotoSpot, GotoTool, GotoTarget } from './goto-targets'
-import { AppConfig } from '@/web/Config'
 import { showMeNatively, windowIsNative } from '../shared/native'
 import { uiTrace } from '../app/ui-trace'
 
@@ -11,9 +10,8 @@ interface GotoRequest { target: string, spot?: string }
 // Kept here, not in the window's flags: a new window's first mount resets those.
 const pending = shallowReactive(new Map<number, GotoRequest>())
 
-export function requestGoto (wmId: number, target: string, spot?: string): void {
-  const kind = AppConfig().widgets.find(w => w.wmId === wmId)?.wmType
-  if (kind && windowIsNative(kind) && showMeNatively(kind, spot, target)) return
+export function requestGoto ({ wmId, wmType }: Pick<Widget, 'wmId' | 'wmType'>, target: string, spot?: string): void {
+  if (windowIsNative(wmType) && showMeNatively(wmType, spot, target, wmId)) return
   pending.set(wmId, { target, spot })
 }
 
