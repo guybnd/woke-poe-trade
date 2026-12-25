@@ -79,6 +79,16 @@ fn a_press_before_it_was_ever_used() {
         p.copy(text, 100.);
         p.until("again", |_| p.app.did.lock().unwrap().len() == 2);
         assert_eq!(p.app.entry(CARD)["anchor"]["x"], 20);
+        // Made bigger it may stand elsewhere: that alone is no move.
+        p.app.change(&mut |v| for w in v["widgets"].as_array_mut().unwrap() { if w["wmType"] == CARD { w["moved"] = false.into() } });
+        p.told();
+        p.copy(text, 1700.);
+        p.until("placed", |_| p.app.entry(CARD)["anchor"]["pos"] == "cr");
+        p.app.change(&mut |v| for w in v["widgets"].as_array_mut().unwrap() { if w["wmType"] == CARD { w["anchor"]["y"] = 44.into(); w["wokeSizes"] = json!({ "main": { "h": 300 } }) } });
+        p.told();
+        p.copy(text, 100.);
+        p.until("other side", |_| p.app.entry(CARD)["anchor"]["pos"] == "cl");
+        p.app.did.lock().unwrap().truncate(2);
         // Another tool's copy isn't ours.
         p.all.told(topics::ITEM, &json!({ "target": "price-check", "text": "x", "position": { "x": 1, "y": 1 } }));
         p.copy("Item Class: Rings\nRarity: Rare\nA\nGold Ring", 100.);
@@ -202,4 +212,24 @@ fn another_game_is_another_book() {
     p.h.act(Do::Trade);
     p.all.played(Played::new(Game::Poe2, "Standard"));
     p.until("poe2", |s| s.poe2 && s.card.is_none() && s.book.as_ref().is_some_and(|b| b.poe2()) && s.search(List::Tablets).is_some() && s.search(List::Maps).is_none());
+}
+
+#[test]
+fn a_profile_with_no_number_of_its_own_still_counts() {
+    let entry = json!({ "wmId": 1, "wmType": KIND, "wmFlags": ["invisible-on-blur"], "anchor": { "pos": "tc", "x": 50, "y": 10 }, "activeProfile": "b", "aptImportedFinal": true,
+        "profiles": [{ "id": 4, "name": "A", "ratings": {} }, { "id": "b", "name": "B", "ratings": { "Monsters are Hexproof": "deadly" } }, { "name": "C", "ratings": {} }] });
+    let p = Play::new(Game::Poe1, json!([entry]), "Mirage");
+    let s = p.until("read", |s| s.entry.is_some());
+    let set = &s.entry.as_ref().unwrap().set;
+    assert_eq!((set.profile().name.as_str(), set.profiles.iter().map(|p| p.id).collect::<Vec<_>>()), ("B", vec![4, 5, 6]));
+    let s = p.does(Do::Rate(List::Maps, vec!["Monsters are Hexproof".into()], Rating::Good), |e| e.set.profile().ratings(woke_price::maps::settings::Mode::Maps).get("Monsters are Hexproof") == Some(Rating::Good));
+    assert_eq!(s.entry.as_ref().unwrap().set.profile().name, "B");
+    // Dragged or opened, the window's own place changes nothing of what was worked out.
+    let book = p.app.entry(KIND);
+    assert_eq!(book["profiles"][1]["name"], "B");
+}
+#[test]
+fn a_mod_in_a_few_words() {
+    use woke_map_mods::card::short_label;
+    assert_eq!((short_label("Monsters cannot be Leeched from").as_str(), short_label("Area contains two Unique Bosses").as_str(), short_label("Players have #% less Something Very Long And More").as_str()), ("No leech", "contains two Unique Bosses", "less Something Very Long An…"));
 }

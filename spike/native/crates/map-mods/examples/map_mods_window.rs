@@ -121,7 +121,7 @@ fn one(out: PathBuf) {
     p.until("told", |s, _| s.entry.as_ref().is_some_and(|e| e.set.profile().ratings(woke_price::maps::settings::Mode::Maps).get("Monsters are Hexproof").is_some()));
     // Typed, and a mod is found; Escape clears it first.
     p.r.click("min-quantity");
-    for k in ["8", "0", "enter"] { p.r.key(k) }
+    for k in ["8", "0"] { p.r.key(k) } // As it is typed, with no Enter.
     p.is("minimum", "/profiles/0/mins/quantity", |v| v == 80.);
     p.r.click("t17-mods");
     p.is("no T17", "/profiles/0/hideT17", |v| v == true);
@@ -153,7 +153,8 @@ fn one(out: PathBuf) {
     p.r.open(1, None);
     p.r.wait("verdict");
     p.r.shot("card");
-    p.r.click("close-card");
+    p.r.open(0, Some(json!({ "rewards": true })));
+    p.r.shot("edit-rewards");
     println!("{:?}", p.app.did.lock().unwrap());
     std::mem::forget(p);
 }

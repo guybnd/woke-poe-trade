@@ -147,8 +147,8 @@ pub struct MapMods {
     copied: Option<String>, card: Option<Arc<Card>>,
     note: Option<Note>, notes: u32,
     window: bool, card_seen: bool,
-    /// Where the card was put: anywhere else, the player moved it.
-    placed: Option<(f64, f64)>,
+    /// The card's anchor and size, as last seen: another anchor at the same size, and the player moved it.
+    card_at: Option<CardAt>,
     settings: Arc<Value>,
     /// The paste key's text was made of other ratings, or of older lists.
     stale: bool,
@@ -171,7 +171,7 @@ fn placed(settings: &mut Value, game: woke_settings::Game, kind: &str) -> i64 {
 }
 
 impl MapMods {
-    pub fn new() -> MapMods { MapMods { poe2: false, entry: None, book: None, failed: false, texts: Texts::default(), searches: vec![], plan: None, copied: None, card: None, note: None, notes: 0, window: false, card_seen: false, placed: None, settings: Arc::default(), stale: false } }
+    pub fn new() -> MapMods { MapMods { poe2: false, entry: None, book: None, failed: false, texts: Texts::default(), searches: vec![], plan: None, copied: None, card: None, note: None, notes: 0, window: false, card_seen: false, card_at: None, settings: Arc::default(), stale: false } }
     fn retry(&mut self) { if self.failed || self.book.as_ref().is_some_and(|b| !b.whole()) { self.forget() } }
     fn kept(&mut self, text: &str, cx: &mut Cx<Self>) { self.settings = cx.settings(); self.say(text); cx.changed() }
     fn needed(&self) -> bool { self.window || self.card_seen }
@@ -270,8 +270,8 @@ impl MapMods {
     /// The key was pressed on an item: its card comes up beside the panel the item isn't under.
     fn press(&mut self, told: &Value, cx: &mut Cx<Self>) {
         let game = cx.played().game;
-        let (mut set_up, mut at) = (false, None);
-        let was = self.placed;
+        let mut set_up = false;
+        self.see_card(cx);
         cx.change(|v| {
             placed(v, game, KIND);
             placed(v, game, CARD);
@@ -279,16 +279,15 @@ impl MapMods {
                 if w["wmType"] == KIND && !shared::is_set_up(w) { shared::set_up(w); set_up = true }
                 if w["wmType"] != CARD { continue }
                 if w["wmFlags"][0] == "uninitialized" { for (k, v) in card_first().as_object().into_iter().flatten() { w[k] = v.clone() } }
-                if moved(w, was) { w["moved"] = true.into() }
                 let (Some(width), Some(height), Some(x)) = (told["screen"]["w"].as_f64().filter(|w| *w > 0.), told["screen"]["h"].as_f64(), told["position"]["x"].as_f64()) else { continue };
                 if w["moved"] == true { continue }
                 let panel = height * PANEL / width * 100.;
                 let to = if x > width / 2. { ("cr", 100. - panel) } else { ("cl", panel) };
                 w["anchor"] = json!({ "pos": to.0, "x": to.1, "y": 50 });
-                at = Some((to.1, 50.));
             }
         });
-        if at.is_some() { self.placed = at }
+        // Put there by us, not by the player.
+        self.card_at = CardAt::of(&cx.tool(CARD));
         if set_up { cx.log("map mods: set up by its key") }
         // A list that couldn't be read is tried again with each press.
         self.retry();
@@ -307,6 +306,14 @@ impl MapMods {
         if self.card_seen { self.read_card(cx) }
         if !self.needed() { cx.tick_in(REST) }
         cx.changed();
+    }
+    /// Dragged by the player, the card stays there from then on. Made bigger it may stand elsewhere too, but that's no move.
+    fn see_card(&mut self, cx: &mut Cx<Self>) {
+        let card = cx.tool(CARD);
+        let now = CardAt::of(&card);
+        let moved = now.as_ref().zip(self.card_at.as_ref()).is_some_and(|(now, was)| now.moved_from(was));
+        self.card_at = now;
+        if moved && card["moved"] != true { cx.change_tool(CARD, |w| w["moved"] = true.into()) }
     }
     fn trade(&mut self, cx: &mut Cx<Self>) {
         let Some(mut q) = self.plan.as_ref().and_then(|p| p.trade.clone()) else { return };
@@ -382,10 +389,18 @@ fn planned(at: &mut Value, now: &Planned, what: Do) {
 const PANEL: f64 = 986. / 1600.;
 /// The card's entry in the settings, before it was ever open.
 pub fn card_first() -> Value { json!({ "wmTitle": "", "wmFlags": ["hide-on-blur", "menu::skip"], "wmZorder": "exclusive", "anchor": { "pos": "cl", "x": 50, "y": 50 }, "moved": false }) }
-/// It isn't where it was put: the player dragged it, and there it stays.
-fn moved(card: &Value, placed: Option<(f64, f64)>) -> bool {
-    let at = |k: &str| card["anchor"][k].as_f64();
-    card["wokeMinimized"].is_null() && placed.zip(at("x").zip(at("y"))).is_some_and(|(was, now)| (was.0 - now.0).abs() > 0.01 || (was.1 - now.1).abs() > 0.01)
+/// Where the card's window stands, and how big it was made.
+struct CardAt { pos: String, at: [f64; 2], size: [f64; 2] }
+impl CardAt {
+    fn of(card: &Value) -> Option<CardAt> {
+        let (a, s) = (&card["anchor"], &card["wokeSizes"]["main"]);
+        Some(CardAt { pos: a["pos"].as_str()?.into(), at: [a["x"].as_f64()?, a["y"].as_f64()?], size: [s["w"].as_f64().unwrap_or(0.), s["h"].as_f64().unwrap_or(0.)] })
+    }
+    /// It went there by itself from `was`, not by being made bigger. The window rounds.
+    fn moved_from(&self, was: &CardAt) -> bool {
+        let same = |a: &[f64; 2], b: &[f64; 2]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.01);
+        same(&self.size, &was.size) && (self.pos != was.pos || !same(&self.at, &was.at))
+    }
 }
 
 pub fn read(text: &str, book: &Book, own: &Entry) -> Card {
@@ -431,9 +446,10 @@ impl Feature for MapMods {
     }
     fn settings(&mut self, cx: &mut Cx<Self>) {
         self.settings = cx.settings();
+        self.see_card(cx);
         let was = self.entry.clone();
         self.take(cx);
-        let same = match (&was, &self.entry) { (Some(a), Some(b)) => Arc::ptr_eq(a, b), (None, None) => true, _ => false };
+        let same = match (&was, &self.entry) { (Some(a), Some(b)) => Arc::ptr_eq(a, b) || a.same_picks(b), (None, None) => true, _ => false };
         if !same { self.stale = true; self.again(cx) } else if self.window { cx.changed() }
     }
     fn told(&mut self, topic: &str, data: &Value, cx: &mut Cx<Self>) {
@@ -460,8 +476,8 @@ impl Feature for MapMods {
                 cx.change(|v| how = library::save(v, self.poe2, &name, &text, folder));
                 self.kept(how.words(), cx);
             }
-            Do::Rename { text, name } => { let mut ok = false; cx.change(|v| ok = library::rename(v, self.poe2, &text, &name)); self.kept(&if ok { format!("Renamed to \"{name}\"") } else { GONE.into() }, cx) }
-            Do::Overwrite(at, text) => { let mut ok = false; cx.change(|v| ok = library::overwrite(v, self.poe2, &at, &text)); self.kept(&if ok { format!("Overwrote \"{}\"", at.name) } else { GONE.into() }, cx) }
+            Do::Rename { text, name } => { let mut ok = false; cx.change(|v| ok = library::rename(v, self.poe2, &text, &name)); self.kept(&if ok { format!("Renamed to \"{name}\"") } else { gone(&cx.settings()).into() }, cx) }
+            Do::Overwrite(at, text) => { let mut ok = false; cx.change(|v| ok = library::overwrite(v, self.poe2, &at, &text)); self.kept(&if ok { format!("Overwrote \"{}\"", at.name) } else { gone(&cx.settings()).into() }, cx) }
             Do::RateCard(m, r) => { self.rate_card(&m, r, cx); self.stale = true; self.again(cx) }
             what => {
                 self.change(what, cx);
@@ -471,4 +487,4 @@ impl Feature for MapMods {
         }
     }
 }
-const GONE: &str = "It isn't in the Regex library any more";
+fn gone(settings: &Value) -> &'static str { if library::is_on(settings) { "It isn't in the Regex library any more" } else { library::Kept::Off.words() } }

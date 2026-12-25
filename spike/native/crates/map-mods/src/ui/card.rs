@@ -38,6 +38,7 @@ impl MapCheckWindow {
 impl Body for MapCheckWindow {
     const KIND: &'static str = CARD;
     const SETTINGS: bool = false;
+    const ALONE: bool = true;
     fn spec(_: bool) -> Spec { Spec { title: "Map check", picture: Some(PICTURE), width: 416., tall: Tall::Fits(0.8), least: (320., 160.) } }
     fn first(_: bool) -> Value { card_first() }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
@@ -107,7 +108,7 @@ impl MapCheckWindow {
                 .children(goals.iter().map(|g| div().flex().items_baseline().gap(px(10.)).num(SM).child(div().flex_1().child(g.label)).child(div().num(XS).text_color(DIM).child(format!("need {}", num(g.need))))
                     .child(div().flex().items_center().justify_end().gap(px(4.)).w(px(72.)).text_color(if g.met() { UP } else { DOWN }).child(format!("+{}%", num(g.value))).child(icon(if g.met() { '\u{f00c}' } else { '\u{f00d}' }, XS)))))
                 .child(div().flex().flex_wrap().items_center().gap(px(4.)).when(goals.is_empty() && wanted.is_empty(), |d| d.child(div().num(XS).text_color(DIM).child("No rewards set")))
-                    .children(wanted.iter().enumerate().map(|(i, m)| pill(("want", i), Some(UP)).max_w(px(224.)).child(icon('\u{f00c}', XS)).child(div().min_w_0().truncate().child(m.matcher.clone())).tooltip(tip(m.matcher.clone())))).child(div().flex_1()).child(edit))
+                    .children(wanted.iter().enumerate().map(|(i, m)| pill(("want", i), Some(UP)).max_w(px(224.)).child(icon('\u{f00c}', XS)).child(div().min_w_0().truncate().child(crate::card::short_label(&m.matcher))).tooltip(tip(m.matcher.clone())))).child(div().flex_1()).child(edit))
         });
         let list = k.mods.iter().enumerate().map(|(i, m)| row().child(self.chip(i, m.rating, &m.matcher, Some(&name), tell)).child(words(i, "Mod", &m.text, m.rating.title(), m.rating == Rating::Ok, false)));
         let n = k.mods.len();

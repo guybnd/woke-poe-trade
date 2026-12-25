@@ -67,11 +67,28 @@ fn weights_of(v: &Value) -> Value {
 }
 fn fresh_profile() -> Value { let p = Profile::default(); json!({ "id": p.id, "name": p.name, "mins": {}, "highlight": "good", "ratings": p.ratings }) }
 
+/// A profile whose number is none (a hand-edited file) gets one; the one in use stays in use.
+fn number_profiles(w: &mut Value) {
+    let number = |v: &Value| v.as_f64().filter(|n| *n >= 0. && *n <= f64::from(u32::MAX) && n.fract() == 0.);
+    let used = w["activeProfile"].clone();
+    let Some(all) = w["profiles"].as_array_mut() else { return };
+    let mut most = all.iter().filter_map(|p| number(&p["id"])).fold(0., f64::max);
+    let mut now = None;
+    for p in all.iter_mut().filter(|p| p.is_object() && p["id"].as_u64().is_none_or(|n| u32::try_from(n).is_err())) {
+        let was = p["id"].clone();
+        let id = json!(number(&was).unwrap_or_else(|| { most += 1.; most }) as u64);
+        if now.is_none() && was == used { now = Some(id.clone()) }
+        p["id"] = id;
+    }
+    if let Some(id) = now { w["activeProfile"] = id }
+}
+
 /// Fills in the entry. Nothing to do: it stays as it is, to the letter. `old`: once
 /// PoE 1's data is there, which tells a Heist mod from a map's.
 pub fn fill(w: &mut Value, old: Option<&Old<'_>>) {
     if !truthy(&w["anchor"]) { w["anchor"] = json!({ "pos": "tc", "x": 50, "y": 10 }) }
     if w["profiles"].as_array().is_none_or(|p| p.is_empty()) { w["profiles"] = json!([fresh_profile()]) }
+    number_profiles(w);
     if !w["profiles"].as_array().is_some_and(|all| all.iter().any(|p| p["id"] == w["activeProfile"])) { w["activeProfile"] = w["profiles"][0]["id"].clone() }
     if json!(Weights::default()).as_object().is_some_and(|new| new.keys().any(|k| !w["weights"][k].is_number())) { w["weights"] = weights_of(&w["weights"]) }
     if !w["stripOnPriceCheck"].is_boolean() { w["stripOnPriceCheck"] = json!(true) }
@@ -186,6 +203,13 @@ pub struct Options {
 pub struct Entry { pub raw: Value, pub set: MapMods }
 impl Entry {
     pub fn new(raw: Value) -> Option<Entry> { Some(Entry { set: shared::read(&raw)?, raw }) }
+    /// The same but for its window: where it stands, how big, open or not.
+    pub fn same_picks(&self, other: &Entry) -> bool {
+        const WINDOW: [&str; 5] = ["anchor", "wokeSizes", "wokeMinimized", "wmWants", "wmZorder"];
+        let (Some(a), Some(b)) = (self.raw.as_object(), other.raw.as_object()) else { return false };
+        let left = |a: &Map<String, Value>, b: &Map<String, Value>| a.iter().all(|(k, v)| WINDOW.contains(&k.as_str()) || b.get(k) == Some(v));
+        left(a, b) && left(b, a)
+    }
     pub fn profile(&self) -> &Value { profile(&self.raw, self.set.profile().id) }
     pub fn min(&self, m: Min) -> f64 { self.profile()["mins"][m.key()].as_f64().unwrap_or(0.) }
     pub fn options(&self, mode: Mode) -> Options {

@@ -27,7 +27,7 @@ fn folder(path: &str) -> String { path.split('/').map(str::trim).filter(|p| !p.i
 fn under(path: &str, root: &str) -> bool { path == root || path.strip_prefix(root).is_some_and(|r| r.starts_with('/')) }
 fn text_of(e: &Value) -> &str { e["text"].as_str().unwrap_or("").trim() }
 fn folder_of(e: &Value) -> String { folder(e["category"].as_str().unwrap_or("")) }
-fn on(settings: &Value) -> bool { !settings["woke"]["off"].as_array().is_some_and(|off| off.iter().any(|o| o == "regex-library")) }
+pub fn is_on(settings: &Value) -> bool { !settings["woke"]["off"].as_array().is_some_and(|off| off.iter().any(|o| o == "regex-library")) }
 fn windows(settings: &Value) -> impl Iterator<Item = &Value> { settings["widgets"].as_array().into_iter().flatten().filter(|w| w["wmType"] == KIND) }
 fn entries(window: &Value, poe2: bool) -> &[Value] { (if poe2 { &window["poe2"]["entries"] } else { &window["entries"] }).as_array().map_or(&[], |e| e) }
 
@@ -40,12 +40,12 @@ pub fn within(settings: &Value, poe2: bool, path: &str) -> Vec<Entry> {
 }
 /// What a search is saved as already.
 pub fn name_of(settings: &Value, poe2: bool, text: &str) -> Option<String> {
-    if !on(settings) { return None }
+    if !is_on(settings) { return None }
     windows(settings).flat_map(|w| entries(w, poe2)).find(|e| text_of(e) == text.trim()).map(|e| e["name"].as_str().unwrap_or("").into())
 }
 
 pub fn save(settings: &mut Value, poe2: bool, name: &str, text: &str, path: &str) -> Kept {
-    if !on(settings) { return Kept::Off }
+    if !is_on(settings) { return Kept::Off }
     if windows(settings).next().is_none() {
         if !settings["widgets"].is_array() { settings["widgets"] = json!([]) }
         let Some(all) = settings["widgets"].as_array_mut() else { return Kept::Off };
@@ -66,7 +66,7 @@ pub fn save(settings: &mut Value, poe2: bool, name: &str, text: &str, path: &str
     Kept::Saved
 }
 fn change(settings: &mut Value, poe2: bool, which: impl Fn(&Value, &Value) -> bool, to: impl FnOnce(&mut Value)) -> bool {
-    if !on(settings) { return false }
+    if !is_on(settings) { return false }
     for w in settings["widgets"].as_array_mut().into_iter().flatten().filter(|w| w["wmType"] == KIND) {
         let id = w["wmId"].clone();
         let list = if poe2 { w.get_mut("poe2").and_then(|l| l.get_mut("entries")) } else { w.get_mut("entries") };

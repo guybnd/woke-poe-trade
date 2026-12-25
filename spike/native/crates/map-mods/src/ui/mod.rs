@@ -67,7 +67,8 @@ pub struct MapModsWindow {
     /// What the rows were made of.
     made: Option<(Arc<Shown>, View)>,
     wantable: Vec<String>,
-    /// Whether the list has any mods before the search.
+    /// How many mods there are, and how many of them rated.
+    counts: (usize, usize),
     saving: Option<side::Saving>,
     copied: Option<Task<()>>,
     flash: Option<Task<()>>,
@@ -87,8 +88,8 @@ impl MapModsWindow {
         cx.subscribe(&find, |_, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Changed) { cx.notify() }).detach();
         cx.observe(&find, |_, _, cx| cx.notify()).detach();
         MapModsWindow {
-            at, feature, focus: cx.focus_handle(), seen: false, told: 0, tab: Tab::Mods(List::Maps), find, filter: Filter::All, sort: None, order: Ratings::default(), view: None, anew: None,
-            rows: Rows::default(), made: None, wantable: vec![], saving: None, copied: None, flash: None, right: ScrollHandle::new(),
+            at, told: feature.state().and_then(|s| s.note.as_ref().map(|n| n.n)).unwrap_or(0), feature, focus: cx.focus_handle(), seen: false, tab: Tab::Mods(List::Maps), find, filter: Filter::All, sort: None, order: Ratings::default(), view: None, anew: None,
+            rows: Rows::default(), made: None, wantable: vec![], counts: (0, 0), saving: None, copied: None, flash: None, right: ScrollHandle::new(),
         }
     }
     /// What there is to show, unless you have just gone to the other game.
@@ -210,14 +211,14 @@ impl Render for MapModsWindow {
         let me = cx.weak_entity();
         let pick = on(move |to: Tab, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.to_tab(to, cx)); });
         let head = div().flex_none().px(px(8.)).pt(px(8.)).bg(ca(0, 0.18)).child(tabs("map-mods-tabs", &at, self.tabs_of(&n), woke_ui::look::art(self.at.poe2), pick, w, cx));
-        let (left, right): (AnyElement, Option<AnyElement>) = match at {
+        let (left, right): (AnyElement, Option<Vec<AnyElement>>) = match at {
             Tab::Mods(l) => (self.mods(&n, l, w, cx), Some(self.mods_side(&n, l, w, cx))),
-            Tab::Planner => { let (a, b) = self.planner(&n, w, cx); (a, Some(b)) }
-            Tab::Expedition => (self.expedition(&n, w, cx), Some(self.expedition_side(&n))),
+            Tab::Planner => { let (a, b) = self.planner(&n, w, cx); (a, Some(vec![b])) }
+            Tab::Expedition => (self.expedition(&n, w, cx), Some(vec![self.expedition_side(&n)])),
             Tab::Juice => (self.juice(&n, cx), None),
             Tab::Trials => (self.trials(&n, w, cx), None),
         };
-        let right = right.map(|r| div().id("right").track_scroll(&self.right).flex().flex_col().flex_none().w(woke_ui::look::wide(336.)).min_h_0().overflow_y_scroll().border_l_1().border_color(LINE).bg(ca(0x1d1a16, 0.6)).child(r));
+        let right = right.map(|r| div().id("right").track_scroll(&self.right).flex().flex_col().flex_none().w(woke_ui::look::wide(336.)).min_h_0().overflow_y_scroll().border_l_1().border_color(LINE).bg(ca(0x1d1a16, 0.6)).children(r));
         root.child(head).child(div().flex().flex_1().min_h_0().child(div().flex().flex_col().flex_1().min_w_0().min_h_0().child(left)).children(right))
     }
 }

@@ -76,6 +76,7 @@ impl MapModsWindow {
     fn one_rows(&mut self, n: &Now, b: &One, mode: Mode, s: &Search, view: &View) -> Vec<Row> {
         let ratings = n.own.set.profile().ratings(mode);
         let mut all = b.lists.shown(mode, ratings, !view.t17);
+        self.counts = (all.len(), all.iter().filter(|m| ratings.get(m).is_some()).count());
         all.retain(|m| (view.typed.is_empty() || m.to_lowercase().contains(&view.typed)) && match view.filter {
             Filter::Rated => ratings.get(m).is_some(), Filter::Danger => is_danger(m), Filter::Rewards => !is_danger(m), Filter::Trimmed => s.dropped.contains(m), _ => true,
         });
@@ -193,15 +194,14 @@ impl MapModsWindow {
         if let Some(b) = book.one() {
             let mode = list.mode();
             let p = n.own.set.profile();
-            let ratings = p.ratings(mode).clone();
-            let view = self.fresh(n, tab, &ratings, cx, |this, v| this.one_rows(n, b, mode, &s, v));
-            let all = b.lists.shown(mode, &ratings, !view.t17);
+            let ratings = p.ratings(mode);
+            let view = self.fresh(n, tab, ratings, cx, |this, v| this.one_rows(n, b, mode, &s, v));
             let maps = mode == Mode::Maps;
-            let filters = self.filters(all.iter().filter(|m| ratings.get(m).is_some()).count(), &s, if maps { &[(Filter::Danger, "Danger"), (Filter::Rewards, "Rewards")] } else { &[] });
+            let filters = self.filters(self.counts.1, &s, if maps { &[(Filter::Danger, "Danger"), (Filter::Rewards, "Rewards")] } else { &[] });
             let noun = match mode { Mode::Maps => "map", Mode::Heist => "heist", Mode::Charts => "chart" };
-            let mut top = tools().child(self.finder(format!("Filter {} {noun} mods", all.len()), filters, w, cx));
+            let mut top = tools().child(self.finder(format!("Filter {} {noun} mods", self.counts.0), filters, w, cx));
             if maps {
-                top = top.child(self.presets(n, &PRESETS, list, &ratings, (!view.t17).then_some("t17-killers"), cx)).child(self.sorting(n, b, view.t17, cx));
+                top = top.child(self.presets(n, &PRESETS, list, ratings, (!view.t17).then_some("t17-killers"), cx)).child(self.sorting(n, b, view.t17, cx));
             } else { top = top.child(hint(if mode == Mode::Heist { "These ratings also set the verdict when you check a contract or blueprint." } else { "These ratings also set the verdict when you check a chart." })) }
             if maps && !view.t17 && ratings.iter().any(|r| b.lists.t17.contains(r.0)) { top = top.child(hint("T17 picks are kept but left out of the search. Checking a T17 map still flags them.").text_color(WARN)) }
             let head = (maps && b.bonuses.is_some()).then(|| {
@@ -213,8 +213,8 @@ impl MapModsWindow {
         }
         let Some(mods) = book.two().and_then(|b| b.mods.as_ref()) else { return waiting(true, "the waystone mods", &n.tell).into_any_element() };
         let tablets = list == List::Tablets;
-        let (families, ratings) = if tablets { (&mods.tablet.mods, n.own.set.poe2.tablet.ratings.clone()) } else { (&mods.waystone.mods, n.own.set.poe2.waystone.ratings.clone()) };
-        let view = self.fresh(n, tab, &ratings, cx, |this, v| this.two_rows(families, list, &ratings, &s, v));
+        let (families, ratings) = if tablets { (&mods.tablet.mods, &n.own.set.poe2.tablet.ratings) } else { (&mods.waystone.mods, &n.own.set.poe2.waystone.ratings) };
+        let view = self.fresh(n, tab, ratings, cx, |this, v| this.two_rows(families, list, ratings, &s, v));
         let here = |m: &&Family| !tablets || view.tablet.as_ref().is_none_or(|t| m.tablets.as_ref().is_none_or(|all| all.contains(t)));
         let filters = self.filters(families.iter().filter(here).filter(|m| ratings.get(m.key()).is_some()).count(), &s, &[]);
         let top = tools().child(self.finder(if tablets { "Find a tablet mod".into() } else { "Find a waystone mod".into() }, filters, w, cx));
@@ -228,7 +228,7 @@ impl MapModsWindow {
                     .tooltip(tip(kind.map_or_else(|| "Mods on every tablet type".into(), |k| format!("Mods that roll on a {k} Tablet")))).on_click(move |_, _, _| tell(Do::Tablet(to.clone())))
             };
             top.child(wrap().child(chip(None)).children(kinds.into_iter().map(|k| chip(Some(k)))))
-        } else { top.child(self.presets(n, &WAYSTONE_PRESETS, list, &ratings, None, cx)) };
+        } else { top.child(self.presets(n, &WAYSTONE_PRESETS, list, ratings, None, cx)) };
         let head = (!tablets).then(|| heads(Reward::ALL.iter().map(|r| div().id(r.key()).flex().flex_none().justify_end().w(px(COLUMN)).child(reward_pic(*r).draw(14.)).tooltip(tip(r.word())).into_any_element()).collect()));
         col.child(top).children(head).child(self.listed(n, tab, cx)).into_any_element()
     }
@@ -302,9 +302,9 @@ impl MapModsWindow {
         let col = div().flex().flex_col().flex_1().min_h_0();
         let Some(book) = n.s.book.clone() else { return waiting(n.s.failed, "the remnant mods", &n.tell).into_any_element() };
         let Some(data) = book.two().and_then(|b| b.remnants.as_ref()) else { return waiting(true, "the remnant mods", &n.tell).into_any_element() };
-        let ratings = n.own.set.poe2.expedition.ratings.clone();
+        let ratings = &n.own.set.poe2.expedition.ratings;
         let rated = data.remnant.iter().filter(|m| ratings.get(&expedition::key(m)).is_some()).count();
-        self.fresh(n, Tab::Expedition, &ratings, cx, |this, v| {
+        self.fresh(n, Tab::Expedition, ratings, cx, |this, v| {
             let mods = data.remnant.iter().filter(|m| match v.filter { Filter::Down => !expedition::upside(m), Filter::Up => expedition::upside(m), Filter::Rated => ratings.get(&expedition::key(m)).is_some(), _ => true })
                 .filter(|m| v.typed.is_empty() || m.lines.join(" ").to_lowercase().contains(&v.typed)).map(|m| {
                     let key = expedition::key(m);

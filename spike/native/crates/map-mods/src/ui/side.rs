@@ -30,11 +30,11 @@ pub(super) fn code(text: &str, none: &str) -> gpui::Stateful<Div> {
 }
 
 impl MapModsWindow {
-    pub(super) fn mods_side(&mut self, n: &Now, list: List, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let Some(s) = n.s.search(list).cloned() else { return div().into_any_element() };
+    pub(super) fn mods_side(&mut self, n: &Now, list: List, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Some(s) = n.s.search(list).cloned() else { return vec![] };
         let card = self.search_card(n, list, &s, w, cx);
         let more = match list { List::Maps => Some(self.rewards(n, w, cx)), List::Waystones => Some(self.numbers(n, w, cx)), _ => None };
-        div().flex().flex_col().child(card).children(more).into_any_element()
+        std::iter::once(card).chain(more).map(|d| d.flex_none().into_any_element()).collect()
     }
     fn search_card(&mut self, n: &Now, list: List, s: &Search, w: &mut Window, cx: &mut Context<Self>) -> Div {
         let (bad, trim) = if list.poe2() { let k = if list == List::Tablets { "tablet" } else { "waystone" }; (n.own.bad(k), n.own.trim(k)) } else { let o = n.own.options(list.mode()); (o.bad, o.trim) };
@@ -53,13 +53,12 @@ impl MapModsWindow {
         let bar = div().flex().items_center().gap(px(8.)).num(XS).child(meter(long as f32 / MAX_SEARCH as f32, 3., tone))
             .child(div().id("length").flex_none().text_color(if s.too_long { DOWN } else { DIM }).child(format!("{long}/{MAX_SEARCH}")).tooltip(tip(format!("{long} of the {MAX_SEARCH} characters the stash search box takes"))));
         let text = well(false).placed("stash-search").flex().flex_col().gap(px(5.)).px(px(8.)).pt(px(6.)).pb(px(4.)).when(s.too_long, |d| d.border_color(Rgba { a: 0.6, ..DOWN })).child(code(&s.text, none)).child(bar);
-        part(true).child(div().flex().flex_col().items_start().gap(px(5.)).child(group("Stash search")).child(light)).child(text).children(self.problems(n, s, cx))
+        part(true).child(div().flex().flex_col().items_start().gap(px(5.)).child(group("Stash search")).child(light)).child(text).children(self.problems(list, s, cx))
             .child(if self.saving.is_some() { self.save_box(n, w, cx).into_any_element() } else { self.actions(n, list, s, trim, folder, cx).into_any_element() })
     }
     /// What doesn't fit, and what can't be found.
-    fn problems(&self, n: &Now, s: &Search, cx: &mut Context<Self>) -> Option<Div> {
+    fn problems(&self, list: List, s: &Search, cx: &mut Context<Self>) -> Option<Div> {
         if !s.too_long && s.dropped.is_empty() && s.missing.is_empty() { return None }
-        let _ = n;
         let row = div().flex().flex_wrap().items_center().gap(px(5.));
         let row = if s.too_long {
             row.child(pill("too-long", Some(DOWN)).child(format!("+{} too long", s.len() - MAX_SEARCH))).child(div().num(XS).text_color(DIM).child("Biggest")).children(biggest(s).into_iter().enumerate().map(|(i, (key, token))| {
@@ -68,7 +67,7 @@ impl MapModsWindow {
                     .tooltip(tip(format!("{key}\nSearched as \"{token}\", {} characters. Click to show it in the list", cost(token))))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         // The search has the ratings of every kind of tablet.
-                        if this.at.poe2 { this.feature.act(Do::Tablet(None)) }
+                        if list == List::Tablets { this.feature.act(Do::Tablet(None)) }
                         this.list_all(&key, cx);
                     }))
             }))

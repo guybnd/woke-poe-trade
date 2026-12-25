@@ -3,6 +3,8 @@
 use crate::entry::Entry;
 use crate::search::Number;
 use crate::token::Min;
+use regex::Regex;
+use std::sync::LazyLock;
 use woke_core::GameData;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory;
@@ -93,4 +95,15 @@ impl WaystoneCard {
     /// Whether a number meets its minimum; none is set: nothing.
     pub fn meets(&self, n: Number) -> Option<bool> { self.mins.iter().find(|m| m.0 == n).map(|m| self.value(n) >= m.1) }
     pub fn met(&self) -> usize { self.mins.iter().filter(|m| self.value(m.0) >= m.1).count() }
+}
+
+/// A mod in a few words: its preset's, or the start of it left off.
+pub fn short_label(matcher: &str) -> String {
+    if let Some(p) = crate::texts::PRESETS.iter().find(|p| p.mods.contains(&matcher)) { return p.label.into() }
+    static WHO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(Monsters|Players|Area|Rare Monsters|Unique Boss)( have| are| has| deal| gain)?\s*").unwrap());
+    static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"#%?\s*").unwrap());
+    let s = WHO.replace(matcher, "");
+    let s = NUMBER.replace_all(&s, "");
+    let s = s.trim();
+    if s.chars().count() > 28 { format!("{}…", s.chars().take(27).collect::<String>()) } else { s.into() }
 }
