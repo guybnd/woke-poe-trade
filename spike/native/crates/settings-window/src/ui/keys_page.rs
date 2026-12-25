@@ -27,7 +27,7 @@ impl SettingsWindow {
         let cell = super::Cell { key: format!("key-{}", k.id).into(), tool: None };
         let label: SharedString = k.label.clone().into();
         let tight = said.with.is_empty();
-        let mut status = div().flex().map(|d| if tight { d.flex_none() } else { d.flex_1().min_w_0() }).justify_end().body(XS).text_color(if !wrong { DIM } else { DOWN });
+        let mut status = div().flex().map(|d| if tight { d.min_w_0().max_w(woke_ui::look::wide(320.)) } else { d.flex_1().min_w_0() }).justify_end().body(XS).text_color(if !wrong { DIM } else { DOWN });
         status = match said.with.first() {
             Some(other) => {
                 let to = other.clone();

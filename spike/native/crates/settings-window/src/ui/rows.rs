@@ -88,12 +88,12 @@ impl SettingsWindow {
         let mut out = div().flex().flex_col().flex_none();
         if p.dress == Dress::Close && !p.heads.is_empty() {
             // Close under the rows before it: it goes on from them.
-            out = out.mt(px(-12.)).child(div().flex().items_center().min_h(woke_ui::look::row_height()).border_b_1().border_color(LINE_SOFT).label(MD).spaced(0.06).text_color(DIM).child(div().relative().flex_1().children(word(|| p.title.clone())).child(p.title.clone()))
+            out = out.mt(px(-12.)).child(div().flex().items_center().min_h(woke_ui::look::row_height()).border_b_1().border_color(LINE_SOFT).label(MD).spaced(0.06).text_color(DIM).child(div().relative().flex_1().children(word(|| p.title.clone())).child(p.title.clone()).when_some(self.met(&p.title, true), |d, spot| d.bg(ACCENT_SOFT).child(spot.mark())))
                 .children(p.heads.iter().map(|h| div().w(woke_ui::look::wide(64.)).child(*h))));
         } else if p.dress == Dress::Close {
             let changed = p.rows.iter().filter_map(|r| Some((r.at()?.clone(), r.changed(&see)?))).collect::<Vec<_>>();
             let (cell, label, off) = (cell.clone(), p.title.clone(), changed.is_empty());
-            out = out.w_full().max_w(woke_ui::look::wide(CLOSE)).px(px(20.)).py(px(8.)).gap(px(2.)).child(div().flex().items_center().gap(px(8.)).child(div().relative().flex_1().label(MD).spaced(0.05).text_color(ACCENT).children(word(|| p.title.clone())).child(p.title.clone()))
+            out = out.w_full().max_w(woke_ui::look::wide(CLOSE)).px(px(20.)).py(px(8.)).gap(px(2.)).child(div().flex().items_center().gap(px(8.)).child(div().relative().flex_1().label(MD).spaced(0.05).text_color(ACCENT).children(word(|| p.title.clone())).child(p.title.clone()).when_some(self.met(&p.title, true), |d, spot| d.bg(ACCENT_SOFT).child(spot.mark())))
                 .child(ghost("reset-all").children(word(|| "Reset")).child("Reset").when(off, |b| b.opacity(0.35).cursor_default()).when(!off, |b| b.on_click(cx.listener(move |this, _, _, cx| {
                     let see_doc = changed[0].0.doc;
                     this.change(see_doc, cell.tool, label.clone(), None, &|root, a| for (at, first) in &changed { at.write(root, first.clone(), a) }, cx);
@@ -135,7 +135,7 @@ impl SettingsWindow {
         let rows: Vec<AnyElement> = p.rows.iter().filter(|r| r.here(&see)).map(|r| {
             plain |= !r.over.is_empty();
             // A switch among them stands as the tools do.
-            let plain = plain && r.tag.is_none();
+            let plain = plain && r.tag.is_none() || matches!(r.control, Control::Buttons(_));
             let row = match p.dress {
                 Dress::Rows => self.row(cell, r, docs, w, cx),
                 Dress::Tools if plain => div().px(px(12.)).child(self.row(cell, r, docs, w, cx)).into_any_element(),

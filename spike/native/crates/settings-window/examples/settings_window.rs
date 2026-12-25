@@ -33,7 +33,10 @@ struct Play { r: Run, app: Arc<Fake>, _all: Features }
 impl Play {
     fn new(out: PathBuf, poe2: bool) -> Play {
         let app = Fake::new(poe2);
-        app.answers.lock().unwrap().insert(format!("leagues-of {}", if poe2 { "poe2" } else { "poe1" }), json!([{ "id": "Standard" }, { "id": "Testleague" }, { "id": "Hardcore Testleague" }]));
+        // As tools/test/parts/league.mjs names them.
+        for (game, ids) in [("poe1", ["Standard", "Testleague", "Hardcore Testleague"]), ("poe2", ["Standard", "Forbidden Rites", "HC Forbidden Rites"])] {
+            app.answers.lock().unwrap().insert(format!("leagues-of {game}"), ids.map(|id| json!({ "id": id })).to_vec().into());
+        }
         let all = Features::new(app.clone(), Played::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, "Mirage"));
         let h = all.add(Options::new);
         all.settings(&|_| true);
@@ -99,9 +102,6 @@ fn drive(p: &mut Play, out: &std::path::Path) {
     std::fs::create_dir_all(out.join("apt-data")).unwrap();
     // For the game picked by hand, which only shows then.
     p.app.app.lock().unwrap()["experimental"] = true.into();
-    for (game, ids) in [("poe1", ["Standard", "Testleague", "Hardcore Testleague"]), ("poe2", ["Standard", "Forbidden Rites", "HC Forbidden Rites"])] {
-        p.app.answers.lock().unwrap().insert(format!("leagues-of {game}"), ids.map(|id| json!({ "id": id })).to_vec().into());
-    }
     let (mut at, mut said, mut kept) = (gpui::point(gpui::px(5.), gpui::px(5.)), String::new(), [Value::Null, Value::Null]);
     let (mut times, mut last, mut clip) = (1, Instant::now(), String::new());
     println!("  app: ready");
