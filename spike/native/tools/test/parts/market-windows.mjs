@@ -243,7 +243,7 @@ const onCard = part('stacked-decks-price', 90, "A card's price on the Stacked de
   await p.act('move 5 5')
   const got = await p.got()
   finds.check('the game got no key and no click', !got, got)
-}, { covers: [] })
+})
 
 const hit = part('big-card-sound', 75, "A big card's sound is heard, once, and its popup shows for some seconds, with no tool opened since the start.", 'What the popup says: that is in the picture. What the app gives to Windows, not the speakers.', async (p, finds, ctx, s) => {
   if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')

@@ -352,12 +352,21 @@ impl Tool for DecksIcon {
             let act = div().absolute().right_0().top_0().bottom_0().flex().items_center().invisible().group_hover(id.clone(), |d| d.visible()).child(
                 ink.does(div().px(px(5.)).py(px(3.)).rounded(px(2.)).bg(PANEL_SOLID).text_color(DIM), "leave", if r.out { "back" } else { "out" }, &r.name).hover(|d| d.text_color(GOLD)).child(icon(if r.out { '\u{f0e2}' } else { '\u{f05e}' }, XS)).tooltip(tip(if r.out { "Count it again" } else { "Leave out: it stops counting" })));
             let (name, line) = (format!("price:{}", r.name), Profit::priced(r.out, r.mine));
-            let opens = ink.types(&name, &typed_as(r));
+            let opens = Arc::new(ink.types(&name, &typed_as(r)));
+            // Its menu, as in the window.
+            let menu: On<Ask> = { let (opens, f, session, of) = (opens.clone(), self.0.clone(), n.id.clone(), r.name.clone()); on(move |a, w: &mut Window, cx: &mut App| match a {
+                Ask::Edit => opens(w, cx),
+                Ask::Reset => f.act(Do::Price(session.clone(), of.clone(), None)),
+                Ask::Out(out) => f.act(Do::Out(session.clone(), of.clone(), out)),
+                Ask::Remove => (),
+            }) };
+            let (popups, of) = (ink.popups().clone(), card(&r.name));
             let end = match ink.box_of(&name) {
                 Some(f) => well(true).placed("price-box").w(woke_ui::look::wide(70.)).h(woke_ui::look::tall(20.)).px(px(4.)).child(f).into_any_element(),
                 None => div().flex().items_center().gap(px(3.)).children(paused(&sum, r)).child(hint(line.number(SharedString::from(format!("price {}", r.name)), worth(r, &n.rates), &on(move |_, w: &mut Window, cx: &mut App| opens(w, cx))), &sum, r)).into_any_element(),
             };
-            cells_of(div().placed(id.clone()).group(id).relative().flex().flex_none().items_center(), r, false, act, end).into_any_element()
+            cells_of(div().placed(id.clone()).group(id).relative().flex().flex_none().items_center(), r, false, act, end)
+                .on_mouse_down(gpui::MouseButton::Right, move |e: &gpui::MouseDownEvent, w, cx| { cx.stop_propagation(); item::menu(&of, line.menu(&menu), e.position, &popups, w, cx) }).into_any_element()
         };
         let more = t.rows.len().saturating_sub(IN_CARD);
         div().flex().flex_col().gap(px(6.)).px(px(PAD)).pt(px(6.)).child(stats(&sum, &n.rates)).children(chips(&sum)).children(chart(&sum.chart))
