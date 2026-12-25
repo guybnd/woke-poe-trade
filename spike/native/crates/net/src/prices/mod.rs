@@ -14,6 +14,7 @@ pub mod index;
 pub mod list;
 pub mod lookup;
 pub mod overview;
+pub mod past;
 pub mod poe2;
 pub mod search;
 pub(crate) mod shared;

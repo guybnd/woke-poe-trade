@@ -25,6 +25,7 @@ use woke_loot::currency::STEP_NAMES;
 use woke_loot::price_review::{change_text, days_ago, doubt_why, drift_text, kept_drift, move_pct, week_against};
 use woke_loot::step_hold::{Answer, Review};
 use woke_loot::style::Patch;
+use woke_net::prices::past::days_text;
 use woke_net::prices::units::ago_phrase;
 use woke_ui::widgets::tip;
 
@@ -35,7 +36,7 @@ const MODES: [(&str, &str, &str, &str); 3] = [
 ];
 const TICK_HELP: &str = "Tick moves, then Apply.\n- [[Shift + Click]] a box to tick every row between it and the last one you clicked.\n- The box on each list header ticks every row in that list.\n- Doubtful rows and rows that would hide an item start unticked.\n- Right-click a ticked row to keep the ticked ones or ask about them tomorrow.";
 
-struct LogRow { m: Logged, item: Item, week: Vec<f64> }
+struct LogRow { m: Logged, item: Item, week: Vec<f64>, days: usize }
 struct Prices {
     p: PageCx,
     focus: FocusHandle,
@@ -231,7 +232,7 @@ impl Prices {
     fn week_tip(&self, l: &Line, cx: &App) -> String {
         let w = &l.trust.week;
         let of = l.trust.week_of.as_ref().map_or(String::new(), |n| format!(" of {n}, its top unique"));
-        let line = format!("poe.ninja, last 7 days{of}: {} to {}", self.price(w[0], cx), self.price(w[w.len() - 1], cx));
+        let line = format!("poe.ninja, last {}{of}: {} to {}", days_text(l.trust.days), self.price(w[0], cx), self.price(w[w.len() - 1], cx));
         if !week_against(w, l.m.was, l.m.live) { return line }
         format!("{line}\n{}: Tomorrow asks again with a newer price.", if l.up() { "Higher than your filter's price, but falling this week" } else { "Lower than your filter's price, but rising this week" })
     }
@@ -404,7 +405,7 @@ impl Prices {
         let lines = open.then(|| rows.iter().map(|l| {
             let (m, one) = (&l.m, answers([l]));
             let id = |what: &str| SharedString::from(format!("soon-{what}-{}", m.key));
-            columns(28.).child(name_col().child(self.named(id("name"), &m.name, &l.item, cx))).child(self.full(id("steps"), l, cx)).child(self.old_new(m.was, m.live, m.to > m.from, cx)).child(week_cell(id("week"), &l.trust.week))
+            columns(28.).child(name_col().child(self.named(id("name"), &m.name, &l.item, cx))).child(self.full(id("steps"), l, cx)).child(self.old_new(m.was, m.live, m.to > m.from, cx)).child(week_cell(id("week"), &l.trust.week, l.trust.days))
                 .child(end_col().child(div().placed(id("when")).num(XS).text_color(WARN).child(in_text(l.at, self.now)).tooltip(tip(format!("Moves {} if poe.ninja's price stays past the step's line{}", until_text(l.at), if m.doubt { " (3 days: few listings or a 10x rise)" } else { "" })))))
                 .child(last_col().child(icon_button(id("apply"), '\u{f00c}', format!("Move {} to {} now", m.name, step_name(m.to))).text_color(ACCENT).on_click(cx.listener(move |this, _, _, cx| this.answer(one.clone(), Answer::Apply, true, cx)))))
         }).collect::<Vec<_>>());
@@ -426,14 +427,14 @@ impl Prices {
                 let cat = Cat::ALL.iter().copied().find(|c| c.as_str() == m.c.as_str()).unwrap_or(Cat::Orbs);
                 let steps = step_col().flex().items_center().gap(px(4.)).child(self.tag(cat, m.f, cx)).map(|d| if m.w == Who::Kept { d.child(div().flex_1().num(XS).text_color(DIM).child("stayed")) } else { d.child(arrow()).child(self.tag(cat, m.t, cx)) });
                 let who = match m.w { Who::Auto => "by itself", Who::You => "you applied", Who::Kept => "you kept it" };
-                columns(28.).when(m.w == Who::Kept, |d| d.opacity(0.8)).child(name_col().child(self.named(id("name"), &m.n, &r.item, cx))).child(steps).child(self.old_new(m.a, m.b, m.t > m.f, cx)).child(week_cell(id("week"), &r.week))
+                columns(28.).when(m.w == Who::Kept, |d| d.opacity(0.8)).child(name_col().child(self.named(id("name"), &m.n, &r.item, cx))).child(steps).child(self.old_new(m.a, m.b, m.t > m.f, cx)).child(week_cell(id("week"), &r.week, r.days))
                     .child(end_col().child(div().placed(id("who")).num(XS).text_color(if m.w == Who::Auto { DIM } else { ACCENT }).child(who).tooltip(tip(time_text(m.at))))).child(last_col()).into_any_element()
             }).collect(),
         });
         div().flex().flex_col().flex_none().child(head).children(body.into_iter().flatten()).into_any_element()
     }
 }
-fn rows_of(list: Vec<Logged>, items: &Items) -> Vec<LogRow> { list.into_iter().map(|m| { let (item, week) = items.logged(&m); LogRow { m, item, week } }).collect() }
+fn rows_of(list: Vec<Logged>, items: &Items) -> Vec<LogRow> { list.into_iter().map(|m| { let (item, week, days) = items.logged(&m); LogRow { m, item, week, days } }).collect() }
 
 fn arrow() -> Div { div().flex_none().num(XS).text_color(FAINT).child("→") }
 fn hint_(t: impl Into<SharedString>) -> Div { div().min_w_0().truncate().num(XS).text_color(DIM).child(t.into()) }
@@ -451,8 +452,8 @@ fn price_col() -> Div { div().flex().flex_none().w(px(150.)).items_center().just
 fn week_col() -> Div { div().flex_1().min_w(px(48.)) }
 fn end_col() -> Div { div().flex().flex_none().w(px(76.)).justify_end() }
 fn last_col() -> Div { div().flex().flex_none().w(px(24.)).justify_center() }
-fn week_cell(id: SharedString, week: &[f64]) -> Div {
-    week_col().when(week.len() > 1, |d| d.child(div().placed(id).w_full().h(px(16.)).child(spark(week, if week[week.len() - 1] >= week[0] { UP } else { DOWN })).tooltip(tip("poe.ninja, last 7 days"))))
+fn week_cell(id: SharedString, week: &[f64], days: usize) -> Div {
+    week_col().when(week.len() > 1, |d| d.child(div().placed(id).w_full().h(px(16.)).child(spark(week, if week[week.len() - 1] >= week[0] { UP } else { DOWN })).tooltip(tip(format!("poe.ninja, last {}", days_text(days))))))
 }
 /// The labels as they drop, for a move's hover.
 struct Labels([(u8, Option<Patch>); 2], SharedString);

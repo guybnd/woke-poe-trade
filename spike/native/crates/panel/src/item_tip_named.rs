@@ -163,16 +163,17 @@ impl Strip {
         } else {
             "each".into()
         };
-        let graph: Vec<f64> = self.row.graph.iter().flatten().copied().collect();
-        let change = graph.last().map(|v| {
+        let week = crate::ninja::span_of(&self.row, crate::ninja::Span::Week, self.poe2);
+        let change = week.as_ref().map(|(_, v, _)| {
             let abs = v.abs();
             let n = if abs >= 10. { format!("{}", abs.round()) } else { format!("{abs:.1}") };
             (format!("{}{n}%", if *v >= 0. { '+' } else { '\u{2212}' }), if *v >= 0. { UP } else { DOWN })
         }).unwrap_or(("\u{2014}".into(), FAINT));
+        let (graph, days) = week.map_or((vec![], 7), |w| (w.0, if w.2 < woke_net::prices::past::WEEK { w.2 } else { 7 }));
         let line = || div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(2.)).px(px(12.)).py(px(6.)).bg(ca(0xffffff, 0.03)).border_t_1().border_color(ca(edge, 0.4)).num(SM);
         div().relative().flex().flex_col().children(woke_ui::places::word(|| format!("sells for {}", r.unit_price(chaos))))
             .child(line().child(price_text(&r.unit_price(chaos), 13., self.poe2)).child(dim(each)).children(self.row.variant.clone().map(dim))
-                .child(div().ml_auto().flex_none().flex().gap(px(4.)).child(div().text_color(change.1).child(change.0)).child(dim("7d".into())))
+                .child(div().ml_auto().flex_none().flex().gap(px(4.)).child(div().text_color(change.1).child(change.0)).child(dim(format!("{days}d"))))
                 .when(graph.len() > 1, |d| d.child(div().flex_none().w(px(72.)).child(spark(graph, 20.)))))
             .children(self.held.clone().map(|t| line().text_color(WARN).child(div().min_w_0().child(t))))
     }
