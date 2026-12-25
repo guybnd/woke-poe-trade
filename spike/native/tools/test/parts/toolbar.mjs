@@ -11,6 +11,7 @@ import { sleep } from '../session.mjs'
 import { gameFolder, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
 import { chartOnScreen, LAYOUT, leaveReads, POINT, readerOn, tellPage } from './net-worth.mjs'
 import { searchSays, searchTyped, searchUp } from './ctrl-space.mjs'
+import { shutWindow } from './trades-read.mjs'
 
 const show = v => JSON.stringify(v)
 /** A boss's room, a map and a hideout of each game: `[area, name, level]`. */
@@ -440,8 +441,8 @@ const cards = [
     await p.wait(() => at(p, 'row-settings'), 2000)
     await p.key('Up'); await sleep(200)
     await p.key('Enter')
-    finds.check('Up and Enter open Settings', await p.wait(() => p.shows('settings'), 5000), (await p.tools())?.join(', '))
-    finds.check('on Icon row', await p.wait(async () => /Icon row/.test(await p.js("document.querySelector('[data-wm-type=\"settings\"]')?.textContent ?? ''")), 3000))
+    finds.check('Up and Enter open Settings', await p.at('overlay', 'settings', 5000), names(p))
+    finds.check('on Icon row', await p.wait(() => at(p, 'main') && all(p, 'Icon row', at(p, 'main'), 'words').length > 0, 3000), names(p))
     await p.keep('settings-icon-row')
   })
 ]
@@ -617,9 +618,10 @@ const bar = [
         await sleep(350)
         await p.key('Enter')
       }
-      finds.check(`${name} opens`, await p.wait(() => p.shows(type), 8000), (await p.tools())?.join(', '))
+      finds.check(`${name} opens`, await p.at('overlay', type, 8000), names(p))
       await sleep(700)
       await p.keep(`look-after-${type}`)
+      if (at(p, type)) await shutWindow(p, type)
       await p.tidy()
     }
     await p.overlay(true)
