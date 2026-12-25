@@ -4,6 +4,8 @@
 pub mod bonus;
 pub mod card;
 pub mod entry;
+pub mod feature;
+pub mod library;
 pub mod lists;
 pub mod plan;
 pub mod poe2;

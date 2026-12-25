@@ -7641,6 +7641,7 @@ dependencies = [
  "woke-base",
  "woke-core",
  "woke-feature",
+ "woke-net",
  "woke-panel",
  "woke-price",
  "woke-search-rows",
