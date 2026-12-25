@@ -7336,6 +7336,7 @@ dependencies = [
  "woke-capture",
  "woke-choices",
  "woke-core",
+ "woke-craft",
  "woke-desktop",
  "woke-dock",
  "woke-feature",
