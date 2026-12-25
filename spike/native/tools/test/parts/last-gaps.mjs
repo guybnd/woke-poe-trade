@@ -8,7 +8,7 @@ import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { CARD, STRICTER, enter, gameFolder, once, saved as savedFilter, sent, shut as shutFilter, stepOf, strict, whole, withFilter, word } from './loot-filter.mjs'
 import { read } from './idle-cost.mjs'
-import { IN, ITEMS, area, config, files, isOn, names, of, page, pct, press, saved, seen, shut, shutSettings, turn, up, widget, win, windowUp } from './settings-page.mjs'
+import { IN, ITEMS, area, config, files, glides, isOn, names, of, page, pct, press, saved, seen, shut, shutSettings, turn, up, widget, win, windowUp } from './settings-page.mjs'
 
 // ---- the price check's window ----
 
@@ -242,7 +242,7 @@ async function animations (p, finds, s, on) {
   return finds.check(`Animations goes ${on ? 'on' : 'off'}, and is saved`, ok, String(config(s)?.animations))
 }
 const movement = part('movement', 150, "Settings comes into place and its pages slide in, while a click works at once: a page is picked while the window is still on its way. With Animations off the window and its pages are there in the first picture.", `Each movement is made ${SLOWER} times as long for the pictures. That Windows' own switch for animations does the same, and what else moves (notes, menus, folds): those are tested without Windows.`, async (p, finds, ctx, s) => {
-  p.glides = OVER
+  glides.set(p, OVER)
   // Opened once by way of All tools, if it has no button yet.
   await page(p, 'Price check')
   await sleep(OVER)
@@ -270,7 +270,7 @@ const movement = part('movement', 150, "Settings comes into place and its pages 
   await p.overlay(false)
 })
 const scrolling = part('smooth-scrolling', 180, 'The wheel and Page Down glide to where they end, on a page of Settings; with Animations off they are there in the first picture.', `Each glide is made ${SLOWER} times as long for the pictures. The middle button: the test has no such button.`, async (p, finds, ctx, s) => {
-  p.glides = OVER
+  glides.set(p, OVER)
   const round = async on => {
     await page(p, 'Price check')
     await sleep(OVER)

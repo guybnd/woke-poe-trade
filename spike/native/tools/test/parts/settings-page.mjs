@@ -108,6 +108,8 @@ async function openSettings (p) {
   if (!await p.wait(() => up(p), 10000)) throw new NotReached("Settings didn't open")
   await sleep(500)
 }
+/** How long a turn of the wheel glides for this player, where a part makes movements longer. */
+export const glides = new WeakMap()
 /**
  * Scrolls `list` or `main` until `find` answers a box that isn't cut off there. Null: it isn't on it,
  * from top to bottom.
@@ -125,7 +127,7 @@ async function reach (p, area, find) {
     await p.act(`wheel ${by}`)
     const moved = await p.wait(() => now() !== was, 400, 30)
     // It glides there, and a press on its way stops it where it is seen.
-    await sleep(p.glides ?? 230)
+    await sleep(glides.get(p) ?? 230)
     return moved
   }
   for (let i = 0; i < 80; i++) if (!await turnTo(1200)) break
