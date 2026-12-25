@@ -478,13 +478,13 @@ impl Render for Frame {
             Some(h) => d.h(own(h)),
             // Rows that are on their way don't make it jump.
             None => d.max_h(own(high)).when(busy, |d| d.min_h(own(f64::from(f32::from(was)).min(high)))),
-        }).bg(PANEL_SOLID).text_color(FG).num(MD)
+        }).text_color(FG).num(MD)
             .on_mouse_down(MouseButton::Right, cx.listener(|f, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); if !price::units_menu(e.position, &f.popups, cx) && !typing(w) { f.menu(e.position, cx) } }))
             .capture_any_mouse_down(|_, _, _| price::forget());
-        let inside = if small { inside.child(title).child(self.popups.clone()) } else {
+        let inside = if small { inside.bg(PANEL_SOLID).child(title).child(self.popups.clone()) } else {
             inside.border_1().border_color(c(0)).child(crate::site::inside(Some(cx.entity_id())))
-                .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().size_full())
-                .child(div().flex().flex_col().flex_1().min_h_0().mt(px(BAR)).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(ca(0x0a0806, 0.55)).map(|d| match beside {
+                .child(art::floor(set))
+                .child(div().flex().flex_col().flex_1().min_h_0().mt(px(BAR)).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(woke_ui::look::VEIL).map(|d| match beside {
                     None => d.child(self.body.view()),
                     Some((b, room)) => {
                         let list = self.parts((b.width.into(), room as usize), s, z)[0];

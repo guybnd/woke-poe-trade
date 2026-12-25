@@ -173,9 +173,9 @@ pub fn look_page(poe2: bool) -> Page {
     let mut p = Page::new("")
         .part("Size", vec![Row::slider("size", "UI size", look_number("woke.uiSize", 100.), 100., (70., 160., 5.), "%").late().hint("Makes everything bigger or smaller together: panels, the price check, pinned things, menus and tooltips. Fine-tune each part below.").words("scale zoom bigger")])
         .part("Fine-tune each part", vec![
-            Row::slider("text", "Text size", look_number("woke.textScale", 100.), 100., (70., 150., 5.), "%").hint("Makes text bigger or smaller everywhere. Windows keep their width."),
+            Row::slider("text", "Text size", look_number("woke.textScale", 100.), 100., (70., 150., 5.), "%").late().hint("Makes text bigger or smaller everywhere. Windows keep their width."),
             Row::switch("auto", "Match the game window", match_window, true).hint("Panel size 100% at 1080p, about 135% at 1440p."),
-            Row::slider("panels", "Panel size", look_number("woke.uiScale", 100.), 100., (70., 160., 5.), "%").hint("Sizes the toolkit's panels, text included.").off(auto).no_reset(),
+            Row::slider("panels", "Panel size", look_number("woke.uiScale", 100.), 100., (70., 160., 5.), "%").late().hint("Sizes the toolkit's panels, text included.").off(auto).no_reset(),
             Row::slider("window", "Price check window size", window, 100., (62.5, 200., 6.25), "%").late().hint("Mainly sizes price check, map check and this settings window, text included."),
             Row::slider("pinned", "Pinned size", look_number("woke.pinScale", 100.), 100., (50., 100., 5.), "%").hint("Sizes the cards you pinned to stay on screen while you play, apart from the rest."),
         ]).folded_at(look_switch("woke.sizeFineTune", false))
