@@ -131,7 +131,7 @@ fn essences_of_the_screenshots() {
 #[test]
 fn unnamed_runes_of_the_screenshots() {
     let g = golden();
-    let mut some = 0;
+    let (mut some, mut named) = (0, 0);
     for shot in g["screens"]["runes"].as_array().unwrap() {
         let d = Desk::<Solver>::new(solver::KIND, Game::Poe2, json!({}), &[]);
         d.all.told("runeshape-scan", &json!({ "type": "state", "running": true, "once": true }));
@@ -140,13 +140,16 @@ fn unnamed_runes_of_the_screenshots() {
         let end = Instant::now() + Duration::from_secs(5);
         loop {
             let got = d.h.state().map_or(Value::Null, |s| json!(s.unnamed.iter().map(|u| json!([u.id, u.place])).collect::<Vec<_>>()));
-            if got == shot[2] { break }
+            // Native names some that today's app can't (over/tests/rules.rs), and none is new.
+            let today = shot[2].as_array().unwrap();
+            if got.as_array().is_some_and(|g| g.iter().all(|u| today.contains(u))) { named += today.len() - got.as_array().unwrap().len(); break }
             assert!(Instant::now() < end, "{}\nours  {got}\ntoday {}", shot[0], shot[2]);
             std::thread::sleep(Duration::from_millis(3));
         }
         some += shot[2].as_array().unwrap().len();
     }
-    assert!(some > 0);
+    println!("{some} unnamed today, {named} of them named here");
+    assert!(some > 0 && named > 0);
 }
 
 #[test]

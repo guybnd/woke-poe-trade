@@ -24,7 +24,7 @@ export const library = c => {
 export const KEYS = {
   'woke-map-mods': { hotkey: 'Alt + M' },
   'woke-essence-scan': { hotkey: 'Alt + V' },
-  'woke-runeshape-scan': { scanHotkey: 'Alt + Q', carryHotkey: 'Alt + U', resetHotkey: 'Ctrl + Alt + G' },
+  'woke-runeshape-scan': { hotkey: 'Alt + J', scanHotkey: 'Alt + Q', carryHotkey: 'Alt + X', keysJX: true, resetHotkey: 'Ctrl + Alt + G' },
   'woke-loot-filter': { sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', reloadHotkey: 'Ctrl + Alt + F', stricterHotkey: 'Alt + BracketRight', looserHotkey: 'Alt + BracketLeft' }
 }
 /** A tool with these settings. Where a new player has it nowhere yet it's added as one who has had it for a while: with its own keys, and shut. */
@@ -165,17 +165,17 @@ const parts = [
     await mustLibrary(p)
     await shutWindow(p, LIB)
   }),
-  part('hotkey-with-alt', 45, 'A field that waits for a hotkey takes Alt + J, and Escape only ends the waiting.', "The key itself isn't pressed in the game after that.", async (p, finds, ctx, s) => {
+  part('hotkey-with-alt', 45, 'A field that waits for a hotkey takes Alt + O, and Escape only ends the waiting.', "The key itself isn't pressed in the game after that.", async (p, finds, ctx, s) => {
     const hotkey = () => saved(s, ctx.game).find(e => e.id === 1)?.hotkey ?? null, waits = () => says(p, LIB, 'Press a key')
     await mustLibrary(p)
     await filter(p, 'test 1')
     await inRow(p, 'saved-1', 'edit')
     await tapIn(p, LIB, 'entry-hotkey')
     finds.check('it waits for a key', await p.wait(waits, 2000), wordsIn(p, windowOf(p, LIB)).join(', '))
-    await p.key('Alt+J')
+    await p.key('Alt+O')
     finds.check('a key ends the waiting', await p.wait(() => !waits(), 2000))
     await tapIn(p, LIB, 'form-save')
-    finds.check('Alt + J is saved', await p.wait(() => hotkey() === 'Alt + J', 6000, 150), String(hotkey()))
+    finds.check('Alt + O is saved', await p.wait(() => hotkey() === 'Alt + O', 6000, 150), String(hotkey()))
     await inRow(p, 'saved-1', 'edit')
     await tapIn(p, LIB, 'entry-hotkey')
     if (!await p.wait(waits, 2000)) throw new NotReached("it doesn't wait for a key a second time")
@@ -183,7 +183,7 @@ const parts = [
     finds.check('Escape ends the waiting, and the window and its form stay', await p.wait(() => !waits(), 2000) && !!windowOf(p, LIB) && !!await spot(p, LIB, 'form') && !await p.front())
     await tapIn(p, LIB, 'form-save')
     await sleep(1500)
-    finds.check('with the key as it was', hotkey() === 'Alt + J', String(hotkey()))
+    finds.check('with the key as it was', hotkey() === 'Alt + O', String(hotkey()))
     await shutWindow(p, LIB)
   }),
   part('f5-and-zoom-in-tools', 60, "With the keyboard in a tool, F5, Ctrl + R, Ctrl + F and zoom do nothing; copy, paste and a row's right click work.", '', async (p, finds, ctx) => {

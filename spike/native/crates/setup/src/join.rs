@@ -24,7 +24,7 @@ pub struct Joined {
 /// Each app's own, or only where it was last: never taken, never named.
 const OWN: &[&str] = &[
     "wmId", "wmType", "wmWants", "wmZorder", "wmFlags", "wmTitle", "configVersion", "version", "setupDone", "logKeys", "fieldsGame", "alertState", "lastOpened", "openCount", "seenUntil",
-    "seenLines", "session", "recent", "queries", "newsOpen", "welcome", "rateTime", "inflation", "dismissed", "aptImported", "aptImportedFinal", "keysCV", "keyMoved", "poeReFolders",
+    "seenLines", "session", "recent", "queries", "newsOpen", "welcome", "rateTime", "inflation", "dismissed", "aptImported", "aptImportedFinal", "keysCV", "keysJX", "keyMoved", "poeReFolders",
 ];
 /// Where a window or its page was left: taken where we have none, never named.
 const VIEW: &[&str] = &["tab", "view", "kind", "sort", "sortBy", "lastFolder", "closedFolders", "folderOrder", "buildOrder", "wokeSizes", "leagues", "hints", "betrayalAt", "poe2View", "lastBase", "lastLevel", "leftW"];

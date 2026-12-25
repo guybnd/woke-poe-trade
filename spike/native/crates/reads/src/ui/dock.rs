@@ -9,6 +9,7 @@ use crate::wickerman::{self, Wickerman};
 use gpui::{AnyElement, Div, IntoElement, SharedString, div, linear_color_stop, linear_gradient, prelude::*, px};
 use std::sync::Arc;
 use woke_dock::play::look::{Choice, Led, Look};
+use woke_dock::play::row::{Row, set_tip};
 use woke_dock::play::{Id, Ink, Tool, World};
 use woke_feature::Handle;
 use woke_ui::look::tall;
@@ -73,6 +74,8 @@ impl Tool for EssenceIcon {
 // ---- Expedition Solver ----
 
 const SOLVER: Id = "runeshape-scan";
+/// How to use it, in its card, among the row's closed hints.
+const HELP: &str = "scan-steps";
 pub struct SolverIcon(Handle<Solver>);
 impl SolverIcon { pub fn new(of: Handle<Solver>) -> SolverIcon { SolverIcon(of) } }
 impl Tool for SolverIcon {
@@ -92,8 +95,9 @@ impl Tool for SolverIcon {
             ..Look::of(w.facts, SOLVER, TITLE, s.icon_on || watches || s.message.is_some() || !s.carried.is_empty())
         }
     }
-    fn card(&self, _: &World, ink: &Ink) -> AnyElement {
+    fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.0.state() else { return div().into_any_element() };
+        let help = !Row::of(&w.settings.borrow()).tip_closed(HELP);
         let watching = s.watch == Light::On;
         let small = |t: String| div().body(XS).text_color(DIM).child(t);
         let hint = if watching { "Re-reads the screen whenever a panel below is open. Stops by itself after 30 min out of game.".into() }
@@ -117,10 +121,15 @@ impl Tool for SolverIcon {
         if watching { open.push(Bit::Text(" Marks appear on their own, no key needed.")) }
         card(ink, div().child(match (&s.message, s.paused()) { (Some(m), _) => trouble(m, false), (None, true) => small(WAITS.into()).px(PAD).pt(px(8.)), _ => div() })
             .child(div().flex().flex_col().items_start().gap(px(4.)).px(PAD).pt(px(8.)).pb(px(2.))
-                .child(div().placed("mode").flex().border_1().border_color(FRAME).rounded(px(2.)).bg(WELL).overflow_hidden().child(way("passive", "Passive", !watching, false)).child(div().w(px(1.)).bg(FRAME)).child(way("always", "Always on", watching, watching)))
-                .child(small(hint)))
-            .child(div().flex().flex_col().gap(px(6.)).px(PAD).pt(px(6.)).child(step("1", sentence(open))).child(step("2", div().child(read).child(legend(s.prices)))).child(step("3", sentence(take))))
-            .children(s.read_key.as_ref().filter(|_| !watching && s.rumours).map(|k| sentence(vec![Bit::Keys(k), Bit::Text("also rates "), Bit::Lit("Island Rumours "), Bit::Text("(S+ to D) and a charted island's tooltip.")]).px(PAD).pt(px(6.)).body(XS).text_color(DIM)))
+                .child(div().flex().w_full().items_center().gap(px(8.)).child(div().placed("mode").flex_none().flex().border_1().border_color(FRAME).rounded(px(2.)).bg(WELL).overflow_hidden().child(way("passive", "Passive", !watching, false)).child(div().w(px(1.)).bg(FRAME)).child(way("always", "Always on", watching, watching)))
+                    // With the instructions away its key is said here.
+                    .children(if help { None } else if watching { s.watch_key.as_ref() } else { s.read_key.as_ref() }.map(|k| keys(k).placed("mode-key").tooltip(tip(if watching { "Always on: on or off" } else { "Reads the screen once" }))))
+                    .child(div().flex_1())
+                    .child(if help { ink.does(div().flex().items_center().gap(px(4.)).body(XS).text_color(FAINT), "help-close", "help", "").child("Hide help").child(icon('\u{f00d}', XS)).tooltip(tip("Put these instructions away for good. A small ? brings them back")) }
+                        else { ink.does(div().flex().size(tall(18.)).items_center().justify_center().rounded_full().border_1().border_color(LINE_STRONG).num(XS).text_color(DIM), "help-open", "help", "").child("?").tooltip(tip("How it works, and what the marks mean")) }.flex_none().hover(|s| s.text_color(GOLD_HI))))
+                .children(help.then(|| small(hint))))
+            .children(help.then(|| div().flex().flex_col().gap(px(6.)).px(PAD).pt(px(6.)).child(step("1", sentence(open))).child(step("2", div().child(read).child(legend(s.prices)))).child(step("3", sentence(take)))))
+            .children(s.read_key.as_ref().filter(|_| help && !watching && s.rumours).map(|k| sentence(vec![Bit::Keys(k), Bit::Text("also rates "), Bit::Lit("Island Rumours "), Bit::Text("(S+ to D) and a charted island's tooltip.")]).px(PAD).pt(px(6.)).body(XS).text_color(DIM)))
             .child(head("Taking to the next Remnant").child(div().flex_1()).children((!s.carried.is_empty()).then(|| count(s.carried.len()))))
             .map(|d| if s.carried.is_empty() { d.child(div().px(PAD).pt(px(2.)).pb(px(8.)).body(XS).text_color(FAINT).child("Empty.")) } else {
                 d.child(div().flex().flex_wrap().gap(px(4.)).px(PAD).pt(px(2.)).pb(px(8.)).children(s.carried.iter().map(|r| slot(r, ""))))
@@ -135,6 +144,7 @@ impl Tool for SolverIcon {
             "clear" => { self.0.act(solver::Do::Clear); w.note(SOLVER, CLEARED, Some((PUT_BACK, ""))) }
             PUT_BACK => self.0.act(solver::Do::PutBack),
             "area" => self.0.act(solver::Do::Area),
+            "help" => w.change(|s| { let shown = !Row::of(s).tip_closed(HELP); set_tip(s, HELP, !shown) }),
             _ => {}
         }
     }
