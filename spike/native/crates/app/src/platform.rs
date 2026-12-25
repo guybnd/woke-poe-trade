@@ -511,6 +511,8 @@ fn run(titles: Vec<String>) {
                 }
                 WM_HOTKEY => {
                     let id = msg.wParam.0 as i32;
+                    let late = (ticks() as u32).wrapping_sub(msg.time);
+                    if (SLOW.as_millis() as u32..60_000).contains(&late) { log(format!("slow: a hotkey is handled {late} ms after the press")) }
                     if HOTKEYS_ONLY.load(Ordering::Relaxed) { with(|s| { s.eaten.truncate(7); s.eaten.insert(0, ((msg.lParam.0 >> 16) as u16, msg.time)) }) }
                     if id == RESCUE_ID { rescue() }
                     else if id == ESCAPE_ID || id == SHIFT_ESCAPE_ID { escape_pressed() }
@@ -1396,7 +1398,7 @@ fn click_through(on: bool) { overlay_window::ask(true, |o| o.through = on) }
 
 /// False: Windows refused.
 fn force_foreground(target: HWND) -> bool {
-    let a = ask_front(target);
+    let a = timed("asking Windows for the front", || ask_front(target));
     if let Asked { given: false, gone: false, .. } = a { log(format!("Windows refused to change who is in front: {}; {}", in_front(), a.how())) }
     a.given
 }

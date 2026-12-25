@@ -96,8 +96,9 @@ fn work(done: isize) {
             unsafe { SendMessageW(hwnd(want.window), WM_NULL, None, None); }
             if WANT.lock().unwrap_or_else(|e| e.into_inner()).1 != n { continue }
         }
+        let asked = from.elapsed();
         make(&want, &mut has);
-        if from.elapsed() > WAITS { log(format!("the overlay's window answered after {} ms", from.elapsed().as_millis())) }
+        if from.elapsed() > WAITS { log(format!("the overlay's window answered after {} ms, {} of them before it was asked to change", from.elapsed().as_millis(), asked.as_millis())) }
         DONE.store(n, SeqCst);
         unsafe {
             let _ = SetEvent(HANDLE(done as *mut _));
