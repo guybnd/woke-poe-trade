@@ -7796,6 +7796,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-settings-window"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-core",
+ "woke-options",
+ "woke-panel",
+ "woke-searches",
+ "woke-settings",
+ "woke-trades",
+ "woke-ui",
+ "woke-window",
+]
+
+[[package]]
 name = "woke-setup"
 version = "0.0.0"
 dependencies = [
