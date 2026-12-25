@@ -40,6 +40,7 @@ mod place;
 mod play;
 mod play_filter;
 mod rig;
+mod sites;
 mod windows;
 use windows::Layer;
 use futures::StreamExt;
@@ -322,6 +323,8 @@ pub struct Overlay {
     /// The tools' own windows, and the order they and the check lie in.
     windows: Entity<woke_window::Windows>,
     layers: windows::Layers,
+    /// The sites in those windows, as last drawn.
+    sites_at: Vec<woke_pages::sites::Placed>,
     /// The loot filter's window, from its first opening until the game ends.
     loot: Option<Entity<Editor>>,
     /// While it's open, which it stays beside a check and with the game in front (then unseen).
@@ -852,7 +855,10 @@ impl Overlay {
         let own = self.windows.update(cx, |w, cx| { w.see(seen, cx); if seen { w.cover(cx) } else { vec![] } });
         let front = loot.into_iter().chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden))
             .map(|b| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)).collect();
-        self.tools.update(cx, |t, cx| { t.under(front); t.show(on, cx) });
+        // Out of sight nothing draws that would say so.
+        if !seen { woke_window::site::place(&[], cx) }
+        let sites = if seen { self.sites_at.clone() } else { vec![] };
+        self.tools.update(cx, |t, cx| { t.under(front); let any = !sites.is_empty(); t.own(sites, !on); t.show(on || any, cx) });
     }
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
@@ -860,6 +866,8 @@ impl Overlay {
             ToolsEvent::Changed => { self.see_typed(); self.save_settings(); self.apply_settings(cx); self.stand(cx); self.dock.update(cx, |_, cx| cx.notify()) }
             ToolsEvent::Saved => self.host.flushed(),
             ToolsEvent::Asked(said) => self.asked(said, window, cx),
+            ToolsEvent::SitesReady => { woke_window::site::ready(cx); cx.notify() }
+            ToolsEvent::Site(id, heard) => self.site_said(*id, heard, window, cx),
             ToolsEvent::Link(url) => if woke_pages::desk::is_web(url) { woke_ui::open_link(url, cx) },
             ToolsEvent::Slow(name) => self.opening(name.as_deref(), cx),
             ToolsEvent::Dock(icons) => {
@@ -1921,11 +1929,11 @@ impl Overlay {
                 // The list towards the screen's middle, and with a dragged window.
                 let beside = if f.right { f.left as f32 - SIDE_WIDTH * z } else { (f.left + f.width) as f32 };
                 div().absolute().size_full().children(circle)
-                    .child(stand(f.left as f32).w(px(f.width as f32))
+                    .child(stand(f.left as f32).w(px(f.width as f32)).child(woke_window::site::over_as(sites::CHECK))
                         .child(look::window(z, view.draw())).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
                             w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, _| this.redrawn()); });
                         }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()))
-                    .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(look::window(z, s))))
+                    .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(woke_window::site::over_as(sites::CHECK)).child(look::window(z, s))))
             }
             Shown::Rule { card, right } => {
                 // Beside the game's side panel, half way down.
@@ -1963,6 +1971,7 @@ impl Overlay {
 impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
+        woke_window::site::begin();
         self.see_tools(screen, cx);
         self.windows_in_sight(window, cx);
         self.tips_here(cx);
@@ -2035,6 +2044,7 @@ impl Render for Overlay {
             .children(self.kept_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
+            .child(self.sites_ears(cx))
             .children({
                 if let Some(b) = self.dock.read(cx).popup_at().filter(|_| self.dock_up()) { woke_ui::places::put("popup", b, self.scale) }
                 woke_ui::places::told()
@@ -2147,6 +2157,8 @@ pub fn run(args: &[String]) {
                 WebEvent::Log(line) => this.say(line.clone()),
             });
             let tools = cx.new(|cx| Tools::new(settings.clone(), host.clone(), cx));
+            Overlay::join_sites(&tools, cx);
+            crate::features::sites(&host.features, cx);
             let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
             let windows = cx.new(|_| {
                 let mut all = woke_window::Windows::new(false);
@@ -2211,7 +2223,7 @@ pub fn run(args: &[String]) {
                 open: None,
                 game: Game::Poe1,
                 windows,
-                layers: Default::default(),
+                layers: Default::default(), sites_at: vec![],
                 loot: None,
                 undo: None,
                 typed: Default::default(),

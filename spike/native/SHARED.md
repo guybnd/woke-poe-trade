@@ -165,6 +165,29 @@ picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
 Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
 a name is plain and its menu has the row's own lines only.
 
+### Another site in the window
+
+`woke_window::site`. A page of another site (trade, a wiki) stands where you draw its
+pane, moves and hides with it, and comes back by itself if its browser had to start
+again. You never give it a place. pathofexile.com is shown with the player's login.
+
+- `Site::new(KIND, cx)`, kept by the body; `site.update(cx, |s, cx| s.go(url, cx))`.
+  Draw `bar(&site, buttons, cx)` (back, forward, load again, title, open in the browser)
+  and under it `div().flex_1().min_h_0().child(pane(&site, cx))`. `cx.observe(&site, ..)`
+  for a new title or load, `cx.subscribe` for `SiteEvent`.
+- Tabs with a site each: one `Site` per tab, and only the picked one's pane is drawn.
+  The others keep their pages a while, then load again where they were.
+- A page that works with the window shut (a live search) goes by the feature's state:
+  one line in `sites` of crates/app/src/features.rs,
+  `site::led_by(KIND, &handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
+  of the state, `tell` makes what the feature does with an answer or the page's end. The
+  window draws `site::of(KIND, cx)`.
+- `run` and `read` run scripts, seen or not. On pathofexile.com only those in
+  `woke_pages::signed::SCRIPTS` run: a new one is added there, and reviewed.
+- The page is a real browser over what we draw. Menus, tooltips, the window's notes and
+  windows in front get a hole by themselves. Something of your own over a pane needs
+  `.child(site::over())` in it.
+
 ## 3. The dock (ready)
 
 An icon over the game with its card is a `woke_dock::play::Tool`. A tool of your crate

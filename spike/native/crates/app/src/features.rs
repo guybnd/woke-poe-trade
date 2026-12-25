@@ -18,6 +18,9 @@ use woke_window::Windows;
 fn all(_to: &Features) {}
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(_of: &Features, _to: &mut Windows) {}
+/// Every page of another site that a feature leads, a line each: it stays as long as the feature
+/// wants it, with the window shut too. `if let Some(h) = of.get::<Searches>() { woke_window::site::led_by(KIND, &h, wish, tell, cx) }`.
+pub fn sites(_of: &Features, _cx: &mut gpui::App) {}
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
 pub fn icons(_of: &Features, _to: &mut Play, _cx: &mut gpui::Context<Play>) {}
 

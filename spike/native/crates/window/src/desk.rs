@@ -147,6 +147,10 @@ impl Windows {
     pub fn kind(&self, id: i64) -> Option<&'static str> { self.all.iter().find(|o| o.id == id).map(|o| o.kind) }
     /// What they cover, their menus too, on the screen.
     pub fn cover(&self, cx: &App) -> Vec<Bounds<Pixels>> { self.all.iter().filter(|o| o.open).flat_map(|o| { let (at, menu) = o.frame.read(cx).place(cx); std::iter::once(at).chain(menu) }).filter(|b| b.size.width > Pixels::ZERO).collect() }
+    /// The one a part of the screen is in, of those of a kind: a player can have a tool twice.
+    pub fn holder(&self, kind: &str, at: Bounds<Pixels>, cx: &App) -> Option<i64> { self.all.iter().find(|o| o.open && o.kind == kind && o.frame.read(cx).place(cx).0.contains(&at.center())).map(|o| o.id) }
+    /// Something beside the overlay was clicked: no menu stays open.
+    pub fn close_menus(&self, cx: &mut App) { for o in self.all.iter().filter(|o| o.open) { o.frame.update(cx, |f, cx| f.close_menu(cx)) } }
     /// The newest note with an Undo.
     pub fn undo_since(&self, cx: &App) -> Option<(Instant, Entity<Frame>)> { self.all.iter().filter(|o| o.open).filter_map(|o| Some((o.frame.read(cx).undo_since()?, o.frame.clone()))).max_by_key(|a| a.0) }
 }
