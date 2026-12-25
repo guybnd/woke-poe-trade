@@ -2,7 +2,7 @@
 //! bytes depend on them.
 
 use crate::Str;
-use std::cmp::Ordering;
+
 pub use woke_base::text::{base36, utf16 as len};
 pub use woke_net::js::{fixed, precision, round};
 
@@ -60,44 +60,9 @@ pub fn unique(v: impl IntoIterator<Item = Str>) -> Vec<Str> {
     v.into_iter().filter(|x| seen.insert(x.clone())).collect()
 }
 
-// ---- localeCompare -----------------------------------------------------------
-// ICU's root order for the characters item names use: spaces and marks before
-// digits before letters, accents only as a tie-break, then lower before upper.
+// ---- localeCompare
 
-fn primary(c: char) -> (u16, u8, u8) {
-    let (base, accent) = match c {
-        'ö' => ('o', 1),
-        'Ö' => ('O', 1),
-        'ó' => ('o', 2),
-        'á' => ('a', 4),
-        'é' => ('e', 1),
-        'è' => ('e', 2),
-        'ä' => ('a', 1),
-        'ü' => ('u', 1),
-        'û' => ('u', 2),
-        'í' => ('i', 1),
-        'ñ' => ('n', 1),
-        'â' => ('a', 2),
-        'ā' => ('a', 3),
-        _ => (c, 0),
-    };
-    const MARKS: &str = "\t\n\r _-–—,;:!?.'‘’\"“”()[]{}@*/\\&#%`´^¯¨°©®+±÷×<=>|~$";
-    let p = if base.is_ascii_alphabetic() {
-        1000 + (base.to_ascii_lowercase() as u16)
-    } else if base.is_ascii_digit() {
-        500 + base as u16
-    } else if let Some(i) = MARKS.chars().position(|m| m == base) {
-        i as u16 + 1
-    } else {
-        2000u16.saturating_add((base as u32).min(60000) as u16)
-    };
-    (p, accent, base.is_ascii_uppercase() as u8)
-}
-
-pub fn locale_cmp(a: &str, b: &str) -> Ordering {
-    let by = |pick: fn((u16, u8, u8)) -> u16| a.chars().map(|c| pick(primary(c))).cmp(b.chars().map(|c| pick(primary(c))));
-    by(|k| k.0).then_with(|| by(|k| k.1 as u16)).then_with(|| by(|k| k.2 as u16))
-}
+pub use woke_base::text::locale_cmp;
 
 pub fn sort_locale(v: &mut [Str]) {
     v.sort_by(|a, b| locale_cmp(a, b));

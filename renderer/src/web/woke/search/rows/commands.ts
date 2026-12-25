@@ -6,13 +6,13 @@ import { Host } from '@/web/background/IPC'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import type { Widget } from '@/web/overlay/widgets'
 import { openDiscord, openReportDialog } from '../../app/report'
-import { RUN_TIMER_TYPE, hotkeyTarget as timerTarget } from '../../campaign/run-timer'
+import { RUN_TIMER_TYPE, hotkeyTarget as timerTarget, parseHotkeyTarget } from '../../campaign/run-timer'
 import { ESSENCE_SCAN_TYPE, essenceHotkeyTarget, essenceOnceTarget } from '../../essence-scan/widget'
 import { LOOT_FILTER_TYPE, levelsOn, parseReloadHotkeyTarget, parseStrictnessTarget, reloadHotkeyTarget, strictnessHotkeyTarget } from '../../loot-filter/widget'
 import { isWidgetTypeOn } from '../../modules'
 import { RUNESHAPE_SCAN_TYPE, runeshapeHotkeyTarget } from '../../runeshape/widget'
 import { runUpdateCheck } from '../../settings/update-check'
-import { drawnNatively, filterKeyNatively } from '../../shared/native'
+import { drawnNatively, filterKeyNatively, toolKeyNatively } from '../../shared/native'
 import { toast } from '../../ui'
 import { nudgeUiSize, uiSize } from '../../ui/ui-size'
 import type { ActionEntry } from '../entries'
@@ -60,7 +60,8 @@ export function commandRows (wm: WidgetManager, more: () => SearchCommand[], clo
     verb: 'Do it',
     action: () => {
       const filterKey = parseStrictnessTarget(target)?.dir ?? (parseReloadHotkeyTarget(target) != null ? 'reload' : null)
-      if (!filterKey || !filterKeyNatively(filterKey)) Host.selfDispatch({ name: 'MAIN->CLIENT::widget-action', payload: { target } })
+      const native = filterKey ? filterKeyNatively(filterKey) : parseHotkeyTarget(target) != null && toolKeyNatively(RUN_TIMER_TYPE, target)
+      if (!native) Host.selfDispatch({ name: 'MAIN->CLIENT::widget-action', payload: { target } })
       close()
     }
   })
