@@ -10,7 +10,7 @@ import { middle, part, player } from '../player.mjs'
 import { Picture, grown } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import { ITEMS, config, page as settingsPage } from './settings-page.mjs'
-import { undoRemoved, wants } from './windows.mjs'
+import { undoOnPage, wants } from './windows.mjs'
 
 const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
@@ -125,6 +125,10 @@ export async function pages () {
 async function instead (p, s, type, url) {
   if (!await p.wait(() => p.js(`!!${top(type)}?.querySelector('webview')`), 5000)) throw new NotReached(`no site in ${type}`)
   await sleep(700)
+  // The tool shuts its site when the app says that one is gone for good. Why is in the app's log.
+  if (!await p.js(`!!${top(type)}?.querySelector('webview')`)) {
+    throw new Error(`the app took the site away from ${type}: ${p.session.log.filter(l => /site in a tool|browser window/.test(l)).slice(-3).join('; ') || 'its log says nothing of it'}`)
+  }
   s.pages.said.length = 0
   await p.js(`${top(type)}.querySelector('webview').src = ${show(url)}; 0`)
   if (!await p.wait(() => s.pages.said.includes('up'), 10000)) throw new NotReached(`the page of this PC never came up in ${type}`)
@@ -140,7 +144,7 @@ export async function allShut (p) {
 const open = o => async ctx => {
   const own = await pages()
   try {
-    const s = await player(ctx, { run: 'tools', title: `Woke tools ${ctx.game}`, saved: true, change: c => all(c, ctx.game), ...o(ctx) })
+    const s = await player(ctx, { run: 'tools', title: `Woke tools ${ctx.game}`, saved: true, change: c => all(c, ctx.game), ...o(ctx, own) })
     // A start on the same folder is another session: the page server stays the first one's.
     s.pages = own
     const { after } = s
@@ -273,8 +277,8 @@ const regex = part('regex-and-search-tools', 170, 'A search added to the Regex l
   await p.press('[data-row^="s:"] [data-qa="regex-remove"]', LIB)
   await p.act('move 5 5')
   finds.check('its bin takes it out', await p.wait(async () => !await has('Woke test rings'), 3000))
-  const undo = await p.wait(() => undoRemoved(p), 3000)
-  if (finds.check('a note with Undo comes', undo, show(p.places('overlay', 'words').map(w => w[0]).slice(0, 12)))) {
+  const undo = await p.wait(() => undoOnPage(p), 3000)
+  if (finds.check('a note with Undo comes', undo, show(await p.js(`[...document.querySelectorAll('[role="status"]')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())`)))) {
     await p.click(middle(undo))
     finds.check('Undo brings it back', await p.wait(() => has('Woke test rings'), 3000))
   }
@@ -407,11 +411,11 @@ const market = part('market', 130, "The Market has the saved answers' prices, so
   await tap(p2, MARKET, '.w-row [data-alert-chips]')
   finds.check('and its alert can be set there', await p2.wait(async () => await count(p2, MARKET, '[data-alert-editor] input') === 2, 2000))
 }, { covers: ['market'] })
-/** The names in the saved answers the Market's first list is made of. */
+/** The names in the saved answers the Market's first list is made of: the file crates/net/src/saved.rs answers with. */
 function answers (ctx) {
   const at = path.join(ctx.repo, 'testing/fixtures'), out = new Map()
   if (ctx.game === 1) {
-    const d = JSON.parse(fs.readFileSync(path.join(at, 'http/poe.ninja/poe1/api/economy/current/dense/overviews.json'), 'utf8'))
+    const d = JSON.parse(fs.readFileSync(path.join(at, 'native/overviews.json'), 'utf8'))
     for (const o of [...d.currencyOverviews, ...d.itemOverviews]) for (const l of o.lines) out.set(l.name, l.chaos)
   } else for (const f of fs.readdirSync(path.join(at, 'poe2-ninja'))) {
     const d = JSON.parse(fs.readFileSync(path.join(at, 'poe2-ninja', f), 'utf8'))
@@ -480,10 +484,16 @@ const building = part('path-of-building-files', 90, "The builds of the game's ow
   finds.check('with the new build in it', await p.wait(() => there('Woke new build'), 5000), show(await words(p, POB, '[data-row]')))
 }, { covers: ['path-of-building-files'] })
 
-const live = part('alert-live-search', 90, "A new result of a live search is counted and heard, once, with the overlay shut.", 'Its results are a page of this PC. The real trade site is never asked.', async (p, finds, ctx, s) => {
+const live = part('alert-live-search', 90, "A new result of a live search is counted and heard, once, with the overlay shut. One whose site can't be shown says that it stopped, and stays in the list.", 'Its results are a page of this PC. The real trade site is never asked.', async (p, finds, ctx, s) => {
   await p.must(TS, nameOf(TS))
+  const row = name => p.wait(async () => await count(p, TS, '[data-row^="s:"]', name) > 0, 3000), site = () => p.js(`!!${top(TS)}?.querySelector('webview')`)
+  // A start with saved answers has no browser for the trade site (crates/signin), as on a PC where that can't start.
+  await row('At the trade site')
+  await tap(p, TS, '[data-row^="s:"]', 'At the trade site')
+  finds.check("one at the trade site, whose browser can't start: it says that it stopped", await p.wait(() => p.js(`[...document.querySelectorAll('[role="status"]')].some(e => e.innerText.includes('The live search stopped'))`), 6000) && !await site())
+  finds.check('and it is still in the list, to be opened again', await row('At the trade site'))
   await tap(p, TS, '[data-row^="s:"]', 'Live one')
-  await instead(p, s, TS, s.pages.url('live'))
+  if (!await p.wait(() => s.pages.said.includes('up'), 10000)) throw new NotReached(`the page of this PC never came up in ${TS}`)
   await sleep(3500)
   await p.overlay(false)
   const badge = () => p.place('dock', 'icon trade-live')
@@ -823,9 +833,11 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
 export const SETTINGS = {
   tools: all,
   bare: (c, game) => { all(c, game); c.widgets = c.widgets.filter(w => !['woke-campaign', 'woke-mechanics'].includes(w.wmType)) },
-  live: (c, game) => {
+  /** `at`: a page of this PC that is a live search by its address. */
+  live: (c, game, at) => {
     all(c, game)
-    const entry = { id: 1, name: 'Live one', url: `${SITE(game)}/a/live`, category: 'Rings', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }, list = { levelling: true, entries: [entry] }
+    const entry = (id, name, url) => ({ id, name, url, category: '', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null })
+    const list = { levelling: true, entries: [entry(1, 'Live one', at), entry(2, 'At the trade site', `${SITE(game)}/a/live`)] }
     wants(c, TS, { wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 10, y: 12 }, liveAlert: true, followLeague: false, ...(game === 2 ? { entries: [], poe2: list } : list) })
   }
 }
@@ -836,7 +848,7 @@ const drawn = o => async ctx => { const s = await open(o)(ctx); s.lines = (...sa
 export default [
   { name: 'tool-windows', page: true, start: 90000, open: open(builds), parts: [others, regex, save, building, market, data] },
   { name: 'tool-windows-bare', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.bare(c, ctx.game) })), parts: [campaign] },
-  { name: 'tool-windows-live', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.live(c, ctx.game) })), parts: [live] },
+  { name: 'tool-windows-live', page: true, start: 90000, open: open((ctx, own) => ({ change: c => SETTINGS.live(c, ctx.game, own.url('live', '', '/a/live')) })), parts: [live] },
   { name: 'tool-windows-poe1', page: true, games: [1], start: 90000, open: open(() => ({})), parts: [eight] },
   { name: 'tool-windows-decks', page: true, games: [1], start: 90000, open: drawn(() => ({})), parts: [deck] },
   { name: 'tool-windows-over', page: true, start: 90000, open: open(() => ({})), parts: [over] },
