@@ -162,16 +162,19 @@ impl Panel {
 
     fn line(&self, row: gpui::Stateful<gpui::Div>, f: &StatFilter, fact: &Fact, cx: &mut Context<Self>) -> AnyElement {
         let (id, look) = (f.id, kind::look(f));
-        row.relative().flex().justify_center().items_center().gap(px(6.)).mx(px(6.)).py(px(3.)).px(px(67.)).rounded(px(2.)).cursor_pointer()
+        // The text stands in the middle until it needs the room beside the tier, and wraps only when the whole row is too short.
+        let words = self.words_on_hover(div().placed(("words", id.0 as usize)), f, None).flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(look.kind))
+            .children(Self::lead(&look)).children(gem_icon(f))
+            .when(f.not, |d| d.child(not_tag()))
+            .child(div().min_w_0().child(self.mod_text(f)).children(places::word(|| text::row_text(f))))
+            .children(ring_spot(f));
+        let tier = kind::eldritch_mark(f).is_some() || !kind::tier(f).is_empty() || !kind::mod_count(f).is_empty();
+        row.flex().items_center().mx(px(6.)).py(px(3.)).px(px(2.)).rounded(px(2.)).cursor_pointer()
             .hover(|s| s.bg(ACCENT_SOFT).opacity(1.))
             .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
-            .child(div().absolute().left(px(6.)).top_0().bottom_0().flex().items_center().child(self.tier_mark(f)))
-            .child(self.words_on_hover(div().placed(("words", id.0 as usize)), f, None).flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(look.kind))
-                .children(Self::lead(&look)).children(gem_icon(f))
-                .when(f.not, |d| d.child(not_tag()))
-                .child(div().min_w_0().child(self.mod_text(f)).children(places::word(|| text::row_text(f))))
-                .children(ring_spot(f)))
-            .children(self.quality_tag(f, fact, cx))
+            .child(div().flex_1().flex().when(tier, |d| d.pl(px(4.)).pr(px(6.)).child(self.tier_mark(f))))
+            .child(div().flex().min_w_0().items_center().gap(px(6.)).child(words).children(self.quality_tag(f, fact, cx)))
+            .child(div().flex_1())
             .into_any_element()
     }
 
