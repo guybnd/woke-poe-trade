@@ -544,6 +544,8 @@ pub mod tell {
     pub fn has(saves: u32) -> String { format!("!{{\"has\":{saves}}}") }
     /// May a new page take this one's place? `Said::Fresh` answers.
     pub fn fresh() -> String { r#"!{"fresh":true}"#.into() }
+    /// Settings › Look, changed in the app: by name, null for one put back (setup/src/looks.rs).
+    pub fn look(all: &Value) -> String { format!("!{all}") }
     /// Asks for the settings as the page has them; `Said::Flushed` follows the save.
     pub fn flush() -> String { event("MAIN->CLIENT::config-flush", Value::Null) }
     pub fn attached() -> String { event("MAIN->OVERLAY::overlay-attached", Value::Null) }

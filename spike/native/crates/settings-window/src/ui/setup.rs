@@ -72,7 +72,7 @@ impl SetupWindow {
             rows
         });
         let poe2 = feature.state().is_some_and(|s| s.poe2);
-        for op in ["setup-prefs", "news-ids"] { feature.act(Do::Ask(op, Value::Null)) }
+        feature.act(Do::Ask("setup-prefs", Value::Null));
         let focus = cx.focus_handle();
         w.focus(&focus, cx);
         let mut s = SetupWindow {

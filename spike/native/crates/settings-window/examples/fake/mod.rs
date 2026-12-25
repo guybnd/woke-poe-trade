@@ -27,7 +27,8 @@ impl App for Fake {
             "hotkey-failures" => json!({ "failed": [] }).to_string(),
             "app-log" => json!("12:00 started\n12:01 all is well").to_string(),
             "licences" => json!("MIT").to_string(),
-            "news-ids" | "setup-game-logs" => "[]".into(),
+            "setup-game-logs" => "[]".into(),
+            "updater" => json!({ "state": "initial" }).to_string(),
             _ => { self.unknown.lock().unwrap().push(op.into()); return Err("not in this test".into()) }
         })
     }

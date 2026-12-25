@@ -4,10 +4,12 @@
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
+use woke_feature::facts::Facts;
 use woke_feature::{Cx, Feature, Lane, Played, topics};
 use woke_net::prices::units::PriceUnit;
 use woke_net::trade::leagues::{League, Leagues};
 use woke_options::Docs;
+use woke_settings::Game;
 use woke_settings::merge::merge;
 
 pub const KIND: &str = "settings";
@@ -93,6 +95,23 @@ fn update_line(r: &Value) -> Value {
     json!({ "text": text, "url": t("url"), "install": t("kind") == "downloaded" && r["blocked"] != true, "checking": false })
 }
 
+/// The updater's state in one line (update-check.ts, `hostLine`).
+fn updater_line(i: &Value, facts: &Value) -> Value {
+    let v = i["version"].as_str().unwrap_or("");
+    let (text, releases, install) = match i["state"].as_str().unwrap_or("") {
+        "checking-for-update" => ("Checking…".into(), false, false),
+        "update-not-available" => (format!("Up to date · checked {}", crate::says::ago(&i["checkedAt"], facts)), false, false),
+        "error" => ("Couldn't check for updates".into(), true, false),
+        "update-available" if i["noDownloadReason"].is_string() => (format!("{v} available"), true, false),
+        "update-available" => (format!("Downloading {v}"), false, false),
+        "update-downloaded" if i["blocked"] == true => (format!("{v} waits"), false, false),
+        "update-downloaded" => (format!("{v} ready"), false, true),
+        _ => return Value::Null,
+    };
+    json!({ "text": text, "url": if releases { RELEASES } else { "" }, "install": install })
+}
+const RELEASES: &str = "https://github.com/guybnd/woke-poe-trade/releases/latest";
+
 impl Options {
     pub fn new() -> Options { Options { facts: json!({ "asked": {}, "asking": {} }), ..Options::default() } }
     fn read(&mut self, cx: &mut Cx<Self>) {
@@ -107,8 +126,9 @@ impl Options {
     fn say(&mut self, what: String) { self.notes += 1; self.note = Some((self.notes, what)) }
     /// Asks what the app answers by itself. `said`: the player clicked it, and hears when it fails.
     fn ask(&mut self, op: &'static str, args: Value, said: bool, cx: &mut Cx<Self>) {
+        // Read as the app starts, and again only when asked to.
+        if op == "leagues" { if said || self.facts["leagues"].as_array().is_none_or(Vec::is_empty) { self.leagues(self.poe2, said, cx) } return }
         self.facts["asking"][op] = true.into();
-        if op == "leagues" { self.facts["leaguesLoading"] = true.into() }
         if op == "update-check" { self.facts["update"]["checking"] = true.into() }
         cx.changed();
         let lane = if SWITCHES.contains(&op) { Lane::Files } else { Lane::Aside };
@@ -128,7 +148,6 @@ impl Options {
             // What was known before stays.
             (_, Err(e)) => {
                 if said { self.say(e) }
-                if op == "leagues" { self.facts["leaguesLoading"] = false.into() }
                 if SWITCHES.contains(&op) { self.ask("setup-prefs", Value::Null, false, cx) }
                 return
             }
@@ -137,8 +156,7 @@ impl Options {
         match op {
             "setup-prefs" | "setup-prefs-set" => self.docs.app = Arc::new(v),
             "looks" => self.docs.looks = Arc::new(v),
-            "leagues" => { self.facts["leaguesLoading"] = false.into(); self.read(cx) }
-            "news-ids" => self.facts["news"] = v,
+            "updater" => self.facts["updater"] = v,
             "hotkey-failures" => self.facts["failed"] = v["failed"].clone(),
             "game-binds" => self.facts["binds"] = v,
             "personal-flag" => { self.facts["stashForced"] = v["forced"].clone(); self.facts["signedIn"] = v["signedIn"].clone() }
@@ -149,6 +167,31 @@ impl Options {
         }
         if SWITCHES.contains(&op) && op != "setup-prefs-set" { self.ask("setup-prefs", Value::Null, false, cx); self.ask("personal-flag", Value::Null, false, cx) }
         if op == "personal-set" { self.ask("stash-auth-status", json!({ "verify": true }), false, cx) }
+    }
+    /// Reads that game's list, into the settings.
+    fn leagues(&mut self, poe2: bool, said: bool, cx: &mut Cx<Self>) {
+        let game = GAMES[usize::from(poe2)];
+        self.facts["leaguesOf"][game] = json!({ "loading": true });
+        if poe2 == self.poe2 { self.facts["leaguesLoading"] = true.into() }
+        cx.changed();
+        cx.ask_later(Lane::Aside, "leagues-of", json!({ "game": game }), move |a, me, cx| {
+            let list = a.and_then(|t| serde_json::from_str::<Vec<League>>(&t).map_err(|e| e.to_string())).and_then(|l| if l.is_empty() { Err("no league in it".into()) } else { Ok(l) });
+            if poe2 == me.poe2 { me.facts["leaguesLoading"] = false.into() }
+            me.facts["leaguesOf"][game] = match &list { Ok(l) => json!({ "ids": l.iter().map(|l| &l.id).collect::<Vec<_>>() }), Err(e) => { cx.log(&format!("settings: leagues: {e}")); json!({ "failed": true }) } };
+            match list {
+                Ok(list) => {
+                    let at = woke_base::time::now_ms() as f64;
+                    cx.change(|now| {
+                        let mut l = Leagues::new(poe2, woke_choices::league(now, poe2));
+                        l.loaded(Ok(list.clone()), at, 0.);
+                        woke_choices::keep_league(now, poe2, &l.saved);
+                    });
+                }
+                Err(_) if said => me.say("The league list couldn't be loaded".into()),
+                Err(_) => {}
+            }
+            me.read(cx);
+        });
     }
     /// The app's own switches: most in one go, the stash reader's each by its own call, which starts and stops it too.
     fn app(&mut self, change: Value, cx: &mut Cx<Self>) {
@@ -174,6 +217,9 @@ impl Feature for Options {
         let mut docs = self.docs.clone();
         let mut facts = self.facts.clone();
         facts["now"] = woke_base::time::now_ms().into();
+        // The updater's own word, until the player asks for a check; what is ready is ready either way.
+        let own = updater_line(&facts["updater"], &facts);
+        if facts["update"]["text"].is_null() && facts["update"]["checking"] != true { facts["update"] = own } else if own["install"] == true { facts["update"]["install"] = true.into() }
         docs.facts = Arc::new(facts);
         Shown { poe2: self.poe2, docs, picked: self.picked.clone(), note: self.note.clone() }
     }
@@ -194,8 +240,8 @@ impl Feature for Options {
         match topic {
             "rollback-state" => self.facts["rollback"] = data.clone(),
             "game-binds" => self.facts["binds"] = data.clone(),
-            "hotkeys-failed" => self.facts["failed"] = data.clone(),
-            "update" => self.facts["update"] = data.clone(),
+            "hotkeys" => self.facts["failed"] = data["failed"].clone(),
+            "updater-state" => self.facts["updater"] = data.clone(),
             "looks" => self.docs.looks = Arc::new(data.clone()),
             topics::DATA => {}
             _ => return,
@@ -221,11 +267,11 @@ impl Feature for Options {
                 let opened = !self.shown && !asks.is_empty();
                 self.shown = opened || self.shown && !asks.is_empty();
                 self.page = asks.clone();
-                if opened { for op in ["looks", "setup-prefs", "personal-flag", "hotkey-failures", "game-binds", "news-ids"] { self.ask(op, Value::Null, false, cx) } }
+                if opened { for op in ["looks", "setup-prefs", "personal-flag", "hotkey-failures", "game-binds", "updater"] { self.ask(op, Value::Null, false, cx) } }
                 for (op, args) in asks.into_iter().filter(|a| !a.0.is_empty()) { self.ask(op, args, false, cx) }
                 cx.tick_in(AGAIN);
             }
-            Do::Ask("update-page", _) => if let Some(u) = self.facts["update"]["url"].as_str() { cx.link(u) },
+            Do::Ask("update-page", _) => cx.link(self.facts["update"]["url"].as_str().filter(|u| !u.is_empty()).unwrap_or(RELEASES)),
             Do::Ask(op, args) => self.ask(op, args, true, cx),
             Do::As(name, op, args) => {
                 self.facts["asking"][name] = true.into();
@@ -236,26 +282,10 @@ impl Feature for Options {
                     cx.changed();
                 });
             }
-            Do::Leagues(poe2) => {
-                self.facts["leaguesOf"][GAMES[usize::from(poe2)]] = json!({ "loading": true });
-                cx.changed();
-                cx.ask_later(Lane::Aside, "leagues-of", json!({ "game": GAMES[usize::from(poe2)] }), move |a, me, cx| {
-                    let list = a.and_then(|t| serde_json::from_str::<Vec<League>>(&t).map_err(|e| e.to_string())).and_then(|l| if l.is_empty() { Err("no league in it".into()) } else { Ok(l) });
-                    let of = match &list { Ok(l) => json!({ "ids": l.iter().map(|l| &l.id).collect::<Vec<_>>() }), Err(e) => { cx.log(&format!("setup: leagues: {e}")); json!({ "failed": true }) } };
-                    me.facts["leaguesOf"][GAMES[usize::from(poe2)]] = of;
-                    if let Ok(list) = list {
-                        let at = woke_base::time::now_ms() as f64;
-                        cx.change(|now| {
-                            let mut l = Leagues::new(poe2, woke_choices::league(now, poe2));
-                            l.loaded(Ok(list.clone()), at, 0.);
-                            woke_choices::keep_league(now, poe2, &l.saved);
-                        });
-                    }
-                    me.read(cx);
-                });
-            }
+            Do::Leagues(poe2) => self.leagues(poe2, false, cx),
             Do::Finish(poe2) => {
-                let news = self.facts["news"].clone();
+                let news: Vec<&str> = Facts::of(if poe2 { Game::Poe2 } else { Game::Poe1 }).news.iter().map(|n| n.id.as_str()).collect();
+                let news = json!(news);
                 cx.change(|now| finish(now, &news));
                 self.read(cx);
                 self.ask("setup-finish", json!({ "game": GAMES[usize::from(poe2)] }), true, cx);
