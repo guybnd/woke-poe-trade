@@ -1,4 +1,5 @@
 //! A row's right-click menu, over everything else in the window.
+use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, Context, KeyDownEvent, Pixels, Point, anchored, deferred, div, prelude::*, px};
@@ -41,12 +42,11 @@ impl Panel {
             MenuItem::Entry(e) => self.menu_line(m, i, e, cx),
         }).collect();
         let item = self.item_menu.as_ref().and_then(|i| i.item.as_ref()).map(|e| super::item_menu::strip(e, self.data.is_poe2(), cx).flex_none().border_b_1().border_color(LINE));
-        let shut = |this: &mut Panel, cx: &mut Context<Panel>| { this.shut_menu(); cx.notify() };
         Some(deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(
             woke_ui::widgets::on_sheet(div().placed("menu").occlude().track_focus(&self.menu_focus).min_w(look::wide(200.)).max_w(look::wide(if item.is_some() { 420. } else { 320. })).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.menu_key(e, cx)))
-                .children(item).children(lines)).on_mouse_down_out(cx.listener(move |this, _, _, cx| shut(this, cx))))).with_priority(10).into_any_element())
+                .children(item).children(lines)).shuts_beside(cx, |this, _| { let open = this.menu.is_some(); this.shut_menu(); open }))).with_priority(10).into_any_element())
     }
 
     fn menu_line(&self, m: &Menu, i: usize, e: &Entry, cx: &mut Context<Self>) -> AnyElement {
@@ -109,7 +109,7 @@ impl Panel {
 
 impl Panel {
     /// Does one thing a mouse would, for drawing it off screen: `click=text`,
-    /// `only=text`, `not=text`, `menu=text`, `area=II`, `details`,
+    /// `only=text`, `not=text`, `menu=text`, `area=II`,
     /// `hidden`, `base`, `value`, `any`, `near`, `top`, `search`, `exchange`, `chart`, `unit`, `online`.
     pub fn show(&mut self, step: &str, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let (what, text) = step.split_once('=').unwrap_or((step, ""));
@@ -136,14 +136,17 @@ impl Panel {
             ("save" | "save-folder" | "save-new" | "save-replace" | "save-list" | "save-now", _) => self.save_step(what, text, window, cx),
             ("listed-pick" | "listed-type" | "listed-save" | "listed-under" | "listed-match" | "listed-clear" | "listed-more", _) => self.listed_step(what, text, window, cx),
             ("list" | "take", _) => self.unid_step(what, cx),
-            ("scope", _) => self.swap_scope(cx),
+            ("scope", _) => self.step_scope(cx),
             ("unid-chip", _) => { if let Some(u) = &mut self.preset_mut().filters.unidentified { u.disabled = !u.disabled } self.changed(cx); self.unid_clicked(cx) }
             ("cluster" | "cluster-key" | "cluster-take", _) => self.cluster_step(what, text, window, cx),
             ("magic-menu", _) => self.open_magic_menu(gpui::point(px(60.), px(60.)), cx),
             ("tour", _) => { self.start_tour(); cx.notify() }
             ("next", _) => self.tour_next(cx),
             ("flash", _) => if let Some(s) = super::flash::SPOTS.iter().find(|s| **s == text) { self.flash(s, cx) },
-            ("details", _) => { self.details = !self.details; cx.notify() }
+            // Held on one row of the list, over another: "sweep=1 4".
+            ("sweep", _) => { let at: Vec<usize> = text.split(' ').filter_map(|n| n.parse().ok()).collect(); if let [from, to] = at[..] { self.hold_sweep(from, to); cx.notify() } }
+            ("sweep-drop", _) => { self.finish_sweep(cx); cx.notify() }
+            ("mods-fold", _) => { self.list_open = !self.list_open; cx.notify() }
             ("hidden", _) => { self.hidden_too = !self.hidden_too; self.changed(cx) }
             ("base", _) => self.price_as_base(cx),
             ("value", _) => self.roll_by_value(cx),

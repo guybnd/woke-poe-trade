@@ -86,7 +86,7 @@ impl LabGemsWindow {
             .when(s.set.one_gem, |d| d
                 .child(choose("gem-mode", &s.set.mode, vec![(Mode::Choose, "I pick the version".into()), (Mode::Random, "Random version".into())], &self.popups, self.sets(Do::Mode)).tooltip(tip("The font only sometimes offers the choice of version; otherwise it's a random gem of that colour")))
                 .child(grow()).child(label("Min profit"))
-                .child(div().placed("min-profit").flex().flex_none().items_center().gap(px(3.)).child(number_box("min-profit-box", s.set.min_profit, 56., self.sets(Do::MinProfit), w, cx)).child(picture("chaos.png", 16.)).tooltip(tip("Minimum profit, in chaos"))))
+                .child(div().placed("min-profit").flex().flex_none().items_center().gap(px(3.)).child(number_box("min-profit-box", woke_ui::steps::Steps::from(0.).at(s.set.min_profit), 56., self.sets(Do::MinProfit), w, cx)).child(picture("chaos.png", 16.)).tooltip(tip("Minimum profit, in chaos"))))
             .when(!s.set.one_gem, |d| d.child(grow()))
             .child(info("about-ev", &about))
     }

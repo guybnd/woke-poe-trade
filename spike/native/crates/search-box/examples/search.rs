@@ -180,8 +180,16 @@ mod play {
         p.typed("headhunter");
         assert!(p.picked().contains("Headhunter"), "{}", p.picked());
         p.r.shot("typed");
-        { let at = p.r.at("title").center(); p.r.hover(at); p.r.later(Duration::from_secs(1)); }
+        { let at = p.r.at("price-0").center(); p.r.hover(at); p.r.later(Duration::from_secs(1)); }
         p.r.shot("tooltip");
+        p.shut();
+        // The skill a unique gives opens its own tooltip from the unique's.
+        p.open(if poe2 { "corpsewade" } else { "allelopathy" }, By::Click);
+        { let at = p.r.at(if poe2 { "skill Decompose" } else { "skill Blight" }).center(); p.r.hover(at); p.r.later(Duration::from_secs(1)); }
+        p.r.shot("skill");
+        p.shut();
+        p.open("", By::Letters);
+        p.typed("headhunter");
         p.r.key("down");
         let second = p.picked();
         assert!(second != "Headhunter", "{second}");

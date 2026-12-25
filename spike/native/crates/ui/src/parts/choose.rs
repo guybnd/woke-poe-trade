@@ -2,19 +2,20 @@
 //! suggests names as you type.
 use crate::places::Placed as _;
 use super::bits::Spot;
-use super::popup::{Entry, Popups, item, menu};
+use super::popup::{Entry, Popups, item, menu, suggested};
 use super::reach::ByKey;
 use super::{On, on};
 use super::look::*;
 use gpui::{AnyElement, App, Div, ElementId, Entity, Rgba, SharedString, Stateful, Subscription, Window, div, linear_color_stop, linear_gradient, prelude::*, px};
 use std::sync::Arc;
+use crate::steps::Stepped;
 use crate::text_input::{Field, FieldEvent, well};
 
 /// The box of a dropdown; a click opens what `draw` makes under it.
 pub fn select(id: impl Into<SharedString>, shown: impl Into<SharedString>, popups: &Entity<Popups>, draw: impl Fn(&Entity<Popups>) -> AnyElement + 'static) -> Stateful<Div> {
     let id: SharedString = id.into();
     let spot = Spot::default();
-    let opens = super::popup::opener(&spot, popups, id.to_string(), draw);
+    let opens = super::popup::opens(true, &spot, popups, id.to_string(), draw);
     div().placed(id).relative().flex().flex_none().items_center().gap(px(5.)).h(crate::look::tall(22.)).px(px(6.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).num(SM).text_color(FG).cursor_pointer().reach()
         .hover(|s| s.border_color(LINE_STRONG)).child(spot.mark()).child(div().flex_1().min_w_0().truncate().child(shown.into())).child(icon('\u{f0d7}', XS).text_color(DIM)).on_click(opens)
 }
@@ -99,7 +100,7 @@ pub fn adder<N: std::ops::Deref<Target = str> + 'static>(id: impl Into<SharedStr
                     let calls = calls.clone();
                     window.defer(cx, move |w, cx| if let Some(add) = calls.read(cx).clone() { add(typed, w, cx) });
                 }
-                FieldEvent::Focus | FieldEvent::Step(_) => {}
+                FieldEvent::Focus | FieldEvent::Step(_) | FieldEvent::Rest => {}
             });
             Adding { field, _heard: heard }
         })
@@ -113,7 +114,7 @@ fn suggestions<N: std::ops::Deref<Target = str>>(popups: &Entity<Popups>, field:
     let typed = field.read(cx).text().trim().to_lowercase();
     let found: Vec<&N> = if typed.is_empty() { vec![] } else { names.iter().filter(|n| n.to_lowercase().contains(&typed)).take(SHOWN).collect() };
     if found.is_empty() { return div().into_any_element() }
-    menu(popups, found.into_iter().map(|n| {
+    suggested(popups, found.into_iter().map(|n| {
         let (n, field, calls) = (n.to_string(), field.clone(), calls.clone());
         item(n.clone(), on(move |(), w: &mut Window, cx: &mut App| {
             field.update(cx, |f, cx| f.set("", cx));
@@ -123,29 +124,36 @@ fn suggestions<N: std::ops::Deref<Target = str>>(popups: &Entity<Popups>, field:
 }
 
 use super::entry::Calls;
-struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, _heard: Subscription }
+struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, /** The wheel or the arrows turned it, and what they came to isn't handed over yet. */ turned: bool, _heard: Subscription }
 /// A box with a number in it; Enter or leaving it hands over what was typed. What it's for never sees half a number.
-pub fn number_box(id: impl Into<SharedString>, v: f64, width: f32, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement {
-    boxed(id.into(), Some(v), "", "", width, Takes::ANumber, on(move |n: Option<f64>, w: &mut Window, cx: &mut App| if let Some(n) = n { set(n, w, cx) }), window, cx)
+/// `v`: a bare number steps by one with the wheel and the arrows; `Steps::within(0., 100.).by(5.).at(v)` says more.
+pub fn number_box(id: impl Into<SharedString>, v: impl Into<Stepped>, width: f32, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement {
+    boxed(id.into(), v.into(), "", "", width, Takes::ANumber, on(move |n: Option<f64>, w: &mut Window, cx: &mut App| if let Some(n) = n { set(n, w, cx) }), window, cx)
 }
 /// The same for a number there needn't be: empty it shows `none`, and emptied it hands over None. Each letter typed
 /// counts at once, as in today's app. `unit` stands behind it.
-pub fn number_or_none(id: impl Into<SharedString>, v: Option<f64>, none: &'static str, unit: &'static str, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
-    boxed(id.into(), v, none, unit, width, Takes::EachLetter, set, window, cx)
+pub fn number_or_none(id: impl Into<SharedString>, v: impl Into<Stepped>, none: &'static str, unit: &'static str, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    boxed(id.into(), v.into(), none, unit, width, Takes::EachLetter, set, window, cx)
 }
 /// `number_or_none` with no box of its own, as wide as it's told and to the right: for a chip.
-pub fn plain_number(id: impl Into<SharedString>, v: Option<f64>, none: &'static str, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+pub fn plain_number(id: impl Into<SharedString>, v: impl Into<Stepped>, none: &'static str, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
     let id = id.into();
-    let (field, _) = field_of(id.clone(), v, none.into(), Takes::EachLetter, true, set, window, cx);
+    let (field, _) = field_of(id.clone(), v.into(), none.into(), Takes::EachLetter, true, set, window, cx);
     div().relative().flex_none().w(px(width)).children(crate::places::spot(move || id.clone())).child(field).into_any_element()
+}
+/// `number_box` for a number there needn't be: empty it shows `none`, and Enter or leaving it hands over what's there.
+pub fn maybe_number(id: impl Into<SharedString>, v: impl Into<Stepped>, none: impl Into<SharedString>, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    let (field, focused) = number_field(id, v, none, set, window, cx);
+    field.update(cx, |f, _| { f.set_align(gpui::TextAlign::Left); f.set_colour(crate::theme::FG) });
+    well(focused).flex().items_center().w(crate::look::wide(width)).max_w_full().h(crate::look::tall(26.)).px(px(8.)).child(div().flex_1().min_w_0().child(field)).into_any_element()
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Takes { ANumber, /** None too. */ Nothing, /** None too, and what is typed at once. */ EachLetter }
 /// The bare field of a number there needn't be, for a box of your own: Enter or leaving it hands over what was typed,
 /// None for nothing. With it, whether it has the keyboard.
-pub fn number_field(id: impl Into<SharedString>, v: Option<f64>, none: impl Into<SharedString>, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> (Entity<Field>, bool) { field_of(id.into(), v, none.into(), Takes::Nothing, false, set, window, cx) }
+pub fn number_field(id: impl Into<SharedString>, v: impl Into<Stepped>, none: impl Into<SharedString>, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> (Entity<Field>, bool) { field_of(id.into(), v.into(), none.into(), Takes::Nothing, false, set, window, cx) }
 #[allow(clippy::too_many_arguments)]
-fn field_of(id: SharedString, v: Option<f64>, none: SharedString, takes: Takes, plain: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> (Entity<Field>, bool) {
+fn field_of(id: SharedString, Stepped { v, steps }: Stepped, none: SharedString, takes: Takes, plain: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> (Entity<Field>, bool) {
     let can_be_none = takes != Takes::ANumber;
     let first = set.clone();
     let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, move |_, _| Calls::new(v, first));
@@ -154,9 +162,10 @@ fn field_of(id: SharedString, v: Option<f64>, none: SharedString, takes: Takes, 
     let state = window.use_keyed_state(id, cx, move |window, cx| {
         let field = cx.new(|cx| { let f = Field::number(empty, window, cx); let mut f = if plain { f.plain() } else { f }; f.set_value(v, cx); f });
         let heard = cx.subscribe_in(&field, window, move |me: &mut Boxed, field, e: &FieldEvent, window, cx| {
-            match e { FieldEvent::Focus => me.focused = true, FieldEvent::Blur => me.focused = false, FieldEvent::Changed => its.update(cx, |c, _| c.typed()), _ => {} }
+            match e { FieldEvent::Focus => me.focused = true, FieldEvent::Blur => me.focused = false, FieldEvent::Changed => { me.turned = field.read(cx).is_stepping(); its.update(cx, |c, _| c.typed()) } _ => {} }
+            if !matches!(e, FieldEvent::Changed | FieldEvent::Focus) { me.turned = false }
             let typing = takes == Takes::EachLetter && matches!(e, FieldEvent::Changed);
-            if !typing && !matches!(e, FieldEvent::Submit | FieldEvent::Blur) { return }
+            if !typing && !matches!(e, FieldEvent::Submit | FieldEvent::Blur | FieldEvent::Rest) { return }
             // As it is now: by the time it's handed over the box may show something else.
             let (now, blank) = { let f = field.read(cx); (f.value(), f.text().trim().is_empty()) };
             let (field, calls) = (field.clone(), its.clone());
@@ -168,21 +177,21 @@ fn field_of(id: SharedString, v: Option<f64>, none: SharedString, takes: Takes, 
         // Its page went with somebody still in it, so nobody hears that it was left.
         cx.on_release_in(window, move |me: &mut Boxed, w, cx| {
             let (now, blank) = { let f = me.field.read(cx); (f.value(), f.text().trim().is_empty()) };
-            if me.focused && (now.is_some() || (can_be_none && blank)) { w.defer(cx, move |w, cx| Calls::give(&last, now, w, cx)) }
+            if (me.focused || me.turned) && (now.is_some() || (can_be_none && blank)) { w.defer(cx, move |w, cx| Calls::give(&last, now, w, cx)) }
         }).detach();
-        Boxed { field, focused: false, _heard: heard }
+        Boxed { field, focused: false, turned: false, _heard: heard }
     });
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);
     // A box just left still has what was typed: its field says that it was left only after this drawing.
-    let in_use = focused || state.read(cx).focused;
+    let in_use = focused || state.read(cx).focused || state.read(cx).turned || field.read(cx).is_stepping();
     calls.update(cx, |c, _| c.drawn(v, in_use, set));
     if !in_use && field.read(cx).value() != v { field.update(cx, |f, cx| f.set_value(v, cx)) }
-    if takes == Takes::Nothing { field.update(cx, |f, _| f.set_placeholder(none)) }
+    field.update(cx, |f, _| { f.set_steps(steps); if takes == Takes::Nothing { f.set_placeholder(none) } });
     (field, focused)
 }
 #[allow(clippy::too_many_arguments)]
-fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static str, width: f32, takes: Takes, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+fn boxed(id: SharedString, v: Stepped, none: &'static str, unit: &'static str, width: f32, takes: Takes, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
     let (field, focused) = field_of(id.clone(), v, none.into(), takes, false, set, window, cx);
     let at = (takes != Takes::ANumber).then(|| crate::places::spot(move || id.clone())).flatten();
     well(focused).relative().flex().flex_none().items_center().w(px(width)).h(crate::look::tall(22.)).px(px(5.)).children(at).child(div().flex_1().min_w_0().child(field))

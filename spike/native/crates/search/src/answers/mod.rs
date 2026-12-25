@@ -26,6 +26,8 @@ mod times;
 mod trade;
 mod uniques;
 mod worth;
+pub use keywords::varies;
+pub use worth::shown;
 
 /// What it's asked for, and in what order the cards come.
 pub struct Kind { pub id: &'static str, pub order: i32, pub look: Look }

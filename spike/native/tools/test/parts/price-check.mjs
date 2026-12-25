@@ -749,8 +749,43 @@ const window = {
       await p.keep('menu')
       await p.key('Escape')
       await c.quiet()
+      // Round to its whole category, past the base search where it has one.
       await p.tap(O, 'name')
+      await c.quiet()
+      if (c.word('(base)')) { await p.tap(O, 'name'); await c.quiet() }
     }),
+    of('price-check-top', 60, "The name steps through its three searches, and the mod box's edge has its buttons while the mouse is over it.", null, async (c, finds, ctx) => {
+      const { p } = ctx
+      await c.window(ctx.game === 1 ? 'items/rare-eldritch.txt' : 'poe2/RareRingResLife.txt')
+      const top = () => p.place(O, 'name')[1], filters = () => p.place(O, 'filters')
+      const steps = ctx.game === 1 ? 3 : 2, seen = [], high = filters()[3]
+      for (let i = 0; i < steps; i++) {
+        seen.push(c.words(p.place(O, 'name')).join(' '))
+        await p.tap(O, 'name')
+        await c.quiet()
+      }
+      finds.check(`the name has ${steps} searches`, new Set(seen).size === steps, seen.join(' | '))
+      finds.check('and comes round again', c.words(p.place(O, 'name')).join(' ') === seen[0], c.words(p.place(O, 'name')).join(' '))
+      finds.check('no switch for Pseudo or Base item, and no Mod details', !c.word(/^(Pseudo|Base item)$/) && !p.place(O, 'details'))
+      const row = p.place(O, c.names(/^row-\d+$/)[0]), was = row[1]
+      await p.act(`move ${middle(row).map(Math.round).join(' ')}`)
+      await c.quiet()
+      await p.keep('edge')
+      finds.check('the buttons move nothing', p.place(O, c.names(/^row-\d+$/)[0])[1] === was && filters()[3] === high && top() === p.place(O, 'name')[1])
+      await p.tap(O, 'all-Near')
+      await c.quiet()
+      await c.away()
+      finds.check('the edge says Near is on', c.word('Near'), c.words(filters()).slice(0, 12).join(' | '))
+      await p.act(`move ${middle(row).map(Math.round).join(' ')}`)
+      await p.tap(O, 'all-Any')
+      await c.quiet()
+      await p.tap(O, 'fold')
+      await c.quiet()
+      finds.check('the mods fold away', !c.names(/^row-\d+$/).length && filters()[3] < high, `${filters()[3]} of ${high}`)
+      await p.tap(O, 'fold')
+      await c.quiet()
+      finds.check('and come back', c.names(/^row-\d+$/).length > 0)
+    }, { covers: [] }),
     of('filter-chip-menu', 60, "A mod's right-click menu picks when it is searched, and its slider sets its number.", null, async (c, finds, ctx) => {
       const { p } = ctx
       await c.window(ctx.game === 1 ? 'items/magic-ring.txt' : 'poe2/RareRubyJewel.txt')

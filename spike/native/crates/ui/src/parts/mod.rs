@@ -19,6 +19,7 @@ pub mod item_bar;
 pub mod item_text;
 pub mod look;
 mod mark_labels;
+pub(crate) mod menu_signs;
 pub mod number;
 pub mod passive;
 pub mod picker;

@@ -261,7 +261,7 @@ impl Render for SearchBox {
             .children(self.pins(cx)).child(self.find_bar(z, cx)).children(self.chips(cx))
             .child(div().flex().flex_1().min_h_0()
                 .child(div().relative().flex().flex_col().flex_none().w(woke_ui::look::wide(LIST)).min_h_0().border_r_1().border_color(LINE).child(list))
-                .child(div().relative().flex().flex_col().flex_1().min_w_0().min_h_0().child(self.draw_side(room, w, cx))))
+                .child(div().relative().flex().flex_col().flex_1().min_w_0().min_h_0().child(gpui::selectable("words", self.draw_side(room, w, cx)))))
             .children(self.foot(cx));
         let body = div().placed("search-box").track_focus(&self.root).relative().flex().flex_col().w(own_w).h(own_h).text_color(FG).body(MD).line_height(relative(1.45)).border_1().border_color(c(0))
             .capture_key_down(cx.listener(Self::key)).capture_key_up(cx.listener(Self::key_up))
@@ -270,7 +270,7 @@ impl Render for SearchBox {
             .capture_action(cx.listener(|b, _: &Delete, w, cx| b.delete(w, cx))).capture_action(cx.listener(|b, _: &Paste, w, cx| b.paste(w, cx)))
             // A click is no longer the opening key; a button clicked doesn't keep the keyboard.
             .capture_any_mouse_down(cx.listener(|b, _, _, _| b.tail = Tail::Gone))
-            .capture_any_mouse_up(cx.listener(|_, _, w, cx| cx.defer_in(w, |b, w, cx| if b.up && !typing(w) { b.focus(w, cx) })))
+            .capture_any_mouse_up(cx.listener(|_, _, w, cx| cx.defer_in(w, |b, w, cx| if b.up && !typing(w) && !b.popups.read(cx).any() { b.focus(w, cx) })))
             .child(art::floor(set))
             .child(inside)
             .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())

@@ -2,7 +2,9 @@
 use woke_ui::places::Placed as _;
 use super::numbers::Num;
 use super::Panel;
-use gpui::{AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
+use super::list::TabFit;
+use super::magic_menu::Scope;
+use gpui::{AnimationExt as _, AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
 use woke_core::data::Namespace;
 use woke_core::parser::item::ItemRarity;
 use woke_net::prices::lookup::is_valuable_base;
@@ -45,11 +47,6 @@ pub fn rarity_colour(r: Option<ItemRarity>) -> Rgba {
     }
 }
 
-/// What a chip's "Not" and "Any" are about, over it.
-fn caption(text: &'static str) -> gpui::Div {
-    div().absolute().left(px(-8.)).right(px(-8.)).top(look::tall(-14.)).text_center().whitespace_nowrap().label(px(10.)).line_height(px(10.)).text_color(FAINT).child(text)
-}
-
 impl Panel {
     fn heading(&self) -> SharedString {
         let f = &self.preset().filters;
@@ -78,9 +75,10 @@ impl Panel {
     }
 
     pub(crate) fn header(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        self.fit_tab(window, cx);
         let name = self.heading();
         let base = self.base_name(&name);
-        let swap = self.preset().filters.search_relaxed.as_ref().map(|r| r.disabled);
+        let steps = self.scopes().len() > 1;
         let level = self.level_shown();
         let nums: Vec<Num> = Num::CHIPS.into_iter()
             .filter(|n| self.num(*n).is_some() && (!matches!(n, Num::ItemLevel | Num::RequiredLevel) || *n == level)).collect();
@@ -92,63 +90,90 @@ impl Panel {
             let list: Vec<AnyElement> = part.iter().filter_map(|n| self.num_chip(*n, slim, window, cx)).collect();
             columns.push(div().flex().flex_col().gap(px(if slim { 2. } else { 6. })).children(list));
         }
+        let level_line: Vec<AnyElement> = nums.iter().filter_map(|n| self.num_chip(*n, false, window, cx)).collect();
         let colours = self.preset().filters.socket_colours.is_some()
             .then(|| Num::COLOURS.into_iter().filter_map(|n| self.num_chip(n, true, window, cx)).collect::<Vec<_>>());
 
-        let captioned = self.preset().filters.corrupted.is_some() || (self.preset().filters.rarity.is_some() && has_rarity_chip(&self.item));
         let whole = base.as_ref().map(|b| format!("{name}\n{b}")).unwrap_or_else(|| name.to_string());
-        let cluster = self.cluster_size();
-        let title = match cluster {
-            Some(own) => div().placed("cluster-title").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(rarity_colour(self.item.rarity)).cursor_pointer()
-                .child(div().min_w_0().truncate().child(self.cluster_title(own))).child(icon('\u{f0d7}', px(11.)).text_color(FAINT))
+        let words = |ink: Rgba| div().flex().min_w_0().min_h(look::tall(24.)).items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(ink);
+        let title = match self.cluster_size() {
+            Some(own) => words(rarity_colour(self.item.rarity)).placed("cluster-title").cursor_pointer()
+                .child(div().min_w_0().child(self.cluster_title(own))).child(icon('\u{f0d7}', px(11.)).text_color(FAINT))
                 .tooltip(tip("Search a different cluster jewel: pick its size and type"))
                 .on_mouse_down(gpui::MouseButton::Left, |_, w, _| w.prevent_default())
                 .on_click(cx.listener(|this, _, w, cx| this.toggle_cluster(w, cx))),
-            None => div().placed("name").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(self.heading_colour())
-            .child(div().min_w_0().truncate().children(woke_ui::places::word(|| name.to_string())).child(name))
-            .when(swap.is_none(), |d| d.tooltip(tip(whole)))
-            .when_some(swap, |d, own| d.cursor_pointer().child(icon('\u{f362}', px(10.)).text_color(FAINT))
-                .tooltip(tip(self.scope_help(own)))
-                .on_click(cx.listener(|this, _, _, cx| this.swap_scope(cx)))
-                .on_mouse_down(gpui::MouseButton::Right, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_magic_menu(e.position, cx)))),
+            None => {
+                let as_base = self.scope() == Scope::Base;
+                words(self.heading_colour()).placed("name")
+                    .child(div().min_w_0().children(woke_ui::places::word(|| name.to_string())).child(name))
+                    .when(as_base, |d| d.child(div().flex_none().children(woke_ui::places::word(|| "(base)")).text_color(DIM).child("(base)")))
+                    .when(!steps, |d| d.tooltip(tip(whole)))
+                    .when(steps, |d| d.cursor_pointer().child(icon('\u{f362}', px(10.)).text_color(FAINT))
+                        .tooltip(tip(self.scope_help()))
+                        .on_click(cx.listener(|this, _, _, cx| this.step_scope(cx)))
+                        .on_mouse_down(gpui::MouseButton::Right, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_magic_menu(e.position, cx))))
+            }
         };
-        let pin = self.magic_pin(cx);
-        let facts = self.header_facts(cx);
-        let switches = self.switches(cx);
-        div().flex().flex_col().gap(px(8.)).pb(px(10.)).px(px(16.)).mx(px(-16.)).border_b_1().border_color(CHIP_LINE).child(div().flex().gap(px(10.))
-            .child(div().flex_1().min_w_0().flex().flex_col().gap(px(6.))
-                .child(div().relative().flex().items_center().gap(px(8.)).min_w_0().h(look::tall(24.))
-                    // The base beside it shows whole or not at all: short of room it wraps out of sight.
-                    .child(div().flex().flex_wrap().gap_x(px(8.)).min_w_0().h(look::tall(24.)).overflow_hidden().child(title.max_w_full())
-                        .children(base.filter(|_| colours.is_none()).map(|b| div().flex_none().h(look::tall(24.)).flex().items_center().whitespace_nowrap().label(px(12.)).text_color(DIM).child(b))))
-                    .children(self.cluster_drop(cx))
-                    .children(pin)
-                    .children(self.filter_chip.clone())
-                    .children(colours.map(|c| div().flex().ml_auto().children(c))))
-                .child(div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(6.))
-                    .when(!switches.is_empty(), |d| d.child(div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(look::tall(15.)).when(captioned, |d| d.pt(look::tall(11.))).children(switches)))
-                    .when(!facts.is_empty(), |d| d.child(div().ml_auto().flex().flex_wrap().items_center().justify_end().gap(px(4.)).children(facts)))))
-            .child(div().flex().flex_none().gap(px(6.)).children(columns)))
-            .into_any_element()
+        let tabs = self.search_tabs(cx);
+        let flows = steps || tabs.is_some();
+        let small = |b: String| div().h(look::tall(24.)).flex().items_center().whitespace_nowrap().label(px(12.)).text_color(DIM).child(b).into_any_element();
+        let mut facts = self.header_facts(cx);
+        facts.extend(colours.map(|c| div().flex().children(c).into_any_element()));
+        super::top::Top {
+            width: px(self.frame.inner()), flows,
+            name: div().relative().max_w(px(self.frame.inner())).flex().items_center().gap(px(6.)).child(title).children(self.cluster_drop(cx)).children(self.magic_pin(cx)).into_any_element(),
+            base: base.map(small),
+            switches: tabs.into_iter().chain(self.switches(cx)).collect(),
+            facts,
+            // With the roll buttons on their own line, it leads that.
+            filter: self.filter_chip.clone().filter(|_| self.tab_fit != TabFit::Apart),
+            flat: (!level_line.is_empty()).then(|| div().flex().flex_wrap().justify_end().gap(px(4.)).children(level_line).into_any_element()),
+            stack: (!columns.is_empty()).then(|| div().flex().gap(px(6.)).children(columns).into_any_element()),
+        }.into_any_element()
     }
 
     fn switches(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let f = &self.preset().filters;
         let mut out: Vec<AnyElement> = self.cluster_scope(cx).into_iter().collect();
+        if let Some(r) = &f.rarity && has_rarity_chip(&self.item) {
+            let poe2 = self.data.is_poe2();
+            let step = Step::of(r);
+            let (ink, orb) = match step {
+                Step::Normal => (Some(NORMAL), if poe2 { "Orb of Annulment" } else { "Orb of Scouring" }),
+                Step::Magic => (Some(MAGIC), if poe2 { "Orb of Transmutation" } else { "Orb of Alteration" }),
+                Step::Rare => (Some(RARE), "Orb of Alchemy"),
+                Step::Any => (None, "Chaos Orb"),
+            };
+            let clash = rarity::clash(step, self.stats());
+            let ink = ink.map(|i| if clash.is_some() { WARN } else { i });
+            let base = is_valuable_base(&self.item);
+            let help = rarity::title(step, self.item.category.as_ref(), self.item.rarity, base, poe2, clash.as_deref());
+            let word = if step == Step::Any { "Rarity" } else { step.label() };
+            out.push(chip("rarity", ink.is_some()).relative().children(super::flash::mark("rarity-chip")).tooltip(tip(help))
+                .when_some(ink, |d, ink| d.border_color(ink).text_color(ink).bg(gpui::Rgba { a: 0.12, ..ink }))
+                .gap(px(5.)).child(self.orb(orb, 16.)).child(word)
+                .on_click(cx.listener(move |this, _, _, cx| { this.edit(cx, |p| p.step_rarity(base && !p.item.is_unidentified)) })).into_any_element());
+        }
+        // Not one the site sorts by rarity: on or off.
+        else if let Some(r) = f.rarity.as_ref().filter(|r| r.value == "magic") {
+            out.push(chip("rarity", !r.disabled).child("Magic").on_click(cx.listener(|this, _, _, cx| {
+                if let Some(r) = &mut this.preset_mut().filters.rarity { r.disabled = !r.disabled }
+                this.changed(cx);
+            })).into_any_element());
+        }
         if let Some(k) = f.corrupted {
             let word = match k.search {
-                CorruptedSearch::Any => "Any",
+                CorruptedSearch::NotCorrupted => "Not corrupted",
                 CorruptedSearch::Corrupted if k.twice => "Twice Corrupted",
-                CorruptedSearch::Corrupted => "Corr",
-                CorruptedSearch::NotCorrupted => "Not",
+                _ => "Corrupted",
             };
             let red = k.search == CorruptedSearch::Corrupted;
             out.push(chip("corrupted", k.search != CorruptedSearch::Any).relative().tooltip(tip(if k.twice {
-                    "This item is twice corrupted. Corrupted filter: click to change: Any, Twice Corrupted (corrupted only, once or twice), Not (uncorrupted only)."
-                } else { "Corrupted filter. Click to change: Any, Corr (corrupted only), Not (uncorrupted only)." }))
-                .when(k.search != CorruptedSearch::Any, |d| d.bg(ACCENT_SOFT)).min_w(px(72.)).gap(px(5.)).justify_center()
+                    "This item is twice corrupted. Corrupted filter: click to change: any, corrupted only (once or twice), or not corrupted."
+                } else { "Corrupted filter. Click to change: any, corrupted only, or not corrupted." }))
+                .when(k.search != CorruptedSearch::Any, |d| d.bg(ACCENT_SOFT)).gap(px(5.))
                 .when(red, |d| d.border_color(DOWN).text_color(DOWN).bg(Rgba { a: 0.12, ..DOWN }))
-                .child(caption("CORRUPTED")).child(self.orb("Vaal Orb", 16.)).child(div().min_w(px(26.)).text_center().child(word))
+                .child(self.orb("Vaal Orb", 16.)).child(word)
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(k) = &mut this.preset_mut().filters.corrupted {
                         k.search = match k.search {
@@ -179,32 +204,6 @@ impl Panel {
                     inf.disabled = !inf.disabled;
                     this.changed(cx);
                 })).into_any_element());
-        }
-        if let Some(r) = &f.rarity && has_rarity_chip(&self.item) {
-            let poe2 = self.data.is_poe2();
-            let step = Step::of(r);
-            let (ink, orb) = match step {
-                Step::Normal => (Some(NORMAL), if poe2 { "Orb of Annulment" } else { "Orb of Scouring" }),
-                Step::Magic => (Some(MAGIC), if poe2 { "Orb of Transmutation" } else { "Orb of Alteration" }),
-                Step::Rare => (Some(RARE), "Orb of Alchemy"),
-                Step::Any => (None, "Chaos Orb"),
-            };
-            let clash = rarity::clash(step, self.stats());
-            let ink = ink.map(|i| if clash.is_some() { WARN } else { i });
-            let base = is_valuable_base(&self.item);
-            let help = rarity::title(step, self.item.category.as_ref(), self.item.rarity, base, poe2, clash.as_deref());
-            let word = step.label();
-            out.push(chip("rarity", ink.is_some()).relative().children(super::flash::mark("rarity-chip")).tooltip(tip(help))
-                .when_some(ink, |d, ink| d.border_color(ink).text_color(ink).bg(gpui::Rgba { a: 0.12, ..ink })).child(caption("RARITY"))
-                .gap(px(5.)).child(self.orb(orb, 16.)).child(div().min_w(px(53.)).text_center().child(word))
-                .on_click(cx.listener(move |this, _, _, cx| { this.edit(cx, |p| p.step_rarity(base && !p.item.is_unidentified)) })).into_any_element());
-        }
-        // Not one the site sorts by rarity: on or off.
-        else if let Some(r) = f.rarity.as_ref().filter(|r| r.value == "magic") {
-            out.push(chip("rarity", !r.disabled).child("Magic").on_click(cx.listener(|this, _, _, cx| {
-                if let Some(r) = &mut this.preset_mut().filters.rarity { r.disabled = !r.disabled }
-                this.changed(cx);
-            })).into_any_element());
         }
         // Lit means: this one only.
         type Get = fn(&mut ItemFilters) -> Option<&mut Switch>;
@@ -273,10 +272,9 @@ impl Panel {
         let glow = self.search_glows();
         let matched = self.matched();
         Some(div().flex().flex_wrap().items_center().gap(px(4.)).pt(px(8.))
-            .child(woke_ui::widgets::bevel("search").min_w(px(80.)).h(look::tall(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
+            .child(glowing(glow, woke_ui::widgets::bevel("search").min_w(px(80.)).h(look::tall(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
                 .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_search(*on, cx)))
-                .when(glow, |d| d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10., 2., gpui::Rgba { a: 0.55, ..ACCENT }, false)]))
-                .on_click(cx.listener(|this, _, _, cx| { this.on_search = false; this.submit(cx) })))
+                .on_click(cx.listener(|this, _, _, cx| { this.on_search = false; this.submit(cx) }))))
             .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::bevel("bulk").h(look::tall(26.)).child("Search bulk")
                 .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
@@ -287,4 +285,14 @@ impl Panel {
             .when(!self.by_exchange(), |d| d.child(div().flex_1()).child(self.trade_button(cx)))
             .into_any_element())
     }
+}
+
+/// The button to press next: its glow comes and goes, slowly enough to cost next to nothing.
+/// It lies behind the button, which stays the same one as the glow starts and stops.
+pub(crate) fn glowing(on: bool, button: gpui::Stateful<gpui::Div>) -> gpui::Div {
+    let pulse = gpui::Animation::new(std::time::Duration::from_millis(1600)).repeat().with_max_fps(12.);
+    div().relative().flex().flex_none().when(on, |d| d.child(div().absolute().inset_0().rounded(px(2.)).with_animation("glow", pulse, |d, t| {
+        let far = gpui::ease_in_out(1. - (2. * t - 1.).abs());
+        d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10. - 6. * far, 2. - 2. * far, Rgba { a: 0.55 - 0.25 * far, ..ACCENT }, false)])
+    }))).child(button)
 }

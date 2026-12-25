@@ -364,6 +364,8 @@ impl Render for CraftWindow {
             }).into_any_element()
         };
         let held = u.b.held && u.b.pick.is_some();
+        // The item's rows show none under what is held; what can be picked still does.
+        if held { w.quiet_tooltips() }
         let picks = u.b.pick.is_some();
         let page = self.page(&u, w, cx);
         root.child(page)

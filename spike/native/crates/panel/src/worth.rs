@@ -11,12 +11,17 @@ use woke_net::prices::units::{PriceUnit, Rates, format_amount, worth_a_divine};
 use woke_net::table::headline;
 use woke_net::table::insight::Insight;
 use woke_price::StatFilter;
+use woke_price::filters::wanted;
+use woke_price::tables::WantedMods;
 use woke_price::actions::worth::{DEFAULT_SEED, ModWorth, WorthBand, estimate};
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
 /// "By value"'s hover.
 pub(crate) const BY_VALUE: &str = "Tight on mods that carry the price, loose on the rest: a rough guess from each mod and its roll. Runs the search.";
+
+/// PoE 2's.
+pub(crate) const BY_WANTED: &str = "Tight on the good mods this kind of gear is bought for, loose on the rest. Runs the search.";
 
 #[derive(Default)]
 pub(crate) struct Worth {
@@ -46,8 +51,14 @@ fn tag_help(w: &ModWorth) -> String {
 }
 
 impl Panel {
-    /// "By value" and the tags are for PoE 1's rares.
+    /// The tags, and what "By value" goes by, on PoE 1's rares.
     pub(crate) fn has_worth(&self) -> bool { !self.data.is_poe2() && self.item.rarity == Some(ItemRarity::Rare) }
+
+    /// What "By value" goes by on PoE 2's rares: which mods its gear is bought for. No tags, as
+    /// nothing says what one is worth beside another. None for jewels and the like.
+    pub(crate) fn wanted_mods(&self) -> Option<&WantedMods> {
+        (self.data.is_poe2() && self.item.rarity == Some(ItemRarity::Rare)).then(|| wanted::list_of(&self.kit.tables, &self.item)).flatten()
+    }
 
     /// The listings' price changed, or went.
     pub(crate) fn tell_worth(&mut self, found: Option<Insight>) {

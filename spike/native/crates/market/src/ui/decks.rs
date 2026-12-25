@@ -162,7 +162,7 @@ impl DecksWindow {
 
     fn type_price(&mut self, id: &Arc<str>, r: &Row, w: &mut Window, cx: &mut Context<Self>) {
         let was = typed_as(r);
-        let field = cx.new(|cx| { let mut f = Field::number("price", w, cx); f.set(was.clone(), cx); f.select_all_text(cx); f });
+        let field = cx.new(|cx| { let mut f = Field::number("price", w, cx).steps(woke_ui::steps::Steps::price()); f.set(was.clone(), cx); f.select_all_text(cx); f });
         w.focus(&field.read(cx).focus_handle(cx), cx);
         let heard = cx.subscribe_in(&field, w, |this, _, e: &FieldEvent, w, cx| if matches!(e, FieldEvent::Submit | FieldEvent::Blur) { this.typed(true, w, cx); });
         self.typing = Some((id.clone(), r.name.clone(), was, field, heard));
