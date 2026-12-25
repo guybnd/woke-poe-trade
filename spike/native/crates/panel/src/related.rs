@@ -25,7 +25,7 @@ use woke_net::related::unique::{Foul, Version};
 use woke_net::related::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Tips, beasts, foul_url, price_text, ratio_text};
 use woke_price::{FilterOrGroup, GroupKind};
 use woke_ui::parts::look::{PANEL_2, PANEL_3};
-use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, GOLD_HI, TIP_BG, SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
+use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
 use woke_ui::widgets::{button, item_picture, picture, tip};
 
 // The warmer, stronger shades are `look::check`'s.
@@ -679,9 +679,8 @@ impl Side {
     }
     fn said_line(&self, cx: &mut Context<Self>) -> Option<Div> {
         let (words, undo) = self.said.as_ref()?;
-        Some(div().relative().children(woke_ui::places::word(|| format!("note {words}"))).debug_selector(|| "side-said".into()).flex().items_center().gap(px(12.)).px(px(12.)).py(px(7.)).bg(gpui::Rgba { a: 1., ..TIP_BG }).border_1().border_color(LINE_STRONG).body(MD).text_color(FG)
-            .child(div().flex_1().min_w_0().child(words.clone())).children(undo.as_ref().map(|_| div().placed("side-undo").flex_none().text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Undo")
-                .on_click(cx.listener(|this, _, _, cx| this.undo_said(cx))))))
+        let undo = undo.as_ref().map(|_| woke_ui::widgets::undo_word("side-undo").on_click(cx.listener(|this, _, _, cx| this.undo_said(cx))));
+        Some(woke_ui::widgets::note(words.clone(), undo).children(woke_ui::places::word(|| format!("note {words}"))).debug_selector(|| "side-said".into()))
     }
 }
 

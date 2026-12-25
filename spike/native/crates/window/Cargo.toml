@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 woke-base = { path = "../base" }
+woke-clock = { path = "../clock" }
 woke-core = { path = "../core" }
 woke-feature = { path = "../feature" }
 woke-pages = { path = "../pages" }

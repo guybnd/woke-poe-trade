@@ -470,7 +470,8 @@ fn notes(out: &std::path::Path, game: Game, by: i64) {
         // Told in the window: its own, and by its Undo once.
         out_with(&mut p);
         assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "told in the window");
-        p.r.click("note-undo");
+        // Its end: the dock's icon stands over the rest of it here.
+        let u = p.r.at("note-undo"); p.r.left(gpui::point(u.right() - gpui::px(4.), u.center().y));
         p.until("back by the window's Undo", |s| s.out.sale.is_empty());
         out_with(&mut p);
         // It goes on at the foot of the screen, and its Undo with it.
