@@ -12,7 +12,7 @@ mod place;
 #[cfg(test)]
 mod tests;
 
-pub use place::{Around, Doc, Docs, Place, See, Which, all, app, by, change, fact, look, tool};
+pub use place::{Around, Doc, Docs, Place, See, Which, all, app, at_tool, by, change, entry as entry_of, fact, look, tool, tool_field};
 
 use gpui::{AnyElement, App, Entity, SharedString, Window};
 use serde_json::Value;
@@ -26,6 +26,8 @@ pub struct Page {
     pub parts: Vec<Part>,
     /// What today's page fills in as it opens, in all of the settings: an old form made new, a game's own list.
     pub opens: Option<Rc<dyn Fn(&mut Value, i64, bool)>>,
+    /// Asked of the app as the page opens; each answer stands in the facts, under `asked` and that name.
+    pub asks: Vec<(&'static str, Value)>,
 }
 /// Rows under one heading.
 #[derive(Default)]
@@ -35,6 +37,9 @@ pub struct Part {
     pub rows: Vec<Row>,
     /** So many beside each other, for many small ones: a name and its box. 0: one per line. */ pub columns: u8,
     /** Its heading alone, until it's clicked. */ pub folded: bool,
+    /** Where it's kept that it was unfolded. */ pub open_at: Option<Place>,
+    /** Over the switches of its rows, when each has several. */ pub heads: &'static [&'static str],
+    pub when: Option<When>,
 }
 impl Page {
     pub fn new(kind: &'static str) -> Page { Page { kind, ..Page::default() } }
@@ -43,6 +48,12 @@ impl Page {
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Page { if let Some(p) = self.parts.last_mut() { p.hint = hint.into() } self }
     pub fn columns(mut self, n: u8) -> Page { if let Some(p) = self.parts.last_mut() { p.columns = n } self }
     pub fn folded(mut self) -> Page { if let Some(p) = self.parts.last_mut() { p.folded = true } self }
+    /// Folded, until `at` says it's open.
+    pub fn folded_at(mut self, at: Place) -> Page { if let Some(p) = self.parts.last_mut() { p.folded = true; p.open_at = Some(at) } self }
+    pub fn heads(mut self, heads: &'static [&'static str]) -> Page { if let Some(p) = self.parts.last_mut() { p.heads = heads } self }
+    /// All of it is only there then.
+    pub fn when(mut self, f: impl Fn(&See) -> bool + 'static) -> Page { if let Some(p) = self.parts.last_mut() { p.when = Some(Rc::new(f)) } self }
+    pub fn ask(mut self, op: &'static str, args: Value) -> Page { self.asks.push((op, args)); self }
     /// See `opens`: the settings, the tool's number and whether it's PoE 2. It changes nothing once it did.
     pub fn opens(mut self, f: impl Fn(&mut Value, i64, bool) + 'static) -> Page { self.opens = Some(Rc::new(f)); self }
     pub fn rows(&self) -> impl Iterator<Item = &Row> { self.parts.iter().flat_map(|p| &p.rows) }
@@ -50,6 +61,8 @@ impl Page {
 
 pub type When = Rc<dyn Fn(&See) -> bool>;
 pub type Words = Rc<dyn Fn(&See) -> String>;
+/// A picture of one of them.
+pub type Picture = Rc<dyn Fn(&Value, &See, &mut App) -> AnyElement>;
 /// Values to pick from, with their names, as they are now.
 pub type Picks = Rc<dyn Fn(&See) -> Vec<(Value, SharedString)>>;
 
@@ -77,13 +90,25 @@ pub struct Row {
     pub first: Option<Value>,
     /// Says itself whether it was changed; going back takes the setting out.
     pub own: Option<When>,
+    /// Beside the control: "Ready", "1.330.47".
+    pub status: Option<Words>,
+    /// After it.
+    pub beside: Vec<Button>,
+    /// Asked before it's turned on: the question, and what to know.
+    pub sure: Option<(SharedString, SharedString)>,
 }
 
 #[derive(Clone)]
 pub enum Control {
     Switch(Place),
+    /// One under each of the part's `heads`; the second of a pair is greyed then.
+    Switches(Vec<(Place, Option<When>)>),
     /// One of a few, side by side when they are short, else in a dropdown.
     Pick { at: Place, picks: Picks, side: bool },
+    /// One of a few, each with its picture over or beside its name.
+    Cards { at: Place, picks: Picks, picture: Picture },
+    /// One of many in a row of chips. `own`: a last chip to type one that isn't there: its name, what it looks like, what it's for.
+    Chips { at: Place, picks: Picks, own: Option<[&'static str; 3]> },
     /// Several of a few: a list of values.
     Many { at: Place, picks: Picks },
     Slider { at: Place, from: f64, to: f64, step: f64, unit: &'static str, /** Only once it's let go: it moves what is under the mouse. */ late: bool },
@@ -98,6 +123,8 @@ pub enum Control {
     Buttons(Vec<Button>),
     /// Only words.
     Note,
+    /// Much text to read or copy, as it is now, in a box of its own.
+    Block(Words),
     List(Rc<List>),
     /// What no other fits: a grid, a table. `See` is as it's drawn; changes go by `Hands`.
     Own(Rc<dyn Fn(&See, &Hands, &mut Window, &mut App) -> AnyElement>),
@@ -122,9 +149,10 @@ pub enum Do {
     Run(Rc<dyn Fn(&mut Window, &mut App)>),
 }
 #[derive(Clone)]
-pub struct Button { pub words: SharedString, pub act: Do, /** It asks once more, with these words. */ pub sure: Option<SharedString>, pub when: Option<When>, pub off: Option<When> }
-pub fn button(words: impl Into<SharedString>, act: Do) -> Button { Button { words: words.into(), act, sure: None, when: None, off: None } }
+pub struct Button { pub words: SharedString, pub act: Do, /** It asks once more, with these words. */ pub sure: Option<SharedString>, pub when: Option<When>, pub off: Option<When>, /** The one to press. */ pub main: bool }
+pub fn button(words: impl Into<SharedString>, act: Do) -> Button { Button { words: words.into(), act, sure: None, when: None, off: None, main: false } }
 impl Button {
+    pub fn main(mut self) -> Button { self.main = true; self }
     pub fn sure(mut self, words: impl Into<SharedString>) -> Button { self.sure = Some(words.into()); self }
     pub fn when(mut self, f: impl Fn(&See) -> bool + 'static) -> Button { self.when = Some(Rc::new(f)); self }
     pub fn off(mut self, f: impl Fn(&See) -> bool + 'static) -> Button { self.off = Some(Rc::new(f)); self }
@@ -161,6 +189,8 @@ impl List {
     /// `out`: the text for the clipboard. `back`: the new entries in a pasted one, among those there.
     pub fn share(mut self, out: impl Fn(&[Value]) -> String + 'static, back: impl Fn(&str, &[Value], &See) -> Result<Vec<Value>, String> + 'static) -> List { self.share = Some(Share { out: Rc::new(out), back: Rc::new(back) }); self }
 }
+/// An entry's number or name, as text.
+pub fn show_id(v: &Value) -> String { plain(v) }
 /// The number after the last one: 1 in an empty list.
 pub fn next_id(all: &[Value]) -> i64 { all.iter().filter_map(|e| e["id"].as_f64()).fold(0., f64::max) as i64 + 1 }
 #[derive(Clone)]
@@ -192,7 +222,7 @@ pub struct Hands {
 // ---- rows ----
 
 fn row(id: impl Into<SharedString>, label: impl Into<SharedString>, control: Control) -> Row {
-    Row { id: id.into(), label: label.into(), hint: "".into(), shown: None, words: "", restart: false, wide: false, when: None, off: None, control, first: None, own: None }
+    Row { id: id.into(), label: label.into(), hint: "".into(), shown: None, words: "", restart: false, wide: false, when: None, off: None, control, first: None, own: None, status: None, beside: vec![], sure: None }
 }
 /// Names for fixed values.
 pub fn picks(all: &'static [(&'static str, &'static str)]) -> Picks { Rc::new(move |_| all.iter().map(|(v, n)| (Value::from(*v), SharedString::from(*n))).collect()) }
@@ -206,6 +236,10 @@ impl Row {
         let first = first.into();
         Row { first: Some(first.clone()), ..row(id, label, Control::Pick { at: at.or(first), picks, side: true }) }
     }
+    pub fn switches(id: impl Into<SharedString>, label: impl Into<SharedString>, all: Vec<(Place, Option<When>)>) -> Row { row(id, label, Control::Switches(all)) }
+    pub fn cards(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, picks: Picks, picture: impl Fn(&Value, &See, &mut App) -> AnyElement + 'static) -> Row { Row { wide: true, ..row(id, label, Control::Cards { at, picks, picture: Rc::new(picture) }) } }
+    pub fn chips(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, picks: Picks) -> Row { Row { wide: true, ..row(id, label, Control::Chips { at, picks, own: None }) } }
+    pub fn block(id: impl Into<SharedString>, label: impl Into<SharedString>, words: impl Fn(&See) -> String + 'static) -> Row { Row { wide: true, ..row(id, label, Control::Block(Rc::new(words))) } }
     pub fn many(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, picks: Picks) -> Row { row(id, label, Control::Many { at, picks }) }
     pub fn slider(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, first: f64, (from, to, step): (f64, f64, f64), unit: &'static str) -> Row {
         Row { first: Some(num(first)), ..row(id, label, Control::Slider { at: at.or(num(first)), from, to, step, unit, late: false }) }
@@ -219,7 +253,7 @@ impl Row {
     pub fn file(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, endings: &'static [&'static str], placeholder: impl Into<SharedString>, empty: &'static str) -> Row { Row { wide: true, ..row(id, label, Control::Path { at, file: Some(endings), placeholder: placeholder.into(), empty }) } }
     /// A tool's own keys are already on its page: they come from the settings' list of tools
     /// (crates/settings, `ToolKey`). Only for a key that list hasn't.
-    pub fn key(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place) -> Row { row(id, label, Control::Key { at, keep: false, held: None }) }
+    pub fn key(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place) -> Row { row(id, label, Control::Key { at: at.nulls(), keep: false, held: None }) }
     pub fn colour(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place) -> Row { row(id, label, Control::Colour(at)) }
     pub fn buttons(id: impl Into<SharedString>, label: impl Into<SharedString>, all: Vec<Button>) -> Row { row(id, label, Control::Buttons(all)) }
     pub fn note(id: impl Into<SharedString>, words: impl Into<SharedString>) -> Row { row(id, words, Control::Note) }
@@ -229,6 +263,11 @@ impl Row {
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Row { self.hint = hint.into(); self }
     pub fn shown(mut self, words: impl Fn(&See) -> String + 'static) -> Row { self.shown = Some(Rc::new(words)); self }
     pub fn words(mut self, words: &'static str) -> Row { self.words = words; self }
+    pub fn status(mut self, words: impl Fn(&See) -> String + 'static) -> Row { self.status = Some(Rc::new(words)); self }
+    pub fn beside(mut self, b: Button) -> Row { self.beside.push(b); self }
+    pub fn sure(mut self, question: impl Into<SharedString>, know: impl Into<SharedString>) -> Row { self.sure = Some((question.into(), know.into())); self }
+    /// Of chips: see `Control::Chips`.
+    pub fn typed(mut self, name: &'static str, like: &'static str, what: &'static str) -> Row { if let Control::Chips { own, .. } = &mut self.control { *own = Some([name, like, what]) } self }
     pub fn restart(mut self) -> Row { self.restart = true; self }
     pub fn wide(mut self) -> Row { self.wide = true; self }
     pub fn when(mut self, f: impl Fn(&See) -> bool + 'static) -> Row { self.when = Some(Rc::new(f)); self }
@@ -257,9 +296,9 @@ impl Row {
     pub fn at(&self) -> Option<&Place> {
         match &self.control {
             Control::Switch(at) | Control::Colour(at) => Some(at),
-            Control::Pick { at, .. } | Control::Many { at, .. } | Control::Slider { at, .. } | Control::Number { at, .. } | Control::Text { at, .. } | Control::Lines { at, .. } | Control::Path { at, .. } | Control::Key { at, .. } => Some(at),
+            Control::Pick { at, .. } | Control::Cards { at, .. } | Control::Chips { at, .. } | Control::Many { at, .. } | Control::Slider { at, .. } | Control::Number { at, .. } | Control::Text { at, .. } | Control::Lines { at, .. } | Control::Path { at, .. } | Control::Key { at, .. } => Some(at),
             Control::List(l) => Some(&l.at),
-            Control::Buttons(_) | Control::Note | Control::Own(_) => None,
+            Control::Switches(_) | Control::Buttons(_) | Control::Note | Control::Block(_) | Control::Own(_) => None,
         }
     }
     /// What to write to have it as it was before, when it isn't that now.
@@ -273,14 +312,15 @@ impl Row {
         let named = |picks: &Picks, v: &Value| picks(see).into_iter().find(|p| same(&p.0, v)).map(|p| p.1.to_string());
         match &self.control {
             Control::Switch(_) => if *v == true { "On" } else { "Off" }.into(),
-            Control::Pick { picks, .. } => named(picks, v).unwrap_or_default(),
+            Control::Pick { picks, .. } | Control::Cards { picks, .. } => named(picks, v).unwrap_or_default(),
+            Control::Chips { picks, .. } => named(picks, v).unwrap_or_else(|| plain(v)),
             Control::Many { picks, .. } => v.as_array().into_iter().flatten().filter_map(|v| named(picks, v)).collect::<Vec<_>>().join(", "),
-            Control::Slider { unit, .. } => format!("{}{unit}", plain(v)),
+            Control::Slider { unit, .. } => format!("{}{unit}", v.as_f64().map_or(String::new(), |n| num((n + 0.5).floor()).to_string())),
             Control::Number { unit, .. } => match unit { _ if v.is_null() => String::new(), Unit::Is("") => plain(v), Unit::Is(u) => format!("{} {u}", plain(v)), Unit::Now(u) => format!("{} {}", plain(v), u(see)) },
             Control::Key { held, .. } => match (plain(v), held) { (k, Some(h)) if !k.is_empty() => format!("{} + {k}", plain(&see.get(h))), (k, _) => k },
             Control::Text { .. } | Control::Path { .. } | Control::Colour(_) => plain(v),
             Control::List(_) => v.as_array().map_or(String::new(), |l| l.len().to_string()),
-            Control::Lines { .. } | Control::Buttons(_) | Control::Note | Control::Own(_) => String::new(),
+            Control::Lines { .. } | Control::Switches(_) | Control::Buttons(_) | Control::Note | Control::Block(_) | Control::Own(_) => String::new(),
         }
     }
 }

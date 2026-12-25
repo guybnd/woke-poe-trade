@@ -31,13 +31,20 @@ pub fn diff(a: &Value, b: &Value, at: &str, out: &mut Map<String, Value>) {
 /// Numbers alike, and what isn't there is null.
 fn alike(a: &Value, b: &Value) -> bool { let mut d = Map::new(); diff(a, b, "x", &mut d); d.is_empty() }
 
-struct Try<'a> { settings: &'a Value, tool: Option<i64>, poe2: bool }
+struct Try<'a> { settings: &'a Value, looks: &'a Value, facts: &'a Value, tool: Option<i64>, poe2: bool }
 impl Try<'_> {
-    fn docs(&self) -> Docs { Docs { settings: Arc::new(self.settings.clone()), ..Docs::default() } }
+    fn docs(&self) -> Docs { Docs { settings: Arc::new(self.settings.clone()), looks: Arc::new(self.looks.clone()), facts: Arc::new(self.facts.clone()), ..Docs::default() } }
     fn done(&self, doc: Doc, f: &dyn Fn(&mut Value, &Around)) -> Map<String, Value> {
-        let mut now = self.settings.clone();
-        if doc == Doc::All || doc == Doc::Tool { change(doc, self.tool, &mut now, |v| f(v, &Around { poe2: self.poe2, facts: &Value::Null })) }
         let mut d = Map::new();
+        let around = Around { poe2: self.poe2, facts: self.facts };
+        if doc == Doc::Looks {
+            let mut now = self.looks.clone();
+            f(&mut now, &around);
+            for (k, v) in now.as_object().unwrap() { if self.looks[k] != *v { d.insert(format!("look:{k}"), json!([self.looks[k], v])); } }
+            return d;
+        }
+        let mut now = self.settings.clone();
+        if doc == Doc::All || doc == Doc::Tool { change(doc, self.tool, &mut now, |v| f(v, &around)) }
         diff(self.settings, &now, "", &mut d);
         d
     }
@@ -48,10 +55,12 @@ impl Try<'_> {
         let see = See { docs: &docs, tool: self.tool, poe2: self.poe2 };
         if !row.here(&see) { return vec![] }
         let now = |at: &Place| see.get(at);
+        let clicks = |all: &[woke_options::Button]| -> Vec<Map<String, Value>> { all.iter().filter(|b| b.when.as_ref().is_none_or(|w| w(&see))).filter_map(|b| match &b.act { Do::Change(doc, f) => Some(self.done(*doc, &**f)), _ => None }).collect() };
         let text = || typed.as_str().map_or(Value::Null, Value::from);
-        match &row.control {
+        let mut out = match &row.control {
             Control::Switch(at) => vec![self.set(at, (now(at) != true).into())],
-            Control::Pick { at, picks, .. } => picks(&see).into_iter().map(|p| self.set(at, p.0)).collect(),
+            Control::Pick { at, picks, .. } | Control::Cards { at, picks, .. } | Control::Chips { at, picks, .. } => picks(&see).into_iter().map(|p| self.set(at, p.0)).collect(),
+            Control::Switches(all) => all.iter().map(|(at, _)| self.set(at, (now(at) != true).into())).collect(),
             Control::Many { at, picks } => picks(&see).into_iter().map(|p| {
                 let mut on = now(at).as_array().cloned().unwrap_or_default();
                 if on.contains(&p.0) { on.retain(|v| *v != p.0) } else { on.push(p.0) }
@@ -61,10 +70,12 @@ impl Try<'_> {
             // Leaving a box can tidy what is in it.
             Control::Text { at, .. } | Control::Path { at, .. } | Control::Colour(at) => vec![self.set(at, text())],
             Control::Lines { at, .. } => vec![self.set(at, text()), self.set(at, now(at))],
-            Control::Buttons(all) => all.iter().filter(|b| b.when.as_ref().is_none_or(|w| w(&see))).filter_map(|b| match &b.act { Do::Change(doc, f) => Some(self.done(*doc, &**f)), _ => None }).collect(),
+            Control::Buttons(all) => clicks(all),
             Control::List(l) => self.list(l, typed, &see),
-            Control::Key { .. } | Control::Note | Control::Own(_) => vec![],
-        }
+            Control::Key { .. } | Control::Note | Control::Block(_) | Control::Own(_) => vec![],
+        };
+        out.extend(clicks(&row.beside));
+        out
     }
     fn list(&self, l: &List, typed: &Value, see: &See) -> Vec<Map<String, Value>> {
         let all = see.get(&l.at).as_array().cloned().unwrap_or_default();
@@ -113,7 +124,7 @@ fn compare(poe2: bool) -> (Vec<String>, usize, Vec<String>) {
             if let Some(opens) = &page.opens { opens(&mut before, part["id"].as_i64().unwrap(), poe2) }
             has_poe2(&mut before, &want);
             let typed = if act["typed"].is_null() { "37".into() } else { act["typed"].clone() };
-            let t = Try { settings: &before, tool: part["id"].as_i64(), poe2 };
+            let t = Try { settings: &before, looks: &Value::Null, facts: &Value::Null, tool: part["id"].as_i64(), poe2 };
             let all: Vec<_> = page.rows().flat_map(|r| t.all(r, &typed).into_iter().map(move |d| (r, d))).collect();
             seen += 1;
             let same: Vec<_> = all.iter().filter(|(_, got)| got.len() == want.len() && want.iter().all(|(k, v)| got.get(k).is_some_and(|g| alike(&g[1], &v[1])))).collect();
@@ -166,6 +177,76 @@ fn rows_have_their_own_names() {
             ids.sort();
             ids.dedup();
             assert_eq!(ids.len(), n, "{}", w["wmType"]);
+        }
+    }
+}
+
+/// The pages of no tool, one after another as today's page was clicked through: what a
+/// control changed stays changed for the next.
+fn general_here(poe2: bool) {
+    let g = golden(poe2);
+    let news = g.parts.iter().filter(|p| p["page"] == "look").flat_map(|p| p["acts"].as_array().unwrap()).find_map(|a| a["changed"]["woke.seenNews"][1].as_array()).unwrap().clone();
+    let facts = json!({ "news": news });
+    let (mut missing, mut n) = (vec![], 0);
+    for part in g.parts.iter().filter(|p| p["kind"].is_null()) {
+        let id = part["page"].as_str().unwrap();
+        let page = of_page(id, poe2).unwrap_or_else(|| panic!("{id}"));
+        let mut looks = json!({});
+        let mut worn: Map<String, Value> = Map::new();
+        for act in part["acts"].as_array().unwrap() {
+            let want = act["changed"].as_object().cloned().unwrap_or_default();
+            // Its ids came from the settings, not from the page.
+            if want.is_empty() || act["tag"] == "select" && act["typed"] == "37" { continue }
+            // Today's page makes the icon row's settings as it opens; ours with the first change of one.
+            let mut before = g.base.clone();
+            before["woke"]["dock"] = json!({ "x": 50, "y": 92, "centred": true, "vertical": false, "peeks": true, "noPeek": [], "hidden": [], "dismissed": {} });
+            for (k, v) in &worn { looks[k] = v.clone() }
+            // The one that is on already; what is folded, and the key held beside another, are the window's.
+            // The recording started as PoE 1, so PoE 2's art went under PoE 1's name (ui-art.ts).
+            if want.iter().all(|(k, v)| k.strip_prefix("look:").is_some_and(|k| looks[k] == v[1] || k == "woke.sizeFineTune") || k.ends_with(".hotkeyHold") || poe2 && k == "look:woke.uiArt") { continue }
+            let typed = if act["typed"].is_null() { "37".into() } else { act["typed"].clone() };
+            let t = Try { settings: &before, looks: &looks, facts: &facts, tool: None, poe2 };
+            let all: Vec<_> = page.rows().flat_map(|r| t.all(r, &typed)).collect();
+            n += 1;
+            let same = all.iter().any(|got| got.len() == want.len() && want.iter().all(|(k, v)| got.get(k).is_some_and(|now| alike(&now[1], &v[1]))));
+            if !same {
+                let near: Vec<_> = all.iter().filter(|got| got.keys().any(|k| want.keys().any(|w| k.starts_with(w.as_str()) || w.starts_with(k.as_str())))).take(2).map(|g| json!(g).to_string().chars().take(300).collect::<String>()).collect();
+                missing.push(format!("{id}: {} {} -> {}\n      near: {near:?}", act["label"], act["words"], json!(want).to_string().chars().take(300).collect::<String>()));
+            }
+            for (k, v) in &want { if let Some(k) = k.strip_prefix("look:") { worn.insert(k.into(), v[1].clone()); } }
+        }
+    }
+    assert!(missing.is_empty(), "{} of {n}:\n{}", missing.len(), missing.join("\n"));
+    println!("{n} controls");
+}
+#[test]
+fn every_general_control_is_here_in_poe1() { general_here(false) }
+#[test]
+fn every_general_control_is_here_in_poe2() { general_here(true) }
+
+#[test]
+fn half_of_the_icon_rows_settings_is_never_saved() {
+    let settings = golden(false).base;
+    for row in of_page("look", false).unwrap().rows() {
+        for got in (Try { settings: &settings, looks: &json!({}), facts: &Value::Null, tool: None, poe2: false }).all(row, &"37".into()) {
+            if let Some(d) = got.get("woke.dock") { assert!(["x", "y", "centred", "hidden", "noPeek"].iter().all(|k| !d[1][k].is_null()), "{}: {d}", row.id) }
+        }
+    }
+}
+/// A new player's pages show nothing as changed, and every row has a name of its own.
+#[test]
+fn general_pages_start_unchanged() {
+    for poe2 in [false, true] {
+        let docs = Docs { settings: Arc::new(golden(poe2).base), app: Arc::new(json!({ "autoUpdate": true, "crashPrompt": true })), ..Docs::default() };
+        let see = See { docs: &docs, tool: None, poe2 };
+        for p in &crate::data::Data::of(poe2).pages {
+            let Some(page) = of_page(&p.id, poe2) else { assert!(!p.kinds.is_empty() || p.id == "search", "{} is empty", p.id); continue };
+            let mut ids: Vec<_> = page.rows().map(|r| r.id.clone()).collect();
+            let n = ids.len();
+            ids.sort();
+            ids.dedup();
+            assert_eq!(ids.len(), n, "{}", p.id);
+            for r in page.rows().filter(|r| r.here(&see)) { assert_eq!(r.changed(&see), None, "{} {}: {}", p.id, r.id, see.get(r.at().unwrap())) }
         }
     }
 }

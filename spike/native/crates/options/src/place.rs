@@ -35,7 +35,7 @@ impl<'a> See<'a> {
     pub fn on(&self, p: &Place) -> bool { self.get(p) == true }
     pub fn around(&self) -> Around<'a> { Around { poe2: self.poe2, facts: self.facts() } }
 }
-fn entry(settings: &Value, id: i64) -> Option<&Value> { settings["widgets"].as_array()?.iter().find(|w| w["wmId"] == id) }
+pub fn entry(settings: &Value, id: i64) -> Option<&Value> { settings["widgets"].as_array()?.iter().find(|w| w["wmId"] == id) }
 fn entry_mut(settings: &mut Value, id: i64) -> Option<&mut Value> { settings["widgets"].as_array_mut()?.iter_mut().find(|w| w["wmId"] == id) }
 
 /// Beside the value itself: what an odd place may need to know.
@@ -49,20 +49,27 @@ enum How { Path(Vec<Cow<'static, str>>), By(Get, Put) }
 
 /// One setting's place. `tool("ping")`, `all("woke.dock.peeks")`, `look("woke.uiSize")`, `app("autoUpdate")`.
 #[derive(Clone)]
-pub struct Place { pub doc: Doc, how: How, or: Value }
+pub struct Place { pub doc: Doc, how: How, or: Value, /** None is written down as none: it's not the same there as never set. */ as_is: bool }
 
 fn path(p: &'static str) -> Vec<Cow<'static, str>> { p.split('.').map(Cow::Borrowed).collect() }
 /// Of the tool's own entry: "replies.busy" is `busy` in `replies`.
-pub fn tool(p: &'static str) -> Place { Place { doc: Doc::Tool, how: How::Path(path(p)), or: Value::Null } }
+pub fn tool(p: &'static str) -> Place { Place { doc: Doc::Tool, how: How::Path(path(p)), or: Value::Null, as_is: false } }
 pub fn all(p: &'static str) -> Place { Place { doc: Doc::All, ..tool(p) } }
 /// The names of Look have dots of their own.
-pub fn look(name: &'static str) -> Place { Place { doc: Doc::Looks, how: How::Path(vec![name.into()]), or: Value::Null } }
+pub fn look(name: &'static str) -> Place { Place { doc: Doc::Looks, how: How::Path(vec![name.into()]), or: Value::Null, as_is: false } }
 pub fn app(p: &'static str) -> Place { Place { doc: Doc::App, ..tool(p) } }
 pub fn fact(p: &'static str) -> Place { Place { doc: Doc::Facts, ..tool(p) } }
+/// A tool's field by a name only known as the app runs. No dots in it.
+pub fn tool_field(name: String) -> Place { Place { doc: Doc::Tool, how: How::Path(vec![name.into()]), or: Value::Null, as_is: false } }
+/// A place in the entry of that tool, whatever page it's on.
+pub fn at_tool(id: i64, at: Place) -> Place {
+    let (a, b, or) = (at.clone(), at.clone(), at.or.clone());
+    Place { or, as_is: true, ..by(Doc::All, move |v, x| entry(v, id).map_or(Value::Null, |e| a.read(e, x)), move |v, n, x| if let Some(e) = entry_mut(v, id) { if n.is_null() { b.write_as_is(e, n, x) } else { b.write(e, n, x) } }) }
+}
 /// One that isn't simply a field. `put` changes `doc` in place, and nothing it needn't:
 /// it's called on the settings as they are then, not as they were when the page was drawn.
 pub fn by(doc: Doc, get: impl Fn(&Value, &Around) -> Value + 'static, put: impl Fn(&mut Value, Value, &Around) + 'static) -> Place {
-    Place { doc, how: How::By(Rc::new(get), Rc::new(put)), or: Value::Null }
+    Place { doc, how: How::By(Rc::new(get), Rc::new(put)), or: Value::Null, as_is: false }
 }
 
 impl Place {
@@ -72,7 +79,7 @@ impl Place {
     pub fn at(&self, key: impl Into<String>) -> Place {
         let key = key.into();
         match &self.how {
-            How::Path(p) => { let mut p = p.clone(); p.push(key.into()); Place { doc: self.doc, how: How::Path(p), or: Value::Null } }
+            How::Path(p) => { let mut p = p.clone(); p.push(key.into()); Place { doc: self.doc, how: How::Path(p), or: Value::Null, as_is: false } }
             How::By(..) => {
                 let (up, k) = (self.clone(), key.clone());
                 let (up2, k2) = (self.clone(), key);
@@ -96,10 +103,20 @@ impl Place {
         };
         if v.is_null() { self.or.clone() } else { v }
     }
-    /// Null takes it out: never set again.
+    /// Null takes it out: never set again. Of a key it says that it was taken off: see `nulls`.
     pub fn write(&self, root: &mut Value, v: Value, around: &Around) {
+        if self.as_is { return self.write_as_is(root, v, around) }
         match &self.how { How::Path(p) => put_at(root, p, v), How::By(_, put) => put(root, v, around) }
     }
+    /// Null stays there as null.
+    pub fn write_as_is(&self, root: &mut Value, v: Value, around: &Around) {
+        match &self.how {
+            How::Path(p) if v.is_null() => { put_at(root, p, Value::Bool(false)); let mut at = root; for k in p { at = &mut at[k.as_ref()] } *at = Value::Null }
+            How::Path(p) => put_at(root, p, v),
+            How::By(_, put) => put(root, v, around),
+        }
+    }
+    pub fn nulls(mut self) -> Place { self.as_is = true; self }
 }
 
 fn put_at(root: &mut Value, path: &[Cow<'static, str>], v: Value) {

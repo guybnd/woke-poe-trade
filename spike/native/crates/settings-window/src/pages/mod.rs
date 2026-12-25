@@ -1,7 +1,8 @@
 //! Every page of Settings, said as rows.
+mod general;
 mod lists;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod tools;
 
 use woke_options::Page;
@@ -32,6 +33,27 @@ pub fn of_tool(kind: &str, poe2: bool) -> Option<Page> {
         "woke-net-worth" => tools::net_worth(poe2),
         "woke-mechanics" => tools::mechanics(poe2),
         "woke-search" => tools::search(poe2),
+        _ => return None,
+    })
+}
+
+/// What a page has beside its tools' own.
+pub fn of_page(id: &str, poe2: bool) -> Option<Page> {
+    Some(match id {
+        "game" => general::game(poe2),
+        "look" => general::look_page(poe2),
+        "screen" => general::screen(poe2),
+        "modules" => general::modules_page(poe2),
+        "price-check" => general::price_check(poe2),
+        "item-info" => general::item_info(poe2),
+        "chat" => general::chat(poe2),
+        "hotkeys" => general::hotkeys(poe2),
+        "install" => general::install(poe2),
+        "performance" => general::performance(poe2),
+        "debug" => general::debug(poe2),
+        "about" => general::about(poe2),
+        "credits" => general::credits(poe2),
+        "net-worth" if poe2 => Page::new("").part("PoE 2 stash sync", general::sync()),
         _ => return None,
     })
 }

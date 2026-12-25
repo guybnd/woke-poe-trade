@@ -6,6 +6,14 @@ use woke_options::{Around, Do, Doc, List, Page, Place, Row, See, all, button, by
 
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
 fn each(v: &Value) -> impl Iterator<Item = &Value> { v.as_array().into_iter().flatten() }
+/// A field of the first tool of that kind, from a page that isn't its own.
+pub fn of_first(kind: &'static str, name: &'static str) -> Place {
+    let (a, b) = (tool(name), tool(name));
+    let is = move |w: &Value| w["wmType"] == kind;
+    by(Doc::All, move |v, x| each(&v["widgets"]).find(|w| is(w)).map_or(Value::Null, |w| a.read(w, x)), move |v, n, x| {
+        if let Some(w) = v["widgets"].as_array_mut().and_then(|l| l.iter_mut().find(|w| is(w))) { b.write(w, n, x) }
+    })
+}
 /// As `name`, but PoE 2's own in PoE 2, in `poe2`. `fresh`: what stands there before anything was set.
 fn per_game(name: &'static str, fresh: Value) -> Place {
     let (one, two) = (tool(name), tool("poe2").at(name));
