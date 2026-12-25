@@ -240,3 +240,4 @@ P("Save from poe.re", "script", "both", "tools", "The page of this PC in poe.re'
 P("What's new at each release", "test", "both", "test", "", "A test or the packaging compares crates/dock/data with the app's own list of news.")
 P("Stash search", "script", "both", "tools", "Add a search to the Regex library, click it with the game's stash open.", "`got`: the search is typed once; its copy button puts it on the clipboard.", name="regex-window")
 P("Stash search", "script", "both", "tools", "In Map mods click a mod so it goes into the search, then send it to the game.", "`got`: the search is typed once and is the one shown.", name="map-mods-window")
+P("Tools after a crash", "script", "both", "tools", "End a site's page beside a list by `Page.crash`, three times in a row; then its button.", "It loads again by itself twice; the third time its place says so and has a button, which brings it back; the list stays.", name="site-keeps-crashing")

@@ -3237,6 +3237,22 @@
    "leaves": "",
    "proven": true,
    "group": "b"
+  },
+  {
+   "id": "site-keeps-crashing",
+   "row": "Tools after a crash",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "End a site's page beside a list by `Page.crash`, three times in a row; then its button.",
+   "proof": "It loads again by itself twice; the third time its place says so and has a button, which brings it back; the list stays.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
   }
  ],
  "not_sorted_yet": []

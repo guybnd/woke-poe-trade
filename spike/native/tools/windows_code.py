@@ -81,7 +81,7 @@ C("Scan tooltips", "over/src/essence.rs over/src/expedition.rs over/src/popup.rs
 C("Quick rescans", "screen/src/scan.rs", "quick-rescans")
 C("Unidentified uniques", "panel/src/unid_art.rs", "unidentified-uniques")
 C("F5 and zoom in tools", "RegexWindow web/src/window.rs", "f5-and-zoom-in-tools")
-C("Tools after a crash", "web/src/window.rs", "")
+C("Tools after a crash", "web/src/window.rs", "site-keeps-crashing")
 C("Sign-in", "signin/src/lib.rs", "")
 C("New league items", "app/src/overlay/new_data.rs", "new-league-items")
 C("Chat lines", "app/src/platform.rs", "game-lines")
