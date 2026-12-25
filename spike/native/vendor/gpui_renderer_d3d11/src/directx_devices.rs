@@ -79,7 +79,8 @@ static LATEST: parking_lot::Mutex<Option<ID3D11Device>> = parking_lot::Mutex::ne
 /// Asks the graphics driver to let go of the memory it set aside to draw faster.
 /// The next frame takes it again. On the thread that draws.
 pub fn trim() {
-    if let Some(device) = LATEST.lock().as_ref()
+    let device = LATEST.lock().clone();
+    if let Some(device) = device
         && let Ok(device) = device.cast::<IDXGIDevice3>()
     {
         gpui::slow::timed(|| "giving the graphics memory back".into(), || unsafe { device.Trim() });

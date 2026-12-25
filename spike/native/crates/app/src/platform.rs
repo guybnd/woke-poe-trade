@@ -25,7 +25,7 @@ pub use crate::touch::{HitArea, Rect};
 use woke_pages::hover::Button;
 use std::cell::Cell;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -245,7 +245,9 @@ pub fn log(s: impl Into<String>) {
     emit(Event::Log(s.into(), Instant::now()))
 }
 /// How long ago the player pressed one of the hotkeys.
-pub fn since_key() -> Duration { since_start().saturating_sub(with(|s| s.hotkey.0)) }
+pub fn since_key() -> Duration { since_start().saturating_sub(Duration::from_millis(LAST_KEY.load(Ordering::Relaxed))) }
+/// When that was: this thread's state is no other thread's.
+static LAST_KEY: AtomicU64 = AtomicU64::new(0);
 /// Longer than this for one step is said in the log: a key waits meanwhile.
 pub const SLOW: Duration = Duration::from_millis(60);
 /// Its time, if it was long.
@@ -515,7 +517,7 @@ fn run(titles: Vec<String>) {
                     if (SLOW.as_millis() as u32..60_000).contains(&late) { log(format!("slow: a hotkey is handled {late} ms after the press")) }
                     if HOTKEYS_ONLY.load(Ordering::Relaxed) { with(|s| { s.eaten.truncate(7); s.eaten.insert(0, ((msg.lParam.0 >> 16) as u16, msg.time)) }) }
                     if id == RESCUE_ID { rescue() }
-                    else if id == ESCAPE_ID || id == SHIFT_ESCAPE_ID { escape_pressed() }
+                    else if id == ESCAPE_ID || id == SHIFT_ESCAPE_ID { actions.escaped(); escape_pressed() }
                     else if id == BARE_ID {
                         catch_up(msg.time, &mut actions, &mut pc);
                         // With Ctrl let go since, it was no press of the check's.
@@ -557,8 +559,9 @@ fn run(titles: Vec<String>) {
                 // An item is here the moment the game wrote it; the timer ends a copy that never came.
                 WM_CLIPBOARDUPDATE => {
                     let late = Duration::from_millis((ticks() as u32).wrapping_sub(msg.time).min(60_000) as u64);
+                    let at = pc.now().saturating_sub(late);
                     catch_up(msg.time, &mut actions, &mut pc);
-                    actions.written(pc.now().saturating_sub(late));
+                    actions.written(at);
                     done(actions.tick(&mut pc))
                 }
                 WM_TIMER if timer != 0 && msg.wParam.0 == timer => {
@@ -777,6 +780,8 @@ fn heard(msg: &MSG, actions: &mut GameActions, pc: &mut Windows) {
     }
     // In the overlay or another program the rest isn't about the game.
     if let Some((vk, down, ours, right)) = key.filter(|_| with(|s| s.game_active || s.kept)) {
+        // It may be down since before the game had the keyboard.
+        if down && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0 { actions.ctrl_down() }
         actions.key(vk, down, ours, pc.now());
         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
         if !ours && !with(|s| s.open) { peek_key(vk, down, right, msg.time) }
@@ -2069,6 +2074,7 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
     let keys: Vec<u16> = parts.iter().filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).collect();
     let now = since_start();
     with(|s| s.hotkey = (now, keys));
+    LAST_KEY.store(now.as_millis() as u64, Ordering::Relaxed);
     // An item's Alt goes up for the copy itself, and is watched from then on.
     let copies = matches!(hk.action, Action::CopyItem { .. });
     // The Ctrl that is down is that of a copy under way.

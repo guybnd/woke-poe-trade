@@ -995,7 +995,7 @@ impl Overlay {
                 if icons["kind"].is_string() { return self.playing(cx) }
                 self.play.icons.update(cx, |p, cx| p.from_page(icons.clone(), cx));
             }
-            ToolsEvent::Quiet => self.give_back(cx),
+            ToolsEvent::Quiet => self.rest_after(Duration::ZERO, cx),
             ToolsEvent::Log(line) => self.say(line.clone()),
         }
         self.playing(cx);
@@ -2075,8 +2075,11 @@ impl Overlay {
     /// What was open is shut: unless something opens again, the memory it needed goes back.
     fn rest_soon(&mut self, cx: &mut Context<Self>) {
         self.windows_used.set(false);
+        self.rest_after(UNUSED, cx)
+    }
+    fn rest_after(&mut self, wait: Duration, cx: &mut Context<Self>) {
         self.unused = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(UNUSED).await;
+            cx.background_executor().timer(wait).await;
             // It can take a third of a second, in which no thread of ours gets on: never between two keys of the player's.
             while let Some(left) = CALM.checked_sub(platform::since_key()).filter(|t| !t.is_zero()) { cx.background_executor().timer(left).await }
             let _ = this.update(cx, |this, cx| this.give_back(cx));

@@ -88,7 +88,7 @@ export const part = (id, seconds, shows, not, run, more = {}) => ({
 })
 
 export class Player {
-  errors = []; /** The tools' page was reached. */ asked = false; #ws = null; #id = 0; #asks = new Map(); #where = {}; #from = 0
+  errors = []; /** The tools' page was reached. */ asked = false; #ws = null; #id = 0; #asks = new Map(); #where = {}; #from = 0; #scrolled = -Infinity
   constructor (session, port, shots, ctx) {
     Object.assign(this, { session, port, shots, ctx })
     this.mark()
@@ -104,6 +104,11 @@ export class Player {
   }
   async act (line) {
     const word = line.split(' ')[0]
+    // A list glides for up to 200 ms after it was scrolled, and a press stops it where it is: another row than meant.
+    if (['click', 'right', 'drag'].includes(word)) { const left = this.#scrolled + 230 - performance.now(); if (left > 0) await sleep(left) }
+    try { return await this.#did(line, word) } finally { if (word === 'wheel' || /^key (.*\+)?Page(Up|Down)$/.test(line)) this.#scrolled = performance.now() }
+  }
+  async #did (line, word) {
     const did = this.session.until(l => (l === null ? 'gone' : l.startsWith(`did ${word} `) || l === `did ${word}` ? l.slice(5 + word.length) : undefined))
     this.session.send(line)
     const told = await did
