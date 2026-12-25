@@ -405,10 +405,11 @@ const leftOpen = [
     finds.check('what was shut is shut', !q.place('overlay', SEARCHES))
     if (alone) finds.check('and Settings', !q.tools().includes(SETS), q.tools().join(', '))
     await q.keep('after')
-    for (const t of [LIB, TRADES]) await shutWindow(q, t)
+    finds.check('one press on its cross shuts the one in front', await shutWindow(q, LIB))
+    finds.check('and the one that lies lowest', await shutWindow(q, TRADES))
     const again = await ctx.again()
     await again.overlay(true)
-    finds.check('shut, they stay shut, and the filter is there by itself', await again.at('overlay', LOOT, 5000) && !lying(again, [LIB, TRADES]).length, names(again))
+    finds.check('shut, they stay shut, and the filter is there by itself', await again.at('overlay', LOOT, 5000) && !lying(again, [LIB, TRADES]).length, again.tools().join(', '))
   }, { covers: [] })
 ]
 
