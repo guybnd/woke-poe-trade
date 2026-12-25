@@ -967,7 +967,7 @@ impl Tools {
                 if self.resting { self.rise(cx) } else { self.give_keys() }
             }
             // The unseen try reads the same storage, and an alert says itself once.
-            Heard::Said(said @ (Said::Look(_) | Said::Alert { .. })) => cx.emit(ToolsEvent::Asked(said)),
+            Heard::Said(said @ (Said::Look(..) | Said::Alert { .. })) => cx.emit(ToolsEvent::Asked(said)),
             Heard::Said(said) => if self.trying.is_none() { cx.emit(ToolsEvent::Asked(said)) }
         }
     }

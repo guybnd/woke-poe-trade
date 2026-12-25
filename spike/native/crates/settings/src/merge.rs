@@ -14,7 +14,7 @@ pub fn merge(base: &Value, ours: &Value, theirs: &Value) -> Value {
     if theirs == base { return ours.clone() }
     match (base, ours, theirs) {
         (Value::Object(b), Value::Object(o), Value::Object(t)) => Value::Object(objects(b, o, t)),
-        (Value::Array(b), Value::Array(o), Value::Array(t)) => by_id(b, o, t).unwrap_or_else(|| ours.clone()),
+        (Value::Array(b), Value::Array(o), Value::Array(t)) => by_id(b, o, t).or_else(|| in_place(b, o, t)).unwrap_or_else(|| ours.clone()),
         _ => ours.clone(),
     }
 }
@@ -127,6 +127,15 @@ fn by_id(b: &[Value], o: &[Value], t: &[Value]) -> Option<Value> {
     Some(Value::Array(out))
 }
 
+/// Entries with no name of their own (the chat commands): each by its place, while neither side added, took out or moved one.
+/// The page's rules take one side's whole list here.
+fn in_place(b: &[Value], o: &[Value], t: &[Value]) -> Option<Value> {
+    if b.len() != o.len() || b.len() != t.len() || ![b, o, t].into_iter().flatten().all(Value::is_object) { return None }
+    let moved = |l: &[Value]| l.iter().zip(b).any(|(v, was)| v != was && b.contains(v));
+    if moved(o) || moved(t) { return None }
+    Some(b.iter().zip(o).zip(t).map(|((b, o), t)| merge(b, o, t)).collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -210,6 +219,18 @@ mod tests {
             let far = if here == "poe1" { on(there, "1", "far") } else { on(there, "far", "2") };
             assert_eq!(merge(&w(on(there, "1", "2")), &w(on(here, a, b)), &w(far)), w(on(here, c, d)));
         }
+    }
+    #[test]
+    fn a_name_put_in_or_taken_out_leaves_the_others() {
+        let m = |b: Value, o: Value, t: Value| merge(&b, &o, &t);
+        // X switched off, then Z on elsewhere, then the first taken back.
+        assert_eq!(m(json!(["z", "x"]), json!(["z"]), json!(["x"])), json!([]));
+        assert_eq!(m(json!(["a"]), json!(["a", "b"]), json!(["a", "c"])), json!(["a", "b", "c"]));
+        assert_eq!(m(json!(["a", "b"]), json!(["b", "a"]), json!(["a", "b", "c"])), json!(["b", "a", "c"]));
+        let c = |text: &str, key: Value| json!({ "text": text, "hotkey": key });
+        assert_eq!(m(json!([c("/a", Value::Null), c("/b", Value::Null)]), json!([c("/a", "F5".into()), c("/b", Value::Null)]), json!([c("/a", Value::Null), c("/bb", Value::Null)])), json!([c("/a", "F5".into()), c("/bb", Value::Null)]));
+        // One taken out here, another changed there: which is which nobody can say.
+        assert_eq!(m(json!([c("/a", Value::Null), c("/b", Value::Null)]), json!([c("/b", Value::Null)]), json!([c("/x", Value::Null), c("/b", Value::Null)])), json!([c("/b", Value::Null)]));
     }
     #[test]
     fn one_side_alone_is_taken_whole() {

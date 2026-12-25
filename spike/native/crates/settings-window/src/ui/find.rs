@@ -96,7 +96,7 @@ impl SettingsWindow {
             let go = h.clone();
             out = out.child(div().placed(SharedString::from(format!("hit-{i}"))).relative().flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::row_height()).px(px(8.)).rounded(px(2.)).body(MD).text_color(FG).cursor_pointer().reach()
                 .hover(|s| s.bg(ACCENT_SOFT)).when(lit, |d| d.bg(CHIP_ON).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(GOLD_HI)))
-                .children(word(|| h.label.clone()))
+                .children(word(|| h.label.clone())).children(self.lit_seek.as_ref().filter(|_| lit).map(woke_ui::parts::bits::Spot::mark))
                 .child(div().flex().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().child(a).child(div().text_color(GOLD_HI).underline().child(b)).child(c))
                 .children(h.key.as_deref().map(caps))
                 .children((!h.value.is_empty()).then(|| div().flex_none().max_w(px(260.)).truncate().num(SM).text_color(GOLD).children(word(|| h.value.clone())).child(h.value.clone())))

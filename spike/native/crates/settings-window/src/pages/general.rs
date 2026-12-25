@@ -62,7 +62,8 @@ pub fn game(poe2: bool) -> Page {
     let config = if poe2 { "poe2_production_Config.ini" } else { "production_Config.ini" };
     let leagues: Picks = Rc::new(|see| each(&see.facts()["leagues"]).map(|l| (l.clone(), text(l).to_string().into())).collect());
     let units: &[(&str, &str)] = if poe2 { &[("ex", "Exalted"), ("chaos", "Chaos"), ("div", "Divines")] } else { &[("chaos", "Chaos"), ("div", "Divines")] };
-    let unit = all("woke.priceUnit").at(if poe2 { "poe2" } else { "poe1" });
+    // As every price reads it, an older pick too.
+    let unit = by(Doc::All, move |v, _| json!(woke_choices::unit(v, poe2)), move |v, n, x| all("woke.priceUnit").at(if poe2 { "poe2" } else { "poe1" }).write(v, if n.is_null() && poe2 { "ex".into() } else { n }, x));
     let log = game_log();
     let found: Picks = Rc::new(|see| each(&see.get(&asked("setup-game-logs"))).take(4).map(|f| (f["path"].clone(), format!("{} · {}", text(&f["path"]), if f["source"] == "running" { "running game".into() } else { format!("written {}", says::ago(&f["modified"], see.facts())) }).into())).collect());
     let filter = by(Doc::All, |v, x| of_first("woke-loot-filter", "folder").read(v, x), |v, n, x| of_first("woke-loot-filter", "folder").write(v, if n.is_null() { "".into() } else { n }, x));

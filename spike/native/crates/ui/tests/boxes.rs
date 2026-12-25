@@ -6,7 +6,7 @@ use woke_ui::parts::entry::{lines_box, text_box, whole_box};
 use woke_ui::parts::hotkey::{Rules, hotkey};
 use woke_ui::parts::{On, on};
 
-struct Page { now: Value, sets: usize, gone: bool, other: FocusHandle }
+struct Page { now: Value, sets: usize, /** The first box isn't there. */ gone: bool, /** The overlay is shut. */ away: bool, other: FocusHandle }
 impl Page {
     fn put<T: Into<Value> + 'static>(&self, key: &'static str, cx: &Context<Self>) -> On<T> {
         let me = cx.weak_entity();
@@ -15,6 +15,7 @@ impl Page {
 }
 impl Render for Page {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.away { return div() }
         let n = self.now.clone();
         let text = |k: &str| n[k].as_str().unwrap_or("").to_string();
         let row = |key: &'static str, e: AnyElement| div().h(px(100.)).w(px(300.)).debug_selector(move || key.into()).child(e);
@@ -31,7 +32,7 @@ impl Render for Page {
 fn page(cx: &mut TestAppContext) -> (Entity<Page>, &mut VisualTestContext) {
     cx.update(woke_ui::text_input::bind_keys);
     let first = json!({ "number": 2., "may": null, "one": "a", "whole": "b", "lines": "c", "key": "F5" });
-    let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, gone: false, other: cx.focus_handle() });
+    let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, gone: false, away: false, other: cx.focus_handle() });
     // Nothing hears that it was left in a window that isn't in front.
     cx.update(|w, _| w.activate_window());
     cx.run_until_parked();
@@ -58,6 +59,16 @@ fn what_was_typed_is_kept_however_the_box_is_left(cx: &mut TestAppContext) {
             page.update(cx, |p, cx| { p.now[key] = if want.is_number() { 1.into() } else { "a".into() }; cx.notify() });
             cx.run_until_parked();
         }
+    }
+    // Its box went from the screen with the text still in it.
+    for (key, typed, want) in [("number", "7", json!(7.)), ("may", "8", json!(8.)), ("one", "xy", json!("xy")), ("whole", "zz", json!("zz"))] {
+        click(cx, key);
+        cx.simulate_keystrokes("ctrl-a");
+        cx.simulate_input(typed);
+        for away in [true, false] { page.update(cx, |p, cx| { p.away = away; cx.notify() }); cx.run_until_parked(); }
+        assert_eq!(now(cx)[key], want, "{key}, away");
+        page.update(cx, |p, cx| { p.now[key] = if want.is_number() { 1.into() } else { "a".into() }; cx.notify() });
+        cx.run_until_parked();
     }
     let before = (now(cx), page.read_with(cx, |p, _| p.sets));
     for key in ["number", "may", "one", "whole", "lines"] { click(cx, key) }
