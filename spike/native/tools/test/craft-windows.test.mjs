@@ -9,7 +9,7 @@ const app = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake/craft-
 const WRONG = {
   'craft-item': [['nameless', /with the item/], ['no-tip', /tooltip has its name/], ['unsaved', /which is kept/], ['same-mods', /has other mods/], ['undo-wrong', /Undo goes one back/], ['old-item', /Alt \+ C on another item/], ['stays', /goes with the overlay/], ['forgets', /still in your hand/]],
   'craft-scratch': [['no-find', /typing leaves/], ['no-filter', /the search leaves/], ['no-add', /puts it on the item/], ['no-remove', /takes it off/]],
-  'craft-pin': [['unsaved', /the pin is kept/], ['pin-goes', /it stays/], ['unseen', /on the screen/], ['tip-stays', /no tooltip is left/], ['tip-in-play', /no tooltip is left/], ['catches', /reaches the game/], ['stays', /then it goes/]],
+  'craft-pin': [['unsaved', /the pin is kept/], ['pin-goes', /it stays/], ['unseen', /on the screen/], ['tip-stays', /no tooltip is left/], ['tip-in-play', /no tooltip is left/], ['swallows', /reaches the game/], ['catches', /does nothing in it/], ['holds', /out of your hand/], ['stays', /then it goes/]],
   'lab-gems': [['no-tip', /its tooltip/], ['unsaved', /is kept/], ['no-least', /a least profit leaves out/], ['forgets', /after a restart/]],
   'lab-gems-card': [['no-icon', /no lab icon/], ['no-gems', /the dearest gem/], ['icon-stays', /at home it goes/]]
 }

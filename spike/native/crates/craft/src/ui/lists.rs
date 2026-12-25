@@ -4,7 +4,7 @@ use super::sources::plural;
 use super::{U, scrolls};
 use super::bits::*;
 use crate::bench::{List, Row, Unlocked, View};
-use crate::edits::{Comes, ModEdit};
+use crate::edits::Comes;
 use crate::feature::{Do, Edit, Fold};
 use crate::focus::Part;
 use crate::pool::Gen;
@@ -70,7 +70,7 @@ fn on_item(u: &U, r: &Row, id: SharedString, note: Div) -> Stateful<Div> {
     if !r.removable { return d.child(note).when(u.b.item.mods.get(at).is_some_and(|m| m.fractured), |d| d.tooltip(tip("Fractured: it stays on the item"))) }
     d.min_w(px(56.)).cursor_pointer().child(note.group_hover("row", |s| s.opacity(0.)))
         .child(div().absolute().inset_0().flex().items_center().justify_end().gap(px(3.)).text_color(DOWN).whitespace_nowrap().opacity(0.).group_hover("row", |s| s.opacity(1.)).child(icon('\u{f00d}', XS)).child("remove"))
-        .tooltip(tip("Click to remove it from the item")).on_click(u.edit(move || Edit::Mod(at, ModEdit::Remove)))
+        .tooltip(tip("Click to remove it from the item")).on_click(u.edit(move || Edit::TakeOff(at)))
 }
 /// A row's click: the essence that gives it, its tiers, or on the item with it.
 fn row_click(u: &U, d: Stateful<Div>, r: &Row) -> Stateful<Div> {

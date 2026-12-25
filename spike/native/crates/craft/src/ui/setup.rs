@@ -179,7 +179,7 @@ fn level(u: &U, w: &mut Window, cx: &mut App) -> Vec<AnyElement> {
         };
         div().absolute().top_0().left(relative((n - lo) as f32 / (hi - lo) as f32)).child(div().absolute().left_0().top(px(-4.)).w(px(1.)).h(px(4.)).bg(FRAME_HI))
             .child(div().placed(("ilvl-tick", n as usize)).ml(px(-9.)).w(px(18.)).flex().justify_center().num(XS).line_height(px(14.)).cursor_pointer().text_color(if at == n as f64 { GOLD_HI } else if n as f64 <= at { DIM } else { FAINT }).hover(|s| s.text_color(GOLD_HI)).child(n.to_string())
-                .tooltip(move |w, cx| tip(title())(w, cx)).on_click(u.click(move || Do::Level(n))))
+                .tooltip(move |w, cx| tip(title())(w, cx)).on_click({ let (still, set) = (u.own(|o| o.level = None), u.click(move || Do::Level(n))); move |e, w, cx| { still(cx); set(e, w, cx) } }))
     });
     vec![
         lab("ilvl").into_any_element(),

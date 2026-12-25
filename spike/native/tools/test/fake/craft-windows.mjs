@@ -12,7 +12,7 @@ export default ({ game, how, say, where, gets }) => {
   const c = JSON.parse(fs.readFileSync(file, 'utf8')), craft = c.widgets.find(w => w.wmType === CRAFT), gems = c.widgets.find(w => w.wmType === GEMS)
   const save = () => { if (how !== 'unsaved') fs.writeFileSync(file, JSON.stringify(c)) }
   if (how === 'forgets') { craft.action = null; if (gems) gems.view = 'color' }
-  let read = fs.statSync(client).size, lab = false, front = true, mouse = [5, 5], opened = null, check = false, picker = false, typed = '', copied = null, card = false, open = null, field = null, text = ''
+  let read = fs.statSync(client).size, lab = false, front = true, mouse = [5, 5], opened = null, check = false, picker = false, typed = '', held = false, copied = null, card = false, open = null, field = null, text = ''
   let steps = [], at = 0, base = null, tiers = false, menu = false, type = null, search = '', tip = false
   let areas = [], words = [], dock = {}
   const on = name => areas.some(a => a[0] === name && inside(mouse, a[1]))
@@ -50,7 +50,7 @@ export default ({ game, how, say, where, gets }) => {
     ;['undo', 'redo'].forEach((n, i) => put(n, [x + 40 + i * 20, y + 145, 14, 14]))
     steps.forEach((_, i) => { put(`step-${i}`, [x + 90 + i * 20, y + 145, 16, 14]); if (i === at) put('step-now', [x + 90 + i * 20, y + 145, 16, 14]) })
     put('orb-chaos', [x + 5, y + 20, 20, 20]); put('picked', [x + 40, y + 165, 200, 30]); if (craft.action) put('picked-name', [x + 45, y + 167, 100, 12], 'Chaos Orb')
-    put('rarity-rare', [x + 40, y + 200, 40, 14]); put('mod-search', [x + 260, y + 20, 100, 14]); put('prefixes', [x + 260, y + 40, 200, 200])
+    put('rarity-rare', [x + 40, y + 200, 40, 14]); put('rarity-magic', [x + 90, y + 200, 40, 14]); put('mod-search', [x + 260, y + 20, 100, 14]); put('prefixes', [x + 260, y + 40, 200, 200])
     ;['+(1-119) to maximum Life', '+(1-90) to maximum Mana'].filter(r => how === 'no-filter' || r.toLowerCase().includes(search)).forEach((r, i) => put('row', [x + 260, y + 45 + i * 80, 200, 14], r))
     if (tiers) for (let i = 0; i < 4; i++) put(`tier-life-${i + 1}`, [x + 260, y + 62 + i * 14, 200, 13])
     if (menu) put('Remove it', [x + 100, y + 220, 80, 14])
@@ -72,7 +72,7 @@ export default ({ game, how, say, where, gets }) => {
     ;['Red', 'Green', 'Blue'].forEach((n, i) => { put(`pool-${n}`, [x + 5, y + 90 + i * 40, 400, 14]); put(`ev-${n}`, [x + 350, y + 90 + i * 40, 50, 14]); put(`gem-${n} gem`, [x + 5, y + 106 + i * 40, 400, 14], `${n} gem`); if (on(`gem-${n} gem`) && how !== 'no-tip') put('tip', [x + 5, y + 250, 100, 14], `${n} gem`) })
   }
   function click () {
-    if (front) { if (check && on('craft')) { check = false; front = false; return start(copied) } if (how === 'catches' && opened) return add(['other']); return gets('click') }
+    if (front) { if (check && on('craft')) { check = false; front = false; return start(copied) } if (how !== 'swallows' || !opened) gets('click'); if (how === 'catches' && on('rarity-magic')) add(['other']); return }
     if (on('all-tools')) { picker = true; typed = ''; return }
     if (on('close')) { opened = null; return }
     if (opened === GEMS) {
@@ -89,7 +89,7 @@ export default ({ game, how, say, where, gets }) => {
       if (on('craft-type')) type = 'open'; else if (on('type-Ring')) { type = 'Ring'; typed = '' } else if (on('base-0')) base = 'Sapphire Ring'; else if (on('start') && base) { steps = [{ name: base, mods: [] }]; at = 0 }
       return
     }
-    if (on('orb-chaos')) { craft.action = craft.action ? null : 'chaos'; return save() }
+    if (on('orb-chaos')) { held = !held; craft.action = held ? 'chaos' : null; return save() }
     if (on('undo')) { at = Math.max(0, at - 1); if (how === 'undo-wrong') item().mods = ['wrong']; return }
     if (on('redo')) { at = Math.min(steps.length - 1, at + 1); return }
     if (menu && on('Remove it')) { menu = false; return how === 'no-remove' ? undefined : add([]) }
@@ -97,12 +97,12 @@ export default ({ game, how, say, where, gets }) => {
     if (on('mod-search')) { field = 'search'; search = ''; return }
     if (on('row')) { tiers = !tiers; return }
     if (on('tier-life-1')) return add(how === 'no-add' ? [] : ['+119 to maximum Life'])
-    if (on('item-name') && craft.action) add(how === 'same-mods' ? item().mods : item().mods.map((m, i) => `${m} ${steps.length}${i}`))
+    if (on('item-name') && held) add(how === 'same-mods' ? item().mods : item().mods.map((m, i) => `${m} ${steps.length}${i}`))
   }
   const app = {
     get front () { return front },
     set front (to) {
-      front = to; picker = false; check = false
+      front = to; if (to && how !== 'holds') held = false; picker = false; check = false
       if (to && opened && !(opened === CRAFT && craft.pinned && how !== 'pin-goes') && how !== 'stays') { opened = null; steps = opened ? steps : []; at = 0 }
       setImmediate(draw)
     },

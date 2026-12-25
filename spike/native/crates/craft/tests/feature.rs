@@ -326,3 +326,30 @@ fn starts_in_the_middle_once() {
     d.until("bases", |s| s.bases.is_some());
     assert_eq!(entry(&d)["anchor"], own);
 }
+
+/// What two fast clicks could do before the window is drawn anew, and a mod taken off by its menu.
+#[test]
+fn clicks_past_the_rules() {
+    let mut d = Desk::new(true, Duration::from_secs(70));
+    d.h.act(Do::Shown(true));
+    let bases = d.until("bases", |s| s.bases.is_some()).bases.clone().unwrap();
+    d.h.act(Do::Start(bases.all.iter().find(|b| b.category == "Body Armour").unwrap().name.clone(), 82));
+    d.until("armour", |s| s.bench.is_some());
+    let had = d.bench().item.sockets;
+    for _ in 0..6 { d.h.act(Do::Sockets(1)) }
+    d.h.act(Do::EmptySockets);
+    d.h.act(Do::Rarity(Rarity::Rare));
+    let b = d.until("rare", |s| s.bench.as_ref().is_some_and(|b| b.item.rarity == Rarity::Rare)).bench.clone().unwrap();
+    assert_eq!((b.item.sockets, b.steps.len() as i32), (had.max(3), had.max(3) - had + 2));
+    for _ in 0..6 { d.h.act(Do::Sockets(-1)) }
+    d.h.act(Do::Rarity(Rarity::Magic));
+    let b = d.until("magic", |s| s.bench.as_ref().is_some_and(|b| b.item.rarity == Rarity::Magic)).bench.clone().unwrap();
+    assert_eq!(b.item.sockets, 0);
+    d.item("rare", Do::Rarity(Rarity::Rare));
+    let b = d.bench();
+    let t = b.lists.suffix.rows.iter().find(|r| r.of.state == woke_craft::rows::State::Can).unwrap().of.tiers.iter().find(|t| !t.too_high).unwrap().data.clone();
+    d.on("add", Edit::Add(t, Comes::default()));
+    assert!(d.on("fracture", Edit::Mod(0, ModEdit::Fracture)).item.fractured);
+    let b = d.on("remove", Edit::Mod(0, ModEdit::Remove));
+    assert!(!b.item.fractured && b.item.mods.is_empty());
+}

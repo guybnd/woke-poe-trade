@@ -118,7 +118,7 @@ const scratch = part('craft-scratch', 150, 'With no item Craft starts from a bas
   await shut(p, CRAFT)
 }, { covers: [] })
 
-const pin = part('craft-pin', 120, 'Pinned, Craft stays on the screen when you go back to the game: a click on it reaches the game and does nothing in it, and no tooltip is left. The pin is kept. Taken off, it goes with the overlay again.', 'How it looks over the game: that is in the picture.', async (p, finds, ctx, s) => {
+const pin = part('craft-pin', 120, 'Pinned, Craft stays on the screen when you go back to the game: a click on it reaches the game and does nothing in it, and neither a tooltip nor the currency in your hand is left. The pin is kept. Taken off, it goes with the overlay again.', 'How it looks over the game: that is in the picture.', async (p, finds, ctx, s) => {
   const [one] = HOLDS[ctx.game], name = nameOf(ctx, one)
   await p.overlay(false)
   await p.act('move 5 5')
@@ -126,7 +126,10 @@ const pin = part('craft-pin', 120, 'Pinned, Craft stays on the screen when you g
   await p.item(one)
   await p.key('Alt+C')
   if (!await p.at(O, CRAFT, 8000) || !await holds(p, name)) throw new NotReached(`Craft didn't open with ${name}: ${names(p)}`)
-  if (await kept(p, s, CRAFT, w => w.action === 'chaos') === false) await press(p, CRAFT, 'orb-chaos')
+  // In your hand: used once.
+  await press(p, CRAFT, 'orb-chaos')
+  await use(p)
+  if (!await p.wait(() => now(p) === 'step-1', 4000)) throw new NotReached(`the Chaos Orb was not used: at ${now(p)}`)
   await press(p, CRAFT, 'pin')
   finds.check('the pin is kept', await kept(p, s, CRAFT, w => w.pinned === true && !(w.wmFlags ?? []).includes('hide-on-blur')), show([keptOf(s, CRAFT)?.pinned, keptOf(s, CRAFT)?.wmFlags]))
 
@@ -146,9 +149,11 @@ const pin = part('craft-pin', 120, 'Pinned, Craft stays on the screen when you g
   finds.check('no tooltip is left', count(p, 'Chaos Orb') === had, `${count(p, 'Chaos Orb')} times Chaos Orb, ${had} without one`)
   await p.keep('craft-pinned')
 
-  const at = steps(p), here = now(p), title = within(p, 'item-name')
+  // A button that would do something at once.
+  const at = steps(p), here = now(p), magic = within(p, 'rarity-magic')
+  if (!magic) throw new NotReached(`no Magic to click: ${names(p, box)}`)
   await p.got()
-  await p.click(middle(title))
+  await p.click(middle(magic))
   await sleep(800)
   const got = await p.got()
   finds.check('a click on it reaches the game', got.split(' ').includes('click'), got || 'nothing')
@@ -161,6 +166,9 @@ const pin = part('craft-pin', 120, 'Pinned, Craft stays on the screen when you g
   await p.overlay(true)
   await sleep(500)
   finds.check('with the overlay it is still there', win(p) && says(p).includes(name), names(p))
+  await use(p)
+  await sleep(600)
+  finds.check('and the Chaos Orb is out of your hand', now(p) === here, `at ${now(p)}, not ${here}`)
   await press(p, CRAFT, 'pin')
   finds.check('the pin can be taken off', await kept(p, s, CRAFT, w => w.pinned === false && w.wmFlags.includes('hide-on-blur')), show([keptOf(s, CRAFT)?.pinned, keptOf(s, CRAFT)?.wmFlags]))
   await p.overlay(false)

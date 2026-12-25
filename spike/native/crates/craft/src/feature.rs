@@ -19,7 +19,7 @@ use crate::rolls::rolls;
 use crate::rows::essences_for;
 use crate::runes::RuneGroup;
 use crate::setup::{CraftBase, CraftType};
-use crate::sim::{Extra, ForgeData, Pressed, Step, draw_reveal, press, press_essence, reforge, reveal, well_choices};
+use crate::sim::{free_sockets, Extra, ForgeData, Pressed, Step, draw_reveal, press, press_essence, reforge, reveal, well_choices};
 use crate::steps::Steps;
 use crate::text::RANGE;
 use crate::weapon::implicit_lines;
@@ -73,6 +73,8 @@ pub enum Phase {
 #[derive(Clone)]
 pub struct Bases { pub all: Arc<Vec<CraftBase>>, pub types: Arc<Vec<(&'static str, Vec<CraftType>)>> }
 pub struct State {
+    /// Its window is open, by what the window said.
+    pub shown: bool,
     pub phase: Phase,
     /// Why the item last copied can't be worked on.
     pub why: Option<String>,
@@ -98,6 +100,7 @@ pub struct State {
 pub enum Edit {
     /** On the item, or with a Forgemark on that mod. */ Slam(Option<usize>),
     Mod(usize, ModEdit),
+    /** Off, from its row in the lists. */ TakeOff(usize),
     Add(Arc<CraftMod>, Comes),
     /** A Bloodforged suffix, by its text. */ Blood(Str),
     Unsocket(usize),
@@ -250,11 +253,14 @@ impl Craft {
         self.bench = None;
     }
 
+    /// As many sockets as you can give it.
+    fn most_sockets(&self) -> i32 { self.steps.list().first().map_or(0, |s| s.item.sockets).max(MAX_SOCKETS) }
+
     // ---- the first item ----
 
     fn read(&mut self, text: &str, cx: &mut Cx<Self>) {
         // The same item again: on from where it was left.
-        if text == self.last_copy && !self.steps.list().is_empty() { self.load(cx); return }
+        if text == self.last_copy && !self.steps.list().is_empty() { self.wait = None; self.load(cx); return }
         let Some(kit) = self.kit() else { self.wait = Some(Wait::Read(text.into())); self.load(cx); return };
         self.why = None;
         match kit.read(text) {
@@ -426,9 +432,8 @@ impl Craft {
                 if p.action.op == Op::Forgemark && on.is_none() { return }
                 if self.use_it(on) && p.action.op == Op::Desecrate { self.held = false }
             }
-            Edit::Mod(at, how) => if i.mods.get(at).is_some_and(|m| !m.unrevealed) {
-                if matches!(how, ModEdit::Remove) { self.push(remove_step(&i, at)) } else { self.push(mod_step(&i, at, &how, &mut dice)) }
-            },
+            Edit::Mod(at, how) => if i.mods.get(at).is_some_and(|m| !m.unrevealed) { self.push(mod_step(&i, at, &how, &mut dice)) },
+            Edit::TakeOff(at) => if i.mods.get(at).is_some_and(|m| !m.unrevealed) { self.push(remove_step(&i, at)) },
             Edit::Add(data, comes) => if !i.corrupted && rarity_for(&i, data.side, comes.rare_only()).is_some() { self.push(add_step(&i, &data, &mut dice, comes)) },
             Edit::Blood(text) => {
                 let comes = Comes { fractured: true, desecrated: false };
@@ -511,7 +516,7 @@ impl Feature for Craft {
     fn state(&self) -> State {
         let kit = self.kit();
         State {
-            phase: if self.bench.is_some() { Phase::Item } else { match &self.files { Files::Loading => Phase::Loading, Files::Failed => Phase::Failed, _ => Phase::Empty } },
+            shown: self.shown, phase: if self.bench.is_some() { Phase::Item } else { match &self.files { Files::Loading => Phase::Loading, Files::Failed => Phase::Failed, _ => Phase::Empty } },
             why: self.why.clone(), game: self.game, bench: self.bench.clone(),
             bases: kit.as_ref().map(|k| Bases { all: k.bases.clone(), types: k.types.clone() }), source: kit.map_or(String::new(), |k| k.source()),
             folds: self.folds.clone(), last: self.set.last.clone(), left: self.set.left, hotkey: self.set.hotkey.clone(), worth: self.worth.clone(), rates: self.rates, divine: self.divine.clone(),
@@ -573,6 +578,7 @@ impl Feature for Craft {
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
         match what {
             Do::Shown(on) => {
+                if on && self.shown { return }
                 self.shown = on;
                 if on { self.load(cx) } else { self.held = false; self.leave_soon(cx) }
                 if !on && self.bench.is_none() { return }
@@ -683,10 +689,12 @@ impl Craft {
             }
             Do::Rune(name) => {
                 let Some(r) = self.brings.as_ref().filter(|_| !i.corrupted).and_then(|b| b.1.runes.iter().find(|r| r.name == name).cloned()) else { return false };
+                // The buttons' own rules: a second click can come before they are drawn anew.
+                if free_sockets(&i) == 0 && i.sockets >= self.most_sockets() { return false }
                 self.push(rune_step(&i, &r));
             }
-            Do::Sockets(by) => self.push(socket_step(&i, by)),
-            Do::EmptySockets => self.push(empty_sockets_step(&i)),
+            Do::Sockets(by) => { if i.corrupted || (by < 0 && free_sockets(&i) == 0) || (by > 0 && i.sockets >= self.most_sockets()) { return false } self.push(socket_step(&i, by)) }
+            Do::EmptySockets => if i.corrupted || i.rune_lines.is_empty() { return false } else { self.push(empty_sockets_step(&i)) },
             Do::Anoint(r) => { if refusal(&i).is_some() { return false } self.push(anoint_step(&i, &r)) }
             Do::View(v) => self.view = v,
             Do::Shown(_) | Do::Start(..) | Do::Left(_) | Do::Fold(_) => {}
