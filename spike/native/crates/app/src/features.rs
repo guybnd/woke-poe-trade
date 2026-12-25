@@ -20,6 +20,7 @@ use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsIcon, FlipsWindow
 use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_mechanics::{feature::Mechanics, ui::{MechanicsIcon, MechanicsWindow}};
 use woke_regex_library::{feature::Regexes, ui::RegexWindow};
+use woke_net_worth::{feature::NetWorth, ui::{NetWorthIcon, NetWorthWindow}};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
@@ -50,6 +51,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
     to.add(ItemInfo::default);
     to.add(Mechanics::default);
     to.add(Regexes::default);
+    to.add(|| NetWorth::new(Arc::new(Asks { root })));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -70,6 +72,8 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Mechanics>() { to.add(move |at, w, cx| MechanicsWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Regexes>() { to.add(move |at, w, cx| { let mine = h.of(at.id); RegexWindow::new(at, mine, w, cx) }) }
+    // Its map nights come from Sessions, once that is a feature.
+    if let Some(h) = of.get::<NetWorth>() { to.add(move |at, w, cx| NetWorthWindow::new(at, h.clone(), None, w, cx)) }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 1] = [GUIDE];
@@ -92,6 +96,7 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     if let Some(h) = of.get::<Flips>() { to.add(&h, |h, _| Some(Box::new(FlipsIcon(h))), cx) }
     if let Some(h) = of.get::<Decks>() { to.add(&h, |h, _| Some(Box::new(DecksIcon(h))), cx) }
     if let Some(h) = of.get::<Mechanics>() { to.add(&h, |h, _| Some(Box::new(MechanicsIcon::new(h))), cx) }
+    if let Some(h) = of.get::<NetWorth>() { to.add(&h, |h, _| Some(Box::new(NetWorthIcon::new(h))), cx) }
 }
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {

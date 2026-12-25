@@ -323,7 +323,7 @@ impl Chart {
             marks: patches(self.about.poe2(), first.ts, to),
             ..Default::default()
         };
-        let hover = Hover { part: self.mouse, point_at: on(move |part, _, cx| me.update(cx, |c, cx| c.point_at(part, cx))), read: Rc::new(move |t, cx| me2.read(cx).pointed(t, range)) };
+        let hover = Hover { part: self.mouse, point_at: on(move |part, _, cx| me.update(cx, |c, cx| c.point_at(part, cx))), press: None, read: Rc::new(move |t, cx| me2.read(cx).pointed(t, range)) };
         Some(drawn::chart("price-chart", c, Some(hover)).into_any_element())
     }
 

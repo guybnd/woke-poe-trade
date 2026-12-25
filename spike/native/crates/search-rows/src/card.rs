@@ -55,8 +55,15 @@ pub struct Tip {
     /// A tooltip of the card's own, for what the game's data has none for (a map's cards).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub own: Option<OwnTip>,
+    /// One item with mods of its own, such as a sold rare: its tooltip shows them.
+    #[serde(skip)]
+    pub whole: Option<Whole>,
 }
+/// `item`: as the trade site sends a listing's `item`. `text`: as the game copies it, for its menu; empty: it has none.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Whole { pub item: std::sync::Arc<serde_json::Value>, pub text: String }
 impl Tip {
+    pub fn whole(self, item: std::sync::Arc<serde_json::Value>, text: impl Into<String>) -> Tip { Tip { whole: Some(Whole { item, text: text.into() }), ..self } }
     pub fn of(name: impl Into<String>) -> Tip { Tip { name: name.into(), ..Tip::default() } }
     pub fn kind(self, kind: impl Into<String>) -> Tip { Tip { kind: Some(kind.into()), ..self } }
 }
