@@ -166,13 +166,15 @@ impl Touch {
             return out
         }
         self.mouse = Some(mouse);
+        // It may have left them while nobody watched: the overlay hung, or was away.
+        let left = self.leaves(mouse);
         if !std::mem::replace(&mut self.live, true) {
             // A button held since before anyone watched counts as held: it's a skill, or a walk.
             (self.hover, self.told) = (Hover::default(), None);
             self.held = down.to_vec();
             self.fill(now);
             for b in down { self.hover.pressed(*b, mouse.0 as f64, mouse.1 as f64, now); }
-        } else if changed {
+        } else if changed || left {
             let done = self.fill(now);
             self.act(done, &mut out);
         }
@@ -188,6 +190,8 @@ impl Touch {
         self.look(&mut out);
         out
     }
+    /// True, once: the rescue key's areas are the mouse's again, as it is on none.
+    fn leaves(&mut self, at: (i32, i32)) -> bool { !self.areas.iter().any(|a| a.has(at)) && std::mem::take(&mut self.rescued) }
     fn fill(&mut self, now: f64) -> Vec<Do> {
         let zones: Vec<_> = if self.rescued { vec![] } else { self.areas.iter().filter(|a| self.counts(a) && a.rect.w > 0 && a.rect.h > 0).map(HitArea::zone).collect() };
         self.hover.zones(&serde_json::json!({ "owner": "dock", "zones": zones }), now)
@@ -227,7 +231,7 @@ impl Touch {
         if !self.live { return out }
         self.mouse = Some(at);
         if !self.held.is_empty() && !any_down() { self.held.clear(); self.hover.woke_up(); }
-        if self.rescued && !self.areas.iter().any(|a| a.has(at)) { self.rescued = false; self.fill(now); }
+        if self.leaves(at) { self.fill(now); }
         let done = self.hover.moved(at.0 as f64, at.1 as f64, now);
         self.act(done, &mut out);
         self.look(&mut out);
@@ -730,6 +734,37 @@ mod tests {
         assert_eq!(t.keys(false, false, 300.), []);
         assert_eq!(t.keys(false, false, 700.), [Act::KeysLost]);
         assert!(!t.typing());
+    }
+    /// Let go with the mouse on an icon, off the screen as it hangs, and back with the mouse at `at`.
+    fn hung(at: (i32, i32)) -> Touch {
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.rescue(1000.);
+        t.state(Front::Game, false, ON, &[], 1001.);
+        assert_eq!(to(&mut t, OFF, 2000.), [], "nobody watches it leave");
+        t.state(Front::Game, true, at, &[], 5000.);
+        t
+    }
+    #[test]
+    fn after_a_hang_the_icon_works_at_once_if_the_mouse_had_left_it() {
+        assert_eq!(to(&mut hung(OFF), ON, 5001.), [Act::Take, Act::Over(vec![7])], "the first move goes straight onto it");
+        // Nothing changed but where the mouse is seen.
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.rescue(2.);
+        t.state(Front::Open, true, OFF, &[], 3.);
+        t.state(Front::Game, true, OFF, &[], 4.);
+        assert_eq!(to(&mut t, ON, 5.), [Act::Take, Act::Over(vec![7])]);
+    }
+    #[test]
+    fn after_a_hang_the_icon_still_under_the_mouse_stays_the_games_until_it_has_left() {
+        let mut t = hung(ON);
+        assert_eq!(to(&mut t, (111, 10), 5001.), []);
+        assert_eq!(t.pressed(Button::Left, (111, 10), 5002.), [Act::Pressed { id: 7, right: false }]);
+        t.released(Button::Left, (111, 10), 5003.);
+        assert!(!t.taken());
+        to(&mut t, OFF, 5004.);
+        assert_eq!(to(&mut t, ON, 5005.), [Act::Take, Act::Over(vec![7])]);
     }
     #[test]
     fn the_rescue_key_takes_the_keyboard_back_too() {

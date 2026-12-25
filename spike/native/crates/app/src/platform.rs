@@ -105,7 +105,7 @@ pub enum Event {
     /// `came`: see [`wanted`].
     ItemText { target: String, focus_overlay: bool, text: String, at: (i32, i32), pressed: Instant, came: Sent },
     /// The game copied nothing: no item under the mouse.
-    ItemFailed { target: String, at: (i32, i32), came: Sent },
+    ItemFailed { target: String, at: (i32, i32), came: Sent, /** Another program has the clipboard. */ held: bool },
     Trigger { target: String, focus_overlay: bool, came: Sent },
     /// The game got everything back, for so many times: what the overlay's thread asked for before it heard this is void.
     LetGo(u32),
@@ -527,11 +527,11 @@ fn done(list: Vec<Out>) {
                 emit(Event::ItemText { target: a.target, focus_overlay: a.focus_overlay, text, at: a.at, pressed: a.pressed, came });
             }
             Out::NoItem(a) => {
-                clipboard::say_holder();
-                emit(Event::ItemFailed { target: a.target, at: a.at, came: came(None) });
+                let held = clipboard::say_holder();
+                emit(Event::ItemFailed { target: a.target, at: a.at, came: came(None), held });
             }
             Out::Lost(l) => {
-                if l.busy { clipboard::say_holder() }
+                if l.busy { clipboard::say_holder(); }
                 emit(Event::Lost(l));
             }
             Out::Line(number, sent) => emit(Event::Line { number, sent }),

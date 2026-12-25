@@ -327,7 +327,7 @@ impl Feature for Trades {
     fn sent(&mut self, id: u32, how: Result<(), Unsent>, cx: &mut Cx<Self>) {
         let Err(why) = how else { return };
         // You may have gone to the other game since; only one desk knows the number.
-        for t in self.tables.iter_mut().flatten() { let game = t.desk.game; t.desk.dropped(id, why == Unsent::Busy, &mut Here { cx, around: &self.around, game }) }
+        for t in self.tables.iter_mut().flatten() { let game = t.desk.game; t.desk.dropped(id, why, &mut Here { cx, around: &self.around, game }) }
         self.done(cx);
     }
     fn prices(&mut self, cx: &mut Cx<Self>) { self.done(cx) }

@@ -345,8 +345,8 @@ impl Desk {
         if self.open == Open::One(id.into()) && !self.book.get(id).is_some_and(Offer::is_open) { self.open = Open::Front }
         self.settle(h);
     }
-    /// A line never reached the game. `busy`: too many at once, not that the game was away.
-    pub fn dropped(&mut self, chat: u32, busy: bool, h: &mut impl Hands) {
+    /// A line never reached the game.
+    pub fn dropped(&mut self, chat: u32, why: woke_feature::Unsent, h: &mut impl Hands) {
         let Some(at) = self.waiting.iter().position(|w| w.chat == chat) else { return };
         let id = self.waiting[at].sent.offer.clone();
         let since: Vec<usize> = (at..self.waiting.len()).filter(|i| self.waiting[*i].sent.offer == id).collect();
@@ -362,7 +362,8 @@ impl Desk {
         let (Some(was_closed), Some(o)) = (was_closed, self.book.get(&id).cloned()) else { return };
         // A name of its own: one closed with its x doesn't silence the next.
         let key = format!("unsent:{chat}");
-        let why = if busy { "too many lines at once" } else { "the game wasn't in front" };
+        use woke_feature::Unsent as Why;
+        let why = match why { Why::Busy => "too many lines at once", Why::Held => "another program is using the clipboard", Why::Away => "the game wasn't in front" };
         let words = |what: &str| format!("{what} to {} wasn't sent: {why}", o.who);
         let missed = match line.sent.reply { Reply::Step(s) if o.state(s) == StepState::Missed => Some(s), _ => None };
         if !o.is_open() {
