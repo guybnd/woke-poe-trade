@@ -55,6 +55,9 @@ pub struct Tip {
     /// Which version, as poe.ninja has it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub variant: Option<String>,
+    /// Every price it sells for, where that isn't one.
+    #[serde(skip)]
+    pub prices: Vec<f64>,
     /// A tooltip of the card's own, for what the game's data has none for (a map's cards).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub own: Option<OwnTip>,

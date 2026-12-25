@@ -177,7 +177,7 @@ pub fn rate_says(ui: &Ui, i: usize) -> String {
 fn change_line(ui: &Ui, rows: &Rows, items: &[Held], c: &poe2::Change) -> AnyElement {
     let l = &rows.lines[c.line];
     let value = if c.chaos == 0. { div().child("—") } else { change(ui, c.chaos, 12.) };
-    small_line(ui, format!("change {}", l.key), known(items, rows, c.line), &l.icon, ink_of(l.frame), format!("{}{} {}", if c.count > 0. { '+' } else { '−' }, format_amount(c.count.abs()), l.name), value)
+    small_line(ui, format!("change {}", l.key), known(items, rows, c.line).count(c.count), &l.icon, ink_of(l.frame), format!("{}{} {}", if c.count > 0. { '+' } else { '−' }, format_amount(c.count.abs()), l.name), value)
 }
 /// The first of what came and went with the last sync, for the icon's card.
 pub fn changed(ui: &Ui, most: usize) -> Vec<AnyElement> {

@@ -243,7 +243,7 @@ impl Names {
         let book = market.prices.book();
         // A unique's price by name alone would be a guess at its roll.
         let rolls = variant.is_none() && ns == "UNIQUE" && woke_net::prices::variable::is_variable(&of.name, self.data.is_poe2());
-        let row = if rolls || of.unpriced { None } else if variant.is_some() { book.find(&Query::new(ns, &of.name, variant)).map(|f| f.row) } else { book.by_name(ns, &of.name) };
+        let row = if rolls || of.unpriced || of.prices.is_some() || !of.on_base.is_empty() { None } else if variant.is_some() { book.find(&Query::new(ns, &of.name, variant)).map(|f| f.row) } else { book.by_name(ns, &of.name) };
         e.says = row.map(|r| book.rates(t.kit.as_ref().map(|k| k.unit()).unwrap_or_default()).unit_price(r.chaos));
         Some(e)
     }

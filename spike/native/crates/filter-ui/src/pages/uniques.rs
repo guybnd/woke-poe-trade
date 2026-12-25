@@ -20,6 +20,7 @@ use woke_loot::currency::{Currency, EXCEPTIONAL, Eff, ItemEdit, STEP_NAMES};
 use woke_loot::rows::{Row, UNIQUE_CLS};
 use woke_loot::{Str, js};
 use woke_panel::item_tip::words_tip;
+use woke_ui::parts::item::{self, Named, OnBase};
 use woke_ui::widgets::tip;
 
 // ---- the words after a row's name ----
@@ -67,20 +68,33 @@ pub fn note_view(i: usize, n: &Note, f: &Filter) -> AnyElement {
 
 // ---- a base's tooltip ----
 
-/// Its item; a unique's base lists the uniques that drop on it, with prices.
+/// Under this many chaos a unique isn't worth picking up, whatever the safety net's line is.
+const TRASH_BELOW: f64 = 5.;
+/// What a unique's price says next to the safety net's line.
+fn grade(chaos: Option<f64>, line: f64) -> (&'static str, gpui::Rgba) {
+    match chaos { None => ("", DIM), Some(v) if v >= line => ("worth it", ACCENT), Some(v) if v < TRASH_BELOW => ("trash", DOWN), _ => ("some value", DIM) }
+}
+/// The uniques a base's row stands for.
+fn on_base(it: &Row, line: f64) -> Vec<OnBase> {
+    let mut all: Vec<(Str, f64)> = it.pool.iter().flat_map(|p| p.uniques.iter().map(|u| (u.name.clone(), u.chaos)).chain(p.chase.iter().cloned())).collect();
+    if all.is_empty() { all.extend(it.top.clone().map(|t| (t, it.chaos))) }
+    all.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let mut seen = std::collections::HashSet::new();
+    all.retain(|u| seen.insert(u.0.clone()));
+    all.into_iter().map(|(name, v)| { let chaos = Some(v).filter(|v| *v > 0.); let (word, ink) = grade(chaos, line); OnBase { name: name.to_string().into(), chaos, word, ink } }).collect()
+}
+/// Its item. In PoE 1 a unique's base is the best unique on it, and all of them with their prices; in PoE 2 the base's
+/// own tooltip lists them.
 pub fn row_tip(filter: &Entity<Filter>, it: &Row) -> Box<dyn Fn(&mut Window, &mut App) -> AnyView> {
     if it.cls != UNIQUE_CLS { return Box::new(name_tip(filter, it.bt.as_ref().unwrap_or(&it.name).to_string(), frame_of(it), None)) }
-    let filter = filter.clone();
-    let (base, pool, top, chaos) = (it.bt.clone().unwrap_or_else(|| it.name.strip_prefix("Foulborn ").unwrap_or(&it.name).into()), it.pool.clone(), it.top.clone(), it.chaos);
+    let base: Str = it.bt.clone().unwrap_or_else(|| it.name.strip_prefix("Foulborn ").unwrap_or(&it.name).into());
+    let (filter, it) = (filter.clone(), it.clone());
     Box::new(move |w, cx| {
         let f = filter.read(cx);
-        let rates = f.rates();
-        let line = |n: &Str, v: f64| (if v > 0. { format!("{n}  {}", rates.text(v, Some(n))) } else { n.to_string() }, UNIQUE);
-        let mut lines: Vec<(Str, f64)> = pool.iter().flat_map(|p| p.uniques.iter().map(|u| (u.name.clone(), u.chaos)).chain(p.chase.iter().cloned())).collect();
-        if lines.is_empty() { lines.extend(top.clone().map(|t| (t, chaos))) }
-        lines.sort_by(|a, b| b.1.total_cmp(&a.1));
-        lines.dedup_by(|a, b| a.0 == b.0);
-        words_tip(f.poe2(), "unique", base.to_string(), vec![lines.iter().map(|(n, v)| line(n, *v)).collect()])(w, cx)
+        let all = if f.poe2() { vec![] } else { on_base(&it, f.cfg.safety_net.min_chaos) };
+        if all.is_empty() { return name_tip(&filter, base.to_string(), "normal", None)(w, cx) }
+        let of = Named { on_base: all, ..Named::new(base.to_string()) };
+        item::tooltip(&of, w, cx).unwrap_or_else(|| words_tip(false, "unique", of.name.to_string(), vec![of.on_base.iter().map(|u| (u.name.to_string(), UNIQUE)).collect()])(w, cx))
     })
 }
 
@@ -170,6 +184,12 @@ pub fn collect(c: &mut Currency, name: &str) {
 mod tests {
     use super::*;
     use woke_loot::tuning::Game;
+    #[test]
+    fn a_unique_says_how_it_stands_to_the_nets_line() {
+        assert_eq!([None, Some(20.), Some(19.), Some(5.), Some(4.9)].map(|v| grade(v, 20.).0), ["", "worth it", "some value", "some value", "trash"]);
+        // Your line can be under what is trash.
+        assert_eq!(grade(Some(3.), 2.).0, "worth it");
+    }
     #[test]
     fn multipliers_leave_no_default_behind() {
         let mut c = Currency::defaults(Game::Poe2);

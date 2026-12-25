@@ -165,8 +165,8 @@ pub fn card(ui: &Ui, p: &Piece, i: usize, known: Option<&super::hold::Known>, sp
             .children(Some(s.fact()).filter(|f| !f.is_empty()).map(|f| div().flex_none().text_color(DIM).child(f))).child(div().flex_1()).child(sold::price(ui, s, 12.).text_color(GOLD)).children(out.then(|| div().flex_none().text_color(DIM).child(LEFT_OUT)))
     }).collect();
     let tops = x.top.iter().enumerate().map(|(n, t)| {
-        let (_, name) = words::parse_top(t);
-        let of = super::runs::name_of(known, None, name);
+        let (count, name) = words::parse_top(t);
+        let of = super::runs::name_of(known, None, name).count(count);
         item::names(div().placed(("top", n)).border_b_1().border_dashed().border_color(DIM).child(format!("{t}{}", if n + 1 < x.top.len() { "," } else { "" })), of, &ui.popups, Vec::new)
     }).collect::<Vec<_>>();
     let small = |id: &'static str, t: &'static str| button(id).num(XS).child(t);
