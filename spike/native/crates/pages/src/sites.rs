@@ -69,7 +69,7 @@ pub fn read(v: &Value) -> Option<Site> {
     Some(Site { id, ask, tool: v["tool"].as_i64() })
 }
 /// A sheet of its own: a site's rules for inline styles don't stop it.
-fn styles(css: &str) -> String {
+pub fn styles(css: &str) -> String {
     format!("(() => {{ const s = new CSSStyleSheet(); s.replaceSync({}); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; return '' }})()", json!(css))
 }
 

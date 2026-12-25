@@ -262,7 +262,7 @@ impl Core {
         let game = settings.borrow().game;
         let mut c = Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), seen: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
-            tools: tools::all(game), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
+            tools: tools::all(), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, notes: Notes::default(), found: false, active: false, blocked: false, seen: false,
         };
@@ -273,7 +273,7 @@ impl Core {
     pub fn game(&mut self, game: Game) {
         self.world.facts = Facts::of(game);
         self.world.zone = Zone::default();
-        self.tools = tools::all(game);
+        self.tools = tools::all();
         (self.told_held, self.told_lines) = (HashMap::new(), HashMap::new());
         for i in 0..self.given.len() { self.make(i) }
         self.page.clear();

@@ -114,17 +114,8 @@ impl Flow {
 /// searches' own window asks this.
 pub const LIVE_ROWS: &str = "(() => { const all = document.querySelectorAll('.resultset > .row[data-id]'); const words = (r, at) => ((r.querySelector(at) || {}).innerText || '').replace(/\\s+/g, ' ').trim(); \
     return { count: all.length, latest: Array.from(all).slice(0, 3).map(r => ({ name: words(r, '.itemName'), price: words(r, '[data-field=\"price\"]') })) } })()";
-/// The scripts today's tools run on pathofexile.com, to the letter: how many
-/// results a live search has and its newest, and a profile's challenges;
-/// `they_are_todays` keeps them the same. And those of our own windows. No
-/// other script runs on a page with the login.
-pub const SCRIPTS: [&str; 4] = [
-    "document.querySelectorAll('.resultset > .row[data-id]').length",
-    r#"JSON.stringify(Array.from(document.querySelectorAll('.resultset > .row[data-id]')).slice(0, 3).map(r => ({
-  name: (r.querySelector('.itemName') || {}).innerText || '',
-  price: ((r.querySelector('[data-field="price"]') || {}).innerText || '').replace(/\s+/g, ' ').trim()
-})))"#,
-    r#"({
+/// A profile's challenges: Challenges' own page, never shown.
+pub const PROFILE: &str = r#"({
   rows: Array.from(document.querySelectorAll('.achievement')).map((a) => {
     const name = a.querySelector('h2:not(.completion-detail)');
     const count = /(\d+)\s*\/\s*(\d+)/.exec(a.querySelector('.completion-detail')?.textContent ?? '');
@@ -136,7 +127,18 @@ pub const SCRIPTS: [&str; 4] = [
     };
   }),
   notFound: /Resource Not Found/.test(document.body.innerText)
-})"#,
+})"#;
+/// The scripts today's tools run on pathofexile.com, to the letter: how many
+/// results a live search has and its newest, and a profile's challenges;
+/// `they_are_todays` keeps them the same. And those of our own windows. No
+/// other script runs on a page with the login.
+pub const SCRIPTS: [&str; 4] = [
+    "document.querySelectorAll('.resultset > .row[data-id]').length",
+    r#"JSON.stringify(Array.from(document.querySelectorAll('.resultset > .row[data-id]')).slice(0, 3).map(r => ({
+  name: (r.querySelector('.itemName') || {}).innerText || '',
+  price: ((r.querySelector('[data-field="price"]') || {}).innerText || '').replace(/\s+/g, ' ').trim()
+})))"#,
+    PROFILE,
     LIVE_ROWS,
 ];
 pub fn may_run(code: &str) -> bool { SCRIPTS.contains(&code) }
