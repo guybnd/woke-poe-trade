@@ -5,11 +5,20 @@ use crate::world::World;
 use woke_search_rows::{Card, Cx, Offers, Section, Action};
 
 mod classes;
+mod gear;
+mod gems;
+mod jewels;
 mod league;
+mod passives;
+mod pool;
 mod quality;
+mod skills;
 mod small;
+mod stash;
 mod sums;
 mod times;
+mod uniques;
+mod worth;
 
 /// What it's asked for, and in what order the cards come.
 pub struct Kind { pub id: &'static str, pub order: i32, pub look: Look }
@@ -19,15 +28,22 @@ const fn k(order: i32, id: &'static str, look: Look) -> Kind { Kind { id, order,
 const POE1: &[Kind] = &[
     k(0, "calc", sums::calc), k(10, "currency", sums::currency), k(20, "countdowns", times::poe1),
     k(50, "vaults", league::vaults), k(90, "recipes", league::recipes),
+    k(140, "gems", gems::sources), k(150, "vaal-gems", gems::vaal),
+    k(160, "passive-lists", passives::lists), k(170, "passive-tree", passives::look_up), k(180, "ring-anoints", passives::rings), k(190, "anoints", passives::anoints),
+    k(200, "megalo", jewels::searcher), k(210, "forbidden", jewels::forbidden), k(220, "watchers-eye", jewels::watchers_eye), k(230, "pantheon", gems::pantheon),
     k(260, "betrayal", league::betrayal), k(270, "viscera", league::viscera), k(340, "valdo", league::valdo),
-    k(410, "quality", quality::look_up), k(430, "sums", sums::others),
+    k(350, "unique-lists", uniques::look_up), k(360, "gear-lists", gear::look_up), k(370, "skill-lists", skills::look_up),
+    k(410, "quality", quality::look_up), k(420, "regex-words", stash::look_up),
+    k(430, "sums", sums::others), k(431, "history", worth::history), k(432, "compare", worth::compare),
     k(450, "keys", small::keys), k(460, "web", small::web),
 ];
 /// After every tool's (100, unless it says otherwise).
 const LAST: i32 = 1000;
 const POE2: &[Kind] = &[
     k(-20, "calc", sums::calc), k(-10, "currency", sums::currency), k(30, "web", small::web), k(40, "answers", times::poe2),
-    k(100, "quality", quality::look_up), k(100, "sums", sums::others),
+    k(55, "unique-lists", uniques::look_up), k(56, "gear-lists", gear::look_up), k(57, "skill-lists", skills::look_up),
+    k(61, "quality", quality::look_up), k(62, "regex-words", stash::look_up), k(63, "price-1", sums::others), k(63, "price-2", worth::history), k(63, "price-3", worth::compare),
+    k(65, "instill", passives::anoints), k(70, "tree", passives::look_up), k(75, "megalo", jewels::searcher), k(76, "mageblood", jewels::mageblood),
     k(LAST + 10, "keys", small::keys),
 ];
 

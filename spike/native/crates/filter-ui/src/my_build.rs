@@ -201,7 +201,7 @@ pub struct Gems(HashMap<String, GemRow>);
 impl Gems {
     /// Packed with the app, as the page's own table is.
     pub fn load() -> &'static Gems {
-        static ALL: LazyLock<Gems> = LazyLock::new(|| Gems(serde_json::from_str(include_str!("../../../../../renderer/src/web/woke/pob-builds/gem-sources.json")).unwrap()));
+        static ALL: LazyLock<Gems> = LazyLock::new(|| Gems(serde_json::from_str(woke_net::related::tips::GEM_SOURCES).unwrap()));
         &ALL
     }
     /// The gem's own name, and its colour.

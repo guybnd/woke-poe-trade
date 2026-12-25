@@ -52,6 +52,9 @@ pub struct Tip {
     /// poe.ninja's word for what it is, for a name that is two things: "UniqueArmour", "SkillGem".
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
+    /// Which version, as poe.ninja has it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
     /// A tooltip of the card's own, for what the game's data has none for (a map's cards).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub own: Option<OwnTip>,
@@ -98,7 +101,9 @@ pub struct Section {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sort: Option<Sort>,
 }
+impl SortBy { pub fn new(label: impl Into<String>, search: impl Into<String>, active: bool) -> SortBy { SortBy { label: label.into(), search: search.into(), active } } }
 impl Section {
+    pub fn sort(self, options: Vec<SortBy>) -> Section { Section { sort: Some(Sort { options }), ..self } }
     pub fn rows(rows: Vec<Row>) -> Section { Section { rows, ..Section::default() } }
     pub fn text(text: Vec<String>) -> Section { Section { text, ..Section::default() } }
     pub fn line(text: impl Into<String>) -> Section { Section::text(vec![text.into()]) }
@@ -196,6 +201,13 @@ pub enum Cell {
 }
 impl From<&str> for Cell { fn from(s: &str) -> Cell { Cell::Text(s.into()) } }
 impl From<String> for Cell { fn from(s: String) -> Cell { Cell::Text(s) } }
+impl Cell {
+    pub fn items(items: Vec<CellItem>) -> Cell { Cell::Full { text: String::new(), sub: None, items, hi: false } }
+    pub fn item(name: &str) -> Cell { Cell::items(vec![CellItem { name: name.into(), label: name.into() }]) }
+    pub fn sub(text: impl Into<String>, sub: Option<String>) -> Cell { Cell::Full { text: text.into(), sub, items: vec![], hi: false } }
+}
+impl TableRow { pub fn new(cells: Vec<Cell>) -> TableRow { TableRow { cells, ..TableRow::default() } } }
+impl Table { pub fn new(head: &[&str], rows: Vec<TableRow>) -> Table { Table { head: head.iter().map(|h| (*h).into()).collect(), rows, ..Table::default() } } }
 /// An item named short in a cell: "Clear" for Clear Oil.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct CellItem { pub name: String, pub label: String }

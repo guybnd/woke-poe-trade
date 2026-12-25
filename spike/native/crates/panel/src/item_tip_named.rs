@@ -61,7 +61,7 @@ pub(crate) fn read(poe2: bool) {
     if poe2 { gem::texts(); return }
     TEXTS.get_or_init(|| Texts {
         gems: data_records("tips/gems.json", None),
-        sources: serde_json::from_str(include_str!("../../../../../renderer/src/web/woke/pob-builds/gem-sources.json")).unwrap_or_default(),
+        sources: serde_json::from_str(woke_net::related::tips::GEM_SOURCES).unwrap_or_default(),
     });
 }
 pub(crate) fn is_read(poe2: bool) -> bool { if poe2 { gem::is_read() } else { TEXTS.get().is_some() } }

@@ -9,6 +9,7 @@ woke-base = { path = "../base" }
 woke-clock = { path = "../clock" }
 woke-core = { path = "../core" }
 woke-net = { path = "../net" }
+woke-price = { path = "../price" }
 woke-search-rows = { path = "../search-rows" }
 woke-settings = { path = "../settings" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }

@@ -31,7 +31,7 @@ pub(crate) use re;
 /// only as a tie-break, then lower case first.
 pub fn locale_cmp(a: &str, b: &str) -> Ordering {
     use unicode_normalization::UnicodeNormalization;
-    const MARKS: &str = " _-,;:!?.'\"()[]{}@*/\\&#%+<=>|~$";
+    const MARKS: &str = "\t\n\r _-,;:!?.'\"()[]{}@*/\\&#%+<=>|~$";
     let rank = |c: char| match c {
         _ if c.is_alphabetic() => (3, c.to_lowercase().next().unwrap_or(c) as u32),
         _ if c.is_ascii_digit() => (2, c as u32),
