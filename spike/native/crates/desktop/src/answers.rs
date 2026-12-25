@@ -18,6 +18,26 @@ pub const HUNG: Duration = ms(1000);
 /// So many looks see it hang, too. After the PC slept only the clock has gone on.
 const LOOKS: u32 = 4;
 
+/// From here on an answer is late: a player who does something else by then plays on.
+const SLOW: Duration = ms(250);
+/// What the player pressed since the key that asked for something, in Windows' ticks. An overlay that comes late and
+/// takes the keyboard then would swallow the keys of a fight, or the next item's.
+#[derive(Debug, Default)]
+pub struct PlaysOn { last: Option<u32>, down: Vec<u16> }
+impl PlaysOn {
+    /// A key of the player's. One held repeats, which is no press.
+    pub fn key(&mut self, vk: u16, down: bool, at: u32) {
+        if !down { return self.down.retain(|k| *k != vk) }
+        if !self.down.contains(&vk) { self.down.push(vk); self.last = Some(at) }
+    }
+    /// One of the app's own, of which the keyboard tells no press. Held on it repeats as a plain key, once what is beside it is up.
+    pub fn hotkey(&mut self, vk: u16, at: u32) { if !self.down.contains(&vk) { self.down.push(vk) } self.last = Some(at) }
+    /// Keys go up unheard from here on.
+    pub fn unheard(&mut self) { self.down.clear() }
+    /// The overlay comes `after` it was asked for, by the key at `asked`: it stays without the keyboard.
+    pub fn since(&self, asked: u32, after: Duration) -> bool { after > SLOW && self.last.is_some_and(|at| at.wrapping_sub(asked) as i32 > 0) }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Asked { since: Duration, /** From the menu by the clock, which any program can be behind. */ anywhere: bool }
 /// Whether the overlay may open: asked with a number, and the newest one counts.
@@ -44,6 +64,9 @@ impl Opening {
     pub fn left(&mut self) -> bool { !self.waits.is_some_and(|a| a.anywhere) && self.end() }
     /// The game has closed. What came with the newest one is over too, though it had opened already.
     pub fn end(&mut self) -> bool { self.over = true; self.waits.take().is_some() }
+    /// The overlay's thread has nothing to show for what came with this number. True: that one was still on its way,
+    /// and is over. A newer one goes on.
+    pub fn called_off(&mut self, n: u32) -> bool { n == self.n && self.waits() && self.end() }
     /// The game gets everything back, by the rescue key or by itself. All the overlay's thread asks for before it
     /// has heard of that is for a time that's over, also what it is only now done with.
     pub fn let_go(&mut self, now: Duration) -> bool { self.let_go = (now, self.let_go.1 + 1); self.end() }
@@ -100,6 +123,24 @@ impl Deaf {
 mod tests {
     use super::*;
 
+    #[test]
+    fn an_opening_is_called_off_by_its_own_number_only() {
+        let mut o = Opening::new();
+        let first = o.ask(true, false, ms(1000));
+        assert!(o.called_off(first) && !o.waits() && !o.wanted(first, ms(1001)));
+        assert!(o.answered(first, ms(1002)).is_none() && o.pressed(ms(1002)).is_none(), "it doesn't open after that");
+        assert!(!o.called_off(first), "once");
+        // A second key right after: the word for the first one is no word on it.
+        let first = o.ask(true, false, ms(2000));
+        let second = o.ask(true, false, ms(2005));
+        assert!(!o.called_off(first) && o.waits() && o.answered(second, ms(2010)) == Some(false));
+        // Open already: that is shut the ordinary way, and what came with it stays wanted.
+        assert!(!o.called_off(second) && o.wanted(second, ms(2011)));
+        // None has a number of 0.
+        o.ask(true, false, ms(3000));
+        assert!(!o.called_off(0) && o.waits());
+    }
+
     #[derive(Clone, Copy, Debug, PartialEq)]
     enum Front { Game, Overlay, Other }
     enum Told { Item(&'static str, u32), Beat, LetGo(u32) }
@@ -152,6 +193,32 @@ mod tests {
         }
     }
 
+    #[test]
+    fn late_over_a_player_who_plays_on_it_stays_without_the_keyboard() {
+        let mut p = PlaysOn::default();
+        // Alt, then the item's key, which only comes as a hotkey. Nothing since: late or not, it has the keyboard.
+        p.key(0x12, true, 940);
+        p.hotkey(b'F' as u16, 1000);
+        // Held for longer than what is beside it.
+        p.key(b'F' as u16, true, 1100);
+        assert!(!p.since(1000, ms(130)) && !p.since(1000, ms(500)));
+        // Held on it repeats.
+        p.key(0x12, true, 1200);
+        assert!(!p.since(1000, ms(500)));
+        // Let go and down again for the next item: only a late one stays without.
+        p.key(0x12, false, 1300);
+        p.key(0x12, true, 1450);
+        assert!(p.since(1000, ms(500)) && !p.since(1000, ms(200)));
+        // That next item's own.
+        p.key(b'F' as u16, false, 1460);
+        p.hotkey(b'F' as u16, 1500);
+        assert!(p.since(1000, ms(600)) && !p.since(1500, ms(600)));
+        // A skill, and over the end of Windows' clock.
+        p.unheard();
+        p.hotkey(b'F' as u16, u32::MAX - 50);
+        p.key(b'Q' as u16, true, 100);
+        assert!(p.since(u32::MAX - 50, ms(400)));
+    }
     #[test]
     fn one_that_answers_opens_at_once() {
         let mut pc = Pc::new();

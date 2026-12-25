@@ -15,7 +15,7 @@ use anyhow::{Context, Result};
 use windows::Win32::Foundation::HWND;
 
 use directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
-pub use directx_devices::trim;
+pub use directx_devices::{card, trim};
 pub use directx_renderer::D3D11Renderer;
 
 /// Text rendering preferences used by the D3D11 glyph shaders.

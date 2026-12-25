@@ -97,6 +97,12 @@ impl WindowsDispatcher {
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| runnable.run()));
         gpui::profiler::save_task_timing();
     }
+    /// On the windows' thread, where a long one holds everything.
+    pub(crate) fn execute_on_main(runnable: RunnableVariant) {
+        let location = runnable.metadata().location;
+        let file = || location.file().rsplit(['/', '\\']).next().unwrap_or("");
+        gpui::slow::timed(|| format!("a task of {}:{}", file(), location.line()), || Self::execute_runnable(runnable));
+    }
 }
 
 impl PlatformDispatcher for WindowsDispatcher {

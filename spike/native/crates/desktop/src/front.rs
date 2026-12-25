@@ -52,7 +52,7 @@ impl Escape {
 /// The check's key pressed once more, with Ctrl held all along. As the check opens the app lets go of that Ctrl, for
 /// plain clicks there, and its hotkeys are off: the D would be a plain one, a skill of the game's.
 #[derive(Debug, Default)]
-pub struct Again { lifted: bool, opens: bool, kept: bool }
+pub struct Again { lifted: bool, opens: bool, kept: bool, game: bool, leaves: bool }
 impl Again {
     /// The app let go of a Ctrl the player holds.
     pub fn lifted(&mut self) { self.lifted = true }
@@ -63,8 +63,17 @@ impl Again {
     pub fn opens(&mut self, on: bool) { self.opens = on }
     /// It lies over the game without the keyboard: the key checks once more there.
     pub fn kept(&mut self, on: bool) { self.kept = on }
+    /// The game is in front, the check shut and that Ctrl held still: the key is for the next item.
+    pub fn game(&mut self, on: bool) { self.game = on }
+    /// The overlay is on its way out, and the game about to have the keyboard.
+    pub fn leaves(&mut self, on: bool) { self.leaves = on }
+    /// Where Ctrl may be let go unheard. Not for the moment without a front that every opening has.
+    pub fn unheard(&mut self) { if !self.opens && !self.leaves { self.lifted = false } }
     /// The key alone is the app's, and the key with what is held beside it, where the hotkeys are off.
-    pub fn wants(&self) -> (bool, bool) { (self.lifted && (self.opens || self.kept), self.opens) }
+    /// `taken`: the player has that key alone for something else of the app's, whose hotkey it is once those are on.
+    pub fn wants(&self, taken: bool) -> (bool, bool) {
+        (self.lifted && (self.opens || !taken && (self.kept || self.game || self.leaves)), self.opens)
+    }
 }
 
 /// A window with a title the app looks for.
@@ -138,22 +147,44 @@ mod tests {
     #[test]
     fn a_second_d_with_ctrl_held_is_never_the_games() {
         let mut a = Again::default();
-        assert_eq!(a.wants(), (false, false), "played: D is the game's");
+        assert_eq!(a.wants(false), (false, false), "played: D is the game's");
         a.lifted();
-        assert_eq!(a.wants(), (false, false));
+        assert_eq!(a.wants(false), (false, false));
         a.opens(true);
-        assert_eq!(a.wants(), (true, true));
+        assert_eq!(a.wants(false), (true, true));
         // Refused the front: the hotkeys are on, and Ctrl is up for Windows.
         a.opens(false);
         a.kept(true);
-        assert_eq!(a.wants(), (true, false));
+        assert_eq!(a.wants(false), (true, false));
         assert!(a.is_lifted(), "nor a letter for the overlay");
         a.ctrl();
-        assert_eq!((a.wants(), a.is_lifted()), ((false, false), false), "let go: D is the game's again");
+        assert_eq!((a.wants(false), a.is_lifted()), ((false, false), false), "let go: D is the game's again");
         // A quick tap: nothing was lifted.
         a.kept(false);
         a.opens(true);
-        assert_eq!(a.wants(), (false, true));
+        assert_eq!(a.wants(false), (false, true));
+    }
+    #[test]
+    fn with_ctrl_held_all_along_d_checks_the_next_item_and_let_go_it_is_the_games() {
+        let mut a = Again::default();
+        a.game(true);
+        assert_eq!(a.wants(false), (false, false), "played: D is the game's");
+        a.lifted();
+        assert_eq!(a.wants(false), (true, false));
+        assert_eq!(a.wants(true), (false, false), "a hotkey of its own");
+        a.game(false);
+        assert_eq!(a.wants(false), (false, false), "another program's, or the overlay's to type");
+        a.leaves(true);
+        a.unheard();
+        assert_eq!(a.wants(false), (true, false), "between the overlay and the game");
+        a.leaves(false);
+        a.game(true);
+        a.unheard();
+        assert_eq!(a.wants(false), (false, false), "let go where nobody hears it");
+        a.lifted();
+        a.opens(true);
+        a.unheard();
+        assert_eq!(a.wants(true), (true, true), "on its way to the front nobody has it for a moment");
     }
     #[test]
     fn escape_is_the_apps_only_over_the_game_without_the_keyboard() {

@@ -100,6 +100,8 @@ const FADE: Duration = Duration::from_millis(50);
 const SEEN: f32 = 0.35;
 /// A minute after everything is closed the app is small again.
 const UNUSED: Duration = Duration::from_secs(50);
+/// And no hotkey for this long.
+const CALM: Duration = Duration::from_secs(10);
 /// `WOKE_FADE` sets another length in ms, 0 for none, to measure with.
 /// What the browsers get to end by themselves when the app does. With 3 s for what is
 /// written first and a second each for three that have to be ended, it stays within what setup and the starter wait.
@@ -547,7 +549,9 @@ impl Overlay {
             Event::Line { number, sent: Ok(()) } => if self.host.chats.take(number) { self.host.features.sent(number, Ok(())) },
             Event::Line { .. } => {}
             Event::Lost(l) => self.line_lost(l, cx),
-            Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
+            Event::Log(line, at) => {
+                let ago = at.elapsed();
+                self.say(if ago >= platform::SLOW { format!("{line} (said {} ms ago)", ago.as_millis()) } else { line }); if self.notices.keys { cx.notify() } }
             Event::Key(line) => {
                 crate::faults::log().key(&format!("info [app] {line}"));
                 if self.log { println!("{line}") }
@@ -994,7 +998,7 @@ impl Overlay {
                 if icons["kind"].is_string() { return self.playing(cx) }
                 self.play.icons.update(cx, |p, cx| p.from_page(icons.clone(), cx));
             }
-            ToolsEvent::Quiet => self.give_back(cx),
+            ToolsEvent::Quiet => self.rest_after(Duration::ZERO, cx),
             ToolsEvent::Log(line) => self.say(line.clone()),
         }
         self.playing(cx);
@@ -1079,6 +1083,8 @@ impl Overlay {
     /// A click beside everything, or the overlay's own key: back to the game.
     #[track_caller]
     fn leave(&mut self, cx: &mut Context<Self>) {
+        // A box that asked for the keyboard, and never got it.
+        if !self.active { self.boxed = false }
         if self.pinned { self.say_who("left"); platform::send(Cmd::FocusGame) } else { self.shut(cx) }
     }
     /// A note may quote a chat line, a buyer or a name the player gave: its words go to a test only, never to the log.
@@ -1163,6 +1169,7 @@ impl Overlay {
                 }).detach();
                 cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(Duration::from_secs(40)).await;
+                    while let Some(left) = CALM.checked_sub(platform::since_key()).filter(|t| !t.is_zero()) { cx.background_executor().timer(left).await }
                     // What reading the item data and starting up left behind.
                     let _ = this.update(cx, |this, cx| this.give_back(cx));
                     cx.background_executor().timer(Duration::from_secs(20)).await;
@@ -2108,8 +2115,13 @@ impl Overlay {
     /// What was open is shut: unless something opens again, the memory it needed goes back.
     fn rest_soon(&mut self, cx: &mut Context<Self>) {
         self.windows_used.set(false);
+        self.rest_after(UNUSED, cx)
+    }
+    fn rest_after(&mut self, wait: Duration, cx: &mut Context<Self>) {
         self.unused = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(UNUSED).await;
+            cx.background_executor().timer(wait).await;
+            // It can take a third of a second, in which no thread of ours gets on: never between two keys of the player's.
+            while let Some(left) = CALM.checked_sub(platform::since_key()).filter(|t| !t.is_zero()) { cx.background_executor().timer(left).await }
             let _ = this.update(cx, |this, cx| this.give_back(cx));
         }));
     }
@@ -2555,6 +2567,8 @@ pub fn run(args: &[String]) {
                 _ => 0,
             }).unwrap_or(0);
             let titles = stand_in.map_or_else(|| { let prefs = first.setup.prefs(); woke_setup::game::titles(&looked_for, prefs.game, prefs.last_game) }, |t| t.split('|').map(str::to_owned).collect());
+            gpui::slow::tell(|line| platform::log(line));
+            if let Some(card) = gpui_renderer_d3d11::card() { crate::faults::note(&format!("drawn by {card}")) }
             platform::start(titles, move |e| {
                 // The item's picture is kept before anything is drawn over it.
                 match (&e, sight.sight()) {

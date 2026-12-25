@@ -26,7 +26,13 @@ pub fn log() -> Arc<Log> { LOG.get_or_init(|| Arc::new(Log::new(Arc::new(|line, 
 /// isn't printed beside its `note`. A console that is gone costs nothing.
 pub fn print() {
     use std::io::Write;
-    log().print(|line| { let _ = writeln!(std::io::stdout(), "{line}"); })
+    log().print(|line| {
+        let from = std::time::Instant::now();
+        let _ = writeln!(std::io::stdout(), "{line}");
+        // The overlay's thread says most of them: a test that is slow to read holds it.
+        let took = from.elapsed().as_millis();
+        if took >= 60 { let _ = writeln!(std::io::stdout(), "slow: the console took {took} ms for the line before"); }
+    })
 }
 /// The open pages: each new line goes there too.
 pub fn heard_by(pages: impl Fn(String, Goes) + Send + Sync + 'static) { let _ = HEARS.set(Box::new(pages)); }
