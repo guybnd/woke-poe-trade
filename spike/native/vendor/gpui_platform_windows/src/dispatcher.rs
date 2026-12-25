@@ -13,7 +13,7 @@ use windows::Win32::{
     Media::{timeBeginPeriod, timeEndPeriod},
     System::Threading::{
         CloseThreadpoolTimer, CreateThreadpoolTimer, GetCurrentThread, PTP_CALLBACK_INSTANCE,
-        PTP_TIMER, SetThreadPriority, SetThreadpoolTimer, THREAD_PRIORITY_TIME_CRITICAL,
+        PTP_TIMER, SetThreadDescription, SetThreadPriority, SetThreadpoolTimer, THREAD_PRIORITY_TIME_CRITICAL,
         TP_CALLBACK_ENVIRON_V3, TP_CALLBACK_PRIORITY, TP_CALLBACK_PRIORITY_HIGH,
         TP_CALLBACK_PRIORITY_LOW, TP_CALLBACK_PRIORITY_NORMAL, TrySubmitThreadpoolCallback,
     },
@@ -150,7 +150,7 @@ impl PlatformDispatcher for WindowsDispatcher {
     }
 
     fn spawn_realtime(&self, f: Box<dyn FnOnce() + Send>) {
-        std::thread::spawn(move || {
+        std::thread::Builder::new().name("realtime audio".into()).spawn(move || {
             // SAFETY: always safe to call
             let thread_handle = unsafe { GetCurrentThread() };
 
@@ -160,7 +160,7 @@ impl PlatformDispatcher for WindowsDispatcher {
                 .log_err();
 
             f();
-        });
+        }).expect("a thread");
     }
 
     fn increase_timer_resolution(&self) -> TimerResolutionGuard {
@@ -173,10 +173,20 @@ impl PlatformDispatcher for WindowsDispatcher {
     }
 }
 
+/// Windows starts these threads, for us and for others in this process, and gives them no name.
+fn name_pool_thread() {
+    thread_local!(static NAMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if !NAMED.replace(true) {
+        // SAFETY: always safe to call.
+        let _ = unsafe { SetThreadDescription(GetCurrentThread(), windows::core::w!("thread pool")) };
+    }
+}
+
 unsafe extern "system" fn run_work_callback(
     _instance: PTP_CALLBACK_INSTANCE,
     context: *mut c_void,
 ) {
+    name_pool_thread();
     let runnable = unsafe { RunnableVariant::from_raw(NonNull::new_unchecked(context as *mut ())) };
     WindowsDispatcher::execute_runnable(runnable);
 }
@@ -186,6 +196,7 @@ unsafe extern "system" fn run_timer_callback(
     context: *mut c_void,
     timer: PTP_TIMER,
 ) {
+    name_pool_thread();
     let runnable = unsafe { RunnableVariant::from_raw(NonNull::new_unchecked(context as *mut ())) };
     WindowsDispatcher::execute_runnable(runnable);
     unsafe { CloseThreadpoolTimer(timer) };

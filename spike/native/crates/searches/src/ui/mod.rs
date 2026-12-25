@@ -19,10 +19,10 @@ use std::time::Duration;
 use woke_base::time::now_ms;
 use woke_feature::Handle;
 use woke_tree::{At as Place, Change, Kind, List};
-use woke_ui::parts::bits::{Spot, icon_button};
+use woke_ui::parts::bits::Spot;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
-use woke_ui::parts::popup::{Entry, item, menu, opener};
+use woke_ui::parts::popup::{Entry, item};
 use woke_ui::parts::reach::ByKey;
 use woke_ui::parts::saved_tree::{self, Host, Line, SavedTree};
 use woke_ui::parts::search::search;
@@ -216,19 +216,12 @@ impl Body for SearchesWindow {
     const KIND: &'static str = KIND;
     fn spec(_: bool) -> Spec { Spec { title: "Trade searches", picture: Some("/images/exa.png"), width: 608., tall: Tall::Fits(0.7), least: (420., 220.) } }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Trade searches", "anchor": { "pos": "tl", "x": 10, "y": 12 }, "enableHotkeys": true, "entries": [] }) }
-    fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
+    fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let sort = self.state().map(|s| s.saved.sort).unwrap_or_default();
-        let name = Sort::ALL.iter().find(|s| s.0 == sort).map_or("", |s| s.1);
         let feature = self.feature.clone();
-        // Lit when the list isn't in your own order.
-        let sorts = icon_button("sort", '\u{f160}', format!("Sort: {name}")).when(sort != Sort::Manual, |d| d.text_color(ACCENT)).relative().child(self.sort.mark())
-            .on_click(opener(&self.sort, &self.at.popups, "sorts".into(), move |popups| menu(popups, Sort::ALL.iter().map(|(s, words)| {
-                let (feature, s) = (feature.clone(), *s);
-                item(*words, on(move |(), _: &mut Window, _: &mut App| if s != sort { feature.act(Do::Sort(s)) })).checked(s == sort).into()
-            }).collect())));
-        let _ = cx;
+        let sorts = saved_tree::sorter(&self.sort, &self.at.popups, &Sort::ALL, sort, move |s| feature.act(Do::Sort(s)));
         Head {
-            keys: vec![("F2", "Rename"), ("Del", "Remove (Undo for a moment after)"), ("Ctrl + C", "Copy"), ("Ctrl + Click", "Pick another row"), ("Shift + Click", "Pick the rows between"), ("Alt + Up", "Move it up (Alt + ↓: down)"), ("P", "Pin to the top (again: unpin)"), ("/", "Filter")],
+            keys: saved_tree::KEYS.into_iter().chain([("P", "Pin to the top (again: unpin)"), ("/", "Filter")]).collect(),
             buttons: vec![sorts.into_any_element()], ..Head::default()
         }
     }
@@ -273,7 +266,7 @@ impl Render for SearchesWindow {
             .when(!typed.is_empty(), |d| d.child(div().flex_none().px(px(PAD)).pt(px(4.)).text_size(XS).text_color(FAINT).child("Searching every folder")))
             .when(!empty, |d| d.child(head()))
             .child(div().placed("list").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).child(list).when(empty, |d| d.child(self.nothing(&s, &typed, cx))));
-        root.child(div().flex_none().px(px(8.)).pt(px(8.)).pb(px(6.)).child(search(&self.filter, 0., w, cx)))
+        root.child(div().placed("filter").flex_none().px(px(8.)).pt(px(8.)).pb(px(6.)).child(search(&self.filter, 0., w, cx)))
             .child(div().flex().flex_auto().min_h_0().child(self.rail(&s, !typed.is_empty(), cx)).child(side))
     }
 }

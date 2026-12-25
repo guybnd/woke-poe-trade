@@ -34,11 +34,13 @@ mod paths;
 mod performance;
 #[allow(dead_code)]
 mod platform;
+mod renew;
 mod sight;
 mod sign_in;
 mod tab;
 mod tools;
 mod touch;
+mod threads;
 mod tray;
 mod typed;
 mod updates;

@@ -45,7 +45,7 @@ impl Outside for Files {
     }
     fn areas(&self) -> Option<Table> { Table::read(&std::fs::read(public().join("data/poe2/areas.json")).unwrap()).ok() }
     fn waystones(&self) -> Option<Arc<WaystoneMods>> { WaystoneMods::read(&std::fs::read(public().join("data/poe2/waystone-mods.json")).unwrap()).ok().map(Arc::new) }
-    fn sold(&self, _: &str, _: &PriceBook) -> Option<Vec<Sold>> { Some(vec![Sold { at: now_ms() - DAY - 60 * MIN, chaos: Some(900.) }, Sold { at: now_ms() - 5 * MIN, chaos: Some(40.) }]) }
+    fn sold(&self, _: &str, _: &PriceBook, _: &dyn Fn(&str, &Value) -> Asked) -> Option<Vec<Sold>> { Some(vec![Sold { at: now_ms() - DAY - 60 * MIN, chaos: Some(900.) }, Sold { at: now_ms() - 5 * MIN, chaos: Some(40.) }]) }
 }
 #[derive(Default)]
 struct Fake { settings: Mutex<Arc<Value>>, all: OnceLock<Weak<Features>>, docs: Mutex<HashMap<String, Value>>, old: Mutex<Vec<Value>>, file: Mutex<Vec<String>>, fault: Mutex<Option<String>>, opened: Mutex<Vec<(String, Value)>> }

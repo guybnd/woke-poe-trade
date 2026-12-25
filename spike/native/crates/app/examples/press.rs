@@ -109,6 +109,8 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         match m {
             WM_KEYDOWN if wp.0 == 0x43 && GetKeyState(VK_CONTROL.0 as i32) < 0 => {
                 ASKED.fetch_add(1, Ordering::Relaxed);
+                // Told each time it's asked, in order with its other keys: a copy asked twice is two.
+                GOT.lock().unwrap().push("Ctrl+C".into());
                 // Not SetTimer: that one only ticks every 16 ms.
                 std::thread::sleep(Duration::from_millis(COPY_MS));
                 let text: Vec<u16> = ITEM.lock().unwrap().encode_utf16().chain([0]).collect();
@@ -167,6 +169,19 @@ fn press(keys: &[(VIRTUAL_KEY, bool)]) {
         wVk: *k, wScan: unsafe { MapVirtualKeyW(k.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: side(*k) | sign(*k) | if *down { Default::default() } else { KEYEVENTF_KEYUP }, time: 0, dwExtraInfo: 0,
     } } }).collect();
     unsafe { SendInput(&list, size_of::<INPUT>() as i32) };
+}
+
+/// The program in front if it isn't the test's: a key pressed now would be typed into it. The game minimised
+/// gives the front to whatever lies under it.
+fn foreign() -> Option<String> {
+    static OURS: Mutex<Vec<u32>> = Mutex::new(vec![]);
+    let h = unsafe { GetForegroundWindow() };
+    if h.is_invalid() || [&GAME, &BESIDE].iter().any(|w| w.load(Ordering::SeqCst) == h.0 as isize) { return None }
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+    let mut ours = OURS.lock().unwrap();
+    if !ours.contains(&pid) { *ours = of_test() }
+    (!ours.contains(&pid)).then(front_name)
 }
 
 /// Moves the mouse as a hand would: a jump by SetCursorPos never reaches a mouse hook.
@@ -556,7 +571,7 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     let asked = ASKED.load(Ordering::Relaxed);
     press(&[(VK_CONTROL, true)]);
     wait(40);
-    // Twice, as an impatient hand does.
+    // Twice, as an impatient hand does: at most one copy for each.
     for _ in 0..2 { combo(&[k(0x44)]); wait(120) }
     press(&[(VK_CONTROL, false)]);
     wait(1200);
@@ -565,7 +580,7 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     combo(&[VK_ESCAPE]);
     wait(600);
     let saw = got();
-    say("Escape shuts it, and the game got no stray key", front() && saw.is_empty(), saw);
+    say("Escape shuts it, and the game got no stray key", front() && matches!(saw.as_str(), "Ctrl+C" | "Ctrl+C Ctrl+C"), saw);
 
     // The loot filter: opened by name, then its stricter and looser keys, which only say a word at the foot of the screen.
     let before = grab(0, 0, sw, sh);
@@ -947,6 +962,15 @@ fn came(what: &str, now: impl Fn() -> bool) -> String {
 fn has_front(h: &std::sync::atomic::AtomicIsize) -> bool { let h = h.load(Ordering::SeqCst); h != 0 && unsafe { GetForegroundWindow() }.0 as isize == h }
 /// The stand-in's window. None: it was shut.
 fn the_game() -> Option<HWND> { Some(GAME.load(Ordering::SeqCst)).filter(|h| *h != 0).map(|h| HWND(h as *mut _)) }
+/// The kind of window that gets a click where the mouse is, and whose child it is of. No title: a player's own could be there.
+fn under() -> String {
+    let mut at = POINT::default();
+    let h = unsafe { let _ = GetCursorPos(&mut at); WindowFromPoint(at) };
+    if h.is_invalid() { return "nothing".into() }
+    let kind = |h: HWND| { let mut class = [0u16; 80]; let n = unsafe { GetClassNameW(h, &mut class) }; String::from_utf16_lossy(&class[..n.max(0) as usize]) };
+    let top = unsafe { GetAncestor(h, GA_ROOT) };
+    if top == h || top.is_invalid() { kind(h) } else { format!("{} in {}", kind(h), kind(top)) }
+}
 /// Another program's window comes to the front. Windows lets it only while the game or it is there: else it's clicked, as a player would.
 fn other() -> String {
     let Some(game) = the_game() else { return "false: the game's window is shut".into() };
@@ -1097,6 +1121,7 @@ fn of_this_run(folder: &str) -> bool {
     at.is_absolute() && !folder.contains("..") && run().zip(real).is_some_and(|(run, real)| real != run && real.starts_with(&run))
 }
 
+/// Keys are pressed only while the game or a window of this test is in front, or none: else "false: <who> is in front".
 /// "key Shift+Space", "type map", "click 10 20", "move 10 20", "wheel -120", "drag 1 2 3 4",
 /// "shot name", "front", "got", "memory", "item <file>", "quit". "leave" shuts the game's
 /// window, "enter <title>" opens one, "sound 1500" is the loudest the app and its browsers were
@@ -1129,6 +1154,11 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
         let (what, rest) = line.split_once(' ').unwrap_or((&line, ""));
         let n: Vec<i32> = rest.split(' ').filter_map(|v| v.parse().ok()).collect();
         let mut told = String::new();
+        if matches!(what, "key" | "type" | "down") && let Some(who) = foreign() {
+            println!("NOTE {what} wasn't pressed: {who} is in front, which isn't the test's");
+            println!("did {what} false: {who} is in front");
+            continue
+        }
         match what {
             "key" => {
                 let Some(keys) = rest.split('+').map(named).collect::<Option<Vec<_>>>() else { println!("did key ?? {rest}"); continue };
@@ -1172,6 +1202,7 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
                 told = unsafe { OpenProcess(PROCESS_TERMINATE, false, one).is_ok_and(|p| { let ok = TerminateProcess(p, 0xC000_0005).is_ok(); let _ = CloseHandle(p); ok }) }.to_string()
             }
             "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
+            "under" => told = under(),
             "drag" => {
                 go(n[0], n[1]);
                 mouse(MOUSEEVENTF_LEFTDOWN, 0);

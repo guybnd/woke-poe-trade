@@ -48,7 +48,8 @@ pub trait Outside: Send + Sync + 'static {
     fn waystones(&self) -> Option<Arc<WaystoneMods>>;
     /// What you sold on PoE 2's trade site in this league, as Net worth keeps
     /// and prices it, without what you left out there. None: it can't be read now.
-    fn sold(&self, league: &str, prices: &PriceBook) -> Option<Vec<Sold>>;
+    /// `ask` gets it from the background.
+    fn sold(&self, league: &str, prices: &PriceBook, ask: &dyn Fn(&str, &Value) -> Asked) -> Option<Vec<Sold>>;
 }
 
 /// A saved list. An entry that can't be read costs only itself.
@@ -523,6 +524,16 @@ impl Feature for Sessions {
             let mut x = At::new(cx);
             if let Some(b) = &mut self.books[i] {
                 b.save_draft(true, &x);
+                if b.deaths_dirty && !b.deaths_read {
+                    // The saved ones never came: read, joined and saved in one go, as nobody hears an answer any more.
+                    let (ask, mut all) = (x.cx.asker(if i == 1 { Game::Poe2 } else { Game::Poe1 }), b.deaths.clone());
+                    cx.later(Lane::Files, move || if let Ok(t) = ask("death-recap-read", &Value::Null) {
+                        let d = Arc::make_mut(&mut all);
+                        d.load(serde_json::from_str(&t).unwrap_or_default());
+                        let _ = ask("death-recap-write", &json!({ "deaths": d.deaths, "runs": d.runs }));
+                    }, |_, _, _| {});
+                    continue
+                }
                 if b.deaths_dirty { b.sync_deaths(&mut x) }
             }
             let deaths = x.deaths;

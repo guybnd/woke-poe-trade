@@ -160,7 +160,7 @@ mod win {
         fn show(&self, file: &Path) {
             let file = file.to_path_buf();
             // The shell wants a thread of its own kind; the caller's may be any.
-            let _ = std::thread::spawn(move || unsafe {
+            let _ = woke_base::spawn("show file", move || unsafe {
                 let com = CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32) >= 0;
                 let id = ILCreateFromPathW(wide(&file).as_ptr());
                 if !id.is_null() {

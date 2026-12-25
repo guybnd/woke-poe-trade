@@ -30,12 +30,16 @@ import log from './parts/log.mjs'
 import playKeys from './parts/play-keys.mjs'
 import screenshots from './parts/screenshots.mjs'
 import idleCost from './parts/idle-cost.mjs'
+import memoryRounds from './parts/memory-rounds.mjs'
+import campaign from './parts/campaign.mjs'
 import bossRuns from './parts/boss-runs.mjs'
 import sessions from './parts/sessions.mjs'
+import mapMods from './parts/map-mods.mjs'
+import itemInfo from './parts/item-info.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...bossRuns, ...sessions]
+export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...sessions, ...mapMods, ...itemInfo]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
@@ -192,6 +196,10 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   const screen = /## screen (\d+) (\d+) (\d+)/.exec(spawnSync(tool('examples/guard'), [], { encoding: 'utf8' }).stdout ?? '')
   if (!screen) { say("Not started: guard doesn't say how big the screen is."); return 2 }
   const [w, h, dpi] = screen.slice(1).map(Number)
+  // Caps Lock, Num Lock and Scroll Lock are the player's: a part that ends half way must not leave one changed.
+  const lit = (...want) => { const said = spawnSync(tool('examples/guard'), ['lights', ...want], { encoding: 'utf8', timeout: 15000 }).stdout ?? ''; return { now: /^## lights ((?:\w+=(?:on|off) ?){3})\r?$/m.exec(said)?.[1] ?? null, why: /^## lights not put back: (.*?)\r?$/m.exec(said)?.[1] ?? '' } }
+  const lights = { read: () => lit().now, put: want => lit(...want.split(' ')).why }
+  if (!lights.read()) { say("Not started: guard doesn't say which lights of the keyboard are on. Build it again."); return 2 }
   const exe = fs.readFileSync(tool('woke-app'))
   const sum = file => crypto.createHash('sha256').update(file).digest('hex').slice(0, 12), build = sum(exe)
   if (!exe.includes(STOPS)) { say(`Not started: this build has no guard, so nothing was started. ${tool('woke-app')} doesn't stop itself when a test would use real folders. Build a newer one.`); return 2 }
@@ -330,8 +338,8 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   process.on('SIGINT', stop); process.on('SIGTERM', stop)
   try {
     const done = await play({
-      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, say, times, past: was,
-      wanted: (p, g) => p.id === 'guard-stops' || live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
+      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, lights, say, times, past: was,
+      wanted: (p, g) => p.id === 'guard-stops' || live(p) && (o.only ? o.only.includes(p.id) : redo || !p.named) && (!redo || redo.has(`${p.id} poe${g}`)),
       earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
       unwritten: o.only ? [] : wantedList.flatMap(p => p.games.filter(g => !proved(p.id, g)).map(g => ({ id: p.id, game: g, why: waits(p) }))),
       about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand, filters: () => { const [was, now] = [before, all()].map(filters); const many = new Set([...now].map(([n, v]) => path.basename(n) + v)).size

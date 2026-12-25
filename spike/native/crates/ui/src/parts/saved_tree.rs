@@ -3,10 +3,11 @@
 //! SavedTree.vue. What is done to it is worked out in crates/tree; the tool
 //! says what its list is, what stands in an item's row, and applies the changes.
 use super::bits::Spot;
-use super::in_sight::in_sight;
+use super::in_sight::{Heights, in_sight_of};
 use super::look::*;
+use super::bits::icon_button;
 use super::on;
-use super::popup::{Entry, Popups, item, menu, open_menu};
+use super::popup::{Entry, Popups, item, menu, open_menu, opener};
 use crate::places::{Placed as _, spot, word};
 use crate::text_input::{Field, FieldEvent, well};
 use gpui::{AnyElement, App, ClickEvent, Context, Div, DragMoveEvent, Entity, FocusHandle, Focusable, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, SharedString, Stateful, Subscription, Task, WeakEntity, Window, div, prelude::*, px, relative};
@@ -39,12 +40,16 @@ pub trait Host: Sized + 'static {
     fn folder_art(&mut self, _path: &str) -> Option<AnyElement> { None }
     /// Right under a folder's row.
     fn under_folder(&mut self, _path: &str, _: &mut Window, _: &mut Context<Self>) -> Option<AnyElement> { None }
+    /// In place of an item's row, as high as it likes: the form it's changed in.
+    fn editor(&mut self, _id: i64, _: &mut Window, _: &mut Context<Self>) -> Option<AnyElement> { None }
+    /// How high its row will be, in plain pixels, before it was ever in sight. Only for a list with `Line::under`.
+    fn guess(&mut self, _id: i64) -> f32 { ITEM }
     /// A key on an item that isn't one of the list's.
     fn item_key(&mut self, _id: i64, _: &KeyDownEvent, _: &mut Window, _: &mut Context<Self>) -> bool { false }
 }
 /// An item's row: what is in it, buttons that come up over its end under the mouse, and those always there.
 #[derive(Default)]
-pub struct Line { pub inside: Vec<AnyElement>, pub on_hover: Vec<AnyElement>, pub always: Vec<AnyElement>, /** It's the one that's open. */ pub active: bool }
+pub struct Line { pub inside: Vec<AnyElement>, /** Under that, as high as it is. */ pub under: Vec<AnyElement>, pub on_hover: Vec<AnyElement>, pub always: Vec<AnyElement>, /** It's the one that's open. */ pub active: bool }
 
 /// What of the list isn't saved.
 pub struct SavedTree {
@@ -59,6 +64,7 @@ pub struct SavedTree {
     held: Option<(String, Task<()>)>,
     /// The list as it is drawn: made once for all its rows.
     drawn: Rc<List<'static>>,
+    heights: Heights,
     /// No row was drawn.
     empty: bool,
     _heard: Subscription,
@@ -71,7 +77,7 @@ impl SavedTree {
             FieldEvent::Submit | FieldEvent::Blur => { let said = field.read(cx).text().to_string(); finish(h, said, w, cx) }
             FieldEvent::Focus | FieldEvent::Step(_) => {}
         });
-        SavedTree { tree: Tree::default(), popups: popups.clone(), field, under: Spot::default(), rows: HashMap::new(), held: None, drawn: Rc::new(List::new(vec![], Default::default())), empty: true, _heard: heard }
+        SavedTree { tree: Tree::default(), popups: popups.clone(), field, under: Spot::default(), rows: HashMap::new(), held: None, drawn: Rc::new(List::new(vec![], Default::default())), heights: Heights::default(), empty: true, _heard: heard }
     }
     /// Escape: the field goes with nothing changed, or what is held is let go. False: there was neither.
     pub fn back_out(&mut self, cx: &mut App) -> bool {
@@ -90,13 +96,16 @@ impl SavedTree {
     /// How far down that row is, to scroll to it.
     pub fn top_of(&self, list: &List, at: &At) -> Option<Pixels> {
         let mut y = px(0.);
-        for r in self.tree.rows(list) { if r.at == *at { return Some(y) } y += height(&r.at) }
+        for r in self.tree.rows(list) { if r.at == *at { return Some(y) } y += match r.at { At::Item(id) => self.heights.of(id, || height(&r.at)), _ => height(&r.at) } }
         None
     }
+    /// The keyboard goes on from that row. It has to have been drawn.
+    pub fn focus(&self, at: &At, w: &mut Window, cx: &mut App) { if let Some(row) = self.rows.get(at) { w.focus(row, cx) } }
 }
 
 const FOLDERS: &str = "saved-folders";
-fn height(at: &At) -> Pixels { crate::look::tall(match at { At::Item(_) => 32., _ => 28. }) }
+const ITEM: f32 = 32.;
+fn height(at: &At) -> Pixels { crate::look::tall(match at { At::Item(_) => ITEM, _ => 28. }) }
 /// The name the script and the ids know a row by.
 fn key_of(at: &At) -> SharedString { match at { At::Item(id) => format!("saved-{id}"), At::Folder(p) => format!("folder-{p}"), At::New(p) => format!("new-in-{p}") }.into() }
 
@@ -143,6 +152,21 @@ fn folders<H: Host>(h: &mut H, cx: &mut Context<H>) {
     }).collect())));
 }
 
+/// The keys of every such list, for the window's "?".
+pub const KEYS: [(&str, &str); 6] = [("F2", "Rename"), ("Del", "Remove (Undo for a moment after)"), ("Ctrl + C", "Copy"), ("Ctrl + Click", "Pick another row"), ("Shift + Click", "Pick the rows between"), ("Alt + Up", "Move it up (Alt + ↓: down)")];
+
+/// The button in the title bar that sorts the list. `all`: your own order first.
+pub fn sorter<S: Copy + PartialEq + 'static>(at: &Spot, popups: &Entity<Popups>, all: &'static [(S, &'static str)], now: S, set: impl Fn(S) + 'static) -> Stateful<Div> {
+    let set = Rc::new(set);
+    let name = all.iter().find(|s| s.0 == now).map_or("", |s| s.1);
+    // Lit when the list isn't in your own order.
+    icon_button("sort", '\u{f160}', format!("Sort: {name}")).when(now != all[0].0, |d| d.text_color(ACCENT)).relative().child(at.mark())
+        .on_click(opener(at, popups, "sorts".into(), move |popups| menu(popups, all.iter().map(|(s, words)| {
+            let (set, s) = (set.clone(), *s);
+            item(*words, on(move |(), _: &mut Window, _: &mut App| if s != now { set(s) })).checked(s == now).into()
+        }).collect())))
+}
+
 /// What a folder's menu has in every tool. `extra`: after Move. `remove`: its last line. `locked`: one the app keeps.
 pub fn folder_menu<H: Host>(path: &str, extra: Vec<Entry>, remove: Option<Entry>, locked: bool, cx: &mut Context<H>) -> Vec<Entry> {
     let me = cx.weak_entity();
@@ -183,6 +207,7 @@ pub fn rows<H: Host>(h: &mut H, w: &mut Window, cx: &mut Context<H>) -> Stateful
     for r in &all { h.saved().rows.entry(r.at.clone()).or_insert_with(|| cx.focus_handle().tab_index(0).tab_stop(true)); }
     // Those of rows that are gone go with them.
     if h.saved().rows.len() > all.len() * 2 + 50 { h.saved().rows.retain(|at, _| all.iter().any(|r| r.at == *at)) }
+    h.saved().heights.keep(|id| list.items.iter().any(|i| i.id == id));
     let (editing, dragging, to_top) = { let t = &h.saved().tree; (t.editing.as_ref().map(|e| e.at.clone()), t.drag.is_some(), t.to_top()) };
     let mut out: Vec<AnyElement> = vec![];
     for r in all {
@@ -190,7 +215,9 @@ pub fn rows<H: Host>(h: &mut H, w: &mut Window, cx: &mut Context<H>) -> Stateful
         match &r.at {
             At::Item(id) => {
                 let (me, id, depth) = (cx.weak_entity(), *id, r.depth);
-                out.push(in_sight(f32::from(height(&r.at)), move |w, cx| me.update(cx, |h, cx| item_row(h, id, depth, w, cx)).unwrap_or_else(|_| div().into_any_element())).into_any_element());
+                if let Some(form) = h.editor(id, w, cx) { out.push(form); continue }
+                let (heights, guess) = (h.saved().heights.clone(), crate::look::tall(h.guess(id)));
+                out.push(in_sight_of(id, &heights, || guess, move |w, cx| me.update(cx, |h, cx| item_row(h, id, depth, w, cx)).unwrap_or_else(|_| div().into_any_element())).into_any_element());
             }
             At::Folder(p) => {
                 out.push(folder_row(h, &r, p, cx));
@@ -217,7 +244,7 @@ fn row<H: Host>(h: &mut H, at: &At, depth: usize, words: SharedString, cx: &mut 
     let focus = h.saved().rows.entry(at.clone()).or_insert_with(|| cx.focus_handle().tab_index(0).tab_stop(true)).clone();
     let (over, held, keyed, right) = (at.clone(), at.clone(), at.clone(), at.clone());
     let me = cx.weak_entity();
-    div().placed(key_of(at)).group(key_of(at)).relative().flex().flex_none().items_center().h(height(at)).w_full().pl(px(PAD + depth as f32 * STEP)).cursor_pointer()
+    div().placed(key_of(at)).group(key_of(at)).relative().flex().flex_none().items_center().min_h(height(at)).w_full().pl(px(PAD + depth as f32 * STEP)).cursor_pointer()
         .track_focus(&focus).focus_visible(|s| s.shadow(vec![shadow(0., 0., 0., 1., ACCENT, true)]))
         // A faint line down the side of a folder's contents.
         .when(depth > 0, |d| d.child(div().absolute().top_0().bottom_0().left(px(PAD + (depth - 1) as f32 * STEP + 4.)).w(px(1.)).bg(LINE)))
@@ -284,10 +311,14 @@ fn item_row<H: Host>(h: &mut H, id: i64, depth: usize, w: &mut Window, cx: &mut 
     let on_hover = (!l.on_hover.is_empty()).then(|| div().absolute().top_0().bottom_0().right(relative(1.)).flex().items_center().gap(px(2.)).px(px(2.)).bg(PANEL_SOLID).rounded(px(2.)).border_1().border_color(LINE)
         .shadow(vec![shadow(-10., 0., 8., 2., PANEL_SOLID, false)]).invisible().group_hover(name, |s| s.visible()).children(l.on_hover));
     let lit = l.active || picked;
+    let deep = !l.under.is_empty();
     row(h, &at, depth, words.into(), cx).gap(px(2.)).pr(px(6.)).border_b_1().border_color(LINE_SOFT).hover(|s| s.bg(ACCENT_SOFT))
         .when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().top_0().bottom_0().left_0().w(px(2.)).bg(ACCENT)))
-        .child(div().flex().flex_1().min_w_0().items_center().gap(px(8.)).children(l.inside))
-        .child(div().relative().flex().flex_none().items_center().gap(px(2.)).children(on_hover).children(l.always))
+        .map(|d| {
+            let line = div().flex().min_w_0().items_center().gap(px(8.)).children(l.inside);
+            if l.under.is_empty() { d.h(height(&at)).child(line.flex_1()) } else { d.child(div().flex().flex_col().flex_1().min_w_0().gap(px(1.)).py(px(6.)).child(line).children(l.under)) }
+        })
+        .child(div().relative().flex().flex_none().items_center().gap(px(2.)).when(deep, |d| d.self_stretch()).children(on_hover).children(l.always))
         .on_click(cx.listener(move |h: &mut H, e: &ClickEvent, w, cx| {
             let m = e.modifiers();
             let click = Click { ctrl: m.control, shift: m.shift, again: e.click_count() > 1 };

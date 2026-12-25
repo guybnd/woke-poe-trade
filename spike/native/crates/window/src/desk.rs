@@ -17,7 +17,7 @@ const REST: Duration = Duration::from_secs(60);
 
 type Make = Rc<dyn Fn(At, &mut Window, &mut App) -> Rc<dyn Held>>;
 struct Kind { name: &'static str, alone: bool, pins: bool, spec: fn(bool) -> Spec, first: fn(bool) -> Value, make: Make }
-struct One { id: i64, kind: &'static str, frame: Entity<Frame>, open: bool, /** Lets it go. */ rest: Option<Task<()>>, _heard: Subscription }
+struct One { id: i64, kind: &'static str, frame: Entity<Frame>, open: bool, /** Its entry is its tool's first. */ first: Option<bool>, /** Lets it go. */ rest: Option<Task<()>>, _heard: Subscription }
 
 /// What the app does for them.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,6 +25,7 @@ pub enum Told {
     /** Opened, or pressed: it goes over the others. */ Front(i64),
     /** Its place, size or being small is another: `Windows::keep` writes it. */ Kept(i64),
     /** Closed in its own window. With `undo` the player gets a way back. */ Shut { id: i64, undo: bool },
+    /** The same, and the player goes on to something else: not to the game. */ Away(i64),
     /** Its gear. */ Settings(i64),
     ToGame,
 }
@@ -94,8 +95,9 @@ impl Windows {
                 FrameEvent::ToGame => cx.emit(Told::ToGame),
                 FrameEvent::Settings => cx.emit(Told::Settings(id)),
                 FrameEvent::Shut { undo } => { this.shut(id, cx); cx.emit(Told::Shut { id, undo: *undo }) }
+                FrameEvent::Away => { this.shut(id, cx); cx.emit(Told::Away(id)) }
             });
-            self.all.push(One { id, kind: name, frame, open: false, rest: None, _heard });
+            self.all.push(One { id, kind: name, frame, open: false, first: None, rest: None, _heard });
         } else if let Some(o) = self.all.iter().find(|o| o.id == id && !o.open) {
             // Kept from before: its place may be another since.
             let kept = Kept::read(entry);
@@ -116,7 +118,7 @@ impl Windows {
     pub fn shut(&mut self, id: i64, cx: &mut Context<Self>) {
         let Some(one) = self.all.iter_mut().find(|o| o.id == id && o.open) else { return };
         one.open = false;
-        one.frame.update(cx, |f, cx| f.sight(false, cx));
+        one.frame.update(cx, |f, cx| { f.sight(false, cx); f.body.closed(cx) });
         one.rest = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(REST).await;
             let _ = this.update(cx, |this, _| this.all.retain(|o| o.id != id || o.open));
@@ -126,6 +128,7 @@ impl Windows {
     }
     /// The settings changed, or were read for another game: windows open and
     /// shut as they say, each where it is kept. `on`: the tool isn't switched off.
+    /// One that is alone opens only when asked for: what it was about isn't there after a start, or in the other game.
     pub fn follow(&mut self, widgets: &[Value], poe2: bool, on: impl Fn(&str) -> bool, fade: Duration, w: &mut Window, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.poe2, poe2) != poe2 {
             for id in self.open_ones().collect::<Vec<_>>() { self.shut(id, cx) }
@@ -135,9 +138,15 @@ impl Windows {
         let wanted: Vec<&Value> = widgets.iter().filter(wanted).collect();
         for id in self.open_ones().collect::<Vec<_>>() { if !wanted.iter().any(|e| e["wmId"] == id) { self.shut(id, cx) } }
         for e in wanted {
+            if e["wmId"].as_i64().is_none_or(|id| !self.is_open(id)) && self.kinds.iter().any(|k| k.alone && e["wmType"] == k.name) { continue }
             let Some(id) = self.bring(e, fade, w, cx) else { continue };
             let kept = Kept::read(e);
             if let Some(f) = self.frame(id) { f.update(cx, |f, cx| f.keeps(kept, cx)) }
+        }
+        // Its feature may be another one now (`OWN_COPY`), which doesn't know that it is looked at.
+        for o in &mut self.all {
+            let first = widgets.iter().find(|e| e["wmType"] == o.kind).is_some_and(|e| e["wmId"] == o.id);
+            if o.first.replace(first).is_some_and(|was| was != first) && o.open { o.frame.update(cx, |f, cx| f.shown_again(cx)) }
         }
         // Taken off the list: nothing of it comes back.
         self.all.retain(|o| o.open || widgets.iter().any(|e| e["wmId"] == o.id));

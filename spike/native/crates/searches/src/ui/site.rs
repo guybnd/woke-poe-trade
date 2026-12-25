@@ -1,9 +1,9 @@
 //! The trade site beside the list. A live search is read with the window shut
 //! too, so its page goes by the feature's state and not by the window.
 use super::SearchesWindow;
-use crate::feature::{Do, KIND, Searches, Shown};
+use crate::feature::{Do, Searches, Shown};
 use crate::live;
-use gpui::{App, Context, Subscription, Task, div, prelude::*, px};
+use gpui::{App, Context, EntityId, Subscription, Task, div, prelude::*, px};
 use std::time::Duration;
 use woke_feature::Handle;
 use woke_pages::signed;
@@ -18,7 +18,7 @@ use woke_window::site::{self, News, Wish};
 const FLASH: Duration = Duration::from_millis(900);
 
 /// One line in `sites` of crates/app/src/features.rs.
-pub fn led(feature: &Handle<Searches>, cx: &mut App) { site::led_by(KIND, feature, wish, tell, cx) }
+pub fn led(feature: &Handle<Searches>, cx: &mut App) { site::led_by(feature, wish, tell, cx) }
 fn wish(s: &Shown) -> Option<Wish> {
     let s = s.site.as_ref()?;
     Some(Wish { url: s.url.clone(), visit: s.visit, reads: s.live.then_some((signed::LIVE_ROWS, live::EVERY)) })
@@ -33,7 +33,7 @@ fn tell(visit: u32, news: News) -> Option<Do> {
 #[derive(Default)]
 pub(super) struct Beside {
     /// Draws the bar anew: another title, a load.
-    follows: Option<Subscription>,
+    follows: Option<(EntityId, Subscription)>,
     /// The visit, and how often something new had come.
     came: (u32, u32),
     lit: Option<Task<()>>,
@@ -52,8 +52,8 @@ impl SearchesWindow {
     }
     pub(super) fn site(&mut self, cx: &mut Context<Self>) -> Option<woke_window::Beside> {
         let s = self.state()?;
-        let (open, one, page) = (s.site.as_ref()?, s.open()?, site::of(KIND, cx)?);
-        if self.site.follows.is_none() { self.site.follows = Some(cx.observe(&page, |_, _, cx| cx.notify())) }
+        let (open, one, page) = (s.site.as_ref()?, s.open()?, site::of(&self.feature, cx)?);
+        if self.site.follows.as_ref().is_none_or(|f| f.0 != page.entity_id()) { self.site.follows = Some((page.entity_id(), cx.observe(&page, |_, _, cx| cx.notify()))) }
         let feature = self.feature.clone();
         let mut ends = vec![];
         if open.live {

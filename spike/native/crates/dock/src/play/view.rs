@@ -4,7 +4,7 @@ use super::row::{self, For, Row};
 use super::shelf::{self, Side};
 use super::notes::{Back, Note, Own, Place};
 use super::{Core, Id, PlayEvent, Spot};
-use crate::{DIM, FAINT, PANEL, SLOT_LINE, Shared, caps, glyph, tool_icon};
+use crate::{DIM, FAINT, PANEL, SLOT_LINE, Shared, caps, carved, glyph, tool_icon};
 use gpui::*;
 use gpui::prelude::FluentBuilder as _;
 use serde_json::Value;
@@ -57,7 +57,7 @@ impl Words {
     }
 }
 /// What a card is drawn with: a pinned one can be smaller.
-pub struct Ink { pub words: Option<Words>, pub z: f32, pub id: Id, pub lies: Lies, scroll: Option<ScrollHandle>, pub poe2: bool, set: Set, play: WeakEntity<Play>, popups: Entity<Popups>, typing: Option<(u32, Entity<Field>)> }
+pub struct Ink { pub words: Option<Words>, pub z: f32, pub id: Id, pub lies: Lies, scroll: Option<ScrollHandle>, pub poe2: bool, set: Set, play: WeakEntity<Play>, popups: Entity<Popups>, typing: Option<(u32, Entity<Field>)>, /** The one a tool's own card has open, by its name. */ box_of: Option<(SharedString, Entity<Field>)> }
 impl Ink {
     /// The box typed in now, when it's this one.
     pub fn typing(&self, u: u32) -> Option<Entity<Field>> { self.typing.as_ref().filter(|t| t.0 == u).map(|t| t.1.clone()) }
@@ -156,6 +156,14 @@ impl Ink {
     pub fn does(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
         let tell = self.tells(act, arg);
         d.placed(id).cursor_pointer().on_click(move |_, _, cx| tell(cx))
+    }
+    /// A box to type a number in, open under this name: put it where the number was.
+    pub fn box_of(&self, name: &str) -> Option<Entity<Field>> { self.box_of.as_ref().filter(|b| *b.0 == *name).map(|b| b.1.clone()) }
+    /// Opens it with `now` in it, also while the game has the keyboard. Enter, or a press
+    /// elsewhere, comes to the tool as `act(name, what was typed)`, Escape as nothing.
+    pub fn types(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> {
+        let (play, tool, name, now) = (self.play.clone(), self.id, SharedString::from(name.to_string()), now.to_string());
+        move |w, cx| { let _ = play.update(cx, |p, cx| p.open_box(tool, name.clone(), &now, w, cx)); }
     }
     /// The same for a part that has its own click.
     pub fn tells(&self, act: &str, arg: &str) -> impl Fn(&mut App) + use<> {
@@ -485,7 +493,7 @@ impl Play {
     // ---- drawing ----
 
     fn set(&self) -> Set { woke_ui::look::art(self.core.world.poe2()) }
-    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { words: self.words.clone(), z, id, lies: Lies::InCard, scroll: None, set: self.set(), poe2: self.core.world.poe2(), play: cx.entity().downgrade(), popups: self.popups.clone(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())) } }
+    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { words: self.words.clone(), z, id, lies: Lies::InCard, scroll: None, set: self.set(), poe2: self.core.world.poe2(), play: cx.entity().downgrade(), popups: self.popups.clone(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())), box_of: self.typing.as_ref().filter(|t| t.id == id).and_then(|t| Some((t.own.as_ref()?.name.clone(), t.field.clone()))) } }
 
     fn icon(&self, g: &Group, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);
@@ -499,7 +507,7 @@ impl Play {
         };
         let slot = div().relative().flex_none().size(px(SLOT)).flex().items_center().justify_center()
             .map(|d| if !beside { d.bg(ca(0x18110a, 0.45)).shadow(edge(lit)) } else if lit { d.shadow(vec![shadow(0., 0., 0., 1., c(0xa8834c), true), shadow(0., 0., 12., 0., ca(0xd6a050, 0.45), true)]) } else { d.child(div().absolute().right_0().top_0().h_full().w(px(1.)).bg(SLOT_LINE)) })
-            .child(div().absolute().inset_0().opacity(if lit { 0.75 } else { 0.5 }).group_hover(SharedString::from(id), |s| s.opacity(0.75)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("slot") { art::whole(w, &img, b) }).size_full()))
+            .child(carved::slot_art(lit, set).group_hover(SharedString::from(id), |s| s.opacity(0.75)))
             .child(div().relative().text_color(ACCENT).child(tool_icon(l.art.as_deref(), sign(&l.icon), 22., 13.)));
         let icons = self.icons.clone();
         let badge = l.badge.as_ref().filter(|b| !b.is_empty());
@@ -579,7 +587,13 @@ impl Play {
     /// A card's inside, and those of the icons folded into it. `area`: what it scrolls in.
     fn inside(&self, id: Id, area: Spot, z: f32, cx: &Context<Self>) -> AnyElement {
         let ink = Ink { scroll: Some(self.scroll(area)), ..self.ink(id, z, cx) };
-        match self.core.tool(id) { Some(t) => div().id(("inside", super::row::order(id))).capture_any_mouse_down(cx.listener(move |this, e: &MouseDownEvent, _, _| (this.press_at, this.pressed, this.menu_of) = (e.position, Some((id, e.button == MouseButton::Right)), Some(id)))).child(t.card(&self.core.world, &ink)).into_any_element(), None => match self.core.page_card(id) { Some(p) => p.draw(&ink), None => div().h(px(24. * z)).into_any_element() } }
+        match self.core.tool(id) {
+            // Which card was pressed, and where: a menu of one of its items opens there.
+            Some(t) => div().id(("inside", super::row::order(id)))
+                .capture_any_mouse_down(cx.listener(move |this, e: &MouseDownEvent, _, _| (this.press_at, this.pressed, this.menu_of) = (e.position, Some((id, e.button == MouseButton::Right)), Some(id))))
+                .child(t.card(&self.core.world, &ink)).into_any_element(),
+            None => match self.core.page_card(id) { Some(p) => p.draw(&ink), None => div().h(px(24. * z)).into_any_element() },
+        }
     }
     fn card(&self, g: &Group, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);
@@ -878,7 +892,7 @@ impl Render for Play {
             div().absolute().left(ink.px(k.r.0)).top(ink.px(k.r.1)).w(ink.px(k.r.2)).h(ink.px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(notes).children(menu).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(notes).children(menu).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx)).children(self.press_elsewhere(cx))
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }

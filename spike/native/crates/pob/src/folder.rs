@@ -7,6 +7,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use woke_base::sync::Anyway;
 
 const MAX_BUILDS: usize = 1000;
 const MAX_DEPTH: usize = 4;
@@ -59,7 +60,7 @@ pub fn list(root: &Path, seen: &Seen) -> Res<Vec<Entry>> {
     let mut found = vec![];
     walk(root, "", 0, &mut found).map_err(|e| said(&e, "scandir", root))?;
     let known: Vec<Option<Summary>> = {
-        let seen = seen.lock().unwrap();
+        let seen = seen.lock().anyway();
         found.iter().map(|f| seen.get(&f.full).filter(|(t, _)| *t == f.mtime).map(|(_, s)| s.clone())).collect()
     };
     let new: Vec<usize> = (0..found.len()).filter(|i| known[*i].is_none()).collect();
@@ -78,7 +79,7 @@ pub fn list(root: &Path, seen: &Seen) -> Res<Vec<Entry>> {
         for o in others { all.extend(o.join().unwrap_or_default()) }
         all.into_iter().collect()
     });
-    let mut seen = seen.lock().unwrap();
+    let mut seen = seen.lock().anyway();
     for (i, s) in &read { seen.insert(found[*i].full.clone(), (found[*i].mtime, s.clone())); }
     Ok(found.into_iter().zip(known).enumerate().filter_map(|(i, (f, known))| {
         Some(Entry { summary: known.or_else(|| read.remove(&i))?, rel_path: f.rel, name: f.name, folder: f.folder, mtime: f.mtime })

@@ -12,6 +12,8 @@ fn nothing_is_told_in_the_middle_of_a_save() {
     assert_eq!(h.news(&b), None);
     h.begins(Some(&Value::from(b.to_string())));
     assert_eq!(h.news(&b), None);
+    // The save never came: the page gave it up.
+    assert_eq!(h.news_at(&b, std::time::Instant::now() + std::time::Duration::from_secs(21)), Some(b.to_string()));
     let mut h = Held::new(a);
     assert_eq!(h.news(&b), Some(b.to_string()));
     assert_eq!(h.news(&b), None, "once");

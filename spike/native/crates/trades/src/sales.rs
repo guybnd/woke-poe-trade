@@ -59,7 +59,7 @@ impl Totals {
 #[derive(Debug, PartialEq)]
 pub struct Day { pub day: i64, pub net: f64, pub trades: std::ops::Range<usize>, /** More of that day isn't listed. */ pub partial: bool }
 /// The first `most` of a list, newest first, by day. `day_of`: the day of a time on this PC's calendar.
-pub fn days(list: &[&Sale], most: usize, day_of: impl Fn(i64) -> i64) -> Vec<Day> {
+pub fn days(list: &[Sale], most: usize, day_of: impl Fn(i64) -> i64) -> Vec<Day> {
     let mut out: Vec<Day> = vec![];
     for (i, s) in list.iter().take(most).enumerate() {
         let day = day_of(s.at);

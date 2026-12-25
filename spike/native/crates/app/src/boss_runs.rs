@@ -10,8 +10,9 @@ use woke_core::GameData;
 use woke_feature::{Features, Played};
 use woke_net::client::Client;
 use woke_net::prices::store::Prices;
-use woke_net::prices::unid::{Shop, UnidPrices, Worth, trade_url};
+use woke_net::prices::unid::{Shop, UnidPrices, trade_url};
 use woke_net::prices::units::PriceUnit;
+use woke_net::prices::worth::Worth;
 use woke_settings::Game;
 
 /// The trade site of the game played, as the overlay has it. Not held any longer than there.
@@ -40,7 +41,8 @@ impl Outside for Asks {
     fn look_up(&self, played: &Played, names: &[String]) {
         let (Some(unid), Some(data)) = (self.unid(played.poe2()), self.data(played.game)) else { return };
         let Some(prices) = lock(&OPEN).as_ref().and_then(|o| o.prices.upgrade()) else { return };
-        let worth = Worth::of(&prices.book().rates(PriceUnit::default()));
+        let book = prices.book();
+        let worth = Worth::from_book(&book, PriceUnit::default(), &book.league);
         unid.request(&Shop { data, league: played.league.to_string(), worth }, &names.iter().map(String::as_str).collect::<Vec<_>>());
     }
     fn stop(&self) { let unid = lock(&OPEN).as_ref().and_then(|o| o.unid.upgrade()); if let Some(u) = unid { u.stop() } }

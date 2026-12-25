@@ -1,0 +1,132 @@
+diff --git a/vendor/gpui/src/arena.rs b/vendor/gpui/src/arena.rs
+index ea5968f84..42af967fd 100644
+--- a/vendor/gpui/src/arena.rs
++++ b/vendor/gpui/src/arena.rs
+@@ -147,6 +147,14 @@ impl Arena {
+         }
+     }
+ 
++    /// Gives back all but the first chunk, if nothing lives in here now.
++    pub fn trim(&mut self) {
++        if self.scope_depth == 0 && self.elements.is_empty() && self.current_chunk_index == 0 {
++            self.chunks.truncate(1);
++            self.elements = Vec::new();
++        }
++    }
++
+     fn force_clear(&mut self) {
+         self.valid.set(false);
+         self.valid = Rc::new(Cell::new(true));
+diff --git a/vendor/gpui/src/gpui.rs b/vendor/gpui/src/gpui.rs
+index e117be3eb..75fac6ac6 100644
+--- a/vendor/gpui/src/gpui.rs
++++ b/vendor/gpui/src/gpui.rs
+@@ -22,6 +22,7 @@ extern crate self as gpui;
+ pub mod colors;
+ pub mod prelude;
+ pub mod profiler;
++pub mod spare;
+ pub mod wakes;
+ 
+ #[macro_use]
+diff --git a/vendor/gpui/src/key_dispatch.rs b/vendor/gpui/src/key_dispatch.rs
+index 6120791e9..06e7fcc88 100644
+--- a/vendor/gpui/src/key_dispatch.rs
++++ b/vendor/gpui/src/key_dispatch.rs
+@@ -150,6 +150,14 @@ impl DispatchTree {
+         }
+     }
+ 
++    pub(crate) fn made_of(&self) -> (Rc<RefCell<Keymap>>, Rc<ActionRegistry>) {
++        (self.keymap.clone(), self.action_registry.clone())
++    }
++
++    pub(crate) fn shrink(&mut self) {
++        self.nodes.shrink_to_fit();
++    }
++
+     pub fn clear(&mut self) {
+         self.node_stack.clear();
+         self.context_stack.clear();
+diff --git a/vendor/gpui/src/scene.rs b/vendor/gpui/src/scene.rs
+index 84f4c8a7e..6a19ab74d 100644
+--- a/vendor/gpui/src/scene.rs
++++ b/vendor/gpui/src/scene.rs
+@@ -69,6 +69,23 @@ pub struct Scene {
+ 
+ #[expect(missing_docs)]
+ impl Scene {
++    pub(crate) fn shrink(&mut self) {
++        self.paint_operations.shrink_to_fit();
++        self.layers.shrink_to_fit();
++        self.paths.shrink_to_fit();
++        self.shadows.shrink_to_fit();
++        self.quads.shrink_to_fit();
++        self.underlines.shrink_to_fit();
++        self.monochrome_sprites.shrink_to_fit();
++        self.subpixel_sprites.shrink_to_fit();
++        self.polychrome_sprites.shrink_to_fit();
++    }
++
++    #[cfg(any(test, feature = "test-support"))]
++    pub(crate) fn room(&self) -> usize {
++        self.paint_operations.capacity() + self.quads.capacity() + self.polychrome_sprites.capacity()
++    }
++
+     pub fn clear(&mut self) {
+         self.paint_operations.clear();
+         self.primitive_bounds.clear();
+diff --git a/vendor/gpui/src/spare.rs b/vendor/gpui/src/spare.rs
+new file mode 100644
+index 000000000..a3d920a97
+--- /dev/null
++++ b/vendor/gpui/src/spare.rs
+@@ -0,0 +1,35 @@
++//! What a big screen left behind, given back once nothing is open. Every list a frame is
++//! built in keeps the size of the biggest frame so far; the next one makes them again as it
++//! goes. Only between draws: what is on the screen now stays as it is.
++use crate::{App, Window, key_dispatch::DispatchTree, taffy::TaffyLayoutEngine, window::Frame};
++
++/// All windows' spare room, and that of the memory elements are built in.
++pub fn let_go(cx: &mut App) {
++    for window in cx.windows() {
++        let _ = window.update(cx, |_, window, _| window.let_go_spare());
++    }
++    if let Ok(mut arena) = cx.element_arena.try_borrow_mut() {
++        arena.trim();
++    }
++    cx.event_arena.trim();
++}
++
++impl Window {
++    fn let_go_spare(&mut self) {
++        // The other frame is empty between draws, but for its room.
++        let (keymap, actions) = self.rendered_frame.dispatch_tree.made_of();
++        self.next_frame = Frame::new(DispatchTree::new(keymap, actions));
++        // Only a cache: the next frame lays everything out once.
++        self.layout_engine = Some(TaffyLayoutEngine::new());
++        self.rendered_frame.scene.shrink();
++        self.rendered_frame.dispatch_tree.shrink();
++        self.rendered_frame.mouse_listeners.shrink_to_fit();
++        self.rendered_frame.hitboxes.shrink_to_fit();
++    }
++
++    /// How much room the lists of both frames have, in things.
++    #[cfg(any(test, feature = "test-support"))]
++    pub fn spare_room(&self) -> usize {
++        self.rendered_frame.scene.room() + self.next_frame.scene.room()
++    }
++}
+diff --git a/vendor/gpui/src/window.rs b/vendor/gpui/src/window.rs
+index 0a3ae4adf..ceee65abc 100644
+--- a/vendor/gpui/src/window.rs
++++ b/vendor/gpui/src/window.rs
+@@ -1546,7 +1546,7 @@ pub struct Window {
+     /// a given rem size.
+     rem_size_override_stack: SmallVec<[Pixels; 8]>,
+     pub(crate) viewport_size: Size<Pixels>,
+-    layout_engine: Option<TaffyLayoutEngine>,
++    pub(crate) layout_engine: Option<TaffyLayoutEngine>,
+     pub(crate) root: Option<AnyView>,
+     pub(crate) element_id_stack: ElementIdStack,
+     pub(crate) text_style_stack: Vec<TextStyleRefinement>,

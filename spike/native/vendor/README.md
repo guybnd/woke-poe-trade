@@ -35,8 +35,9 @@ The fifth is `idle.patch`: the screen refresh thread rests while no window needs
 frame. The published crate asks every window to paint at every refresh of the screen,
 14,400 times a minute at 240 Hz, with nothing to draw. Now a window says that it wants a
 frame, by GPUI's own frame waker, which the Windows side never used, and the thread
-sleeps when none does. How it works, and what the slow look every two seconds is for, is
-written at the top of `gpui_platform_windows/src/rest.rs`; `crates/ui/tests/rest.rs`
+sleeps when none does: with no window on the screen till one is there, and with one that stands
+still it looks after 2, 4, 8, 16 and then every 32 seconds. A lost graphics device is told by Windows
+(`gpui_renderer_d3d11/src/lost.rs`). How it works, and what the look is for, is written at the top of `gpui_platform_windows/src/rest.rs`; `crates/ui/tests/rest.rs`
 proves it. What wants a frame:
 
 - a window that became dirty (`notify`, `refresh`), also from a timer or another thread;
@@ -46,9 +47,10 @@ proves it. What wants a frame:
 - a touchpad's gesture, which is only read while drawing;
 - a window that comes on the screen, and one whose graphics device was lost.
 
+It also gives names to the threads GPUI and Windows' thread pool run its work on.
 `gpui/src/wakes.rs` counts what woke the app (`WOKE_WAKES`, `crates/app/src/wakes.rs`).
 A frame that nobody asked for is found by the slow look and written to the log as a
-fault. Apply it last.
+fault. Apply it after `trim.patch`.
 
 `idle.patch` also holds a fix of the mouse on Windows (`handle_mouse_move_msg`): GPUI takes a
 move to where it last saw the mouse for one that Windows made up, and drops it. The overlay hears
@@ -58,6 +60,11 @@ was lost, and with it the hover. The first move after the mouse was away is hear
 And `with_keys_as_held` (`events.rs`): while a mouse message is handed on from another window, Shift and
 its like are read off the keyboard itself, so nobody has to write the thread's record of the keys.
 
-The sixth is `tooltip-at.patch`: `Window::tooltip_at` says where the tooltip on screen was last
+The sixth is `spare.patch`: `gpui::spare::let_go` gives back the room a big window left in the
+lists a frame is built in, which otherwise keep the size of the biggest frame so far (8 MB
+after the loot filter's window). `give_back` in `crates/app/src/overlay.rs` calls it once nothing
+is open; `crates/ui/tests/spare.rs` proves it. Apply it after `trim.patch` and `idle.patch`.
+
+The seventh is `tooltip-at.patch`: `Window::tooltip_at` says where the tooltip on screen was last
 drawn. A site in a tool's own window is another program's window over ours, and gets a hole there
 (`crates/app/src/overlay/sites.rs`). Apply it after `kept-tooltip.patch`.

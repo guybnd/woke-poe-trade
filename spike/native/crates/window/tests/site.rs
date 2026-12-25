@@ -170,6 +170,25 @@ fn each_window_has_what_lies_over_its_own_page(cx: &mut TestAppContext) {
     assert_eq!((*id, at(place).cuts.len()), (ids[0], 1));
 }
 
+/// The tool's keys go to its page each time that opens, and only those come back.
+#[gpui::test]
+fn the_tools_keys_with_the_keyboard_on_the_page(cx: &mut TestAppContext) {
+    let mut r = start(cx, false, true);
+    let heard = r.follow();
+    let keys = || Ask::Keys(vec!["Alt + W".into()]);
+    r.act(|s, cx| { s.keys(vec!["Alt + W".into()], cx); s.go(WIKI, cx) });
+    r.up.set(true);
+    r.act(|_, cx| cx.notify());
+    let took = r.took();
+    let opened = took.iter().position(|a| matches!(a, Ask::Open(_))).expect("it opens");
+    assert_eq!(took[opened + 1], keys());
+    r.act(|s, cx| s.keys(vec!["Alt + W".into()], cx));
+    assert!(!r.took().contains(&keys()), "the same ones aren't told again");
+    r.hears(Heard::Key("Alt + W".into()));
+    r.hears(Heard::Key("Alt + X".into()));
+    assert_eq!(heard.borrow_mut().split_off(0), [SiteEvent::Key("Alt + W".into())]);
+}
+
 /// Its browser ends, or another takes its place: that is told once for all, whoever still talks.
 #[gpui::test]
 fn all_go_with_their_browser(cx: &mut TestAppContext) {
@@ -195,6 +214,34 @@ fn all_go_with_their_browser(cx: &mut TestAppContext) {
     assert!(r.took().is_empty() && r.act(|s, _| s.failed()));
     r.act(|s, cx| s.go(WIKI, cx));
     assert!(matches!(&r.took()[..], [Ask::Open(u), Ask::Place(Some(_))] if u == WIKI));
+}
+
+/// Opened and closed again and again: a minute later nothing of any of them is left to run.
+#[gpui::test]
+fn a_closed_window_leaves_nothing_running(cx: &mut TestAppContext) { for poe2 in [false, true] { leaves_nothing(cx, poe2) } }
+fn leaves_nothing(cx: &mut TestAppContext, poe2: bool) {
+    let every = Duration::from_millis(1500);
+    let r = start(cx, true, poe2);
+    let all = r.root.read_with(r.cx, |root, _| root.all.clone());
+    let mut gone = vec![];
+    for id in 2..12 {
+        r.cx.update(|w, cx| all.update(cx, |all, cx| all.open(&json!({ "wmId": id, "wmType": KIND, "wmWants": "show" }), None, Duration::ZERO, w, cx)));
+        r.cx.run_until_parked();
+        let (site, tool) = r.made.borrow_mut().take().unwrap();
+        r.cx.update(|_, cx| site.update(cx, |s, cx| { s.go(WIKI, cx); s.read(Some(("count", every)), cx) }));
+        gone.push((site.downgrade(), tool.downgrade()));
+        r.cx.update(|_, cx| all.update(cx, |all, cx| all.shut(id, cx)));
+        r.cx.run_until_parked();
+    }
+    r.cx.executor().advance_clock(Duration::from_secs(61));
+    r.cx.run_until_parked();
+    r.cx.update(|w, _| w.refresh());
+    r.cx.run_until_parked();
+    assert!(gone.iter().all(|(s, t)| s.upgrade().is_none() && t.upgrade().is_none()));
+    r.took();
+    r.cx.executor().advance_clock(every * 3);
+    r.cx.run_until_parked();
+    assert!(r.took().is_empty() && !r.cx.update(|_, cx| site::any_read(cx)));
 }
 
 #[gpui::test]
@@ -232,9 +279,10 @@ fn it_is_read_out_of_sight(cx: &mut TestAppContext) {
 
 // ---- a page that a feature leads ----
 
-struct Nothing;
+#[derive(Default)]
+struct Nothing(std::sync::Mutex<Arc<Value>>);
 impl App for Nothing {
-    fn settings(&self) -> Arc<Value> { Arc::default() }
+    fn settings(&self) -> Arc<Value> { self.0.lock().unwrap().clone() }
     fn change(&self, _: &mut dyn FnMut(&mut Value)) {}
     fn ask(&self, _: Option<Game>, _: &str, _: &Value) -> Asked { Err("made up".into()) }
     fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
@@ -253,6 +301,7 @@ struct Search { wish: Option<Wish>, heard: Vec<String> }
 enum Do { Want(Option<Wish>), Rows(u32, Value), Over(u32) }
 impl Feature for Search {
     const KINDS: &'static [&'static str] = &[KIND];
+    const OWN_COPY: bool = true;
     type State = (Option<Wish>, Vec<String>);
     type Do = Do;
     fn state(&self) -> Self::State { (self.wish.clone(), self.heard.clone()) }
@@ -265,13 +314,13 @@ impl Feature for Search {
 fn it_goes_by_a_feature(cx: &mut TestAppContext) {
     let asked: Wants = Rc::default();
     let to = asked.clone();
-    let all = Features::new(Arc::new(Nothing), Played::new(Game::Poe2, "made up"));
+    let all = Features::new(Arc::new(Nothing::default()), Played::new(Game::Poe2, "made up"));
     let handle = all.add(Search::default);
     all.settings(&|_| true);
     cx.executor().allow_parking();
     cx.update(|cx| {
         site::connect(move |id, ask, _| { to.borrow_mut().push((id, ask)); true }, cx);
-        site::led_by(KIND, &handle, |s| s.0.clone(), |visit, news| Some(match news { News::Read(v) => Do::Rows(visit, v), News::Over => Do::Over(visit) }), cx);
+        site::led_by(&handle, |s| s.0.clone(), |visit, news| Some(match news { News::Read(v) => Do::Rows(visit, v), News::Over => Do::Over(visit) }), cx);
     });
     let every = Duration::from_millis(1500);
     let wish = |visit| Wish { url: "https://www.pathofexile.com/trade2/x/live".into(), visit, reads: Some(("count", every)) };
@@ -292,7 +341,51 @@ fn it_goes_by_a_feature(cx: &mut TestAppContext) {
     assert!(matches!(asked.borrow()[2].1, Ask::Go(_)));
     until("its end", &|cx| { cx.update(|cx| site::heard(id, Heard::Gone, cx)); handle.state().is_some_and(|s| s.1.last().is_some_and(|l| l == "2 over")) });
     handle.act(Do::Want(None));
-    until("no page", &|cx| cx.update(|cx| site::of(KIND, cx).unwrap().read(cx).url().is_empty()));
+    until("no page", &|cx| cx.update(|cx| site::of(&handle, cx).unwrap().read(cx).url().is_empty()));
     assert!(asked.borrow().len() == 4 && asked.borrow()[3].1 == Ask::Shut, "shut once, as it was gone: {:?}", asked.borrow());
+    all.stop(Duration::from_secs(1));
+}
+
+/// Older settings can have a tool twice: each has its page, and hears of that one only.
+#[gpui::test]
+fn a_tool_that_is_there_twice_has_two(cx: &mut TestAppContext) {
+    let asked: Wants = Rc::default();
+    let to = asked.clone();
+    let app = Arc::new(Nothing::default());
+    let all = Features::new(app.clone(), Played::new(Game::Poe2, "made up"));
+    let first = all.add(Search::default);
+    let put = |ids: &[i64]| { *app.0.lock().unwrap() = Arc::new(json!({ "widgets": ids.iter().map(|id| json!({ "wmId": id, "wmType": KIND })).collect::<Vec<_>>() })); all.settings(&|_| true) };
+    put(&[3]);
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        site::connect(move |id, ask, _| { to.borrow_mut().push((id, ask)); true }, cx);
+        site::led_by(&first, |s| s.0.clone(), |visit, news| Some(match news { News::Read(v) => Do::Rows(visit, v), News::Over => Do::Over(visit) }), cx);
+    });
+    let every = Duration::from_millis(1500);
+    let wish = |url: &str| Do::Want(Some(Wish { url: url.into(), visit: 1, reads: Some(("count", every)) }));
+    let mut until = |what: &str, ok: &dyn Fn(&mut TestAppContext) -> bool| {
+        for _ in 0..400 { cx.run_until_parked(); if ok(cx) { return } std::thread::sleep(Duration::from_millis(5)) }
+        panic!("never: {what}")
+    };
+    // It comes later: a backup was put back.
+    put(&[3, 9]);
+    let two = first.of(9);
+    until("both run", &|_| first.state().is_some() && two.state().is_some());
+    first.act(wish("https://a/"));
+    two.act(wish("https://b/"));
+    until("both open", &|_| asked.borrow().iter().filter(|a| matches!(a.1, Ask::Open(_))).count() == 2);
+    let page = |url: &str| asked.borrow().iter().find(|a| a.1 == Ask::Open(url.into())).unwrap().0;
+    let (a, b) = (page("https://a/"), page("https://b/"));
+    assert_ne!(a, b);
+    let shows = |cx: &mut TestAppContext, h: &woke_feature::Handle<Search>| cx.update(|cx| site::of(h, cx).unwrap().read(cx).url().to_string());
+    until("each its own", &|cx| (shows(cx, &first), shows(cx, &two)) == ("https://a/".into(), "https://b/".into()));
+    until("asked", &|cx| { cx.executor().advance_clock(every); asked.borrow().iter().any(|q| q.0 == b && matches!(q.1, Ask::Run { .. })) });
+    let call = asked.borrow().iter().find_map(|q| match &q.1 { Ask::Run { call, .. } if q.0 == b => Some(*call), _ => None }).unwrap();
+    until("its rows", &|cx| { cx.update(|cx| site::heard(b, Heard::Answer(call, Ok(json!(7))), cx)); two.state().is_some_and(|s| s.1 == ["1 7"]) });
+    assert!(first.state().unwrap().1.is_empty(), "nobody else's");
+    // The first is removed: the other is the tool's first now, and its window has that one's page.
+    put(&[9]);
+    until("its own is shut", &|_| asked.borrow().iter().any(|q| q.0 == b && q.1 == Ask::Shut));
+    until("the first's", &|cx| shows(cx, &two) == "https://a/");
     all.stop(Duration::from_secs(1));
 }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Player } from './player.mjs'
 
 const NATIVE = fileURLToPath(new URL('../../', import.meta.url))
 const code = dir => fs.readdirSync(path.join(NATIVE, dir), { recursive: true, withFileTypes: true })
@@ -17,6 +18,25 @@ test("nothing writes the overlay's record of which keys are down", () => {
   assert.ok(files.length > 100, `only ${files.length} files read`)
   const said = files.filter(f => fs.readFileSync(f, 'utf8').split('\n').some(line => /SetKeyboardState\w*\s*\(/.test(line.replace(/\/\/.*/, ''))))
   assert.deepEqual(said.map(f => path.relative(NATIVE, f)), [])
+})
+
+// `p.since` was called in five parts and the player had none: each of them ended there, first seen on Windows.
+test('the player has all that the parts ask of it', () => {
+  const made = new Player({ log: [], over: false, until: () => {} }, 0, '', {})
+  const parts = path.join(NATIVE, 'tools/test/parts'), missing = []
+  // Other things that are called `p` there: a pinned essence, a page of the browser, a request.
+  const others = { 'price-check.mjs': ['query'], 'tool-windows.mjs': ['url'], 'reads.mjs': ['rows', 'total', 'verdict'], 'tab.mjs': ['type'] }
+  let asked = 0
+  for (const file of fs.readdirSync(parts)) {
+    // The comments and the words between plain quotes ask nothing.
+    const text = fs.readFileSync(path.join(parts, file), 'utf8').replace(/^\s*(\/\/|\*|\/\*).*$/gm, '')
+    for (const [, name] of text.matchAll(/(?<![\w.$])(?:p2?|q|player)\.([a-zA-Z_]\w*)/g)) {
+      asked++
+      if (name !== 'mjs' && !(name in made) && !others[file]?.includes(name)) missing.push(`${file}: p.${name}`)
+    }
+  }
+  assert.ok(asked > 1500, `only ${asked} calls read`)
+  assert.deepEqual([...new Set(missing)], [])
 })
 
 // The window's thread keeps its state behind one borrow. Windows calls the mouse hook from within calls of its own
@@ -47,5 +67,17 @@ test("only one thread asks for what waits for the overlay's window", () => {
   const files = [path.join(NATIVE, 'crates/app/src/platform.rs'), ...code('crates/app/src/platform')].filter(f => !f.endsWith('overlay_window.rs'))
   // The catcher's window belongs to the input thread itself.
   const odd = files.flatMap(f => fs.readFileSync(f, 'utf8').split('\n').map(l => l.replace(/\/\/.*/, '')).filter(l => waits.test(l) && !(f.endsWith('catcher.rs') && /hwnd\(window\)|Attributes\(w,/.test(l))))
+  assert.deepEqual(odd, [])
+})
+
+// A panic costs the part it was in. With `unwrap` every later user of the same lock would fall over it too
+// (WOKEPOET-1184): `woke_base::lock(&m)`, or `.anyway()` on what a lock or a wait gives.
+test('no lock stays broken after a panic', () => {
+  const lock = /\.(?:lock|read|write)\(\)\s*\.(?:unwrap|expect)\(|\.lock\(\)\s*\.(?:is_ok_and|ok|map)\(|\bOk\([^)]*\) = [\w.]+\.(?:lock|read|write)\(\)|\.wait(?:_\w+)?\(.*\)\.(?:unwrap|expect)\(/g
+  // `made-up` and `testing.rs` serve tests; `layout.rs` locks a file, not a value.
+  const odd = code('crates').filter(f => /[\\/]src[\\/]/.test(f) && !/[\\/](?:made-up|testing\.rs|layout\.rs)/.test(f)).flatMap(f => {
+    const text = fs.readFileSync(f, 'utf8').split(/^#\[cfg\((?:all\()?test\b.*\]\s*\n(?:.*\n)?(?:pub(?:\([a-z]+\))? )?mod \w+ \{/m)[0].replace(/\/\/.*/g, '')
+    return [...text.matchAll(lock)].map(m => `${path.relative(NATIVE, f)}: ${m[0].slice(0, 80)}`)
+  })
   assert.deepEqual(odd, [])
 })

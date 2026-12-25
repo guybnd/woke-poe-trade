@@ -3,12 +3,14 @@
 pub mod bars;
 pub mod bits;
 pub mod blocks;
+pub mod carved;
 pub mod chart;
 pub mod choose;
 pub mod drag;
 pub mod draw;
 pub mod fit;
 pub mod help;
+pub mod hotkey;
 pub mod in_sight;
 pub mod item;
 pub mod item_text;
@@ -34,6 +36,7 @@ pub mod tick;
 pub mod tiles;
 pub mod zoomable;
 
+pub use carved::{group, slot};
 use gpui::{App, Window};
 use std::rc::Rc;
 

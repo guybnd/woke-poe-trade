@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use woke_base::sync::Anyway;
 
 /// What tooltips are written with; the rest is noise.
 const LETTERS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789%+-.,:'() ";
@@ -65,14 +66,14 @@ impl Ocr {
     /// the next line starts it again.
     pub fn apart(mut self, helper: Helper) -> Ocr { self.helper = Some(helper); self }
     #[doc(hidden)]
-    pub fn process(&self) -> Option<u32> { self.apart.lock().unwrap().as_ref().map(Apart::id) }
+    pub fn process(&self) -> Option<u32> { self.apart.lock().anyway().as_ref().map(Apart::id) }
     /// Breaks the process, for the tests: it must have WOKE_READER_FAULT set.
     #[doc(hidden)]
     pub fn fault(&self, stuck: bool) -> Result<serde_json::Value, String> { self.across(self.helper.as_ref().expect("apart"), |a| a.fault(stuck)) }
     #[doc(hidden)]
     pub fn late(mut self, late: Duration) -> Ocr { self.late = late; self }
     fn across<T>(&self, helper: &Helper, f: impl FnOnce(&mut Apart) -> Result<Result<T, String>, String>) -> Result<T, String> {
-        let mut held = self.apart.lock().unwrap();
+        let mut held = self.apart.lock().anyway();
         let running = match held.take() { Some(a) => a, None => Apart::start(helper, &self.model, self.most, self.late)? };
         // Lost, it's dropped here and not kept.
         f(held.insert(running)).unwrap_or_else(|e| { *held = None; Err(e) })
@@ -81,9 +82,9 @@ impl Ocr {
     pub fn there(&self) -> bool { self.model.is_file() }
 
     fn engine(&self) -> Result<Engine, String> {
-        if let Some(e) = self.free.lock().unwrap().pop() { return Ok(e) }
+        if let Some(e) = self.free.lock().anyway().pop() { return Ok(e) }
         let bytes = {
-            let mut held = self.bytes.lock().unwrap();
+            let mut held = self.bytes.lock().anyway();
             match &*held {
                 Some(b) => b.clone(),
                 None => held.insert(Arc::new(std::fs::read(&self.model).map_err(|e| crate::said(&e, &self.model))?)).clone(),
@@ -99,9 +100,9 @@ impl Ocr {
             let all: Vec<_> = (0..self.workers(self.most)).map(|_| s.spawn(|| self.engine())).collect();
             all.into_iter().map(|t| t.join().unwrap()).collect::<Result<Vec<_>, _>>()
         })?;
-        self.free.lock().unwrap().extend(made);
+        self.free.lock().anyway().extend(made);
         // Each engine has its own copy.
-        *self.bytes.lock().unwrap() = None;
+        *self.bytes.lock().anyway() = None;
         Ok(())
     }
 
@@ -124,7 +125,7 @@ impl Ocr {
             let mut engine = self.engine()?;
             let mut read = vec![];
             while let i = next.fetch_add(1, Ordering::Relaxed) && let Some(l) = lines.get(i) { read.push((i, engine.line(l))) }
-            self.free.lock().unwrap().push(engine);
+            self.free.lock().anyway().push(engine);
             Ok(read)
         };
         let mut all = std::thread::scope(|s| {
@@ -139,11 +140,11 @@ impl Ocr {
 
     /// Frees the engines; the next line loads them again.
     pub fn rest(&self) {
-        *self.apart.lock().unwrap() = None;
-        self.free.lock().unwrap().clear();
-        *self.bytes.lock().unwrap() = None;
+        *self.apart.lock().anyway() = None;
+        self.free.lock().anyway().clear();
+        *self.bytes.lock().anyway() = None;
     }
-    pub fn loaded(&self) -> bool { !self.free.lock().unwrap().is_empty() || self.apart.lock().unwrap().is_some() }
+    pub fn loaded(&self) -> bool { !self.free.lock().anyway().is_empty() || self.apart.lock().anyway().is_some() }
 
     fn workers(&self, lines: usize) -> usize {
         let cores = std::thread::available_parallelism().map_or(2, |n| n.get());

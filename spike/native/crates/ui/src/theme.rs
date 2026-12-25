@@ -106,6 +106,10 @@ pub trait Type: Styled + Sized {
     fn body(self, size: Pixels) -> Self {
         self.font_family(BODY).font_weight(FontWeight::NORMAL).text_size(size)
     }
+    /// Every letter as wide as the next: code, a search as the game takes it.
+    fn mono(self, size: Pixels) -> Self {
+        self.font_family(if cfg!(windows) { "Consolas" } else { "DejaVu Sans Mono" }).font_weight(FontWeight::NORMAL).text_size(size)
+    }
     fn semibold(self) -> Self {
         self.font_weight(FontWeight::SEMIBOLD)
     }

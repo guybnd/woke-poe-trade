@@ -18,7 +18,7 @@ import { defineAsyncComponent, inject, onUnmounted, shallowRef, watch } from 'vu
 import Widget from '@/web/overlay/Widget.vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { Host, MainProcess } from '@/web/background/IPC'
-import { fillDefaults } from '../shared/fill-defaults'
+import { fillDefaults, keepFilled } from '../shared/fill-defaults'
 import { CRAFT_TARGET, initCraftWidget } from './widget'
 import type { CraftWidget } from './widget'
 import { earlyCraft, EARLY_CRAFT_MS, type CraftPress } from './early'
@@ -30,7 +30,7 @@ const props = defineProps<{
 }>()
 
 // A cleared key stays cleared.
-fillDefaults(props.config, initCraftWidget, { nullIsSet: true })
+keepFilled(() => { fillDefaults(props.config, initCraftWidget, { nullIsSet: true }) })
 
 const wm = inject<WidgetManager>('wm')!
 

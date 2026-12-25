@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
+use woke_base::sync::{Anyway, on_panic};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind { Essence, Runeshape }
@@ -92,7 +93,7 @@ impl Scans {
         let all = Mutex::new(All { scans: KINDS.map(one), owner: None, waiting: vec![], area: None, threads: vec![], gone: false });
         let (reader, last) = (ocr.clone(), Arc::<Mutex<Option<Arc<Labels>>>>::default());
         let old = last.clone();
-        Scans(Arc::new(Inner { marks, game, emit, ocr, all, wake: Condvar::new(), last, rest: Later::new(move || { *old.lock().unwrap() = None; reader.rest() }), listening: AtomicBool::new(false), minute }))
+        Scans(Arc::new(Inner { marks, game, emit, ocr, all, wake: Condvar::new(), last, rest: Later::new(move || { *old.lock().anyway() = None; reader.rest() }), listening: AtomicBool::new(false), minute }))
     }
 
     pub fn marks(&self) -> Arc<Marks> { self.0.marks.clone() }
@@ -100,7 +101,7 @@ impl Scans {
     pub fn start(&self, kind: Kind, auto: bool, once: bool) -> Result<Value, String> {
         let me = &self.0;
         me.check()?;
-        let mut all = me.all.lock().unwrap();
+        let mut all = me.all.lock().anyway();
         let s = &mut all.scans[kind as usize];
         // Started to watch from here on, a single look no longer ends at a click or by itself.
         let other = s.running && s.once != once;
@@ -137,31 +138,31 @@ impl Scans {
     pub fn auto_start(&self, kind: Kind) -> Result<Value, String> {
         let told = |s: &One| json!({ "running": s.running, "auto": s.auto });
         {
-            let all = self.0.all.lock().unwrap();
+            let all = self.0.all.lock().anyway();
             let s = &all.scans[kind as usize];
             if s.running || all.owner.is_some_and(|o| o != kind) || !self.0.game.active() { return Ok(told(s)) }
         }
         self.start(kind, true, false)?;
-        Ok(told(&self.0.all.lock().unwrap().scans[kind as usize]))
+        Ok(told(&self.0.all.lock().anyway().scans[kind as usize]))
     }
     /// Town: stops only what `auto_start` began.
     pub fn auto_stop(&self, kind: Kind) -> Value {
-        let mut all = self.0.all.lock().unwrap();
+        let mut all = self.0.all.lock().anyway();
         if all.scans[kind as usize].running && all.scans[kind as usize].auto { self.0.stop(&mut all, kind, None) }
         json!({ "running": all.scans[kind as usize].running })
     }
     pub fn stop(&self, kind: Kind) -> Value {
-        self.0.stop(&mut self.0.all.lock().unwrap(), kind, None);
+        self.0.stop(&mut self.0.all.lock().anyway(), kind, None);
         json!({ "running": false })
     }
     pub fn reread(&self, kind: Kind) -> Value {
-        let mut all = self.0.all.lock().unwrap();
+        let mut all = self.0.all.lock().anyway();
         let s = &mut all.scans[kind as usize];
         (s.read, s.empty_at) = (None, None);
         json!({ "ok": true })
     }
     pub fn status(&self, kind: Kind) -> Value {
-        let all = self.0.all.lock().unwrap();
+        let all = self.0.all.lock().anyway();
         let s = &all.scans[kind as usize];
         json!({ "running": s.running, "paused": s.paused, "auto": s.auto, "once": s.once })
     }
@@ -170,7 +171,7 @@ impl Scans {
     pub fn area(&self, area: &Value) -> Value {
         let n = |k: &str| area[k].as_f64().filter(|n| n.is_finite());
         let set = (|| Some([n("x")?, n("y")?, n("width")?, n("height")?]))().filter(|a| a[2] > 0.02 && a[3] > 0.02);
-        self.0.all.lock().unwrap().area = set;
+        self.0.all.lock().anyway().area = set;
         self.reread(Kind::Runeshape);
         let auto = self.0.game.bounds().map(|b| part(runes::region(b.w, b.h), b.w, b.h));
         json!({ "auto": auto })
@@ -180,7 +181,7 @@ impl Scans {
     pub fn listening(&self) -> bool { self.0.listening.load(Ordering::Relaxed) }
     pub fn input(&self, what: Input) {
         let me = &self.0;
-        let mut all = me.all.lock().unwrap();
+        let mut all = me.all.lock().anyway();
         for kind in KINDS {
             let s = &mut all.scans[kind as usize];
             if !s.running { continue }
@@ -235,14 +236,14 @@ impl Scans {
         }).collect();
         let answer = json!({ "labels": labels });
         let last = Labels { tiles: Tiles::of(&img, &[]), img, places: rest.into_iter().map(|r| r.0).collect(), answer: answer.clone() };
-        *self.0.last.lock().unwrap() = Some(Arc::new(last));
+        *self.0.last.lock().anyway() = Some(Arc::new(last));
         Ok(answer)
     }
     fn under_marks(&self) -> Option<Under> {
         let b = self.0.game.bounds()?;
         let mut marks = self.0.marks.places();
         if marks.is_empty() { return None }
-        let last = self.0.last.lock().unwrap().clone()?;
+        let last = self.0.last.lock().anyway().clone()?;
         let mut img = self.0.game.shot(Rect { x: 0, y: 0, ..b }).ok()?;
         // One that came during the grab.
         marks.extend(self.0.marks.places());
@@ -301,7 +302,7 @@ impl Scans {
     }
     /// The reader's memory goes back once nothing was read for a while.
     fn done(&self) {
-        let all = self.0.all.lock().unwrap();
+        let all = self.0.all.lock().anyway();
         if all.scans.iter().any(|s| s.running) { return }
         self.0.game.rest();
         self.0.rest.after(self.0.kept())
@@ -310,7 +311,7 @@ impl Scans {
 impl Drop for Scans {
     fn drop(&mut self) {
         let threads = {
-            let mut all = self.0.all.lock().unwrap();
+            let mut all = self.0.all.lock().anyway();
             all.gone = true;
             std::mem::take(&mut all.threads)
         };
@@ -394,7 +395,12 @@ impl Inner {
 
     /// A scan's thread, from its start to its stop.
     fn watch(&self, kind: Kind, run: u64) {
-        let mut all = self.all.lock().unwrap();
+        // Or its key would find it still running, with nobody reading.
+        let _ended = on_panic(|| {
+            let mut all = self.all.lock().anyway();
+            if all.scans[kind as usize].run == run { self.stop(&mut all, kind, None) }
+        });
+        let mut all = self.all.lock().anyway();
         let mut warm = false;
         loop {
             let gone = all.gone;
@@ -403,8 +409,8 @@ impl Inner {
             let now = Instant::now();
             if s.ends.is_some_and(|e| e <= now) { self.stop(&mut all, kind, None); return }
             let left = s.ends.map(|e| e - now);
-            if s.paused { all = match left { Some(l) => self.wake.wait_timeout(all, l).unwrap().0, None => self.wake.wait(all).unwrap() }; continue }
-            if now < s.due { let wait = (s.due - now).min(left.unwrap_or(Duration::MAX)); all = self.wake.wait_timeout(all, wait).unwrap().0; continue }
+            if s.paused { all = match left { Some(l) => self.wake.wait_timeout(all, l).anyway().0, None => self.wake.wait(all).anyway() }; continue }
+            if now < s.due { let wait = (s.due - now).min(left.unwrap_or(Duration::MAX)); all = self.wake.wait_timeout(all, wait).anyway().0; continue }
             s.in_frame = true;
             all = self.frame(all, kind, run);
             let s = &mut all.scans[kind as usize];
@@ -416,7 +422,7 @@ impl Inner {
                 warm = true;
                 drop(all);
                 if !self.ocr.loaded() { let _ = self.ocr.warm(); }
-                all = self.all.lock().unwrap();
+                all = self.all.lock().anyway();
             }
         }
     }
@@ -490,7 +496,7 @@ impl Inner {
             (found, picture.filter(|_| !marked))
         });
 
-        let mut all = self.all.lock().unwrap();
+        let mut all = self.all.lock().anyway();
         let gone = all.gone;
         let s = &mut all.scans[kind as usize];
         // Stopped, paused or put away meanwhile: too late.

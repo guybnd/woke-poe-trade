@@ -136,12 +136,22 @@ pub enum Said {
     /// A card's button needs the whole overlay.
     OpenOverlay,
     /// `seen`: the last of the app's settings that it had by then, by number (`tell::changed_after`); 0 for none.
-    Save { value: Value, text: String, temporary: bool, quiet: bool, seen: u32 },
+    /// `had`: the settings that it was made from, of a page that has no such numbers (a browser tab).
+    /// `from`: the same as that page held them before anyone changed something, if that's not the same text.
+    Save { value: Value, text: String, temporary: bool, quiet: bool, seen: u32, had: Option<Value>, from: Option<Value> },
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
     Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
-    /// For the log: a tool's window has something to read in it, or still nothing after a while.
-    Filled { kind: String, empty: bool, took: String },
+    /// For the log: a tool's window has something in it.
+    Filled { kind: String, took: String },
+    /// It still has nothing after a while. `why`: what the page knows of it. `after`: the steps that didn't help.
+    Empty { kind: String, took: String, why: String, after: String },
+    /// This step filled it.
+    Helped { kind: String, step: String },
+    /// The page draws no frames, or thinks it's hidden, with a tool open: the browser window is to be shown again.
+    ShowAgain { kind: String },
+    /// Nothing the page can do fills it. `holds`: as of `Fresh`.
+    Stuck { kind: String, holds: Option<String> },
     /// The page opened a tool: by a key or an item it was handed, a link, a scan.
     /// Said at once, also by a hidden page; its settings follow.
     Opened { id: i64, kind: String },
@@ -151,8 +161,10 @@ pub enum Said {
     PickedFile,
     /// A window the app draws itself, asked for on the page.
     OpenNative { kind: String, id: Option<i64> },
+    /// The page of an item on another site, in Item info's window, which is the app's. `right`: the mouse was on that half.
+    Lookup { site: String, item: Value, right: Option<bool> },
     /// What's new's Show me on such a window: the tab and the spot to show, if the line has them.
-    ShowMe { kind: String, id: Option<i64>, tab: String, spot: String },
+    ShowMe { kind: String, id: Option<i64>, tab: String, spot: String, /** One of the things saved in it, picked in Ctrl + Space. */ saved: Option<String> },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
     FilterKey(String),
     /// Ctrl+Space's row for a hotkey of a tool that is all the app's, by the key's own name.
@@ -327,7 +339,7 @@ impl Pages {
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
             "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(whole).filter(|w| settings_shaped(&w.0)) {
-                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true, seen: p["seen"].as_u64().unwrap_or(0) as u32 },
+                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true, seen: p["seen"].as_u64().unwrap_or(0) as u32, had: settings_in(&p["had"]), from: settings_in(&p["from"]) },
                 None => Said::Nothing,
             },
             "CLIENT->MAIN::user-action" => {
@@ -365,19 +377,23 @@ impl Pages {
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
-        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), id: v["id"].as_i64(), tab: v["tab"].as_str().unwrap_or("").into(), spot: v["spot"].as_str().unwrap_or("").into() } }
+        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), id: v["id"].as_i64(), tab: v["tab"].as_str().unwrap_or("").into(), spot: v["spot"].as_str().unwrap_or("").into(), saved: v["saved"].as_str().map(Into::into) } }
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
         if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
+        if let Some(site) = v["lookup"].as_str() { return Said::Lookup { site: site.into(), item: v["item"].clone(), right: v["right"].as_bool() } }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64() } }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
             return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true, listing: p["listing"].as_str().map(Into::into) };
         }
         let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
-        for (name, empty) in [("came", false), ("empty", true)] {
-            if let Some(kind) = v[name].as_str() { return Said::Filled { kind: kind.into(), empty, took: v["took"].as_str().unwrap_or("").into() } }
-        }
+        let text = |name: &str| v[name].as_str().unwrap_or("").to_string();
+        if let Some(kind) = v["came"].as_str() { return Said::Filled { kind: kind.into(), took: text("took") } }
+        if let Some(kind) = v["empty"].as_str() { return Said::Empty { kind: kind.into(), took: text("took"), why: text("why"), after: text("after") } }
+        if let Some(kind) = v["helped"].as_str() { return Said::Helped { kind: kind.into(), step: text("step") } }
+        if let Some(kind) = v["showAgain"].as_str() { return Said::ShowAgain { kind: kind.into() } }
+        if let Some(kind) = v["stuck"].as_str() { return Said::Stuck { kind: kind.into(), holds: v["holds"].as_str().map(Into::into) } }
         if v.get("shown").is_none() { return Said::Nothing }
         Said::Showing {
             kinds: list(&v["shown"]).iter().filter_map(|k| k.as_str().map(Into::into)).collect(),
@@ -407,7 +423,7 @@ impl Pages {
             };
             (this.say)(words);
         });
-        let Some(lane) = lane else { std::thread::spawn(job); return };
+        let Some(lane) = lane else { woke_base::spawn("page call", job); return };
         let mut lanes = self.lanes.lock().unwrap_or_else(|e| e.into_inner());
         let to = lanes.entry(lane).or_insert_with(|| {
             let (to, jobs) = channel::<Job>();
@@ -566,6 +582,7 @@ pub mod tell {
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 
+fn settings_in(text: &Value) -> Option<Value> { text.as_str().and_then(whole).map(|w| w.0).filter(settings_shaped) }
 /// The app writes into these, which only an object takes.
 fn settings_shaped(v: &Value) -> bool { v.is_object() && v.get("woke").is_none_or(|w| w.is_object() || w.is_null()) }
 
@@ -647,6 +664,22 @@ mod tests {
         for poe2 in [false, true] { assert_eq!(gets(&page(poe2)), words) }
     }
     #[test]
+    fn a_window_that_stays_empty_is_told_with_its_cause() {
+        let k = || "woke-map-mods".to_string();
+        let kept = std::env::temp_dir().join("woke-pages-empty");
+        let page = Pages::new(Options {
+            page: kept.clone(), kept: kept.clone(), poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Heard::new(),
+        }, Arc::new(|_| ()));
+        let said = |v: Value| page.hear(&format!("!{v}"));
+        assert_eq!(said(json!({ "came": k(), "took": "t" })), Said::Filled { kind: k(), took: "t".into() });
+        assert_eq!(said(json!({ "empty": k(), "took": "t", "why": "no frames" })), Said::Empty { kind: k(), took: "t".into(), why: "no frames".into(), after: String::new() });
+        assert_eq!(said(json!({ "helped": k(), "step": "s" })), Said::Helped { kind: k(), step: "s".into() });
+        assert_eq!(said(json!({ "showAgain": k() })), Said::ShowAgain { kind: k() });
+        assert_eq!(said(json!({ "stuck": k(), "holds": null })), Said::Stuck { kind: k(), holds: None });
+        assert_eq!(said(json!({ "stuck": k(), "holds": "a site" })), Said::Stuck { kind: k(), holds: Some("a site".into()) });
+    }
+    #[test]
     fn files_stay_in_their_folder() {
         let at = |p: &str| under(Path::new("C:/page"), p);
         assert_eq!(at("/images/a%20b.png"), Some(PathBuf::from("C:/page").join("images").join("a b.png")));
@@ -689,6 +722,8 @@ mod tests {
         let Said::Save { value, text, .. } = pages.hear(r#"{"name":"CLIENT->MAIN::save-config","payload":{"contents":"{\"a\":\"b\\ud83d\"}"}}"#) else { panic!("not saved") };
         let seen = |more: &str| match pages.hear(&format!(r#"{{"name":"CLIENT->MAIN::save-config","payload":{{"contents":"{{}}"{more}}}}}"#)) { Said::Save { seen, .. } => seen, _ => panic!("not saved") };
         assert_eq!((seen(""), seen(r#","quiet":true,"seen":3"#)), (0, 3));
+        let had = |more: &str| match pages.hear(&format!(r#"{{"name":"CLIENT->MAIN::save-config","payload":{{"contents":"{{}}"{more}}}}}"#)) { Said::Save { had, .. } => had, _ => panic!("not saved") };
+        assert_eq!([had(""), had(r#","had":null"#), had(r#","had":"[]""#), had(r#","had":"{\"a\":1}""#)], [None, None, None, Some(json!({ "a": 1 }))]);
         assert_eq!((value, text.as_str()), (json!({ "a": "b\u{fffd}" }), r#"{"a":"b\ufffd"}"#));
     }
     /// A page's words, whatever they are: nothing done, and nothing breaks.

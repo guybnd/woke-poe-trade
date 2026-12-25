@@ -40,6 +40,10 @@ pub trait Feature: Sized + Send + 'static {
     type State: Send + Sync + 'static;
     /// It only listens beside another of the same tools, and never gets their hotkeys.
     const ONLY_LISTENS: bool = false;
+    /// What it shows is kept in its tool's entry in the settings (a list, a watchlist). A player who has
+    /// the tool twice from before then gets one of these for each: `cx.tool` is its own entry, and a
+    /// window's is `handle.of(at.id)`. Not for one that writes files or counts what happens in the game.
+    const OWN_COPY: bool = false;
     /// What its window, card or menu can ask for.
     type Do: Send + 'static;
 
@@ -75,8 +79,10 @@ pub trait Feature: Sized + Send + 'static {
 
 /// What `told` can bring. The same names as today's page hears them by.
 pub mod topics {
-    /// An item was copied in the game: `{ "text", "position": { "x", "y" } }`, where the mouse was, in
-    /// real pixels from the corner of the game's window.
+    /// An item was copied in the game: `{ "target", "text", "position": { "x", "y" }, "screen": { "w", "h" } }`.
+    /// `target`: what its key is for ("price-check", "woke-map-mods", "woke-craft-item"); the Craft button of a price
+    /// check says it too. `position`: where the mouse was, in real pixels from the corner of the game's window,
+    /// `screen` its size.
     pub const ITEM: &str = "item-copied";
     /// How the last read of your character went. Whatever else the stash and
     /// sales readers tell comes as well, by their names (background/src/site).

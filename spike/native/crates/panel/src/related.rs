@@ -1,5 +1,6 @@
 //! What stands beside the price check window and the instant card: the item's
 //! family, recipes, drops and kinds, and under them a beast's Blood Altar.
+use woke_base::lock;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
@@ -98,9 +99,9 @@ impl Folds {
         let kept = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         Folds { file, kept: Mutex::new(kept) }
     }
-    fn get(&self, key: &str) -> Option<bool> { self.kept.lock().ok()?.get(key).copied() }
+    fn get(&self, key: &str) -> Option<bool> { lock(&self.kept).get(key).copied() }
     fn set(&self, key: &str, open: bool) {
-        let Ok(mut kept) = self.kept.lock() else { return };
+        let mut kept = lock(&self.kept);
         kept.insert(key.into(), open);
         let _ = serde_json::to_vec(&*kept).map(|b| woke_base::file::cache(&self.file, &b));
     }

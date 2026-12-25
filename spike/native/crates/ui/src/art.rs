@@ -5,6 +5,7 @@ use image::Frame;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
+use woke_base::sync::Anyway;
 
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 static LOADED: LazyLock<Mutex<HashMap<String, Option<Arc<RenderImage>>>>> = LazyLock::new(Default::default);
@@ -15,11 +16,11 @@ pub fn set_root(dir: PathBuf) {
 
 /// Decodes on first use and keeps it; `None` for a missing or broken file.
 pub fn image(path: &str) -> Option<Arc<RenderImage>> {
-    if let Some(known) = LOADED.lock().unwrap().get(path) {
+    if let Some(known) = LOADED.lock().anyway().get(path) {
         return known.clone();
     }
     let loaded = ROOT.get().and_then(|r| std::fs::read(r.join("images").join(path)).ok()).and_then(|b| decode(&b));
-    LOADED.lock().unwrap().insert(path.into(), loaded.clone());
+    LOADED.lock().anyway().insert(path.into(), loaded.clone());
     loaded
 }
 
@@ -51,7 +52,7 @@ impl gpui::Asset for Web {
     fn load(url: SharedString, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         async move {
             let made = decode(&FETCH.get()?(&url)?)?;
-            HAD.lock().unwrap().push((url, Arc::downgrade(&made)));
+            HAD.lock().anyway().push((url, Arc::downgrade(&made)));
             Some(made)
         }
     }
@@ -60,7 +61,7 @@ impl gpui::Asset for Web {
 static HAD: Mutex<Vec<(SharedString, Weak<RenderImage>)>> = Mutex::new(vec![]);
 /// Nothing is open: item pictures go. One that is drawn again is read again, from the disk's cache.
 pub fn let_go(cx: &mut App) {
-    let had = std::mem::take(&mut *HAD.lock().unwrap());
+    let had = std::mem::take(&mut *HAD.lock().anyway());
     for (url, picture) in had {
         let picture = picture.upgrade();
         cx.remove_asset::<Web>(&url);

@@ -13,6 +13,7 @@ use woke_settings::dock::{BELOW_BUFFS, Edge, Entry, Gone, SIZES, State, Tab, dro
 use woke_settings::Settings;
 use woke_net::prices::{book::PriceBook, search::{Group, Names}, units::{PriceUnit, Rates, group_amount}};
 use woke_ui::art::{self, Set};
+use woke_ui::parts::carved::{self, SLOT_LINE};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::places::Placed as _;
 use woke_ui::theme::*;
@@ -27,7 +28,6 @@ pub mod play;
 
 const PANEL: Rgba = ca(0x0a0806, 0.96);
 const PANEL_3: Rgba = c(0x29241d);
-const SLOT_LINE: Rgba = ca(0xa8884f, 0.6);
 const DRAG_FROM: f32 = 5.;
 /// Its icon opens the search that replaced it.
 const OLD_SEARCH: &str = "item-search";
@@ -469,14 +469,7 @@ impl Dock {
 
     /// The game's own bag slot, smoked; copper light in one that's open.
     fn slot(&self, id: impl Into<ElementId>, lit: bool, z: f32) -> Stateful<Div> {
-        let set = self.set();
-        let ring = |line: Rgba| vec![shadow(0., 0., 0., 1., ca(0, 0.7), false), shadow(0., 0., 0., 1., line, true)];
-        let mut edge = ring(if lit { c(0xa8834c) } else { SLOT_LINE });
-        if lit { edge.push(shadow(0., 0., 12. * z, 0., ca(0xd6a050, 0.45), true)) }
-        div().placed(id).relative().flex_none().size(px(34. * z)).flex().items_center().justify_center().cursor_pointer()
-            .bg(ca(0x18110a, 0.45)).shadow(edge).text_color(if lit { c(0xfff3d6) } else { c(0xa38d6d) }).hover(|s| s.text_color(c(0xe7d3a8)))
-            .child(div().absolute().inset_0().opacity(if lit { 0.75 } else { 0.5 }).child(
-                canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("slot") { art::whole(w, &img, b) }).size_full()))
+        carved::slot(px(34. * z), lit, self.set()).placed(id).cursor_pointer().hover(|s| s.text_color(c(0xe7d3a8)))
     }
     fn named(&self, d: Stateful<Div>, name: impl Into<SharedString>, open: bool, keys: Option<String>, cx: &mut Context<Self>) -> Stateful<Div> {
         let (name, place) = (name.into(), Rc::new(Cell::new(Bounds::default())));

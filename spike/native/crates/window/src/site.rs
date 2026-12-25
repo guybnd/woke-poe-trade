@@ -22,7 +22,7 @@ use woke_ui::widgets::button;
 /// Passes a site's wish to the browser. False: there is none yet.
 type Tell = Rc<dyn Fn(u64, Ask, &mut App) -> bool>;
 #[derive(Default)]
-struct Hub { tell: Option<Tell>, count: u64, calls: u64, all: BTreeMap<u64, (&'static str, WeakEntity<Site>)>, /** Those that are read. */ read: BTreeSet<u64>, led: HashMap<&'static str, (Entity<Site>, Subscription)> }
+struct Hub { tell: Option<Tell>, count: u64, calls: u64, all: BTreeMap<u64, (&'static str, WeakEntity<Site>)>, /** Those that are read. */ read: BTreeSet<u64>, /** By its tool, and the number of one that is there twice. */ led: HashMap<(&'static str, Option<i64>), (Entity<Site>, Subscription)> }
 impl Global for Hub {}
 
 /// A pane as it was drawn, on the screen.
@@ -53,6 +53,8 @@ pub enum SiteEvent {
     Over,
     /// The player clicked in it, or typed there.
     Used,
+    /// One of `Site::keys` was pressed in it.
+    Key(SharedString),
 }
 
 struct Reads { code: SharedString, every: Duration, /** Asked, and not answered so many turns since. */ call: Option<(u64, u8)>, _clock: Task<()> }
@@ -71,6 +73,7 @@ pub struct Site {
     placed: Option<Placed>,
     calls: HashMap<u64, oneshot::Sender<Result<Value, String>>>,
     reads: Option<Reads>,
+    keys: Vec<String>,
 }
 impl EventEmitter<SiteEvent> for Site {}
 
@@ -82,7 +85,7 @@ impl Site {
         let id = OURS + hub.count;
         let it = cx.new(|cx| {
             cx.on_release(|s: &mut Site, cx| { let hub = cx.default_global::<Hub>(); hub.all.remove(&s.id); hub.read.remove(&s.id); s.ask(Ask::Shut, cx); }).detach();
-            Site { id, asked: String::new(), at: String::new(), title: SharedString::default(), loads: false, failed: false, back: false, forward: false, there: false, placed: None, calls: HashMap::new(), reads: None }
+            Site { id, asked: String::new(), at: String::new(), title: SharedString::default(), loads: false, failed: false, back: false, forward: false, there: false, placed: None, calls: HashMap::new(), reads: None, keys: vec![] }
         });
         cx.default_global::<Hub>().all.insert(id, (kind, it.downgrade()));
         it
@@ -102,6 +105,12 @@ impl Site {
         (self.at, self.title, self.failed) = (String::new(), SharedString::default(), false);
         if self.there { self.loads = self.ask(Ask::Go(self.asked.clone()), cx) } else if self.reads.is_some() { self.open(cx); }
         cx.notify();
+    }
+    /// Keys that are the tool's also with the keyboard on the page: `SiteEvent::Key`. Escape and the overlay's own are the app's by themselves.
+    pub fn keys(&mut self, keys: Vec<String>, cx: &mut App) {
+        if self.keys == keys { return }
+        self.keys = keys;
+        self.ask(Ask::Keys(self.keys.clone()), cx);
     }
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         self.failed = false;
@@ -165,6 +174,7 @@ impl Site {
             let to = if !self.at.is_empty() && host(&self.at) == host(&self.asked) { self.at.clone() } else { self.asked.clone() };
             self.there = self.ask(Ask::Open(to), cx);
             self.loads = self.there;
+            if !self.keys.is_empty() { self.ask(Ask::Keys(self.keys.clone()), cx); }
             if self.there { cx.notify() }
         }
         self.there
@@ -209,7 +219,7 @@ impl Site {
                 self.went(cx)
             }
             Heard::Held(on) => { if on { cx.emit(SiteEvent::Used) } return }
-            Heard::Key(_) => return,
+            Heard::Key(key) => { if self.keys.contains(&key) { cx.emit(SiteEvent::Key(key.into())) } return }
         }
         cx.notify();
     }
@@ -268,8 +278,10 @@ pub enum News { Read(Value), Over }
 
 /// A page that goes by its feature's state, with its window open or not: a live search is
 /// read while you play. One line in `sites` of crates/app/src/features.rs; the window draws
-/// `of(kind)`. `wish`: none is no page.
-pub fn led_by<F: Feature>(kind: &'static str, handle: &Handle<F>, wish: fn(&F::State) -> Option<Wish>, tell: fn(u32, News) -> Option<F::Do>, cx: &mut App) {
+/// `of(&handle)`. `wish`: none is no page. A tool that is there twice (`OWN_COPY`) has a page each.
+pub fn led_by<F: Feature>(handle: &Handle<F>, wish: fn(&F::State) -> Option<Wish>, tell: fn(u32, News) -> Option<F::Do>, cx: &mut App) { lead(None, handle, wish, tell, cx) }
+fn lead<F: Feature>(id: Option<i64>, handle: &Handle<F>, wish: fn(&F::State) -> Option<Wish>, tell: fn(u32, News) -> Option<F::Do>, cx: &mut App) {
+    let kind = F::KINDS[0];
     let site = Site::new(kind, cx);
     let had: Rc<RefCell<Option<Wish>>> = Rc::default();
     let (visit, to) = (had.clone(), handle.clone());
@@ -278,11 +290,16 @@ pub fn led_by<F: Feature>(kind: &'static str, handle: &Handle<F>, wish: fn(&F::S
         if let Some(what) = visit.borrow().as_ref().and_then(|w| tell(w.visit, news)) { to.act(what) }
     });
     let (mut rings, handle, it) = (handle.watch(), handle.clone(), site.downgrade());
-    cx.default_global::<Hub>().led.insert(kind, (site, heard));
+    cx.default_global::<Hub>().led.insert((kind, id), (site, heard));
     cx.spawn(async move |cx| {
         use futures::StreamExt;
         loop {
-            let now = handle.state().and_then(|s| wish(&s));
+            if id.is_none() {
+                let new: Vec<_> = handle.others().into_iter().filter(|(n, _)| cx.update(|cx| !cx.default_global::<Hub>().led.contains_key(&(kind, Some(*n))))).collect();
+                for (n, h) in new { cx.update(|cx| lead(Some(n), &h, wish, tell, cx)) }
+            }
+            // One that the first speaks for has none: its window shows the first's.
+            let now = (id == handle.apart()).then(|| handle.state()).flatten().and_then(|s| wish(&s));
             let was = had.replace(now.clone());
             if was != now {
                 let done = it.update(cx, |s, cx| match now {
@@ -303,7 +320,7 @@ pub fn led_by<F: Feature>(kind: &'static str, handle: &Handle<F>, wish: fn(&F::S
     }).detach();
 }
 /// The page of `led_by`, for the window's `pane` and `bar`.
-pub fn of(kind: &str, cx: &App) -> Option<Entity<Site>> { cx.try_global::<Hub>()?.led.get(kind).map(|l| l.0.clone()) }
+pub fn of<F: Feature>(handle: &Handle<F>, cx: &App) -> Option<Entity<Site>> { cx.try_global::<Hub>()?.led.get(&(F::KINDS[0], handle.apart())).map(|l| l.0.clone()) }
 
 // ---- for the app ----
 

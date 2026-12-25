@@ -9,8 +9,10 @@ use crate::sales::Sold;
 use crate::saved::rows;
 use crate::spend::Gain;
 use crate::totals::{Range, Session, csv_rows};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
+use std::time::Duration;
 use woke_feature::{Cx, Lane};
 use woke_net::prices::units::Rates;
 use woke_play::areas::Rules;
@@ -61,10 +63,16 @@ impl Default for Shown {
     }
 }
 #[derive(Default)]
-pub(crate) struct Desk { pub shown: Shown, /** The map's instance whose mods are wanted. */ of: Option<String>, waystones: Option<Arc<WaystoneMods>>, /** Changes to old sessions that couldn't be saved, for Try again. */ unsaved: Vec<(&'static str, Value)> }
+pub(crate) struct Desk { pub shown: Shown, /** The map's instance whose mods are wanted. */ of: Option<String>, waystones: Option<Arc<WaystoneMods>>, /** Changes to old sessions that aren't in their files yet: on their way, or failed and waiting for Try again. */ unsaved: Vec<(&'static str, Value)>, /** Sales are read now; asked for again meanwhile; and a wait before the next look goes on. */ selling: bool, sold_again: bool, sold_waits: bool, sold_wait: Duration }
+
+/// The first wait before sales that couldn't be read are looked for again, and the longest.
+const SOLD_WAIT: Duration = Duration::from_secs(3);
+const SOLD_WAIT_MOST: Duration = Duration::from_secs(120);
 
 /// What is done to one of Farming's old sessions.
 pub type Change = Box<dyn FnOnce(&mut Session) + Send>;
+/// Of the session a change is to.
+fn id_of(args: &Value) -> Option<&str> { args["id"].as_str().or(args["session"]["id"].as_str()) }
 fn word(v: &Value) -> Option<String> { v.as_str().filter(|t| !t.is_empty()).map(Into::into) }
 
 impl Sessions {
@@ -118,10 +126,15 @@ impl Sessions {
             match said {
                 Ok(t) => {
                     let mut all: Vec<Session> = rows(serde_json::from_str(&t).unwrap_or_default());
+                    // The files may be from before a change made meanwhile.
+                    for (_, a) in &me.desk.unsaved {
+                        all.retain(|s| Some(&*s.id) != id_of(a));
+                        all.extend(Session::deserialize(&a["session"]).ok());
+                    }
                     all.sort_by_key(|s| std::cmp::Reverse(s.ended_at));
                     s.farmed = Arc::new(all.iter().map(|s| (s.started_at, s.totals().profit)).collect());
                     s.farming = s.open.then(|| Arc::new(all));
-                    s.farming_error = String::new();
+                    if me.desk.unsaved.is_empty() { s.farming_error = String::new() }
                 }
                 Err(e) => s.farming_error = e,
             }
@@ -141,18 +154,36 @@ impl Sessions {
     }
     pub(crate) fn read_sold(&mut self, cx: &mut Cx<Self>) {
         if !cx.played().poe2() || cx.played().league.is_empty() { return }
-        let (here, out, league, book) = (Self::when_here(cx), self.out.clone(), cx.played().league.to_string(), cx.prices().clone());
-        cx.later(Lane::Files, move || out.sold(&league, &book), move |got, me, cx| {
-            if !here(cx) { return }
-            // None: they couldn't be read now, and those there stay.
-            if let Some(got) = got { me.desk.shown.sold = Some(Arc::new(got)) }
+        // One at a time, so an older answer never comes after a newer one.
+        if self.desk.selling { self.desk.sold_again = true; return }
+        (self.desk.selling, self.desk.sold_again) = (true, false);
+        let (here, out, league, book, ask) = (Self::when_here(cx), self.out.clone(), cx.played().league.to_string(), cx.prices().clone(), cx.asker(Game::Poe2));
+        // Aside: it can wait for a read of the site that goes on, and saves don't wait for that.
+        cx.later(Lane::Aside, move || std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| out.sold(&league, &book, &ask))).ok().flatten(), move |got, me, cx| {
+            me.desk.selling = false;
+            let again = std::mem::take(&mut me.desk.sold_again);
+            if !here(cx) { return me.read_sold(cx) }
+            me.desk.sold_wait = if got.is_some() { Duration::ZERO } else { (me.desk.sold_wait * 2).clamp(SOLD_WAIT, SOLD_WAIT_MOST) };
+            match got {
+                Some(got) => me.desk.shown.sold = Some(Arc::new(got)),
+                // They couldn't be read now: those there stay, and it looks again by itself.
+                None if !again && !me.desk.sold_waits => {
+                    me.desk.sold_waits = true;
+                    let wait = me.desk.sold_wait;
+                    cx.later(Lane::Aside, move || std::thread::sleep(wait), |_, me, cx| { me.desk.sold_waits = false; me.read_sold(cx) });
+                }
+                None => {}
+            }
             me.desk.shown.sold.get_or_insert_default();
+            if again { me.read_sold(cx) }
             cx.changed();
         });
     }
     /// A file changed, by whoever wrote it.
     pub(crate) fn wrote(&mut self, collection: &str, key: &str, cx: &mut Cx<Self>) {
         if collection == gains_of(self.poe2) && key.strip_suffix("-gains") == Some(&*cx.played().league) { self.read_gains(cx) }
+        // A sale was left out in Net worth, or put back.
+        if collection == "net-worth-poe2" && key.strip_prefix("line-out:") == Some(&*cx.played().league) { self.read_sold(cx) }
     }
 
     // ---- Farming's old sessions ----
@@ -184,9 +215,17 @@ impl Sessions {
         cx.changed();
         let here = Self::when_here(cx);
         // A later one of the same session has all of an earlier one.
-        let id = |a: &Value| a["id"].as_str().or(a["session"]["id"].as_str()).map(String::from);
-        self.desk.unsaved.retain(|(_, a)| id(a) != id(&args));
-        cx.ask_later(Lane::Files, op, args.clone(), move |said, me, cx| if let Err(e) = said && here(cx) { me.desk.unsaved.push((op, args)); me.desk.shown.farming_error = e; cx.changed() });
+        self.desk.unsaved.retain(|(_, a)| id_of(a) != id_of(&args));
+        self.desk.unsaved.push((op, args.clone()));
+        cx.ask_later(Lane::Files, op, args.clone(), move |said, me, cx| {
+            if !here(cx) { return }
+            let left = me.desk.unsaved.len();
+            match said {
+                Ok(_) => { me.desk.unsaved.retain(|(_, a)| *a != args); if left > 0 && me.desk.unsaved.is_empty() { me.desk.shown.farming_error = String::new() } }
+                Err(e) => if me.desk.unsaved.iter().any(|(_, a)| *a == args) { me.desk.shown.farming_error = e },
+            }
+            cx.changed();
+        });
     }
     pub(crate) fn farming_again(&mut self, cx: &mut Cx<Self>) {
         self.desk.shown.farming_error = String::new();
