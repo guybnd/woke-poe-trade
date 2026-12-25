@@ -2,7 +2,7 @@
 //!
 //! `draw_cursors` says how one is drawn; a kind it doesn't draw, and one that Windows won't make,
 //! is Windows' own. A cursor made stays for as long as the app runs: Windows may still show one
-//! that nothing here holds any more, and there are only as many as kinds and scales.
+//! that nothing here holds any more, and there are only as many as kinds, pictures and scales.
 use std::{collections::HashMap, sync::OnceLock};
 
 use gpui_util::ResultExt;
@@ -28,12 +28,15 @@ pub struct CursorPicture {
 /// Draws a cursor at a display scale (1.5 = 150 %).
 pub type DrawCursor = fn(CursorStyle, f32) -> Option<CursorPicture>;
 
-static DRAW: OnceLock<DrawCursor> = OnceLock::new();
-static MADE: Mutex<Option<HashMap<(CursorStyle, u32), Option<SafeCursor>>>> = Mutex::new(None);
+/// Which of its pictures a kind shows now: one is made for each. 0 for a kind with only one.
+pub type WhichCursor = fn(CursorStyle) -> u32;
+
+static DRAW: OnceLock<(DrawCursor, WhichCursor)> = OnceLock::new();
+static MADE: Mutex<Option<HashMap<(CursorStyle, u32, u32), Option<SafeCursor>>>> = Mutex::new(None);
 
 /// How the app's cursors are drawn. Said once, before the first window.
-pub fn draw_cursors(draw: DrawCursor) {
-    let _ = DRAW.set(draw);
+pub fn draw_cursors(draw: DrawCursor, which: WhichCursor) {
+    let _ = DRAW.set((draw, which));
 }
 
 /// The cursor for this kind on the display `window` is on, for a window that isn't GPUI's.
@@ -47,13 +50,13 @@ pub(crate) fn dpi_of(scale: f32) -> u32 {
 
 /// The app's own, if it draws this kind.
 pub(crate) fn own_cursor(style: CursorStyle, dpi: u32) -> Option<HCURSOR> {
-    let draw = DRAW.get()?;
+    let (draw, which) = DRAW.get()?;
     // Windows says 0 for a window that is gone.
     let dpi = if dpi == 0 { USER_DEFAULT_SCREEN_DPI } else { dpi };
     let mut made = MADE.lock();
     let cursor = made
         .get_or_insert_default()
-        .entry((style, dpi))
+        .entry((style, which(style), dpi))
         .or_insert_with(|| {
             let picture = draw(style, dpi as f32 / USER_DEFAULT_SCREEN_DPI as f32)?;
             make(&picture).log_err().map(Into::into)

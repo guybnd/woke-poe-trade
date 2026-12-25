@@ -67,7 +67,7 @@ fn main() {
     gpui_platform_windows::draw_cursors(|style, scale| {
         let p = woke_ui::cursors::draw(style, scale)?;
         Some(gpui_platform_windows::CursorPicture { side: p.side as i32, hot: (p.hot.0 as i32, p.hot.1 as i32), rgba: p.rgba })
-    });
+    }, woke_ui::cursors::which);
     if args.first().is_some_and(|a| a == "bench") { return bench::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "draw") { return draw::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "look") { return look::run(&args[1..]) }

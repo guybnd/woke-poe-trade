@@ -314,7 +314,7 @@ impl Panel {
         let typing = field.read(cx).is_focused(window);
         div().relative().on_scroll(cx.listener(move |this, e, _, cx| this.wheel(id, e, cx)))
             .child(field)
-            .when(!typing, |d| d.child(div().absolute().inset_0().cursor_ew_resize()
+            .when(!typing, |d| d.child(div().absolute().inset_0().cursor(woke_ui::cursors::NUMBER)
                 .on_mouse_down(MouseButton::Left, cx.listener(move |this, e, _, cx| this.press(id, e, cx)))))
     }
 

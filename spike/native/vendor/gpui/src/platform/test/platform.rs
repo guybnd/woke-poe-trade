@@ -125,7 +125,6 @@ pub(crate) struct TestPrompts {
 }
 
 impl TestPlatform {
-    #[cfg(test)]
     pub(crate) fn cursor_style(&self) -> CursorStyle {
         *self.active_cursor.lock()
     }

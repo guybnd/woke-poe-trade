@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus twenty changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus twenty-three changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -147,6 +147,12 @@ it is one with `arrow_row()` (ours do with `reach_row()`); `Window::arrow_row` g
 scrolls to it, `Window::reveal_row` scrolls to where Tab landed (`scroll_keys.rs`). `crates/window/src/frame.rs`
 calls it for every tool window. `crates/window/tests/arrows.rs` proves it. Apply it after
 `moves.patch`.
+
+The twenty-second is `ctrl-cursor.patch`: `Window::set_cursor_style_with_ctrl` gives a place another cursor while Ctrl
+is held, changed the moment the key goes down or up with the mouse still, and without drawing the window anew. A text
+box and a number box keep their own. `draw_cursors` also asks which picture is held, so that the currency in hand in
+Craft is the mouse itself (`hold` in `crates/ui/src/cursors.rs`). `crates/ui/tests/cursors.rs` and the price check's
+`ctrl_shows_a_lens_on_a_mod_line` prove it. Apply it after `rows.patch`.
 
 And `slow.patch`: `gpui::slow` tells the app's log what held the windows' thread for 60 ms or more: a task (by the place
 it was started), putting a picture on screen, giving memory back. Apply it last.
