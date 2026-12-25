@@ -39,6 +39,8 @@ pub enum Do {
     As(&'static str, &'static str, Value),
     /// Setup: the leagues of one game, and the one to start in picked there.
     Leagues(bool),
+    /// "Report an issue" as it's filled in: built, or opened on GitHub too. `facts.report` has the answer.
+    Report { nth: u32, form: Value, open: bool },
     /// Setup is through, for that game.
     Finish(bool),
     /// Whether something is at that path.
@@ -283,6 +285,16 @@ impl Feature for Options {
                 });
             }
             Do::Leagues(poe2) => self.leagues(poe2, false, cx),
+            Do::Report { nth, mut form, open } => {
+                let s = woke_settings::Settings::new(cx.played().game, (*self.docs.settings).clone());
+                if form["includeInfo"] == true { form["info"] = json!(woke_settings::report::lines(&s)) }
+                (form["names"], form["open"]) = (json!(woke_settings::report::names(&s.value)), open.into());
+                cx.ask_later(Lane::Aside, "issue-report", form, move |a, me, cx| {
+                    let a = a.and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string()));
+                    me.facts["report"] = match a { Ok(issue) => json!({ "nth": nth, "issue": issue }), Err(e) => json!({ "nth": nth, "error": e }) };
+                    cx.changed();
+                });
+            }
             Do::Finish(poe2) => {
                 let news: Vec<&str> = Facts::of(if poe2 { Game::Poe2 } else { Game::Poe1 }).news.iter().map(|n| n.id.as_str()).collect();
                 let news = json!(news);

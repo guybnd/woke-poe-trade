@@ -225,6 +225,29 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.click("undo");
     p.until("range back", |v| *v == *first);
 
+    // A report: kept while other pages are looked at, seen first as it will be, then opened, and nothing before that.
+    let opened = |p: &Play| p.app.asked.lock().unwrap().iter().filter(|a| a.0 == "issue-report" && a.1["open"] == true).map(|a| a.1.clone()).collect::<Vec<_>>();
+    p.go(json!({ "page": "install" }));
+    p.r.click("Report an issue…");
+    p.r.click("report-send");
+    p.r.click("report-title");
+    p.typed("It broke");
+    p.r.click("report-text");
+    p.typed("After a check");
+    p.go(json!({ "page": "chat" }));
+    p.r.gone("report-title");
+    p.go(json!({ "report": true }));
+    p.r.click("report-preview");
+    let end = Instant::now() + Duration::from_secs(5);
+    while !p.app.asked.lock().unwrap().iter().any(|a| a.0 == "issue-report") { p.r.settle(); assert!(Instant::now() < end, "no preview") }
+    p.r.settle();
+    p.r.shot("report");
+    assert!(opened(p).is_empty(), "nothing opens before it's asked for");
+    p.r.click("report-send");
+    p.r.gone("report-title");
+    let went = opened(p);
+    assert!(went.len() == 1 && went[0]["title"] == "It broke" && went[0]["text"] == "After a check" && went[0]["info"].as_array().is_some_and(|i| i.len() == if poe2 { 3 } else { 2 }), "{went:?}");
+
     // The gear of a tool's window opens its page, a chip there the page it's set on.
     let id = of(&first, "woke-trade")["wmId"].clone();
     p.go(json!({ "widget": id }));

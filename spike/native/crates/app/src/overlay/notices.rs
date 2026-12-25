@@ -82,14 +82,7 @@ impl Overlay {
         cx.notify();
         let args = report.then(|| {
             let s = self.settings.borrow();
-            let on: Vec<&str> = s.book().modules.iter().filter(|m| !m.id.starts_with("apt-") && s.module_on(&m.id)).map(|m| m.id.as_str()).collect();
-            // Names a public issue must not show.
-            let account = s.value["accountName"].as_str().unwrap_or("");
-            let plain = account.rsplit_once('#').filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).map_or(account, |(name, _)| name);
-            let mut names = vec![plain, account];
-            for w in ["woke-campaign", "woke-run-timer"] { for k in ["charName", "charNamePoe2"] { names.extend(s.widget(w)[k].as_str()) } }
-            let names: Vec<&str> = names.into_iter().map(str::trim).filter(|n| !n.is_empty()).collect();
-            json!({ "id": crash.id, "context": format!("Tools on: {}", if on.is_empty() { "none".into() } else { on.join(", ") }), "names": names })
+            json!({ "id": crash.id, "context": woke_settings::report::tools_on(&s), "names": woke_settings::report::names(&s.value) })
         });
         let host = self.host.clone();
         cx.background_spawn(async move {

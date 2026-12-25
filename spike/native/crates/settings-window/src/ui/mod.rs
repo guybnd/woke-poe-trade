@@ -2,6 +2,7 @@
 //! right. Every change is made at once, and Undo takes back this visit's, newest first.
 mod find;
 mod keys_page;
+mod report;
 mod rows;
 pub mod setup;
 
@@ -92,6 +93,9 @@ pub struct SettingsWindow {
     poe2: bool,
     /// Its rows stand in the setup window, for the game picked there.
     in_setup: bool,
+    /// "Report an issue", with what was typed in it; and whether it's in the page's place.
+    report: Option<report::Report>,
+    reporting: bool,
 }
 impl EventEmitter<Say> for SettingsWindow {}
 impl Focusable for SettingsWindow { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
@@ -129,7 +133,7 @@ impl SettingsWindow {
         let poe2 = at.poe2;
         SettingsWindow {
             at, feature, focus: cx.focus_handle(), page: "game".into(), typed, lit: 0, scroll: ScrollHandle::new(), list: ScrollHandle::new(), seek: None, undo: vec![], saved: None, target: None, made: HashMap::new(),
-            open: HashSet::new(), sure: None, picking: None, picks: 0, paths: HashSet::new(), key_field, clashes: false, knocks: vec![], shown: false, told: 0, poe2, in_setup: false,
+            open: HashSet::new(), sure: None, picking: None, picks: 0, paths: HashSet::new(), key_field, clashes: false, knocks: vec![], shown: false, told: 0, poe2, in_setup: false, report: None, reporting: false,
         }
     }
     /// Everything as it is now. Read on every draw: the window holds no copy.
@@ -150,6 +154,7 @@ impl SettingsWindow {
             let p = self.picking.take().expect("just seen");
             self.put(&p.cell, &p.at, path.clone().into(), p.label, false, cx);
         }
+        self.hear_report(&s.docs.facts, cx);
         if let Some((n, what)) = s.note.clone().filter(|n| n.0 != self.told) { self.told = n; if self.shown || self.in_setup { cx.emit(Say::Note(what.into(), None)) } }
     }
 
@@ -199,6 +204,7 @@ impl SettingsWindow {
             Do::Page(id) => self.turn_to(id, cx),
             Do::Tool(kind) => self.feature.act(Ask::Open(kind.to_string(), Value::Null)),
             Do::Link(url) => self.feature.act(Ask::Link(url.to_string())),
+            Do::Ask("report", _) => self.open_report(w, cx),
             Do::Ask(op, args) => self.feature.act(Ask::Ask(op, args.clone())),
             Do::Run(f) => { let f = f.clone(); w.defer(cx, move |w, cx| f(w, cx)) }
         }
@@ -237,6 +243,7 @@ impl SettingsWindow {
         self.typed.update(cx, |f, cx| f.set("", cx));
         self.target = None;
         self.sure = None;
+        self.shut_report(cx);
         if let Some(p) = self.info(id) && self.page != p.id { self.page = p.id.clone(); self.paths.clear(); self.ask_page(); self.seek = Some(Spot::default()) }
         self.scroll.set_offset(point(px(0.), px(0.)));
         cx.notify();
@@ -416,8 +423,10 @@ impl Body for SettingsWindow {
             .on_click(cx.listener(|this, _, _, cx| { this.take_back(cx); }));
         Head { keys: vec![("Ctrl + F", "Search settings"), ("Ctrl + Z", "Undo the last change")], buttons: vec![undo.into_any_element()], ..Head::default() }
     }
-    /// `{ "page" }`, `{ "page", "find" }`: a row on it, or `{ "widget" }`: the page of that tool's window.
-    fn go(&mut self, to: &Value, _: &mut Window, cx: &mut Context<Self>) {
+    /// `{ "page" }`, `{ "page", "find" }`: a row on it, `{ "widget" }`: the page of that tool's window, or
+    /// `{ "report" }`: "Report an issue".
+    fn go(&mut self, to: &Value, w: &mut Window, cx: &mut Context<Self>) {
+        if to["report"] == true { return self.open_report(w, cx) }
         let docs = self.docs();
         let of = to["widget"].as_i64().and_then(|id| woke_options::entry_of(&docs.settings, id)).and_then(|w| w["wmType"].as_str()).or(to["kind"].as_str()).map(|kind| match kind {
             "price-check" => "price-check",
@@ -432,7 +441,7 @@ impl Body for SettingsWindow {
         if is { self.undo.clear(); self.ask_page() } else { self.typed.update(cx, |f, cx| f.set("", cx)); self.sure = None; self.feature.act(Ask::Page(vec![])) }
     }
     fn back_out(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.sure.take().is_some() { cx.notify(); return true }
+        if self.sure.take().is_some() || self.reporting && self.shut_report(cx) { cx.notify(); return true }
         if self.typed.read(cx).text().is_empty() { return false }
         self.typed.update(cx, |f, cx| f.set("", cx));
         cx.notify();
@@ -472,7 +481,7 @@ impl Render for SettingsWindow {
         self.bring_in(w, cx);
         let side = self.sidebar(&docs, w, cx);
         let mut main: Vec<AnyElement> = vec![];
-        if typed.is_empty() {
+        if typed.is_empty() && self.reporting { main.push(self.draw_report(&docs.facts, cx)) } else if typed.is_empty() {
             let id = self.page.clone();
             if let Some(p) = self.info(&id) { main.push(self.heading(p).into_any_element()) }
             for b in self.blocks(&id, &docs) { main.extend(self.draw(b, &docs, w, cx)) }
