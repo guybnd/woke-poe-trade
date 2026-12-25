@@ -1,15 +1,16 @@
 //! Which league is priced in: last launch's until the game's list is read, then the pick.
-use super::{Ask, Checked, Open, Overlay, Shown};
+use super::{Ask, Checked, Open, Overlay, Shown, settings_game};
 use gpui::{Context, Window};
 use std::time::Duration;
 use woke_net::trade::leagues::Leagues;
+use woke_settings::played::Played;
 use woke_panel::{Banner, LeagueAct};
 
 impl Overlay {
     pub(super) fn start_leagues(&mut self, poe2: bool, cx: &mut Context<Self>) {
         self.leagues = Some(Leagues::new(poe2, woke_choices::league(&self.settings.borrow().value, poe2)));
         self.leagues_read = false;
-        self.league.clear();
+        self.played = Played::new(settings_game(self.game), "");
         self.use_league(cx);
         self.read_leagues(cx);
     }
@@ -67,20 +68,22 @@ impl Overlay {
     /// Prices in the picked league, once there is one.
     fn use_league(&mut self, cx: &mut Context<Self>) {
         let Some(l) = &self.leagues else { return };
-        let (picked, start, poe2) = (l.selected().unwrap_or_default().to_string(), l.started_at(), l.poe2);
-        // None: poe.ninja has no prices for it, and isn't asked.
-        let priced = l.popular().map(String::from);
+        let leagues: Vec<String> = l.list.iter().map(|l| l.id.clone()).collect();
+        let start = l.started_at();
+        let played = self.now_played();
+        let other = !played.same_place(&self.played);
         if let Some((market, s)) = &mut self.market {
-            s.leagues = l.list.iter().map(|l| l.id.clone()).collect::<Vec<_>>().into();
+            s.leagues = leagues.into();
             s.league_start = start;
-            if !picked.is_empty() {
-                market.prices.set_league(priced.as_deref(), poe2);
-                if picked != self.league { market.prices.want() }
+            if !played.league.is_empty() {
+                market.prices.play(&played);
+                if other { market.prices.want() }
             }
         }
-        if picked != self.league {
-            if self.log { println!("league: {picked}") }
-            self.league = picked;
+        if other {
+            if self.log { println!("league: {}", played.league) }
+            self.played = played;
+            self.know_items();
             self.marks_clear(cx);
             // Once what is running now is done: the window can't be reached from here.
             if let Some(win) = self.win {
@@ -125,7 +128,7 @@ impl Overlay {
         let Some(Open { shown: Shown::Window(Checked { right, at, .. }), fade: Some(_), .. }) = &self.open else { return };
         let (right, at) = (*right, *at);
         let Some(books) = self.books.clone() else { return };
-        let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.league), None => books.check(&self.text, &self.league) };
+        let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.played.league), None => books.check(&self.text, &self.played.league) };
         let Some(checked) = self.make(made, Ask::No, true, right, at, cx) else { return };
         let events = self.hear(&checked, window, cx);
         self.last = Some(checked.clone());

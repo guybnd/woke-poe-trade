@@ -11,6 +11,7 @@
 mod admin;
 mod again;
 mod asked;
+mod boss_runs;
 mod bench;
 mod draw;
 mod game_actions;
@@ -31,6 +32,7 @@ mod paths;
 mod performance;
 #[allow(dead_code)]
 mod platform;
+mod renew;
 mod sight;
 mod sign_in;
 mod tab;

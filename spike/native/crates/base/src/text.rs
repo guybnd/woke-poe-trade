@@ -4,6 +4,8 @@
 pub fn is_space(c: char) -> bool { (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}' }
 /// `s.trim()`.
 pub fn trim(s: &str) -> &str { s.trim_matches(is_space) }
+/// `s.trimEnd()`.
+pub fn trim_end(s: &str) -> &str { s.trim_end_matches(is_space) }
 /// `s.trimStart()`.
 pub fn trim_start(s: &str) -> &str { s.trim_start_matches(is_space) }
 
@@ -109,6 +111,45 @@ pub fn from_base64(s: &str) -> Vec<u8> {
 /// Text for a Windows call, with its end.
 #[cfg(windows)]
 pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> { std::os::windows::ffi::OsStrExt::encode_wide(s.as_ref()).chain([0]).collect() }
+
+// ---- localeCompare -----------------------------------------------------------
+// ICU's root order for the characters item names use: spaces and marks before
+// digits before letters, accents only as a tie-break, then lower before upper.
+
+fn primary(c: char) -> (u16, u8, u8) {
+    let (base, accent) = match c {
+        'ö' => ('o', 1),
+        'Ö' => ('O', 1),
+        'ó' => ('o', 2),
+        'á' => ('a', 4),
+        'é' => ('e', 1),
+        'è' => ('e', 2),
+        'ä' => ('a', 1),
+        'ü' => ('u', 1),
+        'û' => ('u', 2),
+        'í' => ('i', 1),
+        'ñ' => ('n', 1),
+        'â' => ('a', 2),
+        'ā' => ('a', 3),
+        _ => (c, 0),
+    };
+    const MARKS: &str = "\t\n\r _-–—,;:!?.'‘’\"“”()[]{}@*/\\&#%`´^¯¨°©®+±÷×<=>|~$";
+    let p = if base.is_ascii_alphabetic() {
+        1000 + (base.to_ascii_lowercase() as u16)
+    } else if base.is_ascii_digit() {
+        500 + base as u16
+    } else if let Some(i) = MARKS.chars().position(|m| m == base) {
+        i as u16 + 1
+    } else {
+        2000u16.saturating_add((base as u32).min(60000) as u16)
+    };
+    (p, accent, base.is_ascii_uppercase() as u8)
+}
+
+pub fn locale_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    let by = |pick: fn((u16, u8, u8)) -> u16| a.chars().map(|c| pick(primary(c))).cmp(b.chars().map(|c| pick(primary(c))));
+    by(|k| k.0).then_with(|| by(|k| k.1 as u16)).then_with(|| by(|k| k.2 as u16))
+}
 
 #[cfg(test)]
 mod tests {

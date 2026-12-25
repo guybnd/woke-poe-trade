@@ -18,7 +18,7 @@ interface Settings { widgets: Array<{ wmType: string, wmTitle: string, wmWants: 
 for (const game of [1, 2] as const) {
   test(`PoE ${game}: every tool's name in the Windows test finds that tool first in All tools`, async ({ overlay, fakeApp, page }) => {
     test.setTimeout(180_000)
-    const { TOOLS, SETTINGS } = await import(pathToFileURL(path.join(tools, 'parts/tool-windows.mjs')).href) as { TOOLS: Tool[], SETTINGS: { tools: (c: unknown, game: number) => void } }
+    const { EVERY, SETTINGS } = await import(pathToFileURL(path.join(tools, 'parts/tool-windows.mjs')).href) as { EVERY: Tool[], SETTINGS: { tools: (c: unknown, game: number) => void } }
     await page.addInitScript(() => { (window as unknown as { wokeNative: string[] }).wokeNative = [] })
     if (game === 2) await routePoe2(overlay)
     // Those the test adds are as the toolbar adds them here, without the title it has for each: that comes from the page.
@@ -39,7 +39,7 @@ for (const game of [1, 2] as const) {
       return JSON.parse(fakeApp.lastSavedContents()!) as Settings
     }
     const send = (c: Settings) => { fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: JSON.stringify(c) } }) }
-    const mine = TOOLS.filter(t => !t.game || t.game === game)
+    const mine = EVERY.filter(t => !t.game || t.game === game)
     // Each gives itself its title as it first shows.
     await expect.poll(async () => { const c = await flushed(); return mine.filter(t => !c.widgets.find(w => w.wmType === t.type)?.wmTitle).map(t => t.type) }, { timeout: 30_000 }).toEqual([])
 

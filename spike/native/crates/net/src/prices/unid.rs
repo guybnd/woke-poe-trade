@@ -144,7 +144,6 @@ pub struct Quotes {
     asked: Vec<String>,
     failed: HashMap<(String, String), f64>,
     league: String,
-    league_start: Option<f64>,
     worth: Worth,
     busy: bool,
     next_at: f64,
@@ -162,8 +161,7 @@ impl Quotes {
     }
 
     /// The quote to show, while it's recent enough.
-    pub fn get(&self, league: &str, name: &str, now: f64) -> Option<Quote> {
-        let start = self.league_start.filter(|_| self.league == league);
+    pub fn get(&self, league: &str, start: Option<f64>, name: &str, now: f64) -> Option<Quote> {
         self.saved(league, name).filter(|q| q.chaos.is_some() && now - q.ts <= show_ms(q.ts, start)).copied()
     }
 
@@ -182,26 +180,27 @@ impl Quotes {
         !fresh && failed.is_none_or(|at| now - at >= RETRY_MS)
     }
 
-    /// The league played, when it opened, and what orbs are worth there. Another
-    /// league's queue is dropped.
-    pub fn set_league(&mut self, league: &str, start: Option<f64>, worth: Worth) {
+    /// What is asked for from here on is for this league. Another league's queue is dropped.
+    fn at(&mut self, league: &str, worth: Worth) {
         if self.league != league {
             self.queue.clear();
             self.asked.clear();
             self.league = league.into();
         }
-        (self.league_start, self.worth) = (start, worth);
+        self.worth = worth;
     }
 
     /// Replaces what's queued: the names on screen, the most wanted first.
-    pub fn request(&mut self, names: &[&str], now: f64) {
+    pub fn request(&mut self, league: &str, worth: Worth, names: &[&str], now: f64) {
+        self.at(league, worth);
         let mut seen = HashSet::new();
         let all: Vec<String> = self.asked.iter().cloned().chain(names.iter().map(|n| n.to_string())).collect();
         self.queue = all.into_iter().filter(|n| seen.insert(n.clone()) && self.is_due(n, now)).collect();
     }
 
     /// One name, first in line.
-    pub fn ask(&mut self, name: &str, now: f64) {
+    pub fn ask(&mut self, league: &str, worth: Worth, name: &str, now: f64) {
+        self.at(league, worth);
         if !self.is_due(name, now) {
             return;
         }
@@ -254,6 +253,11 @@ struct Shared {
     changed: Box<dyn Fn() + Send + Sync>,
 }
 
+/// Where a price is asked for: said with each question, so none is asked in the league
+/// played before.
+#[derive(Clone)]
+pub struct Shop { pub data: Arc<GameData>, pub league: String, /** What orbs are worth there. */ pub worth: Worth }
+
 /// The app's one store of unidentified prices. Dropping it stops it.
 pub struct UnidPrices(Arc<Shared>);
 
@@ -271,17 +275,18 @@ impl UnidPrices {
     }
 
     fn with<T>(&self, f: impl FnOnce(&mut Quotes, f64) -> T) -> T {
-        let out = f(&mut lock(&self.0.state).0, self.0.client.now());
+        f(&mut lock(&self.0.state).0, self.0.client.now())
+    }
+    /// What the worker has to know of. `data`: what the names are looked up with, kept until the last is.
+    fn tell(&self, data: Option<&Arc<GameData>>, f: impl FnOnce(&mut Quotes, f64)) {
+        let mut state = lock(&self.0.state);
+        if let Some(d) = data { state.1 = Some(d.clone()) }
+        f(&mut state.0, self.0.client.now());
         self.0.wake.notify_all();
-        out
     }
-    /// Before asking: nothing is looked up until this was said once.
-    pub fn set_league(&self, data: Arc<GameData>, league: &str, start: Option<f64>, worth: Worth) {
-        lock(&self.0.state).1 = Some(data);
-        self.with(|q, _| q.set_league(league, start, worth));
-    }
-    pub fn get(&self, league: &str, name: &str) -> Option<Quote> {
-        self.with(|q, now| q.get(league, name, now))
+    /// `start`: when that league opened. It says how long a saved quote counts.
+    pub fn get(&self, league: &str, start: Option<f64>, name: &str) -> Option<Quote> {
+        self.with(|q, now| q.get(league, start, name, now))
     }
     pub fn none_listed(&self, league: &str, name: &str) -> bool {
         self.with(|q, now| q.none_listed(league, name, now))
@@ -289,14 +294,14 @@ impl UnidPrices {
     pub fn is_pending(&self, name: &str) -> bool {
         self.with(|q, _| q.is_pending(name))
     }
-    pub fn request(&self, names: &[&str]) {
-        self.with(|q, now| q.request(names, now));
+    pub fn request(&self, at: &Shop, names: &[&str]) {
+        self.tell(Some(&at.data), |q, now| q.request(&at.league, at.worth, names, now));
     }
-    pub fn ask(&self, name: &str) {
-        self.with(|q, now| q.ask(name, now));
+    pub fn ask(&self, at: &Shop, name: &str) {
+        self.tell(Some(&at.data), |q, now| q.ask(&at.league, at.worth, name, now));
     }
     pub fn stop(&self) {
-        self.with(|q, _| q.stop());
+        self.tell(None, |q, _| q.stop());
     }
 }
 
@@ -331,7 +336,8 @@ fn work(s: &Shared) {
             (Next::Wait(ms), _) => {
                 state = s.wake.wait_timeout(state, Duration::from_secs_f64(ms / 1000.0)).unwrap_or_else(|e| e.into_inner()).0;
             }
-            _ => state = s.wake.wait(state).unwrap_or_else(|e| e.into_inner()),
+            // Nothing left: the game's data isn't held for it.
+            _ => { state.1 = None; state = s.wake.wait(state).unwrap_or_else(|e| e.into_inner()) }
         }
     }
 }

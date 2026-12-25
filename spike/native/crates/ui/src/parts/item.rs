@@ -2,20 +2,21 @@
 //! on hover and its menu on a right-click. What the app knows of items comes
 //! from outside, since nothing here knows the game's data.
 use super::popup::{Entry, Popups};
-use crate::widgets::{item_picture, picture_or};
-use gpui::{AnyElement, AnyView, App, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point, SharedString, Stateful, Window, div, prelude::*, px};
+use crate::widgets::{item_picture, picture_or, tip_frame};
+use gpui::{AnyElement, AnyView, App, Context, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point, Render, SharedString, Stateful, Window, div, prelude::*, px};
 use super::look::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
 /// `kind`: poe.ninja's word for what it is ("UniqueArmour"), where it's known:
-/// some names are two things. `variant`: which of its versions.
+/// some names are two things. `variant`: which of its versions. `note`: your own lines under its tooltip's.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Named { pub name: SharedString, pub kind: Option<SharedString>, pub variant: Option<SharedString> }
+pub struct Named { pub name: SharedString, pub kind: Option<SharedString>, pub variant: Option<SharedString>, pub note: Option<SharedString> }
 impl Named {
     pub fn new(name: impl Into<SharedString>) -> Named { Named { name: name.into(), ..Named::default() } }
     pub fn kind(self, kind: Option<impl Into<SharedString>>) -> Named { Named { kind: kind.map(Into::into), ..self } }
     pub fn variant(self, v: Option<impl Into<SharedString>>) -> Named { Named { variant: v.map(Into::into), ..self } }
+    pub fn note(self, text: impl Into<SharedString>) -> Named { Named { note: Some(text.into()), ..self } }
 }
 /// What a name can be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,10 +59,30 @@ pub fn names(d: Stateful<Div>, of: Named, popups: &Entity<Popups>, more: impl Fn
         menu(&of, more(), e.position, &popups, w, cx);
     })
 }
+/// Its tooltip, for a name in the middle of a text. None before the app has items to look in.
+pub fn tooltip(of: &Named, w: &mut Window, cx: &mut App) -> Option<gpui::AnyView> { Some(items()?.tip(of, w, cx)) }
 /// Its tooltip alone.
 pub fn tipped(d: Stateful<Div>, of: Named) -> Stateful<Div> {
     if items().is_none() { return d }
-    d.tooltip(move |w, cx| match items() { Some(i) => i.tip(&of, w, cx), None => cx.new(|_| gpui::Empty).into() })
+    d.tooltip(move |w, cx| tooltip(&of, w, cx).unwrap_or_else(|| cx.new(|_| gpui::Empty).into()))
+}
+/// The same with a few lines of what this row is about under it: a map with how its run went.
+/// Where the name is no item's it stands over them alone.
+pub fn tipped_with(d: Stateful<Div>, of: Named, says: SharedString) -> Stateful<Div> {
+    d.tooltip(move |w, cx| {
+        let known = [Is::Item, Is::Unique, Is::Gem, Is::Card].into_iter().any(|k| is(k, &of.name));
+        let top = items().filter(|_| known).map(|i| i.tip(&of, w, cx));
+        let (name, says) = (of.name.clone(), says.clone());
+        cx.new(|_| With { top, name, says }).into()
+    })
+}
+struct With { top: Option<AnyView>, name: SharedString, says: SharedString }
+impl Render for With {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let mut under = tip_frame().relative().children(crate::places::spot(|| "hint")).children(crate::places::word(|| self.says.clone()));
+        if self.top.is_none() { under = under.child(div().body(LG).text_color(GOLD_HI).mb(px(3.)).child(self.name.clone())) }
+        div().flex().flex_col().items_start().gap(px(4.)).children(self.top.clone()).child(under.child(self.says.clone()))
+    }
 }
 /// Its menu, for a button that opens it.
 pub fn menu(of: &Named, more: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, w: &mut Window, cx: &mut App) {

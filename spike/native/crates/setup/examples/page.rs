@@ -104,7 +104,7 @@ fn main() {
                 Said::Save { value, text, temporary: false, quiet, .. } if setup_window => {
                     if let Some(back) = held.lock().unwrap().saved(&setup, value, &text, quiet) { out(json!({ "say": woke_pages::tell::changed(&back) })) }
                 }
-                Said::Save { text, temporary, quiet, .. } => setup.save(&text, temporary, quiet),
+                Said::Save { text, temporary, quiet, .. } => setup.replace(&text, temporary, quiet),
                 Said::Flushed => { setup.event("CLIENT->MAIN::config-flushed", &Value::Null); }
                 Said::Ready => out(json!({ "desk": "page ready" })),
                 Said::Look(all) => looks = all,

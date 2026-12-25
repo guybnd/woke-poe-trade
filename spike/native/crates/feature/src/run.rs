@@ -84,6 +84,7 @@ fn run<F: Feature>(handle: &Handle<F>, make: &dyn Fn() -> F, app: Arc<dyn App>, 
         (cx.changed, cx.tick) = (true, None);
         let mut ok = guarded(&mut || {
             let f = made.insert(make());
+            cx.again = false;
             f.start(&mut cx);
             logs.again(f, &mut cx);
         });
@@ -142,6 +143,7 @@ fn hear<F: Feature>(f: &mut F, m: Msg<F>, logs: &mut Logs, cx: &mut Cx<F>) {
         Msg::Told(topic, data) => f.told(&topic, &data, cx),
         Msg::Stop => {}
     }
+    if std::mem::take(&mut cx.again) && logs.now.as_ref().is_some_and(|o| o.poe2 == cx.played.poe2()) { logs.back(f, 0, true, cx) }
 }
 
 /// The logs this feature has read, and how far.

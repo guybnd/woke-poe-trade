@@ -84,8 +84,21 @@ fn art(path: &str) -> Option<Vec<u8>> {
     std::fs::read(named[path].as_str()?).ok()
 }
 
+/// `WOKE_SAVED_REAL=www.poelab.com`: sites by name that are really asked, for a test somebody said may do that.
+/// Never the game's own.
+#[cfg(any(windows, test))]
+fn may_ask(named: &str, host: &str) -> bool { !host.contains("pathofexile") && named.split(',').any(|h| h.trim() == host) }
+#[cfg(windows)]
+fn real(req: &Request) -> Option<Result<Response, String>> {
+    static LINE: std::sync::OnceLock<Result<crate::http::WinHttp, String>> = std::sync::OnceLock::new();
+    if !may_ask(&std::env::var("WOKE_SAVED_REAL").ok()?, &req.host) { return None }
+    Some(match LINE.get_or_init(|| crate::http::WinHttp::new(crate::client::USER_AGENT)) { Ok(line) => line.send(req), Err(e) => Err(e.clone()) })
+}
+
 impl Transport for Saved {
     fn send(&self, req: &Request) -> Result<Response, String> {
+        #[cfg(windows)]
+        if let Some(said) = real(req) { return said }
         // About as long as the site takes.
         std::thread::sleep(std::time::Duration::from_millis(60));
         if req.host == "web.poecdn.com" && let Some(body) = art(&req.path) { return Ok(Response { status: 200, headers: Headers(vec![("content-type".into(), "image/png".into())]), body }) }
@@ -110,6 +123,14 @@ impl Transport for Saved {
         let limit = [("content-type", "application/json"), ("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", &rule), ("x-rate-limit-ip-state", &state)];
         Ok(Response { status: 200, headers: Headers(limit.map(|(k, v)| (k.into(), v.into())).into()), body })
     }
+}
+
+#[cfg(test)]
+#[test]
+fn only_a_named_site_is_really_asked() {
+    let ask = |h: &str| may_ask("www.poelab.com, www.pathofexile.com", h);
+    assert!(ask("www.poelab.com"));
+    for no in ["poelab.com", "evil.www.poelab.com", "www.pathofexile.com", "poe.ninja", ""] { assert!(!ask(no), "{no}") }
 }
 
 #[cfg(test)]

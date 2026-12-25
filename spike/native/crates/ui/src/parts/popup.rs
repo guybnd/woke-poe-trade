@@ -2,7 +2,7 @@
 //! asked for on every frame, so it shows things as they are now.
 use crate::places::Placed as _;
 use super::On;
-use super::bits::{NONE, Spot};
+use super::bits::{NONE, Spot, keys};
 use gpui::{AnyElement, App, Bounds, Context, Entity, EventEmitter, Pixels, Point, Rgba, SharedString, Window, anchored, canvas, deferred, div, prelude::*, px};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -38,6 +38,8 @@ impl Popups {
         self.open = Some((id.into(), at, Rc::new(draw) as Draw));
         cx.notify();
     }
+    /// The open one stands here instead: it was opened in a part drawn at another size.
+    pub fn put(&mut self, at: Point<Pixels>) { if let Some(o) = &mut self.open { o.1 = at } }
     pub fn is_open(&self, id: &str) -> bool { self.open.as_ref().is_some_and(|o| o.0 == id) }
     pub fn any(&self) -> bool { self.open.is_some() }
     /// Where the open one is, for what must stay out from over it.
@@ -70,13 +72,15 @@ impl Render for Popups {
 #[derive(Clone)]
 pub enum Entry { Item(Item), Line, Head(SharedString) }
 #[derive(Clone)]
-pub struct Item { label: SharedString, sign: Option<char>, ink: Option<Rgba>, title: Option<SharedString>, checked: bool, off: bool, act: Option<On<()>> }
+pub struct Item { label: SharedString, sign: Option<char>, ink: Option<Rgba>, title: Option<SharedString>, keys: Option<SharedString>, checked: bool, off: bool, act: Option<On<()>> }
 /// A menu's line. `sign` is a Font Awesome icon; a ticked line shows its tick instead.
-pub fn item(label: impl Into<SharedString>, act: On<()>) -> Item { Item { label: label.into(), sign: None, ink: None, title: None, checked: false, off: false, act: Some(act) } }
+pub fn item(label: impl Into<SharedString>, act: On<()>) -> Item { Item { label: label.into(), sign: None, ink: None, title: None, keys: None, checked: false, off: false, act: Some(act) } }
 impl Item {
     pub fn sign(mut self, sign: char) -> Item { self.sign = Some(sign); self }
     pub fn ink(mut self, ink: Rgba) -> Item { self.ink = Some(ink); self }
     pub fn title(mut self, t: impl Into<SharedString>) -> Item { self.title = Some(t.into()); self }
+    /// The key that does the same.
+    pub fn keys(mut self, k: impl Into<SharedString>) -> Item { self.keys = Some(k.into()); self }
     pub fn checked(mut self, on: bool) -> Item { self.checked = on; self }
     pub fn off(mut self, off: bool) -> Item { self.off = off; self }
 }
@@ -101,6 +105,7 @@ pub fn menu_under(top: Option<AnyElement>, popups: &Entity<Popups>, entries: Vec
                 .bg(if e.checked { ACCENT_SOFT } else { c(0x120e09) }).border_color(if e.checked { FRAME_HI } else { ca(0x6b5636, 0.55) }).text_color(if e.checked { GOLD_HI } else { GOLD })
                 .children(sign.map(|s| icon(s, px(11.)))))
             .child(div().relative().min_w_0().truncate().when_some(e.ink, |d, ink| d.text_color(ink)).children(crate::places::word(|| e.label.clone())).child(e.label))
+            .children(e.keys.map(|k| div().flex_none().ml_auto().pl(px(12.)).child(keys(&k))))
             .when_some(e.title, |d, t| d.tooltip(tip(t)))
             .when_some(act, |d, act| d.on_click(move |_, w, cx| { popups.update(cx, |p, cx| p.close(cx)); act((), w, cx) }))
             .into_any_element()

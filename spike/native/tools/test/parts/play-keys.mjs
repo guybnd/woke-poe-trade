@@ -5,8 +5,8 @@ import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
+import { TIMER, shutOwn, step } from './campaign.mjs'
 import { readerOn } from './net-worth.mjs'
-import { config, widget } from './settings-page.mjs'
 import { library, wants } from './windows.mjs'
 
 const O = 'overlay', TRADES = 'woke-trade', INFO = 'item-check', LIB = 'woke-regex-library'
@@ -82,7 +82,7 @@ export function every (repo, game, not = []) {
   ]
   const tools = toolKeys(repo, game).map(k => ({
     name: `${k.tool} ${k.prop}`, set: [k.tool, k.prop],
-    does: k.type === 'copy-item' ? 'copy' : k.type === 'stash-search' ? 'line' : k.focusOverlay ? 'opens' : 'nothing', line: k.type === 'stash-search' ? MAP_TEXT[game] : undefined
+    does: k.type === 'copy-item' ? 'copy' : k.type === 'stash-search' ? 'line' : k.focusOverlay || k.prop === 'hotkeySplits' ? 'opens' : 'nothing', line: k.type === 'stash-search' ? MAP_TEXT[game] : undefined
   }))
   return [...own, ...tools].map(k => ({ ...k, key: next() }))
 }
@@ -243,9 +243,7 @@ const give = (c, game, at) => {
 }
 export const ZONES = { 1: [['1_1_1', 'The Twilight Strand', 1], ['1_1_2', 'The Coast', 2]], 2: [['G1_1', 'The Riverbank', 1], ['G1_2', 'Clearfell', 2]] }
 export const enter = (game, [id, name, level], seed) => [`Generating level ${level} area "${id}" with seed ${seed}`, game === 2 ? `[SCENE] Set Source [${name}]` : `: You have entered ${name}.`]
-/** What Campaign's open card says, as the page has it. */
-export const campaign = p => p.js(`document.querySelector('[data-native-card="campaign"]')?.textContent.replace(/\\s+/g, ' ').trim() ?? ''`)
-const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window from the game, once more after the overlay was left, and with the overlay in front the key is the page's, not the app's. In play, Campaign's key holds its card without the mouse until the same key, and step done and step back move it; the run timer's key shows and hides the splits; PoE 1's Lab key does as Campaign's.", 'That the same key shuts a window: with the overlay in front the hotkeys are off, in today\'s app too, so Escape or the overlay key does that. Pause of the run timer is only heard, in hotkeys. The Lab layout itself comes from a site that is off here.', async (p, finds, ctx, s) => {
+const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window from the game, once more after the overlay was left, and with the overlay in front the key is the page's, not the app's. In play, Campaign's key holds its card without the mouse until the same key, and step done and step back move it; the run timer's key opens its window on the splits; PoE 1's Lab key does as Campaign's.", 'That the same key shuts a window: with the overlay in front the hotkeys are off, in today\'s app too, so Escape or the overlay key does that. Pause of the run timer is only heard, in hotkeys. The Lab layout itself comes from a site that is off here.', async (p, finds, ctx, s) => {
   let at = AT
   p = await others(p, ctx, () => Object.values(at), (c, not) => {
     const free = KEYS.filter(k => !not.includes(k) && !Object.values({ ...AT, ...at, ...ITEM_KEYS }).includes(k) && !FIXED.includes(k))
@@ -302,21 +300,17 @@ const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window fr
   if (!await p.at('dock', 'icon campaign', 12000)) throw new NotReached(`no Campaign icon: ${p.places('dock').map(a => a[0]).join(', ')}`)
   const drop = await held('Campaign', at.card, 'campaign')
   if (drop) {
-    const was = await campaign(p)
-    const on = await pressed(p, at.next, 700), then = await campaign(p)
-    finds.check('step done moves the card on', was && on.heard === 1 && then !== was && on.front && !on.got, `"${was.slice(0, 120)}", then "${then.slice(0, 120)}"`)
-    const off = await pressed(p, at.prev, 700), now = await campaign(p)
-    finds.check('step back moves it back', off.heard === 1 && now !== then && off.front && !off.got, `"${then.slice(0, 120)}", then "${now.slice(0, 120)}"`)
+    const was = step(p)
+    const on = await pressed(p, at.next, 700), then = step(p)
+    finds.check('step done moves the card on by one', was !== null && on.heard === 1 && then === was + 1 && on.front && !on.got, `heard ${on.heard} times, step ${was}, then ${then}, the game got "${on.got}"`)
+    const off = await pressed(p, at.prev, 700), now = step(p)
+    finds.check('step back moves it back', off.heard === 1 && now === was && off.front && !off.got, `heard ${off.heard} times, step ${then}, then ${now}, the game got "${off.got}"`)
     await drop()
   }
-  const splits = () => !!widget(config(s), 'woke-run-timer')?.expanded, was = splits()
-  for (const [name, want] of [['shows the splits', !was], ['hides them again', was]]) {
-    const r = await pressed(p, at.splits, 700)
-    // Looked at whatever was heard, so the results say which of the two it was.
-    const came = await p.wait(() => splits() === want, 6000, 150)
-    finds.check(`the run timer's key ${name}`, came && !r.got && r.front, `shown: ${splits()}, the game got "${r.got}"`)
-    finds.check(`the run timer's key is heard once as it ${name}`, r.heard === 1, `heard ${r.heard} times`)
-  }
+  const r = await pressed(p, at.splits, 700), window = p.place('overlay', TIMER)
+  finds.check("the run timer's key opens its window on Splits", r.heard === 1 && !!window && !!p.inside('overlay', window, 'total') && !r.got && !r.front, `heard ${r.heard} times, on the screen: ${[...new Set(p.places('overlay').map(a => a[0]))].slice(0, 40).join(', ')}`)
+  if (window) finds.check('and it shuts', await shutOwn(p, TIMER))
+  await p.overlay(false)
   if (ctx.game === 1) {
     const go = await held('Lab', at.lab, 'lab')
     if (go) await go()

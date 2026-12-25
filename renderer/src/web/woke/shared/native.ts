@@ -53,11 +53,25 @@ export function showMeNatively (wmType: string, spot?: string, tab?: string, id?
   app?.postMessage('!' + JSON.stringify({ showMe: wmType, spot, tab, id }))
   return app != null
 }
+// Something you saved in a tool that is all the app's, picked in Ctrl+Space: it opens there.
+export function openSavedNatively (wmType: string, saved: string, id?: number): boolean {
+  if (!windowIsNative(wmType)) return false
+  const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
+  app?.postMessage('!' + JSON.stringify({ showMe: wmType, saved, id }))
+  return app != null
+}
 // Ctrl+Space's loot filter commands: the native app steps the filter it draws.
 export function filterKeyNatively (what: 'stricter' | 'looser' | 'reload'): boolean {
   if (!drawnNatively('woke-loot-filter')) return false
   const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
   app?.postMessage('!' + JSON.stringify({ filterKey: what }))
+  return app != null
+}
+// Ctrl+Space's row for a tool's hotkey, where that tool is all the app's.
+export function toolKeyNatively (wmType: string, target: string): boolean {
+  if (!windowIsNative(wmType)) return false
+  const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
+  app?.postMessage('!' + JSON.stringify({ toolKey: target }))
   return app != null
 }
 // Ctrl+Space in PoE 2: what the filter it draws does with these items, by key.

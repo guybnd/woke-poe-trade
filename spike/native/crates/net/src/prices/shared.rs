@@ -139,7 +139,12 @@ impl Shared {
             }
         };
         let asking = Asking(self, (path.clone(), asked));
-        let response = c.transport.send(req)?;
+        // The price download keeps its own time, and isn't held by the others' pause.
+        let response = if is_list(&path) {
+            let r = c.transport.send(req)?;
+            if r.status == 429 { c.ninja().too_many(c.clock.now()) }
+            r
+        } else { c.ask_ninja(req)? };
         let good = good_for(&path, &response);
         if let Some(ms) = good && let Some(packed) = Packed::of(&response) {
             let kept = Answer { asked, until: asked + ms, response: Arc::new(packed) };

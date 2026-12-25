@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::OnceLock;
 use woke_core::data::Records;
-use woke_net::prices::book::Row;
+use woke_net::prices::book::{Query, Row};
 use woke_net::prices::trust::{category_of_ns, held_price};
 use woke_net::prices::units::{PriceUnit, Rates, bulk_per_divine, format_amount};
 use woke_net::table::tip::TipItem;
@@ -88,15 +88,15 @@ pub(crate) enum Priced {
 impl Priced {
     /// Which of its kinds the price is of.
     pub fn kind(&self) -> Option<&str> { match self { Priced::One(s) => s.row.variant.as_deref(), _ => None } }
-    pub fn of(t: &Ties, ns: &'static str, name: &str, poe2: bool) -> Option<Priced> {
+    pub fn of(t: &Ties, ns: &'static str, name: &str, variant: Option<&str>, poe2: bool) -> Option<Priced> {
         let shop = Shop::now(t)?;
-        if ns == "UNIQUE" && is_variable(name, poe2) {
+        if variant.is_none() && ns == "UNIQUE" && is_variable(name, poe2) {
             let rates = shop.market.prices.book().rates(shop.unit);
-            let unid = t.sources.as_ref().and_then(|s| s.unid.get(&shop.league, name)).and_then(|q| q.chaos);
+            let unid = t.sources.as_ref().and_then(|s| s.unid.get(&shop.league, s.league_start, name)).and_then(|q| q.chaos);
             return Some(unid.map_or(Priced::Varies, |c| Priced::Unid(rates.unit_price(c), poe2)));
         }
         let book = shop.market.prices.book();
-        let row = book.by_name(ns, name)?;
+        let row = match variant { Some(_) => book.find(&Query::new(ns, name, variant))?.row, None => book.by_name(ns, name)? };
         let rates = book.rates(shop.unit);
         let held = held_price(&row, book.feed_days(), category_of_ns(ns), poe2).map(|h| h.text(&rates));
         Some(Priced::One(Strip { rates, row, held, poe2 }))
@@ -224,7 +224,7 @@ fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Price
         sections.push(versions(p).into_iter().map(|l| l.into_iter().map(|(t, price)| span(t, LINE_FACE, if price { look.value } else { look.label })).collect()).collect());
     }
     sections.extend(source(name, &texts.sources).map(|t| vec![words(&t, DIM)]));
-    sections.extend(of.map(|v| vec![words(v.note, DIM)]));
+    sections.extend(of.filter(|v| !v.note.is_empty()).map(|v| vec![words(v.note, DIM)]));
     sections.retain(|s| !s.is_empty());
     Some(sections)
 }

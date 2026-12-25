@@ -140,8 +140,16 @@ pub enum Said {
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
     Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
-    /// For the log: a tool's window has something to read in it, or still nothing after a while.
-    Filled { kind: String, empty: bool, took: String },
+    /// For the log: a tool's window has something in it.
+    Filled { kind: String, took: String },
+    /// It still has nothing after a while. `why`: what the page knows of it. `after`: the steps that didn't help.
+    Empty { kind: String, took: String, why: String, after: String },
+    /// This step filled it.
+    Helped { kind: String, step: String },
+    /// The page draws no frames, or thinks it's hidden, with a tool open: the browser window is to be shown again.
+    ShowAgain { kind: String },
+    /// Nothing the page can do fills it. `holds`: as of `Fresh`.
+    Stuck { kind: String, holds: Option<String> },
     /// The page opened a tool: by a key or an item it was handed, a link, a scan.
     /// Said at once, also by a hidden page; its settings follow.
     Opened { id: i64, kind: String },
@@ -152,9 +160,11 @@ pub enum Said {
     /// A window the app draws itself, asked for on the page.
     OpenNative { kind: String, id: Option<i64> },
     /// What's new's Show me on such a window: the tab and the spot to show, if the line has them.
-    ShowMe { kind: String, id: Option<i64>, tab: String, spot: String },
+    ShowMe { kind: String, id: Option<i64>, tab: String, spot: String, /** One of the things saved in it, picked in Ctrl + Space. */ saved: Option<String> },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
     FilterKey(String),
+    /// Ctrl+Space's row for a hotkey of a tool that is all the app's, by the key's own name.
+    ToolKey(String),
     /// Ctrl+Space in PoE 2: what the filter does with these items. Told as a
     /// "loot-filter-takes" event.
     FilterTakes(Value),
@@ -363,8 +373,9 @@ impl Pages {
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
-        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), id: v["id"].as_i64(), tab: v["tab"].as_str().unwrap_or("").into(), spot: v["spot"].as_str().unwrap_or("").into() } }
+        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), id: v["id"].as_i64(), tab: v["tab"].as_str().unwrap_or("").into(), spot: v["spot"].as_str().unwrap_or("").into(), saved: v["saved"].as_str().map(Into::into) } }
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
+        if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64() } }
         if let Some(p) = v.get("priceCheck") {
@@ -372,9 +383,12 @@ impl Pages {
             return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true, listing: p["listing"].as_str().map(Into::into) };
         }
         let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
-        for (name, empty) in [("came", false), ("empty", true)] {
-            if let Some(kind) = v[name].as_str() { return Said::Filled { kind: kind.into(), empty, took: v["took"].as_str().unwrap_or("").into() } }
-        }
+        let text = |name: &str| v[name].as_str().unwrap_or("").to_string();
+        if let Some(kind) = v["came"].as_str() { return Said::Filled { kind: kind.into(), took: text("took") } }
+        if let Some(kind) = v["empty"].as_str() { return Said::Empty { kind: kind.into(), took: text("took"), why: text("why"), after: text("after") } }
+        if let Some(kind) = v["helped"].as_str() { return Said::Helped { kind: kind.into(), step: text("step") } }
+        if let Some(kind) = v["showAgain"].as_str() { return Said::ShowAgain { kind: kind.into() } }
+        if let Some(kind) = v["stuck"].as_str() { return Said::Stuck { kind: kind.into(), holds: v["holds"].as_str().map(Into::into) } }
         if v.get("shown").is_none() { return Said::Nothing }
         Said::Showing {
             kinds: list(&v["shown"]).iter().filter_map(|k| k.as_str().map(Into::into)).collect(),
@@ -642,6 +656,22 @@ mod tests {
         let words = json!({ "from": 5, "lines": [["@From \"x\": /*unsaved*/ /*looks*/[] </script>", 7]], "cards": [] }).to_string();
         assert_eq!(first.hear(&format!("!{}", json!({ "heard": words }))), Said::Nothing);
         for poe2 in [false, true] { assert_eq!(gets(&page(poe2)), words) }
+    }
+    #[test]
+    fn a_window_that_stays_empty_is_told_with_its_cause() {
+        let k = || "woke-map-mods".to_string();
+        let kept = std::env::temp_dir().join("woke-pages-empty");
+        let page = Pages::new(Options {
+            page: kept.clone(), kept: kept.clone(), poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Heard::new(),
+        }, Arc::new(|_| ()));
+        let said = |v: Value| page.hear(&format!("!{v}"));
+        assert_eq!(said(json!({ "came": k(), "took": "t" })), Said::Filled { kind: k(), took: "t".into() });
+        assert_eq!(said(json!({ "empty": k(), "took": "t", "why": "no frames" })), Said::Empty { kind: k(), took: "t".into(), why: "no frames".into(), after: String::new() });
+        assert_eq!(said(json!({ "helped": k(), "step": "s" })), Said::Helped { kind: k(), step: "s".into() });
+        assert_eq!(said(json!({ "showAgain": k() })), Said::ShowAgain { kind: k() });
+        assert_eq!(said(json!({ "stuck": k(), "holds": null })), Said::Stuck { kind: k(), holds: None });
+        assert_eq!(said(json!({ "stuck": k(), "holds": "a site" })), Said::Stuck { kind: k(), holds: Some("a site".into()) });
     }
     #[test]
     fn files_stay_in_their_folder() {
