@@ -46,6 +46,10 @@ static OTHER: Mutex<Vec<String>> = Mutex::new(vec![]);
 static ITEM: Mutex<String> = Mutex::new(String::new());
 /// A window of the test stops for so many ms.
 const HANG: u32 = WM_APP + 1;
+/// 1: this key is down by the window's own record, which is what a game goes by that asks at each picture.
+const ASKS: u32 = WM_APP + 2;
+/// The game heard Ctrl come up, and it wasn't the app's.
+static CTRL_ENDS: AtomicU32 = AtomicU32::new(0);
 /// How long the stand-in takes to copy it, in ms.
 static LAG: AtomicU64 = AtomicU64::new(0);
 /// How long after the C it looks which keys are down, in ms, as a game may that does so once a picture. Below 0: it goes
@@ -146,7 +150,8 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                 } }
             }
         }
-        WM_KEYUP | WM_SYSKEYUP => { if game { DOWN.lock().unwrap().remove(&vk); } got(format!("-{}", name(vk))) }
+        ASKS => return LRESULT((unsafe { GetKeyState(wp.0 as i32) } < 0) as isize),
+        WM_KEYUP | WM_SYSKEYUP => { if game { if vk == VK_CONTROL.0 && unsafe { GetMessageExtraInfo() }.0 as usize & 0xFFFF_FFFF != THEIR_MARK { CTRL_ENDS.fetch_add(1, Ordering::SeqCst); } DOWN.lock().unwrap().remove(&vk); } got(format!("-{}", name(vk))) }
         WM_SETFOCUS if game => {
             let sent = SENT.lock().unwrap().clone();
             let up: Vec<u16> = DOWN.lock().unwrap().iter().copied().filter(|k| !sent.contains(k) && unsafe { GetAsyncKeyState(*k as i32) } >= 0).collect();
@@ -321,7 +326,17 @@ impl Try {
         let (down, gone) = (DOWN.lock().unwrap().clone(), GONE.lock().unwrap().clone());
         let names = |l: &BTreeSet<u16>| l.iter().map(|k| name(*k)).collect::<Vec<_>>();
         let real: Vec<String> = (0x08u16..0xFF).filter(|k| unsafe { GetAsyncKeyState(*k as i32) } < 0).map(name).collect();
-        if down.is_subset(normal) && down.is_subset(&gone) && real.is_empty() { Ok(()) } else { Err(format!("stuck: the game thinks {:?}, Windows says {real:?}", names(&down))) }
+        let own: BTreeSet<u16> = down.iter().copied().filter(|k| unsafe { SendMessageW(self.game, ASKS, Some(WPARAM(*k as usize)), None) }.0 != 0).collect();
+        if down.is_subset(normal) && down.is_subset(&gone) && real.is_empty() { Ok(()) } else { Err(format!("stuck: the game thinks {:?}, Windows says {real:?}; asked now, the game's own record says {:?}, and it heard last {:?}", names(&down), names(&own), GOT.lock().unwrap())) }
+    }
+    /// The same for a key that was still held as the game came back, whose end no window heard: asked again now, with the
+    /// game in front. Up by its own record, which is what a game reads, it isn't stuck.
+    fn free_by_now(&self, normal: &BTreeSet<u16>) -> Result<(), String> {
+        self.free(normal).or_else(|e| {
+            let down = DOWN.lock().unwrap().clone();
+            let up = |k: u16| unsafe { SendMessageW(self.game, ASKS, Some(WPARAM(k as usize)), None).0 == 0 && GetAsyncKeyState(k as i32) >= 0 };
+            if self.playing() && down.is_subset(normal) && (0x08u16..0xFF).all(up) { Ok(()) } else { Err(e) }
+        })
     }
     /// Keys the game thinks are held, and keys Windows does.
     fn stuck(&mut self, what: &str) {
@@ -1246,7 +1261,6 @@ fn hung_item(t: &mut Try, item: &std::path::Path) {
 }
 /// The overlay's thread stops while the game is played. Keys for an item, and the overlay's own.
 fn hung_play(t: &mut Try, other: HWND, item: &std::path::Path) {
-    let what = "the app hangs during play";
     t.fresh();
     t.tell("restore on");
     put_text(t.game, "MINE");
@@ -1700,7 +1714,10 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
     let opened = |t: &mut Try, s: &mut Vec<String>| { let from = Instant::now(); while from.elapsed() < Duration::from_millis(1500) && !(s.iter().any(|l| l.starts_with("check: copied")) && on_check(s).is_some()) { s.extend(said()); wait(10) } wait(200); s.extend(said()); t.ours() };
     // (Wine lets go of every held key as the mouse moves, so it stays put there.)
     let shut = |t: &mut Try| { combo(&[VK_ESCAPE]); let back = back_in(t, 1500); wait(300); back.is_some() };
+    // `ACTS_AGAIN=8`: only the step "D again, refused the front", so many times over, for what goes wrong once in many tries.
+    let again: usize = std::env::var("ACTS_AGAIN").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
     for (what, moves, pinned) in [("on one item", false, false), ("the mouse on another item for the second", true, false), ("with another check pinned", false, true)] {
+        if again > 0 { break }
         for lag in [15u64, 60] {
             for gap in [20u64, 80, 400] {
                 t.fresh();
@@ -1775,8 +1792,9 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
     let dropped = |s: &[String]| std::env::var_os("WOKE_WINE").is_some() && s.iter().any(|l| l.contains("Ctrl is up already as the overlay opens"));
     // Pressed again as the first copy ends and the overlay is on its way, is refused the front, or gets it the other way.
     for (way, tell) in [("", "refuse off"), (", the overlay refused the front", "refuse on"), (", with the ordinary way off", "refuse plain")] {
+        if again > 0 && tell != "refuse on" { continue }
         let (mut wrong, mut tries, mut bare, mut lost) = (vec![], 0, 0, 0);
-        for gap in (12..=60u64).step_by(4) {
+        for gap in (0..again.max(1)).flat_map(|_| (10..=60u64).step_by(2)) {
             t.fresh();
             t.tell(tell);
             put_text(t.game, "MINE");
@@ -1785,6 +1803,7 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
             wait(60);
             got();
             said();
+            CTRL_ENDS.store(0, Ordering::SeqCst);
             let from = Instant::now();
             let until = |ms: u64| while from.elapsed() < Duration::from_millis(ms) { std::hint::spin_loop() };
             keys(&[(VK_CONTROL, true), (d, true)]);
@@ -1800,6 +1819,8 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
             let mut s = vec![];
             opened(t, &mut s);
             wait(300);
+            // Or before the copy ended: the game heard an end of Ctrl that is neither the test's nor the app's.
+            let spoilt = dropped(&s) || std::env::var_os("WOKE_WINE").is_some() && CTRL_ENDS.load(Ordering::SeqCst) > 0;
             keys(&[(VK_CONTROL, false)]);
             wait(100);
             s.extend(said());
@@ -1810,11 +1831,12 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
             let g = got();
             let (plain, copied, check, search) = (g.iter().any(|k| k == "+D" || k == "again D"), g.iter().any(|k| k == "+C"), s.iter().any(|l| l.starts_with("check: copied")), on_part(&s, "search-box").is_some());
             let free = t.free(&BTreeSet::from([VK_ESCAPE.0]));
-            if dropped(&s) { lost += 1 } else if plain || !copied || !check || search || free.is_err() { wrong.push(format!("{gap} ms: plain D {plain}, copied {copied}, check {check}, search {search}, {free:?}, {g:?}")) }
+            if spoilt { lost += 1; println!("NOTE {gap} ms{way}: Wine let go of Ctrl by itself, {} times heard, game {g:?}", CTRL_ENDS.load(Ordering::SeqCst)) } else if plain || !copied || !check || search || free.is_err() { wrong.push(format!("{gap} ms: plain D {plain}, copied {copied}, check {check}, search {search}, {free:?}, {g:?}, the app {:?}", s.iter().filter(|l| !l.starts_with("overlay where")).collect::<Vec<_>>())) }
         }
-        t.say(&format!("Ctrl held and D again as the copy ends, 12 to 60 ms after the first{way}: a check each time and never a plain D"), wrong.is_empty() && lost < tries / 2, format!("{tries} tries, in {bare} the second D came with Ctrl up for Windows, {lost} spoilt by Wine, wrong {wrong:?}"));
+        t.say(&format!("Ctrl held and D again as the copy ends, 10 to 60 ms after the first{way}: a check each time and never a plain D"), wrong.is_empty() && lost < tries / 2, format!("{tries} tries, in {bare} the second D came with Ctrl up for Windows, {lost} spoilt by Wine, wrong {wrong:?}"));
         if bare == 0 { println!("UNPROVEN Ctrl held and D again{way}: no second D came with Ctrl up for Windows, so that this app takes that one isn't shown") }
     }
+    if again > 0 { t.tell("refuse off"); return ITEM.lock().unwrap().clear() }
     // Right after Escape, on the way back to the game, with Ctrl held still.
     for (way, tell) in [("", "refuse off"), (", the check without the keyboard", "refuse on")] {
         let mut wrong = vec![];
@@ -2613,7 +2635,7 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
                     saw.push(format!("began right: {began}, {own} of {all} presses of its key counted, {opens} of {wants} to open it, open: {open}, in front {front}, game {g:?}, the app {told:?}"));
                 }
                 if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
-                if let Err(e) = t.free(&normal) { if right { fine -= 1 } saw.push(e) }
+                if let Err(e) = t.free_by_now(&normal) { if right { fine -= 1 } saw.push(e) }
             }
             t.say(&format!("{every} ms from press to press{}, {what}: it ends {}", if only { "" } else { ", each told by the keyboard too" }, if ends_open { "open, with the keyboard" } else { "shut, with the game in front" }), fine == ROUNDS, format!("{fine} of {ROUNDS}; {}", saw.join("; ")));
         }

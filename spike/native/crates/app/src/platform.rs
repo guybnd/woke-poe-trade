@@ -858,7 +858,11 @@ fn own_key_told(vk: u16, down: bool, at: u32, actions: &mut GameActions) {
     let own = with(|s| s.own_place().and_then(|i| parse_keys(&s.hotkeys[i].shortcut))).is_some_and(|k| k.1 == vk as u32);
     if own { OWN_HELD.store(with(|s| { s.own_key.told(down, at); s.own_key.held() }), Ordering::SeqCst); }
     if vk != VK_ESCAPE.0 { return }
-    if !down { with(|s| s.escape.let_go()); return escape_as_kept() }
+    if !down {
+        if with(|s| s.escape.is_held()) { log("Escape is let go, by the keyboard's word: the next is the game's") }
+        with(|s| s.escape.let_go());
+        return escape_as_kept()
+    }
     // The game got it too: nothing can be done about that.
     let after = with(|s| s.check_at.is_some_and(|key| !quick::before(at, key)));
     if after && actions.escaped() { log("Escape after an item's key, during its copy: nothing opens for it") }
@@ -1712,6 +1716,8 @@ fn escape_pressed() {
 fn escape_tick() {
     if unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) } < 0 && with(|s| s.escape_on) { return }
     let _ = unsafe { KillTimer(None, with(|s| std::mem::take(&mut s.escape_timer))) };
+    // The keyboard tells it first, as a rule.
+    if with(|s| s.escape.is_held()) { log("Escape counts as up for Windows, and the keyboard told of no let-go: the next is the game's") }
     with(|s| s.escape.let_go());
     escape_as_kept();
 }
