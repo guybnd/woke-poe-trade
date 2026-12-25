@@ -149,7 +149,12 @@ pub fn text(v: &serde_json::Value) -> String {
 
 /// `x.toLocaleString('en-US')`: thousands commas, three decimals at most.
 pub fn locale(x: f64) -> String {
-    let s = to_fixed(x.abs(), 3);
+    locale_to(x, 3)
+}
+
+/// The same with so many decimals at most.
+pub fn locale_to(x: f64, dp: usize) -> String {
+    let s = to_fixed(x.abs(), dp);
     let (int, frac) = s.split_once('.').unwrap_or((&s, ""));
     let mut out = String::new();
     for (i, c) in int.chars().enumerate() {

@@ -29,7 +29,7 @@ pub(crate) use re;
 
 /// `localeCompare` for item names: marks before digits before letters, accents
 /// only as a tie-break, then lower case first.
-pub(crate) fn locale_cmp(a: &str, b: &str) -> Ordering {
+pub fn locale_cmp(a: &str, b: &str) -> Ordering {
     use unicode_normalization::UnicodeNormalization;
     const MARKS: &str = " _-,;:!?.'\"()[]{}@*/\\&#%+<=>|~$";
     let rank = |c: char| match c {

@@ -130,6 +130,12 @@ impl Part for Settings {
         false
     }
 }
+/// poe.ninja's pages of a category, for the features.
+struct Ninja(Client);
+impl Part for Ninja {
+    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.answer_text(op, args).map(|r| r.and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))) }
+    fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> { (op == woke_net::prices::overview::OP).then(|| self.0.overview_text(args)) }
+}
 struct Builds(Pob);
 impl Part for Builds {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.0.answer(op, args) }
@@ -482,6 +488,7 @@ impl Host {
         // Links to builds lead to other sites, and never with the login.
         let web = client.as_ref().and_then(|_| woke_net::saved::plain().ok());
         let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone(), self.tell.clone(), self.log.clone()))];
+        if let Some(c) = &client { parts.push(Arc::new(Ninja(c.clone()))) }
         if let Some(s) = sight { parts.push(s) }
         let mouths = self.mouths.clone();
         let load: Arc<Mutex<Option<Load>>> = Arc::default();
