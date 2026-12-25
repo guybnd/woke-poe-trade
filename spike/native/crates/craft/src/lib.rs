@@ -13,6 +13,7 @@ pub mod edits;
 pub mod emotions;
 pub mod engine;
 pub mod focus;
+pub mod gems;
 pub mod implicits;
 pub mod item;
 pub mod metamods;
