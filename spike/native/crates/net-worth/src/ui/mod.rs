@@ -17,6 +17,7 @@ pub mod sold;
 mod two;
 mod up;
 
+use crate::away::Away;
 use crate::feature::{Do, KIND, NetWorth, PickDo, State, Trouble};
 use crate::ledger::Range;
 use crate::words::{self, Layout, Money, SECTIONS};
@@ -360,4 +361,4 @@ impl Render for NetWorthWindow {
 type Open = Option<(SharedString, Entity<Field>, bool)>;
 impl NetWorthWindow { fn open_box(&self) -> Open { self.edit.as_ref().map(|e| (e.id.clone(), e.field.clone(), e.div)) } }
 /// Kept rows, shared with the table that draws them.
-type Kept = Option<Rc<Vec<items::Row>>>;
+type Kept = Option<Rc<Away<items::Row>>>;

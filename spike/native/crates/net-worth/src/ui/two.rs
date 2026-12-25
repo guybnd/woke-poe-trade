@@ -8,7 +8,8 @@ use super::line::{self, Piece};
 use super::parts::{cue, foot, hide_chip, progress, read_age, tab_label};
 use super::sold::{Known, unit_switch};
 use super::{NetWorthWindow, View};
-use crate::feature::{Do, State};
+use crate::away::Away;
+use crate::feature::{Against, Do, State};
 use crate::ledger::{self, Drawn, Filter, Selling};
 use crate::poe2::{self, Held, Point, Rows, Since};
 use crate::rates::{self, span};
@@ -37,18 +38,24 @@ const SELL_RULE: &str = "held 1 div or more, down today and over the week on poe
 const HIGH: f32 = 96.;
 
 /// What the last sync comes to beside its rows.
-pub struct Told { rows: Arc<Rows>, /** Each line's kind. */ kinds: Vec<&'static str>, since: Option<Since>, today: Option<f64>, /** With a price note: how many, and poe.ninja's price for them. */ priced: (usize, f64), selling: Vec<Selling>, moves: Vec<ledger::Move> }
+pub struct Told { rows: Arc<Rows>, since: Option<Since>, today: Option<f64>, /** With a price note: how many, and poe.ninja's price for them. */ priced: (usize, f64), selling: Vec<Selling>, moves: Vec<ledger::Move> }
 type ToldKey = (Same<Rows>, Same<Vec<Point>>, i64, Option<i64>, Option<u64>);
 type CutKey = (Same<Rows>, super::hold::Picks, String, u64, Sort);
 /// Kept while what it's made from stays.
 #[derive(Default)]
-pub struct Two { told: Memo<ToldKey, Told>, line: Memo<(Same<Vec<Point>>, Option<u64>), Vec<Drawn>>, cut: Memo<CutKey, Rc<Vec<Row>>>, part: Option<f32> }
+pub struct Two { told: Memo<ToldKey, Told>, line: Memo<(Same<Vec<Point>>, Option<u64>), Vec<Drawn>>, cut: Memo<CutKey, Rc<Away<Row>>>, part: Option<f32> }
 
-fn told(ui: &Ui, rows: &Arc<Rows>, items: &Arc<Vec<Held>>, read_at: Option<i64>) -> Told {
+fn told(ui: &Ui, rows: &Arc<Rows>, items: &Arc<Away<Held>>, read_at: Option<i64>) -> Told {
     let s = &ui.s;
     let scope = s.sync.as_ref().and_then(|x| x.status.scope());
     // Not counted yet: as of the last sync, or all of it would count as lost today.
-    let now = match s.points.last().filter(|_| s.two.is_none()) { Some(p) => Point { at: ui.now, ..p.clone() }, None => Point::of(ui.now, rows, None, scope, None) };
+    let day = woke_clock::day_start(ui.now);
+    let (since, today) = match (s.points.last().filter(|_| s.two.is_none()), &s.against) {
+        (Some(p), _) => (poe2::since_last(&s.points, rows, read_at), poe2::gain_today(&s.points, p, day)),
+        (None, Some(a)) if a.is_of(rows, &s.points, &scope, read_at, day) => (a.since.clone(), a.today),
+        // The day turned with the window open and nothing else new.
+        _ => { let a = Against::of(rows, &s.points, scope, read_at, day); (a.since, a.today) }
+    };
     let at: HashMap<&str, usize> = rows.lines.iter().enumerate().map(|(i, l)| (&*l.key, i)).collect();
     let mut priced = (0, 0.);
     for h in items.iter().filter(|h| h.asks()) {
@@ -57,7 +64,7 @@ fn told(ui: &Ui, rows: &Arc<Rows>, items: &Arc<Vec<Held>>, read_at: Option<i64>)
     }
     let day = |l: &Line| if l.mine || l.off.is_some() || ui.money.divine.is_some() && &*l.name == "Divine Orb" { None } else { ledger::change_1d(l.graph.as_deref().unwrap_or(&[])) };
     Told {
-        kinds: rows.first.iter().map(|i| items.get(*i).map_or("Other", Held::kind)).collect(), since: poe2::since_last(&s.points, rows, read_at), today: poe2::gain_today(&s.points, &now, woke_clock::day_start(ui.now)), priced,
+        since, today, priced,
         selling: ledger::worth_selling(&rows.lines, ledger::sell_from(ui.money.divine)), moves: ledger::moves(&rows.lines, day).into_iter().take(5).filter(|m| ui.money.of(m.chaos).abs() >= 0.01).collect(), rows: rows.clone(),
     }
 }
@@ -167,7 +174,7 @@ fn halves(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorth
 // ---- what changed, sold and moved ----
 
 fn own_price(s: &Sale) -> String { format!("{} {}", format_amount(s.price.amount), sale::unit(&s.price.currency, true)) }
-fn columns(v: &NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Vec<Held>>) -> Div {
+fn columns(v: &NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>) -> Div {
     let (s, rows) = (&ui.s, &t.rows);
     let head = |name: &'static str, right: Option<AnyElement>| div().flex().items_center().justify_between().gap(px(8.)).mb(px(4.)).child(caps(name)).children(right);
     let dim = |text: &'static str| div().num(XS).text_color(DIM).child(text).into_any_element();
@@ -218,7 +225,7 @@ fn tab_line(v: &mut NetWorthWindow, ui: &Ui, t: &Told) -> Div {
                 .on_click(ui.click(move |v, _, _| { let t = &mut v.hold.picks.tabs; if t.contains(&name) { t.retain(|x| *x != name) } else { t.push(name.clone()) } v.hold.list.table.top() }))
         }))
 }
-fn cut(v: &NetWorthWindow, t: &Told, items: &Arc<Vec<Held>>, query: &str, least: f64) -> Rc<Vec<Row>> {
+fn cut(v: &NetWorthWindow, t: &Told, items: &Arc<Away<Held>>, query: &str, least: f64) -> Rc<Away<Row>> {
     let (p, sort, rows) = (&v.hold.picks, v.hold.list.sort, &t.rows);
     v.two.cut.get((Same(rows.clone()), p.clone(), query.into(), least.to_bits(), sort), || {
         let tabs = rows.tabs.iter().enumerate().filter(|(_, x)| p.tabs.contains(&x.name)).map(|(i, _)| i as u32).collect();
@@ -226,15 +233,15 @@ fn cut(v: &NetWorthWindow, t: &Told, items: &Arc<Vec<Held>>, query: &str, least:
         let f = Filter { least, ..any.clone() };
         let yours = |l: &Line| l.mine || l.off == Some(Off::Ignored);
         let keeps = |i: usize, l: &Line| if p.changed { yours(l) && any.keeps(l) } else if p.falling { t.selling.iter().any(|x| x.at == i) && any.keeps(l) } else {
-            match l.off { None => p.kind.is_none_or(|k| t.kinds[i] == k) && f.keeps(l), Some(Off::Unpriced) => p.unpriced && any.keeps(l), Some(Off::Ignored) => p.ignored && any.keeps(l) }
+            match l.off { None => p.kind.is_none_or(|k| rows.kind_of[i] == k) && f.keeps(l), Some(Off::Unpriced) => p.unpriced && any.keeps(l), Some(Off::Ignored) => p.ignored && any.keeps(l) }
         };
         let own = |i: usize| rows.first.get(i).map(|at| (items.clone(), *at));
         let names = names(rows);
-        Rc::new(items::sorted(rows.lines.iter().enumerate().filter(|(i, l)| keeps(*i, l)).map(|(i, l)| Row { own: own(i), ..Row::of(l) }).collect(), sort, |l| items::tab_word(l, &names)))
+        Rc::new(Away::from(items::sorted(rows.lines.iter().enumerate().filter(|(i, l)| keeps(*i, l)).map(|(i, l)| Row { own: own(i), ..Row::of(l) }).collect(), sort, |l| items::tab_word(l, &names))))
     }).as_ref().clone()
 }
 fn names(rows: &Rows) -> Vec<SharedString> { rows.tabs.iter().map(|t| t.name.clone().into()).collect() }
-fn list(v: &mut NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Vec<Held>>, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Vec<AnyElement> {
+fn list(v: &mut NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Vec<AnyElement> {
     let changed = t.rows.lines.iter().filter(|l| l.mine || l.off == Some(Off::Ignored)).count();
     // A chip with nothing left in it is off.
     let p = &mut v.hold.picks;

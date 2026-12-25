@@ -6,6 +6,7 @@ use super::parts::times_pick;
 use super::run_row::{Editor, Row, Sign, Typed, exact, row, typed_box};
 use super::run_summary;
 use super::sold::Known;
+use crate::away::Away;
 use crate::feature::{Do, Phase, Shown, State, kit_price};
 use crate::ledger::{self, clock};
 use crate::line_marks::{DAYS, weekday};
@@ -51,7 +52,7 @@ const DAY: i64 = 86_400_000;
 enum List { Came, Used, Listed, Sold }
 /// The run that is shown, worked out.
 pub struct Opened { pub open: OpenRun, pub flow: Flow, pub summary: OnceCell<Summary> }
-type OpenKey = (Same<Runs>, Same<ledger::Ledger>, Same<Vec<Sale>>, Same<Rates>, Option<Same<Worth>>, Option<Same<Shown>>, RateTime, units::Rates, String, i64);
+type OpenKey = (Same<Runs>, Same<ledger::Ledger>, Same<Away<Sale>>, Same<Rates>, Option<Same<Worth>>, Option<Same<Shown>>, RateTime, units::Rates, String, i64);
 type PastKey = (Same<Runs>, Option<Same<Worth>>, RateTime, bool, By);
 pub struct RunList {
     scroll: ScrollHandle,

@@ -1,5 +1,6 @@
 //! A finished read of your stash: valued, set against the one before, and saved
 //! as a point of the chart, with no window open too. Ported from net-worth/store.ts.
+use super::files::Summed;
 use super::*;
 use crate::baseline::diff;
 use crate::guard::Guard;
@@ -111,20 +112,28 @@ impl NetWorth {
         if let Some(stash) = f.stash.as_ref().filter(|_| !poe2) {
             let items = stash.items();
             let before = f.base.get().as_ref().map(|b| b.with_kinds(&items, false));
-            f.worth = Some(Arc::new(worth(stash, &mut prices, f.prefs.get(), Guard { before: before.as_deref(), now }, false)));
+            let new = worth(stash, &mut prices, f.prefs.get(), Guard { before: before.as_deref(), now }, false);
+            match &mut f.worth { Some(w) => keep(w, new), w => *w = Some(Arc::new(new)) }
         }
         let days: Vec<(i64, Option<f64>)> = f.history.get().days.values().map(|d| (d.at, d.divine)).collect();
-        self.sale_rates = Arc::new(sale::Rates::new(Some(&book), days.into_iter()));
+        keep(&mut self.sale_rates, sale::Rates::new(Some(&book), days.into_iter()));
         if poe2 && let Some(sync) = f.two.sync.as_ref().filter(|_| f.two.heard) {
             let mine: IndexMap<String, f64> = serde_json::from_value(self.set.tool["poe2Prices"][&*league].clone()).unwrap_or_default();
             let out: IndexSet<String> = serde_json::from_value(self.set.tool["poe2Ignored"][&*league].clone()).unwrap_or_default();
-            f.two.rows = Some(Arc::new(poe2::value(&sync.items, |i| market(&mut prices, i).map(|p| (p.chaos, p.graph.clone())), &mine, &out)));
+            let same = f.two.rows.is_some() && f.two.of.as_ref().is_some_and(|o| Arc::ptr_eq(&o.items, &sync.items) && Arc::ptr_eq(&o.book, &book) && Arc::ptr_eq(&o.uniques, &uniques) && o.mine == mine && o.out == out && o.unids.iter().all(|(n, p)| unid(n) == *p));
+            if !same {
+                let unids = std::cell::RefCell::new(HashMap::new());
+                let ask = |name: &str| { let p = unid(name); unids.borrow_mut().insert(name.to_string(), p); p };
+                let mut prices = Prices::new(&book, &uniques, &saved, &ask);
+                f.two.rows = Some(Arc::new(poe2::value(&sync.items, |i| market(&mut prices, i).map(|p| (p.chaos, p.graph.clone())), &mine, &out)));
+                f.two.of = Some(Summed { items: sync.items.clone(), book: book.clone(), uniques: uniques.clone(), mine, out, unids: unids.into_inner() });
+            }
         }
-        self.asks = Arc::new(b.sales.list.iter().map(|s| market(&mut prices, &s.item()).map(|p| p.chaos)).collect());
+        keep(&mut self.asks, b.sales.list.iter().map(|s| market(&mut prices, &s.item()).map(|p| p.chaos)).collect());
         // Your listings, each against poe.ninja's price for one.
         let listed = f.listed.get().0.clone();
-        if listed.league != *league || !b.sales.known { f.rows = Arc::default(); return }
-        f.rows = Arc::new(listed::rows(&listed, &b.sales.list, &self.sale_rates, |s| market(&mut prices, &s.item()).map(|p| listed::Ninja { chaos: p.chaos, thin: p.thin }), now, stale));
+        if listed.league != *league || !b.sales.known { return keep(&mut f.rows, vec![]) }
+        keep(&mut f.rows, listed::rows(&listed, &b.sales.list, &self.sale_rates, |s| market(&mut prices, &s.item()).map(|p| listed::Ninja { chaos: p.chaos, thin: p.thin }), now, stale));
         if poe2 { return }
         let items: Vec<(String, f64)> = f.rows.iter().map(|r| (listed.listings[r.at].id.clone(), (r.worth() * 100.).round() / 100.)).collect();
         if b.small.each.get().as_ref().is_none_or(|e| e.league != *league || e.items != items) { b.small.each.update(cx, move |e| *e = Some(listed::Counted { league: league.to_string(), at: now, items: items.clone() })); }
@@ -272,3 +281,5 @@ pub(super) fn today_of(h: &History, l: &Ledger, chaos: f64, divine: Option<f64>,
     let day = h.since_day(at);
     (inflation::today(h.since_yesterday(chaos, divine, at), &l.points, day.and_then(|d| h.days.get(d)).map(|d| d.at), at, divine, with), day.map(Into::into))
 }
+/// The new one only where it's another: what a window made from the old one stays.
+pub(super) fn keep<T: PartialEq>(old: &mut Arc<T>, new: T) { if **old != new { *old = Arc::new(new) } }

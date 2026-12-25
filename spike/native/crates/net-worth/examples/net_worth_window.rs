@@ -407,7 +407,9 @@ fn big(out: &std::path::Path, by: i64) {
         let at = Instant::now();
         p.r.with(|s, w, cx| { let e = s.entries[0].clone(); s.all.update(cx, |a, cx| a.open(&e, None, Duration::ZERO, w, cx)) });
         p.r.draw_time();
-        println!("opened again and drawn in {:.1} ms", ms(at.elapsed()));
+        let took = ms(at.elapsed());
+        let (held, _) = steady(&mut p, Duration::from_millis(1700), |_| false);
+        println!("opened again and drawn in {took:.1} ms; after that held up {:.1} ms at most", ms(held));
     }
     p.set("detailsOpen", false.into());
     p.r.shot("big");
@@ -497,8 +499,7 @@ fn big2(out: &std::path::Path, by: i64) {
         let drawn = at.elapsed();
         later.push(ms(drawn));
         // It reads the saved sync again behind that: how long the window is held up when the answer comes.
-        let mut held = Duration::ZERO;
-        while at.elapsed() < Duration::from_millis(wait) { let t = Instant::now(); p.r.with(|_, w, _| w.refresh()); p.r.draw_time(); held = held.max(t.elapsed()); std::thread::sleep(Duration::from_millis(2)); }
+        let (held, _) = steady(&mut p, Duration::from_millis(wait).saturating_sub(at.elapsed()), |_| false);
         steps.push(json!({ "shut": ms(shut), "open": ms(opened), "draw": ms(opened.max(drawn) - opened), "heldAfter": ms(held) }));
         p.r.settle();
     }
@@ -541,10 +542,58 @@ fn big2(out: &std::path::Path, by: i64) {
     p.r.draw_time();
     said.insert("noPrice".into(), json!(ms(at.elapsed())));
     let (sort, typed, scrolled) = (sorts(&mut p), types(&mut p), wheel(&mut p));
-    said.insert("every".into(), json!({ "sort": sort, "typed": typed, "scroll": scrolled }));
     p.r.shot("every");
+    p.r.click("cue-unpriced");
+    // A sync that ends while it's open: some items went, some came, the rest is as it was.
+    let mut ends = vec![];
+    for k in 1..=4i64 {
+        let mut v = p.app.sync.lock().unwrap().clone();
+        let at = read_at + k * MIN;
+        v["readAt"] = at.into();
+        let items = v["items"].as_array_mut().unwrap();
+        items.drain(..40);
+        for i in 0..40 { let mut x = items[i * 7].clone(); x["id"] = format!("new {k} {i}").into(); items.push(x) }
+        *p.app.sync.lock().unwrap() = v.clone();
+        p.app.now.store(now + k * MIN, SeqCst);
+        p.all.told("poe2-stash", &v);
+        drop(v);
+        let (held, took) = steady(&mut p, Duration::from_secs(20), |p| p.h.state().is_some_and(|s| s.points.last().is_some_and(|x| x.at == at) && s.two.is_some() && s.sync.as_ref().is_some_and(|y| y.status.read_at == Some(at))));
+        let (after, _) = steady(&mut p, Duration::from_millis(500), |_| false);
+        ends.push(json!({ "shown": ms(took), "held": ms(held.max(after)) }));
+    }
+    said.insert("syncEnds".into(), json!(ends));
+    if std::env::var("MEM").is_ok() {
+        // The made-up background's own copy is counted too.
+        let open = held_mb();
+        p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx)));
+        p.r.settle();
+        let shut = held_mb();
+        p.app.now.fetch_add(2 * MIN, SeqCst);
+        std::thread::sleep(Duration::from_secs(63));
+        // The window itself goes too, by its own clock.
+        p.r.later(Duration::from_secs(61));
+        let s = p.h.state().unwrap();
+        let gone = s.two.is_none() && s.points.is_empty() && s.sync.as_ref().is_none_or(|x| x.items.is_empty());
+        drop(s);
+        said.insert("memory".into(), json!({ "open": open.round(), "shut": shut.round(), "aMinuteLater": held_mb().round(), "allLetGo": gone }));
+    }
+    said.insert("every".into(), json!({ "sort": sort, "typed": typed, "scroll": scrolled }));
     println!("RESULT {}", Value::Object(said));
 }
+/// The longest the window's thread is at one thing, until `done` or so long; and when that was.
+fn steady(p: &mut Play, most: Duration, done: impl Fn(&Play) -> bool) -> (Duration, Duration) {
+    let (at, mut worst) = (Instant::now(), Duration::ZERO);
+    while at.elapsed() < most && !done(p) {
+        let t = Instant::now();
+        // What it was told meanwhile, and one drawing.
+        p.r.with(|_, _, _| ());
+        worst = worst.max(t.elapsed()).max(p.r.once("").1);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    (worst, at.elapsed())
+}
+/// What the app gave back is asked of the system's allocator first, so that only what is held counts.
+fn held_mb() -> f64 { unsafe extern "C" { fn malloc_trim(pad: usize) -> i32; } unsafe { malloc_trim(0) }; cost().1 }
 /// Processor time of this whole program, in ms, and its memory in MB.
 fn cost() -> (f64, f64) {
     let stat = std::fs::read_to_string("/proc/self/schedstat").unwrap();

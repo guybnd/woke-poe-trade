@@ -5,6 +5,7 @@ use super::bits::*;
 use super::items::{self, List, Row, Show};
 use super::parts::{colour, cue, foot, hide_chip, progress, read_age, tab_label};
 use super::{Kept, NetWorthWindow, View, details};
+use crate::away::Away;
 use crate::feature::State;
 use crate::history::History;
 use crate::ledger::{self, Drawn, Filter, Ledger, Move, Range, Selling};
@@ -78,7 +79,7 @@ pub type KnownKept = Memo<(Same<Worth>, Option<u64>), Known>;
 pub fn known_of(kept: &KnownKept, s: &State) -> Option<Rc<Known>> { s.worth.as_ref().map(|w| kept.get((Same(w.clone()), s.divine.map(f64::to_bits)), || Known::of(w, s.divine))) }
 type RowKey = (Same<Worth>, Picks, Vec<u32>, String, u64, Vec<String>, Sort);
 /// The rows, and how many the chips hide.
-pub struct Cut { pub rows: Rc<Vec<Row>>, pub hidden: usize, pub changed: usize }
+pub struct Cut { pub rows: Rc<Away<Row>>, pub hidden: usize, pub changed: usize }
 /// The line of the chart, by what it's made from: the range, and the minute it ends in.
 type LineKey = (Same<Ledger>, Same<History>, Range, i64, Option<u64>);
 
@@ -153,7 +154,7 @@ impl Hold {
                 };
             let hidden = if floor > 0. { worth.lines.iter().filter(|l| any.keeps(l) && !f.keeps(l)).count() } else { 0 };
             let names = names(s);
-            Cut { rows: Rc::new(items::sorted(lines.into_iter().map(Row::of).collect(), self.list.sort, |l| items::tab_word(l, &names))), hidden, changed: changed().count() }
+            Cut { rows: Rc::new(items::sorted(lines.into_iter().map(Row::of).collect(), self.list.sort, |l| items::tab_word(l, &names)).into()), hidden, changed: changed().count() }
         })
     }
 }
@@ -356,7 +357,7 @@ mod tests {
     fn line(key: &str, name: &str, chaos: f64) -> Line { Line { key: key.into(), name: name.into(), icon: "".into(), category: Category::ALL[0], count: 1., unit: chaos, chaos, tabs: vec![], frame: 0, tip: name.into(), variant: None, graph: None, mine: false, ninja: None, off: None, held: None, solid: None, released: None } }
     #[test]
     fn a_name_finds_the_dearest_you_hold() {
-        let w = Arc::new(Worth { lines: vec![line("a", "Ring", 9.), line("b", "Ring", 2.)], unpriced_lines: vec![line("c", "Ring", 0.), line("d", "Belt", 0.)], ignored_lines: vec![line("e", "Orb", 5.)], ..Worth::default() });
+        let w = Arc::new(Worth { lines: vec![line("a", "Ring", 9.), line("b", "Ring", 2.)].into(), unpriced_lines: vec![line("c", "Ring", 0.), line("d", "Belt", 0.)].into(), ignored_lines: vec![line("e", "Orb", 5.)].into(), ..Worth::default() });
         let k = Known::of(&w, None);
         let key = |l: Option<&Line>| l.map(|l| l.key.to_string());
         assert_eq!(["Ring", "Belt", "Orb", "Gone"].map(|n| key(k.called(n))), [Some("a".into()), Some("d".into()), Some("e".into()), None]);

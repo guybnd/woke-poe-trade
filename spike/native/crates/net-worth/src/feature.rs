@@ -9,7 +9,7 @@ mod run;
 mod two;
 mod up;
 
-pub use files::{Gains, Sales, Shared, Trouble, Two};
+pub use files::{Against, Gains, Sales, Shared, Trouble, Two};
 pub use pick::{PickDo, Picker};
 pub use run::{Phase, Shown, Spent, kit_price};
 
@@ -158,6 +158,7 @@ pub struct State {
     pub points: Arc<Vec<poe2::Point>>,
     /// None: not counted, for want of prices or of what `two_waits` for.
     pub two: Option<Arc<poe2::Rows>>,
+    pub against: Option<Arc<Against>>,
     /// The background hasn't said what it read; and couldn't, the last time.
     pub two_waits: bool,
     pub two_fails: bool,
@@ -472,6 +473,7 @@ impl NetWorth {
             self.at_faustus = if self.set.tool["countListed"] == false { 0. } else { self.listed_total(divine.or(glance_divine)) };
             self.stale = self.stale_now(now);
         }
+        self.set_against(now);
         self.ask_basket(cx);
         self.keep_last(cx);
         self.wake(now, cx);
@@ -542,6 +544,7 @@ impl Feature for NetWorth {
         (s.rows, s.cheapest, s.runs) = (f.rows.clone(), f.cheapest.get().0.clone(), f.runs.get().0.clone());
         if f.listed.get().league == *b.league { s.listed = f.listed.get().0.clone() }
         (s.sync_on, s.sync, s.points, s.two, s.kinds) = (f.two.on.or(s.sync_on), f.two.sync.clone(), f.two.points.clone().unwrap_or_default(), f.two.rows.clone(), f.two.kinds.clone());
+        s.against = f.two.against.clone();
         (s.two_waits, s.two_fails) = (b.poe2 && !f.two.heard, f.two.again.is_some());
         s
     }
