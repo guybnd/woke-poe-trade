@@ -81,7 +81,7 @@
    "proof": "Log `league: <the picked one>` at the pick and at the second start; `<kept>/poe1|poe2/leagues.json` names it; the picture shows it.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2180,7 +2180,7 @@
    "proof": "`got`: one copy each, clipboard back as it was; the page that opens names the item; similar-item pastes a search once.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3187,7 +3187,7 @@
    "proof": "The text is in the Regex library.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3219,7 +3219,7 @@
    "proof": "`got`: the search is typed once; its copy button puts it on the clipboard.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3235,7 +3235,7 @@
    "proof": "`got`: the search is typed once and is the one shown.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   }
  ],

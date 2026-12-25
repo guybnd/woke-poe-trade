@@ -5,14 +5,14 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 | Group | Rows |
 |---|---|
 | a: needs no Windows test | 4 |
-| b: can be scripted | 65 |
+| b: can be scripted | 63 |
 | c: needs a person at the laptop | 7 |
 | d: needs the real game or Guy's sign-in | 12 |
-| proven, still run | 54 |
+| proven, still run | 56 |
 
 **a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
 
-**b** (65): Price check window, Price check settings, Price check switches, Kept tooltips, Tooltips by name, Small price check bits, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Reload filter, Filter warnings, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Sessions, Trades, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Filter dock icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Undo after Exclude, Save from poe.re, Stash search.
+**b** (63): Price check window, League choice, Price check settings, Price check switches, Kept tooltips, Tooltips by name, Small price check bits, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Reload filter, Filter warnings, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Sessions, Trades, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Filter dock icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Undo after Exclude.
 
 **c** (7): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
 
@@ -38,7 +38,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `price-check-window` | Price check window | b | both | script | Copy a rare, press the check key; Escape; press it again; `drag` its title 300 px; Ctrl + P; press Escape and click beside it; Ctrl + P again; Escape. | Log `check: copied … ms, built … ms` each time; `front` is true after the last Escape; pictures: open, moved, still there while pinned, gone at the end; `got` holds only the copy keys. |  | nothing |
 | `price-check-window/corners` | Price check window | b | both | script | Check the same rare at five mouse places: middle, each corner. | Five pictures: the panel is whole on the screen in each. |  | nothing |
 | `price-check-size` | Price check size | proven | both | script | `drag` the panel's edge 200 px wider, Escape, check again, `quit`, start on the same folder, check again. | Pictures: the same width all three times after the drag; `<kept>/window.json` changed. |  | nothing |
-| `league-choice` | League choice | proven | both | script | Check a rare, pick another league in the panel's list, `quit`, start on the same folder, check again. | Log `league: <the picked one>` at the pick and at the second start; `<kept>/poe1\|poe2/leagues.json` names it; the picture shows it. |  | nothing |
+| `league-choice` | League choice | b | both | script | Check a rare, pick another league in the panel's list, `quit`, start on the same folder, check again. | Log `league: <the picked one>` at the pick and at the second start; `<kept>/poe1\|poe2/leagues.json` names it; the picture shows it. |  | nothing |
 | `league-list` | League list | proven | both | script | Open the league list in the panel. | Picture: the leagues of `testing/fixtures/http/…/leagues` for that game and not the other's; no log line starting `leagues:`. |  | nothing |
 | `private-league` | Private league | proven | both | script | In the list pick the private league field, type a made-up `Test (PL12345)`, check again. | Log `league: Test (PL12345)`; the picture shows its name and listings. |  | nothing |
 | `listing-texts` | Listing texts | proven | both | script | Rare with 40 listings: `move` over a seller, a price and Keep only; open the bulk table of Divine Orb and move over its menu. | Pictures: each hint is whole on the screen, Keep only's too; the bulk menu opens on hover. |  | nothing |
@@ -185,7 +185,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
 | `hotkeys` | Hotkeys | d | both | script | `press.exe … keys` on the laptop, then every key of `Settings::shortcuts` once with `front` and `got` after each. | Each does its action once; no key stays held. |  | nothing |
-| `hovered-item-keys` | Hovered item keys | b | both | script | Bind and press the wiki, poedb, Craft of Exile, bookmark and similar-item keys over one copied item. | `got`: one copy each, clipboard back as it was; the page that opens names the item; similar-item pastes a search once. |  | nothing |
+| `hovered-item-keys` | Hovered item keys | proven | both | script | Bind and press the wiki, poedb, Craft of Exile, bookmark and similar-item keys over one copied item. | `got`: one copy each, clipboard back as it was; the page that opens names the item; similar-item pastes a search once. |  | nothing |
 | `chat-lines` | Chat lines | b | both | script | Stand-in in front, `chat text` from a tool's page; ten lines close together; one with another program in front. | `got`: all ten, whole and in order, once; the last one isn't typed and the page is told. |  | nothing |
 | `tool-hotkeys` | Tool hotkeys | b | both | script | Each tool's own key opens and shuts it; Campaign and Lab (PoE 1) keys in play. | Log `tools: … opens`; pictures: the card stays open until the same key. |  | nothing |
 | `taken-key-warning` | Taken key warning | b | both | script | A small program holds Ctrl + Alt + J (`RegisterHotKey`), which is a key in the settings; let go, start again. | Log `hotkeys taken: Ctrl + Alt + J`; picture: the Toolkit icon says which key; neither after it's free. |  | nothing |
@@ -232,9 +232,9 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `undo-with-nothing-open` | Notes over the game | b | both | script | Remove a saved search, shut its window, the last one open, and press Undo on the note with the overlay still open. | The search is back and the note goes. | The overlay is open here, so it says nothing of the mouse over the game. | nothing |
 | `notes-over-the-game/several` | Notes over the game | b | both | script | Remove a saved search (note with Undo), then cause a note in another place (Alt + Shift + strictness key); Ctrl + Z twice. | Both notes are up at once, each in its own place, in `dock where` and a picture; Ctrl + Z takes back the newest first, then the other. |  | a build with 6b244dff1 |
 | `app-in-a-browser-tab/log-keys` | App in a browser tab | proven | both | script | Log keys on, a tab open on this PC and one by the device link; type in Notepad; then start the app again. | Neither tab nor `native-log.txt` has the keys, the app's own Settings › Debug does; after the start Log keys is off. |  | nothing |
-| `save-from-poe-re` | Save from poe.re | b | both | script | The page of this PC in poe.re's place copies a text and says so; press Save to library. | The text is in the Regex library. |  | nothing |
-| `regex-window` | Stash search | b | both | script | Add a search to the Regex library, click it with the game's stash open. | `got`: the search is typed once; its copy button puts it on the clipboard. |  | nothing |
-| `map-mods-window` | Stash search | b | both | script | In Map mods click a mod so it goes into the search, then send it to the game. | `got`: the search is typed once and is the one shown. |  | nothing |
+| `save-from-poe-re` | Save from poe.re | proven | both | script | The page of this PC in poe.re's place copies a text and says so; press Save to library. | The text is in the Regex library. |  | nothing |
+| `regex-window` | Stash search | proven | both | script | Add a search to the Regex library, click it with the game's stash open. | `got`: the search is typed once; its copy button puts it on the clipboard. |  | nothing |
+| `map-mods-window` | Stash search | proven | both | script | In Map mods click a mod so it goes into the search, then send it to the game. | `got`: the search is typed once and is the one shown. |  | nothing |
 
 ## Run `dock`
 

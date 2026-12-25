@@ -11,7 +11,8 @@ from pathlib import Path
 here = Path(__file__).parent.parent
 FEATURES = "crates/app/src/features.rs"
 # The build of a run whose folder doesn't name it. Where only the time is known, the last commit joined before it.
-RUNS = {"new-tip-2026-12-25": "43e6086d1", "round-4a-2026-12-25": "5b20f2d1f", "morning-2026-12-25": "5b20f2d1f", "night-2-2026-12-25/round3c-list1": "81ff48c31",
+# The run of 20261225-174121 is filed under 8b56d9909 but ran the program of f2af9e7f0.
+RUNS = {"8b56d9909": "f2af9e7f0", "new-tip-2026-12-25": "43e6086d1", "round-4a-2026-12-25": "5b20f2d1f", "morning-2026-12-25": "5b20f2d1f", "night-2-2026-12-25/round3c-list1": "81ff48c31",
         "night-3-2026-12-25": "81ff48c31", "script-2026-12-25": "c33845f13", "browser-ends": "c14c18fc4", "joined-4e1f87c1d": "43e6086d1"}
 
 CODE = {}
@@ -32,7 +33,7 @@ C("Settings file", "SettingsWindow setup/src/store.rs", "settings-file settings-
 C("Old settings files", "settings/src/upgrade.rs", "old-settings-files old-settings/older-version old-settings/damaged-or-newer old-settings/other-game-at-once")
 C("Taking over your settings", "setup/src/takeover.rs setup/src/filter_again.rs", "taking-over-your-settings")
 C("App in a browser tab", "tab/src/lib.rs tab/src/http.rs", "app-in-a-browser-tab")
-C("League choice", "app/src/overlay/leagues.rs", "league-choice")
+C("League choice", "app/src/overlay/leagues.rs", "league-choice league-choice/settings")
 # The toolbar, and what goes on without a window.
 C("Dock cards", "GuideIcon", "dock-cards")
 C("Dock cards", "SessionsIcon NetWorthIcon", "dock-cards/hovers", "cf42c45c4")
