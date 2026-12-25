@@ -347,6 +347,11 @@ export function poe2Granted (t, itemLines) {
   }
   const byName = new Map()
   t.skillGems.forEach((_, g) => { const n = nameOf(g); if (n && !effectOf(g)?.IsSupport) byName.set(n, [...byName.get(n) ?? [], g]) })
+  // The skill of the gem "Graven Stakes" is "Load Graven Stakes", and an item's line says the skill.
+  t.skillGems.forEach((_, g) => {
+    const shown = t.activeSkills[effectOf(g)?.ActiveSkill]?.DisplayedName
+    if (nameOf(g) && shown && !nameOf(g).startsWith('[') && !effectOf(g)?.IsSupport && !byName.has(shown)) byName.set(shown, [g])
+  })
   const names = nameIndex(byName.keys())
   const ambiguous = []
   const unknown = []
@@ -367,6 +372,9 @@ export function poe2Granted (t, itemLines) {
   }
   return { gems, ambiguous: [...new Set(ambiguous)], unknown }
 }
+
+/** "take -5% less Damage" is 5% less: the game's own handler for it isn't one we have. */
+const positive = (row) => JSON.parse(JSON.stringify(row).replace(/-(\d+(?:\.\d+)?%) (less|reduced)\b/g, '$1 $2'))
 
 async function buildPoe2 (openGame, statText) {
   const { poe2ItemText } = await import('../../scripts/game-data/poe2-item-text.mjs')
@@ -413,8 +421,10 @@ async function buildPoe2 (openGame, statText) {
   for (const [name, g] of granted) {
     const gem = bases[skillGems[g].BaseItemType].Name
     if (text[name]?.class === 'support') notes.supportOfThatName.push(name)
-    if (!text[name]) { if (rows[gem]?.text) gems[name] = rows[gem]; else notes.noText.push(name) }
-    if (!old.gems[name]) {
+    // A support of the same name is another gem: the skill has a row of its own here.
+    const other = text[name]?.class === 'support'
+    if (!text[name] || other) { if (rows[gem]?.text && rows[gem].class !== 'support') gems[name] = positive(rows[gem]); else notes.noText.push(name) }
+    if (!old.gems[name] || other) {
       if (!built[gem]) { notes.noLevels.push(name); continue }
       // The shared level requirements stay in gem-levels.json's head.
       const { requires, ...row } = built[gem]
