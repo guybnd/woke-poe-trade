@@ -410,7 +410,8 @@ const back = part('mouse-back', 90, "The mouse's Back button over a price check 
 // ---- another key for the overlay ----
 
 // Each types something else than its name says, or moves in a box, or is one of two with the same sign. The last is the usual one, for what comes after.
-const OVERLAY_KEYS = ['Shift + 1', 'NumpadAdd', 'Home', 'Shift + Space']
+// Not Home: the game's own keys stay off, as in today's app (RESERVED in crates/settings).
+const OVERLAY_KEYS = ['Shift + 1', 'NumpadAdd', 'End', 'Shift + Space']
 const overlayKey = part('overlay-key-changed', 240, "Set to another key, that key opens the overlay from the game and shuts it, also while you type in the search, and the game gets nothing of it.", 'Changing it in Settings: here it is in the settings at the start.', async (p, finds, ctx) => {
   for (const [i, key] of OVERLAY_KEYS.entries()) {
     if (i) p = await ctx.again({ before: kept => { const file = path.join(kept, 'apt-data/config.json'), c = JSON.parse(fs.readFileSync(file, 'utf8')); c.overlayKey = key; fs.writeFileSync(file, JSON.stringify(c)) } })
