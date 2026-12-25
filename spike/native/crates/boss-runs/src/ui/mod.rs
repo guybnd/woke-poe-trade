@@ -11,13 +11,13 @@ mod rates;
 mod words;
 
 use crate::calc::Weighed;
-use crate::feature::{BossRuns, Do, KIND, Shop, State};
+use crate::feature::{BossRuns, Do, KIND, State};
 use crate::nightmare::per_kill;
 use crate::prefs::{Edit, Got, Shown, Sort};
 use crate::table::{self, Tier};
 use crate::times;
-use bits::{Money, PAD, Picked, Picker, chip};
-use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, MouseDownEvent, Render, SharedString, Subscription, Window, div, prelude::*, px};
+use bits::{Finder, Money, PAD, chip};
+use gpui::{Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, MouseDownEvent, Render, ScrollHandle, SharedString, Subscription, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -63,9 +63,10 @@ pub struct BossRunsWindow {
     pricing: Option<String>,
     log: Option<Log>,
     /// Finds what else a kill gave, and a drop to add.
-    other: Entity<Picker>,
-    more: Entity<Picker>,
-    _picks: [Subscription; 2],
+    other: Finder,
+    more: Finder,
+    /// Of the bosses, and of the open tab.
+    scroll: [ScrollHandle; 2],
 }
 impl EventEmitter<Say> for BossRunsWindow {}
 impl Focusable for BossRunsWindow { fn focus_handle(&self, _: &gpui::App) -> FocusHandle { self.focus.clone() } }
@@ -93,20 +94,16 @@ impl Body for BossRunsWindow {
     fn back_out(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
         cx.notify();
         // What was typed is dropped.
-        self.typing.take().is_some() || self.other.update(cx, |p, cx| p.clear(cx)) || self.more.update(cx, |p, cx| p.clear(cx)) || self.pricing.take().is_some()
+        self.typing.take().is_some() || self.other.clear(cx) || self.more.clear(cx) || self.pricing.take().is_some()
     }
 }
 
 impl BossRunsWindow {
     pub fn new(of: Handle<BossRuns>, at: At, w: &mut Window, cx: &mut Context<Self>) -> Self {
         follow(&of, cx);
-        let other = cx.new(|cx| Picker::new("Something else… (search prices)", at.popups.clone(), w, cx));
-        let more = cx.new(|cx| Picker::new("Add a drop to this boss…", at.popups.clone(), w, cx));
-        let _picks = [
-            cx.subscribe(&other, |this, _, Picked(name, variant), cx| this.dropped(name, variant.as_deref(), cx)),
-            cx.subscribe(&more, |this, _, Picked(name, variant), _| this.edit(Edit::AddDrop { boss: this.boss.clone(), drop: Got { name: name.clone(), variant: variant.clone(), qty: 1. }, at: None })),
-        ];
-        BossRunsWindow { of, at, focus: cx.focus_handle(), now: Arc::default(), boss: String::new(), tab: Tab::default(), typing: None, ahead: None, pricing: None, log: None, other, more, _picks }
+        let other = Finder::new("Something else… (search prices)", |this| &mut this.other, w, cx);
+        let more = Finder::new("Add a drop to this boss…", |this| &mut this.more, w, cx);
+        BossRunsWindow { of, at, focus: cx.focus_handle(), now: Arc::default(), boss: String::new(), tab: Tab::default(), typing: None, ahead: None, pricing: None, log: None, other, more, scroll: Default::default() }
     }
     fn edit(&self, e: Edit) { self.of.act(Do::Edit(e)) }
     fn open(&self) -> Option<&Weighed> { self.now.bosses.get(self.now.open) }
@@ -215,15 +212,13 @@ impl Render for BossRunsWindow {
         self.now = now;
         // Its form goes with the boss it's for.
         let boss = self.open().map_or(String::new(), |w| w.worth.boss.id.clone());
-        if self.boss != boss { self.log = self.log.take().filter(|l| l.boss == boss); (self.boss, self.pricing) = (boss, None) }
-        let prices = match &self.now.shop { Some(Shop::One(p)) => Some((p.clone(), self.now.rates)), _ => None };
-        for p in [&self.other, &self.more] { p.update(cx, |p, _| p.know(prices.clone())) }
+        if self.boss != boss { self.scroll[1].set_offset(Default::default()); self.log = self.log.take().filter(|l| l.boss == boss); (self.boss, self.pricing) = (boss, None) }
         let waits = self.now.prices_at.is_none();
         body.child(self.tools(cx))
             .when(waits, |d| d.child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).num(SM).border_1().border_color(LINE).bg(ca(0, 0.55)).child(icon('\u{f05a}', XS).text_color(INFO)).child("Waiting for poe.ninja prices.")))
             .when(self.now.no_table, |d| d.child(woke_ui::parts::bits::empty("PoE 2's bosses couldn't be read. A restart of the app reads them again.")))
             .child(div().flex().flex_basis(px(544.)).flex_grow(1.).flex_shrink(1.).min_h_0().border_t_1().border_color(LINE)
-                .child(self.list(waits, cx))
+                .child(self.list(waits, w, cx))
                 .children((!self.now.bosses.is_empty()).then(|| self.detail(w, cx))))
     }
 }

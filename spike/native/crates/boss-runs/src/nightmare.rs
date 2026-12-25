@@ -165,7 +165,7 @@ fn copies(map: &Map, fragment: &str, per_kill: f64) -> f64 {
 /// Best map first. Empty until there are prices. It reads every price: not for the drawing thread.
 pub fn facts(book: &PriceBook, vaults: &Vaults, mine: &Prefs) -> Facts {
     if book.is_empty() { return Facts::default() }
-    facts_by(&Poe1::new(book.list()), vaults, mine)
+    facts_by(&Poe1::new(book), vaults, mine)
 }
 
 fn facts_by(px: &dyn Prices, table: &Vaults, mine: &Prefs) -> Facts {

@@ -4,27 +4,31 @@ use super::{BossRunsWindow, Tab, words};
 use crate::calc::{Weighed, rank};
 use crate::feature::Do;
 use crate::prefs::{Edit, Sort};
-use gpui::{Context, IntoElement, MouseButton, MouseDownEvent, SharedString, div, prelude::*, px};
+use gpui::{Context, Div, IntoElement, MouseButton, MouseDownEvent, SharedString, Stateful, Window, div, prelude::*, px};
 use std::collections::HashSet;
-use woke_ui::look::{art, tall, wide};
+use woke_ui::look::{art, wide};
 use woke_ui::parts::item::{self, Named};
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Entry, item as line};
 use woke_ui::parts::on;
+use woke_ui::parts::scrollbar::scrollbar;
+use woke_ui::parts::states::skeleton;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::places::Placed as _;
 use woke_ui::widgets::tip;
 
 impl BossRunsWindow {
-    pub(super) fn list(&self, waits: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn list(&self, waits: bool, win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let s = self.now.clone();
-        let list = div().placed("bosses").flex().flex_col().flex_none().w(wide(256.)).border_r_1().border_color(LINE).pb(px(8.)).overflow_y_scroll();
-        if waits { return list.children((0..9).map(|_| div().flex_none().h(tall(12.)).mx(PAD).my(px(9.)).rounded(px(2.)).bg(LINE_SOFT))) }
+        let bar = scrollbar("bosses-bar", &self.scroll[0], win, cx);
+        let around = |list: Stateful<Div>| div().relative().flex().flex_col().flex_none().w(wide(256.)).border_r_1().border_color(LINE).child(list).child(bar);
+        let list = div().placed("bosses").flex().flex_col().flex_1().min_h_0().pb(px(8.)).overflow_y_scroll().track_scroll(&self.scroll[0]);
+        if waits { return around(list.child(skeleton("waits", 9))) }
         let r = rank(&s.bosses, s.sort);
         let set = art(s.poe2);
         let mut had = HashSet::new();
         let varies: Vec<&String> = s.bosses.iter().flat_map(|w| &w.worth.varies).filter(|n| had.insert(*n)).collect();
-        list.child(group("Profitable now", set))
+        around(list.child(group("Profitable now", set))
             .children(r.good.iter().map(|i| self.boss(*i, true, cx)))
             .when(r.good.is_empty(), |d| d.child(div().px(PAD).py(px(4.)).num(XS).text_color(FAINT).child("Nothing in profit at these prices.")))
             .when(!r.losing.is_empty(), |d| d.child(group("Losing money", set)).children(r.losing.iter().map(|i| self.boss(*i, true, cx))))
@@ -36,7 +40,7 @@ impl BossRunsWindow {
                     .child(format!("* Leaves out {} unidentified {} with no price yet.", varies.len(), if varies.len() == 1 { "unique" } else { "uniques" }))
                     .child(div().placed("check-varies").text_color(ACCENT).when(!busy, |d| d.cursor_pointer().reach().hover(|s| s.underline()).on_click(cx.listener(|this, _, _, _| this.of.act(Do::LookUp { all: true })))).child(if busy { "Checking…" } else { "Check them" }))
                     .child(div().text_color(FAINT).child("· 1 trade search each")))
-            })
+            }))
     }
     /// `known`: its profit means something.
     fn boss(&self, i: usize, known: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {

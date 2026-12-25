@@ -4,9 +4,9 @@ use super::{BossRunsWindow, What, words};
 use crate::calc::{RateFrom, Row, Weighed};
 use crate::feature::Do;
 use crate::nightmare::{FAVOURED_SHARE, per_kill};
-use crate::prefs::Edit;
+use crate::prefs::{Edit, Got};
 use crate::table::Tier;
-use gpui::{AnyElement, Context, IntoElement, SharedString, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, SharedString, Window, div, prelude::*, px};
 use woke_net::js;
 use woke_ui::look::{tall, wide};
 use woke_ui::parts::bits::{icon_button, info};
@@ -21,7 +21,7 @@ use woke_window::Say;
 const ORDER: &str = "Which drop rate counts, first to last:\n- Your typed rates\n- Community rates\n- Your kill log\n- Estimates\n\nPrices are from poe.ninja. **Search trade** prices jewels from unidentified trade listings.";
 
 impl BossRunsWindow {
-    pub(super) fn rates(&self, it: &Weighed, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn rates(&self, it: &Weighed, win: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (w, b) = (&it.worth, &it.worth.boss);
         let line = || div().flex().flex_wrap().items_center().gap_x(px(5.));
         let from = match &b.source {
@@ -42,7 +42,10 @@ impl BossRunsWindow {
             .child(div().flex().flex_col().flex_none().gap(px(4.)).px(PAD).py(px(8.)).body(MD).child(from).children(guessed).child(info("order", ORDER)))
             .child(head().child(div().flex_1().child("Drop")).child(col(80.).justify_start().child("Source")).child(col(80.).child("Chance %")).child(col(44.)))
             .children(w.drops.iter().map(|d| self.rate(d, cx)).collect::<Vec<_>>())
-            .when(!self.now.poe2, |d| d.child(div().px(PAD).py(px(8.)).child(self.more.clone())))
+            .when(!self.now.poe2, |d| {
+                let add = self.more.show("more-drops", |this| &mut this.more, |this, name, variant, _| this.edit(Edit::AddDrop { boss: this.boss.clone(), drop: Got { name, variant, qty: 1. }, at: None }), &self.at.popups, win, cx);
+                d.child(div().px(PAD).py(px(8.)).child(add))
+            })
             .into_any_element()
     }
     fn rate(&self, d: &Row, cx: &mut Context<Self>) -> impl IntoElement + use<> {

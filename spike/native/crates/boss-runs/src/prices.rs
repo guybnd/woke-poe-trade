@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use woke_net::prices::book::{PriceBook, Query, Row, is_runic_base};
 use woke_net::prices::lookup::{ASSUMED_LEVEL, wombgift_level};
-use woke_net::prices::list::{Item, List};
+use woke_net::prices::list::Item;
 use woke_net::prices::trust::THIN_GAPS;
 
 /// From the trade site's listings.
@@ -35,34 +35,30 @@ impl Prices for NoPrices {
     fn quote(&self, _: &str) -> Option<Quote> { None }
 }
 
-/// What counts for one of `Poe1`'s rows: they all have a price.
-pub fn chaos_of(r: &Item) -> f64 { r.counted().unwrap_or(r.chaos) }
-fn cheapest<'a>(rows: impl Iterator<Item = &'a Item>) -> Option<&'a Item> { rows.reduce(|m, r| if chaos_of(r) < chaos_of(m) { r } else { m }) }
+fn cheapest<'a>(rows: impl Iterator<Item = &'a Item>) -> Option<&'a Item> { rows.reduce(|m, r| if r.chaos < m.chaos { r } else { m }) }
 
 type Quotes = Box<dyn Fn(&str) -> Option<Quote> + Send + Sync>;
-/// PoE 1's rows by name.
-pub struct Poe1 { list: Arc<List>, by_name: HashMap<Arc<str>, Vec<u32>>, quotes: Quotes }
+/// PoE 1's rows by name, each at the price that counts.
+pub struct Poe1 { rows: Vec<Item>, by_name: HashMap<Arc<str>, Vec<u32>>, quotes: Quotes }
 impl Poe1 {
-    pub fn new(list: Arc<List>) -> Poe1 {
+    pub fn new(book: &PriceBook) -> Poe1 {
+        let rows: Vec<Item> = book.list().counted().map(|(i, chaos)| Item { chaos, ..i.clone() }).collect();
         let mut by_name: HashMap<Arc<str>, Vec<u32>> = HashMap::new();
-        for (i, r) in list.items.iter().enumerate().filter(|(_, r)| r.counted().is_some()) {
-            match by_name.get_mut(&r.name) {
-                Some(l) => l.push(i as u32),
-                None => { by_name.insert(r.name.clone(), vec![i as u32]); }
-            }
+        for (i, r) in rows.iter().enumerate() {
+            by_name.entry(r.name.clone()).or_default().push(i as u32);
         }
-        Poe1 { list, by_name, quotes: Box::new(|_| None) }
+        Poe1 { rows, by_name, quotes: Box::new(|_| None) }
     }
     /// The trade site's prices, by name.
     pub fn quoted(mut self, quotes: impl Fn(&str) -> Option<Quote> + Send + Sync + 'static) -> Poe1 { self.quotes = Box::new(quotes); self }
-    fn named(&self, name: &str) -> impl Iterator<Item = &Item> { self.by_name.get(name).into_iter().flatten().map(|i| &self.list.items[*i as usize]) }
+    fn named(&self, name: &str) -> impl Iterator<Item = &Item> { self.by_name.get(name).into_iter().flatten().map(|i| &self.rows[*i as usize]) }
     /// The variant asked for, else the plain row, else the one a map drop has,
     /// else the cheapest: what it's worth is never made more of than it is.
     pub fn row(&self, name: &str, variant: Option<&str>) -> Option<&Item> {
-        if let Some(v) = variant.filter(|v| !v.is_empty()) && let Some(r) = self.named(name).find(|r| &*r.variant == v) { return Some(r) }
+        if let Some(v) = variant.filter(|v| !v.is_empty()) && let Some(r) = self.named(name).find(|r| *r.variant == *v) { return Some(r) }
         let plain = || self.named(name).filter(|r| r.variant.is_empty());
         plain().find(|r| &*r.kind == "Currency").or_else(|| plain().next())
-            .or_else(|| self.named(name).find(|r| wombgift_level(name, ASSUMED_LEVEL).is_some_and(|v| *v == *r.variant)))
+            .or_else(|| wombgift_level(name, ASSUMED_LEVEL).and_then(|v| self.named(name).find(|r| *r.variant == *v)))
             .or_else(|| cheapest(self.named(name)))
     }
     /// For a search box: names that begin with it first.
@@ -70,7 +66,7 @@ impl Poe1 {
         let q = woke_base::text::trim(text).to_lowercase();
         if q.encode_utf16().count() < 2 { return vec![] }
         let (mut begins, mut has) = (vec![], vec![]);
-        for (r, _) in self.list.counted() {
+        for r in &self.rows {
             let name = r.name.to_lowercase();
             if name.starts_with(&q) { begins.push(r) } else if name.contains(&q) { has.push(r) }
             if begins.len() >= most { break }
@@ -82,10 +78,10 @@ impl Poe1 {
 }
 fn is_thin(r: &Item) -> bool { r.gaps >= THIN_GAPS }
 impl Prices for Poe1 {
-    fn price(&self, name: &str, variant: Option<&str>) -> Option<f64> { self.row(name, variant).map(chaos_of) }
+    fn price(&self, name: &str, variant: Option<&str>) -> Option<f64> { self.row(name, variant).map(|r| r.chaos) }
     fn thin(&self, name: &str, variant: Option<&str>) -> Option<u32> { self.row(name, variant).filter(|r| is_thin(r)).map(|r| r.gaps) }
     fn variants(&self, name: &str, skip_thin: bool) -> Option<Spread> {
-        let mut all: Vec<f64> = self.named(name).filter(|r| !skip_thin || !is_thin(r)).map(chaos_of).collect();
+        let mut all: Vec<f64> = self.named(name).filter(|r| !skip_thin || !is_thin(r)).map(|r| r.chaos).collect();
         all.sort_by(f64::total_cmp);
         let mid = all.len() / 2;
         let median = if all.len() % 2 == 1 { all[mid] } else { (all.get(mid.checked_sub(1)?)? + all[mid]) / 2. };

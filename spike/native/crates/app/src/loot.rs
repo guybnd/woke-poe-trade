@@ -32,7 +32,9 @@ pub fn game_of(g: Game) -> LootGame { if g == Game::Poe2 { LootGame::Poe2 } else
 pub fn market_of(book: &PriceBook, clusters: Option<&Clusters>, league: &str, started: Option<f64>) -> ui::Market {
     let mut out = ui::Market { league: league.into(), at: book.updated_at, ..Default::default() };
     if book.is_empty() { return out }
-    let snap = if book.poe2 { woke_loot::ninja::snapshot2(book) } else { woke_loot::ninja::snapshot(book, priced(clusters, league), &day1()) };
+    let snap = if book.poe2 { woke_loot::ninja::snapshot2(book) } else {
+        woke_loot::ninja::snapshot(book, priced(clusters, league), &day1())
+    };
     let now = ui::store::now();
     let game = if book.poe2 { LootGame::Poe2 } else { LootGame::Poe1 };
     out.start = league_start(game, &LeagueStart { league, started_at: started, now, off_in: None, settled_in: None }, &snap.items)
@@ -151,7 +153,6 @@ pub fn run(args: &[String]) {
             let (tell, mut heard) = mpsc::unbounded();
             let told = tell.clone();
             let Ok(market) = crate::overlay::market(game == Game::Poe2, None, move || { let _ = tell.unbounded_send(()); }) else { return };
-            let sources = crate::overlay::sources(&market, || ());
             let client = market.client.clone();
             let clusters = Clusters::new(&client, move || { let _ = told.unbounded_send(()); });
             let Ok(list) = cx.background_spawn(async move { client.leagues().wait() }).await else { return };

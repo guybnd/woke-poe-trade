@@ -41,7 +41,7 @@ fn game(poe2: bool) {
     for (n, c) in cases.iter().enumerate() {
         let book = PriceBook::read(c["text"].as_str().unwrap().into(), "Mirage", poe2, 1.).unwrap();
         let quotes: std::collections::HashMap<String, Quote> = c["quotes"].as_object().unwrap().iter().map(|(k, q)| (k.clone(), Quote { chaos: q["chaos"].as_f64().unwrap(), listings: q["listings"].as_f64().unwrap() })).collect();
-        let px: Box<dyn Prices> = if poe2 { Box::new(Poe2(Arc::new(book))) } else { Box::new(Poe1::new(book.list()).quoted(move |n| quotes.get(n).copied())) };
+        let px: Box<dyn Prices> = if poe2 { Box::new(Poe2(Arc::new(book))) } else { Box::new(Poe1::new(&book).quoted(move |n| quotes.get(n).copied())) };
         let mine = Prefs::read(&c["tool"], poe2);
         let bosses: Vec<_> = if poe2 { two.clone() } else { table::poe1().iter().cloned().chain(nightmare::bosses(nightmare::per_kill(&mine))).collect() };
         let want = c["bosses"].as_array().unwrap();

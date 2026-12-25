@@ -19,9 +19,9 @@ use woke_ui::widgets::tip;
 use woke_window::Say;
 
 impl BossRunsWindow {
-    pub(super) fn kills(&self, it: &Weighed, cx: &mut Context<Self>) -> AnyElement {
-        let (w, money) = (&it.worth, self.money());
-        if self.log.as_ref().is_some_and(|l| l.boss == w.boss.id) { return self.form(it, cx) }
+    pub(super) fn kills(&self, it: &Weighed, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let (win, w, money) = (w, &it.worth, self.money());
+        if self.log.as_ref().is_some_and(|l| l.boss == w.boss.id) { return self.form(it, win, cx) }
         if w.kills == 0 {
             return div().flex().flex_1().items_center().justify_center().gap(px(6.)).p(px(24.)).body(MD).text_color(DIM).child("Log each kill's drops.").child(info("why-log", "Bosses without public rates use your own kill rates.")).into_any_element()
         }
@@ -49,7 +49,7 @@ impl BossRunsWindow {
                 .when(w.drops.iter().any(|d| d.chance.is_some_and(|c| c > 0.)), |d| d.child(sum("Expected").child(money.show("expected", Some(w.loot), MD)))))
             .children(rows).into_any_element()
     }
-    fn form(&self, it: &Weighed, cx: &mut Context<Self>) -> AnyElement {
+    fn form(&self, it: &Weighed, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(log) = &self.log else { return empty("").into_any_element() };
         let several = it.worth.boss.tier == Tier::Nightmare;
         let had = |name: &str| log.drops.iter().find(|d| d.name == name).map_or(0., |d| d.qty);
@@ -64,7 +64,7 @@ impl BossRunsWindow {
         div().flex().flex_col().flex_none().gap(px(8.)).px(PAD).py(px(8.)).body(MD)
             .child(div().text_color(DIM).child(if several { "Tick what this kill dropped. Click again for 2 or 3 of one." } else { "Tick what this kill dropped." }))
             .child(div().flex().flex_wrap().gap(px(4.)).children(chips))
-            .when(!self.now.poe2, |d| d.child(self.other.clone()))
+            .when(!self.now.poe2, |d| d.child(self.other.show("other", |this| &mut this.other, |this, name, variant, cx| this.dropped(&name, variant.as_deref(), cx), &self.at.popups, w, cx)))
             .child(div().flex().gap(px(8.))
                 .child(strong("save-kill").child(icon('\u{f00c}', XS)).child("Save kill").on_click(cx.listener(|this, _, _, cx| {
                     if let Some(l) = this.log.take() { this.of.act(Do::LogKill { boss: l.boss, drops: l.drops }) }

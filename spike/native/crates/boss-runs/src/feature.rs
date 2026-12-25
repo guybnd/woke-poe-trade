@@ -126,7 +126,7 @@ impl BossRuns {
         if let Some((of, shop)) = &self.book && Arc::ptr_eq(of, book) { return Some(shop.clone()) }
         let shop = if book.poe2 { Shop::Two(Arc::new(Poe2(book.clone()))) } else {
             let (out, played) = (self.out.clone(), cx.played().clone());
-            Shop::One(Arc::new(Poe1::new(book.list()).quoted(move |n| out.quote(&played, n))))
+            Shop::One(Arc::new(Poe1::new(book).quoted(move |n| out.quote(&played, n))))
         };
         self.book = Some((book.clone(), shop.clone()));
         Some(shop)

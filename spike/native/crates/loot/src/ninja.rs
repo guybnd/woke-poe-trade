@@ -20,19 +20,9 @@ pub fn cluster_page(json: &str) -> serde_json::Result<Vec<ClusterPrice>> {
 
 /// PoE 1. `day1`: last league's first prices, for what has none yet (empty: leave them out).
 pub fn snapshot(book: &PriceBook, clusters: Vec<ClusterPrice>, day1: &[Price]) -> Snapshot {
-    let mut items = vec![];
-    for (r, chaos) in book.list().counted() {
-        items.push(Price {
-            kind: Str::from(&*r.kind),
-            name: Str::from(&*r.name),
-            variant: Str::from(&*r.variant),
-            chaos,
-            d1: r.d1,
-            d7: r.d7,
-            gaps: Some(r.gaps as f64),
-            day1: false,
-        });
-    }
+    let mut items: Vec<Price> = book.list().counted().map(|(i, chaos)| Price {
+        kind: Str::from(&*i.kind), name: Str::from(&*i.name), variant: Str::from(&*i.variant), chaos, d1: i.d1, d7: i.d7, gaps: Some(i.gaps as f64), day1: false,
+    }).collect();
     let divine = items.iter().find(|i| i.kind == "Currency" && i.name == "Divine Orb" && i.variant.is_empty()).map(|i| i.chaos).filter(|c| *c >= 1.0);
     if !day1.is_empty() {
         items = with_day1(&items, day1);

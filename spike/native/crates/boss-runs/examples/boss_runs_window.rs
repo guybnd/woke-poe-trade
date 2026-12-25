@@ -11,7 +11,7 @@ fn main() { linux::main() }
 #[cfg(target_os = "linux")]
 mod linux {
 use super::stage::Run;
-use gpui::{point, px};
+use gpui::{Bounds, Pixels, point, px};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -116,6 +116,8 @@ impl Play {
         }
         self.r.settle();
     }
+    /// The one in that row.
+    fn beside(&mut self, name: &str, row: Bounds<Pixels>) -> Bounds<Pixels> { self.r.all(name).into_iter().find(|b| (b.center().y - row.center().y).abs() < px(8.)).unwrap_or_else(|| panic!("no {name} in the row")) }
     fn write(&mut self, text: &str) { for c in text.chars() { self.r.key(Box::leak(c.to_string().into_boxed_str())) } }
 }
 
@@ -150,13 +152,14 @@ fn steps(p: &mut Play) {
     let row = p.r.at(&format!("drop-{drop}"));
     p.r.hover(row.center());
     p.r.shot("hover");
-    p.r.click("leave");
+    let leave = p.beside("leave", row);
+    p.r.left(leave.center());
     p.saved("left out", |s| s["dropToggles"][boss][drop] == false);
     p.r.shot("left-out");
     p.r.click("note-undo");
     p.saved("counts again", |s| s["dropToggles"][boss].as_object().unwrap().is_empty());
     // A price of your own, dropped with Escape, then kept with Enter.
-    let price = |p: &mut Play| { let row = p.r.at(&format!("drop-{drop}")); let all = p.r.all("cost"); all.into_iter().find(|b| (b.center().y - row.center().y).abs() < px(8.)).expect("its price") };
+    let price = |p: &mut Play| { let row = p.r.at(&format!("drop-{drop}")); p.beside("cost", row) };
     let at = price(p);
     p.r.left(at.center());
     p.r.at("price-box");
@@ -206,7 +209,7 @@ fn steps(p: &mut Play) {
     p.r.click("Rates & sources");
     p.r.shot("rates");
     let row = p.r.at(&format!("rate-{drop}"));
-    let at = p.r.all("rate").into_iter().find(|b| (b.center().y - row.center().y).abs() < px(8.)).unwrap();
+    let at = p.beside("rate", row);
     p.r.left(at.center());
     p.write("12.5");
     p.r.key("enter");
