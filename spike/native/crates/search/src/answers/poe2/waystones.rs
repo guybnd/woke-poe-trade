@@ -5,9 +5,11 @@ use super::*;
 use crate::text::{letters_of, plain, rank};
 use serde_json::Value;
 use woke_net::js::num;
-use woke_price::maps::plan;
+use woke_price::maps::plan::{Texts, problem};
+use woke_price::maps::poe2::Family;
 use woke_price::maps::settings::{Rating, Ratings};
 use woke_price::maps::shared;
+use woke_price::maps::waystones::{self as rules, Plan, Reward};
 use woke_search_rows::{Cell, Table, TableRow, Tip};
 
 type Roll = [f64; 2];
@@ -23,6 +25,8 @@ struct Tablet { lines: Vec<String>, kind: String, name: String, rolls: Vec<Roll>
 struct Mods { waystone: Vec<Waystone>, tablet: Vec<Tablet> }
 impl Waystone {
     fn gives(&self, reward: &str) -> f64 { self.rewards.get(reward).copied().unwrap_or(0.) }
+    /// As the Planner has it.
+    fn family(&self) -> Family { Family { lines: self.lines.clone(), kind: self.kind.clone(), source: self.source.clone(), rewards: self.rewards.iter().map(|(k, v)| (k.to_string(), (*v).into())).collect(), tiers: vec![], name: String::new(), rolls: vec![], tablets: None } }
     fn gives_text(&self) -> String { self.rewards.iter().map(|(k, v)| format!("{}% more {}", num(*v), word(k))).collect::<Vec<_>>().join(", ") }
 }
 impl Tablet { fn is_on(&self, tablet: &str) -> bool { self.tablets.iter().flatten().any(|t| t == tablet) } }
@@ -158,28 +162,22 @@ fn dangers(mine: &Mine, cx: &Cx) -> Card {
 
 /// The Planner's mods for a reward, ticked as the player has them, and its search.
 fn planned(all: &Mods, reward: Option<&str>, mine: &Mine, cx: &Cx) -> Option<Card> {
-    const REWARDS: [&str; 4] = ["rarity", "pack", "waystones", "magicRare"];
-    let reward = reward.or(mine.planner["goal"].as_str()).filter(|r| REWARDS.contains(r)).unwrap_or("rarity");
-    let counts = plan::Counts::read(&mine.planner, 2);
-    let of = |m: &Waystone| plan::Mod { key: m.lines[0].clone(), lines: m.lines.clone(), prefix: m.kind == "P", value: m.gives(reward) };
-    let bad = |key: &str| mine.waystone(key) == Some(Rating::Deadly);
-    let list = plan::listed(all.waystone.iter().map(of));
+    let mut p = Plan::read(&mine.planner);
+    if let Some(r) = reward.and_then(Reward::of) { p.goal = r }
+    let reward = p.goal.key();
+    let mods: Vec<Family> = all.waystone.iter().map(Waystone::family).collect();
+    let list = rules::rows(&mods, p.goal);
     if list.is_empty() { return None }
-    let avoid: Vec<plan::Mod> = all.waystone.iter().map(of).filter(|m| bad(&m.key) && !list.iter().any(|l| l.key == m.key)).collect();
-    let line = match reward { "rarity" => r"em rarity: \+", "pack" => r"ck size: \+", "waystones" => r"op chance: \+", _ => r"(ster rarity|re monsters): \+" };
-    let total = mine.planner["total"].as_f64().filter(|t| *t > 0.).map(|t| (line, t as u32, reward == "waystones"));
-    let plan = plan::Waystones::new(all.waystone.iter().map(|m| &m.lines[..]).collect(), &counts, total);
-    let ticks = plan.ticks(&list, &avoid, bad);
-    let mut sub = format!("At least {} of {} ticked mods", counts.need, ticks.ticked.len());
-    if let Some(p) = counts.problem(&ticks.ticked) { sub += &format!(" · {p}") }
+    let (ratings, texts) = (mine.poe2.as_ref().map(|p| p.waystone.ratings.clone()).unwrap_or_default(), Texts::default());
+    let avoid = rules::rated_avoid(&mods, &list, &ratings);
+    let ticks = rules::ticks(&list, &p, &ratings, &mods, &avoid, &texts);
+    let mut sub = format!("At least {} of {} ticked mods", p.counts.need, ticks.ticked.len());
+    if let Some(p) = problem(&list, &ticks.ticked, &p.counts) { sub += &format!(" · {p}") }
     let of = format!("More {}", word(reward));
-    let rows = list.iter().take(MOST).map(|m| TableRow::new(vec![Cell::sub(m.lines.join(", "), Some(if m.prefix { "Prefix" } else { "Suffix" }.into())), format!("+{}%", num(m.value)).into(), if ticks.ticked.iter().any(|t| t.key == m.key) { "yes" } else { "no" }.into()])).collect();
-    let (says, copy) = match plan.stash(&ticks) {
-        plan::Stash::Found(t) => (format!("Stash search: {t}"), Some(t)),
-        plan::Stash::None(why) => (why, None),
-        plan::Stash::Many => ("Too many combinations for a stash search.".into(), None),
-        plan::Stash::Long(_) => ("Too long for the stash box: use the trade search in Map mods, Planner tab.".into(), None),
-    };
+    let rows = list.iter().take(MOST).map(|m| TableRow::new(vec![Cell::sub(m.lines.join(", "), Some(if m.prefix { "Prefix" } else { "Suffix" }.into())), format!("+{}%", num(m.value)).into(), if ticks.ticked.contains(&m.key) { "yes" } else { "no" }.into()])).collect();
+    let found = rules::stash_waystones(&ticks.seen, &ticks.ticked, &p, &mods, &avoid, &texts);
+    let copy = found.usable().then(|| found.text.clone());
+    let says = match &copy { Some(t) => format!("Stash search: {t}"), None => found.problem.unwrap_or_else(|| "Too long for the stash box: use the trade search in Map mods, Planner tab.".into()) };
     let mut c = card(cx, format!("poe2-waystone-plan:{reward}"), format!("Waystone planner: {}", word(reward)), sub, "fas fa-map", WAYSTONES).section(Section::table(Table::new(&["Mod", &of, "Ticked"], rows))).section(Section::line(says));
     if let Some(t) = copy { c.actions.insert(0, Action::copy("Copy stash search", t)) }
     Some(c)
