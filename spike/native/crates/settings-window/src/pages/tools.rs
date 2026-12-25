@@ -113,7 +113,7 @@ pub fn campaign(poe2: bool) -> Page {
             .add("Add a zone note", |all, _| json!({ "id": next_id(all), "zone": "", "text": "" })))]).folded()
 }
 /// Campaign's and the run timer's own: each game has one.
-fn follow_char() -> Row { Row::text("char", "Character", or_poe2("charName", "charNamePoe2"), "The one you play").hint("Only follow this character's level-ups. Empty: whoever you played last.") }
+fn follow_char() -> Row { Row::text("char", "Character", or_poe2("charName", "charNamePoe2"), "The one you play").whole().hint("Only follow this character's level-ups. Empty: whoever you played last.") }
 
 pub fn run_timer(poe2: bool) -> Page {
     let runs = move |see: &See| each(if see.poe2 { &see.tool()["poe2"]["history"] } else { &see.tool()["history"] }).count();
@@ -142,7 +142,7 @@ pub fn lab(_: bool) -> Page {
             Row::switch("auto", "Load the layout at Aspirants' Plaza", tool("autoOpen"), true).hint("Into the lab icon as you enter: the usual difficulty first, then the real one from the first room."),
             Row::lines("notes", "Lab notes", tool("notes"), "Gems you're after, trial status, tips…"),
         ])
-        .part("Layout pages", URLS.iter().map(|u| Row::text(format!("url-{}", u.0), u.1, tool("urls").at(u.0), u.2)).collect()).hint("Leave empty to use poelab.com's daily pages.")
+        .part("Layout pages", URLS.iter().map(|u| Row::text(format!("url-{}", u.0), u.1, tool("urls").at(u.0), u.2).whole()).collect()).hint("Leave empty to use poelab.com's daily pages.")
 }
 pub fn lab_gems(_: bool) -> Page {
     Page::new("woke-lab-gems").part("", vec![
@@ -154,10 +154,10 @@ pub fn lab_gems(_: bool) -> Page {
 }
 pub fn challenges(_: bool) -> Page {
     Page::new("woke-challenges").part("", vec![
-        Row::text("account", "Account name", all("accountName"), "Name#1234").hint("No login needed, but your profile has to be public for progress to sync. Manual ticks work without it.")
+        Row::text("account", "Account name", all("accountName"), "Name#1234").whole().hint("No login needed, but your profile has to be public for progress to sync. Manual ticks work without it.")
             .shown(|see| if text(&see.all()["accountName"]).trim().is_empty() { "Set it to sync progress from your profile".into() } else { String::new() }),
         Row::switch("dock", "Show an icon in the dock", tool("dockIcon"), false).hint("With your count and the next challenges."),
-        Row::text("url", "Guide page", tool("url"), "https://craniumviolence.github.io/").wide(),
+        Row::text("url", "Guide page", tool("url"), "https://craniumviolence.github.io/").wide().whole(),
     ])
 }
 
