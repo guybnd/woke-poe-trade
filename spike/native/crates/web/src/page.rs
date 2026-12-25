@@ -196,6 +196,14 @@ pub fn own(list: Vec<([i32; 4], Vec<[i32; 4]>)>, away: bool) {
     REGION.with(|r| { let mut r = r.borrow_mut(); (r.own, r.away) = (list, away) });
     cut();
 }
+/// For the log, of the first of them: how it stands, over which window. Nothing if that is as it was last told.
+pub fn told(overlay: isize) -> Option<String> {
+    thread_local!(static LAST: RefCell<String> = RefCell::default());
+    let window = window_of()?;
+    let (at, cuts, unseen) = REGION.with(|r| { let r = r.borrow(); r.own.first().map(|(at, cuts)| (*at, cuts.len(), r.unseen)) })?;
+    let line = format!("{} parts lie over it{}, {}", cuts, if unseen { ", the page's own tools rest" } else { "" }, super::above::told(window.0 as isize, overlay, at));
+    (LAST.with(|l| l.replace(line.clone())) != line).then_some(line)
+}
 pub fn own_keys(on: bool) {
     if REGION.with(|r| std::mem::replace(&mut r.borrow_mut().own_keys, on)) != on { cut() }
 }

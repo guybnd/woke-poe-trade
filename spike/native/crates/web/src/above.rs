@@ -7,6 +7,7 @@
 //! thread gets to it, in the middle of its first drawing. So the others are lifted once it has moved
 //! ([`rose`]), not when it was asked to.
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
+use windows::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, GetWindowRgn, PtInRegion, RGN_ERROR};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 fn hwnd(w: isize) -> HWND { HWND(w as _) }
@@ -27,7 +28,8 @@ pub fn is_over(window: isize, under: isize) -> bool {
     }
     false
 }
-/// For the log, of a site at this place: what a click in its middle reaches, and how the browser window lies.
+/// For the log, of a site at this place: whether the browser window is cut out in its middle, what a click there
+/// reaches, and how the window lies.
 pub fn told(window: isize, under: isize, [x, y, w, h]: [i32; 4]) -> String {
     let (mut r, mut name) = (RECT::default(), [0u16; 64]);
     unsafe {
@@ -35,8 +37,12 @@ pub fn told(window: isize, under: isize, [x, y, w, h]: [i32; 4]) -> String {
         let hit = WindowFromPoint(POINT { x: r.left + x + w / 2, y: r.top + y + h / 2 });
         let top = GetAncestor(hit, GA_ROOT).0 as isize;
         let n = GetClassNameW(hit, &mut name).max(0) as usize;
-        let who = if top == window { "the browser window" } else if top == under { "the overlay" } else { "another window" };
-        format!("its middle is {who}'s ({}); the browser window is {}, {} the overlay, at {},{} {}x{}", String::from_utf16_lossy(&name[..n]), if IsWindowVisible(hwnd(window)).as_bool() { "shown" } else { "hidden" }, if is_over(window, under) { "over" } else { "under" }, r.left, r.top, r.right - r.left, r.bottom - r.top)
+        // Ours by name, which part of it: the window's own class there means that the site's isn't in it.
+        let who = if top == window { format!("the browser window's ({})", String::from_utf16_lossy(&name[..n])) } else if top == under { "the overlay's".into() } else { "another window's".to_string() };
+        let region = CreateRectRgn(0, 0, 0, 0);
+        let cut = GetWindowRgn(hwnd(window), region) != RGN_ERROR && !PtInRegion(region, x + w / 2, y + h / 2).as_bool();
+        let _ = DeleteObject(region.into());
+        format!("its middle is {who}{}; the browser window is {}, {} the overlay, at {},{} {}x{}", if cut { ", cut out of the browser window" } else { "" }, if IsWindowVisible(hwnd(window)).as_bool() { "shown" } else { "hidden" }, if is_over(window, under) { "over" } else { "under" }, r.left, r.top, r.right - r.left, r.bottom - r.top)
     }
 }
 /// All of them, the last on top. Waits for none.

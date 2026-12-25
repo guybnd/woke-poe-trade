@@ -29,7 +29,7 @@ impl Overlay {
         let now = if away { vec![] } else {
             let windows = self.windows.read(cx);
             site::placed(windows, |owner| {
-                let mut front = Front { at: tip.into_iter().chain(self.dock.read(cx).popup_at()).chain(self.steps_at(cx)).collect(), named: vec![] };
+                let mut front = Front { at: tip.into_iter().chain(self.dock.read(cx).popup_at()).chain(self.steps_at(cx)).chain(self.play.icons.read(cx).front().iter().copied()).collect(), named: vec![] };
                 let layers = self.layers_drawn(cx);
                 let from = owner.and_then(|id| layers.iter().position(|l| *l == Layer::Tool(id))).map_or(0, |i| i + 1);
                 for l in layers.into_iter().skip(from) {
@@ -54,6 +54,7 @@ impl Overlay {
                 let owner = owner();
                 self.windows.clone().update(cx, |all, cx| all.close_menus(cx));
                 self.dock.update(cx, |d, cx| d.close_popup(cx));
+                self.play.icons.update(cx, |p, cx| p.pressed_beside(cx));
                 if let Some(id) = owner { self.raise(Layer::Tool(id), cx) }
             }
             Heard::Key(key) => match key.as_str() {
