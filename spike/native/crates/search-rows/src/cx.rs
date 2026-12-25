@@ -33,6 +33,8 @@ pub struct Cx<'a> {
 impl Cx<'_> {
     /// `Prices::of`.
     pub fn price(&self, name: &str) -> Option<f64> { self.prices.of(name) }
+    /// Of one version, when one is named.
+    pub fn price_of(&self, name: &str, variant: Option<&str>) -> Option<f64> { variant.map_or_else(|| self.price(name), |v| self.prices.variant(name, v)) }
 }
 
 /// A league's prices, by name.

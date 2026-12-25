@@ -7722,6 +7722,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-search-rows"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+ "woke-base",
+ "woke-core",
+ "woke-net",
+]
+
+[[package]]
 name = "woke-searches"
 version = "0.0.0"
 dependencies = [
@@ -7745,24 +7757,6 @@ dependencies = [
  "woke-tree",
  "woke-ui",
  "woke-window",
-]
-
-[[package]]
-name = "woke-sessions"
-version = "0.0.0"
-dependencies = [
- "flate2",
- "regex",
- "serde",
- "serde_json",
- "woke-base",
- "woke-clock",
- "woke-core",
- "woke-feature",
- "woke-net",
- "woke-play",
- "woke-price",
- "woke-settings",
 ]
 
 [[package]]

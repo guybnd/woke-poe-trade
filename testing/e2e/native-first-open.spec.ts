@@ -26,6 +26,16 @@ async function flush (app: FakeApp): Promise<Config> {
   await app.waitForReceived('CLIENT->MAIN::config-flushed')
   return JSON.parse(app.lastSavedContents()!)
 }
+/** The same once the page has saved all it filled in. The app joins a save on its way with its own change; the fake one hands it back, and the change is gone. */
+async function settled (app: FakeApp): Promise<Config> {
+  let now = ''
+  await expect.poll(async () => {
+    const was = now
+    now = JSON.stringify(await flush(app))
+    return now === was
+  }, { timeout: 25_000, intervals: [700] }).toBe(true)
+  return JSON.parse(now)
+}
 
 for (const game of ['poe1', 'poe2'] as const) {
   test(`every tool saved bare fills in at the next start (${game})`, async ({ overlay, fakeApp, page }) => {
@@ -134,7 +144,7 @@ for (const game of ['poe1', 'poe2'] as const) {
           c.widgets = c.widgets.filter((w: Config) => w.wmType !== 'woke-campaign' && (timer || w.wmType !== 'woke-run-timer'))
         }
       })
-      const c = await flush(fakeApp)
+      const c = await settled(fakeApp)
       const wmId = Math.max(...c.widgets.map((w: Config) => w.wmId)) + 1
       // As Settings::place and Overlay::open_tool leave them.
       c.widgets.push({ wmId, wmType: 'woke-campaign', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['uninitialized'] })
