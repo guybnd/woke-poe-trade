@@ -290,8 +290,10 @@ impl Store {
 
     fn write(&self) {
         // Or no save would ever be written again, and the end of the app would wait for this one.
+        let under_way = Mutex::new(None::<String>);
         let _ended = on_panic(|| {
             let mut s = self.state.lock().anyway();
+            s.pending = s.pending.take().or(under_way.lock().anyway().take());
             (s.writing, s.worker) = (false, false);
             drop(s);
             self.idle.notify_all();
@@ -305,6 +307,7 @@ impl Store {
             };
             let (temp, refused) = (s.temp, s.refused);
             drop(s);
+            *under_way.lock().anyway() = Some(contents.clone());
             let target = self.path(temp);
             let put = files::make_dir(&self.dir).and_then(|_| {
                 self.back_up(&target, temp);
@@ -346,6 +349,12 @@ impl Store {
         let until = Instant::now() + within;
         let mut s = self.state.lock().anyway();
         s.hurry = true;
+        // Left by a write that broke off: nobody else is at it.
+        if let Some(contents) = s.pending.clone().filter(|_| !s.worker)
+            && write_swapped(&self.path(s.temp), &contents).is_ok()
+        {
+            (s.pending, s.refused) = (None, 0);
+        }
         if s.refused > 0 && s.pending.is_some() {
             s.writing = true;
             self.again.notify_all();
@@ -358,7 +367,7 @@ impl Store {
             s = self.idle.wait_timeout(s, left).anyway().0;
         }
         s.hurry = false;
-        match (s.worker, s.refused > 0 && !s.lost) {
+        match (s.worker || s.pending.is_some(), s.refused > 0 && !s.lost) {
             (false, _) => End::Saved,
             (_, true) => End::Beside,
             _ => End::Lost,

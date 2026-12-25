@@ -237,4 +237,13 @@ fn a_write_that_broke_off_is_not_the_last() {
     app.edit(|v| v["n"] = 2.into());
     assert!(soon(|| read(&pc.at())["n"] == 2));
     assert_eq!(app.last_try(Duration::from_secs(5)), End::Saved);
+    // The app ends before another save comes: the one that broke off goes in, or is told of.
+    *log.0.lock().unwrap() = false;
+    pc.hold();
+    app.edit(|v| v["n"] = 3.into());
+    assert!(soon(|| *log.0.lock().unwrap()));
+    assert_eq!(app.last_try(Duration::from_secs(1)), End::Lost);
+    pc.let_go();
+    assert_eq!(app.last_try(Duration::from_secs(5)), End::Saved);
+    assert_eq!(read(&pc.at())["n"], 3);
 }

@@ -266,7 +266,7 @@ impl UnidPrices {
     pub fn new(client: &Client, store_dir: PathBuf, changed: impl Fn() + Send + Sync + 'static) -> Self {
         // Both games have a Standard, and uniques of the same name.
         let file = store_dir.join(if client.options().poe2 { "unid-prices-poe2.json" } else { "unid-prices.json" });
-        let stored = woke_base::file::load(&file, |b| serde_json::from_slice(b).ok()).unwrap_or_default();
+        let stored = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let state = Mutex::new((Quotes::new(stored, client.now()), None, false));
         let shared = Arc::new(Shared { client: client.clone(), file, state, wake: Condvar::new(), changed: Box::new(changed) });
         let working = shared.clone();

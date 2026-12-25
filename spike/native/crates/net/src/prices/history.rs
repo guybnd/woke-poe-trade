@@ -333,7 +333,7 @@ pub struct History {
 impl History {
     pub fn new(client: &Client, store_dir: &Path) -> Self {
         let file = store_dir.join("ninja-daily.json");
-        let store = woke_base::file::load(&file, |b| serde_json::from_slice(b).ok()).unwrap_or_default();
+        let store = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         History { client: client.clone(), file: Arc::new(file), state: Arc::new(Mutex::new(State { store, ..Default::default() })), turn: Arc::default() }
     }
 

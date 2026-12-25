@@ -412,9 +412,11 @@ impl Stash {
         let ended = on_panic(|| {
             let mut st = self.state.lock().anyway();
             (st.status.running, st.status.progress, st.status.error) = (false, None, Some(Fail::new("failed", super::BROKE)));
-            (st.answer, st.running) = (st.status.json(), false);
+            let shown = st.status.json();
+            (st.answer, st.running) = (shown.clone(), false);
             drop(st);
             self.done.notify_all();
+            r.site.event("stash-reader", shown);
         });
         self.run(r, quiet);
         drop(ended);

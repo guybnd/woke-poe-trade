@@ -56,11 +56,16 @@ pub fn whole(file: &Path, how: &How, each: impl FnOnce(&mut BufWriter<File>) -> 
     put().inspect_err(|_| { let _ = std::fs::remove_file(how.beside); })
 }
 
-/// Files that were there and couldn't be read: `keep` and `cache` leave them alone until `read` works again.
+/// Files that a store couldn't start from, though they are there: `keep` leaves them alone until a read works.
 static UNREAD: Mutex<Vec<PathBuf>> = Mutex::new(vec![]);
 
 fn put(file: &Path, bytes: &[u8], flush: bool) -> io::Result<()> {
-    if crate::lock(&UNREAD).iter().any(|f| f == file) { return Err(io::Error::other("not written over: what is in it couldn't be read")) }
+    if flush {
+        let mut unread = crate::lock(&UNREAD);
+        // One that is gone by now has nothing left to lose.
+        if std::fs::metadata(file).is_err_and(|e| e.kind() == ErrorKind::NotFound) { unread.retain(|f| f != file) }
+        if unread.iter().any(|f| f == file) { return Err(io::Error::other("not written over: what is in it couldn't be read")) }
+    }
     if let Some(dir) = file.parent() { std::fs::create_dir_all(dir)? }
     whole(file, &How { beside: &beside(file, ".tmp"), waits: SHORT, flush }, |f| f.write_all(bytes)).map_err(|e| e.1)
 }
@@ -73,20 +78,20 @@ pub fn cache(file: &Path, bytes: &[u8]) -> io::Result<()> { put(file, bytes, fal
 /// be read loses what is in it.
 pub fn read(file: &Path) -> io::Result<Option<Vec<u8>>> {
     let read = match patient(SHORT, || std::fs::read(file)) { Err(e) if e.kind() == ErrorKind::NotFound => Ok(None), r => r.map(Some) };
-    let mut unread = crate::lock(&UNREAD);
-    unread.retain(|f| f != file);
-    if read.is_err() { unread.push(file.into()) }
+    if read.is_ok() { crate::lock(&UNREAD).retain(|f| f != file) }
     read
 }
 /// The same, and what is in it. A damaged one, of which `parse` makes nothing, is put aside for the player: None.
 pub fn strict<T>(file: &Path, parse: impl FnOnce(&[u8]) -> Option<T>) -> io::Result<Option<T>> {
-    let Some(bytes) = read(file)? else { return Ok(None) };
-    let what = parse(&bytes);
-    if what.is_none() { std::fs::rename(file, broken(file)).inspect_err(|_| crate::lock(&UNREAD).push(file.into()))? }
-    Ok(what)
+    let unread = |e| { let mut all = crate::lock(&UNREAD); if !all.iter().any(|f| f == file) { all.push(file.into()) } e };
+    let Some(bytes) = read(file).map_err(unread)? else { return Ok(None) };
+    if let Some(what) = parse(&bytes) { return Ok(Some(what)) }
+    // Gone: another one put it aside just now.
+    match std::fs::rename(file, broken(file)) { Err(e) if e.kind() != ErrorKind::NotFound => Err(unread(e)), _ => Ok(None) }
 }
 /// What a store starts with: `file::load(&file, |b| serde_json::from_slice(b).ok())`. None: nothing kept
-/// yet, or not to be read now. Then `keep` and `cache` don't write over it, so a store needs no care of its own.
+/// yet, or not to be read now. Then `keep` doesn't write over it, so a store needs no care of its own.
+/// For what the player would miss: what goes through `cache` is simply read.
 pub fn load<T>(file: &Path, parse: impl FnOnce(&[u8]) -> Option<T>) -> Option<T> { strict(file, parse).ok().flatten() }
 
 #[cfg(test)]
@@ -146,8 +151,21 @@ mod tests {
         assert_eq!(load(&f, text), None);
         std::fs::remove_dir(&f).unwrap();
         std::fs::rename(&away, &f).unwrap();
-        assert!(keep(&f, b"{}").is_err() && cache(&f, b"{}").is_err());
+        assert!(keep(&f, b"{}").is_err());
         assert_eq!(load(&f, text).as_deref(), Some("{1}"));
+        // A read that isn't a store's first shuts nothing: what is in memory is newer.
+        std::fs::rename(&f, &away).unwrap();
+        std::fs::create_dir(&f).unwrap();
+        assert!(read(&f).is_err());
+        std::fs::remove_dir(&f).unwrap();
+        keep(&f, b"{3}").unwrap();
+        // Nor does one that is gone by now.
+        std::fs::remove_file(&f).unwrap();
+        std::fs::create_dir(&f).unwrap();
+        assert_eq!(load(&f, text), None);
+        std::fs::remove_dir(&f).unwrap();
+        keep(&f, b"{4}").unwrap();
+        std::fs::remove_file(&away).unwrap();
         keep(&f, b"half").unwrap();
         assert_eq!((load(&f, text), f.exists()), (None, false));
         keep(&f, b"{2}").unwrap();

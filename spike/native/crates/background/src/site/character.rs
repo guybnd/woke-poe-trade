@@ -287,6 +287,7 @@ impl Character {
             (st.running, st.error, st.answer) = (false, Some(super::BROKE.into()), Value::Null);
             drop(st);
             self.done.notify_all();
+            r.site.event("character-sync", self.status(r));
         });
         r.site.event("character-sync", self.status(r));
         let error = self.run(r).err();

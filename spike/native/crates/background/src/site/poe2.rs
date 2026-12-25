@@ -582,7 +582,7 @@ impl Poe2 {
             }
             st.starting = true;
         }
-        let ended = on_panic(|| self.broke());
+        let ended = on_panic(|| self.broke(r, league));
         let due = self.due(r, league, account, manual);
         if due {
             self.set_gate(r.site.now(), None);
@@ -594,11 +594,13 @@ impl Poe2 {
     }
 
     /// A sync that ended in a panic isn't under way.
-    fn broke(&self) {
+    fn broke(&self, r: &Reader, league: &str) {
         let mut st = self.state.lock().anyway();
         (st.starting, st.running) = (false, None);
         (st.status.running, st.status.phase, st.status.progress) = (false, None, None);
         st.status.error = Some(Fail::new("failed", super::BROKE));
+        drop(st);
+        self.progress(r, league, |_| {});
     }
 
     fn due(&self, r: &Reader, league: &str, account: &str, manual: bool) -> bool {
@@ -624,7 +626,7 @@ impl Poe2 {
     /// The sync `begin` said is due. Takes minutes.
     /// `opened` hears when the saved stash was read, or couldn't be.
     pub fn run(&self, r: &Reader, league: &str, account: &str, opened: Sender<()>) {
-        let ended = on_panic(|| self.broke());
+        let ended = on_panic(|| self.broke(r, league));
         let done = self.sync(r, league, account, opened);
         drop(ended);
         self.state.lock().anyway().running = None;

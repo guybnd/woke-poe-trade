@@ -1,4 +1,5 @@
 //! The quiet facts of the header: dust, High roll, Base price. Worked out when the check opens or changes.
+use woke_base::lock;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use super::cards::Special;
@@ -217,12 +218,12 @@ pub(crate) struct Folds { file: PathBuf, shut: Mutex<BTreeSet<String>> }
 impl Folds {
     pub fn open(kept: &Path) -> Folds {
         let file = kept.join("folded.json");
-        let shut = woke_base::file::load(&file, |b| serde_json::from_slice(b).ok()).unwrap_or_default();
+        let shut = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         Folds { file, shut: Mutex::new(shut) }
     }
-    pub fn is_open(&self, id: &str) -> bool { self.shut.lock().is_ok_and(|s| !s.contains(id)) }
+    pub fn is_open(&self, id: &str) -> bool { !lock(&self.shut).contains(id) }
     pub fn toggle(&self, id: &str) {
-        let Ok(mut shut) = self.shut.lock() else { return };
+        let mut shut = lock(&self.shut);
         if !shut.remove(id) { shut.insert(id.into()); }
         let _ = serde_json::to_vec(&*shut).map(|b| woke_base::file::cache(&self.file, &b));
     }
