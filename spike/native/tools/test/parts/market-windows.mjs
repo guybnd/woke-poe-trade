@@ -6,6 +6,7 @@ import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
+import { flipPrices, price } from './made-prices.mjs'
 import { config } from './settings-page.mjs'
 import { wants } from './windows.mjs'
 
@@ -278,8 +279,8 @@ const small = part('flips-and-disenchant', 130, "Flips has its families, each wi
   for (const t of tabs()) {
     await press(p, FLIPS, t)
     // Its prices, or in words that poe.ninja has none: never a skeleton that stays.
-    // The saved answers price Scarabs and Essences: there it has rows, or finds none worth it.
-    const priced = /scarab|essence/i.test(t)
+    // Essences and Fossils have prices in the saved answers too: there it has rows, or finds none worth it.
+    const priced = /fossil|essence/i.test(t)
     finds.check(`Flips, ${t.slice(4)}: ${priced ? 'it has its list' : 'it shows something'}`, await p.wait(() => inBox(p, flips()).some(a => (priced ? /^(row-\d+$|odds$|none-)/ : /^(row-\d+|odds$|no-|none-)/).test(a[0])), 6000), names(p, flips()))
   }
   await p.keep('flips')
@@ -353,14 +354,14 @@ const past = (c, game) => {
   const own = { watchlist: [{ ...DEAR[game], aboveDiv: 0.5, belowDiv: null }] }
   wants(c, MARKET, game === 2 ? { poe2: { ...own, minChaos: 5, typeFilter: '' } } : own)
 }
-const open_ = change => async ctx => {
-  const s = await start(ctx => ({ run: 'tools', title: `Woke market ${ctx.game}`, saved: true, page: false, change: c => change(c, ctx.game) }))(ctx)
+const open_ = (change, saved = true) => async ctx => {
+  const s = await start(ctx => ({ run: 'tools', title: `Woke market ${ctx.game}`, saved, page: false, change: c => change(c, ctx.game) }))(ctx)
   s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
   return s
 }
 export default [
   { name: 'market-window', page: true, start: 60000, open: open_(settings), parts: [market] },
   { name: 'market-alert', page: true, start: 60000, open: open_(past), parts: [alert] },
-  { name: 'price-tools', page: true, games: [1], start: 60000, open: open_(settings), parts: [decks, small, toWeights, onCard] },
+  { name: 'price-tools', page: true, games: [1], start: 60000, open: open_(settings, web => price(web, flipPrices())), parts: [decks, small, toWeights, onCard] },
   { name: 'big-card', page: true, games: [1], start: 60000, open: open_(c => { settings(c, 1); wants(c, DECKS, { hitDiv: 1, hitPopup: true, hitSound: true }) }), parts: [hit] }
 ]
