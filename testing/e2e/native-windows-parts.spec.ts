@@ -19,8 +19,8 @@ test.skip(!only, 'the Windows test plays these; WOKE_PARTS=1 tries them on the p
 /** One thing gone wrong on purpose, for each part: it then has to fail. */
 const BREAKS: Record<string, string> = {
   // The settings never reach the file.
-  'regex-and-search-tools': 'saves', 'save-from-poe-re': 'saves', 'poe-1-tool-windows': 'saves',
-  'other-tool-windows': 'copy', 'other-tool-windows/campaign': 'empty', 'tool-data': 'empty',
+  'poe-1-tool-windows': 'saves',
+  'other-tool-windows': 'copy', 'tool-data': 'empty',
   // Drawn 8 pixels beside where the page says; a page of another size; a window that keeps its pixels.
   'overlay-on-the-game': 'beside,wide,pixels'
 }
@@ -93,8 +93,7 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
     game: name,
     patch: (c: any) => {
       if (game === 2) poe2League(c)
-      const change = area.name === 'tool-windows-bare' ? SETTINGS.bare : SETTINGS.tools
-      change(c, game)
+      SETTINGS.tools(c, game)
     }
   })
   const session = { log: [] as string[], over: false, until: () => new Promise(() => {}) }
@@ -175,7 +174,7 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
           at = n
           await page.setViewportSize(pageOf(n[2] + by, n[3]))
           await page.waitForTimeout(300)
-          if (was) await page.addStyleTag({ content: `#overlay-window > [data-wm-type="woke-regex-library"] { translate: ${n[2] === ctx.screen.w ? 0 : 34}px 0 }` })
+          if (was) await page.addStyleTag({ content: `#overlay-window > [data-wm-type="woke-megalo"] { translate: ${n[2] === ctx.screen.w ? 0 : 34}px 0 }` })
           break
         }
         // The overlay goes with its game, and is shut when that is back.
@@ -280,10 +279,9 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
   return { p, s, ctx: { ...ctx, again }, shut: () => own.shut(), NotReached }
 }
 
-const AREAS = ['tool-windows', 'tool-windows-bare', 'tool-windows-poe1', 'tool-windows-over']
+const AREAS = ['tool-windows', 'tool-windows-poe1', 'tool-windows-over']
 const PARTS: Record<string, string[]> = {
-  'tool-windows': ['other-tool-windows', 'regex-and-search-tools', 'save-from-poe-re', 'tool-data'],
-  'tool-windows-bare': ['other-tool-windows/campaign'],
+  'tool-windows': ['other-tool-windows', 'tool-data'],
   'tool-windows-poe1': ['poe-1-tool-windows'],
   'tool-windows-over': ['overlay-on-the-game']
 }

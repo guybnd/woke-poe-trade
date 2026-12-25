@@ -7,12 +7,13 @@ import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { TIMER, shutOwn, step } from './campaign.mjs'
 import { INFO, pageOf } from './item-info.mjs'
-import { openOffers, whisper } from './trades-read.mjs'
+import { LIB, mustLibrary } from './library-window.mjs'
+import { openOffers, spot, whisper } from './trades-read.mjs'
 import { readerOn } from './net-worth.mjs'
 import { library, wants } from './windows.mjs'
 import { searchUp } from './ctrl-space.mjs'
 
-const O = 'overlay', TRADES = 'woke-trade', LIB = 'woke-regex-library'
+const O = 'overlay', TRADES = 'woke-trade'
 const show = v => JSON.stringify(v)
 /** `Ctrl + Alt + J` as `key` wants it. */
 const chord = k => k.replaceAll(' ', '')
@@ -400,10 +401,9 @@ const back = part('mouse-back', 90, "The mouse's Back button over a price check 
   }
   await p.tidy()
 
-  await p.must(LIB, 'regex library')
-  const box = await p.box('[data-widget-drag]', LIB)
-  await over(box, 'a tool')
-  finds.check('Back shuts the tool under it', await p.wait(async () => !await p.shows(LIB), 3000), show(await p.tools()))
+  await mustLibrary(p)
+  await over(await spot(p, LIB, 'title'), "a tool's window")
+  finds.check('Back shuts the tool under it', await p.gone(O, LIB), p.places(O).map(a => a[0]).slice(0, 40).join(', '))
 })
 
 // ---- a key with nothing to work on ----

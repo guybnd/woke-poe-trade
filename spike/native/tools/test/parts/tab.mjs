@@ -7,12 +7,13 @@ import net from 'node:net'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
+import { LIB, mustLibrary } from './library-window.mjs'
 import { played } from './looks.mjs'
+import { says } from './trades-read.mjs'
 
 const show = v => JSON.stringify(v)
 /** A line of "Log keys": only hotkeys are named. */
 const KEYS = /(a key|key \w+) (down|up)/
-const LIB = 'woke-regex-library'
 const free = () => new Promise((resolve, reject) => { const s = net.createServer(); s.on('error', reject); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)) }) })
 
 /** A tab, and every word the app sends it. */
@@ -97,8 +98,8 @@ const parts = [
     const names = await tab.js(`fetch('/config').then(r => r.json()).then(c => ${list(ctx)}(JSON.parse(c.contents)).map(e => e.name))`)
     finds.check("it has the player's settings", show(names) === show(['Test 1', 'Test 2', 'Test 3']), show(names))
     await tab.save(`all => { ${list(ctx)}(all)[0].name = 'Named in a tab' }`)
-    await p.must(LIB, 'regex library')
-    finds.check('a change there shows in the app', await p.wait(() => p.js(`document.querySelector('[data-wm-type="${LIB}"]')?.textContent.includes('Named in a tab')`), 5000, 150))
+    await mustLibrary(p)
+    finds.check('a change there shows in the app', await p.wait(() => says(p, LIB, 'Named in a tab'), 5000, 150))
     await p.keep('changed-in-a-tab')
     finds.check('and it is kept', await p.wait(() => { try { return fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8').includes('Named in a tab') } catch { return false } }, 5000, 150))
   }),
