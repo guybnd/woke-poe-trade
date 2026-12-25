@@ -76,7 +76,8 @@ fn main() {
     if args.first().is_some_and(|a| a == "sign-in" || a == "signed-in") { return sign_in::run(args[0] == "signed-in") }
     if args.iter().any(|a| a == "--log") { faults::print() }
     performance::all();
-    if admin::at_start(&args) { return }
+    // It may ask for rights first.
+    if woke_install::guard::asks(|| admin::at_start(&args)) { return }
     if here.is_none() && faults::watch(&args) { return }
     faults::report(&args);
     again::wait_for_last(&args);
@@ -89,7 +90,7 @@ fn main() {
     memory::follow();
     wakes::follow();
     web::end_left();
-    #[cfg(feature = "test-build")]
+    #[cfg(any(feature = "test-build", feature = "wine-build"))]
     made_up::without_window();
     // A start for a try, by hand and without a made-up home, keeps its filters to itself.
     let tries = args.iter().any(|a| matches!(a.as_str(), "--offline" | "--no-setup" | "--key"));

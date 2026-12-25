@@ -35,6 +35,7 @@ VIAddVersionKey LegalCopyright "${PUBLISHER}"
 !insertmacro MUI_LANGUAGE "English"
 
 Var Open
+Var Updated
 
 Function .onInit
   SetShellVarContext current
@@ -47,6 +48,13 @@ Function .onInit
   ${EndIf}
   ; Today's app runs a new setup as /S --updated --force-run.
   StrCpy $Open 1
+  StrCpy $Updated ""
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "--updated" $1
+  ${IfNot} ${Errors}
+    StrCpy $Updated " --updated"
+  ${EndIf}
   ${If} ${Silent}
     StrCpy $Open 0
     ${GetParameters} $0
@@ -59,10 +67,27 @@ Function .onInit
 FunctionEnd
 
 ; $0: how it ended, $1: its words.
-!macro Starter exe words
+; They come in a file: what a program prints doesn't always arrive here when
+; another app opened setup.
+!macro Starter exe words from
+  Delete "${from}\said.txt"
   nsExec::ExecToStack '"${exe}" ${words}'
   Pop $0
   Pop $1
+  StrCpy $1 ""
+  ClearErrors
+  FileOpen $2 "${from}\said.txt" r
+  ${IfNot} ${Errors}
+    ${Do}
+      ClearErrors
+      FileReadUTF16LE $2 $3
+      ${If} ${Errors}
+        ${ExitDo}
+      ${EndIf}
+      StrCpy $1 "$1$3"
+    ${Loop}
+    FileClose $2
+  ${EndIf}
 !macroend
 
 Section
@@ -70,15 +95,23 @@ Section
   SetOutPath "$PLUGINSDIR\new"
   DetailPrint "Unpacking"
   File "${FROM}\*.*"
+  WriteUninstaller "$PLUGINSDIR\new\Uninstall.exe"
   SetOutPath "$PLUGINSDIR"
   DetailPrint "Installing"
-  !insertmacro Starter "$PLUGINSDIR\new\woke-start.exe" '--woke-install "$PLUGINSDIR\new"'
+  !insertmacro Starter "$PLUGINSDIR\new\woke-start.exe" '--woke-install "$PLUGINSDIR\new"$Updated' "$PLUGINSDIR\new"
   ${If} $0 != 0
     MessageBox MB_OK|MB_ICONSTOP "${NAME} couldn't be installed.$\r$\n$\r$\n$1$\r$\nNothing that was there before has changed." /SD IDOK
+    ; An app that started its own update has closed for it: it comes back.
+    ${If} $Updated != ""
+    ${AndIf} $Open == 1
+    ${AndIf} ${FileExists} "$INSTDIR\${NAME}.exe"
+      SetOutPath "$INSTDIR"
+      Exec '"$INSTDIR\${NAME}.exe"'
+    ${EndIf}
     SetErrorLevel 1
-    Abort
+    ; It has been said: no window that waits for a click.
+    Quit
   ${EndIf}
-  WriteUninstaller "$INSTDIR\Uninstall.exe"
   ; Microsoft's web view, when it's missing. The app doesn't wait for it.
   Exec '"$INSTDIR\${NAME}.exe" --woke-web-view --quiet'
   ${If} $Open == 1
@@ -101,7 +134,15 @@ Section Uninstall
   SetOutPath "$PLUGINSDIR"
   File "${FROM}\woke-start.exe"
   File "${FROM}\install.json"
-  !insertmacro Starter "$PLUGINSDIR\woke-start.exe" '--woke-remove "$PLUGINSDIR"'
+  ; The setup of the app before this one asks for room this way (before.rs).
+  ${un.GetParameters} $0
+  ClearErrors
+  ${un.GetOptions} $0 "--updated" $1
+  StrCpy $0 ""
+  ${IfNot} ${Errors}
+    StrCpy $0 " --updated"
+  ${EndIf}
+  !insertmacro Starter "$PLUGINSDIR\woke-start.exe" '--woke-remove "$PLUGINSDIR"$0' "$PLUGINSDIR"
   ${If} $0 != 0
     MessageBox MB_OK|MB_ICONSTOP "${NAME} couldn't be removed.$\r$\n$\r$\n$1" /SD IDOK
     SetErrorLevel 1

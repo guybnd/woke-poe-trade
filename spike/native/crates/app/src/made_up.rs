@@ -116,15 +116,15 @@ pub fn check(args: &[String]) {
 }
 
 /// The game whose window is there: 1, 2, or 0 before the first.
-#[cfg(feature = "test-build")]
+#[cfg(any(feature = "test-build", feature = "wine-build"))]
 static PLAYS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-#[cfg(feature = "test-build")]
+#[cfg(any(feature = "test-build", feature = "wine-build"))]
 pub fn plays(game: Game) { PLAYS.store(if game == Game::Poe2 { 2 } else { 1 }, std::sync::atomic::Ordering::Relaxed) }
 
 /// What the test program (crates/install/examples/test-installer) asks of the
 /// running app, a line of JSON each in `test-ask.jsonl` of its data folder; the
 /// answers go to `test-said.jsonl`. The calls are those the app's own pages make.
-#[cfg(feature = "test-build")]
+#[cfg(any(feature = "test-build", feature = "wine-build"))]
 pub fn listen(host: std::sync::Arc<crate::host::Host>) {
     use serde_json::{Value, json};
     use std::io::Write;
@@ -169,7 +169,7 @@ pub fn listen(host: std::sync::Arc<crate::host::Host>) {
 /// `WOKE_NO_WINDOW`: the app without what it draws, for Wine, which can't. Its
 /// settings, updates, restarts and the listener above are the real ones; it looks
 /// for the stand-in game by its window's title.
-#[cfg(feature = "test-build")]
+#[cfg(any(feature = "test-build", feature = "wine-build"))]
 pub fn without_window() {
     use crate::host::Word;
     use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
@@ -178,6 +178,7 @@ pub fn without_window() {
     let host = crate::host::Host::new(tell, true, false);
     listen(host.clone());
     let mut plays = None;
+    woke_install::guard::ready();
     loop {
         for (game, title) in [(Game::Poe1, windows::core::w!("Path of Exile")), (Game::Poe2, windows::core::w!("Path of Exile 2"))] {
             // SAFETY: only looks.

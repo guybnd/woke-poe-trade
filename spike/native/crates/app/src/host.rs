@@ -385,7 +385,7 @@ impl Host {
     pub fn play(&self, game: Game, client: Option<Client>) {
         let poe2 = game == Game::Poe2;
         updates::playing(poe2);
-        #[cfg(feature = "test-build")]
+        #[cfg(any(feature = "test-build", feature = "wine-build"))]
         crate::made_up::plays(game);
         // Its page was there before it, or stayed: the log is read from here on.
         if let Some(desk) = self.take_up(poe2, client) { desk.background.game_started() }

@@ -1,0 +1,21 @@
+{
+  "id": "io.github.guybnd.woke-poe-trade",
+  "name": "Woke PoE Trade",
+  "publisher": "guybnd",
+  "folder": "woke-poe-trade",
+  "data": "woke-poe-trade",
+  "was": [],
+  "latest": "http://127.0.0.1:8799/native/native.json",
+  "releases": "http://127.0.0.1:8799/native/{version}/",
+  "over": {
+    "entry": "800d5147-2814-58fe-a1a2-25d40c5ddaf2",
+    "data": "woke-poe-trade",
+    "cache": "woke-poe-trade-updater",
+    "feed": "http://127.0.0.1:8799/latest.yml",
+    "releases": "http://127.0.0.1:8799/download/v{version}/",
+    "setup": "Woke-PoE-Trade-Setup-{version}.exe",
+    "oldest": "1.330.10",
+    "newest": "1.330.47",
+    "skip": "1.999.999"
+  }
+}

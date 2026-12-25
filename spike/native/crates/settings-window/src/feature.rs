@@ -186,7 +186,7 @@ impl Options {
             "game-binds" => self.facts["binds"] = v,
             "personal-flag" => { self.facts["stashForced"] = v["forced"].clone(); self.facts["signedIn"] = v["signedIn"].clone() }
             "update-check" => self.facts["update"] = update_line(&v),
-            "rollback-state" | "rollback-start" | "rollback-cancel" | "rollback-undo-skip" => if v["phase"].is_string() { self.facts["rollback"] = v } else { self.ask("rollback-state", Value::Null, false, cx) },
+            "rollback-state" | "rollback-start" | "rollback-today" | "rollback-cancel" | "rollback-undo-skip" => if v["phase"].is_string() { self.facts["rollback"] = v } else { self.ask("rollback-state", Value::Null, false, cx) },
             "stash-sign-in" | "stash-sign-out" => self.ask("stash-auth-status", json!({ "verify": true }), false, cx),
             _ => self.facts["asked"][op] = v,
         }

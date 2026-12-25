@@ -48,6 +48,8 @@ pub struct State {
     /// It was ready and then not whole any more at the start, as when antivirus takes a file:
     /// the app never restarts by itself for this one, or it would do so for ever.
     pub lost: Option<Version>,
+    /// The next start goes back to the app this one took the place of (before.rs).
+    pub leave: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -101,7 +103,8 @@ impl Root {
     /// A test build only ever runs versions that keep to the made-up PC too: an
     /// older one may still be here from an earlier try.
     pub fn may_run(exe: &Path) -> bool {
-        !woke_made_up::TEST || std::fs::read(exe).is_ok_and(|b| b.windows(woke_made_up::MARK.len()).any(|w| w == woke_made_up::MARK.as_bytes()))
+        let mark = if woke_made_up::WINE { woke_made_up::WINE_MARK } else { woke_made_up::MARK };
+        mark.is_empty() || std::fs::read(exe).is_ok_and(|b| b.windows(mark.len()).any(|w| w == mark.as_bytes()))
     }
     /// Whole, by its list and its program.
     pub fn is_usable(&self, v: Version) -> bool {
@@ -204,6 +207,10 @@ impl Root {
     pub fn starting(&self, v: Version) -> Result<(), String> { self.change(|s| if let Some(t) = &mut s.trying && t.version == v { t.starts += 1 }) }
     /// It ended by itself, in order.
     pub fn ended_well(&self, v: Version) -> Result<(), String> { self.change(|s| if let Some(t) = &mut s.trying && t.version == v { t.starts = t.starts.saturating_sub(1) }) }
+    /// It never got ready: once is enough to leave it.
+    pub fn never_ready(&self, v: Version) -> Result<(), String> { self.change(|s| if let Some(t) = &mut s.trying && t.version == v { t.starts = TRIES }) }
+    /// A new one that keeps ending at once, and no version of this app to go back to.
+    pub fn is_stuck(&self) -> bool { let s = self.state(); s.trying.is_some_and(|t| t.starts >= TRIES && s.current == Some(t.version)) && !s.previous.is_some_and(|p| self.is_whole(p)) }
     /// It has run for a while.
     pub fn runs_well(&self, v: Version) -> Result<(), String> { self.change(|s| if s.trying.is_some_and(|t| t.version == v) { s.trying = None }) }
 
@@ -231,7 +238,7 @@ impl Root {
             if at.exists() { patient(|| std::fs::remove_dir_all(&at)).map_err(|e| said("Couldn't remove", &at, e))? }
         }
         drop(_held);
-        for f in ["state.json", "state.half", "install.json", "state.lock", "files.lock"] { let _ = std::fs::remove_file(self.0.join(f)); }
+        for f in ["state.json", "state.half", "install.json", "state.lock", "files.lock", "before.json", "before-setup.exe", "before-setup.half"] { let _ = std::fs::remove_file(self.0.join(f)); }
         Ok(())
     }
 }

@@ -1,5 +1,6 @@
 //! Which app this is. A test build has a name, id and folders of its own, so
 //! it never meets the real one.
+use crate::before::Over;
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};
 
@@ -21,6 +22,9 @@ pub struct Identity {
     pub latest: String,
     /// The folder of one release, with `{version}` in it.
     pub releases: String,
+    /// The app it takes the place of, by that app's own updater (before.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over: Option<Over>,
 }
 
 /// One plain folder or file name.
@@ -38,13 +42,25 @@ impl Identity {
         // `%LOCALAPPDATA%\Programs` holds every per-user program.
         if i.data.eq_ignore_ascii_case("Programs") || i.was.iter().any(|w| w.eq_ignore_ascii_case("Programs")) { return Err("The app's description has a bad data folder".into()) }
         if !i.releases.contains("{version}") { return Err("The app's description has no place for a release".into()) }
+        if let Some(o) = &i.over {
+            for (what, v) in [("entry", &o.entry), ("data folder", &o.data), ("updater's folder", &o.cache), ("setup", &o.setup.replace("{version}", "1"))] {
+                if !plain(v) { return Err(format!("The description of the app before has a bad {what}: {v}")) }
+            }
+            if !o.all_there() { return Err("The description of the app before isn't whole".into()) }
+        }
         // A test build takes the test app only: never the folders, updates or shortcuts of another.
         let here = |u: &str| u.starts_with("http://127.0.0.1:");
-        if woke_made_up::TEST && !(i.id == woke_made_up::ID && i.folder == woke_made_up::NAME && i.data == woke_made_up::NAME && i.was.is_empty() && here(&i.latest) && here(&i.releases)) {
+        if woke_made_up::TEST && !(i.id == woke_made_up::ID && i.folder == woke_made_up::NAME && i.data == woke_made_up::NAME && i.was.is_empty() && i.over.is_none() && here(&i.latest) && here(&i.releases)) {
             return Err(format!("{}: it doesn't take another app", woke_made_up::MARK));
+        }
+        // One for Wine has the real names, and nothing of the internet's.
+        if woke_made_up::WINE && ![Some(&i.latest), Some(&i.releases), i.over.as_ref().map(|o| &o.feed), i.over.as_ref().map(|o| &o.releases)].into_iter().flatten().all(|u| here(u)) {
+            return Err(format!("{}: only a server on this PC", woke_made_up::WINE_MARK));
         }
         Ok(i)
     }
+    /// Its key in Windows' list of apps.
+    pub fn entry(&self) -> &str { self.over.as_ref().map_or(&self.id, |o| &o.entry) }
     pub fn at(root: &Path) -> Result<Identity, String> {
         let file = root.join("install.json");
         Identity::read(&std::fs::read(&file).map_err(|e| crate::said("Couldn't read", &file, e))?)
@@ -81,7 +97,7 @@ impl Identity {
 pub(crate) fn sample() -> Identity {
     Identity {
         id: "test.woke".into(), name: "Woke Test".into(), publisher: "x".into(), folder: "woke-test".into(), data: "woke-test-data".into(), was: vec!["woke-older".into(), "woke-oldest".into()],
-        latest: "http://127.0.0.1:1/latest/native.json".into(), releases: "http://127.0.0.1:1/{version}/".into(),
+        latest: "http://127.0.0.1:1/latest/native.json".into(), releases: "http://127.0.0.1:1/{version}/".into(), over: None,
     }
 }
 

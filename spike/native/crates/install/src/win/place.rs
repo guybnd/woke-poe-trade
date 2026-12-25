@@ -2,6 +2,7 @@
 //! All for this Windows user only, so nothing asks for an administrator.
 use super::{known, wide};
 use crate::Version;
+use crate::before::Over;
 use crate::identity::Identity;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{ERROR_SUCCESS, PROPERTYKEY};
@@ -36,12 +37,45 @@ fn set(sub: &str, name: &str, value: &str) -> Result<()> {
 fn set_number(sub: &str, name: &str, value: u32) -> Result<()> { let sub = &woke_home::key(sub); unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(sub), &HSTRING::from(name), REG_DWORD.0, Some((&raw const value).cast()), 4).ok() } }
 fn unset(sub: &str, name: &str) { let sub = &woke_home::key(sub); let _ = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(sub), &HSTRING::from(name)) }; }
 
-fn entry(who: &Identity) -> String { format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{}", who.id) }
+fn entry(who: &Identity) -> String { format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{}", who.entry()) }
 /// What this app wrote there itself.
 fn own(sub: &str, name: &str) -> Option<String> { text(HKEY_CURRENT_USER, &woke_home::key(sub), name) }
+pub fn entry_text(who: &Identity, name: &str) -> Option<String> { own(&entry(who), name) }
+pub fn listed_at(who: &Identity) -> Option<String> { entry_text(who, "UninstallString") }
+/// Today's own entry, kept under its other key to be put back as it was.
+fn saved(over: &Over) -> (String, String) { (woke_home::key(&format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{}", over.entry)), woke_home::key(&format!(r"Software\{}\WokeBefore", over.entry))) }
+fn copy_key(from: &str, to: &str) -> std::result::Result<(), String> {
+    unsafe {
+        let _ = RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(to));
+        let mut key = HKEY::default();
+        let done = RegCreateKeyW(HKEY_CURRENT_USER, &HSTRING::from(to), &mut key).ok().and_then(|_| { let r = RegCopyTreeW(HKEY_CURRENT_USER, &HSTRING::from(from), key).ok(); let _ = RegCloseKey(key); r });
+        done.map_err(|e| format!("Couldn't change Windows' list of apps: {}", e.message()))
+    }
+}
+fn has_key(sub: &str) -> bool { text(HKEY_CURRENT_USER, sub, "UninstallString").is_some() }
+pub fn has_saved(over: &Over) -> bool { has_key(&saved(over).1) }
+pub fn save(over: &Over) -> std::result::Result<(), String> { let (now, kept) = saved(over); if has_key(&now) { copy_key(&now, &kept) } else { Ok(()) } }
+pub fn restore(over: &Over) -> std::result::Result<(), String> {
+    let (now, kept) = saved(over);
+    if !has_key(&kept) { return Ok(()) }
+    copy_key(&kept, &now)?;
+    forget_saved(over);
+    Ok(())
+}
+pub fn forget_saved(over: &Over) { let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(saved(over).1)) }; }
+/// Where today's app wrote down its folder.
+pub fn forget_folder(over: &Over) { let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(woke_home::key(&format!(r"Software\{}", over.entry)))) }; }
+pub fn unlist(who: &Identity) { let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(woke_home::key(&entry(who)))) }; }
+/// Windows runs it once at the next sign-in, should this PC go off in the middle. None: not any more.
+pub fn next_sign_in(who: &Identity, exe: Option<&Path>) {
+    let sub = r"Software\Microsoft\Windows\CurrentVersion\RunOnce";
+    match exe { Some(e) => { let _ = set(sub, &who.id, &format!("\"{}\" --woke-mend", e.display())); } None => unset(sub, &who.id) }
+}
 /// In Settings › Apps, with its way out.
 pub fn list(who: &Identity, root: &Path, v: Version, bytes: u64) -> std::result::Result<(), String> {
     let (key, starter, out) = (entry(who), root.join(who.starter()), root.join("Uninstall.exe"));
+    // Another program's values don't stay among these.
+    unlist(who);
     let all = || -> Result<()> {
         for (n, t) in [
             ("DisplayName", who.name.clone()), ("DisplayVersion", v.to_string()), ("Publisher", who.publisher.clone()), ("DisplayIcon", format!("{},0", starter.display())), ("InstallLocation", root.display().to_string()),
@@ -84,7 +118,7 @@ fn link(who: &Identity, starter: &Path, at: &Path) -> Result<()> {
 /// Start menu and desktop. One the player removed isn't made again: `first` only.
 pub fn shortcuts(who: &Identity, root: &Path, first: bool) -> std::result::Result<(), String> {
     for at in links(who) {
-        if !first && !at.exists() { continue }
+        if !first && (!at.exists() || leads_to(&at).is_some_and(|to| same(&to, &root.join(who.starter())))) { continue }
         if let Some(d) = at.parent() { let _ = std::fs::create_dir_all(d); }
         link(who, &root.join(who.starter()), &at).map_err(|e| format!("Couldn't make the shortcut {}: {}", at.display(), e.message()))?;
     }
@@ -120,6 +154,6 @@ pub fn leave(who: &Identity, root: &Path) {
     for at in links(who) { if leads_to(&at).is_some_and(|to| same(&to, &root.join(who.starter()))) { let _ = std::fs::remove_file(at); } }
     unset(RUN, &who.id);
     unset(APPROVED, &who.id);
-    let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(woke_home::key(&entry(who)))) };
+    unlist(who);
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
 }

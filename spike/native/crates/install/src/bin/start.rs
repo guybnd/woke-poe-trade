@@ -4,7 +4,8 @@
 //!
 //! `--woke-install <folder>` puts a release in; `--woke-remove <folder>` takes the app of its `install.json` away;
 //! `--woke-web-view [--quiet]` adds Microsoft's web view when it's missing;
-//! `--woke-stop` closes the running app.
+//! `--woke-back <folder> <why>` goes back to the app before, from a copy elsewhere (win/before.rs);
+//! `--woke-mend` puts back what a power cut left half moved; `--woke-stop` closes the running app.
 #[cfg(windows)]
 fn main() {
     use woke_install::{identity::Identity, layout::Root, win};
@@ -13,14 +14,32 @@ fn main() {
     let own = std::env::current_exe().ok().and_then(|p| Some(Root(p.parent()?.to_path_buf())));
     let Some(root) = own else { std::process::exit(2) };
     let end = |r: Result<(), String>| match r { Ok(()) => 0, Err(e) => { println!("{e}"); 1 } };
+    // Also in a file that setup and the uninstaller read, in the folder they unpacked.
+    let told = |r: Result<(), String>| {
+        if let (Err(e), Some(at)) = (&r, args.get(1)) {
+            let _ = std::fs::write(std::path::Path::new(at).join("said.txt"), format!("{}\r\n", e.replace('\n', "\r\n")).encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>());
+        }
+        end(r)
+    };
     let code = match args.first().map(String::as_str) {
-        Some("--woke-install") => end(win::setup::install(std::path::Path::new(args.get(1).map_or("", String::as_str))).map(|r| println!("In {}", r.0.display()))),
-        Some("--woke-remove") => end(win::setup::remove(std::path::Path::new(args.get(1).map_or("", String::as_str)))),
+        Some("--woke-install") => told(win::setup::install(std::path::Path::new(args.get(1).map_or("", String::as_str)), args.iter().any(|a| a == "--updated")).map(|r| println!("In {}", r.0.display()))),
+        Some("--woke-remove") => told(win::setup::remove(std::path::Path::new(args.get(1).map_or("", String::as_str)), args.iter().any(|a| a == "--updated"))),
+        Some(win::before::BACK) => win::before::back(&Root(args.get(1).map_or("", String::as_str).into()), args.get(2).map_or("", String::as_str)),
+        Some("--woke-mend") => end(win::local().and_then(|l| mend(&l))),
         Some("--woke-web-view") => win::setup::web_view(args.iter().any(|a| a == "--quiet")),
         Some("--woke-stop") => end(Identity::at(&root.0).and_then(|w| if win::stop(&w.id).is_some() { Ok(()) } else { Err("It is still running".into()) })),
         _ => win::watch::run(&root, args),
     };
     std::process::exit(code);
+}
+/// From beside the folder, `<folder>-mend.exe`: what is described there may be in either.
+#[cfg(windows)]
+fn mend(local: &std::path::Path) -> Result<(), String> {
+    use woke_install::{identity::Identity, win};
+    let own = std::env::current_exe().map_err(|e| e.to_string())?;
+    let folder = own.file_stem().and_then(|s| s.to_str()?.strip_suffix("-mend")).ok_or("Not where it belongs")?.to_string();
+    let who = ["", "-new", "-left"].iter().find_map(|end| Identity::at(&local.join("Programs").join(format!("{folder}{end}"))).ok()).ok_or("Nothing to put back")?;
+    win::before::mend(&who, local).map(|moved| println!("{}", if moved { "Put back" } else { "Nothing was moved" }))
 }
 #[cfg(not(windows))]
 fn main() { eprintln!("Only on Windows") }

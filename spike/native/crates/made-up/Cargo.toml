@@ -7,6 +7,8 @@ publish = false
 [features]
 # The test build: only ever its own folders and a made-up PC. Never in a release.
 on = []
+# Under the real app's name and folders, to try moving today's players over: runs in Wine only. Never in a release.
+wine = []
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

@@ -24,7 +24,7 @@ pub const QUITS: std::time::Duration = std::time::Duration::from_secs(15);
 /// The one `crates/app` reads for its own folder.
 pub const KEPT: &str = "WOKE_NATIVE_KEPT";
 
-pub(crate) const MAGIC: u32 = 0x574F_4B32;
+pub(crate) const MAGIC: u32 = 0x574F_4B33;
 pub(crate) const LOG: usize = 32 << 10;
 pub(crate) const PANIC: usize = 4 << 10;
 /// A slot asks for a dump, and is told it's done.
@@ -32,6 +32,8 @@ pub(crate) const ASKED: u32 = 1;
 pub(crate) const DONE: u32 = 2;
 /// A panic in another process of the app: the words are in `other`, there is nothing to dump.
 pub(crate) const PANICKED: u32 = 3;
+pub(crate) const UP: u32 = 1;
+pub(crate) const ASKS: u32 = 2;
 
 /// Memory both see. All zero to begin with; one for each run of the app.
 #[repr(C)]
@@ -48,6 +50,8 @@ pub(crate) struct Shared {
     pub panic: [AtomicU8; PANIC],
     pub other: [AtomicU8; PANIC],
     pub log: [AtomicU8; LOG],
+    /// `UP`, `ASKS` or not yet.
+    pub ready: AtomicU32,
 }
 #[repr(C)]
 pub(crate) struct Slot { pub process: AtomicU32, pub thread: AtomicU32, pub state: AtomicU32, pub spare: AtomicU32, /** Where the crashing process has its EXCEPTION_POINTERS. */ pub pointers: AtomicU64 }
@@ -142,6 +146,18 @@ fn stack() -> String {
     return crate::win::guard::stack();
     #[cfg(not(windows))]
     String::new()
+}
+
+/// The app is up: its windows can open and it hears the player. A new version that
+/// never says this is taken for one that hangs, and left.
+pub fn ready() { if let Some(s) = SHARED.get() { s.ready.store(UP, Release) } }
+/// While the app waits for an answer before it is up, that isn't hanging.
+pub fn asks<T>(f: impl FnOnce() -> T) -> T {
+    let Some(s) = SHARED.get() else { return f() };
+    let had = s.ready.swap(ASKS, Release);
+    let out = f();
+    s.ready.store(had, Release);
+    out
 }
 
 /// A line of the app's log. The last 32 KB go in a crash report.

@@ -25,6 +25,8 @@ pub trait App: Send + Sync {
     /// A Windows notification.
     fn notify(&self, _title: &str, _body: &str) {}
     fn log(&self, line: &str);
+    /// `%APPDATA%`, where the app before this one keeps its files. None: there is none to go back to.
+    fn app_data(&self) -> Option<std::path::PathBuf> { None }
     /// None: Windows couldn't say.
     fn game_runs(&self) -> Option<bool>;
     /// The overlay has the mouse or the keyboard, or an app window is in front.
@@ -56,6 +58,8 @@ struct Now {
     lost: Option<Version>,
     phase: Phase,
     target: Option<Version>,
+    /// Going back leads to the app before this one, not to an earlier version of this one.
+    leaves: bool,
     progress: Option<f64>,
     error: Option<String>,
     told: Instant,
@@ -115,7 +119,7 @@ impl Updater {
         // can be written): restarting for it would do so forever.
         let stuck = root.state().ready.filter(|r| !r.back).map(|r| r.version);
         let now = Now {
-            auto, while_playing, info: json!({ "state": "initial" }), downloaded: None, found: None, fetching: false, checking: false, checked: None, waits_for_start: None, lost: stuck, phase: Phase::Idle, target: None,
+            auto, while_playing, info: json!({ "state": "initial" }), downloaded: None, found: None, fetching: false, checking: false, checked: None, waits_for_start: None, lost: stuck, phase: Phase::Idle, target: None, leaves: false,
             progress: None, error: None, told: Instant::now(), restarting: false, game_seen: Instant::now(), verdict: None, stop: Arc::default(),
         };
         let this = Arc::new(Updater { root, app, web, who, current, started: Instant::now(), reopened: crate::guard::join().is_some_and(|h| h.reopened), now: Mutex::new(now), turn: Condvar::new(), jobs: Mutex::new(send), wait });
@@ -179,11 +183,14 @@ impl Updater {
         let s = self.root.state();
         s.previous.filter(|p| *p < self.current && Some(*p) != s.skip && self.root.is_usable(*p)).or_else(|| Manifest::at(&self.root.version(self.current)).ok()?.before.filter(|b| *b < self.current && Some(*b) != s.skip))
     }
+    /// The app this one took the place of.
+    fn today(&self) -> Option<Version> { crate::before::offered(&self.root, &self.who, self.app.app_data().as_deref()) }
     pub fn rollback_state(&self) -> Value {
-        let (before, skip) = (self.before(), self.root.state().skip);
+        let (before, skip, today) = (self.before(), self.root.state().skip, self.today());
         let n = self.now();
         let skip = if n.phase == Phase::Ready { skip.max(Some(self.current)) } else { skip };
-        json!({ "offered": true, "current": self.current, "previous": before, "phase": n.phase.id(), "target": n.target, "progress": n.progress, "error": n.error, "skip": skip })
+        // Looked up here, as the app before may be put away or fetched at any time.
+        json!({ "offered": true, "current": self.current, "previous": before, "today": today, "leaves": n.leaves, "phase": n.phase.id(), "target": n.target, "progress": n.progress, "error": n.error, "skip": skip })
     }
     fn tell_back(&self) {
         let info = { let n = self.now(); n.downloaded.filter(|_| n.info["state"] == "update-downloaded").map(|v| self.downloaded_info(&n, v)) };
@@ -196,7 +203,8 @@ impl Updater {
         Some(Ok(match op {
             "update-check" => self.check_now(),
             "rollback-state" => self.rollback_state(),
-            "rollback-start" => self.start_back(),
+            "rollback-start" => self.start_back(false),
+            "rollback-today" => self.start_back(true),
             "rollback-cancel" => self.cancel_back(),
             "rollback-undo-skip" => self.undo_skip(),
             _ => return None,
@@ -349,7 +357,7 @@ impl Updater {
         };
         let got = self.bring(m, &stop, &|_, _| {}, |s| {
             // Going back was asked for meanwhile: that comes first.
-            if s.ready.is_none_or(|r| !r.back) && Some(v) > s.skip { s.ready = Some(Ready { version: v, back: false }) }
+            if !s.leave && s.ready.is_none_or(|r| !r.back) && Some(v) > s.skip { s.ready = Some(Ready { version: v, back: false }) }
         });
         if got == Err(Fail::Stopped) {
             self.now().fetching = false;
@@ -407,20 +415,21 @@ impl Updater {
     // ---------- Going back ----------
 
     /// For the tray: "Go back to X" or "Stop going back to X", and the call it makes.
-    pub fn tray(&self) -> Option<(String, &'static str)> {
+    pub fn tray(&self) -> Vec<(String, &'static str)> {
         let (phase, target) = { let n = self.now(); (n.phase, n.target) };
         match phase {
-            Phase::Downloading | Phase::Ready => Some((format!("Stop going back to {}", target.map_or(String::new(), |t| t.to_string())), "rollback-cancel")),
-            Phase::Installing => None,
-            _ => self.before().map(|v| (format!("Go back to {v}"), "rollback-start")),
+            Phase::Downloading | Phase::Ready => vec![(format!("Stop going back to {}", target.map_or(String::new(), |t| t.to_string())), "rollback-cancel")],
+            Phase::Installing => vec![],
+            _ => self.before().map(|v| (format!("Go back to {v}"), "rollback-start")).into_iter().chain(self.today().map(|v| (format!("Go back to {v}, the app before this one"), "rollback-today"))).collect(),
         }
     }
-    fn start_back(&self) -> Value {
-        let target = self.before();
+    /// `today`: to the app before this one.
+    fn start_back(&self, today: bool) -> Value {
+        let target = if today { self.today() } else { self.before() };
         {
             let mut n = self.now();
             if !self.goes_back(&n) {
-                (n.phase, n.target, n.progress, n.error, n.verdict) = (Phase::Downloading, target, None, None, None);
+                (n.phase, n.target, n.leaves, n.progress, n.error, n.verdict) = (Phase::Downloading, target, today, None, None, None);
                 // An update on its way waits: this goes first.
                 n.stop.store(true, Relaxed);
                 n.stop = Arc::default();
@@ -431,27 +440,35 @@ impl Updater {
         self.rollback_state()
     }
     fn go_back(&self) {
-        let (stop, target) = {
+        let (stop, target, leaves) = {
             let n = self.now();
             if n.phase != Phase::Downloading || n.stop.load(Relaxed) { return }
-            (n.stop.clone(), n.target)
+            (n.stop.clone(), n.target, n.leaves)
+        };
+        let told = |got: u64, all: u64| {
+            let mut n = self.now();
+            n.progress = Some(if all == 0 { 1. } else { got as f64 / all as f64 });
+            if n.told.elapsed() < Duration::from_millis(500) { return }
+            n.told = Instant::now();
+            drop(n);
+            self.app.tell("rollback-state", self.rollback_state());
         };
         let done = (|| {
             let v = target.ok_or_else(|| Fail::Other("no earlier release found".into()))?;
+            if leaves {
+                let local = self.root.0.parent().and_then(|p| p.parent()).ok_or_else(|| Fail::Other("The app isn't in its usual folder".into()))?;
+                crate::before::prepare(&self.root, &self.who, local, &*self.web, &stop, &told)?;
+                if stop.load(Relaxed) { return Err(Fail::Stopped) }
+                self.root.change(|s| (s.leave, s.ready) = (true, None)).map_err(Fail::Disk)?;
+                return Ok(v);
+            }
             let dir = self.root.version(v);
             // Its bytes too: files are shared, so damage in this version may be in that one.
             if !Manifest::at(&dir).is_ok_and(|m| m.is_right(&dir)) {
                 self.log(format!("info [Rollback] Going back to {v}: downloading."));
                 // With no connection its own list does: what is missing may be in this version.
                 let m = self.list_of(v).or_else(|e| Manifest::at(&dir).map_err(|_| Fail::Other(e)))?;
-                self.bring(&m, &stop, &|got, all| {
-                    let mut n = self.now();
-                    n.progress = Some(if all == 0 { 1. } else { got as f64 / all as f64 });
-                    if n.told.elapsed() < Duration::from_millis(500) { return }
-                    n.told = Instant::now();
-                    drop(n);
-                    self.app.tell("rollback-state", self.rollback_state());
-                }, |s| s.ready = Some(Ready { version: v, back: true }))?;
+                self.bring(&m, &stop, &told, |s| s.ready = Some(Ready { version: v, back: true }))?;
             }
             if stop.load(Relaxed) { return Err(Fail::Stopped) }
             self.root.change(|s| s.ready = Some(Ready { version: v, back: true })).map_err(Fail::Disk)?;
@@ -469,6 +486,7 @@ impl Updater {
         }
         if undo { self.drop_back() }
         match &done {
+            Ok(v) if !undo && leaves => self.log(format!("info [Rollback] {v}, the app before this one, is here. It takes this one's place once Path of Exile is closed.")),
             Ok(v) if !undo => self.log(format!("info [Rollback] {v} is here and checked. {} is skipped from then on.", self.current)),
             Err(e) if *e != Fail::Stopped => {
                 self.log(format!("error [Rollback] Couldn't go back: {e}"));
@@ -481,7 +499,7 @@ impl Updater {
     /// The next start stays on this version, or takes the update that was waiting.
     fn drop_back(&self) {
         let update = self.now().downloaded;
-        if let Err(e) = self.root.change(|s| if s.ready.is_some_and(|r| r.back) { s.ready = update.map(|version| Ready { version, back: false }) }) { self.log(format!("error [Rollback] {e}")) }
+        if let Err(e) = self.root.change(|s| if s.leave || s.ready.is_some_and(|r| r.back) { s.leave = false; s.ready = update.map(|version| Ready { version, back: false }) }) { self.log(format!("error [Rollback] {e}")) }
     }
     fn cancel_back(&self) -> Value {
         let was = {
@@ -489,7 +507,7 @@ impl Updater {
             let was = n.phase;
             if matches!(was, Phase::Downloading | Phase::Ready | Phase::Failed) {
                 n.stop.store(true, Relaxed);
-                (n.phase, n.target, n.progress, n.error, n.verdict) = (Phase::Idle, None, None, None, None);
+                (n.phase, n.target, n.leaves, n.progress, n.error, n.verdict) = (Phase::Idle, None, false, None, None, None);
             }
             was
         };

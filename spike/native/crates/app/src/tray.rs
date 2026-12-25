@@ -161,7 +161,7 @@ unsafe fn menu(window: HWND) {
         line();
         row(FOLDER, "Open config folder", true);
         let back = crate::updates::menu();
-        if let Some((words, _)) = &back { row(BACK, words, true) }
+        for (i, (words, _)) in back.iter().enumerate() { row(BACK + i * 100, words, true) }
         if crate::next::waits() { row(NEXT, "Restart on the new version", true) }
         row(QUIT, "Quit", true);
         let mut at = POINT::default();
@@ -172,7 +172,8 @@ unsafe fn menu(window: HWND) {
         let _ = PostMessageW(Some(window), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(m);
         if picked != 0 { crate::updates::used() }
-        let word = match picked { BACK => { if let Some((_, op)) = back { crate::updates::picked(op) } return } SETTINGS => Word::OpenSettings, SETUP => Word::OpenSetup, TAB => Word::OpenTab, TAB_LINK => Word::TabLink, TAKE_OVER => Word::TakeOver, NEXT => Word::Restart, KEY => Word::ResetKey, FOLDER => Word::OpenFolder, QUIT => Word::Quit, ADMIN => return crate::admin::restart(), ALWAYS_ADMIN => return crate::admin::turn_always(), _ => return };
+        if picked >= BACK && (picked - BACK) % 100 == 0 && let Some((_, op)) = back.get((picked - BACK) / 100) { return crate::updates::picked(op) }
+        let word = match picked { SETTINGS => Word::OpenSettings, SETUP => Word::OpenSetup, TAB => Word::OpenTab, TAB_LINK => Word::TabLink, TAKE_OVER => Word::TakeOver, NEXT => Word::Restart, KEY => Word::ResetKey, FOLDER => Word::OpenFolder, QUIT => Word::Quit, ADMIN => return crate::admin::restart(), ALWAYS_ADMIN => return crate::admin::turn_always(), _ => return };
         TELL.with(|t| if let Some(t) = &*t.borrow() { let _ = t.unbounded_send(word); });
     }
 }

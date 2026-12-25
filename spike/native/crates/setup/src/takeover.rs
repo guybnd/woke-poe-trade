@@ -76,6 +76,8 @@ fn was_used(kept: &Path) -> bool {
 pub fn at_start(setup: &Setup, kept: &Path, source: impl FnOnce() -> Option<PathBuf>) -> Option<(String, bool)> {
     let before = read(kept);
     let again = before["again"] == true;
+    // The player went back to today's app, and is here once more (crates/install, before.rs).
+    let back = again && before["back"] == true;
     if again {
         write(kept, &json!({ "why": before["why"], "partly": before["partly"] }));
     // One that failed is offered (`problem`), never repeated by itself.
@@ -93,6 +95,13 @@ pub fn at_start(setup: &Setup, kept: &Path, source: impl FnOnce() -> Option<Path
         Err(e) => {
             failed(&e, false);
             Some((format!("Couldn't take over the settings of the app you had: {e}"), false))
+        }
+        Ok(b) if back && b.kept_aside.is_some() => {
+            // Today's is the newer of the two. What only this app has seen joins it again.
+            let n = crate::catch_up::lists_of(b.kept_aside.as_deref().expect("just looked"), kept);
+            let _ = std::fs::remove_file(kept.join(FILE));
+            if !b.left.is_empty() { failed(&format!("{} files couldn't be read, {} among them", b.left.len(), b.left[0]), true) }
+            Some((format!("Took over the settings of the app you went back to, as they are now. {} files and {} entries from this one were added again.", n.files, n.entries), true))
         }
         Ok(b) if b.left.is_empty() && b.looks_problem.is_none() => {
             let _ = std::fs::remove_file(kept.join(FILE));

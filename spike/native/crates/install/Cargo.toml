@@ -29,6 +29,8 @@ flate2 = "1"
 [features]
 # As in crates/app: a starter that only takes the test app.
 test-build = ["woke-made-up/on"]
+# The real app's name and folders, in Wine only.
+wine-build = ["woke-made-up/wine"]
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [

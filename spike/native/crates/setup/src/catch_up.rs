@@ -98,6 +98,22 @@ pub fn once(kept: &Path, source: impl FnOnce() -> Option<PathBuf>) -> Option<Add
     Some(out)
 }
 
+/// The saved lists and files of this app's own earlier folder, put back into what
+/// today's app brought: runs, sales and prices that only this one has seen.
+pub(crate) fn lists_of(aside: &Path, kept: &Path) -> Added {
+    let copy = kept.join(COPY);
+    let _ = std::fs::remove_dir_all(&copy);
+    if make_dir(&copy).is_err() { return Added::default() }
+    let mut run = Run { from: aside, kept, copy: &copy, aside: aside.join("joined"), out: Added::default() };
+    for at in SHARED.iter().chain(PER_GAME) {
+        run.walk(at);
+        if PER_GAME.contains(at) { run.walk(&format!("{at}-poe2")) }
+    }
+    let out = run.out;
+    let _ = std::fs::remove_dir_all(&copy);
+    out
+}
+
 // ---- the settings ----
 
 /// Where builds from before the settings pages kept them.

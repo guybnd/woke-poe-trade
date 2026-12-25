@@ -426,7 +426,7 @@ fn going_back_uses_the_one_on_the_disk() {
     let (u, _) = pc.open(true);
     let ask = |op| u.answer(op, &Value::Null).unwrap().unwrap();
     assert_eq!(ask("rollback-state")["previous"], "1.0.0");
-    assert_eq!(u.tray().unwrap(), ("Go back to 1.0.0".into(), "rollback-start"));
+    assert_eq!(u.tray(), [("Go back to 1.0.0".into(), "rollback-start")]);
     ask("rollback-start");
     until("ready", || ask("rollback-state")["phase"] == "ready");
     assert_eq!(ask("rollback-state")["skip"], "1.0.1");

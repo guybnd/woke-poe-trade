@@ -7,9 +7,11 @@ use std::path::Path;
 const KNOWN: &[(&str, &str, usize)] = &[
     // The made-up PC itself, and the installer: only `%LOCALAPPDATA%`, for its own two folders (tests/identity.rs)...
     ("made-up/src/lib.rs", "FOLDERID_", 1), ("made-up/src/lib.rs", "SHGetKnownFolderPath", 1), ("made-up/src/lib.rs", "\"APPDATA\"", 1),
-    ("install/src/win/mod.rs", "SHGetKnownFolderPath", 2), ("install/src/win/mod.rs", "FOLDERID_", 7),
+    ("install/src/win/mod.rs", "SHGetKnownFolderPath", 2), ("install/src/win/mod.rs", "FOLDERID_", 9),
     // ...and the Start menu and desktop, for shortcuts by its own name.
     ("install/src/win/place.rs", "FOLDERID_", 2),
+    // The app before this one, which a test build has not.
+    ("install/src/win/before.rs", "FOLDERID_", 2),
     // These ask `pc()` first: the line has to be in the same function.
     ("app/src/paths.rs", "\"LOCALAPPDATA\"", 1),
     ("setup/src/windows.rs", "FOLDERID_", 7), ("setup/src/windows.rs", "SHGetKnownFolderPath", 2),
@@ -61,7 +63,7 @@ fn those_who_do_ask_the_made_up_pc_first() {
     for (file, function) in [
         ("app/src/paths.rs", "pub fn kept()"), ("setup/src/windows.rs", "pub fn places()"), ("setup/src/windows.rs", "pub fn todays_folder()"), ("setup/src/windows.rs", "pub fn source()"),
         ("pob/src/launch.rs", "fn documents(&self) -> PathBuf {"), ("pob/src/launch.rs", "fn programs(&self) -> Vec<PathBuf> {"), ("pob/src/launch.rs", "fn command(&self, scheme: &str) -> Option<String> {"),
-        ("background/src/log/find.rs", "fn candidates("), ("background/src/log/find.rs", "pub fn running_game_log("), ("app/src/again.rs", "fn todays_app_runs()"),
+        ("background/src/log/find.rs", "fn candidates("), ("background/src/log/find.rs", "pub fn running_game_log("), ("app/src/again.rs", "fn todays_app_runs()"), ("install/src/win/before.rs", "pub fn app_data() -> Option<PathBuf> {"),
     ] {
         let text = std::fs::read_to_string(crates.join(file)).unwrap();
         let first: Vec<_> = text.split(function).skip(1).filter_map(|t| t.lines().nth(1)).collect();

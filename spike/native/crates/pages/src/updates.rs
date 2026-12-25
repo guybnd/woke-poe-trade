@@ -45,7 +45,7 @@ pub fn check(fetch: &Fetch, current: &str) -> Value {
 pub fn state() -> Value { json!({ "state": "initial" }) }
 /// Going back isn't offered: the page then shows no row for it.
 pub fn rollback(current: &str) -> Value {
-    json!({ "offered": false, "current": current, "previous": null, "phase": "idle", "target": null, "progress": null, "error": null, "skip": null })
+    json!({ "offered": false, "current": current, "previous": null, "today": null, "leaves": false, "phase": "idle", "target": null, "progress": null, "error": null, "skip": null })
 }
 
 #[cfg(test)]
