@@ -81,7 +81,9 @@ impl Panel {
         // The prefixes and the suffixes each keep an edge of their own colour.
         let mut side: Option<(AffixSide, Vec<AnyElement>)> = None;
         for line in &layout.lines {
+            let nested = matches!(line, Line::Row { at, .. } if layout.nested.contains(at));
             let of = match line {
+                _ if nested => side.as_ref().map(|s| s.0),
                 Line::Heading { side, .. } => Some(*side),
                 Line::Row { at, .. } => match &rows[*at] { FilterOrGroup::Row(f) => side_of(f), _ => None }.filter(|_| side.is_some()),
                 Line::Separator => None,
@@ -96,7 +98,9 @@ impl Panel {
                 Line::Heading { side, slots, empty } => list.push(self.side_head(*side, *slots, *empty, cx)),
                 Line::Row { at, faded } => {
                     if let FilterOrGroup::Group(g) = &rows[*at] { list.push(self.stat_group(g, *faded, window, cx)); continue }
-                    list.push(self.mod_row(rows[*at].head(), *faded, window, cx));
+                    let row = self.mod_row(rows[*at].head(), *faded, window, cx);
+                    // Set in, on a thin line that comes down from the total.
+                    list.push(if nested { div().ml(px(16.)).border_l_1().border_color(LINE_STRONG).child(row).into_any_element() } else { row });
                 }
             }
         }
@@ -108,7 +112,7 @@ impl Panel {
         let foot = self.tip_line(cx);
         let edge = |d: gpui::Div| d.absolute().left_0().flex().items_center().whitespace_nowrap().bg(PANEL_SOLID).label(px(12.));
         // It takes the reminder's place while the mouse is over the mods, and moves nothing.
-        let tab = edge(div()).top_0().h(look::tall(18.)).px(px(7.)).gap(px(7.)).border_1().border_color(CHIP_LINE).rounded(px(2.))
+        let tab = edge(div()).top_0().h(look::tall(18.)).px(self.tab_fit.gap()).gap(self.tab_fit.gap()).border_1().border_color(CHIP_LINE).rounded(px(2.))
             .opacity(0.).group_hover("mods", |s| s.opacity(1.)).children(self.tab_parts(self.tab_fit, cx));
         let told = self.reminder();
         let told = (!told.is_empty()).then(|| edge(div()).top(look::tall(1.)).left(px(4.)).h(look::tall(14.)).px(px(6.)).gap(px(8.)).text_color(DIM)
@@ -153,7 +157,7 @@ impl Panel {
             .tooltip(tip(if self.list_open { "Fold the mods away. Doesn't change the search." } else { "Show the mods" }))
             .on_click(cx.listener(|this, _, _, cx| { this.list_open = !this.list_open; cx.notify() })).into_any_element());
         if self.list_open && hidden > 0 {
-            let more = match fit { TabFit::Short => "", _ => " hidden" };
+            let more = match fit { TabFit::Short | TabFit::Tight => "", _ => " hidden" };
             out.push(quiet(div().placed("hidden")).child(if self.hidden_too { format!("Hide {hidden}") } else { format!("+{hidden}{more}") })
                 .tooltip(tip("The filters the price check keeps out of the way, such as rolls that can't vary. Click to show them faded in among the others. Doesn't change the search."))
                 .on_click(cx.listener(|this, _, _, cx| { this.hidden_too = !this.hidden_too; this.changed(cx) })).into_any_element());
@@ -168,14 +172,14 @@ impl Panel {
     /// Whether the roll buttons fit on the box's edge. Measured again only when a word on it changed.
     pub(crate) fn fit_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let words = self.roll_words();
-        let key = (gpui::text_scale().to_bits(), self.frame.width.to_bits(), format!("{}{:?}{}{}{words:?}", self.counted(), self.layout.hidden, self.hidden_too, self.list_open));
+        let key = (gpui::text_scale().to_bits(), self.frame.inner().to_bits(), format!("{}{:?}{}{}{words:?}", self.counted(), self.layout.hidden, self.hidden_too, self.list_open));
         if self.tab_key.as_ref() == Some(&key) { return }
         self.tab_key = Some(key);
         self.tab_fit = TabFit::Whole;
         if words.is_empty() { return }
         let room = px(self.frame.inner() - 4.);
-        self.tab_fit = [TabFit::Whole, TabFit::Short].into_iter().find(|fit| {
-            let mut tab = div().flex().whitespace_nowrap().px(px(8.)).gap(px(7.)).label(px(12.)).children(self.tab_parts(*fit, cx)).into_any_element();
+        self.tab_fit = [TabFit::Whole, TabFit::Short, TabFit::Tight].into_iter().find(|fit| {
+            let mut tab = div().flex().whitespace_nowrap().px(fit.gap() + px(1.)).gap(fit.gap()).label(px(12.)).children(self.tab_parts(*fit, cx)).into_any_element();
             tab.layout_as_root(gpui::size(gpui::AvailableSpace::MaxContent, gpui::AvailableSpace::MaxContent), window, cx).width <= room
         }).unwrap_or(TabFit::Apart);
     }
@@ -350,9 +354,12 @@ impl Panel {
     }
 }
 
-/// How the roll buttons fit on the mod box's edge: beside "+1 hidden", beside "+1", or not, and then on their own line.
+/// How the roll buttons fit on the mod box's edge: beside "+1 hidden", beside "+1", the same closer together, or not, and then on their own line.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
-pub(crate) enum TabFit { #[default] Whole, Short, Apart }
+pub(crate) enum TabFit { #[default] Whole, Short, Tight, Apart }
+impl TabFit {
+    fn gap(self) -> gpui::Pixels { px(if self == TabFit::Tight { 3. } else { 7. }) }
+}
 
 const BASE: &str = "Base";
 const ANY: &str = "Any";

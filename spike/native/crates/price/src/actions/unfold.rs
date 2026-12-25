@@ -49,6 +49,13 @@ impl Panel<'_> {
         self.row(id).is_some_and(|f| !self.missing(f).is_empty()).then_some(false)
     }
 
+    /// The open totals, each with the rows it opened into. A mod of two of them is under the first.
+    pub fn open_totals(&self) -> Vec<(RowId, Vec<RowId>)> {
+        let mut had = HashSet::new();
+        lone(self.stats).filter(|t| self.edits.unfolded.totals.contains(&t.id))
+            .map(|t| (t.id, lone(self.stats).filter(|f| f.opened && counts(t, &f.sources) && had.insert(f.id)).map(|f| f.id).collect())).collect()
+    }
+
     /// Opens a total into its mods, unticked, or folds them. `range`: how far around a roll the search looks, in %.
     pub fn toggle_unfold(&mut self, id: RowId, range: f64) {
         if self.edits.unfolded.totals.contains(&id) { self.fold_total(id) } else { self.unfold_total(id, range) }

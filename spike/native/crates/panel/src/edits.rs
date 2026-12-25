@@ -110,6 +110,8 @@ pub(crate) struct Fact {
     pub fractured: Option<bool>,
     /// A total whose mods can be opened, and whether they are.
     pub unfolded: Option<bool>,
+    /// One of the mods an open total has under it.
+    pub nested: bool,
 }
 
 #[derive(Default)]
@@ -129,11 +131,12 @@ impl Panel {
     }
 
     pub(crate) fn lay_out(&mut self) {
-        self.act(|p| p.keep_apart());
-        let shown = self.edits.shown(self.hidden_too, &self.preset().filters);
+        let opened = self.act(|p| { p.keep_apart(); p.open_totals() });
+        let shown = look::order::Shown { opened, ..self.edits.shown(self.hidden_too, &self.preset().filters) };
         self.map_facts();
         self.layout = layout_without(&self.data, &self.item, self.stats(), &shown, &self.maps.owned);
         let item = self.item.clone();
+        let nested: Vec<RowId> = self.layout.nested.iter().map(|&at| self.stats()[at].head().id).collect();
         self.facts = self.act(|p| {
             let quality = scope::catalyst_quality(p.stats).cloned();
             let mut facts = Facts { all: Some(p.all_state()), base: p.is_base_on(), ..Facts::default() };
@@ -143,6 +146,7 @@ impl Panel {
                     // The chip sits on a fractured mod's row, and on one the row's menu made fractured only.
                     fractured: { let on = actions::is_fractured_only(f, &item); (on || actions::fractured_copy(f).is_some()).then_some(on) },
                     unfolded: p.unfolded(f.id),
+                    nested: nested.contains(&f.id),
                 });
             }
             facts

@@ -48,6 +48,7 @@ pub fn layout_without(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup
     let mut l = layout(data, item, &rows, shown);
     for cell in l.tiles.iter_mut().flat_map(|t| &mut t.groups).flatten() { cell.row = cell.row.map(|r| kept[r]) }
     for at in &mut l.chips { *at = kept[*at] }
+    l.nested = l.nested.iter().map(|&at| kept[at]).collect();
     for line in &mut l.lines {
         match line {
             Line::Row { at, .. } => *at = kept[*at],

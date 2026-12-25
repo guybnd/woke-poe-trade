@@ -59,7 +59,7 @@ impl Edits {
     /// For `look::order::layout`.
     pub fn shown(&self, hidden_too: bool, filters: &ItemFilters) -> Shown {
         let lookups = lookups_of(filters).collect();
-        Shown { hidden_too, lookups, picker: filters.picker.is_some(), picked: self.picked.clone() }
+        Shown { hidden_too, lookups, picker: filters.picker.is_some(), picked: self.picked.clone(), opened: vec![] }
     }
 }
 
