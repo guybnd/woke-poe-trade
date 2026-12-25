@@ -1,9 +1,9 @@
 //! PoE 2's Holdings: your public tabs as the trade site lists them, a point of
 //! the line a sync, with the same parts and the same list as PoE 1's.
 use super::bits::*;
-use super::hold::{hint, rate_window};
+use super::hold::rate_window;
 use super::items::{self, Row, Show};
-use super::parts::{cue, foot, hide_chip, progress, read_age, tab_label};
+use super::parts::{Foot, cue, hide_chip, progress, read_age, tab_label};
 use super::sold::{Known, unit_switch};
 use super::tabs_two::{leave_out, new_tabs};
 use super::{NetWorthWindow, View};
@@ -27,7 +27,7 @@ use woke_ui::parts::price::window_price;
 use woke_ui::parts::look::*;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{chip_button, empty_with, sign};
-use woke_ui::parts::table::{Sort, key_line};
+use woke_ui::parts::table::Sort;
 use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::{button, tip};
 
@@ -98,7 +98,8 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     if uncounted(&s, items.len()) {
         v.hold.rows = None;
         if !st.running { all.push(empty_with(Some(sign('\u{f252}')), if s.two_fails { "Couldn't read what your tabs had. Trying again…" } else if s.two_waits { "Reading what your tabs had…" } else { "Waiting for poe.ninja prices…" }, vec![]).into_any_element()) }
-        all.extend([div().flex_1().into_any_element(), cues(v, ui, &t, items.len()).into_any_element()]);
+        all.push(div().flex_1().into_any_element());
+        v.foot = Some(cues(v, ui, &t, items.len()));
         return all
     }
     if items.is_empty() {
@@ -109,12 +110,14 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             Start::SignIn => super::parts::sign_in(ui, "Sign in to pathofexile.com to see what your public tabs are worth.").flex_1().justify_center(),
             start => first(ui, &start, st),
         };
-        return vec![page.into_any_element(), cues(v, ui, &t, 0).into_any_element()]
+        v.foot = Some(cues(v, ui, &t, 0));
+        return vec![page.into_any_element()]
     }
     if let Some(n) = counted.as_ref().filter(|n| n.details) { all.extend(super::details::draw(v, ui, n, w, cx)) }
     if words::section_on(&s.set, "tabs") { all.push(tab_line(v, ui, &t).into_any_element()) } else { v.hold.picks.tabs.clear() }
-    all.extend(list(v, ui, &t, &items, w, cx));
-    all.push(cues(v, ui, &t, items.len()).into_any_element());
+    let mut foot = cues(v, ui, &t, items.len());
+    all.extend(list(v, ui, &t, &items, &mut foot, w, cx));
+    v.foot = Some(foot);
     all
 }
 
@@ -218,7 +221,7 @@ fn cut(v: &NetWorthWindow, t: &Told, items: &Arc<Away<Held>>, query: &str, least
     }).as_ref().clone()
 }
 fn names(rows: &Rows) -> Vec<SharedString> { rows.tabs.iter().map(|t| t.name.clone().into()).collect() }
-fn list(v: &mut NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Vec<AnyElement> {
+fn list(v: &mut NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>, foot: &mut Foot, w: &mut Window, cx: &mut Context<NetWorthWindow>) -> Vec<AnyElement> {
     let changed = t.rows.lines.iter().filter(|l| l.mine || l.off == Some(Off::Ignored)).count();
     // A chip with nothing left in it is off.
     let p = &mut v.hold.picks;
@@ -242,9 +245,8 @@ fn list(v: &mut NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>, w: &
     let show = Show { list: &v.hold.list, rows, tabs: Rc::new(names(&t.rows)), whole: t.rows.chaos, week: p.falling, edit: v.open_box(), filtered };
     all.push(div().flex().flex_col().flex_auto().flex_shrink(1000.).min_h(px(170.)).children(items::table(ui, show, w, cx)).into_any_element());
     if some {
-        if woke_ui::tips::line("line-item-clicks", 3) { all.push(hint().into_any_element()) }
         let details_time = ui.s.set["detailsOpen"] != false && words::section_on(&ui.s.set, "chart") && !words::folded(&ui.s.set, "chart");
-        all.push(div().placed("table-keys").flex_none().child(key_line(details_time)).into_any_element());
+        foot.tells = Some(super::hold::tells(details_time));
     }
     all
 }
@@ -252,7 +254,7 @@ fn list(v: &mut NetWorthWindow, ui: &Ui, t: &Told, items: &Arc<Away<Held>>, w: &
 /// There are tabs, but what they hold isn't there yet, or not summed.
 fn uncounted(s: &State, items: usize) -> bool { s.two.is_none() && (s.two_waits || items > 0) }
 /// What wasn't counted.
-fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Div {
+fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Foot {
     let (p, st) = (&v.hold.picks, ui.s.sync.as_ref().map(|x| x.status.clone()).unwrap_or_default());
     let flips = |f: fn(&mut super::hold::Picks)| ui.does(move |v, (), _, _| f(&mut v.hold.picks));
     let mut all = vec![];
@@ -270,7 +272,7 @@ fn cues(v: &NetWorthWindow, ui: &Ui, t: &Told, items: usize) -> Div {
     let label = |k: &str| ui.s.kinds["options"].as_array().and_then(|l| l.iter().find(|o| o["key"] == k)).and_then(|o| o["label"].as_str()).unwrap_or(poe2::kind_name(k)).to_string();
     let left = st.left_out(label);
     if !left.is_empty() { all.push(cue("cue-kinds", '\u{f0b0}', left.clone(), left, None)) }
-    foot(all.into_iter().map(IntoElement::into_any_element).collect(), read_age(ui, "Public tabs", st.read_at, st.running))
+    Foot::new(all, read_age(ui, "Public tabs", st.read_at, st.running))
 }
 /// Under your sales while the sync is off.
 pub fn turn_on(ui: &Ui, s: &State) -> Option<AnyElement> {

@@ -3,7 +3,7 @@
 //! with the items in it, so they were read by then; they count from here on.
 use super::NetWorthWindow;
 use super::bits::*;
-use super::parts::{cue, foot, progress, read_age};
+use super::parts::{Foot, cue, progress, read_age};
 use crate::feature::{Do, State};
 use crate::poe2::{Choice, StashTab, is_dump, prices_all};
 use crate::words::many;
@@ -69,7 +69,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, _: &mut Window, _: &mut Context<Net
         .child(div().flex().flex_wrap().gap(px(4.)).children(chips)).child(list)
         .child(div().flex().items_center().justify_between().gap(px(8.)).child(div().placed("tabs-sum").flex().items_center().body(SM).text_color(DIM).child(format!("{count} of {}", many(tabs.len(), "tab", "tabs"))).when(!worth.is_empty(), |d| d.child("\u{a0}·\u{a0}").child(ui.sum(sum, 13.))))
             .child(div().flex().gap(px(6.)).children(cancel).child(main))).into_any_element());
-    all.push(foot(vec![cue("cue-tabs", '\u{f0ac}', many(tabs.len(), "public tab", "public tabs"), "Only public tabs are read: the trade site never shows private ones. To see a tab here, make it public in its tab settings.", None).into_any_element()], read_age(ui, "Public tabs", st.read_at, st.running)).into_any_element());
+    v.foot = Some(Foot::new(vec![cue("cue-tabs", '\u{f0ac}', many(tabs.len(), "public tab", "public tabs"), "Only public tabs are read: the trade site never shows private ones. To see a tab here, make it public in its tab settings.", None)], read_age(ui, "Public tabs", st.read_at, st.running)));
     all
 }
 fn line(ui: &Ui, t: &StashTab, lit: bool, worth: Option<f64>) -> AnyElement {
