@@ -12,7 +12,7 @@ use crate::text::s;
 use gpui::{Animation, AnimationExt as _, AnyElement, App, ScrollHandle, ScrollEvent, SharedString, Window, div, prelude::*, px, relative};
 use std::time::Duration;
 use woke_ui::look::{tall, wide};
-use woke_ui::parts::bits::{icon_button, info, words};
+use woke_ui::parts::bits::{icon_button, info};
 use woke_ui::parts::look::*;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::places::{Placed as _, spot};
@@ -170,7 +170,7 @@ pub fn bench(u: &U) -> Option<AnyElement> {
     let m = &u.b.marks;
     if m.is_empty() { return None }
     Some(div().placed("bench").flex().flex_none().items_center().gap(px(8.)).p(px(8.)).border_1().border_color(MARK).rounded(px(3.)).bg(vertical(dim(MARK, 0.1), ca(0, 0.25)))
-        .child(div().flex_none().label(MD).text_color(MARK).child("Reforging Bench")).child(small(format!("{} mark{}: {}", m.len(), s(m.len()), m.join(", "))).flex_1().min_w_0()).child(info("bench-help", &words(BENCH)))
+        .child(div().flex_none().label(MD).text_color(MARK).child("Reforging Bench")).child(small(format!("{} mark{}: {}", m.len(), s(m.len()), m.join(", "))).flex_1().min_w_0()).child(info("bench-help", BENCH))
         .child(primary("reforge").child("Reforge").on_click(u.click(|| Do::Reforge))).into_any_element())
 }
 
@@ -186,7 +186,7 @@ pub fn log(u: &U) -> AnyElement {
     let head = div().placed("log-head").flex().flex_none().items_center().gap(px(8.)).min_h(tall(28.)).px(px(8.)).label(MD).text_color(GOLD).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.bg(ROW_LIT)).on_click(u.click(move || Do::Fold(fold.clone())))
         .child(caret(open))
         .map(|d| if b.at == 0 { d.child("Craft log").child(grow()) } else { d.child(sign(now, b.at)).child(div().flex_1().min_w_0().truncate().text_color(FG).child(line(&now.note))).when(!now.odds.is_empty(), |d| d.child(help("last-odds", now.odds.clone()))) })
-        .child(div().flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(DIM).child(format!("{n} step{}", s(n))).when(!used.is_empty(), |d| d.child("·").child(u.money("spent", (!known.is_empty()).then(|| known.iter().sum()), ""))));
+        .child(div().flex().flex_none().items_center().gap(px(4.)).label(SM).text_color(DIM).child(format!("{n} step{}", s(n))).when(!used.is_empty(), |d| d.child("·").child(u.money("spent", (!known.is_empty()).then(|| known.iter().sum()), ""))));
     boxed().placed("log").flex_none().child(head).when(open, |d| d.children(b.steps.iter().enumerate().map(|(i, s)| {
         div().placed(("log", i)).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(2.)).border_t_1().border_color(ROW_LINE).body(SM).cursor_pointer().reach().hover(|s| s.bg(ROW_LIT)).when(i == b.at, |d| d.bg(ca(0xe2bb5e, 0.1))).when(i > b.at, |d| d.opacity(0.5)).on_click(u.click(move || Do::Go(i)))
             .child(sign(s, i)).child(div().flex_1().min_w_0().child(line(if i == 0 { "Your item" } else { &s.note })))

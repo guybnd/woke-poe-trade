@@ -252,15 +252,33 @@ const window = {
       await menu('who is online', 'bulk-online')
       await p.keep('bulk-menu')
     }),
-    of('listing-texts/scrolled', 60, "Each listing's tooltip names its seller, also straight from one line to the next, and a line the wheel brings under a mouse at rest has its own without a move.", null, async (c, finds, ctx) => {
-      let was
-      // Larger letters, so that the list is longer than the screen.
-      c = await ctx.again({ before: kept => edit(kept, all => { was = all.fontSize; all.fontSize = [20, 24][ctx.game - 1] }) })
-      const { player: p } = c
-      await c.window(c.of('rare'))
-      await c.list()
+    of('listing-texts/scrolled', 100, "Each listing's tooltip names its seller, also straight from one line to the next, and a line the wheel brings under a mouse at rest has its own without a move.", null, async (c, finds, ctx) => {
+      let was, p
       /** The lines on the screen, from the top: `[number, place]`. */
       const lines = () => p.places(O).flatMap(a => { const m = /^listing-(\d+)$/.exec(a[0]); return m && inBox(p.place(O, 'scroll'), middle(a[1])) ? [[+m[1], a[1]]] : [] }).sort((a, b) => a[1][1] - b[1][1])
+      const wheel = async by => {
+        const [x, y, , high] = p.place(O, 'scroll')
+        await p.act(`move ${Math.round(x + 4)} ${Math.round(y + high / 2)}`)
+        await p.act(`wheel ${by}`)
+        await c.quiet()
+      }
+      const top = () => String(lines()[0])
+      // Letters large enough that the list is longer than the screen, however high that is.
+      for (let size = Math.round([16, 20][ctx.game - 1] * Math.max(1, ctx.screen.h / 1080)); ; size += 6) {
+        c = await ctx.again({ before: kept => edit(kept, all => { was ??= all.fontSize ?? 16; all.fontSize = size }) })
+        p = c.player
+        await c.window(c.of('rare'))
+        if (p.place(O, 'search')) await p.tap(O, 'search')
+        if (!await p.at(O, 'count', 8000)) throw new NotReached('no list came')
+        await c.quiet()
+        for (let n = 0; n < 12 && lines().length < 3; n++) await wheel(-120)
+        const at = top()
+        await wheel(-120)
+        const moved = lines().length > 2 && top() !== at
+        await wheel(120)
+        if (moved) break
+        if (size > 44) throw new NotReached(`the wheel moves no line with letters of ${size}: ${lines().length} fit`)
+      }
       /** The seller a line is of: its own word is as wide as the line. */
       const seller = box => p.places(O, 'words').find(a => a[1].every((v, i) => Math.abs(v - box[i]) < 3))?.[0]
       const tip = () => { const b = p.place(O, 'item-tip') ?? p.place(O, 'hint'); return b && c.words(b).join(' | ') }

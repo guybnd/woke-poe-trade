@@ -151,9 +151,9 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let line = |d: gpui::Div| d.flex().flex_none().flex_wrap().items_center().px(px(PAD)).py(px(6.)).border_b_1().border_color(LINE);
     let known = s.listed.known() && s.listed.league == *s.league;
     let read = known.then_some(s.listed.read_at);
-    let since = |yes: &str, no: &'static str| div().num(XS).text_color(DIM).child(read.map_or(no.to_string(), |a| format!("{yes} {}", ago_phrase(a, ui.now))));
+    let since = |yes: &str, no: &'static str| div().body(SM).text_color(DIM).child(read.map_or(no.to_string(), |a| format!("{yes} {}", ago_phrase(a, ui.now))));
     let mut all = vec![if poe2 {
-        line(div()).justify_between().gap(px(12.)).child(div().id("source").num(XS).text_color(DIM).child("From your public tabs' price notes · synced hourly, so listed days are rough")
+        line(div()).justify_between().gap(px(12.)).child(div().id("source").body(SM).text_color(DIM).child("From your public tabs' price notes · synced hourly, so listed days are rough")
             .tooltip(tip("Each hourly sync reads priced items again: a reprice shows on the next. A new note on an item already read shows within a day. Listed days are rough"))).child(since("Synced", "Not synced yet"))
     } else {
         let f = ui.clone();
@@ -203,8 +203,8 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let late = (head.stale > 0 && pick != Some(Pick::Stale)).then(|| div().text_color(WARN).child(format!("\u{a0}· {} unsold {d}d+", head.stale)));
     let set = { let f = ui.clone(); on(move |n: f64, _: &mut Window, _: &mut App| if (1. ..=30.).contains(&n) { f.set("staleDays", whole(woke_net::js::round(n))) }) };
     all.push(line(div()).items_baseline().gap(px(12.)).child(div().placed("listed-total").num(px(20.)).text_color(GOLD).child(ui.sum(head.asks, 18.)).tooltip(tip(title)))
-        .child(div().flex().flex_wrap().num(XS).text_color(DIM).child(said).children(worth).children(late).children((!after.is_empty()).then(|| div().child(format!("\u{a0}{}", after.trim_start())))))
-        .child(div().flex_1()).child(div().id("stale-days").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).child("Stale after").child(div().px(px(3.)).border_1().border_color(LINE).bg(PANEL_2).child(number::number("stale-after", days, set, w, cx))).child("d")
+        .child(div().flex().flex_wrap().body(SM).text_color(DIM).child(said).children(worth).children(late).children((!after.is_empty()).then(|| div().child(format!("\u{a0}{}", after.trim_start())))))
+        .child(div().flex_1()).child(div().id("stale-days").flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(DIM).child("Stale after").child(div().px(px(3.)).border_1().border_color(LINE).bg(PANEL_2).child(number::number("stale-after", days, set, w, cx))).child("d")
             .tooltip(tip("A listing unsold this many days counts as stale: the dock icon counts them"))).into_any_element());
 
     if every.is_empty() { all.push(empty_with(Some(sign('\u{f00c}')), if poe2 { "No item in your public tabs has a price note." } else { "Nothing listed that hasn't sold." }, vec![]).into_any_element()) } else {
@@ -252,7 +252,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             all.push(div().flex().flex_col().flex_auto().flex_shrink(1000.).min_h(px(120.)).child(v.up.table.rows("listed", &cols, Rows::new(n, make), w, cx)).into_any_element());
         }
         all.push(div().flex_none().child(key_line(false)).into_any_element());
-        if s.listed.more { all.push(div().flex_none().px(px(PAD)).py(px(4.)).num(XS).text_color(DIM).child("Shows your newest 100 listings.").into_any_element()) }
+        if s.listed.more { all.push(div().flex_none().px(px(PAD)).py(px(4.)).body(SM).text_color(DIM).child("Shows your newest 100 listings.").into_any_element()) }
     }
     all.push(foot);
     all
@@ -263,7 +263,7 @@ fn row(ui: &Ui, line: &Line, r: &Row) -> AnyElement {
     let (out, known, id) = (is_out(ui, l), Known::of(l, ui.poe2), SharedString::from(format!("listing {}", l.id)));
     let (p, act) = (profit(out), act(ui, l));
     let text = SharedString::from(l.label());
-    let name = known.tipped(div().id("name").flex().flex_1().min_w_0().h_full().items_center().gap(px(6.)).child(div().when(out, |d| d.opacity(0.5)).child(art(&l.icon, 18.))).child(div().min_w_0().truncate().text_color(if out { DIM } else { ink_of(l.frame) }).when(out, |d| d.line_through()).children(word(|| text.clone())).child(text)));
+    let name = known.tipped(div().id("name").flex().flex_1().min_w_0().body(SM).h_full().items_center().gap(px(6.)).child(div().when(out, |d| d.opacity(0.5)).child(art(&l.icon, 18.))).child(div().min_w_0().truncate().text_color(if out { DIM } else { ink_of(l.frame) }).when(out, |d| d.line_through()).children(word(|| text.clone())).child(text)));
     let target = ui.s.cheapest.target(l).map(|t| {
         let (label, place) = (set_text(&t.price, ui.poe2), if ui.poe2 { "in your public tab" } else { "at Faustus" });
         div().id("target").flex_none().text_color(WARN).flex().items_center().child("\u{a0}→\u{a0}").child(window_price(&label, 12., ui.poe2)).tooltip(tip(format!("You set {label} from the price check: reprice it {}. It clears once {} sees that price", place, if ui.poe2 { "a sync" } else { "a Refresh" })))
@@ -301,7 +301,7 @@ fn in_tab(ui: &Ui, l: &Sale) -> AnyElement {
     if name.is_empty() { return div().text_color(DIM).child("—").into_any_element() }
     let says = format!("{name}{}\nClick to show only this tab", if by { "\nThe price comes from the tab's name, not from the item" } else { "" });
     let to = name.to_string();
-    div().id("tab").flex().items_center().gap(px(4.)).size_full().min_w_0().num(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).children(by.then(|| icon('\u{f02b}', px(9.)).flex_none().text_color(WARN)))
+    div().id("tab").flex().items_center().gap(px(4.)).size_full().min_w_0().body(SM).text_color(DIM).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).children(by.then(|| icon('\u{f02b}', px(9.)).flex_none().text_color(WARN)))
         .child(div().min_w_0().truncate().child(name)).tooltip(tip(says)).on_click(ui.click(move |v, _, _| { v.up.tab = if v.up.tab.as_ref() == Some(&to) { None } else { Some(to.clone()) }; v.up.table.top() })).into_any_element()
 }
 /// Where your price ranks, and what finds out: a price check by its mods, or a search by its name.

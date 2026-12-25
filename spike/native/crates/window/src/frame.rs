@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 use woke_base::place::{DRAG_FROM, Screen, Sides, Start, clamp_drag, stretched};
 use woke_ui::art;
-use woke_ui::parts::bits::{ghost, keys, measured, spaced_width};
+use woke_ui::parts::bits::{keys, measured, spaced_width};
 use woke_ui::parts::help::help;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Did, Popups, item, menu};
@@ -15,7 +15,7 @@ use woke_ui::parts::reach::{typing, walk};
 use woke_ui::parts::{On, on, price};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
-use woke_ui::widgets::{item_picture, shaded, tip};
+use woke_ui::widgets::{Act, item_picture, note, shaded, tip, tip_acts, undo_word};
 
 /// The title bar's height, and that bar alone.
 pub const BAR: f32 = 40.;
@@ -369,7 +369,7 @@ impl Frame {
         let (set, small) = (woke_ui::look::art(self.poe2), self.kept.small.is_some());
         let words = head.title.take().unwrap_or_else(|| self.spec.title.into());
         let picture_of = head.picture.take().or(self.spec.picture.map(SharedString::from));
-        // The dark socket of the bar's right end.
+        // The dark socket of the bar's right end, which the close coin has to itself: the buttons end before the carving.
         let right = if set == art::Set::Poe2 { 14. } else { 10. };
         let gear = !small && self.body.has_settings();
         let ends = div().flex().flex_none().items_center().gap(px(6.))
@@ -379,24 +379,23 @@ impl Frame {
                 div().placed("pin").flex().items_center().justify_center().size(px(22.)).cursor_pointer().text_color(if on { ACCENT } else { STEEL }).hover(|s| s.text_color(STEEL_LIT)).child(icon('\u{f08d}', XS))
                     .tooltip(tip(if on { "Pinned: stays open while you play. Click to unpin" } else { "Pin: stay open when you go back to the game" })).on_click(cx.listener(|f, _, _, cx| f.pin(cx)))
             }))
-            .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().size(px(22.)).cursor_pointer().text_color(STEEL).hover(|s| s.text_color(STEEL_LIT)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))))
-            .child(div().placed("close").cursor_pointer().child(woke_ui::parts::bits::close_coin(set)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
-        let (clear, measure) = measured("ends", 60., w, cx);
+            .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().size(px(22.)).cursor_pointer().text_color(STEEL).hover(|s| s.text_color(STEEL_LIT)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))));
+        let close = div().absolute().top(px(7.)).right(px(right)).child(div().placed("close").cursor_pointer().child(woke_ui::parts::bits::close_coin(set)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
+        let (clear, measure) = measured("ends", 22., w, cx);
         let wide = spaced_width(&words, LABEL, SPACED, f32::from(LG) * gpui::text_scale(), w);
-        if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. } - if self.body.pins() { 26. } else { 0. }) }
+        if !small { spare(head, bar - 52. - wide - TIGHT - 8. - 28. * (usize::from(gear) + usize::from(self.body.pins()) + usize::from(self.body.shrinks())) as f32) }
         let own = (!small).then(|| self.head(head));
-        let ends = div().absolute().top(px(7.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
-        // The crest stands in the middle where it has the room beside the carved ends, 80 and 76 wide, and the
-        // buttons before the close coin, which has a socket of its own (title-fit.ts).
+        // The crest stands in the middle where it has the room beside the carved ends and the buttons (title-fit.ts).
         let cap = if set == art::Set::Poe1 { 33. } else { 85. };
-        let crest = !small && (wide + 12.) / 2. + cap <= bar / 2. - (76. + clear - 22.).max(80.) - 8.;
+        let crest = !small && (wide + 12.) / 2. + cap <= bar / 2. - (CARVED + clear + if clear > 0. { 6. } else { 0. }).max(80.) - 8.;
+        let ends = div().absolute().top(px(7.)).right(px(if crest { CARVED } else { TIGHT })).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
         let title = if crest {
             // The picture stands in the crest's dome.
             let up = if set == art::Set::Poe1 { 20. } else { 25. };
             div().absolute().top_0().left_0().right_0().h(px(BAR)).flex().items_center().justify_center().label(LG).spaced(SPACED).text_color(c(0xf3e2bd)).child(shaded(words))
                 .children(picture_of.map(|p| div().absolute().top(px(BAR / 2. - 1. - up - 11.)).left_0().right_0().flex().justify_center().child(item_picture(&p, 22.))))
         } else {
-            div().absolute().top_0().left(px(52.)).right(px(clear + right + 8.)).h(px(BAR)).flex().items_center().label(LG).spaced(SPACED).text_color(c(0xe7d3a8)).child(div().min_w_0().truncate().child(words))
+            div().absolute().top_0().left(px(52.)).right(px(TIGHT + clear + 8.)).h(px(BAR)).flex().items_center().label(LG).spaced(SPACED).text_color(c(0xe7d3a8)).child(div().min_w_0().truncate().child(words))
         };
         let paint = canvas(|_, _, _| (), move |b, _, w, _| {
             art::title_bar(w, set, b);
@@ -404,13 +403,19 @@ impl Frame {
         }).absolute().size_full();
         let busy = head.busy && !small;
         div().placed("title").absolute().top_0().left_0().right_0().h(px(BAR)).child(paint).child(title)
+            .when(small || self.body.shrinks(), |d| d.tooltip(tip_acts(if small { "Restore" } else { "Minimize" }, vec![(Act::Twice, "".into())], None)))
             .on_mouse_down(MouseButton::Left, cx.listener(move |f, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
                 // Heard in its own pixels.
                 if e.click_count == 2 { f.small(!small, cx) } else { f.grab(None, e.position * f.zoom(cx) as f32, cx) }
             }))
-            .child(ends.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()))
-            .children(busy.then(|| div().absolute().bottom(px(-1.)).left(px(INSET)).right(px(INSET)).h(px(2.)).bg(Rgba { a: 0.6, ..ACCENT })))
+            .children([ends, close].map(|d| d.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())))
+            .children(busy.then(|| {
+                let (still, line) = (cx.reduce_motion(), div().absolute().top_0().bottom_0().bg(ACCENT));
+                div().absolute().bottom(px(-1.)).left(px(INSET)).right(px(INSET)).h(px(2.)).overflow_hidden().child(if still { line.left_0().right_0().opacity(0.5).into_any_element() } else {
+                    line.w(relative(0.35)).with_animation("loading", Animation::new(Duration::from_millis(1300)).repeat().with_easing(ease_in_out), |d, t| d.left(relative(-0.35 + 1.35 * t))).into_any_element()
+                })
+            }))
             .into_any_element()
     }
     /// What the tool has at the bar's end.
@@ -422,7 +427,7 @@ impl Frame {
             let ink = if head.busy || mins < age.fresh { UP } else if mins < age.old { WARN } else { FAINT };
             let words = if head.busy { "refreshing".to_string() } else { ago(mins) };
             Some(div().placed("age").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(if mins < age.old { DIM } else { FAINT }).whitespace_nowrap()
-                .child(div().size(px(6.)).rounded_full().bg(ink)).child(words).tooltip(tip(format!("Data from {} ago", ago(mins)))))
+                .child(div().size(px(6.)).rounded_full().bg(ink)).child(words).tooltip(tip(format!("Data from {}", woke_clock::date_and_time(at)))))
         });
         div().flex().flex_none().items_center().gap(px(6.))
             .children(std::mem::take(&mut head.lights).into_iter().enumerate().map(|(i, (ink, says))| div().placed(("light", i)).flex_none().size(px(8.)).rounded_full().bg(ink).tooltip(tip(says))))
@@ -433,7 +438,9 @@ impl Frame {
     }
     fn edges(&self, cx: &mut Context<Self>) -> [Stateful<Div>; 8] {
         use CursorStyle::{ResizeLeftRight as ACROSS, ResizeUpDown as DOWN, ResizeUpLeftDownRight as FALLS, ResizeUpRightDownLeft as RISES};
-        edges(cx.listener(|f, (by, e): &(Sides, MouseDownEvent), _, cx| f.grab(Some(*by), e.position, cx)), [ACROSS, DOWN, FALLS, RISES])
+        let [left, right, top, bottom, top_left, top_right, low @ ..] = edges(cx.listener(|f, (by, e): &(Sides, MouseDownEvent), _, cx| f.grab(Some(*by), e.position, cx)), [ACROSS, DOWN, FALLS, RISES]);
+        let [low_left, low_right] = low.map(|d| d.tooltip(tip_acts("Resize", vec![(Act::Drag, "".into()), (Act::Right, "Reset, on the window".into())], None)));
+        [left, right, top, bottom, top_left, top_right, low_left, low_right]
     }
     /// The nine points it can be held by. A press on one holds it there, and moves it.
     fn holds(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -454,20 +461,23 @@ impl Frame {
     /// stands below the window, or above where the screen ends. `high`: the window, in its own pixels.
     fn note_drawn(&self, high: f64, (over, under): (f64, f64), cx: &mut Context<Self>) -> Option<Div> {
         let n = self.note.as_ref()?;
-        let undo = n.undo.is_some().then(|| ghost("note-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(|f, _, w, cx| { f.undo_note(w, cx); })));
+        let undo = n.undo.is_some().then(|| undo_word("note-undo").on_click(cx.listener(|f, _, w, cx| { f.undo_note(w, cx); })));
         let (cell, me) = (self.noted.clone(), cx.entity().downgrade());
         // A page of a window behind it makes way for it, its border too.
         let told = canvas(move |b, w, cx| { let b = b.map(|v| v * w.zoom()); if cell.replace(b) != b { w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); }) } }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
         let place = div().absolute().left(px(INSET)).right(px(INSET)).flex().justify_center();
         let place = if high >= SHORT || over.max(under) < NOTE_ROOM { place.bottom(px(20.)) } else if under >= NOTE_ROOM { place.top(relative(1.)).pt(px(4.)) } else { place.bottom(relative(1.)).pb(px(24.)) };
-        Some(place.child(
-            div().placed("note").flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().relative().child(div().absolute().top(px(-1.)).left(px(-1.)).right(px(-1.)).bottom(px(-1.)).child(crate::site::over()).child(told)).child(div().min_w_0().child(n.text.clone()).children(woke_ui::places::word(|| n.text.clone()))).children(undo)))
+        Some(place.child(note(n.text.clone(), undo).placed("note").occlude().child(div().absolute().inset_0().child(crate::site::over()).child(told))))
     }
 }
 /// The title bar's own buttons, and the space between a title's letters.
 const STEEL: Rgba = c(0xb39a73);
 const STEEL_LIT: Rgba = c(0xf0dcb2);
 const SPACED: f32 = 0.04;
+/// How much of the title bar's right end is carved: nothing but the close coin stands there.
+const CARVED: f32 = 76.;
+/// How far from the end the buttons stand where the crest has no room (poe-frame.css, `data-title-tight`).
+const TIGHT: f32 = 62.;
 /// In a bar too narrow for all of it the title stays readable: the key goes first, then the age.
 fn spare(head: &mut Head, room: f32) {
     let needs = |h: &Head| 26. + 14. * h.lights.len() as f32 + 26. * h.buttons.len() as f32
@@ -492,6 +502,23 @@ pub fn edges(grab: impl Fn(&(Sides, MouseDownEvent), &mut Window, &mut App) + 's
         edge("bottom-left", -1, 1, rises).left_0().bottom_0().size(px(14.)),
         edge("bottom-right", 1, 1, falls).right_0().bottom_0().size(px(14.)),
     ]
+}
+/// Two short lines across each lower corner, while the mouse is on the window: it can be sized there.
+/// The last thing in the window, over all that takes the mouse in it.
+pub fn grips() -> impl IntoElement {
+    canvas(|b, w, _| w.insert_hitbox(b, HitboxBehavior::Normal), |b, hit, w, _| {
+        let over = hit.is_hovered(w);
+        w.on_mouse_event(move |_: &MouseMoveEvent, phase, w, _| if phase.capture() && hit.is_hovered(w) != over { w.refresh() });
+        if !over { return }
+        for (corner, way) in [(b.bottom_left(), 1.), (b.bottom_right(), -1.)] {
+            for long in [10.8, 5.5] {
+                let mut line = PathBuilder::stroke(px(1.7));
+                line.move_to(corner + point(px(way), px(-1. - long)));
+                line.line_to(corner + point(px(way * (1. + long)), px(-1.)));
+                if let Ok(line) = line.build() { w.paint_path(line, Hsla::from(LINE_STRONG)) }
+            }
+        }
+    }).absolute().inset_0()
 }
 
 impl Render for Frame {
@@ -545,7 +572,10 @@ impl Render for Frame {
             w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); });
         }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
         let foot = h.is_none() && a.hold.y == 1. && at.top > 0.;
+        let carried = self.drag.is_some_and(|d| d.moving && d.by.is_none());
         let window = div().absolute().left(px(at.left as f32)).map(|d| if foot { d.bottom(px((s.h * (1. - a.y / 100.)).max(0.) as f32)) } else { d.top(px(at.top as f32)) }).occlude()
+            // Lifted off the others while it's moved.
+            .when(carried, |d| d.rounded(px(4.)).shadow(vec![shadow(0., 14., 32., 0., ca(0, 0.65), false), shadow(0., 3., 8., 0., ca(0, 0.5), false)]))
             // Its height isn't known before it was drawn once, and with that its place.
             .when(h.is_none() && was == px(0.) && a.hold.y != 0., |d| d.opacity(0.))
             .capture_any_mouse_down(cx.listener(|f, _, w, cx| {
@@ -555,7 +585,7 @@ impl Render for Frame {
                 if !focus.contains_focused(w, cx) { w.focus(&focus, cx) }
             }))
             .child(if self.body.options() { woke_ui::look::own_panel(z as f32, inside) } else { woke_ui::look::panel(z as f32, inside) }).child(measure)
-            .when(!small, |d| d.children(self.edges(cx))).children(self.holds(cx)).children(self.ears(cx));
+            .when(!small, |d| d.children(self.edges(cx)).child(grips())).children(self.holds(cx)).children(self.ears(cx));
         let (n, fade) = self.fade;
         if fade.is_zero() { return window.into_any_element() }
         window.with_animation(("window", n), Animation::new(fade).with_easing(ease_out_quint()), |d, t| d.opacity(t)).into_any_element()

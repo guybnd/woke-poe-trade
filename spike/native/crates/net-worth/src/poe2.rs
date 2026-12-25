@@ -6,7 +6,7 @@ use crate::item::Item;
 use crate::ledger::{Drawn, numbers, plain};
 use crate::price::{Category, Days};
 use crate::sale::{Place, Price, Sale, one};
-use crate::value::{Line, Off};
+use crate::value::{Line, Off, Worth};
 use indexmap::{IndexMap, IndexSet};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -371,6 +371,18 @@ pub fn value(items: &[Held], mut price: impl FnMut(&Item) -> Option<(f64, Option
     out
 }
 impl Rows {
+    /// The same as PoE 1's stash is held, for the parts both games share.
+    pub fn worth(&self) -> Worth {
+        let mut w = Worth { chaos: self.chaos, unpriced: self.unpriced, tabs: self.tabs.iter().map(|t| t.chaos).collect(), ..Worth::default() };
+        let mut by: [Vec<Line>; 3] = Default::default();
+        for l in self.lines.iter() {
+            if l.off.is_none() { w.by_category[l.category as usize] += l.chaos }
+            by[match l.off { None => 0, Some(Off::Unpriced) => 1, Some(Off::Ignored) => 2 }].push(l.clone());
+        }
+        let [lines, unpriced, ignored] = by.map(|mut l| { l.sort_by(crate::value::dearest); l });
+        (w.lines, w.unpriced_lines, w.ignored_lines) = (lines.into(), unpriced.into(), ignored.into());
+        w
+    }
     /// Dearest first.
     pub fn tabs_by_worth(&self) -> Vec<usize> {
         let mut at: Vec<usize> = (0..self.tabs.len()).collect();
@@ -487,6 +499,14 @@ pub fn series(points: &[Point], divine: Option<f64>) -> Vec<Drawn> {
         let mut by = [0.; 5];
         for (k, c) in &p.by_kind { by[category(k) as usize] += c / rate }
         Some(Drawn { at: p.at, div: p.chaos / rate, by, net: gain_at(points, i).map(|g| g / rate), ..Drawn::default() })
+    }).collect()
+}
+/// As PoE 1's reads are kept, for the parts both games share.
+pub fn ledger(points: &[Point]) -> Vec<crate::ledger::Point> {
+    points.iter().enumerate().map(|(i, p)| {
+        let mut by = [0.; 5];
+        for (k, c) in &p.by_kind { by[category(k) as usize] += c }
+        crate::ledger::Point { at: p.at, chaos: p.chaos, divine: p.divine, by_category: crate::history::Cats(by), net_chaos: gain_at(points, i), ..Default::default() }
     }).collect()
 }
 pub fn reads(points: &[Point]) -> Vec<crate::rates::Read> { points.iter().enumerate().map(|(i, p)| (p.at, gain_at(points, i))).collect() }

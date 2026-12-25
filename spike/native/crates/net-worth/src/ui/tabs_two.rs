@@ -65,9 +65,9 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, _: &mut Window, _: &mut Context<Net
     let mut all = vec![];
     if st.running { all.push(progress(st.words(), st.progress.map(|p| (p.done, p.total)), st.resumes(ui.now), true).into_any_element()) }
     all.push(div().flex().flex_col().flex_auto().min_h_0().gap(px(8.)).px(px(PAD)).py(px(8.))
-        .child(div().flex().flex_col().gap(px(3.)).child(caps("Tabs to count")).child(div().num(XS).text_color(DIM).child(if must { "Nothing is counted before you pick. A tab whose name sets a price starts unticked: most are dump tabs." } else { "Tabs left out don't count in your total, in Listed or as stale." })))
+        .child(div().flex().flex_col().gap(px(3.)).child(caps("Tabs to count")).child(div().body(SM).text_color(DIM).child(if must { "Nothing is counted before you pick. A tab whose name sets a price starts unticked: most are dump tabs." } else { "Tabs left out don't count in your total, in Listed or as stale." })))
         .child(div().flex().flex_wrap().gap(px(4.)).children(chips)).child(list)
-        .child(div().flex().items_center().justify_between().gap(px(8.)).child(div().placed("tabs-sum").flex().items_center().num(XS).text_color(DIM).child(format!("{count} of {}", many(tabs.len(), "tab", "tabs"))).when(!worth.is_empty(), |d| d.child("\u{a0}·\u{a0}").child(ui.sum(sum, 13.))))
+        .child(div().flex().items_center().justify_between().gap(px(8.)).child(div().placed("tabs-sum").flex().items_center().body(SM).text_color(DIM).child(format!("{count} of {}", many(tabs.len(), "tab", "tabs"))).when(!worth.is_empty(), |d| d.child("\u{a0}·\u{a0}").child(ui.sum(sum, 13.))))
             .child(div().flex().gap(px(6.)).children(cancel).child(main))).into_any_element());
     all.push(foot(vec![cue("cue-tabs", '\u{f0ac}', many(tabs.len(), "public tab", "public tabs"), "Only public tabs are read: the trade site never shows private ones. To see a tab here, make it public in its tab settings.", None).into_any_element()], read_age(ui, "Public tabs", st.read_at, st.running)).into_any_element());
     all
@@ -79,11 +79,11 @@ fn line(ui: &Ui, t: &StashTab, lit: bool, worth: Option<f64>) -> AnyElement {
     let dump = prices_all(&t.name);
     let items = many(t.items, "item", "items");
     let says = if dump { format!("Its name puts one price on all in it, so what is in it is most likely a dump.\n{items}") } else { format!("{items}, {} with a price", format_amount(t.priced as f64)) };
-    div().placed(row.clone()).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).h(woke_ui::look::tall(26.)).num(SM).border_b_1().border_color(LINE_SOFT)
+    div().placed(row.clone()).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).h(woke_ui::look::tall(26.)).body(SM).border_b_1().border_color(LINE_SOFT)
         .child(tick((row, 0usize), lit, Some(on(move |to: bool, w: &mut Window, cx: &mut App| set(to, w, cx)))))
         .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(div().min_w_0().truncate().text_color(if lit { FG } else { DIM }).children(word(|| name.clone())).child(name))
-            .children(t.new.then(|| chip(true).flex_none().child("New"))).children(dump.then(|| div().flex_none().num(XS).text_color(Rgba { a: 0.8, ..WARN }).child("priced by its name"))))
-        .child(div().flex_none().num(XS).text_color(DIM).child(items))
+            .children(t.new.then(|| chip(true).flex_none().child("New"))).children(dump.then(|| div().flex_none().body(SM).text_color(Rgba { a: 0.8, ..WARN }).child("priced by its name"))))
+        .child(div().flex_none().body(SM).text_color(DIM).child(items))
         .child(div().flex_none().w(px(70.)).flex().justify_end().text_color(if lit { GOLD } else { DIM }).map(|d| match worth { Some(c) => d.child(ui.sum(c, 13.)), None => d.child("—") }))
         .tooltip(tip(says)).cursor_pointer().reach().hover(|s| s.bg(ACCENT_SOFT)).on_click(move |_, w, cx| flip(!lit, w, cx)).into_any_element()
 }

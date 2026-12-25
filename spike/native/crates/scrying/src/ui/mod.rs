@@ -124,7 +124,7 @@ impl ScryingWindow {
         let rows = if !s.ready || s.prices_at.is_none() { rows.child(skeleton("waits", 9)) } else {
             let r = &s.ranked;
             let set = art(false);
-            rows.when(r.good.is_empty(), |d| d.child(div().px(PAD).py(px(4.)).num(XS).text_color(FAINT).child("No map beats yours at these prices.")))
+            rows.when(r.good.is_empty(), |d| d.child(div().px(PAD).py(px(4.)).body(SM).text_color(FAINT).child("No map beats yours at these prices.")))
                 .children([("Worth scrying", &r.good), ("Not worth it", &r.losing), ("No card prices", &r.no_data)].into_iter().filter(|g| !g.1.is_empty()).flat_map(|(words, all)| {
                     let head = group(words, set).child(div().relative().flex_none().num(SM).text_color(DIM).child(all.len().to_string())).into_any_element();
                     std::iter::once(head).chain(all.iter().map(|i| self.map(&s.rows[*i], s.open == Some(*i), words != "Worth scrying").into_any_element())).collect::<Vec<_>>()
@@ -135,12 +135,12 @@ impl ScryingWindow {
     fn map(&self, r: &Row, lit: bool, dim: bool) -> impl IntoElement + use<> {
         let line = div().flex().flex_1().min_w_0().items_center().gap(px(8.)).child(picture(MAP, 16.))
             .child(names(div().id("name"), Named::new(r.map.clone()), &self.at.popups, Vec::new).min_w_0().truncate().when(dim, |d| d.text_color(DIM)).child(label(&r.map).to_string()))
-            .child(div().flex_none().num(XS).text_color(FAINT).child(format!("T{}", r.tier))).child(div().flex_1())
+            .child(div().flex_none().num(SM).text_color(FAINT).child(format!("T{}", r.tier))).child(div().flex_1())
             .children(r.gain.map(|g| self.money("gain", Some(g), MD).text_color(sign_of(g))));
         let small = || div().flex().min_w_0().items_center().gap(px(4.));
         let pays = r.pays_back().map(|p| small().id("payback").flex_none().child(item::art(&Named::new(ORB), 14., '\u{f06e}')).child(p)
             .tooltip(tip(if r.payback.is_none() { "The orb never pays back" } else { "Maps until the orb pays back" })));
-        let top = r.top().map(|c| names(small().id("top"), card(c), &self.at.popups, Vec::new).child(item::art(&card(c), 14., CARD)).child(div().min_w_0().truncate().child(c.name.clone())).child(div().flex_none().text_color(FAINT).child(format!("1 in {}", js::locale(c.one_in)))));
+        let top = r.top().map(|c| names(small().id("top"), card(c), &self.at.popups, Vec::new).child(item::art(&card(c), 14., CARD)).child(div().min_w_0().truncate().child(c.name.clone())).child(div().flex_none().num(SM).text_color(FAINT).child(format!("1 in {}", js::locale(c.one_in)))));
         let under = (pays.is_some() || top.is_some()).then(|| div().flex().items_center().gap(px(8.)).min_w_0().children(pays).children(top).into_any_element());
         let (me, map) = (self.of.clone(), r.map.clone());
         list_row(SharedString::from(format!("map-{}", r.map)), lit, line, under, vec![], move |_, _| me.act(Do::Pick(map.clone())))
@@ -165,7 +165,7 @@ impl ScryingWindow {
             .child(self.hero(r, act))
             .child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(PAD).pb(px(8.))
                 .child(button("buy").when(!self.now.trades, |d| d.opacity(0.5).cursor_default()).reach().child(icon('\u{f35d}', XS)).child("Buy orb").when(self.now.trades, |d| d.on_click(act(Do::Buy))))
-                .children(listings.map(|n| div().placed("on-trade").num(XS).text_color(FAINT).child(format!("{} on trade", js::locale(n))))))
+                .children(listings.map(|n| div().placed("on-trade").body(SM).text_color(FAINT).child(format!("{} on trade", js::locale(n))))))
             .child(div().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(PAD).border_b_1().border_color(LINE_SOFT).label(MD).text_color(GOLD).child(div().flex_1().child("Card")).child(head(0, "Chance")).child(head(1, "Price")).child(head(2, "Adds")))
             .children(rows))
     }
@@ -175,7 +175,7 @@ impl ScryingWindow {
         let quiet = |id: &'static str, words: &'static str| div().placed(id).num(SM).text_color(FAINT).child(words).into_any_element();
         let orb = match r.orb {
             _ if self.now.asked.contains(&r.map) => div().placed("orb-asked").text_color(DIM).child(icon('\u{f110}', MD)).into_any_element(),
-            Some(o) => div().placed("orb").flex().items_center().gap(px(4.)).child(window_price(&self.now.rates.price(o.chaos), XL.into(), false)).when(o.ninja, |d| d.child(div().num(XS).text_color(FAINT).child("poe.ninja")))
+            Some(o) => div().placed("orb").flex().items_center().gap(px(4.)).child(window_price(&self.now.rates.price(o.chaos), XL.into(), false)).when(o.ninja, |d| d.child(div().num(SM).text_color(FAINT).child("poe.ninja")))
                 .tooltip(tip(if o.ninja { "poe.ninja's price for this map's Scrying Orb" } else { "From trade listings" })).into_any_element(),
             None if self.now.none_listed.contains(&r.map) => quiet("orb-none", "none listed"),
             None => ghost("orb-price").child(icon('\u{f002}', XS)).child("Price").tooltip(tip("Look up this map's Scrying Orb on trade")).on_click(act(Do::PriceOne)).into_any_element(),

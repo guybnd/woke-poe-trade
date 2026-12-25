@@ -1,7 +1,7 @@
 //! A league's saved files: the small ones the dock needs are always there, the
 //! rest is read when a window asks for it or a read of your stash is counted.
 use crate::away::Away;
-use crate::baseline::Baseline;
+use crate::baseline::{Baseline, Change, Diff};
 use crate::glance::Glance;
 use crate::history::History;
 use crate::item::Uniques;
@@ -12,7 +12,7 @@ use crate::prefs::Prefs;
 use crate::price::Saved;
 use crate::runs::{self, Runs};
 use crate::sale::Sale;
-use crate::value::{Stash, Worth};
+use crate::value::{Stash, Tab, Worth};
 use indexmap::{IndexMap, IndexSet};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -95,6 +95,7 @@ pub struct Two {
     /// What those were summed from.
     pub of: Option<Summed>,
     pub against: Option<Arc<Against>>,
+    pub shown: Option<Arc<Shown2>>,
     /// The background said what it has. Not so before its first answer, and after the items were let go:
     /// nothing is counted meanwhile, and `again` is when it's asked once more after it couldn't say.
     pub heard: bool,
@@ -119,6 +120,43 @@ impl Against {
     pub fn of(rows: &Arc<poe2::Rows>, points: &Arc<Vec<poe2::Point>>, scope: poe2::Scope, read_at: Option<i64>, day: i64) -> Against {
         let now = poe2::Point::of(0, rows, None, scope.clone(), None);
         Against { since: poe2::since_last(points, rows, read_at), today: poe2::gain_today(points, &now, day), rows: rows.clone(), points: points.clone(), scope, read_at, day }
+    }
+}
+/// PoE 2's public tabs as PoE 1's stash and ledger are held: the parts of the window both games share draw from these.
+pub struct Shown2 {
+    rows: Option<Arc<poe2::Rows>>, points: Arc<Vec<poe2::Point>>, kept: Arc<Ledger>, gains: Arc<Gains>, against: Option<Arc<Against>>,
+    pub worth: Option<Arc<Worth>>, pub stash: Option<Arc<Stash>>, pub ledger: Arc<Ledger>,
+}
+impl Shown2 {
+    fn is_of(&self, f: &Full, points: &Arc<Vec<poe2::Point>>) -> bool {
+        let same = |a: &Option<Arc<poe2::Rows>>, b: &Option<Arc<poe2::Rows>>| a.as_ref().map(Arc::as_ptr) == b.as_ref().map(Arc::as_ptr);
+        same(&self.rows, &f.two.rows) && Arc::ptr_eq(&self.points, points) && Arc::ptr_eq(&self.kept, &f.ledger.get().0) && Arc::ptr_eq(&self.gains, &f.gains.get().0) && self.against.as_ref().map(Arc::as_ptr) == f.two.against.as_ref().map(Arc::as_ptr)
+    }
+    /// What it had stays where only the rest is new: a window made from it does too.
+    pub fn of(f: &Full, was: Option<&Shown2>) -> Option<Arc<Shown2>> {
+        let points = f.two.points.as_ref()?;
+        if was.is_some_and(|w| w.is_of(f, points)) { return None }
+        let (kept, gains, rows) = (f.ledger.get().0.clone(), f.gains.get().0.clone(), f.two.rows.clone());
+        let same = was.filter(|w| w.rows.is_some() && w.rows.as_ref().map(Arc::as_ptr) == rows.as_ref().map(Arc::as_ptr));
+        let read_at = f.two.sync.as_ref().and_then(|s| s.status.read_at);
+        let worth = same.map_or_else(|| rows.as_ref().map(|r| Arc::new(r.worth())), |w| w.worth.clone());
+        let stash = same.map_or_else(|| rows.as_ref().map(|r| Arc::new(Stash { tabs: r.tabs.iter().map(|t| Tab { id: t.name.clone(), name: t.name.clone(), kind: String::new(), colour: None, read_at, items: vec![] }).collect::<Vec<_>>().into(), ..Stash::default() })), |w| w.stash.clone());
+        let mut ledger = Ledger { points: poe2::ledger(points), diffs: kept.diffs.clone(), ..Ledger::default() };
+        // Synced before what changed was kept: the last one can still be told, without what is gone altogether.
+        if let (Some(a), Some(at)) = (&f.two.against, read_at) && let Some(s) = a.since.as_ref().filter(|s| s.chaos.is_some() && !ledger.diffs.iter().any(|d| d.at == at)) {
+            let mut d = Diff { at, net_chaos: s.chaos.unwrap_or_default(), ..Diff::default() };
+            for c in &s.changes {
+                let l = &a.rows.lines[c.line];
+                if c.chaos == 0. { continue }
+                if c.count > 0. { &mut d.added } else { &mut d.removed }.push(Change { key: l.key.to_string(), name: l.name.to_string(), icon: l.icon.to_string(), count: c.count.abs(), chaos: c.chaos.abs(), category: Some(l.category), tip: None });
+            }
+            ledger.diffs.push(d);
+            ledger.diffs.sort_by_key(|d| d.at);
+        }
+        let tops: HashMap<i64, Vec<String>> = ledger.diffs.iter().map(|d| (d.at, crate::ledger::top_changes(d))).collect();
+        for p in &mut ledger.points { if let Some(t) = tops.get(&p.at) { p.top = t.clone() } }
+        ledger.with_spends(&gains.0);
+        Some(Arc::new(Shown2 { rows, points: points.clone(), kept, gains, against: f.two.against.clone(), worth, stash, ledger: Arc::new(ledger) }))
     }
 }
 impl Two {

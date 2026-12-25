@@ -33,6 +33,8 @@ const BUTTONS: f32 = 50.;
 
 /// As wide as an item's tooltip gets here, with what goes under it.
 const OWN: f32 = 460.;
+/// And what stands under it, whose lines are long.
+const UNDER: f32 = 640.;
 
 /// A tooltip drawn in place, kept while it's of the same thing.
 pub(crate) struct InPlace { key: (String, Option<String>, Option<String>, u32), view: gpui::AnyView }
@@ -256,8 +258,8 @@ impl SearchBox {
 
     // ---- a unique ----
 
-    /// The variant whose mods show: the picked one, or the first.
-    fn shown<'a>(&self, u: &'a Unique) -> Option<&'a crate::detail::Variant> { u.variants.iter().find(|v| self.variant.is_some() && v.name == self.variant).or(u.variants.first()) }
+    /// The version picked, or the first the data has lines for.
+    fn shown<'a>(&self, u: &'a Unique) -> Option<&'a crate::detail::Variant> { u.variants.iter().find(|v| self.variant.is_some() && v.name == self.variant).or_else(|| u.variants.iter().find(|v| !v.shared)).or(u.variants.first()) }
     /// The one its tooltip is of: the row under the pointer's, else the picked one.
     fn drawn<'a>(&self, u: &'a Unique) -> Option<&'a crate::detail::Variant> { u.variants.iter().find(|v| self.over.is_some() && v.name == self.over).or_else(|| self.shown(u)) }
     fn points_at(&self, name: String, cx: &Context<Self>) -> impl Fn(&bool, &mut Window, &mut gpui::App) + 'static + use<> {
@@ -298,12 +300,12 @@ impl SearchBox {
                     .on_click(cx.listener(move |b, _, _, cx| { b.foul = if on { None } else { Some(pick.clone()) }; cx.notify() }))
             }))
         });
-        let vestigial = (!u.vestigial.is_empty()).then(|| part().child(head("Vestigial").child(note("Enshrouded and charged in Timeless Conflict, it drops another unique of its slot with this").min_w_0().truncate()))
+        let vestigial = (!u.vestigial.is_empty()).then(|| part().child(head("Vestigial").child(note("Enshrouded and charged in Timeless Conflict, it drops another unique of its slot with this").min_w_0()))
             .children(u.vestigial.iter().enumerate().map(|(i, m)| div().flex().items_start().gap(px(8.)).when(u.vestigial.len() > 1, |d| d.child(note(if i == 0 { "One of" } else { "or" }).flex_none().w(wider(46.)).pt(px(1.))))
                 .child(wide().flex().flex_col().children(m.iter().enumerate().map(|(n, l)| mod_line(("vestigial", i * 1000 + n), l, MOD_VESTIGIAL, is_lit(l), poe2)))))));
         let dust = u.dust.as_ref().map(|t| note(format!("Disenchants for {t} at item level 84")));
         if mods.is_none() && foul.is_none() && vestigial.is_none() && dust.is_none() { return None }
-        Some(div().flex().flex_none().justify_center().mt(px(12.)).child(div().flex().flex_col().w_full().max_w(px(OWN)).gap(px(12.)).children(mods).children(foul).children(vestigial).children(dust)).into_any_element())
+        Some(div().flex().flex_none().justify_center().mt(px(12.)).child(div().flex().flex_col().w_full().max_w(px(UNDER)).gap(px(12.)).children(mods).children(foul).children(vestigial).children(dust)).into_any_element())
     }
 
     // ---- what goes with it ----
