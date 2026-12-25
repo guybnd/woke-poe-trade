@@ -24,7 +24,8 @@ fn one() -> f64 { 1. }
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Got { pub name: String, #[serde(default)] pub variant: Option<String>, #[serde(default = "one")] pub qty: f64 }
 #[derive(Clone, Debug, PartialEq, Deserialize)]
-pub struct Kill { #[serde(default)] pub ts: f64, pub drops: Vec<Got>, #[serde(default)] pub league: Option<String> }
+pub struct Kill { #[serde(default)] pub ts: f64, #[serde(deserialize_with = "readable")] pub drops: Vec<Got>, #[serde(default)] pub league: Option<String>, /** As it's saved, to put it back just so. Null: a new one. */ #[serde(skip)] pub saved: Value }
+fn readable<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Got>, D::Error> { Ok(Vec::<Value>::deserialize(d)?.iter().filter_map(part).collect()) }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Prefs {
@@ -64,7 +65,7 @@ impl Prefs {
             run_seconds: by_name(&v["runSeconds"], part),
             rates: by_name(&v["rates"], |b| Some(by_name(b, part))),
             extra: by_name(&v["extraDrops"], list),
-            kills: by_name(&v["kills"], list),
+            kills: by_name(&v["kills"], |l| Some(l.as_array()?.iter().filter_map(|k| Some(Kill { saved: k.clone(), ..part(k)? })).collect())),
             own_entry: v["ownEntry"] == true,
             planned_runs: part(&v["plannedRuns"]).unwrap_or(0.),
             toggles: by_name(&v["dropToggles"], |b| Some(by_name(b, part))),
@@ -163,8 +164,11 @@ pub fn change(tool: &mut Value, poe2: bool, e: Edit) {
         Edit::Mode { drop, mode } => { map(v, "priceModes").insert(drop, mode.name().into()); }
         Edit::Custom { drop, chaos } => put(map(v, "customPrices"), drop, chaos.map(num)),
         Edit::Kill { boss, kill, at } => {
-            let mut k = json!({ "ts": num(kill.ts), "drops": kill.drops.iter().map(|d| got(d, true)).collect::<Vec<_>>() });
-            if let Some(l) = &kill.league { k["league"] = l.as_str().into() }
+            let mut k = kill.saved;
+            if k.is_null() {
+                k = json!({ "ts": num(kill.ts), "drops": kill.drops.iter().map(|d| got(d, true)).collect::<Vec<_>>() });
+                if let Some(l) = &kill.league { k["league"] = l.as_str().into() }
+            }
             insert(rows(v, "kills", &boss), at, k)
         }
         Edit::Unkill { boss, at, ts } => {

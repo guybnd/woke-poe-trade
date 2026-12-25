@@ -123,7 +123,7 @@ impl Frame {
         }
     }
     pub(crate) fn sight(&mut self, up: bool, cx: &mut Context<Self>) {
-        self.up = up;
+        if std::mem::replace(&mut self.up, up) != up { self.body.up(up, cx) }
         // Back again, it doesn't come with an old menu open.
         if !up { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
         self.see(cx);

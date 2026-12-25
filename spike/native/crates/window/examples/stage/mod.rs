@@ -91,6 +91,8 @@ impl Run {
             w.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button, position: p, modifiers, click_count }), cx);
         });
     }
+    /// Notches of the wheel: up is more than nothing.
+    pub fn wheel(&mut self, p: Point<Pixels>, by: f32) { self.hover(p); self.raw(|w, cx| { w.dispatch_event(PlatformInput::Scroll(ScrollEvent { position: p, delta: ScrollDelta::Lines(point(0., by)), ..Default::default() }), cx); }) }
     pub fn left(&mut self, p: Point<Pixels>) { self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn click(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Left, p, 1, Modifiers::default()) }
     pub fn right(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Right, p, 1, Modifiers::default()) }

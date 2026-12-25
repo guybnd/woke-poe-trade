@@ -47,6 +47,9 @@ impl WaystoneMods {
         let f: WaystoneFile = serde_json::from_slice(json)?;
         Ok(WaystoneMods { waystone: Families::new(f.waystone), tablet: Families::new(f.tablet) })
     }
+    /// Every waystone mod with this line, as the data writes it: a line can be in a
+    /// mod of its own and in one of several lines.
+    pub fn with_line<'a, 'b>(&'a self, line: &'b str) -> impl Iterator<Item = &'a Family> + use<'a, 'b> { self.waystone.mods.iter().filter(move |f| f.lines.iter().any(|l| l == line)) }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,7 +66,7 @@ impl Tab {
 }
 
 /// A copied line as the data writes it: every number "#".
-fn template(line: &str) -> String {
+pub fn template(line: &str) -> String {
     let t = UNSCALABLE.replace(line, "");
     let t = TAGGED.replace(&t, "");
     let t = RANGE.replace_all(&t, "$1");

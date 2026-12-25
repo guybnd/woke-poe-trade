@@ -2,9 +2,11 @@
 //! old sessions. What is recorded, how it is saved and what the window counts
 //! from it; nothing is drawn here. The saved files are today's, unchanged: see
 //! README.md.
+pub mod death_mods;
 pub mod deaths;
 pub mod feature;
 pub mod history;
+pub mod listing;
 pub mod maps;
 pub mod modlist;
 pub mod night;

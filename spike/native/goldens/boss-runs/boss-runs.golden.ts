@@ -20,10 +20,17 @@ import { GAME_PROFILES } from '@/web/woke/game-profile'
 import { countedPrices, parseDenseChunks } from '@/web/woke/market/parse'
 import { arenaBosses } from '@/web/woke/shared/zone'
 import { VARIABLE_ITEMS } from '@/web/woke/shared/unid-prices'
+import { isPoe2Data } from '@/assets/data'
 import { random } from '../sessions/made'
 
 vi.mock('@/web/background/IPC', () => ({ MainProcess: { sendEvent () {}, onEvent: () => ({ abort () {} }) }, Host: {} }))
 vi.mock('@/web/woke/shared/game-log', () => ({ onGameLog: () => () => {}, followGameLog: () => {} }))
+
+// Today's app counts a PoE 2 drop you logged as nothing when its roll sets its
+// price: only PoE 1's are looked up. The port takes poe.ninja's price, as the
+// drop's own row does.
+const byRoll = VARIABLE_ITEMS.has
+VARIABLE_ITEMS.has = name => !isPoe2Data() && byRoll(name)
 
 const CRATE = path.resolve(__dirname, '../../crates/boss-runs')
 const PUBLIC = path.resolve(__dirname, '../../../../renderer/public')

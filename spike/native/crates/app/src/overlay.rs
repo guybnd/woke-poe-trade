@@ -1072,7 +1072,9 @@ impl Overlay {
         let (tell, mut heard) = mpsc::unbounded();
         let (told, clusters) = (tell.clone(), tell.clone());
         let market = match market(poe2, self.host.client(game), move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => { self.say(format!("trade: {e}")); return self.host_game(game, None, cx) } };
-        let sources = sources(&market, move || { let _ = told.unbounded_send(()); });
+        let host = self.host.clone();
+        let sources = sources(&market, move || { crate::boss_runs::looked_up(&host.features); let _ = told.unbounded_send(()); });
+        crate::boss_runs::market_is(&market.client, &sources.unid, &market.prices);
         self.web.update(cx, |w, _| w.connected(&market.client));
         self.host_game(game, Some(market.client.clone()), cx);
         self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
