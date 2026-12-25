@@ -72,7 +72,7 @@ pub(crate) fn open_made<'a>(game: Game, made: impl FnOnce(&Arc<GameData>) -> wok
     let kit = Arc::new(Kit::new(data.clone(), Tables::load(&folder, game).unwrap(), &folder, &kept));
     let client = Client::with(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, Box::new(Fake { trade }), Box::new(Fast(Instant::now())));
     let prices = Prices::new(&client, kept.clone(), folder.clone(), || {});
-    prices.set_league(Some(league), game == Game::Poe2);
+    prices.play(&woke_settings::played::Played::new(if game == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 }, league));
     let end = Instant::now() + Duration::from_secs(20);
     while prices.book().is_empty() && Instant::now() < end { std::thread::sleep(Duration::from_millis(5)) }
     let sources = Sources { history: History::new(&client, &kept), unid: Arc::new(UnidPrices::new(&client, kept.clone(), || {})), chances: None, league_start: None, leagues: Arc::new([league.into()]) };
@@ -1360,6 +1360,40 @@ mod shown {
     fn a_kept_tooltip_stays_over_the_game_poe1(cx: &mut TestAppContext) { a_kept_tooltip_stays_over_the_game(Game::Poe1, cx) }
     #[gpui::test]
     fn a_kept_tooltip_stays_over_the_game_poe2(cx: &mut TestAppContext) { a_kept_tooltip_stays_over_the_game(Game::Poe2, cx) }
+
+    /// Over the game too, where it's closed with Alt held as the tooltip is, and goes with it.
+    #[gpui::test]
+    fn a_keywords_card_is_held_over_the_game(cx: &mut TestAppContext) {
+        let (tips, cx) = table(Game::Poe2, ["Headhunter", "Mageblood"], cx);
+        point_at(cx, point(px(20.), px(10.)));
+        cx.simulate_mouse_move(point(px(21.), px(10.)), None, Modifiers::alt());
+        let from = at(cx, "tip-handle").unwrap().origin + point(px(60.), px(14.));
+        drag(cx, from, point(px(500.), px(80.)));
+        let pin = at(cx, "tip-over").unwrap().center();
+        click(cx, pin);
+        cx.simulate_mouse_move(OFF, None, Modifiers::none());
+        tips.update(cx, |t, cx| { t.opened(false, cx); t.alt(true, cx) });
+        let (tip, alt) = (at(cx, "kept-1").unwrap(), Modifiers::alt());
+        for again in [false, true] {
+            let (mut p, mut found) = (tip.origin, false);
+            while !found && p.y < tip.bottom() {
+                cx.simulate_mouse_move(p, None, alt);
+                shows(cx);
+                found = matches!(inspect::open().as_deref(), Some(Say::Keyword { .. }));
+                if !found { p.x += px(20.); if p.x > tip.right() { p = point(tip.left(), p.y + px(10.)) } }
+            }
+            assert!(found);
+            cx.simulate_mouse_down(p, MouseButton::Left, alt);
+            cx.simulate_mouse_up(p, MouseButton::Left, alt);
+            let card = at(cx, "kept-word-0").expect("it stays");
+            let areas = tips.read_with(cx, |t, _| t.areas());
+            assert!(areas.1 && areas.0.len() == 2 && areas.0[1].1.size == card.size && areas.0[1].1.contains(&card.center()), "its card takes the mouse as the tooltip does: {areas:?}");
+            let x = at(cx, if again { "tip-close" } else { "word-close" }).unwrap().center();
+            click(cx, x);
+            assert!(at(cx, "kept-word-0").is_none());
+            assert_eq!(tips.read_with(cx, |t, _| t.areas().0.len()), if again { 0 } else { 1 });
+        }
+    }
 
     /// Alt + click on a keyword's card holds it; the same word opens no second one.
     #[gpui::test]

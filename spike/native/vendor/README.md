@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus five changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus six changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -57,3 +57,7 @@ was lost, and with it the hover. The first move after the mouse was away is hear
 
 And `with_keys_as_held` (`events.rs`): while a mouse message is handed on from another window, Shift and
 its like are read off the keyboard itself, so nobody has to write the thread's record of the keys.
+
+The sixth is `tooltip-at.patch`: `Window::tooltip_at` says where the tooltip on screen was last
+drawn. A site in a tool's own window is another program's window over ours, and gets a hole there
+(`crates/app/src/overlay/sites.rs`). Apply it after `kept-tooltip.patch`.

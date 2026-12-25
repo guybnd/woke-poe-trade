@@ -159,7 +159,7 @@ pub fn run(args: &[String]) {
             let ids: Vec<String> = list.iter().map(|l| l.id.clone()).collect();
             let Some(league) = woke_net::trade::leagues::fallback(&ids, None) else { return };
             let started = list.iter().find(|l| l.id == league).and_then(|l| l.start_at);
-            market.prices.set_league(Some(&league), game == Game::Poe2);
+            market.prices.play(&woke_settings::played::Played::new(crate::overlay::settings_game(game), &league));
             market.prices.want();
             while heard.next().await.is_some() {
                 while heard.try_recv().is_ok() {}

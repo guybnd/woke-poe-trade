@@ -678,7 +678,7 @@ impl Side {
     }
     fn said_line(&self, cx: &mut Context<Self>) -> Option<Div> {
         let (words, undo) = self.said.as_ref()?;
-        Some(div().debug_selector(|| "side-said".into()).flex().items_center().gap(px(12.)).px(px(12.)).py(px(7.)).bg(gpui::Rgba { a: 1., ..TIP_BG }).border_1().border_color(LINE_STRONG).body(MD).text_color(FG)
+        Some(div().relative().children(woke_ui::places::word(|| format!("note {words}"))).debug_selector(|| "side-said".into()).flex().items_center().gap(px(12.)).px(px(12.)).py(px(7.)).bg(gpui::Rgba { a: 1., ..TIP_BG }).border_1().border_color(LINE_STRONG).body(MD).text_color(FG)
             .child(div().flex_1().min_w_0().child(words.clone())).children(undo.as_ref().map(|_| div().placed("side-undo").flex_none().text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Undo")
                 .on_click(cx.listener(|this, _, _, cx| this.undo_said(cx))))))
     }

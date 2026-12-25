@@ -165,6 +165,29 @@ picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
 Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
 a name is plain and its menu has the row's own lines only.
 
+### Another site in the window
+
+`woke_window::site`. A page of another site (trade, a wiki) stands where you draw its
+pane, moves and hides with it, and comes back by itself if its browser had to start
+again. You never give it a place. pathofexile.com is shown with the player's login.
+
+- `Site::new(KIND, cx)`, kept by the body; `site.update(cx, |s, cx| s.go(url, cx))`.
+  Draw `bar(&site, buttons, cx)` (back, forward, load again, title, open in the browser)
+  and under it `div().flex_1().min_h_0().child(pane(&site, cx))`. `cx.observe(&site, ..)`
+  for a new title or load, `cx.subscribe` for `SiteEvent`.
+- Tabs with a site each: one `Site` per tab, and only the picked one's pane is drawn.
+  The others keep their pages a while, then load again where they were.
+- A page that works with the window shut (a live search) goes by the feature's state:
+  one line in `sites` of crates/app/src/features.rs,
+  `site::led_by(KIND, &handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
+  of the state, `tell` makes what the feature does with an answer or the page's end. The
+  window draws `site::of(KIND, cx)`.
+- `run` and `read` run scripts, seen or not. On pathofexile.com only those in
+  `woke_pages::signed::SCRIPTS` run: a new one is added there, and reviewed.
+- The page is a real browser over what we draw. Menus, tooltips, the window's notes and
+  windows in front get a hole by themselves. Something of your own over a pane needs
+  `.child(site::over())` in it.
+
 ## 3. The dock (ready)
 
 An icon over the game with its card is a `woke_dock::play::Tool`. A tool of your crate
@@ -199,6 +222,9 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 - What the book lacks (how much is traded or listed, imbued gems, cluster jewels) is a page
   of poe.ninja's: `cx.ask_later(Lane::Aside, "ninja-overview", ..)`, see
   `crates/net/src/prices/overview.rs`. All share one request and one pause.
+- "Try again" is `cx.prices_again()`: it asks for the price list now. In the pause after "too
+  many requests" it asks nothing and says how long is left. A category's page that failed
+  isn't kept, so asking for it again is all it takes; `{"wait":ms}` is the same pause.
 - A feature with answers for the search implements `woke_search_rows::Offers`
   (`crates/search-rows`): plain cards, no window code. The line that hands it in
   (`searches` in `features.rs`) comes with the search itself (1171).
@@ -248,7 +274,12 @@ A table in a window, whole: `crates/window/examples/table.rs`. In short:
 
 ## Which design tickets come first
 
-None has to be done before a port starts. 1179 (settings), 1180 (`Played`) and
-1181 (keys) change what is behind `Cx`, not what a port calls. 1184 (files) is
+All three that ports lean on are done. 1179 (settings) is done: `Setup` owns
+them, a copy is a `held::Copied`, everything else changes them with `edit`, which is
+what `cx.change_tool` does. 1180 is done: the overlay makes one `Played` (game,
+league, the league poe.ninja prices, its start) and hands it to the features and
+the price store (`Prices::play`); a question for an unidentified price says its
+league itself (`unid::Shop`). 1181 is done: the keys' thread waits for no window
+(`platform/overlay_window.rs`). 1184 (files) is
 `Doc`. 1185 (one poe.ninja reader) comes with Market (1170). 1182, 1183 and 1186
 don't touch ports.

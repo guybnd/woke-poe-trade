@@ -10,6 +10,8 @@ use std::sync::Mutex;
 
 /// The name of the call a feature makes (`Client::overview_text`).
 pub const OP: &str = "ninja-overview";
+/// How long poe.ninja isn't asked for, in ms (`Client::pause_text`).
+pub const PAUSED: &str = "ninja-paused";
 const PAUSE_MS: f64 = 60_000.;
 const MOST_MS: f64 = 3_600_000.;
 
@@ -57,6 +59,8 @@ impl Inner {
 }
 
 impl Client {
+    /// 0: it may be asked now.
+    pub fn pause_text(&self) -> String { (self.0.ninja_left().ceil() as u64).to_string() }
     /// For a feature, by `cx.ask_later(Lane::Aside, "ninja-overview", { "of": "exchange" | "stash", "league", "type" })`:
     /// `{"page":..}`, `{"none":true}` when poe.ninja has no such category, or `{"wait":ms}` in a pause.
     pub fn overview_text(&self, args: &Value) -> Result<String, String> {

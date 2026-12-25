@@ -159,7 +159,7 @@ impl Panel {
         for b in &u.of.on_base {
             let item = make_identified_unique(&self.data, b.clone(), &u.of.item);
             let ninja = book.as_ref().and_then(|k| k.for_exact_item(&item)).map(|f| f.row.chaos).filter(|c| *c > 0.);
-            let quote = self.sources().and_then(|s| s.unid.get(&self.title, &b.ref_name)).and_then(|q| q.chaos);
+            let quote = self.sources().and_then(|s| s.unid.get(&self.title, s.league_start, &b.ref_name)).and_then(|q| q.chaos);
             // One whose hidden roll sets its price: poe.ninja's one price for it misleads.
             let variable = is_variable(&b.ref_name, poe2);
             let (chaos, said) = if variable { (quote.or(ninja), quote) } else { (ninja, ninja) };

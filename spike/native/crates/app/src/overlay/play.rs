@@ -43,7 +43,7 @@ impl Overlay {
     }
     fn see_play(&mut self, on: bool) { if std::mem::replace(&mut self.play.seen, on) != on { self.on_screen() } }
     pub(super) fn league_play(&self, cx: &mut Context<Self>) {
-        self.play.icons.update(cx, |p, cx| p.league(&self.league, cx));
+        self.play.icons.update(cx, |p, cx| p.league(&self.played.league, cx));
     }
     fn play_said(&mut self, e: &PlayEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
