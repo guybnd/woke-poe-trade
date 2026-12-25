@@ -10,7 +10,6 @@ use woke_search::found::Section;
 use woke_search::items::Corrupted;
 use woke_search::world::World;
 use woke_search::{Ask, Search};
-use woke_search::kept::Strategies;
 use woke_search_rows::saved::{Keeps, Saved, SavedItems};
 use woke_search_rows::{Card, Cx, Offers, Prices};
 use woke_settings::{Game, Settings};
@@ -61,6 +60,11 @@ impl App {
 struct Regexes;
 impl Keeps for Regexes {
     fn kept(&self, cx: &Cx) -> Vec<Saved> { (cx.tool)(woke_regex_library::KIND).map_or(vec![], |t| woke_regex_library::search_box::kept(&woke_regex_library::list::Library::read(&t, cx.poe2))) }
+}
+/// Atlas strategies' own, the same way.
+struct Strategies;
+impl Keeps for Strategies {
+    fn kept(&self, cx: &Cx) -> Vec<Saved> { (cx.tool)(woke_atlas::KIND).map_or(vec![], |t| woke_atlas::search_box::kept(&woke_atlas::strategies::Library::read(&t))) }
 }
 /// The build that was in the list (search.golden.ts).
 struct OneBuild;

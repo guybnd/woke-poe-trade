@@ -130,7 +130,7 @@ impl Field {
         let off = cx.on_blur(&focus, window, |this: &mut Self, _, cx| {
             this.selecting = false;
             this.peek = None;
-            this.selected = 0..0;
+            // Its cursor stays where it was, unseen: the keyboard may come back by itself.
             cx.emit(FieldEvent::Blur);
             cx.notify()
         });

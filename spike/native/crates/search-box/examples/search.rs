@@ -17,7 +17,6 @@ mod play {
     use std::time::{Duration, Instant};
     use woke_core::data::{Game as Data, GameData};
     use woke_net::prices::book::PriceBook;
-    use woke_search::kept::Strategies;
     use woke_search::world::World;
     use woke_search::{Reading, Search};
     use woke_search_box::{By, Event, Given, SearchBox, Shelf, Unid};
@@ -33,6 +32,11 @@ mod play {
     struct Regexes;
     impl Keeps for Regexes {
         fn kept(&self, cx: &woke_search_rows::Cx) -> Vec<Saved> { (cx.tool)(woke_regex_library::KIND).map_or(vec![], |t| woke_regex_library::search_box::kept(&woke_regex_library::list::Library::read(&t, cx.poe2))) }
+    }
+    /// Atlas strategies' own, the same way.
+    struct Strategies;
+    impl Keeps for Strategies {
+        fn kept(&self, cx: &woke_search_rows::Cx) -> Vec<Saved> { (cx.tool)(woke_atlas::KIND).map_or(vec![], |t| woke_atlas::search_box::kept(&woke_atlas::strategies::Library::read(&t))) }
     }
     /// Nothing here goes out.
     struct Nobody;
@@ -192,6 +196,13 @@ mod play {
         p.r.shot("cog");
         p.r.key("enter");
         p.told.borrow_mut().clear();
+        // After a click on a row the next letter still goes behind the others.
+        p.open("", By::Click);
+        p.typed("zzq");
+        p.r.click(if poe2 { "row l:web:poe2wiki" } else { "row l:web:poewiki" });
+        p.r.settle();
+        p.typed("x");
+        assert!(p.picked().contains("\"zzqx\""), "{}", p.picked());
         // It is dragged by its bar, and sized by an edge.
         let from = { let b = p.r.at("find"); point(b.left() + px(6.), b.center().y) };
         p.r.drag(from, point(from.x + px(80.), from.y + px(60.)));

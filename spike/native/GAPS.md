@@ -45,9 +45,7 @@ The native search box (branch `native-spike-search`, not in the count above) ans
 |---|---|---|---|
 | Bosses, and what drops where ("awakened enlighten") | missing | missing | Boss runs |
 | Your last death and session, and their stories | missing | missing | Sessions |
-| Your maps: history, strategy runs, runs of a map, atlas progress | missing | missing | Sessions |
-| Your sales ("sold") | missing | missing | Net worth |
-| Faustus and trade listings, net worth per hour, what is worth selling | missing | - | Net worth |
+| Your maps: history, runs of a map, atlas progress | missing | missing | Sessions |
 
 ## All of it
 

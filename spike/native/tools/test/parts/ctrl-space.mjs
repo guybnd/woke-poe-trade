@@ -171,12 +171,14 @@ const all = [
     await p.key('Escape')
     const q = await ctx.again()
     await openSearch(q)
-    if (!finds.check('after a restart too', await q.wait(() => searchRow(q, name), 6000), searchSays(q).slice(0, 300))) return
-    await q.click(middle(searchRow(q, name).at))
+    // What was typed is there too, a row above with the same words: a click on that one searches again.
+    const item = () => searchRows(q).find(r => r.name === name && !r.id.startsWith('q:'))
+    if (!finds.check('after a restart too', await q.wait(item, 6000), searchSays(q).slice(0, 300))) return
+    await q.click(middle(item().at))
     await sleep(200)
-    if (searchTyped(q)) throw new NotReached(`a click put "${searchTyped(q)}" in the box`)
+    if (!finds.check('a click on the item picks it and leaves the box empty', searchTyped(q) === '', searchTyped(q))) return
     await q.key('Delete')
-    finds.check('Delete takes it out', await q.wait(() => searchUp(q) && !searchRow(q, name), 3000), searchSays(q).slice(0, 300))
+    finds.check('Delete takes it out', await q.wait(() => searchUp(q) && !item(), 3000), searchSays(q).slice(0, 300))
   }, { covers: [] }),
   part('ctrl-space-search/quick', 90, 'How long it takes from the key to its first picture, by the app\'s own clock, ten times. Each is under 100 ms but the first.', 'Today\'s app, for which there is no such line.', async (p, finds) => {
     const took = []
