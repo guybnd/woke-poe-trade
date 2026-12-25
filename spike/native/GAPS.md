@@ -37,16 +37,6 @@ None is known: every row is done. That says the code is there and joined, not th
 
 On 24 December the list was also checked the other way round: what today's app (`c5f46f26a`) has, taken out of its code list by list, was looked up here and in the native code (`5e65bf65a`). That gave eight new rows and put ten "done" rows back to "being built", because a part of each doesn't work. The price check was left to its own thread, which goes through it itself; two rows come from there. A second pass the same day compared what the pages get back field by field, the files written, all tool settings, default values, the filter's tour and its scoring sums. That gave two more rows and put two back. A third, in the evening, started again from everything today's app does and looked each up in the joined build. That gave twelve more rows and put seven "done" rows back.
 
-### Kinds of answer the native Ctrl + Space search has none of yet
-
-The native search box (branch `native-spike-search`, not in the count above) answers these as soon as the tool they come from is native and lists its answers in `searches()` of `crates/app/src/features.rs`. Until then a search for one finds nothing, and the empty box doesn't suggest it.
-
-| Kind | PoE 1 | PoE 2 | Comes with |
-|---|---|---|---|
-| Bosses, and what drops where ("awakened enlighten") | missing | missing | Boss runs |
-| Your last death and session, and their stories | missing | missing | Sessions |
-| Your maps: history, runs of a map, atlas progress | missing | missing | Sessions |
-
 ## All of it
 
 In "Today", `web/` is `renderer/src/web/`. In "Native", paths start at `spike/native/crates/`. "Notice" is a guess at how much a player would miss it. "-" means the game doesn't have the feature.
