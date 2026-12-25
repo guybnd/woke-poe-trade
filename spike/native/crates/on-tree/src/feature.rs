@@ -17,8 +17,6 @@ const ATLAS: &str = "woke-atlas-strategies";
 pub const DRAWN: &str = "tree-overlay";
 /// The one time the game's own key opened the tree and nothing was drawn.
 const KEY_TIP: &str = "tree-overlay-key";
-/// To the page: the key, with what to say if its atlas tree isn't open either.
-const PAGE_KEY: &str = "tree-key";
 const SAID: Duration = Duration::from_secs(3);
 const TIP: Duration = Duration::from_secs(8);
 /// For a card over the tree to fade, before the screen is read.
@@ -40,8 +38,8 @@ impl Which {
 pub enum No { /** None is picked, or its tool is off. */ Picked(String), /** There is one, but it can't be drawn: always said. */ Broken(String) }
 /// The plan as it is now. Asked on this feature's own thread, at each press.
 pub type Source = Arc<dyn Fn() -> Result<Plan, No> + Send + Sync>;
-#[derive(Clone, Default)]
-pub struct Sources { pub build: Option<Source>, /** None: the page still draws the atlas tree, and has the key when the passive tree isn't open. */ pub atlas: Option<Source> }
+#[derive(Clone)]
+pub struct Sources { pub build: Source, pub atlas: Source }
 /// What it needs of the app: a drawing over the game (`tree-marks` of crates/over), and a note.
 pub trait Outside: Send + Sync + 'static {
     fn draw(&self, what: Value);
@@ -68,7 +66,7 @@ pub struct Shown {
 struct Drawn { which: Which, course: Arc<Course>, /** The first look found it. */ found: bool, reading: bool, /** Something changed while the screen was read. */ again: bool, /** The reader has this course's other lines. */ sent: bool }
 /// Trees still to be tried. `last`: said when none was open.
 #[derive(Default)]
-struct Tries { left: VecDeque<(Which, Plan)>, last: Option<String>, open: Option<&'static str>, /** Its key was pressed. */ key: bool }
+struct Tries { left: VecDeque<(Which, Plan)>, last: Option<String>, open: Option<&'static str> }
 
 pub struct OnTree {
     outside: Arc<dyn Outside>,
@@ -88,8 +86,7 @@ pub struct OnTree {
 impl OnTree {
     pub fn new(outside: Arc<dyn Outside>, from: Sources) -> OnTree { OnTree { outside, from, on: None, tries: Tries::default(), atlas_first: false, points: [None, None], turn: 0, tip: false } }
     fn plan(&self, w: Which) -> Result<Plan, No> {
-        let (from, none) = match w { Which::Build => (&self.from.build, "Pick an active build in PoB builds first."), Which::Atlas => (&self.from.atlas, "Select an atlas strategy with a tree first.") };
-        from.as_ref().map_or(Err(No::Picked(none.into())), |f| f())
+        match w { Which::Build => (self.from.build)(), Which::Atlas => (self.from.atlas)() }
     }
     fn say(&self, text: &str) { self.outside.say(text, SAID) }
 
@@ -100,7 +97,6 @@ impl OnTree {
         if cx.played().poe2() { return }
         let (mut both, mut why, mut broken) = (vec![], None, None);
         for w in if self.atlas_first { [Which::Atlas, Which::Build] } else { [Which::Build, Which::Atlas] } {
-            if w == Which::Atlas && self.from.atlas.is_none() { continue }
             match self.plan(w) {
                 Ok(p) => both.push((w, p)),
                 Err(No::Broken(e)) => broken = Some(e),
@@ -108,13 +104,11 @@ impl OnTree {
                 Err(No::Picked(e)) => if w == Which::Build || why.is_none() { why = Some(e) },
             }
         }
-        let last = match both[..] { [] => { if let Some(e) = broken.or(why) { self.none_open(e, cx) } return } [(w, _)] => w.closed(), _ => "Open the passive tree or the atlas tree first (neither found on screen)." };
+        let last = match both[..] { [] => { if let Some(e) = broken.or(why) { self.say(&e) } return } [(w, _)] => w.closed(), _ => "Open the passive tree or the atlas tree first (neither found on screen)." };
         if let Some(e) = broken { self.say(&e) }
-        self.tries = Tries { left: both.into(), last: Some(last.into()), open: None, key: true };
+        self.tries = Tries { left: both.into(), last: Some(last.into()), open: None };
         self.next(cx)
     }
-    /// The key found nothing to draw on.
-    fn none_open(&self, why: String, cx: &Cx<Self>) { if self.from.atlas.is_some() { self.say(&why) } else { cx.tell_page(PAGE_KEY, why.into()) } }
     fn toggle(&mut self, w: Which, or: Else, cx: &mut Cx<Self>) {
         // Not read off the screen yet in PoE 2.
         if cx.played().poe2() { if or == Else::Open { self.open(w, cx) } return }
@@ -123,7 +117,7 @@ impl OnTree {
         match self.plan(w) {
             Ok(p) => {
                 self.stop(cx);
-                self.tries = Tries { left: [(w, p)].into(), last: (or == Else::Say).then(|| w.closed().into()), open: (or == Else::Open).then_some(match w { Which::Build => BUILDS, Which::Atlas => ATLAS }), key: false };
+                self.tries = Tries { left: [(w, p)].into(), last: (or == Else::Say).then(|| w.closed().into()), open: (or == Else::Open).then_some(match w { Which::Build => BUILDS, Which::Atlas => ATLAS }) };
                 // What was clicked goes first, or it's over the tree in the picture.
                 self.turn += 1;
                 let turn = self.turn;
@@ -143,7 +137,7 @@ impl OnTree {
             return self.read(true, cx)
         }
         let t = std::mem::take(&mut self.tries);
-        if let Some(e) = t.last { if t.key { self.none_open(e, cx) } else { self.say(&e) } }
+        if let Some(e) = t.last { self.say(&e) }
         if let Some(kind) = t.open { cx.open(kind, Value::Null) }
     }
     fn stop(&mut self, cx: &mut Cx<Self>) {

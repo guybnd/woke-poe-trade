@@ -40,6 +40,8 @@ pub struct Map {
     pub sets: Vec<u8>,
     /// What it's asked about its Timeless jewels; none has any: null.
     pub ask: Value,
+    /// The colour of what's new.
+    pub adds: u32,
     asked: Vec<usize>,
     shown: Tree,
     was: BTreeMap<u64, u64>,
@@ -58,7 +60,7 @@ impl Map {
         let mut m = Map {
             p: p.clone(), title: shown.title.clone(), url: Some(shown.url.clone()).filter(|u| { let u = u.to_ascii_lowercase(); u.starts_with("https://") || u.starts_with("http://") }),
             nodes: Nodes::new(), groups: p.art.groups.clone(), bubbles: vec![], from: if was.is_some() { old.iter().copied().collect() } else { to.clone() }, to, comparing: was.is_some(), diff: Diff::default(), jewels: vec![],
-            asc: None, scale: 1., class: class.into(), sets: vec![], ask: Value::Null, asked: vec![], shown: shown.clone(), was: from.map_or(BTreeMap::new(), |t| t.masteries.clone()), ids, old,
+            asc: None, scale: 1., class: class.into(), sets: vec![], ask: Value::Null, adds: crate::paint::ADD, asked: vec![], shown: shown.clone(), was: from.map_or(BTreeMap::new(), |t| t.masteries.clone()), ids, old,
         };
         if p.poe2 {
             m.asc = p.ascendancy_of(shown);
@@ -67,6 +69,14 @@ impl Map {
         } else { m.grow(from) }
         m.diff = diff(Some(&m.nodes), was.as_deref().unwrap_or(&[]), &m.ids, &Owner::default());
         m
+    }
+    /// A tree with nothing on it but its points: the atlas's. `adds`: the colour of those new in `to`.
+    pub fn plain(p: &Arc<Passives>, from: HashSet<u64>, to: HashSet<u64>, adds: u32) -> Map {
+        let ids = to.iter().copied().collect();
+        Map {
+            p: p.clone(), title: String::new(), url: None, nodes: p.nodes.clone(), groups: p.art.groups.clone(), bubbles: vec![], comparing: from != to, from, to, diff: Diff::default(), jewels: vec![], asc: None, scale: 1., class: String::new(), sets: vec![],
+            ask: Value::Null, adds, asked: vec![], shown: Tree::default(), was: BTreeMap::new(), ids, old: vec![],
+        }
     }
     /// PoE 1: cluster jewels grow trees of their own off the outer sockets, and an ascendancy stands in its bubble.
     fn grow(&mut self, from: Option<&Tree>) {

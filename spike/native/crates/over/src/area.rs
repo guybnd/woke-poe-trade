@@ -3,7 +3,7 @@
 use crate::expedition::{KIND, value};
 use crate::look::{glow, panel};
 use crate::{Over, OverEvent};
-use gpui::{Bounds, Context, CursorStyle, DispatchPhase, Div, EventEmitter, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Rgba, Window, canvas, div, prelude::*, px, relative};
+use gpui::{Bounds, Context, CursorStyle, DispatchPhase, Div, EventEmitter, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Rgba, Window, canvas, div, prelude::*, px, relative};
 use serde_json::{Value, json};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -86,7 +86,7 @@ impl Render for AreaBox {
                 .child(div().placed("scan-area-corner").occlude().absolute().right(px(-9.)).bottom(px(-9.)).size(px(14.)).bg(EDGE).border_1().border_color(c(0x0a0806)).rounded(px(2.)).cursor(CursorStyle::ResizeUpLeftDownRight).on_mouse_down(MouseButton::Left, cx.listener(|this, e, _, cx| this.hold(true, e, cx)))))
             .child(div().absolute().left(relative(b.x)).top(relative((b.y + b.h + 0.01).min(0.92))).child(panel().flex().items_center().gap(px(6.)).px(px(8.)).py(px(6.)).body(SM)
                 .child("Drag over the Combinations panel")
-                .child(button("scan-area-save").text_color(GOLD_HI).border_color(FRAME_HI).font_weight(FontWeight::BOLD).child("Save").on_click(say(Some(b.value()))))
+                .child(button("scan-area-save").child("Save").on_click(say(Some(b.value()))))
                 .child(button("scan-area-auto").child("Automatic").tooltip(tip("The built-in place for your resolution")).on_click(say(Some(Value::Null))))
                 .child(button("scan-area-cancel").child("Cancel").on_click(say(None)))))
             .children(self.drag.is_some().then(|| self.follow(cx)))

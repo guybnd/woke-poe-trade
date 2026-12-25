@@ -161,9 +161,13 @@ impl Ink {
     pub fn box_of(&self, name: &str) -> Option<Entity<Field>> { self.box_of.as_ref().filter(|b| *b.0 == *name).map(|b| b.1.clone()) }
     /// Opens it with `now` in it, also while the game has the keyboard. Enter, or a press
     /// elsewhere, comes to the tool as `act(name, what was typed)`, Escape as nothing.
-    pub fn types(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> {
+    pub fn types(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> { self.opens(name, now, false) }
+    /// The same for words. Every letter comes to the tool as `act(name, the text)`, then
+    /// Enter as `act("name:enter", "")` or Escape as `act("name:escape", "")`; a press elsewhere only shuts it.
+    pub fn types_words(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> { self.opens(name, now, true) }
+    fn opens(&self, name: &str, now: &str, words: bool) -> impl Fn(&mut Window, &mut App) + use<> {
         let (play, tool, name, now) = (self.play.clone(), self.id, SharedString::from(name.to_string()), now.to_string());
-        move |w, cx| { let _ = play.update(cx, |p, cx| p.open_box(tool, name.clone(), &now, w, cx)); }
+        move |w, cx| { let _ = play.update(cx, |p, cx| p.open_box(tool, name.clone(), &now, words, w, cx)); }
     }
     /// The same for a part that has its own click.
     pub fn tells(&self, act: &str, arg: &str) -> impl Fn(&mut App) + use<> {
@@ -387,7 +391,9 @@ impl Play {
     /// The page's notes: see `Core::page_notes`.
     pub fn page_notes(&mut self, v: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.page_notes(v)) }
     /// One of the app's own, for this long.
+    pub fn say_left(&mut self, text: String, stays: Duration, since: std::time::Instant, own: Option<Own>, cx: &mut Context<Self>) -> bool { self.with(cx, |c| c.say_left(text, stays.as_secs_f64() * 1000., since, own)) }
     pub fn say_note(&mut self, text: String, stays: Duration, place: Place, own: Option<Own>, cx: &mut Context<Self>) { self.with(cx, |c| c.say_note(text, stays.as_secs_f64() * 1000., place, own)) }
+    pub fn end_foot(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::end_foot) }
     pub fn end_beside(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::end_beside) }
     /// `MouseOver`: the areas the mouse is in while the game has the keyboard.
     pub fn mouse_over(&mut self, ids: &[u32], cx: &mut Context<Self>) {

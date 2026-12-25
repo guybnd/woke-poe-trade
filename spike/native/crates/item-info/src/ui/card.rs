@@ -12,7 +12,7 @@ use woke_ui::widgets::{button, picture};
 
 impl ItemInfoWindow {
     pub(super) fn card(&self, a: &About, cx: &mut Context<Self>) -> Stateful<Div> {
-        let go = |id: &'static str, words: &'static str, what: fn() -> Do, cx: &mut Context<Self>| button(id).flex_1().justify_center().whitespace_nowrap().child(words).on_click(cx.listener(move |this, _, _, _| this.feature.act(what())));
+        let go = |id: &'static str, words: &'static str, what: fn() -> Do, cx: &mut Context<Self>| button(id).flex_auto().px(px(6.)).justify_center().whitespace_nowrap().child(words).on_click(cx.listener(move |this, _, _, _| this.feature.act(what())));
         let line = |id: &'static str, name: &'static str, value: String| div().placed(id).flex().items_center().justify_between().gap(px(16.)).child(div().text_color(DIM).child(name))
             .child(div().flex().items_center().gap(px(5.)).num(MD).children(word(|| value.clone())).child(value).when(id == "dust", |d| d.child(picture("dust.png", 18.))));
         let mut lines = vec![];

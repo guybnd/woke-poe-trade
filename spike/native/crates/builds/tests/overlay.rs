@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_builds::drawn::{source, stage, whole};
 use woke_builds::passives::Passives;
-use woke_on_tree::feature::{Do, Else, OnTree, Outside, Sources, Which};
+use woke_on_tree::feature::{Do, Else, No, OnTree, Outside, Sources, Which};
 use woke_on_tree::plan::{Course, Plan};
 use woke_pob::in_use::{Progress, Reader, real};
 use woke_pob::parse::details;
@@ -74,21 +74,21 @@ fn the_key_draws_it_on_the_games_tree() {
     let screen = Arc::new(woke_screen::Screen::new(still.clone(), Arc::new(move |_: &str, v: Value| heard.lock().unwrap().push(v)), ocr, None));
     *r.app.screen.lock().unwrap() = Some(screen.clone());
     let out = Arc::new(Drawn::default());
-    let (o, from) = (out.clone(), Sources { build: Some(source(r.h.clone())), atlas: None });
+    let (o, from) = (out.clone(), Sources { build: source(r.h.clone()), atlas: Arc::new(|| Err(No::Picked("Pick a strategy first.".into()))) });
     let h = r.all.add(move || OnTree::new(o.clone(), from.clone()));
     r.set(|_| {});
     r.until("read", |s| s.in_use.is_some() && s.passives.is_some());
     let on = || h.state().map(|s| s.on);
     until("it runs", || on().is_some());
 
-    // The tree isn't open: the page tries its atlas tree, and says it when that isn't either. Nothing is drawn.
-    let opened = |k: &str| r.app.opened.lock().unwrap().iter().find(|o| o.0 == k).map(|o| o.1.clone());
+    // The tree isn't open: that's said, by the key and by the icon. Nothing is drawn.
+    let closed = "Open the passive tree first (no tree found on screen).";
     h.act(Do::Press);
-    until("handed on", || opened("tree-key").is_some());
-    assert_eq!((opened("tree-key"), on(), out.marks.lock().unwrap().len()), (Some(json!("Open the passive tree first (no tree found on screen).")), Some(None), 0));
+    until("said by the key", || !out.said.lock().unwrap().is_empty());
+    assert_eq!((out.said.lock().unwrap().remove(0).as_str(), on(), out.marks.lock().unwrap().len()), (closed, Some(None), 0));
     h.act(Do::Toggle(Which::Build, Else::Say));
     until("said", || !out.said.lock().unwrap().is_empty());
-    assert_eq!(out.said.lock().unwrap().remove(0), "Open the passive tree first (no tree found on screen).");
+    assert_eq!(out.said.lock().unwrap().remove(0), closed);
     // From the icon the window opens then.
     h.act(Do::Toggle(Which::Build, Else::Open));
     until("opened", || r.app.opened.lock().unwrap().iter().any(|o| o.0 == "woke-pob-builds"));

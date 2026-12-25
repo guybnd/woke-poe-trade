@@ -1,11 +1,10 @@
 //! What the icons over the game need of the overlay, and what they ask of it.
 //! The icons themselves are `woke_dock::play`.
 use super::Overlay;
-use crate::platform::{self, Cmd, HitArea, Rect};
+use crate::platform::{self, HitArea, Rect};
 use gpui::{ClipboardItem, Context, Entity, Subscription, Window, prelude::*};
-use serde_json::{Value, json};
+use serde_json::Value;
 use woke_dock::play::{Play, PlayEvent};
-use std::time::Instant;
 
 /// All the overlay keeps for them.
 pub(super) struct Playing {
@@ -58,7 +57,7 @@ impl Overlay {
                 self.see_play(*on);
             }
             PlayEvent::Open(id) => self.open_from_play(*id, window, cx),
-            PlayEvent::Overlay => platform::send(Cmd::OpenOverlay),
+            PlayEvent::Overlay => platform::open_overlay_now(),
             PlayEvent::Settings(page) => self.open_page(page, cx),
             PlayEvent::Search(text) => platform::search_stash(text),
             PlayEvent::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text.clone())),
@@ -68,8 +67,7 @@ impl Overlay {
                 self.tools.read(cx).to_dock(what)
             }
             PlayEvent::Undo(own) => self.undone(*own, cx),
-            // The page knows each line's own place.
-            PlayEvent::ShowNews(id) => { self.flash = woke_panel::flash::spot_of(id).map(|s| (s, Instant::now())); platform::send(Cmd::OpenOverlay); self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "whats-new", "do": "show", "arg": id }), true, cx)) }
+            PlayEvent::ShowNews(id) => self.show_news(id, window, cx),
             PlayEvent::Pins(text) => super::place::save("pins.json", &Value::from(text.as_str())),
             PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),
             PlayEvent::Keyboard(None) => platform::give_back_keyboard(),
@@ -91,10 +89,10 @@ impl Overlay {
             Some(kind) => self.open_tool(Some(id), kind, &serde_json::Value::Null, window, cx),
             None => return,
         }
-        if !self.active { platform::send(Cmd::OpenOverlay) }
+        if !self.active { platform::open_overlay_now() }
     }
     fn open_page(&mut self, page: &str, cx: &mut Context<Self>) {
         self.settings_page(Some(page), cx);
-        if !self.active { platform::send(Cmd::OpenOverlay) }
+        if !self.active { platform::open_overlay_now() }
     }
 }

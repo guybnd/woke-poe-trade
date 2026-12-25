@@ -77,7 +77,4 @@ fn warning(text: String) -> Stateful<Div> {
         .child(gpui::div().flex_none().text_color(WARN).child(icon('\u{f06a}', SM))).child(gpui::div().flex_1().min_w_0().children(woke_ui::places::word(|| format!("bar: {text}"))).child(text))
 }
 /// Its gold button.
-fn banner_button(id: impl Into<ElementId>) -> Stateful<Div> {
-    use look::*;
-    woke_ui::widgets::button(id).h(gpui::px(22.)).px(gpui::px(7.)).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI)
-}
+fn banner_button(id: impl Into<ElementId>) -> Stateful<Div> { woke_ui::widgets::button(id) }

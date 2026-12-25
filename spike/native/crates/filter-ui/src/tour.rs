@@ -218,7 +218,7 @@ impl Tour {
             div().flex().flex_col().w(px(250.)).gap(px(6.)).px(px(10.)).py(px(8.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
                 .child(div().num(SM).bold().text_color(ACCENT).child(t.name)).children(picture.map(|d| d.flex().flex_wrap().items_center().gap(px(3.)).min_h(px(22.)).num(XS)))
                 .child(div().flex_1().body(XS).child(t.text))
-                .when(can, |d| d.child(div().flex().child(button(("show", i)).border_color(ACCENT).text_color(GOLD_HI).child("Show me").on_click(cx.listener(move |this, _, w, cx| this.show(&TILES[i], w, cx))))))
+                .when(can, |d| d.child(div().flex().child(button(("show", i)).child("Show me").on_click(cx.listener(move |this, _, w, cx| this.show(&TILES[i], w, cx))))))
         }).collect::<Vec<_>>();
         div().placed("filter-help").absolute().top(px(40.)).left(px(11.)).right(px(11.)).bottom(px(11.)).occlude().overflow_y_scroll().px(px(12.)).pt(px(10.)).pb(px(12.)).bg(PANEL_SOLID).border_t_1().border_color(ACCENT).text_color(FG)
             .child(div().flex().items_center().gap(px(6.)).mb(px(10.)).child(div().label(LG).text_color(ACCENT).child("How the filter works")).child(div().flex_1())

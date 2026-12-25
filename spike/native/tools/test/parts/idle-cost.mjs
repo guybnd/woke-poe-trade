@@ -5,10 +5,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { part, start } from '../player.mjs'
+import { before, settings } from '../rounds.mjs'
 import { sleep } from '../session.mjs'
 import { round as everyTool } from './memory-rounds.mjs'
-import { withFilter } from './loot-filter.mjs'
-import { SETTINGS, allShut } from './tool-windows.mjs'
+import { PAGED } from './library-window.mjs'
+import { allShut } from './tool-windows.mjs'
 
 /**
  * Today's app, measured on the laptop: ms of processor time in such a minute, all its processes together.
@@ -17,7 +18,6 @@ import { SETTINGS, allShut } from './tool-windows.mjs'
  */
 export const TODAY = { 1: { start: 78, tools: 188 }, 2: { start: 31, tools: 78 } }
 const ITEM = { 1: 'items/rare-belt-catalysed.txt', 2: 'poe2/RareWaystoneT15Corrupted.txt' }
-const LIB = 'woke-regex-library'
 const LONG = 10
 
 /** The app's line, or null: `{ ms, cycles, split, counts }`. */
@@ -80,7 +80,7 @@ const rest = async (p, finds, ctx, s) => {
   }
   await rests('after the start', 2, TODAY[ctx.game].start)
 
-  await p.must(LIB, 'regex library')
+  await p.must(PAGED.type, PAGED.name)
   await p.tidy()
   await p.item(ITEM[ctx.game])
   await p.mark().act('move 600 500')
@@ -137,7 +137,7 @@ export default [{
   ]
 }, {
   name: 'idle-cost-long', page: true, start: 90000,
-  open: start(({ game }) => ({ run: 'tools', title: `Woke idle ${game}`, saved: true, env: { WOKE_WAKES: '1' }, change: c => { SETTINGS.tools(c, game); withFilter(c) } })),
+  open: start(({ game }) => ({ run: 'tools', title: `Woke idle ${game}`, saved: true, env: { WOKE_WAKES: '1' }, before, change: c => settings(c, game) })),
   parts: [
     part('idle-cost-long', 60 * (3 * LONG + 30), `Over ${LONG} minutes at rest the app costs no more than today's, after the start and after every tool was opened and closed ${ROUNDS[0]} and ${ROUNDS[1]} times, and nothing wakes it more often for it.`,
       'As idle-cost. Played only when asked for by name.', long, { covers: [], named: true })

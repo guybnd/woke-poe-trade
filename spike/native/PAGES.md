@@ -26,7 +26,7 @@ already (`crates/pages/src/docs.rs`).
 | Craft | `woke-craft` | both | Alt + C hands it the hovered item | here (message), app (key) |
 | Sessions | `woke-session-analytics` | both | game log lines, `sessions-*`, `death-recap-*`, `area-mods-read` | background, builds |
 | Boss runs | `woke-boss-runs` | both | game log lines | background |
-| Atlas strategies | `woke-atlas-strategies` | PoE 1 | poeplanner through `/proxy/`; `atlas-overlay-*`, `atlas-shot-*`; stash search | builds, here |
+| Atlas strategies | `woke-atlas-strategies` | PoE 1 | nothing more: drawn by the app, crates/atlas (its calls are in crates/pages/src/atlas.rs) | crates/atlas |
 | Campaign | `woke-campaign` | both | game log lines, `game-log-tail`, `game-log-range`, three keys | background, here |
 | Run timer | `woke-run-timer` | both | the same, two keys | background, here |
 | Map mods | `woke-map-mods` | both | Alt + M hands it the hovered map; paste regex key; stash search | here (message), app (key) |

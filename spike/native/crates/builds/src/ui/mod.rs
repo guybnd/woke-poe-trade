@@ -2,6 +2,7 @@
 //! folders. The one that's looked at stands beside the list, and its passive
 //! tree beside that, in the same window.
 mod bits;
+pub mod board;
 mod character;
 mod detail;
 mod dock;
@@ -212,6 +213,7 @@ impl Host for BuildsWindow {
             always: vec![icon_button("use", '\u{f058}', if used { "In use" } else { "Use build" }).when(used, |d| d.text_color(ACCENT))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if !used { this.feature.act(Do::Use(rel.clone())) } })).into_any_element()],
             active: s.picked_build().is_some_and(|p| p.id == id),
+            ..Line::default()
         }
     }
     fn guess(&mut self, _: i64) -> f32 { 44. }
@@ -363,7 +365,7 @@ impl BuildsWindow {
         let (off, focused) = (s.importing || self.link.read(cx).text().trim().is_empty(), self.link.read(cx).is_focused(w));
         div().placed("import-box").flex().items_center().gap(px(4.)).capture_action(cx.listener(|this, _: &Paste, _, cx| this.paste(cx)))
             .child(well(focused).flex().flex_1().min_w_0().items_center().gap(px(6.)).h(woke_ui::look::tall(26.)).px(px(8.)).child(icon('\u{f0c1}', XS).text_color(FAINT)).child(div().flex_1().min_w_0().child(self.link.clone())))
-            .child(button("import-go").h(woke_ui::look::tall(26.)).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).when(off, |d| d.opacity(0.5)).child(if s.importing { "…" } else { "Import" }).on_click(cx.listener(|this, _, _, cx| this.import(cx))))
+            .child(button("import-go").when(off, |d| d.opacity(0.5)).child(if s.importing { "…" } else { "Import" }).on_click(cx.listener(|this, _, _, cx| this.import(cx))))
             .into_any_element()
     }
 }

@@ -13,7 +13,7 @@ import { listed, open as openBuilds } from './builds.mjs'
 
 const TOOK = 'Took over the settings of the app you had.', ADDED = 'Added from the app you had:'
 const roaming = user => path.join(user, 'AppData/Roaming')
-const old = (user, app = 'woke-poe-trade') => path.join(roaming(user), app)
+export const old = (user, app = 'woke-poe-trade') => path.join(roaming(user), app)
 const put = (file, what) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof what === 'string' ? what : JSON.stringify(what)) }
 const json = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
 const text = file => { try { return fs.readFileSync(file, 'utf8') } catch { return null } }
@@ -30,7 +30,7 @@ export function sums (folder) {
 }
 /** The names that aren't the same in both. */
 const other = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k])
-function untouched (finds, when, was, folder) {
+export function untouched (finds, when, was, folder) {
   const now = sums(folder), not = other(was, now)
   return finds.check(`${when}: today's folder is as it was, all ${Object.keys(was).length} files and folders`, Object.keys(was).length > 5 && !not.length, not.slice(0, 8).join(', '))
 }
@@ -51,7 +51,7 @@ function shared (ctx) {
   return c
 }
 /** The same after more play in today's app. */
-function newer (ctx) {
+export function newer (ctx) {
   const c = shared(ctx), w = t => widget(c, t)
   c.fontSize = 18
   c.woke.seenNews.push('b')
@@ -90,8 +90,17 @@ function kept1 (n, site, key, value) {
   return Buffer.concat([at, data])
 }
 const LISTS = ['woke-market', 'woke-sessions', 'woke-trades', 'woke-death-recap']
+/** More of what a site kept on its own page, in the folder of `today`: `{ key: value }`. */
+export function onSite (user, site, values) {
+  const log = path.join(old(user), 'Local Storage/leveldb/000003.log')
+  Object.entries(values).forEach(([key, value], i) => {
+    if (/[^\x00-\xff]/.test(key + value)) throw new NotReached(`${key} of ${site} has letters this test can't write`)
+    fs.appendFileSync(log, kept1(2000000 + i, site, key, value))
+  })
+  if (fs.statSync(log).size >= 32768) throw new NotReached(`${site} keeps more than fits in one block of the made-up folder`)
+}
 /** A made-up folder of today's app, as it writes them. `c`: its settings. */
-function today (ctx, user, c, app) {
+export function today (ctx, user, c, app) {
   const at = old(user, app)
   put(path.join(at, 'apt-data/config.json'), c)
   put(path.join(at, 'apt-data/woke-app.json'), prefs(ctx.game))

@@ -71,7 +71,7 @@ pub struct SkillSet {
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct Socket { #[serde(serialize_with = "json_num")] pub node: f64, pub item: Arc<Item> }
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tree {
     pub title: String,

@@ -202,10 +202,10 @@ impl SetupWindow {
         if now.searching(poe2) { list = list.child(line("Looking on every drive…")) } else if logs.is_empty() { list = list.child(line("No Client.txt found yet. That's fine: Automatic picks it up when you start the game.")) }
         out.push(list.into_any_element());
         let searching = now.searching(poe2);
-        out.push(div().flex().gap(px(8.)).child(small("browse", "Browse…", false).on_click(cx.listener(|this, _, _, cx| {
+        out.push(div().flex().gap(px(8.)).child(small("browse", "Browse…").on_click(cx.listener(|this, _, _, cx| {
             let rows = this.rows[usize::from(this.poe2)].clone();
             rows.update(cx, |s, _| s.browse(&Cell { key: "log".into(), tool: None }, &pages::game_log(), &"Game log".into(), Some(&["txt"]), "", "setup-browse-log"));
-        }))).child(small("again", "Search again", false).when(searching, |b| b.opacity(0.45)).when(!searching, |b| b.on_click(cx.listener(|this, _, _, _| this.find_logs())))).into_any_element());
+        }))).child(small("again", "Search again").when(searching, |b| b.opacity(0.45)).when(!searching, |b| b.on_click(cx.listener(|this, _, _, _| this.find_logs())))).into_any_element());
         out
     }
     fn pick_log(&mut self, path: &str, cx: &mut Context<Self>) {
@@ -221,7 +221,7 @@ impl SetupWindow {
             let of = &now.docs.facts["leaguesOf"][GAMES[usize::from(poe2)]];
             out.push(if of["failed"] == true {
                 boxed().flex().flex_wrap().items_center().gap(px(8.)).px(px(12.)).py(px(8.)).child(icon('\u{f071}', SM).text_color(DOWN)).child("Couldn't load the league list from pathofexile.com.")
-                    .child(small(SharedString::from(format!("try-{}", GAMES[usize::from(poe2)])), "Try again", false).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Leagues(poe2)))))
+                    .child(small(SharedString::from(format!("try-{}", GAMES[usize::from(poe2)])), "Try again").on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Leagues(poe2)))))
                     .child(div().text_color(DIM).child("You can also pick it later in the overlay's settings.")).into_any_element()
             } else if of["ids"].is_array() { self.drawn(poe2, "league", &self.pages[usize::from(poe2)][0], w, cx).into_any_element() } else { says_("Loading leagues…", DIM) });
         }
@@ -253,6 +253,7 @@ fn boxed() -> Div { div().flex_none().bg(WELL).border_1().border_color(FRAME).ro
 
 impl Render for SetupWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        woke_ui::look::draws(self.poe2);
         let now = self.now();
         let body: Vec<AnyElement> = match self.step {
             0 => self.game(&now, cx),
@@ -269,8 +270,8 @@ impl Render for SetupWindow {
         let last = self.step == STEPS.len() - 1;
         let foot = div().flex().flex_none().items_center().gap(px(8.)).px(px(16.)).py(px(10.)).border_t_1().border_color(LINE)
             .child(match &self.note { Some(n) => div().flex_1().min_w_0().text_color(DOWN).child(n.clone()), None => div().flex_1().min_w_0().text_color(FAINT).child("You can change all of this later in Settings.") })
-            .when(self.step > 0, |d| d.child(small("back", "Back", false).on_click(cx.listener(|this, _, _, cx| this.go(this.step - 1, cx)))))
-            .child(small("next", if last { "Finish" } else { "Next" }, true).when(self.finishing, |b| b.opacity(0.45)).on_click(cx.listener(move |this, _, _, cx| if last { this.finish(cx) } else { this.go(this.step + 1, cx) })));
+            .when(self.step > 0, |d| d.child(small("back", "Back").on_click(cx.listener(|this, _, _, cx| this.go(this.step - 1, cx)))))
+            .child(small("next", if last { "Finish" } else { "Next" }).when(self.finishing, |b| b.opacity(0.45)).on_click(cx.listener(move |this, _, _, cx| if last { this.finish(cx) } else { this.go(this.step + 1, cx) })));
         div().size_full().flex().bg(PANEL_SOLID).text_color(FG).body(MD).track_focus(&self.focus).on_key_down(cx.listener(Self::key)).child(self.rail(&now, cx)).child(
             div().flex().flex_col().flex_1().min_w_0().child(div().relative().flex().flex_col().flex_1().min_h_0()
                 .child(div().id("step").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(12.)).px(px(26.)).py(px(22.)).children(body))

@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 
 const GLIDE: Duration = Duration::from_millis(120);
 
-pub struct Tab<T> { pub value: T, words: SharedString, sign: Option<char>, count: Option<SharedString>, title: Option<SharedString>, keys: Option<SharedString> }
-pub fn tab<T>(value: T, words: impl Into<SharedString>) -> Tab<T> { Tab { value, words: words.into(), sign: None, count: None, title: None, keys: None } }
+pub struct Tab<T> { pub value: T, words: SharedString, sign: Option<char>, count: Option<SharedString>, title: Option<SharedString>, keys: Option<SharedString>, quiet: bool }
+pub fn tab<T>(value: T, words: impl Into<SharedString>) -> Tab<T> { Tab { value, words: words.into(), sign: None, count: None, title: None, keys: None, quiet: false } }
 impl<T> Tab<T> {
     pub fn sign(mut self, sign: char) -> Self { self.sign = Some(sign); self }
     /// A figure after its words.
@@ -23,6 +23,8 @@ impl<T> Tab<T> {
     /// The key that opens it, as key caps after its words.
     pub fn keys(mut self, k: Option<impl Into<SharedString>>) -> Self { self.keys = k.map(Into::into); self }
     pub fn title(mut self, t: impl Into<SharedString>) -> Self { self.title = Some(t.into()); self }
+    /// One that is only kept for what is old: dimmed until it's picked, behind a line. Put them last.
+    pub fn quiet(mut self) -> Self { self.quiet = true; self }
 }
 
 /// Bronze and gold, or cold steel with PoE 2's art.
@@ -89,12 +91,14 @@ pub fn tabs<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: &T
             if moving { w.request_animation_frame() }
         }).absolute().top_0().left_0().size_full()
     };
+    let first_quiet = all.iter().position(|t| t.quiet).filter(|i| *i > 0);
     div().placed(id).relative().flex().flex_none().flex_wrap().items_end().gap_x(px(22.)).gap_y(px(4.)).px(px(8.)).border_b_1().border_color(ink.rule)
         .children(all.into_iter().enumerate().map(|(i, t)| {
             let (lit, pick, value, mark) = (lit_at == Some(i), pick.clone(), t.value, place.clone());
             let hi = ink.lit;
             div().placed(SharedString::from(format!("tab-{}", t.words))).relative().flex().flex_none().items_baseline().whitespace_nowrap().px(px(2.)).pt(px(4.)).pb(px(7.)).label(MD).cursor_pointer().reach()
-                .text_color(if lit { hi } else { ink.text }).hover(move |s| s.text_color(hi))
+                .text_color(if lit { hi } else if t.quiet { FAINT } else { ink.text }).hover(move |s| s.text_color(hi))
+                .when(first_quiet == Some(i), |d| d.child(div().absolute().left(px(-12.)).top(px(6.)).bottom(px(6.)).w(px(1.)).bg(LINE_STRONG)))
                 .when(lit, |d| d.child(canvas(move |b, _, _| mark.set(Some(b)), |_, _, _, _| ()).absolute().top_0().left_0().size_full()))
                 .children(t.sign.map(|s| icon(s, XS).mr(px(6.)).opacity(0.8))).children(word(|| t.words.clone())).child(t.words)
                 .children(t.count.map(|n| div().ml(px(5.)).text_size(XS).opacity(0.75).child(n)))

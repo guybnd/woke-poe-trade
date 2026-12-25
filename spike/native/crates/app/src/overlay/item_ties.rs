@@ -5,7 +5,7 @@ use woke_item_info::feature::{Do, ItemInfo, Place};
 use woke_item_info::links::{Named, Site};
 use woke_item_info::press::{self, Press};
 use super::Overlay;
-use crate::platform::{self, Cmd};
+use crate::platform;
 use gpui::{App, Context, Pixels, Point, WeakEntity};
 use serde_json::{Value, json};
 use std::rc::Rc;
@@ -64,7 +64,7 @@ impl MenuTies for Menu {
     }
     fn search(&self, name: &str, cx: &mut App) {
         let name = name.to_owned();
-        self.later(cx, move |o, cx| { platform::send(Cmd::OpenOverlay); o.search_for(&name, cx) });
+        self.later(cx, move |o, cx| { platform::open_overlay_now(); o.search_for(&name, cx) });
     }
     fn check(&self, item: woke_core::ParsedItem, at: Point<Pixels>, cx: &mut App) {
         let it = self.overlay.clone();
@@ -149,7 +149,7 @@ impl Overlay {
         if !self.item_info("open-wiki", plate, at, cx) { return }
         if self.open.is_some() && !self.pinned { self.close(cx) }
         self.shut_search(cx);
-        platform::send(Cmd::OpenOverlay);
+        platform::open_overlay_now();
     }
     /// A page of an item by its name, with the check in the way closed.
     fn look_up(&mut self, site: &str, plate: &str, cx: &mut Context<Self>) {
@@ -159,7 +159,7 @@ impl Overlay {
         self.press_info(press, None);
         self.shut_search(cx);
         if self.open.is_some() && !self.pinned { self.close(cx) }
-        platform::send(Cmd::OpenOverlay);
+        platform::open_overlay_now();
     }
     /// One of Item info's keys, with what it copied. `at`: the mouse, from the corner of the game. False: nothing opens.
     pub(super) fn item_info(&mut self, target: &str, text: &str, at: (i32, i32), cx: &mut Context<Self>) -> bool {

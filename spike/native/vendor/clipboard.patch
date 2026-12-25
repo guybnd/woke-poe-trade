@@ -1,0 +1,57 @@
+diff --git a/spike/native/vendor/gpui_platform_windows/src/clipboard.rs b/spike/native/vendor/gpui_platform_windows/src/clipboard.rs
+index f81b2f439..cad05b5d9 100644
+--- a/spike/native/vendor/gpui_platform_windows/src/clipboard.rs
++++ b/spike/native/vendor/gpui_platform_windows/src/clipboard.rs
+@@ -4,17 +4,22 @@ use anyhow::Result;
+ use gpui_util::collections::FxHashMap;
+ use itertools::Itertools;
+ use windows::Win32::{
+-    Foundation::{HANDLE, HGLOBAL},
++    Foundation::{HANDLE, HGLOBAL, LPARAM, WPARAM},
+     System::{
+         DataExchange::{
+             CloseClipboard, CountClipboardFormats, EmptyClipboard, EnumClipboardFormats,
+-            GetClipboardData, GetClipboardFormatNameW, OpenClipboard, RegisterClipboardFormatW,
++            GetClipboardData, GetClipboardFormatNameW, GetClipboardOwner, OpenClipboard, RegisterClipboardFormatW,
+             SetClipboardData,
+         },
+         Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock},
+         Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT},
+     },
+-    UI::Shell::{DragQueryFileW, HDROP},
++    UI::{
++        Shell::{DragQueryFileW, HDROP},
++        WindowsAndMessaging::{
++            GetWindowThreadProcessId, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_NULL,
++        },
++    },
+ };
+ use windows::core::{Owned, PCWSTR};
+ 
+@@ -89,7 +94,26 @@ pub(crate) fn write_to_clipboard(item: ClipboardItem) {
+     }
+ }
+ 
++/// What was copied last may only have been promised, and Windows waits for its program to make it: one
++/// that hangs would hold this thread, with the clipboard open, so no other program could copy either.
++fn owner_answers() -> bool {
++    let Ok(owner) = (unsafe { GetClipboardOwner() }) else {
++        return true;
++    };
++    let mut process = 0;
++    unsafe { GetWindowThreadProcessId(owner, Some(&mut process)) };
++    process == std::process::id()
++        || unsafe {
++            SendMessageTimeoutW(owner, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 50, None)
++        }
++        .0 != 0
++}
++
+ pub(crate) fn read_from_clipboard() -> Option<ClipboardItem> {
++    if !owner_answers() {
++        log::warn!("The clipboard isn't read: the program that copied last doesn't answer");
++        return None;
++    }
+     let _clip = ClipboardGuard::open()?;
+ 
+     let mut entries = Vec::new();

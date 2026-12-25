@@ -1,6 +1,7 @@
-//! What Boss runs needs of the rest of the app: the trade site's prices of
-//! unidentified uniques, which the price check looks up and keeps too, and PoE 2's bosses.
+//! What Boss runs and Net worth need of the rest of the app: the trade site, its
+//! prices of unidentified uniques, which the price check looks up and keeps too, and PoE 2's tables.
 use crate::host::lock;
+use crate::items;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, Weak};
 use woke_boss_runs::feature::{BossRuns, Do, Outside};
@@ -12,18 +13,16 @@ use woke_net::prices::store::Prices;
 use woke_net::prices::unid::{Shop, UnidPrices, trade_url};
 use woke_net::prices::units::PriceUnit;
 use woke_net::prices::worth::Worth;
+use woke_play::areas::Table;
 use woke_settings::Game;
 
 /// The trade site of the game played, as the overlay has it. Not held any longer than there.
 struct Open { poe2: bool, client: Client, unid: Weak<UnidPrices>, prices: Weak<Prices> }
 static OPEN: Mutex<Option<Open>> = Mutex::new(None);
-/// Each game's items, as long as the overlay has them.
-static DATA: Mutex<[Weak<GameData>; 2]> = Mutex::new([Weak::new(), Weak::new()]);
 
 pub fn market_is(client: &Client, unid: &Arc<UnidPrices>, prices: &Arc<Prices>) {
     *lock(&OPEN) = Some(Open { poe2: client.options().poe2, client: client.clone(), unid: Arc::downgrade(unid), prices: Arc::downgrade(prices) });
 }
-pub fn data_is(data: &Arc<GameData>) { lock(&DATA)[usize::from(data.is_poe2())] = Arc::downgrade(data) }
 /// A price was looked up, by whoever asked for it.
 pub fn looked_up(all: &Features) { if let Some(h) = all.get::<BossRuns>() { h.act(Do::Quoted) } }
 
@@ -38,16 +37,7 @@ pub fn worth() -> Option<Worth> {
 pub struct Asks { pub root: fn(Game) -> PathBuf }
 impl Asks {
     fn unid(&self, poe2: bool) -> Option<Arc<UnidPrices>> { lock(&OPEN).as_ref().filter(|o| o.poe2 == poe2)?.unid.upgrade() }
-    /// Read again for a question when no game runs: the overlay lets go of it then.
-    pub fn data(&self, game: Game) -> Option<Arc<GameData>> {
-        let had = lock(&DATA)[usize::from(game == Game::Poe2)].upgrade();
-        had.or_else(|| {
-            let data = Arc::new(GameData::load(&(self.root)(game), if game == Game::Poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).ok()?);
-            // The next question finds it while a look-up still holds it.
-            data_is(&data);
-            Some(data)
-        })
-    }
+    pub fn data(&self, game: Game) -> Option<Arc<GameData>> { items::of(game, self.root) }
 }
 impl woke_builds::feature::Outside for Asks {
     fn data(&self, game: Game) -> Option<Arc<GameData>> { self.data(game) }
@@ -70,4 +60,10 @@ impl Outside for Asks {
         let client = lock(&OPEN).as_ref().filter(|o| o.poe2 == played.poe2())?.client.clone();
         Some(trade_url(&client, &*self.data(played.game)?, &played.league, name, false))
     }
+}
+impl woke_net_worth::feature::Outside for Asks {
+    fn data(&self, game: Game) -> Option<Arc<GameData>> { Asks::data(self, game) }
+    fn areas(&self) -> Option<Table> { Table::read(&std::fs::read((self.root)(Game::Poe2).join("data/poe2/areas.json")).ok()?).ok() }
+    fn client(&self, game: Game) -> Option<Client> { lock(&OPEN).as_ref().filter(|o| o.poe2 == (game == Game::Poe2)).map(|o| o.client.clone()) }
+    fn unid(&self, name: &str, league: &str, start: Option<i64>) -> Option<f64> { Asks::unid(self, false)?.get(league, start.map(|t| t as f64), name)?.chaos }
 }

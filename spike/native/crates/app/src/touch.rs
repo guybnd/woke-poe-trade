@@ -133,6 +133,8 @@ impl Touch {
     }
     /// Our window may be in front for a box, not as the open overlay.
     pub fn typing(&self) -> bool { self.claim.is_some() }
+    /// Windows was asked to bring it there, and hasn't yet.
+    pub fn coming(&self) -> bool { self.claim.is_some_and(|c| c.step == Step::Coming) }
     /// How often [`Touch::check`] and [`Touch::keys`] are to be called, in ms. None: not at all.
     pub fn watch(&self) -> Option<u32> {
         match self.claim { Some(Claim { step: Step::Has, .. }) => Some(250), Some(_) => Some(30), None => (self.ours || self.alt).then_some(250) }

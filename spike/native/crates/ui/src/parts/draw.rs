@@ -11,6 +11,15 @@ pub fn ground(w: &mut Window, at: &[Point<Pixels>], base: Pixels, ink: Rgba) {
     fill.close();
     if let Ok(p) = fill.build() { w.paint_path(p, ink) }
 }
+/// What lies between two lines.
+pub fn strip(w: &mut Window, top: &[Point<Pixels>], under: &[Point<Pixels>], ink: Rgba) {
+    let Some(first) = top.first() else { return };
+    let mut fill = PathBuilder::fill();
+    fill.move_to(*first);
+    for p in top[1..].iter().chain(under.iter().rev()) { fill.line_to(*p) }
+    fill.close();
+    if let Ok(p) = fill.build() { w.paint_path(p, ink) }
+}
 pub fn stroke(w: &mut Window, at: &[Point<Pixels>], width: f32, dash: &[f32], ink: impl Into<Hsla>) {
     let Some(first) = at.first() else { return };
     let mut line = PathBuilder::stroke(px(width));

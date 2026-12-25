@@ -120,7 +120,7 @@ impl Overlay {
         if let Some((m, _)) = &self.market { m.prices.look() }
         self.keys_here(cx);
         if !self.active {
-            platform::send(Cmd::OpenOverlay);
+            platform::open_overlay_now();
             // Refused, with another program in front: it doesn't wait for the next time the overlay opens.
             self.search.comes = Some(cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(COMES).await;

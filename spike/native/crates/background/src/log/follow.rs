@@ -346,8 +346,11 @@ impl Run {
         self.open(found);
     }
 
+    /// For whoever wonders why a tool stopped hearing of the game.
+    fn say(&self, what: &str) { self.shared.events.log(&format!("info [game log] PoE {}: {what}", if self.shared.game == Game::Poe2 { 2 } else { 1 })) }
+
     fn close(&mut self) {
-        self.at = None;
+        if let Some(at) = self.at.take() { self.say(&format!("left {}", at.path)) }
         *self.shared.path.lock().anyway() = None;
         self.watch();
     }
@@ -372,6 +375,7 @@ impl Run {
             Ok((f, i)) => { let at = line_start(&f, i.size); (Some(Arc::new(f)), Some((i.id, at))) }
             Err(_) => (None, None),
         };
+        self.say(&match read { Some((_, at)) => format!("follows {path} from {at}"), None => format!("waits for {path}") });
         if let Some((id, at)) = read {
             self.announce(&path, id, at);
         }
@@ -441,6 +445,7 @@ impl Run {
         at.file = Some(Arc::new(file));
         let path = at.path.clone();
         self.watch();
+        self.say(&format!("follows {path} from {from}, opened anew"));
         self.announce(&path, i.id, from);
         self.read();
     }

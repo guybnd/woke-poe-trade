@@ -28,6 +28,8 @@ fn today(v: &Value) -> Value {
             let r = regex::Regex::new(r"(\w{3}), (\w{3}) (\d+), ").unwrap().replace(s, "$1 $3 $2, ");
             regex::Regex::new(r"(\w{3}),? (\d+) (\w+) at ").unwrap().replace(&r, "$1 $2 $3, ").into_owned().into()
         }
+        // The game's mark on a text that isn't finished: today's app shows it.
+        Value::String(s) if s.starts_with("DNT ") => woke_base::text::finished(s).unwrap_or("").into(),
         v => v.clone(),
     }
 }

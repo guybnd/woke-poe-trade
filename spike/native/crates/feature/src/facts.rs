@@ -25,7 +25,19 @@ pub struct News {
     pub same_as: Option<String>,
     #[serde(default)]
     pub by_name: bool,
+    /// Only for one who signed in.
+    #[serde(default)]
+    pub reader: bool,
+    /// Show me is a sample: a price check of this, or this typed in Ctrl + Space.
+    pub check: Option<Sample>,
+    pub search: Option<String>,
+    /// The part of its window it's about.
+    pub spot: Option<String>,
+    /// "build": it has a Show me once there is a build.
+    pub needs: Option<String>,
 }
+#[derive(Deserialize, Clone, PartialEq, Debug)]
+pub struct Sample { pub name: String, /** As the game copies it; without one it's a unique, by its name. */ pub text: Option<String> }
 #[derive(Deserialize)]
 pub struct Icon { pub name: String, pub art: Option<String>, pub fa: String }
 
@@ -38,7 +50,7 @@ pub struct Facts {
     pub arenas: Arenas,
     pub kinds: HashMap<String, String>,
     pub news: Vec<News>,
-    /// About things that aren't new but easy to miss: one a day, picked by the page.
+    /// About things that aren't new but easy to miss: one a day.
     pub worth: Vec<News>,
     /// By the kind of window a line of news is about.
     pub tool_icons: HashMap<String, Icon>,

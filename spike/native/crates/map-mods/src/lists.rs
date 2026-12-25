@@ -1,7 +1,6 @@
 //! Every mod the lists show, from the stat data: maps', Heist's and charts'
 //! (TypeScript's data.ts). Made once for each data in use.
 use crate::texts::CHART_REFS;
-use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use woke_base::names::by_name;
 use woke_core::GameData;
@@ -76,4 +75,3 @@ impl Lists {
 pub fn also(data: &GameData, wording: &str) -> Vec<String> {
     area_stat(data, wording).map(|s| same_sense(&s.matchers, wording)).unwrap_or_default().into_iter().filter(|w| w != wording).collect()
 }
-pub(crate) fn by_value(a: (f64, &str), b: (f64, &str)) -> Ordering { b.0.total_cmp(&a.0).then_with(|| by_name(a.1, b.1)) }

@@ -6,7 +6,8 @@ import { middle, part, start } from '../player.mjs'
 import { cross, grown } from '../png.mjs'
 import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
-import { LEVELS, RELOAD, STRICTER, area, enter, home, once, open, saved, sent, settings, shut, size, stepOf, strict, whole, withFilter, word } from './loot-filter.mjs'
+import { PAGED } from './library-window.mjs'
+import { LEVELS, RELOAD, STRICTER, area, home, once, open, saved, sent, settings, shut, size, stepOf, strict, whole, withFilter, word } from './loot-filter.mjs'
 import { mustCard } from './toolbar.mjs'
 import { openSearch, pickRow, pressIn, searchRows, searchSays, searchTyped } from './ctrl-space.mjs'
 import { wants } from './windows.mjs'
@@ -88,7 +89,7 @@ const palette = p => searchSays(p)
 /** What the row of the filter says of an item in PoE 2. */
 const taken = (p, name) => searchRows(p).find(r => r.name === name && /^(Unique: )?(Shown|Hidden) by /.test(r.sub))?.sub ?? null
 
-const PAGED = { page: true }
+const ON_PAGE = { page: true }
 // ---- a new file's steps, and the reload key, without the filter's window ----
 
 /** A filter was set up here once, but none is saved: its icon is on the dock, with the levels on its card. */
@@ -137,26 +138,21 @@ const stepsAlone = part('steps-without-the-window', 90, "The first save from the
   finds.check("the card's Reload now types the line, once", once(got), got)
 }, { covers: [] })
 
-/**
- * A tool that is still on the tools' page, in both games. The day it's native too, another of that page goes here;
- * with none left the page is never under the steps, and this part goes.
- */
-const ON_PAGE = 'woke-megalo'
 /** Never tried over a made-up app: that has no tools' page. */
 const stepsOverPage = part('steps-over-a-page-tool', 120, "The same steps with a tool of the page open behind them: they're drawn whole over it, both buttons get the mouse, and \"I've done it\" types the line once.", "Of the page's tools only the Jewel searcher.", async (p, finds, ctx, s) => {
-  if (!await p.open(ON_PAGE, 'jewel searcher')) throw new NotReached("the Jewel searcher didn't open on the tools' page: is it native now? Then this part needs another tool, or goes")
+  await p.must(PAGED.type, PAGED.name)
   // Clear of the steps, so that its bar can be dragged once they're up.
-  await p.moveTo(ON_PAGE, 30, 30)
+  await p.moveTo(PAGED.type, 30, 30)
   if (!await fromCard(p, finds, ctx, s)) return
   const box = p.place(O, 'new-file'), before = await p.shot('steps')
   const later = p.place(O, 'later'), done = p.place(O, 'done')
   if (!later || !done) throw new NotReached(`the steps have no buttons: ${names(p)}`)
-  await p.moveTo(ON_PAGE, later[0] - 100, later[1] - 100)
+  await p.moveTo(PAGED.type, later[0] - 100, later[1] - 100)
   await p.act('move 5 5')
   await sleep(500)
-  const lib = await p.js(`(() => { const e = document.querySelector('[data-wm-type="${ON_PAGE}"] .w-surface')?.getBoundingClientRect(), z = devicePixelRatio; return e && [e.x * z, e.y * z, e.width * z, e.height * z].map(Math.round) })()`)
-  const holds = b => { const c = lib && cross(b, lib); return !!c && c[2] >= b[2] - 1 && c[3] >= b[3] - 1 }, below = lib && lib[1] + lib[3] - (box[1] + box[3])
-  if (!holds(later) || !holds(done) || below < 12) throw new NotReached(`the tool isn't behind the buttons and below them: ${JSON.stringify({ lib, box, later, done })}`)
+  const tool = await p.js(`(() => { const e = document.querySelector('[data-wm-type="${PAGED.type}"] .w-surface')?.getBoundingClientRect(), z = devicePixelRatio; return e && [e.x * z, e.y * z, e.width * z, e.height * z].map(Math.round) })()`)
+  const holds = b => { const c = tool && cross(b, tool); return !!c && c[2] >= b[2] - 1 && c[3] >= b[3] - 1 }, below = tool && tool[1] + tool[3] - (box[1] + box[3])
+  if (!holds(later) || !holds(done) || below < 12) throw new NotReached(`the tool isn't behind the buttons and below them: ${JSON.stringify({ tool, box, later, done })}`)
   const under = async ([x, y]) => { await p.act(`move ${Math.round(x)} ${Math.round(y)}`); await sleep(150); return p.act('under') }
   // Below the steps the mouse has to be on the page, or the rest says nothing.
   const beside = await under([middle(done)[0], box[1] + box[3] + below / 2])
@@ -190,7 +186,7 @@ const reloadAtOnce = part('reload-key-after-start', 120, "Started with a saved f
 
 export default [
   area('filter-steps', unwritten, [stepsAlone, reloadAtOnce]),
-  area('filter-steps-page', unwritten, [stepsOverPage], { page: true, change: c => { withFilter(c); wants(c, ON_PAGE, { wmTitle: 'Jewel searcher' }) } }),
+  area('filter-steps-page', unwritten, [stepsOverPage], { ...ON_PAGE, change: c => { withFilter(c); wants(c, PAGED.type, { wmTitle: 'Jewel searcher' }) } }),
   area('filter-editor', null, [
     part('filter-editor', 240, "A section's look, an item dragged to another step, a rule of your own and the Strictness are kept as they're set. Undo and Redo go one change each and leave the Strictness, Discard goes back to the last save, and its note's Undo brings everything again, the Strictness too. A copy of the profile has changes of its own.", 'The colours of the pictures.', async (p, finds, ctx, s) => {
       const g = ctx.game, to = await saved(p, ctx, s), now = () => held(s, g)
@@ -546,7 +542,7 @@ export default [
       finds.check('with the filter off the search says nothing of it', !await taken(q, ITEMS[0]) && (await palette(q)).includes(ITEMS[0]), await taken(q, ITEMS[0]))
       await q.key('Escape')
     }, { games: [2] })
-  ], PAGED),
+  ], ON_PAGE),
   area('filter-build', (kept, game, repo) => {
     // A copy: nothing the app may write goes to the repo.
     const dir = path.join(kept, 'builds'), f = path.join(kept, 'apt-data/config.json'), c = JSON.parse(fs.readFileSync(f, 'utf8'))

@@ -118,6 +118,25 @@ fn work(p: &mut Play, poe2: bool) {
     p.until("map mods off", |v| off(v) != had);
     p.r.key("ctrl-z");
     p.until("map mods back", |v| *v == *first);
+    if !poe2 {
+        // A mod the game no longer has can be taken out of the ratings; one it has stays.
+        const KNOWN: &str = "Players cannot Regenerate Life, Mana or Energy Shield";
+        const GONE: &str = "Monsters are made of cheese";
+        let rate = |v: &mut Value, r: Value| { let w = v["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmType"] == "woke-map-mods").unwrap(); let p = &mut w["profiles"][0]["ratings"]; std::mem::replace(p, r) };
+        let had = std::cell::Cell::new(Value::Null);
+        p.app.change(&mut |v| had.set(rate(v, json!({ KNOWN: "deadly", GONE: "warn" }))));
+        p._all.settings(&|_| true);
+        p.r.settle();
+        p.go(json!({ "page": "about" }));
+        p.go(json!({ "page": "map-mods" }));
+        p.r.wait("t27.gone-c-b0");
+        p.r.shot("rated-gone");
+        p.r.click("t27.gone-c-b0");
+        p.until("the dead rating out", |v| { let t = v.to_string(); t.contains(KNOWN) && !t.contains(GONE) });
+        p.app.change(&mut |v| { rate(v, had.take()); });
+        p._all.settings(&|_| true);
+        p.r.settle();
+    }
     // The search, worked with the keys.
     p.r.key("ctrl-f");
     p.typed("sound");
@@ -175,6 +194,18 @@ fn work(p: &mut Play, poe2: bool) {
     *p.app.settings.lock().unwrap() = first.clone();
     p._all.settings(&|_| true);
 
+    // Areas not counted as maps: the Sessions window reads this list.
+    let skipped = |v: &Value| of(v, "woke-session-analytics")["skipAreas"].clone();
+    p.go(json!({ "page": "farming" }));
+    assert!(skipped(&p.now()).is_null());
+    p.r.click("box One area per line");
+    p.r.key("enter");
+    p.typed("lair");
+    p.until("a fifth area", |v| skipped(v) == json!(["Zealot's Vault", "Scholar's Vault", "Arkhon's Vault", "lair", "Machinist's Vault"]));
+    p.r.shot("skipped");
+    p.r.click("undo");
+    p.until("the first four again", |v| *v == *first);
+    p.go(json!({ "page": "trade" }));
     // Typed text goes in as it's typed; one Undo for the word.
     p.r.settle();
     p.r.click("box /invite {who}");
@@ -263,7 +294,8 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.settle();
     p.r.click("t6.entries.i1-up");
     p.until("moved back", |v| list(v)[0] == had[0]);
-    while p.r.find("undo").is_some() { p.r.click("undo") }
+    // The button stays when nothing is left to undo.
+    for _ in 0..4 { p.r.click("undo") }
     p.until("the list as it was", |v| list(v) == had);
     assert_eq!(p.now()["elsewhere"], "kept", "Undo took another window's change back");
     p.app.change(&mut |v| { v.as_object_mut().unwrap().remove("elsewhere"); });
@@ -314,7 +346,7 @@ fn work(p: &mut Play, poe2: bool) {
     if poe2 { asks.remove(0); }
     for (page, find, at, heading) in asks {
         p.go(json!({ "page": page, "find": find }));
-        let name = if page == "market" { "Market" } else { page };
+        let name = if page == "market" { "Market & flips" } else { page };
         assert!(p.r.find(&format!("page {name}")).is_some(), "{page} didn't open");
         if find.is_empty() { continue }
         p.r.later(Duration::from_millis(300));

@@ -2,8 +2,10 @@
 //! of the settings that it would ever save. A change goes in as what it was before
 //! and after, and only the difference is made in the settings as they are by then.
 use serde_json::{Value, json};
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
+use woke_core::GameData;
 use woke_feature::facts::Facts;
 use woke_feature::{Cx, Feature, Lane, Played, topics};
 use woke_net::prices::units::PriceUnit;
@@ -13,6 +15,8 @@ use woke_settings::Game;
 use woke_settings::merge::merge;
 
 pub const KIND: &str = "settings";
+/// Asked here, not of the app: the mods rated in Map mods that aren't in the game's lists any more.
+pub const MAP_MODS_GONE: &str = "map-mods-gone";
 /// How often what is measured is asked again, while its page is open.
 const AGAIN: Duration = Duration::from_secs(3);
 const LIVE: [&str; 2] = ["perf-stats", "app-log"];
@@ -134,11 +138,26 @@ impl Options {
     fn ask(&mut self, op: &'static str, args: Value, said: bool, cx: &mut Cx<Self>) {
         // Read as the app starts, and again only when asked to.
         if op == "leagues" { if said || self.facts["leagues"].as_array().is_none_or(Vec::is_empty) { self.leagues(self.poe2, said, cx) } return }
+        if op == MAP_MODS_GONE { return self.map_mods_gone(cx) }
         self.facts["asking"][op] = true.into();
         if op == "update-check" { self.facts["update"]["checking"] = true.into() }
         cx.changed();
         let lane = if SWITCHES.contains(&op) { Lane::Files } else { Lane::Aside };
         cx.ask_later(lane, op, args, move |answer, me, cx| me.answered(op, answer, said, cx));
+    }
+    fn map_mods_gone(&mut self, cx: &mut Cx<Self>) {
+        let rated: HashSet<String> = cx.tool("woke-map-mods")["profiles"].as_array().into_iter().flatten().filter_map(|p| p["ratings"].as_object()).flat_map(|r| r.keys().cloned()).collect();
+        if rated.is_empty() || self.poe2 { return }
+        let root = cx.data_root();
+        cx.later(Lane::Aside, move || {
+            let game = GameData::load(&root, woke_core::Game::Poe1).map_err(|e| e.to_string())?;
+            let mut gone = rated;
+            for s in game.stats("", &[]) { for m in &s.matchers { gone.remove(&m.string); } }
+            Ok::<_, String>(gone)
+        }, |gone, me, cx| {
+            match gone { Ok(g) => me.facts["asked"][MAP_MODS_GONE] = json!(g), Err(e) => cx.log(&format!("settings: the game's mods: {e}")) }
+            cx.changed();
+        });
     }
     fn answered(&mut self, op: &'static str, answer: Result<String, String>, said: bool, cx: &mut Cx<Self>) {
         self.facts["asking"][op] = false.into();

@@ -35,10 +35,10 @@ async function press (p, name, box, how = 'click') {
   await p.act(`${how} ${at(b)}`)
   await sleep(300)
 }
-/** A line of the menu that is open. */
+/** A line of the menu that is open, a window's or an icon's. */
 async function line (p, words) {
-  const b = await p.wait(() => p.place('overlay', words, 'words'), 3000)
-  if (!b) throw new NotReached(`no "${words}" in a menu: ${p.places('overlay', 'words').map(a => a[0]).slice(-15).join(' | ')}`)
+  const b = await p.wait(() => p.place('overlay', words, 'words') ?? p.place('dock', words, 'words'), 3000)
+  if (!b) throw new NotReached(`no "${words}" in a menu: ${[...p.places('dock', 'words'), ...p.places('overlay', 'words')].map(a => a[0]).slice(-15).join(' | ')}`)
   await p.click(middle(b))
   await sleep(300)
 }

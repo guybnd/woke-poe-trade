@@ -10,7 +10,7 @@ thread_local!(static AT: Cell<(isize, Option<Rect>)> = const { Cell::new((0, Non
 pub static ON: AtomicBool = AtomicBool::new(false);
 /// What the overlay has yet to take, one [`HANDED`] for each. Of moves only the
 /// newest since the last button waits, not the hundreds behind a slow drawing.
-static WAITING: Mutex<VecDeque<(u32, usize, isize)>> = Mutex::new(VecDeque::new());
+static WAITING: Mutex<VecDeque<(u32, usize, isize, Duration)>> = Mutex::new(VecDeque::new());
 pub const HANDED: u32 = WM_APP + 0x3A1;
 pub static AGAIN: woke_desktop::again::Again = woke_desktop::again::Again::new();
 /// What the overlay shows as the mouse's pointer.
@@ -19,8 +19,9 @@ static POINTER: AtomicIsize = AtomicIsize::new(0);
 fn overlay() -> HWND { hwnd(overlay_window::get()) }
 fn hand(m: u32, w: usize, l: isize) {
     let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
-    if m == WM_MOUSEMOVE && let Some(last) = waiting.back_mut().filter(|e| e.0 == m) { return *last = (m, w, l) }
-    waiting.push_back((m, w, l));
+    let now = super::since_start();
+    if m == WM_MOUSEMOVE && let Some(last) = waiting.back_mut().filter(|e| e.0 == m) { return *last = (m, w, l, now) }
+    waiting.push_back((m, w, l, now));
     if unsafe { PostMessageW(Some(overlay()), HANDED, WPARAM(0), LPARAM(0)) }.is_err() { waiting.pop_back(); }
 }
 /// Where the clicks are ours may have changed.
@@ -112,7 +113,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 /// On the overlay's thread: a mouse message handed on, done as if it were a real one.
 pub unsafe fn handed(h: HWND, then: impl Fn(u32, WPARAM, LPARAM) -> LRESULT) -> LRESULT {
     let next = WAITING.lock().unwrap_or_else(|e| e.into_inner()).pop_front();
-    let Some((m, w, l)) = next.map(|(m, w, l)| (m, WPARAM(w), LPARAM(l))) else { return LRESULT(0) };
+    let Some((m, w, l, at)) = next.map(|(m, w, l, at)| (m, WPARAM(w), LPARAM(l), at)) else { return LRESULT(0) };
+    // The overlay hung since: what a click asked for then would come over a game that has long gone on.
+    if matches!(m, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN | WM_MOUSEWHEEL | WM_MOUSEHWHEEL) && !lock(&OPENING).fresh(at, super::since_start()) { return LRESULT(0) }
     if m == WM_MOUSELEAVE { return then(m, w, l) }
     unsafe {
         // Windows tells a thread of Shift and its like only along with real input. That record of the keys is

@@ -10,7 +10,7 @@ use woke_search::found::Section;
 use woke_search::items::Corrupted;
 use woke_search::world::World;
 use woke_search::{Ask, Search};
-use woke_search::kept::{Regexes, Strategies, build};
+use woke_search::kept::Strategies;
 use woke_search_rows::saved::{Keeps, Saved, SavedItems};
 use woke_search_rows::{Card, Cx, Offers, Prices};
 use woke_settings::{Game, Settings};
@@ -24,6 +24,9 @@ impl Offers for Silent {
 pub struct App { pub poe2: bool, pub searches: Vec<Value>, pub now: f64, pub start: Option<f64>, pub settings: Settings, pub prices: Prices, pub search: Search, offers: Vec<Arc<dyn Offers>> }
 impl App {
     pub fn new(game: &str) -> App {
+        // Today's answers were written down in Sydney, and some say the hour there.
+        #[cfg(unix)]
+        unsafe { std::env::set_var("TZ", "Australia/Sydney") }
         let poe2 = game == "poe2";
         let here = Path::new(env!("CARGO_MANIFEST_DIR"));
         let file = std::fs::File::open(here.join(format!("../../goldens/search/found-{game}.ndjson.gz"))).expect("goldens");
@@ -54,10 +57,15 @@ impl App {
     pub fn cards(&self, q: &str) -> Vec<Card> { self.ask(|a| woke_search::cards(&self.search, q, a)) }
 }
 
+/// The Regex library's own, off the settings.
+struct Regexes;
+impl Keeps for Regexes {
+    fn kept(&self, cx: &Cx) -> Vec<Saved> { (cx.tool)(woke_regex_library::KIND).map_or(vec![], |t| woke_regex_library::search_box::kept(&woke_regex_library::list::Library::read(&t, cx.poe2))) }
+}
 /// The build that was in the list (search.golden.ts).
 struct OneBuild;
 impl Keeps for OneBuild {
-    fn kept(&self, _: &Cx) -> Vec<Saved> { vec![build(&json!({ "relPath": "3.30/Breach farmer LA.xml", "name": "Breach farmer LA", "folder": "3.30", "className": "Ranger", "ascendClassName": "Deadeye", "level": 92, "mainSkill": "Lightning Arrow" }))] }
+    fn kept(&self, _: &Cx) -> Vec<Saved> { vec![woke_builds::search_box::saved(&woke_pob::Entry::of(&json!({ "relPath": "3.30/Breach farmer LA.xml", "name": "Breach farmer LA", "folder": "3.30", "className": "Ranger", "ascendClassName": "Deadeye", "level": 92, "mainSkill": "Lightning Arrow" })).unwrap())] }
 }
 
 /// A new league's estimates, which today's app has in a block of their own that wasn't written down.

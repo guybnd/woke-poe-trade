@@ -12,7 +12,14 @@ const say = (what, ok, more = '') => { fine &&= ok; console.log(`${ok ? 'PASS' :
 const front = async () => await a.act('front') === 'true'
 const got = () => a.act('got')
 const T = 'woke-regex-library'
-const see = () => a.js(`(()=>{const e=document.querySelector('[data-wm-type="${T}"]');if(!e||document.visibilityState!=='visible')return null;const b=[...e.querySelectorAll('button')].find(b=>/^(close|hide)/i.test(b.title||'')&&b.getBoundingClientRect().width);const i=[...e.querySelectorAll('input,textarea')].find(x=>x.getBoundingClientRect().width>40);const m=r=>r&&[(r.x+r.width/2)*devicePixelRatio|0,(r.y+r.height/2)*devicePixelRatio|0];return {shut:m(b?.getBoundingClientRect()),box:m(i?.getBoundingClientRect()),text:i?.value,focus:document.activeElement===i,n:e.innerText.length}})()`)
+/** The library as the app draws it, by the last line that says where everything is. */
+const see = async () => {
+  const line = a.log.findLast(l => /^ *(app: )?overlay where \{/.test(l)), all = line && JSON.parse(line.slice(line.indexOf('{'))), w = all?.areas.find(e => e[0] === T)?.[1]
+  if (!w) return null
+  const mid = b => b && [b[0] + b[2] / 2 | 0, b[1] + b[3] / 2 | 0], inIt = ([x, y]) => x >= w[0] && x < w[0] + w[2] && y >= w[1] && y < w[1] + w[3]
+  const has = n => mid(all.areas.find(e => e[0] === n && inIt(mid(e[1])))?.[1]), words = all.words.filter(e => inIt(mid(e[1]))).map(e => e[0])
+  return { shut: has('close'), box: has('filter'), rows: all.areas.filter(e => /^(saved|folder)-/.test(e[0]) && inIt(mid(e[1]))).length, n: words.join(' ').length }
+}
 await got()
 await a.act('key Shift+Space'); await sleep(700); say('Shift + Space opens the overlay', !await front())
 await a.act('key Shift+Space'); await sleep(700); say('and shuts it', await front())
@@ -23,7 +30,7 @@ await a.act('key Shift+Space'); await sleep(700); await a.act('click ' + dock(27
 let s = await see(); say('the Regex library opens', !!s?.n, JSON.stringify(s)); await a.act('shot tool')
 await got(); await a.act('click ' + at(1900, 1300)); await sleep(700); say('a click beside it goes back to the game', await front()); say('and it is out of sight', !await see()); await a.act('shot away'); console.log('     the game got:', await got())
 await a.act('key Shift+Space'); await sleep(900); s = await see(); say('Shift + Space brings it back', !!s?.n)
-if (s?.box) { await a.act('click ' + s.box.join(' ')); await sleep(300); await a.act('type flec'); await sleep(500); s = await see(); say('its box takes typing', /flec/i.test(s?.text ?? ''), JSON.stringify(s)); await a.act('shot typed') } else say('its box is there', false)
+if (s?.box) { await a.act('click ' + s.box.join(' ')); await sleep(300); await a.act('type flec'); await sleep(500); await a.act('shot typed'); await a.act('clip something else'); await a.act('key Ctrl+A'); await a.act('key Ctrl+C'); await sleep(400); const typed = await a.act('clip'); say('its box takes typing', typed === 'flec', typed) } else say('its box is there', false)
 await a.act('key Escape'); await sleep(700); const f1 = await front(); await a.act('shot escaped'); say('Escape in it goes back to the game', f1)
 if (await front()) { await a.act('key Shift+Space'); await sleep(900) }
 s = await see(); if (s?.shut) { await a.act('click ' + s.shut.join(' ')); await sleep(900) } say('its × closes it', !(await see())?.n)

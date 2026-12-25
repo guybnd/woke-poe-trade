@@ -2,11 +2,14 @@
 //! and one that doesn't hand over what it copied `LIMIT`.
 use crate::game_actions::Kept;
 use std::cell::RefCell;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
 use std::time::Duration;
+use woke_base::sync::lock;
+use woke_desktop::answers::Deaf;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::DataExchange::*;
-use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 
 const CF_UNICODETEXT: u32 = 13;
@@ -15,10 +18,22 @@ const WHOLE: [u32; 2] = [17, 15];
 fn open() -> bool {
     // Another program can hold it for a moment.
     for _ in 0..5 {
-        if unsafe { OpenClipboard(None) }.is_ok() { return true }
+        if unsafe { OpenClipboard(None) }.is_ok() { OURS.store(true, SeqCst); return true }
         std::thread::sleep(Duration::from_millis(1));
     }
     false
+}
+fn shut() {
+    OURS.store(false, SeqCst);
+    unsafe { let _ = CloseClipboard(); }
+}
+/// For the log, when the game copied nothing or a line couldn't go out: another program has the clipboard open, and then
+/// nobody else can write to it, the game neither. Its file name alone: a folder can have the player's name.
+pub fn say_holder() {
+    if OURS.load(SeqCst) { return super::log("the clipboard is open in this app") }
+    if unsafe { OpenClipboard(None) }.is_ok() { unsafe { let _ = CloseClipboard(); } return }
+    let who = unsafe { GetOpenClipboardWindow() }.ok().map_or("a program that doesn't say".into(), |w| super::program_of(w).unwrap_or("a program Windows won't name".into()));
+    super::log(format!("the clipboard is held open by {who}"));
 }
 /// Its bytes, from an open clipboard.
 fn part(format: u32) -> Option<Vec<u8>> {
@@ -36,7 +51,11 @@ fn part(format: u32) -> Option<Vec<u8>> {
 /// they copied, and make it when it's read. The keys wait no longer than this for one.
 const LIMIT: Duration = Duration::from_millis(250);
 /// The program that copied last has so many ms to answer before the clipboard is opened to read.
-const ANSWERS: u32 = 150;
+const ANSWERS: u32 = 50;
+/// One that doesn't.
+static DEAF: Mutex<Deaf> = Mutex::new(Deaf::new());
+/// This app has the clipboard open.
+static OURS: AtomicBool = AtomicBool::new(false);
 /// `game`: its window.
 enum Ask { Read { whole: bool, game: isize }, Write(Kept) }
 enum Did { Read(Option<Kept>), Wrote(bool) }
@@ -83,9 +102,10 @@ fn owner_answers(owner: HWND, game: isize) -> bool {
 fn read_now(whole: bool, game: isize) -> Option<Kept> {
     if let Ok(owner) = unsafe { GetClipboardOwner() } && !owner_answers(owner, game) {
         super::log("what was copied last can't be kept: its program doesn't answer");
-        // Windows calls it hung (5 s): given up, so that chat keys work beside it.
-        return unsafe { IsHungAppWindow(owner) }.as_bool().then_some(Kept::Nothing)
+        // Given up after a few tries, so that a chat key works beside it.
+        return lock(&DEAF).silent(owner.0 as isize, super::since_start()).then_some(Kept::Nothing)
     }
+    lock(&DEAF).answered();
     if !open() { return None }
     let text = part(CF_UNICODETEXT).map(|b| {
         let w: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).take_while(|c| *c != 0).collect();
@@ -96,7 +116,7 @@ fn read_now(whole: bool, game: isize) -> Option<Kept> {
         _ if whole => WHOLE.into_iter().find_map(|f| part(f).map(|b| Kept::Data(f, b))).unwrap_or(Kept::Nothing),
         _ => Kept::Nothing,
     };
-    unsafe { let _ = CloseClipboard(); }
+    shut();
     Some(out)
 }
 fn write_now(what: &Kept) -> bool {
@@ -118,7 +138,7 @@ fn write_now(what: &Kept) -> bool {
             }
             if !done { let _ = GlobalFree(Some(g)); }
         }
-        let _ = CloseClipboard();
+        shut();
         done
     }
 }

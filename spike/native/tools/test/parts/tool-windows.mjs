@@ -7,15 +7,16 @@ import http from 'node:http'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, player } from '../player.mjs'
-import { Picture, grown } from '../png.mjs'
+import { Picture, cross, grown } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import craftWindows, { CRAFT, GEMS } from './craft-windows.mjs'
+import { HOST, LIB, PAGED, moveWindow, mustLibrary } from './library-window.mjs'
 import marketWindows, { DECKS, DUST, FLIPS, MARKET } from './market-windows.mjs'
 import { CORES, ESSENCE, SOLVER, WICKER } from './scan-results.mjs'
-import { ITEMS, config, page as settingsPage } from './settings-page.mjs'
+import { IN, button, config, page as settingsPage, shutSettings, text as settingsText, write as writeRow } from './settings-page.mjs'
 import tradeWindows from './trade-windows.mjs'
-import { SEARCHES, TRADES, mustWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
-import { undoOnPage, wants } from './windows.mjs'
+import { SEARCHES, TRADES, inBox, mustWindow, openWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
+import { wants } from './windows.mjs'
 import { searchRow, searchSays, searchUp } from './ctrl-space.mjs'
 
 const show = v => JSON.stringify(v)
@@ -52,7 +53,7 @@ export const EVERY = [
   ['woke-watchers-eye', "watcher's eye", '[data-qa="we-add-open"]', 1]
 ].map(([type, name, sign, game]) => ({ type, name, sign, game }))
 /** Drawn by the app itself: what looks into a window on the page doesn't find them there. */
-const OWN = [TRADES, SEARCHES, MARKET, FLIPS, DECKS, DUST, ESSENCE, CORES, WICKER, SOLVER, CRAFT, GEMS, 'woke-scrying', 'woke-pob-builds', 'woke-challenges', 'woke-regex-library', 'woke-boss-runs', 'woke-map-mods', 'woke-mechanics']
+const OWN = [TRADES, SEARCHES, MARKET, FLIPS, DECKS, DUST, ESSENCE, CORES, WICKER, SOLVER, CRAFT, GEMS, 'woke-atlas-strategies', 'woke-scrying', 'woke-pob-builds', 'woke-challenges', 'woke-regex-library', 'woke-session-analytics', 'woke-boss-runs', 'woke-map-mods', 'woke-mechanics']
 /** Those that the tools' page draws. */
 export const TOOLS = EVERY.filter(t => !OWN.includes(t.type))
 const nameOf = type => EVERY.find(t => t.type === type).name
@@ -68,7 +69,6 @@ const all = (c, game) => {
 const top = type => `document.querySelector('#overlay-window > [data-wm-type="${type}"]')`
 const text = async (p, type, selector = null) => flat(await p.js(`(${top(type)}${selector ? `?.querySelector(${show(selector)})` : ''})?.innerText ?? ''`))
 const count = (p, type, selector, words = null) => p.js(`[...(${top(type)}?.querySelectorAll(${show(selector)}) ?? [])].filter(e => e.getClientRects().length && (${show(words)} === null || e.textContent.includes(${show(words)}))).length`)
-const words = (p, type, selector) => p.js(`[...(${top(type)}?.querySelectorAll(${show(selector)}) ?? [])].filter(e => e.getClientRects().length).map(e => e.innerText.replace(/\\s+/g, ' ').trim())`)
 /** A click on it, scrolled to first. */
 async function tap (p, type, selector, said = null) {
   const there = await p.wait(() => p.js(`(() => { const e = [...(${top(type)}?.querySelectorAll(${show(selector)}) ?? [])].find(e => e.getClientRects().length && (${show(said)} === null || e.textContent.includes(${show(said)}))); e?.scrollIntoView({ block: 'nearest' }); return !!e })()`), 5000)
@@ -76,14 +76,6 @@ async function tap (p, type, selector, said = null) {
   await sleep(250)
   return p.press(selector, type, said)
 }
-/** Its words typed into a field, in place of what stood there. */
-async function write (p, type, selector, what) {
-  await tap(p, type, selector)
-  await p.key('Ctrl+A')
-  await p.act(`type ${what}`)
-  await sleep(500)
-}
-const valueOf = (p, type, selector) => p.js(`${top(type)}?.querySelector(${show(selector)})?.value ?? null`)
 /** Shut by its own button. */
 async function shut (p, finds, type) {
   const named = nameOrType(type)
@@ -102,12 +94,6 @@ const kept = async (p, s, type, f) => !!await p.wait(() => { const w = keptOf(s,
 // ---- this PC's page in a site's place ----
 
 const PAGES = {
-  // As poe.re and poe2.re have their result: the box, and the heading that gives the name.
-  result: said => `<h1 class="page-header">Vendor Regex</h1><div class="rrb-result-text">${said}</div>`,
-  // A site that changed its page: only its own Copy button is left.
-  copy: said => `<h1>Another page</h1><button id="copy" style="position:fixed;left:30px;top:120px;width:300px;height:90px">Copy</button><script>copy.onclick = () => navigator.clipboard.writeText(${show(said)}).then(() => say('copied'), e => { const t = document.createElement('textarea'); t.value = ${show(said)}; document.body.append(t); t.select(); say(document.execCommand('copy') ? 'copied' : 'no copy: ' + e.message) })</script>`,
-  // The challenge guide's headings, with their ticks.
-  guide: () => ['Slay the first', 'Open the second', 'Find the third'].map((n, i) => `<h1 id="c${i + 1}"><span class="complete" data-challenge="${i + 1}" data-complete="no" onclick="this.dataset.complete = this.dataset.complete === 'yes' ? 'no' : 'yes'">&#9744;</span>${i + 1} ${n}</h1>`).join(''),
   // Results of a live search. A new one comes with /add.
   live: () => `<div class="resultset"><div class="row" data-id="0"><span class="itemName">Old ring</span><span data-field="price">1 chaos</span></div></div><script>setInterval(async () => { const n = await (await fetch('/new')).json(); for (const r of n) { const d = document.createElement('div'); d.className = 'row'; d.dataset.id = r.id; d.innerHTML = '<span class="itemName">' + r.name + '</span><span data-field="price">' + r.price + '</span>'; document.querySelector('.resultset').prepend(d) } }, 300)</script>`
 }
@@ -125,19 +111,6 @@ export async function pages () {
   await new Promise((resolve, reject) => { server.on('error', reject); server.listen(0, '127.0.0.1', resolve) })
   const url = (as, text = '', at = '/') => `http://127.0.0.1:${server.address().port}${at}?as=${as}&text=${encodeURIComponent(text)}`
   return { url, said, fresh, shut: () => { server.closeAllConnections(); server.close() } }
-}
-/** A tool's site shows one of these in place of its own. */
-async function instead (p, s, type, url) {
-  if (!await p.wait(() => p.js(`!!${top(type)}?.querySelector('webview')`), 5000)) throw new NotReached(`no site in ${type}`)
-  await sleep(700)
-  // The tool shuts its site when the app says that one is gone for good. Why is in the app's log.
-  if (!await p.js(`!!${top(type)}?.querySelector('webview')`)) {
-    throw new Error(`the app took the site away from ${type}: ${p.session.log.filter(l => /site in a tool|browser window/.test(l)).slice(-3).join('; ') || 'its log says nothing of it'}`)
-  }
-  s.pages.said.length = 0
-  await p.js(`${top(type)}.querySelector('webview').src = ${show(url)}; 0`)
-  if (!await p.wait(() => s.pages.said.includes('up'), 10000)) throw new NotReached(`the page of this PC never came up in ${type}`)
-  await sleep(500)
 }
 /** All tools shut, whatever a start left open. */
 export async function allShut (p) {
@@ -161,11 +134,8 @@ const open = o => async ctx => {
 
 // ---- the parts ----
 
-const LIB = 'woke-regex-library', RE = 'woke-poe-re'
 const listOf = (w, game) => (game === 2 ? w.poe2?.entries : w.entries) ?? []
 const SITE = game => `https://www.pathofexile.com/${game === 2 ? 'trade2/search/poe2' : 'trade/search'}/Standard`
-/** The item's own name in the text the game copies. */
-const itsName = (ctx, file) => fs.readFileSync(path.join(ctx.repo, 'testing/fixtures', file), 'utf8').split(/\r?\n/).filter(Boolean)[2]
 
 const others = part('other-tool-windows', 60, "The search finds a unique and opens it, and comes back after it was shut.", 'What the numbers in them say.', async (p, finds, ctx) => {
   const search = async () => { await p.key('Ctrl+Space'); return p.wait(() => searchUp(p), 6000) }
@@ -184,19 +154,21 @@ const others = part('other-tool-windows', 60, "The search finds a unique and ope
   }
 }, { covers: ['other-tool-windows'] })
 
-const campaign = part('other-tool-windows/campaign', 120, "Campaign opens its page of the settings, and League mechanics its window with the prices, for a new player and with an entry in the settings that says nothing but which tool it is.", '', async (p, finds, ctx, s) => {
+const campaign = part('other-tool-windows/campaign', 120, "Campaign opens its page of the settings, and League mechanics its window with the mechanics, for a new player and with an entry in the settings that says nothing but which tool it is.", '', async (p, finds, ctx, s) => {
+  const MECHANICS = 'woke-mechanics', listed = p => inBox(p, windowOf(p, MECHANICS)).filter(a => a[0].startsWith('mechanic-')).length
   const both = async (p, how) => {
     for (let n = 1; n <= 2; n++) {
-      finds.check(`${how}: Campaign opens its page, time ${n}`, await p.open('settings', 'campaign') && await p.wait(async () => /campaign/i.test(await text(p, 'settings', '[data-page-head]')), 4000), await text(p, 'settings', '[data-page-head]'))
-      finds.check(`${how}: the page has its switches, time ${n}`, await count(p, 'settings', 'main [role="switch"], main input, main button') > 2, (await text(p, 'settings', 'main')).slice(0, 200))
-      await p.tidy()
-      const up = await p.open('woke-mechanics', nameOf('woke-mechanics'))
-      finds.check(`${how}: League mechanics opens, time ${n}`, up && await p.wait(async () => await count(p, 'woke-mechanics', '[data-mech]') > 3, 5000), (await text(p, 'woke-mechanics')).slice(0, 200))
-      if (up) await shut(p, finds, 'woke-mechanics')
+      finds.check(`${how}: Campaign opens its page, time ${n}`, await openWindow(p, IN, 'campaign') && await p.wait(() => p.place('overlay', 'page Campaign & run timer', 'words'), 4000), settingsText(p).slice(0, 200))
+      const rows = () => inBox(p, p.place('overlay', 'main')).filter(a => a[0].startsWith('row ')).map(a => a[0])
+      finds.check(`${how}: the page has its switches, time ${n}`, await p.wait(() => rows().length > 2, 3000), rows().join(', ') || settingsText(p).slice(0, 200))
+      if (p.place('overlay', IN)) await shutSettings(p)
+      const up = await openWindow(p, MECHANICS, nameOf(MECHANICS))
+      finds.check(`${how}: League mechanics opens, time ${n}`, up && await p.wait(() => listed(p) > 3, 5000), wordsIn(p, windowOf(p, MECHANICS)).slice(0, 20).join(', '))
+      if (up) finds.check(`${how}: and shuts, time ${n}`, await shutWindow(p, MECHANICS))
     }
   }
   await both(p, 'a new player')
-  const bare = ['woke-campaign', 'woke-mechanics']
+  const bare = ['woke-campaign', MECHANICS]
   const after = await ctx.again({ before: folder => {
     const file = path.join(folder, 'apt-data/config.json'), c = JSON.parse(fs.readFileSync(file, 'utf8'))
     c.widgets = [...c.widgets.filter(w => !bare.includes(w.wmType)), ...bare.map((wmType, i) => ({ wmId: 900 + i, wmType, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['uninitialized'] }))]
@@ -207,99 +179,22 @@ const campaign = part('other-tool-windows/campaign', 120, "Campaign opens its pa
   finds.check('the entries were filled in, each with a number of its own', now && new Set(config(s).widgets.map(w => w.wmId)).size === config(s).widgets.length, show(bare.map(t => keptOf(s, t)?.wmId)))
 }, { covers: ['other-tool-windows/campaign'] })
 
-const regex = part('regex-and-search-tools', 170, 'A search added to the Regex library is found, sent to the game as Ctrl + F, paste and Enter once, removed and brought back. A trade link added in the settings opens in Trade searches.', 'The trade site itself isn\'t asked for anything: only that the link counts as opened.', async (p, finds, ctx, s) => {
-  const has = async name => (await words(p, LIB, '[data-row^="s:"]')).some(r => r.includes(name))
-  await p.must(LIB, nameOf(LIB))
-  await tap(p, LIB, '[data-qa="regex-new"]')
-  await write(p, LIB, '[data-qa="regex-name"] input', 'Woke test rings')
-  await write(p, LIB, '[data-qa="regex-text"] input', 'rare.*ring')
-  await tap(p, LIB, '[data-qa="regex-save"]')
-  finds.check('the new search is in the list', await p.wait(() => has('Woke test rings'), 3000), show((await words(p, LIB, '[data-row^="s:"]')).slice(0, 8)))
-  finds.check('and in the settings file', await kept(p, s, LIB, w => listOf(w, ctx.game).some(e => e.name === 'Woke test rings' && e.text === 'rare.*ring')), show(listOf(keptOf(s, LIB) ?? {}, ctx.game).map(e => e.name).slice(-3)))
-  const before = await count(p, LIB, '[data-row^="s:"]')
-  await write(p, LIB, 'input[type="search"]', 'woke test')
-  finds.check('a filter leaves only that one', await p.wait(async () => await count(p, LIB, '[data-row^="s:"]') === 1 && has('Woke test rings'), 3000) && before > 1, `${before}, then ${await count(p, LIB, '[data-row^="s:"]')}`)
-
-  await p.got()
-  await tap(p, LIB, '[data-row^="s:"] button.w-focusable', 'Woke test rings')
-  await sleep(1500)
-  const got = await p.got()
-  finds.check('a click on it: the game gets Ctrl + F, the text and Enter, once', got === 'Ctrl+F paste[rare.*ring] Enter', got || 'nothing')
-  finds.check('and has the keyboard', await p.front())
-
-  await p.must(LIB, nameOf(LIB))
-  if (!await has('Woke test rings')) throw new NotReached('the search is not in the list any more')
-  const row = await p.box('[data-row^="s:"]', LIB, 'Woke test rings')
-  await p.act(`move ${middle(row).map(Math.round).join(' ')}`)
-  await p.press('[data-row^="s:"] [data-qa="regex-remove"]', LIB)
-  await p.act('move 5 5')
-  finds.check('its bin takes it out', await p.wait(async () => !await has('Woke test rings'), 3000))
-  const undo = await p.wait(() => undoOnPage(p), 3000)
-  if (finds.check('a note with Undo comes', undo, show(await p.js(`[...document.querySelectorAll('[role="status"]')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())`)))) {
-    await p.click(middle(undo))
-    finds.check('Undo brings it back', await p.wait(() => has('Woke test rings'), 3000))
-  }
-  await write(p, LIB, 'input[type="search"]', 'x')
-  await p.key('Back')
-  await shut(p, finds, LIB)
-
-  // Trade searches: a link goes in on its page of the settings.
-  const link = `${SITE(ctx.game)}/WokeTest1`
-  // Settings has its own button on the toolbar, so All tools doesn't list it.
+const link = part('regex-and-search-tools', 80, 'A trade link added in the settings is in Trade searches, and a click opens it.', "The trade site itself isn't asked for anything: only that the link counts as opened. Adding, sending and removing a search of the Regex library: regex-window.", async (p, finds, ctx, s) => {
+  const url = `${SITE(ctx.game)}/WokeTest1`, saved = () => listOf(keptOf(s, SEARCHES) ?? {}, ctx.game).find(e => e.name === 'Woke test link')
   await settingsPage(p, 'Trade searches')
-  await tap(p, 'settings', 'button.btn', 'Add')
-  await sleep(400)
-  const last = selector => `(() => { const e = [...${top('settings')}.querySelectorAll(${show(selector)})].at(-1); e?.scrollIntoView({ block: 'center' }); const r = e?.getBoundingClientRect(), z = devicePixelRatio; return r ? [r.x * z, r.y * z, r.width * z, r.height * z].map(Math.round) : null })()`
-  for (const [selector, what] of [['input[placeholder*="pathofexile.com/trade"]', link], ['input[placeholder="name"]', 'Woke test link']]) {
-    const at = await p.wait(() => p.js(last(selector)), 3000)
-    if (!at) throw new NotReached(`no ${selector} on the page of Trade searches`)
-    await sleep(200)
-    await p.click(middle(await p.js(last(selector))))
-    await p.key('Ctrl+A')
-    await p.act(`type ${what}`)
-    await sleep(300)
-  }
-  await p.key('Tab')
-  await p.tidy()
-  finds.check('the link is in the settings file', await kept(p, s, SEARCHES, w => listOf(w, ctx.game).some(e => e.name === 'Woke test link' && e.url === link)))
-  // The page alone (native-windows-parts.spec.ts) has no window of the app's own.
-  if (!ctx.pageAlone) {
-    await mustWindow(p, SEARCHES, 'trade searches')
-    const id = keptOf(s, SEARCHES) && listOf(keptOf(s, SEARCHES), ctx.game).find(e => e.name === 'Woke test link')?.id
-    finds.check('the link is in Trade searches', await spot(p, SEARCHES, `saved-${id}`, 5000) && says(p, SEARCHES, 'Woke test link'), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
-    // A test start asks no page of the trade site: that it opens there is counted, and the site stays by hand.
-    await tapIn(p, SEARCHES, `saved-${id}`)
-    finds.check('a click on it opens it, once', await kept(p, s, SEARCHES, w => listOf(w, ctx.game).find(e => e.id === id)?.openCount === 1))
-    finds.check('Trade searches shuts', await shutWindow(p, SEARCHES))
-  }
+  await button(p, 'Add a search')
+  await writeRow(p, 'Link', url)
+  await writeRow(p, 'Name', 'Woke test link')
+  finds.check('the link is in the settings file', await kept(p, s, SEARCHES, () => saved()?.url === url), show(listOf(keptOf(s, SEARCHES) ?? {}, ctx.game).slice(-1)))
+  await shutSettings(p)
+  await mustWindow(p, SEARCHES, 'trade searches')
+  const id = saved()?.id
+  finds.check('it is in Trade searches', await spot(p, SEARCHES, `saved-${id}`, 5000) && says(p, SEARCHES, 'Woke test link'), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
+  // A test start asks no page of the trade site: that it opens there is counted, and the site stays by hand.
+  await tapIn(p, SEARCHES, `saved-${id}`)
+  finds.check('a click on it opens it, once', await kept(p, s, SEARCHES, () => saved()?.openCount === 1), show(saved()))
+  finds.check('Trade searches shuts', await shutWindow(p, SEARCHES))
 }, { covers: ['regex-and-search-tools'] })
-
-const save = part('save-from-poe-re', 100, "What the regex site has built is saved to the Regex library with Save to library, and also when only the site's own Copy button is left.", 'The site is a page of this PC with the same result box, not poe.re or poe2.re.', async (p, finds, ctx, s) => {
-  await p.must(LIB, nameOf(LIB))
-  await p.press('[data-qa="regex-poe-re"]', LIB)
-  if (!await p.wait(() => p.shows(RE), 5000)) throw new NotReached("the site's window didn't open")
-  const saves = async (name, said) => {
-    await p.press('[data-qa="poe-re-save"]', RE)
-    if (!finds.check(`${name}: it asks for a name`, await p.wait(async () => await count(p, RE, '[data-qa="poe-re-save-form"]') === 1, 3000))) return
-    const shown = await text(p, RE, '[data-qa="poe-re-save-form"]')
-    finds.check(`${name}: and shows the text`, shown.includes(said), shown)
-    await write(p, RE, '[data-qa="poe-re-name"] input', name)
-    await tap(p, RE, '[data-qa="poe-re-confirm"]')
-    finds.check(`${name}: it is in the settings file`, await kept(p, s, LIB, w => listOf(w, ctx.game).some(e => e.name === name && e.text === said)), show(listOf(keptOf(s, LIB) ?? {}, ctx.game).slice(-2)))
-    finds.check(`${name}: and in the library's window`, await p.wait(async () => await count(p, LIB, '[data-row^="s:"]', name) === 1, 3000), show((await words(p, LIB, '[data-row^="s:"]')).slice(0, 8)))
-  }
-  await instead(p, s, RE, s.pages.url('result', '', '/vendor'))
-  await p.press('[data-qa="poe-re-save"]', RE)
-  await sleep(1200)
-  finds.check('with nothing built it saves nothing', await count(p, RE, '[data-qa="poe-re-save-form"]') === 0)
-  await instead(p, s, RE, s.pages.url('result', 'woke.*boots', '/vendor'))
-  await saves('From the box', 'woke.*boots')
-  await instead(p, s, RE, s.pages.url('copy', 'woke.*gloves'))
-  const at = await p.box('webview', RE), z = ctx.screen.dpi / 96
-  await p.click([at[0] + 120 * z, at[1] + 160 * z])
-  if (!await p.wait(() => s.pages.said.includes('copied'), 3000)) throw new NotReached(`the page copied nothing: ${show(s.pages.said)}`)
-  await saves('From the clipboard', 'woke.*gloves')
-}, { covers: ['save-from-poe-re'] })
 
 const data = part('tool-data', 300, "Every tool the tools' page draws opens from All tools with its contents, throws no error, and all its own files and pictures are there; shut, each opens again.", "Pictures from the game's site aren't there in a test, so whether those are drawn is only in the pictures of the other parts.", async (p, finds, ctx) => {
   const own = TOOLS.filter(t => !t.game || t.game === ctx.game)
@@ -369,8 +264,8 @@ const eight = part('poe-1-tool-windows', 300, 'Each tool of the page only PoE 1 
   }
 }, { covers: ['poe-1-tool-windows'] })
 
-/** The real sites: only with --live, signed in nowhere. The first is the one whose keys are tried. */
-const SITES = { 1: 'https://poe.re/', 2: 'https://poe2.re/' }
+// ---- the real sites: only with --live, signed in nowhere ----
+
 /** A site the player's browser may not ask, or that is down, shows the browser's own error page: then nothing was proven. */
 async function loaded (target, host) {
   const at = await new Promise((resolve, reject) => {
@@ -383,42 +278,48 @@ async function loaded (target, host) {
   })
   if (at === null || at.startsWith('chrome-error:')) throw new NotReached(`${host} didn't load in the tool: the browser of this run is kept from other sites (player.mjs), or the site is down`)
 }
-const real = part('sites-in-tools', 150, "The regex site and, in PoE 1, the challenge guide come up in their tools as pages of their own, with one of our windows over them. With the keyboard in the site Escape, Ctrl + W and Shift + Space each go back to the game.", 'The trade site and the wiki: the trade site is never asked by a script. What the sites themselves show is in the pictures.', async (p, finds, ctx) => {
-  await p.must(LIB, nameOf(LIB))
-  await p.press('[data-qa="regex-poe-re"]', LIB)
-  if (!await p.wait(() => p.shows(RE), 5000)) throw new NotReached("the site's window didn't open")
-  const up = async host => (await p.pages()).find(t => { try { return new URL(t.url).host === host } catch { return false } })
-  const host = new URL(SITES[ctx.game]).host
+const real = part('sites-in-tools', 150, "The regex site and, in PoE 1, the challenge guide come up in their tools as pages of their own, with another of our windows over them. With the keyboard in the site Escape, Ctrl + W and Shift + Space each go back to the game.", 'The trade site and the wiki: the trade site is never asked by a script. What the sites themselves show is in the pictures.', async (p, finds, ctx) => {
+  const up = async host => (await p.pages()).find(t => { try { return new URL(t.url).host === host } catch { return false } }), CHALLENGES = 'woke-challenges', GUIDE = 'craniumviolence.github.io'
+  const host = HOST[ctx.game], beside = () => spot(p, LIB, 'beside', 6000)
+  await mustLibrary(p)
+  await tapIn(p, LIB, 'generate')
+  if (!await beside()) throw new NotReached("the site didn't open beside the list")
   if (!finds.check(`${host} is a page of its own`, await p.wait(() => up(host), 20000, 300), show((await p.pages()).map(t => t.url).slice(0, 8)))) return
   await sleep(2500)
   await loaded(await up(host), host)
   finds.check('and has a title', !!(await up(host)).title, (await up(host)).title)
-  const site = await p.box('webview', RE)
-  const bare = await p.shot('real-site')
-  finds.check('it is drawn, more than one colour', bare.share(site, (r, g, b) => r > 240 && g > 240 && b > 240).share < 0.98 && bare.share(site, (r, g, b) => r + g + b < 24).share < 0.98)
-  await p.moveTo(LIB, site[0] + 80, site[1] + 80)
-  const lib = await p.box('.w-surface', LIB), over = (await p.shot('real-site-under')).changed(bare, lib)
-  finds.check('our window lies over it', over.share > 0.3, `${Math.round(over.share * 100)} % of its place changed`)
+  await p.act('move 5 5'); await sleep(300)
+  const site = await beside(), bare = await p.shot('real-site'), of = f => bare.share(grown(site, -8), f).share
+  finds.check('it is drawn, more than one colour', of((r, g, b) => r > 240 && g > 240 && b > 240) < 0.98 && of((r, g, b) => r + g + b < 24) < 0.98)
+  await mustWindow(p, TRADES, 'trades')
+  const c = cross(await moveWindow(p, TRADES, site[0] + 80, site[1] + 80), site)
+  await p.act('move 5 5'); await sleep(300)
+  if (c[2] < 60 || c[3] < 60) finds.unproven(`Trades and the site weren't at the same place: ${show(windowOf(p, TRADES))}, ${show(site)}`)
+  else { const by = (await p.shot('real-site-under')).changed(bare, c); finds.check('another window lies over it', by.share > 0.3, `${Math.round(by.share * 100)} % of its place changed`) }
   await p.keep('real-site-under')
-  await shut(p, finds, LIB)
+  await shutWindow(p, TRADES)
   for (const k of ['Escape', 'Ctrl+W', 'Shift+Space']) {
     await p.overlay(true)
-    if (!await p.wait(() => p.shows(RE), 3000)) { finds.check(`the site is there for ${k}`, false); continue }
+    const at = await beside()
+    if (!at) { finds.check(`the site is there for ${k}`, false); continue }
     await sleep(400)
-    const at = await p.box('webview', RE)
     // Its empty edge: a click that picks nothing.
     await p.click([at[0] + at[2] - 30, at[1] + at[3] - 30])
     if (!finds.check(`the overlay has the keyboard before ${k}`, !await p.front())) continue
     await p.key(k)
     finds.check(`${k} on the site goes back to the game`, await p.wait(() => p.front(), 2500))
   }
+  await p.overlay(true)
+  if (await spot(p, LIB, 'close')) await shutWindow(p, LIB)
   if (ctx.game === 1) {
-    await p.must('woke-challenges', nameOf('woke-challenges'))
-    finds.check('the challenge guide is a page of its own', await p.wait(() => up('craniumviolence.github.io'), 20000, 300), show((await p.pages()).map(t => t.url).slice(0, 8)))
+    await mustWindow(p, CHALLENGES, nameOf(CHALLENGES))
+    finds.check('the challenge guide is a page of its own', await p.wait(() => up(GUIDE), 20000, 300), show((await p.pages()).map(t => t.url).slice(0, 8)))
     await sleep(2500)
-    await loaded(await up('craniumviolence.github.io'), 'craniumviolence.github.io')
-    finds.check('and its challenges are listed', await p.wait(async () => await count(p, 'woke-challenges', '[title="Mark as done"], [title="Mark as not done"]') > 5, 15000, 300))
+    await loaded(await up(GUIDE), GUIDE)
+    const ticks = () => inBox(p, windowOf(p, CHALLENGES)).filter(a => /^tick-\d+$/.test(a[0])).length
+    finds.check('and its challenges are listed', await p.wait(() => ticks() > 5, 15000, 300), `${ticks()} of them in view`)
     await p.keep('real-guide')
+    await shutWindow(p, CHALLENGES)
   }
 }, { covers: ['sites-in-tools'], live: true, sites: ['poe.re', 'poe2.re', 'craniumviolence.github.io'] })
 
@@ -442,7 +343,7 @@ export function markIn (pic, box) {
   })
   return r < 0 ? null : [l, t, r - l + 1, b - t + 1]
 }
-/** The stand-in moved, sized, minimised and behind another program. The library's title bar is what is measured: it's solid, and drawn by the page. */
+/** The stand-in moved, sized, minimised and behind another program. The Jewel searcher's title bar is what is measured: it's solid, and drawn by the page. */
 const over = part('overlay-on-the-game', 200, "With the game moved, made smaller, given another shape and moved while the overlay is open, the page is as big as the game, a tool lies at the same share of the game and has the size its panels have at that height, both as in today's app, and it's drawn where the page says. At the first size again it's the same to the pixel. Minimised or with another program in front nothing of it is left, and back in the game the overlay opens with the tool as it was.", 'A second screen and a screen of another scale: the script has one screen.', async (p, finds, ctx) => {
   const did = async line => { const told = await p.act(line); if (told !== 'true') throw new NotReached(`${line}: ${told}`) }
   /** A picture of the game's window wherever it is: `at` its corner on the screen. */
@@ -451,9 +352,9 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
     if (at === 'none') throw new NotReached(`no picture ${name} to measure`)
     return { at, pic: Picture.read(path.join(p.shots, `${file}.png`)) }
   }
-  /** The library's title bar painted over for one picture: where the page says that paint is, and where the picture has it. */
+  /** The Jewel searcher's title bar painted over for one picture: where the page says that paint is, and where the picture has it. */
   const marked = async name => {
-    const says = await p.js(`(() => { const bar = ${top(LIB)}.querySelector('[data-widget-drag]'), e = document.createElement('i'); e.id = 'woke-mark'; e.style.cssText = 'position:absolute;inset:0;background:#f0f;z-index:9999'; bar.append(e); const r = e.getBoundingClientRect(), z = devicePixelRatio; return new Promise(done => setTimeout(() => done([r.x, r.y, r.width, r.height].map(v => Math.round(v * z))), 400)) })()`)
+    const says = await p.js(`(() => { const bar = ${top(PAGED.type)}.querySelector('[data-widget-drag]'), e = document.createElement('i'); e.id = 'woke-mark'; e.style.cssText = 'position:absolute;inset:0;background:#f0f;z-index:9999'; bar.append(e); const r = e.getBoundingClientRect(), z = devicePixelRatio; return new Promise(done => setTimeout(() => done([r.x, r.y, r.width, r.height].map(v => Math.round(v * z))), 400)) })()`)
     try { return { says, has: markIn((await look(`${name}-marked`)).pic, says) } } finally { await p.js("document.getElementById('woke-mark')?.remove(); 0") }
   }
   const z = ctx.screen.dpi / 96
@@ -461,14 +362,14 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
   // The page counts in whole pixels of its own, `z` of the screen's each: 2048 at 150 % are 1365.3, and it says 1366.
   const fit = (is, want) => is.length === 2 && is.every((v, i) => Math.abs(v - want[i]) < z)
   const near = (a, b, by) => a.every((v, i) => Math.abs(v - b[i]) <= by)
-  await p.must(LIB, nameOf(LIB))
-  await p.moveTo(LIB, 260, 90)
+  await p.must(PAGED.type, PAGED.name)
+  await p.moveTo(PAGED.type, 260, 90)
   await p.act('move 5 5')
   await sleep(500)
-  const bar = await p.box('[data-widget-drag]', LIB)
+  const bar = await p.box('[data-widget-drag]', PAGED.type)
   const first = await look('first'), { w, h } = first.pic
   const [w2, h2] = [Math.round(w * 0.8), Math.round(h * 0.8)]
-  if (bar[0] + bar[2] > w2 - 20 || bar[1] + bar[3] > h2 - 20) throw new NotReached(`the library at ${show(bar)} doesn't fit a game of ${w2} x ${h2}`)
+  if (bar[0] + bar[2] > w2 - 20 || bar[1] + bar[3] > h2 - 20) throw new NotReached(`the tool at ${show(bar)} doesn't fit a game of ${w2} x ${h2}`)
   /** How much of `box` is other in one picture than in another, looked for there `by` pixels off. */
   const other = (pic, than, box, by = 0) => pic.share(box, (r, g, b, x, y) => { const i = ((y + by) * than.w + x + by) * than.each, d = than.data; return Math.max(Math.abs(d[i] - r), Math.abs(d[i + 1] - g), Math.abs(d[i + 2] - b)) > 24 }).share
   // The same bar, looked for eight pixels off, is another picture: so the measure sees that much.
@@ -479,9 +380,9 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
     const fits = await p.wait(async () => fit(await page(), [nw, nh]), 4000)
     finds.check(`${name}: the page is as big as the game`, fits, `${show(await page())}, the game ${nw} x ${nh}`)
     await sleep(500)
-    const now = await p.box('[data-widget-drag]', LIB), whole = nw === w && nh === h
+    const now = await p.box('[data-widget-drag]', PAGED.type), whole = nw === w && nh === h
     const want = whole ? bar : movedTo(bar, [w, h], [nw, nh], z)
-    if (!finds.check(`${name}: the library shows ${whole ? 'where it was' : "at its share of the game, in today's size for it"}`, now && near(now, want, whole ? 0 : 2), `${show(now)}, not ${show(want)}; it was ${show(bar)} on ${w} x ${h}`)) return
+    if (!finds.check(`${name}: the tool shows ${whole ? 'where it was' : "at its share of the game, in today's size for it"}`, now && near(now, want, whole ? 0 : 2), `${show(now)}, not ${show(want)}; it was ${show(bar)} on ${w} x ${h}`)) return
     const { at, pic } = await look(name.replace(/\W+/g, '-'))
     if (at !== `${x} ${y}` || pic.w !== nw || pic.h !== nh) throw new NotReached(`the game is at ${at}, ${pic.w} x ${pic.h}, not at ${x} ${y}, ${nw} x ${nh}`)
     if (whole) finds.check(`${name}: and lies there on the game too, to the pixel`, other(pic, first.pic, bar) < 0.05, `${Math.round(other(pic, first.pic, bar) * 100)} % of its title bar is other`)
@@ -497,7 +398,7 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
     ]) {
       await p.overlay(false)
       await did(`place ${to.join(' ')}`)
-      if (!finds.check(`${name}: the overlay opens`, await p.overlay(true) && await p.wait(() => p.shows(LIB), 4000))) continue
+      if (!finds.check(`${name}: the overlay opens`, await p.overlay(true) && await p.wait(() => p.shows(PAGED.type), 4000))) continue
       await lies(name, to)
     }
     // The game goes elsewhere under an open overlay.
@@ -513,7 +414,7 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
     const back = async name => {
       finds.check(`${name}: the game is in front again`, await p.wait(() => p.front(), 4000))
       finds.check(`${name}: with the overlay shut`, !(await p.tools())?.length, show(await p.tools()))
-      if (!finds.check(`${name}: its key opens it again`, await p.overlay(true) && await p.wait(() => p.shows(LIB), 4000))) return
+      if (!finds.check(`${name}: its key opens it again`, await p.overlay(true) && await p.wait(() => p.shows(PAGED.type), 4000))) return
       return await lies(name, to)
     }
     await did('minimise')
@@ -551,7 +452,7 @@ export default [
   ...tradeWindows,
   ...craftWindows,
   ...marketWindows,
-  { name: 'tool-windows', page: true, start: 90000, open: open(() => ({})), parts: [others, regex, save, data] },
+  { name: 'tool-windows', page: true, start: 90000, open: open(() => ({})), parts: [others, link, data] },
   { name: 'tool-windows-bare', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.bare(c, ctx.game) })), parts: [campaign] },
   { name: 'tool-windows-poe1', page: true, games: [1], start: 90000, open: open(() => ({})), parts: [eight] },
   { name: 'tool-windows-over', page: true, start: 90000, open: open(() => ({})), parts: [over] },

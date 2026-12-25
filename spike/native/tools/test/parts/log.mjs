@@ -7,9 +7,10 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
+import { history, long, open as openSessions, tile } from './sessions.mjs'
 import { O, TRADES, cardOf, chat, inBox, mustWindow, nextOf, offerOf, pressStep, shutWindow, tapIn, whisper, windowOf, wordsIn } from './trades-read.mjs'
 
-const SESSIONS = 'woke-session-analytics', ICON = { sessions: 'icon session-analytics', trades: 'icon trade' }
+const ICON = { sessions: 'icon session-analytics', trades: 'icon trade' }
 /** The lines are to show within this. */
 const SOON = 1000
 const show = v => JSON.stringify(v)
@@ -85,31 +86,10 @@ const EVENING = {
     rows: ['Grazed Prairie 10:15', 'Grazed Prairie 7:03', 'Scorched Cay 27:18', 'Lush Isle 11:18', 'Frigid Bluffs 31:35', 'The Assembly 27:36', 'Secluded Temple 1:42', 'Marrow 8:09', 'Overgrown 41:13', 'Obscure Island 1:18', 'Bastille 8:22', 'Snowfall 46:24', 'Riverhold 25:36', 'The Assembly 4:53', 'Sump 6:39', 'Razed Fields 5:54', 'Riverhold 6:36', 'Stagnant Basin 7:49', 'Lush Isle 8:31', 'Barren Atoll 9:15', 'Frigid Bluffs 15:38'].reverse()
   }
 }
-/** Opens every day of Map history: only the newest starts open, and a long evening goes past midnight. */
-async function openDays (p) {
-  const day = '[data-map-history] [data-history-day]', folded = `${day}[data-folded]`
-  const left = () => p.js(`(() => { const all = [...document.querySelectorAll('#overlay-window > [data-wm-type="${SESSIONS}"] ${folded}')]; all[0]?.scrollIntoView({ block: 'center' }); return all.length })()`)
-  if (!await p.wait(() => p.box(day, SESSIONS), 6000)) return
-  for (let n = await left(); n; n = await left()) {
-    await p.press(folded, SESSIONS)
-    if (!await p.wait(async () => await left() < n, 2000)) throw new Error("a day of Map history doesn't open with a click")
-  }
-}
-/** The Sessions window's Map history, as it reads. */
-const history = p => p.js(`(() => {
-  const w = document.querySelector('#overlay-window > [data-wm-type="${SESSIONS}"]'), words = e => (e?.textContent ?? '').replace(/\\s+/g, ' ').trim()
-  return {
-    days: [...w?.querySelectorAll('[data-history-day]') ?? []].map(d => +/(\\d+) maps?\\b/.exec(words(d.lastElementChild))?.[1]),
-    card: words(w?.querySelector('[data-night-span]')?.nextElementSibling), avg: words(w?.querySelector('[data-night-tile="avgMap"]')?.lastElementChild),
-    rows: [...w?.querySelectorAll('[data-map-row]') ?? []].map(r => \`\${r.children[1].firstChild.data.trim()} \${words(r.querySelector('[data-pace] .w-num') ?? r.lastElementChild.firstElementChild)}\`)
-  }
-})()`)
 async function sameEvening (p, finds, want, when) {
-  await p.must(SESSIONS, 'sessions')
-  await p.press('[role="tab"]', SESSIONS, 'Map history')
-  await openDays(p)
-  let seen
-  await p.wait(async () => { seen = await history(p); return ['card', 'avg', 'rows'].every(k => show(seen[k]) === show(want[k])) }, 6000, 200)
+  await openSessions(p, 'Map history')
+  await p.wait(() => long(p) === want.card && tile(p, 'Avg map') === want.avg, 6000, 200)
+  const seen = { card: long(p), avg: tile(p, 'Avg map'), ...await history(p) }
   finds.check(`the session's time and number of maps are right${when}`, seen.card === want.card, `${seen.card}; it should be ${want.card}`)
   finds.check(`the average map is right${when}`, seen.avg === want.avg, `${seen.avg}; it should be ${want.avg}`)
   const wrong = want.rows.map((r, i) => (seen.rows[i] === r ? null : `${i + 1}: ${seen.rows[i] ?? 'nothing'}, not ${r}`)).filter(Boolean)

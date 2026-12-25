@@ -9,8 +9,9 @@ import { middle, part as played, start as starts } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
-import { chartOnScreen, LAYOUT, leaveReads, POINT, readerOn, tellPage } from './net-worth.mjs'
+import { leaveReads, readerOn } from './net-worth.mjs'
 import { searchSays, searchTyped, searchUp } from './ctrl-space.mjs'
+import { shutWindow } from './trades-read.mjs'
 
 const show = v => JSON.stringify(v)
 /** A boss's room, a map and a hideout of each game: `[area, name, level]`. */
@@ -379,6 +380,11 @@ const cards = [
     await p.overlay(true)
     const kept = () => all(p, /^kept-\d+$/)
     const { w, h } = ctx.screen, to = [Math.round(w * 0.3), Math.round(h * 0.2)]
+    // A kept tooltip has a bar to drag it by too: this is the one of the tooltip at the mouse.
+    const bar = () => {
+      const tip = at(p, 'item-tip')
+      return tip && all(p, 'tip-handle', tip).map(a => a[1]).find(b => !kept().some(k => Math.abs(k[1][0] - b[0]) < 3 && Math.abs(k[1][1] - b[1]) < 3))
+    }
     const drag = async n => {
       const c = await mustCard(p, 'boss-runs')
       const row = drops(p, c)[n]
@@ -388,12 +394,12 @@ const cards = [
       if (!there) throw new NotReached(`no tooltip on ${row[0]}`)
       await p.act('down Alt')
       await p.act(`move ${Math.round(row[1][0] + 13)} ${Math.round(row[1][1] + row[1][3] / 2)}`)
-      const held = await p.wait(() => at(p, 'tip-handle'), 2000)
+      const held = await p.wait(bar, 2000)
       finds.check(`Alt keeps the tooltip of ${row[0]}`, held)
       if (!held) { await p.act('up Alt'); return }
       await sleep(400)
       await p.keep(`tooltip-held-${n + 1}`)
-      const b = at(p, 'tip-handle') ?? held
+      const b = bar() ?? held
       await p.act(`drag ${Math.round(b[0] + b[2] / 2)} ${Math.round(b[1] + b[3] / 2)} ${to[0] + n * 20} ${to[1] + n * 10}`)
       await sleep(400)
       await p.act('up Alt')
@@ -435,8 +441,8 @@ const cards = [
     await p.wait(() => at(p, 'row-settings'), 2000)
     await p.key('Up'); await sleep(200)
     await p.key('Enter')
-    finds.check('Up and Enter open Settings', await p.wait(() => p.shows('settings'), 5000), (await p.tools())?.join(', '))
-    finds.check('on Icon row', await p.wait(async () => /Icon row/.test(await p.js("document.querySelector('[data-wm-type=\"settings\"]')?.textContent ?? ''")), 3000))
+    finds.check('Up and Enter open Settings', await p.at('overlay', 'settings', 5000), names(p))
+    finds.check('on Icon row', await p.wait(() => at(p, 'main') && all(p, 'Icon row', at(p, 'main'), 'words').length > 0, 3000), names(p))
     await p.keep('settings-icon-row')
   })
 ]
@@ -444,45 +450,36 @@ const cards = [
 // ---- what a card says of the thing under the mouse ----
 
 const LEAGUE = 'Standard'
-/** What the stash reader would say of the reads left for this start. */
-let status = null
 /** The Net worth card's chart, over the reads that `leaveReads` put there before the start. */
-async function chart (p, finds, s) {
-  await p.js(tellPage(status))
+async function chart (p, finds) {
   await mustCard(p, 'net-worth')
-  const layout = await p.wait(() => p.js(LAYOUT), 8000, 200)
-  if (!layout) throw new NotReached(`the Net worth card has no chart. It says: ${await p.js("document.querySelector('[data-native-card=\"net-worth\"]')?.textContent.trim().slice(0, 200) ?? 'nothing'")}. League: ${config(s)?.leagueId}`)
+  const spark = () => p.place('dock', 'card-spark')
+  if (!await p.wait(spark, 8000)) throw new NotReached(`the Net worth card has no chart. It has: ${names(p)}`)
   await sleep(500)
-  const box = p.place('dock', 'card net-worth') ?? [0, 0, 0, 0], where = chartOnScreen(await p.js(LAYOUT), words(p, box))
-  if (!where?.beside) throw new NotReached(`where the chart is can't be told from the card's words: ${words(p, box).map(a => a[0]).join(' | ')}`)
-  const [x, y, w, h] = where.chart, to = share => p.act(`move ${Math.round(x + w * share)} ${Math.round(y + h / 2)}`)
-  /** What the card says of the read under the mouse, once the app has drawn it too. */
-  const point = async not => {
-    const said = await p.wait(async () => { const t = await p.js(POINT); return t !== not && t }, 3000)
-    // Its first words, the time and the value: the same as on the page.
-    const drawn = said && await p.wait(() => words(p, p.place('dock', 'card net-worth') ?? box).find(a => a[0].length > 6 && said.startsWith(a[0])), 2000)
-    return said && { said, drawn: !!drawn }
-  }
+  const [x, y, w, h] = spark(), to = share => p.act(`move ${Math.round(x + w * share)} ${Math.round(y + h / 2)}`)
+  /** What is said of the read under the mouse. */
+  const said = () => p.places('dock', 'words').find(a => a[0].startsWith('reading '))?.[0]
+  const point = not => p.wait(() => said() !== not && said(), 3000)
   await to(0.05)
-  const first = await point(null)
-  finds.check('the chart names the read under the mouse', first?.drawn, first ? `the page says ${first.said}, the card ${words(p, box).map(a => a[0]).join(' | ')}` : 'nothing')
+  const first = await point()
+  finds.check('the chart names the read under the mouse', !!first, first ?? 'nothing')
   await p.keep('chart-first')
   if (!first) return
   await to(0.95)
-  const last = await point(first.said)
-  finds.check('and another one further along', last?.drawn, `${first.said}, then ${last?.said}`)
+  const last = await point(first)
+  finds.check('and another one further along', !!last, `${first}, then ${last}`)
   await p.click([x + w * 0.95, y + h / 2])
-  await over(p, where.beside)
+  const kept = () => p.place('dock', 'top-0')
+  finds.check('a click opens what changed in it', await p.wait(kept, 2000), names(p))
+  await p.act('move 5 5')
   await sleep(700)
-  const kept = await p.js(POINT)
-  finds.check('a click keeps it when the mouse goes on', last && kept?.slice(0, 11) === last.said.slice(0, 11), `${last?.said}, then ${kept}`)
+  finds.check('and it stays when the mouse goes on', kept(), names(p))
   await p.keep('chart-kept')
-  if (!kept) return
-  await p.click(middle(where.beside))
-  finds.check('a click beside the chart lets it go', await p.wait(async () => await p.js(POINT) === null, 2000), `${await p.js(POINT)}`)
+  await p.key('Escape')
+  finds.check('Escape shuts it', await p.wait(() => !kept(), 2000), names(p))
 }
 const hovers = [
-  part('dock-cards/hovers', 100, "Each tile of the Sessions card says what it is under the mouse. PoE 1: the Net worth card's chart names the read under the mouse, a click keeps it, and a click beside lets it go.", "Reading a stash: nobody is signed in. The reads are files made for the test, and the page is told that they are an account's.", async (p, finds, game, ctx, s) => {
+  part('dock-cards/hovers', 100, "Each tile of the Sessions card says what it is under the mouse. PoE 1: the Net worth card's chart names the read under the mouse, and a click opens what changed in it, which stays.", "Reading a stash: nobody is signed in. The reads are files made for the test, and the page is told that they are an account's.", async (p, finds, game, ctx, s) => {
     game.enter('home'); await sleep(700); game.enter('map')
     await needIcon(p, 'session-analytics', 15000)
     await p.overlay(true)
@@ -612,9 +609,10 @@ const bar = [
         await sleep(350)
         await p.key('Enter')
       }
-      finds.check(`${name} opens`, await p.wait(() => p.shows(type), 8000), (await p.tools())?.join(', '))
+      finds.check(`${name} opens`, await p.at('overlay', type, 8000), names(p))
       await sleep(700)
       await p.keep(`look-after-${type}`)
+      if (at(p, type)) await shutWindow(p, type)
       await p.tidy()
     }
     await p.overlay(true)
@@ -899,7 +897,7 @@ export default [
   area('toolbar-cards', cards),
   area('toolbar-hovers', hovers, c => { c.leagueId = LEAGUE; widget('woke-net-worth', { dockIcon: true, hotkey: null })(c) }, {
     // The reader is off in a new player's folder. PoE 2 has no stash value to draw.
-    before: (kept, ctx) => { folder(kept, ctx); if (ctx.game === 1) { readerOn(kept); status = leaveReads(kept, LEAGUE) } }
+    before: (kept, ctx) => { folder(kept, ctx); if (ctx.game === 1) { readerOn(kept); leaveReads(kept, LEAGUE) } }
   }),
   // Alt + K is a quick check, which leaves the game in front.
   area('toolbar', bar, c => Object.assign(c.widgets.find(w => w.wmType === 'price-check'), { hotkey: 'K', hotkeyHold: 'Alt' })),
