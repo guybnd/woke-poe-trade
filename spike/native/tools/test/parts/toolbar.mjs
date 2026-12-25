@@ -316,8 +316,10 @@ const play = [
     finds.check('and it is saved', await p.wait(() => saved() !== before && saved(), 8000, 200), `${before.length} characters, then ${saved().length}`)
     await p.keep('filter-level')
     const now = level()
-    // Saved, the card has a note more: it's higher than it was.
-    const wheeled = await p.wait(() => at(p, 'level-2', p.place('dock', 'card loot-filter') ?? c), 3000)
+    // Saved, the card gets a note more and grows: its levels are looked for once they stand still.
+    const second = () => at(p, 'level-2', p.place('dock', 'card loot-filter') ?? c)
+    let wheeled = null, since = Date.now()
+    await p.wait(() => { const b = second(); if (String(b) !== String(wheeled)) { wheeled = b; since = Date.now() } return Date.now() - since > 800 }, 6000)
     if (!wheeled) throw new NotReached(`the card has no levels after the save: ${names(p)}`)
     await over(p, wheeled)
     await p.act('wheel -120')
