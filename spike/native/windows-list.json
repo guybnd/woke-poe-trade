@@ -2358,6 +2358,22 @@
    "group": "d"
   },
   {
+   "id": "overlay-on-the-game/hung-game",
+   "row": "Overlay on the game",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "Stop the stand-in for 3 s and press the overlay's key, the rescue key and a chat key; then stop a program that only promised a copied text and press the check key.",
+   "proof": "Each key is heard within 0.7 s though the game hangs; one copy from the game while the other program hangs, and the check opens; no key is stuck.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "d"
+  },
+  {
    "id": "app-log/other-program",
    "row": "App log",
    "who": "script",
