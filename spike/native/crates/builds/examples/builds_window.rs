@@ -61,6 +61,20 @@ impl Play {
     }
     #[track_caller]
     fn until(&mut self, what: &str, f: impl Fn(&Shown) -> bool) -> Arc<Shown> { let s = self.m.until(what, f); self.r.settle(); s }
+    /// The tooltip of a weapon says what it does.
+    fn weapon(&mut self, poe2: bool) {
+        let (base, chance) = if poe2 { ("Adherent Bow", "Hit") } else { ("Recurve Bow", "Strike") };
+        let item = format!("Rarity: RARE\nGrim Song\n{base}\nQuality: 12\nSockets: G-G-G\nLevelReq: 58\nImplicits: 1\n{{tags:attack}}25% increased Critical {chance} Chance\n120% increased Physical Damage\nAdds 12 to 24 Physical Damage\nAdds 3 to 88 Lightning Damage\nAdds 10 to 18 Fire Damage\n14% increased Attack Speed");
+        std::fs::write(self.m.app.dir.join("builds/w.xml"), format!(r#"<PathOfBuilding{two}><Build level="70" className="Ranger" ascendClassName="None"/><Items activeItemSet="1"><Item id="1">{item}</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items></PathOfBuilding{two}>"#, two = if poe2 { "2" } else { "" })).unwrap();
+        self.pick("w.xml");
+        self.until("numbers", |s| s.weapons.is_some());
+        self.tab("Gear");
+        let at = self.r.at("Grim Song");
+        self.r.hover(at.center());
+        self.r.later(Duration::from_secs(1));
+        self.r.shot("weapon");
+    }
+    fn pick(&mut self, rel: &str) { self.m.h.act(Do::Pick(Some(rel.into()))); self.until("picked", |s| s.open().is_some_and(|o| o.rel == rel)); }
     fn tab(&mut self, words: &str) { self.r.click(words); self.r.settle() }
     /// The rest of a long tab too.
     fn shots(&mut self, name: &str) {
@@ -199,6 +213,10 @@ pub fn main() {
         p.r.shot("builds-empty");
         std::mem::forget(p);
 
+        let mut p = Play::new(&out, game, "weapon", &[("w.xml", 0)], json!({}), me.clone(), &data);
+        p.weapon(poe2);
+        std::mem::forget(p);
+
         let files = [("a.xml", 0), ("Boss killer.xml", 1), ("League start/Karui.xml", 2), ("League start/Second try.xml", 1)];
         let mut p = Play::new(&out, game, "list", &files, json!({ "activeBuild": "a.xml", "pinned": ["Boss killer.xml"], "tradeFolders": { "a.xml": "Karui" }, "myNotes": { "a.xml": "Buy boots with speed.\nSwap to Karui at level 70." } }), me, &data);
         // It opens on the one in use.
@@ -211,7 +229,20 @@ pub fn main() {
         p.until("priced", |s| s.rates.divine.is_some());
         p.shots("gear");
         for t in ["Filter", "Notes", "Trades"] { p.tab(t); p.shots(&t.to_lowercase()) }
+        p.tab("Notes");
+        p.r.click("regex-new");
+        assert!(p.r.wait("regex-add").size.width > px(0.));
+        p.pick("Boss killer.xml");
+        assert!(!p.r.any("regex-add"), "a regex for another build");
+        p.pick("a.xml");
         p.tab("Leveling");
+        if !poe2 {
+            p.r.click("more-nodes");
+            assert!(!p.r.any("more-nodes"));
+            p.pick("Boss killer.xml");
+            p.pick("a.xml");
+            assert!(p.r.any("more-nodes"), "folded again");
+        }
         p.tree();
         let _ = (Do::ReadCharacter, point(px(0.), px(0.)), PathBuf::new(), matches!(s.picked.as_ref().unwrap().1, Look::Is(_)));
         p.icon();

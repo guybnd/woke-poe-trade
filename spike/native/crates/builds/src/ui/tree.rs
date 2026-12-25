@@ -10,13 +10,13 @@ use crate::character::YOURS;
 use crate::feature::{Builds, Do, Shown};
 use crate::map::{Map, Timeless, Tip};
 use crate::open::Open;
-use crate::paint::{Art, SETS, paint};
+use crate::paint::{Kept, SETS, paint};
 use crate::passives::{Node, SET_NAMES, View, node_at};
 use crate::totals::Group;
 use gpui::{AnyElement, App, Bounds, Context, CursorStyle, Entity, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, RenderImage, Rgba, ScrollHandle, ScrollEvent, SharedString, Window, canvas, div, prelude::*, px, size};
 use std::cell::Cell;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 use woke_feature::Handle;
 use woke_ui::parts::bits::{icon_button, keys};
@@ -52,13 +52,7 @@ pub struct TreeView {
     feature: Handle<Builds>,
     poe2: bool,
     popups: Entity<Popups>,
-    /// The tree that's asked for, by name; one that went is the last.
-    title: String,
-    /// Your character's own is among them.
-    yours: bool,
-    /// The tree its changes are from, when it isn't the one before.
-    from: Option<String>,
-    changes: bool,
+    pick: Pick,
     held: Option<u8>,
     side: bool,
     query: Entity<Field>,
@@ -77,36 +71,61 @@ pub struct TreeView {
     view: Option<View>,
     hovered: Option<Arc<Node>>,
     pan: Option<Pan>,
-    art: Arc<Mutex<Option<Art>>>,
+    art: Arc<Kept>,
     ground: Option<Arc<RenderImage>>,
     picture: Option<Picture>,
     painting: bool,
 }
 
+/// Which trees are shown, by place: two can have one title.
+#[derive(Default)]
+struct Pick {
+    poe2: bool,
+    /// Asked for by title, until it's found.
+    go: Option<String>,
+    /// Against your character's own tree.
+    yours: bool,
+    at: usize,
+    from: Option<usize>,
+    changes: bool,
+}
+impl Pick {
+    /// The one that's shown and the one it's compared with: the one picked, else the one before.
+    fn of(&mut self, titles: &[&str]) -> (usize, Option<usize>) {
+        let own = titles.iter().rposition(|t| self.yours && *t == YOURS);
+        if let Some(title) = self.go.take() {
+            self.at = titles.iter().position(|t| *t == title).unwrap_or(0);
+            self.from = own.filter(|i| *i != self.at);
+            self.changes = self.from.is_some();
+        }
+        // Saving in Path of Building may have dropped some.
+        let at = self.at.min(titles.len().saturating_sub(1));
+        let before = at.checked_sub(1);
+        if self.poe2 { return (at, if self.yours { own.filter(|i| *i != at) } else { before }) }
+        (at, if titles.len() < 2 { None } else { self.from.filter(|i| *i != at && *i < titles.len()).or(before).or(Some(1)) })
+    }
+}
+
 impl TreeView {
-    pub fn new(feature: Handle<Builds>, poe2: bool, popups: Entity<Popups>, w: &mut Window, cx: &mut Context<Self>) -> TreeView {
+    pub fn new(feature: Handle<Builds>, poe2: bool, popups: Entity<Popups>, art: Arc<Kept>, w: &mut Window, cx: &mut Context<Self>) -> TreeView {
         let query = cx.new(|cx| Field::new("Find a stat or passive", w, cx));
         cx.subscribe(&query, |this: &mut Self, _, e, cx| if matches!(e, FieldEvent::Changed) { this.row = None; cx.notify() }).detach();
         cx.on_release(|this, cx| for i in this.picture.take().map(|p| p.image).into_iter().chain(this.ground.take()) { cx.drop_image(i, None) }).detach();
         TreeView {
-            feature, poe2, popups, title: String::new(), yours: false, from: None, changes: false, held: None, side: false, query, row: None, lit: Default::default(), totals: ScrollHandle::new(), map: None, maps: 0, timeless: None,
-            size: (0., 0.), px: 1., view: None, hovered: None, pan: None, art: Arc::default(), ground: None, picture: None, painting: false,
+            feature, poe2, popups, pick: Pick { poe2, ..Pick::default() }, held: None, side: false, query, row: None, lit: Default::default(), totals: ScrollHandle::new(), map: None, maps: 0, timeless: None,
+            size: (0., 0.), px: 1., view: None, hovered: None, pan: None, art, ground: None, picture: None, painting: false,
         }
     }
     /// Goes to a tree. `yours`: against your character's own.
     pub fn show(&mut self, title: &str, yours: bool, cx: &mut Context<Self>) {
-        (self.title, self.yours, self.changes, self.view) = (title.into(), yours, yours, None);
-        self.from = yours.then(|| YOURS.to_string());
+        (self.pick.go, self.pick.yours, self.view) = (Some(title.into()), yours, None);
         cx.notify()
     }
     /// The trees there are, the one that's shown and the one it's compared with.
-    fn trees(&self, s: &Shown, o: &Open) -> (Vec<Arc<woke_pob::parse::Tree>>, usize, Option<usize>) {
+    fn trees(&mut self, s: &Shown, o: &Open) -> (Vec<Arc<woke_pob::parse::Tree>>, usize, Option<usize>) {
         let mut all: Vec<_> = o.trees().into_iter().map(|t| Arc::new(t.clone())).collect();
-        if self.yours && let Some(t) = &s.character.tree { all.push(t.clone()) }
-        let last = all.len().saturating_sub(1);
-        let at = all.iter().position(|t| t.title == self.title).unwrap_or(if self.view.is_none() { 0 } else { last });
-        let from = self.from.as_ref().and_then(|f| all.iter().position(|t| t.title == *f)).filter(|i| *i != at)
-            .or(if all.len() < 2 { None } else if at > 0 { Some(at - 1) } else if self.poe2 { None } else { Some(1) });
+        if self.pick.yours && let Some(t) = &s.character.tree { all.push(t.clone()) }
+        let (at, from) = self.pick.of(&all.iter().map(|t| t.title.as_str()).collect::<Vec<_>>());
         (all, at, from)
     }
     fn look(&self) -> Look { Look { of: self.maps, held: self.held, size: self.size, px: self.px } }
@@ -139,19 +158,19 @@ impl TreeView {
         if ready || self.painting || self.size.0 < 1. { return }
         self.painting = true;
         let (m, art) = (m.clone(), self.art.clone());
-        let view = View { zoom: v.zoom, ox: (v.ox + EDGE).round(), oy: (v.oy + EDGE).round() };
+        // The first is of what shows alone, so it's there sooner; the room round it comes with the next.
+        let edge = if self.picture.is_some() { EDGE } else { 0. };
+        let view = View { zoom: v.zoom, ox: (v.ox + edge).round(), oy: (v.oy + edge).round() };
         let made = cx.background_executor().spawn(async move {
-            let mut art = art.lock().unwrap_or_else(|e| e.into_inner());
-            let art = art.get_or_insert_with(|| Art::load(&m.p, woke_ui::art::fetched));
-            let ground = art.ground.take().map(|mut g| { for p in g.chunks_exact_mut(4) { p.swap(0, 2) } g });
-            (paint(&m, art, view, ((look.size.0 + 2. * EDGE) as u32, (look.size.1 + 2. * EDGE) as u32), look.px, look.held), ground)
+            let size = ((look.size.0 + 2. * edge) as u32, (look.size.1 + 2. * edge) as u32);
+            art.with(&m.p, woke_ui::art::fetched, |art| (paint(&m, art, view, size, look.px, look.held), art.ground.clone()))
         });
         cx.spawn(async move |this, cx| {
             let (made, ground) = made.await;
             let image = |i| Arc::new(RenderImage::new(vec![image::Frame::new(i)]));
             let _ = this.update(cx, |this, cx| {
                 this.painting = false;
-                if let Some(g) = ground { this.ground = Some(image(g)) }
+                if this.ground.is_none() { this.ground = ground }
                 if let Some(i) = made && let Some(old) = this.picture.replace(Picture { image: image(i), view, at: look }) { cx.drop_image(old.image, None) }
                 // It may have been moved on meanwhile.
                 this.paint(cx);
@@ -165,11 +184,9 @@ impl TreeView {
         if self.pan.is_some() { return }
         let (x, y) = self.point(p, b);
         // While a picture is being made its art's sizes are taken: the passive's own will do.
-        let art = self.art.try_lock().ok();
-        let reach = |n: &Node| art.as_ref().and_then(|a| a.as_ref()).map_or_else(|| n.radius(m.p.poe2) * if n.placed { m.scale } else { 1. }, |a| a.reach(m, n));
+        let reach = |n: &Node| self.art.reach(m, n).unwrap_or_else(|| n.radius(m.p.poe2) * if n.placed { m.scale } else { 1. });
         let now = if b.contains(&p) { node_at(m.nodes.values(), x, y, v, REACH * self.px, reach).cloned() } else { None };
         if now.as_ref().map(|n| n.id) != self.hovered.as_ref().map(|n| n.id) { 
-            drop(art);
             self.hovered = now;
             cx.notify();
             // What stands for it is there from the next frame on: a mouse that rests by then hasn't met it.
@@ -209,9 +226,8 @@ impl TreeView {
         let found = if self.poe2 { gpui::rgb(0x7fd4ff) } else { INFO };
         let mut rings: Vec<(f64, f64, f64, Rgba, f32)> = vec![];
         if let Some(v) = v {
-            let art = self.art.try_lock().ok();
             let mut ring = |n: &Node, c: Rgba, grow: f64, width: f32| {
-                let r = art.as_ref().and_then(|a| a.as_ref()).map_or_else(|| n.radius(m.p.poe2) * if n.placed { m.scale } else { 1. }, |a| a.reach(m, n));
+                let r = self.art.reach(m, n).unwrap_or_else(|| n.radius(m.p.poe2) * if n.placed { m.scale } else { 1. });
                 if r > 0. { rings.push(((n.x * v.zoom + v.ox) / scale, (n.y * v.zoom + v.oy) / scale, (r * v.zoom / scale).max(if m.p.poe2 { 3. } else { 0. }) + grow, c, width)) }
             };
             let grow = if m.p.poe2 { [2., 2.] } else { [3., 4.] };
@@ -244,7 +260,7 @@ impl TreeView {
             let r = REACH.max(n.radius(m.p.poe2) * v.zoom / scale) as f32 + 4.;
             let d = div().placed(("tree-node", n.id as usize)).absolute().left(px(x as f32 - r)).top(px(y as f32 - r)).size(px(2. * r)).tooltip_show_delay(Duration::ZERO);
             match m.tip(n, self.timeless.as_ref().map(|t| &t.1)) {
-                Tip::Item(i) => item::whole(d, whole_of(&i, self.poe2), &self.popups, Vec::new),
+                Tip::Item(i) => item::whole(d, whole_of(&i, self.poe2, None), &self.popups, Vec::new),
                 Tip::Passive { node, note } => d.tooltip(passive::tip(self.poe2, node_tip(&node, note))),
             }
         });
@@ -294,10 +310,10 @@ impl TreeView {
         // PoE 2's says what it adds to the one before by itself.
         let changes = from.filter(|_| !self.poe2).map(|f| {
             let (on_tick, on_pick) = (me.clone(), me.clone());
-            let picks: Vec<(String, SharedString)> = all.iter().enumerate().filter(|(i, _)| *i != at).map(|(_, t)| (t.title.clone(), t.title.clone().into())).collect();
+            let picks: Vec<(usize, SharedString)> = all.iter().enumerate().filter(|(i, _)| *i != at).map(|(i, t)| (i, t.title.clone().into())).collect();
             div().placed("tree-changes").flex().flex_none().items_center().gap(px(6.)).num(SM).text_color(DIM)
-                .child(tick("changes", self.changes, Some(on(move |v: bool, _: &mut Window, cx: &mut App| on_tick.update(cx, |t, cx| { t.changes = v; cx.notify() }))))).child("Changes from")
-                .child(div().id("from").max_w(px(160.)).child(choose("tree-from", &all[f].title, picks, &self.popups, on(move |v: String, _: &mut Window, cx: &mut App| on_pick.update(cx, |t, cx| { (t.from, t.changes) = (Some(v), true); cx.notify() })))).tooltip(tip("Tree to compare against")))
+                .child(tick("changes", self.pick.changes, Some(on(move |v: bool, _: &mut Window, cx: &mut App| on_tick.update(cx, |t, cx| { t.pick.changes = v; cx.notify() }))))).child("Changes from")
+                .child(div().id("from").max_w(px(160.)).child(choose("tree-from", &f, picks, &self.popups, on(move |v: usize, _: &mut Window, cx: &mut App| on_pick.update(cx, |t, cx| { (t.pick.from, t.pick.changes) = (Some(v), true); cx.notify() })))).tooltip(tip("Tree to compare against")))
         });
         let side = self.side;
         div().flex().flex_none().items_center().gap(px(12.)).ml_auto().child(said).children(changes)
@@ -320,13 +336,13 @@ impl Render for TreeView {
         };
         let (all, at, from) = self.trees(&s, &o);
         let Some(shown) = all.get(at) else { return out.child(head(None, cx)).child(empty_with(Some(sign('\u{f542}')), "This build has no passive tree.", vec![])) };
-        let against = from.filter(|_| self.poe2 || self.changes);
+        let against = from.filter(|_| self.poe2 || self.pick.changes);
         let mine = s.character.tree.as_ref().map_or(0, |t| Arc::as_ptr(t) as usize);
         let key = (Arc::as_ptr(&o) as usize ^ mine.rotate_left(7), at, against);
         if self.map.as_ref().is_none_or(|m| m.0 != key) {
             let m = Arc::new(Map::new(&p, shown, against.map(|i| &*all[i]), &o.d.summary.class_name));
             // Another tree is fitted; switching its changes on isn't another.
-            if self.map.as_ref().is_some_and(|x| x.1.title != m.title) { self.view = None }
+            if self.map.as_ref().is_some_and(|x| x.0.1 != at || x.1.title != m.title) { self.view = None }
             if !m.sets.contains(&self.held.unwrap_or(0)) { self.held = m.sets.first().copied() }
             if !m.ask.is_null() { self.feature.act(Do::Timeless(m.ask.clone())) }
             self.maps += 1;
@@ -338,8 +354,7 @@ impl Render for TreeView {
         let typed = if self.side { self.query.read(cx).text().trim().to_string() } else { String::new() };
         if typed != self.lit.0 { self.lit = (typed.clone(), if typed.chars().count() < 2 { vec![] } else { m.find(&typed, self.timeless.as_ref().map(|t| &t.1)) }) }
         let chips = all.iter().enumerate().map(|(i, t)| {
-            let title = t.title.clone();
-            chip_button(("tree-pick", i), i == at).max_w_full().child(t.title.clone()).on_click(cx.listener(move |this, _, _, cx| { this.title = title.clone(); cx.notify() }))
+            chip_button(("tree-pick", i), i == at).max_w_full().child(t.title.clone()).on_click(cx.listener(move |this, _, _, cx| { this.pick.at = i; cx.notify() }))
         }).collect::<Vec<_>>();
         let sets = (!m.sets.is_empty()).then(|| div().placed("weapon-sets").flex().flex_wrap().items_center().gap(px(4.)).children(m.sets.iter().map(|&n| {
             chip_button(("weapon-set", usize::from(n)), self.held == Some(n)).child(div().size(px(7.)).rounded_full().bg(gpui::rgb(SETS[usize::from(n) - 1]))).child(format!("Weapon set {}", SET_NAMES[usize::from(n) - 1])).on_click(cx.listener(move |this, _, _, cx| { this.held = Some(n); cx.notify() }))
@@ -358,3 +373,39 @@ impl Render for TreeView {
 /// Its X.
 pub struct Closed;
 impl gpui::EventEmitter<Closed> for TreeView {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn picks(poe2: bool, title: &str, yours: bool) -> Pick { Pick { poe2, go: Some(title.into()), yours, ..Pick::default() } }
+
+    #[test]
+    fn two_of_one_title_are_two() {
+        let all = ["Maps", "Act 5", "Maps"];
+        for poe2 in [false, true] {
+            let mut p = picks(poe2, "Maps", false);
+            assert_eq!(p.of(&all), (0, if poe2 { None } else { Some(1) }));
+            p.at = 2;
+            assert_eq!(p.of(&all), (2, Some(1)));
+            // The last one is left after a save without it.
+            assert_eq!(p.of(&all[..2]), (1, Some(0)));
+        }
+        let mut p = picks(false, "Act 5", false);
+        p.of(&all);
+        p.from = Some(2);
+        assert_eq!(p.of(&all), (1, Some(2)));
+        p.at = 2;
+        assert_eq!(p.of(&all), (2, Some(1)));
+        assert_eq!(picks(false, "Maps", false).of(&["Maps"]), (0, None));
+    }
+    #[test]
+    fn your_own_is_compared_with_nothing_in_poe2() {
+        let all = ["Act 5", "Maps", YOURS];
+        let mut p = picks(true, "Maps", true);
+        assert_eq!(p.of(&all), (1, Some(2)));
+        p.at = 2;
+        assert_eq!(p.of(&all), (2, None));
+        let mut p = picks(false, "Maps", true);
+        assert_eq!((p.of(&all), p.changes), ((1, Some(2)), true));
+    }
+}

@@ -74,6 +74,12 @@ impl Run {
     pub fn find(&mut self, name: &str) -> Option<Bounds<Pixels>> { self.all(name).pop() }
     /// Whether any thing's name starts so.
     pub fn any(&mut self, start: &str) -> bool { let _ = self.all(""); let _ = places::taken(); self.raw(|w, cx| { w.refresh(); w.draw(cx).clear(cx); }); places::taken()[0].iter().any(|a| a.0.starts_with(start)) }
+    /// Whether it's there, drawing once, and how long that drawing took: for timing.
+    pub fn once(&mut self, name: &str) -> (bool, Duration) {
+        let w: AnyWindowHandle = self.win.into();
+        let took = self.cx.update(|cx| w.update(cx, |_, w, cx| { let _ = places::taken(); w.refresh(); let t = Instant::now(); w.draw(cx).clear(cx); t.elapsed() }).unwrap());
+        (places::taken().iter().flatten().any(|a| a.0 == name), took)
+    }
     pub fn at(&mut self, name: &str) -> Bounds<Pixels> { self.find(name).unwrap_or_else(|| panic!("{}: no \"{name}\"", self.tag)) }
     /// Waits for it, 5 s at most.
     pub fn wait(&mut self, name: &str) -> Bounds<Pixels> {
@@ -114,7 +120,9 @@ impl Run {
     pub fn release(&mut self, to: Point<Pixels>) { self.raw(|w, cx| { w.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position: to, modifiers: Default::default(), click_count: 1 }), cx); }) }
     pub fn key(&mut self, k: &'static str) { self.key_down(k); self.raw(|w, cx| { w.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke: Keystroke::parse(k).unwrap() }), cx); }) }
     fn key_down(&mut self, k: &'static str) { self.raw(|w, cx| { w.dispatch_keystroke(Keystroke { key_char: (k.chars().count() == 1).then(|| k.into()), ..Keystroke::parse(k).unwrap() }, cx); }) }
-    pub fn open(&mut self, i: usize, to: Option<Value>) { self.with(|s, w, cx| { let e = s.entries[i].clone(); assert!(s.all.update(cx, |a, cx| a.open(&e, to.as_ref(), Duration::ZERO, w, cx))) }); self.settle() }
+    pub fn open(&mut self, i: usize, to: Option<Value>) { self.open_now(i, to); self.settle() }
+    /// Without the wait after it: for timing.
+    pub fn open_now(&mut self, i: usize, to: Option<Value>) { self.with(|s, w, cx| { let e = s.entries[i].clone(); assert!(s.all.update(cx, |a, cx| a.open(&e, to.as_ref(), Duration::ZERO, w, cx))) }) }
     pub fn back(&mut self, id: i64) -> bool { self.with(|s, w, cx| s.all.clone().update(cx, |a, cx| a.back_out(id, w, cx))) }
     /// As big and where that window is drawn now.
     pub fn place(&mut self, id: i64) -> Bounds<Pixels> { let _ = self.find("title"); self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).place(cx).0) }

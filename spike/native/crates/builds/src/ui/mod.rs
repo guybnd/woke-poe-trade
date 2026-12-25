@@ -76,16 +76,20 @@ pub struct BuildsWindow {
     /// The list of gems is looked at without that being kept (What's new).
     gems: Option<bool>,
     detail: ScrollHandle,
-    all_nodes: bool,
+    /// All the passives of this build's next tree are shown: the build, the tree.
+    all_nodes: Option<(String, String)>,
     /// Your notes as typed, until they're saved.
     typed: Option<(String, String, Task<()>)>,
-    /// A regex is being added: its name, its text.
-    regex: Option<(Entity<Field>, Entity<Field>)>,
+    /// A regex is being added: to this build, its name, its text.
+    regex: Option<(String, Entity<Field>, Entity<Field>)>,
     /// What was last asked to be worked out.
     wants: (bool, bool, bool),
     known: HashMap<usize, (Arc<Item>, Arc<whole::Known>)>,
     /// Passives' own pictures; none while they're made.
     icons: HashMap<u64, Option<Arc<RenderImage>>>,
+    /// The tree's pictures, for its passives' own ones and the tree view; let go a minute after both.
+    art: Arc<crate::paint::Kept>,
+    freeing: Option<Task<()>>,
     /// The tree of the build that's looked at, and that build.
     tree: Option<(String, Entity<tree::TreeView>)>,
     /// Show the weapon sets once a build is read.
@@ -106,7 +110,7 @@ impl BuildsWindow {
         let (told, imported, renamed) = feature.state().map_or((0, 0, 0), |s| (s.note.as_ref().map_or(0, |n| n.n), s.imported.0, s.rename.map_or(0, |r| r.0)));
         BuildsWindow {
             at, feature, searches, focus: cx.focus_handle(), saved, filter, link, pasted: None, importing: false, selected: None, scroll: ScrollHandle::new(), sort: Spot::default(), more: Spot::default(),
-            seen: false, fresh: true, told, imported, renamed, tab: Tab::Levelling, gems: None, detail: ScrollHandle::new(), all_nodes: false, typed: None, regex: None, wants: Default::default(), known: HashMap::new(), icons: HashMap::new(), tree: None, sets_next: false,
+            seen: false, fresh: true, told, imported, renamed, tab: Tab::Levelling, gems: None, detail: ScrollHandle::new(), all_nodes: None, typed: None, regex: None, wants: Default::default(), known: HashMap::new(), icons: HashMap::new(), art: Arc::default(), freeing: None, tree: None, sets_next: false,
         }
     }
     /// What there is to show, unless you have just gone to the other game.
@@ -285,7 +289,7 @@ impl Body for BuildsWindow {
         let size = w.viewport_size();
         let zoom = woke_ui::look::now().panel_zoom(size.height.into());
         // It was another build's.
-        if self.tree.as_ref().is_some_and(|t| t.0 != b.e.rel_path) { self.tree = None }
+        if self.tree.as_ref().is_some_and(|t| t.0 != b.e.rel_path) { self.tree = None; self.free_art(cx) }
         if self.sets_next && let Some(o) = s.open() { self.sets_next = false; self.show_sets(o.clone(), w, cx) }
         let view = self.detail(&s, &b, &look, w, cx);
         let width = |points: f32| points * zoom / f32::from(size.width);
@@ -320,7 +324,7 @@ impl Body for BuildsWindow {
     fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.saved.back_out(cx) || self.regex.take().is_some() { cx.notify(); return true }
         if self.importing { self.import_box(false, w, cx); return true }
-        if self.tree.take().is_some() { cx.notify(); return true }
+        if self.tree.take().is_some() { self.free_art(cx); cx.notify(); return true }
         false
     }
     fn search_box(&self) -> Option<Entity<Field>> { (!self.importing).then(|| self.filter.clone()) }
@@ -330,12 +334,19 @@ impl BuildsWindow {
     pub(super) fn open_tree(&mut self, title: &str, yours: bool, w: &mut Window, cx: &mut Context<Self>) {
         let Some(rel) = self.state().and_then(|s| Some(s.picked.as_ref()?.0.clone())) else { return };
         if self.tree.as_ref().is_none_or(|t| t.0 != rel) {
-            let view = cx.new(|cx| tree::TreeView::new(self.feature.clone(), self.at.poe2, self.at.popups.clone(), w, cx));
-            cx.subscribe(&view, |this, _, _: &tree::Closed, cx| { this.tree = None; cx.notify() }).detach();
+            let view = cx.new(|cx| tree::TreeView::new(self.feature.clone(), self.at.poe2, self.at.popups.clone(), self.art.clone(), w, cx));
+            cx.subscribe(&view, |this, _, _: &tree::Closed, cx| { this.tree = None; this.free_art(cx); cx.notify() }).detach();
             self.tree = Some((rel, view));
         }
         if let Some((_, t)) = &self.tree { t.update(cx, |t, cx| t.show(title, yours, cx)) }
         cx.notify()
+    }
+    /// Opening a tree again soon is quicker with them, but they're too big to keep for good.
+    fn free_art(&mut self, cx: &mut Context<Self>) {
+        self.freeing = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(60)).await;
+            let _ = this.update(cx, |this, cx| if this.tree.is_none() { let art = this.art.clone(); cx.background_executor().spawn(async move { art.free() }).detach() });
+        }));
     }
     /// The first of its trees with weapon sets, else its last.
     fn show_sets(&mut self, o: Arc<crate::open::Open>, w: &mut Window, cx: &mut Context<Self>) {

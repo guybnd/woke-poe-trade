@@ -52,6 +52,8 @@ impl BuildsWindow {
     }
     /// What the build's next stage changes: a line each for the tree, gems and gear.
     fn next(&mut self, s: &Shown, o: &Open, cx: &mut Context<Self>) -> Option<AnyElement> {
+        // Folded again for another tree.
+        self.all_nodes.take_if(|(rel, title)| *rel != o.rel || o.next.tree.as_ref().is_none_or(|t| t.0 != *title));
         let stage = o.next.title()?.to_string();
         let folded = s.tool["nextFolded"] == true;
         let n = &o.next;
@@ -76,7 +78,7 @@ impl BuildsWindow {
                 // Keystones and ascendancy first: they change how the build plays.
                 let mut names: Vec<Arc<Node>> = d.added_names.clone();
                 names.sort_by_key(|n| match n.kind { Kind::Key => 0, Kind::Asc => 1, _ => 2 });
-                let shown = if self.all_nodes { names.len() } else { FIRST.min(names.len()) };
+                let shown = if self.all_nodes.is_some() { names.len() } else { FIRST.min(names.len()) };
                 for (i, n) in names[..shown].iter().enumerate() {
                     let (to, name) = (title.clone(), SharedString::from(n.name.clone()));
                     row = row.child(div().placed(("node", i)).flex().items_center().gap(px(5.)).min_w_0().cursor_pointer().child(self.passive(n, 20.))
@@ -85,7 +87,10 @@ impl BuildsWindow {
                 }
                 self.ask_icons(s, &names, cx);
                 let more = names.len() - shown;
-                row = row.children((more > 0).then(|| div().placed("more-nodes").flex_none().num(SM).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child(format!("+{more}")).on_click(cx.listener(|this, _, _, cx| { this.all_nodes = true; cx.notify() }))));
+                row = row.children((more > 0).then(|| {
+                    let of = (o.rel.clone(), title.clone());
+                    div().placed("more-nodes").flex_none().num(SM).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG)).child(format!("+{more}")).on_click(cx.listener(move |this, _, _, cx| { this.all_nodes = Some(of.clone()); cx.notify() }))
+                }));
             }
             out = out.child(row.children(other(title)));
         }
@@ -197,10 +202,12 @@ impl BuildsWindow {
         let new: Vec<_> = nodes.iter().filter(|n| !self.icons.contains_key(&n.id)).cloned().collect();
         let Some(p) = s.passives.clone().filter(|_| !new.is_empty()) else { return };
         self.icons.extend(new.iter().map(|n| (n.id, None)));
-        let made = cx.background_executor().spawn(async move { crate::paint::icons(&p, &new, woke_ui::art::fetched) });
+        let art = self.art.clone();
+        let made = cx.background_executor().spawn(async move { art.with(&p, woke_ui::art::fetched, |art| crate::paint::icons(&p, art, &new)) });
         cx.spawn(async move |this, cx| {
             let made = made.await;
             let _ = this.update(cx, |this, cx| { this.icons.extend(made.into_iter().map(|(id, i)| (id, Some(Arc::new(RenderImage::new(vec![image::Frame::new(i)])))))); cx.notify() });
         }).detach();
+        self.free_art(cx)
     }
 }
