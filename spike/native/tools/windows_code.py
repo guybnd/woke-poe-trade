@@ -11,8 +11,7 @@ from pathlib import Path
 here = Path(__file__).parent.parent
 FEATURES = "crates/app/src/features.rs"
 # The build of a run whose folder doesn't name it. Where only the time is known, the last commit joined before it.
-# The run of 20261225-174121 is filed under 8b56d9909 but ran the program of f2af9e7f0.
-RUNS = {"8b56d9909": "f2af9e7f0", "new-tip-2026-12-25": "43e6086d1", "round-4a-2026-12-25": "5b20f2d1f", "morning-2026-12-25": "5b20f2d1f", "night-2-2026-12-25/round3c-list1": "81ff48c31",
+RUNS = {"new-tip-2026-12-25": "43e6086d1", "round-4a-2026-12-25": "5b20f2d1f", "morning-2026-12-25": "5b20f2d1f", "night-2-2026-12-25/round3c-list1": "81ff48c31",
         "night-3-2026-12-25": "81ff48c31", "script-2026-12-25": "c33845f13", "browser-ends": "c14c18fc4", "joined-4e1f87c1d": "43e6086d1"}
 
 CODE = {}

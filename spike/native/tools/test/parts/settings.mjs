@@ -371,7 +371,9 @@ const appLog = part('app-log', 60, 'With the key switch on, F8, Home and End pre
   await p.overlay(false)
   await p.got()
   for (const k of KEYS) { await p.key(k); await sleep(150) }
-  finds.check('the game still gets those keys', /Home|End|F8/.test(await p.got()))
+  const got = await p.got()
+  // It says a key by its number's letter: F8 is w, Home $, End #.
+  finds.check('the game still gets those keys', /\bw \$ #/.test(got), got)
   await sleep(500)
   await page(p, 'Troubleshooting')
   const later = await inPage()

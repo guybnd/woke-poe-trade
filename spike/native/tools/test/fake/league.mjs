@@ -59,7 +59,7 @@ export default ({ game, how, say, where }) => {
           w['page Game & league'] = [210, 60, 200, 20]
           a['row League'] = [210, 100, 580, 80]
           for (const [i, l] of [...LISTED[game], LISTED[game].includes(saved()) ? 'Private' : saved()].entries()) w[l] = [220 + i * 130, 105, 120, 20]
-          if (typing !== null) a['league-own'] = [220, 140, 200, 20]
+          if (typing !== null) a['box My League (PL12345)'] = [220, 140, 200, 20]
         }
       }
     }
@@ -78,7 +78,7 @@ export default ({ game, how, say, where }) => {
     if (on('search')) { say(`asked: www.pathofexile.com/api${url(how === 'old-search' ? first : league)} {}`); listed = true } else if (on('trade')) say(`not opened, this start calls no real site: https://www.pathofexile.com${url(how === 'old-link' ? first : encodeURIComponent(last))}/s${n++}`)
     else if (Object.keys(places).some(k => k.startsWith('tool-') && on(k))) open = true
     else if (on('w Game & league')) page = true
-    else if (on('league-own')) words = ''
+    else if (on('box My League (PL12345)')) words = ''
     else if (on('row League')) {
       const l = Object.keys(places).find(k => k.startsWith('w ') && !k.startsWith('w page') && on(k))?.slice(2)
       if (LISTED[game].includes(l)) pick(l); else if (l) typing = typing === null ? '' : null

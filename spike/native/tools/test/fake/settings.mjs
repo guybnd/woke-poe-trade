@@ -104,7 +104,7 @@ async function steps (p, { no, check, has, of: tool, look }) {
   // game-choice, filter-settings-page
   await page(p, 'Install & updates')
   await press(p, of('Game'), `PoE ${3 - no}`)
-  check('the other game is picked', /PoE/.test(await valueOf(p, of('Game')) ?? ''), await valueOf(p, of('Game')))
+  check('the other game is picked', await p.wait(async () => /PoE/.test(await valueOf(p, of('Game')) ?? ''), 3000), await valueOf(p, of('Game')))
   await page(p, 'Loot filter editor')
   await write(p, of('Filter folder'), 'C:/Filters of mine')
   check('the folder is saved', await has(c => JSON.stringify(widget(c, 'woke-loot-filter')).includes('Filters of mine')))

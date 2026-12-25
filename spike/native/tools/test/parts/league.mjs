@@ -38,7 +38,7 @@ function prices (web, game) {
 export const pick = (p, id) => press(p, of('League'), id)
 /** One that isn't listed, typed. `chip`: what its button says now. */
 export async function typeLeague (p, id, chip = 'Private') {
-  const box = b => p.places(O).find(a => a[0] === 'league-own' && within(b, a[1]))?.[1]
+  const box = b => p.places(O).find(a => a[0] === 'box My League (PL12345)' && within(b, a[1]))?.[1]
   const row = await seen(p, of('League'))
   if (!box(row)) await press(p, of('League'), chip)
   const at = await p.wait(async () => box(await seen(p, of('League'))), 3000)
