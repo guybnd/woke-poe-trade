@@ -74,8 +74,8 @@ function used (ctx) {
   return c
 }
 const prefs = game => ({ wizardShown: true, autoUpdate: false, stashReader: false, stashReaderChosen: true, game: poe(game), gameChosen: true, lastGame: poe(game) })
-/** What each regex site keeps on its own page, and what may not come along. */
-const SITES = { 'poe.re': ['poe-re.json', 'A filter of one'], 'poe2.re': ['poe2-re.json', 'A filter of two'] }
+/** What each regex site and the challenge guide keep on their own pages, and what may not come along. */
+const SITES = { 'poe.re': ['poe-re.json', 'A filter of one'], 'poe2.re': ['poe2-re.json', 'A filter of two'], 'craniumviolence.github.io': ['challenge-guide.json', 'Ticks of the guide'] }
 /** One thing a site keeps, as Chromium's log of them has it: a record of its own. */
 function kept1 (n, site, key, value) {
   const latin = t => Buffer.concat([Buffer.from([1]), Buffer.from(t, 'latin1')])
@@ -128,7 +128,7 @@ function cameOver (finds, ctx, s, when) {
   const no = Object.keys(want).filter(k => looks?.[k] !== want[k])
   finds.check(`${when}: and all ${Object.keys(want).length} looks`, looks && !no.length, looks ? `not as they were: ${no.join(', ')}` : 'no looks file')
   for (const [g, name] of [[1, 'Filter of one'], [2, 'Filter of two']]) finds.check(`${when}: the filter of PoE ${g} came along`, holds(path.join(s.kept, 'loot', poe(g)), name))
-  for (const [site, [file, name]] of Object.entries(SITES)) { const v = json(path.join(s.kept, file)); finds.check(`${when}: the filters saved on ${site} are ready for its page, and nothing else of it`, show(v?.values) === show({ savedFilters: name }), show(Object.keys(v?.values ?? {}))) }
+  for (const [site, [file, name]] of Object.entries(SITES)) { const v = json(path.join(s.kept, file)); finds.check(`${when}: what was saved on ${site} is ready for its page, and nothing else of it`, show(v?.values) === show({ savedFilters: name }), show(Object.keys(v?.values ?? {}))) }
   if (ctx.game === 2) finds.check(`${when}: and PoE 2's days of prices`, fs.readdirSync(s.kept).some(f => /^poe2-price-days-.+\.json$/.test(f)), fs.readdirSync(s.kept).join(', '))
 }
 const noSecret = (finds, s) => finds.check('no login of today\'s app came along', fs.existsSync(path.join(old(s.user), 'Network/Cookies')) && ![s.kept, path.join(s.kept, 'apt-data')].some(d => fs.readdirSync(d, { withFileTypes: true }).some(f => f.isFile() && fs.readFileSync(path.join(d, f.name)).includes('MADE-UP-SECRET'))) && !fs.existsSync(path.join(s.kept, 'Network')))

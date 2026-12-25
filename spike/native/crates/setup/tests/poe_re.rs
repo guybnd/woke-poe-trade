@@ -67,6 +67,8 @@ const ALL: &[(&str, &str, &str)] = &[
     ("https://poe2.re", "session_token", "MADE-UP-SECRET"),
     ("https://www.pathofexile.com", "savedFilters", "MADE-UP-SECRET"),
     ("https://poe2.re", "waystone", "of two"),
+    ("https://craniumviolence.github.io", "done", "[1,4]"),
+    ("https://violence.github.io", "done", "MADE-UP-SECRET"),
 ];
 
 #[test]
@@ -78,7 +80,9 @@ fn only_what_each_site_kept() {
     let js = script(&f.kept()).unwrap();
     assert!(!js.contains("MADE-UP-SECRET"));
     // A line for each, and neither has the other's.
-    let (one, two) = js.split_once('\n').unwrap();
+    let [one, two, guide] = js.lines().collect::<Vec<_>>()[..] else { panic!("{js}") };
+    assert_eq!(f.of("challenge-guide.json")["values"], json!({ "done": "[1,4]" }));
+    assert!(guide.contains("'https://craniumviolence.github.io'") && guide.contains("[1,4]") && !guide.contains("mapSettings"));
     assert!(one.contains("'https://poe.re'") && one.contains("mapSettings") && !one.contains("of two"));
     assert!(two.contains("'https://poe2.re'") && two.contains("of two") && !two.contains("mapSettings"));
     assert!(js.contains("location.origin==='https://poe.re'") && js.contains("top===self") && js.contains("getItem(k)===null"));
