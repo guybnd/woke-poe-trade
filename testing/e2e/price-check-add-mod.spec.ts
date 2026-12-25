@@ -192,3 +192,69 @@ async function routeTrade (overlay: any, g: { api: string }) {
     contentType: 'application/json', headers: LIMITS, body: JSON.stringify({ id: 'q', total: 0, result: [] })
   }))
 }
+
+// Mods the trade site searches by a choice: one line per choice.
+test('poe2: a belt offers every "Legacy of ..." mod and searches the one picked', async ({ overlay }) => {
+  const g = GAMES.poe2
+  const searches: any[] = []
+  overlay.page.on('request', (req) => { if (req.url().includes(g.api)) searches.push(req.postDataJSON()) })
+  await routeTrade(overlay, g)
+  await overlay.boot(g.boot)
+  await overlay.copyItem('poe2/RareOrnateBelt.txt')
+  const panel = overlay.widget('price-check')
+  await panel.getByRole('button', { name: 'Search', exact: true }).waitFor()
+
+  const box = panel.getByRole('combobox', { name: 'Add a mod to search for' })
+  await box.click()
+  await box.fill('lega')
+  // All 14, as mods a belt can have: only what follows them is "Not usually on this item".
+  const legacies = panel.getByRole('option').filter({ hasText: /^Legacy of / })
+  await expect(legacies).toHaveCount(14)
+  await expect(panel.locator('[data-add-usual="no"]').filter({ hasText: /^Legacy of / })).toHaveCount(0)
+  await expect(legacies.filter({ hasText: 'Ruby' })).toContainText('+60% to Fire Resistance, +5% to Maximum')
+  await overlay.snap('typing lega on a belt')
+
+  await box.fill('legacy ruby')
+  await box.press('Enter')
+  const row = panel.locator('[data-added-mod]')
+  await expect(row).toContainText('Legacy of Ruby')
+  await expect(row.getByRole('spinbutton', { name: 'Min' })).toHaveValue('1')
+  // Its hover says what it grants.
+  await row.getByText('Legacy of Ruby').hover()
+  await expect(overlay.page.getByText('+60% to Fire Resistance, +5% to Maximum')).toBeVisible()
+  await overlay.snap('Legacy of Ruby added')
+  await pressSearch(panel)
+  await expect.poll(() => searches.at(-1)?.query.stats[0].filters.map((f: any) => f.id) ?? []).toContain('explicit.stat_264262054|9')
+
+  // Another Bloodvial mod, listed as usual too.
+  await box.click()
+  await box.fill('charm slot')
+  await expect(panel.getByRole('option').first()).toContainText('Charm Slot')
+  await expect(panel.getByRole('option').first()).not.toHaveAttribute('data-add-usual', 'no')
+})
+
+test('poe1: a Chronicle of Atzoatl offers temple rooms, a ring none', async ({ overlay }) => {
+  const g = GAMES.poe1
+  const searches: any[] = []
+  overlay.page.on('request', (req) => { if (req.url().includes(g.api)) searches.push(req.postDataJSON()) })
+  await routeTrade(overlay, g)
+  await overlay.boot(g.boot)
+  await overlay.copyItem(g.item)
+  const panel = overlay.widget('price-check')
+  await panel.getByRole('button', { name: 'Search', exact: true }).waitFor()
+  const box = panel.getByRole('combobox', { name: 'Add a mod to search for' })
+  await box.click()
+  await box.fill('atlas of worlds')
+  await expect(panel.getByText('No mod matches')).toBeVisible()
+
+  await overlay.copyItem('items/chronicle-atzoatl.txt')
+  await expect(panel.locator('[data-woke-temple]')).toBeVisible()
+  await box.click()
+  await box.fill('atlas of worlds')
+  await expect(panel.getByRole('option')).toHaveText(/^Has Room: Atlas of Worlds \(Tier 3\)\s*pseudo$/)
+  await overlay.snap('typing a room on a Chronicle')
+  await box.press('Enter')
+  await pressSearch(panel)
+  await expect.poll(() => searches.at(-1)?.query.stats[0].filters ?? [])
+    .toContainEqual(expect.objectContaining({ id: 'pseudo.pseudo_temple_cartography_room_3', value: expect.objectContaining({ option: 1 }) }))
+})

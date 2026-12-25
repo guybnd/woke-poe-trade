@@ -225,6 +225,20 @@ Extra gore
 can deny that my work has made quite the splash..."
 - Maligaro's Journal`
 
+const BELT_POE2 = `Item Class: Belts
+Rarity: Rare
+Glyph Cord
+Ornate Belt
+--------
+Requires: Level 60
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Bountiful" (Tier: 2) — Life }
++94(85-99) to maximum Life
+{ Suffix Modifier "of the Volcano" (Tier: 1) — Elemental, Fire, Resistance }
++37(36-40)% to Fire Resistance`
+
 const MAGIC_RING_POE2 = `Item Class: Rings
 Rarity: Magic
 Robust Topaz Ring of Expertise
@@ -302,6 +316,7 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // Add a mod's list, on the same rings; a tablet's Uses box.
   'price-check-add-mod-build': { check: { name: 'Two-Stone Ring', rarity: 'magic', base: 'Two-Stone Ring', text: MAGIC_RING }, spot: 'add-mod' },
   'price-check-add-mod-build-poe2': { check: { name: 'Topaz Ring', rarity: 'magic', base: 'Topaz Ring', text: MAGIC_RING_POE2 }, spot: 'add-mod' },
+  'price-check-add-mod-legacies-poe2': { check: { name: 'Ornate Belt', rarity: 'rare', base: 'Ornate Belt', text: BELT_POE2 }, spot: 'add-mod' },
   'price-check-tablet-uses-poe2': { check: { name: 'Irradiated Tablet', text: TABLET_POE2 }, spot: 'uses-box' },
   'search-affix-names': { search: 'dictator bow' },
   'search-trade-max-level': { search: 'trade boots 20 ms max level 30' },

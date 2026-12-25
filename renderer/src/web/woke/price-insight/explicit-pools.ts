@@ -1,5 +1,5 @@
 // PoE 2: the explicit trade stats each kind of gear can carry (data/poe2/
-// explicit-pools.json, built from the game's mods by mod id and stat hash,
+// explicit-pools.json plus the Bloodvial mods of forgemarks.json, built from the game's mods by mod id and stat hash,
 // scripts/build-poe2-explicit-pools.mjs). "Add a mod" lists explicit and
 // fractured lines outside the item's pool last, under "Not usually on this
 // item": nothing is hidden, a gap only moves a line down. Uniques keep the
@@ -8,6 +8,7 @@
 // there.
 import type { ItemCategory } from '@/parser'
 import { liveJson } from '@/web/woke/app/live-json'
+import { statKey, type AddEntry } from './add-mod-search'
 import { augmentClass, baseTags, type AugmentItem } from './augment-runes'
 
 export interface ExplicitPoolsFile {
@@ -16,6 +17,42 @@ export interface ExplicitPoolsFile {
 }
 
 export const loadExplicitPools = liveJson<ExplicitPoolsFile>('poe2/explicit-pools.json').load
+
+/** Each kind's Bloodforged suffixes, which a Bloodvial puts on it (data/poe2/forgemarks.json, same kinds). */
+export interface ForgedMods { blood: Record<string, ReadonlyArray<{ text: string }>> }
+export const loadForgedMods = liveJson<ForgedMods>('poe2/forgemarks.json').load
+
+// Line breaks aside: a mod can break in another place in the stats data.
+const lineKey = (text: string) => statKey(text).replace(/\s+/g, ' ')
+// "Legacy of (Amethyst-Topaz)" is the stat "Legacy of #".
+const CHOICE_RANGE = /\([A-Z][^()]*-[A-Z][^()]*\)/g
+
+/**
+ * The pools with the Bloodvial mods in them, matched to `index`'s stats by their
+ * words: explicit-pools.json is built from what rolls, and these don't.
+ */
+export function withForged (file: ExplicitPoolsFile, forged: ForgedMods, index: readonly AddEntry[]): ExplicitPoolsFile {
+  const byLine = new Map<string, Set<number>>()
+  const put = (line: string, ids: readonly string[] | undefined) => {
+    const key = lineKey(line)
+    if (!byLine.has(key)) byLine.set(key, new Set())
+    for (const id of ids ?? []) byLine.get(key)!.add(Number(id.slice(id.lastIndexOf('_') + 1)))
+  }
+  for (const e of index) {
+    if (e.option) put(e.option.of, e.ids.explicit)
+    else if (e.ids.explicit) for (const line of e.lines) put(line, e.ids.explicit)
+  }
+  const kinds: ExplicitPoolsFile['kinds'] = {}
+  for (const [kind, k] of Object.entries(file.kinds)) {
+    const more = (forged.blood[kind] ?? []).flatMap(({ text }) => {
+      const whole = text.replace(CHOICE_RANGE, '#')
+      const found = byLine.get(lineKey(whole))
+      return found ? [...found] : whole.split('\n').flatMap(line => [...byLine.get(lineKey(line)) ?? []])
+    })
+    kinds[kind] = more.length ? { ...k, ids: [...new Set([...k.ids, ...more])] } : k
+  }
+  return { ...file, kinds }
+}
 
 /**
  * The trade stat numbers this item's prefixes and suffixes can carry, or

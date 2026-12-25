@@ -2,6 +2,7 @@
 // Pure functions over a list of stats, so tests can pass their own.
 import type { Stat, StatOrGroup } from '@/assets/data'
 import type { ItemCategory } from '@/parser'
+import { IncursionRoom } from '@/parser/ParsedItem'
 import { testItemCategory } from '@/parser/stat-translations'
 import type { AddedMod, AddedModKind } from '@/web/price-check/filters/interfaces'
 import type { RuneLine } from './augment-runes'
@@ -20,9 +21,10 @@ export const ADD_KINDS: ReadonlyArray<{ kind: AddedModKind, label: string, title
 // A map's mods are area mods: "Add a mod" on a map offers only the stats a map can roll
 // (regular, Originator, Nightmare...), as prefix/suffix or implicit.
 export const MAP_ADD_KINDS: ReadonlyArray<AddedModKind> = ['explicit', 'implicit']
-export type AddScope = 'item' | 'map'
+// 'temple': a Chronicle of Atzoatl, the only item with temple rooms.
+export type AddScope = 'item' | 'map' | 'temple'
 function inScope (stat: Stat, scope: AddScope): boolean {
-  return scope === 'item' || stat.fromAreaMods === 'yes' || stat.fromAreaMods === 'ubermap_exclusive'
+  return scope !== 'map' || stat.fromAreaMods === 'yes' || stat.fromAreaMods === 'ubermap_exclusive'
 }
 
 // The chips: every kind (the default), or one.
@@ -37,17 +39,76 @@ export interface AddHit {
   unusual?: true
   /** A stat your active PoB build has (add-mod-suggest.ts): listed first, with a mark. */
   build?: true
+  /** What it grants, when its wording doesn't say (a legacy). */
+  grants?: string
 }
 
 export interface AddEntry {
   ref: string
   // Lower case ref and the stat's other wordings, to match typed words against.
   hay: string
+  /** Every wording of it, those for a number the other way round too ("#% reduced" of "#% increased"). */
+  lines: string[]
   ids: Partial<Record<AddedModKind, string[]>>
+  /** One choice of a stat the trade site searches by a choice ("Legacy of Ruby" of "Legacy of #"). */
+  option?: AddOption
+}
+
+export interface AddOption {
+  /** The stat's own ref, the same for all its choices. */
+  of: string
+  /** How many choices the stat has. */
+  size: number
+  /** The trade site's numbers for it, by kind: two passives can share a name. */
+  values: Partial<Record<AddedModKind, number[]>>
+  /** The value counts how often the item has it, so 1 is the least. */
+  counts?: true
+}
+
+const ANOINT_REF = 'Allocates #'
+// A unique's keystone at random: its line is the keystone's bare name, as if the item granted it outright.
+const KEYSTONE_REF = "#(Ancestral Bond-Zealot's Oath)"
+const ROOM_REF = 'Has Room: #'
+
+/** A stat's choices, each as an entry of its own. */
+function optionEntries (stat: Stat, ids: AddEntry['ids']): AddEntry[] {
+  // PoE 1's only ones are temple rooms, a stat each; the choice is the room being open.
+  if (stat.ref.startsWith('Has Room: ')) {
+    return [{
+      ref: stat.ref,
+      hay: [stat.ref, ...stat.matchers.map(m => m.string)].join('\n').toLowerCase(),
+      lines: [stat.ref],
+      ids,
+      option: { of: ROOM_REF, size: Infinity, values: { pseudo: [IncursionRoom.Open] } }
+    }]
+  }
+  const out = new Map<string, AddEntry>()
+  for (const { string, value, noExplicit } of stat.matchers) {
+    if (value == null) continue
+    const ref = stat.ref === KEYSTONE_REF ? `Random keystone: ${string}` : string
+    let entry = out.get(ref)
+    if (!entry) {
+      entry = {
+        ref,
+        hay: ref.toLowerCase(),
+        lines: [ref],
+        ids: {},
+        option: { of: stat.ref, size: stat.matchers.length, values: {}, ...stat.trade.count ? { counts: true } : {} }
+      }
+      out.set(ref, entry)
+    }
+    for (const kind of Object.keys(ids) as AddedModKind[]) {
+      if (noExplicit && kind !== 'enchant') continue
+      entry.ids[kind] = ids[kind]
+      ;(entry.option!.values[kind] ??= []).push(value)
+    }
+  }
+  return [...out.values()]
 }
 
 export function buildAddIndex (stats: Iterable<Stat>, scope: AddScope = 'item'): AddEntry[] {
   const byRef = new Map<string, AddEntry>()
+  const options: AddEntry[] = []
   const kinds = scope === 'map' ? MAP_ADD_KINDS : ADD_KINDS.map(k => k.kind)
   for (const stat of stats) {
     if (!inScope(stat, scope)) continue
@@ -56,8 +117,11 @@ export function buildAddIndex (stats: Iterable<Stat>, scope: AddScope = 'item'):
       const list = stat.trade.ids[kind]
       if (list?.length) ids[kind] = list
     }
-    // A stat searched by an option (a passive, a temple room) needs a picker this has not got.
-    if (!Object.keys(ids).length || stat.trade.option) continue
+    if (!Object.keys(ids).length) continue
+    if (stat.trade.option) {
+      if (scope === 'temple' || !stat.ref.startsWith('Has Room: ')) options.push(...optionEntries(stat, ids))
+      continue
+    }
     // A ref can be listed twice (stat groups): one entry, the first id per kind.
     const had = byRef.get(stat.ref)
     if (had) {
@@ -68,10 +132,11 @@ export function buildAddIndex (stats: Iterable<Stat>, scope: AddScope = 'item'):
     byRef.set(stat.ref, {
       ref: stat.ref,
       hay: Array.from(new Set(words)).join('\n').toLowerCase(),
+      lines: [stat.ref, ...stat.matchers.map(m => m.string)],
       ids
     })
   }
-  return Array.from(byRef.values())
+  return [...byRef.values(), ...options]
 }
 
 const shared: Partial<Record<AddScope, { src: unknown, index: AddEntry[] }>> = {}
@@ -86,12 +151,12 @@ export function sharedAddIndex (src: (includes: string) => Iterable<Stat>, scope
 export const statKey = (text: string) => text.replace(/\+?\(-?[\d.]+--?[\d.]+\)|[+-]?\d+(?:\.\d+)?/g, '#').replace(/\+#/g, '#').toLowerCase().trim()
 
 const keyed = new WeakMap<object, Map<string, AddEntry>>()
-/** Every wording (statKey) of a stat with an explicit version, to its entry. */
+/** Every wording (statKey) of a stat with an explicit version, to its entry. A stat's choices aren't in it. */
 export function entriesByText (index: readonly AddEntry[]): ReadonlyMap<string, AddEntry> {
   let map = keyed.get(index)
   if (!map) {
     map = new Map()
-    const explicit = index.filter(e => e.ids.explicit)
+    const explicit = index.filter(e => e.ids.explicit && !e.option)
     for (const e of explicit) map.set(statKey(e.ref), e)
     for (const e of explicit) for (const line of e.hay.split('\n')) if (!map.has(statKey(line))) map.set(statKey(line), e)
     keyed.set(index, map)
@@ -116,13 +181,25 @@ const kindsOf = (e: AddEntry, off: ReadonlySet<string> | undefined) => (Object.k
 // last, marked unusual: never hidden, as the pool can miss a source.
 const POOLED: ReadonlyArray<AddedModKind> = ['explicit', 'fractured']
 const UNUSUAL_SHOWN = 3
-export function isUnusual (e: AddEntry, kind: AddedModKind, pool: ReadonlySet<number> | undefined): boolean {
+// A stat with this many choices or fewer is listed whole once one of them is.
+const SHORT_SET = 16
+const isShort = (e: AddEntry) => e.option != null && e.option.size <= SHORT_SET
+
+// With every kind, a choice is one line: its explicit one, and an amulet's anointment.
+function optionKinds (own: AddedModKind[], amulet: boolean): AddedModKind[] {
+  const kinds = own.filter(k => k === 'pseudo' || k === 'explicit' || (k === 'enchant' && amulet))
+  return kinds.length ? kinds : own.slice(0, 1)
+}
+
+// amulet: the gear can be anointed. Elsewhere an "Allocates" enchant is as unusual as a mod out of the pool.
+export function isUnusual (e: AddEntry, kind: AddedModKind, pool: ReadonlySet<number> | undefined, amulet = true): boolean {
+  if (kind === 'enchant' && e.option?.of === ANOINT_REF) return !amulet
   if (!pool || !POOLED.includes(kind)) return false
   const ids = e.ids[kind]
   return !!ids?.length && !ids.some(id => pool.has(Number(id.slice(id.lastIndexOf('_') + 1))))
 }
 
-export function searchAddIndex (index: readonly AddEntry[], query: string, filter: AddFilter, limit = 12, runes: readonly RuneLine[] = [], off?: ReadonlySet<string>, pool?: ReadonlySet<number>, build?: ReadonlySet<string>): AddHit[] {
+export function searchAddIndex (index: readonly AddEntry[], query: string, filter: AddFilter, limit = 12, runes: readonly RuneLine[] = [], off?: ReadonlySet<string>, pool?: ReadonlySet<number>, build?: ReadonlySet<string>, amulet = true): AddHit[] {
   const ws = words(query)
   if (!ws.length) return []
   // A rune's or soul core's name ("iron rune") first: its line on this gear, as an Augment row.
@@ -147,7 +224,14 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
   const lead = (e: AddEntry) => (filter === 'all' && e.ids.pseudo) ? 0 : 1
   // Your build's stats before all others, where the words start its words.
   const mine = (h: { e: AddEntry, score: number }) => h.score === 0 && build?.has(h.e.ref) ? 0 : 1
-  hits.sort((a, b) => mine(a) - mine(b) || a.score - b.score || lead(a.e) - lead(b.e) || reach(b.e) - reach(a.e) ||
+  // A stat's choices after the plain stats that match as well, each stat's together,
+  // a short set in the trade site's order (small to large).
+  const choice = (a: AddEntry, b: AddEntry) => {
+    if (!a.option || !b.option) return Number(!!a.option) - Number(!!b.option)
+    if (a.option.of !== b.option.of) return a.option.of.length - b.option.of.length || a.option.of.localeCompare(b.option.of)
+    return isShort(a) ? firstValue(a) - firstValue(b) : 0
+  }
+  hits.sort((a, b) => mine(a) - mine(b) || a.score - b.score || choice(a.e, b.e) || lead(a.e) - lead(b.e) || reach(b.e) - reach(a.e) ||
     a.e.ref.length - b.e.ref.length || a.e.ref.localeCompare(b.e.ref))
   const out: AddHit[] = byName.slice(0, limit)
   const last: AddHit[] = []
@@ -155,16 +239,35 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
     // Enough of both: the usual lines fill the list, a few unusual ones keep their place.
     if (out.length >= limit && last.length >= UNUSUAL_SHOWN) break
     const own = kindsOf(e, off)
-    const kinds = filter === 'all' ? ADD_KINDS.map(k => k.kind).filter(k => own.includes(k)) : [filter]
+    const every = ADD_KINDS.map(k => k.kind).filter(k => own.includes(k))
+    const kinds = filter !== 'all' ? [filter] : e.option ? optionKinds(every, amulet) : every
     for (const kind of kinds) {
-      if (isUnusual(e, kind, pool)) last.push({ entry: e, kind, unusual: true })
+      if (isUnusual(e, kind, pool, amulet)) last.push({ entry: e, kind, unusual: true })
       else if (out.length < limit) out.push({ entry: e, kind, ...build?.has(e.ref) ? { build: true as const } : {} })
     }
   }
   // The unusual lines keep up to UNUSUAL_SHOWN rows at the end, so a long
   // list of usual ones never pushes every one of them out.
   const keep = Math.min(last.length, UNUSUAL_SHOWN)
-  return [...out.slice(0, Math.max(byName.length, limit - keep)), ...last].slice(0, limit)
+  const list = [...out.slice(0, Math.max(byName.length, limit - keep)), ...last].slice(0, limit)
+  return wholeSets(list, hits.map(h => h.e))
+}
+
+const firstValue = (e: AddEntry) => Object.values(e.option!.values)[0]![0]
+
+/** The list with every short set it has a line of listed whole, even past the limit:
+ *  "legacy" on a belt shows all 14 legacies. */
+function wholeSets (list: AddHit[], found: readonly AddEntry[]): AddHit[] {
+  const out: AddHit[] = []
+  const done = new Set<string>()
+  for (const h of list) {
+    if (!isShort(h.entry)) { out.push(h); continue }
+    const of = h.entry.option!.of
+    if (done.has(`${of}|${h.kind}`)) continue
+    done.add(`${of}|${h.kind}`)
+    out.push(...found.filter(e => e.option?.of === of && e.ids[h.kind]).map(entry => ({ ...h, entry })))
+  }
+  return out
 }
 
 function runeHits (index: readonly AddEntry[], ws: string[], runes: readonly RuneLine[]): AddHit[] {
@@ -219,8 +322,10 @@ export function addedModFrom (entry: AddEntry, kind: AddedModKind, pick?: { grou
     statRef: entry.ref,
     kind,
     tradeId: pick ? idsForItem(entry, kind, pick.group, pick.category) : entry.ids[kind]!,
-    min: '',
+    // Off a Not group, one or more of it.
+    min: entry.option?.counts ? 1 : '',
     max: '',
-    disabled: false
+    disabled: false,
+    ...entry.option ? { options: entry.option.values[kind] } : {}
   }
 }

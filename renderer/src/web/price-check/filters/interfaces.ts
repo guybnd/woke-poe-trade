@@ -182,6 +182,10 @@ export interface AddedMod {
   weight?: number | '' // NOTE: mutable in UI
   kind: AddedModKind
   tradeId: string[]
+  // A choice of a stat searched by a choice ("Legacy of Ruby"): the trade site's numbers for it, any of which will do.
+  options?: number[]
+  // What it grants, when its wording doesn't say.
+  grants?: string
   min: number | '' // NOTE: mutable in UI
   max: number | '' // NOTE: mutable in UI
   disabled: boolean // NOTE: mutable in UI

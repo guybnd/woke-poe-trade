@@ -39,6 +39,7 @@ const CASES: Case[] = [
   { file: 'poe2/waystone-mods.json', game: 'poe2', fails: 'null', newer: 'now', open: async () => { const m = await import('@/web/woke/map-mods/poe2/state'); return { load: m.loadWaystoneData, value: () => m.waystoneData.value } } },
   { file: 'implicit-sources.json', game: 'poe1', fails: 'null', open: async () => { const m = await import('@/web/woke/price-insight/eldritch-listing'); return { load: m.loadImplicitTable, value: () => m.implicitTable.value } } },
   { file: 'poe2/explicit-pools.json', game: 'poe2', fails: 'throws', newer: 'next', open: async () => ({ load: (await import('@/web/woke/price-insight/explicit-pools')).loadExplicitPools }) },
+  { file: 'poe2/forgemarks.json', game: 'poe2', fails: 'throws', newer: 'next', open: async () => ({ load: (await import('@/web/woke/price-insight/explicit-pools')).loadForgedMods }) },
   { file: 'quest-items.json', game: 'poe1', fails: 'throws', newer: 'next', open: async () => { const m = await import('@/web/woke/quest-items/quest-items'); return { load: m.loadQuestItems, value: () => m.questTables.poe1.value } } },
   { file: 'poe2/quest-items.json', game: 'poe2', fails: 'throws', newer: 'next', open: async () => { const m = await import('@/web/woke/quest-items/quest-items'); return { load: m.loadQuestItems, value: () => m.questTables.poe2.value } } },
   { file: 'runeshape-combinations.json', game: 'poe2', fails: 'quiet', newer: 'now', open: async () => ({ load: (await import('@/web/woke/runeshape/runes')).loadCombinations }) },

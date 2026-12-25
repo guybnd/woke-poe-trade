@@ -69,7 +69,7 @@ type HeistJob = 'agility' | 'brute_force' | 'counter_thaumaturgy' | 'deception' 
 type Query = TradeRequest['query']
 type StatGroup = Query['stats'][number]
 type BoxName = keyof Query['filters']
-type Searched = Pick<StatFilter, 'tradeId' | 'disabled'> & Partial<Pick<StatFilter, 'roll' | 'option' | 'not' | 'mapKind'>>
+type Searched = Pick<StatFilter, 'tradeId' | 'disabled'> & Partial<Pick<StatFilter, 'roll' | 'option' | 'not' | 'mapKind'> & Pick<AddedMod, 'options'>>
 
 export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]): TradeRequest {
   const query: Query = {
@@ -318,7 +318,7 @@ function statGroups (query: Query, filters: ItemFilters, stats: FilterOrGroup[])
   const not: StatGroup = { type: 'not', filters: [] }
   // A stat the listing must have. Under several ids, any one of them will do.
   const must = (row: Searched) => {
-    if (row.tradeId.length === 1) and.filters.push(...searched(row))
+    if (row.tradeId.length * (row.options?.length ?? 1) === 1) and.filters.push(...searched(row))
     else query.stats.push({ type: 'count', value: { min: 1 }, disabled: row.disabled, filters: searched(row) })
   }
 
@@ -404,26 +404,27 @@ function statGroups (query: Query, filters: ItemFilters, stats: FilterOrGroup[])
 }
 
 /** An added mod as a row: its min and max are in the trade site's own wording. */
-function addedMod ({ tradeId, disabled, min, max }: AddedMod): Searched {
-  return { tradeId, disabled, roll: { value: 0, min, max, default: { min: 0, max: 0 }, dp: false, isNegated: false } }
+function addedMod ({ tradeId, options, disabled, min, max }: AddedMod): Searched {
+  return { tradeId, options, disabled, roll: { value: 0, min, max, default: { min: 0, max: 0 }, dp: false, isNegated: false } }
 }
 
 /** A row under each of its trade ids. Some of our ids say in front how their
  *  number is read: "{div_by_4}" counts that many times in the total (cluster
  *  jewels), "{empty}" has no number, "{empty_if_100}" none at 100. */
-function searched ({ tradeId, roll, option, disabled }: Searched): StatGroup['filters'] {
-  return tradeId.map(full => {
+function searched ({ tradeId, roll, option, options, disabled }: Searched): StatGroup['filters'] {
+  const choices: Array<number | undefined> = options ?? [option?.value]
+  return tradeId.flatMap(full => {
     const [, how, id] = /^(?:\{([^}]*)\})?(.*)$/s.exec(full)!
     const empty = how === 'empty' || (how === 'empty_if_100' && roll?.value === 100)
     const sign = roll?.tradeInvert ? -1 : 1
     const per = Number(/^div_by_(\d+)$/.exec(how ?? '')?.[1] ?? 1)
     const given = (n: number | '' | undefined) => empty || typeof n !== 'number' ? undefined : n * sign / per
     const [min, max] = [given(roll?.min), given(roll?.max)]
-    return {
+    return choices.map(option => ({
       id,
-      value: { ...(sign < 0 ? { min: max, max: min } : { min, max }), option: option?.value },
+      value: { ...(sign < 0 ? { min: max, max: min } : { min, max }), option },
       disabled
-    }
+    }))
   })
 }
 

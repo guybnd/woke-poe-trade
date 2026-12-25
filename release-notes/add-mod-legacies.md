@@ -1,0 +1,1 @@
+- Price check, Add a mod: PoE 2 belts now offer all 14 "Legacy of ..." mods, each with what it grants, and Bloodvial mods are no longer listed under "Not usually on this item". Mods picked from a list of choices can be added too: "Allocates ..." passives, skill levels, jewel rings and radius sizes in PoE 2, and temple rooms on a Chronicle of Atzoatl in PoE 1.

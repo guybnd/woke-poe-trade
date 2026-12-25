@@ -25,6 +25,7 @@
         :data-add-rune="h.rune ? h.rune.rune : undefined" :data-add-usual="h.unusual ? 'no' : undefined" :data-add-build="h.build ? '' : undefined"
         @mouseenter="sel = i" @click="pick(h)"><img v-if="h.rune && h.rune.icon" class="w-add-opt-icon" :src="h.rune.icon" alt="" /><span
           v-if="h.rune" class="w-add-opt-text"><span class="w-add-opt-rune" v-item-tip="{ name: h.rune.rune }">{{ h.rune.rune }}</span> · {{ h.rune.line }}</span><span
+          v-else-if="h.grants" v-mod-tip="{ text: h.entry.ref, notes: [h.grants] }" class="w-add-opt-text">{{ h.entry.ref }}<small class="w-add-opt-grants">{{ h.grants }}</small></span><span
           v-else class="w-add-opt-text">{{ h.entry.ref }}</span><i
           v-if="h.build" class="fas fa-user-check w-add-opt-build" title="In your build" /><span
           class="w-add-opt-kind">{{ kindOf(h.kind).label.toLowerCase() }}</span></div>
@@ -38,12 +39,13 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
+import { vModTip } from '@/web/woke/ui/tooltip/mod-line-tip'
 import { STATS_ITERATOR, isPoe2Data } from '@/assets/data'
-import type { ItemCategory, ParsedItem } from '@/parser'
+import { ItemCategory, type ParsedItem } from '@/parser'
 import { ADD_KINDS, MAP_ADD_KINDS, AddFilter, AddHit, kindCounts, searchAddIndex, sharedAddIndex } from '@/web/woke/price-insight/add-mod-search'
 import { augmentIdsOffItem, runeLines } from '@/web/woke/price-insight/augment-runes'
 import type { SuggestFrom, Suggestion } from '@/web/woke/price-insight/add-mod-suggest'
-import { explicitPool, loadExplicitPools, type ExplicitPoolsFile } from '@/web/woke/price-insight/explicit-pools'
+import { explicitPool, loadExplicitPools, loadForgedMods, withForged, type ExplicitPoolsFile } from '@/web/woke/price-insight/explicit-pools'
 
 // All first and by default: every match, its kind on the line. category: the item's, so a
 // rune's name finds the line it gives on this gear; item: its base too, for a shield's
@@ -63,7 +65,7 @@ const CHIPS = computed<ReadonlyArray<{ kind: AddFilter, label: string, title: st
 ])
 
 // Built on the first keystroke, shared by every window, rebuilt when the data reloads.
-const getIndex = () => sharedAddIndex(STATS_ITERATOR, props.map ? 'map' : 'item')
+const getIndex = () => sharedAddIndex(STATS_ITERATOR, props.map ? 'map' : props.item?.info.refName === 'Chronicle of Atzoatl' ? 'temple' : 'item')
 
 const query = ref('')
 const focused = ref(false)
@@ -103,11 +105,25 @@ const off = computed(() => poe2Gear.value ? augmentIdsOffItem(props.item ?? prop
 // PoE 2: explicit lines outside the item's mod pool go last (explicit-pools.ts),
 // once the file is read (on the first open; until then the plain order).
 const pools = shallowRef<ExplicitPoolsFile | null>(null)
-watch(poe2Gear, on => { if (on && !pools.value) loadExplicitPools().then(f => { pools.value = f }, e => console.warn('[add-mod]', e)) })
+watch(poe2Gear, on => { if (on && !pools.value) loadPools().then(f => { pools.value = f }, e => console.warn('[add-mod]', e)) })
+// What each legacy grants, by its line: loaded with them, as only PoE 2 has legacies.
+const grants = shallowRef<ReadonlyMap<string, string>>(new Map())
+watch(poe2Gear, async on => {
+  if (!on || grants.value.size) return
+  try {
+    const { LEGACIES } = await import('./poe2/mageblood')
+    grants.value = new Map(LEGACIES.map(l => [`Legacy of ${l.name}`, l.grants]))
+  } catch (e) { console.warn('[add-mod]', e) }
+})
+// Without the Bloodvial mods' file those mods go last; the rest keeps its order.
+async function loadPools () {
+  const [file, forged] = await Promise.all([loadExplicitPools(), loadForgedMods().catch(e => { console.warn('[add-mod]', e) })])
+  return forged ? withForged(file, forged, getIndex()) : file
+}
 const pool = computed(() => (poe2Gear.value && pools.value) ? explicitPool(pools.value, props.item ?? props.category) : undefined)
 const counts = computed(() => kindCounts(open.value ? getIndex() : [], query.value, runes.value, off.value))
 const kind = computed<AddFilter>(() => counts.value[wanted.value] ? wanted.value : 'all')
-const results = computed(() => open.value && typed.value ? searchAddIndex(getIndex(), query.value, kind.value, 12, runes.value, off.value, pool.value, buildSet.value) : [])
+const results = computed(() => open.value && typed.value ? searchAddIndex(getIndex(), query.value, kind.value, 12, runes.value, off.value, pool.value, buildSet.value, (props.item?.category ?? props.category ?? ItemCategory.Amulet) === ItemCategory.Amulet).map(h => h.entry.option && grants.value.has(h.entry.ref) ? { ...h, grants: grants.value.get(h.entry.ref) } : h) : [])
 const rows = computed<Array<AddHit & { from?: SuggestFrom }>>(() => typed.value ? results.value : suggested.value)
 // Nothing typed: no row is picked until you point or press an arrow, so a stray Enter adds nothing.
 watch([query, kind, pool, open], () => { sel.value = typed.value ? 0 : -1 }, { flush: 'sync' })

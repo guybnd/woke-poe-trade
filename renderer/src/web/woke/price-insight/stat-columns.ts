@@ -311,7 +311,8 @@ export function pickAddedColumns (filters: Pick<ItemFilters, 'addedMods' | 'adde
   const groups: AddedGroup[] = addedGroupsOf(filters)
   const columns: StatColumn[] = []
   for (const [index, mod] of mods.entries()) {
-    if (mod.disabled || !mod.tradeId.length) continue
+    // A choice ("Legacy of Ruby") is there or not, like the item's own rows with one.
+    if (mod.disabled || !mod.tradeId.length || mod.options) continue
     const group = groups.find(g => g.id === groupOfMod(mod, groups))
     if (!group || group.type === 'not') continue
     const row = addedAsFilter(mod)

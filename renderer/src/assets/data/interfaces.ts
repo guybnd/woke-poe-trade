@@ -29,6 +29,8 @@ export interface Stat {
   trade: {
     inverted?: true
     option?: true
+    /** Its number counts how often the item has it, not what it rolled. */
+    count?: true
     ids: {
       [type: string]: string[]
     }

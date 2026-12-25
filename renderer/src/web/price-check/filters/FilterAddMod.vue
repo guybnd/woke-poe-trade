@@ -36,7 +36,9 @@
             <i :class="mod.disabled ? 'far fa-square' : 'fas fa-check-square'" />
           </button>
           <span class="w-add-kind" :title="kindTitle(mod.kind)">{{ kindLabel(mod.kind) }}</span>
-          <span class="w-add-text" :class="`w-poe-k-${mod.kind}`" :title="mod.kind === 'rune' ? augmentTip(mod.statRef, item ?? category, g.type === 'not') : undefined">{{ mod.statRef }}</span>
+          <span v-if="mod.grants" v-mod-tip="{ text: mod.statRef, notes: [mod.grants, g.type !== 'not' && 'Min is how many times the item has it'] }"
+            class="w-add-text" :class="`w-poe-k-${mod.kind}`">{{ mod.statRef }}</span>
+          <span v-else class="w-add-text" :class="`w-poe-k-${mod.kind}`" :title="mod.kind === 'rune' ? augmentTip(mod.statRef, item ?? category, g.type === 'not') : undefined">{{ mod.statRef }}</span>
           <template v-if="isWeighted(g.type)">
             <span class="w-add-times">×</span>
             <input class="w-roll-input w-add-num w-add-weight" type="number" placeholder="1" aria-label="Weight"
@@ -74,6 +76,7 @@ import type { AddedGroup, AddedGroupType, AddedMod, AddedModKind, FilterOrGroup,
 import { ADD_KINDS, AddHit, addedModFrom } from '@/web/woke/price-insight/add-mod-search'
 import { augmentTip } from '@/web/woke/price-insight/augment-runes'
 import { GROUP_TYPES, addGroup, addedGroupsOf, addedShown, ensureGroups, groupOfMod, groupTypeInfo, hasGroupRange, isWeighted, removeGroup } from './added-groups'
+import { vModTip } from '@/web/woke/ui/tooltip/mod-line-tip'
 import { hostRequest } from '@/web/woke/shared/host'
 import AddModSearch from './AddModSearch.vue'
 
@@ -158,7 +161,7 @@ function dropGroup (id: number) {
   if (menuFor.value === id) menuFor.value = null
 }
 
-function add ({ entry: e, kind: k, rune }: AddHit, g: AddedGroup) {
+function add ({ entry: e, kind: k, rune, grants }: AddHit, g: AddedGroup) {
   if (!props.filters.addedMods) props.filters.addedMods = []
   const list = props.filters.addedMods
   // Adding one already in this group just ticks it again.
@@ -170,6 +173,9 @@ function add ({ entry: e, kind: k, rune }: AddHit, g: AddedGroup) {
   } else {
     const mod = addedModFrom(e, k, { group: STAT_BY_REF_V2(e.ref), category: props.category })
     if (g.id !== groups.value[0].id) mod.group = g.id
+    if (grants) mod.grants = grants
+    // A Not group rules the mod out, however often the item has it.
+    if (g.type === 'not') mod.min = ''
     // Found by a rune's name: at least what that rune gives (a Not group leaves the range blank).
     if (rune?.value != null && g.type !== 'not') mod.min = rune.value
     list.push(mod)
@@ -309,6 +315,7 @@ watch(weightedCount, async (n, was) => {
 .w-add-chips button.none { opacity: .4; }
 .w-add-opt { display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; cursor: pointer; }
 .w-add-opt-text { flex: 1; min-width: 0; }
+.w-add-opt-grants { margin-left: 8px; font-size: max(var(--w-fs-xs), .75em); color: var(--w-dim); }
 .w-add-opt-build { flex: none; align-self: center; font-size: max(var(--w-fs-xs), .7em); color: var(--w-accent); }
 .w-add-opt-kind { flex: none; font-size: max(var(--w-fs-xs), .7em); color: var(--w-dim); }
 /* A rune or soul core found by its name: its icon, its name lit, then the line it gives. */
