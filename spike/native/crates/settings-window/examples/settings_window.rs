@@ -69,6 +69,12 @@ pub fn main() {
                 p.r.shot(&format!("page-{}", page.id));
             }
         }
+        // A part with columns to type in, unfolded.
+        if !poe2 {
+            p.go(json!({ "page": "mechanics", "find": "Betrayal rewards" }));
+            p.r.later(Duration::from_millis(300));
+            p.r.shot("betrayal");
+        }
         work(&mut p, poe2);
         println!("{}: done; not answered here: {:?}", p.r.tag, { let mut u = p.app.unknown.lock().unwrap().clone(); u.sort(); u.dedup(); u });
         std::mem::forget(p);
