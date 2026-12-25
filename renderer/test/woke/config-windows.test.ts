@@ -197,12 +197,19 @@ describe('what has to run when a config comes in', () => {
     const w = mount(comp, { widget: widget('settings') })
     takeIn(c => { c.fontSize = 22 })
     expect(w.clone.value.fontSize).toBe(22)
+    // What the pages fill in as it opens is no change of the player's.
+    await new Promise(resolve => setTimeout(resolve, 850))
+    w.clone.value.windowTitle = 'one'
+    w.apply()
+    const before = w.undoStack.value.length
     w.clone.value.windowTitle = 'here'
     takeIn(c => { c.fontSize = 23 })
     expect(w.clone.value).toMatchObject({ fontSize: 23, windowTitle: 'here' })
     w.apply()
     expect(AppConfig()).toMatchObject({ fontSize: 23, windowTitle: 'here' })
-    expect(w.undoStack.value.length).toBeLessThan(2)
+    expect(w.undoStack.value).toHaveLength(before + 1)
+    w.undo()
+    expect(AppConfig()).toMatchObject({ fontSize: 23, windowTitle: 'one' })
     expect(widget('settings').wmWants).toBe('show')
   })
 

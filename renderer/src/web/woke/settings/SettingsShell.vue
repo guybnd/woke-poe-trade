@@ -283,7 +283,6 @@ function takeSaved () {
   ensureWokeConfig(live)
   const now = JSON.stringify(live)
   const next = snap === lastApplied ? live : mergeLive(JSON.parse(snap) as Config, JSON.parse(lastApplied) as Config)
-  if (snap === lastApplied) quietUntil = Date.now() + 800
   lastApplied = now
   clone.value = reactive(next) as Config
 }

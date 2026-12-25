@@ -1,6 +1,5 @@
 // The setup window follows the game picked in it (SetupWizard.vue): its
 // leagues, tools and log are that game's, whichever one the app runs for.
-import fs from 'fs'
 import type { Page } from '@playwright/test'
 import { test, expect, type Overlay } from './harness'
 
@@ -171,8 +170,7 @@ test('a pick that could not be saved goes back, and works on the next try', asyn
   await leagues(page).getByRole('radio', { name: 'Standard' }).click()
   await expect.poll(() => app.readConfig()?.leagueId, SAVED).toBe('Standard')
   await app.settled()
-  const good = fs.readFileSync(app.configPath(), 'utf8')
-  fs.writeFileSync(app.configPath(), '{ not json')
+  app.setup.noSettings = true
   await step(page, 'Tools')
   await tool(page, 'Market').click()
   await step(page, 'Game')
@@ -181,7 +179,7 @@ test('a pick that could not be saved goes back, and works on the next try', asyn
   await expect(game(page, 'Automatic')).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByRole('heading', { name: 'Where is Path of Exile?', exact: true })).toBeVisible()
   expect(app.setup.game).toBe('auto')
-  fs.writeFileSync(app.configPath(), good)
+  app.setup.noSettings = false
   await game(page, 'Path of Exile 2').click()
   await expect(page.getByText(POE2_LOG)).toBeVisible(SAVED)
   await expectPoe2(page, { everything: false })

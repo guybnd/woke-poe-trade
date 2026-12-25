@@ -47,6 +47,11 @@ describe('mergeSettings', () => {
     // One that a page sent twice, changed in between.
     expect(mergeSettings([], [{ id: 1, name: 'a', n: 2 }], [{ id: 1, name: 'a', n: 1 }])).toEqual([{ id: 1, name: 'a', n: 2 }])
   })
+  it('a run that both pages timed is one run', () => {
+    const at = 1766600000000
+    const run = (ms: number) => [{ id: at, ms, segments: [ms] }]
+    expect(mergeSettings([], run(6600003), run(6600000))).toEqual(run(6600003))
+  })
   it("a tool's first window placed on both sides is one window", () => {
     const out = mergeSettings({ widgets: [] }, { widgets: [tool(1, 'y', { m: 1 })] }, { widgets: [tool(1, 'x'), tool(2, 'y', { t: 1 })] })
     expect(out).toEqual({ widgets: [tool(1, 'x'), tool(2, 'y', { m: 1, t: 1 })] })

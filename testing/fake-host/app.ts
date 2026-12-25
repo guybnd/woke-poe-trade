@@ -12,7 +12,7 @@ import { game } from './game'
 import { fakeHook } from './stubs/native-addon'
 import { registeredShortcuts, shellCalls, site } from 'electron'
 import { uIOhook, UiohookKey, EventType } from '../../main/native/uiohook'
-import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed, appPageCookie, browserLink } from '../../main/src/server'
+import { startServer, eventPipe, freshConfig, httpRoutes, startConfigOver, configFlushed, appPageCookie, browserLink } from '../../main/src/server'
 import { Logger } from '../../main/src/RemoteLogger'
 import { GameWindow } from '../../main/src/windowing/GameWindow'
 import { OverlayWindow } from '../../main/src/windowing/OverlayWindow'
@@ -89,13 +89,14 @@ export class FakeApp {
     setActiveGame(g)
     this.newFilterFiles = false
     this.unlistedFilters.clear()
-    this.setup = { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null }
+    this.setup = { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null, noSettings: false }
   }
 
   // The setup window's ops (main/src/woke/setup.ts needs Electron windows): the
   // game picked, each game's Client.txt found on this PC, and what Finish sent.
-  setup: { game: GameChoice, logs: Record<Game, string[]>, canRestart: boolean, finished: { game?: Game } | null } =
-    { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null }
+  // `noSettings`: they can't be read just now.
+  setup: { game: GameChoice, logs: Record<Game, string[]>, canRestart: boolean, finished: { game?: Game } | null, noSettings: boolean } =
+    { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null, noSettings: false }
 
   constructor (readonly opts: FakeAppOptions, readonly logger: Logger) {
     this.clientLogPath = ''
@@ -365,6 +366,7 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   registerWokeHandler('update-check', async () => await fakeUpdater.checkNow())
   registerWokeHandler('game', async () => ({ game: activeGame(), choice: app.setup.game }))
   const setupPrefs = () => ({ wizardShown: true, autoUpdate: true, crashPrompt: true, openAtLogin: false, canOpenAtLogin: true, canAutoUpdate: true, version: '0.0.0-test', platform: 'win32', migration: 'none', game: app.setup.game, gameNow: activeGame(), canRestart: app.setup.canRestart })
+  registerWokeHandler('config-fresh', async (args) => app.setup.noSettings ? '{ not json' : await freshConfig(typeof args?.waitMs === 'number' ? args.waitMs : undefined))
   registerWokeHandler('setup-prefs', async () => setupPrefs())
   registerWokeHandler('setup-prefs-set', async (patch: { game?: GameChoice }) => { if (patch.game) app.setup.game = patch.game; return setupPrefs() })
   registerWokeHandler('setup-game-logs', async (args: { game?: Game } | null) =>

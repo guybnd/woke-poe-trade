@@ -71,8 +71,13 @@ let _had: string | null = null
 // The same as this page held it before anyone changed something, when that's
 // another text: brought to today's shape, with the defaults its tools fill in.
 let _from: string | null = null
-// The newest that main is known to have: what it sent.
+// The newest that main is known to have: what it sent. And `_from` of that.
 let _told: string | null = null
+let _toldFrom: string | null = null
+function heard (contents: string | null) {
+  _told = contents
+  _toldFrom = null
+}
 export function setConfigHad (contents: string | null, from: string | null = null) {
   _had = contents
   _from = from
@@ -82,6 +87,13 @@ export function configStarted () {
   if (_had == null) return
   const text = JSON.stringify(toRaw(_config.value))
   _from = text === _had ? null : text
+  _toldFrom = _from
+}
+/** The tools have filled in what the file didn't have (an update, a game's first
+ *  start): saved, so that a browser tab doesn't take it for a change of its own. */
+export function saveFilledIn () {
+  if (!Host.isElectron || window.location.hash === '#setup' || _had == null) return
+  if (JSON.stringify(toRaw(_config.value)) !== _had) saveConfig()
 }
 /** Settings text of another page the way this one holds it, with this start's game on top. */
 export function configHeard (): Config {
@@ -186,7 +198,7 @@ export async function initConfig () {
     if (own !== -1) {
       // Echoes come back in order, so earlier ones were lost or already seen.
       _ownSavesInFlight.splice(0, own + 1)
-      _told = e.contents
+      heard(e.contents)
       // Settings changes the size in place; the echo was what applied it.
       applyFontSize()
       return
@@ -198,7 +210,7 @@ export async function initConfig () {
     // What changed here and isn't saved yet stays: the next save has it.
     const next = _had == null ? e.contents : mergeSettingsText(_from ?? _had, JSON.stringify(toRaw(_config.value)), e.contents)
     setConfigHad(e.contents)
-    _told = e.contents
+    heard(e.contents)
     updateConfig(JSON.parse(next))
     for (const run of configReplaced) run()
   })
@@ -216,13 +228,13 @@ export async function initConfig () {
   // all that changed since main was last heard.
   Host.onLineBack = () => {
     if (!_config.value) return
-    setConfigHad(_told)
+    setConfigHad(_told, _toldFrom)
     saveConfigQuietly()
   }
 
   const contents = await Host.getConfig()
   setConfigHad(contents)
-  _told = contents
+  heard(contents)
   if (!contents) {
     updateConfig(defaultConfig())
     return

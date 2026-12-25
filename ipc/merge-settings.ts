@@ -31,11 +31,13 @@ const isBare = (v: Obj) => Array.isArray(v.wmFlags) && v.wmFlags.includes('unini
 const isTool = (v: unknown): v is Obj => isObj(v) && Number.isInteger(v.wmId)
 
 // Entries of two pages that were given the same number, the highest plus one.
-// With one name they are the same entry, which a page sent twice.
+// With one name they are the same entry, which a page sent twice. A run's number
+// is when it started: every page with the timer open writes down the same run.
+const COUNTED = 1e9
 function isAnother (a: unknown, b: unknown): boolean {
   if (!isObj(a) || !isObj(b) || same(a, b)) return false
   if (Number.isInteger(a.wmId)) return a.wmType !== b.wmType
-  return Number.isInteger(a.id) && !(a.name && a.name === b.name)
+  return Number.isInteger(a.id) && Number(a.id) < COUNTED && !(a.name && a.name === b.name)
 }
 
 type ById = Map<unknown, unknown>

@@ -43,7 +43,7 @@ class HostTransport {
           // A browser tab whose line comes back missed what was said meanwhile,
           // and the app may run for the other game by now.
           if (this.connected && !this.isElectron) window.location.reload()
-          if (this.connected) this.onLineBack?.()
+          else if (this.connected) this.onLineBack?.()
           resolve()
         },
         message: text => { this.selfDispatch(JSON.parse(text)) },
