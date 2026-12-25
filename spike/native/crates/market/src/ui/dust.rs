@@ -121,7 +121,7 @@ impl DustWindow {
             let open = trade(&f, r);
             let tick = { let (f, name) = (f.clone(), r.name.clone()); move || f.act(Do::Tick(name.clone())) };
             cells.push(div().flex().items_center().gap(px(4.))
-                .child(icon_button("trade", '\u{f002}', format!("Open {} on the trade site, cheapest first", r.name)).on_click(move |_, _, cx| { cx.stop_propagation(); open() }))
+                .child(icon_button("trade", '\u{f002}', format!("Open {} on the trade site, cheapest first", r.name)).text_color(COPPER).on_click(move |_, _, cx| { cx.stop_propagation(); open() }))
                 .child(tick_button("bought", ticked, if ticked { "Bought. Click to untick" } else { "Tick when bought" }).on_click(move |_, _, cx| { cx.stop_propagation(); tick() })).into_any_element());
             let open = trade(&f, r);
             let more = move || { let open = open.clone(); vec![item("Open on the trade site", on(move |(), _: &mut Window, _: &mut App| open())).sign('\u{f002}').into()] };
@@ -135,9 +135,11 @@ impl DustWindow {
         move |cx| { let back = f.clone(); f.act(Do::Clear); cx.emit(Say::Note(format!("Cleared {n} ticked").into(), Some(on(move |(), _: &mut Window, _: &mut App| back.act(Do::Back))))) }
     }
 }
+/// What small flat buttons are drawn in.
+const COPPER: Rgba = c(0xab774c);
 /// As `icon_button`, with an outline while it isn't ticked.
 fn tick_button(id: &'static str, on: bool, title: &'static str) -> Stateful<Div> {
-    div().placed(id).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG).bg(PANEL_2)).tooltip(tip(title))
+    div().placed(id).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).text_color(COPPER).cursor_pointer().reach().hover(|s| s.text_color(FG).bg(PANEL_2)).tooltip(tip(title))
         .child(if on { icon('\u{f00c}', XS) } else { outline_icon('\u{f0c8}', XS) })
 }
 impl Body for DustWindow {

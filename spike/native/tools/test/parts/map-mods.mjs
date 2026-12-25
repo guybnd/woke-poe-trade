@@ -21,7 +21,8 @@ const TABS = { 1: ['Maps', 'Heist', 'Charts', 'Planner'], 2: ['Waystones', 'Tabl
 
 const names = p => [...new Set(p.places('overlay').map(a => a[0]))].slice(0, 60).join(', ') || 'nothing'
 const meet = (a, b) => { const c = cross(a, b); return c[2] > 0 && c[3] > 0 }
-const within = (p, of, name, kind = 'areas') => { const box = p.place('overlay', of); return box ? p.places('overlay', kind).filter(a => (name instanceof RegExp ? name.test(a[0]) : a[0] === name) && meet(a[1], box)) : [] }
+// The map card's buttons stand under its frame.
+const within = (p, of, name, kind = 'areas') => { const box = p.place('overlay', of)?.with(3, p.place('overlay', of)[3] + (of === CARD ? 30 : 0)); return box ? p.places('overlay', kind).filter(a => (name instanceof RegExp ? name.test(a[0]) : a[0] === name) && meet(a[1], box)) : [] }
 const words = (p, of) => within(p, of, /./, 'words').map(a => a[0])
 async function press (p, name, of = MAP) {
   const b = await p.wait(() => within(p, of, name)[0]?.[1], 3000)

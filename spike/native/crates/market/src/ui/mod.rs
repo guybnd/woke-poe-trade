@@ -38,7 +38,11 @@ fn price_as(id: impl Into<gpui::ElementId>, text: Option<String>, thin: Option<S
 /// "12,500 c": its thousands apart, as every price reads.
 fn grouped(price: &str) -> String { price.split_once(' ').filter(|p| !p.1.contains(' ')).map_or_else(|| price.into(), |(n, unit)| format!("{} {unit}", woke_net::prices::units::group_amount(n))) }
 /// How many are in the list, in the title bar.
-fn count(n: usize, title: String) -> AnyElement { div().placed("count").child(chip(false).num(XS).child(woke_net::js::locale(n as f64))).tooltip(tip(title)).into_any_element() }
+fn count(n: usize, title: String) -> AnyElement {
+    let gold = div().flex().items_center().justify_center().min_w(woke_ui::look::tall(16.)).h(woke_ui::look::tall(16.)).px(px(4.)).rounded(px(8.)).num(XS).bold().whitespace_nowrap().text_color(c(0x17130c)).bg(GOLD).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)]);
+    // Room for its rim, which is drawn outside it.
+    div().placed("count").p(px(1.)).child(gold.child(woke_net::js::locale(n as f64))).tooltip(tip(title)).into_any_element()
+}
 /// A small picture that says what a number is of.
 fn sign(id: &'static str, file: &'static str, size: f32, title: &'static str) -> Stateful<Div> { div().placed(id).flex_none().child(picture(file, size)).tooltip(tip(title)) }
 /// Two lines of a row: its name, and a small one under it.

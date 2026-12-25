@@ -37,6 +37,8 @@ const IN_CARD: usize = 8;
 fn card(name: &str) -> Named { Named::new(name.to_string()).kind(Some("DivinationCard")) }
 fn caret(open: bool) -> Div { icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.)) }
 fn deck_art() -> AnyElement { item::art(&Named::new("Stacked Deck"), 28., CARD) }
+/// The mark of a line that folds (WFoldCaret).
+fn fold(open: bool) -> Div { caret(open).text_color(DIM) }
 fn tone(n: Option<f64>) -> Rgba { match n { None => FG, Some(n) if n >= 0. => UP, _ => DOWN } }
 fn text(t: &str, size: gpui::Pixels) -> Div { window_price(t, f32::from(size), false).children(word(|| t.to_string())) }
 fn result(n: Option<f64>, rates: &Rates) -> String { n.map_or("—".into(), |n| signed(n, |c| rates.price(c))) }
@@ -228,7 +230,7 @@ impl DecksWindow {
             let open = shown.cheap;
             let f = self.feature.clone();
             rows.push(div().placed("cheap").flex().flex_none().items_center().gap(px(6.)).min_h(woke_ui::look::tall(22.)).mt(px(2.)).border_t_1().border_dashed().border_color(LINE).num(MD).text_color(DIM).cursor_pointer().reach().hover(|d| d.text_color(FG).bg(LINE_SOFT))
-                .child(div().flex_none().w(px(16.)).flex().justify_center().child(caret(open))).child(div().flex_1().min_w_0().truncate().child(shown.filter.line(t, rates))).child(text(&rates.price(t.cheap_chaos), MD))
+                .child(div().flex_none().w(px(16.)).flex().justify_center().child(fold(open))).child(div().flex_1().min_w_0().truncate().child(shown.filter.line(t, rates))).child(text(&rates.price(t.cheap_chaos), MD))
                 .tooltip(tip_acts(shown.filter.title(), vec![(Act::Click, if open { "Fold" } else { "Show the cards" }.into())], None)).on_click(move |_, _, _| f.act(Do::Cheap(!open))).into_any_element());
             if open { rows.extend(t.cheap.iter().map(|r| self.row(id, r, s, rates, true, w, cx))) }
         }
@@ -397,10 +399,10 @@ impl Tool for DecksIcon {
         div().flex().flex_col().gap(px(6.)).px(px(PAD)).pt(px(6.)).child(stats(&sum, &n.rates, ink.popups())).children(chips(&sum)).children(chart(&sum.chart))
             .child(div().flex().flex_none().flex_col().children(t.rows.iter().take(IN_CARD).map(|r| row(r, false))).when(more > 0, |d| d.child(div().pt(px(2.)).num(XS).text_color(FAINT).child(format!("and {more} more cards"))))
                 .when(!t.cheap.is_empty(), |d| d.child(ink.does(div().flex().flex_none().items_center().gap(px(6.)).min_h(woke_ui::look::tall(22.)).border_t_1().border_dashed().border_color(LINE).num(MD).text_color(DIM), "cheap", "cheap", if s.cheap { "" } else { "1" }).hover(|d| d.text_color(FG).bg(LINE_SOFT))
-                    .child(div().flex_none().w(px(16.)).flex().justify_center().child(caret(s.cheap))).child(div().flex_1().min_w_0().truncate().child(s.filter.line(t, &n.rates))).child(text(&n.rates.price(t.cheap_chaos), MD))
+                    .child(div().flex_none().w(px(16.)).flex().justify_center().child(fold(s.cheap))).child(div().flex_1().min_w_0().truncate().child(s.filter.line(t, &n.rates))).child(text(&n.rates.price(t.cheap_chaos), MD))
                     .tooltip(tip_acts(s.filter.title(), vec![(Act::Click, if s.cheap { "Fold" } else { "Show the cards" }.into())], None))))
                 .when(s.cheap, |d| d.children(t.cheap.iter().map(|r| row(r, true)))))
-            .child(ink.does(div().flex().items_center().justify_center().gap(px(6.)).h(px(30.)).mx(px(-PAD)).border_t_1().border_color(LINE).label(MD).text_color(DIM), "new", "new", "").hover(|d| d.text_color(FG).bg(LINE_SOFT)).child(icon('\u{f01e}', XS)).child("New session")).into_any_element()
+            .child(ink.does(div().flex().items_center().justify_center().gap(px(6.)).h(px(30.)).mx(px(-PAD)).border_t_1().border_color(LINE).body(MD).text_color(DIM), "new", "new", "").hover(|d| d.text_color(FG).bg(LINE_SOFT)).child(icon('\u{f01e}', XS)).child("New session")).into_any_element()
     }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
         let now = self.state(w).and_then(|s| s.now.as_ref().map(|n| n.id.clone()));
