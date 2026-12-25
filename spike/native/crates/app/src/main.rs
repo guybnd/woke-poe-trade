@@ -29,6 +29,7 @@ mod life;
 mod loot;
 mod lost_lines;
 mod missed;
+mod next;
 mod made_up;
 mod memory;
 mod overlay;
