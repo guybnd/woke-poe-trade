@@ -313,7 +313,7 @@ fn every_tool_opens_poe1(cx: &mut TestAppContext) { every_tool_opens(Game::Poe1,
 #[gpui::test]
 fn every_tool_opens_poe2(cx: &mut TestAppContext) { every_tool_opens(Game::Poe2, cx) }
 
-/// The Windows test opens a tool by its name in All tools: `name` of TOOLS in its script. Each finds its own tool
+/// The Windows test opens a tool by its name in All tools: `name` of EVERY in its script. Each finds its own tool
 /// first, with the titles the page gives them (testing/e2e/native-tool-names.spec.ts keeps those) and prices there.
 fn the_windows_test_finds_its_tools(game: Game, cx: &mut TestAppContext) {
     let own = if game == Game::Poe2 { "2" } else { "1" };

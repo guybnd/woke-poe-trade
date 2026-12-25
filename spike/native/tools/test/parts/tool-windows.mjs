@@ -20,7 +20,7 @@ const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
  * The name is the window's own title, which All tools goes by once the tool was there. testing/e2e/native-tool-names.spec.ts
  * types each into today's All tools, crates/dock/src/tests.rs into the native one.
  */
-const EVERY = [
+export const EVERY = [
   ['woke-market-tracker', 'market', '.w-row'],
   ['woke-session-analytics', 'sessions', '[role="tab"]'],
   ['woke-boss-runs', 'boss runs', 'button'],
