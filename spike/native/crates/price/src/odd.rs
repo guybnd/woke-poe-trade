@@ -23,12 +23,16 @@ pub struct QuestItem {
 pub struct QuestTable(HashMap<String, QuestItem>);
 impl QuestTable {
     pub fn read(json: &str) -> Result<QuestTable, String> {
-        #[derive(Deserialize)]
-        struct File { items: Vec<QuestItem> }
-        let file: File = serde_json::from_str(json).map_err(|e| e.to_string())?;
-        Ok(QuestTable(file.items.into_iter().map(|i| (i.name.to_lowercase(), i)).collect()))
+        Ok(QuestTable(quest_items(json)?.into_iter().map(|i| (i.name.to_lowercase(), i)).collect()))
     }
     pub fn find(&self, name: &str) -> Option<&QuestItem> { self.0.get(&name.trim().to_lowercase()) }
+}
+
+/// Every quest item of a game's file.
+pub fn quest_items(json: &str) -> Result<Vec<QuestItem>, String> {
+    #[derive(Deserialize)]
+    struct File { items: Vec<QuestItem> }
+    serde_json::from_str::<File>(json).map(|f| f.items).map_err(|e| e.to_string())
 }
 
 /// The name of a copied quest item.

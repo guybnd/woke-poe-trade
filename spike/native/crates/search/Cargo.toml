@@ -9,6 +9,8 @@ woke-base = { path = "../base" }
 woke-clock = { path = "../clock" }
 woke-core = { path = "../core" }
 woke-net = { path = "../net" }
+woke-pob = { path = "../pob" }
+woke-price = { path = "../price" }
 woke-search-rows = { path = "../search-rows" }
 woke-settings = { path = "../settings" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
@@ -17,3 +19,4 @@ serde_json = { workspace = true, features = ["float_roundtrip", "raw_value"] }
 
 [dev-dependencies]
 flate2 = "1"
+woke-mechanics = { path = "../mechanics" }

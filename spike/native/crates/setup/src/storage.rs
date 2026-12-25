@@ -5,8 +5,8 @@
 //!
 //! Only `KEYS` of the app's own page are taken. The same files hold the
 //! storage of every site a tool showed, so the copy is gone again as soon as it
-//! is read, and nothing else in it is looked at. The one site whose own things
-//! are asked for too is poe.re (`poe_re`).
+//! is read, and nothing else in it is looked at. The only sites whose own
+//! things are asked for too are the three of `poe_re`.
 use crate::files::{Fail, make_dir};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap};

@@ -81,6 +81,8 @@ pub enum Word {
     Show(String),
     /// Work of the marks over the game, by its key's target.
     Marks(String),
+    /// A line of a feature's own at the foot of the game, for so long.
+    Note(String, std::time::Duration),
     /// A feature shows something over the game, or takes it away.
     Over(Value),
     /// The player wants the prices tried again, after a download that failed.
@@ -103,7 +105,7 @@ pub struct Host {
     /// What works with no window open.
     pub features: Arc<Features>,
     pub chats: Arc<crate::features::Chats>,
-    log: Arc<LogFor>,
+    log: Arc<Mutex<LogFor>>,
     mouths: Arc<Mouths>,
     tell: UnboundedSender<Word>,
     playing: Mutex<Playing>,
@@ -155,10 +157,10 @@ struct Builds(Pob);
 impl Part for Builds {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.0.answer(op, args) }
 }
-/// Who the game's log is followed for.
+/// Who the game's log is followed for. Locked while it is told to begin or stop: of two at once the later has the last word.
 #[derive(Default)]
-struct LogFor { page: AtomicBool, features: AtomicBool }
-struct Log(Arc<Background>, UnboundedSender<Word>, Arc<LogFor>);
+struct LogFor { page: bool, features: bool }
+struct Log(Arc<Background>, UnboundedSender<Word>, Arc<Mutex<LogFor>>);
 impl Part for Log {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
         let said = self.0.answer(op, args);
@@ -169,9 +171,10 @@ impl Part for Log {
     fn flush(&self, within: Duration) -> bool { self.0.flush(within) }
     fn event(&self, name: &str, payload: &Value) -> bool {
         if name == "CLIENT->MAIN::update-host-config" {
-            // The page may need no log any more, but features do.
-            self.2.page.store(payload["wokeGameLog"] != false, Relaxed);
-            if self.2.features.load(Relaxed) { self.0.follow_log(payload["clientLog"].as_str()) } else { self.0.config(payload) }
+            let mut wants = lock(&self.2);
+            wants.page = payload["wokeGameLog"] != false;
+            // The features' log is the one in the settings (`follow_log`). What a page says may be older, or none at all.
+            if !wants.features { self.0.config(payload) }
         }
         false
     }
@@ -245,7 +248,8 @@ impl Ours { fn host(&self) -> Option<Arc<Host>> { self.host.get()?.upgrade() } }
 impl woke_setup::Desk for Ours {
     fn pick(&self, ask: &Ask) -> Option<PathBuf> { woke_setup::windows::pick(ask, None) }
     fn places(&self) -> woke_setup::Places { woke_setup::windows::places() }
-    fn game_log(&self) -> Option<String> { self.host()?.desk().background.log_path() }
+    /// None too for one that is waited for: the Toolkit then says that it isn't found.
+    fn game_log(&self) -> Option<String> { self.host()?.desk().background.log_path().filter(|p| std::path::Path::new(p).is_file()) }
     fn open_setup(&self) -> bool { self.host().is_some_and(|h| h.open_setup()) }
     fn close_setup(&self) { let _ = self.tell.unbounded_send(Word::ShutSetup); }
     fn can_restart(&self) -> bool { true }
@@ -432,24 +436,28 @@ impl Host {
     /// which is the other game's when the player changed games.
     pub fn rest(&self, desk: &Desk) {
         *lock(&self.mouths.tools) = None;
-        self.log.page.store(false, Relaxed);
-        if !self.log.features.load(Relaxed) { desk.background.stop_log() }
+        let mut wants = lock(&self.log);
+        wants.page = false;
+        if !wants.features { desk.background.stop_log() }
     }
     /// The features need the game's log, page or no page. Not on the window's
     /// thread: it may make the game's calls. Again after every change of the
     /// settings or the game: following the same one goes on.
     pub fn follow_log(&self) {
+        // The game with its own calls: one path must not go to the other game's.
+        let (poe2, desk) = {
+            let mut now = lock(&self.playing);
+            (now.poe2, if self.features.any() { Some(self.desk_of(&mut now)) } else { now.desk.clone() })
+        };
+        let mut wants = lock(&self.log);
         if self.features.any() {
-            self.log.features.store(true, Relaxed);
-            let (all, poe2) = (self.setup.settings(), lock(&self.playing).poe2);
-            self.desk().background.follow_log(if poe2 { &all["woke"]["poe2"]["clientLog"] } else { &all["clientLog"] }.as_str());
-        } else if self.log.features.swap(false, Relaxed) && !self.log.page.load(Relaxed) {
-            let desk = lock(&self.playing).desk.clone();
-            if let Some(d) = desk { d.background.stop_log() }
-        }
+            wants.features = true;
+            let all = self.setup.settings();
+            if let Some(d) = desk { d.background.follow_log(if poe2 { &all["woke"]["poe2"]["clientLog"] } else { &all["clientLog"] }.as_str()) }
+        } else if std::mem::take(&mut wants.features) && !wants.page && let Some(d) = desk { d.background.stop_log() }
     }
     /// Nothing for `follow_log` to do: nobody but a page wants it, now or before.
-    pub fn log_is_the_pages(&self) -> bool { !self.features.any() && !self.log.features.load(Relaxed) }
+    pub fn log_is_the_pages(&self) -> bool { !self.features.any() && !lock(&self.log).features }
 
     /// What reads the game's screen.
     pub fn sight(&self) -> Option<Arc<Sight>> { lock(&self.playing).sight.clone() }

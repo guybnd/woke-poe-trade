@@ -616,7 +616,7 @@ fn every_icon_has_its_sign() {
         let f = Facts::of(g);
         for i in f.icons.values().map(|i| &i.fa).chain(f.tool_icons.values().map(|i| &i.fa)) {
             let name = i.rsplit(' ').next().unwrap();
-            assert!(crate::glyph(name) != '\u{f2d0}' || name == "fa-window-maximize", "{i}");
+            assert!(woke_ui::signs::glyph(name) != '\u{f2d0}' || name == "fa-window-maximize", "{i}");
         }
     }
 }

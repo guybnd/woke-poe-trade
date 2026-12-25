@@ -6,7 +6,7 @@ use woke_ui::parts::entry::{lines_box, text_box, whole_box};
 use woke_ui::parts::hotkey::{Rules, hotkey};
 use woke_ui::parts::{On, on};
 
-struct Page { now: Value, sets: usize, gone: bool, other: FocusHandle, /** The overlay is shut. */ away: bool, /** Its feature hasn't answered yet. */ late: bool }
+struct Page { now: Value, sets: usize, /** The first box isn't there. */ gone: bool, /** The overlay is shut. */ away: bool, other: FocusHandle, /** Its feature hasn't answered yet. */ late: bool }
 impl Page {
     fn put<T: Into<Value> + 'static>(&self, key: &'static str, cx: &Context<Self>) -> On<T> {
         let me = cx.weak_entity();
@@ -32,7 +32,7 @@ impl Render for Page {
 fn page(cx: &mut TestAppContext) -> (Entity<Page>, &mut VisualTestContext) {
     cx.update(woke_ui::text_input::bind_keys);
     let first = json!({ "number": 2., "may": null, "one": "a", "whole": "b", "lines": "c", "key": "F5" });
-    let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, gone: false, other: cx.focus_handle(), away: false, late: false });
+    let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, gone: false, away: false, other: cx.focus_handle(), late: false });
     // Nothing hears that it was left in a window that isn't in front.
     cx.update(|w, _| w.activate_window());
     cx.run_until_parked();

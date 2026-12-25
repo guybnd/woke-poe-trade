@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 use woke_boss_runs::feature::BossRuns;
 use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
+use woke_builds::{feature::Builds, ui::{BuildIcon, BuildsWindow}};
 use woke_campaign::{feature::{GUIDE, Levelling}, labs::Labs, ui::{dock::{GuideIcon, LabIcon, TimerIcon}, lab::LabWindow, timer::TimerWindow}};
 use woke_challenges::{feature::Challenges, ui::{ChallengesIcon, ChallengesWindow}};
 use woke_craft::{feature::Craft, lab_gems::LabGems, ui::{CraftWindow, LabGemsIcon, LabGemsWindow}};
@@ -20,11 +21,14 @@ use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_mechanics::{feature::Mechanics, ui::{MechanicsIcon, MechanicsWindow}};
 use woke_reads::{essence::Essences, solver::Solver, soul_cores::SoulCores, ui::{EssenceIcon, EssenceWindow, SolverIcon, SolverWindow, SoulCoresWindow, WickermanIcon, WickermanWindow}, wickerman::Wickerman};
+use woke_on_tree::feature::{OnTree, Sources};
 use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsIcon, FlipsWindow, MarketIcon, MarketWindow};
 use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_regex_library::{feature::Regexes, ui::RegexWindow};
 use woke_scrying::{feature::Scrying, ui::ScryingWindow};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
+use woke_search::kept::Strategies;
+use woke_search_rows::{Offers, saved::{Keeps, SavedItems}};
 use woke_settings::Game;
 use woke_settings_window::{feature::Options, ui::SettingsWindow};
 use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
@@ -33,7 +37,7 @@ use woke_map_mods::{feature::MapMods, ui::{MapCheckWindow, MapModsWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
-fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
+fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     let kept = host.clone();
     // Outlives the feature: one made anew after a fault doesn't announce the same offers.
     let host = host.clone();
@@ -55,6 +59,9 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
     to.add(Wickerman::default);
     to.add(Craft::new);
     to.add(LabGems::default);
+    let builds = to.add(|| Builds::new(Arc::new(Asks { root })));
+    let from = Sources { build: Some(woke_builds::drawn::source(builds)), atlas: None };
+    to.add(move || OnTree::new(drawn.clone(), from.clone()));
     to.add(Recorder::default);
     to.add(Market::default);
     to.add(Flips::default);
@@ -85,6 +92,10 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Wickerman>() { to.add(move |at, w, cx| WickermanWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Craft>() { to.add(move |at, w, cx| CraftWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<LabGems>() { to.add(move |at, w, cx| LabGemsWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Builds>() {
+        let searches = of.get::<Searches>();
+        to.add(move |at, w, cx| BuildsWindow::new(at, h.clone(), searches.clone(), w, cx))
+    }
     if let Some((h, saved)) = of.get::<Market>().zip(of.get::<Recorder>()) { to.add(move |at, w, cx| { let mine = h.of(at.id); MarketWindow::new(at, mine, saved.clone(), w, cx) }) }
     if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| { let mine = h.of(at.id); FlipsWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
@@ -94,8 +105,24 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Challenges>() { to.add(move |at, w, cx| ChallengesWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Scrying>() { to.add(move |at, w, cx| ScryingWindow::new(h.clone(), at, w, cx)) }
 }
-/// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
-pub const NO_WINDOW: [&str; 1] = [GUIDE];
+/// Tools with no window among the others, all of whose work is done here: the page leaves them out as well.
+pub const NO_WINDOW: [&str; 2] = [GUIDE, woke_settings::opens::SEARCH];
+/// What the tools' own work lists in the Ctrl + Space search, a line each.
+pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
+    let mut saved: Vec<Arc<dyn Keeps>> = vec![];
+    if let Some(h) = of.get::<Regexes>() { saved.push(Arc::new(woke_regex_library::search_box::InSearch(h))) }
+    saved.push(Arc::new(Strategies));
+    if let Some(h) = of.get::<Builds>() { saved.push(Arc::new(woke_builds::search_box::InSearch::new(h))) }
+    if let Some(h) = of.get::<Searches>() { saved.push(Arc::new(woke_searches::search_box::InSearch(h))) }
+    let mut all: Vec<Arc<dyn Offers>> = vec![Arc::new(SavedItems(saved))];
+    if let Some(h) = of.get::<Builds>() {
+        all.push(Arc::new(woke_builds::search_box::InUse(h.clone())));
+        all.push(Arc::new(woke_builds::search_box::Yours(h)));
+    }
+    all.extend(woke_campaign::offers::all());
+    all.extend(woke_mechanics::offers::all());
+    all
+}
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature
 /// wants it, with the window shut too.
 pub fn sites(of: &Features, cx: &mut gpui::App) {
@@ -104,29 +131,34 @@ pub fn sites(of: &Features, cx: &mut gpui::App) {
 }
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
 pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
-    if let Some(h) = of.get::<Trades>() { to.add(&h, |h, _| Some(Box::new(TradesIcon::new(h))), cx) }
-    if let Some(h) = of.get::<Searches>() { to.add(&h, |h, _| Some(Box::new(LiveIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Trades>() { to.add(&h, |h, _| Some(Box::new(TradesIcon::new(h))), cx); }
+    if let Some(h) = of.get::<Searches>() { to.add(&h, |h, _| Some(Box::new(LiveIcon::new(h))), cx); }
     if let Some(h) = of.get::<Levelling>() {
-        to.add(&h, |h, _| Some(Box::new(GuideIcon::new(h))), cx);
+        if let Some(t) = of.get::<OnTree>() { to.add(&h, move |h, _| Some(Box::new(GuideIcon::new(h, t.clone()))), cx); }
         to.add(&h, |h, _| Some(Box::new(TimerIcon::new(h))), cx);
     }
-    if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx) }
-    if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx) }
-    if let Some(h) = of.get::<Mechanics>() { to.add(&h, |h, _| Some(Box::new(MechanicsIcon::new(h))), cx) }
-    if let Some(h) = of.get::<Essences>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(EssenceIcon::new(h)) as _), cx) }
-    if let Some(h) = of.get::<Solver>() { to.add(&h, |h, game| (game == Game::Poe2).then(|| Box::new(SolverIcon::new(h)) as _), cx) }
-    if let Some(h) = of.get::<Wickerman>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(WickermanIcon::new(h)) as _), cx) }
-    if let Some(h) = of.get::<LabGems>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabGemsIcon::new(h)) as _), cx) }
-    if let Some(h) = of.get::<Market>() { to.add(&h, |h, _| Some(Box::new(MarketIcon(h))), cx) }
-    if let Some(h) = of.get::<Flips>() { to.add(&h, |h, _| Some(Box::new(FlipsIcon(h))), cx) }
-    if let Some(h) = of.get::<Decks>() { to.add(&h, |h, _| Some(Box::new(DecksIcon(h))), cx) }
-    if let Some(h) = of.get::<Challenges>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(ChallengesIcon::new(h)) as _), cx) }
+    if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx); }
+    if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx); }
+    if let Some(h) = of.get::<Mechanics>() { to.add(&h, |h, _| Some(Box::new(MechanicsIcon::new(h))), cx); }
+    if let Some(h) = of.get::<Essences>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(EssenceIcon::new(h)) as _), cx); }
+    if let Some(h) = of.get::<Solver>() { to.add(&h, |h, game| (game == Game::Poe2).then(|| Box::new(SolverIcon::new(h)) as _), cx); }
+    if let Some(h) = of.get::<Wickerman>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(WickermanIcon::new(h)) as _), cx); }
+    if let (Some(h), Some(t)) = (of.get::<Builds>(), of.get::<OnTree>()) {
+        let drawn = t.clone();
+        let icon = to.add(&h, move |h, _| Some(Box::new(BuildIcon::new(h, t.clone()))), cx);
+        to.also(icon, &drawn, cx);
+    }
+    if let Some(h) = of.get::<LabGems>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabGemsIcon::new(h)) as _), cx); }
+    if let Some(h) = of.get::<Market>() { to.add(&h, |h, _| Some(Box::new(MarketIcon(h))), cx); }
+    if let Some(h) = of.get::<Flips>() { to.add(&h, |h, _| Some(Box::new(FlipsIcon(h))), cx); }
+    if let Some(h) = of.get::<Decks>() { to.add(&h, |h, _| Some(Box::new(DecksIcon(h))), cx); }
+    if let Some(h) = of.get::<Challenges>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(ChallengesIcon::new(h)) as _), cx); }
 }
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
-    let features = Arc::new(Features::new(Arc::new(Ours { host: host.clone(), tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
-    all(&features, &host);
+    let features = Arc::new(Features::new(Arc::new(Ours { host: host.clone(), tell: tell.clone(), chats: chats.clone() }), Played::new(Game::Poe1, "")));
+    all(&features, &host, Arc::new(Drawn(tell)));
     (features, chats)
 }
 
@@ -154,6 +186,13 @@ pub fn data_is(game: Game, root: &std::path::Path) -> bool {
 }
 
 fn root(game: Game) -> PathBuf { lock(&ROOTS)[usize::from(game == Game::Poe2)].clone().unwrap_or_else(crate::paths::data) }
+
+/// What is put over the game's own tree.
+struct Drawn(UnboundedSender<Word>);
+impl woke_on_tree::feature::Outside for Drawn {
+    fn draw(&self, what: Value) { let _ = self.0.unbounded_send(Word::Over(what)); }
+    fn say(&self, text: &str, stays: Duration) { let _ = self.0.unbounded_send(Word::Note(text.into(), stays)); }
+}
 
 struct Ours { host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>, chats: Arc<Chats> }
 impl Ours {

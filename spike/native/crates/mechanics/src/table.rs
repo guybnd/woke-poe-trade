@@ -14,7 +14,7 @@ impl TryFrom<String> for Names {
     type Error = regex::Error;
     fn try_from(s: String) -> Result<Names, regex::Error> { Regex::new(&s).map(Names) }
 }
-impl Names { pub fn has(&self, name: &str) -> bool { self.0.is_match(name) } }
+impl Names { pub fn regex(&self) -> &Regex { &self.0 } pub fn has(&self, name: &str) -> bool { self.0.is_match(name) } }
 
 /// What the kinds of a group go by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

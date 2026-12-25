@@ -81,9 +81,9 @@ itself. `windows::todays_folder()` is where today's app keeps them.
 ## Someone who used this app before
 
 `poe_re::once(kept, source)`, after both and with today's app closed: the filters
-saved on the pages of poe.re and poe2.re, once, from the same files and into
-`poe-re.json` and `poe2-re.json`. Those two sites only, and nothing that looks like
-a login. `poe_re::script(kept)` puts them into the site's page when it opens in a
+saved on the pages of poe.re and poe2.re and the ticks in the challenge guide, once,
+from the same files and into `poe-re.json`, `poe2-re.json` and `challenge-guide.json`.
+Those three sites only, and nothing that looks like a login. `poe_re::script(kept)` puts them into the site's page when it opens in a
 tool, and only what it doesn't have.
 
 `catch_up::once(kept, source)`, after `takeover::at_start` had nothing to do:

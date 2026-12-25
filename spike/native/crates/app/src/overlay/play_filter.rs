@@ -31,7 +31,9 @@ impl Overlay {
             // Drawn by the overlay itself.
             let up = f.read(cx).new_file_steps().is_some();
             if up || steps { cx.notify() }
-            if std::mem::replace(&mut steps, up) != up && this.active { this.web.read(cx).show_trade(this.trade_seen(cx)) }
+            // Not once "I've done it" has the line typed: a site that opens would take the keyboard from the game.
+            let typed = { let f = f.read(cx); !up && f.reload().is_some() && f.new_file_hint().is_none() };
+            if std::mem::replace(&mut steps, up) != up && this.active && !typed { this.show_trade(this.trade_seen(cx), cx) }
         }));
         cx.subscribe(filter, |this, _, e: &woke_filter_ui::FilterEvent, cx| if matches!(e, woke_filter_ui::FilterEvent::Rested) { this.give_back(cx) }).detach();
         let now = state(filter.read(cx));

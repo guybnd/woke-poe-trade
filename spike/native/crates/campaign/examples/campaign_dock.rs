@@ -51,12 +51,13 @@ fn scene(game: Game, which: i64, part: f64, pins: Value, eye: &mut Eye) -> Scene
     let app = Arc::new(Fake { settings: Mutex::new(config.clone()), docs: Mutex::default(), links: Mutex::default(), build, layout: Mutex::new(Ok(format!("https://www.poelab.com/labfiles/{}_uber.jpg", woke_base::time::utc_date(now_ms() as f64)))), lines });
     let all = Features::new(app.clone(), Played::new(game, "Mirage"));
     let (runs, labs) = (all.add(Levelling::default), all.add(Labs::default));
+    let draws = all.add(|| woke_on_tree::feature::OnTree::new(Arc::new(NoTree), Default::default()));
     all.settings(&|_| true);
     all.log_opened(Opened { path: "log".into(), poe2, id: 1, at: app.lines.len() as u64 });
     let play = eye.win.update(&mut eye.cx, |st, _, cx| {
         let play = cx.new(|cx| {
             let mut p = Play::new(Rc::new(RefCell::new(Settings::new(game, config))), 0., cx);
-            p.add(&runs, |h, _| Some(Box::new(GuideIcon::new(h))), cx);
+            p.add(&runs, move |h, _| Some(Box::new(GuideIcon::new(h, draws.clone()))), cx);
             p.add(&runs, |h, _| Some(Box::new(TimerIcon::new(h))), cx);
             p.add(&labs, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx);
             p.state(true, false, false, cx);
@@ -69,6 +70,8 @@ fn scene(game: Game, which: i64, part: f64, pins: Value, eye: &mut Eye) -> Scene
     eye.settle();
     Scene { app, all, runs, labs, play }
 }
+struct NoTree;
+impl woke_on_tree::feature::Outside for NoTree { fn draw(&self, _: Value) {} fn say(&self, _: &str, _: std::time::Duration) {} }
 struct Eye { cx: HeadlessAppContext, win: WindowHandle<Stage>, out: PathBuf }
 impl Eye {
     fn new(out: PathBuf) -> Eye {

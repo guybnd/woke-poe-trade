@@ -52,3 +52,28 @@ fn as_today() {
     assert!(bad.is_empty(), "{} of {n} differ\n{}", bad.len(), bad.iter().step_by((bad.len() / 25).max(1)).cloned().collect::<Vec<_>>().join("\n"));
     assert!(n > 5000, "only {n}");
 }
+
+#[test]
+fn the_search_knows_the_same_items() {
+    let ours = woke_filter_ui::takes::items(&tables(Game::Poe2));
+    let key = |name: &str, unique: bool| (name.to_string(), unique);
+    let today: Vec<Value> = golden::<All>("takes-poe2").items.into_iter().filter(|v| !v["name"].as_str().unwrap().starts_with("[DNT]")).collect();
+    let mut seen = HashSet::new();
+    for v in &today {
+        let k = key(v["name"].as_str().unwrap(), v["rarity"] == "Unique");
+        let Some((f, _)) = ours.iter().find(|(f, _)| k == key(&f.name, f.rarity.as_deref() == Some("Unique"))) else { panic!("{} is missing", v["name"]) };
+        // A logbook is listed twice, with and without its class.
+        if !seen.insert(k) { continue }
+        assert_eq!(f.item_class.as_deref(), v["itemClass"].as_str(), "{}", v["name"]);
+        assert_eq!((f.rarity.as_deref(), f.identified), (v["rarity"].as_str(), v["identified"].as_bool()), "{}", v["name"]);
+        for (n, got) in [("stackSize", f.stack_size), ("gemLevel", f.gem_level), ("itemLevel", f.item_level), ("waystoneTier", f.waystone_tier), ("socketCount", f.socket_count)] { assert_eq!(got, v[n].as_f64(), "{} {n}", v["name"]) }
+    }
+    let more: Vec<_> = ours.iter().filter(|(f, _)| !f.name.starts_with("[DNT]") && !seen.contains(&key(&f.name, f.rarity.as_deref() == Some("Unique")))).map(|(f, _)| &f.name).collect();
+    assert!(more.is_empty(), "today's app doesn't list {more:?}");
+    let named = |typed: &str| woke_filter_ui::takes::named(&ours, typed).into_iter().map(|i| ours[i].0.name.to_string()).collect::<Vec<_>>();
+    assert_eq!(named("waystone"), ["Waystone (Tier 1)", "Waystone (Tier 10)", "Waystone (Tier 11)"]);
+    assert_eq!(named(" Exalted Orb ")[0], "Exalted Orb");
+    assert_eq!(named("ex"), [""; 0]);
+    // Three letters only find a name's start.
+    assert!(named("orb").iter().all(|n| n.starts_with("Orb")));
+}

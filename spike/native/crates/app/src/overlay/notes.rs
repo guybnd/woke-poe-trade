@@ -55,6 +55,7 @@ impl Overlay {
             Own::Strictness => if let (Some(back), Some(f)) = (self.undo.take(), &self.filter) { f.update(cx, |f, cx| f.undo_switch(back, cx)) },
             Own::Window(id, kind) => self.show_again(id, kind, cx),
             Own::Said(n) => if let (true, Some(undo), Some(win)) = (self.left.0 == n, self.left.1.take(), self.win) { cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| undo((), w, cx)); }) },
+            Own::Search => self.undo_search(cx),
         }
     }
     /// Ctrl + Z: the newest note with an Undo, in whichever window it stands. False: there is none.

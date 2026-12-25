@@ -3,6 +3,9 @@
 //! Everything is measured once when the tooltip opens; drawing only places it.
 #[path = "item_tip_gem.rs"]
 pub(crate) mod gem;
+pub use gem::{GemView, cut_from};
+/// Reads what a gem's tooltip says, off the window's thread. Till then the two above have nothing.
+pub fn warm(poe2: bool) { named::read(poe2) }
 #[path = "item_tip_inspect.rs"]
 pub(crate) mod inspect;
 #[path = "item_tip_named.rs"]

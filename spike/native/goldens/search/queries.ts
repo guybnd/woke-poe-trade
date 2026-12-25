@@ -29,6 +29,13 @@ const MORE = {
     'chaos', 'timeless', 'timeless jewel', 'glorious vanity', 'simulacrum', 'sacrifice', 'stygian vise', 'abyss jewel', 'chisel', 'blessed', 'jeweller', 'jewellers', 'wisdom', 'awakener', 'orb of dominance', "hunter's exalted orb"
   ],
   poe2: [
+    // Every kind of answer of PoE 2's own at least twice.
+    'waystone planner', 'waystone plan pack', 'waystone plan monster rarity', 'waystone planner waystones', 'dangerous waystone mods', 'desecrated waystone mods', 'fire waystone mod', 'waystone mods', 'waystone mods more pack size', 'best waystone mods for effectiveness',
+    'breach tablet mods', 'delirium tablet mods', 'tablet mods rarity', "collector's", 'of the cartographer', 'breeding mod', 'remnant mods', 'remnant crit', 'expedition remnant monsters', 'sagas', 'logbook mods', 'logbook boss',
+    'expedition prices', 'abyss prices', 'delirium', 'ritual', 'trials prices', 'citadels', 'conquerors loot', 'juice breach', 'juice bosses', 'gold juice', 'tablets for rarity', 'juice waystones', 'juice advisor', 'juice encounters',
+    'omen guide', 'omens for chaos orb', 'omen of the hunt', 'omen of light', 'runes for boots', 'soul cores', 'idols', 'legacies', 'socketables', 'abyssal eyes', 'helmet mana', 'gloves attack speed', 'mace runes', 'body armour soul cores',
+    'grudgelash', 'the black crow', 'burial bog', 'vaal max res', 'vaal mace', 'vaal movement speed', 'corrupt ring life', 'vaal shield', 'drought iii', 'time paradox 2', 'blood mist', 'ghastly scythe', 'afflictions', 'exchange', 'exchange divine', 'flip exalted', 'towers', 'atlas progress',
+    'charms', 'all flasks', 'greater essence of ice', 'essence of the breach', 'weapon phys', 'ring cold res', 'jewel mods', 'charm charges', 'es body armour', 'with bows', 'unid ruby ring', 'unidentified gemini bow', 'unid silk robe',
     'kaom', "KAOM'S", 'the', 'a', 'ex', '  head  ', 'orb of', 'rune', 'perfect', 'greater jeweller', 'lesser', 'regal', 'vaal orb', 'chance', 'annul', 'mirror of kalandra', 'mirrr', 'hedhunter', 'exaltd orb', 'headhunter', 'temporalis', 'astramentis', 'adonia', 'atziris disdain',
     '10 divines', '3 div in ex', '1.5k ex', '0.1 + 0.2', '(2+3)*4', '50 / 7', '5 div - 20 ex', '1 mirror', '1 mirror in div', '100 chaos', 'day', 'countdown', 'reforge', '3 to 1',
     'ruby ring', 'sapphire ring', 'stellar amulet', 'expert', 'boots', 'gloves', 'gemini bow', 'quarterstaff', 'focus', 'tower shield', 'sceptre',

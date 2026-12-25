@@ -216,6 +216,25 @@ fn poe1() { crafts(false) }
 #[test]
 fn poe2() { crafts(true) }
 
+/// Picked in the Ctrl + Space search, with its window shut: a base comes Normal at item level 82, a unique with its mods.
+#[test]
+fn entries() {
+    for poe2 in [false, true] {
+        let mut d = Desk::new(poe2, Duration::from_secs(70));
+        let game = if poe2 { Game::Poe2 } else { Game::Poe1 };
+        let data = woke_core::GameData::load(&public(), game).unwrap();
+        let of = |ns, name: &str| data.items_by_ref(ns, name).unwrap()[0].clone();
+        let (base, unique) = if poe2 { ("Ruby Ring", "Astramentis") } else { ("Ruby Ring", "Headhunter") };
+        d.h.act(Do::Entry(of(woke_core::Namespace::Item, base)));
+        let b = d.until("a base", |s| s.phase == Phase::Item).bench.clone().unwrap();
+        assert_eq!((b.item.base.as_str(), b.item.rarity, b.item.level), (base, Rarity::Normal, 82));
+        assert_eq!(*d.app.opened.lock().unwrap(), [KIND]);
+        d.h.act(Do::Entry(of(woke_core::Namespace::Unique, unique)));
+        let b = d.until("a unique", |s| s.bench.as_ref().is_some_and(|b| b.item.rarity == Rarity::Unique)).bench.clone().unwrap();
+        assert!(b.stacked() && !b.item.mods.is_empty() && !b.rolls.is_empty(), "{:?}", b.item.mods.len());
+    }
+}
+
 /// Shut, it lets the game's files go, and has the craft again when it opens.
 #[test]
 fn lets_go() {

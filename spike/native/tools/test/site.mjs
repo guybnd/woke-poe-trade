@@ -3,7 +3,7 @@
 import http from 'node:http'
 
 export const PINK = (r, g, b) => r > 180 && g < 40 && b > 180
-const PAGE = `<!doctype html><title>Woke test site</title><style>html,body{margin:0;height:100%;background:#c800c8}input{position:fixed;left:40px;bottom:40px;width:200px}</style><input>
+export const PAGE = `<!doctype html><title>Woke test site</title><style>html,body{margin:0;height:100%;background:#c800c8}input{position:fixed;left:40px;bottom:40px;width:200px}</style><input>
 <script>
 const say = what => fetch('/said?' + encodeURIComponent(what))
 addEventListener('keydown', e => say('key ' + (e.ctrlKey ? 'Ctrl+' : '') + (e.shiftKey ? 'Shift+' : '') + e.code), true)

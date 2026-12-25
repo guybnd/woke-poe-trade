@@ -35,6 +35,10 @@ pub fn segmented<T: Copy + PartialEq + 'static, S: Clone + Into<SharedString>>(i
 pub fn segmented_told<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, &'static str)], set: On<T>) -> Stateful<Div> {
     parts_of(id, now, all.iter().map(|(v, label, says)| (*v, (*label).into(), None, GOLD_HI, *says)), set)
 }
+/// Each part with a sign, its colour when lit, and its words on hover.
+pub fn segmented_signs<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, char, Rgba, &'static str)], set: On<T>) -> Stateful<Div> {
+    parts_of(id, now, all.iter().map(|(v, label, sign, ink, says)| (*v, (*label).into(), Some(*sign), *ink, *says)), set)
+}
 fn parts_of<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: impl Iterator<Item = (T, SharedString, Option<char>, Rgba, &'static str)>, set: On<T>) -> Stateful<Div> {
     div().placed(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.enumerate().map(|(i, (v, label, sign, ink, says))| {
         let (lit, set) = (v == now, set.clone());
@@ -109,11 +113,22 @@ pub fn number_or_none(id: impl Into<SharedString>, v: Option<f64>, none: &'stati
 }
 #[allow(clippy::too_many_arguments)]
 fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static str, width: f32, can_be_none: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    let (field, at) = number_field(id, v, none, can_be_none, false, set, window, cx);
+    well(field.read(cx).is_focused(window)).relative().flex().flex_none().items_center().w(px(width)).h(crate::look::tall(22.)).px(px(5.)).children(at).child(div().flex_1().min_w_0().child(field))
+        .when(!unit.is_empty(), |d| d.child(div().flex_none().num(XS).text_color(FAINT).child(unit))).into_any_element()
+}
+/// `number_or_none` with no box of its own, as wide as it's told and to the right: for a chip.
+pub fn plain_number(id: impl Into<SharedString>, v: Option<f64>, none: &'static str, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    let (field, at) = number_field(id.into(), v, none, true, true, set, window, cx);
+    div().relative().flex_none().w(px(width)).children(at).child(field).into_any_element()
+}
+#[allow(clippy::too_many_arguments)]
+fn number_field(id: SharedString, v: Option<f64>, none: &'static str, can_be_none: bool, plain: bool, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> (Entity<Field>, Option<AnyElement>) {
     let first = set.clone();
     let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, move |_, _| Calls::new(v, first));
     let (its, last) = (calls.clone(), calls.clone());
     let state = window.use_keyed_state(id.clone(), cx, move |window, cx| {
-        let field = cx.new(|cx| { let mut f = Field::number(none, window, cx); f.set_value(v, cx); f });
+        let field = cx.new(|cx| { let f = Field::number(none, window, cx); let mut f = if plain { f.plain() } else { f }; f.set_value(v, cx); f });
         let heard = cx.subscribe_in(&field, window, move |me: &mut Boxed, field, e: &FieldEvent, window, cx| {
             match e { FieldEvent::Focus => me.focused = true, FieldEvent::Blur => me.focused = false, FieldEvent::Changed => its.update(cx, |c, _| c.typed()), _ => {} }
             let typing = can_be_none && matches!(e, FieldEvent::Changed);
@@ -139,7 +154,6 @@ fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static st
     let in_use = focused || state.read(cx).focused;
     calls.update(cx, |c, _| c.drawn(v, in_use, set));
     if !in_use && field.read(cx).value() != v { field.update(cx, |f, cx| f.set_value(v, cx)) }
-    let at = can_be_none.then(|| crate::places::spot(move || id.clone())).flatten();
-    well(focused).relative().flex().flex_none().items_center().w(px(width)).h(crate::look::tall(22.)).px(px(5.)).children(at).child(div().flex_1().min_w_0().child(field))
-        .when(!unit.is_empty(), |d| d.child(div().flex_none().num(XS).text_color(FAINT).child(unit))).into_any_element()
+    let at = can_be_none.then(|| crate::places::spot(move || id.clone())).flatten().map(IntoElement::into_any_element);
+    (field, at)
 }

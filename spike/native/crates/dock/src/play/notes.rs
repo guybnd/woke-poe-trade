@@ -28,7 +28,7 @@ impl Place {
 }
 /// Whose Undo it is, when the app has it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Own { Scan, Strictness, /** A window of ours that was closed: its number in the settings, and its tool. */ Window(i64, &'static str), /** What a tool's window said before it went, by the app's number for it. */ Said(u64) }
+pub enum Own { Scan, Strictness, /** A window of ours that was closed: its number in the settings, and its tool. */ Window(i64, &'static str), /** Of what was done in the Ctrl + Space search. */ Search, /** What a tool's window said before it went, by the app's number for it. */ Said(u64) }
 pub enum Back { Icons(Undo, Option<Value>), Module(String), /** The page's own, by its number. */ Page(u64), /** A tool's: what it hears of, as of a click. */ Tool(Id, String, String), /** Of what a line of an item's menu did, by its number. */ Menu(u32), App(Own) }
 
 pub struct Note {
