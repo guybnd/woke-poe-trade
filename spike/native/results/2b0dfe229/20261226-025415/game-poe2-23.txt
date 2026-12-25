@@ -1,0 +1,112 @@
+   0.03  ## screen 2560 1440 144
+   0.75  ## app 22008 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 2" --rig --key "item-check.hotkey=Alt + I"
+   1.07    app: marks say {}
+   1.07    app: overlay where {"areas":[],"words":[]}
+   1.08    app: dock where {"areas":[],"words":[]}
+   1.08    app: filters where …\data\game-poe2-23-31\user\Documents\My Games\Path of Exile
+   1.08    app: tools: nothing needs the page with no tool open
+   1.08    app: game: Woke test 2
+   1.08    app: filters where …\data\game-poe2-23-31\user\Documents\My Games\Path of Exile 2
+   1.09    app: filters where …\data\game-poe2-23-31\user\Documents\My Games\Path of Exile 2
+   1.09    app: error [GameConfig] Failed to find game configuration file in the default location.
+   1.09    app: filters where …\data\game-poe2-23-31\user\Documents\My Games\Path of Exile 2
+   1.09    app: filters where …\data\game-poe2-23-31\user\Documents\My Games\Path of Exile 2
+   1.09    app: filters where …\data\game-poe2-23-31\user\Documents\My Games\Path of Exile 2
+   1.09    app: info [game log] PoE 2: follows …\data\game-poe2-23-31\poe2\Client.txt from 497
+   1.10    app: data: read in 9.0 ms
+   1.14    app: overlay where {"areas":[["scroll",[904,61,689,660]],["filters",[928,68,641,578]],["name",[928,68,201,36]],["rarity",[1137,69,112,34]],["corrupted",[929,114,192,34]],["num-4",[1404,69,162,23]],["word",[1416,67,30,27]],["less",[1504,65,18,31]],["box ",[1523,65,21,31]],["more",[1545,65,18,31]],["num-6",[1404,97,162,23]],["word",[1416,94,53,29]],["swap",[1470,102,20,13]],["less",[1492,92,18,32]],["box ",[1511,93,33,31]],["more",[1545,92,18,32]],["num-11",[1404,125,162,23]],["word",[1416,122,66,29]],["less",[1492,120,18,32]],["box ",[1511,121,33,31]],["more",[1545,120,18,32]],["armour",[930,176,542,45]],["chip-8",[1480,176,87,45]],["row-1",[930,242,637,87]],["tier-1",[936,255,30,27]],["text",[1169,251,153,29]],["compared-1",[1356,258,41,21]],["min-1",[1411,252,70,34]],["box min",[1411,253,70,31]],["max-1",[1484,252,70,34]],["box max",[1484,253,70,31]],["any-value-1",[1383,252,26,34]],["slider-1",[1020,300,324,13]],["Any",[1412,295,45,23]],["Near",[1457,295,51,23]],["Top",[1509,295,44,23]],["empty-3",[1472,360,89,22]],["row-5",[929,386,639,38]],["tier-5",[938,391,30,27]],["words-5",[1131,390,249,30]],["row-6",[929,424,639,38]],["tier-6",[938,429,30,27]],["words-6",[1173,428,165,30]],["empty-4",[1472,470,89,22]],["row-2",[930,500,637,87]],["unfold-2",[936,513,62,27]],["tier-2",[1005,513,30,27]],["text",[1121,509,249,29]],["min-2",[1411,510,70,34]],["box min",[1411,511,70,31]],["max-2",[1484,510,70,34]],["box max",[1484,511,70,31]],["any-value-2",[1383,510,26,34]],["slider-2",[1003,558,358,13]],["Any",[1412,553,45,23]],["Near",[1457,553,51,23]],["Top",[1509,553,44,23]],["add-0",[920,591,551,45]],["box Add a mod to search for…",[968,595,464,41]],["new-group",[1481,599,95,32]],["all",[939,148,49,29]],["fold",[998,148,119,29]],["all-Base",[1127,150,54,24]],["all-Any",[1182,150,50,24]],["all-Near",[1233,150,60,24]],["all-Top",[1294,150,48,24]],["all-By value",[1343,150,109,24]],["search",[929,659,118,37]],["bulk",[1055,659,140,37]],["trade",[1476,660,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,712]],["edge-bottom",[900,730,697,7]],["corner",[1591,719,18,18]]],"words":[["Body Armour",[928,68,177,36]],["3",[1523,65,21,31]],["80",[1511,93,33,31]],["20",[1511,121,33,31]],["Armour: #",[1175,251,141,29]],["2959",[1411,253,70,31]],["",[1484,253,70,31]],["#% increased Armour",[1131,390,249,30]],["# to Armour",[1173,428,165,30]],["+# total to Strength ",[1127,509,237,29]],["31",[1411,511,70,31]],["",[1484,511,70,31]],["",[968,595,464,41]],["league Standard",[1189,1,119,60]]]}
+   1.14    app: ready
+   9.42    app: no event told who is in front: Game, the app had Seen { game: false, open: false, kept: false, typing: false }
+   9.42    app: another one in front: in front is the game (0xa0c08f0), the overlay is shut
+   9.42    app: rig focus game=true overlay=false
+   9.42    app: window kept up by: nothing
+   9.69  ## ready
+   9.69    app: window kept up by: rig
+   9.69    app: rig did areas on: open=false active=false pinned=false hidden=false
+   9.69    app: overlay where {"areas":[],"words":[]}
+   9.96    app: rig did says /invite Someone: open=false active=false pinned=false hidden=false
+  10.11    app: rig over [1]
+  10.12    app: rig hover 1 true
+  10.25    app: rig click 1
+  10.25    app: rig pressed 1 at 200,250
+  10.25    app: rig line 1 asked
+  10.25    app: rig line 1 sent
+  10.31    app: rig let go outside 2
+  10.31    app: rig let go outside 3
+  10.31    app: rig let go 1
+  10.31    app: click on a place (grip): in front is the game (0xa0c08f0), the overlay is shut
+  11.15    app: a window's pictures: read ahead in 3.1 ms
+  11.37  PASS a click on a place that types a line: once, with the game in front all along: app ["rig did says /invite Someone: open=false active=false pinned=false hidden=false", "rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig line 1 asked", "rig line 1 sent", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place (grip): in front is the game (0xa0c08f0), the overlay is shut", "a window's pictures: read ahead in 3.1 ms"], game ["+Enter", "-Enter", "+Ctrl", "+V", "paste[/invite Someone]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0xa0c08f0 of process 20932
+  11.37  PASS no key stuck after a line asked for by a click: the game thinks [], Windows says []
+  11.37    app: rig did areas on: open=false active=false pinned=false hidden=false
+  11.78    app: rig over []
+  11.79    app: rig hover 1 false
+  13.54    app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  13.54    app: hotkey F5
+  14.78  PASS nobody in front: F5 brings the game back and types its line once: app ["nobody had the front, so the game was asked back: SetForegroundWindow returned true", "hotkey F5"], game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0xa0c08f0 of process 20932
+  14.78  PASS no key stuck after F5 with nobody in front: the game thinks [], Windows says []
+  14.78    app: rig did says /invite Someone: open=false active=false pinned=false hidden=false
+  16.39    app: rig over [1]
+  16.79    app: rig hover 1 true
+  16.79    app: rig click 1
+  16.79    app: rig pressed 1 at 200,250
+  16.79    app: rig line 2 asked
+  16.79    app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  16.85    app: rig let go outside 2
+  16.85    app: rig let go outside 3
+  16.85    app: rig let go 1
+  16.85    app: click on a place (grip): in front is the game (0xa0c08f0), the overlay is shut
+  16.95    app: rig line 2 sent
+  18.21  PASS nobody in front: a click on a place brings the game back and types its line once: app ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig line 2 asked", "nobody had the front, so the game was asked back: SetForegroundWindow returned true", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place (grip): in front is the game (0xa0c08f0), the overlay is shut", "rig line 2 sent"], game ["+Enter", "-Enter", "+Ctrl", "+V", "paste[/invite Someone]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0xa0c08f0 of process 20932
+  18.21  PASS no key stuck after a click on a place with nobody in front: the game thinks [], Windows says []
+  18.21    app: rig did areas on: open=false active=false pinned=false hidden=false
+  18.36    app: rig over []
+  18.36    app: rig hover 1 false
+  20.09    app: rig did chat hello: open=false active=false pinned=false hidden=false
+  20.34    app: nobody had the front, so the game was asked back: SetForegroundWindow returned false
+  20.34    app: dropped a chat command: the game didn't take the keyboard
+  20.34    app: rig dropped hello
+  20.34    app: rig why away
+  20.34    app: a note was shown
+  20.34    app: note: Not sent: "hello". The game wasn't in front, try again.
+  20.34    app: window kept up by: rig, dock
+  20.34    app: dock over the game: a note
+  20.37    app: overlay where {"areas":[],"words":[["Not sent: \"hello\". The game wasn't in front, try again.",[1096,1338,373,27]]]}
+  21.89  FAIL nobody in front: a line with no key or click behind it is dropped and told, and not typed later: app ["rig did chat hello: open=false active=false pinned=false hidden=false"], game ["press", "let go"], in front WokeActsGame 0xa0c08f0 of process 20932
+  22.46  ## picture taken
+  24.04    app: rig did chat hello: open=false active=false pinned=false hidden=false
+  24.04    app: nobody had the front, so the game was asked back: SetForegroundWindow returned false
+  24.04    app: dropped a chat command: the game didn't take the keyboard
+  24.04    app: rig dropped hello
+  24.04    app: rig why away
+  24.04    app: a note was shown
+  24.04    app: note: Not sent: "hello". The game wasn't in front, try again.
+  24.39    app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  24.39    app: hotkey F5
+  25.43  PASS nobody in front: F5 still works after such a line, and types only its own: app ["rig did chat hello: open=false active=false pinned=false hidden=false", "nobody had the front, so the game was asked back: SetForegroundWindow returned false", "dropped a chat command: the game didn't take the keyboard", "rig dropped hello", "rig why away", "a note was shown", "note: Not sent: \"hello\". The game wasn't in front, try again.", "nobody had the front, so the game was asked back: SetForegroundWindow returned true", "hotkey F5"], game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0xa0c08f0 of process 20932
+  25.43  PASS no key stuck after F5 after a refused line: the game thinks [], Windows says []
+  26.44    app: no event told who is in front: Other, the app had Seen { game: true, open: false, kept: false, typing: false }
+  26.44    app: another one in front: in front is another window (0xd305a0), the overlay is shut
+  26.44    app: rig focus game=false overlay=false
+  26.44    app: overlay where {"areas":[],"words":[]}
+  26.44    app: dock where {"areas":[],"words":[]}
+  26.71    app: rig did chat hello: open=false active=false pinned=false hidden=false
+  26.71    app: dropped a chat command: the game doesn't have the keyboard
+  26.71    app: rig dropped hello
+  26.71    app: rig why away
+  27.86  PASS another program in front: a line doesn't pull the game over it: app ["no event told who is in front: Other, the app had Seen { game: true, open: false, kept: false, typing: false }", "another one in front: in front is another window (0xd305a0), the overlay is shut", "rig focus game=false overlay=false", "overlay where {\"areas\":[],\"words\":[]}", "dock where {\"areas\":[],\"words\":[]}", "rig did chat hello: open=false active=false pinned=false hidden=false", "dropped a chat command: the game doesn't have the keyboard", "rig dropped hello", "rig why away"], game [], in front WokeActsOther 0xd305a0 of process 20932
+  27.86    app: window kept up by: dock
+  27.86    app: rig did areas off: open=false active=false pinned=false hidden=false
+  28.01    app: rig did restore on: open=false active=false pinned=false hidden=false
+  28.28    app: another one in front: in front is the game (0xa0c08f0), the overlay is shut
+  28.28    app: rig focus game=true overlay=false
+  28.28    app: dock where {"areas":[],"words":[]}
+  28.28    app: a note was shown
+  28.28    app: note: Not sent: "hello". The game wasn't in front, try again.
+  28.28    app: overlay where {"areas":[],"words":[["Not sent: \"hello\". The game wasn't in front, try again.",[1096,1338,373,27]]]}
+  36.29    app: dock over the game: put away
+  36.29    app: window kept up by: nothing
+  36.29    app: overlay where {"areas":[],"words":[]}
+  36.46    app: rig did state: open=false active=false pinned=false hidden=false
+  36.61  ## end dock-lines rested
+  36.93  ## left keys=[] clipboard=put back
