@@ -1814,6 +1814,12 @@ mod leagues {
     const ELSEWHERE: &str = "Elsewhere";
     type Asked = Arc<Mutex<Vec<String>>>;
 
+    /// The site's answers allow a lot, so a quick test isn't told to wait.
+    fn room(status: u16, body: Value) -> Result<Response, String> {
+        let mut answer = super::json(status, body)?;
+        answer.headers = woke_net::http::Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:60:60"), ("X-Rate-Limit-Ip-State", "1:60:0")]);
+        Ok(answer)
+    }
     /// Twenty for sale at 1 to 20 divines, and each search's address.
     fn sells() -> (Trade, Asked) {
         let asked = Asked::default();
@@ -1821,11 +1827,11 @@ mod leagues {
         (Arc::new(move |req| {
             if req.path.contains("/search/") {
                 log.lock().unwrap().push(req.path.to_string());
-                return super::json(200, json!({ "id": "Q", "total": 20, "result": (0..20).map(|i| format!("row{i}")).collect::<Vec<_>>() }));
+                return room(200, json!({ "id": "Q", "total": 20, "result": (0..20).map(|i| format!("row{i}")).collect::<Vec<_>>() }));
             }
-            if req.path.contains("/exchange/") { log.lock().unwrap().push(req.path.to_string()); return super::json(200, json!({ "id": "Q", "total": 0, "result": {} })) }
-            let Some(ids) = req.path.split("/fetch/").nth(1) else { return super::json(200, json!({})) };
-            super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| json!({
+            if req.path.contains("/exchange/") { log.lock().unwrap().push(req.path.to_string()); return room(200, json!({ "id": "Q", "total": 0, "result": {} })) }
+            let Some(ids) = req.path.split("/fetch/").nth(1) else { return room(200, json!({})) };
+            room(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| json!({
                 "id": id, "item": { "ilvl": 84, "identified": true }, "listing": {
                     "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": id[3..].parse::<u32>().unwrap() + 1, "currency": "divine" },
                     "account": { "name": format!("{id}#1234"), "lastCharacterName": id, "online": {} }, "whisper": "@x hi" }
