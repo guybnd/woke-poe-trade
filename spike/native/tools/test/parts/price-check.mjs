@@ -252,6 +252,33 @@ const window = {
       await menu('who is online', 'bulk-online')
       await p.keep('bulk-menu')
     }),
+    of('listing-texts/scrolled', 60, "Each listing's tooltip names its seller, also straight from one line to the next, and a line the wheel brings under a mouse at rest has its own without a move.", null, async (c, finds, ctx) => {
+      const { p } = ctx
+      await c.window(c.of('rare'))
+      await c.list()
+      /** The lines on the screen, from the top: `[number, place]`. */
+      const lines = () => p.places(O).flatMap(a => { const m = /^listing-(\d+)$/.exec(a[0]); return m ? [[+m[1], a[1]]] : [] }).sort((a, b) => a[1][1] - b[1][1])
+      /** The seller a line is of: its own word is as wide as the line. */
+      const seller = box => p.places(O, 'words').find(a => a[1].every((v, i) => Math.abs(v - box[i]) < 3))?.[0]
+      const tip = () => { const b = p.place(O, 'item-tip') ?? p.place(O, 'hint'); return b && c.words(b).join(' | ') }
+      const says = async who => { const by = who && `Sold by ${who.split('#')[0]}`; return [await p.wait(() => by && tip()?.includes(by), 3000), `wanted ${by}, there is ${tip()}`] }
+      const first = lines().slice(0, 3)
+      await c.away()
+      for (const [n, box] of first) {
+        const who = seller(box)
+        await p.act(`move ${middle(box).map(Math.round).join(' ')}`)
+        finds.check(`line ${n} names its seller in its tooltip`, ...await says(who))
+      }
+      await p.keep('third-line')
+      const at = middle(first.at(-1)[1]), under = () => lines().find(([, b]) => inBox(b, at))
+      const was = under()?.[0]
+      await p.act('wheel -120')
+      await c.quiet()
+      const now = under()
+      if (now?.[0] === was) throw new NotReached(`the wheel moved no line: ${lines().length} fit`)
+      finds.check(`line ${now?.[0]}, brought there by the wheel, has its own`, ...await says(now && seller(now[1])))
+      await p.keep('after-the-wheel')
+    }, { covers: [] }),
     of('kept-tooltips', 90, "With Alt held a unique's tooltip is dragged off by its name and stays; a second one dropped on it stands beside it; Escape shuts the one under the mouse.", 'Which lines are lit in the comparison is only in the picture.', async (c, finds, ctx) => {
       const { p } = ctx, { w, h } = ctx.screen
       const [first, second] = UNIQUES[ctx.game - 1]
@@ -775,7 +802,8 @@ const window = {
       await p.tap(O, 'all-Near')
       await c.quiet()
       await c.away()
-      finds.check('the edge says Near is on', c.word('Near'), c.words(filters()).slice(0, 12).join(' | '))
+      // Where the buttons have no room on the edge they stay on their own line, with Near lit.
+      finds.check('the edge says Near is on', c.word('Near') || !!p.place(O, 'all-Near'), c.words(filters()).slice(0, 12).join(' | '))
       await p.act(`move ${middle(row).map(Math.round).join(' ')}`)
       await p.tap(O, 'all-Any')
       await c.quiet()

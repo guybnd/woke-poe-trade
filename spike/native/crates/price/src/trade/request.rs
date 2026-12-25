@@ -247,7 +247,7 @@ pub fn search_request(data: &GameData, filters: &ItemFilters, stats: &[FilterOrG
     }
     for stat in stats {
         match stat {
-            FilterOrGroup::Row(row) if !is_internal(row) && !(row.map_extra && row.disabled) => stat_row(&mut q, row),
+            FilterOrGroup::Row(row) if !is_internal(row) && stat.is_sent() && !(row.map_extra && row.disabled) => stat_row(&mut q, row),
             _ => {}
         }
     }

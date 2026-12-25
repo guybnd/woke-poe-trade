@@ -44,9 +44,9 @@ impl SettingsWindow {
         let first = k.first;
         let changed = (!first.is_empty() && k.now(see).as_deref() != Some(first)).then(|| rows::Back { says: first.into(), act: { let (cell, at, label) = (cell.clone(), k.at.clone(), label.clone()); told(cx, move |this, (), _, cx| this.put(&cell, &at, first.into(), label.clone(), false, cx)) } });
         let now = k.now(see);
-        rows::frame(self, &cell, &k.label, changed, k.off).children(word(|| format!("= {}", k.whole(see).unwrap_or_default()))).child(
+        rows::frame(self, &cell, &k.label, changed, k.off, true).py(px(2.)).children(word(|| format!("= {}", k.whole(see).unwrap_or_default()))).child(
             div().flex().items_center().gap(px(12.)).w_full()
-                .child(div().relative().flex().flex_none().max_w(gpui::relative(0.5)).items_center().gap(px(8.)).text_color(if k.off { DIM } else { FG }).children(word(|| k.label.clone())).child(div().min_w_0().child(k.label.clone())).children(hint(SharedString::from(format!("help-{}", k.id)), k.help(self.poe2))))
+                .child(div().relative().flex().flex_none().max_w(gpui::relative(0.62)).items_center().gap(px(8.)).text_color(if k.off { DIM } else { FG }).children(word(|| k.label.clone())).child(div().min_w_0().child(k.label.clone())).children(hint(SharedString::from(format!("help-{}", k.id)), k.help(self.poe2))))
                 .child(status).children(self.tick_of(&cell)).children(hold.map(|h| div().flex().flex_none().items_center().gap(px(6.)).child(h).child(div().text_color(DIM).child("+"))))
                 .child(hotkey(SharedString::from(format!("box-{}", k.id)), now.as_deref(), Rules { required: k.required, alone: k.hold.is_some(), bad }, set, w, cx))
                 .when(list, |d| d.child(div().flex().flex_none().w(px(20.)).children(page.map(|p| icon_button(SharedString::from(format!("open-{}", k.id)), '\u{f061}', format!("Open {} settings", k.group)).on_click(cx.listener(move |this, _, _, cx| this.turn_to(p, cx))))))))
@@ -81,7 +81,7 @@ impl SettingsWindow {
         }
         for (name, of) in groups {
             let rows: Vec<AnyElement> = of.into_iter().map(|k| self.key_row(k, &taken, &see, true, w, cx)).collect();
-            out = out.child(div().flex().flex_col().child(rows::section_title(name)).children(rows));
+            out = out.child(div().flex().flex_col().child(rows::section_title(self.in_setup, name)).children(rows));
         }
         let _ = Data::of(self.poe2);
         out

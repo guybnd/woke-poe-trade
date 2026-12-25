@@ -38,12 +38,14 @@ pub fn waiting_bar(id: impl Into<ElementId>, high: Pixels, wide: f32) -> Div {
             .with_animation(id, Animation::new(Duration::from_millis(1400)).repeat().with_max_fps(30.), |d, t| d.left(relative(2. * t - 2.))))
 }
 /// Grey rows while the first ones are on their way (WSkeleton). Later ones: keep the rows, and `Head::busy`.
-pub fn skeleton(id: impl Into<SharedString>, rows: usize) -> Div {
+pub fn skeleton(id: impl Into<SharedString>, rows: usize) -> Div { skeleton_of(id, rows, true) }
+/// `value`: with a short bar at the end, where a figure will be.
+pub fn skeleton_of(id: impl Into<SharedString>, rows: usize, value: bool) -> Div {
     const WIDE: [f32; 6] = [0.58, 0.44, 0.51, 0.36, 0.62, 0.47];
     let id: SharedString = id.into();
     let bar = |n: usize, wide: f32| waiting_bar((id.clone(), n), px(10.), wide);
     div().flex().flex_col().flex_none().children((0..rows).map(|i| div().flex().items_center().justify_between().h(crate::look::row_height()).px(px(12.)).border_b_1().border_color(LINE_SOFT)
-        .child(bar(i * 2, WIDE[i % WIDE.len()])).child(bar(i * 2 + 1, 0.1 + ((i + 1) * 7 % 9) as f32 / 100.))))
+        .child(bar(i * 2, WIDE[i % WIDE.len()])).when(value, |d| d.child(bar(i * 2 + 1, 0.1 + ((i + 1) * 7 % 9) as f32 / 100.)))))
 }
 
 /// A share as it's shown: 0.12 is "+12%", under ten with one decimal (WDelta).

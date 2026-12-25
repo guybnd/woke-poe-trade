@@ -5,16 +5,16 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 | Group | Rows |
 |---|---|
 | a: needs no Windows test | 1 |
-| b: can be scripted | 55 |
-| c: needs a person at the laptop | 9 |
+| b: can be scripted | 57 |
+| c: needs a person at the laptop | 25 |
 | d: needs the real game or Guy's sign-in | 11 |
 | proven, still run | 69 |
 
 **a** (1): Not needed in native.
 
-**b** (55): Price check window, League choice, Price check settings, Price check switches, Tooltips by name, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Installer, Updates, Previous version, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info.
+**b** (57): Price check window, League choice, Price check settings, Price check switches, Tooltips by name, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Installer, Updates, Previous version, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Item check and search, Chat command keys.
 
-**c** (9): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon, Checkboxes and switches, Age of prices in Market.
+**c** (25): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon, Checkboxes and switches, Age of prices in Market, Count bubbles on the toolbar, Gold outline under the mouse, Price check colours, Settings as the game's Options, Own colours in Settings, Loot filter's tabs and loading, When and where tooltips show, Click beside an open menu, Wheel and arrows on number boxes, Sweep over mods, Menus and dropdowns by keyboard, Selecting text, Cut-off names, Editing in text boxes, Keys that scroll, Waiting and old listings.
 
 **d** (11): Travel and whispers, Your build in the filter, Sites in tools, Net worth, PoE 2 stash sync, Character sync, Sign-in, Overlay on the game, Dock while playing, Essence scan, Expedition Solver.
 
@@ -84,6 +84,10 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `item-menu-on-every-name` | Item menu on every name | proven | both | script | Right-click an item's name in a strip, a card and the unidentified list. | The same menu each time. |  | nothing |
 | `prices-in-on-poe-ninja-prices` | Prices in on poe.ninja prices | proven | both | script | Right-click the poe.ninja price, pick another currency. | Every price in the check follows. |  | nothing |
 | `undo-after-exclude` | Undo after Exclude | proven | PoE 2 | script | Trade allowance card: Exclude a tab, press Undo. | The tab is back in the list and in `config.json`. |  | nothing |
+| `price-check-colours` | Price check colours | c | both | person | Check a rare; the same item in today's app beside it. | The same warm colours in the check, the lists beside it and its menus. |  | nothing |
+| `sweep-over-mods` | Sweep over mods | c | both | person | Hold the mouse down on a mod's line of a check and move over the lines below, back a bit, let go. | The lines are marked while you move; they are ticked only when you let go. |  | nothing |
+| `waiting-and-old-listings` | Waiting and old listings | c | both | person | Check a rare and look at the listings before they are in; then before Search is pressed. | Grey bars with a light moving through them; Search glows softly. |  | nothing |
+| `item-check-and-search` | Item check and search | b | both | script | Check ten of the sample items by the hotkey: a rare, a unique, a map or waystone, a gem, currency, a jewel, a flask or charm, a magic and a white item, one unidentified; then search one and open its bulk trades. | Each check names its item and shows its mods and listings, nothing cut off; the bulk table has its rows. |  | nothing |
 
 ## Run `check-bad`
 
@@ -114,6 +118,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `filter-notices` | Filter notices | proven | both | script | Start with a `loot/…/settings.json` made by an older version; change something and don't save, Escape. | Pictures of the dock icon's note: the change that waits, and its button does what it says. |  | nothing |
 | `filter-price-refresh` | Filter price refresh | proven | both | script | Start with a made-up price older than an hour in the kept folder, wait a minute. | Log has no `loot filter:` error; the written filter in `<kept>/loot` has a newer time and moves the item whose price the made-up answer changed. |  | nothing |
 | `old-price-warning` | Old price warning | proven | both | script | Start with prices dated two weeks back and a `testing/fixtures` copy without `http/poe.ninja`. | Picture: the warning on the dock's filter icon and in the editor. |  | nothing |
+| `loot-filter-s-tabs-and-loading` | Loot filter's tabs and loading | c | both | person | Open the loot filter for the first time after a start; then with price moves waiting for you. | Grey rows in three columns until the filter is there; a small gold bubble with the number on Price updates. |  | nothing |
 
 ## Run `settings`
 
@@ -135,6 +140,9 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `essence-scan/settings-words` | Essence scan | d | PoE 1 | script | Settings › Essence scan. | It says 40 MB. |  | nothing |
 | `look-settings/motion` | Look settings | b | both | script | Animations off, then with Windows' own Animation effects off instead: open a check, the filter's Preview, a group with nothing ticked. Own colours: look at the icons over the game. A note with Undo at Panel size 160 %. | Two shots 200 ms apart are the same; the icons wear the colours, their cards don't; the note is as big as the panels. |  | nothing |
 | `tips-and-tours/map` | Tips and tours | b | both | script | New profile, a map line in Client.txt, three checks by the hotkey; then a hideout line and one more. | No tip or tour in the map; both in the hideout. |  | nothing |
+| `settings-as-the-game-s-options` | Settings as the game's Options | c | both | person | Open Settings, go through General and one module; today's Settings beside it. | Gold header with dark letters, carved bars, a copper arrow at the open page, copper names with their controls beside them. |  | nothing |
+| `own-colours-in-settings` | Own colours in Settings | c | both | person | Settings, Look: switch your own colours on, pick Azure, then switch them off. | Links, chips, switches and boxes in Settings turn blue at once, and gold again. |  | nothing |
+| `wheel-and-arrows-on-number-boxes` | Wheel and arrows on number boxes | c | both | person | In Settings, the loot filter and Map mods: the wheel, then Up and Down, over a number box. | The number goes up and down by one step and is kept. |  | nothing |
 
 ## Run `import`
 
@@ -202,6 +210,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `overlay-on-the-game/refused` | Overlay on the game | d | both | script | Make Windows refuse the front (`LockSetForegroundWindow` from the stand-in), open the overlay from the app, not by a hotkey; press the check key, then the overlay key; do it again and bring another program to the front. | Log `Windows refused to change who is in front`, then `hotkey …` for each press; the overlay key shuts the overlay; no hotkey works in the other program. |  | nothing |
 | `mouse-back` | Mouse Back | b | both | script | `back` over a price check, the filter editor and a tool with a second page. | The window goes one step back or shuts; the game gets no Back. |  | nothing |
 | `overlay-on-the-game` | Overlay on the game | d | both | script | Move and resize the stand-in, put it on a second screen size, minimise and bring it back, Alt + Tab. | Pictures: the overlay lies exactly over it each time and is gone when another program is in front. |  | nothing |
+| `chat-command-keys` | Chat command keys | b | both | script | F5 for /hideout, the keys for /exit and @last, a saved stash search's key and Ctrl + wheel over the stash, with a text and then a picture on the clipboard. | `got`: each line once a press, the search typed once, one stash tab further a notch; the text and the picture are on the clipboard again. |  | nothing |
 
 ## Run `tools`
 
@@ -209,7 +218,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| `hotkey-with-alt` | Picking a new hotkey | b | both | script | Edit a saved search in the Regex library, click its hotkey field, press Alt + J; click it again, press Escape. | The field says Alt + J; Escape leaves it so, with the window open and the overlay in front. | Another field than those in Settings; nothing is saved, and the new key isn't pressed in the game. | nothing |
+| `hotkey-with-alt` | Picking a new hotkey | b | both | script | Edit a saved search in the Regex library, click its hotkey field, press Alt + O; click it again, press Escape. | The field says Alt + O; Escape leaves it so, with the window open and the overlay in front. | Another field than those in Settings; nothing is saved, and the new key isn't pressed in the game. | nothing |
 | `game-switch` | Game choice | b | both | script | Shut the stand-in, start one of the other game. | Log `game: <the other title>` and `ready`; a tool only the other game has opens (Soul cores in PoE 2, Stacked decks in PoE 1). | Only following the game that starts. Choosing PoE 1 or PoE 2 in Settings, the last game, and an item check after the switch aren't tried. | nothing |
 | `other-tool-windows` | Other tool windows | b | both | script | Craft: check a rare, Craft. Search: Ctrl + Space, type, Enter. Map check: copy a map, Alt + M. Run timer: open, start, close, open. | `js`: each holds its contents (the item, the hits, the map's mods, a running clock) and comes back after closing. |  | nothing |
 | `other-tool-windows/campaign` | Other tool windows | b | both | script | All tools, `campaign`, Enter, on a new player and with an entry in `config.json` that holds only its `wmType`; close, open. The same for League mechanics. | `js`: the window shows its contents each time; the page throws no error. |  | nothing |
@@ -239,6 +248,14 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `site-keeps-crashing` | Tools after a crash | proven | both | script | End a site's page beside a list by `Page.crash`, three times in a row; then its button. | It loads again by itself twice; the third time its place says so and has a button, which brings it back; the list stays. |  | nothing |
 | `checkboxes-and-switches` | Checkboxes and switches | c | both | person | Open Settings and the loot filter; switch something on and off in each. | Settings has the game's coin, ticked when on; the loot filter's coin slides, with On or Off beside it. |  | nothing |
 | `age-of-prices-in-market` | Age of prices in Market | c | both | person | Open Market, its Prices page, and in PoE 1 Flips, just after prices came in. | At the foot a green light and how old the prices are. |  | nothing |
+| `gold-outline-under-the-mouse` | Gold outline under the mouse | c | both | person | Move the mouse over buttons, links and tabs in Settings, Market and the price check. | A thin gold line round what can be clicked, none round what can't. |  | nothing |
+| `when-and-where-tooltips-show` | When and where tooltips show | c | both | person | Move over an item's name, along a row of buttons, click one, drag a slider. | The item's tooltip is there at once and follows the mouse; the next button's comes at once; none comes back after the click or while dragging, and none lies under the arrow. |  | nothing |
+| `click-beside-an-open-menu` | Click beside an open menu | c | both | person | Open a right-click menu in a tool's window and click the empty screen beside it, twice. | The first click shuts the menu and the overlay stays; the second one goes back to the game. |  | nothing |
+| `menus-and-dropdowns-by-keyboard` | Menus and dropdowns by keyboard | c | both | person | Open a dropdown and a right-click menu; arrows, a first letter, Enter. | The lit line moves and jumps, Enter picks it; every line keeps its icon. |  | nothing |
+| `selecting-text` | Selecting text | c | both | person | Drag over some words in Market or Item info, Ctrl + C. | The words are marked, and they are on the clipboard. |  | nothing |
+| `cut-off-names` | Cut-off names | c | both | person | Make a window narrow until names end in dots; rest the mouse on one. | The whole name shows. |  | nothing |
+| `editing-in-text-boxes` | Editing in text boxes | c | both | person | In a search box: double-click a word, Ctrl + Delete, Shift + Insert, drag past its end. | One word is marked, then gone, then the clipboard's text is in; the box scrolls along. |  | nothing |
+| `keys-that-scroll` | Keys that scroll | c | both | person | In a long list press Page Down, End, Page Up and Home. | The list goes a page, to its end, a page back and to its top. |  | nothing |
 
 ## Run `dock`
 
@@ -263,6 +280,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `cut-off-names-on-the-toolbar` | Cut-off names on the toolbar | proven | both | script | Hover a name that's cut off on a shelf and in All tools. | Picture: the whole name. |  | nothing |
 | `small-toolbar-bits/undo-and-arrows` | Small toolbar bits | b | both | script | Steps 28 and 29 of PLAY-LATER.md: right-click an icon, dismiss it for this map, Ctrl + Z; right-click the grip, Up, Enter; Escape on its menu. | The icon is in `dock where` again; Settings opens on Icon row; Escape shuts only the menu. |  | nothing |
 | `small-toolbar-bits` | Small toolbar bits | b | both | script | A note with Undo, Ctrl + Z; Up and Down on a pin's see-through button; Hide all during a tree scan. PoE 1: hover the Challenges card's head and its synced chip. | The Undo happens; the pin's level moves by 5; the log says the scan stopped; two hints. |  | nothing |
+| `count-bubbles-on-the-toolbar` | Count bubbles on the toolbar | c | both | person | Notes waiting on two icons side by side on the toolbar, one of them with a number of two digits. | Each count bubble lies over the icon beside it, whole. |  | nothing |
 
 ## Run `desktop`
 

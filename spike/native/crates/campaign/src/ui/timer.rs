@@ -33,8 +33,6 @@ pub struct TimerWindow {
     past: Option<i64>,
     view: View,
     lit: Option<BlockAt>,
-    /// Runs quit early are unfolded.
-    quits: bool,
     seen: bool,
     /// Whose timeline the feature was last asked for, and which start of it.
     asked: (i64, Option<i64>),
@@ -79,7 +77,7 @@ impl Body for TimerWindow {
 impl TimerWindow {
     pub fn new(runs: Handle<Levelling>, at: At, _: &mut Window, cx: &mut Context<Self>) -> TimerWindow {
         woke_window::follow(&runs, cx);
-        TimerWindow { runs, at, focus: cx.focus_handle(), tab: Tab::Splits, past: None, view: View::Zones, lit: None, quits: false, seen: false, asked: (0, None), beat: None }
+        TimerWindow { runs, at, focus: cx.focus_handle(), tab: Tab::Splits, past: None, view: View::Zones, lit: None, seen: false, asked: (0, None), beat: None }
     }
     /// Its game's: for a moment after the other was started it's still that one's.
     fn now(&self) -> Option<Arc<Shown>> { self.runs.state().filter(|s| (s.game == Game::Poe2) == self.at.poe2) }
@@ -122,7 +120,7 @@ impl TimerWindow {
             .child(div().placed("leave-out").flex().items_center().gap(px(5.)).body(MD).text_color(FAINT).child("Count")
                 .child(one("town", !leave.town, "Town & hideout", if leave.town { "Town and hideout time is left out. Click to count it" } else { "Counted. Click to leave town and hideout time out of these times" }, || Do::CountTown))
                 .child(one("afk", !leave.afk, "AFK", if leave.afk { "AFK time is left out. Click to count it" } else { "Counted. Click to leave AFK time out of these times" }, || Do::CountAfk)))
-            .when(!note.is_empty(), |d| d.child(div().num(XS).text_color(FAINT).child(note))).into_any_element()
+            .when(!note.is_empty(), |d| d.child(div().body(XS).text_color(FAINT).child(note))).into_any_element()
     }
     fn splits(&self, t: &Times, l: &Look) -> Vec<AnyElement> {
         let leave = t.st.leave();
@@ -175,9 +173,10 @@ impl TimerWindow {
         let (done, quit) = grouped(&t.st.history, t.rules);
         out.extend(done.iter().map(|r| self.past_row(r, t, l, cx)));
         if quit.is_empty() { return out }
-        let sign = if self.quits { '\u{f078}' } else { '\u{f054}' };
-        out.push(row("quits").cursor_pointer().reach().text_color(DIM).gap(px(6.)).child(div().w(px(10.)).child(icon(sign, px(9.)))).child(format!("Quit early ({})", quit.len())).on_click(cx.listener(|s, _, _, cx| { s.quits = !s.quits; cx.notify() })).into_any_element());
-        if self.quits { out.extend(quit.iter().map(|r| self.past_row(r, t, l, cx))) }
+        let open = self.now().is_some_and(|s| s.quits);
+        let sign = if open { '\u{f078}' } else { '\u{f054}' };
+        out.push(row("quits").cursor_pointer().reach().text_color(DIM).gap(px(6.)).child(div().w(px(10.)).child(icon(sign, px(9.)))).child(format!("Quit early ({})", quit.len())).on_click(cx.listener(move |s, _, _, _| s.runs.act(Do::Quits(!open)))).into_any_element());
+        if open { out.extend(quit.iter().map(|r| self.past_row(r, t, l, cx))) }
         out
     }
     fn past_row(&self, r: &Run, t: &Times, l: &Look, cx: &mut Context<Self>) -> AnyElement {
@@ -217,10 +216,10 @@ impl TimerWindow {
         open_menu("run-menu", all, at, &self.at.popups, cx);
     }
     fn foot(&self, t: &Times, l: &Look, cx: &mut Context<Self>) -> Option<Div> {
-        let foot = div().flex().flex_none().items_center().gap(px(12.)).min_h(tall(28.)).px(px(PAD)).border_t_1().border_color(WELL_LINE).num(SM).text_color(DIM).whitespace_nowrap();
+        let foot = div().flex().flex_none().items_center().gap(px(12.)).min_h(tall(28.)).px(px(PAD)).border_t_1().border_color(WELL_LINE).body(SM).text_color(DIM).whitespace_nowrap();
         if let Some(r) = self.looked_back(t) {
             let id = r.id;
-            let back = link("back", "").flex().items_center().gap(px(4.)).child(icon('\u{f053}', px(9.))).child("Runs").on_click(cx.listener(|s, _, _, cx| { s.past = None; s.look(cx); cx.notify() }));
+            let back = link("back", "").num(SM).flex().items_center().gap(px(4.)).child(icon('\u{f053}', px(9.))).child("Runs").on_click(cx.listener(|s, _, _, cx| { s.past = None; s.look(cx); cx.notify() }));
             let state = if l.best.is_some_and(|b| b.0 == id) { Some(seal().into_any_element()) }
                 else if l.cmp.as_ref().is_some_and(|c| c.id == id) { Some(div().placed("racing").flex().items_center().gap(px(4.)).child(flag(XS)).child("Racing").tooltip(tip("Racing this run")).into_any_element()) }
                 else if t.rules.complete(r) { Some(link("race", "Race this run").on_click(self.ask(move || Do::Race(id))).into_any_element()) }
@@ -231,8 +230,8 @@ impl TimerWindow {
         if l.best.is_none() && l.sum_of_best.is_none() && !picked { return None }
         let best_rough = l.best.is_some_and(|b| t.st.history.iter().any(|r| r.id == b.0 && r.is_rough(t.st.leave())));
         Some(foot
-            .children(l.best.map(|b| div().flex().items_center().gap(px(4.)).child(crown()).child("PB").children(rough("best-rough", best_rough, ROUGH)).child(clock(b.1))))
-            .children(l.sum_of_best.map(|ms| div().placed("sum-of-best").child(format!("Sum of best {}", clock(ms))).tooltip(tip("Your best time of every act, together"))))
+            .children(l.best.map(|b| div().flex().items_center().gap(px(4.)).child(crown()).child("PB").children(rough("best-rough", best_rough, ROUGH)).child(div().num(SM).child(clock(b.1)))))
+            .children(l.sum_of_best.map(|ms| div().placed("sum-of-best").flex().items_center().gap(px(4.)).child("Sum of best").child(div().num(SM).child(clock(ms))).tooltip(tip("Your best time of every act, together"))))
             .when(picked, |d| d.child(div().flex_1()).child(link("race-best", "Race PB instead").on_click(self.ask(|| Do::RaceBest)))))
     }
 }

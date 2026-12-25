@@ -1283,8 +1283,8 @@
     2
    ],
    "run": "tools",
-   "steps": "Edit a saved search in the Regex library, click its hotkey field, press Alt + J; click it again, press Escape.",
-   "proof": "The field says Alt + J; Escape leaves it so, with the window open and the overlay in front.",
+   "steps": "Edit a saved search in the Regex library, click its hotkey field, press Alt + O; click it again, press Escape.",
+   "proof": "The field says Alt + O; Escape leaves it so, with the window open and the overlay in front.",
    "needs": "",
    "leaves": "Another field than those in Settings; nothing is saved, and the new key isn't pressed in the game.",
    "proven": false,
@@ -3317,6 +3317,294 @@
    "leaves": "",
    "proven": false,
    "group": "c"
+  },
+  {
+   "id": "count-bubbles-on-the-toolbar",
+   "row": "Count bubbles on the toolbar",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "dock",
+   "steps": "Notes waiting on two icons side by side on the toolbar, one of them with a number of two digits.",
+   "proof": "Each count bubble lies over the icon beside it, whole.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "gold-outline-under-the-mouse",
+   "row": "Gold outline under the mouse",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Move the mouse over buttons, links and tabs in Settings, Market and the price check.",
+   "proof": "A thin gold line round what can be clicked, none round what can't.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "price-check-colours",
+   "row": "Price check colours",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Check a rare; the same item in today's app beside it.",
+   "proof": "The same warm colours in the check, the lists beside it and its menus.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "settings-as-the-game-s-options",
+   "row": "Settings as the game's Options",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "Open Settings, go through General and one module; today's Settings beside it.",
+   "proof": "Gold header with dark letters, carved bars, a copper arrow at the open page, copper names with their controls beside them.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "own-colours-in-settings",
+   "row": "Own colours in Settings",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "Settings, Look: switch your own colours on, pick Azure, then switch them off.",
+   "proof": "Links, chips, switches and boxes in Settings turn blue at once, and gold again.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "loot-filter-s-tabs-and-loading",
+   "row": "Loot filter's tabs and loading",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "filter",
+   "steps": "Open the loot filter for the first time after a start; then with price moves waiting for you.",
+   "proof": "Grey rows in three columns until the filter is there; a small gold bubble with the number on Price updates.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "when-and-where-tooltips-show",
+   "row": "When and where tooltips show",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Move over an item's name, along a row of buttons, click one, drag a slider.",
+   "proof": "The item's tooltip is there at once and follows the mouse; the next button's comes at once; none comes back after the click or while dragging, and none lies under the arrow.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "click-beside-an-open-menu",
+   "row": "Click beside an open menu",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Open a right-click menu in a tool's window and click the empty screen beside it, twice.",
+   "proof": "The first click shuts the menu and the overlay stays; the second one goes back to the game.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "wheel-and-arrows-on-number-boxes",
+   "row": "Wheel and arrows on number boxes",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "In Settings, the loot filter and Map mods: the wheel, then Up and Down, over a number box.",
+   "proof": "The number goes up and down by one step and is kept.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "sweep-over-mods",
+   "row": "Sweep over mods",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Hold the mouse down on a mod's line of a check and move over the lines below, back a bit, let go.",
+   "proof": "The lines are marked while you move; they are ticked only when you let go.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "menus-and-dropdowns-by-keyboard",
+   "row": "Menus and dropdowns by keyboard",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Open a dropdown and a right-click menu; arrows, a first letter, Enter.",
+   "proof": "The lit line moves and jumps, Enter picks it; every line keeps its icon.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "selecting-text",
+   "row": "Selecting text",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Drag over some words in Market or Item info, Ctrl + C.",
+   "proof": "The words are marked, and they are on the clipboard.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "cut-off-names",
+   "row": "Cut-off names",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Make a window narrow until names end in dots; rest the mouse on one.",
+   "proof": "The whole name shows.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "editing-in-text-boxes",
+   "row": "Editing in text boxes",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "In a search box: double-click a word, Ctrl + Delete, Shift + Insert, drag past its end.",
+   "proof": "One word is marked, then gone, then the clipboard's text is in; the box scrolls along.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "keys-that-scroll",
+   "row": "Keys that scroll",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "In a long list press Page Down, End, Page Up and Home.",
+   "proof": "The list goes a page, to its end, a page back and to its top.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "waiting-and-old-listings",
+   "row": "Waiting and old listings",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Check a rare and look at the listings before they are in; then before Search is pressed.",
+   "proof": "Grey bars with a light moving through them; Search glows softly.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "item-check-and-search",
+   "row": "Item check and search",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Check ten of the sample items by the hotkey: a rare, a unique, a map or waystone, a gem, currency, a jewel, a flask or charm, a magic and a white item, one unidentified; then search one and open its bulk trades.",
+   "proof": "Each check names its item and shows its mods and listings, nothing cut off; the bulk table has its rows.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
+   "id": "chat-command-keys",
+   "row": "Chat command keys",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "F5 for /hideout, the keys for /exit and @last, a saved stash search's key and Ctrl + wheel over the stash, with a text and then a picture on the clipboard.",
+   "proof": "`got`: each line once a press, the search typed once, one stash tab further a notch; the text and the picture are on the clipboard again.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
   }
  ],
  "not_sorted_yet": []

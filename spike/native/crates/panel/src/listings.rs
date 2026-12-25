@@ -197,12 +197,19 @@ pub(crate) struct Listings {
     table: Table,
     /// Weighed with a divine's worth.
     pub(crate) rated: bool,
-    lit: Option<String>,
-    /// The row under the mouse.
+    /// The line under the mouse. Kept by line, not by seller: going from one straight to the next,
+    /// the new one can hear of it before the old one does.
     pub(crate) over: Option<usize>,
 }
 
 impl Listings {
+    /// Whose lines are lit.
+    pub(crate) fn lit(&self) -> Option<&str> {
+        let x = &self.table.listings[self.table.lines.get(self.over?)?.row.members[0]].listing;
+        Some(x.account_name.as_str()).filter(|n| !x.is_mine && !n.is_empty())
+    }
+    #[cfg(test)]
+    pub(crate) fn lines(&self) -> usize { self.table.lines.len() }
     pub(crate) fn league(&self) -> &str { &self.query.search.league }
     /// The trade site refused the newer search: these are of the one before.
     pub(crate) fn is_put_back(&self) -> bool { self.table.view.limit_old }
@@ -220,8 +227,9 @@ impl Listings {
     }
 }
 
+/// The rows a search is about: their places in this list are the ones its columns and checks go by.
 fn stat_rows(stats: &[FilterOrGroup], poe2: bool) -> Vec<StatRow> {
-    stats.iter().map(|s| {
+    stats.iter().filter(|s| s.is_sent()).map(|s| {
         let r = s.head();
         StatRow {
             trade_id: r.trade_id.clone(), stat_ref: r.stat_ref.clone(), text: r.text.clone(), disabled: r.disabled,
@@ -300,7 +308,7 @@ impl Panel {
     fn columns(&self) -> Vec<Column> {
         let p = self.preset();
         let rows = stat_rows(&p.stats, self.data.is_poe2());
-        let places: Vec<Option<u8>> = p.stats.iter().map(|s| s.head().roll.as_ref().and_then(|r| r.dp_places)).collect();
+        let places: Vec<Option<u8>> = p.stats.iter().filter(|s| s.is_sent()).map(|s| s.head().roll.as_ref().and_then(|r| r.dp_places)).collect();
         let mut columns = cols::stat_columns_with_places(&rows, &places);
         let added: Vec<AddedRow> = p.filters.added_mods.iter().filter(|m| m.option.is_none()).map(|m| AddedRow {
             stat_ref: m.stat_ref.clone(), trade_id: m.trade_id.clone(), kind: format!("{:?}", m.kind).to_lowercase(), min: m.min, max: m.max, disabled: m.disabled, group: m.group,
@@ -356,7 +364,7 @@ impl Panel {
         };
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
         self.listings = Some(Listings {
-            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, lit: None, over: None,
+            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
         });
         self.recount(cx);
         self.count_up(cx);
@@ -525,6 +533,8 @@ impl Panel {
             snug(&mut table);
             closer(&mut table);
         }
+        // Big text on a weapon with sockets: the item's tooltip has its runes, nothing else says how old it is.
+        if table.runes > 0 && wide(&table) { table.runes = 0 }
         // A long tag may reach into the empty start of the number after it.
         let names = if self.seller == Seller::No { 0. } else { SELLER - SELLER_LEAST };
         let over = self.used(&table) - Self::gives(&table) - names - self.room();
@@ -759,7 +769,7 @@ impl Panel {
     fn body_with(&self, changes: &[Change]) -> Option<String> {
         if changes.is_empty() { return self.body().map(|b| b.to_string()) }
         let p = self.preset();
-        let mut stats = p.stats.clone();
+        let mut stats: Vec<_> = p.stats.iter().filter(|s| s.is_sent()).cloned().collect();
         for ch in changes {
             let row = stats[ch.row].head_mut();
             row.disabled = ch.disabled;
@@ -772,7 +782,7 @@ impl Panel {
     }
     /// This row filters the loaded listings.
     pub(crate) fn filters_here(&self, id: RowId) -> bool {
-        self.checks().iter().any(|c| self.stats().get(c.row).is_some_and(|s| s.head().id == id))
+        self.checks().iter().any(|c| self.stats().iter().filter(|s| s.is_sent()).nth(c.row).is_some_and(|s| s.head().id == id))
     }
     /// The tighter range on a column, for its header.
     fn range_here(&self, column: &Column) -> Option<String> {
@@ -895,6 +905,8 @@ impl Panel {
     fn price_gives(t: &Table) -> f32 { if t.snug.is_none() && (t.any_yours || look::widened() > 1.) { 28. } else { 0. } }
     /// What all of them can spare on a table that is too wide.
     fn gives(t: &Table) -> f32 { Self::price_gives(t) + Self::count_gives(t) + t.columns[..t.fit].iter().map(stat_gives).sum::<f32>() }
+    /// For the name of a seller pointed at: what the table can do without, on every line alike.
+    fn name_room(&self, t: &Table) -> f32 { (self.room() - self.used(t) + Self::gives(t)).clamp(0., 50.) }
     /// What the tags can.
     fn count_gives(t: &Table) -> f32 { if t.tags && t.snug.is_none() { (Self::count_width(t) - t.marks - if t.keeps > 0 { KEEP } else { 0. } - t.tags_need).clamp(0., 28.) } else { 0. } }
     /// The sockets are pictures, which don't grow with the text; the heading does.
@@ -917,7 +929,7 @@ impl Panel {
         }
         if t.runes > 0 { d = d.child(slot(Self::runes_width(t), number("runes"))) }
         d.children(stats.into_iter().zip(&t.columns[..t.fit]).map(|(s, c)| give(stat_width(c), stat_gives(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(look::wide(22.))))
-            .child(div().flex_1().min_w(look::wide(if self.seller == Seller::No { 54. } else { 54. + SELLER_LEAST })).h_full().flex().items_center().justify_end().child(last))
+            .child(div().debug_selector(|| "last-cell".into()).flex_1().min_w(look::wide(if self.seller == Seller::No { 54. + self.name_room(t) } else { 54. + SELLER_LEAST })).h_full().flex().items_center().justify_end().child(last))
     }
 
     fn head(&self, t: &Table) -> AnyElement {
@@ -966,6 +978,16 @@ impl Panel {
         }, stats, div().into_any_element()).placed("own").tooltip(tip("Orange: their number is higher than yours. Blue: lower. The further from yours, the stronger the colour.")).bg(ACCENT_SOFT).border_b_1().border_color(LINE_SOFT).into_any_element()
     }
 
+    /// Under the item's tooltip.
+    fn sold_by(&self, l: &Listings, line: &Line) -> String {
+        let of = &l.table.listings[line.row.members[0]];
+        let mut words = if of.listing.is_mine { "Your own listing".to_owned() } else { format!("Sold by {}", of.listing.account_name.split('#').next().unwrap_or("")) };
+        if let Some((_, n)) = line.seller { words += &format!(", with {n} rows here") }
+        // What the verdict makes of a row, where the item itself has less to say.
+        if !super::item_tip::has_item_tip(&self.data, &of.listing.listed_item) && let Some(more) = line.row.title(of) { words = format!("{words}\n{more}") }
+        words
+    }
+
     fn listing_line(&self, l: &Listings, i: usize, cx: &mut Context<Self>) -> AnyElement {
         let t = &l.table;
         let line = &t.lines[i];
@@ -1002,21 +1024,17 @@ impl Panel {
         let right = |s: Option<String>| div().w_full().flex().justify_end().px(px(8.)).num(MD).children(s).into_any_element();
         let age = match line.row.tone { Some(AgeTone::New) => UP, Some(AgeTone::Week) => WARN, Some(AgeTone::Old) => DOWN, _ => DIM };
         let status = match line.row.status { AccountStatus::Online => c(0x4ade80), AccountStatus::Afk => c(0xfb923c), _ => c(0xf87171) };
-        let lit = l.lit.as_ref().is_some_and(|s| *s == x.account_name);
-        let last = div().h_full().flex().items_center().gap(px(5.)).px(px(8.)).num(SM).text_color(age).whitespace_nowrap()
+        let lit = l.lit().is_some_and(|s| s == x.account_name);
+        // Pointed at, the time makes way for whose it is, on each of their lines. A long name is cut to the
+        // cell's room: nothing moves, nothing is covered, and the tooltip has it whole.
+        let who = x.account_name.split('#').next().unwrap_or("");
+        let said = (lit && self.seller == Seller::No).then(|| div().debug_selector(|| format!("seller-{i}")).min_w_0().truncate().text_color(line.seller.map_or(LOWER, |s| s.0)).child(who.to_string()));
+        let time = if line.row.age_text.is_empty() { x.relative_date.clone() } else { line.row.age_text.clone() };
+        let last = div().placed(("listed", i)).debug_selector(|| format!("listed-{i}")).h_full().flex().map(|d| if said.is_some() { d.min_w_0() } else { d.flex_none() }).items_center().gap(px(5.)).px(px(8.)).num(SM).text_color(age).whitespace_nowrap()
             .when(x.is_mine && self.seller == Seller::No, |d| d.child(div().px(px(4.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")))
-            .child(div().size(px(6.)).rounded_full().bg(status))
-            .children(line.seller.map(|(tone, n)| div().placed(("seller-n", i)).text_color(tone).child(format!("×{n}"))
-                .tooltip(tip(format!("{} has {n} rows here. Point at one to light up the rest.", x.account_name.split('#').next().unwrap_or(""))))))
-            .child(if line.row.age_text.is_empty() { x.relative_date.clone() } else { line.row.age_text.clone() });
-        // Pointed at, the time says whose it is, on each of their lines. Beside it, so nothing moves.
-        let said = (lit && self.seller == Seller::No).then(|| div().absolute().right(gpui::relative(1.)).top_0().h_full().flex().items_center().num(SM).whitespace_nowrap()
-            .text_color(line.seller.map_or(LOWER, |s| s.0)).child(div().max_w(look::wide(104.)).truncate().child(x.account_name.split('#').next().unwrap_or("").to_string())));
-        let (whose, several) = ((!x.is_mine && !x.account_name.is_empty()).then(|| x.account_name.clone()), line.seller.is_some());
-        let last = last.placed(("listed", i)).relative().children(said).on_hover(cx.listener(move |this, on: &bool, _, cx| if let Some(l) = this.listings.as_mut() {
-            l.lit = whose.clone().filter(|_| *on || (several && l.over == Some(i)));
-            cx.notify();
-        }));
+            .child(div().flex_none().size(px(6.)).rounded_full().bg(status))
+            .children(line.seller.map(|(tone, n)| div().placed(("seller-n", i)).flex_none().text_color(tone).child(format!("×{n}"))))
+            .child(match said { Some(name) => name.into_any_element(), None => time.into_any_element() });
         // Settings: a name on every line. Your own says "You".
         let last = match self.seller {
             Seller::No => last.into_any_element(),
@@ -1024,7 +1042,6 @@ impl Panel {
                 d.text_color(ACCENT).child("You")
             } else { d.text_color(DIM).child(if by == Seller::Character { x.ign.clone() } else { x.account_name.clone() }) })).child(last.flex_none()).into_any_element(),
         };
-        let name = x.account_name.clone();
         let fade = if line.row.dropped.is_some() { 0.4 } else if line.row.band == AgeBand::Stale && !t.all_stale { 0.5 } else { 1. };
         self.cells(t, price.into_any_element(), second.into_any_element(), |w| match w {
             "stack" => right(x.stack_size.map(woke_net::client::number_text)),
@@ -1042,19 +1059,15 @@ impl Panel {
                 None => div().size(px(9.)).mx(px(3.)).rounded_full().border_1().border_color(DIM).when(r.name.is_some(), |d| d.bg(DIM)).into_any_element(),
             }))).into_any_element(),
         }, stats, last.into_any_element())
-            .placed(("listing", i)).children(woke_ui::places::word(|| x.account_name.clone())).relative().border_b_1().border_color(LINE_SOFT).opacity(fade).hover(|s| s.bg(ACCENT_SOFT).opacity(fade.max(0.85)))
-            .when(lit, |d| d.bg(Rgba { a: 0.14, ..line.seller.map_or(LOWER, |s| s.0) }))
+            .placed(("listing", i)).debug_selector(|| format!("listing-{i}")).children(woke_ui::places::word(|| x.account_name.clone())).relative().border_b_1().border_color(LINE_SOFT).opacity(fade).hover(|s| s.bg(ACCENT_SOFT).opacity(fade.max(0.85)))
+            .when(lit && line.seller.is_some(), |d| d.bg(Rgba { a: 0.14, ..line.seller.map_or(LOWER, |s| s.0) }))
             .when(line.in_range, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
-            .map(|d| if super::item_tip::has_item_tip(&self.data, &x.listed_item) { d.tooltip(super::item_tip::inspect::with_menu(super::item_tip::item_tip(self.data.clone(), x.listed_item.clone()))) }
-                else if let Some(words) = line.row.title(&t.listings[line.row.members[0]]) { d.tooltip(tip(words)) } else { d })
+            .tooltip(super::item_tip::inspect::with_menu(super::listing_tip::listing_tip(self.data.clone(), x.listed_item.clone(), self.sold_by(l, line))))
             .children(line.seller.map(|(tone, _)| div().absolute().right_0().top_0().bottom_0().w(px(3.)).bg(tone)))
             .when(woke_net::table::tip::tip_item(&x.listed_item).is_some(), |d| d.on_mouse_down(gpui::MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| this.open_item_menu(i, e.position, cx))))
             .on_mouse_down(gpui::MouseButton::Middle, cx.listener(move |this, _, _, cx| this.copy_whisper(i, cx)))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if let Some(l) = this.listings.as_mut() {
-                if *on { (l.lit, l.over) = (several.then(|| name.clone()), Some(i)) } else {
-                    if l.lit.as_ref() == Some(&name) { l.lit = None }
-                    if l.over == Some(i) { l.over = None }
-                }
+                if *on { l.over = Some(i) } else if l.over == Some(i) { l.over = None }
                 cx.notify();
             }))
             .into_any_element()

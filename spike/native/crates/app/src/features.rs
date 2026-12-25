@@ -48,7 +48,11 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     to.add(move || Trades::new(around.clone()));
     to.add(Searches::new);
     to.add(Options::new);
-    to.add(Levelling::default);
+    let runs = kept.clone();
+    to.add(move || {
+        let host = runs.clone();
+        Levelling::as_before(move || host.get().and_then(Weak::upgrade).is_some_and(|h| h.setup.page_storage().get(woke_campaign::feature::FOLD).is_some_and(|v| v == "1")))
+    });
     to.add(Labs::default);
     to.add(|| BossRuns::new(Arc::new(boss_runs::Asks { root })));
     to.add(|| Sessions::new(Arc::new(sessions::Asks { root })));

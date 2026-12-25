@@ -27,7 +27,7 @@ use woke_ui::parts::passive;
 use woke_ui::parts::popup::{Entry, Popups, item, open_menu};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::search::search;
-use woke_ui::parts::slider::{Range, slider};
+use woke_ui::parts::slider::{HANDLE, Range, slider};
 use woke_ui::parts::states::{Tone, banner};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent, well};
@@ -267,9 +267,10 @@ impl TreeView {
             let set = on(move |n: f64, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |t, cx| t.slide(n as usize, cx)); });
             let (now, el) = slider(("steps", self.id as u64), at as f64, Range { min: 0., max: long.max(1) as f64, step: 1. }, false, set, w, cx);
             at = (now as usize).min(long);
-            // One under the slider at each notable's point.
+            // One under the slider at each notable's point, where the handle's middle is then.
             let marks = self.marks.iter().map(|m| div().absolute().bottom_0().left(relative(m.at as f32 / long as f32)).ml(px(-4.)).child(icon('\u{f219}', px(7.)).text_color(gpui::Rgba { a: if m.key || m.at <= at { 1. } else { 0.6 }, ..if m.key { GOLD_HI } else { gpui::rgb(0x8a6d36) } })));
-            track = Some(div().id("steps-box").relative().flex().flex_col().flex_none().w(px(160.)).h(px(22.)).child(div().flex().h(px(14.)).child(el)).children(marks).tooltip(tip("Step back through the plan: the tree as it is after this many points")));
+            track = Some(div().id("steps-box").relative().flex().flex_col().flex_none().w(px(160.)).h(px(24.)).child(div().flex().h(px(18.)).child(el))
+                .child(div().absolute().top_0().bottom_0().left(px(HANDLE / 2.)).right(px(HANDLE / 2.)).children(marks)).tooltip(tip("Step back through the plan: the tree as it is after this many points")));
         }
         let (stepping, over) = (at < long, long > points);
         let row = row.child(div().placed("points").flex_none().min_w(woke_ui::look::wide(108.)).num(XS).whitespace_nowrap().text_color(if over { DOWN } else { DIM }).child(format!("{}{long} / {points} points", if stepping { format!("{at} of ") } else { String::new() })).when(over, |d| d.tooltip(tip("More points than the atlas has")))).children(track);

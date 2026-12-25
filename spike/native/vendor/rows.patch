@@ -1,5 +1,5 @@
 diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
-index 76d8d24f6..b9e08e1be 100644
+index 6b7dc3e81..b98dc7e59 100644
 --- a/spike/native/vendor/gpui/src/elements/div.rs
 +++ b/spike/native/vendor/gpui/src/elements/div.rs
 @@ -825,6 +825,9 @@ pub trait InteractiveElement: Sized {

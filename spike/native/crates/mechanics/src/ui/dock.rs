@@ -45,7 +45,7 @@ impl Tool for MechanicsIcon {
     fn look(&self, w: &World) -> Look {
         let Some((s, m)) = self.state(w).and_then(|s| Some((s.clone(), s.here?))) else { return Look::of(w.facts, ID, "League mechanics", false) };
         Look {
-            art: art_of(m), icon: m.sign.clone(), wm_id: w.window(KIND), card_width: 304.,
+            art: art_of(m), icon: m.sign.clone(), wm_id: Some(w.window(KIND)), card_width: 304.,
             menu: vec![
                 Choice::new("Switch mechanic by zone", "fas fa-random", "follow").arg(if s.prefs.follow { "off" } else { "on" }).checked(s.prefs.follow),
                 Choice::new(format!("Never show {}", m.label), "fas fa-eye-slash", "hide"),

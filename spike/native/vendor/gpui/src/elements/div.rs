@@ -4033,11 +4033,11 @@ pub(crate) fn register_tooltip_mouse_handlers(
                 Some(ActiveTooltip::Visible { tooltip, is_hoverable }) => match tooltip.kind {
                     _ if *is_hoverable && tooltip_id.is_some_and(|id| id.is_hovered(window)) => false,
                     TipKind::Item { .. } if window.modifiers().alt => {
-                        !tooltip_id.is_some_and(|id| id.is_hovered(window))
+                        !tooltip_id.is_some_and(|id| id.is_hovered(window)) && !window.is_over_tooltip()
                     }
                     TipKind::Item { .. } => e.button == MouseButton::Right || !hovered,
                     TipKind::Words => true,
-                    TipKind::Help => !hovered,
+                    TipKind::Help | TipKind::Under => !hovered,
                 },
                 Some(ActiveTooltip::WaitingForHide { .. } | ActiveTooltip::Muted) => false,
             };
@@ -4213,7 +4213,7 @@ impl TooltipOf {
         let whole = own.unwrap_or_else(|| match said.kind {
             TipKind::Item { .. } => crate::tips::REST,
             TipKind::Words => window.words_wait(cx),
-            TipKind::Help => Duration::ZERO,
+            TipKind::Help | TipKind::Under => Duration::ZERO,
         });
         let settle = window.tips_settle(cx).filter(|_| is_item);
         if let Some(more) = settle.max(whole.checked_sub(waited).filter(|d| !d.is_zero())) {
@@ -4221,7 +4221,7 @@ impl TooltipOf {
             return Some(more);
         }
         // Never beside an item's.
-        if said.kind != TipKind::Help && !is_item && window.tips.item_up && own != Some(Duration::ZERO) {
+        if said.kind == TipKind::Words && window.tips.item_up && own != Some(Duration::ZERO) {
             return end(None);
         }
         show_tooltip(&active_tooltip, self, made, Said { wait: own, ..said }, None, window);

@@ -189,7 +189,7 @@ impl Tool for LabGemsIcon {
     fn id(&self) -> Id { ICON }
     fn look(&self, w: &World) -> Look {
         let show = !w.poe2() && w.zone.kind == Some(Kind::Lab) && self.0.state().is_some();
-        Look { into: Some("lab".into()), wm_id: w.window(KIND), ..Look::of(w.facts, ICON, "Lab gems, best per colour", show) }
+        Look { into: Some("lab".into()), wm_id: Some(w.window(KIND)), ..Look::of(w.facts, ICON, "Lab gems, best per colour", show) }
     }
     fn card(&self, _: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.0.state() else { return div().into_any_element() };

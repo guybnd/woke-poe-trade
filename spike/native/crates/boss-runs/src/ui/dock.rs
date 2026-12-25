@@ -32,7 +32,7 @@ impl Tool for BossRunsIcon {
         let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "Boss runs", false) };
         let kills = match &s.here[..] { [one] => one.worth.kills, _ => 0 };
         Look {
-            badge: (kills > 0).then(|| kills.to_string()), wm_id: w.window(KIND), card_width: 352., menu: vec![Choice::new("Log a kill", "fas fa-plus", "log")],
+            badge: (kills > 0).then(|| kills.to_string()), wm_id: Some(w.window(KIND)), card_width: 352., menu: vec![Choice::new("Log a kill", "fas fa-plus", "log")],
             ..Look::of(w.facts, ID, "Boss runs", !s.here.is_empty())
         }
     }

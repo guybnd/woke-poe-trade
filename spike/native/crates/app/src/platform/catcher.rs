@@ -110,7 +110,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 else if m != WM_MOUSEMOVE && w.0 & 0x73 == 0 { let _ = ReleaseCapture(); }
                 hand(m, w.0, l.0);
                 if matches!(m, WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP | WM_XBUTTONUP) && w.0 & 0x73 == 0 { follow() }
-                if m == WM_LBUTTONUP { log(format!("click on a place: {}", in_front())) }
+                if m == WM_LBUTTONUP { {
+                    // The last one lies on top.
+                    let on = with(|s| s.touch.clicked().last().copied()).map_or("none".into(), |id| if id >= crate::touch::KEPT { "a tooltip".into() } else { woke_dock::play::Spot::of(id).map_or(format!("{id}"), |s| s.name()) });
+                    log(format!("click on a place ({on}): {}", in_front()))
+                } }
                 return LRESULT(if matches!(m, WM_XBUTTONDOWN | WM_XBUTTONUP) { 1 } else { 0 });
             }
             // In the screen's pixels already.

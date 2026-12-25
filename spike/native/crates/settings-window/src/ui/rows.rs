@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::time::Instant;
 use woke_options::{At, Button, Control, Do, Docs, Hands, List, Page, Part, Place, Row, See, Unit, Which, same};
 use woke_ui::parts::bits::{Spot, check, icon_button, words};
-use woke_ui::parts::choose::{choose, maybe_number, number_box};
+use woke_ui::parts::choose::{choose, maybe_number, number_box, segmented_some};
 use woke_ui::parts::entry::{There, lines_box, path_box, text_box, whole_box, whole_text_box};
 use woke_ui::parts::hotkey::{Rules, hotkey};
 use woke_ui::parts::ink;
@@ -24,17 +24,21 @@ use woke_window::Say;
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
 fn id(s: String) -> SharedString { s.into() }
 pub(super) fn fold_key(cell: &Cell, part: usize) -> SharedString { format!("{}-part-{part}", cell.key).into() }
-pub(super) fn section_title(t: impl Into<SharedString>) -> Div {
+/// The names of settings and the titles over them, as in the game's Options window. The setup window has plain ones.
+pub(super) const NAME: gpui::Rgba = c(0xab774c);
+pub(super) const TITLE: gpui::Rgba = c(0xe3c48d);
+pub(super) fn section_title(plain: bool, t: impl Into<SharedString>) -> Div {
     let t = t.into();
+    if !plain { return div().relative().flex().flex_none().items_center().pt(px(16.)).pb(px(8.)).label(XL).spaced(0.02).text_color(TITLE).children(word(|| t.clone())).child(t) }
     div().relative().flex().flex_none().items_center().pb(px(4.)).border_b_1().border_color(LINE).label(LG).text_color(ACCENT).children(word(|| t.clone())).child(t)
 }
 /// "Changed. Default: ..": the mark in the margin, and what a click on it does.
 pub(super) struct Back { pub says: String, pub act: On<()> }
 
-/// The line under a row, the light over the one looked for, and the mark of a changed one.
-pub(super) fn frame(this: &mut SettingsWindow, cell: &Cell, label: &str, back: Option<Back>, off: bool) -> Div {
+/// The light over a row looked for, and the mark of a changed one. `line`: under it.
+pub(super) fn frame(this: &mut SettingsWindow, cell: &Cell, label: &str, back: Option<Back>, off: bool, line: bool) -> Div {
     let found = this.is_target(label);
-    div().relative().flex().flex_none().children(place(|| format!("row {label}"))).min_h(woke_ui::look::row_height()).py(px(8.)).border_b_1().border_color(LINE_SOFT).body(MD).text_color(FG).when(off, |d| d.opacity(0.6))
+    div().relative().flex().flex_none().children(place(|| format!("row {label}"))).min_h(if line { woke_ui::look::row_height() } else { woke_ui::look::tall(36.) }).py(px(8.)).when(line, |d| d.border_b_1().border_color(LINE_SOFT)).body(MD).text_color(FG).when(off, |d| d.opacity(0.6))
         .when_some(found, |d, spot| d.bg(ACCENT_SOFT).child(spot.mark()))
         .children(back.map(|b| div().placed(id(format!("reset-{}", cell.key))).absolute().left(px(-15.)).top(px(9.)).size(px(13.)).cursor_pointer().reach()
             .child(canvas(|_, _, _| (), |b, _, w, _| {
@@ -55,7 +59,7 @@ impl SettingsWindow {
     }
     pub(super) fn parts(&mut self, cell: &Cell, page: &Rc<Page>, docs: &Docs, w: &mut Window, cx: &mut Context<Self>) -> Div {
         let see = See { docs, tool: cell.tool, poe2: self.poe2 };
-        let mut out = div().flex().flex_col().flex_none().gap(px(16.));
+        let mut out = div().flex().flex_col().flex_none().gap(px(if self.in_setup { 16. } else { 20. }));
         for (i, p) in page.parts.iter().enumerate() {
             if p.when.as_ref().is_some_and(|f| !f(&see)) || !p.rows.iter().any(|r| r.here(&see)) { continue }
             out = out.child(self.part(cell, i, p, docs, w, cx));
@@ -69,10 +73,13 @@ impl SettingsWindow {
         let open = !p.folded || kept == Some(true) || self.open.contains(&key);
         let mut out = div().flex().flex_col().flex_none();
         if !p.title.is_empty() {
-            let head = section_title(p.title.clone()).gap(px(8.)).when_some(self.met(&p.title, true), |d, spot| d.relative().bg(ACCENT_SOFT).child(spot.mark()));
+            // More of the part before it: a fold in the accent, its sign first.
+            let more = !self.in_setup && p.open_at.is_some();
+            let head = if more { div().relative().flex().flex_none().items_center().py(px(8.)).body(MD).text_color(ACCENT).child(div().w(px(10.)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(10.)))).children(word(|| p.title.clone())).child(p.title.clone()) } else { section_title(self.in_setup, p.title.clone()) };
+            let head = head.gap(px(8.)).when_some(self.met(&p.title, true), |d, spot| d.relative().bg(ACCENT_SOFT).child(spot.mark()));
             out = out.child(if p.folded {
                 let (at, cell, label) = (p.open_at.clone(), cell.clone(), p.title.clone());
-                div().placed(key.clone()).cursor_pointer().reach().child(head.child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).text_color(DIM))).on_click(cx.listener(move |this, _, _, cx| {
+                div().placed(key.clone()).cursor_pointer().reach().when(more, |d| d.mt(px(-20.)).self_start().hover(|s| s.text_color(FG))).child(head.when(!more, |d| d.child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).text_color(DIM)))).on_click(cx.listener(move |this, _, _, cx| {
                     if open { this.open.remove(&key); } else { this.open.insert(key.clone()); }
                     // No change of the player's: nothing to undo.
                     if let Some(at) = &at { let had = this.undo.len(); this.put(&cell, at, (!open).into(), label.clone(), false, cx); this.undo.truncate(had) }
@@ -94,7 +101,10 @@ impl SettingsWindow {
         }
         if !open { return out }
         if !p.hint.is_empty() { out = out.child(div().pt(px(8.)).body(MD).text_color(DIM).child(words(&p.hint))) }
+        self.slim = p.columns > 1;
         let rows: Vec<AnyElement> = p.rows.iter().filter(|r| r.here(&see)).map(|r| self.row(cell, r, docs, w, cx)).collect();
+        self.slim = false;
+        if !self.in_setup && p.open_at.is_some() { return out.child(div().flex().flex_col().pl(px(16.)).border_l_1().border_color(LINE).children(rows)) }
         if p.columns < 2 { return out.children(rows) }
         let wide = relative(1. / f32::from(p.columns));
         out.child(div().flex().flex_wrap().children(rows.into_iter().map(|r| div().w(wide).pr(px(20.)).child(r))))
@@ -112,7 +122,9 @@ impl SettingsWindow {
             Some(Back { says: if says.is_empty() { "empty".into() } else { says }, act: told(cx, move |this, (), _, cx| this.put(&cell, &at, first.clone(), name.clone(), false, cx)) })
         });
         let shown = r.shown.as_ref().map(|f| f(&see)).filter(|t| !t.is_empty());
-        let label = div().relative().flex().flex_wrap().items_center().gap(px(8.)).children(word(|| r.label.clone())).child(div().min_w_0().child(words(&r.label))).children(hint(id(format!("{}-hint", cell.key)), &r.hint))
+        let tells = r.tells.as_ref().map(|f| f(&see));
+        let options = !self.in_setup;
+        let label = div().relative().flex().flex_wrap().items_center().gap(px(8.)).when(options, |d| d.text_size(LG).text_color(NAME)).children(word(|| r.label.clone())).child(div().min_w_0().child(words(&r.label))).children(hint(id(format!("{}-hint", cell.key)), tells.as_deref().unwrap_or(&r.hint)))
             .when(r.restart, |d| d.child(div().flex_none().px(px(6.)).border_1().border_color(WARN).rounded(px(2.)).num(XS).text_color(WARN).child("Restart to apply"))).children(self.tick_of(&cell));
         let left = div().flex().flex_col().min_w_0().when(!r.wide, |d| d.flex_1()).when(!r.label.is_empty(), |d| d.child(label))
             .children(shown.map(|t| { let t = words(&t); div().relative().mt(px(2.)).text_color(DIM).children(word(|| t.clone())).child(t) }));
@@ -129,10 +141,16 @@ impl SettingsWindow {
         // Without words of its own it starts where they would.
         let bare = r.label.is_empty() && r.shown.is_none() && !matches!(r.control, Control::Buttons(_));
         let right = div().flex().items_center().gap(px(8.)).children(status).children(control).children(beside);
-        let line = if r.wide || bare { div().flex().flex_col().gap(px(8.)).w_full().child(left).child(right.w_full().flex_wrap()) } else { div().flex().items_center().gap(px(16.)).w_full().child(left).child(right.flex_none().max_w(relative(0.62)).flex_wrap().justify_end()) };
+        // Its words in the left two fifths, the control beside them.
+        let empty = r.label.is_empty() || matches!(r.control, Control::Note) && r.beside.is_empty() && r.status.is_none();
+        // Beside each other in columns a number box keeps its size, words to type in give way.
+        let slim = self.slim && !matches!(r.control, Control::Text { .. });
+        let line = if options && !r.wide && !bare {
+            div().flex().items_center().gap(px(12.)).w_full().when(!r.label.is_empty() || r.shown.is_some(), |d| d.child(if empty { left } else if slim { left.min_w_0() } else { left.flex_none().w(relative(0.4)) })).when(!empty || !matches!(r.control, Control::Note), |d| d.child(if slim { right.flex_none() } else { right.flex_1().min_w_0().flex_wrap() }))
+        } else if r.wide || bare { div().flex().flex_col().gap(px(8.)).w_full().when(!bare || !options, |d| d.child(left)).child(right.w_full().flex_wrap()) } else { div().flex().items_center().gap(px(16.)).w_full().child(left).child(right.flex_none().max_w(relative(0.62)).flex_wrap().justify_end()) };
         // For a test: what it is set to.
         let set_to = word(|| r.at().map_or(String::new(), |at| format!("= {}", r.says(&see.get(at), &see))));
-        frame(self, &cell, &name, back, off).flex_col().children(set_to).child(line).children(ask).into_any_element()
+        frame(self, &cell, &name, back, off, !options).flex_col().children(set_to).child(line).children(ask).into_any_element()
     }
     fn button(&mut self, cell: &Cell, label: &SharedString, i: usize, b: &Button, see: &See, cx: &mut Context<Self>) -> Option<AnyElement> {
         if b.when.as_ref().is_some_and(|f| !f(see)) { return None }
@@ -172,7 +190,7 @@ impl SettingsWindow {
     fn control(&mut self, cell: &Cell, r: &Row, name: &SharedString, off: bool, docs: &Docs, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let see = See { docs, tool: cell.tool, poe2: self.poe2 };
         let key = cell.key.clone();
-        let popups = self.at.popups.clone();
+        let (popups, options) = (self.at.popups.clone(), !self.in_setup);
         Some(match &r.control {
             Control::Switch(at) => {
                 let (is, sure, mine) = (see.on(at), r.sure.is_some(), key.clone());
@@ -190,14 +208,34 @@ impl SettingsWindow {
                     let set = if off { on(|_, _: &mut Window, _: &mut App| {}) } else { set };
                     return Some(choose(key, &now, all, &popups, set).into_any_element())
                 }
-                div().flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.into_iter().enumerate().map(|(i, (v, label))| {
-                    let (lit, set) = (same(&v, &now), set.clone());
-                    div().placed(id(format!("{key}-{i}"))).relative().flex().items_center().justify_center().px(px(10.)).h(woke_ui::look::tall(22.)).label(SM).whitespace_nowrap().when(i > 0, |d| d.border_l_1().border_color(LINE)).text_color(if lit { GOLD_HI } else { DIM }).when(lit, |d| d.bg(ACCENT_SOFT))
-                        .when(!off, |d| d.cursor_pointer().reach().hover(|s| s.text_color(FG)).on_click(move |_, w, cx| if !lit { set(v.clone(), w, cx) })).children(word(|| label.clone())).child(label)
-                })).into_any_element()
+                let lit = all.iter().position(|p| same(&p.0, &now)).unwrap_or(usize::MAX);
+                let parts: Vec<_> = all.iter().enumerate().map(|(i, p)| (i, p.1.clone(), "".into(), !off)).collect();
+                segmented_some(key, lit, parts, on(move |i: usize, w, cx| if let Some(p) = all.get(i) { set(p.0.clone(), w, cx) })).into_any_element()
             }
-            Control::Cards { at, picks, picture } => {
+            Control::Cards { at, picks, picture, columns, says } => {
                 let (now, set) = (see.get(at), self.sets(cell, at, name, false, cx));
+                if options && *columns > 0 {
+                    // Each in a bag slot, the picked one lit like an item that is.
+                    let all: Vec<_> = picks(&see).into_iter().enumerate().map(|(i, (v, label))| {
+                        let (lit, set, art, under) = (same(&v, &now), set.clone(), picture(&v, &see, cx), says.as_ref().map(|f| f(&v)));
+                        div().placed(id(format!("{key}-{i}"))).relative().flex().min_w_0().items_center().gap(px(12.)).p(px(8.)).bg(ca(0, 0.55)).border_1().body(MD).line_height(relative(1.3)).cursor_pointer().reach()
+                            .map(|d| if lit { d.border_color(c(0xa8834c)).shadow(vec![shadow(0., 0., 0., 1., c(0), true), shadow(0., 0., 14., 0., ca(0xa8834c, 0.35), true)]) } else { d.border_color(c(0x3d3121)).shadow(vec![shadow(0., 0., 0., 1., c(0), true), shadow(0., 2., 5., 0., ca(0, 0.75), true)]).hover(|s| s.border_color(c(0x6b5434))) })
+                            .child(art).child(div().flex().flex_col().min_w_0().children(word(|| label.clone())).child(label).children(under.filter(|u| !u.is_empty()).map(|u| div().text_size(SM).text_color(DIM).child(u))))
+                            .on_click(move |_, w, cx| if !lit { set(v.clone(), w, cx) })
+                    }).collect();
+                    // As many beside each other as fit: a name keeps room beside its picture.
+                    // A hair less than their part: three thirds can add up to more than the whole, and the last would wrap.
+                    let (n, least) = (f32::from(*columns), woke_ui::look::wide(150.));
+                    let all = all.into_iter().map(|one| div().flex().w(relative(1. / n - 0.001)).min_w(least).pr(px(8.)).pb(px(8.)).child(one.flex_1()));
+                    return Some(div().flex().w_full().child(div().flex().flex_1().min_w_0().flex_wrap().mr(px(-8.)).children(all)).into_any_element())
+                }
+                if options {
+                    let all: Vec<_> = picks(&see).into_iter().enumerate().map(|(i, (v, label))| {
+                        let (lit, set, art) = (same(&v, &now), set.clone(), picture(&v, &see, cx));
+                        chip_button(id(format!("{key}-{i}")), lit).relative().gap(px(6.)).child(art).children(word(|| label.clone())).child(label).on_click(move |_, w, cx| if !lit { set(v.clone(), w, cx) })
+                    }).collect();
+                    return Some(div().flex().flex_wrap().gap(px(4.)).children(all).into_any_element())
+                }
                 let all: Vec<_> = picks(&see).into_iter().enumerate().map(|(i, (v, label))| {
                     let (lit, set, art) = (same(&v, &now), set.clone(), picture(&v, &see, cx));
                     div().placed(id(format!("{key}-{i}"))).relative().flex().flex_none().items_center().gap(px(8.)).px(px(10.)).py(px(6.)).border_1().rounded(px(2.)).label(MD).cursor_pointer().reach()
@@ -209,7 +247,7 @@ impl SettingsWindow {
             Control::Chips { at, picks, own } => self.chips(cell, at, picks(&see), own.as_ref(), &see.get(at), name, w, cx),
             Control::Many { at, picks } => {
                 let now: Vec<Value> = see.get(at).as_array().cloned().unwrap_or_default();
-                div().flex().flex_wrap().when(!r.label.is_empty() && !r.wide, |d| d.justify_end()).gap(px(6.)).children(picks(&see).into_iter().enumerate().map(|(i, (v, label))| {
+                div().flex().flex_wrap().when(!options && !r.label.is_empty() && !r.wide, |d| d.justify_end()).gap(px(6.)).children(picks(&see).into_iter().enumerate().map(|(i, (v, label))| {
                     let (lit, set, now) = (now.contains(&v), self.sets(cell, at, name, false, cx), now.clone());
                     chip_button(id(format!("{key}-{i}")), lit).relative().children(word(|| label.clone())).child(label).on_click(move |_, w, cx| {
                         let mut next = now.clone();
@@ -226,6 +264,8 @@ impl SettingsWindow {
                 let sent = w.use_keyed_state(id(format!("{key}-sent")), cx, |_, _| v);
                 if now != v && !late && *sent.read(cx) != now { sent.update(cx, |s, _| *s = now); w.defer(cx, move |w, cx| set(woke_options::num(now), w, cx)) }
                 let says = format!("{}{unit}", woke_ui::text_input::show_number((now * 10.).round() / 10.));
+                // What it is stands before it, as the game has it.
+                if options { return Some(div().relative().flex().items_center().gap(px(8.)).children(word(|| format!("{from} to {to}"))).child(div().relative().flex_none().min_w(woke_ui::look::wide(34.)).num(MD).text_color(DIM).children(word(|| says.clone())).child(says)).child(div().flex().w(woke_ui::look::wide(192.)).child(el)).into_any_element()) }
                 div().relative().flex().items_center().gap(px(10.)).w(woke_ui::look::wide(230.)).children(word(|| format!("{from} to {to}"))).child(el).child(div().relative().flex_none().w(woke_ui::look::wide(42.)).text_right().num(MD).children(word(|| says.clone())).child(says)).into_any_element()
             }
             Control::Number { at, from, to, unit, clears, placeholder } => {
@@ -277,11 +317,13 @@ impl SettingsWindow {
                 let rgb = ink::from_hex(text(&now)).unwrap_or([0.; 3]);
                 let (spot, set, moved) = (Spot::default(), self.sets(cell, at, name, true, cx), self.sets(cell, at, name, true, cx));
                 let hex = ink::hex(rgb);
+                if options { return Some(div().flex().items_center().gap(px(8.)).child(div().num(MD).text_color(DIM).child(hex.clone())).child(div().placed(key.clone()).relative().w(px(34.)).h(px(22.)).p(px(3.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).cursor_pointer().reach().child(spot.mark()).child(ink::swatch(crate::says::hex(&now), None)).children(word(|| hex.clone()))
+                    .on_click(ink::opens(&spot, &popups, format!("{key}-ink"), rgb, on(move |c, w, cx| moved(ink::hex(c).into(), w, cx)), on(move |c, w, cx| set(ink::hex(c).into(), w, cx))))).into_any_element()) }
                 div().placed(key.clone()).relative().flex().items_center().gap(px(8.)).h(woke_ui::look::tall(24.)).px(px(6.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).num(SM).cursor_pointer().reach().hover(|s| s.border_color(LINE_STRONG)).child(spot.mark())
-                    .child(div().size(px(14.)).border_1().border_color(LINE_STRONG).bg(crate::says::hex(&now))).child(hex)
+                    .child(div().size(px(14.)).border_1().border_color(LINE_STRONG).child(ink::swatch(crate::says::hex(&now), None))).child(hex)
                     .on_click(ink::opens(&spot, &popups, format!("{key}-ink"), rgb, on(move |c, w, cx| moved(ink::hex(c).into(), w, cx)), on(move |c, w, cx| set(ink::hex(c).into(), w, cx)))).into_any_element()
             }
-            Control::Buttons(all) => { let all: Vec<AnyElement> = all.iter().enumerate().filter_map(|(i, b)| self.button(&Cell { key: id(format!("{key}-c")), tool: cell.tool }, name, i, b, &see, cx)).collect(); div().flex().flex_wrap().justify_end().gap(px(8.)).children(all).into_any_element() }
+            Control::Buttons(all) => { let all: Vec<AnyElement> = all.iter().enumerate().filter_map(|(i, b)| self.button(&Cell { key: id(format!("{key}-c")), tool: cell.tool }, name, i, b, &see, cx)).collect(); div().flex().flex_wrap().when(!options, |d| d.justify_end()).gap(px(8.)).children(all).into_any_element() }
             Control::Note => return None,
             Control::Block(f) => {
                 let t = f(&see);

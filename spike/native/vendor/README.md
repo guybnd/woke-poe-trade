@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus eighteen changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus nineteen changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -115,12 +115,13 @@ price check has stronger words and lines than the rest of the app, and its toolt
 
 The seventeenth is `tips.patch`: when a tooltip shows, when it doesn't and where it stands, as in today's app
 (`title-tip.ts`, `item-tip.ts`, `help-tip.ts` and `GameTooltip.vue` there). `gpui/src/tips.rs` has the rules and
-the three kinds: words, an item's and a help mark's card. Who makes one says its kind with `tooltip_is`
+the four kinds: words, an item's, a help mark's card and one that hangs under its thing. Who makes one says its kind with `tooltip_is`
 (`kept::wrap` and `widgets::help_tip` do), and may say `tooltip_waits` and `tooltip_while_quiet`; what is held on
 the mouse calls `Window::quiet_tooltips`. The wheel over an item's tooltip is no longer held for it
 (`keep_tooltip_on_wheel` of `kept-tooltip.patch` is gone): a list scrolls unless the tooltip takes the wheel
 itself. `crates/ui/tests/tips.rs` has a test for each rule, `crates/filter-ui/tests/tips.rs` one for the price
-handles. GPUI's own tests in `div.rs` say the new rules too, but don't run here. Apply it after `tooltip-colors.patch`.
+handles. GPUI's own tests in `div.rs` say the new rules too, but don't run here. Apply it after `tooltip-colors.patch`. Once a scroll has settled,
+the window looks again at what is under a mouse at rest, so that has its tooltip without a move.
 
 The eighteenth is `page.patch`: what a web page does by itself and today's app counts on. Page Up, Page Down,
 Home and End scroll the part that is meant (`scroll_keys.rs`), a text that ends in "…" is shown whole under the
@@ -128,7 +129,13 @@ mouse unless something round it has a tooltip (`cut_off.rs`), and inside `gpui::
 selected and copied (`select.rs`). A key does the first and the last only when nothing else took it.
 `crates/ui/tests/keys.rs` proves all three. Apply it after `tips.patch`.
 
-The nineteenth is `rows.patch`: Up and Down go over whatever is a row, as in today's `WPanel.vue`. An element says
+The nineteenth is `front.patch`: what is deferred with `OVER_ITEM_TOOLTIPS` is drawn over an item's tooltip and has
+the mouse before it, while hints in words stay over both. A word's card that was pinned in a tooltip lay behind that
+tooltip, since GPUI draws the tooltip after everything. `crates/ui/tests/front.rs` proves the order. Apply it after
+`page.patch`.
+
+The twentieth is `rows.patch`: Up and Down go over whatever is a row, as in today's `WPanel.vue`. An element says
 it is one with `arrow_row()` (ours do with `reach_row()`); `Window::arrow_row` gives the next one the keyboard and
 scrolls to it, `Window::reveal_row` scrolls to where Tab landed (`scroll_keys.rs`). `crates/window/src/frame.rs`
-calls it for every tool window. `crates/window/tests/arrows.rs` proves it. Apply it last.
+calls it for every tool window. `crates/window/tests/arrows.rs` proves it. Apply it after
+`front.patch`.

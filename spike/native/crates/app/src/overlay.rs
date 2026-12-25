@@ -25,6 +25,7 @@ use crate::platform::{self, Cmd, Event, Hold, Rect};
 use woke_dock::{Dock, DockEvent, Shared};
 use woke_settings::{Settings, keys, opens::{Opens, opens}};
 mod dock;
+mod carried;
 mod checks;
 mod health;
 mod item_ties;
@@ -329,6 +330,7 @@ pub struct Overlay {
     kept: kept::Keeping,
     /// What the scans found, drawn on the game.
     marks: marks::Marks,
+    carried: Option<carried::Carrying>,
     /// Every panel is hidden, until the same key. Not kept.
     hidden: bool,
     /// Alt is held to see the game: only a tooltip left over it is drawn.
@@ -531,7 +533,7 @@ impl Overlay {
             Event::HideExclusive => if !self.pinned { self.close(cx) },
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
-            Event::MouseOver(ids) => self.play.icons.update(cx, |p, cx| p.mouse_over(&ids, cx)),
+            Event::MouseOver(ids) => { self.carried_over(&ids, cx); self.play.icons.update(cx, |p, cx| p.mouse_over(&ids, cx)) }
             Event::Pressed { id, right } => self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)),
             Event::SiteKey => self.leave(cx),
             Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
@@ -2177,7 +2179,7 @@ impl Overlay {
                         w.defer(cx, move |_, cx| { let _ = overlay.update(cx, |this, cx| this.placed(screen, cx)); });
                     }, |_, _, _, _| ()).absolute().size_full()
                 };
-                div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(x).top(at.y).child(look::window(z, card.clone())).child(measure(size)))
+                div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(x).top(at.y).child(look::window(z, look::barred(card.clone()))).child(measure(size)))
                     .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(lists).top(at.y).child(look::check(z, side.clone())).child(measure(side_size)))
             }
         };
@@ -2197,7 +2199,7 @@ impl Render for Overlay {
         self.tips_here(cx);
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         if self.peek && !self.active {
-            return div().id("overlay").track_focus(&self.keys).key_context("Overlay").size_full().children(self.kept_drawn(cx)).children(woke_ui::places::told()).into_any_element()
+            return div().id("overlay").track_focus(&self.keys).key_context("Overlay").size_full().children(self.carried_drawn(true, cx)).children(self.kept_drawn(cx)).children(woke_ui::places::told()).into_any_element()
         }
         let me = cx.entity();
         hotkey::ahead(div().id("overlay").track_focus(&self.keys), move |e, _, cx| me.update(cx, |this, cx| this.own_key(e, cx)))
@@ -2252,6 +2254,7 @@ impl Render for Overlay {
             .children(self.dock_drawn(false, cx))
             // With everything hidden it still has the notes.
             .children(self.stays_drawn(cx))
+            .children(self.carried_drawn(false, cx))
             .child(div().absolute().top_0().left_0().size_full().child(look::window(self.panel_zoom(), self.play.icons.clone())))
             .children(self.layers_drawn(cx).into_iter().filter_map(|l| match l {
                 Layer::Check => self.check_drawn(solid, screen, cx),
@@ -2372,6 +2375,7 @@ pub fn run(args: &[String]) {
             let kept = kept::new(cx);
             let search = search::new(window, cx);
             let marks = marks::new(host.clone(), settings.clone(), window, cx);
+            let carried = carried::new(&host, settings.clone(), &marks.over, cx);
             let web = cx.new(Web::new);
             let _web = cx.subscribe(&web, |this: &mut Overlay, _, e: &WebEvent, cx| match e {
                 WebEvent::SignIn(how) => this.signed_in(*how, cx),
@@ -2421,7 +2425,7 @@ pub fn run(args: &[String]) {
                 trial: !set.is_empty(),
                 dock,
                 _dock,
-                marks,
+                marks, carried,
                 hidden: false,
                 holding: Default::default(),
                 play, kept,

@@ -779,6 +779,25 @@ pub fn main() {
     }
     if only != "poe1" {
         names(true);
+        // Before anything was read, and while it is: the bars and the foot are at the window's bottom.
+        let mut p = Play::new(&out, Game::Poe2, "new-poe2", json!({}), by);
+        let mut said = json!({ "league": LEAGUE, "readAt": null, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": [] });
+        for (name, running) in [("empty", false), ("listing", true)] {
+            if running { said["running"] = true.into(); said["phase"] = "listing".into(); said["progress"] = json!({ "done": 1, "total": 11 }) }
+            *p.app.sync.lock().unwrap() = said.clone();
+            p.all.told("poe2-stash", &said);
+            p.until(name, |s| s.sync_on == Some(true) && s.sync.as_ref().is_some_and(|x| x.status.running == running));
+            if !running { p.r.open(0, None) }
+            p.r.settle();
+            for (tab, page) in [("listed", "-listed"), ("stash", "")] {
+                p.set("poe2View", tab.into());
+                p.over_foot(name);
+                let (foot, whole) = (p.r.at("read-age"), p.r.at("woke-net-worth"));
+                assert!(whole.bottom() - foot.bottom() < gpui::px(40.), "{name}{page}: the foot {foot:?} of {whole:?}");
+                p.r.shot(&format!("{name}{page}"));
+            }
+        }
+        std::mem::forget(p);
         let mut p = Play::new(&out, Game::Poe2, "poe2", json!({ "poe2": { "detailsOpen": true } }), by);
         p.r.open(0, None);
         p.r.shot("no-sync");

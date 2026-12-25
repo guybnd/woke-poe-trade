@@ -8,6 +8,7 @@ that rate a read are `crates/over`: nothing here rates a monolith or a rune itse
   marks count with, and rated again when prices or the flagged essences change. Starts and
   stops by its key, and by itself in maps when that's on.
 - `solver.rs`: Read once and Watch, the runes carried, and the runes without a name.
+- `ui/bar.rs`: the carried runes in a row over the game, in the map they were taken in (`solver.rs` keeps it as `carriedIn`). crates/app/src/overlay/carried.rs connects it: clicks stay the game's, the mouse is told of by hit areas that take nothing.
 - `soul_cores.rs`: what a random support is worth on each skill gem. poe.ninja is asked only
   while its window is open, at most hourly.
 - `wickerman.rs`: which Viscera the zone you're in drops. The table is

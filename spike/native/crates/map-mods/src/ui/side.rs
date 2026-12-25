@@ -159,8 +159,8 @@ impl MapModsWindow {
         let set = MINS.iter().filter(|m| n.own.min(**m) > 0.).count();
         let tell = n.tell.clone();
         let meet = segmented("must-meet", any, &[(false, "Every", None, GOLD_HI), (true, "Any one", None, GOLD_HI)], on(move |to: bool, _: &mut Window, _: &mut App| tell(Do::Any(to))));
-        let head = div().flex().items_center().gap(px(8.)).child(group("Rewards")).child(info("rewards-help", REWARDS)).child(div().flex_1())
-            .child(div().id("must-meet-words").num(XS).text_color(DIM).child("Must meet").tooltip(tip(format!("{set} {} set", if set == 1 { "minimum" } else { "minimums" })))).child(meet);
+        let head = div().flex().items_center().gap(px(8.)).child(group("Rewards")).child(info("rewards-help", REWARDS)).child(div().flex_1().min_w_0())
+            .child(div().id("must-meet-words").min_w_0().line_height(px(13.)).num(XS).text_color(DIM).child("Must meet").tooltip(tip(format!("{set} {} set", if set == 1 { "minimum" } else { "minimums" })))).child(meet);
         let cols = || div().flex().items_center().gap(px(8.)).px(px(4.));
         let table = div().flex().flex_col()
             .child(cols().pb(px(3.)).num(XS).text_color(DIM).child(div().flex_1()).child(div().id("must-have").w(px(80.)).child("Map must have").whitespace_nowrap().tooltip(tip("Leave blank for no minimum"))).child(div().w(px(104.)).pl(px(8.)).child("Juice score")))

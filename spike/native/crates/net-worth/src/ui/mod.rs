@@ -205,7 +205,7 @@ fn refresh(ui: &Ui, off: bool, says: Option<String>, label: impl Into<SharedStri
 
 impl Body for NetWorthWindow {
     const KIND: &'static str = KIND;
-    fn spec(poe2: bool) -> Spec { Spec { title: "Net worth", picture: Some("/images/divine.png"), width: if poe2 { 640. } else { 704. }, tall: Tall::Fits(0.85), least: (480., 260.) } }
+    fn spec(poe2: bool) -> Spec { Spec { title: "Net worth", picture: Some(if poe2 { "/images/poe2/divine.png" } else { "/images/divine.png" }), width: if poe2 { 640. } else { 704. }, tall: Tall::Fits(0.85), least: (480., 260.) } }
     fn first(_: bool) -> Value { json!({ "wmFlags": ["invisible-on-blur"], "wmTitle": "Net worth", "anchor": { "pos": "tl", "x": 10, "y": 12 }, "hotkey": null, "dockIcon": true }) }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let Some(ui) = self.ui(cx) else { return Head::default() };
@@ -350,8 +350,10 @@ impl Render for NetWorthWindow {
         let mut page = self.page(&ui, v, w, cx);
         // Over the foot, which is the last of any page with more than one thing on it.
         if ui.poe2 && !ui.s.league.is_empty() {
-            let at = if page.len() > 1 { page.len() - 1 } else { page.len() };
-            page.splice(at..at, two::turn_on(&ui, &ui.s).into_iter().chain([allowance::draw(self, w, cx)]));
+            // The meter and the foot stand at the window's bottom, however little is above them.
+            let foot = (page.len() > 1).then(|| page.pop()).flatten();
+            if foot.is_none() { page.push(div().flex_1().into_any_element()) }
+            page.extend(two::turn_on(&ui, &ui.s).into_iter().chain([allowance::draw(self, w, cx)]).chain(foot));
         }
         root.children(head).children(banner).children(page).children(follow(&ui, self.held))
     }

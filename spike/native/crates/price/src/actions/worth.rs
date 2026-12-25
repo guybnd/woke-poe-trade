@@ -63,12 +63,13 @@ fn seed_rank(stat_ref: &str, seed: &[&str]) -> Option<f64> {
 
 /// A local mod in a total is worth what the total is: it isn't counted again.
 fn counts(f: &&StatFilter) -> bool {
-    f.hidden.is_none() && !f.not && !f.in_total
+    f.hidden.is_none() && !f.not && (!f.in_total || f.opened)
 }
 
 /// `fair` is the item's price in chaos.
 pub fn estimate(stats: &[FilterOrGroup], seed: &[&str], fair: Option<f64>) -> Vec<ModWorth> {
-    let list: Vec<&StatFilter> = lone(stats).filter(counts).collect();
+    // A mod opened from its total is in that total's share.
+    let list: Vec<&StatFilter> = lone(stats).filter(|f| counts(f) && !f.opened).collect();
     let scores: Vec<f64> = list.iter().map(|f| {
         let roll = f.roll.as_ref().and_then(|r| r.goodness).unwrap_or(0.5);
         let known = seed_rank(&f.stat_ref, seed).map_or(0.15, |rank| 1.0 + rank / seed.len() as f64);
@@ -127,7 +128,7 @@ pub fn apply(stats: &mut [FilterOrGroup], worth: &[ModWorth]) {
 /// which mod is worth more than another.
 pub fn apply_wanted(stats: &mut [FilterOrGroup], list: &WantedMods) {
     // A weapon's DPS names no mods of its own: they stand beside it as rows of their own.
-    let in_dps = lone(stats).any(|f| f.in_total && wanted::is_wanted(f, list));
+    let in_dps = lone(stats).any(|f| f.in_total && !f.opened && wanted::is_wanted(f, list));
     for f in lone_mut(stats).filter(|f| counts(&&**f) && !f.disabled) {
         let carries = wanted::is_wanted(f, list) || wanted::sells_belt(f) || (in_dps && f.tag == FilterTag::Property && f.stat_ref.contains("DPS"));
         let band = if carries { WorthBand::Carry } else { WorthBand::Adds };

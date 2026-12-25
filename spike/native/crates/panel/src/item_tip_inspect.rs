@@ -26,7 +26,7 @@ pub(crate) fn open() -> Option<Arc<Say>> { OPEN.with_borrow(|o| o.as_ref().map(|
 
 /// A word that says more, where it stands in this frame.
 pub(super) fn word(say: &Arc<Say>, at: Bounds<Pixels>, w: &Window) {
-    if !alt(w) || !at.contains(&w.mouse_position()) { return }
+    if !alt(w) || !at.contains(&w.mouse_position()) || kept::is_covered(w) { return }
     OPEN.with_borrow_mut(|o| {
         // Its card may lie over other words.
         if o.as_ref().is_some_and(|o| Arc::ptr_eq(&o.say, say) || o.card.is_some_and(|c| c.contains(&w.mouse_position()))) { return }
@@ -43,6 +43,27 @@ fn keeps(o: &Open, p: gpui::Point<Pixels>) -> bool {
 #[derive(IntoElement)]
 struct Drawn { say: Arc<Say>, poe2: bool }
 impl gpui::RenderOnce for Drawn { fn render(self, w: &mut Window, _: &mut gpui::App) -> impl IntoElement { card(&self.say, self.poe2, true, w) } }
+impl gpui::Render for Drawn { fn render(&mut self, w: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement { card(&self.say, self.poe2, true, w) } }
+/// What a word means as a tooltip of its own, where its item is drawn in place.
+pub(super) fn word_tip(say: Arc<Say>, poe2: bool) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static {
+    move |_, cx| { let view = cx.new(|_| Drawn { say: say.clone(), poe2 }).into(); wrap(view, poe2, cx) }
+}
+/// A line of a mod outside a tooltip, in the font and colour around it: the game's keywords underlined, each with its meaning on hover.
+pub fn explained(id: impl Into<gpui::ElementId>, text: impl Into<gpui::SharedString>, poe2: bool) -> AnyElement {
+    let text: gpui::SharedString = text.into();
+    let said = super::keywords(poe2).said(&text);
+    if said.is_empty() { return text.into_any_element() }
+    let under = gpui::HighlightStyle { underline: Some(gpui::UnderlineStyle { thickness: px(1.), color: None, wavy: false }), ..Default::default() };
+    let ranges: Vec<_> = said.iter().map(|s| s.0.clone()).collect();
+    let words = gpui::StyledText::new(text).with_highlights(ranges.iter().map(|r| (r.clone(), under)));
+    let (layout, places) = (words.layout().clone(), said.clone());
+    let places = canvas(move |_, w, _| for (r, say) in &places {
+        let (Say::Keyword { term, .. }, Some(from), Some(to)) = (&**say, layout.position_for_index(r.start), layout.position_for_index(r.end)) else { continue };
+        if from.y == to.y { woke_ui::places::line(&format!("keyword {term}"), Bounds::from_corners(from, point(to.x, to.y + layout.line_height())), w) }
+    }, |_, _, _, _| ()).absolute().size_0();
+    let tips = gpui::InteractiveText::new(id, words).tooltip_ranges(ranges).tooltip(move |at, w, cx| said.iter().find(|s| s.0.contains(&at)).map(|s| word_tip(s.1.clone(), poe2)(w, cx)));
+    div().relative().child(tips).when(woke_ui::places::is_on(), |d| d.child(places)).into_any_element()
+}
 fn key(say: &Arc<Say>) -> usize { Arc::as_ptr(say) as usize }
 /// A tooltip with the room and the words around it that every item's has.
 pub(crate) fn wrap(inner: gpui::AnyView, poe2: bool, cx: &mut gpui::App) -> gpui::AnyView {
@@ -63,7 +84,7 @@ fn card(say: &Say, poe2: bool, kept: bool, w: &Window) -> AnyElement {
             let paras: Vec<_> = means.split("\n\n").map(|p| Rc::new({
                 let mut spans = super::keywords(poe2).spans(&p.replace('\n', " "), LINE_FACE, NORMAL);
                 // Its own word opens nothing.
-                for s in &mut spans { if s.say.as_deref() == Some(say) { s.say = None } }
+                for s in &mut spans { if s.say.as_deref() == Some(say) { (s.say, s.under) = (None, None) } }
                 lay(&spans, LINE_FACE, 402., false, w)
             })).collect();
             let wide = paras.iter().map(|p| p.w + 30.).fold(head.w + 70., f32::max).clamp(200., 432.);
