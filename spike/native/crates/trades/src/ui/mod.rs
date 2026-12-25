@@ -9,7 +9,8 @@ mod offer;
 use crate::feature::{Do, KIND, Shown, Trades};
 use futures::StreamExt;
 use gpui::{AnyElement, App, Context, Div, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, SharedString, Stateful, Task, Window, div, prelude::*, px};
-use serde_json::Value;
+use crate::replies;
+use serde_json::{Value, json};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -120,6 +121,10 @@ fn signed(ink_up: bool) -> Rgba { if ink_up { UP } else { DOWN } }
 impl Body for TradesWindow {
     const KIND: &'static str = KIND;
     fn spec(_: bool) -> Spec { Spec { title: "Trades", picture: Some("/images/divine.png"), width: 416., tall: Tall::Fits(0.7), least: (300., 200.) } }
+    fn first(_: bool) -> Value {
+        let replies: serde_json::Map<String, Value> = replies::ALL.iter().map(|r| (r.0.into(), r.2.into())).collect();
+        json!({ "wmTitle": "Trades", "anchor": { "pos": "tr", "x": 98, "y": 15 }, "stepHotkey": null, "busyHotkey": null, "skipHotkey": null, "replies": replies, "ping": true, "trackBuying": true, "tab": "offers" })
+    }
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         Head { hotkey: self.state().and_then(|s| s.step_key.clone()), ..Head::default() }
     }

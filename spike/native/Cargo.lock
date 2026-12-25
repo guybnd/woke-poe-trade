@@ -7771,6 +7771,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "gpui_renderer_wgpu",
+ "image",
  "regex",
  "serde",
  "serde_json",
