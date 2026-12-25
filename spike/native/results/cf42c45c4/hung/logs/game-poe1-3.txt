@@ -1,0 +1,88 @@
+   0.02  ## screen 2560 1440 144
+   0.58  ## app 7284 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 1" --rig --key "item-check.hotkey=Alt + I"
+   0.75    app: marks say {}
+   0.75    app: overlay where {"areas":[],"words":[]}
+   0.75    app: dock where {"areas":[],"words":[]}
+   0.75    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-3-9\user\Documents\My Games\Path of Exile
+   0.75    app: game: Woke test 1
+   0.75    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-3-9\user\Documents\My Games\Path of Exile
+   0.77    app: data: read in 12.8 ms
+   0.79    app: overlay where {"areas":[["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["corrupted",[929,141,106,34]],["influence-0",[1046,141,135,34]],["rarity",[1192,141,134,34]],["num-0",[1406,80,162,23]],["word",[1418,77,47,29]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,200,53,31]],["fold",[993,198,144,36]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["es",[930,297,298,45]],["base",[1236,297,331,45]],["row-1",[930,363,637,87]],["tier-1",[936,376,30,27]],["text",[1064,372,213,29]],["compared-1",[1290,379,41,21]],["worth-1",[1344,378,60,24]],["min-1",[1411,373,70,34]],["box min",[1411,374,70,31]],["max-1",[1484,373,70,34]],["box max",[1484,374,70,31]],["any-value-1",[1383,373,26,34]],["slider-1",[1009,421,346,13]],["Any",[1412,416,45,23]],["Near",[1457,416,51,23]],["Top",[1509,416,44,23]],["row-6",[929,507,639,38]],["tier-6",[938,512,30,27]],["words-6",[1094,511,309,30]],["row-5",[930,549,637,87]],["tier-5",[936,562,30,27]],["text",[1071,558,273,29]],["worth-5",[1344,564,60,24]],["min-5",[1411,559,70,34]],["box min",[1411,560,70,31]],["max-5",[1484,559,70,34]],["box max",[1484,560,70,31]],["any-value-5",[1383,559,26,34]],["slider-5",[1009,607,346,13]],["Any",[1412,602,45,23]],["Near",[1457,602,51,23]],["Top",[1509,602,44,23]],["row-3",[930,678,637,87]],["tier-3",[936,691,30,27]],["text",[984,687,360,29]],["worth-3",[1344,693,60,24]],["min-3",[1411,688,70,34]],["box min",[1411,689,70,31]],["max-3",[1484,688,70,34]],["box max",[1484,689,70,31]],["any-value-3",[1383,688,26,34]],["slider-3",[1003,736,358,13]],["Any",[1412,731,45,23]],["Near",[1457,731,51,23]],["Top",[1509,731,44,23]],["add-0",[920,769,551,45]],["box Add a mod to search for…",[968,773,464,41]],["new-group",[1481,777,95,32]],["search",[929,837,118,37]],["bulk",[1055,837,134,37]],["trade",[1481,838,87,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,890]],["edge-bottom",[900,908,697,7]],["corner",[1591,897,18,18]]],"words":[["Body Armour",[928,79,148,36]],["1",[1161,81,21,31]],["1",[1254,81,21,31]],["6",[1346,81,21,31]],["6",[1525,76,21,31]],["86",[1513,104,33,31]],["20",[1513,132,33,31]],["Energy Shield: #",[1070,372,201,29]],["1089",[1411,374,70,31]],["",[1484,374,70,31]],["#% increased Energy Shield",[1094,511,309,30]],["+# total maximum Life ",[1077,558,261,29]],["110",[1411,560,70,31]],["",[1484,560,70,31]],["+#% total Elemental Resistance ",[990,687,348,29]],["31",[1411,689,70,31]],["",[1484,689,70,31]],["",[968,773,464,41]],["league Standard",[1189,1,119,60]]]}
+   0.79    app: ready
+   1.29    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-3-9\user\Documents\My Games\Path of Exile
+   2.77    app: tools: none open, the browser window rests
+   2.77    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-3-9\user\Documents\My Games\Path of Exile
+   2.78    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-3-9\user\Documents\My Games\Path of Exile
+   9.10    app: no event told who is in front: Game, the app had Seen { game: false, open: false, kept: false, typing: false }
+   9.10    app: another one in front: in front is the game (0x44b00cc), the overlay is shut
+   9.10    app: rig focus game=true overlay=false
+   9.10    app: window kept up by: nothing
+   9.41  ## ready
+   9.54    app: rig did open: open=false active=false pinned=false hidden=false
+   9.54    app: overlay where {"areas":[],"words":[]}
+   9.55    app: Windows refused to change who is in front: in front is the game (0x44b00cc), the overlay is open
+   9.55    app: rig focus game=false overlay=true
+   9.55    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+   9.56    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  10.19    app: rig did state: open=false active=true pinned=false hidden=false
+  10.34    app: rig hangs
+  10.53  FAIL the overlay hangs while it is open: the rescue key gives the game its front back: open before: false, after Some(0) ms, in front WokeActsGame 0x44b00cc of process 24108
+  10.59  ## picture taken
+  11.18  PASS and the check key still copies from the game: ["-Space", "-Alt", "-Shift", "-Ctrl", "+Ctrl", "-D", "-Ctrl", "-D", "+Ctrl", "+C", "-C", "-Ctrl"]
+  11.72  FAIL and a chat key still types in it: []
+  11.77  ## picture taken
+  12.06  FAIL and a click is the game's: [], in front Zed::Window 0x52f0a0c of process 7284
+  12.11  ## picture taken
+  15.34    app: rig did hang 5000: open=false active=true pinned=false hidden=false
+  15.35    app: rescue hotkey: clicks go back to the game
+  15.35    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  15.35    app: another one in front: in front is the game (0x44b00cc), the overlay is shut
+  15.35    app: rig focus game=true overlay=false
+  15.35    app: tools: none open, the browser window rests
+  15.35    app: hotkey Ctrl + D
+  15.35    app: check: copied 4596.8 ms, built 4597.4 ms
+  15.35    app: rig focus game=false overlay=true
+  15.35    app: the overlay's window answered after 4853 ms
+  15.35    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,160]],["filters",[928,79,641,67]],["name",[928,79,216,36]],["search",[929,159,118,37]],["bulk",[1055,159,134,37]],["trade",[1481,160,87,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,212]],["edge-bottom",[900,230,697,7]],["corner",[1591,219,18,18]]],"words":[["Black Mórrigan",[928,79,216,36]],["league Standard",[1189,1,119,60]]]}
+  15.35    app: the overlay is shut by overlay.rs:2066
+  15.36    app: overlay where {"areas":[],"words":[]}
+  15.37    app: another one in front: in front is the game (0x44b00cc), the overlay is shut
+  15.37    app: rig focus game=true overlay=false
+  16.56  PASS no key stuck after a hung overlay: the game thinks [], Windows says []
+  16.56    app: rig did state: open=false active=false pinned=false hidden=false
+  16.71  PASS once it answers it isn't open over the game: open: false, in front WokeActsGame 0x44b00cc of process 24108
+  16.83    app: rig did open: open=false active=false pinned=false hidden=false
+  16.84    app: rig focus game=false overlay=true
+  16.85    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  16.85    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  16.87    app: steps: render 4599.0, painted 4600.6, window shown 4603.9, frame 4607.6, painted 4607.7, frame 4610.4, painted 4610.5, frame 6082.0, window shown 6082.6, painted 6083.0, frame 6096.1, painted 6096.6, frame 6100.5, painted 6100.8, frame 6104.4, frame 6108.7, frame 6112.6, frame 6116.6
+  16.89    app: the overlay is open, the mouse is on it
+  17.48    app: rig did state: open=false active=true pinned=false hidden=false
+  17.63    app: rig hangs
+  17.93  PASS the overlay hangs while the key goes down: the rescue key gives the game its front back: open before: true, after Some(228) ms, in front WokeActsGame 0x44b00cc of process 24108
+  18.58  PASS and the check key still copies from the game: ["+Ctrl", "-D", "+C", "-C", "-Ctrl"]
+  19.12  FAIL and a chat key still types in it: []
+  19.46  FAIL and a click is the game's: [], in front Zed::Window 0x52f0a0c of process 7284
+  22.63    app: rig did hang 5000: open=false active=true pinned=false hidden=false
+  22.64    app: rescue hotkey: clicks go back to the game
+  22.64    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  22.64    app: another one in front: in front is the game (0x44b00cc), the overlay is shut
+  22.64    app: rig focus game=true overlay=false
+  22.64    app: tools: none open, the browser window rests
+  22.64    app: hotkey Ctrl + D
+  22.64    app: check: copied 4701.6 ms, built 4702.6 ms
+  22.64    app: rig focus game=false overlay=true
+  22.64    app: the overlay's window answered after 4970 ms
+  22.64    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,160]],["filters",[928,79,641,67]],["name",[928,79,216,36]],["search",[929,159,118,37]],["bulk",[1055,159,134,37]],["trade",[1481,160,87,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,212]],["edge-bottom",[900,230,697,7]],["corner",[1591,219,18,18]]],"words":[["Black Mórrigan",[928,79,216,36]],["league Standard",[1189,1,119,60]]]}
+  22.65    app: the overlay is shut by overlay.rs:2066
+  22.65    app: overlay where {"areas":[],"words":[]}
+  22.66    app: another one in front: in front is the game (0x44b00cc), the overlay is shut
+  22.66    app: rig focus game=true overlay=false
+  23.96  PASS no key stuck after a hung overlay: the game thinks [], Windows says []
+  23.96    app: rig did state: open=false active=false pinned=false hidden=false
+  24.11  PASS once it answers it isn't open over the game: open: false, in front WokeActsGame 0x44b00cc of process 24108
+  24.11    app: rig did areas off: open=false active=false pinned=false hidden=false
+  24.26    app: rig did restore on: open=false active=false pinned=false hidden=false
+  24.53    app: rig did state: open=false active=false pinned=false hidden=false
+  24.68  ## end hung-open rested
+  25.01  ## left keys=[] clipboard=put back

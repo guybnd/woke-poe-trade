@@ -1,0 +1,135 @@
+   0.02  ## screen 2560 1440 144
+   0.57  screen 2560x1440, stand-in in front: true
+   0.57  ## app 23840 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke map mods 1"
+   0.68    app: marks say {}
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   0.68    app: game: Woke map mods 1
+   0.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: another one in front: in front is the game (0x75106cc), the overlay is shut
+   0.69    app: info [personal] stash reader on.
+   0.69    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.70    app: data: read in 13.5 ms
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["corrupted",[929,141,106,34]],["influence-0",[1046,141,135,34]],["rarity",[1192,141,134,34]],["num-0",[1406,80,162,23]],["word",[1418,77,47,29]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,200,53,31]],["fold",[993,198,144,36]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["es",[930,297,298,45]],["base",[1236,297,331,45]],["row-1",[930,363,637,87]],["tier-1",[936,376,30,27]],["text",[1064,372,213,29]],["compared-1",[1290,379,41,21]],["worth-1",[1344,378,60,24]],["min-1",[1411,373,70,34]],["box min",[1411,374,70,31]],["max-1",[1484,373,70,34]],["box max",[1484,374,70,31]],["any-value-1",[1383,373,26,34]],["slider-1",[1009,421,346,13]],["Any",[1412,416,45,23]],["Near",[1457,416,51,23]],["Top",[1509,416,44,23]],["row-6",[929,507,639,38]],["tier-6",[938,512,30,27]],["words-6",[1094,511,309,30]],["row-5",[930,549,637,87]],["tier-5",[936,562,30,27]],["text",[1071,558,273,29]],["worth-5",[1344,564,60,24]],["min-5",[1411,559,70,34]],["box min",[1411,560,70,31]],["max-5",[1484,559,70,34]],["box max",[1484,560,70,31]],["any-value-5",[1383,559,26,34]],["slider-5",[1009,607,346,13]],["Any",[1412,602,45,23]],["Near",[1457,602,51,23]],["Top",[1509,602,44,23]],["row-3",[930,678,637,87]],["tier-3",[936,691,30,27]],["text",[984,687,360,29]],["worth-3",[1344,693,60,24]],["min-3",[1411,688,70,34]],["box min",[1411,689,70,31]],["max-3",[1484,688,70,34]],["box max",[1484,689,70,31]],["any-value-3",[1383,688,26,34]],["slider-3",[1003,736,358,13]],["Any",[1412,731,45,23]],["Near",[1457,731,51,23]],["Top",[1509,731,44,23]],["add-0",[920,769,551,45]],["box Add a mod to search for…",[968,773,464,41]],["new-group",[1481,777,95,32]],["search",[929,837,118,37]],["bulk",[1055,837,134,37]],["trade",[1481,838,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,890]],["edge-bottom",[900,908,697,7]],["corner",[1591,897,18,18]]],"words":[["Body Armour",[928,79,148,36]],["1",[1161,81,21,31]],["1",[1254,81,21,31]],["6",[1346,81,21,31]],["6",[1525,76,21,31]],["86",[1513,104,33,31]],["20",[1513,132,33,31]],["Energy Shield: #",[1070,372,201,29]],["1089",[1411,374,70,31]],["",[1484,374,70,31]],["#% increased Energy Shield",[1094,511,309,30]],["+# total maximum Life ",[1077,558,261,29]],["110",[1411,560,70,31]],["",[1484,560,70,31]],["+#% total Elemental Resistance ",[990,687,348,29]],["31",[1411,689,70,31]],["",[1484,689,70,31]],["",[968,773,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   0.72    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   0.72    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   0.75    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   0.75    app: league: Testleague
+   0.81    app: asked: poe.ninja/poe1/api/economy/current/dense/overviews?league=Testleague&language=en
+   1.15    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   1.15    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   1.18    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   1.58  did front true
+   2.29  did front true
+   2.41  did front true
+   2.41  did got 
+   2.41  did front true
+   2.54  did front true
+   2.60  did move 
+   2.60  did item 
+   2.60    app: hotkey Alt + M
+   2.62    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   2.64    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   2.64    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   2.64    app: window kept up by: the open overlay
+   2.64    app: dock over the game: put away
+   2.64  did key 
+   2.65    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]],["woke-map-check",[888,721,560,719]],["card",[903,775,530,612]],["verdict",[919,796,59,59]],["juice",[1300,890,33,39]],["edit-rewards",[1297,1070,119,28]],["rate-0",[920,1159,48,22]],["rate-1",[920,1194,48,22]],["rate-2",[920,1229,48,22]],["rate-3",[920,1264,48,22]],["rate-4",[920,1299,48,22]],["rate-5",[920,1346,48,22]],["to-map-mods",[912,1394,112,28]],["close-card",[1346,1394,78,28]],["title",[888,721,560,54]],["opens",[1300,733,69,23]],["window-keys",[1378,736,18,18]],["close",[1405,730,30,30]]],"words":[["Safe",[919,796,59,59]],["Nothing your build can't run",[994,788,233,28]],["Area is inhabited by Abominations",[980,1158,437,24]],["Monsters deal 110% extra Physical Damage as Fire",[980,1193,437,24]],["Players are Cursed with Temporal Chains",[980,1228,437,24]],["Monsters have 70% increased Area of Effect",[980,1263,437,24]],["Monsters have 40% chance to Suppress Spell Damage",[980,1298,437,24]],["Players have 60% less Recovery Rate of Life and Energy Shield",[980,1333,437,48]]]}
+   2.65    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]],["woke-map-check",[888,359,560,722]],["card",[903,413,530,612]],["verdict",[919,434,59,59]],["juice",[1300,528,33,39]],["edit-rewards",[1297,708,119,28]],["rate-0",[920,797,48,22]],["rate-1",[920,832,48,22]],["rate-2",[920,867,48,22]],["rate-3",[920,902,48,22]],["rate-4",[920,937,48,22]],["rate-5",[920,984,48,22]],["to-map-mods",[912,1032,112,28]],["close-card",[1346,1032,78,28]],["title",[888,359,560,54]],["opens",[1300,371,69,23]],["window-keys",[1378,374,18,18]],["close",[1405,368,30,30]]],"words":[["Safe",[919,434,59,59]],["Nothing your build can't run",[994,426,233,28]],["Area is inhabited by Abominations",[980,796,437,24]],["Monsters deal 110% extra Physical Damage as Fire",[980,831,437,24]],["Players are Cursed with Temporal Chains",[980,866,437,24]],["Monsters have 70% increased Area of Effect",[980,901,437,24]],["Monsters have 40% chance to Suppress Spell Damage",[980,936,437,24]],["Players have 60% less Recovery Rate of Life and Energy Shield",[980,971,437,48]]]}
+   2.66    app: tools: none open, the browser window waits
+   2.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   2.71  did got Ctrl+C
+   2.71    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   2.85    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   3.06  did shot 0 0
+   3.17  did click 
+   3.17    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   3.17    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   3.18    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]],["woke-map-check",[888,359,560,722]],["card",[903,413,530,612]],["verdict",[919,434,109,59]],["juice",[1300,528,33,39]],["edit-rewards",[1297,708,119,28]],["rate-0",[920,797,48,22]],["rate-1",[920,832,48,22]],["rate-2",[920,867,48,22]],["rate-3",[920,902,48,22]],["rate-4",[920,937,48,22]],["rate-5",[920,984,48,22]],["to-map-mods",[912,1032,112,28]],["close-card",[1346,1032,78,28]],["title",[888,359,560,54]],["opens",[1300,371,69,23]],["window-keys",[1378,374,18,18]],["close",[1405,368,30,30]]],"words":[["Dangerous",[919,434,109,59]],["1 mod your build can't run",[1044,426,214,28]],["Players are Cursed with Temporal Chains",[980,796,437,24]],["Area is inhabited by Abominations",[980,831,437,24]],["Monsters deal 110% extra Physical Damage as Fire",[980,866,437,24]],["Monsters have 70% increased Area of Effect",[980,901,437,24]],["Monsters have 40% chance to Suppress Spell Damage",[980,936,437,24]],["Players have 60% less Recovery Rate of Life and Energy Shield",[980,971,437,48]]]}
+   3.18    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   3.18    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   3.54  did shot 0 0
+   3.64  did click 
+   3.64    app: the overlay is shut by windows.rs:97
+   3.64    app: window kept up by: dock
+   3.64    app: dock over the game: whats-new
+   3.64    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   3.64    app: tools: none open, the browser window rests
+   3.65    app: another one in front: in front is the game (0x75106cc), the overlay is shut
+   3.66    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   3.94  did front true
+   3.94  did front true
+   4.07  did front true
+   4.13  did move 
+   4.13  did item 
+   4.13    app: hotkey Alt + M
+   4.16    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   4.16    app: window kept up by: the open overlay
+   4.16    app: dock over the game: put away
+   4.16    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]],["woke-map-check",[888,359,560,722]],["card",[903,413,530,612]],["verdict",[919,434,109,59]],["juice",[1300,528,33,39]],["edit-rewards",[1297,708,119,28]],["rate-0",[920,797,48,22]],["rate-1",[920,832,48,22]],["rate-2",[920,867,48,22]],["rate-3",[920,902,48,22]],["rate-4",[920,937,48,22]],["rate-5",[920,984,48,22]],["to-map-mods",[912,1032,112,28]],["close-card",[1346,1032,78,28]],["title",[888,359,560,54]],["opens",[1300,371,69,23]],["window-keys",[1378,374,18,18]],["close",[1405,368,30,30]]],"words":[["Dangerous",[919,434,109,59]],["1 mod your build can't run",[1044,426,214,28]],["Players are Cursed with Temporal Chains",[980,796,437,24]],["Area is inhabited by Abominations",[980,831,437,24]],["Monsters deal 110% extra Physical Damage as Fire",[980,866,437,24]],["Monsters have 70% increased Area of Effect",[980,901,437,24]],["Monsters have 40% chance to Suppress Spell Damage",[980,936,437,24]],["Players have 60% less Recovery Rate of Life and Energy Shield",[980,971,437,48]]]}
+   4.17  did key 
+   4.28  did click 
+   4.28    app: the overlay is shut by windows.rs:94
+   4.28    app: window kept up by: dock
+   4.28    app: dock over the game: whats-new
+   4.28    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   4.29    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   4.29    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   4.29    app: tools: none open, the browser window rests
+   4.31    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+   4.31    app: another one in front: in front is the game (0x75106cc), the overlay is shut
+  10.61  did front true
+  10.65  ## picture taken
+  10.73  did front true
+  10.79  did move 
+  10.80  did item 
+  10.80    app: hotkey Alt + M
+  10.82    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+  10.83    app: window kept up by: the open overlay
+  10.83    app: dock over the game: put away
+  10.83    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]],["woke-map-check",[888,359,560,279]],["card",[903,413,530,169]],["to-map-mods",[912,589,112,28]],["close-card",[1346,589,78,28]],["title",[888,359,560,54]],["opens",[1300,371,69,23]],["window-keys",[1378,374,18,18]],["close",[1405,368,30,30]]],"words":[["That item isn't a map, invitation, logbook, heist contract or chart.",[903,413,530,169]]]}
+  10.84    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]],["woke-map-check",[888,580,560,279]],["card",[903,634,530,169]],["to-map-mods",[912,810,112,28]],["close-card",[1346,810,78,28]],["title",[888,580,560,54]],["opens",[1300,592,69,23]],["window-keys",[1378,595,18,18]],["close",[1405,589,30,30]]],"words":[["That item isn't a map, invitation, logbook, heist contract or chart.",[903,634,530,169]]]}
+  10.84  did key 
+  10.87    app: the overlay is open, the mouse is on it
+  10.90  did shot 0 0
+  10.91    app: the overlay is shut by overlay.rs:1355
+  10.91    app: window kept up by: dock
+  10.91    app: dock over the game: whats-new
+  10.91    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+  10.91    app: tools: none open, the browser window rests
+  10.92    app: another one in front: in front is the game (0x75106cc), the overlay is shut
+  10.93    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\map-mods-card-poe1-6-12\user\Documents\My Games\Path of Exile
+  10.95  did key 
+  10.95  did front true
+  11.08  did front true
+  11.14  did move 
+  11.14  did up 
+  11.14  did up 
+  11.14  did up 
+  11.14  did front true
+  11.15    app: window kept up by: the open overlay
+  11.15    app: dock over the game: put away
+  11.15    app: hotkey Shift + Space
+  11.16    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]],["woke-map-mods",[769,217,1294,1216]],["map-mods-tabs",[795,282,1242,42]],["tab-Maps",[806,282,64,42]],["tab-Heist",[900,282,64,42]],["tab-Charts",[994,282,79,42]],["tab-Planner",[1103,282,75,42]],["find",[800,336,464,32]],["box Filter 310 map mods",[833,338,421,28]],["filter",[1276,337,301,30]],["0",[1276,337,49,30]],["1",[1326,337,80,30]],["2",[1407,337,80,30]],["3",[1488,337,89,30]],["presets",[800,378,74,24]],["preset-phys-reflect",[883,377,136,27]],["preset-ele-reflect",[1026,377,147,27]],["preset-no-regen",[1180,377,91,27]],["preset-max-res",[1278,377,126,27]],["preset-temp-chains",[801,411,199,27]],["more-presets",[1007,411,54,27]],["sort",[842,448,109,28]],["t17-mods",[963,448,114,28]],["switch",[964,455,28,14]],["rate-1",[801,563,48,22]],["mod-1",[861,562,398,24]],["rate-3",[801,645,48,22]],["mod-3",[861,632,398,48]],["rate-4",[801,702,48,22]],["mod-4",[861,689,398,48]],["rate-5",[801,747,48,22]],["mod-5",[861,746,398,24]],["rate-6",[801,793,48,22]],["mod-6",[861,780,398,48]],["rate-7",[801,850,48,22]],["mod-7",[861,837,398,48]],["rate-9",[801,931,48,22]],["mod-9",[861,930,398,24]],["rate-11",[801,1001,48,22]],["mod-11",[861,1000,398,24]],["rate-12",[801,1047,48,22]],["mod-12",[861,1034,398,48]],["rate-13",[801,1104,48,22]],["mod-13",[861,1091,398,48]],["rate-14",[801,1149,48,22]],["mod-14",[861,1148,398,24]],["rate-15",[801,1183,48,22]],["mod-15",[861,1182,398,24]],["rate-16",[801,1217,48,22]],["mod-16",[861,1216,398,24]],["rate-17",[801,1251,48,22]],["mod-17",[861,1250,398,24]],["rate-18",[801,1285,48,22]],["mod-18",[861,1284,398,24]],["rate-19",[801,1331,48,22]],["mod-19",[861,1318,398,48]],["rate-20",[801,1388,48,22]],["mod-20",[861,1375,398,43]],["highlight",[1612,374,234,30]],["0",[1612,374,117,30]],["1",[1730,374,116,30]],["stash-search",[1612,415,419,66]],["copy",[1612,493,77,28]],["paste",[1699,493,200,28]],["save",[1909,493,80,28]],["trim",[2007,492,33,30]],["rewards-help",[1692,557,17,17]],["must-meet",[1879,551,152,30]],["0",[1879,551,66,30]],["1",[1946,551,85,30]],["min-quantity",[1769,625,106,28]],["box –",[1776,625,77,28]],["weight-quantity-1",[1899,632,14,14]],["weight-quantity-2",[1919,632,14,14]],["weight-quantity-3",[1939,632,14,14]],["weight-quantity-4",[1959,632,14,14]],["min-rarity",[1769,664,106,28]],["box –",[1776,664,77,28]],["weight-rarity-1",[1899,671,14,14]],["weight-rarity-2",[1919,671,14,14]],["weight-rarity-3",[1939,671,14,14]],["weight-rarity-4",[1959,671,14,14]],["min-packSize",[1769,703,106,28]],["box –",[1776,703,77,28]],["weight-packSize-1",[1899,710,14,14]],["weight-packSize-2",[1919,710,14,14]],["weight-packSize-3",[1939,710,14,14]],["weight-packSize-4",[1959,710,14,14]],["min-currency",[1769,742,106,28]],["box –",[1776,742,77,28]],["weight-currency-1",[1899,749,14,14]],["weight-currency-2",[1919,749,14,14]],["weight-currency-3",[1939,749,14,14]],["weight-currency-4",[1959,749,14,14]],["min-scarabs",[1769,781,106,28]],["box –",[1776,781,77,28]],["weight-scarabs-1",[1899,788,14,14]],["weight-scarabs-2",[1919,788,14,14]],["weight-scarabs-3",[1939,788,14,14]],["weight-scarabs-4",[1959,788,14,14]],["min-maps",[1769,820,106,28]],["box –",[1776,820,77,28]],["weight-maps-1",[1899,827,14,14]],["weight-maps-2",[1919,827,14,14]],["weight-maps-3",[1939,827,14,14]],["weight-maps-4",[1959,827,14,14]],["min-divCards",[1769,859,106,28]],["box –",[1776,859,77,28]],["weight-divCards-1",[1899,866,14,14]],["weight-divCards-2",[1919,866,14,14]],["weight-divCards-3",[1939,866,14,14]],["weight-divCards-4",[1959,866,14,14]],["min-quality",[1769,898,106,28]],["box –",[1776,898,77,28]],["title",[769,217,1294,54]],["opens",[1704,229,69,23]],["window-keys",[1782,232,18,18]],["build",[1854,227,87,28]],["settings",[1950,226,27,30]],["small",[1985,226,27,30]],["close",[2020,226,30,30]]],"words":[["Maps",[806,282,64,42]],["Heist",[900,282,64,42]],["Charts",[994,282,79,42]],["Planner",[1103,282,75,42]],["",[833,338,421,28]],["All",[1276,337,49,30]],["Rated 7",[1326,337,80,30]],["Danger",[1407,337,80,30]],["Rewards",[1488,337,89,30]],["Bad · 1",[784,522,810,36]],["Players are Cursed with Temporal Chains",[861,562,398,24]],["Care · 5",[784,592,810,36]],["#% of Melee Physical Damage taken reflected to Attacker",[861,632,398,48]],["Players cannot Regenerate Life, Mana or Energy Shield",[861,689,398,48]],["Players have #% to all maximum Resistances",[861,746,398,24]],["Rare Monsters have Elemental Thorns reflecting # Elemental Damage",[861,780,398,48]],["Rare Monsters have Physical Thorns reflecting # Physical Damage",[861,837,398,48]],["Want · 1",[784,890,810,36]],["Area contains two Unique Bosses",[861,930,398,24]],["Not rated · 303",[784,960,810,36]],["# metres to Melee Strike Range",[861,1000,398,24]],["#% chance for Blight Chests to contain an additional Reward",[861,1034,398,48]],["#% chance for Rare Monsters to Fracture on death",[861,1091,398,48]],["#% Chance to Block Attack Damage",[861,1148,398,24]],["#% Chance to Block Spell Damage",[861,1182,398,24]],["#% chance to contain an Expedition Encounter",[861,1216,398,24]],["#% chance to Poison on Hit",[861,1250,398,24]],["#% increased Area of Effect",[861,1284,398,24]],["#% increased Cost of Building and Upgrading Towers",[861,1318,398,48]],["#% increased Cost of Building and Upgrading Towers in your Maps",[861,1375,398,43]],["Maps to run",[1612,374,117,30]],["Maps to skip",[1730,374,116,30]],["\"!ins$\" \"two\"",[1623,423,397,22]],["Every",[1879,551,66,30]],["Any one",[1946,551,85,30]],["",[1776,625,77,28]],["",[1776,664,77,28]],["",[1776,703,77,28]],["",[1776,742,77,28]],["",[1776,781,77,28]],["",[1776,820,77,28]],["",[1776,859,77,28]],["",[1776,898,77,28]]]}
+  11.18  did key 
+  11.18  did front false
+  11.21    app: the overlay is open, the mouse is on it
+  11.48  did front false
+  11.48    app: the overlay is shut by overlay.rs:2027
+  11.48    app: window kept up by: dock
+  11.48    app: dock over the game: whats-new
+  11.49    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+  11.49    app: tools: none open, the browser window rests
+  11.50    app: another one in front: in front is the game (0x75106cc), the overlay is shut
+  11.52  did key 
+  11.52  did front true
+  11.58  did move 
+  11.58  did got Ctrl+C Ctrl+C
+  11.58  did front true
+  11.92  ## left keys=[] clipboard=put back
