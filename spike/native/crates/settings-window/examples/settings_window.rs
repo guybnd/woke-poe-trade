@@ -37,6 +37,12 @@ impl Play {
         for (game, ids) in [("poe1", ["Standard", "Testleague", "Hardcore Testleague"]), ("poe2", ["Standard", "Forbidden Rites", "HC Forbidden Rites"])] {
             app.answers.lock().unwrap().insert(format!("leagues-of {game}"), ids.map(|id| json!({ "id": id })).to_vec().into());
         }
+        let sample = |at: u64, game: bool, cpu: f64| json!({ "at": at, "gameFocused": game, "cpuPercent": cpu, "memoryMb": 183, "byType": [{ "type": "App", "cpuPercent": cpu, "memoryMb": 97 }, { "type": "Screen reader", "cpuPercent": 0, "memoryMb": 86 }] });
+        app.answers.lock().unwrap().insert("perf-stats ".into(), json!({
+            "marks": [{ "name": "toolbar ready", "ms": 412 }, { "name": "settings read", "ms": 38 }],
+            "timings": [{ "name": "price check ready", "count": 4, "last": 21.4, "median": 22.0, "p95": 31.0, "max": 131.6 }, { "name": "Item read", "count": 4, "last": 1.2, "median": 1.3, "p95": 2.0, "max": 2.0 }],
+            "processes": [sample(0, false, 3.0), sample(15_000, true, 0.4), sample(30_000, true, 0.6)], "history": [{ "at": 0, "memoryMb": 176 }, { "at": 5_400_000, "memoryMb": 183 }],
+        }));
         let all = Features::new(app.clone(), Played::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, "Mirage"));
         let h = all.add(Options::new);
         all.settings(&|_| true);
@@ -75,6 +81,11 @@ pub fn main() {
                 p.go(json!({ "page": page.id }));
                 p.r.shot(&format!("page-{}", page.id));
             }
+            p.go(json!({ "page": "performance" }));
+            p.r.click("own.more");
+            p.r.later(Duration::from_millis(300));
+            p.r.shot("numbers");
+            p.r.click("own.more");
             if std::env::args().any(|a| a == "tall") { std::mem::forget(p); continue }
         }
         // The cards of two help marks.
@@ -392,7 +403,7 @@ fn work(p: &mut Play, poe2: bool) {
     p.until("What's new back", |v| *v == *before);
 
     // Other tools' buttons land on a row, or on the heading of a part, unfolded and in sight.
-    let mut asks = vec![("market", "Drop weights: Essences", "Drop weights: Essences", true), ("Game & league", "League", "League", false), ("Trades", "", "", false), ("Trade searches", "", "", false)];
+    let mut asks = vec![("market", "Drop weights: Essences", "Drop weights", true), ("Game & league", "League", "League", false), ("Trades", "", "", false), ("Trade searches", "", "", false)];
     if poe2 { asks.remove(0); }
     for (page, find, at, heading) in asks {
         p.go(json!({ "page": page, "find": find }));
@@ -405,6 +416,37 @@ fn work(p: &mut Play, poe2: bool) {
         assert!(it.top() >= main.top() - gpui::px(2.) && it.bottom() <= main.bottom(), "{page}, {find}: at {it:?} of {main:?}");
         p.r.shot("landed");
     }
+
+    // Drop weights: one tab at a time, and a weight of another tab found by its name, in sight in its own list.
+    if !poe2 {
+        p.go(json!({ "page": "market", "find": "Drop weights: Essences" }));
+        assert!(p.r.find("Essence").is_some() && p.r.find("Catalyst").is_none(), "Essences' tab isn't open");
+        p.r.click("tab-Catalysts");
+        assert!(p.r.find("Catalyst").is_some() && p.r.find("Essence").is_none(), "a click on a tab doesn't open it");
+        let flip = Data::of(false).flips.iter().find(|f| f.id == "tattoos").unwrap();
+        let last = &flip.items.last().unwrap().short;
+        p.go(json!({ "page": "market", "find": last }));
+        p.r.later(Duration::from_millis(300));
+        let (list, it) = (p.r.at("tab-list"), p.r.at(&format!("row {last}")));
+        assert!(it.top() >= list.top() - gpui::px(2.) && it.bottom() <= list.bottom() + gpui::px(2.), "{last}: at {it:?} of {list:?}");
+        p.r.shot("weight-found");
+        // The wheel moves the list alone while it can.
+        let title = p.r.at("Drop weights").top();
+        p.r.wheel(list.center(), 1.);
+        assert!(p.r.at("Drop weights").top() == title && p.r.at(&format!("row {last}")).top() > it.top(), "the wheel moves the page too");
+        p.go(json!({ "page": "market", "find": "Suffering" }));
+        p.r.later(Duration::from_millis(300));
+        assert!(p.r.find("Runegraft").is_some() && p.r.find("row Suffering").is_some(), "Suffering is among the runegrafts");
+    }
+    // Performance's tables: today's app has them under Advanced.
+    p.go(json!({ "page": "performance" }));
+    p.r.click("own.more");
+    p.r.wait("row This session");
+    for t in ["Startup", "Timings", "CPU and memory", "price check ready", "Screen reader"] { assert!(p.r.find(t).is_some(), "no {t}") }
+    p.r.click("own.report-copy");
+    assert!(p.r.find("Copied").is_some(), "the copy isn't told");
+    p.r.click("own.more");
+    p.r.gone("row This session");
 
     // The gear of a tool's window opens its page, a chip there the page it's set on.
     let id = of(&first, "woke-trade")["wmId"].clone();

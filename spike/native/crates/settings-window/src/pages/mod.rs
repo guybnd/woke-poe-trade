@@ -2,6 +2,7 @@
 pub(crate) use general::{game_log, module, setup_league, setup_tools, setup_updates};
 mod general;
 mod lists;
+mod numbers;
 #[cfg(test)]
 pub(crate) mod tests;
 mod tools;
