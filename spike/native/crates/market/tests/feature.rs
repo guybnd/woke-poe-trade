@@ -152,6 +152,26 @@ fn before_poe_ninja_answers_the_last_saved_prices_show() {
     }
 }
 
+/// As today: every price tool holds the prices, and with all of them off none are saved.
+#[test]
+fn prices_are_saved_as_long_as_one_tool_wants_them() {
+    use woke_feature::Feature as _;
+    use woke_settings::{Settings, is_on};
+    // Net worth goes by its reader.
+    let kinds = || Recorder::KINDS.iter().filter(|k| **k != "woke-net-worth");
+    for poe2 in [false, true] {
+        let set = Settings::new(game(poe2), json!({}));
+        let modules = &set.book().modules;
+        let off = |but: &str| json!({ "woke": { "off": modules.iter().map(|m| m.id.to_string()).filter(|m| m != but).collect::<Vec<_>>() } });
+        let on = |but: &str| kinds().any(|k| is_on(game(poe2), &off(but), k));
+        assert!(!on(""), "PoE 2 {poe2}: nothing is on");
+        for m in ["market", "megalo", "boss-runs", "trade", "loot-filter", "mechanics"] {
+            assert_eq!(on(m), modules.iter().any(|x| x.id == m), "PoE 2 {poe2}: {m}");
+        }
+        assert!(!on("run-timer") && !on("regex-library"));
+    }
+}
+
 #[test]
 fn every_price_is_saved_once_whichever_tool_is_on() {
     for poe2 in [false, true] {

@@ -699,6 +699,11 @@ impl Overlay {
     fn open_tool(&mut self, id: Option<i64>, kind: &str, to: &serde_json::Value, window: &mut Window, cx: &mut Context<Self>) {
         let id = id.or_else(|| self.settings.borrow().widget(kind)["wmId"].as_i64());
         match (opens(kind), id) {
+            // `{ "page" }`, or `{ "page", "find" }`: a row on it.
+            (Opens::Page, Some(_)) if kind == "settings" => {
+                let at = ["page", "find"].iter().filter_map(|k| Some(format!("settings::{k}={}", to[*k].as_str()?))).collect();
+                return self.settings_at(at, cx)
+            }
             (Opens::Native, Some(id)) => return self.open_own(id, to, window, cx),
             (Opens::Native, None) => { let id = self.new_own(kind, cx); return self.open_own(id, to, window, cx) }
             (Opens::Page, Some(id)) => return self.open_page_tool(id, cx),
@@ -714,16 +719,16 @@ impl Overlay {
         let page = self.settings.borrow().book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).map(|m| m.id.clone());
         self.settings_page(page.as_deref(), cx);
     }
-    fn settings_page(&mut self, page: Option<&str>, cx: &mut Context<Self>) { self.settings_at(page.map(|p| format!("settings::page={p}")), cx) }
-    /// `at`: a page, or the tool with that number, as the settings window reads it (SettingsShell.vue).
-    fn settings_at(&mut self, at: Option<String>, cx: &mut Context<Self>) {
+    fn settings_page(&mut self, page: Option<&str>, cx: &mut Context<Self>) { self.settings_at(page.map(|p| format!("settings::page={p}")).into_iter().collect(), cx) }
+    /// `at`: a page and what to find on it, or the tool with that number, as the settings window reads it (SettingsShell.vue).
+    fn settings_at(&mut self, at: Vec<String>, cx: &mut Context<Self>) {
         let id = {
             let mut s = self.settings.borrow_mut();
             let Some(w) = s.widget_mut("settings") else { return };
-            if let Some(at) = at {
+            if !at.is_empty() {
                 let mut flags: Vec<serde_json::Value> = w["wmFlags"].as_array().cloned().unwrap_or_default();
-                flags.retain(|f| !f.as_str().is_some_and(|f| f.starts_with("settings::page=") || f.starts_with("settings::widget=")));
-                flags.push(at.into());
+                flags.retain(|f| !f.as_str().is_some_and(|f| ["settings::page=", "settings::find=", "settings::widget="].iter().any(|s| f.starts_with(s))));
+                flags.extend(at.into_iter().map(Into::into));
                 w["wmFlags"] = flags.into();
             }
             w["wmId"].as_i64()
