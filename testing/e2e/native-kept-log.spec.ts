@@ -4,6 +4,7 @@
 // The app's own page script runs here on the real page; the test is the app.
 import fs from 'fs'
 import { fileURLToPath } from 'url'
+import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
@@ -31,6 +32,22 @@ const RECORDS = [
     name: 'a run', game, type: 'woke-run-timer', more: { autoStart: true, lastLogAt: 1 }, waits: [-600, 0, 'crossed'],
     lines: () => entered(game === 'poe1' ? '1_1_1' : 'G1_1'),
     kept: (w: any) => (game === 'poe2' ? w.poe2 : w)?.run?.act, want: 1, sign: '\\"runningSince\\"'
+  })),
+  ...(['poe1', 'poe2'] as const).map(game => ({
+    name: 'a campaign zone', game, type: 'woke-campaign', more: {}, waits: ['crossed'],
+    lines: () => entered(game === 'poe1' ? '1_1_2' : 'G1_2'),
+    kept: (w: any) => (game === 'poe2' ? w.poe2 : w)?.state?.areaId || undefined, want: game === 'poe1' ? '1_1_2' : 'G1_2', sign: game === 'poe1' ? '\\"areaId\\":\\"1_1_2' : '\\"areaId\\":\\"G1_2'
+  })),
+  // Logged by hand, with the tool open.
+  ...(['poe1', 'poe2'] as const).map(game => ({
+    name: 'a boss kill', game, type: 'woke-boss-runs', more: {}, waits: ['crossed'],
+    lines: () => [],
+    byHand: async (page: Page) => {
+      const tool = page.locator('[data-wm-type="woke-boss-runs"]')
+      await tool.getByRole('button', { name: 'Log a kill' }).click()
+      await tool.getByRole('button', { name: 'Save kill' }).click()
+    },
+    kept: (w: any) => Object.values((game === 'poe2' ? w.poe2 : w)?.kills ?? {}).flat().length || undefined, want: 1, sign: '\\"drops\\":[],\\"league'
   }))
 ] as const
 const when = (w: number | string) => typeof w === 'string' ? 'saved as the app opens the tool' : w < 0 ? `${-w} ms after the app opened the tool` : `${w} ms before the app opens the tool`
@@ -98,11 +115,14 @@ for (const r of RECORDS) {
           await page.waitForTimeout(3000)
         }
 
+        const byHand = 'byHand' in r ? r.byHand : null
+        if (byHand) { send(await saves(), 'show'); await page.waitForTimeout(3000) }
         const before = await saves()
         expect(before.map(mine).map(r.kept).filter(v => v !== undefined)).toEqual([])
         if (wait === 'crossed') {
           await page.evaluate(c => { (window as any).crosses = c }, { sign: r.sign, word: JSON.stringify(word(before, 'show')) })
-          app.appendClientLog(r.lines())
+          if (byHand) await byHand(page)
+          else app.appendClientLog(r.lines())
           await expect.poll(() => page.evaluate(() => (window as any).crossed), { timeout: 8000 }).toBe(true)
         } else {
           if (wait < 0) { send(before, 'show'); await page.waitForTimeout(-wait) }
