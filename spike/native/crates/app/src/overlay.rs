@@ -313,6 +313,8 @@ pub struct Overlay {
     found: bool,
     /// `--title`: a stand-in's window, whatever the settings say.
     titled: bool,
+    /// Settings' own title of the game's window, as it was at the start: a changed one counts from the next, as today's.
+    own_title: String,
     /// The note that it's ready is still to come: it waits for the game to be in front.
     greeting: bool,
     /// The settings hold a test's own keys: never saved.
@@ -621,7 +623,7 @@ impl Overlay {
         let price = s.widget("price-check");
         let now = crate::web::Settings { builtin_browser: price["builtinBrowser"] == true, circle: price["showCursor"] != false, stash_reader: prefs.stash_reader };
         self.web.update(cx, |w, _| w.settings = now);
-        if !self.titled { platform::send(Cmd::Titles(titles(&s.value, &prefs))) }
+        if !self.titled { platform::send(Cmd::Titles(woke_setup::game::titles(&self.own_title, prefs.game, prefs.last_game))) }
     }
     /// What the Price check page says, for the next checks and the trade client.
     fn apply_choices(&self, cx: &mut Context<Self>) {
@@ -2251,8 +2253,6 @@ pub fn start(offline: bool, cx: &mut App) {
     woke_ui::art::set_fetch(move |url| pictures.get(url));
 }
 
-/// The game windows to look for.
-fn titles(settings: &serde_json::Value, prefs: &woke_setup::AppPrefs) -> Vec<String> { woke_setup::game::titles(settings["windowTitle"].as_str().unwrap_or(""), prefs.game, prefs.last_game) }
 pub(crate) fn settings_game(game: Game) -> woke_settings::Game { if game == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 } }
 /// One file for both games, as today's.
 fn open_settings(host: &Host, game: Game) -> Settings {
@@ -2316,6 +2316,8 @@ pub fn run(args: &[String]) {
         host.with_looks(|l| looks::first(l, cx));
         let span = checks::first_span(|| host.setup.page_storage());
         let (first, sight, titled) = (host.clone(), host.clone(), stand_in.is_some());
+        let own_title = host.setup.settings()["windowTitle"].as_str().unwrap_or("").to_string();
+        let looked_for = own_title.clone();
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1280.), px(800.))))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, is_movable: false,
@@ -2362,6 +2364,7 @@ pub fn run(args: &[String]) {
                 scans_on: None,
                 found: false,
                 titled,
+                own_title,
                 greeting: false,
                 tools,
                 _tools,
@@ -2454,7 +2457,7 @@ pub fn run(args: &[String]) {
                 Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(),
                 _ => 0,
             }).unwrap_or(0);
-            let titles = stand_in.map_or_else(|| titles(&first.setup.settings(), &first.setup.prefs()), |t| t.split('|').map(str::to_owned).collect());
+            let titles = stand_in.map_or_else(|| { let prefs = first.setup.prefs(); woke_setup::game::titles(&looked_for, prefs.game, prefs.last_game) }, |t| t.split('|').map(str::to_owned).collect());
             platform::start(titles, move |e| {
                 // The item's picture is kept before anything is drawn over it.
                 match (&e, sight.sight()) {

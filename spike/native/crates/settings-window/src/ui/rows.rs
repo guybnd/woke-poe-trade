@@ -9,7 +9,7 @@ use std::time::Instant;
 use woke_options::{At, Button, Control, Do, Docs, Hands, List, Page, Part, Place, Row, See, Unit, Which, same};
 use woke_ui::parts::bits::{Spot, icon_button, switch, words};
 use woke_ui::parts::choose::{choose, number_box};
-use woke_ui::parts::entry::{There, lines_box, path_box, text_box, whole_box};
+use woke_ui::parts::entry::{There, lines_box, path_box, text_box, whole_box, whole_text_box};
 use woke_ui::parts::hotkey::{Rules, hotkey};
 use woke_ui::parts::ink;
 use woke_ui::parts::look::*;
@@ -241,10 +241,11 @@ impl SettingsWindow {
                 } else { number_box(key, now.as_f64().unwrap_or(0.), 64., on(move |n: f64, w, cx| if n >= from && n <= to { set(woke_options::num(n), w, cx) } else { w.refresh() }), w, cx) };
                 div().flex().flex_none().items_center().gap(px(6.)).child(field).when(!unit.is_empty(), |d| d.child(div().text_color(DIM).child(unit))).into_any_element()
             }
-            Control::Text { at, placeholder, wrong } => {
+            Control::Text { at, placeholder, wrong, whole } => {
                 let (now, set) = (see.get(at), self.sets(cell, at, name, true, cx));
-                let bad = wrong.as_ref().and_then(|f| f(text(&now)));
-                div().flex().flex_col().gap(px(4.)).max_w_full().child(text_box(key, text(&now), placeholder.clone(), if r.wide { 1000. } else { 260. }, bad.is_some(), on(move |t: String, w, cx| set(t.into(), w, cx)), w, cx))
+                let (bad, width) = (wrong.as_ref().and_then(|f| f(text(&now))), if r.wide { 1000. } else { 260. });
+                let set = on(move |t: String, w: &mut Window, cx: &mut App| set(t.into(), w, cx));
+                div().flex().flex_col().gap(px(4.)).max_w_full().child(if *whole { whole_text_box(key, text(&now), placeholder.clone(), width, bad.is_some(), set, w, cx) } else { text_box(key, text(&now), placeholder.clone(), width, bad.is_some(), set, w, cx) })
                     .children(bad.map(|b| div().relative().num(SM).text_color(DOWN).children(word(|| b.clone())).child(b))).into_any_element()
             }
             Control::Lines { at, placeholder } => {
