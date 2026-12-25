@@ -11,11 +11,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 use woke_feature::Handle;
 use woke_options::{Docs, Page, See};
-use woke_ui::parts::bits::keys as caps;
+use woke_ui::parts::bits::{ghost, keys as caps};
+use woke_ui::parts::carved;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::Popups;
 use woke_ui::parts::reach::ByKey;
 use woke_ui::places::{Placed as _, spot, word};
+use woke_ui::widgets::{button, choice};
 use woke_window::{At, Say, Shelf};
 
 pub const TITLE: &str = "Woke PoE Trade · Setup";
@@ -150,16 +152,17 @@ impl SetupWindow {
     fn rail(&self, now: &Now, cx: &mut Context<Self>) -> Div {
         let app_icon = now.docs.settings["appIcon"].as_str().filter(|i| !i.is_empty()).unwrap_or("eternal-orb").to_string();
         let version = now.docs.app["version"].as_str().unwrap_or("").to_string();
-        div().flex().flex_none().flex_col().gap(px(2.)).w(px(200.)).py(px(16.)).border_r_1().border_color(LINE)
-            .child(div().flex().items_center().gap(px(10.)).px(px(16.)).pb(px(16.)).child(icons::app(&app_icon)).child(div().child(div().label(LG).text_color(c(0xe3c48d)).whitespace_nowrap().child("Woke PoE Trade")).when(!version.is_empty(), |d| d.child(div().num(XS).text_color(FAINT).child(format!("v{version}"))))))
+        let set = woke_ui::look::worn();
+        div().flex().flex_none().w(px(200.)).child(div().flex().flex_col().flex_1().min_w_0().gap(px(2.)).py(px(16.)).px(px(10.))
+            .child(div().flex().items_center().gap(px(10.)).px(px(6.)).pb(px(16.)).child(icons::app(&app_icon)).child(div().child(div().label(LG).line_height(px(20.)).text_color(TITLE_INK).whitespace_nowrap().child("Woke PoE Trade")).when(!version.is_empty(), |d| d.child(div().text_color(FAINT).child(format!("v{version}"))))))
             .children(STEPS.iter().enumerate().map(|(i, name)| {
                 let (on, done) = (i == self.step, i < self.step);
-                div().placed(SharedString::from(format!("step-{i}"))).relative().flex().items_center().gap(px(8.)).min_h(px(30.)).pl(px(20.)).pr(px(10.)).body(LG).cursor_pointer().reach()
-                    .text_color(if on { GOLD_HI } else if done { c(0x8f9a6a) } else { c(0xab774c) }).hover(|s| s.text_color(GOLD_HI))
-                    .when(on, |d| d.bg(ACCENT_SOFT).children(spot(|| format!("at step {i}"))).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
+                div().placed(SharedString::from(format!("step-{i}"))).relative().flex().items_center().gap(px(8.)).py(px(6.)).pl(px(30.)).pr(px(10.)).body(LG).line_height(px(20.)).cursor_pointer().reach()
+                    .text_color(if on { c(0xfff3d6) } else if done { c(0x8f9a6a) } else { c(0xab774c) }).when(!on, |d| d.hover(|s| s.text_color(c(0xe7d3a8))))
+                    .when(on, |d| d.children(spot(|| format!("at step {i}"))).child(carved::marker(set, 6.)))
                     .child(div().flex().justify_center().w(px(16.)).num(XS).child(if done { icon('\u{f00c}', XS) } else { div().child((i + 1).to_string()) })).child(*name)
                     .on_click(cx.listener(move |this, _, _, cx| this.go(i, cx)))
-            }))
+            }))).child(carved::rule_down(set))
     }
     fn game(&self, now: &Now, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let (poe2, name) = (self.poe2, NAMES[usize::from(self.poe2)]);
@@ -168,8 +171,7 @@ impl SetupWindow {
             out.push(head("Which game do you play?"));
             out.push(div().flex().flex_wrap().gap(px(8.)).children([("auto", "Automatic"), ("poe1", NAMES[0]), ("poe2", NAMES[1])].map(|(id, label)| {
                 let on = now.choice == id;
-                div().placed(SharedString::from(format!("game-{id}"))).relative().children(on.then(|| spot(|| format!("picked {id}"))).flatten()).flex().items_center().px(px(12.)).h(woke_ui::look::tall(28.)).border_1().rounded(px(2.)).label(MD).cursor_pointer().reach()
-                    .map(|d| if on { d.border_color(FRAME_LIT).bg(CHIP_ON).text_color(GOLD_HI) } else { d.border_color(CHIP_LINE).bg(CHIP_GROUND).text_color(DIM) }).hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI))
+                choice(SharedString::from(format!("game-{id}")), on).px(px(26.)).when(!on, |d| d.opacity(0.8)).reach().children(on.then(|| spot(|| format!("picked {id}"))).flatten())
                     .child(label).on_click(cx.listener(move |this, _, _, cx| this.pick_game(id, cx)))
             })).into_any_element());
             out.push(says_(match now.choice.as_str() { "poe1" => "Always Path of Exile, even when the other game is running.", "poe2" => "Always Path of Exile 2, even when the other game is running.", _ => "Automatic follows the game you start, and switches when you start the other one." }, FAINT));
@@ -184,12 +186,12 @@ impl SetupWindow {
         let mut list = boxed().flex().flex_col();
         let row = |i: usize, path: String, top: AnyElement, under: SharedString| {
             let on = picked == path;
-            div().placed(SharedString::from(format!("log-{i}"))).flex().items_center().gap(px(10.)).px(px(12.)).py(px(8.)).when(i > 0, |d| d.border_t_1().border_color(LINE_SOFT)).cursor_pointer().reach().hover(|s| s.bg(ca(0xffffff, 0.03))).when(on, |d| d.bg(ACCENT_SOFT))
-                .child(div().flex().flex_none().items_center().justify_center().size(px(14.)).rounded_full().border_1().border_color(if on { ACCENT } else { LINE_STRONG }).when(on, |d| d.child(div().size(px(6.)).rounded_full().bg(ACCENT))))
+            div().placed(SharedString::from(format!("log-{i}"))).flex().items_center().gap(px(10.)).px(px(12.)).py(px(8.)).when(i > 0, |d| d.border_t_1().border_color(ROW_LINE)).cursor_pointer().reach().hover(|s| s.bg(ca(0xffffff, 0.03))).when(on, |d| d.shadow(vec![shadow(0., 0., 0., 1., c(0xa8834c), true), shadow(0., 0., 14., 0., ca(0xa8834c, 0.35), true)]))
+                .child(div().flex().flex_none().items_center().justify_center().size(woke_ui::look::tall(16.)).rounded_full().border_1().bg(WELL).border_color(if on { FRAME_LIT } else { FRAME }).when(on, |d| d.child(div().size(px(7.)).rounded_full().bg(GOLD_HI))))
                 .child(div().min_w_0().flex_1().child(top).child(div().text_color(FAINT).child(under)))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_log(&path, cx)))
         };
-        list = list.child(row(0, String::new(), div().flex().items_center().gap(px(8.)).child("Automatic").child(div().label(XS).text_color(GOLD).child("recommended")).into_any_element(), "Follows whichever copy of the game is running, on any drive.".into()));
+        list = list.child(row(0, String::new(), div().flex().items_center().gap(px(8.)).child("Automatic").child(div().label(MD).spaced(0.06).text_color(TITLE_INK).child("recommended")).into_any_element(), "Follows whichever copy of the game is running, on any drive.".into()));
         let mine = (!picked.is_empty() && !logs.iter().any(|l| l["path"] == *picked)).then(|| json!({ "path": picked, "mine": true }));
         for (i, l) in logs.iter().chain(&mine).enumerate() {
             let path = l["path"].as_str().unwrap_or("").to_string();
@@ -197,14 +199,14 @@ impl SetupWindow {
             let under = if l["mine"] == true { "Picked by you".into() } else { format!("{source} · written {}", says::ago(&l["modified"], &now.docs.facts)) };
             list = list.child(row(i + 1, path.clone(), div().num(MD).truncate().child(path).into_any_element(), under.into()));
         }
-        let line = |t: &'static str| div().px(px(12.)).py(px(8.)).border_t_1().border_color(LINE_SOFT).text_color(DIM).children(word(|| t)).child(t);
+        let line = |t: &'static str| div().px(px(12.)).py(px(8.)).border_t_1().border_color(ROW_LINE).text_color(DIM).children(word(|| t)).child(t);
         if now.searching(poe2) { list = list.child(line("Looking on every drive…")) } else if logs.is_empty() { list = list.child(line("No Client.txt found yet. That's fine: Automatic picks it up when you start the game.")) }
         out.push(list.into_any_element());
         let searching = now.searching(poe2);
-        out.push(div().flex().gap(px(8.)).child(small("browse", "Browse…").on_click(cx.listener(|this, _, _, cx| {
+        out.push(div().flex().gap(px(8.)).child(signed("browse", '\u{f07c}', "Browse…").on_click(cx.listener(|this, _, _, cx| {
             let rows = this.rows[usize::from(this.poe2)].clone();
             rows.update(cx, |s, _| s.browse(&Cell { key: "log".into(), tool: None }, &pages::game_log(), &"Game log".into(), Some(&["txt"]), "", "setup-browse-log"));
-        }))).child(small("again", "Search again").when(searching, |b| b.opacity(0.45).cursor_default()).when(!searching, |b| b.on_click(cx.listener(|this, _, _, _| this.find_logs())))).into_any_element());
+        }))).child(ghost("again").children(word(|| "Search again")).child(icon('\u{f021}', XS)).child("Search again").when(searching, |b| b.opacity(0.45).cursor_default()).when(!searching, |b| b.on_click(cx.listener(|this, _, _, _| this.find_logs())))).into_any_element());
         out
     }
     fn pick_log(&mut self, path: &str, cx: &mut Context<Self>) {
@@ -246,9 +248,14 @@ impl SetupWindow {
         out
     }
 }
-fn head(t: impl Into<SharedString>) -> AnyElement { let t = t.into(); div().relative().flex_none().label(px(22.)).text_color(c(0xe3c48d)).children(word(|| t.clone())).child(t).into_any_element() }
-fn says_(t: impl Into<SharedString>, ink: gpui::Rgba) -> AnyElement { div().flex_none().max_w(px(560.)).text_color(ink).child(t.into()).into_any_element() }
-fn boxed() -> Div { div().flex_none().bg(WELL).border_1().border_color(FRAME).rounded(px(2.)).overflow_hidden() }
+const TITLE_INK: gpui::Rgba = c(0xe3c48d);
+const ROW_LINE: gpui::Rgba = ca(0x3d3121, 0.6);
+const GROUND: gpui::Rgba = c(0x0a0807);
+/// A button with a sign before its words.
+fn signed(id: &'static str, sign: char, words: &'static str) -> gpui::Stateful<Div> { button(id).reach().children(word(|| words)).child(icon(sign, XS)).child(words) }
+fn head(t: impl Into<SharedString>) -> AnyElement { let t = t.into(); div().relative().flex_none().label(XL * 1.2).line_height(px(26.)).spaced(0.02).text_color(TITLE_INK).children(word(|| t.clone())).child(t).into_any_element() }
+fn says_(t: impl Into<SharedString>, ink: gpui::Rgba) -> AnyElement { div().flex_none().max_w(px(420.)).text_color(ink).child(t.into()).into_any_element() }
+fn boxed() -> Div { div().flex_none().bg(ca(0, 0.55)).border_1().border_color(c(0x3d3121)).shadow(vec![shadow(0., 0., 0., 1., c(0), true), shadow(0., 2., 6., 0., c(0), true), shadow(0., 0., 16., 0., ca(0, 0.9), true)]) }
 
 impl Render for SetupWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -260,18 +267,18 @@ impl Render for SetupWindow {
             2 => {
                 let mut out = vec![head("Which tools do you want?"), says_("Switched-off tools don't load, don't take hotkeys and don't poll anything. Price check is always on.", DIM)];
                 if now.both(self.poe2) { out.push(says_(format!("These are {}'s tools. Tools only {} has are in Settings while you play it.", NAMES[usize::from(self.poe2)], NAMES[usize::from(!self.poe2)]), FAINT)) }
-                out.push(self.drawn(self.poe2, "tools", &self.pages[usize::from(self.poe2)][1], w, cx).into_any_element());
+                out.push(self.drawn(self.poe2, "tools", &self.pages[usize::from(self.poe2)][1], w, cx).mx(px(-26.)).into_any_element());
                 out
             }
             3 => vec![head("Updates and problems"), if now.docs.app["game"].is_string() { self.drawn(self.poe2, "updates", &self.updates, w, cx).into_any_element() } else { says_("Loading…", DIM) }],
             _ => self.ready(&now),
         };
         let last = self.step == STEPS.len() - 1;
-        let foot = div().flex().flex_none().items_center().gap(px(8.)).px(px(16.)).py(px(10.)).border_t_1().border_color(LINE)
+        let foot = div().relative().flex().flex_none().items_center().gap(px(8.)).px(px(16.)).py(px(10.)).shadow(vec![shadow(0., -6., 10., -6., c(0), false)])
             .child(match &self.note { Some(n) => div().flex_1().min_w_0().text_color(DOWN).child(n.clone()), None => div().flex_1().min_w_0().text_color(FAINT).child("You can change all of this later in Settings.") })
-            .when(self.step > 0, |d| d.child(small("back", "Back").on_click(cx.listener(|this, _, _, cx| this.go(this.step - 1, cx)))))
+            .when(self.step > 0, |d| d.child(ghost("back").children(word(|| "Back")).child("Back").on_click(cx.listener(|this, _, _, cx| this.go(this.step - 1, cx)))))
             .child(small("next", if last { "Finish" } else { "Next" }).when(self.finishing, |b| b.opacity(0.45).cursor_default()).on_click(cx.listener(move |this, _, _, cx| if last { this.finish(cx) } else { this.go(this.step + 1, cx) })));
-        div().size_full().flex().bg(PANEL_SOLID).text_color(FG).body(MD).track_focus(&self.focus).on_key_down(cx.listener(Self::key)).child(self.rail(&now, cx)).child(gpui::selectable("words",
+        div().relative().size_full().flex().child(woke_ui::art::floor_on(woke_ui::look::worn(), GROUND, 1.)).text_color(FG).body(MD).track_focus(&self.focus).on_key_down(cx.listener(Self::key)).child(self.rail(&now, cx)).child(gpui::selectable("words",
             div().flex().flex_col().flex_1().min_w_0().child(div().relative().flex().flex_col().flex_1().min_h_0()
                 .child(div().id("step").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(12.)).px(px(26.)).py(px(22.)).children(body))).child(foot)))
             .child(self.popups.clone())

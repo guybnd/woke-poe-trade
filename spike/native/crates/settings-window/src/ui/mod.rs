@@ -119,7 +119,7 @@ fn sign(name: &str) -> char {
 }
 fn art(a: &Art, size: f32, dark: bool) -> AnyElement {
     let c = a.fa.as_deref().map_or('\u{f05a}', sign);
-    let plain = move || icon(c, px(size * 0.7)).into_any_element();
+    let plain = move || icon(c, MD.min(px(size * 0.7))).into_any_element();
     let inside = match &a.art { Some(src) => picture_or(src, size, plain), None => plain() };
     div().flex().flex_none().items_center().justify_center().size(px(size)).text_color(DIM).when(dark, |d| d.opacity(0.35)).child(inside).into_any_element()
 }
@@ -337,6 +337,7 @@ impl SettingsWindow {
         }
         if id == "hotkeys" { out.push(Block { cell: Cell { key: "keys".into(), tool: None }, title: "".into(), what: What::AllKeys }) }
         if let Some(own) = self.page_of(id, false) { out.push(Block { cell: Cell { key: "own".into(), tool: None }, title: "".into(), what: What::Rows(own) }) }
+        if id == "screen" { out.push(Block { cell: Cell { key: "scan-keys".into(), tool: None }, title: "".into(), what: What::Rows(Rc::new(self.scan_keys(docs))) }) }
         // Those of a list's entries stand in the entry.
         if !["hotkeys", "chat", "regex-library", "trade-searches"].contains(&id) { out.push(Block { cell: Cell { key: "keys".into(), tool: None }, title: "Hotkeys".into(), what: What::Keys }) }
         out
@@ -454,6 +455,8 @@ impl Body for SettingsWindow {
     const ALONE: bool = true;
     const OPTIONS: bool = true;
     fn spec(_: bool) -> Spec { Spec { title: "Settings", picture: None, width: 960., tall: Tall::Px(672.), least: (640., 448.) } }
+    /// "Price check window size" sizes it too, as in today's app.
+    fn zoom(&self) -> Option<f32> { Some(self.feature.state().and_then(|s| s.docs.settings["fontSize"].as_f64()).filter(|f| (10. ..=32.).contains(f)).unwrap_or(16.) as f32 / 16.) }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Settings", "anchor": { "pos": "cc", "x": 50, "y": 50 } }) }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let last = self.undo.last().map(|s| s.label.clone());

@@ -2187,7 +2187,8 @@
    "name": "Bond Rune",
    "effect": "Rare Monsters may transfer a Mod on death",
    "weight": 12,
-   "icon": true
+   "icon": true,
+   "tier": "purple"
   },
   {
    "id": "celestial",
@@ -2271,14 +2272,16 @@
    "name": "Oath Rune",
    "effect": "May spawn a Monster that summons Allies",
    "weight": 4,
-   "icon": true
+   "icon": true,
+   "tier": "purple"
   },
   {
    "id": "opulent",
    "name": "Opulent Rune",
    "effect": "Increased Monster Rarity",
    "weight": 20,
-   "icon": true
+   "icon": true,
+   "tier": "gold"
   },
   {
    "id": "power",
@@ -2306,7 +2309,8 @@
    "name": "Rage Rune",
    "effect": "Periodically Enrage",
    "weight": 2,
-   "icon": true
+   "icon": true,
+   "tier": "blue"
   },
   {
    "id": "rebirth",
@@ -2334,7 +2338,8 @@
    "name": "Stone Rune",
    "effect": "Armoured; increased Stun Threshold; Earthly Prison",
    "weight": 2,
-   "icon": true
+   "icon": true,
+   "tier": "blue"
   },
   {
    "id": "tempest",
@@ -2355,7 +2360,8 @@
    "name": "Time Rune",
    "effect": "Slain Monsters may respawn as a higher Rarity",
    "weight": 6,
-   "icon": true
+   "icon": true,
+   "tier": "purple"
   },
   {
    "id": "toxic",
@@ -2369,21 +2375,24 @@
    "name": "Vision Rune",
    "effect": "Reflect Curses; chance to Reflect Shock; chance to Reflect Chill",
    "weight": 2,
-   "icon": true
+   "icon": true,
+   "tier": "blue"
   },
   {
    "id": "volcanic",
    "name": "Volcanic Rune",
    "effect": "Extra Fire Damage; all Damage can Ignite; Ignited Ground Trails",
    "weight": 2,
-   "icon": true
+   "icon": true,
+   "tier": "blue"
   },
   {
    "id": "ward",
    "name": "Ward Rune",
    "effect": "Protected by Runic Ward",
    "weight": 2,
-   "icon": true
+   "icon": true,
+   "tier": "blue"
   },
   {
    "id": "wisdom",

@@ -89,6 +89,7 @@ impl Frame {
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
         Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), noted: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
     }
+    fn zoom(&self, cx: &App) -> f64 { self.body.zoom(cx).map_or_else(|| zoom_of(self.screen), f64::from) }
     /// How big it may be now: its width, its height if it has one, and the most.
     fn size(&self, s: Screen, z: f64) -> (f64, Option<f64>, f64) {
         if self.kept.small.is_some() { return (f64::from(SMALL.0) * z, Some(f64::from(SMALL.1) * z), s.h) }
@@ -240,7 +241,7 @@ impl Frame {
         if self.kept.small.is_some() == small || small && !self.body.shrinks() { return }
         let at = start_of(self.drawn.get());
         // Not drawn yet: it stands where it is kept.
-        let at = if at.width > 0. { at } else { let (w, h, most) = self.size(s, zoom_of(s)); standing(self.kept.anchor, (w, h.unwrap_or(most)), s) };
+        let at = if at.width > 0. { at } else { let (w, h, most) = self.size(s, self.zoom(cx)); standing(self.kept.anchor, (w, h.unwrap_or(most)), s) };
         (self.drag, self.choosing) = (None, false);
         match self.kept.small.take() {
             Some(was) => self.kept.anchor = grow(was, self.kept.anchor, at, s),
@@ -266,7 +267,7 @@ impl Frame {
     }
     fn drag_to(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let s = self.screen;
-        let z = zoom_of(s);
+        let z = self.zoom(cx);
         // With a page beside it, an edge is the page's: the list stays as wide as it is.
         let own = self.beside.map(|b| self.parts((b.0, b.2), s, z)[0]);
         let least = (own.map_or(f64::from(self.spec.least.0) * z, |w| w + PAGE * z), f64::from(self.spec.least.1) * z);
@@ -360,7 +361,7 @@ impl Frame {
         div().placed("title").absolute().top_0().left_0().right_0().h(px(OPTIONS_BAR))
             .child(canvas(|_, _, _| (), move |b, _, w, _| { art::title_bar(w, set, b); art::options_crest(w, set, point(b.center().x, b.center().y - px(1.))) }).absolute().size_full())
             .child(letters(1., ca(0xffecbe, 0.35))).child(letters(0., c(0x2a1a0b)))
-            .on_mouse_down(MouseButton::Left, cx.listener(move |f, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); if e.click_count == 1 { f.grab(None, e.position * zoom_of(f.screen) as f32, cx) } }))
+            .on_mouse_down(MouseButton::Left, cx.listener(move |f, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); if e.click_count == 1 { f.grab(None, e.position * f.zoom(cx) as f32, cx) } }))
             .child(ends.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()))
             .into_any_element()
     }
@@ -406,7 +407,7 @@ impl Frame {
             .on_mouse_down(MouseButton::Left, cx.listener(move |f, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
                 // Heard in its own pixels.
-                if e.click_count == 2 { f.small(!small, cx) } else { f.grab(None, e.position * zoom_of(f.screen) as f32, cx) }
+                if e.click_count == 2 { f.small(!small, cx) } else { f.grab(None, e.position * f.zoom(cx) as f32, cx) }
             }))
             .child(ends.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()))
             .children(busy.then(|| div().absolute().bottom(px(-1.)).left(px(INSET)).right(px(INSET)).h(px(2.)).bg(Rgba { a: 0.6, ..ACCENT })))
@@ -498,7 +499,7 @@ impl Render for Frame {
         woke_ui::look::draws(self.poe2);
         let s = screen_of(window);
         self.screen = s;
-        let z = zoom_of(s);
+        let z = self.zoom(cx);
         let beside = if self.kept.small.is_some() { None } else { self.body.clone().beside(window, cx) };
         let mut head = if self.kept.small.is_some() { Head::default() } else { self.body.clone().head(window, cx) };
         self.wider = head.wider;
@@ -525,7 +526,7 @@ impl Render for Frame {
         let inside = if small { inside.bg(PANEL_SOLID).child(title).child(self.popups.clone()) } else {
             inside.border_1().border_color(c(0)).child(crate::site::inside(Some(cx.entity_id())))
                 .child(art::floor(set))
-                .child(div().flex().flex_col().flex_1().min_h_0().mt(px(self.bar())).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(woke_ui::look::VEIL).map(|d| match beside {
+                .child(div().flex().flex_col().flex_1().min_h_0().mt(px(self.bar())).mx(px(INSET)).mb(px(INSET)).overflow_hidden().when(!self.body.options(), |d| d.bg(woke_ui::look::VEIL)).map(|d| match beside {
                     None => d.child(gpui::selectable("words", self.body.view())),
                     Some((b, room)) => {
                         let list = self.parts((b.width.into(), room as usize), s, z)[0];

@@ -41,7 +41,7 @@ pub struct LookOf { pub id: String, pub label: String, pub hint: String }
 #[derive(Deserialize)]
 pub struct Colours { pub name: String, pub accent: String, pub panel: String, pub fg: String }
 #[derive(Deserialize)]
-pub struct Rune { pub id: String, pub name: String, pub effect: String, pub weight: f64 }
+pub struct Rune { pub id: String, pub name: String, pub effect: String, pub weight: f64, /** /images/runeshape has a picture of it. */ #[serde(default)] pub icon: bool, #[serde(default)] pub tier: String }
 #[derive(Deserialize)]
 pub struct FlipItem { pub name: String, pub short: String, /** Shares are taken within it. */ pub group: String, pub weight: Option<f64>, pub estimate: bool }
 #[derive(Deserialize)]

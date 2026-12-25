@@ -10,20 +10,27 @@ pub fn button(id: impl Into<ElementId>) -> Stateful<Div> { button_in(crate::look
 pub fn button_in(set: Set, id: impl Into<ElementId>) -> Stateful<Div> {
     let (end, ink) = if set == Set::Poe2 { (20., c(0xe3cf9e)) } else { (16., c(0xf1c48c)) };
     div().placed(id).relative().flex().flex_none().items_center().justify_center().gap(px(6.)).px(px(end + 4.)).h(crate::look::row_height()).whitespace_nowrap()
-        .label(MD).spaced(0.04).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, end))
+        .label(MD).spaced(0.04).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, end, false))
+}
+/// One of a few choices, each a plate, the picked one lit (`.w-plates`).
+pub fn choice(id: impl Into<ElementId>, lit: bool) -> Stateful<Div> {
+    let set = crate::look::worn();
+    let end = if set == Set::Poe2 { 20. } else { 16. };
+    div().placed(id).relative().flex().flex_none().items_center().justify_center().px(px(end + 2.)).h(crate::look::row_height()).whitespace_nowrap()
+        .body(MD).text_color(if lit { c(0xfff3d6) } else { c(0xc9a77a) }).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, end, lit))
 }
 /// The compact plate that stands in a title bar.
 pub fn bar_button(id: impl Into<ElementId>) -> Stateful<Div> {
     let set = crate::look::worn();
     let ink = if set == Set::Poe2 { c(0xe3cf9e) } else { c(0xf1c48c) };
     div().placed(id).relative().flex().flex_none().items_center().justify_center().gap(px(4.)).px(px(11.)).h(crate::look::tall(24.)).whitespace_nowrap()
-        .label(SM).spaced(0.04).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, 10.))
+        .label(SM).spaced(0.04).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6))).child(plate(set, 10., false))
 }
 thread_local! { /** The plate that is held down. */ static HELD: std::cell::Cell<Option<Bounds<Pixels>>> = const { std::cell::Cell::new(None) }; }
-fn plate(set: Set, end: f32) -> impl IntoElement {
+fn plate(set: Set, end: f32, lit: bool) -> impl IntoElement {
     canvas(|b, w, _| w.insert_hitbox(b, HitboxBehavior::Normal), move |b, hit, w, _| {
         let over = hit.is_hovered(w);
-        let name = if !over { "button" } else if HELD.get() == Some(b) { "button-pressed" } else { "button-hover" };
+        let name = if lit || over && HELD.get() != Some(b) { "button-hover" } else if !over { "button" } else { "button-pressed" };
         if let Some(img) = set.get(name) { crate::art::plate(w, &img, b, if set == Set::Poe2 { 30. } else { 21. }, end) }
         w.on_mouse_event(move |e: &MouseDownEvent, phase, w, _| if phase.capture() {
             if e.button == MouseButton::Left && hit.is_hovered(w) { HELD.set(Some(b)); w.refresh() } else if HELD.get() == Some(b) { HELD.set(None) }

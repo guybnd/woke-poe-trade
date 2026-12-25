@@ -1,6 +1,7 @@
 //! The Settings window off screen with made-up settings, in both games:
 //! `settings_window <out folder> [poe1|poe2] [pages]`. On Linux. It's worked as a player
-//! does, and a step that does nothing fails it. With `pages` every page is drawn too.
+//! does, and a step that does nothing fails it. With `pages` every page is drawn too, whole ones
+//! with `tall`, beside today's.
 //! With `drive` it's worked by lines, as `press.exe ... drive` hears them, for tools/test/fake/settings.mjs:
 //! the settings are written to the out folder as the app writes them.
 #[cfg(not(target_os = "linux"))]
@@ -32,12 +33,15 @@ struct Play { r: Run, app: Arc<Fake>, _all: Features }
 impl Play {
     fn new(out: PathBuf, poe2: bool) -> Play {
         let app = Fake::new(poe2);
+        app.answers.lock().unwrap().insert(format!("leagues-of {}", if poe2 { "poe2" } else { "poe1" }), json!([{ "id": "Standard" }, { "id": "Testleague" }, { "id": "Hardcore Testleague" }]));
         let all = Features::new(app.clone(), Played::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, "Mirage"));
         let h = all.add(Options::new);
         all.settings(&|_| true);
+        let tall = std::env::args().any(|a| a == "tall");
         let mut entry = <SettingsWindow as woke_window::Body>::first(poe2);
         for (k, v) in json!({ "wmId": ID, "wmType": KIND, "wmWants": "show" }).as_object().unwrap() { entry[k] = v.clone() }
-        let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, (1280., 1000.), vec![entry], move |a| a.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)));
+        if tall { entry["wokeSizes"] = json!({ "main": { "w": 960, "h": 2800 } }) }
+        let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, (1280., if tall { 3000. } else { 1000. }), vec![entry], move |a| a.add(move |at, w, cx| SettingsWindow::new(at, h.clone(), w, cx)));
         r.open(0, None);
         r.settle();
         Play { r, app, _all: all }
@@ -68,6 +72,7 @@ pub fn main() {
                 p.go(json!({ "page": page.id }));
                 p.r.shot(&format!("page-{}", page.id));
             }
+            if std::env::args().any(|a| a == "tall") { std::mem::forget(p); continue }
         }
         // A part with columns to type in, unfolded.
         if !poe2 {
