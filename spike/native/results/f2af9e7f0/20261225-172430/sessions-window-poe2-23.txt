@@ -1,0 +1,285 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 20596 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke sessions 2"
+   0.69    app: marks say {}
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke sessions 2
+   0.69    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   0.69    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   0.70    app: window kept up by: dock
+   0.70    app: dock over the game: whats-new
+   0.70    app: another one in front: in front is the game (0x49c09d0), the overlay is shut
+   0.70    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   0.70    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   0.70    app: info [personal] stash reader on.
+   0.70    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   0.70    app: info [game log] PoE 2: follows …\data\sessions-window-poe2-23-35\Client2.txt from 497
+   0.70    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.70    app: data: read in 6.9 ms
+   0.72    app: overlay where {"areas":[["row-grip",[912,907,22,40]],["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["slider-1",[1020,384,324,13]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["slider-2",[1003,642,358,13]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   0.72    app: dock where {"areas":[["icon whats-new",[942,907,43,44]]],"words":[]}
+   0.72    app: ready
+   0.74    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   0.74    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.76    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   0.76    app: league: Forbidden Rites
+   0.82    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   0.82    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   0.82    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   0.82    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   0.82    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   0.82    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   0.88    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   0.88    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   0.88    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   0.88    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   0.88    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   0.88    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   0.94    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   0.94    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   0.94    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   0.94    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   0.94    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   0.94    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   1.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   1.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   1.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   1.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   1.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   1.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   1.06    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   1.14    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   1.18    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   1.26    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   1.26    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   1.26    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   1.26    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   1.26    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   1.26    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   1.32    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   1.32    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   1.32    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   1.32    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   1.32    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   1.32    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   1.38    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   1.38    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   1.38    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   1.38    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   1.38    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   1.38    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   1.58  did front true
+   2.38    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.38    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon session-analytics",[1299,1325,43,43]]],"words":[]}
+   2.66    app: tools: none open, the browser window rests
+   2.67    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   2.68    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   6.43  did got 
+   6.50  did move 
+   6.56    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["pin",[1772,1007,29,21]],["night-strip",[1323,1078,470,24]],["part-0",[1323,1078,470,24]],["night-tiles",[1323,1111,470,115]],["tile-0",[1324,1112,87,52]],["tile-1",[1419,1112,87,52]],["tile-2",[1514,1112,87,52]],["tile-3",[1609,1112,87,52]],["tile-4",[1704,1112,87,52]],["tile-5",[1324,1172,87,52]],["tile-6",[1419,1172,87,52]],["tile-7",[1514,1172,87,52]],["tile-8",[1609,1172,87,52]],["tile-9",[1704,1172,87,52]],["card-per-hour",[1585,1232,207,30]],["0",[1585,1232,58,30]],["1",[1644,1232,98,30]],["2",[1743,1232,49,30]],["open",[1307,1272,502,37]]],"words":[["Sessions",[1537,1004,77,27]],["This session",[1323,1042,108,27]],["0m · 2 maps",[1705,1042,88,27]],["Avg map 0:01",[1617,1136,72,25]],["Hideout 0m",[1332,1196,72,25]],["Deaths 1",[1712,1196,72,25]],["Play",[1585,1232,58,30]],["+ Hideout",[1644,1232,98,30]],["All",[1743,1232,49,30]]]}
+   6.56    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon session-analytics",[1299,1325,43,43]],["card session-analytics",[1299,990,518,327]]],"words":[]}
+  10.66    app: memory: spare parts given back in 0.1 ms, with 0 answers the page had read (0.0 MB)
+  11.63  did got 
+  11.68  ## picture taken
+  11.68  did front true
+  11.73  did shot 0 0
+  11.79  did move 
+  11.99    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+  11.99    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon session-analytics",[1299,1325,43,43]]],"words":[]}
+  12.06  did front true
+  12.07    app: window kept up by: the open overlay
+  12.07    app: dock over the game: put away
+  12.07    app: hotkey Shift + Space
+  12.07    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+  12.10  did key 
+  12.10  did front false
+  12.12    app: the overlay is open, the mouse is on it
+  12.57    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]],["own-0",[1312,1018,357,38]],["own-1",[1312,1056,357,38]],["pin-card",[1312,1094,357,38]],["open-window",[1312,1132,357,38]],["dismiss-0",[1318,1217,90,32]],["dismiss-1",[1415,1217,78,32]],["dismiss-2",[1500,1217,78,32]],["dismiss-3",[1585,1217,78,32]],["off",[1312,1266,357,38]]],"words":[["Map history",[1356,1023,302,27]],["All play sessions",[1356,1061,302,27]],["Pin card on screen",[1356,1099,302,27]],["Open Sessions",[1356,1137,302,27]],["Turn off Sessions",[1356,1271,302,27]]]}
+  12.58    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon session-analytics",[1299,1325,43,43]],["menu session-analytics",[1299,1005,383,312]]],"words":[]}
+  12.61  did right 
+  12.72  did click 
+  12.72    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-9",[11,694,79,79]],["grip",[11,780,79,33]],["row-grip",[1218,1325,22,40]],["woke-session-analytics",[257,174,732,913]],["night-strip",[288,274,670,24]],["part-0",[288,274,670,24]],["night-tiles",[288,307,670,115]],["tile-0",[289,308,127,52]],["tile-1",[424,308,127,52]],["tile-2",[559,308,127,52]],["tile-3",[694,308,127,52]],["tile-4",[829,308,127,52]],["tile-5",[289,368,127,52]],["tile-6",[424,368,127,52]],["tile-7",[559,368,127,52]],["tile-8",[694,368,127,52]],["tile-9",[829,368,127,52]],["card-per-hour",[750,428,207,30]],["0",[750,428,58,30]],["1",[809,428,98,30]],["2",[908,428,49,30]],["sessions-tabs",[272,468,702,42]],["tab-Map history",[283,468,106,42]],["tab-Play sessions",[419,468,110,42]],["tab-Sessions",[559,468,73,42]],["tab-Maps",[662,468,48,42]],["range",[289,520,196,30]],["0",[289,520,70,30]],["1",[360,520,75,30]],["2",[436,520,49,30]],["per-hour",[593,520,207,30]],["0",[593,520,58,30]],["1",[652,520,98,30]],["2",[751,520,49,30]],["nights",[272,565,702,507]],["row-0",[272,565,702,58]],["thin",[288,606,670,8]],["part-0",[288,606,670,8]],["row-1",[272,624,702,58]],["thin",[288,665,670,8]],["part-0",[288,665,269,8]],["part-1",[559,665,115,8]],["part-2",[676,665,282,8]],["title",[257,174,732,54]],["window-keys",[843,189,18,18]],["settings",[870,183,27,30]],["small",[905,183,27,30]],["close",[940,183,30,30]]],"words":[["This session",[288,233,108,32]],["0m · 2 maps",[870,241,88,24]],["Avg map 0:01",[702,332,112,25]],["Hideout 0m",[297,392,112,25]],["Deaths 1",[837,392,112,25]],["Play",[750,428,58,30]],["+ Hideout",[809,428,98,30]],["All",[908,428,49,30]],["Map history",[283,468,106,42]],["Play sessions",[419,468,110,42]],["Sessions",[559,468,73,42]],["Maps",[662,468,48,42]],["7 days",[289,520,70,30]],["League",[360,520,75,30]],["All",[436,520,49,30]],["Play",[593,520,58,30]],["+ Hideout",[652,520,98,30]],["All",[751,520,49,30]],["This session, 2 maps",[288,573,565,28]],["Session of Thu 24 Dec, 2 maps",[288,632,490,28]]]}
+  12.72    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon session-analytics",[1299,1325,43,43]]],"words":[]}
+  12.72    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+  13.09  did move 
+  13.46  did shot 0 0
+  13.56  did click 
+  13.57    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+  13.57    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+  13.87    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+  13.88    app: info [game log] PoE 2: left …\data\sessions-window-poe2-23-35\Client2.txt
+  14.23  did end true
+  14.54  ## left keys=[] clipboard=untouched
+## the app is started again
+   0.02  ## screen 2560 1440 144
+   0.57  screen 2560x1440, stand-in in front: true
+   0.57  ## app 10496 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke sessions 2"
+   0.68    app: marks say {}
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile
+   0.68    app: game: Woke sessions 2
+   0.68    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   0.68    app: league: Forbidden Rites
+   0.68    app: window kept up by: dock
+   0.68    app: dock over the game: whats-new
+   0.68    app: another one in front: in front is the game (0x6f00780), the overlay is shut
+   0.68    app: info [personal] stash reader on.
+   0.68    app: info [game log] PoE 2: follows …\data\sessions-window-poe2-23-35\Client2.txt from 985
+   0.69    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   0.69    app: data: read in 8.0 ms
+   0.70    app: overlay where {"areas":[["row-grip",[923,917,22,40]],["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["slider-1",[1020,384,324,13]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["slider-2",[1003,642,358,13]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1185,1,126,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]],["league Forbidden",[1185,1,126,60]]]}
+   0.70    app: ready
+   0.72    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   0.72    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon session-analytics",[1299,1325,43,43]]],"words":[]}
+   0.74    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   0.74    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   0.74    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   0.74    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   0.74    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   0.74    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   0.74    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   0.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   0.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   0.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   0.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   0.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   0.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   0.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   0.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   0.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   0.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   0.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   0.86    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   0.92    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   0.92    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   0.92    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   0.92    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   0.92    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   0.92    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   0.98    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   1.16    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   1.24    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   1.24    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   1.24    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   1.24    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   1.24    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   1.24    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   1.30    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   1.30    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   1.30    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   1.30    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   1.30    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   1.30    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   1.36    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   1.36    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   1.36    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   1.36    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   1.36    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   1.36    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   1.58  did front true
+   2.28  did front true
+   2.29    app: window kept up by: the open overlay
+   2.29    app: dock over the game: put away
+   2.29    app: hotkey Shift + Space
+   2.30    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.32  did key 
+   2.32  did front false
+   2.32    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["tip All tools · 6 new",[111,275,206,48]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.43  did click 
+   2.44    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["woke-market-tracker",[131,304,382,63]],["w9",[131,367,382,63]],["pin",[474,382,33,33]],["woke-boss-runs",[131,430,382,63]],["woke-net-worth",[131,493,382,63]],["woke-map-mods",[534,304,382,63]],["w20",[534,367,382,63]],["pin",[877,382,33,33]],["w18",[534,430,382,63]],["pin",[877,445,33,33]],["woke-mechanics",[534,493,382,63]],["woke-campaign",[937,304,382,63]],["woke-run-timer",[937,367,382,63]],["woke-pob-builds",[1340,304,382,63]],["woke-trade-searches",[1340,367,382,63]],["woke-trade",[1340,430,382,63]],["w12",[1340,493,382,63]],["pin",[1683,508,33,33]],["w6",[1340,556,382,63]],["pin",[1683,571,33,33]],["w16",[1340,619,382,63]],["pin",[1683,634,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["",[183,187,1924,36]],["Market",[196,313,87,44]],["Sessions",[196,376,99,44]],["Boss runs",[196,439,116,44]],["Net worth",[196,502,128,44]],["Map mods",[599,313,128,44]],["Expedition Solver",[599,376,209,44]],["Loot filter",[599,439,120,44]],["League mechanics",[599,502,219,44]],["Campaign",[1002,313,122,44]],["Run timer",[1002,376,123,44]],["PoB builds",[1405,313,126,44]],["Trade searches",[1405,376,179,44]],["Trades",[1405,439,80,44]],["Jewel searcher",[1405,502,176,44]],["Regex library",[1405,565,158,44]],["Craft",[1405,628,60,44]]]}
+   2.44    app: overlay where {"areas":[["popup",[107,151,2040,624]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["woke-market-tracker",[131,304,382,63]],["w9",[131,367,382,63]],["pin",[474,382,33,33]],["woke-boss-runs",[131,430,382,63]],["woke-net-worth",[131,493,382,63]],["woke-map-mods",[534,304,382,63]],["w20",[534,367,382,63]],["pin",[877,382,33,33]],["w18",[534,430,382,63]],["pin",[877,445,33,33]],["woke-mechanics",[534,493,382,63]],["woke-campaign",[937,304,382,63]],["woke-run-timer",[937,367,382,63]],["woke-pob-builds",[1340,304,382,63]],["woke-trade-searches",[1340,367,382,63]],["woke-trade",[1340,430,382,63]],["w12",[1340,493,382,63]],["pin",[1683,508,33,33]],["w6",[1340,556,382,63]],["pin",[1683,571,33,33]],["w16",[1340,619,382,63]],["pin",[1683,634,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["",[183,187,1924,36]],["Market",[196,313,87,44]],["Sessions",[196,376,99,44]],["Boss runs",[196,439,116,44]],["Net worth",[196,502,128,44]],["Map mods",[599,313,128,44]],["Expedition Solver",[599,376,209,44]],["Loot filter",[599,439,120,44]],["League mechanics",[599,502,219,44]],["Campaign",[1002,313,122,44]],["Run timer",[1002,376,123,44]],["PoB builds",[1405,313,126,44]],["Trade searches",[1405,376,179,44]],["Trades",[1405,439,80,44]],["Jewel searcher",[1405,502,176,44]],["Regex library",[1405,565,158,44]],["Craft",[1405,628,60,44]]]}
+   2.65    app: tools: none open, the browser window waits
+   2.66    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   2.91    app: overlay where {"areas":[["popup",[107,151,2040,624]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w9",[131,304,382,63]],["pin",[474,319,33,33]],["woke-boss-runs",[131,367,382,63]],["woke-market-tracker",[131,430,382,63]],["woke-map-mods",[534,304,382,63]],["w20",[534,367,382,63]],["pin",[877,382,33,33]],["woke-mechanics",[534,430,382,63]],["woke-pob-builds",[1340,304,382,63]],["woke-trade-searches",[1340,367,382,63]],["woke-trade",[1340,430,382,63]],["w12",[1340,493,382,63]],["pin",[1683,508,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["s",[183,187,1924,36]],["Sessions",[196,313,99,44]],["Boss runs",[196,376,116,44]],["Market",[196,439,87,44]],["Map mods",[599,313,128,44]],["Expedition Solver",[599,376,209,44]],["League mechanics",[599,439,219,44]],["PoB builds",[1405,313,126,44]],["Trade searches",[1405,376,179,44]],["Trades",[1405,439,80,44]],["Jewel searcher",[1405,502,176,44]]]}
+   2.91    app: overlay where {"areas":[["popup",[107,151,2040,498]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w9",[131,304,382,63]],["pin",[474,319,33,33]],["woke-boss-runs",[131,367,382,63]],["woke-market-tracker",[131,430,382,63]],["woke-map-mods",[534,304,382,63]],["w20",[534,367,382,63]],["pin",[877,382,33,33]],["woke-mechanics",[534,430,382,63]],["woke-pob-builds",[1340,304,382,63]],["woke-trade-searches",[1340,367,382,63]],["woke-trade",[1340,430,382,63]],["w12",[1340,493,382,63]],["pin",[1683,508,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["s",[183,187,1924,36]],["Sessions",[196,313,99,44]],["Boss runs",[196,376,116,44]],["Market",[196,439,87,44]],["Map mods",[599,313,128,44]],["Expedition Solver",[599,376,209,44]],["League mechanics",[599,439,219,44]],["PoB builds",[1405,313,126,44]],["Trade searches",[1405,376,179,44]],["Trades",[1405,439,80,44]],["Jewel searcher",[1405,502,176,44]]]}
+   2.94    app: overlay where {"areas":[["popup",[107,151,2040,498]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0",[131,293,1992,48]],["price-1",[131,341,1992,48]],["price-2",[131,389,1992,48]],["price-3",[131,437,1992,48]],["price-4",[131,485,1992,48]],["w9",[131,609,382,63]],["pin",[474,624,33,33]],["woke-trade-searches",[1340,609,382,63]],["w12",[1340,672,382,63]],["pin",[1683,687,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["se",[183,187,1924,36]],["Sessions",[196,618,99,44]],["Trade searches",[1405,618,179,44]],["Jewel searcher",[1405,681,176,44]]]}
+   2.94    app: overlay where {"areas":[["popup",[107,151,2040,677]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0",[131,293,1992,48]],["price-1",[131,341,1992,48]],["price-2",[131,389,1992,48]],["price-3",[131,437,1992,48]],["price-4",[131,485,1992,48]],["w9",[131,609,382,63]],["pin",[474,624,33,33]],["woke-trade-searches",[1340,609,382,63]],["w12",[1340,672,382,63]],["pin",[1683,687,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["se",[183,187,1924,36]],["Sessions",[196,618,99,44]],["Trade searches",[1405,618,179,44]],["Jewel searcher",[1405,681,176,44]]]}
+   2.97    app: overlay where {"areas":[["popup",[107,151,2040,677]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0",[131,293,1992,48]],["w9",[131,417,382,63]],["pin",[474,432,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["ses",[183,187,1924,36]],["Sessions",[196,426,99,44]]]}
+   2.97    app: overlay where {"areas":[["popup",[107,151,2040,422]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["price-0",[131,293,1992,48]],["w9",[131,417,382,63]],["pin",[474,432,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["ses",[183,187,1924,36]],["Sessions",[196,426,99,44]]]}
+   3.00    app: overlay where {"areas":[["popup",[107,151,2040,422]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w9",[131,304,382,63]],["pin",[474,319,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["sess",[183,187,1924,36]],["Sessions",[196,313,99,44]]]}
+   3.00    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w9",[131,304,382,63]],["pin",[474,319,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["sess",[183,187,1924,36]],["Sessions",[196,313,99,44]]]}
+   3.03    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w9",[131,304,382,63]],["pin",[474,319,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["sessi",[183,187,1924,36]],["Sessions",[196,313,99,44]]]}
+   3.06    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w9",[131,304,382,63]],["pin",[474,319,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["sessio",[183,187,1924,36]],["Sessions",[196,313,99,44]]]}
+   3.09    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w9",[131,304,382,63]],["pin",[474,319,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["session",[183,187,1924,36]],["Sessions",[196,313,99,44]]]}
+   3.12    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["box Find a tool or an item, or paste an item (Ctrl V)",[183,187,1924,36]],["w9",[131,304,382,63]],["pin",[474,319,33,33]],["row-grip",[1218,1325,22,40]]],"words":[["sessions",[183,187,1924,36]],["Sessions",[196,313,99,44]]]}
+   3.15  did type 
+   3.52    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   3.52    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-9",[11,694,79,79]],["grip",[11,780,79,33]],["row-grip",[1218,1325,22,40]],["woke-session-analytics",[257,174,732,913]],["night-strip",[288,274,670,24]],["part-0",[288,274,670,24]],["night-tiles",[288,307,670,115]],["tile-0",[289,308,127,52]],["tile-1",[424,308,127,52]],["tile-2",[559,308,127,52]],["tile-3",[694,308,127,52]],["tile-4",[829,308,127,52]],["tile-5",[289,368,127,52]],["tile-6",[424,368,127,52]],["tile-7",[559,368,127,52]],["tile-8",[694,368,127,52]],["tile-9",[829,368,127,52]],["card-per-hour",[750,428,207,30]],["0",[750,428,58,30]],["1",[809,428,98,30]],["2",[908,428,49,30]],["sessions-tabs",[272,468,702,42]],["tab-Map history",[283,468,106,42]],["tab-Play sessions",[419,468,110,42]],["tab-Sessions",[559,468,73,42]],["tab-Maps",[662,468,48,42]],["range",[289,520,196,30]],["0",[289,520,70,30]],["1",[360,520,75,30]],["2",[436,520,49,30]],["per-hour",[593,520,207,30]],["0",[593,520,58,30]],["1",[652,520,98,30]],["2",[751,520,49,30]],["title",[257,174,732,54]],["window-keys",[843,189,18,18]],["settings",[870,183,27,30]],["small",[905,183,27,30]],["close",[940,183,30,30]]],"words":[["This session",[288,233,108,32]],["0m · 2 maps",[870,241,88,24]],["Avg map 0:01",[702,332,112,25]],["Hideout 0m",[297,392,112,25]],["Deaths 1",[837,392,112,25]],["Play",[750,428,58,30]],["+ Hideout",[809,428,98,30]],["All",[908,428,49,30]],["Map history",[283,468,106,42]],["Play sessions",[419,468,110,42]],["Sessions",[559,468,73,42]],["Maps",[662,468,48,42]],["7 days",[289,520,70,30]],["League",[360,520,75,30]],["All",[436,520,49,30]],["Play",[593,520,58,30]],["+ Hideout",[652,520,98,30]],["All",[751,520,49,30]]]}
+   3.52    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   3.53    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   3.54    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-9",[11,694,79,79]],["grip",[11,780,79,33]],["row-grip",[1218,1325,22,40]],["woke-session-analytics",[257,174,732,913]],["night-strip",[288,274,670,24]],["part-0",[288,274,670,24]],["night-tiles",[288,307,670,115]],["tile-0",[289,308,127,52]],["tile-1",[424,308,127,52]],["tile-2",[559,308,127,52]],["tile-3",[694,308,127,52]],["tile-4",[829,308,127,52]],["tile-5",[289,368,127,52]],["tile-6",[424,368,127,52]],["tile-7",[559,368,127,52]],["tile-8",[694,368,127,52]],["tile-9",[829,368,127,52]],["card-per-hour",[750,428,207,30]],["0",[750,428,58,30]],["1",[809,428,98,30]],["2",[908,428,49,30]],["sessions-tabs",[272,468,702,42]],["tab-Map history",[283,468,106,42]],["tab-Play sessions",[419,468,110,42]],["tab-Sessions",[559,468,73,42]],["tab-Maps",[662,468,48,42]],["range",[289,520,196,30]],["0",[289,520,70,30]],["1",[360,520,75,30]],["2",[436,520,49,30]],["per-hour",[593,520,207,30]],["0",[593,520,58,30]],["1",[652,520,98,30]],["2",[751,520,49,30]],["history",[272,560,702,512]],["history-totals",[289,572,577,55]],["tile-0",[289,572,144,55]],["tile-1",[434,572,143,55]],["tile-2",[578,572,144,55]],["tile-3",[723,572,144,55]],["history-filter",[880,586,77,28]],["day-1798117200000",[272,640,702,37]],["character",[272,683,702,25]],["map-1798180230000",[272,711,702,28]],["day-1798030800000",[272,749,702,37]],["title",[257,174,732,54]],["window-keys",[843,189,18,18]],["settings",[870,183,27,30]],["small",[905,183,27,30]],["close",[940,183,30,30]]],"words":[["This session",[288,233,108,32]],["0m · 2 maps",[870,241,88,24]],["Avg map 0:01",[702,332,112,25]],["Hideout 0m",[297,392,112,25]],["Deaths 1",[837,392,112,25]],["Play",[750,428,58,30]],["+ Hideout",[809,428,98,30]],["All",[908,428,49,30]],["Map history",[283,468,106,42]],["Play sessions",[419,468,110,42]],["Sessions",[559,468,73,42]],["Maps",[662,468,48,42]],["7 days",[289,520,70,30]],["League",[360,520,75,30]],["All",[436,520,49,30]],["Play",[593,520,58,30]],["+ Hideout",[652,520,98,30]],["All",[751,520,49,30]],["Filter",[880,586,77,28]],["1 map",[272,640,702,37]],["Riverhold 0:03",[272,711,702,28]],["2 maps",[272,749,702,37]]]}
+   3.55  did key 
+   4.37  did click 
+   4.73  did move 
+   4.73  did wheel 
+   4.73  did wheel 
+   4.73  did wheel 
+   4.73  did wheel 
+   4.73  did wheel 
+   4.73  did wheel 
+   4.73  did wheel 
+   4.73  did wheel 
+   4.73  did wheel 
+   4.73  did wheel 
+   4.73  did wheel 
+   4.73  did wheel 
+   5.24  did click 
+   5.25    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-9",[11,694,79,79]],["grip",[11,780,79,33]],["row-grip",[1218,1325,22,40]],["woke-session-analytics",[257,174,732,913]],["night-strip",[288,274,670,24]],["part-0",[288,274,670,24]],["night-tiles",[288,307,670,115]],["tile-0",[289,308,127,52]],["tile-1",[424,308,127,52]],["tile-2",[559,308,127,52]],["tile-3",[694,308,127,52]],["tile-4",[829,308,127,52]],["tile-5",[289,368,127,52]],["tile-6",[424,368,127,52]],["tile-7",[559,368,127,52]],["tile-8",[694,368,127,52]],["tile-9",[829,368,127,52]],["card-per-hour",[750,428,207,30]],["0",[750,428,58,30]],["1",[809,428,98,30]],["2",[908,428,49,30]],["sessions-tabs",[272,468,702,42]],["tab-Map history",[283,468,106,42]],["tab-Play sessions",[419,468,110,42]],["tab-Sessions",[559,468,73,42]],["tab-Maps",[662,468,48,42]],["range",[289,520,196,30]],["0",[289,520,70,30]],["1",[360,520,75,30]],["2",[436,520,49,30]],["per-hour",[593,520,207,30]],["0",[593,520,58,30]],["1",[652,520,98,30]],["2",[751,520,49,30]],["history",[272,560,702,512]],["history-totals",[289,572,577,55]],["tile-0",[289,572,144,55]],["tile-1",[434,572,143,55]],["tile-2",[578,572,144,55]],["tile-3",[723,572,144,55]],["history-filter",[880,586,77,28]],["day-1798117200000",[272,640,702,37]],["character",[272,683,702,25]],["map-1798180230000",[272,711,702,28]],["day-1798030800000",[272,749,702,37]],["character",[272,792,702,25]],["map-1798072827457",[272,820,702,28]],["map-1798072527457",[272,858,702,28]],["title",[257,174,732,54]],["window-keys",[843,189,18,18]],["settings",[870,183,27,30]],["small",[905,183,27,30]],["close",[940,183,30,30]]],"words":[["This session",[288,233,108,32]],["0m · 2 maps",[870,241,88,24]],["Avg map 0:01",[702,332,112,25]],["Hideout 0m",[297,392,112,25]],["Deaths 1",[837,392,112,25]],["Play",[750,428,58,30]],["+ Hideout",[809,428,98,30]],["All",[908,428,49,30]],["Map history",[283,468,106,42]],["Play sessions",[419,468,110,42]],["Sessions",[559,468,73,42]],["Maps",[662,468,48,42]],["7 days",[289,520,70,30]],["League",[360,520,75,30]],["All",[436,520,49,30]],["Play",[593,520,58,30]],["+ Hideout",[652,520,98,30]],["All",[751,520,49,30]],["Filter",[880,586,77,28]],["1 map",[272,640,702,37]],["Riverhold 0:03",[272,711,702,28]],["2 maps",[272,749,702,37]],["Sump 3:40",[272,820,702,28]],["Riverhold 3:30",[272,858,702,28]]]}
+   5.71  did move 
+   5.92  did wheel 
+   6.23  did move 
+   6.23  did wheel 
+   6.23  did wheel 
+   6.23  did wheel 
+   6.23  did wheel 
+   6.23  did wheel 
+   6.23  did wheel 
+   6.23  did wheel 
+   6.23  did wheel 
+   6.23  did wheel 
+   6.23  did wheel 
+   6.23  did wheel 
+   6.23  did wheel 
+   6.63  did wheel 
+   6.95  did move 
+   7.32  did shot 0 0
+   7.42  did click 
+   7.42    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   7.43    app: filters where …\data\sessions-window-poe2-23-35\user\Documents\My Games\Path of Exile 2
+   7.73  did front false
+   7.73    app: the overlay is shut by overlay.rs:2111
+   7.73    app: window kept up by: dock
+   7.73    app: dock over the game: whats-new, session-analytics
+   7.73    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   7.73    app: tools: none open, the browser window rests
+   7.74    app: another one in front: in front is the game (0x6f00780), the overlay is shut
+   7.77  did key 
+   7.77  did front true
+   7.83  did move 
+   7.83  did up 
+   7.83  did up 
+   7.83  did up 
+   7.83  did front true
+   7.84    app: window kept up by: the open overlay
+   7.84    app: dock over the game: put away
+   7.84    app: hotkey Shift + Space
+   7.84    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   7.87  did key 
+   7.87  did front false
+   7.88    app: the overlay is open, the mouse is on it
+   8.18  did front false
+   8.19    app: the overlay is shut by overlay.rs:2111
+   8.19    app: window kept up by: dock
+   8.19    app: dock over the game: whats-new, session-analytics
+   8.19    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   8.19    app: tools: none open, the browser window rests
+   8.20    app: another one in front: in front is the game (0x6f00780), the overlay is shut
+   8.22  did key 
+   8.22  did front true
+   8.29  did move 
+   8.29  did got 
+   8.29  did front true
+   8.61  ## left keys=[] clipboard=untouched

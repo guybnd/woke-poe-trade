@@ -1,0 +1,486 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 15880 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.60  ## app 2252 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   2.03    app: marks say {}
+   2.03    app: overlay where {"areas":[],"words":[]}
+   2.03    app: dock where {"areas":[],"words":[]}
+   2.03    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile
+   2.03    app: game: Path of Exile 2
+   2.03    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.03    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.03    app: window kept up by: dock
+   2.03    app: dock over the game: whats-new
+   2.03    app: another one in front: in front is the game (0x541099c), the overlay is shut
+   2.03    app: error [ConfigStore] The settings file was damaged. Kept it as config.broken-1798180109410.json.
+   2.03    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.03    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.03    app: info [personal] stash reader on.
+   2.03    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.03    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.03    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   2.03    app: data: read in 7.2 ms
+   2.03    app: overlay where {"areas":[["row-grip",[912,907,22,40]],["scroll",[909,73,808,900]],["filters",[937,94,752,791]],["name",[937,94,240,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-4",[1489,96,198,26]],["word",[1503,93,36,32]],["less",[1612,90,21,37]],["box ",[1635,90,25,37]],["more",[1662,90,21,37]],["num-6",[1489,130,198,26]],["word",[1503,125,64,35]],["swap",[1569,135,25,16]],["less",[1598,124,21,37]],["box ",[1621,124,39,37]],["more",[1662,124,21,37]],["num-11",[1489,164,198,26]],["word",[1503,159,79,35]],["less",[1598,158,21,37]],["box ",[1621,158,39,37]],["more",[1662,158,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["armour",[941,313,628,53]],["chip-8",[1580,313,105,53]],["row-1",[941,394,744,104]],["tier-1",[948,410,36,32]],["text",[1218,405,182,35]],["compared-1",[1435,414,48,25]],["min-1",[1501,407,81,39]],["box min",[1501,408,81,37]],["max-1",[1588,407,81,39]],["box max",[1588,408,81,37]],["any-value-1",[1467,407,30,39]],["slider-1",[1049,464,370,14]],["Any",[1500,457,51,28]],["Near",[1553,457,62,28]],["Top",[1617,457,52,28]],["empty-3",[1572,538,106,26]],["row-5",[939,569,748,46]],["tier-5",[950,576,36,32]],["words-5",[1165,574,296,36]],["row-6",[939,615,748,46]],["tier-6",[950,622,36,32]],["words-6",[1215,620,196,36]],["empty-4",[1572,671,106,26]],["row-2",[941,708,744,104]],["tier-2",[948,724,36,32]],["text",[1161,719,296,35]],["min-2",[1501,721,81,39]],["box min",[1501,722,81,37]],["max-2",[1588,721,81,39]],["box max",[1588,722,81,37]],["any-value-2",[1467,721,30,39]],["slider-2",[1029,778,410,14]],["Any",[1500,771,51,28]],["Near",[1553,771,62,28]],["Top",[1617,771,52,28]],["add-0",[928,818,643,54]],["box Add a mod to search for…",[986,824,538,48]],["new-group",[1584,829,112,37]],["search",[939,901,138,42]],["bulk",[1088,901,159,42]],["trade",[1582,902,105,39]],["bar",[889,2,848,71]],["league",[1174,2,277,71]],["pin",[992,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,963]],["edge-bottom",[903,984,820,2]],["corner",[1716,972,21,14]]],"words":[["Body Armour",[937,94,211,43]],["3",[1635,90,25,37]],["80",[1621,124,39,37]],["20",[1621,158,39,37]],["Armour: #",[1225,405,168,35]],["2959",[1501,408,81,37]],["",[1588,408,81,37]],["#% increased Armour",[1165,574,296,36]],["# to Armour",[1215,620,196,36]],["+# total to Strength ",[1168,719,282,35]],["31",[1501,722,81,37]],["",[1588,722,81,37]],["",[986,824,538,48]],["league Awakened PoE Trade",[1174,2,277,71]]]}
+   2.03    app: dock where {"areas":[["icon whats-new",[942,907,43,44]]],"words":[]}
+   2.03    app: ready
+   2.03    app: check: copied 0.0 ms, built 0.0 ms
+   2.03    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   2.03    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   2.03    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   2.03    app: league: Forbidden Rites
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   2.03    app: steps: window shown 5.2, window shown 5.2, window shown 5.9, window shown 5.9, frame 16.0, render 16.0, painted 18.4, frame 45.1, render 45.1, painted 45.4, frame 82.4, render 82.4, painted 82.7, frame 115.7, frame 145.3, frame 178.8, frame 211.8, frame 245.6, frame 282.6
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   2.03    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.03    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   2.03    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   2.03    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   2.03  did front true
+   2.72    app: tools: none open, the browser window rests
+   2.73    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.73    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.74  did front true
+   2.75    app: window kept up by: the ready note, the open overlay
+   2.75    app: dock over the game: put away
+   2.75    app: hotkey Shift + Space
+   2.75    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-21",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]],["notice-config",[803,55,953,48]],["config-dismiss",[1656,62,90,34]]],"words":[["Your settings file was damaged, so settings came back from a backup. Recent changes may be missing.",[851,65,792,28]]]}
+   2.78  did key 
+   2.78  did front false
+   2.80    app: the overlay is open, the mouse is on it
+   2.84  did shot 0 0
+   2.84  did front false
+   2.84    app: the overlay is shut by overlay.rs:2111
+   2.84    app: window kept up by: the ready note, dock
+   2.84    app: window kept up by: dock
+   2.84    app: dock over the game: whats-new
+   2.85    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   2.85    app: tools: none open, the browser window rests
+   2.85    app: another one in front: in front is the game (0x541099c), the overlay is shut
+   2.88  did key 
+   2.88  did front true
+   2.95  did move 
+   3.01  did move 
+   3.01  did front true
+   3.13  did front true
+   3.19  did move 
+   3.19  did item 
+   3.19    app: hotkey Ctrl + Alt + D
+   3.21    app: check: copied 14.1 ms, built 20.2 ms
+   3.23    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[909,73,808,874]],["filters",[937,94,752,765]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[941,428,744,104]],["tier-5",[948,444,36,32]],["text",[1153,439,312,35]],["min-5",[1501,441,81,39]],["box min",[1501,442,81,37]],["max-5",[1588,441,81,39]],["box max",[1588,442,81,37]],["any-value-5",[1467,441,30,39]],["slider-5",[1029,498,410,14]],["Any",[1500,491,51,28]],["Near",[1553,491,62,28]],["Top",[1617,491,52,28]],["row-6",[939,538,748,46]],["tier-6",[950,545,36,32]],["words-6",[1144,543,337,36]],["row-1",[941,631,744,104]],["tier-1",[948,647,68,32]],["text",[1071,642,428,35]],["min-1",[1501,644,81,39]],["box min",[1501,645,81,37]],["max-1",[1588,644,81,39]],["box max",[1588,645,81,37]],["any-value-1",[1467,644,30,39]],["slider-1",[1029,701,402,14]],["Any",[1500,694,51,28]],["Near",[1553,694,62,28]],["Top",[1617,694,52,28]],["add-0",[928,741,643,54]],["box Add a mod to search for…",[986,747,538,48]],["new-group",[1584,752,112,37]],["tip-gone",[1643,823,25,23]],["search",[939,875,138,42]],["bulk",[1088,875,159,42]],["trade",[1582,876,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,937]],["edge-bottom",[903,958,820,9]],["corner",[1716,946,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1160,439,298,35]],["85",[1501,442,81,37]],["",[1588,442,81,37]],["+# total maximum Mana ",[1144,543,337,36]],["#% total Elemental Resistance ",[1078,642,414,35]],["98",[1501,645,81,37]],["",[1588,645,81,37]],["",[986,747,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]]]}
+   3.23    app: window kept up by: a price check, the open overlay
+   3.23    app: dock over the game: put away
+   3.23    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   3.23  did key 
+   3.23    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[909,73,808,874]],["filters",[937,94,752,765]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[941,428,744,104]],["tier-5",[948,444,36,32]],["text",[1153,439,312,35]],["min-5",[1501,441,81,39]],["box min",[1501,442,81,37]],["max-5",[1588,441,81,39]],["box max",[1588,442,81,37]],["any-value-5",[1467,441,30,39]],["slider-5",[1029,498,410,14]],["Any",[1500,491,51,28]],["Near",[1553,491,62,28]],["Top",[1617,491,52,28]],["row-6",[939,538,748,46]],["tier-6",[950,545,36,32]],["words-6",[1144,543,337,36]],["row-1",[941,631,744,104]],["tier-1",[948,647,68,32]],["text",[1071,642,428,35]],["min-1",[1501,644,81,39]],["box min",[1501,645,81,37]],["max-1",[1588,644,81,39]],["box max",[1588,645,81,37]],["any-value-1",[1467,644,30,39]],["slider-1",[1029,701,402,14]],["Any",[1500,694,51,28]],["Near",[1553,694,62,28]],["Top",[1617,694,52,28]],["add-0",[928,741,643,54]],["box Add a mod to search for…",[986,747,538,48]],["new-group",[1584,752,112,37]],["tip-gone",[1643,823,25,23]],["search",[939,875,138,42]],["bulk",[1088,875,159,42]],["trade",[1582,876,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,937]],["edge-bottom",[903,958,820,9]],["corner",[1716,946,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]],["notice-config",[803,55,953,48]],["config-dismiss",[1656,62,90,34]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1160,439,298,35]],["85",[1501,442,81,37]],["",[1588,442,81,37]],["+# total maximum Mana ",[1144,543,337,36]],["#% total Elemental Resistance ",[1078,642,414,35]],["98",[1501,645,81,37]],["",[1588,645,81,37]],["",[986,747,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]],["Your settings file was damaged, so settings came back from a backup. Recent changes may be missing.",[851,65,792,28]]]}
+   3.28    app: the overlay is open, the mouse is on it
+   3.28    app: steps: render 26.5, painted 33.2, frame 39.9, render 40.0, painted 41.7, frame 43.1, render 43.1, painted 44.4, frame 47.0, render 47.0, painted 48.3, frame 51.4, render 51.4, painted 52.5, frame 55.4, render 55.5, painted 56.8, frame 63.4, render 63.5, painted 64.8, frame 72.3, render 72.3, painted 73.4, frame 81.6, render 81.6, painted 83.0, frame 91.5
+   4.01    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[909,73,808,823]],["filters",[937,94,752,714]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[941,428,744,104]],["tier-5",[948,444,36,32]],["text",[1153,439,312,35]],["min-5",[1501,441,81,39]],["box min",[1501,442,81,37]],["max-5",[1588,441,81,39]],["box max",[1588,442,81,37]],["any-value-5",[1467,441,30,39]],["slider-5",[1029,498,410,14]],["Any",[1500,491,51,28]],["Near",[1553,491,62,28]],["Top",[1617,491,52,28]],["row-6",[939,538,748,46]],["tier-6",[950,545,36,32]],["words-6",[1144,543,337,36]],["row-1",[941,631,744,104]],["tier-1",[948,647,68,32]],["text",[1071,642,428,35]],["min-1",[1501,644,81,39]],["box min",[1501,645,81,37]],["max-1",[1588,644,81,39]],["box max",[1588,645,81,37]],["any-value-1",[1467,644,30,39]],["slider-1",[1029,701,402,14]],["Any",[1500,694,51,28]],["Near",[1553,694,62,28]],["Top",[1617,694,52,28]],["add-0",[928,741,643,54]],["box Add a mod to search for…",[986,747,538,48]],["new-group",[1584,752,112,37]],["search",[939,824,138,42]],["bulk",[1088,824,159,42]],["trade",[1582,825,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,886]],["edge-bottom",[903,907,820,9]],["corner",[1716,895,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]],["notice-config",[803,55,953,48]],["config-dismiss",[1656,62,90,34]],["menu",[1315,481,427,191]],["line-0",[1324,490,409,46]],["Auto",[1335,605,128,47]],["Always",[1465,605,127,47]],["Never",[1594,605,128,47]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1160,439,298,35]],["85",[1501,442,81,37]],["",[1588,442,81,37]],["+# total maximum Mana ",[1144,543,337,36]],["#% total Elemental Resistance ",[1078,642,414,35]],["98",[1501,645,81,37]],["",[1588,645,81,37]],["",[986,747,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]],["Your settings file was damaged, so settings came back from a backup. Recent changes may be missing.",[851,65,792,28]]]}
+   4.01    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   4.04  did right 
+   4.15  did click 
+   4.15    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[909,73,808,753]],["filters",[937,94,752,644]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[939,422,748,46]],["tier-5",[950,429,36,32]],["words-5",[1164,427,298,36]],["row-6",[939,468,748,46]],["tier-6",[950,475,36,32]],["words-6",[1144,473,337,36]],["row-1",[941,561,744,104]],["tier-1",[948,577,68,32]],["text",[1071,572,428,35]],["min-1",[1501,574,81,39]],["box min",[1501,575,81,37]],["max-1",[1588,574,81,39]],["box max",[1588,575,81,37]],["any-value-1",[1467,574,30,39]],["slider-1",[1029,631,402,14]],["Any",[1500,624,51,28]],["Near",[1553,624,62,28]],["Top",[1617,624,52,28]],["add-0",[928,671,643,54]],["box Add a mod to search for…",[986,677,538,48]],["new-group",[1584,682,112,37]],["search",[939,754,138,42]],["bulk",[1088,754,159,42]],["trade",[1582,755,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,816]],["edge-bottom",[903,837,820,9]],["corner",[1716,825,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]],["notice-config",[803,55,953,48]],["config-dismiss",[1656,62,90,34]],["menu",[1315,481,427,191]],["line-0",[1324,490,409,46]],["Auto",[1335,605,128,47]],["Always",[1465,605,127,47]],["Never",[1594,605,128,47]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1164,427,298,36]],["+# total maximum Mana ",[1144,473,337,36]],["#% total Elemental Resistance ",[1078,572,414,35]],["98",[1501,575,81,37]],["",[1588,575,81,37]],["",[986,677,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]],["Your settings file was damaged, so settings came back from a backup. Recent changes may be missing.",[851,65,792,28]]]}
+   4.15    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   4.36    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[909,73,808,753]],["filters",[937,94,752,644]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[939,422,748,46]],["tier-5",[950,429,36,32]],["words-5",[1164,427,298,36]],["row-6",[939,468,748,46]],["tier-6",[950,475,36,32]],["words-6",[1144,473,337,36]],["row-1",[941,561,744,104]],["tier-1",[948,577,68,32]],["text",[1071,572,428,35]],["min-1",[1501,574,81,39]],["box min",[1501,575,81,37]],["max-1",[1588,574,81,39]],["box max",[1588,575,81,37]],["any-value-1",[1467,574,30,39]],["slider-1",[1029,631,402,14]],["Any",[1500,624,51,28]],["Near",[1553,624,62,28]],["Top",[1617,624,52,28]],["add-0",[928,671,643,54]],["box Add a mod to search for…",[986,677,538,48]],["new-group",[1584,682,112,37]],["search",[939,754,138,42]],["bulk",[1088,754,159,42]],["trade",[1582,755,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,816]],["edge-bottom",[903,837,820,9]],["corner",[1716,825,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]],["notice-config",[803,55,953,48]],["config-dismiss",[1656,62,90,34]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1164,427,298,36]],["+# total maximum Mana ",[1144,473,337,36]],["#% total Elemental Resistance ",[1078,572,414,35]],["98",[1501,575,81,37]],["",[1588,575,81,37]],["",[986,677,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]],["Your settings file was damaged, so settings came back from a backup. Recent changes may be missing.",[851,65,792,28]]]}
+   4.39  did key 
+   4.46  did move 
+   4.52  did move 
+   4.52    app: the overlay is shut by overlay.rs:1418
+   4.52    app: window kept up by: a price check, dock
+   4.52    app: window kept up by: dock
+   4.52    app: dock over the game: whats-new
+   4.52    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   4.52    app: another one in front: in front is the game (0x541099c), the overlay is shut
+   4.56  did key 
+   4.56  did front true
+   4.68  did front true
+   4.74  did move 
+   4.75    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   5.11  did end true
+   5.42  ## left keys=[] clipboard=put back
+## the app is started again
+   0.02  ## screen 2560 1440 144
+   0.57  screen 2560x1440, stand-in in front: true
+   0.57  ## app 2196 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.59  ## app 29636 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   2.00    app: marks say {}
+   2.00    app: overlay where {"areas":[],"words":[]}
+   2.00    app: dock where {"areas":[],"words":[]}
+   2.00    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile
+   2.01    app: game: Path of Exile 2
+   2.01    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.01    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.01    app: window kept up by: dock
+   2.01    app: dock over the game: whats-new
+   2.01    app: another one in front: in front is the game (0x70903b0), the overlay is shut
+   2.01    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.01    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.01    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.01    app: info [personal] stash reader on.
+   2.01    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.01    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   2.01    app: data: read in 8.6 ms
+   2.01    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[909,73,808,900]],["filters",[937,94,752,791]],["name",[937,94,240,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-4",[1489,96,198,26]],["word",[1503,93,36,32]],["less",[1612,90,21,37]],["box ",[1635,90,25,37]],["more",[1662,90,21,37]],["num-6",[1489,130,198,26]],["word",[1503,125,64,35]],["swap",[1569,135,25,16]],["less",[1598,124,21,37]],["box ",[1621,124,39,37]],["more",[1662,124,21,37]],["num-11",[1489,164,198,26]],["word",[1503,159,79,35]],["less",[1598,158,21,37]],["box ",[1621,158,39,37]],["more",[1662,158,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["armour",[941,313,628,53]],["chip-8",[1580,313,105,53]],["row-1",[941,394,744,104]],["tier-1",[948,410,36,32]],["text",[1218,405,182,35]],["compared-1",[1435,414,48,25]],["min-1",[1501,407,81,39]],["box min",[1501,408,81,37]],["max-1",[1588,407,81,39]],["box max",[1588,408,81,37]],["any-value-1",[1467,407,30,39]],["slider-1",[1049,464,370,14]],["Any",[1500,457,51,28]],["Near",[1553,457,62,28]],["Top",[1617,457,52,28]],["empty-3",[1572,538,106,26]],["row-5",[939,569,748,46]],["tier-5",[950,576,36,32]],["words-5",[1165,574,296,36]],["row-6",[939,615,748,46]],["tier-6",[950,622,36,32]],["words-6",[1215,620,196,36]],["empty-4",[1572,671,106,26]],["row-2",[941,708,744,104]],["tier-2",[948,724,36,32]],["text",[1161,719,296,35]],["min-2",[1501,721,81,39]],["box min",[1501,722,81,37]],["max-2",[1588,721,81,39]],["box max",[1588,722,81,37]],["any-value-2",[1467,721,30,39]],["slider-2",[1029,778,410,14]],["Any",[1500,771,51,28]],["Near",[1553,771,62,28]],["Top",[1617,771,52,28]],["add-0",[928,818,643,54]],["box Add a mod to search for…",[986,824,538,48]],["new-group",[1584,829,112,37]],["search",[939,901,138,42]],["bulk",[1088,901,159,42]],["trade",[1582,902,105,39]],["bar",[889,2,848,71]],["league",[1174,2,277,71]],["pin",[992,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,963]],["edge-bottom",[903,984,820,9]],["corner",[1716,972,21,21]]],"words":[["Body Armour",[937,94,211,43]],["3",[1635,90,25,37]],["80",[1621,124,39,37]],["20",[1621,158,39,37]],["Armour: #",[1225,405,168,35]],["2959",[1501,408,81,37]],["",[1588,408,81,37]],["#% increased Armour",[1165,574,296,36]],["# to Armour",[1215,620,196,36]],["+# total to Strength ",[1168,719,282,35]],["31",[1501,722,81,37]],["",[1588,722,81,37]],["",[986,824,538,48]],["league Awakened PoE Trade",[1174,2,277,71]]]}
+   2.01    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   2.01    app: ready
+   2.01    app: check: copied 0.0 ms, built 0.0 ms
+   2.01    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   2.01    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   2.01    app: league: Forbidden Rites
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   2.01    app: steps: window shown 0.3, frame 10.6, render 10.6, painted 12.9, frame 44.0, render 44.0, painted 44.2, frame 77.7, render 77.7, painted 77.9, frame 111.7, frame 144.5, frame 177.4, frame 211.6, frame 252.4, frame 285.4
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   2.01    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.01    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   2.01    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   2.01    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   2.01  did front true
+   2.71  did front true
+   2.71    app: tools: none open, the browser window rests
+   2.72    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.73    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.74    app: window kept up by: the ready note, the open overlay
+   2.74    app: dock over the game: put away
+   2.74    app: hotkey Shift + Space
+   2.75    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-21",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]],["notice-config",[818,55,923,48]],["config-dismiss",[1641,62,90,34]]],"words":[["These settings come from a newer version, so changes won't be kept. Update the app to use them.",[866,65,762,28]]]}
+   2.76  did key 
+   2.76  did front false
+   2.79    app: the overlay is open, the mouse is on it
+   2.82  did shot 0 0
+   2.82  did front false
+   2.83    app: the overlay is shut by overlay.rs:2111
+   2.83    app: window kept up by: the ready note, dock
+   2.83    app: window kept up by: dock
+   2.83    app: dock over the game: whats-new
+   2.83    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   2.84    app: tools: none open, the browser window rests
+   2.84    app: another one in front: in front is the game (0x70903b0), the overlay is shut
+   2.87  did key 
+   2.87  did front true
+   2.93  did move 
+   2.99  did move 
+   2.99  did front true
+   3.12  did front true
+   3.18  did move 
+   3.18  did item 
+   3.19    app: hotkey Ctrl + Alt + D
+   3.20    app: check: copied 13.9 ms, built 18.9 ms
+   3.22    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[909,73,808,874]],["filters",[937,94,752,765]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[941,428,744,104]],["tier-5",[948,444,36,32]],["text",[1153,439,312,35]],["min-5",[1501,441,81,39]],["box min",[1501,442,81,37]],["max-5",[1588,441,81,39]],["box max",[1588,442,81,37]],["any-value-5",[1467,441,30,39]],["slider-5",[1029,498,410,14]],["Any",[1500,491,51,28]],["Near",[1553,491,62,28]],["Top",[1617,491,52,28]],["row-6",[939,538,748,46]],["tier-6",[950,545,36,32]],["words-6",[1144,543,337,36]],["row-1",[941,631,744,104]],["tier-1",[948,647,68,32]],["text",[1071,642,428,35]],["min-1",[1501,644,81,39]],["box min",[1501,645,81,37]],["max-1",[1588,644,81,39]],["box max",[1588,645,81,37]],["any-value-1",[1467,644,30,39]],["slider-1",[1029,701,402,14]],["Any",[1500,694,51,28]],["Near",[1553,694,62,28]],["Top",[1617,694,52,28]],["add-0",[928,741,643,54]],["box Add a mod to search for…",[986,747,538,48]],["new-group",[1584,752,112,37]],["tip-gone",[1643,823,25,23]],["search",[939,875,138,42]],["bulk",[1088,875,159,42]],["trade",[1582,876,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,937]],["edge-bottom",[903,958,820,9]],["corner",[1716,946,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1160,439,298,35]],["85",[1501,442,81,37]],["",[1588,442,81,37]],["+# total maximum Mana ",[1144,543,337,36]],["#% total Elemental Resistance ",[1078,642,414,35]],["98",[1501,645,81,37]],["",[1588,645,81,37]],["",[986,747,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]]]}
+   3.22    app: window kept up by: a price check, the open overlay
+   3.22    app: dock over the game: put away
+   3.22    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   3.22  did key 
+   3.23    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[909,73,808,874]],["filters",[937,94,752,765]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[941,428,744,104]],["tier-5",[948,444,36,32]],["text",[1153,439,312,35]],["min-5",[1501,441,81,39]],["box min",[1501,442,81,37]],["max-5",[1588,441,81,39]],["box max",[1588,442,81,37]],["any-value-5",[1467,441,30,39]],["slider-5",[1029,498,410,14]],["Any",[1500,491,51,28]],["Near",[1553,491,62,28]],["Top",[1617,491,52,28]],["row-6",[939,538,748,46]],["tier-6",[950,545,36,32]],["words-6",[1144,543,337,36]],["row-1",[941,631,744,104]],["tier-1",[948,647,68,32]],["text",[1071,642,428,35]],["min-1",[1501,644,81,39]],["box min",[1501,645,81,37]],["max-1",[1588,644,81,39]],["box max",[1588,645,81,37]],["any-value-1",[1467,644,30,39]],["slider-1",[1029,701,402,14]],["Any",[1500,694,51,28]],["Near",[1553,694,62,28]],["Top",[1617,694,52,28]],["add-0",[928,741,643,54]],["box Add a mod to search for…",[986,747,538,48]],["new-group",[1584,752,112,37]],["tip-gone",[1643,823,25,23]],["search",[939,875,138,42]],["bulk",[1088,875,159,42]],["trade",[1582,876,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,937]],["edge-bottom",[903,958,820,9]],["corner",[1716,946,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]],["notice-config",[818,55,923,48]],["config-dismiss",[1641,62,90,34]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1160,439,298,35]],["85",[1501,442,81,37]],["",[1588,442,81,37]],["+# total maximum Mana ",[1144,543,337,36]],["#% total Elemental Resistance ",[1078,642,414,35]],["98",[1501,645,81,37]],["",[1588,645,81,37]],["",[986,747,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]],["These settings come from a newer version, so changes won't be kept. Update the app to use them.",[866,65,762,28]]]}
+   3.27    app: the overlay is open, the mouse is on it
+   3.27    app: steps: render 26.4, painted 33.2, render 41.7, painted 43.6, frame 43.9, render 44.0, painted 45.1, frame 46.0, render 46.0, painted 47.1, frame 49.4, render 49.4, painted 50.6, frame 53.5, render 53.5, painted 54.5, frame 57.5, render 57.5, painted 58.6, frame 63.6, render 63.6, painted 64.7, frame 74.1, render 74.1, painted 75.7, frame 82.9, render 82.9, painted 84.3, frame 88.5
+   4.01    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[909,73,808,823]],["filters",[937,94,752,714]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[941,428,744,104]],["tier-5",[948,444,36,32]],["text",[1153,439,312,35]],["min-5",[1501,441,81,39]],["box min",[1501,442,81,37]],["max-5",[1588,441,81,39]],["box max",[1588,442,81,37]],["any-value-5",[1467,441,30,39]],["slider-5",[1029,498,410,14]],["Any",[1500,491,51,28]],["Near",[1553,491,62,28]],["Top",[1617,491,52,28]],["row-6",[939,538,748,46]],["tier-6",[950,545,36,32]],["words-6",[1144,543,337,36]],["row-1",[941,631,744,104]],["tier-1",[948,647,68,32]],["text",[1071,642,428,35]],["min-1",[1501,644,81,39]],["box min",[1501,645,81,37]],["max-1",[1588,644,81,39]],["box max",[1588,645,81,37]],["any-value-1",[1467,644,30,39]],["slider-1",[1029,701,402,14]],["Any",[1500,694,51,28]],["Near",[1553,694,62,28]],["Top",[1617,694,52,28]],["add-0",[928,741,643,54]],["box Add a mod to search for…",[986,747,538,48]],["new-group",[1584,752,112,37]],["search",[939,824,138,42]],["bulk",[1088,824,159,42]],["trade",[1582,825,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,886]],["edge-bottom",[903,907,820,9]],["corner",[1716,895,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]],["notice-config",[818,55,923,48]],["config-dismiss",[1641,62,90,34]],["menu",[1315,481,427,191]],["line-0",[1324,490,409,46]],["Auto",[1335,605,128,47]],["Always",[1465,605,127,47]],["Never",[1594,605,128,47]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1160,439,298,35]],["85",[1501,442,81,37]],["",[1588,442,81,37]],["+# total maximum Mana ",[1144,543,337,36]],["#% total Elemental Resistance ",[1078,642,414,35]],["98",[1501,645,81,37]],["",[1588,645,81,37]],["",[986,747,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]],["These settings come from a newer version, so changes won't be kept. Update the app to use them.",[866,65,762,28]]]}
+   4.01    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   4.04  did right 
+   4.15  did click 
+   4.15    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[909,73,808,753]],["filters",[937,94,752,644]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[939,422,748,46]],["tier-5",[950,429,36,32]],["words-5",[1164,427,298,36]],["row-6",[939,468,748,46]],["tier-6",[950,475,36,32]],["words-6",[1144,473,337,36]],["row-1",[941,561,744,104]],["tier-1",[948,577,68,32]],["text",[1071,572,428,35]],["min-1",[1501,574,81,39]],["box min",[1501,575,81,37]],["max-1",[1588,574,81,39]],["box max",[1588,575,81,37]],["any-value-1",[1467,574,30,39]],["slider-1",[1029,631,402,14]],["Any",[1500,624,51,28]],["Near",[1553,624,62,28]],["Top",[1617,624,52,28]],["add-0",[928,671,643,54]],["box Add a mod to search for…",[986,677,538,48]],["new-group",[1584,682,112,37]],["search",[939,754,138,42]],["bulk",[1088,754,159,42]],["trade",[1582,755,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,816]],["edge-bottom",[903,837,820,9]],["corner",[1716,825,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]],["notice-config",[818,55,923,48]],["config-dismiss",[1641,62,90,34]],["menu",[1315,481,427,191]],["line-0",[1324,490,409,46]],["Auto",[1335,605,128,47]],["Always",[1465,605,127,47]],["Never",[1594,605,128,47]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1164,427,298,36]],["+# total maximum Mana ",[1144,473,337,36]],["#% total Elemental Resistance ",[1078,572,414,35]],["98",[1501,575,81,37]],["",[1588,575,81,37]],["",[986,677,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]],["These settings come from a newer version, so changes won't be kept. Update the app to use them.",[866,65,762,28]]]}
+   4.16    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   4.37    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[909,73,808,753]],["filters",[937,94,752,644]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[939,422,748,46]],["tier-5",[950,429,36,32]],["words-5",[1164,427,298,36]],["row-6",[939,468,748,46]],["tier-6",[950,475,36,32]],["words-6",[1144,473,337,36]],["row-1",[941,561,744,104]],["tier-1",[948,577,68,32]],["text",[1071,572,428,35]],["min-1",[1501,574,81,39]],["box min",[1501,575,81,37]],["max-1",[1588,574,81,39]],["box max",[1588,575,81,37]],["any-value-1",[1467,574,30,39]],["slider-1",[1029,631,402,14]],["Any",[1500,624,51,28]],["Near",[1553,624,62,28]],["Top",[1617,624,52,28]],["add-0",[928,671,643,54]],["box Add a mod to search for…",[986,677,538,48]],["new-group",[1584,682,112,37]],["search",[939,754,138,42]],["bulk",[1088,754,159,42]],["trade",[1582,755,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,816]],["edge-bottom",[903,837,820,9]],["corner",[1716,825,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]],["notice-config",[818,55,923,48]],["config-dismiss",[1641,62,90,34]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1164,427,298,36]],["+# total maximum Mana ",[1144,473,337,36]],["#% total Elemental Resistance ",[1078,572,414,35]],["98",[1501,575,81,37]],["",[1588,575,81,37]],["",[986,677,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]],["These settings come from a newer version, so changes won't be kept. Update the app to use them.",[866,65,762,28]]]}
+   4.40  did key 
+   4.46  did move 
+   4.52  did move 
+   4.53    app: the overlay is shut by overlay.rs:1418
+   4.53    app: window kept up by: a price check, dock
+   4.53    app: window kept up by: dock
+   4.53    app: dock over the game: whats-new
+   4.53    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   4.53    app: another one in front: in front is the game (0x70903b0), the overlay is shut
+   4.57  did key 
+   4.57  did front true
+   4.69  did front true
+   4.75  did move 
+   4.76    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   5.11  did end true
+   5.42  ## left keys=[] clipboard=put back
+## the app is started again
+   0.02  ## screen 2560 1440 144
+   0.57  screen 2560x1440, stand-in in front: true
+   0.57  ## app 21668 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.59  ## app 19372 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   2.00    app: marks say {}
+   2.00    app: overlay where {"areas":[],"words":[]}
+   2.00    app: dock where {"areas":[],"words":[]}
+   2.00    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile
+   2.00    app: game: Path of Exile 2
+   2.00    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.00    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.00    app: another one in front: in front is the game (0x70f03b0), the overlay is shut
+   2.00    app: window kept up by: nothing
+   2.00    app: error [ConfigStore] The settings couldn't be brought up to date: version 12 is too old. The file stays as it is.
+   2.00    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.00    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.00    app: info [personal] stash reader on.
+   2.00    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.00    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.00    app: data: read in 7.7 ms
+   2.00    app: overlay where {"areas":[["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["slider-1",[1020,384,324,13]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["slider-2",[1003,642,358,13]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   2.00    app: ready
+   2.00    app: check: copied 0.0 ms, built 0.0 ms
+   2.00    app: overlay where {"areas":[],"words":[]}
+   2.00    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   2.00    app: league: Forbidden Rites
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   2.00    app: steps: window shown 0.4, frame 12.9, render 12.9, painted 15.3, frame 46.3, render 46.3, painted 46.5, frame 79.7, render 79.7, painted 79.8, frame 112.9, frame 146.7, frame 179.7, frame 213.4, frame 244.6, frame 279.4
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   2.00    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.00    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   2.00    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   2.00    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   2.00    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   2.00  did front true
+   2.64    app: tools: none open, the browser window rests
+   2.65    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.65    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.70  did front true
+   2.72    app: hotkey Shift + Space
+   2.72    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1280,1325,22,40]],["notice-config",[760,55,1040,48]],["config-dismiss",[1700,62,90,34]]],"words":[["Your settings couldn't be upgraded, so defaults are on for now and changes won't be kept. Your file is untouched.",[808,65,879,28]]]}
+   2.73    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1269,1325,22,40]],["notice-config",[760,55,1040,48]],["config-dismiss",[1700,62,90,34]]],"words":[["Your settings couldn't be upgraded, so defaults are on for now and changes won't be kept. Your file is untouched.",[808,65,879,28]]]}
+   2.75  did key 
+   2.75  did front false
+   2.77    app: the overlay is open, the mouse is on it
+   2.81  did shot 0 0
+   2.81  did front false
+   2.82    app: the overlay is shut by overlay.rs:2111
+   2.82    app: overlay where {"areas":[],"words":[]}
+   2.82    app: tools: none open, the browser window rests
+   2.82    app: another one in front: in front is the game (0x70f03b0), the overlay is shut
+   2.85  did key 
+   2.85  did front true
+   2.86    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   3.22  did end true
+   3.53  ## left keys=[] clipboard=untouched
+## the app is started again
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 14612 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.59  ## app 7080 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   2.04    app: marks say {}
+   2.04    app: overlay where {"areas":[],"words":[]}
+   2.04    app: dock where {"areas":[],"words":[]}
+   2.04    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile
+   2.04    app: game: Path of Exile 2
+   2.04    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.04    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.04    app: another one in front: in front is the game (0x71403b0), the overlay is shut
+   2.04    app: window kept up by: nothing
+   2.04    app: error [ConfigStore] The settings file was damaged. Kept it as config.broken-1798180128742.json.
+   2.04    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.04    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.04    app: info [personal] stash reader on.
+   2.04    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.04    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.04    app: data: read in 7.0 ms
+   2.04    app: overlay where {"areas":[["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["slider-1",[1020,384,324,13]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["slider-2",[1003,642,358,13]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   2.04    app: ready
+   2.04    app: check: copied 0.0 ms, built 0.0 ms
+   2.04    app: overlay where {"areas":[],"words":[]}
+   2.04    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   2.04    app: league: Forbidden Rites
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   2.04    app: steps: window shown 0.2, frame 12.1, render 12.2, painted 14.6, frame 45.6, render 45.7, painted 45.8, frame 79.0, render 79.0, painted 79.2, frame 112.3, frame 145.7, frame 178.9, frame 212.8, frame 245.6, frame 278.4
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   2.04    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.04    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   2.04    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   2.04    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   2.04    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   2.04  did front true
+   2.64    app: tools: none open, the browser window rests
+   2.65    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.65    app: filters where …\data\old-settings-damaged-poe2-15-user-26\Documents\My Games\Path of Exile 2
+   2.75  did front true
+   2.77    app: hotkey Shift + Space
+   2.77    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1280,1325,22,40]],["notice-config",[755,55,1049,48]],["config-dismiss",[1704,62,90,34]]],"words":[["Your settings file was damaged and there was no backup, so settings were reset. The old file is in the config folder.",[803,65,888,28]]]}
+   2.77    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1269,1325,22,40]],["notice-config",[755,55,1049,48]],["config-dismiss",[1704,62,90,34]]],"words":[["Your settings file was damaged and there was no backup, so settings were reset. The old file is in the config folder.",[803,65,888,28]]]}
+   2.79  did key 
+   2.79  did front false
+   2.81    app: the overlay is open, the mouse is on it
+   2.85  did shot 0 0
+   2.85  did front false
+   2.86    app: the overlay is shut by overlay.rs:2111
+   2.86    app: overlay where {"areas":[],"words":[]}
+   2.86    app: tools: none open, the browser window rests
+   2.87    app: another one in front: in front is the game (0x71403b0), the overlay is shut
+   2.90  did key 
+   2.90  did front true
+   2.96  did move 
+   2.96  did up 
+   2.96  did up 
+   2.96  did up 
+   2.96  did front true
+   2.97    app: hotkey Shift + Space
+   2.98    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1280,1325,22,40]],["notice-config",[755,55,1049,48]],["config-dismiss",[1704,62,90,34]]],"words":[["Your settings file was damaged and there was no backup, so settings were reset. The old file is in the config folder.",[803,65,888,28]]]}
+   2.98    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1269,1325,22,40]],["notice-config",[755,55,1049,48]],["config-dismiss",[1704,62,90,34]]],"words":[["Your settings file was damaged and there was no backup, so settings were reset. The old file is in the config folder.",[803,65,888,28]]]}
+   3.00  did key 
+   3.00  did front false
+   3.02    app: the overlay is open, the mouse is on it
+   3.31  did front false
+   3.32    app: the overlay is shut by overlay.rs:2111
+   3.32    app: overlay where {"areas":[],"words":[]}
+   3.32    app: tools: none open, the browser window rests
+   3.33    app: another one in front: in front is the game (0x71403b0), the overlay is shut
+   3.36  did key 
+   3.36  did front true
+   3.42  did move 
+   3.42  did got 
+   3.42  did front true
+   3.74  ## left keys=[] clipboard=untouched
