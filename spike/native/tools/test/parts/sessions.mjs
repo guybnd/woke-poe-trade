@@ -167,6 +167,8 @@ const parts = [
     const [a, b] = MAPS[game], icon = () => p.place('dock', 'icon session-analytics')
     const enter = ([id, name, level]) => ctx.logged(s.kept, game, [`Generating level ${level} area "${id}" with seed ${++seeds}`, game === 2 ? `[SCENE] Set Source [${name}]` : `: You have entered ${name}.`])
     const had = json(files(s.kept, game).recent)?.length ?? 0
+    // What must be there once each, however often the log is read.
+    const once = () => { const f = files(s.kept, game), d = json(f.deaths)?.deaths ?? []; return show({ recent: json(f.recent)?.map(m => m.key), nights: json(f.nights)?.map(n => n.startedAt), days: fs.readdirSync(f.days).sort().map(n => [n, json(path.join(f.days, n))?.map(m => m.key)]), deaths: d.map(x => x.at) }) }
     enter(a)
     if (!finds.check('the icon comes with the first map', await p.wait(icon, 12000), names(p))) return
     await sleep(1500)
@@ -177,7 +179,8 @@ const parts = [
     await p.got()
     await p.act(`move ${at(icon())}`)
     if (!finds.check('its card opens under the mouse', await p.wait(() => card(p), 3000), names(p))) return
-    const words = () => p.places('dock', 'words').filter(w => card(p) && meet(w[1], card(p))).map(w => w[0]).join(' | ')
+    // What a card says is told with the overlay's own.
+    const words = () => p.places('overlay', 'words').filter(w => card(p) && meet(w[1], card(p))).map(w => w[0]).join(' | ')
     finds.check('the card has this session, with two maps', await p.wait(() => /This session/.test(words()) && /\b2 maps\b/.test(words()), 5000), words())
     const got = await p.got()
     finds.check('the game stays in front and gets nothing', await p.front() && !got, got)
@@ -197,11 +200,14 @@ const parts = [
     await p.keep('window')
     await shut(p)
 
+    const before = once()
     const q = await ctx.again()
     await open(q, 'Map history')
     const seen = await history(q)
     finds.check('after a restart the maps are there, new and old', seen.rows.length >= had + 1 && seen.rows.some(r => r.startsWith(a[1])), show(seen))
-    finds.check('and nothing was counted twice', json(files(s.kept, game).recent).length === had + 1, show(json(files(s.kept, game).recent)))
+    // Its files are written within a second.
+    await sleep(2500)
+    finds.check('and no map, day, session or death was counted twice', once() === before, `${before}\n${once()}`)
     await q.act('move 5 5'); await sleep(300)
     await q.keep('after-restart')
     await shut(q)

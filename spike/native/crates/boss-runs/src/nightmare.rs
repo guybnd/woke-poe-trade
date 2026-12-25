@@ -19,24 +19,26 @@ pub const FAVOURED_SHARE: f64 = 0.8;
 /// In percent.
 const UNIQUE_CHANCE: f64 = 5.;
 const RUN_SECONDS: f64 = 240.;
-const SOURCE: (&str, &str) = ("maxroll 3.30 Nightmare Boss Rush, wiki fragment rule, 5% unique (3.29 guide)", "https://maxroll.gg/poe/currency/tier-17-boss-rushing");
+pub const SOURCE: (&str, &str) = ("maxroll 3.30 Nightmare Boss Rush, wiki fragment rule, 5% unique (3.29 guide)", "https://maxroll.gg/poe/currency/tier-17-boss-rushing");
 
-struct Map {
+pub(crate) struct Map {
     /// Boss runs' name for it.
-    id: &'static str,
-    name: &'static str,
+    pub id: &'static str,
+    pub name: &'static str,
     short: &'static str,
-    favoured: &'static [&'static str],
-    unique: &'static str,
+    pub favoured: &'static [&'static str],
+    pub unique: &'static str,
+    /// Who waits in it: what it's searched by.
+    pub bosses: &'static [&'static str],
     /// Its favoured fragments' uber boss, by which its vault is found.
     boss: &'static str,
 }
-const MAPS: [Map; 5] = [
-    Map { id: "nightmare-abomination", name: "Abomination", short: "Abom", favoured: &["Reality", "Awakening"], unique: "Malachai's Mark", boss: "The Maven" },
-    Map { id: "nightmare-citadel", name: "Citadel", short: "Citadel", favoured: &["Cosmic", "Synthesising"], unique: "Manastorm", boss: "The Shaper" },
-    Map { id: "nightmare-fortress", name: "Fortress", short: "Fortress", favoured: &["Decaying", "Synthesising"], unique: "Yoke of Suffering", boss: "Uber Elder" },
-    Map { id: "nightmare-sanctuary", name: "Sanctuary", short: "Sanct", favoured: &["Traumatic", "Reverent", "Lonely"], unique: "The Dark Seer", boss: "Incarnation of Fear" },
-    Map { id: "nightmare-ziggurat", name: "Ziggurat", short: "Zigg", favoured: &["Devouring", "Blazing"], unique: "Wraithlord", boss: "The Eater of Worlds" },
+pub(crate) const MAPS: [Map; 5] = [
+    Map { id: "nightmare-abomination", name: "Abomination", short: "Abom", favoured: &["Reality", "Awakening"], unique: "Malachai's Mark", bosses: &["Nightmare of the Depraved Trinity", "Nightmare of Maligaro", "Nightmare of Shavronne", "Nightmare of Doedre"], boss: "The Maven" },
+    Map { id: "nightmare-citadel", name: "Citadel", short: "Citadel", favoured: &["Cosmic", "Synthesising"], unique: "Manastorm", bosses: &["Nightmare of Uhtred"], boss: "The Shaper" },
+    Map { id: "nightmare-fortress", name: "Fortress", short: "Fortress", favoured: &["Decaying", "Synthesising"], unique: "Yoke of Suffering", bosses: &["Nightmare of the Unbreakable"], boss: "Uber Elder" },
+    Map { id: "nightmare-sanctuary", name: "Sanctuary", short: "Sanct", favoured: &["Traumatic", "Reverent", "Lonely"], unique: "The Dark Seer", bosses: &["Nightmare of Lycia"], boss: "Incarnation of Fear" },
+    Map { id: "nightmare-ziggurat", name: "Ziggurat", short: "Zigg", favoured: &["Devouring", "Blazing"], unique: "Wraithlord", bosses: &["Nightmare of Catarina"], boss: "The Eater of Worlds" },
 ];
 
 // ---- vaults ----
@@ -63,7 +65,7 @@ pub struct Vault { pub id: String, pub name: String, pub quadrant: String, pub b
 pub struct Vaults { pub vaults: Vec<Vault> }
 impl Vaults {
     pub fn read(json: &[u8]) -> Result<Vaults, serde_json::Error> { serde_json::from_slice(json) }
-    fn of(&self, map: &Map) -> Option<&Vault> { self.vaults.iter().find(|v| v.bosses.iter().any(|b| b == map.boss)) }
+    pub(crate) fn of(&self, map: &Map) -> Option<&Vault> { self.vaults.iter().find(|v| v.bosses.iter().any(|b| b == map.boss)) }
 }
 impl Vault {
     pub fn short(&self) -> &str { self.name.strip_suffix(" Vault").unwrap_or(&self.name) }
@@ -203,7 +205,7 @@ fn facts_by(px: &dyn Prices, table: &Vaults, mine: &Prefs) -> Facts {
     Facts { per_kill, estimated, map_price, columns, fragments, vaults }
 }
 /// Copies a kill.
-fn given(d: &Row) -> f64 { d.chance.unwrap_or(0.) * d.qty }
+pub(crate) fn given(d: &Row) -> f64 { d.chance.unwrap_or(0.) * d.qty }
 
 #[cfg(test)]
 mod tests {

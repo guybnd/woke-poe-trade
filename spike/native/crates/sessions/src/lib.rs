@@ -12,6 +12,7 @@ pub mod listing;
 pub mod maps;
 pub mod modlist;
 pub mod night;
+pub mod offers;
 pub mod rates;
 pub mod recorder;
 pub mod saved;

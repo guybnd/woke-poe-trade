@@ -134,6 +134,8 @@ pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
     all.extend(woke_market::offers::all());
     all.extend(woke_mechanics::offers::all());
     if let Some(h) = of.get::<NetWorth>() { all.extend(woke_net_worth::offers::all(&h)) }
+    all.extend(woke_boss_runs::offers::all());
+    if let Some(h) = of.get::<Sessions>() { all.extend(woke_sessions::offers::all(h)) }
     all
 }
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature

@@ -43,6 +43,19 @@ pub trait Offers: Send + Sync {
     fn open(&self, _cx: &Cx) {}
 }
 
+/// What an answer reads from the game's files: once, and again when newer ones are in use.
+pub struct Read<T>(std::sync::Mutex<Option<(std::path::PathBuf, std::sync::Arc<T>)>>);
+impl<T> Default for Read<T> { fn default() -> Read<T> { Read(Default::default()) } }
+impl<T> Read<T> {
+    pub fn get(&self, cx: &Cx, make: impl FnOnce(&Cx) -> T) -> std::sync::Arc<T> {
+        let mut had = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((from, t)) = &*had && from == cx.root { return t.clone() }
+        let new = std::sync::Arc::new(make(cx));
+        *had = Some((cx.root.into(), new.clone()));
+        new
+    }
+}
+
 /// A row of "Do it now". `target`: what its key sends, such as "woke-run-timer:3:pause".
 #[derive(Clone, Debug, PartialEq)]
 pub struct Command { pub name: String, /** The key it's on, when one is set. */ pub keys: Option<String>, pub target: String }
