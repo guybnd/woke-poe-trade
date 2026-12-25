@@ -16,7 +16,7 @@ const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
 
 /**
- * The tools of each game, with the name All tools has them under and something that is only there with its contents drawn. The guide, the run timer and the lab are in campaign.mjs.
+ * The tools of each game, with the name All tools has them under and something that is only there with its contents drawn. The guide, the run timer and the lab are in campaign.mjs, what is in Map mods in map-mods.mjs.
  * The name is the window's own title, which All tools goes by once the tool was there. testing/e2e/native-tool-names.spec.ts
  * types each into today's All tools, crates/dock/src/tests.rs into the native one.
  */
@@ -46,7 +46,7 @@ export const EVERY = [
   ['woke-watchers-eye', "watcher's eye", '[data-qa="we-add-open"]', 1]
 ].map(([type, name, sign, game]) => ({ type, name, sign, game }))
 /** Drawn by the app itself: what looks into a window on the page doesn't find them there. */
-const OWN = ['woke-trade', 'woke-trade-searches', 'woke-boss-runs']
+const OWN = ['woke-trade', 'woke-trade-searches', 'woke-boss-runs', 'woke-map-mods']
 /** Those that the tools' page draws. */
 export const TOOLS = EVERY.filter(t => !OWN.includes(t.type))
 const nameOf = type => EVERY.find(t => t.type === type).name
@@ -151,17 +151,13 @@ const open = o => async ctx => {
 
 // ---- the parts ----
 
-const LIB = 'woke-regex-library', RE = 'woke-poe-re', TS = 'woke-trade-searches', MAPS = 'woke-map-mods', MARKET = 'woke-market-tracker', POB = 'woke-pob-builds', DECKS = 'woke-stacked-decks'
+const LIB = 'woke-regex-library', RE = 'woke-poe-re', TS = 'woke-trade-searches', MARKET = 'woke-market-tracker', POB = 'woke-pob-builds', DECKS = 'woke-stacked-decks'
 const listOf = (w, game) => (game === 2 ? w.poe2?.entries : w.entries) ?? []
-const HOLDS = {
-  1: { rare: ['Item', null], map: 'items/map-rare-t16.txt' },
-  2: { rare: ['Item', null], map: 'poe2/RareWaystoneT15Corrupted.txt' }
-}
 const SITE = game => `https://www.pathofexile.com/${game === 2 ? 'trade2/search/poe2' : 'trade/search'}/Standard`
 /** The item's own name in the text the game copies. */
 const itsName = (ctx, file) => fs.readFileSync(path.join(ctx.repo, 'testing/fixtures', file), 'utf8').split(/\r?\n/).filter(Boolean)[2]
 
-const others = part('other-tool-windows', 150, "Craft holds the item it was given from the price check, the search finds a unique and opens it, and Map check has the map's mods. Each comes back after it was shut.", 'What the numbers in them say.', async (p, finds, ctx) => {
+const others = part('other-tool-windows', 150, "Craft holds the item it was given from the price check, the search finds a unique and opens it. Each comes back after it was shut.", 'What the numbers in them say.', async (p, finds, ctx) => {
   const ring = ITEMS[ctx.game].ring, name = itsName(ctx, ring)
   await p.overlay(false)
   await p.item(ring)
@@ -193,19 +189,6 @@ const others = part('other-tool-windows', 150, "Craft holds the item it was give
     finds.check('and it opens again', await search())
     for (let i = 0; i < 4 && !await p.front(); i++) { await p.key('Escape'); await sleep(400) }
   }
-
-  await p.overlay(false)
-  await p.item(HOLDS[ctx.game].map)
-  const check = async () => { await p.key('Alt+M'); return p.wait(async () => await p.shows('woke-map-check') && /resist|damage|monster|player/i.test(await text(p, 'woke-map-check')), 6000) }
-  if (finds.check("Alt + M shows the map's mods", await check(), (await text(p, 'woke-map-check')).slice(0, 200))) {
-    const said = await text(p, 'woke-map-check')
-    if (await shut(p, finds, 'woke-map-check')) {
-      await p.overlay(false)
-      await p.item(HOLDS[ctx.game].map)
-      finds.check('and once more after it was shut', await check() && await text(p, 'woke-map-check') === said, (await text(p, 'woke-map-check')).slice(0, 200))
-    }
-  }
-  await p.key('Escape')
 }, { covers: ['other-tool-windows'] })
 
 const campaign = part('other-tool-windows/campaign', 120, "Campaign opens its page of the settings, and League mechanics its window with the prices, for a new player and with an entry in the settings that says nothing but which tool it is.", '', async (p, finds, ctx, s) => {
@@ -231,7 +214,7 @@ const campaign = part('other-tool-windows/campaign', 120, "Campaign opens its pa
   finds.check('the entries were filled in, each with a number of its own', now && new Set(config(s).widgets.map(w => w.wmId)).size === config(s).widgets.length, show(bare.map(t => keptOf(s, t)?.wmId)))
 }, { covers: ['other-tool-windows/campaign'] })
 
-const regex = part('regex-and-search-tools', 170, 'A search added to the Regex library is found, sent to the game as Ctrl + F, paste and Enter once, removed and brought back. A trade link added in the settings opens in Trade searches. Two map mods make a search that is copied.', 'The trade site itself isn\'t asked for anything: only that its address is opened.', async (p, finds, ctx, s) => {
+const regex = part('regex-and-search-tools', 170, 'A search added to the Regex library is found, sent to the game as Ctrl + F, paste and Enter once, removed and brought back. A trade link added in the settings opens in Trade searches.', 'The trade site itself isn\'t asked for anything: only that its address is opened.', async (p, finds, ctx, s) => {
   const has = async name => (await words(p, LIB, '[data-row^="s:"]')).some(r => r.includes(name))
   await p.must(LIB, nameOf(LIB))
   await tap(p, LIB, '[data-qa="regex-new"]')
@@ -292,26 +275,6 @@ const regex = part('regex-and-search-tools', 170, 'A search added to the Regex l
   const url = () => p.js(`${top(TS)}?.querySelector('webview')?.src ?? null`)
   finds.check('it opens there, on the trade site', await p.wait(async () => /\/WokeTest1$/.test(await url() ?? '') && (await url()).startsWith('https://www.pathofexile.com/trade'), 4000), String(await url()))
   await shut(p, finds, TS)
-
-  // Map mods: two mods rated make a search for the game's box.
-  await p.must(MAPS, nameOf(MAPS))
-  const code = `[data-testid="${ctx.game === 2 ? 'poe2-stash-search' : 'map-stash-search'}"]`
-  const search = () => text(p, MAPS, `${code} code`)
-  if (!await p.wait(async () => await count(p, MAPS, code) === 1, 5000)) throw new NotReached(`no search box in Map mods: ${(await text(p, MAPS)).slice(0, 200)}`)
-  const start = await search()
-  for (let i = 0; i < 2; i++) await tap(p, MAPS, '[data-map-rate="ok"]')
-  await p.act('move 5 5')
-  finds.check('two mods rated Bad change the search', await p.wait(async () => await search() !== start && (await search()).length > 3, 3000), `${start}, then ${await search()}`)
-  await tap(p, MAPS, `${code} button`, 'Copy')
-  await sleep(500)
-  const copied = await search()
-  await tap(p, MAPS, 'input[type="search"], input.w-field')
-  await p.key('Ctrl+A')
-  await p.key('Ctrl+V')
-  const pasted = await p.wait(() => p.js('document.activeElement?.value || null'), 1500)
-  finds.check('Copy puts that search on the clipboard', pasted === copied, `the box says ${copied}, the clipboard ${pasted}`)
-  await p.key('Ctrl+A')
-  await p.key('Delete')
 }, { covers: ['regex-and-search-tools'] })
 
 const save = part('save-from-poe-re', 100, "What the regex site has built is saved to the Regex library with Save to library, and also when only the site's own Copy button is left.", 'The site is a page of this PC with the same result box, not poe.re or poe2.re.', async (p, finds, ctx, s) => {

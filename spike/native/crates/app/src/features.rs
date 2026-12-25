@@ -22,14 +22,18 @@ use woke_map_mods::{feature::MapMods, ui::{MapCheckWindow, MapModsWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
-fn all(to: &Features) {
+fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
+    let kept = host.clone();
     to.add(Levelling::default);
     to.add(Labs::default);
     // Outlives the feature: one made anew after a fault doesn't announce the same offers.
     let around = Around::new(woke_base::time::now_ms());
     to.add(move || Trades::new(around.clone()));
     to.add(Searches::new);
-    to.add(MapMods::new);
+    to.add(move || {
+        let host = kept.clone();
+        MapMods::after(Box::new(move |name| host.get()?.upgrade()?.setup.page_storage().get(name)?.as_str().map(Into::into)))
+    });
     to.add(|| BossRuns::new(Arc::new(Asks { root })));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
@@ -66,8 +70,8 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
-    let features = Arc::new(Features::new(Arc::new(Ours { host, tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
-    all(&features);
+    let features = Arc::new(Features::new(Arc::new(Ours { host: host.clone(), tell, chats: chats.clone() }), Played::new(Game::Poe1, "")));
+    all(&features, &host);
     (features, chats)
 }
 

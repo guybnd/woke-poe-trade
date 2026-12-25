@@ -3,7 +3,7 @@ use super::bits::*;
 use super::rows::{Cell, FOUND, Found, Mod, Row, Trial, by_rating};
 use super::{Filter, MapModsWindow, Now, Tab, View, key_of};
 use crate::bonus::{self, Bonus, RowBonus};
-use crate::entry::{next_preset, shared_rating, truthy};
+use crate::entry::{next_preset, shared_rating};
 use crate::feature::{Do, List, One};
 use crate::poe2::{Reward, Tip, expedition, juice, tablet_tip, trials, waystone_tip};
 use crate::search::Number;
@@ -142,7 +142,7 @@ impl MapModsWindow {
         self.find.update(cx, |f, _| f.set_placeholder(hint));
         let me = cx.weak_entity();
         let all: Vec<_> = filters.into_iter().map(|(f, words)| (f, words, None, GOLD_HI)).collect();
-        let row = div().flex().w_full().items_center().gap(px(8.)).child(div().flex_1().min_w_0().child(search(&self.find, 0., w, cx)));
+        let row = div().flex().w_full().items_center().gap(px(8.)).child(div().placed("find").flex_1().min_w_0().child(search(&self.find, 0., w, cx)));
         if all.is_empty() { return row }
         row.child(segmented("filter", self.filter, &all, on(move |f: Filter, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| { this.filter = f; cx.notify() }); })))
     }
@@ -155,7 +155,7 @@ impl MapModsWindow {
     }
     /// Groups of mods rated together. Folded, only those in use.
     fn presets(&self, n: &Now, all: &'static [Preset], list: List, ratings: &Ratings, leave: Option<&str>, cx: &mut Context<Self>) -> Div {
-        let open = truthy(if self.at.poe2 { &n.own.raw["poe2"]["presetsOpen"] } else { &n.own.raw["presetsOpen"] });
+        let open = n.s.presets;
         let all: Vec<(&Preset, Rating)> = all.iter().filter(|p| Some(p.id) != leave).map(|p| (p, shared_rating(ratings, p.mods))).collect();
         let shown: Vec<_> = all.iter().filter(|p| open || p.1 != Rating::Ok).collect();
         let hidden = all.len() - shown.len();

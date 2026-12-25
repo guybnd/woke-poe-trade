@@ -58,12 +58,12 @@ impl Render for MapCheckWindow {
             Card::Map(c) => self.map(c, &own, &tell, cx),
             Card::Waystone(c) => self.waystone(c, &tell),
             Card::Expedition { facts, .. } => self.expedition(facts, &tell),
-            Card::Nothing(why) => empty_with(Some(picture(PICTURE.trim_start_matches("/images/"), 28.)), *why, vec![]),
+            Card::Nothing(why) => div().relative().children(word(|| *why)).child(empty_with(Some(picture(PICTURE.trim_start_matches("/images/"), 28.)), *why, vec![])),
         };
         let foot = div().flex().flex_none().items_center().justify_between().px(px(6.)).py(px(4.)).border_t_1().border_color(LINE)
             .child(ghost("to-map-mods").child(icon('\u{f060}', XS)).child("Map mods").on_click(cx.listener(|this, _, _, cx| this.to_window(false, cx))))
             .child(ghost("close-card").child(icon('\u{f00d}', XS)).child("Close").on_click(cx.listener(|_, _, _, cx| cx.emit(Say::ToGame))));
-        root.child(div().id("card").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().child(page)).child(foot)
+        root.child(div().placed("card").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().child(page)).child(foot)
     }
 }
 

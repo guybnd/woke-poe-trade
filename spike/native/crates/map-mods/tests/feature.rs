@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_feature::*;
 use woke_map_mods::entry::Entry;
-use woke_map_mods::feature::{CARD, Card, Count, Do, KIND, List, MapMods, Shown};
+use woke_map_mods::feature::{FOLDS, CARD, Card, Count, Do, KIND, List, MapMods, Shown};
 use woke_map_mods::poe2::trials::Danger;
 use woke_map_mods::token::Min;
 use woke_price::maps::settings::Rating;
@@ -34,11 +34,13 @@ impl Fake {
 }
 struct Play { app: Arc<Fake>, all: Features, h: Handle<MapMods> }
 impl Play {
-    fn new(game: Game, widgets: Value, league: &str) -> Play {
+    fn new(game: Game, widgets: Value, league: &str) -> Play { Play::after(game, widgets, league, None) }
+    /// `open`: how the presets' fold was left in today's app.
+    fn after(game: Game, widgets: Value, league: &str, open: Option<&'static str>) -> Play {
         let app = Arc::new(Fake::default());
         *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": widgets, "woke": { "off": [] } }));
         let all = Features::new(app.clone(), Played::new(game, league));
-        let h = all.add(MapMods::new);
+        let h = all.add(move || MapMods::after(Box::new(move |k| open.filter(|_| k == FOLDS[usize::from(game == Game::Poe2)]).map(Into::into))));
         let p = Play { app, all, h };
         p.told();
         p
@@ -232,4 +234,18 @@ fn a_profile_with_no_number_of_its_own_still_counts() {
 fn a_mod_in_a_few_words() {
     use woke_map_mods::card::short_label;
     assert_eq!((short_label("Monsters cannot be Leeched from").as_str(), short_label("Area contains two Unique Bosses").as_str(), short_label("Players have #% less Something Very Long And More").as_str()), ("No leech", "contains two Unique Bosses", "less Something Very Long An…"));
+}
+
+#[test]
+fn the_presets_stay_as_they_were_left_in_todays_app() {
+    for game in [Game::Poe1, Game::Poe2] {
+        for (left, open) in [(None, false), (Some("0"), false), (Some("1"), true)] {
+            let p = Play::after(game, json!([{ "wmId": 1, "wmType": KIND, "wmFlags": ["invisible-on-blur"] }]), "Mirage", left);
+            p.h.act(Do::Window(true));
+            p.until("lists", |s| s.book.is_some() && s.entry.is_some() && s.presets == open);
+            // What is picked here counts from then on.
+            p.h.act(Do::Fold(!open));
+            p.until("folded", |s| s.presets != open);
+        }
+    }
 }

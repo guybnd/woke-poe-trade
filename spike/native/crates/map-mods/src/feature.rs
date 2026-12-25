@@ -98,6 +98,8 @@ pub struct Shown {
     pub plan: Option<Arc<Planned>>,
     pub card: Option<Arc<Card>>,
     pub note: Option<Note>,
+    /// The presets are unfolded.
+    pub presets: bool,
     /// The Regex library's saved searches, for the box that saves one.
     pub settings: Arc<Value>,
 }
@@ -136,7 +138,14 @@ pub enum Do {
     ToWindow { rewards: bool },
 }
 
+/// Where today's page keeps whether the presets are unfolded, in what was brought over from it, by game: "1" or "0".
+pub const FOLDS: [&str; 2] = ["woke.fold.map-regex.quick", "woke.fold.poe2-map-mods.presets"];
+/// What the page kept under a name.
+pub type Before = Box<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
 pub struct MapMods {
+    /// Whether the presets stood open in the app you had, asked once a game: it counts until you fold them here.
+    before: Before, open_before: [Option<bool>; 2],
     poe2: bool,
     entry: Option<Arc<Entry>>,
     book: Option<Arc<Book>>, failed: bool,
@@ -171,9 +180,18 @@ fn placed(settings: &mut Value, game: woke_settings::Game, kind: &str) -> i64 {
 }
 
 impl MapMods {
-    pub fn new() -> MapMods { MapMods { poe2: false, entry: None, book: None, failed: false, texts: Texts::default(), searches: vec![], plan: None, copied: None, card: None, note: None, notes: 0, window: false, card_seen: false, card_at: None, settings: Arc::default(), stale: false } }
+    pub fn new() -> MapMods { MapMods::after(Box::new(|_| None)) }
+    pub fn after(before: Before) -> MapMods { MapMods { before, open_before: [None; 2], poe2: false, entry: None, book: None, failed: false, texts: Texts::default(), searches: vec![], plan: None, copied: None, card: None, note: None, notes: 0, window: false, card_seen: false, card_at: None, settings: Arc::default(), stale: false } }
     fn retry(&mut self) { if self.failed || self.book.as_ref().is_some_and(|b| !b.whole()) { self.forget() } }
     fn kept(&mut self, text: &str, cx: &mut Cx<Self>) { self.settings = cx.settings(); self.say(text); cx.changed() }
+    fn ask_before(&mut self) {
+        let g = usize::from(self.poe2);
+        if self.window && self.open_before[g].is_none() { self.open_before[g] = Some((self.before)(FOLDS[g]).as_deref() == Some("1")) }
+    }
+    fn presets(&self) -> bool {
+        let kept = self.entry.as_ref().and_then(|e| if self.poe2 { &e.raw["poe2"]["presetsOpen"] } else { &e.raw["presetsOpen"] }.as_bool());
+        kept.or(self.open_before[usize::from(self.poe2)]).unwrap_or(false)
+    }
     fn needed(&self) -> bool { self.window || self.card_seen }
     fn book(&mut self, cx: &Cx<Self>) -> Option<Arc<Book>> {
         if self.book.is_none() && !self.failed {
@@ -427,7 +445,7 @@ impl Feature for MapMods {
     fn state(&self) -> Shown {
         Shown {
             poe2: self.poe2, entry: self.entry.clone(), book: self.book.clone(), failed: self.failed, searches: self.searches.clone(), plan: self.plan.clone(),
-            card: self.card.clone(), note: self.note.clone(), settings: self.settings.clone(),
+            card: self.card.clone(), note: self.note.clone(), presets: self.presets(), settings: self.settings.clone(),
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) {
@@ -442,6 +460,7 @@ impl Feature for MapMods {
         self.poe2 = cx.played().poe2();
         self.forget();
         (self.entry, self.copied, self.card) = (None, None, None);
+        self.ask_before();
         self.again(cx);
     }
     fn settings(&mut self, cx: &mut Cx<Self>) {
@@ -465,7 +484,7 @@ impl Feature for MapMods {
     }
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
         match what {
-            Do::Window(on) => { self.window = on; if on { self.retry(); self.again(cx) } else { cx.tick_in(REST) } }
+            Do::Window(on) => { self.window = on; if on { self.ask_before(); self.retry(); self.again(cx) } else { cx.tick_in(REST) } }
             Do::Card(on) => { self.card_seen = on; if !on { cx.tick_in(REST) } }
             Do::Again => { self.forget(); self.again(cx) }
             Do::Paste(text) => cx.search_stash(&text),

@@ -92,7 +92,7 @@ impl MapModsWindow {
             let strike = |d: Div| if off { d.line_through() } else { d };
             row().placed(("plan", i)).py(px(3.)).border_b_1().border_color(LINE_SOFT).num(SM).text_color(ink).cursor_pointer().hover(|s| s.bg(PANEL_2)).on_click(move |_, _, _| tell(Do::PlanTick(key.clone())))
                 .child(tick(("plan-tick", i), on_it, Some(ticked)))
-                .child(div().id(("plan-mod", i)).flex().flex_1().min_w_0().items_start().gap(px(5.)).child(affix(r.prefix)).child(strike(div().relative().min_w_0().line_height(px(16.)).children(name.clone().and_then(|n| word(move || n.clone())))
+                .child(div().id(("plan-mod", i)).flex().flex_1().min_w_0().items_start().gap(px(5.)).child(affix(r.prefix)).child(strike(div().relative().min_w_0().line_height(px(16.)).children(word(|| name.clone().map_or_else(|| lines.clone(), Into::into)))
                         .child(match name {
                             // The name runs on into what the mod does, so a long one wraps under it.
                             Some(n) => { let whole = format!("{n}  {lines}"); let (a, b) = (n.len(), whole.len()); StyledText::new(whole).with_highlights([(0..a, HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() }), (a..b, HighlightStyle { color: (!off).then(|| DIM.into()), ..Default::default() })]).into_any_element() }

@@ -42,7 +42,7 @@ impl App for Fake {
     fn data_root(&self, _: Game) -> PathBuf { public() }
     fn log(&self, line: &str) { println!("log: {line}") }
 }
-struct Play { h: Handle<MapMods>, r: Run, app: Arc<Fake>, all: Features }
+struct Play { out: PathBuf, h: Handle<MapMods>, r: Run, app: Arc<Fake>, all: Features }
 impl Play {
     fn new(out: PathBuf, game: Game, tag: &str, more: Value) -> Play {
         let poe2 = game == Game::Poe2;
@@ -55,10 +55,23 @@ impl Play {
         *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": entries, "woke": { "off": [] } }));
         let all = Features::new(app.clone(), Played::new(game, "Mirage"));
         let h = all.add(MapMods::new);
-        let r = Run::new(out, tag, poe2, (1280., 1080.), entries, { let h = h.clone(); move |a| { let c = h.clone(); a.add(move |at, w, cx| MapModsWindow::new(at, h.clone(), w, cx)); a.add(move |at, w, cx| MapCheckWindow::new(at, c.clone(), w, cx)) } });
-        let mut p = Play { h, r, app, all };
+        let r = Run::new(out.clone(), tag, poe2, (1280., 1080.), entries, { let h = h.clone(); move |a| { let c = h.clone(); a.add(move |at, w, cx| MapModsWindow::new(at, h.clone(), w, cx)); a.add(move |at, w, cx| MapCheckWindow::new(at, c.clone(), w, cx)) } });
+        let mut p = Play { out, h, r, app, all };
         p.told();
         p
+    }
+    /// A picture, and beside it what a Windows test would be told of it.
+    fn shot(&mut self, name: &str) {
+        self.r.shot(name);
+        let [areas, words] = self.r.places();
+        std::fs::write(self.out.join(format!("{name}-{}.json", self.r.tag)), json!({ "areas": areas, "words": words }).to_string()).unwrap();
+    }
+    /// Typed into the box over the list, looked at, and taken out again.
+    fn find(&mut self, what: &'static str, name: &str) {
+        self.r.click("find");
+        for i in 0..what.len() { self.r.key(&what[i..=i]) }
+        self.shot(name);
+        self.r.click("clear");
     }
     fn told(&mut self) { self.all.settings(&|k| k == KIND || k == CARD); self.r.settle() }
     fn until(&mut self, what: &str, f: impl Fn(&Shown, &Fake) -> bool) {
@@ -80,14 +93,15 @@ fn one(out: PathBuf) {
     p.r.open(0, None);
     p.r.wait("rate-1");
     println!("first list {} ms", start.elapsed().as_millis());
-    p.r.shot("maps");
+    p.shot("maps");
+    p.find("temporal", "found");
     // A click rates, and the row stays where it is.
     let was = p.r.all("rate-10");
     p.r.click("rate-10");
     p.is("rated", "/profiles/0/ratings", |v| v.as_object().is_some_and(|o| o.len() == 7));
     assert_eq!(p.r.all("rate-10"), was);
     p.r.right("rate-11");
-    p.r.shot("rating-menu");
+    p.shot("rating-menu");
     p.r.click("Bad");
     p.is("bad", "/profiles/0/ratings", |v| v.as_object().is_some_and(|o| o.len() == 8));
     p.r.click("presets");
@@ -95,9 +109,9 @@ fn one(out: PathBuf) {
     p.r.wait("preset-no-leech");
     p.r.click("preset-no-leech");
     p.is("preset", "/profiles/0/ratings", |v| v.as_object().is_some_and(|o| o.len() != 8));
-    p.r.shot("maps-rated");
+    p.shot("maps-rated");
     p.side("filter", 1);
-    p.r.shot("maps-only-rated");
+    p.shot("maps-only-rated");
     p.side("filter", 0);
     p.r.click("weight-rarity-4");
     p.is("weight", "/weights/rarity", |v| v == 2.);
@@ -106,14 +120,14 @@ fn one(out: PathBuf) {
     p.until("pasted", |_, a| a.did.lock().unwrap().iter().any(|d| d.starts_with("stash ")));
     p.r.click("save");
     p.r.wait("save-box");
-    p.r.shot("save");
+    p.shot("save");
     p.r.click("save-it");
     p.until("saved", |_, a| a.entry("woke-regex-library").is_object());
-    p.r.shot("saved");
+    p.shot("saved");
     // Saved again it only gets another name; another search of that name overwrites it.
     p.r.click("save");
     p.r.wait("save-box");
-    p.r.shot("rename");
+    p.shot("rename");
     p.r.click("cancel");
     // A rating given in the price check shows here: it's the same settings.
     p.app.change(&mut |v| for w in v["widgets"].as_array_mut().unwrap() { if w["wmType"] == KIND { w["profiles"][0]["ratings"]["Monsters are Hexproof"] = "deadly".into() } });
@@ -125,36 +139,38 @@ fn one(out: PathBuf) {
     p.is("minimum", "/profiles/0/mins/quantity", |v| v == 80.);
     p.r.click("t17-mods");
     p.is("no T17", "/profiles/0/hideT17", |v| v == true);
-    p.r.shot("no-t17");
+    p.shot("no-t17");
     p.r.click("t17-mods");
     p.is("T17", "/profiles/0/hideT17", |v| v != true);
     p.r.click("sort");
-    p.r.shot("sort-menu");
+    p.shot("sort-menu");
     p.r.click("More currency");
     p.r.wait("want-all");
-    p.r.shot("sorted");
+    p.shot("sorted");
     let row = p.r.at("mod-1").center();
     p.r.hover(row);
     p.r.later(Duration::from_millis(900));
-    p.r.shot("mod-tooltip");
+    p.shot("mod-tooltip");
     p.r.click("want-all");
     p.is("wanted", "/profiles/0/ratings", |v| v.as_object().is_some_and(|o| o.values().filter(|r| *r == "good").count() > 5));
     p.r.click("sort");
     p.r.click("Rated first");
-    p.r.shot("wanted");
-    for t in ["Heist", "Charts", "Planner"] { p.r.click(t); p.r.settle(); p.r.shot(&t.to_lowercase()) }
+    p.shot("wanted");
+    for t in ["Heist", "Charts", "Planner"] { p.r.click(t); p.r.settle(); p.shot(&t.to_lowercase()) }
     p.r.wait("search-trade");
     p.r.click("plan-1");
     p.r.click("goal-More currency");
-    p.r.shot("planner-currency");
+    p.shot("planner-currency");
     p.r.click("search-trade");
     p.until("trade", |_, a| a.did.lock().unwrap().iter().any(|d| d.contains("trade")));
     p.copy(MAP);
     p.r.open(1, None);
     p.r.wait("verdict");
-    p.r.shot("card");
+    p.shot("card");
+    p.copy("Item Class: Belts\nRarity: Normal\nLeather Belt\n--------\nItem Level: 80");
+    p.shot("card-not-a-map");
     p.r.open(0, Some(json!({ "rewards": true })));
-    p.r.shot("edit-rewards");
+    p.shot("edit-rewards");
     println!("{:?}", p.app.did.lock().unwrap());
     std::mem::forget(p);
 }
@@ -162,28 +178,29 @@ fn two(out: PathBuf) {
     let mut p = Play::new(out.clone(), Game::Poe2, "poe2", json!({}));
     p.r.open(0, None);
     p.r.wait("rate-1");
-    p.r.shot("waystones");
+    p.shot("waystones");
+    p.find("penetrates", "found");
     let n = p.app.entry(KIND)["poe2"]["waystone"]["ratings"].as_object().unwrap().len();
     p.r.click("rate-8");
     p.is("rated", "/poe2/waystone/ratings", |v| v.as_object().is_some_and(|o| o.len() == n + 1));
     p.side("highlight", 1);
-    p.r.shot("waystones-skip");
+    p.shot("waystones-skip");
     p.side("highlight", 0);
     for (t, key) in [("Tablets", "tablet"), ("Planner", "planner"), ("Juice", "juice"), ("Trials", "trials"), ("Expedition", "expedition")] {
         p.r.click(t);
         p.is(t, "/poe2/tab", |v| v == key);
         p.told();
-        p.r.shot(key);
+        p.shot(key);
     }
     p.r.click("rate-1");
     p.is("remnant", "/poe2/expedition/ratings", |v| v.as_object().is_some_and(|o| o.len() == 1));
     p.copy(WAYSTONE);
     p.r.open(1, None);
     p.r.wait("verdict");
-    p.r.shot("card");
+    p.shot("card");
     p.copy(LOGBOOK);
     p.r.settle();
-    p.r.shot("card-logbook");
+    p.shot("card-logbook");
     std::mem::forget(p);
 }
 pub fn main() {
