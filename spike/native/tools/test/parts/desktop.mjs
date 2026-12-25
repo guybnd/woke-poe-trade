@@ -67,25 +67,30 @@ const gameChoice = part('game-choice', 200, 'With the other game picked on Insta
 })
 
 const NEW = 'Woke renamed window', FIELD = of('Game window title')
-const ownTitle = part('own-window-title', 200, "A title typed in Settings is the game's from then on, the game's own isn't, and both hold over a restart. The old title brings the old window back.", 'The game stays the one played last: a title of your own says nothing of it.', async (p, finds, ctx, s) => {
+const ownTitle = part('own-window-title', 200, "Typing a title in Settings changes nothing while the app runs: the overlay stays open, and the game stays the game. From the next start the window with that title is the game and the game's own isn't. The old title brings the old window back, from the start after.", 'The game stays the one played last: a title of your own says nothing of it.', async (p, finds, ctx, s) => {
   const type = async (q, title) => {
     await page(q, 'Look & icon row')
     await write(q, FIELD, title)
-    return finds.check(`"${title}" is typed and saved`, await saved(files(q, s), c => c.windowTitle === title), show(config(s)?.windowTitle))
+    const kept = finds.check(`"${title}" is typed and saved`, await saved(files(q, s), c => c.windowTitle === title), show(config(s)?.windowTitle))
+    await sleep(700)
+    return finds.check('and the overlay stays open', up(q) && !await q.front()) && kept
   }
+  const starts = q => run(q.session).filter(l => / {2}app: game: /.test(l)).map(l => l.split('app: game: ')[1])
   if (!await type(p, NEW)) return
   await p.keep('typed')
   await leave(p)
-  if (!finds.check('a window with that title is the game', await enter(p, NEW))) return
+  finds.check('until the next start a window with that title is not the game', !await enter(p, NEW, 6000))
   await leave(p)
-  finds.check("the game's own title is not any more", !await enter(p, GAME[ctx.game], 6000))
-  await leave(p)
-  if (!await enter(p, NEW)) throw new NotReached(`${NEW} wasn't found a second time`)
+  finds.check("and the game's own still is", await enter(p, GAME[ctx.game]))
   const q = await ctx.again({ title: NEW })
-  finds.check('after a restart it is found by that title', run(q.session).some(l => l.endsWith(`app: game: ${NEW}`)) && await q.overlay(true))
-  if (!await type(q, 'Path of Exile')) return
+  if (!finds.check('after a restart it is found by that title', starts(q).includes(NEW) && await q.overlay(true), show(starts(q)))) return
   await leave(q)
-  finds.check("with the old title back the game's own window is", await enter(q, GAME[ctx.game]))
+  finds.check("and the game's own is not any more", !await enter(q, GAME[ctx.game], 6000))
+  await leave(q)
+  if (!await enter(q, NEW)) throw new NotReached(`${NEW} wasn't found a second time`)
+  if (!await type(q, 'Path of Exile')) return
+  const r = await ctx.again({ title: GAME[ctx.game] })
+  finds.check("with the old title back the game's own window is, from the next start", starts(r).includes(GAME[ctx.game]) && await r.overlay(true), show(starts(r)))
 })
 
 // ---- the first seconds, and by the clock ----
@@ -122,20 +127,25 @@ const second = part('second-start', 60, 'A second start ends within 2 seconds, t
 })
 
 const FULL = "The overlay can't show over this game"
-const ini = (user, game, borderless) => {
-  const at = path.join(user, 'Documents/My Games', GAME[game], game === 2 ? 'poe2_production_Config.ini' : 'production_Config.ini')
-  fs.mkdirSync(path.dirname(at), { recursive: true })
-  fs.writeFileSync(at, `[DISPLAY]\r\nfullscreen=true\r\nborderless_windowed_fullscreen=${borderless}\r\n[ACTION_KEYS]\r\nopen_chat=13\r\n`)
-}
-const fullscreen = part('fullscreen-warning', 120, "With the game's own settings on Fullscreen, a note by the clock says that nothing can show over it: once a run, also when the game starts again. None on Windowed Fullscreen.", "Windows' own drawing of that note: its title is in the app's log. The stand-in isn't in true fullscreen itself.", async (p, finds, ctx, s) => {
+/** The file that this start's own settings name (`settings` in run.mjs). One in the made-up Documents is never looked for. */
+const ini = (kept, game, borderless) => fs.writeFileSync(path.join(kept, `game${game}.ini`), `[DISPLAY]\r\nfullscreen=true\r\nborderless_windowed_fullscreen=${borderless}\r\n[ACTION_KEYS]\r\nopen_chat=13\r\n`)
+const fullscreen = part('fullscreen-warning', 120, "With the game's own settings on Fullscreen, a note by the clock says that nothing can show over it: once a run, also when the game starts again. None on Windowed Fullscreen, till the same file says Fullscreen.", "Windows' own drawing of that note: its title is in the app's log. The stand-in isn't in true fullscreen itself.", async (p, finds, ctx, s) => {
+  const gameAgain = async q => {
+    await leave(q)
+    if (!await enter(q, GAME[ctx.game])) throw new NotReached("the game came again and the app didn't find it")
+  }
   finds.check('it is said once', await p.wait(() => clock(s, FULL) === 1, 6000), `${clock(s, FULL)} times`)
-  await leave(p)
-  if (!await enter(p, GAME[ctx.game])) throw new NotReached("the game came again and the app didn't find it")
+  await gameAgain(p)
   await sleep(3000)
   finds.check('and not again in the same run', clock(s, FULL) === 1, `${clock(s, FULL)} times`)
-  const q = await ctx.again({ before: (kept, user) => ini(user, ctx.game, true) })
+  const q = await ctx.again({ before: kept => ini(kept, ctx.game, true) })
   await sleep(4000)
-  finds.check('on Windowed Fullscreen it is not said', clock(q.session, FULL) === 0, `${clock(q.session, FULL)} times`)
+  const quiet = clock(q.session, FULL)
+  // Silence alone says nothing: the same run has to speak up once that very file says Fullscreen.
+  ini(s.kept, ctx.game, false)
+  await gameAgain(q)
+  const heard = await q.wait(() => clock(q.session, FULL) > quiet, 6000)
+  finds.check('on Windowed Fullscreen it is not said, and once the file says Fullscreen it is', quiet === 0 && !!heard, `${quiet} times, then ${clock(q.session, FULL)}`)
 })
 
 // ---- after a crash ----
@@ -328,7 +338,7 @@ export default [
   area('game', [gameChoice], { prefs: { experimental: true } }),
   area('title', [ownTitle], { prefs: { game: 'auto' } }),
   area('start', [readyNote, second]),
-  area('fullscreen', [fullscreen], { before: (kept, user, ctx) => ini(user, ctx.game, false) }),
+  area('fullscreen', [fullscreen], { before: (kept, user, ctx) => ini(kept, ctx.game, false) }),
   // The page of today's app is one of those that break.
   area('crash', [crash], { env: { WOKE_BROWSER: 'loaded' } }),
   area('notices', [notices], { before: kept => fs.writeFileSync(path.join(kept, 'takeover.json'), JSON.stringify({ why: WHY, partly: false })) }),

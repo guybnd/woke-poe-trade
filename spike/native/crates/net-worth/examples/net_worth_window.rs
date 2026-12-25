@@ -24,7 +24,7 @@ use woke_core::data::Namespace;
 use woke_feature::{Features, Handle};
 use woke_net::prices::book::PriceBook;
 use woke_net_worth::feature::{Do, KIND, NetWorth, State};
-use woke_dock::play::{Play as Dock, Spot};
+use woke_dock::play::{Play as Dock, PlayEvent, Spot, notes::Own};
 use woke_net_worth::ui::{NetWorthIcon, NetWorthWindow};
 use woke_settings::{Game, Settings};
 use woke_ui::parts::{item::Named, on, popup::{Did, Entry, Popups, item, open_menu}};
@@ -348,6 +348,108 @@ fn icon(out: &std::path::Path, game: Game, p: &mut Play) {
     p.until("it starts", |s| s.runs.live.as_ref().is_some_and(|r| r.name == "x"));
     p.r.shot("card-started");
 }
+/// How often those words are on the screen now.
+fn words(p: &mut Play, what: &str) -> usize { p.r.settle(); let [_, words] = p.r.places(); words.iter().filter(|w| w.0.contains(what)).count() }
+/// Said by one of them, the icon or the window, whichever opens or shuts meanwhile, and taken back once.
+fn notes(out: &std::path::Path, game: Game, by: i64) {
+    let poe2 = game == Game::Poe2;
+    let mut p = Play::new(out, game, if poe2 { "notes-poe2" } else { "notes-poe1" }, json!({}), by);
+    let d = p.dock(game, json!({}));
+    // As the app does it: a window that went leaves its note at the foot, whose Undo is still the window's.
+    let backs: std::rc::Rc<std::cell::RefCell<Vec<woke_ui::parts::On<()>>>> = Default::default();
+    p.r.with(|s, w, cx| {
+        let win = w.window_handle();
+        let (d2, all, b) = (d.clone(), s.all.clone(), backs.clone());
+        cx.subscribe(&all, move |_, all, e: &woke_window::Told, cx| if let woke_window::Told::Notes = e {
+            for n in all.update(cx, |a, _| a.notes_left()) {
+                let own = n.undo.is_some().then_some(Own::Said(1));
+                if d2.update(cx, |d, cx| d.say_left(n.text.to_string(), n.stays, n.since, own, cx)) { b.borrow_mut().extend(n.undo) }
+            }
+        }).detach();
+        let b = backs.clone();
+        cx.subscribe(&d, move |_, _, e: &PlayEvent, cx| if let PlayEvent::Undo(_) = e {
+            for undo in std::mem::take(&mut *b.borrow_mut()) { cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| undo((), w, cx)); }) }
+        }).detach();
+    });
+    let overlay = |p: &mut Play, on: bool| { let d = d.clone(); p.r.with(|s, _, cx| { s.all.update(cx, |a, cx| a.see(on, cx)); d.update(cx, |d, cx| d.state(true, on, false, cx)) }); p.r.settle() };
+    let shut = |p: &mut Play| { p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx))); p.r.settle() };
+    // The icons go by the real clock.
+    let over = |p: &mut Play, what: &str| { let end = Instant::now() + Duration::from_secs(20); while words(p, what) > 0 { assert!(Instant::now() < end, "\"{what}\" stayed"); std::thread::sleep(Duration::from_millis(500)); p.r.later(Duration::from_millis(500)) } };
+    let left_out = |p: &Play| p.h.state().map_or(0, |s| s.out.sale.len());
+    let out_with = |p: &mut Play| { p.h.act(Do::LeaveOut { listed: false, id: "s0".into(), name: "Divine Orb".into(), out: true }); p.until("it's out", |s| s.out.sale.len() == 1) };
+    if !poe2 {
+        let at = now_ms() - 10 * MIN;
+        p.app.now.store(at, SeqCst);
+        p.all.prices(book(false, at));
+        *p.app.stash.lock().unwrap() = stash(at, 3, 9);
+        let status = |at: i64| json!({ "running": false, "progress": null, "league": LEAGUE, "account": "me#1", "lastReadAt": at, "waiting": 0, "error": null });
+        p.all.told("stash-reader", &status(at));
+        p.until("the read", |s| !s.ledger.points.is_empty());
+        // Which note the run ends with: the last read of the stash that fails, or your listings.
+        for (what, stash_fails) in [("Stopped on the last stash read: Choose which tabs to read first.", true), ("Stopped without your Faustus listings", false)] {
+            overlay(&mut p, false);
+            if !stash_fails { *p.app.client.lock().unwrap() = None }
+            p.h.act(Do::Start { name: "Strand".into(), at: None, kit: Some(vec![]), craft: false });
+            p.until("it starts", |s| s.run.is_some());
+            assert_eq!(words(&mut p, "Started without your Faustus listings"), !stash_fails as usize, "Start, by the icon");
+            over(&mut p, "Started without");
+            let now = p.app.now.fetch_add(MIN, SeqCst) + MIN;
+            *p.app.read.lock().unwrap() = Some(Ok(if stash_fails { let mut s = status(at); s["error"] = json!({ "code": "no-tabs", "message": "Choose which tabs to read first." }); s } else { status(now) }.to_string()));
+            if !stash_fails { *p.app.stash.lock().unwrap() = stash(now, 3, 9) }
+            let n = p.app.opened.lock().unwrap().len();
+            p.h.act(Do::Stop);
+            p.until("it stops", |s| s.run.is_none() && s.summary.is_some());
+            assert_eq!(p.app.opened.lock().unwrap().len(), n + 1, "its summary opens");
+            // The overlay comes up with the window on the summary.
+            overlay(&mut p, true);
+            p.r.open(0, Some(json!({ "tab": "runs" })));
+            p.until("the window is there", |s| s.open);
+            assert_eq!(words(&mut p, what), 1, "{what}: with the window on its summary");
+            p.r.shot(if stash_fails { "stop-window" } else { "stop-listings-window" });
+            overlay(&mut p, false);
+            assert_eq!(words(&mut p, what), 1, "{what}: with the overlay shut");
+            p.r.shot(if stash_fails { "stop-game" } else { "stop-listings-game" });
+            over(&mut p, what);
+            overlay(&mut p, true);
+            shut(&mut p);
+        }
+    }
+    p.until("the sales", |s| s.sales.known && !s.sales.list.is_empty());
+    // Told by the icon with no window; one that opens then, new or kept, doesn't say it too.
+    for (k, whose) in ["the icon's button", "Ctrl + Z"].into_iter().enumerate() {
+        overlay(&mut p, true);
+        out_with(&mut p);
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "told with no window");
+        p.r.open(0, None);
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "a window opened");
+        if k == 0 { let u = p.r.at("button undo").center(); p.r.left(u) } else { p.r.with(|_, _, cx| assert!(d.update(cx, |d, cx| d.undo_note(cx)))) }
+        p.until(whose, |s| s.out.sale.is_empty());
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 0, "taken back by {whose}");
+        // Told in the window: its own, and by its Undo once.
+        out_with(&mut p);
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "told in the window");
+        p.r.click("note-undo");
+        p.until("back by the window's Undo", |s| s.out.sale.is_empty());
+        out_with(&mut p);
+        // It goes on at the foot of the screen, and its Undo with it.
+        overlay(&mut p, false);
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "at the foot");
+        p.r.with(|_, _, cx| assert!(d.update(cx, |d, cx| d.undo_note(cx))));
+        p.until("back by the foot's Undo", |s| s.out.sale.is_empty());
+        assert_eq!((words(&mut p, "Left out Divine Orb"), left_out(&p)), (0, 0), "taken back at the foot");
+        p.r.with(|_, _, cx| assert!(!d.update(cx, |d, cx| d.undo_note(cx)), "taken back once"));
+        overlay(&mut p, true);
+        // Told while the window was shown, which went before it heard of it.
+        p.r.settle();
+        p.h.act(Do::LeaveOut { listed: false, id: "s0".into(), name: "Divine Orb".into(), out: true });
+        let _ = until("told", &p.h, |s| s.note.is_some());
+        shut(&mut p);
+        assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "told as the window went");
+        p.r.with(|_, _, cx| assert!(d.update(cx, |d, cx| d.undo_note(cx))));
+        p.until("back after the window went", |s| s.out.sale.is_empty());
+    }
+    std::mem::forget(p);
+}
 /// So many quad tabs, full: a fifth uniques, a third things that stack, the rest rares. Prices for all but the rares.
 fn many(tabs: usize, at: i64) -> (Value, String) {
     let d = data(false);
@@ -407,7 +509,9 @@ fn big(out: &std::path::Path, by: i64) {
         let at = Instant::now();
         p.r.with(|s, w, cx| { let e = s.entries[0].clone(); s.all.update(cx, |a, cx| a.open(&e, None, Duration::ZERO, w, cx)) });
         p.r.draw_time();
-        println!("opened again and drawn in {:.1} ms", ms(at.elapsed()));
+        let took = ms(at.elapsed());
+        let (held, _) = steady(&mut p, Duration::from_millis(1700), |_| false);
+        println!("opened again and drawn in {took:.1} ms; after that held up {:.1} ms at most", ms(held));
     }
     p.set("detailsOpen", false.into());
     p.r.shot("big");
@@ -431,25 +535,194 @@ fn big(out: &std::path::Path, by: i64) {
     println!("your own price: all summed again in {:.0} ms; the slowest drawing {:.1} ms", ms(at.elapsed()), ms(worst));
     idle(&mut p);
 }
+/// PoE 2's stash of /home/guy/work/networth-bench-poe2 (BENCH), as today's app was timed with it.
+fn big2(out: &std::path::Path, by: i64) {
+    let dir = PathBuf::from(std::env::var("BENCH").expect("BENCH: the folder with sync-items.json"));
+    let read = |f: &str| -> Value { serde_json::from_slice(&std::fs::read(dir.join(f)).unwrap()).unwrap() };
+    woke_ui::parts::item::set(Some(std::rc::Rc::new(Items(woke_panel::Names { data: Arc::new(data(true)), league: LEAGUE.into() }))));
+    let mut p = Play::new(out, Game::Poe2, "big-poe2", json!({ "poe2": { "detailsOpen": true } }), by);
+    let now = now_ms();
+    let read_at = now - 5 * MIN;
+    // Prices, through the code that reads poe.ninja's replies.
+    {
+        use woke_net::prices::poe2;
+        let ninja = read("ninja.json");
+        let answers: Vec<_> = poe2::sources(LEAGUE, &[]).into_iter().map(|s| { let of = s.path.rsplit('=').next().unwrap(); let r = ninja[if s.exchange { "exchange" } else { "unique" }][of].clone(); (s, Some(r).filter(|r| !r.is_null())) }).collect();
+        let mut days = poe2::PriceDays { days: (0..7).map(|i| poe2::utc_day((now - (6 - i) * DAY) as f64)).collect(), prices: serde_json::from_value(read("days.json")).unwrap() };
+        let text = poe2::overviews(LEAGUE, &answers, &mut Default::default(), &mut days, None, now as f64).unwrap();
+        p.all.prices(Arc::new(PriceBook::read(text, LEAGUE, true, now as f64).unwrap()));
+    }
+    let mut items = read("sync-items.json");
+    for i in items.as_array_mut().unwrap() { let ago = i["indexedAgo"].as_i64().unwrap(); i["indexed"] = (read_at - ago).into(); i["readAt"] = read_at.into(); i.as_object_mut().unwrap().remove("indexedAgo"); }
+    let n = items.as_array().unwrap().len();
+    let h = read("history.json");
+    let shift = read_at - h["readAt"].as_i64().unwrap();
+    *p.app.points.lock().unwrap() = h["points"].as_array().unwrap().iter().map(|x| { let mut x = x.clone(); x["at"] = (x["at"].as_i64().unwrap() + shift).into(); x }).collect();
+    *p.app.sync.lock().unwrap() = json!({ "version": 1, "league": LEAGUE, "account": "me#1", "listedAt": read_at, "listed": n, "readAt": read_at, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "requests": {}, "items": items });
+    *p.app.sales.lock().unwrap() = json!([]);
+    p.app.now.store(now, SeqCst);
+    std::thread::sleep(Duration::from_millis(300));
+    p.r.settle();
+    let ms = |d: Duration| (d.as_secs_f64() * 10000.).round() / 10.;
+    let mut said = serde_json::Map::new();
+    // The first time: the saved sync read, priced and drawn, with the prices already in.
+    let at = Instant::now();
+    p.r.open_now(0, None);
+    let (mut worst, mut frame) = (Duration::ZERO, None);
+    loop {
+        let (there, took) = p.r.once("cue-unpriced");
+        frame.get_or_insert_with(|| at.elapsed());
+        worst = worst.max(took);
+        if there { break }
+        p.r.with(|_, _, _| ());
+        std::thread::sleep(Duration::from_millis(1));
+        assert!(at.elapsed().as_secs() < 120);
+    }
+    said.insert("first".into(), json!({ "ms": ms(at.elapsed()), "windowMs": ms(frame.unwrap()), "slowestDrawing": ms(worst) }));
+    p.r.settle();
+    p.until("a point for the sync", |s| s.two.is_some() && !s.points.is_empty());
+    let s = p.h.state().unwrap();
+    let t = s.two.as_ref().unwrap();
+    said.insert("holds".into(), json!({ "items": n, "lines": t.lines.len(), "unpriced": t.unpriced, "chaos": t.chaos, "divine": s.divine, "points": s.points.len() }));
+    drop(s);
+    let mut later = vec![];
+    let mut steps = vec![];
+    // How long it stays open before the next: its own read of the saved sync takes a while.
+    let wait = std::env::var("STAY").ok().and_then(|s| s.parse().ok()).unwrap_or(1700);
+    for _ in 0..4 {
+        let at = Instant::now();
+        p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx)));
+        let shut = at.elapsed();
+        p.r.settle();
+        let at = Instant::now();
+        p.r.open_now(0, None);
+        let opened = at.elapsed();
+        p.r.draw_time();
+        let drawn = at.elapsed();
+        later.push(ms(drawn));
+        // It reads the saved sync again behind that: how long the window is held up when the answer comes.
+        let (held, _) = steady(&mut p, Duration::from_millis(wait).saturating_sub(at.elapsed()), |_| false);
+        steps.push(json!({ "shut": ms(shut), "open": ms(opened), "draw": ms(opened.max(drawn) - opened), "heldAfter": ms(held) }));
+        p.r.settle();
+    }
+    said.insert("steps".into(), json!(steps));
+    said.insert("later".into(), json!(later));
+    p.r.shot("open");
+    let sorts = |p: &mut Play| -> Value { ["chaos", "name", "count", "unit", "change", "tab"].iter().map(|by| {
+        let took: Vec<f64> = (0..4).map(|_| { let head = p.r.at(&format!("sort-{by}")).center(); let at = Instant::now(); p.r.left(head); p.r.draw_time(); ms(at.elapsed()) }).collect();
+        (by.to_string(), json!(took))
+    }).collect::<serde_json::Map<_, _>>().into() };
+    let wheel = |p: &mut Play| -> Value {
+        let row = p.r.place(3);
+        let row = gpui::point(row.center().x, row.bottom() - gpui::px(220.));
+        let mut all: Vec<f64> = (0..400).map(|_| { p.r.wheel(row, -9.); ms(p.r.draw_time()) }).collect();
+        all.sort_by(f64::total_cmp);
+        json!({ "median": all[200], "p95": all[380], "slowest": all[399] })
+    };
+    let types = |p: &mut Play| -> Value {
+        let mut all = vec![];
+        p.r.key("/");
+        for word in [["s", "t", "o", "r"], ["g", "r", "e", "a"], ["s", "t", "o", "r"], ["g", "r", "e", "a"]] {
+            for k in word { let at = Instant::now(); p.r.key(k); p.r.draw_time(); all.push(ms(at.elapsed())); }
+            if all.len() == 4 { p.r.shot("typed") }
+            p.r.key("ctrl-a");
+            let at = Instant::now(); p.r.key("backspace"); p.r.draw_time(); all.push(ms(at.elapsed()));
+        }
+        p.r.settle();
+        json!(all)
+    };
+    let sort = sorts(&mut p);
+    while p.r.find("sort-chaos").is_none() { p.r.settle() }
+    p.r.click("sort-chaos");
+    let (typed, scrolled) = (types(&mut p), wheel(&mut p));
+    p.r.shot("down");
+    said.insert("priced".into(), json!({ "sort": sort, "typed": typed, "scroll": scrolled }));
+    // With what has no price too: every row there is.
+    let cue = p.r.at("cue-unpriced").center();
+    let at = Instant::now();
+    p.r.left(cue);
+    p.r.draw_time();
+    said.insert("noPrice".into(), json!(ms(at.elapsed())));
+    let (sort, typed, scrolled) = (sorts(&mut p), types(&mut p), wheel(&mut p));
+    p.r.shot("every");
+    p.r.click("cue-unpriced");
+    // A sync that ends while it's open: some items went, some came, the rest is as it was.
+    let mut ends = vec![];
+    for k in 1..=4i64 {
+        let mut v = p.app.sync.lock().unwrap().clone();
+        let at = read_at + k * MIN;
+        v["readAt"] = at.into();
+        let items = v["items"].as_array_mut().unwrap();
+        items.drain(..40);
+        for i in 0..40 { let mut x = items[i * 7].clone(); x["id"] = format!("new {k} {i}").into(); items.push(x) }
+        *p.app.sync.lock().unwrap() = v.clone();
+        p.app.now.store(now + k * MIN, SeqCst);
+        p.all.told("poe2-stash", &v);
+        drop(v);
+        let (held, took) = steady(&mut p, Duration::from_secs(20), |p| p.h.state().is_some_and(|s| s.points.last().is_some_and(|x| x.at == at) && s.two.is_some() && s.sync.as_ref().is_some_and(|y| y.status.read_at == Some(at))));
+        let (after, _) = steady(&mut p, Duration::from_millis(500), |_| false);
+        ends.push(json!({ "shown": ms(took), "held": ms(held.max(after)) }));
+    }
+    said.insert("syncEnds".into(), json!(ends));
+    if std::env::var("MEM").is_ok() {
+        // The made-up background's own copy is counted too.
+        let open = held_mb();
+        p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx)));
+        p.r.settle();
+        let shut = held_mb();
+        p.app.now.fetch_add(2 * MIN, SeqCst);
+        std::thread::sleep(Duration::from_secs(63));
+        // The window itself goes too, by its own clock.
+        p.r.later(Duration::from_secs(61));
+        let s = p.h.state().unwrap();
+        let gone = s.two.is_none() && s.points.is_empty() && s.sync.as_ref().is_none_or(|x| x.items.is_empty());
+        drop(s);
+        said.insert("memory".into(), json!({ "open": open.round(), "shut": shut.round(), "aMinuteLater": held_mb().round(), "allLetGo": gone }));
+    }
+    said.insert("every".into(), json!({ "sort": sort, "typed": typed, "scroll": scrolled }));
+    println!("RESULT {}", Value::Object(said));
+}
+/// The longest the window's thread is at one thing, until `done` or so long; and when that was.
+fn steady(p: &mut Play, most: Duration, done: impl Fn(&Play) -> bool) -> (Duration, Duration) {
+    let (at, mut worst) = (Instant::now(), Duration::ZERO);
+    while at.elapsed() < most && !done(p) {
+        let t = Instant::now();
+        // What it was told meanwhile, and one drawing.
+        p.r.with(|_, _, _| ());
+        worst = worst.max(t.elapsed()).max(p.r.once("").1);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    (worst, at.elapsed())
+}
+/// What the app gave back is asked of the system's allocator first, so that only what is held counts.
+fn held_mb() -> f64 { unsafe extern "C" { fn malloc_trim(pad: usize) -> i32; } unsafe { malloc_trim(0) }; cost().1 }
 /// Processor time of this whole program, in ms, and its memory in MB.
 fn cost() -> (f64, f64) {
     let stat = std::fs::read_to_string("/proc/self/schedstat").unwrap();
     let all: f64 = std::fs::read_dir("/proc/self/task").unwrap().flatten().filter_map(|t| std::fs::read_to_string(t.path().join("schedstat")).ok()).filter_map(|s| s.split(' ').next()?.parse::<f64>().ok()).sum::<f64>().max(stat.split(' ').next().unwrap().parse().unwrap());
     let kept = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap();
-    (all / 1e6, kept.lines().find_map(|l| l.strip_prefix("Pss_Anon:")).unwrap().trim().trim_end_matches(" kB").parse::<f64>().unwrap() / 1024.)
+    // What the system put on the disk meanwhile is still held.
+    (all / 1e6, ["Pss_Anon:", "SwapPss:"].iter().filter_map(|w| kept.lines().find_map(|l| l.strip_prefix(w))).map(|n| n.trim().trim_end_matches(" kB").parse::<f64>().unwrap()).sum::<f64>() / 1024.)
 }
 /// Closed, and nothing happens: what it still takes, before and after the bigger files are let go of.
 fn idle(p: &mut Play) {
+    let (worth, list) = { let s = p.h.state().unwrap(); (Arc::downgrade(s.worth.as_ref().unwrap()), Arc::downgrade(&s.sales.list)) };
     p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx)));
     p.r.settle();
+    held_mb();
     let open = cost();
     let at = now_ms();
     p.app.now.store(at + 2 * MIN, SeqCst);
     std::thread::sleep(Duration::from_secs(63));
+    // The window goes by its own clock.
+    p.r.later(Duration::from_secs(61));
+    std::thread::sleep(Duration::from_secs(1));
+    held_mb();
+    let gone = worth.upgrade().is_none() && p.h.state().is_some_and(|s| s.worth.is_none());
     let (a, begun) = (cost(), Instant::now());
     std::thread::sleep(Duration::from_secs(60));
     let b = cost();
-    println!("closed for {:.0} s with nothing going on: {:.2} ms of processor time; memory {:.0} MB just closed, {:.0} MB after a minute", begun.elapsed().as_secs_f64(), b.0 - a.0, open.1, b.1);
+    println!("closed for {:.0} s with nothing going on: {:.2} ms of processor time; memory {:.0} MB just closed, {:.0} MB after a minute; all let go: {gone}, sales: {}", begun.elapsed().as_secs_f64(), b.0 - a.0, open.1, b.1, list.upgrade().is_none());
 }
 pub fn main() {
     let out = PathBuf::from(std::env::args().nth(1).expect("net_worth_window <out folder>"));
@@ -458,6 +731,8 @@ pub fn main() {
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
     woke_panel::item_tip::set_data_root(public());
     let only = std::env::args().nth(2).unwrap_or_default();
+    if only == "big2" { big2(&out, by); std::process::exit(0) }
+    if only == "notes" { for game in [Game::Poe1, Game::Poe2] { notes(&out, game, by) } std::process::exit(0) }
     if only == "big" { big(&out, by); std::process::exit(0) }
     let names = |poe2: bool| woke_ui::parts::item::set(Some(std::rc::Rc::new(Items(woke_panel::Names { data: Arc::new(data(poe2)), league: LEAGUE.into() }))));
     if only != "poe2" {
@@ -500,6 +775,7 @@ pub fn main() {
         p.r.shot("summary");
         icon(&out, Game::Poe1, &mut p);
         std::mem::forget(p);
+        notes(&out, Game::Poe1, by);
     }
     if only != "poe1" {
         names(true);
@@ -524,6 +800,7 @@ pub fn main() {
         meter(&mut p, true);
         read_again(&mut p);
         icon(&out, Game::Poe2, &mut p);
+        notes(&out, Game::Poe2, by);
         std::mem::forget(p);
     }
     std::process::exit(0)

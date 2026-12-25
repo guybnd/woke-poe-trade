@@ -7,6 +7,7 @@ use super::line::{self, INKS, Piece};
 use super::parts::counts_chip;
 use super::sold::{SaleLine, sale_line, versus, versus_ink};
 use super::{NetWorthWindow, View, line_word};
+use crate::away::Away;
 use crate::baseline::Change;
 use crate::basket;
 use crate::feature::{Do, Gains, State};
@@ -48,8 +49,8 @@ const HERE: &str = "Play, + Hideout or All in Net worth's Per hour changes it fo
 
 /// A group with the sales in it, and its changes without what they explain.
 struct Came { group: Group, sales: Vec<usize>, lines: Vec<Change> }
-type CameKey = (Same<Ledger>, Option<Same<Night>>, Same<Vec<Sale>>, bool);
-type BandKey = (usize, Same<Listed>, Same<Vec<Row>>, Same<Vec<Sale>>, Same<LineOut>);
+type CameKey = (Same<Ledger>, Option<Same<Night>>, Same<Away<Sale>>, bool);
+type BandKey = (usize, Same<Listed>, Same<Vec<Row>>, Same<Away<Sale>>, Same<LineOut>);
 #[derive(Default)]
 pub struct Details {
     by_kind: bool,

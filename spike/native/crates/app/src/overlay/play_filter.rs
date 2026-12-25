@@ -24,7 +24,20 @@ impl Overlay {
         self.filter_told_open(cx);
         let mut last = Value::Null;
         let mut steps = false;
+        // Its icon says nothing of it: that shows only while there's something to do.
+        let mut told = false;
+        let mut tell_read = move |f: &Filter| {
+            let now = f.ready() || f.error.is_some();
+            if !std::mem::replace(&mut told, now) && now {
+                match &f.error {
+                    Some(e) => woke_ui::places::say(|| format!("loot filter not read: {e}")),
+                    None => woke_ui::places::say(|| format!("loot filter read: PoE {}, {}", if f.poe2() { 2 } else { 1 }, if f.last_save().is_some() { f.file() } else { "never saved".into() })),
+                }
+            }
+        };
+        tell_read(filter.read(cx));
         self.play.filter = Some(cx.observe(filter, move |this, f, cx| {
+            tell_read(f.read(cx));
             let now = state(f.read(cx));
             if now != last { last = now; this.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &last, cx)) }
             this.loot_rules(&f, cx);

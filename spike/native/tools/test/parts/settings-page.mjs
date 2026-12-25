@@ -138,6 +138,8 @@ async function reach (p, area, find) {
 export async function page (p, name) {
   // A check that has the keyboard looks like the open overlay from here, and the toolbar isn't there under one.
   if (windowUp(p) || cardUp(p)) await shut(p)
+  // What was shut just now gives the front back to the game, and its hotkeys are there a moment later.
+  await sleep(400)
   await p.overlay(true)
   if (!await p.wait(() => up(p), 1200)) await openSettings(p)
   const b = await reach(p, 'list', () => there(p, area_(p, 'list'), name, 'words')[0]?.[1])

@@ -12,6 +12,8 @@ pub fn golden(poe2: bool) -> Golden {
     let file = format!("{}/../../goldens/options/controls-{}.ndjson.gz", env!("CARGO_MANIFEST_DIR"), if poe2 { "poe2" } else { "poe1" });
     let mut lines = BufReader::new(GzDecoder::new(std::fs::File::open(file).unwrap())).lines().map(|l| serde_json::from_str::<Value>(&l.unwrap()).unwrap());
     let mut first = lines.next().unwrap();
+    // Recorded in PoE 2 with that game's own fields at the top of these two, without saying so.
+    if poe2 { for w in first["base"]["widgets"].as_array_mut().unwrap() { if ["woke-loot-filter", "woke-pob-builds"].iter().any(|k| w["wmType"] == *k) { w["fieldsGame"] = "poe2".into() } } }
     Golden { base: first["base"].take(), keys: first["keys"].take(), parts: lines.collect() }
 }
 /// As the golden writes a difference: the place, what was there and what is.

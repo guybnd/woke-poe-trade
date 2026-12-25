@@ -406,7 +406,7 @@ struct ModTip { head: SharedString, lines: Vec<SharedString>, notes: Vec<SharedS
 impl Render for ModTip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         tip_frame().max_w(px(380.)).flex().flex_col().items_center().body(MD)
-            .child(div().label(LG).text_color(NORMAL).child(self.head.clone()))
+            .child(div().relative().label(LG).text_color(NORMAL).children(woke_ui::places::word(|| self.head.clone())).child(self.head.clone()))
             .child(div().w_full().h(px(1.)).my(px(4.)).bg(LINE_STRONG))
             .children(self.lines.iter().map(|l| div().max_w(px(354.)).text_center().text_color(MAGIC).child(l.clone())))
             .when(!self.notes.is_empty(), |d| d.child(div().w_full().h(px(1.)).my(px(4.)).bg(LINE)))

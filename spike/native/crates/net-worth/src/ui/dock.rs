@@ -123,10 +123,11 @@ impl Tool for NetWorthIcon {
     fn changed(&mut self, w: &mut World) {
         let Some(s) = self.state(w) else { return };
         if s.run.is_some() { self.naming = None }
-        // What Start and Stop say, while there is no window to say it.
+        // What Start and Stop say, told while there was no window to say it.
         let Some(n) = s.note.as_ref().filter(|n| n.n != self.note) else { return };
         self.note = n.n;
-        if s.window { return }
+        // Its window ends that one.
+        if n.in_window { self.note_over = None; return }
         let number = n.n.to_string();
         w.note(ID, &n.text, n.undo.then_some(("undo", number.as_str())));
         self.note_over = Some(w.now + notes::STAYS);

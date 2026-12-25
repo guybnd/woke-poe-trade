@@ -19,7 +19,7 @@ const steps = path.join(path.dirname(editor), 'filter-steps.mjs')
 // `steps-over-a-site` isn't here: a made-up app has no site, so Windows is the first to play it.
 const ALONE = {
   'steps-without-the-window': [['half', /writes the whole filter/], ['no-steps', /new file show/], ['needs-window', /new file show/], ['over-the-game', /out of the way/], ['lost', /there again/], ['dead', /Later shuts/], ['unseen', /were drawn/], ['types-early', /nothing is typed/], ['twice', /Reload now types/]],
-  'reload-key-after-start': [['dead-key', /the key types/], ['twice', /the key types/], ['opens', /opens nothing/]]
+  'reload-key-after-start': [['unread', /read at the start/], ['other-game', /read at the start/], ['dead-key', /the key types/], ['twice', /the key types/], ['opens', /opens nothing/]]
 }
 describe('the filter editor', { concurrency: 16 }, () => {
   for (const [id, all, app] of [...Object.entries(WRONG).map(e => [...e, editor]), ...Object.entries(ALONE).map(e => [...e, steps])]) {

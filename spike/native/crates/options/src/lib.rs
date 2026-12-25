@@ -113,7 +113,7 @@ pub enum Control {
     Many { at: Place, picks: Picks },
     Slider { at: Place, from: f64, to: f64, step: f64, unit: &'static str, /** Only once it's let go: it moves what is under the mouse. */ late: bool },
     Number { at: Place, from: f64, to: f64, unit: Unit, /** An emptied box takes the setting out; otherwise the last number stays. */ clears: bool, placeholder: SharedString },
-    Text { at: Place, placeholder: SharedString, /** What is wrong with it, if something is. */ wrong: Option<Rc<dyn Fn(&str) -> Option<String>>> },
+    Text { at: Place, placeholder: SharedString, /** What is wrong with it, if something is. */ wrong: Option<Rc<dyn Fn(&str) -> Option<String>>>, /** Handed over once it's left, or by Enter: half of it does harm. */ whole: bool },
     /// Several lines.
     Lines { at: Place, placeholder: SharedString },
     /// A folder, or a file with one of these endings.
@@ -247,7 +247,7 @@ impl Row {
     pub fn number(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, first: f64, (from, to): (f64, f64), unit: &'static str) -> Row {
         Row { first: Some(num(first)), ..row(id, label, Control::Number { at: at.or(num(first)), from, to, unit: Unit::Is(unit), clears: false, placeholder: "".into() }) }
     }
-    pub fn text(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, placeholder: impl Into<SharedString>) -> Row { row(id, label, Control::Text { at: at.or(""), placeholder: placeholder.into(), wrong: None }) }
+    pub fn text(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, placeholder: impl Into<SharedString>) -> Row { row(id, label, Control::Text { at: at.or(""), placeholder: placeholder.into(), wrong: None, whole: false }) }
     pub fn lines(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, placeholder: impl Into<SharedString>) -> Row { Row { wide: true, ..row(id, label, Control::Lines { at: at.or(""), placeholder: placeholder.into() }) } }
     pub fn folder(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, placeholder: impl Into<SharedString>, empty: &'static str) -> Row { Row { wide: true, ..row(id, label, Control::Path { at, file: None, placeholder: placeholder.into(), empty }) } }
     pub fn file(id: impl Into<SharedString>, label: impl Into<SharedString>, at: Place, endings: &'static [&'static str], placeholder: impl Into<SharedString>, empty: &'static str) -> Row { Row { wide: true, ..row(id, label, Control::Path { at, file: Some(endings), placeholder: placeholder.into(), empty }) } }
@@ -287,6 +287,8 @@ impl Row {
         self
     }
     pub fn unit(mut self, words: impl Fn(&See) -> String + 'static) -> Row { if let Control::Number { unit, .. } = &mut self.control { *unit = Unit::Now(Rc::new(words)) } self }
+    /// Half of it, as it's typed, would be acted on: it counts once it's left, or by Enter.
+    pub fn whole(mut self) -> Row { if let Control::Text { whole, .. } = &mut self.control { *whole = true } self }
     pub fn wrong(mut self, f: impl Fn(&str) -> Option<String> + 'static) -> Row { if let Control::Text { wrong, .. } = &mut self.control { *wrong = Some(Rc::new(f)) } self }
     pub fn keep(mut self) -> Row { if let Control::Key { keep, .. } = &mut self.control { *keep = true } self }
     pub fn held(mut self, by: Place) -> Row { if let Control::Key { held, .. } = &mut self.control { *held = Some(by) } self }

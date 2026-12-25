@@ -60,7 +60,8 @@ for p in PARTS:
     r = every[p["row"]]
     of = [g for g, c in ((1, "PoE 1"), (2, "PoE 2")) if r[c] != "-"]
     assert set(p["games"]) <= set(of), p["id"]
-missing = [n for n in left if n not in names]
+# What isn't built has nothing to try yet; its part comes with it.
+missing = [n for n in left if n not in names and every[n]["State"] == "done"]
 if missing and not part: sys.exit(f"{len(missing)} not in the list: {', '.join(missing)}")
 
 rows = {}

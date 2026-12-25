@@ -2,6 +2,7 @@
 //! is still listed and your runs, in both games. How it counts is in here
 //! without drawing or asking; `feature` keeps it going with no window open.
 //! The saved files are today's, unchanged.
+pub mod away;
 pub mod baseline;
 pub mod guard;
 pub mod item;

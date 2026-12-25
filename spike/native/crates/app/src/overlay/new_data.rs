@@ -43,8 +43,9 @@ impl Overlay {
     /// The folder the data in use is from.
     pub(super) fn root(&self) -> PathBuf { self.books.as_ref().map_or_else(paths::data, |b| b.root.clone()) }
     pub(super) fn use_books(&mut self, books: Arc<Books>, cx: &mut Context<Self>) {
-        // The first call counts; a tooltip's own tables are read once a run.
+        // What tooltips and charts read of the last data goes with it.
         woke_panel::item_tip::set_data_root(books.root.clone());
+        woke_panel::chart::read_patches(cx);
         if let Some((market, _)) = &self.market { market.prices.read_from(books.root.join("data")) }
         if crate::features::data_is(super::settings_game(self.game), &books.root) { self.host.features.told(woke_feature::topics::DATA, &serde_json::Value::Null) }
         if let Some(set) = &books.set { self.say(format!("data: version {}", set.version)) }

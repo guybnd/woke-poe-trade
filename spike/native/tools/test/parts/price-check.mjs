@@ -1157,6 +1157,8 @@ const tools = {
         finds.check("it shuts the filter's window", await p.gone(O, 'loot-filter'))
         await none("the filter's window")
       }
+      // The game has just come to the front: its hotkeys are there a moment later.
+      await sleep(400)
       await mustWindow(p, SEARCHES, 'trade searches')
       await must(p, CRAFT, 'craft')
       await p.got()
@@ -1172,7 +1174,7 @@ const tools = {
     of('uniques-by-name/search', 60, "A unique picked in Ctrl + Space is checked, without an item copied.", null, async (c, finds, ctx) => {
       const { p } = ctx, name = ctx.game === 1 ? 'Headhunter' : 'Andvarius'
       await openSearch(p, name.toLowerCase())
-      if (!finds.check('it finds the unique', await p.wait(() => searchRow(p, name) && searchNames(p).includes('check'), 8000), searchSays(p).slice(0, 300))) return
+      if (!finds.check('it finds the unique', await p.wait(() => searchRow(p, name), 8000), searchSays(p).slice(0, 300))) return
       await p.keep('search')
       c.mark()
       const on = await pressIn(p, 'check')
@@ -1415,6 +1417,71 @@ const beside = {
       await p.key('Escape')
       finds.check('and Escape shuts it', await p.gone(O, 'league'), there())
       finds.check('the game is in front at the end', await p.wait(() => p.front(), 2000))
+    }, { app: true, covers: [] }),
+    of('price-check-window/alone', 120, "A check that isn't pinned hides the tool windows that are open, with a site in one. It closed, they are there as they were: the same rows of a list that was scrolled, what was typed, and the site, not loaded again. Pinned they are beside it.", 'The trade site itself: the page is one of this PC.', async (c, finds, ctx, s) => {
+      const { p } = ctx, said = s.site.said
+      const check = () => p.place(O, 'league'), tool = () => windowOf(p, SEARCHES)
+      const there = () => `check ${check()}, toolbar ${p.place(O, 'all-tools')}, searches ${tool()}`
+      const pane = () => tool() && p.inside(O, tool(), 'beside')
+      /** What the window shows, and where. */
+      const seen = () => JSON.stringify(p.places(O, 'words').filter(a => tool() && inBox(tool(), middle(a[1]))))
+      await mustWindow(p, SEARCHES, 'trade searches')
+      const top = seen()
+      await tapIn(p, SEARCHES, 'saved-1')
+      if (!await spot(p, SEARCHES, 'beside', 6000) || !await p.wait(() => said.includes('up'), 20000)) throw new NotReached(`no page beside the saved searches: ${there()}; the page: ${said}`)
+      // Fits the search opened and many of those the app comes with.
+      await tapIn(p, SEARCHES, 'filter')
+      await p.act('type r')
+      await c.quiet()
+      const list = await spot(p, SEARCHES, 'list'), typed = seen()
+      if (!list || typed === top) throw new NotReached(`nothing came of typing: ${there()}`)
+      await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
+      for (let i = 0; i < 2; i++) await p.act('wheel -120')
+      await p.act('move 5 5')
+      await c.quiet()
+      const was = seen()
+      if (was === typed) throw new NotReached('the list has nothing to scroll')
+      const [x, y] = middle(pane()), hits = () => p.act(`hits ${Math.round(x)} ${Math.round(y)}`), site = await hits()
+      await p.keep('before')
+      const same = async what => {
+        await p.wait(() => seen() === was, 3000)
+        await c.quiet()
+        finds.check(`${what}: the window is as it was left`, seen() === was, `${was.slice(0, 300)} is now ${seen().slice(0, 300)}`)
+        finds.check(`${what}: its site is there again`, await p.wait(async () => await hits() === site, 3000), `${await hits()}, before ${site}`)
+      }
+      const gone = async what => finds.check(`${what}: no tool and no site is beside the check`, await p.wait(async () => check() && !tool() && await hits() !== site, 3000), `${there()}; at the site's place: ${await hits()}`)
+
+      if (!await p.overlay(false)) throw new NotReached("the overlay doesn't shut")
+      said.length = 0
+      await c.window(c.of('rare'))
+      await gone('a check opened')
+      await p.keep('alone')
+      // The mouse's Back shuts the check and leaves the overlay.
+      await p.act(`move ${middle(check()).map(Math.round).join(' ')}`)
+      await p.act('back')
+      if (!finds.check('Back shuts the check', await p.gone(O, 'league'), there())) return
+      finds.check('the overlay is still open', !await p.front())
+      await p.act('move 5 5')
+      await same('the check closed')
+      await p.keep('after')
+
+      await p.overlay(false)
+      await c.window(c.of('rare'))
+      await gone('a second check')
+      await p.key('Ctrl+P')
+      finds.check('pinned, the tool and the toolbar are beside it', await p.wait(() => check() && tool() && p.place(O, 'all-tools'), 3000), there())
+      await p.key('Ctrl+P')
+      await gone('unpinned')
+      await p.key('Escape')
+      finds.check('Escape goes back to the game', await p.wait(() => p.front(), 3000) && await p.gone(O, 'league'), there())
+      if (!await p.overlay(true) || !await p.wait(tool, 3000)) throw new NotReached(`the window isn't there with the overlay: ${there()}`)
+      await same('the overlay opened again')
+      finds.check('and the site was never loaded again', !said.includes('up'), String(said))
+      const free = pane()
+      await p.click([free[0] + free[2] / 2, free[1] + free[3] * 0.6])
+      finds.check('a click reaches it', await p.wait(() => said.includes('click'), 2000), String(said))
+      await shutWindow(p, SEARCHES)
+      await p.overlay(false)
     }, { app: true, covers: [] })
   ]
 }

@@ -266,7 +266,7 @@ impl Drawn<'_> {
             if a.unsure { d.border_b_1().border_dashed().border_color(DIM).tooltip(tip("Not confirmed")) } else { d }
         });
         ink.col(1.).pt(ink.px(4.)).border_t_1().border_color(LINE).text_size(ink.px(11.5)).line_height(ink.px(17.))
-            .child(ink.row(6.).child(gold().child("Viscera")).child(tipped(whole("viscera", v.name.clone()), Named::new(v.name.clone()).kind(Some("Viscera")))).child(div().flex_none().text_color(DIM).child(format!("· {}", v.slot))).child(div().flex_1()).children(from))
+            .child(ink.row(6.).child(gold().child("Viscera")).child(tipped(div().placed("viscera").min_w_0().truncate().children({ let n = v.name.clone(); word(move || n) }).child(v.name.clone()), Named::new(v.name.clone()).kind(Some("Viscera")))).child(div().flex_none().text_color(DIM).child(format!("· {}", v.slot))).child(div().flex_1()).children(from))
             .children(v.tiers.iter().map(|t| ink.row(8.).items_start().child(gold().min_w(ink.px(40.)).child(t.label.clone())).child(div().flex_1().min_w_0().text_color(MAGIC).child(t.text.clone()))))
     }
 

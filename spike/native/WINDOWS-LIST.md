@@ -4,17 +4,17 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 
 | Group | Rows |
 |---|---|
-| a: needs no Windows test | 4 |
-| b: can be scripted | 57 |
-| c: needs a person at the laptop | 7 |
+| a: needs no Windows test | 1 |
+| b: can be scripted | 55 |
+| c: needs a person at the laptop | 9 |
 | d: needs the real game or Guy's sign-in | 11 |
-| proven, still run | 64 |
+| proven, still run | 69 |
 
-**a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
+**a** (1): Not needed in native.
 
-**b** (57): Price check window, League choice, Price check settings, Price check switches, Tooltips by name, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info.
+**b** (55): Price check window, League choice, Price check settings, Price check switches, Tooltips by name, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Installer, Updates, Previous version, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info.
 
-**c** (7): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
+**c** (9): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon, Checkboxes and switches, Age of prices in Market.
 
 **d** (11): Travel and whispers, Your build in the filter, Sites in tools, Net worth, PoE 2 stash sync, Character sync, Sign-in, Overlay on the game, Dock while playing, Essence scan, Expedition Solver.
 
@@ -24,10 +24,10 @@ On the devbox, no Windows.
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| `first-day-prices` | First-day prices | a | PoE 1 | test | none | `crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read. |  | nothing |
-| `poe-2-filter-names` | PoE 2 filter names | a | PoE 2 | test | none | `crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file. |  | nothing |
+| `first-day-prices` | First-day prices | proven | PoE 1 | test | none | `crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read. |  | nothing |
+| `poe-2-filter-names` | PoE 2 filter names | proven | PoE 2 | test | none | `crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file. |  | nothing |
 | `not-needed-in-native` | Not needed in native | a | both | test | none | Nothing is built for this row: it lists parts of today's app that exist only because of Electron. There is nothing to run. |  | nothing |
-| `what-s-new-at-each-release` | What's new at each release | a | both | test | none | A test or the packaging compares crates/dock/data with the app's own list of news. |  | nothing |
+| `what-s-new-at-each-release` | What's new at each release | proven | both | test | none | A test or the packaging compares crates/dock/data with the app's own list of news. |  | nothing |
 
 ## Run `check`
 
@@ -237,6 +237,8 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `regex-window` | Stash search | proven | both | script | Add a search to the Regex library, click it with the game's stash open. | `got`: the search is typed once; its copy button puts it on the clipboard. |  | nothing |
 | `map-mods-window` | Stash search | proven | both | script | In Map mods click a mod so it goes into the search, then send it to the game. | `got`: the search is typed once and is the one shown. |  | nothing |
 | `site-keeps-crashing` | Tools after a crash | proven | both | script | End a site's page beside a list by `Page.crash`, three times in a row; then its button. | It loads again by itself twice; the third time its place says so and has a button, which brings it back; the list stays. |  | nothing |
+| `checkboxes-and-switches` | Checkboxes and switches | c | both | person | Open Settings and the loot filter; switch something on and off in each. | Settings has the game's coin, ticked when on; the loot filter's coin slides, with On or Off beside it. |  | nothing |
+| `age-of-prices-in-market` | Age of prices in Market | c | both | person | Open Market, its Prices page, and in PoE 1 Flips, just after prices came in. | At the foot a green light and how old the prices are. |  | nothing |
 
 ## Run `dock`
 
@@ -273,8 +275,8 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `app-notices` | App notices | b | both | script | Start with an update that waits (made-up `state`), and with `takeover.json` that says a try failed. | Pictures of each notice over the game; its buttons do what they say; closed, it stays closed. |  | a build with 95f0f447d |
 | `ready-note` | Ready note | b | both | script | Start with the stand-in in front, then once with it behind another window. | Picture 3 s after it comes to the front: one note with the overlay key; none while it's behind; none twice. |  | a build with 95f0f447d |
 | `fullscreen-warning` | Fullscreen warning | b | both | script | The made-up game settings file (`gameConfig`, in the kept folder) has `fullscreen=true` and `borderless_windowed_fullscreen=false`. | Picture: Windows' note "The overlay can't show over this game", once a run; none with borderless on. |  | a build with 95f0f447d |
-| `second-start` | Second start | b | both | script | Start the app a second time. | The second process ends within 2 s, the first goes on; picture of the note "Woke PoE Trade is already running". |  | a build with 95f0f447d |
-| `crash-reports` | Crash reports | b | both | script | End the app's process and a browser process, start again. | A file in `<kept>/crash-reports/` that names the right game; the notice offers it. Don't send it. |  | a build with 95f0f447d |
+| `second-start` | Second start | proven | both | script | Start the app a second time. | The second process ends within 2 s, the first goes on; picture of the note "Woke PoE Trade is already running". |  | a build with 95f0f447d |
+| `crash-reports` | Crash reports | proven | both | script | End the app's process and a browser process, start again. | A file in `<kept>/crash-reports/` that names the right game; the notice offers it. Don't send it. |  | a build with 95f0f447d |
 | `reminders` | Reminders | b | both | script | Leave the overlay open and click into the game's window behind it; press Reset overlay key. | Pictures of both notes, each once. |  | a build with 95f0f447d |
 | `new-league-items` | New league items | proven | both | script | A copy of `testing/fixtures` with a newer data set in it, and once with a damaged one. | Log `data: version <new>` with nothing open, and an item only it has can be checked; the damaged one gives `new data: …` and the old one stays. |  | a build with 95f0f447d; a made-up answer for the data's address: `net/src/saved.rs` looks under `http/<host>/<path>` |
 

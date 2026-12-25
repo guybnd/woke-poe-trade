@@ -72,12 +72,12 @@ impl Special {
         let mut out = Special { rates, poe2, ..Special::default() };
         if is_card(about) {
             let price = |n: &str| cards::card_price(&book, chances, n);
-            out.drops = DROPS.get().and_then(|d| {
+            out.drops = DROPS.get().as_deref().and_then(|d| {
                 let facts = d.facts(name)?;
                 let tips = facts.maps.iter().map(|m| d.map_tip(&m.name, price, |c| rates.price(c))).collect();
                 Some(Drops { facts, tips })
             });
-            out.set = CARDS.get().filter(|_| small).and_then(|c| c.get(name)).and_then(|t| {
+            out.set = CARDS.get().as_deref().filter(|_| small).and_then(|c| c.get(name)).and_then(|t| {
                 let (text, n) = (t.d.as_deref()?, t.n.filter(|n| *n > 0.)?);
                 let reward = cards::reward(text);
                 let gives = reward.as_ref().and_then(|r| {
@@ -93,7 +93,7 @@ impl Special {
         }
         if can_imbue(about) && let (Some(data), Some(prices)) = (SOUL_CORES.get(), IMBUED.prices(&book.league)) {
             let clean = GemForms::of(&about.data, &about.item).and_then(|f| imbue::clean_level_20(&gems::versions_of(&book, &f, &about.item), about.item.quality.unwrap_or(0.)));
-            let results = imbue::results(data, &prices, &book, name, clean);
+            let results = imbue::results(&data, &prices, &book, name, clean);
             out.imbue = (!results.is_empty()).then(|| Imbue { skill: name.into(), clean, results });
         }
         out
