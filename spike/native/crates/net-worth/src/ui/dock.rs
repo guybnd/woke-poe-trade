@@ -57,7 +57,7 @@ pub struct NetWorthIcon {
     part: Rc<Cell<Option<f32>>>,
     room: Rc<Cell<f32>>,
     line: Memo<LineKey, Vec<Drawn>>,
-    known: Memo<(Same<crate::value::Worth>, Option<u64>), hold::Known>,
+    known: hold::KnownKept,
 }
 impl NetWorthIcon {
     pub fn new(feature: Handle<NetWorth>) -> NetWorthIcon { NetWorthIcon { feature, open: false, clock: 0., sure: None, worth: false, naming: None, note: 0, note_over: None, part: Rc::default(), room: Rc::new(Cell::new(376.)), line: Memo::default(), known: Memo::default() } }
@@ -211,7 +211,7 @@ impl NetWorthIcon {
         Some((stash + up, (up != 0.).then(|| format!("Stash {} + at Faustus {} ({})", ui.money.text(stash), ui.money.text(up), if ui.money.divine.is_some() { "div" } else { "chaos" }))))
     }
     fn named(&self, ui: &Ui, key: &str, name: &str) -> item::Named {
-        let held = ui.s.worth.as_ref().map(|w| self.known.get((Same(w.clone()), ui.s.divine.map(f64::to_bits)), || hold::Known::of(w, ui.s.divine)));
+        let held = hold::known_of(&self.known, &ui.s);
         tab::name_of(held.as_deref(), Some(key), name)
     }
 
@@ -298,13 +298,13 @@ impl NetWorthIcon {
         let p = line::Piece { series, sales: ui.s.sales.list.clone(), ..line::Piece::default() };
         let (part, again) = (self.part.clone(), ink.tells("hover", ""));
         let point_at: On<Option<f32>> = on(move |at: Option<f32>, _: &mut Window, cx: &mut App| if part.replace(at) != at { again(cx) });
-        let (u, piece) = (ui.clone(), p.clone());
+        let (u, piece, known) = (ui.clone(), p.clone(), hold::known_of(&self.known, &ui.s));
         let press = on(move |(n, at): (usize, gpui::Point<gpui::Pixels>), w: &mut Window, cx: &mut App| {
             let field = cx.new(|cx| { let mut f = Field::number("", w, cx); f.set(line::dropped(&piece.series[n]), cx); f });
-            let (was, piece) = (u.clone(), piece.clone());
+            let (was, piece, known) = (u.clone(), piece.clone(), known.clone());
             u.popups.update(cx, |pop, cx| pop.toggle(SharedString::from(format!("read {}", piece.series[n].at)), at, cx, move |w, cx| {
                 let Some(s) = was.feature.state() else { return div().into_any_element() };
-                line::card(&Ui { s, ..was.clone() }, &piece, n, &field, None, w, cx)
+                line::card(&Ui { s, ..was.clone() }, &piece, n, known.as_deref(), &field, None, w, cx)
             }));
         });
         Some(div().placed("card-spark").relative().h(px(HIGH)).flex_none().child(sized(&self.room, true)).child(chart("card-line", line::chart_of(ui, &p, HIGH, false), line::hover(ui, &p, self.part.get(), self.room.get(), point_at, Some(press)))).into_any_element())

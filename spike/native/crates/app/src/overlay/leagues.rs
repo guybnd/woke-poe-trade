@@ -1,5 +1,5 @@
 //! Which league is priced in: last launch's until the game's list is read, then the pick.
-use super::{Ask, Checked, Open, Overlay, Shown, settings_game};
+use super::{Ask, Checked, Open, Overlay, Shown, View, settings_game};
 use gpui::{Context, Window};
 use std::time::Duration;
 use woke_net::trade::leagues::Leagues;
@@ -85,6 +85,8 @@ impl Overlay {
             self.played = played;
             self.know_items();
             self.marks_clear(cx);
+            // From one private league to another no price changes, which else tells the filter.
+            self.loot_prices(cx);
             // Once what is running now is done: the window can't be reached from here.
             if let Some(win) = self.win {
                 let me = cx.weak_entity();
@@ -123,15 +125,22 @@ impl Overlay {
             }
         }
     }
-    /// The open window's check again, in the league now picked. It doesn't search by itself.
+    /// The open window's check again, in the league now picked, or the last one's, which the keys
+    /// bring back. It doesn't search by itself.
     fn start_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Open { shown: Shown::Window(Checked { right, at, .. }), fade: Some(_), .. }) = &self.open else { return };
-        let (right, at) = (*right, *at);
+        let up = match &self.open { Some(Open { shown: Shown::Window(c), fade: Some(_), .. }) => Some(c), _ => None };
+        // The small card's item is checked anew as it comes back.
+        let shut = self.last.as_ref().filter(|_| self.carded.is_none() && self.item.is_some());
+        let (seen, Some(Checked { view, right, at, .. })) = (up.is_some(), up.or(shut)) else { return };
+        // The currency picked for it stays.
+        let (unit, right, at) = (match view { View::Check(p) => Some(p.read(cx).currency()), View::Odd(_) => None }, *right, *at);
         let Some(books) = self.books.clone() else { return };
-        let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.played.league), None => books.check(&self.text, &self.played.league) };
+        let made = match &self.item { Some(i) => books.check_in(i.clone(), &self.played.league, unit), None => books.check(&self.text, &self.played.league) };
         let Some(checked) = self.make(made, Ask::No, true, right, at, cx) else { return };
-        let events = self.hear(&checked, window, cx);
         self.last = Some(checked.clone());
+        if !seen { return }
+        self.judge_checked(&checked, window, cx);
+        let events = self.hear(&checked, window, cx);
         if let Some(open) = &mut self.open { (open.shown, open._events) = (Shown::Window(checked), events) }
         self.stand(cx);
         cx.notify();

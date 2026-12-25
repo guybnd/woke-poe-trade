@@ -152,6 +152,16 @@ fn every_control_of_todays_tools_is_here_in_poe1() { all_here(false, &[&NOT_YET[
 #[test]
 fn every_control_of_todays_tools_is_here_in_poe2() { all_here(true, &[&NOT_YET[..], &["woke-runeshape-scan glyphs"]].concat()) }
 
+/// A size that moves this window under the mouse waits until it's let go: Panel size jumped from 160 % to 85 %.
+#[test]
+fn a_size_of_this_window_waits_for_the_mouse() {
+    for poe2 in [false, true] {
+        let page = general::look_page(poe2);
+        let late: Vec<_> = page.rows().filter(|r| matches!(r.control, Control::Slider { late: true, .. })).map(|r| r.id.to_string()).collect();
+        assert_eq!(late, ["size", "text", "panels", "window"], "PoE {}", 1 + u8::from(poe2));
+    }
+}
+
 /// What a row calls its first value is what the tool starts with.
 #[test]
 fn a_new_tool_shows_no_row_as_changed() {
@@ -269,6 +279,17 @@ fn half_of_the_icon_rows_settings_is_never_saved() {
         }
     }
 }
+
+/// Let go of before it is set: the window grows under the mouse, and a click ended at another size.
+#[test]
+fn a_slider_that_sizes_this_window_waits_for_the_mouse() {
+    let page = of_page("look", false).unwrap();
+    for id in ["size", "panels", "window"] {
+        let row = page.rows().find(|r| r.id == id).unwrap();
+        assert!(matches!(row.control, Control::Slider { late: true, .. }), "{id}");
+    }
+}
+
 /// A new player's pages show nothing as changed, and every row has a name of its own.
 #[test]
 fn general_pages_start_unchanged() {

@@ -189,7 +189,14 @@ pub struct State {
     pub uniques: Option<Arc<Uniques>>,
     /// Its settings, for the window.
     pub set: Arc<Value>,
+    /// For what the window shows of its own: the trade allowance.
+    pub site: Option<Site>,
 }
+
+/// Who asks the trade site for all of the app, and the app's own calls.
+#[derive(Clone)]
+pub struct Site { rest: Arc<dyn Outside>, game: Game, pub ask: woke_allowance::Ask }
+impl Site { pub fn client(&self) -> Option<Client> { self.rest.client(self.game) } }
 
 pub enum Do {
     /// Its window is on screen, or its card in the dock is open.
@@ -233,6 +240,8 @@ pub enum Do {
     Count(RateTime),
     Inflation(bool),
     Tabs(PickDo),
+    /// What PoE 2's sync leaves out was changed elsewhere.
+    KindsAgain,
     SignIn,
     SignOut,
     /// PoE 2's public tabs are read, or not.
@@ -248,6 +257,8 @@ pub struct NetWorth {
     rest: Arc<dyn Outside>,
     /// The league played now first; after it those with something still to be saved.
     books: Vec<Book>,
+    /// The app's own calls, about the game played now.
+    calls: Option<woke_allowance::Ask>,
     uniques: [Option<Arc<Uniques>>; 2],
     rules: [Rules; 2],
     seen: [Seen; 2],
@@ -314,7 +325,7 @@ impl NetWorth {
         let rules = [Rules::poe1(), Rules::poe2(rest.areas())];
         let seen = || Seen { at: Where::new(0), from: i64::MAX, read: false, asked: None, held: vec![] };
         NetWorth {
-            rest, books: vec![], uniques: [None, None], rules, seen: [seen(), seen()], zone: Zone::default(), home_at: None, last_home: 0, set: Set::default(), inflation: false, time: RateTime::Play, account: Value::Null, reader: Reader::default(), prices: Arc::default(), unit: Default::default(), pick: PriceUnit::default(), sale_rates: Arc::default(),
+            rest, calls: None, books: vec![], uniques: [None, None], rules, seen: [seen(), seen()], zone: Zone::default(), home_at: None, last_home: 0, set: Set::default(), inflation: false, time: RateTime::Play, account: Value::Null, reader: Reader::default(), prices: Arc::default(), unit: Default::default(), pick: PriceUnit::default(), sale_rates: Arc::default(),
             signed_in: None, shown: false, card: false, left_at: None, sell_again: false, reading_up: false, up_error: None, checking: HashSet::new(), check_errors: HashMap::new(), two_off: false, starting: false, stop: None, summary: None, looked: None, board: Value::Null, ids: 0, note: None, notes: 0, undoing: false, picker: None, picked: false, signing: false, basket: None, basket_of: None, last: Value::Null,
             hours: Arc::default(), loot: None, moved: [0.; 4], asks: Arc::default(), today: Default::default(), stale: (0, false), at_faustus: 0., found: Found::default(),
         }
@@ -346,6 +357,8 @@ impl NetWorth {
 
     /// The league played now: its small files at once, the rest when it's needed.
     fn turn(&mut self, cx: &mut Cx<Self>) {
+        let ask = cx.asker(cx.played().game);
+        self.calls = Some(Arc::new(move |op, args| serde_json::from_str(&ask(op, args).ok()?).ok()));
         let key = self.whose(cx);
         let mut b = self.books.iter().position(|b| b.is(&key)).map_or_else(|| Book::new(key.1.clone(), key.0), |i| self.books.remove(i));
         self.books.retain_mut(|b| b.full.as_mut().is_some_and(Full::owes) || b.small.docs().iter().any(|d| d.due().is_some()));
@@ -520,7 +533,7 @@ impl Feature for NetWorth {
             signed_in: self.signed_in, uniques: self.uniques[b.poe2 as usize].clone(), today: self.today.0, since_day: self.today.1.clone(), hours: self.hours.clone(), loot: self.loot.clone(), moved: self.moved, inflation: self.inflation, basket: self.basket.clone().filter(|_| !b.poe2), asks: self.asks.clone(), picker: self.picker.clone(), needs_pick: !b.poe2 && self.needs_pick(), signing: self.signing, sales: b.sales.clone(), rates: self.sale_rates.clone(), reading_listed: self.reading_up, listed_error: self.up_error.clone(),
             checking: Arc::new(self.checking.clone()), check_errors: Arc::new(self.check_errors.clone()), out: b.small.out.get().0.clone(), looked: self.looked.clone(), starting: self.starting, stopping: self.stop.as_ref().map(|s| s.phase), summary: self.summary.as_ref().map(|s| s.0.clone()),
             sync_on: if self.two_off { Some(false) } else { None }, glance: b.small.glance.get().clone().filter(|g| g.league == *b.league), run: b.small.run.get().clone().filter(|g| g.league == *b.league),
-            stale: self.stale.0, stale_new: self.stale.1, at_faustus: self.at_faustus, found: self.found.clone(), time: self.time, home: self.zone.kind == Some(Kind::Hideout), note: self.note.as_ref().map(|n| n.0.clone()), window: self.shown, set: Arc::new(self.set.tool.clone()), ..State::default()
+            stale: self.stale.0, stale_new: self.stale.1, at_faustus: self.at_faustus, found: self.found.clone(), time: self.time, home: self.zone.kind == Some(Kind::Hideout), note: self.note.as_ref().map(|n| n.0.clone()), window: self.shown, site: self.calls.clone().map(|ask| Site { rest: self.rest.clone(), game: if b.poe2 { Game::Poe2 } else { Game::Poe1 }, ask }), set: Arc::new(self.set.tool.clone()), ..State::default()
         };
         let Some(f) = &b.full else { return s };
         s.open = if b.poe2 { f.two.points.is_some() } else { f.history.ready() && f.ledger.ready() && f.runs.ready() && f.stash_of.is_some() && (f.stash.is_some() || f.waiting == 0) };
@@ -624,6 +637,7 @@ impl Feature for NetWorth {
             Do::Shown(on) => { self.shown = on; if on { self.ask_signed(cx) } return self.looks(cx) }
             Do::Card(on) => { self.card = on; return self.looks(cx) }
             Do::Search => return self.find(cx),
+            Do::KindsAgain => { if poe2 { self.kinds_of_two(None, cx) } return }
             Do::ReadStash if poe2 => self.ask_two(true, cx),
             Do::ReadStash => self.read_stash(cx),
             Do::ReadSales => self.ask_sales(true, cx),

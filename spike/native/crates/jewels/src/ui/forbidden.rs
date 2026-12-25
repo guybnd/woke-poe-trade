@@ -112,7 +112,7 @@ fn row(n: &Notable, has: bool, marked: bool, u: &U) -> AnyElement {
     let jewel = |j: Jewel| {
         let copied = n.text(j);
         tipped(div().placed(id(j.name())).flex().flex_none().items_center().justify_center().size(tall(24.)).rounded(px(2.)).bg(ca(0xffffff, 0.06)).cursor_pointer().reach().hover(|s| s.bg(ACCENT_SOFT)), Named::new(j.name())).child(art(&Named::new(j.name()), 18., '\u{f3a5}'))
-            .on_click(move |e, w, cx| { cx.stop_propagation(); check(&copied, e.position(), w, cx); })
+            .on_click(move |e, w, cx| { cx.stop_propagation(); check(&copied, None, e.position(), w, cx); })
     };
     let find = icon_button(id("ask"), '\u{f688}', "Price: two trade searches for the cheapest Forbidden Flame and Forbidden Flesh with this notable").text_color(GOLD).map(|d| if busy { d.opacity(0.4) } else { d.on_click(ask) });
     div().placed(id("pair")).relative().flex().flex_none().items_center().gap(px(8.)).h(tall(27.)).px(px(4.)).border_b_1().border_color(LINE_SOFT).body(SM).hover(|s| s.bg(WELL)).when(marked, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(GOLD_HI)))

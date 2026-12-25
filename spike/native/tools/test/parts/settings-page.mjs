@@ -86,7 +86,10 @@ export const looks = s => { try { return JSON.parse(fs.readFileSync(path.join(s.
 /** Waits until what is saved is as `f` wants it. Saves come a moment after a change. */
 export const saved = (s, f) => s.wait(() => { const c = config(s.s); return !!c && !!f(c) }, 6000, 150)
 
-export const up = p => !!p.place('overlay', IN)
+/** Its window: the one with a cross. A tool's gear goes by the same name, and other windows have a `list` too. */
+export const win = p => p.places('overlay').find(a => a[0] === IN && p.inside('overlay', a[1], 'close'))?.[1] ?? null
+const area_ = (p, name) => there(p, win(p), name)[0]?.[1] ?? null
+export const up = p => !!win(p)
 /** What lies in a box, not what the box lies in. */
 const there = (p, box, name, kind = 'areas') => (box ? p.places('overlay', kind).filter(a => within(box, a[1]) && a[1][2] <= box[2] + 2 && a[1][3] <= box[3] + 2 && (typeof name === 'string' ? a[0] === name : name.test(a[0]))) : [])
 /** A row by its label, and by other words of it where two have the same. A test of the window's own reads these: each has to be one of its rows. */
@@ -102,7 +105,7 @@ async function openSettings (p) {
     await sleep(350)
     await p.key('Enter')
   }
-  if (!await p.at('overlay', IN, 10000)) throw new NotReached("Settings didn't open")
+  if (!await p.wait(() => up(p), 10000)) throw new NotReached("Settings didn't open")
   await sleep(500)
 }
 /**
@@ -110,7 +113,7 @@ async function openSettings (p) {
  * from top to bottom.
  */
 async function reach (p, area, find) {
-  const box = () => p.place('overlay', area)
+  const box = () => area_(p, area)
   const fits = b => { const m = box(); return b && m && b[1] > m[1] + 2 && b[1] + b[3] < m[1] + m[3] - 2 ? b : null }
   if (!await p.wait(box, 3000)) throw new NotReached(`Settings has no "${area}": ${names(p)}`)
   if (fits(find())) return find()
@@ -137,13 +140,13 @@ export async function page (p, name) {
   if (windowUp(p) || cardUp(p)) await shut(p)
   await p.overlay(true)
   if (!await p.wait(() => up(p), 1200)) await openSettings(p)
-  const b = await reach(p, 'list', () => there(p, p.place('overlay', 'list'), name, 'words')[0]?.[1])
+  const b = await reach(p, 'list', () => there(p, area_(p, 'list'), name, 'words')[0]?.[1])
   if (!b) throw new NotReached(`Settings has no page ${name}`)
   await p.click(middle(b))
   if (!await p.wait(() => p.place('overlay', `page ${name}`, 'words'), 4000)) throw new NotReached(`the page ${name} didn't open`)
   await sleep(300)
 }
-const find = (p, { name, has }) => reach(p, 'main', () => there(p, p.place('overlay', 'main'), name).find(r => !has || there(p, r[1], has, 'words').length)?.[1])
+const find = (p, { name, has }) => reach(p, 'main', () => there(p, area_(p, 'main'), name).find(r => !has || there(p, r[1], has, 'words').length)?.[1])
 /** Brings a row into view, and answers where it is. */
 export async function seen (p, label) {
   const b = await find(p, label)
@@ -171,12 +174,12 @@ export async function press (p, label, words = null) {
 }
 /** A button of the page by its words, outside a row or in one. */
 export async function button (p, words) {
-  const b = await reach(p, 'main', () => there(p, p.place('overlay', 'main'), words, 'words')[0]?.[1])
+  const b = await reach(p, 'main', () => there(p, area_(p, 'main'), words, 'words')[0]?.[1])
   if (!b) throw new NotReached(`the page has no button ${words}`)
   await p.click(middle(b))
 }
 /** Whether these words are anywhere on the page. */
-export const onPage = async (p, words) => !!await reach(p, 'main', () => there(p, p.place('overlay', 'main'), words, 'words')[0]?.[1])
+export const onPage = async (p, words) => !!await reach(p, 'main', () => there(p, area_(p, 'main'), words, 'words')[0]?.[1])
 /** A switch put on or off with a click, if it isn't already. */
 export async function turn (p, label, on) {
   if (await isOn(p, label) !== on) { await press(p, label); await p.wait(async () => await isOn(p, label) === on, 1500) }
@@ -186,8 +189,11 @@ export async function turn (p, label, on) {
 export async function slide (p, label, want) {
   const b = await seen(p, label), ends = there(p, b, /^-?[\d.]+ to -?[\d.]+$/, 'words')[0]?.[0].split(' to ').map(Number), at = works(p, b)[0]?.[1]
   if (!ends || !at) throw new NotReached(`${label} is no slider: ${there(p, b, /./).map(a => a[0]).join(', ')}`)
+  const was = parseFloat(await valueOf(p, label))
   // The last pixel is the end of it already.
   await p.click([at[0] + 1 + (at[2] - 3) * (want - ends[0]) / (ends[1] - ends[0]), at[1] + at[3] / 2])
+  // The window may be drawn anew at another size first.
+  await p.wait(async () => parseFloat(await valueOf(p, label)) !== was, 2500)
   await sleep(500)
   return parseFloat(await valueOf(p, label))
 }
@@ -199,13 +205,13 @@ export async function write (p, label, words) {
   await p.key('Tab')
 }
 /** The words of the page that are in view now. A long text, as the log, has its own: `text ...`. */
-export const text = p => there(p, p.place('overlay', 'main'), /./, 'words').map(a => a[0]).join('\n')
+export const text = p => there(p, area_(p, 'main'), /./, 'words').map(a => a[0]).join('\n')
 /** Shut by its own cross. */
 export async function shutSettings (p) {
-  const cross = there(p, p.place('overlay', IN), 'close')[0]
+  const cross = there(p, win(p), 'close')[0]
   if (!cross) throw new NotReached('Settings has no cross')
   await p.click(middle(cross[1]))
-  return p.gone('overlay', IN)
+  return p.wait(() => !up(p), 3000)
 }
 
 // ---- a start ----

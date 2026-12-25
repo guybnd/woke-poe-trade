@@ -8,13 +8,14 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, player, start } from '../player.mjs'
 import { Picture, cross, grown } from '../png.mjs'
 import { sleep } from '../session.mjs'
+import { away, shown } from './away.mjs'
 import craftWindows, { CRAFT, GEMS } from './craft-windows.mjs'
 import jewelWindows, { EYE, JEWELS } from './jewel-windows.mjs'
 import { HOST, LIB, moveWindow, mustLibrary, siteIn, withSite } from './library-window.mjs'
 import marketWindows, { DECKS, DUST, FLIPS, MARKET } from './market-windows.mjs'
 import { CORES, ESSENCE, SOLVER, WICKER } from './scan-results.mjs'
 import { IN, ITEMS, button, config, page as settingsPage, shutSettings, text as settingsText, write as writeRow } from './settings-page.mjs'
-import tradeWindows from './trade-windows.mjs'
+import tradeWindows, { ENDS } from './trade-windows.mjs'
 import { O, SEARCHES, TRADES, inBox, names, mustWindow, openWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
 import { wants } from './windows.mjs'
 import { searchRow, searchSays, searchUp } from './ctrl-space.mjs'
@@ -253,11 +254,11 @@ export function edgesOff (pic, [x, y, w, h], reach = 24) {
   return { left: most(down.map(d => out => [x - out, y + d])), right: most(down.map(d => out => [x + w - 1 + out, y + d])), below: most(across.map(d => out => [x + d, y + h - 1 + out])) }
 }
 /** The stand-in moved, sized, minimised and behind another program. The Regex library is what is measured. */
-const over = part('overlay-on-the-game', 200, "With the game moved, made smaller, given another shape and moved while the overlay is open, a window lies at the same share of the game and has the size its panels have at that height, both as in today's app, and it's drawn where the app says; so is a site in it. At the first size again it's the same to the pixel. Minimised or with another program in front nothing of it is left, and back in the game the overlay opens with the window as it was.", 'A second screen and a screen of another scale: the script has one screen. The site is a made-up page at its own address.', async (p, finds, ctx) => {
+const over = part('overlay-on-the-game', 200, "With the game moved, made smaller, given another shape and moved while the overlay is open, a window lies at the same share of the game and has the size its panels have at that height, both as in today's app, and it's drawn where the app says; so is a site in it. At the first size again it's the same to the pixel. Minimised or with another program in front none of its windows is on the screen by Windows' own word, a click where they were isn't theirs, and the overlay's key is free: the other program gets it. Back in the game the overlay opens with the window as it was.", 'A second screen and a screen of another scale: the script has one screen. The site is a made-up page at its own address.', async (p, finds, ctx) => {
   const did = async line => { const told = await p.act(line); if (told !== 'true') throw new NotReached(`${line}: ${told}`) }
   /** A picture of the game's window wherever it is: `at` its corner on the screen. */
   const look = async name => {
-    const file = `${ctx.name}-over-${name}`.replace(/[^\w-]/g, '_'), at = await p.act(`shot ${file}`)
+    const file = `${p.ctx.name}-over-${name}`.replace(/[^\w-]/g, '_'), at = await p.act(`shot ${file}`)
     if (at === 'none') throw new NotReached(`no picture ${name} to measure`)
     return { at, pic: Picture.read(path.join(p.shots, `${file}.png`)) }
   }
@@ -270,7 +271,8 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
   const bar = await spot(p, LIB, 'title'), box = whole()
   if (!bar) throw new NotReached('the Regex library has no title bar')
   const first = await look('first'), { w, h } = first.pic
-  const [w2, h2] = [Math.round(w * 0.8), Math.round(h * 0.8)]
+  // Clear of the taskbar: that lies over any game that doesn't fill the screen.
+  const [w2, h2] = [Math.round(w * 0.8), Math.round(h * 0.8)], bottom = Math.round(60 * z)
   if (box[0] + box[2] > w2 - 40 || box[1] + box[3] > h2 - 40) throw new NotReached(`the window at ${show(box)} doesn't fit a game of ${w2} x ${h2}`)
   /** How much of `box` is other in one picture than in another, looked for there `by` pixels off. */
   const other = (pic, than, box, by = 0) => pic.share(box, (r, g, b, x, y) => { const i = ((y + by) * than.w + x + by) * than.each, d = than.data; return Math.max(Math.abs(d[i] - r), Math.abs(d[i + 1] - g), Math.abs(d[i + 2] - b)) > 24 }).share
@@ -294,8 +296,8 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
   let page = null
   try {
     for (const [name, to] of [
-      ['moved', [w - w2, h - h2, w2, h2]],
-      ['another shape', [40, 30, w2, Math.round(h * 0.95)]],
+      ['moved', [w - w2, h - h2 - bottom, w2, h2]],
+      ['another shape', [40, 30, w2, h - 30 - bottom]],
       ['the whole screen again', [0, 0, w, h]]
     ]) {
       await p.overlay(false)
@@ -309,34 +311,28 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
     await p.overlay(true)
     await lies('moved under the open overlay', to)
 
-    const gone = async name => {
-      finds.check(`${name}: no window is left on the screen`, await p.wait(() => !whole(), 4000), names(p))
-      finds.check(`${name}: the game isn't in front`, !await p.front())
-    }
+    const spots = await shown(p, finds, whole, to)
     const back = async name => {
       finds.check(`${name}: the game is in front again`, await p.wait(() => p.front(), 4000))
-      finds.check(`${name}: with the overlay shut`, !whole(), names(p))
+      // Back in the game the first drawing says what is there: the toolbar.
+      finds.check(`${name}: with the overlay shut`, await p.wait(() => p.place(O, 'row-grip'), 4000) && !whole(), names(p))
       if (!finds.check(`${name}: its key opens it again`, await p.overlay(true) && await p.wait(whole, 4000))) return
       return await lies(name, to)
     }
     await did('minimise')
-    await gone('minimised')
+    await away(p, finds, 'minimised', whole, spots)
     await did('restore')
     // Windows need not give it the front by itself.
     if (!await p.front()) await did('game')
     const up = await back('brought back')
 
     await did('other')
-    await gone('another program in front')
+    await away(p, finds, 'another program in front', whole, spots, true)
     // Against the picture of it from just before, in a game of the same size.
     if (up) {
       const { pic } = await look('other'), share = other(pic, up.pic, up.now)
       finds.check('another program in front: nor in the picture', share > 0.1, `${Math.round(share * 100)} % of the title bar's place is other`)
     }
-    // The overlay's key is the other program's own now: that is the test's own window.
-    await p.key('Shift+Space')
-    await sleep(700)
-    finds.check("another program in front: the overlay's key does nothing there", !whole(), names(p))
     await did('game')
     await back('back from the other program')
 
@@ -368,13 +364,13 @@ export const SETTINGS = {
   bare: (c, game) => { all(c, game); c.widgets = c.widgets.filter(w => !['woke-campaign', 'woke-mechanics'].includes(w.wmType)) }
 }
 // That a site in a tool starts it, and how it ends after: site-without-the-page, trade-windows.mjs.
-const needed = part('page-only-when-needed', 240, "With every tool switched on, the page of today's app isn't started: not with the app, not by any window from All tools, a map checked by key or Ctrl + Space.", 'A site in a window needs the browser: site-without-the-page.', async (p, finds, ctx, s) => {
+const needed = part('page-only-when-needed', 300, "With every tool switched on, the page of today's app isn't started: not with the app, not by any window from All tools but the guide's, a map checked by key or Ctrl + Space. Challenges, the first site of the start, does start the browser, for its guide alone: it lies over the overlay each time that opens, and ends some time after its window was shut, the overlay left open.", 'The guide itself, which this browser may not ask: real sites are in sites-in-tools. For a player it stays 5 minutes, here 20 s.', async (p, finds, ctx, s) => {
   const there = async () => { try { return (await p.pages()).some(t => t.type === 'page') } catch { return false } }
   finds.check('the app finds nothing that needs the page', s.log.some(l => l.includes('tools: nothing needs the page with no tool open')), s.log.filter(l => l.includes('needed with no tool open')).at(-1))
   await sleep(8000)
   finds.check("it isn't started with the app", !await there())
   const by = [], closed = []
-  for (const t of EVERY.filter(t => !t.game || t.game === ctx.game)) {
+  for (const t of EVERY.filter(t => (!t.game || t.game === ctx.game) && t.type !== 'woke-challenges')) {
     // By its whole name the jewel's price check comes first.
     if (!await openWindow(p, t.type, t.type === EYE ? 'watcher' : t.name)) { closed.push(t.name); await p.key('Escape'); continue }
     if (await there()) { by.push(t.name); break }
@@ -393,6 +389,37 @@ const needed = part('page-only-when-needed', 240, "With every tool switched on, 
   finds.check('search opens by its key', await p.wait(() => !!searchUp(p), 6000), names(p))
   await sleep(2000)
   finds.check('nor does that', !await there())
+  if (ctx.game !== 1) return
+  // Its right side is a site. Until here nothing asked for one.
+  const CHALLENGES = 'woke-challenges', last = () => p.since().filter(l => /tools: |a (site|key) in/.test(l)).slice(-4).join(' / ')
+  for (let i = 0; i < 4 && !await p.front(); i++) { await p.key('Escape'); await sleep(400) }
+  p.mark()
+  await mustWindow(p, CHALLENGES, nameOf(CHALLENGES))
+  finds.check('Challenges, whose guide is a site, starts the browser', await p.wait(there, 20000, 300), last())
+  // The window for sites has an empty page of its own beside them, and a site starts as one too.
+  let all = []
+  const others = async () => { all = (await p.pages()).filter(t => t.type === 'page' && t.url !== 'about:blank').map(t => t.url); return all.length }
+  await p.wait(others, 10000, 300)
+  await sleep(1500)
+  await others()
+  finds.check('for the guide alone', all.length === 1 && !all[0].includes('woke.invalid') && p.said("tools: a window for sites opens, without today's page"), `${show(all)}; ${last()}`)
+  // Escape in a page is told to the app by the page: one that lies under the overlay hears neither the click nor the key.
+  const lies = async () => {
+    const at = await spot(p, CHALLENGES, 'beside', 4000)
+    if (!at) throw new NotReached(`no guide in the window: ${names(p)}`)
+    await sleep(800)
+    p.mark()
+    await p.click([at[0] + at[2] / 2, at[1] + at[3] * 0.6])
+    await sleep(300)
+    await p.key('Escape')
+    return await p.wait(() => p.said('a key in a site: Escape'), 2000) && await p.wait(() => p.front(), 3000)
+  }
+  let times = 0
+  for (; times < 4 && await lies(); times++) if (!await p.overlay(true)) throw new NotReached("the overlay doesn't open")
+  if (!finds.check('it lies over the overlay at first, and each of three times that was shut and opened', times === 4, `${times} times; ${last()}`)) return
+  p.mark()
+  await shutWindow(p, CHALLENGES)
+  finds.check('its window shut and the overlay left open, the browser ends some time after', await p.wait(async () => p.said('tools: nothing needs the page any more, it ends') && !await there(), (ENDS + 10) * 1000, 300) && !await p.front(), last())
 }, { covers: [] })
 
 export default [
@@ -400,7 +427,7 @@ export default [
   ...craftWindows,
   ...jewelWindows,
   ...marketWindows,
-  { name: 'page-only-when-needed', page: true, start: 60000, open: open(() => ({})), parts: [needed] },
+  { name: 'page-only-when-needed', page: true, start: 60000, open: open(() => ({ env: { WOKE_PAGE_ENDS: String(ENDS) } })), parts: [needed] },
   { name: 'tool-windows', page: true, start: 90000, open: open(() => ({})), parts: [others, link] },
   { name: 'tool-windows-bare', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.bare(c, ctx.game) })), parts: [campaign] },
   { name: 'tool-windows-over', page: true, start: 90000, open: open(() => ({})), parts: [over] },

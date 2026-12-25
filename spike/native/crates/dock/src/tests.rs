@@ -345,7 +345,7 @@ fn the_windows_test_finds_its_tools(game: Game, cx: &mut TestAppContext) {
         let (kind, rest) = l.strip_prefix("  ['woke-").and(l.strip_prefix("  ['"))?.split_once("', ")?;
         let quote = rest.chars().next().filter(|q| "'\"".contains(*q))?;
         let name = rest[1..].split_once(quote)?.0;
-        let only = rest.trim_end_matches(',').strip_suffix(']')?.rsplit_once(", ")?.1;
+        let only = rest.trim_end_matches(',').strip_suffix(']')?.rsplit_once(", ").map_or("", |r| r.1);
         (!["1", "2"].contains(&only) || only == own).then_some((kind, name))
     }).collect();
     assert_eq!(tools.len(), titles.len(), "{tools:?}");

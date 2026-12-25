@@ -94,6 +94,8 @@ const ELSEWHERE = [
   ['Took over the settings of the app you had', 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
   ["Couldn't take over the settings of the app you had: ", 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
   ['wakes in ', 'app/src/wakes.rs', 'app/src/wakes.rs', 'crate::faults::note(&line('],
+  ['its browser is up', 'web/src/window.rs', 'app/src/tools.rs', 'cx.emit(ToolsEvent::Log(format!("tools: {e}")))'],
+  ['again and again: it is closed', 'web/src/window.rs', 'app/src/tools.rs', 'cx.emit(ToolsEvent::Log(format!("tools: {e}")))'],
   ['note: ', 'app/src/overlay.rs', 'app/src/overlay.rs', 'if self.log { println!("note: {text}") }'],
   ['Loot filter: ', 'filter-ui/src/model.rs', 'drawn'], ['Click into the game first', 'app/src/overlay.rs', 'drawn'],
   ['Open the passive tree first', 'on-tree/src/feature.rs', 'drawn'], ['Watching ', 'panel/src/item_menu.rs', 'drawn']

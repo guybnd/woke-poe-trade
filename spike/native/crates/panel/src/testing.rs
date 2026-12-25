@@ -1166,13 +1166,13 @@ mod allowance {
             let mut o = o;
             o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); cx.notify() });
             settle(&mut o);
-            let line = |o: &Open| o.panel.read_with(o.cx, |p, _| p.frame.traffic().unwrap());
+            let line = |o: &Open| o.panel.read_with(o.cx, |p, _| p.frame.meter.traffic(p.frame.client.as_ref().unwrap()));
             assert_eq!(line(&o).why().unwrap(), ("5 searches in 10 s (limit 5): 3 price checks, 2 stash sync.".into(), 2));
             // Only PoE 2 has a stash sync.
             assert_eq!(line(&o).sync.is_some(), game == Game::Poe2);
             if game == Game::Poe1 { continue }
             for (minutes, left) in [(60, 3_600_000.), (0, 0.)] {
-                o.panel.update(o.cx, |p, cx| p.ask_app("poe2-stash-sync-pause", json!({ "minutes": minutes }), cx));
+                o.panel.update(o.cx, |p, cx| crate::allowance::ask_app(p, "poe2-stash-sync-pause", json!({ "minutes": minutes }), cx));
                 o.cx.run_until_parked();
                 assert_eq!(line(&o).sync.unwrap().paused_for, left);
             }
@@ -1190,7 +1190,7 @@ mod allowance {
             Some(json!({}))
         });
         let o = open(Game::Poe2, &item(Game::Poe2, "RareItem"), empty(), |p, _| p, cx);
-        o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); p.leave_out_of_sync("gem", cx) });
+        o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); crate::allowance::leave_out(p, "gem", cx) });
         o.cx.run_until_parked();
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.note.clone()).as_deref(), Some("Left out of the stash sync"));
         let undo = o.panel.update(o.cx, |p, _| p.undo.clone()).unwrap();
@@ -1646,7 +1646,7 @@ mod by_name {
         fn stash(&self, name: &str) { self.say(format!("stash {name}")) }
         fn search_keys(&self) -> Option<String> { None }
         fn search(&self, _: &str, _: &mut App) {}
-        fn check(&self, i: woke_core::ParsedItem, _: Point<Pixels>, _: &mut App) { self.say(format!("check {}", i.info.ref_name)) }
+        fn check(&self, i: woke_core::ParsedItem, listing: Option<String>, _: Point<Pixels>, _: &mut App) { self.say(format!("check {}{}", i.info.ref_name, listing.map_or(String::new(), |l| format!(" of {l}")))) }
         fn trade(&self, url: &str, _: &mut App) { self.say(format!("trade {url}")) }
         fn wiki(&self, _: &str, _: &mut App) {}
         fn lookup(&self, _: &'static str, _: &str, _: &mut App) {}
@@ -1760,6 +1760,41 @@ mod by_name {
         assert!(got[1].starts_with(if game == Game::Poe2 { "trade https://www.pathofexile.com/trade2/search/poe2/Standard" } else { "trade https://www.pathofexile.com/trade/search/Standard" }), "{}", got[1]);
         // Its tooltip draws.
         cx.update(|w, cx| { names.tip(&Named::new(name).kind(Some(kind)), w, cx); });
+    }
+    /// "Price check" on a listing of yours: the check knows which it is, one of any other item doesn't.
+    #[gpui::test]
+    fn a_check_knows_your_listing(cx: &mut TestAppContext) {
+        for (game, name) in [(Game::Poe1, "Orb of Annulment"), (Game::Poe2, "Orb of Annulment")] {
+            let (names, log) = lent(game, cx);
+            let (_, cx) = cx.add_window_view(|_, cx| Host(cx.new(|_| Popups::alone())));
+            let text = format!("Item Class: Stackable Currency\nRarity: Currency\n{name}");
+            let check = |cx: &mut VisualTestContext, id: Option<&str>| cx.update(|w, cx| names.check(&text, id, point(px(40.), px(40.)), w, cx));
+            assert!(check(cx, Some("u1")) && check(cx, None));
+            assert_eq!(*log.borrow(), [format!("check {name} of u1"), format!("check {name}")]);
+        }
+    }
+    /// A sold gem the data doesn't know says its level and quality, one it does its own text.
+    #[gpui::test]
+    fn an_unknown_gem_says_what_the_row_does(cx: &mut TestAppContext) {
+        for (game, known) in [(Game::Poe1, "Empower Support"), (Game::Poe2, "Fireball")] {
+            for (name, says) in [("Gem of Nowhere", true), (known, false)] {
+                let (names, _) = lent(game, cx);
+                woke_ui::places::on();
+                let of = Named::new(name).kind(Some("SkillGem")).instead("Level: 20\nQuality: +20%");
+                let (_, cx) = cx.add_window_view(|w, cx| Tip(names.tip(&of, w, cx)));
+                let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+                let has = |t: &str, all: &[Vec<woke_ui::places::Place>; 2]| all.iter().any(|w| w.iter().any(|p| p.0 == t));
+                loop {
+                    cx.run_until_parked();
+                    cx.update(|w, _| w.refresh());
+                    cx.run_until_parked();
+                    let all = woke_ui::places::taken();
+                    if !says || has("Quality: +20%", &all) { assert!(says || !has("Quality: +20%", &all), "{name}: {all:?}"); break }
+                    assert!(std::time::Instant::now() < end, "{name}: {all:?}");
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+            }
+        }
     }
     mod on_undo { pub type Undo = woke_ui::parts::On<()>; }
     #[gpui::test]

@@ -421,7 +421,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.search_away(cx); self.game_run(false, cx); (self.found, self.active, self.in_game, self.greeting) = (false, false, false, false); self.filter_told_open(cx); self.see_tools(window.viewport_size(), cx); crate::features::overlay_is(false); self.see_played(); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); (self.last, self.carded) = (None, None); self.books = None; self.windows.update(cx, |w, cx| w.use_data(None, cx)); self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
+            Event::GameGone => { woke_ui::places::away(true); self.search_away(cx); self.game_run(false, cx); (self.found, self.active, self.in_game, self.greeting) = (false, false, false, false); self.filter_told_open(cx); self.see_tools(window.viewport_size(), cx); crate::features::overlay_is(false); self.see_played(); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); (self.last, self.carded) = (None, None); self.books = None; self.windows.update(cx, |w, cx| w.use_data(None, cx)); self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
                 // Prices go on, as today, and into the saved loot filter: what its open window was still waiting for, too.
                 self.loot_prices(cx);
                 self.price_dock(cx);
@@ -432,6 +432,7 @@ impl Overlay {
                 // Gone from the overlay, the search goes with it; on its way there it stays.
                 if !overlay && self.active { self.shut_search(cx) }
                 (self.active, self.in_game) = (overlay, game);
+                woke_ui::places::away(!game && !overlay);
                 self.keys_let_go();
                 crate::features::overlay_is(overlay);
                 self.host.features.told(woke_feature::topics::OVERLAY, &overlay.into());
@@ -958,7 +959,7 @@ impl Overlay {
         let area = self.area_drawn(cx).map(|_| Bounds::new(Point::default(), screen));
         let front = loot.into_iter().chain(area).chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden));
         let real = |b: Bounds<Pixels>| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32);
-        let (front, over) = (front.map(real).collect(), self.steps_at(cx).map(real).into_iter().collect());
+        let (front, over) = (front.map(real).collect(), self.steps_at(cx).into_iter().chain(self.play.icons.read(cx).front().iter().copied()).map(real).collect());
         // Out of sight nothing draws that would say so.
         if !seen { woke_window::site::place(&[], cx) }
         let sites = if seen { self.sites_at.clone() } else { vec![] };
@@ -1707,6 +1708,14 @@ impl Overlay {
         if let View::Check(p) = &checked.view { let item = p.read(cx).item().clone(); self.judge(item, Some(p), checked.side.as_ref(), window, cx) }
     }
 
+    /// One that was shut heard of no prices since: those of a league just picked come later.
+    fn back_again(&mut self, checked: &Checked, window: &mut Window, cx: &mut Context<Self>) {
+        // With listings they'd be weighed again and count as a new check of yours.
+        if !matches!(&checked.view, View::Check(p) if p.read(cx).has_listings()) { checked.view.prices_changed(cx) }
+        if let Some(s) = &checked.side { s.update(cx, |s, cx| s.refresh(cx)) }
+        self.judge_checked(checked, window, cx);
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn open_window(&mut self, mut made: Result<Check, String>, at: (i32, i32), focus: bool, live: Ask, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
         // The same item as last time, closed since or not: the currency picked for it stays.
@@ -1857,7 +1866,7 @@ impl Overlay {
             }
             None => {
                 let Some(checked) = self.last.clone().filter(|_| self.last_seen()) else { return };
-                self.judge_checked(&checked, window, cx);
+                self.back_again(&checked, window, cx);
                 let events = self.hear(&checked, window, cx);
                 self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window, cx);
                 self.stand(cx);
@@ -1907,7 +1916,7 @@ impl Overlay {
         if self.carded.is_some() { return self.uncard(true, window, cx) }
         let Some(checked) = self.last.clone() else { return };
         window.focus(&self.keys, cx);
-        self.judge_checked(&checked, window, cx);
+        self.back_again(&checked, window, cx);
         let events = self.hear(&checked, window, cx);
         self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window, cx);
         self.stand(cx);

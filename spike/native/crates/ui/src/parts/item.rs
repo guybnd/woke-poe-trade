@@ -11,13 +11,16 @@ use std::sync::Arc;
 
 /// `kind`: poe.ninja's word for what it is ("UniqueArmour"), where it's known:
 /// some names are two things. `variant`: which of its versions. `note`: your own lines under its tooltip's.
+/// `instead`: what its tooltip says when nothing is known of the name. `unpriced`: the name's price isn't this one's, so its menu says none.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Named { pub name: SharedString, pub kind: Option<SharedString>, pub variant: Option<SharedString>, pub note: Option<SharedString> }
+pub struct Named { pub name: SharedString, pub kind: Option<SharedString>, pub variant: Option<SharedString>, pub note: Option<SharedString>, pub instead: Option<SharedString>, pub unpriced: bool }
 impl Named {
     pub fn new(name: impl Into<SharedString>) -> Named { Named { name: name.into(), ..Named::default() } }
     pub fn kind(self, kind: Option<impl Into<SharedString>>) -> Named { Named { kind: kind.map(Into::into), ..self } }
     pub fn variant(self, v: Option<impl Into<SharedString>>) -> Named { Named { variant: v.map(Into::into), ..self } }
     pub fn note(self, text: impl Into<SharedString>) -> Named { Named { note: Some(text.into()), ..self } }
+    pub fn instead(self, text: impl Into<SharedString>) -> Named { Named { instead: Some(text.into()), ..self } }
+    pub fn unpriced(self) -> Named { Named { unpriced: true, ..self } }
 }
 /// One item with its own mods, a build's or a saved one: more than its name.
 /// `named`: its own name, a rare's too; its `note` stands under the tooltip. `text`: as the game copies it, for the price
@@ -41,8 +44,9 @@ pub trait Items {
     /// The same of one item. One with nothing to show but its name is a name.
     fn whole_tip(&self, of: &Whole, w: &mut Window, cx: &mut App) -> AnyView { self.tip(&of.named, w, cx) }
     fn whole_menu(&self, of: &Whole, more: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, w: &mut Window, cx: &mut App) { self.menu(&of.named, more, at, popups, w, cx) }
-    /// Opens its price check. False: the text is of nothing the price check can read.
-    fn check(&self, _text: &str, _at: Point<Pixels>, _w: &mut Window, _cx: &mut App) -> bool { false }
+    /// Opens its price check. `listing`: which of your listings it is, for the new price set there.
+    /// False: the text is of nothing the price check can read.
+    fn check(&self, _text: &str, _listing: Option<&str>, _at: Point<Pixels>, _w: &mut Window, _cx: &mut App) -> bool { false }
 }
 thread_local! { static ITEMS: RefCell<Option<Rc<dyn Items>>> = const { RefCell::new(None) }; }
 /// Once the game's data is in, and again for the other game.
@@ -110,5 +114,5 @@ pub fn whole_tip(d: Stateful<Div>, of: Whole) -> Stateful<Div> {
     d.tooltip(move |w, cx| match items() { Some(i) => i.whole_tip(&of, w, cx), None => cx.new(|_| gpui::Empty).into() })
 }
 /// Opens the price check on a copied item's text, for a button: `at` is where it was clicked.
-/// False: nothing the price check can read, or no items known yet.
-pub fn check(text: &str, at: Point<Pixels>, w: &mut Window, cx: &mut App) -> bool { items().is_some_and(|i| i.check(text, at, w, cx)) }
+/// `listing`: as in `Items::check`. False: nothing the price check can read, or no items known yet.
+pub fn check(text: &str, listing: Option<&str>, at: Point<Pixels>, w: &mut Window, cx: &mut App) -> bool { items().is_some_and(|i| i.check(text, listing, at, w, cx)) }

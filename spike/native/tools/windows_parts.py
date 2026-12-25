@@ -238,3 +238,5 @@ P("Undo after Exclude", "script", "2", "check", "Trade allowance card: Exclude a
 P("Small toolbar bits", "script", "both", "dock", "A note with Undo, Ctrl + Z; Up and Down on a pin's see-through button; Hide all during a tree scan. PoE 1: hover the Challenges card's head and its synced chip.", "The Undo happens; the pin's level moves by 5; the log says the scan stopped; two hints.")
 P("Save from poe.re", "script", "both", "tools", "The page of this PC in poe.re's place copies a text and says so; press Save to library.", "The text is in the Regex library.")
 P("What's new at each release", "test", "both", "test", "", "A test or the packaging compares crates/dock/data with the app's own list of news.")
+P("Stash search", "script", "both", "tools", "Add a search to the Regex library, click it with the game's stash open.", "`got`: the search is typed once; its copy button puts it on the clipboard.", name="regex-window")
+P("Stash search", "script", "both", "tools", "In Map mods click a mod so it goes into the search, then send it to the game.", "`got`: the search is typed once and is the one shown.", name="map-mods-window")

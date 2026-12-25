@@ -463,7 +463,8 @@ fn main() {
             // Drawing needs the view free, so by the window alone from here.
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
-            let all = |gear: &[Shot], more: &[Shot], card: &[Shot]| if only.starts_with("by-name") { BY_NAME.to_vec() } else { [ONE, RULES, GEAR, gear, more, OVER, PRICES, card, BAR].concat() };
+            // The cards last: from the first one on it stands in the window's place.
+            let all = |gear: &[Shot], more: &[Shot], card: &[Shot]| if only.starts_with("by-name") { BY_NAME.to_vec() } else { [ONE, RULES, GEAR, gear, more, OVER, PRICES, BAR, card].concat() };
             for (poe2, in_game, shots) in [(false, false, all(GEAR1, MORE, CARD1)), (true, false, all(GEAR2, MORE2, CARD2)), (false, true, [IN_GAME, IN_GAME1].concat()), (true, true, [IN_GAME, IN_GAME2].concat())] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);

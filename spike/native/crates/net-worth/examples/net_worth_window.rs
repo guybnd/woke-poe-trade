@@ -132,6 +132,14 @@ impl Play {
         let site = Site::default();
         site.up.lock().unwrap().extend(UP.map(|(id, who, name, c, days)| (id, who, name, c, now_ms() - days * DAY - 3 * HOUR)));
         asks(&app, &site);
+        // Every tool's calls to the trade site, as the background tells them.
+        let count = |s: u32, f: u32| json!({ "searches": s, "fetches": f });
+        let at = now_ms();
+        app.says.lock().unwrap().insert("trade-allowance".into(), json!({ "at": at, "fetch": { "readAt": at - 4000, "blockedUntil": null, "fullest": { "hits": 21, "max": 50, "period": 60 } }, "search": { "readAt": at - 4000, "blockedUntil": null, "fullest": { "hits": 16, "max": 20, "period": 60 } },
+            "usage": [{ "period": 60, "byTool": { "price-check": count(6, 9), "stash-sync": if poe2 { count(9, 12) } else { count(0, 0) }, "other": count(1, 0) },
+                "byType": if poe2 { json!([{ "tool": "stash-sync", "key": "gem", "searches": 7, "fetches": 9 }, { "tool": "price-check", "key": "Rare belts", "searches": 6, "fetches": 9 }]) } else { json!([{ "tool": "price-check", "key": "Rare belts", "searches": 6, "fetches": 9 }]) } }] }));
+        app.says.lock().unwrap().insert("poe2-sync-exclusions".into(), json!({ "excluded": ["card"], "options": [{ "key": "gem", "label": "Skill gems" }, { "key": "card", "label": "Divination cards" }] }));
+        app.says.lock().unwrap().insert("poe2-stash-sync-pause".into(), json!({ "pausedUntil": null }));
         let (all, h) = begin(&app, game, LEAGUE);
         let r = Run::new(out.into(), tag, poe2, (1280., 1500.), vec![entry], { let h = h.clone(); move |a| a.add(move |at, w, cx| NetWorthWindow::new(at, h.clone(), None, w, cx)) });
         Play { h, r, app, all, by, id: 0 }
@@ -202,10 +210,77 @@ impl Play {
         })
     }
     fn mouse_on(&mut self, d: &gpui::Entity<Dock>, on: &[Spot]) { let all: Vec<u32> = on.iter().map(|s| s.number()).collect(); let d = d.clone(); self.r.with(|_, _, cx| d.update(cx, |d, cx| d.mouse_over(&all, cx))); std::thread::sleep(Duration::from_millis(200)); self.r.later(Duration::from_millis(600)) }
+    /// Every view ends with what it's made of and how old that is.
+    fn foot(&mut self, cue: &str) { let (a, b) = (self.r.at(cue), self.r.at("read-age")); assert!((a.center().y - b.center().y).abs() < gpui::px(12.), "{cue}: one line") }
+    /// The trade allowance stands right over it in PoE 2, on every tab.
+    fn over_foot(&mut self, what: &str) { let (a, b) = (self.r.at("trade-allowance"), self.r.at("read-age")); assert!(b.top() > a.bottom() && b.top() - a.bottom() < gpui::px(24.), "{what}: the meter {a:?}, the foot {b:?}") }
+    /// The chart where things sold, one of them left out: under the mouse, and clicked.
+    fn chart(&mut self) {
+        self.h.act(Do::LeaveOut { listed: false, id: "s0".into(), name: "Divine Orb".into(), out: true });
+        self.until("it's out", |s| s.out.sale.iter().any(|i| i == "s0"));
+        // The last three hours: a week has all of tonight's sales on one tick.
+        for _ in 0..2 { self.r.key("shift-left") }
+        self.r.settle();
+        let line = self.r.at("line-room");
+        let sold = (1..200).map(|i| gpui::point(line.right() - line.size.width * (i as f32 / 200.), line.center().y)).find(|p| { self.r.hover(*p); self.r.names().iter().any(|n| n.starts_with("reading ") && n.contains(" · left out")) }).expect("a read with a sale that is left out");
+        self.r.shot("chart-hover");
+        self.r.left(sold);
+        self.r.settle();
+        self.r.shot("chart-card");
+        self.r.key("escape");
+        for _ in 0..2 { self.r.key("shift-right") }
+        self.h.act(Do::LeaveOut { listed: false, id: "s0".into(), name: "Divine Orb".into(), out: false });
+        self.until("it's back", |s| !s.out.sale.iter().any(|i| i == "s0"));
+    }
     /// The settings changed: everybody hears of it, as in the app.
     fn told(&mut self) { for _ in 0..3 { self.r.settle(); std::thread::sleep(Duration::from_millis(20)); self.all.settings(&|_| true) } self.r.settle() }
     fn set(&mut self, key: &'static str, to: Value) { self.h.act(Do::Set(key, to.clone())); self.told(); self.until(key, |s| s.set[key] == to) }
     fn until(&mut self, what: &str, f: impl Fn(&State) -> bool) { let _ = until(what, &self.h, f); self.r.settle() }
+}
+/// The trade allowance at the foot: its card, and in PoE 2 leaving a kind out, taking that back and the pause.
+fn meter(p: &mut Play, poe2: bool) {
+    p.r.later(Duration::from_millis(400));
+    p.r.wait("allowance-search");
+    let on = p.r.at("allowance-search").center();
+    p.r.hover(on);
+    p.r.wait("allowance-card");
+    p.r.shot("allowance");
+    if !poe2 { assert!(!p.r.any("exclude-") && !p.r.any("pause-")); return p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.))) }
+    p.r.click("exclude-gem");
+    p.r.settle();
+    p.r.wait("note-undo");
+    let asked = |p: &Play, op: &str| p.app.asked.lock().unwrap().iter().filter(|a| a.0 == op && a.1 != json!({})).map(|a| a.1.clone()).collect::<Vec<_>>();
+    assert_eq!(asked(p, "poe2-sync-exclusions"), [json!({ "category": "gem", "excluded": true })]);
+    p.r.shot("allowance-left-out");
+    p.r.click("note-undo");
+    p.r.settle();
+    assert_eq!(asked(p, "poe2-sync-exclusions")[1..], [json!({ "category": "gem", "excluded": false })]);
+    let on = p.r.at("allowance-search").center();
+    p.r.hover(on);
+    p.r.wait("allowance-card");
+    let pause = if p.r.any("pause-tip") { "pause-tip" } else { "pause-sync" };
+    p.r.click(pause);
+    p.r.settle();
+    assert_eq!(asked(p, "poe2-stash-sync-pause"), [json!({ "minutes": 60 })]);
+    p.r.hover(gpui::point(gpui::px(2.), gpui::px(2.)));
+}
+/// PoE 2's window opened again while its tabs are still being read: the meter stands at the foot then too.
+fn read_again(p: &mut Play) {
+    p.set("poe2View", "stash".into());
+    let last = p.app.sync.lock().unwrap().clone();
+    p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx)));
+    p.r.settle();
+    p.all.told("poe2-stash", &last);
+    p.until("the items are let go", |s| s.two_waits);
+    p.app.slow.store(3000, SeqCst);
+    p.r.open(0, None);
+    p.r.wait("trade-allowance");
+    assert!(p.h.state().unwrap().two_waits, "read before it was drawn");
+    assert!(p.r.find("cue-tabs").is_none(), "how many tabs, before they are counted");
+    p.over_foot("read again");
+    p.r.shot("read-again");
+    p.app.slow.store(0, SeqCst);
+    p.until("the rows are back", |s| !s.two_waits && s.two.is_some());
 }
 /// The app's own, but for the menu: what is in it needs the app's prices.
 struct Items(woke_panel::Names);
@@ -235,7 +310,9 @@ fn two(p: &mut Play) {
             items.push(json!({ "id": format!("g{i}"), "name": name, "typeLine": base, "baseType": base, "frameType": 2, "category": "accessory.ring", "icon": art(&d, base), "stack": 1, "tab": "~price", "x": i, "y": 0, "ask": { "amount": amount, "currency": "divine" }, "indexed": now - days * DAY, "readAt": at, "tip": mods(name, base) }));
         }
         let n = p.app.points.lock().unwrap().len();
-        p.all.told("poe2-stash", &json!({ "league": LEAGUE, "readAt": at, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": items }));
+        let said = json!({ "league": LEAGUE, "readAt": at, "running": false, "phase": null, "progress": null, "waiting": 0, "unseen": 0, "error": null, "excluded": [], "nextSyncAt": null, "resumeAt": null, "readOnce": [], "items": items });
+        *p.app.sync.lock().unwrap() = said.clone();
+        p.all.told("poe2-stash", &said);
         let end = Instant::now() + Duration::from_secs(8);
         while p.app.points.lock().unwrap().len() == n { assert!(Instant::now() < end, "sync {k}"); std::thread::sleep(Duration::from_millis(2)) }
     }
@@ -385,6 +462,14 @@ pub fn main() {
     let names = |poe2: bool| woke_ui::parts::item::set(Some(std::rc::Rc::new(Items(woke_panel::Names { data: Arc::new(data(poe2)), league: LEAGUE.into() }))));
     if only != "poe2" {
         names(false);
+        // Before anything was read.
+        let mut p = Play::new(&out, Game::Poe1, "new-poe1", json!({ "listedAuto": false, "view": "listed" }), by);
+        p.all.told("stash-reader", &json!({ "running": false, "progress": null, "league": LEAGUE, "account": "me#1", "lastReadAt": null, "waiting": 0, "error": null }));
+        p.r.open(0, None);
+        p.r.wait("read-now");
+        p.foot("cue-listed");
+        p.r.shot("listed-unread");
+        std::mem::forget(p);
         let mut p = Play::new(&out, Game::Poe1, "poe1", json!({ "detailsOpen": true }), by);
         p.play();
         p.r.open(0, None);
@@ -395,9 +480,17 @@ pub fn main() {
         p.until("the listings", |s| s.rows.len() == 4);
         p.set("view", "holdings".into());
         p.r.shot("holdings");
+        meter(&mut p, false);
+        p.chart();
+        // The 7d column goes with its chip, and so does the order by it.
+        p.r.click("worth-selling");
+        p.r.click("sort-week");
+        p.r.shot("falling");
+        p.r.click("worth-selling");
+        p.r.shot("not-falling");
         p.set("detailsOpen", false.into());
         p.r.shot("folded");
-        for tab in ["sales", "listed", "runs"] { p.set("view", tab.into()); p.r.shot(tab) }
+        for tab in ["sales", "listed", "runs"] { p.set("view", tab.into()); p.r.shot(tab); if tab != "runs" { p.foot(&format!("cue-{tab}")) } }
         let last = p.r.all("past-open")[0].center();
         p.r.left(last);
         p.r.settle();
@@ -413,10 +506,23 @@ pub fn main() {
         let mut p = Play::new(&out, Game::Poe2, "poe2", json!({ "poe2": { "detailsOpen": true } }), by);
         p.r.open(0, None);
         p.r.shot("no-sync");
+        // Once it's known to be off, the window offers it: over the meter, which is over the foot.
+        p.all.told("poe2-stash", &json!({ "off": true }));
+        p.until("the sync is off", |s| s.sync_on == Some(false));
+        p.r.settle();
+        p.over_foot("no sync");
+        let (hint, under) = (p.r.at("sync-hint"), p.r.at("trade-allowance"));
+        assert!(under.top() >= hint.bottom() && under.top() - hint.bottom() < gpui::px(24.), "the hint {hint:?}, the meter {under:?}");
+        p.r.shot("sync-off");
+        // Without the sync there are only sales, whichever page was open last.
+        for tab in ["sales", "listed"] { p.set("poe2View", tab.into()); p.foot("cue-sales") }
+        p.set("poe2View", "stash".into());
         two(&mut p);
         p.until("the rows", |s| s.two.is_some() && s.sync_on == Some(true));
         p.r.settle();
-        for tab in ["stash", "sales", "listed"] { p.set("poe2View", tab.into()); p.r.shot(tab) }
+        for (tab, cue) in [("stash", "cue-tabs"), ("sales", "cue-sales"), ("listed", "cue-listed")] { p.set("poe2View", tab.into()); p.foot(cue); p.over_foot(tab); p.r.shot(tab) }
+        meter(&mut p, true);
+        read_again(&mut p);
         icon(&out, Game::Poe2, &mut p);
         std::mem::forget(p);
     }

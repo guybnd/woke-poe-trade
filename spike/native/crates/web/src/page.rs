@@ -136,8 +136,14 @@ pub fn hand_over() {
         if let Err(e) = done { tell(Event::Uneasy(format!("an answer didn't reach the page: {e}"))) }
     }
 }
-/// The page's browser and its window, for another site shown on it. On the window's thread.
-pub fn stage() -> Option<(ICoreWebView2Environment, HWND)> { Some((with_env(|e| Ok(e.clone())).ok()?, window_of()?)) }
+/// The window, for other sites shown in it. On its thread.
+pub fn stage() -> Option<HWND> { window_of() }
+/// Its browser, for one of those: at once, or when it is there. It starts for the first that asks.
+pub fn browser(what: impl FnOnce(&ICoreWebView2Environment) + 'static) { super::window::on_engine(Box::new(what)) }
+/// One of those is there. In a window with no page of its own the browser is known by them. `over`: it keeps ending by itself.
+pub fn joined(view: &ICoreWebView2, over: impl Fn() + 'static) -> Result<()> { super::window::joined(view, over) }
+/// The last of those goes, by `close`: the browser stays for the next.
+pub fn keep(close: impl FnOnce() + 'static) { super::window::keep(close) }
 /// For another thread's words to it.
 pub fn mouth() -> Option<super::Mouth> { super::window::mouth_of() }
 /// For `WOKE_WAKES`: what kind of message it was, never what it says.
@@ -195,6 +201,14 @@ pub fn active(on: bool) {
 pub fn own(list: Vec<([i32; 4], Vec<[i32; 4]>)>, away: bool) {
     REGION.with(|r| { let mut r = r.borrow_mut(); (r.own, r.away) = (list, away) });
     cut();
+}
+/// For the log, of the first of them: how it stands, over which window. Nothing if that is as it was last told.
+pub fn told(overlay: isize) -> Option<String> {
+    thread_local!(static LAST: RefCell<String> = RefCell::default());
+    let window = window_of()?;
+    let (at, cuts, unseen) = REGION.with(|r| { let r = r.borrow(); r.own.first().map(|(at, cuts)| (*at, cuts.len(), r.unseen)) })?;
+    let line = format!("{} parts lie over it{}, {}", cuts, if unseen { ", the page's own tools rest" } else { "" }, super::above::told(window.0 as isize, overlay, at));
+    (LAST.with(|l| l.replace(line.clone())) != line).then_some(line)
 }
 pub fn own_keys(on: bool) {
     if REGION.with(|r| std::mem::replace(&mut r.borrow_mut().own_keys, on)) != on { cut() }

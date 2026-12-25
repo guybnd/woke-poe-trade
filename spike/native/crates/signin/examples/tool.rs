@@ -93,7 +93,7 @@ mod on_windows {
             let (up, is_up) = channel();
             let desk = |_| page::Answer::new(200, "text/html", b"<title>Tools</title><body style='background:#000'><script>chrome.webview.postMessage('here')</script>".to_vec());
             // As the app opens it.
-            let tools = Browser::open(Options::tools(kept, [100, 100, 1000, 700], Own { desk: Arc::new(desk), script: "window.made=1".into() }), move |e| match e {
+            let tools = Browser::open(Options::tools(kept, [100, 100, 1000, 700], Own { desk: Arc::new(desk), script: "window.made=1".into(), alone: false }), move |e| match e {
                 Event::Said(_) => { let _ = up.send(()); }
                 Event::Ending => if let Some(s) = SITES.with(|s| s.borrow_mut().take()) { s.clear() },
                 Event::Failed(e) => println!("  the tools' window: {e}"),
@@ -108,7 +108,7 @@ mod on_windows {
             tools.mouth().later(move || {
                 // Escape is the app's, as there.
                 let keys = Keys { ours: Arc::new(|p| (p.key == 0x1b).then(|| { ESCAPES.fetch_add(1, SeqCst); "Escape".into() })), held: Arc::new(|on| HELD.store(on, SeqCst)) };
-                let signed = Opener { closes: CLOSES.lock().expect("no panic").unwrap_or(signed::CLOSES), login: of, home: Home::of(&[&site]), site, data, keys: keys.clone(), mouth: page::mouth().expect("a window"), log: Arc::new(|l| { if l.ends_with(": asleep") { ASLEEP.fetch_add(1, SeqCst); } println!("  {l}") }) };
+                let signed = Opener { closes: CLOSES.lock().expect("no panic").unwrap_or(signed::CLOSES), stand_in: false, login: of, home: Home::of(&[&site]), site, data, keys: keys.clone(), mouth: page::mouth().expect("a window"), log: Arc::new(|l| { if l.ends_with(": asleep") { ASLEEP.fetch_add(1, SeqCst); } println!("  {l}") }) };
                 let all = woke_signin::tool::sites(keys, Box::new(signed), SEEN.get(), move |w| { let _ = tell.send(w); });
                 SITES.with(|s| *s.borrow_mut() = Some(all.expect("the page's browser")));
             });
