@@ -1232,6 +1232,29 @@ fn hung_play(t: &mut Try, other: HWND, item: &std::path::Path) {
     let (had, all) = usable(t, other, "the app is busy for 0.3 s", |t| { t.tell_now("hang 300"); wait(30); combo(&[VK_CONTROL, letter('D')]) });
     println!("NOTE the app is busy for 0.3 s: {had} of {all} checks had the keyboard by themselves");
     put_text(t.game, "MINE");
+    // The same with a skill meanwhile: the check comes without the keyboard, and the next keys are the game's too.
+    let what = "the app is busy for 0.5 s, and the player plays on";
+    t.fresh();
+    t.tell_now("hang 500");
+    wait(30);
+    combo(&[VK_CONTROL, letter('D')]);
+    wait(150);
+    combo(&[letter('Q')]);
+    got();
+    let (from, mut s) = (Instant::now(), vec![]);
+    while from.elapsed() < Duration::from_millis(1500) && on_check(&s).is_none() { s.extend(said()); wait(10) }
+    wait(300);
+    combo(&[letter('W')]);
+    wait(200);
+    let g = got();
+    let late = s.iter().chain(&said()).any(|l| l.contains("another key was pressed since"));
+    t.say(&format!("{what}: the check is shown, and the game has the keys"), late && overlay_shows(t.pid) && t.playing() && has(&g, "+W"), format!("said late: {late}, in front {}, game {g:?}", who()));
+    combo(&[VK_ESCAPE]);
+    wait(400);
+    let (g, s) = (got(), state(t));
+    t.say(&format!("{what}: Escape shuts it, and the game hears nothing of that"), all_shut(&s) && t.playing() && !has(&g, "+Esc"), format!("{s}, game {g:?}"));
+    let what = "the app hangs during play";
+    put_text(t.game, "MINE");
     t.fresh();
     t.tell("hang 5500");
     for (key, name) in [(&[VK_CONTROL, letter('D')][..], "the check key"), (&[VK_SHIFT, VK_SPACE][..], "the overlay's key"), (&[VK_CONTROL, letter('D')][..], "the check key again")] {

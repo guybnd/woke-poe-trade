@@ -18,6 +18,26 @@ pub const HUNG: Duration = ms(1000);
 /// So many looks see it hang, too. After the PC slept only the clock has gone on.
 const LOOKS: u32 = 4;
 
+/// From here on an answer is late: a player who does something else by then plays on.
+const SLOW: Duration = ms(250);
+/// What the player pressed since the key that asked for something, in Windows' ticks. An overlay that comes late and
+/// takes the keyboard then would swallow the keys of a fight, or the next item's.
+#[derive(Debug, Default)]
+pub struct PlaysOn { last: Option<u32>, down: Vec<u16> }
+impl PlaysOn {
+    /// A key of the player's. One held repeats, which is no press.
+    pub fn key(&mut self, vk: u16, down: bool, at: u32) {
+        if !down { return self.down.retain(|k| *k != vk) }
+        if !self.down.contains(&vk) { self.down.push(vk); self.last = Some(at) }
+    }
+    /// One of the app's own, of which the keyboard tells no press.
+    pub fn hotkey(&mut self, at: u32) { self.last = Some(at) }
+    /// Keys go up unheard from here on.
+    pub fn unheard(&mut self) { self.down.clear() }
+    /// The overlay comes `after` it was asked for, by the key at `asked`: it stays without the keyboard.
+    pub fn since(&self, asked: u32, after: Duration) -> bool { after > SLOW && self.last.is_some_and(|at| at.wrapping_sub(asked) as i32 > 0) }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Asked { since: Duration, /** From the menu by the clock, which any program can be behind. */ anywhere: bool }
 /// Whether the overlay may open: asked with a number, and the newest one counts.
@@ -152,6 +172,29 @@ mod tests {
         }
     }
 
+    #[test]
+    fn late_over_a_player_who_plays_on_it_stays_without_the_keyboard() {
+        let mut p = PlaysOn::default();
+        // Alt, then the item's key, which only comes as a hotkey. Nothing since: late or not, it has the keyboard.
+        p.key(0x12, true, 940);
+        p.hotkey(1000);
+        assert!(!p.since(1000, ms(130)) && !p.since(1000, ms(500)));
+        // Held on it repeats.
+        p.key(0x12, true, 1200);
+        assert!(!p.since(1000, ms(500)));
+        // Let go and down again for the next item: only a late one stays without.
+        p.key(0x12, false, 1300);
+        p.key(0x12, true, 1450);
+        assert!(p.since(1000, ms(500)) && !p.since(1000, ms(200)));
+        // That next item's own.
+        p.hotkey(1500);
+        assert!(p.since(1000, ms(600)) && !p.since(1500, ms(600)));
+        // A skill, and over the end of Windows' clock.
+        p.unheard();
+        p.hotkey(u32::MAX - 50);
+        p.key(b'Q' as u16, true, 100);
+        assert!(p.since(u32::MAX - 50, ms(400)));
+    }
     #[test]
     fn one_that_answers_opens_at_once() {
         let mut pc = Pc::new();

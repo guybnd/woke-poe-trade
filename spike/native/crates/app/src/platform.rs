@@ -376,6 +376,9 @@ struct State {
     eaten: Vec<(u16, u32)>,
     /// The key that is to open the overlay with an item was pressed then, and the overlay came to the front then.
     check_at: Option<u32>,
+    /// What else they pressed. And the opening under way: when it was asked for, and by which of those keys.
+    plays_on: answers::PlaysOn,
+    opening: (Duration, Option<u32>),
     check_front: Option<u32>,
     track: Option<Track>,
     zone: Option<Rect>,
@@ -770,7 +773,7 @@ fn heard(msg: &MSG, actions: &mut GameActions, pc: &mut Windows) {
     let key = on_input(HRAWINPUT(msg.lParam.0 as *mut _));
     // For the tests: as if Windows told of a hotkey's press only as a hotkey.
     if let Some((vk, true, false, _)) = key && with(|s| s.eaten.iter().any(|e| e.0 == vk && e.1.abs_diff(msg.time) <= 16)) { return }
-    if let Some((vk, down, false, _)) = key { own_key_told(vk, down, msg.time, actions) }
+    if let Some((vk, down, false, _)) = key { with(|s| s.plays_on.key(vk, down, msg.time)); own_key_told(vk, down, msg.time, actions) }
     if let Some((vk, down, false, _)) = key { snip_key(vk, down) }
     if let Some((vk, down, ours, right)) = key.filter(|_| with(|s| s.log_keys)) {
         let line = format!("{} {}{}", key_for_log(vk, down, right), if down { "down" } else { "up" }, if ours { ", sent by the app" } else { "" });
@@ -1478,7 +1481,7 @@ fn ask_to_open(again: bool, anywhere: bool) -> Option<u32> {
     let new = again || !lock(&OPENING).waits();
     let n = lock(&OPENING).ask(again, anywhere, since_start());
     if new {
-        with(|s| s.own_opens = false);
+        with(|s| { s.own_opens = false; s.opening = (since_start(), s.check_at.filter(|_| again && !anywhere)) });
         end_opens_timer();
         let t = unsafe { SetTimer(None, TIMER_OPENS, answers::LATE.as_millis() as u32 + 20, None) };
         with(|s| s.opens_timer = t);
@@ -1548,7 +1551,11 @@ fn open_now() {
     listen();
     place();
     nobody_yet_over();
-    let given = !REFUSES.load(Ordering::Relaxed) && (!REFUSES_PLAIN.load(Ordering::Relaxed) && force_foreground(hwnd(ov)) || ask_as_the_game(ov));
+    // Late, over a player who plays on: shown, and the keys stay the game's.
+    let late = since_start().saturating_sub(with(|s| s.opening.0));
+    let plays_on = with(|s| s.opening.1.is_some_and(|key| s.plays_on.since(key, late)));
+    if plays_on { log(format!("the overlay comes {} ms late, and another key was pressed since: the game keeps the keyboard", late.as_millis())) }
+    let given = !plays_on && !REFUSES.load(Ordering::Relaxed) && (!REFUSES_PLAIN.load(Ordering::Relaxed) && force_foreground(hwnd(ov)) || ask_as_the_game(ov));
     let (game, fg) = (with(|s| s.game), unsafe { GetForegroundWindow() }.0 as isize);
     // Known before the bare key is given back: over the game it stays ours, without a moment between.
     let stays = game != 0 && (fg == game || fg == 0 && !given);
@@ -1869,7 +1876,7 @@ pub fn windows_moves() -> bool {
 fn hear_keys() {
     let on = with(|s| s.game_active || s.open || s.log_keys);
     // It may be let go unheard.
-    if !on { with(|s| s.own_key = quick::OwnKey::default()); OWN_HELD.store(false, Ordering::SeqCst); with(|s| { s.again.ctrl(); s.lifted.forget(End::Away) }); check_again() }
+    if !on { with(|s| { s.own_key = quick::OwnKey::default(); s.plays_on.unheard() }); OWN_HELD.store(false, Ordering::SeqCst); with(|s| { s.again.ctrl(); s.lifted.forget(End::Away) }); check_again() }
     hear(6, on)
 }
 /// Which keys are heard. Called as the game or the overlay gets the keyboard.
@@ -2080,7 +2087,7 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
     if if own { !own_hotkey_acts(repeats, at) } else { repeats } { return }
     let keys: Vec<u16> = parts.iter().filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).collect();
     let now = since_start();
-    with(|s| s.hotkey = (now, keys));
+    with(|s| { s.hotkey = (now, keys); s.plays_on.hotkey(at) });
     LAST_KEY.store(now.as_millis() as u64, Ordering::Relaxed);
     // An item's Alt goes up for the copy itself, and is watched from then on.
     let copies = matches!(hk.action, Action::CopyItem { .. });
