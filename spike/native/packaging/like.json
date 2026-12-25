@@ -61,11 +61,11 @@
     },
     "woke-app.exe": {
      "files": 1,
-     "sum": "801455d218bf2406"
+     "sum": "77fac6ca45306255"
     },
     "woke-start.exe": {
      "files": 1,
-     "sum": "4359b298d992d980"
+     "sum": "d4fdbd1bb42c7fde"
     }
    }
   },
@@ -103,11 +103,11 @@
     },
     "woke-app.exe": {
      "files": 1,
-     "sum": "801455d218bf2406"
+     "sum": "77fac6ca45306255"
     },
     "woke-start.exe": {
      "files": 1,
-     "sum": "d0f9d8d1044ce5a3"
+     "sum": "e032f6d4e65c1da5"
     }
    }
   },
@@ -145,11 +145,11 @@
     },
     "woke-app.exe": {
      "files": 1,
-     "sum": "801455d218bf2406"
+     "sum": "77fac6ca45306255"
     },
     "woke-start.exe": {
      "files": 1,
-     "sum": "93ff33d96fe75628"
+     "sum": "41d579cdd6ba74bc"
     }
    }
   },
@@ -187,17 +187,17 @@
     },
     "woke-app.exe": {
      "files": 1,
-     "sum": "801455d218bf2406"
+     "sum": "77fac6ca45306255"
     },
     "woke-start.exe": {
      "files": 1,
-     "sum": "eb0ce497fed96dd8"
+     "sum": "b25abb9f435c7e36"
     }
    }
   },
   "real/1.0.10": {
    "before": "1.0.9",
-   "files": 5872,
+   "files": 6278,
    "parts": {
     "THIRD_PARTY_NOTICES.txt": {
      "files": 1,
@@ -208,20 +208,20 @@
      "sum": "f63dde30d8fe402f"
     },
     "assets/images": {
-     "files": 1964,
-     "sum": "c85cb57c06d67048"
+     "files": 2308,
+     "sum": "76018518786d5667"
     },
     "page/THIRD_PARTY_NOTICES.txt": {
      "files": 1,
      "sum": "466b184ee3138ad2"
     },
     "page/assets": {
-     "files": 730,
-     "sum": "f94ce741a8d53f6a"
+     "files": 734,
+     "sum": "a3354c784d104b2f"
     },
     "page/data": {
-     "files": 82,
-     "sum": "8ec1b6fc9f7c773b"
+     "files": 84,
+     "sum": "9646b752a03bbcac"
     },
     "page/icon.ico": {
      "files": 1,
@@ -233,11 +233,11 @@
     },
     "page/images": {
      "files": 2356,
-     "sum": "e889044454bdc781"
+     "sum": "c48da5d5635883fb"
     },
     "page/index.html": {
      "files": 1,
-     "sum": "ab1e933a94251679"
+     "sum": "0aec88d39e7bef4c"
     },
     "page/sounds": {
      "files": 36,
@@ -248,26 +248,30 @@
      "sum": "c0de27a639b5f2a5"
     },
     "public/data": {
-     "files": 82,
-     "sum": "e97bde8c111c49ee"
+     "files": 84,
+     "sum": "8673ecdc2724b2a0"
     },
     "public/images": {
-     "files": 593,
-     "sum": "a06589195213f137"
+     "files": 636,
+     "sum": "47bc748e80ef8932"
+    },
+    "public/spare-tree": {
+     "files": 11,
+     "sum": "3a865f0548378644"
     },
     "woke-app.exe": {
      "files": 1,
-     "sum": "cc08a44e507c06ee"
+     "sum": "67d4a2d8b56c0b65"
     },
     "woke-start.exe": {
      "files": 1,
-     "sum": "268516d64ed5436b"
+     "sum": "46b59d5f4f614cba"
     }
    }
   },
   "real/1.0.11": {
    "before": "1.0.10",
-   "files": 5872,
+   "files": 6278,
    "parts": {
     "THIRD_PARTY_NOTICES.txt": {
      "files": 1,
@@ -278,20 +282,20 @@
      "sum": "f63dde30d8fe402f"
     },
     "assets/images": {
-     "files": 1964,
-     "sum": "c85cb57c06d67048"
+     "files": 2308,
+     "sum": "76018518786d5667"
     },
     "page/THIRD_PARTY_NOTICES.txt": {
      "files": 1,
      "sum": "466b184ee3138ad2"
     },
     "page/assets": {
-     "files": 730,
-     "sum": "f94ce741a8d53f6a"
+     "files": 734,
+     "sum": "a3354c784d104b2f"
     },
     "page/data": {
-     "files": 82,
-     "sum": "8ec1b6fc9f7c773b"
+     "files": 84,
+     "sum": "9646b752a03bbcac"
     },
     "page/icon.ico": {
      "files": 1,
@@ -303,11 +307,11 @@
     },
     "page/images": {
      "files": 2356,
-     "sum": "e889044454bdc781"
+     "sum": "c48da5d5635883fb"
     },
     "page/index.html": {
      "files": 1,
-     "sum": "ab1e933a94251679"
+     "sum": "0aec88d39e7bef4c"
     },
     "page/sounds": {
      "files": 36,
@@ -318,20 +322,24 @@
      "sum": "c0de27a639b5f2a5"
     },
     "public/data": {
-     "files": 82,
-     "sum": "e97bde8c111c49ee"
+     "files": 84,
+     "sum": "8673ecdc2724b2a0"
     },
     "public/images": {
-     "files": 593,
-     "sum": "a06589195213f137"
+     "files": 636,
+     "sum": "47bc748e80ef8932"
+    },
+    "public/spare-tree": {
+     "files": 11,
+     "sum": "3a865f0548378644"
     },
     "woke-app.exe": {
      "files": 1,
-     "sum": "909adf6c38bfbb1b"
+     "sum": "a70cb4917027919f"
     },
     "woke-start.exe": {
      "files": 1,
-     "sum": "268516d64ed5436b"
+     "sum": "46b59d5f4f614cba"
     }
    }
   }
