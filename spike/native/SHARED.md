@@ -133,8 +133,13 @@ impl Body for TradesWindow {
   makes the page stop that tool: its component isn't even made. What the page does
   for it elsewhere (a recorder in the background) stops by `drawnNatively(kind)`,
   which you put there.
-- **To see it**: copy `crates/window/examples/window.rs`. It draws the real frame
-  on Linux with no display, in both games' looks, and works it by mouse and keys.
+- **To check it**: `crates/window/examples/stage/mod.rs` runs your real window on Linux
+  with no display, in both games' looks: clicks, drags, keys, and pictures of it. Use it
+  from an example of your own (`#[path = "../../window/examples/stage/mod.rs"] mod stage;`,
+  as `crates/window/examples/window.rs` does). Every port has one.
+- **The gear** goes to the tool's page in Settings. A tool whose window had none
+  (`readonly` in its Widget.vue) says `const SETTINGS: bool = false`. The "?" is always
+  there: `Head::keys` are the lines in it.
 
 Controls are in `crates/ui/src/parts`: `popup` (menus), `choose` (dropdown,
 segmented buttons, a box that suggests names, a number box), `search`, `slider`,
@@ -143,7 +148,8 @@ moments and levels), `strip` (a stretch of time as blocks with marks), `tiles` (
 numbers: a grid of boxes, or a row of `cells`), `bars` (share, progress, pace, whisker), `chart`
 (the one line chart, prices and levels: older lines behind, marks with words, dates under
 it, a hover you write; `woke_panel::chart::patches` gives it the game's patches), `blocks`
-(rows of bars made of blocks, with hover), `zoomable` (a picture that fits or shows at its
+(rows of bars made of blocks, with hover), `item` (an item by name: picture, tooltip, menu), `item_text` (a whisper's text to its
+item), `price` (numbers with their coins), `zoomable` (a picture that fits or shows at its
 real size), `draw` (the strokes under all lines), `fit` (draws once it knows its width), `help` (the "?"), `in_sight` (rows
 made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
 switch, key caps), `price` (`price_text("6.9 div", 13., poe2)`, with the coins). `parts::look` has the colours. A new one is a file beside them. A picture of the
@@ -159,21 +165,71 @@ picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
 Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
 a name is plain and its menu has the row's own lines only.
 
-## 3. The dock
+## 3. The dock (ready)
 
-`dock::play::Tool` stays the shape of an icon with its card. It gets methods
-with a default body, none changes: a wheel notch, a message closed by the
-player, a card held open by a key. What is new is that a tool is handed in from
-outside (`Play::add`). A `Tool` only reads the feature's state and asks it.
+An icon over the game with its card is a `woke_dock::play::Tool`. A tool of your crate
+is handed in by one line in `crates/app/src/features.rs`, `icons`:
+
+```rust
+if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesIcon(h))), cx) }
+```
+
+- `id` is one of `row::ORDER`. From then on the page's icon of that name counts for
+  nothing, in both games. `make` runs again when the game changes, so nothing is kept in a
+  tool that must last: a `Tool` only reads the feature's state (`h.state()`: none while it
+  is off, so `Look::show` is false) and asks it (`h.act(..)`).
+- `look` says what the icon shows, `card` draws under its title with `Ink` (`ink.px`,
+  `row`, `button`, `chip`, `keys`, `wheel`, `help`: sized for a pinned card too).
+- `changed` runs when the feature's state is another, and once when it's made: put up lines
+  (`w.peek_as(id, key, text, ms)`, `w.unpeek`), or hold the card for a key (`w.hold(id)`,
+  the same key lets go). Compare with what you had, so an old line doesn't come back.
+- `held` hears that its card is held open, by a click or a key, or let go, whoever did it;
+  `World::held` has it for `look` and `card`. `lines` hears which of its lines are still
+  up: one the player closed, or whose time is over, is gone.
+- The wheel over the icon (`Look::wheel`) or a card (`ink.steps`) comes as `act("wheel", "1")`,
+  a click while you play (`Look::game_click`) as `"game-click"`, a part of the card under
+  the name you gave it.
+
+### Prices, and rows in the Ctrl + Space search
+
+- Every price of the league is one list, `woke_net::prices::list::List`, from
+  `book.list()`: read once for whoever holds it, so keep the `Arc` in your feature's state.
+  `item.counted()` is the price to count with (one that looks fake at its usual price);
+  `item.chaos` is what poe.ninja says. Don't read the book's rows into a list of your own.
+- What the book lacks (how much is traded or listed, imbued gems, cluster jewels) is a page
+  of poe.ninja's: `cx.ask_later(Lane::Aside, "ninja-overview", ..)`, see
+  `crates/net/src/prices/overview.rs`. All share one request and one pause.
+- A feature with answers for the search implements `woke_search_rows::Offers`
+  (`crates/search-rows`): plain cards, no window code. The line that hands it in
+  (`searches` in `features.rs`) comes with the search itself (1171).
 
 ## 4. Controls (crates/ui)
 
-All shared looks come from `woke_ui`: today's names without the W. Coming, in
-this order: tabs, segmented, select, menu, popup, toast with Undo, empty, no
-match, skeleton, banner; `rows` (a list that draws what is in sight, with day
-heads that stay, folds and rows of any height) and `table`; fields, item picker;
-badge, stat tiles, strips, bars, sparkline, chart; the folder tree. Several move
-over from `filter-ui/src/parts`: use them from there until they have.
+All shared looks come from `woke_ui::parts`, by what they are:
+
+| You need | It is |
+|---|---|
+| A table: heads that sort, thousands of rows, rows of two heights, the arrow keys | `table`: `Table`, `Sort`, `Col`, `heads`, `Rows`, `key_line`, `time_key` with `stepped` |
+| Nothing yet, nothing found, loading, what went wrong | `states`: `empty_with`, `no_match`, `skeleton`, `banner` |
+| A chip, a change in %, a row with a second line | `states`: `chip`, `chip_button`, `delta`, `list_row` |
+| A box that finds an item, with prices | `picker` |
+| A filter box; a bar for what scrolls | `search`; `scrollbar` |
+| An item by name; a price with its coin | `item`; `price` |
+| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented`; `bits::toggle` |
+| A menu or a popover | `popup` |
+| A note with Undo | `Say::Note` of your window, `Did` of a menu |
+| Stat tiles, a strip, bars, a small line, a chart, blocks, a picture to zoom | `tiles`, `strip`, `bars`, `spark`, `chart`, `blocks`, `zoomable` |
+
+A table in a window, whole: `crates/window/examples/table.rs`. In short:
+
+- Keep one `Table` and one `Sort` in your window. Filter and sort when the rows,
+  the words or the sort change, never in `render`; then `table.top()`.
+- `Body::key` gives its key to `table.key(..)`; `Body::search_box` names the
+  filter box. Then `/`, the arrows, Enter, Down out of the box and Escape in it
+  work as in every table.
+- `Rows::open` is a click on a row and Enter on the picked one. A button inside a
+  row stops its own click.
+- Put the item's tooltip and menu on what `line.cells(..)` gives (`item::names`).
 
 - A row that names an item has the item's tooltip and right-click menu.
 - Sizes by `look::tall`, `look::row_height`; never a font or colour of your own

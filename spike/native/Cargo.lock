@@ -7452,6 +7452,7 @@ name = "woke-dock"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "futures",
  "gpui",
  "gpui_platform",
  "gpui_renderer_wgpu",
@@ -7585,20 +7586,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "woke-market"
-version = "0.0.0"
-dependencies = [
- "flate2",
- "serde",
- "serde_json",
- "woke-base",
- "woke-choices",
- "woke-feature",
- "woke-net",
- "woke-settings",
-]
-
-[[package]]
 name = "woke-net"
 version = "0.0.0"
 dependencies = [
@@ -7728,22 +7715,6 @@ dependencies = [
  "image",
  "serde_json",
  "woke-base",
-]
-
-[[package]]
-name = "woke-search"
-version = "0.0.0"
-dependencies = [
- "flate2",
- "regex",
- "serde",
- "serde_json",
- "unicode-normalization",
- "woke-base",
- "woke-core",
- "woke-net",
- "woke-search-rows",
- "woke-settings",
 ]
 
 [[package]]

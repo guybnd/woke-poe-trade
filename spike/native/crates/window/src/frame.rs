@@ -14,7 +14,7 @@ use woke_ui::parts::popup::{Did, Popups, item, menu};
 use woke_ui::parts::reach::{typing, walk};
 use woke_ui::parts::{On, on};
 use woke_ui::places::Placed as _;
-use woke_ui::text_input::Field;
+use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::{item_picture, picture, shaded, tip};
 
 /// The title bar's height, and that bar alone.
@@ -27,7 +27,7 @@ const NOTE: Duration = Duration::from_secs(5);
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
 /// What a window tells whoever has them all.
-pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, ToGame }
+pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Settings, ToGame }
 /// The mouse is down on the title bar (None) or on edges.
 #[derive(Clone, Copy)]
 struct Drag { by: Option<Sides>, from: Point<Pixels>, start: Start, moving: bool }
@@ -66,10 +66,10 @@ fn screen_of(w: &Window) -> Screen { let s = w.viewport_size(); Screen { w: f32:
 fn zoom_of(s: Screen) -> f64 { f64::from(woke_ui::look::now().panel_zoom(s.h as f32)) }
 
 impl Frame {
-    pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, cx: &mut Context<Self>) -> Frame {
+    pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
-        Frame { screen: Screen { w: 1920., h: 1080. }, kind, spec, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
+        Frame { screen: screen_of(w), kind, spec, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
     }
     /// How big it may be now: its width, its height if it has one, and the most.
     fn size(&self, s: Screen, z: f64) -> (f64, Option<f64>, f64) {
@@ -146,6 +146,12 @@ impl Frame {
     pub(crate) fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.popups.read(cx).any() { self.popups.update(cx, |p, cx| p.close(cx)); return true }
         if std::mem::take(&mut self.choosing) { cx.notify(); return true }
+        // Out of the search box, which is emptied: the keys work again.
+        if self.kept.small.is_none() && let Some(field) = self.body.search_box(cx) && field.read(cx).is_focused(w) {
+            w.focus(&self.body.focus(cx), cx);
+            field.update(cx, |f, cx| if !f.text().is_empty() { f.set("", cx); cx.emit(FieldEvent::Changed) });
+            return true
+        }
         self.kept.small.is_none() && self.body.clone().back_out(w, cx)
     }
 
@@ -218,13 +224,14 @@ impl Frame {
     }
     fn menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), self.kept.size != (None, None), self.choosing);
-        let inner = self.popups.clone();
+        let (inner, gear) = (self.popups.clone(), self.body.has_settings());
         self.popups.update(cx, |p, cx| p.show("window-menu", at, cx, move |_, _| {
             let tell = |f: fn(&mut Frame, &mut Context<Frame>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, |it, cx| f(it, cx))) };
             let mut all = vec![
                 if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into(),
                 item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into(),
             ];
+            if gear { all.push(item("Edit", tell(|_, cx| cx.emit(FrameEvent::Settings))).sign('\u{f013}').into()) }
             if !small { all.push(item(if choosing { "Done choosing anchor" } else { "Choose anchor corner" }, tell(|f, cx| { f.choosing = !f.choosing; cx.notify() })).sign('\u{f13d}').into()) }
             if sized && !small { all.push(item("Reset size", tell(|f, cx| f.own_size(cx))).sign('\u{f0e2}').into()) }
             menu(&inner, all)
@@ -235,7 +242,12 @@ impl Frame {
         let (k, focus) = (&e.keystroke, self.body.focus(cx));
         let plain = !k.modifiers.control && !k.modifiers.alt && !k.modifiers.platform;
         if k.key == "tab" && plain { walk(&focus, k.modifiers.shift, w, cx); return cx.stop_propagation() }
-        if typing(w) { return }
+        if typing(w) {
+            // Down leaves the search box for the rows. They hear it as typed there, so it's the first of them.
+            let from = k.key == "down" && plain && !k.modifiers.shift && self.body.search_box(cx).is_some_and(|f| f.read(cx).is_focused(w));
+            if from && self.body.clone().key(e, w, cx) { w.focus(&focus, cx); cx.stop_propagation() }
+            return
+        }
         if k.key == "/" && plain && let Some(field) = self.body.search_box(cx) {
             let at = field.read(cx).focus_handle(cx);
             w.focus(&at, cx);
@@ -252,12 +264,14 @@ impl Frame {
         let words = head.title.take().unwrap_or_else(|| self.spec.title.into());
         // The dark socket of the bar's right end.
         let right = if set == art::Set::Poe2 { 14. } else { 10. };
+        let gear = !small && self.body.has_settings();
         let ends = div().flex().flex_none().items_center().gap(px(6.))
+            .children(gear.then(|| div().placed("settings").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f013}', XS)).tooltip(tip("Edit")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Settings)))))
             .child(div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx))))
             .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Shut { undo: false }))));
         let (clear, measure) = measured("ends", 60., w, cx);
         let wide = text_width(&words, LABEL, f32::from(LG) * gpui::text_scale(), w);
-        if !small { spare(head, bar - 52. - wide - right - 60.) }
+        if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. }) }
         let own = (!small).then(|| self.head(head));
         let ends = div().absolute().top(px(7.)).right(px(right)).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
         // The crest stands in the middle where it has the room, beside the buttons and the carved ends.

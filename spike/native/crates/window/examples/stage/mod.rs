@@ -1,0 +1,116 @@
+//! A tool's real window off screen, on Linux with no display: for a tool's own
+//! example, `#[path = "../../window/examples/stage/mod.rs"] mod stage;`. It's
+//! worked with the mouse and the keys, and drawn to pictures.
+#![allow(dead_code)]
+use gpui::{prelude::*, *};
+use serde_json::Value;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use woke_ui::places;
+use woke_window::{Told, Windows};
+
+pub struct Stage { pub all: Entity<Windows>, pub order: Vec<i64>, pub entries: Vec<Value>, pub told: Vec<Told> }
+impl Render for Stage {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let all = self.all.read(cx);
+        div().size_full().bg(rgb(0x0b0b0b)).children(self.order.iter().filter_map(|id| all.frame(*id).cloned()))
+    }
+}
+
+pub struct Run { cx: HeadlessAppContext, win: WindowHandle<Stage>, out: PathBuf, pub tag: String }
+impl Run {
+    /// `add`: puts the tool's windows in. `entries`: theirs in the settings.
+    pub fn new(out: PathBuf, tag: &str, poe2: bool, screen: (f32, f32), entries: Vec<Value>, add: impl FnOnce(&mut Windows)) -> Run {
+        std::fs::create_dir_all(&out).unwrap();
+        places::on();
+        let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../out/assets");
+        let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
+        let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
+        cx.allow_parking();
+        cx.update(|cx| { woke_ui::init(&assets, cx); cx.set_reduce_motion(true) });
+        let win = cx.open_window(size(px(screen.0), px(screen.1)), |w, cx| {
+            let all = cx.new(|_| { let mut a = Windows::new(poe2); add(&mut a); a });
+            cx.new(|cx| {
+                cx.subscribe(&all, |s: &mut Stage, all, e: &Told, cx| {
+                    s.told.push(*e);
+                    match *e {
+                        Told::Front(id) => { s.order.retain(|o| *o != id); s.order.push(id) }
+                        Told::Kept(id) => { if let Some(x) = s.entries.iter_mut().find(|x| x["wmId"] == id) { all.read(cx).keep(id, x, cx) } }
+                        _ => {}
+                    }
+                    cx.notify();
+                }).detach();
+                // As the app does.
+                cx.on_focus_lost(w, |s: &mut Stage, w, cx| if let Some(id) = s.order.last() { s.all.read_with(cx, |a, cx| a.focus(*id, cx)).iter().for_each(|f| w.focus(f, cx)) }).detach();
+                Stage { all, order: vec![], told: vec![], entries }
+            })
+        }).unwrap();
+        let mut r = Run { cx, win, out, tag: tag.into() };
+        r.with(|s, _, cx| s.all.update(cx, |a, cx| a.see(true, cx)));
+        r
+    }
+    pub fn with<R>(&mut self, f: impl FnOnce(&mut Stage, &mut Window, &mut Context<Stage>) -> R) -> R { let r = self.win.update(&mut self.cx, f).unwrap(); self.cx.run_until_parked(); r }
+    fn raw(&mut self, f: impl FnOnce(&mut Window, &mut App)) { let w: AnyWindowHandle = self.win.into(); self.cx.update(|cx| w.update(cx, |_, w, cx| { w.draw(cx).clear(cx); f(w, cx) }).unwrap()); self.cx.run_until_parked() }
+    /// Lets what other threads have said reach the window.
+    pub fn settle(&mut self) { for _ in 0..3 { std::thread::sleep(Duration::from_millis(30)); self.cx.advance_clock(Duration::from_millis(20)); self.cx.run_until_parked(); self.raw(|w, _| w.refresh()) } }
+    /// So much later, for what runs by the clock.
+    pub fn later(&mut self, by: Duration) { self.cx.advance_clock(by); self.settle() }
+    pub fn all(&mut self, name: &str) -> Vec<Bounds<Pixels>> {
+        let scale = self.with(|_, w, _| w.scale_factor());
+        // Measured pictures of a window need a second look.
+        for _ in 0..3 { self.raw(|w, cx| { w.refresh(); let _ = places::taken(); w.draw(cx).clear(cx); }); }
+        let [areas, words] = places::taken();
+        areas.iter().chain(&words).filter(|a| a.0 == name).map(|(_, b)| { let at = |i: usize| px(b[i] as f32 / scale); Bounds::new(point(at(0), at(1)), size(at(2), at(3))) }).collect()
+    }
+    /// What is called that, as last drawn: the last of those is the one on top.
+    pub fn find(&mut self, name: &str) -> Option<Bounds<Pixels>> { self.all(name).pop() }
+    pub fn at(&mut self, name: &str) -> Bounds<Pixels> { self.find(name).unwrap_or_else(|| panic!("{}: no \"{name}\"", self.tag)) }
+    /// Waits for it, 5 s at most.
+    pub fn wait(&mut self, name: &str) -> Bounds<Pixels> {
+        let end = Instant::now() + Duration::from_secs(5);
+        loop { self.settle(); if let Some(b) = self.find(name) { return b } assert!(Instant::now() < end, "{}: \"{name}\" never came", self.tag) }
+    }
+    pub fn gone(&mut self, name: &str) {
+        let end = Instant::now() + Duration::from_secs(5);
+        loop { self.settle(); if self.find(name).is_none() { return } assert!(Instant::now() < end, "{}: \"{name}\" stayed", self.tag) }
+    }
+    pub fn hover(&mut self, p: Point<Pixels>) { self.raw(|w, cx| { w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: p, pressed_button: None, modifiers: Default::default() }), cx); w.draw(cx).clear(cx); }); }
+    pub fn press(&mut self, button: MouseButton, p: Point<Pixels>, click_count: usize, modifiers: Modifiers) {
+        self.hover(p);
+        self.raw(|w, cx| {
+            w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button, position: p, modifiers, click_count, first_mouse: false }), cx);
+            w.draw(cx).clear(cx);
+            w.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button, position: p, modifiers, click_count }), cx);
+        });
+    }
+    pub fn left(&mut self, p: Point<Pixels>) { self.press(MouseButton::Left, p, 1, Modifiers::default()) }
+    pub fn click(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Left, p, 1, Modifiers::default()) }
+    pub fn right(&mut self, name: &str) { let p = self.at(name).center(); self.press(MouseButton::Right, p, 1, Modifiers::default()) }
+    pub fn drag(&mut self, from: Point<Pixels>, to: Point<Pixels>) {
+        let moved = |position, held| PlatformInput::MouseMove(MouseMoveEvent { position, pressed_button: held, modifiers: Default::default() });
+        self.raw(|w, cx| {
+            w.dispatch_event(moved(from, None), cx);
+            w.draw(cx).clear(cx);
+            w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Left, position: from, modifiers: Default::default(), click_count: 1, first_mouse: false }), cx);
+            w.draw(cx).clear(cx);
+            for part in [0.3, 0.7, 1.] { w.dispatch_event(moved(point(from.x + (to.x - from.x) * part, from.y + (to.y - from.y) * part), Some(MouseButton::Left)), cx); w.draw(cx).clear(cx); }
+            w.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position: to, modifiers: Default::default(), click_count: 1 }), cx);
+        });
+    }
+    pub fn key(&mut self, k: &'static str) { self.raw(|w, cx| { w.dispatch_keystroke(Keystroke { key_char: (k.chars().count() == 1).then(|| k.into()), ..Keystroke::parse(k).unwrap() }, cx); }) }
+    pub fn open(&mut self, i: usize, to: Option<Value>) { self.with(|s, w, cx| { let e = s.entries[i].clone(); assert!(s.all.update(cx, |a, cx| a.open(&e, to.as_ref(), Duration::ZERO, w, cx))) }); self.settle() }
+    pub fn back(&mut self, id: i64) -> bool { self.with(|s, w, cx| s.all.clone().update(cx, |a, cx| a.back_out(id, w, cx))) }
+    /// As big and where that window is drawn now.
+    pub fn place(&mut self, id: i64) -> Bounds<Pixels> { let _ = self.find("title"); self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).place(cx).0) }
+    pub fn shot(&mut self, name: &str) {
+        self.settle();
+        let all = self.cx.capture_screenshot(self.win.into()).unwrap();
+        // The windows and what lies over them, not the empty game round them.
+        let ground = *all.get_pixel(0, 0);
+        let (mut x, mut y) = ((all.width(), 0), (all.height(), 0));
+        for (px, py, p) in all.enumerate_pixels() { if *p != ground { x = (x.0.min(px), x.1.max(px + 1)); y = (y.0.min(py), y.1.max(py + 1)) } }
+        let all = if x.0 < x.1 { image::imageops::crop_imm(&all, x.0, y.0, x.1 - x.0, y.1 - y.0).to_image() } else { all };
+        all.save(self.out.join(format!("{name}-{}.png", self.tag))).unwrap();
+    }
+}

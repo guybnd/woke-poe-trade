@@ -683,7 +683,7 @@ impl Overlay {
             (Opens::Native, Some(id)) => return self.open_own(id, to, window, cx),
             (Opens::Native, None) => { let id = self.new_own(kind, cx); return self.open_own(id, to, window, cx) }
             (Opens::Page, Some(id)) => return self.tools.update(cx, |t, cx| t.set(id, true, cx)),
-            (Opens::Filter, _) => return self.open_loot_at(None, window, cx),
+            (Opens::Filter, _) => { self.open_loot_at(None, window, cx); return self.keys_here(cx) }
             _ => {}
         }
         // It has no window that could be open.
@@ -695,14 +695,16 @@ impl Overlay {
         let page = self.settings.borrow().book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).map(|m| m.id.clone());
         self.settings_page(page.as_deref(), cx);
     }
-    fn settings_page(&mut self, page: Option<&str>, cx: &mut Context<Self>) {
+    fn settings_page(&mut self, page: Option<&str>, cx: &mut Context<Self>) { self.settings_at(page.map(|p| format!("settings::page={p}")), cx) }
+    /// `at`: a page, or the tool with that number, as the settings window reads it (SettingsShell.vue).
+    fn settings_at(&mut self, at: Option<String>, cx: &mut Context<Self>) {
         let id = {
             let mut s = self.settings.borrow_mut();
             let Some(w) = s.widget_mut("settings") else { return };
-            if let Some(page) = page {
+            if let Some(at) = at {
                 let mut flags: Vec<serde_json::Value> = w["wmFlags"].as_array().cloned().unwrap_or_default();
-                flags.retain(|f| !f.as_str().is_some_and(|f| f.starts_with("settings::page=")));
-                flags.push(format!("settings::page={page}").into());
+                flags.retain(|f| !f.as_str().is_some_and(|f| f.starts_with("settings::page=") || f.starts_with("settings::widget=")));
+                flags.push(at.into());
                 w["wmFlags"] = flags.into();
             }
             w["wmId"].as_i64()
@@ -1103,7 +1105,7 @@ impl Overlay {
                 let disk = loot::disk(game, Some(&folder));
                 // Nothing saved: nothing to keep, and nothing read.
                 if saved && !disk.dir.join("settings.json").exists() { return Ok(None) }
-                let mut m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), clusters.as_ref(), &league, sources.league_start);
+                let mut m = loot::market_of(&market.prices.book(), clusters.as_ref(), &league, sources.league_start);
                 if !saved { return Ok(Some(m)) }
                 // Without the build it was saved with, a filter isn't written.
                 let data = data.or_else(|| build.as_ref().and_then(|_| new_data::read(game).ok()).map(|b| b.kit.data.clone()));
@@ -2134,7 +2136,7 @@ pub fn run(args: &[String]) {
                 // A box that had the keyboard is gone: Escape and the overlay's key still work.
                 cx.on_focus_lost(window, |this: &mut Overlay, w, cx| { let to = this.front_focus(cx).unwrap_or_else(|| this.keys.clone()); w.focus(&to, cx) }),
             ];
-            let play = play::new(settings.clone(), log && told, window, cx);
+            let play = play::new(settings.clone(), log && told, &host.features, window, cx);
             let kept = kept::new(cx);
             let marks = marks::new(host.clone(), settings.clone(), window, cx);
             let web = cx.new(Web::new);

@@ -8,6 +8,7 @@ use crate::{DIM, FAINT, PANEL, SLOT_LINE, Shared, caps, glyph, tool_icon};
 use gpui::*;
 use gpui::prelude::FluentBuilder as _;
 use serde_json::Value;
+use futures::StreamExt as _;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -234,6 +235,13 @@ impl Play {
         p
     }
     pub fn core(&self) -> &Core { &self.core }
+    /// The icon of a feature, from its own crate. `make`: for each game anew; none for a game without it.
+    /// It's asked again whenever the feature's state is another. Its name is one of `row::ORDER`.
+    pub fn add<F: woke_feature::Feature>(&mut self, of: &woke_feature::Handle<F>, make: impl Fn(woke_feature::Handle<F>, Game) -> Option<Box<dyn super::Tool>> + 'static, cx: &mut Context<Self>) {
+        let (mut rings, of) = (of.watch(), of.clone());
+        let n = self.with(cx, |c| c.add(Box::new(move |game| make(of.clone(), game))));
+        cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |p, cx| p.with(cx, |c| c.changed(n))).is_err() { break } }).detach();
+    }
     /// From now on `PlayEvent::Where` says where everything is.
     pub fn tell_where(&mut self) { self.words = Some(Words::default()) }
 

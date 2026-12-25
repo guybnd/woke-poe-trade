@@ -9,7 +9,6 @@ pub mod history;
 pub mod imbue;
 pub mod list;
 pub mod lookup;
-pub mod market;
 pub mod overview;
 pub mod poe2;
 pub mod search;
