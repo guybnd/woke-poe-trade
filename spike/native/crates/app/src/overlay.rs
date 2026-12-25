@@ -360,6 +360,8 @@ pub struct Overlay {
     stuck: Option<Instant>,
     /// Runs since the last window closed: then unused memory goes back.
     unused: Option<Task<()>>,
+    /// A window of our own was on screen since then.
+    windows_used: Cell<bool>,
     /// Asks where the mouse is, after an opening.
     mouse_again: Option<Task<()>>,
     /// Cluster jewels' prices, only the filter's.
@@ -949,6 +951,7 @@ impl Overlay {
         let seen = self.windows_seen();
         let play = self.stays_seen();
         let own = self.windows.update(cx, |w, cx| { w.see_or_play(seen, play, cx); if seen { w.cover(cx) } else { vec![] } });
+        if !own.is_empty() { self.windows_used.set(true) }
         // The page's windows make way for the scan area's box, all of them: it's moved anywhere.
         let area = self.area_drawn(cx).map(|_| Bounds::new(Point::default(), screen));
         let front = loot.into_iter().chain(area).chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden));
@@ -2002,11 +2005,16 @@ impl Overlay {
         platform::send(Cmd::StopTrack);
         // The dock stays while the overlay has the keyboard.
         self.on_screen();
+        self.rest_soon(cx);
+        cx.notify();
+    }
+    /// What was open is shut: unless something opens again, the memory it needed goes back.
+    fn rest_soon(&mut self, cx: &mut Context<Self>) {
+        self.windows_used.set(false);
         self.unused = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(UNUSED).await;
             let _ = this.update(cx, |this, cx| this.give_back(cx));
         }));
-        cx.notify();
     }
     /// Closed by the player: the game gets the keyboard back.
     fn shut_side_menu(&mut self, cx: &mut Context<Self>) -> bool {
@@ -2023,7 +2031,11 @@ impl Overlay {
         self.kept_opened(false, cx);
         self.filter_told_open(cx);
         self.playing(cx);
-        if self.open.is_some() { self.close(cx) } else { self.on_screen() }
+        if self.open.is_some() { self.close(cx) } else {
+            self.on_screen();
+            // The tools' page says so of its own windows (`ToolsEvent::Quiet`), and of nobody else's.
+            if self.windows_used.get() { self.rest_soon(cx) }
+        }
         cx.notify();
         platform::send(Cmd::FocusGame);
     }
@@ -2393,6 +2405,7 @@ pub fn run(args: &[String]) {
                 held_key: None,
                 stuck: None,
                 unused: None,
+                windows_used: Cell::default(),
                 mouse_again: None,
                 clusters: None,
                 filter: None,
