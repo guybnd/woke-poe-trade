@@ -97,7 +97,7 @@ fn card(s: &State, v: &View, ink: &Ink) -> Vec<AnyElement> {
     let loaded = s.prices_at.is_some();
     if v.of.id == BETRAYAL { return syndicate(s, money, loaded) }
     if v.of.id == EXPEDITION && !s.poe2 { return vendors(s, v, money, loaded, ink) }
-    if v.of.groups.is_empty() { return vec![div().px(PAD).pt(px(4.)).pb(px(8.)).body(XS).text_color(DIM).child(v.of.tips[0].clone()).into_any_element()] }
+    if v.of.groups.is_empty() { return vec![div().px(PAD).pt(px(4.)).pb(px(8.)).body(SM).text_color(DIM).child(v.of.tips[0].clone()).into_any_element()] }
     Prices { groups: on_card(v.of, &v.groups, loaded), loaded, money, set, popups: ink.popups(), top: Some(ROWS), pick: None }.show()
 }
 /// Who isn't where you want them yet, or the slots worth having.
@@ -111,7 +111,7 @@ fn syndicate(s: &State, money: Money, loaded: bool) -> Vec<AnyElement> {
         return std::iter::once(group(format!("Goals · {} of {} in place", done.len(), goals.len()), set).into_any_element()).chain(open.into_iter().map(|g| {
             let now = at(&g.member).and_then(|d| divisions().get(d)).map_or("where now?".into(), |d| format!("now {}", d.0));
             row().placed(SharedString::from(format!("goal-{}", g.member))).child(div().flex().flex_1().min_w_0().gap(px(4.)).child(lead(&g.member)).child(div().truncate().child(format!("→ {}", divisions()[g.division].0))))
-                .child(div().flex_none().body(XS).text_color(DIM).child(now)).into_any_element()
+                .child(div().flex_none().body(SM).text_color(DIM).child(now)).into_any_element()
         })).collect();
     }
     let mut out = vec![group("Most valuable slots", set).into_any_element()];
@@ -140,7 +140,7 @@ fn vendors(s: &State, v: &View, money: Money, loaded: bool, ink: &Ink) -> Vec<An
     if !loaded { out.push(skeleton("waits", 4).into_any_element()) }
     else if all.is_empty() { out.push(faint("poe.ninja has no prices for these.").into_any_element()) }
     out.extend(all.iter().enumerate().filter(|(i, _)| Some(*i) != here).map(|(_, r)| {
-        row().id(SharedString::from(format!("vendor-{}", r.of.name))).child(item(r)).children(r.tag.clone().map(|t| div().flex_none().body(XS).text_color(DIM).child(t))).child(div().flex_1()).child(money.each("price", r.chaos)).child(week(r).unwrap_or_else(|| div().id("week").flex_none().w(px(40.)))).into_any_element()
+        row().id(SharedString::from(format!("vendor-{}", r.of.name))).child(item(r)).children(r.tag.clone().map(|t| div().flex_none().body(SM).text_color(DIM).child(t))).child(div().flex_1()).child(money.each("price", r.chaos)).child(week(r).unwrap_or_else(|| div().id("week").flex_none().w(px(40.)))).into_any_element()
     }));
     out
 }
