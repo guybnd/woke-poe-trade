@@ -3,6 +3,7 @@
 //! The alerts and the saving work with no window open (SHARED.md).
 pub mod alerts;
 pub mod browse;
+pub mod decks;
 pub mod feature;
 pub mod flip_tool;
 mod flip_weights;
