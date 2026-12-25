@@ -203,7 +203,7 @@ function show (n: NewsItem, e?: MouseEvent) {
   }
   const wmId = w.wmId
   // On the tab the line is about (goto.ts).
-  if (n.goto) requestGoto(wmId, n.goto, NEWS_SPOTS[n.id])
+  if (n.goto) requestGoto(w, n.goto, NEWS_SPOTS[n.id])
   nextTick(() => nextTick(() => {
     showWithOverlay(wm, wmId)
     pushHostConfig()

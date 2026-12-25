@@ -217,6 +217,8 @@ impl Touch {
         out.push(Act::Over(self.over.clone()));
     }
 
+    /// A button is thought to be held.
+    pub fn holds(&self) -> bool { !self.held.is_empty() }
     /// `any_down`: asked only if a button is thought to be held; a release can go unseen.
     pub fn moved(&mut self, at: (i32, i32), any_down: impl FnOnce() -> bool, now: f64) -> Vec<Act> {
         let mut out = vec![];

@@ -140,20 +140,15 @@ Controls are in `crates/ui/src/parts`: `popup` (menus), `choose` (dropdown,
 segmented buttons, a box that suggests names, a number box), `search`, `slider`,
 `number` (typed in place), `tick`, `spark` (a bare line, or `marked`: by time, with
 moments and levels), `strip` (a stretch of time as blocks with marks), `tiles` (named
-numbers: a grid of boxes, or a row of `cells`), `bars` (share, pace, whisker), `fit` (draws
-once it knows its width), `help` (the "?"), `in_sight` (rows
+numbers: a grid of boxes, or a row of `cells`), `bars` (share, progress, pace, whisker), `chart`
+(the one line chart, prices and levels: older lines behind, marks with words, dates under
+it, a hover you write; `woke_panel::chart::patches` gives it the game's patches), `blocks`
+(rows of bars made of blocks, with hover), `zoomable` (a picture that fits or shows at its
+real size), `draw` (the strokes under all lines), `fit` (draws once it knows its width), `help` (the "?"), `in_sight` (rows
 made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
-switch, key caps), `price` (`price_text("6.9 div", 13., poe2)`, with the coins). `parts::look` has the colours. A new one is a file beside them. A picture of the
-number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`.
-
-**Items by name** (`parts::item`), of the played game, swapped with it by the app:
-`item::names(div().id(..), Named::new(name).kind(type).variant(v), &at.popups, || vec![..the row's own lines..])`
-gives a row the game tooltip and the item's right-click menu; `item::art` is its
-picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
-("UniqueArmour"), for where a list knows it. `item::is(Is::Unique, name)` and
-`item::bases(unique)` answer what a name is. What a menu did ("Watching X", with
-Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
-a name is plain and its menu has the row's own lines only.
+switch, key caps). `parts::look` has the colours. A new one is a file beside them. A picture of the
+number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`; of the chart,
+blocks and picture, with the mouse on them: `--example controls -- out/assets <folder>`.
 
 ## 3. The dock
 

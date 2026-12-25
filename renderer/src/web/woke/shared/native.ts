@@ -41,12 +41,16 @@ export function tellHeard (heard: string): void {
 export function heardBefore (): string | undefined {
   return (globalThis as { wokeHeard?: string }).wokeHeard
 }
+/** The page opens a window that is all the app's. */
+export function openNatively (id: number, wmType: string): void {
+  (window as { wokeTell?: (what: object) => void }).wokeTell?.({ open: wmType, id })
+}
 // What's new's Show me on a window the native app draws: the app opens it on
 // the spot. False: the page's own window does.
-export function showMeNatively (wmType: string, spot?: string, tab?: string): boolean {
+export function showMeNatively (wmType: string, spot?: string, tab?: string, id?: number): boolean {
   if (!list()?.includes(wmType)) return false
   const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
-  app?.postMessage('!' + JSON.stringify({ showMe: wmType, spot, tab }))
+  app?.postMessage('!' + JSON.stringify({ showMe: wmType, spot, tab, id }))
   return app != null
 }
 // Ctrl+Space's loot filter commands: the native app steps the filter it draws.
