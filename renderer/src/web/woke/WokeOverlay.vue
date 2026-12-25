@@ -9,7 +9,7 @@
   <ToolkitHealth />
   <WhatsNew v-if="newsUnseen" />
   <TreeOverlay v-if="!windowIsNative(POB_BUILDS_TYPE)" />
-  <AtlasOverlay />
+  <AtlasOverlay v-if="!windowIsNative(ATLAS_TYPE)" />
   <OverlayLayer />
   <GameTooltip />
   <!-- Tooltips dragged off their row while pinned (tooltip.ts parkTip). -->
@@ -32,6 +32,7 @@ import OverlayLayer from './ui/OverlayLayer.vue'
 import TreeOverlay from './pob-builds/TreeOverlay.vue'
 import { POB_BUILDS_TYPE } from './pob-builds/widget'
 import AtlasOverlay from './atlas/AtlasOverlay.vue'
+import { ATLAS_TYPE } from './atlas/widget'
 import GameTooltip from './ui/tooltip/GameTooltip.vue'
 import { parkedTips } from './ui/tooltip/tooltip'
 import HelpCard from './ui/HelpCard.vue'

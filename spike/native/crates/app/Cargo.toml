@@ -30,6 +30,7 @@ woke-regex-library = { path = "../regex-library" }
 woke-net = { path = "../net" }
 woke-boss-runs = { path = "../boss-runs" }
 woke-settings-window = { path = "../settings-window" }
+woke-atlas = { path = "../atlas" }
 woke-builds = { path = "../builds" }
 woke-on-tree = { path = "../on-tree" }
 woke-campaign = { path = "../campaign" }

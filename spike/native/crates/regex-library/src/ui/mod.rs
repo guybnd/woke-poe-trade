@@ -265,6 +265,12 @@ impl Body for RegexWindow {
     }
     fn beside(&mut self, w: &mut Window, cx: &mut Context<Self>) -> Option<woke_window::Beside> { self.site(w, cx) }
     fn go(&mut self, to: &Value, w: &mut Window, cx: &mut Context<Self>) {
+        // An Atlas strategy's own.
+        if let Some(folder) = to["folder"].as_str() {
+            self.typed("", cx);
+            saved_tree::act(self, w, cx, |t, l| t.open(l, folder));
+            return cx.notify()
+        }
         // Picked in the Ctrl + Space search.
         let Some((s, id)) = self.state().zip(to["saved"].as_str().and_then(|i| i.parse::<i64>().ok())) else { return };
         let Some(r) = s.library.get(id) else { return };

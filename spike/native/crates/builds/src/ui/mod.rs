@@ -2,6 +2,7 @@
 //! folders. The one that's looked at stands beside the list, and its passive
 //! tree beside that, in the same window.
 mod bits;
+pub mod board;
 mod character;
 mod detail;
 mod dock;
@@ -212,6 +213,7 @@ impl Host for BuildsWindow {
             always: vec![icon_button("use", '\u{f058}', if used { "In use" } else { "Use build" }).when(used, |d| d.text_color(ACCENT))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); if !used { this.feature.act(Do::Use(rel.clone())) } })).into_any_element()],
             active: s.picked_build().is_some_and(|p| p.id == id),
+            ..Line::default()
         }
     }
     fn guess(&mut self, _: i64) -> f32 { 44. }

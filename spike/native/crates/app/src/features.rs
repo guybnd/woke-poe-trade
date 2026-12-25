@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
+use woke_atlas::{feature::Atlas, ui::{AtlasIcon, AtlasWindow}};
 use woke_boss_runs::feature::BossRuns;
 use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
 use woke_builds::{feature::Builds, ui::{BuildIcon, BuildsWindow}};
@@ -27,7 +28,6 @@ use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_regex_library::{feature::Regexes, ui::RegexWindow};
 use woke_scrying::{feature::Scrying, ui::ScryingWindow};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
-use woke_search::kept::Strategies;
 use woke_search_rows::{Offers, saved::{Keeps, SavedItems}};
 use woke_settings::Game;
 use woke_settings_window::{feature::Options, ui::SettingsWindow};
@@ -60,7 +60,8 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     to.add(Craft::new);
     to.add(LabGems::default);
     let builds = to.add(|| Builds::new(Arc::new(Asks { root })));
-    let from = Sources { build: Some(woke_builds::drawn::source(builds)), atlas: None };
+    let atlas = to.add(|| Atlas::new(crate::paths::data));
+    let from = Sources { build: woke_builds::drawn::source(builds), atlas: woke_atlas::drawn::source(atlas) };
     to.add(move || OnTree::new(drawn.clone(), from.clone()));
     to.add(Recorder::default);
     to.add(Market::default);
@@ -96,6 +97,7 @@ pub fn windows(of: &Features, to: &mut Windows) {
         let searches = of.get::<Searches>();
         to.add(move |at, w, cx| BuildsWindow::new(at, h.clone(), searches.clone(), w, cx))
     }
+    if let Some(h) = of.get::<Atlas>() { to.add(move |at, w, cx| { let mine = h.of(at.id); AtlasWindow::new(at, mine, w, cx) }) }
     if let Some((h, saved)) = of.get::<Market>().zip(of.get::<Recorder>()) { to.add(move |at, w, cx| { let mine = h.of(at.id); MarketWindow::new(at, mine, saved.clone(), w, cx) }) }
     if let Some(h) = of.get::<Flips>() { to.add(move |at, w, cx| { let mine = h.of(at.id); FlipsWindow::new(at, mine, w, cx) }) }
     if let Some(h) = of.get::<Decks>() { to.add(move |at, w, cx| DecksWindow::new(at, h.clone(), w, cx)) }
@@ -111,7 +113,7 @@ pub const NO_WINDOW: [&str; 2] = [GUIDE, woke_settings::opens::SEARCH];
 pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
     let mut saved: Vec<Arc<dyn Keeps>> = vec![];
     if let Some(h) = of.get::<Regexes>() { saved.push(Arc::new(woke_regex_library::search_box::InSearch(h))) }
-    saved.push(Arc::new(Strategies));
+    if let Some(h) = of.get::<Atlas>() { saved.push(Arc::new(woke_atlas::search_box::InSearch(h))) }
     if let Some(h) = of.get::<Builds>() { saved.push(Arc::new(woke_builds::search_box::InSearch::new(h))) }
     if let Some(h) = of.get::<Searches>() { saved.push(Arc::new(woke_searches::search_box::InSearch(h))) }
     let mut all: Vec<Arc<dyn Offers>> = vec![Arc::new(SavedItems(saved))];
@@ -139,6 +141,7 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     }
     if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx); }
     if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx); }
+    if let Some(h) = of.get::<Atlas>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(AtlasIcon::new(h)) as _), cx); }
     if let Some(h) = of.get::<Mechanics>() { to.add(&h, |h, _| Some(Box::new(MechanicsIcon::new(h))), cx); }
     if let Some(h) = of.get::<Essences>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(EssenceIcon::new(h)) as _), cx); }
     if let Some(h) = of.get::<Solver>() { to.add(&h, |h, game| (game == Game::Poe2).then(|| Box::new(SolverIcon::new(h)) as _), cx); }

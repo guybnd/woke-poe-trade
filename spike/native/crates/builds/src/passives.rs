@@ -74,7 +74,7 @@ pub type Nodes = IndexMap<u64, Arc<Node>>;
 
 /// A picture with many small ones on it, and where each is: x, y, width, height.
 #[derive(Clone, Debug, Deserialize)]
-pub struct Sheet { pub url: String, #[serde(default)] pub spare: Option<String>, pub coords: HashMap<String, [f64; 4]> }
+pub struct Sheet { pub url: String, /** Of the app's own, in its data folder; else it's found by the address. */ #[serde(skip)] pub spare: Option<String>, pub coords: HashMap<String, [f64; 4]> }
 #[derive(Clone, Debug, Default)]
 pub struct Art {
     /// x, y, the sprite behind it ("" for none), and whether it's half a circle.
@@ -133,6 +133,10 @@ impl Passives {
         let bad = |e: serde_json::Error| format!("The passive tree didn't load ({}: {e})", path.display());
         let all = if poe2 { Passives::of2(serde_json::from_slice(&bytes).map_err(bad)?) } else { Passives::of1(serde_json::from_slice(&bytes).map_err(bad)?).map_err(bad)? };
         Ok(Passives { root: data_root.into(), ..all })
+    }
+    /// Another tree in the same shape, for the painter: the atlas's.
+    pub fn drawn_as(root: PathBuf, nodes: Nodes, art: Art) -> Passives {
+        Passives { poe2: false, root, nodes, jewel_slots: vec![], art, masteries: HashMap::new(), clusters: None, version: String::new(), classes: vec![], links: vec![] }
     }
     fn of1(f: File1) -> Result<Passives, serde_json::Error> {
         let mut nodes = Nodes::with_capacity(f.nodes.len());

@@ -140,6 +140,13 @@ impl Frame {
             Say::Note(text, undo) => self.note(text.clone(), undo.clone(), cx),
         }
     }
+    fn shut(&mut self, undo: bool, cx: &mut Context<Self>) { if !self.asks(cx) { cx.emit(FrameEvent::Shut { undo }) } }
+    /// Whole again, if it has something to ask: its bar alone can't show that.
+    pub(crate) fn asks(&mut self, cx: &mut Context<Self>) -> bool {
+        let asks = self.body.asks(cx);
+        if asks { self.small(false, cx) }
+        asks
+    }
     pub(crate) fn sight(&mut self, up: bool, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.up, up) != up { self.body.up(up, cx) }
         // Back again, it doesn't come with an old menu open.
@@ -278,7 +285,7 @@ impl Frame {
             let mut all = vec![];
             if shrinks { all.push(if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into()) }
             // A page alone is gone once it's shut, so there is nothing to have back.
-            if !paged { all.push(item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into()) }
+            if !paged { all.push(item("Hide window", tell(|f, cx| f.shut(true, cx))).sign('\u{f00d}').into()) }
             if gear { all.push(item("Edit", tell(|_, cx| cx.emit(FrameEvent::Settings))).sign('\u{f013}').into()) }
             if !small { all.push(item(if choosing { "Done choosing anchor" } else { "Choose anchor corner" }, tell(|f, cx| { f.choosing = !f.choosing; cx.notify() })).sign('\u{f13d}').into()) }
             if sized && !small { all.push(item("Reset size", tell(|f, cx| f.own_size(cx))).sign('\u{f0e2}').into()) }
@@ -328,7 +335,7 @@ impl Frame {
                     .tooltip(tip(if on { "Pinned: stays open while you play. Click to unpin" } else { "Pin: stay open when you go back to the game" })).on_click(cx.listener(|f, _, _, cx| f.pin(cx)))
             }))
             .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))))
-            .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Shut { undo: false }))));
+            .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
         let (clear, measure) = measured("ends", 60., w, cx);
         let wide = text_width(&words, LABEL, f32::from(LG) * gpui::text_scale(), w);
         if !small { spare(head, bar - 52. - wide - right - if gear { 86. } else { 60. } - if self.body.pins() { 26. } else { 0. }) }
