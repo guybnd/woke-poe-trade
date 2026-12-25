@@ -105,7 +105,7 @@ mod tests {
             }
         }
     }
-    /// As in today's app for sales. Asks for your own listing count them too; today's app takes chaos, divines and exalts there.
+    /// As in today's app for sales.
     #[test]
     fn sales_count_every_orb_without_a_divine() {
         for (poe2, orb, tag) in [(false, "Orb of Alteration", "alt"), (true, "Greater Exalted Orb", "greater-exalted-orb")] {
@@ -116,14 +116,16 @@ mod tests {
             assert_eq!(["chaos", "divine", "exalted", tag].map(|t| other.chaos(2.0, t)), [Some(2.0), None, None, None]);
         }
     }
-    /// A suggested price goes by every ask, whatever orb it's in.
+    /// A suggested price goes by asks in chaos, divines and PoE 2's exalts, whatever else has a rate.
     #[test]
-    fn asks_in_every_orb() {
+    fn asks_a_suggestion_goes_by() {
         let at = |amount: f64, orb: &str| Listing { id: format!("{amount} {orb}"), price_amount: amount, price_currency: orb.into(), ..Default::default() };
-        for (poe2, orb, tag) in [(false, "Orb of Alteration", "alt"), (true, "Greater Exalted Orb", "greater-exalted-orb")] {
-            let w = Worth::from_book(&book(poe2, &[("Divine Orb", 200.0), (orb, 0.5)]), PriceUnit::Chaos, "Now");
-            let found = crate::table::asks::asks(&[at(3.0, "chaos"), at(4.0, tag), at(1.0, "mystery")], &HashMap::new(), &w);
-            assert_eq!((found.chaos, found.cheapest.map(|c| c.currency)), (vec![2.0, 3.0], Some(tag.into())));
+        let all = [at(1.0, "aug"), at(1.0, "regal"), at(4.0, "exalted"), at(3.0, "chaos"), at(1.0, "divine"), at(0.0, "chaos")];
+        for (poe2, chaos, first) in [(false, vec![3.0, 200.0], "chaos"), (true, vec![2.0, 3.0, 200.0], "exalted")] {
+            let w = Worth::from_book(&book(poe2, &[("Divine Orb", 200.0), ("Exalted Orb", 0.5), ("Orb of Augmentation", 0.01), ("Regal Orb", 0.1)]), PriceUnit::Exalt, "Now");
+            assert!(all[..5].iter().all(|l| w.listing(l).is_some()), "each has a rate");
+            let found = crate::table::asks::asks(&all, &HashMap::new(), &w);
+            assert_eq!((found.chaos, found.cheapest.map(|c| c.currency)), (chaos, Some(first.into())));
         }
     }
 }

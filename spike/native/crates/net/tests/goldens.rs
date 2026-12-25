@@ -429,9 +429,9 @@ fn insights(i: &Value) -> Value {
         .collect();
     let mut sorted: Vec<&rows::Row> = rows.iter().collect();
     rows::sort_by_value(&mut sorted, |r| ins.prices.get(&lead(r).listing.id).copied());
-    // Today's asks count chaos, divines and PoE 2's exalts alone, its quotes chaos and divines.
-    let few = |exalt: Option<f64>| Worth { rates, other: exalt.map(|e| ("exalted".into(), e)).into_iter().collect() };
-    let a = asks::asks(&plain, &ins.dropped, &few(rates.exalt));
+    let a = asks::asks(&plain, &ins.dropped, &worth);
+    // Today's quotes, without an exalt's rate, count chaos and divines.
+    let few = Worth { rates, other: HashMap::new() };
     json!({
         "insight": ins,
         "rows": shown,
@@ -439,7 +439,7 @@ fn insights(i: &Value) -> Value {
         "unvalued": insight::one_unvalued_currency(&plain, &worth),
         "units": plain.iter().map(|l| worth.your_unit(l.price_amount, &l.price_currency)).collect::<Vec<_>>(),
         "asks": a,
-        "quote": unid::quote(&plain, &few(None), 3)
+        "quote": unid::quote(&plain, &few, 3)
     })
 }
 
