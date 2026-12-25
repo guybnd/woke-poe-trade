@@ -165,6 +165,39 @@ pub struct Sync {
     /// In the order they were found.
     pub tabs: Arc<Vec<StashTab>>,
 }
+/// How far your first read of PoE 2's public tabs is.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Start { SignIn, Never, Reading, /** So many tabs were found, and none counts before you say so. */ Pick(usize), AllOut, /** It went through, and the site had nothing. */ Nothing, Failed(Failed), Done }
+impl Start {
+    /// What to say of it: a line, and what helps under it.
+    pub fn words(&self, st: &Status, now: i64) -> (String, Vec<String>) {
+        let left = st.left_out(|k| kind_name(k).into());
+        let next = match st.next_sync_at.filter(|at| *at > now) {
+            Some(at) => format!("You can try again in {} min. It also syncs by itself between maps, at most once an hour.", ((at - now) as f64 / 60_000.).ceil().max(1.)),
+            None => "It also syncs by itself between maps, at most once an hour.".into(),
+        };
+        match self {
+            Start::SignIn => ("Sign in to pathofexile.com to read your stash".into(), vec!["The trade site only lists your tabs to someone who is signed in.".into()]),
+            Start::Never => ("See what your stash is worth, and how it changes".into(), vec!["Only public tabs can be read. You pick which of them count before anything is added up.".into()]),
+            Start::Reading => (st.words(), vec![st.resumes(now).map_or("The first read can take a few minutes: price checks go first.".into(), |r| format!("Waiting for the trade site's limit. {r}"))]),
+            Start::Pick(n) => (format!("Found {}. Pick which ones count.", crate::words::many(*n, "public tab", "public tabs")), vec!["Nothing is counted until you do, so dump tabs can stay out.".into()]),
+            Start::AllOut => ("Every tab is left out".into(), vec!["Pick at least one to see what it's worth.".into()]),
+            Start::Nothing => ("The trade site lists nothing of yours in this league".into(), [
+                "Is one of your tabs public? Right-click a tab in the game to change that.".to_string(),
+                "A tab that was just made public, or items just put in it, can take a while to be listed.".into(), left, next,
+            ].into_iter().filter(|l| !l.is_empty()).collect()),
+            Start::Failed(e) => match e.retry_at.filter(|at| *at > now) {
+                Some(at) => ("The trade site asked to slow down".into(), vec![format!("The next sync can start in {} min. Nothing is wrong with your tabs.", ((at - now) as f64 / 60_000.).ceil().max(1.))]),
+                None => (e.message.trim_end_matches('.').into(), vec![next]),
+            },
+            Start::Done => Default::default(),
+        }
+    }
+}
+/// A kind a sync can leave out, as Settings names it.
+pub fn kind_name(key: &str) -> &str {
+    match key { "nonunique" => "Rare and magic gear", "weapon" => "Weapons", "armour" => "Armour", "accessory" => "Jewellery", "gem" => "Gems", "jewel" => "Jewels", "flask" => "Flasks and charms", "map" => "Waystones and fragments", "card" => "Cards", "sanctum.relic" => "Relics", "currency" => "Currency", _ => key }
+}
 impl Sync {
     pub fn read(v: Value) -> Option<Sync> {
         let status = Status::deserialize(&v).ok()?;
@@ -202,6 +235,19 @@ impl Sync {
     /// Nothing counts before you said which tabs do.
     pub fn needs_pick(&self) -> bool { matches!(self.choice, Some(None)) && !self.tabs.is_empty() }
     pub fn can_pick(&self) -> bool { self.choice.is_some() && !self.tabs.is_empty() }
+    /// Where the first read stands. The window, the icon's card and Settings all tell it by this.
+    pub fn start(&self, signed_in: Option<bool>) -> Start {
+        let st = &self.status;
+        if !self.items.is_empty() { return Start::Done }
+        if self.needs_pick() { return Start::Pick(self.tabs.len()) }
+        if st.running { return Start::Reading }
+        // Its error stays until the next read, also once you have signed in.
+        let out = st.error.as_ref().is_some_and(|e| e.kind == "signed-out");
+        if signed_in == Some(false) || out && signed_in.is_none() { return Start::SignIn }
+        if let Some(e) = st.error.as_ref().filter(|_| !out) { return Start::Failed(e.clone()) }
+        if !self.tabs.is_empty() { return Start::AllOut }
+        if st.read_at.is_some() { Start::Nothing } else { Start::Never }
+    }
     /// What its total covers: the status's, and the tabs left out.
     pub fn scope(&self) -> Scope {
         let mut out: Vec<&str> = self.tabs.iter().filter(|t| !t.on).map(|t| t.name.as_str()).collect();

@@ -8,6 +8,7 @@ use super::{line, money_of, parts, runs as tab, two};
 use crate::feature::{Do, KIND, NetWorth, Phase, State};
 use crate::glance::{self, Shows};
 use crate::ledger::{self, Drawn, Range};
+use crate::poe2::Start;
 use crate::rates::{self, HOUR, span};
 use crate::runs::{self, count_label, rated_ms, unit_of};
 use crate::words;
@@ -201,7 +202,8 @@ impl NetWorthIcon {
         let sold = two::sold_today(ui);
         let i = rate_window(s);
         let mut cells: Vec<AnyElement> = vec![];
-        if synced && !s.needs_pick {
+        let start = s.sync.as_ref().filter(|_| synced).map(|x| x.start(s.signed_in)).filter(|x| !matches!(x, Start::Done | Start::Pick(_)));
+        if synced && !s.needs_pick && start.is_none() {
             let total = s.two.as_ref().map(|r| r.chaos).or(s.points.last().map(|p| p.chaos));
             cells.push(cell("card-total", "Public tabs", FG, true, match total { Some(c) => ui.sum(c, 15.), None => div().child("—") }).when_some(total, |d, c| d.tooltip(tip(ui.money.raw(c)))).into_any_element());
             if let Some(c) = s.against.as_ref().and_then(|a| a.today) { cells.push(cell("card-today", "Today", tone(Some(c)), false, two::change(ui, c, 12.)).tooltip(tip(two::TODAY)).into_any_element()) }
@@ -212,16 +214,33 @@ impl NetWorthIcon {
         if sold.count > 0 { cells.push(cell("card-sold", "Sold today", FG, false, ui.sum(sold.chaos, 12.)).tooltip(tip(format!("From {}", words::many(sold.count, "sale", "sales")))).into_any_element()) }
         let all = frame().children(Self::stale(ui)).when(!cells.is_empty(), |d| d.child(strip(cells)));
         if synced && s.needs_pick {
-            let found = s.sync.as_ref().map_or(0, |x| x.tabs.len());
-            return all.child(div().placed("card-pick").child(format!("Found {}. Pick which ones count.", words::many(found, "public tab", "public tabs")))).child(dim("Nothing is counted until you do, so dump tabs can stay out."))
+            let (lead, more) = Start::Pick(s.sync.as_ref().map_or(0, |x| x.tabs.len())).words(&Default::default(), ui.now);
+            return all.child(div().placed("card-pick").child(lead)).children(more.into_iter().map(dim))
                 .child(div().flex().child(small("card-pick-tabs", Some('\u{f5fd}'), "Pick tabs", None, false, { let f = ui.feature.clone(); move |_, _| f.act(Do::Open { tab: "holdings", spot: None }) })));
         }
+        if let Some(start) = start { return Self::first(all, ui, &start) }
         if synced { return self.synced(all, ui, ink, i) }
         if s.signed_in == Some(false) { return all.child(dim("Sign in to pathofexile.com to see your sales and, with stash sync on, a graph of your public tabs.")).child(div().flex().child(link("sign-in", GOLD).underline().child("Sign in in Settings").on_click(ui.tells(|| Do::Settings("Game & league"))))) }
         let none = (sold.count == 0).then(|| dim(if !s.sales.list.is_empty() { "No sales today." } else if s.sales.reading { "Reading your sales…" } else { "No sales read yet." }));
         let last = (!s.sales.list.is_empty()).then(|| caps("Last sales"));
         all.children(none).children(last).children(two::last_sold(ui, NAMED)).children((s.sync_on == Some(false)).then(|| div().placed("card-sync").flex().items_center().justify_between().gap(px(8.)).pt(px(6.)).border_t_1().border_color(LINE)
             .child(dim("Turn on stash sync to see what your public tabs are worth, with the graph.").min_w_0()).child(small("card-sync-on", None, "Turn on", Some("Opens its switch in Settings"), false, { let f = ui.feature.clone(); move |_, _| f.act(Do::Settings("Net worth")) }).flex_none())))
+    }
+    /// Nothing read yet, in the window's words.
+    fn first(all: Div, ui: &Ui, start: &Start) -> Div {
+        let st = ui.s.sync.as_ref().map(|x| x.status.clone()).unwrap_or_default();
+        let (lead, more) = start.words(&st, ui.now);
+        let waits = st.next_sync_at.is_some_and(|n| n > ui.now);
+        let f = ui.feature.clone();
+        let go = match start {
+            Start::Reading | Start::Done | Start::Pick(_) => None,
+            // Where it says what signing in risks.
+            Start::SignIn => Some(small("card-sign-in", Some('\u{f2f6}'), "Sign in in Settings", None, false, move |_, _| f.act(Do::Settings("Game & league")))),
+            Start::AllOut => Some(small("card-pick-tabs", Some('\u{f5fd}'), "Pick tabs", None, false, move |_, _| f.act(Do::Open { tab: "holdings", spot: None }))),
+            Start::Never | Start::Nothing | Start::Failed(_) => Some(small("card-refresh", Some('\u{f2f1}'), if *start == Start::Never { "Read my stash now" } else { "Try again" }, None, waits, move |_, _| f.act(Do::ReadStash))),
+        };
+        let how_far = st.progress.filter(|p| *start == Start::Reading && p.total > 0).map(|p| div().num(XS).text_color(DIM).child(format!("{} / {}", p.done, p.total)));
+        all.child(div().placed("card-first").flex().justify_between().gap(px(8.)).child(lead).children(how_far)).children(more.into_iter().map(dim)).children(go.map(|b| div().flex().child(b)))
     }
     fn synced(&self, all: Div, ui: &Ui, ink: &Ink, i: usize) -> Div {
         let s = &ui.s;

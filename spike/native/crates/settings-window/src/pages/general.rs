@@ -316,6 +316,7 @@ pub fn sync() -> Vec<Row> {
         Row::switch("sync", "PoE 2 stash sync", app("poe2StashSync"), false).when(reads).words("experimental public tabs").status(|_| "experimental".into())
             .sure("Turn on PoE 2 stash sync?", "- It reads your **public** PoE 2 stash tabs through the trade site. Only public tabs are read: private ones are never counted.\n- Items in public tabs are visible to buyers and sell at the tab's price note.\n- It uses part of the same trade site allowance as price checks (at most a third, and it waits while a price check runs).\n- It is experimental: totals may be incomplete for a big stash.")
             .shown(move |see| if syncs(see) { "Net worth reads your public PoE 2 tabs from the trade site, between maps at most once an hour." } else { "Net worth in PoE 2 can count your public tabs, read from the trade site." }.into()),
+        Row::buttons("sync-now", "Read my stash", vec![button("Read my stash now", Do::At("woke-net-worth", "holdings", "first-read"))]).when(syncs).hint("Opens Net worth, which shows how far it is. Then you pick which tabs count."),
         Row::many("sync-out", "Leave out of the sync", app("poe2StashExclude"), kinds).when(syncs).hint("Left out: not searched, read or counted. It saves trade requests."),
     ]
 }

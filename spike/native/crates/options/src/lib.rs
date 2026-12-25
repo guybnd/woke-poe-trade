@@ -144,6 +144,8 @@ pub enum Do {
     Page(&'static str),
     /// Opens a tool's window.
     Tool(&'static str),
+    /// The same on a tab of it, at something there.
+    At(&'static str, &'static str, &'static str),
     Link(SharedString),
     /// Asks the app for something (`Setup::answer` and the like). The answer stands in the facts, under `asked` and that name.
     Ask(&'static str, Value),
