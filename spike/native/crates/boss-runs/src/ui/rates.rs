@@ -35,7 +35,7 @@ impl BossRunsWindow {
         let guessed = (w.estimated > 0).then(|| {
             let e = b.estimate_source.as_ref();
             div().flex().flex_col().text_color(WARN)
-                .child(line().child(format!("{} {} estimated chances, not measured kills: {}.", w.estimated, if w.estimated == 1 { "drop uses" } else { "drops use" }, e.map_or("", |e| &e.label))).children(e.and_then(|e| e.url.as_ref()).map(|u| link("estimates", u))))
+                .child(format!("{} {} estimated chances, not measured kills: {}.", w.estimated, if w.estimated == 1 { "drop uses" } else { "drops use" }, e.map_or("", |e| &e.label))).children(e.and_then(|e| e.url.as_ref()).map(|u| line().child(link("estimates", u))))
                 .when(b.tier == Tier::Nightmare, |d| d.child(format!("{} fragments a kill, {}% of them from the ones this boss favours, the rest spread over the other uber fragments.", js::num(per_kill(&self.now.prefs)), words::whole_percent(FAVOURED_SHARE))))
         });
         div().flex().flex_col().flex_none()

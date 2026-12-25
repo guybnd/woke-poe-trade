@@ -22,7 +22,7 @@ impl BossRunsWindow {
         let s = self.now.clone();
         let bar = scrollbar("bosses-bar", &self.scroll[0], win, cx);
         let around = |list: Stateful<Div>| div().relative().flex().flex_col().flex_none().w(wide(256.)).border_r_1().border_color(LINE).child(list).child(bar);
-        let list = div().placed("bosses").flex().flex_col().flex_1().min_h_0().pb(px(8.)).overflow_y_scroll().track_scroll(&self.scroll[0]);
+        let list = div().placed("bosses").flex().flex_col().flex_1().min_h_0().pb(px(8.)).pr(px(9.)).overflow_y_scroll().track_scroll(&self.scroll[0]);
         if waits { return around(list.child(skeleton("waits", 9))) }
         let r = rank(&s.bosses, s.sort);
         let set = art(s.poe2);

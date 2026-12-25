@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 use woke_base::time::now_ms;
-use woke_boss_runs::feature::{BossRuns, KIND, Outside};
+use woke_boss_runs::feature::{BossRuns, Do, KIND, Outside};
 use woke_boss_runs::prices::Quote;
 use woke_boss_runs::ui::BossRunsWindow;
 use woke_feature::*;
@@ -85,7 +85,7 @@ fn book(poe2: bool) -> Arc<PriceBook> {
     Arc::new(PriceBook::read(format!("{{\"live\":true,\"overviews\":[{}]}}", all.join(",")), "Mirage", poe2, now_ms() as f64).unwrap())
 }
 
-struct Play { r: Run, app: Arc<Fake>, all: Arc<Features>, trade: Arc<Trade>, poe2: bool }
+struct Play { r: Run, app: Arc<Fake>, all: Arc<Features>, trade: Arc<Trade>, h: Handle<BossRuns>, poe2: bool }
 impl Play {
     fn new(out: PathBuf, poe2: bool, screen: (f32, f32), more: Value, prices: bool) -> Play {
         let app = Arc::new(Fake::default());
@@ -99,9 +99,10 @@ impl Play {
         let h = all.add(move || BossRuns::new(theirs.clone()));
         all.settings(&|_| true);
         if prices { all.prices(book(poe2)) }
+        let mine = h.clone();
         let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, screen, vec![entry], move |a| a.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)));
         r.open(0, None);
-        Play { r, app, all, trade, poe2 }
+        Play { r, app, all, trade, h: mine, poe2 }
     }
     /// What is saved, once it's as wanted: 5 s at most.
     fn saved(&mut self, what: &str, f: impl Fn(&Value) -> bool) {
@@ -217,8 +218,21 @@ fn steps(p: &mut Play) {
     if !p.poe2 {
         p.r.click("Drops");
         p.r.click("search-trade");
-        p.r.wait("note");
-        p.trade.found.lock().unwrap().insert("Forbidden Flame".into());
+        // Asked for on trade, then answered.
+        let end = Instant::now() + Duration::from_secs(5);
+        while !p.trade.asked.lock().unwrap().contains("Impossible Escape") { p.r.settle(); assert!(Instant::now() < end, "never asked on trade") }
+        p.r.shot("searching");
+        p.trade.found.lock().unwrap().insert("Impossible Escape".into());
+        p.trade.asked.lock().unwrap().clear();
+        p.h.act(Do::Quoted);
+        let end = Instant::now() + Duration::from_secs(5);
+        loop {
+            p.r.settle();
+            let row = p.r.at("drop-Impossible Escape");
+            if !p.r.all("varies").into_iter().chain(p.r.all("…")).any(|b| row.contains(&b.center())) { break }
+            assert!(Instant::now() < end, "the trade price never came");
+        }
+        p.r.shot("found");
         p.r.click("Nightmare");
         p.saved("nightmare", |s| s["tier"] == "nightmare");
         p.r.shot("nightmare");
