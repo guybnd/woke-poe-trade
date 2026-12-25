@@ -1,0 +1,148 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 28920 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke tools 1"
+   0.68    app: marks say {}
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke tools 1
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: another one in front: in front is the game (0x17309fa), the overlay is shut
+   0.69    app: info [personal] stash reader on.
+   0.69    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   0.70    app: data: read in 10.9 ms
+   0.71    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,
+   0.71    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.71    app: ready
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   0.75    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   0.81    app: asked: poe.ninja/poe1/api/economy/current/dense/overviews?league=Testleague&language=en
+   1.15    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+   1.16    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   1.37    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Thread
+   1.37    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Oil
+   1.37    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=DeliriumOrb
+   1.37    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Essence
+   1.37    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Fossil
+   1.37    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Currency
+   1.43    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Tattoo
+   1.43    app: asked: poe.ninja/poe1/api/economy/exchange/current/overview?league=Testleague&type=Runegraft
+   1.58  did front true
+   2.66    app: tools: none open, the browser window rests
+   2.67    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+   4.09  did front true
+   4.11    app: window kept up by: the open overlay
+   4.11    app: dock over the game: put away
+   4.11    app: hotkey Shift + Space
+   4.11    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+   4.14  did key 
+   4.14  did front false
+   5.71  did move 
+   5.71  did up 
+   5.71  did up 
+   5.71  did up 
+   5.71  did front false
+   5.83  did front false
+   6.13  did front false
+   6.14    app: the overlay is shut by overlay.rs:1903
+   6.14    app: window kept up by: dock
+   6.14    app: dock over the game: whats-new
+   6.14    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   6.14    app: tools: none open, the browser window rests
+   6.16    app: another one in front: in front is the game (0x17309fa), the overlay is shut
+   6.18  did key 
+   6.18  did front true
+   6.24  did move 
+   6.24  did got 
+   6.24  did front true
+   6.25  did front true
+   6.26    app: window kept up by: the open overlay
+   6.26    app: dock over the game: put away
+   6.26    app: hotkey Shift + Space
+   6.26    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+   6.29  did key 
+   6.29  did front false
+   6.29    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["tip All tools · 6 new",[111,275,206,48]],["r
+   6.38    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+   6.39    app: window kept up by: the open overlay, marks
+   6.39    app: marks say {"essence":{"card":null,"pins":[]},"expedition":null,"trees":{"build":null,"atlas":null}}
+   6.39    app: marks where [[1020,290,520,193]]
+   6.39    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   6.39    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]]],"words":[]}
+   6.39  did click 
+   6.41    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool or an item, or paste an item 
+   6.41    app: overlay where {"areas":[["popup",[107,151,2040,876]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   6.45    app: marks where [[1020,291,520,194]]
+   6.48    app: marks where [[1020,292,520,193]]
+   6.51    app: marks where [[1020,293,520,193]]
+   6.53    app: marks where [[1020,294,520,194]]
+   6.55    app: marks where [[1020,295,520,193]]
+   6.56    app: marks where [[1020,296,520,193]]
+   6.58    app: marks where [[1020,297,520,194]]
+   6.59    app: marks where [[1020,298,520,193]]
+   6.61    app: marks where [[1020,299,520,193]]
+   6.63    app: marks where [[1020,300,520,194]]
+   6.66    app: marks where [[1020,301,520,193]]
+   6.70    app: marks where [[1020,302,520,193]]
+   6.87    app: overlay where {"areas":[["popup",[107,151,2040,876]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   6.87    app: overlay where {"areas":[["popup",[107,151,2040,687]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   6.90    app: overlay where {"areas":[["popup",[107,151,2040,687]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   6.90    app: overlay where {"areas":[["popup",[107,151,2040,614]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   6.92    app: overlay where {"areas":[["popup",[107,151,2040,614]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   6.95    app: overlay where {"areas":[["popup",[107,151,2040,614]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   6.96    app: overlay where {"areas":[["popup",[107,151,2040,470]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   6.99    app: overlay where {"areas":[["popup",[107,151,2040,470]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   7.02    app: overlay where {"areas":[["popup",[107,151,2040,470]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   7.05    app: overlay where {"areas":[["popup",[107,151,2040,470]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   7.08    app: overlay where {"areas":[["popup",[107,151,2040,470]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   7.11    app: overlay where {"areas":[["popup",[107,151,2040,470]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   7.14    app: overlay where {"areas":[["popup",[107,151,2040,470]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   7.17    app: overlay where {"areas":[["popup",[107,151,2040,470]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   7.20    app: overlay where {"areas":[["popup",[107,151,2040,470]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   7.23    app: overlay where {"areas":[["popup",[107,151,2040,470]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   7.23    app: overlay where {"areas":[["popup",[107,151,2040,309]],["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["box Find a tool 
+   7.26  did type 
+   7.62    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+   7.62    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+   7.62    app: tools: 7 opens the browser window, shown
+   7.63    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["tool-7",[11,866,79,79]],["grip",[11,952,79,33]],["row-grip",[1218,132
+   7.64    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+   7.64    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+   7.65    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+   7.66  did key 
+   7.66    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+   7.66    app: tools: drawn 40 ms after it was opened (woke-stacked-decks), the page took 35, 11 files until 33
+   7.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+   7.70    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["tool-7",[11,866,79,79]],["grip",[11,952,79,33]],["row-grip",[1243,132
+   7.70    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+  12.40    app: marks say {}
+  12.40    app: window kept up by: the open overlay
+  12.43    app: marks where []
+  16.25  ## picture taken
+  16.31  did move 
+  16.31  did up 
+  16.31  did up 
+  16.31  did up 
+  16.31  did front false
+  16.45  did front false
+  16.90    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+  16.90    app: tools: none open, the browser window waits
+  16.90    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["tool-19",[11,664,79,79]],["tool-20",[11,750,79,79]],["grip",[11,836,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+  17.02  did front false
+  17.15  did front false
+  17.15  did front false
+  17.15    app: the overlay is shut by overlay.rs:845
+  17.16    app: window kept up by: dock
+  17.16    app: dock over the game: whats-new
+  17.16    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+  17.16    app: tools: none open, the browser window rests
+  17.18    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tool-windows-decks-poe1-20-27\user\Documents\My Games\Path of Exile
+  17.18    app: another one in front: in front is the game (0x17309fa), the overlay is shut
+  17.19  did key 
+  17.19  did front true
+  17.25  did move 
+  17.25  did got 
+  17.25  did front true
+  17.59  ## left keys=[] clipboard=untouched
