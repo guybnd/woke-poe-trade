@@ -892,6 +892,28 @@ fn poe2_opened_again() {
     let s = again(&app, &h);
     assert_eq!((s.poe2, sum(&s)), (true, Some(430.)));
 }
+/// The window opens as a sync ends: what was read of the one before comes later than the new one, and doesn't take its place.
+#[test]
+fn poe2_an_older_answer_comes_late() {
+    let (app, all, h) = made(true);
+    let of = |at: i64, n: i64| synced("L", at, json!([orb("1", "Divine Orb", n, "currency", Value::Null)]));
+    *app.sync.lock().unwrap() = of(T0, 1);
+    assert_eq!(sum(&again(&app, &h)), Some(200.));
+    h.act(Do::Shown(false));
+    rests(&app);
+    app.slow.store(300, SeqCst);
+    h.act(Do::Shown(true));
+    let end = Instant::now() + Duration::from_secs(8);
+    while app.asking.load(SeqCst) == 0 { assert!(Instant::now() < end, "it asks"); std::thread::sleep(Duration::from_millis(1)) }
+    std::thread::sleep(Duration::from_millis(50));
+    app.now.store(T0 + HOUR, SeqCst);
+    *app.sync.lock().unwrap() = of(T0 + HOUR, 3);
+    all.told("poe2-stash", &of(T0 + HOUR, 3));
+    until("the new one", &h, |s| sum(s) == Some(600.));
+    rests(&app);
+    let s = h.state().unwrap();
+    assert_eq!((sum(&s), s.sync.as_ref().unwrap().status.read_at), (Some(600.), Some(T0 + HOUR)));
+}
 /// What an unidentified unique sells for can be looked up by another window at any time.
 #[test]
 fn poe2_an_unidentified_one_looked_up_later() {
