@@ -95,7 +95,7 @@ impl Panel {
         let first = groups[0].id;
         out.child(div().relative().children(super::flash::mark("add-mod")).flex().items_start().justify_end().gap(px(6.))
             .when(one, |d| d.child(div().flex_1().min_w_0().child(self.add_line(first, "Add a mod to search for\u{2026}", window, cx))))
-            .child(div().placed("new-group").flex_none().mt(px(5.)).px(px(8.)).border_1().border_dashed().border_color(GOLD_FADE).map(|d| if self.on_strip() { d.num(MD) } else { d.label(MD) }).text_color(GOLD).cursor_pointer()
+            .child(div().placed("new-group").flex_none().mt(px(5.)).px(px(8.)).border_1().border_dashed().border_color(GOLD_FADE).map(|d| if self.on_strip() { d.num(XS) } else { d.label(MD) }).text_color(GOLD).cursor_pointer()
                 .hover(|s| s.text_color(GOLD_HI)).tooltip(tip("Another group, like the trade site's: Not, Count, Weighted sum\u{2026}")).child("+ group")
                 .on_click(cx.listener(|this, _, _, cx| this.new_group(cx)))))
             .into_any_element()
@@ -254,7 +254,7 @@ impl Panel {
         let open = field.read(cx).is_focused(window) && (typed || !l.dismissed && !l.hits.is_empty());
         let (kind, sel, counts, hits) = (l.kind(), l.sel, l.counts, if open { l.hits.clone() } else { vec![] });
         let from = l.from.clone();
-        let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(look::tall(28.)).border_t_1().border_dashed().border_color(LINE).map(|d| if strip { d.num(LG) } else { d.label(LG) })
+        let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(look::tall(28.)).border_t_1().border_dashed().border_color(LINE).map(|d| if strip { d.num(MD) } else { d.label(LG) })
             .when(open, |d| d.bg(ca(0, 0.45)).border_1().border_color(GOLD_FADE))
             .child(icon('\u{2b}', px(10.)).w(px(20.)).text_color(DIM)).child(div().flex_1().min_w_0().h_full().pr(px(20.)).when(blank, |d| d.italic()).child(field));
         let mut out = div().placed(("add", group as usize)).flex().flex_col()
