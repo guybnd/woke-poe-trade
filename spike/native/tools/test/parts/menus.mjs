@@ -23,8 +23,8 @@ export function empty (boxes, { w, h }) {
   return best
 }
 
-/** `up` opens what the menu is in and is told what stays there; `opens` the menu, by the name it goes by. */
-async function twice (p, finds, ctx, what, stays, menu, opens) {
+/** `stays`: what the menu is in; `opens` opens the menu, which goes by `menu`. `pinned`: what it's in stays over the game too. */
+async function twice (p, finds, ctx, what, stays, menu, opens, pinned = false) {
   await opens()
   if (!await p.at(O, menu, 5000)) throw new NotReached(`${what}: its menu ${menu} didn't open. There: ${names(p)}`)
   await sleep(400)
@@ -41,7 +41,7 @@ async function twice (p, finds, ctx, what, stays, menu, opens) {
   finds.check(`${what}: the game gets nothing of that press`, !got, `it got "${got}"`)
   if (!first) return
   await p.click(at)
-  finds.check(`${what}: the next press there shuts the overlay, and the game is in front`, await p.wait(() => p.front(), 3000) && (!stays || await p.gone(O, stays, 2000)), names(p))
+  finds.check(`${what}: the next press there shuts the overlay, and the game is in front`, await p.wait(() => p.front(), 3000) && (pinned ? !!await p.at(O, stays, 2000) : !stays || await p.gone(O, stays, 2000)), names(p))
   const late = await p.got()
   finds.check(`${what}: nor does it get the next one`, !late, `it got "${late}"`)
   await p.overlay(false)
@@ -59,6 +59,16 @@ const beside = part('menu-on-empty-screen', 180, 'With a menu open in the price 
     if (!row) throw new NotReached(`the check has no mods: ${names(p)}`)
     await right(p, row[1])
   })
+  // Pinned, it stays over the game, and its menus lie over all other windows.
+  await mustCheck(p, ctx, 'ring')
+  await p.tap(O, 'pin')
+  await go('the list of leagues of a pinned check', 'close', 'league-menu', () => p.tap(O, 'league'), true)
+  await p.overlay(true)
+  await go('All tools over a pinned check', 'close', 'popup', () => p.tap(O, 'all-tools'), true)
+  await p.overlay(true)
+  await p.tap(O, 'close')
+  if (!await p.gone(O, 'name')) throw new NotReached('the pinned check stays open')
+  await p.overlay(false)
   await mustWindow(p, CRAFT, 'craft')
   await go('Craft', CRAFT, 'craft-types', async () => p.click(middle(await inside(p, CRAFT, 'craft-type'))))
   await shutTool(p, CRAFT)

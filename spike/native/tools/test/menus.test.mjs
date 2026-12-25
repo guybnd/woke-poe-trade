@@ -13,7 +13,7 @@ describe('a menu and the empty screen', { concurrency: 6 }, () => {
     assert.equal(r.result, 'PASS', r.said)
   })
   for (const [i, [how, why]] of [
-    ['leaves', /the list of leagues: and only the menu/], ['filter-leaves', /the loot filter's search: and only the menu/], ['stays', /shuts the menu/], ['through', /the game gets nothing of that press/], ['never-leaves', /the next press there shuts the overlay/]
+    ['leaves', /the list of leagues: and only the menu/], ['filter-leaves', /the loot filter's search: and only the menu/], ['stays', /shuts the menu/], ['through', /the game gets nothing of that press/], ['unpins', /of a pinned check: the next press there/], ['never-leaves', /the next press there shuts the overlay/]
   ].entries()) test(`fails with one that ${how}`, async () => {
     const r = await playPart(id, 1 + i % 2, app, how)
     assert.equal(r.result, 'FAIL', r.said)

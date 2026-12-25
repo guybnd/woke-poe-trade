@@ -275,6 +275,8 @@ pub struct Overlay {
     covered: bool,
     /// The overlay was asked to open for a box on the pinned window.
     boxed: bool,
+    /// The overlay has the keyboard for that box alone: the mouse leaving the check gives it back. Opened by hand it stays, as today.
+    lent: bool,
     /// The mouse is on the pinned window.
     hovered: bool,
     /// Whether it has rested there long enough for its clicks to be ours.
@@ -461,7 +463,8 @@ impl Overlay {
                 // A box on a pinned check lets go: only a click there asks for the keyboard again.
                 if game && self.pinned { window.focus(&self.keys, cx) }
                 // The mouse left the window while the overlay was on its way: nothing else would give the keyboard back.
-                if std::mem::take(&mut self.boxed) && overlay && self.pinned && !self.hovered { platform::send(Cmd::FocusGame) }
+                self.lent = std::mem::take(&mut self.boxed) && overlay || self.lent && overlay;
+                if self.lent && self.pinned && !self.hovered { platform::send(Cmd::FocusGame) }
                 // Opened by hand, one just unpinned stays as any other check does.
                 if overlay && std::mem::take(&mut self.leaves) { self.feel() }
                 // PoB may have saved it since.
@@ -1447,6 +1450,7 @@ impl Overlay {
     }
     /// The loot filter's window: as it was left, or on a rule's own page.
     pub(crate) fn open_loot_at(&mut self, to: Option<(woke_filter_ui::altf::Rule, Option<woke_loot::rows::Row>)>, window: &mut Window, cx: &mut Context<Self>) {
+        self.lent = false;
         // A pinned check stays beside it. One that isn't has the overlay to itself, so it goes, as today.
         if !self.pinned { self.close(cx) }
         let editor = match self.loot.clone() {
@@ -1907,6 +1911,7 @@ impl Overlay {
     fn set_pinned(&mut self, on: bool, cx: &mut Context<Self>) {
         let Some(Open { shown: Shown::Window(Checked { view, .. }), .. }) = &self.open else { return };
         let view = view.clone();
+        self.lent &= on;
         (self.pinned, self.leaves) = (on, !on && !self.active);
         view.set_pinned(on, cx);
         // The dock goes with it, and an open menu of it would still take the next Escape.
@@ -1918,12 +1923,12 @@ impl Overlay {
         cx.notify();
     }
     /// Resting the mouse on a pinned window hands it the mouse, as today; leaving gives it
-    /// back. The keyboard stays the game's until a box to type in is clicked (`typed_in`).
+    /// back, unless you opened the overlay yourself. The keyboard stays the game's until a box to type in is clicked (`typed_in`).
     fn hover(&mut self, on: bool, cx: &mut Context<Self>) {
         self.hovered = on;
         cx.notify();
         let Some(asked) = self.rest.mouse(on) else {
-            if self.active { self.say_who("left"); platform::send(Cmd::FocusGame) } else if self.leaves { return self.close(cx) }
+            if self.active && self.lent { self.say_who("left"); platform::send(Cmd::FocusGame) } else if self.leaves { return self.close(cx) }
             return self.feel()
         };
         cx.spawn(async move |this, cx| {
@@ -2428,6 +2433,7 @@ pub fn run(args: &[String]) {
                 peek: false,
                 leaves: false, covered: false, stays: false, in_game: false,
                 boxed: false,
+                lent: false,
                 hovered: false,
                 rest: Default::default(),
                 active: false,

@@ -72,3 +72,20 @@ fn so_does_every_menu_of_a_tools_window(cx: &mut TestAppContext) {
     press(cx, EMPTY, MouseButton::Left);
     assert_eq!(screen.read_with(cx, |s, _| s.leaves), 1);
 }
+/// A box's list that finds nothing is open and draws nothing: there's nothing to shut that a player sees.
+#[gpui::test]
+fn one_that_draws_nothing_keeps_nobody(cx: &mut TestAppContext) {
+    let (screen, cx) = start(cx);
+    let popups = screen.read_with(cx, |s, _| s.popups.clone().unwrap());
+    let show = |cx: &mut VisualTestContext, some: bool| popups.update(cx, |p, cx| p.show("found", point(px(200.), px(200.)), cx, move |_, _| div().when(some, |d| d.size(px(30.))).into_any_element()));
+    let now = |cx: &mut VisualTestContext| (popups.read_with(cx, |p, _| p.any()), screen.read_with(cx, |s, _| s.leaves));
+    // First with something in it, then typed on: it's the last drawing that counts.
+    show(cx, true);
+    cx.run_until_parked();
+    show(cx, false);
+    press(cx, EMPTY, MouseButton::Left);
+    assert_eq!(now(cx), (false, 1));
+    show(cx, true);
+    press(cx, EMPTY, MouseButton::Left);
+    assert_eq!(now(cx), (false, 1));
+}

@@ -137,6 +137,7 @@ test('whatever shuts when something beside it is pressed does it through woke_ui
   assert.deepEqual(uses, [helper], 'use .shuts_beside(cx, |this, cx| ...) of woke_ui::beside::Beside in its place')
   // The press starts anew under all else, and the ground asks before it leaves.
   const app = fs.readFileSync(path.join(NATIVE, 'crates/app/src/overlay.rs'), 'utf8')
-  assert.match(app, /\.child\(woke_ui::beside::starts\(\)\)/)
+  const starts = app.indexOf('.child(woke_ui::beside::starts())'), root = app.lastIndexOf('.key_context("Overlay")', starts)
+  assert.ok(root > 0 && starts > root && !/\.child(ren)?\(/.test(app.slice(root, starts)), 'the first thing in the overlay is woke_ui::beside::starts()')
   assert.match(app, /if !woke_ui::beside::shut_one\(cx\) \{ this\.leave\(cx\) \}/)
 })
