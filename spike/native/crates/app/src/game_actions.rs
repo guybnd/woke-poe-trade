@@ -430,8 +430,8 @@ pub fn hand(h: Hand) -> bool {
 }
 
 /// The tool that key copies an item for has its window drawn here: its feature hears of the item
-/// (`topics::ITEM`) and opens it. "woke-craft-item" is the key of the tool "woke-craft".
-pub fn drawn_here(target: &str) -> bool { opens(target.strip_suffix("-item").unwrap_or(target)) == Opens::Native }
+/// (`topics::ITEM`) and opens it.
+pub fn drawn_here(target: &str) -> bool { opens(woke_settings::keys::tool_of(target)) == Opens::Native }
 
 /// The item under the mouse for a tool. `corner`: the game's, in the same pixels as `at`.
 pub fn item(target: &str, text: &str, at: (i32, i32), corner: (i32, i32), focus: bool, pressed: Instant) -> Hand {

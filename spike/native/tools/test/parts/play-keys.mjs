@@ -6,11 +6,12 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { TIMER, shutOwn, step } from './campaign.mjs'
+import { INFO, pageOf } from './item-info.mjs'
 import { openOffers, whisper } from './trades-read.mjs'
 import { readerOn } from './net-worth.mjs'
 import { library, wants } from './windows.mjs'
 
-const O = 'overlay', TRADES = 'woke-trade', INFO = 'item-check', LIB = 'woke-regex-library'
+const O = 'overlay', TRADES = 'woke-trade', LIB = 'woke-regex-library'
 const show = v => JSON.stringify(v)
 /** `Ctrl + Alt + J` as `key` wants it. */
 const chord = k => k.replaceAll(' ', '')
@@ -136,6 +137,7 @@ const hotkeys = [
       finds.check(`${k.name}: heard once, and it does its one thing`, heard === 1 && want, `heard ${heard} times, the game got "${got}", in front ${front ? 'the game' : 'the overlay'}`)
       finds.check(`${k.name}: the key doesn't reach the game and none stays held`, !leaked(got, k.key) && !held, `the game got "${got}", held: ${held || 'none'}`)
       if (k.hide) await pressed(p, k.key, 300)
+      if (p.place(O, INFO)) await shutOwn(p, INFO)
       await p.tidy()
     }
     if (without.length) finds.unproven(`every key tried for them is another program's: ${without.map(k => k.name).join(', ')}`)
@@ -145,13 +147,6 @@ const hotkeys = [
 // ---- the hovered item ----
 
 const ITEM_KEYS = { wikiKey: 'Ctrl + Alt + W', poedbKey: 'Ctrl + Alt + P', craftOfExileKey: 'Ctrl + Alt + X', stashSearchKey: 'Ctrl + Alt + S', bookmarksKey: 'Ctrl + Alt + B' }
-/** The address in the item page's window, or its title with no item. */
-const lookup = p => p.js(`(() => {
-  const w = document.querySelector('#overlay-window > [data-wm-type="${INFO}"]')
-  if (!w || getComputedStyle(w).display === 'none') return null
-  const all = [...w.querySelectorAll('webview')].filter(v => getComputedStyle(v).display !== 'none')
-  return { urls: all.map(v => v.src || v.getAttribute('src') || ''), text: w.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200) }
-})()`)
 const items = part('hovered-item-keys', 150, "The keys for the wiki, poedb and Craft of Exile copy the hovered item once and open that item's page; the bookmarks open without a copy; Similar items pastes one search with its name. The clipboard has the player's own words again after each.", "The sites themselves don't load: only this PC answers. The address is what is checked.", async (p, finds, ctx) => {
   const [file, base] = RARE[ctx.game], words = base.replaceAll(' ', '_')
   await item(p, file)
@@ -161,17 +156,16 @@ const items = part('hovered-item-keys', 150, "The keys for the wiki, poedb and C
     if (!await p.overlay(false) || await p.act('clip MINE') !== 'true') throw new NotReached("the clipboard doesn't take what is put there")
     const { heard, got } = await pressed(p, ITEM_KEYS[prop], 700)
     finds.check(`${what} copies the item once`, heard === 1 && copies(got) === 1 && !lines(got).length, `heard ${heard} times, the game got "${got}"`)
-    let seen
-    const ok = await p.wait(async () => { seen = await lookup(p); return seen?.urls.some(u => site.test(u) && u.includes(name)) }, 6000, 150)
-    finds.check(`${what} opens the page of that item`, ok, show(seen))
+    const ok = await p.wait(() => { const u = pageOf(p); return u && site.test(u) && u.includes(name) }, 6000, 150)
+    finds.check(`${what} opens the page of that item`, ok, String(pageOf(p)))
     finds.check(`after ${what} the clipboard is as it was`, await p.act('clip') === 'MINE', `${(await p.act('clip')).length} characters`)
     await p.keep(prop)
+    if (p.place(O, INFO)) await shutOwn(p, INFO)
     await p.tidy()
   }
   const mark = await pressed(p, ITEM_KEYS.bookmarksKey, 700)
-  await p.wait(() => lookup(p), 4000, 150)
-  const book = await lookup(p)
-  finds.check('the bookmarks key opens the bookmarks, and copies nothing', mark.heard === 1 && !mark.got && /Bookmarks/.test(book?.text ?? ''), `the game got "${mark.got}", ${show(book)}`)
+  finds.check('the bookmarks key opens the bookmarks, and copies nothing', mark.heard === 1 && !mark.got && await p.at(O, INFO, 4000) && await p.at(O, 'tab-Bookmarks'), `the game got "${mark.got}"`)
+  if (p.place(O, INFO)) await shutOwn(p, INFO)
   await p.tidy()
   await p.overlay(false)
   await p.act('clip MINE')

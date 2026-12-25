@@ -33,7 +33,7 @@ impl MapCheckWindow {
         MapCheckWindow { at, feature, focus: cx.focus_handle() }
     }
     fn state(&self) -> Option<Arc<Shown>> { self.feature.state().filter(|s| s.poe2 == self.at.poe2) }
-    fn to_window(&self, rewards: bool, cx: &mut Context<Self>) { cx.emit(Say::Shut); self.feature.act(Do::ToWindow { rewards }) }
+    fn to_window(&self, rewards: bool, cx: &mut Context<Self>) { cx.emit(Say::Away); self.feature.act(Do::ToWindow { rewards }) }
 }
 impl Body for MapCheckWindow {
     const KIND: &'static str = CARD;

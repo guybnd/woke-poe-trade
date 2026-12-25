@@ -7342,6 +7342,7 @@ dependencies = [
  "woke-filter-ui",
  "woke-home",
  "woke-install",
+ "woke-item-info",
  "woke-live",
  "woke-loot",
  "woke-made-up",
@@ -7564,6 +7565,28 @@ dependencies = [
  "woke-base",
  "woke-home",
  "woke-made-up",
+]
+
+[[package]]
+name = "woke-item-info"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "regex",
+ "serde_json",
+ "woke-core",
+ "woke-feature",
+ "woke-net",
+ "woke-pages",
+ "woke-price",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
 ]
 
 [[package]]
