@@ -3,7 +3,6 @@ use gpui::{AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusabl
 use serde_json::json;
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Duration;
 use woke_ui::parts::popup::{Popups, item, open_menu, suggested};
 use woke_ui::parts::in_sight::{Heights, in_sight_of};
 use woke_ui::parts::{on, reach::ByKey as _};
@@ -44,7 +43,7 @@ fn start(poe2: bool, cx: &mut TestAppContext) -> (Entity<Tool>, &mut VisualTestC
             Tool { filter: cx.new(|cx| Field::new("Filter", w, cx)), least: cx.new(|cx| Field::number("0", w, cx)), focus: cx.focus_handle(), popups: cx.new(|_| Popups::alone()), clicked: vec![], none: false, long: None, scroll: ScrollHandle::new() }
         });
         all.see(true, cx);
-        all.open(&json!({ "wmId": 1, "wmType": "woke-made-up", "wmWants": "show", "anchor": { "pos": "tl", "x": 10., "y": 10. } }), None, Duration::ZERO, w, cx);
+        all.open(&json!({ "wmId": 1, "wmType": "woke-made-up", "wmWants": "show", "anchor": { "pos": "tl", "x": 10., "y": 10. } }), None, w, cx);
         all
     })));
     cx.simulate_resize(size(px(1000.), px(800.)));
