@@ -1,0 +1,70 @@
+//! The app as it was when today's searches were written down.
+#![allow(dead_code)]
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use woke_core::data::{Game as Data, GameData};
+use woke_net::prices::book::PriceBook;
+use woke_search::found::Section;
+use woke_search::items::Corrupted;
+use woke_search::world::World;
+use woke_search::{Ask, Search};
+use woke_search_rows::{Card, Cx, Prices};
+use woke_settings::{Game, Settings};
+
+pub struct App { pub poe2: bool, pub searches: Vec<Value>, pub now: f64, pub start: Option<f64>, pub settings: Settings, pub prices: Prices, pub search: Search }
+impl App {
+    pub fn new(game: &str) -> App {
+        let poe2 = game == "poe2";
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let file = std::fs::File::open(here.join(format!("../../goldens/search/found-{game}.ndjson.gz"))).expect("goldens");
+        let mut lines = BufReader::new(flate2::read::GzDecoder::new(file)).lines().map(|l| serde_json::from_str::<Value>(&l.unwrap()).unwrap());
+        let mut first = lines.next().unwrap();
+        let root: PathBuf = here.join("../../../../renderer/public");
+        let data = Arc::new(GameData::load(&root, if poe2 { Data::Poe2 } else { Data::Poe1 }).unwrap());
+        let book = PriceBook::read(first["prices"].as_str().unwrap().into(), first["league"].as_str().unwrap(), poe2, first["at"].as_f64().unwrap()).unwrap();
+        let settings = Settings::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, first["settings"].take());
+        App { poe2, searches: lines.collect(), now: first["now"].as_f64().unwrap(), start: first["start"].as_f64(), settings, prices: Prices::new(Arc::new(book)), search: Search::new(World::new(data, &root)) }
+    }
+    pub fn ask<T>(&self, run: impl FnOnce(&Ask) -> T) -> T {
+        let on = |k: &str| self.settings.widget_on(k);
+        let tool = |k: &str| Some(self.settings.widget(k)).filter(|w| !w.is_null()).cloned();
+        let cx = Cx { poe2: self.poe2, league: &self.prices.book.league, league_start: self.start, now: self.now, prices: &self.prices, rates: self.prices.book.rates(Default::default()), data: &self.search.world.data, root: &self.search.world.root, on: &on, unid: &|_| None, tool: &tool };
+        run(&Ask { cx, settings: &self.settings, offers: &[], corrupted: Corrupted::Any, version: "0.0.00000", ui_size: 100 })
+    }
+    pub fn find(&self, q: &str) -> Vec<Section> { self.ask(|a| self.search.find(q, a)) }
+    pub fn cards(&self, q: &str) -> Vec<Card> { self.ask(|a| woke_search::cards(&self.search, q, a)) }
+}
+
+/// 1 and 1.0 are the same to today's app.
+pub fn even(v: &Value) -> Value {
+    match v {
+        Value::Number(n) => json!(n.as_f64().unwrap() + 0.),
+        Value::Array(l) => l.iter().map(even).collect(),
+        Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), even(v))).collect(),
+        v => v.clone(),
+    }
+}
+/// The first place two differ, in words.
+fn differ(at: &str, got: &Value, want: &Value) -> Option<String> {
+    if got == want { return None }
+    match (got, want) {
+        (Value::Array(g), Value::Array(w)) => {
+            let inside = g.iter().zip(w).enumerate().find_map(|(i, (g, w))| differ(&format!("{at}[{i}]"), g, w));
+            Some(inside.unwrap_or_else(|| format!("{at}: {} for {}; next {}", g.len(), w.len(), g.get(w.len()).or(w.get(g.len())).unwrap_or(&Value::Null))))
+        }
+        (Value::Object(g), Value::Object(w)) => {
+            let k = g.keys().chain(w.keys()).find(|k| g.get(*k) != w.get(*k))?;
+            differ(&format!("{at}.{k}"), g.get(k).unwrap_or(&Value::Null), w.get(k).unwrap_or(&Value::Null))
+        }
+        _ => Some(format!("{at}: {got} for {want}")),
+    }
+}
+pub fn check(wrong: &mut Vec<String>, what: &str, got: &Value, want: &Value) {
+    if let Some(d) = differ("", &even(got), &even(want)) { wrong.push(format!("{what} {}", d.chars().take(700).collect::<String>())) }
+}
+pub fn done(wrong: Vec<String>, checked: usize) {
+    println!("{checked} checked");
+    assert!(checked > 0 && wrong.is_empty(), "{} of {checked} differ\n{}", wrong.len(), wrong.iter().take(std::env::var("SHOW").ok().and_then(|n| n.parse().ok()).unwrap_or(25)).cloned().collect::<Vec<_>>().join("\n"));
+}

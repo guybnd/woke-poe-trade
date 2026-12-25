@@ -7731,6 +7731,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-search"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "regex",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+ "woke-base",
+ "woke-core",
+ "woke-net",
+ "woke-search-rows",
+ "woke-settings",
+]
+
+[[package]]
 name = "woke-search-rows"
 version = "0.0.0"
 dependencies = [
