@@ -1,0 +1,207 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 10868 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.60  ## app 14560 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   1.83    app: marks say {}
+   1.83    app: overlay where {"areas":[],"words":[]}
+   1.83    app: dock where {"areas":[],"words":[]}
+   1.83    app: filters where …\data\old-settings-older-poe2-18-user-31\Documents\My Games\Path of Exile
+   1.83    app: tools: nothing needs the page with no tool open
+   1.83    app: game: Path of Exile 2
+   1.83    app: filters where …\data\old-settings-older-poe2-18-user-31\Documents\My Games\Path of Exile 2
+   1.83    app: filters where …\data\old-settings-older-poe2-18-user-31\Documents\My Games\Path of Exile 2
+   1.83    app: window kept up by: dock
+   1.83    app: dock over the game: whats-new, net-worth
+   1.83    app: another one in front: in front is the game (0x3ea0914), the overlay is shut
+   1.83    app: error [GameConfig] Failed to find game configuration file in the default location.
+   1.83    app: error [GameConfig] Failed to find game configuration file in the default location.
+   1.83    app: filters where …\data\old-settings-older-poe2-18-user-31\Documents\My Games\Path of Exile 2
+   1.83    app: info [personal] stash reader on.
+   1.83    app: filters where …\data\old-settings-older-poe2-18-user-31\Documents\My Games\Path of Exile 2
+   1.83    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   1.83    app: data: read in 8.4 ms
+   1.83    app: overlay where {"areas":[["row-grip",[887,907,22,40]],["scroll",[909,73,808,900]],["filters",[937,94,752,791]],["name",[937,94,240,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-4",[1489,96,198,26]],["word",[1503,93,36,32]],["less",[1612,90,21,37]],["box ",[1635,90,25,37]],["more",[1662,90,21,37]],["num-6",[1489,130,198,26]],["word",[1503,125,64,35]],["swap",[1569,135,25,16]],["less",[1598,124,21,37]],["box ",[1621,124,39,37]],["more",[1662,124,21,37]],["num-11",[1489,164,198,26]],["word",[1503,159,79,35]],["less",[1598,158,21,37]],["box ",[1621,158,39,37]],["more",[1662,158,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["armour",[941,313,628,53]],["chip-8",[1580,313,105,53]],["row-1",[941,394,744,104]],["tier-1",[948,410,36,32]],["text",[1218,405,182,35]],["compared-1",[1435,414,48,25]],["min-1",[1501,407,81,39]],["box min",[1501,408,81,37]],["max-1",[1588,407,81,39]],["box max",[1588,408,81,37]],["any-value-1",[1467,407,30,39]],["slider-1",[1049,464,370,14]],["Any",[1500,457,51,28]],["Near",[1553,457,62,28]],["Top",[1617,457,52,28]],["empty-3",[1572,538,106,26]],["row-5",[939,569,748,46]],["tier-5",[950,576,36,32]],["words-5",[1165,574,296,36]],["row-6",[939,615,748,46]],["tier-6",[950,622,36,32]],["words-6",[1215,620,196,36]],["empty-4",[1572,671,106,26]],["row-2",[941,708,744,104]],["tier-2",[948,724,36,32]],["text",[1161,719,296,35]],["min-2",[1501,721,81,39]],["box min",[1501,722,81,37]],["max-2",[1588,721,81,39]],["box max",[1588,722,81,37]],["any-value-2",[1467,721,30,39]],["slider-2",[1029,778,410,14]],["Any",[1500,771,51,28]],["Near",[1553,771,62,28]],["Top",[1617,771,52,28]],["add-0",[928,818,643,54]],["box Add a mod to search for…",[986,824,538,48]],["new-group",[1584,829,112,37]],["search",[939,901,138,42]],["bulk",[1088,901,159,42]],["trade",[1582,902,105,39]],["bar",[889,2,848,71]],["league",[1174,2,277,71]],["pin",[992,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,963]],["edge-bottom",[903,984,820,2]],["corner",[1716,972,21,14]]],"words":[["Body Armour",[937,94,211,43]],["3",[1635,90,25,37]],["80",[1621,124,39,37]],["20",[1621,158,39,37]],["Armour: #",[1225,405,168,35]],["2959",[1501,408,81,37]],["",[1588,408,81,37]],["#% increased Armour",[1165,574,296,36]],["# to Armour",[1215,620,196,36]],["+# total to Strength ",[1168,719,282,35]],["31",[1501,722,81,37]],["",[1588,722,81,37]],["",[986,824,538,48]],["league Awakened PoE Trade",[1174,2,277,71]]]}
+   1.83    app: dock where {"areas":[["icon whats-new",[916,907,44,44]],["icon net-worth",[968,907,44,44]]],"words":[]}
+   1.83    app: ready
+   1.83    app: check: copied 0.0 ms, built 0.0 ms
+   1.83    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.83    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   1.83    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   1.83    app: league: Forbidden Rites
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   1.83    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   1.83    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   1.83    app: steps: window shown 4.8, window shown 4.9, frame 14.6, render 14.7, painted 17.1, frame 48.0, render 48.0, painted 48.4, frame 81.0, render 81.0, painted 81.3, frame 114.6, frame 147.8, frame 181.0, frame 214.4, frame 247.8, frame 281.1
+   1.83    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   1.83    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   1.83    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   1.83    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   1.83    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   1.83    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   1.83    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   1.83    app: filters where …\data\old-settings-older-poe2-18-user-31\Documents\My Games\Path of Exile 2
+   1.83  did front true
+   2.54  did front true
+   2.54    app: hotkey Shift + Space
+   2.56    app: window kept up by: the ready note, the open overlay
+   2.56    app: dock over the game: put away
+   2.56    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-21",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.58  did key 
+   2.58  did front false
+   2.60    app: the overlay is open, the mouse is on it
+   3.74    app: window kept up by: the open overlay
+   4.09  did front false
+   4.10    app: the overlay is shut by overlay.rs:1035
+   4.10    app: window kept up by: dock
+   4.10    app: dock over the game: whats-new, net-worth
+   4.10    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   4.11    app: another one in front: in front is the game (0x3ea0914), the overlay is shut
+   4.14  did key 
+   4.14  did front true
+   4.20  did move 
+   4.26  did move 
+   4.26  did front true
+   4.38  did front true
+   4.45  did move 
+   4.45  did item 
+   4.45    app: hotkey Ctrl + Alt + D
+   4.47    app: check: copied 16.0 ms, built 21.8 ms
+   4.48    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[909,73,808,874]],["filters",[937,94,752,765]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[941,428,744,104]],["tier-5",[948,444,36,32]],["text",[1153,439,312,35]],["min-5",[1501,441,81,39]],["box min",[1501,442,81,37]],["max-5",[1588,441,81,39]],["box max",[1588,442,81,37]],["any-value-5",[1467,441,30,39]],["slider-5",[1029,498,410,14]],["Any",[1500,491,51,28]],["Near",[1553,491,62,28]],["Top",[1617,491,52,28]],["row-6",[939,538,748,46]],["tier-6",[950,545,36,32]],["words-6",[1144,543,337,36]],["row-1",[941,631,744,104]],["tier-1",[948,647,68,32]],["text",[1071,642,428,35]],["min-1",[1501,644,81,39]],["box min",[1501,645,81,37]],["max-1",[1588,644,81,39]],["box max",[1588,645,81,37]],["any-value-1",[1467,644,30,39]],["slider-1",[1029,701,402,14]],["Any",[1500,694,51,28]],["Near",[1553,694,62,28]],["Top",[1617,694,52,28]],["add-0",[928,741,643,54]],["box Add a mod to search for…",[986,747,538,48]],["new-group",[1584,752,112,37]],["tip-gone",[1643,823,25,23]],["search",[939,875,138,42]],["bulk",[1088,875,159,42]],["trade",[1582,876,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,937]],["edge-bottom",[903,958,820,9]],["corner",[1716,946,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1160,439,298,35]],["85",[1501,442,81,37]],["",[1588,442,81,37]],["+# total maximum Mana ",[1144,543,337,36]],["#% total Elemental Resistance ",[1078,642,414,35]],["98",[1501,645,81,37]],["",[1588,645,81,37]],["",[986,747,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]]]}
+   4.49    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+   4.49    app: window kept up by: a price check, the open overlay
+   4.49    app: dock over the game: put away
+   4.49  did key 
+   4.54    app: steps: render 30.1, painted 36.9, frame 37.7, render 37.7, painted 39.1, render 41.5, painted 42.9, frame 43.2, render 43.2, painted 44.2, frame 45.0, render 45.0, painted 46.1, frame 48.3, render 48.3, painted 49.5, frame 52.9, render 52.9, painted 54.0, frame 59.3, render 59.3, painted 60.5, frame 66.3, render 66.3, painted 67.5, frame 80.8, render 80.9, painted 82.2, frame 91.5
+   4.54    app: the overlay is open, the mouse is on it
+   5.26    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[909,73,808,823]],["filters",[937,94,752,714]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[941,428,744,104]],["tier-5",[948,444,36,32]],["text",[1153,439,312,35]],["min-5",[1501,441,81,39]],["box min",[1501,442,81,37]],["max-5",[1588,441,81,39]],["box max",[1588,442,81,37]],["any-value-5",[1467,441,30,39]],["slider-5",[1029,498,410,14]],["Any",[1500,491,51,28]],["Near",[1553,491,62,28]],["Top",[1617,491,52,28]],["row-6",[939,538,748,46]],["tier-6",[950,545,36,32]],["words-6",[1144,543,337,36]],["row-1",[941,631,744,104]],["tier-1",[948,647,68,32]],["text",[1071,642,428,35]],["min-1",[1501,644,81,39]],["box min",[1501,645,81,37]],["max-1",[1588,644,81,39]],["box max",[1588,645,81,37]],["any-value-1",[1467,644,30,39]],["slider-1",[1029,701,402,14]],["Any",[1500,694,51,28]],["Near",[1553,694,62,28]],["Top",[1617,694,52,28]],["add-0",[928,741,643,54]],["box Add a mod to search for…",[986,747,538,48]],["new-group",[1584,752,112,37]],["search",[939,824,138,42]],["bulk",[1088,824,159,42]],["trade",[1582,825,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,886]],["edge-bottom",[903,907,820,9]],["corner",[1716,895,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]],["menu",[1315,481,427,191]],["line-0",[1324,490,409,46]],["Auto",[1335,605,128,47]],["Always",[1465,605,127,47]],["Never",[1594,605,128,47]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1160,439,298,35]],["85",[1501,442,81,37]],["",[1588,442,81,37]],["+# total maximum Mana ",[1144,543,337,36]],["#% total Elemental Resistance ",[1078,642,414,35]],["98",[1501,645,81,37]],["",[1588,645,81,37]],["",[986,747,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]]]}
+   5.30  did right 
+   5.41  did click 
+   5.41    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[909,73,808,753]],["filters",[937,94,752,644]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[939,422,748,46]],["tier-5",[950,429,36,32]],["words-5",[1164,427,298,36]],["row-6",[939,468,748,46]],["tier-6",[950,475,36,32]],["words-6",[1144,473,337,36]],["row-1",[941,561,744,104]],["tier-1",[948,577,68,32]],["text",[1071,572,428,35]],["min-1",[1501,574,81,39]],["box min",[1501,575,81,37]],["max-1",[1588,574,81,39]],["box max",[1588,575,81,37]],["any-value-1",[1467,574,30,39]],["slider-1",[1029,631,402,14]],["Any",[1500,624,51,28]],["Near",[1553,624,62,28]],["Top",[1617,624,52,28]],["add-0",[928,671,643,54]],["box Add a mod to search for…",[986,677,538,48]],["new-group",[1584,682,112,37]],["search",[939,754,138,42]],["bulk",[1088,754,159,42]],["trade",[1582,755,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,816]],["edge-bottom",[903,837,820,9]],["corner",[1716,825,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]],["menu",[1315,481,427,191]],["line-0",[1324,490,409,46]],["Auto",[1335,605,128,47]],["Always",[1465,605,127,47]],["Never",[1594,605,128,47]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1164,427,298,36]],["+# total maximum Mana ",[1144,473,337,36]],["#% total Elemental Resistance ",[1078,572,414,35]],["98",[1501,575,81,37]],["",[1588,575,81,37]],["",[986,677,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]]]}
+   5.62    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[909,73,808,753]],["filters",[937,94,752,644]],["name",[937,94,104,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-6",[1486,96,201,39]],["word",[1500,97,67,37]],["swap",[1569,107,25,16]],["less",[1598,97,21,37]],["box ",[1621,97,39,37]],["more",[1662,97,21,37]],["num-11",[1486,150,201,39]],["word",[1500,151,85,37]],["less",[1598,151,21,37]],["box ",[1621,151,39,37]],["more",[1662,151,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["hidden",[1583,243,106,37]],["row-7",[939,311,748,46]],["tier-7",[950,318,36,32]],["words-7",[1085,316,455,36]],["empty-8",[1572,391,106,26]],["row-5",[939,422,748,46]],["tier-5",[950,429,36,32]],["words-5",[1164,427,298,36]],["row-6",[939,468,748,46]],["tier-6",[950,475,36,32]],["words-6",[1144,473,337,36]],["row-1",[941,561,744,104]],["tier-1",[948,577,68,32]],["text",[1071,572,428,35]],["min-1",[1501,574,81,39]],["box min",[1501,575,81,37]],["max-1",[1588,574,81,39]],["box max",[1588,575,81,37]],["any-value-1",[1467,574,30,39]],["slider-1",[1029,631,402,14]],["Any",[1500,624,51,28]],["Near",[1553,624,62,28]],["Top",[1617,624,52,28]],["add-0",[928,671,643,54]],["box Add a mod to search for…",[986,677,538,48]],["new-group",[1584,682,112,37]],["search",[939,754,138,42]],["bulk",[1088,754,159,42]],["trade",[1582,755,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["divine-rate",[1035,13,142,43]],["craft",[1502,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,816]],["edge-bottom",[903,837,820,9]],["corner",[1716,825,21,21]],["head/chance",[1742,45,495,62]],["list/chance",[1742,109,495,192]],["chance/chance:Andvarius",[1742,109,495,62]],["price/chance/chance:Andvarius",[2203,122,13,35]],["none/chance/chance:Andvarius",[2203,122,13,35]],["chance/chance:Perandus Seal",[1742,173,495,62]],["price/chance/chance:Perandus Seal",[2203,186,13,35]],["none/chance/chance:Perandus Seal",[2203,186,13,35]],["chance/chance:Ventor's Gamble",[1742,237,495,64]],["price/chance/chance:Ventor's Gamble",[2203,251,13,35]],["none/chance/chance:Ventor's Gamble",[2203,251,13,35]]],"words":[["Ring",[937,94,75,43]],["81",[1621,97,39,37]],["18",[1621,151,39,37]],["#% increased Rarity of Items found",[1085,316,455,36]],["+# total maximum Life ",[1164,427,298,36]],["+# total maximum Mana ",[1144,473,337,36]],["#% total Elemental Resistance ",[1078,572,414,35]],["98",[1501,575,81,37]],["",[1588,575,81,37]],["",[986,677,538,48]],["league Forbidden",[1237,2,151,71]],["Andvarius",[1827,122,111,35]],["Perandus Seal",[1827,186,159,35]],["Ventor's Gamble",[1827,251,184,35]]]}
+   5.66  did key 
+   5.72  did move 
+   5.78  did move 
+   5.79    app: the overlay is shut by overlay.rs:1469
+   5.79    app: window kept up by: a price check, dock
+   5.79    app: window kept up by: dock
+   5.79    app: dock over the game: whats-new, net-worth
+   5.79    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   5.79    app: another one in front: in front is the game (0x3ea0914), the overlay is shut
+   5.82  did key 
+   5.82  did front true
+   5.94  did front true
+   6.00  did move 
+   6.06  did shot 0 0
+   6.17  did end true
+   6.48  ## left keys=[] clipboard=put back
+## the app is started again
+   0.02  ## screen 2560 1440 144
+   0.57  screen 2560x1440, stand-in in front: true
+   0.58  ## app 22848 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.59  ## app 9972 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   1.79    app: marks say {}
+   1.79    app: overlay where {"areas":[],"words":[]}
+   1.79    app: dock where {"areas":[],"words":[]}
+   1.79    app: filters where …\data\old-settings-older-poe2-18-user-31\Documents\My Games\Path of Exile
+   1.79    app: tools: nothing needs the page with no tool open
+   1.79    app: game: Path of Exile 2
+   1.79    app: filters where …\data\old-settings-older-poe2-18-user-31\Documents\My Games\Path of Exile 2
+   1.80    app: league: Forbidden Rites
+   1.80    app: window kept up by: dock
+   1.80    app: dock over the game: whats-new
+   1.80    app: another one in front: in front is the game (0x86606e4), the overlay is shut
+   1.80    app: error [GameConfig] Failed to find game configuration file in the default location.
+   1.80    app: error [GameConfig] Failed to find game configuration file in the default location.
+   1.80    app: info [personal] stash reader on.
+   1.80    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   1.80    app: data: read in 6.8 ms
+   1.80    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[909,73,808,900]],["filters",[937,94,752,791]],["name",[937,94,240,43]],["corrupted",[939,170,124,39]],["rarity",[1078,170,159,39]],["num-4",[1489,96,198,26]],["word",[1503,93,36,32]],["less",[1612,90,21,37]],["box ",[1635,90,25,37]],["more",[1662,90,21,37]],["num-6",[1489,130,198,26]],["word",[1503,125,64,35]],["swap",[1569,135,25,16]],["less",[1598,124,21,37]],["box ",[1621,124,39,37]],["more",[1662,124,21,37]],["num-11",[1489,164,198,26]],["word",[1503,159,79,35]],["less",[1598,158,21,37]],["box ",[1621,158,39,37]],["more",[1662,158,21,37]],["all",[937,243,63,37]],["fold",[1014,240,172,43]],["details",[1200,243,163,37]],["armour",[941,313,628,53]],["chip-8",[1580,313,105,53]],["row-1",[941,394,744,104]],["tier-1",[948,410,36,32]],["text",[1218,405,182,35]],["compared-1",[1435,414,48,25]],["min-1",[1501,407,81,39]],["box min",[1501,408,81,37]],["max-1",[1588,407,81,39]],["box max",[1588,408,81,37]],["any-value-1",[1467,407,30,39]],["slider-1",[1049,464,370,14]],["Any",[1500,457,51,28]],["Near",[1553,457,62,28]],["Top",[1617,457,52,28]],["empty-3",[1572,538,106,26]],["row-5",[939,569,748,46]],["tier-5",[950,576,36,32]],["words-5",[1165,574,296,36]],["row-6",[939,615,748,46]],["tier-6",[950,622,36,32]],["words-6",[1215,620,196,36]],["empty-4",[1572,671,106,26]],["row-2",[941,708,744,104]],["tier-2",[948,724,36,32]],["text",[1161,719,296,35]],["min-2",[1501,721,81,39]],["box min",[1501,722,81,37]],["max-2",[1588,721,81,39]],["box max",[1588,722,81,37]],["any-value-2",[1467,721,30,39]],["slider-2",[1029,778,410,14]],["Any",[1500,771,51,28]],["Near",[1553,771,62,28]],["Top",[1617,771,52,28]],["add-0",[928,818,643,54]],["box Add a mod to search for…",[986,824,538,48]],["new-group",[1584,829,112,37]],["search",[939,901,138,42]],["bulk",[1088,901,159,42]],["trade",[1582,902,105,39]],["bar",[889,2,848,71]],["league",[1237,2,151,71]],["pin",[992,13,43,43]],["look",[1559,13,43,43]],["close",[1673,14,39,39]],["edge-right",[1728,16,9,963]],["edge-bottom",[903,984,820,9]],["corner",[1716,972,21,21]]],"words":[["Body Armour",[937,94,211,43]],["3",[1635,90,25,37]],["80",[1621,124,39,37]],["20",[1621,158,39,37]],["Armour: #",[1225,405,168,35]],["2959",[1501,408,81,37]],["",[1588,408,81,37]],["#% increased Armour",[1165,574,296,36]],["# to Armour",[1215,620,196,36]],["+# total to Strength ",[1168,719,282,35]],["31",[1501,722,81,37]],["",[1588,722,81,37]],["",[986,824,538,48]],["league Forbidden",[1237,2,151,71]]]}
+   1.80    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   1.80    app: ready
+   1.80    app: check: copied 0.0 ms, built 0.0 ms
+   1.80    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   1.80    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   1.80    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   1.80    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   1.80    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   1.80    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   1.80    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   1.80    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   1.80    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   1.80    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   1.80    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   1.80    app: steps: frame 11.3, render 11.3, painted 13.9, frame 44.5, render 44.5, painted 45.0, frame 77.9, render 77.9, painted 78.2, frame 111.4, frame 144.6, frame 178.0, frame 211.6, frame 244.7, frame 277.8
+   1.80  did front true
+   2.50  did front true
+   2.50    app: hotkey Shift + Space
+   2.52    app: window kept up by: the ready note, the open overlay
+   2.52    app: dock over the game: put away
+   2.52    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-21",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.54  did key 
+   2.54  did front false
+   2.56    app: the overlay is open, the mouse is on it
+   3.74    app: window kept up by: the open overlay
+   4.06  did front false
+   4.06    app: the overlay is shut by overlay.rs:1035
+   4.06    app: window kept up by: dock
+   4.06    app: dock over the game: whats-new, net-worth
+   4.06    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   4.07    app: another one in front: in front is the game (0x86606e4), the overlay is shut
+   4.10  did key 
+   4.10  did front true
+   4.17  did move 
+   4.17  did up 
+   4.17  did up 
+   4.17  did up 
+   4.17  did front true
+   4.17    app: hotkey Shift + Space
+   4.17    app: keys that nobody held any more counted as down, put right: 0x20
+   4.17    app: window kept up by: the open overlay
+   4.17    app: dock over the game: put away
+   4.18    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-21",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   4.21  did key 
+   4.21  did front false
+   4.23    app: the overlay is open, the mouse is on it
+   4.52  did front false
+   4.53    app: the overlay is shut by overlay.rs:1035
+   4.53    app: window kept up by: dock
+   4.53    app: dock over the game: whats-new, net-worth
+   4.53    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   4.53    app: another one in front: in front is the game (0x86606e4), the overlay is shut
+   4.57  did key 
+   4.57  did front true
+   4.63  did move 
+   4.63  did got 
+   4.63  did front true
+   4.95  ## left keys=[] clipboard=untouched
