@@ -2134,6 +2134,7 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
             let before = with(|s| s.copy.take());
             if before.is_none() { with(|s| s.lifted.begins()) }
             with(|s| s.copy = Some(match before.clone() { Some((keys, from, was)) => (format!("{keys}, {}", hk.shortcut), from, was || right), None => (hk.shortcut.clone(), at_press, right) }));
+            actions.press_late = late;
             if !actions.copy(ask, held("Ctrl"), held("Alt"), pc) {
                 with(|s| s.copy = before);
                 log("no item copied: the game doesn't have the keyboard")
@@ -2166,7 +2167,10 @@ fn copy_keys(ctrl_held: bool, alt_held: bool) {
     if press { k.push(key(0x11, true)) }
     k.extend([key(b'C' as u16, true), key(b'C' as u16, false)]);
     if press && !stays { k.push(key(0x11, false)) }
+    with(|s| s.lifted.sends());
     let sent = send_keys(&k);
+    // A key of the player's came by among ours, and let go of Ctrl before it was down.
+    if with(|s| s.lifted.sent()) { send_keys(&[key(0x11, false)]); }
     if !sent && press { with(|s| s.lifted.ctrl_theirs()) }
     // It counts from here: Windows may have taken a while over the keys. A copy during the one before has its own time.
     else if with(|s| s.lifted.has_ctrl()) { let now = since_start(); with(|s| s.lifted.ctrl_down(now)) }

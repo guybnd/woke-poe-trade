@@ -203,6 +203,8 @@ impl Owed {
 #[derive(Default)]
 pub struct GameActions {
     pub restore: bool,
+    /// The item key about to be copied for was pressed so long before it's handled.
+    pub press_late: Duration,
     /// Until the player stops typing.
     pausing: Vec<(Duration, What, String, Who)>,
     /// Not typed yet, oldest first.
@@ -251,6 +253,7 @@ impl GameActions {
     fn just_typed(&self, now: Duration) -> bool { self.typed.is_some_and(|t| now.saturating_sub(t) < RESTORE_AFTER) }
     /// An item hotkey. False: the game isn't in front, so nothing was pressed.
     pub fn copy(&mut self, ask: Ask, ctrl_held: bool, alt_held: bool, pc: &mut impl Pc) -> bool {
+        let late = std::mem::take(&mut self.press_late);
         if pc.front() != Front::Game { return false }
         let now = pc.now();
         let mut open = 0;
@@ -265,8 +268,8 @@ impl GameActions {
         if let Some(c) = &mut self.copying {
             c.asks.retain(|a| a.target != ask.target);
             c.asks.push(ask);
-            // By the clock: after a stall of ours the mouse may be on another item.
-            if now.saturating_sub(c.since) < ANSWERS { return true }
+            // By the press's own time, not by when a stall of ours lets it be handled: much later the mouse may be on another item.
+            if now.saturating_sub(late).saturating_sub(c.since) < ANSWERS { return true }
             c.since = now;
             c.open = c.open.saturating_add(1);
             c.waited = Waited::from(now);
@@ -1212,6 +1215,18 @@ mod tests {
             for late in [0, 10, 30, end + 30] { assert_eq!(a.too_late(&ask("woke-craft-item"), ms(late), pc.now()), None, "{late}") }
             if item.is_none() { assert_eq!(a.too_late(&ask("woke-craft-item"), ms(200), pc.now()), None) }
         }
+    }
+    #[test]
+    fn a_second_press_handled_late_during_the_copy_is_no_second_ctrl_c() {
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        pc.lag = ms(900);
+        a.copy(ask("woke-loot-filter"), false, false, &mut pc);
+        // Pressed 100 ms after the first, handled at 200.
+        run(&mut a, &mut pc, 200);
+        a.press_late = ms(100);
+        assert!(a.copy(ask("woke-loot-filter"), false, false, &mut pc) && pc.copies.len() == 1);
+        // Pressed right now, the mouse may be on another item.
+        assert!(a.copy(ask("woke-loot-filter"), false, false, &mut pc) && pc.copies.len() == 2);
     }
     #[test]
     fn a_press_after_the_game_wrote_the_item_copies_anew_however_late_all_is_handled() {
