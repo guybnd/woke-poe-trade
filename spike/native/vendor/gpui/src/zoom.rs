@@ -113,9 +113,17 @@ impl Window {
         let was = std::mem::replace(&mut self.palette, palette);
         and_then_always(self, f, |this| this.palette = was)
     }
+    /// Whether the palette in use lets more through than the colours it replaces.
+    pub(crate) fn sheer(&self) -> bool {
+        self.palette.as_ref().is_some_and(|p| p.sheer)
+    }
     /// `color` as it is drawn here, with the palette in use.
     pub fn painted(&self, color: Hsla) -> Hsla {
         self.palette.as_ref().map_or(color, |p| p.of(color))
+    }
+    /// What `f` paints, in the very colours it names.
+    pub fn plain<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.with_palette(None, f)
     }
     /// What `f` paints, `opacity` as strong.
     pub fn faded<R>(&mut self, opacity: f32, f: impl FnOnce(&mut Self) -> R) -> R {
@@ -180,7 +188,10 @@ pub fn recolored(palette: Option<Rc<Palette>>, child: impl IntoElement) -> Zoome
 /// Colours and what is drawn in their place. Only the very same colour is
 /// changed, also in how see-through it is.
 #[derive(Default)]
-pub struct Palette(Vec<([u32; 4], Hsla)>);
+pub struct Palette {
+    colors: Vec<([u32; 4], Hsla)>,
+    sheer: bool,
+}
 
 impl Palette {
     /// The first of two for the same colour counts.
@@ -188,11 +199,12 @@ impl Palette {
         let mut all: Vec<_> = colors.into_iter().map(|(a, b)| (bits(a.into()), b.into())).collect();
         all.sort_by_key(|c| c.0);
         all.dedup_by_key(|c| c.0);
-        Self(all)
+        let sheer = all.iter().any(|(was, now)| now.a < f32::from_bits(was[3]));
+        Self { colors: all, sheer }
     }
     fn of(&self, color: Hsla) -> Hsla {
         let key = bits(color);
-        self.0.binary_search_by_key(&key, |c| c.0).map_or(color, |i| self.0[i].1)
+        self.colors.binary_search_by_key(&key, |c| c.0).map_or(color, |i| self.colors[i].1)
     }
 }
 fn bits(c: Hsla) -> [u32; 4] {

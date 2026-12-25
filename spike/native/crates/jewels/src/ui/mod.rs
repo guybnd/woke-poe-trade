@@ -31,7 +31,6 @@ use woke_ui::parts::item::Named;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Popups, item, menu, opener};
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{Tone, banner, skeleton};
 use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::parts::{On, on};
@@ -232,7 +231,7 @@ impl Render for JewelWindow {
         root.child(div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("jewel-tabs", &t, all, woke_ui::look::art(s.poe2), picks, w, cx))).child(strip)
             .children(part.top.into_iter().map(|e| div().flex_none().px(px(8.)).pb(px(6.)).child(e)))
             .child(div().flex().flex_auto().min_h_0().children(part.side).child(div().relative().flex().flex_col().flex_1().min_w_0().min_h_0()
-                .child(div().placed("jewels").flex().flex_col().flex_auto().min_h_0().gap(px(2.)).px(px(8.)).pb(px(6.)).overflow_y_scroll().track_scroll(scroll).children(part.body)).child(scrollbar("jewels-bar", scroll, w, cx)).children(part.under)))
+                .child(div().placed("jewels").flex().flex_col().flex_auto().min_h_0().gap(px(2.)).px(px(8.)).pb(px(6.)).overflow_y_scroll().track_scroll(scroll).children(part.body)).children(part.under)))
             .children(part.foot.map(|f| div().flex_none().px(px(8.)).pb(px(6.)).child(f)))
             .children(self.saving.clone().and_then(|s| s.update(cx, |s, cx| s.layer(w, cx))))
     }

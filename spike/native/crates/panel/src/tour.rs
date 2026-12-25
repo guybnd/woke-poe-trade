@@ -90,7 +90,7 @@ impl Panel {
             text.split_whitespace().map(|w| div().text_color(colour).child(w.to_string()).into_any_element()).collect()
         });
         let last = !Stop::ALL.iter().any(|s| *s as usize > stop as usize && shows(*s));
-        let card = div().placed("tour").occlude().w(px(WIDE)).px(px(10.)).py(px(6.)).bg(PANEL_SOLID).border_1().border_color(ACCENT).shadow(vec![shadow(0., 4., 14., 0., ca(0, 0.55), false)])
+        let card = div().placed("tour").occlude().w(px(WIDE)).px(px(10.)).py(px(6.)).bg(woke_ui::theme::POPUP).border_1().border_color(ACCENT).shadow(vec![shadow(0., 4., 14., 0., ca(0, 0.55), false)])
             .body(XS).line_height(relative(1.5)).text_color(FG)
             .child(div().flex().items_center().justify_between().gap(px(6.)).label(XS).text_color(ACCENT).child(format!("{at} of {of} \u{b7} {}", stop.title()))
                 .child(div().placed("tour-end").px(px(4.)).cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG)).tooltip(tip("End the tour")).child("\u{d7}").on_click(cx.listener(|this, _, _, cx| this.end_tour(cx)))))

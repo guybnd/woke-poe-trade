@@ -32,7 +32,6 @@ use woke_ui::parts::bits::{Spot, keys};
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::Popups;
 use woke_ui::parts::reach::typing;
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::states::{empty_with, skeleton};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
@@ -277,7 +276,7 @@ impl CraftWindow {
         if self.split.is_none() && self.own.left.is_some() && self.own.left.map(f32::round) != u.s.left.map(f32::round) && u.s.left.is_none() { Rc::make_mut(&mut self.own).left = None }
         let wide = if self.split.is_some() { self.own.left } else { u.s.left };
         let left = div().relative().flex().flex_col().min_h_0().map(|d| match wide { Some(l) => d.w(px(l.max(LEFT.2))).min_w(px(LEFT.2)), None => d.w(px(LEFT.0)).min_w(px(LEFT.1)) }).child(self.left_at.mark())
-            .child(div().placed("left").flex().flex_col().gap(px(8.)).flex_1().min_h_0().pr(px(10.)).overflow_y_scroll().track_scroll(&self.left)
+            .child(div().placed("left").flex().flex_col().gap(px(8.)).flex_1().min_h_0().pr(px(4.)).overflow_y_scroll().track_scroll(&self.left)
                 .child(picked::steps(u, &self.steps))
                 .child(card::card(u, w, cx))
                 .child(picked::picked(u, w, cx))
@@ -286,14 +285,12 @@ impl CraftWindow {
                 .child(picked::log(u))
                 .children(sources::anoint(u, &self.notable, w, cx))
                 .children(sources::essences(u))
-                .children(sources::emotions(u)))
-            .child(scrollbar("left-bar", &self.left, w, cx));
+                .children(sources::emotions(u)));
         let stacked = u.b.stacked();
         let main = div().placed("main").flex().flex_col().gap(px(8.)).flex_1().min_h_0().children(lists::tabs_row(u, &self.search, w, cx)).child(lists::implicits(u));
         let main = if stacked {
             main.child(div().relative().flex().flex_col().flex_1().min_h_0()
-                .child(div().placed("unique").flex().flex_col().gap(px(8.)).flex_1().min_h_0().pr(px(10.)).overflow_y_scroll().track_scroll(&self.main).children(held::unique_rolls(u)).children(sockets::sockets(u, None, w, cx)).children(held::corruption(u)))
-                .child(scrollbar("main-bar", &self.main, w, cx)))
+                .child(div().placed("unique").flex().flex_col().gap(px(8.)).flex_1().min_h_0().pr(px(4.)).overflow_y_scroll().track_scroll(&self.main).children(held::unique_rolls(u)).children(sockets::sockets(u, None, w, cx)).children(held::corruption(u))))
         } else {
             main.child(if u.b.view == View::Mods { lists::sides(u, &self.sides, w, cx) } else { held::boxes(u, &self.sides, w, cx) }).children(sockets::sockets(u, Some(&self.runes), w, cx))
         };
@@ -379,9 +376,8 @@ impl Render for CraftWindow {
     }
 }
 /// A box on the right: its head stays, what is in it scrolls.
-fn scrolls(id: &'static str, head: AnyElement, scroll: &ScrollHandle, inside: impl IntoIterator<Item = AnyElement>, w: &mut Window, cx: &mut App) -> gpui::Div {
+fn scrolls(id: &'static str, head: AnyElement, scroll: &ScrollHandle, inside: impl IntoIterator<Item = AnyElement>) -> gpui::Div {
     bits::boxed().flex_1().min_w_0().min_h_0().bg(BOX_GROUND).child(head)
         .child(div().relative().flex().flex_col().flex_1().min_h_0()
-            .child(div().placed(id).flex().flex_col().gap(px(8.)).flex_1().min_h_0().p(px(8.)).pr(px(11.)).overflow_y_scroll().track_scroll(scroll).children(inside))
-            .child(scrollbar(SharedString::from(format!("{id}-bar")), scroll, w, cx)))
+            .child(div().placed(id).flex().flex_col().gap(px(8.)).flex_1().min_h_0().p(px(8.)).overflow_y_scroll().track_scroll(scroll).children(inside)))
 }

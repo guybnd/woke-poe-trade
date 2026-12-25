@@ -45,8 +45,8 @@ pub fn essences(u: &U) -> Option<AnyElement> {
             .child(pic(&e.essence, 26., '\u{f0c3}')).on_click(u.click(move || Do::Essence(name.clone(), side)))
     };
     let row = || div().flex().flex_none().items_center().gap(px(3.));
-    let name = |t: &str| div().flex_1().min_w(px(72.)).truncate().body(SM).text_color(FG).child(t.to_owned());
-    let place = || div().flex_1().flex_basis(px(36.)).min_w(px(26.)).max_w(px(36.));
+    let name = |t: &str| div().flex_1().min_w(px(50.)).truncate().body(SM).text_color(FG).child(t.to_owned());
+    let place = || div().flex_1().flex_basis(px(36.)).min_w(px(20.)).max_w(px(36.));
     let short = |t: &str| { let t = t.strip_prefix("Essence of ").unwrap_or(t); t.strip_prefix("the ").unwrap_or(t).to_owned() };
     let many = |title: &str, list: &[&Essence]| row().items_start().child(name(title).max_w(px(110.)).pt(px(8.))).child(div().flex().flex_wrap().flex_1().gap(px(3.)).children(list.iter().map(|e| cell(e).w(px(36.)))));
     let body = open.then(|| div().flex().flex_col().gap(px(2.)).px(px(8.)).pt(px(4.)).pb(px(8.))

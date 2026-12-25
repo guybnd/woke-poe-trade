@@ -12,7 +12,6 @@ use woke_ui::look::{art, tall, wide};
 use woke_ui::parts::item;
 use woke_ui::parts::look::*;
 use woke_ui::parts::{bars, on};
-use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::tabs::{tab, tabs};
 use woke_ui::places::Placed as _;
@@ -27,8 +26,7 @@ impl BossRunsWindow {
         let me = cx.entity().downgrade();
         let pick = on(move |t: Tab, _: &mut Window, cx: &mut gpui::App| { let _ = me.update(cx, |this, cx| { this.keep(cx); this.tab = t; cx.notify() }); });
         let counted = b.source.as_ref().and_then(|s| s.kills);
-        let kills = tab(Tab::Kills, "My kills");
-        let all = vec![tab(Tab::Drops, "Drops"), if worth.kills > 0 { kills.count(worth.kills) } else { kills }, tab(Tab::Rates, "Rates & sources")];
+        let all = vec![tab(Tab::Drops, "Drops"), tab(Tab::Kills, "My kills").count(worth.kills), tab(Tab::Rates, "Rates & sources")];
         let page = match self.tab { Tab::Drops => self.drops(it, w, cx), Tab::Kills => self.kills(it, w, cx), Tab::Rates => self.rates(it, w, cx) };
         div().flex().flex_col().flex_1().min_w_0().min_h_0()
             .child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).pt(px(10.)).pb(px(6.))
@@ -39,8 +37,7 @@ impl BossRunsWindow {
             .child(div().flex_none().px(PAD).child(tabs("boss-tabs", &self.tab, all, art(now.poe2), pick, w, cx)))
             .child(div().flex().flex_1().min_h_0()
                 .child(div().relative().flex().flex_1().min_w_0()
-                    .child(div().placed(SharedString::from(format!("page-{}-{:?}", b.id, self.tab))).flex().flex_col().flex_1().min_w_0().overflow_y_scroll().track_scroll(&self.scroll[1]).child(page))
-                    .child(scrollbar("page-bar", &self.scroll[1], w, cx)))
+                    .child(div().placed(SharedString::from(format!("page-{}-{:?}", b.id, self.tab))).flex().flex_col().flex_1().min_w_0().overflow_y_scroll().track_scroll(&self.scroll[1]).child(page)))
                 .child(self.side(it, cx)))
             .into_any_element()
     }

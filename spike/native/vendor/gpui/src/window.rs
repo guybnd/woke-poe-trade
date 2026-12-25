@@ -5465,7 +5465,7 @@ impl Window {
         let opacity = self.element_opacity();
         // Not in the published crate: a ground one can see through would show its own
         // shadow, so there it stays outside the box, as CSS has it.
-        let masks = if self.palette.is_some() && corner_radii == Corners::default() {
+        let masks = if self.sheer() && corner_radii.max() <= px(4.) {
             crate::zoom::around(self.cover_bounds(bounds), content_mask.bounds).map(|bounds| ContentMask { bounds }).to_vec()
         } else {
             vec![content_mask]
@@ -6380,6 +6380,11 @@ impl Window {
         let snapped_offset = self.pixel_snap_point(self.element_offset());
         bounds.origin += snapped_offset;
         bounds
+    }
+
+    /// Not in the published crate: it is placed by itself and takes no room among the others.
+    pub(crate) fn floats(&self, layout_id: LayoutId) -> bool {
+        self.layout_engine.as_ref().unwrap().floats(layout_id)
     }
 
     /// This method should be called during `prepaint`. You can use

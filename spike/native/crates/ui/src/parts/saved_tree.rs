@@ -101,6 +101,9 @@ impl SavedTree {
         for r in self.tree.rows(list) { if r.at == *at { return Some(y) } y += match r.at { At::Item(id) => self.heights.of(id, || height(&r.at)), _ => height(&r.at) } }
         None
     }
+    /// The same in the list `rows` drew just now. The tool's own may be newer already, with rows that aren't
+    /// on the screen: the keyboard put on one of those is lost.
+    pub fn top_of_drawn(&self, at: &At) -> Option<Pixels> { self.top_of(&self.drawn, at) }
     /// The keyboard goes on from that row. It has to have been drawn. Not while a name is typed.
     pub fn focus(&self, at: &At, w: &mut Window, cx: &mut App) { if self.tree.editing.is_none() && let Some(row) = self.rows.get(at) { w.focus(row, cx) } }
 }
@@ -195,7 +198,7 @@ pub fn folder_menu<H: Host>(path: &str, extra: Vec<Entry>, remove: Option<Entry>
 /// What is dragged, under the mouse.
 struct Dragged(SharedString);
 impl Render for Dragged {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().px(px(8.)).py(px(3.)).max_w(px(260.)).truncate().bg(PANEL_SOLID).border_1().border_color(FRAME).rounded(px(2.)).body(MD).text_color(FG).child(self.0.clone()) }
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().px(px(8.)).py(px(3.)).max_w(px(260.)).truncate().bg(crate::theme::POPUP).border_1().border_color(FRAME).rounded(px(2.)).body(MD).text_color(FG).child(self.0.clone()) }
 }
 
 /// The list. Put it in what scrolls.

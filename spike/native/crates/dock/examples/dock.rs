@@ -9,7 +9,7 @@ use woke_settings::{Book, Game, Settings};
 
 struct Stage(Option<Entity<Dock>>);
 impl Render for Stage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().bg(rgb(0x30363c)).children(self.0.clone()) }
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().bg(woke_ui::look::Look::behind(0x30363c)).children(self.0.clone()) }
 }
 type Setup = fn(&mut Settings);
 struct Shot { name: &'static str, game: Game, setup: Setup, open: Option<fn(&Settings) -> Popup> }

@@ -1140,6 +1140,49 @@ mod header {
     }
 }
 
+/// The listings' columns with bigger text.
+mod bigger_text {
+    use super::*;
+    use serde_json::{Value, json};
+
+    /// Each price twice, one of them in the other coin; `bait` puts a far cheaper one under them.
+    fn site(poe2: bool, bait: bool) -> Trade {
+        Arc::new(move |req| {
+            let prices: &[(f64, &str)] = if bait { &[(1., if poe2 { "exalted" } else { "chaos" }), (355.5, "chaos"), (2., "divine"), (3., "divine")] } else { &[(310., "chaos"), (2., "divine"), (3., "divine")] };
+            let Some(ids) = req.path.split("/fetch/").nth(1) else {
+                return super::json(200, json!({ "id": "Q", "total": prices.len() * 2, "result": (0..prices.len() * 2).map(|i| format!("r{i}")).collect::<Vec<_>>() }));
+            };
+            let found: Vec<Value> = ids.split('?').next().unwrap().split(',').map(|id| {
+                let n: usize = id[1..].parse().unwrap();
+                let (amount, currency) = prices[n / 2];
+                json!({ "id": id, "item": { "ilvl": 84, "frameType": 2, "name": "", "typeLine": "Ring", "properties": [], "explicitMods": [] },
+                    "listing": { "indexed": "2026-12-20T00:00:00Z", "price": { "amount": amount, "currency": currency }, "account": { "name": format!("s{n}"), "lastCharacterName": "c", "online": {} } } })
+            }).collect();
+            super::json(200, json!({ "result": found }))
+        })
+    }
+    fn fits(game: Game, text: f32, bait: bool, cx: &mut TestAppContext) -> (usize, bool, bool) {
+        gpui::set_text_scale(text / 100.);
+        let mut o = open(game, &item(game, if game == Game::Poe2 { "RareRingResLife" } else { "rare-ring" }), site(game == Game::Poe2, bait), |p, _| p, cx);
+        o.step("search");
+        o.until("listings", |p, _| p.table_fits().is_some());
+        let fits = o.panel.read_with(o.cx, |p, _| p.table_fits().unwrap());
+        gpui::set_text_scale(1.);
+        fits
+    }
+    fn one_mod_and_yours_stay(game: Game, cx: &mut TestAppContext) {
+        for text in [100., 120., 140.] {
+            let (stats, coin, fit) = fits(game, text, false, cx);
+            assert!(stats > 0 && coin && fit, "{text} %: {stats} columns, your coin {coin}, fits {fit}");
+        }
+        for text in [100., 120., 140., 150.] { assert!(fits(game, text, true, cx).2, "{text} %: the time is cut off") }
+    }
+    #[gpui::test]
+    fn one_mod_and_yours_stay_poe1(cx: &mut TestAppContext) { one_mod_and_yours_stay(Game::Poe1, cx) }
+    #[gpui::test]
+    fn one_mod_and_yours_stay_poe2(cx: &mut TestAppContext) { one_mod_and_yours_stay(Game::Poe2, cx) }
+}
+
 /// The trade allowance with the app's own count: the PoE 2 stash sync's share, and its pause.
 mod allowance {
     use std::rc::Rc;

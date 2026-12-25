@@ -76,7 +76,7 @@ pub fn rewards(id: impl Into<SharedString>, all: impl Iterator<Item = (Reward, f
 pub fn group(words: impl Into<SharedString>) -> Div { div().flex_none().label(MD).text_color(GOLD).child(words.into()) }
 /// A small round tag.
 pub fn pill(id: impl Into<ElementId>, tone: Option<Rgba>) -> Stateful<Div> {
-    div().placed(id).flex().flex_none().items_center().gap(px(4.)).max_w_full().px(px(7.)).num(XS).line_height(px(17.)).rounded_full().border_1().whitespace_nowrap()
+    div().placed(id).flex().flex_none().items_center().gap(px(4.)).max_w_full().px(px(7.)).num(XS).line_height(px(17.)).rounded(px(2.)).border_1().whitespace_nowrap()
         .map(|d| match tone { Some(t) => d.text_color(t).border_color(Rgba { a: 0.45, ..t }).bg(Rgba { a: 0.1, ..t }), None => d.text_color(DIM).border_color(LINE) })
 }
 pub fn warn() -> Div { icon('\u{f071}', XS) }

@@ -22,9 +22,10 @@ impl Render for Root {
         let typed = self.field.read(cx).text().to_string();
         let found = ["Divine Orb", "Divine Vessel", "Exalted Orb"].into_iter().filter(|n| !typed.is_empty() && n.to_lowercase().contains(&typed)).map(|n| Found { of: Named::new(n), price: Some("1 div".into()) }).collect();
         let c = cx.entity();
-        div().size_full().flex().flex_col().track_focus(&self.focus).on_key_down(cx.listener(|r, e: &KeyDownEvent, w, cx| { r.table.key(e, w, cx); }))
+        let all = div().size_full().flex().flex_col().track_focus(&self.focus).on_key_down(cx.listener(|r, e: &KeyDownEvent, w, cx| { r.table.key(e, w, cx); }))
             .child(picker("find", &self.field, 200., found, false, &self.popups, on(move |i, _, cx| c.update(cx, |r, _| r.opened.push(9000 + i))), w, cx))
-            .child(heads(&cols, self.sort, on(move |s, _, cx| b.update(cx, |r, cx| { r.sort = s; cx.notify() })))).child(self.table.rows("rows", &cols, rows, w, cx)).child(self.popups.clone())
+            .child(self.table.heads(&cols, self.sort, on(move |s, _, cx| b.update(cx, |r, cx| { r.sort = s; cx.notify() }))).child(div().debug_selector(|| "heads-end".into()))).child(self.table.rows("rows", &cols, rows, w, cx)).child(self.popups.clone());
+        woke_ui::look::panel(1., all)
     }
 }
 fn start(cx: &mut TestAppContext) -> (Entity<Root>, &mut VisualTestContext) {
@@ -104,6 +105,51 @@ fn the_bar_is_dragged(cx: &mut TestAppContext) {
     cx.simulate_mouse_move(point(px(396.), top), None, Modifiers::default());
     cx.run_until_parked();
     root.read_with(cx, |r, _| assert!(r.made.borrow().contains(&4999) && r.opened.is_empty(), "let go"));
+}
+/// A bar takes room beside the rows only while there is more than fits, and the heads go with them.
+#[gpui::test]
+fn the_heads_stay_over_their_columns(cx: &mut TestAppContext) {
+    let (root, cx) = start(cx);
+    let ends = |cx: &mut VisualTestContext| [cx.debug_bounds("value-1").unwrap().right(), cx.debug_bounds("heads-end").unwrap().right()].map(f32::from);
+    let gap = |[row, head]: [f32; 2]| head - row;
+    let long = ends(cx);
+    // The room is given back with the frame it asked for, which a test has to draw itself.
+    for _ in 0..2 { root.update(cx, |r, cx| { r.count = 3; cx.notify() }); cx.run_until_parked() }
+    let short = ends(cx);
+    assert_eq!((short[0] - long[0], gap(long)), (f32::from(woke_ui::look::BAR), gap(short)), "{long:?} {short:?}");
+    // There is no bar to press where one was.
+    let top = root.read_with(cx, |r, _| r.table.place(1)).unwrap().center().y;
+    cx.simulate_click(point(px(396.), top), Modifiers::default());
+    assert_eq!(picked(&root, cx), Some(1));
+}
+/// A list of rows that are only made in sight has one too, and it goes to the last row.
+#[gpui::test]
+fn the_bar_of_a_long_list_is_dragged(cx: &mut TestAppContext) {
+    struct Long(gpui::ListState, Rc<RefCell<Vec<usize>>>);
+    impl Render for Long {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let made = self.1.clone();
+            made.borrow_mut().clear();
+            let row = move |i: usize, _: &mut Window, _: &mut gpui::App| { made.borrow_mut().push(i); div().h(px(if i % 2 == 0 { 40. } else { 28. })).w_full().child("row").into_any_element() };
+            woke_ui::look::panel(1., div().size_full().flex().flex_col().child(gpui::list(self.0.clone(), row).flex_1().min_h_0()))
+        }
+    }
+    let state = gpui::ListState::new(0, gpui::ListAlignment::Top, px(50.));
+    state.reset_with_uniform_height(900, px(20.));
+    let (root, cx) = cx.add_window_view(|_, _| Long(state.clone(), Rc::default()));
+    cx.simulate_resize(size(px(400.), px(400.)));
+    cx.run_until_parked();
+    assert_eq!(state.viewport_bounds().size.width, px(400.) - woke_ui::look::BAR);
+    cx.simulate_mouse_move(point(px(396.), px(4.)), None, Modifiers::default());
+    cx.simulate_mouse_down(point(px(396.), px(4.)), MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+    // The rows turn out taller than was thought: a little more is needed to get to the end.
+    for y in [900., 901., 902.] { cx.simulate_mouse_move(point(px(396.), px(y)), MouseButton::Left, Modifiers::default()); cx.run_until_parked() }
+    root.read_with(cx, |r, _| assert!(r.1.borrow().contains(&899), "{:?}", r.1.borrow()));
+    cx.simulate_mouse_up(point(px(396.), px(902.)), MouseButton::Left, Modifiers::default());
+    state.reset_with_uniform_height(3, px(20.));
+    for _ in 0..2 { root.update(cx, |_, cx| cx.notify()); cx.run_until_parked() }
+    assert_eq!(state.viewport_bounds().size.width, px(400.), "all of it is in sight");
 }
 #[gpui::test]
 fn the_item_finder(cx: &mut TestAppContext) {

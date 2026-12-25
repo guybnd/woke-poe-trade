@@ -25,6 +25,14 @@ pub fn image(path: &str) -> Option<Arc<RenderImage>> {
     loaded
 }
 
+/// What every window of a tool is drawn with.
+const WINDOW: [&str; 23] = [
+    "stone", "frame-thin", "titlebar-left", "titlebar-middle", "titlebar-right", "crest-centre", "crest-left", "crest-right", "crest-fill-l", "crest-fill-r", "close", "info",
+    "button", "button-hover", "button-pressed", "category", "checkbox-on", "checkbox-off", "scroll-track", "scroll-thumb-top", "scroll-thumb-mid", "scroll-thumb-bot", "slot",
+];
+/// Reads those, about 0.6 MB, so that the first window has them when it opens. Not on a window's thread.
+pub fn read_ahead(set: Set) { for name in WINDOW { set.get(name); } }
+
 fn decode(bytes: &[u8]) -> Option<Arc<RenderImage>> {
     let mut pixels = image::load_from_memory(bytes).ok()?.into_rgba8();
     // A 1px wide strip would blend with its neighbours in the texture when stretched.
@@ -106,6 +114,29 @@ fn natural(img: &RenderImage) -> (f32, f32) {
     (s.width.0 as f32, s.height.0 as f32)
 }
 
+/// The picture over and over from the top down, as wide as `to`.
+pub fn column(window: &mut Window, img: &Arc<RenderImage>, to: Bounds<Pixels>) {
+    let (iw, ih) = natural(img);
+    let step = ih * f32::from(to.size.width) / iw;
+    let (mut y, high) = (0., f32::from(to.size.height));
+    while y < high && step > 0. {
+        let h = step.min(high - y);
+        part(window, img, (0., 0., iw, ih * h / step), bounds(to.origin + point(px(0.), px(y)), size(to.size.width, px(h))));
+        y += step;
+    }
+}
+/// A scroll bar's thumb: its two ends, and the middle between them.
+pub fn thumb(window: &mut Window, [top, mid, foot]: [&Arc<RenderImage>; 3], to: Bounds<Pixels>) {
+    let end = |img: &RenderImage| { let (w, h) = natural(img); (to.size.width * (h / w)).min(to.size.height / 2.) };
+    let (a, b) = (end(top), end(foot));
+    let at = |y: Pixels, h: Pixels| bounds(point(to.left(), y), size(to.size.width, h));
+    whole(window, top, at(to.top(), a));
+    let between = at(to.top() + a, to.size.height - a - b);
+    // A few lines high in PoE 1's art, and all of them alike.
+    if natural(mid).1 > 4. { column(window, mid, between) } else { whole(window, mid, between) }
+    whole(window, foot, at(to.bottom() - b, b));
+}
+
 /// Draws the part `(x, y, w, h)` of the image, in its own pixels, stretched over `to`.
 pub fn part(window: &mut Window, img: &Arc<RenderImage>, (x, y, w, h): (f32, f32, f32, f32), to: Bounds<Pixels>) {
     if w <= 0. || h <= 0. || to.size.width <= px(0.) || to.size.height <= px(0.) {
@@ -175,19 +206,24 @@ pub fn frame(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, 
 
 /// The ground of a window: the game's floor on black, in place of a `bg`. "Panel opacity" lets the
 /// game through all of it, so the black under the floor gives way.
-pub fn floor(set: Set) -> impl IntoElement {
+pub fn floor(set: Set) -> impl IntoElement { floor_on(set, PANEL_SOLID, 1.) }
+/// The same on `ground`, one of the grounds that let the game through, `z` times as big.
+pub fn floor_on(set: Set, ground: gpui::Rgba, z: f32) -> impl IntoElement {
     gpui::canvas(|_, _, _| (), move |b, _, w, _| {
-        let fade = w.painted(PANEL_SOLID.into()).a;
-        let Some(stone) = set.get("stone") else { return w.paint_quad(gpui::fill(b, PANEL_SOLID)) };
-        w.faded(under(fade), |w| w.paint_quad(gpui::fill(b, gpui::Rgba { a: 1., ..PANEL_SOLID })));
-        w.faded(fade, |w| tile(w, &stone, b, natural(&stone), (-37., -23.)));
+        let worn = w.painted(ground.into());
+        let fade = worn.a / ground.a;
+        let Some(stone) = set.get("stone") else { return w.paint_quad(gpui::fill(b, ground)) };
+        let (wide, tall) = natural(&stone);
+        w.plain(|w| w.paint_quad(gpui::fill(b, gpui::Hsla { a: under(fade, ground.a), ..worn })));
+        w.faded(fade, |w| tile(w, &stone, b, (wide * z, tall * z), (-37. * z, -23. * z)));
     }).absolute().top_0().left_0().size_full()
 }
-/// How strong the black is under a floor that is itself drawn `fade` as strong: together they are that.
-fn under(fade: f32) -> f32 {
+/// How strong the ground is under a floor that is itself drawn `fade` as strong, so that together they
+/// are `fade` of what they are on a ground of `full`.
+fn under(fade: f32, full: f32) -> f32 {
     // The floor's picture lets 8% through by itself.
     const FLOOR: f32 = 235. / 255.;
-    if fade >= 1. { 1. } else { 1. - (1. - fade) / (1. - FLOOR * fade) }
+    if fade >= 1. { full } else { 1. - (1. - fade * (1. - (1. - full) * (1. - FLOOR))) / (1. - FLOOR * fade) }
 }
 
 /// A pop-up's ground: the game's floor in its thin double bronze frame, `edge` wide.
@@ -264,9 +300,12 @@ mod tests {
     use super::*;
     #[test]
     fn a_floor_and_the_black_under_it_are_as_strong_as_picked() {
-        for fade in [0.3, 0.4, 0.7, 0.95, 1.] {
-            let through = (1. - under(fade)) * (1. - 235. / 255. * fade);
-            assert!((1. - through - fade).abs() < 1e-5, "{fade}: {through} gets through");
+        for full in [1., 0.96] {
+            let covers = |fade: f32| 1. - (1. - under(fade, full)) * (1. - 235. / 255. * fade);
+            for fade in [0.3, 0.4, 0.7, 0.95, 1.] {
+                assert!((covers(fade) - fade * covers(1.)).abs() < 1e-5, "{fade} of {full}: {}", covers(fade));
+            }
+            assert_eq!(under(1., full), full);
         }
     }
 }

@@ -28,7 +28,9 @@ const to = (p, at, how = 'move') => p.act(`${how} ${middle(at).map(Math.round).j
 /** The lines of a list, each with where it is and what stands in it. */
 const lines = (p, box, name) => inBox(p, box).filter(a => name.test(a[0])).map(([id, at]) => ({ id, at, words: wordsIn(p, at) }))
 /** From left to right: a price in divines stands some pixels higher than the name before it. */
-const rows = (p, type) => lines(p, p.place(O, type), /^row-\d+$/).map(r => ({ ...r, words: p.places(O, 'words').filter(a => within(middle(a[1]), r.at)).toSorted((a, b) => a[1][0] - b[1][0]).map(a => a[0]) }))
+/** One cut off at the list's end has no name to read: its price, higher up, would pass for one. */
+const whole = all => all.filter((r, i) => i < all.length - 1 || !i || r.at[3] >= Math.min(...all.slice(0, -1).map(o => o.at[3])))
+const rows = (p, type) => whole(lines(p, p.place(O, type), /^row-\d+$/)).map(r => ({ ...r, words: p.places(O, 'words').filter(a => within(middle(a[1]), r.at)).toSorted((a, b) => a[1][0] - b[1][0]).map(a => a[0]) }))
 const cards = (p, box = p.place(O, DECKS)) => lines(p, box, /^card-/).map(l => ({ ...l, name: l.id.slice(5) }))
 
 /** As a player does: All tools, its name, Enter. */

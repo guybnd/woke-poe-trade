@@ -13,7 +13,7 @@ use woke_feature::Handle;
 use woke_ui::parts::item::{Named, names};
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::Popups;
-use woke_ui::parts::price::{price_text, units_menu};
+use woke_ui::parts::price::{window_price, units_menu};
 use woke_ui::places::Placed as _;
 use woke_ui::widgets::tip;
 
@@ -69,7 +69,7 @@ fn boss(s: &State, b: &Weighed, popups: &Entity<Popups>) -> impl IntoElement + u
         .children((!w.drops.is_empty() && !w.drops.iter().any(|d| d.chance.is_some_and(|c| c > 0.))).then(|| faint("Drop chances aren't known yet.".into())))
         .when(w.kills > 0, |x| {
             let missing = !w.entry_missing.is_empty();
-            let entry = if missing { div().placed("no-entry").text_color(FAINT).child(price_text("\u{2014}", MD.into(), money.poe2)).tooltip(tip(format!("No poe.ninja price yet for {}", w.entry_missing.join(", ")))) } else { money.show("entry", Some(-w.entry), MD) };
+            let entry = if missing { div().placed("no-entry").text_color(FAINT).child(window_price("\u{2014}", MD.into(), money.poe2)).tooltip(tip(format!("No poe.ninja price yet for {}", w.entry_missing.join(", ")))) } else { money.show("entry", Some(-w.entry), MD) };
             x.child(line("Entry").mt(px(4.)).child(entry.when(!missing, |d| d.text_color(DOWN))))
                 .child(line("Your average drop").child(money.show("average", w.my_loot, MD)))
                 .when(w.ready, |x| x.child(line("Per run").child(money.show("per-run", Some(w.profit), MD).text_color(sign_of(w.profit)))))

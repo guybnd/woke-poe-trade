@@ -412,7 +412,8 @@ impl Side {
     fn fold(&self, id: String, open: bool, first: bool, title: String) -> Stateful<Div> {
         self.head().when(!first, |d| d.border_t_1()).placed(SharedString::from(id)).cursor_pointer().hover(|s| s.bg(c(0x16120d)))
             .child(div().w(self.z(10.)).flex_none().child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS * self.k()).text_color(FAINT)))
-            .child(div().min_w_0().truncate().child(title))
+            // A long base goes on under it, as on the page.
+            .child(div().min_w_0().child(title))
     }
     fn list(&self, id: String, window: &Window) -> Stateful<Div> {
         let most = (f32::from(window.viewport_size().height) * 0.6).min(416.);

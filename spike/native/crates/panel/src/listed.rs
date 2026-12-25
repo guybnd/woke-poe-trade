@@ -320,7 +320,7 @@ impl Panel {
         let ready = field.read(cx).value().is_some_and(|n| n > 0.);
         let coin = b.coin();
         let word = |coin: &str| match coin { "exalted" => "ex", "divine" => "div", _ => "chaos" };
-        let list = b.coin_open.then(|| deferred(div().placed("listed-coins").absolute().left_0().bottom(px(24.)).occlude().flex().flex_col().bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.))
+        let list = b.coin_open.then(|| deferred(div().placed("listed-coins").absolute().left_0().bottom(px(24.)).occlude().flex().flex_col().bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(2.))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.listed.coin_open = false; cx.notify() }))
             .children([b.small(), "divine"].map(|c| div().placed(c).px(px(8.)).h(look::tall(22.)).flex().items_center().num(SM).cursor_pointer().text_color(if c == coin { GOLD } else { FG }).hover(|s| s.bg(ACCENT_SOFT)).child(word(c))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(id) = this.listed.copy().map(|l| l.id.clone()) { this.listed.coin = Some((id, c)) } this.listed.coin_open = false; cx.notify() }))))).with_priority(5));

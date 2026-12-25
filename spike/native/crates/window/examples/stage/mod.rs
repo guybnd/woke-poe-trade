@@ -21,7 +21,7 @@ impl Render for Stage {
             woke_window::site::place(&at, cx)
         })).size_0();
         let all = self.all.read(cx);
-        div().size_full().bg(rgb(0x0b0b0b)).children(self.order.iter().filter_map(|id| all.frame(*id).cloned())).children(self.over.clone()).child(places)
+        div().size_full().bg(woke_ui::look::Look::behind(0x0b0b0b)).children(self.order.iter().filter_map(|id| all.frame(*id).cloned())).children(self.over.clone()).child(places)
     }
 }
 
@@ -35,7 +35,7 @@ impl Run {
         let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
         let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
         cx.allow_parking();
-        cx.update(|cx| { woke_ui::init(&assets, cx); cx.set_reduce_motion(true) });
+        cx.update(|cx| { woke_ui::init(&assets, cx); woke_ui::look::set(woke_ui::look::Look::from_env(), cx); cx.set_reduce_motion(true) });
         let win = cx.open_window(size(px(screen.0), px(screen.1)), |w, cx| {
             let all = cx.new(|_| { let mut a = Windows::new(poe2); add(&mut a); a });
             cx.new(|cx| {
@@ -142,6 +142,9 @@ impl Run {
     pub fn open_now(&mut self, i: usize, to: Option<Value>) { self.with(|s, w, cx| { let e = s.entries[i].clone(); assert!(s.all.update(cx, |a, cx| a.open(&e, to.as_ref(), Duration::ZERO, w, cx))) }) }
     pub fn back(&mut self, id: i64) -> bool { self.with(|s, w, cx| s.all.clone().update(cx, |a, cx| a.back_out(id, w, cx))) }
     /// As big and where that window is drawn now.
+    /// All it covers: what a page behind it makes way for.
+    #[allow(dead_code)]
+    pub fn covers(&mut self, id: i64) -> Vec<Bounds<Pixels>> { self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).covers(cx).collect()) }
     pub fn place(&mut self, id: i64) -> Bounds<Pixels> { let _ = self.find("title"); self.with(|s, _, cx| s.all.read(cx).frame(id).unwrap().read(cx).place(cx).0) }
     pub fn shot(&mut self, name: &str) {
         self.settle();

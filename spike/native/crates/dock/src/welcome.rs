@@ -79,9 +79,9 @@ impl Dock {
             .child(div().placed("welcome-fold").size(px(22.)).flex().items_center().justify_center().text_color(c(0xb39a73)).cursor_pointer().hover(|s| s.text_color(c(0xf0dcb2))).child(icon('\u{f068}', px(9.))).on_click(cx.listener(move |this, e: &ClickEvent, _, cx| { cx.stop_propagation(); if e.click_count() == 1 { fold(this, cx) } })))
             .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| if e.click_count() == 2 { fold(this, cx) }));
         let card = div().id("welcome").relative().w((w - px(12.)) / z).occlude().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .pt(px(40.)).px(px(11.)).pb(px(11.)).bg(PANEL_SOLID).shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+            .pt(px(40.)).px(px(11.)).pb(px(11.)).shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
             .flex().flex_col().body(MD).line_height(relative(1.45)).text_color(FG)
-            .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().inset_0())
+            .child(art::floor(set))
             .children((!small).then(|| div().relative().flex().flex_col().gap(px(8.)).px(px(12.)).py(px(10.)).children(lines.into_iter().flatten())))
             .children((!small).then(|| div().relative().flex().items_center().gap(px(8.)).px(px(12.)).py(px(5.)).border_t_1().border_color(LINE)
                 .child(div().id("welcome-help").child(ghost("welcome-help-in", "Help").flex_row_reverse().child(icon('\u{f02d}', MD))).on_click(|_, _, cx| woke_ui::open_link(HELP, cx)))

@@ -75,6 +75,8 @@ pub fn main() {
     std::process::exit(0);
 }
 
+/// Its title, beside what stands in it.
+fn bar_of(at: Bounds<Pixels>) -> Point<Pixels> { at.origin + point(px(60.), px(20.)) }
 fn drag(r: &mut Run, from: Point<Pixels>, by: (f32, f32)) { r.drag(from, from + point(px(by.0), px(by.1))) }
 
 fn steps(r: &mut Run) {
@@ -112,6 +114,18 @@ fn steps(r: &mut Run) {
     // A row, and its Undo by the button.
     r.click("Divine Orb");
     r.shot("note");
+    // So few rows: it stands below them, not on one, and above the window at the foot of the screen.
+    let (note, at) = (r.at("note"), r.place(1));
+    assert!(note.top() >= at.bottom(), "{note:?} {at:?}");
+    // Its border too.
+    let covers = r.covers(1);
+    assert!(covers.len() == 2 && covers[0] == at && covers[1].left() < note.left() && covers[1].bottom() > note.bottom(), "{covers:?} {note:?}");
+    drag(r, bar_of(at), (0., SCREEN.1 - f32::from(at.bottom()) - 5.));
+    let (note, low) = (r.at("note"), r.place(1));
+    assert!(note.bottom() <= low.top() && note.top() >= px(0.), "{note:?} {low:?}");
+    r.shot("note-above");
+    drag(r, bar_of(low), (0., f32::from(at.top() - low.top())));
+    assert_eq!(r.place(1), at);
     r.click("note-undo");
     assert!(r.find("note").is_none());
     // "/" goes to the box, Escape out of the detail only.

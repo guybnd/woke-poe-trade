@@ -65,6 +65,8 @@ pub fn by_rating(mods: Vec<Mod>, order: impl Fn(&str) -> Rating, most: usize) ->
     rows
 }
 
+/// About how high a row is, for how far down the scroll bar shows: the real heights take its place as they are drawn.
+const NEAR: f32 = 32.;
 pub struct Rows { state: ListState, all: Rc<Vec<Row>> }
 impl Default for Rows { fn default() -> Rows { Rows { state: ListState::new(0, ListAlignment::Top, px(200.)), all: Rc::default() } } }
 /// What a row does.
@@ -75,9 +77,11 @@ impl Rows {
         if *self.all == all { return }
         // The same rows with other ratings stay where they are.
         let same = self.all.len() == all.len() && self.all.iter().zip(&all).all(|(a, b)| a.is() == b.is());
-        if !same { self.state.reset(all.len()) }
+        if !same { self.state.reset_with_uniform_height(all.len(), px(NEAR)) }
         self.all = Rc::new(all);
     }
+    /// How much of what is over the list a scroll bar takes from the list.
+    pub fn bar(&self) -> gpui::Pixels { if self.state.has_bar() { woke_ui::look::BAR } else { px(0.) } }
     pub fn is_empty(&self) -> bool { self.all.is_empty() }
     pub fn draw(&self, does: Does) -> AnyElement {
         let all = self.all.clone();

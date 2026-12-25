@@ -948,7 +948,7 @@ impl Overlay {
         if open { self.tools.update(cx, |t, cx| t.set(id, false, cx)) } else { self.open_page_tool(id, cx) }
         if !open { platform::open_overlay_now() }
     }
-    /// The other tools show beside the dock, but not over a price check.
+    /// The other tools show beside the dock: not over a price check, unless that is pinned.
     fn see_tools(&self, screen: Size<Pixels>, cx: &mut Context<Self>) {
         let on = self.dock_up();
         let loot = self.loot_up.as_ref().filter(|_| self.loot_seen(cx)).map(|_| self.loot_standing(screen));
@@ -970,6 +970,8 @@ impl Overlay {
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
             ToolsEvent::ToGame => self.leave(cx),
+            // As in a site.
+            ToolsEvent::Escape => if !self.window_back_out(window, cx) { self.escape(cx) },
             ToolsEvent::Changed => { self.see_typed(); self.save_settings(); self.apply_settings(cx); self.stand(cx); self.dock.update(cx, |_, cx| cx.notify()) }
             ToolsEvent::Saved => self.host.flushed(),
             ToolsEvent::Asked(said) => self.asked(said, window, cx),
@@ -1026,9 +1028,19 @@ impl Overlay {
         crate::memory::let_go();
         self.say(format!("memory: spare parts given back in {:.1} ms, with {files} answers the page had read ({:.1} MB)", ms(start.elapsed()), bytes as f64 / 1048576.));
     }
-    /// The dock shows whenever the overlay has the keyboard, but not over a price check.
+    /// The dock shows whenever the overlay has the keyboard, but not over a price check, unless that is pinned:
+    /// then it's a window like any other, as today.
     fn dock_up(&self) -> bool {
-        self.active && !self.hidden && !self.search.up && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
+        let over = match self.open.as_ref().map(|o| &o.shown) {
+            Some(Shown::Window(_)) => !self.pinned,
+            Some(Shown::Card { .. } | Shown::Rule { .. }) => true,
+            Some(Shown::Ready) | None => false,
+        };
+        self.active && !self.hidden && !self.search.up && !over
+    }
+    /// Its menus and All tools lie over every window, a pinned check too, as today. The dock itself lies under them.
+    fn dock_drawn(&self, menu: bool, cx: &App) -> Option<AnyElement> {
+        (self.dock_up() && self.dock.read(cx).has_popup() == menu).then(|| div().absolute().top_0().left_0().size_full().child(look::frame(1., self.dock.clone())).into_any_element())
     }
     fn is_own_key(&self, k: &gpui::Keystroke) -> bool {
         // A test types here itself.
@@ -1090,7 +1102,7 @@ impl Overlay {
         cx.spawn(async move |this, cx| {
             let (books, took) = books.await;
             // Its game closed meanwhile, or another one is loading.
-            let late = |this: &gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| this.update(cx, |this, _| this.loads != load).unwrap_or(true);
+            let late = move |this: &gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| this.update(cx, |this, _| this.loads != load).unwrap_or(true);
             if late(&this, cx) {
                 // The tools' page works on with no game. Another load starts it itself.
                 let _ = this.update(cx, |this, cx| if !this.found { this.tools.update(cx, |t, cx| t.warm(cx)) });
@@ -1113,6 +1125,18 @@ impl Overlay {
                 this.say("ready".into());
                 this.greeting = !this.titled;
                 this.tools.update(cx, |t, cx| t.warm(cx));
+                // What every tool's window is drawn with, read while nothing goes on, so the first one to open doesn't wait for it.
+                cx.spawn(async move |this, cx| {
+                    let mut wait = 10;
+                    loop {
+                        cx.background_executor().timer(Duration::from_secs(wait)).await;
+                        if late(&this, cx) { return }
+                        if !this.update(cx, |this, _| this.open.is_some() || this.active).unwrap_or(true) { break }
+                        wait = 5;
+                    }
+                    let took = cx.background_spawn(async move { let start = Instant::now(); woke_ui::art::read_ahead(woke_ui::look::art(game == Game::Poe2)); ms(start.elapsed()) }).await;
+                    let _ = this.update(cx, |this, _| this.say(format!("a window's pictures: read ahead in {took:.1} ms")));
+                }).detach();
                 cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(Duration::from_secs(40)).await;
                     // What reading the item data and starting up left behind.
@@ -1471,7 +1495,7 @@ impl Overlay {
 
     /// A menu or list open over the check goes before the check itself.
     fn check_back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(Open { shown: Shown::Window(c), .. }) = self.open.as_ref().filter(|_| !self.hidden && self.by_itself(cx).is_none()) else { return false };
+        let Some(Open { shown: Shown::Window(c), .. }) = self.open.as_ref().filter(|_| !self.hidden && self.by_itself(cx).is_none() && !self.dock.read(cx).has_popup()) else { return false };
         c.view.back_out(w, cx)
     }
 
@@ -1883,6 +1907,8 @@ impl Overlay {
         let view = view.clone();
         (self.pinned, self.leaves) = (on, !on && !self.active);
         view.set_pinned(on, cx);
+        // The dock goes with it, and an open menu of it would still take the next Escape.
+        if !on { self.dock.update(cx, |d, cx| d.close_popup(cx)) }
         platform::send(Cmd::StopTrack);
         // Unpinned by a click the overlay is in use, so the game taking focus back closes it.
         (self.used, self.hovered) = (!on || self.used, true);
@@ -2214,7 +2240,7 @@ impl Render for Overlay {
                 div().id("ground").absolute().top_0().left_0().size_full().children(shade)
                     .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.leave(cx))))
             }))
-            .children(self.dock_up().then(|| div().absolute().top_0().left_0().size_full().child(look::frame(1., self.dock.clone()))))
+            .children(self.dock_drawn(false, cx))
             // With everything hidden it still has the notes.
             .children(self.stays_drawn(cx))
             .child(div().absolute().top_0().left_0().size_full().child(look::window(self.panel_zoom(), self.play.icons.clone())))
@@ -2223,6 +2249,7 @@ impl Render for Overlay {
                 Layer::Loot => self.loot_drawn(screen, cx),
                 Layer::Tool(id) => self.window_drawn(id, cx),
             }).collect::<Vec<_>>())
+            .children(self.dock_drawn(true, cx))
             .children(self.steps_drawn(cx)).children(self.search_drawn())
             .children(self.hidden_note(cx)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
             .children(self.kept_drawn(cx))

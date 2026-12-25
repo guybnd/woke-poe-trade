@@ -199,13 +199,13 @@ impl BossRunsWindow {
         let (sort, tier) = (tell(|_, s, _| Edit::Sort(s)), tell(|_, _, t| Edit::Show(t)));
         let asked = s.to_look_up.iter().any(|n| s.asked.contains(n));
         div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).p(px(8.))
-            .when(!s.poe2, |d| d.child(segmented("tier", s.shown, &[(Shown::All, "All", None, GOLD_HI), (Shown::Uber, "Uber", None, GOLD_HI), (Shown::Pinnacle, "Normal", None, GOLD_HI), (Shown::Nightmare, "Nightmare", None, GOLD_HI)], on(move |t, _, cx| tier(Sort::Hour, t, cx)))))
-            .child(segmented("sort", s.sort, &[(Sort::Hour, "Per hour", None, GOLD_HI), (Sort::Run, "Per run", None, GOLD_HI), (Sort::Safe, "Safest", None, GOLD_HI)], on(move |v, _, cx| sort(v, Shown::All, cx))))
+            .when(!s.poe2, |d| d.child(segmented("tier", s.shown, &[(Shown::All, "All", None, GOLD_HI), (Shown::Uber, "Uber", None, GOLD_HI), (Shown::Pinnacle, "Normal", None, GOLD_HI), (Shown::Nightmare, "Nightmare", None, GOLD_HI)], on(move |t, _, cx| tier(Sort::Hour, t, cx))).min_h(woke_ui::look::row_height())))
+            .child(segmented("sort", s.sort, &[(Sort::Hour, "Per hour", None, GOLD_HI), (Sort::Run, "Per run", None, GOLD_HI), (Sort::Safe, "Safest", None, GOLD_HI)], on(move |v, _, cx| sort(v, Shown::All, cx))).min_h(woke_ui::look::row_height()))
             .when(!s.poe2, |d| {
                 let skip = s.prefs.skip_thin;
-                d.child(chip("skip-thin", skip, true).child(icon('\u{f06a}', XS)).child("Skip low confidence").tooltip(tip("Count drops priced from a thin poe.ninja market as 0, so loot and profit are a floor. Entry costs stay as they are."))
+                d.child(chip("skip-thin", skip, true).min_h(woke_ui::look::row_height()).child(icon('\u{f06a}', XS)).child("Skip low confidence").tooltip(tip("Count drops priced from a thin poe.ninja market as 0, so loot and profit are a floor. Entry costs stay as they are."))
                     .on_click(cx.listener(move |this, _, _, _| this.edit(Edit::SkipThin(!skip)))))
-                    .child(chip("search-trade", asked, true).child(icon(if asked { '\u{f110}' } else { '\u{f002}' }, XS)).child("Search trade").tooltip(tip("Look up this boss's jewels as unidentified, and drops poe.ninja doesn't list, on trade. One search every 10 seconds, kept for a week."))
+                    .child(chip("search-trade", asked, true).min_h(woke_ui::look::row_height()).child(icon(if asked { '\u{f110}' } else { '\u{f002}' }, XS)).child("Search trade").tooltip(tip("Look up this boss's jewels as unidentified, and drops poe.ninja doesn't list, on trade. One search every 10 seconds, kept for a week."))
                         .on_click(cx.listener(|this, _, _, cx| this.look_up(cx))))
             })
     }
@@ -232,7 +232,7 @@ impl Render for BossRunsWindow {
             .when(waits, |d| d.child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).num(SM).border_1().border_color(LINE).bg(ca(0, 0.55)).child(icon('\u{f05a}', XS).text_color(INFO)).child("Waiting for poe.ninja prices.")))
             .when(self.now.no_table, |d| d.child(woke_ui::parts::bits::empty("PoE 2's bosses couldn't be read. A restart of the app reads them again.")))
             .child(div().flex().flex_1().min_h_0().border_t_1().border_color(LINE)
-                .child(self.list(waits, w, cx))
+                .child(self.list(waits, cx))
                 .children((!self.now.bosses.is_empty()).then(|| self.detail(w, cx))))
     }
 }
