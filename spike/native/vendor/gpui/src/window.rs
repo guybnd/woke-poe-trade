@@ -4715,7 +4715,7 @@ impl Window {
         // The innermost of each sort; what needs no wait first, then an item's.
         requests.sort_by_key(|r| match r.tooltip.kind {
             _ if r.tooltip.at_once => 0,
-            crate::TipKind::Help => 0,
+            crate::TipKind::Help | crate::TipKind::Under => 0,
             crate::TipKind::Item { .. } => 1,
             _ => 2,
         });
@@ -4747,7 +4747,7 @@ impl Window {
             match request.tooltip.kind {
                 crate::TipKind::Item { .. } => self.tips.item_up = true,
                 crate::TipKind::Words => self.words_seen(cx),
-                crate::TipKind::Help => {}
+                crate::TipKind::Help | crate::TipKind::Under => {}
             }
             self.tooltip_bounds = Some(TooltipBounds {
                 id: request.id,

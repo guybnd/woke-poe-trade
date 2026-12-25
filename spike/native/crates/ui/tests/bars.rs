@@ -85,3 +85,33 @@ fn a_press_on_it_is_beside_a_menu(cx: &mut TestAppContext) {
     assert!(root.read_with(cx, |r, _| r.scroll.offset().y) < px(-100.), "it came to the mouse");
     assert!(root.read_with(cx, |r, _| r.beside.get()), "a menu that is open hears of it, and shuts");
 }
+/// A part that isn't a tool's window, with a list too long for it: `look` says which bars it has.
+struct Part { scroll: ScrollHandle, look: fn(gpui::AnyElement) -> gpui::AnyElement }
+impl Render for Part {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        (self.look)(div().id("list").size_full().overflow_y_scroll().track_scroll(&self.scroll).child(div().h(px(500.))).into_any_element())
+    }
+}
+#[gpui::test]
+fn what_is_no_window_has_one_too(cx: &mut TestAppContext) {
+    let looks: [(fn(gpui::AnyElement) -> gpui::AnyElement, bool); 4] = [
+        (|c| c, false),
+        (|c| woke_ui::look::window(1., woke_ui::look::barred(c)).into_any_element(), true),
+        // A menu, put off till all else is drawn.
+        (|c| gpui::deferred(div().size_full().child(woke_ui::look::dented(c))).into_any_element(), true),
+        // Its own bar, not the window's round it.
+        (|c| woke_ui::look::barred(gpui::deferred(div().size_full().child(woke_ui::look::dented(c)))).into_any_element(), true),
+    ];
+    for (n, (look, there)) in looks.into_iter().enumerate() {
+        let (part, cx) = cx.add_window_view(|_, _| Part { scroll: ScrollHandle::new(), look });
+        cx.simulate_resize(size(px(200.), px(100.)));
+        for _ in 0..3 { part.update(cx, |_, cx| cx.notify()); cx.run_until_parked() }
+        assert_eq!(part.read_with(cx, |p, _| p.scroll.bar_room()), px(if there { 14. } else { 0. }), "look {n}");
+        if there {
+            let at = point(px(196.), px(80.));
+            cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+            cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+            assert!(part.read_with(cx, |p, _| p.scroll.offset().y) < px(-100.), "look {n}: it came to the mouse");
+        }
+    }
+}
