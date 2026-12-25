@@ -209,9 +209,11 @@ const SLOWER = 12, OVER = 200 * SLOWER + 400
 const MOVED = 0.01, SAME = 0.002
 /** Its page on the right, in the pictures of these parts, and its list on the left. */
 const side = (p, name) => p.inside('overlay', win(p), name)
-/** Three pictures: right after `does`, when it must be over, and a moment later. Shares of `box()` that differ. */
+/** Three pictures: a moment after `does`, when it must be over, and a moment later. Shares of `box()` that differ. */
 async function moves (p, name, does, box) {
   await does()
+  // Drawn by then, and with the longer movements far from over.
+  await sleep(120)
   const first = await p.shot(`${name}-first`)
   await sleep(OVER)
   const last = await p.shot(`${name}-last`), at = box()
@@ -222,6 +224,8 @@ async function moves (p, name, does, box) {
 const told = m => `${pct(m.way)} was elsewhere at first, ${pct(m.after)} later`
 /** Settings by its button, as soon as it is there. */
 async function opened (p, s) {
+  // The toolbar went with the last window.
+  await p.overlay(true)
   const b = await p.at('overlay', `tool-${widget(config(s), IN)?.wmId}`)
   if (!b) throw new NotReached(`Settings has no button on the toolbar: ${names(p)}`)
   await p.click(middle(b))
@@ -275,8 +279,8 @@ const scrolling = part('smooth-scrolling', 180, 'The wheel and Page Down glide t
     await page(p, 'Price check')
     await sleep(OVER)
     const main = () => side(p, 'main'), [x, y, , h] = main(), how = on ? 'on' : 'off'
-    // Its edge: nothing there takes the wheel or lights up.
-    await p.act(`move ${Math.round(x + 6)} ${Math.round(y + h / 2)}`)
+    // Its edge: nothing there takes the wheel or lights up. Clicked, as Page Down is for what was clicked in last.
+    await p.click([Math.round(x + 6), Math.round(y + h / 2)])
     await sleep(300)
     let was = await p.shot(`before-${how}`)
     for (const [what, line, name] of [['the wheel', 'wheel -240', 'wheel'], ['the wheel back up', 'wheel 240', 'back'], ['Page Down', 'key PageDown', 'page-down']]) {

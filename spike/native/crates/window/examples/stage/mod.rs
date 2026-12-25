@@ -161,7 +161,17 @@ impl Run {
     pub fn release(&mut self, to: Point<Pixels>) { self.raw(|w, cx| { w.dispatch_event(PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position: to, modifiers: Default::default(), click_count: 1 }), cx); }) }
     pub fn key(&mut self, k: &'static str) { self.key_down(k); self.raw(|w, cx| { w.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke: Keystroke::parse(k).unwrap() }), cx); }) }
     fn key_down(&mut self, k: &'static str) { self.raw(|w, cx| { w.dispatch_keystroke(Keystroke { key_char: (k.chars().count() == 1).then(|| k.into()), ..Keystroke::parse(k).unwrap() }, cx); }) }
-    pub fn open(&mut self, i: usize, to: Option<Value>) { self.open_now(i, to); self.settle() }
+    pub fn open(&mut self, i: usize, to: Option<Value>) {
+        if std::env::var_os("OPEN_TIMES").is_none() { self.open_now(i, to); return self.settle() }
+        let still = std::env::var_os("STILL").is_some();
+        self.cx.update(|cx| cx.set_reduce_motion(still));
+        let t = Instant::now();
+        self.open_now(i, to);
+        self.raw(|w, cx| { w.refresh(); w.draw(cx).clear(cx) });
+        println!("{} {i}: open until it is drawn {:.2} ms", self.tag, t.elapsed().as_secs_f64() * 1000.);
+        self.cx.update(|cx| cx.set_reduce_motion(true));
+        self.settle()
+    }
     /// Without the wait after it: for timing.
     pub fn open_now(&mut self, i: usize, to: Option<Value>) { self.with(|s, w, cx| { let e = s.entries[i].clone(); assert!(s.all.update(cx, |a, cx| a.open(&e, to.as_ref(), w, cx))) }) }
     pub fn back(&mut self, id: i64) -> bool { self.with(|s, w, cx| s.all.clone().update(cx, |a, cx| a.back_out(id, w, cx))) }
