@@ -37,8 +37,7 @@ pub fn note(line: &str) {
 }
 /// Only for the one copy that runs: a second one would take its file away.
 pub fn keep_log() {
-    // Only a start on saved answers says one: the test that runs it reads what is printed, not the log.
-    woke_base::links::noted_by(|line| { note(line); println!("{line}") });
+    woke_base::links::noted_by(note);
     log().keep(paths::kept(), "native-log", format!("Woke PoE Trade (native) {}, started {}", crate::updates::version(), woke_pages::time::iso(woke_pages::time::now_ms())));
 }
 
