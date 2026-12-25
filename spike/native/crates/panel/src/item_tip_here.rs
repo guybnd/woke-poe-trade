@@ -30,10 +30,12 @@ pub(crate) struct Place {
     pub here: bool,
     /// Its numbers are what it can roll, not what it did.
     pub ranges: bool,
+    /// Its mods have no room under each, as an item known by its name.
+    pub tight: bool,
     lit: Option<String>,
     faint: Vec<String>,
 }
-impl Default for Place { fn default() -> Place { Place { max: MAX, margin: MARGIN, here: false, ranges: false, lit: None, faint: vec![] } } }
+impl Default for Place { fn default() -> Place { Place { max: MAX, margin: MARGIN, here: false, ranges: false, tight: false, lit: None, faint: vec![] } } }
 impl Place {
     pub fn of_ranges(self, ranges: bool) -> Place { Place { ranges, ..self } }
     pub fn margin(&self) -> f32 { self.margin }
@@ -125,7 +127,7 @@ pub(super) fn read(data: &GameData, item: &Value, tip: TipItem, place: &Place, w
     let (Some(name), Some(tips)) = (item["name"].as_str().filter(|_| item["byName"] == true), tips_ready(data)) else { return ItemTip::read(data, item, tip, place, window) };
     let tips = &*tips;
     // Nothing stands at the sides of its lines, so it's no wider than any other by name.
-    let by_name = Place { max: named::MAX, margin: 10., ..place.clone() };
+    let by_name = Place { max: named::MAX, margin: 10., tight: true, ..place.clone() };
     let place = if place.here { place } else { &by_name };
     let mut view = ItemTip::read(data, &with_numbers(data, tips, item.clone()), tip, place, window);
     {
@@ -167,7 +169,7 @@ pub fn in_place(data: &GameData, of: &Here, wide: f32, window: &Window, cx: &mut
     item["exact"] = of.exact.into();
     if let Some(l) = of.level { item["level"] = l.into() }
     let tip = tip_item(&item).unwrap_or_else(|| TipItem { rarity: "UNIQUE", name: of.name.clone(), base: of.mods.base.clone(), ..TipItem::default() });
-    let place = Place { max: wide, margin: 10., here: true, ranges: true, lit: of.lit.as_deref().map(plain_line), faint: of.faint.iter().map(|l| plain_line(l)).collect() };
+    let place = Place { max: wide, margin: 10., here: true, ranges: true, tight: false, lit: of.lit.as_deref().map(plain_line), faint: of.faint.iter().map(|l| plain_line(l)).collect() };
     let mut view = read(data, &item, tip, &place, window, cx);
     view.w = wide;
     Some(cx.new(|_| view).into())

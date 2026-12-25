@@ -85,7 +85,7 @@ static SKILLS2: Lazy<GrantedSkills> = Lazy::of(GrantedSkills::FILE);
 static FLASKS2: Lazy<Flasks2> = Lazy::of("poe2/item-text.json");
 
 fn words(t: impl Into<String>, ink: Rgba) -> Line { vec![(t.into(), ink)] }
-fn pair(label: &str, value: impl Into<String>) -> Line { vec![(format!("{label}: "), DIM), (value.into(), FG)] }
+pub(crate) fn pair(label: &str, value: impl Into<String>) -> Line { vec![(format!("{label}: "), DIM), (value.into(), FG)] }
 fn range([a, b]: [f64; 2]) -> String { if a.round() == b.round() { format!("{}", a.round()) } else { format!("{}-{}", a.round(), b.round()) } }
 fn seconds(n: f64) -> String { format!("{n} Second{}", if n == 1. { "" } else { "s" }) }
 
@@ -118,7 +118,7 @@ fn base(name: &str) -> Vec<Group> {
         own.push(vec![("Inflicts Mana Burn every ".into(), DIM), (format!("{:.2}", t.mb), FG), (" Seconds".into(), DIM)]);
         own.push(vec![(t.cd.to_string(), FG), (" Second Cooldown When Deactivated".into(), DIM)]);
     }
-    let mut out = vec![own, needs("Requires ", b.l, [b.s, b.d, b.i], ["Strength", "Dexterity", "Intelligence"]).into_iter().collect()];
+    let mut out = vec![own, needs("Requires ", b.l, [b.s, b.d, b.i], ["Str", "Dex", "Int"]).into_iter().collect()];
     out.push(x.en.iter().map(|l| words(l, MAGIC)).collect());
     out.push(x.im.iter().map(|l| words(l, MAGIC)).collect());
     if !x.iv.is_empty() { out.push([words("One of these:", DIM)].into_iter().chain(x.iv.iter().map(|v| words(v.join(", "), MAGIC))).collect()) }
@@ -538,7 +538,7 @@ mod tests {
     #[test]
     fn a_base_says_its_numbers_and_uniques() {
         let axe = read(Game::Poe1, "Abyssal Axe");
-        assert_eq!(axe[..4], ["Physical Damage: 81-121", "Critical Strike Chance: 5.00%", "Attacks per Second: 1.25", "Requires Level 55, 128 Strength, 60 Dexterity"], "{axe:?}");
+        assert_eq!(axe[..4], ["Physical Damage: 81-121", "Critical Strike Chance: 5.00%", "Attacks per Second: 1.25", "Requires Level 55, 128 Str, 60 Dex"], "{axe:?}");
         let ring = read(Game::Poe1, "Two-Stone Ring");
         assert!(ring.contains(&"One of these:".into()) && ring.contains(&"Uniques that drop on this base".into()), "{ring:?}");
         let sledge = read(Game::Poe2, "Aberrant Sledge");

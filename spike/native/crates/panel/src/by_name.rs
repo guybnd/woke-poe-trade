@@ -291,6 +291,8 @@ impl NameTip {
         let row = self.stands.as_ref();
         let frame = row.and_then(|s| s.frame).unwrap_or(frame);
         if let Some(s) = row && !s.over.is_empty() { parts.insert(0, Part::Lines(s.over.clone())) }
+        // Which tier a map's price is of, where its row doesn't say.
+        else if !poe2 && name_facts::is_map(&self.name) && let Some(t) = self.price.as_ref().and_then(|p| p.kind()?.strip_prefix("Tier ")) { parts.insert(0, Part::Lines(vec![name_facts::pair("Map Tier", t)])) }
         parts.extend(instead.map(|t| Part::Lines(t.lines().map(gem_line).collect())));
         if !self.slots.is_empty() { parts.extend([Part::Lines(vec![vec![("Forces one of these, by slot:".into(), FAINT)]]), Part::On, Part::Slots(self.slots.clone())]) }
         parts.extend(self.facts.iter().filter(|g| !g.is_empty()).map(|g| Part::Lines(g.clone())));
