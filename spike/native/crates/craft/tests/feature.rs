@@ -223,7 +223,7 @@ fn entries() {
         let mut d = Desk::new(poe2, Duration::from_secs(70));
         let game = if poe2 { Game::Poe2 } else { Game::Poe1 };
         let data = woke_core::GameData::load(&public(), game).unwrap();
-        let of = |ns, name: &str| Arc::new(data.items_by_ref(ns, name).unwrap()[0].clone());
+        let of = |ns, name: &str| data.items_by_ref(ns, name).unwrap()[0].clone();
         let (base, unique) = if poe2 { ("Ruby Ring", "Astramentis") } else { ("Ruby Ring", "Headhunter") };
         d.h.act(Do::Entry(of(woke_core::Namespace::Item, base)));
         let b = d.until("a base", |s| s.phase == Phase::Item).bench.clone().unwrap();
