@@ -203,6 +203,10 @@ pub fn picture_or_sign(icon_: Option<&str>, size: f32, sign: char) -> AnyElement
     }));
     gpui::img(source).size(px(size)).aspect_square().object_fit(gpui::ObjectFit::Contain).flex_none().with_fallback(instead).with_loading(instead).into_any_element()
 }
+/// The picture itself, once it's in: what a cursor is made of.
+pub fn pixels(icon: &str, w: &mut Window, cx: &mut App) -> Option<std::sync::Arc<gpui::RenderImage>> {
+    match icon.strip_prefix("/images/") { Some(own) => super::art::image(own), None => super::art::web(icon, w, cx) }
+}
 pub fn picture(path: &str, size: f32) -> AnyElement {
     match super::art::image(path) {
         Some(img) => gpui::img(img).size(px(size)).aspect_square().flex_none().into_any_element(),

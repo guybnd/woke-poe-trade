@@ -165,4 +165,44 @@ function moving ({ how, where, say }) {
   return app
 }
 
-export default tell => (process.env.WOKE_SLOW_MOVES || process.env.WOKE_WAKES ? moving : JSON.parse(fs.readFileSync(path.join(kept, 'apt-data/config.json'), 'utf8')).widgets.some(w => w.wmId === 90) ? filter : log)(tell)
+/** A price check with two lines and Craft, on a display at 150 %. */
+function mouse ({ how, where }) {
+  let at = [5, 5], ctrl = false, open = '', held = false, stale = false, a = {}
+  const L = 48, on = n => hit(at, a[n]), pictures = fs.readdirSync(path.join(kept, 'pictures'))
+  if (!/^[0-9a-f]{16}-CurrencyRerollRare\.png$/.test(pictures[0])) throw new Error(`not the orb's picture: ${pictures}`)
+  function draw () {
+    a = {}
+    if (open === 'check') Object.assign(a, { name: [100, 50, 400, 40], filters: [100, 100, 400, 200], close: [470, 60, 20, 20], 'row-3': [110, 110, 380, 40], 'min-3': [380, 115, 50, 30], 'row-4': [110, 160, 380, 30] })
+    if (open === 'craft') { Object.assign(a, { 'woke-craft': [0, 0, 640, 360], 'orb-chaos': [10, 60, 30, 30], card: [100, 60, 200, 200] }); if (held) a.picked = [100, 270, 200, 40] }
+    where(a)
+  }
+  function pointer () {
+    if (!open) return 'windows arrow'
+    if (held && !(how === 'orb-only-there' && on('card'))) return how === 'small-orb' ? 'an orb 48' : 'an orb 72'
+    const line = on('row-3') || on('row-4')
+    if (on('min-3') && how !== 'lens-on-numbers') return `across ${L}`
+    if (how === 'lens-everywhere' && ctrl) return `a lens ${L}`
+    if (line && (ctrl || how === 'lens-always') && how !== 'no-lens' && !stale) return `a lens ${L}`
+    return line || on('close') || on('orb-chaos') ? `gold ${L}` : `dark ${L}`
+  }
+  const app = {
+    front: true, overlay: true,
+    heard (what, rest) {
+      if (['move', 'click'].includes(what)) { at = rest.split(' ').map(Number); stale = false }
+      if (what === 'down' || what === 'up') { ctrl = what === 'down'; stale = how === 'lens-late' && ctrl }
+      if (what === 'click' && on('orb-chaos') && how !== 'no-orb') held = true
+      if (what === 'key') {
+        if (rest === 'Ctrl+D') { open = 'check'; app.front = false }
+        if (rest === 'Alt+C') { open = 'craft'; app.front = false }
+        if (rest === 'Shift+Space') { app.front = !app.front; if (app.front) open = '' }
+        if (rest === 'Escape') { if (held) held = how === 'stays-in-hand'; else { open = ''; app.front = true } }
+      }
+      draw()
+      return what === 'pointer' ? pointer() : undefined
+    }
+  }
+  setTimeout(draw, 20)
+  return app
+}
+
+export default tell => (process.env.WOKE_SLOW_MOVES || process.env.WOKE_WAKES ? moving : fs.existsSync(path.join(kept, 'pictures')) ? mouse : JSON.parse(fs.readFileSync(path.join(kept, 'apt-data/config.json'), 'utf8')).widgets.some(w => w.wmId === 90) ? filter : log)(tell)

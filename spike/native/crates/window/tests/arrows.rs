@@ -14,7 +14,7 @@ impl EventEmitter<Say> for Tool {}
 impl Focusable for Tool { fn focus_handle(&self, _: &gpui::App) -> FocusHandle { self.focus.clone() } }
 impl Render for Tool {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let row = |i: usize, cx: &mut Context<Self>| div().id(("row", i)).flex_none().h(px(30.)).reach_row().child(format!("Row {i}")).on_click(cx.listener(move |t: &mut Tool, _, _, _| t.clicked.push(i)));
+        let row = |i: usize, cx: &mut Context<Self>| div().id(("row", i)).flex_none().h(px(30.)).reach_row().bg(gpui::rgb(0x200000 + i as u32)).child(format!("Row {i}")).on_click(cx.listener(move |t: &mut Tool, _, _, _| t.clicked.push(i)));
         let long = self.long.clone().map(|(heights, all)| div().id("long").flex_none().h(px(100.)).overflow_y_scroll().track_scroll(&self.scroll).flex().flex_col().children(all.into_iter().enumerate().map(move |(i, f)| {
             let made = f.clone();
             in_sight_of(i as i64, f, &heights, || px(30.), move |_, _| div().id(("long", i)).h(px(30.)).track_focus(&made).arrow_row().child("Long").into_any_element()).into_any_element()
@@ -159,4 +159,90 @@ fn a_list_with_nothing_in_it_keeps_no_key(cx: &mut TestAppContext) {
     cx.run_until_parked();
     keys("down", cx);
     assert_eq!(now(cx), Some(0));
+}
+/// The rows of the list as they're on the screen: which, its top and its foot, cut to the list.
+fn shown(cx: &mut VisualTestContext) -> Vec<(usize, f32, f32)> {
+    cx.update(|w, cx| w.show_at(std::time::Duration::ZERO, cx));
+    let mut all: Vec<_> = cx.update(|w, _| { let z = w.scale_factor(); w.painted_quads().into_iter().filter_map(|q| {
+        let c = gpui::Rgba::from(q.background.as_solid()?);
+        let [r, g, b] = [c.r, c.g, c.b].map(|v| (v * 255.).round() as usize);
+        let (m, q) = (q.content_mask.bounds, q.bounds);
+        let (top, foot) = ((q.origin.y.0 / z).max(m.origin.y.0 / z), ((q.origin.y.0 + q.size.height.0) / z).min((m.origin.y.0 + m.size.height.0) / z));
+        (r == 0x20 && g == 0 && b < 20 && top < foot).then_some((b, top, foot))
+    }).collect() });
+    all.sort_by_key(|r| r.0);
+    all
+}
+/// The row with the keyboard is on the screen whole: 30 high, in a window drawn at 75 %.
+fn whole(what: &str, i: usize, cx: &mut VisualTestContext) {
+    assert_eq!(now(cx), Some(i), "{what}");
+    let all = shown(cx);
+    assert!(all.iter().any(|r| r.0 == i && r.2 - r.1 > 22.4), "{what}: row {i} isn't whole in {all:?}");
+}
+#[gpui::test]
+fn the_arrows_and_what_glides(cx: &mut TestAppContext) {
+    use gpui::{KeyDownEvent, Keystroke, Modifiers, MouseButton, MouseDownEvent, ScrollDelta, ScrollEvent, point};
+    use std::time::Duration;
+    for poe2 in [false, true] {
+        let (tool, cx) = start(poe2, cx);
+        let wait = |ms: u64, cx: &mut VisualTestContext| { cx.executor().advance_clock(Duration::from_millis(ms)); cx.run_until_parked() };
+        let press = |k: &'static str, is_held: bool, cx: &mut VisualTestContext| { cx.simulate_event(KeyDownEvent { keystroke: Keystroke::parse(k).unwrap(), is_held, prefer_character_input: false }); cx.run_until_parked() };
+        let at = |i: usize, cx: &mut VisualTestContext| { let r = shown(cx).into_iter().find(|r| r.0 == i).unwrap(); point(cx.update(|w, _| w.arrow_rows()[0].0.center().x), px((r.1 + r.2) / 2.)) };
+        let list = at(1, cx);
+        let turn = |n: f32, cx: &mut VisualTestContext| { cx.simulate_event(ScrollEvent { position: list, delta: ScrollDelta::Lines(point(0., -3. * n)), ..Default::default() }); cx.run_until_parked() };
+        // Held down, all the way and back: no row is ever out of sight.
+        press("down", false, cx);
+        for i in 1..20 { press("down", true, cx); whole("held Down", i, cx); wait(33, cx); whole("and a moment later", i, cx) }
+        for i in (0..19).rev() { press("up", true, cx); whole("held Up", i, cx); wait(33, cx) }
+        // While the wheel's turn is on its way.
+        for ms in [0, 40, 100, 180] {
+            turn(1., cx);
+            let (rows, moves) = (shown(cx), cx.update(|w, _| w.is_moving()));
+            assert!(rows[0].0 == 0 && moves, "it is on its way after {ms}: {rows:?} {moves}");
+            wait(ms, cx);
+            press("down", false, cx);
+            whole("Down on the way", 1, cx);
+            wait(20, cx);
+            whole("and after", 1, cx);
+            press("up", false, cx);
+            wait(300, cx);
+            whole("back", 0, cx);
+        }
+        // Page Down glides from the row, and Down goes on from it.
+        press("pagedown", false, cx);
+        let before = shown(cx);
+        assert_eq!(before[0].0, 0, "it isn't there yet");
+        wait(75, cx);
+        assert!(cx.update(|w, _| w.is_moving()));
+        press("down", false, cx);
+        whole("Down while Page Down goes", 1, cx);
+        assert!(!cx.update(|w, _| w.is_moving()), "that jumps");
+        wait(400, cx);
+        whole("and stays", 1, cx);
+        // A click on the way is on what one sees.
+        press("pagedown", false, cx);
+        wait(75, cx);
+        let seen = shown(cx)[1].0;
+        let spot = at(seen, cx);
+        tool.update(cx, |t, _| t.clicked.clear());
+        cx.simulate_click(spot, Modifiers::none());
+        cx.run_until_parked();
+        assert_eq!(tool.read_with(cx, |t, _| t.clicked.clone()), [seen]);
+        let from = now(cx).unwrap();
+        press("down", false, cx);
+        whole("Down after the click", from + 1, cx);
+        // A key and a press at once, with no picture between them.
+        for _ in 0..from + 1 { press("up", false, cx) }
+        turn(1., cx);
+        wait(40, cx);
+        let seen = shown(cx)[1].0;
+        let one = at(seen, cx);
+        cx.update(|w, cx| {
+            w.dispatch_event(gpui::PlatformInput::KeyDown(KeyDownEvent { keystroke: Keystroke::parse("down").unwrap(), is_held: false, prefer_character_input: false }), cx);
+            w.dispatch_event(gpui::PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Right, position: one, modifiers: Modifiers::none(), click_count: 1, first_mouse: false }), cx);
+        });
+        cx.run_until_parked();
+        let all = shown(cx);
+        assert!(all.iter().any(|r| r.0 == 1 && r.2 - r.1 > 22.4), "a key and a press at once: {all:?}");
+    }
 }

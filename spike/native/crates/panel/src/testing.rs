@@ -859,6 +859,50 @@ mod header {
         }
     }
 
+    /// Ctrl down, still or moving: a lens on every mod line, whatever is in it, but not where one types
+    /// and not beside the lines. Nothing is drawn for it.
+    #[gpui::test]
+    fn ctrl_shows_a_lens_on_a_mod_line(cx: &mut TestAppContext) {
+        use gpui::{CursorStyle, Modifiers, point, px, size};
+        const LENS: CursorStyle = CursorStyle::ResizeLeft;
+        for (game, name) in [(Game::Poe1, "rare-body-armour-tiers"), (Game::Poe2, "RareItem")] {
+            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            o.cx.simulate_resize(size(px(700.), px(2000.)));
+            o.cx.simulate_hover();
+            let draw = |o: &mut Open| for _ in 0..2 { o.cx.run_until_parked(); o.cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) };
+            draw(&mut o);
+            let rows = o.panel.read_with(o.cx, |p, _| p.sweepable());
+            let on: Vec<bool> = o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| !p.row(*r).unwrap().disabled).collect());
+            assert!(on.contains(&true) && on.contains(&false), "{game:?}: both kinds of line");
+            let mut boxes = 0;
+            for (id, on) in rows.iter().zip(on) {
+                let name: &'static str = format!("row-{}", id.0).leak();
+                let b = o.cx.debug_bounds(name).unwrap();
+                let at = point(b.center().x, b.top() + px(12.));
+                let (none, ctrl) = (Modifiers::none(), Modifiers { control: true, ..Default::default() });
+                o.cx.simulate_mouse_move(at, None, none);
+                let before = o.cx.cursor_style();
+                assert_ne!(before, LENS, "{game:?} {name}: no key held");
+                o.cx.simulate_modifiers_change(ctrl);
+                assert_eq!(o.cx.cursor_style(), LENS, "{game:?} {name} ticked {on}: at once");
+                o.cx.simulate_modifiers_change(none);
+                assert_eq!(o.cx.cursor_style(), before, "{game:?} {name}: let go");
+                // The key went down while another window had the keyboard: the mouse tells of it.
+                o.cx.simulate_mouse_move(at + point(px(1.), px(0.)), None, ctrl);
+                assert_eq!(o.cx.cursor_style(), LENS, "{game:?} {name}: by a move");
+                o.cx.simulate_mouse_move(point(px(699.), px(1999.)), None, ctrl);
+                assert_ne!(o.cx.cursor_style(), LENS, "{game:?} {name}: beside the lines");
+                // All that lies in the line, from its left to its right.
+                let mut seen = std::collections::HashSet::new();
+                for x in (4..f32::from(b.size.width) as i32 - 4).step_by(6) { o.cx.simulate_mouse_move(point(b.left() + px(x as f32), at.y), None, ctrl); seen.insert(o.cx.cursor_style()); }
+                seen.remove(&LENS);
+                assert!(seen.iter().all(|c| on && *c == CursorStyle::ResizeColumn), "{game:?} {name} ticked {on}: {seen:?}");
+                boxes += usize::from(!seen.is_empty());
+            }
+            assert!(boxes > 0, "{game:?}: no number box kept its own");
+        }
+    }
+
     /// Held over the rows, the mouse marks them, back and forth; nothing ticks or moves until it's let go.
     #[gpui::test]
     fn a_sweep_shows_first_and_ticks_when_let_go(cx: &mut TestAppContext) {

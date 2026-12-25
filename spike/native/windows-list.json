@@ -1781,7 +1781,7 @@
    "proof": "`js`: the numbers of the made-up answers; the star is kept after a restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2782,7 +2782,7 @@
    "proof": "Picture: the icon is there in that map and gone in the next.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3729,6 +3729,70 @@
    "run": "settings",
    "steps": "With `WOKE_WAKES=1` a minute with Settings open, the same after five notches and Page Down, and one with all shut.",
    "proof": "The app's own lines: no more frames after than before, and none with all shut.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
+   "id": "regex-window/arrows",
+   "row": "Arrow keys over rows",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Regex library with some searches: Down from the filter to the first row and on, Up, Enter.",
+   "proof": "The game gets the search of the row it is on, once.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "arrow-keys-over-rows/windows",
+   "row": "Arrow keys over rows",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Up and Down, also held, over the rows of Boss runs, Builds, Lab gems (PoE 1) and Atlas (PoE 1).",
+   "proof": "The next row is lit and in sight, and the list glides after it.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "mouse-pointers",
+   "row": "Mouse cursors",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "The mouse on what can be clicked, on edges and on what is dragged.",
+   "proof": "Windows' own word for the cursor, and its picture.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
+   "id": "mouse-pointers/held",
+   "row": "Mouse cursors",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Ctrl held and let go on a mod's line with the mouse still, on a number box and on the cross; then in Craft the Chaos Orb in hand over the item and the title bar, and Escape.",
+   "proof": "The lens comes and goes with the key and not on the box; the orb is the cursor until it is put down.",
    "needs": "",
    "leaves": "",
    "proven": false,

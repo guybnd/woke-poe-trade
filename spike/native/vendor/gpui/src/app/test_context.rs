@@ -1025,6 +1025,16 @@ impl VisualTestContext {
         });
     }
 
+    /// The mouse is over the window: only then has it a say in the cursor.
+    pub fn simulate_hover(&mut self) {
+        self.update(|window, _| window.hovered.set(true));
+    }
+
+    /// The mouse's cursor as the app last set it.
+    pub fn cursor_style(&self) -> crate::CursorStyle {
+        self.test_platform.cursor_style()
+    }
+
     /// Simulate a modifiers changed event
     pub fn simulate_modifiers_change(&mut self, modifiers: Modifiers) {
         self.simulate_event(ModifiersChangedEvent {
