@@ -174,6 +174,12 @@ picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
 Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
 a name is plain and its menu has the row's own lines only.
 
+**One item with its own mods** (a build's, a saved one): `item::whole(div().id(..), Whole { named, text, item }, &at.popups, || vec![])`
+gives the full tooltip and a menu whose Price checks that very item. `text` is the item as the
+game copies it, `item` as the trade site sends a listing's `item`. `item::whole_tip` is the
+tooltip alone, `item::check(text, at, w, cx)` a button that opens the price check.
+**A passive** has `.tooltip(passive::tip(poe2, Passive { name, stats, frame, note }))`.
+
 ### Another site in the window
 
 `woke_window::site`. A page of another site (trade, a wiki) stands where you draw its
