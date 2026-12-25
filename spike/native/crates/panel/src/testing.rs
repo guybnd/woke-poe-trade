@@ -1142,6 +1142,7 @@ mod header {
 
 /// The trade allowance with the app's own count: the PoE 2 stash sync's share, and its pause.
 mod allowance {
+    use std::rc::Rc;
     use super::*;
     use crate::frame::Framed;
     use serde_json::{Value, json};
@@ -1193,11 +1194,33 @@ mod allowance {
         o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); crate::allowance::leave_out(p, "gem", cx) });
         o.cx.run_until_parked();
         assert_eq!(o.panel.read_with(o.cx, |p, _| p.note.clone()).as_deref(), Some("Left out of the stash sync"));
-        let undo = o.panel.update(o.cx, |p, _| p.undo.clone()).unwrap();
-        o.cx.update(|_, cx| undo(cx));
+        // As its button and Ctrl + Z do: while the panel, which it changes, is in use.
+        o.panel.update(o.cx, |p, cx| p.undo_note(cx));
         o.cx.run_until_parked();
         assert_eq!(*asked.lock().unwrap(), [json!({ "category": "gem", "excluded": true }), json!({ "category": "gem", "excluded": false })]);
     }
+
+    /// An Undo may change the very part whose note it stands in.
+    fn an_undo_may_change_its_own_part(game: Game, cx: &mut TestAppContext) {
+        let o = open(game, &item(game, if game == Game::Poe2 { "RareItem" } else { "rare-ring" }), empty(), |p, _| p, cx);
+        let me = o.panel.downgrade();
+        o.panel.update(o.cx, |p, cx| { p.say_with("Changed", Some(Rc::new(move |cx| { let _ = me.update(cx, |p, cx| p.say("Back", cx)); })), cx); p.undo_note(cx) });
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.note.clone()).as_deref(), Some("Back"));
+        // The lists beside it have a note of their own.
+        let about = o.panel.read_with(o.cx, |p, _| crate::ninja::About { item: p.item().clone(), data: p.data.clone(), market: p.market.clone().unwrap(), league: p.title.clone(), unit: p.kit.unit(), league_start: None, chances: None, own: Default::default() });
+        let folds = Arc::new(crate::related::Folds::open(&std::env::temp_dir().join(format!("woke-side-undo-{}-{}", std::process::id(), game as u8))));
+        let undone = Rc::new(std::cell::Cell::new(false));
+        let (side, cx) = o.cx.add_window_view(|_, cx| crate::related::Side::new(about, folds, false, cx));
+        let (me, did) = (side.downgrade(), undone.clone());
+        side.update(cx, |s, cx| { s.say("Changed".into(), Some(Rc::new(move |cx| did.set(me.update(cx, |_, cx| cx.notify()).is_ok()))), cx); s.undo_said(cx) });
+        cx.run_until_parked();
+        assert!(undone.get());
+    }
+    #[gpui::test]
+    fn an_undo_may_change_its_own_part_poe1(cx: &mut TestAppContext) { an_undo_may_change_its_own_part(Game::Poe1, cx) }
+    #[gpui::test]
+    fn an_undo_may_change_its_own_part_poe2(cx: &mut TestAppContext) { an_undo_may_change_its_own_part(Game::Poe2, cx) }
 
     /// Size steps the window's text size and stops at the ends.
     #[gpui::test]

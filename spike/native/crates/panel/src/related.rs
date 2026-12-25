@@ -675,7 +675,7 @@ impl Side {
     /// The Undo of its line, by its button or Ctrl + Z.
     pub fn undo_said(&mut self, cx: &mut Context<Self>) {
         self.said_gone = None;
-        if let Some((_, Some(undo))) = self.said.take() { undo(cx) }
+        if let Some((_, Some(undo))) = self.said.take() { cx.defer(move |cx| undo(cx)) }
         cx.notify();
     }
     fn said_line(&self, cx: &mut Context<Self>) -> Option<Div> {
