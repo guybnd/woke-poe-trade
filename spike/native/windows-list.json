@@ -1717,7 +1717,7 @@
    "proof": "`js`: the map count and times equal what `crates/background` says for that file; still there after a restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2148,7 +2148,7 @@
    "proof": "Each does its action once; no key stays held.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "d"
   },
   {
@@ -2164,7 +2164,7 @@
    "proof": "Each works at the first press and the character doesn't act on it.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "d"
   },
   {

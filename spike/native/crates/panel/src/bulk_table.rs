@@ -264,10 +264,13 @@ impl BulkTable {
     }
     pub fn set_unit(&mut self, unit: woke_net::prices::units::PriceUnit, cx: &mut Context<Self>) {
         self.about.unit = unit;
-        self.work(cx);
+        self.refresh(cx);
+        cx.notify();
     }
     /// The price book changed.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        // Another league's: what the offers were compared with when they came stays.
+        if self.about.market.prices.book().league != self.about.league { return }
         self.work(cx);
     }
 

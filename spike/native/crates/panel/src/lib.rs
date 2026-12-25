@@ -250,7 +250,7 @@ impl Panel {
     /// Checked with the key that keeps it open, or only while it is held.
     pub fn stays_open(&mut self, on: bool) { self.stays = on }
     /// Its listings were weighed with the prices there are now: with a divine's worth, or with none for that league.
-    pub fn is_weighed(&self) -> bool {
+    pub(crate) fn is_weighed(&self) -> bool {
         let (Some(l), Some(m)) = (&self.listings, &self.market) else { return false };
         l.rated == woke_net::prices::worth::Worth::of_listings(&m.prices.book(), self.kit.unit(), l.league()).rates.divine.is_some()
     }

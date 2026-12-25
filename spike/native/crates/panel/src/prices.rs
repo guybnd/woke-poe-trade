@@ -182,7 +182,11 @@ impl Panel {
         }
     }
     /// The price book changed.
-    pub fn prices_changed(&mut self, cx: &mut Context<Self>) {
+    pub fn prices_changed(&mut self, cx: &mut Context<Self>) { self.take_prices(true, cx) }
+    /// It is shown again: while it was shut nothing told it of prices. Its listings weighed again would count as a new
+    /// check of yours, so only when a league change left them without a divine's worth, or with one.
+    pub fn back_again(&mut self, cx: &mut Context<Self>) { self.take_prices(!self.is_weighed(), cx) }
+    fn take_prices(&mut self, weigh: bool, cx: &mut Context<Self>) {
         self.unid_rows();
         self.weigh_nightmare(cx);
         let Some(p) = &mut self.parts else { return };
@@ -190,13 +194,14 @@ impl Panel {
         if let Some((bulk, _)) = &p.bulk { bulk.update(cx, |b, cx| b.refresh(cx)) }
         p.rate.update(cx, |_, cx| cx.notify());
         p.verdict.update(cx, |_, cx| cx.notify());
-        if p.waiting && !p.about.market.prices.is_loading() {
+        // None come for a private league: then it waits for you.
+        if p.waiting && !p.about.market.prices.is_loading() && p.about.market.prices.book().updated_at.is_some() {
             p.waiting = false;
             if p.about.found().is_none() && p.bulk.is_none() && self.listings.is_none() { self.search(false, false, cx) }
         }
         self.reprice();
         self.load_chips(cx);
-        if self.listings.is_some() { self.recount(cx) }
+        if weigh && self.listings.is_some() { self.recount(cx) }
         cx.notify();
     }
 

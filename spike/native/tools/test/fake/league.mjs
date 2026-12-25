@@ -59,6 +59,8 @@ export default ({ game, how, say, where }) => {
       if (one.tick) { a['min-7'] = [905, 91, 40, 18]; if (one.min) w[one.min] = [910, 93, 20, 14] } else a['words-7'] = [960, 92, 100, 16]
       if (one.listed) {
         a['listing-0'] = [900, 340, 200, 20]
+        a.count = [900, 300, 150, 20]
+        w['20 of 80 found'] = [980, 303, 60, 10]
         a.who = [900, 322, 200, 16]
         w[one.league === title || how === 'silent' ? 'Online' : `Online, ${one.league}`] = [905, 324, 150, 12]
         if (menu) { a['online-menu'] = [1100, 322, 300, 200]; LISTED[game].forEach((l, i) => { w[l] = [1110, 330 + i * 30, 120, 20] }) }

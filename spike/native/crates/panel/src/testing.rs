@@ -1903,6 +1903,21 @@ mod leagues {
             assert!(weighed(&o) && rated(&o));
         }
     }
+    /// A check's own strip is worked out from the prices, also when its listings have no need to be weighed again.
+    #[gpui::test]
+    fn the_nightmare_strip_goes_and_comes_with_the_prices(cx: &mut TestAppContext) {
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "map-nightmare-330"), sells().0, |p, _| p, cx);
+        o.until("its worth", |p, _| p.maps.nightmare.is_some());
+        o.step("search");
+        o.until("twenty listings", |p, _| p.settled() && p.loaded() == 20);
+        go(&mut o, Game::Poe1, ELSEWHERE);
+        assert!(o.panel.read_with(o.cx, |p, _| p.maps.nightmare.is_none()), "the worth of the league before");
+        // The prices come while it is shut.
+        o.until("the prices there", |p, _| !p.market.as_ref().unwrap().prices.book().is_empty());
+        o.panel.update(o.cx, |p, cx| p.back_again(cx));
+        o.until("its worth there", |p, _| p.maps.nightmare.is_some());
+        assert!(!rated(&o));
+    }
 
     const ORB: &str = "Item Class: Stackable Currency\nRarity: Currency\nOrb of Annulment\n--------\nStack Size: 1/20\n";
     /// poe.ninja's price is of the league picked, so a check in another one has none.
@@ -1952,6 +1967,26 @@ mod leagues {
             o.cx.executor().advance_clock(Duration::from_secs(5));
             o.cx.run_until_parked();
             assert!(!files.lock().unwrap().contains_key(&format!("{dir}/{ELSEWHERE}-cheapest")), "no rank among another league's listings");
+            // Back again: both copies, the one picked before, the typed price, and no rank of old listings saved anew.
+            let file = format!("{dir}/Standard-cheapest");
+            go(&mut o, game, "Standard");
+            o.until("your two again", |p, _| p.listed_copies() == 2);
+            o.until("the prices", |p, _| !p.market.as_ref().unwrap().prices.book().is_empty());
+            o.panel.update(o.cx, |p, cx| p.prices_changed(cx));
+            o.step("listed-pick=1");
+            o.step("listed-type=33");
+            let all = files.clone();
+            o.until("its rank", |_, _| all.lock().unwrap().get(&file).is_some_and(|d| !d["checks"]["b"].is_null()));
+            let kept = files.lock().unwrap()[&file].clone();
+            go(&mut o, game, ELSEWHERE);
+            o.until("your one there again", |p, _| p.listed_copies() == 1);
+            go(&mut o, game, "Standard");
+            o.until("your two once more", |p, _| p.listed_copies() == 2);
+            o.until("the prices once more", |p, _| !p.market.as_ref().unwrap().prices.book().is_empty());
+            o.panel.update(o.cx, |p, cx| p.prices_changed(cx));
+            o.cx.executor().advance_clock(Duration::from_secs(5));
+            o.cx.run_until_parked();
+            assert_eq!((o.panel.read_with(o.cx, |p, cx| p.listed_picked(cx)), &files.lock().unwrap()[&file]), ((Some("b".into()), Some(33.)), &kept));
         }
     }
 }

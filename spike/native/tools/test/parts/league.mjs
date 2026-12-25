@@ -68,7 +68,7 @@ const league = part('league-choice/settings', 480, "A league picked in Settings 
   const made = q => {
     const say = b => q.places(O, 'words').filter(w => within(b, w[1])).map(w => w[0]).join(' ')
     const some = re => q.places(O).filter(a => re.test(a[0])), who = q.place(O, 'who')
-    return { ticks: told(rows(q)), numbers: some(/^(min|max)-\d+$/).map(([n, b]) => `${n}=${say(b)}`).join(' '), listings: some(/^listing-\d+$/).length, who: who ? say(who) : '' }
+    return { ticks: told(rows(q)), numbers: some(/^(min|max)-\d+$/).map(([n, b]) => `${n}=${say(b)}`).join(' '), listings: q.place(O, 'count') ? say(q.place(O, 'count')) : '', who: who ? say(who) : '' }
   }
   /** Ticks the first mod that isn't, and types its least number. */
   const edit = async q => {
@@ -119,6 +119,8 @@ const league = part('league-choice/settings', 480, "A league picked in Settings 
   await p.keep('settings')
   const asks = await p.wait(() => { const l = since(p, from, /app: asked: poe\.ninja\S*[?&]league=/); return l.length && l }, 8000) || []
   finds.check(`poe.ninja is asked for ${other}`, asks.length && asks.every(l => l.includes(`league=${other}&`)), asks.at(-1) ?? 'not asked')
+  // The answers are saved ones, so its prices are in after this.
+  await sleep(3000)
   await shut(p)
   await p.key('Ctrl+P')
   if (finds.check('its key brings the last check back', await p.wait(() => windowUp(p), 4000), names(p))) {
@@ -131,6 +133,7 @@ const league = part('league-choice/settings', 480, "A league picked in Settings 
     finds.check('and its listings', now.listings === mine.listings, `${mine.listings} became ${now.listings}`)
     finds.check('beside who is asked it names the league it searches in', now.who === `${mine.who}, ${first}`, now.who)
     await link(p, first, 'brought back')
+    await sleep(3000)
     const by = since(p, then, /app: asked: \S+\/api\/trade2?\/search\//)
     finds.check('nothing was searched by itself', !by.length, by.join(' | '))
     await p.keep('brought-back')
