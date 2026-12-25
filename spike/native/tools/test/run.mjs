@@ -190,6 +190,10 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   const screen = /## screen (\d+) (\d+) (\d+)/.exec(spawnSync(tool('examples/guard'), [], { encoding: 'utf8' }).stdout ?? '')
   if (!screen) { say("Not started: guard doesn't say how big the screen is."); return 2 }
   const [w, h, dpi] = screen.slice(1).map(Number)
+  // Caps Lock, Num Lock and Scroll Lock are the player's: a part that ends half way must not leave one changed.
+  const lit = (...want) => { const said = spawnSync(tool('examples/guard'), ['lights', ...want], { encoding: 'utf8', timeout: 15000 }).stdout ?? ''; return { now: /^## lights ((?:\w+=(?:on|off) ?){3})\r?$/m.exec(said)?.[1] ?? null, why: /^## lights not put back: (.*?)\r?$/m.exec(said)?.[1] ?? '' } }
+  const lights = { read: () => lit().now, put: want => lit(...want.split(' ')).why }
+  if (!lights.read()) { say("Not started: guard doesn't say which lights of the keyboard are on. Build it again."); return 2 }
   const exe = fs.readFileSync(tool('woke-app'))
   const sum = file => crypto.createHash('sha256').update(file).digest('hex').slice(0, 12), build = sum(exe)
   if (!exe.includes(STOPS)) { say(`Not started: this build has no guard, so nothing was started. ${tool('woke-app')} doesn't stop itself when a test would use real folders. Build a newer one.`); return 2 }
@@ -328,7 +332,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   process.on('SIGINT', stop); process.on('SIGTERM', stop)
   try {
     const done = await play({
-      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, say, times, past: was,
+      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, lights, say, times, past: was,
       wanted: (p, g) => p.id === 'guard-stops' || live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
       earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
       unwritten: o.only ? [] : wantedList.flatMap(p => p.games.filter(g => !proved(p.id, g)).map(g => ({ id: p.id, game: g, why: waits(p) }))),

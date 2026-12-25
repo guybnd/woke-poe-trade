@@ -7,15 +7,19 @@ import http from 'node:http'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, player } from '../player.mjs'
-import { Picture } from '../png.mjs'
+import { Picture, grown } from '../png.mjs'
 import { sleep } from '../session.mjs'
-import { ITEMS, config } from './settings-page.mjs'
+import { ITEMS, config, page as settingsPage } from './settings-page.mjs'
 import { undoRemoved, wants } from './windows.mjs'
 
 const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
 
-/** The tools of each game, with the name All tools has them under and something that is only there with its contents drawn. */
+/**
+ * The tools of each game, with the name All tools has them under and something that is only there with its contents drawn.
+ * The name is the window's own title, which All tools goes by once the tool was there. testing/e2e/native-tool-names.spec.ts
+ * types each into today's All tools, crates/dock/src/tests.rs into the native one.
+ */
 export const TOOLS = [
   ['woke-market-tracker', 'market', '.w-row'],
   ['woke-session-analytics', 'sessions', '[role="tab"]'],
@@ -38,16 +42,17 @@ export const TOOLS = [
   ['woke-scrying', 'scrying', '[data-qa="scrying"]', 1],
   ['woke-essence-scan', 'essence scan', 'button', 1],
   ['woke-atlas-strategies', 'atlas strategies', 'button', 1],
-  ['woke-lab', 'lab layouts', 'button', 1],
+  ['woke-lab', 'labyrinth', 'button', 1],
   ['woke-lab-gems', 'lab gems', '[role="tab"]', 1],
-  ['woke-challenges', 'challenge guide', '[data-challenges-hide-done]', 1],
+  ['woke-challenges', 'challenges', '[data-challenges-hide-done]', 1],
   ['woke-watchers-eye', "watcher's eye", '[data-qa="we-add-open"]', 1]
 ].map(([type, name, sign, game]) => ({ type, name, sign, game }))
 const nameOf = type => TOOLS.find(t => t.type === type).name
+const titles = JSON.parse(fs.readFileSync(new URL('../titles.json', import.meta.url), 'utf8'))
 /** Every tool of the game in the settings, as a player has them who put all of them on. */
 const all = (c, game) => {
-  // One nowhere yet is as the toolbar adds it, so the tool gives itself its own key and place: `wants` skips that.
-  for (const t of TOOLS) if ((!t.game || t.game === game) && !c.widgets.some(w => w.wmType === t.type)) wants(c, t.type, { wmFlags: ['uninitialized'], anchor: undefined })
+  // With the title each gave itself back then: All tools goes by it. Without a place each goes to its own.
+  for (const t of TOOLS) if ((!t.game || t.game === game) && !c.widgets.some(w => w.wmType === t.type)) wants(c, t.type, { anchor: undefined, wmTitle: titles[`poe${game}`][t.type] })
 }
 
 // ---- a window of a tool ----
@@ -76,8 +81,12 @@ async function shut (p, finds, type) {
   const named = nameOrType(type)
   if (!await p.shows(type)) throw new NotReached(`${named} isn't open, so it can't be shut`)
   const b = await p.box('[data-widget-drag] button[aria-label="Hide"]', type) ?? await p.box('button[aria-label="Hide"]', type)
-  // The run timer's strip has no such button: it goes by the menu of its bar, which is not what is tested here.
-  if (b) await p.click(middle(b)); else await p.js(`(() => { const b = [...${top(type)}.querySelectorAll('button')].find(b => /^(close|hide)/i.test(b.title || b.getAttribute('aria-label') || '')); b?.click(); return !!b })()`)
+  // The run timer's strip has no such button: it goes by the menu of its bar.
+  if (b) await p.click(middle(b))
+  else if (!await p.js(`(() => { const b = [...${top(type)}.querySelectorAll('button')].find(b => /^(close|hide)/i.test(b.title || b.getAttribute('aria-label') || '')); b?.click(); return !!b })()`)) {
+    await p.js(`(() => { const e = ${top(type)}.querySelector('[data-widget-drag]'), r = e?.getBoundingClientRect(); e?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 20, clientY: r.y + 8 })) })()`)
+    await p.wait(() => p.js(`(() => { const b = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find(b => b.textContent.trim() === 'Hide window'); b?.click(); return !!b })()`), 3000)
+  }
   await p.act('move 5 5')
   return finds.check(`${named} shuts`, await p.wait(async () => !await p.shows(type), 3000))
 }
@@ -122,7 +131,7 @@ async function instead (p, s, type, url) {
   if (!await p.wait(() => s.pages.said.includes('up'), 10000)) throw new NotReached(`the page of this PC never came up in ${type}`)
   await sleep(500)
 }
-/** A tool that was never open before shows itself once: all of them shut, as for a player who has had them a while. */
+/** All tools shut, whatever a start left open. */
 export async function allShut (p) {
   await p.overlay(true)
   await sleep(1500)
@@ -276,10 +285,8 @@ const regex = part('regex-and-search-tools', 170, 'A search added to the Regex l
 
   // Trade searches: a link goes in on its page of the settings.
   const link = `${SITE(ctx.game)}/WokeTest1`
-  await p.must('settings', 'settings')
-  await p.js(`[...${top('settings')}.querySelectorAll('nav [role="button"]')].find(e => e.textContent.trim().startsWith('Trade searches'))?.scrollIntoView({ block: 'center' }); 0`)
-  await sleep(200)
-  await p.press('nav [role="button"]', 'settings', 'Trade searches')
+  // Settings has its own button on the toolbar, so All tools doesn't list it.
+  await settingsPage(p, 'Trade searches')
   await tap(p, 'settings', 'button.btn', 'Add')
   await sleep(400)
   const last = selector => `(() => { const e = [...${top('settings')}.querySelectorAll(${show(selector)})].at(-1); e?.scrollIntoView({ block: 'center' }); const r = e?.getBoundingClientRect(), z = devicePixelRatio; return r ? [r.x * z, r.y * z, r.width * z, r.height * z].map(Math.round) : null })()`
@@ -431,8 +438,9 @@ const data = part('tool-data', 300, "Every tool of the game opens from All tools
     finds.check(`${t.name}: every picture of ours is drawn`, !none.length, show(none.slice(0, 5)))
     pictures += await p.js(`[...${top(t.type)}.querySelectorAll('img')].filter(e => e.naturalWidth > 0).length`)
     finds.check(`${t.name} throws nothing`, p.errors.length === from, p.errors.slice(from).join('; '))
+    // With the overlay still up: once that is hidden nothing shows, shut or not.
+    await shut(p, finds, t.type)
     await p.tidy()
-    finds.check(`${t.name} is shut`, !await p.shows(t.type))
   }
   const first = own[0]
   finds.check(`${first.name} opens again after all of them`, await p.open(first.type, first.name) && await p.wait(async () => await count(p, first.type, first.sign) > 0, 8000))
@@ -701,8 +709,28 @@ const real = part('sites-in-tools', 150, "The regex site and, in PoE 1, the chal
   }
 }, { covers: ['sites-in-tools'], live: true, sites: ['poe.re', 'poe2.re', 'craniumviolence.github.io'] })
 
+/** Today's own size of a panel, for a page `high` CSS pixels high (renderer/src/web/woke/ui/scale.ts, `autoScale`). */
+export const panelSize = high => Math.min(160, Math.max(70, Math.round(high / 1080 * 100 / 5) * 5)) / 100
+/**
+ * Where a window's title bar has to be in a game of another size: its corner at the same share of the game, as today's
+ * app saves a window's place (renderer/src/web/overlay/Widget.vue, `anchor`), and as big as its panels are there.
+ */
+export function movedTo ([x, y, w, h], from, to, z) {
+  const by = panelSize(to[1] / z) / panelSize(from[1] / z)
+  return [x * to[0] / from[0], y * to[1] / from[1], w * by, h * by].map(Math.round)
+}
+/** Where a picture has the colour of `marked` near `box`: `[x, y, w, h]`, or null. */
+export function markIn (pic, box) {
+  let [l, t, r, b] = [Infinity, Infinity, -1, -1]
+  pic.share(grown(box, 60), (red, green, blue, x, y) => {
+    if (red < 200 || green > 60 || blue < 200) return false
+    ;[l, t, r, b] = [Math.min(l, x), Math.min(t, y), Math.max(r, x), Math.max(b, y)]
+    return true
+  })
+  return r < 0 ? null : [l, t, r - l + 1, b - t + 1]
+}
 /** The stand-in moved, sized, minimised and behind another program. The library's title bar is what is measured: it's solid, and drawn by the page. */
-const over = part('overlay-on-the-game', 150, 'With the game moved, made smaller, given another shape and moved while the overlay is open, a tool lies at the same pixel of the game and the page is as big as the game. Minimised or with another program in front nothing of it is left, and back in the game the overlay opens with the tool as it was.', 'A second screen and a screen of another scale: the script has one screen.', async (p, finds, ctx) => {
+const over = part('overlay-on-the-game', 200, "With the game moved, made smaller, given another shape and moved while the overlay is open, the page is as big as the game, a tool lies at the same share of the game and has the size its panels have at that height, both as in today's app, and it's drawn where the page says. At the first size again it's the same to the pixel. Minimised or with another program in front nothing of it is left, and back in the game the overlay opens with the tool as it was.", 'A second screen and a screen of another scale: the script has one screen.', async (p, finds, ctx) => {
   const did = async line => { const told = await p.act(line); if (told !== 'true') throw new NotReached(`${line}: ${told}`) }
   /** A picture of the game's window wherever it is: `at` its corner on the screen. */
   const look = async name => {
@@ -710,25 +738,43 @@ const over = part('overlay-on-the-game', 150, 'With the game moved, made smaller
     if (at === 'none') throw new NotReached(`no picture ${name} to measure`)
     return { at, pic: Picture.read(path.join(p.shots, `${file}.png`)) }
   }
+  /** The library's title bar painted over for one picture: where the page says that paint is, and where the picture has it. */
+  const marked = async name => {
+    const says = await p.js(`(() => { const bar = ${top(LIB)}.querySelector('[data-widget-drag]'), e = document.createElement('i'); e.id = 'woke-mark'; e.style.cssText = 'position:absolute;inset:0;background:#f0f;z-index:9999'; bar.append(e); const r = e.getBoundingClientRect(), z = devicePixelRatio; return new Promise(done => setTimeout(() => done([r.x, r.y, r.width, r.height].map(v => Math.round(v * z))), 400)) })()`)
+    try { return { says, has: markIn((await look(`${name}-marked`)).pic, says) } } finally { await p.js("document.getElementById('woke-mark')?.remove(); 0") }
+  }
+  const z = ctx.screen.dpi / 96
   const page = async () => await p.js('[innerWidth, innerHeight].map(v => Math.round(v * devicePixelRatio))') ?? []
+  // The page counts in whole pixels of its own, `z` of the screen's each: 2048 at 150 % are 1365.3, and it says 1366.
+  const fit = (is, want) => is.length === 2 && is.every((v, i) => Math.abs(v - want[i]) < z)
+  const near = (a, b, by) => a.every((v, i) => Math.abs(v - b[i]) <= by)
   await p.must(LIB, nameOf(LIB))
   await p.moveTo(LIB, 260, 90)
+  await p.act('move 5 5')
+  await sleep(500)
   const bar = await p.box('[data-widget-drag]', LIB)
   const first = await look('first'), { w, h } = first.pic
   const [w2, h2] = [Math.round(w * 0.8), Math.round(h * 0.8)]
   if (bar[0] + bar[2] > w2 - 20 || bar[1] + bar[3] > h2 - 20) throw new NotReached(`the library at ${show(bar)} doesn't fit a game of ${w2} x ${h2}`)
+  /** How much of `box` is other in one picture than in another, looked for there `by` pixels off. */
+  const other = (pic, than, box, by = 0) => pic.share(box, (r, g, b, x, y) => { const i = ((y + by) * than.w + x + by) * than.each, d = than.data; return Math.max(Math.abs(d[i] - r), Math.abs(d[i + 1] - g), Math.abs(d[i + 2] - b)) > 24 }).share
   // The same bar, looked for eight pixels off, is another picture: so the measure sees that much.
-  const same = (pic, by = 0) => pic.share(bar, (r, g, b, x, y) => { const i = ((y + by) * w + x + by) * first.pic.each, d = first.pic.data; return Math.max(Math.abs(d[i] - r), Math.abs(d[i + 1] - g), Math.abs(d[i + 2] - b)) > 24 }).share
-  if (!finds.check('its title bar can be told from the same one eight pixels off', same(first.pic, 8) > 0.1, `${Math.round(same(first.pic, 8) * 100)} % is other`)) return
+  const off = other(first.pic, first.pic, bar, 8)
+  if (!finds.check('its title bar can be told from the same one eight pixels off', off > 0.1, `${Math.round(off * 100)} % is other`)) return
+  /** Gives the picture of it, and where its title bar is there. */
   const lies = async (name, [x, y, nw, nh]) => {
-    const fits = await p.wait(async () => show(await page()) === show([nw, nh]), 4000)
+    const fits = await p.wait(async () => fit(await page(), [nw, nh]), 4000)
     finds.check(`${name}: the page is as big as the game`, fits, `${show(await page())}, the game ${nw} x ${nh}`)
     await sleep(500)
-    const now = show(await p.box('[data-widget-drag]', LIB))
-    if (!finds.check(`${name}: the library shows where it was`, now === show(bar), `${now}, was ${show(bar)}`)) return
+    const now = await p.box('[data-widget-drag]', LIB), whole = nw === w && nh === h
+    const want = whole ? bar : movedTo(bar, [w, h], [nw, nh], z)
+    if (!finds.check(`${name}: the library shows ${whole ? 'where it was' : "at its share of the game, in today's size for it"}`, now && near(now, want, whole ? 0 : 2), `${show(now)}, not ${show(want)}; it was ${show(bar)} on ${w} x ${h}`)) return
     const { at, pic } = await look(name.replace(/\W+/g, '-'))
     if (at !== `${x} ${y}` || pic.w !== nw || pic.h !== nh) throw new NotReached(`the game is at ${at}, ${pic.w} x ${pic.h}, not at ${x} ${y}, ${nw} x ${nh}`)
-    finds.check(`${name}: and lies there on the game too, to the pixel`, same(pic) < 0.05, `${Math.round(same(pic) * 100)} % of its title bar is other`)
+    if (whole) finds.check(`${name}: and lies there on the game too, to the pixel`, other(pic, first.pic, bar) < 0.05, `${Math.round(other(pic, first.pic, bar) * 100)} % of its title bar is other`)
+    const { says, has } = await marked(name.replace(/\W+/g, '-'))
+    finds.check(`${name}: and is drawn where the page says`, has && near(has, says, 2), `the picture has its title bar at ${show(has)}, the page says ${show(says)}`)
+    return { pic, now }
   }
   try {
     for (const [name, to] of [
@@ -755,18 +801,23 @@ const over = part('overlay-on-the-game', 150, 'With the game moved, made smaller
       finds.check(`${name}: the game is in front again`, await p.wait(() => p.front(), 4000))
       finds.check(`${name}: with the overlay shut`, !(await p.tools())?.length, show(await p.tools()))
       if (!finds.check(`${name}: its key opens it again`, await p.overlay(true) && await p.wait(() => p.shows(LIB), 4000))) return
-      await lies(name, to)
+      return await lies(name, to)
     }
     await did('minimise')
     await gone('minimised')
     await did('restore')
-    await back('brought back')
+    // Windows need not give it the front by itself.
+    if (!await p.front()) await did('game')
+    const drawn = await back('brought back')
 
     await did('other')
     await gone('another program in front')
-    const { pic } = await look('other')
-    finds.check('another program in front: nor in the picture', same(pic) > 0.5, `${Math.round(same(pic) * 100)} % of the title bar's place is other`)
-    // The overlay's key is the other program's own now.
+    // Against the picture of it from just before, in a game of the same size.
+    if (drawn) {
+      const { pic } = await look('other'), share = other(pic, drawn.pic, drawn.now)
+      finds.check('another program in front: nor in the picture', share > 0.1, `${Math.round(share * 100)} % of the title bar's place is other`)
+    }
+    // The overlay's key is the other program's own now: that is the test's own window.
     await p.key('Shift+Space')
     await sleep(700)
     finds.check("another program in front: the overlay's key does nothing there", !(await p.tools())?.length, show(await p.tools()))
@@ -774,7 +825,7 @@ const over = part('overlay-on-the-game', 150, 'With the game moved, made smaller
     await back('back from the other program')
   } finally {
     // The parts after this one count on a game over the whole screen.
-    await p.act(`place 0 0 ${w} ${h}`).catch(() => {})
+    for (const line of ['restore', 'game', `place 0 0 ${w} ${h}`]) await p.act(line).catch(() => {})
   }
 }, { covers: ['overlay-on-the-game'] })
 
