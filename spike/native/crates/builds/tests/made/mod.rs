@@ -82,7 +82,11 @@ pub fn run(tag: &str, game: Game, files: &[(&str, usize)], mine: Value, me: Valu
     let campaign = if two(game) { json!({ "wmType": "woke-campaign", "poe2": { "state": me } }) } else { json!({ "wmType": "woke-campaign", "state": me }) };
     let regexes = json!({ "wmType": "woke-regex-library", "entries": [{ "id": 1, "name": "Flasks", "text": "life flask", "category": "PoB builds/a" }], "poe2": { "entries": [{ "id": 1, "name": "Runes", "text": "rune", "category": "PoB builds/a" }] } });
     let filter = json!({ "wmType": "woke-loot-filter", "editorHotkey": "Alt + F", "buildRules": { "gems": true, "links": true, "uniques": true, "bases": false, "hideWeapons": false } });
-    let settings = json!({ "woke": {}, "widgets": [w, campaign, regexes, filter] });
+    let one = |id: i64, name: &str, folder: &str| json!({ "id": id, "name": name, "url": format!("https://www.pathofexile.com/{}/Standard/abc{id}", if two(game) { "trade2/search/poe2" } else { "trade/search" }), "category": folder, "openCount": 0 });
+    let list = json!({ "folders": [{ "name": "Karui" }], "entries": [one(1, "Rare boots: life, speed", "Karui"), one(2, "", "Karui/Rings"), one(3, "Else", "Other")] });
+    let mut searches = json!({ "wmId": 9, "wmType": "woke-trade-searches" });
+    if two(game) { searches["poe2"] = list } else { for (k, v) in list.as_object().unwrap() { searches[k] = v.clone() } }
+    let settings = json!({ "woke": {}, "widgets": [w, campaign, regexes, filter, searches] });
     let desk = Arc::new(Desktop { dir: dir.clone(), bin: Mutex::default(), shown: Mutex::default() });
     let app = Arc::new(Fake { settings: Mutex::new(Arc::new(settings)), pobs: [false, true].map(|two| Pob::new(two, desk.clone(), None)), dir, desk, asked: Mutex::default(), character: Mutex::new(json!({})), signed: Mutex::new(false), faults: Mutex::default(), opened: Mutex::default() });
     let all = Features::new(app.clone(), Played::new(game, "Mirage"));

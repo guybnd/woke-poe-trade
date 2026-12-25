@@ -166,6 +166,10 @@ pub enum Do {
     Notes(String, String),
     /// Its folder of trade searches.
     Trades(String, Option<String>),
+    /// One made for it, and named so.
+    NewTrades(String, String),
+    /// A unique the price check can't read, on the trade site: its name and its base.
+    TradeSite(String, String),
     /// One of the loot filter's rules for the build in use.
     Rule(&'static str, bool),
     /// Its name and text, for the build's folder in the Regex library.
@@ -723,9 +727,14 @@ impl Builds {
     /// What is wrong with it stands by the build.
     fn with_pob(&mut self, op: &'static str, rel: String, cx: &mut Cx<Self>) {
         self.trouble = None;
-        let mut args = self.args(json!({ "relPath": rel }));
+        let mut args = self.args(json!({ "relPath": rel.as_str() }));
         if let Some(exe) = self.mine()["pobExe"].as_str().filter(|e| !e.is_empty()) { args["pobExe"] = exe.into() }
-        cx.ask_later(Lane::Aside, op, args, |a, f, cx| if let Err(e) = a { f.trouble = Some(e); cx.changed() });
+        // Your character's own build isn't there until it's read signed in.
+        let own = rel.starts_with("Live/") && op == "pob-open";
+        cx.ask_later(Lane::Aside, op, args, move |a, f, cx| if let Err(e) = a {
+            f.trouble = Some(if own && e.contains("in the builds folder yet") { "Not saved as a PoB build yet: sign in under Net worth, then press Read now.".into() } else { e });
+            cx.changed()
+        });
         cx.changed();
     }
     fn start_game(&mut self, cx: &mut Cx<Self>) {
@@ -829,6 +838,17 @@ impl Feature for Builds {
                 if was.0 != costs { self.price(cx) }
                 if was.1 != character { self.compare(cx) }
                 cx.changed();
+            }
+            Do::NewTrades(rel, name) => {
+                let poe2 = self.poe2;
+                cx.change_tool(others::SEARCHES, |w| woke_searches::change::add_folder(woke_searches::change::list_mut(w, poe2), &name));
+                self.save(cx, |w| change::set_text(w, "tradeFolders", &rel, Some(&name)));
+            }
+            Do::TradeSite(name, base) => {
+                let mut q = json!({ "query": { "status": { "option": "online" }, "name": name }, "sort": { "price": "asc" } });
+                if !base.is_empty() { q["query"]["type"] = base.into() }
+                let league = cx.played().league.clone();
+                if !league.is_empty() { cx.link(&woke_net::trade::poe2::search_url("www.pathofexile.com", &league, &q, self.poe2)) }
             }
             Do::Rule(key, on) => { let poe2 = self.poe2; cx.change_tool(others::FILTER, |w| others::set_rule(w, poe2, key, on)); self.look_at_settings(cx) }
             Do::AddRegex(rel, name, text) => {

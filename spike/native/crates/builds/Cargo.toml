@@ -19,6 +19,7 @@ woke-tree = { path = "../tree" }
 woke-ui = { path = "../ui" }
 woke-window = { path = "../window" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+futures = { version = "0.3", default-features = false }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

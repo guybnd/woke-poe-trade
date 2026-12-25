@@ -14,3 +14,4 @@ pub mod open;
 pub mod others;
 pub mod passives;
 pub mod totals;
+pub mod ui;
