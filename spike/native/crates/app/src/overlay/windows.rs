@@ -245,7 +245,8 @@ impl Overlay {
         let was = self.scans_on.replace((self.game, on)).filter(|w| w.0 == self.game).map(|w| w.1);
         let mut changed = s.add_scans(was, |kind| windows.first(kind, poe2));
         for w in s.value["widgets"].as_array_mut().into_iter().flatten() {
-            let Some(first) = w["wmType"].as_str().and_then(|k| windows.first(k, poe2)) else { continue };
+            // The filter's window is one of its own, and none of these.
+            let Some(first) = w["wmType"].as_str().and_then(|k| if k == "woke-loot-filter" { Some(woke_filter_ui::ties::first()) } else { windows.first(k, poe2) }) else { continue };
             if let Some(first) = first.as_object() { changed |= woke_settings::fresh::fill(w, first) }
         }
         changed

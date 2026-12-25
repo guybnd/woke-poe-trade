@@ -185,6 +185,7 @@
    "goto": "editor",
    "name": "Loot filter",
    "note": "New: give a base or a whole class, such as all Bows, an extra score, plus or minus, in Base ranks",
+   "spot": "base-extra",
    "show": true
   },
   {
@@ -239,6 +240,13 @@
    "name": "Price check",
    "topic": "Prices & search",
    "note": "New: the small arrows on the iLvl chip swap it to level requirement, for gear a levelling character can wear",
+   "check": {
+    "name": "Two-Stone Ring",
+    "rarity": "magic",
+    "base": "Two-Stone Ring",
+    "text": "Item Class: Rings\nRarity: Magic\nRotund Two-Stone Ring of Tzteosh\n--------\nRequirements:\nLevel: 56\n--------\nItem Level: 84\n--------\n{ Implicit Modifier — Elemental, Fire, Cold, Resistance }\n+14(12-16)% to Fire and Cold Resistances\n--------\n{ Prefix Modifier \"Rotund\" (Tier: 3) — Life }\n+64(60-69) to maximum Life\n{ Suffix Modifier \"of Tzteosh\" (Tier: 1) — Elemental, Lightning, Resistance }\n+46(46-48)% to Lightning Resistance"
+   },
+   "spot": "req-level",
    "show": true
   },
   {
@@ -252,6 +260,7 @@
    "goto": "editor",
    "name": "Loot filter",
    "note": "New: Apply now on Price updates moves an item without waiting a day; lists sort by column",
+   "spot": "price-review",
    "show": true
   },
   {
@@ -265,6 +274,7 @@
    "goto": "editor",
    "name": "Loot filter",
    "note": "New: the Price updates tab lists what moved each day and what moves next, in Automatic too",
+   "spot": "price-log",
    "show": true
   },
   {
@@ -301,6 +311,13 @@
    "name": "Price check",
    "topic": "Prices & search",
    "note": "New: Add a mod lists your build's stats first, or popular ones when no build is in use",
+   "check": {
+    "name": "Two-Stone Ring",
+    "rarity": "magic",
+    "base": "Two-Stone Ring",
+    "text": "Item Class: Rings\nRarity: Magic\nRotund Two-Stone Ring of Tzteosh\n--------\nRequirements:\nLevel: 56\n--------\nItem Level: 84\n--------\n{ Implicit Modifier — Elemental, Fire, Cold, Resistance }\n+14(12-16)% to Fire and Cold Resistances\n--------\n{ Prefix Modifier \"Rotund\" (Tier: 3) — Life }\n+64(60-69) to maximum Life\n{ Suffix Modifier \"of Tzteosh\" (Tier: 1) — Elemental, Lightning, Resistance }\n+46(46-48)% to Lightning Resistance"
+   },
+   "spot": "add-mod",
    "show": true
   },
   {
@@ -313,6 +330,7 @@
    "wmType": "woke-search",
    "name": "Search",
    "note": "New: type an affix name with a base or gear type, like dictator bow, to search trade for that tier",
+   "search": "dictator bow",
    "show": true
   },
   {
@@ -325,6 +343,7 @@
    "wmType": "woke-search",
    "name": "Search",
    "note": "New: max level 30 in a trade search finds only gear a level 30 can wear; dps works too",
+   "search": "trade boots 20 ms max level 30",
    "show": true
   },
   {
@@ -338,6 +357,7 @@
    "goto": "list",
    "name": "Trade searches",
    "note": "New: a Levelling folder with ready-made searches for level 30, level 60 and cheap uniques",
+   "spot": "levelling",
    "show": true
   },
   {
@@ -347,6 +367,13 @@
    "name": "Price check",
    "topic": "Prices & search",
    "note": "New: a Links box on body armour and two-handers under 5 links, so a 4-link can search for 6-links",
+   "check": {
+    "name": "Foulborn Carcass Jack",
+    "rarity": "unique",
+    "base": "Varnished Coat",
+    "text": "Item Class: Body Armours\nRarity: Unique\nFoulborn Carcass Jack\nVarnished Coat\n--------\nEvasion Rating: 812 (augmented)\nEnergy Shield: 168 (augmented)\n--------\nRequirements:\nLevel: 62\nDex: 96\nInt: 96\n--------\nSockets: B-G-B\n--------\nItem Level: 84\n--------\n{ Unique Modifier — Defences, Evasion, Energy Shield }\n140(120-150)% increased Evasion and Energy Shield\n{ Unique Modifier — Life }\n+62(50-70) to maximum Life\n{ Unique Modifier — Elemental, Fire, Cold, Lightning, Resistance }\n+11(9-12)% to all Elemental Resistances\n{ Foulborn Unique Modifier — Gem }\nSocketed Gems are Supported by Level 20 Intensify\n{ Unique Modifier — Damage }\n45(40-50)% increased Area Damage\n{ Unique Modifier }\nExtra gore\n--------\n\"...The discomfort shown by the others is amusing, but none\ncan deny that my work has made quite the splash...\"\n- Maligaro's Journal"
+   },
+   "spot": "links-box",
    "show": true
   },
   {
@@ -368,6 +395,11 @@
    "name": "Price check",
    "topic": "Prices & search",
    "note": "New: pick a Thread of Hope ring, Impossible Escape keystone, cluster or Forbidden notables and more",
+   "check": {
+    "name": "Thread of Hope",
+    "text": "Item Class: Jewels\nRarity: Unique\nThread of Hope\nCrimson Jewel\n--------\nLimited to: 1\nRadius: Variable\n--------\nItem Level: 84\n--------\n{ Unique Modifier }\nOnly affects Passives in Large Ring\n{ Unique Modifier }\nPassives in Radius can be Allocated without being connected to your tree\n{ Unique Modifier — Elemental, Fire, Cold, Lightning, Resistance }\n-17(-20--10)% to all Elemental Resistances\n--------\nThough it was the end of the line, Willa pressed on...\n--------\nPlace into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket."
+   },
+   "spot": "item-picker",
    "show": true
   },
   {
@@ -390,6 +422,11 @@
    "name": "Price check",
    "topic": "Prices & search",
    "note": "New: white bases search whites; Normal on the rarity chip checks any gear base as a white",
+   "check": {
+    "name": "Glorious Plate",
+    "text": "Item Class: Body Armours\nRarity: Normal\nGlorious Plate\n--------\nArmour: 776\n--------\nRequirements:\nLevel: 68\nStr: 191\n--------\nItem Level: 84"
+   },
+   "spot": "rarity-chip",
    "show": true
   },
   {
@@ -399,6 +436,7 @@
    "goto": "splits",
    "name": "Run timer",
    "note": "New: leave town, hideout and AFK time out of your splits, and open Splits or Past runs from the Campaign card",
+   "spot": "leave-out",
    "show": true
   },
   {
@@ -417,6 +455,11 @@
    "name": "Price check",
    "topic": "Prices & search",
    "note": "New: imbued gems show poe.ninja's price on the quick price card",
+   "check": {
+    "name": "Cyclone",
+    "text": "Item Class: Skill Gems\nRarity: Gem\nCyclone\n--------\nAttack, AoE, Movement, Melee, Channelling, Physical\nLevel: 20 (Max)\nCost & Reservation Multiplier: 30%\nAttack Speed: 400% of base\nAttack Damage: 87.5% of base\nQuality: +20% (augmented)\n--------\nRequirements:\nLevel: 70\nStr: 98\nDex: 68\n--------\nChannel this skill to move towards a targeted location while spinning constantly, attacking nearby enemies.\n--------\nSupported by Level 1 Fortify\n--------\nExperience: 1/1\n--------\nPlace into an item socket of the right colour to gain this skill. Right click to remove from a socket.\n--------\nCorrupted"
+   },
+   "spot": "ninja-price",
    "show": true
   },
   {
@@ -426,6 +469,11 @@
    "name": "Price check",
    "topic": "Prices & search",
    "note": "New: Scrying Orbs show poe.ninja's price for their map on the quick price card",
+   "check": {
+    "name": "Scrying Orb",
+    "text": "Item Class: Stackable Currency\nRarity: Currency\nScrying Orb\n--------\nStack Size: 1/10\n--------\nMap Area: Desert Spring\n--------\nRight click this item then left click a non-unique Map with a bonus objective to change the area it leads to."
+   },
+   "spot": "ninja-price",
    "show": true
   },
   {
@@ -442,6 +490,7 @@
    "wmType": "woke-search",
    "name": "Search",
    "note": "New: drop one kept tooltip onto another to compare them; lines the other lacks light up",
+   "search": "Mageblood",
    "show": true
   },
   {
@@ -450,6 +499,7 @@
    "wmType": "woke-search",
    "name": "Search",
    "note": "New: the pin on a kept tooltip leaves it over the game while you play; hold Alt to move or close it",
+   "search": "Mageblood",
    "show": true
   },
   {
@@ -472,6 +522,7 @@
    "goto": "editor",
    "name": "Loot filter",
    "note": "New: white bases worth chancing by today's unique prices, on their own page, each with a tick",
+   "spot": "loot-chancing",
    "show": true
   },
   {
@@ -485,6 +536,7 @@
    "goto": "editor",
    "name": "Loot filter",
    "note": "New: pin a Loot tab row to always show it, every stack at least Small, or click the striped part of its bar",
+   "spot": "loot-pin",
    "show": true
   },
   {
@@ -498,6 +550,7 @@
    "goto": "editor",
    "name": "Loot filter",
    "note": "New: Review price moves on the Prices tab: Apply, Keep or ask tomorrow, or review just the drops",
+   "spot": "price-review",
    "show": true
   },
   {
@@ -507,6 +560,8 @@
    "name": "PoB builds",
    "goto": "builds",
    "note": "New: a build's Leveling tab switches between skills (supports under each) and the gem list; PoE 2 gem icons",
+   "spot": "gem-view",
+   "needs": "build",
    "show": true
   },
   {
@@ -516,6 +571,7 @@
    "goto": "holdings",
    "name": "Net worth",
    "note": "New: the same keys in every table: / search, ↑ ↓ move, Shift + ← → time window",
+   "spot": "table-keys",
    "show": true
   },
   {
@@ -525,6 +581,11 @@
    "name": "Price check",
    "topic": "Prices & search",
    "note": "New: point at a Listed time to see its seller, and their other listings light up",
+   "check": {
+    "name": "Tabula Rasa",
+    "rarity": "unique"
+   },
+   "spot": "seller-hover",
    "show": true
   },
   {
@@ -534,6 +595,11 @@
    "name": "Price check",
    "topic": "Prices & search",
    "note": "New: a div card's quick price card shows what its full set gives, and both prices",
+   "check": {
+    "name": "The Doctor",
+    "text": "Item Class: Divination Cards\nRarity: Divination Card\nThe Doctor\n--------\nStack Size: 1/8\n--------\nHeadhunter\nLeather Belt\n--------\nA mind unfettered, a body freed of shackles.\n"
+   },
+   "spot": "card-set",
    "show": true
   },
   {
@@ -543,6 +609,7 @@
    "goto": "builds",
    "name": "PoB builds",
    "note": "New: import poe.ninja, maxroll and pob.codes build links; your list follows PoB's own builds folder",
+   "spot": "import",
    "show": true
   },
   {
@@ -552,6 +619,7 @@
    "goto": "strategies",
    "name": "Atlas strategies",
    "note": "New: each strategy shows what your strategy runs of the same name earn per hour and per map",
+   "spot": "results",
    "show": true
   },
   {
@@ -560,6 +628,7 @@
    "wmType": "woke-search",
    "name": "Search",
    "note": "New: type \"keys\" for every hotkey you have set and every mouse trick, in one list",
+   "search": "keys",
    "show": true
   },
   {
@@ -577,6 +646,11 @@
    "name": "Price check",
    "topic": "Related",
    "note": "New: beside a unique, its upgrade, where it drops and the cards that give it, with prices",
+   "check": {
+    "name": "Xoph's Inception",
+    "rarity": "unique"
+   },
+   "spot": "related",
    "show": true
   },
   {
@@ -586,6 +660,11 @@
    "name": "Price check",
    "topic": "Related",
    "note": "New: a recipe part (Lost Unity rings) lists the other parts and what they make, with prices",
+   "check": {
+    "name": "The Will of Uul-Netol",
+    "rarity": "unique"
+   },
+   "spot": "related",
    "show": true
   },
   {
@@ -604,6 +683,7 @@
    "name": "Net worth",
    "goto": "listed",
    "note": "New: Check on a Listed row says if anyone sells it cheaper (one trade search)",
+   "spot": "still-cheapest",
    "show": true
   },
   {
@@ -612,6 +692,7 @@
    "wmType": "woke-search",
    "name": "Search",
    "note": "New: type a map to see how likely each of its cards is, and what one is worth on average",
+   "search": "Strand Map",
    "show": true
   },
   {
@@ -621,6 +702,7 @@
    "name": "Net worth",
    "goto": "listed",
    "note": "New: a Listed tab: what you have up at Faustus, unsold, and for how long",
+   "spot": "stale",
    "show": true
   }
  ],
@@ -632,6 +714,13 @@
    "note": "Ctrl + Click a mod to search only that one. Right-click it for its tiers",
    "retiredBy": "price-check-mod-keys",
    "byName": true,
+   "check": {
+    "name": "Twilight Regalia",
+    "rarity": "rare",
+    "base": "Twilight Regalia",
+    "text": "Item Class: Body Armours\nRarity: Rare\nDoom Shell\nTwilight Regalia\n--------\nEnergy Shield: 1050 (augmented)\n--------\nItem Level: 84\n--------\n{ Prefix Modifier \"Unassailable\" (Tier: 2) — Defences, Energy Shield }\n96(92-100)% increased Energy Shield\n{ Prefix Modifier \"Rapturous\" (Tier: 2) — Life }\n+170(160-174) to maximum Life\n{ Suffix Modifier \"of Tzteosh\" (Tier: 1) — Elemental, Fire, Resistance }\n+47(46-48)% to Fire Resistance"
+   },
+   "spot": "mod-tiers",
    "since": "",
    "show": true
   },
@@ -640,6 +729,7 @@
    "wmType": "woke-search",
    "name": "Search",
    "note": "Type 2 div + 30c in Ctrl + Space to add up prices",
+   "search": "2 div + 30c",
    "since": "",
    "show": true
   },
@@ -648,6 +738,7 @@
    "wmType": "woke-search",
    "name": "Search",
    "note": "Type an item in Ctrl + Space to see where it drops",
+   "search": "awakened enlighten",
    "since": "",
    "show": true
   },
@@ -668,6 +759,7 @@
    "name": "Search",
    "note": "Type a map in Ctrl + Space for its div cards, their odds and value",
    "sameAs": "div-card-map-chance",
+   "search": "dunes map",
    "since": "",
    "show": true
   },
@@ -677,6 +769,7 @@
    "name": "Search",
    "note": "Type \"keys\" in Ctrl + Space for every hotkey and mouse trick",
    "sameAs": "search-keys-list",
+   "search": "keys",
    "since": "",
    "show": true
   },

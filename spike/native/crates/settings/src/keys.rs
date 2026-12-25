@@ -51,11 +51,13 @@ pub fn regex_text(e: &Value) -> String {
     if inner.starts_with('!') { format!("\"{inner}\"") } else { format!("\"!{inner}\"") }
 }
 
+/// A switch that is on until it is put off, as its page in Settings shows one never set.
+fn not_off(v: &Value) -> bool { v.is_null() || truthy(v) }
 /// Whether a key that depends on another setting does something now.
 fn works(kind: &str, key: &ToolKey, w: &Value, poe2: bool) -> bool {
     match (kind, key.prop.as_str()) {
         ("woke-map-mods", "regexHotkey") => !map_regex(w, poe2).is_empty(),
-        ("woke-loot-filter", "reloadHotkey") => truthy(&w["reloadViaChat"]),
+        ("woke-loot-filter", "reloadHotkey") => not_off(&w["reloadViaChat"]),
         // Today's PoE 1 waits for a filter of ours; here it always is one.
         ("woke-loot-filter", "stricterHotkey" | "looserHotkey") => true,
         _ => !key.when,
@@ -74,10 +76,10 @@ impl Settings {
         if !self.widget_on(kind) { return }
         let id = w["wmId"].as_i64().unwrap_or(0);
         match kind {
-            "woke-regex-library" => if truthy(&w["enableHotkeys"]) {
+            "woke-regex-library" => if not_off(&w["enableHotkeys"]) {
                 for e in self.entries(w).iter().filter(|e| truthy(&e["text"])) { out.add(&e["hotkey"], Action::StashSearch { text: regex_text(e) }, false) }
             },
-            "woke-trade-searches" => if truthy(&w["enableHotkeys"]) {
+            "woke-trade-searches" => if not_off(&w["enableHotkeys"]) {
                 for e in self.entries(w).iter().filter(|e| truthy(&e["url"])) {
                     out.add(&e["hotkeyOverlay"], event(format!("woke-trade:{id}:{}:overlay", e["id"]), None), true);
                     out.add(&e["hotkeyExternal"], event(format!("woke-trade:{id}:{}:external", e["id"]), None), true);
@@ -172,10 +174,10 @@ impl Settings {
             if !self.widget_on(kind) { continue }
             let named = |e: &Value, or: &str| [text(&e["name"]), or].into_iter().find(|n| !n.is_empty()).unwrap_or("").to_string();
             match kind {
-                "woke-regex-library" => if truthy(&w["enableHotkeys"]) {
+                "woke-regex-library" => if not_off(&w["enableHotkeys"]) {
                     for e in self.entries(w) { add(&format!("Regex: {}", named(e, text(&e["text"]))), text(&e["hotkey"])) }
                 },
-                "woke-trade-searches" => if truthy(&w["enableHotkeys"]) {
+                "woke-trade-searches" => if not_off(&w["enableHotkeys"]) {
                     for e in self.entries(w) {
                         add(&format!("{} in the overlay", named(e, "Search")), text(&e["hotkeyOverlay"]));
                         add(&format!("{} in your browser", named(e, "Search")), text(&e["hotkeyExternal"]));

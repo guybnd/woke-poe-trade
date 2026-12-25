@@ -26,6 +26,7 @@ use woke_dock::{Dock, DockEvent, Shared};
 use woke_settings::{Settings, keys, opens::{Opens, opens}};
 mod dock;
 mod checks;
+mod health;
 mod item_ties;
 mod kept;
 mod leagues;
@@ -368,6 +369,7 @@ pub struct Overlay {
     /// Letters typed beside every box, until search has the keyboard.
     typed: crate::typed::Typed,
     ties: loot_ties::Ties,
+    health: health::Health,
     /// The Ctrl + Space search, over all else.
     search: search::Searching,
     /// The last areas you entered, for a filter that is read later.
@@ -519,7 +521,8 @@ impl Overlay {
             Event::KeyElsewhere(line) => { crate::faults::log().show(&line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
                 if !keys.is_empty() { self.say(format!("hotkeys taken: {}", keys.join(", "))) }
-                self.host.setup.hotkeys_failed(keys);
+                self.host.setup.hotkeys_failed(keys.clone());
+                self.keys_failed(keys, cx);
             }
         }
         self.playing(cx);
@@ -662,6 +665,7 @@ impl Overlay {
         drop(s);
         self.see_features(cx);
         self.play.icons.update(cx, |p, cx| p.settings(cx));
+        self.see_health(cx);
         self.see_tray();
         self.follow_windows(cx);
         // Another settings file of the game may have been picked.
@@ -1031,6 +1035,7 @@ impl Overlay {
         crate::performance::mark(if game == Game::Poe2 { "game poe2" } else { "game poe1" });
         self.settings.borrow_mut().game = settings_game(game);
         self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
+        self.health_anew(cx);
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
         self.read_back(cx);
@@ -1123,6 +1128,7 @@ impl Overlay {
         self.game = game;
         self.settings.borrow_mut().game = settings_game(game);
         self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
+        self.health_anew(cx);
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
         self.tools.update(cx, |t, cx| t.before_game(cx));
@@ -2352,6 +2358,7 @@ pub fn run(args: &[String]) {
                 undo: None,
                 typed: Default::default(),
                 ties: Default::default(),
+                health: Default::default(),
                 search,
                 loot_up: None,
                 loot_place: loot_window::saved_place(), steps_drawn: Rc::default(), filter_step: 0,

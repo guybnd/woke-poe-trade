@@ -65,7 +65,6 @@ pub struct Data {
     pub runes: Vec<Rune>,
     pub flips: Vec<Flip>,
     pub steps: std::collections::HashMap<String, i64>,
-    pub regexes: Vec<serde_json::Value>,
     pub essences: Essences,
     /// What a hotkey does, by "<wmType>.<setting>" or its own name.
     pub help: std::collections::HashMap<String, String>,

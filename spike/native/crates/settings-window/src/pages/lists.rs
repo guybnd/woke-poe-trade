@@ -1,11 +1,12 @@
 //! The tools whose settings are a list of the player's own: Regex library, Trade searches,
 //! Atlas strategies.
-use crate::data::Data;
 use serde_json::{Value, json};
 use std::collections::HashSet;
-use woke_base::text::{trim, utf16};
+use woke_base::text::trim;
 use woke_options::{At, Doc, List, Page, Place, Row, by, next_id, tool};
+use woke_regex_library as library;
 use woke_searches::link;
+use woke_tree::paths::clean;
 
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
 fn each(v: &Value) -> impl Iterator<Item = &Value> { v.as_array().into_iter().flatten() }
@@ -26,34 +27,8 @@ fn title() -> Row { Row::text("title", "Name of its window", tool("wmTitle"), ""
 
 // ---- Regex library ----
 
-/// The game's patch now. Raise it each league (regex-library/widget.ts).
-const PATCH: &str = "3.30";
-/// The game's search box takes no more.
-const MOST: usize = 250;
-const ATLAS_FOLDER: &str = "Atlas strategies";
-const POB_FOLDER: &str = "PoB builds";
-const LIBRARY: &str = "woke-regex-library";
-
-/// One term, quoted or a word: it can be turned round.
-fn can_negate(t: &str) -> bool {
-    let t = trim(t);
-    if t.is_empty() { return false }
-    match t.strip_prefix('"').and_then(|t| t.strip_suffix('"')) { Some(inner) => !inner.contains('"'), None => !t.contains(|c: char| c == '"' || c.is_whitespace()) }
-}
-/// What goes into the game's search box.
-fn in_game(e: &Value) -> String {
-    let (all, t) = (text(&e["text"]), trim(text(&e["text"])));
-    if e["negate"] != true || !can_negate(t) { return all.into() }
-    let inner = t.strip_prefix('"').and_then(|t| t.strip_suffix('"')).unwrap_or(t);
-    if inner.starts_with('!') { format!("\"{inner}\"") } else { format!("\"!{inner}\"") }
-}
-fn library_list() -> Place {
-    by(Doc::Tool, |v, a| if a.poe2 { v["poe2"]["entries"].clone() } else { v["entries"].clone() }, |v, list, a| {
-        if a.poe2 && !v["poe2"].is_object() { v["poe2"] = json!({}) }
-        if a.poe2 { v["poe2"]["entries"] = list } else { v["entries"] = list }
-    })
-}
-fn new_regex(all: &[Value]) -> Value { json!({ "id": next_id(all), "name": "", "text": "", "category": "", "tags": [], "notes": "", "hotkey": null }) }
+fn library_list() -> Place { by(Doc::Tool, |v, a| library::list::list_of(v, a.poe2)["entries"].clone(), |v, list, a| library::change::list_mut(v, a.poe2)["entries"] = list) }
+fn new_regex(all: &[Value]) -> Value { library::starters::empty(next_id(all)) }
 /// One string per line, "name = string" too; or what was copied from here.
 fn regexes_in(input: &str, all: &[Value]) -> Result<Vec<Value>, String> {
     let input = trim(input);
@@ -85,98 +60,33 @@ fn regexes_out(all: &[Value]) -> String {
 }
 fn regex_rows(at: &At) -> Vec<Row> {
     // Written in the words of the patch it's written in.
-    let string = by(Doc::Tool, |e, _| e["text"].clone(), |e, v, _| { e["text"] = v; e["patch"] = PATCH.into() });
+    let string = by(Doc::Tool, |e, _| e["text"].clone(), |e, v, _| { e["text"] = v; e["patch"] = library::starters::patch().into() });
     let (shown, can) = (at.at(by(Doc::Tool, |e, _| e.clone(), |_, _, _| ())), at.field("text"));
     vec![
-        Row::text("text", "Search string", at.at(string), "search string or regex").wide().shown(move |see| match utf16(&in_game(&see.get(&shown))) {
-            n if n > MOST => format!("{n}/{MOST} characters: too long, the game cuts it off. Drop terms, or build map strings with the Map regex builder."),
-            n => format!("{n}/{MOST} characters"),
+        Row::text("text", "Search string", at.at(string), "search string or regex").wide().shown(move |see| match library::list::Regex::read(&see.get(&shown)).marks() {
+            m if m.too_long => format!("{}/{} characters: too long, the game cuts it off. Drop terms, or build map strings with the Map regex builder.", m.length, library::starters::most()),
+            m => format!("{}/{} characters", m.length, library::starters::most()),
         }),
         Row::text("name", "Name", at.field("name"), ""),
         Row::text("category", "Folder", at.field("category"), "Maps, Vendor"),
         Row::text("tags", "Tags", tags(at.field("tags")), "with commas between them"),
         Row::key("hotkey", "Hotkey", at.field("hotkey")),
         Row::text("notes", "Notes", at.field("notes"), ""),
-        Row::switch("negate", "Highlight items without it", at.field("negate"), false).no_reset().hint("Wraps the term as \"!…\", so the search lights up everything that doesn't have it.").when(move |see| can_negate(text(&see.get(&can)))),
+        Row::switch("negate", "Highlight items without it", at.field("negate"), false).no_reset().hint("Wraps the term as \"!…\", so the search lights up everything that doesn't have it.").when(move |see| library::text::can_negate(text(&see.get(&can)))),
     ]
 }
 pub fn regex_library(_poe2: bool) -> Page {
     let name = |e: &Value| [&e["name"], &e["text"]].map(text).into_iter().find(|t| !t.is_empty()).unwrap_or("New string").to_string();
-    Page::new(LIBRARY)
+    Page::new(library::KIND)
         .part("", vec![
             title(),
             Row::switch("keys", "Use each string's hotkey", tool("enableHotkeys"), true),
         ])
         .part("Saved strings", vec![Row::list("entries", "", List::new(library_list(), name, regex_rows).add("Add a string", |all, _| new_regex(all)).ordered().share(regexes_out, |t, all, _| regexes_in(t, all)))])
-        .opens(first_poe2_list)
-}
-
-fn folder(path: &str) -> String { path.split('/').map(trim).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("/") }
-fn under(path: &str, root: &str) -> bool { path == root || path.strip_prefix(root).is_some_and(|r| r.starts_with('/')) }
-/// The builds each game's Path of Building settings name, as folders of the library.
-fn pob_folders(widgets: &[Value]) -> [HashSet<String>; 2] {
-    let mut out = [HashSet::new(), HashSet::new()];
-    let mut add = |game: &str, f: &Value| {
-        let Some(out) = (match game { "poe1" => Some(0), "poe2" => Some(1), _ => None }).map(|i| &mut out[i]) else { return };
-        let keys = |v: &Value| v.as_object().into_iter().flatten().map(|e| e.0.clone()).collect::<Vec<_>>();
-        let all = [&f["buildOrder"], &f["pinned"]].into_iter().flat_map(each).chain([&f["activeBuild"]]).chain(f["followChars"].as_object().into_iter().flatten().map(|e| e.1)).filter_map(Value::as_str).map(String::from);
-        for p in all.chain(keys(&f["loadouts"])).chain(keys(&f["myNotes"])).filter(|p| !p.is_empty()) {
-            let cut = if p.to_lowercase().ends_with(".xml") { &p[..p.len() - 4] } else { &p };
-            out.insert(folder(&format!("{POB_FOLDER}/{cut}")));
-        }
-    };
-    for w in widgets.iter().filter(|w| w["wmType"] == "woke-pob-builds") {
-        add(w["fieldsGame"].as_str().unwrap_or("poe1"), w);
-        for (g, f) in w["byGame"].as_object().into_iter().flatten() { add(g, f) }
-    }
-    out
-}
-/// Only PoE 1 has something to put there.
-fn poe1_only(path: &str, pob: &[HashSet<String>; 2]) -> bool {
-    let p = folder(path);
-    if under(&p, ATLAS_FOLDER) { return true }
-    if under(&p, POB_FOLDER) { return pob[0].contains(&p) && !pob[1].contains(&p) }
-    ["Heist", "Charts", "Bestiary", "Tattoo", "Runegraft", "Scarab", "Boat", "poe.re"].contains(&p.as_str())
-}
-/// PoE 1's own first strings, those of before too. "unidentified" is both games'.
-fn poe1_starter(e: &Value) -> bool {
-    const ALL: [(&str, &str); 14] = [
-        ("Maps", "\"!eflec\""), ("Maps", "\"!eflec|t regen\""), ("Maps", "\"ops: \\+([89]\\d|\\d{3})%\""), ("Maps", "\"ze: \\+([3-9]\\d|\\d{3})%\""),
-        ("Dump sorting", "\"m level: (6\\d|7[0-4])\""), ("Dump sorting", "\"quality: \\+20%\""),
-        ("Maps", "\"tity: \\+([89]\\d|\\d{3})%\""), ("Maps", "\"Pack Size: +3\""), ("Maps", "Reflect"), ("Maps", "\"Cannot Leech\""),
-        ("Dump sorting", "Currency"), ("Dump sorting", "\"Divination Card\""), ("Dump sorting", "\"Map Tier\""), ("", ""),
-    ];
-    ALL[..13].contains(&(folder(text(&e["category"])).as_str(), trim(text(&e["text"]))))
-}
-/// PoE 2's list, the first time its page is opened (regex-library/game-list.ts): what the
-/// player had put into the shared one comes over, else it starts with the ready-made ones.
-fn first_poe2_list(all: &mut Value, id: i64, poe2: bool) {
-    if !poe2 { return }
-    let widgets = all["widgets"].as_array().cloned().unwrap_or_default();
-    let Some(i) = widgets.iter().position(|w| w["wmId"] == id) else { return };
-    let mine = &widgets[i];
-    if mine["poe2"]["entries"].is_array() { return }
-    let mut list = json!({ "entries": [] });
-    if widgets.iter().any(|w| w["wmType"] == LIBRARY && w["poe2Starters"] == true) {
-        let pob = pob_folders(&widgets);
-        let entries: Vec<Value> = each(&mine["entries"]).filter(|e| e["text"].is_string() && !poe1_starter(e) && !poe1_only(text(&e["category"]), &pob)).cloned().collect();
-        let used: HashSet<String> = entries.iter().map(|e| folder(text(&e["category"]))).collect();
-        let wanted = |v: &Value| -> Value {
-            texts(v).into_iter().filter(|f| !poe1_only(f, &pob) && (!["Maps", "Dump sorting"].contains(f) || used.iter().any(|u| under(u, f)))).collect()
-        };
-        list["entries"] = entries.into();
-        let folders = wanted(&mine["folders"]);
-        if folders.as_array().is_some_and(|f| !f.is_empty()) { list["folders"] = folders }
-        for k in ["folderOrder", "closedFolders"] { if mine[k].is_array() { list[k] = wanted(&mine[k]) } }
-        if !text(&mine["sortBy"]).is_empty() { list["sortBy"] = mine["sortBy"].clone() }
-        list["starters"] = true.into();
-    }
-    if list["starters"] != true && !widgets.iter().any(|w| w["wmType"] == LIBRARY && w["poe2"]["starters"] == true) {
-        let new = Data::of(true).regexes.iter().enumerate().map(|(i, s)| { let mut e = json!({ "id": i + 1, "name": "", "text": "", "category": "", "tags": [], "notes": "", "hotkey": null }); for (k, v) in s.as_object().into_iter().flatten() { e[k] = v.clone() } e });
-        list["entries"] = new.collect();
-        list["starters"] = true.into();
-    }
-    all["widgets"][i]["poe2"] = list;
+        .opens(|all, id, poe2| if poe2 {
+            if library::poe2::needs(all) { library::poe2::set_up(all) }
+            library::poe2::make_for(all, id);
+        })
 }
 
 // ---- Trade searches ----
@@ -231,9 +141,9 @@ fn own_folder(s: &Value, all: &[Value], settings: &Value) -> String {
     let mut one = String::new();
     // A "/" in the name would nest it.
     for c in name.chars() { if matches!(c, '/' | '\\') { if !one.ends_with('-') { one.push('-') } } else { one.push(c) } }
-    let base = folder(&format!("{ATLAS_FOLDER}/{}/{}", text(&s["folder"]), trim(&one)));
+    let base = clean(&format!("{}/{}/{}", library::ATLAS, text(&s["folder"]), trim(&one)));
     let held: HashSet<&str> = all.iter().filter(|o| o["id"] != s["id"]).filter_map(|o| o["regexFolder"].as_str()).collect();
-    let filed: HashSet<String> = each(&settings["widgets"]).filter(|w| w["wmType"] == LIBRARY).flat_map(|w| each(&w["entries"])).map(|e| folder(text(&e["category"]))).collect();
+    let filed: HashSet<String> = each(&settings["widgets"]).filter(|w| w["wmType"] == library::KIND).flat_map(|w| each(&w["entries"])).map(|e| clean(text(&e["category"]))).collect();
     (1..).map(|i| if i == 1 { base.clone() } else { format!("{base} ({i})") }).find(|f| !held.contains(f.as_str()) && !filed.contains(f)).unwrap_or(base)
 }
 fn threads(v: &Value) -> Value {
@@ -267,7 +177,7 @@ pub fn atlas(_poe2: bool) -> Page {
     let back = |t: &str, all: &[Value], see: &woke_options::See| {
         let mut had = all.to_vec();
         for e in pasted(trim(t))?.into_iter().filter(|e| e["name"].is_string() || e["treeUrl"].is_string()) {
-            let mut s = json!({ "id": next_id(&had), "name": match text(&e["name"]) { "" => "Imported strategy", n => n }, "folder": folder(&text(&e["folder"]).replace('\\', "/")), "league": text(&e["league"]), "tags": texts(&e["tags"]), "treeUrl": text(&e["treeUrl"]), "threads": threads(&e["threads"]) });
+            let mut s = json!({ "id": next_id(&had), "name": match text(&e["name"]) { "" => "Imported strategy", n => n }, "folder": clean(&text(&e["folder"]).replace('\\', "/")), "league": text(&e["league"]), "tags": texts(&e["tags"]), "treeUrl": text(&e["treeUrl"]), "threads": threads(&e["threads"]) });
             for k in ["scarabs", "device", "regex", "notes"] { s[k] = text(&e[k]).into() }
             s["regexFolder"] = own_folder(&s, &had, see.all()).into();
             had.push(s);
@@ -304,26 +214,18 @@ mod tests {
         assert!(regexes_in("  \n#x", &[]).is_err());
     }
     #[test]
+    fn a_second_library_brings_its_own_strings_to_poe2() {
+        let of = |id: i64, text: &str| json!({ "wmId": id, "wmType": library::KIND, "poe2Starters": true, "entries": [{ "id": 1, "name": "", "text": text, "category": "Mine", "tags": [], "notes": "" }] });
+        let mut all = json!({ "widgets": [of(3, "first"), of(4, "second")] });
+        (regex_library(true).opens.unwrap())(&mut all, 4, true);
+        let texts = |i: usize| all["widgets"][i]["poe2"]["entries"].as_array().unwrap().iter().map(|e| text(&e["text"]).to_string()).collect::<Vec<_>>();
+        assert!(texts(0).contains(&"first".into()) && !texts(0).contains(&"second".into()));
+        assert_eq!(texts(1), ["second"]);
+    }
+    #[test]
     fn what_is_copied_comes_back() {
         let all = [json!({ "id": 9, "name": "a", "text": "x", "category": "Maps", "tags": ["t"], "notes": "n", "hotkey": "Alt + Z", "negate": true, "patch": "3.29" })];
         let back = regexes_in(&regexes_out(&all), &all).unwrap();
         assert_eq!(back, [json!({ "id": 10, "name": "a", "text": "x", "category": "Maps", "tags": ["t"], "notes": "n", "hotkey": null, "negate": true, "patch": "3.29" })]);
-    }
-    #[test]
-    fn a_term_is_turned_round_as_the_game_reads_it() {
-        let of = |t: &str| in_game(&json!({ "text": t, "negate": true }));
-        assert_eq!([of("eflec"), of("\"a b\""), of("\"!a\""), of("a b")], ["\"!eflec\"", "\"!a b\"", "\"!a\"", "a b"]);
-    }
-    #[test]
-    fn poe2_gets_a_list_of_its_own_once() {
-        let mut all = json!({ "widgets": [{ "wmId": 3, "wmType": LIBRARY, "entries": [{ "id": 1, "text": "\"!eflec\"", "category": "Maps" }, { "id": 2, "text": "mine", "category": "Maps" }, { "id": 3, "text": "x", "category": "Heist" }], "folders": ["Maps", "Dump sorting", "Heist", "Mine"] }] });
-        let shared = { let mut s = all.clone(); s["widgets"][0]["poe2Starters"] = true.into(); s };
-        first_poe2_list(&mut all, 3, false);
-        assert!(all["widgets"][0]["poe2"].is_null());
-        first_poe2_list(&mut all, 3, true);
-        assert_eq!(all["widgets"][0]["poe2"]["entries"].as_array().unwrap().len(), Data::of(true).regexes.len());
-        let mut all = shared;
-        first_poe2_list(&mut all, 3, true);
-        assert_eq!(all["widgets"][0]["poe2"], json!({ "entries": [{ "id": 2, "text": "mine", "category": "Maps" }], "folders": ["Maps", "Mine"], "starters": true }));
     }
 }

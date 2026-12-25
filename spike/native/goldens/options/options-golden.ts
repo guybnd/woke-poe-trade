@@ -47,7 +47,8 @@ import { averageWeight } from '@/web/woke/scarab-flip/calc'
 import { FAMILIES, flipRecipe, shortName } from '@/web/woke/scarab-flip/families'
 import { ITEMS_ITERATOR } from '@/assets/data'
 import { loadCampaignGame } from '@/web/woke/campaign/campaign-game'
-import { POE2_STARTERS } from '@/web/woke/regex-library/poe2/starters'
+// Its page fetches these when it opens: here they must be there at once.
+import '@/web/woke/regex-library/poe2/starters'
 import { settle } from '../../../../renderer/test/helpers/mount-setup'
 
 const here = __dirname
@@ -186,7 +187,6 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
     // Steps of the campaign's route, by "leagueStart library bandit".
     steps: await steps(game),
     // PoE 2's first saved searches: the list of its own starts with them.
-    regexes: game === 'poe2' ? POE2_STARTERS : [],
     essences: game === 'poe1' ? { types: ESSENCE_TYPES, meds: MEDS } : { types: [], meds: [] }
   }
 
