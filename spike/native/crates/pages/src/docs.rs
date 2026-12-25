@@ -3,20 +3,14 @@
 use serde_json::{Value, json};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use woke_base::file::{How, LONG, beside, broken, whole};
+use woke_base::file::{How, LONG, beside, strict, whole};
 use woke_base::text::safe_name;
 
 fn read(file: &Path) -> Option<Value> { serde_json::from_slice(&std::fs::read(file).ok()?).ok() }
 
 /// Only a missing file is nothing yet. One that isn't JSON is set aside, kept.
 fn read_strict(file: &Path) -> Result<Value, String> {
-    let bytes = match std::fs::read(file) {
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Value::Null),
-        r => r.map_err(|e| e.to_string())?,
-    };
-    if let Ok(v) = serde_json::from_slice(&bytes) { return Ok(v) }
-    std::fs::rename(file, broken(file)).map_err(|e| e.to_string())?;
-    Ok(Value::Null)
+    strict(file, |b| serde_json::from_slice(b).ok()).map(Option::unwrap_or_default).map_err(|e| e.to_string())
 }
 
 /// Tried again while an antivirus or a sync tool holds the file.

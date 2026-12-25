@@ -8,6 +8,7 @@ use serde_json::value::RawValue;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use woke_base::sync::Anyway;
 
 struct Record {
     id: String,
@@ -83,7 +84,7 @@ impl Records {
     }
 
     fn with<T>(&self, use_it: impl FnOnce(&mut Vec<Record>) -> T) -> T {
-        let mut known = self.known.lock().unwrap();
+        let mut known = self.known.lock().anyway();
         if let Some(list) = &mut *known {
             return use_it(list);
         }

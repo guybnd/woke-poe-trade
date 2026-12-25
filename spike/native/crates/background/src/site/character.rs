@@ -12,6 +12,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::SystemTime;
 use woke_core::js::number;
 use woke_net::http::Request;
+use woke_base::sync::{Anyway, on_panic};
 
 /// 2 reads 3.30's mods, 3 keeps jewels' radius. An older read is read again
 /// from the replies saved beside it.
@@ -178,7 +179,7 @@ impl Character {
 
     /// The character in play, and whether entering an area reads it.
     pub fn told(&self, hint: Option<&str>, auto: Option<bool>) {
-        let mut st = self.state.lock().unwrap();
+        let mut st = self.state.lock().anyway();
         if let Some(h) = hint {
             st.hint = h.into();
         }
@@ -186,7 +187,7 @@ impl Character {
     }
 
     pub fn auto(&self) -> bool {
-        self.state.lock().unwrap().auto
+        self.state.lock().anyway().auto
     }
 
     /// The last read, from the file.
@@ -236,12 +237,12 @@ impl Character {
 
     pub fn status(&self, r: &Reader) -> Value {
         let account = r.account();
-        let mut st = self.state.lock().unwrap();
+        let mut st = self.state.lock().anyway();
         if !st.loaded {
             st.loaded = true;
             st.snapshot = self.load();
         }
-        let last_try = *self.last_try.lock().unwrap();
+        let last_try = *self.last_try.lock().anyway();
         // A read of another account isn't yours.
         let mine = |v: &&Value| account.as_ref().is_some_and(|a| a.to_lowercase() == s(&v["account"]).to_lowercase());
         json!({
@@ -255,14 +256,19 @@ impl Character {
     pub fn read(&self, r: &Reader, manual: bool) -> Value {
         let account = r.account();
         {
-            let mut st = self.state.lock().unwrap();
+            let mut st = self.state.lock().anyway();
             if st.running {
-                st = self.done.wait_while(st, |st| st.running).unwrap();
+                st = self.done.wait_while(st, |st| st.running).anyway();
+                if st.answer.is_null() {
+                    // That read broke off.
+                    drop(st);
+                    return self.status(r);
+                }
                 return st.answer.clone();
             }
             let gap = if manual { MANUAL_MS } else { AUTO_MS };
             let now = r.site.now();
-            let mut last_try = self.last_try.lock().unwrap();
+            let mut last_try = self.last_try.lock().anyway();
             let wait = if *last_try != 0. { *last_try + gap - now } else { 0. };
             if account.is_none() || !manual && !st.auto || wait > 0. {
                 drop((st, last_try));
@@ -276,6 +282,13 @@ impl Character {
             *last_try = now;
             st.running = true;
         }
+        let ended = on_panic(|| {
+            let mut st = self.state.lock().anyway();
+            (st.running, st.error, st.answer) = (false, Some(super::BROKE.into()), Value::Null);
+            drop(st);
+            self.done.notify_all();
+            r.site.event("character-sync", self.status(r));
+        });
         r.site.event("character-sync", self.status(r));
         let error = self.run(r).err();
         if let Some(e) = &error
@@ -283,14 +296,15 @@ impl Character {
         {
             r.site.log(&format!("warn [character-sync] {e}"));
         }
-        self.state.lock().unwrap().error = error;
+        self.state.lock().anyway().error = error;
         // As today's: the answer is made while the read still counts as under way.
         let answer = self.status(r);
         {
-            let mut st = self.state.lock().unwrap();
+            let mut st = self.state.lock().anyway();
             st.answer = answer.clone();
             st.running = false;
         }
+        drop(ended);
         self.done.notify_all();
         r.site.event("character-sync", self.status(r));
         answer
@@ -300,7 +314,7 @@ impl Character {
         let Some(account) = r.account() else { return Ok(()) };
         let window = |what: &str, q: &str| format!("/character-window/{what}?{q}");
         let list = self.get(r, window("get-characters", &query(&[("accountName", &account), ("realm", "pc")])))?.body;
-        let hint = self.state.lock().unwrap().hint.clone();
+        let hint = self.state.lock().anyway().hint.clone();
         let who = pick(&list, &hint, r.stash.league().as_deref()).ok_or("pathofexile.com didn't list your characters.")?;
         let name = s(&who["name"]);
         let q = query(&[("accountName", &account), ("character", name), ("realm", "pc")]);
@@ -324,19 +338,19 @@ impl Character {
         if let Err(e) = self.save(&snapshot) {
             r.site.log(&format!("warn [character-sync] couldn't save: {e}"));
         }
-        self.state.lock().unwrap().snapshot = Some(snapshot);
+        self.state.lock().anyway().snapshot = Some(snapshot);
         Ok(())
     }
 
     fn get(&self, r: &Reader, path: String) -> Result<Reply, String> {
-        let wait = self.limiter.lock().unwrap().delay(r.site.now());
+        let wait = self.limiter.lock().anyway().delay(r.site.now());
         if wait > MAX_WAIT_MS {
             return Err(SLOW.into());
         }
         r.site.sleep(wait);
-        self.limiter.lock().unwrap().record(r.site.now());
+        self.limiter.lock().anyway().record(r.site.now());
         let reply = r.site.send(Request::get(SITE, path))?;
-        self.limiter.lock().unwrap().update(reply.status, &reply.headers, r.site.now());
+        self.limiter.lock().anyway().update(reply.status, &reply.headers, r.site.now());
         if is_signed_out(&reply) {
             r.login_lost();
             return Err(SIGNED_OUT.into());

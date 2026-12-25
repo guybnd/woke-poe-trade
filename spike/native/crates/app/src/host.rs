@@ -10,7 +10,7 @@ use futures::channel::mpsc::UnboundedSender;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::thread::ThreadId;
 use std::time::Duration;
 use woke_background::{Background, PcClock, Signed};
@@ -80,7 +80,7 @@ pub enum Word {
 /// The pages that are open.
 #[derive(Default)]
 struct Mouths { tools: Mutex<Option<Mouth>>, setup: Mutex<Option<Mouth>>, tabs: Tabs }
-pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
+pub(crate) use woke_base::lock;
 impl Mouths {
     fn say(&self, words: &str) { self.here(words); self.tabs.say(words) }
     /// The app's own windows on this PC, and no browser tab.

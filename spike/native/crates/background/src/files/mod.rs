@@ -8,6 +8,7 @@ mod sessions;
 
 pub use node::read as read_file;
 use node::said;
+use woke_base::sync::Anyway;
 pub use woke_base::text::safe_name;
 pub use woke_base::time::now_ms;
 pub use sessions::show_in_folder;
@@ -102,17 +103,17 @@ pub struct Turn<'a>(&'a Turns);
 
 impl Turns {
     pub fn wait(&self) -> Turn<'_> {
-        let mut at = self.at.lock().unwrap();
+        let mut at = self.at.lock().anyway();
         let mine = at.0;
         at.0 += 1;
-        drop(self.next.wait_while(at, |at| at.1 != mine).unwrap());
+        drop(self.next.wait_while(at, |at| at.1 != mine).anyway());
         Turn(self)
     }
 }
 
 impl Drop for Turn<'_> {
     fn drop(&mut self) {
-        self.0.at.lock().unwrap().1 += 1;
+        self.0.at.lock().anyway().1 += 1;
         self.0.next.notify_all();
     }
 }

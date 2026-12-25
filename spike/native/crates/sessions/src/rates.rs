@@ -38,6 +38,8 @@ impl RateTime {
             }
         }
     }
+    /// As the settings have it.
+    pub fn id(self) -> &'static str { match self { RateTime::Play => "play", RateTime::Hub => "hub", RateTime::All => "all" } }
     pub fn left_out(self) -> &'static str {
         match self { RateTime::Play => "hideout, town, AFK and game closed left out", RateTime::Hub => "AFK and game closed left out", RateTime::All => "all time counted" }
     }
