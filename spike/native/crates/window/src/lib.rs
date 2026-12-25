@@ -65,6 +65,9 @@ pub struct Head {
 /// What stands beside the tool in the same window, on its right: the window is so much wider for as
 /// long, and as high as this wants. The player's size for it is kept apart from the tool's own.
 pub struct Beside { /** Shares of the game's window. */ pub width: f32, pub tall: f32, pub view: AnyElement }
+/// What stands there: the player's size for each is kept by itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Room { /** A page of another site. */ #[default] Site, /** More about the row that's picked. */ Detail, /** That, and something big next to it. */ Wide }
 /// In minutes: up to when data is fresh, and from when it's old.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Age { pub fresh: i64, pub old: i64 }
@@ -117,12 +120,7 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head { Head::default() }
     /// Asked for on every draw: the trade site of an open search, a page of the wiki.
     fn beside(&mut self, _: &mut Window, _: &mut Context<Self>) -> Option<Beside> { None }
-    /// It shows a page of another site alone now, no list or card: the window is so wide and high
-    /// for as long, in shares of the game's window. The player's size for it is kept apart.
-    fn page(&self) -> Option<(f32, f32)> { None }
-    /// Shut, not only out of sight: what it needs only while open can go (a site). It's kept a minute, and `up` says when it's open again.
-    fn closed(&mut self, _: &mut Context<Self>) {}
-    /// Opened at a place: `{ "tab", "spot", .. }`, with the names of tab-bar/goto-targets.ts.
+to    /// Opened at a place: `{ "tab", "spot", .. }`, with the names of tab-bar/goto-targets.ts.
     fn go(&mut self, _to: &Value, _: &mut Window, _: &mut Context<Self>) {}
     /// It came into sight, or went: the overlay, its X, and its title bar alone count.
     fn shown(&mut self, _on: bool, _: &mut Context<Self>) {}
@@ -150,7 +148,7 @@ trait Held {
     fn view(&self) -> AnyView;
     fn focus(&self, cx: &App) -> FocusHandle;
     fn head(&self, w: &mut Window, cx: &mut App) -> Head;
-    fn beside(&self, w: &mut Window, cx: &mut App) -> Option<Beside>;
+    fn beside(&self, w: &mut Window, cx: &mut App) -> Option<(Beside, Room)>;
     fn page(&self, cx: &App) -> Option<(f32, f32)>;
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App);
     fn shown(&self, on: bool, cx: &mut App);
@@ -168,7 +166,7 @@ impl<B: Body> Held for Entity<B> {
     fn view(&self) -> AnyView { self.clone().into() }
     fn focus(&self, cx: &App) -> FocusHandle { self.focus_handle(cx) }
     fn head(&self, w: &mut Window, cx: &mut App) -> Head { self.update(cx, |b, cx| b.head(w, cx)) }
-    fn beside(&self, w: &mut Window, cx: &mut App) -> Option<Beside> { self.update(cx, |b, cx| b.beside(w, cx)) }
+    fn beside(&self, w: &mut Window, cx: &mut App) -> Option<(Beside, Room)> { self.update(cx, |b, cx| Some((b.beside(w, cx)?, b.room()))) }
     fn page(&self, cx: &App) -> Option<(f32, f32)> { self.read(cx).page() }
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App) { self.update(cx, |b, cx| { b.go(to, w, cx); cx.notify() }) }
     fn closed(&self, cx: &mut App) { self.update(cx, |b, cx| b.closed(cx)) }

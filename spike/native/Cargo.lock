@@ -7332,6 +7332,7 @@ dependencies = [
  "woke-background",
  "woke-base",
  "woke-boss-runs",
+ "woke-builds",
  "woke-campaign",
  "woke-capture",
  "woke-challenges",
@@ -7352,6 +7353,7 @@ dependencies = [
  "woke-market",
  "woke-mechanics",
  "woke-net",
+ "woke-on-tree",
  "woke-over",
  "woke-pages",
  "woke-panel",
@@ -7423,6 +7425,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-builds"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "indexmap",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1 0.11.0",
+ "tiny-skia",
+ "woke-base",
+ "woke-choices",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-net",
+ "woke-on-tree",
+ "woke-panel",
+ "woke-pob",
+ "woke-price",
+ "woke-screen",
+ "woke-search-rows",
+ "woke-searches",
+ "woke-settings",
+ "woke-tree",
+ "woke-ui",
+ "woke-window",
+]
+
+[[package]]
 name = "woke-campaign"
 version = "0.0.0"
 dependencies = [
@@ -7441,6 +7478,7 @@ dependencies = [
  "woke-dock",
  "woke-feature",
  "woke-net",
+ "woke-on-tree",
  "woke-pob",
  "woke-search-rows",
  "woke-settings",
@@ -7795,6 +7833,21 @@ dependencies = [
  "woke-base",
  "woke-core",
  "woke-settings",
+]
+
+[[package]]
+name = "woke-on-tree"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "image",
+ "indexmap",
+ "serde_json",
+ "woke-feature",
+ "woke-net",
+ "woke-screen",
+ "woke-settings",
+ "woke-ui",
 ]
 
 [[package]]

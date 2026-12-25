@@ -420,6 +420,7 @@ impl Overlay {
                 if overlay { self.host.tabs().overlay_used() }
                 (self.active, self.in_game) = (overlay, game);
                 crate::features::overlay_is(overlay);
+                self.host.features.told(woke_feature::topics::OVERLAY, &overlay.into());
                 // Once it's drawn, and once more when the icons that only an open overlay has have moved the rest.
                 if overlay { platform::knows_open() }
                 self.mouse_again = overlay.then(|| cx.spawn(async move |this, cx| {
@@ -493,6 +494,7 @@ impl Overlay {
                 keys::HIDE_ALL => self.hide_all(!self.hidden, cx),
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
                 keys::BOOKMARKS => self.saved_pages(cx),
+                keys::TREE => if let Some(h) = self.host.features.get::<woke_on_tree::feature::OnTree>() { h.act(woke_on_tree::feature::Do::Press) },
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
                 t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
                 t => match keys::window_key(t, focus_overlay).filter(|(kind, _)| READY.contains(kind)) {
@@ -871,11 +873,12 @@ impl Overlay {
             Word::Scan(said) => self.marks_heard(&said, cx),
             Word::Character(status) => self.loot_character(&status, cx),
             Word::MapMods(c) => self.keep_maps(&c.0, &c.1, cx),
-            // `to` is for a window of ours: a page opens as it was.
             Word::Over(what) => self.marks_told(&what, cx),
+            // `to` is for a window of ours: a page opens as it was.
             Word::Open(kind, id, to) => self.open_later(self.own_id(id, &kind), &kind, to, cx),
             Word::Show(kind) => self.show_later(&kind, cx),
             Word::Marks(target) => { self.marks_key(&target, cx); }
+            Word::Note(text, stays) => self.note_at(text, stays, woke_dock::play::notes::Place::Foot, None, cx),
             Word::PricesAgain => if let Some((m, _)) = &self.market { m.prices.again() },
             Word::Log(line) => self.say(line),
         }

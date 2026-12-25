@@ -219,7 +219,7 @@ again. You never give it a place. pathofexile.com is shown with the player's log
   The others keep their pages a while, then load again where they were.
 - A page that works with the window shut (a live search) goes by the feature's state:
   one line in `sites` of crates/app/src/features.rs,
-  `site::led_by(KIND, &handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
+  `site::led_by(&handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
   of the state, `tell` makes what the feature does with an answer or the page's end. The
   window draws `site::of(KIND, cx)`.
 - Next to a list, in a window that gets wider for it: `Body::beside` gives a `Beside` with

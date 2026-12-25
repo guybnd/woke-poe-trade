@@ -1,12 +1,12 @@
 //! The boxes of a settings row, typed into and left as a player does.
-use gpui::{App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, AnyElement, Modifiers, ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point, px};
+use gpui::{prelude::FluentBuilder as _, App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement, AnyElement, Modifiers, ParentElement as _, Render, Styled as _, TestAppContext, VisualTestContext, Window, div, point, px};
 use serde_json::{Value, json};
 use woke_ui::parts::choose::{number_box, number_or_none};
 use woke_ui::parts::entry::{lines_box, text_box, whole_box};
 use woke_ui::parts::hotkey::{Rules, hotkey};
 use woke_ui::parts::{On, on};
 
-struct Page { now: Value, sets: usize, other: FocusHandle }
+struct Page { now: Value, sets: usize, gone: bool, other: FocusHandle }
 impl Page {
     fn put<T: Into<Value> + 'static>(&self, key: &'static str, cx: &Context<Self>) -> On<T> {
         let me = cx.weak_entity();
@@ -20,7 +20,7 @@ impl Render for Page {
         let row = |key: &'static str, e: AnyElement| div().h(px(100.)).w(px(300.)).debug_selector(move || key.into()).child(e);
         let (number, may, one, whole, lines, key) = (self.put("number", cx), self.put::<Option<f64>>("may", cx), self.put("one", cx), self.put("whole", cx), self.put("lines", cx), self.put::<Option<String>>("key", cx));
         div().size_full().child(div().track_focus(&self.other).h(px(20.)).w(px(300.)).debug_selector(|| "other".into()))
-            .child(row("number", number_box("number", n["number"].as_f64().unwrap(), 60., number, w, cx)))
+            .when(!self.gone, |d| d.child(row("number", number_box("number", n["number"].as_f64().unwrap(), 60., number, w, cx))))
             .child(row("may", number_or_none("may", n["may"].as_f64(), "none", "", 60., may, w, cx)))
             .child(row("one", text_box("one", &text("one"), "", 200., false, one, w, cx).into_any_element()))
             .child(row("whole", whole_box("whole", &text("whole"), "", 200., whole, w, cx).into_any_element()))
@@ -31,7 +31,7 @@ impl Render for Page {
 fn page(cx: &mut TestAppContext) -> (Entity<Page>, &mut VisualTestContext) {
     cx.update(woke_ui::text_input::bind_keys);
     let first = json!({ "number": 2., "may": null, "one": "a", "whole": "b", "lines": "c", "key": "F5" });
-    let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, other: cx.focus_handle() });
+    let (page, cx) = cx.add_window_view(move |_, cx| Page { now: first, sets: 0, gone: false, other: cx.focus_handle() });
     // Nothing hears that it was left in a window that isn't in front.
     cx.update(|w, _| w.activate_window());
     cx.run_until_parked();
@@ -64,6 +64,36 @@ fn what_was_typed_is_kept_however_the_box_is_left(cx: &mut TestAppContext) {
     page.update_in(cx, |p, w, cx| w.focus(&p.other, cx));
     cx.run_until_parked();
     assert_eq!((now(cx), page.read_with(cx, |p, _| p.sets)), before, "a box only looked into changes nothing");
+}
+
+/// A tab or the overlay goes with somebody still typing.
+#[gpui::test]
+fn what_was_typed_is_kept_when_its_page_goes(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    let goes = |cx: &mut VisualTestContext, gone: bool| { page.update(cx, |p, cx| { p.gone = gone; cx.notify() }); cx.run_until_parked() };
+    click(cx, "number");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("40");
+    goes(cx, true);
+    assert_eq!(page.read_with(cx, |p, _| (p.now["number"].clone(), p.sets)), (json!(40.), 1));
+    goes(cx, false);
+    click(cx, "number");
+    goes(cx, true);
+    assert_eq!(page.read_with(cx, |p, _| p.sets), 1, "nothing was typed");
+}
+
+/// Something else changes the number while its box is only looked into.
+#[gpui::test]
+fn a_box_looked_into_undoes_nothing(cx: &mut TestAppContext) {
+    let (page, cx) = page(cx);
+    for key in ["number", "may"] {
+        click(cx, key);
+        page.update(cx, |p, cx| { p.now[key] = json!(45.); cx.notify() });
+        cx.run_until_parked();
+        page.update_in(cx, |p, w, cx| w.focus(&p.other, cx));
+        cx.run_until_parked();
+        assert_eq!(page.read_with(cx, |p, _| (p.now[key].clone(), p.sets)), (json!(45.), 0), "{key}");
+    }
 }
 
 /// A number there needn't be counts letter by letter, a plain one only once it's whole.
