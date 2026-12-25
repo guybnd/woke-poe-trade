@@ -111,8 +111,8 @@ function log ({ how, where }) {
 
 function moving ({ how, where, say }) {
   const file = path.join(kept, 'apt-data/config.json'), config = () => JSON.parse(fs.readFileSync(file, 'utf8')), TOOL = `tool-${config().widgets.find(x => x.wmType === 'settings').wmId}`
-  const PAGES = ['Price check', 'Look & icon row', 'Hotkeys'], slower = Number(process.env.WOKE_SLOW_MOVES ?? 1)
-  let open = false, page = PAGES[0], on = true, at = 0, over = 0, frames = 0, a = {}, w = {}, late = null
+  const PAGES = ['Price check', 'Look & icon row', 'Hotkeys', 'Market'], slower = Number(process.env.WOKE_SLOW_MOVES ?? 1)
+  let open = false, page = PAGES[0], tab = 0, turn = 0, on = true, at = 0, over = 0, frames = 0, a = {}, w = {}, late = null
   const moves = (what, ms) => {
     frames += 5
     if (how === `${what}-jumps` || (!on && how !== `${what}-anyway`)) return
@@ -126,6 +126,7 @@ function moving ({ how, where, say }) {
         Object.assign(a, { settings: [0, 0, 600, 360], close: [570, 5, 25, 25], list: [0, 50, 200, 300], main: [200, 50, 400, 300] })
         PAGES.forEach((n, i) => { w[n] = [10, 60 + 30 * i, 100, 20] })
         w[`page ${page}`] = [210, 60, 200, 20]
+        if (page === PAGES[3]) { w['Drop weights'] = [210, 90, 100, 20]; Object.assign(a, { 'tab-Essences': [210, 120, 60, 20], 'tab-Scarabs': [280, 120, 60, 20] }) }
         if (page === PAGES[1]) { Object.assign(a, { 'row Animations': [210, 100, 380, 30], switch: [500, 105, 40, 20] }); w[`= ${on ? 'On' : 'Off'}`] = [400, 105, 40, 16] }
       }
     }
@@ -133,7 +134,7 @@ function moving ({ how, where, say }) {
   }
   const app = {
     front: true, overlay: true,
-    picture: () => (Date.now() < over ? [200, 0, Math.floor(Math.random() * 2) * 90] : [10, 40 + at / 3 % 200, 20 + 60 * PAGES.indexOf(page) + (open ? 9 : 0)]),
+    picture: () => (Date.now() < over ? [200, 0, (turn = 1 - turn) * 90] : [10, 40 + at / 3 % 200, 20 + 60 * PAGES.indexOf(page) + (open ? 9 : 0) + 20 * tab]),
     heard (what, rest) {
       const spot = rest.split(' ').map(Number), scroll = (what, by) => { if (page !== PAGES[0] || how === 'stuck') return; const was = at; at = Math.min(300, Math.max(0, at + by)); if (at !== was) moves(what, 200) }
       if (what === 'key' && rest === 'Shift+Space') app.front = !app.front
@@ -142,8 +143,8 @@ function moving ({ how, where, say }) {
       if (what === 'click') {
         const to = PAGES.find((_, i) => hit(spot, [10, 60 + 30 * i, 100, 20]))
         if (!open && hit(spot, a[TOOL])) { open = true; moves('window', 120) } else if (open && hit(spot, a.close)) open = false
-        else if (hit(spot, a.switch)) { on = !on; if (how !== 'unsaved') fs.writeFileSync(file, JSON.stringify({ ...config(), animations: on })) } else if (open && to) {
-          const go = () => { page = to; at = 0; moves('page', 150); draw() }
+        else if (hit(spot, a['tab-Essences'])) { tab = 0; moves('tab', 150) } else if (hit(spot, a['tab-Scarabs'])) { tab = 1; moves('tab', 150) } else if (hit(spot, a.switch)) { on = !on; if (how !== 'unsaved') fs.writeFileSync(file, JSON.stringify({ ...config(), animations: on })) } else if (open && to) {
+          const go = () => { page = to; at = 0; if (how === 'page-slides') moves('page', 150); draw() }
           // One that takes no click before it is there.
           if (how === 'deaf' && Date.now() < over) { clearTimeout(late); late = setTimeout(go, over - Date.now()) } else go()
         }

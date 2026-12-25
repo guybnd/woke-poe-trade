@@ -15,7 +15,7 @@ const WRONG = {
     ['warns-always', /warns of nothing yet/], ['no-warning', /does otherwise with it/], ['saves-itself', /./], ['dead', /Save writes it/], ['untold', /and tells the game, once/]
   ],
   'app-log/other-program': [['deaf', /of the other program, once/], ['names-letters', /not which letters/], ['on-disk', /no file has/], ['bare-on-disk', /no file has/], ['hears-always', /hears nothing there/]],
-  movement: [['window-jumps', /comes into place/], ['window-goes-on', /stands still/], ['page-jumps', /slides in/], ['deaf', /while it is still on its way/], ['window-anyway', /off, the window/], ['page-anyway', /off, a page/], ['unsaved', /is saved/]],
+  movement: [['window-jumps', /comes into place/], ['window-goes-on', /stands still/], ['tab-jumps', /slides in/], ['page-slides', /as today's/], ['deaf', /while it is still on its way/], ['window-anyway', /off, the window/], ['tab-anyway', /off, the page of a tab/], ['unsaved', /is saved/]],
   'smooth-scrolling': [['wheel-jumps', /the wheel glides/], ['page-down-jumps', /Page Down glides/], ['wheel-anyway', /off, the wheel/], ['page-down-anyway', /off, Page Down/], ['stuck', /the wheel scrolls/]],
   'movement/rests': [['draws-on', /nothing more is drawn/], ['draws-shut', /with all shut/], ['stuck', /the page scrolls/]]
 }

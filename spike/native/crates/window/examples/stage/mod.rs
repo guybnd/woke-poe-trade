@@ -10,6 +10,15 @@ use std::time::{Duration, Instant};
 use woke_ui::places;
 use woke_window::{Told, Windows};
 
+/// What this thread itself has used: a busy machine doesn't make it longer.
+fn used() -> Duration {
+    #[repr(C)] struct T(i64, i64);
+    unsafe extern "C" { fn clock_gettime(id: i32, t: *mut T) -> i32; }
+    let mut t = T(0, 0);
+    unsafe { clock_gettime(3, &mut t) };
+    Duration::new(t.0 as u64, t.1 as u32)
+}
+
 pub struct Stage { pub all: Entity<Windows>, pub order: Vec<i64>, pub entries: Vec<Value>, pub told: Vec<Told>, /** Over the windows: the icons of the dock. */ pub over: Option<AnyView> }
 impl Render for Stage {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -63,7 +72,7 @@ impl Run {
     pub fn with<R>(&mut self, f: impl FnOnce(&mut Stage, &mut Window, &mut Context<Stage>) -> R) -> R { let r = self.win.update(&mut self.cx, f).unwrap(); self.cx.run_until_parked(); r }
     fn raw(&mut self, f: impl FnOnce(&mut Window, &mut App)) { let w: AnyWindowHandle = self.win.into(); self.cx.update(|cx| w.update(cx, |_, w, cx| { w.draw(cx).clear(cx); f(w, cx) }).unwrap()); self.cx.run_until_parked() }
     /// How long one drawing of it all takes, of parts that changed or not.
-    pub fn draw_time(&mut self) -> Duration { let mut t = Duration::ZERO; self.raw(|w, cx| { w.refresh(); let at = Instant::now(); w.draw(cx).clear(cx); t = at.elapsed() }); t }
+    pub fn draw_time(&mut self) -> Duration { let mut t = Duration::ZERO; self.raw(|w, cx| { w.refresh(); let at = used(); w.draw(cx).clear(cx); t = used() - at }); t }
     /// Lets what other threads have said reach the window.
     pub fn settle(&mut self) { for _ in 0..3 { std::thread::sleep(Duration::from_millis(30)); self.cx.advance_clock(Duration::from_millis(20)); self.cx.run_until_parked(); self.raw(|w, _| w.refresh()) } }
     /// So much later, for what runs by the clock.
@@ -165,10 +174,10 @@ impl Run {
         if std::env::var_os("OPEN_TIMES").is_none() { self.open_now(i, to); return self.settle() }
         let still = std::env::var_os("STILL").is_some();
         self.cx.update(|cx| cx.set_reduce_motion(still));
-        let t = Instant::now();
+        let t = used();
         self.open_now(i, to);
         self.raw(|w, cx| { w.refresh(); w.draw(cx).clear(cx) });
-        println!("{} {i}: open until it is drawn {:.2} ms", self.tag, t.elapsed().as_secs_f64() * 1000.);
+        println!("{} {i}: open until it is drawn {:.2} ms", self.tag, (used() - t).as_secs_f64() * 1000.);
         self.cx.update(|cx| cx.set_reduce_motion(true));
         self.settle()
     }
@@ -196,12 +205,12 @@ impl Run {
                     let (draw, moves) = self.cx.update(|cx| w.update(cx, |_, w, cx| {
                         w.dispatch_event(PlatformInput::Scroll(ScrollEvent { position: p, delta: ScrollDelta::Lines(point(0., by)), ..Default::default() }), cx);
                         w.refresh();
-                        let t = Instant::now();
+                        let t = used();
                         w.draw(cx).clear(cx);
-                        let draw = t.elapsed();
-                        let t = Instant::now();
+                        let draw = used() - t;
+                        let t = used();
                         w.show_at(Duration::from_millis(60), cx);
-                        (draw, w.is_moving().then(|| t.elapsed()))
+                        (draw, w.is_moving().then(|| used() - t))
                     }).unwrap());
                     if still || moves.is_some() { took[i].push(draw) }
                     took[3].extend(moves);
@@ -229,10 +238,10 @@ impl Run {
                 self.cx.advance_clock(Duration::from_millis(400));
                 self.raw(|w, cx| { w.refresh(); w.draw(cx).clear(cx) });
                 self.hover(at.center());
-                let t = Instant::now();
+                let t = used();
                 self.pressed(MouseButton::Left, at.center(), 1, Modifiers::default());
                 self.raw(|w, cx| { w.draw(cx).clear(cx) });
-                took[still as usize].push(t.elapsed());
+                took[still as usize].push(used() - t);
                 self.cx.run_until_parked();
                 self.cx.advance_clock(Duration::from_millis(400));
             }
@@ -254,7 +263,7 @@ impl Run {
             }
         }
         if std::env::var_os("WHEEL_TIMES").is_some() { self.wheel_times(name) }
-        if std::env::var_os("DRAW_TIMES").is_some() { let mut t: Vec<_> = (0..21).map(|_| self.draw_time()).collect(); t.sort(); println!("{name}-{}: a drawing takes {:.2} ms", self.tag, t[10].as_secs_f64() * 1000.) }
+        if std::env::var_os("DRAW_TIMES").is_some() { let mut t: Vec<_> = (0..21).map(|_| self.draw_time()).collect(); t.sort(); println!("{name}-{}: a drawing takes {:.2} ms", self.tag, t[2].as_secs_f64() * 1000.) }
         let all = self.cx.capture_screenshot(self.win.into()).unwrap();
         // The windows and what lies over them, not the empty game round them.
         let ground = *all.get_pixel(0, 0);

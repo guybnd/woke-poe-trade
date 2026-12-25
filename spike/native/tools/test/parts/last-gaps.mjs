@@ -8,7 +8,7 @@ import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { CARD, STRICTER, enter, gameFolder, once, saved as savedFilter, sent, shut as shutFilter, stepOf, strict, whole, withFilter, word } from './loot-filter.mjs'
 import { read } from './idle-cost.mjs'
-import { IN, ITEMS, area, config, files, glides, isOn, names, of, page, pct, press, saved, seen, shut, shutSettings, turn, up, widget, win, windowUp } from './settings-page.mjs'
+import { IN, ITEMS, area, config, files, glides, isOn, names, of, onPage, page, pct, press, saved, seen, shut, shutSettings, turn, up, widget, win, windowUp, within } from './settings-page.mjs'
 
 // ---- the price check's window ----
 
@@ -245,7 +245,7 @@ async function animations (p, finds, s, on) {
   await sleep(OVER)
   return finds.check(`Animations goes ${on ? 'on' : 'off'}, and is saved`, ok, String(config(s)?.animations))
 }
-const movement = part('movement', 150, "Settings comes into place and its pages slide in, while a click works at once: a page is picked while the window is still on its way. With Animations off the window and its pages are there in the first picture.", `Each movement is made ${SLOWER} times as long for the pictures. That Windows' own switch for animations does the same, and what else moves (notes, menus, folds): those are tested without Windows.`, async (p, finds, ctx, s) => {
+const movement = part('movement', 150, "Settings comes into place while a click works at once: a page is picked while the window is still on its way. In PoE 1 the page of a tab (Drop weights, on Market's page) slides in. With Animations off all of it is there in the first picture.", `Each movement is made ${SLOWER} times as long for the pictures. That Windows' own switch for animations does the same, and what else moves (notes, menus, folds): those are tested without Windows.`, async (p, finds, ctx, s) => {
   glides.set(p, OVER)
   // Opened once by way of All tools, if it has no button yet.
   await page(p, 'Price check')
@@ -264,8 +264,16 @@ const movement = part('movement', 150, "Settings comes into place and its pages 
     // Its rise alone is 120 ms of a player's.
     finds.check(on ? 'a click works while it is still on its way' : 'off, a click works too', picked && (!on || took < 120 * SLOWER), picked ? `the page was there after ${took} ms` : 'no page came')
     await sleep(OVER)
-    const slides = await moves(p, `page-${how}`, () => toPage(p, 'Price check'), () => side(p, 'main'))
-    finds.check(on ? 'a page slides in, and then stands still' : 'off, a page is there at once', (on ? slides.way > MOVED : slides.way < SAME) && slides.after < SAME, told(slides))
+    const comes = await moves(p, `page-${how}`, () => toPage(p, 'Price check'), () => side(p, 'main'))
+    finds.check(`${on ? '' : 'off, '}a page of Settings is there at once, as today's`, comes.way < SAME && comes.after < SAME, told(comes))
+    // Flips, whose drop weights are in tabs, is a tool of PoE 1.
+    if (ctx.game !== 1) return
+    await page(p, 'Market')
+    if (!await onPage(p, 'Drop weights')) throw new NotReached(`no drop weights: ${names(p)}`)
+    const tabs = () => p.places('overlay').filter(a => a[0].startsWith('tab-') && a[0] !== 'tab-list' && within(side(p, 'main'), a[1]))
+    if (tabs().length < 2) throw new NotReached(`the drop weights have no tabs: ${names(p)}`)
+    const slides = await moves(p, `tab-${how}`, () => p.click(middle(tabs().at(on ? 1 : 0)[1])), () => side(p, 'main'))
+    finds.check(on ? 'the page of a tab slides in, and then stands still' : 'off, the page of a tab is there at once', (on ? slides.way > MOVED : slides.way < SAME) && slides.after < SAME, told(slides))
   }
   await round(true)
   if (await animations(p, finds, s, false)) await round(false)
