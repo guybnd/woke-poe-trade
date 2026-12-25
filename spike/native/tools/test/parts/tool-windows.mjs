@@ -69,7 +69,6 @@ const all = (c, game) => {
 const top = type => `document.querySelector('#overlay-window > [data-wm-type="${type}"]')`
 const text = async (p, type, selector = null) => flat(await p.js(`(${top(type)}${selector ? `?.querySelector(${show(selector)})` : ''})?.innerText ?? ''`))
 const count = (p, type, selector, words = null) => p.js(`[...(${top(type)}?.querySelectorAll(${show(selector)}) ?? [])].filter(e => e.getClientRects().length && (${show(words)} === null || e.textContent.includes(${show(words)}))).length`)
-const words = (p, type, selector) => p.js(`[...(${top(type)}?.querySelectorAll(${show(selector)}) ?? [])].filter(e => e.getClientRects().length).map(e => e.innerText.replace(/\\s+/g, ' ').trim())`)
 /** A click on it, scrolled to first. */
 async function tap (p, type, selector, said = null) {
   const there = await p.wait(() => p.js(`(() => { const e = [...(${top(type)}?.querySelectorAll(${show(selector)}) ?? [])].find(e => e.getClientRects().length && (${show(said)} === null || e.textContent.includes(${show(said)}))); e?.scrollIntoView({ block: 'nearest' }); return !!e })()`), 5000)
@@ -137,8 +136,6 @@ const open = o => async ctx => {
 
 const listOf = (w, game) => (game === 2 ? w.poe2?.entries : w.entries) ?? []
 const SITE = game => `https://www.pathofexile.com/${game === 2 ? 'trade2/search/poe2' : 'trade/search'}/Standard`
-/** The item's own name in the text the game copies. */
-const itsName = (ctx, file) => fs.readFileSync(path.join(ctx.repo, 'testing/fixtures', file), 'utf8').split(/\r?\n/).filter(Boolean)[2]
 
 const others = part('other-tool-windows', 60, "The search finds a unique and opens it, and comes back after it was shut.", 'What the numbers in them say.', async (p, finds, ctx) => {
   const search = async () => { await p.key('Ctrl+Space'); return p.wait(() => searchUp(p), 6000) }

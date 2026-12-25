@@ -7,7 +7,7 @@ import { cross, grown } from '../png.mjs'
 import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
 import { PAGED } from './library-window.mjs'
-import { LEVELS, RELOAD, STRICTER, area, enter, home, once, open, saved, sent, settings, shut, size, stepOf, strict, whole, withFilter, word } from './loot-filter.mjs'
+import { LEVELS, RELOAD, STRICTER, area, home, once, open, saved, sent, settings, shut, size, stepOf, strict, whole, withFilter, word } from './loot-filter.mjs'
 import { mustCard } from './toolbar.mjs'
 import { openSearch, pickRow, pressIn, searchRows, searchSays, searchTyped } from './ctrl-space.mjs'
 import { wants } from './windows.mjs'
@@ -186,7 +186,7 @@ const reloadAtOnce = part('reload-key-after-start', 120, "Started with a saved f
 
 export default [
   area('filter-steps', unwritten, [stepsAlone, reloadAtOnce]),
-  area('filter-steps-page', unwritten, [stepsOverPage], { page: true, change: c => { withFilter(c); wants(c, PAGED.type, { wmTitle: 'Jewel searcher' }) } }),
+  area('filter-steps-page', unwritten, [stepsOverPage], { ...ON_PAGE, change: c => { withFilter(c); wants(c, PAGED.type, { wmTitle: 'Jewel searcher' }) } }),
   area('filter-editor', null, [
     part('filter-editor', 240, "A section's look, an item dragged to another step, a rule of your own and the Strictness are kept as they're set. Undo and Redo go one change each and leave the Strictness, Discard goes back to the last save, and its note's Undo brings everything again, the Strictness too. A copy of the profile has changes of its own.", 'The colours of the pictures.', async (p, finds, ctx, s) => {
       const g = ctx.game, to = await saved(p, ctx, s), now = () => held(s, g)

@@ -10,8 +10,8 @@ import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
 import { chartOnScreen, LAYOUT, leaveReads, POINT, readerOn, tellPage } from './net-worth.mjs'
-import { shutWindow } from './trades-read.mjs'
 import { searchSays, searchTyped, searchUp } from './ctrl-space.mjs'
+import { shutWindow } from './trades-read.mjs'
 
 const show = v => JSON.stringify(v)
 /** A boss's room, a map and a hideout of each game: `[area, name, level]`. */

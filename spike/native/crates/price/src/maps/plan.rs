@@ -241,6 +241,6 @@ mod tests {
         let find = |own: &str, others: &[&str]| token::of(&[own], others.iter().copied(), 3).unwrap();
         // The line's own word sits in a longer one: its end tells them apart.
         assert_eq!(find("Hexproof", &["Hexproof Monsters", "Monsters are Hexproof too"]), "oof$");
-        assert_eq!(find("Buffs expire #% faster", &["Buffs expire #% slower"]), "fas");
+        assert_eq!(find("Buffs expire #% faster", &["Buffs expire #% slower"]), "% f");
     }
 }

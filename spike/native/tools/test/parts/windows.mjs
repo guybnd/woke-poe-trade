@@ -7,9 +7,9 @@ import { middle, part, player } from '../player.mjs'
 import { cross, grown } from '../png.mjs'
 import { PINK } from '../site.mjs'
 import { sleep } from '../session.mjs'
+import { searchUp } from './ctrl-space.mjs'
 import { LIB, PAGED, filter, inRow, moveWindow, mustLibrary, rows, saved, siteIn, withSite } from './library-window.mjs'
 import { mustWindow, openWindow, says, shutWindow, spot, tapIn, windowOf, wordsIn } from './trades-read.mjs'
-import { searchUp } from './ctrl-space.mjs'
 
 const TRADES = 'woke-trade'
 const show = v => JSON.stringify(v)
