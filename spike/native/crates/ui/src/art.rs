@@ -157,6 +157,8 @@ pub fn whole(window: &mut Window, img: &Arc<RenderImage>, to: Bounds<Pixels>) {
 pub fn tile(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, tile: (f32, f32), from: (f32, f32)) {
     let (w, h) = (f32::from(area.size.width), f32::from(area.size.height));
     let (iw, ih) = natural(img);
+    // Two copies meet on one real pixel's edge: rounded each by itself, a hair apart, they left a line of the ground between them.
+    let on = |at: Pixels, w: &Window| w.pixel_snap(at);
     let start = |from: f32, step: f32| if from > 0. { from - (from / step).ceil() * step } else { from };
     let mut y = start(from.1, tile.1);
     while y < h {
@@ -166,7 +168,7 @@ pub fn tile(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, t
             let (l, t, r, b) = (x.max(0.), y.max(0.), (x + tile.0).min(w), (y + tile.1).min(h));
             if r > l && b > t {
                 let (kx, ky) = (iw / tile.0, ih / tile.1);
-                let to = bounds(area.origin + point(px(l), px(t)), size(px(r - l), px(b - t)));
+                let to = Bounds::from_corners(point(on(area.origin.x + px(l), window), on(area.origin.y + px(t), window)), point(on(area.origin.x + px(r), window), on(area.origin.y + px(b), window)));
                 part(window, img, ((l - x) * kx, (t - y) * ky, (r - l) * kx, (b - t) * ky), to);
             }
             x += tile.0;

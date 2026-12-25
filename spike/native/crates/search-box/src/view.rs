@@ -30,6 +30,8 @@ const SHARE: f64 = 0.72;
 const LEAST: (f64, f64) = (576., 288.);
 /// The list's part of it.
 const LIST: f32 = 352.;
+/// How many of the foot's hints can go: finding in the stash, moving, the kinds, pinning.
+const LESS: usize = 4;
 const NEXT_TIME: &str = "search-from-game";
 
 pub struct Drag { by: Option<Sides>, from: Point<Pixels>, start: Start, moving: bool }
@@ -220,7 +222,15 @@ impl SearchBox {
                 .on_click(cx.listener(move |b, _, _, cx| { b.model.set_chip(c); b.refocus = true; b.list.set_offset(Default::default()); b.picked(cx) }))
         })))
     }
-    fn foot(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+    /// On one row: where it doesn't fit, the keys said elsewhere or plain by themselves go first.
+    fn foot(&self, room: f32, w: &mut Window, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let mut without = 0;
+        while without < LESS && natural(self.foot_without(without, cx)?, w, cx) > room { without += 1 }
+        self.foot_without(without, cx)
+    }
+    fn foot_without(&self, without: usize, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        // The stash button says its key on hover; up and down go without saying.
+        let (stash, moves, kinds, pins) = (without < 1, without < 2, without < 3, without < LESS);
         let g = self.given.as_ref()?;
         let line = |k: &str, says: &str| div().flex().flex_none().items_center().gap(px(4.)).child(caps_of(k)).child(says.to_string());
         let item = self.picked_item();
@@ -232,11 +242,11 @@ impl SearchBox {
         let dot = match state { Price::Loading => Some(ACCENT), Price::Stale | Price::Guesses => Some(WARN), Price::None => None, _ => Some(FAINT) };
         let old = matches!(state, Price::Stale | Price::Guesses);
         Some(div().placed("foot").flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(2.)).px(PAD).py(px(7.)).border_t_1().border_color(LINE).body(SM).text_color(DIM)
-            .child(div().flex().items_center().gap(px(4.)).child(caps_of("Up")).child(caps_of("Down")).child("move")).child(line("Enter", enter))
-            .children(item.as_ref().filter(|i| i.checks || self.card_item().is_some()).map(|_| line("Alt + Enter", "trade site"))).children(item.is_some().then(|| line("Ctrl + F", "find in stash")))
-            .children((!g.poe2() || self.to_pin().is_some()).then(|| line("Ctrl + P", "pin to compare")))
+            .when(moves, |d| d.child(div().flex().flex_none().items_center().gap(px(4.)).child(caps_of("Up")).child(caps_of("Down")).child("move"))).child(line("Enter", enter))
+            .children(item.as_ref().filter(|i| i.checks || self.card_item().is_some()).map(|_| line("Alt + Enter", "trade site"))).children((item.is_some() && stash).then(|| line("Ctrl + F", "find in stash")))
+            .children((pins && (!g.poe2() || self.to_pin().is_some())).then(|| line("Ctrl + P", "pin to compare")))
             .children((!self.searches() && self.model.entry().is_some_and(|e| e.line.is_some())).then(|| line("Delete", "remove")))
-            .children((self.model.chips.len() > 1 && !self.cog).then(|| line("Ctrl + Left + Right", "kind"))).child(line("Esc", "back to game")).children(next)
+            .children((self.model.chips.len() > 1 && !self.cog && kinds).then(|| line("Ctrl + Left + Right", "kind"))).child(line("Esc", "back to game")).children(next)
             .child(div().placed("prices").ml_auto().flex().flex_none().items_center().gap(px(6.)).when(old, |d| d.text_color(WARN)).children(dot.map(|c| div().flex_none().size(px(7.)).rounded_full().bg(c))).child(words).tooltip(tip(says))))
     }
 }
@@ -262,7 +272,7 @@ impl Render for SearchBox {
             .child(div().flex().flex_1().min_h_0()
                 .child(div().relative().flex().flex_col().flex_none().w(woke_ui::look::wide(LIST)).min_h_0().border_r_1().border_color(LINE).child(list))
                 .child(div().relative().flex().flex_col().flex_1().min_w_0().min_h_0().child(gpui::selectable("words", self.draw_side(room, w, cx)))))
-            .children(self.foot(cx));
+            .children(self.foot(f32::from(own_w) - 2. * INSET, w, cx));
         let body = div().placed("search-box").track_focus(&self.root).relative().flex().flex_col().w(own_w).h(own_h).text_color(FG).body(MD).line_height(relative(1.45)).border_1().border_color(c(0))
             .capture_key_down(cx.listener(Self::key)).capture_key_up(cx.listener(Self::key_up))
             .capture_action(cx.listener(|b, _: &Submit, w, cx| b.enter(w, cx)))

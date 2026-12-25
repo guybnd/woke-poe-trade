@@ -191,6 +191,15 @@ mod play {
             p.r.shot(shot);
             p.shut();
         }
+        // An underlined word says what it means: on a unique, a base, what lies under a unique, a rune and a gem.
+        let words: &[(&str, &str, &str)] = if poe2 { &[("greentusk", "Parried", "unique"), ("gemini bow", "Projectile", "base"), ("iron rune", "Physical", "rune"), ("fireball", "Projectile", "gem")] } else { &[("tawm", "Onslaught", "unique")] };
+        for (item, _, shot) in words {
+            p.open(item, By::Click);
+            let all: Vec<String> = p.r.names().into_iter().filter(|n| n.starts_with("keyword ")).collect();
+            println!("{item}: {all:?}");
+            if let Some(first) = all.first() { let at = p.r.at(first).center(); p.r.hover(at); p.r.later(Duration::from_secs(1)); p.r.shot(&format!("word-{shot}")) }
+            p.shut();
+        }
         p.open("", By::Letters);
         p.typed("headhunter");
         p.r.key("down");
