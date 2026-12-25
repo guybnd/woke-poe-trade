@@ -498,6 +498,12 @@ impl Reader {
                 Some(league) => self.poe2.history(&league, &args["point"]).map(Out::Value),
                 None => value(Value::Null),
             },
+            "poe2-stash-tabs" => match (filled(&args["league"]), self.account()) {
+                (Some(league), Some(account)) if args["out"].is_array() => self.poe2.pick_tabs(&league, &account, args).map(Out::Value),
+                (Some(_), None) if args["out"].is_array() => Err("sign in to pathofexile.com first".into()),
+                (Some(league), account) => value(self.poe2.tabs(&league, account.as_deref())),
+                _ => value(Value::Null),
+            },
             "poe2-sync-exclusions" => {
                 let set = |keys: Vec<&'static str>| self.prefs.set(move |p| p.set_exclude(keys.iter().map(|k| (*k).into()).collect()));
                 if let Some(keys) = args["exclude"].as_array() {
@@ -813,7 +819,7 @@ impl Personal {
 /// (or, signing out, forgotten): `flush` waits for them. A read of the site,
 /// which can take minutes, saves whole files as it goes.
 pub fn saves(op: &str) -> bool {
-    const SAVES: [&str; 10] = [
+    const SAVES: [&str; 11] = [
         "personal-set",
         "experimental-set",
         "stash-sign-out",
@@ -824,11 +830,12 @@ pub fn saves(op: &str) -> bool {
         "poe2-stash-sync-set",
         "poe2-stash-sync-pause",
         "poe2-sync-exclusions",
+        "poe2-stash-tabs",
     ];
     SAVES.contains(&op)
 }
 
-const OPS: [&str; 18] = [
+const OPS: [&str; 19] = [
     "stash-auth-status",
     "stash-sign-in",
     "stash-sign-out",
@@ -847,4 +854,5 @@ const OPS: [&str; 18] = [
     "poe2-stash-sync-set",
     "poe2-sync-exclusions",
     "poe2-stash-sync-pause",
+    "poe2-stash-tabs",
 ];

@@ -1,6 +1,6 @@
 //! A finished read of your stash: valued, set against the one before, and saved
 //! as a point of the chart, with no window open too. Ported from net-worth/store.ts.
-use super::files::Summed;
+use super::files::{LeftOut, Summed};
 use super::*;
 use crate::baseline::diff;
 use crate::guard::Guard;
@@ -117,7 +117,13 @@ impl NetWorth {
         }
         let days: Vec<(i64, Option<f64>)> = f.history.get().days.values().map(|d| (d.at, d.divine)).collect();
         keep(&mut self.sale_rates, sale::Rates::new(Some(&book), days.into_iter()));
-        if poe2 && let Some(sync) = f.two.sync.as_ref().filter(|_| f.two.heard) {
+        if poe2 && let Some(sync) = f.two.sync.as_ref().filter(|s| f.two.heard && !s.left.is_empty()) && !f.two.left.as_ref().is_some_and(|l| Arc::ptr_eq(&l.items, &sync.left) && Arc::ptr_eq(&l.book, &book)) {
+            let sums = poe2::value(&sync.left, |i| market(&mut prices, i).map(|p| (p.chaos, None)), &IndexMap::new(), &IndexSet::new());
+            f.two.left = Some(LeftOut { items: sync.left.clone(), book: book.clone(), tabs: Arc::new(sums.tabs) });
+        }
+        // Before you picked nothing counts: not as zero either.
+        if poe2 && f.two.sync.as_ref().is_some_and(|s| s.needs_pick()) { (f.two.rows, f.two.of) = (None, None) }
+        else if poe2 && let Some(sync) = f.two.sync.as_ref().filter(|_| f.two.heard) {
             let mine: IndexMap<String, f64> = serde_json::from_value(self.set.tool["poe2Prices"][&*league].clone()).unwrap_or_default();
             let out: IndexSet<String> = serde_json::from_value(self.set.tool["poe2Ignored"][&*league].clone()).unwrap_or_default();
             let same = f.two.rows.is_some() && f.two.of.as_ref().is_some_and(|o| Arc::ptr_eq(&o.items, &sync.items) && Arc::ptr_eq(&o.book, &book) && Arc::ptr_eq(&o.uniques, &uniques) && o.mine == mine && o.out == out && o.unids.iter().all(|(n, p)| unid(n) == *p));
