@@ -42,6 +42,10 @@ pub struct Given {
     pub client: Client,
     /// Trade searches list everybody, not instant buyouts alone.
     pub everyone: bool,
+    /// Craft's own key, "" for none. None: Craft is off.
+    pub craft: Option<String>,
+    /// Market has a window to show an item in.
+    pub market: bool,
     /// In percent.
     pub ui_size: u32,
     pub version: Arc<str>,

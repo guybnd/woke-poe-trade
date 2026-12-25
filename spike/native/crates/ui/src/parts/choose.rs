@@ -35,6 +35,10 @@ pub fn segmented<T: Copy + PartialEq + 'static, S: Clone + Into<SharedString>>(i
 pub fn segmented_told<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, &'static str)], set: On<T>) -> Stateful<Div> {
     parts_of(id, now, all.iter().map(|(v, label, says)| (*v, (*label).into(), None, GOLD_HI, *says)), set)
 }
+/// Each part with a sign, its colour when lit, and its words on hover.
+pub fn segmented_signs<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, char, Rgba, &'static str)], set: On<T>) -> Stateful<Div> {
+    parts_of(id, now, all.iter().map(|(v, label, sign, ink, says)| (*v, (*label).into(), Some(*sign), *ink, *says)), set)
+}
 fn parts_of<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: impl Iterator<Item = (T, SharedString, Option<char>, Rgba, &'static str)>, set: On<T>) -> Stateful<Div> {
     div().placed(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.enumerate().map(|(i, (v, label, sign, ink, says))| {
         let (lit, set) = (v == now, set.clone());

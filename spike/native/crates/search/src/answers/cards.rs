@@ -124,6 +124,8 @@ pub fn by_map(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     out
 }
 fn label(map: &str) -> &str { map.strip_suffix(" Map").unwrap_or(map) }
+/// A card's page on Divcord's site.
+pub fn card_page(name: &str) -> String { format!("{SITE}/card/{}", re!("[^a-z0-9]+").replace_all(&name.to_lowercase(), "-").trim_matches('-')) }
 fn map_card(w: &World, drops: &CardDrops, map: &str, scry: bool, cx: &Cx) -> Card {
     let (m, label) = (drops.of_map(map, |c| cx.price(c)), label(map));
     let about = m.average.map(|c| cx.rates.price(c));
@@ -136,7 +138,7 @@ fn map_card(w: &World, drops: &CardDrops, map: &str, scry: bool, cx: &Cx) -> Car
     let sub = best.map_or("No cards listed".into(), |b| format!("Best: {}{}{}", b.0, b.1.map_or(String::new(), |c| format!(" · {}", cx.rates.price(c))), about.as_ref().map_or(String::new(), |a| format!(" · about {a} per card"))));
     // Only a map an orb can name.
     let orb = scry && m.tier.is_some() && w.data.items_by_ref(Namespace::Area, label).is_some_and(|l| l.first().is_some_and(|i| i.trade_disc.is_some()));
-    let page = best.map_or(format!("{SITE}/divcord"), |b| format!("{SITE}/card/{}", re!("[^a-z0-9]+").replace_all(&b.0.to_lowercase(), "-").trim_matches('-')));
+    let page = best.map_or(format!("{SITE}/divcord"), |b| card_page(&b.0));
     Card::new(format!("map-cards:{map}"), GROUP, format!("{label}: {}", crate::text::count(m.cards.len(), "card")), sub, "fas fa-map").title(map).tip(Tip::of(map))
         .section(Section::rows(rows).label(format!("Cards in {label}{}", m.tier.map_or(String::new(), |t| format!(" (tier {t})")))))
         .sections(about.map(|a| Section::line(format!("About {a} per card from this map's list. 1 in N: how many of this map's own cards it takes, on average, to get that one."))))

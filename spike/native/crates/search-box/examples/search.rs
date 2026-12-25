@@ -1,0 +1,161 @@
+//! The search box off screen, on Linux with no display: worked with the keys and
+//! the mouse in both games, and drawn to pictures.
+//! `cargo run -p woke-search-box --example search -- <out folder> [query ...]`
+//! With queries it only draws those.
+#[cfg(target_os = "linux")]
+#[path = "../../window/examples/stage/mod.rs"]
+mod stage;
+
+#[cfg(target_os = "linux")]
+mod play {
+    use super::stage::Run;
+    use gpui::{prelude::*, *};
+    use serde_json::Value;
+    use std::io::{BufRead, BufReader};
+    use std::path::{Path, PathBuf};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+    use woke_core::data::{Game as Data, GameData};
+    use woke_net::prices::book::PriceBook;
+    use woke_search::kept::{Regexes, Strategies};
+    use woke_search::world::World;
+    use woke_search::{Reading, Search};
+    use woke_search_box::{By, Event, Given, SearchBox, Shelf, Unid};
+    use woke_search_rows::saved::SavedItems;
+    use woke_settings::{Game, Settings};
+
+    /// Nothing here goes out.
+    struct Nobody;
+    impl woke_net::http::Transport for Nobody { fn send(&self, _: &woke_net::http::Request) -> Result<woke_net::http::Response, String> { Err("off".into()) } }
+    struct Play { r: Run, b: Entity<SearchBox>, given: Given, told: std::rc::Rc<std::cell::RefCell<Vec<Event>>> }
+    fn copy(g: &Given) -> Given {
+        Given { search: g.search.clone(), settings: g.settings.clone(), shelf: g.shelf.clone(), loading: g.loading, unit: g.unit, league: g.league.clone(), league_start: g.league_start, offers: g.offers.clone(), unid: g.unid.clone(), ran: g.ran.clone(), exchange: g.exchange.clone(), client: g.client.clone(), everyone: g.everyone, craft: g.craft.clone(), market: g.market, ui_size: g.ui_size, version: g.version.clone() }
+    }
+    impl Play {
+        fn new(out: &Path, game: &str, public: &Path) -> Play {
+            let poe2 = game == "poe2";
+            let file = std::fs::File::open(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../goldens/search/found-{game}.ndjson.gz"))).expect("goldens");
+            let mut first: Value = serde_json::from_str(&BufReader::new(flate2::read::GzDecoder::new(file)).lines().next().unwrap().unwrap()).unwrap();
+            let data = Arc::new(GameData::load(public, if poe2 { Data::Poe2 } else { Data::Poe1 }).unwrap());
+            let league = first["league"].as_str().unwrap().to_string();
+            let now = woke_base::time::now_ms() as f64;
+            let book = PriceBook::read(first["prices"].as_str().unwrap().to_string().into(), &league, poe2, now).unwrap();
+            woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data: data.clone(), league: league.clone() })));
+            woke_panel::related::read_tips(&data);
+            let mut settings = Settings::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, first["settings"].take());
+            if settings.widget_mut("woke-search").is_none() { settings.value["widgets"].as_array_mut().unwrap().push(serde_json::json!({ "wmType": "woke-search", "wmId": 9001 })) }
+            settings.widget_mut("woke-search").unwrap()["hotkey"] = "Ctrl + Space".into();
+            let given = Given {
+                search: Arc::new(Search::new(World::new(data, public))), settings: Arc::new(settings), shelf: Shelf::new(Arc::new(book)), loading: false, unit: Default::default(), league, league_start: None,
+                offers: vec![Arc::new(SavedItems(vec![Arc::new(Regexes), Arc::new(Strategies)]))], unid: Arc::new(|_| Unid::Unknown), ran: Some(Arc::new(vec![])), exchange: Reading::Waiting,
+                client: woke_net::Client::on(woke_net::client::ClientOptions { poe2, ..Default::default() }, Arc::new(Nobody), Default::default()), everyone: false, craft: Some("Alt + C".into()), market: true, ui_size: 100, version: "1.0.0".into(),
+            };
+            let told: std::rc::Rc<std::cell::RefCell<Vec<Event>>> = Default::default();
+            let mut r = Run::new(out.into(), game, poe2, (1920., 1080.), vec![], |_| {});
+            let (first, told2) = (Arc::new(copy(&given)), told.clone());
+            let b = r.with(|s, w, cx| {
+                let b = cx.new(|cx| SearchBox::new(w, cx));
+                b.update(cx, |b, cx| b.give(first, cx));
+                cx.subscribe(&b, move |_, _, e: &Event, _| told2.borrow_mut().push(match e {
+                    Event::Shut { game } => Event::Shut { game: *game }, Event::Keep(f) => Event::Keep(f.clone()), Event::Say(t, u) => Event::Say(t.clone(), u.clone()), Event::Tool(id) => Event::Tool(*id),
+                    Event::CheckText(t) => Event::CheckText(t.clone()), Event::Kind(k) => Event::Kind(k.clone()), Event::Market(n) => Event::Market(n.clone()), Event::Exchange => Event::Exchange, _ => Event::Updates,
+                })).detach();
+                s.over = Some(b.clone().into());
+                b
+            });
+            Play { r, b, given, told }
+        }
+        /// As the app: a change to the settings is made, and a new `Given` handed over.
+        fn keep(&mut self) {
+            let all: Vec<Event> = std::mem::take(&mut *self.told.borrow_mut());
+            let mut left = vec![];
+            for e in all {
+                if let Event::Keep(f) = e {
+                    let mut s = Settings::new(self.given.settings.game, self.given.settings.value.clone());
+                    f(s.widget_mut("woke-search").unwrap());
+                    self.given.settings = Arc::new(s);
+                    let g = Arc::new(copy(&self.given));
+                    let b = self.b.clone();
+                    self.r.with(|_, _, cx| b.update(cx, |b, cx| b.give(g, cx)));
+                } else { left.push(e) }
+            }
+            *self.told.borrow_mut() = left;
+            self.r.settle();
+        }
+        fn open(&mut self, text: &str, by: By) { let b = self.b.clone(); self.r.with(|_, w, cx| b.update(cx, |b, cx| b.open(text, by, w, cx))); self.found() }
+        /// Waits for the search under way.
+        fn found(&mut self) {
+            let end = Instant::now() + Duration::from_secs(20);
+            loop {
+                self.r.settle();
+                let b = self.b.clone();
+                if self.r.with(|_, _, cx| b.read(cx).at_rest(cx)) { return self.r.settle() }
+                assert!(Instant::now() < end, "never found");
+            }
+        }
+        fn shut(&mut self) { let b = self.b.clone(); self.r.with(|_, _, cx| b.update(cx, |b, cx| b.shut(true, cx))); self.keep() }
+        fn picked(&mut self) -> String { let b = self.b.clone(); self.r.with(|_, _, cx| b.read(cx).picked_name()) }
+        fn typed(&mut self, text: &'static str) { for c in text.split("") { if !c.is_empty() { self.r.key(if c == " " { "space" } else { c }) } } self.found() }
+    }
+
+    pub fn main() {
+        let mut args = std::env::args().skip(1);
+        let out = PathBuf::from(args.next().expect("search <out folder> [query ...]"));
+        let queries: Vec<String> = args.collect();
+        let public = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
+        let icons = public.join("../../testing/fixtures/icons");
+        woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
+        woke_panel::item_tip::set_data_root(public.clone());
+        for game in ["poe1", "poe2"] {
+            let mut p = Play::new(&out, game, &public);
+            let all: Vec<&str> = if !queries.is_empty() { queries.iter().map(String::as_str).collect() } else if game == "poe1" {
+                vec!["", "?", "headhunter", "mageblood", "divine", "leather belt", "lightning strike", "vaal grace", "watcher's eye", "the doctor", "craiceann", "fire resistance", "life gem", "50d/c", "vendor recipe", "shaper", "settings", "oriath", "boots", "zzqx"]
+            } else { vec!["", "?", "headhunter", "ingenuity", "fireball", "divine", "heavy belt", "iron rune", "waystone", "arbiter", "life", "zzqx"] };
+            for q in all {
+                p.open(q, By::Click);
+                p.r.shot(&q.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect::<String>());
+                p.shut();
+            }
+            if queries.is_empty() { work(&mut p, game == "poe2") }
+            p.told.borrow_mut().clear();
+            std::mem::forget(p);
+        }
+    }
+    /// The keys and the mouse.
+    fn work(p: &mut Play, poe2: bool) {
+        p.open("", By::Letters);
+        p.typed("headhunter");
+        assert!(p.picked().contains("Headhunter"), "{}", p.picked());
+        p.r.shot("typed");
+        p.r.key("down");
+        let second = p.picked();
+        assert!(second != "Headhunter", "{second}");
+        p.r.key("up");
+        p.r.key("ctrl-right");
+        p.r.key("ctrl-left");
+        p.r.key("ctrl-p");
+        p.keep();
+        if !poe2 { p.r.wait("pins"); p.r.shot("pinned") }
+        p.r.click("groups");
+        p.r.settle();
+        p.r.shot("cog");
+        p.r.key("enter");
+        p.told.borrow_mut().clear();
+        // It is dragged by its bar, and sized by an edge.
+        let from = { let b = p.r.at("find"); point(b.left() + px(6.), b.center().y) };
+        p.r.drag(from, point(from.x + px(80.), from.y + px(60.)));
+        p.keep();
+        let anchor = p.given.settings.widget("woke-search")["anchor"].clone();
+        assert!(anchor["y"].as_f64().unwrap() > 16., "{anchor}");
+        // Esc's own way out, and what was typed is in Recent the next time.
+        p.shut();
+        p.open("", By::Key);
+        p.r.shot("recent");
+        assert!(!p.picked().is_empty());
+        p.shut();
+    }
+}
+#[cfg(target_os = "linux")]
+fn main() { play::main() }
+#[cfg(not(target_os = "linux"))]
+fn main() {}

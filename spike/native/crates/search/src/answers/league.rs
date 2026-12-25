@@ -145,6 +145,42 @@ pub fn viscera(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     }).collect()
 }
 
+/// As if one of that name was copied in the game, each roll at its weakest, so a
+/// search from it finds the whole range. The version is the one its Lesser or
+/// Greater says, else the one that reads like `effect`, a poe.ninja row's variant.
+pub fn viscera_text(w: &World, name: &str, effect: Option<&str>) -> Option<String> {
+    let all = w.kept::<VisceraFile>(|w| w.json("league/viscera.json"));
+    let low = name.trim().to_lowercase();
+    let word = [("lesser ", "Low"), ("greater ", "High")].into_iter().find(|x| low.starts_with(x.0));
+    let plain = word.map_or(&*low, |x| low[x.0.len()..].trim_start());
+    let v = all.viscera.iter().find(|v| v.name.to_lowercase() == plain && !v.tiers.is_empty())?;
+    let labelled = |l: &str| v.tiers.iter().find(|t| t.label == l);
+    let tier = word.and_then(|x| labelled(x.1)).or_else(|| {
+        // Low, Med and High often read alike: a plain name among them is Med.
+        let want = effect.filter(|e| !e.is_empty()).map(shape);
+        let fits: Vec<&Tier> = v.tiers.iter().filter(|t| want.as_ref().is_none_or(|s| *s == shape(&t.text))).collect();
+        let pool = if fits.is_empty() { v.tiers.iter().collect() } else { fits };
+        pool.iter().find(|t| t.label == "Med").or(pool.first()).copied()
+    })?;
+    let lines = tier.text.split('\n').map(|l| weakest(w, l)).collect::<Vec<_>>().join("\n");
+    Some(format!("Item Class: Viscera\n{name}\n--------\n{}\n--------\n{{ Implicit Modifier }}\n{lines}\n--------\nTake this to the Wickerman in a town or hideout to attach it.", v.slot))
+}
+/// An effect's first line without its numbers.
+fn shape(text: &str) -> String {
+    let line = re!(r"\+([\d(#])").replace_all(text.split('\n').next().unwrap_or(""), "$1").into_owned();
+    plain(&re!(r"\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)|-?\d+(?:\.\d+)?").replace_all(&line, "#"))
+}
+/// "(10-15)%" as an advanced copy has it, "10(10-15)%". The weaker end isn't
+/// always the first: "(30-20)% reduced" is written best first.
+fn weakest(w: &World, line: &str) -> String {
+    let range = re!(r"(-?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)");
+    let ends = |last: bool| -> f64 { range.captures_iter(line).map(|c| c[if last { 3 } else { 2 }].parse::<f64>().unwrap_or(0.) * if c[1].is_empty() { 1. } else { -1. }).sum() };
+    let matched = re!(r"\d+(?:\.\d+)?").replace_all(&range.replace_all(line, "#"), "#").into_owned();
+    let better = w.data.stat_by_match(&matched).or_else(|| w.data.stat_by_match(&range.replace_all(line, "#"))).map_or(0., |(s, m)| s.better as i8 as f64 * if m.negate == Some(true) { -1. } else { 1. });
+    let last = better * (ends(false) - ends(true)) > 0.;
+    range.replace_all(line, |c: &regex::Captures| format!("{0}{1}({0}{2}-{0}{3})", &c[1], &c[if last { 3 } else { 2 }], &c[2], &c[3])).into_owned()
+}
+
 // ---- Templar Vaults ----
 
 #[derive(Deserialize, Default)]

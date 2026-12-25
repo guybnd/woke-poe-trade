@@ -19,7 +19,7 @@ mod pool;
 mod quality;
 mod quest;
 mod skills;
-mod small;
+pub mod small;
 mod stash;
 mod sums;
 mod times;
@@ -71,8 +71,10 @@ pub fn all(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
 pub fn items(w: &World, typed: &str, cx: &Cx) -> Vec<Card> { poe2::items::look_up(w, typed, cx) }
 /// Things to try, in the empty box.
 pub fn examples(w: &World, ask: &Ask) -> Vec<Card> { small::examples(w, ask) }
+pub use cards::card_page;
 pub use small::placeholder;
 /// The group of the cards that wait for `Ask::exchange`.
+pub use league::viscera_text;
 pub use poe2::exchange::GROUP as EXCHANGE;
 
 /// A table of today's app that isn't in the game's files (goldens/search/tables.golden.ts).
