@@ -266,7 +266,7 @@ fn seen(pid: u32, test: bool) {
     if has("--woke-reader") { return }
     println!("## app {pid} {}", line.replace(['\r', '\n'], " "));
     // The one started here got its `--test` from here, and keeps its number while this holds on to it.
-    if test && line.trim().is_empty() && OWN.get() == Some(&pid) { return println!("## it was started here with --test, and ended too soon to be read") }
+    if test && line.trim().is_empty() && OWN.get() == Some(&pid) { return println!("## {pid} was started here with --test; its start line couldn't be read") }
     if test && line.trim().is_empty() { stop(&format!("the start line of a process of the app ({pid}) couldn't be read, so nobody knows whether it has --test")) }
     if test && !has("--test") { stop(&format!("a process of the app was started without --test: {line}")) }
 }
