@@ -1,0 +1,60 @@
+SITEMEM native poe1 try 1 60 s after launch, nothing opened: 68 MB private in 1 processes, working set 115
+    woke-app: 68 MB private, working set 115
+SITEMEM native poe1 try 1 Regex library open, no site: 77 MB private in 1 processes, working set 130
+    woke-app: 77 MB private, working set 130
+SITEMEM native poe1 try 1 its site open for a minute: 200 MB private in 6 processes, working set 532
+    woke-app: 80 MB private, working set 136
+    msedgewebview2 browser: 54 MB private, working set 229
+    msedgewebview2 crashpad-handler: 3 MB private, working set 13
+    msedgewebview2 utility StorageService: 7 MB private, working set 20
+    msedgewebview2 renderer: 39 MB private, working set 90
+    msedgewebview2 renderer: 18 MB private, working set 45
+SITEMEM today poe1 try 1 60 s after launch, nothing opened: 233 MB private in 5 processes, working set 497
+    Woke PoE Trade: 95 MB private, working set 145
+    Woke PoE Trade crashpad-handler: 9 MB private, working set 34
+    Woke PoE Trade gpu-process: 30 MB private, working set 113
+    Woke PoE Trade utility NetworkService: 18 MB private, working set 59
+    Woke PoE Trade renderer: 80 MB private, working set 145
+SITEMEM today poe1 try 1 Regex library open, no site: 247 MB private in 5 processes, working set 564
+    Woke PoE Trade: 97 MB private, working set 151
+    Woke PoE Trade crashpad-handler: 9 MB private, working set 34
+    Woke PoE Trade gpu-process: 31 MB private, working set 143
+    Woke PoE Trade utility NetworkService: 18 MB private, working set 60
+    Woke PoE Trade renderer: 92 MB private, working set 177
+SITEMEM today poe1 try 1 its site open for a minute: 282 MB private in 6 processes, working set 691
+    Woke PoE Trade: 97 MB private, working set 152
+    Woke PoE Trade crashpad-handler: 9 MB private, working set 34
+    Woke PoE Trade gpu-process: 31 MB private, working set 142
+    Woke PoE Trade utility NetworkService: 17 MB private, working set 59
+    Woke PoE Trade renderer: 86 MB private, working set 179
+    Woke PoE Trade renderer: 42 MB private, working set 126
+SITEMEM native poe2 try 1 60 s after launch, nothing opened: 60 MB private in 1 processes, working set 106
+    woke-app: 60 MB private, working set 106
+SITEMEM native poe2 try 1 Regex library open, no site: 71 MB private in 1 processes, working set 121
+    woke-app: 71 MB private, working set 121
+SITEMEM native poe2 try 1 its site open for a minute: 195 MB private in 6 processes, working set 531
+    woke-app: 73 MB private, working set 128
+    msedgewebview2 browser: 53 MB private, working set 230
+    msedgewebview2 crashpad-handler: 3 MB private, working set 13
+    msedgewebview2 utility StorageService: 7 MB private, working set 20
+    msedgewebview2 renderer: 40 MB private, working set 96
+    msedgewebview2 renderer: 18 MB private, working set 45
+SITEMEM today poe2 try 1 60 s after launch, nothing opened: 250 MB private in 5 processes, working set 511
+    Woke PoE Trade: 95 MB private, working set 144
+    Woke PoE Trade crashpad-handler: 9 MB private, working set 34
+    Woke PoE Trade gpu-process: 30 MB private, working set 113
+    Woke PoE Trade utility NetworkService: 18 MB private, working set 59
+    Woke PoE Trade renderer: 98 MB private, working set 160
+SITEMEM today poe2 try 1 Regex library open, no site: 260 MB private in 5 processes, working set 586
+    Woke PoE Trade: 96 MB private, working set 151
+    Woke PoE Trade crashpad-handler: 9 MB private, working set 34
+    Woke PoE Trade gpu-process: 31 MB private, working set 147
+    Woke PoE Trade utility NetworkService: 17 MB private, working set 59
+    Woke PoE Trade renderer: 106 MB private, working set 193
+SITEMEM today poe2 try 1 its site open for a minute: 304 MB private in 6 processes, working set 752
+    Woke PoE Trade: 95 MB private, working set 150
+    Woke PoE Trade crashpad-handler: 9 MB private, working set 34
+    Woke PoE Trade gpu-process: 31 MB private, working set 161
+    Woke PoE Trade utility NetworkService: 16 MB private, working set 58
+    Woke PoE Trade renderer: 104 MB private, working set 211
+    Woke PoE Trade renderer: 48 MB private, working set 137
