@@ -338,6 +338,8 @@ pub struct Overlay {
     /// While it's open, which it stays beside a check and with the game in front (then unseen).
     loot_up: Option<LootWindow>,
     loot_place: Option<Position>,
+    /// Where the steps for a new filter file were drawn.
+    steps_drawn: Rc<Cell<Bounds<Pixels>>>,
     /// Its window closed: its pages go in a while, unless it opens again.
     loot_rest: Option<Task<()>>,
     /// When the overlay's own key last came as one still held.
@@ -398,7 +400,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.in_game, self.greeting) = (false, false, false, false); self.see_tools(window.viewport_size(), cx); crate::features::overlay_is(false); self.see_played(); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.windows.update(cx, |w, cx| w.use_data(None, cx)); self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
+            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.in_game, self.greeting) = (false, false, false, false); self.filter_told_open(cx); self.see_tools(window.viewport_size(), cx); crate::features::overlay_is(false); self.see_played(); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.windows.update(cx, |w, cx| w.use_data(None, cx)); self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
                 // Prices go on, as today, and into the saved loot filter: what its open window was still waiting for, too.
                 self.loot_prices(cx);
                 self.price_dock(cx);
@@ -420,6 +422,7 @@ impl Overlay {
                     }
                 }));
                 self.kept_opened(overlay, cx);
+                self.filter_told_open(cx);
                 crate::performance::in_game(game);
                 self.marks_front(game || overlay, overlay, cx);
                 self.tools.update(cx, |t, _| t.near(game || overlay));
@@ -874,7 +877,7 @@ impl Overlay {
         let seen = self.windows_seen();
         let play = self.stays_seen();
         let own = self.windows.update(cx, |w, cx| { w.see_or_play(seen, play, cx); if seen { w.cover(cx) } else { vec![] } });
-        let front = loot.into_iter().chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden))
+        let front = loot.into_iter().chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden)).chain(self.steps_at(cx))
             .map(|b| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)).collect();
         // Out of sight nothing draws that would say so.
         if !seen { woke_window::site::place(&[], cx) }
@@ -1179,13 +1182,14 @@ impl Overlay {
         self.filter = Some(f.clone());
         self.watch_filter(&f, cx);
         self.loot_prices(cx);
-        // With its window open they show in there, with their Undo.
+        // With its window in sight they show in there, with their Undo.
         cx.subscribe(&f, |this, f, e: &FilterEvent, cx| {
             // One that only finishes its last save, for a game that closed.
             if this.filter.as_ref() != Some(&f) { return }
-            let (words, back) = match e { FilterEvent::Toast(w) => (w, None), FilterEvent::Switched(w, b) => (w, Some(*b)), _ => return };
-            if this.loot_up.is_some() { return }
+            let (words, back) = match e { FilterEvent::Toast(w) | FilterEvent::Steps(w) => (w, None), FilterEvent::Switched(w, b) => (w, Some(*b)), _ => return };
+            if this.active && this.loot_seen(cx) && this.loot_up.as_ref().is_some_and(|w| w.small.is_none()) { return }
             this.say(words.to_string());
+            if matches!(e, FilterEvent::Steps(_)) { return this.note_at(words.clone(), woke_filter_ui::STEPS_STAY, woke_dock::play::notes::Place::Foot, None, cx) }
             this.note_back(words.clone(), back, cx);
         }).detach();
         self.loot_opened(&f, cx);
@@ -1292,11 +1296,16 @@ impl Overlay {
             let Some((words, back)) = filter.update(cx, |f, cx| (f.ready() && !f.saving).then(|| f.step(by, cx))) else { return };
             let _ = this.update(cx, |this, _| this.say(words.clone()));
             let undo = back.map(|(level, paused)| Back { level, paused });
+            let said = words.clone();
             let _ = this.update(cx, |this, cx| this.note_back(words.into(), undo, cx));
             let Some(back) = back else { return };
             while filter.update(cx, |f, _| f.saving) { cx.background_executor().timer(tick).await }
             let failed = filter.update(cx, |f, cx| f.error.is_some().then(|| f.step_back(back, cx)));
-            if let Some(words) = failed { let _ = this.update(cx, |this, cx| this.note(words, cx)); }
+            if let Some(words) = failed { let _ = this.update(cx, |this, cx| this.note(words, cx)); return }
+            // The step made a new file, or the game still can't see one: how to use it.
+            let Some(hint) = filter.update(cx, |f, _| f.new_file_hint()) else { return };
+            let dot = if said.ends_with('.') { "" } else { "." };
+            let _ = this.update(cx, |this, cx| this.note_back(format!("{said}{dot} {hint}").into(), undo, cx));
         }).detach();
     }
     /// Lights the loot filter's icon on the dock, or puts it out.
@@ -1907,6 +1916,7 @@ impl Overlay {
         // Already on its way back: the dock doesn't flash up in between.
         self.active = false;
         self.kept_opened(false, cx);
+        self.filter_told_open(cx);
         self.playing(cx);
         if self.open.is_some() { self.close(cx) } else { self.on_screen() }
         cx.notify();
@@ -2074,6 +2084,7 @@ impl Render for Overlay {
                 Layer::Loot => self.loot_drawn(screen, cx),
                 Layer::Tool(id) => self.window_drawn(id, cx),
             }).collect::<Vec<_>>())
+            .children(self.steps_drawn(cx))
             .children(self.hidden_note(cx)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
             .children(self.kept_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
@@ -2263,7 +2274,7 @@ pub fn run(args: &[String]) {
                 typed: Default::default(),
                 ties: Default::default(),
                 loot_up: None,
-                loot_place: loot_window::saved_place(),
+                loot_place: loot_window::saved_place(), steps_drawn: Rc::default(),
                 loot_rest: None,
                 held_key: None,
                 unused: None,

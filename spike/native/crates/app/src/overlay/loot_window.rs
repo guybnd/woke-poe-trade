@@ -123,6 +123,22 @@ impl Overlay {
     }
     pub(super) fn loot_placed(&self) { save(FILE, &self.loot_place) }
 
+    /// The steps for a new filter file, over every window and whoever asked for the save.
+    /// Escape and closing the overlay leave them for the next opening, as today.
+    pub(super) fn steps_drawn(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let steps = woke_filter_ui::new_file::steps(self.filter.as_ref().filter(|_| self.active && !self.hidden)?, cx)?;
+        let (drawn, me) = (self.steps_drawn.clone(), cx.entity().downgrade());
+        // The page's windows get a hole here once it's laid out.
+        let measure = canvas(move |b, w, cx| if drawn.replace(b) != b { w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); }) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
+        Some(div().absolute().top(relative(0.18)).left_0().right_0().flex().justify_center().child(div().relative().child(woke_ui::look::window(self.panel_zoom(), steps)).child(measure)).into_any_element())
+    }
+    pub(super) fn steps_at(&self, cx: &App) -> Option<Bounds<Pixels>> {
+        self.filter.as_ref().filter(|f| self.active && !self.hidden && f.read(cx).new_file_steps().is_some())?;
+        Some(self.steps_drawn.get()).filter(|b| b.size.width > px(0.))
+    }
+    /// The filter hears whether anything over the game can be clicked.
+    pub(super) fn filter_told_open(&self, cx: &mut Context<Self>) { if let Some(f) = &self.filter { f.update(cx, |f, _| f.overlay_open(self.active)) } }
+
     pub(super) fn loot_drawn(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let w = self.loot_up.as_ref().filter(|_| self.active && self.loot_seen(cx))?;
         let front = self.layers.in_front(Layer::Loot);

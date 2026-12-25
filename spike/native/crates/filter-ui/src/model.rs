@@ -38,9 +38,13 @@ use woke_loot::{Ctx, LEVEL_NAMES, Str, own_base};
 /// A save that reached the file: one you asked for, and whether the file is new.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Saved { pub asked: bool, pub new: bool }
+/// How long a note with steps to do in the game stays.
+pub const STEPS_STAY: Duration = Duration::from_secs(15);
 pub enum FilterEvent {
     /// A line for the footer, for a few seconds.
     Toast(SharedString),
+    /// What a new filter file needs in the game first: it stays up longer (`STEPS_STAY`).
+    Steps(SharedString),
     /// The same, with a button that puts these settings and this Strictness back.
     Undoable(SharedString, Arc<Part>, usize),
     /// Another Strictness is saved, with a button that takes it back.
@@ -772,11 +776,13 @@ impl Filter {
         self.read_profile(cx);
         true
     }
-    /// What there is to say once a save you asked for is done. A new file's steps show by themselves.
+    /// Save itself was pressed, not a key's step, a rebuild or a switch.
+    pub(crate) fn save_pressed(&self) -> bool { self.once_saved.is_none() && !self.game_side.by_key }
+    /// What there is to say once a save you asked for is done.
     fn say_saved(&mut self, saved: bool, cx: &mut Context<Self>) {
         let (said, then) = match self.once_saved.take() {
-            Some(OnceSaved::Switched(said)) => (said, if !saved || self.is_new_in_game() { None } else if self.waits_for_reload() { Some("It loads in game once you're in town or your hideout.") } else { self.reload().map(|_| "The game is on it now.") }),
-            Some(OnceSaved::Rebuilt) if saved => ((if self.market.prices.is_some() { "Loot filter rebuilt with today's prices." } else { "Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list." }).to_string(), None),
+            Some(OnceSaved::Switched(said)) => (said, if !saved { None } else if self.is_new_in_game() { self.new_file_hint() } else if self.waits_for_reload() { Some("It loads in game once you're in town or your hideout.".into()) } else { self.reload().map(|_| "The game is on it now.".into()) }),
+            Some(OnceSaved::Rebuilt) if saved => ((if self.market.prices.is_some() { "Loot filter rebuilt with today's prices." } else { "Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list." }).to_string(), self.new_file_hint()),
             _ => return,
         };
         cx.emit(FilterEvent::Toast(match then { Some(t) => format!("{said} {t}"), None => said }.into()));
