@@ -5,7 +5,7 @@ import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { playPart } from './fake/pc.mjs'
 
-const app = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake/loot-editor.mjs')
+const editor = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake/loot-editor.mjs')
 const WRONG = {
   'filter-editor': [['same-step', /on another step/], ['struck', /struck through no more/], ['undo-takes-level', /leaves the Strictness/], ['no-redo', /Redo brings/], ['level-stays', /the Strictness too/], ['one-profile', /knows nothing of it/]],
   'small-filter-bits': [['help-stays', /leaves the help/], ['no-fold', /another folds it/], ['read-changes', /by itself changes nothing/], ['not-in', /as it was shared/]],
@@ -15,8 +15,14 @@ const WRONG = {
   'filter-notices': [['no-note', /an update waits/]],
   'old-price-warning': [['no-old', /14 days old/], ['no-word', /there are no prices/]]
 }
+const steps = path.join(path.dirname(editor), 'filter-steps.mjs')
+// `steps-over-a-page-tool` isn't here: a made-up app has no tools' page, so Windows is the first to play it.
+const ALONE = {
+  'steps-without-the-window': [['half', /writes the whole filter/], ['no-steps', /new file show/], ['needs-window', /new file show/], ['over-the-game', /out of the way/], ['lost', /there again/], ['dead', /Later shuts/], ['unseen', /were drawn/], ['types-early', /nothing is typed/], ['twice', /Reload now types/]],
+  'reload-key-after-start': [['dead-key', /the key types/], ['twice', /the key types/], ['opens', /opens nothing/]]
+}
 describe('the filter editor', { concurrency: 16 }, () => {
-  for (const [id, all] of Object.entries(WRONG)) {
+  for (const [id, all, app] of [...Object.entries(WRONG).map(e => [...e, editor]), ...Object.entries(ALONE).map(e => [...e, steps])]) {
     for (const game of [1, 2]) test(`${id} passes with an app that is right, PoE ${game}`, async () => {
       const r = await playPart(id, game, app)
       assert.equal(r.result, 'PASS', r.said + JSON.stringify(r.checks.filter(c => !c.ok)))

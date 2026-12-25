@@ -181,6 +181,7 @@ impl Filter {
     pub(crate) fn game_reset(&mut self) {
         self.forget();
         (self.game_side.pending, self.game_side.sent_over) = (false, None);
+        for n in &mut self.game_side.new { n.shown = false }
         self.recall();
     }
     /// Whether a save has to keep the version it writes over: the game runs on with it.
@@ -191,7 +192,7 @@ impl Filter {
     fn new_file(&self) -> Option<&NewFile> { let f = self.file(); self.game_side.new.iter().find(|n| same_file(&n.file, &f)) }
     fn new_file_mut(&mut self) -> Option<&mut NewFile> { let f = self.file(); self.game_side.new.iter_mut().find(|n| same_file(&n.file, &f)) }
     /// The steps for a file the game hasn't listed, over all else: the file's
-    /// name. They stay up for it when you switch to another profile.
+    /// name. A switch to another profile shuts them, as today.
     pub fn new_file_steps(&self) -> Option<&str> { self.game_side.new.iter().find(|n| n.shown).map(|n| n.file.as_str()) }
     /// Whether the overlay has the mouse and keyboard. One that never says is always open.
     pub fn overlay_open(&mut self, open: bool) { self.game_side.shut = !open }
