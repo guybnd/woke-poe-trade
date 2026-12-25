@@ -125,7 +125,7 @@ mod tests {
             }
         }
     }
-    /// As in today's app for sales.
+    /// As in today's app for sales. Asks for your own listing count them too; today's app takes chaos, divines and exalts there.
     #[test]
     fn sales_count_every_orb_without_a_divine() {
         for (poe2, orb, tag) in [(false, "Orb of Alteration", "alt"), (true, "Greater Exalted Orb", "greater-exalted-orb")] {

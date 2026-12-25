@@ -432,6 +432,7 @@ impl Overlay {
                 // Gone from the overlay, the search goes with it; on its way there it stays.
                 if !overlay && self.active { self.shut_search(cx) }
                 (self.active, self.in_game) = (overlay, game);
+                self.keys_let_go();
                 crate::features::overlay_is(overlay);
                 self.host.features.told(woke_feature::topics::OVERLAY, &overlay.into());
                 // Once it's drawn, and once more when the icons that only an open overlay has have moved the rest.
@@ -1049,6 +1050,12 @@ impl Overlay {
     #[track_caller]
     fn say_who(&self, what: &str) {
         if self.active { let by = std::panic::Location::caller(); self.say(format!("the overlay is {what} by {}:{}", by.file().rsplit(['/', '\\']).next().unwrap_or(""), by.line())) }
+    }
+    /// Shift + Space shuts the overlay, the game hears both let go, and Windows now and then never tells us:
+    /// the next Escape was Shift + Escape then, and did nothing. The toolkit puts it right, and here it's said.
+    fn keys_let_go(&self) {
+        let keys = gpui_platform_windows::keys_let_go();
+        if !keys.is_empty() { self.say(format!("keys that nobody held any more counted as down, put right: {}", keys.iter().map(|k| format!("{k:#x}")).collect::<Vec<_>>().join(", "))) }
     }
     fn say(&self, line: String) {
         crate::faults::note(&line);
@@ -2160,6 +2167,7 @@ impl Render for Overlay {
             .capture_any_mouse_down(cx.listener(|this, _, _, cx| this.tools.update(cx, |t, _| t.went_elsewhere())))
             // Letters typed before the tool is there don't count, nor a key still held from the game.
             .capture_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
+                this.keys_let_go();
                 if !e.is_held && w.focused(cx).is_some_and(|f| f != this.keys) { this.tools.update(cx, |t, _| t.went_elsewhere()) }
             }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {

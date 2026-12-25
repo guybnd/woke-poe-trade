@@ -9,6 +9,7 @@ mod dispatcher;
 mod display;
 mod events;
 mod graphics;
+mod held;
 mod keyboard;
 mod platform;
 mod rest;
@@ -34,7 +35,7 @@ pub(crate) use vsync::*;
 pub(crate) use window::*;
 pub(crate) use wrapper::*;
 
-pub use events::with_keys_as_held;
+pub use events::{keys_let_go, with_keys_as_held};
 pub use platform::WindowsPlatform;
 
 pub(crate) use windows::Win32::Foundation::HWND;
