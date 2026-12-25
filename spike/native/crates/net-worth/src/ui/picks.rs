@@ -60,7 +60,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let shown = all.shown(v.picks.find.read(cx).text(), v.picks.kind, &p.ticked);
     let kind = choose("tab-kind", &v.picks.kind, Kind::ALL.iter().map(|(k, l)| (*k, SharedString::from(*l))).collect(), &ui.popups, ui.does(|v, k, _, _| v.picks.kind = k)).w(px(130.));
     let list = div().id("tab-list").flex().flex_col().flex_1().min_h(px(120.)).max_h(px(400.)).overflow_y_scroll().border_1().border_color(LINE).rounded(px(2.))
-        .children(shown.iter().map(|t| line(ui, p, t))).when(shown.is_empty(), |d| d.child(div().p(px(8.)).num(XS).text_color(DIM).child("No tabs match.")));
+        .children(shown.iter().map(|t| line(ui, p, t))).when(shown.is_empty(), |d| d.child(div().p(px(8.)).body(SM).text_color(DIM).child("No tabs match.")));
     let named = !v.picks.name.read(cx).text().trim().is_empty();
     let (count, skipped, running) = (p.count(), ui.s.reader.skipped.unwrap_or(0), ui.s.reader.running);
     let (no_save, no_read) = (!named || count == 0 || p.busy, count == 0 || p.busy || running);
@@ -68,12 +68,12 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     let read = big("read-tabs", no_read, true).child("Read these tabs").when(running, |d| d.tooltip(tip("Wait for the read under way to finish"))).when(!no_read, |d| d.on_click(ui.tells(|| Do::Tabs(PickDo::Read))));
     let cancel = (!ui.s.needs_pick).then(|| button("tabs-cancel").child("Cancel").on_click(ui.tells(|| Do::Tabs(PickDo::Shut))));
     vec![div().flex().flex_col().flex_auto().min_h_0().gap(px(8.)).px(px(PAD)).py(px(8.))
-        .child(div().flex().items_baseline().justify_between().child(caps("Tabs to read")).child(div().num(XS).text_color(DIM).child(SharedString::from(all.league.clone()))))
+        .child(div().flex().items_baseline().justify_between().child(caps("Tabs to read")).child(div().body(SM).text_color(DIM).child(SharedString::from(all.league.clone()))))
         .child(div().flex().flex_wrap().gap(px(4.)).children(chips))
         .child(div().flex().items_center().gap(px(8.)).child(div().flex_1().child(search(&v.picks.find, 0., w, cx))).child(kind))
         .child(list)
         .child(div().flex().items_center().gap(px(8.)).child(well(v.picks.name.read(cx).is_focused(w)).flex_1().flex().items_center().h(woke_ui::look::tall(24.)).px(px(6.)).child(div().flex_1().min_w_0().child(v.picks.name.clone()))).child(save))
-        .child(div().flex().items_center().justify_between().gap(px(8.)).child(div().num(XS).text_color(DIM).child(format!("{count} of {} tabs{}", all.tabs.len(), if skipped > 0 { format!(" · {skipped} remove-only left out") } else { String::new() })))
+        .child(div().flex().items_center().justify_between().gap(px(8.)).child(div().body(SM).text_color(DIM).child(format!("{count} of {} tabs{}", all.tabs.len(), if skipped > 0 { format!(" · {skipped} remove-only left out") } else { String::new() })))
             .child(div().flex().gap(px(6.)).children(cancel).child(read)))
         .children(p.error.then(|| banner(Tone::Error, "Couldn't save that. Try again.", vec![]))).into_any_element()]
 }
@@ -86,10 +86,10 @@ fn line(ui: &Ui, p: &Picker, t: &Tab) -> AnyElement {
     let f = ui.feature.clone();
     let set = on(move |to: bool, _: &mut Window, _: &mut App| f.act(Do::Tabs(PickDo::Tick(id.clone(), to))));
     let flip = set.clone();
-    div().placed(row.clone()).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).h(woke_ui::look::tall(24.)).num(SM).border_b_1().border_color(LINE_SOFT)
+    div().placed(row.clone()).flex().flex_none().items_center().gap(px(8.)).px(px(8.)).h(woke_ui::look::tall(24.)).body(SM).border_b_1().border_color(LINE_SOFT)
         .when_some(t.colour.as_deref().and_then(colour), |d, c| d.bg(Rgba { a: if off { 0.12 } else { 0.3 }, ..c }))
         .child(tick((row, 0usize), lit, (!off).then_some(set)))
         .child(div().flex_1().min_w_0().truncate().text_color(if off { DIM } else { FG }).children(word(|| name.clone())).child(name))
-        .child(div().flex_none().num(XS).text_color(DIM).child(format!("{kind}{}", if off { " · can't be read" } else if is_maps(&t.kind) { " · special maps" } else { "" })))
+        .child(div().flex_none().body(SM).text_color(DIM).child(format!("{kind}{}", if off { " · can't be read" } else if is_maps(&t.kind) { " · special maps" } else { "" })))
         .when_some(says, |d, t| d.tooltip(tip(t))).when(!off, |d| d.cursor_pointer().reach().hover(|s| s.text_color(GOLD_HI)).on_click(move |_, w, cx| flip(!lit, w, cx))).into_any_element()
 }

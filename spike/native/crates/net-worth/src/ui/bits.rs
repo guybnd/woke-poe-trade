@@ -59,7 +59,7 @@ impl Ui {
     pub fn with_coin(&self, text: impl Into<SharedString>, size: f32) -> Div { self.with_coin_of(text, self.money.coin(), size) }
     pub fn with_coin_of(&self, text: impl Into<SharedString>, unit: &str, size: f32) -> Div {
         let text: SharedString = text.into();
-        div().flex().flex_none().items_center().gap(px(2.)).whitespace_nowrap().children(word(|| text.clone())).child(text).child(self.coin_of(unit, size)).map(is_price)
+        div().flex().flex_none().items_center().gap(px(2.)).digits().whitespace_nowrap().children(word(|| text.clone())).child(text).child(self.coin_of(unit, size)).map(is_price)
     }
     /// "12.4" and its coin.
     pub fn sum(&self, chaos: f64, size: f32) -> Div { self.with_coin(self.money.text(chaos), size) }
@@ -74,19 +74,25 @@ impl Ui {
     pub fn said(&self, chaos: f64) -> String { format!("{} {}", self.signed(chaos), self.money.unit()) }
     pub fn amount(&self, chaos: f64) -> String { format!("{} {}", self.money.text(chaos), self.money.unit()) }
 }
+/// Words are in the game's font, numbers in Inter, as in today's app: a number among words takes this,
+/// and keeps their size.
+pub trait Digits: Styled + Sized {
+    fn digits(self) -> Self { self.font_family(woke_ui::theme::NUM).font_features(gpui::FontFeatures(Arc::new(vec![("tnum".into(), 1)]))) }
+}
+impl<T: Styled> Digits for T {}
 /// Up in green, down in red; nothing to speak of: as the text is.
 pub fn tone(n: Option<f64>) -> Rgba { match n { Some(n) if n > 0. => UP, Some(n) if n < 0. => DOWN, _ => FG } }
 
 /// Small caps that name a number or a part.
 pub fn caps(text: impl Into<SharedString>) -> Div { div().label(SM).text_color(DIM).whitespace_nowrap().child(text.into()) }
 /// Words with something on hover, that open what they name.
-pub fn link(id: impl Into<ElementId>, ink: Rgba) -> Stateful<Div> { div().placed(id).flex().flex_none().items_center().gap(px(4.)).num(SM).text_color(ink).whitespace_nowrap().cursor_pointer().reach().hover(|s| s.underline()) }
+pub fn link(id: impl Into<ElementId>, ink: Rgba) -> Stateful<Div> { div().placed(id).flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(ink).whitespace_nowrap().cursor_pointer().reach().hover(|s| s.underline()) }
 /// Small underlined words to click.
-pub fn small_link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> { div().placed(id).flex_none().num(XS).text_color(DIM).underline().cursor_pointer().reach().hover(|s| s.text_color(FG)).child(text.into()) }
+pub fn small_link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> { div().placed(id).flex_none().body(XS).text_color(DIM).underline().cursor_pointer().reach().hover(|s| s.text_color(FG)).child(text.into()) }
 /// A part's name with a caret: a click folds it.
 pub fn fold(id: impl Into<ElementId>, open: bool, text: Option<AnyElement>, title: Option<&'static str>, set: On<()>) -> Stateful<Div> {
     div().placed(id).flex().flex_none().items_center().gap(px(5.)).min_w(px(14.)).cursor_pointer().reach().text_color(DIM).hover(|s| s.text_color(FG))
-        .child(div().flex_none().w(px(8.)).child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, px(10.)))).children(text).when_some(title, |d, t| d.tooltip(tip(t))).on_click(move |_, w, cx| { cx.stop_propagation(); set((), w, cx) })
+        .child(div().flex_none().w(px(8.)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(8.)))).children(text).when_some(title, |d, t| d.tooltip(tip(t))).on_click(move |_, w, cx| { cx.stop_propagation(); set((), w, cx) })
 }
 /// What the picture of a row is, or its room.
 pub fn art(url: &str, size: f32) -> AnyElement { if url.is_empty() { div().flex_none().size(px(size)).into_any_element() } else { item_picture(url, size) } }

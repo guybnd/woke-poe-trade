@@ -27,7 +27,7 @@ use woke_ui::parts::look::*;
 use woke_ui::parts::{On, item, on};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, well};
-use woke_ui::widgets::{button, tip};
+use woke_ui::widgets::tip;
 
 const ID: Id = "net-worth";
 /// Ages and waits move on this often while the card is open.
@@ -147,7 +147,7 @@ fn can_start(s: &State) -> bool { s.run.is_none() && !s.starting && !s.ledger.po
 // ---- what every part is made of ----
 
 fn frame() -> Div { div().flex().flex_col().gap(px(6.)).px(px(PAD)).py(px(8.)) }
-fn dim(text: impl Into<SharedString>) -> Div { div().num(XS).text_color(DIM).child(text.into()) }
+fn dim(text: impl Into<SharedString>) -> Div { div().body(SM).text_color(DIM).child(text.into()) }
 /// The strip's numbers, each under its name in a cell as wide as the next.
 fn strip(cells: Vec<AnyElement>) -> Div {
     div().placed_strip().flex().border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).children(cells.into_iter().enumerate().map(|(i, c)| div().flex_1().min_w_0().overflow_hidden().px(px(6.)).py(px(4.)).when(i > 0, |d| d.border_l_1().border_color(LINE)).child(c)))
@@ -159,7 +159,7 @@ fn cell(id: &'static str, name: impl Into<SharedString>, ink: Rgba, big: bool, v
 }
 /// A small button at the foot: its own room, dimmed when it can't be pressed.
 fn small(id: &'static str, sign: Option<char>, text: impl Into<SharedString>, says: Option<&'static str>, off: bool, go: impl Fn(&mut Window, &mut App) + 'static) -> gpui::Stateful<Div> {
-    button(id).h(px(20.)).num(XS).gap(px(5.)).children(sign.map(|c| icon(c, px(10.)))).child(text.into()).when(off, |d| d.opacity(0.55).cursor_default()).when(!off, |d| d.on_click(move |_, w, cx| { cx.stop_propagation(); go(w, cx) })).when_some(says, |d, t| d.tooltip(tip(t)))
+    div().placed(id).flex().flex_none().items_center().justify_center().h(px(20.)).px(px(8.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(PANEL_2).body(XS).text_color(FG).whitespace_nowrap().cursor_pointer().when(!off, |d| d.hover(|s| s.border_color(GOLD))).gap(px(5.)).children(sign.map(|c| icon(c, px(10.)))).child(text.into()).when(off, |d| d.opacity(0.55).cursor_default()).when(!off, |d| d.on_click(move |_, w, cx| { cx.stop_propagation(); go(w, cx) })).when_some(says, |d, t| d.tooltip(tip(t)))
 }
 /// "3 × Divine Orb" and what it comes to.
 fn row(ui: &Ui, id: SharedString, icon: &str, count: String, name: &str, of: item::Named, chaos: f64) -> Div {
@@ -236,7 +236,7 @@ impl NetWorthIcon {
         let stale = (s.stale > 0).then(|| {
             let days = woke_net::js::num(s.set["staleDays"].as_f64().unwrap_or(crate::listed::STALE_DAYS).max(1.));
             let dot = || div().child("·");
-            div().flex().flex_wrap().gap_x(px(4.)).num(XS).child(format!("{} unsold for {days}+ days", words::many(s.stale, "listing", "listings"))).child(dot())
+            div().flex().flex_wrap().gap_x(px(4.)).body(SM).child(format!("{} unsold for {days}+ days", words::many(s.stale, "listing", "listings"))).child(dot())
                 .child(small_link("stale-show", "Show").text_color(ACCENT).on_click(ui.tells(|| Do::Open { tab: "listed", spot: Some("stale") })))
                 .when(s.stale_new, |d| d.child(dot()).child(small_link("stale-hide", "Hide").tooltip(tip("Hide the number on the icon until another listing goes stale")).on_click(ui.tells(|| Do::HideStale))))
         });
@@ -247,7 +247,7 @@ impl NetWorthIcon {
             return all.child(dim(text));
         }
         if signed_out(s) { return all.child(dim("Signed out of pathofexile.com.")).child(div().flex().child(link("sign-in", GOLD).underline().child("Sign in in Settings").on_click(ui.tells(|| Do::Settings("Game & league"))))) }
-        let all = all.children(reader.error.as_ref().map(|e| div().num(XS).text_color(WARN).child(e.message.clone())));
+        let all = all.children(reader.error.as_ref().map(|e| div().body(SM).text_color(WARN).child(e.message.clone())));
         let Some(r) = &s.run else { return self.net_worth(all, ui, ink) };
         let (go, back) = (ink.tells("tab", "worth"), ink.tells("tab", "run"));
         let all = all.child(div().flex().child(segmented("card-tabs", self.worth, &[(false, "Run", None, FG), (true, "Net worth", None, FG)], on(move |worth: bool, _: &mut Window, cx: &mut App| if worth { go(cx) } else { back(cx) }))));
@@ -268,7 +268,7 @@ impl NetWorthIcon {
         let s = &ui.s;
         let (count, unit) = (r.maps + r.fights, unit_of(r.maps, r.fights));
         let head = div().flex().items_baseline().gap(px(8.)).child(div().placed("run").min_w_0().truncate().label(MD).text_color(GOLD).child(r.name.clone()))
-            .child(dim(format!("{} · {}", span((ui.now - r.start_at).max(0) as f64), if r.craft { "Crafting".into() } else { count_label(r.maps, r.fights) })).flex_none());
+            .child(dim(format!("{} · {}", span((ui.now - r.start_at).max(0) as f64), if r.craft { "Crafting".into() } else { count_label(r.maps, r.fights) })).digits().flex_none());
         let profit = div().flex().items_baseline().gap(px(8.)).child(div().placed("run-profit").num(px(20.)).text_color(tone(Some(r.profit_chaos))).child(ui.change(r.profit_chaos, 18.))).child(dim("profit"));
         let pair = |id: &'static str, name: &'static str, ink: Rgba, c: f64| div().placed(id).flex().justify_between().items_baseline().gap(px(8.)).pb(px(2.)).border_b_1().border_color(LINE).child(div().text_color(ink).child(name)).child(div().text_color(tone(Some(c))).child(ui.change(c, 13.)));
         let outside = (r.faustus_chaos != 0.).then(|| [
