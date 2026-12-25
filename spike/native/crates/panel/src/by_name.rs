@@ -208,13 +208,29 @@ impl NameTip {
         out.retain(|g| !g.is_empty());
         out
     }
-    fn noted(&self) -> Vec<Div> { self.note.iter().flat_map(|n| n.lines()).map(|l| lit(l.into(), div().max_w_full().text_color(DIM)).child(l.to_string())).collect() }
+    fn noted(&self) -> Vec<Div> { self.note.as_deref().map(note_lines).unwrap_or_default() }
+}
+fn note_lines(note: &str) -> Vec<Div> { note.lines().map(|l| lit(l.into(), div().max_w_full().text_color(DIM)).child(l.to_string())).collect() }
+/// An item's tooltip with its row's own lines in a frame under it.
+fn over_note(view: AnyView, note: Vec<Div>) -> Div {
+    div().flex().flex_col().items_start().child(view).when(!note.is_empty(), |d| d.child(tip_frame().mt(px(2.)).flex().flex_col().children(note)))
+}
+struct Noted { view: AnyView, note: String }
+impl Render for Noted { fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { over_note(self.view.clone(), note_lines(&self.note)) } }
+/// One item with its own mods, and its row's own lines under it.
+pub(crate) fn whole_tip(data: &Arc<GameData>, item: &Arc<serde_json::Value>, note: Option<&str>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let (data, item, note) = (data.clone(), item.clone(), note.map(String::from));
+    move |w, cx| {
+        let view = super::item_tip::bare(&data, &item, w, cx);
+        let view = match &note { Some(n) => cx.new(|_| Noted { view, note: n.clone() }).into(), None => view };
+        wrap(view, data.is_poe2(), cx)
+    }
 }
 impl Render for NameTip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.whole.is_none() { self.whole = self.unique(window, cx).or_else(|| self.gem(window, cx)) }
         let note = self.noted();
-        if let Some(view) = &self.whole { return div().flex().flex_col().items_start().child(view.clone()).when(!note.is_empty(), |d| d.child(tip_frame().mt(px(2.)).flex().flex_col().children(note))).children(self.price.as_ref().map(|p| tip_frame().p(px(0.)).mt(px(2.)).child(p.draw()))) }
+        if let Some(view) = &self.whole { return over_note(view.clone(), note).children(self.price.as_ref().map(|p| tip_frame().p(px(0.)).mt(px(2.)).child(p.draw()))) }
         let ink = match self.info.as_ref().map(|i| (i.namespace, i.trade_tag.is_some())) {
             Some((Namespace::Unique, _)) => UNIQUE,
             Some((Namespace::Gem, _)) => GEM,
