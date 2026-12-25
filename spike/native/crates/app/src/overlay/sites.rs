@@ -17,7 +17,7 @@ impl Overlay {
     }
     /// Painted last: once the frame is done, they go where it has them.
     pub(super) fn sites_ears(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let (me, had) = (cx.entity().downgrade(), !self.sites_at.is_empty());
+        let (me, had) = (cx.entity().downgrade(), !self.sites_at.borrow().is_empty());
         canvas(|_, _, _| (), move |_, _, w, cx| if had || site::any_drawn() { w.defer(cx, move |w, cx| { let _ = me.update(cx, |this, cx| this.sites_drawn(w, cx)); }) }).absolute().size_0()
     }
     fn sites_drawn(&mut self, w: &mut Window, cx: &mut Context<Self>) {
@@ -44,7 +44,7 @@ impl Overlay {
         };
         site::place(&now, cx);
         let now: Vec<_> = now.into_iter().map(|p| p.1).collect();
-        if self.sites_at != now { self.sites_at = now; self.see_tools(screen, cx) }
+        if *self.sites_at.borrow() != now { self.sites_at.replace(now); self.see_tools(screen, cx) }
     }
     pub(super) fn site_said(&mut self, id: u64, heard: &Heard, w: &mut Window, cx: &mut Context<Self>) {
         let owner = || site::window_of(id, self.windows.read(cx));
@@ -63,9 +63,7 @@ impl Overlay {
                 }
             }
             Heard::Key(key) => { self.say(format!("a key in a site: {key}")); match key.as_str() {
-                "Escape" => if !self.window_back_out(w, cx) { self.escape(cx) },
-                // One that is alone is out of sight with the overlay, and back with it: the same as Escape.
-                "Ctrl + W" => match owner() { Some(id) if self.by_itself(cx) == Some(id) => self.escape(cx), Some(id) => self.shut_own(id, cx), None => {} },
+                "Escape" | "Ctrl + W" => if !self.window_back_out(w, cx) { self.escape(cx) },
                 key if self.settings.borrow().value["overlayKey"] == key => self.leave(cx),
                 _ => {}
             } }

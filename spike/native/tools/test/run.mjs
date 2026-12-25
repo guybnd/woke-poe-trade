@@ -378,5 +378,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   if (process.platform !== 'win32' && !process.argv.includes('--list')) { console.log('This runs on Windows. Its own tests: node --test tools/test/*.test.mjs'); process.exit(2) }
-  process.exit(await main(process.argv.slice(2), windows()))
+  const code = await main(process.argv.slice(2), windows())
+  // Into a pipe, what was said last is still on its way.
+  process.stdout.write('', () => process.exit(code))
 }

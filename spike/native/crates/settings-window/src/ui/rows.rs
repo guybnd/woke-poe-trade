@@ -10,7 +10,7 @@ use std::time::Instant;
 use woke_options::{At, Button, Control, Do, Docs, Dress, Hands, List, Page, Part, Place, Row, See, Unit, Which, same};
 use woke_ui::parts::bits::{Spot, check, ghost, icon_button, words};
 use woke_ui::parts::carved;
-use woke_ui::parts::choose::{choose, maybe_number, number_box, segmented, segmented_some};
+use woke_ui::parts::choose::{choose, maybe_number, number_box, number_field, segmented, segmented_some};
 use woke_ui::parts::entry::{There, lines_box, path_box, text_box, whole_box, whole_text_box};
 use woke_ui::parts::hotkey::{Rules, hotkey};
 use woke_ui::parts::ink;
@@ -20,12 +20,18 @@ use woke_ui::parts::slider::{Range, slider};
 use woke_ui::parts::states::{chip_button, empty_with, sign};
 use woke_ui::parts::{On, on};
 use woke_ui::places::{Placed as _, spot as place, word};
+use woke_ui::text_input::well;
 use woke_ui::widgets::{button, tip};
 use woke_window::Say;
 
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
 fn id(s: String) -> SharedString { s.into() }
 pub(super) fn fold_key(cell: &Cell, part: usize) -> SharedString { format!("{}-part-{part}", cell.key).into() }
+/// Which of the parts in tabs is seen: the one picked, else the one it opens on.
+pub(super) fn open_tab(page: &Page, picked: &Option<SharedString>, see: &See) -> Option<usize> {
+    let all = || page.parts.iter().enumerate().filter_map(|(i, p)| Some((i, p.tab.as_ref()?)));
+    all().find(|(_, t)| Some(&t.name) == picked.as_ref()).or_else(|| all().find(|(_, t)| picked.is_none() && (t.first)(see))).or_else(|| all().next()).map(|t| t.0)
+}
 /// How wide the tools' list is, and one of many short rows.
 const TOOLS: f32 = 624.;
 const CLOSE: f32 = 576.;
@@ -69,8 +75,12 @@ impl SettingsWindow {
         let mut out = div().flex().flex_col().flex_none().gap(px(if self.in_setup { 16. } else { 20. }));
         let here = |p: &Part| p.when.as_ref().is_none_or(|f| f(&see)) && p.rows.iter().any(|r| r.here(&see));
         // The tools stand in one box, their bars across it.
-        let mut tools: Option<Div> = None;
+        let (mut tools, mut tabs): (Option<Div>, bool) = (None, false);
         for (i, p) in page.parts.iter().enumerate().filter(|(_, p)| here(p)) {
+            if p.tab.is_some() {
+                if !std::mem::replace(&mut tabs, true) { out = out.children(tools.take()).child(self.tabbed(cell, page, docs, w, cx)) }
+                continue
+            }
             let part = self.part(cell, i, p, docs, w, cx);
             if p.dress == Dress::Tools {
                 let boxed = tools.take().unwrap_or_else(|| div().flex().flex_col().flex_none().when(!self.in_setup, |d| d.w_full().max_w(woke_ui::look::wide(TOOLS)).pb(px(6.)).bg(PANEL).border_1().border_color(LINE)));
@@ -150,6 +160,56 @@ impl SettingsWindow {
         if p.columns < 2 { return out.children(rows) }
         let wide = relative(1. / f32::from(p.columns));
         out.child(div().flex().flex_wrap().children(rows.into_iter().map(|r| div().w(wide).pr(px(20.)).child(r))))
+    }
+    /// The parts of a page in tabs, as one: a table of the open one's rows, in a list of its own.
+    fn tabbed(&mut self, cell: &Cell, page: &Rc<Page>, docs: &Docs, w: &mut Window, cx: &mut Context<Self>) -> Div {
+        let see = See { docs, tool: cell.tool, poe2: self.poe2 };
+        let Some((p, tab)) = open_tab(page, &self.tab, &see).and_then(|i| Some((&page.parts[i], page.parts[i].tab.as_ref()?))) else { return div() };
+        let title: SharedString = p.title.split(':').next().unwrap_or_default().to_string().into();
+        let grid = || div().flex().flex_none().items_center().gap(px(8.)).w_full();
+        let (source, share, reset) = (woke_ui::look::wide(112.), woke_ui::look::wide(80.), woke_ui::look::wide(51.));
+        let link = |id: SharedString| div().placed(id).relative().flex_none().body(SM).text_color(ACCENT).cursor_pointer().reach().hover(|s| s.underline());
+        let mut under: Vec<AnyElement> = vec![];
+        let mut rows: Vec<AnyElement> = vec![];
+        for r in p.rows.iter().filter(|r| r.here(&see)) {
+            let of = Cell { key: id(format!("{}.{}", cell.key, r.id)), tool: cell.tool };
+            if let Control::Buttons(all) = &r.control {
+                for b in all.iter().filter(|b| b.when.as_ref().is_none_or(|f| f(&see))) {
+                    let (act, words, of) = (b.act.clone(), b.words.clone(), of.clone());
+                    under.push(link(id(format!("{}-b", of.key))).mt(px(4.)).self_start().children(word(|| words.clone())).child(words.clone()).on_click(cx.listener(move |this, _, w, cx| this.act(&act, words.clone(), &of, w, cx))).into_any_element());
+                }
+                continue
+            }
+            let name = r.label.clone();
+            let from: SharedString = r.shown.as_ref().map(|f| f(&see)).unwrap_or_default().into();
+            let set_to = word(|| r.at().map_or(String::new(), |at| format!("= {}", r.says(&see.get(at), &see))));
+            let found = self.is_target(&name);
+            self.in_tab |= found.is_some();
+            let back = r.changed(&see).zip(r.at().cloned());
+            let ink = r.tag.as_ref().map_or(DIM, |f| f(&see));
+            self.sums = true;
+            let control = self.control(&of, r, &name, false, docs, w, cx);
+            self.sums = false;
+            rows.push(grid().relative().py(px(3.)).border_t_1().border_color(LINE_SOFT).body(MD).text_color(FG).children(place(|| format!("row {name}"))).children(set_to).when_some(found, |d, spot| d.bg(ACCENT_SOFT).child(spot.mark()))
+                .child(div().relative().flex_1().min_w_0().truncate().children(word(|| name.clone())).child(name.clone()))
+                .child(div().relative().flex_none().w(source).truncate().text_size(SM).text_color(ink).children(word(|| from.clone())).child(from))
+                .child(div().flex_none().w(share).children(control))
+                .child(div().flex().flex_none().justify_end().w(reset).children(back.map(|(first, at)| {
+                    let (of, name) = (of.clone(), name.clone());
+                    link(id(format!("reset-{}", of.key))).child("Reset").on_click(cx.listener(move |this, _, _, cx| this.put(&of, &at, first.clone(), name.clone(), false, cx)))
+                }))).into_any_element());
+        }
+        let all = page.parts.iter().filter_map(|p| p.tab.as_ref()).map(|t| woke_ui::parts::tabs::tab(t.name.clone(), t.name.clone())).collect();
+        let pick = told(cx, |this, t: SharedString, _, cx| { this.tab = Some(t); this.tab_list.set_offset(point(px(0.), px(0.))); cx.notify() });
+        let (list, was) = (self.tab_list.clone(), self.tab_list.offset().y);
+        div().flex().flex_col().flex_none().w_full().max_w(woke_ui::look::wide(CLOSE))
+            .child(div().relative().mt(px(4.)).body(MD).text_color(FG).children(word(|| title.clone())).child(title).when_some(self.met(&p.title, true), |d, spot| d.bg(ACCENT_SOFT).child(spot.mark())))
+            .child(div().pt(px(2.)).pb(px(8.)).body(SM).line_height(relative(1.5)).text_color(DIM).child(words(&p.hint)))
+            .child(woke_ui::parts::tabs::tabs("tabs", &tab.name, all, woke_ui::look::art(self.poe2), pick, w, cx))
+            .child(grid().mt(px(6.)).py(px(3.)).body(SM).text_color(DIM).child(div().relative().flex_1().min_w_0().children(word(|| tab.what.clone())).child(tab.what.clone())).child(div().flex_none().w(source).child("Source")).child(div().flex_none().w(share).text_right().whitespace_nowrap().child("% of results")).child(div().flex_none().w(reset)))
+            // The wheel is the list's as long as it moves, then the page's.
+            .child(div().placed("tab-list").on_scroll_wheel(move |_, _, cx| if list.offset().y.clamp(-list.max_offset().y, px(0.)) != was { cx.stop_propagation() }).child(div().id("tab-rows").flex().flex_col().max_h(woke_ui::look::tall(320.)).overflow_y_scroll().track_scroll(&self.tab_list).children(rows)))
+            .children(under)
     }
     /// "Turn it on?", under the row that asks first.
     fn asks_first(&mut self, cell: &Cell, r: &Row, name: &SharedString, cx: &mut Context<Self>) -> Option<Div> {
@@ -261,7 +321,7 @@ impl SettingsWindow {
         let control = self.control(&cell, r, &name, off, docs, w, cx);
         let ask = self.asks_first(&cell, r, &name, cx);
         // Without words of its own it starts where they would.
-        let bare = r.label.is_empty() && r.shown.is_none() && !matches!(r.control, Control::Buttons(_));
+        let bare = r.label.is_empty() && r.shown.is_none() && !matches!(r.control, Control::Buttons(_)) || matches!(r.control, Control::Own(_));
         let right = div().flex().items_center().gap(px(8.)).children(r.before.as_ref().map(|f| f(&see)).filter(|t| !t.is_empty()).map(|t| { div().relative().flex_none().num(MD).text_color(FG).children(word(|| t.clone())).child(t) })).children(status).children(control).children(beside);
         // Its words in the left two fifths, the control beside them.
         let empty = r.label.is_empty() || matches!(r.control, Control::Note) && r.beside.is_empty() && r.status.is_none();
@@ -282,7 +342,7 @@ impl SettingsWindow {
         let (act, sure, cell) = (b.act.clone(), b.sure.is_some(), cell.clone());
         let what: SharedString = if matches!(act, Do::Change(..)) { b.words.clone() } else { label.clone() };
         let face = if b.quiet { ghost(key.clone()) } else { button(key.clone()).reach() };
-        let face = face.children(b.sign.map(|s| icon(s, XS))).children(word(|| says.clone())).when(!says.is_empty(), |d| d.child(says)).when(!b.says.is_empty(), |d| d.tooltip(tip(b.says.clone())));
+        let face = face.children(b.sign.map(|s| if s == woke_ui::signs::DISCORD { woke_ui::signs::discord_in_text(woke_ui::look::tall(12.5)).into_any_element() } else { icon(s, XS).into_any_element() })).children(word(|| says.clone())).when(!says.is_empty(), |d| d.child(says)).when(!b.says.is_empty(), |d| d.tooltip(tip(b.says.clone())));
         Some(face.when(off, |b| b.opacity(0.45).cursor_default()).when(!off, |b| b.on_click(cx.listener(move |this, _, w, cx| {
             if sure && !asks { this.sure = Some(key.clone()); return cx.notify() }
             this.sure = None;
@@ -401,11 +461,17 @@ impl SettingsWindow {
                 let (set, from, to) = (self.sets(cell, at, name, true, cx), *from, *to);
                 let unit = match unit { Unit::Is(u) => u.to_string(), Unit::Now(f) => f(&see) };
                 let field = if *clears {
-                    maybe_number(key, woke_ui::steps::Steps::within(from, to).at(now.as_f64()), placeholder.clone(), 72., on(move |n: Option<f64>, w, cx| match n {
+                    let (now, set) = (woke_ui::steps::Steps::within(from, to).at(now.as_f64()), on(move |n: Option<f64>, w: &mut Window, cx: &mut App| match n {
                         None => set(Value::Null, w, cx),
                         Some(n) if n >= from && n <= to => set(woke_options::num(n), w, cx),
                         _ => w.refresh(),
-                    }), w, cx)
+                    }));
+                    if self.sums {
+                        let (field, focused) = number_field(key, now, placeholder.clone(), set, w, cx);
+                        field.update(cx, |f, _| { f.set_align(gpui::TextAlign::Right); f.set_colour(FG) });
+                        return Some(well(focused).flex().items_center().w_full().h(woke_ui::look::tall(22.)).px(px(4.)).child(div().flex_1().min_w_0().child(field)).into_any_element())
+                    }
+                    maybe_number(key, now, placeholder.clone(), 72., set, w, cx)
                 } else { number_box(key, woke_ui::steps::Steps::within(from, to).at(now.as_f64().unwrap_or(0.)), 64., on(move |n: f64, w, cx| if n >= from && n <= to { set(woke_options::num(n), w, cx) } else { w.refresh() }), w, cx) };
                 div().flex().flex_none().items_center().gap(px(6.)).child(field).when(!unit.is_empty(), |d| d.child(div().text_color(DIM).child(unit))).into_any_element()
             }

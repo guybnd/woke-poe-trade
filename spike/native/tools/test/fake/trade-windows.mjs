@@ -172,7 +172,7 @@ export default ({ game, how, say, where, gets }) => {
       if (on('filter')) field = 'filter'
       else if (on('beside')) { if (!broken && how !== 'unseen-page' && !(how === 'under' && ups > 2) && !(how === 'too-small' && mouse[0] > first[0] + 600) && !(how === 'left-behind' && !inside(mouse, first))) { field = 'page'; ask('/said?click') } }
     }
-    if (on('close', w)) { opened = null; note = null; return }
+    if (on('close', w)) { if (site && how === 'stays') return; if (site && !site.live) leave(); opened = null; note = null; return }
     if (front && !card) { if (how === 'in-the-way' && site) ask('/said?click'); else gets('click') }
   }
   const app = {
@@ -204,7 +204,7 @@ export default ({ game, how, say, where, gets }) => {
       }
       if (what === 'key') {
         if (rest === 'Enter' && picker) { picker = false; opened = typed === 'trades' ? 'trades' : 'searches'; open++ } else if (rest === 'Delete') search = ''
-        else if (rest === 'Escape' && field === 'page' && how !== 'stuck') { field = null; app.front = true } else if (rest === 'Escape' && !front && !field && !opened) { app.front = true; if (how === 'escape-leaks') gets('Escape') } else if (rest === 'Ctrl+W' && field === 'page' && how !== 'stays') { leave(); opened = null } else if (rest === 'K' && front && how !== 'eats-keys') gets('K')
+        else if ((rest === 'Escape' || rest === 'Ctrl+W') && field === 'page' && how !== 'stuck') { field = null; app.front = true } else if (rest === 'Escape' && !front && !field && !opened) { app.front = true; if (how === 'escape-leaks') gets('Escape') } else if (rest === 'K' && front && how !== 'eats-keys') gets('K')
       }
       if (what === 'clip') { if (rest) { clip = rest; told = 'true' } else told = clip }
       if (what === 'sound') { told = String(Date.now() < loud || how === 'noisy' ? 300 : 0) }

@@ -431,7 +431,7 @@ pub fn install(_: bool) -> Page {
             Row::switch("crash", "Offer to report a crash", app("crashPrompt"), true).hint("After a crash, the next start asks whether to open a ready-made report. Nothing is sent by itself."),
             Row::buttons("crashes", "Crash reports folder", vec![ask("Open folder", "crash-folder")]),
             Row::buttons("report", "Report an issue", vec![ask("Report an issue…", "report").sign('\u{f188}')]).hint("A bug or an idea. Opens a pre-filled GitHub issue in your browser; nothing is sent by itself."),
-            Row::buttons("discord", "Discord", vec![link("Join the Discord", DISCORD).sign('\u{f086}')]).hint("Ask questions and share ideas with other players. Opens in your browser."),
+            Row::buttons("discord", "Discord", vec![link("Join the Discord", DISCORD).sign(woke_ui::signs::DISCORD)]).hint("Ask questions and share ideas with other players. Opens in your browser."),
         ])
         .part("Setup", vec![Row::buttons("setup", "Setup window", vec![ask("Open setup again", "setup-open")]).hint("The first-run guide: finds the game log and picks modules. Opens as its own window.")])
 }
@@ -441,7 +441,7 @@ pub fn performance(_: bool) -> Page {
     Page::new("").ask("perf-stats", Value::Null).part("", vec![
         Row::switch("more", "Advanced", more, false).no_reset().shown(|see| says::health(&see.get(&asked("perf-stats")))).tag(|see| says::light(&see.get(&asked("perf-stats")))),
     ]).dress(Dress::Light).part("", vec![
-        Row::block("report", "This session", |see| says::report(&see.get(&asked("perf-stats")))).when(move |see| see.on(&m)).hint("Updates every few seconds while this page is open. \"p95\" is the slowest of the usual cases (95th percentile of the last 50). To share the numbers, copy them."),
+        Row::own("report", "This session", |see, _, w, cx| super::numbers::numbers(&see.get(&asked("perf-stats")), w, cx)).when(move |see| see.on(&m)),
     ])
 }
 pub fn debug(_: bool) -> Page {

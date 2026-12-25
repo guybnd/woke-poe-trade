@@ -517,10 +517,10 @@ impl Tool for MarketIcon {
             let x = &r.watched;
             let above = x.past == Some(Side::Above);
             names(div().placed(SharedString::from(format!("past-{}", x.name))), named_of(&x.kind, &x.name, &x.variant), ink.popups(), Vec::new).flex().items_center().justify_between().gap(ink.px(8.)).child(full_name(&x.kind, &x.name, &x.variant).text_color(FG).text_size(ink.px(13.)))
-                .child(div().flex().flex_none().items_center().gap(ink.px(4.)).text_color(if above { UP } else { DOWN }).children(r.now.map(|c| window_price(&s.rates.format(c, Show::Auto, x.name == "Exalted Orb"), 13. * ink.z, s.poe2))).children(x.past.and_then(|p| x.text(p, &s.rates))))
+                .child(div().flex().flex_none().items_center().gap(ink.px(4.)).text_color(if above { UP } else { DOWN }).children(r.now.map(|c| window_price(&grouped(&s.rates.format(c, Show::Auto, x.name == "Exalted Orb")), 13. * ink.z, s.poe2))).children(x.past.and_then(|p| x.text(p, &s.rates))))
         };
         let divine = s.rates.divine.filter(|d| *d > 0.).map(|d| match s.rates.exalt.filter(|e| *e > 0.) { Some(e) => format!("Divine {} ex · poe.ninja", js::num(js::round(d / e))), None => format!("Divine {}c · poe.ninja", js::num(js::round(d))) });
-        ink.col(2.).px(ink.px(PAD)).pt(ink.px(4.)).pb(ink.px(6.)).num(ink.px(13.)).children(s.past().map(row)).children(divine.map(|d| div().mt(ink.px(4.)).num(ink.px(11.)).text_color(FAINT).child(d))).into_any_element()
+        ink.col(2.).px(ink.px(PAD)).pt(ink.px(4.)).pb(ink.px(6.)).num(ink.px(13.)).children(s.past().map(row)).children(divine.map(|d| div().mt(ink.px(4.)).body(ink.px(11.)).text_color(FAINT).child(d))).into_any_element()
     }
     fn act(&mut self, act: &str, _: &str, _: &mut World) { if act == "seen" { self.0.act(Do::Seen) } }
     fn opened(&mut self, on: bool, _: &mut World) { if on { self.0.act(Do::Seen) } }

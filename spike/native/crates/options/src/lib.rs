@@ -41,6 +41,15 @@ pub struct Part {
     /** Over the switches of its rows, when each has several. */ pub heads: &'static [&'static str],
     pub when: Option<When>,
     pub dress: Dress,
+    pub tab: Option<Tab>,
+}
+/// One of several alike, side by side: all of them take the place of the first, one is seen at a time.
+pub struct Tab {
+    pub name: SharedString,
+    /// What a row is: over their names.
+    pub what: SharedString,
+    /// The one it opens on.
+    pub first: When,
 }
 /// How the rows of a part are drawn, where they aren't a setting per line.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
@@ -68,6 +77,8 @@ impl Page {
     /// Folded, until `at` says it's open.
     pub fn folded_at(mut self, at: Place) -> Page { if let Some(p) = self.parts.last_mut() { p.folded = true; p.open_at = Some(at) } self }
     pub fn heads(mut self, heads: &'static [&'static str]) -> Page { if let Some(p) = self.parts.last_mut() { p.heads = heads } self }
+    /// See `Tab`. Its rows' words under the name stand in a column of their own, in the row's colour.
+    pub fn tab(mut self, name: impl Into<SharedString>, what: impl Into<SharedString>, first: impl Fn(&See) -> bool + 'static) -> Page { if let Some(p) = self.parts.last_mut() { p.tab = Some(Tab { name: name.into(), what: what.into(), first: Rc::new(first) }) } self }
     pub fn dress(mut self, dress: Dress) -> Page { if let Some(p) = self.parts.last_mut() { p.dress = dress } self }
     /// All of it is only there then.
     pub fn when(mut self, f: impl Fn(&See) -> bool + 'static) -> Page { if let Some(p) = self.parts.last_mut() { p.when = Some(Rc::new(f)) } self }

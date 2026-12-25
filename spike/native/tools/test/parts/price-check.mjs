@@ -1455,7 +1455,7 @@ const beside = {
     } catch (e) { web.shut(); throw e }
   },
   parts: [
-    of('price-check-window/pinned-beside', 120, "A check that isn't pinned has the overlay to itself. Pinned, the toolbar is beside it, also when the overlay is opened again: All tools lies over the check and opens a tool, whose site takes a click, and Ctrl + W there shuts that window only. Unpinned, the toolbar goes.", 'The trade site itself: the page is one of this PC.', async (c, finds, ctx, s) => {
+    of('price-check-window/pinned-beside', 120, "A check that isn't pinned has the overlay to itself. Pinned, the toolbar is beside it, also when the overlay is opened again: All tools lies over the check and opens a tool, whose site takes a click, and Ctrl + W there goes back to the game. That window shut, the check and the toolbar stay. Unpinned, the toolbar goes.", 'The trade site itself: the page is one of this PC.', async (c, finds, ctx, s) => {
       const { p } = ctx, said = s.site.said
       // By what only this window has: a tool's has a cross too.
       const check = () => p.place(O, 'league'), bar = () => p.place(O, 'all-tools')
@@ -1507,12 +1507,14 @@ const beside = {
       await p.keep('site')
       await p.got()
       await p.key('Ctrl+W')
-      finds.check('Ctrl + W in the site shuts its window', await p.gone(O, SEARCHES))
+      finds.check('Ctrl + W in the site goes back to the game', await p.wait(() => p.front(), 2000))
+      const got = await p.got()
+      finds.check('the game got no Ctrl + W', !got.includes('W'), got)
+      if (!await p.overlay(true)) throw new NotReached("the overlay didn't open")
+      if (!finds.check("the tool's window shuts", await shutWindow(p, SEARCHES), there())) return
       await c.quiet()
       both('and only that')
       finds.check('the overlay still has the keyboard', !await p.front())
-      const got = await p.got()
-      finds.check('the game got no Ctrl + W', !got.includes('W'), got)
 
       await p.tap(O, 'pin')
       finds.check('unpinned, the toolbar goes and the check stays', await p.gone(O, 'all-tools') && check(), there())

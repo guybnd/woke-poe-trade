@@ -75,7 +75,10 @@ export default ({ game, how, say, where, gets }) => {
       if (how === 'skeleton' && now === 1) return
       if (now === 2) put('no-prices', [X, Y + 120, W, 60]); else for (let i = 0; i <= (how === 'one-list' ? 0 : now); i++) row(i, ['One', '5 c'])
     }
-    if (opened === SETTINGS) words.push([how === 'weights-away' ? 'Movers' : `Drop weights: ${tool(FLIPS).family}`, [X + 50, Y + 200, 200, 20]])
+    if (opened === SETTINGS) {
+      words.push([how === 'weights-away' ? 'Movers' : 'Drop weights', [X + 50, Y + 200, 200, 20]])
+      words.push([tool(FLIPS).family.replace(/s$/, ''), [X + 50, Y + 260, 200, 20]])
+    }
     if (opened === DUST) {
       put('box Unique or base', [X + 10, Y + 70, 200, 20])
       UNIQUES.filter(u => how === 'dust-all' || u[0].toLowerCase().includes(find.toLowerCase())).forEach((u, i) => { const at = row(i, [u[0], `${u[1]} c`]); put('bought', [X + 660, at[1] + 4, 20, 20]) })
