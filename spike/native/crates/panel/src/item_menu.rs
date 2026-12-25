@@ -222,8 +222,7 @@ pub(crate) fn layer<V: MenuHost>(m: &ItemMenu, unit: PriceUnit, poe2: bool, cx: 
     deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(
         woke_ui::widgets::on_sheet(div().placed("item-menu").occlude().min_w(px(if wide { 320. } else { 200. })).max_w(px(420.)).p(px(4.)).flex().flex_col()
             .body(MD).text_color(FG)
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| { *this.item_menu() = None; cx.notify() }))
-            .children(item).children(units)))).with_priority(10).into_any_element()
+            .children(item).children(units)).on_mouse_down_out(cx.listener(|this, _, _, cx| { *this.item_menu() = None; cx.notify() })))).with_priority(10).into_any_element()
 }
 
 /// Items by name for the tools' own windows (`woke_ui::parts::item`). One is of

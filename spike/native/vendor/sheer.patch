@@ -64,7 +64,7 @@ index af7b68a77..f41f943c2 100644
      /// the returned [Hitbox] during `paint` or in an event handler
      /// to determine whether the inserted hitbox was the topmost.
 diff --git a/spike/native/vendor/gpui/src/zoom.rs b/spike/native/vendor/gpui/src/zoom.rs
-index 42615ecca..da9b5918f 100644
+index 42615ecca..f26aafbe9 100644
 --- a/spike/native/vendor/gpui/src/zoom.rs
 +++ b/spike/native/vendor/gpui/src/zoom.rs
 @@ -9,7 +9,7 @@
@@ -76,7 +76,7 @@ index 42615ecca..da9b5918f 100644
  };
  use std::cell::Cell;
  use std::ops::Range;
-@@ -113,9 +113,18 @@ impl Window {
+@@ -113,9 +113,22 @@ impl Window {
          let was = std::mem::replace(&mut self.palette, palette);
          and_then_always(self, f, |this| this.palette = was)
      }
@@ -89,6 +89,10 @@ index 42615ecca..da9b5918f 100644
 +    pub fn painted(&self, color: Hsla) -> Hsla {
          self.palette.as_ref().map_or(color, |p| p.of(color))
      }
++    /// What `f` paints, in the very colours it names.
++    pub fn plain<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
++        self.with_palette(None, f)
++    }
 +    /// What `f` paints, `opacity` as strong.
 +    pub fn faded<R>(&mut self, opacity: f32, f: impl FnOnce(&mut Self) -> R) -> R {
 +        self.with_element_opacity(Some(opacity), f)
@@ -96,7 +100,7 @@ index 42615ecca..da9b5918f 100644
      pub(crate) fn painted_ground(&self, mut ground: Background) -> Background {
          if let Some(p) = &self.palette {
              ground.solid = p.of(ground.solid);
-@@ -144,6 +153,18 @@ pub(crate) fn zoom_bounds(bounds: Bounds<Pixels>, zoom: f32) -> Bounds<Pixels> {
+@@ -144,6 +157,18 @@ pub(crate) fn zoom_bounds(bounds: Bounds<Pixels>, zoom: f32) -> Bounds<Pixels> {
      Bounds { origin: bounds.origin * zoom, size: bounds.size.map(|v| v * zoom) }
  }
  
@@ -115,7 +119,7 @@ index 42615ecca..da9b5918f 100644
  /// Draws `child` at `zoom` times its size.
  pub fn zoomed(zoom: f32, child: impl IntoElement) -> Zoomed {
      Zoomed { zoom: usable(zoom), text: None, palette: None, child: child.into_any_element() }
-@@ -163,7 +184,10 @@ pub fn recolored(palette: Option<Rc<Palette>>, child: impl IntoElement) -> Zoome
+@@ -163,7 +188,10 @@ pub fn recolored(palette: Option<Rc<Palette>>, child: impl IntoElement) -> Zoome
  /// Colours and what is drawn in their place. Only the very same colour is
  /// changed, also in how see-through it is.
  #[derive(Default)]
@@ -127,7 +131,7 @@ index 42615ecca..da9b5918f 100644
  
  impl Palette {
      /// The first of two for the same colour counts.
-@@ -171,11 +195,12 @@ impl Palette {
+@@ -171,11 +199,12 @@ impl Palette {
          let mut all: Vec<_> = colors.into_iter().map(|(a, b)| (bits(a.into()), b.into())).collect();
          all.sort_by_key(|c| c.0);
          all.dedup_by_key(|c| c.0);

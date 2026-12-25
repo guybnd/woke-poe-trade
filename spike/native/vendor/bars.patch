@@ -242,10 +242,26 @@ index 000000000..53a837f3f
 +    }
 +}
 diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
-index 1b1a89ecc..6b89c66c9 100644
+index 1b1a89ecc..cc1f97b6c 100644
 --- a/spike/native/vendor/gpui/src/elements/div.rs
 +++ b/spike/native/vendor/gpui/src/elements/div.rs
-@@ -2089,28 +2089,34 @@ impl Element for Div {
+@@ -1991,6 +1991,15 @@ impl ParentElement for Div {
+     }
+ }
+ 
++/// Whether `child` lies inside `bounds`: whole device pixels at a zoom of 1.35 don't add up exactly.
++fn covers(bounds: &Bounds<Pixels>, child: &Bounds<Pixels>) -> bool {
++    let near = px(0.1);
++    child.left() >= bounds.left() - near
++        && child.top() >= bounds.top() - near
++        && child.right() <= bounds.right() + near
++        && child.bottom() <= bounds.bottom() + near
++}
++
+ impl Element for Div {
+     type RequestLayoutState = DivFrameState;
+     type PrepaintState = Option<Hitbox>;
+@@ -2089,28 +2098,34 @@ impl Element for Div {
              *handle.last_origin.borrow_mut() = bounds.origin - window.element_offset();
          }
          let content_size = if request_layout.child_layout_ids.is_empty() {
@@ -259,7 +275,7 @@ index 1b1a89ecc..6b89c66c9 100644
 -                child_min = child_min.min(&child_bounds.origin);
 -                child_max = child_max.max(&child_bounds.bottom_right());
 +                // What only lies over this box says nothing of how much there is to scroll.
-+                if !(window.floats(*child_layout_id) && bounds.intersect(&child_bounds) == child_bounds) {
++                if !(window.floats(*child_layout_id) && covers(&bounds, &child_bounds)) {
 +                    child_min = child_min.min(&child_bounds.origin);
 +                    child_max = child_max.max(&child_bounds.bottom_right());
 +                }
@@ -273,7 +289,7 @@ index 1b1a89ecc..6b89c66c9 100644
 -                child_min = child_min.min(&child_bounds.origin);
 -                child_max = child_max.max(&child_bounds.bottom_right());
 +                // What only lies over this box says nothing of how much there is to scroll.
-+                if !(window.floats(*child_layout_id) && bounds.intersect(&child_bounds) == child_bounds) {
++                if !(window.floats(*child_layout_id) && covers(&bounds, &child_bounds)) {
 +                    child_min = child_min.min(&child_bounds.origin);
 +                    child_max = child_max.max(&child_bounds.bottom_right());
 +                }
@@ -287,7 +303,7 @@ index 1b1a89ecc..6b89c66c9 100644
          };
  
          self.interactivity.prepaint(
-@@ -2258,6 +2264,7 @@ pub struct Interactivity {
+@@ -2258,6 +2273,7 @@ pub struct Interactivity {
      pub(crate) mouse_move_listeners: Vec<MouseMoveListener>,
      pub(crate) mouse_exit_listeners: Vec<MouseExitListener>,
      pub(crate) file_drop_exit_listeners: Vec<FileDropExitListener>,
@@ -295,7 +311,7 @@ index 1b1a89ecc..6b89c66c9 100644
      pub(crate) scroll_listeners: Vec<ScrollListener>,
      pub(crate) pinch_listeners: Vec<PinchListener>,
      pub(crate) back_gesture_listeners: Vec<BackGestureListener>,
-@@ -2381,7 +2388,13 @@ impl Interactivity {
+@@ -2381,7 +2397,13 @@ impl Interactivity {
                      );
                  }
  
@@ -310,7 +326,7 @@ index 1b1a89ecc..6b89c66c9 100644
                  let layout_id = f(style, window, cx);
                  (layout_id, element_state)
              },
-@@ -2501,6 +2514,31 @@ impl Interactivity {
+@@ -2501,6 +2523,31 @@ impl Interactivity {
                              let result = window.with_element_opacity(style.opacity, |window| {
                                  f(&style, scroll_offset, hitbox, window, cx)
                              });
@@ -342,7 +358,7 @@ index 1b1a89ecc..6b89c66c9 100644
                              (result, element_state)
                          },
                      )
-@@ -2537,6 +2575,35 @@ impl Interactivity {
+@@ -2537,6 +2584,35 @@ impl Interactivity {
              || window.is_inspector_picking(cx)
      }
  
@@ -378,7 +394,7 @@ index 1b1a89ecc..6b89c66c9 100644
      fn clamp_scroll_position(
          &self,
          bounds: Bounds<Pixels>,
-@@ -2544,11 +2611,6 @@ impl Interactivity {
+@@ -2544,11 +2620,6 @@ impl Interactivity {
          window: &mut Window,
          _cx: &mut App,
      ) -> Point<Pixels> {
@@ -390,7 +406,7 @@ index 1b1a89ecc..6b89c66c9 100644
          if let Some(scroll_offset) = self.scroll_offset.as_ref() {
              let mut scroll_to_bottom = false;
              if let Some(scroll_handle) = self.tracked_scroll_handle.as_ref() {
-@@ -2568,26 +2630,7 @@ impl Interactivity {
+@@ -2568,26 +2639,7 @@ impl Interactivity {
                  .as_ref()
                  .map(|handle| handle.0.borrow_mut());
  
@@ -418,7 +434,7 @@ index 1b1a89ecc..6b89c66c9 100644
              // Clamp scroll offset in case scroll max is smaller now (e.g., if children
              // were removed or the bounds became larger).
              let mut scroll_offset = scroll_offset.borrow_mut();
-@@ -2730,6 +2773,12 @@ impl Interactivity {
+@@ -2730,6 +2782,12 @@ impl Interactivity {
                                          }
  
                                          f(&style, window, cx);
@@ -431,7 +447,7 @@ index 1b1a89ecc..6b89c66c9 100644
  
                                          if let Some(_hitbox) = hitbox {
                                              #[cfg(any(feature = "inspector", debug_assertions))]
-@@ -3755,6 +3804,12 @@ pub struct InteractiveElementState {
+@@ -3755,6 +3813,12 @@ pub struct InteractiveElementState {
      /// or visible tooltip is still hovered after the element has moved.
      tooltip_source_bounds: Option<Rc<Cell<Bounds<Pixels>>>>,
      long_press_tooltip_active: Option<Rc<Cell<bool>>>,
@@ -444,7 +460,7 @@ index 1b1a89ecc..6b89c66c9 100644
  }
  
  /// Whether or not the element or a group that contains it is clicked by the mouse.
-@@ -4378,6 +4433,7 @@ struct ScrollHandleState {
+@@ -4378,6 +4442,7 @@ struct ScrollHandleState {
      ongoing_scroll: Rc<RefCell<OngoingScroll>>,
      bounds: Bounds<Pixels>,
      max_offset: Point<Pixels>,
@@ -452,7 +468,7 @@ index 1b1a89ecc..6b89c66c9 100644
      child_bounds: Vec<Bounds<Pixels>>,
      scroll_to_bottom: bool,
      overflow: Point<Overflow>,
-@@ -4425,6 +4481,11 @@ impl ScrollHandle {
+@@ -4425,6 +4490,11 @@ impl ScrollHandle {
          self.0.borrow().max_offset
      }
  

@@ -46,8 +46,7 @@ impl Panel {
             woke_ui::widgets::on_sheet(div().placed("menu").occlude().track_focus(&self.menu_focus).min_w(look::wide(200.)).max_w(look::wide(if item.is_some() { 420. } else { 320. })).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.menu_key(e, cx)))
-                .on_mouse_down_out(cx.listener(move |this, _, _, cx| shut(this, cx)))
-                .children(item).children(lines)))).with_priority(10).into_any_element())
+                .children(item).children(lines)).on_mouse_down_out(cx.listener(move |this, _, _, cx| shut(this, cx))))).with_priority(10).into_any_element())
     }
 
     fn menu_line(&self, m: &Menu, i: usize, e: &Entry, cx: &mut Context<Self>) -> AnyElement {

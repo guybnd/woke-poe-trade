@@ -230,7 +230,7 @@ impl Render for NameTip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.whole.is_none() { self.whole = self.unique(window, cx).or_else(|| self.gem(window, cx)) }
         let note = self.noted();
-        if let Some(view) = &self.whole { return over_note(view.clone(), note).children(self.price.as_ref().map(|p| tip_frame().p(px(0.)).mt(px(2.)).child(p.draw()))) }
+        if let Some(view) = &self.whole { return over_note(view.clone(), note).children(self.price.as_ref().map(|p| tip_frame().p(px(6.)).mt(px(2.)).child(p.draw()))) }
         let ink = match self.info.as_ref().map(|i| (i.namespace, i.trade_tag.is_some())) {
             Some((Namespace::Unique, _)) => UNIQUE,
             Some((Namespace::Gem, _)) => GEM,

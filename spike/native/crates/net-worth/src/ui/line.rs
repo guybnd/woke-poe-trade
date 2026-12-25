@@ -179,7 +179,7 @@ pub fn card(ui: &Ui, p: &Piece, i: usize, spent: &Entity<Field>, start: Option<O
             .child(small("mark", "Mark as purchase").on_click(move |_, _, cx| { let n = field.read(cx).value().filter(|n| *n >= 0.); f.act(Do::Spend { at, mark, chaos: n.map(|n| n * rate) }); shut(cx) }))
     });
     let start = start.filter(|_| !x.daily).map(|go| { let at = x.at; let shut = shut.clone(); div().flex().child(small("run-from", "Start a run from here").on_click(move |_, w, cx| { go(at, w, cx); shut(cx) })) });
-    tip_frame().id("chart-card").border_color(GOLD).max_w(px(320.)).flex().flex_col().gap(px(3.)).on_click(|_, _, cx| cx.stop_propagation())
+    tip_frame().id("chart-card").border_1().border_color(GOLD).max_w(px(320.)).flex().flex_col().gap(px(3.)).on_click(|_, _, cx| cx.stop_propagation())
         .children(lead(ui, p, i).into_iter().enumerate().map(|(n, (t, ink))| div().num(if n == 0 { SM } else { XS }).when(n == 0, |d| d.font_weight(gpui::FontWeight::BOLD)).text_color(ink).child(t)))
         .children(rows).children((all.len() > MOST_SOLD).then(|| div().num(XS).text_color(DIM).child(format!("+{} more sold", all.len() - MOST_SOLD))))
         .when(!tops.is_empty(), |d| d.child(div().flex().flex_wrap().gap_x(px(4.)).num(XS).children(tops))).children(bar).children(start).into_any_element()

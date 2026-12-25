@@ -326,7 +326,7 @@ impl Panel {
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
             woke_ui::widgets::on_sheet(div().placed("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.notify() })).children(lines)))).with_priority(10).into_any_element())
+                .children(lines)).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.notify() })))).with_priority(10).into_any_element())
     }
 
     /// For off-screen drawing: a click on one part of a strip, `not=Extra Lightning`.

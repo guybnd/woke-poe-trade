@@ -140,8 +140,7 @@ impl Panel {
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
             woke_ui::widgets::on_sheet(div().placed("magic-menu").occlude().min_w(px(260.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.magic_menu = None; cx.notify() }))
                 .child(head("Magic items: use base type?", true)).children(modes)
-                .child(head(if per_group { "Use base type for" } else { "Use base type for (Per group only)" }, false)).children(groups)))).with_priority(10).into_any_element())
+                .child(head(if per_group { "Use base type for" } else { "Use base type for (Per group only)" }, false)).children(groups)).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.magic_menu = None; cx.notify() })))).with_priority(10).into_any_element())
     }
 }

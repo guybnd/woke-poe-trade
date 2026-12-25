@@ -1991,6 +1991,15 @@ impl ParentElement for Div {
     }
 }
 
+/// Whether `child` lies inside `bounds`: whole device pixels at a zoom of 1.35 don't add up exactly.
+fn covers(bounds: &Bounds<Pixels>, child: &Bounds<Pixels>) -> bool {
+    let near = px(0.1);
+    child.left() >= bounds.left() - near
+        && child.top() >= bounds.top() - near
+        && child.right() <= bounds.right() + near
+        && child.bottom() <= bounds.bottom() + near
+}
+
 impl Element for Div {
     type RequestLayoutState = DivFrameState;
     type PrepaintState = Option<Hitbox>;
@@ -2096,7 +2105,7 @@ impl Element for Div {
             for child_layout_id in &request_layout.child_layout_ids {
                 let child_bounds = window.layout_bounds(*child_layout_id);
                 // What only lies over this box says nothing of how much there is to scroll.
-                if !(window.floats(*child_layout_id) && bounds.intersect(&child_bounds) == child_bounds) {
+                if !(window.floats(*child_layout_id) && covers(&bounds, &child_bounds)) {
                     child_min = child_min.min(&child_bounds.origin);
                     child_max = child_max.max(&child_bounds.bottom_right());
                 }
@@ -2107,7 +2116,7 @@ impl Element for Div {
             for child_layout_id in &request_layout.child_layout_ids {
                 let child_bounds = window.layout_bounds(*child_layout_id);
                 // What only lies over this box says nothing of how much there is to scroll.
-                if !(window.floats(*child_layout_id) && bounds.intersect(&child_bounds) == child_bounds) {
+                if !(window.floats(*child_layout_id) && covers(&bounds, &child_bounds)) {
                     child_min = child_min.min(&child_bounds.origin);
                     child_max = child_max.max(&child_bounds.bottom_right());
                 }

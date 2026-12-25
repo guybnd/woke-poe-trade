@@ -210,10 +210,11 @@ pub fn floor(set: Set) -> impl IntoElement { floor_on(set, PANEL_SOLID, 1.) }
 /// The same on `ground`, one of the grounds that let the game through, `z` times as big.
 pub fn floor_on(set: Set, ground: gpui::Rgba, z: f32) -> impl IntoElement {
     gpui::canvas(|_, _, _| (), move |b, _, w, _| {
-        let fade = w.painted(ground.into()).a / ground.a;
+        let worn = w.painted(ground.into());
+        let fade = worn.a / ground.a;
         let Some(stone) = set.get("stone") else { return w.paint_quad(gpui::fill(b, ground)) };
         let (wide, tall) = natural(&stone);
-        w.faded(under(fade, ground.a), |w| w.paint_quad(gpui::fill(b, gpui::Rgba { a: 1., ..ground })));
+        w.plain(|w| w.paint_quad(gpui::fill(b, gpui::Hsla { a: under(fade, ground.a), ..worn })));
         w.faded(fade, |w| tile(w, &stone, b, (wide * z, tall * z), (-37. * z, -23. * z)));
     }).absolute().top_0().left_0().size_full()
 }

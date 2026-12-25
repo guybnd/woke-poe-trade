@@ -9,6 +9,7 @@ struct Root {
     /** The width it was given in the last frame, as a pile of drops takes it. */ width: Rc<Cell<Pixels>>,
     over: bool,
     pad: f32,
+    /** How big, and how far from the corner. */ zoom: (f32, f32),
     beside: Rc<Cell<bool>>,
     frames: Rc<RefCell<Vec<bool>>>,
 }
@@ -19,11 +20,11 @@ impl Render for Root {
         let list = div().id("list").size_full().overflow_y_scroll().track_scroll(&self.scroll).p(px(self.pad))
             .when(self.over, |d| d.child(div().absolute().top_0().left_0().size_full()))
             .children(self.high.as_ref().map(|h| div().w_full().h(px(h(self.width.get()))).child(canvas(move |b: Bounds<Pixels>, _, _| width.set(b.size.width), |_, _, _, _| ()).size_full())));
-        woke_ui::look::panel(1., div().relative().size_full().child(list).child(div().id("menu").absolute().top_0().left_0().size(px(20.)).on_mouse_down_out(move |_, _, _| beside.set(true))))
+        woke_ui::look::panel(self.zoom.0, div().size_full().p(px(self.zoom.1)).child(div().relative().size_full().child(list).child(div().id("menu").absolute().top_0().left_0().size(px(20.)).on_mouse_down_out(move |_, _, _| beside.set(true)))))
     }
 }
 fn start(cx: &mut TestAppContext) -> (Entity<Root>, &mut VisualTestContext) {
-    let (root, cx) = cx.add_window_view(|_, _| Root { scroll: ScrollHandle::new(), high: None, width: Rc::new(Cell::new(px(200.))), over: false, pad: 0., beside: Rc::default(), frames: Rc::default() });
+    let (root, cx) = cx.add_window_view(|_, _| Root { scroll: ScrollHandle::new(), high: None, width: Rc::new(Cell::new(px(200.))), over: false, pad: 0., zoom: (1., 0.), beside: Rc::default(), frames: Rc::default() });
     cx.simulate_resize(size(px(200.), px(100.)));
     (root, cx)
 }
@@ -62,6 +63,13 @@ fn nothing_in_it_is_nothing_to_scroll(cx: &mut TestAppContext) {
     root.update(cx, |r, _| r.over = true);
     assert_eq!(frames(&root, cx, None), (0, false));
     assert_eq!(frames(&root, cx, Some(Rc::new(|_| 60.))), (0, false));
+    // Nor where pixels don't add up, at another size.
+    root.update(cx, |r, _| r.pad = 10.);
+    for zoom in [1.25, 1.35, 1.5] { for at in 0..12 {
+        root.update(cx, |r, _| r.zoom = (zoom, at as f32 * 0.37));
+        assert_eq!(frames(&root, cx, Some(Rc::new(|_| 20.))), (0, false), "at {zoom}, {at}");
+    } }
+    root.update(cx, |r, _| (r.zoom, r.pad) = ((1., 0.), 6.));
     // A child as big as the box does, with room round it.
     root.update(cx, |r, _| r.over = false);
     assert_eq!(frames(&root, cx, Some(Rc::new(|_| 100.))), (1, true));

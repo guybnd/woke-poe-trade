@@ -121,6 +121,10 @@ impl Window {
     pub fn painted(&self, color: Hsla) -> Hsla {
         self.palette.as_ref().map_or(color, |p| p.of(color))
     }
+    /// What `f` paints, in the very colours it names.
+    pub fn plain<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.with_palette(None, f)
+    }
     /// What `f` paints, `opacity` as strong.
     pub fn faded<R>(&mut self, opacity: f32, f: impl FnOnce(&mut Self) -> R) -> R {
         self.with_element_opacity(Some(opacity), f)
