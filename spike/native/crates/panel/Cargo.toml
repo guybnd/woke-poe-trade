@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+woke-allowance = { path = "../allowance" }
 woke-base = { path = "../base" }
 woke-core = { path = "../core" }
 woke-price = { path = "../price" }

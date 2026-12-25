@@ -104,7 +104,7 @@ impl<F: Feature> Cx<F> {
     /// Waits for the answer: for small files, and in `start`.
     pub fn ask(&self, op: &str, args: &Value) -> Asked { self.app.ask(Some(self.played.game), op, args) }
     /// `ask` for work given to `later`, about that game.
-    pub fn asker(&self, game: Game) -> impl Fn(&str, &Value) -> Asked + Send + 'static {
+    pub fn asker(&self, game: Game) -> impl Fn(&str, &Value) -> Asked + Send + Sync + 'static {
         let app = self.app.clone();
         move |op, args| app.ask(Some(game), op, args)
     }

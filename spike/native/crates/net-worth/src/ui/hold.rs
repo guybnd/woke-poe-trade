@@ -311,6 +311,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         let time = n.details && words::section_on(&s.set, "chart") && !words::folded(&s.set, "chart");
         all.push(div().placed("table-keys").flex_none().child(key_line(time)).into_any_element());
     }
+    all.push(super::allowance::draw(v, w, cx));
     all.push(cues(ui, &worth, &cut, &p).into_any_element());
     all
 }
