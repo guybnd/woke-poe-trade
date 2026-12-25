@@ -5,13 +5,13 @@ use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 
 /// PoE 2's areas by id (data/poe2/areas.json).
-#[derive(Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct Table {
     areas: HashMap<String, Area>,
     #[serde(skip)]
     league: HashSet<String>,
 }
-#[derive(Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 struct Area { name: String, kind: String, act: Option<f64>, interlude: Option<f64> }
 impl Table {
@@ -125,7 +125,7 @@ fn tier2(level: u32) -> Option<u32> { (TIER_1..TIER_1 + 16).contains(&level).the
 
 /// One game's reading of the areas, with the player's list of those that don't
 /// count as maps.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Rules { table: Option<Table>, poe2: bool, skipped: HashSet<String> }
 impl Rules {
     pub fn poe1() -> Rules { Rules::new(false, None) }

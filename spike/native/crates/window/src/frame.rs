@@ -33,9 +33,13 @@ pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** 
 struct Drag { by: Option<Sides>, from: Point<Pixels>, start: Start, moving: bool }
 struct Note { text: SharedString, undo: Option<On<()>>, since: Instant, _ends: Task<()> }
 
+/// A page beside a tool gets no narrower.
+const PAGE: f64 = 320.;
 pub struct Frame {
     kind: &'static str,
     spec: Spec,
+    /// What stands beside the tool wants so much of the game's window, as last drawn.
+    beside: Option<(f64, f64)>,
     poe2: bool,
     pub(crate) body: Rc<dyn Held>,
     popups: Entity<Popups>,
@@ -69,11 +73,16 @@ impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
-        Frame { screen: screen_of(w), kind, spec, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
+        Frame { screen: screen_of(w), kind, spec, beside: None, poe2, body, popups, kept, drawn: Rc::default(), drag: None, choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
     }
     /// How big it may be now: its width, its height if it has one, and the most.
     fn size(&self, s: Screen, z: f64) -> (f64, Option<f64>, f64) {
         if self.kept.small.is_some() { return (f64::from(SMALL.0) * z, Some(f64::from(SMALL.1) * z), s.h) }
+        if let Some(b) = self.beside {
+            // It gets its room, and is moved for it: near an edge a page would be of no use.
+            let h = self.kept.beside.1.map_or(b.1 * s.h, |h| h * z).min(s.h - 8.);
+            return (self.parts(b.0, s, z).iter().sum(), Some(h), s.h)
+        }
         let (wide, high) = most(self.kept.anchor, s);
         let w = (self.kept.size.0.unwrap_or(self.spec.width.into()) * z).min(wide);
         match (self.kept.size.1, self.spec.tall) {
@@ -82,6 +91,13 @@ impl Frame {
             (None, Tall::Share(p)) => (w, Some((f64::from(p) * s.h).min(high)), high),
             (None, Tall::Fits(p)) => (w, None, (f64::from(p) * s.h).min(high)),
         }
+    }
+    /// How wide the tool and what stands beside it are. With too little room for both the page gives way first, then the list.
+    fn parts(&self, share: f64, s: Screen, z: f64) -> [f64; 2] {
+        let all = s.w - 8.;
+        let own = self.kept.size.0.unwrap_or(self.spec.width.into()) * z;
+        let own = own.min((all - PAGE * z).max(f64::from(self.spec.least.0) * z));
+        [own, self.kept.beside.0.map_or(share * s.w, |w| w * z).min(all - own).max(0.)]
     }
     /// Where it is drawn now, and where its open menu is.
     pub fn place(&self, cx: &App) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) { (self.drawn.get(), self.popups.read(cx).place()) }
@@ -107,7 +123,7 @@ impl Frame {
         }
     }
     pub(crate) fn sight(&mut self, up: bool, cx: &mut Context<Self>) {
-        self.up = up;
+        if std::mem::replace(&mut self.up, up) != up { self.body.up(up, cx) }
         // Back again, it doesn't come with an old menu open.
         if !up { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
         self.see(cx);
@@ -161,7 +177,7 @@ impl Frame {
     /// To its title bar alone, or back.
     pub(crate) fn small(&mut self, small: bool, cx: &mut Context<Self>) {
         let s = self.screen;
-        if self.kept.small.is_some() == small { return }
+        if self.kept.small.is_some() == small || small && !self.body.shrinks() { return }
         let at = start_of(self.drawn.get());
         // Not drawn yet: it stands where it is kept.
         let at = if at.width > 0. { at } else { let (w, h, most) = self.size(s, zoom_of(s)); standing(self.kept.anchor, (w, h.unwrap_or(most)), s) };
@@ -177,7 +193,7 @@ impl Frame {
         cx.notify();
     }
     fn own_size(&mut self, cx: &mut Context<Self>) {
-        self.kept.size = (None, None);
+        if self.beside.is_some() { self.kept.beside = (None, None) } else { self.kept.size = (None, None) }
         cx.emit(FrameEvent::Kept);
         cx.notify();
     }
@@ -189,7 +205,9 @@ impl Frame {
     fn drag_to(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let s = self.screen;
         let z = zoom_of(s);
-        let least = (f64::from(self.spec.least.0) * z, f64::from(self.spec.least.1) * z);
+        // With a page beside it, an edge is the page's: the list stays as wide as it is.
+        let own = self.beside.map(|b| self.parts(b.0, s, z)[0]);
+        let least = (own.map_or(f64::from(self.spec.least.0) * z, |w| w + PAGE * z), f64::from(self.spec.least.1) * z);
         let Some(d) = &mut self.drag else { return };
         let (dx, dy) = (f64::from(f32::from(at.x - d.from.x)), f64::from(f32::from(at.y - d.from.y)));
         if !d.moving && dx.hypot(dy) < if d.by.is_some() { 1. } else { DRAG_FROM } { return }
@@ -199,8 +217,9 @@ impl Frame {
             Some(by) => stretched(d.start, by, (dx, dy), least, s),
         };
         if let Some(by) = d.by {
-            if by.x != 0 { self.kept.size.0 = Some((to.width / z).round()) }
-            if by.y != 0 { self.kept.size.1 = Some((to.height / z).round()) }
+            let size = if own.is_some() { &mut self.kept.beside } else { &mut self.kept.size };
+            if by.x != 0 { size.0 = Some(((to.width - own.unwrap_or(0.)) / z).round()) }
+            if by.y != 0 { size.1 = Some((to.height / z).round()) }
         }
         self.kept.anchor = Anchor::of(self.kept.anchor.hold, to, s);
         cx.notify();
@@ -224,14 +243,13 @@ impl Frame {
         }).absolute().size_0())
     }
     fn menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), self.kept.size != (None, None), self.choosing);
-        let (inner, gear) = (self.popups.clone(), self.body.has_settings());
+        let (me, small, sized, choosing) = (cx.entity(), self.kept.small.is_some(), (if self.beside.is_some() { self.kept.beside } else { self.kept.size }) != (None, None), self.choosing);
+        let (inner, gear, shrinks) = (self.popups.clone(), self.body.has_settings(), small || self.body.shrinks());
         self.popups.update(cx, |p, cx| p.show("window-menu", at, cx, move |_, _| {
             let tell = |f: fn(&mut Frame, &mut Context<Frame>)| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut App| me.update(cx, |it, cx| f(it, cx))) };
-            let mut all = vec![
-                if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into(),
-                item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into(),
-            ];
+            let mut all = vec![];
+            if shrinks { all.push(if small { item("Restore window", tell(|f, cx| f.small(false, cx))).sign('\u{f2d0}') } else { item("Minimize window", tell(|f, cx| f.small(true, cx))).sign('\u{f068}') }.into()) }
+            all.push(item("Hide window", tell(|_, cx| cx.emit(FrameEvent::Shut { undo: true }))).sign('\u{f00d}').into());
             if gear { all.push(item("Edit", tell(|_, cx| cx.emit(FrameEvent::Settings))).sign('\u{f013}').into()) }
             if !small { all.push(item(if choosing { "Done choosing anchor" } else { "Choose anchor corner" }, tell(|f, cx| { f.choosing = !f.choosing; cx.notify() })).sign('\u{f13d}').into()) }
             if sized && !small { all.push(item("Reset size", tell(|f, cx| f.own_size(cx))).sign('\u{f0e2}').into()) }
@@ -255,7 +273,14 @@ impl Frame {
             field.update(cx, Field::select_all_text);
             return cx.stop_propagation()
         }
-        if self.body.clone().key(e, w, cx) { cx.stop_propagation() }
+        // Enter and Space are the button's that has the keyboard: gpui clicks it when the key comes up.
+        let on_button = !focus.is_focused(w) && focus.contains_focused(w, cx);
+        if on_button && plain && !k.modifiers.shift && matches!(k.key.as_str(), "enter" | "space") { return cx.stop_propagation() }
+        if self.body.clone().key(e, w, cx) {
+            // From the header just clicked into the rows: Enter is the row's from here.
+            if on_button && matches!(k.key.as_str(), "up" | "down") { w.focus(&focus, cx) }
+            cx.stop_propagation()
+        }
     }
 
     // ---- drawing ----
@@ -268,7 +293,7 @@ impl Frame {
         let gear = !small && self.body.has_settings();
         let ends = div().flex().flex_none().items_center().gap(px(6.))
             .children(gear.then(|| div().placed("settings").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f013}', XS)).tooltip(tip("Edit")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Settings)))))
-            .child(div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx))))
+            .children((small || self.body.shrinks()).then(|| div().placed("small").flex().items_center().justify_center().w(px(20.)).h(px(22.)).cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(move |f, _, _, cx| f.small(!small, cx)))))
             .child(div().placed("close").cursor_pointer().child(picture(if set == art::Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close")).on_click(cx.listener(|_, _, _, cx| cx.emit(FrameEvent::Shut { undo: false }))));
         let (clear, measure) = measured("ends", 60., w, cx);
         let wide = text_width(&words, LABEL, f32::from(LG) * gpui::text_scale(), w);
@@ -316,7 +341,7 @@ impl Frame {
             .children(std::mem::take(&mut head.lights).into_iter().enumerate().map(|(i, (ink, says))| div().placed(("light", i)).flex_none().size(px(8.)).rounded_full().bg(ink).tooltip(tip(says))))
             .children(age)
             .children(head.hotkey.take().filter(|k| !k.is_empty()).map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}")))))
-            .child(help("window-keys", "Keys and mouse in this window", std::mem::take(&mut head.keys).into_iter().chain([("Double-click", "The title: minimize")]).collect()))
+            .child(help("window-keys", "Keys and mouse in this window", std::mem::take(&mut head.keys).into_iter().chain(self.body.shrinks().then_some(("Double-click", "The title: minimize"))).collect()))
             .children(std::mem::take(&mut head.buttons))
     }
     fn edges(&self, cx: &mut Context<Self>) -> [Stateful<Div>; 8] {
@@ -376,6 +401,8 @@ impl Render for Frame {
         let s = screen_of(window);
         self.screen = s;
         let z = zoom_of(s);
+        let beside = if self.kept.small.is_some() { None } else { self.body.clone().beside(window, cx) };
+        self.beside = beside.as_ref().map(|b| (b.width.into(), b.tall.into()));
         let (w, h, high) = self.size(s, z);
         let was = self.drawn.get().size.height;
         let known = h.unwrap_or(f64::from(f32::from(was)));
@@ -396,7 +423,14 @@ impl Render for Frame {
         let inside = if small { inside.child(title).child(self.popups.clone()) } else {
             inside.border_1().border_color(c(0)).child(crate::site::inside(Some(cx.entity_id())))
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().size_full())
-                .child(div().flex().flex_col().flex_1().min_h_0().mt(px(BAR)).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(ca(0x0a0806, 0.55)).child(self.body.view()))
+                .child(div().flex().flex_col().flex_1().min_h_0().mt(px(BAR)).mx(px(INSET)).mb(px(INSET)).overflow_hidden().bg(ca(0x0a0806, 0.55)).map(|d| match beside {
+                    None => d.child(self.body.view()),
+                    Some(b) => {
+                        let list = self.parts(b.width.into(), s, z)[0];
+                        d.flex_row().child(div().flex().flex_col().flex_none().min_h_0().w(own(list) - px(2. * INSET + 2.)).child(self.body.view()))
+                            .child(div().placed("beside").flex().flex_col().flex_1().min_w_0().min_h_0().border_l_1().border_color(LINE_STRONG).child(b.view))
+                    }
+                }))
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())
                 .child(title)
                 .children(self.next_time.as_ref().map(|n| div().absolute().top(px(BAR + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child(crate::site::over()).child("Next time:").child(keys(&n.0)).child(n.1)))

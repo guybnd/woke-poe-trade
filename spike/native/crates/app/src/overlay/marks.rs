@@ -115,7 +115,7 @@ impl Overlay {
     /// The mouse's Back button, where nothing else took it: to the game, as Escape does.
     /// The loot filter's own window keeps it for its folders.
     pub(super) fn mouse_back(&mut self, at: Point<Pixels>, screen: Size<Pixels>, cx: &mut Context<Self>) {
-        if !self.hidden && self.loot_up.is_some() && self.active && self.loot_standing(screen).contains(&at) { return }
+        if self.active && self.loot_seen(cx) && self.loot_standing(screen).contains(&at) { return }
         if self.active { self.leave(cx) } else { self.close(cx); platform::send(Cmd::FocusGame) }
     }
     /// Back on the price check itself: it closes and the overlay stays. A pinned

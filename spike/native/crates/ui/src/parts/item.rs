@@ -7,6 +7,7 @@ use gpui::{AnyElement, AnyView, App, Div, Entity, MouseButton, MouseDownEvent, P
 use super::look::*;
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// `kind`: poe.ninja's word for what it is ("UniqueArmour"), where it's known:
 /// some names are two things. `variant`: which of its versions. `note`: your own lines under its tooltip's.
@@ -18,6 +19,11 @@ impl Named {
     pub fn variant(self, v: Option<impl Into<SharedString>>) -> Named { Named { variant: v.map(Into::into), ..self } }
     pub fn note(self, text: impl Into<SharedString>) -> Named { Named { note: Some(text.into()), ..self } }
 }
+/// One item with its own mods, a build's or a saved one: more than its name.
+/// `named`: its own name, a rare's too. `text`: as the game copies it, for the price
+/// check. `item`: as the trade site sends a listing's `item`, for the tooltip.
+#[derive(Clone, Debug)]
+pub struct Whole { pub named: Named, pub text: SharedString, pub item: Arc<serde_json::Value> }
 /// What a name can be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Is { Unique, Gem, Card, /** Currency, a base: anything else. */ Item }
@@ -32,6 +38,11 @@ pub trait Items {
     fn tip(&self, of: &Named, w: &mut Window, cx: &mut App) -> AnyView;
     /// Opens its menu, with the row's own lines (`more`) under the item's.
     fn menu(&self, of: &Named, more: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, w: &mut Window, cx: &mut App);
+    /// The same of one item. One with nothing to show but its name is a name.
+    fn whole_tip(&self, of: &Whole, w: &mut Window, cx: &mut App) -> AnyView { self.tip(&of.named, w, cx) }
+    fn whole_menu(&self, of: &Whole, more: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, w: &mut Window, cx: &mut App) { self.menu(&of.named, more, at, popups, w, cx) }
+    /// Opens its price check. False: the text is of nothing the price check can read.
+    fn check(&self, _text: &str, _at: Point<Pixels>, _w: &mut Window, _cx: &mut App) -> bool { false }
 }
 thread_local! { static ITEMS: RefCell<Option<Rc<dyn Items>>> = const { RefCell::new(None) }; }
 /// Once the game's data is in, and again for the other game.
@@ -65,10 +76,12 @@ pub fn names(d: Stateful<Div>, of: Named, popups: &Entity<Popups>, more: impl Fn
         menu(&of, more(), e.position, &popups, w, cx);
     })
 }
+/// Its tooltip, for a name in the middle of a text. None before the app has items to look in.
+pub fn tooltip(of: &Named, w: &mut Window, cx: &mut App) -> Option<gpui::AnyView> { Some(items()?.tip(of, w, cx)) }
 /// Its tooltip alone.
 pub fn tipped(d: Stateful<Div>, of: Named) -> Stateful<Div> {
     if items().is_none() { return d }
-    d.tooltip(move |w, cx| match items() { Some(i) => i.tip(&of, w, cx), None => cx.new(|_| gpui::Empty).into() })
+    d.tooltip(move |w, cx| tooltip(&of, w, cx).unwrap_or_else(|| cx.new(|_| gpui::Empty).into()))
 }
 /// Its menu, for a button that opens it.
 pub fn menu(of: &Named, more: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, w: &mut Window, cx: &mut App) {
@@ -77,3 +90,23 @@ pub fn menu(of: &Named, more: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Pop
         None => super::popup::open_menu("item-menu", more, at, popups, cx),
     }
 }
+
+/// What stands for one item with its own mods: its tooltip, and its menu with a check of that very item.
+pub fn whole(d: Stateful<Div>, of: Whole, popups: &Entity<Popups>, more: impl Fn() -> Vec<Entry> + 'static) -> Stateful<Div> {
+    let popups = popups.clone();
+    whole_tip(d, of.clone()).on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
+        cx.stop_propagation();
+        match items() {
+            Some(i) => i.whole_menu(&of, more(), e.position, &popups, w, cx),
+            None => super::popup::open_menu("item-menu", more(), e.position, &popups, cx),
+        }
+    })
+}
+/// Its tooltip alone.
+pub fn whole_tip(d: Stateful<Div>, of: Whole) -> Stateful<Div> {
+    if items().is_none() { return d }
+    d.tooltip(move |w, cx| match items() { Some(i) => i.whole_tip(&of, w, cx), None => cx.new(|_| gpui::Empty).into() })
+}
+/// Opens the price check on a copied item's text, for a button: `at` is where it was clicked.
+/// False: nothing the price check can read, or no items known yet.
+pub fn check(text: &str, at: Point<Pixels>, w: &mut Window, cx: &mut App) -> bool { items().is_some_and(|i| i.check(text, at, w, cx)) }

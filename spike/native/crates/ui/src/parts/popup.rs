@@ -38,6 +38,8 @@ impl Popups {
         self.open = Some((id.into(), at, Rc::new(draw) as Draw));
         cx.notify();
     }
+    /// The open one stands here instead: it was opened in a part drawn at another size.
+    pub fn put(&mut self, at: Point<Pixels>) { if let Some(o) = &mut self.open { o.1 = at } }
     pub fn is_open(&self, id: &str) -> bool { self.open.as_ref().is_some_and(|o| o.0 == id) }
     pub fn any(&self) -> bool { self.open.is_some() }
     /// Where the open one is, for what must stay out from over it.
