@@ -52,6 +52,7 @@ impl Overlay {
                 self.windows_changed(cx);
                 if let Some(kind) = self.windows.read(cx).kind(id).filter(|_| undo) { self.note_at("Window hidden. Open it again from its icon or All tools.", BACK_FOR, Place::Foot, Some(Own::Window(id, kind)), cx) }
             }
+            Told::Settings(id) => self.settings_at(Some(format!("settings::widget={id}")), cx),
             Told::ToGame => self.leave(cx),
         }
     }
@@ -72,6 +73,8 @@ impl Overlay {
         let entry = {
             let mut s = self.settings.borrow_mut();
             s.set_open(id, true);
+            // Asked for, so it isn't switched off any more: the page's own word on that may come later.
+            if let Some(kind) = s.widget_by_id(id).and_then(|w| w["wmType"].as_str()).map(String::from) { s.switch_on(&kind) }
             let Some(w) = s.widget_by_id(id) else { return };
             w.clone()
         };
@@ -80,6 +83,12 @@ impl Overlay {
         // Whole again, if it was its bar alone: before anyone reads the old place.
         if let Some(entry) = self.settings.borrow_mut().widget_by_id(id) { self.windows.read(cx).keep(id, entry, cx) }
         self.windows_changed(cx);
+        self.keys_here(cx);
+    }
+    /// The page's window had the keyboard, and what is asked for now is one of ours.
+    pub(super) fn keys_here(&mut self, cx: &mut Context<Self>) {
+        self.tools.update(cx, |t, _| t.went_elsewhere());
+        if self.active { platform::send(Cmd::Front) }
     }
     pub(super) fn shut_own(&mut self, id: i64, cx: &mut Context<Self>) {
         self.windows.update(cx, |w, cx| w.shut(id, cx));
@@ -118,6 +127,7 @@ impl Overlay {
         if std::mem::replace(&mut self.layers.1, seen) == seen || !seen { return }
         let Some(to) = self.front_focus(cx).filter(|_| window.focused(cx).is_none_or(|f| f == self.keys)) else { return };
         window.defer(cx, move |w, cx| w.focus(&to, cx));
+        self.keys_here(cx);
     }
     /// The same as `open_tool`, from where there is no window at hand.
     pub(super) fn open_later(&mut self, id: Option<i64>, kind: &str, to: Value, cx: &mut Context<Self>) {
