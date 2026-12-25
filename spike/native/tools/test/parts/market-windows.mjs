@@ -50,7 +50,18 @@ async function open (p, type, name) {
 }
 async function must (p, type, name) { if (!await open(p, type, name)) throw new NotReached(`${name} didn't open. There: ${names(p)}`) }
 /** Something in a box by its name; waits for it. */
-const spot = (p, box, name, ms = 3000) => p.wait(() => { const b = box(); return b && p.inside(O, b, name) }, ms)
+/** Where a named place is once it stands still: a window that has just come up may still move or grow. */
+const spot = async (p, box, name, ms = 3000) => {
+  const find = () => { const b = box(); return b && p.inside(O, b, name) }
+  let at = await p.wait(find, ms)
+  for (let n = 0; at && n < 12; n++) {
+    const was = String(at)
+    await sleep(150)
+    at = find() ?? at
+    if (String(at) === was) break
+  }
+  return at
+}
 async function press (p, type, name, how = 'click') {
   const box = typeof type === 'function' ? type : () => p.place(O, type), at = await spot(p, box, name)
   if (!at) throw new NotReached(`no ${name} there: ${names(p, box())}`)
