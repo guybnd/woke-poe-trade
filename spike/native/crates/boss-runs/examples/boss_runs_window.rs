@@ -1,0 +1,227 @@
+//! The Boss runs window off screen, in both games, with prices of a real day:
+//! `boss_runs_window <out folder>`. On Linux. It's worked as a player does, and
+//! a step that does nothing fails it.
+#[cfg(not(target_os = "linux"))]
+fn main() {}
+#[cfg(target_os = "linux")]
+#[path = "../../window/examples/stage/mod.rs"]
+mod stage;
+#[cfg(target_os = "linux")]
+fn main() { linux::main() }
+#[cfg(target_os = "linux")]
+mod linux {
+use super::stage::Run;
+use gpui::{point, px};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::time::{Duration, Instant};
+use woke_base::time::now_ms;
+use woke_boss_runs::feature::{BossRuns, KIND, Outside};
+use woke_boss_runs::prices::Quote;
+use woke_boss_runs::ui::BossRunsWindow;
+use woke_feature::*;
+use woke_net::prices::book::{PriceBook, namespace_for_type};
+use woke_net::prices::trust::CardChances;
+use woke_settings::Game;
+
+fn repo() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..") }
+
+#[derive(Default)]
+struct Trade { asked: Mutex<HashSet<String>>, found: Mutex<HashSet<String>> }
+impl Outside for Trade {
+    fn uniques(&self) -> Option<Vec<u8>> { std::fs::read(repo().join("renderer/public/data/poe2/uniques.json")).ok() }
+    fn cards(&self) -> Option<Arc<CardChances>> { None }
+    fn quote(&self, _: &Played, name: &str) -> Option<Quote> { self.found.lock().unwrap().contains(name).then_some(Quote { chaos: 2100., listings: 1234. }) }
+    fn is_asked(&self, name: &str) -> bool { self.asked.lock().unwrap().contains(name) }
+    fn look_up(&self, _: &Played, names: &[String]) { *self.asked.lock().unwrap() = names.iter().cloned().collect() }
+    fn stop(&self) {}
+    fn unid_page(&self, _: &Played, name: &str) -> Option<String> { Some(format!("https://example.test/{name}")) }
+}
+#[derive(Default)]
+struct Fake { settings: Mutex<Arc<Value>>, all: OnceLock<Weak<Features>>, links: Mutex<Vec<String>> }
+impl App for Fake {
+    fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
+    fn change(&self, f: &mut dyn FnMut(&mut Value)) {
+        { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
+        // As the app does, from another thread.
+        let all = self.all.get().unwrap().clone();
+        std::thread::spawn(move || if let Some(a) = all.upgrade() { a.settings(&|_| true) });
+    }
+    fn ask(&self, _: Option<Game>, op: &str, _: &Value) -> Asked { Err(format!("nobody asked for {op}")) }
+    fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
+    fn chat(&self, _: &str) -> u32 { 0 }
+    fn search_stash(&self, _: &str) {}
+    fn sound(&self, _: Sound) {}
+    fn open(&self, _: &str, _: Value) {}
+    fn link(&self, url: &str) { self.links.lock().unwrap().push(url.into()) }
+    fn alert(&self, _: &str, _: &str) {}
+    fn tell_page(&self, _: &str, _: Value) {}
+    fn log(&self, line: &str) { println!("log: {line}") }
+}
+
+/// poe.ninja's rows of a real day, from the tests' own files.
+fn book(poe2: bool) -> Arc<PriceBook> {
+    let read = |p: &str| serde_json::from_slice::<Value>(&std::fs::read(repo().join("testing/fixtures").join(p)).unwrap()).unwrap();
+    let mut by_kind: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // Written by hand: the reader looks for its words in this order.
+    let mut row = |kind: &str, name: &str, variant: &str, chaos: f64, gaps: usize| {
+        let variant = if variant.is_empty() { String::new() } else { format!("\"variant\":{},", json!(variant)) };
+        let graph: Vec<Value> = (0..7).map(|i| if i < gaps { Value::Null } else { json!(0) }).collect();
+        by_kind.entry(kind.into()).or_default().push(format!("{{\"name\":{},{variant}\"chaos\":{chaos},\"graph\":{}}}", json!(name), json!(graph)));
+    };
+    if poe2 {
+        for (k, v) in read("price-readers/poe2.json").as_object().unwrap() {
+            let (ns, name) = k.split_once(' ').unwrap();
+            let Some(chaos) = v.as_f64().or(v["tip"].as_f64()) else { continue };
+            row(match ns { "UNIQUE" => "UniqueArmours", "GEM" => "LineageSupportGems", _ => "Currency" }, name, "", chaos, 0);
+        }
+    } else {
+        for i in read("drops/poe1-prices.json")["items"].as_array().unwrap() {
+            row(i[0].as_str().unwrap(), i[1].as_str().unwrap(), i[2].as_str().unwrap(), i[3].as_f64().unwrap(), i[4].as_u64().unwrap() as usize)
+        }
+    }
+    assert_eq!(namespace_for_type("UniqueArmours"), "UNIQUE");
+    let all: Vec<String> = by_kind.iter().map(|(k, l)| format!("{{\"type\":\"{k}\",\"lines\":[{}]}}", l.join(","))).collect();
+    Arc::new(PriceBook::read(format!("{{\"live\":true,\"overviews\":[{}]}}", all.join(",")), "Mirage", poe2, now_ms() as f64).unwrap())
+}
+
+struct Play { r: Run, app: Arc<Fake>, all: Arc<Features>, trade: Arc<Trade>, poe2: bool }
+impl Play {
+    fn new(out: PathBuf, poe2: bool, screen: (f32, f32), more: Value, prices: bool) -> Play {
+        let app = Arc::new(Fake::default());
+        let mut entry = <BossRunsWindow as woke_window::Body>::first(poe2);
+        for (k, v) in json!({ "wmId": 3, "wmType": KIND, "wmWants": "show" }).as_object().unwrap().iter().chain(more.as_object().unwrap()) { entry[k] = v.clone() }
+        *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [entry] }));
+        let all = Arc::new(Features::new(app.clone(), Played::new(if poe2 { Game::Poe2 } else { Game::Poe1 }, "Mirage")));
+        app.all.set(Arc::downgrade(&all)).unwrap();
+        let trade = Arc::new(Trade::default());
+        let theirs = trade.clone();
+        let h = all.add(move || BossRuns::new(theirs.clone()));
+        all.settings(&|_| true);
+        if prices { all.prices(book(poe2)) }
+        let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, screen, vec![entry], move |a| a.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)));
+        r.open(0, None);
+        Play { r, app, all, trade, poe2 }
+    }
+    /// What is saved, once it's as wanted: 5 s at most.
+    fn saved(&mut self, what: &str, f: impl Fn(&Value) -> bool) {
+        let end = Instant::now() + Duration::from_secs(5);
+        loop {
+            self.r.settle();
+            let s = self.app.settings();
+            let mine = &s["widgets"][0];
+            let mine = if self.poe2 && !mine["poe2"].is_null() { &mine["poe2"] } else { mine };
+            if f(mine) { break }
+            assert!(Instant::now() < end, "{}: {what}: {mine}", self.r.tag);
+        }
+        self.r.settle();
+    }
+    fn write(&mut self, text: &str) { for c in text.chars() { self.r.key(Box::leak(c.to_string().into_boxed_str())) } }
+}
+
+pub fn main() {
+    let out = PathBuf::from(std::env::args().nth(1).expect("boss_runs_window <out folder>"));
+    let public = repo().join("renderer/public");
+    let icons = repo().join("testing/fixtures/icons");
+    woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
+    woke_panel::item_tip::set_data_root(public.clone());
+    for poe2 in [false, true] {
+        let data = Arc::new(woke_core::data::GameData::load(&public, if poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap());
+        woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data, league: "Mirage".into() })));
+        let mut p = Play::new(out.clone(), poe2, (1280., 800.), json!({}), false);
+        p.r.shot("no-prices");
+        std::mem::forget(p);
+        let mut p = Play::new(out.clone(), poe2, (1280., 800.), json!({}), true);
+        steps(&mut p);
+        println!("{}: all steps", p.r.tag);
+        std::mem::forget(p);
+    }
+    std::process::exit(0);
+}
+
+fn steps(p: &mut Play) {
+    let (boss, drop) = if p.poe2 { ("poe2-arbiter-of-ash", "Morior Invictus") } else { ("uber-maven", "Progenesis") };
+    p.r.wait(&format!("boss-{boss}"));
+    p.r.shot("list");
+    p.r.click(&format!("boss-{boss}"));
+    p.saved("picked", |s| s["selected"] == boss);
+    p.r.shot("drops");
+    // Its actions come up under the mouse.
+    let row = p.r.at(&format!("drop-{drop}"));
+    p.r.hover(row.center());
+    p.r.shot("hover");
+    p.r.click("leave");
+    p.saved("left out", |s| s["dropToggles"][boss][drop] == false);
+    p.r.shot("left-out");
+    p.r.click("note-undo");
+    p.saved("counts again", |s| s["dropToggles"][boss].as_object().unwrap().is_empty());
+    // A price of your own, dropped with Escape, then kept with Enter.
+    let price = |p: &mut Play| { let row = p.r.at(&format!("drop-{drop}")); let all = p.r.all("cost"); all.into_iter().find(|b| (b.center().y - row.center().y).abs() < px(8.)).expect("its price") };
+    let at = price(p);
+    p.r.left(at.center());
+    p.r.at("price-box");
+    p.write("77");
+    assert!(p.r.back(3) && p.r.find("price-box").is_none());
+    assert!(p.app.settings()["widgets"][0]["customPrices"].as_object().is_none_or(|c| c.is_empty()));
+    let at = price(p);
+    p.r.left(at.center());
+    p.write("2");
+    p.r.shot("typing");
+    p.r.key("enter");
+    p.saved("my price", |s| s["customPrices"][drop].as_f64().is_some_and(|c| c > 0.));
+    p.r.shot("my-price");
+    p.r.right(&format!("drop-{drop}"));
+    p.r.shot("menu");
+    p.r.click("Back to poe.ninja's price");
+    p.saved("poe.ninja's", |s| s["customPrices"].as_object().unwrap().is_empty());
+    // The run time by the wheel, and typed.
+    let at = p.r.at("run-time");
+    p.r.wheel(at.center(), 1.);
+    p.r.wheel(at.center(), 1.);
+    p.saved("turned", |s| s["runSeconds"][boss].as_f64().is_some_and(|n| n % 10. == 0.));
+    p.r.click("run-time");
+    p.write("4:35");
+    p.r.key("enter");
+    p.saved("typed", |s| s["runSeconds"][boss] == 275);
+    // A kill.
+    p.r.click("log-kill");
+    p.r.click(&format!("got-{drop}"));
+    if !p.poe2 {
+        let box_ = p.r.at("save-kill");
+        p.r.left(point(box_.left() + px(80.), box_.top() - px(20.)));
+        p.write("mageb");
+        p.r.shot("picker");
+        p.r.key("enter");
+        p.r.at("got-Mageblood");
+    }
+    p.r.shot("log");
+    p.r.click("save-kill");
+    p.saved("the kill", |s| s["kills"][boss].as_array().is_some_and(|k| k.len() == 1));
+    p.r.shot("kills");
+    p.r.right("kill-0");
+    p.r.click("Remove kill");
+    p.saved("no kill", |s| s["kills"][boss].as_array().unwrap().is_empty());
+    p.r.click("note-undo");
+    p.saved("the kill again", |s| s["kills"][boss].as_array().unwrap().len() == 1);
+    p.r.click("Rates & sources");
+    p.r.shot("rates");
+    let row = p.r.at(&format!("rate-{drop}"));
+    let at = p.r.all("rate").into_iter().find(|b| (b.center().y - row.center().y).abs() < px(8.)).unwrap();
+    p.r.left(at.center());
+    p.write("12.5");
+    p.r.key("enter");
+    p.saved("my rate", |s| s["rates"][boss][drop] == 0.125);
+    if !p.poe2 {
+        p.r.click("Drops");
+        p.r.click("search-trade");
+        p.r.wait("note");
+        p.trade.found.lock().unwrap().insert("Forbidden Flame".into());
+        p.r.click("Nightmare");
+        p.saved("nightmare", |s| s["tier"] == "nightmare");
+        p.r.shot("nightmare");
+    }
+    let _ = &p.all;
+}
+}
