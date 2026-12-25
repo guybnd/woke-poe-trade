@@ -224,7 +224,7 @@ fn grab<T: Framed>(edge: Edge, cx: &mut Context<T>) -> impl Fn(&MouseDownEvent, 
 
 fn popup(id: &'static str, at: Point<Pixels>, corner: gpui::Anchor, body: Div, cx: &mut Context<impl Framed>) -> AnyElement {
     deferred(anchored().position(at).anchor(corner).snap_to_window_with_margin(px(8.)).child(
-        body.placed(id).occlude().bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).text_color(FG)
+        woke_ui::widgets::on_sheet(body).placed(id).text_color(FG)
             .shuts_beside(cx, |this, _| this.frame().open.take().is_some()),
     )).with_priority(10).into_any_element()
 }

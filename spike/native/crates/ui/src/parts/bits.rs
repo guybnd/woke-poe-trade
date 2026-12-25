@@ -46,7 +46,7 @@ pub fn close_coin(set: crate::art::Set) -> Div {
 }
 /// The round "i" with its words on hover.
 pub fn info(id: impl Into<ElementId>, text: &str) -> Stateful<Div> {
-    coin_of("info", 24.).placed(id).cursor(crate::cursors::HELP).tooltip_show_delay(std::time::Duration::ZERO).tooltip(crate::widgets::help_tip(words(text)))
+    coin_of("info", 24.).placed(id).cursor(crate::cursors::HELP).tooltip_show_delay(std::time::Duration::ZERO).tooltip(crate::widgets::help_tip(text.to_string()))
 }
 /// A bare icon to click (w-icon-btn).
 pub fn icon_button(id: impl Into<ElementId>, sign: char, title: impl Into<SharedString>) -> Stateful<Div> {

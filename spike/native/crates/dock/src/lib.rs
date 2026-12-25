@@ -518,18 +518,19 @@ impl Dock {
     /// A tool's name beside its icon.
     fn tip_layer(&self, screen: Size<Pixels>) -> Option<AnyElement> {
         let t = self.tip.as_ref().filter(|_| self.popup.is_none() && !matches!(self.drag, Some(Drag::Pin { moving: true, .. })))?;
-        Some(self.beside(t, 0, screen))
+        Some(self.beside(t, None, screen))
     }
-    /// `line`: along a dock that lies down, names side by side would touch, so each goes a line further out.
-    fn beside(&self, t: &Tip, line: usize, screen: Size<Pixels>) -> AnyElement {
+    /// `label`: one of the names shown all at once at the start, in a plain box. Along a dock that lies down they would touch, so each goes a line further out.
+    fn beside(&self, t: &Tip, label: Option<usize>, screen: Size<Pixels>) -> AnyElement {
         let (rail, flat) = (self.rail.get(), self.settings.borrow().dock_flat());
-        let tip = div().flex().items_center().gap(px(8.)).px(px(10.)).py(px(4.)).bg(TIP_BG).border_1().border_color(LINE_STRONG).rounded(px(2.)).label(LG).text_color(FG).whitespace_nowrap()
+        let tip = div().flex().items_center().gap(px(8.)).px(px(10.)).py(px(4.)).label(LG).text_color(FG).whitespace_nowrap()
             .when(t.open, |d| d.child(div().flex_none().size(px(6.)).rounded_full().bg(ACCENT).shadow(vec![shadow(0., 0., 4., 0., ACCENT, false)])))
             .child(t.name.clone()).children(woke_ui::places::spot(|| format!("tip {}", t.name))).children(t.keys.as_ref().map(|k| caps(k, 1.)));
+        let tip = if label.is_some() { tip.bg(TIP_BG).border_1().border_color(LINE_STRONG).rounded(px(2.)) } else { woke_ui::widgets::framed(tip) };
         // Boxes that centre it on the icon, whatever its size.
         let place = if flat {
             let x = t.at.center().x.max(px(100.)).min(screen.width - px(100.));
-            let out = px(18. + 30. * line as f32);
+            let out = px(label.map_or(24., |line| 18. + 30. * line as f32));
             let y = if rail.top() < screen.height / 2. { rail.bottom() + out } else { rail.top() - out };
             div().absolute().left(x - px(300.)).top(y - px(30.)).w(px(600.)).h(px(60.)).flex().items_center().justify_center()
         } else {

@@ -20,9 +20,9 @@ struct Changes(Vec<String>);
 impl Render for Changes {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let more = self.0.len().saturating_sub(12);
-        div().flex().flex_col().w(px(320.)).gap(px(1.)).px(px(8.)).py(px(6.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(2.)).num(SM).text_color(FG)
+        woke_ui::widgets::framed(div().flex().flex_col().w(px(320.)).gap(px(1.)).px(px(8.)).py(px(6.)).num(SM).text_color(FG)
             .child(div().text_color(DIM).child("Since your last save")).children(self.0.iter().take(12).cloned().map(|l| div().truncate().child(l)))
-            .when(more > 0, |d| d.child(div().text_color(FAINT).child(format!("…and {more} more. Click for all of them"))))
+            .when(more > 0, |d| d.child(div().text_color(FAINT).child(format!("…and {more} more. Click for all of them")))))
     }
 }
 

@@ -382,19 +382,19 @@ impl Frame {
         let close = div().absolute().top(px(7.)).right(px(right)).child(div().placed("close").cursor_pointer().child(woke_ui::parts::bits::close_coin(set)).tooltip(tip("Close")).on_click(cx.listener(|f, _, _, cx| f.shut(false, cx))));
         let (clear, measure) = measured("ends", 22., w, cx);
         let wide = spaced_width(&words, LABEL, SPACED, f32::from(LG) * gpui::text_scale(), w);
-        if !small { spare(head, bar - 52. - wide - CARVED - 8. - 28. * (usize::from(gear) + usize::from(self.body.pins()) + usize::from(self.body.shrinks())) as f32) }
+        if !small { spare(head, bar - 52. - wide - TIGHT - 8. - 28. * (usize::from(gear) + usize::from(self.body.pins()) + usize::from(self.body.shrinks())) as f32) }
         let own = (!small).then(|| self.head(head));
-        let ends = div().absolute().top(px(7.)).right(px(CARVED)).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
         // The crest stands in the middle where it has the room beside the carved ends and the buttons (title-fit.ts).
         let cap = if set == art::Set::Poe1 { 33. } else { 85. };
         let crest = !small && (wide + 12.) / 2. + cap <= bar / 2. - (CARVED + clear + if clear > 0. { 6. } else { 0. }).max(80.) - 8.;
+        let ends = div().absolute().top(px(7.)).right(px(if crest { CARVED } else { TIGHT })).h(px(22.)).flex().items_center().gap(px(6.)).child(measure).children(own).child(ends);
         let title = if crest {
             // The picture stands in the crest's dome.
             let up = if set == art::Set::Poe1 { 20. } else { 25. };
             div().absolute().top_0().left_0().right_0().h(px(BAR)).flex().items_center().justify_center().label(LG).spaced(SPACED).text_color(c(0xf3e2bd)).child(shaded(words))
                 .children(picture_of.map(|p| div().absolute().top(px(BAR / 2. - 1. - up - 11.)).left_0().right_0().flex().justify_center().child(item_picture(&p, 22.))))
         } else {
-            div().absolute().top_0().left(px(52.)).right(px(CARVED + clear + 8.)).h(px(BAR)).flex().items_center().label(LG).spaced(SPACED).text_color(c(0xe7d3a8)).child(div().min_w_0().truncate().child(words))
+            div().absolute().top_0().left(px(52.)).right(px(TIGHT + clear + 8.)).h(px(BAR)).flex().items_center().label(LG).spaced(SPACED).text_color(c(0xe7d3a8)).child(div().min_w_0().truncate().child(words))
         };
         let paint = canvas(|_, _, _| (), move |b, _, w, _| {
             art::title_bar(w, set, b);
@@ -475,6 +475,8 @@ const STEEL_LIT: Rgba = c(0xf0dcb2);
 const SPACED: f32 = 0.04;
 /// How much of the title bar's right end is carved: nothing but the close coin stands there.
 const CARVED: f32 = 76.;
+/// How far from the end the buttons stand where the crest has no room (poe-frame.css, `data-title-tight`).
+const TIGHT: f32 = 62.;
 /// In a bar too narrow for all of it the title stays readable: the key goes first, then the age.
 fn spare(head: &mut Head, room: f32) {
     let needs = |h: &Head| 26. + 14. * h.lights.len() as f32 + 26. * h.buttons.len() as f32

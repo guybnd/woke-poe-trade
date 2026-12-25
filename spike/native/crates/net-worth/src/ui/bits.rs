@@ -18,7 +18,7 @@ use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::{On, on};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent, well};
-use woke_ui::widgets::{item_picture, picture, tip, tip_frame};
+use woke_ui::widgets::{item_picture, picture, tip};
 
 /// The room at a row's ends.
 pub const PAD: f32 = 12.;
@@ -93,15 +93,6 @@ pub fn art(url: &str, size: f32) -> AnyElement { if url.is_empty() { div().flex_
 
 // ---- a hover with bold words ----
 
-struct Help(SharedString);
-impl Render for Help {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        tip_frame().max_w(px(340.)).relative().children(word(|| woke_ui::parts::bits::words(&self.0))).flex().flex_col().gap(px(2.)).children(self.0.split('\n').filter(|l| !l.is_empty()).map(|l| {
-            let (dot, l) = l.strip_prefix("- ").map_or((false, l), |l| (true, l));
-            div().flex().gap(px(6.)).children(dot.then(|| div().flex_none().text_color(DIM).child("•"))).child(div().flex_1().min_w_0().child(bold(l)))
-        }))
-    }
-}
 /// Text whose `**words**` are bold.
 pub fn bold(text: &str) -> StyledText {
     let (mut out, mut marks) = (String::new(), vec![]);
@@ -114,8 +105,7 @@ pub fn bold(text: &str) -> StyledText {
 }
 /// For `.tooltip(..)` with no wait, a help mark's card: a lead line, then lines that start with "- ", with `**bold**` words.
 pub fn help(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
-    let text = text.into();
-    move |_, cx| { gpui::tooltip_is(gpui::TipKind::Help); cx.new(|_| Help(text.clone())).into() }
+    woke_ui::widgets::help_tip(text)
 }
 /// A lead line and what there is to say under it.
 pub fn list(lead: String, more: impl IntoIterator<Item = String>) -> String { more.into_iter().filter(|l| !l.is_empty()).fold(lead, |all, l| format!("{all}\n- {l}")) }

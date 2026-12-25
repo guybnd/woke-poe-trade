@@ -680,7 +680,7 @@ impl Side {
     fn said_line(&self, cx: &mut Context<Self>) -> Option<Div> {
         let (words, undo) = self.said.as_ref()?;
         let undo = undo.as_ref().map(|_| woke_ui::widgets::undo_word("side-undo").on_click(cx.listener(|this, _, _, cx| this.undo_said(cx))));
-        Some(woke_ui::widgets::note(words.clone(), undo).children(woke_ui::places::word(|| format!("note {words}"))).debug_selector(|| "side-said".into()))
+        Some(woke_ui::widgets::note(words.clone(), undo).occlude().children(woke_ui::places::word(|| format!("note {words}"))).debug_selector(|| "side-said".into()))
     }
 }
 
