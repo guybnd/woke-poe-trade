@@ -8,6 +8,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { TOP, ask, check, config, hold, mustCheck, names, page, search, show, shut, widget } from './settings-page.mjs'
+import { listed, open as openBuilds } from './builds.mjs'
 
 const TOOK = 'Took over the settings of the app you had.', ADDED = 'Added from the app you had:'
 const roaming = user => path.join(user, 'AppData/Roaming')
@@ -337,10 +338,11 @@ const shown = part('taking-over-your-settings/both-sides-shown', 120, "After suc
   finds.check(`and ${is.own}`, await inTool('woke-trade-searches', is.own))
   await p.keep('searches')
   await p.tidy()
-  await p.must('woke-pob-builds', 'pob builds')
-  finds.check(`PoB builds has ${is.build}`, await inTool('woke-pob-builds', is.build))
+  // Drawn by the app itself.
+  if (!await openBuilds(p)) throw new NotReached("PoB builds didn't open")
+  finds.check(`PoB builds has ${is.build}`, await p.wait(() => listed(p, is.build), 8000, 200), names(p))
   await p.keep('builds')
-  await p.tidy()
+  await p.overlay(false)
   await page(p, 'Campaign')
   finds.check('Settings has the note of The Ledge', await p.wait(() => p.js(`[...(${TOP}?.querySelectorAll('input, textarea') ?? [])].some(e => e.value === 'The Ledge')`), 5000, 200))
   await p.keep('zone-notes')

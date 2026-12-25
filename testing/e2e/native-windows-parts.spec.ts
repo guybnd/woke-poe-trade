@@ -19,17 +19,16 @@ test.skip(!only, 'the Windows test plays these; WOKE_PARTS=1 tries them on the p
 const BREAKS: Record<string, string> = {
   // The settings never reach the file.
   'regex-and-search-tools': 'saves', 'save-from-poe-re': 'saves', market: 'saves', 'stacked-decks': 'saves', 'poe-1-tool-windows': 'saves',
-  'other-tool-windows': 'copy', 'other-tool-windows/campaign': 'empty', 'tool-data': 'empty', 'path-of-building-files': 'files', 'alert-live-search': 'mute'
+  'other-tool-windows': 'copy', 'other-tool-windows/campaign': 'empty', 'tool-data': 'empty', 'alert-live-search': 'mute'
 }
 
 async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | null) {
   const { page, app } = overlay
   const load = (f: string) => import(pathToFileURL(path.join(tools, f)).href)
   const { Player } = await load('player.mjs')
-  const { allShut, pages, putBuilds, SETTINGS } = await load('parts/tool-windows.mjs')
+  const { allShut, pages, SETTINGS } = await load('parts/tool-windows.mjs')
   const { NotReached } = await load('runner.mjs')
   const kept = path.resolve(path.dirname(app.configPath()), '..'), user = tempDir('woke-parts-'), shots = tempDir('woke-shots-')
-  if (area.name === 'tool-windows') putBuilds(user, game, path.resolve(FIXTURES, '../..'))
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   // A site of this PC in a tool's site: a frame in its place, asked from outside as the app asks it.
   await page.exposeFunction('__inSite', async (url: string, code: string) => await page.frames().find(f => f !== page.mainFrame() && f.url() === url)?.evaluate(code))
@@ -191,13 +190,12 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
   const own = await pages()
   const s: any = {
     kept: broken === 'saves' ? tempDir('woke-nothing-') : kept,
-    user: broken === 'files' ? tempDir('woke-elsewhere-') : user,
+    user,
     pages: own,
     player: p,
     log: session.log,
     lines: (...said: string[]) => { app.appendClientLog(said.map(l => `${Date.now() % 1e9} cff94598 [INFO Client 21088] ${l}`)) }
   }
-  if (broken === 'files') putBuilds(s.user, game, ctx.repo)
   const again = async ({ before }: { before?: (kept: string) => void } = {}) => {
     const c = await p.flushed()
     await page.goto('about:blank')
@@ -217,18 +215,12 @@ async function rig (overlay: Overlay, area: any, game: 1 | 2, broken: string | n
   }
   await page.waitForTimeout(2500)
   await allShut(p)
-  // A tool's first show fills in its settings: the folder goes in after that.
-  const c = await p.flushed(), pob = c.widgets.find((w: any) => w.wmType === 'woke-pob-builds')
-  pob.buildsDir = path.join(user, 'Documents', game === 2 ? 'Path of Building (PoE2)' : 'Path of Building', 'Builds')
-  if (game === 2) pob.fieldsGame = 'poe2'
-  app.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: JSON.stringify(c) } } as any)
-  await page.waitForTimeout(500)
   return { p, s, ctx: { ...ctx, again }, shut: () => own.shut(), NotReached }
 }
 
 const AREAS = ['tool-windows', 'tool-windows-bare', 'tool-windows-poe1', 'tool-windows-decks', 'tool-windows-live']
 const PARTS: Record<string, string[]> = {
-  'tool-windows': ['other-tool-windows', 'regex-and-search-tools', 'save-from-poe-re', 'path-of-building-files', 'market', 'tool-data'],
+  'tool-windows': ['other-tool-windows', 'regex-and-search-tools', 'save-from-poe-re', 'market', 'tool-data'],
   'tool-windows-bare': ['other-tool-windows/campaign'],
   'tool-windows-poe1': ['poe-1-tool-windows'],
   'tool-windows-decks': ['stacked-decks'],

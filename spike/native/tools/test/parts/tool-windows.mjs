@@ -15,14 +15,13 @@ import { undoRemoved, wants } from './windows.mjs'
 const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
 
-/** The tools of each game that the tools' page draws (Boss runs is in boss-runs.mjs), with the name All tools has them under and something that is only there with its contents drawn. */
+/** The tools of each game that the tools' page draws (Boss runs is in boss-runs.mjs, PoB builds in builds.mjs), with the name All tools has them under and something that is only there with its contents drawn. */
 export const TOOLS = [
   ['woke-market-tracker', 'market', '.w-row'],
   ['woke-session-analytics', 'sessions', '[role="tab"]'],
   ['woke-map-mods', 'map mods', '[data-map-rate]'],
   ['woke-mechanics', 'league mechanics', '[data-mech]'],
   ['woke-run-timer', 'run timer', '[title="Start a run now"]'],
-  ['woke-pob-builds', 'pob builds', '[title="Reload builds folder"]'],
   ['woke-trade-searches', 'trade searches', '[data-row]'],
   ['woke-trade', 'trades', '[role="tab"]'],
   ['woke-megalo', 'jewel searcher', 'button'],
@@ -143,7 +142,7 @@ const open = o => async ctx => {
 
 // ---- the parts ----
 
-const LIB = 'woke-regex-library', RE = 'woke-poe-re', TS = 'woke-trade-searches', MAPS = 'woke-map-mods', MARKET = 'woke-market-tracker', POB = 'woke-pob-builds', DECKS = 'woke-stacked-decks'
+const LIB = 'woke-regex-library', RE = 'woke-poe-re', TS = 'woke-trade-searches', MAPS = 'woke-map-mods', MARKET = 'woke-market-tracker', DECKS = 'woke-stacked-decks'
 const listOf = (w, game) => (game === 2 ? w.poe2?.entries : w.entries) ?? []
 const HOLDS = {
   1: { rare: ['Item', null], map: 'items/map-rare-t16.txt' },
@@ -439,38 +438,6 @@ const data = part('tool-data', 300, "Every tool of the game opens from All tools
   const no = await missing()
   finds.check('no file of ours was asked for that is not there', !no.length, show(no.slice(0, 6)))
 }, { covers: ['tool-data'] })
-
-const BUILDS = { 1: { from: 'pob', docs: 'Path of Building', name: 'Showcase' }, 2: { from: 'pob-poe2', docs: 'Path of Building (PoE2)', name: 'Hollow Form Monk' } }
-const folder = (user, game) => path.join(user, 'Documents', BUILDS[game].docs, 'Builds')
-const building = part('path-of-building-files', 90, "The builds of the game's own Path of Building folder are listed. One that is open is read again when Path of Building saves it, and a new file and a new folder show.", 'Path of Building itself: opening a build in it is by hand.', async (p, finds, ctx, s) => {
-  const { name, from } = BUILDS[ctx.game], at = folder(s.user ?? path.join(s.kept, 'user'), ctx.game), file = path.join(at, `${name}.xml`)
-  if (!fs.existsSync(file)) throw new NotReached(`no build at ${file}`)
-  const rows = () => words(p, POB, '[data-row^="s:"]')
-  await p.must(POB, nameOf(POB))
-  const mine = fs.readdirSync(path.join(ctx.repo, 'testing/fixtures', from)).filter(f => f.endsWith('.xml')).map(f => f.slice(0, -4))
-  finds.check('all of them are listed', await p.wait(async () => { const r = await rows(); return mine.every(m => r.some(x => x.includes(m))) }, 6000), `${show(mine)}; there ${show(await rows())}`)
-  await tap(p, POB, '[data-row^="s:"]', name)
-  const detail = () => p.js(`[...document.querySelectorAll('#overlay-window [data-w-panel]')].map(e => e.innerText).find(t => t.includes('Open in PoB'))?.replace(/\\s+/g, ' ') ?? ''`)
-  const was = fs.readFileSync(file, 'utf8'), level = /<Build[^>]*\blevel="(\d+)"/.exec(was)?.[1]
-  if (!level) throw new NotReached(`${name} has no level in its file`)
-  const inRow = async n => (await rows()).some(r => r.includes(name) && new RegExp(`\\blvl ${n}\\b`).test(r))
-  finds.check('the list has its level', await inRow(level), show(await rows()))
-  finds.check('the one that was clicked shows', await p.wait(async () => (await detail()).includes(name), 6000), (await detail()).slice(0, 300))
-  await p.keep('build')
-  // As Path of Building writes it, while the player is away in it: the whole file anew.
-  await p.overlay(false)
-  fs.writeFileSync(file, was.replace(/(<Build[^>]*\blevel=")\d+"/, '$137"'))
-  fs.mkdirSync(path.join(at, 'Woke folder'))
-  fs.writeFileSync(path.join(at, 'Woke folder', 'Woke new build.xml'), was)
-  await sleep(500)
-  await p.overlay(true)
-  finds.check('saved outside with another level, that one shows', await p.wait(() => inRow(37), 8000, 200), show(await rows()))
-  finds.check('and it is still open', (await detail()).includes(name), (await detail()).slice(0, 200))
-  const there = async n => (await words(p, POB, '[data-row]')).some(r => r.includes(n))
-  finds.check('a new folder shows', await p.wait(() => there('Woke folder'), 5000), show(await words(p, POB, '[data-row]')))
-  if (!await there('Woke new build')) await tap(p, POB, '[data-row]', 'Woke folder')
-  finds.check('with the new build in it', await p.wait(() => there('Woke new build'), 5000), show(await words(p, POB, '[data-row]')))
-}, { covers: ['path-of-building-files'] })
 
 const live = part('alert-live-search', 90, "A new result of a live search is counted and heard, once, with the overlay shut.", 'Its results are a page of this PC. The real trade site is never asked.', async (p, finds, ctx, s) => {
   await p.must(TS, nameOf(TS))
@@ -787,12 +754,9 @@ export const SETTINGS = {
     wants(c, TS, { wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 10, y: 12 }, liveAlert: true, followLeague: false, ...(game === 2 ? { entries: [], poe2: list } : list) })
   }
 }
-export const putBuilds = (user, game, repo) => { const to = folder(user, game); fs.mkdirSync(to, { recursive: true }); fs.cpSync(path.join(repo, 'testing/fixtures', BUILDS[game].from), to, { recursive: true }) }
-
-const builds = ctx => ({ before: kept => putBuilds(path.join(kept, 'user'), ctx.game, ctx.repo) })
 const drawn = o => async ctx => { const s = await open(o)(ctx); s.lines = (...said) => ctx.logged(s.kept, ctx.game, said); return s }
 export default [
-  { name: 'tool-windows', page: true, start: 90000, open: open(builds), parts: [others, regex, save, building, market, data] },
+  { name: 'tool-windows', page: true, start: 90000, open: open(() => ({})), parts: [others, regex, save, market, data] },
   { name: 'tool-windows-bare', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.bare(c, ctx.game) })), parts: [campaign] },
   { name: 'tool-windows-live', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.live(c, ctx.game) })), parts: [live] },
   { name: 'tool-windows-poe1', page: true, games: [1], start: 90000, open: open(() => ({})), parts: [eight] },
