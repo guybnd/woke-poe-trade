@@ -7,6 +7,7 @@
 //! See README.md for the ops by window.
 mod disk;
 mod folder;
+pub mod in_use;
 pub mod item;
 pub mod launch;
 pub mod parse;
@@ -99,6 +100,8 @@ impl Pob {
                 let xml = disk::text(&full).map_err(|e| disk::said(&e, "open", &full))?;
                 json(&parse::details(&xml))
             }
+            // As it is, for a feature that reads it itself.
+            "pob-xml" => Ok(Some(self.xml(word("dir").unwrap_or(""), word("relPath").unwrap_or(""))?.into())),
             "pob-show" => { self.desk.show(&build()?.1); Ok(Some(Value::Null)) }
             "pob-open" => self.open(&build()?.1, args),
             "pob-import" => {
