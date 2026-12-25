@@ -836,7 +836,7 @@ impl Play {
         if !rows.is_empty() { rows.push(div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE).into_any_element()) }
         rows.push(line(away.len(), "row-settings".into(), &Choice::new("Icon row settings", "fas fa-cog", ""), cx));
         let up = at.y > screen.height / 2.;
-        Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
+        Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_any_mouse_down(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
             .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(window(self.set()).child(self.lifts(0.)).child(div().p(px(4.)).min_w(px(200.)).children(rows))))).with_priority(3).into_any_element())
     }
     /// What was just done, with its Undo: by the icon it was about, or where it belongs.

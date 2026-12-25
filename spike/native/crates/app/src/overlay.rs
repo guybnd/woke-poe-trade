@@ -2222,6 +2222,7 @@ impl Render for Overlay {
                 w.refresh();
                 this.play.icons.update(cx, |p, cx| p.alt(m.alt, !(m.control || m.shift || m.platform), cx));
             })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, w, cx| if !this.kept_escape(w, cx) && !this.search_back_out(cx) && !this.window_back_out(w, cx) && !this.check_back_out(w, cx) { this.escape(cx) }))
+            .child(woke_ui::beside::starts())
             // Asked last of all: whatever lies above may take the button first.
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, w, cx| {
                 if phase == DispatchPhase::Capture && e.button == MouseButton::Left { let _ = me.update(cx, |this, cx| this.typed_in(w, cx)); }
@@ -2235,7 +2236,7 @@ impl Render for Overlay {
                 let shade = (!matches!(&self.open, Some(Open { shown: Shown::Card { .. }, .. }))).then(|| look::backdrop(look::darkness(s.value["overlayBackground"].as_str().unwrap_or("")))).flatten();
                 let closes = s.value["overlayBackgroundClose"] != false;
                 div().id("ground").absolute().top_0().left_0().size_full().children(shade)
-                    .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.leave(cx))))
+                    .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| if !woke_ui::beside::shut_one(cx) { this.leave(cx) })))
             }))
             .children(self.dock_drawn(false, cx))
             // With everything hidden it still has the notes.

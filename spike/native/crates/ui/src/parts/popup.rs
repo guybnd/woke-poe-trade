@@ -1,6 +1,6 @@
 //! One popup at a time over the window: menus and popovers. What it draws is
 //! asked for on every frame, so it shows things as they are now.
-use crate::places::Placed as _;
+use crate::{beside::Beside as _, places::Placed as _};
 use super::On;
 use super::bits::{NONE, Spot, keys};
 use gpui::{AnyElement, App, Bounds, Context, Entity, EventEmitter, Pixels, Point, Rgba, SharedString, Window, anchored, canvas, deferred, div, prelude::*, px};
@@ -63,7 +63,7 @@ impl Render for Popups {
         let shown = self.open.clone().map(|(id, at, draw)| {
             let inside = draw(window, cx);
             deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-                div().placed(id).occlude().on_mouse_down_out(cx.listener(|this, _, _, cx| this.close(cx))).child(inside).child(Popups::measure(cx)))).with_priority(10)
+                div().placed(id).occlude().shuts_beside(cx, |this, cx| { let open = this.any(); this.close(cx); open }).child(inside).child(Popups::measure(cx)))).with_priority(10)
         });
         div().absolute().top_0().left_0().children(shown)
     }

@@ -128,3 +128,15 @@ test('the check of those lines finds one that is only in the file, one that come
   assert.deepEqual(doubled('match NOTE.get() { Some(note) => note(&line), None => eprintln!("{line}") }'), [])
   assert.deepEqual(waited({ 'a.mjs': "const TOOK = 'Took over.', B = 1\n// p.said('no')\np.said(TOOK); p.said(`game: ${title}`); /app: leagues: /.test(l); l.includes('app: wakes in ')" }).map(w => w.line), ['Took over.', 'game: ', 'wakes in ', 'leagues: '])
 })
+
+// A menu that shut by itself at a press beside it left the overlay too when that press was on empty screen: the
+// game took the front, and a player had lost the window he was in. The helper tells the ground.
+test('whatever shuts when something beside it is pressed does it through woke_ui::beside', () => {
+  const files = code('crates').filter(f => /[\\/]src[\\/]/.test(f)), helper = 'crates/ui/src/beside.rs'
+  const uses = files.filter(f => fs.readFileSync(f, 'utf8').split('\n').some(l => /\bon_mouse_down_out\b/.test(l.replace(/\/\/.*/, '')))).map(f => path.relative(NATIVE, f).replaceAll('\\', '/'))
+  assert.deepEqual(uses, [helper], 'use .shuts_beside(cx, |this, cx| ...) of woke_ui::beside::Beside in its place')
+  // The press starts anew under all else, and the ground asks before it leaves.
+  const app = fs.readFileSync(path.join(NATIVE, 'crates/app/src/overlay.rs'), 'utf8')
+  assert.match(app, /\.child\(woke_ui::beside::starts\(\)\)/)
+  assert.match(app, /if !woke_ui::beside::shut_one\(cx\) \{ this\.leave\(cx\) \}/)
+})

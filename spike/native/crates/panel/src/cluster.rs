@@ -1,5 +1,6 @@
 //! A cluster jewel's title: its size and type, and a list to search another
 //! (ClusterTypePick.vue). Picking never searches: the Search button lights up.
+use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton, ScrollHandle, Subscription, Window, deferred, div, prelude::*, px};
@@ -142,7 +143,7 @@ impl Panel {
         }).collect::<Vec<_>>();
         let key = |k: &'static str| div().num(XS).px(px(4.)).h(look::tall(15.)).flex().items_center().rounded(px(2.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).child(k);
         let hint = |keys: Vec<&'static str>, words: &'static str| div().flex().items_center().gap(px(3.)).children(keys.into_iter().map(key)).child(words);
-        let drop = div().placed("cluster-drop").occlude().absolute().top(look::tall(28.)).left_0().w(px(300.)).flex().flex_col().label(LG).text_color(FG)
+        let drop = div().placed("cluster-drop").shuts_with_its_box().occlude().absolute().top(look::tall(28.)).left_0().w(px(300.)).flex().flex_col().label(LG).text_color(FG)
             .border_1().border_color(GOLD_FADE).bg(woke_ui::theme::POPUP).shadow(vec![shadow(0., 6., 16., 0., ca(0, 0.6), false)])
             // The mouse going down leaves the typing where it is.
             .on_mouse_down(MouseButton::Left, |_, w, cx| { w.prevent_default(); cx.stop_propagation() })

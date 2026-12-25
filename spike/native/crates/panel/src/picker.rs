@@ -1,6 +1,7 @@
 //! An item picker in place of the rows it stands in for (ItemPicker.vue): a
 //! short list as chips, a long one as picks with a box to add more by typing.
 //! Its list is read after the window is up, off its thread.
+use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::item_tip::{data_file, words_tip};
 use super::numbers::{End2, NumberBox};
@@ -24,7 +25,7 @@ pub(crate) struct Picking {
     asked: bool,
     /// Forbidden: whose notables are listed.
     class: Option<&'static str>,
-    class_open: bool,
+    pub(crate) class_open: bool,
     /// Open as the mouse went down.
     class_was: bool,
     field: Option<(Entity<Field>, Subscription)>,
@@ -73,6 +74,8 @@ pub(super) fn frame() -> Div { div().mx(px(6.)).mb(px(8.)).flex().flex_col().bor
 fn small() -> Div { div().text_size(px(12.)).text_color(DIM) }
 
 impl Panel {
+    #[cfg(test)]
+    pub(crate) fn has_classes(&self) -> bool { self.picking.read().is_some_and(|l| !l.classes.is_empty()) }
     /// A box stands where the item's rows would.
     pub(crate) fn has_lookup(&self) -> bool {
         let f = &self.preset().filters;
@@ -137,7 +140,7 @@ impl Panel {
                 .on_click(cx.listener(move |this, _, _, cx| { this.set_class(class); cx.notify() })).into_any_element()
         }).collect::<Vec<_>>();
         Some(div().mx(px(8.)).mt(px(2.)).border_1().border_color(LINE_STRONG).rounded(px(3.)).bg(PANEL_SOLID)
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.picking.class_open = false; cx.notify() })).children(rows).into_any_element())
+            .shuts_beside(cx, |this, _| std::mem::take(&mut this.picking.class_open)).children(rows).into_any_element())
     }
     fn set_class(&mut self, class: &'static str) {
         self.picking.class = Some(class);
@@ -273,7 +276,7 @@ impl Panel {
                 if found.len() > SHOWN { lines.push(words(format!("{} more: type to narrow.", found.len() - SHOWN))) }
             }
         }
-        div().id("pick-menu").track_scroll(&self.picking.scroll).max_h(px(224.)).overflow_y_scroll().mx(px(8.)).mt(px(2.)).flex().flex_col()
+        div().id("pick-menu").shuts_with_its_box().track_scroll(&self.picking.scroll).max_h(px(224.)).overflow_y_scroll().mx(px(8.)).mt(px(2.)).flex().flex_col()
             .border_1().border_color(LINE_STRONG).rounded(px(3.)).bg(PANEL_SOLID).children(lines.into_iter().map(|l| div().flex_none().child(l))).into_any_element()
     }
 

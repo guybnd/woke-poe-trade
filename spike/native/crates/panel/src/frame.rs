@@ -1,6 +1,7 @@
 //! The window's own parts, whatever it shows: stone, frame and title bar, its
 //! drag and resize edges, the look and league menus, the league list's notes,
 //! and the trade allowance bar's place.
+use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::PanelEvent;
 use super::allowance::{Meter, Metered, bar as allowance_bar};
@@ -90,6 +91,8 @@ impl Frame {
     pub fn ask_with(&mut self, ask: super::allowance::Ask) { self.meter.ask_with(ask) }
     /// The width left for what's in the window.
     pub fn inner(&self) -> f32 { self.width - SIDES }
+    #[cfg(test)]
+    pub(crate) fn is_shut(&self) -> bool { self.open.is_none() }
     /// Esc closes what's open here first.
     pub fn shut(&mut self) -> bool { self.open.take().is_some() }
     /// For drawing off screen.
@@ -220,7 +223,7 @@ fn grab<T: Framed>(edge: Edge, cx: &mut Context<T>) -> impl Fn(&MouseDownEvent, 
 fn popup(id: &'static str, at: Point<Pixels>, corner: gpui::Anchor, body: Div, cx: &mut Context<impl Framed>) -> AnyElement {
     deferred(anchored().position(at).anchor(corner).snap_to_window_with_margin(px(8.)).child(
         body.placed(id).occlude().bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).text_color(FG)
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.frame().open = None; cx.notify() })),
+            .shuts_beside(cx, |this, _| this.frame().open.take().is_some()),
     )).with_priority(10).into_any_element()
 }
 

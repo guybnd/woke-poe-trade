@@ -1,5 +1,6 @@
 //! The map strips' common parts: Map mods' own settings, what each strip found
 //! out about the open check, a rating chip and the Any / Has / Not switch.
+use woke_ui::beside::Beside as _;
 use woke_base::lock;
 use woke_ui::places::Placed as _;
 use super::Panel;
@@ -332,7 +333,7 @@ impl Panel {
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
             woke_ui::widgets::on_sheet(div().placed("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
-                .children(lines)).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.notify() })))).with_priority(10).into_any_element())
+                .children(lines)).shuts_beside(cx, |this, _| this.maps.menu.take().is_some()))).with_priority(10).into_any_element())
     }
 
     /// For off-screen drawing: a click on one part of a strip, `not=Extra Lightning`.

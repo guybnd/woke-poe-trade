@@ -1,5 +1,6 @@
 //! PoE 1's map strip: the verdict and juice, the farming goal, the map's kind,
 //! its numbers as tiles, and its mods with Any, Has and Not. Nothing here searches.
+use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::{BOSS_RUNS, Panel, tool_on};
 use super::maps::*;
@@ -218,7 +219,7 @@ impl Panel {
     }
     fn kind_menu(&self, k: &KindFacts, cx: &mut Context<Self>) -> AnyElement {
         div().placed("kinds").flex().flex_wrap().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(RAISED)
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.shut_lists(); cx.notify() }))
+            .shuts_beside(cx, |this, _| { let open = this.maps.kinds_open || this.maps.extras_open; this.maps.shut_lists(); open })
             .child(div().w_full().px(px(8.)).py(px(2.)).label(XS).text_color(DIM).border_b_1().border_color(LINE).child("Search maps that are"))
             .children(k.choices.iter().enumerate().map(|(i, c)| {
                 let key = c.key.clone();
@@ -251,7 +252,7 @@ impl Panel {
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.maps.extras_open = !this.maps.just_shut(); cx.notify() })));
             if open {
                 row = row.child(gpui::deferred(div().placed("extras").occlude().absolute().top_full().right_0().mt(px(2.)).min_w(px(120.)).flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(RAISED)
-                    .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.shut_lists(); cx.notify() }))
+                    .shuts_beside(cx, |this, _| { let open = this.maps.kinds_open || this.maps.extras_open; this.maps.shut_lists(); open })
                     .children(f.extra_off.iter().enumerate().map(|(i, &label)| div().placed(("extra", i)).flex().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).text_size(SM).text_color(FG).whitespace_nowrap().cursor_pointer()
                         .hover(|s| s.bg(CHIP_GROUND)).child(self.prop_icon(label)).child(label)
                         .on_click(cx.listener(move |this, _, _, cx| { this.maps.extras_open = false; this.strip_step(cx, |s, at| s.add_extra(at, label)) }))))).with_priority(5));

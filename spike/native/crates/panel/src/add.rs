@@ -1,5 +1,6 @@
 //! Mods the item doesn't have, searched for on top of its own: the search line
 //! with its list, and the trade site's groups they sit in. Nothing here searches.
+use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::numbers::{AddBox, NumberBox};
 use super::row::kind_colour;
@@ -42,7 +43,7 @@ pub(crate) struct Adding {
     lines: Vec<(u32, AddLine)>,
     gear: Option<Arc<Gear>>,
     /// The group whose type list is open.
-    menu: Option<u32>,
+    pub(crate) menu: Option<u32>,
     /// "+ group" with nothing added yet shows the first group.
     opened: bool,
     /// What the empty box offers, read each time it's clicked into: the build may have changed.
@@ -141,7 +142,7 @@ impl Panel {
                     })).into_any_element()
             }).collect();
             out = out.child(div().flex().child(div().mx(px(6.)).mt(px(2.)).mb(px(4.)).border_1().border_color(GOLD_FADE).bg(PANEL_SOLID).label(MD)
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.adding.menu = None; this.shut_group_menu(cx) })).children(lines)));
+                .shuts_beside(cx, |this, cx| { let open = this.adding.menu.take().is_some(); this.shut_group_menu(cx); open }).children(lines)));
         }
         for (n, (at, m)) in mods.iter().enumerate() {
             let row = self.added_row(*at, m, g.kind, window, cx);
@@ -248,6 +249,7 @@ impl Panel {
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| this.add_key(group, e, cx)))
             .child(bar);
         if open {
+            out = out.shuts_with_its_box();
             let all = std::iter::once(None).chain(add::chips(map, poe2).into_iter().map(Some));
             let chips: Vec<AnyElement> = all.enumerate().map(|(i, k)| {
                 let n = k.map_or(counts.iter().sum(), |k| counts[k as usize]);
@@ -293,6 +295,8 @@ impl Panel {
         out.into_any_element()
     }
 
+    #[cfg(test)]
+    pub(crate) fn finds_mods(&self, w: &Window, cx: &gpui::App) -> bool { self.adding.lines.iter().any(|l| l.1.field.read(cx).is_focused(w)) }
     /// The empty box's list, while it has the keyboard.
     fn offer(&mut self, group: u32, window: &Window, cx: &mut Context<Self>) {
         if self.on_map() { return }

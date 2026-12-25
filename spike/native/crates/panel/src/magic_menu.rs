@@ -1,6 +1,7 @@
 //! Magic items: whether a check starts on the base type or on its category
 //! (FilterName.vue's name, magic-base-menu.ts). A click on the name switches
 //! and, per group, is remembered; its right-click menu sets every group.
+use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, App, Context, Pixels, Point, anchored, deferred, div, prelude::*, px};
@@ -141,6 +142,6 @@ impl Panel {
             woke_ui::widgets::on_sheet(div().placed("magic-menu").occlude().min_w(px(260.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
                 .child(head("Magic items: use base type?", true)).children(modes)
-                .child(head(if per_group { "Use base type for" } else { "Use base type for (Per group only)" }, false)).children(groups)).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.magic_menu = None; cx.notify() })))).with_priority(10).into_any_element())
+                .child(head(if per_group { "Use base type for" } else { "Use base type for (Per group only)" }, false)).children(groups)).shuts_beside(cx, |this, _| this.magic_menu.take().is_some()))).with_priority(10).into_any_element())
     }
 }

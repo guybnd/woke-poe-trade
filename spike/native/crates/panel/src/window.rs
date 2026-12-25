@@ -20,6 +20,8 @@ impl Metered for Panel {
 }
 
 impl Panel {
+    #[cfg(test)]
+    pub(crate) fn frame_shut(&self) -> bool { self.frame.is_shut() }
     /// Escape shuts what lies over the check first: a menu, a list, the box for a saved
     /// search, or the line being added. False: there was nothing. The window that holds
     /// the check asks too: a click on a menu's button leaves the keyboard outside of it.
