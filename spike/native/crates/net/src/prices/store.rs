@@ -354,9 +354,10 @@ fn start(shared: &Arc<Shared>, due: bool) {
 
 fn download(s: &Shared, league: &str, poe2: bool, cancel: &Cancel) -> Result<(f64, PriceBook), String> {
     let (at, text) = if poe2 { poe2_text(s, league, cancel)? } else { poe1_text(&s.client, league)? };
-    // They may have come with the page's, a few minutes ago.
+    // They may have come with the page's, a few minutes ago. In whole milliseconds, as today's app
+    // has it: saved prices are found again by this number, and it names their file.
     let age = s.client.clock.now() - at;
-    Ok((at, PriceBook::read(text, league, poe2, s.client.clock.wall() - age)?))
+    Ok((at, PriceBook::read(text, league, poe2, (s.client.clock.wall() - age).round())?))
 }
 
 fn poe1_text(c: &Inner, league: &str) -> Result<(f64, String), String> {
