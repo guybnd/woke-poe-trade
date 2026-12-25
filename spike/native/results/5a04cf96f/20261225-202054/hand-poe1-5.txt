@@ -1,0 +1,163 @@
+   0.02  ## screen 2560 1440 144
+   0.57  screen 2560x1440, stand-in in front: true
+   0.57  ## app 2596 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke trades 1"
+   0.68    app: marks say {}
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: filters where …\data\hand-poe1-5-11\user\Documents\My Games\Path of Exile
+   0.68    app: tools: nothing needs the page with no tool open
+   0.68    app: game: Woke trades 1
+   0.68    app: filters where …\data\hand-poe1-5-11\user\Documents\My Games\Path of Exile
+   0.69    app: filters where …\data\hand-poe1-5-11\user\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new, net-worth
+   0.69    app: another one in front: in front is the game (0x94f02ae), the overlay is shut
+   0.69    app: info [personal] stash reader on.
+   0.69    app: filters where …\data\hand-poe1-5-11\user\Documents\My Games\Path of Exile
+   0.69    app: info [game log] PoE 1: follows …\data\hand-poe1-5-11\Client1.txt from 468
+   0.69    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.70    app: data: read in 11.9 ms
+   0.72    app: overlay where {"areas":[["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["corrupted",[929,141,106,34]],["influence-0",[1046,141,135,34]],["rarity",[1192,141,134,34]],["num-0",[1406,80,162,23]],["word",[1418,77,47,29]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,200,53,31]],["fold",[993,198,144,36]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["es",[930,297,298,45]],["base",[1236,297,331,45]],["row-1",[930,363,637,87]],["tier-1",[936,376,30,27]],["text",[1064,372,213,29]],["compared-1",[1290,379,41,21]],["worth-1",[1344,378,60,24]],["min-1",[1411,373,70,34]],["box min",[1411,374,70,31]],["max-1",[1484,373,70,34]],["box max",[1484,374,70,31]],["any-value-1",[1383,373,26,34]],["slider-1",[1009,421,346,13]],["Any",[1412,416,45,23]],["Near",[1457,416,51,23]],["Top",[1509,416,44,23]],["row-6",[929,507,639,38]],["tier-6",[938,512,30,27]],["words-6",[1094,511,309,30]],["row-5",[930,549,637,87]],["tier-5",[936,562,30,27]],["text",[1071,558,273,29]],["worth-5",[1344,564,60,24]],["min-5",[1411,559,70,34]],["box min",[1411,560,70,31]],["max-5",[1484,559,70,34]],["box max",[1484,560,70,31]],["any-value-5",[1383,559,26,34]],["slider-5",[1009,607,346,13]],["Any",[1412,602,45,23]],["Near",[1457,602,51,23]],["Top",[1509,602,44,23]],["row-3",[930,678,637,87]],["tier-3",[936,691,30,27]],["text",[984,687,360,29]],["worth-3",[1344,693,60,24]],["min-3",[1411,688,70,34]],["box min",[1411,689,70,31]],["max-3",[1484,688,70,34]],["box max",[1484,689,70,31]],["any-value-3",[1383,688,26,34]],["slider-3",[1003,736,358,13]],["Any",[1412,731,45,23]],["Near",[1457,731,51,23]],["Top",[1509,731,44,23]],["add-0",[920,769,551,45]],["box Add a mod to search for…",[968,773,464,41]],["new-group",[1481,777,95,32]],["search",[929,837,118,37]],["bulk",[1055,837,134,37]],["trade",[1481,838,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,890]],["edge-bottom",[900,908,697,7]],["corner",[1591,897,18,18]],["row-grip",[1218,1325,22,40]]],"words":[["Body Armour",[928,79,148,36]],["1",[1161,81,21,31]],["1",[1254,81,21,31]],["6",[1346,81,21,31]],["6",[1525,76,21,31]],["86",[1513,104,33,31]],["20",[1513,132,33,31]],["Energy Shield: #",[1070,372,201,29]],["1089",[1411,374,70,31]],["",[1484,374,70,31]],["#% increased Energy Shield",[1094,511,309,30]],["+# total maximum Life ",[1077,558,261,29]],["110",[1411,560,70,31]],["",[1484,560,70,31]],["+#% total Elemental Resistance ",[990,687,348,29]],["31",[1411,689,70,31]],["",[1484,689,70,31]],["",[968,773,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   0.72    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   0.73    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   0.75    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   0.75    app: league: Testleague
+   0.81    app: asked: poe.ninja/poe1/api/economy/current/dense/overviews?league=Testleague&language=en
+   1.58  did front true
+   1.70    app: filters where …\data\hand-poe1-5-11\user\Documents\My Games\Path of Exile
+   2.29  did front true
+   2.42  did front true
+   2.82    app: hotkey Shift + Space
+   2.83    app: window kept up by: the open overlay
+   2.83    app: dock over the game: put away
+   2.84    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.86  did key 
+   2.88    app: the overlay is open, the mouse is on it
+   2.97    app: the overlay is shut by overlay.rs:1038
+   2.97    app: window kept up by: dock
+   2.97    app: dock over the game: whats-new, net-worth
+   2.97    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.98    app: another one in front: in front is the game (0x94f02ae), the overlay is shut
+   3.00  did key 
+   3.10    app: hotkey Shift + Space
+   3.11    app: keys that nobody held any more counted as down, put right: 0x20
+   3.11    app: window kept up by: the open overlay
+   3.11    app: dock over the game: put away
+   3.11    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   3.14  did key 
+   3.16    app: the overlay is open, the mouse is on it
+   3.24    app: the overlay is shut by overlay.rs:1038
+   3.24    app: window kept up by: dock
+   3.24    app: dock over the game: whats-new, net-worth
+   3.24    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   3.25    app: another one in front: in front is the game (0x94f02ae), the overlay is shut
+   3.28  did key 
+   3.38    app: hotkey Shift + Space
+   3.39    app: keys that nobody held any more counted as down, put right: 0x20
+   3.39    app: window kept up by: the open overlay
+   3.39    app: dock over the game: put away
+   3.39    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   3.42  did key 
+   3.44    app: the overlay is open, the mouse is on it
+   3.52    app: the overlay is shut by overlay.rs:1038
+   3.52    app: window kept up by: dock
+   3.52    app: dock over the game: whats-new, net-worth
+   3.52    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   3.53    app: another one in front: in front is the game (0x94f02ae), the overlay is shut
+   3.56  did key 
+   3.66    app: hotkey Shift + Space
+   3.67    app: keys that nobody held any more counted as down, put right: 0x20
+   3.67    app: window kept up by: the open overlay
+   3.67    app: dock over the game: put away
+   3.67    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   3.70  did key 
+   3.72    app: the overlay is open, the mouse is on it
+   3.80    app: the overlay is shut by overlay.rs:1038
+   3.80    app: window kept up by: dock
+   3.80    app: dock over the game: whats-new, net-worth
+   3.80    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   3.81    app: another one in front: in front is the game (0x94f02ae), the overlay is shut
+   3.84  did key 
+   3.94    app: hotkey Shift + Space
+   3.95    app: keys that nobody held any more counted as down, put right: 0x20
+   3.95    app: window kept up by: the open overlay
+   3.95    app: dock over the game: put away
+   3.95    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   3.98  did key 
+   4.00    app: the overlay is open, the mouse is on it
+   4.08    app: the overlay is shut by overlay.rs:1038
+   4.08    app: window kept up by: dock
+   4.08    app: dock over the game: whats-new, net-worth
+   4.08    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   4.09    app: another one in front: in front is the game (0x94f02ae), the overlay is shut
+   4.12  did key 
+   5.42  did front true
+   5.47  did shot 0 0
+   5.47  did front true
+   5.48    app: hotkey Shift + Space
+   5.48    app: keys that nobody held any more counted as down, put right: 0x20
+   5.49    app: window kept up by: the open overlay
+   5.49    app: dock over the game: put away
+   5.49    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   5.52  did key 
+   5.52  did front false
+   5.52  did front false
+   5.52    app: the overlay is shut by overlay.rs:1038
+   5.52    app: window kept up by: dock
+   5.52    app: dock over the game: whats-new, net-worth
+   5.52    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   5.53    app: another one in front: in front is the game (0x94f02ae), the overlay is shut
+   5.56  did key 
+   5.56  did front true
+   5.56  did item 
+   5.56  did down 
+   5.56    app: hotkey Ctrl + D
+   5.58    app: check: copied 11.3 ms, built 16.5 ms
+   5.58    app: shown 16 ms after the key
+   5.59    app: overlay where {"areas":[["scroll",[904,61,689,805]],["filters",[928,79,641,712]],["name",[928,79,87,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["uncatalysed",[1191,141,153,34]],["num-6",[1403,80,165,34]],["word",[1415,81,56,32]],["swap",[1472,90,20,13]],["less",[1494,81,18,32]],["box ",[1513,81,33,31]],["more",[1547,81,18,32]],["Pseudo",[930,200,100,33]],["Base item",[1031,200,120,33]],["all",[1164,200,53,31]],["fold",[1229,198,81,36]],["details",[1322,200,137,31]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["empty-7",[1472,304,89,22]],["row-5",[930,334,637,87]],["tier-5",[936,347,30,27]],["text",[1081,343,263,29]],["worth-5",[1344,349,60,24]],["min-5",[1411,344,70,34]],["box min",[1411,345,70,31]],["max-5",[1484,344,70,34]],["box max",[1484,345,70,31]],["any-value-5",[1383,344,26,34]],["slider-5",[1003,392,358,13]],["Any",[1412,387,45,23]],["Near",[1457,387,51,23]],["Top",[1509,387,44,23]],["row-6",[930,429,637,109]],["tier-6",[936,442,30,27]],["text",[966,438,378,58]],["worth-6",[1344,444,60,24]],["min-6",[1411,439,70,34]],["box min",[1411,440,70,31]],["max-6",[1484,439,70,34]],["box max",[1484,440,70,31]],["any-value-6",[1383,439,26,34]],["slider-6",[1003,509,358,13]],["Any",[1412,504,45,23]],["Near",[1457,504,51,23]],["Top",[1509,504,44,23]],["row-1",[930,580,637,87]],["tier-1",[936,593,30,27]],["text",[973,589,371,29]],["worth-1",[1344,595,60,24]],["min-1",[1411,590,70,34]],["box min",[1411,591,70,31]],["max-1",[1484,590,70,34]],["box max",[1484,591,70,31]],["any-value-1",[1383,590,26,34]],["slider-1",[1009,638,346,13]],["Any",[1412,633,45,23]],["Near",[1457,633,51,23]],["Top",[1509,633,44,23]],["add-0",[920,671,551,45]],["box Add a mod to search for…",[968,675,464,41]],["new-group",[1481,679,95,32]],["tip-gone",[1531,749,20,19]],["search",[929,804,118,37]],["bulk",[1055,804,134,37]],["trade",[1435,805,87,34]],["save-search",[1530,805,38,34]],["bar",[888,1,721,60]],["league",[1184,1,129,60]],["pin",[975,10,36,36]],["divine-rate",[1011,10,119,36]],["craft",[1411,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,857]],["edge-bottom",[900,875,697,7]],["corner",[1591,864,18,18]],["head/chance",[1612,38,417,52]],["list/chance",[1612,90,417,324]],["chance/chance:Berek's Grip",[1612,90,417,53]],["price/chance/chance:Berek's Grip",[2000,102,11,29]],["none/chance/chance:Berek's Grip",[2000,102,11,29]],["chance/chance:Berek's Pass",[1612,144,417,53]],["price/chance/chance:Berek's Pass",[2000,156,11,29]],["none/chance/chance:Berek's Pass",[2000,156,11,29]],["chance/chance:Berek's Respite",[1612,198,417,53]],["price/chance/chance:Berek's Respite",[2000,210,11,29]],["none/chance/chance:Berek's Respite",[2000,210,11,29]],["chance/chance:Call of the Brotherhood",[1612,252,417,53]],["price/chance/chance:Call of the Brotherhood",[2000,264,11,29]],["none/chance/chance:Call of the Brotherhood",[2000,264,11,29]],["chance/chance:Precursor's Emblem",[1612,306,417,53]],["price/chance/chance:Precursor's Emblem",[2000,318,11,29]],["none/chance/chance:Precursor's Emblem",[2000,318,11,29]],["chance/chance:Rigwald's Crest",[1612,360,417,54]],["price/chance/chance:Rigwald's Crest",[2000,372,11,29]],["none/chance/chance:Rigwald's Crest",[2000,372,11,29]],["row-grip",[1218,1325,22,40]]],"words":[["Ring",[928,79,63,36]],["84",[1513,81,33,31]],["+# total maximum Life ",[1087,343,251,29]],["60",[1411,345,70,31]],["",[1484,345,70,31]],["Adds # to # Physical Damage to Attacks",[972,438,366,58]],["9",[1411,440,70,31]],["",[1484,440,70,31]],["+#% total Elemental Resistance ",[979,589,359,29]],["139",[1411,591,70,31]],["",[1484,591,70,31]],["",[968,675,464,41]],["league Testleague",[1184,1,129,60]],["Berek's Grip",[1683,102,114,29]],["Berek's Pass",[1683,156,120,29]],["Berek's Respite",[1683,210,144,29]],["Call of the Brotherhood",[1683,264,215,29]],["Precursor's Emblem",[1683,318,186,29]],["Rigwald's Crest",[1683,372,144,29]]]}
+   5.60    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+   5.60    app: window kept up by: a price check, the open overlay
+   5.60    app: dock over the game: put away
+   5.60  did key 
+   5.60    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[904,61,689,805]],["filters",[928,79,641,712]],["name",[928,79,87,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["uncatalysed",[1191,141,153,34]],["num-6",[1403,80,165,34]],["word",[1415,81,56,32]],["swap",[1472,90,20,13]],["less",[1494,81,18,32]],["box ",[1513,81,33,31]],["more",[1547,81,18,32]],["Pseudo",[930,200,100,33]],["Base item",[1031,200,120,33]],["all",[1164,200,53,31]],["fold",[1229,198,81,36]],["details",[1322,200,137,31]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["empty-7",[1472,304,89,22]],["row-5",[930,334,637,87]],["tier-5",[936,347,30,27]],["text",[1081,343,263,29]],["worth-5",[1344,349,60,24]],["min-5",[1411,344,70,34]],["box min",[1411,345,70,31]],["max-5",[1484,344,70,34]],["box max",[1484,345,70,31]],["any-value-5",[1383,344,26,34]],["slider-5",[1003,392,358,13]],["Any",[1412,387,45,23]],["Near",[1457,387,51,23]],["Top",[1509,387,44,23]],["row-6",[930,429,637,109]],["tier-6",[936,442,30,27]],["text",[966,438,378,58]],["worth-6",[1344,444,60,24]],["min-6",[1411,439,70,34]],["box min",[1411,440,70,31]],["max-6",[1484,439,70,34]],["box max",[1484,440,70,31]],["any-value-6",[1383,439,26,34]],["slider-6",[1003,509,358,13]],["Any",[1412,504,45,23]],["Near",[1457,504,51,23]],["Top",[1509,504,44,23]],["row-1",[930,580,637,87]],["tier-1",[936,593,30,27]],["text",[973,589,371,29]],["worth-1",[1344,595,60,24]],["min-1",[1411,590,70,34]],["box min",[1411,591,70,31]],["max-1",[1484,590,70,34]],["box max",[1484,591,70,31]],["any-value-1",[1383,590,26,34]],["slider-1",[1009,638,346,13]],["Any",[1412,633,45,23]],["Near",[1457,633,51,23]],["Top",[1509,633,44,23]],["add-0",[920,671,551,45]],["box Add a mod to search for…",[968,675,464,41]],["new-group",[1481,679,95,32]],["tip-gone",[1531,749,20,19]],["search",[929,804,118,37]],["bulk",[1055,804,134,37]],["trade",[1435,805,87,34]],["save-search",[1530,805,38,34]],["bar",[888,1,721,60]],["league",[1184,1,129,60]],["pin",[975,10,36,36]],["divine-rate",[1011,10,119,36]],["craft",[1411,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,857]],["edge-bottom",[900,875,697,7]],["corner",[1591,864,18,18]],["head/chance",[1612,38,417,52]],["list/chance",[1612,90,417,324]],["chance/chance:Berek's Grip",[1612,90,417,53]],["price/chance/chance:Berek's Grip",[2000,102,11,29]],["none/chance/chance:Berek's Grip",[2000,102,11,29]],["chance/chance:Berek's Pass",[1612,144,417,53]],["price/chance/chance:Berek's Pass",[2000,156,11,29]],["none/chance/chance:Berek's Pass",[2000,156,11,29]],["chance/chance:Berek's Respite",[1612,198,417,53]],["price/chance/chance:Berek's Respite",[2000,210,11,29]],["none/chance/chance:Berek's Respite",[2000,210,11,29]],["chance/chance:Call of the Brotherhood",[1612,252,417,53]],["price/chance/chance:Call of the Brotherhood",[2000,264,11,29]],["none/chance/chance:Call of the Brotherhood",[2000,264,11,29]],["chance/chance:Precursor's Emblem",[1612,306,417,53]],["price/chance/chance:Precursor's Emblem",[2000,318,11,29]],["none/chance/chance:Precursor's Emblem",[2000,318,11,29]],["chance/chance:Rigwald's Crest",[1612,360,417,54]],["price/chance/chance:Rigwald's Crest",[2000,372,11,29]],["none/chance/chance:Rigwald's Crest",[2000,372,11,29]]],"words":[["Ring",[928,79,63,36]],["84",[1513,81,33,31]],["+# total maximum Life ",[1087,343,251,29]],["60",[1411,345,70,31]],["",[1484,345,70,31]],["Adds # to # Physical Damage to Attacks",[972,438,366,58]],["9",[1411,440,70,31]],["",[1484,440,70,31]],["+#% total Elemental Resistance ",[979,589,359,29]],["139",[1411,591,70,31]],["",[1484,591,70,31]],["",[968,675,464,41]],["league Testleague",[1184,1,129,60]],["Berek's Grip",[1683,102,114,29]],["Berek's Pass",[1683,156,120,29]],["Berek's Respite",[1683,210,144,29]],["Call of the Brotherhood",[1683,264,215,29]],["Precursor's Emblem",[1683,318,186,29]],["Rigwald's Crest",[1683,372,144,29]]]}
+   5.64    app: steps: render 26.9, painted 34.8, frame 35.7, render 35.7, painted 37.5, frame 39.9, render 40.0, painted 41.8, render 42.6, painted 44.0, frame 44.3, render 44.3, painted 45.5, frame 47.2, render 47.3, painted 48.6, frame 51.4, render 51.4, painted 52.9, frame 57.8, render 57.9, painted 59.2, frame 63.3, render 63.4, painted 65.0, frame 72.7, render 72.8, painted 74.2, frame 76.9
+   5.65    app: the overlay is open, the mouse is on it
+   6.54  did key 
+   7.44  did up 
+   8.02  ## picture taken
+   8.03  did shot 0 0
+   8.04    app: the overlay is shut by overlay.rs:1468
+   8.04    app: window kept up by: a price check, dock
+   8.04    app: window kept up by: dock
+   8.04    app: dock over the game: whats-new, net-worth
+   8.04    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   8.04    app: another one in front: in front is the game (0x94f02ae), the overlay is shut
+   8.07  did key 
+   8.68  did front true
+   8.68  did front true
+   8.74  did move 
+   8.74  did up 
+   8.74  did up 
+   8.74  did up 
+   8.74  did front true
+   8.74    app: hotkey Shift + Space
+   8.75    app: keys that nobody held any more counted as down, put right: 0x1b
+   8.75    app: window kept up by: the open overlay
+   8.75    app: dock over the game: put away
+   8.75    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-20",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   8.78  did key 
+   8.78  did front false
+   8.80    app: the overlay is open, the mouse is on it
+   9.08  did front false
+   9.08    app: the overlay is shut by overlay.rs:1038
+   9.08    app: window kept up by: dock
+   9.08    app: dock over the game: whats-new, net-worth
+   9.09    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   9.09    app: another one in front: in front is the game (0x94f02ae), the overlay is shut
+   9.12  did key 
+   9.12  did front true
+   9.18  did move 
+   9.19  did got Ctrl+C
+   9.19  did front true
+   9.51  ## left keys=[] clipboard=put back
