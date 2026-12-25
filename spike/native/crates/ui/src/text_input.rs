@@ -112,6 +112,8 @@ impl Focusable for Field {
 }
 
 impl Field {
+    /// Where its words were drawn last.
+    pub fn at(&self) -> Option<Bounds<Pixels>> { self.bounds }
     pub fn new(placeholder: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle().tab_index(0).tab_stop(true);
         let on = cx.on_focus(&focus, window, |this: &mut Self, _, cx| { this.teach(cx); cx.emit(FieldEvent::Focus); cx.notify() });

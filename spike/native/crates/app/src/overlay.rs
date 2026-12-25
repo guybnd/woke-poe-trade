@@ -853,6 +853,7 @@ impl Overlay {
             Word::Character(status) => self.loot_character(&status, cx),
             Word::MapMods(c) => self.keep_maps(&c.0, &c.1, cx),
             // `to` is for a window of ours: a page opens as it was.
+            Word::Over(what) => self.marks_told(&what, cx),
             Word::Open(kind, to) => self.open_later(None, &kind, to, cx),
             Word::PricesAgain => if let Some((m, _)) = &self.market { m.prices.again() },
             Word::Log(line) => self.say(line),

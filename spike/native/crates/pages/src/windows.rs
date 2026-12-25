@@ -447,6 +447,9 @@ pub struct Ways {
 /// Makes a new browser what a site in a tool gets. On its window's thread.
 pub fn dress(c: &ICoreWebView2Controller, v: &ICoreWebView2, keys: &Keys, ways: Ways) -> Result<()> {
     unsafe {
+        // Seen until a page paints its own ground, and between two pages: white, it would flash in a dark window.
+        let ground = COREWEBVIEW2_COLOR { A: 255, R: 0x0c, G: 0x0c, B: 0x10 };
+        c.cast::<ICoreWebView2Controller2>()?.SetDefaultBackgroundColor(ground)?;
         lock(v)?;
         let (id, say) = (ways.id, ways.say.clone());
         watch(v, ways)?;

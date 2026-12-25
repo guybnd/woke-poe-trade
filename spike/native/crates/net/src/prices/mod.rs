@@ -4,6 +4,8 @@ pub mod book;
 pub mod card;
 pub mod cards;
 pub mod clusters;
+mod flip_weights;
+pub mod flips;
 pub mod gems;
 pub mod history;
 pub mod imbue;

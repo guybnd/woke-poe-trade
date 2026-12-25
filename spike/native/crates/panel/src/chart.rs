@@ -61,6 +61,8 @@ const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Au
 
 /// "14:05" on this PC's clock.
 pub fn clock(ts: f64) -> String { Local(local_offset()).time(ts) }
+/// "Dec 24" on this PC's clock.
+pub fn day(ts: f64) -> String { Local(local_offset()).day(ts) }
 /// A time moved to this PC's clock, so UTC sums give local days and hours.
 pub fn local(ts: f64) -> f64 { ts + local_offset() * 60_000. }
 /// "Dec 24, 2026, 14:05" on this PC's clock.
