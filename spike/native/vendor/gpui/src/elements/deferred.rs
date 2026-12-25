@@ -11,6 +11,10 @@ pub fn deferred(child: impl IntoElement) -> Deferred {
     }
 }
 
+/// From this priority on a deferred element is drawn over an item's tooltip too: for what was opened from one and stays.
+/// The other tooltips are over it, since what shows them may be in it.
+pub const OVER_ITEM_TOOLTIPS: usize = 1_000_000;
+
 /// An element which delays the painting of its child until after all of
 /// its ancestors, while keeping its layout as part of the current element tree.
 pub struct Deferred {
