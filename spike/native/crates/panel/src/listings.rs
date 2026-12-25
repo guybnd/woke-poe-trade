@@ -8,7 +8,7 @@ use super::listing_words as words;
 use super::maps::rating_box;
 use super::no_answer::{Slow, silent_strip};
 use futures::StreamExt;
-use gpui::{AnyElement, Context, FontWeight, Rgba, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
+use gpui::{AnyElement, Context, FontWeight, Rgba, SharedString, Window, div, prelude::*, px, relative};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -1161,7 +1161,7 @@ impl Panel {
             .child(self.head(t)).when(t.fit > 0 || (!t.columns.is_empty() && (self.shows_level() || self.six_sockets() || t.runes > 0)), |d| d.child(self.own(t)))
             .map(|d| if loading {
                 d.children((0..WAITING_ROWS).map(|i| div().h(px(24.)).px(px(8.)).flex().items_center().border_b_1().border_color(LINE_SOFT)
-                    .child(div().h(px(9.)).rounded(px(2.)).w(gpui::relative((30. + ((i + 1) * 17 % 45) as f32) / 100.)).bg(linear_gradient(90., linear_color_stop(BEVEL, 0.), linear_color_stop(PRESSED, 1.))))))
+                    .child(woke_ui::parts::states::waiting_bar(("waiting", i), px(9.), (30. + ((i + 1) * 17 % 45) as f32) / 100.))))
             } else {
                 d.children((0..t.lines.len()).map(|i| self.listing_line(l, i, cx)))
             })

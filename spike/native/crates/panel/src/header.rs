@@ -4,7 +4,7 @@ use super::numbers::Num;
 use super::Panel;
 use super::list::TabFit;
 use super::magic_menu::Scope;
-use gpui::{AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
+use gpui::{AnimationExt as _, AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
 use woke_core::data::Namespace;
 use woke_core::parser::item::ItemRarity;
 use woke_net::prices::lookup::is_valuable_base;
@@ -272,10 +272,9 @@ impl Panel {
         let glow = self.search_glows();
         let matched = self.matched();
         Some(div().flex().flex_wrap().items_center().gap(px(4.)).pt(px(8.))
-            .child(woke_ui::widgets::bevel("search").min_w(px(80.)).h(look::tall(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
+            .child(glowing(glow, woke_ui::widgets::bevel("search").min_w(px(80.)).h(look::tall(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
                 .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_search(*on, cx)))
-                .when(glow, |d| d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10., 2., gpui::Rgba { a: 0.55, ..ACCENT }, false)]))
-                .on_click(cx.listener(|this, _, _, cx| { this.on_search = false; this.submit(cx) })))
+                .on_click(cx.listener(|this, _, _, cx| { this.on_search = false; this.submit(cx) }))))
             .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::bevel("bulk").h(look::tall(26.)).child("Search bulk")
                 .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
@@ -286,4 +285,14 @@ impl Panel {
             .when(!self.by_exchange(), |d| d.child(div().flex_1()).child(self.trade_button(cx)))
             .into_any_element())
     }
+}
+
+/// The button to press next: its glow comes and goes, slowly enough to cost next to nothing.
+/// It lies behind the button, which stays the same one as the glow starts and stops.
+pub(crate) fn glowing(on: bool, button: gpui::Stateful<gpui::Div>) -> gpui::Div {
+    let pulse = gpui::Animation::new(std::time::Duration::from_millis(1600)).repeat().with_max_fps(12.);
+    div().relative().flex().flex_none().when(on, |d| d.child(div().absolute().inset_0().rounded(px(2.)).with_animation("glow", pulse, |d, t| {
+        let far = gpui::ease_in_out(1. - (2. * t - 1.).abs());
+        d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10. - 6. * far, 2. - 2. * far, Rgba { a: 0.55 - 0.25 * far, ..ACCENT }, false)])
+    }))).child(button)
 }

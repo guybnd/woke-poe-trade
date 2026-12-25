@@ -820,6 +820,61 @@ mod header {
         }
     }
 
+    /// Held over the rows, the mouse marks them, back and forth; nothing ticks or moves until it's let go.
+    #[gpui::test]
+    fn a_sweep_shows_first_and_ticks_when_let_go(cx: &mut TestAppContext) {
+        use gpui::{Bounds, Modifiers, MouseButton, Pixels, VisualTestContext, point, px, size};
+        use woke_price::RowId;
+        fn draw(cx: &mut VisualTestContext) { for _ in 0..2 { cx.run_until_parked(); cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) } }
+        fn place(o: &mut Open, id: RowId) -> Bounds<Pixels> { let name: &'static str = format!("row-{}", id.0).leak(); o.cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} isn't drawn")) }
+        // Its words, away from the boxes.
+        fn at(o: &mut Open, id: RowId) -> gpui::Point<Pixels> { let b = place(o, id); point(b.left() + px(60.), b.top() + px(12.)) }
+        for (game, name) in [(Game::Poe1, "rare-body-armour-tiers"), (Game::Poe2, "RareItem")] {
+            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            o.cx.simulate_resize(size(px(700.), px(2000.)));
+            draw(o.cx);
+            let rows = o.panel.read_with(o.cx, |p, _| p.sweepable());
+            assert!(rows.len() >= 4, "{game:?}: {} rows", rows.len());
+            let ticks = |o: &mut Open| o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| !p.row(*r).unwrap().disabled).collect::<Vec<_>>());
+            let marks = |o: &mut Open| o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| p.will_be(*r)).collect::<Vec<_>>());
+            let (none, held) = (Modifiers::none(), Some(MouseButton::Left));
+            let before = ticks(&mut o);
+            let to = !before[0];
+            let places: Vec<_> = rows.iter().map(|r| place(&mut o, *r)).collect();
+            let spots: Vec<_> = rows.iter().map(|r| at(&mut o, *r)).collect();
+            o.cx.simulate_mouse_move(spots[0], None, none);
+            o.cx.simulate_mouse_down(spots[0], MouseButton::Left, none);
+            for (over, covered) in [(2, 3), (3, 4), (1, 2), (2, 3)] {
+                o.cx.simulate_mouse_move(spots[over], held, none);
+                draw(o.cx);
+                assert_eq!(marks(&mut o), (0..rows.len()).map(|i| (i < covered).then_some(to)).collect::<Vec<_>>(), "{game:?}: over row {over}");
+                assert_eq!(ticks(&mut o), before, "{game:?}: nothing ticks yet");
+                assert_eq!(rows.iter().map(|r| place(&mut o, *r)).collect::<Vec<_>>(), places, "{game:?}: nothing moves");
+            }
+            o.cx.simulate_mouse_up(spots[2], MouseButton::Left, none);
+            draw(o.cx);
+            assert_eq!(ticks(&mut o)[..3], [to; 3], "{game:?}: let go");
+            assert_eq!(ticks(&mut o)[3..], before[3..], "{game:?}: the rest stay");
+            assert!(marks(&mut o).iter().all(|m| m.is_none()), "{game:?}: no mark stays");
+            // With a key held there is no sweep.
+            let now = ticks(&mut o);
+            // An unticked row can go out of view.
+            let left = o.panel.read_with(o.cx, |p, _| p.sweepable());
+            let (first, second) = (at(&mut o, left[0]), at(&mut o, left[1]));
+            o.cx.simulate_mouse_down(first, MouseButton::Left, Modifiers::shift());
+            o.cx.simulate_mouse_move(second, held, Modifiers::shift());
+            assert!(marks(&mut o).iter().all(|m| m.is_none()), "{game:?}: a key is held");
+            o.cx.simulate_mouse_up(second, MouseButton::Left, Modifiers::shift());
+            draw(o.cx);
+            assert_eq!(ticks(&mut o), now);
+            // Let go out of the window's sight: it ends without a change.
+            o.cx.simulate_mouse_down(first, MouseButton::Left, none);
+            o.cx.simulate_mouse_move(second, held, none);
+            o.cx.simulate_mouse_move(first, None, none);
+            assert_eq!((marks(&mut o).iter().all(|m| m.is_none()), ticks(&mut o)), (true, now), "{game:?}: let go unseen");
+        }
+    }
+
     /// Letting go of the roll bar leaves you in the box of the end it set.
     #[gpui::test]
     fn the_roll_bar_leaves_you_in_its_box(cx: &mut TestAppContext) {
