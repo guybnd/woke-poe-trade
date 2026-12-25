@@ -930,8 +930,6 @@ fn game_gone() {
     with(|s| { s.game = 0; s.game_active = false; s.open = false; s.kept = false; s.typing = false; s.rect = Rect::default() });
     stop_track();
     unregister();
-    // Whatever is in front: no other window may come for a while.
-    site_key_is(with(|s| s.site_key.turn(0, false)));
     listen();
     place();
     emit(Event::GameGone);
@@ -956,7 +954,7 @@ fn on_foreground() {
     // Windows may tell of the game once more right after it refused the overlay.
     if is_game && front::told_again(kept, asked) { return place() }
     if fg == 0 && (was_game || kept) && !unsafe { IsIconic(hwnd(game)) }.as_bool() { return place() }
-    if kept { with(|s| s.kept = false); if !is_game { unregister(); site_key() } }
+    if kept { with(|s| s.kept = false); if !is_game { unregister() } }
     // The overlay covers the whole game: in front, it would take their clicks. It may still be on its
     // way up: then `Cmd::Lift` follows.
     if fg == overlay {
@@ -1468,11 +1466,8 @@ fn site_key() {
     let fg = unsafe { GetForegroundWindow() }.0 as isize;
     // Nobody has it for a moment, on the way from one window to the next: whoever comes says it.
     if fg == 0 && with(|s| s.open) { return }
-    // Kept, the game's hotkeys are on still, this one among them.
-    let new = with(|s| { let ours = !s.kept && fg != 0 && fg != s.game && fg != s.overlay && s.friends.contains(&fg); s.site_key.turn(fg, ours) });
-    site_key_is(new)
-}
-fn site_key_is(new: Option<Option<String>>) {
+    // While the game's hotkeys are on, this one is among them: `unregister` comes back here.
+    let new = with(|s| { let ours = !s.kept && s.registered == 0 && s.game != 0 && fg != 0 && fg != s.game && fg != s.overlay && s.friends.contains(&fg); s.site_key.turn(fg, ours) });
     let Some(key) = new else { return };
     unsafe { let _ = UnregisterHotKey(None, SITE_ID); }
     let Some((m, vk)) = key.as_deref().and_then(parse_keys) else { return };
@@ -1496,6 +1491,8 @@ fn register() {
 }
 fn unregister() {
     for i in 0..with(|s| std::mem::take(&mut s.registered)) { unsafe { let _ = UnregisterHotKey(None, FIRST_ID + i as i32); } }
+    // Until here that key was taken, by ourselves.
+    site_key()
 }
 
 fn key(vk: u16, down: bool) -> INPUT {
