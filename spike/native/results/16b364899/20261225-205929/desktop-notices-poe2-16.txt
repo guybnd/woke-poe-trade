@@ -1,0 +1,249 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 25484 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.59  ## app 14332 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   1.87    app: marks say {}
+   1.87    app: overlay where {"areas":[],"words":[]}
+   1.87    app: dock where {"areas":[],"words":[]}
+   1.87    app: filters where …\data\desktop-notices-poe2-16-user-35\Documents\My Games\Path of Exile
+   1.87    app: tools: nothing needs the page with no tool open
+   1.87    app: game: Path of Exile 2
+   1.87    app: filters where …\data\desktop-notices-poe2-16-user-35\Documents\My Games\Path of Exile 2
+   1.87    app: filters where …\data\desktop-notices-poe2-16-user-35\Documents\My Games\Path of Exile 2
+   1.87    app: window kept up by: dock
+   1.87    app: dock over the game: whats-new, net-worth
+   1.87    app: another one in front: in front is the game (0x5bf07fa), the overlay is shut
+   1.87    app: info [personal] stash reader on.
+   1.87    app: filters where …\data\desktop-notices-poe2-16-user-35\Documents\My Games\Path of Exile 2
+   1.87    app: info [game log] PoE 2: follows …\data\desktop-notices-poe2-16-34\Client2.txt from 497
+   1.87    app: filters where …\data\desktop-notices-poe2-16-user-35\Documents\My Games\Path of Exile 2
+   1.87    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   1.87    app: data: read in 7.6 ms
+   1.87    app: overlay where {"areas":[["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["slider-1",[1020,384,324,13]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["slider-2",[1003,642,358,13]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]],["row-grip",[887,907,22,40]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   1.87    app: dock where {"areas":[["icon whats-new",[916,907,44,44]],["icon net-worth",[968,907,44,44]]],"words":[]}
+   1.87    app: ready
+   1.87    app: check: copied 0.0 ms, built 0.0 ms
+   1.87    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.87    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   1.87    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   1.87    app: league: Forbidden Rites
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   1.87    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   1.87    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   1.87    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   1.87    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   1.87    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   1.87    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   1.87    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   1.87    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   1.87    app: steps: window shown 3.8, window shown 3.8, frame 14.8, render 14.8, painted 19.7, frame 48.0, render 48.1, painted 48.4, frame 81.1, render 81.1, painted 81.3, frame 114.4, frame 147.9, frame 181.3, frame 214.4, frame 247.8, frame 281.8
+   1.87    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   1.87    app: filters where …\data\desktop-notices-poe2-16-user-35\Documents\My Games\Path of Exile 2
+   1.87  did front true
+   2.59  did front true
+   2.59    app: hotkey Shift + Space
+   2.60    app: window kept up by: the ready note, the open overlay
+   2.60    app: dock over the game: put away
+   2.60    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]],["notice-takeover",[957,55,645,54]],["takeover-again",[1284,61,159,42]],["takeover-dismiss",[1455,61,138,42]]],"words":[["Your old settings didn't come over",[1005,68,267,28]]]}
+   2.63  did key 
+   2.63  did front false
+   2.65    app: the overlay is open, the mouse is on it
+   2.69  did shot 0 0
+   2.80  did click 
+   2.80    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.87  did front false
+   2.87    app: the overlay is shut by overlay.rs:1039
+   2.87    app: window kept up by: the ready note, dock
+   2.87    app: window kept up by: dock
+   2.87    app: dock over the game: whats-new, net-worth
+   2.87    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.88    app: another one in front: in front is the game (0x5bf07fa), the overlay is shut
+   2.91  did key 
+   2.91  did front true
+   3.02  did end true
+   3.33  ## left keys=[] clipboard=untouched
+## the app is started again
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 2632 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.60  ## app 4284 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   1.90    app: marks say {}
+   1.90    app: overlay where {"areas":[],"words":[]}
+   1.90    app: dock where {"areas":[],"words":[]}
+   1.90    app: filters where …\data\desktop-notices-poe2-16-user-35\Documents\My Games\Path of Exile
+   1.90    app: tools: nothing needs the page with no tool open
+   1.90    app: game: Path of Exile 2
+   1.90    app: filters where …\data\desktop-notices-poe2-16-user-35\Documents\My Games\Path of Exile 2
+   1.90    app: league: Forbidden Rites
+   1.90    app: window kept up by: dock
+   1.90    app: dock over the game: whats-new
+   1.90    app: another one in front: in front is the game (0x87503b0), the overlay is shut
+   1.90    app: error [ConfigStore] The settings file was damaged. Kept it as config.broken-1798193046086.json.
+   1.90    app: info [personal] stash reader on.
+   1.90    app: info [game log] PoE 2: follows …\data\desktop-notices-poe2-16-34\Client2.txt from 497
+   1.90    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   1.90    app: data: read in 7.3 ms
+   1.90    app: overlay where {"areas":[["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["slider-1",[1020,384,324,13]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["slider-2",[1003,642,358,13]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1185,1,126,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]],["row-grip",[898,917,22,40]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]],["league Forbidden",[1185,1,126,60]]]}
+   1.90    app: dock where {"areas":[["icon whats-new",[928,916,44,44]],["icon net-worth",[979,916,43,44]]],"words":[]}
+   1.90    app: ready
+   1.90    app: check: copied 0.0 ms, built 0.0 ms
+   1.90    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.90    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   1.90    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   1.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   1.90    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   1.90    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   1.90    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   1.90    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   1.90    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   1.90    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   1.90    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   1.90    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   1.90    app: steps: window shown 4.3, window shown 4.3, window shown 4.5, frame 13.8, render 13.8, painted 16.2, frame 51.0, render 51.0, painted 51.4, frame 84.1, render 84.1, painted 84.3, frame 117.6, frame 151.3, frame 184.5, frame 218.0, frame 251.1, frame 284.2
+   1.90  did front true
+   2.61  did front true
+   2.61    app: hotkey Shift + Space
+   2.62    app: window kept up by: the ready note, the open overlay
+   2.62    app: dock over the game: put away
+   2.63    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]],["notice-config",[780,55,999,54]],["config-dismiss",[1632,61,138,42]]],"words":[["Your settings file was damaged, so settings came back from a backup. Recent changes may be missing.",[828,68,792,28]]]}
+   2.65  did key 
+   2.65  did front false
+   2.71  did shot 0 0
+   2.81  did click 
+   2.82    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.89  did front false
+   2.90    app: the overlay is shut by overlay.rs:1039
+   2.90    app: window kept up by: the ready note, dock
+   2.90    app: window kept up by: dock
+   2.90    app: dock over the game: whats-new, net-worth
+   2.90    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.90    app: another one in front: in front is the game (0x87503b0), the overlay is shut
+   2.94  did key 
+   2.94  did front true
+   3.05  did end true
+   3.36  ## left keys=[] clipboard=untouched
+## the app is started again
+   0.02  ## screen 2560 1440 144
+   0.60  screen 2560x1440, stand-in in front: true
+   0.60  ## app 29560 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.61  ## app 3268 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   1.86    app: marks say {}
+   1.86    app: overlay where {"areas":[],"words":[]}
+   1.86    app: dock where {"areas":[],"words":[]}
+   1.86    app: filters where …\data\desktop-notices-poe2-16-user-35\Documents\My Games\Path of Exile
+   1.86    app: tools: nothing needs the page with no tool open
+   1.86    app: game: Path of Exile 2
+   1.86    app: filters where …\data\desktop-notices-poe2-16-user-35\Documents\My Games\Path of Exile 2
+   1.86    app: league: Forbidden Rites
+   1.86    app: window kept up by: dock
+   1.86    app: dock over the game: whats-new, net-worth
+   1.86    app: another one in front: in front is the game (0x96f03a8), the overlay is shut
+   1.86    app: info [personal] stash reader on.
+   1.86    app: info [game log] PoE 2: follows …\data\desktop-notices-poe2-16-34\Client2.txt from 497
+   1.86    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   1.86    app: data: read in 8.7 ms
+   1.86    app: overlay where {"areas":[["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["slider-1",[1020,384,324,13]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["slider-2",[1003,642,358,13]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1185,1,126,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]],["row-grip",[1218,1325,22,40]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]],["league Forbidden",[1185,1,126,60]]]}
+   1.86    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   1.86    app: ready
+   1.86    app: check: copied 0.0 ms, built 0.0 ms
+   1.86    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   1.86    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   1.86    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   1.86    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   1.86    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   1.86    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   1.86    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   1.86    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   1.86    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   1.86    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   1.86    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   1.86    app: steps: frame 10.6, render 10.7, painted 13.0, frame 43.6, render 43.7, painted 44.0, frame 76.9, render 77.0, painted 77.1, frame 110.4, frame 143.9, frame 177.1, frame 210.5, frame 243.9, frame 277.1
+   1.86  did front true
+   2.58  did front true
+   2.58    app: hotkey Shift + Space
+   2.59    app: window kept up by: the ready note, the open overlay
+   2.59    app: dock over the game: put away
+   2.59    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.62  did key 
+   2.62  did front false
+   3.76    app: window kept up by: the open overlay
+   4.63  did front false
+   4.63    app: the overlay is shut by overlay.rs:1039
+   4.63    app: window kept up by: dock
+   4.63    app: dock over the game: whats-new, net-worth
+   4.63    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   4.64    app: another one in front: in front is the game (0x96f03a8), the overlay is shut
+   4.67  did key 
+   4.67  did front true
+   4.73  did move 
+   4.73  did up 
+   4.73  did up 
+   4.73  did up 
+   4.73  did front true
+   4.74    app: hotkey Shift + Space
+   4.74    app: keys that nobody held any more counted as down, put right: 0x20
+   4.74    app: window kept up by: the open overlay
+   4.74    app: dock over the game: put away
+   4.75    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   4.78  did key 
+   4.78  did front false
+   4.80    app: the overlay is open, the mouse is on it
+   5.08  did front false
+   5.08    app: the overlay is shut by overlay.rs:1039
+   5.08    app: window kept up by: dock
+   5.08    app: dock over the game: whats-new, net-worth
+   5.08    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   5.09    app: another one in front: in front is the game (0x96f03a8), the overlay is shut
+   5.12  did key 
+   5.12  did front true
+   5.18  did move 
+   5.18  did got 
+   5.18  did front true
+   5.50  ## left keys=[] clipboard=untouched
