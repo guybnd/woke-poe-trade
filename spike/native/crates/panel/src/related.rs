@@ -5,7 +5,7 @@ use woke_ui::places::Placed as _;
 use super::Panel;
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
 use super::by_name::name_tip;
-use super::item_tip::{data_root, inspect::with_menu, item_tip, words_tip};
+use super::item_tip::{inspect::with_menu, item_tip, words_tip};
 use super::ninja::{About, coin_file, price_text as with_coins};
 use gpui::{AnyElement, Context, Div, EventEmitter, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Task, Window, canvas, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use serde_json::{Value, json};
@@ -14,7 +14,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
-use std::sync::{Arc, Mutex, OnceLock};
+use super::tables::Table;
+use std::sync::{Arc, Mutex};
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::book::Query;
 use woke_net::prices::units::{CurrencyValue, PriceUnit};
@@ -108,14 +109,13 @@ impl Folds {
 }
 
 /// One game's files behind the list, read by the first check that shows one.
-static TIPS: [OnceLock<Tips>; 2] = [OnceLock::new(), OnceLock::new()];
+static TIPS: [Table<Tips>; 2] = [Table::new(), Table::new()];
 /// Reads them the first time, so off the window's thread.
-pub fn read_tips(data: &GameData) -> Option<&'static Tips> {
-    let root = data_root()?;
-    Some(TIPS[data.is_poe2() as usize].get_or_init(|| Tips::load(root, data)))
+pub fn read_tips(data: &GameData) -> Option<Arc<Tips>> {
+    TIPS[data.is_poe2() as usize].get_or_read(|root| Some(Tips::load(root, data)))
 }
 /// The same, if they were read already.
-pub fn tips_ready(data: &GameData) -> Option<&'static Tips> { TIPS[data.is_poe2() as usize].get() }
+pub fn tips_ready(data: &GameData) -> Option<Arc<Tips>> { TIPS[data.is_poe2() as usize].get() }
 
 #[derive(Clone)]
 enum Hover { Item(Arc<Value>), /** Known by its name alone. */ Name(String) }
@@ -126,7 +126,7 @@ struct AltarRow { title: String, words: String, others: Vec<(String, Option<Stri
 struct Altar { rows: Vec<AltarRow>, keep: Option<u32> }
 
 /// All worked out off the main thread, once per check, price update or unit.
-struct Loaded { list: List, altar: Altar, hovers: HashMap<String, Hover>, tips: &'static Tips }
+struct Loaded { list: List, altar: Altar, hovers: HashMap<String, Hover>, tips: Arc<Tips> }
 
 /// A unique as a listing would have it, for the item tooltip.
 /// A Foulborn kind's, with its own lines first.
@@ -152,18 +152,18 @@ impl Loaded {
     fn read(about: &About, no_full_stack: bool) -> Option<Loaded> {
         let (data, tips) = (&*about.data, read_tips(&about.data)?);
         let (book, rates) = (about.market.prices.book(), about.rates());
-        let list = Ask { data, item: &about.item, book: &book, rates, tips, no_full_stack, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
+        let list = Ask { data, item: &about.item, book: &book, rates, tips: &tips, no_full_stack, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
         let mut hovers = HashMap::new();
         let own = &about.item.info;
         let foul_name = format!("Foulborn {}", own.ref_name);
         for s in &list.sections {
-            for r in &s.rows { hovers.insert(format!("{}/{}", s.key, r.key), hover_of(data, tips, &r.info)); }
+            for r in &s.rows { hovers.insert(format!("{}/{}", s.key, r.key), hover_of(data, &tips, &r.info)); }
             for (i, k) in s.foul.iter().enumerate() {
                 let m = tips.uniques.get(&foul_name).and_then(|t| foul_mods(t, k.name.as_deref()));
                 if let Some((m, own)) = m { hovers.insert(format!("{}/{i}", s.key), Hover::Item(Arc::new(foul_json(&foul_name, &m, &own, k.name.as_deref())))); }
             }
             for (i, v) in s.versions.iter().enumerate() {
-                if let Some(m) = unique_mods(data, tips, own, v.tip_variant.as_deref()) { hovers.insert(format!("{}/{i}", s.key), unique_hover(&own.name, &m.base, &m, None)); }
+                if let Some(m) = unique_mods(data, &tips, own, v.tip_variant.as_deref()) { hovers.insert(format!("{}/{i}", s.key), unique_hover(&own.name, &m.base, &m, None)); }
             }
         }
         let mut altar = Altar::default();
@@ -324,11 +324,11 @@ impl Side {
     fn check_row(&self, info: &Arc<BaseType>, white: bool, cx: &mut Context<Self>) {
         let Some(l) = &self.loaded else { return };
         let data = &*self.about.data;
-        self.check(make(data, info, white, unique_mods(data, l.tips, info, None).as_ref()), cx);
+        self.check(make(data, info, white, unique_mods(data, &l.tips, info, None).as_ref()), cx);
     }
     fn check_version(&self, variant: &str, tip: Option<&str>, cx: &mut Context<Self>) {
         let Some(l) = &self.loaded else { return };
-        self.check(make_version(&self.about.data, l.tips, &self.about.item.info, variant, tip), cx);
+        self.check(make_version(&self.about.data, &l.tips, &self.about.item.info, variant, tip), cx);
     }
     fn check_beast(&self, name: &str, cx: &mut Context<Self>) {
         let data = &*self.about.data;
@@ -343,7 +343,7 @@ impl Side {
         let mut entry = Entry::new(&a.data, &a.market.client, &a.league, info, false);
         entry.price = price.map(|p| (price_text(p), p.currency));
         let whole = a.data.items_by_ref(info.namespace, &info.ref_name).and_then(|l| l.into_iter().next());
-        entry.check = whole.and_then(|i| make(&a.data, &i, white, unique_mods(&a.data, l.tips, &i, None).as_ref())).map(Box::new);
+        entry.check = whole.and_then(|i| make(&a.data, &i, white, unique_mods(&a.data, &l.tips, &i, None).as_ref())).map(Box::new);
         if let Some(t) = super::ties::menu(cx) { t.menu_known(cx) }
         self.menu = Some(ItemMenu { at, item: Some(entry), units });
         if self.card { cx.emit(SideEvent::Laid) }

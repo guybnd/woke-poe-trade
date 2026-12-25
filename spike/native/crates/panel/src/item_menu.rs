@@ -301,7 +301,8 @@ impl item::Items for Names {
     fn picture(&self, of: &item::Named) -> Option<String> {
         info_of(&self.data, &of.name, of.kind.as_deref()).map(|i| i.icon.clone()).filter(|i| !i.is_empty()).or_else(|| {
             // A small file, read once and only for an item the data lacks.
-            let of_kind = super::files::NINJA_ART.read().filter(|_| !self.data.is_poe2())?.get(of.kind.as_deref()?)?;
+            let all = super::files::NINJA_ART.read().filter(|_| !self.data.is_poe2())?;
+            let of_kind = all.get(of.kind.as_deref()?)?;
             Some(format!("https://web.poecdn.com/gen/image/{}", of_kind.get(&*of.name)?))
         })
     }

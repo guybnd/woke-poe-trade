@@ -11,7 +11,7 @@ use gpui::{AnyView, App, Div, Rgba, Window, div, prelude::*, px};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
-use std::sync::OnceLock;
+use crate::tables::Table;
 use woke_base::text::finished;
 use woke_core::data::Records;
 use woke_net::prices::book::{Query, Row};
@@ -52,20 +52,18 @@ struct Gem { c: String, t: Vec<String>, d: Option<String>, cm: Option<f64>, ct: 
 #[derive(Deserialize)]
 struct Source { s: Vec<(u32, String, Option<String>, String, serde_json::Value)> }
 
-struct Texts { gems: Option<Records>, sources: HashMap<String, Source> }
-static TEXTS: OnceLock<Texts> = OnceLock::new();
+struct Texts { gems: Records, sources: HashMap<String, Source> }
+static TEXTS: Table<Texts> = Table::new();
 
 /// Reads the gems' files, off the window's thread.
 pub(crate) fn read(poe2: bool) {
-    // Read now they'd be kept as empty.
-    if super::data_root().is_none() { return }
     if poe2 { gem::texts(); return }
-    TEXTS.get_or_init(|| Texts {
-        gems: data_records("tips/gems.json", None),
+    TEXTS.get_or_read(|root| Some(Texts {
+        gems: data_records(root, "tips/gems.json", None)?,
         sources: serde_json::from_str(woke_net::related::tips::GEM_SOURCES).unwrap_or_default(),
-    });
+    }));
 }
-pub(crate) fn is_read(poe2: bool) -> bool { if poe2 { gem::is_read() } else { TEXTS.get().is_some() } }
+pub(crate) fn is_read(poe2: bool) -> bool { if poe2 { gem::is_read() } else { TEXTS.is_settled() } }
 
 /// Where its prices come from.
 #[derive(Clone)]
@@ -198,7 +196,7 @@ fn source(name: &str, table: &HashMap<String, Source>) -> Option<String> {
 /// A PoE 1 gem at level 1, or as `of` is, as the game's tooltip groups it, then its versions and where to get it.
 fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Prices>) -> Option<Vec<Vec<Vec<Span>>>> {
     let texts = TEXTS.get()?;
-    let g: Gem = texts.gems.as_ref()?.get(name)?;
+    let g: Gem = texts.gems.get(name)?;
     let (level, quality, corrupted) = of.map_or((1, 0, false), |v| version(&v.key));
     // Above what the data holds (a corrupted 23): the highest it has.
     let row = g.lv.range(..=level).next_back().or(g.lv.iter().next())?.1;
@@ -240,7 +238,7 @@ pub(crate) fn gem_by_name(name: &str, poe2: bool, of: Option<&Version>, shop: Op
         view.sell(prices.and_then(|p| Strip::of(p, true)));
         return Some(cx.new(|_| view).into());
     }
-    let edge = match TEXTS.get()?.gems.as_ref()?.get::<Gem>(name)?.c.as_str() { "r" => 0xea6f5f, "g" => 0x72cf64, "b" => 0x7fa8f2, _ => 0xe6e2d8 };
+    let edge = match TEXTS.get()?.gems.get::<Gem>(name)?.c.as_str() { "r" => 0xea6f5f, "g" => 0x72cf64, "b" => 0x7fa8f2, _ => 0xe6e2d8 };
     let look = Look { frame: "gem", name: c(edge), edge, ..Look::new(false, "NORMAL") };
     let sections = sections(name, &look, of, prices.as_ref())?;
     let blocks: Vec<Block> = sections.iter()
