@@ -271,7 +271,8 @@ A table in a window, whole: `crates/window/examples/table.rs`. In short:
 
 ## Which design tickets come first
 
-None has to be done before a port starts. 1179 (settings), 1180 (`Played`) and
-1181 (keys) change what is behind `Cx`, not what a port calls. 1184 (files) is
+None has to be done before a port starts. 1179 (settings) is done: `Setup` owns
+them, a copy is a `held::Copied`, everything else changes them with `edit`, which is
+what `cx.change_tool` does. 1180 (`Played`) and 1181 (keys) change what is behind `Cx`, not what a port calls. 1184 (files) is
 `Doc`. 1185 (one poe.ninja reader) comes with Market (1170). 1182, 1183 and 1186
 don't touch ports.
