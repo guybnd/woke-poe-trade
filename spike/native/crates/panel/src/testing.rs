@@ -1249,6 +1249,27 @@ mod header {
             assert!(two.1.contains("\"min\":2") || two.1.contains("\"min\":2.0"), "{}", two.1);
         }
     }
+    /// A hidden line ticked while they are shown stays when they are folded again, and goes once unticked.
+    fn a_ticked_line_stays(game: Game, name: &str, cx: &mut TestAppContext) {
+        use woke_price::look::order::Line;
+        let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        let row = |o: &Open, id| o.panel.read_with(o.cx, |p, _| p.layout.lines.iter().find_map(|l| match l { Line::Row { at, faded } if p.stats()[*at].head().id == id => Some(*faded), _ => None }));
+        let hidden = |o: &Open| o.panel.read_with(o.cx, |p, _| p.layout.hidden);
+        o.step("hidden");
+        let id = o.panel.read_with(o.cx, |p, _| p.layout.lines.iter().find_map(|l| match l { Line::Row { at, faded: true } => Some(p.stats()[*at].head().id), _ => None }).unwrap());
+        let before = hidden(&o);
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.tick(id)));
+        assert_eq!((row(&o, id), hidden(&o)), (Some(false), before - 1), "{game:?}: like any other, and no longer one of the hidden");
+        o.step("hidden");
+        assert_eq!(row(&o, id), Some(false), "{game:?}: it is searched, so it stays in sight");
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.tick(id)));
+        assert_eq!((row(&o, id), hidden(&o)), (None, before), "{game:?}");
+    }
+    #[gpui::test]
+    fn a_ticked_line_stays_poe1(cx: &mut TestAppContext) { a_ticked_line_stays(Game::Poe1, "rare-body-armour-tiers", cx) }
+    #[gpui::test]
+    fn a_ticked_line_stays_poe2(cx: &mut TestAppContext) { a_ticked_line_stays(Game::Poe2, "RareRingResLife", cx) }
+
     /// "3/3" on a full side searches for copies with an empty one, and typing "empty" finds both.
     fn a_full_side_can_be_asked_for(game: Game, text: &str, cx: &mut TestAppContext) {
         use gpui::Modifiers;

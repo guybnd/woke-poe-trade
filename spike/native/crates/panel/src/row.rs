@@ -215,8 +215,7 @@ impl Panel {
         let fact = self.facts.of(id);
         let row = div().placed(("row", id.0 as usize)).debug_selector(|| format!("row-{}", id.0))
             .when(self.filters_here(id), |d| d.shadow(vec![shadow(2., 0., 0., 0., INFO, true)]))
-            // Kept out of the way until it's ticked: then it's searched like any other.
-            .when(faded && !on, |d| d.opacity(0.5))
+            .when(faded, |d| d.opacity(0.5))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, _| if !e.modifiers.modified() { this.drag = Some(Drag::Paint { first: id, last: id, on: !on }) }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| {
                 this.open_menu(id, e.position, cx);
