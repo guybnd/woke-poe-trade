@@ -156,6 +156,7 @@ impl Windows {
     /// `play`: you play, with nothing in the way of those that are pinned.
     pub fn see_or_play(&mut self, on: bool, play: bool, cx: &mut Context<Self>) {
         if (self.seen, self.playing) == (on, play) { return }
+        if self.seen && !on { for o in self.all.iter().filter(|o| o.open) { o.frame.update(cx, |f, cx| f.left(cx)) } }
         (self.seen, self.playing) = (on, play);
         self.look(cx);
     }

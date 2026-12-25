@@ -136,6 +136,13 @@ impl Frame {
         if !up { self.popups.update(cx, |p, cx| if p.any() { p.close(cx) }) }
         self.see(cx);
     }
+    /// The overlay went, and it may still be seen: nothing on it can be clicked now.
+    pub(crate) fn left(&mut self, cx: &mut Context<Self>) {
+        self.close_menu(cx);
+        self.choosing = false;
+        if self.drag.take().is_some_and(|d| d.moving) { cx.emit(FrameEvent::Kept) }
+        cx.notify();
+    }
     fn see(&mut self, cx: &mut Context<Self>) {
         let on = self.up && self.kept.small.is_none();
         if std::mem::replace(&mut self.in_sight, on) == on { return }

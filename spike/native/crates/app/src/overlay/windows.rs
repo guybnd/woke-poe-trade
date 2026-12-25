@@ -53,7 +53,12 @@ impl Overlay {
         if self.active { self.web.read(cx).show_trade(!covered) }
     }
     /// The pinned ones (`Body::PIN`) are drawn while you play, but not under a price check that goes with the mouse, as today.
-    pub(super) fn stays_seen(&self) -> bool { self.stays && self.found && !self.active && !self.hidden && (self.pinned || !self.open.as_ref().is_some_and(|o| o.fade.is_some())) }
+    pub(super) fn stays_seen(&self) -> bool { self.stays && self.in_game && !self.active && !self.hidden && (self.pinned || !self.open.as_ref().is_some_and(|o| o.fade.is_some())) }
+    /// Those, under all else: a click in play goes to what has a place to click, or to the game.
+    pub(super) fn stays_drawn(&self, cx: &App) -> Vec<AnyElement> {
+        if !self.stays_seen() { return vec![] }
+        self.layers.from_below().filter_map(|l| match l { Layer::Tool(id) => self.windows.read(cx).frame(id).filter(|f| f.read(cx).stays()).map(|f| f.clone().into_any_element()), _ => None }).collect()
+    }
     /// A pinned one opened or shut, or another is pinned: it keeps the overlay's window up.
     pub(super) fn see_stays(&mut self, cx: &mut Context<Self>) {
         let now = self.windows.read(cx).any_stays(cx);
@@ -222,9 +227,9 @@ impl Overlay {
         self.windows.clone().update(cx, |a, cx| a.back_out(id, w, cx))
     }
     pub(super) fn window_drawn(&self, id: i64, cx: &App) -> Option<AnyElement> {
+        if !self.windows_seen() { return None }
         let all = self.windows.read(cx);
-        let seen = |f: &Entity<woke_window::Frame>| if self.windows_seen() { all.is_drawn(id) } else { self.stays_seen() && f.read(cx).stays() };
-        Some(all.frame(id).filter(|f| seen(f))?.clone().into_any_element())
+        Some(all.frame(id).filter(|_| all.is_drawn(id))?.clone().into_any_element())
     }
 }
 
