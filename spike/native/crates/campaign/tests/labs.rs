@@ -122,6 +122,17 @@ fn a_page_that_fails() {
     d.until("said", |s| s.layout.as_ref().is_some_and(|l| l.picture == Picture::Failed("poelab answered 503".into())) && s.peek.is_none());
     std::thread::sleep(Duration::from_millis(30));
     assert_eq!(d.asked().len(), 1);
+    // What poelab's page in the window had: not another lab's, and only for the one that is open.
+    for (lab, url) in [(Lab::Uber, PIC), (Lab::Merciless, "https://www.poelab.com/labfiles/2099-01-01_uber.jpg")] { d.h.act(Do::Found(lab, url.into())) }
+    d.h.act(Do::Found(Lab::Merciless, PIC.into()));
+    let s = d.until("from the page", |s| here(s, Lab::Merciless));
+    assert!(s.peek.is_none() && s.page.as_deref() == Some(Lab::Merciless.page(None)));
+    d.h.act(Do::Found(Lab::Merciless, "https://www.poelab.com/labfiles/other.jpg".into()));
+    d.h.act(Do::Pick(Lab::Cruel));
+    d.until("failed", |s| s.layout.as_ref().is_some_and(|l| l.lab == Lab::Cruel && matches!(l.picture, Picture::Failed(_))));
+    d.h.act(Do::Pick(Lab::Merciless));
+    d.until("failed too", |s| s.layout.as_ref().is_some_and(|l| l.lab == Lab::Merciless && matches!(l.picture, Picture::Failed(_))));
+    d.asked();
     *d.app.answer.lock().unwrap() = Ok(None);
     d.h.act(Do::Again);
     d.until("none there", |s| s.layout.as_ref().is_some_and(|l| l.picture == Picture::Failed("no layout on the page".into())));

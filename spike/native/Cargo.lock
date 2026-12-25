@@ -7528,6 +7528,7 @@ dependencies = [
  "woke-feature",
  "woke-net",
  "woke-on-tree",
+ "woke-pages",
  "woke-pob",
  "woke-search-rows",
  "woke-settings",

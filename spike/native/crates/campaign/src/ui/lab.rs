@@ -1,9 +1,9 @@
 //! The Labyrinth's window: the four labs, and the day's layout beside them.
 use super::*;
-use crate::lab::{Fit, LABS, Lab, until_reset};
+use crate::lab::{FIND_LAYOUT, Fit, LABS, Lab, until_reset};
 use crate::labs::{Do, LAB, Labs, Layout, Picture, Shown};
 use crate::words::duration;
-use gpui::{AnyElement, Context, EventEmitter, FocusHandle, Focusable, Task};
+use gpui::{AnyElement, Context, EventEmitter, FocusHandle, Focusable, Subscription, Task};
 use serde_json::{Value, json};
 use std::time::Duration;
 use woke_feature::Handle;
@@ -11,12 +11,15 @@ use woke_ui::art;
 use woke_ui::parts::bits::{ghost, icon_button, keys};
 use woke_ui::parts::zoomable::zoomable;
 use woke_ui::widgets::item_picture;
+use woke_window::site::{self, Site, SiteEvent};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
 
 const ART: &str = "/images/app-icons/offering-to-the-goddess.png";
 const BROWSER: char = '\u{f35d}';
 
-pub struct LabWindow { labs: Handle<Labs>, focus: FocusHandle, /** The layout at its real size. */ big: bool, seen: bool, beat: Option<Task<()>> }
+/// poelab's own page, where the app got no picture from it.
+struct Page { lab: Lab, site: Entity<Site>, _follows: [Subscription; 2] }
+pub struct LabWindow { page: Option<Page>, labs: Handle<Labs>, focus: FocusHandle, /** The layout at its real size. */ big: bool, seen: bool, beat: Option<Task<()>> }
 impl EventEmitter<Say> for LabWindow {}
 impl Focusable for LabWindow { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
 impl Body for LabWindow {
@@ -34,7 +37,7 @@ impl Body for LabWindow {
 impl LabWindow {
     pub fn new(labs: Handle<Labs>, _: At, _: &mut Window, cx: &mut Context<Self>) -> LabWindow {
         woke_window::follow(&labs, cx);
-        LabWindow { labs, focus: cx.focus_handle(), big: false, seen: false, beat: None }
+        LabWindow { page: None, labs, focus: cx.focus_handle(), big: false, seen: false, beat: None }
     }
     fn ask(&self, what: impl Fn() -> Do + 'static) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static { let labs = self.labs.clone(); move |_, _, cx| { cx.stop_propagation(); labs.act(what()) } }
 
@@ -54,20 +57,36 @@ impl LabWindow {
             }))
             .when(!s.notes.is_empty(), |d| d.child(div().id("notes").flex_1().min_h_0().overflow_y_scroll().px(px(PAD)).py(px(8.)).body(MD).text_color(DIM).child(s.notes.clone())))
     }
-    fn failed(&self, lab: Lab, why: &str) -> Div {
+    fn failed(&self, lab: Lab, why: &str, cx: &mut Context<Self>) -> Div {
         banner(DOWN, format!("Couldn't load the layout: {why}"))
-            .child(ghost("again").child(icon('\u{f01e}', XS)).child("Try again").on_click(self.ask(|| Do::Again)))
+            .child(ghost("again").child(icon('\u{f01e}', XS)).child("Try again").on_click(cx.listener(|this, _, _, cx| { this.page = None; this.labs.act(Do::Again); cx.notify() })))
             .child(icon_button("page", BROWSER, "Open poelab's page in your browser").on_click(self.ask(move || Do::Browser(lab))))
     }
-    fn layout(&self, l: &Layout, w: &mut Window, cx: &mut Context<Self>) -> Div {
+    /// With no picture: poelab's page as a browser shows it, and the picture from there once
+    /// it can be read. When that doesn't load either, what went wrong.
+    fn page(&mut self, lab: Lab, why: &str, cx: &mut Context<Self>) -> Div {
+        if self.page.as_ref().is_none_or(|p| p.lab != lab) {
+            let (site, url) = (Site::new(LAB, cx), self.labs.state().and_then(|s| s.page.clone()).unwrap_or_else(|| lab.page(None).into()));
+            site.update(cx, |s, cx| s.go(url, cx));
+            let follows = [cx.observe(&site, |_, _, cx| cx.notify()), cx.subscribe(&site, move |this: &mut Self, site, e: &SiteEvent, cx| if *e == SiteEvent::Ready {
+                let (said, labs) = (site.update(cx, |s, cx| s.run(FIND_LAYOUT, cx)), this.labs.clone());
+                cx.spawn(async move |_, _| if let Ok(Value::String(url)) = said.await && url.starts_with("https://") { labs.act(Do::Found(lab, url)) }).detach();
+            })];
+            self.page = Some(Page { lab, site, _follows: follows });
+        }
+        let site = self.page.as_ref().map(|p| p.site.clone()).filter(|s| !s.read(cx).failed());
+        let Some(site) = site else { return self.failed(lab, why, cx) };
+        div().flex().flex_col().flex_1().min_h_0().child(div().placed("poelab").flex_none().child(site::bar_as(&site, Some(format!("poelab · {} Labyrinth", lab.name()).into()), vec![], cx))).child(div().flex_1().min_h_0().child(site::pane(&site, cx)))
+    }
+    fn layout(&mut self, l: &Layout, w: &mut Window, cx: &mut Context<Self>) -> Div {
         let side = div().flex().flex_col().flex_1().min_w_0().min_h_0();
         let waits = || div().flex_1().m(px(8.)).rounded(px(2.)).bg(PANEL_2).flex().items_center().justify_center().num(SM).text_color(FAINT).child("Loading today's layout");
-        let url = match &l.picture { Picture::Loading => return side.child(waits()), Picture::Failed(why) => return side.child(self.failed(l.lab, why)), Picture::Here(url) => url };
+        let url = match &l.picture { Picture::Loading => { self.page = None; return side.child(waits()) } Picture::Failed(why) => return side.child(self.page(l.lab, why, cx)), Picture::Here(url) => url };
         let old = l.stale(woke_base::time::now_ms()).map(|d| banner(WARN, format!("Today's layout isn't posted yet. This one is from {d}.")));
         let side = side.children(old);
         match art::web(url, w, cx) {
-            Some(p) => { let set = tell(&cx.entity(), |s: &mut Self, big, _| s.big = big); side.child(div().flex_1().min_h_0().child(zoomable("layout", p, self.big, set, w, cx))) }
-            None if art::web_failed(url, w, cx) => side.child(self.failed(l.lab, "the picture didn't come")),
+            Some(p) => { self.page = None; let set = tell(&cx.entity(), |s: &mut Self, big, _| s.big = big); side.child(div().flex_1().min_h_0().child(zoomable("layout", p, self.big, set, w, cx))) }
+            None if art::web_failed(url, w, cx) => side.child(self.page(l.lab, "the picture didn't come", cx)),
             None => side.child(waits()),
         }
     }
@@ -79,7 +98,7 @@ impl Render for LabWindow {
         self.beat = self.seen.then(|| cx.spawn(async move |this, cx| { cx.background_executor().timer(Duration::from_secs(30)).await; let _ = this.update(cx, |_, cx| cx.notify()); }));
         let right: AnyElement = match &s.layout {
             Some(l) => self.layout(l, w, cx).into_any_element(),
-            None => div().flex().flex_col().flex_1().min_w_0().items_center().justify_center().gap(px(10.)).body(MD).text_color(DIM).child(item_picture(ART, 40.)).child("Pick a lab to see today's layout.").child(tag("plaza", false).child("Aspirants' Plaza").tooltip(tip("Loads when you enter"))).into_any_element(),
+            None => { self.page = None; div().flex().flex_col().flex_1().min_w_0().items_center().justify_center().gap(px(10.)).body(MD).text_color(DIM).child(item_picture(ART, 40.)).child("Pick a lab to see today's layout.").child(tag("plaza", false).child("Aspirants' Plaza").tooltip(tip("Loads when you enter"))).into_any_element() }
         };
         div().flex().flex_1().min_h_0().child(self.list(&s)).child(right)
     }

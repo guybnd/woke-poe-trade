@@ -694,7 +694,11 @@ unsafe fn watch(v: &ICoreWebView2, ways: Ways) -> Result<()> {
             let Some(a) = a else { return Ok(()) };
             let mut ok = BOOL(0);
             a.IsSuccess(&mut ok)?;
-            if ok.as_bool() {
+            // A page that came with "403" or "404" is there to be seen, as in Electron: a site's
+            // check of the browser, its own word for what it hasn't. Only no answer is a failure.
+            let mut status = 0;
+            if let Ok(a) = a.cast::<ICoreWebView2NavigationCompletedEventArgs2>() { a.HttpStatusCode(&mut status)? }
+            if ok.as_bool() || status >= 400 {
                 s(v.clone(), "did-finish-load", json!({}))?;
             } else {
                 let mut why = COREWEBVIEW2_WEB_ERROR_STATUS::default();
