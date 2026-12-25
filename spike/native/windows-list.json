@@ -557,7 +557,7 @@
    "proof": "One picture each: the strip with the map's mods and warnings.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2244,7 +2244,7 @@
    "proof": "Log `hotkeys taken: Ctrl + Alt + J`; picture: the Toolkit icon says which key; neither after it's free.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2306,7 +2306,7 @@
    "proof": "Pictures: the warning on the Toolkit icon, then none.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -2418,7 +2418,7 @@
    "proof": "Both show the same rating each time, also after the restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
