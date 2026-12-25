@@ -1,0 +1,125 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 8844 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke check 1"
+   0.69    app: marks say {}
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where …\data\price-check-tools-poe1-3-9\user\Documents\My Games\Path of Exile
+   0.69    app: tools: the page is needed with no tool open: 
+   0.69    app: game: Woke check 1
+   0.69    app: filters where …\data\price-check-tools-poe1-3-9\user\Documents\My Games\Path of Exile
+   0.70    app: filters where …\data\price-check-tools-poe1-3-9\user\Documents\My Games\Path of Exile
+   0.70    app: window kept up by: dock
+   0.70    app: dock over the game: whats-new, net-worth
+   0.70    app: another one in front: in front is the game (0x3fb07ac), the overlay is shut
+   0.70    app: filters where …\data\price-check-tools-poe1-3-9\user\Documents\My Games\Path of Exile
+   0.70    app: info [personal] stash reader on.
+   0.70    app: info [game log] PoE 1: follows …\data\price-check-tools-poe1-3-9\Client1.txt from 468
+   0.70    app: filters where …\data\price-check-tools-poe1-3-9\user\Documents\My Games\Path of Exile
+   0.71    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.71    app: data: read in 13.6 ms
+   0.73    app: overlay where {"areas":[["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["corrupted",[929,141,106,34]],["influence-0",[1046,141,135,34]],["rarity",[1192,141,134,34]],["num-0",[1406,80,162,23]],["word",[1418,77,47,29]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,200,53,31]],["fold",[993,198,144,36]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["es",[930,297,298,45]],["base",[1236,297,331,45]],["row-1",[930,363,637,87]],["tier-1",[936,376,30,27]],["text",[1064,372,213,29]],["compared-1",[1290,379,41,21]],["worth-1",[1344,378,60,24]],["min-1",[1411,373,70,34]],["box min",[1411,374,70,31]],["max-1",[1484,373,70,34]],["box max",[1484,374,70,31]],["any-value-1",[1383,373,26,34]],["slider-1",[1009,421,346,13]],["Any",[1412,416,45,23]],["Near",[1457,416,51,23]],["Top",[1509,416,44,23]],["row-6",[929,507,639,38]],["tier-6",[938,512,30,27]],["words-6",[1094,511,309,30]],["row-5",[930,549,637,87]],["tier-5",[936,562,30,27]],["text",[1071,558,273,29]],["worth-5",[1344,564,60,24]],["min-5",[1411,559,70,34]],["box min",[1411,560,70,31]],["max-5",[1484,559,70,34]],["box max",[1484,560,70,31]],["any-value-5",[1383,559,26,34]],["slider-5",[1009,607,346,13]],["Any",[1412,602,45,23]],["Near",[1457,602,51,23]],["Top",[1509,602,44,23]],["row-3",[930,678,637,87]],["tier-3",[936,691,30,27]],["text",[984,687,360,29]],["worth-3",[1344,693,60,24]],["min-3",[1411,688,70,34]],["box min",[1411,689,70,31]],["max-3",[1484,688,70,34]],["box max",[1484,689,70,31]],["any-value-3",[1383,688,26,34]],["slider-3",[1003,736,358,13]],["Any",[1412,731,45,23]],["Near",[1457,731,51,23]],["Top",[1509,731,44,23]],["add-0",[920,769,551,45]],["box Add a mod to search for…",[968,773,464,41]],["new-group",[1481,777,95,32]],["search",[929,837,118,37]],["bulk",[1055,837,134,37]],["trade",[1481,838,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,890]],["edge-bottom",[900,908,697,7]],["corner",[1591,897,18,18]],["row-grip",[1218,1325,22,40]]],"words":[["Body Armour",[928,79,148,36]],["1",[1161,81,21,31]],["1",[1254,81,21,31]],["6",[1346,81,21,31]],["6",[1525,76,21,31]],["86",[1513,104,33,31]],["20",[1513,132,33,31]],["Energy Shield: #",[1070,372,201,29]],["1089",[1411,374,70,31]],["",[1484,374,70,31]],["#% increased Energy Shield",[1094,511,309,30]],["+# total maximum Life ",[1077,558,261,29]],["110",[1411,560,70,31]],["",[1484,560,70,31]],["+#% total Elemental Resistance ",[990,687,348,29]],["31",[1411,689,70,31]],["",[1484,689,70,31]],["",[968,773,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   0.73    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   0.73    app: ready
+   0.74    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   0.76    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   0.77    app: league: Testleague
+   0.82    app: asked: poe.ninja/poe1/api/economy/current/dense/overviews?league=Testleague&language=en
+   0.96    app: tools: its browser is up after 226 ms, 15 of them for the engine
+   1.20    app: tools: none open, the browser window rests
+   1.22    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc
+   1.58  did front true
+   4.11  did got 
+   4.11  did item 
+   4.17  did move 
+   4.17    app: hotkey Ctrl + D
+   4.19    app: check: copied 12.4 ms, built 17.2 ms
+   4.19    app: shown 17 ms after the key
+   4.19    app: overlay where {"areas":[["instant-name",[2269,783,183,38]],["instant-price",[2110,830,450,125]],["instant-graph",[2110,970,450,212]],["24h",[2279,979,59,37]],["3d",[2344,979,46,37]],["7d",[2396,979,46,37]],["instant-change",[2334,1092,53,39]],["instant-badge",[2257,1135,207,37]],["row-grip",[1218,1325,22,40]]],"words":[["price 180",[2110,830,450,125]]]}
+   4.20    app: overlay where {"areas":[["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,125]],["instant-graph",[1522,970,502,212]],["24h",[1691,979,59,37]],["3d",[1756,979,46,37]],["7d",[1808,979,46,37]],["instant-change",[1746,1092,53,39]],["instant-badge",[1669,1135,207,37]],["head/cards",[1523,776,585,73]],["list/cards",[1523,849,585,303]],["cards/card:Brother's Gift",[1523,849,585,75]],["price/cards/card:Brother's Gift",[2068,866,15,41]],["none/cards/card:Brother's Gift",[2068,866,15,41]],["cards/card:The Sephirot",[1523,925,585,75]],["price/cards/card:The Sephirot",[2068,942,15,41]],["none/cards/card:The Sephirot",[2068,942,15,41]],["cards/card:Divine Beauty",[1523,1001,585,75]],["price/cards/card:Divine Beauty",[2068,1018,15,41]],["none/cards/card:Divine Beauty",[2068,1018,15,41]],["cards/card:The Fortunate",[1523,1077,585,75]],["price/cards/card:The Fortunate",[2068,1094,15,41]],["none/cards/card:The Fortunate",[2068,1094,15,41]],["row-grip",[1218,1325,22,40]]],"words":[["price 180",[1522,830,502,125]],["Brother's Gift",[1623,866,173,41]],["The Sephirot",[1693,942,167,41]],["Divine Beauty",[1693,1018,179,41]],["The Fortunate",[1693,1094,182,41]]]}
+   4.21    app: window kept up by: a price card, the open overlay
+   4.21    app: dock over the game: put away
+   4.21    app: a browser window lay under the overlay, and goes over it
+   4.21    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,125]],["instant-graph",[1522,970,502,212]],["24h",[1691,979,59,37]],["3d",[1756,979,46,37]],["7d",[1808,979,46,37]],["instant-change",[1746,1092,53,39]],["instant-badge",[1669,1135,207,37]],["head/cards",[922,776,585,73]],["list/cards",[922,849,585,304]],["cards/card:Brother's Gift",[922,849,585,75]],["price/cards/card:Brother's Gift",[1467,866,15,41]],["none/cards/card:Brother's Gift",[1467,866,15,41]],["cards/card:The Sephirot",[922,925,585,75]],["price/cards/card:The Sephirot",[1467,942,15,41]],["none/cards/card:The Sephirot",[1467,942,15,41]],["cards/card:Divine Beauty",[922,1001,585,75]],["price/cards/card:Divine Beauty",[1467,1018,15,41]],["none/cards/card:Divine Beauty",[1467,1018,15,41]],["cards/card:The Fortunate",[922,1077,585,76]],["price/cards/card:The Fortunate",[1467,1094,15,41]],["none/cards/card:The Fortunate",[1467,1094,15,41]]],"words":[["price 180",[1522,830,502,125]],["Brother's Gift",[1022,866,173,41]],["The Sephirot",[1092,942,167,41]],["Divine Beauty",[1092,1018,179,41]],["The Fortunate",[1092,1094,182,41]]]}
+   4.21  did key 
+   4.24    app: steps: frame 18.2, render 18.2, painted 21.7, render 26.8, painted 29.6, frame 38.7, render 38.7, painted 39.6, render 41.0, painted 41.5, frame 41.7, render 41.7, painted 42.1, frame 45.2, render 45.2, painted 45.7, frame 49.1, render 49.1, painted 49.6, frame 53.3, render 53.4, painted 53.8, frame 57.4, render 57.5, painted 57.9, frame 61.7, render 61.7, painted 62.3, frame 66.4
+   4.58    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,125]],["instant-graph",[1522,970,502,212]],["24h",[1691,979,59,37]],["3d",[1756,979,46,37]],["7d",[1808,979,46,37]],["instant-change",[1746,1092,53,39]],["instant-badge",[1669,1135,207,37]],["head/cards",[922,776,585,73]],["list/cards",[922,849,585,304]],["cards/card:Brother's Gift",[922,849,585,75]],["price/cards/card:Brother's Gift",[1467,866,15,41]],["none/cards/card:Brother's Gift",[1467,866,15,41]],["cards/card:The Sephirot",[922,925,585,75]],["price/cards/card:The Sephirot",[1467,942,15,41]],["none/cards/card:The Sephirot",[1467,942,15,41]],["cards/card:Divine Beauty",[922,1001,585,75]],["price/cards/card:Divine Beauty",[1467,1018,15,41]],["none/cards/card:Divine Beauty",[1467,1018,15,41]],["cards/card:The Fortunate",[922,1077,585,76]],["price/cards/card:The Fortunate",[1467,1094,15,41]],["none/cards/card:The Fortunate",[1467,1094,15,41]],["item-menu",[1774,803,478,155]],["Price",[1780,864,75,84]],["Trade",[1858,864,75,84]],["Wiki",[1936,864,75,84]],["Copy",[2014,864,76,84]],["Stash",[2093,864,75,84]],["More",[2171,864,75,84]]],"words":[["price 180",[1522,830,502,125]],["Brother's Gift",[1022,866,173,41]],["The Sephirot",[1092,942,167,41]],["Divine Beauty",[1092,1018,179,41]],["The Fortunate",[1092,1094,182,41]]]}
+   4.62  did right 
+   4.67  did shot 0 0
+   4.67  did up 
+   4.67  did up 
+   4.67  did up 
+   4.74  did move 
+   4.83    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,125]],["instant-graph",[1522,970,502,212]],["24h",[1691,979,59,37]],["3d",[1756,979,46,37]],["7d",[1808,979,46,37]],["instant-change",[1746,1092,53,39]],["instant-badge",[1669,1135,207,37]],["head/cards",[922,776,585,73]],["list/cards",[922,849,585,304]],["cards/card:Brother's Gift",[922,849,585,75]],["price/cards/card:Brother's Gift",[1467,866,15,41]],["none/cards/card:Brother's Gift",[1467,866,15,41]],["cards/card:The Sephirot",[922,925,585,75]],["price/cards/card:The Sephirot",[1467,942,15,41]],["none/cards/card:The Sephirot",[1467,942,15,41]],["cards/card:Divine Beauty",[922,1001,585,75]],["price/cards/card:Divine Beauty",[1467,1018,15,41]],["none/cards/card:Divine Beauty",[1467,1018,15,41]],["cards/card:The Fortunate",[922,1077,585,76]],["price/cards/card:The Fortunate",[1467,1094,15,41]],["none/cards/card:The Fortunate",[1467,1094,15,41]]],"words":[["price 180",[1522,830,502,125]],["Brother's Gift",[1022,866,173,41]],["The Sephirot",[1092,942,167,41]],["Divine Beauty",[1092,1018,179,41]],["The Fortunate",[1092,1094,182,41]]]}
+   4.87  did key 
+   5.18  did move 
+   5.32  did key 
+   5.62  did move 
+   5.71    app: the overlay is shut by overlay.rs:1468
+   5.71    app: window kept up by: a price card, dock
+   5.71    app: window kept up by: dock
+   5.71    app: dock over the game: whats-new, net-worth
+   5.71    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   5.72    app: another one in front: in front is the game (0x3fb07ac), the overlay is shut
+   5.75  did key 
+   5.99  did front true
+   6.00  did item 
+   6.06  did move 
+   6.06    app: hotkey Ctrl + D
+   6.07    app: check: copied 12.7 ms, built 13.5 ms
+   6.07    app: shown 13 ms after the key
+   6.08    app: overlay where {"areas":[["instant-name",[2263,783,195,38]],["instant-price",[2110,830,450,185]],["instant-graph",[2110,1030,450,173]],["24h",[2279,1039,59,37]],["3d",[2344,1039,46,37]],["7d",[2396,1039,46,37]],["instant-badge",[2257,1156,207,37]],["head/related",[2124,776,437,73]],["list/related",[2124,849,437,152]],["related/DIVINATION_CARD::The Nurse",[2124,849,437,75]],["related/DIVINATION_CARD::The Patient",[2124,925,437,75]],["row-grip",[1218,1325,22,40]]],"words":[["price 900",[2110,830,450,185]],["The Nurse",[2224,866,135,41]],["The Patient",[2224,942,147,41]]]}
+   6.09    app: overlay where {"areas":[["instant-name",[1759,783,195,38]],["instant-price",[1522,830,670,185]],["gives-0",[1754,1077,206,46]],["reward",[1830,1131,183,41]],["drop-0",[1649,1204,277,38]],["drop-1",[1936,1204,208,38]],["drop-rarity",[1795,1251,141,36]],["instant-graph",[1522,1316,670,124]],["24h",[1775,1325,59,37]],["3d",[1840,1325,46,37]],["7d",[1892,1325,46,37]],["head/related",[922,776,585,73]],["list/related",[922,849,585,152]],["related/DIVINATION_CARD::The Nurse",[922,849,585,75]],["price/related/DIVINATION_CARD::The Nurse",[1467,866,15,41]],["none/related/DIVINATION_CARD::The Nurse",[1467,866,15,41]],["related/DIVINATION_CARD::The Patient",[922,925,585,75]],["price/related/DIVINATION_CARD::The Patient",[1467,942,15,41]],["none/related/DIVINATION_CARD::The Patient",[1467,942,15,41]],["row-grip",[1218,1325,22,40]]],"words":[["price 900",[1522,830,670,185]],["The Nurse",[1022,866,135,41]],["The Patient",[1022,942,147,41]]]}
+   6.10    app: keys that nobody held any more counted as down, put right: 0x1b
+   6.10    app: window kept up by: a price card, the open overlay
+   6.10    app: dock over the game: put away
+   6.10    app: a browser window lay under the overlay, and goes over it
+   6.10  did key 
+   6.10    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1591,733,195,38]],["instant-price",[1354,780,670,185]],["gives-0",[1586,1027,206,46]],["reward",[1662,1081,183,41]],["drop-0",[1481,1154,277,38]],["drop-1",[1768,1154,208,38]],["drop-rarity",[1627,1201,141,36]],["instant-graph",[1354,1266,670,173]],["24h",[1607,1275,59,37]],["3d",[1672,1275,46,37]],["7d",[1724,1275,46,37]],["instant-badge",[1585,1392,207,37]],["head/related",[754,726,585,73]],["list/related",[754,799,585,151]],["related/DIVINATION_CARD::The Nurse",[754,799,585,75]],["price/related/DIVINATION_CARD::The Nurse",[1299,816,15,41]],["none/related/DIVINATION_CARD::The Nurse",[1299,816,15,41]],["related/DIVINATION_CARD::The Patient",[754,875,585,75]],["price/related/DIVINATION_CARD::The Patient",[1299,892,15,41]],["none/related/DIVINATION_CARD::The Patient",[1299,892,15,41]]],"words":[["price 900",[1354,780,670,185]],["The Nurse",[854,816,135,41]],["The Patient",[854,892,147,41]]]}
+   6.13    app: steps: frame 14.4, render 14.5, painted 16.7, render 33.6, painted 36.8, frame 40.4, render 40.4, painted 41.2, render 41.7, painted 42.3, frame 43.2, render 43.3, painted 43.9, frame 47.3, render 47.4, painted 48.0, frame 51.7, render 51.8, painted 52.4, frame 56.1, render 56.2, painted 56.8, frame 59.8, render 59.9, painted 60.6, frame 64.1, render 64.1, painted 64.6, frame 68.4
+   6.52    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1591,733,195,38]],["instant-price",[1354,780,670,185]],["gives-0",[1586,1027,206,46]],["reward",[1662,1081,183,41]],["drop-0",[1481,1154,277,38]],["drop-1",[1768,1154,208,38]],["drop-rarity",[1627,1201,141,36]],["instant-graph",[1354,1266,670,173]],["24h",[1607,1275,59,37]],["3d",[1672,1275,46,37]],["7d",[1724,1275,46,37]],["instant-badge",[1585,1392,207,37]],["head/related",[754,726,585,73]],["list/related",[754,799,585,151]],["related/DIVINATION_CARD::The Nurse",[754,799,585,75]],["price/related/DIVINATION_CARD::The Nurse",[1299,816,15,41]],["none/related/DIVINATION_CARD::The Nurse",[1299,816,15,41]],["related/DIVINATION_CARD::The Patient",[754,875,585,75]],["price/related/DIVINATION_CARD::The Patient",[1299,892,15,41]],["none/related/DIVINATION_CARD::The Patient",[1299,892,15,41]],["item-menu",[1690,753,492,155]],["Price",[1696,814,66,84]],["Trade",[1765,814,66,84]],["Wiki",[1834,814,66,84]],["Copy",[1903,814,66,84]],["Stash",[1972,814,66,84]],["More",[2041,814,66,84]],["Watch",[2110,814,66,84]]],"words":[["price 900",[1354,780,670,185]],["The Nurse",[854,816,135,41]],["The Patient",[854,892,147,41]]]}
+   6.56  did right 
+   6.67  did click 
+   6.67    app: filters where …\data\price-check-tools-poe1-3-9\user\Documents\My Games\Path of Exile
+   6.67    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1591,733,195,38]],["instant-price",[1354,780,670,185]],["gives-0",[1586,1027,206,46]],["reward",[1662,1081,183,41]],["drop-0",[1481,1154,277,38]],["drop-1",[1768,1154,208,38]],["drop-rarity",[1627,1201,141,36]],["instant-graph",[1354,1266,670,173]],["24h",[1607,1275,59,37]],["3d",[1672,1275,46,37]],["7d",[1724,1275,46,37]],["instant-badge",[1585,1392,207,37]],["head/related",[754,726,585,73]],["list/related",[754,799,585,151]],["related/DIVINATION_CARD::The Nurse",[754,799,585,75]],["price/related/DIVINATION_CARD::The Nurse",[1299,816,15,41]],["none/related/DIVINATION_CARD::The Nurse",[1299,816,15,41]],["related/DIVINATION_CARD::The Patient",[754,875,585,75]],["price/related/DIVINATION_CARD::The Patient",[1299,892,15,41]],["none/related/DIVINATION_CARD::The Patient",[1299,892,15,41]],["side-undo",[1273,735,48,32]]],"words":[["price 900",[1354,780,670,185]],["The Nurse",[854,816,135,41]],["The Patient",[854,892,147,41]],["note Watching The Doctor in Market",[753,725,586,52]]]}
+   6.67    app: filters where …\data\price-check-tools-poe1-3-9\user\Documents\My Games\Path of Exile
+   6.79  did shot 0 0
+   6.79  did up 
+   6.79  did up 
+   6.79  did up 
+   6.85  did move 
+   6.95    app: the overlay is shut by overlay.rs:1468
+   6.95    app: window kept up by: a price card, dock
+   6.95    app: window kept up by: dock
+   6.95    app: dock over the game: whats-new, net-worth
+   6.95    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   6.95    app: another one in front: in front is the game (0x3fb07ac), the overlay is shut
+   6.98  did key 
+   7.22  did front true
+   7.28  did move 
+   7.29  did up 
+   7.29  did up 
+   7.29  did up 
+   7.29  did front true
+   7.29    app: hotkey Shift + Space
+   7.30    app: keys that nobody held any more counted as down, put right: 0x1b
+   7.30    app: window kept up by: the open overlay
+   7.30    app: dock over the game: put away
+   7.30    app: a browser window lay under the overlay, and goes over it
+   7.30    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-93",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   7.33  did key 
+   7.33  did front false
+   7.35    app: the overlay is open, the mouse is on it
+   7.63  did front false
+   7.63    app: the overlay is shut by overlay.rs:1038
+   7.63    app: window kept up by: dock
+   7.63    app: dock over the game: whats-new, net-worth
+   7.63    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   7.63    app: tools: none open, the browser window rests
+   7.65    app: another one in front: in front is the game (0x3fb07ac), the overlay is shut
+   7.67  did key 
+   7.67  did front true
+   7.73  did move 
+   7.73  did got Ctrl+C Ctrl+C
+   7.73  did front true
+   8.06  ## left keys=[] clipboard=put back
