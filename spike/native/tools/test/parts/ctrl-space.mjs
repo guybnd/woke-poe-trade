@@ -190,23 +190,21 @@ const all = [
       await sleep(500)
     }
     finds.check(`under 100 ms after the first: ${took.join(', ')} ms`, took.slice(1).every(t => t < 100), took.join(', '))
-  }, { covers: [] })
-]
-
-const onPage = [
+  }, { covers: [] }),
   part('ctrl-space-search/setting', 90, 'A setting is found by its name, and Enter opens Settings on it.', '', async (p, finds) => {
     await openSearch(p, 'ui size')
     const r = await p.wait(() => searchRows(p).find(r => /^Setting/.test(r.sub)), 5000)
     if (!finds.check('a setting is found', r, searchSays(p).slice(0, 300))) return
     await p.click(middle(r.at))
     await p.key('Enter')
-    finds.check('Enter opens Settings in its place', await searchGone(p) && await p.wait(async () => await p.shows('settings') || p.places(O).some(a => /^settings/.test(a[0])), 8000), `${(await p.tools())?.join(', ')}; ${p.places(O).map(a => a[0]).slice(0, 30).join(', ')}`)
+    finds.check('Enter opens Settings in its place', await searchGone(p) && await p.at(O, 'settings', 8000), p.places(O).map(a => a[0]).slice(0, 30).join(', '))
+    finds.check('on that row', await p.at(O, 'row UI size', 3000), p.places(O).map(a => a[0]).filter(n => n.startsWith('row ')).slice(0, 30).join(', '))
     await p.keep('setting')
   }, { covers: [] })
 ]
 
-const area = (name, parts, page) => ({
+const area = (name, parts) => ({
   name, page: true, start: 60000, parts,
-  open: start(ctx => ({ run: 'dock', title: `Woke search ${ctx.game}`, saved: true, page, change: c => { withFilter(c); c.widgets.find(w => w.wmType === 'price-check').wokePinKey = 'Ctrl + P' } }))
+  open: start(ctx => ({ run: 'dock', title: `Woke search ${ctx.game}`, saved: true, page: false, change: c => { withFilter(c); c.widgets.find(w => w.wmType === 'price-check').wokePinKey = 'Ctrl + P' } }))
 })
-export default [area('ctrl-space', all, false), area('ctrl-space-page', onPage, true)]
+export default [area('ctrl-space', all)]
