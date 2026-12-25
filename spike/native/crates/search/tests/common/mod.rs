@@ -24,6 +24,9 @@ impl Offers for Silent {
 pub struct App { pub poe2: bool, pub searches: Vec<Value>, pub now: f64, pub start: Option<f64>, pub settings: Settings, pub prices: Prices, pub search: Search, offers: Vec<Arc<dyn Offers>> }
 impl App {
     pub fn new(game: &str) -> App {
+        // Today's answers were written down in Sydney, and some say the hour there.
+        #[cfg(unix)]
+        unsafe { std::env::set_var("TZ", "Australia/Sydney") }
         let poe2 = game == "poe2";
         let here = Path::new(env!("CARGO_MANIFEST_DIR"));
         let file = std::fs::File::open(here.join(format!("../../goldens/search/found-{game}.ndjson.gz"))).expect("goldens");
