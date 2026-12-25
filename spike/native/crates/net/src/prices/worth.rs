@@ -100,4 +100,14 @@ mod tests {
             }
         }
     }
+    /// A suggested price goes by every ask, whatever orb it's in.
+    #[test]
+    fn asks_in_every_orb() {
+        let at = |amount: f64, orb: &str| Listing { id: format!("{amount} {orb}"), price_amount: amount, price_currency: orb.into(), ..Default::default() };
+        for (poe2, orb, tag) in [(false, "Orb of Alteration", "alt"), (true, "Greater Exalted Orb", "greater-exalted-orb")] {
+            let w = Worth::from_book(&book(poe2, &[("Divine Orb", 200.0), (orb, 0.5)]), PriceUnit::Chaos, "Now");
+            let found = crate::table::asks::asks(&[at(3.0, "chaos"), at(4.0, tag), at(1.0, "mystery")], &HashMap::new(), &w);
+            assert_eq!((found.chaos, found.cheapest.map(|c| c.currency)), (vec![2.0, 3.0], Some(tag.into())));
+        }
+    }
 }
