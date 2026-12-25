@@ -173,7 +173,7 @@ const reloadAtOnce = part('reload-key-after-start', 120, "Started with a saved f
   const file = await saved(p, ctx, s)
   const q = await ctx.again()
   // Its icon is no sign of it: over the game that shows only when there's something to do.
-  if (!finds.check('the saved filter is read at the start', await q.wait(() => q.said(`loot filter read: PoE ${ctx.game}, ${path.basename(file)}`), 20000), q.session.log.filter(l => /app: loot filter/.test(l)).join(' | ') || 'the app said nothing of it')) return
+  if (!finds.check('the saved filter is read at the start', await q.wait(() => q.said(`loot filter read: PoE ${ctx.game}, ${path.basename(file)}`), 20000), q.session.log.filter(l => l.includes('loot filter')).join(' | ') || 'the app said nothing of it')) return
   if (!await q.front()) throw new NotReached('the game is not in front after the start')
   await q.got()
   await q.key(RELOAD)
