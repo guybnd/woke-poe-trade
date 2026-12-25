@@ -3,7 +3,7 @@
 //! Armour, Evasion, Energy Shield, Ward and Physical Damage come together.
 use super::text::*;
 use super::{Look, MIN};
-use gpui::{AnyElement, AvailableSpace, Bounds, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Window, canvas, div, point, prelude::*, px};
+use gpui::{AnyElement, AnyView, AvailableSpace, Bounds, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Window, canvas, div, point, prelude::*, px};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -13,12 +13,16 @@ use woke_ui::kept::{self, WordCard, alt};
 use woke_ui::theme::*;
 
 #[derive(Debug, PartialEq)]
-pub enum Say { Keyword { term: String, means: String }, Steps(Vec<Step>) }
+pub enum Say { Keyword { term: String, means: String }, Steps(Vec<Step>), /** What a skill an item gives does. */ Skill(super::Granted) }
+impl Say {
+    /// What the tests find it by.
+    pub(super) fn name(&self) -> Option<String> { match self { Say::Keyword { term, .. } => Some(format!("keyword {term}")), Say::Skill(s) => Some(format!("skill {}", s.name)), Say::Steps(_) => None } }
+}
 #[derive(Debug, PartialEq)]
 pub struct Step { label: String, value: String, total: bool }
 
-/// A word's card in the window; `kept`: the word is in a kept tooltip.
-struct Open { say: Arc<Say>, word: Bounds<Pixels>, card: Option<Bounds<Pixels>>, kept: bool }
+/// A word's card in the window; `kept`: the word is in a kept tooltip. `skill`: a skill's own tooltip, made once.
+struct Open { say: Arc<Say>, skill: Option<AnyView>, word: Bounds<Pixels>, card: Option<Bounds<Pixels>>, kept: bool }
 thread_local! { static OPEN: RefCell<Option<Open>> = const { RefCell::new(None) } }
 
 #[cfg(test)]
@@ -30,14 +34,28 @@ pub(super) fn word(say: &Arc<Say>, at: Bounds<Pixels>, w: &Window) {
     OPEN.with_borrow_mut(|o| {
         // Its card may lie over other words.
         if o.as_ref().is_some_and(|o| Arc::ptr_eq(&o.say, say) || o.card.is_some_and(|c| c.contains(&w.mouse_position()))) { return }
-        *o = Some(Open { say: say.clone(), word: at, card: None, kept: kept::is_kept() });
+        *o = Some(Open { say: say.clone(), skill: None, word: at, card: None, kept: kept::is_kept() });
     });
 }
 /// Whether the pointer is on the word, its card, or the strip between them.
 fn keeps(o: &Open, p: gpui::Point<Pixels>) -> bool {
-    let Some(c) = o.card else { return o.word.contains(&p) };
-    let (top, bottom) = if c.bottom() <= o.word.top() { (c.bottom(), o.word.top()) } else { (o.word.bottom(), c.top()) };
-    o.word.contains(&p) || c.contains(&p) || (p.x >= o.word.left() && p.x <= o.word.right() && p.y >= top - px(1.) && p.y <= bottom + px(1.))
+    let (Some(c), at) = (o.card, o.word) else { return o.word.contains(&p) };
+    if at.contains(&p) || c.contains(&p) { return true }
+    let between = |a: Pixels, b: Pixels, v: Pixels| v >= a - px(1.) && v <= b + px(1.);
+    let across = between(at.left(), at.right(), p.x) && (between(c.bottom(), at.top(), p.y) || between(at.bottom(), c.top(), p.y));
+    across || between(at.top(), at.bottom(), p.y) && (between(c.right(), at.left(), p.x) || between(at.right(), c.left(), p.x))
+}
+/// Where a card goes: above its word, as the game puts it, so it never lands under the pointer; else under it, or beside it where it's too tall for both.
+fn spot(word: Bounds<Pixels>, card: gpui::Size<Pixels>, all: gpui::Size<Pixels>) -> gpui::Point<Pixels> {
+    let (edge, gap) = (px(8.), px(6.));
+    let inside = |at: Pixels, long: Pixels, room: Pixels| at.min(room - long - edge).max(edge);
+    let (above, under) = (word.top() - gap - card.height, word.bottom() + gap);
+    let x = inside(word.left(), card.width, all.width);
+    if above >= edge { return point(x, above) }
+    if under + card.height + edge <= all.height { return point(x, under) }
+    let (left, right) = (word.left() - gap - card.width, word.right() + gap);
+    let y = inside(word.top(), card.height, all.height);
+    if right + card.width + edge <= all.width { point(right, y) } else if left >= edge { point(left, y) } else { point(x, inside(under, card.height, all.height)) }
 }
 
 #[derive(IntoElement)]
@@ -46,20 +64,30 @@ impl gpui::RenderOnce for Drawn { fn render(self, w: &mut Window, _: &mut gpui::
 impl gpui::Render for Drawn { fn render(&mut self, w: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement { card(&self.say, self.poe2, true, w) } }
 /// What a word means as a tooltip of its own, where its item is drawn in place.
 pub(super) fn word_tip(say: Arc<Say>, poe2: bool) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static {
-    move |_, cx| { let view = cx.new(|_| Drawn { say: say.clone(), poe2 }).into(); wrap(view, poe2, cx) }
+    move |w, cx| {
+        if let Say::Skill(s) = &*say { return match super::here::skill_view(s, w, cx) { Some(v) => wrap(v, poe2, cx), None => cx.new(|_| gpui::Empty).into() } }
+        let view = cx.new(|_| Drawn { say: say.clone(), poe2 }).into();
+        wrap(view, poe2, cx)
+    }
 }
 /// A line of a mod outside a tooltip, in the font and colour around it: the game's keywords underlined, each with its meaning on hover.
 pub fn explained(id: impl Into<gpui::ElementId>, text: impl Into<gpui::SharedString>, poe2: bool) -> AnyElement {
     let text: gpui::SharedString = text.into();
-    let said = super::keywords(poe2).said(&text);
+    let mut said = super::keywords(poe2).said(&text);
+    if let Some(s) = super::granted(&text, poe2) && let Some(at) = text.find(&s.name) {
+        let skill = at..at + s.name.len();
+        said.retain(|(r, _)| r.end <= skill.start || r.start >= skill.end);
+        let i = said.partition_point(|(r, _)| r.start < skill.start);
+        said.insert(i, (skill, Arc::new(Say::Skill(s))));
+    }
     if said.is_empty() { return text.into_any_element() }
     let under = gpui::HighlightStyle { underline: Some(gpui::UnderlineStyle { thickness: px(1.), color: None, wavy: false }), ..Default::default() };
     let ranges: Vec<_> = said.iter().map(|s| s.0.clone()).collect();
     let words = gpui::StyledText::new(text).with_highlights(ranges.iter().map(|r| (r.clone(), under)));
     let (layout, places) = (words.layout().clone(), said.clone());
     let places = canvas(move |_, w, _| for (r, say) in &places {
-        let (Say::Keyword { term, .. }, Some(from), Some(to)) = (&**say, layout.position_for_index(r.start), layout.position_for_index(r.end)) else { continue };
-        if from.y == to.y { woke_ui::places::line(&format!("keyword {term}"), Bounds::from_corners(from, point(to.x, to.y + layout.line_height())), w) }
+        let (Some(name), Some(from), Some(to)) = (say.name(), layout.position_for_index(r.start), layout.position_for_index(r.end)) else { continue };
+        if from.y == to.y { woke_ui::places::line(&name, Bounds::from_corners(from, point(to.x, to.y + layout.line_height())), w) }
     }, |_, _, _, _| ()).absolute().size_0();
     let tips = gpui::InteractiveText::new(id, words).tooltip_ranges(ranges).tooltip(move |at, w, cx| said.iter().find(|s| s.0.contains(&at)).map(|s| word_tip(s.1.clone(), poe2)(w, cx)));
     div().relative().child(tips).when(woke_ui::places::is_on(), |d| d.child(places)).into_any_element()
@@ -97,24 +125,26 @@ fn card(say: &Say, poe2: bool, kept: bool, w: &Window) -> AnyElement {
             div().flex().justify_between().gap(px(12.)).when(s.total, |d| d.border_t_1().border_color(ca(0xffffff, 0.15)).pt(px(2.)))
                 .child(part(&s.label, look.label)).child(part(&s.value, if s.total { MAGIC } else { look.value }))
         })).into_any_element(),
+        // It draws itself (`skill_view`).
+        Say::Skill(_) => div().into_any_element(),
     }
 }
 /// The open word's card: the last child of a tooltip, outside its box. `over`: the kept ones.
 pub(crate) fn layer(poe2: bool, over: bool) -> AnyElement {
     canvas(move |_, w, cx| {
         let p = w.mouse_position();
-        let (say, word) = OPEN.with_borrow_mut(|o| {
+        let (say, word, skill) = OPEN.with_borrow_mut(|o| {
             if o.as_ref().is_some_and(|o| o.kept == over && (!alt(w) || !keeps(o, p) || kept::word_kept(key(&o.say), cx))) { *o = None }
-            o.as_ref().filter(|o| o.kept == over).map(|o| (o.say.clone(), o.word))
+            o.as_ref().filter(|o| o.kept == over).map(|o| (o.say.clone(), o.word, o.skill.clone()))
         })?;
-        let mut e = card(&say, poe2, false, w);
+        let mut e = if let Say::Skill(s) = &*say {
+            let view = match skill { Some(v) => v, None => super::here::skill_view(s, w, cx)? };
+            OPEN.with_borrow_mut(|o| if let Some(o) = o { o.skill = Some(view.clone()) });
+            let hint = Look::new(poe2, "").shell(0.).w_full().mt(px(-1.)).py(px(3.)).items_center().body(XS).text_color(DIM).child("Alt + click: keep open");
+            div().relative().flex().flex_col().child(view).child(hint).children(woke_ui::places::spot(|| "word-card")).into_any_element()
+        } else { card(&say, poe2, false, w) };
         let size = e.layout_as_root(AvailableSpace::min_size(), w, cx);
-        let all = w.viewport_size();
-        let (edge, gap) = (px(8.), px(6.));
-        let above = word.top() - gap - size.height;
-        // Above the word, as the game puts it, so it never lands under the pointer.
-        let y = if above >= edge { above } else { (word.bottom() + gap).min(all.height - size.height - edge) };
-        let at = point(word.left().min(all.width - size.width - edge).max(edge), y);
+        let at = spot(word, size, w.viewport_size());
         w.with_absolute_element_offset(at, |w| e.prepaint(w, cx));
         OPEN.with_borrow_mut(|o| if let Some(o) = o { o.card = Some(Bounds::new(at, size)) });
         Some(e)
@@ -126,9 +156,9 @@ pub(crate) fn layer(poe2: bool, over: bool) -> AnyElement {
             if !phase.capture() || !alt(w) || e.button != MouseButton::Left { return }
             let z = w.zoom();
             let card = OPEN.with_borrow(|o| {
-                let o = o.as_ref().filter(|o| o.kept == over && keeps(o, e.position) && matches!(&*o.say, Say::Keyword { .. }))?;
+                let o = o.as_ref().filter(|o| o.kept == over && keeps(o, e.position) && !matches!(&*o.say, Say::Steps(_)))?;
                 let c = o.card?;
-                Some(WordCard { key: key(&o.say), draw: { let say = o.say.clone(); Rc::new(move || Drawn { say: say.clone(), poe2 }.into_any_element()) }, layer: Rc::new(move |top| layer(poe2, top)), word: o.word.center() * z, at: c.origin * z, size: Rc::new(Cell::new(c.size.map(|n| n * z))), zoom: z })
+                Some(WordCard { key: key(&o.say), draw: { let (say, skill) = (o.say.clone(), o.skill.clone()); Rc::new(move || match &skill { Some(v) => v.clone().into_any_element(), None => Drawn { say: say.clone(), poe2 }.into_any_element() }) }, layer: Rc::new(move |top| layer(poe2, top)), word: o.word.center() * z, at: c.origin * z, size: Rc::new(Cell::new(c.size.map(|n| n * z))), zoom: z })
             });
             if let Some(card) = card && kept::keep_word(card, over, cx) {
                 OPEN.set(None);

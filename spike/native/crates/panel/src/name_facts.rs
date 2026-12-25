@@ -19,6 +19,7 @@ use woke_base::text::finished;
 use woke_net::related::made::make;
 use woke_net::related::numbers::Base as Numbers;
 use woke_net::related::recipe::cards_for;
+use woke_net::related::tips::{GRANTS, GrantedSkills};
 use woke_net::related::tables::{ABYSS, TIMELESS};
 use woke_net::related::unique::{foulborn, vestigial_of};
 use woke_net::related::{Tips, uniques_on};
@@ -76,6 +77,7 @@ static EXTRAS: Lazy<HashMap<String, Extra>> = Lazy::of("tips/base-extras.json");
 static CORPSES: Lazy<HashMap<String, Corpse>> = Lazy::of("tips/corpses.json");
 static ESSENCES: Lazy<HashMap<String, Vec<Forced>>> = Lazy::of("tips/essences.json");
 static BASES2: Lazy<Bases2> = Lazy::of("poe2/base-drops.json");
+static SKILLS2: Lazy<GrantedSkills> = Lazy::of(GrantedSkills::FILE);
 static FLASKS2: Lazy<Flasks2> = Lazy::of("poe2/item-text.json");
 
 fn words(t: impl Into<String>, ink: Rgba) -> Line { vec![(t.into(), ink)] }
@@ -148,9 +150,12 @@ pub(crate) fn numbers_of(data: &GameData, name: &str) -> (Vec<Numbers>, Option<S
     (all, class)
 }
 /// The lines a PoE 2 base has by itself.
-pub(crate) fn implicits2(name: &str) -> Vec<String> { BASES2.get().and_then(|b| b.implicits.get(name).cloned()).unwrap_or_default() }
+pub(crate) fn implicits2(name: &str) -> Vec<String> { 
+    let skills = SKILLS2.get();
+    skills.iter().flat_map(|s| s.of_base(name)).cloned().chain(BASES2.get().and_then(|b| b.implicits.get(name).cloned()).unwrap_or_default()).collect()
+}
 /// Reads the files a unique's numbers come from.
-pub(crate) fn prepare(poe2: bool) { if poe2 { BASES2.read(); FLASKS2.read(); } else { BASES.read(); EXTRAS.read(); } }
+pub(crate) fn prepare(poe2: bool) { if poe2 { BASES2.read(); SKILLS2.read(); FLASKS2.read(); } else { BASES.read(); EXTRAS.read(); } }
 /// A gear base's own numbers and lines. Nothing for what isn't gear.
 pub(crate) fn base_of(data: &GameData, name: &str) -> Vec<Group> {
     let copies = data.items_by_ref(Namespace::Item, name).unwrap_or_default();
@@ -224,7 +229,8 @@ fn base2(name: &str, copies: &[Arc<BaseType>]) -> Vec<Group> {
         let drop = b.drops.get(name).filter(|d| **d != level).map(|d| vec![("Drops from item level ".into(), DIM), (d.to_string(), FG)]);
         let need = needs("Requires: ", if level > 1. { level } else { 0. }, [s, d, i], ["Str", "Dex", "Int"]);
         let mods = b.implicits.get(name).into_iter().flatten().map(|l| words(l, MAGIC)).collect();
-        return vec![own, need.into_iter().collect(), mods, drop.into_iter().collect()];
+        let skills = SKILLS2.read().iter().flat_map(|s| s.of_base(name)).filter_map(|l| Some(pair(GRANTS.trim_end_matches(": "), l.strip_prefix(GRANTS)?))).collect();
+        return vec![own, need.into_iter().collect(), skills, mods, drop.into_iter().collect()];
     };
     if f.recovers > 0. && f.seconds > 0. {
         own.push(vec![("Recovers ".into(), DIM), (f.recovers.to_string(), FG), (format!(" {} over ", if f.kind == "mana" { "Mana" } else { "Life" }), DIM), (seconds(f.seconds), FG)]);

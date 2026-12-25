@@ -3,7 +3,6 @@
 //! the game's keywords underlined.
 use gpui::{App, Bounds, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, Pixels, Rgba, ShapedLine, SharedString, TextAlign, TextRun, Window, canvas, fill, font, point, prelude::*, px, size};
 use super::inspect::Say;
-use woke_ui::places::Placed as _;
 use woke_ui::kept::{light_line, line_placed, says};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -49,16 +48,14 @@ pub struct Span {
     pub face: Face,
     pub color: Hsla,
     pub under: Option<Hsla>,
-    /// What it says with Alt held.
+    /// What it says with Alt held, or by itself where the pointer can get there.
     pub say: Option<Arc<Say>>,
-    /// The skill it names, whose tooltip opens over it where the pointer can get there.
-    pub skill: Option<Rc<super::Granted>>,
 }
 pub fn span(text: impl Into<String>, face: Face, color: Rgba) -> Span {
-    Span { text: text.into(), face, color: color.into(), under: None, say: None, skill: None }
+    Span { text: text.into(), face, color: color.into(), under: None, say: None }
 }
 
-struct Seg { x: f32, baseline: f32, width: f32, line: ShapedLine, under: Option<Hsla>, say: Option<Arc<Say>>, skill: Option<Rc<super::Granted>> }
+struct Seg { x: f32, baseline: f32, width: f32, line: ShapedLine, under: Option<Hsla>, say: Option<Arc<Say>> }
 
 /// Shaped and broken into lines, ready to paint.
 pub struct Rich { pub w: f32, pub h: f32, segs: Vec<Seg>, text: String }
@@ -135,7 +132,7 @@ pub fn lay(spans: &[Span], strut: Face, max: f32, left: bool, window: &Window) -
         let mut x = if left { 0. } else { (w - width) / 2. };
         for (i, line) in shaped {
             let width = f32::from(line.width);
-            segs.push(Seg { x, baseline: baseline - spans[i].face.rise, width, line, under: spans[i].under, say: spans[i].say.clone(), skill: spans[i].skill.clone() });
+            segs.push(Seg { x, baseline: baseline - spans[i].face.rise, width, line, under: spans[i].under, say: spans[i].say.clone() });
             x += width;
         }
     }
@@ -166,7 +163,7 @@ impl Rich {
             let Some(say) = &s.say else { continue };
             let l = &s.line;
             let at = Bounds::new(point(b.origin.x + px(s.x), b.origin.y + px(s.baseline) - l.ascent), size(px(s.width), l.ascent + l.descent));
-            if let super::inspect::Say::Keyword { term, .. } = &**say { woke_ui::places::line(&format!("keyword {term}"), at, w) }
+            if let Some(name) = say.name() { woke_ui::places::line(&name, at, w) }
             if !live { super::inspect::word(say, at, w) }
         }
     }
@@ -175,17 +172,12 @@ impl Rich {
         let mut out = vec![];
         let mut segs = self.segs.iter().peekable();
         while let Some(s) = segs.next() {
-            if s.skill.is_none() && s.say.is_none() { continue }
+            let Some(say) = &s.say else { continue };
             // A keyword is drawn in parts where one of its words has a colour of its own.
             let mut right = s.x + s.width;
-            while let Some(n) = segs.next_if(|n| n.baseline == s.baseline && s.say.as_ref().zip(n.say.as_ref()).is_some_and(|(a, b)| Arc::ptr_eq(a, b))) { right = n.x + n.width }
-            let at = |d: gpui::Stateful<gpui::Div>| d.absolute().left(px(s.x)).top(px(s.baseline - f32::from(s.line.ascent))).w(px(right - s.x)).h(px(f32::from(s.line.ascent + s.line.descent) + 3.));
-            out.push(match (&s.skill, &s.say) {
-                // `granted` only names skills that have a text.
-                (Some(skill), _) => { let skill = skill.clone(); at(gpui::div().placed(SharedString::from(format!("skill {}", skill.name)))).tooltip(move |w, cx| super::skill_card(&skill, w, cx).unwrap_or_else(|| cx.new(|_| gpui::Empty).into())) }
-                (_, Some(say)) => at(gpui::div().id(("word", out.len()))).tooltip(super::inspect::word_tip(say.clone(), poe2)),
-                _ => continue,
-            });
+            while let Some(n) = segs.next_if(|n| n.baseline == s.baseline && n.say.as_ref().is_some_and(|n| Arc::ptr_eq(say, n))) { right = n.x + n.width }
+            out.push(gpui::div().id(("word", out.len())).absolute().left(px(s.x)).top(px(s.baseline - f32::from(s.line.ascent))).w(px(right - s.x)).h(px(f32::from(s.line.ascent + s.line.descent) + 3.))
+                .tooltip(super::inspect::word_tip(say.clone(), poe2)));
         }
         out
     }
@@ -327,6 +319,13 @@ impl Keywords {
     /// Where the words are that there is something to say of, and what.
     pub fn said(&self, text: &str) -> Vec<(std::ops::Range<usize>, Arc<Say>)> { self.found(text).into_iter().filter_map(|(at, (p, _, say))| Some((at..at + p.len(), say.clone()?))).collect() }
 
+    /// The same of a whole line of an item, where the skill it gives says more too.
+    pub fn line(&self, text: &str, face: Face, color: Rgba, skill: Option<&super::Granted>) -> Vec<Span> {
+        match skill.and_then(|s| Some((s, text.split_once(&s.name)?))) {
+            Some((s, (before, after))) => [self.spans(before, face, color), vec![s.span(face, color)], self.spans(after, face, color)].concat(),
+            None => self.spans(text, face, color),
+        }
+    }
     /// Item text as the tooltip draws it: keywords underlined, words coloured.
     pub fn spans(&self, text: &str, face: Face, color: Rgba) -> Vec<Span> {
         let mut out = vec![];

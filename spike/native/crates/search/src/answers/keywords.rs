@@ -115,7 +115,9 @@ fn sources(w: &World) -> Sources {
         #[derive(Default, Deserialize)]
         #[serde(default)]
         struct Augment { stats: Vec<String>, bonded: Vec<String> }
-        let uniques: Uniques = w.json("poe2/uniques.json");
+        let mut uniques: Uniques = w.json("poe2/uniques.json");
+        let skills = super::poe2::skills(w);
+        uniques.uniques.0.iter_mut().for_each(|(n, u)| skills.give(n, u));
         r.add("Uniques", uniques.uniques.0.iter().map(|(n, u)| (n.clone(), Is::Item, unique_lines(u).into_iter().map(Cow::Owned).collect())));
         let texts: Texts = w.json("poe2/item-text.json");
         r.add("Gems", texts.gems.0.iter().filter_map(|(n, g)| Some((n.clone(), Is::Item, vec![Cow::Borrowed(g.text.as_deref().filter(|t| !t.is_empty())?)]))));
