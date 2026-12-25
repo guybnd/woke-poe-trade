@@ -205,6 +205,6 @@ impl Tool for LabGemsIcon {
             };
             line.child(ink.row(3.).placed(SharedString::from(format!("lab-ev-{}", c.name()))).flex_none().num(ink.px(11.)).text_color(FAINT).child("EV").child(money(r.ev, ink.px(11.))).tooltip(tip("Expected value of a roll of this colour")))
         });
-        ink.col(3.).px(ink.px(12.)).pt(ink.px(2.)).pb(ink.px(6.)).text_size(ink.px(13.)).children(rows).into_any_element()
+        ink.col(0.).px(ink.px(12.)).pt(ink.px(2.)).pb(ink.px(6.)).text_size(ink.px(13.)).children(rows).into_any_element()
     }
 }
