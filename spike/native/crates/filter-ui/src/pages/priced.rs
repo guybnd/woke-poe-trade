@@ -367,7 +367,7 @@ impl Priced {
         panel_box().child(div().flex().items_center().gap(px(8.)).child(div().num(XS).text_color(c_(0xa89a7a)).child("Steps")).children((1..=4u8).map(|s| {
             let f = self.p.filter.clone();
             let set = on(move |_, _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| edit::toggle_step(c, Scope::Gold, s))));
-            div().placed(("gold-step", s as usize)).flex().items_center().gap(px(4.)).num(XS).text_color(c_(0xa89a7a)).cursor_pointer().child(tick("tick", !off.contains(&s), Some(set.clone()))).child(STEP_NAMES[s as usize])
+            div().placed(("gold-step", s as usize)).flex().items_center().gap(px(4.)).num(XS).text_color(c_(0xa89a7a)).cursor(woke_ui::cursors::ROW).child(tick("tick", !off.contains(&s), Some(set.clone()))).child(STEP_NAMES[s as usize])
                 .tooltip(tip(format!("Show {} in Gold", STEP_NAMES[s as usize]))).on_click(move |_, w, cx| set(true, w, cx))
         }))).into_any_element()
     }
@@ -468,7 +468,7 @@ impl Priced {
             }
             None => div().flex().flex_1().min_w_0().flex_wrap().gap(px(3.)).children(r.pills.iter().map(|p| div().px(px(5.)).rounded(px(2.)).num(XS).bg(STEP_CSS[p.step as usize]).text_color(if p.step >= 3 { c_(0x140f08) } else { c_(0xefe4cc) }).child(p.text.clone()))),
         };
-        line().placed(SharedString::from(format!("row-{}", r.name))).relative().children(bring.flatten()).when(picked && self.brought.is_some(), |d| d.child(crate::tour::mark(crate::show_me::FOCUS))).group("row").cursor_pointer().rounded(px(2.)).hover(|s| s.bg(PANEL_2)).when(picked, |d| d.bg(PANEL_2))
+        line().placed(SharedString::from(format!("row-{}", r.name))).relative().children(bring.flatten()).when(picked && self.brought.is_some(), |d| d.child(crate::tour::mark(crate::show_me::FOCUS))).group("row").cursor(woke_ui::cursors::ROW).rounded(px(2.)).hover(|s| s.bg(PANEL_2)).when(picked, |d| d.bg(PANEL_2))
             .child(match r.cat { Cat::Gold => section_picture(f, "/images/gold.png", 20.), _ => picture(f, picture_name(it), 20.) })
             .child(div().flex().flex_1().min_w(px(128.)).max_w(px(240.)).items_center().overflow_hidden().child(if gold { div().flex_none().w(px(22.)).into_any_element() } else { state.into_any_element() }).children(star)
                 .child(div().placed("name").flex_none().max_w_full().truncate().when(r.never, |d| d.opacity(0.5)).text_color(NAME).child(names::row_name(&r.name, r.cat).to_string()).map(|d| if gold { d } else { d.tooltip(uniques::row_tip(&self.p.filter, it)) }))

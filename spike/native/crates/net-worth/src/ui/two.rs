@@ -98,7 +98,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
         v.hold.rows = None;
         if !st.running {
             let off = st.next_sync_at.is_some_and(|n| n > ui.now) || s.league.is_empty();
-            all.push(empty_with(Some(sign('\u{f49e}')), "Nothing read yet", vec![button("sync-tabs").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Sync tabs").when(off, |d| d.opacity(0.5)).when(!off, |d| d.on_click(ui.tells(|| Do::ReadStash))).into_any_element()]).into_any_element());
+            all.push(empty_with(Some(sign('\u{f49e}')), "Nothing read yet", vec![button("sync-tabs").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Sync tabs").when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(ui.tells(|| Do::ReadStash))).into_any_element()]).into_any_element());
         }
         all.push(cues(v, ui, &t, items.len()).into_any_element());
         return all

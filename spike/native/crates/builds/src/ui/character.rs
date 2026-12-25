@@ -54,7 +54,7 @@ impl BuildsWindow {
         let little = |d: gpui::Stateful<Div>| d.gap(px(5.));
         let (again, says) = if s.poe2 { ("Look again", "Look in the builds folder again, after importing or re-importing in Path of Building") } else { ("Read now", "Read your character from pathofexile.com") };
         let pending = c.pending;
-        let read = little(button("read-now")).placed("read-now").ml_auto().when(pending, |d| d.opacity(0.5)).child(icon('\u{f2f1}', XS)).child(again).tooltip(tip(says))
+        let read = little(button("read-now")).placed("read-now").ml_auto().when(pending, |d| d.opacity(0.5).cursor_default()).child(icon('\u{f2f1}', XS)).child(again).tooltip(tip(says))
             .on_click(cx.listener(move |this, _, _, _| if !pending { this.feature.act(Do::ReadCharacter) }));
         // Your character's own build, saved on each read, and not the one picked.
         let own = if s.poe2 { c.import.as_ref().map(|i| (i.rel.clone(), format!("Open {} in Path of Building, to re-import it there (Import/Export Build)", i.name))) }

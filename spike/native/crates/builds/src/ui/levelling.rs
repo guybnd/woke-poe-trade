@@ -81,7 +81,7 @@ impl BuildsWindow {
                 let shown = if self.all_nodes.is_some() { names.len() } else { FIRST.min(names.len()) };
                 for (i, n) in names[..shown].iter().enumerate() {
                     let (to, name) = (title.clone(), SharedString::from(n.name.clone()));
-                    row = row.child(div().placed(("node", i)).flex().items_center().gap(px(5.)).min_w_0().cursor_pointer().child(self.passive(n, 20.))
+                    row = row.child(div().placed(("node", i)).flex().items_center().gap(px(5.)).min_w_0().cursor(woke_ui::cursors::ROW).child(self.passive(n, 20.))
                         .child(div().min_w_0().truncate().when(matches!(n.kind, Kind::Key | Kind::Asc), |d| d.text_color(ACCENT)).children(word(|| name.clone())).child(name))
                         .tooltip(passive::tip(s.poe2, node_tip(n, format!("New at {title}")))).on_click(cx.listener(move |this, _, w, cx| this.open_tree(&to, false, w, cx))));
                 }

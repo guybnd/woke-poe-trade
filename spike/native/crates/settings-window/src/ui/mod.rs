@@ -446,7 +446,7 @@ impl Body for SettingsWindow {
     fn first(_: bool) -> Value { json!({ "wmTitle": "Settings", "anchor": { "pos": "cc", "x": 50, "y": 50 } }) }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let last = self.undo.last().map(|s| s.label.clone());
-        let undo = bar_button("undo").reach().children(word(|| String::from("Undo"))).child("Undo").child(icon('\u{f0e2}', XS)).when(last.is_none(), |b| b.opacity(0.4)).tooltip(tip(last.map_or("Changes save as you go. Nothing to undo yet.".into(), |l| format!("Undo {l} (Ctrl + Z)"))))
+        let undo = bar_button("undo").reach().children(word(|| String::from("Undo"))).child("Undo").child(icon('\u{f0e2}', XS)).when(last.is_none(), |b| b.opacity(0.4).cursor_default()).tooltip(tip(last.map_or("Changes save as you go. Nothing to undo yet.".into(), |l| format!("Undo {l} (Ctrl + Z)"))))
             .on_click(cx.listener(|this, _, _, cx| { this.take_back(cx); }));
         Head { keys: vec![("Ctrl + F", "Search settings"), ("Ctrl + Z", "Undo the last change")], buttons: vec![undo.into_any_element()], ..Head::default() }
     }
