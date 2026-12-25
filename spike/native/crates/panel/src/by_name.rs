@@ -67,6 +67,8 @@ pub(crate) fn rolled(data: &GameData, info: &Arc<BaseType>, identified: bool) ->
 pub fn name_tip(data: &Arc<GameData>, name: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     priced_tip(data, name, None)
 }
+/// Without what stands around every tooltip.
+pub(crate) fn bare_name(data: &Arc<GameData>, name: &str, cx: &mut App) -> AnyView { cx.new(|cx| NameTip::new(data.clone(), name.to_owned(), None, None, cx)).into() }
 /// The same with a gem's prices.
 pub(crate) fn priced_tip(data: &Arc<GameData>, name: impl Into<String>, shop: Option<Shop>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let (data, name) = (data.clone(), name.into());

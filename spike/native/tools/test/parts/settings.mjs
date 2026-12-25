@@ -265,7 +265,7 @@ const looking = part('look-settings', 280, 'UI size, text size, dense rows, pane
   await press(p, of('Prices in'), ctx.game === 1 ? 'Divines' : 'Chaos')
   const unit = ctx.game === 1 ? 'div' : 'chaos'
   finds.check('the unit of prices is saved', await saved(f, c => c.woke.priceUnit?.[`poe${ctx.game}`] === unit), show(config(s)?.woke.priceUnit))
-  await look(p, ctx, 'unit')
+  const last = await look(p, ctx, 'unit')
   await check(p, ctx, 'money')
   await p.keep('unit-card')
   await shut(p)
@@ -274,8 +274,9 @@ const looking = part('look-settings', 280, 'UI size, text size, dense rows, pane
   await sleep(1500)
   const q = await ctx.again(), later = await look(q, ctx, 'restarted')
   finds.check('the looks are the same after a restart', show(looks(s)) === now, `${now}, then ${show(looks(s))}`)
-  const same = later.picture.changed(frame.picture, frame.filters).share
-  finds.check('and the price check has that frame again', Math.abs(later.wide - frame.wide) <= 2 && same < 0.25, `${pct(same)} is another`)
+  // As it was last: the unit can make a line of it wrap.
+  const same = later.picture.changed(last.picture, last.filters).share
+  finds.check('and the price check has that frame again', Math.abs(later.wide - last.wide) <= 2 && same < 0.25, `${pct(same)} is another`)
   finds.unproven('a person has to see in the pictures that no text is cut off, and that the dense rows, the colours and the unit look right')
 })
 

@@ -163,7 +163,7 @@ impl Panel {
             Way::Gap | Way::Nothing => None,
         };
         // The door comes last: slid out, it's drawn over the count.
-        div().relative().flex_none().h(px(20.)).w(px(ways.width(count.is_some()).max(0.)))
+        div().debug_selector(|| format!("way-{i}")).relative().flex_none().h(px(20.)).w(px(ways.width(count.is_some()).max(0.)))
             .children(count.map(|n| div().absolute().top_0().h_full().left(px(if ways.icons { 25. } else { 0. })).flex().items_center().num(SM).text_color(DIM).gap(px(5.))
                 .when(ways.most > 1, |d| d.child(div().placed(("count-bar", i)).w(px(BAR)).h(px(3.)).rounded(px(1.5)).overflow_hidden()
                     .when(n > 1, |d| d.bg(LINE).child(div().h_full().w(gpui::relative(n as f32 / ways.most as f32)).bg(Rgba { a: 0.75, ..ACCENT })))))

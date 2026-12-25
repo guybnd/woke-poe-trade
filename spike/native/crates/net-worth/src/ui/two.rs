@@ -98,7 +98,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
     if uncounted(&s, items.len()) {
         v.hold.rows = None;
         if !st.running { all.push(empty_with(Some(sign('\u{f252}')), if s.two_fails { "Couldn't read what your tabs had. Trying again…" } else if s.two_waits { "Reading what your tabs had…" } else { "Waiting for poe.ninja prices…" }, vec![]).into_any_element()) }
-        all.push(cues(v, ui, &t, items.len()).into_any_element());
+        all.extend([div().flex_1().into_any_element(), cues(v, ui, &t, items.len()).into_any_element()]);
         return all
     }
     if items.is_empty() {
@@ -107,7 +107,7 @@ pub fn draw(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<Ne
             let off = st.next_sync_at.is_some_and(|n| n > ui.now) || s.league.is_empty();
             all.push(empty_with(Some(sign('\u{f49e}')), "Nothing read yet", vec![button("sync-tabs").gap(px(5.)).child(icon('\u{f2f1}', XS)).child("Sync tabs").when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(ui.tells(|| Do::ReadStash))).into_any_element()]).into_any_element());
         }
-        all.push(cues(v, ui, &t, items.len()).into_any_element());
+        all.extend([div().flex_1().into_any_element(), cues(v, ui, &t, items.len()).into_any_element()]);
         return all
     }
     // A list this long leaves little room: what is above it scrolls then.

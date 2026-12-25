@@ -734,6 +734,25 @@ mod drawing {
     static FAULTS: AtomicU32 = AtomicU32::new(0);
     fn fault(_: &mut gpui::Window, _: &mut gpui::App) -> gpui::AnyElement { FAULTS.fetch_add(1, Ordering::Relaxed); gpui::Empty.into_any_element() }
 
+    /// Each pseudo total opens into rows for all its mods, changes no search by it, and folds without a trace.
+    fn every_total_opens(o: &mut Open, name: &str) -> usize {
+        use woke_price::actions;
+        let ids: Vec<_> = o.panel.read_with(o.cx, |p, _| actions::rows(p.stats()).filter(|f| actions::is_total(f)).map(|f| (f.id, f.text.clone())).collect());
+        let all = |o: &mut Open| o.panel.read_with(o.cx, |p, _| (crate::edits::ticks(p.stats()), p.body()));
+        for (id, text) in &ids {
+            let before = all(o);
+            let open = o.panel.read_with(o.cx, |p, _| p.facts.of(*id).unfolded);
+            if open.is_none() { println!("{name}: nothing to open in {text}"); continue }
+            o.panel.update(o.cx, |p, cx| p.toggle_unfold(*id, cx));
+            let now = all(o);
+            assert!(now.0.len() > before.0.len() && now.1 == before.1, "{name}: {text}");
+            assert_eq!(o.panel.read_with(o.cx, |p, _| p.facts.of(*id).unfolded), Some(true), "{name}: {text}");
+            o.cx.run_until_parked();
+            o.panel.update(o.cx, |p, cx| p.toggle_unfold(*id, cx));
+            assert_eq!(all(o), before, "{name}: {text}");
+        }
+        ids.len()
+    }
     fn every_item_draws(game: Game, cx: &mut TestAppContext) {
         gpui::set_fault_view(fault);
         let mut names: Vec<String> = std::fs::read_dir(fixtures().join(if game == Game::Poe2 { "poe2" } else { "items" })).unwrap()
@@ -741,7 +760,7 @@ mod drawing {
         names.sort();
         let data = GameData::load(&public(), game).unwrap();
         let tables = Tables::load(&public().join("data"), game).unwrap();
-        let mut drawn = 0;
+        let (mut drawn, mut totals) = (0, 0);
         for name in names {
             let text = item(game, &name);
             let Ok(read) = parse(&data, &text) else { continue };
@@ -749,9 +768,10 @@ mod drawing {
             let mut o = open(game, &text, empty(), |p, _| p, cx);
             o.cx.run_until_parked();
             for step in ["chart", "legacies"] { o.step(step) }
+            totals += every_total_opens(&mut o, &format!("{game:?} {name}"));
             drawn += 1;
         }
-        assert!(drawn > 40, "{drawn}");
+        assert!(drawn > 40 && totals > 20, "{drawn} {totals}");
         assert_eq!(FAULTS.load(Ordering::Relaxed), 0);
     }
     #[gpui::test]
@@ -981,6 +1001,14 @@ mod header {
             press(&mut o, total);
             press(&mut o, total);
             assert!(!on(&mut o, total), "{game:?}: it was off");
+
+            // One mod's total says so too, and opens into that mod.
+            let life = before.iter().find(|r| r.1.contains("total maximum Life")).unwrap().0;
+            press(&mut o, life);
+            let one: Vec<_> = rows(&mut o).into_iter().filter(|r| !before.iter().any(|b| b.0 == r.0)).collect();
+            assert!(matches!(&one[..], [(_, text, false)] if text.contains("to maximum Life")), "{game:?}: {one:?}");
+            press(&mut o, life);
+            assert_eq!(rows(&mut o).len(), before.len(), "{game:?}: folded");
         }
     }
 
@@ -1221,6 +1249,136 @@ mod header {
             assert!(two.1.contains("\"min\":2") || two.1.contains("\"min\":2.0"), "{}", two.1);
         }
     }
+    /// A hidden line ticked while they are shown stays when they are folded again, and goes once unticked.
+    fn a_ticked_line_stays(game: Game, name: &str, cx: &mut TestAppContext) {
+        use woke_price::look::order::Line;
+        let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        let row = |o: &Open, id| o.panel.read_with(o.cx, |p, _| p.layout.lines.iter().find_map(|l| match l { Line::Row { at, faded } if p.stats()[*at].head().id == id => Some(*faded), _ => None }));
+        let hidden = |o: &Open| o.panel.read_with(o.cx, |p, _| p.layout.hidden);
+        o.step("hidden");
+        let id = o.panel.read_with(o.cx, |p, _| p.layout.lines.iter().find_map(|l| match l { Line::Row { at, faded: true } => Some(p.stats()[*at].head().id), _ => None }).unwrap());
+        let before = hidden(&o);
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.tick(id)));
+        assert_eq!((row(&o, id), hidden(&o)), (Some(false), before - 1), "{game:?}: like any other, and no longer one of the hidden");
+        o.step("hidden");
+        assert_eq!(row(&o, id), Some(false), "{game:?}: it is searched, so it stays in sight");
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |p| p.tick(id)));
+        assert_eq!((row(&o, id), hidden(&o)), (None, before), "{game:?}");
+    }
+    #[gpui::test]
+    fn a_ticked_line_stays_poe1(cx: &mut TestAppContext) { a_ticked_line_stays(Game::Poe1, "rare-body-armour-tiers", cx) }
+    #[gpui::test]
+    fn a_ticked_line_stays_poe2(cx: &mut TestAppContext) { a_ticked_line_stays(Game::Poe2, "RareRingResLife", cx) }
+
+    /// "3/3" on a full side searches for copies with an empty one, and typing "empty" finds both.
+    fn a_full_side_can_be_asked_for(game: Game, text: &str, cx: &mut TestAppContext) {
+        use gpui::Modifiers;
+        let o = open(game, text, empty(), |p, _| p, cx);
+        o.cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(1400.)));
+        let lines = |o: &Open| o.panel.read_with(o.cx, |p, _| p.layout.lines.iter().filter_map(|l| match l { woke_price::look::order::Line::Row { at, .. } => Some(woke_price::look::text::row_text(p.stats()[*at].head())), _ => None }).collect::<Vec<_>>());
+        let body = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
+        let before = lines(&o);
+        for (id, side, stat) in [("full-prefix", "Prefix", "number_of_empty_prefix_mods"), ("full-suffix", "Suffix", "number_of_empty_suffix_mods")] {
+            o.cx.run_until_parked();
+            let at = o.cx.debug_bounds(id).unwrap_or_else(|| panic!("{game:?}: {id} can't be clicked")).center();
+            o.cx.simulate_click(at, Modifiers::none());
+            let line = if game == Game::Poe2 { format!("1 Empty {side}") } else { format!("1 Empty or Crafted {side}") };
+            let now = lines(&o);
+            assert!(now.len() == before.len() + 1 && now.contains(&line), "{game:?}: {now:?}");
+            assert!(body(&o).contains(stat), "{game:?}: {}", body(&o));
+            let row = o.panel.read_with(o.cx, |p, _| woke_price::actions::rows(p.stats()).find(|r| woke_price::look::order::is_empty_row(r) && !r.disabled).cloned().unwrap());
+            assert_eq!(row.roll.as_ref().map(|r| (r.value, r.min)), Some((0., Some(1.))), "{game:?}: yours has none, one is asked for");
+            let at = o.cx.debug_bounds(id).unwrap().center();
+            o.cx.simulate_click(at, Modifiers::none());
+            assert_eq!(lines(&o), before, "{game:?}: a second click takes it off");
+        }
+        // Off, it is asked for as little as before it was ever there.
+        assert!(!body(&o).contains("number_of_empty") || body(&o).contains("\"disabled\":true"), "{game:?}: {}", body(&o));
+        o.panel.update_in(o.cx, |p, w, cx| p.type_added("empty", false, w, cx));
+        o.cx.run_until_parked();
+        let found = o.panel.read_with(o.cx, |p, _| p.found_mods());
+        for side in ["Prefix", "Suffix"] { assert!(found.contains(&format!("# Empty {side} Modifiers")), "{game:?}: {found:?}") }
+        o.panel.update_in(o.cx, |p, w, cx| p.type_added("empty prefix", true, w, cx));
+        o.cx.run_until_parked();
+        let added = o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods.clone());
+        assert_eq!(added.iter().map(|m| (m.stat_ref.as_str(), m.min)).collect::<Vec<_>>(), [("# Empty Prefix Modifiers", Some(1.))], "{game:?}");
+    }
+    fn full(class: &str, base: &str) -> String {
+        let mods = [("Prefix", "Hale", "+15(10-19) to maximum Life"), ("Prefix", "Beryl", "+22(20-24) to maximum Mana"), ("Prefix", "Glinting", "Adds 1 to 3 Physical Damage to Attacks"),
+            ("Suffix", "of the Newt", "+8(6-10)% to Fire Resistance"), ("Suffix", "of the Inuit", "+8(6-10)% to Cold Resistance"), ("Suffix", "of the Cloud", "+8(6-10)% to Lightning Resistance")];
+        let mods: Vec<_> = mods.iter().map(|(side, name, line)| format!("{{ {side} Modifier \"{name}\" (Tier: 8) }}\r\n{line}")).collect();
+        format!("Item Class: {class}\r\nRarity: Rare\r\nDoom Loop\r\n{base}\r\n--------\r\nItem Level: 80\r\n--------\r\n{}", mods.join("\r\n"))
+    }
+    #[gpui::test]
+    fn a_full_side_can_be_asked_for_poe1(cx: &mut TestAppContext) { a_full_side_can_be_asked_for(Game::Poe1, &full("Rings", "Ruby Ring"), cx) }
+    #[gpui::test]
+    fn a_full_side_can_be_asked_for_poe2(cx: &mut TestAppContext) { a_full_side_can_be_asked_for(Game::Poe2, &full("Rings", "Ruby Ring"), cx) }
+
+    /// A right-click on an added mod: every line of its menu, inside a group and out.
+    fn an_added_mod_has_a_menu(game: Game, cx: &mut TestAppContext) {
+        use gpui::{Modifiers, MouseButton};
+        use woke_price::actions::MenuItem;
+        use woke_price::AddedGroupType::*;
+        let mut o = open(game, &full("Rings", "Ruby Ring"), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(1600.)));
+        for text in ["to dexterity", "to strength"] { o.panel.update_in(o.cx, |p, w, cx| p.type_added(text, true, w, cx)); o.cx.run_until_parked(); }
+        o.panel.update(o.cx, |p, cx| { p.preset_mut().filters.added_mods[0].min = Some(30.); p.changed(cx) });
+        // By the mouse and the keyboard: the line is found by its words.
+        let pick = |o: &mut Open, at: usize, word: &str| {
+            o.cx.run_until_parked();
+            let place = o.cx.debug_bounds(format!("added-{at}").leak()).unwrap().center();
+            o.cx.simulate_event(gpui::MouseDownEvent { button: MouseButton::Right, position: place, modifiers: Modifiers::none(), click_count: 1, first_mouse: false });
+            o.cx.run_until_parked();
+            let lines = o.panel.read_with(o.cx, |p, _| { assert!(p.menu.is_some(), "{game:?}: no menu on added mod {at}"); p.menu.as_ref().unwrap().items().to_vec() });
+            let entries: Vec<_> = lines.iter().filter_map(|l| match l { MenuItem::Entry(e) => Some(e.label.to_string()), _ => None }).collect();
+            let n = entries.iter().position(|l| l.starts_with(word)).unwrap_or_else(|| panic!("{game:?}: no {word} in {entries:?}"));
+            for _ in 0..=n { o.cx.simulate_keystrokes("down") }
+            o.cx.simulate_keystrokes("enter");
+            o.cx.run_until_parked();
+            assert!(o.panel.read_with(o.cx, |p, _| p.menu.is_none()), "{game:?}: it shuts");
+        };
+        let now = |o: &Open| o.panel.read_with(o.cx, |p, _| {
+            let f = &p.preset().filters;
+            let groups = woke_price::add::groups_of(f);
+            f.added_mods.iter().map(|m| { let g = woke_price::add::home(m, &groups); (groups.iter().find(|x| x.id == g).unwrap().kind, m.min, m.disabled) }).collect::<Vec<_>>()
+        });
+        let groups = |o: &Open| o.panel.read_with(o.cx, |p, _| woke_price::add::groups_of(&p.preset().filters).len());
+        let body = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
+        assert_eq!(now(&o), [(And, Some(30.), false), (And, None, false)], "{game:?}");
+        pick(&mut o, 0, "Leave it out");
+        assert_eq!(now(&o)[0], (Not, None, false), "{game:?}: items without it, whatever its roll");
+        assert!(body(&o).contains("\"type\":\"not\""), "{game:?}: {}", body(&o));
+        pick(&mut o, 0, "Leave it out");
+        assert_eq!((now(&o)[0], groups(&o)), ((And, Some(30.), false), 1), "{game:?}: back with its number, the Not gone");
+        // A group of its own, of any kind, and back into the first.
+        pick(&mut o, 0, "New group");
+        for kind in [And, If, Count, Weight, Weight2, Not] {
+            o.panel.update(o.cx, |p, cx| { let id = p.preset().filters.added_groups[1].id; woke_price::add::set_type(&mut p.preset_mut().filters, id, kind); p.changed(cx) });
+            assert_eq!((now(&o)[0].0, groups(&o)), (kind, 2), "{game:?}");
+            pick(&mut o, 1, "Search only this");
+            assert_eq!(now(&o).iter().map(|m| m.2).collect::<Vec<_>>(), [true, false], "{game:?}, {kind:?}: only the other");
+            assert!(o.panel.read_with(o.cx, |p, _| p.stats().iter().all(|s| s.head().disabled)), "{game:?}: nor the item's own");
+            pick(&mut o, 0, "Search only this");
+            assert_eq!(now(&o).iter().map(|m| m.2).collect::<Vec<_>>(), [false, true], "{game:?}, {kind:?}");
+        }
+        pick(&mut o, 0, "And: ");
+        assert_eq!((now(&o)[0].0, groups(&o)), (And, 1), "{game:?}");
+        pick(&mut o, 0, "Remove");
+        assert_eq!(now(&o).len(), 1, "{game:?}");
+        // Clicks on its words, as on the item's own.
+        let words = |o: &mut Open| { o.cx.run_until_parked(); o.cx.debug_bounds("added-0").unwrap().center() };
+        let at = words(&mut o);
+        let was = now(&o)[0].2;
+        o.cx.simulate_click(at, Modifiers::none());
+        assert_eq!(now(&o)[0].2, !was, "{game:?}: a click ticks");
+        o.cx.simulate_click(at, Modifiers::alt());
+        assert_eq!(now(&o)[0].0, Not, "{game:?}: Alt + click leaves it out");
+    }
+    #[gpui::test]
+    fn an_added_mod_has_a_menu_poe1(cx: &mut TestAppContext) { an_added_mod_has_a_menu(Game::Poe1, cx) }
+    #[gpui::test]
+    fn an_added_mod_has_a_menu_poe2(cx: &mut TestAppContext) { an_added_mod_has_a_menu(Game::Poe2, cx) }
+
     #[gpui::test]
     fn open_sides_count_poe1(cx: &mut TestAppContext) { open_sides_count(Game::Poe1, &item(Game::Poe1, "rare-eldritch"), ["Empty or Crafted Prefix", "Empty or Crafted Suffix"], cx) }
     #[gpui::test]
@@ -1313,7 +1471,7 @@ mod header {
     fn a_number_picked_in_the_menu_has_a_least(game: Game, name: &str, cx: &mut TestAppContext) {
         let o = open(game, &item(game, name), empty(), |p, _| p, cx);
         let id = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| woke_price::look::tiles::is_header_row(f) && f.hidden.is_some() && f.disabled && f.roll.as_ref().is_some_and(|r| r.min.is_none())).map(|f| f.id)).expect("a tile without a number to search by");
-        o.panel.update(o.cx, |p, cx| p.pick(id, woke_price::actions::Action::SearchOnly, cx));
+        o.panel.update(o.cx, |p, cx| p.pick(super::super::menu::Of::Row(id), woke_price::actions::Action::SearchOnly, cx));
         o.panel.read_with(o.cx, |p, _| {
             let f = p.stats().iter().map(|s| s.head()).find(|f| f.id == id).unwrap();
             assert!(!f.disabled && f.hidden.is_none() && f.roll.as_ref().unwrap().min.is_some());
@@ -1470,7 +1628,7 @@ mod bigger_text {
     }
     #[gpui::test]
     fn the_time_stays_beside_corrupted_copies(cx: &mut TestAppContext) {
-        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareRingResLife")] {
+        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareRingResLife"), (Game::Poe1, "rare-body-armour-tiers"), (Game::Poe2, "HighDamageRareItem")] {
             for text in [100., 115., 125., 150.] {
                 gpui::set_text_scale(text / 100.);
                 let mut o = open(game, &item(game, name), corrupted(game == Game::Poe2), |p, _| p, cx);
@@ -1607,6 +1765,189 @@ mod allowance {
     }
 }
 
+/// Pointing at a listing: its item's tooltip, and whose it is at its time.
+mod pointed {
+    use super::*;
+    use gpui::{Modifiers, VisualTestContext, point, px, size};
+    use serde_json::{Value, json};
+
+    /// Eighteen by one seller each, but the fourth, fifth and sixth are one's.
+    fn who(i: usize) -> String { format!("{}#1234", if (3..6).contains(&i) { "Trio".into() } else { format!("Seller{i}") }) }
+    fn sells(kind: Value) -> Trade {
+        Arc::new(move |req| {
+            if req.path.contains("/search/") { return json(200, json!({ "id": "Q", "total": 18, "result": (0..18).map(|i| format!("row{i}")).collect::<Vec<_>>() })) }
+            let Some(ids) = req.path.split("/fetch/").nth(1) else { return json(200, json!({})) };
+            json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
+                let i: usize = id[3..].parse().unwrap();
+                json!({ "id": id, "item": kind, "listing": { "indexed": "2026-12-24T01:00:00Z", "hideout_token": "pass", "price": { "type": "~price", "amount": i + 1, "currency": "divine" },
+                    "account": { "name": who(i), "lastCharacterName": id, "online": { "league": "Standard" } }, "whisper": "@x hi" } })
+            }).collect::<Vec<_>>() }))
+        })
+    }
+    fn draw(cx: &mut VisualTestContext) { for _ in 0..2 { cx.run_until_parked(); cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) } }
+
+    fn every_listing_says_what_and_whose(game: Game, name: &str, kind: Value, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), sells(kind), |p, _| p, cx);
+        super::super::item_tip::set_data_root(public());
+        super::super::related::read_tips(&o.panel.read_with(o.cx, |p, _| p.data.clone()));
+        o.cx.simulate_resize(size(px(1500.), px(1600.)));
+        o.step("search");
+        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() >= 10));
+        draw(o.cx);
+        let n = o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().lines());
+        let place = |o: &mut Open, what: &str, i: usize| { let id: &'static str = format!("{what}-{i}").leak(); o.cx.debug_bounds(id).unwrap_or_else(|| panic!("{id} isn't drawn")) };
+        let mut wrong = vec![];
+        // Straight from line to line in one column, down, up, and by jumps; a frame between, or none.
+        let ways: [Vec<usize>; 3] = [(0..n).collect(), (0..n).rev().collect(), (0..n).map(|i| i * 7 % n).collect()];
+        for (w, way) in ways.iter().enumerate() {
+            for column in ["price", "way", "middle", "time"] {
+                for frame in [true, false] {
+                    for &i in way {
+                        let row = place(&mut o, "listing", i);
+                        let at = match column {
+                            "price" => point(row.left() + px(20.), row.center().y),
+                            "way" => place(&mut o, "way", i).center(),
+                            "middle" => row.center(),
+                            _ => place(&mut o, "listed", i).center(),
+                        };
+                        o.cx.simulate_mouse_move(at, None, Modifiers::none());
+                        if frame { draw(o.cx) }
+                        o.cx.executor().advance_clock(Duration::from_millis(700));
+                        draw(o.cx);
+                        if o.cx.debug_bounds("item-tip").is_none() { wrong.push(format!("way {w}, {column}, frame {frame}: no tooltip on line {i}")) }
+                        let lit = o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().lit().map(str::to_owned));
+                        if lit != Some(who(i)) { wrong.push(format!("way {w}, {column}, frame {frame}: line {i} says {lit:?}, not {}", who(i))) }
+                        for (what, id) in [("the row", format!("seller-{i}")), ("the tooltip", "tip-seller".into())] {
+                            if o.cx.debug_bounds(id.leak()).is_none() { wrong.push(format!("way {w}, {column}, frame {frame}: {what} doesn't name line {i}'s seller")) }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{game:?}: {} wrong\n{}", wrong.len(), wrong.iter().take(30).cloned().collect::<Vec<_>>().join("\n"));
+        let tip = |o: &mut Open| { o.cx.executor().advance_clock(Duration::from_millis(900)); draw(o.cx); o.cx.debug_bounds("item-tip").is_some() };
+        let over = |o: &Open| o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().over);
+        // After a turn of the wheel with the mouse at rest: another line's, with no move of the mouse.
+        o.cx.simulate_resize(size(px(1500.), px(600.)));
+        draw(o.cx);
+        for from in [0, 2, 4] {
+            let at = place(&mut o, "listing", from).center();
+            o.cx.simulate_mouse_move(at, None, Modifiers::none());
+            assert!(tip(&mut o), "{game:?}: line {from}");
+            let was = place(&mut o, "listing", from);
+            o.cx.simulate_event(gpui::ScrollEvent { position: at, delta: gpui::ScrollDelta::Pixels(point(px(0.), -was.size.height * 2.)), ..Default::default() });
+            draw(o.cx);
+            assert_ne!(place(&mut o, "listing", from), was, "{game:?}: it scrolled");
+            assert!(tip(&mut o), "{game:?}: no tooltip after a scroll from line {from}");
+            let now = over(&o).unwrap();
+            assert!(now != from && place(&mut o, "listing", now).contains(&at), "{game:?}: over {now}");
+        }
+        // A refresh puts other lines under the mouse, and the window may have been left.
+        o.panel.update(o.cx, |p, cx| p.refresh(cx));
+        o.until("the listings again", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() >= 10));
+        draw(o.cx);
+        for i in [1, 2, 4] {
+            let at = place(&mut o, "listing", i).center();
+            o.cx.simulate_mouse_move(at, None, Modifiers::none());
+            assert!(tip(&mut o) && over(&o) == Some(i), "{game:?}: line {i} after a refresh");
+            if i == 1 { o.cx.deactivate_window() }
+        }
+        // Travel clicked, then the next line.
+        let door = place(&mut o, "way", 1).center();
+        o.cx.simulate_mouse_move(door, None, Modifiers::none());
+        o.cx.simulate_click(door, Modifiers::none());
+        let at = place(&mut o, "listing", 2).center();
+        o.cx.simulate_mouse_move(at, None, Modifiers::none());
+        assert!(tip(&mut o), "{game:?}: the line after a click on Travel");
+        // Off the list nothing stays.
+        o.cx.simulate_mouse_move(point(px(1400.), px(1500.)), None, Modifiers::none());
+        draw(o.cx);
+        assert!(o.cx.debug_bounds("item-tip").is_none() && o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().lit().is_none()), "{game:?}: gone with the mouse");
+    }
+    /// Copies with nothing known of them, and things that are no gear: each says what it is.
+    fn nothing_known(game: Game, name: &str, kind: Value, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), sells(kind.clone()), |p, _| p, cx);
+        super::super::related::read_tips(&o.panel.read_with(o.cx, |p, _| p.data.clone()));
+        o.cx.simulate_resize(size(px(1500.), px(1600.)));
+        o.step("search");
+        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() >= 10));
+        draw(o.cx);
+        let at = o.cx.debug_bounds("listing-1").unwrap().center();
+        o.cx.simulate_mouse_move(at, None, Modifiers::none());
+        o.cx.executor().advance_clock(Duration::from_millis(700));
+        draw(o.cx);
+        let (all, seller) = (o.cx.debug_bounds("item-tip"), o.cx.debug_bounds("tip-seller"));
+        let (all, seller) = (all.unwrap_or_else(|| panic!("{game:?}: no tooltip for {kind}")), seller.unwrap());
+        assert!(all.size.height > seller.size.height * 2., "{game:?}: it only names the seller of {kind}: {all:?}");
+    }
+    #[gpui::test]
+    fn a_copy_with_nothing_known_has_a_tooltip(cx: &mut TestAppContext) {
+        let unid = |frame: i64, base: &str| json!({ "frameType": frame, "name": "", "typeLine": base, "baseType": base, "ilvl": 80, "identified": false });
+        for (game, name, base) in [(Game::Poe1, "rare-ring", "Tempered Mitts"), (Game::Poe2, "UniqueItem", "Ruby Ring")] {
+            for frame in [1, 2, 3] { nothing_known(game, name, unid(frame, base), cx) }
+            nothing_known(game, name, json!({ "frameType": 5, "name": "", "typeLine": "Divine Orb", "baseType": "Divine Orb", "identified": true }), cx);
+        }
+    }
+
+    /// Long names, sellers with several lines and none, any number of columns, narrow and wide, big text:
+    /// the name stands in the time's cell and nothing else moves.
+    fn a_name_keeps_to_its_cell(game: Game, name: &str, kind: Value, cx: &mut TestAppContext) {
+        let plain = sells(kind);
+        let long: Trade = Arc::new(move |req| {
+            let mut answer = plain(req)?;
+            let text = String::from_utf8(answer.body).unwrap().replace("Trio#", "TheLongestAccountNameThereIs#").replace("Seller2#", "AnotherVeryLongAccountName#");
+            answer.body = text.into_bytes();
+            Ok(answer)
+        });
+        let mut seen = std::collections::BTreeSet::new();
+        for (text, wide) in [(100., 0.), (100., 260.), (115., 0.), (150., 0.), (150., 260.)] {
+            for ticked in [0, 1, 2, 5] {
+                gpui::set_text_scale(text / 100.);
+                let mut o = open(game, &item(game, name), long.clone(), |p, _| p, cx);
+                o.cx.simulate_resize(size(px(2500.), px(2400.)));
+                let ids: Vec<_> = o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| matches!(s, woke_price::FilterOrGroup::Row(r) if r.sources.len() == 1 && r.roll.is_some())).map(|s| s.head().id).collect());
+                o.panel.update(o.cx, |p, cx| {
+                    p.frame.width += wide;
+                    p.width_changed(cx);
+                    p.edit(cx, |p| { let all: Vec<_> = woke_price::actions::rows(p.stats).filter(|r| !r.disabled).map(|r| r.id).collect(); for id in all { p.tick(id) } for id in ids.iter().take(ticked) { p.tick(*id) } });
+                });
+                o.step("search");
+                o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() >= 8));
+                draw(o.cx);
+                seen.insert(o.panel.read_with(o.cx, |p, _| p.table_fits().unwrap().0));
+                for i in [0, 2, 3, 4] {
+                    let id = |what: &str| -> &'static str { format!("{what}-{i}").leak() };
+                    let at = o.cx.debug_bounds(id("listing")).unwrap().center();
+                    o.cx.simulate_mouse_move(point(px(2400.), px(2300.)), None, Modifiers::none());
+                    draw(o.cx);
+                    let cell = o.cx.debug_bounds("last-cell").unwrap();
+                    assert!(o.cx.debug_bounds(id("seller")).is_none());
+                    o.cx.simulate_mouse_move(at, None, Modifiers::none());
+                    draw(o.cx);
+                    let why = format!("{game:?}, {text} %, {wide} wider, {ticked} ticked, line {i}");
+                    let (now, all, said) = (o.cx.debug_bounds("last-cell").unwrap(), o.cx.debug_bounds(id("listed")).unwrap(), o.cx.debug_bounds(id("seller")).unwrap_or_else(|| panic!("{why}: no name")));
+                    assert_eq!((now.left(), now.size.width), (cell.left(), cell.size.width), "{why}: the cell stays");
+                    let within = |a: gpui::Bounds<gpui::Pixels>| a.left() >= cell.left() - px(0.6) && a.right() <= cell.right() + px(0.6);
+                    assert!(within(all) && within(said), "{why}: {said:?} in {all:?} leaves {cell:?}");
+                    assert!(said.size.width >= px(18.), "{why}: only {:?} of the name", said.size.width);
+                }
+            }
+        }
+        gpui::set_text_scale(1.);
+        assert!(seen.contains(&0) && seen.len() > 2, "{game:?}: columns seen {seen:?}");
+    }
+    #[gpui::test]
+    fn a_name_keeps_to_its_cell_poe1(cx: &mut TestAppContext) { a_name_keeps_to_its_cell(Game::Poe1, "rare-ring", unique(json!([])), cx) }
+    #[gpui::test]
+    fn a_name_keeps_to_its_cell_poe2(cx: &mut TestAppContext) { a_name_keeps_to_its_cell(Game::Poe2, "RareRingResLife", unique(json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }])), cx) }
+
+    fn unique(sockets: Value) -> Value { json!({ "frameType": 3, "rarity": "Unique", "name": "Lochtonial Caress", "typeLine": "Tempered Mitts", "baseType": "Tempered Mitts", "ilvl": 80, "identified": true, "sockets": sockets, "explicitMods": ["12% increased Skill Speed", "+24 to Armour", "+53 to maximum Life"] }) }
+    #[gpui::test]
+    fn every_listing_says_what_and_whose_poe1(cx: &mut TestAppContext) { every_listing_says_what_and_whose(Game::Poe1, "rare-ring", unique(json!([])), cx) }
+    #[gpui::test]
+    fn every_listing_says_what_and_whose_poe2(cx: &mut TestAppContext) { every_listing_says_what_and_whose(Game::Poe2, "UniqueItem", unique(json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }])), cx) }
+}
+
 mod shown {
     use super::*;
     use super::super::{flash, item_tip::inspect::{self, Say}};
@@ -1668,6 +2009,46 @@ mod shown {
     fn alt_keeps_a_tooltip_poe1(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe1, false, cx) }
     #[gpui::test]
     fn alt_keeps_a_tooltip_poe2(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe2, true, cx) }
+
+    /// Drawn in place, each underlined word opens what it means under the pointer, with no key held; so does a line outside a tooltip.
+    struct InPlace { tip: gpui::AnyView, line: &'static str, poe2: bool }
+    impl Render for InPlace {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().flex().flex_col().child(self.tip.clone()).child(div().h(px(60.)).child(crate::item_tip::explained("line", self.line, self.poe2)))
+        }
+    }
+    fn words_open_in_place(game: Game, unique: &str, line: &'static str, terms: &[&str], cx: &mut TestAppContext) {
+        use crate::item_tip::{Here, in_place, is_prepared, prepare};
+        cx.executor().allow_parking();
+        crate::item_tip::set_data_root(public());
+        woke_ui::places::on();
+        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        prepare(&data);
+        while !is_prepared(&data) { std::thread::sleep(Duration::from_millis(5)) }
+        let tips = super::super::related::read_tips(&data).unwrap();
+        let info = data.items_by_ref(woke_core::Namespace::Unique, unique).unwrap()[0].clone();
+        let mods = woke_net::related::made::shown_mods(&data, &tips, &info).unwrap();
+        let of = Here { name: unique.into(), mods, ..Here::default() };
+        let (_, cx) = cx.add_window_view(|w, cx| InPlace { tip: in_place(&data, &of, 460., w, cx).unwrap(), line, poe2: game == Game::Poe2 });
+        cx.simulate_resize(size(px(1200.), px(800.)));
+        shows(cx);
+        let _ = woke_ui::places::taken();
+        assert!(!shows(cx));
+        let scale = cx.update(|w, _| w.scale_factor());
+        let all: Vec<_> = woke_ui::places::taken().into_iter().flatten().filter_map(|(n, b)| Some((n.strip_prefix("keyword ")?.to_string(), b.map(|v| px(v as f32 / scale))))).collect();
+        for t in terms { assert!(all.iter().any(|a| a.0 == *t), "{t}: {all:?}") }
+        for (term, [x, y, w, h]) in all {
+            cx.simulate_mouse_move(point(x + w / 2., y + h / 2.), None, Modifiers::none());
+            cx.executor().advance_clock(Duration::from_millis(600));
+            assert!(shows(cx), "{term}");
+            cx.simulate_mouse_move(point(px(1100.), px(700.)), None, Modifiers::none());
+            assert!(!shows(cx), "{term} goes with the pointer");
+        }
+    }
+    #[gpui::test]
+    fn words_open_in_place_poe1(cx: &mut TestAppContext) { words_open_in_place(Game::Poe1, "Cloak of Tawm'r Isley", "You have Onslaught while on Low Life", &["Blind", "Onslaught"], cx) }
+    #[gpui::test]
+    fn words_open_in_place_poe2(cx: &mut TestAppContext) { words_open_in_place(Game::Poe2, "Greentusk", "Bow: 16% increased Projectile Speed", &["Parried", "Hit Damage", "Projectile"], cx) }
 
     use gpui::{Bounds, Entity, MouseButton, Pixels, Point};
     use woke_ui::kept::KeptTips;

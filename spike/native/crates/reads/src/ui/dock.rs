@@ -37,7 +37,7 @@ impl Tool for EssenceIcon {
         let Some(s) = self.0.state().filter(|_| !w.poe2()) else { return Look::of(w.facts, ESSENCE, TITLE, false) };
         let runs = s.now != Now::Off;
         Look {
-            badge: (s.unseen > 0).then(|| s.unseen.to_string()), wake: s.unseen, wm_id: w.window(essence::KIND), card_width: 288., game_click: !runs,
+            badge: (s.unseen > 0).then(|| s.unseen.to_string()), wake: s.unseen, wm_id: Some(w.window(essence::KIND)), card_width: 288., game_click: !runs,
             led: if s.message.is_some() { Some(Led::Error) } else { match s.now { Now::Off => None, Now::Paused => Some(Led::Warn), Now::Scanning => Some(Led::On) } },
             menu: vec![
                 Choice::new("Read the screen once", "fas fa-eye", "once"),
@@ -85,7 +85,7 @@ impl Tool for SolverIcon {
         let Some(s) = self.0.state().filter(|_| w.poe2()) else { return Look::of(w.facts, SOLVER, TITLE, false) };
         let watches = s.watch != Light::Off;
         Look {
-            wake: s.woken, wm_id: w.window(solver::KIND), card_width: 320., game_click: true,
+            wake: s.woken, wm_id: Some(w.window(solver::KIND)), card_width: 320., game_click: true,
             led: if s.message.is_some() { Some(Led::Error) } else if s.paused() { Some(Led::Warn) } else if watches { Some(Led::On) } else { None },
             menu: vec![
                 if s.watch == Light::On { Choice::new("Stop scanning", "fas fa-stop", "watch") } else { Choice::new("Start scanning", "fas fa-play", "watch") },

@@ -26,7 +26,8 @@ pub use tiers::Tiers;
 pub use unfold::is_total;
 
 use crate::filters::types::*;
-use crate::look::order::Shown;
+use crate::filters::tweaks;
+use crate::look::order::{AffixSide, Shown, affix_slots, is_empty_row, side_of};
 use crate::look::tiles::{is_header_row, pick_fixed};
 use crate::tables::Tables;
 use std::collections::HashMap;
@@ -145,6 +146,18 @@ impl<'a> Panel<'a> {
         if let Some(r) = rows_mut(self.stats).find(|r| r.id == id) { r.disabled = !r.disabled }
     }
 
+    /// A click on "3/3" beside Prefixes or Suffixes: searches for copies with an empty one, or no longer.
+    pub fn toggle_empty(&mut self, side: AffixSide) {
+        // Past any a check gives out, and before an opened total's.
+        const FIRST_ID: u32 = 1_900_000;
+        if let Some(r) = lone_mut(self.stats).find(|r| is_empty_row(r) && side_of(r) == Some(side)) { r.disabled = !r.disabled; return }
+        let Some(slots) = affix_slots(self.data, self.item) else { return };
+        let (suffix, open) = match side { AffixSide::Prefix => (false, slots.prefix.open), AffixSide::Suffix => (true, slots.suffix.open), _ => return };
+        let mut row = tweaks::empty_affix(self.data.is_poe2(), RowId(FIRST_ID + suffix as u32), suffix, open);
+        row.disabled = false;
+        self.stats.push(FilterOrGroup::Row(row));
+    }
+
     /// Ticks this row and unticks every other, the lookups and the added mods too.
     pub fn search_only(&mut self, id: RowId) {
         for s in self.stats.iter_mut() {
@@ -240,6 +253,8 @@ impl<'a> Panel<'a> {
         match action {
             Action::SearchOnly => self.search_only(id),
             Action::Exclude => self.toggle_exclude(id),
+            // Of an added mod only.
+            Action::MoveTo(_) | Action::NewGroup | Action::Remove => {}
         }
     }
     /// The same from the window's menu, where a number may be a tile.
