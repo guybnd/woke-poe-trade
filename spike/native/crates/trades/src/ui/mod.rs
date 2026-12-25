@@ -1,11 +1,13 @@
 //! The Trades window, as it was in WidgetTrade.vue: your offers, and the sales
 //! log. Everything it shows is in `Shown`, everything it does is a `Do`. The
 //! offers' rows are the dock card's too.
+mod dock;
 mod history;
 mod item;
 mod log;
 mod offer;
 
+pub use dock::TradesIcon;
 use crate::feature::{Do, KIND, Shown, Trades};
 use futures::StreamExt;
 use gpui::{AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Rgba, SharedString, Stateful, Task, Window, div, prelude::*, px};

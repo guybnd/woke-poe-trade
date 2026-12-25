@@ -19,7 +19,9 @@ use std::time::Duration;
 use woke_base::time::now_ms;
 use woke_feature::*;
 use woke_searches::feature::{Do, KIND, Searches, Where};
-use woke_searches::ui::SearchesWindow;
+use woke_dock::play::{Play as Dock, Spot};
+use woke_searches::live::{Found, Rows};
+use woke_searches::ui::{LiveIcon, SearchesWindow};
 use woke_settings::{Game, Settings};
 
 #[derive(Default)]
@@ -98,7 +100,8 @@ pub fn main() {
         p.r.shot("searches-empty");
         std::mem::forget(p);
 
-        let mut p = Play::new(out.clone(), game, tag, list(poe2), data);
+        let mut p = Play::new(out.clone(), game, tag, list(poe2), data.clone());
+        let data2 = data;
         p.r.wait("saved-1");
         p.r.shot("searches");
         let ctrl = Modifiers { control: true, ..Modifiers::default() };
@@ -203,6 +206,56 @@ pub fn main() {
         p.r.click("note-undo");
         p.until("back", |l| folder(l, 5) != "gone");
         p.r.shot("searches-end");
+        std::mem::forget(p);
+        // Over the game: the live search's icon, its line, its card.
+        let mut p = Play::new(out.clone(), game, tag, list(poe2), data2);
+        let mut set = Settings::new(game, json!({ "widgets": [{ "wmId": 4, "wmType": KIND }] }));
+        let id = set.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == KIND)).unwrap().id.clone();
+        set.set_module(&id, true);
+        let h = p.h.clone();
+        let d = p.r.with(|s, _, cx| {
+            use gpui::AppContext as _;
+            let d = cx.new(|cx| { let mut d = Dock::new(std::rc::Rc::new(std::cell::RefCell::new(set)), 0., cx); d.add(&h, |h, _| Some(Box::new(LiveIcon::new(h))), cx); d.state(true, false, false, cx); d });
+            (s.over, s.order) = (Some(d.clone().into()), vec![]);
+            d
+        });
+        let look = |p: &mut Play| { let d = d.clone(); p.r.with(|_, _, cx| d.read(cx).core().look("trade-live").map(|l| (l.badge.clone(), l.title.clone()))) };
+        // A plain search has no icon.
+        p.h.act(Do::Open(4, Where::Here));
+        p.until("plain", |l| l["entries"][3]["openCount"] == 2);
+        assert_eq!(look(&mut p), None);
+        p.h.act(Do::Open(6, Where::Here));
+        p.until("live", |l| l["entries"][5]["openCount"] == 13);
+        assert_eq!(look(&mut p), Some((None, "Mageblood live snipe".into())));
+        let visit = p.h.state().unwrap().site.as_ref().unwrap().visit;
+        let found = |n: &str, price: &str| Found { name: n.into(), price: price.into() };
+        let latest = if poe2 { vec![found("Doryani's Prototype Scale Vest", "120 divine"), found("Heart of the Well Diamond", "118 divine"), found("", "2 exalted")] } else { vec![found("Mageblood Heavy Belt", "120 divine"), found("Headhunter Leather Belt", "118 divine"), found("", "2 chaos")] };
+        p.h.act(Do::Rows(visit, Rows { count: 10, latest: latest.clone() }));
+        p.r.settle();
+        assert_eq!(look(&mut p).unwrap().0, None);
+        p.h.act(Do::Rows(visit, Rows { count: 12, latest }));
+        p.r.wait("shelf-close-1");
+        assert_eq!(look(&mut p).unwrap().0.as_deref(), Some("2"));
+        p.r.shot("live-line");
+        let on = |p: &mut Play, all: &[Spot]| { let (d, all) = (d.clone(), all.iter().map(|s| s.number()).collect::<Vec<_>>()); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.mouse_over(&all, cx))); p.r.settle() };
+        on(&mut p, &[Spot::Icon("trade-live")]);
+        p.r.wait("listed");
+        on(&mut p, &[Spot::Card("trade-live")]);
+        p.r.shot("live-card");
+        p.r.click("ping");
+        p.until("ping", |_| true);
+        assert_eq!(p.app.settings()["widgets"][0]["liveAlert"], true);
+        on(&mut p, &[]);
+        // Looked at: nothing is new any more, and its line isn't put up again.
+        p.r.gone("listed");
+        p.r.settle();
+        assert_eq!(look(&mut p).unwrap().0, None);
+        on(&mut p, &[Spot::Icon("trade-live")]);
+        p.r.wait("seen");
+        p.r.shot("live-card-seen");
+        { let d = d.clone(); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| c.act("trade-live", "stop", "")))) }
+        p.r.gone("seen");
+        assert_eq!(look(&mut p), None);
         std::mem::forget(p);
         println!("{tag}: all steps");
     }

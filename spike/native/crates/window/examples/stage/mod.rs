@@ -10,11 +10,11 @@ use std::time::{Duration, Instant};
 use woke_ui::places;
 use woke_window::{Told, Windows};
 
-pub struct Stage { pub all: Entity<Windows>, pub order: Vec<i64>, pub entries: Vec<Value>, pub told: Vec<Told> }
+pub struct Stage { pub all: Entity<Windows>, pub order: Vec<i64>, pub entries: Vec<Value>, pub told: Vec<Told>, /** Over the windows: the icons of the dock. */ pub over: Option<AnyView> }
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let all = self.all.read(cx);
-        div().size_full().bg(rgb(0x0b0b0b)).children(self.order.iter().filter_map(|id| all.frame(*id).cloned()))
+        div().size_full().bg(rgb(0x0b0b0b)).children(self.order.iter().filter_map(|id| all.frame(*id).cloned())).children(self.over.clone())
     }
 }
 
@@ -43,7 +43,7 @@ impl Run {
                 }).detach();
                 // As the app does.
                 cx.on_focus_lost(w, |s: &mut Stage, w, cx| if let Some(id) = s.order.last() { s.all.read_with(cx, |a, cx| a.focus(*id, cx)).iter().for_each(|f| w.focus(f, cx)) }).detach();
-                Stage { all, order: vec![], told: vec![], entries }
+                Stage { all, order: vec![], told: vec![], entries, over: None }
             })
         }).unwrap();
         let mut r = Run { cx, win, out, tag: tag.into() };

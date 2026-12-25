@@ -1,8 +1,10 @@
 //! The Trade searches window, as it was in WidgetTradeSearches.vue: the views on
 //! the left, the list in its folders on the right. The trade site stands in a
 //! window of its own next to it (`Shown::site`).
+mod dock;
 mod line;
 
+pub use dock::LiveIcon;
 use crate::art;
 use crate::feature::{Do, KIND, Searches, Shown, Where};
 use crate::saved::{Sort, View};

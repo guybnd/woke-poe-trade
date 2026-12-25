@@ -20,7 +20,8 @@ use woke_feature::*;
 use woke_net::prices::book::PriceBook;
 use woke_settings::{Game, Settings};
 use woke_trades::feature::{Around, KIND, Trades};
-use woke_trades::ui::TradesWindow;
+use woke_dock::play::{Play as Dock, Spot};
+use woke_trades::ui::{TradesIcon, TradesWindow};
 
 /// The files of one game, in memory.
 #[derive(Default)]
@@ -51,7 +52,7 @@ impl App for Fake {
     fn tell_page(&self, _: &str, _: Value) {}
     fn log(&self, line: &str) { println!("log: {line}") }
 }
-struct Play { r: Run, app: Arc<Fake>, all: Features, at: u64, on: Settings }
+struct Play { h: Handle<Trades>, r: Run, app: Arc<Fake>, all: Features, at: u64, on: Settings }
 impl Play {
     /// Everybody hears of a change in the settings, as in the app.
     fn told(&mut self) { self.r.settle(); let on = &self.on; self.all.settings(&|k| on.widget_on(k)); self.r.settle() }
@@ -77,14 +78,28 @@ impl Play {
         let text = json!([{ "type": "Currency", "lines": [{ "name": "Divine Orb", "chaos": if poe2 { 300 } else { 200 } }, { "name": "Exalted Orb", "chaos": 10 }] }]).to_string();
         all.prices(Arc::new(PriceBook::read(text, "Mirage", poe2, now_ms() as f64).unwrap()));
         all.log_opened(Opened { path: "log".into(), poe2, id: 1, at: 0 });
-        let mut r = Run::new(out, tag, poe2, (1280., 1080.), vec![entry], move |a| a.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)));
-        r.open(0, None);
-        Play { r, app, all, at: 0, on: s }
+        let mut r = Run::new(out, tag, poe2, (1280., 1080.), vec![entry], { let h = h.clone(); move |a| a.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)) });
+        if more["closed"] != true { r.open(0, None) }
+        Play { h, r, app, all, at: 0, on: s }
     }
     fn write(&mut self, text: &str) {
         self.at += 10;
         self.all.log_lines("log", &[format!("2026/11/04 21:40:00 {} cff94598 [INFO Client 21088] {text}", now_ms())], |l| l.split(' ').nth(2)?.parse().ok(), self.at);
     }
+    /// The icon in the dock, over the game.
+    fn dock(&mut self) -> gpui::Entity<Dock> {
+        let h = self.h.clone();
+        let mut set = Settings::new(self.on.game, json!({ "widgets": [{ "wmId": 3, "wmType": KIND }] }));
+        let id = set.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == KIND)).unwrap().id.clone();
+        set.set_module(&id, true);
+        self.r.with(|s, _, cx| {
+            use gpui::AppContext as _;
+            let d = cx.new(|cx| { let mut d = Dock::new(std::rc::Rc::new(std::cell::RefCell::new(set)), 0., cx); d.add(&h, |h, _| Some(Box::new(TradesIcon::new(h))), cx); d.state(true, false, false, cx); d });
+            s.over = Some(d.clone().into());
+            d
+        })
+    }
+    fn mouse_on(&mut self, d: &gpui::Entity<Dock>, on: &[Spot]) { let all: Vec<u32> = on.iter().map(|s| s.number()).collect(); let d = d.clone(); self.r.with(|_, _, cx| d.update(cx, |d, cx| d.mouse_over(&all, cx))); self.r.settle() }
     fn wants(&mut self, who: &str, what: &str) { self.write(&format!("@From {who}: Hi, I would like to buy your {what} in Mirage (stash tab \"Sale\"; position: left 3, top 5)")) }
 }
 fn offers(poe2: bool) -> [(&'static str, &'static str); 4] {
@@ -179,6 +194,64 @@ pub fn main() {
         p.r.click("reopen");
         p.r.wait("dismiss");
         p.r.shot("reopened");
+        std::mem::forget(p);
+
+        // Over the game: a line for each buyer, the card on the icon, and its buttons.
+        let mut p = Play::new(out.clone(), game, tag, json!({ "closed": true }), vec![], vec![]);
+        let d = p.dock();
+        let look = |p: &mut Play| { let d = d.clone(); p.r.with(|_, _, cx| d.read(cx).core().look("trade").map(|l| (l.badge.clone(), l.show))) };
+        let lines = |p: &mut Play| { let d = d.clone(); p.r.with(|_, _, cx| { let (l, more) = d.read(cx).core().lines(); (l.into_iter().map(|l| l.1.text).collect::<Vec<_>>(), more) }) };
+        assert_eq!(look(&mut p), None);
+        for (who, what) in four { p.wants(who, what); std::thread::sleep(Duration::from_millis(3)) }
+        p.r.wait("shelf-close-2");
+        assert_eq!(look(&mut p), Some((Some("4".into()), true)));
+        let (up, more) = lines(&mut p);
+        assert!(up[0].starts_with(four[3].0) && up.len() == 2 && more == 2, "{up:?}");
+        p.r.shot("dock-lines");
+        // Closed by its x, a line stays closed; the icon says so once all are.
+        p.r.click("shelf-close-1");
+        p.r.settle();
+        let (up, more) = lines(&mut p);
+        assert!(up.len() == 2 && more == 1 && up.iter().all(|l| !l.starts_with(four[3].0)), "{up:?}");
+        for _ in 0..3 { p.r.click("shelf-close-1"); p.r.settle() }
+        p.r.gone("shelf-close-1");
+        assert_eq!(look(&mut p), Some((Some("!".into()), true)));
+        p.mouse_on(&d, &[Spot::Icon("trade")]);
+        p.r.wait("dismiss");
+        assert_eq!(look(&mut p), Some((Some("4".into()), true)));
+        p.mouse_on(&d, &[Spot::Card("trade")]);
+        p.r.shot("dock-card");
+        let row = p.r.at(four[1].0).center();
+        p.r.hover(row);
+        p.r.shot("dock-card-hover");
+        let next = p.r.all("next").into_iter().find(|b| (b.center().y - row.y).abs() < gpui::px(12.)).expect("its button in the card");
+        p.r.left(next.center());
+        p.until("invited from the card", |a| *a.chat.lock().unwrap() == [format!("/invite {}", four[1].0)]);
+        p.write(": AFK mode is now ON. Autoreply \"This player is AFK.\"");
+        p.r.wait("afk");
+        p.r.click(four[2].0);
+        p.r.settle();
+        p.r.click("dismiss");
+        p.r.settle();
+        p.r.shot("dock-card-afk");
+        // The hint goes for good.
+        p.r.click("close-hint");
+        p.r.gone("close-hint");
+        // Taken out of the card: the note by the icon has the Undo.
+        let row = p.r.at(four[2].0).center();
+        p.r.hover(row);
+        p.r.click("remove");
+        p.r.wait("button undo");
+        p.r.shot("dock-note");
+        assert!(p.r.find(four[2].0).is_none());
+        p.r.click("button undo");
+        p.r.wait("history");
+        p.r.settle();
+        // Kept on screen, smaller.
+        p.mouse_on(&d, &[]);
+        { let d = d.clone(); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| { c.pin_scale = 80.; c.pin("trade", None) }))) }
+        p.r.wait("pin-head");
+        p.r.shot("dock-pinned");
         std::mem::forget(p);
 
         for (style, name) in [("button", "offers-button"), ("full", "offers-full")] {
