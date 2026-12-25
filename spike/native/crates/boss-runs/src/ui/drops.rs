@@ -6,16 +6,16 @@ use crate::calc::{PriceFrom, RateFrom, Row, Weighed};
 use crate::feature::Do;
 use crate::notes;
 use crate::prefs::{Edit, Mode};
-use gpui::{AnyElement, ClickEvent, Context, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, SharedString, Window, div, prelude::*, px};
 use woke_net::js;
 use woke_ui::look::{tall, wide};
 use woke_ui::parts::bits::{empty, ghost};
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item::{self, tipped};
 use woke_ui::parts::look::*;
-use woke_ui::parts::popup::{Entry, item as line};
-use woke_ui::parts::{bars, on};
-use woke_ui::parts::reach::{ByKey as _, hold};
+use woke_ui::parts::profit::{self, Ask, Profit};
+use woke_ui::parts::reach::ByKey as _;
+use woke_ui::parts::{On, bars, on};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::well;
 use woke_ui::widgets::{Act, tip, tip_acts};
@@ -45,21 +45,15 @@ impl BossRunsWindow {
         let id = SharedString::from(format!("drop-{}", d.name));
         let named = self.named(&d.name, d.variant.as_deref());
         let out = !d.included;
+        let line = Profit::priced(out, d.price.from == Some(PriceFrom::Typed));
+        let act = self.acts(d, cx);
         let tag = if d.too_rare { Some(chip("rare", false, false).child("rare").tooltip(tip(format!("Rarer than 1 in {} runs", js::num(s.prefs.planned_runs)))).into_any_element()) }
-            else if out { Some(div().flex_none().num(XS).text_color(DIM).px(px(4.)).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).child("left out").into_any_element()) } else { None };
-        let acts = {
-            let (leave, more, of) = (d.clone(), d.clone(), named.clone());
-            let act = |id: &'static str, sign: char, says: &'static str| div().placed(id).px(px(1.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(GOLD)).child(icon(sign, XS)).tooltip(tip(says));
-            div().absolute().right_0().top_0().bottom_0().flex().items_center().invisible().group_hover(id.clone(), |s| s.visible())
-                .child(div().flex().items_center().gap(px(6.)).pl(px(6.)).pr(px(4.)).py(px(3.)).rounded(px(2.)).bg(PANEL_SOLID).shadow(vec![shadow(-10., 0., 8., 2., PANEL_SOLID, false), shadow(0., 0., 0., 1., LINE, false)])
-                    .child(if out { act("back", '\u{f0e2}', "Count it again") } else { act("leave", '\u{f05e}', "Leave out: it stops counting") }.on_click(cx.listener(move |this, _, _, cx| this.leave_out(&leave, !out, cx))))
-                    .child(act("more", '\u{f141}', "More").on_click(cx.listener(move |this, e: &ClickEvent, w, cx| { let m = this.drop_menu(&more, cx); item::menu(&of, m, e.position(), &this.at.popups, w, cx) }))))
-        };
+            else { line.tag().map(IntoElement::into_any_element) };
         let name = tipped(div().id("name"), named.clone()).relative().flex().flex_1().min_w_0().h_full().items_center().gap(px(4.))
             .child(div().when(out, |d| d.opacity(0.5)).child(item::art(&named, 16., '\u{f3a5}')))
             .child(div().min_w_0().truncate().when(out, |d| d.opacity(0.5)).child(d.name.clone()))
             .when(d.qty > 1., |x| x.child(div().flex_none().num(MD).text_color(DIM).child(format!("×{}", js::num(js::fixed(d.qty, 2))))))
-            .children(tag).child(acts);
+            .children(tag).child(line.acts(id.clone(), named.clone(), &self.at.popups, &act));
         let ink = match d.rate_from { RateFrom::Typed | RateFrom::Mine => GOLD, RateFrom::Counted => DIM, RateFrom::Estimate => WARN, RateFrom::Nowhere => FAINT };
         let mark = match words::sign(d.rate_from.sign()) { Ok(s) => Some(icon(s, px(9.))), Err(l) => d.chance.is_some().then(|| div().child(l)) };
         let chance = col(COLS[0]).placed("chance").gap(px(3.)).num(MD).text_color(ink).cursor_pointer().children(mark).child(d.chance.map_or("?".into(), words::percent))
@@ -67,30 +61,19 @@ impl BossRunsWindow {
             .on_click(cx.listener(|this, _, _, cx| { this.tab = Tab::Rates; cx.notify() }));
         let share = if loot > 0. { d.value / loot } else { 0. };
         let known = d.chance.is_some() && d.price.chaos.is_some();
-        // A click on the row must not take the keyboard from what is typed in it.
-        let held = hold(SharedString::from(format!("{id}-keys")), w, cx);
-        let (keys, right, at_right) = (d.clone(), d.clone(), named);
-        div().placed(id.clone()).group(id).flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::row_height()).px(PAD).border_b_1().border_color(ROW_FADE).body(MD)
-            .hover(|s| s.bg(ACCENT_SOFT)).reach().track_focus(&held)
-            .child(name).child(chance).child(self.drop_price(i, d, cx))
+        line.row(id, named, &self.at.popups, &act, w, cx).gap(px(8.)).min_h(woke_ui::look::row_height()).px(PAD).border_b_1().border_color(ROW_FADE).body(MD)
+            .child(name).child(chance).child(self.drop_price(i, d, line, &act, cx))
             .child(col(COLS[2]).when(out, |d| d.line_through().text_color(DIM)).child(money.show("per-run", known.then_some(d.value), MD)))
             .child(div().flex_none().w(wide(COLS[3])).child(bars::share(share, ACCENT, None)))
-            .on_key_down(cx.listener(move |this, e: &KeyDownEvent, w, cx| {
-                if !held.is_focused(w) { return }
-                match e.keystroke.key.as_str() { "enter" if keys.included => this.type_price(&keys, w, cx), "delete" => this.leave_out(&keys, keys.included, cx), _ => return }
-                cx.stop_propagation();
-            }))
-            .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); let m = this.drop_menu(&right, cx); item::menu(&at_right, m, e.position, &this.at.popups, w, cx) }))
             .into_any_element()
     }
-    fn drop_price(&self, i: usize, d: &Row, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn drop_price(&self, i: usize, d: &Row, line: Profit, act: &On<Ask>, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let s = &self.now;
         let cell = col(COLS[1]).gap(px(4.));
         if let Some(t) = self.typing.as_ref().filter(|t| self.is_typing(&t.what) && matches!(&t.what, What::Price { drop, .. } if *drop == d.name)) {
             let word = words::typed_unit(&s.rates, &d.name).word;
             return cell.child(well(true).placed("price-box").w(wide(74.)).h(tall(22.)).px(px(4.)).child(t.field.clone()).tooltip(tip(format!("Your price for one, in {word}. Enter keeps it, Esc cancels"))))
         }
-        let (mine, out) = (d.price.from == Some(PriceFrom::Typed), !d.included);
         let asked = s.asked.contains(&d.name);
         let tag = if d.price.mode.is_some() {
             let name = d.name.clone();
@@ -99,11 +82,7 @@ impl BossRunsWindow {
         } else if d.price.from == Some(PriceFrom::Trade) {
             Some(chip(("trade", i), false, false).child("trade").tooltip(tip(format!("poe.ninja doesn't list this. Price from {} instant buyouts on trade.", js::num(d.price.listings.unwrap_or(0.))))))
         } else { None };
-        let typed = d.clone();
-        let price = div().placed(("price", i)).flex().flex_none().items_center().text_color(if out { DIM } else if mine { GOLD } else { FG })
-            .when(mine && !out, |x| x.child(icon('\u{f08d}', px(9.)).mr(px(3.)).opacity(0.85)))
-            .child(self.money().show("cost", d.price.chaos, MD).when(out, |d| d.line_through()))
-            .when(!out, |x| x.border_b_1().border_dashed().border_color(LINE_STRONG).cursor_text().hover(|s| s.border_color(GOLD).text_color(GOLD)).on_click(cx.listener(move |this, _, w, cx| { cx.stop_propagation(); this.type_price(&typed, w, cx) })));
+        let price = line.number(("price", i), self.money().show("cost", d.price.chaos, MD), act);
         cell.children(tag).child(price).children(words::thin(d).filter(|_| d.price.chaos.is_some()).map(|says| div().placed(("thin", i)).flex_none().num(MD).bold().text_color(WARN).child("!").tooltip(tip(says))))
     }
     /// How a drop with a hidden roll is priced.
@@ -156,20 +135,15 @@ impl BossRunsWindow {
         let set = move |out: bool| Do::Edit(Edit::Counts { boss: boss.clone(), drop: drop.clone(), on: Some(!out).filter(|on| *on == rare) });
         self.of.act(set(out));
         let of = self.of.clone();
-        cx.emit(Say::Note(if out { format!("Left out {}", d.name) } else { format!("{} counts again", d.name) }.into(), Some(on(move |(), _, _| of.act(set(!out))))));
+        cx.emit(Say::Note(profit::said(Ask::Out(out), &d.name).unwrap_or_default(), Some(on(move |(), _, _| of.act(set(!out))))));
     }
-    /// The lines every row that adds up to a sum has, in the same words and order.
-    fn drop_menu(&self, d: &Row, cx: &mut Context<Self>) -> Vec<Entry> {
-        let me = cx.entity().downgrade();
-        let go = |words: &'static str, sign: char, act: fn(&mut Self, &Row, &mut Window, &mut Context<Self>)| {
-            let (me, d) = (me.clone(), d.clone());
-            line(words, on(move |(), w: &mut Window, cx: &mut gpui::App| { let _ = me.update(cx, |this, cx| act(this, &d, w, cx)); })).sign(sign).into()
-        };
-        if !d.included { return vec![go("Count it again", '\u{f0e2}', |this, d, _, cx| this.leave_out(d, false, cx))] }
-        let mine = d.price.from == Some(PriceFrom::Typed);
-        let mut all: Vec<Entry> = vec![go(if mine { "Change my price…" } else { "Set my price…" }, '\u{f304}', |this, d, w, cx| this.type_price(d, w, cx))];
-        if mine { all.push(go("Back to poe.ninja's price", '\u{f0e2}', |this, d, _, _| this.edit(Edit::Price { drop: d.name.clone(), chaos: None, rolled: d.price.mode.is_some() }))) }
-        all.push(go("Leave out", '\u{f05e}', |this, d, _, cx| this.leave_out(d, true, cx)));
-        all
+    fn acts(&self, d: &Row, cx: &mut Context<Self>) -> On<Ask> {
+        let (me, d) = (cx.entity().downgrade(), d.clone());
+        on(move |ask, w: &mut Window, cx: &mut gpui::App| { let _ = me.update(cx, |this, cx| match ask {
+            Ask::Edit => this.type_price(&d, w, cx),
+            Ask::Reset => this.edit(Edit::Price { drop: d.name.clone(), chaos: None, rolled: d.price.mode.is_some() }),
+            Ask::Out(out) => this.leave_out(&d, out, cx),
+            Ask::Remove => {}
+        }); })
     }
 }
