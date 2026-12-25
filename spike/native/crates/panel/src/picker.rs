@@ -2,7 +2,7 @@
 //! short list as chips, a long one as picks with a box to add more by typing.
 //! Its list is read after the window is up, off its thread.
 use woke_ui::places::Placed as _;
-use super::item_tip::{data_file, words_tip};
+use super::item_tip::words_tip;
 use super::numbers::{End2, NumberBox};
 use super::{Panel, PanelEvent};
 use gpui::{AnyElement, Context, Div, Entity, Focusable, KeyDownEvent, MouseButton, Rgba, ScrollHandle, SharedString, Stateful, Subscription, Window, canvas, div, prelude::*, px};
@@ -91,7 +91,7 @@ impl Panel {
         let Some(kind) = self.picker().map(|p| p.kind) else { return };
         if std::mem::replace(&mut self.picking.asked, true) { return }
         let (item, data) = (self.item.clone(), self.data.clone());
-        let read = cx.background_spawn(async move { pick_list::pick_list(kind, &item, &data, &data_file) });
+        let read = cx.background_spawn(async move { pick_list::pick_list(kind, &item, &data, &super::tables::file) });
         cx.spawn(async move |this, cx| {
             let read = read.await;
             let _ = this.update(cx, |this, cx| {

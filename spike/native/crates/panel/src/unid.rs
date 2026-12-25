@@ -6,7 +6,7 @@ use super::item_tip::inspect::with_menu;
 use super::unid_art::{self, ArtLook, Guess};
 use super::{Kit, Panel};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, px, relative};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, ParsedItem, make_identified_unique};
 use woke_net::prices::units::{Rates, format_amount};
@@ -32,14 +32,12 @@ pub(crate) struct Picker {
 /// How long the tiles wait for the art and the prices. An answer after that marks its tile where it is.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(1500);
 
-/// PoE 2's uniques that can't drop.
-static RULES: OnceLock<RuledOut> = OnceLock::new();
 impl Kit {
     /// Off the drawing thread, after the first check can open. Without it nothing is ruled out.
     pub fn read_unid_rules(&self) {
-        if !self.data.is_poe2() || RULES.get().is_some() { return }
+        if !self.data.is_poe2() { return }
         let read = std::fs::read_to_string(self.files().join("poe2/uniques.json")).ok().and_then(|t| RuledOut::read(&t));
-        if let Some(r) = read { let _ = RULES.set(r); }
+        if let Some(r) = read { let _ = self.ruled_out.set(r); }
     }
 }
 
@@ -56,7 +54,7 @@ impl Panel {
     }
     /// Finds what an unidentified unique can be. The only one it can be is taken right away.
     pub fn with_unid(mut self, cx: &mut Context<Self>) -> Panel {
-        let Some(of) = resolve(&self.data, &self.item, RULES.get()) else { return self };
+        let Some(of) = resolve(&self.data, &self.item, self.kit.ruled_out.get()) else { return self };
         let only = if of.fits.len() == 1 { Some(of.fits[0].clone()) } else { None };
         self.unid = Some(Picker { of, made: None, open: false, rows: vec![], order: None, late: false, guess: Guess::None });
         if only.is_none() { self.ask_art(cx) }

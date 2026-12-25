@@ -28,7 +28,7 @@ fn ties(cx: &gpui::App) -> Option<Rc<dyn MenuTies>> { cx.try_global::<Ties>()?.m
 /// A pretend copy of it for the price check. `variant`: which of a unique's versions. Reads files.
 fn made(data: &GameData, info: &Arc<BaseType>, variant: Option<&str>) -> Option<ParsedItem> {
     let tips = (info.namespace == Namespace::Unique).then(|| woke_panel::related::read_tips(data)).flatten();
-    let mods = tips.and_then(|t| unique_mods(data, t, info, variant));
+    let mods = tips.and_then(|t| unique_mods(data, &t, info, variant));
     make(data, info, false, mods.as_ref())
 }
 
