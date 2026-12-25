@@ -144,7 +144,6 @@ impl Touch {
     pub fn areas(&mut self, areas: &[HitArea], mouse: (i32, i32), down: &[Button], now: f64) -> Vec<Act> {
         if self.areas == areas { return vec![] }
         self.areas = areas.to_vec();
-        self.rescued = false;
         let mut out = self.settle(mouse, down, now, true);
         self.hold(now, &mut out);
         out
@@ -177,6 +176,7 @@ impl Touch {
         } else if changed || left {
             let done = self.fill(now);
             self.act(done, &mut out);
+            if left { self.hold_again(mouse, now) }
         }
         let open = self.front == Front::Open;
         if self.told.replace(open) != Some(open) {
@@ -192,6 +192,8 @@ impl Touch {
     }
     /// True, once: the rescue key's areas are the mouse's again, as it is on none.
     fn leaves(&mut self, at: (i32, i32)) -> bool { !self.areas.iter().any(|a| a.has(at)) && std::mem::take(&mut self.rescued) }
+    /// A button pressed while no area counted is the game's still, wherever it's dragged.
+    fn hold_again(&mut self, at: (i32, i32), now: f64) { for b in self.held.clone() { self.hover.pressed(b, at.0 as f64, at.1 as f64, now); } }
     fn fill(&mut self, now: f64) -> Vec<Do> {
         let zones: Vec<_> = if self.rescued { vec![] } else { self.areas.iter().filter(|a| self.counts(a) && a.rect.w > 0 && a.rect.h > 0).map(HitArea::zone).collect() };
         self.hover.zones(&serde_json::json!({ "owner": "dock", "zones": zones }), now)
@@ -231,7 +233,7 @@ impl Touch {
         if !self.live { return out }
         self.mouse = Some(at);
         if !self.held.is_empty() && !any_down() { self.held.clear(); self.hover.woke_up(); }
-        if self.leaves(at) { self.fill(now); }
+        if self.leaves(at) { self.fill(now); self.hold_again(at, now) }
         let done = self.hover.moved(at.0 as f64, at.1 as f64, now);
         self.act(done, &mut out);
         self.look(&mut out);
@@ -765,6 +767,32 @@ mod tests {
         assert!(!t.taken());
         to(&mut t, OFF, 5004.);
         assert_eq!(to(&mut t, ON, 5005.), [Act::Take, Act::Over(vec![7])]);
+    }
+    #[test]
+    fn after_a_hang_the_card_that_goes_leaves_the_icon_under_the_mouse_with_the_game() {
+        let mut t = rig();
+        t.areas(&[ICON, NOTE], ON, &[], 1.);
+        to(&mut t, ON, 2.);
+        t.rescue(1000.);
+        t.state(Front::Game, false, ON, &[], 1001.);
+        t.state(Front::Game, true, ON, &[], 5000.);
+        assert_eq!(t.areas(&[ICON], ON, &[], 5001.), []);
+        assert_eq!(to(&mut t, (111, 10), 5002.), []);
+        assert!(!t.taken());
+        // And one that goes with the mouse on none: at once.
+        t.areas(&[ICON, NOTE], OFF, &[], 5003.);
+        assert_eq!(to(&mut t, ON, 5004.), [Act::Take, Act::Over(vec![7])]);
+    }
+    #[test]
+    fn a_button_the_game_holds_since_the_rescue_key_stays_the_games_on_the_way_back() {
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.rescue(2.);
+        t.pressed(Button::Right, ON, 3.);
+        to(&mut t, OFF, 4.);
+        to(&mut t, ON, 5.);
+        assert!(!t.taken());
+        assert_eq!(t.released(Button::Right, ON, 6.), [Act::Take]);
     }
     #[test]
     fn the_rescue_key_takes_the_keyboard_back_too() {

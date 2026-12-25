@@ -277,14 +277,14 @@ impl Try {
         let real: Vec<String> = (0x08u16..0xFF).filter(|k| unsafe { GetAsyncKeyState(*k as i32) } < 0).map(name).collect();
         self.say(&format!("no key stuck after {what}"), game.is_empty() && real.is_empty(), format!("the game thinks {game:?}, Windows says {real:?}"));
     }
-    /// The same after the overlay was opened by its key and shut by nobody's: that key may have come up in the overlay. `normal`: what the
-    /// game then thinks when nothing hangs. A hang may leave no more than that, and none that a look at the keys doesn't clear.
+    /// The same after the overlay was opened by its key and shut by nobody's: that key may have come up in the overlay. `normal`: that
+    /// key, see the control in `hung_alone`. A hang may leave no more than that, and none that a look at the keys doesn't clear.
     fn stuck_but(&mut self, what: &str, normal: &BTreeSet<u16>) {
         let (down, gone) = (DOWN.lock().unwrap().clone(), GONE.lock().unwrap().clone());
         let names = |l: &BTreeSet<u16>| l.iter().map(|k| name(*k)).collect::<Vec<_>>();
         let real: Vec<String> = (0x08u16..0xFF).filter(|k| unsafe { GetAsyncKeyState(*k as i32) } < 0).map(name).collect();
         self.say(&format!("no key stuck after {what}"), down.is_subset(normal) && down.is_subset(&gone) && real.is_empty(),
-            format!("the game was told of no end of {:?}, and of {:?} when nothing hangs; up as it got the keyboard back: {:?}; Windows says {real:?}", names(&down), names(normal), names(&gone)));
+            format!("the game was told of no end of {:?}, and may be of {:?}, as with an overlay that doesn't hang; up as it got the keyboard back: {:?}; Windows says {real:?}", names(&down), names(normal), names(&gone)));
     }
 }
 fn got() -> Vec<String> { std::mem::take(&mut *GOT.lock().unwrap()) }
@@ -913,9 +913,10 @@ fn hung_alone(t: &mut Try) {
     combo(&[VK_ESCAPE]);
     let took = back_in(t, 1500);
     wait(300);
-    let normal = DOWN.lock().unwrap().clone();
+    // As a player is quick or slow, it came up in the one or the other.
+    let normal = BTreeSet::from([VK_SHIFT.0]);
     t.say(&format!("{control}: the game has the front"), took.is_some(), format!("{took:?} ms, in front {}", who()));
-    t.stuck_but(control, &[VK_SHIFT.0].into());
+    t.stuck_but(control, &normal);
     if !by_its_key(t, what) { return }
     t.tell_now("hang 6000");
     let took = back_in(t, 3000);
@@ -1036,7 +1037,9 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     }
     // A chat line, or some of its keys: none may go out without the line itself on the clipboard.
     let half = |g: &[String]| g.iter().any(|k| k.starts_with("paste[") || ["+Enter", "+V", "+A", "+F", "+Up", "+Esc"].contains(&k.as_str()));
-    let told_why = |s: &[String]| s.iter().any(|l| l.starts_with("note: ") && l.contains("Another program is using the clipboard"));
+    // Not when it is this app that has it open, waiting for the hung one.
+    let told_why = |s: &[String]| s.iter().any(|l| l.starts_with("note: ") && l.contains("Another program is using the clipboard"))
+        && s.iter().any(|l| l.contains("the clipboard is held open by ") && !l.ends_with("a program that doesn't say")) && !s.iter().any(|l| l.contains("the clipboard is open in this app"));
     *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
     t.fresh();
     hang(t.game, 3500);
@@ -1061,7 +1064,7 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     let saw = format!("a copy of the stand-in's own got it after {opened:?} ms, held till then by {by:?}, and had it empty after {emptied:?} ms more");
     // This app opens it without saying who, as others may.
     // For as long as the hang: then nobody can copy, whatever this app does.
-    let outside = by.iter().any(|b| b != "a program that doesn't say" && !b.starts_with("woke") && !b.starts_with("acts")) && opened.is_none_or(|ms| ms >= 3000);
+    let outside = !by.is_empty() && by.iter().all(|b| b != "a program that doesn't say" && !b.starts_with("woke") && !b.starts_with("acts")) && opened.is_none_or(|ms| ms >= 3000);
     if by.contains("a program that doesn't say") { println!("UNPROVEN {what}: {saw}. `front.exe clipboard` does the same without the app") } else { t.say(what, !by.iter().any(|b| b.starts_with("woke")), saw) }
     wait(3500);
 
@@ -1098,7 +1101,7 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     let what = "a program that promised a text hangs: a chat key types in the game, once";
     let typed = pastes(&g) == 1 && has(&g, "paste[/hideout]");
     if outside && !typed {
-        t.say("a program that promised a text hangs, and nobody can copy: a chat key is heard at once, types nothing, and says why", key < AT_ONCE && !half(&g) && told_why(&s), format!("heard after {key} ms, {g:?}, {s:?}"))
+        t.say("a program that promised a text hangs, and nobody can copy: a chat key is heard at once, types nothing, and says why", key < AT_ONCE && s.iter().any(|l| l.contains("can't be kept")) && !half(&g) && told_why(&s), format!("heard after {key} ms, {g:?}, {s:?}"))
     } else if !not_ours(&s, what) { t.say(what, typed && s.iter().any(|l| l.contains("can't be kept")), format!("{g:?}, {s:?}")) }
     wait(3000);
     t.stuck("a hung program and a chat key");

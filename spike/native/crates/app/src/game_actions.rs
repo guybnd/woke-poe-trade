@@ -252,6 +252,8 @@ impl GameActions {
         for mut line in std::mem::take(&mut self.lines) {
             // Those before it are back in `lines` while they wait.
             let first = self.lines.is_empty();
+            // What keeps the first one waiting keeps them all.
+            line.locked |= self.lines.first().is_some_and(|l| l.locked);
             match self.go_on(&mut line, first, pc, &mut out) {
                 Go::Waits => self.lines.push(line),
                 Go::Typed => for w in line.asks { if let Who::App(Some(n)) = w { out.push(Out::Line(n, Ok(()))) } },
@@ -895,6 +897,11 @@ mod tests {
         let out = run(&mut a, &mut pc, 800);
         assert_eq!(lost(&out).iter().map(|l| l.why()).collect::<Vec<_>>(), [Why::Held]);
         assert!(pc.sent.is_empty() && a.wait().is_none());
+        // Two of them: the second waited for the same.
+        click(&mut a, chat("one"), &mut pc);
+        let mut out = click(&mut a, chat("two"), &mut pc);
+        out.extend(run(&mut a, &mut pc, 1600));
+        assert_eq!(lost(&out).iter().map(|l| l.why()).collect::<Vec<_>>(), [Why::Held; 2]);
     }
     #[test]
     fn what_the_player_copies_meanwhile_stays() {

@@ -33,7 +33,8 @@ fn shut() {
 pub fn say_holder() -> bool {
     // For longer than `LIMIT`: this app waits for the program that copied last.
     if OURS.load(SeqCst) { super::log("the clipboard is open in this app"); return true }
-    if unsafe { OpenClipboard(None) }.is_ok() { unsafe { let _ = CloseClipboard(); } return false }
+    // A moment's look at what was copied, as many programs take, is no hold.
+    if open() { shut(); return false }
     let who = unsafe { GetOpenClipboardWindow() }.ok().map_or("a program that doesn't say".into(), |w| super::program_of(w).unwrap_or("a program Windows won't name".into()));
     super::log(format!("the clipboard is held open by {who}"));
     true
