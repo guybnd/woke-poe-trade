@@ -98,6 +98,8 @@ pub fn patches(poe2: bool, from: f64, to: f64) -> Vec<Mark> {
 }
 /// Reads the patches, and draws `cx`'s view again once they are there.
 pub fn want_patches<E: 'static>(cx: &mut Context<E>) { PATCHES.want(cx, |_, _| ()) }
+/// Reads them of the data now in use, for every chart that is open.
+pub fn read_patches<E: 'static>(cx: &mut Context<E>) { PATCHES.want(cx, |_, cx| cx.refresh_windows()) }
 
 // ---- the chart ----
 

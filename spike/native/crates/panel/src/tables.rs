@@ -20,26 +20,29 @@ pub(crate) fn use_root(public: PathBuf) {
     if now.as_deref() != Some(&*public) { *now = Some(public.into()) }
 }
 
-struct Kept<T> { of: Arc<Path>, at: Instant, table: Option<Arc<T>> }
+/// `whole`: all its files were read.
+struct Kept<T> { of: Arc<Path>, at: Instant, whole: bool, table: Option<Arc<T>> }
+impl<T> Kept<T> { fn stands(&self) -> bool { self.whole || self.at.elapsed() < AGAIN } }
 pub(crate) struct Table<T> { kept: Mutex<Option<Kept<T>>>, reading: Mutex<()> }
 impl<T> Table<T> {
     pub const fn new() -> Table<T> { Table { kept: Mutex::new(None), reading: Mutex::new(()) } }
-    /// Some: it was read of `root`, or lately didn't read.
-    fn held(&self, root: &Arc<Path>) -> Option<Option<Arc<T>>> {
-        lock(&self.kept).as_ref().filter(|k| k.of == *root && (k.table.is_some() || k.at.elapsed() < AGAIN)).map(|k| k.table.clone())
-    }
+    fn of<R>(&self, root: &Arc<Path>, tell: impl FnOnce(&Kept<T>) -> R) -> Option<R> { lock(&self.kept).as_ref().filter(|k| k.of == *root).map(tell) }
+    /// Some: nothing to read now.
+    fn settled(&self, root: &Arc<Path>) -> Option<Option<Arc<T>>> { self.of(root, |k| k.stands().then(|| k.table.clone()))? }
     /// What was read; never reads.
-    pub fn get(&self) -> Option<Arc<T>> { self.held(&root()?)? }
+    pub fn get(&self) -> Option<Arc<T>> { self.of(&root()?, |k| k.table.clone())? }
     /// Nothing to wait for: it was read, or can't be now.
-    pub fn is_settled(&self) -> bool { root().is_some_and(|r| self.held(&r).is_some()) }
+    pub fn is_settled(&self) -> bool { root().is_some_and(|r| self.settled(&r).is_some()) }
     /// Reads it here if it wasn't, `read` given the folder with `data` in it. Two that ask at once read it once.
-    pub fn get_or_read(&self, read: impl FnOnce(&Path) -> Option<T>) -> Option<Arc<T>> {
+    pub fn get_or_read(&self, read: impl FnOnce(&Path) -> Option<T>) -> Option<Arc<T>> { self.get_or_read_all(|root| read(root).map(|t| (t, true))) }
+    /// The same of several files. With it whether all were read: what is there serves until the rest is.
+    pub fn get_or_read_all(&self, read: impl FnOnce(&Path) -> Option<(T, bool)>) -> Option<Arc<T>> {
         let root = root()?;
-        if let Some(k) = self.held(&root) { return k }
+        if let Some(t) = self.settled(&root) { return t }
         let _one = lock(&self.reading);
-        if let Some(k) = self.held(&root) { return k }
-        let table = read(&root).map(Arc::new);
-        *lock(&self.kept) = Some(Kept { of: root, at: Instant::now(), table: table.clone() });
+        if let Some(t) = self.settled(&root) { return t }
+        let (table, whole) = read(&root).map_or((None, false), |(t, whole)| (Some(Arc::new(t)), whole));
+        *lock(&self.kept) = Some(Kept { of: root, at: Instant::now(), whole, table: table.clone() });
         table
     }
 }
@@ -51,13 +54,16 @@ mod tests {
     fn a_table_goes_with_its_data_and_a_failed_read_is_tried_again() {
         let (a, b): (Arc<Path>, Arc<Path>) = (Path::new("a").into(), Path::new("b").into());
         let t = Table::new();
-        let put = |of: &Arc<Path>, at, n: Option<i32>| *lock(&t.kept) = Some(Kept { of: of.clone(), at, table: n.map(Arc::new) });
-        let long_ago = Instant::now().checked_sub(AGAIN * 2).unwrap_or_else(Instant::now);
-        put(&a, long_ago, Some(1));
-        assert_eq!((t.held(&a), t.held(&b)), (Some(Some(Arc::new(1))), None));
-        put(&a, Instant::now(), None);
-        assert_eq!(t.held(&a), Some(None));
-        put(&a, long_ago, None);
-        assert_eq!(t.held(&a), None);
+        let put = |at, whole, n: Option<i32>| *lock(&t.kept) = Some(Kept { of: a.clone(), at, whole, table: n.map(Arc::new) });
+        let long_ago = Instant::now().checked_sub(AGAIN * 2).expect("a computer on for a minute");
+        put(long_ago, true, Some(1));
+        assert_eq!((t.settled(&a), t.settled(&b)), (Some(Some(Arc::new(1))), None));
+        put(Instant::now(), false, None);
+        assert_eq!(t.settled(&a), Some(None));
+        put(long_ago, false, None);
+        assert_eq!(t.settled(&a), None);
+        // Half of it: shown meanwhile, and read again.
+        put(long_ago, false, Some(2));
+        assert_eq!((t.settled(&a), t.of(&a, |k| k.table.clone())), (None, Some(Some(Arc::new(2)))));
     }
 }

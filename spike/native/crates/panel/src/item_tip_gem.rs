@@ -30,12 +30,14 @@ pub(super) struct Texts { gems: Records, levels: Option<Records>, requires: Valu
 static READ: Table<Texts> = Table::new();
 pub(super) fn is_read() -> bool { READ.is_settled() }
 pub(super) fn texts() -> Option<Arc<Texts>> {
-    READ.get_or_read(|root| {
+    READ.get_or_read_all(|root| {
         #[derive(Default, serde::Deserialize)]
         struct Shared { requires: Value }
         let levels = "poe2/gem-levels.json";
-        let shared = data_file(root, levels).and_then(|j| serde_json::from_str::<Shared>(&j).ok()).unwrap_or_default();
-        Some(Texts { gems: data_records(root, "poe2/item-text.json", Some("gems"))?, levels: data_records(root, levels, Some("gems")), requires: shared.requires })
+        let shared = data_file(root, levels).and_then(|j| serde_json::from_str::<Shared>(&j).ok());
+        let (gems, levels) = (data_records(root, "poe2/item-text.json", Some("gems"))?, data_records(root, levels, Some("gems")));
+        let whole = shared.is_some() && levels.is_some();
+        Some((Texts { gems, levels, requires: shared.unwrap_or_default().requires }, whole))
     })
 }
 
