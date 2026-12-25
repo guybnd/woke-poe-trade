@@ -15,18 +15,21 @@ ONLY = {
     "Filter in Ctrl + Space": "filter-in-ctrl-space", "Other tool windows": "forbidden-pairs", "Regex and search tools": "jewel-searcher timeless-seeds", "PoE 1 tool windows": "poe-1-tool-windows",
     "Tips and tours": "tips-and-tours/map", "Uniques by name": "uniques-by-name/search", "Essence scan": "essence-scan/settings-words", "Net worth": "",
     "Taken key warning": "campaign-wrong-log", "Notes over the game": "small-toolbar-bits/undo-and-arrows", "Look settings": "", "Dock while playing": "", "Expedition Solver": "", "Price alerts in Windows": "", "Travel and whispers": "",
-    "Taking over your settings": "", "Path of Building files": "", "Filter warnings": "filter-warnings/older", "Chat lines": "trades", "Tool data": "pop-ups-with-no-tool-open", "Price check window": "price-check-window/circle",
+    "Taking over your settings": "", "Path of Building files": "", "Filter warnings": "filter-warnings/older", "Chat lines": "trades", "Tool data": "pop-ups-with-no-tool-open", "Price check window": "price-check-window/circle", "Ready note": "", "App notices": "", "Reminders": "",
 }
 LEFT = {
     "Look settings": "the text that is cut off, and own colours on the icons, by eye", "Taking over your settings": "a person looks at the picture of the price graph with My checks", "Sites in tools": "the signed-in trade site, Guy's", "Net worth": "a real account, Guy's",
     "Overlay on the game": "the real game, Guy's",
     "Work with no tool open": "sounds, by ear",
+    "Ready note": "a start with the game behind another window, not written yet", "App notices": "the notice of a waiting update, in an installed app (try-all.exe)", "Reminders": "Reset overlay key in the menu by the clock, by hand",
 }
 NOTHING = {"Not needed in native": "nothing to test: it lists what only Electron needed"}
-rows = {}
+rows, unbuilt = {}, []
 for l in (here.parent / "GAPS.md").read_text().split("\n"):
     c = [x.strip() for x in l.split("|")]
-    if len(c) > 12 and c[1] not in ("Name", "") and not c[1].startswith("-"): rows[c[1]] = c[11]
+    if len(c) > 12 and c[1] not in ("Name", "") and not c[1].startswith("-"):
+        if c[5] == "done": rows[c[1]] = c[11]
+        else: unbuilt.append(f"- {c[1]}: {c[14]}")
 groups = [("Failing", "fails"), ("Not tried", "no"), ("Partly, one run from proven", "partly"), ("Partly, a run is not enough", "partly")]
 kind = lambda v: "fails" if v.startswith("fails") else "partly" if v.startswith("partly") else "yes" if v.startswith("yes") else "no"
 def look(row):
@@ -54,3 +57,4 @@ for title, how in groups:
         out.append(f"- {row}: {', '.join(run) + '; ' if run else ''}{makes}")
     print(f"\n{title} ({len(out)})", *out, sep="\n")
     if ids: print(f"node tools/test/run.mjs --only {','.join(ids)}")
+print(f"\nNot built, so nothing to run yet ({len(unbuilt)})", *unbuilt, sep="\n")
