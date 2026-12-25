@@ -71,7 +71,7 @@ pub enum Word {
     /// Something of Map mods' was set in the price check: its settings before, and now.
     MapMods(Box<(woke_price::maps::settings::MapMods, woke_price::maps::settings::MapMods)>),
     /// A feature wants that tool's window opened, there.
-    Open(String, Value),
+    Open(String, /** Which, of one that is there twice. */ Option<i64>, Value),
     /// A feature shows something over the game, or takes it away.
     Over(Value),
     /// The player wants the prices tried again, after a download that failed.
