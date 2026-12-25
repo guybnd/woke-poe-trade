@@ -87,6 +87,14 @@ fn book(poe2: bool) -> Arc<PriceBook> {
     Arc::new(PriceBook::read(format!("{{\"live\":true,\"overviews\":[{}]}}", all.join(",")), "Mirage", poe2, now_ms() as f64).unwrap())
 }
 
+/// The price unit, as the app keeps it.
+struct Unit { app: Arc<Fake>, poe2: bool }
+impl woke_ui::parts::price::Units for Unit {
+    fn now(&self) -> &'static str { woke_choices::unit(&self.app.settings(), self.poe2).coin(self.poe2) }
+    fn poe2(&self) -> bool { self.poe2 }
+    fn pick(&self, unit: &'static str, _: &mut gpui::App) { self.app.change(&mut |s| { woke_choices::keep_unit(s, self.poe2, woke_net::prices::units::PriceUnit::of_coin(unit)); }) }
+}
+
 struct Play { r: Run, app: Arc<Fake>, all: Arc<Features>, trade: Arc<Trade>, h: Handle<BossRuns>, poe2: bool }
 impl Play {
     fn new(out: PathBuf, poe2: bool, screen: (f32, f32), more: Value, prices: bool) -> Play {
@@ -104,6 +112,7 @@ impl Play {
         all.settings(&|_| true);
         if prices { all.prices(book(poe2)) }
         let mine = h.clone();
+        woke_ui::parts::price::set_units(Some(std::rc::Rc::new(Unit { app: app.clone(), poe2 })));
         let mut r = Run::new(out, if poe2 { "poe2" } else { "poe1" }, poe2, screen, vec![entry], move |a| a.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)));
         if more["closed"].is_null() { r.open(0, None) }
         Play { r, app, all, trade, h: mine, poe2 }
@@ -238,6 +247,33 @@ fn steps(p: &mut Play) {
     p.r.shot("menu");
     p.r.click("Back to poe.ninja's price");
     p.saved("poe.ninja's", |s| s["customPrices"].as_object().unwrap().is_empty());
+    // A price's right-click, on a row with a menu and off one: the unit, in the row's menu or alone.
+    let unit = |p: &mut Play, now: &str, to: &str, says: &str| {
+        for w in ["Chaos", "Divines"] { assert!(p.r.find(w).is_some(), "{now} offers {w}") }
+        assert_eq!(p.r.find("Exalted").is_some(), p.poe2);
+        p.r.click(to);
+        let end = Instant::now() + Duration::from_secs(5);
+        while p.app.settings()["woke"]["priceUnit"][if p.poe2 { "poe2" } else { "poe1" }] != says { p.r.settle(); assert!(Instant::now() < end, "{now}: never saved") }
+        p.r.settle();
+    };
+    let at = price(p);
+    p.r.right_at(at.center());
+    assert!(p.r.find("Leave out").is_some() && p.r.find("Hide window").is_none(), "the row's own menu too");
+    p.r.shot("units-in-row");
+    unit(p, "a row's price", "Divines", "div");
+    p.r.shot("units-picked");
+    // Its name has no unit.
+    assert!(p.r.back(3));
+    let row = p.r.at(&format!("drop-{drop}"));
+    p.r.right_at(point(row.left() + px(60.), row.center().y));
+    assert!(p.r.find("Leave out").is_some() && p.r.find("Divines").is_none(), "only on the price");
+    assert!(p.r.back(3));
+    let loose = p.r.at("loot");
+    p.r.right_at(loose.center());
+    assert!(p.r.find("Hide window").is_none());
+    p.r.shot("units-alone");
+    unit(p, "a price alone", "Chaos", "chaos");
+    assert!(p.r.back(3));
     // The run time by the wheel, and typed.
     let at = p.r.at("run-time");
     p.r.wheel(at.center(), 1.);

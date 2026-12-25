@@ -12,7 +12,9 @@ use std::sync::Arc;
 use std::cell::Cell;
 use woke_panel::ties::{MenuTies, Stash, Ties, Undo};
 use woke_panel::Names;
+use woke_net::prices::units::PriceUnit;
 use woke_ui::parts::item::Items;
+use woke_ui::parts::price;
 use woke_dock::Shared;
 use woke_boss_runs::prefs::Prefs as BossRuns;
 use woke_settings::Settings;
@@ -34,6 +36,16 @@ fn hint_known(woke: &Value) -> bool { woke["hints"]["done"].as_array().is_some_a
 thread_local! { /** This opening of the overlay counted already. */ static COUNTED: Cell<bool> = const { Cell::new(false) } }
 pub(super) fn opened(on: bool) { if on { COUNTED.set(false) } }
 
+/// "Prices in", on a right-clicked price of a tool's window.
+struct Units { settings: Shared, overlay: WeakEntity<Overlay>, poe2: bool }
+impl price::Units for Units {
+    fn now(&self) -> &'static str { woke_choices::unit(&self.settings.borrow().value, self.poe2).coin(self.poe2) }
+    fn poe2(&self) -> bool { self.poe2 }
+    fn pick(&self, unit: &'static str, cx: &mut App) {
+        let it = self.overlay.clone();
+        cx.defer(move |cx| { let _ = it.update(cx, |o, cx| o.show_in(PriceUnit::of_coin(unit), cx)); });
+    }
+}
 struct Menu { settings: Shared, overlay: WeakEntity<Overlay>, poe2: bool }
 impl Menu {
     /// The window asking is in use until this is done.
@@ -138,6 +150,7 @@ impl Overlay {
     }
     pub(super) fn lend(&self, cx: &mut Context<Self>) {
         self.know_items();
+        price::set_units(Some(Rc::new(Units { settings: self.settings.clone(), overlay: cx.weak_entity(), poe2: self.game == woke_core::Game::Poe2 })));
         let menu = Menu { settings: self.settings.clone(), overlay: cx.weak_entity(), poe2: self.game == woke_core::Game::Poe2 };
         let (market, sources) = self.market.clone().unzip();
         // PoE 2: what stash sync read of the public tabs. Both are the saved copy, no call to the game's site.

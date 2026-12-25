@@ -11,7 +11,7 @@ use std::sync::Arc;
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::book::{Query, namespace_for_type};
 use woke_net::prices::units::PriceUnit;
-use woke_ui::parts::{item, on, popup};
+use woke_ui::parts::{item, on, popup, price};
 use woke_net::related::{item_url, wiki_url};
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, picture, tip};
@@ -163,22 +163,8 @@ pub(crate) fn copy_or_wiki(act: Act, item: &Entry, cx: &mut App) -> Option<(Stri
 
 /// "Prices in", and a button for each unit the game has.
 pub(crate) fn unit_switch<V: 'static>(unit: PriceUnit, poe2: bool, pick: fn(&mut V, PriceUnit, &mut Context<V>), cx: &mut Context<V>) -> Div {
-    let now = if !poe2 && unit == PriceUnit::Exalt { PriceUnit::Chaos } else { unit };
-    let units = [(PriceUnit::Exalt, "Exalted", "ex"), (PriceUnit::Chaos, "Chaos", "c"), (PriceUnit::Divine, "Divines", "div")];
-    let line = ca(0x6b5636, 0.8);
-    let switch = div().flex().mx(px(6.)).mt(px(2.)).mb(px(6.)).border_1().border_color(line).rounded(px(2.)).overflow_hidden()
-        .children(units.into_iter().filter(|u| poe2 || u.0 != PriceUnit::Exalt).enumerate().map(|(i, (unit, word, coin))| {
-            div().placed(word).flex_1().flex().items_center().justify_center().gap(px(5.)).py(px(3.)).px(px(8.)).cursor_pointer().text_color(DIM)
-                .when(i > 0, |d| d.border_l_1().border_color(line)).hover(|s| s.text_color(FG).bg(ACCENT_SOFT))
-                .when(now == unit, |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI).shadow(vec![shadow(0., -2., 0., 0., GOLD, true)]))
-                .tooltip(tip(SharedString::from(format!("Show prices in {}, in every window", word.to_lowercase()))))
-                .child(picture(coin_file(coin, poe2), 14.)).child(word)
-                .on_click(cx.listener(move |this, _, _, cx| pick(this, unit, cx)))
-        }).collect::<Vec<_>>());
-    div().flex().flex_col()
-        .child(div().flex().items_center().gap(px(7.)).px(px(8.)).pt(px(7.)).pb(px(3.)).label(MD).text_color(GOLD)
-            .child(icon('\u{f51e}', px(10.)).text_color(FRAME_HI)).child("Prices in"))
-        .child(switch)
+    let me = cx.entity().downgrade();
+    price::unit_switch(unit.coin(poe2), poe2, on(move |coin, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| pick(this, PriceUnit::of_coin(coin), cx)); }))
 }
 
 /// The item's name over its buttons.
