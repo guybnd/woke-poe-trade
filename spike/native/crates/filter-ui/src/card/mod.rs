@@ -470,6 +470,9 @@ impl Render for ItemCard {
             edge("card-corner", Edge::Corner, gpui::CursorStyle::ResizeUpLeftDownRight).right_0().bottom_0().size(px(14.)),
         ];
         let (wide, tall) = self.size;
+        // No room for the crest between the carved ends: a plain name at the left, as in every tool's window (title-fit.ts).
+        let name = crate::title_width(TITLE, window);
+        let crest = (name + 12.) / 2. + if poe2 { 85. } else { 33. } <= wide / 2. - 88.;
         div().placed("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).pt(px(40.)).px(px(11.)).pb(px(11.)).bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
             .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().top_0().left_0().size_full())
@@ -478,14 +481,16 @@ impl Render for ItemCard {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(40.)));
                 art::title_bar(w, set, bar);
-                art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
+                if crest { art::crest(w, set, bounds(point(bar.center().x - px(name / 2.), bar.origin.y + px(14.)), size(px(name), px(10.)))) }
             }).absolute().top_0().left_0().size_full())
-            .child(follow).child(div().placed("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor_move().on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Filter rule for this item".into())))
+            .child(follow).child(div().placed("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor_move().on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| this.hold(Edge::Title, e, cx))).flex().items_center().label(LG).text_color(c(0xf3e2bd))
+                .map(|d| if crest { d.justify_center().child(shaded(TITLE.into())) } else { d.pl(px(52.)).pr(px(44.)).child(div().min_w_0().truncate().child(TITLE)) }))
             .child(div().placed("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
             .children(edges).children(toast).child(self.p.popups.clone())
     }
 }
 
+const TITLE: &str = "Filter rule for this item";
 /// "Briskwrap Rhoahide Coat": the name on top, the base under it.
 fn named(f: &Facts) -> (&str, &str) {
     let full: &str = if f.name.is_empty() { f.base_type.as_deref().unwrap_or_default() } else { &f.name };

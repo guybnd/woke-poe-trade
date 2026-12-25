@@ -77,4 +77,6 @@ fn warning(text: String) -> Stateful<Div> {
         .child(gpui::div().flex_none().text_color(WARN).child(icon('\u{f06a}', SM))).child(gpui::div().flex_1().min_w_0().children(woke_ui::places::word(|| format!("bar: {text}"))).child(text))
 }
 /// Its gold button.
+/// A window's name in its title bar, as wide as it's drawn: the crest goes round it.
+fn title_width(name: &str, w: &gpui::Window) -> f32 { woke_ui::parts::bits::text_width(name, look::LABEL, f32::from(look::LG) * gpui::text_scale(), w) }
 fn banner_button(id: impl Into<ElementId>) -> Stateful<Div> { woke_ui::widgets::button(id) }
