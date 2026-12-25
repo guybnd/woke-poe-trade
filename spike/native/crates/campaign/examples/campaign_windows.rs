@@ -26,7 +26,8 @@ use woke_campaign::ui::timer::TimerWindow;
 use woke_feature::log::Opened;
 use woke_feature::*;
 use woke_settings::Game;
-use woke_window::Body as _;
+use woke_pages::sites::{Ask, Heard};
+use woke_window::{Body as _, site};
 
 struct Play { r: Run, app: Arc<Fake>, all: Features, runs: Handle<Levelling>, labs: Handle<Labs> }
 impl Play {
@@ -140,7 +141,36 @@ fn lab(out: &std::path::Path, tag: &str) {
     p.r.shot("lab-big");
     assert!(p.r.back(20));
     *p.app.layout.lock().unwrap() = Err("poelab answered 503".into());
+    let asks = Arc::<Mutex<Vec<Ask>>>::default();
+    let to = asks.clone();
+    p.r.with(|_, _, cx| site::connect(move |_, ask, _| { to.lock().unwrap().push(ask); true }, cx));
+    let hears = |p: &mut Play, what: Vec<Heard>| { p.r.with(|_, _, cx| { let id = site::kinds(cx).last().unwrap().0; for h in what { site::heard(id, h, cx) } }); p.r.settle() };
     p.r.click("merciless");
+    p.r.wait("site-out");
+    p.r.settle();
+    assert!(asks.lock().unwrap().iter().any(|a| matches!(a, Ask::Open(u) if u == woke_campaign::lab::Lab::Merciless.page(None))), "{:?}", asks.lock().unwrap());
+    p.r.shot("lab-page");
+    // poelab's check: nothing to find yet, and the page stays.
+    let find = |p: &mut Play, answer: Value| {
+        asks.lock().unwrap().clear();
+        hears(p, vec![Heard::Loads(true), Heard::Ready, Heard::Loads(false)]);
+        let call = asks.lock().unwrap().iter().find_map(|a| if let Ask::Run { call, .. } = a { Some(*call) } else { None }).expect("the page is read");
+        hears(p, vec![Heard::Answer(call, Ok(answer))]);
+    };
+    find(&mut p, Value::Null);
+    assert!(p.r.find("site-out").is_some() && p.r.find("again").is_none());
+    find(&mut p, "https://www.poelab.com/labfiles/2099-01-01_merciless.jpg".into());
+    p.r.wait("picture");
+    p.r.gone("site-out");
+    assert!(p.r.with(|_, _, cx| site::kinds(cx).is_empty()), "the page is let go");
+    // A picture that can't be had leaves the page where it is.
+    p.r.click("cruel");
+    p.r.wait("site-out");
+    p.r.settle();
+    find(&mut p, "https://elsewhere.example/x.jpg".into());
+    p.r.wait("site-out");
+    // No page either.
+    hears(&mut p, vec![Heard::Failed]);
     p.r.wait("again");
     p.r.shot("lab-failed");
     *p.app.layout.lock().unwrap() = Ok("https://www.poelab.com/labfiles/2020-01-01_old.jpg".into());

@@ -28,6 +28,9 @@ pub enum Do {
     LetGo { opens: bool },
     /// The day's layout in the window.
     Show(Lab),
+    /// Its picture's address, read from poelab's page in the window: poelab may
+    /// answer the app itself with nothing but a check of the browser.
+    Found(Lab, String),
 }
 #[derive(Clone, PartialEq, Debug)]
 pub enum Picture { Loading, /** Its address. */ Here(String), Failed(String) }
@@ -44,6 +47,8 @@ pub struct Shown {
     /// Opened by hand.
     pub open: Option<Lab>,
     pub layout: Option<Layout>,
+    /// poelab's page of that layout.
+    pub page: Option<String>,
     /// The hotkey keeps the card up.
     pub held: bool,
     /// Word that a layout is there, to show for a moment: another number, another word.
@@ -98,6 +103,7 @@ impl Labs {
         self.day = today;
         self.load += 1;
         self.now.layout = Some(Layout { lab, picture: Picture::Loading });
+        self.now.page = Some(self.page(lab));
         cx.changed();
         let load = self.load;
         cx.ask_later(Lane::Aside, "lab-layout-image", json!({ "url": self.page(lab) }), move |said, f, cx| {
@@ -111,7 +117,7 @@ impl Labs {
             cx.changed();
         });
     }
-    fn clear(&mut self) { self.now.layout = None; self.load += 1 }
+    fn clear(&mut self) { (self.now.layout, self.now.page) = (None, None); self.load += 1 }
     fn open(&mut self, lab: Lab, cx: &mut Cx<Self>) {
         self.now.open = Some(lab);
         // Left open, it goes when the labs change.
@@ -191,6 +197,8 @@ impl Feature for Labs {
             // The layout goes on in the window.
             Do::LetGo { opens } => if self.now.held { if opens || cx.tool(LAB)["wmWants"] == "show" { self.now.held = false } else { self.let_go(cx) } },
             Do::Show(lab) => { self.open(lab, cx); cx.open(LAB, Value::Null) }
+            // Not one of another lab, whose page a click on that one led to.
+            Do::Found(lab, url) => if !crate::lab::of_another(&url, lab) && let Some(l) = self.now.layout.as_mut().filter(|l| l.lab == lab && matches!(l.picture, Picture::Failed(_))) { l.picture = Picture::Here(url) },
         }
         cx.changed();
     }
