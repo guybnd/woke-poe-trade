@@ -34,6 +34,7 @@ mod performance;
 #[allow(dead_code)]
 mod platform;
 mod renew;
+mod scrying;
 mod sight;
 mod sign_in;
 mod tab;

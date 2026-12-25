@@ -22,6 +22,7 @@ woke-choices = { path = "../choices" }
 woke-desktop = { path = "../desktop" }
 woke-mechanics = { path = "../mechanics" }
 woke-challenges = { path = "../challenges" }
+woke-scrying = { path = "../scrying" }
 woke-regex-library = { path = "../regex-library" }
 woke-net = { path = "../net" }
 woke-boss-runs = { path = "../boss-runs" }

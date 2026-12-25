@@ -1111,6 +1111,7 @@ impl Overlay {
         let host = self.host.clone();
         let sources = sources(&market, move || { crate::boss_runs::looked_up(&host.features); let _ = told.unbounded_send(()); });
         crate::boss_runs::market_is(&market.client, &sources.unid, &market.prices);
+        crate::scrying::market_is(&market.client, &self.host);
         self.web.update(cx, |w, _| w.connected(&market.client));
         self.host_game(game, Some(market.client.clone()), cx);
         self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
