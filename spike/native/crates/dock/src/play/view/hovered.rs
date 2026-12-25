@@ -205,13 +205,20 @@ impl Play {
     /// The menu of something in a card, where the mouse asked for it (ui/OverlayLayer.vue).
     pub(super) fn item_menu(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (id, card) = self.core.item_menu.as_ref()?;
+        // While you play the mouse beside it is the game's.
+        let layer = self.core.active.then(|| div().absolute().inset_0().occlude().on_any_mouse_down(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.with(cx, Core::shut_item_menu); })));
+        let Some(card) = card else {
+            // `popups` draws it; here is only where the mouse is on it.
+            let at = self.popups.read(cx).place()?;
+            let z = 1. / self.zoom;
+            let on = div().id("item-menu").absolute().left(at.left() * z).top(at.top() * z).w(at.size.width * z).h(at.size.height * z).child(self.area(Spot::Popup, true, |_| ())).on_hover(cx.listener(|this, on: &bool, _, cx| this.hover(Spot::Popup, *on, cx)));
+            return Some(div().children(layer.map(|l| deferred(l).with_priority(3))).child(deferred(on).with_priority(11)).absolute().inset_0().into_any_element())
+        };
         let ink = Ink { lies: Lies::InMenu, ..self.ink(id, 1. / self.zoom, cx) };
         let (w, h) = (ink.px(card.w.unwrap_or(0.)), ink.px(card.h).min(screen.height - px(2. * EDGE)));
         let at = self.press_at;
         let x = at.x.min(screen.width - w - px(EDGE)).max(px(EDGE));
         let y = if at.y + h > screen.height - px(EDGE) { (at.y - h).max(px(EDGE)) } else { at.y };
-        // While you play the mouse beside it is the game's.
-        let layer = self.core.active.then(|| div().absolute().inset_0().occlude().on_any_mouse_down(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.with(cx, Core::shut_item_menu); })));
         let menu = div().id("item-menu").absolute().left(x).top(y).w(w).h(h).overflow_y_scroll().occlude().shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)])
             .child(self.area(Spot::Popup, true, |_| ())).child(card.draw(&ink))
             .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover(Spot::Popup, *on, cx)))

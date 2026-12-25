@@ -140,7 +140,7 @@ fn without_a_league_of_its_own_only_when_you_want_it() {
 fn a_live_search_counts_what_is_new_until_you_look() {
     for g in GAMES {
         let r = run(g);
-        let rows = |n: usize, top: &str| live::read(&json!({ "count": n, "latest": [{ "name": top, "price": "3 divine" }, { "name": "", "price": "" }] }).to_string()).unwrap();
+        let rows = |n: usize, top: &str| live::read(&json!({ "count": n, "latest": [{ "name": top, "price": "3 divine" }, { "name": "", "price": "" }] })).unwrap();
         r.h.act(Do::Open(3, Where::Here));
         let v = r.until("open", |s| s.site.as_ref().is_some_and(|s| s.live)).site.as_ref().unwrap().visit;
         let s = r.act(Do::Rows(v, rows(10, "old")));

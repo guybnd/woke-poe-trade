@@ -1,10 +1,12 @@
 //! The Trade searches window, as it was in WidgetTradeSearches.vue: the views on
-//! the left, the list in its folders on the right. The trade site stands in a
-//! window of its own next to it (`Shown::site`).
+//! the left, the list in its folders on the right. The trade site of an
+//! open search stands beside it in the same window (`Shown::site`).
 mod dock;
 mod line;
+mod site;
 
 pub use dock::LiveIcon;
+pub use site::led;
 use crate::art;
 use crate::feature::{Do, KIND, Searches, Shown, Where};
 use crate::saved::{Sort, View};
@@ -49,6 +51,7 @@ pub struct SearchesWindow {
     seen: bool,
     /// The last note handed to the frame.
     told: u32,
+    site: site::Beside,
     /// Each search's picture: finding it goes through names. Of this game's data, by name and link.
     pictures: HashMap<i64, (String, String, Option<String>)>,
 }
@@ -62,12 +65,13 @@ impl SearchesWindow {
         let filter = cx.new(|cx| Field::new("Filter every folder by name, tag…", w, cx));
         cx.subscribe(&filter, |this, _, e, cx| if matches!(e, FieldEvent::Changed) { this.saved.filtered(); cx.notify() }).detach();
         let saved = SavedTree::new(&at.popups, w, cx);
-        SearchesWindow { at, feature, focus: cx.focus_handle(), saved, filter, selected: None, picking: None, scroll: ScrollHandle::new(), sort: Spot::default(), seen: false, told: 0, pictures: HashMap::new() }
+        SearchesWindow { at, feature, focus: cx.focus_handle(), saved, filter, selected: None, picking: None, scroll: ScrollHandle::new(), sort: Spot::default(), seen: false, told: 0, site: Default::default(), pictures: HashMap::new() }
     }
     /// What there is to show, unless you have just gone to the other game.
     fn state(&self) -> Option<Arc<Shown>> { self.feature.state().filter(|s| s.poe2 == self.at.poe2) }
     /// A new note goes to the window's foot.
     fn hear(&mut self, cx: &mut Context<Self>) {
+        self.flash(cx);
         let Some(note) = self.state().filter(|_| self.seen).and_then(|s| s.note.clone()).filter(|n| n.n != self.told) else { return };
         self.told = note.n;
         let (n, feature) = (note.n, self.feature.clone());
@@ -228,7 +232,10 @@ impl Body for SearchesWindow {
             buttons: vec![sorts.into_any_element()], ..Head::default()
         }
     }
+    fn beside(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Option<woke_window::Beside> { self.site(cx) }
     fn go(&mut self, to: &Value, w: &mut Window, cx: &mut Context<Self>) {
+        // Picked in the Ctrl + Space search.
+        if let Some(id) = to["saved"].as_str().and_then(|i| i.parse().ok()) { self.feature.act(Do::Open(id, Where::Here)) }
         if to["tab"] == "list" || to["spot"] == "levelling" { self.view(View::All, cx) }
         if to["spot"] == "levelling" {
             saved_tree::act(self, w, cx, |t, l| t.open(l, "Levelling"));

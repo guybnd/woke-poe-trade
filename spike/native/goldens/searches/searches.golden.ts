@@ -9,6 +9,7 @@ import * as W from '@/web/woke/trade-searches/widget'
 import type { TradeSearchEntry, TradeSearchList } from '@/web/woke/trade-searches/widget'
 import { gameLeagueOf, gameWithLeague } from '@/web/woke/trade-searches/game-list'
 import { PRESETS, addLevelling, levellingSearches } from '@/web/woke/trade-searches/levelling'
+import { savedItems, savedLookup } from '@/web/woke/search/lookups/saved'
 import { moveBuildFolderLinks } from '@/web/woke/trade-searches/build-links'
 import { forgetNames, statTradeIds } from '@/web/woke/search/lookups/trade-words'
 import { poe2StatIds } from '@/web/woke/search/poe2/trade-words'
@@ -26,6 +27,7 @@ const one = <T>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)]
 const some = (n: number) => Math.floor(rnd() * n)
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 
+const TYPED = ['ma', 'mag', 'Mageblood', 'spark 20', 'orb exal', 'elan', 'Élan', 'uncat', 'gems', 'tagged', 'eblood', 'boots fire', 'levelling', 'x y', 'rings ', 'a b c', 'https', '   ']
 const NOW = 1_800_000_000_000
 const q = (query: unknown) => encodeURIComponent(JSON.stringify({ query }))
 const LINKS = [
@@ -73,6 +75,12 @@ it('writes the searches goldens', async () => {
     out.push(v)
   }
   const links = { 'a.xml': 'Gems', 'b.xml': 'Gems/Awakened', 'c.xml': 'Gemsy', 'd.xml': 'Zed' }
+  // The Ctrl + Space search's answers from such a list, the same in both games.
+  for (let n = 0; n < 120; n++) {
+    const l = list()
+    const find = savedLookup(savedItems({ trade: l.entries }))
+    out.push({ kind: 'box', list: l, found: TYPED.map(t => [t, find(t, {} as never)]) })
+  }
   for (const [from, to] of [['Gems', 'Stones/Gems'], ['Zed', 'Gems'], ['Nope', 'x']]) {
     const w = { wmType: 'woke-pob-builds', tradeFolders: { ...links } }
     moveBuildFolderLinks([w], from, to)

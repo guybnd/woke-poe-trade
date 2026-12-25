@@ -92,7 +92,7 @@ impl Tool for TradesIcon {
                 .child(div().placed("close-hint").flex_none().px(px(2.)).text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f00d}', XS)).tooltip(tip("Don't show this again")).on_click(move |_, _, cx| close(cx)))
         });
         // A pinned card can be smaller.
-        gpui::zoomed(ink.z, div().flex().flex_col().body(MD).children(afk).children(offers(&s, None, &tell)).children(history::history(&s, self.older, more, None, &tell)).children(hint)).into_any_element()
+        gpui::zoomed(ink.z, div().flex().flex_col().body(MD).children(afk).children(offers(&s, Some(ink.popups()), &tell)).children(history::history(&s, self.older, more, Some(ink.popups()), &tell)).children(hint)).into_any_element()
     }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
         match act {

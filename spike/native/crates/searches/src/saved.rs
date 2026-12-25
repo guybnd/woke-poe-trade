@@ -33,6 +33,7 @@ pub struct Search {
 impl Search {
     pub fn shown(&self) -> &str { if self.name.is_empty() { &self.url } else { &self.name } }
     pub fn notes(&self) -> &str { self.words.first().map_or("", |n| n) }
+    pub fn tag_list(&self) -> &[String] { self.words.get(1..).unwrap_or_default() }
     /// "Tags: a, b".
     pub fn tags(&self) -> Option<String> { self.words.get(1..).filter(|t| !t.is_empty()).map(|t| format!("Tags: {}", t.join(", "))) }
     pub fn is_live(&self) -> bool { link::is_live(&self.url) }
