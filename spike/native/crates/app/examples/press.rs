@@ -136,7 +136,7 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                 let held = |k: VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
                 let name = match vk {
                     VK_CONTROL | VK_MENU | VK_SHIFT => return LRESULT(0),
-                    VK_RETURN => "Enter".into(), VK_UP => "Up".into(), VK_ESCAPE => "Esc".into(), VK_LEFT => "Left".into(), VK_RIGHT => "Right".into(),
+                    VK_RETURN => "Enter".into(), VK_UP => "Up".into(), VK_ESCAPE => "Esc".into(), VK_LEFT => "Left".into(), VK_RIGHT => "Right".into(), VK_HOME => "Home".into(), VK_END => "End".into(),
                     _ => char::from_u32(vk.0 as u32).map_or("?".into(), |c| c.to_string()),
                 };
                 let mut line = format!("{}{name}", if held(VK_CONTROL) { "Ctrl+" } else { "" });

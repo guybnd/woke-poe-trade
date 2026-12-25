@@ -984,14 +984,10 @@ fn hung_play(t: &mut Try, other: HWND, item: &std::path::Path) {
     t.tell("restore on");
     put_text(t.game, "MINE");
     *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
-    // A short one: the answer still comes in time.
-    t.tell_now("hang 300");
-    wait(30);
-    combo(&[VK_CONTROL, letter('D')]);
-    checks(t, "the app is busy for 0.3 s: the check key opens the check all the same");
-    combo(&RESCUE);
-    back_in(t, 1500);
-    wait(300);
+    // A short one: the answer still comes in time. Whether the front does is up to Windows, as the keys are up by then.
+    let (had, all) = usable(t, other, "the app is busy for 0.3 s", |t| { t.tell_now("hang 300"); wait(30); combo(&[VK_CONTROL, letter('D')]) });
+    println!("NOTE the app is busy for 0.3 s: {had} of {all} checks had the keyboard by themselves");
+    put_text(t.game, "MINE");
     t.fresh();
     t.tell("hang 5500");
     for (key, name) in [(&[VK_CONTROL, letter('D')][..], "the check key"), (&[VK_SHIFT, VK_SPACE][..], "the overlay's key"), (&[VK_CONTROL, letter('D')][..], "the check key again")] {
@@ -1206,74 +1202,157 @@ fn refused(t: &mut Try, other: HWND) {
     t.stuck("a refused overlay");
 }
 
-/// The check key where Windows refuses the front: what the player can do with the check, and the game with its keys.
-fn refused_check(t: &mut Try, item: &std::path::Path) {
-    /// The middle of the check's name, from its last "overlay where".
-    fn on_check(all: &[String]) -> Option<(i32, i32)> {
-        let v: serde_json::Value = all.iter().rev().find_map(|l| serde_json::from_str(l.strip_prefix("overlay where ")?).ok())?;
-        let at = v["areas"].as_array()?.iter().find(|a| a[0] == "name")?[1].as_array()?.iter().filter_map(|n| n.as_f64()).collect::<Vec<_>>();
-        (at.len() == 4).then(|| ((at[0] + at[2] / 2.) as i32, (at[1] + at[3] / 2.) as i32))
-    }
-    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
-    t.fresh();
-    t.tell("refuse on");
-    combo(&[VK_CONTROL, letter('D')]);
-    wait(1000);
-    let s = said();
-    let (at, checked) = (on_check(&s), s.iter().any(|l| l.starts_with("check: copied")));
-    let open = is_open(t);
-    t.say("refused the front, the check key's check is open over the game, which keeps the keyboard", checked && at.is_some() && open && overlay_shows(t.pid) && t.playing(), format!("open: {open}, its name at {at:?}, in front {}", who()));
-    got();
-    combo(&[letter('K')]);
-    combo(&[VK_ESCAPE]);
-    wait(300);
-    let (g, open) = (got(), is_open(t));
-    t.say("the player's keys are the game's there, Escape too, and the check stays", line(&g) == "K Esc" && open && t.playing(), format!("game {g:?}, open: {open}"));
-    if let Some(at) = at {
-        go(at);
-        click();
+/// The middle of the check's name, from its last "overlay where".
+fn on_check(all: &[String]) -> Option<(i32, i32)> {
+    let v: serde_json::Value = all.iter().rev().find_map(|l| serde_json::from_str(l.strip_prefix("overlay where ")?).ok())?;
+    let at = v["areas"].as_array()?.iter().find(|a| a[0] == "name")?[1].as_array()?.iter().filter_map(|n| n.as_f64()).collect::<Vec<_>>();
+    (at.len() == 4).then(|| ((at[0] + at[2] / 2.) as i32, (at[1] + at[3] / 2.) as i32))
+}
+fn state(t: &mut Try) -> String { said(); t.tell("state"); said().into_iter().find(|l| l.contains("did state: ")).unwrap_or("no word from the app".into()) }
+fn all_shut(s: &str) -> bool { s.contains("open=false active=false") }
+/// `opens` brings a check up, and Windows may give it the keyboard or not. Whichever it is, the player can do with it what
+/// they want, and the game has its keys. How often it had the keyboard, of how many.
+fn usable(t: &mut Try, other: HWND, what: &str, opens: impl Fn(&mut Try)) -> (usize, usize) {
+    let (mut had, mut all) = (0, 0);
+    for way in ["Escape", "a click on it", "the check key again", "the overlay's key", "another program"] {
+        t.fresh();
+        opens(t);
+        let (from, mut s) = (Instant::now(), vec![]);
+        while from.elapsed() < Duration::from_millis(2000) && !(s.iter().any(|l: &String| l.starts_with("check: copied")) && on_check(&s).is_some()) { s.extend(said()); wait(10) }
+        // Whoever is to have the front has it by then.
         wait(400);
-        let (g, open) = (got(), is_open(t));
-        t.say("a click on the check gives it the keyboard", t.ours() && open && !has(&g, "press"), format!("in front {}, open: {open}, game {g:?}", who()));
-        combo(&[VK_ESCAPE]);
-        let took = back_in(t, 1500);
-        wait(300);
-        let (g, open) = (got(), is_open(t));
-        t.say("and then Escape shuts it, and the game hears nothing of that", took.is_some() && !open && !has(&g, "+Esc"), format!("{took:?} ms, open: {open}, game {g:?}"));
+        s.extend(said());
+        let (at, front, shows) = (on_check(&s), t.ours(), overlay_shows(t.pid));
+        all += 1;
+        had += front as usize;
+        let why: Vec<&String> = s.iter().filter(|l| l.contains("refused") || l.contains("without the keyboard")).collect();
+        let up = s.iter().filter(|l| l.starts_with("check: copied")).count() == 1 && at.is_some() && shows && (front || t.playing());
+        let has_it = if front { "with the keyboard" } else { "without the keyboard, which the game keeps" };
+        t.say(&format!("{what}, for {way}: the check is open, once"), up, format!("{has_it}; {why:?}, in front {}", who()));
+        if !up { combo(&RESCUE); back_in(t, 1500); continue }
+        got();
+        if front {
+            combo(&[VK_ESCAPE]);
+            let took = back_in(t, 1500);
+            wait(300);
+            let (g, s) = (got(), state(t));
+            t.say(&format!("{what}, it has the keyboard: Escape shuts it, and the game hears nothing of that"), took.is_some() && all_shut(&s) && !has(&g, "+Esc"), format!("{took:?} ms, {s}, game {g:?}"));
+            continue
+        }
+        match way {
+            "Escape" => {
+                combo(&[letter('K')]);
+                wait(200);
+                let (g, open) = (got(), is_open(t));
+                t.say(&format!("{what}, it has no keyboard: the player's keys are the game's, and it stays"), line(&g) == "K" && open && t.playing(), format!("game {g:?}, open: {open}"));
+                // Held for longer than Windows waits with its repeats.
+                keys(&[(VK_ESCAPE, true)]);
+                wait(500);
+                for _ in 0..8 { keys(&[(VK_ESCAPE, true)]); wait(33) }
+                keys(&[(VK_ESCAPE, false)]);
+                wait(200);
+                let (g, s) = (got(), state(t));
+                t.say(&format!("{what}, it has no keyboard: Escape shuts it, and the game hears nothing of that, held for long too"), all_shut(&s) && t.playing() && !g.iter().any(|k| k.ends_with("Esc") && !k.starts_with('-')), format!("{s}, game {g:?}"));
+                combo(&[VK_ESCAPE]);
+                wait(200);
+                let g = got();
+                t.say(&format!("{what}: the next Escape is the game's again"), line(&g) == "Esc" && t.playing(), format!("game {g:?}"));
+            }
+            "a click on it" => {
+                go(at.unwrap());
+                click();
+                wait(400);
+                let (g, open) = (got(), is_open(t));
+                t.say(&format!("{what}, it has no keyboard: a click on it gives it the keyboard"), t.ours() && open && !has(&g, "press"), format!("in front {}, open: {open}, game {g:?}", who()));
+                combo(&[VK_ESCAPE]);
+                let took = back_in(t, 1500);
+                wait(300);
+                let (g, s) = (got(), state(t));
+                t.say(&format!("{what}: and then Escape shuts it, and the game hears nothing of that"), took.is_some() && all_shut(&s) && !has(&g, "+Esc"), format!("{took:?} ms, {s}, game {g:?}"));
+            }
+            "the check key again" => {
+                said();
+                combo(&[VK_CONTROL, letter('D')]);
+                wait(900);
+                let (g, s) = (got(), said());
+                let (copies, checks) = (g.iter().filter(|k| *k == "+C").count(), s.iter().filter(|l| l.starts_with("check: copied")).count());
+                let open = is_open(t);
+                t.say(&format!("{what}, it has no keyboard: the check key checks the item under the mouse, once"), copies == 1 && checks == 1 && open, format!("{copies} copies, {checks} checks, open: {open}, in front {}", who()));
+                combo(&[VK_ESCAPE]);
+                back_in(t, 1500);
+                wait(300);
+                let (g, s) = (got(), state(t));
+                t.say(&format!("{what}: and Escape shuts that one, unheard by the game"), all_shut(&s) && t.playing() && !has(&g, "+Esc"), format!("{s}, game {g:?}, in front {}", who()));
+            }
+            "the overlay's key" => {
+                combo(&[VK_SHIFT, VK_SPACE]);
+                wait(500);
+                let s = state(t);
+                t.say(&format!("{what}, it has no keyboard: the overlay's own key shuts it"), all_shut(&s) && t.playing(), format!("{s}, in front {}", who()));
+            }
+            _ => {
+                to_front(other);
+                wait(500);
+                OTHER.lock().unwrap().clear();
+                combo(&[VK_ESCAPE]);
+                wait(200);
+                let o = std::mem::take(&mut *OTHER.lock().unwrap());
+                t.say(&format!("{what}, it has no keyboard, and the player goes to another program: Escape is that program's"), has(&o, "+Esc") && front_is(other) && !overlay_shows(t.pid), format!("it got {o:?}, in front {}", who()));
+            }
+        }
+        // The overlay's own key goes down in the game and may come up elsewhere, as ever.
+        t.stuck_but(&format!("{what}, {way}"), &BTreeSet::from([VK_SHIFT.0]));
     }
     t.fresh();
-    combo(&[VK_CONTROL, letter('D')]);
-    wait(1000);
-    combo(&[VK_SHIFT, VK_SPACE]);
-    wait(700);
-    said();
-    t.tell("state");
-    let state = said().into_iter().find(|l| l.contains("did state: ")).unwrap_or("no word from the app".into());
-    t.say("the overlay's own key shuts a check that never had the keyboard", state.contains("open=false active=false") && t.playing(), format!("{state}, in front {}", who()));
-    // Refused only the first time: it asks again for a moment, but not once the player plays on.
-    t.fresh();
-    t.tell("refuse first");
-    combo(&[VK_CONTROL, letter('D')]);
-    wait(700);
-    let s = said();
-    let (gave, still) = (s.iter().any(|l| l.contains("once more, and has it")), s.iter().any(|l| l.contains("asked again and refused")));
-    let what = "refused the front once, the overlay asks again and has the keyboard";
-    if still { println!("UNPROVEN {what}: Windows itself refused it then, {s:?}") } else { t.say(what, gave && t.ours(), format!("{s:?}, in front {}", who())) }
-    combo(&RESCUE);
-    back_in(t, 1500);
-    wait(300);
-    t.fresh();
-    combo(&[VK_CONTROL, letter('D')]);
-    combo(&[letter('K')]);
-    wait(700);
-    let (g, s) = (got(), said());
-    t.say("not once the player has pressed another key: the game keeps the front", t.playing() && has(&g, "+K") && has(&g, "-K") && !s.iter().any(|l| l.contains("once more, and has it")), format!("game {g:?}, {s:?}, in front {}", who()));
-    combo(&RESCUE);
-    back_in(t, 1500);
-    wait(300);
+    (had, all)
+}
+fn front_is(h: HWND) -> bool { front() == h }
+/// The check key where Windows refuses the front.
+fn refused_check(t: &mut Try, other: HWND, item: &std::path::Path) {
+    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+    t.tell("refuse on");
+    let (had, _) = usable(t, other, "refused the front", |_| combo(&[VK_CONTROL, letter('D')]));
+    t.say("refused the front, no check had the keyboard by itself", had == 0, format!("{had} had it"));
     t.tell("refuse off");
     t.fresh();
-    t.stuck("a check that was refused the front");
+    t.stuck("a refused check");
+}
+/// A quick tap, and a game that takes its time to copy: Windows may keep the front from the overlay then, as the key is up by
+/// the time the item is here. The check is of use all the same, and how often it had the keyboard is told.
+fn quick_tap(t: &mut Try, other: HWND, item: &std::path::Path) {
+    const TIMES: usize = 4;
+    for lag in [30u64, 60, 120] {
+        for (name, press) in [("Ctrl + D", [VK_CONTROL, letter('D')]), ("Alt + I", [VK_MENU, letter('I')])] {
+            let (mut had, mut fine, mut saw) = (0, 0, vec![]);
+            for _ in 0..TIMES {
+                t.fresh();
+                *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+                LAG.store(lag, Ordering::Relaxed);
+                combo(&press);
+                let (from, mut s, mut front) = (Instant::now(), vec![], false);
+                while from.elapsed() < Duration::from_millis(900) { s.extend(said()); front |= t.ours(); wait(5) }
+                let g = got();
+                let (copies, checked, shows) = (g.iter().filter(|k| *k == "+C").count(), s.iter().any(|l| l.starts_with("check: copied")), overlay_shows(t.pid));
+                had += front as usize;
+                // What Alt + I opens depends on the item: there it's only who had the front.
+                let right = copies == 1 && (name == "Alt + I" || checked && shows);
+                combo(&[VK_ESCAPE]);
+                back_in(t, 1500);
+                wait(200);
+                let (g, s2) = (got(), state(t));
+                let shut = name == "Alt + I" || all_shut(&s2) && t.playing() && !has(&g, "+Esc");
+                if right && shut { fine += 1 } else { saw.push(format!("{copies} copies, checked: {checked}, on screen: {shows}, after Escape {s2}, game {g:?}, in front {}, {:?}", who(), s.iter().filter(|l| l.contains("refused") || l.contains("Escape") || l.contains("no item")).collect::<Vec<_>>())) }
+                if !t.playing() || !all_shut(&s2) { combo(&RESCUE); back_in(t, 1500); wait(200) }
+            }
+            let does = if name == "Alt + I" { "copies the item once" } else { "opens the check, and Escape shuts it unheard by the game" };
+            t.say(&format!("a tap of 40 ms on {name}, and the game copies after {lag} ms: it {does}"), fine == TIMES, format!("{fine} of {TIMES}; the overlay had the keyboard {had} of {TIMES} times; {}", saw.join("; ")));
+            t.stuck(&format!("a tap on {name}"));
+        }
+    }
+    LAG.store(60, Ordering::Relaxed);
+    let (had, all) = usable(t, other, "a tap, and the copy 60 ms later", |_| combo(&[VK_CONTROL, letter('D')]));
+    LAG.store(0, Ordering::Relaxed);
+    t.say("each of those checks was tried in one of the two ways", all == 5, format!("{had} of {all} had the keyboard"));
 }
 
 /// Nothing of ours opens or stays over another program, and the game is the window the player went to.
@@ -1393,7 +1472,10 @@ fn refused_by_windows(t: &mut Try, other: HWND, item: &std::path::Path) {
             combo(&[VK_ESCAPE]);
             wait(300);
             let (g, still) = (got(), is_open(t));
-            t.say("Escape is the game's there", g == ["+Esc", "-Esc"] && still, format!("game {g:?}, open: {still}"));
+            t.say("Escape shuts it, and the game hears nothing of that", !has(&g, "+Esc") && !still && t.playing(), format!("game {g:?}, open: {still}"));
+        }
+        if opened(t) {
+            said();
             combo(&[VK_SHIFT, VK_SPACE]);
             wait(700);
             let s = said();
@@ -1687,10 +1769,11 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
         ("the overlay's key, Escape", false, &[OWN, ESC], false),
         ("the overlay's key, Escape, the overlay's key", false, &[OWN, ESC, OWN], true),
     ];
-    fn counted(t: &mut Try) -> usize {
+    // The presses of its own key that counted, and those of them that were to open it.
+    fn counted(t: &mut Try) -> (usize, usize) {
         said();
         t.tell("own");
-        said().iter().find_map(|l| l.split_once("the own key counted ")?.1.split(' ').next()?.parse().ok()).unwrap_or(usize::MAX)
+        said().iter().find_map(|l| { let mut n = l.split_once("the own key counted ")?.1.split(' ').map_while(|n| n.parse().ok()); Some((n.next()?, n.next()?)) }).unwrap_or((usize::MAX, usize::MAX))
     }
     // What opens by a key and goes elsewhere to come up again: see `Try::stuck_but`.
     let normal = BTreeSet::from([VK_SHIFT.0, VK_ESCAPE.0]);
@@ -1715,11 +1798,15 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
                 wait(500);
                 let (s, g) = (said(), got());
                 let (open, front) = (is_open(t), who());
-                let (own, all) = (counted(t).wrapping_sub(before), list.iter().filter(|k| **k == OWN).count());
-                let right = began && own == all && open == ends_open && if ends_open { t.ours() } else { t.playing() && !overlay_shows(t.pid) };
+                let now = counted(t);
+                let (own, opens) = (now.0.wrapping_sub(before.0), now.1.wrapping_sub(before.1));
+                // As it should go: each own key turns it over, and Escape shuts it.
+                let (mut up, mut all, mut wants) = (opened, 0, 0);
+                for k in list { if *k == OWN { up = !up; all += 1; wants += up as usize } else { up = false } }
+                let right = began && (own, opens) == (all, wants) && open == ends_open && if ends_open { t.ours() } else { t.playing() && !overlay_shows(t.pid) };
                 if right { fine += 1 } else {
                     let told: Vec<&String> = s.iter().filter(|l| ["hotkey ", "overlay", "focus "].iter().any(|w| l.contains(w)) && !l.starts_with("overlay where")).collect();
-                    saw.push(format!("began right: {began}, {own} of {all} presses of its key counted, open: {open}, in front {front}, game {g:?}, the app {told:?}"));
+                    saw.push(format!("began right: {began}, {own} of {all} presses of its key counted, {opens} of {wants} to open it, open: {open}, in front {front}, game {g:?}, the app {told:?}"));
                 }
                 if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
             }
@@ -1756,7 +1843,7 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 20] = [
+const PARTS: [(&str, Part); 21] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -1764,7 +1851,7 @@ const PARTS: [(&str, Part); 20] = [
     ("game-typing", |t, other, _| typing(t, other)),
     ("game-lines", |t, other, _| lines_close_together(t, other)),
     ("item-keys", |t, _, files| items(t, files)),
-    ("refused-front", |t, other, files| { refused(t, other); refused_check(t, &files[0]) }),
+    ("refused-front", |t, other, files| { refused(t, other); refused_check(t, other, &files[0]) }),
     ("refused-by-windows", |t, other, files| refused_by_windows(t, other, &files[0])),
     ("hung-open", |t, _, _| hung_open(t)),
     ("hung-check", |t, _, files| hung_check(t, &files[0])),
@@ -1772,6 +1859,7 @@ const PARTS: [(&str, Part); 20] = [
     ("hung-item", |t, _, files| hung_item(t, &files[0])),
     ("hung-play", |t, other, files| hung_play(t, other, &files[0])),
     ("hung-game", |t, other, files| hung_others(t, other, &files[0])),
+    ("quick-tap", |t, other, files| quick_tap(t, other, &files[0])),
     ("fast-keys", |t, _, files| fast_keys(t, &files[0])),
     ("same-name", |t, _, _| same_name(t)),
     ("other-program", |t, other, files| went_elsewhere(t, other, &files[0])),
