@@ -238,15 +238,59 @@ pub(crate) fn gem_by_name(name: &str, poe2: bool, of: Option<&Version>, shop: Op
         view.sell(prices.and_then(|p| Strip::of(p, true)));
         return Some(cx.new(|_| view).into());
     }
-    let edge = match TEXTS.get()?.gems.get::<Gem>(name)?.c.as_str() { "r" => 0xea6f5f, "g" => 0x72cf64, "b" => 0x7fa8f2, _ => 0xe6e2d8 };
-    let look = Look { frame: "gem", name: c(edge), edge, ..Look::new(false, "NORMAL") };
-    let sections = sections(name, &look, of, prices.as_ref())?;
-    let blocks: Vec<Block> = sections.iter()
-        .map(|s| Block::Lines(s.iter().map(|l| Rc::new(lay(l, LINE_FACE, MAX - 2. - 28., false, window))).collect())).collect();
-    let head = Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, &look, window);
+    let look = look_of(name)?;
+    let (head, blocks) = laid(name, &look, sections(name, &look, of, prices.as_ref())?, MAX, window);
     let strip = prices.and_then(|p| Strip::of(p, false));
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), if strip.is_some() { STRIP } else { 0. }]).fold(0., f32::max);
-    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip };
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip, max: MAX };
+    Some(cx.new(|_| view).into())
+}
+
+fn look_of(name: &str) -> Option<Look> {
+    let edge = match TEXTS.get()?.gems.get::<Gem>(name)?.c.as_str() { "r" => 0xea6f5f, "g" => 0x72cf64, "b" => 0x7fa8f2, _ => 0xe6e2d8 };
+    Some(Look { frame: "gem", name: c(edge), edge, ..Look::new(false, "NORMAL") })
+}
+fn laid(name: &str, look: &Look, sections: Vec<Vec<Vec<Span>>>, max: f32, window: &Window) -> (Head, Vec<Block>) {
+    let blocks = sections.iter().map(|s| Block::Lines(s.iter().map(|l| Rc::new(lay(l, LINE_FACE, max - 2. - 28., false, window))).collect())).collect();
+    (Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, look, max, window), blocks)
+}
+
+/// Whether there is a text for a skill of this name.
+pub(super) fn knows(name: &str, poe2: bool) -> bool {
+    if poe2 { return gem::is_read() && gem::texts().is_some_and(|t| t.knows(name)) }
+    TEXTS.get().and_then(|t| t.gems.get::<Gem>(name)).is_some_and(|g| g.d.is_some() || !g.st.is_empty() || !g.lv.is_empty())
+}
+/// What quality adds, as PoE 2's tooltip says it.
+fn at_twenty(name: &str, look: &Look) -> Option<Vec<Vec<Span>>> {
+    let g: Gem = TEXTS.get()?.gems.get(name)?;
+    let kw = keywords(false);
+    let lines: Vec<_> = g.q.iter().filter_map(|q| Some(kw.spans(finished(&q.at(20))?, LINE_FACE, MAGIC))).collect();
+    (!lines.is_empty()).then(|| [vec![kw.spans("Additional Effects From 20% Quality:", LINE_FACE, look.label)], lines].concat())
+}
+/// A PoE 1 skill an item gives, at the level it gives it.
+pub(super) fn skill_by_name(g: &super::Granted, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+    let look = look_of(&g.of)?;
+    let of = g.level.map(|l| Version { key: l.1.to_string(), note: "" });
+    let mut all = sections(&g.of, &look, of.as_ref(), None)?;
+    // Where to get the gem isn't what the item gives.
+    if source(&g.of, &TEXTS.get()?.sources).is_some() { all.pop(); }
+    all.extend(at_twenty(&g.of, &look));
+    let (head, blocks) = laid(&g.of, &look, all, MAX, window);
+    let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX };
+    Some(cx.new(|_| view).into())
+}
+/// A PoE 1 gem's in its place among other things. `version`: poe.ninja's word for it.
+pub(super) fn gem_here(name: &str, version: Option<&str>, wide: f32, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+    let look = look_of(name)?;
+    // With no price to go by: 20/20, or as high as it goes.
+    let most = || TEXTS.get()?.gems.get::<Gem>(name)?.lv.keys().next_back().copied();
+    let of = Version { key: version.map_or_else(|| format!("{}/20", most().unwrap_or(20).min(20)), String::from), note: "" };
+    let quality = self::version(&of.key).1;
+    let mut all = sections(name, &look, Some(&of), None)?;
+    if quality == 0 && let Some(more) = at_twenty(name, &look) { all.push(more) }
+    let (head, blocks) = laid(name, &look, all, wide, window);
+    let view = ItemTip { w: wide, look, head, blocks, foot: None, strip: None, max: wide };
     Some(cx.new(|_| view).into())
 }
 

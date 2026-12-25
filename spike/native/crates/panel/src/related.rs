@@ -101,7 +101,7 @@ impl Folds {
 static TIPS: [Table<Tips>; 2] = [Table::new(), Table::new()];
 /// Reads them the first time, so off the window's thread.
 pub fn read_tips(data: &GameData) -> Option<Arc<Tips>> {
-    TIPS[data.is_poe2() as usize].get_or_read_all(|root| { let t = Tips::load(root, data); let whole = t.whole; Some((t, whole)) })
+    TIPS[data.is_poe2() as usize].get_or_read_all(|root| { super::name_facts::prepare(data.is_poe2()); let t = Tips::load(root, data); let whole = t.whole; Some((t, whole)) })
 }
 /// The same, if they were read already.
 pub fn tips_ready(data: &GameData) -> Option<Arc<Tips>> { TIPS[data.is_poe2() as usize].get() }

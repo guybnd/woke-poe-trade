@@ -27,6 +27,7 @@ const DIMMED: Rgba = c(0x848484);
 
 /// `requires`: the level a gem's own level asks for, where it has no list of its own.
 pub(super) struct Texts { gems: Records, levels: Option<Records>, requires: Value }
+impl Texts { pub fn knows(&self, name: &str) -> bool { self.gems.get::<Value>(name).is_some() } }
 static READ: Table<Texts> = Table::new();
 pub(super) fn is_read() -> bool { READ.is_settled() }
 pub(super) fn texts() -> Option<Arc<Texts>> {

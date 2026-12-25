@@ -1650,7 +1650,7 @@ mod shown {
         assert_eq!(tips.read_with(cx, |t, _| t.pairs()), [(1, Some(2)), (2, Some(1))]);
         assert!(tips.read_with(cx, |t, _| t.lacks(1) > 0 && t.lacks(2) > 0), "each has lines the other lacks: {:?}", tips.read_with(cx, |t, _| (t.lacks(1), t.lacks(2))));
         cx.simulate_mouse_move(OFF, None, Modifiers::none());
-        drag(cx, grip(second), point(px(1100.), px(400.)));
+        drag(cx, grip(second), point(px(1700.), px(400.)));
         assert_eq!(tips.read_with(cx, |t, _| t.pairs()), [(1, None), (2, None)], "dragged apart");
 
         // Escape closes the one under the mouse, else says there is none.
