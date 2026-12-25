@@ -2,7 +2,7 @@ import { reactive as deepReactive, shallowRef, toRaw, watch } from 'vue'
 import { configForDisk } from './woke/shared/config-disk'
 import { hostConfigOf } from './config/host'
 import { applyConfig } from './woke/shared/apply-config'
-import { inNativeApp } from './woke/shared/native'
+import { inNativeApp, windowIsNative } from './woke/shared/native'
 import { Host } from '@/web/background/IPC'
 import type { HostConfig } from '@ipc/types'
 import type * as widget from './overlay/widgets'
@@ -113,7 +113,7 @@ watch(() => _config.value?.fontSize, applyFontSize)
 
 export function saveConfig (opts?: { isTemporary: boolean }) {
   const rawConfig = toRaw(_config.value!)
-  if (rawConfig.widgets.some(w => w.wmZorder === 'exclusive' && w.wmWants === 'show')) {
+  if (rawConfig.widgets.some(w => w.wmZorder === 'exclusive' && w.wmWants === 'show' && !windowIsNative(w.wmType))) {
     return
   }
 

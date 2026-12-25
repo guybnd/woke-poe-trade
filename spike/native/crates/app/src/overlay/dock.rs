@@ -10,6 +10,7 @@ use woke_core::Namespace;
 use woke_dock::{DockEvent, ItemLook, Items, ReadsItem};
 use woke_net::prices::search::Group;
 use woke_panel::by_name::name_tip;
+use woke_settings::opens::{Opens, opens};
 use woke_ui::theme::*;
 
 const SEARCH: &str = "woke-search";
@@ -68,13 +69,13 @@ impl Overlay {
         true
     }
     /// Ctrl + Z for the newest note with an Undo, and the keys of the icon row's own menu and pins.
-    pub(super) fn play_key(&mut self, e: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn play_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         // A box being typed in keeps its keys.
         if window.context_stack().iter().any(|c| c.contains("Field")) { return false }
         let m = e.keystroke.modifiers;
         // With Shift it is a redo.
         if e.keystroke.key == "z" && m.control && !m.shift && !m.alt {
-            return self.press_undo(cx)
+            return self.press_undo(window, cx)
         }
         self.active && !self.hidden && self.play.icons.update(cx, |p, cx| p.key(e, cx))
     }
@@ -85,11 +86,12 @@ impl Overlay {
     pub(super) fn to_page(&mut self, what: &Value, cx: &mut Context<Self>) { self.tools.update(cx, |t, cx| t.ask_page(what, false, cx)) }
     /// "Next time: Alt + G from the game": the page says it for its own windows.
     pub(super) fn next_time(&mut self, id: i64, kind: &str, cx: &mut Context<Self>) {
-        if kind != "woke-loot-filter" { return self.to_page(&json!({ "id": "rail", "do": "key-peek", "arg": id.to_string() }), cx) }
+        if kind != "woke-loot-filter" && opens(kind) != Opens::Native { return self.to_page(&json!({ "id": "rail", "do": "key-peek", "arg": id.to_string() }), cx) }
         let Some(next) = self.settings.borrow_mut().next_time(id) else { return };
         self.save_settings();
+        if kind != "woke-loot-filter" { return self.windows.update(cx, |w, cx| w.next_time(id, next.keys.into(), next.what, cx)) }
         let Some(w) = &mut self.loot_up else { return };
-        w.next_time = Some((next.0, cx.spawn(async move |this, cx| {
+        w.next_time = Some((next.keys, cx.spawn(async move |this, cx| {
             cx.background_executor().timer(NEXT_TIME).await;
             let _ = this.update(cx, |this, cx| { if let Some(w) = &mut this.loot_up { w.next_time = None } cx.notify() });
         })));

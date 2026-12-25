@@ -63,6 +63,13 @@ impl Feature for Trades {
   restart; `line.at` is for clocks.
 - **Hotkeys** come to the tool that has the number in their name, whatever the
   name begins with.
+- **A key and the overlay**: in `key`, `cx.overlay_up()` says whether the overlay
+  was open at the press. `const ONLY_LISTENS: bool = true` is for a feature beside
+  another of the same tool (a recorder): it never gets the tool's keys.
+- **The game's data**: `cx.data_root()` is the folder with the newest there is.
+  `told` hears `topics::DATA` when it's another, and `played` when the game is.
+- **A copied item**: `topics::ITEM`, `{ "text", "position": { "x", "y" } }`, in real
+  pixels from the corner of the game's window.
 - **Settings**: `cx.tool(kind)` reads, `cx.change_tool(kind, |w| w["x"] = ..)`
   changes. The change is made on the settings of that moment, under one lock, and
   every window hears of it. Set only the keys you mean. Never keep a copy and
@@ -76,33 +83,78 @@ impl Feature for Trades {
 Test a feature with a made-up `App`, as `tests/feature.rs` does, and its rules
 against today's code on the same log. Both games.
 
-## 2. The window (crates/window: being built, this is its shape)
+## 2. The window (crates/window: ready and connected)
+
+`crates/window/src/lib.rs` is the whole contract:
 
 ```rust
-pub trait Body: Render + Focusable + 'static {
-    const KIND: &'static str;
-    fn spec() -> Spec;                       // title, picture, first size, least size
-    fn head(&self, cx: &App) -> Head;        // status dots, data age, own buttons, hotkey, help keys
-    fn go(&mut self, to: &Value, window, cx) // opened at a place: a tab, a spot, a run
-    fn shown(&mut self, on: bool, cx)        // came up, or was put away
-    fn back_out(&mut self, cx) -> bool       // Escape: a menu or field of its own first
+impl EventEmitter<Say> for TradesWindow {}
+impl Focusable for TradesWindow { .. }
+impl Body for TradesWindow {
+    const KIND: &'static str = "woke-trade";
+    fn spec(poe2: bool) -> Spec { Spec { title: "Trades", picture: Some("/images/chaos.png"), width: 460., tall: Tall::Fits(0.75), least: (340., 240.) } }
+    fn first(poe2: bool) -> Value { json!({ "wmTitle": "", "hotkey": .., .. }) } // what its entry starts with (its widget.ts)
+    fn head(&mut self, w, cx) -> Head { Head { hotkey, lights, updated, busy, keys, buttons, title } }  // asked for on every draw
+    fn go(&mut self, to: &Value, w, cx) {}        // opened at a place: { "tab", "spot", .. }
+    fn shown(&mut self, on: bool, cx) {}          // in sight, or gone
+    fn back_out(&mut self, w, cx) -> bool { false } // Escape, after open menus
+    fn key(&mut self, e, w, cx) -> bool { false }   // a key nobody in the window took
+    fn search_box(&self) -> Option<Entity<Field>> { None } // where "/" goes
 }
 ```
 
-- The frame is not yours: title bar with the game's art, crest, Minimize and
-  Close, double-click, right-click menu, moving, eight edges, which window is in
-  front, fade, zoom, and the opaque-under-mouse setting. You draw what is under
-  the title bar.
+- **You draw what is under the title bar**: a column that fills its room,
+  `div().flex().flex_col().flex_1().min_h_0()`, tabs and tools at the top, what
+  scrolls in the middle, a foot below. Ground, edge and text colour are there.
+- **`At` comes with a new body**: `id` (the number of its entry in the settings:
+  a player can have a tool twice), `poe2`, and `popups`, in which every menu and
+  list of yours opens (`parts::popup`, `parts::choose`). The frame draws them.
+  `data` has the game's items and mods: `at.data.now()` on every draw, none
+  until they are read.
+- **`first` replaces what the page did when a tool was first shown** (`fillTool`):
+  a new entry gets all of it, an older one what it lacks. A key taken off stays off.
+- **`cx.emit(Say::..)`** closes it, makes it small, gives the game the keyboard,
+  or puts a note at its foot; with an Undo that Ctrl + Z does too.
+- The frame is not yours: title, crest, buttons, double-click, right-click menu
+  (a row with a menu of its own stops the event), moving, eight edges, the
+  anchor, which window is in front, fade, zoom, Tab, "/".
 - Its place, size and whether it's minimized or open stay where today's app has
-  them (`anchor`, `wokeSizes`, `wokeMinimized`, `wmWants` of the tool's entry),
-  so a player's windows are where they left them.
+  them (`anchor`, `wokeSizes.main`, `wokeMinimized`, `wmWants` of the entry), so
+  a player's windows are where they left them.
 - It's made when it first opens, stays for a minute after it was closed, and is
   then let go. So nothing may depend on it: that is the feature's.
-- Opening: `cx.open(kind, to)` from a feature; a card, hotkey, Ctrl + Space and
-  What's new all end in the same call. `to` is `{ "tab", "spot", .. }`, with
-  today's names from `tab-bar/goto-targets.ts`.
 - Following a feature: `woke_window::follow(&handle, cx)` in `new`; it draws anew
-  when the state changed, and not while the window is away.
+  when the state changed.
+- Opening: `cx.open(kind, to)` from a feature; a card, a hotkey, Ctrl + Space and
+  What's new all end in the same call. The player's own hotkey for a tool opens
+  and shuts it. `to` has today's names from `tab-bar/goto-targets.ts`.
+- **A tool is ours or the page's, never both**: its line in
+  `crates/app/src/features.rs` (`windows.add(|at, w, cx| TradesWindow::new(..))`)
+  makes the page stop that tool: its component isn't even made. What the page does
+  for it elsewhere (a recorder in the background) stops by `drawnNatively(kind)`,
+  which you put there.
+- **To check it**: `crates/window/examples/stage/mod.rs` runs your real window on Linux
+  with no display, in both games' looks: clicks, drags, keys, and pictures of it. Use it
+  from an example of your own (`#[path = "../../window/examples/stage/mod.rs"] mod stage;`,
+  as `crates/window/examples/window.rs` does). Every port has one.
+- **The gear** goes to the tool's page in Settings. A tool whose window had none
+  (`readonly` in its Widget.vue) says `const SETTINGS: bool = false`. The "?" is always
+  there: `Head::keys` are the lines in it.
+
+Controls are in `crates/ui/src/parts`: `popup` (menus), `choose` (dropdown,
+segmented buttons, a box that suggests names, a number box), `search`, `slider`,
+`number` (typed in place), `tick`, `spark` (a bare line, or `marked`: by time, with
+moments and levels), `strip` (a stretch of time as blocks with marks), `tiles` (named
+numbers: a grid of boxes, or a row of `cells`), `bars` (share, progress, pace, whisker), `chart`
+(the one line chart, prices and levels: older lines behind, marks with words, dates under
+it, a hover you write; `woke_panel::chart::patches` gives it the game's patches), `blocks`
+(rows of bars made of blocks, with hover), `item` (an item by name: picture, tooltip, menu), `item_text` (a whisper's text to its
+item), `price` (numbers with their coins), `zoomable` (a picture that fits or shows at its
+real size), `draw` (the strokes under all lines), `fit` (draws once it knows its width), `help` (the "?"), `in_sight` (rows
+made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
+switch, key caps). `parts::look` has the colours. A new one is a file beside them. A picture of the
+number ones: `cargo run -p woke-ui --example charts -- out/assets out.png`; of the chart,
+blocks and picture, with the mouse on them: `--example controls -- out/assets <folder>`.
 
 ## 3. The dock
 
@@ -127,12 +179,12 @@ over from `filter-ui/src/parts`: use them from there until they have.
 
 ## 5. What a port changes elsewhere
 
-1. `settings/src/opens.rs`: its kind moves from `PAGES` to `NATIVE`.
+1. Nothing in `settings/src/opens.rs`: a window added in 2. is ours by itself.
 2. `crates/app/src/features.rs`: one line for the feature, one for the window,
    one for the dock tool.
 3. Today's page stops doing that tool's work in the native app by the same list
    (`drawnNatively(kind)`), so nothing is recorded or answered twice. Until your
-   feature does all of it, leave the kind in `PAGES`.
+   feature does all of it, leave out its window's line.
 4. A visible change against today's window goes on a pick page first.
 
 ## Which design tickets come first

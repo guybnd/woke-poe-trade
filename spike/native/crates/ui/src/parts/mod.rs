@@ -1,0 +1,35 @@
+//! What the windows are made of. Each is a function that draws from what it is
+//! given and calls back; none of them knows a tool.
+pub mod bars;
+pub mod bits;
+pub mod blocks;
+pub mod chart;
+pub mod choose;
+pub mod drag;
+pub mod draw;
+pub mod fit;
+pub mod help;
+pub mod in_sight;
+pub mod item;
+pub mod item_text;
+pub mod look;
+mod mark_labels;
+pub mod number;
+pub mod popup;
+pub mod price;
+pub mod reach;
+pub mod search;
+pub mod slider;
+pub mod spark;
+pub mod strip;
+pub mod tabs;
+pub mod tick;
+pub mod tiles;
+pub mod zoomable;
+
+use gpui::{App, Window};
+use std::rc::Rc;
+
+/// What a piece calls when you change something in it.
+pub type On<T> = Rc<dyn Fn(T, &mut Window, &mut App)>;
+pub fn on<T>(f: impl Fn(T, &mut Window, &mut App) + 'static) -> On<T> { Rc::new(f) }

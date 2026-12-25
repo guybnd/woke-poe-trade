@@ -3,10 +3,11 @@
 //! as the other tools' windows are. Minimized it is its title bar alone
 //! (window-anchor.ts); every edge and corner sizes it (WPanel.vue, panel-fit.ts).
 use super::place::{Drag, load, save};
-use super::Overlay;
+use super::{Layer, Overlay};
 use gpui::{prelude::FluentBuilder as _, *};
 use woke_filter_ui::Editor;
 use woke_panel::Edge;
+use woke_base::place::{self, Sides};
 use woke_price::frame::{Position, Screen, Start, floating};
 
 const FILE: &str = "loot-window.json";
@@ -14,24 +15,13 @@ const FILE: &str = "loot-window.json";
 const LEAST: (f64, f64) = (760., 420.);
 /// Closed this long, its pages are let go.
 const REST: std::time::Duration = std::time::Duration::from_secs(60);
-pub(super) struct LootWindow { pub editor: Entity<Editor>, /** Clicked after the check beside it: drawn over it. */ pub front: bool, pub opened: usize, /** Its key, and what takes the line off again. */ pub next_time: Option<(String, Task<()>)>, pub small: Option<Small>, /** The filter stays built while it's up. */ pub _showing: woke_filter_ui::Showing, pub _events: Subscription }
+pub(super) struct LootWindow { pub editor: Entity<Editor>, pub opened: usize, /** Its key, and what takes the line off again. */ pub next_time: Option<(String, Task<()>)>, pub small: Option<Small>, /** The filter stays built while it's up. */ pub _showing: woke_filter_ui::Showing, pub _events: Subscription }
 /// Minimized: where the bar is, and whether it was dragged there.
 #[derive(Clone, Copy)]
 pub(super) struct Small { at: Position, moved: bool }
-/// The edges a drag holds: -1 the left or top one, 1 the right or bottom one, 0 neither.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(super) struct Sides { x: i8, y: i8 }
-
-/// Sized by those edges; the ones across stay where they are.
 fn stretched(saved: Position, s: Start, by: Sides, d: (f64, f64), least: (f64, f64), screen: Screen) -> Position {
-    let axis = |side: i8, from: f64, long: f64, d: f64, least: f64, screen: f64| {
-        let room = if side < 0 { from + long } else { screen - from };
-        let to = (long + d * f64::from(side)).max(least.min(room)).min(room).round();
-        (if side < 0 { from + long - to } else { from }, to)
-    };
-    let (left, w) = axis(by.x, s.left, s.width, d.0, least.0, screen.w);
-    let (top, h) = axis(by.y, s.top, s.height, d.1, least.1, screen.h);
-    Position { x: left / screen.w * 100., y: top / screen.h * 100., w: if by.x == 0 { saved.w } else { Some(w) }, h: if by.y == 0 { saved.h } else { Some(h) } }
+    let to = place::stretched(s, by, d, least, screen);
+    Position { x: to.left / screen.w * 100., y: to.top / screen.h * 100., w: if by.x == 0 { saved.w } else { Some(to.width) }, h: if by.y == 0 { saved.h } else { Some(to.height) } }
 }
 /// Where the bar goes: on the left end of the title, or the right one of a window wholly on the right half.
 fn shrunk(b: Start, bar: f64, screen: Screen) -> Position {
@@ -133,15 +123,15 @@ impl Overlay {
     }
     pub(super) fn loot_placed(&self) { save(FILE, &self.loot_place) }
 
-    /// Over the check it stands beside, or under it: whichever was clicked last.
-    pub(super) fn loot_drawn(&self, front: bool, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let w = self.loot_up.as_ref().filter(|w| self.active && !self.hidden && w.front == front)?;
+    pub(super) fn loot_drawn(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let w = self.loot_up.as_ref().filter(|_| self.active && !self.hidden)?;
+        let front = self.layers.in_front(Layer::Loot);
         let b = self.loot_standing(screen);
         let edge = |id: &'static str, x: i8, y: i8, cursor: CursorStyle| div().id(id).absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, cx.listener(move |this, e, _, cx| { this.grab_loot(Some(Sides { x, y }), e, cx); cx.stop_propagation() }));
         use CursorStyle::{ResizeLeftRight as ACROSS, ResizeUpDown as DOWN, ResizeUpLeftDownRight as FALLS, ResizeUpRightDownLeft as RISES};
         let (fade, opened, z) = (super::fade_now(), w.opened, self.panel_zoom());
         let window = div().absolute().left(b.origin.x).top(b.origin.y).w(b.size.width).h(b.size.height).occlude()
-            .when(!front, |d| d.capture_any_mouse_down(cx.listener(|this, _, _, cx| { if let Some(w) = &mut this.loot_up { w.front = true } cx.notify() })))
+            .when(!front, |d| d.capture_any_mouse_down(cx.listener(|this, _, _, cx| this.raise(Layer::Loot, cx))))
             .child(woke_ui::look::window(z, div().relative().size_full().child(w.editor.clone()).children(w.next_time.as_ref().map(|n| super::dock::next_time_line(&n.0).top(px(44.))))))
             .when(w.small.is_none(), |d| d
                 .child(edge("loot-left", -1, 0, ACROSS).left_0().top(px(14.)).bottom(px(14.)).w(px(6.)))
@@ -160,21 +150,10 @@ impl Overlay {
 
 #[cfg(test)]
 mod tests {
-    use super::{Position, Screen, Sides, Start, grown, shrunk, stretched};
+    use super::{Position, Screen, Start, grown, shrunk};
     const S: Screen = Screen { w: 2000., h: 1000. };
-    const LEAST: (f64, f64) = (760., 420.);
     const FROM: Start = Start { left: 500., top: 100., width: 1000., height: 800. };
 
-    #[test]
-    fn the_edge_across_stays() {
-        let of = |x, y, dx, dy| { let p = stretched(Position::default(), FROM, Sides { x, y }, (dx, dy), LEAST, S); (p.x * 20., p.y * 10., p.w, p.h) };
-        assert_eq!(of(-1, 0, -100., 50.), (400., 100., Some(1100.), None));
-        assert_eq!(of(0, -1, 9., 30.), (500., 130., None, Some(770.)));
-        assert_eq!(of(1, 1, 100., 9000.), (500., 100., Some(1100.), Some(900.)));
-        // The least size and the screen's edge stop it.
-        assert_eq!(of(-1, -1, 9000., 9000.), (740., 480., Some(760.), Some(420.)));
-        assert_eq!(of(-1, -1, -9000., -9000.), (0., 0., Some(1500.), Some(900.)));
-    }
     #[test]
     fn small_and_back() {
         // In pixels: a share of the screen isn't exact.

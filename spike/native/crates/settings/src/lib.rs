@@ -11,6 +11,7 @@ pub mod dock;
 pub mod help;
 pub mod keys;
 pub mod merge;
+pub mod fresh;
 pub mod opens;
 pub mod played;
 
@@ -99,6 +100,12 @@ impl Settings {
         if kind == NET_WORTH { return self.reader }
         if self.book().removed.iter().any(|r| r == kind) { return false }
         self.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).is_none_or(|m| self.module_on(&m.id))
+    }
+    /// The module that tool is in, if this game has one.
+    pub fn switch_on(&mut self, kind: &str) {
+        if self.widget_on(kind) { return }
+        let of = self.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).map(|m| m.id.to_string());
+        if let Some(id) = of { self.set_module(&id, true) }
     }
     pub fn set_module(&mut self, id: &str, on: bool) {
         let woke = &mut self.value["woke"];

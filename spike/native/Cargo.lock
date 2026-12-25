@@ -7356,6 +7356,7 @@ dependencies = [
  "woke-tab",
  "woke-ui",
  "woke-web",
+ "woke-window",
 ]
 
 [[package]]
@@ -7363,7 +7364,6 @@ name = "woke-background"
 version = "0.0.0"
 dependencies = [
  "foldhash",
- "libc",
  "memchr",
  "memmap2",
  "regex",
@@ -7371,6 +7371,7 @@ dependencies = [
  "serde_json",
  "windows-sys 0.61.2",
  "woke-base",
+ "woke-clock",
  "woke-core",
  "woke-home",
  "woke-made-up",
@@ -7398,6 +7399,15 @@ dependencies = [
  "woke-core",
  "woke-net",
  "woke-price",
+]
+
+[[package]]
+name = "woke-clock"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+ "woke-base",
 ]
 
 [[package]]
@@ -7754,6 +7764,22 @@ dependencies = [
  "woke-base",
  "woke-made-up",
  "woke-net",
+]
+
+[[package]]
+name = "woke-window"
+version = "0.0.0"
+dependencies = [
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "serde_json",
+ "woke-base",
+ "woke-core",
+ "woke-feature",
+ "woke-ui",
 ]
 
 [[package]]
