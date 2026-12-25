@@ -79,7 +79,7 @@ impl Kept {
 pub fn move_size(entry: &mut Value, name: &str, beside: Option<f64>) -> bool {
     let Some(sizes) = entry["wokeSizes"].as_object_mut() else { return false };
     let Some(mut size) = sizes.shift_remove(name) else { return false };
-    let to = if beside.is_some() { BESIDE } else { "main" };
+    let to = if beside.is_some() { ROOMS[0] } else { "main" };
     if let (Some(list), Some(w)) = (beside, size["w"].as_f64()) { size["w"] = (w - list).max(ROOM).into() }
     if !sizes.contains_key(to) && size.is_object() { sizes.insert(to.into(), size); }
     true

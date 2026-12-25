@@ -120,7 +120,14 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head { Head::default() }
     /// Asked for on every draw: the trade site of an open search, a page of the wiki.
     fn beside(&mut self, _: &mut Window, _: &mut Context<Self>) -> Option<Beside> { None }
-to    /// Opened at a place: `{ "tab", "spot", .. }`, with the names of tab-bar/goto-targets.ts.
+    /// What `beside` has now.
+    fn room(&self) -> Room { Room::Site }
+    /// It shows a page of another site alone now, no list or card: the window is so wide and high
+    /// for as long, in shares of the game's window. The player's size for it is kept apart.
+    fn page(&self) -> Option<(f32, f32)> { None }
+    /// Shut, not only out of sight: what it needs only while open can go (a site). It's kept a minute, and `up` says when it's open again.
+    fn closed(&mut self, _: &mut Context<Self>) {}
+    /// Opened at a place: `{ "tab", "spot", .. }`, with the names of tab-bar/goto-targets.ts.
     fn go(&mut self, _to: &Value, _: &mut Window, _: &mut Context<Self>) {}
     /// It came into sight, or went: the overlay, its X, and its title bar alone count.
     fn shown(&mut self, _on: bool, _: &mut Context<Self>) {}
