@@ -22,7 +22,7 @@ use woke_loot::history::Part;
 use woke_ui::art;
 use woke_ui::text_input::{Field, FieldEvent};
 use crate::look::*;
-use woke_ui::widgets::{button, picture, shaded, tip};
+use woke_ui::widgets::{button, shaded, tip};
 
 /// 68rem wide; as tall as 85% of the game's window, at most this.
 pub const SIZE: (f32, f32) = (1088., 860.);
@@ -221,7 +221,7 @@ impl Editor {
         let small = self.small;
         div().absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).h(px(22.)).flex().items_center().gap(px(6.))
             .child(div().placed("small").flex().items_center().justify_center().w(px(20.)).h_full().cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Small))))
-            .child(div().placed("close").cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Close))))
+            .child(div().placed("close").cursor_pointer().child(woke_ui::parts::bits::close_coin(woke_ui::look::art(poe2))).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Close))))
     }
     fn tabs(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let f = self.p.filter.read(cx);
