@@ -169,6 +169,19 @@ fn press(keys: &[(VIRTUAL_KEY, bool)]) {
     unsafe { SendInput(&list, size_of::<INPUT>() as i32) };
 }
 
+/// The program in front if it isn't the test's: a key pressed now would be typed into it. The game minimised
+/// gives the front to whatever lies under it.
+fn foreign() -> Option<String> {
+    static OURS: Mutex<Vec<u32>> = Mutex::new(vec![]);
+    let h = unsafe { GetForegroundWindow() };
+    if h.is_invalid() || [&GAME, &BESIDE].iter().any(|w| w.load(Ordering::SeqCst) == h.0 as isize) { return None }
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+    let mut ours = OURS.lock().unwrap();
+    if !ours.contains(&pid) { *ours = of_test() }
+    (!ours.contains(&pid)).then(front_name)
+}
+
 /// Moves the mouse as a hand would: a jump by SetCursorPos never reaches a mouse hook.
 fn nudge(dx: i32, dy: i32) {
     let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, dwFlags: MOUSEEVENTF_MOVE, ..Default::default() } } };
@@ -947,6 +960,15 @@ fn came(what: &str, now: impl Fn() -> bool) -> String {
 fn has_front(h: &std::sync::atomic::AtomicIsize) -> bool { let h = h.load(Ordering::SeqCst); h != 0 && unsafe { GetForegroundWindow() }.0 as isize == h }
 /// The stand-in's window. None: it was shut.
 fn the_game() -> Option<HWND> { Some(GAME.load(Ordering::SeqCst)).filter(|h| *h != 0).map(|h| HWND(h as *mut _)) }
+/// The kind of window that gets a click where the mouse is, and whose child it is of. No title: a player's own could be there.
+fn under() -> String {
+    let mut at = POINT::default();
+    let h = unsafe { let _ = GetCursorPos(&mut at); WindowFromPoint(at) };
+    if h.is_invalid() { return "nothing".into() }
+    let kind = |h: HWND| { let mut class = [0u16; 80]; let n = unsafe { GetClassNameW(h, &mut class) }; String::from_utf16_lossy(&class[..n.max(0) as usize]) };
+    let top = unsafe { GetAncestor(h, GA_ROOT) };
+    if top == h || top.is_invalid() { kind(h) } else { format!("{} in {}", kind(h), kind(top)) }
+}
 /// Another program's window comes to the front. Windows lets it only while the game or it is there: else it's clicked, as a player would.
 fn other() -> String {
     let Some(game) = the_game() else { return "false: the game's window is shut".into() };
@@ -1097,6 +1119,7 @@ fn of_this_run(folder: &str) -> bool {
     at.is_absolute() && !folder.contains("..") && run().zip(real).is_some_and(|(run, real)| real != run && real.starts_with(&run))
 }
 
+/// Keys are pressed only while the game or a window of this test is in front, or none: else "false: <who> is in front".
 /// "key Shift+Space", "type map", "click 10 20", "move 10 20", "wheel -120", "drag 1 2 3 4",
 /// "shot name", "front", "got", "memory", "item <file>", "quit". "leave" shuts the game's
 /// window, "enter <title>" opens one, "sound 1500" is the loudest the app and its browsers were
@@ -1129,6 +1152,11 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
         let (what, rest) = line.split_once(' ').unwrap_or((&line, ""));
         let n: Vec<i32> = rest.split(' ').filter_map(|v| v.parse().ok()).collect();
         let mut told = String::new();
+        if matches!(what, "key" | "type" | "down") && let Some(who) = foreign() {
+            println!("NOTE {what} wasn't pressed: {who} is in front, which isn't the test's");
+            println!("did {what} false: {who} is in front");
+            continue
+        }
         match what {
             "key" => {
                 let Some(keys) = rest.split('+').map(named).collect::<Option<Vec<_>>>() else { println!("did key ?? {rest}"); continue };
@@ -1172,6 +1200,7 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
                 told = unsafe { OpenProcess(PROCESS_TERMINATE, false, one).is_ok_and(|p| { let ok = TerminateProcess(p, 0xC000_0005).is_ok(); let _ = CloseHandle(p); ok }) }.to_string()
             }
             "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
+            "under" => told = under(),
             "drag" => {
                 go(n[0], n[1]);
                 mouse(MOUSEEVENTF_LEFTDOWN, 0);

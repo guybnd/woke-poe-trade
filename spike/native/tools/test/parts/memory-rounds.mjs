@@ -18,7 +18,7 @@ export const MOST = 8
 export function read (line) {
   const m = /memory now: (\d+) MB \((.*?)\); app: heaps (\d+) of (\d+),.*? rest (\d+),/.exec(line)
   if (!m) return null
-  const of = kind => m[2].split(', ').filter(p => p.startsWith(`${kind} `)).reduce((n, p) => n + Number(p.slice(kind.length + 1)), 0)
+  const of = kind => m[2].split(', ').filter(w => w.startsWith(`${kind} `)).reduce((n, w) => n + Number(w.slice(kind.length + 1)), 0)
   return { all: Number(m[1]), app: of('app'), page: of('page'), used: Number(m[3]), held: Number(m[4]), rest: Number(m[5]) }
 }
 /** `[name, ok, what was seen]`. `seen`: what was read, by the number of rounds before it. */

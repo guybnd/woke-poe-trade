@@ -65,7 +65,7 @@ async function card (p, id) {
   return b && p.place('dock', `card ${id}`)
 }
 /** What could stand over the icons, for the message. */
-const inTheWay = async p => (p.asked ? `Open: ${(await p.tools())?.join(', ') || 'no tool'}. ` : '') + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
+const inTheWay = async p => `Under the mouse: ${await p.act('under')}. ` + (p.asked ? `Open: ${(await p.tools())?.join(', ') || 'no tool'}. ` : '') + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
 export async function mustCard (p, id) {
   await needIcon(p, id)
   const from = icon(p, id), b = await card(p, id)
@@ -172,6 +172,19 @@ const play = [
     await sleep(700)
     finds.check('with the mouse left on it the card is there after the overlay opened', await p.wait(() => p.place('dock', 'card whats-new'), 2500), await inTheWay(p))
     await p.keep('left-on-it')
+
+    // The overlay asks for the mouse again a moment after it opened. A card a real move has opened by then hears none of it.
+    await p.overlay(false)
+    await away(p)
+    await p.overlay(true)
+    await over(p, await needIcon(p, 'whats-new'))
+    let there = false, blinked = 0
+    for (const until = Date.now() + 2500; Date.now() < until; await sleep(20)) {
+      const now = !!p.place('dock', 'card whats-new')
+      if (there && !now) blinked++
+      there = now
+    }
+    finds.check('a card opened by a move right after the overlay stays open', there && !blinked, there ? `it went ${blinked} times` : await inTheWay(p))
     await p.overlay(false)
     await away(p)
   }, { covers: [] }),

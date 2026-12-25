@@ -7,6 +7,7 @@ import { playPart } from './fake/pc.mjs'
 
 const app = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake/loot-filter.mjs')
 const WRONG = {
+  'closing-key-after-a-hover': [['lost-key', /Shift \+ Space goes back to the game at its first press, also.*Escape goes back to the game at its first press, also/], ['key-leaks', /got none of the keys/]],
   'filter-help-page': [['dead', /the \? opens the page/], ['blank', /drawn there/], ['stays', /Close shuts it/], ['key-leaks', /the game got none/]],
   'filter-first-save': [['half', /writes the whole filter/], ['types-early', /nothing is typed before/], ['twice', /typed once/]],
   'auto-strictness': [['mid-map', /in the map it stays/], ['not-saved', /in the file too/], ['dead-undo', /Undo brings the old/], ['auto-types', /the game got no key/]],
