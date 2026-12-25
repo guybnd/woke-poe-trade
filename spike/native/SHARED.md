@@ -247,6 +247,9 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 - An item's name in a card gets its tooltip and menu as in a window:
   `names(d, named, ink.popups(), more)`. The menu works while the game has the keyboard, and
   goes with its card. What a line did is said by the icon.
+- A number typed on the card: `ink.box_of(name)` is the box when it's open, else draw the number with
+  `ink.types(name, now)` as its click. What was typed comes once, as `act(name, text)`; the card stays meanwhile.
+- `overlay(on)` hears the overlay open and shut. `PlayEvent::Overlay` opens it with nothing new.
 - `w.note(id, text, undo)` says something by the icon, with Undo when `undo` names what
   `act` gets for it.
 
@@ -290,6 +293,8 @@ A table in a window, whole: `crates/window/examples/table.rs`. In short:
 
 - Keep one `Table` and one `Sort` in your window. Filter and sort when the rows,
   the words or the sort change, never in `render`; then `table.top()`.
+- `Rows::key(|i| ..)` says what a row is, so the picked one stays picked when prices change the order;
+  `table.picked_key()` has it for a key press.
 - `Body::key` gives its key to `table.key(..)`; `Body::search_box` names the
   filter box. Then `/`, the arrows, Enter, Down out of the box and Escape in it
   work as in every table.
