@@ -1,0 +1,145 @@
+   0.02  ## screen 2560 1440 144
+   0.66  screen 2560x1440, stand-in in front: true
+   0.66  ## app 26972 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke scan results 2"
+   0.76    app: marks say {}
+   0.76    app: overlay where {"areas":[],"words":[]}
+   0.76    app: dock where {"areas":[],"words":[]}
+   0.76    app: filters where …\data\scan-results-poe2-49-55\user\Documents\My Games\Path of Exile
+   0.77    app: tools: nothing needs the page with no tool open
+   0.77    app: game: Woke scan results 2
+   0.77    app: filters where …\data\scan-results-poe2-49-55\user\Documents\My Games\Path of Exile 2
+   0.77    app: filters where …\data\scan-results-poe2-49-55\user\Documents\My Games\Path of Exile 2
+   0.77    app: window kept up by: dock
+   0.77    app: dock over the game: whats-new, runeshape-scan, net-worth
+   0.77    app: another one in front: in front is the game (0x2b301b8), the overlay is shut
+   0.77    app: filters where …\data\scan-results-poe2-49-55\user\Documents\My Games\Path of Exile 2
+   0.77    app: filters where …\data\scan-results-poe2-49-55\user\Documents\My Games\Path of Exile 2
+   0.77    app: info [personal] stash reader on.
+   0.77    app: info [game log] PoE 2: follows …\data\scan-results-poe2-49-55\Client2.txt from 497
+   0.78    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.78    app: data: read in 6.8 ms
+   0.79    app: overlay where {"areas":[["scroll",[904,61,689,660]],["filters",[928,68,641,578]],["name",[928,68,201,36]],["rarity",[1137,69,112,34]],["corrupted",[929,114,192,34]],["num-4",[1404,69,162,23]],["word",[1416,67,30,27]],["less",[1504,65,18,31]],["box ",[1523,65,21,31]],["more",[1545,65,18,31]],["num-6",[1404,97,162,23]],["word",[1416,94,53,29]],["swap",[1470,102,20,13]],["less",[1492,92,18,32]],["box ",[1511,93,33,31]],["more",[1545,92,18,32]],["num-11",[1404,125,162,23]],["word",[1416,122,66,29]],["less",[1492,120,18,32]],["box ",[1511,121,33,31]],["more",[1545,120,18,32]],["armour",[930,176,542,45]],["chip-8",[1480,176,87,45]],["row-1",[930,242,637,87]],["tier-1",[936,255,30,27]],["text",[1169,251,153,29]],["compared-1",[1356,258,41,21]],["min-1",[1411,252,70,34]],["box min",[1411,253,70,31]],["max-1",[1484,252,70,34]],["box max",[1484,253,70,31]],["any-value-1",[1383,252,26,34]],["slider-1",[1020,300,324,13]],["Any",[1412,295,45,23]],["Near",[1457,295,51,23]],["Top",[1509,295,44,23]],["empty-3",[1472,360,89,22]],["row-5",[929,386,639,38]],["tier-5",[938,391,30,27]],["words-5",[1131,390,249,30]],["row-6",[929,424,639,38]],["tier-6",[938,429,30,27]],["words-6",[1173,428,165,30]],["empty-4",[1472,470,89,22]],["row-2",[930,500,637,87]],["unfold-2",[936,513,62,27]],["tier-2",[1005,513,30,27]],["text",[1121,509,249,29]],["min-2",[1411,510,70,34]],["box min",[1411,511,70,31]],["max-2",[1484,510,70,34]],["box max",[1484,511,70,31]],["any-value-2",[1383,510,26,34]],["slider-2",[1003,558,358,13]],["Any",[1412,553,45,23]],["Near",[1457,553,51,23]],["Top",[1509,553,44,23]],["add-0",[920,591,551,45]],["box Add a mod to search for…",[968,595,464,41]],["new-group",[1481,599,95,32]],["all",[939,148,49,29]],["fold",[998,148,119,29]],["all-Base",[1127,150,54,24]],["all-Any",[1182,150,50,24]],["all-Near",[1233,150,60,24]],["all-Top",[1294,150,48,24]],["all-By value",[1343,150,109,24]],["search",[929,659,118,37]],["bulk",[1055,659,140,37]],["trade",[1476,660,92,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,712]],["edge-bottom",[900,730,697,7]],["corner",[1591,719,18,18]],["row-grip",[861,907,22,40]]],"words":[["Body Armour",[928,68,177,36]],["3",[1523,65,21,31]],["80",[1511,93,33,31]],["20",[1511,121,33,31]],["Armour: #",[1175,251,141,29]],["2959",[1411,253,70,31]],["",[1484,253,70,31]],["#% increased Armour",[1131,390,249,30]],["# to Armour",[1173,428,165,30]],["+# total to Strength ",[1127,509,237,29]],["31",[1411,511,70,31]],["",[1484,511,70,31]],["",[968,595,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   0.80    app: dock where {"areas":[["icon whats-new",[891,907,44,44]],["icon runeshape-scan",[942,907,43,44]],["icon net-worth",[993,907,43,44]]],"words":[]}
+   0.80    app: ready
+   0.81    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]]],"words":[]}
+   0.81    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon runeshape-scan",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]]],"words":[]}
+   0.83    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   0.84    app: league: Forbidden Rites
+   0.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   0.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   0.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   0.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   0.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   0.90    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   0.96    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   0.96    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   0.96    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   0.96    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   0.96    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   0.96    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   1.02    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   1.02    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   1.02    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   1.02    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   1.02    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   1.02    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   1.08    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   1.08    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   1.08    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   1.08    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   1.08    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   1.08    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   1.14    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   1.66  did front true
+   1.79    app: filters where …\data\scan-results-poe2-49-55\user\Documents\My Games\Path of Exile 2
+   2.37  did front true
+   2.49  did front true
+   2.52    app: filters where …\data\scan-results-poe2-49-55\user\Documents\My Games\Path of Exile 2
+   2.52    app: window kept up by: carried runes, dock
+   2.52    app: overlay where {"areas":[["carried-bar",[1281,1316,107,56]],["rune-power",[1287,1322,44,44]],["rune-moon",[1338,1322,44,44]],["row-grip",[1192,1325,22,40]]],"words":[]}
+   2.60    app: marks where [[1281,1316,107,56]]
+   2.60    app: overlay where {"areas":[["carried-bar",[1227,1260,107,56]],["rune-power",[1233,1266,44,44]],["rune-moon",[1284,1266,44,44]],["row-grip",[1192,1325,22,40]]],"words":[]}
+   2.63  did shot 0 0
+   2.63  did got 
+   2.65    app: marks where [[1227,1260,107,56]]
+   2.65    app: overlay where {"areas":[["carried-bar",[1227,1260,107,56]],["rune-power",[1233,1266,44,44]],["rune-moon",[1284,1266,44,44]],["row-grip",[1167,1325,22,40]]],"words":[]}
+   2.65    app: dock where {"areas":[["icon whats-new",[1197,1325,43,43]],["icon session-analytics",[1248,1325,43,43]],["icon runeshape-scan",[1299,1325,43,43]],["icon net-worth",[1350,1325,43,43]]],"words":[]}
+   2.69  did move 
+   2.71    app: marks where [[1227,1260,107,56],[1118,1132,375,152]]
+   3.26  did shot 0 0
+   3.39  did click 
+   3.69  did got click
+   3.69  did front true
+   3.72    app: window kept up by: dock
+   3.73    app: marks where []
+   3.73    app: overlay where {"areas":[["row-grip",[1167,1325,22,40]]],"words":[]}
+   3.77    app: overlay where {"areas":[["row-grip",[1141,1325,22,40]]],"words":[]}
+   3.77    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon session-analytics",[1222,1325,43,43]],["icon runeshape-scan",[1273,1325,43,43]],["icon regex-library",[1324,1325,43,43]],["icon net-worth",[1375,1325,43,43]]],"words":[]}
+   3.85    app: window kept up by: carried runes, dock
+   3.86    app: overlay where {"areas":[["carried-bar",[1227,1260,107,56]],["rune-power",[1233,1266,44,44]],["rune-moon",[1284,1266,44,44]],["row-grip",[1141,1325,22,40]]],"words":[]}
+   3.91    app: marks where [[1227,1260,107,56]]
+   3.91    app: overlay where {"areas":[["carried-bar",[1227,1260,107,56]],["rune-power",[1233,1266,44,44]],["rune-moon",[1284,1266,44,44]],["row-grip",[1167,1325,22,40]]],"words":[]}
+   3.91    app: dock where {"areas":[["icon whats-new",[1197,1325,43,43]],["icon session-analytics",[1248,1325,43,43]],["icon runeshape-scan",[1299,1325,43,43]],["icon net-worth",[1350,1325,43,43]]],"words":[]}
+   3.94  did move 
+   4.19    app: marks where [[1227,1260,107,56],[1118,1132,375,152]]
+   4.21  did move 
+   4.52    app: hotkey Alt + X
+   4.53    app: filters where …\data\scan-results-poe2-49-55\user\Documents\My Games\Path of Exile 2
+   4.56  did key 
+   4.57    app: overlay where {"areas":[["carried-bar",[1227,1260,56,56]],["rune-power",[1233,1266,44,44]],["row-grip",[1167,1325,22,40]]],"words":[]}
+   4.63    app: marks where [[1227,1260,57,56]]
+   4.63    app: overlay where {"areas":[["carried-bar",[1253,1260,56,56]],["rune-power",[1259,1266,44,44]],["row-grip",[1167,1325,22,40]]],"words":[]}
+   4.69  did move 
+   4.69    app: marks where [[1253,1260,56,56]]
+   4.79    app: window kept up by: dock
+   4.80    app: marks where []
+   4.80    app: overlay where {"areas":[["row-grip",[1167,1325,22,40]],["button undo",[1361,1281,50,27]]],"words":[["Taking to the next Remnant: list cleared",[1070,1281,280,27]]]}
+   4.85  did front true
+   4.85    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["button undo",[1361,1281,50,27]]],"words":[["Taking to the next Remnant: list cleared",[1070,1281,280,27]]]}
+   4.85    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon session-analytics",[1273,1325,43,43]],["icon net-worth",[1324,1325,43,43]],["button 91",[1057,1274,445,41]]],"words":[]}
+   4.85    app: hotkey Shift + Space
+   4.86    app: window kept up by: the open overlay
+   4.86    app: dock over the game: put away
+   4.89    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1192,1325,22,40]],["button undo",[1361,1281,50,27]]],"words":[["Taking to the next Remnant: list cleared",[1070,1281,280,27]]]}
+   4.89  did key 
+   4.89  did front false
+   5.02  did click 
+   5.02    app: filters where …\data\scan-results-poe2-49-55\user\Documents\My Games\Path of Exile 2
+   5.02    app: window kept up by: the open overlay, carried runes
+   5.04    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["grip",[11,664,79,33]],["carried-bar",[1253,1260,56,56]],["rune-power",[1259,1266,44,44]],["row-grip",[1192,1325,22,40]]],"words":[]}
+   5.07    app: marks where [[1253,1260,56,56]]
+   5.07    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["grip",[11,664,79,33]],["carried-bar",[1253,1260,56,56]],["rune-power",[1259,1266,44,44]],["row-grip",[1167,1325,22,40]]],"words":[]}
+   5.07    app: dock where {"areas":[["icon whats-new",[1197,1325,43,43]],["icon session-analytics",[1248,1325,43,43]],["icon runeshape-scan",[1299,1325,43,43]],["icon net-worth",[1350,1325,43,43]]],"words":[]}
+   5.18  did front false
+   5.19    app: the overlay is shut by overlay.rs:1061
+   5.19    app: window kept up by: carried runes, dock
+   5.19    app: dock over the game: whats-new, session-analytics, runeshape-scan, net-worth
+   5.19    app: overlay where {"areas":[["carried-bar",[1253,1260,56,56]],["rune-power",[1259,1266,44,44]],["row-grip",[1167,1325,22,40]]],"words":[]}
+   5.19    app: another one in front: in front is the game (0x2b301b8), the overlay is shut
+   5.23  did key 
+   5.23  did front true
+   5.29  did move 
+   5.29  did up 
+   5.29  did up 
+   5.29  did up 
+   5.29  did front true
+   5.29    app: hotkey Shift + Space
+   5.30    app: keys that nobody held any more counted as down, put right: 0x20
+   5.30    app: window kept up by: the open overlay, carried runes
+   5.30    app: dock over the game: put away
+   5.31    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["grip",[11,664,79,33]],["carried-bar",[1253,1260,56,56]],["rune-power",[1259,1266,44,44]],["row-grip",[1167,1325,22,40]]],"words":[]}
+   5.33  did key 
+   5.33  did front false
+   5.35    app: the overlay is open, the mouse is on it
+   5.65  did front false
+   5.65    app: the overlay is shut by overlay.rs:1061
+   5.65    app: window kept up by: carried runes, dock
+   5.65    app: dock over the game: whats-new, session-analytics, runeshape-scan, net-worth
+   5.65    app: overlay where {"areas":[["carried-bar",[1253,1260,56,56]],["rune-power",[1259,1266,44,44]],["row-grip",[1167,1325,22,40]]],"words":[]}
+   5.65    app: another one in front: in front is the game (0x2b301b8), the overlay is shut
+   5.69  did key 
+   5.69  did front true
+   5.75  did move 
+   5.75  did got 
+   5.75  did front true
+   6.07  ## left keys=[] clipboard=untouched

@@ -1,0 +1,112 @@
+   0.02  ## screen 2560 1440 144
+   0.88  screen 2560x1440, stand-in in front: true
+   0.88  ## app 12524 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke check 2"
+   0.98    app: marks say {}
+   0.98    app: overlay where {"areas":[],"words":[]}
+   0.98    app: dock where {"areas":[],"words":[]}
+   0.98    app: filters where …\data\price-check-own-poe2-43-49\user\Documents\My Games\Path of Exile
+   0.98    app: tools: nothing needs the page with no tool open
+   0.98    app: game: Woke check 2
+   0.98    app: filters where …\data\price-check-own-poe2-43-49\user\Documents\My Games\Path of Exile 2
+   0.99    app: filters where …\data\price-check-own-poe2-43-49\user\Documents\My Games\Path of Exile 2
+   0.99    app: window kept up by: dock
+   0.99    app: dock over the game: whats-new, net-worth
+   0.99    app: another one in front: in front is the game (0x14104d6), the overlay is shut
+   0.99    app: filters where …\data\price-check-own-poe2-43-49\user\Documents\My Games\Path of Exile 2
+   0.99    app: filters where …\data\price-check-own-poe2-43-49\user\Documents\My Games\Path of Exile 2
+   0.99    app: info [personal] stash reader on.
+   0.99    app: info [game log] PoE 2: follows …\data\price-check-own-poe2-43-49\Client2.txt from 497
+   0.99    app: filters where …\data\price-check-own-poe2-43-49\user\Documents\My Games\Path of Exile 2
+   0.99    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   1.00    app: data: read in 6.9 ms
+   1.01    app: overlay where {"areas":[["scroll",[904,61,689,660]],["filters",[928,68,641,578]],["name",[928,68,201,36]],["rarity",[1137,69,112,34]],["corrupted",[929,114,192,34]],["num-4",[1404,69,162,23]],["word",[1416,67,30,27]],["less",[1504,65,18,31]],["box ",[1523,65,21,31]],["more",[1545,65,18,31]],["num-6",[1404,97,162,23]],["word",[1416,94,53,29]],["swap",[1470,102,20,13]],["less",[1492,92,18,32]],["box ",[1511,93,33,31]],["more",[1545,92,18,32]],["num-11",[1404,125,162,23]],["word",[1416,122,66,29]],["less",[1492,120,18,32]],["box ",[1511,121,33,31]],["more",[1545,120,18,32]],["armour",[930,176,542,45]],["chip-8",[1480,176,87,45]],["row-1",[930,242,637,87]],["tier-1",[936,255,30,27]],["text",[1169,251,153,29]],["compared-1",[1356,258,41,21]],["min-1",[1411,252,70,34]],["box min",[1411,253,70,31]],["max-1",[1484,252,70,34]],["box max",[1484,253,70,31]],["any-value-1",[1383,252,26,34]],["slider-1",[1020,300,324,13]],["Any",[1412,295,45,23]],["Near",[1457,295,51,23]],["Top",[1509,295,44,23]],["empty-3",[1472,360,89,22]],["row-5",[929,386,639,38]],["tier-5",[938,391,30,27]],["words-5",[1131,390,249,30]],["row-6",[929,424,639,38]],["tier-6",[938,429,30,27]],["words-6",[1173,428,165,30]],["empty-4",[1472,470,89,22]],["row-2",[930,500,637,87]],["unfold-2",[936,513,62,27]],["tier-2",[1005,513,30,27]],["text",[1121,509,249,29]],["min-2",[1411,510,70,34]],["box min",[1411,511,70,31]],["max-2",[1484,510,70,34]],["box max",[1484,511,70,31]],["any-value-2",[1383,510,26,34]],["slider-2",[1003,558,358,13]],["Any",[1412,553,45,23]],["Near",[1457,553,51,23]],["Top",[1509,553,44,23]],["add-0",[920,591,551,45]],["box Add a mod to search for…",[968,595,464,41]],["new-group",[1481,599,95,32]],["all",[939,148,49,29]],["fold",[998,148,119,29]],["all-Base",[1127,150,54,24]],["all-Any",[1182,150,50,24]],["all-Near",[1233,150,60,24]],["all-Top",[1294,150,48,24]],["all-By value",[1343,150,109,24]],["search",[929,659,118,37]],["bulk",[1055,659,140,37]],["trade",[1476,660,92,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,712]],["edge-bottom",[900,730,697,7]],["corner",[1591,719,18,18]],["row-grip",[887,907,22,40]]],"words":[["Body Armour",[928,68,177,36]],["3",[1523,65,21,31]],["80",[1511,93,33,31]],["20",[1511,121,33,31]],["Armour: #",[1175,251,141,29]],["2959",[1411,253,70,31]],["",[1484,253,70,31]],["#% increased Armour",[1131,390,249,30]],["# to Armour",[1173,428,165,30]],["+# total to Strength ",[1127,509,237,29]],["31",[1411,511,70,31]],["",[1484,511,70,31]],["",[968,595,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   1.01    app: dock where {"areas":[["icon whats-new",[916,907,44,44]],["icon net-worth",[968,907,44,44]]],"words":[]}
+   1.01    app: ready
+   1.04    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.04    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon net-worth",[1299,1325,43,43]]],"words":[]}
+   1.05    app: asked: www.pathofexile.com/api/trade2/data/leagues
+   1.05    app: league: Forbidden Rites
+   1.11    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency
+   1.11    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Fragments
+   1.11    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Abyss
+   1.11    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=SoulCores
+   1.11    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Essences
+   1.11    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes
+   1.18    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=UncutGems
+   1.18    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Ritual
+   1.18    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Breach
+   1.18    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Delirium
+   1.18    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Expedition
+   1.18    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=LineageSupportGems
+   1.24    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Verisium
+   1.24    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Forgemarks
+   1.24    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Idols
+   1.24    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Vaal
+   1.24    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Waystones
+   1.24    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueWeapons
+   1.30    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueArmours
+   1.30    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueFlasks
+   1.30    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueCharms
+   1.30    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueJewels
+   1.30    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueAccessories
+   1.30    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueTablets
+   1.36    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Forbidden%20Rites&type=UniqueSanctumRelics
+   1.88  did front true
+   2.01    app: filters where …\data\price-check-own-poe2-43-49\user\Documents\My Games\Path of Exile 2
+   2.58  did got 
+   2.58  did item 
+   2.65  did move 
+   2.65    app: hotkey Ctrl + D
+   2.66    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 10 ms
+   2.67    app: check: copied 12.8 ms, built 17.6 ms
+   2.67    app: shown 18 ms after the key
+   2.67    app: overlay where {"areas":[["instant-name",[2269,783,183,38]],["instant-price",[2110,830,450,185]],["instant-graph",[2110,1030,450,173]],["24h",[2279,1039,59,37]],["3d",[2344,1039,46,37]],["7d",[2396,1039,46,37]],["instant-badge",[2257,1156,207,37]],["row-grip",[1218,1325,22,40]]],"words":[["price 14.05",[2110,830,450,185]]]}
+   2.67    app: overlay where {"areas":[["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,185]],["instant-graph",[1522,1030,502,212]],["24h",[1691,1039,59,37]],["3d",[1756,1039,46,37]],["7d",[1808,1039,46,37]],["instant-change",[1740,1152,65,39]],["instant-badge",[1669,1195,207,37]],["row-grip",[1218,1325,22,40]]],"words":[["price 14.05",[1522,830,502,185]]]}
+   2.68    app: window kept up by: a price card, the open overlay
+   2.68    app: dock over the game: put away
+   2.69  did key 
+   2.69    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,185]],["instant-graph",[1522,1030,502,212]],["24h",[1691,1039,59,37]],["3d",[1756,1039,46,37]],["7d",[1808,1039,46,37]],["instant-change",[1740,1152,65,39]],["instant-badge",[1669,1195,207,37]]],"words":[["price 14.05",[1522,830,502,185]]]}
+   2.93    app: steps: frame 18.5, render 18.6, painted 21.3, render 25.5, painted 26.4, render 40.4, painted 41.1, render 41.8, painted 42.1, frame 61.1, render 61.1, painted 61.5, frame 91.9, render 91.9, painted 92.3, frame 122.8, frame 153.5, frame 185.3, frame 216.4, frame 248.1, frame 279.1
+   3.11  did move 
+   3.27  did move 
+   3.27    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,185]],["instant-graph",[1522,1030,502,212]],["24h",[1691,1039,59,37]],["3d",[1756,1039,46,37]],["7d",[1808,1039,46,37]],["instant-change",[1740,1152,65,39]],["instant-badge",[1669,1195,207,37]],["item-tip",[1775,803,449,209]]],"words":[["price 14.05",[1522,830,502,185]],["Divine Orb",[1943,843,113,33]],["sells for 1 div",[1819,885,361,49]],["wiki, trade, copy, price check",[1948,956,215,27]]]}
+   3.30    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,185]],["instant-graph",[1522,1030,502,212]],["24h",[1691,1039,59,37]],["3d",[1756,1039,46,37]],["7d",[1808,1039,46,37]],["instant-change",[1740,1152,65,39]],["instant-badge",[1669,1195,207,37]],["item-tip",[1775,803,559,332]]],"words":[["price 14.05",[1522,830,502,185]],["Divine Orb",[1998,843,113,33]],["Randomises the numeric values of modifiers on an item",[1819,891,471,26]],["Right click this item then left click an item to apply it.",[1832,932,444,26]],["You have 34 in public tabs · 34 div",[1819,973,471,26]],["sells for 1 div",[1819,1008,471,49]],["wiki, trade, copy, price check",[2003,1079,215,27]]]}
+   3.66  did shot 0 0
+   3.66  did up 
+   3.66  did up 
+   3.66  did up 
+   3.66    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,185]],["instant-graph",[1522,1030,502,212]],["24h",[1691,1039,59,37]],["3d",[1756,1039,46,37]],["7d",[1808,1039,46,37]],["instant-change",[1740,1152,65,39]],["instant-badge",[1669,1195,207,37]]],"words":[["price 14.05",[1522,830,502,185]]]}
+   3.72  did move 
+   3.82    app: the overlay is shut by overlay.rs:1501
+   3.82    app: window kept up by: a price card, dock
+   3.82    app: window kept up by: dock
+   3.82    app: dock over the game: whats-new, net-worth
+   3.82    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   3.82    app: another one in front: in front is the game (0x14104d6), the overlay is shut
+   3.86  did key 
+   4.10  did front true
+   4.16  did move 
+   4.17  did up 
+   4.17  did up 
+   4.17  did up 
+   4.17  did front true
+   4.17    app: hotkey Shift + Space
+   4.18    app: keys that nobody held any more counted as down, put right: 0x1b
+   4.18    app: window kept up by: the open overlay
+   4.18    app: dock over the game: put away
+   4.18    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   4.21  did key 
+   4.21  did front false
+   4.23    app: the overlay is open, the mouse is on it
+   4.52  did front false
+   4.53    app: the overlay is shut by overlay.rs:1061
+   4.53    app: window kept up by: dock
+   4.53    app: dock over the game: whats-new, net-worth
+   4.53    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   4.53    app: another one in front: in front is the game (0x14104d6), the overlay is shut
+   4.56  did key 
+   4.56  did front true
+   4.63  did move 
+   4.63  did got Ctrl+C
+   4.63  did front true
+   4.95  ## left keys=[] clipboard=put back
