@@ -228,7 +228,7 @@ impl Rules {
     pub fn first_zone(self) -> &'static str { if self.is2() { "The Riverbank" } else { "the Twilight Strand" } }
     pub fn end_title(self) -> &'static str { if self.is2() { "End run (in the last act, this counts as finished)" } else { "End run (in act 10 this counts as finished)" } }
     pub fn bosses(self) -> &'static [Boss] { if self.is2() { &BOSSES2 } else { &BOSSES1 } }
-    fn chapters(self) -> &'static [i64] { if self.is2() { &CHAPTERS2 } else { &CHAPTERS1 } }
+    pub fn chapters(self) -> &'static [i64] { if self.is2() { &CHAPTERS2 } else { &CHAPTERS1 } }
     fn last(self) -> i64 { if self.is2() { 6 } else { 10 } }
     pub fn label(self, ch: i64) -> String {
         match self { Rules::Poe1 if ch == 11 => "Epilogue".into(), Rules::Poe2 if interlude(ch) => format!("Interlude {}", ch - 20), _ => format!("Act {ch}") }

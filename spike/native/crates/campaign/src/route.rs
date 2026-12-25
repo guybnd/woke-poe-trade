@@ -1,6 +1,7 @@
 //! The route: the guide's text read into steps, and the rules that move it on as
 //! you play. The text and its area table are the app's shared data files.
 use serde::Deserialize;
+use indexmap::IndexMap;
 use std::collections::{HashMap, HashSet};
 use woke_base::text::{is_space, trim, trim_end, trim_start};
 
@@ -15,7 +16,8 @@ impl From<Row> for Area {
 #[derive(Deserialize, Clone, Default)]
 #[serde(default)]
 pub struct Data {
-    pub areas: HashMap<String, Area>,
+    /// In the file's order: the search shows zones of one name in it.
+    pub areas: IndexMap<String, Area>,
     pub quests: HashMap<String, String>,
     /// Where the route starts, and its first town.
     pub start: Option<(String, String)>,
@@ -95,11 +97,14 @@ const CRAFT: &str = "Crafting recipe";
 const DIRS: [&str; 8] = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
 
 /// A typo in the guide's own files, which stay as they come.
-fn arena_name(name: &str) -> &str { if name == "The Bring King's Throne" { "The Brine King's Throne" } else { name } }
+pub fn arena_name(name: &str) -> &str { if name == "The Bring King's Throne" { "The Brine King's Throne" } else { name } }
 /// "Ryslatha, the Puppet Mistress" is "Ryslatha" on the card.
 pub fn short_boss(name: &str) -> &str { let n = name.split(',').next().unwrap_or(name); trim(n.strip_prefix("High Templar ").unwrap_or(n)) }
 
-struct Reader<'a> { data: &'a Data, area: String, last_town: String, portal: Option<String>, recipes: Vec<String>, craft_area: String }
+/// A `{kill|Hillock}` of a step's line: where you are before and after it, and
+/// the step's number.
+pub struct Fragment { pub raw: String, pub before: String, pub after: String, pub step: usize }
+struct Reader<'a> { data: &'a Data, area: String, last_town: String, portal: Option<String>, recipes: Vec<String>, craft_area: String, seen: Option<Vec<Fragment>> }
 impl Reader<'_> {
     fn enter(&mut self, id: &str) {
         if self.data.town(id) { self.last_town = id.into() }
@@ -146,14 +151,20 @@ impl Reader<'_> {
             _ => None,
         }
     }
-    fn line(&mut self, mut rest: &str) -> Vec<Part> {
+    /// `step`: the line is one, of this number.
+    fn line(&mut self, mut rest: &str, step: Option<usize>) -> Vec<Part> {
         let mut parts: Vec<Part> = vec![];
         while let Some(c) = rest.chars().next() {
             // "#comment": the route's writer's own notes.
             if c == '#' { break }
             if c == '{' {
                 match rest[1..].split_once('}').filter(|(raw, _)| !raw.is_empty()) {
-                    Some((raw, after)) => { parts.extend(self.part(raw)); rest = after; }
+                    Some((raw, after)) => {
+                        let before = step.filter(|_| self.seen.is_some()).map(|_| self.area.clone());
+                        parts.extend(self.part(raw));
+                        if let (Some(before), Some(step), Some(seen)) = (before, step, &mut self.seen) { seen.push(Fragment { raw: raw.into(), before, after: self.area.clone(), step }) }
+                        rest = after;
+                    }
                     None => rest = &rest[1..],
                 }
                 continue
@@ -184,9 +195,12 @@ fn number_after(s: &str, word: &str, spaces: bool) -> Option<i64> {
 }
 
 /// `sources`: the guide's files, in the order of the acts.
-pub fn read(sources: &[&str], data: &Data, options: Options) -> Route {
+pub fn read(sources: &[&str], data: &Data, options: Options) -> Route { go(sources, data, options, false).0 }
+/// With what its steps' lines are made of, for what is where.
+pub fn read_all(sources: &[&str], data: &Data, options: Options) -> (Route, Vec<Fragment>) { let (r, f) = go(sources, data, options, true); (r, f.unwrap_or_default()) }
+fn go(sources: &[&str], data: &Data, options: Options, all: bool) -> (Route, Option<Vec<Fragment>>) {
     let first = data.first();
-    let mut r = Reader { data, area: first.0.into(), last_town: first.1.into(), portal: None, recipes: vec![], craft_area: String::new() };
+    let mut r = Reader { data, area: first.0.into(), last_town: first.1.into(), portal: None, recipes: vec![], craft_area: String::new(), seen: all.then(Vec::new) };
     let mut out = Route::default();
     let mut old = 0;
     // Lines under a folded crafting line say how to get through the zone: they go to the next step.
@@ -209,7 +223,7 @@ pub fn read(sources: &[&str], data: &Data, options: Options) -> Route {
             if cond.contains(&false) { continue }
             if let Some(sub) = line.strip_prefix("#sub") {
                 if out.steps.is_empty() { continue }
-                let parts = r.line(trim_start(sub));
+                let parts = r.line(trim_start(sub), None);
                 let prev = out.steps.last_mut().expect("checked");
                 if let Some(level) = number_after(&text(&parts), "recommended level:", false) { prev.level = Some(level) }
                 else if !parts.is_empty() { held.as_mut().unwrap_or(&mut prev.subs).push(parts) }
@@ -217,7 +231,7 @@ pub fn read(sources: &[&str], data: &Data, options: Options) -> Route {
             }
             if line.starts_with('#') { continue }
             let before = r.area.clone();
-            let parts = r.line(line);
+            let parts = r.line(line, Some(out.steps.len()));
             if parts.is_empty() { continue }
             if let Some(prev) = out.steps.last_mut().filter(|_| is_craft_only(&parts)) {
                 if r.recipes.is_empty() { prev.crafts.push(CRAFT.into()) } else { prev.crafts.extend(r.recipes.iter().cloned()) }
@@ -232,7 +246,7 @@ pub fn read(sources: &[&str], data: &Data, options: Options) -> Route {
         }
     }
     out.last_fight = out.steps.iter().rposition(|s| s.fights(data));
-    out
+    (out, r.seen)
 }
 
 // ---- moving on ----
@@ -387,7 +401,7 @@ pub fn hint(step: &Step) -> Option<String> {
 pub struct Guide2 {
     pub commit: String,
     pub start: Option<(String, String)>,
-    pub areas: HashMap<String, Area>,
+    pub areas: IndexMap<String, Area>,
     /// The lowest and highest level the guide suggests for a zone.
     pub recommend: HashMap<String, (i64, i64)>,
     pub route: String,
@@ -450,7 +464,7 @@ impl Guide2 {
     /// Acts the guide has no steps for yet get a plain list of their zones from the
     /// game's own table, and the interludes, gone since act 5 came, go. Zones the
     /// game added to the guide's acts are named, with no steps.
-    pub fn with_zones(mut self, all: &HashMap<String, Area2>) -> Guide2 {
+    pub fn with_zones(mut self, all: &IndexMap<String, Area2>) -> Guide2 {
         let guided: HashSet<i64> = self.route.split('\n').filter_map(section_act).collect();
         let late = |a: &Area2| a.act.filter(|n| *n >= 5 && !guided.contains(n));
         let mut acts: Vec<i64> = all.values().filter(|a| a.kind == "act").filter_map(late).collect();

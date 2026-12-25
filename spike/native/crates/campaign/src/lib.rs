@@ -5,6 +5,7 @@
 pub mod acts;
 pub mod build;
 pub mod feature;
+pub mod offers;
 pub mod guide;
 pub mod lab;
 pub mod labs;

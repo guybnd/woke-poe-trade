@@ -8,13 +8,17 @@ publish = false
 woke-base = { path = "../base" }
 woke-background = { path = "../background" }
 woke-clock = { path = "../clock" }
+woke-core = { path = "../core" }
 woke-dock = { path = "../dock" }
+woke-net = { path = "../net" }
 woke-pob = { path = "../pob" }
+woke-search-rows = { path = "../search-rows" }
 woke-feature = { path = "../feature" }
 woke-settings = { path = "../settings" }
 woke-ui = { path = "../ui" }
 woke-window = { path = "../window" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+indexmap = { version = "2", features = ["serde"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

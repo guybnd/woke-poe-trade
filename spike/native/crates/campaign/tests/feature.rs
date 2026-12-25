@@ -17,7 +17,7 @@ use woke_settings::{Game, is_on};
 
 type Lines = Vec<(String, i64)>;
 #[derive(Default)]
-struct Fake { settings: Mutex<Value>, docs: Mutex<HashMap<String, Value>>, logs: Mutex<HashMap<String, Lines>>, asked: Mutex<Vec<String>>, locked: AtomicBool, faults: Mutex<Vec<String>> }
+struct Fake { settings: Mutex<Value>, docs: Mutex<HashMap<String, Value>>, logs: Mutex<HashMap<String, Lines>>, asked: Mutex<Vec<String>>, locked: AtomicBool, up: AtomicBool, opened: Mutex<Vec<(String, Value)>>, build: Mutex<Option<String>>, faults: Mutex<Vec<String>> }
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { Arc::new(self.settings.lock().unwrap().clone()) }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) { f(&mut self.settings.lock().unwrap()) }
@@ -37,6 +37,7 @@ impl App for Fake {
                 json!({ "path": name, "lines": lines }).to_string()
             }
             "character-sync" => "{}".into(),
+            "pob-xml" => return self.build.lock().unwrap().as_ref().map(|b| json!(b).to_string()).ok_or("no such file".into()),
             other => panic!("{other}"),
         })
     }
@@ -47,7 +48,9 @@ impl App for Fake {
     fn chat(&self, _: &str) -> u32 { 0 }
     fn search_stash(&self, _: &str) {}
     fn sound(&self, _: Sound) {}
-    fn open(&self, _: &str, _: Value) {}
+    fn open(&self, kind: &str, with: Value) { self.opened.lock().unwrap().push((kind.into(), with)) }
+    fn overlay_up(&self) -> bool { self.up.load(SeqCst) }
+    fn data_root(&self, _: Game) -> std::path::PathBuf { concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../renderer/public").into() }
     fn link(&self, _: &str) {}
     fn alert(&self, _: &str, _: &str) {}
     fn tell_page(&self, _: &str, _: Value) {}
@@ -365,4 +368,94 @@ fn a_locked_file_costs_no_timeline() {
     app.locked.store(false, SeqCst);
     d.end();
     assert_eq!(*whole.docs.lock().unwrap(), *app.docs.lock().unwrap());
+}
+
+/// Lines as the game writes them, a second between them.
+fn told_lines(said: &[&str]) -> Lines {
+    said.iter().enumerate().map(|(i, t)| { let l = format!("2026/12/25 10:00:{i:02} 1 a [INFO Client 1] {t}"); let at = woke_background::line_time(l.as_bytes()).unwrap(); (l, at) }).collect()
+}
+#[test]
+fn the_build_says_what_to_get() {
+    let lines = told_lines(&["Generating level 1 area \"1_1_1\" with seed 5", ": Mia (Witch) is now level 2", "Generating level 1 area \"1_1_town\" with seed 5"]);
+    let app = fake(Game::Poe1, &lines);
+    app.settings.lock().unwrap()["widgets"].as_array_mut().unwrap().push(json!({ "wmId": 21, "wmType": "woke-pob-builds", "activeBuild": "Showcase.xml", "buildsDir": "builds", "loadouts": {} }));
+    *app.build.lock().unwrap() = Some(std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../testing/fixtures/pob/Showcase.xml")).unwrap());
+    let d = Desk::new(&app, Game::Poe1);
+    d.open(Game::Poe1, lines.len());
+    let plan = |s: &Shown| s.guide.as_ref().and_then(|g| g.plan.clone());
+    let buys = |s: &Shown| plan(s).map(|p| p.buys.iter().map(|b| b.name.clone()).collect::<Vec<_>>()).unwrap_or_default();
+    let s = d.until("gems to buy in town", |s| !buys(s).is_empty());
+    let (first, tree) = (buys(&s)[0].clone(), s.guide.as_ref().unwrap().tree_key.clone());
+    assert_eq!(tree.as_deref(), Some("Alt + T"));
+    d.h.act(Do::Got(vec![first.clone()]));
+    d.until("bought", |s| plan(s).is_some() && !buys(s).contains(&first));
+    // Saved in PoB meanwhile, in a way nothing can be read from: as no build, until it can.
+    let was = app.build.lock().unwrap().take();
+    d.h.act(Do::Fresh);
+    d.until("no file", |s| plan(s).is_none());
+    *app.build.lock().unwrap() = was;
+    d.h.act(Do::Fresh);
+    d.until("again", |s| plan(s).is_some());
+    app.change(&mut |s| s["widgets"][0]["showBuild"] = false.into());
+    d.told(Game::Poe1);
+    d.until("not wanted", |s| plan(s).is_none());
+    app.change(&mut |s| s["widgets"][0]["showBuild"] = true.into());
+    d.told(Game::Poe1);
+    d.until("wanted", |s| plan(s).is_some());
+    d.all.played(Played::new(Game::Poe2, "Fate"));
+    d.until("the other game has none", |s| s.game == Game::Poe2 && s.guide.is_some() && plan(s).is_none());
+    d.end();
+    assert_eq!(entry(&app, GUIDE, Game::Poe1)["state"]["gemsGot"], json!([first]));
+}
+
+#[test]
+fn a_boss_with_viscera_is_named_in_its_zone() {
+    let lines = told_lines(&["Generating level 45 area \"2_6_5\" with seed 5", ": You have entered The Karui Fortress."]);
+    let app = fake(Game::Poe1, &lines);
+    let d = Desk::new(&app, Game::Poe1);
+    d.open(Game::Poe1, 0);
+    d.until("nowhere yet", |s| s.guide.as_ref().is_some_and(|g| g.viscera.is_empty()));
+    d.open(Game::Poe1, lines.len());
+    let s = d.until("there", |s| s.guide.as_ref().is_some_and(|g| !g.viscera.is_empty()));
+    assert_eq!(s.guide.as_ref().unwrap().viscera[0].name, "Ancestor's Club");
+    // The league's tool switched off, so is this.
+    app.change(&mut |s| s["woke"] = json!({ "off": ["wickerman"] }));
+    d.told(Game::Poe1);
+    d.until("off", |s| s.guide.as_ref().is_some_and(|g| g.viscera.is_empty()));
+    d.end();
+}
+
+#[test]
+fn the_keys() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let lines = evening(game, 5);
+        let app = fake(game, &lines);
+        let d = Desk::new(&app, game);
+        let at = |s: &Shown| s.guide.as_ref().and_then(|g| g.progress).map(|p| p.0);
+        d.all.key("woke-campaign:18:next");
+        d.until("a step on", |s| at(s) == Some(1));
+        d.all.key("woke-campaign:18:prev");
+        d.until("back", |s| at(s) == Some(0));
+        let hold = d.h.state().unwrap().guide.as_ref().unwrap().hold;
+        d.all.key("woke-campaign:18:card");
+        d.until("the card", |s| s.guide.as_ref().is_some_and(|g| g.hold == hold + 1));
+        d.h.act(Do::Start);
+        let run = |s: &Shown| s.timer.as_ref().and_then(|t| t.st.run.as_ref().map(|r| r.running_since.is_some()));
+        d.until("a run", |s| run(s) == Some(true));
+        d.all.key("woke-run-timer:19:pause");
+        d.until("paused", |s| run(s) == Some(false));
+        d.all.key("woke-run-timer:19:pause");
+        d.until("on again", |s| run(s) == Some(true));
+        // Its window comes with the overlay, and goes when it's there already.
+        d.all.key("woke-run-timer:19:splits");
+        let end = Instant::now() + Duration::from_secs(5);
+        while app.opened.lock().unwrap().is_empty() { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(2)); }
+        assert_eq!(*app.opened.lock().unwrap(), [(TIMER.to_string(), json!({ "tab": "splits" }))]);
+        app.change(&mut |s| s["widgets"][1]["wmWants"] = "show".into());
+        app.up.store(true, SeqCst);
+        d.all.key("woke-run-timer:19:splits");
+        d.end();
+        assert_eq!(app.settings()["widgets"][1]["wmWants"], "hide", "{game:?}");
+        assert_eq!(app.opened.lock().unwrap().len(), 1);
+    }
 }

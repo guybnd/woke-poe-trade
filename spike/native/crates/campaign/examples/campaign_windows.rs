@@ -7,13 +7,14 @@ fn main() {}
 #[path = "../../window/examples/stage/mod.rs"]
 mod stage;
 #[cfg(target_os = "linux")]
+mod made;
+#[cfg(target_os = "linux")]
 fn main() { linux::main() }
 #[cfg(target_os = "linux")]
 mod linux {
+use super::made::{Fake, evening, Lines};
 use super::stage::Run;
 use serde_json::{Value, json};
-use std::collections::HashMap;
-use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -27,53 +28,6 @@ use woke_feature::*;
 use woke_settings::Game;
 use woke_window::Body as _;
 
-type Lines = Vec<(String, i64)>;
-struct Fake { settings: Mutex<Value>, docs: Mutex<HashMap<String, Value>>, lines: Lines, links: Mutex<Vec<String>>, layout: Mutex<Result<String, String>> }
-impl App for Fake {
-    fn settings(&self) -> Arc<Value> { Arc::new(self.settings.lock().unwrap().clone()) }
-    fn change(&self, f: &mut dyn FnMut(&mut Value)) { f(&mut self.settings.lock().unwrap()) }
-    fn ask(&self, _: Option<Game>, op: &str, args: &Value) -> Asked {
-        let key = args["key"].as_str().unwrap_or("").to_string();
-        let mut docs = self.docs.lock().unwrap();
-        Ok(match op {
-            "doc-get-strict" => docs.get(&key).unwrap_or(&Value::Null).to_string(),
-            "doc-put" => { docs.insert(key, args["value"].clone()); "true".into() }
-            "doc-delete" => { docs.remove(&key); "true".into() }
-            "lab-layout-image" => return self.layout.lock().unwrap().clone().map(|u| json!(u).to_string()),
-            "game-log-range" => {
-                let (from, to) = (args["from"].as_i64().unwrap(), args["to"].as_i64().unwrap());
-                json!({ "path": "log", "lines": self.lines.iter().filter(|l| (from..=to).contains(&l.1)).map(|l| &l.0).collect::<Vec<_>>() }).to_string()
-            }
-            "character-sync" => "{}".into(),
-            other => panic!("{other}"),
-        })
-    }
-    fn read_back(&self, _: &str, since: Option<i64>, from: u64, to: u64) -> Vec<(String, Option<i64>)> {
-        self.lines[from as usize..to as usize].iter().filter(|l| since.is_none_or(|s| l.1 >= s.div_euclid(1000) * 1000)).map(|l| (l.0.clone(), Some(l.1))).collect()
-    }
-    fn chat(&self, _: &str) -> u32 { 0 }
-    fn search_stash(&self, _: &str) {}
-    fn sound(&self, _: Sound) {}
-    fn open(&self, _: &str, _: Value) {}
-    fn link(&self, url: &str) { self.links.lock().unwrap().push(url.into()) }
-    fn alert(&self, _: &str, _: &str) {}
-    fn tell_page(&self, _: &str, _: Value) {}
-    fn log(&self, line: &str) { println!("log: {line}") }
-}
-/// An evening's lines up to `part` of it, the last of them 20 s ago.
-fn evening(game: &str, scene: i64, part: f64) -> Lines {
-    let file = format!("{}/../../goldens/campaign/{game}.ndjson.gz", env!("CARGO_MANIFEST_DIR"));
-    let play = BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).lines().map(|l| serde_json::from_str::<Value>(&l.unwrap()).unwrap()).find(|l| l["kind"] == "play" && l["scene"] == scene).unwrap();
-    let mut out: Lines = vec![];
-    for s in play["steps"].as_array().unwrap() { for k in ["back", "live"] { for l in s[k].as_array().into_iter().flatten() {
-        let text = l[0].as_str().unwrap();
-        out.push((text.into(), woke_background::line_time(text.as_bytes()).unwrap()));
-    } } }
-    out.truncate((out.len() as f64 * part) as usize);
-    let by = (now_ms() - 20_000) / 1000 * 1000 - out.last().unwrap().1;
-    out.iter_mut().for_each(|l| l.1 += by);
-    out
-}
 struct Play { r: Run, app: Arc<Fake>, all: Features, runs: Handle<Levelling>, labs: Handle<Labs> }
 impl Play {
     fn new(out: &std::path::Path, tag: &str, game: Game, lines: Lines) -> Play {
@@ -90,7 +44,7 @@ impl Play {
         lab["hotkeyOverlay"] = "Alt + L".into();
         lab["notes"] = "Izaro's fountain first, then the font.".into();
         let entries = vec![entry(19, TIMER, TimerWindow::first(poe2)), lab];
-        let app = Arc::new(Fake { settings: Mutex::new(json!({ "widgets": [entry(18, GUIDE, json!({})), entries[0], entries[1]] })), docs: Mutex::default(), links: Mutex::default(), layout: Mutex::new(Ok(format!("https://www.poelab.com/labfiles/{}_uber.jpg", woke_base::time::utc_date(now_ms() as f64)))), lines });
+        let app = Arc::new(Fake { settings: Mutex::new(json!({ "widgets": [entry(18, GUIDE, json!({})), entries[0], entries[1]] })), docs: Mutex::default(), links: Mutex::default(), build: String::new(), layout: Mutex::new(Ok(format!("https://www.poelab.com/labfiles/{}_uber.jpg", woke_base::time::utc_date(now_ms() as f64)))), lines });
         let all = Features::new(app.clone(), Played::new(game, "Mirage"));
         let (runs, labs) = (all.add(Levelling::default), all.add(Labs::default));
         all.settings(&|_| true);

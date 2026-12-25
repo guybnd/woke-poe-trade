@@ -3,12 +3,12 @@
 //! the run's timeline. It saves where today's app does, so either can go on from
 //! the other: progress and runs in the tools' own settings, a file for each
 //! run's timeline.
-use crate::acts::{Campaign, Pill, table2};
+use crate::acts::{Campaign, Pill};
 use crate::build::{Plan, plan};
 use crate::guide::Guide;
 use crate::marks::Pin;
 use crate::place::{Progress, Seen, options};
-use crate::route::{Area2, Guide2, Step, hint, text};
+use crate::route::{Step, hint, text};
 use crate::runs::{Habits, Rules, Run, Store};
 use crate::timeline::{self, FOLDER, Timeline};
 use crate::timer::{Removed, Timer};
@@ -170,17 +170,7 @@ impl Default for Levelling {
 }
 impl Levelling {
     fn poe2(&self) -> bool { self.game == Game::Poe2 }
-    fn campaign(&self, cx: &Cx<Self>) -> Campaign {
-        if !self.poe2() { return Campaign::poe1() }
-        #[derive(Deserialize)]
-        struct Table { areas: HashMap<String, Area2> }
-        let data = cx.data_root().join("data/poe2");
-        let file = |name: &str| std::fs::read_to_string(data.join(name)).ok();
-        // The app's own when a newer one can't be read.
-        let guide: Guide2 = file("campaign-route.json").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| serde_json::from_str(include_str!("../../../../../renderer/public/data/poe2/campaign-route.json")).expect("the app's own file"));
-        let areas = file("areas.json").and_then(|t| serde_json::from_str::<Table>(&t).ok()).map_or_else(table2, |t| t.areas);
-        Campaign::poe2(guide, Some(&areas))
-    }
+    fn campaign(&self, cx: &Cx<Self>) -> Campaign { Campaign::load(&cx.data_root(), self.poe2()) }
 
     // ---- the settings ----
 

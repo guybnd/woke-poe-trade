@@ -207,7 +207,7 @@ struct GemRow { l: i64, #[serde(default)] a: Option<String>, #[serde(default)] s
 pub struct From(pub i64, pub String, pub String, pub String, pub String);
 pub struct Gems(HashMap<String, GemRow>);
 /// `name`: the item's own ("Combustion Support" where PoB says "Combustion"). `colour`: r, g, b or w.
-pub struct Known<'a> { pub name: String, pub level: i64, pub colour: &'a str, pub from: &'a [From], /** It has another gem's place in the list: a transfigured one. */ pub other: bool }
+pub struct Known<'a> { pub name: String, pub level: i64, pub colour: &'a str, /** The table says it; white otherwise. */ pub coloured: bool, pub from: &'a [From], /** It has another gem's place in the list: a transfigured one. */ pub other: bool }
 impl Gems {
     /// Packed with the app, as the page's own table is.
     pub fn load() -> &'static Gems {
@@ -215,11 +215,11 @@ impl Gems {
         &ALL
     }
     pub fn find(&self, name: &str) -> Option<Known<'_>> {
-        let known = |name: String| { let g = self.0.get(&name)?; Some(Known { name, level: g.l, colour: g.a.as_deref().unwrap_or("w"), from: &g.s, other: false }) };
+        let known = |name: String| { let g = self.0.get(&name)?; Some(Known { name, level: g.l, colour: g.a.as_deref().unwrap_or("w"), coloured: g.a.is_some(), from: &g.s, other: false }) };
         known(name.into()).or_else(|| known(format!("{name} Support"))).or_else(|| {
             // A transfigured gem has its base gem's colour and level, and nobody hands it out.
             let g = self.0.get(&name[..name.rfind(" of ").filter(|i| *i > 0)?])?;
-            Some(Known { name: name.into(), level: g.l, colour: g.a.as_deref().unwrap_or("w"), from: &[], other: true })
+            Some(Known { name: name.into(), level: g.l, colour: g.a.as_deref().unwrap_or("w"), coloured: g.a.is_some(), from: &[], other: true })
         })
     }
     /// Every gem of the campaign, by its own name.

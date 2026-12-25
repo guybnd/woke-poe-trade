@@ -8,7 +8,7 @@ use woke_feature::log::Opened;
 use woke_feature::*;
 use woke_settings::Game;
 
-struct Fake { settings: Mutex<Value>, asked: Mutex<Vec<String>>, links: Mutex<Vec<String>>, answer: Mutex<Result<Option<String>, String>> }
+struct Fake { up: std::sync::atomic::AtomicBool, opened: Mutex<Vec<String>>, settings: Mutex<Value>, asked: Mutex<Vec<String>>, links: Mutex<Vec<String>>, answer: Mutex<Result<Option<String>, String>> }
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { Arc::new(self.settings.lock().unwrap().clone()) }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) { f(&mut self.settings.lock().unwrap()) }
@@ -21,7 +21,8 @@ impl App for Fake {
     fn chat(&self, _: &str) -> u32 { 0 }
     fn search_stash(&self, _: &str) {}
     fn sound(&self, _: Sound) {}
-    fn open(&self, _: &str, _: Value) {}
+    fn open(&self, kind: &str, _: Value) { self.opened.lock().unwrap().push(kind.into()) }
+    fn overlay_up(&self) -> bool { self.up.load(std::sync::atomic::Ordering::SeqCst) }
     fn link(&self, url: &str) { self.links.lock().unwrap().push(url.into()) }
     fn alert(&self, _: &str, _: &str) {}
     fn tell_page(&self, _: &str, _: Value) {}
@@ -31,7 +32,7 @@ const PIC: &str = "https://www.poelab.com/labfiles/2099-01-01_x.jpg";
 struct Desk { app: Arc<Fake>, all: Features, h: Handle<Labs> }
 impl Desk {
     fn new(game: Game) -> Desk {
-        let app = Arc::new(Fake { settings: Mutex::new(json!({ "widgets": [{ "wmId": 7, "wmType": LAB, "defaultDifficulty": "merciless", "urls": { "uber": "https://www.poelab.com/mine" } }] })), asked: Mutex::default(), links: Mutex::default(), answer: Mutex::new(Ok(Some(PIC.into()))) });
+        let app = Arc::new(Fake { up: Default::default(), opened: Mutex::default(), settings: Mutex::new(json!({ "widgets": [{ "wmId": 7, "wmType": LAB, "defaultDifficulty": "merciless", "urls": { "uber": "https://www.poelab.com/mine" } }] })), asked: Mutex::default(), links: Mutex::default(), answer: Mutex::new(Ok(Some(PIC.into()))) });
         let all = Features::new(app.clone(), Played::new(game, ""));
         let h = all.add(Labs::default);
         all.settings(&|_| true);
@@ -152,4 +153,24 @@ fn not_by_itself_and_not_in_the_other_game() {
     two.went("Labyrinth_Airlock", 33, "Aspirants' Plaza");
     std::thread::sleep(Duration::from_millis(30));
     assert!(!two.h.state().unwrap().shows() && two.asked().is_empty());
+}
+
+#[test]
+fn the_key_with_the_overlay_up_is_the_windows() {
+    let d = Desk::new(Game::Poe1);
+    let wants = |d: &Desk| d.app.settings()["widgets"][0]["wmWants"].clone();
+    d.app.up.store(true, std::sync::atomic::Ordering::SeqCst);
+    d.all.key("woke-lab:7:overlay");
+    d.until("the window", |s| !s.held && here(s, Lab::Merciless));
+    assert_eq!(*d.app.opened.lock().unwrap(), [LAB]);
+    d.all.key("woke-lab:7:overlay");
+    d.until("shut", |s| s.open.is_none() && s.layout.is_none());
+    assert_eq!(wants(&d), "hide");
+    // Its icon put away, no card can come: the window is there once the overlay is.
+    d.app.up.store(false, std::sync::atomic::Ordering::SeqCst);
+    d.app.settings.lock().unwrap()["woke"] = json!({ "dock": { "hidden": ["lab"] } });
+    d.all.settings(&|_| true);
+    d.all.key("woke-lab:7:overlay");
+    d.until("waiting", |s| !s.held && here(s, Lab::Merciless));
+    assert_eq!(wants(&d), "show");
 }

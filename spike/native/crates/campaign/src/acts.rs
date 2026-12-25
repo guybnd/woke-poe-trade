@@ -1,8 +1,10 @@
 //! What the guide needs to know about the game it runs in: its route, its areas,
 //! and how to read an area id.
-use crate::route::{self, Area2, Data, Guide2, Options, Route};
+use crate::route::{self, Area2, Data, Fragment, Guide2, Options, Route};
 use crate::words::gap;
+use indexmap::IndexMap;
 use std::collections::HashMap;
+use std::path::Path;
 
 /// PoE 1's guide, act by act, and its areas: the page's own files.
 const ACTS: [&str; 10] = [
@@ -53,8 +55,17 @@ pub struct Campaign {
 }
 impl Campaign {
     pub fn poe1() -> Campaign { Campaign { poe2: false, data: serde_json::from_str(AREAS).expect("the app's own file"), guide: Guide2::default(), lower: HashMap::new() } }
+    /// From the shared data in use; the app's own where one can't be read.
+    pub fn load(data_root: &Path, poe2: bool) -> Campaign {
+        if !poe2 { return Campaign::poe1() }
+        let data = data_root.join("data/poe2");
+        let file = |name: &str| std::fs::read_to_string(data.join(name)).ok();
+        let guide: Guide2 = file("campaign-route.json").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| serde_json::from_str(include_str!("../../../../../renderer/public/data/poe2/campaign-route.json")).expect("the app's own file"));
+        let areas = file("areas.json").and_then(|t| serde_json::from_str::<Table2>(&t).ok()).map_or_else(table2, |t| t.areas);
+        Campaign::poe2(guide, Some(&areas))
+    }
     /// `areas`: the game's own table (data/poe2/areas.json); without it, the guide as it is.
-    pub fn poe2(guide: Guide2, areas: Option<&HashMap<String, Area2>>) -> Campaign {
+    pub fn poe2(guide: Guide2, areas: Option<&IndexMap<String, Area2>>) -> Campaign {
         let mut guide = areas.map_or_else(|| guide.clone(), |a| guide.clone().with_zones(a));
         let data = Data { areas: std::mem::take(&mut guide.areas), start: guide.start.clone().or(Some(("G1_1".into(), "G1_town".into()))), ..Data::default() };
         let lower = data.areas.keys().map(|id| (id.to_lowercase(), id.clone())).collect();
@@ -63,6 +74,8 @@ impl Campaign {
     pub fn route(&self, options: Options) -> Route {
         if self.poe2 { route::read(&[&self.guide.route], &self.data, options) } else { route::read(&ACTS, &self.data, options) }
     }
+    /// PoE 1's league-start route, with what its lines are made of.
+    pub fn all_of_it(&self) -> (Route, Vec<Fragment>) { route::read_all(&ACTS, &self.data, Options::default()) }
     pub fn area_id<'a>(&'a self, id: &'a str) -> &'a str { self.lower.get(&id.to_lowercase()).map_or(id, |s| s) }
     pub fn area_name(&self, id: &str) -> String { self.data.areas.get(self.area_id(id)).map_or(id, |a| &a.name).into() }
     pub fn act_of(&self, id: &str) -> Option<i64> {
@@ -122,8 +135,8 @@ impl Campaign {
 }
 
 /// The app's own copy of PoE 2's area table, for when no newer one came.
-pub fn table2() -> HashMap<String, Area2> {
-    #[derive(serde::Deserialize)]
-    struct File { areas: HashMap<String, Area2> }
-    serde_json::from_str::<File>(include_str!("../../../../../renderer/public/data/poe2/areas.json")).expect("the app's own file").areas
+#[derive(serde::Deserialize)]
+struct Table2 { areas: IndexMap<String, Area2> }
+pub fn table2() -> IndexMap<String, Area2> {
+    serde_json::from_str::<Table2>(include_str!("../../../../../renderer/public/data/poe2/areas.json")).expect("the app's own file").areas
 }
