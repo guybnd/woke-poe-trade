@@ -317,7 +317,7 @@ All shared looks come from `woke_ui::parts`, by what they are:
 | A bar for what scrolls | Nothing to do: in a tool's window all that has `overflow_y_scroll` and an id, and every `list` (give it `reset_with_uniform_height`), gets the game's bar while there is more than fits, and its rows are that much narrower. Heads that stay over such rows: `Table::heads`, or `look::BAR` more at the right. `scrollbar` is only for a popup and the search |
 | An item by name; a price with its coin | `item`; `price`: `window_price` in a window, `price_text` in the price check |
 | How old prices are, at the foot of a window | `states::age_light`: the light, "just now", and the source on hover; give it the minutes after which it turns yellow and red |
-| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented` (`segmented_told`: with words on hover); `bits::toggle` (`bits::check` without words; `bits::slide` is the loot filter's own) |
+| Tabs; a dropdown; one that is a chip; one of a few buttons; a switch | `tabs`; `choose`; `choose::drop_chip`; `choose::segmented` (`segmented_told`: with words on hover); `bits::toggle` (`bits::check` without words; `bits::slide` is the loot filter's own) |
 | Words in small capitals | `.label(size)` with today's letter spacing: `.spaced(0.04)` for heads and buttons, 0.03 chips and switches, 0.05 tabs. The shared parts have it |
 | What stands in a toolbar | `.min_h(look::row_height())`, so chips and switches are as high as the search box |
 | A menu or a popover | `popup` |
