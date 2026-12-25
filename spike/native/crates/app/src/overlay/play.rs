@@ -94,7 +94,8 @@ impl Overlay {
         if !self.active { platform::open_overlay_now() }
     }
     fn open_page(&mut self, page: &str, cx: &mut Context<Self>) {
-        self.settings_page(Some(page), cx);
+        // It is only a part of its page there.
+        if page == "Icon row" { self.settings_at(serde_json::json!({ "page": page, "find": page }), cx) } else { self.settings_page(Some(page), cx) }
         if !self.active { platform::open_overlay_now() }
     }
 }

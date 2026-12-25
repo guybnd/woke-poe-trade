@@ -16,6 +16,6 @@ impl Render for Card {
 /// `rows`: keys as the settings write them ("Ctrl + Z"), and what they do.
 pub fn help(id: impl Into<ElementId>, lead: impl Into<SharedString>, rows: Vec<(&'static str, &'static str)>) -> Stateful<gpui::Div> {
     let (lead, rows): (SharedString, Vec<(SharedString, SharedString)>) = (lead.into(), rows.into_iter().map(|(k, s)| (k.into(), s.into())).collect());
-    super::bits::coin_of("info", 24.).placed(id)
+    super::bits::coin_of("info", 24.).placed(id).cursor(crate::cursors::HELP)
         .tooltip(move |_, cx| cx.new(|_| Card { lead: lead.clone(), rows: rows.clone() }).into())
 }

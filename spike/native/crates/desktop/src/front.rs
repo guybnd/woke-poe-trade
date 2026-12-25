@@ -34,6 +34,39 @@ pub fn missed(front: Front, seen: Seen) -> bool {
 /// opened, by its key, Escape or a line on its way there: that shuts it.
 pub fn told_again(kept: bool, asked: bool) -> bool { kept && !asked }
 
+/// Escape while the overlay lies over the game without the keyboard: the app's own hotkey then, as the game would open
+/// its menu. Of no use to anybody else, so it is given back the moment that's over.
+#[derive(Debug, Default)]
+pub struct Escape { kept: bool, held: bool }
+impl Escape {
+    /// The overlay is open and Windows refused it the front, or no longer.
+    pub fn kept(&mut self, on: bool) { self.kept = on }
+    /// It came. True: the overlay shuts.
+    pub fn pressed(&mut self) -> bool { self.held |= self.kept; self.kept }
+    /// The player let go of it, or has left the game.
+    pub fn let_go(&mut self) { self.held = false }
+    /// The app is to have it. Also while the press that shut the overlay is held: Windows repeats it, for the game else.
+    pub fn wants(&self) -> bool { self.kept || self.held }
+}
+
+/// The check's key pressed once more, with Ctrl held all along. As the check opens the app lets go of that Ctrl, for
+/// plain clicks there, and its hotkeys are off: the D would be a plain one, a skill of the game's.
+#[derive(Debug, Default)]
+pub struct Again { lifted: bool, opens: bool, kept: bool }
+impl Again {
+    /// The app let go of a Ctrl the player holds.
+    pub fn lifted(&mut self) { self.lifted = true }
+    /// The player let go of it, or pressed it anew.
+    pub fn ctrl(&mut self) { self.lifted = false }
+    pub fn is_lifted(&self) -> bool { self.lifted }
+    /// The overlay is on its way to the front, for this key or another.
+    pub fn opens(&mut self, on: bool) { self.opens = on }
+    /// It lies over the game without the keyboard: the key checks once more there.
+    pub fn kept(&mut self, on: bool) { self.kept = on }
+    /// The key alone is the app's, and the key with what is held beside it, where the hotkeys are off.
+    pub fn wants(&self) -> (bool, bool) { (self.lifted && (self.opens || self.kept), self.opens) }
+}
+
 /// A window with a title the app looks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Named { pub title: String, /** One of the game's own programs has it. */ pub real: bool }
@@ -101,6 +134,44 @@ mod tests {
         assert!(r.rested(again) && r.takes());
         r.mouse(false);
         assert!(!r.takes() && !r.rested(again), "gone, clicks are the game's at once");
+    }
+    #[test]
+    fn a_second_d_with_ctrl_held_is_never_the_games() {
+        let mut a = Again::default();
+        assert_eq!(a.wants(), (false, false), "played: D is the game's");
+        a.lifted();
+        assert_eq!(a.wants(), (false, false));
+        a.opens(true);
+        assert_eq!(a.wants(), (true, true));
+        // Refused the front: the hotkeys are on, and Ctrl is up for Windows.
+        a.opens(false);
+        a.kept(true);
+        assert_eq!(a.wants(), (true, false));
+        assert!(a.is_lifted(), "nor a letter for the overlay");
+        a.ctrl();
+        assert_eq!((a.wants(), a.is_lifted()), ((false, false), false), "let go: D is the game's again");
+        // A quick tap: nothing was lifted.
+        a.kept(false);
+        a.opens(true);
+        assert_eq!(a.wants(), (false, true));
+    }
+    #[test]
+    fn escape_is_the_apps_only_over_the_game_without_the_keyboard() {
+        let mut e = Escape::default();
+        assert!(!e.wants() && !e.pressed(), "the game's");
+        e.kept(true);
+        assert!(e.wants() && e.pressed());
+        // Shut now, and the key still down.
+        e.kept(false);
+        assert!(e.wants() && !e.pressed(), "a repeat isn't the game's, and does nothing");
+        e.let_go();
+        assert!(!e.wants());
+        // It went another way: clicked, shut by its key, or the player left.
+        e.kept(true);
+        e.let_go();
+        assert!(e.wants(), "the end of an Escape from before");
+        e.kept(false);
+        assert!(!e.wants());
     }
     #[test]
     fn an_overlay_windows_refused_stays_until_the_player_goes_back() {

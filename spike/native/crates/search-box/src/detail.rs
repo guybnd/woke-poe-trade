@@ -95,6 +95,7 @@ impl Detail {
         woke_panel::item_tip::prepare(data);
         let beast = matches!(&e.what, What::Price(p) if &*p.kind == "Beast");
         let tips = if unique.is_none() && !beast { None } else { read_tips(data) };
+        let tips = tips.as_deref();
         let base = match &e.what {
             What::Item(t) if t.ns == Namespace::Item => Some(&*t.ref_name),
             What::Price(p) if &*p.kind == "BaseType" => Some(&*p.name),

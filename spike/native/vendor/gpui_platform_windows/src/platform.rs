@@ -123,7 +123,7 @@ impl WindowsPlatformState {
     fn new() -> Self {
         let callbacks = PlatformCallbacks::default();
         let jump_list = JumpList::new();
-        let current_cursor = load_cursor(CursorStyle::Arrow);
+        let current_cursor = load_cursor(CursorStyle::Arrow, unsafe { windows::Win32::UI::HiDpi::GetDpiForSystem() });
 
         Self {
             callbacks,
@@ -1066,14 +1066,26 @@ impl Platform for WindowsPlatform {
     }
 
     fn set_cursor_style(&self, style: CursorStyle) {
-        let hcursor = load_cursor(style);
+        let windows: SmallVec<[_; 4]> = self
+            .raw_window_handles
+            .read()
+            .iter()
+            .filter_map(|handle| window_from_hwnd(handle.as_raw()))
+            .collect();
+        // As big as the display of the window under the mouse has it.
+        let scale = windows
+            .iter()
+            .find(|window| window.state.hovered.get())
+            .or(windows.first())
+            .map_or(1.0, |window| window.state.scale_factor.get());
+        let hcursor = load_cursor(style, dpi_of(scale));
         if self.inner.state.current_cursor.get().map(|c| c.0) != hcursor.map(|c| c.0) {
-            self.post_message(
-                WM_GPUI_CURSOR_STYLE_CHANGED,
-                WPARAM(self.inner.validation_number),
-                LPARAM(hcursor.map_or(0, |c| c.0 as isize)),
-            );
             self.inner.state.current_cursor.set(hcursor);
+            // At once, not by a posted message: Windows asks for the cursor before it tells of a move,
+            // so what the mouse came to rest on would keep the last thing's until it moved again.
+            for window in &windows {
+                window.set_cursor(hcursor);
+            }
         }
     }
 

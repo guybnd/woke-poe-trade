@@ -341,7 +341,7 @@ impl Ranks {
         let Some(b) = &self.bases else { return div().into_any_element() };
         let f = self.p.filter.read(cx);
         let poe2 = f.poe2();
-        let line = |ink: Rgba| div().placed(at).reach().flex().flex_none().items_center().gap(px(6.)).h(px(ROW)).pl(px(5.)).pr(px(8.)).border_l(px(3.)).border_color(ink).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.04)));
+        let line = |ink: Rgba| div().placed(at).reach().flex().flex_none().items_center().gap(px(6.)).h(px(ROW)).pl(px(5.)).pr(px(8.)).border_l(px(3.)).border_color(ink).cursor(woke_ui::cursors::ROW).hover(|s| s.bg(ca(0xffffff, 0.04)));
         let art = |a: Option<&str>| match a { Some(a) => item_picture(a, 26.), None => div().flex_none().size(px(26.)).into_any_element() };
         let name = |open: bool, words: &'static str, n: usize| div().flex().flex_1().min_w_0().items_center().gap(px(6.)).label(MD).text_color(GOLD_HI).child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).w(px(9.))).child(words).child(div().num(XS).text_color(FAINT).child(n.to_string()));
         let picked = |d: gpui::Stateful<gpui::Div>| d.bg(ca(0xe6c88a, 0.12)).shadow(vec![shadow(0., 0., 0., 1., GOLD_HI, true)]);

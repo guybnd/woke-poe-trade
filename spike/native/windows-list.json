@@ -968,7 +968,7 @@
    "proof": "`crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "a"
   },
   {
@@ -983,7 +983,7 @@
    "proof": "`crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "a"
   },
   {
@@ -1956,7 +1956,7 @@
    "proof": "The second process ends within 2 s, the first goes on; picture of the note \"Woke PoE Trade is already running\".",
    "needs": "a build with 95f0f447d",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2084,7 +2084,7 @@
    "proof": "A file in `<kept>/crash-reports/` that names the right game; the notice offers it. Don't send it.",
    "needs": "a build with 95f0f447d",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3235,7 +3235,7 @@
    "proof": "A test or the packaging compares crates/dock/data with the app's own list of news.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "a"
   },
   {
@@ -3285,6 +3285,38 @@
    "leaves": "",
    "proven": true,
    "group": "b"
+  },
+  {
+   "id": "checkboxes-and-switches",
+   "row": "Checkboxes and switches",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Open Settings and the loot filter; switch something on and off in each.",
+   "proof": "Settings has the game's coin, ticked when on; the loot filter's coin slides, with On or Off beside it.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
+  },
+  {
+   "id": "age-of-prices-in-market",
+   "row": "Age of prices in Market",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Open Market, its Prices page, and in PoE 1 Flips, just after prices came in.",
+   "proof": "At the foot a green light and how old the prices are.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
   }
  ],
  "not_sorted_yet": []

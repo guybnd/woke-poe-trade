@@ -11,7 +11,7 @@ const RIGHT = { 'ready-note': 'UNPROVEN', 'second-start': 'PASS', 'fullscreen-wa
 const WRONG = [
   ['ready-note', 'no-note', /the note was there/], ['ready-note', 'stays', /the note was there/], ['ready-note', 'greets-again', /does not come again/],
   ['second-start', 'both-run', /within 2 s/], ['second-start', 'silent', /says that it runs/],
-  ['fullscreen-warning', 'no-warning', /said once/], ['fullscreen-warning', 'warns-twice', /not again/], ['fullscreen-warning', 'always-warns', /Windowed Fullscreen/],
+  ['fullscreen-warning', 'no-warning', /said once/], ['fullscreen-warning', 'warns-twice', /not again/], ['fullscreen-warning', 'always-warns', /Windowed Fullscreen/], ['fullscreen-warning', 'other-file', /said once/], ['fullscreen-warning', 'reads-once', /once the file says/],
   ['app-notices', 'dead', /takes it away/], ['app-notices', 'comes-back', /stays away/], ['app-notices', 'no-word', /damaged settings file is told/],
   ['crash-reports', 'no-report', /one report/], ['crash-reports', 'other-game', /one report/], ['crash-reports', 'not-offered', /offers the report/],
   ['new-league-items', 'takes-damaged', /damaged download is told/], ['new-league-items', 'never', /taken up/], ['new-league-items', 'not-known', /can be checked/], ['new-league-items', 'forgets', /after a restart/]

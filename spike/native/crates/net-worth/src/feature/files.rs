@@ -1,8 +1,10 @@
 //! A league's saved files: the small ones the dock needs are always there, the
 //! rest is read when a window asks for it or a read of your stash is counted.
+use crate::away::Away;
 use crate::baseline::Baseline;
 use crate::glance::Glance;
 use crate::history::History;
+use crate::item::Uniques;
 use crate::ledger::Ledger;
 use crate::listed::{self, Cheapest, Counted, LineOut, Listed};
 use crate::poe2;
@@ -11,11 +13,14 @@ use crate::price::Saved;
 use crate::runs::{self, Runs};
 use crate::sale::Sale;
 use crate::value::{Stash, Worth};
+use indexmap::{IndexMap, IndexSet};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use woke_feature::{Doc, Kept};
+use woke_net::prices::book::PriceBook;
 use woke_sessions::saved::each;
 use woke_sessions::spend::Gain;
 
@@ -85,6 +90,9 @@ pub struct Two {
     pub sync: Option<poe2::Sync>,
     pub points: Option<Arc<Vec<poe2::Point>>>,
     pub rows: Option<Arc<poe2::Rows>>,
+    /// What those were summed from.
+    pub of: Option<Summed>,
+    pub against: Option<Arc<Against>>,
     /// The background said what it has. Not so before its first answer, and after the items were let go:
     /// nothing is counted meanwhile, and `again` is when it's asked once more after it couldn't say.
     pub heard: bool,
@@ -94,6 +102,21 @@ pub struct Two {
     pub asked_points: bool,
     /// What it leaves out, and the names of what it can: `{ excluded, options }`.
     pub kinds: Arc<serde_json::Value>,
+}
+/// Everything PoE 2's rows are made from: while all of it stays, so do they.
+pub struct Summed {
+    pub items: Arc<Away<poe2::Held>>, pub book: Arc<PriceBook>, pub uniques: Arc<Uniques>, pub mine: IndexMap<String, f64>, pub out: IndexSet<String>,
+    /// What unidentified uniques were looked up for: another window may look one up later.
+    pub unids: HashMap<String, Option<f64>>,
+}
+/// What the last sync comes to against those before it, and of what. Worked out here: with a big stash the window would stand still for it.
+pub struct Against { pub rows: Arc<poe2::Rows>, pub points: Arc<Vec<poe2::Point>>, pub scope: poe2::Scope, pub read_at: Option<i64>, /** When the day began. */ pub day: i64, pub since: Option<poe2::Since>, pub today: Option<f64> }
+impl Against {
+    pub fn is_of(&self, rows: &Arc<poe2::Rows>, points: &Arc<Vec<poe2::Point>>, scope: &poe2::Scope, read_at: Option<i64>, day: i64) -> bool { Arc::ptr_eq(&self.rows, rows) && Arc::ptr_eq(&self.points, points) && (&self.scope, self.read_at, self.day) == (scope, read_at, day) }
+    pub fn of(rows: &Arc<poe2::Rows>, points: &Arc<Vec<poe2::Point>>, scope: poe2::Scope, read_at: Option<i64>, day: i64) -> Against {
+        let now = poe2::Point::of(0, rows, None, scope.clone(), None);
+        Against { since: poe2::since_last(points, rows, read_at), today: poe2::gain_today(points, &now, day), rows: rows.clone(), points: points.clone(), scope, read_at, day }
+    }
 }
 impl Two {
     /// When the sync that is over was read, while its items are here.
@@ -122,7 +145,7 @@ impl Full {
 /// Your sales, as the background's reader has them.
 #[derive(Clone, Debug, Default)]
 pub struct Sales {
-    pub list: Arc<Vec<Sale>>,
+    pub list: Arc<Away<Sale>>,
     pub read_at: Option<i64>,
     /// They were read from the file at least.
     pub known: bool,

@@ -5,6 +5,7 @@
 use crate::actions::runes;
 use crate::filters::types::*;
 use crate::suggest::key;
+use serde::Deserialize;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -29,6 +30,11 @@ const COUNT: usize = KINDS.len();
 /// The most lines the list shows.
 pub const SHOWN: usize = 12;
 const UNUSUAL_SHOWN: usize = 3;
+/// A stat with this many choices or fewer shows all of them once one makes the list, past `SHOWN` too.
+const FEW: usize = 16;
+/// PoE 2's Mage's Legacies; the value of one is how many times the belt has it.
+const LEGACY: &str = "Legacy of #";
+const ROOM: &str = "Has Room: ";
 
 pub fn label(kind: AddedModKind) -> &'static str { KINDS[kind as usize].1 }
 
@@ -44,10 +50,23 @@ pub struct Entry {
     /// Its wordings in lower case.
     hay: String,
     ids: [Vec<String>; COUNT],
+    /// One choice of a stat that has several ("Legacy of Ruby"): its number on the trade site.
+    pub option: Option<f64>,
+    /// The stat it is a choice of, "#" for the choice.
+    of: String,
+    /// Few enough choices to show them all.
+    few: bool,
 }
 impl Entry {
     pub fn ids(&self, kind: AddedModKind) -> &[String] { &self.ids[kind as usize] }
     pub fn explicit(&self) -> &[String] { self.ids(Explicit) }
+    /// A few choices stay together, in the trade site's order: small to large, A to Z.
+    fn sorts_as(&self) -> &str { if self.few { &self.of } else { &self.stat_ref } }
+    /// What one of PoE 2's Mage's Legacies grants.
+    pub fn grants(&self) -> Option<&'static str> {
+        if self.of != LEGACY { return None }
+        crate::filters::poe2::LEGACIES.iter().find(|l| self.option == Some(l.0.into())).map(|l| l.2)
+    }
 }
 
 /// Every stat that can be added. Reads the whole stat file: made once, on the
@@ -57,8 +76,13 @@ pub struct Index { entries: Vec<Entry>, by_key: OnceLock<HashMap<String, usize>>
 
 impl Index {
     /// `map`: only what a map can roll.
-    pub fn new(data: &GameData, map: bool) -> Index { Index::of(data.stats("", &[]), map) }
-    /// Of some stats only.
+    pub fn new(data: &GameData, map: bool) -> Index {
+        let mut choices = Vec::new();
+        let mut index = Index::of(data.stats("", &[]).inspect(|s| if !map && s.trade.option == Some(true) { choices.push(s.clone()) }), map);
+        index.entries.extend(choices.into_iter().flat_map(|s| choices_of(s, data.is_poe2())));
+        index
+    }
+    /// Of some stats only, without those searched by a choice.
     pub fn of(stats: impl Iterator<Item = Stat>, map: bool) -> Index {
         let mut at: HashMap<String, usize> = HashMap::new();
         let mut entries: Vec<Entry> = Vec::new();
@@ -69,7 +93,6 @@ impl Index {
                 if map && !matches!(kind, Explicit | Implicit) { continue }
                 ids[kind as usize] = ids_of(&stat, kind);
             }
-            // One searched by an option needs a picker this has not got.
             if ids.iter().all(Vec::is_empty) || stat.trade.option == Some(true) { continue }
             if let Some(&i) = at.get(&stat.ref_) {
                 for (had, new) in entries[i].ids.iter_mut().zip(ids) { if had.is_empty() { *had = new } }
@@ -81,10 +104,19 @@ impl Index {
             }
             let hay = words.join("\n").to_lowercase();
             at.insert(stat.ref_.clone(), entries.len());
-            entries.push(Entry { stat_ref: stat.ref_, hay, ids });
+            entries.push(Entry { stat_ref: stat.ref_, hay, ids, ..Default::default() });
         }
         Index { entries, by_key: OnceLock::new() }
     }
+}
+
+/// A line for each choice of a stat. PoE 1 has a stat for each already, but for a Temple's rooms: open is 1.
+fn choices_of(stat: Stat, poe2: bool) -> Vec<Entry> {
+    let ids = KINDS.map(|k| ids_of(&stat, k.0));
+    if ids.iter().all(Vec::is_empty) { return vec![] }
+    let line = |words: &str, option| Entry { stat_ref: words.into(), hay: words.to_lowercase(), ids: ids.clone(), option: Some(option), of: stat.ref_.clone(), few: stat.matchers.len() <= FEW };
+    if !poe2 { return if stat.ref_.starts_with(ROOM) { vec![line(&stat.ref_, 1.)] } else { vec![] } }
+    stat.matchers.iter().filter_map(|m| Some(line(&m.string, m.value?))).collect()
 }
 
 fn kind_id(kind: AddedModKind) -> &'static str {
@@ -94,7 +126,21 @@ fn ids_of(stat: &Stat, kind: AddedModKind) -> Vec<String> {
     stat.trade.ids.get(kind_id(kind)).map(<[String]>::to_vec).unwrap_or_default()
 }
 
-/// What the item changes about the list. PoE 2 only; nothing in PoE 1 or on a map.
+/// What a Bloodvial can put on each kind of gear (poe2/forgemarks.json), by the kinds' names in `Pools`.
+/// The game's mod lists, which `Pools` come from, leave these out.
+#[derive(Debug, Deserialize)]
+pub struct Blood { blood: HashMap<String, Vec<Vial>> }
+#[derive(Debug, Deserialize)]
+struct Vial { text: String }
+impl Blood {
+    pub fn load(data: &Path) -> Option<Blood> { crate::tables::read(data, "poe2/forgemarks.json").ok() }
+    fn on(&self, kind: &str, index: &Index) -> Vec<u32> {
+        self.blood.get(kind).into_iter().flatten().flat_map(|v| index.written(&v.text)).flat_map(|e| e.explicit()).filter_map(|id| number_of(id)).collect()
+    }
+}
+fn number_of(id: &str) -> Option<u32> { id.rsplit('_').next()?.parse().ok() }
+
+/// What the item changes about the list. In PoE 1 only a Chronicle of Atzoatl's rooms; nothing on a map.
 #[derive(Debug, Default)]
 pub struct Gear {
     pub runes: Vec<Arc<runes::RuneLine>>,
@@ -102,20 +148,31 @@ pub struct Gear {
     off: HashSet<String>,
     /// The stat numbers its prefixes and suffixes can carry.
     pool: Option<HashSet<u32>>,
+    /// An amulet: what "Allocates" as an enchantment goes on.
+    amulet: bool,
+    /// A Chronicle of Atzoatl: a Temple's rooms can be on it.
+    temple: bool,
 }
 impl Gear {
-    pub fn new(data: &GameData, item: &ParsedItem, pools: Option<&runes::Pools>) -> Gear {
+    /// `blood` with the index its lines are looked up in.
+    pub fn new(data: &GameData, item: &ParsedItem, pools: Option<&runes::Pools>, blood: Option<(&Blood, &Index)>) -> Gear {
+        if !data.is_poe2() { return Gear { temple: item.info.ref_name == "Chronicle of Atzoatl", ..Gear::default() } }
         let (runes, off) = runes::lines_on(data, item);
-        Gear { runes: runes.into_iter().map(Arc::new).collect(), off, pool: pools.and_then(|p| p.of(data, item)) }
+        Gear {
+            runes: runes.into_iter().map(Arc::new).collect(), off, pool: pools.and_then(|p| p.of(data, item, blood)),
+            amulet: item.category == Some(ItemCategory::Amulet), temple: false,
+        }
     }
     fn has(&self, e: &Entry, kind: AddedModKind) -> bool {
+        if !self.temple && e.of.starts_with(ROOM) { return false }
         let ids = e.ids(kind);
         !ids.is_empty() && (kind != Rune || !ids.iter().all(|id| self.off.contains(id)))
     }
     fn unusual(&self, e: &Entry, kind: AddedModKind) -> bool {
         let Some(pool) = &self.pool else { return false };
-        matches!(kind, Explicit | Fractured) && !e.ids(kind).is_empty()
-            && !e.ids(kind).iter().any(|id| id.rsplit('_').next().and_then(|n| n.parse().ok()).is_some_and(|n: u32| pool.contains(&n)))
+        if e.option.is_some() && kind == Enchant { return !self.amulet }
+        (matches!(kind, Explicit | Fractured) || e.option.is_some()) && !e.ids(kind).is_empty()
+            && !e.ids(kind).iter().any(|id| number_of(id).is_some_and(|n| pool.contains(&n)))
     }
 }
 
@@ -163,6 +220,18 @@ impl Index {
         })
     }
 
+    /// The stats a mod of the game's files is, its choices all of them: "Legacy of (Amethyst-Topaz)".
+    fn written(&self, text: &str) -> Vec<&Entry> {
+        let mut out: Vec<&Entry> = std::iter::once(text).chain(text.split('\n')).filter_map(|l| self.of_line(l)).collect();
+        if out.is_empty() {
+            let choice = text.split_once('(').and_then(|(before, rest)| Some(format!("{before}#{}", rest.split_once(')')?.1)));
+            // The trade site breaks some long lines in two.
+            let whole = key(text);
+            out = self.entries.iter().filter(|e| choice.as_ref() == Some(&e.of) || (e.stat_ref.contains('\n') && key(&e.stat_ref.replace('\n', " ")) == whole)).collect();
+        }
+        out
+    }
+
     pub fn first(&self) -> Option<&Entry> { self.entries.first() }
     /// The stat an explicit mod's line is.
     pub fn of_line(&self, line: &str) -> Option<&Entry> { self.explicit_by_key().get(&key(line)).map(|i| &self.entries[*i]) }
@@ -185,23 +254,30 @@ impl Index {
             let (a, b) = (&self.entries[*a], &self.entries[*b]);
             // Your build's stats before all others, where the words start its words.
             let mine = |e: &Entry, s: usize| s != 0 || !build.contains(&e.stat_ref);
-            mine(a, *sa).cmp(&mine(b, *sb)).then(sa.cmp(sb)).then(lead(a).cmp(&lead(b))).then(reach(b).cmp(&reach(a)))
-                .then_with(|| utf16(&a.stat_ref).cmp(&utf16(&b.stat_ref))).then_with(|| locale_cmp(&a.stat_ref, &b.stat_ref))
+            mine(a, *sa).cmp(&mine(b, *sb)).then(sa.cmp(sb)).then(a.option.is_some().cmp(&b.option.is_some())).then(lead(a).cmp(&lead(b))).then(reach(b).cmp(&reach(a)))
+                .then_with(|| utf16(a.sorts_as()).cmp(&utf16(b.sorts_as()))).then_with(|| locale_cmp(a.sorts_as(), b.sorts_as()))
+                .then_with(|| a.option.unwrap_or(0.).total_cmp(&b.option.unwrap_or(0.)))
         });
-        let mut last = Vec::new();
+        let beside = |v: &[Hit], h: &Hit| v.last().is_some_and(|l| { let (l, h) = (self.entry(l), self.entry(h)); h.few && h.of == l.of });
+        let mut last: Vec<Hit> = Vec::new();
         for (at, _) in hits {
-            if out.len() >= SHOWN && last.len() >= UNUSUAL_SHOWN { break }
+            if out.len() >= SHOWN && last.len() >= SHOWN + FEW { break }
             let e = &self.entries[at];
-            for (kind, ..) in KINDS {
-                if only.is_some_and(|k| k != kind) || !gear.has(e, kind) { continue }
-                if gear.unusual(e, kind) { last.push(Hit { at, kind, rune: None, unusual: true }) }
-                else if out.len() < SHOWN { out.push(Hit { at, kind, rune: None, unusual: false }) }
+            let kinds = KINDS.iter().map(|k| k.0).filter(|k| only.is_none_or(|o| o == *k) && gear.has(e, *k)).map(|k| Hit { unusual: gear.unusual(e, k), ..Hit::of(at, k) });
+            // A choice is one line, as there are many: its other kinds are under their chips.
+            let mut told = false;
+            for h in kinds {
+                if e.option.is_some() && !h.unusual && std::mem::replace(&mut told, true) { continue }
+                if h.unusual { if e.option.is_none() || h.kind == Explicit || only.is_some() { last.push(h) } }
+                else if out.len() < SHOWN || beside(&out, &h) { out.push(h) }
             }
         }
         // The unusual lines keep a few places at the end.
-        out.truncate(named.max(SHOWN - last.len().min(UNUSUAL_SHOWN)));
+        let whole = |v: &[Hit], n: usize| { let mut n = n.min(v.len()); while n > 0 && n < v.len() && beside(&v[..n], &v[n]) { n += 1 } n };
+        let cut = out.len().min(named.max(SHOWN - last.len().min(UNUSUAL_SHOWN)));
+        out.truncate(whole(&out, cut));
+        last.truncate(whole(&last, SHOWN - cut));
         out.extend(last);
-        out.truncate(SHOWN);
         out
     }
 
@@ -234,18 +310,18 @@ impl Index {
         let e = self.entry(hit);
         let groups = groups_of(filters);
         let not = groups.iter().any(|g| g.id == group && g.kind == AddedGroupType::Not);
-        let least = hit.rune.as_ref().and_then(|r| r.value).filter(|_| !not);
+        let least = hit.rune.as_ref().and_then(|r| r.value).or((e.of == LEGACY).then_some(1.)).filter(|_| !not);
         let there = filters.added_mods.iter().position(|m| m.stat_ref == e.stat_ref && m.kind == hit.kind && home(m, &groups) == group);
         if let Some(i) = there {
             let m = &mut filters.added_mods[i];
             m.disabled = false;
-            if least.is_some() { m.min = least }
+            if least.is_some() && (hit.rune.is_some() || m.min.is_none()) { m.min = least }
             return i;
         }
         let trade_id = self.ids_for(data, item, gear, e, hit.kind);
         // The first group is the one a mod with no group sits in.
         let group = if group == groups[0].id { 0 } else { group };
-        filters.added_mods.push(AddedMod { stat_ref: e.stat_ref.clone(), group, weight: None, kind: hit.kind, trade_id, min: least, max: None, disabled: false });
+        filters.added_mods.push(AddedMod { stat_ref: e.stat_ref.clone(), group, weight: None, kind: hit.kind, trade_id, option: e.option, min: least, max: None, disabled: false });
         filters.added_mods.len() - 1
     }
 
@@ -343,12 +419,12 @@ fn locale_cmp(a: &str, b: &str) -> Ordering {
 
 impl runes::Pools {
     /// `None` keeps the plain order: a unique, or gear the file doesn't know.
-    fn of(&self, data: &GameData, item: &ParsedItem) -> Option<HashSet<u32>> {
+    fn of(&self, data: &GameData, item: &ParsedItem, blood: Option<(&Blood, &Index)>) -> Option<HashSet<u32>> {
         if item.info.namespace == Namespace::Unique { return None }
         let class = runes::class_of(item)?;
         let tags = runes::base_tags(data, item);
-        let mut fit: Vec<&runes::Pool> = self.kinds.values().filter(|k| k.cls == class)
-            .filter(|k| k.tag.is_empty() || tags.as_ref().is_none_or(|t| k.tag.split(',').all(|x| t.iter().any(|t| t == x)))).collect();
+        let mut fit: Vec<(&String, &runes::Pool)> = self.kinds.iter().filter(|(_, k)| k.cls == class)
+            .filter(|(_, k)| k.tag.is_empty() || tags.as_ref().is_none_or(|t| k.tag.split(',').all(|x| t.iter().any(|t| t == x)))).collect();
         if fit.is_empty() { return None }
         // "Can roll Ring Modifiers": that kind's mods too.
         for line in item.raw_text.lines() {
@@ -356,10 +432,11 @@ impl runes::Pools {
             if name.is_empty() || rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_') { continue }
             let name = name.to_lowercase();
             let had = fit.len();
-            fit.extend(self.kinds.values().filter(|k| { let c = k.cls.to_lowercase(); c == name || name.strip_suffix('s') == Some(&c) }));
+            fit.extend(self.kinds.iter().filter(|(_, k)| { let c = k.cls.to_lowercase(); c == name || name.strip_suffix('s') == Some(&c) }));
             if fit.len() == had { return None }
         }
-        Some(fit.iter().flat_map(|k| k.ids.iter().copied()).collect())
+        let of_blood = fit.iter().flat_map(|(name, _)| blood.map_or(vec![], |(b, index)| b.on(name, index)));
+        Some(fit.iter().flat_map(|(_, k)| k.ids.iter().copied()).chain(of_blood).collect())
     }
     /// What any base of a class ("Ring", "One Hand Axe") can carry.
     pub fn of_class(&self, class: &str) -> HashSet<u32> { self.kinds.values().filter(|k| k.cls == class).flat_map(|k| k.ids.iter().copied()).collect() }

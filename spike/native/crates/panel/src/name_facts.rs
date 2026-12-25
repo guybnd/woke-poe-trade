@@ -90,9 +90,11 @@ fn needs(label: &str, level: f64, [s, d, i]: [f64; 3], names: [&str; 3]) -> Opti
 
 /// A PoE 1 base's own numbers, as the game's tooltip groups them.
 fn base(name: &str) -> Vec<Group> {
-    let Some(b) = BASES.read().and_then(|all| all.get(name)) else { return vec![] };
+    let bases = BASES.read();
+    let Some(b) = bases.as_deref().and_then(|all| all.get(name)) else { return vec![] };
     let none = Extra::default();
-    let x = EXTRAS.read().and_then(|all| all.get(name)).unwrap_or(&none);
+    let extras = EXTRAS.read();
+    let x = extras.as_deref().and_then(|all| all.get(name)).unwrap_or(&none);
     let mut own: Group = [("Armour", b.ar), ("Evasion Rating", b.ev), ("Energy Shield", b.es), ("Ward", b.wd)].into_iter().filter_map(|(l, r)| Some(pair(l, range(r?)))).collect();
     if let Some([lo, hi]) = b.ph { own.push(pair("Physical Damage", format!("{lo}-{hi}"))) }
     if b.cr > 0. { own.push(pair("Critical Strike Chance", format!("{:.2}%", b.cr / 100.))) }
@@ -122,7 +124,8 @@ pub(crate) fn numbers_of(data: &GameData, name: &str) -> (Vec<Numbers>, Option<S
     let copies = data.items_by_ref(Namespace::Item, name).unwrap_or_default();
     let class = copies.iter().find_map(|i| i.craftable.as_ref()).map(|c| c.category.as_str().to_string());
     if !data.is_poe2() {
-        let Some(b) = BASES.get().and_then(|all| all.get(name)) else { return Default::default() };
+        let Some(all) = BASES.get() else { return Default::default() };
+        let Some(b) = all.get(name) else { return Default::default() };
         let own = Numbers { armour: b.ar, evasion: b.ev, shield: b.es, ward: b.wd, physical: b.ph, elements: vec![], crit: b.cr / 100., attacks: if b.at > 0. { 1000. / b.at } else { 0. }, level: b.l, needs: [b.s, b.d, b.i] };
         return (vec![own], class.filter(|_| b.at > 0.));
     }
@@ -145,7 +148,7 @@ pub(crate) fn numbers_of(data: &GameData, name: &str) -> (Vec<Numbers>, Option<S
     (all, class)
 }
 /// The lines a PoE 2 base has by itself.
-pub(crate) fn implicits2(name: &str) -> Vec<String> { BASES2.get().and_then(|b| b.implicits.get(name)).cloned().unwrap_or_default() }
+pub(crate) fn implicits2(name: &str) -> Vec<String> { BASES2.get().and_then(|b| b.implicits.get(name).cloned()).unwrap_or_default() }
 /// Reads the files a unique's numbers come from.
 pub(crate) fn prepare(poe2: bool) { if poe2 { BASES2.read(); FLASKS2.read(); } else { BASES.read(); EXTRAS.read(); } }
 /// A gear base's own numbers and lines. Nothing for what isn't gear.
@@ -215,7 +218,8 @@ fn base2(name: &str, copies: &[Arc<BaseType>]) -> Vec<Group> {
         own.push(pair("Critical Hit Chance", format!("{:.2}%", crit / 100.)));
         if *attack > 0. { own.push(pair("Attacks per Second", format!("{:.2}", 1000. / attack))) }
     }
-    let Some(f) = FLASKS2.read().and_then(|t| t.flasks.get(name)) else {
+    let flasks = FLASKS2.read();
+    let Some(f) = flasks.as_deref().and_then(|t| t.flasks.get(name)) else {
         let [level, s, d, i] = b.reqs.get(name).copied().unwrap_or_default();
         let drop = b.drops.get(name).filter(|d| **d != level).map(|d| vec![("Drops from item level ".into(), DIM), (d.to_string(), FG)]);
         let need = needs("Requires: ", if level > 1. { level } else { 0. }, [s, d, i], ["Str", "Dex", "Int"]);
@@ -321,7 +325,8 @@ fn slots(all: &[String]) -> String {
     out.join(", ")
 }
 fn essence(name: &str) -> Group {
-    let Some(all) = ESSENCES.read().and_then(|e| e.get(name)).filter(|e| !e.is_empty()) else { return vec![] };
+    let essences = ESSENCES.read();
+    let Some(all) = essences.as_deref().and_then(|e| e.get(name)).filter(|e| !e.is_empty()) else { return vec![] };
     [words("Forces one of these, by slot:", DIM)].into_iter().chain(all.iter().map(|f| {
         let (on, lines, side) = match f { Forced::Sided(on, lines, side) => (on, lines, side.as_str()), Forced::Plain(on, lines) => (on, lines, "") };
         let side = match side { "P" => "prefix ", "S" => "suffix ", _ => "" };
@@ -332,9 +337,10 @@ fn essence(name: &str) -> Group {
 /// A card's set against its reward, how rare it is and where it's likeliest.
 fn card(name: &str, asked: Option<&Asked>) -> Vec<Group> {
     let mut out = vec![];
-    let facts = DROPS.read().and_then(|d| d.facts(name));
+    let facts = DROPS.read().as_deref().and_then(|d| d.facts(name));
     if let Some(n) = facts.as_ref().and_then(|f| f.one_in) { out.push(vec![words(format!("Rarity: {} Stacked Decks, by drop weight", cards::one_in_text(n)), DIM)]) }
-    let text = CARDS.read().and_then(|c| c.get(name));
+    let cards_text = CARDS.read();
+    let text = cards_text.as_deref().and_then(|c| c.get(name));
     if let (Some(a), Some((d, n))) = (asked, text.and_then(|t| Some((t.d.as_deref()?, t.n.filter(|n| *n > 0.)?)))) {
         let chances = a.chances.as_deref();
         let reward = cards::reward(d).and_then(|r| cards::reward_price(&a.book, chances, &r).map(|(c, why)| (c * r.count, why)));
@@ -375,7 +381,8 @@ fn map(name: &str, asked: Option<&Asked>) -> Vec<Group> {
 }
 
 fn corpse(name: &str) -> Vec<Group> {
-    let Some(c) = CORPSES.read().and_then(|all| all.get(name)) else { return vec![] };
+    let corpses = CORPSES.read();
+    let Some(c) = corpses.as_deref().and_then(|all| all.get(name)) else { return vec![] };
     vec![vec![words("Raise Spectre corpse", DIM), pair("Monster", c.c.clone())], c.a.iter().map(|l| words(l, MAGIC)).collect(), (c.m > 0).then(|| words("Mirage areas only", DIM)).into_iter().collect()]
 }
 
@@ -472,7 +479,7 @@ pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, aske
             }
             if gear && !name.ends_with(" Map") {
                 if let Some(t) = asked.and_then(|a| a.kit.as_ref()?.tiers.get()) && let Some(item) = make(data, info, true, None) { out.push(top_tiers(&t.top_levels(&item), poe2)) }
-                if let Some(tips) = super::related::read_tips(data) { out.push(on_base(data, tips, name, asked)) }
+                if let Some(tips) = super::related::read_tips(data) { out.push(on_base(data, &tips, name, asked)) }
             }
             out
         }
@@ -546,14 +553,14 @@ mod tests {
         let data = GameData::load(&public(), Game::Poe1).unwrap();
         let tips = crate::related::read_tips(&data).unwrap();
         let a = asked(serde_json::json!([{ "type": "UniqueAccessory", "lines": [{ "name": "Headhunter", "chaos": 1000 }] }, { "type": "DivinationCard", "lines": [{ "name": "The Doctor", "chaos": 100 }] }]), false);
-        let hh = said(unique(&data, tips, "Headhunter", None, Some(&a)));
+        let hh = said(unique(&data, &tips, "Headhunter", None, Some(&a)));
         assert!(hh.iter().any(|l| l.starts_with("From card: The Doctor (8) \u{b7} set ") && l.ends_with(" \u{b7} 20% less than buying it")), "{hh:?}");
-        let glory = said(unique(&data, tips, "Glorious Vanity", None, None));
+        let glory = said(unique(&data, &tips, "Glorious Vanity", None, None));
         assert!(glory[0] == "The conqueror decides the keystone:" && glory.len() > 3, "{glory:?}");
-        let jack = said(unique(&data, tips, "Foulborn Carcass Jack", Some("Intensify"), None));
+        let jack = said(unique(&data, &tips, "Foulborn Carcass Jack", Some("Intensify"), None));
         assert!(jack[0].starts_with("Replaces: "), "{jack:?}");
         // Which kind it is isn't known, so neither is what it gives up.
-        assert!(said(unique(&data, tips, "Foulborn Carcass Jack", None, None)).iter().all(|l| !l.starts_with("Replaces")));
+        assert!(said(unique(&data, &tips, "Foulborn Carcass Jack", None, None)).iter().all(|l| !l.starts_with("Replaces")));
     }
 
     /// "You have N" in either game, and a Viscera's price for each effect.
@@ -580,7 +587,7 @@ mod tests {
         let (first, all) = (&v["explicitMods"][0], v["explicitMods"].as_array().unwrap().len());
         assert_eq!((first["description"].as_str(), all), (Some(&*own[0]), m.explicits.len() + 1));
         let blood = data.items_by_ref(Namespace::Unique, "Mageblood").unwrap()[0].clone();
-        let m = woke_net::related::made::shown_mods(&data, tips, &blood).unwrap();
+        let m = woke_net::related::made::shown_mods(&data, &tips, &blood).unwrap();
         assert!(m.explicits.contains(&"+(30-60) to Dexterity".into()), "{m:?}");
     }
 }

@@ -230,7 +230,15 @@ impl Overlay {
             let s = this.settings.borrow();
             let poe2 = this.game == Game::Poe2;
             this.windows.update(cx, |all, cx| all.follow(s.widgets(), poe2, |kind| s.widget_on(kind), fade_now(), w, cx));
+            // One that has the overlay to itself doesn't come back by itself (`Windows::follow`). It counts as shut
+            // then, or its button would only shut what isn't there.
+            let gone: Vec<i64> = { let all = this.windows.read(cx); s.widgets().iter().filter(|e| e["wmWants"] == "show" && e["wmType"].as_str().is_some_and(|k| all.alone_kinds().contains(&k))).filter_map(|e| e["wmId"].as_i64()).filter(|id| !all.is_open(*id)).collect() };
             drop(s);
+            if !gone.is_empty() {
+                for id in gone { this.settings.borrow_mut().set_open(id, false) }
+                this.windows_changed(cx);
+                this.playing(cx);
+            }
             this.see_stays(cx);
             // As they lay when today's app last had them.
             let mut open: Vec<(i64, f64)> = this.windows.read(cx).open_ones().map(|id| (id, 0.)).collect();

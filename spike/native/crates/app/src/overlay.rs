@@ -357,8 +357,6 @@ pub struct Overlay {
     filter_step: u32,
     /// Its window closed: its pages go in a while, unless it opens again.
     loot_rest: Option<Task<()>>,
-    /// When the overlay's own key last came as one still held.
-    held_key: Option<Instant>,
     /// When the player was last told that a key came to nothing.
     stuck: Option<Instant>,
     /// Runs since the last window closed: then unused memory goes back.
@@ -1054,9 +1052,8 @@ impl Overlay {
     }
     /// The overlay's own key puts it away, whatever has the keyboard.
     fn own_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) {
-        if !e.is_held { self.leave(cx) }
-        // Said once a hold: a press that comes as one, with nobody holding it, does nothing here.
-        else if self.held_key.replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { self.say("the overlay's own key came as one still held, so it does nothing".into()) }
+        // Still held, or pressed again before the overlay is gone: the thread that has the keyboard's word tells which.
+        if e.is_held || platform::own_key_waits() { platform::own_key(e.is_held) } else { platform::own_key_took(); self.leave(cx) }
     }
     /// A click beside everything, or the overlay's own key: back to the game.
     #[track_caller]
@@ -2146,10 +2143,10 @@ impl Overlay {
                 let beside = if f.right { f.left as f32 - SIDE_WIDTH * z } else { (f.left + f.width) as f32 };
                 div().absolute().size_full().children(circle)
                     .child(stand(f.left as f32).w(px(f.width as f32)).child(woke_window::site::over_as(sites::CHECK))
-                        .child(look::window(z, view.draw())).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
+                        .child(look::check(z, view.draw())).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
                             w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, _| this.redrawn()); });
                         }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()))
-                    .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(woke_window::site::over_as(sites::CHECK)).child(look::window(z, s))))
+                    .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(woke_window::site::over_as(sites::CHECK)).child(look::check(z, s))))
             }
             Shown::Rule { card, right } => {
                 // Beside the game's side panel, half way down.
@@ -2176,7 +2173,7 @@ impl Overlay {
                     }, |_, _, _, _| ()).absolute().size_full()
                 };
                 div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(x).top(at.y).child(look::window(z, card.clone())).child(measure(size)))
-                    .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(lists).top(at.y).child(look::window(z, side.clone())).child(measure(side_size)))
+                    .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(lists).top(at.y).child(look::check(z, side.clone())).child(measure(side_size)))
             }
         };
         let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return Some(place.opacity(solid).into_any_element()) };
@@ -2327,7 +2324,7 @@ pub fn run(args: &[String]) {
         crate::memory::step("the drawing library");
         start(offline, cx);
         crate::memory::step("fonts");
-        cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay")), KeyBinding::new("ctrl-w", Escape, Some("Overlay"))]);
+        cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay")), KeyBinding::new("shift-escape", Escape, Some("Overlay")), KeyBinding::new("ctrl-w", Escape, Some("Overlay"))]);
         let (tx, mut heard) = mpsc::unbounded();
         let (word, mut words) = mpsc::unbounded();
         // A test over a stand-in quits it as the menu by the clock does, which a test hasn't got.
@@ -2460,7 +2457,6 @@ pub fn run(args: &[String]) {
                 loot_up: None,
                 loot_place: loot_window::saved_place(), steps_drawn: Rc::default(), filter_step: 0,
                 loot_rest: None,
-                held_key: None,
                 stuck: None,
                 unused: None,
                 windows_used: Cell::default(),

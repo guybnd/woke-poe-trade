@@ -6,7 +6,7 @@ use std::process::Command;
 /// fight over the hotkeys.
 pub fn start() {
     // The starter does it, on the version that is ready.
-    if woke_install::guard::restart_after_quit() { return }
+    if woke_install::guard::restart_after_quit() || crate::next::start() { return }
     let Ok(exe) = std::env::current_exe() else { return };
     let args = crate::faults::plain(std::env::args().skip(1));
     let _ = Command::new(exe).args(args).args(["--after".into(), std::process::id().to_string()]).spawn();

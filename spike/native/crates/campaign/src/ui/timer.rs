@@ -194,7 +194,7 @@ impl TimerWindow {
         let menu = { let me = cx.entity(); move |at, cx: &mut App| me.update(cx, |s, cx| s.row_menu(id, whole && !racing, at, cx)) };
         let more = menu.clone();
         let line = SharedString::from(format!("run-{id}"));
-        row(line.clone()).group(line.clone()).when(racing, here).cursor_pointer().reach()
+        row(line.clone()).group(line.clone()).when(racing, here).cursor(woke_ui::cursors::ROW).reach()
             .tooltip(tip_acts(who, vec![(Act::Click, "Timeline".into()), (Act::Right, "More".into())], None))
             .child(first().child(div().flex_none().max_w(px(150.)).truncate().when(!whole, |d| d.text_color(FAINT)).child(name)).children(quit_in).children(after).children(mark))
             .child(cell(TOTAL).gap(px(2.)).num(MD).text_color(if !whole { FAINT } else if best { WARN } else { FG }).children(rough("rough", is_rough, ROUGH)).child(clock(ms)))

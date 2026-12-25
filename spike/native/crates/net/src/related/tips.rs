@@ -96,38 +96,45 @@ pub struct Tips {
     pub bestiary: Bestiary,
     pub poe2: HashMap<String, Poe2Unique>,
     pub recipes: RecipeBook,
+    /// Every file was read.
+    pub whole: bool,
 }
 
 impl Tips {
     /// `public`: the folder with `data` in it. A file that doesn't read leaves its part empty.
     pub fn load(public: &Path, data: &GameData) -> Tips {
-        fn read<T: DeserializeOwned>(public: &Path, file: &str) -> Option<T> {
-            serde_json::from_str(&std::fs::read_to_string(public.join("data").join(file)).ok()?).ok()
+        fn read<T: DeserializeOwned>(public: &Path, whole: &mut bool, file: &str) -> Option<T> {
+            let read = std::fs::read_to_string(public.join("data").join(file)).ok().and_then(|t| serde_json::from_str(&t).ok());
+            *whole &= read.is_some();
+            read
         }
         let recipes = RecipeBook::of(data);
+        let whole = &mut true;
         if data.is_poe2() {
             #[derive(Default, Deserialize)]
             struct File {
                 uniques: HashMap<String, Poe2Unique>,
             }
-            return Tips { recipes, poe2: read::<File>(public, "poe2/uniques.json").unwrap_or_default().uniques, ..Tips::default() };
+            let poe2 = read::<File>(public, whole, "poe2/uniques.json").unwrap_or_default().uniques;
+            return Tips { recipes, poe2, whole: *whole, ..Tips::default() };
         }
         #[derive(Default, Deserialize)]
         struct Vaults {
             vaults: Vec<Vault>,
         }
-        let mut uniques: HashMap<String, UniqueTip> = read(public, "tips/unique-extras.json").unwrap_or_default();
-        uniques.extend(read::<HashMap<String, UniqueTip>>(public, "tips/uniques.json").unwrap_or_default());
+        let mut uniques: HashMap<String, UniqueTip> = read(public, whole, "tips/unique-extras.json").unwrap_or_default();
+        uniques.extend(read::<HashMap<String, UniqueTip>>(public, whole, "tips/uniques.json").unwrap_or_default());
         Tips {
             uniques,
-            vestigial: read(public, "tips/vestigial.json").unwrap_or_default(),
-            items: read(public, "tips/items.json").unwrap_or_default(),
-            drops: read(public, "tips/drops.json"),
-            tiers: read(public, "tips/unique-drop-tiers.json").unwrap_or_default(),
-            vaults: read::<Vaults>(public, "league/vaults.json").unwrap_or_default().vaults,
-            bestiary: read(public, "bestiary-data.json").unwrap_or_default(),
+            vestigial: read(public, whole, "tips/vestigial.json").unwrap_or_default(),
+            items: read(public, whole, "tips/items.json").unwrap_or_default(),
+            drops: read(public, whole, "tips/drops.json"),
+            tiers: read(public, whole, "tips/unique-drop-tiers.json").unwrap_or_default(),
+            vaults: read::<Vaults>(public, whole, "league/vaults.json").unwrap_or_default().vaults,
+            bestiary: read(public, whole, "bestiary-data.json").unwrap_or_default(),
             poe2: HashMap::new(),
             recipes,
+            whole: *whole,
         }
     }
 

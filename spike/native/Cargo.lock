@@ -8434,6 +8434,7 @@ dependencies = [
  "gpui_platform",
  "gpui_renderer_wgpu",
  "image",
+ "resvg",
  "serde_json",
  "woke-base",
  "woke-clock",

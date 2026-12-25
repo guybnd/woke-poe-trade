@@ -24,9 +24,10 @@ use gpui::{AnyElement, AnyView, App, Bounds, Context, Div, FontWeight, Pixels, R
 use inspect::wrap;
 use mods::{Group, clusters};
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
+use crate::tables::{self, Table};
 use text::*;
 use woke_core::GameData;
 use woke_net::table::detail::{self, ImplicitTable, LineKind, PropPart, Tone};
@@ -35,33 +36,22 @@ use woke_ui::{art, parts::{item_bar, passive}};
 use woke_ui::theme::*;
 use woke_ui::widgets::picture;
 
-static PUBLIC: OnceLock<PathBuf> = OnceLock::new();
-
-/// Where the game data is: the folder with `data` in it. Call once at the start.
+/// Where the game data is: the folder with `data` in it. Before the first tooltip, and
+/// again when newer data or the other game's is used: what was read of the last is dropped.
 /// Without it the tooltip has no underlined keywords and no altar or corruption marks.
-pub fn set_data_root(public: PathBuf) {
-    let _ = PUBLIC.set(public);
-}
-pub(crate) fn data_root() -> Option<&'static std::path::Path> {
-    PUBLIC.get().map(PathBuf::as_path)
-}
-pub(crate) fn data_file(path: &str) -> Option<String> {
-    std::fs::read_to_string(PUBLIC.get()?.join("data").join(path)).ok()
-}
-
+pub fn set_data_root(public: PathBuf) { tables::use_root(public) }
+fn data_file(root: &Path, path: &str) -> Option<String> { std::fs::read_to_string(root.join("data").join(path)).ok() }
 /// A big one, of which only what is asked for is read.
-pub(crate) fn data_records(path: &str, inside: Option<&str>) -> Option<woke_core::data::Records> {
-    woke_core::data::Records::open(&PUBLIC.get()?.join("data").join(path), inside).ok()
-}
+fn data_records(root: &Path, path: &str, inside: Option<&str>) -> Option<woke_core::data::Records> { woke_core::data::Records::open(&root.join("data").join(path), inside).ok() }
 
 /// The files a tooltip reads, each on the first tooltip that needs it.
-fn keywords(poe2: bool) -> &'static Keywords {
-    static BOTH: [OnceLock<Keywords>; 2] = [OnceLock::new(), OnceLock::new()];
-    BOTH[poe2 as usize].get_or_init(|| data_file(if poe2 { "poe2/keywords.json" } else { "tips/keywords.json" }).and_then(|j| Keywords::read(&j)).unwrap_or_default())
+fn keywords(poe2: bool) -> Arc<Keywords> {
+    static BOTH: [Table<Keywords>; 2] = [Table::new(), Table::new()];
+    BOTH[poe2 as usize].get_or_read(|root| Keywords::read(&data_file(root, if poe2 { "poe2/keywords.json" } else { "tips/keywords.json" })?)).unwrap_or_default()
 }
-fn implicits() -> &'static ImplicitTable {
-    static TABLE: OnceLock<ImplicitTable> = OnceLock::new();
-    TABLE.get_or_init(|| data_file("implicit-sources.json").and_then(|j| ImplicitTable::read(&j).ok()).unwrap_or_default())
+fn implicits() -> Arc<ImplicitTable> {
+    static TABLE: Table<ImplicitTable> = Table::new();
+    TABLE.get_or_read(|root| ImplicitTable::read(&data_file(root, "implicit-sources.json")?).ok()).unwrap_or_default()
 }
 
 /// The widest a listing's tooltip gets, its edge included.
@@ -246,7 +236,7 @@ impl ItemTip {
         let spots = clusters(item);
         let (enchants, own): (Vec<_>, Vec<_>) = detail.implicits.iter().partition(|l| l.kind == LineKind::Enchant);
         for set in [enchants, own] {
-            let groups: Vec<Group> = set.into_iter().map(|l| Group::read("", &[l], look, kw, &spots, place, window)).collect();
+            let groups: Vec<Group> = set.into_iter().map(|l| Group::read("", &[l], look, &kw, &spots, place, window)).collect();
             if !groups.is_empty() { blocks.push(Block::Mods(groups)) }
         }
         let mut mods: Vec<Group> = vec![];
@@ -256,7 +246,7 @@ impl ItemTip {
             // Lines with no name to share, as on a unique, each stand alone.
             let sets: Vec<&[_]> = if g.heading.is_empty() { all.chunks(1).collect() } else { vec![&all[..]] };
             for (n, set) in sets.into_iter().enumerate() {
-                let mut group = Group::read(&g.heading, set, look, kw, &spots, place, window);
+                let mut group = Group::read(&g.heading, set, look, &kw, &spots, place, window);
                 group.gap = if n == 0 { gap } else { 0. };
                 mods.push(group);
             }

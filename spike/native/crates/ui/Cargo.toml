@@ -10,6 +10,8 @@ woke-clock = { path = "../clock" }
 woke-tree = { path = "../tree" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
 image = { version = "0.25", default-features = false, features = ["png", "webp", "jpeg"] }
+# What GPUI draws its own with: the mouse cursors.
+resvg = { version = "0.49", default-features = false }
 serde_json = { workspace = true }
 
 [dev-dependencies]

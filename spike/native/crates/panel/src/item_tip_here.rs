@@ -103,6 +103,7 @@ fn with_numbers(data: &GameData, tips: &Tips, mut item: Value) -> Value {
 /// What `bare` shows of a listing's item, or of one by its name.
 pub(super) fn read(data: &GameData, item: &Value, tip: TipItem, place: &Place, window: &Window, cx: &App) -> ItemTip {
     let (Some(name), Some(tips)) = (item["name"].as_str().filter(|_| item["byName"] == true), tips_ready(data)) else { return ItemTip::read(data, item, tip, place, window) };
+    let tips = &*tips;
     let mut view = ItemTip::read(data, &with_numbers(data, tips, item.clone()), tip, place, window);
     {
         if lines_of(item, "explicitMods").is_empty() { view.add([name_facts::pool(tips, name)].into_iter().filter(|g| !g.is_empty()).collect(), window) }
@@ -126,7 +127,7 @@ pub(super) fn read(data: &GameData, item: &Value, tip: TipItem, place: &Place, w
 pub struct Here { pub name: String, pub mods: ModLines, /** A Foulborn copy's own lines, and poe.ninja's name for its kind. */ pub foul: Vec<String>, pub kind: Option<String>, /** The level it asks for. */ pub level: Option<f64>, /** These are all the lines a copy has, not those its versions share. */ pub exact: bool, /** The line that was searched for. */ pub lit: Option<String>, /** Lines each of its versions has. */ pub faint: Vec<String> }
 
 /// Reads what the ones below need. Off the window's thread; until then they have nothing.
-pub fn prepare(data: &GameData) { read_tips(data); named::read(data.is_poe2()) }
+pub fn prepare(data: &GameData) { read_tips(data); name_facts::prepare(data.is_poe2()); named::read(data.is_poe2()) }
 pub fn is_prepared(data: &GameData) -> bool { tips_ready(data).is_some() && named::is_read(data.is_poe2()) }
 
 /// A unique's tooltip in its place among other things, at most `wide`.
@@ -183,8 +184,8 @@ mod tests {
         let data = GameData::load(&public(), game).unwrap();
         let tips = read_tips(&data).unwrap();
         let info = data.items_by_ref(woke_core::Namespace::Unique, name).unwrap()[0].clone();
-        let m = woke_net::related::made::shown_mods(&data, tips, &info).unwrap_or_default();
-        let v = with_numbers(&data, tips, unique_json(name, &info.unique.as_ref().unwrap().base, &m, None));
+        let m = woke_net::related::made::shown_mods(&data, &tips, &info).unwrap_or_default();
+        let v = with_numbers(&data, &tips, unique_json(name, &info.unique.as_ref().unwrap().base, &m, None));
         ["properties", "requirements"].iter().flat_map(|k| v[k].as_array().unwrap().clone()).map(|p| format!("{} {}", p["name"].as_str().unwrap(), p.pointer("/values/0/0").and_then(Value::as_str).unwrap_or(""))).collect()
     }
 
@@ -206,7 +207,7 @@ mod tests {
         assert!(said(Game::Poe2, "Thunderstep").iter().any(|l| l.contains(" or ")));
         let data = GameData::load(&public(), Game::Poe2).unwrap();
         let m = ModLines { base: "Runemastered Vampiric Longsword".into(), ..ModLines::default() };
-        let v = with_numbers(&data, read_tips(&data).unwrap(), unique_json("Agnar", &m.base, &m, None));
+        let v = with_numbers(&data, &read_tips(&data).unwrap(), unique_json("Agnar", &m.base, &m, None));
         assert_eq!(v["requirements"][0]["values"][0][0], "65");
     }
 

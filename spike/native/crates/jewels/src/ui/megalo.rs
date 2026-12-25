@@ -138,7 +138,7 @@ fn row(at: usize, v: &Rc<View>, u: &U, w: &mut Window, cx: &mut App) -> AnyEleme
     let ink = if r.edited { MAGIC } else if on_it { GOLD_HI } else { DIM };
     let back = r.edited.then(|| { let v = v.clone(); div().placed(id("back")).cursor_pointer().text_color(MAGIC).hover(|s| s.text_color(FG)).child(icon('\u{f2ea}', px(10.))).tooltip(tip(format!("Back to the suggested {}", megalo::num(r.s.weight)))).on_click(u.click(move || v.weigh(at, None))) });
     let step = { let (v, u) = (v.clone(), u.clone()); move |cx: &mut App| { let (c, full) = v.step(at); if full { u.note(FULL, cx) } u.does(c) } };
-    div().placed(id("notable")).flex().flex_1().min_w_0().h(tall(ROW)).items_center().gap(px(5.)).px(px(4.)).border_b_1().border_color(LINE_SOFT).body(SM).text_color(if on_it { FG } else { DIM }).cursor_pointer().reach().hover(|s| s.bg(WELL).text_color(FG))
+    div().placed(id("notable")).flex().flex_1().min_w_0().h(tall(ROW)).items_center().gap(px(5.)).px(px(4.)).border_b_1().border_color(LINE_SOFT).body(SM).text_color(if on_it { FG } else { DIM }).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.bg(WELL).text_color(FG))
         .on_click(move |_, _, cx| step(cx))
         .child(tick(match r.tick { Tick::Off => Box::Off, Tick::Want => Box::On, Tick::Must => Box::Must }))
         .child(div().placed(id("name")).relative().flex_1().min_w_0().truncate().font_weight(FontWeight::NORMAL).children(word(|| name.clone())).child(name.clone()).tooltip(mod_tip(name.clone(), &n.stats.join("\n"), v.notes(r))))

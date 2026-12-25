@@ -22,7 +22,8 @@ export default ({ game, how, say, where, gets }) => {
   const load = () => { waits = false; app.front = true; gets(LINE); if (how === 'twice') gets(LINE) }
   function tell () {
     const up = !app.front, d = {}, a = {}
-    if (ready) d['icon loot-filter'] = ICON
+    // As the app: over the game only with something to do.
+    if (ready && (up || waits)) d['icon loot-filter'] = ICON
     if (ready && hover) {
       d['card loot-filter'] = CARD
       LEVELS.forEach((_, i) => { a[`level-${i}`] = [810 + i * 50, 830, 45, 24] })
@@ -54,6 +55,7 @@ export default ({ game, how, say, where, gets }) => {
     picture: () => (steps && !app.front && how !== 'unseen' ? [60, 50, 40] : [10, 10, 10])
   }
   say(`filters where ${folder}`)
+  if (known && how !== 'unread') setTimeout(() => say(`loot filter read: PoE ${how === 'other-game' ? 3 - game : game}, ${NAME}.filter`), 300)
   setTimeout(tell, 50)
   return app
 }

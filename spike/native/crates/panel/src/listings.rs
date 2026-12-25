@@ -302,7 +302,7 @@ impl Panel {
         let rows = stat_rows(&p.stats, self.data.is_poe2());
         let places: Vec<Option<u8>> = p.stats.iter().map(|s| s.head().roll.as_ref().and_then(|r| r.dp_places)).collect();
         let mut columns = cols::stat_columns_with_places(&rows, &places);
-        let added: Vec<AddedRow> = p.filters.added_mods.iter().map(|m| AddedRow {
+        let added: Vec<AddedRow> = p.filters.added_mods.iter().filter(|m| m.option.is_none()).map(|m| AddedRow {
             stat_ref: m.stat_ref.clone(), trade_id: m.trade_id.clone(), kind: format!("{:?}", m.kind).to_lowercase(), min: m.min, max: m.max, disabled: m.disabled, group: m.group,
             not_group: p.filters.added_groups.iter().any(|g| g.id == m.group && g.kind == AddedGroupType::Not), total: parts(&m.stat_ref, self.data.is_poe2()),
         }).collect();
@@ -995,7 +995,7 @@ impl Panel {
             .when(line.marks.len() > 3, |d| d.child(div().placed(("more-marks", i)).flex_none().text_size(XS).text_color(DIM)
                 .tooltip(tip(line.marks[3..].iter().map(|(label, r)| format!("{}: {label}", r.word())).collect::<Vec<_>>().join("\n"))).child(format!("+{}", line.marks.len() - 3))));
         let stats = line.cells.iter().map(|cell| {
-            let colour = cell.tone.map_or(FG, |t| mix(if t.higher { HIGHER } else { LOWER }, FG, 0.3 + 0.7 * t.strength as f32));
+            let colour = cell.tone.map_or(FG, |t| mix(if t.higher { HIGHER } else { LOWER }, woke_ui::look::CHECK_FG, 0.3 + 0.7 * t.strength as f32));
             div().w_full().flex().items_center().justify_end().gap(px(2.)).px(px(4.)).num(MD).text_color(colour).whitespace_nowrap()
                 .children(cell.tone.map(|t| div().text_size(px(8.)).child(if t.higher { "▲" } else { "▼" }))).child(cell.text.clone()).into_any_element()
         }).collect();
@@ -1035,7 +1035,7 @@ impl Panel {
             "sockets" if !line.dots.is_empty() => div().placed(("sockets", i)).tooltip(tip(socket_summary(&x.listed_item))).child(Self::dots(&line.dots)).into_any_element(),
             "sockets" => {
                 let s = socket_summary(&x.listed_item);
-                div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(match s.as_str() { "6L" => c(0xe8c470), "6S" => c(0x7fa8f0), _ => DIM }).placed(("sockets", i)).tooltip(tip(s.clone())).child(s).into_any_element()
+                div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(match s.as_str() { "6L" => GOLD_HI, "6S" => c(0x7fa8f0), _ => DIM }).placed(("sockets", i)).tooltip(tip(s.clone())).child(s).into_any_element()
             }
             _ => div().flex().items_center().gap(px(2.)).px(px(8.)).children(line.runes.iter().enumerate().map(|(k, r)| div().placed(("rune", i * 8 + k)).tooltip(tip(r.name.clone().unwrap_or("Empty socket".into()))).child(match &r.icon {
                 Some(icon) => item_picture(icon, 16.),
@@ -1122,13 +1122,14 @@ impl Panel {
         let l = self.listings.as_ref()?;
         let t = &l.table;
         let v = &t.view;
-        let link = |cx: &mut Context<Self>| self.small("browser", false).tooltip(tip("Open this search on the trade site")).child("Browser").on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }));
+        let to_site = |d: gpui::Stateful<gpui::Div>, cx: &mut Context<Self>| d.tooltip(tip("Open this search on the trade site")).child("Browser").on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }));
+        let link = |cx: &mut Context<Self>| to_site(self.small("browser", false), cx);
         let why = |limited: bool, cx: &mut Context<Self>| if limited { super::allowance::why(&self.frame.meter, self.frame.client.as_ref(), cx) } else { None };
         if let Some(e) = &v.error {
             return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
                 .relative().children(woke_ui::places::word(|| format!("failed {}", words::failure(e)))).child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(e))
                 .children(why(wait_named(e).is_some(), cx))
-                .child(div().flex().gap(px(6.)).child(self.small("retry", false).child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, false, cx)))).child(link(cx)))
+                .child(div().flex().gap(px(6.)).child(woke_ui::widgets::bevel("retry").child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, false, cx)))).child(to_site(woke_ui::widgets::bevel("browser"), cx)))
                 .into_any_element());
         }
         let loading = v.fetching && t.lines.is_empty();
@@ -1194,7 +1195,7 @@ impl Panel {
             })
             .when(more, |d| d.child(div().flex().justify_center().py(px(6.)).border_t_1().border_dashed().border_color(LINE).items_center().gap(px(6.)).map(|d| if v.more_pages || l.loading_more {
                 let idle = !l.loading_more && held == 0.;
-                d.child(self.small("load-more", false).gap(px(4.)).tooltip(tip(words::load_more(held > 0., v.left_to_load))).when(!idle, |d| d.opacity(0.5))
+                d.child(self.small("load-more", false).gap(px(4.)).tooltip(tip(words::load_more(held > 0., v.left_to_load))).when(!idle, |d| d.opacity(0.5).cursor_default())
                     .child(if l.loading_more { "Loading" } else if v.page_no_answer { "Try again" } else { "Load more" }).when(held > 0., |d| d.child(wait_clock(held)))
                     .on_click(cx.listener(|this, _, _, cx| this.load_more(cx))))
             } else if let Some(from) = self.floor() {

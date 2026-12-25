@@ -53,7 +53,7 @@ impl Transport for Saved {
 struct Bare(Option<AnyView>, f32);
 impl Render for Bare {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().bg(woke_ui::look::Look::behind(0x30363c)).text_color(FG).font_family("Inter").child(div().h_full().w(px(self.1)).children(self.0.clone().map(|v| woke_ui::look::window(1., v))))
+        div().size_full().bg(woke_ui::look::Look::behind(0x30363c)).text_color(FG).font_family("Inter").child(div().h_full().w(px(self.1)).children(self.0.clone().map(|v| woke_ui::look::check(1., v))))
     }
 }
 
