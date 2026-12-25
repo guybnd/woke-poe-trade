@@ -1,0 +1,114 @@
+diff --git a/spike/native/crates/app/examples/guard.rs b/spike/native/crates/app/examples/guard.rs
+index 91cf04227..c748ab67c 100644
+--- a/spike/native/crates/app/examples/guard.rs
++++ b/spike/native/crates/app/examples/guard.rs
+@@ -243,6 +243,8 @@ fn about(pid: u32) -> Option<(String, String)> {
+         named.then(|| (String::from_utf16_lossy(&path[..n as usize]).rsplit('\\').next().unwrap_or_default().to_lowercase(), line))
+     }
+ }
++/// Wine tells neither the words a program was started with nor who holds it.
++fn wine() -> bool { std::env::var_os("WOKE_WINE").is_some() }
+ /// Ends all of it now: something runs that no test may be beside, or that is no test.
+ fn stop(why: &str) -> ! {
+     println!("## stopped: {why}");
+@@ -257,7 +259,7 @@ fn seen(pid: u32, test: bool) {
+     let has = |w: &str| line.split_whitespace().any(|x| x.trim_matches('"') == w);
+     if has("--woke-reader") { return }
+     println!("## app {pid} {}", line.replace(['\r', '\n'], " "));
+-    if test && !has("--test") { stop(&format!("a process of the app was started without --test: {line}")) }
++    if test && !wine() && !has("--test") { stop(&format!("a process of the app was started without --test: {line}")) }
+ }
+ /// Windows says of each process that comes into the job, also of one a process of ours starts.
+ fn follow(port: isize, test: bool) {
+@@ -282,7 +284,7 @@ fn beside(job: isize, test: bool) {
+                     let twin = name == "pathofexile_woketest.exe" && (ours() || about(e.th32ProcessID).is_none());
+                     if name.starts_with("pathofexile") && !twin { stop(&format!("Path of Exile was started ({name})")) }
+                     // One that just ended can't be asked any more.
+-                    if test && name == APP && !ours() && about(e.th32ProcessID).is_some() { stop("a process of the app runs that this one doesn't hold") }
++                    if test && !wine() && name == APP && !ours() && about(e.th32ProcessID).is_some() { stop("a process of the app runs that this one doesn't hold") }
+                     on = Process32NextW(snap, &mut e).is_ok();
+                 }
+                 let _ = CloseHandle(snap);
+diff --git a/spike/native/vendor/gpui_platform_windows/src/direct_write.rs b/spike/native/vendor/gpui_platform_windows/src/direct_write.rs
+index 9c55262ce..bd26de416 100644
+--- a/spike/native/vendor/gpui_platform_windows/src/direct_write.rs
++++ b/spike/native/vendor/gpui_platform_windows/src/direct_write.rs
+@@ -421,6 +421,18 @@ impl DirectWriteState {
+         } else {
+             gpui::font_name_with_fallbacks_shared(&family, &system_ui_font_name)
+         };
++        if std::env::var_os("WOKE_WINE").is_some() {
++            let name = HSTRING::from(family.as_str());
++            return unsafe {
++                let (mut index, mut exists) = (0u32, Default::default());
++                collection.FindFamilyName(&name, &mut index, &mut exists).ok()?;
++                if !exists.as_bool() { return None; }
++                let fam = collection.GetFontFamily(index).ok()?;
++                let f = fam.GetFirstMatchingFont(font_weight_to_dwrite(weight), DWRITE_FONT_STRETCH_NORMAL, font_style_to_dwrite(style)).ok()?;
++                let font_face: IDWriteFontFace3 = f.CreateFontFace().map_err(|e| eprintln!("wine face {e}")).ok()?.cast().map_err(|e| eprintln!("wine cast {e}")).ok()?;
++                Some(FontInfo { font_family_h: name, font_face, features: Self::generate_font_features(factory, features).map_err(|e| eprintln!("wine features {e}")).ok()?, fallbacks: None, font_collection: collection.clone() })
++            };
++        }
+         let fontset = unsafe { collection.GetFontSet().log_err()? };
+         let font_family_h = HSTRING::from(family.as_str());
+         let font = unsafe {
+diff --git a/spike/native/vendor/gpui_platform_windows/src/events.rs b/spike/native/vendor/gpui_platform_windows/src/events.rs
+index c8ea8db18..a2a04ebea 100644
+--- a/spike/native/vendor/gpui_platform_windows/src/events.rs
++++ b/spike/native/vendor/gpui_platform_windows/src/events.rs
+@@ -914,7 +914,7 @@ impl WindowsWindowInner {
+         self.state.border_offset.update(handle).log_err();
+ 
+         self.state
+-            .direct_manipulation
++            .direct_manipulation.as_ref().unwrap()
+             .set_scale_factor(new_scale_factor);
+ 
+         if is_maximized {
+@@ -1429,7 +1429,7 @@ impl WindowsWindowInner {
+     }
+ 
+     fn handle_dm_pointer_hit_test(&self, wparam: WPARAM) -> Option<isize> {
+-        if self.state.direct_manipulation.on_pointer_hit_test(wparam) {
++        if self.state.direct_manipulation.as_ref().is_some_and(|d| d.on_pointer_hit_test(wparam)) {
+             want_frame(&self.state.wish, self.hwnd);
+         }
+         None
+@@ -1456,12 +1456,12 @@ impl WindowsWindowInner {
+         // What is wanted from here on is for the next frame.
+         self.state.wish.serve();
+ 
+-        if self.state.direct_manipulation.update() {
++        if self.state.direct_manipulation.as_ref().is_some_and(|d| d.update()) {
+             // A touchpad's gesture is only read here, so it has frames for as long as it runs.
+             self.state.wish.want();
+         }
+ 
+-        let events = self.state.direct_manipulation.drain_events();
++        let events = self.state.direct_manipulation.as_ref().map(|d| d.drain_events()).unwrap_or_default();
+         if !events.is_empty() {
+             if let Some(mut func) = self.state.callbacks.input.take() {
+                 for event in events {
+diff --git a/spike/native/vendor/gpui_platform_windows/src/window.rs b/spike/native/vendor/gpui_platform_windows/src/window.rs
+index ff79801ac..8c4d4d135 100644
+--- a/spike/native/vendor/gpui_platform_windows/src/window.rs
++++ b/spike/native/vendor/gpui_platform_windows/src/window.rs
+@@ -68,7 +68,7 @@ pub struct WindowsWindowState {
+     pub last_reported_capslock: Cell<Option<Capslock>>,
+     pub hovered: Cell<bool>,
+     pub last_visibility: Cell<Option<WindowVisibility>>,
+-    pub direct_manipulation: DirectManipulationHandler,
++    pub direct_manipulation: Option<DirectManipulationHandler>,
+ 
+     pub(crate) renderer: RefCell<GraphicsRenderer>,
+     /// Set when the next `draw_window` call must be treated as a forced
+@@ -163,8 +163,7 @@ impl WindowsWindowState {
+         let fullscreen = None;
+         let initial_placement = None;
+ 
+-        let direct_manipulation = DirectManipulationHandler::new(hwnd, scale_factor)
+-            .context("initializing Direct Manipulation")?;
++        let direct_manipulation = DirectManipulationHandler::new(hwnd, scale_factor).ok();
+ 
+         Ok(Self {
+             origin: Cell::new(origin),
