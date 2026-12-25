@@ -8,6 +8,7 @@ use crate::notes;
 use crate::prefs::{Edit, Mode};
 use gpui::{AnyElement, Context, IntoElement, SharedString, Window, div, prelude::*, px};
 use woke_net::js;
+use woke_net::prices::variable::is_variable;
 use woke_ui::look::{tall, wide};
 use woke_ui::parts::bits::{empty, ghost};
 use woke_ui::parts::choose::segmented;
@@ -81,6 +82,8 @@ impl BossRunsWindow {
                 .on_click(cx.listener(move |this, _, _, cx| { this.keep(cx); this.pricing = if this.pricing.as_ref() == Some(&name) { None } else { Some(name.clone()) }; cx.notify() })))
         } else if d.price.from == Some(PriceFrom::Trade) {
             Some(chip(("trade", i), false, false).child("trade").tooltip(tip(format!("poe.ninja doesn't list this. Price from {} instant buyouts on trade.", js::num(d.price.listings.unwrap_or(0.))))))
+        } else if s.poe2 && d.price.from == Some(PriceFrom::Ninja) && is_variable(&d.name, true) {
+            Some(chip(("rolls", i), false, false).child("varies").tooltip(tip("Its price depends on its roll. This is poe.ninja's one price for all of them.")))
         } else { None };
         let price = line.number(("price", i), self.money().show("cost", d.price.chaos, MD), act);
         cell.children(tag).child(price).children(words::thin(d).filter(|_| d.price.chaos.is_some()).map(|says| div().placed(("thin", i)).flex_none().num(MD).bold().text_color(WARN).child("!").tooltip(tip(says))))

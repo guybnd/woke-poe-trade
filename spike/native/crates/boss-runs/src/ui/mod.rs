@@ -4,11 +4,14 @@
 //! number and the form of a kill.
 mod bits;
 mod detail;
+mod dock;
 mod drops;
 mod kills;
 mod list;
 mod rates;
 mod words;
+
+pub use dock::BossRunsIcon;
 
 use crate::calc::Weighed;
 use crate::feature::{BossRuns, Do, KIND, State};
@@ -209,6 +212,8 @@ impl Render for BossRunsWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = div().flex().flex_col().flex_1().min_h_0();
         let Some(now) = self.of.state() else { return body.h(px(544.)) };
+        // The icon over the game opened it.
+        if now.opened != self.now.opened { self.tab = Tab::Drops }
         self.now = now;
         // Its form goes with the boss it's for.
         let boss = self.open().map_or(String::new(), |w| w.worth.boss.id.clone());

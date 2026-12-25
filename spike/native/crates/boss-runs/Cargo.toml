@@ -8,6 +8,7 @@ publish = false
 woke-base = { path = "../base" }
 woke-choices = { path = "../choices" }
 woke-clock = { path = "../clock" }
+woke-dock = { path = "../dock" }
 woke-feature = { path = "../feature" }
 woke-net = { path = "../net" }
 woke-play = { path = "../play" }
