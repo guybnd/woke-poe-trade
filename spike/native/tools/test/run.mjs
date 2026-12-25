@@ -5,6 +5,7 @@
 //   --only a,b --repeat 5                   each of them 5 times, each with a fresh start; it passes only if all do
 //   node tools/test/run.mjs --list          which parts there are
 //   --windows-list <file>  another list of what is to be proven than windows-list.json
+//   --game-moves  the stand-in game of the parts in parts/game.mjs draws at every frame, as a real game does
 //   --live also plays what asks the real internet (off by default)
 // See README.md beside this. It takes the keyboard and the mouse; Ctrl+C ends it.
 import crypto from 'node:crypto'
@@ -125,13 +126,14 @@ function buildingElsewhere () {
 }
 
 function options (argv) {
-  const o = { games: [1, 2], only: null, repeat: 1, failed: false, live: false, list: false, app: null, windowsList: null }
+  const o = { games: [1, 2], only: null, repeat: 1, failed: false, live: false, list: false, moves: false, app: null, windowsList: null }
   for (let i = 0; i < argv.length; i++) {
     const next = () => { const v = argv[++i]; if (v === undefined) throw new Error(`${argv[i - 1]} needs something after it.`); return v }
     if (argv[i] === '--game') { o.games = next().split(',').map(Number); if (!o.games.every(g => g === 1 || g === 2)) throw new Error('--game is 1, 2 or 1,2.') } else if (argv[i] === '--only') o.only = next().split(',').map(s => s.trim()).filter(Boolean)
     else if (argv[i] === '--repeat') { o.repeat = Number(next()); if (!Number.isInteger(o.repeat) || o.repeat < 1 || o.repeat > 50) throw new Error('--repeat is how many times, 1 to 50.') } else if (argv[i] === '--failed') o.failed = true
     else if (argv[i] === '--live') o.live = true
     else if (argv[i] === '--list') o.list = true
+    else if (argv[i] === '--game-moves') o.moves = true
     else if (argv[i] === '--windows-list') o.windowsList = path.resolve(next())
     else if (argv[i] === '--app') o.app = next()
     else throw new Error(`What is ${argv[i]}? See the top of run.mjs.`)
@@ -315,7 +317,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
      * `user`: the made-up user's folder, for the runs of OPEN one beside `kept`.
      */
     start: ({ run, program, args, app, kept, user = path.join(kept, 'user'), env = {} }) => {
-      const all = { ...clean, ...pc.files, WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: user, WOKE_NO_SEARCH: '1', ...env }
+      const all = { ...clean, ...pc.files, WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: user, WOKE_NO_SEARCH: '1', ...(o.moves ? { ACTS_GAME_MOVES: '1' } : {}), ...env }
       if (!guarded) throw new Halt("guard-stops hasn't passed in this run, so the app isn't started.")
       if (Object.hasOwn(OPEN, run) && !knows) throw new Shut(`this build lacks the text "${KNOWS_TEST}", so nothing is started as "${run}". Build a newer one.`)
       fs.mkdirSync(all.WOKE_TEST_HOME, { recursive: true })

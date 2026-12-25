@@ -870,6 +870,7 @@ fn own_opening_ends() -> bool {
     true
 }
 fn own_key_pressed(at: u32) {
+    with(|s| s.check_at = None);
     stop_track();
     // Shut already, but for Windows' word on it.
     if LEAVING.swap(false, Ordering::SeqCst) && with(|s| std::mem::take(&mut s.open)) {
@@ -1532,8 +1533,12 @@ fn open_now() {
     if ov == 0 || open && !with(|s| s.kept) { return }
     // The bare key is ours before Ctrl goes up, so that one more press isn't the game's.
     let kept = with(|s| std::mem::take(&mut s.ctrl_kept));
-    let lifts = kept && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0;
-    if kept && !lifts { log("Ctrl is up already as the overlay opens") }
+    // Late, over a player who plays on: shown, and the keys stay the game's, that Ctrl too.
+    let late = since_start().saturating_sub(with(|s| s.opening.0));
+    let plays_on = with(|s| s.opening.1.is_some_and(|key| s.plays_on.since(key, late)));
+    if plays_on { log(format!("the overlay comes {} ms late, and another key was pressed since: the game keeps the keyboard", late.as_millis())) }
+    let lifts = kept && !plays_on && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0;
+    if kept && !lifts && !plays_on { log("Ctrl is up already as the overlay opens") }
     with(|s| {
         // Without the listener nobody hears that Ctrl is let go. With it, one that is up for Windows and still held
         // stays so: over a check without the keyboard, or pressed for the next item once that check was shut.
@@ -1551,10 +1556,6 @@ fn open_now() {
     listen();
     place();
     nobody_yet_over();
-    // Late, over a player who plays on: shown, and the keys stay the game's.
-    let late = since_start().saturating_sub(with(|s| s.opening.0));
-    let plays_on = with(|s| s.opening.1.is_some_and(|key| s.plays_on.since(key, late)));
-    if plays_on { log(format!("the overlay comes {} ms late, and another key was pressed since: the game keeps the keyboard", late.as_millis())) }
     let given = !plays_on && !REFUSES.load(Ordering::Relaxed) && (!REFUSES_PLAIN.load(Ordering::Relaxed) && force_foreground(hwnd(ov)) || ask_as_the_game(ov));
     let (game, fg) = (with(|s| s.game), unsafe { GetForegroundWindow() }.0 as isize);
     // Known before the bare key is given back: over the game it stays ours, without a moment between.
@@ -2083,11 +2084,11 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
     catch_up(at, actions, pc);
     if HEARS.load(Ordering::Relaxed) { actions.hears() }
     hotkey_ends_look(at);
-    let repeats = actions.repeats(&hk.shortcut, main, at);
+    let repeats = actions.repeats(&hk.shortcut, main, at, ticks() as u32);
     if if own { !own_hotkey_acts(repeats, at) } else { repeats } { return }
     let keys: Vec<u16> = parts.iter().filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).collect();
     let now = since_start();
-    with(|s| { s.hotkey = (now, keys); s.plays_on.hotkey(at) });
+    with(|s| { s.hotkey = (now, keys); s.plays_on.hotkey(main, at) });
     LAST_KEY.store(now.as_millis() as u64, Ordering::Relaxed);
     // An item's Alt goes up for the copy itself, and is watched from then on.
     let copies = matches!(hk.action, Action::CopyItem { .. });

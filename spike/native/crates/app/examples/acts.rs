@@ -174,6 +174,7 @@ fn window(title: &str, at: (i32, i32, i32, i32), game: bool) -> HWND {
         let h = CreateWindowExW(Default::default(), class, PCWSTR(wide.as_ptr()), WS_POPUP | WS_VISIBLE, at.0, at.1, at.2, at.3, None, None, None, None).unwrap();
         SetWindowLongPtrW(h, GWL_USERDATA, game as isize);
         tx.send(h.0 as isize).unwrap();
+        if game && std::env::var_os("ACTS_GAME_MOVES").is_some() { let h = h.0 as isize; std::thread::spawn(move || moves(HWND(h as *mut _))); }
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() { if game { wait(READS.load(Ordering::Relaxed)) } DispatchMessageW(&m); }
     });
@@ -233,6 +234,25 @@ fn cloaked(h: HWND) -> bool {
     on != 0
 }
 /// A window of the app's as big as the screen, on it now.
+/// For run.mjs --game-moves: the stand-in draws at every frame, as a real game does, so that neither the screen nor
+/// the graphics card rests. Along its top edge alone, by a thread of its own: its keys are as slow as ever.
+fn moves(game: HWND) {
+    use windows::Win32::Graphics::{Dwm::DwmFlush, Gdi::*};
+    println!("NOTE the stand-in game moves: it draws at every frame");
+    let (w, _) = screen();
+    for n in 0.. {
+        // The end of a frame.
+        if unsafe { DwmFlush() }.is_err() { wait(4) }
+        unsafe {
+            let dc = GetDC(Some(game));
+            if dc.is_invalid() { return }
+            let brush = CreateSolidBrush(COLORREF(0x0040_3020 + (n % 64) * 0x0001_0101));
+            FillRect(dc, &RECT { left: 0, top: 0, right: w, bottom: 40 }, brush);
+            let _ = DeleteObject(brush.into());
+            ReleaseDC(Some(game), dc);
+        }
+    }
+}
 fn overlay_shows(pid: u32) -> bool {
     struct Look { pid: u32, found: bool }
     unsafe extern "system" fn one(h: HWND, l: LPARAM) -> BOOL {

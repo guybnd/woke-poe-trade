@@ -30,8 +30,8 @@ impl PlaysOn {
         if !down { return self.down.retain(|k| *k != vk) }
         if !self.down.contains(&vk) { self.down.push(vk); self.last = Some(at) }
     }
-    /// One of the app's own, of which the keyboard tells no press.
-    pub fn hotkey(&mut self, at: u32) { self.last = Some(at) }
+    /// One of the app's own, of which the keyboard tells no press. Held on it repeats as a plain key, once what is beside it is up.
+    pub fn hotkey(&mut self, vk: u16, at: u32) { if !self.down.contains(&vk) { self.down.push(vk) } self.last = Some(at) }
     /// Keys go up unheard from here on.
     pub fn unheard(&mut self) { self.down.clear() }
     /// The overlay comes `after` it was asked for, by the key at `asked`: it stays without the keyboard.
@@ -177,7 +177,9 @@ mod tests {
         let mut p = PlaysOn::default();
         // Alt, then the item's key, which only comes as a hotkey. Nothing since: late or not, it has the keyboard.
         p.key(0x12, true, 940);
-        p.hotkey(1000);
+        p.hotkey(b'F' as u16, 1000);
+        // Held for longer than what is beside it.
+        p.key(b'F' as u16, true, 1100);
         assert!(!p.since(1000, ms(130)) && !p.since(1000, ms(500)));
         // Held on it repeats.
         p.key(0x12, true, 1200);
@@ -187,11 +189,12 @@ mod tests {
         p.key(0x12, true, 1450);
         assert!(p.since(1000, ms(500)) && !p.since(1000, ms(200)));
         // That next item's own.
-        p.hotkey(1500);
+        p.key(b'F' as u16, false, 1460);
+        p.hotkey(b'F' as u16, 1500);
         assert!(p.since(1000, ms(600)) && !p.since(1500, ms(600)));
         // A skill, and over the end of Windows' clock.
         p.unheard();
-        p.hotkey(u32::MAX - 50);
+        p.hotkey(b'F' as u16, u32::MAX - 50);
         p.key(b'Q' as u16, true, 100);
         assert!(p.since(u32::MAX - 50, ms(400)));
     }
