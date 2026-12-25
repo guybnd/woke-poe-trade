@@ -50,6 +50,8 @@ const inter = path.join(renderer, 'node_modules/@fontsource/inter/files')
 for (const w of [400, 500, 600, 700]) {
   fs.writeFileSync(path.join(out, `fonts/Inter-${w}.ttf`), unwoff(fs.readFileSync(path.join(inter, `inter-latin-${w}-normal.woff`))))
 }
+const mono = path.join(renderer, 'node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff')
+fs.writeFileSync(path.join(out, 'fonts/JetBrainsMono-400.ttf'), unwoff(fs.readFileSync(mono)))
 for (const f of ['Regular', 'SmallCaps', 'Bold', 'Italic']) {
   fs.copyFileSync(path.join(renderer, `src/assets/font/Fontin-${f}-Hinted.ttf`), path.join(out, `fonts/Fontin-${f}.ttf`))
 }

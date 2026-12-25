@@ -4,6 +4,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { LIB, mustLibrary } from './library-window.mjs'
+import { mustCard } from './toolbar.mjs'
 import { spot, tapIn, windowOf } from './trades-read.mjs'
 
 /** The gold of the line round what the mouse is on, over whatever lies under it. */
@@ -25,13 +26,13 @@ export default [{
           const ok = await p.wait(async () => (now = await p.act('pointer')) === want, 1500)
           finds.check(what, !!ok, `Windows shows "${now}", wanted "${want}"`)
         }
-        const icon = await p.wait(() => p.place('dock', 'icon loot-filter'), 10000)
+        const icon = await p.wait(() => p.place('dock', 'icon net-worth'), 10000)
         await move([5, 5]); await sleep(300)
         const game = await p.act('pointer')
         finds.check("over the game it is the game's", /^(windows|none|another)/.test(game), game)
         await shows('dark on an icon of the toolbar', `dark ${side}`, icon && middle(icon))
-        const level = await p.wait(() => p.place('overlay', 'level-2'), 3000)
-        await shows('gold on a button of its card, the game in front', `gold ${side}`, level && middle(level))
+        const card = await mustCard(p, 'net-worth'), opens = p.inside('overlay', card, 'open')
+        await shows('gold on the line of its card, the game in front', `gold ${side}`, opens && middle(opens))
         finds.check('the game is still in front', await p.front())
         await move([5, 5]); await sleep(600)
 

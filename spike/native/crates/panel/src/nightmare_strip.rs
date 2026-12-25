@@ -58,12 +58,12 @@ struct VaultCard { data: Arc<GameData>, rates: Rates, vault: VaultBlock }
 impl Render for VaultCard {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let v = &self.vault;
-        div().max_w(px(520.)).px(px(10.)).pt(px(7.)).pb(px(8.)).bg(TIP_BG).border_1().border_color(LINE_STRONG).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(SM).text_color(FG)
+        woke_ui::widgets::framed(div().max_w(px(520.)).px(px(10.)).pt(px(7.)).pb(px(8.)).body(SM).text_color(FG)
             .child(div().flex().items_baseline().gap(px(8.)).pb(px(4.)).mb(px(2.)).border_b_1().border_color(LINE).whitespace_nowrap()
                 .child(div().label(MD).text_color(GOLD).child(v.name.clone())).child(div().text_color(DIM).child(v.quadrant.clone())).child(div().flex_1())
                 .child(div().pl(px(16.)).flex().gap(px(3.)).italic().child("~").child(price_text(&chaos(&self.rates, v.typical), 11.5, false)).child("typical")))
             .children(v.rewards.iter().enumerate().map(|(i, r)| reward_row(&self.data, None, &self.rates, i, r, false)))
-            .child(div().mt(px(4.)).pt(px(4.)).border_t_1().border_color(LINE).text_size(XS).text_color(DIM).children(TYPICAL_HELP.split('\n').map(|l| div().child(l))))
+            .child(div().mt(px(4.)).pt(px(4.)).border_t_1().border_color(LINE).text_size(XS).text_color(DIM).children(TYPICAL_HELP.split('\n').map(|l| div().child(l)))))
     }
 }
 

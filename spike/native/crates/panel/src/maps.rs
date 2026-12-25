@@ -394,7 +394,7 @@ pub(crate) fn tool(id: &'static str, on: bool) -> Stateful<gpui::Div> {
 }
 pub(crate) fn chevron(open: bool) -> gpui::Div { icon(if open { '\u{f077}' } else { '\u{f078}' }, XS).text_color(DIM) }
 
-/// The "?" with a long explanation: `**bold**` and `[[keys]]` lose their marks.
+/// The "?" with a long explanation.
 pub(crate) fn help(id: &'static str, text: &'static str) -> AnyElement {
     woke_ui::parts::bits::info(id, text).on_click(|_, _, cx| cx.stop_propagation()).into_any_element()
 }

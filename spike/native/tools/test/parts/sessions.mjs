@@ -46,7 +46,8 @@ async function line (p, words) {
 /** The window, opened as a player does, on that tab. */
 export async function open (p, tab) {
   await p.overlay(true)
-  if (!win(p)) {
+  // One that was left open comes a moment after the overlay.
+  if (!await p.wait(() => win(p), 700)) {
     await p.allTools()
     await p.act('type sessions')
     await sleep(350)

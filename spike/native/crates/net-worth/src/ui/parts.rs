@@ -23,13 +23,13 @@ use woke_ui::widgets::{button, tip};
 /// Shows or hides those rows on a click, or only says it.
 pub fn cue(id: impl Into<ElementId>, symbol: char, text: impl Into<SharedString>, says: impl Into<SharedString> + 'static, act: Option<(bool, On<()>)>) -> Stateful<Div> {
     let (lit, text) = (act.as_ref().is_some_and(|a| a.0), text.into());
-    div().placed(id).flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(if lit { GOLD } else { DIM }).child(icon(symbol, px(10.)).text_color(if lit { GOLD } else { FAINT }))
+    div().placed(id).flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(if lit { GOLD } else { DIM }).child(icon(symbol, px(10.)).text_color(if lit { GOLD } else { FAINT }))
         .child(div().relative().children(word(|| text.clone())).when(act.is_some(), |d| d.border_b_1().border_dashed().border_color(Rgba { a: 0.6, ..if lit { GOLD } else { DIM } })).child(text)).tooltip(tip(says))
         .when_some(act, |d, (_, act)| d.cursor_pointer().reach().hover(|s| s.text_color(FG)).on_click(move |_, w, cx| act((), w, cx)))
 }
 /// The line at the window's foot.
 pub fn foot(cues: Vec<AnyElement>, age: impl IntoElement) -> Div {
-    div().flex().flex_none().flex_wrap().items_center().justify_between().gap_x(px(8.)).gap_y(px(4.)).px(px(PAD)).py(px(5.)).border_t_1().border_color(LINE).num(SM).text_color(DIM)
+    div().flex().flex_none().flex_wrap().items_center().justify_between().gap_x(px(8.)).gap_y(px(4.)).px(px(PAD)).py(px(5.)).border_t_1().border_color(LINE).body(SM).text_color(DIM)
         .child(div().flex().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).children(cues)).child(age)
 }
 /// How fresh it is: green up to an hour, then amber. And poe.ninja's prices.
@@ -64,7 +64,7 @@ impl Put for Div { fn placed_div(self, name: &'static str) -> Div { self.relativ
 pub fn sign_in(ui: &Ui, text: &'static str) -> Div {
     let waits = ui.s.signing;
     empty_with(Some(sign('\u{f51e}')), text, vec![]).pb(px(8.))
-        .child(div().max_w(px(380.)).num(XS).text_color(DIM).child("It uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared."))
+        .child(div().max_w(px(380.)).body(SM).text_color(DIM).child("It uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared."))
         .child(button("sign-in").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).when(waits, |d| d.opacity(0.5).cursor_default()).child(if waits { "Waiting for sign-in…" } else { "Sign in" }).when(!waits, |d| d.on_click(ui.tells(|| Do::SignIn))))
 }
 
@@ -119,12 +119,12 @@ pub fn counts_chip(ui: &Ui) -> Stateful<Div> {
         .tooltip(tip(format!("Per hour counts: {}\n{}.\nClick to change", first(t.2), first(l.2)))).on_click(opens)
 }
 /// A tab of yours to filter by, with its own colour on top.
-pub fn tab_label(id: impl Into<ElementId>, name: impl Into<SharedString>, count: impl Into<SharedString>, colour: Option<Rgba>, lit: bool, public: bool) -> Stateful<Div> {
+pub fn tab_label(id: impl Into<ElementId>, name: impl Into<SharedString>, count: impl IntoElement, colour: Option<Rgba>, lit: bool, public: bool) -> Stateful<Div> {
     let name = name.into();
-    div().placed(id).relative().flex().flex_none().items_center().gap(px(5.)).px(px(8.)).pt(px(5.)).pb(px(2.)).num(XS).whitespace_nowrap().bg(if lit { PANEL_3 } else { PANEL_2 }).text_color(if lit { FG } else { DIM })
+    div().placed(id).relative().flex().flex_none().items_center().gap(px(5.)).px(px(8.)).pt(px(5.)).pb(px(2.)).body(XS).whitespace_nowrap().bg(if lit { PANEL_3 } else { PANEL_2 }).text_color(if lit { FG } else { DIM })
         .border_1().border_color(if lit { GOLD } else { LINE }).rounded_t(px(2.)).cursor_pointer().reach().hover(|s| s.text_color(FG))
         .child(div().absolute().top_0().left_0().right_0().h(px(3.)).bg(colour.unwrap_or(LINE)))
-        .children(public.then(|| icon('\u{f0ac}', px(9.)).text_color(UP))).children(word(|| name.clone())).child(name).child(div().text_color(FAINT).child(count.into()))
+        .children(public.then(|| icon('\u{f0ac}', px(9.)).text_color(UP))).children(word(|| name.clone())).child(name).child(div().text_color(FAINT).child(count))
 }
 /// "#ff8800", as a tab's colour is saved.
 pub fn colour(hex: &str) -> Option<Rgba> { let h = hex.strip_prefix('#')?; (h.len() == 6).then(|| u32::from_str_radix(h, 16).ok().map(c)).flatten() }
