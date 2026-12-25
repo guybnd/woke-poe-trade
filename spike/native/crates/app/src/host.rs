@@ -487,7 +487,7 @@ impl Host {
     pub fn ask_in(&self, game: Option<woke_settings::Game>, op: &str, args: &Value) -> Result<String, String> {
         // Kept documents are the same in both games.
         if let Some(said) = woke_pages::doc_answer(&paths::kept(), op, args) {
-            if op == "doc-put" && said.is_ok() { self.tell_pages("MAIN->CLIENT::woke-event", changed(&args["collection"], &args["key"])) }
+            if op == "doc-put" && said.is_ok() { self.doc_changed(&args["collection"], &args["key"]) }
             return said.map(|v| v.to_string())
         }
         if let Some(said) = self.own_answer(op, args) { return said.map(|v| v.to_string()) }

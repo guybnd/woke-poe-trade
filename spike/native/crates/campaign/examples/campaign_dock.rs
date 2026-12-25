@@ -51,7 +51,8 @@ fn scene(game: Game, which: i64, part: f64, pins: Value, eye: &mut Eye) -> Scene
     let app = Arc::new(Fake { settings: Mutex::new(config.clone()), docs: Mutex::default(), links: Mutex::default(), build, layout: Mutex::new(Ok(format!("https://www.poelab.com/labfiles/{}_uber.jpg", woke_base::time::utc_date(now_ms() as f64)))), lines });
     let all = Features::new(app.clone(), Played::new(game, "Mirage"));
     let (runs, labs) = (all.add(Levelling::default), all.add(Labs::default));
-    let draws = all.add(|| woke_on_tree::feature::OnTree::new(Arc::new(NoTree), { let none: woke_on_tree::feature::Source = Arc::new(|| Err(woke_on_tree::feature::No::Picked(String::new()))); woke_on_tree::feature::Sources { build: none.clone(), atlas: none } }));
+    let none: woke_on_tree::feature::Source = Arc::new(|| Err(woke_on_tree::feature::No::Picked(String::new())));
+    let draws = all.add(move || woke_on_tree::feature::OnTree::new(Arc::new(NoTree), woke_on_tree::feature::Sources { build: none.clone(), atlas: none.clone() }));
     all.settings(&|_| true);
     all.log_opened(Opened { path: "log".into(), poe2, id: 1, at: app.lines.len() as u64 });
     let play = eye.win.update(&mut eye.cx, |st, _, cx| {

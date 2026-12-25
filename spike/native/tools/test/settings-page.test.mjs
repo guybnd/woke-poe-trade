@@ -7,7 +7,7 @@ import { of, page, press } from './parts/settings-page.mjs'
 /** The check has the keyboard, so the game isn't in front, and the window of Settings doesn't show under it. */
 function app () {
   const s = { check: true, open: true, on: '', did: [] }
-  const now = () => (s.check ? { name: [0, 0, 9, 9], filters: [0, 0, 9, 9] } : s.open ? { settings: [0, 0, 900, 600], list: [0, 50, 200, 500], main: [200, 50, 700, 500] } : {})
+  const now = () => (s.check ? { name: [0, 0, 9, 9], filters: [0, 0, 9, 9] } : s.open ? { settings: [0, 0, 900, 600], close: [870, 5, 20, 20], list: [0, 50, 200, 500], main: [200, 50, 700, 500] } : {})
   const words = () => (s.check || !s.open ? [] : [['Price check', [10, 100, 100, 20]], ...(s.on ? [[`page ${s.on}`, [210, 60, 300, 20]]] : [])])
   return Object.assign(s, {
     session: { kept: '/nowhere' },

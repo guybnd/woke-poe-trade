@@ -159,8 +159,6 @@ impl<F: Feature> Cx<F> {
     /// Something over the game: `App::over`.
     pub fn over(&self, what: Value) { self.app.over(what) }
     pub fn tell_page(&self, topic: &str, data: Value) { self.app.tell_page(topic, data) }
-    /// The other features hear of it (`Feature::told`), and this one: a file of its own that another reads was written.
-    pub fn tell_all(&self, topic: &str, data: Value) { self.app.tell_all(topic, data) }
     pub fn log(&self, line: &str) { self.app.log(line) }
 }
 

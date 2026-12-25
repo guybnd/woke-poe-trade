@@ -470,10 +470,10 @@ impl Render for ItemCard {
             edge("card-corner", Edge::Corner, gpui::CursorStyle::ResizeUpLeftDownRight).right_0().bottom_0().size(px(14.)),
         ];
         let (wide, tall) = self.size;
-        div().placed("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).pt(px(40.)).px(px(11.)).pb(px(11.)).bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
+        div().placed("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(wide)).when_some(tall, |d, h| d.h(px(h)).flex().flex_col()).pt(px(40.)).px(px(11.)).pb(px(11.)).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
-            .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().top_0().left_0().size_full())
-            .child(div().relative().flex().flex_col().when(tall.is_some(), |d| d.flex_1().min_h_0()).bg(ca(0x0a0806, 0.55)).children(banner).child(div().placed("card-body").flex().flex_col().map(|d| if tall.is_some() { d.flex_1().min_h_0() } else { d.max_h(most) }).overflow_y_scroll().child(body)).child(footer))
+            .child(art::floor(set))
+            .child(div().relative().flex().flex_col().when(tall.is_some(), |d| d.flex_1().min_h_0()).bg(woke_ui::look::VEIL).children(banner).child(div().placed("card-body").flex().flex_col().map(|d| if tall.is_some() { d.flex_1().min_h_0() } else { d.max_h(most) }).overflow_y_scroll().child(body)).child(footer))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(40.)));

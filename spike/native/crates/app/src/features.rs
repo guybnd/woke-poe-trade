@@ -143,6 +143,8 @@ pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
     all.extend(woke_market::offers::all());
     all.extend(woke_mechanics::offers::all());
     if let Some(h) = of.get::<NetWorth>() { all.extend(woke_net_worth::offers::all(&h)) }
+    all.extend(woke_boss_runs::offers::all());
+    if let Some(h) = of.get::<Sessions>() { all.extend(woke_sessions::offers::all(h)) }
     all
 }
 /// Where a window's bookmark keeps a search: the Trade searches tool's settings, while it's on.
@@ -262,7 +264,6 @@ impl App for Ours {
         if let Err(e) = woke_pages::desk::Windows.open_link(url) { self.log(&format!("a link didn't open: {e}")) }
     }
     fn alert(&self, title: &str, body: &str) { crate::tray::say(title, body) }
-    fn tell_all(&self, topic: &str, data: Value) { if let Some(h) = self.host() { h.features.told(topic, &data) } }
     fn tell_page(&self, topic: &str, data: Value) { if let Some(h) = self.host() { h.tell_pages("MAIN->CLIENT::woke-event", json!({ "topic": topic, "data": data })) } }
     fn data_root(&self, game: Game) -> PathBuf { root(game) }
     fn prices_again(&self) -> Duration {

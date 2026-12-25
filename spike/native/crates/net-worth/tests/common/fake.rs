@@ -37,7 +37,11 @@ impl App for Fake {
         if ["stash-cache", "poe2-stash"].contains(&op) { std::thread::sleep(Duration::from_millis(self.slow.load(SeqCst) as u64)) }
         Ok(match op {
             "doc-get-strict" | "doc-get" => self.docs.lock().unwrap().get(&at()).unwrap_or(&Value::Null).to_string(),
-            "doc-put" => { self.docs.lock().unwrap().insert(at(), args["value"].clone()); "true".into() }
+            "doc-put" => {
+                self.docs.lock().unwrap().insert(at(), args["value"].clone());
+                self.heard.lock().unwrap().push(("doc-changed".into(), json!({ "collection": args["collection"], "key": args["key"] })));
+                "true".into()
+            }
             "stash-cache" => self.stash.lock().unwrap().to_string(),
             "stash-reader-config" => json!({ "running": false }).to_string(),
             "stash-reader-read" => return self.read.lock().unwrap().clone().unwrap_or(Err("the reader is off".into())),
@@ -74,7 +78,6 @@ impl App for Fake {
     fn link(&self, _: &str) {}
     fn alert(&self, _: &str, _: &str) {}
     fn tell_page(&self, _: &str, _: Value) {}
-    fn tell_all(&self, topic: &str, data: Value) { self.heard.lock().unwrap().push((topic.into(), data)) }
     fn log(&self, line: &str) { panic!("{line}") }
 }
 impl Fake {

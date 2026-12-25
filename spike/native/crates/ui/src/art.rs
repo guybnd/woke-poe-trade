@@ -1,6 +1,7 @@
 //! The game's own interface art: loading, and the ways CSS draws it that gpui
 //! has no word for (border-image, tiled backgrounds).
-use gpui::{App, Bounds, Corners, Pixels, RenderImage, SharedString, Window, bounds, point, px, size};
+use crate::theme::PANEL_SOLID;
+use gpui::{App, Bounds, Corners, IntoElement, Pixels, RenderImage, SharedString, Styled as _, Window, bounds, point, px, size};
 use image::Frame;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -203,6 +204,23 @@ pub fn frame(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, 
     }
 }
 
+/// The ground of a window: the game's floor on black, in place of a `bg`. "Panel opacity" lets the
+/// game through all of it, so the black under the floor gives way.
+pub fn floor(set: Set) -> impl IntoElement {
+    gpui::canvas(|_, _, _| (), move |b, _, w, _| {
+        let fade = w.painted(PANEL_SOLID.into()).a;
+        let Some(stone) = set.get("stone") else { return w.paint_quad(gpui::fill(b, PANEL_SOLID)) };
+        w.faded(under(fade), |w| w.paint_quad(gpui::fill(b, gpui::Rgba { a: 1., ..PANEL_SOLID })));
+        w.faded(fade, |w| tile(w, &stone, b, natural(&stone), (-37., -23.)));
+    }).absolute().top_0().left_0().size_full()
+}
+/// How strong the black is under a floor that is itself drawn `fade` as strong: together they are that.
+fn under(fade: f32) -> f32 {
+    // The floor's picture lets 8% through by itself.
+    const FLOOR: f32 = 235. / 255.;
+    if fade >= 1. { 1. } else { 1. - (1. - fade) / (1. - FLOOR * fade) }
+}
+
 /// A pop-up's ground: the game's floor in its thin double bronze frame, `edge` wide.
 pub fn sheet(window: &mut Window, set: Set, b: Bounds<Pixels>, edge: f32, z: f32) {
     window.paint_quad(gpui::fill(b, gpui::Rgba { r: 9. / 255., g: 8. / 255., b: 7. / 255., a: 0.97 }));
@@ -269,5 +287,17 @@ pub fn crest(window: &mut Window, set: Set, title: Bounds<Pixels>) {
     }
     if let Some(img) = set.get("crest-right") {
         whole(window, &img, rect(x + w - cap, y, cap, 60.));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_floor_and_the_black_under_it_are_as_strong_as_picked() {
+        for fade in [0.3, 0.4, 0.7, 0.95, 1.] {
+            let through = (1. - under(fade)) * (1. - 235. / 255. * fade);
+            assert!((1. - through - fade).abs() < 1e-5, "{fade}: {through} gets through");
+        }
     }
 }

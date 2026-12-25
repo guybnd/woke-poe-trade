@@ -5463,6 +5463,13 @@ impl Window {
         let scale_factor = self.scale_factor();
         let content_mask = self.snapped_content_mask();
         let opacity = self.element_opacity();
+        // Not in the published crate: a ground one can see through would show its own
+        // shadow, so there it stays outside the box, as CSS has it.
+        let masks = if self.palette.is_some() && corner_radii == Corners::default() {
+            crate::zoom::around(self.cover_bounds(bounds), content_mask.bounds).map(|bounds| ContentMask { bounds }).to_vec()
+        } else {
+            vec![content_mask]
+        };
         for shadow in shadows {
             if shadow.inset {
                 continue;
@@ -5473,19 +5480,21 @@ impl Window {
                 continue;
             }
             let blur_radius = shadow.blur_radius.scale(scale_factor);
-            self.next_frame.scene.insert_primitive(Shadow {
-                order: 0,
-                blur_radius,
-                // Leave room for the tail of the blur.
-                bounds: shape_bounds.dilate(blur_radius * 3.),
-                content_mask,
-                corner_radii: Corners::default(),
-                color: self.painted(shadow.color).opacity(opacity),
-                shape_bounds,
-                shape_corner_radii: corner_radii.scale(scale_factor),
-                inset: false.into(),
-                pad: 0,
-            });
+            for content_mask in &masks {
+                self.next_frame.scene.insert_primitive(Shadow {
+                    order: 0,
+                    blur_radius,
+                    // Leave room for the tail of the blur.
+                    bounds: shape_bounds.dilate(blur_radius * 3.),
+                    content_mask: content_mask.clone(),
+                    corner_radii: Corners::default(),
+                    color: self.painted(shadow.color).opacity(opacity),
+                    shape_bounds,
+                    shape_corner_radii: corner_radii.scale(scale_factor),
+                    inset: false.into(),
+                    pad: 0,
+                });
+            }
         }
     }
 

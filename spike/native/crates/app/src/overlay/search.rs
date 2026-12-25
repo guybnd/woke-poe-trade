@@ -15,7 +15,8 @@ use woke_net::prices::worth::Worth;
 use woke_search::world::World;
 use woke_search::{Reading, Search};
 use woke_search_box::{By, Event as Asks, Given, KIND, SearchBox, Shelf, Unid};
-use woke_search_rows::Offers;
+use woke_search_rows::{Offers, Ran};
+use woke_sessions::feature::{Do as Maps, Sessions};
 use woke_ui::parts::On;
 
 /// Its lists stay ready this long after it was last open.
@@ -59,6 +60,9 @@ pub(super) struct Searching {
     /// PoE 2: what your loot filter does with an item, and what keeps it built meanwhile.
     loot: Arc<InSearch>,
     loot_seen: Option<(Entity<Filter>, Showing, Subscription)>,
+    /// PoE 2: every map you ran, as Sessions has them, and what hears of more.
+    ran: Option<Arc<Vec<Ran>>>,
+    ran_seen: Option<Task<()>>,
     /// For the trade site's addresses, with no market.
     client: Option<Client>,
     waits: Option<(String, By, Instant)>,
@@ -72,7 +76,7 @@ pub(super) struct Searching {
 pub(super) fn new(window: &mut Window, cx: &mut Context<Overlay>) -> Searching {
     let view = cx.new(|cx| SearchBox::new(window, cx));
     let _heard = cx.subscribe_in(&view, window, |this: &mut Overlay, _, e: &Asks, w, cx| this.search_asks(e, w, cx));
-    Searching { view, up: false, search: None, shelf: None, offers: vec![], exchange: Rates::default(), loot: Arc::default(), loot_seen: None, client: None, waits: None, undo: None, rest: None, comes: None, _heard }
+    Searching { view, up: false, search: None, shelf: None, offers: vec![], exchange: Rates::default(), loot: Arc::default(), loot_seen: None, ran: None, ran_seen: None, client: None, waits: None, undo: None, rest: None, comes: None, _heard }
 }
 
 impl Overlay {
@@ -105,6 +109,7 @@ impl Overlay {
             return self.say("search: it opens once the game's data is read".into())
         }
         self.search_loot(cx);
+        self.search_ran(cx);
         let Some(given) = self.search_given() else { return };
         // It takes the keyboard, so it has to be seen.
         if self.hidden { self.hide_all(false, cx) }
@@ -172,6 +177,7 @@ impl Overlay {
         (self.search.search, self.search.shelf, self.search.rest) = (None, None, None);
         self.search.offers.clear();
         self.search_forget_loot();
+        self.search_forget_ran();
     }
     pub(super) fn search_forget_loot(&mut self) {
         self.search.loot_seen = None;
@@ -221,12 +227,28 @@ impl Overlay {
         Some(Arc::new(Given {
             search: self.search.search.clone()?, shelf: self.search.shelf.clone()?, offers: self.search.offers.clone(), exchange, unid, league, client, market,
             loading: self.market.as_ref().is_some_and(|(m, _)| m.prices.is_loading()), unit: books.kit.unit(), league_start: start,
-            // PoE 2's map runs are Sessions' to hand over.
-            ran: None,
+            ran: self.search.ran.clone(),
             everyone: !Choices::read(&settings.value, poe2).merchant_only, craft: self.craft_key(), ui_size: look::now().ui_size as u32, version: crate::updates::version().into(),
             saved: Some(super::checks::saved_prices(&self.host)),
             settings: Arc::new(settings),
         }))
+    }
+    /// PoE 2: the maps you ran, read from Sessions' files while the search is about, and each new one.
+    fn search_ran(&mut self, cx: &mut Context<Self>) {
+        if self.game != Game::Poe2 { return self.search_forget_ran() }
+        if self.search.ran_seen.is_some() { return }
+        let Some(of) = self.host.features.get::<Sessions>() else { return };
+        let mut rings = of.watch();
+        of.act(Maps::Ran(true));
+        self.search.ran_seen = Some(cx.spawn(async move |this, cx| while rings.next().await.is_some() {
+            let ran = of.state().filter(|s| s.poe2).and_then(|s| s.ran.clone());
+            let new = |had: &Option<Arc<Vec<Ran>>>| match (had, &ran) { (Some(a), Some(b)) => !Arc::ptr_eq(a, b), (None, None) => false, _ => true };
+            if this.update(cx, |this, cx| if new(&this.search.ran) { this.search.ran = ran.clone(); this.search_anew(cx) }).is_err() { break }
+        }));
+    }
+    fn search_forget_ran(&mut self) {
+        self.search.ran = None;
+        if self.search.ran_seen.take().is_some() && let Some(of) = self.host.features.get::<Sessions>() { of.act(Maps::Ran(false)) }
     }
     /// PoE 2: your loot filter has its say, once it's read. Never set up, it has none.
     fn search_loot(&mut self, cx: &mut Context<Self>) {

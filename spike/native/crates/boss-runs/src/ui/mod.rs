@@ -79,7 +79,7 @@ impl Focusable for BossRunsWindow { fn focus_handle(&self, _: &gpui::App) -> Foc
 
 impl Body for BossRunsWindow {
     const KIND: &'static str = KIND;
-    fn spec(_: bool) -> Spec { Spec { title: "Boss runs", picture: Some("/images/maven-witness.png"), width: 1088., tall: Tall::Fits(0.8), least: (760., 300.) } }
+    fn spec(_: bool) -> Spec { Spec { title: "Boss runs", picture: Some("/images/maven-witness.png"), width: 1088., tall: Tall::Px(640.), least: (760., 300.) } }
     fn first(_: bool) -> Value {
         json!({
             "wmFlags": ["invisible-on-blur"], "wmTitle": "Boss runs", "anchor": { "pos": "tl", "x": 10, "y": 12 },
@@ -218,7 +218,7 @@ impl BossRunsWindow {
 impl Render for BossRunsWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = div().flex().flex_col().flex_1().min_h_0();
-        let Some(now) = self.of.state() else { return body.h(px(544.)) };
+        let Some(now) = self.of.state() else { return body };
         // The icon over the game opened it.
         if self.opened.replace(now.opened).is_some_and(|n| n != now.opened) { self.tab = Tab::Drops }
         // Made anew after a fault, it doesn't know of this window.
@@ -232,7 +232,7 @@ impl Render for BossRunsWindow {
             .when(waits, |d| d.child(div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(6.)).num(SM).border_1().border_color(LINE).bg(ca(0, 0.55)).child(icon('\u{f05a}', XS).text_color(INFO)).child("Waiting for poe.ninja prices.")))
             .when(self.now.no_table, |d| d.child(woke_ui::parts::bits::empty("PoE 2's bosses couldn't be read. A restart of the app reads them again.")))
             .child(div().flex().flex_basis(px(544.)).flex_grow(1.).flex_shrink(1.).min_h_0().border_t_1().border_color(LINE)
-                .child(self.list(waits, cx))
+                .child(self.list(waits, w, cx))
                 .children((!self.now.bosses.is_empty()).then(|| self.detail(w, cx))))
     }
 }

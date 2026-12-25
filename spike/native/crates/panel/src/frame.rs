@@ -161,14 +161,10 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let at = f.at.clone();
     let close = if set == Set::Poe2 { 14. } else { 10. };
     div().relative().w_full().map(|d| match f.tall { Some(h) => d.max_h(px(h)), None => d.max_h_full() }).flex().flex_col().pt(px(TITLE)).pb(px(11.)).px(px(11.))
-        .bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).occlude()
+        .border_1().border_color(c(0)).text_color(FG).occlude()
         .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
-        .child(canvas(move |b, w, cx| if { let was = at.replace(b); was.origin != b.origin || was.size.width != b.size.width } { w.defer(cx, |w, _| w.refresh()) }, move |b, _, w, _| {
-            if let Some(stone) = set.get("stone") {
-                let s = stone.size(0);
-                art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.));
-            }
-        }).absolute().top_0().left_0().size_full())
+        .child(canvas(move |b, w, cx| if { let was = at.replace(b); was.origin != b.origin || was.size.width != b.size.width } { w.defer(cx, |w, _| w.refresh()) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
+        .child(art::floor(set))
         .children(update).children(banners)
         .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere()).child(content))
         .children(foot.map(|f| div().relative().flex_none().child(f)))

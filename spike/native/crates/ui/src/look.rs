@@ -140,10 +140,12 @@ pub fn set(look: Look, cx: &mut App) {
     cx.refresh_windows();
 }
 
+/// The shade on a window's floor, behind its words.
+pub const VEIL: Rgba = ca(0x0a0806, 0.55);
 /// The grounds that let the game through: --w-panel, --w-panel-2,
 /// --w-panel-solid and their shades in the price check (theme.css, "Panel
 /// opacity"). Wells, buttons, lines and text stay.
-const SURFACES: [Rgba; 7] = [ca(0x0a0806, 0.96), PANEL_SOLID, c(0x1d1a16), c(0x1a1713), c(0x0f0d0a), ca(0x0a0806, 0.98), ca(0x0a0806, 0.9)];
+const SURFACES: [Rgba; 8] = [VEIL, ca(0x0a0806, 0.96), PANEL_SOLID, c(0x1d1a16), c(0x1a1713), c(0x0f0d0a), ca(0x0a0806, 0.98), ca(0x0a0806, 0.9)];
 fn see_through(c: Rgba, a: f32) -> Rgba { Rgba { a: c.a * a, ..c } }
 fn surfaces(fade: f32) -> Vec<(Rgba, Rgba)> { SURFACES.iter().map(|c| (*c, see_through(*c, fade))).collect() }
 
