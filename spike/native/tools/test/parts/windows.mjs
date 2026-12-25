@@ -114,7 +114,9 @@ const parts = [
   part('all-tools-over-tools', 60, 'All tools opened by its icon lies over a site in a tool that had the keyboard, takes typing, and opens what was typed.', '', async (p, finds, ctx) => {
     const page = await withSite(p, ctx.game)
     try {
-      await moveWindow(p, LIB, 30, 30)
+      // Beside the toolbar: it is as wide as the screen allows, and over the toolbar a click would be its own.
+      const bar = p.place('overlay', 'all-tools')
+      await moveWindow(p, LIB, bar ? bar[0] * 2 + bar[2] : 30, 30)
       const at = siteIn(await p.shot('site-before'))
       if (!at) throw new NotReached("the site isn't drawn")
       await p.click([at[0] + at[2] - 60, at[1] + 60])

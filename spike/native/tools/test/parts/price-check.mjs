@@ -1478,7 +1478,7 @@ const beside = {
       await c.quiet()
       const over = cross(list, frame), v = over[2] * over[3] > 4000 && (await p.shot('all-tools')).changed(without, over).share
       if (v === false) finds.unproven(`All tools and the check weren't at the same place: ${list}, ${frame}`)
-      else finds.check('and lies over the check', v > 0.3, `${Math.round(v * 100)} % of ${over} changed`)
+      else finds.check('and lies over the check', v > 0.12, /* Both are dark: most of what changes is their words. */ `${Math.round(v * 100)} % of ${over} changed`)
       await p.key('Escape')
       finds.check('Escape shuts All tools', await p.gone(O, 'popup'))
       both('and nothing else')
@@ -1525,18 +1525,22 @@ const beside = {
       const top = seen()
       await tapIn(p, SEARCHES, 'saved-1')
       if (!await spot(p, SEARCHES, 'beside', 6000) || !await p.wait(() => said.includes('up'), 20000)) throw new NotReached(`no page beside the saved searches: ${there()}; the page: ${said}`)
-      // Fits the search opened and many of those the app comes with.
-      await tapIn(p, SEARCHES, 'filter')
-      await p.act('type r')
-      await c.quiet()
-      const list = await spot(p, SEARCHES, 'list'), typed = seen()
-      if (!list || typed === top) throw new NotReached(`nothing came of typing: ${there()}`)
-      await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
-      for (let i = 0; i < 2; i++) await p.act('wheel -120')
-      await p.act('move 5 5')
-      await c.quiet()
-      const was = seen()
-      if (was === typed) throw new NotReached('the list has nothing to scroll')
+      // A letter that fits the search opened and so many of those the app comes with that the list is longer than the window.
+      let was = null
+      for (const letter of 'rea') {
+        await tapIn(p, SEARCHES, 'filter')
+        await p.key('Ctrl+A')
+        await p.act(`type ${letter}`)
+        await c.quiet()
+        const list = await spot(p, SEARCHES, 'list'), typed = seen()
+        if (!list || typed === top) throw new NotReached(`nothing came of typing ${letter}: ${there()}`)
+        await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
+        for (let i = 0; i < 2; i++) await p.act('wheel -120')
+        await p.act('move 5 5')
+        await c.quiet()
+        if (seen() !== typed) { was = seen(); break }
+      }
+      if (was === null) throw new NotReached('the list has nothing to scroll')
       const [x, y] = middle(pane()), hits = () => p.act(`hits ${Math.round(x)} ${Math.round(y)}`), site = await hits()
       await p.keep('before')
       const same = async what => {
