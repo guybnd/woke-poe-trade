@@ -80,8 +80,12 @@ async function shut (p, finds, type) {
   const named = nameOrType(type)
   if (!await p.shows(type)) throw new NotReached(`${named} isn't open, so it can't be shut`)
   const b = await p.box('[data-widget-drag] button[aria-label="Hide"]', type) ?? await p.box('button[aria-label="Hide"]', type)
-  // The run timer's strip has no such button: it goes by the menu of its bar, which is not what is tested here.
-  if (b) await p.click(middle(b)); else await p.js(`(() => { const b = [...${top(type)}.querySelectorAll('button')].find(b => /^(close|hide)/i.test(b.title || b.getAttribute('aria-label') || '')); b?.click(); return !!b })()`)
+  // The run timer's strip has no such button: it goes by the menu of its bar.
+  if (b) await p.click(middle(b))
+  else if (!await p.js(`(() => { const b = [...${top(type)}.querySelectorAll('button')].find(b => /^(close|hide)/i.test(b.title || b.getAttribute('aria-label') || '')); b?.click(); return !!b })()`)) {
+    await p.js(`(() => { const e = ${top(type)}.querySelector('[data-widget-drag]'), r = e?.getBoundingClientRect(); e?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 20, clientY: r.y + 8 })) })()`)
+    await p.wait(() => p.js(`(() => { const b = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find(b => b.textContent.trim() === 'Hide window'); b?.click(); return !!b })()`), 3000)
+  }
   await p.act('move 5 5')
   return finds.check(`${named} shuts`, await p.wait(async () => !await p.shows(type), 3000))
 }
@@ -433,8 +437,9 @@ const data = part('tool-data', 300, "Every tool of the game opens from All tools
     finds.check(`${t.name}: every picture of ours is drawn`, !none.length, show(none.slice(0, 5)))
     pictures += await p.js(`[...${top(t.type)}.querySelectorAll('img')].filter(e => e.naturalWidth > 0).length`)
     finds.check(`${t.name} throws nothing`, p.errors.length === from, p.errors.slice(from).join('; '))
+    // With the overlay still up: once that is hidden nothing shows, shut or not.
+    await shut(p, finds, t.type)
     await p.tidy()
-    finds.check(`${t.name} is shut`, !await p.shows(t.type))
   }
   const first = own[0]
   finds.check(`${first.name} opens again after all of them`, await p.open(first.type, first.name) && await p.wait(async () => await count(p, first.type, first.sign) > 0, 8000))
