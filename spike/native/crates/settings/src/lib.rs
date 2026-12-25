@@ -14,6 +14,7 @@ pub mod merge;
 pub mod fresh;
 pub mod opens;
 pub mod played;
+mod scans;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Game { Poe1, Poe2 }

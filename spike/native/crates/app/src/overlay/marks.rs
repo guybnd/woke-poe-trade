@@ -39,9 +39,15 @@ pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Win
         tip: Rc::new(move |name| Some(Rc::new(woke_panel::by_name::name_tip(tips.borrow().data.as_ref()?, name)) as woke_over::ItemTip)),
         file: Arc::new(|name| std::fs::read_to_string(crate::paths::data().join("data").join(name)).ok()),
     }, cx));
-    let _heard = cx.subscribe_in(&over, window, |this: &mut Overlay, _, e: &OverEvent, _, cx| match e {
+    let _heard = cx.subscribe_in(&over, window, |this: &mut Overlay, _, e: &OverEvent, window, cx| match e {
         OverEvent::Shows(on) => { this.marks.up = *on; this.on_screen(); cx.notify() }
         OverEvent::Settings => { this.save_settings(); this.tools.read(cx).told() }
+        OverEvent::Tell { topic, data } => this.host.features.told(topic, data),
+        OverEvent::Area => {
+            if this.marks.over.read(cx).area().is_some() && !this.active { platform::send(Cmd::OpenOverlay) }
+            this.see_tools(window.viewport_size(), cx);
+            cx.notify()
+        }
         OverEvent::Say { text, undo } => this.scan_note(text.clone(), *undo, cx),
         OverEvent::Failed(why) => { this.say(format!("scan: {why}")); this.note(why.clone(), cx) }
     });
@@ -70,6 +76,8 @@ impl Overlay {
     }
     /// The marks lie under every window.
     pub(super) fn marks_drawn(&self) -> Option<Entity<Over>> { (!self.hidden).then(|| self.marks.over.clone()) }
+    /// The box that sets where a scan looks: over every window, for as long as the overlay is open.
+    pub(super) fn area_drawn(&self, cx: &App) -> Option<Entity<woke_over::AreaBox>> { self.marks.over.read(cx).area().filter(|_| self.active && !self.hidden).cloned() }
     /// What is on screen with the game in front.
     pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys || self.notices.left_open.on || self.rig_up() || self.play.seen || self.kept.seen || self.stays && self.found }
     /// To the log, when it changes: everything that keeps the window over the game,

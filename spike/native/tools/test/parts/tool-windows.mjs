@@ -10,13 +10,14 @@ import { middle, part, player } from '../player.mjs'
 import { Picture } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import marketWindows, { DECKS, DUST, FLIPS, MARKET } from './market-windows.mjs'
+import { CORES, ESSENCE, SOLVER, WICKER } from './scan-results.mjs'
 import { ITEMS, config } from './settings-page.mjs'
 import { undoRemoved, wants } from './windows.mjs'
 
 const show = v => JSON.stringify(v)
 const flat = s => (s ?? '').replace(/\s+/g, ' ').trim()
 
-/** The page's tools of each game (Market, the small price tools and Boss runs are the app's own: market-windows.mjs, boss-runs.mjs), with the name All tools has them under and something that is only there with its contents drawn. */
+/** The page's tools of each game (Market, the small price tools, Boss runs and the reads' windows are the app's own: market-windows.mjs, boss-runs.mjs, scan-results.mjs), with the name All tools has them under and something that is only there with its contents drawn. */
 export const TOOLS = [
   ['woke-session-analytics', 'sessions', '[role="tab"]'],
   ['woke-map-mods', 'map mods', '[data-map-rate]'],
@@ -28,11 +29,7 @@ export const TOOLS = [
   ['woke-megalo', 'jewel searcher', 'button'],
   ['woke-craft', 'craft', '[data-craft-scratch]'],
   ['woke-regex-library', 'regex library', '[data-row]'],
-  ['woke-runeshape-scan', 'expedition solver', 'button', 2],
-  ['woke-soul-cores', 'soul cores', '[data-soul-core]', 1],
-  ['woke-wickerman', 'wickerman', '[data-woke-wickerman-row]', 1],
   ['woke-scrying', 'scrying', '[data-qa="scrying"]', 1],
-  ['woke-essence-scan', 'essence scan', 'button', 1],
   ['woke-atlas-strategies', 'atlas strategies', 'button', 1],
   ['woke-lab', 'lab layouts', 'button', 1],
   ['woke-lab-gems', 'lab gems', '[role="tab"]', 1],
@@ -43,7 +40,7 @@ const nameOf = type => TOOLS.find(t => t.type === type).name
 /** Every tool of the game in the settings, as a player has them who put all of them on. */
 const all = (c, game) => {
   // One nowhere yet is as the toolbar adds it, so the tool gives itself its own key and place: `wants` skips that.
-  for (const t of [...TOOLS, { type: MARKET }, { type: FLIPS, game: 1 }, { type: DECKS, game: 1 }, { type: DUST, game: 1 }]) if ((!t.game || t.game === game) && !c.widgets.some(w => w.wmType === t.type)) wants(c, t.type, { wmFlags: ['uninitialized'], anchor: undefined })
+  for (const t of [...TOOLS, { type: MARKET }, { type: FLIPS, game: 1 }, { type: DECKS, game: 1 }, { type: DUST, game: 1 }, { type: ESSENCE, game: 1 }, { type: CORES, game: 1 }, { type: WICKER, game: 1 }, { type: SOLVER, game: 2 }]) if ((!t.game || t.game === game) && !c.widgets.some(w => w.wmType === t.type)) wants(c, t.type, { wmFlags: ['uninitialized'], anchor: undefined })
 }
 
 // ---- a window of a tool ----
@@ -434,28 +431,6 @@ const EIGHT = {
       finds.check('Lab gems: the other tab shows', await p.wait(() => p.js(`${top(t)}.querySelector('[role="tab"][aria-selected="true"]')?.textContent.includes('Specific gem') ?? false`), 2000))
     },
     still: async (p, t) => await p.js(`${top(t)}.querySelector('[role="tab"][aria-selected="true"]')?.textContent.includes('Specific gem') ?? false`)
-  },
-  'woke-soul-cores': {
-    use: async (p, finds, s, t) => {
-      s.core = await p.wait(() => p.js(`${top(t)}.querySelector('[data-soul-core][aria-pressed="false"]')?.dataset.soulCore ?? null`), 5000)
-      if (!s.core) throw new NotReached('no other core to pick')
-      await tap(p, t, `[data-soul-core="${s.core}"]`)
-      await tap(p, t, '[data-soul-pays-only]')
-      finds.check('Soul cores: the other core is picked', await p.wait(() => p.js(`${top(t)}.querySelector('[data-soul-core="${s.core}"]').getAttribute('aria-pressed') === 'true'`), 2000))
-    },
-    still: (p, t, s) => p.js(`${top(t)}.querySelector('[data-soul-core="${s.core}"]')?.getAttribute('aria-pressed') === 'true'`)
-  },
-  'woke-wickerman': {
-    use: async (p, finds, s, t) => {
-      const rows = () => count(p, t, '[data-woke-wickerman-row]')
-      await p.wait(async () => await rows() > 3, 9000)
-      const had = await rows()
-      await write(p, t, 'input[placeholder^="Filter by Viscera"]', 'warden')
-      finds.check('Wickerman: the filter leaves what fits', await p.wait(async () => { const n = await rows(); return n > 0 && n < had }, 3000), `${had}, then ${await rows()}`)
-      await p.key('Ctrl+A'); await p.key('Delete')
-      finds.check('Wickerman: and all are back without it', await p.wait(async () => await rows() === had, 3000), String(await rows()))
-    },
-    still: async (p, t) => await count(p, t, '[data-woke-wickerman-row]') > 3
   },
   'woke-scrying': {
     use: async (p, finds, s, t) => {

@@ -298,6 +298,8 @@ pub struct Overlay {
     host: Arc<Host>,
     /// The game the host has the calls of.
     hosted: Option<Game>,
+    /// Which screen scans were on when the settings were last looked at, and in which game.
+    scans_on: Option<(Game, [bool; 2])>,
     /// The game's window is there.
     found: bool,
     /// `--title`: a stand-in's window, whatever the settings say.
@@ -855,6 +857,8 @@ impl Overlay {
             // `to` is for a window of ours: a page opens as it was.
             Word::Over(what) => self.marks_told(&what, cx),
             Word::Open(kind, to) => self.open_later(None, &kind, to, cx),
+            Word::Show(kind) => self.show_later(&kind, cx),
+            Word::Marks(target) => { self.marks_key(&target, cx); }
             Word::PricesAgain => if let Some((m, _)) = &self.market { m.prices.again() },
             Word::Log(line) => self.say(line),
         }
@@ -873,7 +877,9 @@ impl Overlay {
         let seen = self.windows_seen();
         let play = self.stays_seen();
         let own = self.windows.update(cx, |w, cx| { w.see_or_play(seen, play, cx); if seen { w.cover(cx) } else { vec![] } });
-        let front = loot.into_iter().chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden))
+        // The page's windows make way for the scan area's box, all of them: it's moved anywhere.
+        let area = self.area_drawn(cx).map(|_| Bounds::new(Point::default(), screen));
+        let front = loot.into_iter().chain(area).chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden))
             .map(|b| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)).collect();
         // Out of sight nothing draws that would say so.
         if !seen { woke_window::site::place(&[], cx) }
@@ -2067,6 +2073,7 @@ impl Render for Overlay {
             }).collect::<Vec<_>>())
             .children(self.hidden_note(cx)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
             .children(self.kept_drawn(cx))
+            .children(self.area_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
             .child(self.sites_ears(cx))
@@ -2196,6 +2203,7 @@ pub fn run(args: &[String]) {
                 // One a line: every feature adds its own here.
                 host,
                 hosted: None,
+                scans_on: None,
                 found: false,
                 titled,
                 greeting: false,

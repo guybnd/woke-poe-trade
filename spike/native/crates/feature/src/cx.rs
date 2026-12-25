@@ -134,6 +134,9 @@ impl<F: Feature> Cx<F> {
     pub fn search_stash(&self, text: &str) { self.app.search_stash(text) }
     pub fn sound(&self, sound: Sound) { self.app.sound(sound) }
     pub fn open(&self, kind: &str, to: Value) { self.app.open(kind, to) }
+    /// Its window waits for the overlay: a change of `wmWants` in the settings doesn't open one.
+    pub fn show(&self, kind: &str) { self.app.show(kind) }
+    pub fn marks(&self, target: &str) { self.app.marks(target) }
     /// A web page in the player's own browser; nothing but http and https opens.
     pub fn link(&self, url: &str) { self.app.link(url) }
     pub fn alert(&self, title: &str, body: &str) { self.app.alert(title, body) }

@@ -127,6 +127,7 @@ impl Frame {
             Say::Shut => cx.emit(FrameEvent::Shut { undo: false }),
             Say::Small(on) => self.small(*on, cx),
             Say::ToGame => cx.emit(FrameEvent::ToGame),
+            Say::Settings => cx.emit(FrameEvent::Settings),
             Say::Note(text, undo) => self.note(text.clone(), undo.clone(), cx),
         }
     }
