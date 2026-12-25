@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use woke_core::{Game, GameData};
-use woke_panel::item_tip::{has_item_tip, item_tip, set_data_root};
+use woke_panel::item_tip::{has_item_tip, item_tip, passive_tip, set_data_root};
 
 struct Sheet { tips: Vec<AnyView>, wide: f32, up: f32 }
 impl Render for Sheet {
@@ -43,6 +43,14 @@ fn main() {
                 let mut tips = vec![];
                 for item in items {
                     let name = format!("{} {}", item["name"].as_str().unwrap_or(""), item["typeLine"].as_str().unwrap_or(""));
+                    // { "name", "stats", "frame", "note" }: a passive's.
+                    if let Some(frame) = item["frame"].as_str() {
+                        use woke_ui::parts::passive::{Frame, Passive};
+                        let frame = match frame { "keystone" => Frame::Keystone, "notable" => Frame::Notable, _ => Frame::Small };
+                        let stats = item["stats"].as_array().unwrap().iter().map(|s| s.as_str().unwrap().into()).collect();
+                        tips.push(passive_tip(game == Game::Poe2, &Passive { name: name.trim().to_owned().into(), stats, frame, note: item["note"].as_str().unwrap_or("").into() }, w, cx));
+                        continue
+                    }
                     if !has_item_tip(&data, &item) { println!("{name}: none"); continue }
                     let t = Instant::now();
                     tips.push(item_tip(data.clone(), Arc::new(item))(w, cx));
