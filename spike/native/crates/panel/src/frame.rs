@@ -203,7 +203,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
         .child(div().placed("close").absolute().top(px(7.)).right(px(close)).size(px(22.)).cursor_pointer().occlude().tooltip(tip("Close"))
             .child(woke_ui::parts::bits::close_coin(set))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))
-        .children(note.map(|n| div().absolute().bottom(px(16.)).left_0().right_0().flex().justify_center().child(woke_ui::widgets::tip_frame().child(n))))
+        .children(note.map(|n| div().absolute().bottom(px(16.)).left_0().right_0().flex().justify_center().child(n)))
         .child(div().placed("edge-right").absolute().top(px(8.)).bottom(px(8.)).right_0().w(px(5.)).occlude().cursor(CursorStyle::ResizeLeftRight).on_mouse_down(MouseButton::Left, grab(Edge::Right, cx)))
         .child(div().placed("edge-bottom").absolute().left(px(8.)).right(px(8.)).bottom_0().h(px(5.)).occlude().cursor(CursorStyle::ResizeUpDown).on_mouse_down(MouseButton::Left, grab(Edge::Bottom, cx)))
         .child(div().placed("corner").absolute().right_0().bottom_0().size(px(12.)).occlude().cursor(CursorStyle::ResizeUpLeftDownRight).on_mouse_down(MouseButton::Left, grab(Edge::Corner, cx)))
