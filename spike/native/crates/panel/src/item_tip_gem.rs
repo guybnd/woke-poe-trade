@@ -26,7 +26,13 @@ const DESC: Rgba = c(0xb9af9c);
 const DIMMED: Rgba = c(0x848484);
 
 /// `requires`: the level a gem's own level asks for, where it has no list of its own.
-pub(super) struct Texts { gems: Records, levels: Option<Records>, requires: Value }
+/// The `item_` ones: the skills only an item gives.
+pub(super) struct Texts { gems: Records, item_gems: Option<Records>, levels: Option<Records>, item_levels: Option<Records>, requires: Value }
+impl Texts {
+    fn gem(&self, name: &str) -> Option<Value> { self.gems.get(name).or_else(|| self.item_gems.as_ref()?.get(name)) }
+    fn level(&self, name: &str) -> Option<Value> { self.levels.as_ref().and_then(|l| l.get(name)).or_else(|| self.item_levels.as_ref()?.get(name)) }
+    pub fn knows(&self, name: &str) -> bool { self.gem(name).is_some() }
+}
 static READ: Table<Texts> = Table::new();
 pub(super) fn is_read() -> bool { READ.is_settled() }
 pub(super) fn texts() -> Option<Arc<Texts>> {
@@ -37,7 +43,8 @@ pub(super) fn texts() -> Option<Arc<Texts>> {
         let shared = data_file(root, levels).and_then(|j| serde_json::from_str::<Shared>(&j).ok());
         let (gems, levels) = (data_records(root, "poe2/item-text.json", Some("gems"))?, data_records(root, levels, Some("gems")));
         let whole = shared.is_some() && levels.is_some();
-        Some((Texts { gems, levels, requires: shared.unwrap_or_default().requires }, whole))
+        let of_items = |part| data_records(root, "poe2/item-skills.json", Some(part));
+        Some((Texts { gems, levels, item_gems: of_items("gems"), item_levels: of_items("levels"), requires: shared.unwrap_or_default().requires }, whole))
     })
 }
 
@@ -117,8 +124,8 @@ impl GemView {
         // By name for the level: its type isn't the same on every gem.
         let tip = gem_tip(item, first("Level", u64::MAX), first("Quality", 6))?;
         let texts = texts()?;
-        let g: Value = texts.gems.get(&tip.name)?;
-        let l: Value = texts.levels.as_ref().and_then(|l| l.get(&tip.name)).unwrap_or_default();
+        let g = texts.gem(&tip.name)?;
+        let l = texts.level(&tip.name).unwrap_or_default();
         let support = g["class"] == "support";
         let variant = tip.variant.as_ref().map(|v| {
             let mut n = v.trim_end_matches('c').split('/').map(|n| n.parse::<i64>().unwrap_or(0));
@@ -163,7 +170,7 @@ impl GemView {
         if let Some(v) = shown(&row["cooldown"]) { pair("Cooldown Time", format!("{v} sec"), VALUE) }
         if let Some(v) = shown(&l["crit"]) { pair("Critical Hit Chance", format!("{}%", shown(&tab["crit"]).unwrap_or(v)), VALUE) }
         let value = |s: String| span(s, LINE_FACE, VALUE);
-        if needs > 1. {
+        if needs > 1. && item["given"] != true {
             let mut line = [text("Requires: ", OTHER), vec![value(format!("Level {needs}"))]].concat();
             for (split, name) in l["attributes"].as_array().filter(|_| !support).into_iter().flatten().zip(["Str", "Dex", "Int"]) {
                 let n = attribute(needs, split.as_i64().unwrap_or(0));
@@ -172,7 +179,7 @@ impl GemView {
             rows.push(line);
         }
         let weapons: Vec<&str> = list(&l["weapons"]).collect();
-        if !weapons.is_empty() && !support { rows.push([text("Requires: ", OTHER), text(&weapons.join(", "), VALUE)].concat()) }
+        if !weapons.is_empty() && !support && item["given"] != true { rows.push([text("Requires: ", OTHER), text(&weapons.join(", "), VALUE)].concat()) }
         let left = rows.iter().map(|r| Rc::new(lay(r, LINE_FACE, room, true, window))).collect();
 
         let mid = |spans: Vec<Span>| Rc::new(lay(&spans, LINE_FACE, room, false, window));
@@ -196,7 +203,8 @@ impl GemView {
             sections.push((vec![], vec![mid(text(head, DIMMED)), mid(text(q, MOD))]));
         }
         let (words, tier) = source(&g);
-        sections.push((vec![], vec![mid(text(&words, DIMMED))]));
+        // Where to get the gem isn't what an item that gives the skill is asked.
+        if item["given"] != true { sections.push((vec![], vec![mid(text(&words, DIMMED))])) }
 
         // The app's pictures are named after the gem.
         let slug = tip.name.split(|ch: char| !ch.is_ascii_alphanumeric()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
@@ -311,11 +319,10 @@ impl Render for GemView {
         });
         let me = cx.entity().downgrade();
         let wheel = self.level.filter(|_| self.in_place.is_none()).map(|_| canvas(|_, _, _| woke_ui::kept::is_kept(), move |b: Bounds<Pixels>, kept, w, _| {
-            if !kept { w.keep_tooltip_on_wheel() }
             w.on_mouse_event(move |e: &gpui::ScrollEvent, phase, w, cx| {
                 if !phase.capture() || kept && !b.contains(&e.position) { return }
                 let up = f32::from(e.delta.pixel_delta(px(40.)).y);
-                if me.update(cx, |g, cx| g.wheel(up, w, cx)).unwrap_or(false) { cx.stop_propagation() } else if !kept { w.hide_tooltip() }
+                if me.update(cx, |g, cx| g.wheel(up, w, cx)).unwrap_or(false) { cx.stop_propagation() }
             });
         }).absolute().top_0().left_0().size_full());
         super::Look::new(true, "").shell(self.w).children(wheel).children(scene).child(self.head())

@@ -105,7 +105,7 @@ impl Panel {
     fn vault_name(&self, id: (&'static str, usize), f: &Facts, col: &Column, rates: &Rates) -> AnyElement {
         let Some(vault) = col.vault.map(|i| f.vaults[i].clone()) else { return div().into_any_element() };
         let (data, rates, name) = (self.data.clone(), *rates, vault.short.clone());
-        div().placed(id).max_w_full().truncate().child(name).tooltip(move |_, cx| { let (data, vault) = (data.clone(), vault.clone()); cx.new(|_| VaultCard { data, rates, vault }).into() }).into_any_element()
+        div().placed(id).max_w_full().truncate().child(name).tooltip(move |_, cx| { gpui::tooltip_is(gpui::TipKind::Help); let (data, vault) = (data.clone(), vault.clone()); cx.new(|_| VaultCard { data, rates, vault }).into() }).into_any_element()
     }
 
     /// Each map's profit against the largest swing either way.

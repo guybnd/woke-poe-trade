@@ -27,6 +27,11 @@ pub struct UniqueRow {
 pub struct UniqueTip {
     #[serde(default)]
     pub b: String,
+    /// Its flavour text, with the game's tags.
+    pub f: Option<String>,
+    /// What the game hides, read for what it takes off the base.
+    #[serde(default)]
+    pub h: Vec<String>,
     #[serde(default)]
     pub v: Vec<UniqueRow>,
 }
@@ -35,13 +40,14 @@ pub struct CardTip {
     pub d: Option<String>,
     pub n: Option<f64>,
 }
-/// d: never drops; r: only from somewhere in particular; t: where; s: that in a word or two.
+/// d: never drops; r: only from somewhere in particular; t: where; s: that in a word or two; u: it does drop, but where isn't known.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct Drop {
     pub d: Option<u8>,
     pub r: Option<u8>,
     pub t: Option<String>,
     pub s: Option<String>,
+    pub u: Option<u8>,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct VaultItem {

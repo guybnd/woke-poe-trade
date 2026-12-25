@@ -1,10 +1,12 @@
 //! How much of a rare's price each mod explains, a rough guess from the
 //! known-valuable mods and their rolls, and the "By value" ranges made from it
-//! (TypeScript's mod-worth.ts).
+//! (TypeScript's mod-worth.ts). PoE 2's ranges go by the wanted mods of its gear.
 
 use super::rolls::{is_open_bound, round};
 use super::{lone, lone_mut};
 use crate::filters::types::*;
+use crate::filters::wanted;
+use crate::tables::WantedMods;
 use woke_core::js;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -117,5 +119,18 @@ pub fn apply(stats: &mut [FilterOrGroup], worth: &[ModWorth]) {
         }).collect();
     for f in lone_mut(stats).filter(|f| counts(&&**f)) {
         if let (Some((_, range)), Some(r)) = (changes.iter().rfind(|c| c.0 == f.stat_ref), &mut f.roll) { (r.min, r.max) = *range }
+    }
+}
+
+/// "By value" in PoE 2: the mods this kind of gear is bought for keep close to their roll, the rest
+/// search any roll of their tier. They are the ones a new check ticks first, as PoE 2 has no list of
+/// which mod is worth more than another.
+pub fn apply_wanted(stats: &mut [FilterOrGroup], list: &WantedMods) {
+    // A weapon's DPS names no mods of its own: they stand beside it as rows of their own.
+    let in_dps = lone(stats).any(|f| f.in_total && wanted::is_wanted(f, list));
+    for f in lone_mut(stats).filter(|f| counts(&&**f) && !f.disabled) {
+        let carries = wanted::is_wanted(f, list) || wanted::sells_belt(f) || (in_dps && f.tag == FilterTag::Property && f.stat_ref.contains("DPS"));
+        let band = if carries { WorthBand::Carry } else { WorthBand::Adds };
+        if let Some(r) = &mut f.roll { (r.min, r.max) = range_for(r, band) }
     }
 }

@@ -17,6 +17,7 @@ use woke_net::prices::units::PriceUnit;
 use woke_net::table::bulk::Side;
 use woke_net::travel::Trip;
 use woke_net::{Client, ClientOptions};
+use woke_panel::filter_chip::{FilterChip, Mark, Verdict};
 use woke_panel::bulk_table::{Ask, BulkTable};
 use woke_panel::ninja::{About, InstantCard, Kept, NinjaMark, NinjaVerdict, Span, stack_value};
 use woke_panel::rate_chip::{Fit, RateChip};
@@ -492,6 +493,10 @@ fn main() {
     let shots = shots(one, two, kept);
     let full = size(px(1620.), px(1800.));
     let icons = fixtures.join("icons");
+    // `LOOK_LATER=700` draws them that many ms on, for what moves by itself.
+    let later: u64 = std::env::var("LOOK_LATER").ok().and_then(|n| n.parse().ok()).unwrap_or(60);
+    // `LOOK_MOUSE=200,300` holds the mouse there.
+    let mouse = std::env::var("LOOK_MOUSE").ok().and_then(|m| { let (x, y) = m.split_once(',')?; Some(point(px(x.parse().ok()?), px(y.parse().ok()?))) });
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
     run(move |cx, done| {
         woke_ui::init(assets.as_ref(), cx);
@@ -513,8 +518,11 @@ fn main() {
                     view.downcast::<Stage>().unwrap().update(cx, |st, cx| { (st.parts, st.inside) = (parts, inside); cx.notify() });
                 }).unwrap();
                 // Twice: a hover card is placed by where its owner was drawn.
-                for wait in [shot.wait, 60] {
+                for wait in [shot.wait, later] {
                     cx.background_executor().timer(Duration::from_millis(wait)).await;
+                    if let Some(at) = mouse {
+                        win.update(cx, |_, w, cx| { w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: at, modifiers: Default::default(), pressed_button: None }), cx); }).unwrap();
+                    }
                     win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap();
                 }
                 let img = win.update(cx, |_, w, _| w.render_to_image()).unwrap().unwrap();
@@ -677,11 +685,11 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     // A line the trade site has no filter for, and one nobody knows.
     let unread = |name: &str, after: &str| one.item(name).replacen(after, &format!("{after}\n2% additional Physical Damage Reduction per Keystone\n+5 to Something the app never saw"), 1);
     let whole: Vec<Whole> = whole.into_iter().chain([
-        ("value-rare", false, armour.clone(), Site::Listed, &["details"][..]), ("value-pressed", false, armour.clone(), Site::Listed, &["value"]),
+        ("value-rare", false, armour.clone(), Site::Listed, &[][..]), ("value-pressed", false, armour.clone(), Site::Listed, &["value"]),
         ("value-guess", false, one.item("rare-ring"), Site::Offers, &[]), ("value-oils", false, one.item("rare-onyx-amulet-anointed"), Site::Offers, &["hidden", "click=Allocates"]),
         ("value-unread-unique", false, unread("unique-kaoms-heart", "+500 to maximum Life"), Site::Empty, &[]), ("value-unread-rare", false, unread("rare-body-armour-tiers", "to Fire Resistance"), Site::Empty, &[]),
         ("value-warrant", false, WARRANT.into(), Site::Empty, &["click=Shield Crush", "click=Pulverise", "click=Brutality"]), ("value-poe2", true, poe2("ArmourHighValueRareItem"), Site::Offers, &["click=Armour"]),
-        ("value-catalyst", false, one.item("rare-belt-catalysed"), Site::Offers, &["details"]),
+        ("value-catalyst", false, one.item("rare-belt-catalysed"), Site::Offers, &[]),
     ]).chain([
         ("map-bad", false, map("map-rare-t16-deadly"), Site::Offers, &["map=bad=Hexproof", "map=want=two Unique"][..]),
         ("map-picked", false, map("map-originator-elder"), Site::Offers, &["map=has=Accuracy", "map=not=Poison", "map=tile=Drops"]),
@@ -813,6 +821,19 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("odd-new-unique", false, read("items-new-league/unique"), Site::Listed, "Covens", &[]), ("odd-new-unique-poe2", true, read("items-new-league/unique"), Site::Listed, "Forbidden Rites", &[]),
         ("odd-new-gem", false, read("items-new-league/gem-transfigured"), Site::Listed, "Covens", &[]), ("odd-new-fails", false, read("items-new-league/unique"), Site::Busy, "Covens", &[]),
         ("odd-unknown", false, magic.into(), Site::Empty, "Covens", &[]), ("odd-unreadable", true, "Not an item at all\r\nJust some words\r\n".into(), Site::Empty, "Forbidden Rites", &[]),
+        // The first lines, with the loot filter's word on the item.
+        ("top-unique-poe2", true, FORMATION.into(), Site::Runes, "Forbidden Rites", &[]), ("top-ring-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &[]),
+        ("top-ring-near-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["near"]), ("top-ring-value-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["value"]), ("top-own-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["scope"]),
+        ("top-6l", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &[]), ("top-6l-top", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &["top"]),
+        ("top-6l-own", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["scope"]), ("top-6l-base", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["scope", "scope"]),
+        ("top-jack", false, one.item("unique-carcass-jack-6l"), Site::Listed, "Covens", &[]), ("top-colours", false, one.item("unique-carcass-jack-6l"), Site::Listed, "Covens", &["colours"]),
+        ("top-cluster", false, one.item("rare-cluster-large"), Site::Listed, "Covens", &[]), ("top-magic", false, one.item("magic-ring"), Site::Listed, "Covens", &["scope"]),
+        ("sweep-tick", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &["sweep=1 3"]), ("sweep-tick-poe2", true, read("poe2/RareRingResLife"), Site::Listed, "Forbidden Rites", &["sweep=2 0"]),
+        ("sweep-ticked", false, one.item("rare-body-armour-tiers"), Site::Listed, "Covens", &["sweep=1 3", "sweep-drop"]),
+        ("waiting-rows", false, armour.clone(), Site::Slow, "Covens", &["search"]), ("waiting-rows-poe2", true, poe2_rare.clone(), Site::Slow, "Forbidden Rites", &["search"]),
+        ("waiting-old-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["search", "later:click=Attack Speed"]),
+        ("waiting-old", false, armour.clone(), Site::Listed, "Covens", &["search", "later:click=maximum Life"]),
+        ("top-folded", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["mods-fold"]),
         ("tabs-pseudo", false, one.item("rare-eldritch"), Site::Listed, "Covens", &[]), ("tabs-base", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["area=filters.preset_base_item"]),
         ("tabs-map", false, one.item("map-rare-t16"), Site::Listed, "Covens", &["craft"]), ("tabs-map-bulk", false, one.item("map-rare-t16"), Site::Listed, "Covens", &["area=filters.preset_bulk"]),
         ("tabs-waystone-poe2", true, read("poe2/RareWaystoneT15Corrupted"), Site::Listed, "Forbidden Rites", &[]), ("tabs-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["area=filters.preset_base_item"]),
@@ -859,6 +880,11 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             };
             let presets = create_presets(&shop.data, &kit.tables, &item, &Options::new(league)).unwrap();
             let panel = cx.new(|cx| Panel::new(kit, Check { item: Arc::new(item), presets }, league.into(), cx).with_unid(cx).with_market(market).with_prices(sources, cx));
+            if name.starts_with("top-") {
+                let chip = cx.new(|_| FilterChip::default());
+                chip.update(cx, |c, cx| c.set(Some(Verdict { mark: Mark::Shown, title: "Shown by your filter".into(), rule: false }), cx));
+                panel.update(cx, |p, _| p.filter_chip = Some(chip));
+            }
             if name.starts_with("frame-sync") {
                 // Every tool's calls, as crates/background tells them.
                 let locked = site == Site::Locked;

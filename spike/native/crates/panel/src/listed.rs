@@ -2,6 +2,7 @@
 //! a new price for it from what the check found, or your own. It is a note to
 //! yourself on Net worth's Listed page; you reprice in game.
 //! (net-worth/ListedPriceBar.vue)
+use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use super::docs::{self, Shelf};
@@ -62,7 +63,7 @@ pub(crate) struct Listed {
     typed: Option<(Entity<Field>, Subscription)>,
     /// Which listing the typed price's coin was set for, and the coin.
     coin: Option<(String, &'static str)>,
-    coin_open: bool,
+    pub(crate) coin_open: bool,
     ranked: String,
     /// Changes on their way to the file, oldest first.
     writes: Rc<RefCell<Writes>>,
@@ -321,7 +322,7 @@ impl Panel {
         let coin = b.coin();
         let word = |coin: &str| match coin { "exalted" => "ex", "divine" => "div", _ => "chaos" };
         let list = b.coin_open.then(|| deferred(div().placed("listed-coins").absolute().left_0().bottom(px(24.)).occlude().flex().flex_col().bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(2.))
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.listed.coin_open = false; cx.notify() }))
+            .shuts_beside(cx, |this, _| std::mem::take(&mut this.listed.coin_open))
             .children([b.small(), "divine"].map(|c| div().placed(c).px(px(8.)).h(look::tall(22.)).flex().items_center().num(SM).cursor_pointer().text_color(if c == coin { GOLD } else { FG }).hover(|s| s.bg(ACCENT_SOFT)).child(word(c))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(id) = this.listed.copy().map(|l| l.id.clone()) { this.listed.coin = Some((id, c)) } this.listed.coin_open = false; cx.notify() }))))).with_priority(5));
         let mut third: Vec<AnyElement> = vec![

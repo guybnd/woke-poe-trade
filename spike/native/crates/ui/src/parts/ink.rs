@@ -64,7 +64,7 @@ impl Picker {
         let heard = cx.subscribe_in(&field, window, |this, field, e: &FieldEvent, w, cx| match e {
             FieldEvent::Changed => if let Some(c) = from_hex(field.read(cx).text()) { this.now = hsv(c); this.change(w, cx) },
             FieldEvent::Submit | FieldEvent::Blur => this.save(w, cx),
-            FieldEvent::Focus | FieldEvent::Step(_) => {}
+            FieldEvent::Focus | FieldEvent::Step(_) | FieldEvent::Rest => {}
         });
         Picker { now: hsv(now), field, held: None, moved, done, beat: 0, waits: false, _heard: heard }
     }

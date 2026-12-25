@@ -84,6 +84,7 @@ fn drive(p: &mut Play, out: &std::path::Path) {
         p.app.answers.lock().unwrap().insert(format!("leagues-of {game}"), ids.map(|id| json!({ "id": id })).to_vec().into());
     }
     let (mut at, mut said, mut kept) = (gpui::point(gpui::px(5.), gpui::px(5.)), String::new(), [Value::Null, Value::Null]);
+    let (mut times, mut last, mut clip) = (1, Instant::now(), String::new());
     println!("  app: ready");
     loop {
         p.r.settle();
@@ -97,7 +98,17 @@ fn drive(p: &mut Play, out: &std::path::Path) {
         let n: Vec<f32> = rest.split(' ').filter_map(|n| n.parse().ok()).collect();
         let answer = match word {
             "move" => { at = p.r.from_real(n[0], n[1]); p.r.hover(at); "" }
-            "click" => { at = p.r.from_real(n[0], n[1]); p.r.left(at); "" }
+            // Two at once are a double click, as Windows counts them.
+            "click" => {
+                let to = p.r.from_real(n[0], n[1]);
+                times = if to == at && last.elapsed() < Duration::from_millis(500) { times + 1 } else { 1 };
+                (at, last) = (to, Instant::now());
+                p.r.press(gpui::MouseButton::Left, at, times, gpui::Modifiers::default());
+                ""
+            }
+            "drag" => { let from = p.r.from_real(n[0], n[1]); at = p.r.from_real(n[2], n[3]); p.r.drag(from, at); "" }
+            "clip" if !rest.is_empty() => { let t = rest.to_string(); p.r.with(|_, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(t))); "true" }
+            "clip" => { clip = p.r.with(|_, _, cx| cx.read_from_clipboard()).and_then(|c| c.text()).unwrap_or_default().replace(['\r', '\n'], " "); &clip }
             "wheel" => { p.r.wheel(at, n[0] / 40.); "" }
             // `keys` hears only words that last as long as the program.
             "key" => { p.r.key(rest.replace("Escape", "escape").replace('+', "-").to_lowercase().leak()); "" }

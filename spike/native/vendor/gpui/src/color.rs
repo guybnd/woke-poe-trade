@@ -936,6 +936,14 @@ impl Background {
         background
     }
 
+    /// Not in the published crate: whether anything behind it shows through.
+    pub(crate) fn see_through(&self) -> bool {
+        match self.tag {
+            BackgroundTag::LinearGradient => self.colors.iter().any(|c| c.color.a < 1.),
+            _ => self.solid.a < 1.,
+        }
+    }
+
     /// Returns whether the background color is transparent.
     pub fn is_transparent(&self) -> bool {
         match self.tag {

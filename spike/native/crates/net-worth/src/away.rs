@@ -31,14 +31,15 @@ impl<T: Weigh> Drop for Away<T> {
 #[test]
 fn freed_elsewhere() {
     use std::sync::{Arc, Mutex};
+    use woke_base::sync::Anyway;
     struct Told(Arc<Mutex<Vec<std::thread::ThreadId>>>);
     impl Weigh for Told {}
-    impl Drop for Told { fn drop(&mut self) { woke_base::lock(&self.0).push(std::thread::current().id()) } }
+    impl Drop for Told { fn drop(&mut self) { self.0.lock().anyway().push(std::thread::current().id()) } }
     for (n, here) in [(LONG - 1, true), (LONG, false)] {
         let who = Arc::new(Mutex::new(vec![]));
         drop((0..n).map(|_| Told(who.clone())).collect::<Away<_>>());
         let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while woke_base::lock(&who).len() < n { assert!(std::time::Instant::now() < end); std::thread::yield_now() }
-        assert!(woke_base::lock(&who).iter().all(|t| (*t == std::thread::current().id()) == here));
+        while who.lock().anyway().len() < n { assert!(std::time::Instant::now() < end); std::thread::yield_now() }
+        assert!(who.lock().anyway().iter().all(|t| (*t == std::thread::current().id()) == here));
     }
 }

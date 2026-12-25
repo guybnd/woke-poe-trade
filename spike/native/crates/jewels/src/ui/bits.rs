@@ -1,4 +1,5 @@
 //! What the tabs are drawn with: a tag's picture, its chip, tick boxes, boxes for a number, and the bar at the foot.
+use woke_ui::steps::{Stepped, Steps};
 use super::U;
 use crate::tags::look_of;
 use gpui::{AnyElement, App, Bounds, ClickEvent, Div, ElementId, Entity, Hsla, Pixels, Rgba, SharedString, Stateful, TextAlign, Window, div, prelude::*, px};
@@ -58,15 +59,15 @@ pub fn tick_button(id: impl Into<ElementId>, state: Box, title: impl Into<Shared
 pub fn finder(id: &'static str, field: &Entity<Field>, width: f32, w: &Window, cx: &App) -> Stateful<Div> { div().placed(id).flex_none().child(search(field, width, w, cx)) }
 /// A number in a box of the bar, with its sign before it.
 #[allow(clippy::too_many_arguments)]
-pub fn number(id: &'static str, sign: AnyElement, v: Option<f64>, none: impl Into<SharedString>, title: &'static str, set: On<Option<f64>>, w: &mut Window, cx: &mut App) -> Stateful<Div> {
+pub fn number(id: &'static str, sign: AnyElement, v: impl Into<Stepped>, none: impl Into<SharedString>, title: &'static str, set: On<Option<f64>>, w: &mut Window, cx: &mut App) -> Stateful<Div> {
     let (field, focused) = number_field(id, v, none, set, w, cx);
     field.update(cx, |f, _| f.set_align(TextAlign::Left));
     well(focused).placed(SharedString::from(format!("{id}-box"))).flex().flex_none().items_center().gap(px(4.)).h(tall(24.)).px(px(5.)).child(sign).child(div().w(px(46.)).child(field)).tooltip(tip(title))
 }
 /// A number in a row: bare until it's wanted. `width` with its edges.
-pub fn bare_number(id: impl Into<SharedString>, v: f64, width: f32, ink: impl Into<Hsla>, set: On<Option<f64>>, w: &mut Window, cx: &mut App) -> Stateful<Div> {
+pub fn bare_number(id: impl Into<SharedString>, v: impl Into<Stepped>, width: f32, ink: impl Into<Hsla>, set: On<Option<f64>>, w: &mut Window, cx: &mut App) -> Stateful<Div> {
     let id: SharedString = id.into();
-    let (field, focused) = number_field(id.clone(), Some(v), "", set, w, cx);
+    let (field, focused) = number_field(id.clone(), v, "", set, w, cx);
     field.update(cx, |f, _| { f.set_colour(ink); f.set_align(TextAlign::Right) });
     div().placed(SharedString::from(format!("{id}-box"))).flex_none().w(woke_ui::look::wide(width)).h(tall(20.)).flex().items_center().px(px(3.)).border_1().rounded(px(2.))
         .map(|d| if focused { d.border_color(LINE_STRONG).bg(WELL) } else { d.border_color(NONE).hover(|s| s.border_color(LINE_STRONG).bg(WELL)) })
@@ -74,7 +75,7 @@ pub fn bare_number(id: impl Into<SharedString>, v: f64, width: f32, ink: impl In
 }
 
 /// A number in a well of its own. `none`: what an empty one shows.
-pub fn boxed_number(id: impl Into<SharedString>, v: Option<f64>, none: impl Into<SharedString>, width: f32, set: On<Option<f64>>, w: &mut Window, cx: &mut App) -> Stateful<Div> {
+pub fn boxed_number(id: impl Into<SharedString>, v: impl Into<Stepped>, none: impl Into<SharedString>, width: f32, set: On<Option<f64>>, w: &mut Window, cx: &mut App) -> Stateful<Div> {
     let id: SharedString = id.into();
     let (field, focused) = number_field(id.clone(), v, none, set, w, cx);
     field.update(cx, |f, _| f.set_align(TextAlign::Right));
@@ -99,7 +100,7 @@ pub struct Foot {
     pub warn: Option<String>,
 }
 pub fn max_box(id: &'static str, v: Option<f64>, set: On<Option<f64>>, u: &U, w: &mut Window, cx: &mut App) -> Stateful<Div> {
-    number(id, picture(coin_file("div", u.s.poe2), 16.), v, "any", "Highest price, in divines. Empty: any price.", on(move |v: Option<f64>, w: &mut Window, cx: &mut App| set(v.filter(|v| *v > 0.), w, cx)), w, cx)
+    number(id, picture(coin_file("div", u.s.poe2), 16.), Steps::from(0.).by(0.5).at(v), "any", "Highest price, in divines. Empty: any price.", on(move |v: Option<f64>, w: &mut Window, cx: &mut App| set(v.filter(|v| *v > 0.), w, cx)), w, cx)
 }
 pub fn clear_button(can: bool, clear: On<()>) -> Stateful<Div> {
     icon_button("clear-picks", '\u{f12d}', "Clear the picks").text_color(GOLD).map(|d| if can { d.on_click(move |_, w, cx| clear((), w, cx)) } else { d.opacity(0.4).cursor_default() })

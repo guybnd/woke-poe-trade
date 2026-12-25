@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::time::Instant;
 use woke_options::{At, Button, Control, Do, Docs, Hands, List, Page, Part, Place, Row, See, Unit, Which, same};
 use woke_ui::parts::bits::{Spot, check, icon_button, words};
-use woke_ui::parts::choose::{choose, number_box, segmented_some};
+use woke_ui::parts::choose::{choose, maybe_number, number_box, segmented_some};
 use woke_ui::parts::entry::{There, lines_box, path_box, text_box, whole_box, whole_text_box};
 use woke_ui::parts::hotkey::{Rules, hotkey};
 use woke_ui::parts::ink;
@@ -270,12 +270,12 @@ impl SettingsWindow {
                 let (set, from, to) = (self.sets(cell, at, name, true, cx), *from, *to);
                 let unit = match unit { Unit::Is(u) => u.to_string(), Unit::Now(f) => f(&see) };
                 let field = if *clears {
-                    let shown = now.as_f64().map_or(String::new(), woke_ui::text_input::show_number);
-                    whole_box(key, &shown, placeholder.clone(), 72., on(move |t: String, w, cx| {
-                        let t = t.trim().replace(',', ".");
-                        if t.is_empty() { set(Value::Null, w, cx) } else if let Some(n) = t.parse::<f64>().ok().filter(|n| *n >= from && *n <= to) { set(woke_options::num(n), w, cx) } else { w.refresh() }
-                    }), w, cx).into_any_element()
-                } else { number_box(key, now.as_f64().unwrap_or(0.), 64., on(move |n: f64, w, cx| if n >= from && n <= to { set(woke_options::num(n), w, cx) } else { w.refresh() }), w, cx) };
+                    maybe_number(key, woke_ui::steps::Steps::within(from, to).at(now.as_f64()), placeholder.clone(), 72., on(move |n: Option<f64>, w, cx| match n {
+                        None => set(Value::Null, w, cx),
+                        Some(n) if n >= from && n <= to => set(woke_options::num(n), w, cx),
+                        _ => w.refresh(),
+                    }), w, cx)
+                } else { number_box(key, woke_ui::steps::Steps::within(from, to).at(now.as_f64().unwrap_or(0.)), 64., on(move |n: f64, w, cx| if n >= from && n <= to { set(woke_options::num(n), w, cx) } else { w.refresh() }), w, cx) };
                 div().flex().flex_none().items_center().gap(px(6.)).child(field).when(!unit.is_empty(), |d| d.child(div().text_color(DIM).child(unit))).into_any_element()
             }
             Control::Text { at, placeholder, wrong, whole } => {

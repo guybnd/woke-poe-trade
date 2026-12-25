@@ -1,5 +1,6 @@
 //! poe.ninja and the bulk exchange in the window: which of them answers a check
 //! instead of a trade search, and where their parts sit.
+use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::bulk_table::{Ask, BulkEvent, BulkTable};
 use super::ninja::{About, Kept, NinjaEvent, NinjaMark, NinjaVerdict, stack_value};
@@ -40,7 +41,7 @@ pub(crate) struct Parts {
     exchange: bool,
     /// Prices were still loading when the check opened: they decide whether it searches.
     waiting: bool,
-    unit_menu: Option<Point<Pixels>>,
+    pub(crate) unit_menu: Option<Point<Pixels>>,
     _events: [Subscription; 2],
     sources: Sources,
 }
@@ -370,7 +371,7 @@ impl Panel {
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
             woke_ui::widgets::on_sheet(div().placed("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
-                .child(switch)).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_unit_menu(cx); })))).with_priority(10).into_any_element())
+                .child(switch)).shuts_beside(cx, |this, cx| this.shut_unit_menu(cx)))).with_priority(10).into_any_element())
     }
     pub(crate) fn shut_unit_menu(&mut self, cx: &mut Context<Self>) -> bool {
         let open = self.parts.as_mut().and_then(|p| p.unit_menu.take()).is_some();

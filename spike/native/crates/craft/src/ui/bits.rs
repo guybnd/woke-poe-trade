@@ -9,8 +9,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
+use std::time::Duration;
 use woke_net::prices::units::Show;
-use woke_ui::parts::item::{Named, art, tipped};
+use woke_ui::parts::item::{Named, art, tipped, tipped_in_hand};
 use woke_ui::parts::look::*;
 use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
@@ -124,8 +125,12 @@ pub fn group(lit: bool) -> Div {
 pub fn pic(name: &str, size: f32, instead: char) -> AnyElement { art(&Named::new(name.to_owned()), size, instead) }
 /// Something of an item's: its tooltip on hover.
 pub fn named(d: Stateful<Div>, name: &str) -> Stateful<Div> { tipped(d, Named::new(name.to_owned())) }
+/// One to pick: its tooltip waits `ms`, so it isn't in the way of picking, and shows with a currency in hand too.
+pub fn to_pick(d: Stateful<Div>, name: &str, ms: u64) -> Stateful<Div> { tipped_in_hand(d, Named::new(name.to_owned()), Duration::from_millis(ms)) }
 /// The item's own name, with its tooltip.
-pub fn name_of(id: impl Into<ElementId>, name: &str) -> Stateful<Div> { let text = name.to_owned(); named(div().placed(id).min_w_0().truncate().children(word(move || text)).child(name.to_owned()), name) }
+pub fn name_of(id: impl Into<ElementId>, name: &str) -> Stateful<Div> { named(name_alone(id, name), name) }
+/// The same without its tooltip.
+pub fn name_alone(id: impl Into<ElementId>, name: &str) -> Stateful<Div> { let text = name.to_owned(); div().placed(id).min_w_0().truncate().children(word(move || text)).child(name.to_owned()) }
 
 impl U {
     pub fn worth(&self, name: &str) -> Option<f64> { self.s.worth.get(name).copied() }

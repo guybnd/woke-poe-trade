@@ -207,11 +207,11 @@ impl Rules {
                 let add = adder(id, hint, names, pops, on(move |v: String, _, cx| { let v = Str::from(rules::clean(&v)); if !v.is_empty() { edit(Box::new(move |c| if !c.has(&v) { c.values.push(v) }), cx) } }), window, cx);
                 div().flex().flex_col().gap(px(4.)).when(!chips.is_empty(), |d| d.child(line().children(chips))).child(add).children(bad.map(|b| div().num(XS).text_color(WARN).child(b))).into_any_element()
             }
-            Input::Number(..) => {
+            Input::Number(min, max) => {
                 let n = js::number(&first);
                 let put = set_value.clone();
                 line().child(choose(key("op"), &op, same(&rules::NUMBER_OPS), pops, set_op).w(px(56.)))
-                    .child(number_box(key("n"), if n.is_finite() { n } else { 0. }, 80., on(move |n: f64, w, cx| put(js::num(js::round(n)), w, cx)), window, cx)).into_any_element()
+                    .child(number_box(key("n"), woke_ui::steps::Steps::within(min, max).at(if n.is_finite() { n } else { 0. }), 80., on(move |n: f64, w, cx| put(js::num(js::round(n)), w, cx)), window, cx)).into_any_element()
             }
             Input::Rarity => line().child(choose(key("op"), &op, rules::RARITY_OPS.iter().map(|(v, l)| (Str::from(*v), SharedString::from(*l))).collect(), pops, set_op).w(px(104.)))
                 .child(choose(key("rarity"), &first, same(&rules::RARITIES), pops, set_value).w(px(96.))).into_any_element(),

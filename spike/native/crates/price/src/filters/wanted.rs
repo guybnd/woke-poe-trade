@@ -59,6 +59,20 @@ fn share_of(list: &WantedMods, source: &StatSource) -> f64 {
     list.share.iter().filter(|(k, _)| texts.contains(&norm(k))).map(|(_, &v)| v).fold(f64::INFINITY, js::min)
 }
 
+/// One of its mods is one its gear is bought for, at a tier a new check ticks.
+pub fn is_wanted(row: &StatFilter, list: &WantedMods) -> bool {
+    row.sources.iter().any(|s| wants(list, row, s))
+}
+fn wants(list: &WantedMods, row: &StatFilter, source: &StatSource) -> bool {
+    on_list(&list.wanted, source) && is_top(row, source, WANTED_MAX_TIER, Some(list))
+}
+/// A PoE 2 belt with more than one charm slot sells on it.
+pub fn sells_belt(row: &StatFilter) -> bool {
+    row.tag == FilterTag::Type(ModifierType::Implicit)
+        && row.stat_ref == CHARM_SLOTS
+        && row.roll.as_ref().is_some_and(|r| r.value > 1.0)
+}
+
 pub(super) fn is_filler(ref_: &str) -> bool {
     (ref_.starts_with("Reflects ") && ref_.ends_with(" to Melee Attackers"))
         || matches!(
@@ -113,7 +127,7 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
     }
     let Some(list) = list_for(env) else { return false };
     let property = FilterTag::Property;
-    let is_wanted = |f: &StatFilter, s: &StatSource| on_list(&list.wanted, s) && is_top(f, s, WANTED_MAX_TIER, Some(list));
+    let is_wanted = |f: &StatFilter, s: &StatSource| wants(list, f, s);
     let top = |f: &StatFilter, s: &StatSource| is_top(f, s, 2.0, Some(list));
 
     let open: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].hidden.is_none()).collect();
@@ -141,12 +155,7 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
     });
     let mut picks = wanted;
     picks.extend(rest);
-    // A PoE 2 belt with more than one charm slot sells on it.
-    let charms = open.iter().copied().find(|&i| {
-        rows[i].tag == FilterTag::Type(ModifierType::Implicit)
-            && rows[i].stat_ref == CHARM_SLOTS
-            && rows[i].roll.as_ref().is_some_and(|r| r.value > 1.0)
-    });
+    let charms = open.iter().copied().find(|&i| sells_belt(&rows[i]));
     if let Some(i) = charms.filter(|_| env.item.category == Some(Belt) && env.data.is_poe2()) {
         picks.insert(0, i);
     }

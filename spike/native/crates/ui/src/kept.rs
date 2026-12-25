@@ -15,7 +15,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 
-/// Between the pointer and a tooltip; gpui keeps 1px of it itself.
+/// The room a tooltip has around it, for a word's card that hangs over its edge.
 const GAP: f32 = 15.;
 /// The part a tooltip is dragged by: its name bar.
 const HANDLE: f32 = 44.;
@@ -89,6 +89,7 @@ struct Tip {
 /// `menu`: its row has the item menu, and the player may not know yet.
 pub fn wrap(inner: impl Into<AnyView>, layer: Option<Layer>, menu: bool, cx: &mut App) -> AnyView {
     let inner = inner.into();
+    gpui::tooltip_is(gpui::TipKind::Item { around: px(GAP) });
     cx.new(|_| Tip { inner, layer, menu, says: Rc::new(Cell::new(SAID.take())), kept: None, lines: Lines::default() }).into()
 }
 

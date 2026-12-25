@@ -28,7 +28,7 @@ impl Play {
                 FieldEvent::Changed => ("type", f.read(cx).text().replace(',', if num { "." } else { "," })),
                 FieldEvent::Submit => ("press", "Enter".into()),
                 FieldEvent::Blur => ("blur", String::new()),
-                FieldEvent::Focus | FieldEvent::Step(_) => return,
+                FieldEvent::Focus | FieldEvent::Step(_) | FieldEvent::Rest => return,
             };
             this.tell_box(text.0, &text.1, cx);
         });
@@ -46,7 +46,7 @@ impl Play {
             FieldEvent::Submit => { let name = this.typing.as_ref().and_then(|t| t.own.as_ref()).filter(|o| o.words).map(|o| o.name.clone()); this.own_done(true, cx); if let Some(n) = name { this.with(cx, |c| c.act(id, &format!("{n}:enter"), "")) } }
             FieldEvent::Blur => this.own_done(true, cx),
             FieldEvent::Changed if words => { let text = f.read(cx).text().to_string(); let name = this.typing.as_ref().and_then(|t| t.own.as_ref()).map(|o| o.name.clone()); if let Some(n) = name { this.with(cx, |c| c.act(id, &n, &text)) } }
-            FieldEvent::Changed | FieldEvent::Focus | FieldEvent::Step(_) => (),
+            FieldEvent::Changed | FieldEvent::Focus | FieldEvent::Step(_) | FieldEvent::Rest => (),
         });
         let asked = !self.core.active;
         self.typing = Some(Typing { id, u: 0, field, asked, own: Some(Own { name, was: now.into(), words }), _events });

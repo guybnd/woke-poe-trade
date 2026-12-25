@@ -12,7 +12,8 @@ static ROOT: OnceLock<PathBuf> = OnceLock::new();
 static LOADED: LazyLock<Mutex<HashMap<String, Option<Arc<RenderImage>>>>> = LazyLock::new(Default::default);
 
 pub fn set_root(dir: PathBuf) {
-    let _ = ROOT.set(dir);
+    // Whatever was asked for before there was a folder counts as missing no longer.
+    if ROOT.set(dir).is_ok() { LOADED.lock().anyway().clear() }
 }
 
 /// Decodes on first use and keeps it; `None` for a missing or broken file.

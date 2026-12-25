@@ -81,6 +81,7 @@ impl Overlay {
     /// Something else is opened: one that is alone goes for it, and the search. `but`: that one is asked for itself.
     pub(super) fn shut_alone(&mut self, but: Option<i64>, cx: &mut Context<Self>) {
         self.shut_search(cx);
+        self.lent = false;
         while let Some(id) = self.windows.read(cx).alone().filter(|id| Some(*id) != but) { self.shut_own(id, cx) }
     }
     /// The page's windows that have the overlay to themselves shut.
