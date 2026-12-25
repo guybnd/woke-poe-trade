@@ -130,9 +130,9 @@ const play = [
     const quiet = await p.got()
     finds.check('the game got no click and no key from that', !quiet, quiet)
 
-    const trade = await mustCard(p, 'trade'), invite = words(p, trade).find(a => /^Invite\b/.test(a[0]))
-    if (finds.check('the offer has Invite', invite, words(p, trade).map(a => a[0]).join(' | '))) {
-      await p.click(middle(invite[1]))
+    const trade = await mustCard(p, 'trade'), invite = await p.wait(() => p.inside('overlay', trade, 'Invite'), 2000)
+    if (finds.check('the offer has Invite', invite, names(p))) {
+      await p.click(middle(invite))
       await sleep(1200)
       const got = await p.got()
       finds.check('Invite types its line into the game', /\/invite Kaltenhalt/i.test(got), got)

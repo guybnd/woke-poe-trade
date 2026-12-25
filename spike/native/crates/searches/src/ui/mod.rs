@@ -273,7 +273,7 @@ impl Render for SearchesWindow {
             .when(!typed.is_empty(), |d| d.child(div().flex_none().px(px(PAD)).pt(px(4.)).text_size(XS).text_color(FAINT).child("Searching every folder")))
             .when(!empty, |d| d.child(head()))
             .child(div().placed("list").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).child(list).when(empty, |d| d.child(self.nothing(&s, &typed, cx))));
-        root.child(div().flex_none().px(px(8.)).pt(px(8.)).pb(px(6.)).child(search(&self.filter, 0., w, cx)))
+        root.child(div().placed("filter").flex_none().px(px(8.)).pt(px(8.)).pb(px(6.)).child(search(&self.filter, 0., w, cx)))
             .child(div().flex().flex_auto().min_h_0().child(self.rail(&s, !typed.is_empty(), cx)).child(side))
     }
 }

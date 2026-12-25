@@ -5,6 +5,7 @@ import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
+import { openOffers, whisper } from './trades-read.mjs'
 import { readerOn } from './net-worth.mjs'
 import { config, widget } from './settings-page.mjs'
 import { library, wants } from './windows.mjs'
@@ -153,16 +154,12 @@ const items = part('hovered-item-keys', 150, "The keys for the wiki, poedb and C
 // ---- Trades ----
 
 const STEP = 'Ctrl + Alt + T', BUSY = 'Ctrl + Alt + U', SKIP = 'Ctrl + Alt + N'
-const SELLS = { 1: 'Tabula Rasa Simple Robe listed for 5 chaos', 2: 'Tabula Rasa Garment listed for 5 exalted' }
-const whisper = (game, who) => `@From ${who}: Hi, I would like to buy your ${SELLS[game]} in Standard (stash tab "Sale"; position: left 1, top 2)`
-/** The buyers with an open offer, as the page has them, and each one's next step. */
-const offers = p => p.js(`Object.fromEntries([...document.querySelectorAll('[data-offer]')].filter(e => e.querySelector('[data-step-state]')).map(e => [e.dataset.offer, [...e.querySelectorAll('[data-step-state]')].find(b => b.dataset.stepState === 'now')?.dataset.reply ?? null]))`)
 const trades = part('trade-keys', 150, "The Trades keys: nothing with no offer; then Invite, Trade and Thanks to that buyer, one line a press; Busy, and Next goes on to the other buyer.", 'The game is a stand-in: it takes the lines, nobody is invited.', async (p, finds, ctx, s) => {
-  const g = ctx.game, [one, two, three] = ['Key_buyer', 'Key_second', 'Key_third'], write = (...said) => ctx.logged(s.kept, g, said)
+  const g = ctx.game, [one, two, three] = ['Key_buyer', 'Key_second', 'Key_third'], offers = p => openOffers(p, [one, two, three]), write = (...said) => ctx.logged(s.kept, g, said)
   const none = []
   for (const k of [STEP, BUSY, SKIP]) { const r = await pressed(p, k); none.push(`${k}: heard ${r.heard}, "${r.got}"`); if (r.heard !== 1 || r.got) none.bad = true }
   finds.check('with no offer open the three keys are heard and type nothing', !none.bad, none.join('; '))
-  const comes = async who => { write(whisper(g, who)); if (!await p.wait(async () => who in (await offers(p) ?? {}), 5000)) throw new NotReached(`${who}'s whisper made no offer: ${show(await offers(p))}`) }
+  const comes = async who => { write(whisper(g, who)); if (!await p.wait(async () => who in await offers(p), 5000)) throw new NotReached(`${who}'s whisper made no offer: ${show(await offers(p))}`) }
   const types = async (name, key, line) => {
     const r = await pressed(p, key, 1200)
     finds.check(`${name} types "${line}" once`, r.heard === 1 && show(lines(r.got)) === show([line]) && r.front && !leaked(r.got, key), `heard ${r.heard} times, the game got "${r.got}"`)
@@ -173,10 +170,10 @@ const trades = part('trade-keys', 150, "The Trades keys: nothing with no offer; 
   await sleep(700)
   await types('the step key, then', STEP, `/tradewith ${one}`)
   write(': Trade accepted.')
-  await p.wait(async () => (await offers(p))?.[one] === 'thanks', 3000)
+  await p.wait(async () => (await offers(p))[one] === 'thanks', 3000)
   await types('the step key, last', STEP, `@${one} Thanks, have fun!`)
   write(`: ${one} has left the area.`)
-  if (!await p.wait(async () => !(one in (await offers(p) ?? {})), 4000)) throw new NotReached(`${one}'s offer stays open: ${show(await offers(p))}`)
+  if (!await p.wait(async () => !(one in await offers(p)), 4000)) throw new NotReached(`${one}'s offer stays open: ${show(await offers(p))}`)
   await comes(two)
   await sleep(1100)
   await comes(three)

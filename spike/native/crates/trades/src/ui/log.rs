@@ -62,14 +62,15 @@ fn sale(s: &Shown, x: &Sale, popups: &Entity<Popups>, tell: &Tell) -> AnyElement
     let tall = f32::from(woke_ui::look::row_height());
     in_sight(tall, move |_, _| {
         let sold = x.dir == Dir::Sell;
+        let price = format!("{}{}", if sold { "+" } else { "−" }, price_label(x.price.as_ref(), game));
         let who = if sold { x.who.clone() } else { format!("from {}", x.who) };
         let lines = { let (tell, id) = (tell.clone(), x.id.clone()); move || { let (tell, id) = (tell.clone(), id.clone()); vec![item("Remove from the log", on(move |(), _, _| tell(Do::RemoveSale(id.clone())))).sign('\u{f1f8}').ink(DOWN).into()] } };
         div().placed(SharedString::from(format!("sale-{}", x.id))).flex().flex_none().items_center().gap(px(6.)).h(px(tall)).px(px(PAD)).border_b_1().border_color(LINE_SOFT).hover(|s| s.bg(ACCENT_SOFT))
             .on_mouse_down(MouseButton::Right, { let (popups, lines) = (popups.clone(), lines.clone()); move |e: &MouseDownEvent, _, cx| { cx.stop_propagation(); open_menu("sale-menu", lines(), e.position, &popups, cx) } })
             .child(div().flex_none().w(woke_ui::look::wide(51.)).num(MD).text_color(FAINT).child(clock(x.at)))
             .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(picture(&x.item, x.qty != 1.)).child(name(&x.item, x.qty, x.qty != 1., Some((&popups, Box::new(lines.clone()))))))
-            .child(div().min_w_0().max_w(woke_ui::look::wide(112.)).truncate().text_size(XS).text_color(DIM).child(who))
-            .child(div().flex_none().num(MD).whitespace_nowrap().text_color(signed(sold)).child(format!("{}{}", if sold { "+" } else { "−" }, price_label(x.price.as_ref(), game))))
+            .child(div().min_w_0().max_w(woke_ui::look::wide(112.)).truncate().text_size(XS).text_color(DIM).children(word(|| who.clone())).child(who))
+            .child(div().flex_none().num(MD).whitespace_nowrap().text_color(signed(sold)).children(word(|| price.clone())).child(price.clone()))
             .into_any_element()
     }).into_any_element()
 }

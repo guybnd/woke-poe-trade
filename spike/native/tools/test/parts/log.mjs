@@ -7,8 +7,9 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
+import { O, TRADES, cardOf, chat, inBox, mustWindow, nextOf, offerOf, pressStep, shutWindow, tapIn, whisper, windowOf, wordsIn } from './trades-read.mjs'
 
-const TRADES = 'woke-trade', SESSIONS = 'woke-session-analytics', ICON = { sessions: 'icon session-analytics', trades: 'icon trade' }
+const SESSIONS = 'woke-session-analytics', ICON = { sessions: 'icon session-analytics', trades: 'icon trade' }
 /** The lines are to show within this. */
 const SOON = 1000
 const show = v => JSON.stringify(v)
@@ -22,8 +23,6 @@ const MAPS = {
   2: [['MapBastille', 'Bastille', 79, 1604051667], ['MapRiverhold', 'Riverhold', 79, 2811930457]]
 }
 const map = (game, n) => enter(game, ...MAPS[game][n])
-const ITEM = { 1: 'Tabula Rasa Simple Robe listed for 5 chaos', 2: 'Tabula Rasa Garment listed for 5 exalted' }
-const whisper = (game, who) => `@From ${who}: Hi, I would like to buy your ${ITEM[game]} in Standard (stash tab "Sale"; position: left 1, top 2)`
 
 // ---- a start with a log ----
 
@@ -57,20 +56,10 @@ async function card (p, of) {
   await sleep(400)
 }
 const wordsOf = (p, of) => { const at = p.place('dock', ICON[of].replace('icon', 'card')); return at ? p.places('dock', 'words').filter(a => { const c = cross(a[1], at); return c[2] > 0 && c[3] > 0 }) : [] }
-const text = (p, of) => wordsOf(p, of).map(a => a[0]).join(' ')
+const text = (p, of) => (of === 'trades' ? wordsIn(p, cardOf(p)).join(' ') : wordsOf(p, of).map(a => a[0]).join(' '))
 
-/** An offer as the page has it, or null: its steps with where each is, how often it's listed in one place, and what it says. */
-const offer = (p, who) => p.js(`(() => {
-  const all = [...document.querySelectorAll('[data-offer="${who}"]')], one = all.find(e => e.querySelector('[data-step-state]')) ?? all[0]
-  if (!one) return null
-  return { steps: Object.fromEntries([...one.querySelectorAll('[data-step-state]')].map(b => [b.dataset.reply, b.dataset.stepState])), here: !!one.querySelector('[data-status="here"]'), listed: Math.max(...all.map(e => [...e.parentElement.children].filter(c => c.dataset.offer === '${who}').length)), text: one.textContent.replace(/\\s+/g, ' ').trim() }
-})()`)
-const now = async (p, who) => Object.entries((await offer(p, who))?.steps ?? {}).find(e => e[1] === 'now')?.[0] ?? null
-/** The chat lines the game was given since last time, and whatever else it got. */
-async function chat (p) {
-  const got = await p.got()
-  return { lines: [...got.matchAll(/paste\[(.*?)\](?= |$)/g)].map(m => m[1]), clicks: /\b(click|right|wheel)\b/.test(got.replace(/paste\[.*?\](?= |$)/g, '')), got }
-}
+/** The next step of an offer on the card. */
+const now = (p, who) => nextOf(offerOf(p, who))
 
 // ---- the sessions ----
 
@@ -142,8 +131,8 @@ const log = [
     await soon(p, finds, 'a whisper shows on the dock', () => write(whisper(g, who)), () => p.place('dock', ICON.trades))
     await card(p, 'trades')
     write(`: ${who} has joined the area.`)
-    await p.wait(async () => await now(p, who) === 'trade', 3000)
-    await soon(p, finds, 'an accepted trade shows on the offer', () => write(': Trade accepted.'), async () => await now(p, who) === 'thanks')
+    await p.wait(() => now(p, who) === 'trade', 3000)
+    await soon(p, finds, 'an accepted trade shows on the offer', () => write(': Trade accepted.'), () => now(p, who) === 'thanks')
     const first = [level, whisper(g, who), `: ${who} has joined the area.`, ': Trade accepted.']
     finds.check('the page was told each line once', (await told(p, first)).every(n => n === 1), show(await told(p, first)))
     await p.keep('before-short')
@@ -158,9 +147,9 @@ const log = [
     await p.act('move 5 5')
     await sleep(500)
     await card(p, 'trades')
-    await soon(p, finds, 'the next whisper is added after that', () => write(whisper(g, next)), () => offer(p, next))
-    const [a, b] = [await offer(p, who), await offer(p, next)]
-    finds.check('each buyer has one offer, that says nothing of a second whisper', a?.listed === 1 && b?.listed === 1 && !/×/.test(a.text + b.text), `${show(a)}, ${show(b)}`)
+    await soon(p, finds, 'the next whisper is added after that', () => write(whisper(g, next)), () => offerOf(p, next))
+    const [a, b] = [offerOf(p, who), offerOf(p, next)]
+    finds.check('each buyer has one offer, that says nothing of a second whisper', a?.listed === 1 && b?.listed === 1 && !a.again && !b.again, `${show(a)}, ${show(b)}`)
     const after = [...map(g, 1), whisper(g, next)]
     finds.check('the page was told each new line once', (await told(p, after)).every(n => n === 1), show(await told(p, after)))
     await p.keep('after-short')
@@ -170,13 +159,11 @@ const log = [
     write(whisper(g, who))
     await card(p, 'trades')
     // Another offer may be open above it.
-    if (!await now(p, who)) { const row = wordsOf(p, 'trades').find(a => a[0].includes(who)); if (row) await p.click(middle(row[1])); await sleep(500) }
-    finds.check('the offer is there, and Invite is next', await p.wait(async () => await now(p, who) === 'invite', 2000), show(await offer(p, who)))
+    if (!await p.wait(() => now(p, who), 2000)) { const o = offerOf(p, who); if (o) await p.click(middle(p.inside(O, o.at, 'item'))); await sleep(500) }
+    finds.check('the offer is there, and Invite is next', await p.wait(() => now(p, who) === 'invite', 2000), show(offerOf(p, who)))
     await p.got()
     const press = async (word, line) => {
-      const at = wordsOf(p, 'trades').find(a => a[0].trim() === word)
-      if (!at) throw new Error(`no ${word} on the card: ${text(p, 'trades')}`)
-      await p.click(middle(at[1]))
+      await pressStep(p, word, offerOf(p, who).at)
       // Two presses within half a second count as one. A line written twice has come by then too.
       await sleep(1200)
       const { lines, clicks, got } = await chat(p)
@@ -184,32 +171,34 @@ const log = [
       finds.check(`the click on ${word} doesn't reach the game, which stays in front`, !clicks && await p.front(), got)
     }
     await press('Invite', `/invite ${who}`)
-    finds.check('after Invite, Trade is next', await now(p, who) === 'trade', show(await offer(p, who)))
+    finds.check('after Invite, Trade is next', now(p, who) === 'trade', show(offerOf(p, who)))
     write(`: ${who} has joined the area.`)
-    finds.check('the buyer is seen to be here', await p.wait(async () => (await offer(p, who))?.here, 2000), show(await offer(p, who)))
+    finds.check('the buyer is seen to be here', await p.wait(() => offerOf(p, who)?.here, 2000), show(offerOf(p, who)))
     await press('Trade', `/tradewith ${who}`)
     write(': Trade accepted.')
-    finds.check('once the trade is accepted, Thanks is next', await p.wait(async () => await now(p, who) === 'thanks', 2000), show(await offer(p, who)))
+    finds.check('once the trade is accepted, Thanks is next', await p.wait(() => now(p, who) === 'thanks', 2000), show(offerOf(p, who)))
     await p.keep('accepted')
     await press('Thanks', `@${who} Thanks, have fun!`)
     write(`: ${who} has left the area.`)
-    finds.check('the buyer leaves, and the offer is done', await p.wait(async () => { const o = await offer(p, who); return !o || !Object.keys(o.steps).length }, 3000), show(await offer(p, who)))
+    finds.check('the buyer leaves, and the offer is done', await p.wait(() => { const o = offerOf(p, who); return !o || !Object.keys(o.steps).length }, 3000), show(offerOf(p, who)))
 
     write(whisper(g, by))
-    await p.wait(async () => await now(p, by) === 'invite', 3000)
+    await p.wait(() => now(p, by) === 'invite', 3000)
     write(`: ${by} has joined the area.`)
-    finds.check('one who comes uninvited: Trade is next, with nothing pressed', await p.wait(async () => await now(p, by) === 'trade', 2000), show(await offer(p, by)))
+    finds.check('one who comes uninvited: Trade is next, with nothing pressed', await p.wait(() => now(p, by) === 'trade', 2000), show(offerOf(p, by)))
     const { got } = await chat(p)
     finds.check('the log alone writes nothing to the game', !got, got)
 
-    await p.must(TRADES, 'trades')
-    await p.press('[role="tab"]', TRADES, 'Log')
-    const rows = () => p.js(`[...document.querySelectorAll('[data-wm-type="${TRADES}"] [data-log-row]')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())`)
-    await p.wait(async () => (await rows()).some(r => r.includes(who)), 3000)
-    const all = await rows()
-    finds.check('the trade is in the log once, with its price', all.filter(r => r.includes(who)).length === 1 && new RegExp(`Tabula Rasa.*${who}.*\\+5 ${g === 1 ? 'c' : 'ex'}`).test(all.find(r => r.includes(who))), show(all))
+    await mustWindow(p, TRADES, 'trades')
+    await tapIn(p, TRADES, 'tab-Log')
+    const rows = () => inBox(p, windowOf(p, TRADES)).filter(a => a[0].startsWith('sale-')).map(a => wordsIn(p, a[1]))
+    await p.wait(() => rows().some(r => r.includes(who)), 3000)
+    const all = rows()
+    finds.check('the trade is in the log once, with its price', all.filter(r => r.includes(who)).length === 1 && all.find(r => r.includes(who)).includes(`+5 ${g === 1 ? 'c' : 'ex'}`) && all.find(r => r.includes(who)).some(w => w.includes('Tabula Rasa')), show(all))
     finds.check('the one that never traded is not', !all.some(r => r.includes(by)), show(all))
     await p.keep('trades-log')
+    await tapIn(p, TRADES, 'tab-Offers')
+    await shutWindow(p, TRADES)
   })
 ]
 
