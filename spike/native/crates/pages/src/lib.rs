@@ -38,6 +38,8 @@ use woke_net::js;
 
 /// A name no real site can have.
 pub const SITE: &str = "https://woke.invalid";
+/// The page of a browser that only shows other sites, in native windows (`sites.html`).
+pub const SITES_PAGE: &str = "/sites.html";
 const PROXIED: [&str; 3] = ["www.pathofexile.com", "poe.ninja", "api.poeplanner.com"];
 
 /// Words to the page. Called from any thread; the page may not be there.
@@ -270,6 +272,7 @@ impl Pages {
         if path == "/config" { return Answer::json(200, &(self.o.config)()) }
         if let Some(to) = ask.path.strip_prefix("/proxy/") { return self.pass_on(to, ask) }
         if ask.method != "GET" { return Answer::none(405) }
+        if path == SITES_PAGE { return sites_page() }
         let got = match path.strip_prefix("/live-data/") {
             Some(path) => file(self.live.root(), path),
             None => file(&self.o.page, if path == "/" { "/index.html" } else { path }),
@@ -509,6 +512,12 @@ fn game_filter(ini: Option<&str>) -> Value {
 }
 
 /// The page's X-Woke-Trade: "price-check;<item type>" or "other".
+/// It runs what is in it and asks the app, and nothing else.
+fn sites_page() -> Answer {
+    let mut page = Answer::new(200, "text/html; charset=utf-8", include_str!("sites.html").into());
+    page.headers.push("Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; connect-src 'self'".into());
+    page
+}
 fn asker(tag: Option<&str>) -> Asker {
     let (tool, kind) = tag.unwrap_or("").split_once(';').unwrap_or((tag.unwrap_or(""), ""));
     Asker { price_check: tool == "price-check", item: plain(kind).filter(|k| !k.is_empty()).map(|k| k.chars().take(60).collect()) }
@@ -753,6 +762,24 @@ mod tests {
         }
         assert!(matches!(save(r#"{"woke":"x"}"#), Said::Nothing));
         for good in ["{}", r#"{"woke":{}}"#, r#"{"woke":null}"#] { assert!(matches!(save(good), Said::Save { .. }), "{good}") }
+    }
+    /// What it says, and what it is told: testing/e2e/native-sites-page.spec.ts.
+    #[test]
+    fn the_page_for_sites_is_served_and_understood() {
+        let kept = std::env::temp_dir().join(format!("woke-pages-sites-{}", std::process::id()));
+        let pages = Pages::new(Options {
+            page: kept.clone(), kept, poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
+        }, Arc::new(|_| ()));
+        let ask = |method: &str, path: &str| pages.ask(&Ask { method: method.into(), path: path.into(), headers: vec![], body: vec![] });
+        let page = ask("GET", SITES_PAGE);
+        assert_eq!((page.status, page.body.as_slice()), (200, include_bytes!("sites.html").as_slice()));
+        assert!(page.headers.iter().any(|h| h.starts_with("Content-Security-Policy: default-src 'none';")), "{:?}", page.headers);
+        assert_eq!(ask("POST", SITES_PAGE).status, 405);
+        assert!(matches!(pages.hear(r#"{"name":"CLIENT->MAIN::used-recently","payload":null}"#), Said::Ready));
+        assert!(matches!(pages.hear(r#"{"name":"CLIENT->MAIN::config-flushed","payload":null}"#), Said::Flushed));
+        assert!(matches!(pages.hear(r#"!{"fresh":true,"holds":null}"#), Said::Fresh { holds: None }));
+        assert_eq!((tell::flush().as_str(), tell::fresh().as_str()), (r#"{"name":"MAIN->CLIENT::config-flush","payload":null}"#, r#"!{"fresh":true}"#));
     }
     /// The setup window's saves begin with a call the app watches: with no answer to it
     /// none was made, and Finish left the window open.

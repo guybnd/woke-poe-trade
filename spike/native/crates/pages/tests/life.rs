@@ -21,6 +21,14 @@ fn it_starts_with_the_app_only_for_what_needs_it() {
     assert_eq!(Keep::of(Some("anything"), false), Keep::Used);
 }
 #[test]
+fn a_browser_for_a_site_alone_has_a_page_for_that() {
+    assert!(Keep::Used.for_sites(false, false));
+    // A tool of today's page is open, or something waits for it.
+    assert!(!Keep::Used.for_sites(true, false) && !Keep::Used.for_sites(false, true));
+    // Something needs today's page with nothing open: it is there from the start.
+    assert!(!Keep::Loaded.for_sites(false, false) && !Keep::Asleep.for_sites(false, false));
+}
+#[test]
 fn nothing_is_cleared_in_a_page_about_to_go() {
     let start = Some(60.);
     // Not much more than a new one, or a new one isn't wanted.
