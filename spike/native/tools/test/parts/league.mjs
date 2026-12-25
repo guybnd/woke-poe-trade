@@ -127,6 +127,8 @@ const league = part('league-choice/settings', 480, "A league picked in Settings 
   // The answers are saved ones, so its prices are in after this.
   await sleep(3000)
   await shut(p)
+  // The keys are the game's to give again once it is in front.
+  await sleep(400)
   await p.key('Ctrl+P')
   if (finds.check('its key brings the last check back', await p.wait(() => windowUp(p), 4000), names(p))) {
     await sleep(500)
