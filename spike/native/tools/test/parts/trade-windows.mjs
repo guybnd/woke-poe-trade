@@ -64,7 +64,7 @@ const offers = part('trades-window', 330, 'Whispers that come with every window 
     return p.wait(() => second() && !Object.keys(second().steps).length, 3000)
   }
   finds.check('a click dismisses the other', await dismiss(), show(second()))
-  await tapIn(p, TRADES, 'note-undo')
+  await p.tap(O, 'note-undo')
   finds.check('Undo brings it back', await p.wait(() => Object.keys(second()?.steps ?? {}).length, 3000), show(second()))
   finds.check('and it can be dismissed again', await dismiss(), show(second()))
   const dismissed = Date.now()
@@ -82,7 +82,7 @@ const offers = part('trades-window', 330, 'Whispers that come with every window 
     await menuLine(p, () => menuBox(p), 'Remove from the log')
     finds.check('a trade is removed by its menu', await p.wait(() => !sales().length && spotNow(p, 'no-sales'), 3000), show(sales().map(x => x.words)))
     finds.check('and with it its part of the sums', !/[1-9]/.test(sums().Today ?? '') || !sums().Today, show(sums()))
-    await tapIn(p, TRADES, 'note-undo')
+    await p.tap(O, 'note-undo')
     finds.check('Undo puts it and the sums back', await p.wait(() => sales().length === 1 && show(sums()) === show(had), 3000), show([sales().map(x => x.words), sums()]))
   }
 

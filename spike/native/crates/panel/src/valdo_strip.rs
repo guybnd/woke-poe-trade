@@ -132,7 +132,7 @@ impl Panel {
         let lit = field.read(cx).is_focused(window);
         let option = |i: usize, words: String| div().placed(("reward-option", i)).px(px(6.)).py(px(1.)).text_size(SM).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).child(words);
         Some(div().flex().flex_col().gap(px(2.)).pl(px(60.)).py(px(4.))
-            .child(div().h(look::tall(22.)).px(px(6.)).body(SM).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(RAISED).child(field.clone()))
+            .child(div().h(look::tall(22.)).px(px(6.)).num(SM).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(RAISED).child(field.clone()))
             .child(option(0, "Any reward".into()).on_click(cx.listener(|this, _, _, cx| this.pick_reward(None, cx))))
             .children(self.maps.rewards.iter().enumerate().map(|(i, u)| {
                 let to = u.clone();
@@ -163,7 +163,7 @@ impl Panel {
         let hits = valdo::Strip::matches(&self.kit.maps.set(), f, &query);
         let lit = field.read(cx).is_focused(window);
         div().flex().flex_col().gap(px(2.)).pt(px(2.)).pl(px(13.))
-            .child(div().h(look::tall(21.)).px(px(6.)).body(SM).when(!lit, |d| d.italic().border_dashed()).border_1().border_color(LINE_STRONG).rounded(px(2.)).child(field))
+            .child(div().h(look::tall(21.)).px(px(6.)).num(SM).when(!lit, |d| d.italic().border_dashed()).border_1().border_color(LINE_STRONG).rounded(px(2.)).child(field))
             .when(!query.is_empty() && hits.is_empty(), |d| d.child(div().text_size(XS).text_color(DIM).child(format!("No Valdo mod met yet matches \"{query}\". Enter adds it as typed."))))
             .children(hits.into_iter().enumerate().map(|(i, m)| div().placed(("valdo-hit", i)).px(px(6.)).py(px(1.)).text_size(SM).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).child(m.clone())
                 .on_click(cx.listener(move |this, _, _, cx| this.add_valdo(&m, cx)))))

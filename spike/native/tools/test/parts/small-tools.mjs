@@ -165,7 +165,7 @@ const regex = part('regex-window', 130, 'A search is added to the Regex library 
   if (!bin) throw new NotReached(`no bin in its row: ${names(p, LIB).join(', ')}`)
   await p.click(middle(bin))
   finds.check('its bin takes it out', await p.wait(() => !row() && !idOf(s, g, NEW), 6000))
-  await tapIn(p, LIB, 'note-undo')
+  await p.tap(O, 'note-undo')
   finds.check('Undo brings it back', await p.wait(() => row() && idOf(s, g, NEW) === id, 6000), show(listOf(s, g).slice(-2)))
   await empty(p, LIB, 'filter')
   await shutWindow(p, LIB)

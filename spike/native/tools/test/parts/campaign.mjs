@@ -59,7 +59,8 @@ async function press (p, name, box, how = 'click') {
 /** A tool's own window, opened as a player does. */
 export async function open (p, type, name) {
   await p.overlay(true)
-  if (!p.place('overlay', type)) {
+  // One that was left open comes a moment after the overlay.
+  if (!await p.wait(() => p.place('overlay', type), 700)) {
     await p.allTools()
     await p.act(`type ${name}`)
     await sleep(350)

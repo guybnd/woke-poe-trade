@@ -6,7 +6,7 @@ use crate::look::*;
 use crate::move_log::{self, Count, Logged, Who, day_of};
 use crate::names;
 use crate::nav::Tab;
-use crate::parts::bits::{NONE, css, ghost, icon_button, words};
+use crate::parts::bits::{NONE, css, ghost, icon_button};
 use crate::parts::item::{name_tip, picture};
 use crate::parts::label::label;
 use crate::parts::on;
@@ -315,7 +315,7 @@ impl Prices {
             .child(div().flex().gap(px(4.)).child(strong(if waiting > 0 { waiting.to_string() } else { "Nothing".into() })).child("waiting for you").when(ticked > 0, |d| d.child("·").child(strong(ticked.to_string())).child("ticked")))
             .when(n > 0, |d| d
                 .child(div().placed("select").flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).num(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.border_color(ACCENT)).child("Select").child(icon('\u{f0d7}', XS)).tooltip(tip("Tick a whole list at once")).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.select(e, cx))))
-                .child(div().placed("tick-help").flex_none().text_color(DIM).hover(|s| s.text_color(ACCENT)).child(icon('\u{f059}', MD)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(words(TICK_HELP)))))
+                .child(div().placed("tick-help").flex_none().text_color(DIM).hover(|s| s.text_color(ACCENT)).child(icon('\u{f059}', MD)).tooltip_show_delay(std::time::Duration::ZERO).tooltip(woke_ui::widgets::help_tip(TICK_HELP))))
             .child(div().flex_1())
             .when(undo, |d| d.child(ghost("undo-answer").child(icon('\u{f0e2}', XS)).child("Undo").tooltip(tip("Undo your last answer (Ctrl + Z)")).on_click(cx.listener(|this, _, _, cx| this.undo(cx)))))
             .when(n > 0, |d| {

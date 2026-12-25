@@ -68,7 +68,7 @@ impl MechanicsWindow {
             group("Goals", set).child(div().relative().ml(px(-3.)).text_color(FAINT).child("(starred slots)")).into_any_element(),
         ];
         if goals.is_empty() {
-            out.push(div().flex_none().px(PAD).pt(px(4.)).pb(px(8.)).body(XS).text_color(DIM).child("Star the slots you want (left) and this turns into a to-do list.").into_any_element());
+            out.push(div().flex_none().px(PAD).pt(px(4.)).pb(px(8.)).body(SM).text_color(DIM).child("Star the slots you want (left) and this turns into a to-do list.").into_any_element());
             return out;
         }
         out.extend(goals.iter().map(|g| {
@@ -83,7 +83,7 @@ impl MechanicsWindow {
         let pick = on(move |m: SharedString, _, cx| { let _ = me.update(cx, |this, cx| { this.met = m; cx.notify() }); });
         let ink = match what { Advice::Move => ACCENT, Advice::Keep => UP, Advice::Execute => DOWN, Advice::Any => DIM };
         out.push(group("When you meet", set).into_any_element());
-        out.push(div().flex().flex_none().flex_col().items_start().gap(px(5.)).px(PAD).pt(px(4.)).pb(px(8.)).body(XS)
+        out.push(div().flex().flex_none().flex_col().items_start().gap(px(5.)).px(PAD).pt(px(4.)).pb(px(8.)).body(SM)
             .child(choose("met", &self.met, members().map(|m| (m.into(), m.into())).collect(), &self.at.popups, pick).w(wide(130.)))
             .child(div().placed("advice").text_color(ink).child(says))
             .child(div().flex().flex_wrap().items_center().gap(px(4.)).text_color(DIM).child(format!("{} is now in", self.met)).child(self.whereabouts(&self.met, cx)))

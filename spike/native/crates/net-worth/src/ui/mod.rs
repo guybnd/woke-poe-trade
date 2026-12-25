@@ -235,7 +235,7 @@ impl Body for NetWorthWindow {
                 all.push(icon_button("choose-tabs", '\u{f5fd}', "Choose which tabs to read").when(off, |d| d.opacity(0.4).cursor_default()).when(!off, |d| d.on_click(ui.tells(|| Do::Tabs(PickDo::Open)))).into_any_element());
             }
         }
-        if !s.poe2 {
+        if !s.poe2 || v == View::Holdings && s.two.is_some() {
             let (spot, feature) = (Spot::default(), self.feature.clone());
             let opens = opener(&spot, &ui.popups, "sections".into(), move |pop| {
                 let Some(s) = feature.state() else { return div().into_any_element() };
@@ -253,7 +253,7 @@ impl Body for NetWorthWindow {
         let see = |this: &Self, v: View| this.feature.act(v.save(poe2));
         match to["tab"].as_str() { Some("holdings") => see(self, View::Holdings), Some("sales") => see(self, View::Sales), Some("listed") => see(self, View::Listed), Some("runs") if !poe2 => see(self, View::Runs), _ => {} }
         if to["spot"] == "stale" { self.up.stale(); cx.notify() }
-        let Some(s) = self.state().filter(|_| !poe2) else { return };
+        let Some(s) = self.state() else { return };
         match to["spot"].as_str() {
             // It's under Details, and can be switched off or folded.
             Some("per-hour" | "inflation") => {
@@ -285,7 +285,7 @@ impl Body for NetWorthWindow {
         if picking(&s) && !s.poe2 || s.poe2 && self.two.tabs.shown(&s) && View::of(&s) != View::Sales { return false }
         match View::of(&s) {
             View::Holdings => {
-                if let Some(by) = time_key(e, w).filter(|_| !s.poe2) {
+                if let Some(by) = time_key(e, w) {
                     if let Some(r) = stepped(self.hold.range, &Range::ALL, by) { self.hold.range = r; cx.notify() }
                     return true
                 }

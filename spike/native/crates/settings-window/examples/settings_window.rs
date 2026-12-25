@@ -69,6 +69,14 @@ pub fn main() {
                 p.r.shot(&format!("page-{}", page.id));
             }
         }
+        // The cards of two help marks.
+        for (page, mark) in [("general", "own.unit-hint"), ("loot-filter", "t33.safe-hint")] {
+            p.go(json!({ "page": page }));
+            let at = p.r.at(mark).center();
+            p.r.hover(at);
+            p.r.later(Duration::from_millis(300));
+            p.r.shot(&format!("help-{page}"));
+        }
         // A part with columns to type in, unfolded.
         if !poe2 {
             p.go(json!({ "page": "mechanics", "find": "Betrayal rewards" }));

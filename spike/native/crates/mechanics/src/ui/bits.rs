@@ -28,7 +28,7 @@ impl Money {
 /// How many there are, in a heading.
 pub fn count(n: usize) -> Div { div().relative().flex_none().num(SM).text_color(FAINT).child(n.to_string()) }
 pub fn row() -> Div { div().relative().flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::row_height()).px(PAD).border_b_1().border_color(ROW_FADE).body(MD) }
-pub fn faint(words: impl Into<gpui::SharedString>) -> Div { div().flex_none().px(PAD).pt(px(2.)).pb(px(6.)).body(XS).text_color(FAINT).child(words.into()) }
+pub fn faint(words: impl Into<gpui::SharedString>) -> Div { div().flex_none().px(PAD).pt(px(2.)).pb(px(6.)).body(SM).text_color(FAINT).child(words.into()) }
 
 pub fn named(p: &Price) -> Named { Named::new(p.name.to_string()).kind(Some(p.kind.to_string())).variant((!p.variant.is_empty()).then(|| p.variant.to_string())) }
 /// A row's picture. The low levels of a Flux have none of their own: they borrow level 20's.

@@ -1,6 +1,7 @@
 //! The Net worth icon over the game: a number of your choice on it, and in its
 //! card what your stash is worth and what changed, or the run going on
-//! (WidgetNetWorth.vue's DockItem and NetWorthCard.vue; in PoE 2 your sales).
+//! (WidgetNetWorth.vue's DockItem and NetWorthCard.vue). PoE 2's has the same
+//! parts, of your public tabs and your sales: today's app shows only the sales there.
 use super::bits::*;
 use super::hold::{self, rate_tip, rate_window};
 use super::{line, money_of, parts, runs as tab, two};
@@ -26,7 +27,7 @@ use woke_ui::parts::look::*;
 use woke_ui::parts::{On, item, on};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, well};
-use woke_ui::widgets::{button, tip};
+use woke_ui::widgets::tip;
 
 const ID: Id = "net-worth";
 /// Ages and waits move on this often while the card is open.
@@ -57,10 +58,12 @@ pub struct NetWorthIcon {
     part: Rc<Cell<Option<f32>>>,
     room: Rc<Cell<f32>>,
     line: Memo<LineKey, Vec<Drawn>>,
+    /// PoE 2's.
+    synced: Memo<(Same<Vec<crate::poe2::Point>>, Option<u64>, i64), Vec<Drawn>>,
     known: hold::KnownKept,
 }
 impl NetWorthIcon {
-    pub fn new(feature: Handle<NetWorth>) -> NetWorthIcon { NetWorthIcon { feature, open: false, clock: 0., sure: None, worth: false, naming: None, note: 0, note_over: None, part: Rc::default(), room: Rc::new(Cell::new(376.)), line: Memo::default(), known: Memo::default() } }
+    pub fn new(feature: Handle<NetWorth>) -> NetWorthIcon { NetWorthIcon { feature, open: false, clock: 0., sure: None, worth: false, naming: None, note: 0, note_over: None, part: Rc::default(), room: Rc::new(Cell::new(376.)), line: Memo::default(), synced: Memo::default(), known: Memo::default() } }
     fn state(&self, w: &World) -> Option<Arc<State>> { self.feature.state().filter(|s| s.poe2 == w.poe2()) }
     fn ui(&self, s: &Arc<State>, ink: &Ink) -> Ui { Ui { money: money_of(s), poe2: s.poe2, now: now_ms(), popups: ink.popups().clone(), me: WeakEntity::new_invalid(), feature: self.feature.clone(), s: s.clone() } }
 }
@@ -80,15 +83,15 @@ impl Tool for NetWorthIcon {
     fn id(&self) -> Id { ID }
     fn look(&self, w: &World) -> Look {
         let Some(s) = self.state(w) else { return Look::of(w.facts, ID, "Net worth", false) };
-        let look = Look { wm_id: Some(w.window(KIND)), card_width: if s.poe2 { 320. } else { 400. }, ..Look::of(w.facts, ID, "Net worth", s.set["dockIcon"] != false) };
-        if s.poe2 { return look }
+        let look = Look { wm_id: Some(w.window(KIND)), card_width: 400., ..Look::of(w.facts, ID, "Net worth", s.set["dockIcon"] != false) };
+        if s.poe2 { return Look { menu: (s.sync_on == Some(true)).then(|| Choice::new("Sync now", "fas fa-sync-alt", "read")).into_iter().collect(), ..look } }
         let badge = if s.reader.running { Some("…".into()) } else if s.reader.error.is_some() { Some("!".into()) } else { (s.home && s.stale_new && s.stale > 0).then(|| s.stale.to_string()) };
         Look { badge, stack: number(&s, now_ms()), glow: s.run.is_some(), wheel: true, menu: vec![Choice::new("Open net worth", "fas fa-window-maximize", "open"), Choice::new("Read stash now", "fas fa-sync-alt", "read")], ..look }
     }
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let Some(s) = self.state(w) else { return div().into_any_element() };
         let ui = self.ui(&s, ink);
-        let body = if s.poe2 { sales(&ui) } else { self.stash(&ui, ink, w.now) };
+        let body = if s.poe2 { self.public(&ui, ink) } else { self.stash(&ui, ink, w.now) };
         // A pinned card can be smaller.
         gpui::zoomed(ink.z, body.body(SM)).into_any_element()
     }
@@ -144,7 +147,7 @@ fn can_start(s: &State) -> bool { s.run.is_none() && !s.starting && !s.ledger.po
 // ---- what every part is made of ----
 
 fn frame() -> Div { div().flex().flex_col().gap(px(6.)).px(px(PAD)).py(px(8.)) }
-fn dim(text: impl Into<SharedString>) -> Div { div().num(XS).text_color(DIM).child(text.into()) }
+fn dim(text: impl Into<SharedString>) -> Div { div().body(SM).text_color(DIM).child(text.into()) }
 /// The strip's numbers, each under its name in a cell as wide as the next.
 fn strip(cells: Vec<AnyElement>) -> Div {
     div().placed_strip().flex().border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).children(cells.into_iter().enumerate().map(|(i, c)| div().flex_1().min_w_0().overflow_hidden().px(px(6.)).py(px(4.)).when(i > 0, |d| d.border_l_1().border_color(LINE)).child(c)))
@@ -156,7 +159,7 @@ fn cell(id: &'static str, name: impl Into<SharedString>, ink: Rgba, big: bool, v
 }
 /// A small button at the foot: its own room, dimmed when it can't be pressed.
 fn small(id: &'static str, sign: Option<char>, text: impl Into<SharedString>, says: Option<&'static str>, off: bool, go: impl Fn(&mut Window, &mut App) + 'static) -> gpui::Stateful<Div> {
-    button(id).h(px(20.)).num(XS).gap(px(5.)).children(sign.map(|c| icon(c, px(10.)))).child(text.into()).when(off, |d| d.opacity(0.55).cursor_default()).when(!off, |d| d.on_click(move |_, w, cx| { cx.stop_propagation(); go(w, cx) })).when_some(says, |d, t| d.tooltip(tip(t)))
+    div().placed(id).flex().flex_none().items_center().justify_center().h(px(20.)).px(px(8.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(PANEL_2).body(XS).text_color(FG).whitespace_nowrap().cursor_pointer().when(!off, |d| d.hover(|s| s.border_color(GOLD))).gap(px(5.)).children(sign.map(|c| icon(c, px(10.)))).child(text.into()).when(off, |d| d.opacity(0.55).cursor_default()).when(!off, |d| d.on_click(move |_, w, cx| { cx.stop_propagation(); go(w, cx) })).when_some(says, |d, t| d.tooltip(tip(t)))
 }
 /// "3 × Divine Orb" and what it comes to.
 fn row(ui: &Ui, id: SharedString, icon: &str, count: String, name: &str, of: item::Named, chaos: f64) -> Div {
@@ -165,19 +168,64 @@ fn row(ui: &Ui, id: SharedString, icon: &str, count: String, name: &str, of: ite
         .child(div().placed(SharedString::from(format!("{id}-worth"))).flex_none().text_color(tone(Some(chaos))).child(ui.change(chaos, 12.)).tooltip(tip(ui.money.raw(chaos))))
 }
 
-// ---- PoE 2: your sales, and the public tabs once they are read ----
+// ---- PoE 2: your public tabs as they were synced, and your sales ----
 
-fn sales(ui: &Ui) -> Div {
-    let s = &ui.s;
-    let today = two::sold_today(ui);
-    let stash = s.two.as_ref().filter(|_| s.sync_on == Some(true)).map(|r| r.chaos).filter(|c| *c > 0.);
-    let mut cells: Vec<AnyElement> = stash.map(|c| cell("card-total", "Public tabs", FG, true, ui.sum(c, 15.)).into_any_element()).into_iter().collect();
-    if today.count > 0 {
-        cells.push(cell("card-sold", "Sold today", FG, false, ui.sum(today.chaos, 12.)).tooltip(tip(format!("From {}", words::many(today.count, "sale", "sales")))).into_any_element());
-        cells.push(cell("card-sales", "Sales", FG, false, today.count.to_string()).into_any_element());
+/// How many of what changed, and of your last sales, the card names.
+const NAMED: usize = 4;
+impl NetWorthIcon {
+    /// As PoE 1's, a point of the line a sync. Without the sync: your sales, and what brings the rest.
+    fn public(&self, ui: &Ui, ink: &Ink) -> Div {
+        let s = &ui.s;
+        let synced = s.sync_on == Some(true);
+        let sold = two::sold_today(ui);
+        let i = rate_window(s);
+        let mut cells: Vec<AnyElement> = vec![];
+        if synced && !s.needs_pick {
+            let total = s.two.as_ref().map(|r| r.chaos).or(s.points.last().map(|p| p.chaos));
+            cells.push(cell("card-total", "Public tabs", FG, true, match total { Some(c) => ui.sum(c, 15.), None => div().child("—") }).when_some(total, |d, c| d.tooltip(tip(ui.money.raw(c)))).into_any_element());
+            if let Some(c) = s.against.as_ref().and_then(|a| a.today) { cells.push(cell("card-today", "Today", tone(Some(c)), false, two::change(ui, c, 12.)).tooltip(tip(two::TODAY)).into_any_element()) }
+            let r = &s.hours.each[i];
+            let rate = match r.per_hour { Some(h) => div().flex().child(two::change(ui, h, 12.)).child("/h"), None => div().child(if r.hub_only { "No maps" } else { "—" }) };
+            cells.push(cell("card-rate", "Per hour", r.per_hour.map_or(DIM, |h| tone(Some(h))), false, rate).tooltip(tip(two::rate_says(ui, i))).into_any_element());
+        }
+        if sold.count > 0 { cells.push(cell("card-sold", "Sold today", FG, false, ui.sum(sold.chaos, 12.)).tooltip(tip(format!("From {}", words::many(sold.count, "sale", "sales")))).into_any_element()) }
+        let all = frame().when(!cells.is_empty(), |d| d.child(strip(cells)));
+        if synced && s.needs_pick {
+            let found = s.sync.as_ref().map_or(0, |x| x.tabs.len());
+            return all.child(div().placed("card-pick").child(format!("Found {}. Pick which ones count.", words::many(found, "public tab", "public tabs")))).child(dim("Nothing is counted until you do, so dump tabs can stay out."))
+                .child(div().flex().child(small("card-pick-tabs", Some('\u{f5fd}'), "Pick tabs", None, false, { let f = ui.feature.clone(); move |_, _| f.act(Do::Open { tab: "holdings", spot: None }) })));
+        }
+        if synced { return self.synced(all, ui, ink, i) }
+        if s.signed_in == Some(false) { return all.child(dim("Sign in to pathofexile.com to see your sales and, with stash sync on, a graph of your public tabs.")).child(div().flex().child(link("sign-in", GOLD).underline().child("Sign in in Settings").on_click(ui.tells(|| Do::Settings("Game & league"))))) }
+        let none = (sold.count == 0).then(|| dim(if !s.sales.list.is_empty() { "No sales today." } else if s.sales.reading { "Reading your sales…" } else { "No sales read yet." }));
+        let last = (!s.sales.list.is_empty()).then(|| caps("Last sales"));
+        all.children(none).children(last).children(two::last_sold(ui, NAMED)).children((s.sync_on == Some(false)).then(|| div().placed("card-sync").flex().items_center().justify_between().gap(px(8.)).pt(px(6.)).border_t_1().border_color(LINE)
+            .child(dim("Turn on stash sync to see what your public tabs are worth, with the graph.").min_w_0()).child(small("card-sync-on", None, "Turn on", Some("Opens its switch in Settings"), false, { let f = ui.feature.clone(); move |_, _| f.act(Do::Settings("Net worth")) }).flex_none())))
     }
-    let none = (today.count == 0).then(|| div().num(XS).child(if !s.sales.list.is_empty() { "No sales today." } else if s.sales.reading { "Reading your sales…" } else { "No sales read yet." }));
-    frame().when(!cells.is_empty(), |d| d.child(strip(cells))).children(none)
+    fn synced(&self, all: Div, ui: &Ui, ink: &Ink, i: usize) -> Div {
+        let s = &ui.s;
+        let st = s.sync.as_ref().map(|x| x.status.clone()).unwrap_or_default();
+        let f = ui.clone();
+        let pick = div().flex().items_center().gap(px(8.)).child(caps("Per hour"))
+            .child(segmented("card-window", i, &[(0, "1h", None, FG), (1, "2h", None, FG), (2, "3h", None, FG), (3, "Today", None, FG)], on(move |i: usize, _: &mut Window, _: &mut App| f.set("rateWindow", rates::WINDOWS[i]))));
+        // A sync comes hourly at most: an hour or three of them make no line. It's in divines, whatever the switch says.
+        let in_div = Ui { money: words::Money { divine: s.divine, ..ui.money }, ..ui.clone() };
+        let week = self.synced.get((Same(s.points.clone()), s.divine.map(f64::to_bits), ui.now / 60_000), || { let end = ui.now.max(s.points.last().map_or(0, |p| p.at)); window(&crate::poe2::series(&s.points, s.divine), end - 7 * ledger::DAY_MS, end) });
+        // One sync alone is drawn flat by `window`: not a graph yet.
+        let line = if s.points.len() < 2 { dim(if s.points.is_empty() { "The graph starts with the first sync." } else { "The graph starts with the second sync." }).into_any_element() } else {
+            div().flex().flex_col().gap(px(2.)).child(caps("Last 7 days")).children(self.spark(&in_div, ink, week)).into_any_element()
+        };
+        let since = s.against.as_ref().and_then(|a| a.since.as_ref());
+        let head = since.map(|x| div().placed("since-read").flex().items_center().gap(px(4.)).child(caps("Since last sync ·")).child(div().num(XS).children(x.chaos.map(|c| two::change(ui, c, 11.)))));
+        let none = since.filter(|x| x.changes.is_empty()).map(|_| dim("No changes since last sync"));
+        let doing = st.running.then(|| dim(st.words()));
+        let off = st.running || st.next_sync_at.is_some_and(|n| n > ui.now) || s.signed_in == Some(false);
+        let f = ui.feature.clone();
+        let label = if st.running { "Syncing…".into() } else { st.button(ui.now) };
+        let foot = div().flex().items_center().gap(px(8.)).mt(px(2.)).child(div().flex_1()).child(dim(st.read_at.map_or("Not synced yet".into(), |a| format!("Synced {}", words::ago_phrase(a, ui.now)))).whitespace_nowrap())
+            .child(small("card-refresh", Some('\u{f2f1}'), label, Some("Reads your public tabs from the trade site. It waits 15 minutes after the last sync"), off, move |_, _| f.act(Do::ReadStash)));
+        all.child(line).child(pick).children(head).children(two::changed(ui, NAMED)).children(none).children(doing).child(foot)
+    }
 }
 
 // ---- PoE 1 ----
@@ -188,7 +236,7 @@ impl NetWorthIcon {
         let stale = (s.stale > 0).then(|| {
             let days = woke_net::js::num(s.set["staleDays"].as_f64().unwrap_or(crate::listed::STALE_DAYS).max(1.));
             let dot = || div().child("·");
-            div().flex().flex_wrap().gap_x(px(4.)).num(XS).child(format!("{} unsold for {days}+ days", words::many(s.stale, "listing", "listings"))).child(dot())
+            div().flex().flex_wrap().gap_x(px(4.)).body(SM).child(format!("{} unsold for {days}+ days", words::many(s.stale, "listing", "listings"))).child(dot())
                 .child(small_link("stale-show", "Show").text_color(ACCENT).on_click(ui.tells(|| Do::Open { tab: "listed", spot: Some("stale") })))
                 .when(s.stale_new, |d| d.child(dot()).child(small_link("stale-hide", "Hide").tooltip(tip("Hide the number on the icon until another listing goes stale")).on_click(ui.tells(|| Do::HideStale))))
         });
@@ -199,7 +247,7 @@ impl NetWorthIcon {
             return all.child(dim(text));
         }
         if signed_out(s) { return all.child(dim("Signed out of pathofexile.com.")).child(div().flex().child(link("sign-in", GOLD).underline().child("Sign in in Settings").on_click(ui.tells(|| Do::Settings("Game & league"))))) }
-        let all = all.children(reader.error.as_ref().map(|e| div().num(XS).text_color(WARN).child(e.message.clone())));
+        let all = all.children(reader.error.as_ref().map(|e| div().body(SM).text_color(WARN).child(e.message.clone())));
         let Some(r) = &s.run else { return self.net_worth(all, ui, ink) };
         let (go, back) = (ink.tells("tab", "worth"), ink.tells("tab", "run"));
         let all = all.child(div().flex().child(segmented("card-tabs", self.worth, &[(false, "Run", None, FG), (true, "Net worth", None, FG)], on(move |worth: bool, _: &mut Window, cx: &mut App| if worth { go(cx) } else { back(cx) }))));
@@ -220,7 +268,7 @@ impl NetWorthIcon {
         let s = &ui.s;
         let (count, unit) = (r.maps + r.fights, unit_of(r.maps, r.fights));
         let head = div().flex().items_baseline().gap(px(8.)).child(div().placed("run").min_w_0().truncate().label(MD).text_color(GOLD).child(r.name.clone()))
-            .child(dim(format!("{} · {}", span((ui.now - r.start_at).max(0) as f64), if r.craft { "Crafting".into() } else { count_label(r.maps, r.fights) })).flex_none());
+            .child(dim(format!("{} · {}", span((ui.now - r.start_at).max(0) as f64), if r.craft { "Crafting".into() } else { count_label(r.maps, r.fights) })).digits().flex_none());
         let profit = div().flex().items_baseline().gap(px(8.)).child(div().placed("run-profit").num(px(20.)).text_color(tone(Some(r.profit_chaos))).child(ui.change(r.profit_chaos, 18.))).child(dim("profit"));
         let pair = |id: &'static str, name: &'static str, ink: Rgba, c: f64| div().placed(id).flex().justify_between().items_baseline().gap(px(8.)).pb(px(2.)).border_b_1().border_color(LINE).child(div().text_color(ink).child(name)).child(div().text_color(tone(Some(c))).child(ui.change(c, 13.)));
         let outside = (r.faustus_chaos != 0.).then(|| [
@@ -289,12 +337,11 @@ impl NetWorthIcon {
                 let count = if sign < 0. { format!("−{} × ", format_amount(c.count)) } else if c.count > 1. { format!("{} × ", format_amount(c.count)) } else { String::new() };
                 row(ui, format!("change-{}", c.key).into(), &c.icon, count, &c.name, self.named(ui, &c.key, &c.name), c.chaos * sign)
             }).collect::<Vec<_>>();
-            all.child(strip(cells)).child(div().flex().child(pick)).children(self.spark(ui, ink, i)).children(since).children(rows).children(none)
+            all.child(strip(cells)).child(div().flex().child(pick)).children(self.spark(ui, ink, self.line(ui, i))).children(since).children(rows).children(none)
         } else { all.child(dim("Waiting for poe.ninja prices…")) };
         all.children(self.start(ui, ink)).child(self.foot(ui, ink))
     }
-    fn spark(&self, ui: &Ui, ink: &Ink, i: usize) -> Option<AnyElement> {
-        let series = self.line(ui, i);
+    fn spark(&self, ui: &Ui, ink: &Ink, series: Rc<Vec<Drawn>>) -> Option<AnyElement> {
         if series.len() < 2 { return None }
         let p = line::Piece { series, sales: ui.s.sales.list.clone(), ..line::Piece::default() };
         let (part, again) = (self.part.clone(), ink.tells("hover", ""));
