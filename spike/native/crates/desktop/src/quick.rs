@@ -16,21 +16,18 @@ const SILENT: u32 = 1100;
 const NEAR: u32 = 100;
 /// Windows' clock goes in steps of this.
 const TICK: u32 = 16;
-/// A key held repeats after 250 ms at the soonest, by Windows' own setting: down again sooner, it was let go unheard.
-const SOONEST: u32 = 200;
 /// The key itself, whoever has the keyboard. Never told anything, all here is as if there were no such thing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OwnKey { down: bool, last: u32, /** When it went down. */ since: u32, /** The presses nothing was done for yet. */ presses: Vec<u32>,
-    /** An end came without its press. */ ended: Option<u32>, /** This press was told as a hotkey. */ by_hotkey: bool }
+    /** An end came without its press. */ ended: Option<u32> }
 impl OwnKey {
     /// The player's key, never one this app sent. `at`: in Windows' ticks, as everywhere here.
     pub fn told(&mut self, down: bool, at: u32) {
-        if down && (!self.is_down(at) || (TICK + 1..SOONEST).contains(&at.wrapping_sub(self.since))) {
+        if down && !self.is_down(at) {
             // Without what is held beside it this is any key: most of them mean nothing here.
             self.presses.retain(|p| at.wrapping_sub(*p) < 1000);
             self.presses.push(at);
             self.since = at;
-            self.by_hotkey = false;
         }
         if !down { self.ended = (!self.down).then_some(at) }
         (self.down, self.last) = (down, at);
@@ -39,11 +36,10 @@ impl OwnKey {
     pub fn hotkey(&mut self, at: u32) {
         // Told by the keyboard as well. One let go of since is another press, of the key without what is held beside it.
         let near = if self.is_down(at) { NEAR } else { TICK };
-        if self.presses.iter().any(|p| at.wrapping_sub(*p) <= near) { self.by_hotkey |= self.is_down(at); return }
+        if self.presses.iter().any(|p| at.wrapping_sub(*p) <= near) { return }
         // Its end has the same time, or is taken in already as this comes late.
         let ended = self.ended.take().filter(|end| before(at, *end));
         self.told(true, at);
-        self.by_hotkey |= self.since == at;
         if let Some(end) = ended { self.told(false, end) }
     }
     fn is_down(&self, at: u32) -> bool { self.down && at.wrapping_sub(self.last) as i32 <= SILENT as i32 }
@@ -57,11 +53,6 @@ impl OwnKey {
     }
     /// For the log: what the keyboard told last, before `at`.
     pub fn words(&self, at: u32) -> String { format!("the keyboard told of it {} ms before, as {}", at.wrapping_sub(self.last) as i32, if self.down { "down" } else { "up" }) }
-    /// It counts as held since it did something, and Windows may be asked whether it is. Not after a hotkey: this app sends the end of
-    /// its key itself then, so that Windows has one still held as up.
-    pub fn to_ask(&self, at: u32) -> bool { self.is_down(at) && self.held() && !self.by_hotkey }
-    /// Windows was asked at `at`, and has the key up: its end was told to nobody here.
-    pub fn is_up(&mut self, at: u32) { if self.to_ask(at) { self.told(false, at) } }
     /// Still held since the press that counted, as far as was told.
     pub fn held(&self) -> bool { self.down && !self.presses.contains(&self.since) }
 }
@@ -113,58 +104,6 @@ mod tests {
         k.told(false, 2000);
         k.hotkey(2050);
         assert!(k.acts(false, 2050) && k.held());
-    }
-    /// 25 December: it shut the overlay, was let go there, and the next press 440 ms later did nothing.
-    #[test]
-    fn an_end_nobody_told_of_costs_no_press() {
-        let mut k = OwnKey::default();
-        k.told(true, 1000);
-        assert!(k.acts(false, 1000) && k.to_ask(1050));
-        k.is_up(1060);
-        assert!(!k.held() && !k.to_ask(1070));
-        k.hotkey(1440);
-        assert!(k.acts(false, 1440) && k.held());
-        // That press was a hotkey, held on: Windows has it as up, as this app said so, and its repeats are none of a new one.
-        k.is_up(1500);
-        assert!(!k.to_ask(1500) && k.held());
-        k.hotkey(1940);
-        assert!(!k.acts(false, 1940) && !k.to_ask(1940));
-        // Told by both, it was a hotkey all the same.
-        k.told(false, 2000);
-        k.told(true, 2500);
-        k.hotkey(2500);
-        assert!(k.acts(false, 2500) && !k.to_ask(2510));
-        k.is_up(2510);
-        k.told(true, 2900);
-        assert!(!k.acts(false, 2900));
-        // The end told after all, late: it's no end of a press to come.
-        k.told(false, 2950);
-        k.told(true, 3000);
-        assert!(k.acts(false, 3000));
-        k.is_up(3040);
-        k.told(false, 3030);
-        k.hotkey(3200);
-        assert!(k.acts(false, 3200) && k.held());
-    }
-    #[test]
-    fn down_again_sooner_than_any_repeat_is_another_press() {
-        // The end of each went to a window on its way in or out, and was told to nobody.
-        let mut k = OwnKey::default();
-        k.hotkey(1000);
-        assert!(k.acts(false, 1000));
-        k.told(true, 1040);
-        assert!(k.acts(true, 1040), "in the overlay, whose window calls it a repeat");
-        k.hotkey(1080);
-        assert!(k.acts(true, 1080) && !k.acts(true, 1081) && k.held());
-        // Held from here on: the first repeat comes at 250 ms or later, the next ones close together.
-        for at in [1330, 1363, 1396, 1429] { k.told(true, at); assert!(!k.acts(false, at), "{at}") }
-        k.hotkey(1462);
-        assert!(!k.acts(false, 1462) && k.held());
-        // The same press told twice, a tick apart.
-        k.told(false, 1500);
-        k.hotkey(3000);
-        k.told(true, 3016);
-        assert!(k.acts(false, 3000) && !k.acts(false, 3016));
     }
     #[test]
     fn the_key_by_itself_right_before_isnt_the_hotkeys_press() {

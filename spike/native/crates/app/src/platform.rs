@@ -188,7 +188,6 @@ const TIMER_PEEK: usize = 5;
 const TIMER_SNIP: usize = 6;
 const TIMER_OPENS: usize = 7;
 const TIMER_ESCAPE: usize = 8;
-const TIMER_OWN: usize = 9;
 /// Alt held alone this long, in ms, hides the overlay until it's let go.
 const PEEK_AFTER: u32 = 275;
 /// How often the real mouse is looked at while an area of ours has it.
@@ -415,8 +414,6 @@ struct State {
     escape: front::Escape,
     escape_on: bool,
     escape_timer: usize,
-    /// While the overlay's own key counts as down: see [`own_tick`].
-    own_timer: usize,
     /// When the last hotkey came, and its keys.
     hotkey: (Duration, Vec<u16>),
     /// The game was asked to the front then.
@@ -590,7 +587,6 @@ fn run(titles: Vec<String>) {
                 }
                 WM_TIMER if watch_timer != 0 && msg.wParam.0 == watch_timer => watch(),
                 WM_TIMER if with(|s| s.peek_timer != 0 && s.peek_timer == msg.wParam.0) => peek_tick(),
-                WM_TIMER if with(|s| s.own_timer != 0 && s.own_timer == msg.wParam.0) => { catch_up(msg.time, &mut actions, &mut pc); own_tick() }
                 WM_TIMER if with(|s| s.escape_timer != 0 && s.escape_timer == msg.wParam.0) => escape_tick(),
                 WM_INPUT => {
                     heard(&msg, &mut actions, &mut pc);
@@ -855,29 +851,12 @@ fn own_acts(repeats: bool, at: u32) -> bool {
     let (acts, held) = with(|s| (s.own_key.acts(repeats, at), s.own_key.held()));
     OWN_HELD.store(held, Ordering::SeqCst);
     if acts { OWN_COUNT.fetch_add(1, Ordering::SeqCst); }
-    own_looks(at);
     acts
-}
-/// The keyboard's word that it went up may never come, as when it's let go while the front changes: the next press
-/// would count as one still held. So Windows is asked now and then, only for as long as it counts as down.
-/// Not of one that was a hotkey: see [`quick::OwnKey::to_ask`].
-fn own_looks(at: u32) {
-    if with(|s| s.own_timer != 0 || !s.own_key.to_ask(at)) { return }
-    let t = unsafe { SetTimer(None, TIMER_OWN, 15, None) };
-    with(|s| s.own_timer = t);
-}
-fn own_tick() {
-    let now = ticks() as u32;
-    let vk = with(|s| s.own_place().and_then(|i| parse_keys(&s.hotkeys[i].shortcut))).map(|k| k.1);
-    let up = vk.is_none_or(|vk| unsafe { GetAsyncKeyState(vk as i32) } >= 0);
-    let down = with(|s| { if up { s.own_key.is_up(now) } s.own_key.to_ask(now) });
-    OWN_HELD.store(with(|s| s.own_key.held()), Ordering::SeqCst);
-    if !down { let _ = unsafe { KillTimer(None, with(|s| std::mem::take(&mut s.own_timer))) }; }
 }
 /// A key of the player's went down or up.
 fn own_key_told(vk: u16, down: bool, at: u32, actions: &mut GameActions) {
     let own = with(|s| s.own_place().and_then(|i| parse_keys(&s.hotkeys[i].shortcut))).is_some_and(|k| k.1 == vk as u32);
-    if own { OWN_HELD.store(with(|s| { s.own_key.told(down, at); s.own_key.held() }), Ordering::SeqCst); own_looks(at) }
+    if own { OWN_HELD.store(with(|s| { s.own_key.told(down, at); s.own_key.held() }), Ordering::SeqCst); }
     if vk != VK_ESCAPE.0 { return }
     if !down { with(|s| s.escape.let_go()); return escape_as_kept() }
     // The game got it too: nothing can be done about that.
