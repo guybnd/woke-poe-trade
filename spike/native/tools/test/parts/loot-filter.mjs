@@ -159,7 +159,7 @@ const closing = part('closing-key-after-a-hover', 120, "The filter's window open
       if (!shut && !await p.front()) await p.overlay(false)
       if (!await p.front()) throw new NotReached('the overlay stays open')
     }
-    // Closed by that key: this is the press that is let go in the game. With the overlay still up its key isn't the app's.
+    // Closed by that key: this is the press that is let go in the game. The filter's own key is only heard there, as in today's app.
     if (await p.front()) { await open(p); await cross() }
     await once('')
     const icon = await p.at('dock', 'icon loot-filter', 5000)

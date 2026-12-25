@@ -48,7 +48,7 @@ proves it. What wants a frame:
 
 `gpui/src/wakes.rs` counts what woke the app (`WOKE_WAKES`, `crates/app/src/wakes.rs`).
 A frame that nobody asked for is found by the slow look and written to the log as a
-fault. Apply it last.
+fault. Apply it after `trim.patch`.
 
 `idle.patch` also holds a fix of the mouse on Windows (`handle_mouse_move_msg`): GPUI takes a
 move to where it last saw the mouse for one that Windows made up, and drops it. The overlay hears
@@ -57,3 +57,8 @@ was lost, and with it the hover. The first move after the mouse was away is hear
 
 And `with_keys_as_held` (`events.rs`): while a mouse message is handed on from another window, Shift and
 its like are read off the keyboard itself, so nobody has to write the thread's record of the keys.
+
+The sixth is `spare.patch`: `gpui::spare::let_go` gives back the room a big window left in the
+lists a frame is built in, which otherwise keep the size of the biggest frame so far (8 MB
+after the loot filter's window). `give_back` in `crates/app/src/overlay.rs` calls it once nothing
+is open; `crates/ui/tests/spare.rs` proves it. Apply it last.
