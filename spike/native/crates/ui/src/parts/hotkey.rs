@@ -86,7 +86,7 @@ pub fn hotkey(id: impl Into<ElementId>, now: Option<&str>, rules: Rules, set: On
         .border_color(if listens { ACCENT } else { edge }).hover(|s| s.border_color(LINE_STRONG)).reach().track_focus(&track).on_click(start)
         .tooltip(tip(if !listens { "Click, then press a key" } else if rules.required { "Press the new key. Esc cancels." } else { "Press the new key. Esc cancels, Backspace clears." }))
         .map(|d| match now.filter(|k| !k.is_empty()) {
-            _ if listens => d.text_color(ACCENT).child("Press a key…"),
+            _ if listens => d.relative().text_color(ACCENT).children(crate::places::word(|| "Press a key…")).child("Press a key…"),
             Some(k) => d.child(keys(k)),
             None => d.text_color(FAINT).child(SharedString::from(if rules.required { "Required" } else { "No key" })),
         })

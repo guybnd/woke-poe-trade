@@ -1,6 +1,8 @@
 //! The Settings window off screen with made-up settings, in both games:
 //! `settings_window <out folder> [poe1|poe2] [pages]`. On Linux. It's worked as a player
 //! does, and a step that does nothing fails it. With `pages` every page is drawn too.
+//! With `drive` it's worked by lines, as `press.exe ... drive` hears them, for tools/test/fake/settings.mjs:
+//! the settings are written to the out folder as the app writes them.
 #[cfg(not(target_os = "linux"))]
 fn main() {}
 #[cfg(target_os = "linux")]
@@ -58,6 +60,7 @@ pub fn main() {
     for poe2 in [false, true] {
         if only == if poe2 { "poe1" } else { "poe2" } { continue }
         let mut p = Play::new(out.clone(), poe2);
+        if std::env::args().any(|a| a == "drive") { return drive(&mut p, &out) }
         p.r.wait("page-game");
         p.r.shot("game");
         if pages {
@@ -69,6 +72,40 @@ pub fn main() {
         work(&mut p, poe2);
         println!("{}: done; not answered here: {:?}", p.r.tag, { let mut u = p.app.unknown.lock().unwrap().clone(); u.sort(); u.dedup(); u });
         std::mem::forget(p);
+    }
+}
+fn drive(p: &mut Play, out: &std::path::Path) {
+    let (tell, hear) = std::sync::mpsc::channel::<String>();
+    std::thread::spawn(move || for l in std::io::stdin().lines().map_while(Result::ok) { if tell.send(l).is_err() { return } });
+    std::fs::create_dir_all(out.join("apt-data")).unwrap();
+    // For the game picked by hand, which only shows then.
+    p.app.app.lock().unwrap()["experimental"] = true.into();
+    let (mut at, mut said, mut kept) = (gpui::point(gpui::px(5.), gpui::px(5.)), String::new(), [Value::Null, Value::Null]);
+    println!("  app: ready");
+    loop {
+        p.r.settle();
+        let now = p.r.told();
+        if now != said { println!("  app: overlay where {now}"); said = now }
+        for (i, (file, v)) in [("apt-data/config.json", (*p.now()).clone()), ("looks.json", p.app.looks.lock().unwrap().clone())].into_iter().enumerate() {
+            if kept[i] != v { let part = out.join("part"); std::fs::write(&part, v.to_string()).unwrap(); std::fs::rename(&part, out.join(file)).unwrap(); kept[i] = v }
+        }
+        let l = match hear.recv_timeout(Duration::from_millis(60)) { Ok(l) => l, Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue, Err(_) => return };
+        let (word, rest) = l.split_once(' ').unwrap_or((&l, ""));
+        let n: Vec<f32> = rest.split(' ').filter_map(|n| n.parse().ok()).collect();
+        let answer = match word {
+            "move" => { at = p.r.from_real(n[0], n[1]); p.r.hover(at); "" }
+            "click" => { at = p.r.from_real(n[0], n[1]); p.r.left(at); "" }
+            "wheel" => { p.r.wheel(at, n[0] / 40.); "" }
+            // `keys` hears only words that last as long as the program.
+            "key" => { p.r.key(rest.replace("Escape", "escape").replace('+', "-").to_lowercase().leak()); "" }
+            "type" => { for c in rest.chars() { p.r.key(if c == ' ' { "space" } else { c.to_string().leak() }) } "" }
+            "shot" => { p.r.shot(rest); "0 0" }
+            // The game isn't there: the overlay is always open.
+            "front" => "false",
+            "end" => { println!("did end true"); return }
+            _ => "?",
+        };
+        println!("did {word}{}{answer}", if answer.is_empty() { "" } else { " " });
     }
 }
 fn work(p: &mut Play, poe2: bool) {

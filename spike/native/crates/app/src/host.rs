@@ -562,7 +562,7 @@ impl Host {
         !self.setup_up.swap(true, Relaxed)
     }
     /// It's gone, by whatever way.
-    pub fn setup_shut(&self) { if self.setup_up.swap(false, Relaxed) { self.setup.setup_closed(false); } }
+    pub fn setup_shut(&self) { if self.setup_up.swap(false, Relaxed) { self.setup.setup_closed(false); self.tell(Word::Log("setup shut".into())) } }
 
     /// A page's files and calls, answered away from its window's thread.
     fn own(&self, pages: &Arc<Pages>, key: Option<&str>) -> Own {

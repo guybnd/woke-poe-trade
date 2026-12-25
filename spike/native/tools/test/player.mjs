@@ -94,7 +94,7 @@ export class Player {
     Object.assign(this, { session, port, shots, ctx })
     this.mark()
     session.until(l => {
-      const m = l && /^ {2}app: (dock|overlay) where (\{.*\})$/.exec(l)
+      const m = l && /^ {2}app: (dock|overlay|setup) where (\{.*\})$/.exec(l)
       if (m) try { this.#where[m[1]] = JSON.parse(m[2]) } catch {}
       return l === null ? null : undefined
     })
@@ -214,7 +214,7 @@ export class Player {
     await this.key('Shift+Space')
     return this.wait(async () => await this.front() === !on, 3000)
   }
-  /** Areas and words of the dock over the game, or of the overlay: `[name, [x, y, w, h]]`. */
+  /** Areas and words of the dock over the game, of the overlay, or of first setup's own window (`setup`): `[name, [x, y, w, h]]`. */
   places (of, kind = 'areas') { return this.#where[of]?.[kind] ?? [] }
   place (of, name, kind = 'areas') { return this.places(of, kind).find(a => a[0] === name)?.[1] ?? null }
   /** The place of a name within another box: the Undo of one note where several are up. */

@@ -1,6 +1,5 @@
 // The Settings pages: what is picked there is saved, holds over a restart, and the price check, the
-// toolbar and the hotkeys follow it. The pages are asked through the tools' page, the rest by its
-// places. How to write one: ../WRITING-PARTS.md.
+// toolbar and the hotkeys follow it. All of it is worked by its places. How to write one: ../WRITING-PARTS.md.
 import fs from 'node:fs'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
@@ -10,7 +9,7 @@ import { gameFolder, withFilter } from './loot-filter.mjs'
 import desktop from './desktop.mjs'
 import filterFolder from './filter-folder.mjs'
 import takeOver from './import.mjs'
-import { IN, ITEMS, TOP, area, check, config, files, hold, isOn, listed, looks, mustCheck, names, of, page, pct, press, row, rows, said, saved, search, seen, show, shut, slide, text, tickAlways, turn, widget, windowUp, without } from './settings-page.mjs'
+import { ITEMS, area, button, check, config, files, hold, isOn, listed, looks, mustCheck, names, of, page, pct, press, row, rows, said, saved, search, seen, show, shut, slide, text, tickAlways, turn, up, valueOf, widget, windowUp, within, without, write } from './settings-page.mjs'
 
 // ---- the parts ----
 
@@ -30,11 +29,11 @@ const priceCheck = part('price-check-settings', 170, "Range, seller names, the l
   const before = box && await p.shot('range-before')
 
   await page(p, 'Price check')
-  await press(p, '.w-apt-choice', 'Exact value')
+  await press(p, of('Fill stat values'), 'Exact value')
   finds.check('the exact range is saved', await saved(f, c => widget(c, 'price-check').searchStatRange === 0), show(widget(config(s), 'price-check')?.searchStatRange))
-  await press(p, '.w-apt-choice', 'Last character name')
+  await press(p, of('Show seller'), 'Last character name')
   finds.check('the seller name is saved', await saved(f, c => widget(c, 'price-check').showSeller === 'ign'), show(widget(config(s), 'price-check')?.showSeller))
-  await press(p, '.w-apt-choice', 'Divine Orb')
+  await press(p, of('Currency'), 'Divine Orb')
   const coin = c => (ctx.game === 2 ? c.woke.poe2?.defaultCurrency : widget(c, 'price-check').defaultCurrency)
   finds.check('the currency is saved', await saved(f, c => coin(c) === 'divine'), show(coin(config(s) ?? { widgets: [{ wmType: 'price-check' }], woke: {} })))
   await p.keep('settings-page')
@@ -73,7 +72,7 @@ const priceCheck = part('price-check-settings', 170, "Range, seller names, the l
 
 const switches = part('price-check-switches', 150, "Off, one at a time: the search by itself, poe.ninja's price first and the small card. Each takes only its own part away, and back on it is as before.", 'What the extra wait for the trade site does: only that it is saved. No search on the real site.', async (p, finds, ctx, s) => {
   const f = files(p, s), pc = () => widget(config(s), 'price-check') ?? {}
-  const FIRST = `${of('poe.ninja price first')}`, CARD = `${of('Instant price card')}`, AUTO = '.w-apt-choice'
+  const FIRST = of('poe.ninja price first'), CARD = of('Instant price card'), AUTO = of('Search at once', 'When pressing Ctrl + D')
   finds.check("with all on, currency comes on the small card", await check(p, ctx, 'money') === 'card', names(p))
   await p.keep('all-on-card')
   await mustCheck(p, ctx, 'itself')
@@ -82,7 +81,7 @@ const switches = part('price-check-switches', 150, "Off, one at a time: the sear
   await p.keep('all-on-window')
 
   await page(p, 'Price check')
-  await press(p, AUTO, 'Ctrl + D')
+  await press(p, AUTO)
   finds.check('the search by itself is saved as off', await saved(f, c => widget(c, 'price-check').lockedInitialSearch === false), show(pc().lockedInitialSearch))
   await mustCheck(p, ctx, 'itself')
   const button = await p.at('overlay', 'search')
@@ -92,7 +91,7 @@ const switches = part('price-check-switches', 150, "Off, one at a time: the sear
   if (button) { await p.tap('overlay', 'search'); finds.check('Search still searches', await listed(p), names(p)) }
 
   await page(p, 'Price check')
-  await press(p, AUTO, 'Ctrl + D')
+  await press(p, AUTO)
   finds.check('it is saved as on again', await saved(f, c => widget(c, 'price-check').lockedInitialSearch === true))
   finds.check('the small card goes off', await turn(p, CARD, false) && await saved(f, c => widget(c, 'price-check').wokeNinjaInstant === false), show(pc().wokeNinjaInstant))
   finds.check('then currency comes in the window', await check(p, ctx, 'money') === 'window', names(p))
@@ -109,9 +108,7 @@ const switches = part('price-check-switches', 150, "Off, one at a time: the sear
   await page(p, 'Price check')
   await turn(p, FIRST, true)
   await turn(p, CARD, true)
-  await seen(p, 'input.w-16')
-  await p.js(`(() => { const e = [...${TOP}.querySelectorAll('input.w-16')].at(-1); e.scrollIntoView({ block: 'center' }); e.focus(); e.select() })()`)
-  await p.act('type 5')
+  await write(p, of('Extra time to prevent spurious Rate limiting'), '5')
   finds.check('the extra wait is saved', await saved(f, c => widget(c, 'price-check').apiLatencySeconds === 5), show(pc().apiLatencySeconds))
   finds.check('all on again, currency is on the small card', await check(p, ctx, 'money') === 'card', names(p))
   await mustCheck(p, ctx, 'itself')
@@ -163,21 +160,20 @@ const pinned = part('price-check-pinned', 60, 'The mouse resting on a pinned pri
 const file = part('settings-file', 170, 'A setting changed a second before the app is ended is there after, the file is whole each time, and a start while another program holds the file has the settings, resets nothing and saves again once it is let go.', 'A PC that loses its power.', async (p, finds, ctx, s) => {
   const at = path.join(s.kept, 'apt-data/config.json')
   await page(p, 'Look & icon row')
-  const was = await isOn(p, `${of('Put back what was on the clipboard')} .w-toggle`)
+  const SW = of('Put back what was on the clipboard'), was = await isOn(p, SW)
   if (was === null) throw new NotReached('the clipboard switch is not on the page')
-  finds.check('a switch is clicked', await turn(p, `${of('Put back what was on the clipboard')} .w-toggle`, !was))
+  finds.check('a switch is clicked', await turn(p, SW, !was))
   await sleep(1000)
   const q = await ctx.again({ crash: true })
   finds.check('the file is whole after the app was ended', config(s), fs.existsSync(at) ? `${fs.statSync(at).size} bytes` : 'no file')
   finds.check('with the change in it', config(s)?.restoreClipboard === !was, show(config(s)?.restoreClipboard))
   await page(q, 'Look & icon row')
-  finds.check('and on the page', await isOn(q, `${of('Put back what was on the clipboard')} .w-toggle`) === !was)
+  finds.check('and on the page', await isOn(q, SW) === !was)
   finds.check('nothing was reset: setup counts as done, and the widgets are there', config(s)?.woke?.setupDone === true && (config(s)?.widgets.length ?? 0) > 10, `${config(s)?.widgets.length} widgets`)
   await sleep(1500)
 
   // Another program may read it, but nobody can write it or put another in its place.
   let held = null, text = ''
-  const SW = `${of('Put back what was on the clipboard')} .w-toggle`
   let r
   try {
     r = await ctx.again({ before: () => { text = fs.readFileSync(at, 'utf8'); held = hold(at, 90) } })
@@ -189,7 +185,7 @@ const file = part('settings-file', 170, 'A setting changed a second before the a
   } finally { held?.kill() }
   await sleep(1000)
   finds.check('let go, it saves by itself what was changed meanwhile', await saved(files(r, s), c => c.restoreClipboard === was), show(config(s)?.restoreClipboard))
-  const LATER = `${of('Say when the overlay is ready')} .w-toggle`, other = await isOn(r, LATER)
+  const LATER = of('Say when the overlay is ready'), other = await isOn(r, LATER)
   await turn(r, LATER, !other)
   finds.check('let go, the next change saves both', await saved(files(r, s), c => c.restoreClipboard === was && c.showAttachNotification === !other), show([config(s)?.restoreClipboard, config(s)?.showAttachNotification]))
   const broken = fs.readdirSync(path.dirname(at)).filter(n => n.includes('broken'))
@@ -214,51 +210,53 @@ async function look (p, ctx, name) {
   await p.keep(`toolbar-${name}`)
   return { picture, filters, wide: filters[2], tall: one.length ? Math.min(...one) : 0 }
 }
-const LOOK = 'Look & icon row'
+const LOOK = 'Look & icon row', SIZE = of('UI size')
+/** The sizes of each part are folded for a new player. */
+async function fineTune (p) { if (await valueOf(p, of('Text size')) === null) await button(p, 'Fine-tune each part') }
 const looking = part('look-settings', 280, 'UI size, text size, dense rows, panel opacity, own colours, the other window art and the unit of prices each change the price check over the game, and the looks hold after a restart.', '', async (p, finds, ctx, s) => {
   const f = files(p, s), kept = (key, is) => p.wait(() => is(looks(s)[key]), 5000, 150)
   const share = (a, b) => b.picture.changed(a.picture, a.filters).share
   const plain = await look(p, ctx, 'before')
 
   await page(p, LOOK)
-  const size = await slide(p, '#woke-ui-size', 125)
+  const size = await slide(p, SIZE, 125)
   finds.check('UI size goes to about 125 %, and is kept', Math.abs(size - 125) <= 5 && await kept('woke.uiSize', v => +v === size), `${size}, ${show(looks(s))}`)
   const big = await look(p, ctx, 'size')
   finds.check('the price check is that much wider', big.wide > plain.wide * 1.12, `${plain.wide}, then ${big.wide}`)
   await page(p, LOOK)
-  const back = await slide(p, '#woke-ui-size', 100)
-  if (!await p.js(`!!${TOP}.querySelector('#woke-text-scale')`)) await press(p, '#woke-size-fine-tune')
-  const words = await slide(p, '#woke-text-scale', 140)
+  const back = await slide(p, SIZE, 100)
+  await fineTune(p)
+  const words = await slide(p, of('Text size'), 140)
   finds.check('text size goes to about 140 %, and is kept', words >= 130 && await kept('woke.textScale', v => +v === words), `${words}, UI size ${back}`)
   const texts = await look(p, ctx, 'text')
   finds.check('the mods of the price check are taller', plain.tall > 0 && texts.tall > plain.tall * 1.1, `${plain.tall}, then ${texts.tall}`)
   await page(p, LOOK)
-  await slide(p, '#woke-text-scale', 100)
+  await slide(p, of('Text size'), 100)
 
-  await press(p, `${of('Row density')} button`, 'Compact')
+  await press(p, of('Row density'), 'Compact')
   finds.check('dense rows are kept', await kept('woke.density', v => v === 'compact'), show(looks(s)))
   await look(p, ctx, 'dense')
   await page(p, LOOK)
-  await press(p, `${of('Row density')} button`, 'Comfortable')
+  await press(p, of('Row density'), 'Comfortable')
 
-  const thin = await slide(p, '#woke-panel-opacity', 40)
+  const thin = await slide(p, of('Panel opacity'), 40)
   finds.check('the opacity is kept', thin < 60 && await kept('woke.panelOpacity', v => +v === thin), `${thin}, ${show(looks(s))}`)
   const through = await look(p, ctx, 'opacity')
   finds.check('the price check is see-through', share(plain, through) > 0.2, `${pct(share(plain, through))} of it changed`)
   await page(p, LOOK)
-  await slide(p, '#woke-panel-opacity', 100)
+  await slide(p, of('Panel opacity'), 100)
 
   const art = ctx.game === 1 ? 'poe2' : 'poe1', key = ctx.game === 1 ? 'woke.uiArt' : 'woke.uiArt.poe2'
-  await press(p, 'label.w-slot', art === 'poe2' ? 'PoE 2' : 'PoE 1')
+  await press(p, of('theme'), art === 'poe2' ? 'PoE 2' : 'PoE 1')
   finds.check('the other window art is kept', await kept(key, v => v === art), show(looks(s)))
   const frame = await look(p, ctx, 'art')
   finds.check('the price check has another frame', share(plain, frame) > 0.03 || frame.picture.changed(plain.picture, [plain.filters[0] - 20, plain.filters[1] - 90, plain.filters[2] + 40, 90]).share > 0.1, `${pct(share(plain, frame))} of it changed`)
 
   await page(p, LOOK)
-  finds.check('own colours go on', await turn(p, `${of('Own colours for the app')} .w-toggle`, true) && await kept('woke.appColors', v => !!v), show(looks(s)))
+  finds.check('own colours go on', await turn(p, of('Own colours for the app'), true) && await kept('woke.appColors', v => !!v), show(looks(s)))
   await p.keep('colours-page')
   await page(p, 'Game & league')
-  await press(p, `${of('Prices in')} button`, ctx.game === 1 ? 'ivine' : 'haos')
+  await press(p, of('Prices in'), ctx.game === 1 ? 'Divines' : 'Chaos')
   const unit = ctx.game === 1 ? 'div' : 'chaos'
   finds.check('the unit of prices is saved', await saved(f, c => c.woke.priceUnit?.[`poe${ctx.game}`] === unit), show(config(s)?.woke.priceUnit))
   await look(p, ctx, 'unit')
@@ -278,8 +276,8 @@ const looking = part('look-settings', 280, 'UI size, text size, dense rows, pane
 const motion = part('look-settings/motion', 200, 'With Animations off a price check and the filter don\'t move: two pictures 200 ms apart are the same. Panel size 160 % is kept.', "Windows' own Animation effects aren't switched off: that is a setting of this PC. The colours on the icons over the game, and a note's size, are for a person to see.", async (p, finds, ctx, s) => {
   const f = files(p, s)
   await page(p, LOOK)
-  finds.check('Animations go off', await turn(p, `${of('Animations')} .w-toggle`, false) && await saved(f, c => c.animations === false), show(config(s)?.animations))
-  await turn(p, `${of('Own colours for the app')} .w-toggle`, true)
+  finds.check('Animations go off', await turn(p, of('Animations'), false) && await saved(f, c => c.animations === false), show(config(s)?.animations))
+  await turn(p, of('Own colours for the app'), true)
   await mustCheck(p, ctx, 'belt')
   await search(p)
   await p.act('move 5 5')
@@ -303,19 +301,17 @@ const motion = part('look-settings/motion', 200, 'With Animations off a price ch
   await p.gone('overlay', 'loot-filter')
 
   await page(p, LOOK)
-  if (!await p.js(`!!${TOP}.querySelector('#woke-ui-scale')`)) await press(p, '#woke-size-fine-tune')
-  await turn(p, `${of('Match the game window')} .w-toggle`, false)
-  const scale = await slide(p, '#woke-ui-scale', 160)
+  await fineTune(p)
+  await turn(p, of('Match the game window'), false)
+  const scale = await slide(p, of('Panel size'), 160)
   finds.check('Panel size goes to 160 %, and is kept', scale >= 150 && await p.wait(() => +looks(s)['woke.uiScale'] === scale, 5000), `${scale}, ${show(looks(s))}`)
   await p.keep('panels-160')
   finds.unproven("the icons' colours and a note's size at 160 % are for a person to see")
 })
 
-/** The waiting field and what a field says now. */
-const LABEL = '[data-hotkey-label="Price check"]', field = p => p.js(`${TOP}?.querySelector(${show(LABEL)})?.querySelector('button[title="Click, then press a key"], [data-takes-hotkey="all"]')?.innerText.replace(/\\s+/g, ' ').trim() ?? null`)
 const newKey = part('picking-a-new-hotkey', 120, "The price check's field takes Ctrl + Alt + J, which then checks and the old key doesn't; Escape in a waiting field changes nothing and leaves Settings open.", '', async (p, finds, ctx, s) => {
-  const f = files(p, s), wait = () => p.js(`!!${TOP}?.querySelector('[data-takes-hotkey="all"]')`)
-  const CELL = `${LABEL} button[title="Click, then press a key"]`
+  const f = files(p, s), CELL = of('Price check'), field = q => valueOf(q, CELL)
+  const wait = async () => { const cell = await seen(p, CELL); return p.places('overlay', 'words').some(w => within(cell, w[1]) && w[0].startsWith('Press a key')) }
   await page(p, 'Hotkeys')
   const old = await field(p)
   if (!/Ctrl.*D/.test(old ?? '')) throw new NotReached(`the price check's field says ${old}`)
@@ -324,7 +320,7 @@ const newKey = part('picking-a-new-hotkey', 120, "The price check's field takes 
   await p.key('Escape')
   finds.check('Escape ends that', await p.wait(async () => !await wait(), 1500))
   finds.check('the field is as it was', await field(p) === old, await field(p))
-  finds.check('and Settings stays open', await p.shows(IN) && !await p.front())
+  finds.check('and Settings stays open', up(p) && !await p.front())
   await press(p, CELL)
   await p.wait(wait, 1500)
   await p.key('Ctrl+Alt+J')
@@ -344,14 +340,14 @@ const newKey = part('picking-a-new-hotkey', 120, "The price check's field takes 
 })
 
 const appLog = part('app-log', 60, 'With the key switch on, F8, Home and End pressed in the game are on the page and in native-log.txt; off again, no more.', 'Keys that type are only ever called "a key", in both: their names are never written.', async (p, finds, ctx, s) => {
-  const SWITCH = 'Record all key presses', KEYS = ['F8', 'Home', 'End']
-  const on = () => p.js(`[...${TOP}.querySelectorAll('.w-apt-choice')].find(e => e.textContent.includes(${show(SWITCH)}))?.classList.contains('on') ?? null`)
+  const SWITCH = of('Record all key presses'), KEYS = ['F8', 'Home', 'End']
+  const on = () => isOn(p, SWITCH)
   const inFile = () => fs.readdirSync(s.kept).filter(n => n.startsWith('native-log')).map(n => fs.readFileSync(path.join(s.kept, n), 'utf8')).join('\n')
-  const inPage = () => p.js(`${TOP}.querySelector('main pre')?.textContent ?? ''`)
+  const inPage = async () => { await seen(p, of('Log')); return /^text ([^]*)/m.exec(p.places('overlay', 'words').find(w => w[0].startsWith('text '))?.[0] ?? '')?.[1] ?? '' }
   const count = (t, k) => t.split('\n').filter(l => l.includes(`key ${k} down`)).length
   await page(p, 'Troubleshooting')
   finds.check('the page shows the log', (await inPage()).length > 200, `${(await inPage()).length} characters`)
-  await press(p, '.w-apt-choice', SWITCH)
+  await press(p, SWITCH)
   if (!finds.check('the switch goes on', await p.wait(on, 1500))) return
   await sleep(600)
   await p.overlay(false)
@@ -364,7 +360,7 @@ const appLog = part('app-log', 60, 'With the key switch on, F8, Home and End pre
     finds.check(`${k} is in the file once`, count(kept, k) === 1, String(count(kept, k)))
   }
   await p.keep('log')
-  await press(p, '.w-apt-choice', SWITCH)
+  await press(p, SWITCH)
   finds.check('the switch goes off', await p.wait(async () => await on() === false, 1500))
   await sleep(600)
   await p.overlay(false)
@@ -382,14 +378,16 @@ const performance = part('performance-page', 60, 'The page has the times of this
   await check(p, ctx, 'ring')
   await shut(p)
   await page(p, 'Performance')
-  const ADV = 'main button[role="switch"]'
+  const ADV = of('Advanced'), NUMBERS = of('This session')
   finds.check('Advanced opens the numbers', await turn(p, ADV, true))
   // The first sample comes 15 s after the start.
-  const now = () => p.js(`${TOP}.querySelector('main').innerText.match(/Now: ([\\d.]+)% CPU, ([\\d.]+) MB/)?.slice(1).map(Number) ?? null`)
+  const report = () => p.places('overlay', 'words').find(w => w[0].startsWith('text '))?.[0] ?? ''
+  await seen(p, NUMBERS)
+  const now = () => /now ([\d.]+)%, ([\d.]+) MB/.exec(report())?.slice(1).map(Number) ?? null
   const [cpu, mb] = await p.wait(now, 25000, 500) || []
   finds.check('memory is a number over 0', mb > 0, `${mb} MB`)
   finds.check('and CPU one from 0 up', cpu >= 0, `${cpu} %`)
-  const all = await text(p), cells = await p.js(`[...${TOP}.querySelectorAll('main table td')].map(e => e.textContent.trim())`)
+  const all = report(), cells = all.split(/\n|: | \/ /)
   finds.check('nothing is NaN or undefined', !/NaN|undefined|Infinity/.test(all), /.*(NaN|undefined|Infinity).*/.exec(all)?.[0])
   finds.check('the times are there, over 0', cells.filter(c => parseFloat(c) > 0).length > 5, cells.slice(0, 40).join(' | '))
   finds.check('the price check just done is one of them', cells.some(c => c.includes('price check ready')), cells.slice(0, 60).join(' | '))
@@ -405,7 +403,7 @@ const off = part('tool-hotkeys/switched-off', 170, "Switched off on All modules,
     finds.check(`${tool} on: ${name} is there`, await shows(item, name, 6000), names(p))
     await p.keep(`${id}-on`)
     await page(p, 'All modules')
-    const sw = `button[role="switch"][aria-label="${tool}"]`
+    const sw = of(tool)
     finds.check(`${tool} goes off`, await turn(p, sw, false) && await saved(f, c => (c.woke.off ?? []).includes(id)), show(config(s)?.woke.off))
     finds.check(`${tool} off: ${name} is gone`, !await shows(item, name, 2500), names(p))
     await p.keep(`${id}-off`)
@@ -473,15 +471,20 @@ const oneSet = part('map-and-item-strips/one-set', 150, "A mod rated Bad in Map 
   await shut(q)
 })
 
+const SCAN = of('Start in maps')
 const essence = part('essence-scan/settings-words', 45, 'Settings say that the scan uses about 40 MB, as native does, and not the 430 of today\'s app.', 'What it really uses.', async (p, finds) => {
   await page(p, 'Essence scan')
-  if (!/MB more memory/.test(await text(p))) await press(p, 'main button', 'Add ')
-  await p.wait(async () => /MB more memory/.test(await text(p)), 3000)
-  const line = /[^\n]*MB more memory[^\n]*/.exec(await text(p))?.[0]
+  // Its words are the help of a row, which a new player has only once the tool is added.
+  if (await valueOf(p, SCAN) === null) await button(p, 'Add Essence scan')
+  if (!await p.wait(async () => await valueOf(p, SCAN) !== null, 4000, 300)) throw new NotReached(`no row of the scan: ${text(p)}`)
+  const row = await seen(p, SCAN), help = p.places('overlay').find(a => within(row, a[1]) && a[0].endsWith('-hint'))
+  if (!help) throw new NotReached('its row has no help')
+  await p.act(`move ${middle(help[1]).map(Math.round).join(' ')}`)
+  const line = await p.wait(() => p.places('overlay', 'words').find(w => /MB more memory/.test(w[0]))?.[0], 3000)
   finds.check('the page says about 40 MB', /about 40 MB/.test(line ?? ''), line ?? 'no such line')
 }, { games: [1] })
 
-const TIPS = `${of('Tips')} .w-toggle`
+const TIPS = of('Tips')
 const tour = p => p.place('overlay', 'tour')
 const tips = part('tips-and-tours', 200, "With Tips off the third price check has no tour and the filter opens without one; on again both come, and after a restart what wasn't seen yet still does.", "The short lines at the foot of a window, and those of the tools' own pages, are for the pictures. A button's own tooltip isn't one of the Tips and always shows.", async (p, finds, ctx, s) => {
   const f = files(p, s)

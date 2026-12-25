@@ -26,7 +26,7 @@ use woke_ui::parts::scrollbar::scrollbar;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::empty_with;
 use woke_ui::parts::{On, on};
-use woke_ui::places::{Placed as _, word};
+use woke_ui::places::{Placed as _, spot, word};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::{button, picture_or, tip};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
@@ -338,7 +338,7 @@ impl SettingsWindow {
         rows.push(div().placed("quit").flex_none().mt(px(16.)).mb(px(12.)).mx(px(16.)).num(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(DOWN)).children(word(|| "Quit the app")).child("Quit the app").on_click(move |_, _, _| quit.act(Ask::Ask("app-quit", Value::Null))).into_any_element());
         div().flex().flex_none().flex_col().w(woke_ui::look::wide(228.)).min_h_0().border_r_1().border_color(LINE)
             .child(div().p(px(8.)).flex_none().child(search(&self.typed, 0., w, cx)))
-            .child(div().relative().flex().flex_col().flex_1().min_h_0()
+            .child(div().relative().flex().flex_col().flex_1().min_h_0().children(spot(|| "list"))
                 .child(div().id("nav").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.list).children(rows))
                 .child(div().absolute().top_0().bottom_0().right_0().w(px(8.)).child(scrollbar("nav-bar", &self.list, w, cx))))
     }
@@ -487,7 +487,7 @@ impl Render for SettingsWindow {
             for b in self.blocks(&id, &docs) { main.extend(self.draw(b, &docs, w, cx)) }
         } else { main.push(self.results(&typed, &docs, cx).into_any_element()) }
         div().flex().flex_1().min_h_0().min_w_0().track_focus(&self.focus).child(side).child(
-            div().relative().flex().flex_col().flex_1().min_w_0().min_h_0()
+            div().relative().flex().flex_col().flex_1().min_w_0().min_h_0().children(spot(|| "main"))
                 .child(div().id("main").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(16.)).pt(px(16.)).pb(px(32.)).pl(px(24.)).pr(px(24.)).children(main))
                 .child(div().absolute().top_0().bottom_0().right_0().w(px(8.)).child(scrollbar("main-bar", &self.scroll, w, cx))))
     }

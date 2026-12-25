@@ -16,7 +16,7 @@ use woke_ui::parts::look::*;
 use woke_ui::parts::popup::Popups;
 use woke_ui::parts::reach::ByKey;
 use woke_ui::parts::scrollbar::scrollbar;
-use woke_ui::places::{Placed as _, word};
+use woke_ui::places::{Placed as _, spot, word};
 use woke_window::{At, Say, Shelf};
 
 pub const TITLE: &str = "Woke PoE Trade · Setup";
@@ -157,7 +157,7 @@ impl SetupWindow {
                 let (on, done) = (i == self.step, i < self.step);
                 div().placed(SharedString::from(format!("step-{i}"))).relative().flex().items_center().gap(px(8.)).min_h(px(30.)).pl(px(20.)).pr(px(10.)).body(LG).cursor_pointer().reach()
                     .text_color(if on { GOLD_HI } else if done { c(0x8f9a6a) } else { c(0xab774c) }).hover(|s| s.text_color(GOLD_HI))
-                    .when(on, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
+                    .when(on, |d| d.bg(ACCENT_SOFT).children(spot(|| format!("at step {i}"))).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
                     .child(div().flex().justify_center().w(px(16.)).num(XS).child(if done { icon('\u{f00c}', XS) } else { div().child((i + 1).to_string()) })).child(*name)
                     .on_click(cx.listener(move |this, _, _, cx| this.go(i, cx)))
             }))
@@ -169,7 +169,7 @@ impl SetupWindow {
             out.push(head("Which game do you play?"));
             out.push(div().flex().flex_wrap().gap(px(8.)).children([("auto", "Automatic"), ("poe1", NAMES[0]), ("poe2", NAMES[1])].map(|(id, label)| {
                 let on = now.choice == id;
-                div().placed(SharedString::from(format!("game-{id}"))).flex().items_center().px(px(12.)).h(woke_ui::look::tall(28.)).border_1().rounded(px(2.)).label(MD).cursor_pointer().reach()
+                div().placed(SharedString::from(format!("game-{id}"))).relative().children(on.then(|| spot(|| format!("picked {id}"))).flatten()).flex().items_center().px(px(12.)).h(woke_ui::look::tall(28.)).border_1().rounded(px(2.)).label(MD).cursor_pointer().reach()
                     .map(|d| if on { d.border_color(FRAME_LIT).bg(CHIP_ON).text_color(GOLD_HI) } else { d.border_color(CHIP_LINE).bg(CHIP_GROUND).text_color(DIM) }).hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI))
                     .child(label).on_click(cx.listener(move |this, _, _, cx| this.pick_game(id, cx)))
             })).into_any_element());

@@ -16,7 +16,7 @@ use woke_ui::parts::reach::ByKey;
 use woke_ui::parts::slider::{Range, slider};
 use woke_ui::parts::states::{chip_button, empty_with, sign};
 use woke_ui::parts::{On, on};
-use woke_ui::places::{Placed as _, word};
+use woke_ui::places::{Placed as _, spot as place, word};
 use woke_ui::widgets::tip;
 use woke_window::Say;
 
@@ -33,7 +33,7 @@ pub(super) struct Back { pub says: String, pub act: On<()> }
 /// The line under a row, the light over the one looked for, and the mark of a changed one.
 pub(super) fn frame(this: &mut SettingsWindow, cell: &Cell, label: &str, back: Option<Back>, off: bool) -> Div {
     let found = this.is_target(label);
-    div().relative().flex().flex_none().min_h(woke_ui::look::row_height()).py(px(8.)).border_b_1().border_color(LINE_SOFT).body(MD).text_color(FG).when(off, |d| d.opacity(0.6))
+    div().relative().flex().flex_none().children(place(|| format!("row {label}"))).min_h(woke_ui::look::row_height()).py(px(8.)).border_b_1().border_color(LINE_SOFT).body(MD).text_color(FG).when(off, |d| d.opacity(0.6))
         .when_some(found, |d, spot| d.bg(ACCENT_SOFT).child(spot.mark()))
         .children(back.map(|b| div().placed(id(format!("reset-{}", cell.key))).absolute().left(px(-15.)).top(px(9.)).size(px(13.)).cursor_pointer().reach()
             .child(canvas(|_, _, _| (), |b, _, w, _| {
@@ -129,7 +129,9 @@ impl SettingsWindow {
         let bare = r.label.is_empty() && r.shown.is_none() && !matches!(r.control, Control::Buttons(_));
         let right = div().flex().items_center().gap(px(8.)).children(status).children(control).children(beside);
         let line = if r.wide || bare { div().flex().flex_col().gap(px(8.)).w_full().child(left).child(right.w_full().flex_wrap()) } else { div().flex().items_center().gap(px(16.)).w_full().child(left).child(right.flex_none().max_w(relative(0.62)).flex_wrap().justify_end()) };
-        frame(self, &cell, &name, back, off).flex_col().child(line).children(ask).into_any_element()
+        // For a test: what it is set to.
+        let set_to = word(|| r.at().map_or(String::new(), |at| format!("= {}", r.says(&see.get(at), &see))));
+        frame(self, &cell, &name, back, off).flex_col().children(set_to).child(line).children(ask).into_any_element()
     }
     fn button(&mut self, cell: &Cell, label: &SharedString, i: usize, b: &Button, see: &See, cx: &mut Context<Self>) -> Option<AnyElement> {
         if b.when.as_ref().is_some_and(|f| !f(see)) { return None }
@@ -221,7 +223,7 @@ impl SettingsWindow {
                 let sent = w.use_keyed_state(id(format!("{key}-sent")), cx, |_, _| v);
                 if now != v && !late && *sent.read(cx) != now { sent.update(cx, |s, _| *s = now); w.defer(cx, move |w, cx| set(woke_options::num(now), w, cx)) }
                 let says = format!("{}{unit}", woke_ui::text_input::show_number((now * 10.).round() / 10.));
-                div().flex().items_center().gap(px(10.)).w(woke_ui::look::wide(230.)).child(el).child(div().relative().flex_none().w(woke_ui::look::wide(42.)).text_right().num(MD).children(word(|| says.clone())).child(says)).into_any_element()
+                div().relative().flex().items_center().gap(px(10.)).w(woke_ui::look::wide(230.)).children(word(|| format!("{from} to {to}"))).child(el).child(div().relative().flex_none().w(woke_ui::look::wide(42.)).text_right().num(MD).children(word(|| says.clone())).child(says)).into_any_element()
             }
             Control::Number { at, from, to, unit, clears, placeholder } => {
                 let now = see.get(at);
@@ -281,7 +283,9 @@ impl SettingsWindow {
                 let t = f(&see);
                 let copy = t.clone();
                 let scroll = id(format!("{key}-text"));
-                div().flex().flex_col().gap(px(6.)).w_full().child(div().id(scroll).max_h(px(320.)).overflow_y_scroll().p(px(8.)).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).num(SM).line_height(px(17.)).text_color(DIM).child(if t.is_empty() { "Nothing yet.".into() } else { t }))
+                // A log's newest lines are its last.
+                let last = |t: &str| t.chars().rev().take(8000).collect::<Vec<_>>().into_iter().rev().collect::<String>();
+                div().relative().flex().flex_col().gap(px(6.)).w_full().children(word(|| format!("text {}", last(&t)))).child(div().id(scroll).max_h(px(320.)).overflow_y_scroll().p(px(8.)).bg(WELL).border_1().border_color(WELL_LINE).rounded(px(2.)).num(SM).line_height(px(17.)).text_color(DIM).child(if t.is_empty() { "Nothing yet.".into() } else { t }))
                     .child(div().flex().child(small(id(format!("{key}-copy")), "Copy", false).on_click(cx.listener(move |_, _, _, cx| { cx.write_to_clipboard(ClipboardItem::new_string(copy.clone())); cx.emit(Say::Note("Copied".into(), None)) })))).into_any_element()
             }
             Control::List(l) => self.list(cell, l, name, docs, w, cx),

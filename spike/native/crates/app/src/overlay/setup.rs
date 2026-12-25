@@ -1,10 +1,15 @@
 //! First setup's window: one like any program's, on the desktop.
 use crate::host::{Host, Word};
-use gpui::{AnyWindowHandle, App, AppContext as _, Context, Global, TitlebarOptions, WindowBounds, WindowKind, WindowOptions, px, size};
+use gpui::{AnyWindowHandle, App, AppContext as _, Context, Entity, Global, IntoElement, ParentElement as _, Render, Styled as _, Window, div, TitlebarOptions, WindowBounds, WindowKind, WindowOptions, px, size};
 use std::sync::Arc;
 use woke_settings_window::feature::Options;
 use woke_settings_window::ui::setup::{LEAST, SIZE, SetupWindow, TITLE};
 
+/// Its inside, and in a test the places in it.
+struct Shell(Entity<SetupWindow>);
+impl Render for Shell {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().child(self.0.clone()).children(woke_ui::places::told_as("setup", crate::platform::corner_of)) }
+}
 struct Up(Option<AnyWindowHandle>);
 impl Global for Up {}
 
@@ -22,7 +27,7 @@ pub(super) fn open(host: &Arc<Host>, cx: &mut Context<super::Overlay>) {
         let body = cx.new(|cx| SetupWindow::new(feature, w, cx));
         // However it goes: its X, Finish, or Windows.
         cx.observe_release(&body, move |_, cx| { cx.set_global(Up(None)); if let Some(h) = gone.upgrade() { std::thread::spawn(move || h.setup_shut()); } }).detach();
-        body
+        cx.new(|_| Shell(body))
     });
     let host = host.clone();
     cx.spawn(async move |_, cx| match opening.await {

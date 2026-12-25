@@ -25,6 +25,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::System::DataExchange::*;
@@ -331,6 +332,13 @@ impl Came {
     }
 }
 fn hwnd(v: isize) -> HWND { HWND(v as *mut _) }
+/// Where the inside of a window of ours begins on the screen, in real pixels.
+pub fn corner_of(w: &gpui::Window) -> (i32, i32) {
+    let Ok(RawWindowHandle::Win32(h)) = HasWindowHandle::window_handle(w).map(|h| h.as_raw()) else { return (0, 0) };
+    let mut pt = POINT::default();
+    let _ = unsafe { ClientToScreen(hwnd(h.hwnd.get()), &mut pt) };
+    (pt.x, pt.y)
+}
 
 fn run(titles: Vec<String>) {
     unsafe {

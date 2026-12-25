@@ -5,7 +5,7 @@ use crate::text_input::{Field, FieldEvent, well};
 use crate::widgets::button;
 use gpui::{AnyElement, App, Div, Entity, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
 
-struct Boxed { field: Entity<Field>, _heard: Subscription }
+struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, _heard: Subscription }
 /// The box's own field, with `now` in it while nobody types there. `live`: every letter is handed over, else what is there once it's left.
 fn field(id: &SharedString, now: &str, like: &SharedString, tall: bool, live: bool, set: On<String>, window: &mut Window, cx: &mut App) -> Entity<Field> {
     let calls = window.use_keyed_state(SharedString::from(format!("{id}-set")), cx, |_, _| None::<(String, On<String>)>);
@@ -13,16 +13,19 @@ fn field(id: &SharedString, now: &str, like: &SharedString, tall: bool, live: bo
     let (first, like_) = (SharedString::from(now.to_string()), like.clone());
     let state = window.use_keyed_state(id.clone(), cx, move |window, cx| {
         let field = cx.new(|cx| { let mut f = if tall { Field::lines(like_, window, cx) } else { Field::new(like_, window, cx) }; f.set(first, cx); f });
-        let heard = cx.subscribe_in(&field, window, move |_: &mut Boxed, field, e: &FieldEvent, window, cx| {
+        let heard = cx.subscribe_in(&field, window, move |me: &mut Boxed, field, e: &FieldEvent, window, cx| {
+            match e { FieldEvent::Focus => me.focused = true, FieldEvent::Blur => me.focused = false, _ => {} }
             if !matches!((e, live), (FieldEvent::Changed, true) | (FieldEvent::Submit | FieldEvent::Blur, _)) { return }
             // As it is now: by the time it's handed over the box may show something else.
             let (typed, calls) = (field.read(cx).text().to_string(), calls.clone());
             window.defer(cx, move |w, cx| { let Some((was, set)) = calls.read(cx).clone() else { return }; if typed != was { set(typed, w, cx) } });
         });
-        Boxed { field, _heard: heard }
+        Boxed { field, focused: false, _heard: heard }
     });
     let field = state.read(cx).field.clone();
     let typing = field.read(cx).is_focused(window);
+    // A box just left still has what was typed: its field says that it was left only after this drawing.
+    let typing = typing || state.read(cx).focused;
     field.update(cx, |f, cx| { f.set_placeholder(like.clone()); if !typing { f.set(now.to_string(), cx) } });
     field
 }

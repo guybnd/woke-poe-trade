@@ -8,7 +8,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
-import { config, isOn, of as setting, page, press as pressIn, text as pageText, turn, widget, without } from './settings-page.mjs'
+import { button, config, isOn, of as setting, page, text as pageText, turn, widget, without } from './settings-page.mjs'
 import { wants } from './windows.mjs'
 
 const show = v => JSON.stringify(v)
@@ -386,8 +386,8 @@ const throughPage = [
     await begin(p, game)
     await need(p, 'campaign')
     await page(p, PAGE)
-    const toggle = `${setting('Campaign')} [role="switch"]`
-    if (await isOn(p, toggle) !== true) throw new NotReached(`its switch isn't on: ${(await pageText(p)).slice(0, 200)}`)
+    const toggle = setting('Campaign')
+    if (await isOn(p, toggle) !== true) throw new NotReached(`its switch isn't on: ${pageText(p).slice(0, 200)}`)
     finds.check('its switch goes off', await turn(p, toggle, false))
     finds.check('the icon goes', await p.gone('dock', 'icon campaign', 8000), names(p))
     await p.keep('switched-off')
@@ -416,7 +416,7 @@ const added = [
     finds.check('there is no icon yet', !p.place('dock', 'icon campaign'), names(p))
     await page(p, PAGE)
     await p.keep('settings')
-    await pressIn(p, 'main button', 'Add Campaign')
+    await button(p, 'Add Campaign')
     finds.check('it is in the settings', await p.wait(() => !!widget(config(s), GUIDE), 8000, 200), show(config(s)?.widgets.map(w => w.wmType)))
     await sleep(1000)
     await p.keep('settings-added')
