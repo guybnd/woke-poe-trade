@@ -29,7 +29,7 @@ fn outcomes(u: &U, all: &[CorruptOutcome], badge: &'static str, of: Option<&'sta
         let first = of.is_some_and(|c| u.b.action().is_some_and(|a| *a.name == *c));
         let open = lists.is_some_and(|c| u.own.outcomes.get(&(c, id)).copied().unwrap_or(first));
         let row = div().placed(SharedString::from(format!("outcome-{}{id}", of.unwrap_or_default()))).flex().items_center().gap(px(8.)).px(px(4.)).py(px(3.)).body(MD).line_height(relative(1.3)).when(u.own.outcome == Some(id), |d| d.bg(ca(0xffffff, 0.06))).hover(|s| s.bg(ROW_LIT))
-            .on_hover(u.over(|o| &mut o.outcome, id)).when_some(lists, |d, c| d.cursor_pointer().on_click(u.own_click(move |o| { o.outcomes.insert((c, id), !open); })))
+            .on_hover(u.over(|o| &mut o.outcome, id)).when_some(lists, |d, c| d.cursor(woke_ui::cursors::ROW).on_click(u.own_click(move |o| { o.outcomes.insert((c, id), !open); })))
             .when(of.is_some(), |d| d.child(if lists.is_some() { caret(open) } else { div().flex_none().w(px(13.)) }))
             .child(div().flex().flex_none().w(wide(80.)).child(tag(ink).child(word(id).map_or(badge, |w| w.0))))
             .child(div().flex().flex_wrap().flex_1().min_w_0().items_center().gap(px(8.)).child(o.label.clone()).when(lists.is_some(), |d| d.child(small(each(o)))));

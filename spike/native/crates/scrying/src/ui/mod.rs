@@ -164,7 +164,7 @@ impl ScryingWindow {
                 .child(names(div().id("name"), named, &self.at.popups, Vec::new).flex_1().min_w_0().truncate().label(XL).child(label(&r.map).to_string())).child(chip(false).child(format!("T{}", r.tier))))
             .child(self.hero(r, act))
             .child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(PAD).pb(px(8.))
-                .child(button("buy").when(!self.now.trades, |d| d.opacity(0.5)).reach().child(icon('\u{f35d}', XS)).child("Buy orb").when(self.now.trades, |d| d.on_click(act(Do::Buy))))
+                .child(button("buy").when(!self.now.trades, |d| d.opacity(0.5).cursor_default()).reach().child(icon('\u{f35d}', XS)).child("Buy orb").when(self.now.trades, |d| d.on_click(act(Do::Buy))))
                 .children(listings.map(|n| div().placed("on-trade").num(XS).text_color(FAINT).child(format!("{} on trade", js::locale(n))))))
             .child(div().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(PAD).border_b_1().border_color(LINE_SOFT).label(MD).text_color(GOLD).child(div().flex_1().child("Card")).child(head(0, "Chance")).child(head(1, "Price")).child(head(2, "Adds")))
             .children(rows))

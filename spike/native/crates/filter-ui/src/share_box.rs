@@ -240,7 +240,7 @@ impl ShareBox {
         let input = o.import.then(|| {
             let blank = o.field.read(cx).text().trim().is_empty();
             let row = div().flex().items_center().gap(px(8.)).child(well(true).flex().items_center().flex_1().min_w_0().h(woke_ui::look::tall(24.)).px(px(7.)).child(div().flex_1().min_w_0().overflow_hidden().child(o.field.clone())))
-                .child(button("read").when(blank, |d| d.opacity(0.5)).child("Read").on_click(cx.listener(|this, _, _, cx| this.read(cx))))
+                .child(button("read").when(blank, |d| d.opacity(0.5).cursor_default()).child("Read").on_click(cx.listener(|this, _, _, cx| this.read(cx))))
                 .child(ghost("open-file").relative().child(self.files.mark()).child(icon('\u{f07c}', XS)).child("Open file…").on_click(cx.listener(|this, _, _, cx| this.open_file(cx))));
             let what = o.code.as_ref().map(|s| {
                 let mut says = s.name.as_ref().map_or("A shared filter".to_string(), |n| format!("Profile “{n}”"));
@@ -259,8 +259,8 @@ impl ShareBox {
                 .children(o.size.map(|n| div().num(XS).text_color(FAINT).child(format!("{:.1} KB", n as f64 / 1024.)))))
         } else {
             o.code.is_some().then(|| div().flex().flex_wrap().items_center().gap(px(8.))
-                .child(button("as-new").when(none, |d| d.opacity(0.5)).child("As a new profile").on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(true, cx) })))
-                .child(button("into").when(none, |d| d.opacity(0.5)).child(format!("Into “{name}”")).tooltip(tip(o.code.as_ref().filter(|s| !whole(s)).map_or(format!("Replaces everything in {name}. Undo works."), |s| format!("Replaces only what the code holds: {}. Undo works.", held(s))))).on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(false, cx) }))))
+                .child(button("as-new").when(none, |d| d.opacity(0.5).cursor_default()).child("As a new profile").on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(true, cx) })))
+                .child(button("into").when(none, |d| d.opacity(0.5).cursor_default()).child(format!("Into “{name}”")).tooltip(tip(o.code.as_ref().filter(|s| !whole(s)).map_or(format!("Replaces everything in {name}. Undo works."), |s| format!("Replaces only what the code holds: {}. Undo works.", held(s))))).on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(false, cx) }))))
         };
         div().placed("share-box").occlude().flex().flex_col().gap(px(8.)).w(px(544.)).px(px(10.)).py(px(8.)).bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(3.)).num(SM).text_color(FG)
             .shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).child(head).children(input).children(warn).children(foot).into_any_element()

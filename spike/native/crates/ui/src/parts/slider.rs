@@ -34,7 +34,7 @@ pub fn slider(id: impl Into<ElementId>, v: f64, r: Range, off: bool, set: On<f64
     };
     let k = r.of(now);
     let step = { let set = set.clone(); on(move |d: f64, w: &mut Window, cx: &mut App| { let n = r.next(v, d); if n != v { set(n, w, cx) } }) };
-    let el = div().placed(id).relative().flex_1().min_w(px(40.)).h(px(14.)).when(off, |d| d.opacity(0.45)).when(!off, |d| d.cursor_pointer().grip(&keys, step).on_mouse_down(MouseButton::Left, press))
+    let el = div().placed(id).relative().flex_1().min_w(px(40.)).h(px(14.)).when(off, |d| d.opacity(0.45)).when(!off, |d| d.cursor(crate::cursors::ROW).grip(&keys, step).on_mouse_down(MouseButton::Left, press))
         .child(spot.mark())
         .child(div().absolute().left_0().right_0().top(px(5.)).h(px(4.)).rounded(px(2.)).bg(c(0x2a2118)))
         .child(div().absolute().left_0().w(relative(k)).top(px(5.)).h(px(4.)).rounded(px(2.)).bg(ACCENT))

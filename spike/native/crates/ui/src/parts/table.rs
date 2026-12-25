@@ -109,7 +109,7 @@ impl Line {
             .hover(|s| s.bg(ACCENT_SOFT)).when(self.picked, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             // The arrows go on from here.
             .on_mouse_down(MouseButton::Left, move |_, w, _| if table.picked.replace(Some(i)) != Some(i) { w.refresh() })
-            .when_some(open, |d, open| d.cursor_pointer().on_click(move |_, w, cx| open(i, w, cx)))
+            .when_some(open, |d, open| d.cursor(crate::cursors::ROW).on_click(move |_, w, cx| open(i, w, cx)))
     }
 }
 

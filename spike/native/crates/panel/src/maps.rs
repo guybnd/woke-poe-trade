@@ -397,7 +397,7 @@ pub(crate) fn chevron(open: bool) -> gpui::Div { icon(if open { '\u{f077}' } els
 pub(crate) fn help(id: &'static str, text: &'static str) -> AnyElement {
     let plain = text.replace("**", "").replace("[[", "").replace("]]", "").replace("\n- ", "\n\u{2022} ");
     div().placed(id).flex().flex_none().items_center().justify_center().size(px(15.)).rounded_full().border_1().border_color(LINE_STRONG).text_color(DIM).text_size(XS)
-        .font_weight(FontWeight::SEMIBOLD).line_height(px(13.)).hover(|s| s.text_color(ACCENT).border_color(ACCENT).bg(ACCENT_SOFT)).tooltip(tip(plain))
+        .font_weight(FontWeight::SEMIBOLD).line_height(px(13.)).hover(|s| s.text_color(ACCENT).border_color(ACCENT).bg(ACCENT_SOFT)).cursor(woke_ui::cursors::HELP).tooltip(tip(plain))
         .on_click(|_, _, cx| cx.stop_propagation()).child("?").into_any_element()
 }
 

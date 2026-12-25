@@ -22,6 +22,7 @@
 //! the on-screen reads: see `reads` below and tools/reads/run.mjs.
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 mod eye;
+mod pointer;
 use eye::Eye;
 #[allow(dead_code)]
 mod shot;
@@ -1240,6 +1241,7 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
             }
             "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
             "under" => told = under(),
+            "pointer" => told = pointer::now(),
             "drag" => {
                 go(n[0], n[1]);
                 mouse(MOUSEEVENTF_LEFTDOWN, 0);

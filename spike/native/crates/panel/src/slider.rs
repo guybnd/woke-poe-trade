@@ -51,7 +51,7 @@ impl Panel {
             Some(div().absolute().bottom(px(16.)).left(relative(k as f32)).ml(px(-15.)).min_w(px(30.)).px(px(4.)).rounded(px(2.))
                 .bg(ACCENT).text_color(c(0x1a1209)).text_center().semibold().child(show_number(v)))
         });
-        Some(div().flex().flex_1().min_w(px(96.)).items_center().gap(px(6.)).pt(px(2.)).pb(px(6.)).mt(px(-2.)).mb(px(-6.)).num(XS).cursor_pointer()
+        Some(div().flex().flex_1().min_w(px(96.)).items_center().gap(px(6.)).pt(px(2.)).pb(px(6.)).mt(px(-2.)).mb(px(-6.)).num(XS).cursor(woke_ui::cursors::ROW)
             .on_mouse_down(MouseButton::Left, press(MouseButton::Left, None))
             .on_mouse_down(MouseButton::Right, press(MouseButton::Right, None))
             .child(bound(b.min, r.min.is_none_or(|m| m <= b.min)))

@@ -217,7 +217,7 @@ fn start(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthW
     let line = div().flex().items_center().gap(px(8.))
         .child(well(v.runs.name.read(cx).is_focused(w)).id("run-name").flex().flex_1().min_w_0().items_center().h(woke_ui::look::tall(24.)).px(px(7.)).child(div().flex_1().min_w_0().child(v.runs.name.clone())))
         .child(chip_button("run-craft", craft).child("Crafting").tooltip(tip("A crafting or trading session: no maps; shows what you made, the orbs used and what sold")).on_click(ui.click(|v, _, _| v.runs.craft = !v.runs.craft)))
-        .child(button("run-start").child(if s.starting { "Starting…" } else { "Start" }).tooltip(tip("Reads your Faustus listings (one trade search): what is listed now is from before the run")).when(off, |d| d.opacity(0.5)).when(!off, |d| d.on_click(ui.click(|v, _, cx| v.start_run(cx)))));
+        .child(button("run-start").child(if s.starting { "Starting…" } else { "Start" }).tooltip(tip("Reads your Faustus listings (one trade search): what is listed now is from before the run")).when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(ui.click(|v, _, cx| v.start_run(cx)))));
     let mut names: Vec<&str> = vec![];
     for r in &s.runs.done { if r.name != "Run" && !names.contains(&&*r.name) && names.len() < 6 { names.push(&r.name) } }
     let from = match at {
@@ -273,7 +273,7 @@ fn card(v: &mut NetWorthWindow, ui: &Ui, r: &Run, w: &mut Window, cx: &mut Conte
     let said = format!("{} → {} · {} · {}", clock(r.start_at), r.stopped_at.map_or("now".into(), clock), span(t.ms), if craft { "Crafting".into() } else { count_label(t.maps, t.fights) });
     let end = if live {
         let off = s.stopping.is_some() || s.reading_listed;
-        button("run-stop").child(match s.stopping { Some(Phase::Stash) => "Reading stash…", Some(Phase::Listings) => "Stopping…", None => "Stop" }).tooltip(tip("Reads your stash one last time and your Faustus listings, then shows the summary")).when(off, |d| d.opacity(0.5)).when(!off, |d| d.on_click(ui.tells(|| Do::Stop))).into_any_element()
+        button("run-stop").child(match s.stopping { Some(Phase::Stash) => "Reading stash…", Some(Phase::Listings) => "Stopping…", None => "Stop" }).tooltip(tip("Reads your stash one last time and your Faustus listings, then shows the summary")).when(off, |d| d.opacity(0.5).cursor_default()).when(!off, |d| d.on_click(ui.tells(|| Do::Stop))).into_any_element()
     } else if craft { div().into_any_element() } else { segmented("run-shows", summary, &[(true, "Summary", None, FG), (false, "Details", None, FG)], ui.does(|v, on: bool, _, _| { v.runs.summary = on; v.runs.edit = None })).into_any_element() };
     let back = (!live).then(|| link("runs-back", DIM).child(icon('\u{f053}', px(9.))).child("Runs").on_click(ui.click(|v, _, _| v.runs.open(None, false))));
     let head = div().flex().items_center().gap(px(8.)).children(back).child(name).child(div().min_w_0().truncate().num(XS).text_color(DIM).child(said)).child(div().flex_1()).child(end);

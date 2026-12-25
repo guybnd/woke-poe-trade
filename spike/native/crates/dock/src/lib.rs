@@ -475,7 +475,7 @@ impl Dock {
         }
         if !rail.open.is_empty() { row.push(sep().into_any_element()) }
         for t in &rail.open { row.push(self.tab_slot(t, z, cx).into_any_element()) }
-        row.push(div().placed("grip").flex_none().flex().items_center().justify_center().text_color(FAINT).hover(|s| s.text_color(DIM)).cursor_move()
+        row.push(div().placed("grip").flex_none().flex().items_center().justify_center().text_color(FAINT).hover(|s| s.text_color(DIM)).cursor_grab()
             .map(|d| if flat { d.w(px(14. * z)).h(px(32. * z)) } else { d.w(px(34. * z)).h(px(14. * z)) })
             .on_mouse_down(MouseButton::Right, cx.listener(|this, _, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Layout, Point::default(), w, cx) }))
             .tooltip(tip_acts("Toolbar", Act::read("drag:Move|right:Layout and size"), None))

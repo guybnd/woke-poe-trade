@@ -22,8 +22,7 @@ use crate::graphics::GraphicsSession;
 use crate::*;
 use gpui::*;
 
-pub(crate) const WM_GPUI_CURSOR_STYLE_CHANGED: u32 = WM_USER + 1;
-pub(crate) const WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD: u32 = WM_GPUI_CURSOR_STYLE_CHANGED + 1;
+pub(crate) const WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD: u32 = WM_USER + 1;
 pub(crate) const WM_GPUI_DOCK_MENU_ACTION: u32 = WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD + 1;
 pub(crate) const WM_GPUI_FORCE_UPDATE_WINDOW: u32 = WM_GPUI_DOCK_MENU_ACTION + 1;
 pub(crate) const WM_GPUI_KEYBOARD_LAYOUT_CHANGED: u32 = WM_GPUI_FORCE_UPDATE_WINDOW + 1;
@@ -164,7 +163,7 @@ impl WindowsWindowInner {
             WM_GETOBJECT => self.handle_wm_getobject(wparam, lparam),
             WM_GPUI_PRESENTABILITY_CHANGED => self.handle_presentability_changed(wparam),
             WM_GPUI_FRAME_CHECK => self.handle_frame_check(wparam),
-            WM_GPUI_CURSOR_STYLE_CHANGED | WM_GPUI_FORCE_UPDATE_WINDOW => {
+            WM_GPUI_FORCE_UPDATE_WINDOW => {
                 self.handle_gpui_events(handle, msg, wparam, lparam)
             }
             #[cfg(feature = "d3d11")]
@@ -1205,37 +1204,38 @@ impl WindowsWindowInner {
         None
     }
 
-    fn handle_cursor_changed(&self, lparam: LPARAM) -> Option<isize> {
-        let had_cursor = self.state.current_cursor.get().is_some();
-
-        self.state.current_cursor.set(if lparam.0 == 0 {
-            None
-        } else {
-            Some(HCURSOR(lparam.0 as _))
-        });
-
-        if had_cursor != self.state.current_cursor.get().is_some() {
-            unsafe { SetCursor(self.state.current_cursor.get()) };
+    pub(crate) fn set_cursor(&self, cursor: Option<HCURSOR>) {
+        self.state.current_cursor.set(cursor);
+        // Not over the window's own edges, which have the arrows that size it.
+        if self.state.hovered.get()
+            && self.state.cursor_inside.get()
+            && self.state.cursor_visible.load(Ordering::Relaxed)
+        {
+            unsafe { SetCursor(cursor) };
         }
-
-        Some(0)
     }
 
     fn handle_set_cursor(&self, handle: HWND, lparam: LPARAM) -> Option<isize> {
-        if unsafe { !IsWindowEnabled(handle).as_bool() }
-            || matches!(
-                lparam.loword() as u32,
-                HTLEFT
-                    | HTRIGHT
-                    | HTTOP
-                    | HTTOPLEFT
-                    | HTTOPRIGHT
-                    | HTBOTTOM
-                    | HTBOTTOMLEFT
-                    | HTBOTTOMRIGHT
-            )
-        {
+        let part = lparam.loword() as u32;
+        let edge = match part {
+            HTLEFT | HTRIGHT => Some(CursorStyle::ResizeLeftRight),
+            HTTOP | HTBOTTOM => Some(CursorStyle::ResizeUpDown),
+            HTTOPLEFT | HTTOPRIGHT | HTBOTTOMLEFT | HTBOTTOMRIGHT => Some(CursorStyle::Arrow),
+            _ => None,
+        };
+        let enabled = unsafe { IsWindowEnabled(handle).as_bool() };
+        self.state.cursor_inside.set(enabled && edge.is_none());
+        if !enabled {
             return None;
+        }
+        if let Some(edge) = edge {
+            // The corners are Windows' own.
+            if edge == CursorStyle::Arrow {
+                return None;
+            }
+            let own = own_cursor(edge, dpi_of(self.state.scale_factor.get()))?;
+            unsafe { SetCursor(Some(own)) };
+            return Some(0);
         }
         let cursor = if self.state.cursor_visible.load(Ordering::Relaxed) {
             self.state.current_cursor.get()
@@ -1400,7 +1400,6 @@ impl WindowsWindowInner {
             return None;
         }
         match message {
-            WM_GPUI_CURSOR_STYLE_CHANGED => self.handle_cursor_changed(lparam),
             WM_GPUI_FORCE_UPDATE_WINDOW => self.draw_window(handle, true),
             #[cfg(feature = "d3d11")]
             WM_GPUI_GPU_DEVICE_LOST => self.handle_device_lost(lparam),

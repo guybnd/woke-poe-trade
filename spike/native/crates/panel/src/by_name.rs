@@ -22,7 +22,7 @@ use woke_ui::widgets::tip_frame;
 /// What a check of the item reads: a unique with its mods, a base as a white
 /// copy. Reads the uniques' file the first time, so off the window's thread.
 pub fn made(data: &GameData, info: &Arc<BaseType>) -> Option<ParsedItem> {
-    let mods = (info.namespace == Namespace::Unique).then(|| read_tips(data)).flatten().and_then(|t| unique_mods(data, t, info, None));
+    let mods = (info.namespace == Namespace::Unique).then(|| read_tips(data)).flatten().and_then(|t| unique_mods(data, &t, info, None));
     make(data, info, false, mods.as_ref())
 }
 
@@ -59,7 +59,7 @@ pub fn asked(data: &GameData, text: &str, item: &serde_json::Value) -> Result<Pa
 
 /// The other copy of a rolled unique checked by name: with its mods, or as it drops.
 pub(crate) fn rolled(data: &GameData, info: &Arc<BaseType>, identified: bool) -> ParsedItem {
-    let mods = identified.then(|| read_tips(data)).flatten().and_then(|t| unique_mods(data, t, info, None));
+    let mods = identified.then(|| read_tips(data)).flatten().and_then(|t| unique_mods(data, &t, info, None));
     virtual_unique(data, info, mods.as_ref(), identified)
 }
 
@@ -179,7 +179,7 @@ impl NameTip {
         if self.name.starts_with("Foulborn ") && let Some((m, own)) = tips.uniques.get(&self.name).and_then(|t| foul_mods(t, kind)) {
             return Some(bare(&self.data, &foul_json(&self.name, &m, &own, kind), window, cx));
         }
-        let m = shown_mods(&self.data, tips, info)?;
+        let m = shown_mods(&self.data, &tips, info)?;
         let base = info.unique.as_ref().map_or("", |u| &u.base);
         Some(bare(&self.data, &unique_json(&self.name, base, &m, None), window, cx))
     }
@@ -203,7 +203,7 @@ impl NameTip {
                 if let Some(a) = &s.augment { out.push(a.stats.iter().chain(&a.bonded).flat_map(|l| plain(l, MAGIC)).collect()) }
                 out.extend(s.help.as_ref().map(|t| plain(t, DIM)));
             }
-        } else if let Some(t) = CARDS.get().and_then(|c| c.get(name)) {
+        } else if let Some(t) = CARDS.get().as_deref().and_then(|c| c.get(name)) {
             if let Some(n) = t.n.filter(|n| *n > 0.) { out.push(vec![lit(format!("Stack Size {n}"), div().flex()).child(div().text_color(DIM).child("Stack Size:\u{a0}")).child(n.to_string())]) }
             out.extend(t.d.as_ref().map(|d| markup(d).into_iter().map(|l| lit(l.iter().map(|p| p.0.as_str()).collect(), div().w_full().flex().flex_wrap().justify_center()).children(l.into_iter().map(|(t, ink)| div().max_w_full().text_color(ink).child(t)))).collect()));
             out.extend(t.u.as_ref().map(|t| plain(t, DIM)));

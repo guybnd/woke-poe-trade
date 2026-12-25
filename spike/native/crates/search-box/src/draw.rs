@@ -36,7 +36,7 @@ impl Money {
     }
 }
 /// The mark of a thin market after its price, with why on hover.
-pub fn thin(id: impl Into<SharedString>, says: &str) -> AnyElement { div().placed(id.into()).flex_none().ml(px(3.)).num(MD).bold().text_color(WARN).child("!").tooltip(tip(says.to_string())).into_any_element() }
+pub fn thin(id: impl Into<SharedString>, says: &str) -> AnyElement { div().placed(id.into()).flex_none().ml(px(3.)).num(MD).bold().text_color(WARN).cursor(woke_ui::cursors::HELP).child("!").tooltip(tip(says.to_string())).into_any_element() }
 
 /// A heading's words.
 pub fn caps(text: impl Into<SharedString>) -> Div {

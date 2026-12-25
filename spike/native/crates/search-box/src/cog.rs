@@ -32,7 +32,7 @@ impl SearchBox {
                 .child(segmented_signs(id, self.model.mode(id), &MODES, set))
         });
         let top = div().flex().flex_none().items_center().gap(px(8.)).child(caps("What search shows").flex_1().text_color(ACCENT))
-            .child(ghost("reset").when(!changed, |d| d.opacity(0.45)).child("Reset").on_click(cx.listener(move |b, _, _, cx| {
+            .child(ghost("reset").when(!changed, |d| d.opacity(0.45).cursor_default()).child("Reset").on_click(cx.listener(move |b, _, _, cx| {
                 let poe2 = b.model.poe2;
                 // The other game's own groups stay as they are.
                 b.keep_groups(move |g| Value::Object(g.as_object().cloned().unwrap_or_default().into_iter().filter(|(k, _)| !groups::all(poe2).iter().any(|(id, _)| id == k)).collect()), cx)

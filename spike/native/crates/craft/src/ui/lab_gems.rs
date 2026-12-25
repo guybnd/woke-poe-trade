@@ -45,7 +45,7 @@ fn price_or_none(id: impl Into<ElementId>, rates: &Rates, chaos: Option<f64>) ->
     match chaos { Some(v) => price(rates, v).into_any_element(), None => div().placed(id).text_color(FAINT).child("—").tooltip(tip("No poe.ninja price yet")).into_any_element() }
 }
 /// After a price few people trade at.
-fn thin(id: impl Into<ElementId>) -> Stateful<Div> { div().placed(id).flex_none().ml(px(-1.)).num(SM).bold().text_color(WARN).child("!").tooltip(tip(THIN)) }
+fn thin(id: impl Into<ElementId>) -> Stateful<Div> { div().placed(id).flex_none().ml(px(-1.)).num(SM).bold().text_color(WARN).cursor(woke_ui::cursors::HELP).child("!").tooltip(tip(THIN)) }
 
 pub struct LabGemsWindow { feature: Handle<LabGems>, focus: FocusHandle, popups: Entity<Popups>, scroll: ScrollHandle, /** The base with its versions unfolded. */ open: Option<SharedString> }
 impl EventEmitter<Say> for LabGemsWindow {}

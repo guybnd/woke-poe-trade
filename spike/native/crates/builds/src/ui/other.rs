@@ -78,7 +78,7 @@ impl BuildsWindow {
             let boxed = |f: &gpui::Entity<Field>, w: &Window, cx: &App| well(f.read(cx).is_focused(w)).flex().flex_1().min_w_0().items_center().h(woke_ui::look::tall(24.)).px(px(6.)).child(div().flex_1().min_w_0().child(f.clone()));
             let empty = text.read(cx).text().trim().is_empty();
             out = out.child(div().flex().child(boxed(&name, w, cx))).child(div().flex().items_center().gap(px(4.)).child(boxed(&text, w, cx))
-                .child(button("regex-add").when(empty, |d| d.opacity(0.5)).child("Add").on_click(cx.listener(|this, _, _, cx| this.add_regex(cx)))));
+                .child(button("regex-add").when(empty, |d| d.opacity(0.5).cursor_default()).child("Add").on_click(cx.listener(|this, _, _, cx| this.add_regex(cx)))));
         }
         if !s.others.regexes_on { return out.child(small("Turn on the Regex library in Settings › Modules to keep regexes here.")).into_any_element() }
         let place = regex_folder(rel).split('/').collect::<Vec<_>>().join(" › ");
