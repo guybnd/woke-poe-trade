@@ -15,6 +15,7 @@ fn added(n: u32, group: u32, kind: &str) -> AddedMod {
         max: (n % 4 == 0).then_some(x * 2.),
         weight: (n % 5 == 0).then_some(2.),
         disabled: n % 6 == 5,
+        before_not: None,
     }
 }
 

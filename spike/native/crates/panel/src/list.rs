@@ -180,11 +180,22 @@ impl Panel {
     }
 
     fn side_head(&self, side: AffixSide, slots: Option<SideSlots>, empty: Option<usize>, cx: &mut Context<Self>) -> AnyElement {
+        // The rows a check makes itself are of an item that can still take a mod.
+        let has_button = empty.is_some() && slots.is_some_and(|s| s.open > 0) && !self.item.is_corrupted && !self.item.is_mirrored;
+        let word = if side == AffixSide::Prefix { "full-prefix" } else { "full-suffix" };
         div().flex().items_center().gap(px(6.)).pt(px(4.)).pb(px(1.)).px(px(10.)).label(XS).text_color(DIM)
             .child(div().when_some(tones(side), |d, t| d.text_color(t.word)).child(side.label()))
-            .children(slots.map(|s| div().num(XS).opacity(0.8).child(format!("{}/{}", s.used, s.max))))
+            .children(slots.map(|s| {
+                let used = div().num(XS).child(format!("{}/{}", s.used, s.max));
+                // A side with room has its own button for this.
+                if has_button || !matches!(side, AffixSide::Prefix | AffixSide::Suffix) { return used.opacity(0.8).into_any_element() }
+                let on = empty.is_some_and(|at| !self.stats()[at].head().disabled);
+                used.placed(word).debug_selector(|| word.into()).underline().cursor_pointer().text_color(if on { GOLD_HI } else { GOLD }).hover(|s| s.text_color(GOLD_HI))
+                    .tooltip(tip(self.full_help(side, s.open, on)))
+                    .on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |p| p.toggle_empty(side)))).into_any_element()
+            }))
             .child(div().flex_1().h(px(1.)).bg(tones(side).map_or(LINE, |t| t.line)))
-            .children(empty.zip(slots).map(|(at, s)| {
+            .children(empty.zip(slots).filter(|_| has_button).map(|(at, s)| {
                 let row = self.stats()[at].head();
                 let (id, on) = (row.id, !row.disabled);
                 div().placed(("empty", id.0 as usize)).px(px(6.)).line_height(relative(1.35)).rounded(px(2.)).border_1().border_color(FRAME_HI).text_color(GOLD).cursor_pointer()
@@ -201,6 +212,15 @@ impl Panel {
         let side = if side == AffixSide::Prefix { "prefix" } else { "suffix" };
         let what = if self.data.is_poe2() { "open" } else { "open (or crafted)" };
         format!("This item has {open} {what} {side} slot{}. Click to search for copies with room for a {side} too; click again to take that line off.", if open == 1 { "" } else { "s" })
+    }
+
+    /// The same where the item has no room, or can't take a mod.
+    fn full_help(&self, side: AffixSide, open: usize, on: bool) -> String {
+        let side = if side == AffixSide::Prefix { "prefix" } else { "suffix" };
+        if on { return format!("Click to stop searching for an empty {side}.") }
+        let own = if open > 0 { format!("Nothing can be added to this item any more.") } else { format!("This item has every {side} it can have.") };
+        let what = if self.data.is_poe2() { "an empty" } else { "an empty (or crafted)" };
+        format!("{own} Click to search for copies with {what} {side} instead.")
     }
 
     fn tiles(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
