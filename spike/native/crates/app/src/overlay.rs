@@ -543,7 +543,6 @@ impl Overlay {
             }
             Event::KeyElsewhere(line) => { crate::faults::log().show(&line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
-                if !keys.is_empty() { self.say(format!("hotkeys taken: {}", keys.join(", "))) }
                 self.host.setup.hotkeys_failed(keys.clone());
                 self.keys_failed(keys, cx);
             }

@@ -118,5 +118,8 @@ test('the check of those lines finds one that is only in the file, one that come
   assert.deepEqual(['ready', 'error [app] broken', 'not opened: https', 'asked: a', 'info [pages] a file', 'info [app] key F5', 'league: ', 'gone'].map(by), ['noted', 'noted', 'noted', 'printed', 'kept', 'kept', 'noted printed', ''])
   assert.deepEqual(doubled('fn say(&self, line: String) {\n    crate::faults::note(&line);\n    if self.log { println!("{line}") }\n}'), ['if self.log { println!("{line}") }'])
   assert.deepEqual(doubled('faults::log().key(&format!("info [app] {line}"));\nif self.log { println!("{line}") }'), [])
+  // Two of a job each once put it right, and joined it came twice.
+  assert.equal(doubled('noted_by(|line| { note(line); println!("{line}") });').length, 1)
+  assert.deepEqual(doubled('match NOTE.get() { Some(note) => note(&line), None => eprintln!("{line}") }'), [])
   assert.deepEqual(waited({ 'a.mjs': "const TOOK = 'Took over.', B = 1\n// p.said('no')\np.said(TOOK); p.said(`game: ${title}`); /app: leagues: /.test(l); l.includes('app: wakes in ')" }).map(w => w.line), ['Took over.', 'game: ', 'wakes in ', 'leagues: '])
 })

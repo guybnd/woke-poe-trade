@@ -55,7 +55,12 @@ impl Overlay {
             }
         }));
     }
-    pub(super) fn keys_failed(&mut self, keys: Vec<String>, cx: &mut Context<Self>) { self.health.failed = keys; self.see_health(cx) }
+    pub(super) fn keys_failed(&mut self, keys: Vec<String>, cx: &mut Context<Self>) {
+        // They're taken anew at every return to the game: said when it's another list.
+        if !keys.is_empty() && keys != self.health.failed { self.say(format!("hotkeys taken: {}", keys.join(", "))) }
+        self.health.failed = keys;
+        self.see_health(cx)
+    }
     /// Tells the icon what is wrong now, if that is something else.
     pub(super) fn see_health(&mut self, cx: &mut Context<Self>) {
         let builds = self.host.features.get::<Builds>().and_then(|h| h.state()).is_some_and(|s| !s.builds.is_empty());

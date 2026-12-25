@@ -65,8 +65,9 @@ export function toolKeys (repo, game) {
   const book = JSON.parse(fs.readFileSync(path.join(repo, `spike/native/crates/settings/data/poe${game}.json`), 'utf8'))
   return book.tools.filter(t => t.type === 'woke-net-worth' || !book.removed.includes(t.type)).flatMap(t => (t.keys ?? []).filter(k => (!k.games || k.games.includes(`poe${game}`)) && !LEFT_OUT[k.prop]).map(k => ({ tool: t.type, prop: k.prop, ...k.action, keep: !!k.keep, when: !!k.when })))
 }
-/** What the map search key pastes. In PoE 1 the page makes it from the mod a new player has marked good, "two Unique Bosses", and writes it over any other. */
-const MAP_TEXT = { 1: '"two"', 2: '"woke test map"' }
+/** What the map search key pastes. In PoE 1 the page makes it from the mod a new player has marked good, "two Unique Bosses", and writes it over any other. In PoE 2 nothing is marked good at first, so there is no search and no key: `bind` marks one. */
+const MAP_TEXT = { 1: '"two"', 2: '"ra co"' }
+const WANTED = { 'Monsters deal #% of Damage as Extra Cold': 'good' }
 /** Every key a player can set, with one each here: what it's called, the key, and what it does. `not`: keys that are taken; null for a hotkey that then gets none. */
 export function every (repo, game, not = []) {
   const free = KEYS.filter(k => !not.includes(k)), next = () => free.shift() ?? null
@@ -105,7 +106,7 @@ export function bind (c, keys, game) {
     } else wants(c, k.set[0], { [k.set[1]]: k.key })
   }
   const maps = keys.find(k => k.set?.[1] === 'regexHotkey')
-  if (maps) wants(c, 'woke-map-mods', game === 2 ? { poe2: { kind: 'waystone', regexText: { waystone: maps.line, tablet: '' } } } : { regexText: maps.line })
+  if (maps) wants(c, 'woke-map-mods', game === 2 ? { poe2: { tab: 'waystone', kind: 'waystone', waystone: { ratings: WANTED, highlight: 'good', autoTrim: true, mins: {} }, regexText: { waystone: maps.line, tablet: '' } } } : { regexText: maps.line })
 }
 
 /**

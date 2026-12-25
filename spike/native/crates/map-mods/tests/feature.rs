@@ -249,3 +249,29 @@ fn the_presets_stay_as_they_were_left_in_todays_app() {
         }
     }
 }
+
+/// The game takes the key while there is something to paste, and no longer.
+#[test]
+fn the_paste_key_is_there_while_a_mod_is_rated() {
+    for (game, list) in [(Game::Poe1, List::Maps), (Game::Poe2, List::Waystones)] {
+        // As a new player has it, with a key picked. A text nobody rated for is made anew, as today's page does once it's open.
+        let mut all = woke_settings::Book::of(game).default.clone();
+        let (key, own) = if game == Game::Poe2 { ("Monsters deal #% of Damage as Extra Cold", json!({ "kind": "waystone", "regexText": { "waystone": "\"an own text\"", "tablet": "" } })) } else { ("Players are Cursed with Temporal Chains", Value::Null) };
+        let w = json!({ "wmId": 77, "wmType": KIND, "wmTitle": "Map mods", "wmFlags": ["invisible-on-blur"], "wmWants": "hide", "hotkey": "Alt + M", "regexHotkey": "Ctrl + Alt + J", "regexText": "", "poe2": own });
+        all["widgets"].as_array_mut().unwrap().retain(|w| w["wmType"] != KIND);
+        all["widgets"].as_array_mut().unwrap().push(w);
+        let p = Play::new(game, all["widgets"].clone(), "Mirage");
+        let pastes = |p: &Play| { let mut now = all.clone(); now["widgets"] = p.app.settings()["widgets"].clone(); woke_settings::Settings::new(game, now).shortcuts().into_iter().find(|s| s.shortcut == "Ctrl + Alt + J").map(|s| format!("{:?}", s.action)) };
+        let until = |what: &str, ok: &dyn Fn(Option<&str>) -> bool| {
+            let end = Instant::now() + Duration::from_secs(10);
+            while !ok(pastes(&p).as_deref()) { assert!(Instant::now() < end, "{game:?} {what}: {:?}", pastes(&p)); std::thread::sleep(Duration::from_millis(5)) }
+        };
+        // PoE 1's new player wants the maps with two bosses; in PoE 2 nothing is rated good yet, so there is no search.
+        until("new", &|k| if game == Game::Poe2 { k.is_none() } else { k.is_some_and(|k| k.contains("two")) });
+        p.h.act(Do::Rate(list, vec![key.into()], Rating::Good));
+        // PoE 2's is the one that tools/test/parts/play-keys.mjs waits for.
+        until("rated", &|k| k.is_some_and(|k| k.contains(if game == Game::Poe2 { "\"ra co" } else { "ins$|two" })));
+        p.h.act(Do::Rate(list, vec![key.into(), "Area contains two Unique Bosses".into()], Rating::Ok));
+        until("nothing rated good", &|k| k.is_none());
+    }
+}

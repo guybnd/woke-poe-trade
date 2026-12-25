@@ -49,13 +49,14 @@ export function ways (all, line) {
   const best = Object.entries(all).map(([way, list]) => [way, Math.max(0, ...list.map(l => fits(l, line)))]), most = Math.max(...best.map(b => b[1]))
   return most ? best.filter(b => b[1] === most).map(b => b[0]) : []
 }
+const NOTES = /\bnote\(/
 /** The lines printed beside a note of the same words: they would come twice. */
 export function doubled (source) {
   const rows = noComments(source).split('\n')
   return rows.filter((row, i) => {
-    const what = /println!\("\{(\w+)(?::[^}]*)?\}"\)|println!\("\{\}", &?(\w+)\)/.exec(row), name = what?.[1] ?? what?.[2]
+    const what = /(?<!e)println!\("\{(\w+)(?::[^}]*)?\}"\)|(?<!e)println!\("\{\}", &?(\w+)\)/.exec(row), name = what?.[1] ?? what?.[2]
     if (!name) return false
-    const near = rows.slice(Math.max(0, i - 4), i + 5).map((r, k) => [Math.abs(k - Math.min(i, 4)), r]).filter(([d, r]) => d && new RegExp(String.raw`(?:\w+|\))\(&?(?:format!\("[^"]*\{)?${name}\b`).test(r)).sort((a, b) => a[0] - b[0])
-    return near.length > 0 && new RegExp(String.raw`(?:faults::note|\bsay|\b[Ll]og|\.write)\(&?(?:format!\("[^"]*\{)?${name}\b`).test(near[0][1])
+    const near = rows.slice(Math.max(0, i - 4), i + 5).map((r, k) => [Math.abs(k - Math.min(i, 4)), r]).filter(([d, r]) => (d || NOTES.test(r)) && new RegExp(String.raw`(?:\w+|\))\(&?(?:format!\("[^"]*\{)?${name}\b`).test(r)).sort((a, b) => a[0] - b[0])
+    return near.length > 0 && new RegExp(String.raw`(?:\bnote|\bsay|\b[Ll]og|\.write)\(&?(?:format!\("[^"]*\{)?${name}\b`).test(near[0][1])
   }).map(r => r.trim())
 }
