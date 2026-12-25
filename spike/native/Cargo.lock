@@ -7848,10 +7848,28 @@ name = "woke-net-worth"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "indexmap",
  "serde",
  "serde_json",
+ "woke-base",
+ "woke-choices",
+ "woke-clock",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
  "woke-net",
+ "woke-panel",
+ "woke-play",
+ "woke-search-rows",
  "woke-sessions",
+ "woke-settings",
+ "woke-ui",
+ "woke-window",
 ]
 
 [[package]]

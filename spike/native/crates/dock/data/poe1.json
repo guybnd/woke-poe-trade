@@ -893,8 +893,8 @@
   },
   "net-worth": {
    "name": "Net worth",
-   "art": null,
-   "fa": "fas fa-window-maximize"
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MX1d/8d7fea29d1/CurrencyDuplicate.png",
+   "fa": "fas fa-scale-balanced"
   }
  }
 }

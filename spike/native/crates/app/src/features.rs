@@ -26,6 +26,7 @@ use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsIcon, FlipsWindow
 use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_regex_library::{feature::Regexes, ui::RegexWindow};
 use woke_scrying::{feature::Scrying, ui::ScryingWindow};
+use woke_net_worth::{feature::NetWorth, ui::{NetWorthIcon, NetWorthWindow}};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_search::kept::Strategies;
 use woke_search_rows::{Offers, saved::{Keeps, SavedItems}};
@@ -73,6 +74,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>, drawn: Arc<Drawn>) {
     to.add(ItemInfo::default);
     to.add(Challenges::default);
     to.add(|| Scrying::new(Arc::new(crate::scrying::Trade(boss_runs::Asks { root }))));
+    to.add(|| NetWorth::new(Arc::new(boss_runs::Asks { root })));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -107,6 +109,10 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Challenges>() { to.add(move |at, w, cx| ChallengesWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Scrying>() { to.add(move |at, w, cx| ScryingWindow::new(h.clone(), at, w, cx)) }
+    if let Some(h) = of.get::<NetWorth>() {
+        let nights = of.get::<Sessions>();
+        to.add(move |at, w, cx| NetWorthWindow::new(at, h.clone(), nights.clone(), w, cx))
+    }
 }
 /// Tools with no window among the others, all of whose work is done here: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 2] = [GUIDE, woke_settings::opens::SEARCH];
@@ -124,6 +130,7 @@ pub fn searches(of: &Features) -> Vec<Arc<dyn Offers>> {
     }
     all.extend(woke_campaign::offers::all());
     all.extend(woke_mechanics::offers::all());
+    if let Some(h) = of.get::<NetWorth>() { all.extend(woke_net_worth::offers::all(&h)) }
     all
 }
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature
@@ -143,6 +150,7 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     if let Some(h) = of.get::<Labs>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(LabIcon::new(h)) as _), cx); }
     if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx); }
     if let Some(h) = of.get::<Sessions>() { to.add(&h, |h, _| Some(Box::new(SessionsIcon::new(h))), cx); }
+    if let Some(h) = of.get::<NetWorth>() { to.add(&h, |h, _| Some(Box::new(NetWorthIcon::new(h))), cx); }
     if let Some(h) = of.get::<Mechanics>() { to.add(&h, |h, _| Some(Box::new(MechanicsIcon::new(h))), cx); }
     if let Some(h) = of.get::<Essences>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(EssenceIcon::new(h)) as _), cx); }
     if let Some(h) = of.get::<Solver>() { to.add(&h, |h, game| (game == Game::Poe2).then(|| Box::new(SolverIcon::new(h)) as _), cx); }

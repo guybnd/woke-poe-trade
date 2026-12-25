@@ -161,9 +161,13 @@ impl Ink {
     pub fn box_of(&self, name: &str) -> Option<Entity<Field>> { self.box_of.as_ref().filter(|b| *b.0 == *name).map(|b| b.1.clone()) }
     /// Opens it with `now` in it, also while the game has the keyboard. Enter, or a press
     /// elsewhere, comes to the tool as `act(name, what was typed)`, Escape as nothing.
-    pub fn types(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> {
+    pub fn types(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> { self.opens(name, now, false) }
+    /// The same for words. Every letter comes to the tool as `act(name, the text)`, then
+    /// Enter as `act("name:enter", "")` or Escape as `act("name:escape", "")`; a press elsewhere only shuts it.
+    pub fn types_words(&self, name: &str, now: &str) -> impl Fn(&mut Window, &mut App) + use<> { self.opens(name, now, true) }
+    fn opens(&self, name: &str, now: &str, words: bool) -> impl Fn(&mut Window, &mut App) + use<> {
         let (play, tool, name, now) = (self.play.clone(), self.id, SharedString::from(name.to_string()), now.to_string());
-        move |w, cx| { let _ = play.update(cx, |p, cx| p.open_box(tool, name.clone(), &now, w, cx)); }
+        move |w, cx| { let _ = play.update(cx, |p, cx| p.open_box(tool, name.clone(), &now, words, w, cx)); }
     }
     /// The same for a part that has its own click.
     pub fn tells(&self, act: &str, arg: &str) -> impl Fn(&mut App) + use<> {
