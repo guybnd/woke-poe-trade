@@ -10,6 +10,8 @@ import { middle, part, player } from '../player.mjs'
 import { Picture, grown } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import { ITEMS, config, page as settingsPage } from './settings-page.mjs'
+import tradeWindows from './trade-windows.mjs'
+import { SEARCHES, TRADES, mustWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
 import { undoRemoved, wants } from './windows.mjs'
 
 const show = v => JSON.stringify(v)
@@ -46,7 +48,7 @@ export const EVERY = [
   ['woke-watchers-eye', "watcher's eye", '[data-qa="we-add-open"]', 1]
 ].map(([type, name, sign, game]) => ({ type, name, sign, game }))
 /** Drawn by the app itself: what looks into a window on the page doesn't find them there. */
-const OWN = ['woke-trade', 'woke-trade-searches', 'woke-boss-runs']
+const OWN = [TRADES, SEARCHES, 'woke-boss-runs']
 /** Those that the tools' page draws. */
 export const TOOLS = EVERY.filter(t => !OWN.includes(t.type))
 const nameOf = type => EVERY.find(t => t.type === type).name
@@ -151,7 +153,7 @@ const open = o => async ctx => {
 
 // ---- the parts ----
 
-const LIB = 'woke-regex-library', RE = 'woke-poe-re', TS = 'woke-trade-searches', MAPS = 'woke-map-mods', MARKET = 'woke-market-tracker', POB = 'woke-pob-builds', DECKS = 'woke-stacked-decks'
+const LIB = 'woke-regex-library', RE = 'woke-poe-re', MAPS = 'woke-map-mods', MARKET = 'woke-market-tracker', POB = 'woke-pob-builds', DECKS = 'woke-stacked-decks'
 const listOf = (w, game) => (game === 2 ? w.poe2?.entries : w.entries) ?? []
 const HOLDS = {
   1: { rare: ['Item', null], map: 'items/map-rare-t16.txt' },
@@ -231,7 +233,7 @@ const campaign = part('other-tool-windows/campaign', 120, "Campaign opens its pa
   finds.check('the entries were filled in, each with a number of its own', now && new Set(config(s).widgets.map(w => w.wmId)).size === config(s).widgets.length, show(bare.map(t => keptOf(s, t)?.wmId)))
 }, { covers: ['other-tool-windows/campaign'] })
 
-const regex = part('regex-and-search-tools', 170, 'A search added to the Regex library is found, sent to the game as Ctrl + F, paste and Enter once, removed and brought back. A trade link added in the settings opens in Trade searches. Two map mods make a search that is copied.', 'The trade site itself isn\'t asked for anything: only that its address is opened.', async (p, finds, ctx, s) => {
+const regex = part('regex-and-search-tools', 170, 'A search added to the Regex library is found, sent to the game as Ctrl + F, paste and Enter once, removed and brought back. A trade link added in the settings opens in Trade searches. Two map mods make a search that is copied.', 'The trade site itself isn\'t asked for anything: only that the link counts as opened.', async (p, finds, ctx, s) => {
   const has = async name => (await words(p, LIB, '[data-row^="s:"]')).some(r => r.includes(name))
   await p.must(LIB, nameOf(LIB))
   await tap(p, LIB, '[data-qa="regex-new"]')
@@ -285,13 +287,17 @@ const regex = part('regex-and-search-tools', 170, 'A search added to the Regex l
   }
   await p.key('Tab')
   await p.tidy()
-  await p.must(TS, nameOf(TS))
-  finds.check('the link is in Trade searches', await p.wait(async () => await count(p, TS, '[data-row^="s:"]', 'Woke test link') === 1, 5000), show((await words(p, TS, '[data-row^="s:"]')).slice(0, 6)))
-  finds.check('and in the settings file', await kept(p, s, TS, w => listOf(w, ctx.game).some(e => e.name === 'Woke test link' && e.url === link)))
-  await tap(p, TS, '[data-row^="s:"]', 'Woke test link')
-  const url = () => p.js(`${top(TS)}?.querySelector('webview')?.src ?? null`)
-  finds.check('it opens there, on the trade site', await p.wait(async () => /\/WokeTest1$/.test(await url() ?? '') && (await url()).startsWith('https://www.pathofexile.com/trade'), 4000), String(await url()))
-  await shut(p, finds, TS)
+  finds.check('the link is in the settings file', await kept(p, s, SEARCHES, w => listOf(w, ctx.game).some(e => e.name === 'Woke test link' && e.url === link)))
+  // The page alone (native-windows-parts.spec.ts) has no window of the app's own.
+  if (!ctx.pageAlone) {
+    await mustWindow(p, SEARCHES, 'trade searches')
+    const id = keptOf(s, SEARCHES) && listOf(keptOf(s, SEARCHES), ctx.game).find(e => e.name === 'Woke test link')?.id
+    finds.check('the link is in Trade searches', await spot(p, SEARCHES, `saved-${id}`, 5000) && says(p, SEARCHES, 'Woke test link'), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
+    // A test start asks no page of the trade site: that it opens there is counted, and the site stays by hand.
+    await tapIn(p, SEARCHES, `saved-${id}`)
+    finds.check('a click on it opens it, once', await kept(p, s, SEARCHES, w => listOf(w, ctx.game).find(e => e.id === id)?.openCount === 1))
+    finds.check('Trade searches shuts', await shutWindow(p, SEARCHES))
+  }
 
   // Map mods: two mods rated make a search for the game's box.
   await p.must(MAPS, nameOf(MAPS))
@@ -464,26 +470,6 @@ const building = part('path-of-building-files', 90, "The builds of the game's ow
   if (!await there('Woke new build')) await tap(p, POB, '[data-row]', 'Woke folder')
   finds.check('with the new build in it', await p.wait(() => there('Woke new build'), 5000), show(await words(p, POB, '[data-row]')))
 }, { covers: ['path-of-building-files'] })
-
-const live = part('alert-live-search', 90, "A new result of a live search is counted and heard, once, with the overlay shut.", 'Its results are a page of this PC. The real trade site is never asked.', async (p, finds, ctx, s) => {
-  await p.must(TS, nameOf(TS))
-  await tap(p, TS, '[data-row^="s:"]', 'Live one')
-  await instead(p, s, TS, s.pages.url('live'))
-  await sleep(3500)
-  await p.overlay(false)
-  const badge = () => p.place('dock', 'icon trade-live')
-  if (!finds.check('its icon is there while you play', await p.wait(badge, 5000), p.places('dock').map(a => a[0]).join(', '))) return
-  const heard = async ms => { let top = 0; for (const end = Date.now() + ms; Date.now() < end;) top = Math.max(top, +await p.act('sound 200') || 0); return top }
-  if (await p.act('sound 300') === 'none') return finds.unproven('this PC has nothing to play sound on')
-  const quiet = await heard(1000)
-  s.pages.fresh.push({ id: 1, name: 'New ring', price: '5 divine' })
-  const loud = await heard(6000), after = await heard(4000)
-  finds.check('nothing is heard before', quiet <= 2, `${quiet} of 1000`)
-  finds.check('the new one is heard', loud > 2, `${loud} of 1000`)
-  finds.check('and not again', after <= 2, `${after} of 1000`)
-  await p.overlay(true)
-  await p.keep('live-search')
-}, { covers: [] })
 
 const deck = part('stacked-decks', 120, "The session's cards with the saved prices, the dearest first. A price of your own moves its card, and both hold after the window was shut and after a restart.", 'The past sessions.', async (p, finds, ctx, s) => {
   s.lines(': Card drawn from the deck: <divination>{The Doctor}', ': Card drawn from the deck: <divination>{Rain of Chaos}', ': Card drawn from the deck: <divination>{The Nurse}')
@@ -816,21 +802,16 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
 /** `more`: the areas as testing/e2e/native-windows-parts.spec.ts plays them, with the settings each starts with. */
 export const SETTINGS = {
   tools: all,
-  bare: (c, game) => { all(c, game); c.widgets = c.widgets.filter(w => !['woke-campaign', 'woke-mechanics'].includes(w.wmType)) },
-  live: (c, game) => {
-    all(c, game)
-    const entry = { id: 1, name: 'Live one', url: `${SITE(game)}/a/live`, category: 'Rings', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }, list = { levelling: true, entries: [entry] }
-    wants(c, TS, { wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 10, y: 12 }, liveAlert: true, followLeague: false, ...(game === 2 ? { entries: [], poe2: list } : list) })
-  }
+  bare: (c, game) => { all(c, game); c.widgets = c.widgets.filter(w => !['woke-campaign', 'woke-mechanics'].includes(w.wmType)) }
 }
 export const putBuilds = (user, game, repo) => { const to = folder(user, game); fs.mkdirSync(to, { recursive: true }); fs.cpSync(path.join(repo, 'testing/fixtures', BUILDS[game].from), to, { recursive: true }) }
 
 const builds = ctx => ({ before: kept => putBuilds(path.join(kept, 'user'), ctx.game, ctx.repo) })
 const drawn = o => async ctx => { const s = await open(o)(ctx); s.lines = (...said) => ctx.logged(s.kept, ctx.game, said); return s }
 export default [
+  ...tradeWindows,
   { name: 'tool-windows', page: true, start: 90000, open: open(builds), parts: [others, regex, save, building, market, data] },
   { name: 'tool-windows-bare', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.bare(c, ctx.game) })), parts: [campaign] },
-  { name: 'tool-windows-live', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.live(c, ctx.game) })), parts: [live] },
   { name: 'tool-windows-poe1', page: true, games: [1], start: 90000, open: open(() => ({})), parts: [eight] },
   { name: 'tool-windows-decks', page: true, games: [1], start: 90000, open: drawn(() => ({})), parts: [deck] },
   { name: 'tool-windows-over', page: true, start: 90000, open: open(() => ({})), parts: [over] },

@@ -1,0 +1,250 @@
+// Trades and Trade searches, drawn by the app itself: the offers in the card over the game and in the window, the
+// sales log, an item's menu while the game has the keyboard, and the saved searches with a page beside them.
+// The offers are made up, and so is every page: the real trade site is never asked, with --live neither.
+import { NotReached } from '../runner.mjs'
+import { middle, part, player } from '../player.mjs'
+import { site } from '../site.mjs'
+import { sleep } from '../session.mjs'
+import { O, SEARCHES, SOLD, TRADES, cardOf, chat, inBox, menuLine, mustWindow, nextOf, offerOf, offersIn, openCard, openWindow, pressStep, says, shutWindow, spot, tapIn, whisper, windowOf, wordsIn } from './trades-read.mjs'
+import { wants } from './windows.mjs'
+
+const show = v => JSON.stringify(v), names = (p, box) => inBox(p, box).map(a => a[0]).join(', ') || 'nothing'
+const right = (p, at) => p.act(`right ${middle(at).map(Math.round).join(' ')}`)
+const hover = (p, at) => p.act(`move ${middle(at).map(Math.round).join(' ')}`)
+const step = async (p, who, box) => nextOf(offerOf(p, who, box))
+/** The menu that is up: an item's, or a row's. */
+const menuBox = p => p.place(O, 'menu') ?? p.place(O, 'item-menu')
+
+const offers = part('trades-window', 330, 'Whispers that come with every window shut are in the card and in the window, with their buyer, item and price. Invite, Trade and Thanks write one line each. A trade is in the log once with its price, can be removed, and comes back with Undo. One that was dismissed is in History. All of it is there after the window was shut and after a restart.', 'The game is a stand-in: nobody is invited. Whether the real game takes the lines.', async (p, finds, ctx, s) => {
+  const g = ctx.game, [a, b] = ['Window_buyer', 'Window_second'], unit = g === 1 ? 'c' : 'ex'
+  const win = (q = p) => windowOf(q, TRADES)
+  await p.got()
+  s.lines(whisper(g, a), whisper(g, b))
+  if (!finds.check('both whispers are on the card, with no window opened', await openCard(p) && await p.wait(() => offerOf(p, a) && offerOf(p, b), 4000), show(offersIn(p, cardOf(p)).map(o => o.words)))) return
+  await p.keep('trades-card')
+  await mustWindow(p, TRADES, 'trades')
+  await p.wait(() => offerOf(p, a, win()) && offerOf(p, b, win()), 3000)
+  for (const who of [a, b]) {
+    const o = offerOf(p, who, win())
+    finds.check(`the window has ${who} once, with item and price`, o?.listed === 1 && o.words.some(w => w.includes(SOLD[g].name)) && o.words.includes(`5 ${unit}`), show(o?.words))
+  }
+  await p.keep('trades-offers')
+
+  // The first who came is on top and shows its steps.
+  finds.check('Invite is next', await step(p, a, win()) === 'invite', show(offerOf(p, a, win())))
+  await p.got()
+  const press = async (word, line, then) => {
+    if (!win()) await mustWindow(p, TRADES, 'trades')
+    if (!offerOf(p, a, win())) throw new NotReached(`${a} isn't in the window: ${names(p, win())}`)
+    await pressStep(p, word, offerOf(p, a, win()).at)
+    await sleep(1500)
+    const { lines, clicks, got } = await chat(p)
+    finds.check(`${word} in the window writes "${line}" once`, show(lines) === show([line]), got || 'nothing')
+    finds.check(`the click on ${word} doesn't reach the game`, !clicks, got)
+    await openWindow(p, TRADES, 'trades')
+    if (then) finds.check(`after ${word}, ${then} is next`, await p.wait(async () => await step(p, a, win()) === then.toLowerCase(), 3000), show(offerOf(p, a, win())))
+  }
+  await press('Invite', `/invite ${a}`, 'Trade')
+  s.lines(`: ${a} has joined the area.`)
+  finds.check('the buyer is seen to be here', await p.wait(() => offerOf(p, a, win())?.here, 3000), show(offerOf(p, a, win())))
+  await press('Trade', `/tradewith ${a}`)
+  s.lines(': Trade accepted.')
+  finds.check('the accepted trade moves it on to Thanks', await p.wait(async () => await step(p, a, win()) === 'thanks', 3000), show(offerOf(p, a, win())))
+  await press('Thanks', `@${a} Thanks, have fun!`)
+  s.lines(`: ${a} has left the area.`)
+
+  // The other one is dismissed, brought back by Undo, and dismissed again.
+  const second = () => offerOf(p, b, win())
+  if (!await p.wait(() => Object.keys(second()?.steps ?? {}).length, 3000)) await p.click(middle(p.inside(O, second().at, 'item') ?? second().at))
+  const dismiss = async () => {
+    const at = await p.wait(() => second() && p.inside(O, second().at, 'dismiss'), 3000)
+    if (!at) throw new NotReached(`no way to dismiss ${b}: ${names(p, win())}`)
+    await p.click(middle(at))
+    return p.wait(() => second() && !Object.keys(second().steps).length, 3000)
+  }
+  finds.check('a click dismisses the other', await dismiss(), show(second()))
+  await tapIn(p, TRADES, 'note-undo')
+  finds.check('Undo brings it back', await p.wait(() => Object.keys(second()?.steps ?? {}).length, 3000), show(second()))
+  finds.check('and it can be dismissed again', await dismiss(), show(second()))
+  const dismissed = Date.now()
+
+  await tapIn(p, TRADES, 'tab-Log')
+  const sales = (q = p) => inBox(q, win(q)).filter(x => x[0].startsWith('sale-')).map(([, at]) => ({ at, words: wordsIn(q, at) }))
+  const sums = (q = p) => Object.fromEntries(['Today', 'League net', 'Sold', 'Spent'].map(n => [n, wordsIn(q, q.inside(O, win(q), n) ?? undefined)[0] ?? null]))
+  finds.check('the log has the trade once, with its price', await p.wait(() => sales().length === 1, 4000) && [a, `+5 ${unit}`].every(w => sales()[0].words.includes(w)) && sales()[0].words.some(w => w.includes(SOLD[g].name)), show(sales().map(x => x.words)))
+  const had = sums()
+  finds.check('its sums are those of that trade', /^\+.*[1-9]/.test(had.Today ?? '') && had.Today === had['League net'] && had.Today === `+${had.Sold}` && /^0\b/.test(had.Spent ?? ''), show(had))
+  await p.keep('trades-log')
+  if (sales().length === 1) {
+    const [x, y, , h] = sales()[0].at
+    await right(p, [x + 10, y, 20, h])
+    await menuLine(p, () => menuBox(p), 'Remove from the log')
+    finds.check('a trade is removed by its menu', await p.wait(() => !sales().length && spotNow(p, 'no-sales'), 3000), show(sales().map(x => x.words)))
+    finds.check('and with it its part of the sums', !/[1-9]/.test(sums().Today ?? '') || !sums().Today, show(sums()))
+    await tapIn(p, TRADES, 'note-undo')
+    finds.check('Undo puts it and the sums back', await p.wait(() => sales().length === 1 && show(sums()) === show(had), 3000), show([sales().map(x => x.words), sums()]))
+  }
+
+  finds.check('the window shuts by its own button', await shutWindow(p, TRADES))
+  if (!finds.check('and opens again', await openWindow(p, TRADES, 'trades'))) return
+  finds.check('still on the log, with the trade', await p.wait(() => sales().length === 1, 3000), names(p, win()))
+  await tapIn(p, TRADES, 'tab-Offers')
+  // An offer that ended stays in its place for a minute and a half.
+  const fold = await spot(p, TRADES, 'history', Math.max(5000, 100_000 - (Date.now() - dismissed)))
+  if (!finds.check('the dismissed one goes to History', fold && !second(), names(p, win()))) return
+  await tapIn(p, TRADES, 'history')
+  finds.check('History opens, with it and not with the one that traded', await p.wait(() => second(), 3000) && !offerOf(p, a, win()), show(offersIn(p, win()).map(o => o.words)))
+  await p.keep('trades-history')
+  await p.overlay(false)
+  // What was picked is written a moment later.
+  await sleep(2000)
+
+  const p2 = await ctx.again()
+  if (!finds.check('after a restart the window opens', await openWindow(p2, TRADES, 'trades'))) return
+  await tapIn(p2, TRADES, 'tab-Offers')
+  finds.check('after a restart History is still open, with the same one', await p2.wait(() => offerOf(p2, b, win(p2)), 5000) && offerOf(p2, b, win(p2)).listed === 1, names(p2, win(p2)))
+  await tapIn(p2, TRADES, 'tab-Log')
+  finds.check('and the log has its trade, with the same sums', await p2.wait(() => sales(p2).length === 1 && show(sums(p2)) === show(had), 5000), show([sales(p2).map(x => x.words), sums(p2)]))
+  await shutWindow(p2, TRADES)
+}, { covers: [] })
+const spotNow = (p, name) => { const w = windowOf(p, TRADES); return w && p.inside(O, w, name) }
+
+const menu = part('trades-item-menu', 90, "While the game has the keyboard, a right-click on an item in the offers' card opens the item's menu there. A click in it does what it says, the game stays in front and gets neither click, and its keys go on to it.", "What Price, Trade and Wiki open: that is the price check's own test.", async (p, finds, ctx, s) => {
+  const g = ctx.game, who = 'Menu_buyer', before = 'Woke test words'
+  s.lines(whisper(g, who))
+  await openCard(p)
+  const o = await p.wait(() => offerOf(p, who), 3000), item = o && p.inside(O, o.at, 'item')
+  if (!item) throw new NotReached(`no item in ${who}'s offer: ${names(p, cardOf(p))}`)
+  await p.got()
+  if (await p.act(`clip ${before}`) !== 'true') throw new NotReached("the clipboard can't be set")
+  await right(p, item)
+  if (!finds.check("the item's menu opens", await p.wait(() => menuBox(p) && p.inside(O, menuBox(p), 'Copy'), 3000), names(p, menuBox(p) ?? cardOf(p)))) return
+  finds.check('it has all it has elsewhere', ['Price', 'Trade', 'Wiki', 'Copy'].every(n => p.inside(O, menuBox(p), n)), names(p, menuBox(p)))
+  finds.check('the game is still in front', await p.front())
+  await p.keep('item-menu')
+  await p.click(middle(p.inside(O, menuBox(p), 'Copy')))
+  finds.check('Copy copies its name', await p.wait(async () => (await p.act('clip')).includes(SOLD[g].name), 2000), await p.act('clip'))
+  const got = await p.got()
+  finds.check('the game got no click of it', !/click|right|wheel/.test(got), got)
+  await p.key('K')
+  await sleep(300)
+  const keys = await p.got()
+  finds.check('a key pressed after goes to the game', keys.includes('K') && await p.front(), keys || 'nothing')
+  await p.act('move 5 5')
+}, { covers: [] })
+
+const typing = part('trade-searches-window', 150, 'The saved searches of the game are listed, and typing leaves those that fit. A click opens one beside the list. What is typed after a click in the page reaches only the page, and after a click in the filter only the list. Escape in the page goes back to the game. Close shuts the page and leaves the list.', "The trade site itself: the page is one of this PC. A real search stays for a player's own session.", async (p, finds, ctx, s) => {
+  const row = id => { const w = windowOf(p, SEARCHES); return w && p.inside(O, w, `saved-${id}`) }, said = s.site.said
+  await mustWindow(p, SEARCHES, 'trade searches')
+  if (!finds.check('the three searches are listed', await p.wait(() => row(1) && row(2) && row(3), 4000), names(p, windowOf(p, SEARCHES)))) return
+  finds.check('and none of the other game', !says(p, SEARCHES, 'Of the other game'), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
+  await p.keep('searches')
+  await tapIn(p, SEARCHES, 'filter')
+  await p.act('type belt')
+  finds.check('typing leaves the one that fits', await p.wait(() => row(2) && !row(1) && !row(3), 3000), names(p, windowOf(p, SEARCHES)))
+  await p.key('Ctrl+A'); await p.key('Delete')
+  finds.check('and without it all are back', await p.wait(() => row(1) && row(2) && row(3), 3000), names(p, windowOf(p, SEARCHES)))
+
+  said.length = 0
+  const alone = windowOf(p, SEARCHES)
+  await tapIn(p, SEARCHES, 'saved-1')
+  if (!finds.check('a click opens the page beside the list', await spot(p, SEARCHES, 'beside', 6000) && await p.wait(() => said.includes('up'), 12000), `${names(p, windowOf(p, SEARCHES))}; the page: ${show(said)}`)) return
+  finds.check('the window is as much wider, and the list still there', windowOf(p, SEARCHES)[2] > alone[2] * 1.2 && row(1) && row(3), show([alone, windowOf(p, SEARCHES)]))
+  await sleep(1500)
+  await p.keep('searches-beside')
+  const page = () => p.inside(O, windowOf(p, SEARCHES), 'beside')
+  const inPage = async () => { const [x, y, w, h] = page(); await p.click([x + w / 2, y + h * 0.6]); await sleep(500) }
+  const keys = () => said.filter(l => l.startsWith('key ')).map(l => l.slice(4))
+  await inPage()
+  finds.check('a click in the page reaches it', said.includes('click'), show(said))
+  await p.act('type belt')
+  finds.check('typing there reaches the page', await p.wait(() => show(keys()) === show(['KeyB', 'KeyE', 'KeyL', 'KeyT']), 3000), show(keys()))
+  finds.check('and not the filter', row(1) && row(3), names(p, windowOf(p, SEARCHES)))
+  said.length = 0
+  await tapIn(p, SEARCHES, 'filter')
+  await p.act('type belt')
+  finds.check('typing in the list filters again', await p.wait(() => row(2) && !row(1) && !row(3), 3000), names(p, windowOf(p, SEARCHES)))
+  finds.check('and the page hears none of it', !said.length, show(said))
+  await p.key('Ctrl+A'); await p.key('Delete')
+  await p.wait(() => row(1) && row(3), 3000)
+
+  await inPage()
+  finds.check('the overlay has the keyboard', !await p.front())
+  await p.key('Escape')
+  finds.check('Escape in the page goes back to the game', await p.wait(() => p.front(), 3000))
+  finds.check('the window opens again with its page', await openWindow(p, SEARCHES, 'trade searches') && await spot(p, SEARCHES, 'beside', 4000), names(p, windowOf(p, SEARCHES)))
+  await tapIn(p, SEARCHES, 'site-close')
+  finds.check('Close shuts the page', await p.wait(() => !page(), 3000), names(p, windowOf(p, SEARCHES)))
+  finds.check('and leaves the list, as wide as before', row(1) && Math.abs(windowOf(p, SEARCHES)[2] - alone[2]) < 8, show([alone, windowOf(p, SEARCHES)]))
+  finds.check('the window shuts', await shutWindow(p, SEARCHES))
+}, { covers: [] })
+
+/** The loudest the app was in that time. */
+const heard = async (p, ms) => { let top = 0; for (const end = Date.now() + ms; Date.now() < end;) top = Math.max(top, +await p.act('sound 200') || 0); return top }
+const live = part('alert-live-search', 120, 'A new result of a live search is counted on its icon and heard, once, with the overlay shut and its window too. Its card names it, and is seen after that. Stop ends it.', 'Its results are a page of this PC. The real trade site is never asked.', async (p, finds, ctx, s) => {
+  const g = ctx.game, icon = () => p.place('dock', 'icon trade-live'), card = () => p.place('dock', 'card trade-live'), found = SOLD[g].item
+  await mustWindow(p, SEARCHES, 'trade searches')
+  finds.check('no live search runs by itself', !icon() && !s.pages.said.length, show(s.pages.said))
+  await tapIn(p, SEARCHES, 'saved-9')
+  if (!await p.wait(() => s.pages.said.includes('up'), 12000)) throw new NotReached("the page of this PC never came up beside the list")
+  // What is there at first isn't new.
+  await sleep(3500)
+  await p.keep('live-beside')
+  await shutWindow(p, SEARCHES)
+  await p.overlay(false)
+  if (!finds.check('its icon is there while you play', await p.wait(icon, 5000), p.places('dock').map(a => a[0]).join(', '))) return
+  const sounds = await p.act('sound 300') !== 'none', quiet = sounds ? await heard(p, 1000) : 0
+  s.pages.fresh.push({ id: 1, name: found, price: SOLD[g].price })
+  const loud = sounds ? await heard(p, 6000) : await sleep(6000), after = sounds ? await heard(p, 4000) : 0
+  if (sounds) {
+    finds.check('nothing is heard before', quiet <= 2, `${quiet} of 1000`)
+    finds.check('the new one is heard', loud > 2, `${loud} of 1000`)
+    finds.check('and not again', after <= 2, `${after} of 1000`)
+  } else finds.unproven('this PC has nothing to play sound on')
+  await openCard(p, 'trade-live')
+  const inCard = name => card() && p.inside(O, card(), name)
+  finds.check('its card says there is a new one', await p.wait(() => inCard('new-results'), 2000), names(p, card()))
+  finds.check('and names it', inCard('result-0') && wordsIn(p, card()).includes(found), wordsIn(p, card()).join(', '))
+  await p.keep('live-card')
+  await p.act('move 5 5')
+  if (!await p.gone('dock', 'card trade-live')) throw new NotReached("the live search's card doesn't shut")
+  await openCard(p, 'trade-live')
+  finds.check('looked at once, it is seen', await p.wait(() => inCard('seen') && !inCard('new-results'), 2000), names(p, card()))
+  await right(p, icon())
+  await menuLine(p, () => p.place('dock', 'menu trade-live'), 'Stop live search')
+  finds.check('Stop ends it: the icon goes', await p.wait(() => !icon(), 4000), p.places('dock').map(a => a[0]).join(', '))
+  s.pages.fresh.push({ id: 2, name: found, price: SOLD[g].price })
+  await sleep(3000)
+  finds.check('and its page is asked no more', s.pages.fresh.length === 1, 'the page still takes new results')
+  await p.act('move 5 5')
+}, { covers: [] })
+
+// ---- the starts ----
+
+/** Both tools as a player has had them a while. `entries`: the saved searches of the played game. */
+const settings = (c, game, entries) => {
+  wants(c, TRADES, { anchor: { pos: 'tr', x: 98, y: 15 }, stepHotkey: null, busyHotkey: null, skipHotkey: null, ping: true, trackBuying: true, tab: 'offers' })
+  const other = [saved(5, 'Of the other game', 'http://127.0.0.1:9/')], list = l => ({ levelling: true, entries: l })
+  wants(c, SEARCHES, { anchor: { pos: 'tl', x: 4, y: 8 }, liveAlert: true, followLeague: false, ...list(game === 1 ? entries : other), poe2: list(game === 2 ? entries : other) })
+}
+const saved = (id, name, url) => ({ id, name, url, category: '', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null })
+/** `own`: a server of this PC's page, that lives as long as the start. */
+const open = (own, entries) => async ctx => {
+  const web = await own?.()
+  try {
+    const s = await player(ctx, { run: 'tools', title: `Woke trades ${ctx.game}`, saved: true, page: false, change: c => settings(c, ctx.game, entries?.(web) ?? []) })
+    s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
+    Object.assign(s, { site: web, pages: web })
+    const { after } = s
+    s.after = () => { web?.shut(); after?.() }
+    return s
+  } catch (e) { web?.shut(); throw e }
+}
+/** From the list of tool-windows.mjs, which names the parts of this file too: asked for at the start only. */
+const livePage = async () => (await import('./tool-windows.mjs')).pages()
+
+export default [
+  { name: 'trade-windows', page: true, start: 60000, open: open(), parts: [offers, menu] },
+  { name: 'trade-searches', page: true, start: 60000, open: open(site, w => [saved(1, 'Ring', w.url), saved(2, 'Belt', `${w.url}#belt`), saved(3, 'Amulet', `${w.url}#amulet`)]), parts: [typing] },
+  { name: 'trade-live', page: true, start: 60000, open: open(livePage, w => [saved(9, 'Live one', w.url('live', '', '/live'))]), parts: [live] }
+]

@@ -9,6 +9,7 @@ import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
 import { leaveReads } from './net-worth.mjs'
+import { SEARCHES, mustWindow, says, shutWindow, windowOf, wordsIn } from './trades-read.mjs'
 import { wants } from './windows.mjs'
 
 const O = 'overlay'
@@ -26,7 +27,7 @@ const ITEMS = {
 }
 const UNIQUES = [["Berek's Grip", "Berek's Pass"], ['Andvarius', 'Perandus Seal']]
 const LEAGUE = ['Testleague', 'Forbidden Rites']
-const CRAFT = 'woke-craft', SEARCHES = 'woke-trade-searches', WORTH = 'woke-net-worth', SEARCH = 'woke-search', MARKET = 'woke-market-tracker'
+const CRAFT = 'woke-craft', WORTH = 'woke-net-worth', SEARCH = 'woke-search', MARKET = 'woke-market-tracker'
 const inBox = ([x, y, w, h], [a, b]) => a >= x && a < x + w && b >= y && b < y + h
 
 /** The price check as a player has it: its words, boxes, tooltips and what it asked the trade site. */
@@ -1099,9 +1100,10 @@ const tools = {
       const list = () => { try { const t = widget(JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')), SEARCHES); return (ctx.game === 2 ? t?.poe2 : t)?.entries } catch { return null } }
       finds.check('the settings have it', await p.wait(() => list()?.some(e => e.name === name), 5000), `saved: ${JSON.stringify(list()?.map(e => e.name))}`)
       await c.rest()
-      await p.must(SEARCHES, 'trade searches')
-      finds.check('Trade searches has it', await p.wait(() => p.js(`${inTool(SEARCHES)}.includes(${JSON.stringify(name)})`), 8000, 200))
+      await mustWindow(p, SEARCHES, 'trade searches')
+      finds.check('Trade searches has it', await p.wait(() => says(p, SEARCHES, name), 8000, 200), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
       await p.keep('trade-searches')
+      await shutWindow(p, SEARCHES)
     }, { app: true }),
     of('shared-trade-limit', 120, "Net worth's trade allowance counts the price check's searches.", "That nothing goes past the limit is in small-price-check-bits.", async (c, finds, ctx) => {
       const { p } = ctx
@@ -1149,15 +1151,16 @@ const tools = {
         finds.check("it shuts the filter's window", await p.gone(O, 'loot-filter'))
         await none("the filter's window")
       }
-      await p.must(SEARCHES, 'trade searches')
+      await mustWindow(p, SEARCHES, 'trade searches')
       await p.must(CRAFT, 'craft')
       await p.got()
       await p.key('Ctrl+W')
       finds.check('from a tool it goes back to the game', await p.wait(() => p.front(), 3000))
-      finds.check('with no tool left over it', await p.wait(async () => !(await p.tools())?.length, 3000), (await p.tools())?.join(', '))
+      finds.check('with no tool left over it', await p.wait(async () => !(await p.tools())?.length && !windowOf(p, SEARCHES), 3000), [...await p.tools() ?? [], ...(windowOf(p, SEARCHES) ? ['Trade searches'] : [])].join(', '))
       await none('a tool')
       await p.overlay(true)
-      finds.check('and both are there again with the overlay', await p.wait(async () => await p.shows(CRAFT) && await p.shows(SEARCHES), 3000), (await p.tools())?.join(', '))
+      finds.check('and both are there again with the overlay', await p.wait(async () => await p.shows(CRAFT) && windowOf(p, SEARCHES), 3000), [...await p.tools() ?? [], windowOf(p, SEARCHES) ? 'Trade searches' : 'no Trade searches'].join(', '))
+      await shutWindow(p, SEARCHES)
       await p.overlay(false)
     }, { app: true }),
     of('uniques-by-name/search', 60, "A unique picked in Ctrl + Space is checked, without an item copied.", null, async (c, finds, ctx) => {

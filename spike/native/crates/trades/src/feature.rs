@@ -4,10 +4,10 @@
 use crate::book::{Offer, Reply};
 use crate::desk::{Desk, DockLine, Hands, Rows, Set};
 use crate::history::{Save, What};
-use crate::sales::{self, Sale};
+use crate::sales::{self, Sale, Totals};
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use woke_core::Game;
 use woke_feature::{Cx, Feature, Lane, Line, Log, Played, Sound, Unsent};
@@ -15,6 +15,8 @@ use woke_net::prices::book::PriceBook;
 use woke_net::prices::units::{PriceUnit, Rates};
 
 pub const KIND: &str = "woke-trade";
+/// Where today's page keeps whether History is open, in what was brought over from it: "1" or "0".
+pub const FOLD: &str = "woke.fold.trade.history";
 
 /// What outlasts the feature: a fault makes it anew, and nothing is announced twice.
 pub struct Around {
@@ -24,10 +26,22 @@ pub struct Around {
     /// What was given to the disk in the last minute, oldest first. One made anew reads the
     /// history at once, and may be there before it.
     given: Mutex<Vec<(i64, Game, What)>>,
+    /// Whether History stood open in the app you had, asked once: it counts until you fold or open it here.
+    open_before: OnceLock<bool>,
+    ask_before: Box<dyn Fn() -> bool + Send + Sync>,
 }
 const ON_ITS_WAY: i64 = 60_000;
 impl Around {
-    pub fn new(now: i64) -> Arc<Around> { Arc::new(Around { since: now.div_euclid(1000) * 1000, announced: Mutex::default(), given: Mutex::default() }) }
+    pub fn new(now: i64) -> Arc<Around> { Around::after(now, || false) }
+    /// `history_open`: whether it stood open in the app you had.
+    pub fn after(now: i64, history_open: impl Fn() -> bool + Send + Sync + 'static) -> Arc<Around> {
+        Arc::new(Around { since: now.div_euclid(1000) * 1000, announced: Mutex::default(), given: Mutex::default(), open_before: OnceLock::new(), ask_before: Box::new(history_open) })
+    }
+    fn set(&self, tool: &Value) -> Set {
+        let mut set = Set::of(tool);
+        if tool["historyOpen"].is_null() { set.history_open = *self.open_before.get_or_init(&self.ask_before) }
+        set
+    }
     fn give(&self, now: i64, game: Game, what: &What) {
         let mut all = self.given.lock().unwrap_or_else(|e| e.into_inner());
         all.retain(|g| now - g.0 < ON_ITS_WAY);
@@ -85,6 +99,8 @@ pub struct Shown {
     pub window: bool,
     /// The followed league's, newest first.
     pub sales: Arc<Vec<Sale>>,
+    /// Of all of them, added up as they change.
+    pub totals: Totals,
     pub sales_read: bool,
     pub sales_error: Option<String>,
     /// What sums are written with.
@@ -130,7 +146,7 @@ pub enum Do {
 /// A line that waits for the files it's measured against.
 struct Held { line: Line, live: bool }
 /// The desk of a game, and how far its files were read.
-struct Table { desk: Desk, ready: bool, tries: u8, held: Vec<Held>, /** The log was read back meanwhile. */ back: bool, league: Arc<Vec<Sale>>, /** What `league` was made of. */ made_of: (Arc<Vec<Sale>>, String) }
+struct Table { desk: Desk, ready: bool, tries: u8, held: Vec<Held>, /** The log was read back meanwhile. */ back: bool, league: Arc<Vec<Sale>>, totals: Totals, /** What both were made of. */ made_of: (Arc<Vec<Sale>>, String) }
 
 pub struct Trades { around: Arc<Around>, now: Game, tables: [Option<Table>; 2], prices: Arc<PriceBook>, unit: PriceUnit, look: Look }
 /// What of it is on screen, whichever game is played.
@@ -201,6 +217,7 @@ impl Trades {
         for t in self.tables.iter_mut().flatten().filter(|t| t.desk.game == self.now) {
             if !Arc::ptr_eq(&t.made_of.0, &t.desk.sales) || t.made_of.1 != league {
                 t.league = Arc::new(t.desk.league_sales(&league).into_iter().cloned().collect());
+                t.totals = Totals::of(t.league.iter());
                 t.made_of = (t.desk.sales.clone(), league.clone());
             }
         }
@@ -216,8 +233,8 @@ impl Trades {
     /// back is measured against them. `again`: the wait after a failed try is over.
     fn read(&mut self, again: bool, cx: &mut Cx<Self>) {
         let game = self.now;
-        let set = Set::of(&cx.tool(KIND));
-        let t = self.tables[game as usize].get_or_insert_with(|| Table { desk: Desk::new(game, set.clone()), ready: false, tries: 0, held: vec![], back: false, league: Arc::default(), made_of: (Arc::default(), String::new()) });
+        let set = self.around.set(&cx.tool(KIND));
+        let t = self.tables[game as usize].get_or_insert_with(|| Table { desk: Desk::new(game, set.clone()), ready: false, tries: 0, held: vec![], back: false, league: Arc::default(), totals: Totals::default(), made_of: (Arc::default(), String::new()) });
         t.desk.set = set;
         self.look.tell(&mut t.desk);
         if t.ready || (t.tries > 0 && !again) { return }
@@ -249,7 +266,7 @@ impl Feature for Trades {
     fn state(&self) -> Shown {
         let price = |n: &str| worth(&self.prices, n);
         let rates = self.prices.rates(self.unit);
-        let Some(t) = self.table() else { return Shown { game: self.now, offers: vec![], older: vec![], front: None, expanded: None, afk: false, in_dock: false, count: 0, unseen: false, here: false, lines: vec![], note: None, window: false, sales: Arc::default(), sales_read: false, sales_error: None, rates, rows: Rows::default(), step_key: None, on_log: false, history_open: false, prices_at: None } };
+        let Some(t) = self.table() else { return Shown { game: self.now, offers: vec![], older: vec![], front: None, expanded: None, afk: false, in_dock: false, count: 0, unseen: false, here: false, lines: vec![], note: None, window: false, sales: Arc::default(), totals: Totals::default(), sales_read: false, sales_error: None, rates, rows: Rows::default(), step_key: None, on_log: false, history_open: false, prices_at: None } };
         let d = &t.desk;
         let row = |o: &Offer| Row {
             value: sales::chaos(o.price.as_ref(), &price).map(|c| rates.price(c)).filter(|v| *v != crate::read::price_label(o.price.as_ref(), d.game)),
@@ -272,6 +289,7 @@ impl Feature for Trades {
             note: d.note().map(|n| Note { n: n.n, text: n.text.clone(), undo: n.has_undo() }),
             window: self.look.window,
             sales: t.league.clone(),
+            totals: t.totals,
             sales_read: d.sales_read,
             sales_error: d.sales_error.clone(),
             rates,
@@ -302,7 +320,7 @@ impl Feature for Trades {
         self.done(cx);
     }
     fn settings(&mut self, cx: &mut Cx<Self>) {
-        let set = Set::of(&cx.tool(KIND));
+        let set = self.around.set(&cx.tool(KIND));
         self.at_desk(cx, |d, _| d.set = set);
     }
     fn key(&mut self, _: &str, _: i64, what: &str, cx: &mut Cx<Self>) { self.at_desk(cx, |d, h| d.key(what, h)) }
