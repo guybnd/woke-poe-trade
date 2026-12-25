@@ -4,8 +4,6 @@
 // The page isn't on screen while you play: no animation frames here.
 import { computed, defineComponent, inject, nextTick, onMounted, onUnmounted, shallowReactive, shallowRef, watch } from 'vue'
 import type { PropType } from 'vue'
-import { ITEM_BY_REF } from '@/assets/data'
-import type { BaseType } from '@/assets/data'
 import { Host } from '@/web/background/IPC'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { dockArt, dockConfig, dockEntries, dockIcon, ensureDockConfig, holdOpen, runDismissals } from './dock'
@@ -30,10 +28,6 @@ import { clampUiSize, uiSize } from '../ui/ui-size'
 import { peekKey } from '../shared/key-peek'
 import { searchRequest } from '../search/widget'
 import { savedOpenRequest } from '../shared/saved-open'
-import { marketSearchRequest } from '../market/widget'
-import { openReportDialog } from '../app/report'
-import { runUpdateCheck } from '../settings/update-check'
-import { toast } from '../ui'
 
 ensureDockConfig()
 useZone()
@@ -455,18 +449,7 @@ const RAIL_ACTS: Record<string, (arg: string) => void> = {
   'panels-hidden': (on) => { panelsHidden.value = on === '1' },
   'ui-size': (size) => { uiSize.value = clampUiSize(Number(size)) },
   // What the app's Ctrl+Space asks of a tool that is still the page's.
-  'open-saved': (arg) => { savedOpenRequest.value = { ...JSON.parse(arg) as { tool: string, id: string }, at: Date.now() } },
-  'market': (name) => { marketSearchRequest.value = name },
-  'report': () => { openReportDialog() },
-  'updates': () => { runUpdateCheck().catch(() => {}) },
-  'craft': (arg) => { craftByName(JSON.parse(arg) as Parameters<typeof craftByName>[0]).catch(() => {}) }
-}
-async function craftByName ({ ns, name, x, y }: { ns: BaseType['namespace'], name: string, x: number, y: number }) {
-  const info = ITEM_BY_REF(ns, name)?.[0]
-  const { entryText, openCraft } = await import('../craft/open')
-  const text = info && await entryText(info)
-  if (text) openCraft(text, { x, y })
-  else toast(`Craft can't open ${name}`)
+  'open-saved': (arg) => { savedOpenRequest.value = { ...JSON.parse(arg) as { tool: string, id: string }, at: Date.now() } }
 }
 for (const [act, run] of Object.entries(RAIL_ACTS)) nativeActs.set(`rail:${act}`, run)
 onUnmounted(() => { for (const act of Object.keys(RAIL_ACTS)) nativeActs.delete(`rail:${act}`) })
