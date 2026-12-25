@@ -6,7 +6,9 @@ publish = false
 
 [dependencies]
 woke-base = { path = "../base" }
+woke-choices = { path = "../choices" }
 woke-core = { path = "../core" }
+woke-feature = { path = "../feature" }
 woke-net = { path = "../net" }
 woke-options = { path = "../options" }
 woke-searches = { path = "../searches" }

@@ -1,9 +1,9 @@
-//! One-line text and number fields. Grown from gpui's input example.
+//! Text and number fields of one line, and boxes of several. Grown from gpui's input example.
 use super::theme::{self, FAINT, GOLD_HI, Type, ca};
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementId, ElementInputHandler, Entity, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, GlobalElementId, Hsla, KeyBinding, LayoutId, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, Style, Subscription, Task, TextAlign, TextRun,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, Style, WrappedLine, Subscription, Task, TextAlign, TextRun,
     UTF16Selection, Window, actions, div, fill, point, prelude::*, px, relative, size,
 };
 use std::ops::Range;
@@ -11,7 +11,8 @@ use std::time::Duration;
 
 actions!(field, [
     Backspace, Delete, DeleteWord, Left, Right, WordLeft, WordRight, SelectLeft, SelectRight, SelectWordLeft,
-    SelectWordRight, SelectHome, SelectEnd, SelectAll, Home, End, Paste, Cut, Copy, Submit, StepUp, StepDown, Undo, Redo
+    SelectWordRight, SelectHome, SelectEnd, SelectAll, Home, End, Paste, Cut, Copy, Submit, StepUp, StepDown, Undo, Redo, RowUp, RowDown,
+    SelectUp, SelectDown
 ]);
 
 pub fn bind_keys(cx: &mut App) {
@@ -42,6 +43,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("enter", Submit, on),
         KeyBinding::new("up", StepUp, Some("Steps")),
         KeyBinding::new("down", StepDown, Some("Steps")),
+        KeyBinding::new("up", RowUp, Some("Lines")),
+        KeyBinding::new("down", RowDown, Some("Lines")),
+        KeyBinding::new("shift-up", SelectUp, Some("Lines")),
+        KeyBinding::new("shift-down", SelectDown, Some("Lines")),
     ]);
 }
 
@@ -89,6 +94,11 @@ pub struct Field {
     numeric: bool,
     /// Up, Down and the wheel step it: its owner does.
     steps: bool,
+    /// Several lines: Enter starts another, and it grows with what is in it.
+    tall: bool,
+    /// Each line as it was drawn, folded at the box's edge.
+    rows: std::rc::Rc<[WrappedLine]>,
+    row_height: Pixels,
     /// "Wheel steps it up or down", under it for a moment.
     peek: Option<Task<()>>,
     align: TextAlign,
@@ -123,7 +133,7 @@ impl Field {
             cx.notify()
         });
         Field {
-            past: Past::default(), focus, text: "".into(), placeholder: placeholder.into(), hint: FAINT.into(), numeric: false, steps: false, peek: None, align: TextAlign::Left,
+            past: Past::default(), focus, text: "".into(), placeholder: placeholder.into(), hint: FAINT.into(), numeric: false, steps: false, tall: false, rows: [].into(), row_height: px(16.), peek: None, align: TextAlign::Left,
             colour: theme::FG.into(), selected: 0..0, reversed: false, marked: None, line: None, bounds: None,
             scroll: px(0.), selecting: false, _focus: [on, off],
         }
@@ -131,6 +141,10 @@ impl Field {
     /// A min or max box.
     pub fn number(placeholder: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Field { numeric: true, align: TextAlign::Center, colour: GOLD_HI.into(), ..Field::new(placeholder, window, cx) }
+    }
+    /// A box of several lines, as high as its text. Give it a least height where it's drawn.
+    pub fn lines(placeholder: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Field { tall: true, ..Field::new(placeholder, window, cx) }
     }
     /// Up, Down and the wheel step it: `FieldEvent::Step`, and `wheel::notch` where it is drawn.
     pub fn stepped(mut self) -> Self {
@@ -220,7 +234,36 @@ impl Field {
         let word = rest.find(char::is_whitespace).unwrap_or(rest.len());
         at + word + (rest[word..].len() - rest[word..].trim_start().len())
     }
+    /// Where the cursor is drawn at `at`, from the box's corner.
+    fn spot_of(&self, at: usize) -> Point<Pixels> {
+        let (mut from, mut top) = (0, px(0.));
+        for row in self.rows.iter() {
+            if at <= from + row.len() { return row.position_for_index(at - from, self.row_height).unwrap_or_default() + point(px(0.), top) }
+            from += row.len() + 1;
+            top += row.size(self.row_height).height;
+        }
+        point(px(0.), px(0.))
+    }
+    fn index_of(&self, spot: Point<Pixels>) -> usize {
+        if self.text.is_empty() { return 0 }
+        let (mut from, mut top) = (0, px(0.));
+        for row in self.rows.iter() {
+            let high = row.size(self.row_height).height;
+            if spot.y < top + high { return from + row.closest_index_for_position(point(spot.x, (spot.y - top).max(px(0.))), self.row_height).unwrap_or_else(|i| i) }
+            from += row.len() + 1;
+            top += high;
+        }
+        self.text.len()
+    }
+    /// The same place a row up or down; the start or the end beyond the first and the last.
+    fn row_from(&self, by: f32) -> usize {
+        let spot = self.spot_of(self.cursor()) + point(px(0.), self.row_height * (by + 0.5));
+        if spot.y < px(0.) { 0 } else { self.index_of(spot) }
+    }
+    fn line_start(&self) -> usize { self.text[..self.cursor()].rfind('\n').map_or(0, |i| i + 1) }
+    fn line_end(&self) -> usize { self.text[self.cursor()..].find('\n').map_or(self.text.len(), |i| self.cursor() + i) }
     fn index_at(&self, position: Point<Pixels>) -> usize {
+        if self.tall { return self.bounds.map_or(0, |b| self.index_of(position - b.origin)) }
         match (&self.bounds, &self.line) {
             (Some(b), Some(line)) if !self.text.is_empty() => line.closest_index_for_x(position.x - b.left() - self.inset(b, line)),
             _ => 0,
@@ -288,7 +331,7 @@ impl Field {
         self.to_utf16(r.start)..self.to_utf16(r.end)
     }
     fn clean(&self, text: &str) -> String {
-        text.chars().filter(|c| if self.numeric { c.is_ascii_digit() || matches!(c, '.' | ',' | '-') } else { !c.is_control() }).collect()
+        text.chars().filter(|c| if self.numeric { c.is_ascii_digit() || matches!(c, '.' | ',' | '-') } else { !c.is_control() || self.tall && *c == '\n' }).collect()
     }
 }
 
@@ -335,8 +378,9 @@ impl EntityInputHandler for Field {
         self.marked = (end > start).then_some(start..end);
     }
     fn bounds_for_range(&mut self, r: Range<usize>, b: Bounds<Pixels>, _: &mut Window, _: &mut Context<Self>) -> Option<Bounds<Pixels>> {
-        let line = self.line.as_ref()?;
         let range = self.range_from_utf16(&r);
+        if self.tall { return Some(Bounds::new(b.origin + self.spot_of(range.start), size(px(1.), self.row_height))) }
+        let line = self.line.as_ref()?;
         let left = b.left() + self.inset(&b, line);
         Some(Bounds::from_corners(point(left + line.x_for_index(range.start), b.top()), point(left + line.x_for_index(range.end), b.bottom())))
     }
@@ -402,11 +446,66 @@ impl Element for FieldText {
     }
 }
 
+fn shape(field: &Field, width: Option<Pixels>, window: &Window) -> Vec<WrappedLine> {
+    let style = window.text_style();
+    let (text, color) = if field.text.is_empty() { (field.placeholder.clone(), field.hint) } else { (field.text.clone(), field.colour) };
+    let run = TextRun { len: text.len(), font: style.font(), color, background_color: None, underline: None, strikethrough: None };
+    window.text_system().shape_text(text, style.font_size.to_pixels(window.rem_size()), &[run], width, None).map(|l| l.into_vec()).unwrap_or_default()
+}
+/// The same for a box of several lines: as high as they are.
+struct LinesText(Entity<Field>);
+impl Element for LinesText {
+    type RequestLayoutState = ();
+    type PrepaintState = Vec<WrappedLine>;
+
+    fn id(&self) -> Option<ElementId> { None }
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> { None }
+    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&gpui::InspectorElementId>, window: &mut Window, _: &mut App) -> (LayoutId, ()) {
+        let mut style = Style::default();
+        style.size.width = relative(1.).into();
+        let field = self.0.clone();
+        let high = window.line_height();
+        (window.request_measured_layout(style, move |known, room, window, cx| {
+            let width = known.width.or(match room.width { gpui::AvailableSpace::Definite(w) => Some(w), _ => None });
+            let rows = shape(field.read(cx), width, window);
+            size(width.unwrap_or_default(), rows.iter().fold(px(0.), |h, l| h + l.size(high).height).max(high))
+        }), ())
+    }
+    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&gpui::InspectorElementId>, b: Bounds<Pixels>, _: &mut (), window: &mut Window, cx: &mut App) -> Vec<WrappedLine> { shape(self.0.read(cx), Some(b.size.width), window) }
+    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&gpui::InspectorElementId>, b: Bounds<Pixels>, _: &mut (), rows: &mut Vec<WrappedLine>, window: &mut Window, cx: &mut App) {
+        let focus = self.0.read(cx).focus.clone();
+        window.handle_input(&focus, ElementInputHandler::new(b, self.0.clone()), cx);
+        let high = window.line_height();
+        let rows = std::mem::take(rows);
+        let marks = self.0.update(cx, |f, _| {
+            (f.rows, f.row_height, f.bounds) = (rows.into(), high, Some(b));
+            if !focus.is_focused(window) { return vec![] }
+            if f.selected.is_empty() || f.text.is_empty() { return vec![fill(Bounds::new(b.origin + f.spot_of(if f.text.is_empty() { 0 } else { f.cursor() }) + point(px(0.), px(2.)), size(px(1.), high - px(4.))), GOLD_HI)] }
+            let (from, to) = (f.spot_of(f.selected.start), f.spot_of(f.selected.end));
+            let mut out = vec![];
+            let mut y = from.y;
+            while y <= to.y + px(0.5) {
+                let (l, r) = (if y == from.y { from.x } else { px(0.) }, if (y - to.y).abs() < px(0.5) { to.x } else { b.size.width });
+                out.push(fill(Bounds::from_corners(b.origin + point(l, y), b.origin + point(r, y + high)), ca(0xd4a64a, 0.35)));
+                y += high;
+            }
+            out
+        });
+        for m in marks { window.paint_quad(m) }
+        let mut at = b.origin;
+        let rows = self.0.read(cx).rows.clone();
+        for l in rows.iter() {
+            let _ = l.paint(at, high, TextAlign::Left, None, window, cx);
+            at.y += l.size(high).height;
+        }
+    }
+}
+
 impl Render for Field {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
-            .size_full().flex().items_center()
-            .key_context(if self.steps { "Field Steps" } else { "Field" }).track_focus(&self.focus).cursor(CursorStyle::IBeam)
+            .size_full().flex().map(|d| if self.tall { d.items_start() } else { d.items_center() })
+            .key_context(if self.steps { "Field Steps" } else if self.tall { "Field Lines" } else { "Field" }).track_focus(&self.focus).cursor(CursorStyle::IBeam)
             .text_color(self.colour)
             .on_action(cx.listener(|f, _: &Backspace, w, cx| f.erase(f.before(f.cursor()), w, cx)))
             .on_action(cx.listener(|f, _: &DeleteWord, w, cx| f.erase(f.word_before(f.cursor()), w, cx)))
@@ -419,17 +518,22 @@ impl Render for Field {
             .on_action(cx.listener(|f, _: &SelectRight, _, cx| f.select_to(f.after(f.cursor()), cx)))
             .on_action(cx.listener(|f, _: &SelectWordLeft, _, cx| f.select_to(f.word_before(f.cursor()), cx)))
             .on_action(cx.listener(|f, _: &SelectWordRight, _, cx| f.select_to(f.word_after(f.cursor()), cx)))
-            .on_action(cx.listener(|f, _: &SelectHome, _, cx| f.select_to(0, cx)))
-            .on_action(cx.listener(|f, _: &SelectEnd, _, cx| f.select_to(f.text.len(), cx)))
+            .on_action(cx.listener(|f, _: &SelectHome, _, cx| f.select_to(f.line_start(), cx)))
+            .on_action(cx.listener(|f, _: &SelectEnd, _, cx| f.select_to(f.line_end(), cx)))
             .on_action(cx.listener(|f, _: &SelectAll, _, cx| f.select_all_text(cx)))
-            .on_action(cx.listener(|f, _: &Home, _, cx| f.move_to(0, cx)))
-            .on_action(cx.listener(|f, _: &End, _, cx| f.move_to(f.text.len(), cx)))
-            .on_action(cx.listener(|_, _: &Submit, _, cx| cx.emit(FieldEvent::Submit)))
+            .on_action(cx.listener(|f, _: &Home, _, cx| f.move_to(f.line_start(), cx)))
+            .on_action(cx.listener(|f, _: &End, _, cx| f.move_to(f.line_end(), cx)))
+            .on_action(cx.listener(|f, _: &Submit, w, cx| if f.tall { f.replace_text_in_range(None, "\n", w, cx) } else { cx.emit(FieldEvent::Submit) }))
+            .on_action(cx.listener(|f, _: &RowUp, _, cx| f.move_to(f.row_from(-1.), cx)))
+            .on_action(cx.listener(|f, _: &RowDown, _, cx| f.move_to(f.row_from(1.), cx)))
+            .on_action(cx.listener(|f, _: &SelectUp, _, cx| f.select_to(f.row_from(-1.), cx)))
+            .on_action(cx.listener(|f, _: &SelectDown, _, cx| f.select_to(f.row_from(1.), cx)))
             .on_action(cx.listener(|_, _: &StepUp, _, cx| cx.emit(FieldEvent::Step(true))))
             .on_action(cx.listener(|_, _: &StepDown, _, cx| cx.emit(FieldEvent::Step(false))))
             .on_action(cx.listener(|f, _: &Paste, w, cx| {
                 if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
-                    f.replace_text_in_range(None, &text.replace(['\r', '\n'], " "), w, cx);
+                    let text = if f.tall { text.replace("\r\n", "\n").replace('\r', "\n") } else { text.replace(['\r', '\n'], " ") };
+                    f.replace_text_in_range(None, &text, w, cx);
                 }
             }))
             .on_action(cx.listener(|f, _: &Undo, _, cx| f.turn(true, cx)))
@@ -449,7 +553,7 @@ impl Render for Field {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .on_mouse_move(cx.listener(Self::mouse_move))
-            .child(FieldText(cx.entity()))
+            .child(if self.tall { LinesText(cx.entity()).into_any_element() } else { FieldText(cx.entity()).into_any_element() })
             .children(self.peek.as_ref().filter(|_| !crate::tips::gone(wheel::HINT)).map(|_| peek(self.bounds)))
             .children(crate::places::spot(|| format!("box {}", self.placeholder))).children(crate::places::word(|| self.text.clone()))
     }

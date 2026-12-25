@@ -383,9 +383,9 @@ pub fn performance(_: bool) -> Page {
     ])
 }
 pub fn debug(_: bool) -> Page {
-    Page::new("").part("", vec![
+    Page::new("").ask("app-log", Value::Null).part("", vec![
         Row::switch("keys", "Record all key presses", all("logKeys"), false),
-        Row::block("log", "Log", |see| text(&see.facts()["log"]).into()),
+        Row::block("log", "Log", |see| text(&see.get(&asked("app-log"))).into()),
     ])
 }
 pub fn about(poe2: bool) -> Page {

@@ -1,4 +1,5 @@
 //! Every page of Settings, said as rows.
+pub(crate) use general::module;
 mod general;
 mod lists;
 #[cfg(test)]
