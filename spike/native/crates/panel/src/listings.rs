@@ -366,7 +366,7 @@ impl Panel {
         // Filtered here, the columns are the filters' own.
         let own = matches!(l.now, Results::Narrowed(_)).then(|| self.columns());
         let columns = own.as_deref().unwrap_or(&l.columns);
-        let worth = Worth::from_book(&market.prices.book(), self.kit.unit(), &l.query.search.league);
+        let worth = Worth::of_listings(&market.prices.book(), self.kit.unit(), &l.query.search.league);
         let now = now_ms();
         let times: HashMap<String, u32> = grouped.iter().map(|g| (g.listing.id.clone(), g.listed_times)).collect();
         let plain: Vec<_> = grouped.iter().map(|g| g.listing.clone()).collect();

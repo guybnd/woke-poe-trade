@@ -1,7 +1,8 @@
-//! What a price is in chaos, whatever orb of either game it asks for. Every
-//! listing, sale and quote goes through this one.
+//! What a price is in chaos, whatever orb of either game it asks for. Your own
+//! listings and sales count in every orb ([`Worth::from_book`]). Other sellers' count
+//! in fewer, as today's app has it: [`Worth::of_listings`] and [`Worth::plain`].
 use super::book::{PriceBook, Query};
-use super::tags::{POE1_TAGS, POE2_TAGS};
+use super::tags::{POE1_TAGS, POE2_TAGS, is_listed};
 use super::units::{PriceUnit, Rates};
 use crate::trade::listing::Listing;
 use std::collections::HashMap;
@@ -30,6 +31,25 @@ impl Worth {
             if let Some(e) = book.exalt { other.entry("exalted".into()).or_insert(e); }
         }
         Worth { rates: book.rates(pick), other }
+    }
+
+    /// For the estimate of others' listings: an ask in an orb it doesn't count has no value.
+    pub fn of_listings(book: &PriceBook, pick: PriceUnit, league: &str) -> Worth {
+        let mut all = Worth::from_book(book, pick, league);
+        all.other.retain(|tag, _| is_listed(tag, book.poe2));
+        all
+    }
+
+    /// An ask in chaos, divines or PoE 2's exalts. In anything else it has no say in a
+    /// suggested price, nor in what an unidentified unique sells for.
+    pub fn plain(&self, l: &Listing) -> Option<f64> {
+        let rate = match l.price_currency.as_str() {
+            "chaos" => Some(1.0),
+            "divine" => self.rates.divine,
+            "exalted" => self.rates.exalt,
+            _ => None,
+        };
+        rate.map(|r| r * l.price_amount).filter(|c| *c > 0.0)
     }
 
     pub fn chaos(&self, amount: f64, currency: &str) -> Option<f64> {
