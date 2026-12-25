@@ -310,6 +310,18 @@ pub fn main() {
             p.r.shot(name);
             std::mem::forget(p);
         }
+        // By the keyboard: what is there under the mouse only comes up, and Enter does it.
+        let mut p = Play::new(out.clone(), game, tag, json!({}), vec![], vec![]);
+        for (who, what) in &four[..2] { p.wants(who, what) }
+        p.r.wait(four[1].0);
+        let was = p.app.chat.lock().unwrap().len();
+        let last = four[1].0;
+        for i in 0..14 { p.r.key("tab"); if [2, 3, 7, 13].contains(&i) { p.r.shot(&format!("offers-keyboard-{i}")) } }
+        p.r.key("enter");
+        p.until("invited by the keyboard", |a| a.chat.lock().unwrap().len() == was + 1);
+        assert_eq!(p.app.chat.lock().unwrap().last().unwrap(), &format!("/invite {last}"));
+        std::mem::forget(p);
+
         let mut p = Play::new(out.clone(), game, tag, json!({ "locked": true }), vec![], vec![]);
         p.r.wait("retry");
         p.r.shot("log-unread");

@@ -24,7 +24,7 @@ use text::*;
 use woke_core::GameData;
 use woke_net::table::detail::{self, ImplicitTable, LineKind, PropPart, Tone};
 use woke_net::table::tip::{TipItem, tip_item};
-use woke_ui::art;
+use woke_ui::{art, parts::passive};
 use woke_ui::theme::*;
 use woke_ui::widgets::picture;
 
@@ -451,4 +451,19 @@ pub fn words_tip(poe2: bool, frame: &'static str, name: String, sections: Vec<Ve
         let view = cx.new(|_| view).into();
         wrap(view, poe2, cx)
     }
+}
+/// A passive's, for `woke_ui::parts::passive::set`. Its stats have the game's underlined words.
+pub fn passive_tip(poe2: bool, of: &passive::Passive, window: &mut Window, cx: &mut App) -> AnyView {
+    use passive::Frame::*;
+    let look = Look::new(poe2, match of.frame { Keystone => "UNIQUE", Notable | Jewel | Ascendancy => "RARE", Small => "NORMAL" });
+    let kw = keywords(poe2);
+    let line = |spans: &[Span]| Rc::new(lay(spans, LINE_FACE, 420., false, window));
+    let stats: Vec<_> = of.stats.iter().flat_map(|s| s.lines()).filter(|l| !l.is_empty()).map(|l| line(&kw.spans(l, LINE_FACE, MAGIC))).collect();
+    let note: Vec<_> = of.note.lines().map(|l| line(&[span(l, LINE_FACE, look.label)])).collect();
+    let blocks: Vec<Block> = [stats, note].into_iter().filter(|l| !l.is_empty()).map(Block::Lines).collect();
+    let head = Head::read(&TipItem { name: of.name.to_string(), ..TipItem::default() }, &look, window);
+    let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None };
+    let view = cx.new(|_| view).into();
+    wrap(view, poe2, cx)
 }

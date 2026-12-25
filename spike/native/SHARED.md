@@ -97,6 +97,7 @@ impl Body for TradesWindow {
     fn head(&mut self, w, cx) -> Head { Head { hotkey, lights, updated, busy, keys, buttons, title } }  // asked for on every draw
     fn go(&mut self, to: &Value, w, cx) {}        // opened at a place: { "tab", "spot", .. }
     fn shown(&mut self, on: bool, cx) {}          // in sight, or gone
+    fn up(&mut self, on: bool, cx) {}             // the same, but minimized still counts
     fn back_out(&mut self, w, cx) -> bool { false } // Escape, after open menus
     fn key(&mut self, e, w, cx) -> bool { false }   // a key nobody in the window took
     fn search_box(&self) -> Option<Entity<Field>> { None } // where "/" goes
@@ -145,6 +146,10 @@ impl Body for TradesWindow {
   with no display, in both games' looks: clicks, drags, keys, and pictures of it. Use it
   from an example of your own (`#[path = "../../window/examples/stage/mod.rs"] mod stage;`,
   as `crates/window/examples/window.rs` does). Every port has one.
+- **`const ALONE: bool = true`** is for a card that is looked at and gone (the map check): while it's open
+  no other tool is drawn, nor covers anything, neither the loot filter nor a pinned check nor a page's
+  window, and opening any other tool shuts it. The others aren't shut; `shown` tells them.
+  It has no minimize button.
 - **The gear** goes to the tool's page in Settings. A tool whose window had none
   (`readonly` in its Widget.vue) says `const SETTINGS: bool = false`. The "?" is always
   there: `Head::keys` are the lines in it.
@@ -168,10 +173,17 @@ blocks and picture, with the mouse on them: `--example controls -- out/assets <f
 `item::names(div().id(..), Named::new(name).kind(type).variant(v), &at.popups, || vec![..the row's own lines..])`
 gives a row the game tooltip and the item's right-click menu; `item::art` is its
 picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
-("UniqueArmour"), for where a list knows it. `item::is(Is::Unique, name)` and
+("UniqueArmour"), for where a list knows it, and
+`.note(text)` puts your row's own lines under the tooltip's. `item::is(Is::Unique, name)` and
 `item::bases(unique)` answer what a name is. What a menu did ("Watching X", with
 Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
 a name is plain and its menu has the row's own lines only.
+
+**One item with its own mods** (a build's, a saved one): `item::whole(div().id(..), Whole { named, text, item }, &at.popups, || vec![])`
+gives the full tooltip and a menu whose Price checks that very item. `text` is the item as the
+game copies it, `item` as the trade site sends a listing's `item`. `item::whole_tip` is the
+tooltip alone, `item::check(text, at, w, cx)` a button that opens the price check.
+**A passive** has `.tooltip(passive::tip(poe2, Passive { name, stats, frame, note }))`.
 
 ### Another site in the window
 
@@ -262,7 +274,7 @@ All shared looks come from `woke_ui::parts`, by what they are:
 | A box that finds an item, with prices | `picker` |
 | A filter box; a bar for what scrolls | `search`; `scrollbar` |
 | An item by name; a price with its coin | `item`; `price` |
-| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented`; `bits::toggle` |
+| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented` (`segmented_told`: with words on hover); `bits::toggle` |
 | A menu or a popover | `popup` |
 | A note with Undo | `Say::Note` of your window, `Did` of a menu |
 | Stat tiles, a strip, bars, a small line, a chart, blocks, a picture to zoom | `tiles`, `strip`, `bars`, `spark`, `chart`, `blocks`, `zoomable` |
@@ -282,6 +294,36 @@ A table in a window, whole: `crates/window/examples/table.rs`. In short:
 - Sizes by `look::tall`, `look::row_height`; never a font or colour of your own
   (`crates/ui/LOOK.md`).
 - Every id is `placed(..)`, so the Windows script can find it.
+
+### A tool's settings (crates/options)
+
+A tool's page in Settings comes from its own crate: `options.rs` with
+`pub fn page(poe2: bool) -> Page`, and one line beside its window's in
+`crates/app/src/features.rs`. It says which settings there are, it draws nothing:
+
+```rust
+use woke_options::*;
+pub fn page(_poe2: bool) -> Page {
+    Page::new(crate::KIND).part("Offers", vec![
+        Row::switch("ping", "Ping on a new offer", tool("ping"), true).hint("A short sound when a buyer whispers you."),
+        Row::pick("bubble", "Keep the offer bubble", tool("bubbleSeconds"), 60, numbers(&[(30, "30 seconds"), (60, "1 minute")])).drop(),
+        Row::text("busy", "Busy reply", tool("replies.busy"), "One moment"),
+    ])
+}
+```
+
+- The Settings window draws every page alike and gives each row its search, Undo,
+  "changed, click to reset", and saving. A change is one edit of that one field.
+- **Its keys are there already**: they come from the settings' list of tools
+  (`ToolKey`). `Row::key` is for one that isn't in it.
+- **An old form, or one value a game**: `by(doc, get, put)`, with the same reading as
+  your `settings()`, and a `put` that writes only that field.
+- **The default stands in the row and in your `settings()`**: a test goes over every
+  row in both games and fails where they differ.
+- What no row fits draws itself: `Row::own`. It changes things through `Hands`, never
+  by itself, so Undo knows of it.
+- `when`: not there otherwise. `off`: there, but greyed. Facts that aren't settings
+  (signed in, the league list) are in `see.facts()`.
 
 ## 5. What a port changes elsewhere
 

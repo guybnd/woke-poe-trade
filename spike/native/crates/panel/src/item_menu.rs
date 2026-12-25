@@ -8,7 +8,7 @@ use super::item_tip::inspect::with_menu;
 use gpui::{AnyElement, AnyView, App, ClipboardItem, Context, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Window, anchored, deferred, div, prelude::*, px};
 use std::rc::Rc;
 use std::sync::Arc;
-use woke_core::{BaseType, GameData, Namespace, ParsedItem};
+use woke_core::{BaseType, GameData, Namespace, ParsedItem, parser::item::ItemRarity};
 use woke_net::prices::book::{Query, namespace_for_type};
 use woke_net::prices::units::PriceUnit;
 use woke_ui::parts::{item, on, popup};
@@ -262,29 +262,25 @@ impl Names {
         e.says = row.map(|r| book.rates(t.kit.as_ref().map(|k| k.unit()).unwrap_or_default()).unit_price(r.chaos));
         Some(e)
     }
-}
-impl item::Items for Names {
-    fn is(&self, what: item::Is, name: &str) -> bool {
-        let (ns, name) = match what {
-            item::Is::Unique => (Namespace::Unique, name.strip_prefix("Foulborn ").unwrap_or(name)),
-            item::Is::Gem => (Namespace::Gem, name),
-            item::Is::Card => (Namespace::DivinationCard, name),
-            item::Is::Item => (Namespace::Item, name),
-        };
-        self.data.items_by_ref(ns, name).is_some_and(|l| !l.is_empty())
+    /// One item: its own name in its rarity's colour, and what it is by the data.
+    fn whole(&self, of: &item::Whole, cx: &App) -> Option<Entry> {
+        let t = cx.try_global::<ties::Ties>()?;
+        let client = &t.market.as_ref()?.client;
+        let everyone = t.kit.as_ref().is_some_and(|k| !k.player().merchant_only);
+        let read = woke_core::parse(&self.data, &of.text).ok();
+        let (name, base) = (&*of.named.name, of.item["baseType"].as_str().or(of.item["typeLine"].as_str()).unwrap_or(""));
+        // The price check may not know an old unique: then it's what its name says.
+        let info = read.as_ref().map(|r| r.info.clone()).or_else(|| info_of(&self.data, name, of.named.kind.as_deref())).or_else(|| info_of(&self.data, base, None))?;
+        let mut e = Entry::new(&self.data, client, &self.league, &info, everyone);
+        e.colour = match read.as_ref().and_then(|r| r.rarity.as_ref()) { Some(ItemRarity::Rare) => RARE, Some(ItemRarity::Magic) => MAGIC, _ => e.colour };
+        e.name = name.into();
+        if let Some(k) = &of.named.kind { e.kind = Some(k.to_string()) }
+        if let Some(v) = &of.named.variant { e.variant = v.to_string() }
+        e.text = read.is_some().then(|| of.text.to_string());
+        e.check = read.map(Box::new);
+        Some(e)
     }
-    fn bases(&self, unique: &str) -> Vec<String> {
-        let all = self.data.items_by_ref(Namespace::Unique, unique.strip_prefix("Foulborn ").unwrap_or(unique)).unwrap_or_default();
-        all.iter().filter_map(|i| Some(i.unique.as_ref()?.base.clone())).collect()
-    }
-    fn picture(&self, of: &item::Named) -> Option<String> {
-        info_of(&self.data, &of.name, of.kind.as_deref()).map(|i| i.icon.clone()).filter(|i| !i.is_empty())
-    }
-    fn tip(&self, of: &item::Named, w: &mut Window, cx: &mut App) -> AnyView {
-        with_menu(super::by_name::kind_tip(&self.data, &of.name, of.kind.as_deref(), of.variant.as_deref()))(w, cx)
-    }
-    fn menu(&self, of: &item::Named, more: Vec<popup::Entry>, at: Point<Pixels>, popups: &Entity<popup::Popups>, _: &mut Window, cx: &mut App) {
-        let Some(e) = self.entry(of, cx) else { return popup::open_menu("item-menu", more, at, popups, cx) };
+    fn show(&self, e: Entry, more: Vec<popup::Entry>, at: Point<Pixels>, popups: &Entity<popup::Popups>, cx: &mut App) {
         if let Some(t) = ties::menu(cx) { t.menu_known(cx) }
         let (e, poe2, inner) = (Rc::new(e), self.data.is_poe2(), popups.clone());
         popups.update(cx, |p, cx| p.show("item-menu", at, cx, move |_, cx| {
@@ -302,5 +298,46 @@ impl item::Items for Names {
             let top = buttons(&e, poe2, acts, cx).flex_none().when(!more.is_empty(), |d| d.border_b_1().border_color(LINE));
             popup::menu_under(Some(top.into_any_element()), &inner, more.clone())
         }));
+    }
+}
+impl item::Items for Names {
+    fn is(&self, what: item::Is, name: &str) -> bool {
+        let (ns, name) = match what {
+            item::Is::Unique => (Namespace::Unique, name.strip_prefix("Foulborn ").unwrap_or(name)),
+            item::Is::Gem => (Namespace::Gem, name),
+            item::Is::Card => (Namespace::DivinationCard, name),
+            item::Is::Item => (Namespace::Item, name),
+        };
+        self.data.items_by_ref(ns, name).is_some_and(|l| !l.is_empty())
+    }
+    fn bases(&self, unique: &str) -> Vec<String> {
+        let all = self.data.items_by_ref(Namespace::Unique, unique.strip_prefix("Foulborn ").unwrap_or(unique)).unwrap_or_default();
+        all.iter().filter_map(|i| Some(i.unique.as_ref()?.base.clone())).collect()
+    }
+    fn picture(&self, of: &item::Named) -> Option<String> {
+        info_of(&self.data, &of.name, of.kind.as_deref()).map(|i| i.icon.clone()).filter(|i| !i.is_empty()).or_else(|| {
+            // A small file, read once and only for an item the data lacks.
+            let of_kind = super::files::NINJA_ART.read().filter(|_| !self.data.is_poe2())?.get(of.kind.as_deref()?)?;
+            Some(format!("https://web.poecdn.com/gen/image/{}", of_kind.get(&*of.name)?))
+        })
+    }
+    fn tip(&self, of: &item::Named, w: &mut Window, cx: &mut App) -> AnyView {
+        with_menu(super::by_name::kind_tip(&self.data, &of.name, of.kind.as_deref(), of.variant.as_deref(), of.note.as_deref()))(w, cx)
+    }
+    fn menu(&self, of: &item::Named, more: Vec<popup::Entry>, at: Point<Pixels>, popups: &Entity<popup::Popups>, _: &mut Window, cx: &mut App) {
+        let Some(e) = self.entry(of, cx) else { return popup::open_menu("item-menu", more, at, popups, cx) };
+        self.show(e, more, at, popups, cx)
+    }
+    fn whole_tip(&self, of: &item::Whole, w: &mut Window, cx: &mut App) -> AnyView {
+        if !super::item_tip::has_item_tip(&self.data, &of.item) { return self.tip(&of.named, w, cx) }
+        with_menu(super::item_tip::item_tip(self.data.clone(), of.item.clone()))(w, cx)
+    }
+    fn whole_menu(&self, of: &item::Whole, more: Vec<popup::Entry>, at: Point<Pixels>, popups: &Entity<popup::Popups>, _: &mut Window, cx: &mut App) {
+        match self.whole(of, cx) { Some(e) => self.show(e, more, at, popups, cx), None => popup::open_menu("item-menu", more, at, popups, cx) }
+    }
+    fn check(&self, text: &str, at: Point<Pixels>, w: &mut Window, cx: &mut App) -> bool {
+        let (Some(t), Ok(item)) = (ties::menu(cx), woke_core::parse(&self.data, text)) else { return false };
+        t.check(item, at * w.zoom(), cx);
+        true
     }
 }

@@ -9,6 +9,7 @@ import { useGameData } from '@/assets/data'
 import { setNewsGame } from './tab-bar/news'
 import { lootGame } from './loot-filter/loot-game'
 import { artGame } from './ui/ui-art'
+import { windowIsNative } from './shared/native'
 import { GAME_PROFILES, gameStoreName, toolGames, type Game, type GameChoice, type GameProfile } from './game-profile'
 
 export type { Game, GameChoice, GameProfile } from './game-profile'
@@ -64,5 +65,7 @@ export async function loadGame (setup = false): Promise<void> {
     } catch (e) {
       console.warn('[game] could not load the PoE 2 parts', e)
     }
+  } else if (!setup && windowIsNative('woke-campaign')) {
+    import('./campaign/log-health').then(m => { m.watchCampaignLog() }).catch(e => { console.warn('[game] could not load the game log check', e) })
   }
 }

@@ -98,6 +98,10 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     const KIND: &'static str;
     /// Its title bar has the gear, to its page in Settings. Not for one that had none (`readonly` in its Widget).
     const SETTINGS: bool = true;
+    /// While it's open no other tool's window is drawn or covers anything, today's page's neither, and
+    /// opening another shuts it: a card that is looked at and gone. They come back when it goes.
+    /// It can't be minimized.
+    const ALONE: bool = false;
     fn spec(poe2: bool) -> Spec;
     /// What its entry in the settings starts with, its keys, `anchor` and `wmTitle` too
     /// (its `widget.ts`): an object. An entry that lacks some of it is given that. A tool has one
@@ -110,6 +114,8 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     fn go(&mut self, _to: &Value, _: &mut Window, _: &mut Context<Self>) {}
     /// It came into sight, or went: the overlay, its X, and its title bar alone count.
     fn shown(&mut self, _on: bool, _: &mut Context<Self>) {}
+    /// The same, but minimized it is still there: for what goes on then.
+    fn up(&mut self, _on: bool, _: &mut Context<Self>) {}
     /// Escape: something of its own first (an open field, a detail). Menus are the frame's. False: nothing was open.
     fn back_out(&mut self, _: &mut Window, _: &mut Context<Self>) -> bool { false }
     /// A key nobody in the window took. True: it did something.
@@ -127,12 +133,14 @@ pub fn follow<F: Feature, B: 'static>(handle: &Handle<F>, cx: &mut Context<B>) {
 /// A body, whichever it is.
 trait Held {
     fn has_settings(&self) -> bool;
+    fn shrinks(&self) -> bool;
     fn view(&self) -> AnyView;
     fn focus(&self, cx: &App) -> FocusHandle;
     fn head(&self, w: &mut Window, cx: &mut App) -> Head;
     fn beside(&self, w: &mut Window, cx: &mut App) -> Option<Beside>;
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App);
     fn shown(&self, on: bool, cx: &mut App);
+    fn up(&self, on: bool, cx: &mut App);
     fn back_out(&self, w: &mut Window, cx: &mut App) -> bool;
     fn key(&self, e: &KeyDownEvent, w: &mut Window, cx: &mut App) -> bool;
     fn search_box(&self, cx: &App) -> Option<Entity<Field>>;
@@ -140,12 +148,14 @@ trait Held {
 }
 impl<B: Body> Held for Entity<B> {
     fn has_settings(&self) -> bool { B::SETTINGS }
+    fn shrinks(&self) -> bool { !B::ALONE }
     fn view(&self) -> AnyView { self.clone().into() }
     fn focus(&self, cx: &App) -> FocusHandle { self.focus_handle(cx) }
     fn head(&self, w: &mut Window, cx: &mut App) -> Head { self.update(cx, |b, cx| b.head(w, cx)) }
     fn beside(&self, w: &mut Window, cx: &mut App) -> Option<Beside> { self.update(cx, |b, cx| b.beside(w, cx)) }
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App) { self.update(cx, |b, cx| { b.go(to, w, cx); cx.notify() }) }
     fn shown(&self, on: bool, cx: &mut App) { self.update(cx, |b, cx| b.shown(on, cx)) }
+    fn up(&self, on: bool, cx: &mut App) { self.update(cx, |b, cx| b.up(on, cx)) }
     fn back_out(&self, w: &mut Window, cx: &mut App) -> bool { self.update(cx, |b, cx| b.back_out(w, cx)) }
     fn key(&self, e: &KeyDownEvent, w: &mut Window, cx: &mut App) -> bool { self.update(cx, |b, cx| b.key(e, w, cx)) }
     fn search_box(&self, cx: &App) -> Option<Entity<Field>> { self.read(cx).search_box() }

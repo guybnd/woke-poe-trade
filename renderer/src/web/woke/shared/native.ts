@@ -15,6 +15,10 @@ const STAYS = ['menu', 'price-check', 'woke-loot-filter']
 export function windowIsNative (wmType: string): boolean {
   return !STAYS.includes(wmType) && drawnNatively(wmType)
 }
+/** One of those that has the overlay to itself while it's open: every window of the page is out of sight. */
+export function windowIsAlone (wmType: string): boolean {
+  return windowIsNative(wmType) && ((globalThis as { wokeAlone?: string[] }).wokeAlone?.includes(wmType) ?? false)
+}
 /** The app shows its browser window for a tool the page opens by itself. */
 export function tellOpened (id: number, kind: string): void {
   (window as { wokeTell?: (what: object) => void }).wokeTell?.({ opened: { id, kind } })
@@ -58,6 +62,13 @@ export function filterKeyNatively (what: 'stricter' | 'looser' | 'reload'): bool
   if (!drawnNatively('woke-loot-filter')) return false
   const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
   app?.postMessage('!' + JSON.stringify({ filterKey: what }))
+  return app != null
+}
+// Ctrl+Space's row for a tool's hotkey, where that tool is all the app's.
+export function toolKeyNatively (wmType: string, target: string): boolean {
+  if (!windowIsNative(wmType)) return false
+  const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
+  app?.postMessage('!' + JSON.stringify({ toolKey: target }))
   return app != null
 }
 // Ctrl+Space in PoE 2: what the filter it draws does with these items, by key.

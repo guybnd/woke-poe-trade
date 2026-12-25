@@ -69,7 +69,7 @@ impl Tool for TradesIcon {
         let open = s.offers.iter().filter(|r| r.offer.is_open()).count();
         let mut menu = vec![];
         // Sends one chat line, from this click.
-        if let Some(o) = s.offers.iter().map(|r| &r.offer).find(|o| Some(&o.id) == s.front.as_ref()) && let Some(step) = o.next() { menu.push(Choice::new(format!("{} {}", replies::name(step), o.who), "fas fa-reply", "step").arg(o.id.clone())) }
+        if let Some(o) = s.offers.iter().map(|r| &r.offer).find(|o| Some(&o.id) == s.front.as_ref()) && let Some(step) = o.next() { menu.push(Choice::new(format!("{} {}", replies::name(step), o.who), "fas fa-reply", "step").arg(format!("{} {}", replies::name(step), o.id))) }
         menu.push(Choice { disabled: open == 0, ..Choice::new(if open > 1 { format!("Clear all {open} offers") } else { "Clear the offer".into() }, "fas fa-broom", "clear") });
         menu.push(Choice::new("Sound on new offers", "fas fa-volume-up", "ping").checked(pings(w)));
         Look {
@@ -96,7 +96,8 @@ impl Tool for TradesIcon {
     }
     fn act(&mut self, act: &str, arg: &str, w: &mut World) {
         match act {
-            "step" => if let Some(step) = self.state(w).and_then(|s| s.offers.iter().find(|r| r.offer.id == arg)?.offer.next()) { self.feature.act(Do::Reply(arg.into(), Reply::Step(step))) },
+            // The line that was clicked, or none: they may have come a step further under the mouse.
+            "step" => if let Some((name, id)) = arg.split_once(' ') && let Some(step) = self.state(w).and_then(|s| s.offers.iter().find(|r| r.offer.id == id)?.offer.next()).filter(|s| replies::name(*s) == name) { self.feature.act(Do::Reply(id.into(), Reply::Step(step))) },
             "clear" => self.feature.act(Do::ClearAll),
             "ping" => self.feature.act(Do::Ping(!pings(w))),
             "undo" => if let Ok(n) = arg.parse() { self.note_over = None; self.feature.act(Do::Undo(n)) },
