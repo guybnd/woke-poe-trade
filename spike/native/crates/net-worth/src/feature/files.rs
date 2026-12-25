@@ -14,6 +14,7 @@ use crate::value::{Stash, Worth};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use woke_feature::{Doc, Kept};
 use woke_sessions::saved::each;
 use woke_sessions::spend::Gain;
@@ -51,6 +52,7 @@ impl Small {
 
 /// What the windows show and a read is counted against. Let go of when nothing asks for it.
 pub struct Full {
+    pub number: u64,
     pub history: Doc<Shared<History>>,
     pub ledger: Doc<Shared<Ledger>>,
     pub gains: Doc<Shared<Gains>>,
@@ -83,17 +85,30 @@ pub struct Two {
     pub sync: Option<poe2::Sync>,
     pub points: Option<Arc<Vec<poe2::Point>>>,
     pub rows: Option<Arc<poe2::Rows>>,
+    /// The background said what it has. Not so before its first answer, and after the items were let go:
+    /// nothing is counted meanwhile, and `again` is when it's asked once more after it couldn't say.
+    pub heard: bool,
+    pub again: Option<i64>,
     /// The sync whose point is being saved.
     pub adding: Option<i64>,
     pub asked_points: bool,
     /// What it leaves out, and the names of what it can: `{ excluded, options }`.
     pub kinds: Arc<serde_json::Value>,
 }
+impl Two {
+    /// When the sync that is over was read, while its items are here.
+    pub fn done(&self) -> Option<i64> { self.sync.as_ref().filter(|s| !s.status.running && !s.items.is_empty())?.status.read_at }
+    /// It isn't a point of the chart yet: it came before the prices, or couldn't be saved.
+    pub fn owes_point(&self) -> bool { self.done().is_some_and(|at| self.points.as_ref().is_none_or(|p| !p.iter().any(|p| p.at == at))) }
+}
+/// A new number for each: an answer meant for one that was let go isn't another's.
+static NUMBER: AtomicU64 = AtomicU64::new(0);
 impl Full {
     pub fn new(league: &str, poe2: bool) -> Full {
         let c = collection(poe2);
         let d = |what: &str| format!("{league}{what}");
         Full {
+            number: NUMBER.fetch_add(1, Relaxed),
             history: Doc::new(c, league), ledger: Doc::new(c, &d("-ledger")), gains: Doc::new(c, &d("-gains")), prefs: Doc::new(c, &d("-prices")), base: Doc::new(c, &d("-baseline")), tabs: Doc::new(c, &d("-baseline-tabs")),
             listed: Doc::new(c, &d("-pending")), cheapest: Doc::new(c, &d("-cheapest")), runs: Doc::new(c, &d("-runs")),
             stash: None, stash_of: None, moved: false, saved: Arc::default(), saved_of: None, waiting: 0, worth: None, rows: Arc::default(), two: Two::default(),

@@ -48,6 +48,8 @@ pub trait App: Send + Sync + 'static {
     fn over(&self, _what: Value) {}
     /// An event for today's pages that are still open.
     fn tell_page(&self, topic: &str, data: Value);
+    /// The same for the features (`Features::told`).
+    fn tell_all(&self, _topic: &str, _data: Value) {}
     /// The folder with the newest data of that game: what `GameData::load` and its like take.
     fn data_root(&self, _game: Game) -> PathBuf { PathBuf::new() }
     /// Asks for poe.ninja's prices at once. How long it can't be asked yet: then nothing was done.
