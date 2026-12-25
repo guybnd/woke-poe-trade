@@ -271,10 +271,15 @@ const window = {
       }
       await p.keep('third-line')
       const at = middle(first.at(-1)[1]), under = () => lines().find(([, b]) => inBox(b, at))
-      const was = under()?.[0]
-      await p.act('wheel -120')
-      await c.quiet()
-      const now = under()
+      const was = under()?.[0], turned = async () => { await p.act('wheel -120'); await c.quiet(); return under() }
+      let now = await turned()
+      // Ten fit in a tall window: twenty don't.
+      if (now?.[0] === was && p.place(O, 'load-more')) {
+        await p.tap(O, 'load-more')
+        await p.wait(() => lines().length > 10, 5000)
+        await p.act(`move ${at.map(Math.round).join(' ')}`)
+        now = await turned()
+      }
       if (now?.[0] === was) throw new NotReached(`the wheel moved no line: ${lines().length} fit`)
       finds.check(`line ${now?.[0]}, brought there by the wheel, has its own`, ...await says(now && seller(now[1])))
       await p.keep('after-the-wheel')
