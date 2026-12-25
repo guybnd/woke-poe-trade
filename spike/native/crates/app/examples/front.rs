@@ -12,6 +12,11 @@
 //! after it, with and without a Ctrl + C sent to the game first. Which ways of asking does Windows still let through?
 //! It asks as the app may: no key is made up to get the front, and none of Windows' settings is changed.
 //!
+//! `front.exe copy`, for about two minutes: the same for three hotkeys, Ctrl + F9, Alt + F9 and F9, once the
+//! game was sent a Ctrl + C. Which key takes the right away, which documented way around it works, and what gives it back
+//! after a refusal? One case copies a text in the game's window: a text that was copied before is put back, and with
+//! anything else on the clipboard that case is left out.
+//!
 //! `front.exe clipboard`, for about 25 s: what does a copy in the game wait for while the program that
 //! copied last hangs, and who has the clipboard open then? A text that was copied before is put back,
 //! anything else isn't.
@@ -122,18 +127,21 @@ fn platform() {
         let raw = RegisterRawInputDevices(&[RAWINPUTDEVICE { usUsagePage: 1, usUsage: 6, dwFlags: RIDEV_INPUTSINK, hwndTarget: h }], size_of::<RAWINPUTDEVICE>() as u32);
         let hot = RegisterHotKey(None, 1, MOD_NOREPEAT, VK_F9.0 as u32);
         let with_ctrl = RegisterHotKey(None, 2, MOD_NOREPEAT | MOD_CONTROL, VK_F9.0 as u32);
-        println!("app: hotkey Ctrl + F9 {with_ctrl:?}");
+        let with_alt = RegisterHotKey(None, 3, MOD_NOREPEAT | MOD_ALT, VK_F9.0 as u32);
+        println!("app: hotkey Ctrl + F9 {with_ctrl:?}, Alt + F9 {with_alt:?}, clipboard {:?}", AddClipboardFormatListener(h));
         println!("app: raw input {raw:?}, hotkey F9 {hot:?}");
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             match m.message {
-                WM_HOTKEY if m.wParam.0 == 2 => asked_late(),
+                WM_HOTKEY if m.wParam.0 == ESCAPE as usize => asked_then("escape"),
+                WM_HOTKEY if LATE.lock().unwrap().is_some() => asked_late(),
                 WM_HOTKEY => back("hotkey"),
                 WM_BACK => back("nothing"),
                 WM_INPUT => {
                     let mut r = RAWINPUT::default();
                     let mut n = size_of::<RAWINPUT>() as u32;
                     GetRawInputData(HRAWINPUT(m.lParam.0 as *mut _), RID_INPUT, Some(&mut r as *mut _ as *mut _), &mut n, size_of::<RAWINPUTHEADER>() as u32);
+                    if r.header.dwType == RIM_TYPEKEYBOARD.0 && r.data.keyboard.VKey == b'W' as u16 && r.data.keyboard.Message == WM_KEYUP { asked_then("key") }
                     if r.header.dwType == RIM_TYPEKEYBOARD.0 && r.data.keyboard.VKey == VK_ESCAPE.0 && r.data.keyboard.Message == WM_KEYDOWN { back("escape") }
                 }
                 _ => {}
@@ -155,11 +163,16 @@ const WAYS: [(&str, &str); 5] = [
     ("allow", "AllowSetForegroundWindow for this program at the hotkey, then not joined"),
 ];
 /// As the app's thread between the hotkey and the overlay's answer: it goes on with its messages.
-fn pump(ms: u64) {
+fn pump(ms: u64) { pump_till(ms, || false) }
+fn pump_till(ms: u64, ends: impl Fn() -> bool) {
     let from = Instant::now();
     while from.elapsed() < Duration::from_millis(ms) {
         let mut m = MSG::default();
-        while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() { unsafe { DispatchMessageW(&m); } }
+        while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+            if m.message == WM_CLIPBOARDUPDATE { COPIED.store(true, SeqCst) }
+            unsafe { DispatchMessageW(&m); }
+        }
+        if ends() { return }
         wait(1);
     }
 }
@@ -177,8 +190,172 @@ fn try_front(big: HWND, join: bool) -> (bool, u32, bool) {
         (ok, e, on)
     }
 }
+/// The clipboard has changed since the hotkey.
+static COPIED: AtomicBool = AtomicBool::new(false);
+/// Escape as a hotkey, only after a refusal.
+const ESCAPE: i32 = 4;
+/// What gives the right back, for the next that happens.
+static THEN: Mutex<String> = Mutex::new(String::new());
+const F9: VIRTUAL_KEY = VK_F9;
+const C: VIRTUAL_KEY = VIRTUAL_KEY(b'C' as u16);
+/// The ways of `front.exe copy`.
+const AROUND: [(&str, &str); 13] = [
+    ("joined", "as the app does it"),
+    ("alone", "not joined"),
+    ("unlock", "LockSetForegroundWindow(LSFW_UNLOCK) at the hotkey, then joined"),
+    ("unlock-alone", "the same, not joined"),
+    ("any", "AllowSetForegroundWindow(ASFW_ANY) at the hotkey, then not joined"),
+    ("automation", "UI Automation's SetFocus on our window"),
+    ("clipboard", "joined, as WM_CLIPBOARDUPDATE comes; the game copies 80 ms after its C"),
+    ("clipboard-alone", "the same, not joined"),
+    ("helper", "a second program of ours, let through by AllowSetForegroundWindow at the hotkey"),
+    ("started", "a second program of ours, started at the hotkey and let through"),
+    ("switch", "SwitchToThisWindow"),
+    ("both", "joined to the game's thread and the window's, then SetForegroundWindow"),
+    ("active", "joined to both, then SetActiveWindow and SetFocus"),
+];
+/// Several keys in one go, as the app sends them.
+fn send(list: &[(VIRTUAL_KEY, bool)]) {
+    let list: Vec<INPUT> = list.iter().map(|(vk, down)| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: *vk, wScan: unsafe { MapVirtualKeyW(vk.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: if *down { KEYBD_EVENT_FLAGS(0) } else { KEYEVENTF_KEYUP }, ..Default::default() } } }).collect();
+    unsafe { SendInput(&list, size_of::<INPUT>() as i32) };
+}
+/// `copy_keys` in platform.rs.
+fn app_copies() {
+    let (ctrl, alt) = (down(VK_CONTROL), down(VK_LMENU));
+    let mut k = vec![];
+    if alt { k.push((VK_LMENU, false)) }
+    if !ctrl { k.push((VK_CONTROL, true)) }
+    k.extend([(C, true), (C, false)]);
+    if !ctrl { k.push((VK_CONTROL, false)) }
+    if alt { k.push((VK_LMENU, true)) }
+    send(&k);
+}
+/// All the player holds is up.
+fn let_go() -> bool { ![VK_CONTROL, VK_MENU, F9].into_iter().any(down) }
+/// Joined to the game's thread and the window's for one call.
+fn both(big: HWND, f: impl Fn() -> String) -> String {
+    unsafe {
+        let (me, fg, its) = (GetCurrentThreadId(), GetWindowThreadProcessId(front(), None), GetWindowThreadProcessId(big, None));
+        if SendMessageTimeoutW(front(), WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 250, None).0 == 0 { return "the game didn't answer".into() }
+        let on = [fg, its].map(|t| t != 0 && t != me && AttachThreadInput(me, t, true).as_bool());
+        let said = f();
+        for (t, on) in [fg, its].into_iter().zip(on) { if on { let _ = AttachThreadInput(me, t, false); } }
+        format!("{said}, joined {on:?}")
+    }
+}
+/// UI Automation has a thread of its own to call from.
+fn automation(big: isize) -> String {
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation};
+    std::thread::spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let done = (|| { let a: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?; a.ElementFromHandle(hwnd(big))?.SetFocus() })();
+        format!("{done:?}")
+    }).join().unwrap_or("it failed".into())
+}
+/// `front.exe asks <window>`: waits for its input to say so, and asks for the front for that window.
+fn asks(big: isize) {
+    println!("ready");
+    let _ = std::io::stdin().read_line(&mut String::new());
+    println!("{:?}", try_front(hwnd(big), false));
+}
+struct Asks(Child, BufReader<std::process::ChildStdout>);
+impl Asks {
+    fn new() -> Self {
+        let mut c = Command::new(std::env::current_exe().unwrap()).args(["asks", &BIG.load(SeqCst).to_string()]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let out = BufReader::new(c.stdout.take().unwrap());
+        Self(c, out)
+    }
+    fn line(&mut self) -> String { let mut l = String::new(); let _ = self.1.read_line(&mut l); l.trim().into() }
+    fn ask(&mut self) -> String { let i = self.0.stdin.as_mut().unwrap(); let _ = writeln!(i, "now"); let _ = i.flush(); self.line() }
+}
+impl Drop for Asks { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
+
+/// One case of `front.exe copy`, on the hotkey: `copy:<what is sent>:<way>:<what comes after a refusal>`.
+fn asked_copy(case: &str, key: &str, ms: u64, n: u32) {
+    let from = Instant::now();
+    let big = hwnd(BIG.load(SeqCst));
+    let [sends, way, then] = case.splitn(3, ':').collect::<Vec<_>>()[..] else { return };
+    COPIED.store(false, SeqCst);
+    let mut helper = None;
+    unsafe {
+        match way {
+            "unlock" | "unlock-alone" => println!("  app: LockSetForegroundWindow: {:?}", LockSetForegroundWindow(LSFW_UNLOCK)),
+            "any" => println!("  app: AllowSetForegroundWindow: {:?}", AllowSetForegroundWindow(u32::MAX)),
+            "helper" | "started" => {
+                let mut h = if way == "helper" { READY.lock().unwrap().take() } else { None }.unwrap_or_else(Asks::new);
+                println!("  app: AllowSetForegroundWindow: {:?}", AllowSetForegroundWindow(h.0.id()));
+                if way == "started" { h.line(); }
+                helper = Some(h);
+            }
+            _ => {}
+        }
+    }
+    let mut after: Vec<(VIRTUAL_KEY, bool)> = vec![];
+    if sends != "unlifted" && sends != "nothing" { send(&[(F9, false)]) }
+    match sends {
+        "copy" | "unlifted" => app_copies(),
+        // Its end only once the front was asked for.
+        "c-down" => {
+            let ctrl = down(VK_CONTROL);
+            if !ctrl { send(&[(VK_CONTROL, true)]); after.push((VK_CONTROL, false)) }
+            send(&[(C, true)]);
+            after.insert(0, (C, false));
+        }
+        "bare-c" => send(&[(C, true), (C, false)]),
+        "only-ctrl" => send(&[(VK_CONTROL, true), (VK_CONTROL, false)]),
+        "after" | "after-apart" => {
+            pump_till(300, let_go);
+            let all = [(VK_CONTROL, true), (C, true), (C, false), (VK_CONTROL, false)];
+            if sends == "after" { send(&all) } else { for k in all { send(&[k]); pump(2) } }
+        }
+        _ => {}
+    }
+    let left = ms.saturating_sub(from.elapsed().as_millis() as u64);
+    if way.starts_with("clipboard") { pump_till(400, || COPIED.load(SeqCst)) } else { pump(left) }
+    let (at, before) = (from.elapsed().as_millis(), front());
+    let held: Vec<&str> = [("Ctrl", VK_CONTROL), ("Alt", VK_MENU), ("F9", F9), ("C", C)].into_iter().filter(|k| down(k.1)).map(|k| k.0).collect();
+    through(false);
+    let said = unsafe {
+        match way {
+            "automation" => automation(big.0 as isize),
+            "helper" | "started" => helper.as_mut().map(Asks::ask).unwrap_or_default(),
+            "switch" => { SwitchToThisWindow(big, true); String::new() }
+            "both" => both(big, || format!("SetForegroundWindow returned {}", SetForegroundWindow(big).as_bool())),
+            "active" => both(big, || format!("SetActiveWindow {:?}, SetFocus {:?}", SetActiveWindow(big).is_ok(), SetFocus(Some(big)).is_ok())),
+            _ => format!("(yes, error, joined) = {:?}", try_front(big, matches!(way, "joined" | "unlock" | "clipboard"))),
+        }
+    };
+    if !after.is_empty() { send(&after) }
+    // Did it stay so, and has the window the keyboard too?
+    pump(120);
+    let got = front() == big;
+    let mut g = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+    let keys = unsafe { GetGUIThreadInfo(0, &mut g) }.is_ok() && g.hwndFocus == big;
+    let copied = if way.starts_with("clipboard") { format!(", the copy had come: {}", COPIED.load(SeqCst)) } else { String::new() };
+    println!("RESULT copy: {key}, {sends}, {way}: {} | asked after {at} ms with {held:?} down and {} in front{copied} | {said}, it has the keyboard: {keys}", if got { "GOT the front" } else { "REFUSED" }, if owner(before) == owner(hwnd(GAME.load(SeqCst))) { "the game" } else { "NOT the game" });
+    if got { unsafe { let _ = SetForegroundWindow(hwnd(GAME.load(SeqCst))); } }
+    if got || then == "-" { through(true) } else {
+        *THEN.lock().unwrap() = then.into();
+        if then == "escape" { println!("  app: Escape as a hotkey: {:?}", unsafe { RegisterHotKey(None, ESCAPE, MOD_NOREPEAT, VK_ESCAPE.0 as u32) }) }
+    }
+    println!("late {n} {}", if got { "got" } else { "refused" });
+}
+/// After a refusal: this has happened, so the front is asked for once more.
+fn asked_then(what: &str) {
+    if what == "escape" { let _ = unsafe { UnregisterHotKey(None, ESCAPE) }; }
+    { let mut then = THEN.lock().unwrap(); if *then != what { return } then.clear() }
+    let big = hwnd(BIG.load(SeqCst));
+    let alone = try_front(big, false);
+    let joined = (!alone.0).then(|| try_front(big, true));
+    println!("  app: after {what}, (yes, error, joined) = {alone:?}, then {joined:?}");
+}
+/// The helper that is there before the hotkey.
+static READY: Mutex<Option<Asks>> = Mutex::new(None);
+
 fn asked_late() {
     let Some((sends, ms, way, n)) = LATE.lock().unwrap().take() else { return };
+    if let Some(case) = sends.strip_prefix("copy:") { return asked_copy(case, &way, ms, n) }
     let (from, big) = (Instant::now(), hwnd(BIG.load(SeqCst)));
     if way == "allow" { println!("  app: AllowSetForegroundWindow: {:?}", unsafe { AllowSetForegroundWindow(std::process::id()) }) }
     // As platform.rs: the hotkey's main key goes up, and C with the Ctrl that is held.
@@ -288,6 +465,8 @@ fn app() {
             "keys" => to_front(hwnd(BIG.load(SeqCst))),
             "game" => { GAME.store(rest[0].parse().unwrap(), SeqCst); std::thread::spawn(platform); }
             "late" => *LATE.lock().unwrap() = Some((rest[0].into(), rest[1].parse().unwrap(), rest[2].into(), rest[3].parse().unwrap())),
+            "helper" => { let mut h = Asks::new(); h.line(); *READY.lock().unwrap() = Some(h) }
+            "then" => { *THEN.lock().unwrap() = String::new(); through(true) }
             "arm" => *ARMED.lock().unwrap() = Some((rest[0].into(), rest[1].into())),
             "ask" => unsafe { let _ = PostMessageW(Some(hwnd(PLATFORM.load(SeqCst))), WM_BACK, WPARAM(0), LPARAM(0)); },
             "gone" => for w in [&BIG, &SMALL] { let h = w.swap(0, SeqCst); if h != 0 { unsafe { let _ = ShowWindowAsync(hwnd(h), SW_HIDE); } } },
@@ -372,8 +551,15 @@ fn other(shy: bool) {
 
 static GOT: Mutex<Vec<&str>> = Mutex::new(vec![]);
 static LOUD: AtomicBool = AtomicBool::new(false);
+/// The game copies so many ms after its C; 0: not at all. And it heard Escape.
+static COPIES: AtomicU32 = AtomicU32::new(0);
+static ESCAPED: AtomicBool = AtomicBool::new(false);
 unsafe extern "system" fn game(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     if let Some(n) = message(m) && LOUD.load(SeqCst) { println!("  game: {n} ({:#x})", w.0); GOT.lock().unwrap().push(n) }
+    if m == WM_KEYDOWN && w.0 == VK_ESCAPE.0 as usize { ESCAPED.store(true, SeqCst) }
+    if m == WM_KEYDOWN && w.0 == C.0 as usize && COPIES.load(SeqCst) > 0 { let h = h.0 as isize; std::thread::spawn(move || { wait(COPIES.load(SeqCst) as u64); put(hwnd(h), Some("woke probe")) }); }
+    // Alt alone would open a menu, and stop there.
+    if m == WM_SYSCOMMAND && w.0 & 0xFFF0 == SC_KEYMENU as usize { return LRESULT(0) }
     unsafe { DefWindowProcW(h, m, w, l) }
 }
 fn mouse(flags: MOUSE_EVENT_FLAGS, dx: i32, dy: i32) {
@@ -535,6 +721,87 @@ impl Hand {
         self.tell("gone");
         for vk in [VK_F9, VK_CONTROL] { if down(vk) { key(vk, false) } }
     }
+    /// One case of `copy`: `hotkey` is what is held with F9, if anything. None: it never came to the ask.
+    fn copy_one(&mut self, hotkey: Option<VIRTUAL_KEY>, sends: &str, ms: u64, way: &str, then: &str) -> Option<bool> {
+        self.go(OFF);
+        press();
+        let name = match hotkey { Some(VK_CONTROL) => "Ctrl + F9", Some(_) => "Alt + F9", None => "F9" };
+        if front() != self.game { println!("RESULT skipped, in front is {}", named(front())); return None }
+        static CASE: AtomicU32 = AtomicU32::new(100_000);
+        let n = CASE.fetch_add(1, SeqCst);
+        let told = || LATER.lock().unwrap().iter().find(|l| l.0 == n).map(|l| l.1);
+        self.tell(&format!("late copy:{sends}:{way}:{then} {ms} {} {n}", name.replace(' ', "")));
+        println!("{name}, {ms} ms:");
+        if let Some(k) = hotkey { key(k, true); wait(15) }
+        key(F9, true);
+        wait(40);
+        key(F9, false);
+        if let Some(k) = hotkey { key(k, false) }
+        // The player walks on.
+        if sends == "walks" { wait(5); tap(VIRTUAL_KEY(b'W' as u16)) }
+        let from = Instant::now();
+        while told().is_none() && from.elapsed() < Duration::from_millis(3000) { wait(5) }
+        wait(60);
+        let got = told();
+        if got.is_none() { println!("RESULT copy: the hotkey wasn't heard, or the ask never ended: {name}, {sends}, {way}, {ms} ms") }
+        if got == Some(false) && then != "-" {
+            ESCAPED.store(false, SeqCst);
+            match then { "click" => press(), "escape" => tap(VK_ESCAPE), _ => tap(VIRTUAL_KEY(b'W' as u16)) }
+            wait(400);
+            println!("RESULT after a refusal of {name}, {}: our window {} | the game heard Escape: {}", match then { "click" => "a click on our window", "escape" => "Escape as a hotkey", _ => "a key let go in the game" }, if owner(front()) == self.app.id() { "GOT the front" } else { "did NOT get it" }, ESCAPED.load(SeqCst));
+            self.tell("then");
+            if front() != self.game { to_front(self.game); wait(100) }
+        }
+        got
+    }
+    fn copy(&mut self) {
+        let mut ms = 0u32;
+        let _ = unsafe { SystemParametersInfoW(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, Some(&mut ms as *mut _ as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
+        println!("the foreground lock timeout: {ms} ms");
+        const KEYS: [(&str, Option<VIRTUAL_KEY>); 3] = [("Ctrl + F9", Some(VK_CONTROL)), ("Alt + F9", Some(VK_LMENU)), ("F9", None)];
+        let began = Instant::now();
+        self.tell(&format!("game {}", self.game.0 as isize));
+        // A click on it is to bring it to the front.
+        self.tell("big activate");
+        let mut all: Vec<(String, Option<bool>)> = vec![];
+        println!("\nHow it is now: the key let go after 40 ms, the app copies");
+        for (name, k) in KEYS {
+            for ms in [20, 60, 100, 270] { let got = self.copy_one(k, "copy", ms, "joined", "-"); all.push((format!("now, {name}, {ms} ms"), got)) }
+            let got = self.copy_one(k, "copy", 100, "alone", "-");
+            all.push((format!("now, {name}, 100 ms, not joined"), got));
+        }
+        println!("\nWhat takes the right away: asked after 100 ms, or once all is sent");
+        for (name, k, sends) in [
+            ("Ctrl + F9", KEYS[0].1, "c-down"), ("F9", None, "c-down"), ("Ctrl + F9", KEYS[0].1, "unlifted"), ("F9", None, "unlifted"),
+            ("Ctrl + F9", KEYS[0].1, "after"), ("Ctrl + F9", KEYS[0].1, "after-apart"), ("F9", None, "after"),
+            ("F9", None, "bare-c"), ("F9", None, "only-ctrl"), ("Ctrl + F9", KEYS[0].1, "walks"), ("F9", None, "walks"),
+        ] {
+            for way in ["joined", "alone"] { let got = self.copy_one(k, sends, 100, way, "-"); all.push((format!("sent {sends}, {name}, {way}"), got)) }
+        }
+        println!("\nWays around it, after 100 ms");
+        let (before, empty) = (text(self.game), unsafe { CountClipboardFormats() } == 0);
+        for (way, what) in AROUND.into_iter().skip(2) {
+            println!("\n{way}: {what}");
+            let copies = way.starts_with("clipboard");
+            if copies && before.is_none() && !empty { println!("RESULT copy: {way} left out: what is on the clipboard couldn't be put back"); continue }
+            COPIES.store(if copies { 80 } else { 0 }, SeqCst);
+            for (name, k) in [KEYS[0], KEYS[2]] {
+                for _ in 0..2 {
+                    if way == "helper" { self.tell("helper") }
+                    let got = self.copy_one(k, "copy", 100, way, "-");
+                    all.push((format!("{way}, {name}"), got));
+                }
+            }
+            COPIES.store(0, SeqCst);
+        }
+        if let Some(t) = before { put(self.game, Some(&t)); } else if empty && open(self.game) { unsafe { let _ = EmptyClipboard(); let _ = CloseClipboard(); } }
+        println!("\nAfter a refusal");
+        for then in ["click", "escape", "key"] { for (_, k) in [KEYS[0], KEYS[2]] { self.copy_one(k, "copy", 100, "joined", then); } }
+        println!("\nIt took {} s", began.elapsed().as_secs());
+        for (name, got) in all { println!("RESULT table: {name}: {}", match got { Some(true) => "got", Some(false) => "refused", None => "?" }) }
+        self.tell("gone");
+        for vk in [F9, C, VK_CONTROL, VK_LMENU] { if down(vk) { key(vk, false) } }
+    }
     /// A copy of the game's, while the program that copied last hangs for 4 s: each call by itself.
     fn clipboard(&mut self) {
         let before = text(self.game);
@@ -599,6 +866,7 @@ impl Hand {
 fn main() {
     unsafe { let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); }
     if std::env::args().nth(1).as_deref() == Some("app") { return app() }
+    if std::env::args().nth(1).as_deref() == Some("asks") { return asks(std::env::args().nth(2).and_then(|w| w.parse().ok()).unwrap_or(0)) }
     if std::env::args().nth(1).as_deref() == Some("other") { return other(std::env::args().nth(2).as_deref() == Some("shy")) }
     for real in [w!("Path of Exile"), w!("Path of Exile 2")] {
         if unsafe { FindWindowW(None, real) }.is_ok_and(|h| !h.is_invalid()) { eprintln!("The game is open: close it first."); std::process::exit(2) }
@@ -609,10 +877,11 @@ fn main() {
     println!("game: process {}, app: process {}, screen {sw}x{sh}, {} dpi", std::process::id(), app.id(), unsafe { GetDpiForWindow(game) });
     let out = BufReader::new(app.stdout.take().unwrap());
     std::thread::spawn(move || for l in out.lines().map_while(Result::ok) {
-        if let Some(got) = l.strip_prefix("late ") { if let Some((n, got)) = got.split_once(' ') { LATER.lock().unwrap().push((n.parse().unwrap_or(u32::MAX), got == "got")) } } else if l.starts_with("RESULT late") { println!("{l}") } else { println!("  {l}") }
+        if let Some(got) = l.strip_prefix("late ") { if let Some((n, got)) = got.split_once(' ') { LATER.lock().unwrap().push((n.parse().unwrap_or(u32::MAX), got == "got")) } } else if l.starts_with("RESULT late") || l.starts_with("RESULT copy") { println!("{l}") } else { println!("  {l}") }
     });
     let mut h = Hand { app, game };
     if std::env::args().nth(1).as_deref() == Some("clipboard") { h.clipboard(); let _ = h.app.kill(); return }
+    if std::env::args().nth(1).as_deref() == Some("copy") { h.copy(); let _ = h.app.kill(); return }
     if std::env::args().nth(1).as_deref() == Some("late") { h.late(); let _ = h.app.kill(); return }
     if std::env::args().nth(1).as_deref() == Some("nobody") { h.nobody(); let _ = h.app.kill(); return }
 
