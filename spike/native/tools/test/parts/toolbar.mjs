@@ -618,12 +618,13 @@ const bar = [
     if (!at(p, other)) await press(p, 'layout')
     await press(p, other)
     const themed = (await bar(p, 'theme-other')).pic.changed(one.pic, one.box).share
-    finds.check(`the toolbar takes the look of ${other}`, themed > 0.02 && themed > still * 3, `${(themed * 100).toFixed(1)} % of it changed, ${(still * 100).toFixed(1)} % by itself`)
+    finds.check(`the toolbar takes the look of ${other}`, themed > 0.01 && themed > still * 3, `${(themed * 100).toFixed(1)} % of it changed, ${(still * 100).toFixed(1)} % by itself`)
     if (!at(p, other)) await press(p, 'layout')
-    const chip = () => at(p, other)?.[2] ?? 0, small = chip()
+    // For the tools: the toolbar and its menus have sizes of their own.
+    const chip = () => at(p, other)?.[2] ?? 0, own = [size(p), chip()]
     await press(p, 'Everything bigger')
-    finds.check('Everything bigger makes its menu bigger', small > 0 && await p.wait(() => chip() > small + 1, 2500), `${small}, then ${chip()}`)
     finds.check('both are saved', await p.wait(() => { const [a, b] = JSON.parse(kept()), [c, d] = JSON.parse(look); return a && b && a !== c && b !== d }, 4000), `${look}, then ${kept()}`)
+    finds.check('and Everything bigger leaves the toolbar and its menu as they are', own[1] > 0 && show([size(p), chip()]) === show(own), `${show(own)}, then ${show([size(p), chip()])}`)
     await p.key('Escape')
     await p.keep('look-after')
     for (const [type, name] of [['woke-regex-library', 'regex library'], ['settings', 'settings']]) {

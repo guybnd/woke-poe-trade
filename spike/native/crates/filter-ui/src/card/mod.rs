@@ -393,7 +393,7 @@ impl ItemCard {
             .child(div().body(XS).text_color(DIM).child(s.why.clone()).children(places::word(|| format!("card why: {}", s.why))))
             // Rules above that may catch it first, when the copy doesn't say (Vaal...).
             .when(!found.maybe.is_empty(), |d| d.child(div().placed("maybe").body(XS).text_color(WARN).child(found.maybe_label()).tooltip(tip(found.maybe_tip()))))
-            .child(div().num(XS).child(s.price.clone()))
+            .child(div().body(XS).child(s.price.clone()))
     }
     /// What the filter picks, Hide, and the steps on their number keys.
     fn bar(&self, s: &Says, lit: bool, cx: &mut Context<Self>) -> gpui::Div {
