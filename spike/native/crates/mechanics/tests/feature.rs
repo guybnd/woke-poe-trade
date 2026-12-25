@@ -68,13 +68,17 @@ fn an_evening_in_poe1() {
     all.prices(book(false, &[("Artifact", "Exotic Coinage", 2.), ("Artifact", "Burial Medallion", 3.), ("Fossil", "Hollow Fossil", 90.), ("Oil", "Golden Oil", 9.)]));
     let s = until("read back", &h, |s| here(s) == Some("expedition") && s.card.as_ref().is_some_and(|v| v.groups[0].rows.len() == 2));
     assert_eq!(s.prefs.tab, "delve", "what was read back leaves the window alone");
-    // The window is shut: only the card is worked out.
-    assert!(s.open.is_none() && s.vendor.is_none() && s.slots.is_empty());
+    // The window is shut, and what it opens with is ready.
+    let ready = s.open.clone().unwrap();
+    assert_eq!((&*ready.of.id, &*ready.groups[0].rows[0].of.name), ("delve", "Hollow Fossil"));
+    assert!(!s.looked_at && s.vendor.is_none() && s.slots.is_empty());
     hears(&all, "Tujen, the Haggler: Hail and well met.");
-    until("the vendor", &h, |s| s.vendor.as_deref() == Some("Tujen"));
+    // It goes along with you while it's shut too.
+    let ready = until("the vendor", &h, |s| s.vendor.as_deref() == Some("Tujen") && s.open.as_ref().is_some_and(|v| v.of.id == "expedition")).open.clone().unwrap();
 
     h.act(Do::Open(true));
-    until("the window", &h, |s| s.open.is_some());
+    let s = until("the window", &h, |s| s.looked_at);
+    assert!(Arc::ptr_eq(&ready, s.open.as_ref().unwrap()), "nothing is worked out again for its opening");
     h.act(Do::OpenHere);
     let s = until("where you are", &h, |s| s.prefs.tab == "expedition" && s.open.as_ref().is_some_and(|v| v.of.id == "expedition"));
     assert_eq!((&*s.open.as_ref().unwrap().of.id, &*s.open.as_ref().unwrap().groups[0].rows[0].of.name), ("expedition", "Burial Medallion"));
@@ -114,7 +118,12 @@ fn an_evening_in_poe1() {
     hears(&all, "Generating level 83 area \"MapWorldsStrand\" with seed 77");
     until("the hunter's map", &h, |s| here(s) == Some("bestiary"));
     h.act(Do::Open(false));
-    until("closed", &h, |s| s.open.is_none() && !s.looked_at);
+    until("closed", &h, |s| !s.looked_at);
+    // New prices while it's shut: it opens with those.
+    all.prices(book(false, &[("Fossil", "Hollow Fossil", 70.), ("Beast", "Craicic Chimeral", 50.)]));
+    h.act(Do::Edit(Edit::Tab("delve".into())));
+    let s = until("the new price", &h, |s| s.open.as_ref().is_some_and(|v| v.of.id == "delve" && v.groups[0].rows.iter().any(|r| r.chaos == 70.)));
+    assert!(!s.looked_at);
     assert!(all.stop(Duration::from_secs(5)));
 }
 #[test]
