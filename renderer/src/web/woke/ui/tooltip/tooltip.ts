@@ -6,6 +6,7 @@ import { tipZoom } from '../popup-zoom'
 import type { PobItem } from '../../pob-builds/widget'
 import type { ListingDetail } from '../../price-insight/listing-tip-detail'
 import type { DropSource, TipModel } from './tip-content'
+import { WEEK, pastOf } from '../../market/past'
 
 export interface GemTip {
   kind: 'gem'
@@ -28,8 +29,10 @@ export interface TipMarket {
   chaos: number
   // Which variant the price is for, when the caller didn't name one.
   variant?: string
-  // Over the 7 days of the graph, as a ratio: 0.12 is +12%.
+  // Over the graph's days, as a ratio: 0.12 is +12%.
   change: number | null
+  // How many days the graph covers (market/past.ts); a week when left out.
+  covers?: number
   graph: number[]
   // How many the caller holds (a stack, a stash line): the strip adds their value.
   count?: number
@@ -166,17 +169,19 @@ export function hideTipOnScroll () {
 }
 
 // A poe.ninja row as the price strip shows it: one's price, the change over
-// its 7-day line (the last point is the % change over the whole line), and
+// its line's days (the last point is the % change over the whole line), and
 // how many the caller holds.
 export function marketFromRow (
-  info: { chaos: number, variant?: string, graph?: Array<number | null> },
+  info: { chaos: number, variant?: string, graph?: Array<number | null>, recorded?: number[] },
   ref: { variant?: string, count?: number }
 ): TipMarket {
   const graph = (info.graph ?? []).filter((v): v is number => v != null)
+  const { covers } = pastOf(info.chaos, info)
   return {
     chaos: info.chaos,
     variant: ref.variant ? undefined : info.variant,
-    change: graph.length ? graph[graph.length - 1] / 100 : null,
+    change: covers ? graph[graph.length - 1] / 100 : null,
+    ...(covers && covers < WEEK ? { covers } : {}),
     graph,
     count: ref.count && ref.count > 1 ? ref.count : undefined
   }

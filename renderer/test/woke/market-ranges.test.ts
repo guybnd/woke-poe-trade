@@ -19,14 +19,14 @@ describe('price ranges', () => {
   })
 
   it("reads 1 and 3 days from poe.ninja's daily line", () => {
-    expect(ninjaRange(200, row().graph, 1).change).toBeCloseTo(25)
-    const three = ninjaRange(200, row().graph, 3)
+    expect(ninjaRange(200, row(), 1).change).toBeCloseTo(25)
+    const three = ninjaRange(200, row(), 3)
     expect(three.change).toBeCloseTo((2 / 1.4 - 1) * 100)
     expect(three.trend).toHaveLength(4)
     expect(three.trend[3]).toBe(200)
-    expect(ninjaRange(200, [null, 5], 3).change).toBeNull()
+    expect(ninjaRange(200, { graph: [null, 5] }, 3).change).toBeNull()
     // All zeros reads as no data, as at 7 days.
-    expect(ninjaRange(1, [0, 0, 0, 0, 0, 0, 0], 3).change).toBeNull()
+    expect(ninjaRange(1, { graph: [0, 0, 0, 0, 0, 0, 0] }, 3).change).toBeNull()
   })
 
   it('ends a saved line at the current price', () => {

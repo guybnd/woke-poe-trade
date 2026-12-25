@@ -1,7 +1,8 @@
 // The Market window: categories from poe.ninja's dense overview, rows with a
 // 7-day line, sorting, and filtering.
 import { describe, it, expect } from 'vitest'
-import { categoryGroups, categoryLabel, filterRows, parseCategory, sortRows, trendLine } from '@/web/woke/market/browser'
+import { pastOf } from '@/web/woke/market/past'
+import { categoryGroups, categoryLabel, filterRows, parseCategory, sortRows } from '@/web/woke/market/browser'
 import type { DenseChunk } from '@/web/woke/market/parse'
 import { slugForType } from '@/web/woke/market/types'
 
@@ -60,9 +61,9 @@ describe('market browser', () => {
   })
 
   it('makes no line from a broken graph', () => {
-    expect(trendLine(10, null)).toEqual([])
-    expect(trendLine(10, [1, 2, null])).toEqual([])
-    expect(trendLine(10, [-100, 0])).toEqual([10])
+    expect(pastOf(10, { graph: null }).days).toEqual([])
+    expect(pastOf(10, { graph: [1, 2, null] }).days).toEqual([])
+    expect(pastOf(10, { graph: [-100, 0] }).days).toEqual([{ ago: 0, chaos: 10 }])
   })
 
   it('sorts by value, name and change, with no change last', () => {

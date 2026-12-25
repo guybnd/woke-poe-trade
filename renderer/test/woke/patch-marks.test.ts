@@ -9,7 +9,7 @@ import SHIPPED from '../../public/data/league/patches.json'
 import { chartGeometry, pathPoints, placeLabels, timeX } from '@/web/woke/price-insight/history'
 import { sparkCoords, sparkMarks } from '@/web/woke/ui/spark-geo'
 import { graphTimes, rowRange, rowRangeTimes } from '@/web/woke/market/ranges'
-import { trendLine } from '@/web/woke/market/browser'
+import { pastOf } from '@/web/woke/market/past'
 import { lineTime as logLineTime } from '@/web/woke/campaign/log-tail'
 
 const lines = (name: string) => fixture(`client-logs/${name}`).split('\n').filter(l => l.trim() && !l.startsWith('#'))
@@ -203,7 +203,7 @@ describe('small price lines (Market): marks by time, even with gaps', () => {
   it('poe.ninja 7 days with a missing day keeps each value at its own day', () => {
     const now = day('12-03')
     const graph = [0, null, 5, null, null, 8, 10]
-    const trend = trendLine(100, graph)
+    const trend = pastOf(100, { graph }).days.map(d => d.chaos)
     const times = graphTimes(graph, 7, now)
     expect(times).toHaveLength(trend.length)
     expect(times.map(t => Math.round((now - t) / 86400e3))).toEqual([6, 4, 1, 0])

@@ -5,6 +5,7 @@ import type { PriceReview } from './step-hold'
 import { bigJump } from './step-hold'
 import type { CurrencyItem } from './loot-item'
 import { categoryOfNs, graphChaos, ninjaDoubt } from '../shared/price-trust'
+import { WEEK, daysText, pastOf } from '../market/past'
 import type { Category, NinjaDoubt } from '../shared/price-trust'
 
 // poe.ninja's row for an item: its 7-day line (% change, today last), and in
@@ -12,6 +13,8 @@ import type { Category, NinjaDoubt } from '../shared/price-trust'
 export interface NinjaRow {
   chaos: number
   graph?: Array<number | null>
+  // PoE 2: the days that line is of (market/past.ts).
+  recorded?: number[]
   vol?: number
   // PoE 2: the listings poe.ninja's price rests on.
   list?: number
@@ -139,6 +142,8 @@ export function topUniqueOf (it: CurrencyItem | undefined): { name: string, avg?
 export interface MoveTrust {
   // The week's prices (chaos each, today last), when poe.ninja has a line.
   week: number[]
+  // How long that is: "7 days", or "2 days" when there are no older prices.
+  over: string
   // The unique the week belongs to, when it isn't the row's own (an average).
   weekOf?: string
   // What poe.ninja's row says may be wrong (thin market, a one-day spike).
@@ -156,6 +161,7 @@ export function moveTrust (m: PriceReview, find: NinjaFind): MoveTrust {
   const week = w ? graphChaos(w.at ?? m.live, w.row.graph).filter((v): v is number => v != null && v > 0) : []
   return {
     week: week.length >= 2 ? week : [],
+    over: daysText(w ? pastOf(w.row.chaos, w.row).covers : WEEK),
     ...(w?.of && week.length >= 2 ? { weekOf: w.of } : {}),
     // An average's top unique only draws the line: it isn't the price.
     doubt: row ? doubtOfRow(row) : null,

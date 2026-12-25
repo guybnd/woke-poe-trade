@@ -13,7 +13,7 @@
         <img :class="$style.coin" :src="priceCoin(trend.price.currency)" :alt="trend.price.currency">
       </span>
       <span v-if="weekChange != null" :class="weekChange >= 0 ? 'w-up' : 'w-down'">{{ weekChange >= 0 ? '▲' : '▼' }}{{ Math.abs(weekChange) }}%</span>
-      <span class="w-dim">{{ t(':graph_7d') }}</span>
+      <span class="w-dim">{{ covers < WEEK ? `Last ${daysText(covers)}` : t(':graph_7d') }}</span>
       <span class="flex-1" />
       <a :class="$style.ninjaLink" :href="trend.url" target="_blank">Open on poe.ninja ↗</a>
       <button type="button" class="w-icon-btn" title="Fold into the title bar" @click="ninjaCardOpen = false">
@@ -38,6 +38,7 @@ import { ItemFilters } from '../filters/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
 import { ninjaCardOpen } from '@/web/woke/price-insight/view'
 import NinjaMarkButton from '@/web/woke/price-insight/NinjaMarkButton.vue'
+import { WEEK, daysText, pastOf } from '@/web/woke/market/past'
 import { ItemCategory } from '@/parser'
 
 export default defineComponent({
@@ -82,6 +83,7 @@ export default defineComponent({
 
       return {
         price: price,
+        covers: pastOf(trend.chaos, trend).covers,
         graph: trend.graph,
         change: deltaFromGraph(trend.graph),
         url: trend.url
@@ -96,10 +98,12 @@ export default defineComponent({
         ? displayRounding(price.min, fraction)
         : `${displayRounding(price.min, fraction)} ~ ${displayRounding(price.max, fraction)}`
     })
+    // The days the line covers: fewer than a week when there are no older prices (market/past.ts).
+    const covers = computed(() => trend.value?.covers ?? WEEK)
     // poe.ninja's line is the % change since the first day, so its last point is the week's change.
     const weekChange = computed(() => {
       const points = (trend.value?.graph ?? []).filter((p): p is number => p != null)
-      return points.length ? Math.round(points[points.length - 1]) : null
+      return covers.value ? Math.round(points[points.length - 1]) : null
     })
 
     return {
@@ -114,7 +118,7 @@ export default defineComponent({
         if (!t) return ''
         const ch = weekChange.value
         const coin = t.price.currency === 'chaos' ? 'c' : ` ${t.price.currency}`
-        return ['poe.ninja', `${priceText.value}${coin}${ch != null ? `, ${ch >= 0 ? 'up' : 'down'} ${Math.abs(ch)}% in 7 days` : ''}`,
+        return ['poe.ninja', `${priceText.value}${coin}${ch != null ? `, ${ch >= 0 ? 'up' : 'down'} ${Math.abs(ch)}% in ${daysText(covers.value)}` : ''}`,
           ninjaCardOpen.value ? 'Click to close the chart' : 'Click for the chart'].join('\n')
       }),
       openNinja () {
@@ -123,6 +127,9 @@ export default defineComponent({
       // poe.ninja prices this exact item, not just its base (rares) or a map tier.
       exact: computed(() => !isValuableBasetype(props.item) && props.item.category !== ItemCategory.Map),
       weekChange,
+      covers,
+      WEEK,
+      daysText,
       isValuableBasetype: computed(() => {
         return isValuableBasetype(props.item)
       }),

@@ -256,6 +256,12 @@ export function change24h (graph: Array<number | null> | undefined): number | nu
   return b / a - 1
 }
 
+// The same, only when there's a price from yesterday: PoE 2's line is the
+// app's own record, and the step after days it didn't run on isn't one day's.
+export function changeSinceYesterday (graph: Array<number | null> | undefined): number | null {
+  return graph && graph.length > 1 && graph[graph.length - 2] != null ? change24h(graph) : null
+}
+
 export interface PriceMove { key: string, name: string, icon?: string, change: number, valueChaos: number }
 
 // What today's price moves did to what you hold: the 3 biggest, either way.

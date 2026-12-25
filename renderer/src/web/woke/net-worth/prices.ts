@@ -4,6 +4,8 @@
 // trade price another window saved, else stays unpriced.
 import { usePoeninja } from '@/web/background/Prices'
 import { graphGaps, loadedDays, pricedOnlyToday } from '../market/parse'
+import { judgedGraph } from '../market/past'
+import type { PriceLine } from '../market/past'
 import { THIN_GAPS } from '../market/types'
 import { priceHistory } from './history'
 import { STACKED_DECK, cardCap, cardChance } from '../shared/card-cap'
@@ -16,7 +18,7 @@ import { isPoe2Data } from '@/assets/data'
 import { categoryOfSlug, gemVariant, giftLevel, isRolledMap, isUniqueFrame, mapBase, modKind } from './valuation'
 import type { Priced, PriceOf, StashItemLike } from './valuation'
 
-interface Row { name?: string, chaos: number, variant?: string, graph?: Array<number | null> }
+interface Row { name?: string, chaos: number, variant?: string, graph?: Array<number | null>, recorded?: number[] }
 
 // Gems by poe.ninja's variant (gemVariant), else the cheapest. A gem listed
 // at its own level (Awakened 5, Enlighten 3) is found by that first.
@@ -49,10 +51,10 @@ const linksOf = (r: Row): number => Number(LINKED.exec(r.variant ?? '')?.[1] ?? 
 // several. Left out: one poe.ninja had no price for on 3 of the last 7 days
 // (Arborix 6-linked at 1,740c on none of them, against 8c), and one under the
 // unlinked price. 6 links with no such row count as 5: never less than those.
-function linkedRow (rows: Row[], links: number, base: string, plain: Row | undefined, gapsOf: (graph: unknown) => number): Row | undefined {
+function linkedRow (rows: Row[], links: number, base: string, plain: Row | undefined, gapsOf: (row: PriceLine) => number): Row | undefined {
   const all = rows.filter(r => linksOf(r) === links)
   const own = all.filter(r => r.variant!.split(', ').includes(base))
-  const row = cheapestRow((own.length ? own : all).filter(r => gapsOf(r.graph) < THIN_GAPS))
+  const row = cheapestRow((own.length ? own : all).filter(r => gapsOf(r) < THIN_GAPS))
   if (row && !(plain && row.chaos < plain.chaos)) return row
   return links > 5 ? linkedRow(rows, links - 1, base, plain, gapsOf) : undefined
 }
@@ -75,7 +77,7 @@ export function ninjaPriceOf (): PriceOf {
   const days = loadedDays()
   // Thin market (poe.ninja had no price on 3+ of the last 7 days): one fake
   // listing can set its price (valuation.ts holds a sudden jump).
-  const gapsOf = (graph: unknown) => graphGaps(graph, days)
+  const gapsOf = (row: PriceLine) => graphGaps(judgedGraph(row), days)
   // For the drop-rate check on cards (shared/card-cap.ts).
   let deck: number | null | undefined
   const deckChaos = () => {
@@ -86,10 +88,10 @@ export function ninjaPriceOf (): PriceOf {
   function lookup (item: StashItemLike): Priced | null {
     const p = find(item)
     if (p) {
-      const gaps = gapsOf(p.graph)
+      const gaps = gapsOf(p)
       p.gaps = gaps
       if (gaps >= THIN_GAPS) p.thin = true
-      if (pricedOnlyToday(p.graph, days)) p.oneDay = true
+      if (pricedOnlyToday(judgedGraph(p), days)) p.oneDay = true
     }
     return p
   }
@@ -101,14 +103,14 @@ export function ninjaPriceOf (): PriceOf {
       const row = ninja.findPriceByQuery({ ns: 'DIVINATION_CARD', name: item.typeLine, variant: undefined })
       if (!row) return null
       const cap = cardCap(cardChance(item.typeLine), deckChaos())
-      return { chaos: row.chaos, category: 'cards', graph: row.graph, history: priceHistory('DIVINATION_CARD', item.typeLine), ...(cap != null ? { cap } : {}) }
+      return { chaos: row.chaos, category: 'cards', graph: row.graph, recorded: row.recorded, history: priceHistory('DIVINATION_CARD', item.typeLine), ...(cap != null ? { cap } : {}) }
     }
     // A Valdo Map: poe.ninja lists each by its own name ("Tempting Vine"), one
     // row each, all with variant "T0" (no other item row has it). An area name
     // can be an item's too ("Torture Cage"), so only that variant counts.
     if (item.typeLine === 'Valdo Map' && item.name) {
       const row = ninja.findPriceByQuery({ ns: 'ITEM', name: item.name, variant: VALDO_VARIANT })
-      return row ? { chaos: row.chaos, category: 'other', graph: row.graph } : null
+      return row ? { chaos: row.chaos, category: 'other', graph: row.graph, recorded: row.recorded } : null
     }
     if (isUniqueFrame(item.frame)) {
       const name = item.name || item.typeLine
@@ -118,20 +120,20 @@ export function ninjaPriceOf (): PriceOf {
         // poe.ninja doesn't list falls back to the plain jewel's row below.
         const forbidden = forbiddenQuery(name, item.mods ?? [])
         const fRow = forbidden && ninja.findPriceByQuery(forbidden)
-        if (forbidden && fRow) return { chaos: fRow.chaos, category: 'gear', graph: fRow.graph, history: priceHistory('ITEM', forbidden.name, forbidden.variant) }
+        if (forbidden && fRow) return { chaos: fRow.chaos, category: 'gear', graph: fRow.graph, recorded: fRow.recorded, history: priceHistory('ITEM', forbidden.name, forbidden.variant) }
         // Screams of the Desiccated: its shrine buffs' row (ShrineBelt list).
         // Buffs unread, unknown or not listed, or a Foulborn one (poe.ninja has
         // no Foulborn buff rows): the plain belt's row below.
         const shrine = shrineBeltQuery(name, item.mods ?? [])
         const sRow = shrine && ninja.findPriceByQuery(shrine)
-        if (shrine && sRow) return { chaos: sRow.chaos, category: 'gear', graph: sRow.graph, history: priceHistory('ITEM', shrine.name, shrine.variant) }
+        if (shrine && sRow) return { chaos: sRow.chaos, category: 'gear', graph: sRow.graph, recorded: sRow.recorded, history: priceHistory('ITEM', shrine.name, shrine.variant) }
         // Mageblood, Grand Spectrum: every row names the mod ("5 Flasks, Heavy
         // Belt"). Unread (no mod lines, unidentified): unpriced, never the
         // cheapest kind's (a 5-flask Mageblood counted as a 2-flask one).
         if (MOD_KEYED_UNIQUES.has(plainName)) {
           const key = modKeyedVariant(plainName, item.mods ?? [])
           const keyed = key ? (ninja.findPricesByName('UNIQUE', name) as Row[]).find(r => r.variant?.startsWith(`${key}, `)) : undefined
-          return keyed ? { chaos: keyed.chaos, category: 'gear', graph: keyed.graph, history: priceHistory('UNIQUE', name, keyed.variant) } : null
+          return keyed ? { chaos: keyed.chaos, category: 'gear', graph: keyed.graph, recorded: keyed.recorded, history: priceHistory('UNIQUE', name, keyed.variant) } : null
         }
       }
       const rows = ninja.findPricesByName('UNIQUE', name) as Row[]
@@ -144,28 +146,28 @@ export function ninjaPriceOf (): PriceOf {
       const row = (links >= 5 ? linkedRow(rows, links, item.baseType || item.typeLine, plain, gapsOf) : undefined) ?? plain ??
         // Only linked rows (Tabula Rasa, Shadowstitch): never for one known to have fewer links.
         (item.links == null || links >= 5 ? cheapestRow(rows.filter(r => !links || linksOf(r) <= links)) : undefined)
-      return row ? { chaos: row.chaos, category: 'gear', graph: row.graph, history: priceHistory('UNIQUE', name, row.variant) } : null
+      return row ? { chaos: row.chaos, category: 'gear', graph: row.graph, recorded: row.recorded, history: priceHistory('UNIQUE', name, row.variant) } : null
     }
     if (item.frame === 4) {
       const row = gemRow(ninja.findPricesByName('GEM', item.typeLine) as Row[], item) ??
         ninja.findPriceByQuery({ ns: 'GEM', name: item.typeLine, variant: undefined }) ?? undefined
-      return row ? { chaos: row.chaos, category: 'gear', graph: row.graph, variant: row.variant, history: priceHistory('GEM', item.typeLine, row.variant) } : null
+      return row ? { chaos: row.chaos, category: 'gear', graph: row.graph, recorded: row.recorded, variant: row.variant, history: priceHistory('GEM', item.typeLine, row.variant) } : null
     }
     // Currency, fragments, scarabs, essences, maps...: listed by name.
     const exact = ninja.findPriceByQuery({ ns: 'ITEM', name: item.typeLine, variant: undefined })
     if (exact) {
       // url: https://poe.ninja/poe1/economy/<league>/<category>/<item>
       const slug = exact.url.split('/')[6] ?? ''
-      return { chaos: exact.chaos, category: categoryOfSlug(slug), graph: exact.graph, history: priceHistory('ITEM', item.typeLine) }
+      return { chaos: exact.chaos, category: categoryOfSlug(slug), graph: exact.graph, recorded: exact.recorded, history: priceHistory('ITEM', item.typeLine) }
     }
     const rows = ninja.findPricesByName('ITEM', item.typeLine) as Row[]
     // A Wombgift: its own level's row; that one missing, or its level unread, a map drop's.
     const level = giftLevel(item)
     const gift = rows.find(r => level != null && r.variant === level) ?? rows.find(isMapDropRow)
-    if (gift) return { chaos: gift.chaos, category: 'other', graph: gift.graph, variant: gift.variant, history: priceHistory('ITEM', item.typeLine, gift.variant) }
+    if (gift) return { chaos: gift.chaos, category: 'other', graph: gift.graph, recorded: gift.recorded, variant: gift.variant, history: priceHistory('ITEM', item.typeLine, gift.variant) }
     const any = cheapestRow(rows
       .filter(r => r.variant !== VALDO_VARIANT && !(item.frame === 0 && !item.mapTier && BASE_TYPE_VARIANT.test(r.variant ?? ''))))
-    return any ? { chaos: any.chaos, category: 'other', graph: any.graph, history: priceHistory('ITEM', item.typeLine, any.variant) } : null
+    return any ? { chaos: any.chaos, category: 'other', graph: any.graph, recorded: any.recorded, history: priceHistory('ITEM', item.typeLine, any.variant) } : null
   }
 
   const priceOf: PriceOf = (item) => {

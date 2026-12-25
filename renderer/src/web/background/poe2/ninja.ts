@@ -6,7 +6,7 @@
 // a real orb), so every price lookup works unchanged. poe.ninja's PoE 2 rows
 // have no 7-day line we can use, so the line comes from our own daily record
 // (price-days.ts).
-import { emptyDays, graphOf, recordDay, rowKey, type PriceDays } from './price-days'
+import { emptyDays, graphOf, recordDay, recordedAgo, rowKey, type PriceDays } from './price-days'
 import { day1Rows, loadDay1Table2 } from './day1'
 import type { Day1Table2, Est } from './day1'
 import { learnArt } from '@/web/woke/ui/poe2/listed-art'
@@ -160,12 +160,14 @@ export function itemRows (type: string, reply: ItemReply): Row[] | null {
 // Key order matters: lookups search for `{"name":..,"variant":..,"chaos":`.
 // A block of stand-ins is marked `"est":1` after its type: Prices.ts keeps it
 // for lookups only (searched after poe.ninja's, kept out of the Market).
-export function denseBlock (type: string, rows: Row[], graph: (row: Row) => Array<number | null> = () => [], est = false): string {
-  // vol, list and est go last: lookups read a row from its name to its first "}".
+export function denseBlock (type: string, rows: Row[], graph: (row: Row) => Array<number | null> = () => [], est = false, recorded?: number[]): string {
+  // recorded: the days the lines are of (price-days.ts).
+  // recorded, vol, list and est go last: lookups read a row from its name to its first "}".
   const lines = rows.map(r => JSON.stringify({
     ...(r.variant ? { name: r.name, variant: r.variant } : { name: r.name }),
     chaos: r.chaos,
     graph: graph(r),
+    ...(recorded ? { recorded } : {}),
     ...(r.vol != null ? { vol: r.vol } : {}),
     ...(r.list != null ? { list: r.list } : {}),
     ...(r.est ? { est: r.est } : {})
@@ -293,7 +295,8 @@ export async function loadPoe2Overviews (
   }
   const days = recordDay(store.load(league) ?? emptyDays(), now, today)
   store.save(league, days)
-  const blocks = kept.map(c => denseBlock(c.type, c.rows, r => graphOf(days, rowKey(c.type, r), r.chaos, now)))
+  const recorded = recordedAgo(days, now)
+  const blocks = kept.map(c => denseBlock(c.type, c.rows, r => graphOf(days, rowKey(c.type, r), r.chaos, now), false, recorded))
   if (table) blocks.push(...estBlocks(table, kept))
   // Stand-ins alone aren't a price download: Prices.ts keeps retrying poe.ninja
   // soon, and doesn't call them fresh.

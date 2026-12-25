@@ -4,14 +4,12 @@
 // an empty line reads as "no price on 7 of the last 7 days": every price thin
 // (market/parse.ts graphGaps, pricedOnlyToday).
 //
-// Only days the app loaded prices count: a day nobody played isn't a gap for
-// every item. The line is in poe.ninja's units (% change from the first
-// priced day, today last), so graphGaps, pricedOnlyToday and graphChaos read
-// it as they read PoE 1's. It is always 7 days long, so the feed-wide day
-// count (market/parse.ts feedDays, from the Divine Orb's line) reads 7.
-// Days before the record started take the row's first recorded price when it
-// was priced on the record's first day (nothing says it wasn't), and are
-// empty for a row that turned up later (a new row is priced only today).
+// The line is in poe.ninja's units (% change from the first priced day, today
+// last), one value for each of the last 7 calendar days. A day without a price
+// is empty, also one the app didn't run on: nothing is made up for it. Which
+// days were recorded goes with each row (recordedAgo), so a price is still
+// judged only by the days the app loaded prices (market/past.ts judgedGraph):
+// a day nobody played isn't a gap for every item.
 
 export const DAYS_KEPT = 7
 
@@ -66,17 +64,28 @@ export function recordDay (saved: unknown, now: number, today: Map<string, numbe
   return d
 }
 
-// A row's line in poe.ninja's units, today last at `chaos` (the price shown).
-// A row with no record yet is priced today only.
+const DAY_MS = 24 * 60 * 60 * 1000
+const dayNumber = (date: string) => Math.floor(Date.parse(date) / DAY_MS)
+
+// How many days ago each recorded day of the last week was, oldest first,
+// today (always there: its price is the one shown) last.
+export function recordedAgo (d: PriceDays, now = Date.now()): number[] {
+  const today = Math.floor(now / DAY_MS)
+  return [...d.days.map(x => today - dayNumber(x)).filter(ago => ago >= 1 && ago < DAYS_KEPT), 0]
+}
+
+// A row's line in poe.ninja's units, by the calendar, today last at `chaos`
+// (the price shown).
 export function graphOf (d: PriceDays, key: string, chaos: number, now = Date.now()): Array<number | null> {
-  let series: Array<number | null> = d.prices[key] ? [...d.prices[key]] : new Array<number | null>(d.days.length).fill(null)
-  if (!series.length || d.days[d.days.length - 1] !== utcDay(now)) series.push(chaos)
-  else series[series.length - 1] = chaos
-  series = series.slice(-DAYS_KEPT)
-  const first = series[0]
-  const pad = new Array<number | null>(DAYS_KEPT - series.length).fill(first != null && first > 0 ? first : null)
-  series = [...pad, ...series]
-  const base = series.find((v): v is number => v != null && v > 0)
-  if (base == null) return new Array<number | null>(DAYS_KEPT).fill(0)
-  return series.map(v => v == null || !(v > 0) ? null : Math.round((v / base - 1) * 10000) / 100)
+  const today = Math.floor(now / DAY_MS)
+  const week = new Array<number | null>(DAYS_KEPT).fill(null)
+  const row = d.prices[key] ?? []
+  d.days.forEach((date, i) => {
+    const ago = today - dayNumber(date)
+    if (ago >= 1 && ago < DAYS_KEPT) week[DAYS_KEPT - 1 - ago] = row[i] ?? null
+  })
+  week[DAYS_KEPT - 1] = chaos
+  const base = week.find((v): v is number => v != null && v > 0)
+  if (base == null) return new Array<number | null>(DAYS_KEPT).fill(null)
+  return week.map(v => v == null || !(v > 0) ? null : Math.round((v / base - 1) * 10000) / 100)
 }

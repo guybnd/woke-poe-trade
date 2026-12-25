@@ -31,6 +31,7 @@ import { blendNinjaThin } from './sources'
 import { seriesChange, HistoryRange } from './history'
 import NinjaMarkButton from './NinjaMarkButton.vue'
 import { useSmartPrice } from './useSmartPrice'
+import { daysText, pastOf } from '../market/past'
 
 const props = defineProps<{
   item: ParsedItem
@@ -89,7 +90,7 @@ const chipTitle = computed(() => {
   const change = ch != null ? `${ch >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(ch * 100))}%` : ''
   const click = verdictExpanded.value ? 'Click to close the chart' : 'Click for the chart'
   if (!n) return `My checks of this search${change ? `: ${change} since the first one` : ''}. ${click}.`
-  const over = sparkRange.value === 'week' ? ' in 7 days' : sparkRange.value === 'day' ? ' in 24 hours' : sparkRange.value === 'mine' ? ' since your first check' : ''
+  const over = sparkRange.value === 'week' ? ` in ${daysText(pastOf(n.chaos, n).covers)}` : sparkRange.value === 'day' ? ' in 24 hours' : sparkRange.value === 'mine' ? ' since your first check' : ''
   const lines = ['poe.ninja · typical rolls',
     `${formatChaos(n.chaos, props.divine)}${change ? `, ${change}${over}` : ''}`]
   const gap = ninjaGap.value

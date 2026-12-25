@@ -196,11 +196,11 @@ export function ninjaTotal (chaos: number, rate: number | undefined, exalt?: num
  * rate is known: without prices (not loaded yet, or a league poe.ninja doesn't
  * cover) a Chaos Orb checks like any other currency.
  */
-export function chaosOrbRow (item: { info: { refName: string, namespace: string } }, divineRate: number | null | undefined, divineGraph?: unknown) {
+export function chaosOrbRow (item: { info: { refName: string, namespace: string } }, divineRate: number | null | undefined, divineGraph?: unknown, recorded?: number[]) {
   if (!divineRate || item.info.namespace !== 'ITEM' || item.info.refName !== 'Chaos Orb') return null
   // No slug: poe.ninja has no line of its own for it. Its line is the Divine
   // Orb's turned over: a chaos is worth less as a divine costs more.
-  return { name: 'Chaos Orb', variant: undefined, chaos: 1, graph: invertGraph(divineGraph), slug: '', url: `https://poe.ninja/${isPoe2Data() ? 'poe2' : 'poe1'}/economy/currency` }
+  return { name: 'Chaos Orb', variant: undefined, chaos: 1, graph: invertGraph(divineGraph), ...(recorded ? { recorded } : {}), slug: '', url: `https://poe.ninja/${isPoe2Data() ? 'poe2' : 'poe1'}/economy/currency` }
 }
 
 /** poe.ninja's % line for the other side of a rate: +100% becomes -50%. */

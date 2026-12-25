@@ -48,18 +48,18 @@ describe('market Prices: Also in', () => {
 
 describe('market Prices: the row tip numbers', () => {
   it('a dot per day, hollow for a day with no price', () => {
-    expect(pricedDots(0)).toBe('●●●●●●●')
-    expect(pricedDots(2)).toBe('●●●●●○○')
-    expect(pricedDots(9)).toBe('○○○○○○○')
+    expect(pricedDots([6, 5, 4, 3, 2, 1, 0])).toBe('●●●●●●●')
+    expect(pricedDots([6, 1, 0])).toBe('●○○○○●●')
+    expect(pricedDots([])).toBe('○○○○○○○')
   })
 
   it('1 day and 7 days, the picked range when not 7 days, and the priced days', () => {
     expect(rowTipNote(row({}), { id: '7d', long: 'Last 7 days' }, pct, 'none'))
       .toBe('1 day: +12% · 7 days: +959%\n●●●●●●●  Priced every day')
-    expect(rowTipNote(row({ change: 5, gaps: 2 }), { id: '3h', long: 'Last 3 hours' }, pct, 'none'))
-      .toBe('1 day: +12% · 7 days: +959% · Last 3 hours: +5%\n●●●●●○○  No price on about 2 of every 7 days')
+    expect(rowTipNote(row({ change: 5, graph: [1, null, 3, null, 5, 6, 959] }), { id: '3h', long: 'Last 3 hours' }, pct, 'none'))
+      .toBe('1 day: +12% · 7 days: +959% · Last 3 hours: +5%\n●○●○●●●  No price on 2 of the last 7 days')
     expect(rowTipNote(row({ dayChange: null, graph: [] }), { id: '7d', long: 'Last 7 days' }, pct, 'none'))
-      .toMatch(/^1 day: not enough data · 7 days: not enough data\n/)
+      .toBe('1 day: not enough data · 7 days: not enough data')
   })
 
   it('PoE 2: an estimate or an unpriced item says only that it has no price', () => {

@@ -3,7 +3,7 @@
 //   from the dense chunks APT keeps (names only, once per category per load).
 // - The row's poe.ninja numbers (1 day, 7 days, the picked range, the days it
 //   was priced), shown in the row's item tip instead of greyed menu rows.
-import { weekChange } from './browser'
+import { GRAPH_DAYS, WEEK, daysText, pastOf } from './past'
 import type { Category, CategoryGroup, MarketRow } from './browser'
 
 const ENTRY_START = '{"name":'
@@ -54,22 +54,26 @@ export function alsoIn (groups: CategoryGroup[], query: string, current: string 
   return out.sort((a, b) => b.count - a.count)
 }
 
-// Seven days, filled for each day poe.ninja priced it, hollow for a day without.
-export function pricedDots (gaps: number, days = 7): string {
-  const off = Math.max(0, Math.min(days, Math.round(gaps)))
-  return '●'.repeat(days - off) + '○'.repeat(off)
+// The last 7 days, oldest first: filled for each day with a price, hollow for a day without.
+export function pricedDots (agos: readonly number[]): string {
+  return Array.from({ length: GRAPH_DAYS }, (_, i) => agos.includes(WEEK - i) ? '●' : '○').join('')
 }
 
 // The row's item tip lines: what the right-click menu used to list, greyed.
 // `range`: the picked time range, added when it isn't poe.ninja's own 7 days.
+// A past shorter than a week isn't called one.
 export function rowTipNote (r: MarketRow, range: { id: string, long: string }, pct: (v: number) => string, noPrice: string): string {
   if (r.est || r.noPrice) return noPrice
-  const week = weekChange(r.graph)
-  const nums = [
-    `1 day: ${r.dayChange == null ? 'not enough data' : pct(r.dayChange)}`,
-    `7 days: ${week == null ? 'not enough data' : pct(week)}`
-  ]
-  if (range.id !== '7d') nums.push(`${range.long}: ${r.change == null ? 'not enough data' : pct(r.change)}`)
-  const days = `${pricedDots(r.gaps)}  ${r.gaps ? `No price on about ${r.gaps} of every 7 days` : 'Priced every day'}`
-  return `${nums.join(' · ')}\n${days}`
+  const week = pastOf(r.chaos, r)
+  const said = (v: number | null) => v == null ? 'not enough data' : pct(v)
+  const nums = [`1 day: ${said(r.dayChange)}`]
+  if (week.change == null || week.covers > 1) nums.push(`${week.change == null ? '7 days' : daysText(week.covers)}: ${said(week.change)}`)
+  if (range.id !== '7d' && !r.short) nums.push(`${range.long}: ${said(r.change)}`)
+  const numbers = nums.join(' · ')
+  // No line at all says nothing of its days.
+  if (!Array.isArray(r.graph) || !r.graph.length) return numbers
+  const priced = week.days.length
+  const days = priced === GRAPH_DAYS ? 'Priced every day'
+    : r.recorded != null ? `Saved prices of ${priced} of the last 7 days` : `No price on ${GRAPH_DAYS - priced} of the last 7 days`
+  return `${numbers}\n${pricedDots(week.days.map(d => d.ago))}  ${days}`
 }

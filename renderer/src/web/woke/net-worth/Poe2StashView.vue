@@ -151,7 +151,7 @@ import { inRange, saleName, totals } from './sales'
 import { useSaleLines } from './sale-lines'
 import { saleTip } from './sale-tip'
 import { rates as saleRates, sales, saleUnit } from './sales-store'
-import { change24h, filterLines, priceMoves, sellMinChaos, toggleTab, worthSelling } from './ledger'
+import { changeSinceYesterday, filterLines, priceMoves, sellMinChaos, toggleTab, worthSelling } from './ledger'
 import { RATE_WINDOWS, rateTip, span } from './play-time'
 import { splitLabels, useWidth } from './split-fit'
 import type { RateWindow } from './play-time'
@@ -275,7 +275,7 @@ const splitText = computed(() => splitLabels(splitParts.value, splitWidth.value,
 // ---------- sold, moves, where ----------
 const recentSales = computed(() => [...sales.value].sort((a, b) => b.at - a.at).slice(0, 4))
 const chartSales = computed(() => sales.value.map(s => ({ at: s.at, text: saleName(s), tip: saleTip(s), icon: s.icon, price: `${fmt(s.price.amount)} ${saleUnit(s.price.currency)}` })))
-const changes = computed(() => new Map(props.nw.ledger.value.lines.map(l => [l.key, l.mine ? null : change24h(l.graph)])))
+const changes = computed(() => new Map(props.nw.ledger.value.lines.map(l => [l.key, l.mine ? null : changeSinceYesterday(l.graph)])))
 // The divine is the unit: its own move isn't one.
 const moves = computed(() => priceMoves(props.nw.ledger.value.lines.filter(l => !l.state && !(props.divine && l.name === 'Divine Orb')), k => changes.value.get(k) ?? null, 5)
   .filter(m => Math.abs(toUnit(m.valueChaos)) >= 0.01))

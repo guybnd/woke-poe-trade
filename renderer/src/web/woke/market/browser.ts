@@ -2,6 +2,7 @@
 // It reads the dense overview APT already keeps in memory (hook.ts), and
 // parses only the category on screen, so it holds no copy of the prices.
 import { categoryGaps } from './parse'
+import { WEEK, judgedGraph, pastOf } from './past'
 import type { DenseChunk } from './parse'
 import { SKIPPED_TYPES, namespaceForType, slugForType, typeForSlug } from './types'
 import type { ExtraRow } from './poe2/catalogue'
@@ -176,9 +177,12 @@ export interface MarketRow {
   chaos: number
   // Prices on the days poe.ninja has one, oldest first (for the line).
   trend: number[]
-  // poe.ninja's own 7-day change in % (its graph's last value). Null when it
-  // has none, or only zeros (poe.ninja shows "Not enough data").
+  // The change over 7 days in %. Null when poe.ninja has none, or only zeros
+  // (it shows "Not enough data").
   change: number | null
+  // How many days the line and change are over, when there are no prices from
+  // as far back as asked.
+  short?: number
   // Change since the day before, in %. Null without both days.
   dayChange: number | null
   gaps: number
@@ -186,6 +190,8 @@ export interface MarketRow {
   vol?: number
   // poe.ninja's 7 daily values, for the shorter ranges (ranges.ts).
   graph?: unknown
+  // PoE 2: the days that line is of (past.ts).
+  recorded?: unknown
   // When each `trend` value was (ranges.ts rowRangeTimes), for patch marks.
   times?: number[] | null
   // PoE 2 (poe2/catalogue.ts): a day-one estimate, not poe.ninja's price.
@@ -231,27 +237,29 @@ function readRows (type: string, chunk: DenseChunk, days: number): MarketRow[] {
     const end = lines.indexOf('}', pos)
     if (end === -1) break
     try {
-      const info = JSON.parse(lines.slice(pos, end + 1)) as { name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown, vol?: unknown }
+      const info = JSON.parse(lines.slice(pos, end + 1)) as { name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown, recorded?: unknown, vol?: unknown }
       if (typeof info.name === 'string' && typeof info.chaos === 'number' && Number.isFinite(info.chaos)) {
         const variant = typeof info.variant === 'string' ? info.variant : ''
         const key = `${info.name}\u0000${variant}`
         if (!seen.has(key)) {
           seen.add(key)
-          const trend = trendLine(info.chaos, info.graph)
+          const week = pastOf(info.chaos, info)
           out.push({
             key,
             type,
             name: info.name,
             variant,
             chaos: info.chaos,
-            trend,
-            change: weekChange(info.graph),
+            trend: week.days.map(d => d.chaos),
+            change: week.change,
+            ...(week.covers < WEEK ? { short: week.covers } : {}),
             dayChange: dayChange(info.graph),
             gaps: 0,
             graph: info.graph,
+            ...(info.recorded != null ? { recorded: info.recorded } : {}),
             ...(typeof info.vol === 'number' && Number.isFinite(info.vol) ? { vol: info.vol } : {})
           })
-          graphs.push(info.graph)
+          graphs.push(judgedGraph(info))
         }
       }
     } catch {}
@@ -263,32 +271,12 @@ function readRows (type: string, chunk: DenseChunk, days: number): MarketRow[] {
   return out
 }
 
-export function weekChange (graph: unknown): number | null {
-  if (!Array.isArray(graph) || !graph.length) return null
-  const last = graph[graph.length - 1]
-  if (typeof last !== 'number' || !Number.isFinite(last)) return null
-  return graph.some(v => typeof v === 'number' && v !== 0) ? last : null
-}
-
 export function dayChange (graph: unknown): number | null {
   if (!Array.isArray(graph) || graph.length < 2) return null
   const today = graph[graph.length - 1]
   const before = graph[graph.length - 2]
   if (typeof today !== 'number' || typeof before !== 'number' || 1 + before / 100 <= 0) return null
   return ((1 + today / 100) / (1 + before / 100) - 1) * 100
-}
-
-export function trendLine (chaos: number, graph: unknown): number[] {
-  if (!Array.isArray(graph) || !graph.length) return []
-  const last = graph[graph.length - 1]
-  if (typeof last !== 'number' || 1 + last / 100 <= 0) return []
-  const out: number[] = []
-  for (const v of graph.slice(-7)) {
-    if (typeof v === 'number' && Number.isFinite(v) && 1 + v / 100 > 0) {
-      out.push(chaos * (1 + v / 100) / (1 + last / 100))
-    }
-  }
-  return out
 }
 
 export type MarketSort = 'value' | 'name' | 'change'

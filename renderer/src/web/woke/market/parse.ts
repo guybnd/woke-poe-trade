@@ -1,6 +1,8 @@
 import { SKIPPED_TYPES, typeForSlug } from './types'
 import type { PriceItem } from './types'
 import { lastWokePrices } from './hook'
+import { GRAPH_DAYS, judgedGraph } from './past'
+import type { PriceLine } from './past'
 import { categoryOfType, heldPrice } from '../shared/price-trust'
 import { STACKED_DECK, cardChance, withDropRate } from '../shared/card-cap'
 
@@ -32,7 +34,7 @@ export function parseDenseChunks (chunks: DenseChunk[]): PriceItem[] {
       if (end === -1) break
       try {
         const info = JSON.parse(chunk.lines.slice(pos, end + 1)) as {
-          name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown, vol?: unknown
+          name?: unknown, variant?: unknown, chaos?: unknown, graph?: unknown, recorded?: unknown, vol?: unknown
         }
         if (typeof info.name === 'string' && typeof info.chaos === 'number' && Number.isFinite(info.chaos)) {
           out.push({
@@ -41,10 +43,10 @@ export function parseDenseChunks (chunks: DenseChunk[]): PriceItem[] {
             variant: typeof info.variant === 'string' ? info.variant : '',
             chaos: info.chaos,
             gaps: 0,
-            ...trendPrices(info.chaos, info.graph),
+            ...trendPrices(info.chaos, info.graph, info.recorded != null),
             ...(typeof info.vol === 'number' && Number.isFinite(info.vol) ? { vol: info.vol } : {})
           })
-          graphs.push(info.graph)
+          graphs.push(judgedGraph(info))
         }
       } catch {}
       pos = chunk.lines.indexOf(ENTRY_START, end)
@@ -96,18 +98,18 @@ export function categoryGaps (graphs: unknown[], days: number): (graph: unknown)
 }
 
 // poe.ninja's graph is 7 daily values: % change since a week ago, today last.
-function trendPrices (chaos: number, graph: unknown): { d1?: number, d7?: number } {
+// `own`: the app's own record, which may not go back a week; poe.ninja says
+// itself what it calls one.
+function trendPrices (chaos: number, graph: unknown, own: boolean): { d1?: number, d7?: number } {
   if (!Array.isArray(graph) || graph.length !== 7) return {}
   const today = 1 + graph[6] / 100
   const yesterday = 1 + graph[5] / 100
   if (typeof graph[6] !== 'number' || today <= 0) return {}
   return {
-    d7: chaos / today,
+    ...(own && graph[0] == null ? {} : { d7: chaos / today }),
     ...(typeof graph[5] === 'number' && yesterday > 0 ? { d1: chaos * yesterday / today } : {})
   }
 }
-
-const GRAPH_DAYS = 7
 
 // Days poe.ninja has priced this item, from its first priced day to today.
 export function graphHistory (graph: unknown): number {
@@ -137,7 +139,7 @@ export function feedDays (chunks: DenseChunk[]): number {
     if (pos === -1) continue
     const end = chunk.lines.indexOf('}', pos)
     try {
-      const days = graphHistory((JSON.parse(chunk.lines.slice(pos, end + 1)) as { graph?: unknown }).graph)
+      const days = graphHistory(judgedGraph(JSON.parse(chunk.lines.slice(pos, end + 1)) as PriceLine))
       if (days > 0) return days
     } catch {}
   }

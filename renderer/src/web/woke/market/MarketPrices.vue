@@ -71,7 +71,8 @@
                 <!-- No price: the dash under Value says it; nothing repeated here. -->
                 <span v-else-if="r.noPrice" data-no-price-row />
                 <template v-else-if="r.change != null">
-                  <WSpark v-if="r.trend.length >= 2" :values="r.trend" :width="64" :times="r.times" :marks="patchMarks" />
+                  <WSpark v-if="r.trend.length >= 2" :values="r.trend" :width="Math.max(10, Math.round(64 * rangePart(range, r.short)))" :times="r.times" :marks="patchMarks" />
+                  <span v-if="r.short" class="w-faint text-xs" :title="`Over ${daysText(r.short)}: there is no older price of it for this time`" data-price-short>{{ r.short }}d</span>
                   <WDelta :value="r.change / 100" :class="$style.delta" />
                 </template>
                 <span v-else-if="savedLoading" class="w-faint text-xs">…</span>
@@ -134,7 +135,8 @@ import type { MarketTrackerWidget } from './widget'
 import { isCorrupted, namespaceForType } from './types'
 import { thinMark, thinTip, skipThinTitle } from '../shared/thin-market'
 import type { CorruptedFilter } from './types'
-import { PRICE_RANGES, rangeInfo, rowRange, rowRangeTimes } from './ranges'
+import { PRICE_RANGES, rangeInfo, rangePart, rowRange, rowRangeTimes } from './ranges'
+import { daysText } from './past'
 import { usePatchMarks } from '../shared/use-patch-marks'
 import { itemChaos } from '../shared/price-row'
 import type { PriceRange } from './ranges'
@@ -241,18 +243,23 @@ const range = computed({
   get: (): PriceRange => rangeInfo(props.config.priceRange).id,
   set: (v: string) => { props.config.priceRange = rangeInfo(v).id }
 })
+// PoE 2: poe.ninja has no days of prices there we can use, so the app writes down one a day.
 const rangeOptions = PRICE_RANGES.map(r => ({
   value: r.id,
   label: r.label,
-  title: `${r.long}: ${r.local ? 'from the prices this app saved' : "from poe.ninja's daily prices"}`
+  title: `${r.long}: ${r.local || isPoe2Data() ? 'from the prices this app saved' : "from poe.ninja's daily prices"}`
 }))
 const rangeLong = computed(() => rangeInfo(range.value).long)
 const rangeTitle = computed(() => rangeInfo(range.value).local
   ? `Price line and change over the ${rangeLong.value.toLowerCase()}, from the prices this app saves about every 30 minutes.`
-  : `poe.ninja's price line and change over the ${rangeLong.value.toLowerCase()}.`)
+  : isPoe2Data()
+    ? `Price line and change over the ${rangeLong.value.toLowerCase()}, from the price this app saves each day you play.`
+    : `poe.ninja's price line and change over the ${rangeLong.value.toLowerCase()}.`)
 const noDataTitle = computed(() => rangeInfo(range.value).local
   ? "No saved price from the start of this range: the app wasn't running then, or the item is new."
-  : 'poe.ninja has too few prices for this item.')
+  : isPoe2Data()
+    ? 'This app has a price of it for today only. It saves one each day you play.'
+    : 'poe.ninja has too few prices for this item.')
 
 const collector = useCollectorState()
 const saved = shallowRef<Record<string, Array<number | null>> | null>(null)
@@ -297,7 +304,7 @@ const rows = computed<MarketRow[]>(() => {
   const withTimes = (row: MarketRow) => ({ ...row, times: rowRangeTimes(row, r, own ? { times: savedTimes, rows: own } : null, now) })
   if (r === '7d') return parsed.value.map(withTimes)
   // While saved prices load, show "…" rather than poe.ninja's numbers first.
-  if (savedLoading.value && rangeInfo(r).local) return parsed.value.map(row => ({ ...row, trend: [], change: null }))
+  if (savedLoading.value && rangeInfo(r).local) return parsed.value.map(row => ({ ...row, trend: [], change: null, short: undefined }))
   return parsed.value.map(row => withTimes({ ...row, ...rowRange(row, r, own) }))
 })
 // Game patches over the last 8 days; each line keeps those inside its own times.

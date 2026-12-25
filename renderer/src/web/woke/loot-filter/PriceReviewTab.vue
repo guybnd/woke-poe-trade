@@ -87,7 +87,7 @@
             <span class="w-faint text-xs" :class="$style.arrow">→</span>
             <span class="w-num text-sm" :class="[$style.new, m.live > m.ref ? $style.up : $style.down]" data-price-review-new><WPriceText :text="priceText(m.live)" /></span>
             <span class="w-num text-xs" :class="[$style.pct, m.live > m.ref ? $style.pctUp : $style.pctDown]" :title="`${pctText(m)} on the price it counts at`" data-price-review-change>{{ changeText(m) }}</span>
-            <svg v-if="trust(m).week.length" :class="$style.spark" viewBox="0 0 64 18" :aria-label="`${m.name}: poe.ninja's last 7 days`" data-price-review-week><title>{{ weekTitle(m) }}</title><polyline :points="sparkPoints(trust(m).week)" fill="none" :stroke="weekAgainst(m) ? 'var(--w-warn, #e8b46e)' : trendUp(m) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" /></svg>
+            <svg v-if="trust(m).week.length" :class="$style.spark" viewBox="0 0 64 18" :aria-label="`${m.name}: poe.ninja's last ${trust(m).over}`" data-price-review-week><title>{{ weekTitle(m) }}</title><polyline :points="sparkPoints(trust(m).week)" fill="none" :stroke="weekAgainst(m) ? 'var(--w-warn, #e8b46e)' : trendUp(m) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" /></svg>
             <span v-else class="text-xs" :class="$style.noWeek" title="poe.ninja has no 7-day line for it yet: a doubt sign of its own" data-price-review-no-week>no week</span>
             <span :class="$style.acts">
               <button type="button" class="w-icon-btn" :title="`Ask about ${m.name} again tomorrow, with the newer price`" :aria-label="`Ask about ${m.name} tomorrow`" data-price-review-later @click="answer([m], 'snooze')"><i class="fas fa-clock" /></button>
@@ -164,7 +164,7 @@
           <WItemRow :item="soonTip(m)" :class="$style.moveItem"><span class="text-sm w-trunc" :class="{ 'w-rarity-unique': m.item?.type === 'uniques' }">{{ m.name }}</span></WItemRow>
           <span :class="$style.steps"><StepTag :step="m.from" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" /><span class="w-faint">→</span><StepTag :step="m.to" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" /></span>
           <span class="w-num text-sm" :class="$style.logPrice"><WPriceText :text="priceText(m.ref)" /> <span class="w-faint">→</span> <WPriceText :class="m.to > m.from ? $style.up : $style.down" :text="priceText(m.live)" /></span>
-          <svg v-if="rowWeek(m).length" :class="$style.wide" viewBox="0 0 200 18" preserveAspectRatio="none" :aria-label="`${m.name}: poe.ninja's last 7 days`" data-price-row-week><title>poe.ninja, last 7 days</title><polyline :points="sparkPoints(rowWeek(m), 200, 18)" fill="none" :stroke="weekUp(rowWeek(m)) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg><span v-else />
+          <svg v-if="rowWeek(m).length" :class="$style.wide" viewBox="0 0 200 18" preserveAspectRatio="none" :aria-label="`${m.name}: poe.ninja's last ${rowTrust(m).over}`" data-price-row-week><title>poe.ninja, last {{ rowTrust(m).over }}</title><polyline :points="sparkPoints(rowWeek(m), 200, 18)" fill="none" :stroke="weekUp(rowWeek(m)) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg><span v-else />
           <span class="text-xs w-num" :class="$style.soonAt" :title="`Moves ${untilText(m.at)} if poe.ninja's price stays past the step's line${m.doubt ? ' (3 days: few listings or a 10x rise)' : ''}`">{{ inText(m.at) }}</span>
           <button type="button" class="w-icon-btn" :class="$style.apply" :title="`Move ${m.name} to ${stepName(m.to)} now`" :aria-label="`Apply ${m.name} now`" data-price-soon-apply @click="applySoon([m])"><i class="fas fa-check" /></button>
         </div>
@@ -194,7 +194,7 @@
             <template v-else><span class="w-faint">→</span><StepTag :step="m.t" :cat="m.c" :c="config.presets.currency" /></template>
           </span>
           <span class="w-num text-sm" :class="$style.logPrice"><WPriceText :text="priceText(m.a)" /> <span class="w-faint">→</span> <WPriceText :class="m.t > m.f ? $style.up : $style.down" :text="priceText(m.b)" /></span>
-          <svg v-if="logWeek(m).length" :class="$style.wide" viewBox="0 0 200 18" preserveAspectRatio="none" :aria-label="`${m.n}: poe.ninja's last 7 days`" data-price-row-week><title>poe.ninja, last 7 days</title><polyline :points="sparkPoints(logWeek(m), 200, 18)" fill="none" :stroke="weekUp(logWeek(m)) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg><span v-else />
+          <svg v-if="logWeek(m).length" :class="$style.wide" viewBox="0 0 200 18" preserveAspectRatio="none" :aria-label="`${m.n}: poe.ninja's last ${logTrust(m)?.over}`" data-price-row-week><title>poe.ninja, last {{ logTrust(m)?.over }}</title><polyline :points="sparkPoints(logWeek(m), 200, 18)" fill="none" :stroke="weekUp(logWeek(m)) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg><span v-else />
           <span class="text-xs" :class="[$style.who, { [$style.whoYou]: m.w !== 'auto' }]" :title="timeText(m.at)" data-price-log-who>{{ WHO[m.w] }}</span>
         </div>
       </template>
@@ -494,7 +494,7 @@ const pctText = (m: PriceReview) => { const p = movePct(m); return `${p > 0 ? '+
 function weekTitle (m: PriceReview) {
   const t = trust(m)
   const w = t.week
-  const line = `poe.ninja, last 7 days${t.weekOf ? ` of ${t.weekOf}, its top unique` : ''}: ${priceText(w[0])} to ${priceText(w[w.length - 1])}`
+  const line = `poe.ninja, last ${t.over}${t.weekOf ? ` of ${t.weekOf}, its top unique` : ''}: ${priceText(w[0])} to ${priceText(w[w.length - 1])}`
   if (!weekAgainst(m)) return line
   return `${line}\n${isUp(m) ? 'Higher than your filter\'s price, but falling this week' : 'Lower than your filter\'s price, but rising this week'}: Tomorrow asks again with a newer price.`
 }
@@ -504,13 +504,15 @@ const trendUp = (m: PriceReview) => { const w = trust(m).week; return w[w.length
 // this week, or the other way): drawn amber, and the hover says so. Layout B:
 // each Moving soon and log row draws poe.ninja's 7 days in the room between its
 // price and its time.
-const rowWeek = (m: Pick<PriceReview, 'key' | 'name' | 'cat' | 'ref' | 'live' | 'from' | 'to' | 'item'>) => trust(m as PriceReview).week
+const rowTrust = (m: Pick<PriceReview, 'key' | 'name' | 'cat' | 'ref' | 'live' | 'from' | 'to' | 'item'>) => trust(m as PriceReview)
+const rowWeek = (m: Parameters<typeof rowTrust>[0]) => rowTrust(m).week
 // A log row's item, looked up on the Loot tab by its hold key (a unique base
 // needs it to find its line; Guy picked Fix). Built only once a day is open.
 // An item the Loot tab no longer has draws no line, not a guess.
 const lootItems = computed(() => new Map(props.store.currencyItems.value.map(it => [holdKey(it), it])))
 const NO_WEEK: number[] = []
-const logWeek = (m: LoggedMove) => { const item = lootItems.value.get(m.k); return item ? rowWeek({ key: m.k, name: m.n, cat: m.c, ref: m.a, live: m.b, from: m.f, to: m.t, item }) : NO_WEEK }
+const logTrust = (m: LoggedMove) => { const item = lootItems.value.get(m.k); return item ? rowTrust({ key: m.k, name: m.n, cat: m.c, ref: m.a, live: m.b, from: m.f, to: m.t, item }) : null }
+const logWeek = (m: LoggedMove) => logTrust(m)?.week ?? NO_WEEK
 const weekUp = (w: readonly number[]) => w[w.length - 1] >= w[0]
 const weekAgainst = (m: PriceReview) => weekRunsAgainst(trust(m).week, m)
 function untilText (at: number) {

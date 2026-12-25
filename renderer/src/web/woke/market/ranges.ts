@@ -2,6 +2,8 @@
 // ranges under 3 days come from the snapshots this app saves about every
 // 30 minutes (kept 3 days). There is no 1 hour: poe.ninja re-prices currency
 // about once an hour, so it would be a single step, usually 0%.
+import { WEEK, pastOf } from './past'
+import type { PriceLine } from './past'
 import type { MarketRow } from './browser'
 
 export type PriceRange = '3h' | '6h' | '12h' | '24h' | '2d' | '3d' | '7d'
@@ -25,28 +27,26 @@ export function rangeInfo (id: unknown): typeof PRICE_RANGES[number] {
 // Days of poe.ninja's daily line a range falls back to without saved prices.
 const NINJA_DAYS: Partial<Record<PriceRange, number>> = { '24h': 1, '2d': 2, '3d': 3 }
 
-export interface RangeTrend {
-  trend: number[]
-  // % change over the range; null when the data doesn't cover it.
-  change: number | null
+// The part of the range's width a line takes: what came before isn't known,
+// and stays empty.
+export function rangePart (range: PriceRange, short: number | undefined): number {
+  return short ? Math.min(1, short / (NINJA_DAYS[range] ?? WEEK)) : 1
 }
 
-// From poe.ninja's 7 daily values (% against a week ago): the last `days`+1
-// days as chaos, and the change between the first and last of them.
-export function ninjaRange (chaos: number, graph: unknown, days: number): RangeTrend {
-  if (!Array.isArray(graph) || graph.length < days + 1) return { trend: [], change: null }
-  const tail = graph.slice(-(days + 1))
-  const last = tail[tail.length - 1]
-  const first = tail[0]
-  if (typeof last !== 'number' || 1 + last / 100 <= 0) return { trend: [], change: null }
-  const trend: number[] = []
-  for (const v of tail) {
-    if (typeof v === 'number' && Number.isFinite(v) && 1 + v / 100 > 0) trend.push(chaos * (1 + v / 100) / (1 + last / 100))
-  }
-  // All zeros: poe.ninja shows "Not enough data" (browser.ts weekChange).
-  const flat = graph.every(v => v == null || v === 0)
-  const change = !flat && typeof first === 'number' && 1 + first / 100 > 0 ? ((1 + last / 100) / (1 + first / 100) - 1) * 100 : null
-  return { trend, change }
+export interface RangeTrend {
+  trend: number[]
+  // % change over the range; null when the data has none.
+  change: number | null
+  // How many days they are over, when the prices don't go back as far as asked.
+  short?: number
+}
+
+// From the daily line: its last `days` days as chaos, and the change over
+// them, or over the part of them there are prices of (`short`).
+export function ninjaRange (chaos: number, line: PriceLine, days: number): RangeTrend {
+  const p = pastOf(chaos, line, days)
+  if (p.change == null) return { trend: [], change: null }
+  return { trend: p.days.map(d => d.chaos), change: p.change, ...(p.covers < days ? { short: p.covers } : {}) }
 }
 
 // From the app's own saved prices: the line ends at today's price. Null when
@@ -65,14 +65,14 @@ export function rowRange (
   range: PriceRange,
   saved: Record<string, Array<number | null>> | null
 ): RangeTrend {
-  if (range === '7d') return { trend: row.trend, change: row.change }
+  if (range === '7d') return { trend: row.trend, change: row.change, short: row.short }
   const info = rangeInfo(range)
   if (info.local) {
     const own = savedRange(row.chaos, saved?.[row.key])
     if (own) return own
   }
   const days = NINJA_DAYS[range]
-  return days ? ninjaRange(row.chaos, row.graph, days) : { trend: [], change: null }
+  return days ? ninjaRange(row.chaos, row, days) : { trend: [], change: null }
 }
 
 const DAY = 24 * HOUR
@@ -80,7 +80,7 @@ const lineValue = (v: unknown) => typeof v === 'number' && Number.isFinite(v) &&
 
 // When each value of a poe.ninja graph's last `count` days that makes a line
 // was: a day apart, today (`now`) last. Days without a price are left out,
-// as trendLine and ninjaRange leave them out.
+// as pastOf leaves them out.
 export function graphTimes (graph: unknown, count: number, now: number): number[] {
   if (!Array.isArray(graph)) return []
   const tail = graph.slice(-count)

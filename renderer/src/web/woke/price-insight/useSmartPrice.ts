@@ -3,6 +3,7 @@ import { ItemRarity, ParsedItem } from '@/parser'
 import { usePoeninja } from '@/web/background/Prices'
 import { getDetailsId } from '@/web/price-check/trends/getDetailsId'
 import { graphGaps, graphHistory } from '../market/parse'
+import { judgedGraph } from '../market/past'
 import { typeForSlug } from '../market/types'
 import { dailyHistory, savedPriceSeries } from '../market/db'
 import type { Insight } from './insight'
@@ -42,9 +43,10 @@ export function useSmartPrice (
       if (!found) return null
       // Divine Orb trades every day, so its graph shows how many days the
       // league has prices for; earlier days aren't gaps.
-      const divineGraph = ninja.findPriceByQuery({ ns: 'ITEM', name: 'Divine Orb', variant: undefined })?.graph
-      const days = Math.max(graphHistory(divineGraph), graphHistory(found.graph))
-      return { ...found, gaps: graphGaps(found.graph, days) }
+      const divineGraph = judgedGraph(ninja.findPriceByQuery({ ns: 'ITEM', name: 'Divine Orb', variant: undefined }) ?? {})
+      const graph = judgedGraph(found)
+      const days = Math.max(graphHistory(divineGraph), graphHistory(graph))
+      return { ...found, gaps: graphGaps(graph, days) }
     } catch {
       return null
     }

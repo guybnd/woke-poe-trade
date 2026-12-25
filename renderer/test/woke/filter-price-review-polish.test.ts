@@ -230,7 +230,7 @@ describe('what the Prices tab reads off poe.ninja', () => {
     // The thin line belongs to the top unique, not the average: no doubt.
     expect(moveTrust(base, find).doubt).toBeNull()
     // No history at all: no week ("no week" on the row).
-    expect(moveTrust(base, () => null)).toEqual({ week: [], doubt: null, why: null })
+    expect(moveTrust(base, () => null)).toEqual({ week: [], over: '7 days', doubt: null, why: null })
     // A PoE 2 base with its own top unique reads that one, as before.
     lootGame.value = 'poe2'
     const shoes = move({ name: 'Runemastered Hunting Shoes', cat: 'uniques', item: { name: 'Runemastered Hunting Shoes', cls: 'Boots', type: 'uniques', tier: null, cat: 'uniques', chaos: 1.2, est: false, full: 1, top: 'Briarpatch' } })

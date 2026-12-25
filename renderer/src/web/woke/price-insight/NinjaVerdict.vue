@@ -34,7 +34,7 @@
         <span class="flex-1" />
         <template v-if="weekChange != null">
           <w-spark :values="spark" :width="32" :height="14" />
-          <span :class="weekChange >= 0 ? 'w-up' : 'w-down'">{{ weekChange >= 0 ? '▲' : '▼' }}{{ Math.abs(weekChange) }}% 7d</span>
+          <span :class="weekChange >= 0 ? 'w-up' : 'w-down'">{{ weekChange >= 0 ? '▲' : '▼' }}{{ Math.abs(weekChange) }}% {{ daysShort(week!.covers) }}</span>
         </template>
       </div>
       <div :class="$style.value">
@@ -73,6 +73,7 @@ import { identifiedSpread, unidRead, rangeText, UNID_READ_TEXT } from './unid-co
 import { useTradePrices, identifiedTradeUrl } from '../shared/unid-prices'
 import { doubtText } from './ninja-trust'
 import { exaltFor } from '../ui/small-unit'
+import { daysShort, pastOf } from '../market/past'
 
 const props = defineProps<{
   item: ParsedItem
@@ -128,9 +129,9 @@ function askUnid () {
 }
 const fmt = (c: number) => ninjaTotal(c, xchgRate.value, exalt.value)
 const doubtLine = computed(() => doubt.value ? doubtText(doubt.value, c => ninjaTotal(c, xchgRate.value, exalt.value)) : null)
-const spark = computed(() => (info.value?.graph ?? []).filter((p): p is number => p != null))
-// poe.ninja's line is the % change since the first day, so its last point is the week's change.
-const weekChange = computed(() => spark.value.length ? Math.round(spark.value[spark.value.length - 1]) : null)
+const week = computed(() => info.value ? pastOf(info.value.chaos, info.value) : null)
+const spark = computed(() => week.value?.days.map(d => d.chaos) ?? [])
+const weekChange = computed(() => week.value?.change != null ? Math.round(week.value.change) : null)
 </script>
 
 <style module>

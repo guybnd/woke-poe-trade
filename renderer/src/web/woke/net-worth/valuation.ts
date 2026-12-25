@@ -51,6 +51,8 @@ export interface Priced {
   category: Category
   // poe.ninja's 7-day line (% change since its first day), when it has one.
   graph?: Array<number | null>
+  // PoE 2: the days that line is of (market/past.ts).
+  recorded?: number[]
   // The poe.ninja variant priced (gems, Wombgifts), for the tooltip.
   variant?: string
   // A thin market: poe.ninja had no price on 3+ of its last 7 days.

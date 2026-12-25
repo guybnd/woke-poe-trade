@@ -48,7 +48,7 @@
       <!-- The graph stretches to the box's width, which fills the card's width. -->
       <div v-if="spark.length > 1" ref="plot" :class="$style.plot" data-testid="instant-ninja-plot"><w-spark :values="spark" :width="plotSize.w" :height="plotSize.h" /></div>
       <div v-else-if="hasHistory && !(range === '24h' && savedLoading)" :class="$style.nograph">No change yet</div>
-      <span v-if="change != null" :class="change >= 0 ? 'w-up' : 'w-down'" :title="changeTitle" data-testid="instant-ninja-change">{{ change >= 0 ? '▲' : '▼' }}{{ Math.abs(change) }}%</span>
+      <span v-if="change != null" :class="change >= 0 ? 'w-up' : 'w-down'" :title="changeTitle" data-testid="instant-ninja-change">{{ change >= 0 ? '▲' : '▼' }}{{ Math.abs(change) }}%<template v-if="shownTrend?.short"> in {{ daysText(shownTrend.short) }}</template></span>
       <span :class="$style.src" data-testid="instant-ninja-badge" :title="badgeTip" :data-tip-keys="isChaos ? null : (againKeys ?? 'Space')">poe.ninja<template v-if="age">, {{ age }}</template></span>
     </div>
     </div>
@@ -78,6 +78,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import { savedPriceSeries } from '../market/db'
 import { typeForSlug } from '../market/types'
 import { ninjaRange, savedRange } from '../market/ranges'
+import { WEEK, daysText } from '../market/past'
 
 const DAY_MS = 24 * 3600 * 1000
 // One point every 4 hours.
@@ -123,7 +124,7 @@ const DIVINE_QUERY = { ns: 'ITEM', name: 'Divine Orb', variant: undefined }
 const divineRow = computed(() => props.item.info.refName === 'Chaos Orb' && xchgRate.value ? findPriceByQuery(DIVINE_QUERY) : null)
 const info = computed(() => {
   const q = exactDetailsId(props.item)
-  const row = chaosOrbRow(props.item, xchgRate.value, divineRow.value?.graph) ?? (q && findPriceByQuery(q))
+  const row = chaosOrbRow(props.item, xchgRate.value, divineRow.value?.graph, divineRow.value?.recorded) ?? (q && findPriceByQuery(q))
   return row && row.chaos > 0 ? row : null
 })
 
@@ -187,11 +188,11 @@ const dayTrend = computed(() => {
     const own = savedRange(row.chaos, saved.value)
     if (own) return { ...own, from: 'saved' as const }
   }
-  const ninja = ninjaRange(row.chaos, row.graph, 1)
+  const ninja = ninjaRange(row.chaos, row, 1)
   return ninja.change == null ? null : { ...ninja, from: 'ninja' as const }
 })
 // The graph box's range, remembered for every card: 24h from the prices this
-// app saves (else poe.ninja's last day), 3 and 7 days from poe.ninja's daily line.
+// app saves (else poe.ninja's last day), 3 and 7 days from the daily line.
 const RANGES = [
   { id: '24h', long: 'the last 24 hours' },
   { id: '3d', long: 'the last 3 days' },
@@ -218,8 +219,7 @@ const shownTrend = computed(() => {
   const row = info.value
   if (!row) return null
   if (range.value === '24h') return dayTrend.value
-  const days = range.value === '3d' ? 3 : Array.isArray(row.graph) ? row.graph.length - 1 : 6
-  const ninja = ninjaRange(row.chaos, row.graph, days)
+  const ninja = ninjaRange(row.chaos, row, range.value === '3d' ? 3 : WEEK)
   return ninja.change == null ? null : { ...ninja, from: 'ninja' as const }
 })
 // No line at all (a new item, the app not running yesterday): the box keeps only poe.ninja's age.
@@ -237,10 +237,11 @@ function onWheel (e: WheelEvent) {
 const spark = computed(() => shownTrend.value?.trend ?? [])
 const change = computed(() => shownTrend.value?.change != null ? Math.round(shownTrend.value.change) : null)
 const changeTitle = computed(() => {
-  const long = RANGES.find(r => r.id === range.value)!.long
+  const { short } = shownTrend.value ?? {}
+  const long = short ? `the last ${daysText(short)}` : RANGES.find(r => r.id === range.value)!.long
   return shownTrend.value?.from === 'saved'
     ? `Change over ${long}, from the prices this app saves about every 30 minutes`
-    : `Change over ${long}, from poe.ninja's daily prices`
+    : `Change over ${long}, from ${isPoe2Data() ? 'the price this app saves each day you play' : "poe.ninja's daily prices"}`
 })
 const liveTitle = computed(() => `Live offers from the trade site: Space, a click${props.againKeys ? `, or ${props.againKeys} again` : ''}`)
 // Types the app's snapshots leave out (market/parse.ts, Prices.ts lookup-only).

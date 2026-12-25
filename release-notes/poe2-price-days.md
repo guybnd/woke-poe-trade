@@ -1,0 +1,1 @@
+- PoE 2 prices: the price line shows only days there are saved prices of, and says how many days it covers, instead of a flat line called 7 days. "Priced every day" shows only when it was.
