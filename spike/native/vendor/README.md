@@ -93,6 +93,6 @@ The twelfth is `letters.patch`: `FontFeatures::with_letter_spacing(em)`, the web
 which GPUI has no word (`space_letters` in `gpui/src/text_system/line_layout.rs`). Ligatures are off with it.
 Apply it after `zoom.patch`.
 
-The thirteenth is `sheer.patch`: in a part whose colours let more through than usual ("Panel opacity") a box's
-shadow stays outside the box, as with the web, and what is painted can be made fainter (`Window::faded`).
+The thirteenth is `sheer.patch`: a box one can see through (its own ground, or "Panel opacity") doesn't show its
+own shadow: that stays outside the box, as with the web (`grounds_are_as_todays` in `crates/dock` proves it), and what is painted can be made fainter (`Window::faded`).
 Apply it after `bars.patch`, whose `floats` it holds as well.

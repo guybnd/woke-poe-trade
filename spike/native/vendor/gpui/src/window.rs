@@ -5458,14 +5458,27 @@ impl Window {
         corner_radii: Corners<Pixels>,
         shadows: &[BoxShadow],
     ) {
+        self.paint_drop_shadows_on(bounds, corner_radii, shadows, false)
+    }
+    /// The same around a box whose own ground is `clear`: one can see through it, or it has none.
+    pub(crate) fn paint_drop_shadows_on(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        corner_radii: Corners<Pixels>,
+        shadows: &[BoxShadow],
+        clear: bool,
+    ) {
         self.invalidator.debug_assert_paint();
+        if shadows.is_empty() {
+            return;
+        }
 
         let scale_factor = self.scale_factor();
         let content_mask = self.snapped_content_mask();
         let opacity = self.element_opacity();
         // Not in the published crate: a ground one can see through would show its own
         // shadow, so there it stays outside the box, as CSS has it.
-        let masks = if self.sheer() && corner_radii.max() <= px(4.) {
+        let masks = if (clear || self.sheer()) && corner_radii.max() <= px(4.) {
             crate::zoom::around(self.cover_bounds(bounds), content_mask.bounds).map(|bounds| ContentMask { bounds }).to_vec()
         } else {
             vec![content_mask]
