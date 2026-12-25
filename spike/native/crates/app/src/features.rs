@@ -28,6 +28,11 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<Trades>() { to.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| SearchesWindow::new(at, h.clone(), w, cx)) }
 }
+/// Every page of another site that a feature leads, a line each: it stays as long as the feature
+/// wants it, with the window shut too.
+pub fn sites(of: &Features, cx: &mut gpui::App) {
+    if let Some(h) = of.get::<Searches>() { woke_searches::ui::led(&h, cx) }
+}
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
 pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     if let Some(h) = of.get::<Trades>() { to.add(&h, |h, _| Some(Box::new(TradesIcon::new(h))), cx) }

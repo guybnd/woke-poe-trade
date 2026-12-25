@@ -407,6 +407,41 @@ mod on_windows {
         check("gone with its tool", soon(|| !is_at(250, 300)));
     }
 
+    /// A site in a window drawn by the app itself: it shows with nothing of the page on screen.
+    fn native_window(kept: &Path, path: &str) {
+        let bed = Bed::new(kept);
+        let d = bed.desk();
+        let id = sites::OURS + 1;
+        let own = |at, cuts: Vec<[i32; 4]>, away| d.tools.mouth().later(move || page::own(vec![(at, cuts)], away));
+        let ask = |ask| d.with(move |s| s.hear(sites::Site { id, ask, tool: Some(-1) }));
+        d.with(|s| { page::spots(Some(&[])); s.open(&[-1]) });
+        ask(Ask::Open(format!("{}{path}", bed.home)));
+        ask(Ask::Place(Some(Placed { at: [50, 50, 600, 400], cuts: vec![[200, 150, 100, 100]] })));
+        own([50, 50, 600, 400], vec![[200, 150, 100, 100]], true);
+        d.shows("visitor");
+        check("all of its place and no more", soon(|| fills([150, 150, 600, 400])));
+        check("a hole for what lies over it", soon(|| !is_at(350, 300) && is_at(250, 300) && is_at(450, 300)));
+        // What lies over the page's tools lies under this one's window, or is named with it.
+        d.tools.under(vec![[400, 250, 100, 100]]);
+        std::thread::sleep(Duration::from_millis(300));
+        check("the page's own cuts aren't its", is_at(550, 400));
+        ask(Ask::Go(format!("{}/signed", bed.home)));
+        d.shows("Signed in");
+        check("it says that Back leads somewhere", d.hears("\"back\":true").is_some());
+        ask(Ask::Back);
+        check("and goes there", d.sees("visitor") || d.sees("in as"));
+        check("Forward too, now", d.hears("\"forward\":true").is_some());
+        ask(Ask::Run { call: 5, code: signed::LIVE_ROWS.into() });
+        check("a live search's rows", d.until("\"call\":5").contains("\"count\":2"));
+        if is_at(250, 300) && click(250, 300) {
+            check("it says that it has the keyboard", d.hears("\"held\":true").is_some());
+            if is_front() { press(0x1b); check("Escape goes to its window", d.hears("\"key\":\"Escape\"").is_some_and(|w| w.contains(&id.to_string()))) }
+        } else { check("it can be clicked", false) }
+        d.with(|s| s.clear());
+        check("told that it is gone", d.hears("\"gone\":true").is_some());
+        check("and it is", soon(|| !is_at(250, 300)));
+    }
+
     fn signed_in(kept: &Path, path: &str) {
         let bed = Bed::new(kept);
         let (d, url) = (bed.desk(), format!("{}{path}", bed.home));
@@ -676,7 +711,7 @@ mod on_windows {
         let part = |name: String, secs, run: Box<dyn Fn(&Path)>| Part { needs: (name != FIRST).then_some(FIRST), name, secs, run };
         let mut parts = vec![part(FIRST.into(), 90, Box::new(starts))];
         type OfGame = fn(&Path, &str);
-        for (name, secs, run) in [("one-window", 240, one_window as OfGame), ("signed-in", 240, signed_in), ("elsewhere", 240, elsewhere), ("login-ends", 240, login_ends), ("tool-closes", 300, tool_closes), ("browser-breaks", 240, browser_breaks), ("put-back", 300, put_back), ("gives-back", 240, gives_back), ("ends-at-once", 240, ends_at_once)] {
+        for (name, secs, run) in [("one-window", 240, one_window as OfGame), ("native-window", 240, native_window), ("signed-in", 240, signed_in), ("elsewhere", 240, elsewhere), ("login-ends", 240, login_ends), ("tool-closes", 300, tool_closes), ("browser-breaks", 240, browser_breaks), ("put-back", 300, put_back), ("gives-back", 240, gives_back), ("ends-at-once", 240, ends_at_once)] {
             for (game, path) in GAMES { parts.push(part(format!("{name}-{game}"), secs, Box::new(move |k| run(k, path)))) }
         }
         for (game, path) in GAMES { parts.push(part(format!("memory-{game}"), 300, Box::new(move |k| memory_of(k, path, game)))) }

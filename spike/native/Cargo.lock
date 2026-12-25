@@ -7916,6 +7916,8 @@ dependencies = [
  "woke-base",
  "woke-core",
  "woke-feature",
+ "woke-pages",
+ "woke-settings",
  "woke-ui",
 ]
 
