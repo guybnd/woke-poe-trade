@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
+use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_settings::Game;
 use woke_window::Windows;
@@ -20,6 +21,8 @@ use woke_window::Windows;
 fn all(_to: &Features) {}
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(_of: &Features, _to: &mut Windows) {}
+/// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
+pub fn icons(_of: &Features, _to: &mut Play, _cx: &mut gpui::Context<Play>) {}
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();

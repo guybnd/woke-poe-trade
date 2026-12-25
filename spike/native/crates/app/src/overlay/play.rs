@@ -18,10 +18,11 @@ pub(super) struct Playing {
 }
 
 /// `test`: a script plays, and clicks by what the log says of where things are.
-pub(super) fn new(settings: woke_dock::Shared, test: bool, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
+pub(super) fn new(settings: woke_dock::Shared, test: bool, features: &woke_feature::Features, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
     let play = cx.new(|cx| {
         let mut p = Play::new(settings, woke_panel::chart::local(0.) / 60_000., cx);
         p.stored_pins(super::place::load::<String>("pins.json").as_deref(), cx);
+        crate::features::icons(features, &mut p, cx);
         if test { p.tell_where() }
         p
     });
