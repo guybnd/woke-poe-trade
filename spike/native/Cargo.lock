@@ -7972,12 +7972,14 @@ dependencies = [
  "flate2",
  "serde",
  "serde_json",
+ "woke-base",
 ]
 
 [[package]]
 name = "woke-setup"
 version = "0.0.0"
 dependencies = [
+ "flate2",
  "serde",
  "serde_json",
  "windows 0.62.2",

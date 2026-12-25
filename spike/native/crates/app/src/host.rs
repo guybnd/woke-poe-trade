@@ -558,7 +558,7 @@ impl Host {
             let Some(this) = this.upgrade() else { return };
             match e {
                 Event::Said(words) => match pages.hear(&words) {
-                    Said::Save { text, temporary: true, quiet, .. } => this.setup.replace(&text, true, quiet),
+                    Said::Save { text, temporary: true, quiet, .. } => { this.setup.replace(&text, true, quiet); }
                     Said::Save { value, text, quiet, .. } => this.setup_saved(value, &text, quiet),
                     Said::Restart => { let _ = this.tell.unbounded_send(Word::Restart); }
                     Said::Quit => { let _ = this.tell.unbounded_send(Word::Quit); }

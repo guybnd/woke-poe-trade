@@ -52,6 +52,23 @@ To do in the app when connecting:
 - Give the pages their looks: run `page_script()` before the page's own code, in
   every window, or load `page_storage()` in whatever way the pages keep things.
 
+## Settings of an older version
+
+The store brings them up to date when it reads them (`woke_settings::upgrade`), before any
+page, tab or window gets them. The page still has its own steps and finds nothing left to
+do. Doing it twice changes nothing, and fields it doesn't know stay.
+
+- The file changes with the next save. Right before the first one a copy is made,
+  `config.before-upgrade-<time>.json`, which is never removed. No copy, no save: it is
+  tried again as for a file another program holds.
+- From a newer version, or one that no step can be sure of: the file stays as it is, saves
+  go to `config.json.tmp`, and `notice()` says "newer" or "upgrade-failed".
+- Damaged: set aside as `config.broken-<time>.json`, and the last good copy is used.
+- `playing(game)` does the steps only that game has. `replace` brings older settings up to
+  date too, and gives false for ones that can't be used: what was there stays.
+
+`goldens/upgrade` has how it is held against today's app.
+
 ## Bringing over today's settings
 
 `import::look(folder)` says what is there. `setup.bring_over(folder)` copies it,
@@ -62,7 +79,9 @@ itself. `windows::todays_folder()` is where today's app keeps them.
 - A copy is made beside our files and checked, then moved into place. What was
   here goes to `before-import-<time>`: to go back, move it into place again.
   A crash halfway is finished at the next start.
-- Only `configVersion` 18 with `woke.version` 5. Others are refused with a reason.
+- Every release's settings, as they are: they are brought up to date here (below). A
+  file from before `configVersion` 18, which no release wrote, or from a newer version is
+  refused with a reason.
 - Comes over: the settings, the app's preferences, saved sessions, trades,
   deaths, prices, net worth, notes and documents, OCR files, and each game's
   loot filter with its history, into the files the native filter reads.

@@ -20,10 +20,7 @@ use serde_json::{Map, Value, json};
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
-
-/// The shape every release of today's app saves (Config.ts, modules.ts).
-const CONFIG_VERSION: i64 = 18;
-const WOKE_VERSION: i64 = 5;
+use woke_settings::upgrade::{self, CONFIG_VERSION, WOKE_VERSION};
 
 /// What comes over: only these. The first two are read and checked by themselves.
 pub(crate) const CONFIG: &str = "apt-data/config.json";
@@ -109,10 +106,14 @@ pub(crate) fn check(text: String) -> Result<Source, String> {
         return Err(compare(&config["configVersion"], CONFIG_VERSION).into());
     }
     // Not there before the first setup is finished.
-    if !config["woke"].is_null() && !is(&config["woke"]["version"], WOKE_VERSION) {
-        return Err(compare(&config["woke"]["version"], WOKE_VERSION).into());
+    if config["woke"]["version"].as_f64().is_some_and(|v| v > WOKE_VERSION as f64) { return Err(new.into()) }
+    // The file comes over as it is and is brought up to date like this app's own (store.rs).
+    // What is taken from the settings here is as they are then. Which game doesn't matter for that.
+    match upgrade::read(Game::Poe1, config, now_ms()) {
+        upgrade::Found::Now { value: config, .. } => Ok(Source { text, config }),
+        upgrade::Found::Newer(_) => Err(new.into()),
+        upgrade::Found::Unusable(_) => Err("The settings file there is damaged.".into()),
     }
-    Ok(Source { text, config })
 }
 
 /// Whether `from` can be brought over, and what is in it. Only reads.
@@ -120,7 +121,7 @@ pub fn look(from: &Path) -> Result<Found, String> {
     let s = settings_of(from)?;
     Ok(Found {
         setup_done: s.config["woke"]["setupDone"] == true,
-        widgets: s.config["widgets"].as_array().map_or(0, Vec::len),
+        widgets: parse(&s.text).and_then(|v| Some(v["widgets"].as_array()?.len())).unwrap_or(0),
         poe2: PER_GAME.iter().any(|d| from.join(format!("{d}-poe2")).is_dir()),
     })
 }
@@ -204,8 +205,9 @@ pub(crate) fn filter_of(config: &Value, game: Game) -> Option<Value> {
     let w = config["widgets"].as_array()?.iter().find(|w| w["wmType"] == "woke-loot-filter")?;
     let top = w["fieldsGame"].as_str().and_then(game::of_id).unwrap_or(Game::Poe1);
     let own = if top == game { w } else { &w["byGame"][game::id(game)] };
-    // Without these it was never opened, and a new player's settings are right.
-    if !own["presets"].is_object() {
+    // Without these it was never opened, and a new player's settings are right. Bringing older
+    // settings up to date gives every filter its presets: alone they say nothing.
+    if !own["presets"].is_object() || !FILTER_FIELDS.iter().any(|k| *k != "presets" && own.get(*k).is_some()) {
         return None;
     }
     Some(Value::Object(FILTER_FIELDS.iter().filter_map(|k| Some((k.to_string(), own.get(*k)?.clone()))).collect::<Map<_, _>>()))

@@ -80,7 +80,13 @@ fn soon(what: impl Fn() -> bool) -> bool {
     false
 }
 fn first() -> Value {
-    json!({ "widgets": [{ "wmId": 1, "wmType": "woke-map-mods", "wmWants": "hide", "ratings": {} }], "fontSize": 16, "leagueId": "Standard", "woke": { "setupDone": true } })
+    let mut v = woke_settings::Book::of(woke_setup::Game::Poe1).default.clone();
+    v["widgets"].as_array_mut().unwrap().insert(0, json!({ "wmId": 900, "wmType": "woke-map-mods", "wmWants": "hide", "ratings": {} }));
+    (v["fontSize"], v["leagueId"], v["woke"]) = (16.into(), "Standard".into(), json!({ "setupDone": true, "version": 5, "off": [] }));
+    match woke_settings::upgrade::read(woke_setup::Game::Poe1, v, 0) {
+        woke_settings::upgrade::Found::Now { value, .. } => value,
+        other => panic!("{other:?}"),
+    }
 }
 fn with(v: &Value, f: impl FnOnce(&mut Value)) -> Value {
     let mut v = v.clone();
@@ -237,13 +243,14 @@ fn a_write_that_broke_off_is_not_the_last() {
     app.edit(|v| v["n"] = 2.into());
     assert!(soon(|| read(&pc.at())["n"] == 2));
     assert_eq!(app.last_try(Duration::from_secs(5)), End::Saved);
-    // The app ends before another save comes: the one that broke off goes in, or is told of.
+    // The app ends before another save comes: the one that broke off goes in, or waits beside the file.
     *log.0.lock().unwrap() = false;
     pc.hold();
     app.edit(|v| v["n"] = 3.into());
     assert!(soon(|| *log.0.lock().unwrap()));
-    assert_eq!(app.last_try(Duration::from_secs(1)), End::Lost);
+    assert_eq!(app.last_try(Duration::from_secs(1)), End::Beside);
+    assert_eq!(read(&pc.unsaved())["n"], 3);
     pc.let_go();
     assert_eq!(app.last_try(Duration::from_secs(5)), End::Saved);
-    assert_eq!(read(&pc.at())["n"], 3);
+    assert_eq!((read(&pc.at())["n"].clone(), pc.unsaved().exists()), (3.into(), false));
 }

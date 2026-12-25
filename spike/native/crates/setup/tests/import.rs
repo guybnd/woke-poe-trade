@@ -65,6 +65,14 @@ fn app(kept: &Folder) -> Arc<Setup> {
     Setup::new(&kept.0, Arc::new(Quiet), Arc::new(|_: &str, _: Value| {}))
 }
 
+/// As this version has them.
+fn up(v: &Value) -> Value {
+    match woke_settings::upgrade::read(Game::Poe1, v.clone(), 0) {
+        woke_settings::upgrade::Found::Now { value, .. } => value,
+        other => panic!("{other:?}"),
+    }
+}
+
 /// What a player of both games has, with the login's files as Chromium keeps them.
 fn player(name: &str) -> (Folder, String) {
     let f = Folder::new(name);
@@ -216,6 +224,7 @@ fn refuses_what_it_cannot_read_and_writes_nothing() {
     let older = "Those settings are from an older version. Update today's app, start it once and try again.";
     let newer = "Those settings are from a newer version than this app knows.";
     let damaged = "The settings file there is damaged. Start today's app once: it puts its own copy back.";
+    let switches = "The settings file there is damaged.";
     for (name, config, why) in [
         ("none", None, "There are no settings in that folder."),
         ("half", Some("{\"widgets\":[".to_string()), damaged),
@@ -223,8 +232,8 @@ fn refuses_what_it_cannot_read_and_writes_nothing() {
         ("17", Some(v(json!({ "configVersion": 17, "widgets": [] }))), older),
         ("unset", Some(v(json!({ "widgets": [] }))), older),
         ("19", Some(v(json!({ "configVersion": 19, "widgets": [] }))), newer),
-        ("woke-4", Some(v(json!({ "configVersion": 18, "widgets": [], "woke": { "version": 4 } }))), older),
-        ("woke-unset", Some(v(json!({ "configVersion": 18, "widgets": [], "woke": {} }))), older),
+        ("woke-4", Some(v(json!({ "configVersion": 18, "widgets": [], "woke": { "version": 4 } }))), switches),
+        ("woke-unset", Some(v(json!({ "configVersion": 18, "widgets": [], "woke": {} }))), switches),
         ("woke-6", Some(v(json!({ "configVersion": 18, "widgets": [], "woke": { "version": 6 } }))), newer),
     ] {
         let (from, kept) = (Folder::new(name), Folder::new(&format!("{name}-kept")));
@@ -237,6 +246,14 @@ fn refuses_what_it_cannot_read_and_writes_nothing() {
         assert_eq!(from.all(), before, "{name}");
         assert!(kept.names().is_empty(), "{name}: {:?}", kept.names());
     }
+    // One of an earlier release comes over as it is, and is brought up to date here.
+    let (from, kept) = (Folder::new("older-one"), Folder::new("older-one-kept"));
+    let old = v(json!({ "configVersion": 18, "widgets": [], "league": "Mine", "woke": { "version": 3, "setupDone": true, "off": ["atlas"] } }));
+    from.put("apt-data/config.json", &old);
+    import::run(&from.0, &kept.0).unwrap();
+    assert_eq!(kept.text("apt-data/config.json").as_ref(), Some(&old));
+    let now = app(&kept).settings();
+    assert_eq!((&now["league"], &now["woke"]["version"], &now["woke"]["off"][0]), (&json!("Mine"), &json!(5), &json!("atlas")));
     // Before the first setup is finished there is no "woke" yet.
     let (from, kept) = (Folder::new("early"), Folder::new("early-kept"));
     from.put("apt-data/config.json", v(json!({ "configVersion": 18, "widgets": [] })));
@@ -286,7 +303,7 @@ fn a_crash_halfway_is_finished_at_the_next_start() {
             }
         }
         let a = app(&kept);
-        assert_eq!(*a.settings(), serde_json::from_str::<Value>(&text).unwrap(), "{steps}");
+        assert_eq!(*a.settings(), up(&serde_json::from_str(&text).unwrap()), "{steps}");
         assert_eq!(kept.text("before-import-1/apt-data/config.json").unwrap(), "{\"widgets\":[],\"mine\":1}", "{steps}");
         assert_eq!(kept.text("before-import-1/woke-docs/mine.json").unwrap(), "4", "{steps}");
         assert_eq!(kept.text("woke-docs/mine.json"), None, "{steps}");
@@ -571,7 +588,7 @@ fn shared() -> Value {
     w.push(own(22, "woke-map-mods", json!({ "hotkey": "Alt + W", "activeProfile": 1, "profiles": [{ "id": 1, "name": "Main", "ratings": { "x": "good" } }], "farmTemplates": [], "poe2": { "waystone": { "ratings": { "w": "good" } } } })));
     w.push(own(23, "woke-pob-builds", json!({ "buildsDir": "", "pinned": ["a.xml"], "activeBuild": "a.xml", "myNotes": { "a.xml": "mine" }, "byGame": { "poe2": { "pinned": ["two.xml"], "myNotes": {} } } })));
     w.push(own(24, "woke-market", json!({ "watchlist": [{ "type": "Currency", "name": "Mirror", "variant": "", "aboveDiv": 5 }], "poe2": { "watchlist": [] } })));
-    v
+    up(&v)
 }
 fn window<'a>(v: &'a mut Value, kind: &str) -> &'a mut Value {
     v["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmType"] == kind).unwrap()
