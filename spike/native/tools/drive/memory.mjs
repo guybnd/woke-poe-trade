@@ -1,28 +1,51 @@
+// Memory and processor time of one app after rounds of every window, for the native app and today's by the same
+// presses, settings and list (../test/rounds.mjs): node tools/drive/memory.mjs <native or today> <1 or 2> [-] [rounds]
 import { start, sleep } from './drive.mjs'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-const [app, g, how = '-', rounds = '3'] = process.argv.slice(2), S = 'C:/GitHub/woke/scratch/native-test', dir = `${S}/mem/${app}-${g}-${how}-${Date.now()}`
+import path from 'node:path'
+import { check, round, settings, windowsOf } from '../test/rounds.mjs'
+import { ITEM } from '../test/parts/memory-rounds.mjs'
+/** Minutes at rest that the processor time is taken over. */
+const REST = Number(process.env.MEMORY_REST ?? 5)
+const [app, g, how = '-', rounds = '10'] = process.argv.slice(2), S = 'C:/GitHub/woke/scratch/native-test', dir = `${S}/mem/${app}-${g}-${how}-${Date.now()}`
 if (app === 'native' && fs.existsSync(S + '/skip-native')) { console.log('skipped native ' + g); process.exit() }
 if (g === '2' && (how === 'gpu64' || how === 'ingpu')) { console.log('skipped ' + how); process.exit() }
-const title = `Woke window test ${g}`
-// Both start from the same copy of the settings, each in a folder of its own.
+const title = `Woke window test ${g}`, N = 'C:/GitHub/woke/wt/native-app/spike/native'
+// Both start with the same made-up settings, every tool in them, each in a folder of its own: never the player's.
 const data = app === 'today' ? `${dir}/appdata/woke-poe-trade` : dir
 fs.mkdirSync(`${data}/apt-data`, { recursive: true })
-for (const f of fs.readdirSync(`${S}/real-backup`)) if (f.startsWith('woke-')) fs.cpSync(`${S}/real-backup/${f}`, `${data}/${f}`, { recursive: true })
-const c = JSON.parse(fs.readFileSync(`${S}/real-backup/apt-data/config.json`)); c.windowTitle = title
-for (const w of c.widgets) if (w.wmType !== 'menu') w.wmWants = 'hide'
+const c = JSON.parse(fs.readFileSync(new URL(`../../crates/settings/data/poe${g}.json`, import.meta.url))).default
+c.woke = { ...c.woke, setupDone: true }; c.windowTitle = title
+settings(c, +g)
+// The game's own files, of neither game the player's.
+fs.mkdirSync(`${dir}/game`)
+for (const [at, n] of [[c, 1], [(c.woke.poe2 ??= {}), 2]]) {
+  at.clientLog = path.resolve(dir, `game/Client${n}.txt`); at.gameConfig = path.resolve(dir, `game/game${n}.ini`)
+  fs.writeFileSync(at.clientLog, '')
+  fs.writeFileSync(at.gameConfig, '[DISPLAY]\r\nborderless_windowed_fullscreen=true\r\nfullscreen=false\r\n')
+}
+// Both get today's prices and league list from the internet, as at a player's start, signed in nowhere. No item is searched for.
+process.env.WOKE_NO_SEARCH = '1'
+for (const w of c.widgets) { if (w.wmType === 'price-check') w.smartInitialSearch = w.lockedInitialSearch = false; if (w.wmType !== 'menu') w.wmWants = 'hide' }
 fs.writeFileSync(`${data}/apt-data/config.json`, JSON.stringify(c))
-fs.writeFileSync(`${data}/apt-data/woke-app.json`, JSON.stringify({ ...JSON.parse(fs.readFileSync(`${S}/real-backup/apt-data/woke-app.json`)), wizardShown: true, autoUpdate: false, crashPrompt: false, game: 'poe' + g, gameChosen: true }))
-if (app === 'today') fs.mkdirSync(`${dir}/documents/My Games/${g === '2' ? 'Path of Exile 2' : 'Path of Exile'}`, { recursive: true })
+fs.writeFileSync(`${data}/apt-data/woke-app.json`, JSON.stringify({ wizardShown: true, autoUpdate: false, crashPrompt: false, game: 'poe' + g, gameChosen: true }))
+// The made-up game's folder, where each looks for it: without one the filter only says so.
+fs.mkdirSync(`${dir}/${app === 'today' ? 'documents' : 'user/Documents'}/My Games/${g === '2' ? 'Path of Exile 2' : 'Path of Exile'}`, { recursive: true })
 const T = 'C:/GitHub/woke/wt/native-spike/spike/native/out/kit/today/Woke PoE Trade.exe'
-const d = JSON.parse(fs.readFileSync(`C:/GitHub/woke/wt/native-app/spike/native/crates/settings/data/poe${g}.json`))
-const list = d.tools.filter(t => t.offered && !['woke-campaign', 'woke-net-worth', 'woke-trades', 'woke-trade-log'].includes(t.type))
+// Any other copy of today's app would open the player's own settings and filters.
+if (app === 'today' && !fs.readFileSync(path.join(path.dirname(T), 'resources/app.asar')).includes('if (!own) process.exit(3)')) throw new Error(`${T} isn't the comparison's own copy (tools/compare/own-folder.js in it): not started.`)
 const a = await start({ game: g, kept: dir.replace(/\//g, '\\'), shots: `${dir}/shots`, wait: 4000, today: app === 'today' ? { exe: T, profile: dir.replace(/\//g, '\\') } : null })
 const t0 = Date.now()
-function split (when) {
+/** Its processes, the first one first. */
+function own () {
   const all = JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine,PrivatePageCount,WorkingSetSize | ConvertTo-Json -Compress"], { maxBuffer: 1 << 28 }).toString())
   const all0 = all.filter(p => /woke|msedgewebview2/i.test(p.Name)); const ours = all0.filter(p => p.ParentProcessId === a.pid)
   for (let i = 0; i < ours.length; i++) ours.push(...all0.filter(p => p.ParentProcessId === ours[i].ProcessId && !ours.includes(p)))
+  return ours
+}
+function split (when) {
+  const ours = own()
   const sum = {}; let total = 0, set = 0
   for (const p of ours) {
     const l = p.CommandLine ?? '', is = k => l.includes('--type=' + k)
@@ -31,25 +54,38 @@ function split (when) {
   }
   console.log(`MEMORY ${app} ${how} poe${g} ${when}: ${Math.round(total)} MB private (${Object.entries(sum).map(([k, v]) => k + ' ' + Math.round(v)).join(', ')}), ${ours.length} processes, working set ${Math.round(set)}`)
 }
-const see = t => a.js(`(()=>{const e=document.querySelector('[data-wm-type="${t}"]');if(!e)return null;const c=[...e.querySelectorAll('button')].find(b=>/^(close|hide)/i.test(b.title||b.getAttribute('aria-label')||'')&&b.getBoundingClientRect().width);const k=c?.getBoundingClientRect();return k?[(k.x+k.width/2)*devicePixelRatio|0,(k.y+k.height/2)*devicePixelRatio|0].join(' '):null})()`)
-async function round (n) {
-  const seen = [], not = [], times = []
-  for (const t of list) {
-    if (await a.act('front') === 'true') { await a.act('key Shift+Space'); await sleep(600) }
-    await a.act('click 27 270'); await sleep(450); await a.act('type ' + t.name.toLowerCase().split("'")[0]); await sleep(350); const t1 = Date.now(); await a.act('key Enter')
-    let x; for (let i = 0; i < 150 && !((x = await see(t.type)) && await a.js('document.visibilityState') === 'visible'); i++) await sleep(10); const took = Date.now() - t1
-    if (x) { seen.push(t.name); times.push(took); await sleep(900); if (n === 1) await a.act('shot ' + t.type); x = await see(t.type) ?? x; await a.act('click ' + x); await sleep(500) } else { not.push(t.name); await a.act('key Escape'); await sleep(300) }
-  }
+/** Processor time at rest, by the same yardstick for both (crates/app/examples/cost.rs). */
+function cost (when) {
+  try { console.log(`PROCESSOR ${app} ${how} poe${g} ${when}, a minute of ${REST}:\n${execFileSync(`${N}/target/release/examples/cost.exe`, [String(own()[0].ProcessId), String(REST)]).toString().trimEnd()}`) } catch (e) { console.log(`PROCESSOR ${app} ${when}: not measured, ${e.message}`) }
+}
+/** Memory and then processor time, from 3 minutes after the last window shut: by then the native app's new page is up. */
+async function rests (when) { await sleep(180000); split(`3 minutes after ${when}`); cost(when); if (await a.act('front') !== 'true') console.log(`  the game wasn't in front ${when}: this one doesn't count`) }
+const DPI = Number((process.env.DRIVE_SCREEN ?? '2560 1440 144').split(' ')[2])
+let gone = false
+const hand = {
+  act: a.act, dpi: DPI,
+  // The native app's page can be another after a rest, or none: an old one never answers, and is asked no more till the next round.
+  js: async code => {
+    if (gone) return null
+    const v = await Promise.race([a.js(code).then(v => v ?? null, () => null), sleep(app === 'today' ? 20000 : 2000)])
+    if (v === undefined) gone = app === 'native'
+    return v ?? null
+  },
+  places: () => { const l = app === 'native' && a.log.findLast(l => /^ *(app: )?overlay where \{/.test(l)); return l ? JSON.parse(l.slice(l.indexOf('{'))).areas : [] }
+}
+const item = path.resolve(import.meta.dirname, '../../../../testing/fixtures', ITEM[g])
+async function one (n) {
+  gone = !await a.look().then(() => true, () => false)
+  const { opened, times, wrong } = await round(hand, +g, async t => { if (n === 1) await a.act('shot ' + t.type) })
+  await a.act('item ' + item)
+  await check(hand)
   if (await a.act('front') !== 'true') { await a.act('key Shift+Space'); await sleep(500) }
-  times.sort((p, q) => p - q); console.log(`round ${n}: a window visible after ${times[times.length >> 1]} ms typically, ${times.at(-1)} at most; opened and closed ${seen.length}${not.length ? ', not seen: ' + not.join(', ') : ''}`)
+  console.log(`round ${n}: a window visible after ${times[times.length >> 1]} ms typically, ${times.at(-1)} at most; opened ${opened} of ${windowsOf(+g).length}${wrong.length ? `. NOT THE SAME ROUND: ${wrong.join(', ')}` : ''}`)
 }
 try {
   await a.look()
-  await sleep(Math.max(0, 75000 - (Date.now() - t0))); split('75 s after launch, nothing opened')
-  await round(1)
-  if (app === 'native' || app === 'today') { await a.act('key Shift+Space'); await sleep(600); await a.act('click 27 270'); await sleep(450); await a.act('type map mods'); await sleep(350); await a.act('key Enter'); await sleep(8000); split('with Map mods open'); const x = await see('woke-map-mods'); if (x) await a.act('click ' + x); await sleep(400); if (await a.act('front') !== 'true') await a.act('key Shift+Space') }
-  await sleep(75000); split('75 s after every window was opened and closed')
-  if (rounds === '3') { await round(2); await round(3) } else throw new Error('one round only, done'); await sleep(75000); split('75 s after the third round')
+  await sleep(Math.max(0, 180000 - (Date.now() - t0))); split('3 minutes after launch, nothing opened'); cost('launch')
+  for (let n = 1; n <= +rounds; n++) { await one(n); if (n === 1 || n === 3 || n === +rounds) await rests(`${n} rounds of every window`) }
 } catch (e) { console.log('FAILED', e.message) }
 for (const l of a.log) if (/memory|holds|tools: (drawn|still empty)|panic|Nobody|exit|ended by itself/.test(l)) console.log('  ' + l.slice(0, 260))
 await a.end(); process.exit()
