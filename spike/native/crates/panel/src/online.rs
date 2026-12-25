@@ -59,6 +59,8 @@ impl Panel {
         if open { cx.notify() }
         open
     }
+    #[cfg(test)]
+    pub(crate) fn search_in(&mut self, league: &str, cx: &mut Context<Self>) { self.set_trade(cx, |t| t.league = league.into()) }
     fn set_trade(&mut self, cx: &mut Context<Self>, set: impl FnOnce(&mut TradeOptions)) {
         let trade = &mut self.preset_mut().filters.trade;
         let was = trade.clone();
@@ -74,7 +76,7 @@ impl Panel {
         type Set = Box<dyn Fn(&mut TradeOptions)>;
         let pick = |id: SharedString, mark: char, on: bool, word: SharedString, set: Set, cx: &mut Context<Self>| {
             div().placed(id).flex().items_center().gap(px(5.)).h(look::tall(22.)).cursor_pointer().whitespace_nowrap().text_color(if on { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
-                .child(icon(mark, px(12.))).child(word).on_click(cx.listener(move |this, _, _, cx| this.set_trade(cx, |t| set(t)))).into_any_element()
+                .child(icon(mark, px(12.))).children(woke_ui::places::word(|| word.to_string())).child(word).on_click(cx.listener(move |this, _, _, cx| this.set_trade(cx, |t| set(t)))).into_any_element()
         };
         let radio = |on: bool| if on { '\u{f058}' } else { '\u{f111}' };
         let toggle = |on: bool| if on { '\u{f205}' } else { '\u{f204}' };

@@ -68,7 +68,7 @@ fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, wid
                 }).detach();
             }).into_any_element();
     }
-    div().placed(id).cursor_pointer().hover(|s| s.underline()).child(text.into()).on_click(move |_, window, cx| {
+    div().placed(id).cursor_text().hover(|s| s.underline()).child(text.into()).on_click(move |_, window, cx| {
         let set = set.clone();
         state.update(cx, |s, cx| {
             let field = cx.new(|cx| { let mut f = Field::number("", window, cx); f.set_value((!v.is_nan()).then_some(v), cx); f.select_all_text(cx); f });

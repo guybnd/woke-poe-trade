@@ -192,7 +192,7 @@ impl EyeWindow {
             }
             None => div().relative().flex().flex_none().justify_end().w(wide(58.)).num(SM).text_color(DIM).whitespace_nowrap().children(word(|| range.clone())).child(range.clone()).into_any_element(),
         };
-        div().placed(id("mod")).relative().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(px(4.)).py(px(1.)).border_b_1().border_color(LINE_SOFT).body(SM).cursor_pointer().reach().hover(|s| s.bg(WELL)).when(on_it, |d| d.bg(WELL))
+        div().placed(id("mod")).relative().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(px(4.)).py(px(1.)).border_b_1().border_color(LINE_SOFT).body(SM).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.bg(WELL)).when(on_it, |d| d.bg(WELL))
             .when(self.asked.marked.as_ref() == Some(&m.id), |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(GOLD_HI)))
             .on_click(cx.listener(move |this, _, _, cx| { let key = key.clone(); this.change(move |t| eye::pick(t, &key, !on_it), cx) }))
             .child(tick(if on_it { Tick::On } else { Tick::Off }))
@@ -212,7 +212,7 @@ impl EyeWindow {
         }
         let shown: Vec<String> = picks.iter().map(|p| p.0.id.clone()).collect();
         let clear = { let f = self.feature.clone(); on(move |(), _: &mut Window, _: &mut App| { let shown = shown.clone(); f.act(Do::ChangeEye(Box::new(move |t| eye::clear(t, &shown)))) }) };
-        let site = { let (u, ask) = (u.clone(), ask.clone()); icon_button("trade-site", '\u{f35d}', "Open on the trade site").text_color(GOLD).map(|d| if n > 0 { d.on_click(move |_, _, cx| u.search(&ask, cx)) } else { d.opacity(0.4) }) };
+        let site = { let (u, ask) = (u.clone(), ask.clone()); icon_button("trade-site", '\u{f35d}', "Open on the trade site").text_color(GOLD).map(|d| if n > 0 { d.on_click(move |_, _, cx| u.search(&ask, cx)) } else { d.opacity(0.4).cursor_default() }) };
         let label = if some.is_some() { "Search on trade" } else { "Price check" };
         let says = match some { _ if n == 0 => "Pick mods to search".into(), None => "One trade search for a Watcher's Eye with all picked mods, in the price check".into(), Some(k) => format!("Opens the trade site: at least {k} of the {n} picks") };
         let main = primary("search").min_w(px(70.)).children(word(|| label)).child(label).when(some.is_some(), |d| d.child(icon('\u{f35d}', px(9.)))).tooltip(tip(says)).map(|d| {

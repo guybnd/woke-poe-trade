@@ -153,7 +153,7 @@ impl Rares {
         let pick = on(move |k: Option<Wk>, _, cx: &mut App| change(&p, cx, |_, w| w.set_rank(&name, ours, k.unwrap_or(ours))));
         let chip = rank_pick(format!("rank-{i}"), &self.p.popups, &row.name, row.rank, was, f.cfg.presets.weights.mult, pick, cx);
         let marks = d.terms.iter().filter(|t| is_mark(t.0)).map(|t| { let (s, ink) = gear::sign(t.0); icon(s, XS).text_color(ink) });
-        div().placed(("drop", i)).flex().flex_none().items_center().gap(px(4.)).px(px(4.)).py(px(1.)).border_l(px(3.)).border_color(if hidden { NONE } else { GEAR_CSS[d.step as usize] }).rounded(px(2.)).cursor_pointer().when(hidden, |x| x.opacity(0.45)).hover(|s| s.bg(ca(0xffffff, 0.05))).when(lit, |x| x.bg(ca(0xffffff, 0.05)).shadow(vec![shadow(0., 0., 0., 1., ACCENT, true)]))
+        div().placed(("drop", i)).flex().flex_none().items_center().gap(px(4.)).px(px(4.)).py(px(1.)).border_l(px(3.)).border_color(if hidden { NONE } else { GEAR_CSS[d.step as usize] }).rounded(px(2.)).cursor(woke_ui::cursors::ROW).when(hidden, |x| x.opacity(0.45)).hover(|s| s.bg(ca(0xffffff, 0.05))).when(lit, |x| x.bg(ca(0xffffff, 0.05)).shadow(vec![shadow(0., 0., 0., 1., ACCENT, true)]))
             .child(chip)
             .child(div().placed("label").flex().flex_1().min_w_0().items_center().gap(px(3.)).children(marks).child(label(self.words(i), &look, 0.9, hidden)).tooltip(drop_tip(f.poe2(), &d.row.name, &d.it)))
             .child(drop_points(d.pts))

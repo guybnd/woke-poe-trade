@@ -84,7 +84,7 @@ impl AtlasWindow {
         let mut rings = feature.watch();
         cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.hear(cx); cx.notify() }).is_err() { break } }).detach();
         let filter = cx.new(|cx| Field::new("Filter by name, Thread, folder…", w, cx));
-        cx.subscribe(&filter, |this, _, e, cx| if matches!(e, FieldEvent::Changed) { this.saved.filtered(); cx.notify() }).detach();
+        cx.subscribe(&filter, |this, _, e, cx| if matches!(e, FieldEvent::Changed) { this.went_on(); this.saved.filtered(); cx.notify() }).detach();
         let saved = SavedTree::new(&at.popups, w, cx);
         let (imported, made) = feature.state().map_or((0, 0), |s| (s.import.done, s.new.map_or(0, |n| n.0)));
         AtlasWindow { at, feature, focus: cx.focus_handle(), saved, filter, import: None, tree: None, loadout: None, art: Arc::default(), freeing: None, look_at: None, wanted: None, results: None, asking: None, declined: HashMap::new(), scroll: ScrollHandle::new(), sort: Spot::default(), seen: false, told: 0, imported, made }
@@ -95,7 +95,6 @@ impl AtlasWindow {
         // One that came in puts its box away.
         if s.import.done != self.imported { self.imported = s.import.done; self.import = None; self.typed("", cx) }
         self.ask_over(cx);
-        self.show_results(&s);
         let Some(note) = s.note.clone().filter(|n| self.seen && n.n != self.told) else { return };
         self.told = note.n;
         let (n, feature) = (note.n, self.feature.clone());
@@ -109,13 +108,28 @@ impl AtlasWindow {
         cx.notify()
     }
     /// The one that has runs, the picked one first.
-    fn show_results(&mut self, s: &Shown) {
+    fn show_results(&mut self, s: &Shown, w: &mut Window, cx: &mut Context<Self>) {
         let Some(until) = self.results else { return };
+        // Too late: the player went on.
+        if Instant::now() > until { self.results = None; return }
         let runs = |x: &Strategy| s.earned.get(&x.name).map_or(0, |e| e.runs);
         let now = s.library.picked().filter(|x| runs(x) > 0).or_else(|| s.library.all.iter().filter(|x| runs(x) > 0).max_by_key(|x| runs(x)));
-        if let Some(x) = now { if s.library.selected != Some(x.id) { self.feature.act(Do::Edit(Edit::Select(Some(x.id)))) } self.wanted = Some(x.id) }
-        else if s.library.picked().is_none() && let Some(x) = s.library.all.first() { self.feature.act(Do::Edit(Edit::Select(Some(x.id)))); self.wanted = Some(x.id) }
-        if now.is_some() || Instant::now() > until { self.results = None }
+        let first = || s.library.all.first().filter(|_| s.library.picked().is_none() && self.wanted.is_none());
+        if let Some(x) = now.or_else(first) { self.show(x, w, cx) }
+        if now.is_some() { self.results = None }
+    }
+    /// The player does something else: a row that was still to come doesn't take the keyboard from them.
+    fn went_on(&mut self) { (self.results, self.wanted) = (None, None) }
+    /// Any press or key in here, before what it's for. The title bar's buttons say it themselves.
+    fn heeds(d: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
+        d.capture_any_mouse_down(cx.listener(|this, _, _, _| this.went_on())).capture_key_down(cx.listener(|this, _, _, _| this.went_on()))
+    }
+    /// Picks it and goes to its row, which a filter or a shut folder may hide.
+    fn show(&mut self, x: &Strategy, w: &mut Window, cx: &mut Context<Self>) {
+        self.typed("", cx);
+        saved_tree::act(self, w, cx, |t, l| t.open(l, &x.folder));
+        self.feature.act(Do::Edit(Edit::Select(Some(x.id))));
+        self.wanted = Some(x.id);
     }
     /// New things go in the picked one's folder.
     fn new_in(&self) -> String { self.state().and_then(|s| s.library.picked().map(|x| clean(&x.folder))).unwrap_or_default() }
@@ -127,6 +141,7 @@ impl AtlasWindow {
         }));
     }
     fn import_box(&mut self, open: bool, w: &mut Window, cx: &mut Context<Self>) {
+        self.went_on();
         self.import = if open {
             let view = cx.new(|cx| ImportBox::new(self.feature.clone(), self.new_in(), self.at.popups.clone(), w, cx));
             // Pictures and some planners' links are read by the tree.
@@ -150,7 +165,7 @@ impl AtlasWindow {
     /// Scrolls to the wanted row and puts the keyboard on it, once its folder is open. After `rows`: they are known then.
     fn show_wanted(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         let Some(at) = self.wanted.map(Place::Item) else { return };
-        let Some(y) = self.saved.top_of(&self.list(cx), &at) else { return };
+        let Some(y) = self.saved.top_of_drawn(&at) else { return };
         self.wanted = None;
         self.scroll.set_offset(point(px(0.), -y));
         self.saved.focus(&at, w, cx);
@@ -261,7 +276,7 @@ impl Body for AtlasWindow {
             keys: saved_tree::KEYS.into_iter().chain([("/", "Filter")]).collect(),
             buttons: vec![
                 icon_button("new", '+', "New strategy").on_click(cx.listener(move |this, _, _, _| feature.act(Do::New(this.new_in())))).into_any_element(),
-                icon_button("new-folder", '\u{f65e}', "New folder").on_click(cx.listener(|this, _, w, cx| { let to = this.new_in(); saved_tree::act(this, w, cx, |t, l| t.new_folder(l, &to)); cx.notify() })).into_any_element(),
+                icon_button("new-folder", '\u{f65e}', "New folder").on_click(cx.listener(|this, _, w, cx| { this.went_on(); let to = this.new_in(); saved_tree::act(this, w, cx, |t, l| t.new_folder(l, &to)); cx.notify() })).into_any_element(),
                 icon_button("import", '\u{f56f}', "Import a tree link, guide text or strategy code").when(self.import.is_some(), |d| d.text_color(ACCENT)).on_click(cx.listener(|this, _, w, cx| this.import_box(this.import.is_none(), w, cx))).into_any_element(),
                 saved_tree::sorter(&self.sort, &self.at.popups, &Sort::ALL, s.library.sort, move |to| sorts.act(Do::Edit(Edit::Sort(to)))).into_any_element(),
             ], ..Head::default()
@@ -288,22 +303,17 @@ impl Body for AtlasWindow {
         let size = w.viewport_size();
         let width = |points: f32| points * woke_ui::look::now().panel_zoom(size.height.into()) / f32::from(size.width);
         let loadout = self.loadout.as_ref()?.1.clone();
-        let Some(tree) = self.tree.clone() else { return Some(Beside { width: width(LOADOUT), tall: 0.8, view: div().flex().size_full().min_h_0().child(loadout).into_any_element() }) };
-        let view = div().flex().size_full().min_h_0().child(div().flex().flex_1().min_w_0().h_full().child(tree)).child(div().flex().flex_none().w(px(LOADOUT)).h_full().min_h_0().border_l_1().border_color(LINE_STRONG).child(loadout));
+        let Some(tree) = self.tree.clone() else { return Some(Beside { width: width(LOADOUT), tall: 0.8, view: Self::heeds(div(), cx).flex().size_full().min_h_0().child(loadout).into_any_element() }) };
+        let view = Self::heeds(div(), cx).flex().size_full().min_h_0().child(div().flex().flex_1().min_w_0().h_full().child(tree)).child(div().flex().flex_none().w(px(LOADOUT)).h_full().min_h_0().border_l_1().border_color(LINE_STRONG).child(loadout));
         Some(Beside { width: width(TREE + LOADOUT), tall: 0.85, view: view.into_any_element() })
     }
     fn room(&self) -> Room { if self.tree.is_some() { Room::Wide } else { Room::Detail } }
     fn go(&mut self, to: &Value, w: &mut Window, cx: &mut Context<Self>) {
         // Picked in the Ctrl + Space search.
-        if let Some(id) = to["saved"].as_str().and_then(|i| i.parse::<i64>().ok()) && let Some(folder) = self.state().and_then(|s| Some(s.library.get(id)?.folder.clone())) {
-            self.typed("", cx);
-            saved_tree::act(self, w, cx, |t, l| t.open(l, &folder));
-            self.feature.act(Do::Edit(Edit::Select(Some(id))));
-            self.wanted = Some(id);
-        }
+        if let Some(id) = to["saved"].as_str().and_then(|i| i.parse::<i64>().ok()) && let Some(s) = self.state() && let Some(x) = s.library.get(id) { self.show(x, w, cx) }
         match to["spot"].as_str() {
             Some("import") => if self.import.is_none() { self.import_box(true, w, cx) },
-            Some("results") => { self.results = Some(Instant::now() + RUNS); if let Some(s) = self.state() { self.show_results(&s) } }
+            Some("results") => { self.results = Some(Instant::now() + RUNS) }
             _ => {}
         }
         cx.notify()
@@ -326,15 +336,17 @@ impl Body for AtlasWindow {
 
 impl Render for AtlasWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let root = div().flex().flex_col().flex_auto().min_h_0().body(MD);
+        let root = Self::heeds(div(), cx).flex().flex_col().flex_auto().min_h_0().body(MD);
         let Some(s) = self.state() else { return root };
         // One was made: its name is typed next.
         if let Some((n, id)) = s.new && n != self.made && s.library.get(id).is_some() {
             self.made = n;
+            self.went_on();
             self.typed("", cx);
             saved_tree::act(self, w, cx, |t, l| t.edit(l, Place::Item(id), Kind::Rename));
             self.wanted = Some(id);
         }
+        self.show_results(&s, w, cx);
         let rows = saved_tree::rows(self, w, cx);
         self.show_wanted(w, cx);
         let typed = self.filter.read(cx).text().to_string();

@@ -248,13 +248,16 @@ impl Panel {
         panel
     }
 
-    /// Pinned open while you play.
     /// Checked with the key that keeps it open, or only while it is held.
     pub fn stays_open(&mut self, on: bool) { self.stays = on }
-    /// Its search was made, so it had its prices then.
-    pub fn has_listings(&self) -> bool { self.listings.is_some() }
+    /// Its listings were weighed with the prices there are now: with a divine's worth, or with none for that league.
+    pub(crate) fn is_weighed(&self) -> bool {
+        let (Some(l), Some(m)) = (&self.listings, &self.market) else { return false };
+        l.rated == woke_net::prices::worth::Worth::of_listings(&m.prices.book(), self.kit.unit(), l.league()).rates.divine.is_some()
+    }
     /// What its search prices in, for the next check of the same item.
     pub fn currency(&self) -> Option<String> { self.preset().filters.trade.currency.clone() }
+    /// Pinned open while you play.
     pub fn set_pinned(&mut self, on: bool, cx: &mut Context<Self>) {
         self.pinned = on;
         cx.notify();

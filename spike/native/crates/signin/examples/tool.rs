@@ -107,7 +107,7 @@ mod on_windows {
             let (site, data, of) = (home.to_string(), kept.join("web"), login.clone());
             tools.mouth().later(move || {
                 // Escape is the app's, as there.
-                let keys = Keys { ours: Arc::new(|p| (p.key == 0x1b).then(|| { ESCAPES.fetch_add(1, SeqCst); "Escape".into() })), held: Arc::new(|on| HELD.store(on, SeqCst)) };
+                let keys = Keys { ours: Arc::new(|p| (p.key == 0x1b).then(|| { ESCAPES.fetch_add(1, SeqCst); "Escape".into() })), held: Arc::new(|_, on| HELD.store(on, SeqCst)) };
                 let signed = Opener { closes: CLOSES.lock().expect("no panic").unwrap_or(signed::CLOSES), stand_in: false, login: of, home: Home::of(&[&site]), site, data, keys: keys.clone(), mouth: page::mouth().expect("a window"), log: Arc::new(|l| { if l.ends_with(": asleep") { ASLEEP.fetch_add(1, SeqCst); } println!("  {l}") }) };
                 let all = woke_signin::tool::sites(keys, Box::new(signed), SEEN.get(), move |w| { let _ = tell.send(w); });
                 SITES.with(|s| *s.borrow_mut() = Some(all.expect("the page's browser")));

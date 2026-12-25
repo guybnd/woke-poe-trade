@@ -126,7 +126,7 @@ impl RegexWindow {
     /// Scrolls to the wanted row and puts the keyboard on it, once its folder is open. After `rows`: they are known then.
     fn show_wanted(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         let Some(at) = self.wanted.map(Place::Item) else { return };
-        let Some(y) = self.saved.top_of(&self.list(cx), &at) else { return };
+        let Some(y) = self.saved.top_of_drawn(&at) else { return };
         self.wanted = None;
         self.scroll.set_offset(point(px(0.), -y));
         self.saved.focus(&at, w, cx);

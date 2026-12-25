@@ -268,7 +268,7 @@ impl Panel {
                         .tooltip(tip("Mods this kind of item doesn't roll as a prefix or suffix, by the game's data. Still searchable: a unique, a corruption or an older item can have them."))
                         .child("Not usually on this item").into_any_element());
                 }
-                let mut line = div().placed(("hit", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).cursor_pointer().body(LG).text_color(colour(h.kind))
+                let mut line = div().placed(("hit", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).cursor(woke_ui::cursors::ROW).body(LG).text_color(colour(h.kind))
                     .when(Some(i) == sel, |d| d.bg(ground()))
                     .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on && let Some(l) = this.search_line(group) { l.sel = Some(i); cx.notify() }))
                     .on_click(cx.listener(move |this, _, w, cx| this.pick_added(group, i, w, cx)));

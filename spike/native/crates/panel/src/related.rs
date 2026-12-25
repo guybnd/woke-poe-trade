@@ -239,6 +239,11 @@ impl Side {
             let _ = this.update(cx, |this, cx| this.take(loaded, cx));
         }));
     }
+    /// The list goes with the league picked in the app, whichever the check searches in.
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, cx: &mut Context<Self>) {
+        (self.about.league, self.about.league_start) = (league.into(), start);
+        self.refresh(cx);
+    }
     pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         if self.about.unit == unit { return }
         self.about.unit = unit;
@@ -407,7 +412,8 @@ impl Side {
     fn fold(&self, id: String, open: bool, first: bool, title: String) -> Stateful<Div> {
         self.head().when(!first, |d| d.border_t_1()).placed(SharedString::from(id)).cursor_pointer().hover(|s| s.bg(c(0x16120d)))
             .child(div().w(self.z(10.)).flex_none().child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS * self.k()).text_color(FAINT)))
-            .child(div().min_w_0().truncate().child(title))
+            // A long base goes on under it, as on the page.
+            .child(div().min_w_0().child(title))
     }
     fn list(&self, id: String, window: &Window) -> Stateful<Div> {
         let most = (f32::from(window.viewport_size().height) * 0.6).min(416.);
@@ -675,7 +681,7 @@ impl Side {
     /// The Undo of its line, by its button or Ctrl + Z.
     pub fn undo_said(&mut self, cx: &mut Context<Self>) {
         self.said_gone = None;
-        if let Some((_, Some(undo))) = self.said.take() { undo(cx) }
+        if let Some((_, Some(undo))) = self.said.take() { cx.defer(move |cx| undo(cx)) }
         cx.notify();
     }
     fn said_line(&self, cx: &mut Context<Self>) -> Option<Div> {

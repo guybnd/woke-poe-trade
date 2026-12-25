@@ -5,8 +5,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { middle, part, start } from '../player.mjs'
+import { cross } from '../png.mjs'
 import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
+import { site } from '../site.mjs'
 import { shutOwn } from './campaign.mjs'
 import { INFO, WIKI, pageOf } from './item-info.mjs'
 import { must } from './market-windows.mjs'
@@ -1334,4 +1336,86 @@ const speed = {
     }, { app: true, covers: [] })
   ]
 }
-export default [speed, window, own, limit, down, errors, sync, tools]
+/** Trade searches as a player has had it a while, with one search saved in the played game: a page of this PC. */
+const beside = {
+  name: 'price-check-beside', page: true, start: 60000,
+  open: async ctx => {
+    const web = await site(), entries = [{ id: 1, name: 'Ring', url: web.url, category: '', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }]
+    const list = mine => ({ levelling: true, entries: mine ? entries : [] })
+    try {
+      const s = await open(() => ({ env: { WOKE_PAGE_DONE: 'all' }, change: c => { settings(c); wants(c, SEARCHES, { anchor: { pos: 'tl', x: 4, y: 8 }, liveAlert: true, followLeague: false, ...list(ctx.game === 1), poe2: list(ctx.game === 2) }) } }))(ctx)
+      const { after } = s
+      s.site = web
+      s.after = () => { web.shut(); after?.() }
+      return s
+    } catch (e) { web.shut(); throw e }
+  },
+  parts: [
+    of('price-check-window/pinned-beside', 120, "A check that isn't pinned has the overlay to itself. Pinned, the toolbar is beside it, also when the overlay is opened again: All tools lies over the check and opens a tool, whose site takes a click, and Ctrl + W there shuts that window only. Unpinned, the toolbar goes.", 'The trade site itself: the page is one of this PC.', async (c, finds, ctx, s) => {
+      const { p } = ctx, said = s.site.said
+      // By what only this window has: a tool's has a cross too.
+      const check = () => p.place(O, 'league'), bar = () => p.place(O, 'all-tools')
+      const there = () => `check ${check()}, toolbar ${bar()}, searches ${windowOf(p, SEARCHES)}`
+      const both = what => finds.check(`${what}: the check and the toolbar are there`, check() && bar(), there())
+      await c.window(c.of('rare'))
+      if (!finds.check("not pinned, there's no toolbar", check() && !bar(), there())) return
+      await p.key('Ctrl+P')
+      await p.at(O, 'all-tools')
+      if (!both('pinned')) return
+      await c.away()
+      await p.key('Escape')
+      finds.check('Escape gives the game the keyboard', await p.wait(() => p.front(), 2000))
+      await p.gone(O, 'all-tools')
+      finds.check('over the game the check stays, without the toolbar', check() && !bar(), there())
+      if (!await p.overlay(true)) throw new NotReached("the overlay didn't open")
+      await p.at(O, 'all-tools')
+      await c.quiet()
+      if (!both('the overlay opened again')) return
+      await p.keep('toolbar')
+
+      const without = await p.shot('before'), frame = c.frame()
+      await p.tap(O, 'all-tools')
+      const list = await p.at(O, 'popup')
+      if (!finds.check('All tools opens', list, there())) return
+      await c.quiet()
+      const over = cross(list, frame), v = over[2] * over[3] > 4000 && (await p.shot('all-tools')).changed(without, over).share
+      if (v === false) finds.unproven(`All tools and the check weren't at the same place: ${list}, ${frame}`)
+      else finds.check('and lies over the check', v > 0.3, `${Math.round(v * 100)} % of ${over} changed`)
+      await p.key('Escape')
+      finds.check('Escape shuts All tools', await p.gone(O, 'popup'))
+      both('and nothing else')
+
+      await mustWindow(p, SEARCHES, 'trade searches')
+      both('with a tool opened from it')
+      await p.keep('tool')
+      await tapIn(p, SEARCHES, 'saved-1')
+      const at = await spot(p, SEARCHES, 'beside', 6000)
+      if (!at || !await p.wait(() => said.includes('up'), 20000)) throw new NotReached(`no page beside the saved searches: ${there()}; the page: ${said}`)
+      await sleep(500)
+      both('with a site beside it')
+      // Where the check doesn't lie over it.
+      const box = c.frame(), free = [0.5, 0.3, 0.7, 0.1, 0.9].flatMap(a => [0.6, 0.8, 0.95].map(b => [at[0] + at[2] * a, at[1] + at[3] * b])).find(q => !inBox(box, q))
+      if (!free) throw new NotReached(`the check covers the page: ${box}, ${at}`)
+      said.length = 0
+      await p.click(free)
+      if (!finds.check('a click reaches the site', await p.wait(() => said.includes('click'), 2000), String(said))) return
+      both('after a click in it')
+      await p.keep('site')
+      await p.got()
+      await p.key('Ctrl+W')
+      finds.check('Ctrl + W in the site shuts its window', await p.gone(O, SEARCHES))
+      await c.quiet()
+      both('and only that')
+      finds.check('the overlay still has the keyboard', !await p.front())
+      const got = await p.got()
+      finds.check('the game got no Ctrl + W', !got.includes('W'), got)
+
+      await p.tap(O, 'pin')
+      finds.check('unpinned, the toolbar goes and the check stays', await p.gone(O, 'all-tools') && check(), there())
+      await p.key('Escape')
+      finds.check('and Escape shuts it', await p.gone(O, 'league'), there())
+      finds.check('the game is in front at the end', await p.wait(() => p.front(), 2000))
+    }, { app: true, covers: [] })
+  ]
+}
+export default [speed, window, own, limit, down, errors, sync, tools, beside]

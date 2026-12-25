@@ -137,7 +137,7 @@ fn mod_row(u: &U, n: usize, l: &Line, glows: bool, w: &mut Window, cx: &mut App)
     };
     if let Some(at) = l.at {
         let (me, menu, holds) = (u.me.clone(), u.clone(), b.held());
-        let row = row.cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.06)))
+        let row = row.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(ca(0xffffff, 0.06)))
             .on_click(move |_, _, cx| { cx.stop_propagation(); let _ = me.update(cx, |this: &mut CraftWindow, cx| if holds { this.slam(Some(at), cx) } else { this.show_mod(at, cx) }); })
             .on_mouse_down(MouseButton::Right, move |e, _, cx| { cx.stop_propagation(); mod_menu(&menu, at, e, cx) });
         let flash = match l.change { Change::New => Some((ca(0x8fe08a, 0.35), 1100)), Change::Rerolled => Some((ca(0xffd84a, 0.3), 900)), _ => None };

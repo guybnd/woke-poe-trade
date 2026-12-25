@@ -242,7 +242,7 @@ impl Render for Board {
             let d = div().placed(("tree-node", n.id as usize)).absolute().left(px(x as f32 - r)).top(px(y as f32 - r)).size(px(2. * r)).tooltip_show_delay(Duration::ZERO);
             (self.dress.clone())(d, &n, cx)
         });
-        div().placed("tree-map").track_focus(&self.focus).relative().size_full().min_w_0().overflow_hidden().bg(gpui::rgb(GROUND)).cursor(if moving { CursorStyle::ClosedHand } else if self.hovered.is_some() { CursorStyle::PointingHand } else { CursorStyle::OpenHand })
+        div().placed("tree-map").track_focus(&self.focus).relative().size_full().min_w_0().overflow_hidden().bg(gpui::rgb(GROUND)).cursor(if moving { CursorStyle::ClosedHand } else if self.hovered.is_some() { woke_ui::cursors::ROW } else { CursorStyle::OpenHand })
             .child(draw.absolute().size_full()).children(here)
             .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, w, cx| this.hover(e.position, seen.get(), w, cx)))
             .on_hover(cx.listener(|this, over: &bool, _, cx| if !over { this.let_go(cx) }))

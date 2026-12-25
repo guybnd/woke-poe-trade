@@ -2,7 +2,7 @@
 //! A line a page gave a name goes back to that page, which shows it on the trade
 //! or filter it's about. Every other one, a page's too, is said by the note here,
 //! in the words of lost-lines.ts, and no page hears of it: it would note it again.
-use crate::game_actions::Who;
+use crate::game_actions::{Who, Why};
 use std::time::{Duration, Instant};
 
 /// Who shows that a line is lost.
@@ -24,13 +24,13 @@ fn name(search: bool, text: &str) -> String {
     if text.chars().count() > 40 { format!("\"{}…\"", text.chars().take(40).collect::<String>()) } else { format!("\"{text}\"") }
 }
 
-struct One { name: String, busy: bool, /** When the note first showed it. */ told: Option<Instant> }
+struct One { name: String, why: Why, /** When the note first showed it. */ told: Option<Instant> }
 #[derive(Default)]
 pub struct LostLines { lost: Vec<One>, /** Another program is in front: the note waits for the player. */ away: bool, note: Option<(String, Instant)> }
 impl LostLines {
     /// True: there's a new note to show.
-    pub fn lose(&mut self, search: bool, text: &str, busy: bool, now: Instant) -> bool {
-        self.lost.push(One { name: name(search, text), busy, told: None });
+    pub fn lose(&mut self, search: bool, text: &str, why: Why, now: Instant) -> bool {
+        self.lost.push(One { name: name(search, text), why, told: None });
         self.tell(now)
     }
     /// `here`: the game or the overlay is in front.
@@ -46,7 +46,8 @@ impl LostLines {
         for l in &mut self.lost { l.told.get_or_insert(now); }
         let mut names: Vec<&str> = vec![];
         for l in &self.lost { if !names.contains(&l.name.as_str()) { names.push(&l.name) } }
-        let why = if self.lost.iter().all(|l| l.busy) { "Too many at once" } else { "The game wasn't in front" };
+        let any = |why: Why| self.lost.iter().any(|l| l.why == why);
+        let why = if any(Why::Away) { "The game wasn't in front" } else if any(Why::Held) { "Another program is using the clipboard" } else { "Too many at once" };
         self.note = Some((format!("Not sent: {}. {why}, try again.", names.join(", ")), now));
         true
     }
@@ -68,25 +69,35 @@ mod tests {
     #[test]
     fn says_it_once_and_waits_until_you_are_back() {
         let (mut l, t) = (LostLines::default(), Instant::now());
-        assert!(l.lose(false, "@Ann hi", false, t));
+        assert!(l.lose(false, "@Ann hi", Why::Away, t));
         assert_eq!(l.note(), Some("Not sent: your whisper to Ann. The game wasn't in front, try again."));
         assert!(!l.front(false, t + ms(3000)) && !l.front(true, t + ms(3000)));
         l.front(false, t + ms(9000));
-        assert!(!l.lose(false, "@Bob hi", false, t + ms(9000)));
+        assert!(!l.lose(false, "@Bob hi", Why::Away, t + ms(9000)));
         assert!(l.front(true, t + ms(70_000)));
         assert_eq!(l.note(), Some("Not sent: your whisper to Bob. The game wasn't in front, try again."));
     }
     #[test]
     fn two_lost_together_are_both_named_with_the_right_reason() {
         let (mut l, t) = (LostLines::default(), Instant::now());
-        l.lose(false, "@Ann hi", true, t);
-        assert!(l.lose(false, "@Bob hi", true, t + ms(100)));
+        l.lose(false, "@Ann hi", Why::Busy, t);
+        assert!(l.lose(false, "@Bob hi", Why::Busy, t + ms(100)));
         assert_eq!(l.note(), Some("Not sent: your whisper to Ann, your whisper to Bob. Too many at once, try again."));
-        l.lose(true, "maps", false, t + ms(200));
-        l.lose(true, "life", true, t + ms(300));
+        l.lose(true, "maps", Why::Away, t + ms(200));
+        l.lose(true, "life", Why::Busy, t + ms(300));
         assert_eq!(l.note(), Some("Not sent: your whisper to Ann, your whisper to Bob, the stash search. The game wasn't in front, try again."));
-        l.lose(true, "maps", true, t + ms(5000));
+        l.lose(true, "maps", Why::Busy, t + ms(5000));
         assert_eq!(l.note(), Some("Not sent: the stash search. Too many at once, try again."));
+    }
+    #[test]
+    fn another_programs_hold_on_the_clipboard_is_said_as_that() {
+        let (mut l, t) = (LostLines::default(), Instant::now());
+        l.lose(false, "/hideout", Why::Held, t);
+        assert_eq!(l.note(), Some("Not sent: \"/hideout\". Another program is using the clipboard, try again."));
+        l.lose(true, "maps", Why::Busy, t + ms(100));
+        assert_eq!(l.note(), Some("Not sent: \"/hideout\", the stash search. Another program is using the clipboard, try again."));
+        l.lose(true, "life", Why::Away, t + ms(200));
+        assert!(l.note().unwrap().ends_with("The game wasn't in front, try again."));
     }
     #[test]
     fn each_lost_line_is_told_in_one_place() {

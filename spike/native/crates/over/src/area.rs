@@ -80,7 +80,7 @@ impl Render for AreaBox {
         div().id("scan-area").occlude().absolute().overflow_hidden().map(|d| match self.zone { Some(z) => d.left(z.origin.x).top(z.origin.y).w(z.size.width).h(z.size.height), None => d.top_0().left_0().size_full() })
             .child(canvas(move |b, _, _| all.set(b), |_, _, _, _| ()).absolute().inset_0())
             .children(around)
-            .child(div().placed("scan-area-box").absolute().left(relative(b.x)).top(relative(b.y)).w(relative(b.w)).h(relative(b.h)).border_2().border_color(EDGE).rounded(px(2.)).cursor(CursorStyle::OpenHand)
+            .child(div().placed("scan-area-box").absolute().left(relative(b.x)).top(relative(b.y)).w(relative(b.w)).h(relative(b.h)).border_2().border_color(EDGE).rounded(px(2.)).cursor(woke_ui::cursors::MOVE)
                 .children(glow(EDGE, 0.45, 10., 2., 2., 2.))
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, e, _, cx| this.hold(false, e, cx)))
                 .child(div().placed("scan-area-corner").occlude().absolute().right(px(-9.)).bottom(px(-9.)).size(px(14.)).bg(EDGE).border_1().border_color(c(0x0a0806)).rounded(px(2.)).cursor(CursorStyle::ResizeUpLeftDownRight).on_mouse_down(MouseButton::Left, cx.listener(|this, e, _, cx| this.hold(true, e, cx)))))

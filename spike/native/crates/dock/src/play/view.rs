@@ -791,7 +791,7 @@ impl Play {
         let (x, y) = row::spot(place, (size.width.into(), size.height.into()), self.middle, (screen.width.into(), screen.height.into()));
         // Always takes its room, so the icons don't move when the overlay opens.
         let grip = div().placed("row-grip").flex_none().flex().items_center().justify_center().map(|d| if place.vertical { d.w(px(30.)).h(px(16.)) } else { d.w(px(16.)).h(px(30.)) }).when(active, |d| d
-            .rounded(px(2.)).text_color(FAINT).cursor_move().hover(|s| s.text_color(FG).bg(PANEL)).child(icon(if place.vertical { '\u{f58d}' } else { glyph("fa-grip-vertical") }, MD)).tooltip(tip_acts("Icon row", Act::read("drag:Move|dbl:Stand on its side|right:Dismissed icons"), None))
+            .rounded(px(2.)).text_color(FAINT).cursor_grab().hover(|s| s.text_color(FG).bg(PANEL)).child(icon(if place.vertical { '\u{f58d}' } else { glyph("fa-grip-vertical") }, MD)).tooltip(tip_acts("Icon row", Act::read("drag:Move|dbl:Stand on its side|right:Dismissed icons"), None))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
                 this.drag = Some(Drag::Row { grab: e.position - this.row.get().origin, from: e.position, moving: false });
@@ -898,7 +898,7 @@ fn sign(class: &str) -> &str { class.rsplit(' ').next().unwrap_or(class) }
 
 /// The game's info coin, with a long explanation on hover.
 fn help(id: &'static str, text: &str, set: Set, z: f32) -> Stateful<Div> {
-    div().placed(id).flex_none().size(tall(24. * z)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip(text.to_string()))
+    div().placed(id).flex_none().size(tall(24. * z)).cursor(woke_ui::cursors::HELP).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip(text.to_string()))
 }
 /// How wide a card's frame is.
 const THIN: f32 = 6.;

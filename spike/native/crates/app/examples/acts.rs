@@ -12,6 +12,7 @@
 //! leaves pictures `out/toolkit-*.png` of the icon that says so.
 //! It takes the keyboard, the mouse and the clipboard for two to four minutes:
 //! only for a PC nobody is using, and never with the game open.
+mod pointer;
 #[allow(dead_code)]
 mod shot;
 use std::collections::BTreeSet;
@@ -33,6 +34,13 @@ const PICTURE: u32 = 8;
 /// What the stand-in got, in order; and the keys it saw go down but not up.
 static GOT: Mutex<Vec<String>> = Mutex::new(vec![]);
 static DOWN: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
+/// Those of them that were up when it got the keyboard back. A key held as the overlay opens comes up in the overlay, and
+/// Windows tells no program of that: one that wants to know looks at the keys again. Only what was pressed on the
+/// keyboard: a key this app sent has to come up in the game.
+static GONE: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
+/// What the app marks its own keys with: `OURS` in platform.rs.
+const THEIR_MARK: usize = 0x574F_4B45;
+static SENT: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
 /// The same of the other program's window.
 static OTHER: Mutex<Vec<String>> = Mutex::new(vec![]);
 static ITEM: Mutex<String> = Mutex::new(String::new());
@@ -104,7 +112,11 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
     match m {
         HANG => wait(wp.0 as u64),
         WM_KEYDOWN | WM_SYSKEYDOWN => {
-            if game { DOWN.lock().unwrap().insert(vk); }
+            if game {
+                DOWN.lock().unwrap().insert(vk);
+                GONE.lock().unwrap().remove(&vk);
+                if unsafe { GetMessageExtraInfo() }.0 as usize & 0xFFFF_FFFF == THEIR_MARK { SENT.lock().unwrap().insert(vk); } else { SENT.lock().unwrap().remove(&vk); }
+            }
             let again = lp.0 & (1 << 30) != 0;
             got(format!("{}{}", if again { "again " } else { "+" }, name(vk)));
             if unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0 && !again {
@@ -116,6 +128,11 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             }
         }
         WM_KEYUP | WM_SYSKEYUP => { if game { DOWN.lock().unwrap().remove(&vk); } got(format!("-{}", name(vk))) }
+        WM_SETFOCUS if game => {
+            let sent = SENT.lock().unwrap().clone();
+            let up: Vec<u16> = DOWN.lock().unwrap().iter().copied().filter(|k| !sent.contains(k) && unsafe { GetAsyncKeyState(*k as i32) } >= 0).collect();
+            GONE.lock().unwrap().extend(up);
+        }
         // See `odd`.
         WM_MOUSEACTIVATE if unsafe { GetWindowLongPtrW(h, GWL_USERDATA) } == 2 => return LRESULT(MA_NOACTIVATE as isize),
         WM_LBUTTONDOWN => got("press".into()),
@@ -229,7 +246,7 @@ impl Try {
         for vk in [VK_CONTROL, VK_SHIFT, VK_MENU, letter('W')] { if unsafe { GetAsyncKeyState(vk.0 as i32) } < 0 { keys(&[(vk, false)]) } }
         go((900, 700));
         if !self.playing() { to_front(self.game); wait(400) }
-        DOWN.lock().unwrap().clear();
+        for keys in [&DOWN, &GONE, &SENT] { keys.lock().unwrap().clear() }
         got();
         said();
         OTHER.lock().unwrap().clear();
@@ -260,6 +277,15 @@ impl Try {
         let game: Vec<String> = DOWN.lock().unwrap().iter().map(|k| name(*k)).collect();
         let real: Vec<String> = (0x08u16..0xFF).filter(|k| unsafe { GetAsyncKeyState(*k as i32) } < 0).map(name).collect();
         self.say(&format!("no key stuck after {what}"), game.is_empty() && real.is_empty(), format!("the game thinks {game:?}, Windows says {real:?}"));
+    }
+    /// The same after the overlay was opened by its key and shut by nobody's: that key may have come up in the overlay. `normal`: that
+    /// key, see the control in `hung_alone`. A hang may leave no more than that, and none that a look at the keys doesn't clear.
+    fn stuck_but(&mut self, what: &str, normal: &BTreeSet<u16>) {
+        let (down, gone) = (DOWN.lock().unwrap().clone(), GONE.lock().unwrap().clone());
+        let names = |l: &BTreeSet<u16>| l.iter().map(|k| name(*k)).collect::<Vec<_>>();
+        let real: Vec<String> = (0x08u16..0xFF).filter(|k| unsafe { GetAsyncKeyState(*k as i32) } < 0).map(name).collect();
+        self.say(&format!("no key stuck after {what}"), down.is_subset(normal) && down.is_subset(&gone) && real.is_empty(),
+            format!("the game was told of no end of {:?}, and may be of {:?}, as with an overlay that doesn't hang; up as it got the keyboard back: {:?}; Windows says {real:?}", names(&down), names(normal), names(&gone)));
     }
 }
 fn got() -> Vec<String> { std::mem::take(&mut *GOT.lock().unwrap()) }
@@ -393,9 +419,9 @@ fn handed_on(t: &mut Try) {
     t.fresh();
     go(TAKES);
     go((TAKES.0 + 41, TAKES.1 + 23));
-    let hand = unsafe { let mut c = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() }; GetCursorInfo(&mut c).is_ok() && c.hCursor == LoadCursorW(None, IDC_HAND).unwrap() };
+    let over = pointer::now();
     let s = said();
-    t.say("the mouse on a place is seen there, with the hand as its pointer", has(&s, "rig hover 1 true") && hand, format!("{s:?}, hand {hand}"));
+    t.say("the mouse on a place is seen there, with the gold arrow as its pointer", has(&s, "rig hover 1 true") && over.starts_with("gold "), format!("{s:?}, the pointer {over}"));
     click();
     let s = said();
     t.say("a click lands where the mouse is", near(&s, "rig pressed 1", (TAKES.0 + 41, TAKES.1 + 23)) && has(&s, "rig let go 1"), format!("{s:?}"));
@@ -780,7 +806,9 @@ fn game_has_all(t: &mut Try, what: &str) {
     t.say(&format!("{what}: a chat key types in the game, once"), pastes(&g) == 1 && has(&g, "paste[/hideout]"), format!("{g:?}"));
 }
 /// Waits until it answers again, for at most so long: nothing of the time before comes up over the game, and its key works as ever.
-fn quiet_again(t: &mut Try, what: &str, ms: u64) {
+fn quiet_again(t: &mut Try, what: &str, ms: u64) { quiet_but(t, what, ms, None) }
+/// `normal`: see `Try::stuck_but`.
+fn quiet_but(t: &mut Try, what: &str, ms: u64, normal: Option<&BTreeSet<u16>>) {
     let mut rose = BTreeSet::new();
     let (from, mut there) = (Instant::now(), None);
     said();
@@ -795,7 +823,7 @@ fn quiet_again(t: &mut Try, what: &str, ms: u64) {
     t.tell("state");
     let state = said().into_iter().find(|l| l.contains("did state: ")).unwrap_or("no word from the app".into());
     t.say(&format!("{what}: once it answers nothing opens, and the game keeps the front"), there.is_some() && state.contains("open=false active=false") && rose.is_empty(), format!("{state}, in front meanwhile {rose:?}"));
-    t.stuck(what);
+    match normal { Some(n) => t.stuck_but(what, n), None => t.stuck(what) }
     // A window that came back and still takes the clicks.
     game_has_all(t, &format!("{what}, once it answers"));
     let up = by_its_key(t, &format!("{what}, afterwards"));
@@ -880,12 +908,22 @@ fn hung_alone(t: &mut Try) {
     t.say("a step of 0.7 s is no hang: the overlay stays open and in front", ours && open, format!("open: {open}, in front {}", who()));
     combo(&[VK_SHIFT, VK_SPACE]);
     back_in(t, 1500);
+    // Nothing hangs, and Escape shuts it: Shift went down in the game and came up in the overlay here too.
+    let control = "the overlay opened by its key and shut with Escape";
+    if !by_its_key(t, control) { return }
+    combo(&[VK_ESCAPE]);
+    let took = back_in(t, 1500);
+    wait(300);
+    // As a player is quick or slow, it came up in the one or the other.
+    let normal = BTreeSet::from([VK_SHIFT.0]);
+    t.say(&format!("{control}: the game has the front"), took.is_some(), format!("{took:?} ms, in front {}", who()));
+    t.stuck_but(control, &normal);
     if !by_its_key(t, what) { return }
     t.tell_now("hang 6000");
     let took = back_in(t, 3000);
     t.say(&format!("{what}: the game has the front within 2 s"), took.is_some_and(|ms| ms <= 2000), format!("{took:?} ms, in front {}", who()));
     game_has_all(t, what);
-    quiet_again(t, what, 9000);
+    quiet_but(t, what, 9000, Some(&normal));
     // During play, with the mouse on a place of the dock: that comes back by itself, with no key.
     let what = "the overlay hangs with the mouse on the dock";
     t.fresh();
@@ -987,6 +1025,22 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     let hang = |h: HWND, ms: usize| { let _ = unsafe { PostMessageW(Some(h), HANG, WPARAM(ms), LPARAM(0)) }; wait(100) };
     // The app logs a key as it hears it.
     let hears = |key: &str| { let from = Instant::now(); while from.elapsed() < Duration::from_millis(2000) { if said().iter().any(|l| l.contains(&format!("hotkey {key}"))) { return from.elapsed().as_millis() as u64 } wait(5) } u64::MAX };
+    /// The same, and all the app says for `ms`.
+    fn hears_all(key: &str, ms: u64) -> (u64, Vec<String>) {
+        let (from, mut heard, mut all) = (Instant::now(), u64::MAX, vec![]);
+        while from.elapsed() < Duration::from_millis(ms) {
+            let new = said();
+            if heard == u64::MAX && new.iter().any(|l| l.contains(&format!("hotkey {key}"))) { heard = from.elapsed().as_millis() as u64 }
+            all.extend(new);
+            wait(5);
+        }
+        (heard, all)
+    }
+    // A chat line, or some of its keys: none may go out without the line itself on the clipboard.
+    let half = |g: &[String]| g.iter().any(|k| k.starts_with("paste[") || ["+Enter", "+V", "+A", "+F", "+Up", "+Esc"].contains(&k.as_str()));
+    // Not when it is this app that has it open, waiting for the hung one.
+    let told_why = |s: &[String]| s.iter().any(|l| l.starts_with("note: ") && l.contains("Another program is using the clipboard"))
+        && s.iter().any(|l| l.contains("the clipboard is held open by ") && !l.ends_with("a program that doesn't say")) && !s.iter().any(|l| l.contains("the clipboard is open in this app"));
     *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
     t.fresh();
     hang(t.game, 3500);
@@ -1010,6 +1064,8 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     let what = "a program that promised a text hangs, and no key of ours: another program than this app holds the clipboard, or nobody";
     let saw = format!("a copy of the stand-in's own got it after {opened:?} ms, held till then by {by:?}, and had it empty after {emptied:?} ms more");
     // This app opens it without saying who, as others may.
+    // For as long as the hang: then nobody can copy, whatever this app does.
+    let outside = !by.is_empty() && by.iter().all(|b| b != "a program that doesn't say" && !b.starts_with("woke") && !b.starts_with("acts")) && opened.is_none_or(|ms| ms >= 3000);
     if by.contains("a program that doesn't say") { println!("UNPROVEN {what}: {saw}. `front.exe clipboard` does the same without the app") } else { t.say(what, !by.iter().any(|b| b.starts_with("woke")), saw) }
     wait(3500);
 
@@ -1020,27 +1076,34 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     hang(other, 4500);
     HELD.lock().unwrap().clear();
     combo(&[VK_CONTROL, letter('D')]);
-    wait(900);
-    let (g, s) = (got(), said());
+    let (key, s) = hears_all("Ctrl + D", 900);
+    let g = got();
     let copied = g.iter().filter(|k| *k == "+C").count() == 1;
     let kept = s.iter().any(|l| l.contains("can't be kept"));
     let what = "a program that promised a text hangs: the check key copies from the game, and the item arrives";
-    if !not_ours(&s, what) { t.say(what, copied && kept && s.iter().any(|l| l.starts_with("check: copied")), format!("{s:?}, {g:?}")) } else { t.say("a program that promised a text hangs: the check key copies from the game", copied && kept, format!("{s:?}, {g:?}")) }
+    let arrived = copied && kept && s.iter().any(|l| l.starts_with("check: copied"));
+    if outside && !arrived {
+        t.say("a program that promised a text hangs, and nobody can copy: the check key is heard at once, only copies, and says why nothing came", key < AT_ONCE && copied && kept && !half(&g) && told_why(&s), format!("heard after {key} ms, {s:?}, {g:?}"))
+    } else if !not_ours(&s, what) { t.say(what, arrived, format!("{s:?}, {g:?}")) } else { t.say("a program that promised a text hangs: the check key copies from the game", copied && kept, format!("{s:?}, {g:?}")) }
     // The check may be open now, and a chat key is the game's.
     combo(&RESCUE);
     back_in(t, 1500);
     wait(4000);
     t.stuck("a hung program");
+    works_again(t, "once the hung program answers");
     // The game's own copy took the place of the promise: a new one, and only the chat key.
     t.fresh();
     promise(other);
     hang(other, 3500);
     HELD.lock().unwrap().clear();
     combo(&[VK_F5]);
-    wait(1200);
-    let (g, s) = (got(), said());
+    let (key, s) = hears_all("F5", 1200);
+    let g = got();
     let what = "a program that promised a text hangs: a chat key types in the game, once";
-    if !not_ours(&s, what) { t.say(what, pastes(&g) == 1 && has(&g, "paste[/hideout]") && s.iter().any(|l| l.contains("can't be kept")), format!("{g:?}, {s:?}")) }
+    let typed = pastes(&g) == 1 && has(&g, "paste[/hideout]");
+    if outside && !typed {
+        t.say("a program that promised a text hangs, and nobody can copy: a chat key is heard at once, types nothing, and says why", key < AT_ONCE && s.iter().any(|l| l.contains("can't be kept")) && !half(&g) && told_why(&s), format!("heard after {key} ms, {g:?}, {s:?}"))
+    } else if !not_ours(&s, what) { t.say(what, typed && s.iter().any(|l| l.contains("can't be kept")), format!("{g:?}, {s:?}")) }
     wait(3000);
     t.stuck("a hung program and a chat key");
 

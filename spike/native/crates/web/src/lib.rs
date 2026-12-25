@@ -118,6 +118,8 @@ pub enum Event {
     /// This web page is for the player's own browser: a link out of the app's
     /// page, or one without encryption where a login is.
     Link(String),
+    /// Pressed with the keyboard on a window for other pages ([`Own::alone`]), and on none of those.
+    Escape,
     /// It holds as little as it can from here (`Browser::lean`). On the window's thread.
     Lean,
     /// Its page is about to go: what stands on it goes first. On the window's thread.

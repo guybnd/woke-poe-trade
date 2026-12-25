@@ -3,7 +3,9 @@
 //! here are today's (main/src/woke/web-guard.ts).
 use crate::desk::is_web;
 use serde_json::{Value, json};
+use std::sync::Mutex;
 use std::time::Duration;
+use woke_base::sync::Anyway;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Site { pub id: u64, pub ask: Ask, /** With `Open`: the tool it is in, by its number in the settings. */ pub tool: Option<i64> }
@@ -50,6 +52,19 @@ pub fn starts_with() -> Option<&'static str> { KEPT.get().map(String::as_str) }
 pub fn is_over(hidden: Duration, tool_open: bool, touched: bool) -> bool {
     let minutes = match (touched, tool_open) { (false, false) => 1, (false, true) => 5, (true, false) => 10, (true, true) => return false };
     hidden >= Duration::from_secs(minutes * 60)
+}
+
+/// Which site has the keyboard, in either browser. With two on screen the one that gets it may say so before the
+/// other says that it lost it, and one that is closed out of sight never had it: only its holder gives it back.
+pub struct Holder(Mutex<Option<u64>>);
+pub static HOLDER: Holder = Holder(Mutex::new(None));
+impl Holder {
+    /// `tell`: what changes by it. In the order it happened, also for sites of two threads.
+    pub fn heard(&self, id: u64, on: bool, tell: impl FnOnce()) {
+        let mut now = self.0.lock().anyway();
+        if on { *now = Some(id) } else if now.take_if(|n| *n == id).is_none() { return }
+        tell()
+    }
 }
 
 /// A web address, or the blank page one starts on.
@@ -159,6 +174,19 @@ pub fn two(json: &str) -> Option<[i32; 2]> { serde_json::from_str(json).ok() }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_the_site_that_has_the_keyboard_gives_it_back() {
+        let keys = Holder(Mutex::new(None));
+        let told = |id, on| { let mut told = false; keys.heard(id, on, || told = true); told };
+        // A click in the first, then one in the second: either may speak first.
+        assert!(told(1, true) && told(2, true) && !told(1, false), "the second has it");
+        assert!(told(2, false) && !told(2, false));
+        assert!(told(1, true) && told(1, false) && told(2, true));
+        // The first is closed while you type in the second; then the second is, with the keyboard on it.
+        assert!(!told(1, false) && told(2, false));
+        // And back to the first.
+        assert!(told(2, true) && told(1, true) && !told(2, false) && told(1, false));
+    }
     #[test]
     fn a_site_out_of_sight_goes() {
         let over = |minutes: u64, open, touched| is_over(Duration::from_secs(minutes * 60), open, touched);

@@ -2475,7 +2475,7 @@ impl Interactivity {
                         let clicked_state = clicked_state.borrow();
                         self.active = Some(clicked_state.element);
                     }
-                    if self.hover_style.is_some() || self.group_hover_style.is_some() {
+                    if self.hover_style.is_some() || self.group_hover_style.is_some() || self.outlined() {
                         element_state
                             .hover_state
                             .get_or_insert_with(Default::default);
@@ -2806,11 +2806,24 @@ impl Interactivity {
                             );
                         });
                     });
+                    // Over its own border, and not cut off by it.
+                    if self.hovered == Some(true)
+                        && self.outlined()
+                        && !cx.has_active_drag()
+                        && !window.last_input_was_touch()
+                    {
+                        crate::outline::paint(&style, bounds, window);
+                    }
                 });
 
                 ((), element_state)
             },
         );
+    }
+
+    /// A line goes round it while the mouse is on it.
+    fn outlined(&self) -> bool {
+        crate::outline::wanted(self.base_style.mouse_cursor)
     }
 
     #[cfg(debug_assertions)]
@@ -3029,7 +3042,7 @@ impl Interactivity {
             || cx.active_drag.is_some() && !self.drag_over_styles.is_empty()
         {
             let hitbox = hitbox.clone();
-            let hover_state = self.hover_style.as_ref().and_then(|_| {
+            let hover_state = (self.hover_style.is_some() || self.outlined()).then_some(()).and_then(|_| {
                 element_state
                     .as_ref()
                     .and_then(|state| state.hover_state.as_ref())

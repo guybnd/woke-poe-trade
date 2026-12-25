@@ -23,9 +23,11 @@ fn may(url: &str, saved: bool) -> bool { !saved || is_here(url) }
 pub fn may_open(url: &str) -> bool {
     if may(url, is_saved_start()) { return true }
     let line = format!("not opened, this start calls no real site: {url}");
-    match NOTE.get() { Some(note) => note(&line), None => eprintln!("{line}") }
+    note(&line);
     false
 }
+/// A line for the log about a link that was clicked.
+pub fn note(line: &str) { match NOTE.get() { Some(note) => note(line), None => eprintln!("{line}") } }
 
 #[cfg(test)]
 mod tests {

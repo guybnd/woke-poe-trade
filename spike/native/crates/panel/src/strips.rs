@@ -116,8 +116,7 @@ impl Panel {
     }
     /// Checks another item in this same window.
     fn put_item(&mut self, item: Arc<ParsedItem>, cx: &mut Context<Self>) -> bool {
-        let league = self.preset().filters.trade.league.clone();
-        let Ok(mut presets) = create_presets(&self.data, &self.kit.tables, &item, &self.kit.player().options(&league, None)) else { return false };
+        let Ok(mut presets) = create_presets(&self.data, &self.kit.tables, &item, &self.kit.player().options(&self.title, None)) else { return false };
         for p in presets.presets.iter_mut().filter(|p| p.id != "filters.preset_bulk") { self.kit.choices.apply(&mut p.stats) }
         self.edits = Edits::default();
         (self.item, self.presets) = (item, presets);
@@ -136,7 +135,7 @@ impl Panel {
             let (on, can) = (Some(i) == v.shown, Self::can_price(v, i));
             let title = if Some(i) == v.held { "Back to your version".to_string() } else { format!("Price the {} version", t.label) };
             div().placed(("viscera", i)).flex().items_baseline().gap(px(8.)).px(px(4.)).py(px(1.)).mx(px(-4.)).rounded(px(2.)).when(on, |d| d.bg(ACCENT_SOFT))
-                .when(can, |d| d.cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).tooltip(tip(title)).on_click(cx.listener(move |this, _, _, cx| this.price_version(i, cx))))
+                .when(can, |d| d.cursor(woke_ui::cursors::ROW).hover(|s| s.bg(CHIP_GROUND)).tooltip(tip(title)).on_click(cx.listener(move |this, _, _, cx| this.price_version(i, cx))))
                 .child(div().flex_none().min_w(px(40.)).label(SM).text_color(GOLD).child(t.label.clone()))
                 .child(div().min_w_0().text_color(if on { MAGIC } else { DIM }).children(t.text.split('\n').map(|l| div().child(l.to_string()))))
                 .map(|d| if Some(i) == v.held { d.child(tag("yours").bg(ACCENT).text_color(c(0x1a1206))) } else if on { d.child(tag("searched").text_color(ACCENT)) } else { d })
@@ -252,7 +251,7 @@ impl Panel {
         };
         let none = ticked.is_empty();
         let foot = rooms.iter().any(|r| r.row.is_some()).then(|| div().mt(px(3.)).pt(px(5.)).border_t_1().border_color(LINE_STRONG).flex().items_center().gap(px(6.))
-            .child(button("search-ticked").child(icon('\u{f5fd}', px(10.))).child("Search all ticked").tooltip(tip(title)).when(none, |d| d.opacity(0.45))
+            .child(button("search-ticked").child(icon('\u{f5fd}', px(10.))).child("Search all ticked").tooltip(tip(title)).when(none, |d| d.opacity(0.45).cursor_default())
                 .when(!none, |d| d.on_click(cx.listener(|this, _, _, cx| { let t = temple::ticked(this.stats(), &this.extras.strips.rooms); this.open_rooms(&t, cx) }))))
             .child(div().placed("ticked-count").child(count(ticked.len())).tooltip(tip(sum))));
         let title: SharedString = "Open rooms: poe.ninja's price for a Chronicle with the room. Tick the rooms to search a Chronicle with all of them.".into();

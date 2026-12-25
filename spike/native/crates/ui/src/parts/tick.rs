@@ -8,7 +8,7 @@ use gpui::{Div, ElementId, Stateful, prelude::*};
 pub fn tick(id: impl Into<ElementId>, on: bool, set: Option<On<bool>>) -> Stateful<Div> {
     super::bits::coin_of(if on { "checkbox-on" } else { "checkbox-off" }, 22.).placed(id)
         .map(|d| match set {
-            Some(set) => d.cursor_pointer().reach().on_click(move |_, w, cx| { cx.stop_propagation(); set(!on, w, cx) }),
+            Some(set) => d.cursor(crate::cursors::ROW).reach().on_click(move |_, w, cx| { cx.stop_propagation(); set(!on, w, cx) }),
             None => d.opacity(0.45),
         })
 }

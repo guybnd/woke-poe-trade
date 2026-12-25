@@ -13,7 +13,7 @@ export default ({ game, how, say, where }) => {
   const folder = path.join(home, 'Documents/My Games', game === 2 ? 'Path of Exile 2' : 'Path of Exile'), filter = path.join(folder, 'Loot filter (woke).filter')
   const saved = () => { const c = json(CONFIG); return game === 2 ? c.woke.poe2.leagueId : c.leagueId }
   const again = fs.existsSync(loot), first = LISTED[game][1]
-  let league = again && how === 'forgets' ? first : saved(), text = '', up = null, last = null, page = false, open = false, typing = null, words = '', card = false, map = false, told = league, read = fs.statSync(client).size, mouse = [5, 5], places = {}, n = 0
+  let league = again && how === 'forgets' ? first : saved(), text = '', up = null, title = null, one = null, menu = false, page = false, open = false, typing = null, words = '', card = false, map = false, told = league, read = fs.statSync(client).size, mouse = [5, 5], places = {}, n = 0
   const own = l => path.join(web, 'leagues', encodeURIComponent(l))
   /** A divine in chaos. None: poe.ninja has no such league. */
   const divine = l => {
@@ -33,11 +33,17 @@ export default ({ game, how, say, where }) => {
     const was = league
     league = to
     say(`league: ${to}`)
-    if (last && how !== 'old-last') last = to
+    if (one && how !== 'old-last') title = to
+    if (one && how === 'new-check') one = { league: to, tick: false, min: '', listed: false }
+    if (one && how === 'no-listings') one.listed = false
+    if (one && how === 'no-number') one.min = ''
+    if (one && how === 'other-league') one.league = to
+    if (one && how === 'searches-itself') ask(one)
     asks(how === 'old-prices' ? was : to)
     if ((divine(to) !== null && how !== 'old-filter') || how === 'overwrites') setTimeout(write, 100)
     if (!(how === 'one-private' && /\(PL/.test(was))) told = to
   }
+  function ask (c) { say(`asked: www.pathofexile.com/api${url(how === 'old-search' ? first : c.league)} {}`); c.listed = true }
   function pick (to) {
     if (how !== 'not-saved') { const c = json(CONFIG); if (game === 2) c.woke.poe2.leagueId = to; else c.leagueId = to; fs.writeFileSync(CONFIG, JSON.stringify(c)) }
     follow(to)
@@ -47,8 +53,18 @@ export default ({ game, how, say, where }) => {
     if (up === 'card') { a['instant-price'] = [900, 50, 200, 60]; const d = divine(how === 'old-prices' ? first : league); w[d ? `price ${d}` : 'no price'] = [910, 60, 100, 20] }
     if (up === 'window') {
       Object.assign(a, { name: [900, 50, 200, 20], filters: [900, 80, 200, 200], trade: [900, 300, 50, 20], search: [960, 300, 50, 20] })
-      w[`league ${last}`] = [900, 20, 200, 20]
-      if (listed) a['listing-0'] = [900, 340, 200, 20]
+      w[`league ${title}`] = [900, 20, 200, 20]
+      a['row-7'] = [900, 90, 200, 20]
+      w['Adds fire'] = [960, 92, 100, 16]
+      if (one.tick) { a['min-7'] = [905, 91, 40, 18]; if (one.min) w[one.min] = [910, 93, 20, 14] } else a['words-7'] = [960, 92, 100, 16]
+      if (one.listed) {
+        a['listing-0'] = [900, 340, 200, 20]
+        a.count = [900, 300, 150, 20]
+        w['20 of 80 found'] = [980, 303, 60, 10]
+        a.who = [900, 322, 200, 16]
+        w[one.league === title || how === 'silent' ? 'Online' : `Online, ${one.league}`] = [905, 324, 150, 12]
+        if (menu) { a['online-menu'] = [1100, 322, 300, 200]; LISTED[game].forEach((l, i) => { w[l] = [1110, 330 + i * 30, 120, 20] }) }
+      }
     }
     if (over && !up) {
       a[`tool-${json(CONFIG).widgets.find(x => x.wmType === 'settings').wmId}`] = [1200, 10, 40, 40]
@@ -72,10 +88,17 @@ export default ({ game, how, say, where }) => {
     places = { ...a, ...Object.fromEntries(Object.entries(w).map(([k, v]) => [`w ${k}`, v])) }
     where(dock, {}, 'dock'); where(a, w)
   }
-  let listed = false
   const on = name => inside(mouse, places[name])
+  // A pinned check gets the mouse once it has rested there a quarter of a second; until then a click is the game's.
+  const CHECK = [890, 0, 700, 700]
+  let pinned = false, came = null
+  function rests () { came = inside(mouse, CHECK) ? came ?? Date.now() : null }
   function click () {
-    if (on('search')) { say(`asked: www.pathofexile.com/api${url(how === 'old-search' ? first : league)} {}`); listed = true } else if (on('trade')) say(`not opened, this start calls no real site: https://www.pathofexile.com${url(how === 'old-link' ? first : encodeURIComponent(last))}/s${n++}`)
+    if (up === 'window' && pinned && (came === null || Date.now() - came < 250)) return
+    typed = on('min-7')
+    if (menu && inside(mouse, places['online-menu'])) { const l = LISTED[game].find(l => on(`w ${l}`)); if (l && how !== 'menu-deaf') { one.league = l; ask(one) } } else if (on('search')) ask(one)
+    else if (on('words-7')) one.tick = true
+    else if (on('trade')) say(`not opened, this start calls no real site: https://www.pathofexile.com${url(how === 'old-link' ? first : encodeURIComponent(one.league))}/s${n++}`)
     else if (Object.keys(places).some(k => k.startsWith('tool-') && on(k))) open = true
     else if (on('w Game & league')) page = true
     else if (on('box My League (PL12345)')) words = ''
@@ -84,19 +107,20 @@ export default ({ game, how, say, where }) => {
       if (LISTED[game].includes(l)) pick(l); else if (l) typing = typing === null ? '' : null
     }
   }
-  let front = true
+  let front = true, typed = false
   const app = {
     get front () { return front },
     set front (on) { front = on; setImmediate(tell) },
     heard (what, rest) {
       if (what === 'item') text = fs.readFileSync(rest, 'utf8')
-      if (what === 'type') words += rest
-      if (what === 'move' || what === 'click') { mouse = rest.split(' ').map(Number); card = inside(mouse, [900, 900, 40, 40]) || (card && inside(mouse, [900, 700, 300, 240])) }
+      if (what === 'type') { if (typed) one.min = rest; else words += rest }
+      if (what === 'move' || what === 'click') { mouse = rest.split(' ').map(Number); card = inside(mouse, [900, 900, 40, 40]) || (card && inside(mouse, [900, 700, 300, 240])); menu = on('who') || (menu && inside(mouse, places['online-menu'])) }
+      if (what === 'move' || what === 'click') rests()
       if (what === 'click') click()
       if (what === 'key') {
-        if (rest === 'Ctrl+D') { up = /Divine Orb/.test(text) ? 'card' : 'window'; if (up === 'window') { last = league; listed = false } say('check: copied 1 ms') }
+        if (rest === 'Ctrl+D') { pinned = false; up = /Divine Orb/.test(text) ? 'card' : 'window'; if (up === 'window') { title = league; one = { league, tick: false, min: '', listed: false } } say('check: copied 1 ms') }
         if (rest === 'Escape') up = null
-        if (rest === 'Ctrl+P') up = up ? null : 'window'
+        if (rest === 'Ctrl+P') { up = up ? null : 'window'; pinned = !!up }
         if (rest === 'Enter' && typing !== null && words) pick(words)
       }
       setImmediate(tell)

@@ -1,0 +1,111 @@
+// A made-up app for parts/last-gaps.mjs: a loot filter the game has an older version of, and the log of the keys.
+// `how` has it do one thing wrong.
+import fs from 'node:fs'
+import path from 'node:path'
+
+const { WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: user } = process.env
+const NAME = 'Loot filter (woke)', LINE = `Enter paste[/itemfilter ${NAME}] Enter Enter Up Up Esc`, LEVELS = ['Soft', 'Regular', 'Semi-strict', 'Strict']
+const hit = ([x, y], b) => !!b && x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3]
+
+function filter ({ game, how, say, where, gets }) {
+  const folder = path.join(user, 'Documents/My Games', game === 2 ? 'Path of Exile 2' : 'Path of Exile'), file = path.join(folder, `${NAME}.filter`), set = path.join(kept, 'loot', `poe${game}`, 'settings.json'), client = path.join(kept, `Client${game}.txt`)
+  const ORB = ['Chaos Orb', 'Sanguar Thread'][game - 1]
+  let level = 1, open = false, steps = false, card = false, step = 4, saved = 4, waits = how === 'always', hover = false, town = true, read = fs.statSync(client).size, a = {}
+  const write = () => {
+    fs.mkdirSync(path.dirname(set), { recursive: true })
+    fs.writeFileSync(file, `# WOKE-LOOT-FILTER-EDITOR\n# woke-poe-trade's own loot filter, ${LEVELS[level]}, with 0 changes.\n${step ? 'Show' : 'Hide'} # $type->woke->currency $tier->s${step}\n\tBaseType == "${ORB}"\n${'Show\n'.repeat(1100)}Show # $type->woke->rest $tier->unknown\n\tSetBackgroundColor 100 0 100 255\n`)
+    fs.writeFileSync(set, JSON.stringify({ savedLevel: level }))
+    saved = step
+  }
+  const reload = () => { app.front = true; open = false; waits = how === 'stays' || how === 'always'; gets(LINE); if (how === 'twice') gets(LINE) }
+  const save = () => { if (how === 'dead') return; write(); if (how === 'untold') { app.front = true; card = false } else reload(); card = false }
+  function draw () {
+    const dock = {}, w = {}
+    a = {}
+    if (waits) { dock['icon loot-filter'] = [40, 1000, 40, 40]; if (hover) { dock['card loot-filter'] = [40, 850, 300, 140]; if (how !== 'no-reload') a.reload = [60, 900, 80, 20] } }
+    if (open) { Object.assign(a, { 'loot-filter': [100, 40, 600, 400], ladder: [120, 100, 200, 20], close: [670, 48, 20, 20], save: [400, 340, 60, 20] }); if (steps) Object.assign(a, { 'new-file': [300, 140, 300, 150], done: [500, 260, 60, 20] }) }
+    if (card) {
+      w[`card: ${ORB}`] = [300, 300, 90, 20]; w['card says: Shows'] = [300, 330, 90, 20]; w[`card keys: ${step ? 'Big' : 'Hide'}`] = [300, 340, 90, 20]
+      if ((step !== saved && how !== 'no-warning') || how === 'warns-always') a['banner-save'] = [500, 280, 40, 16]
+    }
+    where(dock, {}, 'dock'); where(a, w)
+  }
+  const app = {
+    overlay: true, front: true,
+    heard (what, rest) {
+      const at = rest.split(' ').map(Number)
+      if (what === 'move') hover = hit(at, [40, 1000, 40, 40]) || (hover && hit(at, [40, 850, 300, 190]))
+      if (what === 'click') {
+        if (hit(at, a['banner-save'])) save()
+        else if (hit(at, a.reload)) reload()
+        else if (steps) { if (hit(at, a.done)) { steps = false; reload() } } else if (hit(at, a.close)) open = false
+        else if (hit(at, a.save)) { write(); steps = true }
+      }
+      if (what === 'key') {
+        if (rest === 'Alt+Shift+F') { open = true; app.front = false }
+        if (rest === 'Alt+F') { gets('Ctrl+C'); card = true; app.front = false }
+        if (rest === 'Escape') { card = false; app.front = true }
+        if (rest === 'Shift+Space') app.front = !app.front
+        if (rest === '0' && card) { step = 0; if (how === 'saves-itself') write() }
+        if (rest === 'Alt+]') { level++; write(); if (town || how === 'in-map') reload(); else waits = true }
+      }
+      draw()
+    }
+  }
+  setInterval(() => { const t = fs.readFileSync(client, 'utf8').slice(read); if (!t) return; read += t.length; town = /town/i.test(t); draw() }, 50)
+  say(`filters where ${folder}`)
+  setTimeout(draw, 20)
+  return app
+}
+
+function log ({ how, where }) {
+  const file = path.join(kept, 'native-log.txt'), config = JSON.parse(fs.readFileSync(path.join(kept, 'apt-data/config.json'), 'utf8')), TOOL = `tool-${config.widgets.find(x => x.wmType === 'settings').wmId}`
+  let lines = ['12:00 started'], open = false, page = false, on = false, other = false, got = '', a = {}
+  const put = (l, disk) => { lines.push(l); if (disk) fs.appendFileSync(file, `${l}\n`) }
+  fs.writeFileSync(file, '')
+  function draw () {
+    const w = {}
+    a = {}
+    if (!app.front && !other) {
+      a[TOOL] = [1200, 10, 40, 40]
+      if (open) {
+        Object.assign(a, { settings: [0, 0, 800, 600], close: [770, 5, 25, 25], list: [0, 50, 200, 500], main: [200, 50, 600, 500] })
+        w.Troubleshooting = [10, 100, 100, 20]
+        if (page) {
+          w['page Troubleshooting'] = [210, 60, 200, 20]
+          Object.assign(a, { 'row Record all key presses': [210, 100, 580, 30], switch: [700, 105, 40, 20], 'row Log': [210, 150, 580, 300] })
+          w[`= ${on ? 'On' : 'Off'}`] = [600, 105, 40, 16]
+          w[`text ${lines.join('\n')}`] = [220, 160, 500, 280]
+        }
+      }
+    }
+    where(a, w)
+  }
+  const key = (name, letter) => {
+    if (other) {
+      got += ` ${name}`
+      if ((!on && how !== 'hears-always') || how === 'deaf') return
+      put(`outside the game: ${letter && how !== 'names-letters' ? 'a key' : `key ${name}`} down`, how === 'on-disk')
+      if (how === 'bare-on-disk') fs.appendFileSync(file, `key ${name} down\n`)
+    } else if (on) put(`${letter ? 'a key' : `key ${name}`} down`, true)
+  }
+  const app = {
+    front: true, overlay: true,
+    heard (what, rest) {
+      let told
+      const at = rest.split(' ').map(Number)
+      if (what === 'key') { if (rest === 'Shift+Space') app.front = !app.front; else key(rest) }
+      if (what === 'type') for (const c of rest) key(c.toUpperCase(), true)
+      if (what === 'other') { other = true; told = 'true' }
+      if (what === 'other-got') { told = got.trim(); got = '' }
+      if (what === 'game') { other = false; app.front = true; told = 'true' }
+      if (what === 'click') { if (hit(at, a[TOOL])) open = true; else if (hit(at, a.switch)) on = !on; else if (open && hit(at, [10, 100, 100, 20])) page = true }
+      draw()
+      return told
+    }
+  }
+  setTimeout(draw, 20)
+  return app
+}
+
+export default tell => (JSON.parse(fs.readFileSync(path.join(kept, 'apt-data/config.json'), 'utf8')).widgets.some(w => w.wmId === 90) ? filter : log)(tell)
