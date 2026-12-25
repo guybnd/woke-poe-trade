@@ -45,7 +45,7 @@ export default ({ game, how, say, where, gets }) => {
       }
     }
     places = { ...dock, ...seen, ...words }
-    where(dock, words, 'dock'); where(seen, words)
+    const log = Object.entries(words).filter(w => w[0] === 'Log a kill'); where(dock, log, 'dock'); where(seen, Object.entries(words).filter(w => w[0] !== 'Log a kill'))
   }
   const kills = () => own.kills[id]
   const undo = (does, back) => { does(); save(); note = () => { if (how !== 'no-undo') back(); save() } }

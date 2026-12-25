@@ -60,7 +60,6 @@ pub const NEEDS: &[Need] = &[
     need("net-worth", Tool("woke-net-worth"), BOTH, "Reads your stash and writes down its worth and your sales; its icon and keys", "Net worth",
         &["woke/net-worth/WidgetNetWorth.vue", "woke/net-worth/WidgetSalesPoe2.vue", "woke/net-worth/run-store.ts", "woke/net-worth/sales-store.ts"]),
     need("search", Tool("woke-search"), BOTH, "Its key, over the game", "Ctrl + Space", &["woke/search/WidgetSearch.vue"]),
-    need("old-settings", App, BOTH, "Brings settings of older versions up to date as it starts", "Find what native still lacks", &["Config.ts"]),
     need("toolkit", App, BOTH, "The Toolkit icon's warnings: keys that another program holds or that are used twice, and in PoE 2 the game files it can't find", "Settings",
         &["woke/dock/ToolkitHealth.vue", "woke/switchboard/hotkey-health.ts", "woke/poe2/game-health.ts"]),
     need("whats-new", App, BOTH, "The What's new icon: an update's news and the Worth knowing line of the day", "Settings", &["woke/WokeOverlay.vue", "woke/dock/WhatsNew.vue"]),
@@ -225,8 +224,8 @@ mod tests {
             assert!(!off.contains(&"sessions") && !off.contains(&"builds") && !off.contains(&"atlas-marks"));
             // Everything off: what is the app's own is still wanted, as long as it's on the list.
             let all: Vec<&str> = Book::of(game).modules.iter().map(|m| m.id.as_str()).collect();
-            assert_eq!(wanted(game, &all, &[], ""), ["search", "old-settings", "toolkit", "whats-new"]);
-            assert_eq!(wanted(game, &all, &["woke-search"], "old-settings, toolkit,whats-new"), [""; 0]);
+            assert_eq!(wanted(game, &all, &[], ""), ["search", "toolkit", "whats-new"]);
+            assert_eq!(wanted(game, &all, &["woke-search"], "toolkit, whats-new"), [""; 0]);
             assert_eq!(wanted(game, &[], &[], "all"), [""; 0]);
         }
     }

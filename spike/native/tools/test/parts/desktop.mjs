@@ -11,7 +11,7 @@ import { ask, button, check, config, files, names, of, page, press, saved, show,
 import { openSearch } from './ctrl-space.mjs'
 
 const json = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
-const GAME = { 1: 'Path of Exile', 2: 'Path of Exile 2' }
+export const GAME = { 1: 'Path of Exile', 2: 'Path of Exile 2' }
 /** `change` gets the settings and the game. */
 const area = (name, parts, more = {}) => ({
   name: `desktop-${name}`, page: true, start: 60000, parts, ...(more.games ? { games: more.games } : {}),
@@ -27,13 +27,13 @@ const upAgain = p => p.wait(() => p.said('ready'), 60000)
 
 // ---- which window is the game's ----
 
-async function leave (p) {
+export async function leave (p) {
   await p.overlay(false)
   if (await p.act('leave') !== 'true') throw new NotReached("the stand-in's window didn't shut")
   await sleep(1500)
 }
 /** The stand-in opens with this title. Whether the app takes it for the game, and is ready. */
-async function enter (p, title, ms = 8000) {
+export async function enter (p, title, ms = 8000) {
   const from = p.session.log.length
   p.mark()
   if (await p.act(`enter ${title}`) !== 'true') throw new NotReached(`the stand-in didn't open as ${title}`)

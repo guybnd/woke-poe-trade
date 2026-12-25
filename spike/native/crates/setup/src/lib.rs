@@ -123,6 +123,7 @@ impl Setup {
         let p = self.prefs.get();
         let game = game::pick(p.game, running, p.last_game);
         self.run.lock().anyway().game = game;
+        self.play(game);
         if p.last_game != Some(game) {
             let _ = self.change_prefs(&json!({ "lastGame": game::id(game) }));
         }
@@ -135,9 +136,19 @@ impl Setup {
     /// one, without starting again. Not on the UI thread: it writes a file.
     pub fn playing(&self, game: Game) {
         self.run.lock().anyway().game = game;
+        self.play(game);
         if self.prefs.get().last_game != Some(game) {
             let _ = self.change_prefs(&json!({ "lastGame": game::id(game) }));
         }
+    }
+
+    /// The settings have what that game's tools need: its page may not be there to see to it.
+    fn play(&self, game: Game) {
+        let one = self.one();
+        let Some(new) = self.store.play(game).map(Arc::new) else { return };
+        self.store.save_value(new.clone());
+        drop(one);
+        tell(&self.on_settings, &new);
     }
 
     // ---- settings ----
@@ -161,11 +172,32 @@ impl Setup {
     /// it couldn't bring its own up to date. Never waits for the disk. `quiet`: the pages
     /// aren't told. Whoever holds a copy changes things with `held::Copied` or `save_since`, and
     /// whoever holds none with `edit`: this would take back what others changed.
-    pub fn replace(&self, contents: &str, temporary: bool, quiet: bool) {
+    /// From an older version they are brought up to date. False: these can't be used, and what
+    /// was there stays.
+    pub fn replace(&self, contents: &str, temporary: bool, quiet: bool) -> bool {
         let one = self.one();
+        // First what is in the file: it may be an older one to copy, or a newer one to leave alone.
+        self.store.now();
+        let new = files::parse(contents).unwrap_or_default();
+        let newer;
+        let contents = match woke_settings::upgrade::read(self.game(), new.clone(), files::now_ms()) {
+            // Never into the real file.
+            _ if temporary => contents,
+            woke_settings::upgrade::Found::Now { value, .. } if value == new => contents,
+            woke_settings::upgrade::Found::Now { value, .. } => { newer = value.to_string(); &newer }
+            // Changed by a page that was given the newer file's: these are saved beside that file.
+            woke_settings::upgrade::Found::Newer(_) if self.store.notice() == Some("newer") => contents,
+            woke_settings::upgrade::Found::Newer(_) => { drop(one); return self.not_these("they are from a newer version") }
+            woke_settings::upgrade::Found::Unusable(why) => { drop(one); return self.not_these(&why) }
+        };
         self.store.save(contents, temporary);
         drop(one);
         self.saved_now(contents, quiet);
+        true
+    }
+    fn not_these(&self, why: &str) -> bool {
+        self.events.log(&format!("error [settings] Those settings can't be used: {why}. The ones here stay."));
+        false
     }
     /// A save by something that holds a copy of the settings, and may not have heard of the last
     /// change: `f` gets them as they are now and says what they become. One at a time with
@@ -189,11 +221,9 @@ impl Setup {
     /// Whole settings, an import and a restored backup all come through here.
     pub fn save_from(&self, contents: &str, temporary: bool, quiet: bool, keys: Keys) -> Option<Arc<Value>> {
         if let Some(v) = files::parse(contents).and_then(|v| self.allowed(&v, keys)) {
-            self.replace(&v.to_string(), temporary, quiet);
-            return Some(Arc::new(v));
+            return Some(if self.replace(&v.to_string(), temporary, quiet) { Arc::new(v) } else { self.settings() });
         }
-        self.replace(contents, temporary, quiet);
-        None
+        (!self.replace(contents, temporary, quiet)).then(|| self.settings())
     }
     /// What such a page may save instead. None: all of it.
     pub fn allowed(&self, said: &Value, keys: Keys) -> Option<Value> {
@@ -234,7 +264,7 @@ impl Setup {
     }
 
     /// Why the settings aren't simply the file's, for the page's banner:
-    /// "restored", "reset" or "unreadable".
+    /// "restored", "reset", "unreadable", "newer" or "upgrade-failed".
     pub fn notice(&self) -> Option<&'static str> {
         self.store.notice()
     }

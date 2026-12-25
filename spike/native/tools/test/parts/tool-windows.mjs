@@ -53,7 +53,7 @@ export const EVERY = [
   ['woke-watchers-eye', "watcher's eye", '[data-qa="we-add-open"]', 1]
 ].map(([type, name, sign, game]) => ({ type, name, sign, game }))
 /** Drawn by the app itself: what looks into a window on the page doesn't find them there. */
-const OWN = [TRADES, SEARCHES, MARKET, FLIPS, DECKS, DUST, ESSENCE, CORES, WICKER, SOLVER, CRAFT, GEMS, 'woke-scrying', 'woke-pob-builds', 'woke-challenges', 'woke-regex-library', 'woke-boss-runs', 'woke-map-mods', 'woke-mechanics']
+const OWN = [TRADES, SEARCHES, MARKET, FLIPS, DECKS, DUST, ESSENCE, CORES, WICKER, SOLVER, CRAFT, GEMS, 'woke-scrying', 'woke-pob-builds', 'woke-challenges', 'woke-regex-library', 'woke-session-analytics', 'woke-boss-runs', 'woke-map-mods', 'woke-mechanics']
 /** Those that the tools' page draws. */
 export const TOOLS = EVERY.filter(t => !OWN.includes(t.type))
 const nameOf = type => EVERY.find(t => t.type === type).name
@@ -490,7 +490,7 @@ const needed = part('page-only-when-needed', 300, "With nothing switched on that
     await p.tidy()
     await sleep(5000)
     finds.check('soon after it is still there', await there())
-    finds.check('and opens the next tool at once', await p.open('woke-session-analytics', nameOf('woke-session-analytics')) && !p.said('the page loads'))
+    finds.check('and opens it again at once', await p.open(PAGED.type, first) && !p.said('the page loads'))
     if (!await ends('the last tool was shut')) return
 
     // One that the app draws itself.

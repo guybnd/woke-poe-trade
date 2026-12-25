@@ -13,6 +13,7 @@ pub mod keys;
 pub mod game_fields;
 pub mod merge;
 pub mod fresh;
+pub mod upgrade;
 pub mod opens;
 pub mod page_needs;
 pub mod played;

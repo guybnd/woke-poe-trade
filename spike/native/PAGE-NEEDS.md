@@ -28,7 +28,6 @@ How a line goes away:
 | builds | Follows your character and the build in use; its icon | a tool: PoB builds | both | PoB builds | woke/pob-builds/WidgetPobBuilds.vue, woke/pob-builds/active.ts, woke/pob-builds/character.ts |
 | net-worth | Reads your stash and writes down its worth and your sales; its icon and keys | a tool: Net worth | both | Net worth | woke/net-worth/WidgetNetWorth.vue, woke/net-worth/WidgetSalesPoe2.vue, woke/net-worth/run-store.ts, woke/net-worth/sales-store.ts |
 | search | Its key, over the game | a tool: Search | both | Ctrl + Space | woke/search/WidgetSearch.vue |
-| old-settings | Brings settings of older versions up to date as it starts | the app | both | Find what native still lacks | Config.ts |
 | toolkit | The Toolkit icon's warnings: keys that another program holds or that are used twice, and in PoE 2 the game files it can't find | the app | both | Settings | woke/dock/ToolkitHealth.vue, woke/switchboard/hotkey-health.ts, woke/poe2/game-health.ts |
 | whats-new | The What's new icon: an update's news and the Worth knowing line of the day | the app | both | Settings | woke/WokeOverlay.vue, woke/dock/WhatsNew.vue |
 

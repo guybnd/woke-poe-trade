@@ -5,7 +5,12 @@
 //! never on there. Beside it is `now`: the same
 //! settings as a value, for native's own parts, new the moment a save comes in
 //! and before anything is written.
+//!
+//! What it gives is brought up to date (`woke_settings::upgrade`), before any page sees it: this
+//! is the one place that does, and a page doing it again finds nothing to do. The file itself
+//! changes with the next save, and a copy of it is made right before that.
 use crate::Events;
+use crate::Game;
 use crate::files::{self, Fail, beside, is_json, now_ms, parse, read_text, rename, write_plain, write_synced};
 use serde::Deserialize;
 use serde_json::Value;
@@ -13,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use woke_base::sync::{Anyway, on_panic};
+use woke_settings::upgrade::{self, Found};
 
 /// The last good copy is made anew at a run's first write (so it holds the
 /// settings from before any upgrade), then at most this often.
@@ -24,6 +30,8 @@ const SAVE_RETRY_MS: &[u64] = &[250, 500, 1000, 2000, 5000];
 const HURRY_MS: u64 = 100;
 /// Settings that couldn't go into the file yet, so an end of the app doesn't lose them.
 pub(crate) const UNSAVED: &str = "config.unsaved.json";
+/// The file as it was before it was first brought up to date, with the time. Never removed.
+const BEFORE: &str = "config.before-upgrade-";
 
 /// `config.json`'s text: an object with a list of windows.
 pub fn is_config(text: &str) -> bool {
@@ -68,10 +76,16 @@ struct State {
     /// The app ends: the next tries come at once.
     hurry: bool,
     now: Option<Arc<Value>>,
+    /// Something was saved in this run: from here on the file isn't older than `now`.
+    saved: bool,
+    /// The file is an older version's: it is copied before anything is written over it.
+    older: bool,
 }
 
 pub struct Store {
     dir: PathBuf,
+    /// Which tools there are to bring up to date.
+    game: Mutex<Game>,
     events: Arc<dyn Events>,
     state: Mutex<State>,
     /// What the run's first load gave.
@@ -97,13 +111,32 @@ pub(crate) fn settle(kept: &Path) -> Option<String> {
     let dir = kept.join("apt-data");
     let (text, at) = left_over(&dir)?;
     // Still held: `load_first` takes them from where they are.
-    Some(match write_swapped(&dir.join("config.json"), &text) {
+    let file = dir.join("config.json");
+    // The last run may have been the first of this version, and never have got to its copy.
+    // The same for one that is damaged, newer, or can't be read now: then these wait.
+    let current = read_text(&file).ok().and_then(|t| parse(&t)).is_some_and(|v| matches!(upgrade::read(Game::Poe1, v, now_ms()), Found::Now { moved: false, .. }));
+    let put = if current { Ok(()) } else { keep_older(&dir) };
+    Some(match put.and_then(|_| write_swapped(&file, &text)) {
         Ok(()) => {
             let _ = std::fs::remove_file(at);
             "info [ConfigStore] The last run couldn't save its settings. They are in the file now.".into()
         }
         Err(e) => format!("error [ConfigStore] The settings of the last run still can't be saved: Error: {}", e.said),
     })
+}
+/// A copy of the file beside it, once. Of the backup, when that couldn't be put in the file's place.
+fn keep_older(dir: &Path) -> Result<(), Fail> {
+    let there = |name: &str| match read_text(&dir.join(name)) {
+        Err(e) if e.missing() => Ok(None),
+        r => r.map(Some),
+    };
+    let text = match there("config.json")? {
+        Some(t) => t,
+        None => match there("config.backup.json")? { Some(t) => t, None => return Ok(()) },
+    };
+    let copies = std::fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| e.file_name().to_str().is_some_and(|n| n.starts_with(BEFORE)));
+    if copies.filter_map(|e| read_text(&e.path()).ok()).any(|t| t == text) { return Ok(()) }
+    write_swapped(&dir.join(format!("{BEFORE}{}.json", now_ms())), &text)
 }
 /// Settings that never reached the file, unless it was written since.
 fn left_over(dir: &Path) -> Option<(String, PathBuf)> {
@@ -120,7 +153,7 @@ fn left_over(dir: &Path) -> Option<(String, PathBuf)> {
 
 impl Store {
     pub fn new(kept: &Path, events: Arc<dyn Events>) -> Self {
-        Store { dir: kept.join("apt-data"), events, state: Mutex::default(), first: Mutex::default(), idle: Condvar::new(), again: Condvar::new() }
+        Store { dir: kept.join("apt-data"), game: Mutex::new(Game::Poe1), events, state: Mutex::default(), first: Mutex::default(), idle: Condvar::new(), again: Condvar::new() }
     }
 
     fn path(&self, temp: bool) -> PathBuf {
@@ -129,6 +162,7 @@ impl Store {
     fn backup(&self) -> PathBuf {
         self.dir.join("config.backup.json")
     }
+    /// This run saves beside the file, which it couldn't read or be sure of.
     fn temp(&self) -> bool {
         self.state.lock().anyway().temp
     }
@@ -136,7 +170,25 @@ impl Store {
         self.events.log(&format!("error [ConfigStore] {text}"));
     }
 
-    /// Why the settings aren't simply the file's: "restored", "reset" or "unreadable".
+    /// The game whose tools the settings are for, from here on. New ones, when that game had steps
+    /// to do that the other hasn't.
+    pub fn play(&self, game: Game) -> Option<Value> {
+        *self.game.lock().anyway() = game;
+        let have = || self.state.lock().anyway().now.clone();
+        // A first load that is under way may have looked at the game before this: it ends first.
+        // Not a later one, which waits for the disk.
+        let now = have().or_else(|| {
+            drop(self.first.lock().anyway());
+            have()
+        })?;
+        match upgrade::read(game, (*now).clone(), now_ms()) {
+            Found::Now { value, moved: true } => Some(value),
+            _ => None,
+        }
+    }
+
+    /// Why the settings aren't simply the file's: "restored", "reset", "unreadable", "newer" or
+    /// "upgrade-failed".
     pub fn notice(&self) -> Option<&'static str> {
         self.state.lock().anyway().notice
     }
@@ -151,16 +203,17 @@ impl Store {
             let first = first.clone();
             self.flushed(None);
             let s = self.state.lock().anyway();
+            // Nothing was saved yet: the file is still as it was before it was brought up to date.
+            if !s.saved { return first }
             // What the disk refused is newer than the file.
             let (temp, unsaved) = (s.temp, s.pending.clone());
             let on = s.now.as_ref().is_some_and(|v| v["logKeys"] == true);
             drop(s);
             let text = unsaved.or_else(|| read_text(&self.path(temp)).ok()).or(first);
-            // Before this run's first save the file is still the older one.
             return text.map(|t| keys(t, on));
         }
         // A file of an older version, a backup or today's app may have it on.
-        let text = self.load_first().map(|t| keys(t, false));
+        let text = self.load_first().and_then(|t| self.up_to_date(t)).map(|t| keys(t, false));
         *first = Some(text.clone());
         let mut s = self.state.lock().anyway();
         // A save that came in meanwhile is newer.
@@ -210,9 +263,36 @@ impl Store {
         None
     }
 
+    /// The text as this version has it. One from a newer version, or that no step can be sure of,
+    /// stays where it is, and this run saves elsewhere.
+    fn up_to_date(&self, text: String) -> Option<String> {
+        let game = *self.game.lock().anyway();
+        let mut s = self.state.lock().anyway();
+        // One that a page could read and this can't, such as a list in a list a hundred deep.
+        let before = parse(&text).unwrap_or_default();
+        match upgrade::read(game, before.clone(), now_ms()) {
+            Found::Now { value, moved } => {
+                s.older |= moved;
+                Some(if value == before { text } else { value.to_string() })
+            }
+            Found::Newer(value) => {
+                (s.temp, s.notice) = (true, Some("newer"));
+                Some(value.to_string())
+            }
+            Found::Unusable(why) => {
+                (s.temp, s.notice) = (true, Some("upgrade-failed"));
+                drop(s);
+                self.log(format!("The settings couldn't be brought up to date: {why}. The file stays as it is."));
+                None
+            }
+        }
+    }
+
     fn load_first(&self) -> Option<String> {
-        // The last run's, when `settle` couldn't put them into the file either.
+        // The last run's, when `settle` couldn't put them into the file either. What the file has
+        // isn't known then: it is copied before these go over it.
         if let Some((text, _)) = left_over(&self.dir).filter(|_| !self.temp()) {
+            self.state.lock().anyway().older = true;
             return Some(text);
         }
         let file = self.path(self.temp());
@@ -271,6 +351,7 @@ impl Store {
         let contents = if on { keys(contents, false) } else { contents };
         let mut s = self.state.lock().anyway();
         s.temp |= temporary;
+        s.saved = true;
         s.pending = Some(contents);
         if value.is_some() {
             s.now = value;
@@ -310,6 +391,10 @@ impl Store {
             *under_way.lock().anyway() = Some(contents.clone());
             let target = self.path(temp);
             let put = files::make_dir(&self.dir).and_then(|_| {
+                if !temp && self.state.lock().anyway().older {
+                    keep_older(&self.dir)?;
+                    self.state.lock().anyway().older = false;
+                }
                 self.back_up(&target, temp);
                 write_swapped(&target, &contents)
             });
@@ -350,12 +435,20 @@ impl Store {
         let mut s = self.state.lock().anyway();
         s.hurry = true;
         // Left by a write that broke off: nobody else is at it.
-        if let Some(contents) = s.pending.clone().filter(|_| !s.worker)
-            && write_swapped(&self.path(s.temp), &contents).is_ok()
-        {
-            (s.pending, s.refused) = (None, 0);
+        if let Some(contents) = s.pending.clone().filter(|_| !s.worker) {
+            if (s.temp || !s.older || keep_older(&self.dir).is_ok()) && write_swapped(&self.path(s.temp), &contents).is_ok() {
+                (s.pending, s.refused) = (None, 0);
+                // What waits there is for the file itself, which a temporary save isn't.
+                if !s.temp {
+                    let _ = std::fs::remove_file(self.dir.join(UNSAVED));
+                }
+            } else {
+                s.refused += 1;
+                s.lost = s.temp || write_swapped(&self.dir.join(UNSAVED), &contents).is_err();
+            }
         }
-        if s.refused > 0 && s.pending.is_some() {
+        // Without a thread nobody would ever say that it ended.
+        if s.worker && s.refused > 0 && s.pending.is_some() {
             s.writing = true;
             self.again.notify_all();
         }
