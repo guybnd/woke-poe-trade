@@ -56,6 +56,8 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
       name: DOCK_NAMES[id] ?? DOCK_LIST_NAMES[id],
       ...(id === 'toolkit' ? { art: null, fa: 'fas fa-exclamation' }
         : id === 'whats-new' ? { art: gameIcon(DOCK_ART_ITEMS.whatsNew), fa: 'fas fa-gift' }
+          // A module only while its reader is on.
+          : id === 'net-worth' ? { art: artFor('woke-net-worth') ?? null, fa: 'fas fa-scale-balanced' }
           : id === 'trade-live' ? { ...moduleIcon('trade-searches'), fa: 'fas fa-bolt' } : moduleIcon(id))
     }]))
   }

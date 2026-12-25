@@ -27,6 +27,8 @@ woke-regex-library = { path = "../regex-library" }
 woke-net = { path = "../net" }
 woke-boss-runs = { path = "../boss-runs" }
 woke-settings-window = { path = "../settings-window" }
+woke-net-worth = { path = "../net-worth" }
+woke-play = { path = "../play" }
 woke-campaign = { path = "../campaign" }
 woke-craft = { path = "../craft" }
 woke-ui = { path = "../ui" }

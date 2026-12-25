@@ -24,6 +24,7 @@ use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsIcon, FlipsWindow
 use woke_market::{Flips, Market, Recorder, deck_tool::Decks, dust::Disenchant};
 use woke_regex_library::{feature::Regexes, ui::RegexWindow};
 use woke_scrying::{feature::Scrying, ui::ScryingWindow};
+use woke_net_worth::{feature::NetWorth, ui::{NetWorthIcon, NetWorthWindow}};
 use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
 use woke_settings_window::{feature::Options, ui::SettingsWindow};
@@ -64,6 +65,7 @@ fn all(to: &Features, host: &Arc<OnceLock<Weak<Host>>>) {
     to.add(ItemInfo::default);
     to.add(Challenges::default);
     to.add(|| Scrying::new(Arc::new(crate::scrying::Trade(Asks { root }))));
+    to.add(|| NetWorth::new(Arc::new(Asks { root })));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
@@ -93,6 +95,8 @@ pub fn windows(of: &Features, to: &mut Windows) {
     if let Some(h) = of.get::<ItemInfo>() { to.add(move |at, w, cx| ItemInfoWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<Challenges>() { to.add(move |at, w, cx| ChallengesWindow::new(h.clone(), at, w, cx)) }
     if let Some(h) = of.get::<Scrying>() { to.add(move |at, w, cx| ScryingWindow::new(h.clone(), at, w, cx)) }
+    // Its map nights come from Sessions, once that is a feature.
+    if let Some(h) = of.get::<NetWorth>() { to.add(move |at, w, cx| NetWorthWindow::new(at, h.clone(), None, w, cx)) }
 }
 /// Tools with an icon but no window, all of whose work is a feature's: the page leaves them out as well.
 pub const NO_WINDOW: [&str; 1] = [GUIDE];
@@ -121,6 +125,7 @@ pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
     if let Some(h) = of.get::<Flips>() { to.add(&h, |h, _| Some(Box::new(FlipsIcon(h))), cx) }
     if let Some(h) = of.get::<Decks>() { to.add(&h, |h, _| Some(Box::new(DecksIcon(h))), cx) }
     if let Some(h) = of.get::<Challenges>() { to.add(&h, |h, game| (game == Game::Poe1).then(|| Box::new(ChallengesIcon::new(h)) as _), cx) }
+    if let Some(h) = of.get::<NetWorth>() { to.add(&h, |h, _| Some(Box::new(NetWorthIcon::new(h))), cx) }
 }
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
