@@ -81,8 +81,8 @@ pub fn game(poe2: bool) -> Page {
         .part("League", vec![Row::chips("league", "League", of_game("leagueId", "woke.poe2.leagueId"), leagues).typed("Private", "My League (PL12345)", "A private league: type its full name, like My League (PL12345)")
             .hint(if poe2 { "Price check, market, trade searches and your sales all use this one." } else { "Price check, market, lab gems, trade searches and sessions all use this one." }).words("private league")
             .status(|see| if see.facts()["leaguesLoading"] == true { "Loading leagues…" } else if each(&see.facts()["leagues"]).next().is_none() { "Couldn't load the league list" } else { "" }.into())
-            .beside(button("Load again", Do::Ask("leagues", json!({ "again": true }))).off(|see| see.facts()["leaguesLoading"] == true))])
-        .hint(format!("{name} is read in English: set the game client to English for price checks and the tools that read its log."))
+            .beside(button("Load again", Do::Ask("leagues", json!({ "again": true }))).off(|see| see.facts()["leaguesLoading"] == true)).beside_words(),
+            Row::note("english", "").shown(move |_| format!("{name} is read in English: set the game client to English for price checks and the tools that read its log."))])
         .part("Prices", vec![Row::pick("unit", "Prices in", unit, units[0].0, picks(if poe2 { &[("ex", "Exalted"), ("chaos", "Chaos"), ("div", "Divines")] } else { &[("chaos", "Chaos"), ("div", "Divines")] }))
             .hint(if poe2 { "Under a divine in exalts or chaos, or every price in divines. Also on a right-click on any price." } else { "Under a divine in chaos, or every price in divines. Also on a right-click on any price." })])
         .part("Game folders", vec![
@@ -174,17 +174,17 @@ pub fn look_page(poe2: bool) -> Page {
         .part("Size", vec![Row::slider("size", "UI size", look_number("woke.uiSize", 100.), 100., (70., 160., 5.), "%").late().hint("Makes everything bigger or smaller together: panels, the price check, pinned things, menus and tooltips. Fine-tune each part below.").words("scale zoom bigger")])
         .part("Fine-tune each part", vec![
             Row::slider("text", "Text size", look_number("woke.textScale", 100.), 100., (70., 150., 5.), "%").late().hint("Makes text bigger or smaller everywhere. Windows keep their width."),
-            Row::switch("auto", "Match the game window", match_window, true).hint("Panel size 100% at 1080p, about 135% at 1440p."),
             Row::slider("panels", "Panel size", look_number("woke.uiScale", 100.), 100., (70., 160., 5.), "%").late().hint("Sizes the toolkit's panels, text included.").off(auto).no_reset(),
+            Row::switch("auto", "Match the game window", match_window, true).hint("Panel size 100% at 1080p, about 135% at 1440p."),
             Row::slider("window", "Price check window size", window, 100., (62.5, 200., 6.25), "%").late().hint("Mainly sizes price check, map check and this settings window, text included."),
             Row::slider("pinned", "Pinned size", look_number("woke.pinScale", 100.), 100., (50., 100., 5.), "%").hint("Sizes the cards you pinned to stay on screen while you play, apart from the rest."),
         ]).folded_at(look_switch("woke.sizeFineTune", false))
         .part("Theme", vec![
-            Row::cards("theme", "", look(art).or(if poe2 { "poe2" } else { "poe1" }), looks, |v, _, _| icons::theme(*v == "poe2")),
-            Row::pick("density", "Row density", look("woke.density"), "comfortable", picks(&[("comfortable", "Comfortable"), ("compact", "Compact")])).shown(|see| if see.get(&look("woke.density")) == "compact" { "24 px rows, more on screen at 1440p and up." } else { "28 px rows, easiest to hit mid-map." }.into()),
+            Row::cards("theme", "", look(art).or(if poe2 { "poe2" } else { "poe1" }), looks, |v, _, _| icons::theme(*v == "poe2")).grid(2).each(move |v| d.looks.iter().find(|l| *v == *l.id).map_or("".into(), |l| l.hint.clone().into())),
+            Row::pick("density", "Row density", look("woke.density"), "comfortable", picks(&[("comfortable", "Comfortable"), ("compact", "Compact")])).tells(|see| if see.get(&look("woke.density")) == "compact" { "24 px rows, more on screen at 1440p and up." } else { "28 px rows, easiest to hit mid-map." }.into()),
         ])
         .part("App colours", colour_rows)
-        .part("App icon", vec![Row::cards("icon", "", all("appIcon").or("eternal-orb"), app_icons, |v, _, _| icons::app(text(v)))]).hint("Shown in the tray and on the overlay. The exe keeps the Eternal Orb.")
+        .part("App icon", vec![Row::cards("icon", "", all("appIcon").or("eternal-orb"), app_icons, |v, _, _| icons::app(text(v))).grid(3)]).hint("Shown in the tray and on the overlay. The exe keeps the Eternal Orb.")
         .part("Overlay", vec![
             Row::slider("opacity", "Panel opacity", look_number("woke.panelOpacity", 100.), 100., (30., 100., 5.), "%").hint("How much of the game shows through panels. Text stays solid."),
             Row::switch("solid", "Solid when the mouse is over a panel", look_switch("woke.panelSolidOnHover", true), true).hint("Works while the overlay is open or the mouse is on a dock icon.").when(see_through),
@@ -256,7 +256,7 @@ pub fn screen(poe2: bool) -> Page {
 /// A tool's switch.
 pub fn module(m: &'static crate::data::Module, poe2: bool) -> Row {
     let id = m.id.as_str();
-    Row::switch(format!("on-{id}"), m.name.clone(), by(Doc::All, move |v, _| modules::on(v, poe2, id).into(), move |v, on, _| modules::set(v, id, on == true)), true).shown(move |_| m.about.clone())
+    Row::switch(format!("on-{id}"), m.name.clone(), by(Doc::All, move |v, _| modules::on(v, poe2, id).into(), move |v, on, _| modules::set(v, id, on == true)), true).tells(move |_| m.about.clone())
 }
 
 pub fn modules_page(poe2: bool) -> Page {

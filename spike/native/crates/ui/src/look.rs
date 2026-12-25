@@ -177,6 +177,8 @@ fn frame_colors(own: Colors, fade: f32) -> Vec<(Rgba, Rgba)> {
 pub fn window(zoom: f32, child: impl IntoElement) -> Surface { Surface { zoom, frame: false, panel: false, child: None, make: Some(child.into_any_element()), parts: 0..0 } }
 /// A tool's window: quiet words are lighter on its stone floor than elsewhere, and what scrolls in it has the game's bar (poe-content.css).
 pub fn panel(zoom: f32, child: impl IntoElement) -> Surface { Surface { panel: true, ..window(zoom, gpui::with_scroll_bars(Rc::new(GameBars), child)) } }
+/// The same for the app's own window, Settings: the player's own colours are its too.
+pub fn own_panel(zoom: f32, child: impl IntoElement) -> Surface { Surface { frame: true, ..panel(zoom, child) } }
 /// The same for the dock, which also wears the player's own colours.
 pub fn frame(zoom: f32, child: impl IntoElement) -> Surface { Surface { frame: true, ..window(zoom, child) } }
 
@@ -202,6 +204,11 @@ impl Surface {
     fn palette(&self, solid: bool) -> Option<Rc<Palette>> {
         if self.panel { return Some(PANEL.with_borrow_mut(|had| {
             let fade = if solid { 1. } else { now().opacity / 100. };
+            // Quiet words keep the shade they have on the stone, as poe-content.css has it.
+            if self.frame && let Some(own) = now().colors {
+                let mine = frame_colors(own, fade).into_iter().filter(|c| !QUIET.iter().any(|q| q.0 == c.0));
+                return Rc::new(Palette::new(QUIET.into_iter().chain(mine).chain((fade < 1.).then_some((VEIL, see_through(VEIL, fade))))))
+            }
             if had.as_ref().is_none_or(|h| h.0 != fade) { *had = Some((fade, Rc::new(Palette::new(QUIET.into_iter().chain(if fade < 1. { surfaces(fade) } else { vec![] }))))) }
             had.as_ref().expect("made").1.clone()
         })) }

@@ -93,7 +93,7 @@ pub enum There { /** Still looked up. */ Unknown, Found, /** "Not found", "Not a
 /// A path to type or browse for, and whether it's there.
 pub fn path_box(id: impl Into<SharedString>, now: &str, like: impl Into<SharedString>, there: There, set: On<String>, browse: On<()>, window: &mut Window, cx: &mut App) -> Div {
     let id = id.into();
-    let word = |w: SharedString, ink: Rgba| div().flex_none().px(px(7.)).border_1().border_color(Rgba { a: 0.5, ..ink }).rounded(px(2.)).num(XS).line_height(crate::look::tall(18.)).text_color(ink).children(crate::places::word(|| w.clone())).child(w);
+    let word = |w: SharedString, ink: Rgba| div().flex_none().px(px(2.)).body(SM).italic().opacity(0.85).text_color(ink).children(crate::places::word(|| w.clone())).child(w);
     let said = match there {
         There::Unknown => None,
         There::Found => Some(word("Found".into(), UP)),

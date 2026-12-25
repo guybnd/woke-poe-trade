@@ -20,15 +20,15 @@ use std::time::{Duration, Instant};
 use woke_feature::Handle;
 use woke_settings::merge::merge;
 use woke_options::{Around, Do, Doc, Docs, Page, Place, See};
-use woke_ui::parts::bits::{Spot, info, words};
+use woke_ui::parts::bits::{Spot, icon_button, info, keys as caps, words};
+use woke_ui::parts::carved;
 use woke_ui::parts::look::*;
 use woke_ui::parts::reach::{ByKey, typing};
-use woke_ui::parts::search::search;
-use woke_ui::parts::states::empty_with;
+use woke_ui::parts::states::{chip_button, empty_with};
 use woke_ui::parts::{On, on};
 use woke_ui::places::{Placed as _, spot, word};
-use woke_ui::text_input::{Field, FieldEvent};
-use woke_ui::widgets::{bar_button, button, picture_or, tip};
+use woke_ui::text_input::{Field, FieldEvent, well};
+use woke_ui::widgets::{button, picture_or, tip};
 use woke_window::{At, Body, Head, Say, Spec, Tall};
 
 const GROUPS: [(&str, &str); 3] = [("general", "General"), ("modules", "Modules"), ("app", "App")];
@@ -276,7 +276,7 @@ impl SettingsWindow {
                 if has(&part.title) && part.rows.iter().any(|r| r.here(&see)) && best.as_ref().is_none_or(|b: &(u8, _, _)| b.0 > 2) { best = Some((2, part.title.to_lowercase(), fold())) }
                 for r in part.rows.iter().filter(|r| r.here(&see)) {
                     let name = if r.label.is_empty() { &r.id } else { &r.label };
-                    let how = if has(name) { 0 } else if has(r.words) { 1 } else if has(&r.hint) || r.shown.as_ref().is_some_and(|f| has(&f(&see))) { 3 } else { continue };
+                    let how = if has(name) { 0 } else if has(r.words) { 1 } else if has(&r.hint) || r.shown.as_ref().or(r.tells.as_ref()).is_some_and(|f| has(&f(&see))) { 3 } else { continue };
                     if how == 0 && part.folded { opens.push(rows::fold_key(&b.cell, i)) }
                     if best.as_ref().is_none_or(|b: &(u8, _, _)| how < b.0) { best = Some((how, name.to_lowercase(), fold())) }
                 }
@@ -352,32 +352,37 @@ impl SettingsWindow {
         let all = keys::all_keys(&see, docs.app["stashReader"] == true);
         let problems = keys::Taken::new(&all, &see).count(&all, &see);
         let mut rows: Vec<AnyElement> = vec![];
+        let set = woke_ui::look::worn();
         for (group, label) in GROUPS {
-            rows.push(div().flex_none().mx(px(8.)).mt(px(12.)).mb(px(4.)).pb(px(2.)).border_b_1().border_color(LINE).label(LG).text_color(GOLD).child(label).into_any_element());
+            rows.push(carved::group(label, set).min_h(woke_ui::look::tall(30.)).mx(px(8.)).mt(px(12.)).mb(px(4.)).pl(px(34.)).text_size(LG).into_any_element());
             let mut last: Option<&str> = None;
             for p in self.pages(docs).filter(|p| p.group == group) {
                 let sub = p.sub.as_deref();
-                if sub != last && let Some(s) = sub { rows.push(div().flex_none().pt(px(10.)).pb(px(2.)).px(px(16.)).label(SM).text_color(FAINT).child(s).into_any_element()) }
+                if sub != last && let Some(s) = sub { rows.push(div().flex_none().pt(px(12.)).pb(px(2.)).px(px(16.)).label(SM).text_color(c(0x6f5a43)).child(s).into_any_element()) }
                 last = sub;
                 rows.push(self.nav_row(p, docs, problems, cx).into_any_element());
             }
         }
         let quit = self.feature.clone();
         rows.push(div().placed("quit").flex_none().mt(px(16.)).mb(px(12.)).mx(px(16.)).num(SM).text_color(FAINT).cursor_pointer().reach().hover(|s| s.text_color(DOWN)).children(word(|| "Quit the app")).child("Quit the app").on_click(move |_, _, _| quit.act(Ask::Ask("app-quit", Value::Null))).into_any_element());
-        div().flex().flex_none().flex_col().w(woke_ui::look::wide(228.)).min_h_0().border_r_1().border_color(LINE)
-            .child(div().p(px(8.)).flex_none().child(search(&self.typed, 0., w, cx)))
+        let (field, focused) = (self.typed.clone(), self.typed.read(cx).is_focused(w));
+        let typed = !self.typed.read(cx).text().is_empty();
+        let find = well(focused).flex().flex_none().items_center().gap(px(8.)).m(px(8.)).mb(px(4.)).h(woke_ui::look::tall(32.)).px(px(8.)).when(focused || typed, |d| d.border_color(c(0xa8834c)))
+            .child(icon('\u{f002}', MD).text_color(FAINT)).child(div().flex_1().min_w_0().child(self.typed.clone()))
+            .map(|d| if typed { d.child(icon_button("clear", '\u{f00d}', "Clear").on_click(move |_, _, cx| field.update(cx, |f, cx| { f.set("", cx); cx.emit(FieldEvent::Changed) }))) } else { d.child(caps("Ctrl + F").opacity(0.75)) });
+        div().flex().flex_none().flex_col().w(woke_ui::look::wide(244.)).min_h_0().child(find)
             .child(div().relative().flex().flex_col().flex_1().min_h_0().children(spot(|| "list"))
                 .child(div().id("nav").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.list).children(rows)))
     }
     fn nav_row(&self, p: &'static PageInfo, docs: &Docs, problems: usize, cx: &mut Context<Self>) -> Stateful<Div> {
         let (lit, off, of) = (self.page == p.id, self.is_off(p, docs), self.switched(p));
-        div().placed(SharedString::from(format!("page-{}", p.id))).relative().flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::tall(28.)).pl(px(16.)).pr(px(12.)).body(MD).cursor_pointer().reach()
-            .text_color(if lit { GOLD_HI } else if off { FAINT } else { c(0xab774c) }).hover(|s| s.text_color(GOLD_HI))
-            .when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)).children(self.seek.as_ref().map(Spot::mark)))
-            .child(art(&p.icon, 20., off)).child(div().relative().flex_1().min_w_0().truncate().children(word(|| p.name.as_str())).child(p.name.as_str()))
+        div().placed(SharedString::from(format!("page-{}", p.id))).relative().flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::tall(30.)).pl(px(26.)).pr(px(8.)).body(LG).cursor_pointer().reach()
+            .text_color(if lit { c(0xfff3d6) } else if off { c(0x5e4c39) } else { rows::NAME }).when(!lit, |d| d.hover(|s| s.text_color(c(0xe7d3a8))))
+            .when(lit, |d| d.child(carved::marker(woke_ui::look::worn(), 6.)).children(self.seek.as_ref().map(Spot::mark)))
+            .child(art(&p.icon, 22., off)).child(div().relative().flex_1().min_w_0().truncate().children(word(|| p.name.as_str())).child(p.name.as_str()))
             .when(p.id == "hotkeys" && problems > 0, |d| d.child(div().id("problems").flex_none().px(px(6.)).rounded_full().bg(DOWN).num(XS).text_color(c(0xffffff)).child(problems.to_string()).tooltip(tip(format!("{problems} hotkey problem{}", if problems > 1 { "s" } else { "" })))))
             .when(!of.is_empty(), |d| d.child(div().placed(SharedString::from(format!("switch-{}", p.id))).flex_none().w(woke_ui::look::wide(32.)).text_center().label(XS).line_height(woke_ui::look::tall(17.)).border_1().rounded(px(2.)).reach()
-                .map(|d| if off { d.bg(CHIP_GROUND).border_color(CHIP_LINE).text_color(FAINT) } else { d.bg(CHIP_ON).border_color(FRAME_HI).text_color(GOLD_HI) }).hover(|s| s.border_color(FRAME_LIT))
+                .map(|d| if off { d.bg(CHIP_GROUND).border_color(CHIP_LINE).text_color(c(0x6f5a43)) } else { d.bg(CHIP_ON).border_color(FRAME_HI).text_color(GOLD_HI) }).hover(|s| s.border_color(FRAME_LIT))
                 .child(if off { "Off" } else { "On" }).tooltip(tip(format!("{} {}", if off { "Turn on" } else { "Turn off" }, p.name)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
@@ -387,12 +392,14 @@ impl SettingsWindow {
             .on_click(cx.listener(|this, _, _, cx| this.turn_to(&p.id, cx)))
     }
     fn heading(&self, p: &PageInfo) -> Div {
-        div().flex().flex_none().items_center().gap(px(12.)).pb(px(12.)).border_b_1().border_color(LINE)
-            .child(div().flex().flex_none().items_center().justify_center().size(px(40.)).bg(WELL).border_1().border_color(FRAME).rounded(px(2.)).child(art(&p.icon, 28., false)))
-            .child(div().flex_1().min_w_0().child(div().label(px(20.)).text_color(c(0xe3c48d)).children(word(|| format!("page {}", p.name))).child(p.name.clone())).child(div().body(MD).text_color(DIM).child(words(&p.about))))
+        let set = woke_ui::look::worn();
+        div().flex().flex_col().flex_none().gap(px(12.)).child(div().flex().items_center().gap(px(12.))
+            .child(div().relative().flex().flex_none().items_center().justify_center().size(px(40.)).child(carved::slot_art(true, set).opacity(1.)).child(div().relative().child(art(&p.icon, 28., false))))
+            .child(div().flex_1().min_w_0().child(div().label(px(20.7)).line_height(px(25.)).text_color(rows::TITLE).children(word(|| format!("page {}", p.name))).child(p.name.clone())).child(div().body(SM).text_color(DIM).child(words(&p.about)))))
+            .child(carved::rule_across(set))
     }
     /// A tool's name over its settings, or nothing.
-    fn title(&self, t: &SharedString) -> Option<Div> { (!t.is_empty()).then(|| rows::section_title(t.clone())) }
+    fn title(&self, t: &SharedString) -> Option<Div> { (!t.is_empty()).then(|| rows::section_title(self.in_setup, t.clone())) }
     fn draw(&mut self, b: Block, docs: &Docs, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let title = self.title(&b.title);
         let room = div().flex().flex_col().flex_none().children(title);
@@ -401,7 +408,8 @@ impl SettingsWindow {
                 let rows = self.parts(&b.cell, &p, docs, w, cx);
                 room.child(rows).when(!uses.is_empty(), |d| d.child(div().flex().flex_wrap().items_center().gap(px(8.)).pt(px(8.)).body(MD).text_color(DIM).child("Uses").children(uses.into_iter().map(|u| {
                     let where_ = self.info(u.page).map_or("", |p| p.name.as_str());
-                    small(SharedString::from(format!("uses-{}", u.label)), u.label).children(u.value.map(|v| div().text_color(if u.warn { WARN } else { DIM }).child(format!("· {v}")))).child(icon('\u{f061}', XS))
+                    let chip = SharedString::from(format!("uses-{}", u.label));
+                    if self.in_setup { small(chip, u.label) } else { chip_button(chip, false).relative().text_color(GOLD).children(word(|| u.label)).child(u.label) }.children(u.value.map(|v| div().text_color(if u.warn { WARN } else { DIM }).child(format!("· {v}")))).child(icon('\u{f061}', XS))
                         .tooltip(tip(format!("Set in {where_}"))).on_click(cx.listener(move |this, _, _, cx| { this.turn_to(u.page, cx); if u.page != "hotkeys" && u.page != "screen" { this.show(u.label, cx) } }))
                 }))))
             }
@@ -442,13 +450,16 @@ impl Body for SettingsWindow {
     const KIND: &'static str = KIND;
     const SETTINGS: bool = false;
     const ALONE: bool = true;
+    const OPTIONS: bool = true;
     fn spec(_: bool) -> Spec { Spec { title: "Settings", picture: None, width: 960., tall: Tall::Px(672.), least: (640., 448.) } }
     fn first(_: bool) -> Value { json!({ "wmTitle": "Settings", "anchor": { "pos": "cc", "x": 50, "y": 50 } }) }
     fn head(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Head {
         let last = self.undo.last().map(|s| s.label.clone());
-        let undo = bar_button("undo").reach().children(word(|| String::from("Undo"))).child("Undo").child(icon('\u{f0e2}', XS)).when(last.is_none(), |b| b.opacity(0.4).cursor_default()).tooltip(tip(last.map_or("Changes save as you go. Nothing to undo yet.".into(), |l| format!("Undo {l} (Ctrl + Z)"))))
+        // Engraved in the bar, no plate.
+        let undo = div().placed("undo").relative().flex().flex_none().items_center().gap(px(6.)).h(px(22.)).label(MD).spaced(0.04).reach().map(|d| if last.is_none() { d.text_color(c(0x6f5a43)) } else { d.text_color(c(0xb39a73)).cursor_pointer().hover(|s| s.text_color(c(0xf0dcb2))) })
+            .child(icon('\u{f0e2}', XS)).children(word(|| String::from("Undo"))).child("Undo").tooltip(tip(last.map_or("Changes save as you go. Nothing to undo yet.".into(), |l| format!("Undo {l} (Ctrl + Z)"))))
             .on_click(cx.listener(|this, _, _, cx| { this.take_back(cx); }));
-        Head { keys: vec![("Ctrl + F", "Search settings"), ("Ctrl + Z", "Undo the last change")], buttons: vec![undo.into_any_element()], ..Head::default() }
+        Head { buttons: vec![undo.into_any_element()], ..Head::default() }
     }
     /// `{ "page" }`, `{ "page", "find" }`: a row on it, `{ "widget" }`: the page of that tool's window, or
     /// `{ "report" }`: "Report an issue".
@@ -511,12 +522,13 @@ impl Render for SettingsWindow {
         if typed.is_empty() {
             let id = self.page.clone();
             if let Some(p) = self.info(&id) { main.push(self.heading(p).into_any_element()) }
-            for b in self.blocks(&id, &docs) { main.extend(self.draw(b, &docs, w, cx)) }
+            let blocks: Vec<AnyElement> = self.blocks(&id, &docs).into_iter().filter_map(|b| self.draw(b, &docs, w, cx)).collect();
+            main.push(div().flex().flex_col().flex_none().gap(px(20.)).children(blocks).into_any_element())
         } else { main.push(self.results(&typed, &docs, cx).into_any_element()) }
         let report = self.reporting.then(|| self.draw_report(cx));
-        div().relative().flex().flex_1().min_h_0().min_w_0().track_focus(&self.focus).child(side).child(
+        div().relative().flex().flex_1().min_h_0().min_w_0().track_focus(&self.focus).child(side).child(carved::rule_down(woke_ui::look::worn())).child(
             div().relative().flex().flex_col().flex_1().min_w_0().min_h_0().children(spot(|| "main"))
-                .child(div().id("main").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(16.)).pt(px(16.)).pb(px(32.)).pl(px(24.)).pr(px(24.)).children(main))).children(report)
+                .child(div().id("main").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).gap(px(16.)).pt(px(16.)).pb(px(24.)).px(px(20.)).children(main))).children(report)
     }
 }
 /// The "?" of a row, with its words.

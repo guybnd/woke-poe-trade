@@ -486,6 +486,11 @@ fn main() {
                     if done { break }
                     cx.background_executor().timer(Duration::from_millis(20)).await;
                 };
+                // The filter isn't read yet.
+                if !in_game && "loading".contains(&only) {
+                    let img = win.update(cx, |_, w, cx| { w.draw(cx).clear(cx); w.render_to_image() }).unwrap().unwrap();
+                    img.save(out.join(format!("{tag}-loading.png"))).unwrap();
+                }
                 settled(cx).await;
                 win.update(cx, |_, _, cx| editor.read(cx).tour().clone().update(cx, |t, cx| t.end(cx))).unwrap();
                 win.update(cx, |_, _, cx| card.update(cx, |c, cx| c.end_tour(cx))).unwrap();
