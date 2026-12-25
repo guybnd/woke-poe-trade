@@ -41,6 +41,7 @@ use windows::core::PCWSTR;
 pub use woke_settings::{Action, Shortcut};
 use woke_desktop::{answers::{self, Beat, Look, Opening}, front, snip, turns::Turns};
 use woke_pages::Said;
+use woke_web::above;
 use woke_settings::keys::RESCUE;
 
 impl Rect {
@@ -56,6 +57,8 @@ pub enum Cmd {
     Overlay(isize),
     /// A window of ours beside the overlay: in front, it counts as the overlay.
     Friend(isize),
+    /// The overlay's window has gone up, or a site in a native window has its place: those beside it belong over it.
+    Lift,
     /// The game windows to look for from now on.
     Titles(Vec<String>),
     Hotkeys(Vec<Shortcut>),
@@ -217,7 +220,7 @@ fn all_is_back() {
 }
 
 fn emit(e: Event) { if let Some(f) = EMIT.get() { f(e) } }
-fn log(s: impl Into<String>) { emit(Event::Log(s.into())) }
+pub fn log(s: impl Into<String>) { emit(Event::Log(s.into())) }
 
 /// What a tool's page asks of the game. False: it wasn't that.
 #[allow(dead_code)]
@@ -548,6 +551,15 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
             with(|s| s.friends.push(w));
             on_foreground();
         }
+        Cmd::Lift => {
+            let (open, overlay, friends) = with(|s| (s.open, s.overlay, s.friends.clone()));
+            let friends: Vec<isize> = friends.into_iter().filter(|w| unsafe { IsWindow(Some(hwnd(*w))) }.as_bool()).collect();
+            if !open || overlay == 0 || friends.iter().all(|w| above::is_over(*w, overlay)) { return }
+            // Once a second at most, if its thread takes its time.
+            let now = ticks() as u32;
+            if now.wrapping_sub(LIFTED.swap(now, Ordering::SeqCst)) > 1000 { log("a browser window lay under the overlay, and goes over it") }
+            above::lift(&friends);
+        }
         Cmd::Titles(titles) => {
             if with(|s| s.titles == titles) { return }
             let title = title_of(hwnd(with(|s| s.game)));
@@ -643,6 +655,10 @@ fn mouse_at() -> (i32, i32) {
     unsafe { let _ = GetCursorPos(&mut p); }
     in_window(p)
 }
+/// When a browser window was last found under the overlay, in Windows' ticks.
+static LIFTED: AtomicU32 = AtomicU32::new(0);
+/// The overlay's window.
+pub fn overlay() -> isize { overlay_window::get() }
 /// Of the screen, for any thread.
 pub fn mouse_now() -> (i32, i32) {
     let mut p = POINT::default();
@@ -928,9 +944,10 @@ fn on_foreground() {
     if is_game && front::told_again(kept, asked) { return place() }
     if fg == 0 && (was_game || kept) && !unsafe { IsIconic(hwnd(game)) }.as_bool() { return place() }
     if kept { with(|s| s.kept = false); if !is_game { unregister() } }
-    // The overlay covers the whole game: in front, it would take their clicks.
+    // The overlay covers the whole game: in front, it would take their clicks. It may still be on its
+    // way up: then `Cmd::Lift` follows.
     if fg == overlay {
-        for w in &friends { unsafe { let _ = SetWindowPos(hwnd(*w), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); } }
+        above::lift(&friends);
     }
     // In front for a box on the dock: that doesn't open it.
     let typing = fg == overlay && overlay != 0 && !was_open && with(|s| s.touch.typing());
@@ -1025,6 +1042,8 @@ pub fn calm(window: isize) {
         if matches!(msg, WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN | WM_MBUTTONDBLCLK | WM_XBUTTONDOWN | WM_XBUTTONDBLCLK | WM_KEYDOWN | WM_SYSKEYDOWN | WM_CHAR | WM_MOUSEWHEEL)
             && from_before() { return LRESULT(0) }
         if msg == PING { lock(&BEAT).answered(); return LRESULT(0) }
+        // Opened, it goes up when this thread gets to it: after the others were lifted, if it was drawing.
+        if msg == WM_WINDOWPOSCHANGED && unsafe { above::rose(l) } { send(Cmd::Lift) }
         if msg == catcher::HANDED { return unsafe { catcher::handed(h, |m, w, l| DefSubclassProc(h, m, w, l)) } }
         if msg == WM_MOUSEMOVE { catcher::AGAIN.heard(l.0) }
         // The real mouse is over the catcher: that's no leaving.
@@ -1144,6 +1163,8 @@ fn open_now() {
         // It would lie over that program and take its clicks.
         return on_foreground()
     }
+    // Refused the front, or on top already, the overlay's window hears of no move.
+    send(Cmd::Lift);
     // Looked at once more, should Windows have said yes and done nothing.
     watcher::seen(-1);
     if !open { emit(Event::Focus { game: false, overlay: true }) }

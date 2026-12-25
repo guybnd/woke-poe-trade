@@ -155,7 +155,7 @@ pub fn run(options: Options, extra: Extra, line: Arc<Mutex<Line>>, heard: Heard)
     HEARD.with(|h| *h.borrow_mut() = None);
 }
 
-unsafe fn make_window(o: &Options) -> Result<HWND> {
+pub(crate) unsafe fn make_window(o: &Options) -> Result<HWND> {
     static CLASS: Once = Once::new();
     unsafe {
         let module = GetModuleHandleW(None)?;

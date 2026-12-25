@@ -186,6 +186,8 @@ impl Windows {
     pub fn cover(&self, cx: &App) -> Vec<Bounds<Pixels>> { self.drawn().flat_map(|o| { let (at, menu) = o.frame.read(cx).place(cx); std::iter::once(at).chain(menu) }).filter(|b| b.size.width > Pixels::ZERO).collect() }
     /// The open one that this frame is of.
     pub fn of_frame(&self, frame: EntityId) -> Option<i64> { self.all.iter().find(|o| o.open && o.frame.entity_id() == frame).map(|o| o.id) }
+    /// A page in this window has the keyboard now: a box in it is left as it is, and Escape isn't for that any more.
+    pub fn page_held(&self, id: i64, w: &mut Window, cx: &mut App) { if let Some(f) = self.frame(id).cloned() { f.update(cx, |f, cx| f.leave_box(w, cx)) } }
     /// Something beside the overlay was clicked: no menu stays open.
     pub fn close_menus(&self, cx: &mut App) { for o in self.all.iter().filter(|o| o.open) { o.frame.update(cx, |f, cx| f.close_menu(cx)) } }
     /// To show on, the oldest first. Each is given once.

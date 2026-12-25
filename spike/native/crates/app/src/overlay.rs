@@ -959,7 +959,7 @@ impl Overlay {
         let area = self.area_drawn(cx).map(|_| Bounds::new(Point::default(), screen));
         let front = loot.into_iter().chain(area).chain(menu).chain(own).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden));
         let real = |b: Bounds<Pixels>| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32);
-        let (front, over) = (front.map(real).collect(), self.steps_at(cx).map(real).into_iter().collect());
+        let (front, over) = (front.map(real).collect(), self.steps_at(cx).into_iter().chain(self.play.icons.read(cx).front().iter().copied()).map(real).collect());
         // Out of sight nothing draws that would say so.
         if !seen { woke_window::site::place(&[], cx) }
         let sites = if seen { self.sites_at.clone() } else { vec![] };

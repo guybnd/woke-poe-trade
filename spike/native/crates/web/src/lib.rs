@@ -9,6 +9,7 @@
 //! types their details into the site's own page. Nothing here reads a site's page
 //! or puts anything in it: no scripts, no messages, no autofill. Only the
 //! site's login cookie is asked for, once a page of the site has loaded.
+pub mod above;
 mod empty;
 mod ending;
 mod loader;

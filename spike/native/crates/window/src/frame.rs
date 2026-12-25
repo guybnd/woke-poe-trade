@@ -206,6 +206,7 @@ impl Frame {
         })));
         cx.notify();
     }
+    pub(crate) fn leave_box(&mut self, w: &mut Window, cx: &mut Context<Self>) { w.focus(&self.body.focus(cx), cx) }
     pub(crate) fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.popups.read(cx).any() { self.popups.update(cx, |p, cx| p.close(cx)); return true }
         if std::mem::take(&mut self.choosing) { cx.notify(); return true }

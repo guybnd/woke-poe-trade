@@ -463,6 +463,7 @@ impl Tools {
                 w.browser.show(true);
                 // With the overlay up nothing else tells them.
                 sites_seen(&w.browser, !self.own.0.is_empty());
+                platform::send(Cmd::Lift)
             }
             return cx.emit(ToolsEvent::Log("tools: none open, the browser window waits".into()))
         }
@@ -781,11 +782,26 @@ impl Tools {
     pub fn own(&mut self, at: Vec<Placed>, away: bool) {
         let now = (at, away);
         if self.own == now { return }
+        let first = self.own.0.is_empty() && !now.0.is_empty();
         self.own = now;
         let Some(w) = &self.window else { return };
         self.stand_own(&w.browser);
         // At rest it was told that nothing on it is.
-        if self.seen && !self.own.0.is_empty() { sites_seen(&w.browser, true) }
+        if self.seen && !self.own.0.is_empty() {
+            sites_seen(&w.browser, true);
+            self.on_top(first)
+        }
+    }
+    /// Its window is on screen, or has a site in a native window now: it belongs over the overlay's.
+    /// `tell`: to the log, once it had time to, whether the site is really there.
+    fn on_top(&self, tell: bool) {
+        platform::send(Cmd::Lift);
+        let Some(w) = self.window.as_ref().filter(|_| tell && !self.own.0.is_empty()) else { return };
+        let (clock, mouth) = (self.clock.clone(), w.browser.mouth());
+        self.clock.spawn(async move {
+            clock.timer(Duration::from_secs(1)).await;
+            mouth.later(|| if let Some(line) = page::told(platform::overlay()) { platform::log(format!("a site in a native window: the overlay is {}, {line}", if platform::now().open { "open" } else { "shut" })) });
+        }).detach();
     }
     fn stand_own(&self, browser: &Browser) {
         let (at, away) = self.own.clone();
@@ -835,6 +851,7 @@ impl Tools {
         cx.emit(ToolsEvent::Log(format!("tools: the browser window {}", if on { "comes back" } else { "goes, the overlay is away or a check is up" })));
         w.browser.show(on);
         sites_seen(&w.browser, on);
+        if on { self.on_top(true) }
         // Some shut when the game is back; the last one takes the browser along.
         if !on { w.browser.say(flush()) }
         self.give_keys();
@@ -854,6 +871,7 @@ impl Tools {
                 w.browser.unseen(true, true);
                 w.browser.show(true);
                 if !this.own.0.is_empty() { sites_seen(&w.browser, true) }
+                this.on_top(true)
             });
         }).detach();
     }
@@ -909,6 +927,7 @@ impl Tools {
         w.browser.unseen(false, false);
         w.browser.show(self.seen);
         sites_seen(&w.browser, self.seen);
+        if self.seen { self.on_top(true) }
         cx.emit(ToolsEvent::Log(format!("tools: the page opened one by itself, the browser window is {}", if self.seen { "shown" } else { "unseen" })));
         self.give_keys();
     }
@@ -929,6 +948,7 @@ impl Tools {
             w.browser.show(true);
         } else { w.browser.show(false) }
         sites_seen(&w.browser, self.seen);
+        if self.seen { self.on_top(true) }
     }
     /// The page is there and hears what it's told now ([`Give::Say`]).
     pub fn hears(&self) -> bool { self.leaving.is_none() && self.window.as_ref().is_some_and(|w| w.held.ready() && !w.for_sites) }
@@ -988,6 +1008,7 @@ impl Tools {
             }
             Heard::Said(Said::Ready) => if w.held.up() {
                 cx.emit(ToolsEvent::SitesReady);
+                if self.seen { self.on_top(true) }
                 if !self.any_open() && self.todo.is_empty() && !self.hands.any(Instant::now()) { return if self.keep.starts(false) { self.try_out(cx) } else { self.rest(cx) } }
                 let Some(w) = self.window.as_mut() else { return };
                 w.browser.say(focus(self.seen, self.near));
