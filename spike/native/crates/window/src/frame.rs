@@ -14,7 +14,7 @@ use woke_ui::parts::popup::{Did, Popups, item, menu};
 use woke_ui::parts::reach::{typing, walk};
 use woke_ui::parts::{On, on};
 use woke_ui::places::Placed as _;
-use woke_ui::text_input::Field;
+use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::{item_picture, picture, shaded, tip};
 
 /// The title bar's height, and that bar alone.
@@ -146,6 +146,12 @@ impl Frame {
     pub(crate) fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.popups.read(cx).any() { self.popups.update(cx, |p, cx| p.close(cx)); return true }
         if std::mem::take(&mut self.choosing) { cx.notify(); return true }
+        // Out of the search box, which is emptied: the keys work again.
+        if self.kept.small.is_none() && let Some(field) = self.body.search_box(cx) && field.read(cx).is_focused(w) {
+            w.focus(&self.body.focus(cx), cx);
+            field.update(cx, |f, cx| if !f.text().is_empty() { f.set("", cx); cx.emit(FieldEvent::Changed) });
+            return true
+        }
         self.kept.small.is_none() && self.body.clone().back_out(w, cx)
     }
 
@@ -236,7 +242,12 @@ impl Frame {
         let (k, focus) = (&e.keystroke, self.body.focus(cx));
         let plain = !k.modifiers.control && !k.modifiers.alt && !k.modifiers.platform;
         if k.key == "tab" && plain { walk(&focus, k.modifiers.shift, w, cx); return cx.stop_propagation() }
-        if typing(w) { return }
+        if typing(w) {
+            // Down leaves the search box for the rows. They hear it as typed there, so it's the first of them.
+            let from = k.key == "down" && plain && !k.modifiers.shift && self.body.search_box(cx).is_some_and(|f| f.read(cx).is_focused(w));
+            if from && self.body.clone().key(e, w, cx) { w.focus(&focus, cx); cx.stop_propagation() }
+            return
+        }
         if k.key == "/" && plain && let Some(field) = self.body.search_box(cx) {
             let at = field.read(cx).focus_handle(cx);
             w.focus(&at, cx);

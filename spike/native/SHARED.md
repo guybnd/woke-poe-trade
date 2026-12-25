@@ -183,12 +183,31 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 
 ## 4. Controls (crates/ui)
 
-All shared looks come from `woke_ui`: today's names without the W. Coming, in
-this order: tabs, segmented, select, menu, popup, toast with Undo, empty, no
-match, skeleton, banner; `rows` (a list that draws what is in sight, with day
-heads that stay, folds and rows of any height) and `table`; fields, item picker;
-badge, stat tiles, strips, bars, sparkline, chart; the folder tree. Several move
-over from `filter-ui/src/parts`: use them from there until they have.
+All shared looks come from `woke_ui::parts`, by what they are:
+
+| You need | It is |
+|---|---|
+| A table: heads that sort, thousands of rows, rows of two heights, the arrow keys | `table`: `Table`, `Sort`, `Col`, `heads`, `Rows`, `key_line`, `time_key` with `stepped` |
+| Nothing yet, nothing found, loading, what went wrong | `states`: `empty_with`, `no_match`, `skeleton`, `banner` |
+| A chip, a change in %, a row with a second line | `states`: `chip`, `chip_button`, `delta`, `list_row` |
+| A box that finds an item, with prices | `picker` |
+| A filter box; a bar for what scrolls | `search`; `scrollbar` |
+| An item by name; a price with its coin | `item`; `price` |
+| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented`; `bits::toggle` |
+| A menu or a popover | `popup` |
+| A note with Undo | `Say::Note` of your window, `Did` of a menu |
+| Stat tiles, a strip, bars, a small line, a chart, blocks, a picture to zoom | `tiles`, `strip`, `bars`, `spark`, `chart`, `blocks`, `zoomable` |
+
+A table in a window, whole: `crates/window/examples/table.rs`. In short:
+
+- Keep one `Table` and one `Sort` in your window. Filter and sort when the rows,
+  the words or the sort change, never in `render`; then `table.top()`.
+- `Body::key` gives its key to `table.key(..)`; `Body::search_box` names the
+  filter box. Then `/`, the arrows, Enter, Down out of the box and Escape in it
+  work as in every table.
+- `Rows::open` is a click on a row and Enter on the picked one. A button inside a
+  row stops its own click.
+- Put the item's tooltip and menu on what `line.cells(..)` gives (`item::names`).
 
 - A row that names an item has the item's tooltip and right-click menu.
 - Sizes by `look::tall`, `look::row_height`; never a font or colour of your own
