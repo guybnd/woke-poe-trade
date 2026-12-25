@@ -114,4 +114,4 @@ pub fn set_opens_at_login(on: bool) {
 
 /// The line in the menu by the clock, and the call it makes.
 pub fn menu() -> Option<(String, &'static str)> { RUNNING.get()?.updater.tray() }
-pub fn picked(op: &'static str) { std::thread::spawn(move || if let Some(r) = RUNNING.get() { let _ = r.updater.answer(op, &Value::Null); }); }
+pub fn picked(op: &'static str) { woke_base::spawn("updates menu", move || if let Some(r) = RUNNING.get() { let _ = r.updater.answer(op, &Value::Null); }); }

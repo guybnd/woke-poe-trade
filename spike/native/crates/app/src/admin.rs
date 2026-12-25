@@ -64,7 +64,7 @@ pub fn game(window: isize) {
 }
 pub fn is_out() -> bool { OUT.load(Relaxed) }
 /// It waits for the player, or writes a file.
-fn aside(f: impl FnOnce(&Admin<Player>) + Send + 'static) { std::thread::spawn(move || if let Some(a) = ADMIN.get() { f(a) }); }
+fn aside(f: impl FnOnce(&Admin<Player>) + Send + 'static) { woke_base::spawn("administrator", move || if let Some(a) = ADMIN.get() { f(a) }); }
 
 fn always() -> bool { ADMIN.get().is_some_and(|a| a.desk().always()) }
 /// The lines in the menu by the clock: whether it offers a restart, and the

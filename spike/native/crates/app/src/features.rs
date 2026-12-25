@@ -166,7 +166,7 @@ impl App for Ours {
 fn play(sound: Sound) {
     use windows::Win32::Media::Audio::{PlaySoundW, SND_MEMORY, SND_NODEFAULT, SND_SYNC};
     use windows::core::PCWSTR;
-    std::thread::spawn(move || {
+    woke_base::spawn("sound", move || {
         let wav = sound.wav();
         // Until it's over: Windows reads from `wav` as it plays.
         if !unsafe { PlaySoundW(PCWSTR(wav.as_ptr().cast()), None, SND_MEMORY | SND_SYNC | SND_NODEFAULT) }.as_bool() { crate::faults::note("a sound couldn't be played") }

@@ -34,7 +34,7 @@ use windows::{
     core::*,
 };
 
-use crate::rest::{FrameRest, FrameWish, Linger, Next, TICK};
+use crate::rest::{Found, FrameRest, FrameWish, Linger, Next, Pace};
 use crate::graphics::{GraphicsSession, WINDOWING_REQUIRES_D3D11};
 use crate::*;
 use gpui::*;
@@ -430,7 +430,9 @@ impl WindowsPlatform {
         let graphics = GraphicsSession::new(self.disable_direct_composition)?;
         let platform_window: SafeHwnd = self.handle.into();
         let validation_number = WPARAM(self.inner.validation_number);
-        let device_monitor = graphics.device_monitor(move |recovered| {
+        let rest = Arc::new(FrameRest::default());
+        let on_lost = rest.clone();
+        let device_monitor = graphics.device_monitor(move || on_lost.look_now(), move |recovered| {
             // The UI thread must finish installing this borrowed snapshot before the
             // monitor resumes. Posting the pointer instead would outlive the borrow.
             unsafe {
@@ -452,7 +454,7 @@ impl WindowsPlatform {
             }
         });
         *self.inner.state.graphics.borrow_mut() = Some(graphics);
-        self.begin_vsync_thread(device_monitor);
+        self.begin_vsync_thread(rest, device_monitor);
         Ok(())
     }
 
@@ -464,8 +466,8 @@ impl WindowsPlatform {
         self.inner.state.graphics.borrow_mut().take();
     }
 
-    fn begin_vsync_thread(&self, mut device_monitor: impl FnMut() -> Result<()> + Send + 'static) {
-        let rest = Arc::new(FrameRest::default());
+    /// `device_monitor` answers whether the device says by itself when it's lost.
+    fn begin_vsync_thread(&self, rest: Arc<FrameRest>, mut device_monitor: impl FnMut() -> Result<bool> + Send + 'static) {
         *self.frame_rest.borrow_mut() = rest.clone();
         let validation_number = self.inner.validation_number;
         let all_windows = Arc::downgrade(&self.raw_window_handles);
@@ -476,6 +478,7 @@ impl WindowsPlatform {
                 let vsync_provider = VSyncProvider::new();
                 let mut linger = Linger::default();
                 let mut next = Next::Refresh;
+                let mut pace = Pace::default();
                 loop {
                     // Awake it stays with the screen's own refresh, whatever its rate.
                     let signal_source = if next == Next::Refresh {
@@ -488,20 +491,25 @@ impl WindowsPlatform {
                         break;
                     }
                     gpui::wakes::count(if next == Next::Refresh { "screen refresh" } else { "refresh thread's look" });
-                    if let Err(err) = device_monitor() {
-                        panic!("Device lost: {err}");
-                    }
+                    let tells = match device_monitor() {
+                        Ok(tells) => tells,
+                        Err(err) => panic!("Device lost: {err}"),
+                    };
                     let Some(all_windows) = all_windows.upgrade() else {
                         break;
                     };
                     // Before the windows are looked at: what is wanted from here on is asked anew.
                     let mut busy = rest.take_asked();
+                    let mut found = Found::Nothing;
                     for window in all_windows.read().iter() {
                         let wanted = window.wish.wanted();
                         if !wanted && next == Next::Refresh {
                             continue;
                         }
                         let presentable = is_window_presentable(window.as_raw());
+                        if next == Next::Look && (presentable || is_window_kept_away(window.as_raw())) {
+                            found = found.max(if wanted { Found::Waiting } else { Found::Still });
+                        }
                         let changed = window.presentable.swap(presentable, Ordering::Relaxed) != presentable;
                         if changed {
                             unsafe {
@@ -524,6 +532,7 @@ impl WindowsPlatform {
                             }
                         } else if next == Next::Look && !changed && !wanted {
                             // Says so if it needs a frame that nobody asked for.
+                            gpui::wakes::count("window asked if it needs a frame");
                             unsafe {
                                 PostMessageW(
                                     Some(window.as_raw()),
@@ -550,7 +559,7 @@ impl WindowsPlatform {
                     next = if !linger.over(busy) && (busy || next == Next::Refresh) {
                         Next::Refresh
                     } else {
-                        rest.rest(TICK)
+                        rest.rest(pace.rest(next, found, tells))
                     };
                     if next == Next::Stop {
                         break;

@@ -3,6 +3,7 @@
 mod directx_atlas;
 mod directx_devices;
 mod directx_renderer;
+mod lost;
 
 use std::sync::{
     Arc,
@@ -76,19 +77,24 @@ impl D3D11Session {
     }
 
     /// Returns a check for the frame thread. On device loss the callback receives
-    /// the replacement session snapshot to install before drawing again.
+    /// the replacement session snapshot to install before drawing again. `on_lost` is called
+    /// from any thread when Windows tells of a loss; the check answers whether it will.
     pub fn device_monitor(
         &self,
+        on_lost: impl Fn() + Send + Sync + 'static,
         on_recovered: impl Fn(&D3D11Session) + Send + 'static,
-    ) -> impl FnMut() -> Result<()> + Send + 'static {
+    ) -> impl FnMut() -> Result<bool> + Send + 'static {
         let mut graphics = self.clone();
+        let on_lost: Arc<dyn Fn() + Send + Sync> = Arc::new(on_lost);
+        let mut told = lost::Told::by(&graphics.devices.device, &on_lost);
         move || {
             let device_lost = unsafe { graphics.devices.device.GetDeviceRemovedReason() };
             if let Err(error) = device_lost {
                 log::error!("DirectX device lost detected: {error:?}");
             } else if !graphics.invalidate_devices.swap(false, Ordering::Acquire) {
-                return Ok(());
+                return Ok(told.is_some());
             }
+            drop(told.take());
 
             // Recreating the device too soon after loss can leave windows blank.
             std::thread::sleep(Duration::from_millis(350));
@@ -98,8 +104,9 @@ impl D3D11Session {
             })?;
             log::info!("DirectX devices successfully recreated.");
 
+            told = lost::Told::by(&graphics.devices.device, &on_lost);
             on_recovered(&graphics);
-            Ok(())
+            Ok(told.is_some())
         }
     }
 }

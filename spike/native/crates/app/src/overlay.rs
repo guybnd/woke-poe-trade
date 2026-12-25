@@ -1017,7 +1017,7 @@ impl Overlay {
                     // What reading the item data and starting up left behind.
                     let _ = this.update(cx, |this, cx| this.give_back(cx));
                     cx.background_executor().timer(Duration::from_secs(20)).await;
-                    let memory = cx.background_spawn(async { crate::memory::line() }).await;
+                    let memory = cx.background_spawn(async { crate::memory::weigh().0 }).await;
                     let _ = this.update(cx, |this, _| this.say(format!("memory a minute after launch: {memory}")));
                 }).detach();
                 cx.notify();
@@ -2151,7 +2151,7 @@ pub fn run(args: &[String]) {
         // A test over a stand-in quits it as the menu by the clock does, which a test hasn't got.
         if quits {
             let word = word.clone();
-            std::thread::spawn(move || for l in std::io::stdin().lines().map_while(Result::ok) { if l == "quit" && word.unbounded_send(Word::Quit).is_err() { return } });
+            woke_base::spawn("words typed in", move || for l in std::io::stdin().lines().map_while(Result::ok) { if l == "quit" && word.unbounded_send(Word::Quit).is_err() { return } });
         }
         if !test { crate::tray::start(word.clone()) }
         let tips = word.clone();
@@ -2160,7 +2160,7 @@ pub fn run(args: &[String]) {
         #[cfg(feature = "test-build")]
         crate::made_up::listen(host.clone());
         crate::memory::step("the host of the pages");
-        if !listen.is_empty() { let host = host.clone(); std::thread::spawn(move || host.listen(&listen)); }
+        if !listen.is_empty() { let host = host.clone(); woke_base::spawn("page listener", move || host.listen(&listen)); }
         if !test { crate::admin::start(host.setup.clone(), word) }
         looks::first(|| host.setup.page_storage(), cx);
         let span = checks::first_span(|| host.setup.page_storage());

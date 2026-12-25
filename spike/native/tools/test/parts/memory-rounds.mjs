@@ -27,6 +27,28 @@ export function judge (seen) {
   return [`the app's own process holds no more than ${MOST} MB more after ${last} rounds than after one`, more <= MOST, `${more} MB more: ${Object.entries(seen).map(([n, r]) => `${r.app} after ${n}`).join(', ')}`]
 }
 
+/** Every tool, the loot filter and the price check, opened and closed once. */
+export async function round (p, finds, game, n) {
+  const own = TOOLS.filter(t => !t.game || t.game === game)
+  for (const t of own) {
+    if (!await p.open(t.type, t.name)) finds.check(`${t.name} opens in round ${n}`, false)
+    await p.tidy()
+  }
+  await openFilter(p)
+  await shutFilter(p)
+  await p.mark().act('move 600 500')
+  await p.key('Ctrl+D')
+  if (!await p.wait(() => p.said('check: copied'), 6000)) finds.check(`the price check comes in round ${n}`, false)
+  await sleep(1500)
+  await p.act('move 5 5')
+  await p.key('Escape')
+  await sleep(500)
+  // The last tool of all, so that what the app says of itself comes after everything.
+  p.mark()
+  await p.open(own[0].type, own[0].name)
+  await p.tidy()
+}
+
 export default [{
   name: 'memory-rounds', page: true, start: 90000,
   open: start(({ game }) => ({ run: 'tools', title: `Woke memory ${game}`, saved: true, env: { WOKE_MEMORY: '10' }, change: c => { SETTINGS.tools(c, game); withFilter(c) } })),
@@ -51,26 +73,9 @@ export default [{
         }
         await allShut(p)
         await weigh(0)
-        const own = TOOLS.filter(t => !t.game || t.game === ctx.game)
         await p.item(ITEM[ctx.game])
         for (let n = 1; n <= WEIGHED.at(-1); n++) {
-          for (const t of own) {
-            if (!await p.open(t.type, t.name)) finds.check(`${t.name} opens in round ${n}`, false)
-            await p.tidy()
-          }
-          await openFilter(p)
-          await shutFilter(p)
-          await p.mark().act('move 600 500')
-          await p.key('Ctrl+D')
-          if (!await p.wait(() => p.said('check: copied'), 6000)) finds.check(`the price check comes in round ${n}`, false)
-          await sleep(1500)
-          await p.act('move 5 5')
-          await p.key('Escape')
-          await sleep(500)
-          // The last tool of all, so that what the app says of itself comes after everything.
-          p.mark()
-          await p.open(own[0].type, own[0].name)
-          await p.tidy()
+          await round(p, finds, ctx.game, n)
           if (WEIGHED.includes(n)) await weigh(n)
         }
         fs.appendFileSync(path.join(ctx.results, 'memory-rounds.md'), `PoE ${ctx.game}\n\n${told.join('\n\n')}\n\n`)

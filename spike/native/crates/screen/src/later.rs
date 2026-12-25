@@ -20,7 +20,7 @@ impl Later {
         s.waiting = true;
         if let Some(t) = s.thread.take() { let _ = t.join(); }
         let (state, run) = (self.state.clone(), self.run.clone());
-        s.thread = Some(std::thread::spawn(move || {
+        s.thread = Some(woke_base::spawn("scan later", move || {
             let _ended = on_panic(|| state.0.lock().anyway().waiting = false);
             let mut s = state.0.lock().anyway();
             while let Some(due) = s.due.filter(|_| !s.gone) {
