@@ -43,6 +43,8 @@ impl Escape {
     pub fn kept(&mut self, on: bool) { self.kept = on }
     /// It came. True: the overlay shuts.
     pub fn pressed(&mut self) -> bool { self.held |= self.kept; self.kept }
+    /// The press that shut the overlay is still under way.
+    pub fn is_held(&self) -> bool { self.held }
     /// The player let go of it, or has left the game.
     pub fn let_go(&mut self) { self.held = false }
     /// The app is to have it. Also while the press that shut the overlay is held: Windows repeats it, for the game else.

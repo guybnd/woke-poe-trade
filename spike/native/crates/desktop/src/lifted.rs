@@ -55,9 +55,12 @@ pub struct Lifted {
     again: bool,
     /// Ctrl is down by us, for so long.
     ctrl: Option<Waited>,
-    /// The copy's keys are being handed over. Some(true): Ctrl was let go of meanwhile, maybe before it went down.
-    sending: Option<bool>,
+    /// The copy's keys are being handed over, and whose Ctrl is by now.
+    sending: Option<Sending>,
 }
+/// `Up`: let go of while our keys go out, maybe before our Ctrl went down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Sending { Ours, Theirs, Up }
 impl Lifted {
     /// A copy begins, with none under way. An Alt still up from the last one stays the player's.
     pub fn begins(&mut self) { self.why = None }
@@ -91,17 +94,19 @@ impl Lifted {
     pub fn ctrl_down(&mut self, now: Duration) { self.ctrl = Some(Waited::from(now)) }
     pub fn has_ctrl(&self) -> bool { self.ctrl.is_some() }
     /// The player pressed that very key: it's theirs now.
-    pub fn ctrl_theirs(&mut self) { self.ctrl = None; if let Some(gone) = &mut self.sending { *gone = false } }
+    pub fn ctrl_theirs(&mut self) { self.ctrl = None; if let Some(s) = &mut self.sending { *s = Sending::Theirs } }
+    /// And let go of it. Ours may go down only after that, and nobody would hold it.
+    pub fn ctrl_let_go(&mut self) { if self.sending == Some(Sending::Theirs) { self.sending = Some(Sending::Up) } }
     /// True: it's to go up now.
     pub fn ctrl_ends(&mut self) -> bool {
         let is = self.ctrl.take().is_some();
-        if is && let Some(gone) = &mut self.sending { *gone = true }
+        if is && let Some(s) = &mut self.sending { *s = Sending::Up }
         is
     }
     /// The copy's keys go out: another key of the player's may come by before all of them did.
-    pub fn sends(&mut self) { self.sending = Some(false) }
+    pub fn sends(&mut self) { self.sending = Some(Sending::Ours) }
     /// They're out. True: our Ctrl has to go up once more, or it would stay down.
-    pub fn sent(&mut self) -> bool { self.sending.take() == Some(true) }
+    pub fn sent(&mut self) -> bool { self.sending.take() == Some(Sending::Up) }
     pub fn ctrl_due(&mut self, now: Duration) -> bool { self.ctrl.as_mut().is_some_and(|w| w.till(now) >= ANSWERS) }
 }
 
@@ -127,6 +132,30 @@ mod tests {
         l.ctrl_down(T);
         l.sends();
         assert!(!l.sent() && l.ctrl_ends() && !l.sent());
+    }
+    #[test]
+    fn a_whole_tap_of_ctrl_while_the_copys_keys_go_out_leaves_none_down() {
+        let sending = || { let mut l = Lifted::default(); l.ctrl_down(T); l.sends(); l };
+        let mut l = sending();
+        l.ctrl_theirs();
+        l.ctrl_let_go();
+        assert!(l.sent() && !l.has_ctrl() && !l.sent());
+        // Down again, it's the player's.
+        let mut l = sending();
+        l.ctrl_theirs();
+        l.ctrl_let_go();
+        l.ctrl_theirs();
+        assert!(!l.sent());
+        // The end of a press from before our keys takes nothing from the copy.
+        let mut l = sending();
+        l.ctrl_let_go();
+        assert!(!l.sent() && l.has_ctrl());
+        // Once they're out, the player's own release does it.
+        let mut l = sending();
+        l.sent();
+        l.ctrl_theirs();
+        l.ctrl_let_go();
+        assert!(!l.sent());
     }
     #[test]
     fn alt_held_all_along_is_pressed_again_once() {

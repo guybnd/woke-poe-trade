@@ -858,7 +858,11 @@ fn own_key_told(vk: u16, down: bool, at: u32, actions: &mut GameActions) {
     let own = with(|s| s.own_place().and_then(|i| parse_keys(&s.hotkeys[i].shortcut))).is_some_and(|k| k.1 == vk as u32);
     if own { OWN_HELD.store(with(|s| { s.own_key.told(down, at); s.own_key.held() }), Ordering::SeqCst); }
     if vk != VK_ESCAPE.0 { return }
-    if !down { with(|s| s.escape.let_go()); return escape_as_kept() }
+    if !down {
+        if with(|s| s.escape.is_held()) { log("Escape is let go, by the keyboard's word: the next is the game's") }
+        with(|s| s.escape.let_go());
+        return escape_as_kept()
+    }
     // The game got it too: nothing can be done about that.
     let after = with(|s| s.check_at.is_some_and(|key| !quick::before(at, key)));
     if after && actions.escaped() { log("Escape after an item's key, during its copy: nothing opens for it") }
@@ -1712,6 +1716,8 @@ fn escape_pressed() {
 fn escape_tick() {
     if unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) } < 0 && with(|s| s.escape_on) { return }
     let _ = unsafe { KillTimer(None, with(|s| std::mem::take(&mut s.escape_timer))) };
+    // The keyboard tells it first, as a rule.
+    if with(|s| s.escape.is_held()) { log("Escape counts as up for Windows, and the keyboard told of no let-go: the next is the game's") }
     with(|s| s.escape.let_go());
     escape_as_kept();
 }
@@ -2188,6 +2194,8 @@ fn copy_keys(ctrl_held: bool, alt_held: bool) {
     // Without the hook nobody lets go of it before the player's next key.
     let stays = press && with(|s| s.key_hook.is_some());
     // The mouse too: a click beside it would be a Ctrl + click, which moves an item.
+    // From here a key of the player's that comes by counts as among ours.
+    with(|s| s.lifted.sends());
     if stays { let now = since_start(); with(|s| s.lifted.ctrl_down(now)); hook_mouse() }
     if lift { with(|s| s.lifted.alt_up()) }
     // The keys beside Alt are ours before it goes up.
@@ -2197,9 +2205,8 @@ fn copy_keys(ctrl_held: bool, alt_held: bool) {
     if press { k.push(key(0x11, true)) }
     k.extend([key(b'C' as u16, true), key(b'C' as u16, false)]);
     if press && !stays { k.push(key(0x11, false)) }
-    with(|s| s.lifted.sends());
     let sent = send_keys(&k);
-    // A key of the player's came by among ours, and let go of Ctrl before it was down.
+    // A key of the player's came by among ours, and Ctrl was let go of before ours was down.
     if with(|s| s.lifted.sent()) { send_keys(&[key(0x11, false)]); }
     if !sent && press { with(|s| s.lifted.ctrl_theirs()) }
     // It counts from here: Windows may have taken a while over the keys. A copy during the one before has its own time.
@@ -2271,7 +2278,7 @@ fn key_in_copy(vk: u16, down: bool, ours: bool) {
         // The player's own Ctrl from here on. And any other key goes to the game without ours.
         if vk == VK_LCONTROL.0 { with(|s| s.lifted.ctrl_theirs()) }
         else if ![VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_RMENU].iter().any(|m| m.0 == vk) && !taken_with_ctrl(vk) { ctrl_off() }
-    }
+    } else if !ours && vk == VK_LCONTROL.0 { with(|s| s.lifted.ctrl_let_go()) }
 }
 
 // ---- The mouse, while a quick check is up ----
