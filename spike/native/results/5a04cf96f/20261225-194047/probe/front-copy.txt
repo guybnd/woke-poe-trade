@@ -1,0 +1,493 @@
+game: process 16132, app: process 10244, screen 2560x1440, 144 dpi
+the foreground lock timeout: 2147483647 ms
+  did game 132186874
+  app: hotkey Ctrl + F9 Ok(()), Alt + F9 Err(Error { code: HRESULT(0x80070581), message: "Hot key is already registered." }), clipboard Ok(())
+  app: raw input Ok(()), hotkey F9 Ok(())
+  did big activate
+
+How it is now: the key let go after 40 ms, the app copies
+  did late copy:copy:joined:- 20 Ctrl+F9 100000
+Ctrl + F9, 20 ms:
+    big: WM_ACTIVATEAPP (0x1); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: NOBODY, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: ProbeBig 0x88407a0 of process 10244, capture: NOBODY
+RESULT copy: Ctrl+F9, copy, joined: GOT the front | asked after 21 ms with ["Ctrl"] down and the game in front | (yes, error, joined) = (true, 0, true), it has the keyboard: true
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+  did late copy:copy:joined:- 60 Ctrl+F9 100001
+Ctrl + F9, 60 ms:
+    big: WM_ACTIVATEAPP (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+RESULT copy: Ctrl+F9, copy, joined: REFUSED | asked after 62 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:joined:- 100 Ctrl+F9 100002
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, joined: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:joined:- 270 Ctrl+F9 100003
+Ctrl + F9, 270 ms:
+RESULT copy: Ctrl+F9, copy, joined: REFUSED | asked after 271 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:alone:- 100 Ctrl+F9 100004
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, alone: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:copy:joined:- 20 Alt+F9 100005
+Alt + F9, 20 ms:
+RESULT copy: the hotkey wasn't heard, or the ask never ended: Alt + F9, copy, joined, 20 ms
+  did late copy:copy:joined:- 60 Alt+F9 100006
+Alt + F9, 60 ms:
+RESULT copy: the hotkey wasn't heard, or the ask never ended: Alt + F9, copy, joined, 60 ms
+  did late copy:copy:joined:- 100 Alt+F9 100007
+Alt + F9, 100 ms:
+RESULT copy: the hotkey wasn't heard, or the ask never ended: Alt + F9, copy, joined, 100 ms
+  did late copy:copy:joined:- 270 Alt+F9 100008
+Alt + F9, 270 ms:
+RESULT copy: the hotkey wasn't heard, or the ask never ended: Alt + F9, copy, joined, 270 ms
+  did late copy:copy:alone:- 100 Alt+F9 100009
+Alt + F9, 100 ms:
+RESULT copy: the hotkey wasn't heard, or the ask never ended: Alt + F9, copy, alone, 100 ms
+  did late copy:copy:joined:- 20 F9 100010
+F9, 20 ms:
+RESULT copy: F9, copy, joined: GOT the front | asked after 20 ms with [] down and the game in front | (yes, error, joined) = (true, 0, true), it has the keyboard: true
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+  did late copy:copy:joined:- 60 F9 100011
+F9, 60 ms:
+    big: WM_ACTIVATEAPP (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+RESULT copy: F9, copy, joined: REFUSED | asked after 60 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:joined:- 100 F9 100012
+F9, 100 ms:
+RESULT copy: F9, copy, joined: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:joined:- 270 F9 100013
+F9, 270 ms:
+RESULT copy: F9, copy, joined: REFUSED | asked after 271 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:alone:- 100 F9 100014
+F9, 100 ms:
+RESULT copy: F9, copy, alone: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+
+What takes the right away: asked after 100 ms, or once all is sent
+  did late copy:c-down:joined:- 100 Ctrl+F9 100015
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, c-down, joined: REFUSED | asked after 101 ms with ["C"] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:c-down:alone:- 100 Ctrl+F9 100016
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, c-down, alone: REFUSED | asked after 101 ms with ["C"] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:c-down:joined:- 100 F9 100017
+F9, 100 ms:
+RESULT copy: F9, c-down, joined: REFUSED | asked after 101 ms with ["Ctrl", "C"] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:c-down:alone:- 100 F9 100018
+F9, 100 ms:
+RESULT copy: F9, c-down, alone: REFUSED | asked after 101 ms with ["Ctrl", "C"] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:unlifted:joined:- 100 Ctrl+F9 100019
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, unlifted, joined: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:unlifted:alone:- 100 Ctrl+F9 100020
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, unlifted, alone: REFUSED | asked after 100 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:unlifted:joined:- 100 F9 100021
+F9, 100 ms:
+RESULT copy: F9, unlifted, joined: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:unlifted:alone:- 100 F9 100022
+F9, 100 ms:
+RESULT copy: F9, unlifted, alone: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:after:joined:- 100 Ctrl+F9 100023
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, after, joined: GOT the front | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (true, 0, true), it has the keyboard: true
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+  did late copy:after:alone:- 100 Ctrl+F9 100024
+Ctrl + F9, 100 ms:
+    big: WM_ACTIVATEAPP (0x1); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: NOBODY, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: ProbeBig 0x88407a0 of process 10244, capture: NOBODY
+RESULT copy: Ctrl+F9, after, alone: GOT the front | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (true, 0, false), it has the keyboard: true
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+  did late copy:after-apart:joined:- 100 Ctrl+F9 100025
+Ctrl + F9, 100 ms:
+    big: WM_ACTIVATEAPP (0x1); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: NOBODY, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: ProbeBig 0x88407a0 of process 10244, capture: NOBODY
+RESULT copy: Ctrl+F9, after-apart, joined: GOT the front | asked after 100 ms with [] down and the game in front | (yes, error, joined) = (true, 0, true), it has the keyboard: true
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+  did late copy:after-apart:alone:- 100 Ctrl+F9 100026
+Ctrl + F9, 100 ms:
+    big: WM_ACTIVATEAPP (0x1); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: NOBODY, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: ProbeBig 0x88407a0 of process 10244, capture: NOBODY
+RESULT copy: Ctrl+F9, after-apart, alone: GOT the front | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (true, 0, false), it has the keyboard: true
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+  did late copy:after:joined:- 100 F9 100027
+F9, 100 ms:
+    big: WM_ACTIVATEAPP (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+RESULT copy: F9, after, joined: REFUSED | asked after 100 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:after:alone:- 100 F9 100028
+F9, 100 ms:
+RESULT copy: F9, after, alone: REFUSED | asked after 100 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:bare-c:joined:- 100 F9 100029
+F9, 100 ms:
+RESULT copy: F9, bare-c, joined: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:bare-c:alone:- 100 F9 100030
+F9, 100 ms:
+RESULT copy: F9, bare-c, alone: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:only-ctrl:joined:- 100 F9 100031
+F9, 100 ms:
+RESULT copy: F9, only-ctrl, joined: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:only-ctrl:alone:- 100 F9 100032
+F9, 100 ms:
+RESULT copy: F9, only-ctrl, alone: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:walks:joined:- 100 Ctrl+F9 100033
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, walks, joined: REFUSED | asked after 100 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:walks:alone:- 100 Ctrl+F9 100034
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, walks, alone: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:walks:joined:- 100 F9 100035
+F9, 100 ms:
+RESULT copy: F9, walks, joined: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:walks:alone:- 100 F9 100036
+F9, 100 ms:
+RESULT copy: F9, walks, alone: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+
+Ways around it, after 100 ms
+
+unlock: LockSetForegroundWindow(LSFW_UNLOCK) at the hotkey, then joined
+  did late copy:copy:unlock:- 100 Ctrl+F9 100037
+Ctrl + F9, 100 ms:
+    app: LockSetForegroundWindow: Err(Error { code: HRESULT(0x80070005), message: "Access is denied." })
+RESULT copy: Ctrl+F9, copy, unlock: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:unlock:- 100 Ctrl+F9 100038
+Ctrl + F9, 100 ms:
+    app: LockSetForegroundWindow: Err(Error { code: HRESULT(0x80070005), message: "Access is denied." })
+RESULT copy: Ctrl+F9, copy, unlock: REFUSED | asked after 100 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:unlock:- 100 F9 100039
+F9, 100 ms:
+    app: LockSetForegroundWindow: Err(Error { code: HRESULT(0x80070005), message: "Access is denied." })
+RESULT copy: F9, copy, unlock: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:unlock:- 100 F9 100040
+F9, 100 ms:
+    app: LockSetForegroundWindow: Err(Error { code: HRESULT(0x80070005), message: "Access is denied." })
+RESULT copy: F9, copy, unlock: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+
+unlock-alone: the same, not joined
+  did late copy:copy:unlock-alone:- 100 Ctrl+F9 100041
+Ctrl + F9, 100 ms:
+    app: LockSetForegroundWindow: Err(Error { code: HRESULT(0x80070005), message: "Access is denied." })
+RESULT copy: Ctrl+F9, copy, unlock-alone: REFUSED | asked after 100 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:copy:unlock-alone:- 100 Ctrl+F9 100042
+Ctrl + F9, 100 ms:
+    app: LockSetForegroundWindow: Err(Error { code: HRESULT(0x80070005), message: "Access is denied." })
+RESULT copy: Ctrl+F9, copy, unlock-alone: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:copy:unlock-alone:- 100 F9 100043
+F9, 100 ms:
+    app: LockSetForegroundWindow: Err(Error { code: HRESULT(0x80070005), message: "Access is denied." })
+RESULT copy: F9, copy, unlock-alone: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:copy:unlock-alone:- 100 F9 100044
+F9, 100 ms:
+    app: LockSetForegroundWindow: Err(Error { code: HRESULT(0x80070005), message: "Access is denied." })
+RESULT copy: F9, copy, unlock-alone: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+
+any: AllowSetForegroundWindow(ASFW_ANY) at the hotkey, then not joined
+  did late copy:copy:any:- 100 Ctrl+F9 100045
+Ctrl + F9, 100 ms:
+    app: AllowSetForegroundWindow: Ok(())
+RESULT copy: Ctrl+F9, copy, any: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:copy:any:- 100 Ctrl+F9 100046
+Ctrl + F9, 100 ms:
+    app: AllowSetForegroundWindow: Ok(())
+RESULT copy: Ctrl+F9, copy, any: REFUSED | asked after 100 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:copy:any:- 100 F9 100047
+F9, 100 ms:
+    app: AllowSetForegroundWindow: Ok(())
+RESULT copy: F9, copy, any: REFUSED | asked after 100 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:copy:any:- 100 F9 100048
+F9, 100 ms:
+    app: AllowSetForegroundWindow: Ok(())
+RESULT copy: F9, copy, any: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+
+automation: UI Automation's SetFocus on our window
+  did late copy:copy:automation:- 100 Ctrl+F9 100049
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, automation: REFUSED | asked after 101 ms with [] down and the game in front | Ok(()), it has the keyboard: false
+  did late copy:copy:automation:- 100 Ctrl+F9 100050
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, automation: REFUSED | asked after 101 ms with [] down and the game in front | Ok(()), it has the keyboard: false
+  did late copy:copy:automation:- 100 F9 100051
+F9, 100 ms:
+RESULT copy: F9, copy, automation: REFUSED | asked after 101 ms with [] down and the game in front | Ok(()), it has the keyboard: false
+  did late copy:copy:automation:- 100 F9 100052
+F9, 100 ms:
+RESULT copy: F9, copy, automation: REFUSED | asked after 101 ms with [] down and the game in front | Ok(()), it has the keyboard: false
+
+clipboard: joined, as WM_CLIPBOARDUPDATE comes; the game copies 80 ms after its C
+  did late copy:copy:clipboard:- 100 Ctrl+F9 100053
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, clipboard: REFUSED | asked after 82 ms with [] down and the game in front, the copy had come: true | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:clipboard:- 100 Ctrl+F9 100054
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, clipboard: REFUSED | asked after 85 ms with [] down and the game in front, the copy had come: true | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:clipboard:- 100 F9 100055
+F9, 100 ms:
+RESULT copy: F9, copy, clipboard: REFUSED | asked after 85 ms with [] down and the game in front, the copy had come: true | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+  did late copy:copy:clipboard:- 100 F9 100056
+F9, 100 ms:
+RESULT copy: F9, copy, clipboard: REFUSED | asked after 82 ms with [] down and the game in front, the copy had come: true | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+
+clipboard-alone: the same, not joined
+  did late copy:copy:clipboard-alone:- 100 Ctrl+F9 100057
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, clipboard-alone: REFUSED | asked after 85 ms with [] down and the game in front, the copy had come: true | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:copy:clipboard-alone:- 100 Ctrl+F9 100058
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, clipboard-alone: REFUSED | asked after 85 ms with [] down and the game in front, the copy had come: true | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:copy:clipboard-alone:- 100 F9 100059
+F9, 100 ms:
+RESULT copy: F9, copy, clipboard-alone: REFUSED | asked after 84 ms with [] down and the game in front, the copy had come: true | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+  did late copy:copy:clipboard-alone:- 100 F9 100060
+F9, 100 ms:
+RESULT copy: F9, copy, clipboard-alone: REFUSED | asked after 87 ms with [] down and the game in front, the copy had come: true | (yes, error, joined) = (false, 0, false), it has the keyboard: false
+
+helper: a second program of ours, let through by AllowSetForegroundWindow at the hotkey
+  did helper
+  did late copy:copy:helper:- 100 Ctrl+F9 100061
+Ctrl + F9, 100 ms:
+    app: AllowSetForegroundWindow: Ok(())
+RESULT copy: Ctrl+F9, copy, helper: REFUSED | asked after 100 ms with [] down and the game in front | (false, 0, false), it has the keyboard: false
+  did helper
+  did late copy:copy:helper:- 100 Ctrl+F9 100062
+Ctrl + F9, 100 ms:
+    app: AllowSetForegroundWindow: Ok(())
+RESULT copy: Ctrl+F9, copy, helper: REFUSED | asked after 100 ms with [] down and the game in front | (false, 0, false), it has the keyboard: false
+  did helper
+  did late copy:copy:helper:- 100 F9 100063
+F9, 100 ms:
+    app: AllowSetForegroundWindow: Ok(())
+RESULT copy: F9, copy, helper: REFUSED | asked after 101 ms with [] down and the game in front | (false, 0, false), it has the keyboard: false
+  did helper
+  did late copy:copy:helper:- 100 F9 100064
+F9, 100 ms:
+    app: AllowSetForegroundWindow: Ok(())
+RESULT copy: F9, copy, helper: REFUSED | asked after 100 ms with [] down and the game in front | (false, 0, false), it has the keyboard: false
+
+started: a second program of ours, started at the hotkey and let through
+  did late copy:copy:started:- 100 Ctrl+F9 100065
+Ctrl + F9, 100 ms:
+    app: AllowSetForegroundWindow: Err(Error { code: HRESULT(0x80070057), message: "The parameter is incorrect." })
+RESULT copy: Ctrl+F9, copy, started: REFUSED | asked after 100 ms with [] down and the game in front | (false, 0, false), it has the keyboard: false
+  did late copy:copy:started:- 100 Ctrl+F9 100066
+Ctrl + F9, 100 ms:
+    app: AllowSetForegroundWindow: Err(Error { code: HRESULT(0x80070057), message: "The parameter is incorrect." })
+RESULT copy: Ctrl+F9, copy, started: REFUSED | asked after 101 ms with [] down and the game in front | (false, 0, false), it has the keyboard: false
+  did late copy:copy:started:- 100 F9 100067
+F9, 100 ms:
+    app: AllowSetForegroundWindow: Err(Error { code: HRESULT(0x80070057), message: "The parameter is incorrect." })
+RESULT copy: F9, copy, started: REFUSED | asked after 100 ms with [] down and the game in front | (false, 0, false), it has the keyboard: false
+  did late copy:copy:started:- 100 F9 100068
+F9, 100 ms:
+    app: AllowSetForegroundWindow: Err(Error { code: HRESULT(0x80070057), message: "The parameter is incorrect." })
+RESULT copy: F9, copy, started: REFUSED | asked after 102 ms with [] down and the game in front | (false, 0, false), it has the keyboard: false
+
+switch: SwitchToThisWindow
+  did late copy:copy:switch:- 100 Ctrl+F9 100069
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, switch: REFUSED | asked after 101 ms with [] down and the game in front | , it has the keyboard: false
+  did late copy:copy:switch:- 100 Ctrl+F9 100070
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, switch: REFUSED | asked after 100 ms with [] down and the game in front | , it has the keyboard: false
+  did late copy:copy:switch:- 100 F9 100071
+F9, 100 ms:
+RESULT copy: F9, copy, switch: REFUSED | asked after 100 ms with [] down and the game in front | , it has the keyboard: false
+  did late copy:copy:switch:- 100 F9 100072
+F9, 100 ms:
+RESULT copy: F9, copy, switch: REFUSED | asked after 101 ms with [] down and the game in front | , it has the keyboard: false
+
+both: joined to the game's thread and the window's, then SetForegroundWindow
+  did late copy:copy:both:- 100 Ctrl+F9 100073
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, both: GOT the front | asked after 101 ms with [] down and the game in front | SetForegroundWindow returned true, joined [true, true], it has the keyboard: true
+  did late copy:copy:both:- 100 Ctrl+F9 100074
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, both: GOT the front | asked after 100 ms with [] down and the game in front | SetForegroundWindow returned true, joined [true, true], it has the keyboard: true
+  did late copy:copy:both:- 100 F9 100075
+F9, 100 ms:
+RESULT copy: F9, copy, both: GOT the front | asked after 100 ms with [] down and the game in front | SetForegroundWindow returned true, joined [true, true], it has the keyboard: true
+  did late copy:copy:both:- 100 F9 100076
+F9, 100 ms:
+RESULT copy: F9, copy, both: GOT the front | asked after 102 ms with [] down and the game in front | SetForegroundWindow returned true, joined [true, true], it has the keyboard: true
+
+active: joined to both, then SetActiveWindow and SetFocus
+  did late copy:copy:active:- 100 Ctrl+F9 100077
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, active: GOT the front | asked after 101 ms with [] down and the game in front | SetActiveWindow true, SetFocus true, joined [true, true], it has the keyboard: true
+  did late copy:copy:active:- 100 Ctrl+F9 100078
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, active: GOT the front | asked after 100 ms with [] down and the game in front | SetActiveWindow true, SetFocus true, joined [true, true], it has the keyboard: true
+  did late copy:copy:active:- 100 F9 100079
+F9, 100 ms:
+RESULT copy: F9, copy, active: GOT the front | asked after 101 ms with [] down and the game in front | SetActiveWindow true, SetFocus true, joined [true, true], it has the keyboard: true
+  did late copy:copy:active:- 100 F9 100080
+F9, 100 ms:
+RESULT copy: F9, copy, active: GOT the front | asked after 101 ms with [] down and the game in front | SetActiveWindow true, SetFocus true, joined [true, true], it has the keyboard: true
+
+After a refusal
+  did late copy:copy:joined:click 100 Ctrl+F9 100081
+Ctrl + F9, 100 ms:
+RESULT copy: Ctrl+F9, copy, joined: REFUSED | asked after 102 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+    big: press (0x1); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: ProbeBig 0x88407a0 of process 10244, capture: NOBODY
+    big: let go (0x0); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: ProbeBig 0x88407a0 of process 10244, capture: ProbeBig 0x88407a0 of process 10244
+    big: WM_CAPTURECHANGED (0x0); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: ProbeBig 0x88407a0 of process 10244, capture: NOBODY
+RESULT after a refusal of Ctrl + F9, a click on our window: our window GOT the front | the game heard Escape: false
+  did then
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+  did late copy:copy:joined:click 100 F9 100082
+F9, 100 ms:
+    big: WM_ACTIVATEAPP (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+RESULT copy: F9, copy, joined: REFUSED | asked after 100 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+    big: press (0x1); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: ProbeBig 0x88407a0 of process 10244, capture: NOBODY
+    big: let go (0x0); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: ProbeBig 0x88407a0 of process 10244, capture: ProbeBig 0x88407a0 of process 10244
+    big: WM_CAPTURECHANGED (0x0); front: ProbeBig 0x88407a0 of process 10244; that thread's active: ProbeBig 0x88407a0 of process 10244, focus: ProbeBig 0x88407a0 of process 10244, capture: NOBODY
+RESULT after a refusal of F9, a click on our window: our window GOT the front | the game heard Escape: false
+  did then
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+  did late copy:copy:joined:escape 100 Ctrl+F9 100083
+Ctrl + F9, 100 ms:
+    big: WM_ACTIVATEAPP (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+RESULT copy: Ctrl+F9, copy, joined: REFUSED | asked after 102 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+    app: Escape as a hotkey: Ok(())
+    app: after escape, (yes, error, joined) = (true, 0, false), then None
+RESULT after a refusal of Ctrl + F9, Escape as a hotkey: our window GOT the front | the game heard Escape: false
+  did then
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+  did late copy:copy:joined:escape 100 F9 100084
+F9, 100 ms:
+    big: WM_ACTIVATEAPP (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+RESULT copy: F9, copy, joined: REFUSED | asked after 102 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+    app: Escape as a hotkey: Ok(())
+    app: after escape, (yes, error, joined) = (true, 0, false), then None
+RESULT after a refusal of F9, Escape as a hotkey: our window GOT the front | the game heard Escape: false
+  did then
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+  did late copy:copy:joined:key 100 Ctrl+F9 100085
+Ctrl + F9, 100 ms:
+    big: WM_ACTIVATEAPP (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
+RESULT copy: Ctrl+F9, copy, joined: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+    app: after key, (yes, error, joined) = (false, 0, false), then Some((false, 0, true))
+RESULT after a refusal of Ctrl + F9, a key let go in the game: our window did NOT get it | the game heard Escape: false
+  did then
+  did late copy:copy:joined:key 100 F9 100086
+F9, 100 ms:
+RESULT copy: F9, copy, joined: REFUSED | asked after 101 ms with [] down and the game in front | (yes, error, joined) = (false, 0, true), it has the keyboard: false
+    app: after key, (yes, error, joined) = (false, 0, false), then Some((false, 0, true))
+RESULT after a refusal of F9, a key let go in the game: our window did NOT get it | the game heard Escape: false
+  did then
+
+It took 83 s
+RESULT table: now, Ctrl + F9, 20 ms: got
+RESULT table: now, Ctrl + F9, 60 ms: refused
+RESULT table: now, Ctrl + F9, 100 ms: refused
+RESULT table: now, Ctrl + F9, 270 ms: refused
+RESULT table: now, Ctrl + F9, 100 ms, not joined: refused
+RESULT table: now, Alt + F9, 20 ms: ?
+RESULT table: now, Alt + F9, 60 ms: ?
+RESULT table: now, Alt + F9, 100 ms: ?
+RESULT table: now, Alt + F9, 270 ms: ?
+RESULT table: now, Alt + F9, 100 ms, not joined: ?
+RESULT table: now, F9, 20 ms: got
+RESULT table: now, F9, 60 ms: refused
+RESULT table: now, F9, 100 ms: refused
+RESULT table: now, F9, 270 ms: refused
+RESULT table: now, F9, 100 ms, not joined: refused
+RESULT table: sent c-down, Ctrl + F9, joined: refused
+RESULT table: sent c-down, Ctrl + F9, alone: refused
+RESULT table: sent c-down, F9, joined: refused
+RESULT table: sent c-down, F9, alone: refused
+RESULT table: sent unlifted, Ctrl + F9, joined: refused
+RESULT table: sent unlifted, Ctrl + F9, alone: refused
+RESULT table: sent unlifted, F9, joined: refused
+RESULT table: sent unlifted, F9, alone: refused
+RESULT table: sent after, Ctrl + F9, joined: got
+RESULT table: sent after, Ctrl + F9, alone: got
+RESULT table: sent after-apart, Ctrl + F9, joined: got
+RESULT table: sent after-apart, Ctrl + F9, alone: got
+RESULT table: sent after, F9, joined: refused
+RESULT table: sent after, F9, alone: refused
+RESULT table: sent bare-c, F9, joined: refused
+RESULT table: sent bare-c, F9, alone: refused
+RESULT table: sent only-ctrl, F9, joined: refused
+RESULT table: sent only-ctrl, F9, alone: refused
+RESULT table: sent walks, Ctrl + F9, joined: refused
+RESULT table: sent walks, Ctrl + F9, alone: refused
+RESULT table: sent walks, F9, joined: refused
+RESULT table: sent walks, F9, alone: refused
+RESULT table: unlock, Ctrl + F9: refused
+RESULT table: unlock, Ctrl + F9: refused
+RESULT table: unlock, F9: refused
+RESULT table: unlock, F9: refused
+RESULT table: unlock-alone, Ctrl + F9: refused
+RESULT table: unlock-alone, Ctrl + F9: refused
+RESULT table: unlock-alone, F9: refused
+RESULT table: unlock-alone, F9: refused
+RESULT table: any, Ctrl + F9: refused
+RESULT table: any, Ctrl + F9: refused
+RESULT table: any, F9: refused
+RESULT table: any, F9: refused
+RESULT table: automation, Ctrl + F9: refused
+RESULT table: automation, Ctrl + F9: refused
+RESULT table: automation, F9: refused
+RESULT table: automation, F9: refused
+RESULT table: clipboard, Ctrl + F9: refused
+RESULT table: clipboard, Ctrl + F9: refused
+RESULT table: clipboard, F9: refused
+RESULT table: clipboard, F9: refused
+RESULT table: clipboard-alone, Ctrl + F9: refused
+RESULT table: clipboard-alone, Ctrl + F9: refused
+RESULT table: clipboard-alone, F9: refused
+RESULT table: clipboard-alone, F9: refused
+RESULT table: helper, Ctrl + F9: refused
+RESULT table: helper, Ctrl + F9: refused
+RESULT table: helper, F9: refused
+RESULT table: helper, F9: refused
+RESULT table: started, Ctrl + F9: refused
+RESULT table: started, Ctrl + F9: refused
+RESULT table: started, F9: refused
+RESULT table: started, F9: refused
+RESULT table: switch, Ctrl + F9: refused
+RESULT table: switch, Ctrl + F9: refused
+RESULT table: switch, F9: refused
+RESULT table: switch, F9: refused
+RESULT table: both, Ctrl + F9: got
+RESULT table: both, Ctrl + F9: got
+RESULT table: both, F9: got
+RESULT table: both, F9: got
+RESULT table: active, Ctrl + F9: got
+RESULT table: active, Ctrl + F9: got
+RESULT table: active, F9: got
+RESULT table: active, F9: got
+  did gone
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0x7e102fa of process 16132; that thread's active: ProbeGame 0x7e102fa of process 16132, focus: ProbeGame 0x7e102fa of process 16132, capture: NOBODY
