@@ -423,7 +423,7 @@ impl Pages {
             };
             (this.say)(words);
         });
-        let Some(lane) = lane else { std::thread::spawn(job); return };
+        let Some(lane) = lane else { woke_base::spawn("page call", job); return };
         let mut lanes = self.lanes.lock().unwrap_or_else(|e| e.into_inner());
         let to = lanes.entry(lane).or_insert_with(|| {
             let (to, jobs) = channel::<Job>();

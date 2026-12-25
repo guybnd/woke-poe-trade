@@ -451,9 +451,12 @@ impl Tools {
                 true
             });
             if !still.unwrap_or(false) { return }
+            // A page that took a used one's place is as new as the first was, whose weight is known: nothing to
+            // find out, and that would be over a minute into the game.
+            if this.update(cx, |this, _| { let known = !this.visited && this.at_start.is_some(); if known { this.weighed = true } known }).unwrap_or(true) { return }
             cx.background_executor().timer(Duration::from_secs(30)).await;
             if !this.update(cx, |this, _| this.rests == nap && (this.resting || this.window.is_none())).unwrap_or(false) { return }
-            let (memory, page) = cx.background_spawn(async { (crate::memory::line(), crate::memory::page()) }).await;
+            let (memory, page) = cx.background_spawn(async { crate::memory::weigh() }).await;
             let _ = this.update(cx, |this, cx| {
                 cx.emit(ToolsEvent::Log(format!("memory with no tool open: {memory}")));
                 if this.rests == nap && this.resting { this.weigh(page) }

@@ -73,7 +73,7 @@ const enter = (ctx, s) => { const [id, name, level] = HOME[ctx.game]; s.lines(`G
 /** All names of the saved answers. */
 function answers (ctx) {
   const at = path.join(ctx.repo, 'testing/fixtures'), read = f => JSON.parse(fs.readFileSync(path.join(at, f), 'utf8'))
-  if (ctx.game === 1) { const d = read('http/poe.ninja/poe1/api/economy/current/dense/overviews.json'); return new Set([...d.currencyOverviews, ...d.itemOverviews].flatMap(o => o.lines.map(l => l.name))) }
+  if (ctx.game === 1) { const d = read('native/overviews.json'); return new Set([...d.currencyOverviews, ...d.itemOverviews].flatMap(o => o.lines.map(l => l.name))) }
   return new Set(fs.readdirSync(path.join(at, 'poe2-ninja')).flatMap(f => { const d = read(`poe2-ninja/${f}`); return [...d.items ?? [], ...d.core?.items ?? [], ...d.lines ?? []].map(i => i.name).filter(Boolean) }))
 }
 const byName = up => l => l.every((n, i) => !i || (up ? 1 : -1) * l[i - 1].localeCompare(n, 'en') <= 0)

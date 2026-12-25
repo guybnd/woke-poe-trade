@@ -123,7 +123,7 @@ index 000000000..9a65f0a5a
 +    }
 +}
 diff --git a/vendor/gpui/src/window.rs b/vendor/gpui/src/window.rs
-index cff5f378c..0a3ae4adf 100644
+index 08d2b3513..c59ee971f 100644
 --- a/vendor/gpui/src/window.rs
 +++ b/vendor/gpui/src/window.rs
 @@ -2250,6 +2250,8 @@ impl Window {
@@ -246,6 +246,66 @@ index 4ad4cc77b..29f244764 100644
      }
  
      pub fn drain_events(&self) -> Vec<PlatformInput> {
+diff --git a/vendor/gpui_platform_windows/src/dispatcher.rs b/vendor/gpui_platform_windows/src/dispatcher.rs
+index 70c589534..b6574f56f 100644
+--- a/vendor/gpui_platform_windows/src/dispatcher.rs
++++ b/vendor/gpui_platform_windows/src/dispatcher.rs
+@@ -13,7 +13,7 @@ use windows::Win32::{
+     Media::{timeBeginPeriod, timeEndPeriod},
+     System::Threading::{
+         CloseThreadpoolTimer, CreateThreadpoolTimer, GetCurrentThread, PTP_CALLBACK_INSTANCE,
+-        PTP_TIMER, SetThreadPriority, SetThreadpoolTimer, THREAD_PRIORITY_TIME_CRITICAL,
++        PTP_TIMER, SetThreadDescription, SetThreadPriority, SetThreadpoolTimer, THREAD_PRIORITY_TIME_CRITICAL,
+         TP_CALLBACK_ENVIRON_V3, TP_CALLBACK_PRIORITY, TP_CALLBACK_PRIORITY_HIGH,
+         TP_CALLBACK_PRIORITY_LOW, TP_CALLBACK_PRIORITY_NORMAL, TrySubmitThreadpoolCallback,
+     },
+@@ -150,7 +150,7 @@ impl PlatformDispatcher for WindowsDispatcher {
+     }
+ 
+     fn spawn_realtime(&self, f: Box<dyn FnOnce() + Send>) {
+-        std::thread::spawn(move || {
++        std::thread::Builder::new().name("realtime audio".into()).spawn(move || {
+             // SAFETY: always safe to call
+             let thread_handle = unsafe { GetCurrentThread() };
+ 
+@@ -160,7 +160,7 @@ impl PlatformDispatcher for WindowsDispatcher {
+                 .log_err();
+ 
+             f();
+-        });
++        }).expect("a thread");
+     }
+ 
+     fn increase_timer_resolution(&self) -> TimerResolutionGuard {
+@@ -173,10 +173,20 @@ impl PlatformDispatcher for WindowsDispatcher {
+     }
+ }
+ 
++/// Windows starts these threads, for us and for others in this process, and gives them no name.
++fn name_pool_thread() {
++    thread_local!(static NAMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
++    if !NAMED.replace(true) {
++        // SAFETY: always safe to call.
++        let _ = unsafe { SetThreadDescription(GetCurrentThread(), windows::core::w!("thread pool")) };
++    }
++}
++
+ unsafe extern "system" fn run_work_callback(
+     _instance: PTP_CALLBACK_INSTANCE,
+     context: *mut c_void,
+ ) {
++    name_pool_thread();
+     let runnable = unsafe { RunnableVariant::from_raw(NonNull::new_unchecked(context as *mut ())) };
+     WindowsDispatcher::execute_runnable(runnable);
+ }
+@@ -186,6 +196,7 @@ unsafe extern "system" fn run_timer_callback(
+     context: *mut c_void,
+     timer: PTP_TIMER,
+ ) {
++    name_pool_thread();
+     let runnable = unsafe { RunnableVariant::from_raw(NonNull::new_unchecked(context as *mut ())) };
+     WindowsDispatcher::execute_runnable(runnable);
+     unsafe { CloseThreadpoolTimer(timer) };
 diff --git a/vendor/gpui_platform_windows/src/events.rs b/vendor/gpui_platform_windows/src/events.rs
 index b28715e32..1867570dd 100644
 --- a/vendor/gpui_platform_windows/src/events.rs
@@ -457,15 +517,30 @@ index 95dc1fbf7..288c68a25 100644
  pub use platform::WindowsPlatform;
  
  pub(crate) use windows::Win32::Foundation::HWND;
+diff --git a/vendor/gpui_platform_windows/src/graphics.rs b/vendor/gpui_platform_windows/src/graphics.rs
+index 8051572aa..b412e87e4 100644
+--- a/vendor/gpui_platform_windows/src/graphics.rs
++++ b/vendor/gpui_platform_windows/src/graphics.rs
+@@ -24,8 +24,9 @@ mod unavailable {
+ 
+         pub(crate) fn device_monitor(
+             &self,
++            _on_lost: impl Fn() + Send + Sync + 'static,
+             _on_recovered: impl Fn(&Self) + Send + 'static,
+-        ) -> fn() -> Result<()> {
++        ) -> fn() -> Result<bool> {
+             match *self {}
+         }
+ 
 diff --git a/vendor/gpui_platform_windows/src/platform.rs b/vendor/gpui_platform_windows/src/platform.rs
-index 71a81cbf3..35ce4b8d5 100644
+index 71a81cbf3..b6d0a2476 100644
 --- a/vendor/gpui_platform_windows/src/platform.rs
 +++ b/vendor/gpui_platform_windows/src/platform.rs
 @@ -34,6 +34,7 @@ use windows::{
      core::*,
  };
  
-+use crate::rest::{FrameRest, FrameWish, Linger, Next, TICK};
++use crate::rest::{Found, FrameRest, FrameWish, Linger, Next, Pace};
  use crate::graphics::{GraphicsSession, WINDOWING_REQUIRES_D3D11};
  use crate::*;
  use gpui::*;
@@ -505,7 +580,25 @@ index 71a81cbf3..35ce4b8d5 100644
          })
      }
  
-@@ -455,17 +458,15 @@ impl WindowsPlatform {
+@@ -427,7 +430,9 @@ impl WindowsPlatform {
+         let graphics = GraphicsSession::new(self.disable_direct_composition)?;
+         let platform_window: SafeHwnd = self.handle.into();
+         let validation_number = WPARAM(self.inner.validation_number);
+-        let device_monitor = graphics.device_monitor(move |recovered| {
++        let rest = Arc::new(FrameRest::default());
++        let on_lost = rest.clone();
++        let device_monitor = graphics.device_monitor(move || on_lost.look_now(), move |recovered| {
+             // The UI thread must finish installing this borrowed snapshot before the
+             // monitor resumes. Posting the pointer instead would outlive the borrow.
+             unsafe {
+@@ -449,23 +454,21 @@ impl WindowsPlatform {
+             }
+         });
+         *self.inner.state.graphics.borrow_mut() = Some(graphics);
+-        self.begin_vsync_thread(device_monitor);
++        self.begin_vsync_thread(rest, device_monitor);
+         Ok(())
+     }
  
      /// Stops vsync and releases the graphics session. No window may be open.
      fn detach_gpu(&self) {
@@ -520,20 +613,22 @@ index 71a81cbf3..35ce4b8d5 100644
          self.inner.state.graphics.borrow_mut().take();
      }
  
-     fn begin_vsync_thread(&self, mut device_monitor: impl FnMut() -> Result<()> + Send + 'static) {
+-    fn begin_vsync_thread(&self, mut device_monitor: impl FnMut() -> Result<()> + Send + 'static) {
 -        let stop = Arc::new(AtomicBool::new(false));
 -        *self.vsync_stop.borrow_mut() = Some(stop.clone());
-+        let rest = Arc::new(FrameRest::default());
++    /// `device_monitor` answers whether the device says by itself when it's lost.
++    fn begin_vsync_thread(&self, rest: Arc<FrameRest>, mut device_monitor: impl FnMut() -> Result<bool> + Send + 'static) {
 +        *self.frame_rest.borrow_mut() = rest.clone();
          let validation_number = self.inner.validation_number;
          let all_windows = Arc::downgrade(&self.raw_window_handles);
  
-@@ -473,24 +474,39 @@ impl WindowsPlatform {
+@@ -473,24 +476,45 @@ impl WindowsPlatform {
              .name("VSyncProvider".to_owned())
              .spawn(move || {
                  let vsync_provider = VSyncProvider::new();
 +                let mut linger = Linger::default();
 +                let mut next = Next::Refresh;
++                let mut pace = Pace::default();
                  loop {
 -                    let signal_source = vsync_provider.wait_for_vsync();
 +                    // Awake it stays with the screen's own refresh, whatever its rate.
@@ -547,10 +642,14 @@ index 71a81cbf3..35ce4b8d5 100644
 +                    if rest.stopped() {
                          break;
                      }
+-                    if let Err(err) = device_monitor() {
+-                        panic!("Device lost: {err}");
+-                    }
 +                    gpui::wakes::count(if next == Next::Refresh { "screen refresh" } else { "refresh thread's look" });
-                     if let Err(err) = device_monitor() {
-                         panic!("Device lost: {err}");
-                     }
++                    let tells = match device_monitor() {
++                        Ok(tells) => tells,
++                        Err(err) => panic!("Device lost: {err}"),
++                    };
                      let Some(all_windows) = all_windows.upgrade() else {
                          break;
                      };
@@ -559,12 +658,16 @@ index 71a81cbf3..35ce4b8d5 100644
 -                        if hwnd.presentable.swap(presentable, Ordering::Relaxed) != presentable {
 +                    // Before the windows are looked at: what is wanted from here on is asked anew.
 +                    let mut busy = rest.take_asked();
++                    let mut found = Found::Nothing;
 +                    for window in all_windows.read().iter() {
 +                        let wanted = window.wish.wanted();
 +                        if !wanted && next == Next::Refresh {
 +                            continue;
 +                        }
 +                        let presentable = is_window_presentable(window.as_raw());
++                        if next == Next::Look && (presentable || is_window_kept_away(window.as_raw())) {
++                            found = found.max(if wanted { Found::Waiting } else { Found::Still });
++                        }
 +                        let changed = window.presentable.swap(presentable, Ordering::Relaxed) != presentable;
 +                        if changed {
                              unsafe {
@@ -574,7 +677,7 @@ index 71a81cbf3..35ce4b8d5 100644
                                      WM_GPUI_PRESENTABILITY_CHANGED,
                                      WPARAM(validation_number),
                                      LPARAM(0),
-@@ -498,21 +514,47 @@ impl WindowsPlatform {
+@@ -498,21 +522,48 @@ impl WindowsPlatform {
                              }
                              .log_err();
                          }
@@ -592,9 +695,10 @@ index 71a81cbf3..35ce4b8d5 100644
 +                            window.frame_signal.take();
 +                            if !paints {
 +                                continue;
-                             }
++                            }
 +                        } else if next == Next::Look && !changed && !wanted {
 +                            // Says so if it needs a frame that nobody asked for.
++                            gpui::wakes::count("window asked if it needs a frame");
 +                            unsafe {
 +                                PostMessageW(
 +                                    Some(window.as_raw()),
@@ -602,13 +706,13 @@ index 71a81cbf3..35ce4b8d5 100644
 +                                    WPARAM(validation_number),
 +                                    LPARAM(0),
 +                                )
-+                            }
+                             }
 +                            .log_err();
 +                            continue;
-                         }
++                        }
 +                        if let Some(signal_at) = signal_at.filter(|_| presentable) {
 +                            window.frame_signal.record(signal_at, signal_source);
-+                        }
+                         }
 +                        busy |= wanted && window.wish.asked_to_paint();
 +                        gpui::wakes::count("paint asked for");
                          unsafe {
@@ -622,7 +726,7 @@ index 71a81cbf3..35ce4b8d5 100644
 +                    next = if !linger.over(busy) && (busy || next == Next::Refresh) {
 +                        Next::Refresh
 +                    } else {
-+                        rest.rest(TICK)
++                        rest.rest(pace.rest(next, found, tells))
 +                    };
 +                    if next == Next::Stop {
 +                        break;
@@ -630,7 +734,7 @@ index 71a81cbf3..35ce4b8d5 100644
                  }
              })
              .unwrap();
-@@ -782,6 +824,7 @@ impl Platform for WindowsPlatform {
+@@ -782,6 +833,7 @@ impl Platform for WindowsPlatform {
          self.raw_window_handles.write().push(TrackedWindow {
              handle: handle.into(),
              frame_signal: window.state.frame_signal.clone(),
@@ -638,7 +742,7 @@ index 71a81cbf3..35ce4b8d5 100644
              presentable: AtomicBool::new(false),
          });
  
-@@ -1511,9 +1554,7 @@ unsafe fn power_saving_status(lparam: LPARAM) -> Option<bool> {
+@@ -1511,9 +1563,7 @@ unsafe fn power_saving_status(lparam: LPARAM) -> Option<bool> {
  
  impl Drop for WindowsPlatform {
      fn drop(&mut self) {
@@ -649,7 +753,7 @@ index 71a81cbf3..35ce4b8d5 100644
          unsafe {
              if let Some(notification) = self.suspend_resume_notification.borrow_mut().take() {
                  // SAFETY: notification was returned by RegisterSuspendResumeNotification.
-@@ -1544,6 +1585,7 @@ pub(crate) struct WindowCreationInfo {
+@@ -1544,6 +1594,7 @@ pub(crate) struct WindowCreationInfo {
      pub(crate) graphics: GraphicsSession,
      /// Shared with [`WindowsPlatformState::draw_coordinator`] and every other window.
      pub(crate) draw_coordinator: Rc<DrawCoordinator>,
@@ -659,17 +763,19 @@ index 71a81cbf3..35ce4b8d5 100644
  struct PlatformWindowCreateContext {
 diff --git a/vendor/gpui_platform_windows/src/rest.rs b/vendor/gpui_platform_windows/src/rest.rs
 new file mode 100644
-index 000000000..af3eb56d4
+index 000000000..4d816a2ad
 --- /dev/null
 +++ b/vendor/gpui_platform_windows/src/rest.rs
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,244 @@
 +//! When the screen refresh thread may rest, and what wakes it. (Ours: see `vendor/idle.patch`.)
 +//!
 +//! The published crate asks every window to paint at every refresh of the screen, 240 times
 +//! a second on a fast one, whether or not anything changed. Here a window says that it wants
 +//! a frame (`FrameWish::want`, called by GPUI's frame waker and by the window procedure), and
-+//! it says so until a draw has served it. With no window wanting one the thread sleeps, but
-+//! for a look once every `TICK` at what Windows tells nobody of.
++//! it says so until a draw has served it. With no window wanting one the thread sleeps. While
++//! one is on the screen it looks now and then at what Windows tells nobody of (`Pace`): after
++//! `TICK`, and while nothing happens ever later, to `TICK_MOST`. With none on the screen there is
++//! nothing to look at, and it sleeps till one is shown or wants a frame.
 +//!
 +//! No Windows call in here, so that `crates/ui/tests/rest.rs` can prove it anywhere.
 +use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
@@ -678,6 +784,8 @@ index 000000000..af3eb56d4
 +
 +/// A lost device, a window cloaked or shown with no message, a wake-up that was missed.
 +pub const TICK: Duration = Duration::from_secs(2);
++/// How late a look may come when the ones before it found nothing.
++pub const TICK_MOST: Duration = Duration::from_secs(32);
 +/// Refreshes with nothing wanted before it rests. While it's awake every frame waits for the
 +/// screen, so a fast mouse can't have the app draw more often than the screen shows.
 +pub const LINGER: u32 = 4;
@@ -693,6 +801,9 @@ index 000000000..af3eb56d4
 +struct State {
 +    /// Something was wanted since the thread last looked.
 +    asked: bool,
++    /// Something is there to be looked at, now or (`soon`) within a `TICK`.
++    look: bool,
++    soon: bool,
 +    resting: bool,
 +    stopped: bool,
 +}
@@ -729,6 +840,18 @@ index 000000000..af3eb56d4
 +        rested
 +    }
 +
++    /// Windows told of something that only a look can put right: the graphics device is lost.
++    pub fn look_now(&self) {
++        self.state().look = true;
++        self.wake.notify_all();
++    }
++
++    /// A look is due within a `TICK`, however long the rest was to be.
++    fn look_soon(&self) {
++        self.state().soon = true;
++        self.wake.notify_all();
++    }
++
 +    pub fn stop(&self) {
 +        self.state().stopped = true;
 +        self.wake.notify_all();
@@ -743,9 +866,9 @@ index 000000000..af3eb56d4
 +        std::mem::take(&mut self.state().asked)
 +    }
 +
-+    /// Sleeps till something is wanted, at most for `tick`.
-+    pub fn rest(&self, tick: Duration) -> Next {
-+        let until = Instant::now() + tick;
++    /// Sleeps till something is wanted, at most for `tick`; with none, for as long as it takes.
++    pub fn rest(&self, tick: Option<Duration>) -> Next {
++        let mut until = tick.map(|t| Instant::now() + t);
 +        let mut state = self.state();
 +        loop {
 +            if state.stopped {
@@ -755,13 +878,20 @@ index 000000000..af3eb56d4
 +                state.resting = false;
 +                return Next::Refresh;
 +            }
-+            let left = until.saturating_duration_since(Instant::now());
-+            if left.is_zero() {
++            if std::mem::take(&mut state.soon) {
++                let soon = Instant::now() + TICK;
++                until = Some(until.map_or(soon, |u| u.min(soon)));
++            }
++            let left = until.map(|u| u.saturating_duration_since(Instant::now()));
++            if std::mem::take(&mut state.look) || left.is_some_and(|l| l.is_zero()) {
 +                state.resting = false;
 +                return Next::Look;
 +            }
 +            state.resting = true;
-+            state = self.wake.wait_timeout(state, left).unwrap_or_else(PoisonError::into_inner).0;
++            state = match left {
++                Some(left) => self.wake.wait_timeout(state, left).unwrap_or_else(PoisonError::into_inner).0,
++                None => self.wake.wait(state).unwrap_or_else(PoisonError::into_inner),
++            };
 +        }
 +    }
 +}
@@ -784,10 +914,14 @@ index 000000000..af3eb56d4
 +    pub fn want(&self) -> bool {
 +        // Asked for once more while the last is still unserved, it gets no new patience: a window
 +        // that shows and never paints would keep the thread awake with every tick of its timers.
-+        if !self.wanted.swap(true, SeqCst) {
++        let new = !self.wanted.swap(true, SeqCst);
++        if new {
 +            self.unserved.store(0, SeqCst);
 +        }
 +        if self.hidden.load(SeqCst) && self.drawn_hidden.load(SeqCst) >= HIDDEN_MOST {
++            if new {
++                self.rest.look_soon();
++            }
 +            return false;
 +        }
 +        self.rest.ask()
@@ -839,8 +973,46 @@ index 000000000..af3eb56d4
 +        self.0 >= LINGER
 +    }
 +}
++
++/// What a look found, all windows together.
++#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Default)]
++pub enum Found {
++    /// No window is on the screen. One that comes there says so itself.
++    #[default]
++    Nothing,
++    /// One is, or Windows only keeps it from being seen, and nothing is wanted.
++    Still,
++    /// It wants a frame that wasn't painted yet.
++    Waiting,
++}
++
++/// How long to rest.
++pub struct Pace(Duration);
++
++impl Default for Pace {
++    fn default() -> Self {
++        Self(TICK)
++    }
++}
++
++impl Pace {
++    /// `after`: what the thread just did. `tells`: the graphics device says by itself when it's lost;
++    /// one that doesn't is looked at every `TICK` while a window shows.
++    pub fn rest(&mut self, after: Next, found: Found, tells: bool) -> Option<Duration> {
++        self.0 = match (after, found) {
++            // Something was drawn, or was to be: what went wrong with it shows soon after.
++            (Next::Refresh, _) | (_, Found::Waiting) => TICK,
++            (_, Found::Nothing) => {
++                self.0 = TICK;
++                return None;
++            }
++            (_, Found::Still) => if tells { (self.0 * 2).min(TICK_MOST) } else { TICK },
++        };
++        Some(self.0)
++    }
++}
 diff --git a/vendor/gpui_platform_windows/src/window.rs b/vendor/gpui_platform_windows/src/window.rs
-index 85850e7e5..8e82085d4 100644
+index 85850e7e5..ff79801ac 100644
 --- a/vendor/gpui_platform_windows/src/window.rs
 +++ b/vendor/gpui_platform_windows/src/window.rs
 @@ -29,6 +29,7 @@ use windows::{
@@ -970,3 +1142,141 @@ index 85850e7e5..8e82085d4 100644
  /// Whether the window's contents can reach the screen: it's shown, not
  /// minimized, and not cloaked by DWM, which hides windows on other virtual
  /// desktops without changing their visible state.
+@@ -1740,6 +1774,12 @@ pub(crate) fn is_window_presentable(hwnd: HWND) -> bool {
+     unsafe { IsWindowVisible(hwnd).as_bool() && !IsIconic(hwnd).as_bool() && !is_cloaked(hwnd) }
+ }
+ 
++/// Shown as far as the app goes, but minimized or cloaked: Windows may bring it back to the screen
++/// without telling. One that is hidden comes back with a message, see `FrameWish::shown`.
++pub(crate) fn is_window_kept_away(hwnd: HWND) -> bool {
++    unsafe { IsWindowVisible(hwnd).as_bool() && (IsIconic(hwnd).as_bool() || is_cloaked(hwnd)) }
++}
++
+ fn is_cloaked(hwnd: HWND) -> bool {
+     let mut cloaked = 0u32;
+     unsafe {
+diff --git a/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs b/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
+index 19bf92337..9a2f9c872 100644
+--- a/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
++++ b/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
+@@ -3,6 +3,7 @@
+ mod directx_atlas;
+ mod directx_devices;
+ mod directx_renderer;
++mod lost;
+ 
+ use std::sync::{
+     Arc,
+@@ -76,19 +77,24 @@ impl D3D11Session {
+     }
+ 
+     /// Returns a check for the frame thread. On device loss the callback receives
+-    /// the replacement session snapshot to install before drawing again.
++    /// the replacement session snapshot to install before drawing again. `on_lost` is called
++    /// from any thread when Windows tells of a loss; the check answers whether it will.
+     pub fn device_monitor(
+         &self,
++        on_lost: impl Fn() + Send + Sync + 'static,
+         on_recovered: impl Fn(&D3D11Session) + Send + 'static,
+-    ) -> impl FnMut() -> Result<()> + Send + 'static {
++    ) -> impl FnMut() -> Result<bool> + Send + 'static {
+         let mut graphics = self.clone();
++        let on_lost: Arc<dyn Fn() + Send + Sync> = Arc::new(on_lost);
++        let mut told = lost::Told::by(&graphics.devices.device, &on_lost);
+         move || {
+             let device_lost = unsafe { graphics.devices.device.GetDeviceRemovedReason() };
+             if let Err(error) = device_lost {
+                 log::error!("DirectX device lost detected: {error:?}");
+             } else if !graphics.invalidate_devices.swap(false, Ordering::Acquire) {
+-                return Ok(());
++                return Ok(told.is_some());
+             }
++            drop(told.take());
+ 
+             // Recreating the device too soon after loss can leave windows blank.
+             std::thread::sleep(Duration::from_millis(350));
+@@ -98,8 +104,9 @@ impl D3D11Session {
+             })?;
+             log::info!("DirectX devices successfully recreated.");
+ 
++            told = lost::Told::by(&graphics.devices.device, &on_lost);
+             on_recovered(&graphics);
+-            Ok(())
++            Ok(told.is_some())
+         }
+     }
+ }
+diff --git a/vendor/gpui_renderer_d3d11/src/lost.rs b/vendor/gpui_renderer_d3d11/src/lost.rs
+new file mode 100644
+index 000000000..0dcd764b5
+--- /dev/null
++++ b/vendor/gpui_renderer_d3d11/src/lost.rs
+@@ -0,0 +1,68 @@
++//! Windows tells when the graphics device is lost (Windows 10, 1703 and later), so the refresh
++//! thread needn't ask it every two seconds. (Ours: see `vendor/idle.patch`.)
++use std::ffi::c_void;
++use std::sync::Arc;
++
++use windows::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
++use windows::Win32::Graphics::Direct3D11::{ID3D11Device, ID3D11Device4};
++use windows::Win32::System::Threading::{
++    CreateEventW, INFINITE, RegisterWaitForSingleObject, UnregisterWaitEx, WT_EXECUTEONLYONCE,
++};
++use windows::core::Interface;
++
++type OnLost = Arc<dyn Fn() + Send + Sync>;
++
++/// Listens for as long as it lives.
++pub(crate) struct Told {
++    device: ID3D11Device4,
++    cookie: u32,
++    event: HANDLE,
++    wait: HANDLE,
++    on_lost: *mut OnLost,
++}
++// SAFETY: the device may be used from any thread, and so may the handles; `on_lost` is only read
++// by the pool's thread until `drop` has waited for it.
++unsafe impl Send for Told {}
++
++unsafe extern "system" fn lost(on_lost: *mut c_void, _timed_out: bool) {
++    // SAFETY: what `by` gave the wait, which lives until the wait has ended.
++    unsafe { (*on_lost.cast::<OnLost>())() }
++}
++
++impl Told {
++    /// None where Windows can't tell.
++    pub(crate) fn by(device: &ID3D11Device, on_lost: &OnLost) -> Option<Self> {
++        let device: ID3D11Device4 = device.cast().ok()?;
++        // SAFETY: every handle is given back on each way out, and the boxed function outlives the wait.
++        unsafe {
++            let event = CreateEventW(None, true, false, None).ok()?;
++            let Ok(cookie) = device.RegisterDeviceRemovedEvent(event) else {
++                let _ = CloseHandle(event);
++                return None;
++            };
++            let on_lost = Box::into_raw(Box::new(on_lost.clone()));
++            let mut wait = HANDLE::default();
++            if RegisterWaitForSingleObject(&mut wait, event, Some(lost), Some(on_lost.cast()), INFINITE, WT_EXECUTEONLYONCE).is_err() {
++                device.UnregisterDeviceRemoved(cookie);
++                let _ = CloseHandle(event);
++                drop(Box::from_raw(on_lost));
++                return None;
++            }
++            Some(Self { device, cookie, event, wait, on_lost })
++        }
++    }
++}
++
++impl Drop for Told {
++    fn drop(&mut self) {
++        // SAFETY: the first call returns once no callback runs or can still come.
++        unsafe {
++            let ended = UnregisterWaitEx(self.wait, Some(INVALID_HANDLE_VALUE)).is_ok();
++            self.device.UnregisterDeviceRemoved(self.cookie);
++            let _ = CloseHandle(self.event);
++            if ended {
++                drop(Box::from_raw(self.on_lost));
++            }
++        }
++    }
++}

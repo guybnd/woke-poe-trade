@@ -346,7 +346,7 @@ impl Host {
         let gone = (now.desk.take(), now.client.take());
         drop(now);
         // It waits for threads of its own.
-        std::thread::spawn(move || drop(gone));
+        woke_base::spawn("last game ends", move || drop(gone));
     }
     /// The stash reader is on. personal.flag keeps it on, whatever the switch says.
     pub fn reader(&self) -> bool { self.setup.prefs().stash_reader || paths::kept().join("personal.flag").is_file() }
@@ -365,7 +365,7 @@ impl Host {
         let setup = self.setup.clone();
         let game = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
         // The game's own keys, from its settings file.
-        std::thread::spawn(move || {
+        woke_base::spawn("game settings", move || {
             setup.playing(game);
             setup.read_game_config();
             setup.game_started();
@@ -381,7 +381,7 @@ impl Host {
         self.take_up(game == Game::Poe2, client);
         let setup = self.setup.clone();
         let game = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
-        std::thread::spawn(move || { setup.playing(game); setup.read_game_config() });
+        woke_base::spawn("game settings", move || { setup.playing(game); setup.read_game_config() });
     }
     /// The same game again, and its page is there: both go on with the calls they have.
     fn take_up(&self, poe2: bool, client: Option<Client>) -> Option<Arc<Desk>> {
@@ -398,7 +398,7 @@ impl Host {
         let was = std::mem::replace(&mut *now, Playing { poe2, client, desk: None, sight: Some(sight) });
         // A tab connects anew, to this game's calls.
         let mouths = self.mouths.clone();
-        std::thread::spawn(move || {
+        woke_base::spawn("last game ends", move || {
             mouths.tabs.renew();
             // It waits for threads of its own.
             drop(was);
