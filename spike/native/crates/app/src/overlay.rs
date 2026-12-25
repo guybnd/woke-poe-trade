@@ -627,6 +627,9 @@ impl Overlay {
         self.play.icons.update(cx, |p, cx| p.settings(cx));
         self.see_tray();
         self.follow_windows(cx);
+        // Another settings file of the game may have been picked.
+        let host = self.host.clone();
+        cx.background_spawn(async move { host.setup.read_game_config() }).detach();
         if std::mem::replace(&mut self.notices.keys, keys) != keys { platform::send(Cmd::LogKeys(keys)); self.on_screen(); cx.notify() }
     }
     /// What is played, from the one list of leagues there is. The league list of the game before
@@ -743,7 +746,7 @@ impl Overlay {
                 self.check_asked(clipboard.clone(), item.clone(), at, window, cx);
             }
             Said::PickedFile => self.notices.left_open.pick(),
-            Said::Look(all) => self.host.page_looks(all),
+            Said::Look(all, heard) => self.host.page_looks(all, *heard),
             Said::Alert { title, body } => { self.say(format!("price alert: {title}: {body}")); crate::tray::say(title, body) }
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),

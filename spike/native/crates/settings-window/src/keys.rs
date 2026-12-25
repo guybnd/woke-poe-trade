@@ -165,7 +165,7 @@ impl Taken {
         Taken {
             uses: uses(keys, see),
             failed: f["failed"].as_array().into_iter().flatten().filter_map(|k| k.as_str().map(key_id)).collect(),
-            game: f["binds"].as_array().into_iter().flatten().filter_map(|b| Some((key_id(b["key"].as_str()?), b["action"].as_str()?.to_string()))).collect(),
+            game: f["binds"].as_array().into_iter().flatten().filter_map(|b| Some((key_id(b["hotkey"].as_str()?), b["action"].as_str()?.to_string()))).collect(),
         }
     }
     pub fn of(&self, k: &Key, see: &See) -> Said {

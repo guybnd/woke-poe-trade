@@ -255,6 +255,20 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.click("undo");
     p.until("no file", |v| *v == *first);
 
+    // Another window changes something between two steps of one row: Undo leaves that alone.
+    p.go(json!({ "page": "regex-library" }));
+    p.r.click("t6.entries.i1-down");
+    p.until("moved once", |v| list(v)[1] == had[0]);
+    p.app.change(&mut |v| v["elsewhere"] = json!("kept"));
+    p.r.settle();
+    p.r.click("t6.entries.i1-up");
+    p.until("moved back", |v| list(v)[0] == had[0]);
+    while p.r.find("undo").is_some() { p.r.click("undo") }
+    p.until("the list as it was", |v| list(v) == had);
+    assert_eq!(p.now()["elsewhere"], "kept", "Undo took another window's change back");
+    p.app.change(&mut |v| { v.as_object_mut().unwrap().remove("elsewhere"); });
+    p.r.settle();
+
     // Numbers: what is out of range is refused.
     p.go(json!({ "page": "price-check" }));
     p.r.click("own.range-b0");

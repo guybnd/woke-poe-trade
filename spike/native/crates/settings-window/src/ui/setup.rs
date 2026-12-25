@@ -204,7 +204,7 @@ impl SetupWindow {
         let searching = now.searching(poe2);
         out.push(div().flex().gap(px(8.)).child(small("browse", "Browse…", false).on_click(cx.listener(|this, _, _, cx| {
             let rows = this.rows[usize::from(this.poe2)].clone();
-            rows.update(cx, |s, _| s.browse(&Cell { key: "log".into(), tool: None }, &pages::game_log(), &"Game log".into(), Some(&["txt"]), ""));
+            rows.update(cx, |s, _| s.browse(&Cell { key: "log".into(), tool: None }, &pages::game_log(), &"Game log".into(), Some(&["txt"]), "", "setup-browse-log"));
         }))).child(small("again", "Search again", false).when(searching, |b| b.opacity(0.45)).when(!searching, |b| b.on_click(cx.listener(|this, _, _, _| this.find_logs())))).into_any_element());
         out
     }

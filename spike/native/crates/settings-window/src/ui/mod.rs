@@ -18,6 +18,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use woke_feature::Handle;
+use woke_settings::merge::merge;
 use woke_options::{Around, Do, Doc, Docs, Page, Place, See};
 use woke_ui::parts::bits::{Spot, info, words};
 use woke_ui::parts::look::*;
@@ -38,9 +39,12 @@ const SAVED: Duration = Duration::from_millis(1600);
 const FLASH: Duration = Duration::from_millis(1800);
 
 /// One change, to take back.
-struct Step { doc: Doc, label: SharedString, before: Arc<Value>, after: Arc<Value>, at: Instant, /** More of it can follow. */ flows: bool }
+struct Step { doc: Doc, label: SharedString, /** The row, for what flows. */ key: Option<SharedString>, before: Arc<Value>, after: Arc<Value>, at: Instant }
 /// A row to scroll to and light up.
 struct Target { label: String, spot: Spot, until: Instant, there: bool, /** Drawn already in this draw: only the first is it. */ met: bool }
+/// What is brought into sight: the row looked for, the page in the list, or the one lit among those found.
+#[derive(Clone, Copy, PartialEq)]
+enum Of { Row, Page, Hit }
 /// Waits for a path from a window of Windows.
 struct Picking { number: u32, cell: Cell, at: Place, label: SharedString }
 
@@ -67,6 +71,8 @@ pub struct SettingsWindow {
     page: String,
     typed: Entity<Field>,
     lit: usize,
+    /// The one lit among those found may be out of sight.
+    lit_seek: Option<Spot>,
     scroll: ScrollHandle,
     list: ScrollHandle,
     /// Its row in the list isn't seen yet.
@@ -81,7 +87,6 @@ pub struct SettingsWindow {
     /// Asked "are you sure" there.
     sure: Option<SharedString>,
     picking: Option<Picking>,
-    picks: u32,
     /// Paths whose place was looked up.
     paths: HashSet<String>,
     key_field: Entity<Field>,
@@ -89,6 +94,10 @@ pub struct SettingsWindow {
     /// Clicks on the Economy heading: five in a row show the experimental settings.
     knocks: Vec<Instant>,
     shown: bool,
+    /// Just opened: the keyboard goes to the search.
+    fresh: bool,
+    /// A tool was added to the page: it may have things to ask.
+    added: bool,
     told: u32,
     poe2: bool,
     /// Its rows stand in the setup window, for the game picked there.
@@ -120,6 +129,8 @@ fn small(id: impl Into<gpui::ElementId>, words: impl Into<SharedString>, main: b
 
 impl SettingsWindow {
     pub fn new(at: At, feature: Handle<Options>, w: &mut Window, cx: &mut Context<Self>) -> SettingsWindow {
+        // What went wrong before it was there is said already.
+        let told = feature.state().and_then(|s| s.note.as_ref().map(|n| n.0)).unwrap_or(0);
         let mut rings = feature.watch();
         cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.hear(cx); cx.notify() }).is_err() { break } }).detach();
         let typed = cx.new(|cx| Field::new("Search settings", w, cx));
@@ -132,8 +143,8 @@ impl SettingsWindow {
         cx.subscribe(&key_field, |_, _, e, cx| if matches!(e, FieldEvent::Changed) { cx.notify() }).detach();
         let poe2 = at.poe2;
         SettingsWindow {
-            at, feature, focus: cx.focus_handle(), page: "game".into(), typed, lit: 0, scroll: ScrollHandle::new(), list: ScrollHandle::new(), seek: None, undo: vec![], saved: None, target: None, made: HashMap::new(),
-            open: HashSet::new(), sure: None, picking: None, picks: 0, paths: HashSet::new(), key_field, clashes: false, knocks: vec![], shown: false, told: 0, poe2, in_setup: false, report: None, reporting: false,
+            at, feature, focus: cx.focus_handle(), page: "game".into(), typed, lit: 0, lit_seek: None, scroll: ScrollHandle::new(), list: ScrollHandle::new(), seek: None, undo: vec![], saved: None, target: None, made: HashMap::new(),
+            open: HashSet::new(), sure: None, picking: None, paths: HashSet::new(), key_field, clashes: false, knocks: vec![], shown: false, fresh: false, added: false, told, poe2, in_setup: false, report: None, reporting: false,
         }
     }
     /// Everything as it is now. Read on every draw: the window holds no copy.
@@ -152,8 +163,11 @@ impl SettingsWindow {
         if s.poe2 != self.poe2 && !self.in_setup { self.poe2 = s.poe2; self.made.clear(); self.undo.clear(); self.ask_page() }
         if let Some((n, path)) = &s.picked && self.picking.as_ref().is_some_and(|p| p.number == *n) {
             let p = self.picking.take().expect("just seen");
-            self.put(&p.cell, &p.at, path.clone().into(), p.label, false, cx);
+            if let Some(path) = path { self.put(&p.cell, &p.at, path.clone().into(), p.label, false, cx) }
         }
+        // A page that went (the stash reader was turned off).
+        if !self.pages(&s.docs).any(|p| p.id == self.page) { self.page = "game".into(); self.added = true }
+        if std::mem::take(&mut self.added) && (self.shown || self.in_setup) { self.ask_page() }
         self.hear_report(&s.docs.facts, cx);
         if let Some((n, what)) = s.note.clone().filter(|n| n.0 != self.told) { self.told = n; if self.shown || self.in_setup { cx.emit(Say::Note(what.into(), None)) } }
     }
@@ -161,7 +175,7 @@ impl SettingsWindow {
     // ---- changes ----
 
     /// One edit, with what Undo calls it.
-    fn change(&mut self, doc: Doc, tool: Option<i64>, label: SharedString, flows: bool, f: &dyn Fn(&mut Value, &Around), cx: &mut Context<Self>) -> bool {
+    fn change(&mut self, doc: Doc, tool: Option<i64>, label: SharedString, flows: Option<SharedString>, f: &dyn Fn(&mut Value, &Around), cx: &mut Context<Self>) -> bool {
         let docs = self.docs();
         let around = Around { poe2: self.poe2, facts: &docs.facts };
         let before = match doc { Doc::Tool | Doc::All => &docs.settings, Doc::Looks => &docs.looks, Doc::App => &docs.app, Doc::Facts => return false }.clone();
@@ -171,9 +185,10 @@ impl SettingsWindow {
         let after = Arc::new(after);
         self.send(doc, before.clone(), after.clone());
         let at = Instant::now();
-        match self.undo.last_mut().filter(|s| flows && s.flows && s.doc == doc && s.label == label && at - s.at < ONE_CHANGE) {
-            Some(last) => (last.after, last.at) = (after, at),
-            None => self.undo.push(Step { doc, label, before, after, at, flows }),
+        match self.undo.last_mut().filter(|s| flows.is_some() && s.key == flows && s.doc == doc && s.label == label && at - s.at < ONE_CHANGE) {
+            // What others changed between the two isn't this one's to take back.
+            Some(last) => (last.before, last.after, last.at) = (Arc::new(merge(&last.after, &last.before, &before)), after, at),
+            None => self.undo.push(Step { doc, label, key: flows, before, after, at }),
         }
         if self.undo.len() > 50 { self.undo.remove(0); }
         cx.notify();
@@ -184,7 +199,7 @@ impl SettingsWindow {
     }
     /// Writes one setting.
     fn put(&mut self, cell: &Cell, at: &Place, v: Value, label: SharedString, flows: bool, cx: &mut Context<Self>) {
-        if self.change(at.doc, cell.tool, label, flows, &|root, a| at.write(root, v.clone(), a), cx) { self.ticked(cell.key.clone(), cx) }
+        if self.change(at.doc, cell.tool, label, flows.then(|| cell.key.clone()), &|root, a| at.write(root, v.clone(), a), cx) { self.ticked(cell.key.clone(), cx) }
     }
     /// The tick of "saved" beside a row, for a moment.
     fn ticked(&mut self, key: SharedString, cx: &mut Context<Self>) {
@@ -200,7 +215,7 @@ impl SettingsWindow {
     }
     fn act(&mut self, what: &Do, label: SharedString, cell: &Cell, w: &mut Window, cx: &mut Context<Self>) {
         match what {
-            Do::Change(doc, f) => { let f = f.clone(); if self.change(*doc, cell.tool, label, false, &move |v, a| f(v, a), cx) { self.ticked(cell.key.clone(), cx) } }
+            Do::Change(doc, f) => { let f = f.clone(); if self.change(*doc, cell.tool, label, None, &move |v, a| f(v, a), cx) { self.ticked(cell.key.clone(), cx) } }
             Do::Page(id) => self.turn_to(id, cx),
             Do::Tool(kind) => self.feature.act(Ask::Open(kind.to_string(), Value::Null)),
             Do::Link(url) => self.feature.act(Ask::Link(url.to_string())),
@@ -251,12 +266,24 @@ impl SettingsWindow {
     /// The row with these words: its heading unfolded, scrolled to and lit for a moment.
     fn show(&mut self, label: &str, cx: &mut Context<Self>) {
         let (id, needle, docs) = (self.page.clone(), label.to_lowercase(), self.docs());
+        let mut needle = needle;
+        // Words that no row has: a row's other words, its explanation, or its heading.
+        let has = |t: &str| t.to_lowercase().contains(&needle);
+        let (mut best, mut opens) = (None, vec![]);
         for b in self.blocks(&id, &docs) {
             let (What::Switches(p, _) | What::Rows(p)) = &b.what else { continue };
-            for (i, part) in p.parts.iter().enumerate() {
-                if part.folded && part.rows.iter().any(|r| r.label.to_lowercase().contains(&needle)) { self.open.insert(rows::fold_key(&b.cell, i)); }
+            let see = See { docs: &docs, tool: b.cell.tool, poe2: self.poe2 };
+            for (i, part) in p.parts.iter().enumerate().filter(|(_, p)| p.when.as_ref().is_none_or(|f| f(&see))) {
+                for r in part.rows.iter().filter(|r| r.here(&see)) {
+                    let name = if r.label.is_empty() { &r.id } else { &r.label };
+                    let how = if has(name) { 0 } else if has(r.words) { 1 } else if has(&part.title) { 2 } else if has(&r.hint) || r.shown.as_ref().is_some_and(|f| has(&f(&see))) { 3 } else { continue };
+                    if how == 0 && part.folded { opens.push(rows::fold_key(&b.cell, i)) }
+                    if best.as_ref().is_none_or(|b: &(u8, _, _)| how < b.0) { best = Some((how, name.to_lowercase(), part.folded.then(|| rows::fold_key(&b.cell, i)))) }
+                }
             }
         }
+        self.open.extend(opens);
+        if let Some((1.., name, fold)) = best { needle = name; self.open.extend(fold) }
         self.target = Some(Target { label: needle, spot: Spot::default(), until: Instant::now() + FLASH, there: false, met: false });
         cx.spawn(async move |this, cx| { cx.background_executor().timer(FLASH).await; let _ = this.update(cx, |this, cx| { if this.target.as_ref().is_some_and(|t| t.until <= Instant::now()) { this.target = None } cx.notify() }); }).detach();
         cx.notify();
@@ -355,7 +382,7 @@ impl SettingsWindow {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     let ids: Vec<&str> = of.iter().map(|m| m.id.as_str()).collect();
-                    this.change(Doc::All, None, format!("{} {}", p.name, if off { "on" } else { "off" }).into(), false, &|v, _| for id in &ids { modules::set(v, id, off) }, cx);
+                    this.change(Doc::All, None, format!("{} {}", p.name, if off { "on" } else { "off" }).into(), None, &|v, _| for id in &ids { modules::set(v, id, off) }, cx);
                 }))))
             .on_click(cx.listener(|this, _, _, cx| this.turn_to(&p.id, cx)))
     }
@@ -381,7 +408,7 @@ impl SettingsWindow {
             What::Rows(p) => room.child(self.parts(&b.cell, &p, docs, w, cx)),
             What::Plain => room.child(div().py(px(8.)).body(MD).text_color(DIM).child("No settings of its own. Everything it needs is set above or in General.")),
             What::Missing(kind) => {
-                let add = small(SharedString::from(format!("add-{kind}")), format!("Add {}", b.title), true).on_click(cx.listener(move |this, _, _, _| this.feature.act(Ask::Add(kind.clone())))).into_any_element();
+                let add = small(SharedString::from(format!("add-{kind}")), format!("Add {}", b.title), true).on_click(cx.listener(move |this, _, _, _| { this.added = true; this.feature.act(Ask::Add(kind.clone())) })).into_any_element();
                 room.child(empty_with(Some(woke_ui::parts::states::sign('\u{f055}')), "Not on your overlay yet. Add it to set it up; it stays hidden until you open it.", vec![add]))
             }
             What::Keys => { let id = self.page.clone(); let rows = self.keys_of(&id, docs, w, cx)?; room.child(rows) }
@@ -392,9 +419,9 @@ impl SettingsWindow {
     /// row in the list only when it's out of sight.
     fn bring_in(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         let row = self.target.as_mut().and_then(|t| { t.met = false; (!t.there).then(|| t.spot.clone()) });
-        for (spot, always) in [(row, true), (self.seek.clone(), false)] {
+        for (spot, of) in [(row, Of::Row), (self.seek.clone(), Of::Page), (self.lit_seek.clone(), Of::Hit)] {
             let Some(spot) = spot else { continue };
-            let scroll = if always { &self.scroll } else { &self.list };
+            let scroll = if of == Of::Page { &self.list } else { &self.scroll };
             let (row, view) = (spot.get(), scroll.bounds());
             if row.size.height <= px(0.) || view.size.height <= px(0.) {
                 // Known once it's drawn.
@@ -402,11 +429,11 @@ impl SettingsWindow {
                 w.on_next_frame(move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); });
                 continue
             }
-            if always || row.top() < view.top() || row.bottom() > view.bottom() {
+            if of == Of::Row || row.top() < view.top() || row.bottom() > view.bottom() {
                 let down = row.center().y - view.center().y;
                 scroll.set_offset(point(px(0.), (scroll.offset().y - down).max(-scroll.max_offset().y).min(px(0.))));
             }
-            if !always { self.seek = None } else if let Some(t) = &mut self.target { t.there = true }
+            match of { Of::Page => self.seek = None, Of::Hit => self.lit_seek = None, Of::Row => if let Some(t) = &mut self.target { t.there = true } }
         }
     }
 }
@@ -438,7 +465,7 @@ impl Body for SettingsWindow {
     }
     fn shown(&mut self, is: bool, cx: &mut Context<Self>) {
         self.shown = is;
-        if is { self.undo.clear(); self.ask_page() } else { self.typed.update(cx, |f, cx| f.set("", cx)); self.sure = None; self.feature.act(Ask::Page(vec![])) }
+        if is { self.undo.clear(); self.fresh = true; self.ask_page() } else { self.typed.update(cx, |f, cx| f.set("", cx)); self.sure = None; self.feature.act(Ask::Page(vec![])) }
     }
     fn back_out(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.sure.take().is_some() || self.reporting && self.shut_report(cx) { cx.notify(); return true }
@@ -464,6 +491,7 @@ impl Body for SettingsWindow {
             let n = hits.len();
             if n == 0 { return false }
             match k { "down" => self.lit = (self.lit + 1) % n, "up" => self.lit = (self.lit + n - 1) % n, _ => self.go_to(&hits[self.lit.min(n - 1)], w, cx) }
+            if k != "enter" { self.lit_seek = Some(Spot::default()) }
             cx.notify();
             return true
         }
@@ -475,8 +503,7 @@ impl Body for SettingsWindow {
 impl Render for SettingsWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let docs = self.docs();
-        // A page that went (the stash reader was turned off).
-        if !self.pages(&docs).any(|p| p.id == self.page) { self.page = "game".into() }
+        if std::mem::take(&mut self.fresh) && self.focus.is_focused(w) && self.target.is_none() && !self.reporting { w.focus(&self.typed.focus_handle(cx), cx) }
         let typed = self.typed.read(cx).text().trim().to_string();
         self.bring_in(w, cx);
         let side = self.sidebar(&docs, w, cx);

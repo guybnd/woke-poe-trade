@@ -124,7 +124,10 @@
   let looked = ''
   // One the app itself changes here is told to the page alone, as if another window had.
   let given = false
-  const giveLook = all => {
+  // The last it was told of, by its number.
+  let heardLook = 0
+  const giveLook = (all, nth) => {
+    heardLook = nth
     given = true
     try {
       for (const [key, newValue] of Object.entries(all)) {
@@ -144,7 +147,7 @@
   const tellLook = () => {
     if (given) return
     const [all, text] = lookNow()
-    if (text !== looked) { looked = text; tellApp({ look: all }) }
+    if (text !== looked) { looked = text; tellApp({ look: all, heard: heardLook }) }
   }
   if (looks.length) {
     for (const name of ['setItem', 'removeItem', 'clear']) {
@@ -327,8 +330,8 @@
   }
   const fills = (s, r) => s.content !== 'none' && s.position === 'absolute' && paints(s) && parseFloat(s.width) >= r.width * 0.9 && parseFloat(s.height) >= r.height * 0.9
 
-  function heard ({ site: said, key, fresh, look }) {
-    if (look) giveLook(look)
+  function heard ({ site: said, key, fresh, look, nth }) {
+    if (look) giveLook(look, nth)
     if (key) pressed(key)
     if (fresh) tellApp({ fresh: true, holds: holds() })
     if (!said) return
