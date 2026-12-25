@@ -64,7 +64,16 @@ impl Tip {
     pub fn kind(self, kind: impl Into<String>) -> Tip { Tip { kind: Some(kind.into()), ..self } }
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
-pub struct OwnTip { pub base: Option<String>, pub sections: Vec<Vec<String>> }
+pub struct OwnTip {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+    /// A quest item, in the game's frame for them: its flavour text, and its picture.
+    #[serde(skip_serializing_if = "no")]
+    pub quest: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub art: Option<String>,
+    pub sections: Vec<Vec<String>>,
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -106,6 +115,8 @@ impl Section {
     pub fn sort(self, options: Vec<SortBy>) -> Section { Section { sort: Some(Sort { options }), ..self } }
     pub fn rows(rows: Vec<Row>) -> Section { Section { rows, ..Section::default() } }
     pub fn text(text: Vec<String>) -> Section { Section { text, ..Section::default() } }
+    pub fn tip(tip: Tip) -> Section { Section { tip: Some(tip), ..Section::default() } }
+    pub fn field(field: Field) -> Section { Section { fields: vec![field], ..Section::default() } }
     pub fn line(text: impl Into<String>) -> Section { Section::text(vec![text.into()]) }
     pub fn table(table: Table) -> Section { Section { table: Some(table), ..Section::default() } }
     pub fn label(self, label: impl Into<String>) -> Section { Section { label: Some(label.into()), ..self } }

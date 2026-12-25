@@ -8,15 +8,18 @@ mod classes;
 mod gear;
 mod gems;
 mod jewels;
+mod keywords;
 mod league;
 mod passives;
 mod pool;
 mod quality;
+mod quest;
 mod skills;
 mod small;
 mod stash;
 mod sums;
 mod times;
+mod trade;
 mod uniques;
 mod worth;
 
@@ -33,8 +36,9 @@ const POE1: &[Kind] = &[
     k(200, "megalo", jewels::searcher), k(210, "forbidden", jewels::forbidden), k(220, "watchers-eye", jewels::watchers_eye), k(230, "pantheon", gems::pantheon),
     k(260, "betrayal", league::betrayal), k(270, "viscera", league::viscera), k(340, "valdo", league::valdo),
     k(350, "unique-lists", uniques::look_up), k(360, "gear-lists", gear::look_up), k(370, "skill-lists", skills::look_up),
+    k(380, "keywords", keywords::look_up), k(390, "trade-words", trade::words), k(400, "affix-names", trade::affixes),
     k(410, "quality", quality::look_up), k(420, "regex-words", stash::look_up),
-    k(430, "sums", sums::others), k(431, "history", worth::history), k(432, "compare", worth::compare),
+    k(430, "sums", sums::others), k(431, "history", worth::history), k(432, "compare", worth::compare), k(440, "quest-items", quest::look_up),
     k(450, "keys", small::keys), k(460, "web", small::web),
 ];
 /// After every tool's (100, unless it says otherwise).
@@ -42,8 +46,9 @@ const LAST: i32 = 1000;
 const POE2: &[Kind] = &[
     k(-20, "calc", sums::calc), k(-10, "currency", sums::currency), k(30, "web", small::web), k(40, "answers", times::poe2),
     k(55, "unique-lists", uniques::look_up), k(56, "gear-lists", gear::look_up), k(57, "skill-lists", skills::look_up),
+    k(58, "trade-words", trade::words), k(59, "affix-names", trade::affixes),
     k(61, "quality", quality::look_up), k(62, "regex-words", stash::look_up), k(63, "price-1", sums::others), k(63, "price-2", worth::history), k(63, "price-3", worth::compare),
-    k(65, "instill", passives::anoints), k(70, "tree", passives::look_up), k(75, "megalo", jewels::searcher), k(76, "mageblood", jewels::mageblood),
+    k(65, "instill", passives::anoints), k(65, "keywords", keywords::look_up), k(70, "quest-items", quest::look_up), k(70, "tree", passives::look_up), k(75, "megalo", jewels::searcher), k(76, "mageblood", jewels::mageblood),
     k(LAST + 10, "keys", small::keys),
 ];
 

@@ -12,6 +12,12 @@ fn others(poe2: bool) -> &'static [&'static str] {
 /// Today's card in our words: what says nothing goes, "with" functions are texts.
 fn today(v: &Value) -> Value {
     match v {
+        // A quest item's own tooltip.
+        Value::Object(o) if v["content"]["model"]["frame"] == "quest" => today(&o["content"]["model"]),
+        Value::Object(o) if v["frame"] == "quest" => {
+            let lines: Vec<Vec<Value>> = o["sections"].as_array().unwrap().iter().map(|s| s.as_array().unwrap().iter().map(|l| l[0]["text"].clone()).collect()).collect();
+            today(&serde_json::json!({ "name": o["name"], "own": { "quest": true, "art": o.get("art"), "sections": lines } }))
+        }
         Value::Object(o) => o.iter().filter(|(k, v)| !v.is_null() && **v != false && *k != "tipAt" && *k != "content" && !(v.as_array().is_some_and(Vec::is_empty) && *k != "sections" && *k != "actions" && *k != "cells")).map(|(k, v)| (k.clone(), today(v))).collect(),
         Value::Array(l) => l.iter().map(today).collect(),
         // Today's in the PC's own style; here the same words everywhere.

@@ -5,6 +5,7 @@ use crate::world::Ordered;
 use serde::Deserialize;
 use std::borrow::Cow;
 use std::collections::HashMap;
+use woke_core::data::BaseType;
 use woke_net::js::fixed;
 use woke_net::related::locale_cmp;
 
@@ -14,7 +15,7 @@ type Raw = Vec<i64>;
 pub struct Mods { pub texts: Vec<String>, pub words: Vec<String>, classes: Ordered<Kind> }
 #[derive(Default, Deserialize)]
 #[serde(default)]
-struct Kind { cls: String, mods: Vec<Raw>, essence: Vec<Raw>, desecrated: Vec<Raw>, pools: Vec<Raw>, alloy: Vec<Raw> }
+struct Kind { cls: String, tag: String, mods: Vec<Raw>, essence: Vec<Raw>, desecrated: Vec<Raw>, pools: Vec<Raw>, alloy: Vec<Raw> }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Side { Prefix, Suffix }
@@ -110,12 +111,25 @@ pub fn kinds_of(poe2: bool, class: &classes::Class, mods: &Mods) -> Vec<(String,
     }).filter(|g: &(String, Vec<String>)| !g.1.is_empty()).collect()
 }
 fn is_kind(kind: &str, class: &str) -> bool { kind.strip_prefix(class).is_some_and(|r| r.is_empty() || r.starts_with('_')) }
-pub fn jewel_kind(base: &str) -> Option<&'static str> {
-    Some(match base {
-        "Crimson Jewel" => "Jewels_Crimson", "Viridian Jewel" => "Jewels_Viridian", "Cobalt Jewel" => "Jewels_Cobalt", "Prismatic Jewel" => "Jewels_Prismatic",
-        "Murderous Eye Jewel" => "Abyss_Jewels_Murderous", "Searching Eye Jewel" => "Abyss_Jewels_Searching", "Hypnotic Eye Jewel" => "Abyss_Jewels_Hypnotic", "Ghastly Eye Jewel" => "Abyss_Jewels_Ghastly",
-        _ => return None,
-    })
+/// The list of mods a base has: "Helmets_str"; none when the data has no list for it.
+pub fn kind_of_base(w: &World, mods: &Mods, b: &BaseType) -> Option<String> {
+    let category = b.craftable.as_ref()?.category.as_str();
+    if !w.poe2 {
+        let a = b.armour.as_ref();
+        let has = |v: fn(&woke_core::data::ArmourInfo) -> bool| a.is_some_and(v);
+        return woke_price::actions::tiers::gear_kind(category, &b.ref_name, [has(|a| a.ar.is_some()), has(|a| a.ev.is_some()), has(|a| a.es.is_some()), has(|a| a.ward.is_some())]).filter(|k| mods.kind(k).is_some());
+    }
+    let name = &b.ref_name;
+    let cls = match category {
+        "Jewel" => return Some(name.replace(' ', "_")).filter(|k| mods.kind(k).is_some()),
+        "Charm" => "UtilityFlask",
+        "Flask" if name.ends_with("Mana Flask") => "ManaFlask",
+        "Flask" => "LifeFlask",
+        c => c,
+    };
+    let tags = b.tags.as_deref().unwrap_or_default();
+    let own = || mods.classes.iter().filter(|c| c.1.cls == cls);
+    own().find(|c| !c.1.tag.is_empty() && c.1.tag.split(',').all(|t| tags.iter().any(|x| x == t))).or_else(|| own().find(|c| c.1.tag.is_empty())).map(|c| c.0.clone())
 }
 
 /// Physical: least, most, ms an attack, crit in hundredths; then other damage by its kind.
@@ -156,7 +170,7 @@ impl Bases {
             if seen.contains(&b.ref_name) || (w.poe2 && re!(r"^Rune(?:forged|mastered) ").is_match(&b.ref_name)) { continue }
             let category = c.category.as_str();
             // Jewels have a list per base; Timeless and the like have none.
-            let known = if category.ends_with("Jewel") { let k = if w.poe2 { Some(b.ref_name.replace(' ', "_")) } else { jewel_kind(&b.ref_name).map(String::from) }; k.is_some_and(|k| mods.kind(&k).is_some()) }
+            let known = if category.ends_with("Jewel") { let k = if w.poe2 { Some(b.ref_name.replace(' ', "_")) } else { woke_price::actions::tiers::gear_kind(category, &b.ref_name, [false; 4]) }; k.is_some_and(|k| mods.kind(&k).is_some()) }
                 else { let k = item_class(w.poe2, category).replace(' ', "_"); mods.kinds().any(|x| is_kind(x, &k)) };
             if !known { continue }
             seen.insert(b.ref_name.clone());

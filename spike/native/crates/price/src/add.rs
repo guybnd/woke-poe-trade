@@ -11,6 +11,7 @@ use std::path::Path;
 use std::sync::{Arc, OnceLock};
 use woke_base::text::utf16;
 use woke_core::data::{FromAreaMods, Namespace, Stat, StatGroupResolver, StatOrGroup};
+use woke_core::parser::meta::ItemCategory;
 use woke_core::{GameData, ParsedItem};
 use AddedModKind::*;
 
@@ -46,6 +47,7 @@ pub struct Entry {
 }
 impl Entry {
     pub fn ids(&self, kind: AddedModKind) -> &[String] { &self.ids[kind as usize] }
+    pub fn explicit(&self) -> &[String] { self.ids(Explicit) }
 }
 
 /// Every stat that can be added. Reads the whole stat file: made once, on the
@@ -55,10 +57,12 @@ pub struct Index { entries: Vec<Entry>, by_key: OnceLock<HashMap<String, usize>>
 
 impl Index {
     /// `map`: only what a map can roll.
-    pub fn new(data: &GameData, map: bool) -> Index {
+    pub fn new(data: &GameData, map: bool) -> Index { Index::of(data.stats("", &[]), map) }
+    /// Of some stats only.
+    pub fn of(stats: impl Iterator<Item = Stat>, map: bool) -> Index {
         let mut at: HashMap<String, usize> = HashMap::new();
         let mut entries: Vec<Entry> = Vec::new();
-        for stat in data.stats("", &[]) {
+        for stat in stats {
             if map && !matches!(&stat.from_area_mods, Some(FromAreaMods::Kind(k)) if k == "yes" || k == "ubermap_exclusive") { continue }
             let mut ids: [Vec<String>; COUNT] = Default::default();
             for (kind, ..) in KINDS {
@@ -159,6 +163,10 @@ impl Index {
         })
     }
 
+    pub fn first(&self) -> Option<&Entry> { self.entries.first() }
+    /// The stat an explicit mod's line is.
+    pub fn of_line(&self, line: &str) -> Option<&Entry> { self.explicit_by_key().get(&key(line)).map(|i| &self.entries[*i]) }
+
     /// Every typed word must be in the stat's text. Words at a word's start
     /// first, then totals, then the shorter text. `only`: one kind.
     pub fn search(&self, query: &str, only: Option<AddedModKind>, gear: &Gear, build: &[String]) -> Vec<Hit> {
@@ -249,13 +257,20 @@ impl Index {
             let here: Vec<String> = own.iter().filter(|id| !gear.off.contains(*id)).cloned().collect();
             if !here.is_empty() { own = here }
         }
-        let Some(StatOrGroup::Group(g)) = data.stat_by_ref(&e.stat_ref) else { return own };
-        let StatGroupResolver::Select { test } = &g.resolve else { return own };
-        let at = test.iter().position(|t| t.as_deref().is_some_and(|t| item.category.as_ref().is_some_and(|c| c.passes(t))))
-            .or_else(|| test.iter().position(Option::is_none));
-        let ids = at.and_then(|i| g.stats.get(i)).filter(|s| s.ref_ == e.stat_ref).map(|s| ids_of(s, kind)).unwrap_or_default();
-        if ids.is_empty() { own } else { ids }
+        version_for(data.stat_by_ref(&e.stat_ref).as_ref(), e, kind, item.category.as_ref()).unwrap_or(own)
     }
+}
+
+/// The explicit ids of a stat on a class of item: the local version on armour,
+/// shields and weapons, the global one on the rest.
+pub fn explicit_on(group: Option<&StatOrGroup>, e: &Entry, category: &ItemCategory) -> Vec<String> {
+    version_for(group, e, Explicit, Some(category)).unwrap_or_else(|| e.ids(Explicit).to_vec())
+}
+fn version_for(group: Option<&StatOrGroup>, e: &Entry, kind: AddedModKind, category: Option<&ItemCategory>) -> Option<Vec<String>> {
+    let Some(StatOrGroup::Group(g)) = group else { return None };
+    let StatGroupResolver::Select { test } = &g.resolve else { return None };
+    let at = test.iter().position(|t| t.as_deref().is_some_and(|t| category.is_some_and(|c| c.passes(t)))).or_else(|| test.iter().position(Option::is_none));
+    at.and_then(|i| g.stats.get(i)).filter(|s| s.ref_ == e.stat_ref).map(|s| ids_of(s, kind)).filter(|ids| !ids.is_empty())
 }
 
 // ---- groups ----
@@ -346,5 +361,7 @@ impl runes::Pools {
         }
         Some(fit.iter().flat_map(|k| k.ids.iter().copied()).collect())
     }
+    /// What any base of a class ("Ring", "One Hand Axe") can carry.
+    pub fn of_class(&self, class: &str) -> HashSet<u32> { self.kinds.values().filter(|k| k.cls == class).flat_map(|k| k.ids.iter().copied()).collect() }
     pub fn load(data: &Path) -> Option<runes::Pools> { crate::tables::read(data, "poe2/explicit-pools.json").ok() }
 }
