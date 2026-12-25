@@ -23,10 +23,11 @@ use woke_feature::{Asked, Feature, Features, Handle, Played};
 use woke_market::dust::Disenchant;
 use woke_market::Flips;
 use woke_market::deck_tool::Decks;
-use woke_market::ui::{DecksWindow, DustWindow, FlipsWindow, MarketWindow};
+use woke_dock::play::{Play as Dock, Spot};
+use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsWindow, MarketWindow};
 use woke_market::{Market, recorder::Recorder};
 use woke_net::prices::book::PriceBook;
-use woke_settings::Game;
+use woke_settings::{Game, Settings};
 use woke_window::{Body, Windows};
 
 const LEAGUE: &str = "Mirage";
@@ -95,6 +96,20 @@ impl<F: Feature> Play<F> {
         let at = self.r.all(part).into_iter().find(|b| row.contains(&b.center())).unwrap_or_else(|| panic!("no {part} on {name}"));
         self.r.left(at.center());
     }
+    /// Its icon, over the game.
+    fn dock(&mut self, kind: &str, icon: impl Fn(Handle<F>) -> Box<dyn woke_dock::play::Tool> + 'static) -> gpui::Entity<Dock> {
+        let h = self.h.clone();
+        let mut set = Settings::new(Game::Poe1, json!({ "widgets": [{ "wmId": 3, "wmType": kind }] }));
+        let id = set.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).unwrap().id.clone();
+        set.set_module(&id, true);
+        self.r.with(|s, _, cx| {
+            use gpui::AppContext as _;
+            let d = cx.new(|cx| { let mut d = Dock::new(std::rc::Rc::new(std::cell::RefCell::new(set)), 0., cx); d.add(&h, move |h, _| Some(icon(h)), cx); d.state(true, false, false, cx); d });
+            s.over = Some(d.clone().into());
+            d
+        })
+    }
+    fn mouse_on(&mut self, d: &gpui::Entity<Dock>, on: &[Spot]) { let all: Vec<u32> = on.iter().map(|s| s.number()).collect(); let d = d.clone(); self.r.with(|_, _, cx| d.update(cx, |d, cx| d.mouse_over(&all, cx))); self.r.settle() }
     fn end(self) { assert!(self.all.stop(Duration::from_secs(5))); assert_eq!(*self.app.logged.lock().unwrap(), Vec::<String>::new()); println!("{}: all steps", self.r.tag); std::mem::forget(self.r) }
 }
 fn dust(out: PathBuf) {
@@ -162,7 +177,7 @@ fn flips(out: PathBuf) {
     p.end();
 }
 fn decks(out: PathBuf) {
-    use woke_market::deck_tool::Do;
+    use woke_market::deck_tool::{Do, KIND};
     // By how often each comes, so most are cheap.
     let weights: Value = serde_json::from_str(&std::fs::read_to_string(public().join("../src/web/woke/stacked-decks/pl-weights.json")).unwrap()).unwrap();
     let all: Vec<(String, f64)> = weights["weights"].as_object().unwrap().iter().map(|(n, w)| (n.clone(), w.as_f64().unwrap())).collect();
@@ -221,9 +236,31 @@ fn decks(out: PathBuf) {
     p.until("removed", |s| s.open.is_none() && s.saved == 7);
     p.r.click("note-undo");
     p.until("back", |s| s.saved == 8);
-    // A new one is counted anew, in its own tab.
-    p.h.act(Do::New);
+    // Its card over the game: the cheap ones unfold, a card is left out and back, and what is
+    // typed for one is kept by a press on New session, for the session it was typed for.
+    let d = p.dock(KIND, |h| Box::new(DecksIcon(h)));
+    p.mouse_on(&d, &[Spot::Icon("stacked-decks")]);
+    p.r.wait("top-card");
+    p.mouse_on(&d, &[Spot::Card("stacked-decks")]);
+    assert!(p.h.state().unwrap().cheap, "as the window left it");
+    p.r.shot("dock-open");
+    p.r.click("cheap");
+    p.until("folded", |s| !s.cheap);
+    p.r.shot("dock-card");
+    let is_out = |s: &woke_market::deck_tool::Shown, name: &str| s.now.as_ref().unwrap().summary.as_ref().unwrap().totals.rows.iter().any(|r| *r.name == *name && r.out);
+    p.on(&first, "leave");
+    p.until("out from the card", |s| is_out(s, &first));
+    p.r.shot("dock-note");
+    assert!(p.r.with(|_, _, cx| d.update(cx, |d, cx| d.undo_note(cx))), "its note has Undo");
+    p.until("back by its note", |s| !is_out(s, &first));
+    p.mouse_on(&d, &[Spot::Card("stacked-decks")]);
+    p.r.click(&format!("price {first}"));
+    p.write("55");
+    p.r.shot("dock-typing");
+    p.r.click("new");
     p.until("ended", |s| s.now.is_none() && s.saved == 9);
+    p.h.act(Do::Open(Some("deck-now".into())));
+    p.until("kept for it", |s| s.open.as_ref().is_some_and(|o| o.summary.totals.rows.iter().any(|r| r.name == first && r.mine && r.each == Some(55.))));
     p.end();
     let mut p = Play::new(out, false, "decks-none", json!({ "seenUntil": now }), Decks::default, DecksWindow::new, |_: Option<Game>, _: &str, _: &Value| Ok("[]".into()));
     p.until("read", |s| s.files == woke_market::deck_tool::Files::Read);

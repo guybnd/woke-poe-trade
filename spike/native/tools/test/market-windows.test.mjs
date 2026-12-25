@@ -10,7 +10,7 @@ const WRONG = {
   market: [['no-price', /each with its price/], ['no-sort', /sorts by it/], ['no-filter', /the filter leaves/], ['no-tip', /its tooltip/], ['not-watched', /on the watchlist/], ['unsaved', /an alert typed for it is kept/], ['keeps', /Escape keeps none/], ['forgets', /after a restart/], ['no-undo', /Undo brings it back/]],
   'market-alert': [['no-alert', /the alert is past/], ['not-recorded', /the prices are saved/], ['no-icon', /no market icon/], ['nameless', /which names it/]],
   'stacked-decks': [['unsorted', /comes first/], ['keeps', /Escape keeps the old price/], ['unsaved', /the settings file has it/], ['no-undo', /count again/], ['forgets', /after a restart/]],
-  'flips-and-disenchant': [['skeleton', /Essences: it shows something/], ['one-list', /another list/], ['unsaved', /is kept/], ['dust-all', /its filter leaves/], ['forgets', /after a restart/]],
+  'flips-and-disenchant': [['skeleton', /Essences: it has its list/], ['one-list', /another list/], ['unsaved', /is kept/], ['dust-all', /its filter leaves/], ['forgets', /after a restart/]],
   'stacked-decks-price': [['keeps', /Escape keeps the old price/], ['unsaved', /Enter saves yours/], ['holds', /the game has the keyboard/]],
   'big-card-sound': [['cheap-too', /cheap card/], ['silent', /is heard/], ['no-popup', /its popup shows/], ['twice', /no second time/], ['stays', /the popup goes/]]
 }
