@@ -16,6 +16,7 @@ pub mod engine;
 pub mod feature;
 pub mod focus;
 pub mod gems;
+pub mod lab_gems;
 pub mod implicits;
 pub mod item;
 pub mod kit;

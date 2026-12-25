@@ -7494,6 +7494,7 @@ dependencies = [
  "woke-base",
  "woke-choices",
  "woke-core",
+ "woke-dock",
  "woke-feature",
  "woke-net",
  "woke-panel",

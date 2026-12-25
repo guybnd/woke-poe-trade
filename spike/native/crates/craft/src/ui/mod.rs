@@ -5,12 +5,14 @@ mod bits;
 mod card;
 mod frame;
 mod held;
+mod lab_gems;
 mod lists;
 mod picked;
 mod setup;
 mod sockets;
 mod sources;
 
+pub use lab_gems::{LabGemsIcon, LabGemsWindow};
 use crate::bench::{Bench, View};
 use crate::feature::{Craft, Do, Edit, KIND, Phase, State};
 use crate::pool::Gen;
