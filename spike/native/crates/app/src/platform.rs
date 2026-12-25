@@ -159,7 +159,9 @@ const WM_THERE: u32 = WM_APP + 5;
 const PING: u32 = WM_APP + 0x3A2;
 const RESCUE_ID: i32 = 1;
 const SITE_ID: i32 = 2;
+/// Escape, and the same with Shift held, as while attacking in place.
 const ESCAPE_ID: i32 = 3;
+const SHIFT_ESCAPE_ID: i32 = 4;
 const FIRST_ID: i32 = 10;
 const TIMER_ACTIONS: usize = 1;
 const TIMER_UNHOOK: usize = 2;
@@ -169,6 +171,7 @@ const TIMER_WATCH: usize = 4;
 const TIMER_PEEK: usize = 5;
 const TIMER_SNIP: usize = 6;
 const TIMER_OPENS: usize = 7;
+const TIMER_ESCAPE: usize = 8;
 /// Alt held alone this long, in ms, hides the overlay until it's let go.
 const PEEK_AFTER: u32 = 275;
 /// How often the real mouse is looked at while an area of ours has it.
@@ -361,6 +364,7 @@ struct State {
     /// Escape as a hotkey, while it is so.
     escape: front::Escape,
     escape_on: bool,
+    escape_timer: usize,
     /// When the last hotkey came, and its keys.
     hotkey: (Duration, Vec<u16>),
     /// The game was asked to the front then.
@@ -458,7 +462,7 @@ fn run(titles: Vec<String>) {
                 WM_HOTKEY => {
                     let id = msg.wParam.0 as i32;
                     if id == RESCUE_ID { rescue() }
-                    else if id == ESCAPE_ID { escape_pressed() }
+                    else if id == ESCAPE_ID || id == SHIFT_ESCAPE_ID { escape_pressed() }
                     else if id == SITE_ID {
                         catch_up(msg.time, &mut actions, &mut pc);
                         // The overlay's thread shuts it, and may take a moment: one more press opens it again after that.
@@ -487,6 +491,7 @@ fn run(titles: Vec<String>) {
                 }
                 WM_TIMER if watch_timer != 0 && msg.wParam.0 == watch_timer => watch(),
                 WM_TIMER if with(|s| s.peek_timer != 0 && s.peek_timer == msg.wParam.0) => peek_tick(),
+                WM_TIMER if with(|s| s.escape_timer != 0 && s.escape_timer == msg.wParam.0) => escape_tick(),
                 WM_INPUT => {
                     heard(&msg, &mut actions, &mut pc);
                     DispatchMessageW(&msg);
@@ -592,6 +597,8 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
             with(|s| s.show = on);
             place();
         }
+        // Open already, and refused the front: only a click or a key of the player's asks for that again.
+        Cmd::OpenOverlay { .. } if with(|s| s.kept) => {}
         Cmd::OpenOverlay { heard } => {
             if heard == lock(&OPENING).times() { open_overlay(false); } else { log("the overlay stays shut: the game got everything back since that was asked for") }
         }
@@ -1074,6 +1081,7 @@ fn game_gone() {
     overlay_window::ask(false, |o| o.through = true);
     nobody_yet_over();
     with(|s| { s.escape.let_go(); s.game = 0; s.game_active = false; s.open = false; s.kept = false; s.typing = false; s.rect = Rect::default() });
+    escape_as_kept();
     stop_track();
     unregister();
     site_key(None);
@@ -1353,6 +1361,8 @@ fn open_now() {
         if !given && elsewhere() { return on_foreground() }
     }
     escape_as_kept();
+    // An Escape until here was the game's, and still shuts it.
+    with(|s| if own && s.kept { s.own_front = Some(ticks() as u32) });
     COMES.store(given && fg == 0, Ordering::SeqCst);
     // Looked at once more, should Windows have said yes and done nothing.
     watcher::seen(-1);
@@ -1365,15 +1375,47 @@ fn escape_as_kept() {
     let fg = unsafe { GetForegroundWindow() }.0 as isize;
     let (wants, on) = with(|s| { s.escape.kept(s.kept && (fg == s.game || fg == 0)); (s.escape.wants(), s.escape_on) });
     if wants == on { return }
-    let on = if wants { unsafe { RegisterHotKey(None, ESCAPE_ID, MOD_NOREPEAT, VK_ESCAPE.0 as u32) }.inspect_err(|e| log(format!("Escape can't be taken: {e}"))).is_ok() }
-        else { unsafe { let _ = UnregisterHotKey(None, ESCAPE_ID); } false };
+    let mut on = false;
+    for (id, held) in [(ESCAPE_ID, HOT_KEY_MODIFIERS(0)), (SHIFT_ESCAPE_ID, MOD_SHIFT)] {
+        if !wants { unsafe { let _ = UnregisterHotKey(None, id); } continue }
+        match unsafe { RegisterHotKey(None, id, held | MOD_NOREPEAT, VK_ESCAPE.0 as u32) } {
+            Ok(()) => on = true,
+            Err(e) => log(format!("Escape can't be taken: {e}")),
+        }
+    }
     with(|s| s.escape_on = on);
 }
 fn escape_pressed() {
-    if !with(|s| s.escape.pressed()) { return }
+    if !with(|s| s.escape.pressed()) {
+        // It got the front between the press and here: Windows had taken the key from both by then.
+        if with(|s| s.open && !s.kept && !s.escape.wants()) { log("Escape, as the overlay got the keyboard: it shuts"); stop_track(); focus_game_now() }
+        return
+    }
     log("Escape: the overlay without the keyboard shuts, and the game doesn't get it");
+    // What the overlay is still at for this one doesn't open it again.
+    let waited = lock(&OPENING).let_go(since_start());
+    all_is_back();
+    if waited { not_opened(false) }
+    let t = unsafe { SetTimer(None, TIMER_ESCAPE, 50, None) };
+    let old = with(|s| std::mem::replace(&mut s.escape_timer, t));
+    if old != 0 && old != t { let _ = unsafe { KillTimer(None, old) }; }
     stop_track();
     focus_game();
+}
+/// Its end may not be told: let go at Windows' own screens, or in a game that runs as administrator.
+fn escape_tick() {
+    if unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) } < 0 && with(|s| s.escape_on) { return }
+    let _ = unsafe { KillTimer(None, with(|s| std::mem::take(&mut s.escape_timer))) };
+    with(|s| s.escape.let_go());
+    escape_as_kept();
+}
+/// Lines end with an Escape of the app's own, which is the game's. One that waited is typed over an overlay that
+/// opened since: that shuts, as for a line just asked for.
+fn escape_is_the_games() {
+    if !with(|s| s.escape_on) { return }
+    shut_kept();
+    with(|s| s.escape.let_go());
+    escape_as_kept();
 }
 
 /// A line is on its way to the game, and the overlay is open over it without the
@@ -1430,7 +1472,7 @@ impl Pc for Windows {
     fn held(&self) -> Vec<u16> {
         [VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU].into_iter().filter(|k| unsafe { GetAsyncKeyState(k.0 as i32) } < 0).map(|k| k.0).collect()
     }
-    fn send(&mut self, keys: &[Key]) -> bool { woke_background::log::soon(); send_keys(&keys.iter().map(|k| key(k.vk, k.down)).collect::<Vec<_>>()) }
+    fn send(&mut self, keys: &[Key]) -> bool { escape_is_the_games(); woke_background::log::soon(); send_keys(&keys.iter().map(|k| key(k.vk, k.down)).collect::<Vec<_>>()) }
     fn copy(&mut self, ctrl_held: bool, alt_held: bool) { copy_keys(ctrl_held, alt_held) }
     fn read(&mut self, whole: bool) -> Option<Kept> { clipboard::read(whole) }
     fn write(&mut self, what: &Kept) -> bool { clipboard::write(what) }
@@ -1497,7 +1539,7 @@ fn snipping(game: bool, overlay: bool, was_game: bool, was_overlay: bool) -> boo
             with(|s| s.snip.back());
             snip_later();
             // Else it's done with the change that follows.
-            if waits && game && was_game { register() }
+            if waits && game && (was_game || with(|s| s.kept)) { register() }
         }
         return false
     }
