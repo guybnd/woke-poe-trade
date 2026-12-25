@@ -294,6 +294,16 @@ fn looked_at_removed_and_back() {
     let s = d.until("back", |s| s.timer.as_ref().unwrap().removed.is_none());
     assert_eq!(s.timer.as_ref().unwrap().st.history.iter().map(|r| r.id).collect::<Vec<_>>(), runs.iter().map(|r| r.id).collect::<Vec<_>>());
     d.h.act(Do::Remove(b));
+    d.until("gone again", |s| s.timer.as_ref().unwrap().removed == Some(b));
+    // Settings that came from elsewhere meanwhile, and the other game played for a while, take nothing with them.
+    app.change(&mut |s| { let h = &mut s["widgets"][1]["history"]; h.as_array_mut().unwrap().pop(); });
+    d.told(game);
+    let s = d.until("one less", |s| s.timer.as_ref().unwrap().st.history.len() == runs.len() - 2);
+    assert_eq!(s.timer.as_ref().unwrap().removed, Some(b));
+    d.all.played(Played::new(Game::Poe2, "Fate"));
+    d.until("the other", |s| s.game == Game::Poe2);
+    d.all.played(Played::new(game, "Mirage"));
+    d.until("back in it", |s| s.game == game);
     d.end();
     // Until the next start it could have come back.
     assert!(app.docs.lock().unwrap().contains_key(&b.to_string()));
@@ -348,6 +358,67 @@ fn a_new_guide_gets_what_it_lacks() {
     app.change(&mut |s| s["widgets"].as_array_mut().unwrap().retain(|w| w["wmType"] != TIMER));
     let d = Desk::new(&app, Game::Poe2);
     d.until("the guide alone", |s| s.guide.is_some() && s.timer.is_none());
+    d.end();
+}
+
+#[test]
+fn added_in_settings_it_is_listed_there() {
+    let app = Arc::new(Fake::default());
+    *app.settings.lock().unwrap() = json!({ "widgets": [{ "wmId": 4, "wmType": GUIDE, "wmTitle": "", "wmWants": "hide", "wmZorder": null, "wmFlags": ["uninitialized"] }] });
+    let d = Desk::new(&app, Game::Poe1);
+    d.until("there", |s| s.guide.is_some());
+    d.end();
+    let w = &app.settings()["widgets"][0];
+    assert_eq!((&w["wmFlags"], &w["wmTitle"]), (&json!(["invisible-on-blur", "menu::skip"]), &json!("Campaign")));
+}
+
+/// Everything heard as it's written, with one of the two switched off for a third of it.
+#[test]
+fn one_switched_off_and_on_misses_nothing() {
+    for (game, scene) in EVENINGS { for kind in [GUIDE, TIMER] {
+        let lines = evening(game, scene);
+        let play = |off: bool| {
+            let app = fake(game, &lines);
+            let d = Desk::new(&app, game);
+            d.open(game, 0);
+            let [a, b] = [1, 2].map(|n| cut(&lines, lines.len() * n / 3));
+            for (n, part) in [0..a, a..b, b..lines.len()].into_iter().enumerate() {
+                if off && n > 0 {
+                    let modules = |k: &str| woke_settings::Book::of(game).modules.iter().filter(|m| m.widgets.iter().any(|w| w == k)).map(|m| m.id.clone()).collect::<Vec<_>>();
+                    app.change(&mut |s| s["woke"] = json!({ "off": if n == 1 { modules(kind) } else { vec![] } }));
+                    d.told(game);
+                    let is = |on: bool| on == (n == 2);
+                    d.until("switched", |s| if kind == GUIDE { is(s.guide.is_some()) } else { is(s.timer.is_some()) });
+                }
+                let text: Vec<String> = lines[part.clone()].iter().map(|l| l.0.clone()).collect();
+                d.all.log_lines(path(game), &text, |t| woke_background::line_time(t.as_bytes()), part.end as u64);
+            }
+            d.end();
+            app
+        };
+        let [whole, parts] = [play(false), play(true)];
+        // When each line came isn't the same twice: where you are and what was reached is.
+        let what = |app: &Fake| {
+            let (g, st) = (entry(app, GUIDE, game), store(app, game));
+            let run = |r: &Run| json!([r.char_name, r.level, r.act, r.zone, r.finished, r.splits.iter().map(|s| s.act).collect::<Vec<_>>()]);
+            json!({ "step": g["step"], "zone": g["state"]["zone"], "level": g["state"]["level"], "who": g["state"]["charName"], "run": st.run.as_ref().map(run) })
+        };
+        assert_eq!(what(&whole), what(&parts), "{game:?} {scene} {kind}");
+    } }
+}
+
+#[test]
+fn a_guide_never_used_starts_from_the_last_hours() {
+    let day = 24 * 3_600_000;
+    let now = woke_base::time::now_ms();
+    let app = fake(Game::Poe1, &told_lines(&[": Mia (Witch) is now level 14", ": Tom (Ranger) is now level 3"]).into_iter().zip([now - 2 * day, now - 60_000]).map(|(l, at)| (l.0, at)).collect());
+    // The timer goes further back.
+    app.change(&mut |s| { s["widgets"][0]["state"]["updatedAt"] = 0.into(); s["widgets"][1]["lastLogAt"] = (now - 3 * day).into() });
+    let d = Desk::new(&app, Game::Poe1);
+    d.open(Game::Poe1, 2);
+    let s = d.until("heard", |s| s.guide.as_ref().is_some_and(|g| g.who.is_some()));
+    assert_eq!(s.guide.as_ref().unwrap().who.as_ref().unwrap().name, "Tom");
+    assert!(s.guide.as_ref().unwrap().other.is_none());
     d.end();
 }
 

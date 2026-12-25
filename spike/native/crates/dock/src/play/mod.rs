@@ -81,6 +81,8 @@ pub struct World {
     pub kept: HashSet<Id>,
     /// Icons put away: for good, a while, or where you are.
     pub away: HashSet<Id>,
+    /// Icons that are drawn now: not those put away, nor any without the game or under a window that covers it.
+    pub seen: HashSet<Id>,
     /// Cards held open: by a click until the overlay shuts, or by a key until it comes again.
     pub held: HashMap<Id, Held>,
     out: Vec<PlayEvent>,
@@ -120,6 +122,8 @@ pub trait Tool {
     fn opened(&mut self, _on: bool, _w: &mut World) {}
     /// Its card is held open now (`World::held`), or let go: by its key, a click, its window, or its icon gone.
     fn held(&mut self, _by: Option<Held>, _w: &mut World) {}
+    /// Its icon came into sight, or went out of it (`World::seen`): what counts there rests meanwhile.
+    fn sight(&mut self, _w: &mut World) {}
     /// Its lines in the shelf are others: these are up. One closed by the player, or whose time is over, is gone.
     fn lines(&mut self, _up: &[String], _w: &mut World) {}
     /// Its feature has something new to show, or the tool was just made: a line to put up, a card
@@ -250,7 +254,7 @@ impl Core {
     pub fn new(settings: Shared, now: f64, offset: f64) -> Core {
         let game = settings.borrow().game;
         let mut c = Core {
-            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
+            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), seen: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
             tools: tools::all(game), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, notes: Notes::default(), found: false, active: false, blocked: false, seen: false,
@@ -310,8 +314,11 @@ impl Core {
     /// Tells the tools what became of their cards and lines. True: something may be another now.
     fn tell_own(&mut self) -> bool {
         let mut told = std::mem::replace(&mut self.world.held, self.held.clone()) != self.held;
+        let seen = if (self.found || self.active) && !self.blocked { self.shown.iter().map(|s| s.id).collect() } else { HashSet::new() };
+        let was = std::mem::replace(&mut self.world.seen, seen);
         for t in &mut self.tools {
             let id = t.id();
+            if was.contains(id) != self.world.seen.contains(id) { t.sight(&mut self.world); told = true }
             let held = self.held.get(id).copied();
             if held != self.told_held.get(id).copied() {
                 match held { Some(h) => { self.told_held.insert(id, h); } None => { self.told_held.remove(id); } }

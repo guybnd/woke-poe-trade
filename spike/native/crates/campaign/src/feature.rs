@@ -85,7 +85,7 @@ pub struct Card {
     pub pins: Vec<Pin>,
     /// The step kept on screen, and where to go.
     pub steady: Option<(String, Option<String>)>,
-    /// The step just come to, to show for a moment: another number, another step.
+    /// The step just come to, to show for a moment where none is kept: another number, another step.
     pub peek: Option<(u32, String)>,
     /// What the build in use says to get (PoE 1).
     pub plan: Option<Arc<Plan>>,
@@ -112,7 +112,7 @@ pub struct Looking { pub run: i64, pub mine: Found, /** The run beside it. */ pu
 pub struct Times { pub rules: Rules, pub st: Arc<Store>, pub bosses: bool, pub looking: Option<Looking>, /** Removed last: it can come back. */ pub removed: Option<i64> }
 
 #[derive(Clone)]
-pub struct Shown { pub game: Game, /** None: switched off, or not placed. */ pub guide: Option<Arc<Card>>, pub timer: Option<Times> }
+pub struct Shown { pub game: Game, /** When the feature started: it knows nothing of what was asked before. */ pub since: i64, /** None: switched off, or not placed. */ pub guide: Option<Arc<Card>>, pub timer: Option<Times> }
 
 /// One tool's part of the settings, as it was last read or written.
 #[derive(Default)]
@@ -149,6 +149,8 @@ pub struct Levelling {
     looking: Option<i64>,
     found: HashMap<i64, Found>,
     removed: Option<Removed>,
+    /// The timelines of runs removed before this start are gone, for each game.
+    cleared: [bool; 2],
     look: Value,
     peek: Option<(u32, String)>,
     session: i64,
@@ -165,7 +167,7 @@ pub struct Levelling {
 }
 impl Default for Levelling {
     fn default() -> Levelling {
-        Levelling { game: Game::Poe1, guide: None, timer: None, kept: Default::default(), tl: None, of: 0, asked: HashSet::new(), without: HashSet::new(), looking: None, found: HashMap::new(), removed: None, look: Value::Null, peek: None, session: 0, hold: 0, plan: None, planned: Value::Null, tree_key: None, read: 0, character: Value::Null, free: None, viscera: None }
+        Levelling { game: Game::Poe1, guide: None, timer: None, kept: Default::default(), tl: None, of: 0, asked: HashSet::new(), without: HashSet::new(), looking: None, found: HashMap::new(), removed: None, cleared: [false; 2], look: Value::Null, peek: None, session: 0, hold: 0, plan: None, planned: Value::Null, tree_key: None, read: 0, character: Value::Null, free: None, viscera: None }
     }
 }
 impl Levelling {
@@ -182,10 +184,12 @@ impl Levelling {
         let settings = cx.settings();
         let w = cx.tool(GUIDE);
         if w.is_null() { return }
+        // One just added in Settings: it's listed there once it's no longer bare.
+        let bare = w["wmFlags"].as_array().is_none_or(|f| f.iter().any(|f| f == "uninitialized"));
         let part_lacks = part(&w, game == Game::Poe2)["route"].is_null();
         let lacks: Vec<String> = all.as_object().unwrap().keys().filter(|k| w.get(k.as_str()).is_none()).cloned().collect();
         let places = w["timerPlaced"] != true;
-        if !part_lacks && lacks.is_empty() && !places && w["hintPinAdded"] == true { return }
+        if !bare && !part_lacks && lacks.is_empty() && !places && w["hintPinAdded"] == true { return }
         let timer = places && is_on(game, &settings, TIMER);
         cx.change(|v| {
             put(v, GUIDE, false, &lacks.iter().map(|k| (k.clone(), all[k].take())).collect());
@@ -193,6 +197,7 @@ impl Levelling {
             let Some(list) = v["widgets"].as_array_mut() else { return };
             if let Some(w) = list.iter_mut().find(|w| w["wmType"] == GUIDE) {
                 w["timerPlaced"] = true.into();
+                if bare { (w["wmFlags"], w["wmTitle"]) = (json!(["invisible-on-blur", "menu::skip"]), "Campaign".into()) }
                 // The step alone says what, the hint where: both for who pinned the step.
                 if w["hintPinAdded"] != true && let Some(p) = w["pins"].as_array_mut() && let Some(i) = p.iter().position(|p| p == "step") && !p.iter().any(|p| p == "hint") { p.insert(i + 1, "hint".into()) }
                 w["hintPinAdded"] = true.into();
@@ -215,7 +220,6 @@ impl Levelling {
     }
     fn habits(&self, w: &Value) -> Habits { Habits { auto_start: w["autoStart"] != false, only: w[who_key(self.poe2())].as_str().unwrap_or("").into(), bosses: w["subSplits"] != false } }
     fn read_timer(&mut self, w: &Value, cx: &mut Cx<Self>) {
-        self.removed = None;
         self.asked.clear();
         self.without.clear();
         self.timer = (!w.is_null()).then(|| {
@@ -224,10 +228,15 @@ impl Levelling {
             self.kept[1] = Entry::read(map(serde_json::to_value(&st).unwrap_or_default()), p);
             Timer::new(Rules::of(self.poe2()), st, self.habits(w), cx.now())
         });
+        let poe2 = self.poe2();
         let Some(t) = &mut self.timer else { return };
-        let trash = t.trash();
-        if !trash.is_empty() { self.kept[1].dirty = true }
-        for id in trash { cx.ask_later(Lane::Files, "doc-delete", at(id), |_, _, _| {}) }
+        // Those removed before this start. One removed since can still come back.
+        if !std::mem::replace(&mut self.cleared[usize::from(poe2)], true) {
+            let trash = t.trash();
+            if !trash.is_empty() { self.kept[1].dirty = true }
+            for id in trash { cx.ask_later(Lane::Files, "doc-delete", at(id), |_, _, _| {}) }
+        }
+        self.removed.take_if(|r| t.st.history.iter().any(|h| h.id == r.id()));
         self.fill_away(cx);
     }
     fn read(&mut self, cx: &mut Cx<Self>) {
@@ -312,7 +321,8 @@ impl Levelling {
         cx.ask_later_in(game, Lane::Files, "game-log-range", json!({ "from": run.started_at - 1000, "to": to, "sessions": true }), move |said: Asked, f, cx| {
             // Another game's log by now, or none to read: not an answer.
             let lines = said.ok().and_then(|t| serde_json::from_str::<Lines>(&t).ok()).filter(|l| l.path.is_some() && f.game == game);
-            let Some(l) = lines else { f.asked.remove(&id); f.has(id, Found::None { gone: false }, cx); return };
+            // Not asked for again by itself: a log that can't be read costs the same each time.
+            let Some(l) = lines else { f.has(id, Found::None { gone: false }, cx); return };
             let lines: Vec<(&str, i64)> = l.lines.iter().filter_map(|l| Some((l.as_str(), woke_background::line_time(l.as_bytes())?))).collect();
             let tl = timeline::rebuild(&run, &lines, Rules::of(game == Game::Poe2));
             // An empty one is kept too, so it isn't looked for again.
@@ -394,7 +404,7 @@ impl Levelling {
             other: g.other_character().cloned(),
             note: self.note(g),
             shows: g.shows(), badge: g.badge(), asleep: s.asleep,
-            peek: self.peek.clone().filter(|_| steady.is_none()),
+            peek: self.peek.clone(),
             pins, steady,
             plan: self.plan.clone(),
             viscera: viscera::here(self.viscera.as_deref().unwrap_or_default(), &s.zone, g.game.act_of(&s.area_id)),
@@ -441,12 +451,22 @@ impl Levelling {
     /// Your real passive points say better than your level which tree you're on.
     fn know_character(&mut self, status: &Value, cx: &mut Cx<Self>) {
         self.character = status["snapshot"].clone();
+        self.know_free(cx);
+        self.look_at_build(false, cx);
+    }
+    fn know_free(&mut self, cx: &Cx<Self>) {
         if self.free.is_none() && self.character.is_object() {
             let file = cx.data_root().join(PASSIVES);
             self.free = std::fs::read(file).ok().and_then(|t| no_points(&serde_json::from_slice(&t).ok()?)).map(Arc::new);
         }
-        self.look_at_build(false, cx);
     }
+    /// The read kept from before; nothing is asked of the site.
+    fn ask_character(&self, cx: &mut Cx<Self>) {
+        if self.poe2() { return }
+        cx.ask_later(Lane::Aside, topics::CHARACTER, json!({}), |said, f, cx| if let Some(s) = said.ok().and_then(|t| serde_json::from_str(&t).ok()) && !f.poe2() && !f.character.is_object() { f.know_character(&s, cx) });
+    }
+    /// The guide goes on from here in the log.
+    fn guide_since(&self, cx: &Cx<Self>) -> Option<i64> { self.guide.as_ref().map(|g| match g.progress.at.state.updated_at { 0 => cx.now() - FIRST_LOOK, at => at }) }
     fn know_viscera(&mut self, cx: &Cx<Self>) {
         let on = !self.poe2() && self.guide.is_some() && is_module_on(self.game, &cx.settings(), "wickerman");
         if !on { self.viscera = None } else if self.viscera.is_none() { self.viscera = Some(viscera::read(&cx.data_root())) }
@@ -476,6 +496,7 @@ impl Feature for Levelling {
     fn state(&self) -> Shown {
         Shown {
             game: self.game,
+            since: self.session,
             guide: self.guide.as_ref().map(|g| Arc::new(self.card(g))),
             timer: self.timer.as_ref().map(|t| Times {
                 rules: t.rules, st: Arc::new(t.st.clone()), bosses: t.by.bosses, removed: self.removed.as_ref().map(Removed::id),
@@ -486,22 +507,21 @@ impl Feature for Levelling {
     fn start(&mut self, cx: &mut Cx<Self>) {
         self.session = cx.now();
         self.read(cx);
-        // The read kept from before; nothing is asked of the site.
-        if !self.poe2() { cx.ask_later(Lane::Aside, topics::CHARACTER, json!({}), |said, f, cx| if let Some(s) = said.ok().and_then(|t| serde_json::from_str(&t).ok()) && !f.character.is_object() { f.know_character(&s, cx) }) }
+        self.ask_character(cx);
     }
 
     fn back_to(&self, cx: &Cx<Self>) -> Option<i64> {
-        let guide = self.guide.as_ref().map(|g| match g.progress.at.state.updated_at { 0 => cx.now() - FIRST_LOOK, at => at });
-        guide.into_iter().chain(self.timer.as_ref().map(|t| t.st.last_log_at)).min()
+        self.guide_since(cx).into_iter().chain(self.timer.as_ref().map(|t| t.st.last_log_at)).min()
     }
     fn log(&mut self, log: Log<'_>, cx: &mut Cx<Self>) {
         // Each goes on from the second it had last. More of a log it followed is all new.
         let old = matches!(log, Log::Back { anew: true, .. });
         let new = |since: i64| { let from = log.lines().partition_point(|l| old && l.at <= since.div_euclid(1000) * 1000); &log.lines()[from..] };
         let mut changed = false;
+        let since = self.guide_since(cx).unwrap_or(0);
         if let Some(g) = &mut self.guide {
             let mut last = None;
-            for l in new(g.progress.at.state.updated_at) { if g.hear(&l.text, l.said.as_ref(), l.at) { last = Some(l.at) } }
+            for l in new(since) { if g.hear(&l.text, l.said.as_ref(), l.at) { last = Some(l.at) } }
             if let Some(at) = last { g.heard(at); self.kept[0].dirty = true; changed = true }
         }
         if let Some(t) = &mut self.timer {
@@ -515,12 +535,14 @@ impl Feature for Levelling {
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
         if was.game == cx.played().game { return }
         self.stop(cx);
-        (self.looking, self.found, self.viscera, self.free) = (None, HashMap::new(), None, None);
+        (self.looking, self.found, self.viscera, self.free, self.removed) = (None, HashMap::new(), None, None, None);
         self.read(cx);
+        if !self.character.is_object() { self.ask_character(cx) } else { self.know_free(cx) }
     }
     fn settings(&mut self, cx: &mut Cx<Self>) {
         let poe2 = self.poe2();
         if self.look != cx.tool(GUIDE) { Levelling::fill(cx, self.game) }
+        let had = [self.guide.is_some(), self.timer.is_some()];
         self.look = cx.tool(GUIDE);
         let [guide, timer] = [GUIDE, TIMER].map(|k| Levelling::wants(cx, self.game, k));
         if self.guide.is_some() == guide.is_null() || self.guide.is_some() && self.kept[0].is_other(part(&guide, poe2)) { self.read_guide(&guide, cx) }
@@ -530,6 +552,8 @@ impl Feature for Levelling {
             let now = options(&part(&guide, poe2)["route"]);
             if now != g.progress.options { g.set_options(now); self.kept[0].dirty = true }
         }
+        // What the log said while that one was off: the other goes on from where it is.
+        if !had[0] && self.guide.is_some() || !had[1] && self.timer.is_some() { cx.read_log_again() }
         let by = self.habits(&timer);
         if let Some(t) = &mut self.timer { t.by = by }
         self.save(cx);
@@ -585,7 +609,8 @@ impl Feature for Levelling {
         if topic != topics::DATA { return }
         (self.viscera, self.free) = (None, None);
         self.know_viscera(cx);
-        if !self.poe2() || self.guide.is_none() { return cx.changed() }
+        self.know_free(cx);
+        if !self.poe2() || self.guide.is_none() { self.look_at_build(false, cx); return cx.changed() }
         let game = self.campaign(cx);
         if let Some(g) = &mut self.guide { g.set_game(game); self.kept[0].dirty = true }
         self.after(cx);

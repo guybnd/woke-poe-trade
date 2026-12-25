@@ -12,7 +12,7 @@ use crate::runs::{RowState, Run};
 use crate::timer::Look as Numbers;
 use crate::viscera::Viscera;
 use crate::words::{craft_names, craft_title, duration, kind_icon};
-use gpui::{AnyElement, FontWeight, StrikethroughStyle, StyledText, TextRun, font, relative};
+use gpui::{AnyElement, FontWeight, StrikethroughStyle, StyledText, InteractiveText, TextRun, font, relative};
 use serde_json::json;
 use std::sync::Arc;
 use woke_dock::play::look::{Choice, Look, Readout, Steady, Tone};
@@ -20,7 +20,7 @@ use woke_dock::play::{Held, Id, Ink, PlayEvent, Tool, World};
 use woke_feature::Handle;
 use woke_settings::Game;
 use woke_ui::art;
-use woke_ui::parts::item::{Named, tipped};
+use woke_ui::parts::item::{Named, tipped, tooltip};
 use woke_ui::parts::item_text::from_name;
 use woke_ui::parts::zoomable::across;
 use woke_ui::places::word;
@@ -54,7 +54,7 @@ impl GuideIcon {
         let s = mine(&self.of, w.poe2());
         let run = s.as_ref().and_then(|s| {
             let c = s.guide.as_ref()?;
-            let ticks = self.open || w.kept.contains(GUIDE_ICON) || (seen(c, w) && c.pins.iter().any(|p| p.ticks()));
+            let ticks = w.seen.contains(GUIDE_ICON) && (self.open || w.kept.contains(GUIDE_ICON) || c.pins.iter().any(|p| p.ticks()));
             going(s.timer.as_ref()?).filter(|_| ticks)
         });
         self.next = run.map(|r| next_second(r, w.now));
@@ -123,10 +123,12 @@ impl Tool for GuideIcon {
         let now = (c.peek.as_ref().map(|p| p.0), c.hold);
         // What was before the icon was made is no news.
         let Some(was) = self.heard.replace(now) else { return };
-        if now.0 != was.0 && let Some((_, text)) = &c.peek { w.peek(GUIDE_ICON, text) }
-        if now.1 != was.1 { w.hold(GUIDE_ICON) }
+        if now.0 != was.0 && c.steady.is_none() && let Some((_, text)) = &c.peek { w.peek(GUIDE_ICON, text) }
+        // Back at none: the feature was started again, and nobody pressed.
+        if now.1 != was.1 && now.1 != 0 { w.hold(GUIDE_ICON) }
     }
     fn held(&mut self, _: Option<Held>, w: &mut World) { self.beat(w) }
+    fn sight(&mut self, w: &mut World) { self.beat(w) }
     fn next(&self) -> Option<f64> { self.next }
     fn tick(&mut self, w: &mut World) { self.beat(w) }
 }
@@ -200,11 +202,13 @@ impl Drawn<'_> {
     }
     /// One that is done: on one line, struck through, whole on hover where it's cut.
     fn struck(&self, s: &Step) -> gpui::Stateful<Div> {
-        let (mut line, mut runs) = (String::new(), vec![]);
+        let (mut line, mut runs, mut items) = (String::new(), vec![], vec![]);
         let mut put = |text: &str, face, ink: Rgba, struck: bool| {
             line.push_str(text);
+            let end = line.len();
             let through = struck.then(|| StrikethroughStyle { thickness: px(1.), color: Some(Rgba { a: 0.55, ..FAINT }.into()) });
             runs.push(TextRun { len: text.len(), font: face, color: ink.into(), background_color: None, underline: None, strikethrough: through });
+            end - text.len()..end
         };
         for p in &s.parts {
             let ink = colour(p.kind).unwrap_or(FAINT);
@@ -213,13 +217,18 @@ impl Drawn<'_> {
                 put(&woke_dock::glyph(sign.rsplit(' ').next().unwrap_or(sign)).to_string(), signs, ink, false);
                 put(" ", font(BODY), ink, false);
             }
-            put(&p.text, font(if p.kind == Kind::Dir { NUM } else { BODY }), ink, true);
+            let at = put(&p.text, font(if p.kind == Kind::Dir { NUM } else { BODY }), ink, true);
+            if let Some(of) = (p.kind == Kind::Item).then(|| from_name(&p.text)).flatten() { items.push((at, of)) }
         }
         let drawn = StyledText::new(line.clone()).with_runs(runs);
         let (as_drawn, full) = (drawn.layout().clone(), text(&s.parts));
         let said = full.clone();
+        // An item's own where the mouse is on its name, else the whole step where it's cut.
+        let drawn = InteractiveText::new("words", drawn).tooltip(move |at, w, cx| match items.iter().find(|i| i.0.contains(&at)) {
+            Some((_, of)) => tooltip(of, w, cx),
+            None => (as_drawn.text() != line).then(|| tip(full.clone())(w, cx)),
+        });
         div().id(("done", s.index)).flex_1().min_w_0().truncate().child(drawn).children(word(move || said))
-            .tooltip(move |w, cx| if as_drawn.text() == line { cx.new(|_| gpui::Empty).into() } else { tip(full.clone())(w, cx) })
     }
     /// The steps, joined by a line. The wheel over them moves on or back, as over the icon.
     fn steps(&self) -> Div {
@@ -394,7 +403,7 @@ impl TimerIcon {
     fn beat(&mut self, w: &World) {
         let s = mine(&self.of, w.poe2());
         // Its badge has seconds too.
-        self.next = s.as_ref().filter(|s| self.open || w.kept.contains(TIMER_ICON) || TimerIcon::shows(s, w)).and_then(|s| going(s.timer.as_ref()?)).map(|r| next_second(r, w.now));
+        self.next = s.as_ref().filter(|_| w.seen.contains(TIMER_ICON)).and_then(|s| going(s.timer.as_ref()?)).map(|r| next_second(r, w.now));
     }
 }
 impl Tool for TimerIcon {
@@ -430,6 +439,7 @@ impl Tool for TimerIcon {
     fn opened(&mut self, on: bool, w: &mut World) { self.open = on; self.beat(w) }
     fn changed(&mut self, w: &mut World) { self.beat(w) }
     fn held(&mut self, _: Option<Held>, w: &mut World) { self.beat(w) }
+    fn sight(&mut self, w: &mut World) { self.beat(w) }
     fn next(&self) -> Option<f64> { self.next }
     fn tick(&mut self, w: &mut World) { self.beat(w) }
 }
@@ -440,7 +450,7 @@ impl Tool for TimerIcon {
 pub struct LabIcon { of: Handle<Labs>, open: bool, /** The word it last said, and whether its card was to be held. */ heard: (Option<u32>, bool), new: bool, next: Option<f64> }
 impl LabIcon {
     pub fn new(of: Handle<Labs>) -> LabIcon { LabIcon { of, open: false, heard: (None, false), new: true, next: None } }
-    fn beat(&mut self, w: &World) { self.next = (self.open || w.kept.contains(LAB_ICON)).then_some(w.now + HALF_MINUTE) }
+    fn beat(&mut self, w: &World) { self.next = (w.seen.contains(LAB_ICON) && (self.open || w.kept.contains(LAB_ICON))).then_some(w.now + HALF_MINUTE) }
 }
 impl Tool for LabIcon {
     fn id(&self) -> Id { LAB_ICON }
@@ -492,6 +502,7 @@ impl Tool for LabIcon {
         // By its key: up until the next press.
         if s.held != was.1 && s.held != w.held.contains_key(LAB_ICON) { w.hold(LAB_ICON) }
     }
+    fn sight(&mut self, w: &mut World) { self.beat(w) }
     fn next(&self) -> Option<f64> { self.next }
     fn tick(&mut self, w: &mut World) { self.beat(w) }
 }

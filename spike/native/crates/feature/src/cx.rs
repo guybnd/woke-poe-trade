@@ -25,12 +25,13 @@ pub struct Cx<F: Feature> {
     pub(crate) tick: Option<Instant>,
     /// While it hears a key: whether the overlay was open at the press.
     pub(crate) at_press: Option<bool>,
+    pub(crate) again: bool,
     pub(crate) me: Sender<Msg<F>>,
     files: Option<(Sender<Job>, std::thread::JoinHandle<()>)>,
 }
 
 impl<F: Feature> Cx<F> {
-    pub(crate) fn new(app: Arc<dyn App>, played: Played, me: Sender<Msg<F>>) -> Cx<F> { let prices = no_prices(&played); Cx { app, played, prices, changed: true, tick: None, at_press: None, me, files: None } }
+    pub(crate) fn new(app: Arc<dyn App>, played: Played, me: Sender<Msg<F>>) -> Cx<F> { let prices = no_prices(&played); Cx { app, played, prices, changed: true, tick: None, at_press: None, again: false, me, files: None } }
     pub(crate) fn no_prices(&mut self) { self.prices = no_prices(&self.played) }
 
     /// Its windows and card are drawn anew, from `state`.
@@ -53,6 +54,14 @@ impl<F: Feature> Cx<F> {
     /// `tick` is called once then. One at a time: this replaces the last.
     pub fn tick_in(&mut self, wait: Duration) { self.tick = Some(Instant::now() + wait) }
     pub fn no_tick(&mut self) { self.tick = None }
+
+    // ---- the log ----
+
+    /// Once this is heard, `log` gets the log again as at a start: `Log::Back` with
+    /// `anew`, from `back_to` on. For a feature of several tools when one of them is
+    /// switched on again. Nothing comes before the log of the game played is open:
+    /// that comes by itself.
+    pub fn read_log_again(&mut self) { self.again = true }
 
     // ---- the settings ----
 

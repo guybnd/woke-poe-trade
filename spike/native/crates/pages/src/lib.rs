@@ -154,6 +154,8 @@ pub enum Said {
     ShowMe { kind: String, id: Option<i64>, tab: String, spot: String },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
     FilterKey(String),
+    /// Ctrl+Space's row for a hotkey of a tool that is all the app's, by the key's own name.
+    ToolKey(String),
     /// Ctrl+Space in PoE 2: what the filter does with these items. Told as a
     /// "loot-filter-takes" event.
     FilterTakes(Value),
@@ -364,6 +366,7 @@ impl Pages {
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), id: v["id"].as_i64(), tab: v["tab"].as_str().unwrap_or("").into(), spot: v["spot"].as_str().unwrap_or("").into() } }
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
+        if let Some(target) = v["toolKey"].as_str() { return Said::ToolKey(target.into()) }
         if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative { kind: kind.into(), id: v["id"].as_i64() } }
         if let Some(p) = v.get("priceCheck") {

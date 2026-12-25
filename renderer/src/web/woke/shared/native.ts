@@ -60,6 +60,13 @@ export function filterKeyNatively (what: 'stricter' | 'looser' | 'reload'): bool
   app?.postMessage('!' + JSON.stringify({ filterKey: what }))
   return app != null
 }
+// Ctrl+Space's row for a tool's hotkey, where that tool is all the app's.
+export function toolKeyNatively (wmType: string, target: string): boolean {
+  if (!windowIsNative(wmType)) return false
+  const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
+  app?.postMessage('!' + JSON.stringify({ toolKey: target }))
+  return app != null
+}
 // Ctrl+Space in PoE 2: what the filter it draws does with these items, by key.
 // It answers with a 'loot-filter-takes' event, or not at all without a filter.
 export function askFilterTakes (items: Record<string, object>): void {

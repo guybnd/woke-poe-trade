@@ -36,8 +36,8 @@ pub struct TimerWindow {
     /// Runs quit early are unfolded.
     quits: bool,
     seen: bool,
-    /// Whose timeline the feature was last asked for.
-    asked: Option<i64>,
+    /// Whose timeline the feature was last asked for, and which start of it.
+    asked: (i64, Option<i64>),
     /// The next second.
     beat: Option<Task<()>>,
 }
@@ -79,19 +79,22 @@ impl Body for TimerWindow {
 impl TimerWindow {
     pub fn new(runs: Handle<Levelling>, at: At, _: &mut Window, cx: &mut Context<Self>) -> TimerWindow {
         woke_window::follow(&runs, cx);
-        TimerWindow { runs, at, focus: cx.focus_handle(), tab: Tab::Splits, past: None, view: View::Zones, lit: None, quits: false, seen: false, asked: None, beat: None }
+        TimerWindow { runs, at, focus: cx.focus_handle(), tab: Tab::Splits, past: None, view: View::Zones, lit: None, quits: false, seen: false, asked: (0, None), beat: None }
     }
     /// Its game's: for a moment after the other was started it's still that one's.
     fn now(&self) -> Option<Arc<Shown>> { self.runs.state().filter(|s| (s.game == Game::Poe2) == self.at.poe2) }
     fn looked_back<'a>(&self, t: &'a Times) -> Option<&'a Run> { let id = self.past.filter(|_| self.tab == Tab::Past)?; t.st.history.iter().find(|r| r.id == id) }
     /// The feature reads the timeline that is shown here, and no other.
     fn look(&mut self, cx: &mut Context<Self>) {
-        let of = self.now().filter(|_| self.seen).and_then(|s| {
+        let now = self.now();
+        let since = now.as_ref().map_or(self.asked.0, |s| s.since);
+        let of = now.filter(|_| self.seen).and_then(|s| {
             let t = s.timer.as_ref()?;
             match self.tab { Tab::Splits => None, Tab::Timeline => t.st.run.as_ref().map(|r| r.id), Tab::Past => self.looked_back(t).map(|r| r.id) }
         });
-        if of == self.asked { return }
-        (self.asked, self.lit) = (of, None);
+        if (since, of) == self.asked { return }
+        if of != self.asked.1 { self.lit = None }
+        self.asked = (since, of);
         self.runs.act(Do::Look(of));
         cx.notify();
     }
