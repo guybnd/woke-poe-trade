@@ -247,7 +247,7 @@ import { isWidgetTypeOn } from '../modules'
 import { followChar } from './follow-char'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
-import { fillTool, showNew } from '../shared/fill-defaults'
+import { fillTool, showNew, keepFilled } from '../shared/fill-defaults'
 import type { CampaignRun, RunTimerStore } from './run-timer'
 
 const props = defineProps<{
@@ -267,7 +267,7 @@ if (fillTool(props.config, w => {
   w.run = null
   w.history = []
 })) showNew(wm, props.config)
-migrateRunTimer(props.config)
+keepFilled(() => { migrateRunTimer(props.config) })
 hideWhilePlaying(props.config)
 if (!props.config.lastLogAt) props.config.lastLogAt = Date.now()
 // This start's game: PoE 1 or PoE 2 rules, and that game's runs and PB.

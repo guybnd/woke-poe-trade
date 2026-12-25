@@ -18,7 +18,7 @@ import { defineAsyncComponent, inject, shallowRef, watch } from 'vue'
 import Widget from '@/web/overlay/Widget.vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { onSavedOpen } from '../shared/saved-open'
-import { fillDefaults } from '../shared/fill-defaults'
+import { fillDefaults, keepFilled } from '../shared/fill-defaults'
 import { WATCHERS_EYE_TYPE, initWatchersEyeWidget } from './widget'
 import type { WatchersEyeWidget } from './widget'
 
@@ -28,7 +28,7 @@ const props = defineProps<{
   config: WatchersEyeWidget
 }>()
 
-fillDefaults(props.config, initWatchersEyeWidget)
+keepFilled(() => { fillDefaults(props.config, initWatchersEyeWidget) })
 
 const wm = inject<WidgetManager>('wm')!
 
