@@ -18,6 +18,7 @@ pub mod number;
 pub mod popup;
 pub mod price;
 pub mod reach;
+pub mod saved_tree;
 pub mod search;
 pub mod slider;
 pub mod spark;
