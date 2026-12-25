@@ -2475,7 +2475,7 @@ impl Interactivity {
                         let clicked_state = clicked_state.borrow();
                         self.active = Some(clicked_state.element);
                     }
-                    if self.hover_style.is_some() || self.group_hover_style.is_some() {
+                    if self.hover_style.is_some() || self.group_hover_style.is_some() || self.outlined() {
                         element_state
                             .hover_state
                             .get_or_insert_with(Default::default);
@@ -2788,6 +2788,9 @@ impl Interactivity {
                                             let (at, scroll) = (-scroll.borrow().y, scroll.clone());
                                             bar.paint(at, move |to| scroll.borrow_mut().y = -to, window);
                                         }
+                                        if self.hovered == Some(true) && self.outlined() {
+                                            crate::outline::paint(&style, bounds, window);
+                                        }
 
                                         if let Some(_hitbox) = hitbox {
                                             #[cfg(any(feature = "inspector", debug_assertions))]
@@ -2811,6 +2814,11 @@ impl Interactivity {
                 ((), element_state)
             },
         );
+    }
+
+    /// A line goes round it while the mouse is on it.
+    fn outlined(&self) -> bool {
+        crate::outline::wanted(self.base_style.mouse_cursor)
     }
 
     #[cfg(debug_assertions)]
@@ -3029,7 +3037,7 @@ impl Interactivity {
             || cx.active_drag.is_some() && !self.drag_over_styles.is_empty()
         {
             let hitbox = hitbox.clone();
-            let hover_state = self.hover_style.as_ref().and_then(|_| {
+            let hover_state = (self.hover_style.is_some() || self.outlined()).then_some(()).and_then(|_| {
                 element_state
                     .as_ref()
                     .and_then(|state| state.hover_state.as_ref())

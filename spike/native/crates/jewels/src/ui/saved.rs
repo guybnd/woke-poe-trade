@@ -62,7 +62,7 @@ fn list<T: Sets>(this: &mut T, can: bool, popups: &Entity<Popups>, w: &mut Windo
     let rows = names.into_iter().map(|n| {
         let lit = lit.as_ref() == Some(&n);
         let (load, drop, popups) = (n.clone(), n.clone(), popups.clone());
-        div().placed(SharedString::from(format!("saved-{n}"))).flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).rounded(px(2.)).cursor_pointer().reach().hover(|s| s.bg(WELL)).when(lit, |d| d.text_color(GOLD_HI))
+        div().placed(SharedString::from(format!("saved-{n}"))).flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).rounded(px(2.)).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.bg(WELL)).when(lit, |d| d.text_color(GOLD_HI))
             .child(icon('\u{f02e}', XS).text_color(DIM)).child(div().relative().flex_1().min_w_0().truncate().children(word(|| n.clone())).child(n.clone()))
             .child(icon_button(SharedString::from(format!("remove-{n}")), '\u{f1f8}', format!("Remove {n}")).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.drop_set(drop.to_string(), cx) })))
             .on_click(cx.listener(move |this, _, _, cx| { popups.update(cx, |p, cx| p.close(cx)); this.load_set(load.to_string(), cx) }))

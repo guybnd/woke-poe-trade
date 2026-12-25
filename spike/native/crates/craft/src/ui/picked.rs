@@ -183,7 +183,7 @@ pub fn log(u: &U) -> AnyElement {
     let used: Vec<&crate::Str> = b.steps[1..=b.at].iter().flat_map(|s| if s.uses.is_empty() { s.used.iter().collect::<Vec<_>>() } else { s.uses.iter().collect() }).collect();
     let known: Vec<f64> = used.iter().filter_map(|n| u.worth(n)).collect();
     let n = b.steps.len() - 1;
-    let head = div().placed("log-head").flex().flex_none().items_center().gap(px(8.)).min_h(tall(28.)).px(px(8.)).label(MD).text_color(GOLD).cursor_pointer().reach().hover(|s| s.bg(ROW_LIT)).on_click(u.click(move || Do::Fold(fold.clone())))
+    let head = div().placed("log-head").flex().flex_none().items_center().gap(px(8.)).min_h(tall(28.)).px(px(8.)).label(MD).text_color(GOLD).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.bg(ROW_LIT)).on_click(u.click(move || Do::Fold(fold.clone())))
         .child(caret(open))
         .map(|d| if b.at == 0 { d.child("Craft log").child(grow()) } else { d.child(sign(now, b.at)).child(div().flex_1().min_w_0().truncate().text_color(FG).child(line(&now.note))).when(!now.odds.is_empty(), |d| d.child(help("last-odds", now.odds.clone()))) })
         .child(div().flex().flex_none().items_center().gap(px(4.)).body(SM).text_color(DIM).child(format!("{n} step{}", s(n))).when(!used.is_empty(), |d| d.child("·").child(u.money("spent", (!known.is_empty()).then(|| known.iter().sum()), ""))));

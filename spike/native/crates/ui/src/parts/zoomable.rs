@@ -20,11 +20,11 @@ pub fn zoomable(id: impl Into<ElementId>, picture: Arc<RenderImage>, big: bool, 
     let shown = img(ImageSource::Render(picture));
     div().id(id).relative().size_full().min_h_0().bg(c(0)).overflow_hidden()
         .child(if big {
-            div().placed("picture").size_full().overflow_scroll().track_scroll(&at).cursor_pointer().on_click(move |_, w, cx| click((), w, cx)).tooltip(tip(words.clone()))
+            div().placed("picture").size_full().overflow_scroll().track_scroll(&at).cursor(crate::cursors::FARTHER).on_click(move |_, w, cx| click((), w, cx)).tooltip(tip(words.clone()))
                 // In the middle of the room it doesn't need.
                 .child(div().flex().min_w_full().min_h_full().w(px(w)).h(px(h)).flex_none().items_center().justify_center().child(shown.w(px(w)).h(px(h)).flex_none()))
         } else {
-            div().placed("picture").size_full().flex().items_center().justify_center().cursor_pointer().on_click(move |_, w, cx| click((), w, cx)).tooltip(tip(words.clone()))
+            div().placed("picture").size_full().flex().items_center().justify_center().cursor(crate::cursors::CLOSER).on_click(move |_, w, cx| click((), w, cx)).tooltip(tip(words.clone()))
                 // Never bigger than it is.
                 .child(shown.size_full().max_w(px(w)).max_h(px(h)).object_fit(ObjectFit::Contain))
         })

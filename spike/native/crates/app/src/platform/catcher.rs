@@ -82,7 +82,7 @@ unsafe fn make() -> windows::core::Result<HWND> {
         let w = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, class, PCWSTR::null(), WS_POPUP, 0, 0, 0, 0, None, None, None, None)?;
         // The least that Windows still counts as there: at 0 clicks go through.
         SetLayeredWindowAttributes(w, COLORREF(0), 1, LWA_ALPHA)?;
-        POINTER.store(LoadCursorW(None, IDC_ARROW)?.0 as isize, Ordering::SeqCst);
+        POINTER.store(gpui_platform_windows::cursor_for(gpui::CursorStyle::Arrow, overlay()).map_or(0, |c| c.0 as isize), Ordering::SeqCst);
         Ok(w)
     }
 }

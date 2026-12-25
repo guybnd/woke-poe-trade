@@ -1,0 +1,429 @@
+diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
+index cc1f97b6c..e891815d4 100644
+--- a/spike/native/vendor/gpui/src/elements/div.rs
++++ b/spike/native/vendor/gpui/src/elements/div.rs
+@@ -2475,7 +2475,7 @@ impl Interactivity {
+                         let clicked_state = clicked_state.borrow();
+                         self.active = Some(clicked_state.element);
+                     }
+-                    if self.hover_style.is_some() || self.group_hover_style.is_some() {
++                    if self.hover_style.is_some() || self.group_hover_style.is_some() || self.outlined() {
+                         element_state
+                             .hover_state
+                             .get_or_insert_with(Default::default);
+@@ -2788,6 +2788,9 @@ impl Interactivity {
+                                             let (at, scroll) = (-scroll.borrow().y, scroll.clone());
+                                             bar.paint(at, move |to| scroll.borrow_mut().y = -to, window);
+                                         }
++                                        if self.hovered == Some(true) && self.outlined() {
++                                            crate::outline::paint(&style, bounds, window);
++                                        }
+ 
+                                         if let Some(_hitbox) = hitbox {
+                                             #[cfg(any(feature = "inspector", debug_assertions))]
+@@ -2813,6 +2816,11 @@ impl Interactivity {
+         );
+     }
+ 
++    /// A line goes round it while the mouse is on it.
++    fn outlined(&self) -> bool {
++        crate::outline::wanted(self.base_style.mouse_cursor)
++    }
++
+     #[cfg(debug_assertions)]
+     fn paint_debug_info(
+         &self,
+@@ -3029,7 +3037,7 @@ impl Interactivity {
+             || cx.active_drag.is_some() && !self.drag_over_styles.is_empty()
+         {
+             let hitbox = hitbox.clone();
+-            let hover_state = self.hover_style.as_ref().and_then(|_| {
++            let hover_state = (self.hover_style.is_some() || self.outlined()).then_some(()).and_then(|_| {
+                 element_state
+                     .as_ref()
+                     .and_then(|state| state.hover_state.as_ref())
+diff --git a/spike/native/vendor/gpui/src/gpui.rs b/spike/native/vendor/gpui/src/gpui.rs
+index e4f7a9eba..9fbe2397f 100644
+--- a/spike/native/vendor/gpui/src/gpui.rs
++++ b/spike/native/vendor/gpui/src/gpui.rs
+@@ -63,6 +63,7 @@ mod util;
+ mod view;
+ mod window;
+ mod bars;
++mod outline;
+ mod zoom;
+ 
+ #[cfg(feature = "profiler")]
+@@ -153,6 +154,7 @@ pub use text_system::*;
+ pub use util::{FutureExt, Timeout};
+ pub use view::*;
+ pub use window::*;
++pub use outline::outline_what_is_clicked;
+ pub use bars::{Barred, ScrollBars, with_scroll_bars};
+ pub use zoom::{Palette, Zoomed, recolored, set_text_scale, text_scale, with_text, zoomed};
+ 
+diff --git a/spike/native/vendor/gpui/src/outline.rs b/spike/native/vendor/gpui/src/outline.rs
+new file mode 100644
+index 000000000..56bde9b2b
+--- /dev/null
++++ b/spike/native/vendor/gpui/src/outline.rs
+@@ -0,0 +1,23 @@
++//! The line round what a click would hit, while the mouse is on it: the web's
++//! `:hover { outline: 1px solid; outline-offset: -1px }`, for everything with the pointing hand.
++//! It lies over the content and takes no room, so nothing moves.
++use crate::{Bounds, CursorStyle, Hsla, Pixels, Style, Window, px, quad, transparent_black};
++use std::cell::Cell;
++
++thread_local!(static INK: Cell<Option<Hsla>> = const { Cell::new(None) });
++
++/// Its colour, for every window. None, as at first: no line.
++pub fn outline_what_is_clicked(ink: Option<Hsla>) {
++    INK.set(ink);
++}
++
++pub(crate) fn wanted(cursor: Option<CursorStyle>) -> bool {
++    cursor == Some(CursorStyle::PointingHand) && INK.get().is_some()
++}
++
++pub(crate) fn paint(style: &Style, bounds: Bounds<Pixels>, window: &mut Window) {
++    if let Some(ink) = INK.get().filter(|_| wanted(style.mouse_cursor)) {
++        let round = style.corner_radii.to_pixels(window.rem_size()).clamp_radii_for_quad_size(bounds.size);
++        window.paint_quad(quad(bounds, round, transparent_black(), px(1.), ink, Default::default()));
++    }
++}
+diff --git a/spike/native/vendor/gpui_platform_windows/src/cursors.rs b/spike/native/vendor/gpui_platform_windows/src/cursors.rs
+new file mode 100644
+index 000000000..4cb4e2591
+--- /dev/null
++++ b/spike/native/vendor/gpui_platform_windows/src/cursors.rs
+@@ -0,0 +1,102 @@
++//! Mouse cursors of the app's own drawing, made once for each kind and display scale.
++//!
++//! `draw_cursors` says how one is drawn; a kind it doesn't draw, and one that Windows won't make,
++//! is Windows' own. A cursor made stays for as long as the app runs: Windows may still show one
++//! that nothing here holds any more, and there are only as many as kinds and scales.
++use std::{collections::HashMap, sync::OnceLock};
++
++use gpui_util::ResultExt;
++use parking_lot::Mutex;
++use windows::{
++    Win32::{Foundation::*, Graphics::Gdi::*, UI::HiDpi::*, UI::WindowsAndMessaging::*},
++    core::Owned,
++};
++
++use crate::*;
++use gpui::*;
++
++/// A cursor as it stands on the screen, in its pixels.
++pub struct CursorPicture {
++    /// How wide and high it is.
++    pub side: i32,
++    /// The pixel that points.
++    pub hot: (i32, i32),
++    /// Red, green, blue and alpha, from the top, the colours not yet multiplied by the alpha.
++    pub rgba: Vec<u8>,
++}
++
++/// Draws a cursor at a display scale (1.5 = 150 %).
++pub type DrawCursor = fn(CursorStyle, f32) -> Option<CursorPicture>;
++
++static DRAW: OnceLock<DrawCursor> = OnceLock::new();
++static MADE: Mutex<Option<HashMap<(CursorStyle, u32), Option<SafeCursor>>>> = Mutex::new(None);
++
++/// How the app's cursors are drawn. Said once, before the first window.
++pub fn draw_cursors(draw: DrawCursor) {
++    let _ = DRAW.set(draw);
++}
++
++/// The cursor for this kind on the display `window` is on, for a window that isn't GPUI's.
++pub fn cursor_for(style: CursorStyle, window: HWND) -> Option<HCURSOR> {
++    load_cursor(style, unsafe { GetDpiForWindow(window) })
++}
++
++pub(crate) fn dpi_of(scale: f32) -> u32 {
++    (scale * USER_DEFAULT_SCREEN_DPI as f32).round() as u32
++}
++
++/// The app's own, if it draws this kind.
++pub(crate) fn own_cursor(style: CursorStyle, dpi: u32) -> Option<HCURSOR> {
++    let draw = DRAW.get()?;
++    // Windows says 0 for a window that is gone.
++    let dpi = if dpi == 0 { USER_DEFAULT_SCREEN_DPI } else { dpi };
++    let mut made = MADE.lock();
++    let cursor = made
++        .get_or_insert_default()
++        .entry((style, dpi))
++        .or_insert_with(|| {
++            let picture = draw(style, dpi as f32 / USER_DEFAULT_SCREEN_DPI as f32)?;
++            make(&picture).log_err().map(Into::into)
++        });
++    cursor.as_ref().map(|c| **c)
++}
++
++fn make(p: &CursorPicture) -> anyhow::Result<HCURSOR> {
++    let pixels = p.side.max(0) as usize * p.side.max(0) as usize;
++    anyhow::ensure!(pixels > 0 && p.rgba.len() == pixels * 4, "a cursor of {} pixels has {} bytes", pixels, p.rgba.len());
++    unsafe {
++        let info = BITMAPINFO {
++            bmiHeader: BITMAPINFOHEADER {
++                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
++                biWidth: p.side,
++                // Below zero: the first row is the top one.
++                biHeight: -p.side,
++                biPlanes: 1,
++                biBitCount: 32,
++                biCompression: BI_RGB.0,
++                ..Default::default()
++            },
++            ..Default::default()
++        };
++        let mut bits = std::ptr::null_mut();
++        let colour = Owned::new(CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0)?);
++        let to = std::slice::from_raw_parts_mut(bits as *mut u8, p.rgba.len());
++        for (to, from) in to.chunks_exact_mut(4).zip(p.rgba.chunks_exact(4)) {
++            to.copy_from_slice(&[from[2], from[1], from[0], from[3]]);
++        }
++        // Only read for a picture without alpha, but Windows wants one: all of it see-through.
++        // One bit a pixel, each row a whole number of 16 bits.
++        let mask = vec![0xffu8; (p.side as usize).div_ceil(16) * 2 * p.side as usize];
++        let mask = CreateBitmap(p.side, p.side, 1, 1, Some(mask.as_ptr() as _));
++        anyhow::ensure!(!mask.is_invalid(), "no mask for a cursor");
++        let mask = Owned::new(mask);
++        let icon = CreateIconIndirect(&ICONINFO {
++            fIcon: false.into(),
++            xHotspot: p.hot.0 as u32,
++            yHotspot: p.hot.1 as u32,
++            hbmMask: *mask,
++            hbmColor: *colour,
++        })?;
++        Ok(HCURSOR(icon.0))
++    }
++}
+diff --git a/spike/native/vendor/gpui_platform_windows/src/events.rs b/spike/native/vendor/gpui_platform_windows/src/events.rs
+index c8ea8db18..3158c2f09 100644
+--- a/spike/native/vendor/gpui_platform_windows/src/events.rs
++++ b/spike/native/vendor/gpui_platform_windows/src/events.rs
+@@ -22,8 +22,7 @@ use crate::graphics::GraphicsSession;
+ use crate::*;
+ use gpui::*;
+ 
+-pub(crate) const WM_GPUI_CURSOR_STYLE_CHANGED: u32 = WM_USER + 1;
+-pub(crate) const WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD: u32 = WM_GPUI_CURSOR_STYLE_CHANGED + 1;
++pub(crate) const WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD: u32 = WM_USER + 1;
+ pub(crate) const WM_GPUI_DOCK_MENU_ACTION: u32 = WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD + 1;
+ pub(crate) const WM_GPUI_FORCE_UPDATE_WINDOW: u32 = WM_GPUI_DOCK_MENU_ACTION + 1;
+ pub(crate) const WM_GPUI_KEYBOARD_LAYOUT_CHANGED: u32 = WM_GPUI_FORCE_UPDATE_WINDOW + 1;
+@@ -164,7 +163,7 @@ impl WindowsWindowInner {
+             WM_GETOBJECT => self.handle_wm_getobject(wparam, lparam),
+             WM_GPUI_PRESENTABILITY_CHANGED => self.handle_presentability_changed(wparam),
+             WM_GPUI_FRAME_CHECK => self.handle_frame_check(wparam),
+-            WM_GPUI_CURSOR_STYLE_CHANGED | WM_GPUI_FORCE_UPDATE_WINDOW => {
++            WM_GPUI_FORCE_UPDATE_WINDOW => {
+                 self.handle_gpui_events(handle, msg, wparam, lparam)
+             }
+             #[cfg(feature = "d3d11")]
+@@ -1205,38 +1204,39 @@ impl WindowsWindowInner {
+         None
+     }
+ 
+-    fn handle_cursor_changed(&self, lparam: LPARAM) -> Option<isize> {
+-        let had_cursor = self.state.current_cursor.get().is_some();
+-
+-        self.state.current_cursor.set(if lparam.0 == 0 {
+-            None
+-        } else {
+-            Some(HCURSOR(lparam.0 as _))
+-        });
+-
+-        if had_cursor != self.state.current_cursor.get().is_some() {
+-            unsafe { SetCursor(self.state.current_cursor.get()) };
++    pub(crate) fn set_cursor(&self, cursor: Option<HCURSOR>) {
++        self.state.current_cursor.set(cursor);
++        // Not over the window's own edges, which have the arrows that size it.
++        if self.state.hovered.get()
++            && self.state.cursor_inside.get()
++            && self.state.cursor_visible.load(Ordering::Relaxed)
++        {
++            unsafe { SetCursor(cursor) };
+         }
+-
+-        Some(0)
+     }
+ 
+     fn handle_set_cursor(&self, handle: HWND, lparam: LPARAM) -> Option<isize> {
+-        if unsafe { !IsWindowEnabled(handle).as_bool() }
+-            || matches!(
+-                lparam.loword() as u32,
+-                HTLEFT
+-                    | HTRIGHT
+-                    | HTTOP
+-                    | HTTOPLEFT
+-                    | HTTOPRIGHT
+-                    | HTBOTTOM
+-                    | HTBOTTOMLEFT
+-                    | HTBOTTOMRIGHT
+-            )
+-        {
++        let part = lparam.loword() as u32;
++        let edge = match part {
++            HTLEFT | HTRIGHT => Some(CursorStyle::ResizeLeftRight),
++            HTTOP | HTBOTTOM => Some(CursorStyle::ResizeUpDown),
++            HTTOPLEFT | HTTOPRIGHT | HTBOTTOMLEFT | HTBOTTOMRIGHT => Some(CursorStyle::Arrow),
++            _ => None,
++        };
++        let enabled = unsafe { IsWindowEnabled(handle).as_bool() };
++        self.state.cursor_inside.set(enabled && edge.is_none());
++        if !enabled {
+             return None;
+         }
++        if let Some(edge) = edge {
++            // The corners are Windows' own.
++            if edge == CursorStyle::Arrow {
++                return None;
++            }
++            let own = own_cursor(edge, dpi_of(self.state.scale_factor.get()))?;
++            unsafe { SetCursor(Some(own)) };
++            return Some(0);
++        }
+         let cursor = if self.state.cursor_visible.load(Ordering::Relaxed) {
+             self.state.current_cursor.get()
+         } else {
+@@ -1400,7 +1400,6 @@ impl WindowsWindowInner {
+             return None;
+         }
+         match message {
+-            WM_GPUI_CURSOR_STYLE_CHANGED => self.handle_cursor_changed(lparam),
+             WM_GPUI_FORCE_UPDATE_WINDOW => self.draw_window(handle, true),
+             #[cfg(feature = "d3d11")]
+             WM_GPUI_GPU_DEVICE_LOST => self.handle_device_lost(lparam),
+diff --git a/spike/native/vendor/gpui_platform_windows/src/gpui_platform_windows.rs b/spike/native/vendor/gpui_platform_windows/src/gpui_platform_windows.rs
+index 59a357fef..0d9b04a64 100644
+--- a/spike/native/vendor/gpui_platform_windows/src/gpui_platform_windows.rs
++++ b/spike/native/vendor/gpui_platform_windows/src/gpui_platform_windows.rs
+@@ -1,6 +1,7 @@
+ #![cfg(target_os = "windows")]
+ 
+ mod clipboard;
++mod cursors;
+ mod destination_list;
+ mod dialog;
+ mod direct_manipulation;
+@@ -21,6 +22,7 @@ mod window;
+ mod wrapper;
+ 
+ pub(crate) use clipboard::*;
++pub(crate) use cursors::*;
+ pub(crate) use destination_list::*;
+ pub(crate) use direct_write::*;
+ pub(crate) use dispatcher::*;
+@@ -35,6 +37,7 @@ pub(crate) use vsync::*;
+ pub(crate) use window::*;
+ pub(crate) use wrapper::*;
+ 
++pub use cursors::{CursorPicture, DrawCursor, cursor_for, draw_cursors};
+ pub use events::{key_told, keys_let_go, with_keys_as_held};
+ pub use platform::WindowsPlatform;
+ 
+diff --git a/spike/native/vendor/gpui_platform_windows/src/platform.rs b/spike/native/vendor/gpui_platform_windows/src/platform.rs
+index b6d0a2476..9cbf953f9 100644
+--- a/spike/native/vendor/gpui_platform_windows/src/platform.rs
++++ b/spike/native/vendor/gpui_platform_windows/src/platform.rs
+@@ -123,7 +123,7 @@ impl WindowsPlatformState {
+     fn new() -> Self {
+         let callbacks = PlatformCallbacks::default();
+         let jump_list = JumpList::new();
+-        let current_cursor = load_cursor(CursorStyle::Arrow);
++        let current_cursor = load_cursor(CursorStyle::Arrow, unsafe { windows::Win32::UI::HiDpi::GetDpiForSystem() });
+ 
+         Self {
+             callbacks,
+@@ -1066,14 +1066,26 @@ impl Platform for WindowsPlatform {
+     }
+ 
+     fn set_cursor_style(&self, style: CursorStyle) {
+-        let hcursor = load_cursor(style);
++        let windows: SmallVec<[_; 4]> = self
++            .raw_window_handles
++            .read()
++            .iter()
++            .filter_map(|handle| window_from_hwnd(handle.as_raw()))
++            .collect();
++        // As big as the display of the window under the mouse has it.
++        let scale = windows
++            .iter()
++            .find(|window| window.state.hovered.get())
++            .or(windows.first())
++            .map_or(1.0, |window| window.state.scale_factor.get());
++        let hcursor = load_cursor(style, dpi_of(scale));
+         if self.inner.state.current_cursor.get().map(|c| c.0) != hcursor.map(|c| c.0) {
+-            self.post_message(
+-                WM_GPUI_CURSOR_STYLE_CHANGED,
+-                WPARAM(self.inner.validation_number),
+-                LPARAM(hcursor.map_or(0, |c| c.0 as isize)),
+-            );
+             self.inner.state.current_cursor.set(hcursor);
++            // At once, not by a posted message: Windows asks for the cursor before it tells of a move,
++            // so what the mouse came to rest on would keep the last thing's until it moved again.
++            for window in &windows {
++                window.set_cursor(hcursor);
++            }
+         }
+     }
+ 
+diff --git a/spike/native/vendor/gpui_platform_windows/src/util.rs b/spike/native/vendor/gpui_platform_windows/src/util.rs
+index 10e9034ff..0a1b79fbb 100644
+--- a/spike/native/vendor/gpui_platform_windows/src/util.rs
++++ b/spike/native/vendor/gpui_platform_windows/src/util.rs
+@@ -89,7 +89,11 @@ pub(crate) fn windows_credentials_target_name(url: &str) -> String {
+     format!("zed:url={}", url)
+ }
+ 
+-pub(crate) fn load_cursor(style: CursorStyle) -> Option<HCURSOR> {
++/// The app's own cursor for this kind at this display's scale, else Windows'.
++pub(crate) fn load_cursor(style: CursorStyle, dpi: u32) -> Option<HCURSOR> {
++    if let Some(own) = own_cursor(style, dpi) {
++        return Some(own);
++    }
+     static ARROW: OnceLock<SafeCursor> = OnceLock::new();
+     static IBEAM: OnceLock<SafeCursor> = OnceLock::new();
+     static CROSS: OnceLock<SafeCursor> = OnceLock::new();
+@@ -99,6 +103,8 @@ pub(crate) fn load_cursor(style: CursorStyle) -> Option<HCURSOR> {
+     static SIZENWSE: OnceLock<SafeCursor> = OnceLock::new();
+     static SIZENESW: OnceLock<SafeCursor> = OnceLock::new();
+     static NO: OnceLock<SafeCursor> = OnceLock::new();
++    static MOVE: OnceLock<SafeCursor> = OnceLock::new();
++    static HELP: OnceLock<SafeCursor> = OnceLock::new();
+     let (lock, name) = match style {
+         CursorStyle::IBeam | CursorStyle::IBeamCursorForVerticalLayout => (&IBEAM, IDC_IBEAM),
+         CursorStyle::Crosshair => (&CROSS, IDC_CROSS),
+@@ -114,6 +120,9 @@ pub(crate) fn load_cursor(style: CursorStyle) -> Option<HCURSOR> {
+         CursorStyle::ResizeUpLeftDownRight => (&SIZENWSE, IDC_SIZENWSE),
+         CursorStyle::ResizeUpRightDownLeft => (&SIZENESW, IDC_SIZENESW),
+         CursorStyle::OperationNotAllowed => (&NO, IDC_NO),
++        // GPUI has no word for these two, and Windows no cursor for what these words mean.
++        CursorStyle::DragCopy => (&MOVE, IDC_SIZEALL),
++        CursorStyle::ContextualMenu => (&HELP, IDC_HELP),
+         _ => (&ARROW, IDC_ARROW),
+     };
+     Some(
+diff --git a/spike/native/vendor/gpui_platform_windows/src/window.rs b/spike/native/vendor/gpui_platform_windows/src/window.rs
+index ff79801ac..0be64f73e 100644
+--- a/spike/native/vendor/gpui_platform_windows/src/window.rs
++++ b/spike/native/vendor/gpui_platform_windows/src/window.rs
+@@ -82,6 +82,8 @@ pub struct WindowsWindowState {
+ 
+     pub click_state: ClickState,
+     pub current_cursor: Cell<Option<HCURSOR>>,
++    /// The mouse was last on what the app draws, not on the window's edges.
++    pub cursor_inside: Cell<bool>,
+     /// Shared with [`WindowsPlatformState::cursor_visible`].
+     pub cursor_visible: Arc<AtomicBool>,
+     pub nc_button_pressed: Cell<Option<u32>>,
+@@ -190,6 +192,7 @@ impl WindowsWindowState {
+             force_render_pending: Cell::new(false),
+             click_state,
+             current_cursor: Cell::new(current_cursor),
++            cursor_inside: Cell::new(false),
+             cursor_visible,
+             nc_button_pressed: Cell::new(nc_button_pressed),
+             display: Cell::new(display),

@@ -12,6 +12,7 @@
 //! leaves pictures `out/toolkit-*.png` of the icon that says so.
 //! It takes the keyboard, the mouse and the clipboard for two to four minutes:
 //! only for a PC nobody is using, and never with the game open.
+mod pointer;
 #[allow(dead_code)]
 mod shot;
 use std::collections::BTreeSet;
@@ -418,9 +419,9 @@ fn handed_on(t: &mut Try) {
     t.fresh();
     go(TAKES);
     go((TAKES.0 + 41, TAKES.1 + 23));
-    let hand = unsafe { let mut c = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() }; GetCursorInfo(&mut c).is_ok() && c.hCursor == LoadCursorW(None, IDC_HAND).unwrap() };
+    let over = pointer::now();
     let s = said();
-    t.say("the mouse on a place is seen there, with the hand as its pointer", has(&s, "rig hover 1 true") && hand, format!("{s:?}, hand {hand}"));
+    t.say("the mouse on a place is seen there, with the gold arrow as its pointer", has(&s, "rig hover 1 true") && over.starts_with("gold "), format!("{s:?}, the pointer {over}"));
     click();
     let s = said();
     t.say("a click lands where the mouse is", near(&s, "rig pressed 1", (TAKES.0 + 41, TAKES.1 + 23)) && has(&s, "rig let go 1"), format!("{s:?}"));

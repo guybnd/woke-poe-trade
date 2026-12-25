@@ -192,7 +192,7 @@ impl EyeWindow {
             }
             None => div().relative().flex().flex_none().justify_end().w(wide(58.)).num(SM).text_color(DIM).whitespace_nowrap().children(word(|| range.clone())).child(range.clone()).into_any_element(),
         };
-        div().placed(id("mod")).relative().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(px(4.)).py(px(1.)).border_b_1().border_color(LINE_SOFT).body(SM).cursor_pointer().reach().hover(|s| s.bg(WELL)).when(on_it, |d| d.bg(WELL))
+        div().placed(id("mod")).relative().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(px(4.)).py(px(1.)).border_b_1().border_color(LINE_SOFT).body(SM).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.bg(WELL)).when(on_it, |d| d.bg(WELL))
             .when(self.asked.marked.as_ref() == Some(&m.id), |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(GOLD_HI)))
             .on_click(cx.listener(move |this, _, _, cx| { let key = key.clone(); this.change(move |t| eye::pick(t, &key, !on_it), cx) }))
             .child(tick(if on_it { Tick::On } else { Tick::Off }))
