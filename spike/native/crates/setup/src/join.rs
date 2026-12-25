@@ -8,6 +8,7 @@
 //!   or has nothing in it. Anything else that differs stays ours, and is named.
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashSet};
+use woke_settings::game_fields::{on_top, with_on_top};
 use woke_settings::{Book, Game};
 
 #[derive(Debug, Default, PartialEq)]
@@ -309,7 +310,8 @@ impl Run {
                         w.as_object_mut().expect("a window").retain(|k, _| !crate::import::is_filter_field(k));
                     }
                     if w["byGame"].is_object() || mine[i]["byGame"].is_object() {
-                        same_game(&mut w, &mine[i]);
+                        // With the same game on top as ours.
+                        w = with_on_top(&w, on_top(&mine[i])).into_owned();
                     }
                     let was = fresh.iter().find(|f| f["wmType"] == *kind).unwrap_or(&Value::Null);
                     self.object(&mut mine[i], &w, was, "");
@@ -384,20 +386,4 @@ fn copy_of(a: &Value, b: &Value) -> bool {
 fn label(e: &Value) -> String {
     let text = SAID.iter().chain(&["matcher"]).find_map(|k| e[*k].as_str().filter(|s| !s.is_empty())).unwrap_or("one without a name");
     text.chars().take(40).collect()
-}
-
-/// One game's fields are at the top and the other's under `byGame`
-/// (shared/swap-game-fields.ts): `w` with the same game on top as `like`.
-fn same_game(w: &mut Value, like: &Value) {
-    let top = |v: &Value| v["fieldsGame"].as_str().unwrap_or("poe1").to_string();
-    let (was, game) = (top(w), top(like));
-    if was == game { return }
-    // pob-builds/game-fields.ts, POB_GAME_FIELDS: the only other tool that has them.
-    const FIELDS: &[&str] = &["buildsDir", "pobExe", "pinned", "activeBuild", "followChars", "followOff", "loadouts", "unlinkedSets", "tradeFolders", "buildOrder", "sortBy", "folders", "folderOrder", "closedFolders", "myNotes"];
-    let back = w["byGame"][&game].as_object().cloned().unwrap_or_default();
-    let o = w.as_object_mut().expect("a window");
-    let kept: Map<String, Value> = FIELDS.iter().filter_map(|k| Some((k.to_string(), o.shift_remove(*k)?))).collect();
-    o.extend(back);
-    o.insert("byGame".into(), json!({ was: kept }));
-    o.insert("fieldsGame".into(), game.into());
 }

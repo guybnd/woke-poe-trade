@@ -7,7 +7,7 @@
     <PinLayer />
   </template>
   <ToolkitHealth />
-  <WhatsNew v-if="newsUnseen" />
+  <WhatsNew v-if="newsUnseen || newsAsked != null" />
   <TreeOverlay v-if="!windowIsNative(POB_BUILDS_TYPE)" />
   <AtlasOverlay />
   <OverlayLayer />
@@ -25,7 +25,7 @@
 <script setup lang="ts">
 import HiddenNote from './switchboard/HiddenNote.vue'
 import Dock from './dock/Dock.vue'
-import { nativeDock, pageDock } from './dock/native'
+import { nativeDock, newsAsked, pageDock } from './dock/native'
 import PinLayer from './pins/PinLayer.vue'
 import ToolkitHealth from './dock/ToolkitHealth.vue'
 import OverlayLayer from './ui/OverlayLayer.vue'

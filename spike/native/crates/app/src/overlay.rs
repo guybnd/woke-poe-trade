@@ -665,6 +665,7 @@ impl Overlay {
         platform::send(Cmd::Hotkeys(s.shortcuts()));
         let keys = on("logKeys");
         drop(s);
+        self.tools.update(cx, |t, cx| t.needs(cx));
         self.see_features(cx);
         self.play.icons.update(cx, |p, cx| p.settings(cx));
         self.see_health(cx);
@@ -736,7 +737,7 @@ impl Overlay {
             DockEvent::Search(text) => self.search_for(text, cx),
             DockEvent::Near(kind) => if kind == "woke-loot-filter" { self.filter_from_play("near", "", window, cx) },
             DockEvent::Peek { id, kind } => self.next_time(*id, kind, cx),
-            DockEvent::Page(what) => self.to_page(what, cx),
+            DockEvent::Page(what) => self.dock_page(what, cx),
             DockEvent::Paste(text) => {
                 let at = self.beside_dock(window, cx);
                 self.check_asked(text.clone(), serde_json::Value::Null, at, window, cx);
@@ -906,6 +907,9 @@ impl Overlay {
             // `to` is for a window of ours: a page opens as it was.
             Word::Open(kind, id, to) => self.open_later(self.own_id(id, &kind), &kind, to, cx),
             Word::Show(kind) => self.show_later(&kind, cx),
+            // With no atlas tool there is nothing the page could draw: no browser starts for a note.
+            Word::TreeKey(why) => if self.settings.borrow().widget_on("woke-atlas-strategies") { self.tools.update(cx, |t, cx| t.tree_key(&why, cx)) }
+                else { self.note_at(why, std::time::Duration::from_secs(3), woke_dock::play::notes::Place::Foot, None, cx) },
             Word::Marks(target) => { self.marks_key(&target, cx); }
             Word::Note(text, stays) => self.note_at(text, stays, woke_dock::play::notes::Place::Foot, None, cx),
             Word::PricesAgain => if let Some((m, _)) = &self.market { m.prices.again() },
@@ -942,7 +946,7 @@ impl Overlay {
             ToolsEvent::Changed => { self.see_typed(); self.save_settings(); self.apply_settings(cx); self.stand(cx); self.dock.update(cx, |_, cx| cx.notify()) }
             ToolsEvent::Saved => self.host.flushed(),
             ToolsEvent::Asked(said) => self.asked(said, window, cx),
-            ToolsEvent::SitesReady => { woke_window::site::ready(cx); cx.notify() }
+            ToolsEvent::SitesReady => { self.page_is_up(cx); woke_window::site::ready(cx); cx.notify() }
             ToolsEvent::Site(id, heard) => self.site_said(*id, heard, window, cx),
             ToolsEvent::Link(url) => if woke_pages::desk::is_web(url) { woke_ui::open_link(url, cx) },
             ToolsEvent::Slow(name) => self.opening(name.as_deref(), cx),
@@ -951,7 +955,6 @@ impl Overlay {
                 self.marks_told(icons, cx);
                 // Not about the icons.
                 if icons["kind"].is_string() { return self.playing(cx) }
-                self.dock.update(cx, |d, cx| d.page_looks(&icons["look"], cx));
                 self.play.icons.update(cx, |p, cx| p.from_page(icons.clone(), cx));
             }
             ToolsEvent::Quiet => self.give_back(cx),
@@ -1031,7 +1034,7 @@ impl Overlay {
             self.search_away(cx);
             (self.last, self.carded, self.books, self.newer) = (None, None, None, None);
             // Its page is the other game's; a kept one starts again below.
-            self.tools.update(cx, |t, cx| t.change_game(cx));
+            self.tools.update(cx, |t, cx| t.other_game(cx));
         }
         self.game = game;
         crate::performance::mark(if game == Game::Poe2 { "game poe2" } else { "game poe1" });
@@ -1125,7 +1128,7 @@ impl Overlay {
         if self.game != game {
             self.forget_filter(cx);
             self.search_away(cx);
-            self.tools.update(cx, |t, cx| t.change_game(cx));
+            self.tools.update(cx, |t, cx| t.other_game(cx));
         }
         self.game = game;
         self.settings.borrow_mut().game = settings_game(game);

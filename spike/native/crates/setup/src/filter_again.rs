@@ -69,7 +69,7 @@ pub fn once(kept: &Path, source: impl FnOnce() -> Option<PathBuf>, tables: impl 
         }
         Some(Err(_)) => None,
     };
-    let ours = import::patient(|| read_text(&kept.join(CONFIG))).ok().and_then(|t| parse(&t)).unwrap_or_default();
+    let ours = import::patient(|| read_text(&kept.join(CONFIG))).ok().and_then(|t| import::check(t.clone()).map(|s| s.config).ok().or_else(|| parse(&t))).unwrap_or_default();
     let aside = kept.join(format!("before-import-{}", now_ms()));
     let mut said = vec![];
     for (g, of, name) in games {

@@ -18,7 +18,7 @@ pub const DRAWN: &str = "tree-overlay";
 /// The one time the game's own key opened the tree and nothing was drawn.
 const KEY_TIP: &str = "tree-overlay-key";
 /// To the page: the key, with what to say if its atlas tree isn't open either.
-const PAGE_KEY: &str = "tree-key";
+pub const PAGE_KEY: &str = "tree-key";
 const SAID: Duration = Duration::from_secs(3);
 const TIP: Duration = Duration::from_secs(8);
 /// For a card over the tree to fade, before the screen is read.

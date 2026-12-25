@@ -11,7 +11,6 @@ import { drawn, heard, picture, saved, time, truth } from './over.mjs'
 
 const show = v => JSON.stringify(v)
 const ESSENCES = 'Ctrl+Alt+W', ONCE = 'Ctrl+Alt+E', WATCH = 'Ctrl+Alt+Q', CHECK = 'Ctrl+D'
-const SESSIONS = 'woke-session-analytics'
 
 /** A session in which no site is ever asked, with `more` changes to its settings. */
 export async function played (ctx, o = {}) {
@@ -201,10 +200,6 @@ const parts = [
 const mods = [
   part('map-mods-off-the-screen', 60, "Entering a map with the game's own mod list open: Sessions has every mod of the picture for that map.", "A map's tooltip isn't read, in today's app neither: its mods come from the copied item. The read waits 3 seconds by design, so it isn't timed.", async (p, finds, ctx, s) => {
     const name = 'area-mods-real-1', want = [...truth(ctx, name).mods].sort()
-    // Its records start with its window, as in today's app.
-    await p.must(SESSIONS, 'sessions')
-    await sleep(1500)
-    if (!await p.overlay(false)) throw new NotReached("the overlay didn't shut")
     await scene(p, picture(ctx, name), [1280, 1200])
     ctx.logged(s.kept, 1, ['Generating level 83 area "MapWorldsBeach" with seed 43', ': You have entered Beach.'])
     const file = () => fs.readdirSync(s.kept, { recursive: true }).find(f => /woke-death-recap[\\/]deaths\.json$/.test(f))

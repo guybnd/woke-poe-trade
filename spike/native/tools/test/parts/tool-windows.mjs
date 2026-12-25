@@ -6,14 +6,14 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
-import { middle, part, player } from '../player.mjs'
+import { middle, part, player, start } from '../player.mjs'
 import { Picture, cross, grown } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import craftWindows, { CRAFT, GEMS } from './craft-windows.mjs'
 import { HOST, LIB, PAGED, moveWindow, mustLibrary } from './library-window.mjs'
 import marketWindows, { DECKS, DUST, FLIPS, MARKET } from './market-windows.mjs'
 import { CORES, ESSENCE, SOLVER, WICKER } from './scan-results.mjs'
-import { IN, button, config, page as settingsPage, shutSettings, text as settingsText, write as writeRow } from './settings-page.mjs'
+import { IN, ITEMS, button, config, page as settingsPage, shutSettings, text as settingsText, write as writeRow } from './settings-page.mjs'
 import tradeWindows from './trade-windows.mjs'
 import { SEARCHES, TRADES, inBox, mustWindow, openWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
 import { wants } from './windows.mjs'
@@ -53,7 +53,7 @@ export const EVERY = [
   ['woke-watchers-eye', "watcher's eye", '[data-qa="we-add-open"]', 1]
 ].map(([type, name, sign, game]) => ({ type, name, sign, game }))
 /** Drawn by the app itself: what looks into a window on the page doesn't find them there. */
-const OWN = [TRADES, SEARCHES, MARKET, FLIPS, DECKS, DUST, ESSENCE, CORES, WICKER, SOLVER, CRAFT, GEMS, 'woke-scrying', 'woke-pob-builds', 'woke-challenges', 'woke-regex-library', 'woke-boss-runs', 'woke-map-mods', 'woke-mechanics']
+const OWN = [TRADES, SEARCHES, MARKET, FLIPS, DECKS, DUST, ESSENCE, CORES, WICKER, SOLVER, CRAFT, GEMS, 'woke-scrying', 'woke-pob-builds', 'woke-challenges', 'woke-regex-library', 'woke-session-analytics', 'woke-boss-runs', 'woke-map-mods', 'woke-mechanics']
 /** Those that the tools' page draws. */
 export const TOOLS = EVERY.filter(t => !OWN.includes(t.type))
 const nameOf = type => EVERY.find(t => t.type === type).name
@@ -448,10 +448,79 @@ export const SETTINGS = {
   tools: all,
   bare: (c, game) => { all(c, game); c.widgets = c.widgets.filter(w => !['woke-campaign', 'woke-mechanics'].includes(w.wmType)) }
 }
+/** Nothing on PAGE-NEEDS.md counts, and what is left ends sooner than for a player. */
+const ENDS = 20
+const needed = part('page-only-when-needed', 300, "With nothing switched on that needs the tools' page, the app starts without it. It comes for a tool of it from All tools, and not for a map checked by key or for Ctrl + Space, which are the app's own; it ends some time after the last one is shut, and not while something typed is in it.",
+  "That it isn't started for a player: some of what it does by itself isn't native yet (PAGE-NEEDS.md). How long it stays there: 5 minutes, here 20 s.", async (p, finds, ctx, s) => {
+    const there = async () => { try { return (await p.pages()).some(t => t.type === 'page' && t.url.includes('woke.invalid')) } catch { return false } }
+    const line = words => s.log.some(l => l.includes(words)), told = [], first = PAGED.name
+    if (!line('app: tools: ')) throw new NotReached('the app says nothing of the page: a build from before PAGE-NEEDS.md')
+    finds.check('the app finds nothing that needs the page', line('tools: nothing needs the page with no tool open'), s.log.filter(l => l.includes('needed with no tool open')).at(-1))
+    await sleep(8000)
+    finds.check("the page isn't started with the app", !await there())
+    /** From the press until it's drawn, with no browser running. */
+    const cold = async (what, press, type) => {
+      if (await there()) throw new NotReached(`the page still runs before ${what}`)
+      p.mark()
+      const from = Date.now()
+      await press()
+      const page = await p.wait(there, 15000, 30)
+      if (!finds.check(`${what} starts the page`, page)) return false
+      await p.look()
+      const up = await p.wait(() => p.shows(type), 15000, 30)
+      const ms = Date.now() - from
+      told.push(`${what}: ${ms} ms${p.since().filter(l => l.includes('tools: drawn')).map(l => `, ${l.slice(l.indexOf('drawn'))}`).join('')}`)
+      return finds.check(`and it's there with what was pressed (${what})`, up, `after ${ms} ms`)
+    }
+    /** The game in front, and the page goes. */
+    const ends = async what => {
+      p.mark()
+      await p.tidy()
+      const over = await p.wait(async () => p.said('tools: nothing needs the page any more, it ends') && !await there(), (ENDS + 20) * 1000, 300)
+      return finds.check(`the page ends after ${what}`, over, p.since().filter(l => l.includes('tools: ')).slice(-4).join(' / '))
+    }
+    if (!await cold('a tool from All tools', async () => {
+      await p.overlay(true)
+      await p.allTools()
+      await p.act(`type ${first}`)
+      await sleep(350)
+      await p.key('Enter')
+    }, PAGED.type)) return
+    // Again, soon: no new page.
+    await p.tidy()
+    await sleep(5000)
+    finds.check('soon after it is still there', await there())
+    finds.check('and opens it again at once', await p.open(PAGED.type, first) && !p.said('the page loads'))
+    if (!await ends('the last tool was shut')) return
+
+    // One that the app draws itself.
+    await p.item(ITEMS[ctx.game].map)
+    await p.key('Alt+M')
+    finds.check('a map is checked by key', await p.wait(() => !!windowOf(p, 'woke-map-check'), 6000))
+    await sleep(3000)
+    finds.check('and that starts no page', !await there())
+    if (!await p.overlay(false)) throw new NotReached('the game is not in front')
+    await p.key('Ctrl+Space')
+    finds.check('search opens by its key', await p.wait(() => !!searchUp(p), 6000))
+    await sleep(3000)
+    finds.check('and that starts no page either', !await there())
+    await p.tidy()
+    // Something half written stays in the box of a tool that is shut.
+    if (!await p.open(PAGED.type, first)) throw new NotReached(`${first} didn't open after it`)
+    await p.press('[data-qa="megalo-filter"] input, input[data-qa="megalo-filter"]', PAGED.type)
+    await p.act('type a')
+    await sleep(400)
+    p.mark()
+    await p.tidy()
+    const held = await p.wait(() => p.said("tools: the page doesn't end yet, this one holds something typed"), (ENDS + 20) * 1000, 300)
+    finds.check('something typed keeps the page', held && await there(), p.since().filter(l => l.includes('tools: ')).slice(-4).join(' / '))
+    fs.appendFileSync(path.join(ctx.results, 'cold-open.md'), `PoE ${ctx.game}\n\n${told.join('\n\n')}\n\n`)
+  }, { covers: [] })
 export default [
   ...tradeWindows,
   ...craftWindows,
   ...marketWindows,
+  { name: 'page-only-when-needed', page: true, start: 60000, open: start(ctx => ({ run: 'tools', page: false, title: `Woke page ${ctx.game}`, saved: true, env: { WOKE_PAGE_DONE: 'all', WOKE_PAGE_ENDS: String(ENDS) }, change: c => all(c, ctx.game) })), parts: [needed] },
   { name: 'tool-windows', page: true, start: 90000, open: open(() => ({})), parts: [others, link, data] },
   { name: 'tool-windows-bare', page: true, start: 90000, open: open(ctx => ({ change: c => SETTINGS.bare(c, ctx.game) })), parts: [campaign] },
   { name: 'tool-windows-poe1', page: true, games: [1], start: 90000, open: open(() => ({})), parts: [eight] },

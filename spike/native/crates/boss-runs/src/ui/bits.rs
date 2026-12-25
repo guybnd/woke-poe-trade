@@ -28,7 +28,8 @@ impl Money {
         let d = div().placed(id).flex().flex_none().num(size);
         match chaos {
             Some(c) => d.child(price_text(&words::cost(&self.rates, c), size.into(), self.poe2)),
-            None => d.text_color(FAINT).child("\u{2014}").tooltip(tip("No poe.ninja price yet")),
+            // Its menu has the units as well.
+            None => d.text_color(FAINT).child(price_text("\u{2014}", size.into(), self.poe2)).tooltip(tip("No poe.ninja price yet")),
         }
     }
 }

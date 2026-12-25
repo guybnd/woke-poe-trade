@@ -52,6 +52,7 @@
       app.addEventListener('message', e => {
         if (typeof e.data !== 'string') return
         if (e.data[0] === '!') { const said = JSON.parse(e.data.slice(1)); if (said.has) this.kept.has(said.has); else heard(said); return }
+        holds.heard(e.data)
         if (/^\{"name":"MAIN->(CLIENT::config-changed|OVERLAY::woke-dock)"/.test(e.data)) { told = performance.now(); files.length = 0 }
         let text = e.data
         if (text.includes('"px":')) {
@@ -76,6 +77,7 @@
 
     send (text) {
       const name = /^\{"name":"([^"]+)"/.exec(text)?.[1]
+      if (name === 'CLIENT->MAIN::woke-request') holds.asked(text)
       if (name === 'CLIENT->MAIN::save-config' || name === 'CLIENT->MAIN::config-flushed') {
         if (this.kept.said(name, JSON.parse(text).payload)) return
       }

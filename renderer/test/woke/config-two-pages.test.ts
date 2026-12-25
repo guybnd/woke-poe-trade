@@ -73,7 +73,7 @@ async function page (isElectron: boolean) {
     c: m.AppConfig as () => { fontSize: number, windowTitle: string, showAttachNotification: boolean },
     save: m.saveConfig as () => void,
     quiet: m.saveConfigQuietly,
-    filledIn: m.saveFilledIn,
+    filledIn: m.configFilledIn,
     breakLine: () => { line.up.length = 0; line.down.length = 0; host.onLineBack() }
   }
 }
@@ -169,20 +169,18 @@ describe.each(['poe1', 'poe2'] as const)('%s', (game) => {
     expect(filterIn(c)).toMatchObject({ strictAuto: 'new', byGame: { [other]: { strictAuto: other } } })
     expect(filterIn(a.c()).strictAuto).toBe('new')
   })
-  it('a default that tools fill in after the start is no change of a tab', async () => {
+  it.each(['overlay', 'tab'])('a default that tools fill in after the start is no change of the page (changed in the %s)', async (changes) => {
     const [a, tab] = await oldFile()
     type W = { widgets: Array<{ wmType: string, level?: number }> }
     const filter = (p: typeof a) => (p.c() as never as W).widgets.find(w => w.wmType === 'woke-loot-filter')!
     // Each tool's code loads after the page has started.
-    for (const p of [a, tab]) filter(p).level = 2
-    a.filledIn(); run()
-    filter(a).level = 5; a.save(); run()
-    tab.save(); run()
+    for (const p of [a, tab]) { filter(p).level = 2; p.filledIn() }
+    expect(a.line.up, 'nothing is saved for it').toEqual([])
+    filter(changes === 'overlay' ? a : tab).level = 5
+    ;(changes === 'overlay' ? a : tab).save(); run()
+    ;(changes === 'overlay' ? tab : a).save(); run()
     expect(filter(a).level).toBe(5)
     expect((await onDisk() as W).widgets.find(w => w.wmType === 'woke-loot-filter')!.level).toBe(5)
-    // Nothing to fill in: nothing is saved.
-    a.filledIn()
-    expect(a.line.up).toEqual([])
   })
   it('a page of the other game (setup) that saves at the same moment mixes nothing', async () => {
     const [a] = await oldFile()

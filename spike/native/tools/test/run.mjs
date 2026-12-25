@@ -35,6 +35,7 @@ import campaign from './parts/campaign.mjs'
 import ctrlSpace from './parts/ctrl-space.mjs'
 import bossRuns from './parts/boss-runs.mjs'
 import smallTools from './parts/small-tools.mjs'
+import sessions from './parts/sessions.mjs'
 import mapMods from './parts/map-mods.mjs'
 import itemInfo from './parts/item-info.mjs'
 import scanResults from './parts/scan-results.mjs'
@@ -42,7 +43,7 @@ import builds from './parts/builds.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods, ...itemInfo, ...scanResults, ...smallTools, ...builds, ...ctrlSpace]
+export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods, ...itemInfo, ...scanResults, ...sessions, ...smallTools, ...builds, ...ctrlSpace]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {

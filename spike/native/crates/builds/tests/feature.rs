@@ -58,6 +58,18 @@ fn files_move_with_all_that_names_them() {
     }
 }
 
+/// The Toolkit warns of it, with no window open.
+#[test]
+fn the_one_in_use_is_not_there() {
+    for g in GAMES {
+        let r = three("lost", g, json!({ "activeBuild": "lost.xml" }));
+        let s = r.until("why", |s| s.unread.is_some());
+        assert!(s.in_use.is_none());
+        r.act(Do::Use("a.xml".into()));
+        r.until("another", |s| s.in_use.is_some() && s.unread.is_none());
+    }
+}
+
 #[test]
 fn builds_go_and_come_back() {
     for g in GAMES {

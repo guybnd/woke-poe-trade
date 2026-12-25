@@ -1,0 +1,882 @@
+{
+ "singles": [
+  {
+   "wmId": 0,
+   "wmType": "woke-map-check",
+   "wmTitle": "",
+   "wmWants": "hide",
+   "wmZorder": "exclusive",
+   "wmFlags": [
+    "hide-on-blur",
+    "menu::skip"
+   ],
+   "anchor": {
+    "pos": "cl",
+    "x": 50,
+    "y": 50
+   },
+   "moved": false
+  },
+  {
+   "wmId": 0,
+   "wmType": "woke-session-analytics",
+   "wmTitle": "Sessions",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   },
+   "unit": "div",
+   "range": "league",
+   "bosses": true
+  },
+  {
+   "wmId": 0,
+   "wmType": "woke-stacked-decks",
+   "wmTitle": "Stacked decks",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tc",
+    "x": 50,
+    "y": 12
+   },
+   "session": null,
+   "seenUntil": 0,
+   "seenLines": [],
+   "ended": [],
+   "hitDiv": 1,
+   "hitPopup": true,
+   "hitSound": false,
+   "cheapUnder": 2,
+   "countCheap": true
+  },
+  {
+   "wmId": 0,
+   "wmType": "woke-poe-re",
+   "wmTitle": "poe.re",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur",
+    "menu::skip"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   }
+  },
+  {
+   "wmId": 0,
+   "wmType": "woke-megalo",
+   "wmTitle": "Jewel searcher",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   },
+   "source": "pob",
+   "edits": {},
+   "picks": {},
+   "mode": "count",
+   "need": 2,
+   "minWeight": null,
+   "maxDiv": null,
+   "tab": "megalo",
+   "pale": {
+    "tags": [],
+    "picks": [],
+    "mode": "tier",
+    "need": 2,
+    "maxDiv": null
+   },
+   "rare": {
+    "poe1": {
+     "pool": "jewels",
+     "tags": null,
+     "picks": {},
+     "mode": "weight",
+     "need": 2,
+     "minWeight": null,
+     "maxDiv": null
+    },
+    "poe2": {
+     "pool": "jewels",
+     "tags": null,
+     "picks": {},
+     "mode": "weight",
+     "need": 2,
+     "minWeight": null,
+     "maxDiv": null
+    },
+    "saved": {}
+   },
+   "timeless": {
+    "jewel": null,
+    "conqueror": null,
+    "socket": null,
+    "whole": false,
+    "maxDiv": null,
+    "wants": {}
+   }
+  },
+  {
+   "wmId": 0,
+   "wmType": "woke-forbidden",
+   "wmTitle": "Forbidden pair finder",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   },
+   "source": "pob",
+   "pickClass": "Witch"
+  },
+  {
+   "wmId": 0,
+   "wmType": "woke-scrying",
+   "wmTitle": "Scrying",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   },
+   "selected": null,
+   "sort": "gain",
+   "cardsPerMap": 3,
+   "fromMap": null
+  },
+  {
+   "wmId": 0,
+   "wmType": "woke-watchers-eye",
+   "wmTitle": "Watcher's Eye finder",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   },
+   "auras": [],
+   "offAuras": [],
+   "picks": [],
+   "atLeast": null,
+   "saved": []
+  },
+  {
+   "wmId": 0,
+   "wmType": "woke-craft",
+   "wmTitle": "Craft",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "hide-on-blur"
+   ],
+   "anchor": {
+    "pos": "cl",
+    "x": 50,
+    "y": 50
+   },
+   "moved": false,
+   "hotkey": "Alt + C",
+   "pinned": false,
+   "action": null,
+   "omens": [],
+   "lastBase": null,
+   "lastLevel": null
+  }
+ ],
+ "search": {
+  "wmId": 0,
+  "wmType": "woke-search",
+  "wmTitle": "",
+  "wmWants": "hide",
+  "wmZorder": "exclusive",
+  "wmFlags": [
+   "hide-on-blur",
+   "menu::skip"
+  ],
+  "anchor": {
+   "pos": "tc",
+   "x": 50,
+   "y": 16
+  },
+  "hotkey": "Ctrl + Space"
+ },
+ "filter": {
+  "wmId": 0,
+  "wmType": "woke-loot-filter",
+  "wmTitle": "Loot filter",
+  "wmWants": "hide",
+  "wmZorder": null,
+  "wmFlags": [
+   "invisible-on-blur"
+  ],
+  "anchor": {
+   "pos": "tl",
+   "x": 10,
+   "y": 12
+  },
+  "sampleHotkey": "Alt + F",
+  "editorHotkey": "Alt + Shift + F",
+  "reloadHotkey": "Ctrl + Alt + F",
+  "folder": "",
+  "sourceName": "",
+  "sourceOnline": false,
+  "sourceTitle": "",
+  "saveMode": "copy",
+  "reloadViaChat": true,
+  "reloadWhenSafe": true,
+  "edits": [],
+  "fallbackAreaLevel": 83,
+  "buildRules": {
+   "gems": true,
+   "links": true,
+   "uniques": true,
+   "bases": false,
+   "hideWeapons": false
+  },
+  "safetyNet": {
+   "on": true,
+   "minChaos": 20
+  },
+  "neversink": {
+   "on": false,
+   "level": 1
+  },
+  "strictAuto": {
+   "on": true,
+   "paused": false,
+   "ladder": [
+    {
+     "from": 1,
+     "level": 1
+    },
+    {
+     "from": 65,
+     "level": 2
+    },
+    {
+     "from": 75,
+     "level": 3
+    },
+    {
+     "from": 80,
+     "level": 4
+    }
+   ]
+  },
+  "rules": [],
+  "presets": {
+   "cheapCurrency": {
+    "on": false,
+    "chaos": 1
+   },
+   "chaosRecipe": {
+    "on": false,
+    "slots": [
+     "body",
+     "helmet",
+     "gloves",
+     "boots",
+     "belt",
+     "amulet",
+     "ring",
+     "weapon"
+    ]
+   },
+   "quiet": {
+    "on": false,
+    "keepTiers": 2
+   },
+   "bigger": {
+    "on": false,
+    "size": 36
+   },
+   "colourBlind": {
+    "on": false
+   },
+   "sixSockets": {
+    "on": false
+   },
+   "dust": {
+    "on": false,
+    "fromPrices": false,
+    "line": 5000
+   },
+   "hideGear": {
+    "on": false
+   },
+   "cheapCards": {
+    "on": false,
+    "chaos": 2
+   },
+   "lowMaps": {
+    "on": false,
+    "tier": 14
+   },
+   "hideFlasks": {
+    "on": false
+   },
+   "cheapUniques": {
+    "on": false,
+    "chaos": 1
+   },
+   "chancing": {
+    "on": true,
+    "div": 2,
+    "off": [],
+    "extra": []
+   },
+   "cheapSplinters": {
+    "on": false,
+    "chaos": 1
+   },
+   "msBoots": {
+    "on": false
+   },
+   "hideRgb": {
+    "on": false
+   },
+   "vendorQuality": {
+    "on": false
+   },
+   "volume": {
+    "on": false,
+    "percent": 60
+   },
+   "beams": {
+    "on": false,
+    "keepTiers": 2
+   },
+   "weapons": {
+    "on": false,
+    "archetype": "auto",
+    "classes": []
+   },
+   "look": {
+    "on": false,
+    "size": 100,
+    "background": 100,
+    "colour": 100
+   },
+   "lowTiers": {
+    "on": false,
+    "tier": 3
+   },
+   "gear": {
+    "on": false,
+    "show": {
+     "build": {
+      "magic": 0,
+      "rare": 0
+     },
+     "exotic": {
+      "magic": 0,
+      "rare": 0
+     },
+     "r1": {
+      "magic": 3,
+      "rare": 3
+     },
+     "r2": {
+      "magic": 4,
+      "rare": 4
+     },
+     "r3": {
+      "magic": 5,
+      "rare": 5
+     },
+     "any": {
+      "magic": 4,
+      "rare": 4
+     }
+    },
+    "quality": {
+     "on": false,
+     "min": {
+      "build": 21,
+      "exotic": 0,
+      "r1": 24,
+      "r2": 24,
+      "r3": 28,
+      "any": 30
+     }
+    },
+    "moves": {},
+    "build": {
+     "auto": true,
+     "extra": [],
+     "removed": []
+    },
+    "look": {
+     "rarityText": true,
+     "magic": {},
+     "rare": {},
+     "quality": {}
+    },
+    "slots": {}
+   },
+   "weights": {
+    "on": true,
+    "need": 13.93,
+    "mult": {
+     "x1": 64,
+     "x2": 56,
+     "r1": 5.278,
+     "r2": 2.828,
+     "r3": 1.2,
+     "r0": 0.5,
+     "rj": 0.1,
+     "wr": 1,
+     "wm": 1,
+     "wn": 0.5,
+     "wc": 0.25,
+     "w86": 1,
+     "t1": 1,
+     "t2": 2,
+     "t3": 3,
+     "t4": 6,
+     "t5": 8,
+     "mt1": 1,
+     "mt2": 2,
+     "mt3": 3,
+     "mt4": 6,
+     "mt5": 8,
+     "i68": 0.5743,
+     "i75": 0.7071,
+     "i83": 1,
+     "i86": 2,
+     "infl": 2,
+     "eld": 2,
+     "q21": 1,
+     "q22": 1.4,
+     "q23": 2,
+     "q24": 4,
+     "q25": 6,
+     "q26": 8,
+     "q27": 10.5,
+     "q28": 14,
+     "q29": 18,
+     "q30": 24,
+     "fract": 8,
+     "synth": 8,
+     "fated": 2,
+     "abyss": 4,
+     "strand": 3,
+     "ench": 3,
+     "xsock": 32,
+     "cruc": 6,
+     "mirr": 0.5,
+     "l4": 1,
+     "l5": 2,
+     "l6": 32,
+     "rgb": 1.2,
+     "cp": 0.35,
+     "ci": 2,
+     "dc": 8,
+     "big": 0.7,
+     "tiny": 1.4,
+     "old": 0.25,
+     "ig1": 3,
+     "ig2": 2,
+     "ig3": 1.4,
+     "idr": 1.5,
+     "idm": 1.5
+    },
+    "always": [
+     "xsock",
+     "x1",
+     "x2"
+    ],
+    "loud": [
+     32,
+     73.52,
+     256
+    ],
+    "look": {
+     "border": [
+      "xsock",
+      "qual",
+      "synth",
+      "fract",
+      "infl",
+      "eld",
+      "abyss",
+      "ench",
+      "l6",
+      "cruc",
+      "strand",
+      "l5",
+      "fated",
+      "mirr",
+      "corr",
+      "tier"
+     ],
+     "bg": [
+      "score"
+     ],
+     "text": [
+      "i86",
+      "exotic",
+      "rarity"
+     ]
+    },
+    "ranks": {},
+    "bases": {},
+    "off": [],
+    "cases": {},
+    "caseOff": [],
+    "caseAlways": [],
+    "flaskLine": 4,
+    "flasks": {
+     "flasks": {
+      "rank": {
+       "r1": 8,
+       "r2": 4,
+       "r3": 2,
+       "rj": 0.1
+      },
+      "q": [
+       1.41,
+       1.74,
+       2.14,
+       2.64,
+       3.25,
+       4,
+       4.92,
+       6.06,
+       7.46,
+       9.19,
+       11.31
+      ],
+      "i85": 2,
+      "need": 4,
+      "loud": [
+       2,
+       4,
+       8
+      ],
+      "off": []
+     },
+     "tinctures": {
+      "rank": {
+       "r1": 8,
+       "r2": 4,
+       "r3": 2,
+       "rj": 0.1
+      },
+      "q": [
+       1.41,
+       1.74,
+       2.14,
+       2.64,
+       3.25,
+       4,
+       4.92,
+       6.06,
+       7.46,
+       9.19,
+       11.31
+      ],
+      "i85": 2,
+      "need": 4,
+      "loud": [
+       2,
+       4,
+       8
+      ],
+      "off": []
+     },
+     "charms": {
+      "rank": {
+       "r1": 8,
+       "r2": 4,
+       "r3": 2,
+       "rj": 0.1
+      },
+      "q": [
+       1.41,
+       1.74,
+       2.14,
+       2.64,
+       3.25,
+       4,
+       4.92,
+       6.06,
+       7.46,
+       9.19,
+       11.31
+      ],
+      "i85": 2,
+      "need": 4,
+      "loud": [
+       2,
+       4,
+       8
+      ],
+      "off": []
+     },
+     "lifemana": {
+      "rank": {
+       "r1": 8,
+       "r2": 4,
+       "r3": 2,
+       "rj": 0.1
+      },
+      "q": [
+       1.41,
+       1.74,
+       2.14,
+       2.64,
+       3.25,
+       4,
+       4.92,
+       6.06,
+       7.46,
+       9.19,
+       11.31
+      ],
+      "i85": 2,
+      "need": 4,
+      "loud": [
+       2,
+       4,
+       8
+      ],
+      "off": []
+     }
+    },
+    "lineV": 1,
+    "v": 13
+   },
+   "currency": {
+    "on": true,
+    "line": 0.02,
+    "from": [
+     0.1,
+     0.3,
+     1,
+     6
+    ],
+    "bias": {},
+    "items": {},
+    "steps": {},
+    "cats": {},
+    "offBy": {
+     "all": []
+    },
+    "rulers": {
+     "currency": [
+      0.1,
+      0.25,
+      1,
+      2.5,
+      10
+     ]
+    },
+    "mult": null,
+    "catMode": {},
+    "faint": {
+     "on": false,
+     "until": 1.25
+    },
+    "mapFrom": 1,
+    "gold": [
+     1,
+     500,
+     3000,
+     10000,
+     50000
+    ],
+    "slotV": 1
+   },
+   "clusterPrices": {
+    "on": true,
+    "top": 100,
+    "good": 15,
+    "pins": {}
+   }
+  },
+  "netDismissed": {},
+  "noticesOff": [],
+  "noticesSeen": {},
+  "stricterHotkey": "Alt + BracketRight",
+  "looserHotkey": "Alt + BracketLeft",
+  "profiles": [],
+  "activeProfile": 1
+ },
+ "essence": {
+  "wmId": 0,
+  "wmType": "woke-essence-scan",
+  "wmTitle": "Essence scan",
+  "wmWants": "hide",
+  "wmZorder": null,
+  "wmFlags": [
+   "invisible-on-blur"
+  ],
+  "anchor": {
+   "pos": "tr",
+   "x": 98,
+   "y": 30
+  },
+  "hotkey": "Alt + V",
+  "onceHotkey": null,
+  "flagTypes": [
+   "Misery",
+   "Envy",
+   "Dread",
+   "Scorn"
+  ],
+  "valueAlertChaos": 50,
+  "autoInMaps": false,
+  "iconWhenOff": true
+ },
+ "runeshape": {
+  "wmId": 0,
+  "wmType": "woke-runeshape-scan",
+  "wmTitle": "Expedition Solver",
+  "wmWants": "hide",
+  "wmZorder": null,
+  "wmFlags": [
+   "invisible-on-blur"
+  ],
+  "anchor": {
+   "pos": "tr",
+   "x": 98,
+   "y": 30
+  },
+  "hotkey": null,
+  "scanHotkey": "Alt + Q",
+  "carryHotkey": "Alt + U",
+  "resetHotkey": "Ctrl + Alt + G",
+  "weights": {},
+  "carried": [],
+  "glyphs": [],
+  "showPrices": true,
+  "showRumours": true,
+  "area": null
+ },
+ "library": {
+  "wmId": 0,
+  "wmType": "woke-regex-library",
+  "wmTitle": "Regex library",
+  "wmWants": "hide",
+  "wmZorder": null,
+  "wmFlags": [
+   "invisible-on-blur"
+  ],
+  "anchor": {
+   "pos": "tl",
+   "x": 10,
+   "y": 12
+  },
+  "enableHotkeys": true,
+  "entries": [
+   {
+    "id": 1,
+    "hotkey": null,
+    "name": "No reflect",
+    "text": "\"!eflec\"",
+    "category": "Maps",
+    "tags": [
+     "safe"
+    ],
+    "notes": "Highlights maps without physical or elemental reflect."
+   },
+   {
+    "id": 2,
+    "hotkey": null,
+    "name": "No reflect, no regen",
+    "text": "\"!eflec|t regen\"",
+    "category": "Maps",
+    "tags": [
+     "safe"
+    ],
+    "notes": "Also skips \"Players cannot Regenerate…\"."
+   },
+   {
+    "id": 3,
+    "hotkey": null,
+    "name": "Atlas Drops 80%+",
+    "text": "\"ops: \\+([89]\\d|\\d{3})%\"",
+    "category": "Maps",
+    "tags": [
+     "juice"
+    ],
+    "notes": "Atlas Drops (Item Quantity before 3.30) of 80% or more."
+   },
+   {
+    "id": 4,
+    "hotkey": null,
+    "name": "Pack size 30%+",
+    "text": "\"ze: \\+([3-9]\\d|\\d{3})%\"",
+    "category": "Maps",
+    "tags": [
+     "juice"
+    ],
+    "notes": "Monster Pack Size of 30% or more."
+   },
+   {
+    "id": 5,
+    "hotkey": null,
+    "name": "Chaos recipe (ilvl 60-74)",
+    "text": "\"m level: (6\\d|7[0-4])\"",
+    "category": "Dump sorting",
+    "tags": [
+     "vendor"
+    ],
+    "notes": "Item level 60 to 74, for the chaos recipe."
+   },
+   {
+    "id": 6,
+    "hotkey": null,
+    "name": "Unidentified",
+    "text": "unidentified",
+    "category": "Dump sorting",
+    "tags": [
+     "vendor"
+    ],
+    "notes": ""
+   },
+   {
+    "id": 7,
+    "hotkey": null,
+    "name": "20% quality",
+    "text": "\"quality: \\+20%\"",
+    "category": "Dump sorting",
+    "tags": [
+     "vendor"
+    ],
+    "notes": "Gems and flasks for the quality recipe."
+   }
+  ]
+ }
+}
