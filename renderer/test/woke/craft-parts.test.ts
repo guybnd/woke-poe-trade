@@ -80,8 +80,10 @@ for (const [game, data, rare, weapon, unique] of [
       expect(fractured.fractured).toBe(true)
       const white = whiteStep({ ...fractured, quality: 0 }, true)
       expect(white.item).toMatchObject({ rarity: 'normal', name: item.base, quality: 20 })
-      expect(white.item.mods).toHaveLength(1)
-      expect(white.note).toBe('Back to white, 1 fractured mod kept, quality 20%')
+      expect(white.item).toMatchObject({ mods: [], fractured: false })
+      expect(white.note).toBe('Back to white, quality 20%')
+      // Off from its row, it leaves no fractured item behind either.
+      expect(removeStep(fractured, fractured.mods[0]).item.fractured).toBe(false)
       const same = baseStep(item, { ...item, base: 'Other Base', mods: [] }, ctx.pool)
       expect(same.note).toBe('Other Base: every mod fits, all kept')
       expect(same.item.runeLines).toBe(item.runeLines)

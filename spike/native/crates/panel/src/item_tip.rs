@@ -12,7 +12,7 @@ pub(crate) mod inspect;
 pub(crate) mod named;
 #[path = "item_tip_here.rs"]
 pub(crate) mod here;
-pub use inspect::explained;
+pub use inspect::{explained, explained_on};
 pub use here::{Granted, Here, base_in_place, gem_in_place, granted, implicits_of, in_place, is_gear, is_prepared, prepare};
 use here::Place;
 #[path = "item_tip_mods.rs"]

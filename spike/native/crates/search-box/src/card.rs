@@ -108,7 +108,7 @@ impl SearchBox {
             if !s.fields.is_empty() { part = part.child(self.fields(e, s, w, cx).when(!first, |d| d.mt(px(4.))).when(more && s.text.is_empty() || s.tip.is_some(), |d| d.mb(px(4.)))) }
             part = part.children(s.tip.as_ref().and_then(|t| self.tip_in_place(t, room, w, cx)));
             // What an item does has the game's words, each explained.
-            let words = |n: usize, t: SharedString| if c.item.is_some() { woke_panel::item_tip::explained(("text", i * 1000 + n), t, self.model.poe2) } else { t.into_any_element() };
+            let words = |n: usize, t: SharedString| if c.item.is_some() { woke_panel::item_tip::explained_on(("text", i * 1000 + n), t, &s.text, self.model.poe2) } else { t.into_any_element() };
             part = part.children(s.text.iter().enumerate().map(|(n, t)| { let t: SharedString = t.clone().into(); div().relative().when(n > 0 || !first || !s.fields.is_empty() || s.tip.is_some(), |d| d.mt(px(4.))).when(n + 1 == s.text.len() && more, |d| d.mb(px(4.))).text_color(DIM).children(word(|| t.clone())).child(words(n, t)) }));
             let pictures = s.rows.iter().any(|r| r.item.is_some());
             let column = names_width(&s.rows, pictures, w);

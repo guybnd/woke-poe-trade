@@ -232,7 +232,7 @@ pub fn event(name: &str, payload: Value) -> String { json!({ "name": name, "payl
 fn lane(op: &str) -> Option<&'static str> {
     [("doc-", "docs"), ("sessions-", "sessions"), ("deck-", "decks"), ("trades-", "trades"), ("offer-", "offers"), ("death-", "deaths"), ("market-", "market"), ("setup-prefs", "prefs"), ("crash-", "reports"),
         ("stash-reader-config", "stash"), ("stash-tab-choice", "stash"), ("stash-tab-set-", "stash"), ("experimental-set", "switches"), ("personal-set", "reader"),
-        ("poe2-stash-sync-", "poe2"), ("poe2-sync-exclusions", "poe2"), ("poe2-stash-history", "poe2")]
+        ("poe2-stash-sync-", "poe2"), ("poe2-sync-exclusions", "poe2"), ("poe2-stash-history", "poe2"), ("poe2-stash-tabs", "poe2")]
         .into_iter().find(|(start, _)| op.starts_with(start)).map(|(_, lane)| lane)
 }
 
@@ -619,7 +619,7 @@ mod tests {
     }
     #[test]
     fn saves_from_the_page_keep_their_order_and_none_waits_for_the_site() {
-        const QUICK: [&str; 9] = ["stash-reader-config", "stash-tab-choice", "stash-tab-set-save", "stash-tab-set-delete", "experimental-set", "poe2-stash-sync-set", "poe2-stash-sync-pause", "poe2-sync-exclusions", "poe2-stash-history"];
+        const QUICK: [&str; 10] = ["stash-reader-config", "stash-tab-choice", "stash-tab-set-save", "stash-tab-set-delete", "experimental-set", "poe2-stash-sync-set", "poe2-stash-sync-pause", "poe2-sync-exclusions", "poe2-stash-history", "poe2-stash-tabs"];
         const SITE: [&str; 9] = ["personal-set", "stash-sign-in", "stash-sign-out", "stash-auth-status", "stash-reader-read", "stash-tab-list", "trade-history", "character-sync", "poe2-stash"];
         for poe2 in [false, true] {
             let kept = std::env::temp_dir().join(format!("woke-pages-lanes-{poe2}-{}", std::process::id()));
