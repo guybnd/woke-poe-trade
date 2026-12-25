@@ -576,7 +576,9 @@ const hurry = part('settings-in-a-hurry', 280, "Four tools opened, moved and shu
     // It may stand about there already.
     if (Math.hypot(x - was[0], y - was[1]) < NEAR * 3) x += NEAR * 5
     await q.act(`drag ${hold.join(' ')} ${x + 90} ${Math.round(y + was[3] / 2)}`)
-    const now = await q.wait(() => { const b = bar(q, t); return b && Math.hypot(b[0] - was[0], b[1] - was[1]) > NEAR ? b : null }, 1500, 30)
+    let last
+    // The app tells its last place a moment after the hand has let go: its cross is clicked where that is.
+    const now = await q.wait(() => { const b = bar(q, t), still = String(b) === last; last = String(b); return b && still && Math.hypot(b[0] - was[0], b[1] - was[1]) > NEAR ? b : null }, 1500, 40)
     if (!now) throw new NotReached(`${t.name} didn't move from ${was}`)
     t.before = was
     t.at = now
