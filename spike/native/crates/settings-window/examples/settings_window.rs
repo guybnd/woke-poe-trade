@@ -255,6 +255,20 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.click("undo");
     p.until("no file", |v| *v == *first);
 
+    // Another window changes something between two steps of one row: Undo leaves that alone.
+    p.go(json!({ "page": "regex-library" }));
+    p.r.click("t6.entries.i1-down");
+    p.until("moved once", |v| list(v)[1] == had[0]);
+    p.app.change(&mut |v| v["elsewhere"] = json!("kept"));
+    p.r.settle();
+    p.r.click("t6.entries.i1-up");
+    p.until("moved back", |v| list(v)[0] == had[0]);
+    while p.r.find("undo").is_some() { p.r.click("undo") }
+    p.until("the list as it was", |v| list(v) == had);
+    assert_eq!(p.now()["elsewhere"], "kept", "Undo took another window's change back");
+    p.app.change(&mut |v| { v.as_object_mut().unwrap().remove("elsewhere"); });
+    p.r.settle();
+
     // Numbers: what is out of range is refused.
     p.go(json!({ "page": "price-check" }));
     p.r.click("own.range-b0");
@@ -284,6 +298,30 @@ fn work(p: &mut Play, poe2: bool) {
     p.r.gone("report-title");
     let went = opened(p);
     assert!(went.len() == 1 && went[0]["title"] == "It broke" && went[0]["text"] == "After a check" && went[0]["info"].as_array().is_some_and(|i| i.len() == if poe2 { 3 } else { 2 }), "{went:?}");
+
+    // What's new put off: every line of this game counts as seen, as the app itself lists them.
+    let before = p.now();
+    p.go(json!({ "page": "look", "find": "What's new after updates" }));
+    p.r.click("own.news");
+    let lines = woke_feature::facts::Facts::of(if poe2 { Game::Poe2 } else { Game::Poe1 }).news.len();
+    assert!(lines > 0);
+    p.until("every line seen", |v| v["woke"]["seenNews"].as_array().is_some_and(|n| n.len() >= lines));
+    p.r.click("undo");
+    p.until("What's new back", |v| *v == *before);
+
+    // Other tools' buttons land on a row, or on the heading of a part, unfolded and in sight.
+    let mut asks = vec![("market", "Drop weights: Oils", "Drop weights: Oils", true), ("Game & league", "League", "League", false), ("Trades", "", "", false), ("Trade searches", "", "", false)];
+    if poe2 { asks.remove(0); }
+    for (page, find, at, heading) in asks {
+        p.go(json!({ "page": page, "find": find }));
+        let name = if page == "market" { "Market" } else { page };
+        assert!(p.r.find(&format!("page {name}")).is_some(), "{page} didn't open");
+        if find.is_empty() { continue }
+        p.r.later(Duration::from_millis(300));
+        let (main, it) = (p.r.at("main"), if heading { p.r.at(at) } else { p.r.at(&format!("row {at}")) });
+        assert!(it.top() >= main.top() - gpui::px(2.) && it.bottom() <= main.bottom(), "{page}, {find}: at {it:?} of {main:?}");
+        p.r.shot("landed");
+    }
 
     // The gear of a tool's window opens its page, a chip there the page it's set on.
     let id = of(&first, "woke-trade")["wmId"].clone();

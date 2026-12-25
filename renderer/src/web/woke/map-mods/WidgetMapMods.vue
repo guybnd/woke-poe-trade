@@ -31,8 +31,9 @@ const poe2 = isPoe2Data()
 const Poe2MapMods = defineAsyncComponent(() => import('./poe2/Poe2MapMods.vue'))
 
 if (props.config.wmFlags[0] === 'uninitialized') {
+  const keyOnly = props.config.hotkey !== undefined
   initMapModsWidget(props.config)
-  wm.show(props.config.wmId)
+  if (!keyOnly) wm.show(props.config.wmId)
 }
 keepFilled(() => { normalizeMapModsWidget(props.config) })
 </script>

@@ -4,6 +4,7 @@ use crate::feature::Do as Ask;
 use gpui::{AnyElement, App, ClipboardItem, Context, Div, IntoElement, SharedString, Window, canvas, div, point, prelude::*, px, relative};
 use serde_json::{Value, json};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::time::Instant;
 use woke_options::{At, Button, Control, Do, Docs, Hands, List, Page, Part, Place, Row, See, Unit, Which, same};
 use woke_ui::parts::bits::{Spot, icon_button, switch, words};
@@ -68,7 +69,7 @@ impl SettingsWindow {
         let open = !p.folded || kept == Some(true) || self.open.contains(&key);
         let mut out = div().flex().flex_col().flex_none();
         if !p.title.is_empty() {
-            let head = section_title(p.title.clone()).gap(px(8.));
+            let head = section_title(p.title.clone()).gap(px(8.)).when_some(self.met(&p.title, true), |d, spot| d.relative().bg(ACCENT_SOFT).child(spot.mark()));
             out = out.child(if p.folded {
                 let (at, cell, label) = (p.open_at.clone(), cell.clone(), p.title.clone());
                 div().placed(key.clone()).cursor_pointer().reach().child(head.child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).text_color(DIM))).on_click(cx.listener(move |this, _, _, cx| {
@@ -147,10 +148,12 @@ impl SettingsWindow {
         }))).into_any_element())
     }
     /// A window of Windows to pick what goes there. No `file`: a folder.
-    pub(super) fn browse(&mut self, cell: &Cell, at: &Place, name: &SharedString, file: Option<&'static [&'static str]>, start: &str) {
-        self.picks += 1;
-        self.picking = Some(Picking { number: self.picks, cell: cell.clone(), at: at.clone(), label: name.clone() });
-        self.feature.act(Ask::Browse(self.picks, json!({ "kind": if file.is_some() { "file" } else { "dir" }, "defaultPath": (!start.is_empty()).then_some(start), "extensions": file })));
+    pub(super) fn browse(&mut self, cell: &Cell, at: &Place, name: &SharedString, file: Option<&'static [&'static str]>, start: &str, op: &'static str) {
+        // One count for all windows: the answer of one never goes to another.
+        static ASKED: AtomicU32 = AtomicU32::new(0);
+        let number = ASKED.fetch_add(1, Relaxed) + 1;
+        self.picking = Some(Picking { number, cell: cell.clone(), at: at.clone(), label: name.clone() });
+        self.feature.act(Ask::Browse(number, op, json!({ "kind": if file.is_some() { "file" } else { "dir" }, "defaultPath": (!start.is_empty()).then_some(start), "extensions": file })));
     }
     /// What writes that place.
     fn sets(&self, cell: &Cell, at: &Place, name: &SharedString, flows: bool, cx: &Context<Self>) -> On<Value> {
@@ -261,7 +264,7 @@ impl SettingsWindow {
                 };
                 let set = self.sets(cell, at, name, false, cx);
                 let (cell, at, name, file, start) = (cell.clone(), at.clone(), name.clone(), *file, path.clone());
-                let browse = told(cx, move |this, (), _, _| this.browse(&cell, &at, &name, file, &start));
+                let browse = told(cx, move |this, (), _, _| this.browse(&cell, &at, &name, file, &start, "browse-path"));
                 path_box(key, &path, placeholder.clone(), there, on(move |t: String, w, cx| set(if t.is_empty() { Value::Null } else { t.into() }, w, cx)), browse, w, cx).flex_1().into_any_element()
             }
             Control::Key { at, keep, held } => {
@@ -319,7 +322,7 @@ impl SettingsWindow {
     /// One edit of the whole list as it is then.
     fn edit_list(&mut self, cell: &Cell, l: &Rc<List>, label: SharedString, f: impl Fn(&mut Vec<Value>, &mut Vec<Value>), gone: bool, cx: &mut Context<Self>) {
         let l = l.clone();
-        self.change(l.at.doc, cell.tool, label, false, &|root, a| {
+        self.change(l.at.doc, cell.tool, label, None, &|root, a| {
             let mut now = l.at.read(root, a).as_array().cloned().unwrap_or_default();
             // Those put in, or taken out.
             let mut which = vec![];

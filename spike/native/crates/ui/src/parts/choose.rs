@@ -96,7 +96,7 @@ fn suggestions<N: std::ops::Deref<Target = str>>(popups: &Entity<Popups>, field:
     }).collect())
 }
 
-struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, _heard: Subscription }
+struct Boxed { field: Entity<Field>, /** Somebody types in it, until it has said that it was left. */ focused: bool, _heard: [Subscription; 2] }
 /// A box with a number in it; Enter or leaving it hands over what was typed. What it's for never sees half a number.
 pub fn number_box(id: impl Into<SharedString>, v: f64, width: f32, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement {
     boxed(id.into(), Some(v), "", "", width, false, on(move |n: Option<f64>, w: &mut Window, cx: &mut App| if let Some(n) = n { set(n, w, cx) }), window, cx)
@@ -112,6 +112,14 @@ fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static st
     calls.update(cx, |c, _| *c = Some((v, set)));
     let state = window.use_keyed_state(id.clone(), cx, move |window, cx| {
         let field = cx.new(|cx| { let mut f = Field::number(none, window, cx); f.set_value(v, cx); f });
+        // Taken off the screen with the box still in use: a page turned, the overlay shut.
+        let last = calls.clone();
+        let gone = cx.on_release_in(window, move |me: &mut Boxed, w, cx| {
+            if !me.focused { return }
+            let (now, blank) = { let f = me.field.read(cx); (f.value(), f.text().trim().is_empty()) };
+            let Some((was, set)) = last.read(cx).clone() else { return };
+            if now != was && (now.is_some() || can_be_none && blank) { set(now, w, cx) }
+        });
         let heard = cx.subscribe_in(&field, window, move |me: &mut Boxed, field, e: &FieldEvent, window, cx| {
             match e { FieldEvent::Focus => me.focused = true, FieldEvent::Blur => me.focused = false, _ => {} }
             let typing = can_be_none && matches!(e, FieldEvent::Changed);
@@ -126,7 +134,7 @@ fn boxed(id: SharedString, v: Option<f64>, none: &'static str, unit: &'static st
                 if now.is_some() || (can_be_none && blank) { set(now, w, cx) } else if !typing { field.update(cx, |f, cx| f.set_value(was, cx)) }
             });
         });
-        Boxed { field, focused: false, _heard: heard }
+        Boxed { field, focused: false, _heard: [heard, gone] }
     });
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);

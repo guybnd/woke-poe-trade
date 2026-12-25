@@ -187,7 +187,8 @@ pub enum Said {
     /// The hotkeys and the few settings main acts on.
     HostConfig(Value),
     /// What the page keeps of its look, by name: as it starts, and on every change.
-    Look(Value),
+    /// With the number of the last look it was told of.
+    Look(Value, u64),
     Site(sites::Site),
     /// What the dock's icons show while you play, and their cards.
     Dock(Value),
@@ -373,7 +374,7 @@ impl Pages {
         if let Some(words) = v["heard"].as_str() { self.o.heard.keep(words); return Said::Nothing }
         if v["pickedFile"] == true { return Said::PickedFile }
         if v["fresh"] == true { return Said::Fresh { holds: v["holds"].as_str().map(Into::into) } }
-        if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
+        if let Some(all) = v.get("look") { return Said::Look(all.clone(), v["heard"].as_u64().unwrap_or(0)) }
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }

@@ -22,8 +22,8 @@ const SWITCHES: [&str; 6] = ["setup-prefs-set", "personal-set", "experimental-se
 pub struct Shown {
     pub poe2: bool,
     pub docs: Docs,
-    /// What a player picked in a window of Windows, and for which asking.
-    pub picked: Option<(u32, String)>,
+    /// What a player picked in a window of Windows, and for which asking. None: nothing.
+    pub picked: Option<(u32, Option<String>)>,
     /// What couldn't be done, each with a number of its own.
     pub note: Option<(u32, String)>,
 }
@@ -45,7 +45,8 @@ pub enum Do {
     Finish(bool),
     /// Whether something is at that path.
     Path(String),
-    Browse(u32, Value),
+    /// A window of Windows for a path, by the name the app has for it.
+    Browse(u32, &'static str, Value),
     /// Puts a tool among the settings, switched on and out of sight.
     Add(String),
     Open(String, Value),
@@ -53,9 +54,11 @@ pub enum Do {
 }
 
 #[derive(Default)]
-pub struct Options { docs: Docs, facts: Value, page: Vec<(&'static str, Value)>, shown: bool, picked: Option<(u32, String)>, note: Option<(u32, String)>, notes: u32, poe2: bool }
+pub struct Options { docs: Docs, facts: Value, page: Vec<(&'static str, Value)>, shown: bool, picked: Option<(u32, Option<String>)>, note: Option<(u32, String)>, notes: u32, poe2: bool }
 
 pub const GAMES: [&str; 2] = ["poe1", "poe2"];
+/// Every line of What's new in that game.
+fn news(poe2: bool) -> Value { Facts::of(if poe2 { Game::Poe2 } else { Game::Poe1 }).news.iter().map(|n| n.id.as_str()).collect() }
 /// Only the first time is a first run: then the welcome is due, and nothing is news.
 fn finish(now: &mut Value, news: &Value) {
     if !now["woke"].is_object() { now["woke"] = json!({ "setupDone": false, "version": VERSION, "off": [] }) }
@@ -120,6 +123,7 @@ impl Options {
         self.docs.settings = cx.settings();
         self.poe2 = cx.played().poe2();
         self.facts["leagues"] = json!(woke_choices::league(&self.docs.settings, self.poe2).list);
+        self.facts["news"] = news(self.poe2);
         let r = cx.prices().rates(woke_choices::unit(&self.docs.settings, self.poe2));
         let (unit, per) = match r.pick { PriceUnit::Divine => ("div", Some(1.)), PriceUnit::Exalt => ("ex", r.divine.zip(r.exalt).map(|(d, e)| d / e)), PriceUnit::Chaos => ("c", r.divine) };
         (self.facts["unit"], self.facts["perDiv"]) = (json!(unit), json!(per));
@@ -296,8 +300,7 @@ impl Feature for Options {
                 });
             }
             Do::Finish(poe2) => {
-                let news: Vec<&str> = Facts::of(if poe2 { Game::Poe2 } else { Game::Poe1 }).news.iter().map(|n| n.id.as_str()).collect();
-                let news = json!(news);
+                let news = news(poe2);
                 cx.change(|now| finish(now, &news));
                 self.read(cx);
                 self.ask("setup-finish", json!({ "game": GAMES[usize::from(poe2)] }), true, cx);
@@ -307,9 +310,10 @@ impl Feature for Options {
                 me.facts["paths"][&p] = serde_json::from_str(&a).unwrap_or_default();
                 cx.changed();
             }),
-            Do::Browse(n, args) => cx.ask_later(Lane::Aside, "browse-path", args, move |a, me, cx| match a {
-                Ok(a) => if let Ok(Value::String(p)) = serde_json::from_str(&a) { me.picked = Some((n, p)); cx.changed() },
-                Err(e) => { me.say(e); cx.changed() }
+            Do::Browse(n, op, args) => cx.ask_later(Lane::Aside, op, args, move |a, me, cx| {
+                me.picked = Some((n, a.as_ref().ok().and_then(|a| serde_json::from_str(a).ok())));
+                if let Err(e) = a { me.say(e) }
+                cx.changed()
             }),
             Do::Add(kind) => {
                 let game = cx.played().game;

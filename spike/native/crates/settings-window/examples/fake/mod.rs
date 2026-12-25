@@ -23,7 +23,7 @@ impl App for Fake {
             "looks" => self.looks.lock().unwrap().to_string(),
             "looks-set" => { let mut a = self.looks.lock().unwrap(); for (k, v) in args.as_object().unwrap() { a[k] = v.clone() } a.to_string() }
             "path-stat" => json!({ "exists": args["path"] == "C:\\Games\\Client.txt", "isDir": false }).to_string(),
-            "browse-path" => json!("C:\\Games\\Client.txt").to_string(),
+            "browse-path" | "setup-browse-log" => json!("C:\\Games\\Client.txt").to_string(),
             "hotkey-failures" => json!({ "failed": [] }).to_string(),
             "app-log" => json!("12:00 started\n12:01 all is well").to_string(),
             "licences" => json!("MIT").to_string(),

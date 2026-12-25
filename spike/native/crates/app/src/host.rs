@@ -334,12 +334,12 @@ impl Host {
         let mut looks = lock(&self.looks);
         if !looks.change(patch) { return }
         // Held while it's said, so that the page hears of two changes in their order.
-        let all = looks.to_page();
+        let all = looks.to_page(patch);
         if let Some(m) = &*lock(&self.mouths.tools) { m.say(woke_pages::tell::look(&all)) }
         self.looks_told(&looks);
     }
     /// And as the page has them.
-    pub fn page_looks(&self, all: &Value) { let mut looks = lock(&self.looks); if looks.page_said(all) { self.looks_told(&looks) } }
+    pub fn page_looks(&self, all: &Value, heard: u64) { let mut looks = lock(&self.looks); if looks.page_said(all, heard) { self.looks_told(&looks) } }
     fn looks_told(&self, looks: &Looks) {
         self.features.told("looks", &looks.all());
         self.tell(Word::Look);
@@ -441,7 +441,8 @@ impl Host {
     pub fn follow_log(&self) {
         if self.features.any() {
             self.log.features.store(true, Relaxed);
-            self.desk().background.follow_log(self.setup.settings()["clientLog"].as_str());
+            let (all, poe2) = (self.setup.settings(), lock(&self.playing).poe2);
+            self.desk().background.follow_log(if poe2 { &all["woke"]["poe2"]["clientLog"] } else { &all["clientLog"] }.as_str());
         } else if self.log.features.swap(false, Relaxed) && !self.log.page.load(Relaxed) {
             let desk = lock(&self.playing).desk.clone();
             if let Some(d) = desk { d.background.stop_log() }
