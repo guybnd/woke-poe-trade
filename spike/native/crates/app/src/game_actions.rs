@@ -329,22 +329,24 @@ impl GameActions {
         // With an item the copy was over once the game had written it: the mouse may be on another one since.
         let ended = self.written.take().filter(|w| text.is_some() && *w >= c.since && *w < now).unwrap_or(now);
         pc.copied(c.changed, text.is_some(), opens);
-        if changed || c.ours { if let Some(kept) = c.before { self.put_back(kept, pc) } }
-        else { self.late = Some(Late { asks: c.asks.clone(), seq: c.seq, before: c.before, until: now + COPY_LATE, quiet: true }) }
+        let back = c.before.clone().filter(|_| changed || c.ours).is_none_or(|kept| self.put_back(kept, pc));
+        if !changed && back { self.late = Some(Late { asks: c.asks.clone(), seq: pc.seq(), before: c.before, until: now + COPY_LATE, quiet: true }) }
         self.ended = Some(Ended { targets: c.asks.iter().map(|a| a.target.clone()).collect(), since: c.since, at: ended, text: text.clone() });
         for ask in c.asks { out.push(match &text { Some(t) => Out::Item(ask, t.clone()), None => Out::NoItem(ask) }) }
     }
 
-    fn put_back(&mut self, kept: Kept, pc: &mut impl Pc) {
+    fn put_back(&mut self, kept: Kept, pc: &mut impl Pc) -> bool {
         let now = pc.now();
-        if !pc.write(&kept) { self.owed = Some(Owed { kept, seq: pc.seq(), due: now, until: now + RESTORE_LIMIT }) }
+        if pc.write(&kept) { return true }
+        self.owed = Some(Owed { kept, seq: pc.seq(), due: now, until: now + RESTORE_LIMIT });
+        false
     }
     /// The game was slower than the wait for it. The first change since is its own: the player pressed no key that copies.
     fn look_for_late(&mut self, pc: &mut impl Pc, out: &mut Vec<Out>) {
         let (now, seq) = (pc.now(), pc.seq());
         let Some(l) = self.late.take_if(|l| now > l.until || l.seq != seq) else { return };
         let Some(Kept::Text(text)) = (l.seq != seq).then(|| pc.read(false)).flatten().filter(|k| matches!(k, Kept::Text(t) if is_item(t))) else { return };
-        if let Some(kept) = l.before { self.put_back(kept, pc) }
+        if let Some(kept) = l.before { self.put_back(kept, pc); }
         let used = l.quiet && now <= l.until && pc.front() == Front::Game;
         out.push(Out::Log(format!("the item came {} ms after the wait for it was over: {}", (now + COPY_LATE).saturating_sub(l.until).as_millis(), if used { "used all the same" } else { "too late to use" })));
         if used { for ask in l.asks { out.push(Out::Item(ask, text.clone())) } }

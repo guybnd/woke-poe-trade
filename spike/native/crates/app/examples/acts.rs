@@ -1757,6 +1757,7 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
             if dropped(&s) { lost += 1 } else if plain || !copied || !check || search || free.is_err() { wrong.push(format!("{gap} ms: plain D {plain}, copied {copied}, check {check}, search {search}, {free:?}, {g:?}")) }
         }
         t.say(&format!("Ctrl held and D again as the copy ends, 12 to 60 ms after the first{way}: a check each time and never a plain D"), wrong.is_empty() && lost < tries / 2, format!("{tries} tries, in {bare} the second D came with Ctrl up for Windows, {lost} spoilt by Wine, wrong {wrong:?}"));
+        if bare == 0 { println!("UNPROVEN Ctrl held and D again{way}: no second D came with Ctrl up for Windows, so that this app takes that one isn't shown") }
     }
     // Right after Escape, on the way back to the game, with Ctrl held still.
     for (way, tell) in [("", "refuse off"), (", the check without the keyboard", "refuse on")] {
@@ -1772,7 +1773,9 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
             keys(&[(VK_CONTROL, true), (d, true)]);
             wait(20);
             keys(&[(d, false)]);
-            opened(t, &mut vec![]);
+            let mut s = vec![];
+            opened(t, &mut s);
+            let up = s.iter().any(|l| l.starts_with("check: copied"));
             got();
             keys(&[(VK_ESCAPE, true)]);
             let from = Instant::now();
@@ -1786,7 +1789,7 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
             t.tell("refuse off");
             for _ in 0..3 { if t.playing() && all_shut(&state(t)) { break } combo(&[VK_ESCAPE]); back_in(t, 800); wait(150); }
             let (g, free) = (got(), t.free(&BTreeSet::from([VK_ESCAPE.0])));
-            if g.iter().any(|k| k == "+D" || k == "again D") || free.is_err() { wrong.push(format!("{after} ms: {free:?}, {g:?}")) }
+            if g.iter().any(|k| k == "+D" || k == "again D") || free.is_err() || !up { wrong.push(format!("{after} ms: a check before it: {up}, {free:?}, {g:?}")) }
         }
         t.say(&format!("Ctrl held, Escape, and D 2 to 120 ms after it{way}: never a plain D"), wrong.is_empty(), format!("wrong {wrong:?}"));
     }
@@ -1799,7 +1802,9 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
         keys(&[(VK_CONTROL, true), (d, true)]);
         wait(20);
         keys(&[(d, false)]);
-        opened(t, &mut vec![]);
+        let mut s = vec![];
+        opened(t, &mut s);
+        let up = s.iter().any(|l| l.starts_with("check: copied"));
         keys(&[(VK_CONTROL, false)]);
         wait(60);
         t.tell("refuse off");
@@ -1812,7 +1817,31 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
         combo(&[d]);
         wait(200);
         let (g, s, now) = (got(), said(), state(t));
-        t.say(&format!("Ctrl let go while the check is up{way}, then Escape: D is the game's, both times"), g.iter().filter(|k| *k == "+D").count() == 2 && !g.iter().any(|k| k == "+C") && !s.iter().any(|l| l.starts_with("check: copied")), format!("game {g:?}, {now}"));
+        t.say(&format!("Ctrl let go while the check is up{way}, then Escape: D is the game's, both times"), up && g.iter().filter(|k| *k == "+D").count() == 2 && !g.iter().any(|k| k == "+C") && !s.iter().any(|l| l.starts_with("check: copied")), format!("a check before it: {up}, game {g:?}, {now}"));
+    }
+    // Escape while the game still copies: the check stays shut, and its key works the next time.
+    for (escape, lag) in [(20u64, 60u64), (60, 300), (100, 120)] {
+        t.fresh();
+        put_text(t.game, "MINE");
+        *ITEM.lock().unwrap() = items[0].clone();
+        LAG.store(lag, Ordering::Relaxed);
+        got();
+        said();
+        let from = Instant::now();
+        keys(&[(VK_CONTROL, true), (d, true)]);
+        while from.elapsed() < Duration::from_millis(escape) { std::hint::spin_loop() }
+        combo(&[VK_ESCAPE]);
+        keys(&[(d, false), (VK_CONTROL, false)]);
+        wait(900);
+        let (g, s, now, clip) = (got(), said(), state(t), text(t.game));
+        let (shut_, escapes) = (t.playing() && all_shut(&now) && !overlay_shows(t.pid), g.iter().filter(|k| k.starts_with("+Esc")).count());
+        LAG.store(15, Ordering::Relaxed);
+        combo(&[VK_CONTROL, d]);
+        let mut s2 = vec![];
+        opened(t, &mut s2);
+        let next = s2.iter().any(|l| l.starts_with("check: copied"));
+        shut(t);
+        t.say(&format!("Escape {escape} ms after the check's key, in a game that copies after {lag} ms: no check comes, the game hears one Escape at most, the clipboard is put back, and the next press checks"), shut_ && escapes <= 1 && clip == "MINE" && next && t.free(&BTreeSet::from([VK_ESCAPE.0])).is_ok(), format!("shut: {shut_}, {now}, clipboard {:?}, the next one: {next}, game {g:?}, {:?}", clip.lines().next().unwrap_or(""), s.iter().filter(|l| l.contains("Escape")).collect::<Vec<_>>()));
     }
     // One item after the other with Ctrl held all along, the check of the first shut by Escape.
     t.fresh();

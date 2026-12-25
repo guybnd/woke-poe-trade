@@ -378,6 +378,8 @@ struct State {
     /// The key that is to open the overlay with an item was pressed then, and the overlay came to the front then.
     check_at: Option<u32>,
     check_front: Option<u32>,
+    /// Escape came after that press: what it was to open stays shut.
+    check_escaped: bool,
     track: Option<Track>,
     zone: Option<Rect>,
     in_zone: bool,
@@ -627,6 +629,8 @@ fn done(list: Vec<Out>) {
         match o {
             // The player went elsewhere during the copy: nothing of ours opens there.
             Out::Item(a, _) | Out::NoItem(a) if elsewhere() => log(format!("the item for {} is dropped: another program is in front", a.target)),
+// Escape during the copy: the player no longer wants it. (The other keys of the same copy still get their item.)
+            Out::Item(a, _) | Out::NoItem(a) if a.focus_overlay && with(|s| s.check_escaped) => log(format!("the item for {} is dropped: Escape came after its key", a.target)),
             Out::Item(a, text) => {
                 stop_track();
                 let came = came(if a.focus_overlay { open_overlay(true) } else { None });
@@ -840,6 +844,7 @@ fn own_key_told(vk: u16, down: bool, at: u32) {
     if !down { with(|s| s.escape.let_go()); return escape_as_kept() }
     // The game got it too: nothing can be done about that.
     let after = with(|s| s.check_at.is_some_and(|key| !quick::before(at, key)));
+    if after { with(|s| s.check_escaped = true) }
     if after && (with(|s| !s.open) && lock(&OPENING).end()) {
         not_opened(false);
         log("Escape right after the check's key, before the overlay was in front: it stays shut");
@@ -1247,7 +1252,7 @@ fn on_foreground() {
     if fg != 0 && !is_game { with(|s| s.escape.let_go()) }
     // On the lock screen, say: Ctrl may be let go there unheard, and D is the game's again after it. A click on a check
     // without the keyboard only gives it that.
-    if !is_game { with(|s| if s.kept { if !is_overlay { s.again.ctrl() } s.lifted.forget(End::Away) }) }
+    if !is_game { with(|s| if s.kept { if !is_overlay && fg != 0 { s.again.ctrl() } s.lifted.forget(End::Away) }) }
     if fg == 0 { with_nobody() }
     if is_game && with(|s| std::mem::take(&mut s.ctrl_owed)) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } >= 0 { send_keys(&[key(0x11, false)]); }
     // Nothing of a copy stays down in another window, and Alt isn't pressed again there.
@@ -1562,7 +1567,7 @@ fn open_now() {
     }
     escape_as_kept();
     // An Escape until here was the game's, and still shuts it.
-    with(|s| if own && s.kept { s.own_front = Some(ticks() as u32) });
+    with(|s| if s.kept { *if own { &mut s.own_front } else { &mut s.check_front } = Some(ticks() as u32) });
     COMES.store(given && fg == 0, Ordering::SeqCst);
     // Refused the front, or on top already, the overlay's window hears of no move.
     send(Cmd::Lift);
@@ -1603,7 +1608,7 @@ fn check_again() {
         (s.again_on, s.check.as_ref().and_then(|c| parse_keys(&c.shortcut)))
     });
     let Some((held, vk)) = keys else { return };
-    let wants = with(|s| s.again.wants(s.hotkeys.iter().any(|h| parse_keys(&h.shortcut) == Some((HOT_KEY_MODIFIERS(0), vk)))));
+    let wants = with(|s| s.again.wants(s.hotkeys.iter().any(|h| parse_keys(&h.shortcut) == Some((MOD_NOREPEAT, vk)))));
     let one = |id: i32, held: HOT_KEY_MODIFIERS, wants: bool, on: bool| {
         if wants && !on { return unsafe { RegisterHotKey(None, id, held | MOD_NOREPEAT, vk) }.is_ok() }
         if !wants && on { unsafe { let _ = UnregisterHotKey(None, id); } }
@@ -2054,7 +2059,7 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
     let parts: Vec<&str> = hk.shortcut.split(" + ").collect();
     let main = parts.iter().find(|k| mod_vk(k).is_none()).and_then(|k| vk_of(k)).unwrap_or(0) as u16;
     let own = matches!(hk.action, Action::ToggleOverlay);
-    if own { with(|s| s.check_at = None) }
+    if own { with(|s| (s.check_at, s.check_escaped) = (None, false)) }
     if own { catch_up(at, actions, pc) }
     hotkey_ends_look(at);
     let repeats = actions.repeats(&hk.shortcut, main, pc.now());
@@ -2078,6 +2083,7 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
         Action::ToggleOverlay => own_key_pressed(at),
         Action::TriggerEvent { target, focus_overlay } => {
             let focus_overlay = focus_overlay == Some(true);
+            if focus_overlay { with(|s| (s.check_at, s.check_escaped) = (Some(at), false)) }
             let came = came(if focus_overlay { stop_track(); open_overlay(true) } else { None });
             emit(Event::Trigger { target, focus_overlay, came });
         }
@@ -2085,7 +2091,7 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
             let focus_overlay = focus_overlay == Some(true);
             let kept = hk.keep_mod_keys && focus_overlay && target == woke_settings::keys::PRICE_CHECK && hk.shortcut.starts_with("Ctrl + ");
             with(|s| s.ctrl_kept = kept);
-            if focus_overlay { with(|s| s.check_at = Some(at)) }
+            if focus_overlay { with(|s| (s.check_at, s.check_escaped) = (Some(at), false)) }
             // Taken under the one before: that goes first.
             if focus_overlay && !with(|s| s.check.as_ref() == Some(hk)) { with(|s| s.again.ctrl()); check_again(); with(|s| s.check = Some(hk.clone())) }
             let mut pt = POINT::default();
