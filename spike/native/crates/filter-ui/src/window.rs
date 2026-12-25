@@ -218,11 +218,11 @@ impl Editor {
                 }));
             }))
     }
-    /// Minimize and close, at the bar's end.
+    /// Close in the socket of the bar's end, minimize before the carving.
     fn ends(&self, poe2: bool, cx: &mut Context<Self>) -> gpui::Div {
         let small = self.small;
-        div().absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).h(px(22.)).flex().items_center().gap(px(6.))
-            .child(div().placed("small").flex().items_center().justify_center().w(px(20.)).h_full().cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Small))))
+        div().absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).h(px(22.))
+            .child(div().placed("small").absolute().right(px(if poe2 { 62. } else { 66. })).flex().items_center().justify_center().w(px(20.)).h_full().cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Small))))
             .child(div().placed("close").cursor_pointer().child(woke_ui::parts::bits::close_coin(woke_ui::look::art(poe2))).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Close))))
     }
     fn tabs(&self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -312,10 +312,7 @@ impl Render for Editor {
         });
         let tools = div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).children(back).child(self.finder.clone());
         let note = self.toast.clone().map(|(t, undo)| moves::note(self.toasts as u64, div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(
-                div().flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().child(div().min_w_0().child(t))
-                    .children(undo.map(|undo| ghost("toast-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(move |this, _, _, cx| {
-                        this.take_back(&undo, cx);
-                    }))))))).into_iter().collect();
+            woke_ui::widgets::note(t, undo.map(|undo| woke_ui::widgets::undo_word("toast-undo").on_click(cx.listener(move |this, _, _, cx| { this.take_back(&undo, cx); })))).occlude()))).into_iter().collect();
         let note = moves::come_and_go("note", note, window, cx);
         let nav = self.p.nav.clone();
         div().placed("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
@@ -332,10 +329,10 @@ impl Render for Editor {
                 art::crest(w, set, bounds(point(bar.center().x - px(name / 2.), bar.origin.y + px(14.)), size(px(name), px(10.))));
             }).absolute().size_full())
             .child(self.bar(cx))
-            .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).children(opens.map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}"))))).child(info("window-keys", KEYS)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
+            .child(div().absolute().top_0().right(px(102.)).h(px(40.)).flex().items_center().gap(px(8.)).children(opens.map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}"))))).child(info("window-keys", KEYS)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
             .child(self.ends(poe2, cx))
             .child(tour::mark("window")).child(self.tour.clone())
-            .child(div().absolute().top(px(40.)).right(px(64.)).child(self.share.clone()))
+            .child(div().absolute().top(px(40.)).right(px(102.)).child(self.share.clone()))
             .children(note)
             .child(self.p.popups.clone())
     }

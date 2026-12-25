@@ -473,15 +473,16 @@ impl NetWorth {
         let now = self.now();
         let divine = truthy(cx.prices().divine);
         self.prices = cx.prices().clone();
+        self.set_against(now);
         self.unit = self.prices.rates(self.pick);
         if let Some(b) = self.books.first() {
             if self.looked_at() && b.full.is_some() { self.hours = Arc::new(self.hours_at(now, self.inflation, cx)); self.loot = self.inflation.then(|| Arc::new(self.hours_at(now, false, cx))); self.moved = self.moved_two(now, cx) }
             if let Some(f) = &b.full && let Some(w) = &f.worth { self.today = count::today_of(f.history.get(), f.ledger.get(), w.chaos, divine, now, self.inflation) }
+            if let Some(a) = b.full.as_ref().filter(|_| b.poe2).and_then(|f| f.two.against.as_ref()) { self.today = (inflation::Today { div: a.today.map(|t| divine.map_or(t, |d| t / d)), split: None }, None) }
             let glance_divine = b.small.glance.get().as_ref().and_then(|g| g.divine);
             self.at_faustus = if self.set.tool["countListed"] == false { 0. } else { self.listed_total(divine.or(glance_divine)) };
             self.stale = self.stale_now(now);
         }
-        self.set_against(now);
         self.ask_basket(cx);
         self.keep_last(cx);
         self.wake(now, cx);
@@ -553,6 +554,7 @@ impl Feature for NetWorth {
         if f.listed.get().league == *b.league { s.listed = f.listed.get().0.clone() }
         (s.sync_on, s.sync, s.points, s.two, s.kinds) = (f.two.on.or(s.sync_on), f.two.sync.clone(), f.two.points.clone().unwrap_or_default(), f.two.rows.clone(), f.two.kinds.clone());
         (s.against, s.left) = (f.two.against.clone(), f.two.left.as_ref().map(|l| l.tabs.clone()));
+        if let Some(x) = &f.two.shown { (s.worth, s.stash, s.ledger) = (x.worth.clone(), x.stash.clone(), x.ledger.clone()) }
         (s.two_waits, s.two_fails) = (b.poe2 && !f.two.heard, f.two.again.is_some());
         s
     }

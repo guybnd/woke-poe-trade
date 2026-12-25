@@ -133,7 +133,7 @@ pub fn table(ui: &Ui, s: Show, w: &mut Window, cx: &mut App) -> Vec<AnyElement> 
     let head = s.list.table.heads(&cols, s.list.sort, ui.does(|v, to: Sort, _, _| { v.items_mut().sort = to; v.items_mut().table.top() }));
     if s.rows.is_empty() {
         let all = s.filtered.then(|| button("show-all").child("Show all").on_click(ui.click(|v, _, cx| v.clear_filters(cx))));
-        return vec![head.into_any_element(), div().flex().flex_1().gap(px(8.)).px(px(PAD)).py(px(8.)).num(SM).text_color(DIM).child(div().pt(px(4.)).child("Nothing matches.")).children(all).into_any_element()];
+        return vec![head.into_any_element(), div().flex().flex_1().gap(px(8.)).px(px(PAD)).py(px(8.)).body(SM).text_color(DIM).child(div().pt(px(4.)).child("Nothing matches.")).children(all).into_any_element()];
     }
     let (count, rows, week) = (s.rows.len(), s.rows, s.week);
     let make = {
@@ -154,7 +154,7 @@ fn row(ui: &Ui, line: &woke_ui::parts::table::Line, r: &Row, tabs: &Rc<Vec<Share
     let place: Vec<&str> = l.tabs.iter().filter_map(|t| tabs.get(*t as usize)).map(|t| t.as_ref()).collect();
     let note = [(!place.is_empty()).then(|| format!("In {}", place.join(", "))), words::held_short(l, price)].into_iter().flatten().collect::<Vec<_>>().join(". ");
     let of = named(&l.tip, l.frame, l.variant.as_ref()).note(note.clone());
-    let name = div().id("name").flex().flex_1().min_w_0().items_center().gap(px(6.)).h_full().child(art(&l.icon, 20.))
+    let name = div().id("name").flex().flex_1().min_w_0().body(SM).items_center().gap(px(6.)).h_full().child(art(&l.icon, 20.))
         .child(div().min_w_0().truncate().text_color(if out { DIM } else { ink_of(l.frame) }).when(out, |d| d.line_through()).children(woke_ui::places::word(|| l.name.to_string())).child(SharedString::from(l.name.clone())));
     let own = r.whole();
     let name = match &own { Some(o) => item::whole_tip(name, Whole { named: o.named.clone().note(note), ..o.clone() }), None => item::tipped(name, of.clone()) };
@@ -169,7 +169,7 @@ fn row(ui: &Ui, line: &woke_ui::parts::table::Line, r: &Row, tabs: &Rc<Vec<Share
         .when(l.off.is_none(), |d| d.child(div().absolute().right_0().bottom(px(1.)).h(px(2.)).rounded(px(1.)).w(relative((part as f32).clamp(0.02, 1.))).bg(Rgba { a: 0.7, ..GOLD })))
         .when(!unpriced && !all.is_empty(), |d| d.tooltip(tip(all.join("\n"))));
     let many = place.len() > 1;
-    let tab = div().id("tab").relative().flex().items_center().justify_end().size_full().min_w_0().child(div().truncate().text_color(DIM).child(tab_word(l, tabs)))
+    let tab = div().id("tab").body(SM).relative().flex().items_center().justify_end().size_full().min_w_0().child(div().truncate().text_color(DIM).child(tab_word(l, tabs)))
         .when(many, |d| d.tooltip(tip(place.join(", ")))).child(p.acts(id.clone(), of.clone(), &ui.popups, &act));
     let mut cells: Vec<AnyElement> = vec![
         div().flex().items_center().gap(px(6.)).size_full().min_w_0().child(name).children(p.tag()).into_any_element(),
@@ -205,7 +205,7 @@ pub fn hold_line(ui: &Ui, h: Hold, value: impl IntoElement, edit: Option<&(Share
     let at = match h.held { Some(l) => priced(h.id.clone(), l, false, true), None => Priced { id: h.id.clone(), key: h.key.into(), chaos: None, mine: false, div: false, keeps: true } };
     let act = acts(ui, at, h.name);
     let end = edit_box(ui, edit, &h.id).unwrap_or_else(|| p.number("price", value, &act).when(!h.title.is_empty(), |d| d.tooltip(tip(h.title.clone()))).into_any_element());
-    p.row(h.id.clone(), of.clone(), &ui.popups, &act, w, cx).min_h(px(20.)).gap(px(6.)).num(SM)
+    p.row(h.id.clone(), of.clone(), &ui.popups, &act, w, cx).min_h(px(20.)).gap(px(6.)).body(SM)
         .child(div().when(out, |d| d.opacity(0.5)).child(art(h.icon, 16.)))
         .child(div().relative().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(item::tipped(div().placed("name").min_w_0().truncate().when(out, |d| d.line_through().text_color(DIM)).children(woke_ui::places::word(|| h.text.clone())).child(h.text.clone()), of.clone())).children(p.tag()).child(p.acts(h.id, of, &ui.popups, &act)))
         .child(end).into_any_element()

@@ -204,6 +204,32 @@ impl Run {
             let [still, one, three, moves] = &mut took;
             println!("{name}-{} at {part}: at rest {:.2} ms, a notch {:.2}, three {:.2}, a picture on its way {:.3}", self.tag, mid(still), mid(one), mid(three), mid(moves));
         }
+        // From a click on a tab to its page being drawn, both ways.
+        let tabs: Vec<_> = self.names().into_iter().filter(|n| n.starts_with("tab-") || n.starts_with("tab ")).take(3).collect();
+        if tabs.len() > 1 {
+            let mut took = [vec![], vec![]];
+            for n in 0..60 {
+                let Some(at) = self.find(&tabs[n / 2 % tabs.len()]) else { continue };
+                // Each page from another one, moving and not in turn.
+                let still = (n / 2 + n / 2 / tabs.len() + n) % 2 == 0;
+                self.cx.update(|cx| cx.set_reduce_motion(still));
+                let from = tabs[(n / 2 + 1) % tabs.len()].clone();
+                if let Some(b) = self.find(&from) { self.pressed(MouseButton::Left, b.center(), 1, Modifiers::default()) }
+                self.cx.run_until_parked();
+                self.cx.advance_clock(Duration::from_millis(400));
+                self.raw(|w, cx| { w.refresh(); w.draw(cx).clear(cx) });
+                self.hover(at.center());
+                let t = Instant::now();
+                self.pressed(MouseButton::Left, at.center(), 1, Modifiers::default());
+                self.raw(|w, cx| { w.draw(cx).clear(cx) });
+                took[still as usize].push(t.elapsed());
+                self.cx.run_until_parked();
+                self.cx.advance_clock(Duration::from_millis(400));
+            }
+            let [on, off] = &mut took;
+            on.sort(); off.sort();
+            if !on.is_empty() && !off.is_empty() { println!("{name}-{}: a click on a tab until its page is there: {:.2} ms, with movement off {:.2}", self.tag, on[on.len() / 2].as_secs_f64() * 1000., off[off.len() / 2].as_secs_f64() * 1000.) }
+        }
         self.cx.update(|cx| cx.set_reduce_motion(true));
         self.raw(|w, _| w.refresh());
     }

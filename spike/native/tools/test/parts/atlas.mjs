@@ -209,7 +209,7 @@ const comes = mine('atlas-import', 120, "A strategy's code from the clipboard co
   if (!bin) throw new NotReached(`no bin in its row: ${seen(p)}`)
   await p.click(middle(bin))
   finds.check('its bin takes it out', await kept(p, () => !came()) && await p.wait(() => !row(), 3000), seen(p))
-  await tapIn(p, ATLAS, 'note-undo')
+  await p.tap(O, 'note-undo')
   finds.check('Undo brings it back', await kept(p, () => came()?.id === id) && await p.wait(row, 3000), seen(p))
   await shutWindow(p, ATLAS)
   await p.overlay(false)

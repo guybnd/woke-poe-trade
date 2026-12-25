@@ -94,7 +94,7 @@ pub fn help(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful
     let text: SharedString = text.into();
     div().placed(id).flex().flex_none().items_center().justify_center().size(px(13.)).rounded_full().border_1().border_color(LINE_STRONG).num(px(9.)).bold().text_color(DIM).hover(|s| s.text_color(FG).border_color(DIM)).cursor(woke_ui::cursors::HELP).child("?").tooltip(tip(text))
 }
-pub fn caret(open: bool) -> Div { div().flex().flex_none().items_center().justify_center().w(px(13.)).text_color(DIM).child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS)) }
+pub fn caret(open: bool) -> Div { div().flex().flex_none().items_center().justify_center().w(px(13.)).text_color(DIM).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.))) }
 /// Slots as dots: filled taken, hollow open, red when none is.
 pub fn pips(s: Slots) -> Div {
     div().flex().flex_none().items_center().gap(px(3.)).children((0..s.limit).map(|n| {
@@ -109,6 +109,8 @@ pub fn head_bar(d: Stateful<Div>, size: Pixels) -> Stateful<Div> {
     d.flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(4.)).label(size).text_color(GOLD).bg(vertical(ca(0xe2bb5e, 0.12), ca(0xe2bb5e, 0.03))).border_b_1().border_color(FRAME)
 }
 pub fn small(text: impl Into<SharedString>) -> Div { div().body(SM).text_color(DIM).child(text.into()) }
+/// The same at the right of a gold heading, in the heading's letters.
+pub fn head_note(text: impl Into<SharedString>, size: Pixels) -> Div { div().label(size).text_color(DIM).child(text.into()) }
 pub fn grow() -> Div { div().flex_1() }
 
 /// A little head that folds what is under it: a source of mods, in its colour.

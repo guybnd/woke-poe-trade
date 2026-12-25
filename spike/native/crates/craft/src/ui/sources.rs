@@ -35,7 +35,7 @@ pub fn essences(u: &U) -> Option<AnyElement> {
     kinds.dedup();
     let kinds: std::collections::HashSet<&str> = kinds.into_iter().collect();
     let none = grid.rows.is_empty() && grid.single.is_empty() && grid.alloys.is_empty();
-    let head = fold_head(u, Fold::Part(Part::Essences), "essences-head", &b.essence_icon, '\u{f0c3}', "Essences", Some(kinds.len() + grid.single.len() + grid.alloys.len())).when(open, |d| d.child(note("click one to hold it")));
+    let head = fold_head(u, Fold::Part(Part::Essences), "essences-head", &b.essence_icon, '\u{f0c3}', "Essences", Some(kinds.len() + grid.single.len() + grid.alloys.len())).when(open, |d| d.child(head_note("click one to hold it", XS)));
     let cell = |e: &Essence| {
         let on = held.is_some_and(|h| h.emotion.is_none() && h.essence == e.essence);
         let takes = b.essences.iter().any(|x| x.1 && x.0.essence == e.essence && x.0.side == e.side);
@@ -45,8 +45,8 @@ pub fn essences(u: &U) -> Option<AnyElement> {
             .child(pic(&e.essence, 26., '\u{f0c3}')).on_click(u.click(move || Do::Essence(name.clone(), side)))
     };
     let row = || div().flex().flex_none().items_center().gap(px(3.));
-    let name = |t: &str| div().flex_1().min_w(px(50.)).truncate().body(SM).text_color(FG).child(t.to_owned());
-    let place = || div().flex_1().flex_basis(px(36.)).min_w(px(20.)).max_w(px(36.));
+    let name = |t: &str| div().flex_1().min_w(px(72.)).truncate().body(SM).text_color(FG).child(t.to_owned());
+    let place = || div().flex_1().flex_basis(px(36.)).min_w(px(26.)).max_w(px(36.));
     let short = |t: &str| { let t = t.strip_prefix("Essence of ").unwrap_or(t); t.strip_prefix("the ").unwrap_or(t).to_owned() };
     let many = |title: &str, list: &[&Essence]| row().items_start().child(name(title).max_w(px(110.)).pt(px(8.))).child(div().flex().flex_wrap().flex_1().gap(px(3.)).children(list.iter().map(|e| cell(e).w(px(36.)))));
     let body = open.then(|| div().flex().flex_col().gap(px(2.)).px(px(8.)).pt(px(4.)).pb(px(8.))
@@ -76,7 +76,7 @@ pub fn emotions(u: &U) -> Option<AnyElement> {
     let mut names: Vec<&str> = rows().map(|r| &*r.0.name).collect();
     names.sort();
     names.dedup();
-    let head = fold_head(u, fold, "emotions-head", "Liquid Paranoia", '\u{f043}', "Delirium", Some(names.len())).when(open, |d| d.child(note("removes 1 mod at random, adds its own")));
+    let head = fold_head(u, fold, "emotions-head", "Liquid Paranoia", '\u{f043}', "Delirium", Some(names.len())).when(open, |d| d.child(head_note("removes 1 mod at random, adds its own", XS)));
     let body = open.then(|| div().flex().flex_col().pb(px(4.)).children(b.emotions.iter().map(|(side, rows)| {
         let ink = match side { Some(Gen::Prefix) => PREFIX, Some(Gen::Suffix) => SUFFIX, None => DIM };
         let side = *side;
@@ -105,7 +105,7 @@ pub fn anoint(u: &U, field: &Entity<Field>, w: &mut Window, cx: &mut App) -> Opt
     let icon = now.and_then(|r| r.oils.get(2)).map_or(if u.poe2 { "Liquid Paranoia" } else { "Golden Oil" }, |o| o);
     let open = u.s.folds.open(&Fold::Anoint);
     let shown: Vec<&Recipe> = if typed.is_empty() { now.into_iter().collect() } else { find_anoints(recipes, &typed, 8) };
-    let head = fold_head(u, Fold::Anoint, "anoint-head", icon, '\u{f043}', if u.poe2 { "Instil" } else { "Anoint" }, None).when(open, |d| d.child(note(if u.poe2 { "3 emotions → 1 notable" } else { "3 oils → 1 notable" })));
+    let head = fold_head(u, Fold::Anoint, "anoint-head", icon, '\u{f043}', if u.poe2 { "Instil" } else { "Anoint" }, None).when(open, |d| d.child(head_note(if u.poe2 { "3 emotions → 1 notable" } else { "3 oils → 1 notable" }, XS)));
     let body = match (open, a.refusal, &a.recipes) {
         (false, ..) => None,
         (_, Some(why), _) => Some(note(why).px(px(8.)).py(px(3.))),

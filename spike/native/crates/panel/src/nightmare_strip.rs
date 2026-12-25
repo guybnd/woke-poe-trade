@@ -59,12 +59,12 @@ struct VaultCard { data: Arc<GameData>, rates: Rates, vault: VaultBlock }
 impl Render for VaultCard {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let v = &self.vault;
-        div().max_w(px(520.)).px(px(10.)).pt(px(7.)).pb(px(8.)).bg(TIP_BG).border_1().border_color(LINE_STRONG).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(SM).text_color(FG)
+        woke_ui::widgets::framed(div().max_w(px(520.)).px(px(10.)).pt(px(7.)).pb(px(8.)).body(SM).text_color(FG)
             .child(div().flex().items_baseline().gap(px(8.)).pb(px(4.)).mb(px(2.)).border_b_1().border_color(LINE).whitespace_nowrap()
                 .child(div().label(MD).text_color(GOLD).child(v.name.clone())).child(div().text_color(DIM).child(v.quadrant.clone())).child(div().flex_1())
                 .child(div().pl(px(16.)).flex().gap(px(3.)).italic().child("~").child(price_text(&chaos(&self.rates, v.typical), 11.5, false)).child("typical")))
             .children(v.rewards.iter().enumerate().map(|(i, r)| reward_row(&self.data, None, &self.rates, i, r, false)))
-            .child(div().mt(px(4.)).pt(px(4.)).border_t_1().border_color(LINE).text_size(XS).text_color(DIM).children(TYPICAL_HELP.split('\n').map(|l| div().child(l))))
+            .child(div().mt(px(4.)).pt(px(4.)).border_t_1().border_color(LINE).text_size(XS).text_color(DIM).children(TYPICAL_HELP.split('\n').map(|l| div().child(l)))))
     }
 }
 
@@ -85,7 +85,7 @@ impl Panel {
         let link = div().placed("nightmare-grid").folds(grid).mt(px(4.)).flex().items_center().gap(px(4.)).text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG))
             .child(if grid { "Back to the profit bars" } else if f.estimated { "~ estimates \u{b7} Show the fragment \u{d7} map grid" } else { "Show the fragment \u{d7} map grid" }).child(icon(if grid { '\u{f080}' } else { '\u{f0ce}' }, px(11.)))
             .on_click(cx.listener(move |this, _, _, cx| { this.kit.maps.fold(GRID, !grid); cx.notify() }));
-        Some(div().flex().flex_col().px(px(8.)).pt(px(4.)).pb(px(6.)).border_1().border_color(LINE_STRONG).rounded(px(4.)).bg(ZONE).text_color(FG).body(XS)
+        Some(div().flex().flex_col().px(px(8.)).pt(px(4.)).pb(px(6.)).border_1().border_color(LINE_STRONG).rounded(px(4.)).bg(ZONE).text_color(FG).num(XS)
             .child(div().placed("nightmare-fold").folds(open).flex().items_center().gap(px(8.)).text_size(SM).cursor_pointer()
                 .child(div().label(SM).text_color(GOLD).child("Worth running")).child(div().flex_1())
                 .child(div().relative().children(woke_ui::places::word(|| format!("worth running {} {}", best.name, best.worth().round()))).flex().gap(px(3.)).text_color(DIM).child(format!("as {}", best.name)).child(worth(&rates, best).text_size(SM)))
@@ -145,7 +145,7 @@ impl Panel {
                     Some(_) => worth(rates, m).into_any_element(),
                     None => div().placed(("no-price", i)).text_color(DIM).tooltip(tip("No poe.ninja price yet for the Nightmare Map")).child("\u{2014}").into_any_element(),
                 }).collect(), false))
-            .child(div().mt(px(4.)).pt(px(4.)).border_t_1().border_color(LINE).text_color(FAINT).body(XS)
+            .child(div().mt(px(4.)).pt(px(4.)).border_t_1().border_color(LINE).text_color(FAINT).num(XS)
                 .when(f.estimated, |d| d.child(SharedString::from(format!("~ is an estimate: no drop rates are published. {} fragments a kill, % = copies a kill; the unique's 5% is a 3.29 guide's figure.", js::num(f.per_kill)))))
                 .child("Fragments a kill and your kill log live in Boss runs \u{203a} Nightmare."))
             .into_any_element()

@@ -359,7 +359,19 @@ fn icon(out: &std::path::Path, game: Game, p: &mut Play) {
     p.until("the card's numbers", |s| s.open);
     p.r.shot("card");
     let _ = out;
-    if poe2 { return }
+    if poe2 {
+        let was = p.app.sync.lock().unwrap().clone();
+        let mut said = was.clone();
+        said["tabChoice"] = Value::Null;
+        *p.app.sync.lock().unwrap() = said.clone();
+        p.all.told("poe2-stash", &said);
+        p.until("it asks which", |s| s.needs_pick);
+        p.r.shot("card-pick");
+        *p.app.sync.lock().unwrap() = was.clone();
+        p.all.told("poe2-stash", &was);
+        p.until("it counts again", |s| !s.needs_pick);
+        return
+    }
     p.mouse_on(&d, &[Spot::Card("net-worth")]);
     p.r.click("card-stop");
     p.r.shot("card-stop");
@@ -458,7 +470,8 @@ fn notes(out: &std::path::Path, game: Game, by: i64) {
         // Told in the window: its own, and by its Undo once.
         out_with(&mut p);
         assert_eq!(words(&mut p, "Left out Divine Orb"), 1, "told in the window");
-        p.r.click("note-undo");
+        // Its end: the dock's icon stands over the rest of it here.
+        let u = p.r.at("note-undo"); p.r.left(gpui::point(u.right() - gpui::px(4.), u.center().y));
         p.until("back by the window's Undo", |s| s.out.sale.is_empty());
         out_with(&mut p);
         // It goes on at the foot of the screen, and its Undo with it.

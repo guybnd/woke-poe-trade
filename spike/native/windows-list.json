@@ -273,7 +273,7 @@
    "proof": "One picture each: art, facts and price. `testing/e2e/tip-audit.ts` names what must have one. With new settings a row with a menu says \"Right-click\" at the foot (new in 284e7bc55); after the menu was used once it no longer does.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -288,7 +288,7 @@
    "proof": "Pictures: Foulborn shows its own line; the jewel its conquerors with their keystones; the Viscera a price for each effect; a unique the cards that give it.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -303,7 +303,7 @@
    "proof": "Pictures: the level in the tooltip goes up and down, and the list behind doesn't scroll.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -319,7 +319,7 @@
    "proof": "Picture: \"You have N\" with that number.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2212,7 +2212,7 @@
    "proof": "`got`: one copy each, clipboard back as it was; the page that opens names the item; similar-item pastes a search once.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {
@@ -3443,7 +3443,7 @@
    "proof": "The first click shuts the menu and the overlay stays; the second one goes back to the game.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "c"
   },
   {

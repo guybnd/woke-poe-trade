@@ -178,11 +178,12 @@ fn unique_of(g: &Given, tips: &Tips, name: &str, e: &Entry, corrupted: Corrupted
         // Only one poe.ninja prices by variant can be missing the one shown.
         priced: rows.len() < 2 || sold.is_none_or(|s| r.n.as_ref().is_none_or(|n| s.iter().any(|v| is_variant(&v.variant, n)))),
     }).collect();
-    // Mageblood's "5 Flasks": named, with no lines in the data. It can still be picked, after those that have them.
+    // Mageblood's "5 Flasks": named, with no lines in the data. It can still be picked, in the data's own order.
     let blank: Vec<_> = tip.map_or(&[][..], |t| &t.v).iter().filter(|r| r.n.is_some() && r.i.is_empty() && r.e.is_empty()).collect();
     if !variants.is_empty() && !blank.is_empty() {
         let m = info.as_ref().and_then(|i| woke_net::related::made::shown_mods(g.data(), tips, i)).unwrap_or_default();
         variants.extend(blank.into_iter().map(|r| Variant { name: r.n.clone(), implicits: m.implicits.clone(), explicits: m.explicits.clone(), base: base.unwrap_or_default().into(), level: r.l, priced: true, shared: true, ..Variant::default() }));
+        variants.sort_by_key(|v| tip.and_then(|t| t.v.iter().position(|r| r.n == v.name)));
     }
     // A pool, or one the data has no lines for: its base's numbers, and what every version has.
     if variants.is_empty() && let Some(b) = base {

@@ -124,7 +124,7 @@ impl Picture {
                 let size = ink.px(*s);
                 // Our letters may be a hair wider than the page's: only a text it cut is cut here.
                 let d = at(r).line_height(relative(1.)).flex().items_center().whitespace_nowrap().text_color(*c);
-                let d = match f.as_str() { "num" => d.num(size), "label" => d.label(size), "mono" => d.font_family("Consolas").text_size(size), _ => d.body(size) };
+                let d = match f.as_str() { "num" => d.num(size), "label" => d.label(size), "mono" => d.mono(size), _ => d.body(size) };
                 let d = if *b { d.bold() } else { d };
                 let d = if *under { d.underline() } else { d };
                 let d = if *through { d.line_through() } else { d };

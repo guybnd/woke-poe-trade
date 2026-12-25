@@ -38,7 +38,7 @@ impl Dock {
             r.fixed.iter().chain(&r.pins).chain(&r.open).any(|t| t.kind == kind)
         };
         let names = [("All tools", None), ("Settings", None), ("Search", key)].into_iter().filter(|(name, _)| on(name)).filter_map(|(name, keys)| Some(Tip { name: name.into(), open: false, keys, at: *marks.get(name)? }));
-        div().absolute().inset_0().children(names.enumerate().map(|(i, t)| self.beside(&t, i, screen))).into_any_element()
+        div().absolute().inset_0().children(names.enumerate().map(|(i, t)| self.beside(&t, Some(i), screen))).into_any_element()
     }
 
     fn card(&self, screen: Size<Pixels>, window: &Window, cx: &mut Context<Self>) -> AnyElement {

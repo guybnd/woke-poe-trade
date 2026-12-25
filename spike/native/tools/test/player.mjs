@@ -191,6 +191,8 @@ export class Player {
   async overlay (on) {
     // Looked at twice: a click that shuts the overlay takes a moment to bring the game back.
     if (await this.front() === !on) { await sleep(120); if (await this.front() === !on) return true }
+    // And it may be on its way there: the key would turn it back.
+    else if (await this.wait(async () => await this.front() === !on, 300, 50)) return true
     await this.key('Shift+Space')
     return this.wait(async () => await this.front() === !on, 3000)
   }

@@ -224,13 +224,13 @@ fn start(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthW
     for r in &s.runs.done { if r.name != "Run" && !names.contains(&&*r.name) && names.len() < 6 { names.push(&r.name) } }
     let from = match at {
         None => div().child("Refresh your stash once first"),
-        Some(at) if v.hold.more.run_from.is_some() => div().flex().gap(px(4.)).child(format!("From {} ·", when(at, ui.now))).child(link("run-last-read", ACCENT).num(XS).child("use the last read").on_click(ui.click(|v, _, _| v.hold.more.run_from = None))),
+        Some(at) if v.hold.more.run_from.is_some() => div().flex().gap(px(4.)).child(format!("From {} ·", when(at, ui.now))).child(link("run-last-read", ACCENT).body(SM).child("use the last read").on_click(ui.click(|v, _, _| v.hold.more.run_from = None))),
         Some(at) => div().flex().items_center().gap(px(5.)).child(format!("From {}", when(at, ui.now))).child(info("run-from", "The last stash read. To start earlier, click a point on the chart.")),
     };
     let chips = div().flex().flex_wrap().items_center().gap(px(4.)).children(names.iter().map(|n| {
         let to = n.to_string();
         chip_button(SharedString::from(format!("name {n}")), *n == name).child(n.to_string()).on_click(ui.click(move |v, _, cx| { v.runs.name.update(cx, |f, cx| f.set(to.clone(), cx)); v.runs.dropped.clear() }))
-    })).child(div().flex_1()).child(from.flex_none().num(XS).text_color(DIM));
+    })).child(div().flex_1()).child(from.flex_none().body(SM).text_color(DIM));
     let kit = if craft { vec![] } else { v.last_kit(s, cx) };
     let price = |c: &Cost| if c.live { kit_price(s.worth.as_deref(), &s.book, c.key.as_deref(), &c.name).unwrap_or(c.unit_chaos) } else { c.unit_chaos };
     let sum: f64 = kit.iter().filter(|c| !v.runs.dropped.contains(&c.id)).map(|c| c.qty.max(0.) * price(c)).sum();
@@ -243,9 +243,9 @@ fn start(v: &NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWorthW
         let act = ui.does(move |v, a: Ask, _, cx| if let Ask::Out(on) = a { v.leave_kit(cid.clone(), &cname, on, cx) });
         let (id, of) = (SharedString::from(format!("kit {}", c.id)), known(v, ui, c.key.as_deref(), &c.name));
         let text = SharedString::from(if c.qty == 1. { c.name.clone() } else { format!("{} × {}", js::num(c.qty), c.name) });
-        let tag = if out { div().id("tag").num(XS).text_color(DIM).px(px(4.)).border_1().border_dashed().border_color(LINE_STRONG).child("not this run") }
+        let tag = if out { div().id("tag").body(XS).text_color(DIM).px(px(4.)).border_1().border_dashed().border_color(LINE_STRONG).child("not this run") }
             else { chip(c.live).id("tag").child(if c.live { "live" } else { "typed" }).tooltip(tip(if c.live { "Follows the price while the run goes" } else { "Your price, kept as typed" })) };
-        lines.push(p.row(id.clone(), of.named().clone(), &ui.popups, &act, w, cx).gap(px(8.)).min_h(px(22.)).num(SM)
+        lines.push(p.row(id.clone(), of.named().clone(), &ui.popups, &act, w, cx).gap(px(8.)).min_h(px(22.)).body(SM)
             .child(div().relative().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(of.tipped(div().placed("name").min_w_0().truncate().when(out, |d| d.line_through().text_color(DIM))).children(word(|| text.clone())).child(text)).child(tag.flex_none()).child(p.acts(id, of.named().clone(), &ui.popups, &act)))
             .child(ui.sum(price(c), 12.).num(XS).when(out, |d| d.line_through().text_color(DIM))).into_any_element());
     }
@@ -302,7 +302,7 @@ fn card(v: &mut NetWorthWindow, ui: &Ui, r: &Run, w: &mut Window, cx: &mut Conte
         all.push(run_summary::draw(v, ui, o, sum, w, cx));
     } else {
         all.extend(columns(v, ui, &opened, w, cx));
-        if r.tally_partial { all.push(div().flex().items_center().gap(px(5.)).num(XS).text_color(DIM).child("Started in the past: small items before Start may be missing").child(info("run-partial", "Reads before you pressed Start keep only their biggest changes.")).into_any_element()) }
+        if r.tally_partial { all.push(div().flex().items_center().gap(px(5.)).body(SM).text_color(DIM).child("Started in the past: small items before Start may be missing").child(info("run-partial", "Reads before you pressed Start keep only their biggest changes.")).into_any_element()) }
     }
     let closes = (!live).then(|| ui.does(|v, (), _, _| v.runs.open(None, false)));
     div().placed("run-card").flex().flex_col().flex_none().gap(px(12.)).px(px(12.)).py(px(8.)).border_1().border_color(LINE).children(all)
@@ -335,9 +335,9 @@ impl Cols<'_> {
     fn most(&self, l: List) -> usize { self.v.runs.more[l as usize] }
     fn more(&self, l: List, count: usize, what: &'static str) -> Option<AnyElement> {
         let left = count.checked_sub(self.most(l)).filter(|n| *n > 0)?;
-        Some(link(["more-in", "more-out", "more-listed", "more-sold"][l as usize], ACCENT).num(XS).self_start().child(format!("+{left} more{what}")).on_click(self.ui.click(move |v, _, _| v.runs.more[l as usize] += MORE)).into_any_element())
+        Some(link(["more-in", "more-out", "more-listed", "more-sold"][l as usize], ACCENT).body(SM).self_start().child(format!("+{left} more{what}")).on_click(self.ui.click(move |v, _, _| v.runs.more[l as usize] += MORE)).into_any_element())
     }
-    fn empty(&self, text: &'static str) -> AnyElement { div().num(XS).text_color(DIM).child(if self.only { "Nothing changed here" } else { text }).into_any_element() }
+    fn empty(&self, text: &'static str) -> AnyElement { div().body(SM).text_color(DIM).child(if self.only { "Nothing changed here" } else { text }).into_any_element() }
     fn head(&self, title: &'static str, beside: Option<AnyElement>, sum: String, ink: Rgba) -> AnyElement {
         div().flex().flex_none().items_baseline().gap(px(8.)).pb(px(2.)).mb(px(2.)).border_b_1().border_color(LINE_STRONG).child(div().label(MD).text_color(GOLD).child(title)).children(beside).child(div().flex_1()).child(self.ui.with_coin(sum, 12.).num(MD).text_color(ink)).into_any_element()
     }
@@ -409,7 +409,7 @@ impl Cols<'_> {
         let run = self.run.id.clone();
         let marks = chip_button("before", before).child("before").tooltip(tip(if before { "From before the run: not its profit. Click: it is the run's" } else { "The run's. Click if the item was from before the run" }))
             .on_click(self.ui.tells(move || { let id = id.clone(); Do::Edit { id: run.clone(), keep: false, with: Box::new(move |r| r.sale_marks.entry(id.clone()).or_default().before = Some(!before)) } }));
-        let says = div().id("sold").flex_none().num(XS).text_color(DIM).child(if r.collected { "collected" } else { "sold" }).tooltip(tip(if r.collected { "A stash read saw its currency come in" } else { "Its currency isn't in your stash yet" }));
+        let says = div().id("sold").flex_none().body(XS).text_color(DIM).child(if r.collected { "collected" } else { "sold" }).tooltip(tip(if r.collected { "A stash read saw its currency come in" } else { "Its currency isn't in your stash yet" }));
         // From before: off the profit once collected. The run's: at Faustus until then.
         let sign = match (r.before, r.collected) { (true, true) => Sign::Out, (false, false) => Sign::In, _ => Sign::None };
         let of = Row::new(format!("sold {}", r.item.id), &r.item.icon, &r.item.one(), Known::of(&r.item, false), sign).is(r.item.stack, r.chaos).edits(What::Sale(r.item.id.clone()), r.out, r.edited);
@@ -442,7 +442,7 @@ impl Cols<'_> {
         let open = self.v.runs.before;
         if !old.is_empty() {
             let sum: f64 = old.iter().filter_map(|r| r.chaos).sum();
-            out.push(link("run-before", ACCENT).folds(open).num(XS).self_start().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(8.))).child(format!("{} sold · {}", words::many(old.len(), "pre-run listing", "pre-run listings"), ui.money.text(sum)))
+            out.push(link("run-before", ACCENT).folds(open).body(SM).self_start().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(8.))).child(format!("{} sold · {}", words::many(old.len(), "pre-run listing", "pre-run listings"), ui.money.text(sum)))
                 .tooltip(tip("Listed before the run, sold since: not this run's profit. Their currency shows under In, as not counted")).on_click(ui.click(|v, _, _| v.runs.before = !v.runs.before)).into_any_element());
             if open { for r in &old { out.push(self.sold_row(r, w, cx)) } }
         }
@@ -451,8 +451,8 @@ impl Cols<'_> {
         if listed.is_empty() && held.is_empty() && if self.only { sold.is_empty() } else { x.sold.is_empty() } { out.push(self.empty("Nothing listed")) }
         let read = run.faustus.as_ref().map(|f| format!("Read {}{}", clock(f.at), if f.more { " · newest 100" } else { "" }));
         let (id, busy) = (run.id.clone(), ui.s.reading_listed || ui.s.stopping.is_some());
-        let again = run.stopped_at.is_none().then(|| link("run-listings", ACCENT).num(XS).child(if busy { "Reading…" } else { "Read now" }).tooltip(tip("One trade search on your account, plus a fetch per 10 listings")).when(!busy, |d| d.on_click(ui.tells(move || Do::ReadRun(id.clone())))));
-        out.push(div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(2.)).mt(px(4.)).num(XS).text_color(DIM).children(read).children((x.unpriced > 0).then(|| format!("{} unpriced", x.unpriced))).children(again).into_any_element());
+        let again = run.stopped_at.is_none().then(|| link("run-listings", ACCENT).body(SM).child(if busy { "Reading…" } else { "Read now" }).tooltip(tip("One trade search on your account, plus a fetch per 10 listings")).when(!busy, |d| d.on_click(ui.tells(move || Do::ReadRun(id.clone())))));
+        out.push(div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(2.)).mt(px(4.)).body(SM).text_color(DIM).children(read).children((x.unpriced > 0).then(|| format!("{} unpriced", x.unpriced))).children(again).into_any_element());
         out
     }
 }
@@ -507,7 +507,7 @@ fn past(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWor
     let mut foot = format!("In {}. Per hour: {}.", if ui.money.divine.is_some() { "divines" } else { "chaos" }, s.hours.time.left_out());
     if !by_name && s.runs.done.len() > rows.len() { foot += &format!(" · {} without totals", s.runs.done.len() - rows.len()) }
     div().placed("past-runs").flex().flex_col().flex_none().gap(px(8.)).child(div().flex().items_center().justify_between().child(caps("Past runs")).child(segmented("past-shows", by_name, &[(false, "Each run", None, FG), (true, "By strategy", None, FG)], ui.does(|v, b: bool, _, _| v.runs.by_name = b))))
-        .child(div().flex().flex_col().child(head).children(lines)).child(div().num(XS).text_color(DIM).child(foot)).into_any_element()
+        .child(div().flex().flex_col().child(head).children(lines)).child(div().body(SM).text_color(DIM).child(foot)).into_any_element()
 }
 const ACTS: f32 = 38.;
 fn past_row(v: &NetWorthWindow, ui: &Ui, r: &Compared, unit: &'static str, by_name: bool, open: bool) -> AnyElement {
@@ -523,7 +523,7 @@ fn past_row(v: &NetWorthWindow, ui: &Ui, r: &Compared, unit: &'static str, by_na
     let few = r.small.map(|f| tag("small", "small").tooltip(tip(small_text(ui, r.runs(), r.profit, r.top.as_ref(), f, unit))));
     let top = r.top.as_ref().map(|t| {
         let (of, text) = (known(v, ui, None, &t.name), SharedString::from(t.name.clone()));
-        div().flex().w_full().justify_end().gap(px(4.)).num(XS).text_color(DIM).child(item::names(div().placed("top-drop").min_w_0().truncate(), of.named().clone(), &ui.popups, Vec::new).children(word(|| text.clone())).child(text)).child(div().flex_none().child(ui.money.text(t.chaos)))
+        div().flex().w_full().justify_end().gap(px(4.)).body(XS).text_color(DIM).child(item::names(div().placed("top-drop").min_w_0().truncate(), of.named().clone(), &ui.popups, Vec::new).children(word(|| text.clone())).child(text)).child(div().flex_none().digits().child(ui.money.text(t.chaos)))
     });
     let no_top = num(By::WithoutTop, r.without_top).id("no-top").children(top).when_some(r.top.as_ref(), |d, t| d.tooltip(tip(format!("Per {unit} without your best drop ({}, {}{})", t.name, ui.money.text(t.chaos), unit_word(ui)))));
     let acts = (!by_name).then(|| {
@@ -538,7 +538,7 @@ fn past_row(v: &NetWorthWindow, ui: &Ui, r: &Compared, unit: &'static str, by_na
             })))
     });
     div().placed(SharedString::from(format!("past {}", r.id))).flex().flex_none().items_start().gap(px(8.)).px(px(4.)).py(px(3.)).border_b_1().border_color(LINE).num(SM)
-        .child(div().flex().flex_col().flex_1().min_w_0().child(title).child(div().truncate().num(XS).text_color(DIM).child(under)))
+        .child(div().flex().flex_col().flex_1().min_w_0().body(SM).child(title).child(div().truncate().num(XS).text_color(DIM).child(under)))
         .child(cell(By::Maps, div()).child(if r.craft { "Crafting".into() } else { count_label(r.maps, r.fights) })).child(num(By::Profit, Some(r.profit)))
         .child(cell(By::PerMap, div()).child(div().flex().items_center().gap(px(4.)).child(div().text_color(ink(r.per_map)).child(r.per_map.map_or("—".into(), |n| exact(ui, n)))).children(few)))
         .child(num(By::PerHour, r.per_hour)).child(cell(By::Cost, div()).text_color(DIM).child(r.cost_per_map.map_or("—".into(), |c| ui.money.text(c)))).child(no_top).children(acts).into_any_element()

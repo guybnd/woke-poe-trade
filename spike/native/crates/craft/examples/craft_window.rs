@@ -181,6 +181,9 @@ fn play(out: PathBuf, poe2: bool) {
     p.r.click(&format!("mod-{n}"));
     p.r.settle();
     p.r.shot("led");
+    let on = mid(p.r.at("tier-on"));
+    p.r.hover(on);
+    p.r.shot("tier-remove");
     p.r.right(&format!("mod-{n}"));
     p.r.wait("Remove it");
     p.r.shot("menu");

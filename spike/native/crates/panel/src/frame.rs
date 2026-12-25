@@ -151,7 +151,7 @@ fn bar_sign(id: &'static str, sign: char, on: bool, strong: f32) -> gpui::Statef
 /// `foot` stays under what scrolls.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option<AnyElement>, right: Vec<AnyElement>, content: Div, foot: Option<AnyElement>, note: Option<(u64, AnyElement)>, window: &mut Window, cx: &mut Context<T>) -> Div {
-    let note = note.map(|(n, line)| moves::note(n, div().absolute().bottom(px(16.)).left_0().right_0().flex().justify_center().child(woke_ui::widgets::tip_frame().child(line))));
+    let note = note.map(|(n, line)| moves::note(n, div().absolute().bottom(px(16.)).left_0().right_0().flex().justify_center().child(line)));
     let note = moves::come_and_go("note", note.into_iter().collect(), window, cx);
     let (pinned, league) = (this.pinned(), this.league());
     let banners = banner(this.frame(), cx);
@@ -227,7 +227,7 @@ fn grab<T: Framed>(edge: Edge, cx: &mut Context<T>) -> impl Fn(&MouseDownEvent, 
 
 fn popup(id: &'static str, at: Point<Pixels>, corner: gpui::Anchor, body: Div, cx: &mut Context<impl Framed>) -> AnyElement {
     deferred(anchored().position(at).anchor(corner).snap_to_window_with_margin(px(8.)).child(
-        body.placed(id).occlude().bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).text_color(FG)
+        woke_ui::widgets::on_sheet(body).placed(id).text_color(FG)
             .shuts_beside(cx, |this, _| this.frame().open.take().is_some()),
     )).with_priority(10).into_any_element()
 }
