@@ -50,7 +50,7 @@ fn as_today() {
         let prices = Prices::new(Arc::new(PriceBook::empty("L", s.poe2)));
         let rates = Rates { divine: v["divine"].as_f64(), exalt: v["exalt"].as_f64(), pick: PriceUnit::default() };
         let root = public();
-        let cx = Cx { poe2: s.poe2, league: "L", league_start: None, now: v["now"].as_f64().unwrap(), prices: &prices, rates, data: &empty, root: &root, on: &|_| true, unid: &|_| None, tool: &|_| None };
+        let cx = Cx { poe2: s.poe2, league: "L", league_start: None, now: v["now"].as_f64().unwrap(), prices: &prices, rates, data: &empty, root: &root, on: &|_| true, unid: &|_| None, tool: &|_| None, ran: None };
         let by = |id: &Value| Answer::ALL.into_iter().find(|a| a.id() == id).unwrap();
         for x in v["said"].as_array().unwrap() {
             let a = by(&x[0]);
