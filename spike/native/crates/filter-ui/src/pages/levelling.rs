@@ -85,7 +85,7 @@ fn put(p: &PageCx, cx: &mut App, f: impl FnOnce(&Ctx, &mut Currency)) {
 enum Tick { One(Str), Essences, Sockets }
 
 impl Levelling {
-    fn head(&self, art: &str, words: &'static str, cx: &App) -> gpui::Div { div().flex().flex_none().items_center().gap(px(6.)).mt(px(10.)).num(SM).semibold().text_color(HEAD).child(picture(self.p.filter.read(cx), art, 18.)).child(words) }
+    fn head(&self, art: &str, words: &'static str, cx: &App) -> gpui::Div { div().flex().flex_none().items_center().gap(px(6.)).mt(px(10.)).body(SM).semibold().text_color(HEAD).child(picture(self.p.filter.read(cx), art, 18.)).child(words) }
     fn currency(&self, cx: &mut Context<Self>) -> AnyElement {
         let f = self.p.filter.read(cx);
         let Some(c) = f.ctx() else { return div().into_any_element() };
@@ -100,12 +100,12 @@ impl Levelling {
         let cells = rows.into_iter().map(|(name, art, stack, is_on, what)| {
             let one = matches!(what, Tick::One(_));
             let p = self.p.clone();
-            let words = div().placed("name").min_w_0().truncate().num(SM).text_color(HEAD).child(name.clone());
+            let words = div().placed("name").min_w_0().truncate().body(SM).text_color(HEAD).child(name.clone());
             let tick = div().placed("tick").flex().flex_none().items_center().justify_center().size(px(13.)).rounded(px(2.)).border_1().border_color(if is_on { ACCENT } else { LINE_STRONG }).when(is_on, |d| d.bg(ACCENT).text_color(c_black()).child(icon('\u{f00c}', px(9.)))).when(!ok, |d| d.opacity(0.4))
                 .when(ok, |d| d.cursor_pointer().on_click(move |_, _, cx| put(&p, cx, |c, x| match &what { Tick::One(n) => lv::set_currency(c, x, n, !is_on), Tick::Essences => lv::set_essences(x, !is_on), Tick::Sockets => lv::set_sockets(c, x, !is_on) })));
             div().placed(name.clone()).flex().items_center().gap(px(10.)).px(px(10.)).py(px(3.)).min_w_0().border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).child(picture(f, &art, 18.))
                 .child(if one { words.tooltip(name_tip(&self.p.filter, name, "currency", None)) } else { words })
-                .child(div().flex_none().num(XS).text_color(DIM).child(match stack { Some(n) => format!("{word}, {n}+ Decent"), None => word.to_string() })).child(div().flex_1()).child(tick)
+                .child(div().flex_none().body(XS).text_color(DIM).child(match stack { Some(n) => format!("{word}, {n}+ Decent"), None => word.to_string() })).child(div().flex_1()).child(tick)
         });
         div().flex_none().grid().grid_cols(2).gap(px(4.)).children(cells).into_any_element()
     }
@@ -113,14 +113,14 @@ impl Levelling {
         let f = self.p.filter.read(cx);
         const COL: f32 = 1. / 11.;
         let line = || div().flex().items_center().gap(px(8.));
-        let axis = line().child(div().flex_none().w(px(190.))).child(div().flex().flex_1().num(XS).text_color(DIM).children((1..=11).map(|n| div().flex().flex_1().justify_center().child(if n == 11 { "Maps".to_string() } else { n.to_string() }))));
+        let axis = line().child(div().flex_none().w(px(190.))).child(div().flex().flex_1().body(XS).text_color(DIM).children((1..=11).map(|n| div().flex().flex_1().justify_center().child(if n == 11 { "Maps".to_string() } else { n.to_string() }))));
         let rows = TIMELINE.iter().map(|(name, art, look, sound, says, segs)| {
             let bar = div().placed("bar").relative().flex_1().h(woke_ui::look::tall(18.)).bg(ca(0, 0.35)).border_1().border_color(LINE).rounded(px(2.)).children(segs.iter().enumerate().map(|(i, (from, to, l, own))| {
                 let (bg, ink) = match l { Big => (0xf0a848, 0x120e0a), Decent => (0xddd3bf, 0x120e0a), Normal => (0x9d9586, 0x120e0a), Small => (0x4c463e, 0xd8cfc0), Green => (0x3f9a35, 0x120e0a) };
-                div().absolute().top_0().bottom_0().left(relative((from - 1) as f32 * COL)).w(relative((to + 1 - from) as f32 * COL)).flex().items_center().justify_center().overflow_hidden().num(XS).semibold().bg(c(bg)).text_color(c(ink)).when(i > 0, |d| d.border_l_1().border_color(ca(0, 0.6)))
+                div().absolute().top_0().bottom_0().left(relative((from - 1) as f32 * COL)).w(relative((to + 1 - from) as f32 * COL)).flex().items_center().justify_center().overflow_hidden().body(XS).semibold().bg(c(bg)).text_color(c(ink)).when(i > 0, |d| d.border_l_1().border_color(ca(0, 0.6)))
                     .child(format!("{}{}", own.unwrap_or(look), if *sound && i == 0 { " ♪" } else { "" }))
             })).tooltip(tip(format!("{look}{}: {says}", if *sound { ", with a sound" } else { "" })));
-            line().child(div().flex().flex_none().w(px(190.)).items_center().gap(px(8.)).child(picture(f, art, 18.)).child(div().placed(*name).min_w_0().truncate().num(SM).text_color(HEAD).child(*name).tooltip(tip(*says)))).child(bar)
+            line().child(div().flex().flex_none().w(px(190.)).items_center().gap(px(8.)).child(picture(f, art, 18.)).child(div().placed(*name).min_w_0().truncate().body(SM).text_color(HEAD).child(*name).tooltip(tip(*says)))).child(bar)
         });
         div().flex().flex_none().flex_col().gap(px(3.)).child(axis).children(rows).into_any_element()
     }
@@ -153,7 +153,7 @@ impl Levelling {
             .child(div().when(!lit, |d| d.opacity(0.5)).child(picture(self.p.filter.read(cx), art, 40.))).child(words).tooltip(tip(title)).on_click(move |_, w, cx| act((), w, cx)).into_any_element()
     }
     fn boxed(&self, title: &'static str, tiles: Vec<AnyElement>, under: Option<AnyElement>, spot: Option<AnyElement>) -> AnyElement {
-        div().relative().children(spot).flex().flex_col().gap(px(6.)).px(px(8.)).pt(px(5.)).pb(px(8.)).border_1().border_color(LINE).min_w_0().child(div().num(XS).text_color(DIM).child(title)).child(div().flex().flex_wrap().gap(px(4.)).children(tiles)).children(under).into_any_element()
+        div().relative().children(spot).flex().flex_col().gap(px(6.)).px(px(8.)).pt(px(5.)).pb(px(8.)).border_1().border_color(LINE).min_w_0().child(div().body(XS).text_color(DIM).child(title)).child(div().flex().flex_wrap().gap(px(4.)).children(tiles)).children(under).into_any_element()
     }
     fn build(&self, cx: &mut Context<Self>) -> AnyElement {
         let f = self.p.filter.read(cx);
@@ -196,17 +196,17 @@ impl Levelling {
         }).collect();
         let p = self.p.clone();
         let under = if t.picked {
-            div().placed("follow").num(XS).text_color(ACCENT).underline().cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Picked by hand · follow my weapons").on_click(move |_, _, cx| weapons(&p, cx, |_, _, w, _| w.off_hands = None)).into_any_element()
-        } else { div().num(XS).text_color(FAINT).child("Follows your weapons").into_any_element() };
+            div().placed("follow").body(XS).text_color(ACCENT).underline().cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Picked by hand · follow my weapons").on_click(move |_, _, cx| weapons(&p, cx, |_, _, w, _| w.off_hands = None)).into_any_element()
+        } else { div().body(XS).text_color(FAINT).child("Follows your weapons").into_any_element() };
         boxes.push(self.boxed("Off-hand", off, Some(under), None));
         div().flex().flex_none().flex_col().gap(px(6.))
-            .child(div().flex().items_center().gap(px(10.)).child(div().w(px(84.)).num(SM).text_color(DIM).child("Build type")).child(kind)
+            .child(div().flex().items_center().gap(px(10.)).child(div().w(px(84.)).body(SM).text_color(DIM).child("Build type")).child(kind)
                 .child(info("build-info", "The gear that shows while levelling.\n- Other builds' white and blue gear hides; their rares show Small.\n- Auto (PoB) reads your active PoB build.\n- Off-hands follow your weapons (a shield with a one-hander, a quiver with a bow) until you click one.")))
             .child(div().flex().flex_wrap().gap(px(8.)).children(boxes))
             .map(|d| match f.build() {
-                Some(b) => d.child(div().flex().items_center().gap(px(8.)).pt(px(8.)).num(SM).text_color(DIM).child(div().flex().child("Rules for\u{a0}").child(div().text_color(ACCENT).child(b.build_name.to_string())))
+                Some(b) => d.child(div().flex().items_center().gap(px(8.)).pt(px(8.)).body(SM).text_color(DIM).child(div().flex().child("Rules for\u{a0}").child(div().text_color(ACCENT).child(b.build_name.to_string())))
                     .child(info("rules-info", "Rules for your active build's gems, link colours and uniques.\n- They go at the top of your saved copy, ahead of the filter's own.\n- They show louder than the levelling looks above."))).children(self.rules(b, all, cx)),
-                None => d.child(div().pt(px(8.)).num(XS).text_color(DIM).child("No PoB build in use. Press Use build in PoB builds to add rules for its gems, links and uniques.")),
+                None => d.child(div().pt(px(8.)).body(XS).text_color(DIM).child("No PoB build in use. Press Use build in PoB builds to add rules for its gems, links and uniques.")),
             }).into_any_element()
     }
     /// A switch for each kind of rule your build adds, and what it looks like.
@@ -218,10 +218,10 @@ impl Levelling {
             let block = f.built.as_ref().filter(|_| lit).and_then(|x| x.doc.blocks().find(|b| b.kind == build_rules::TYPE && b.tier == r.tier));
             div().flex().items_center().gap(px(10.)).px(px(4.)).py(px(6.)).border_b_1().border_color(LINE)
                 .child(chip(r.tier, lit).flex_none().child(if lit { "On" } else { "Off" }).tooltip(tip(if lit { "Turn off" } else { "Turn on" })).on_click(move |_, _, cx| p.filter.update(cx, |f, cx| f.edit(cx, |c| { let s = at(&mut c.build_rules); *s = !*s }))))
-                .child(div().flex().flex_col().flex_1().min_w_0().child(div().num(MD).child(r.name)).child(div().placed("detail").num(XS).text_color(DIM).truncate().child(r.detail.clone()).tooltip(tip(r.detail))))
+                .child(div().flex().flex_col().flex_1().min_w_0().child(div().body(MD).child(r.name)).child(div().placed("detail").body(XS).text_color(DIM).truncate().child(r.detail.clone()).tooltip(tip(r.detail))))
                 .map(|d| match block {
                     Some(x) => { let (look, hidden) = (style::read(&x.actions), x.visibility == Visibility::Hide); d.child(label(r.sample, &look, 1., hidden)).when(!hidden, |d| d.child(extras(&look, &self.p.filter))) }
-                    None if lit => d.child(div().num(XS).text_color(FAINT).child("nothing to add")),
+                    None if lit => d.child(div().body(XS).text_color(FAINT).child("nothing to add")),
                     None => d,
                 }).into_any_element()
         }).collect()
@@ -276,7 +276,7 @@ impl Render for Levelling {
             (_, false, false) => "Off: prices and the filter's plain rules decide below maps.",
         };
         let (p1, p2, p3) = (self.p.clone(), self.p.clone(), self.p.clone());
-        let small = |t: String| div().flex_none().num(XS).text_color(DIM).child(t);
+        let small = |t: String| div().flex_none().body(XS).text_color(DIM).child(t);
         let seg = gates.iter().enumerate().map(|(i, (v, words, _))| {
             let (p, v, lit) = (self.p.clone(), *v, *v == gate);
             div().placed(*words).flex().items_center().h(woke_ui::look::tall(22.)).px(px(10.)).label(SM).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(i > 0, |d| d.border_l_1().border_color(CHIP_LINE)).when(lit, |d| d.bg(CHIP_ON)).hover(|s| s.text_color(GOLD_HI)).child(*words)
@@ -287,8 +287,8 @@ impl Render for Levelling {
         let build = self.build(cx);
         div().placed("levelling").flex().flex_col().size_full().overflow_y_scroll().track_scroll(&self.scroll).gap(px(6.)).p(px(10.))
             .child(div().flex().flex_none().items_center().gap(px(8.)).mb(px(4.)).child(toggle("prices", prices, "Prices decide endgame loot", on(move |v, _, cx: &mut App| put(&p1, cx, |_, x| x.on = v))))
-                .child(div().num(XS).text_color(DIM).border_1().border_color(LINE).rounded(px(2.)).px(px(4.)).child("Beta")).child(info("info", if two { TWO } else { ONE })))
-            .child(div().flex().flex_none().items_center().gap(px(10.)).child(div().min_w(px(110.)).num(SM).text_color(DIM).child("Loot looks apply")).child(div().flex().border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).overflow_hidden().children(seg)))
+                .child(div().body(XS).text_color(DIM).border_1().border_color(LINE).rounded(px(2.)).px(px(4.)).child("Beta")).child(info("info", if two { TWO } else { ONE })))
+            .child(div().flex().flex_none().items_center().gap(px(10.)).child(div().min_w(px(110.)).body(SM).text_color(DIM).child("Loot looks apply")).child(div().flex().border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).overflow_hidden().children(seg)))
             .child(small(note.into()))
             .child(div().flex().flex_none().items_center().gap(px(10.)).child(toggle("layer", layer, "Levelling rules", on(move |v: bool, _: &mut Window, cx: &mut App| if gate != 0 { put(&p2, cx, |_, x| lv::set_switch(x, "lvon", Some(v.into()))) })).when(gate == 0, |d| d.opacity(0.45))).child(small(says.into())))
             .child(self.head("Scroll of Wisdom", "Currency while levelling", cx))

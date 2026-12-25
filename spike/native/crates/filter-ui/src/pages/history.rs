@@ -70,7 +70,7 @@ impl History {
         let last = f.undo_label().map_or("Nothing to undo".to_string(), |l| format!("Last change: {l}"));
         line().child(step("undo", '\u{f0e2}', "Undo", f.undo_label().is_some(), "Undo (Ctrl + Z)".into(), true))
             .child(step("redo", '\u{f01e}', "Redo", f.redo_label().is_some(), f.redo_label().map_or("Redo (Ctrl + Y)".into(), |l| format!("Redo: {l} (Ctrl + Y)")), false))
-            .child(div().flex_1().min_w_0().truncate().num(SM).text_color(DIM).child(last))
+            .child(div().flex_1().min_w_0().truncate().body(SM).text_color(DIM).child(last))
     }
     fn drop_button(&self, i: usize, e: &Edit, cx: &App) -> impl IntoElement + use<> {
         let (filter, id, says) = (self.p.filter.clone(), e.id, describe_edit(self.p.filter.read(cx).game, e));
@@ -101,7 +101,7 @@ impl History {
             let says = div().truncate().child(describe_edit(f.game, e));
             match failed(e) {
                 Some(s) => lost.push(line().child(icon('\u{f071}', SM).text_color(DIM))
-                    .child(div().flex_1().min_w_0().child(says).children(s.message.as_ref().map(|m| div().num(XS).text_color(WARN).child(m.to_string()))))
+                    .child(div().flex_1().min_w_0().child(says).children(s.message.as_ref().map(|m| div().body(XS).text_color(WARN).child(m.to_string()))))
                     .children(self.new_home(i, e).filter(|_| !s.unnamed)).child(self.drop_button(i, e, cx)).into_any_element()),
                 // An item's own rule is the Alt + F card's.
                 None if matches!(e.what, What::Item { .. }) => {}
@@ -119,7 +119,7 @@ impl History {
         let list = f.saves.iter().enumerate().map(|(i, s)| {
             let (filter, ts, whole) = (self.p.filter.clone(), s["ts"].as_f64().unwrap_or_default(), is_whole(s));
             line().child(icon('\u{f1da}', SM).text_color(DIM)).child(div().flex_1().min_w_0().truncate().child(s["label"].as_str().unwrap_or_default().to_string()))
-                .when(!whole, |d| d.child(div().placed(("old", i)).num(XS).text_color(FAINT).child("only rule changes").tooltip(tip(OLD_SAVE))))
+                .when(!whole, |d| d.child(div().placed(("old", i)).body(XS).text_color(FAINT).child("only rule changes").tooltip(tip(OLD_SAVE))))
                 .child(div().placed(("saved", i)).num(XS).text_color(FAINT).child(ago_phrase(Some(ts), now)).tooltip(tip(moment(ts))))
                 .child(ghost(("restore", i)).child("Go back to this").tooltip(tip(if whole { "Everything you set goes back to how it was at this save. Strictness stays." } else { OLD_SAVE }))
                     .on_click(move |_, _, cx| filter.update(cx, |f, cx| f.restore_save(ts, cx)))).into_any_element()
@@ -142,7 +142,7 @@ impl Render for History {
             if !v { l.extend(NOTICES.map(String::from)) }
             filter.update(cx, |f, cx| f.keep_apart("noticesOff", json!(l), cx));
         }));
-        let problems = (!self.read.problems.is_empty()).then(|| div().flex().flex_none().flex_col().gap(px(3.)).px(px(10.)).py(px(8.)).border_b_1().border_color(LINE).num(SM).children(self.read.problems.iter().enumerate().map(|(i, (p, rule))| {
+        let problems = (!self.read.problems.is_empty()).then(|| div().flex().flex_none().flex_col().gap(px(3.)).px(px(10.)).py(px(8.)).border_b_1().border_color(LINE).body(SM).children(self.read.problems.iter().enumerate().map(|(i, (p, rule))| {
             let page = self.p.clone();
             div().flex().items_center().gap(px(6.)).child(icon('\u{f071}', SM).text_color(DOWN)).child(div().min_w_0().child(p.clone()))
                 .children(rule.clone().map(|rule| ghost(("open-rule", i)).child("Open rule").on_click(move |_, _, cx| if let Some(says) = crate::card::land(&page.filter, &page.nav, &rule, None, cx) {
@@ -150,9 +150,9 @@ impl Render for History {
                 })))
         })));
         let saves = self.saves(cx);
-        div().placed("history").size_full().overflow_y_scroll().flex().flex_col().num(MD).children(problems)
+        div().placed("history").size_full().overflow_y_scroll().flex().flex_col().body(MD).children(problems)
             .child(line().child(icon('\u{f0f3}', SM).text_color(DIM)).child(tell)).child(self.undo_row(cx)).children(self.changes(cx))
-            .child(title("Share")).child(line().child(icon('\u{f1e0}', SM).text_color(DIM)).child(div().flex_1().min_w_0().num(SM).text_color(DIM).child("To share this profile or bring one in, open the profile menu at the top: Share… or Import a shared filter…")))
+            .child(title("Share")).child(line().child(icon('\u{f1e0}', SM).text_color(DIM)).child(div().flex_1().min_w_0().body(SM).text_color(DIM).child("To share this profile or bring one in, open the profile menu at the top: Share… or Import a shared filter…")))
             .when(!saves.is_empty(), |d| d.child(title("Earlier saves")).children(saves))
     }
 }

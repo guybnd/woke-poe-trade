@@ -86,7 +86,8 @@ export default ({ game, how, say, where, gets }) => {
       const x = 20 + by[0], y = 100 + by[1], W = [x, y, site ? 1500 + by[2] : 608, 500 + (site ? by[3] : 0)]
       put('woke-trade-searches', W); put('title', [x, y, W[2], 26]); put('close', [x + W[2] - 26, y + 4, 20, 20]); put('filter', [x + 10, y + 40, 580, 24])
       list.filter(e => `${e.name} ${e.url}`.toLowerCase().includes(search.toLowerCase())).forEach((e, i) => put(`saved-${e.id}`, [x + 190, y + 80 + i * 26, 400, 26], [e.name]))
-      if (over) words.push(['The live search stopped. Open it again from the list.', [x + 200, y + 460, 300, 20]])
+      // As in the app: below a window as short as this one.
+      if (over) put('note', [x + 150, y + W[3] + 6, 300, 30], ['The live search stopped. Open it again from the list.'])
       if (site && broken && how !== 'says-no-more') put('site-again', [x + 900, y + 200, 90, 26])
       if (site) { put('beside', [x + 610, y + 30, 880 + by[2], 460 + by[3]]); put('site-close', [x + 1460 + by[2], y + 32, 20, 20]); first ??= every('beside')[0] }
     }
@@ -171,7 +172,7 @@ export default ({ game, how, say, where, gets }) => {
       if (on('filter')) field = 'filter'
       else if (on('beside')) { if (!broken && how !== 'unseen-page' && !(how === 'under' && ups > 2) && !(how === 'too-small' && mouse[0] > first[0] + 600) && !(how === 'left-behind' && !inside(mouse, first))) { field = 'page'; ask('/said?click') } }
     }
-    if (on('close', w)) { opened = null; note = null; return }
+    if (on('close', w)) { if (site && how === 'stays') return; if (site && !site.live) leave(); opened = null; note = null; return }
     if (front && !card) { if (how === 'in-the-way' && site) ask('/said?click'); else gets('click') }
   }
   const app = {
@@ -203,7 +204,7 @@ export default ({ game, how, say, where, gets }) => {
       }
       if (what === 'key') {
         if (rest === 'Enter' && picker) { picker = false; opened = typed === 'trades' ? 'trades' : 'searches'; open++ } else if (rest === 'Delete') search = ''
-        else if (rest === 'Escape' && field === 'page' && how !== 'stuck') { field = null; app.front = true } else if (rest === 'Escape' && !front && !field && !opened) { app.front = true; if (how === 'escape-leaks') gets('Escape') } else if (rest === 'Ctrl+W' && field === 'page' && how !== 'stays') { leave(); opened = null } else if (rest === 'K' && front && how !== 'eats-keys') gets('K')
+        else if ((rest === 'Escape' || rest === 'Ctrl+W') && field === 'page' && how !== 'stuck') { field = null; app.front = true } else if (rest === 'Escape' && !front && !field && !opened) { app.front = true; if (how === 'escape-leaks') gets('Escape') } else if (rest === 'K' && front && how !== 'eats-keys') gets('K')
       }
       if (what === 'clip') { if (rest) { clip = rest; told = 'true' } else told = clip }
       if (what === 'sound') { told = String(Date.now() < loud || how === 'noisy' ? 300 : 0) }

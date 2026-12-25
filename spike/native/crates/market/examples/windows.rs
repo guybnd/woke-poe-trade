@@ -24,7 +24,7 @@ use woke_market::dust::Disenchant;
 use woke_market::Flips;
 use woke_market::deck_tool::Decks;
 use woke_dock::play::{Play as Dock, Spot};
-use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsWindow, MarketWindow};
+use woke_market::ui::{DecksIcon, DecksWindow, DustWindow, FlipsWindow, MarketIcon, MarketWindow};
 use woke_market::{Market, recorder::Recorder};
 use woke_net::prices::book::PriceBook;
 use woke_settings::{Game, Settings};
@@ -63,7 +63,7 @@ fn prices(poe2: bool) -> Arc<PriceBook> {
     book(&json!(all).to_string(), LEAGUE, false, now)
 }
 thread_local! { static SAVED: std::cell::RefCell<Option<Handle<Recorder>>> = const { std::cell::RefCell::new(None) } }
-struct Play<F: Feature> { h: Handle<F>, r: Run, app: Arc<Fake>, all: Features }
+struct Play<F: Feature> { h: Handle<F>, r: Run, app: Arc<Fake>, all: Features, poe2: bool }
 impl<F: Feature> Play<F> {
     fn new<B: Body>(out: PathBuf, poe2: bool, tag: &str, more: Value, feature: impl Fn() -> F + Send + Sync + 'static, window: impl Fn(woke_window::At, Handle<F>, &mut gpui::Window, &mut gpui::Context<B>) -> B + 'static, files: impl Fn(Option<Game>, &str, &Value) -> Asked + Send + Sync + 'static) -> Play<F> {
         let mut entry = B::first(poe2);
@@ -77,7 +77,7 @@ impl<F: Feature> Play<F> {
         all.prices(prices(poe2));
         let mut r = Run::new(out, tag, poe2, (1280., 1000.), vec![entry], { let h = h.clone(); move |a: &mut Windows| a.add(move |at, w, cx| window(at, h.clone(), w, cx)) });
         r.open(0, None);
-        Play { h, r, app, all }
+        Play { h, r, app, all, poe2 }
     }
     /// The feature works on a thread of its own: waits for what it did.
     fn until(&mut self, what: &str, f: impl Fn(&F::State) -> bool) -> Arc<F::State> {
@@ -99,7 +99,7 @@ impl<F: Feature> Play<F> {
     /// Its icon, over the game.
     fn dock(&mut self, kind: &str, icon: impl Fn(Handle<F>) -> Box<dyn woke_dock::play::Tool> + 'static) -> gpui::Entity<Dock> {
         let h = self.h.clone();
-        let mut set = Settings::new(Game::Poe1, json!({ "widgets": [{ "wmId": 3, "wmType": kind }] }));
+        let mut set = Settings::new(if self.poe2 { Game::Poe2 } else { Game::Poe1 }, json!({ "widgets": [{ "wmId": 3, "wmType": kind }] }));
         let id = set.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == kind)).unwrap().id.clone();
         set.set_module(&id, true);
         self.r.with(|s, _, cx| {
@@ -177,7 +177,7 @@ fn flips(out: PathBuf) {
     p.end();
 }
 fn decks(out: PathBuf) {
-    use woke_market::deck_tool::{Do, KIND};
+    use woke_market::deck_tool::{Do, KIND, Place};
     // By how often each comes, so most are cheap.
     let weights: Value = serde_json::from_str(&std::fs::read_to_string(public().join("../src/web/woke/stacked-decks/pl-weights.json")).unwrap()).unwrap();
     let all: Vec<(String, f64)> = weights["weights"].as_object().unwrap().iter().map(|(n, w)| (n.clone(), w.as_f64().unwrap())).collect();
@@ -259,7 +259,7 @@ fn decks(out: PathBuf) {
     p.r.shot("dock-typing");
     p.r.click("new");
     p.until("ended", |s| s.now.is_none() && s.saved == 9);
-    p.h.act(Do::Open(Some("deck-now".into())));
+    p.h.act(Do::Open(Place::Window, Some("deck-now".into())));
     p.until("kept for it", |s| s.open.as_ref().is_some_and(|o| o.summary.totals.rows.iter().any(|r| r.name == first && r.mine && r.each == Some(55.))));
     p.end();
     let mut p = Play::new(out, false, "decks-none", json!({ "seenUntil": now }), Decks::default, DecksWindow::new, |_: Option<Game>, _: &str, _: &Value| Ok("[]".into()));
@@ -402,6 +402,22 @@ fn market(out: PathBuf, poe2: bool) {
     p.r.click("alerts");
     p.r.wait("editor");
     p.r.shot("one-left");
+
+    // Its card over the game: what is past an alert, and what a divine is worth.
+    let mirror = ("Currency".into(), "Mirror of Kalandra".into(), "".into());
+    if !p.h.state().unwrap().watched.iter().any(|r| *r.watched.name == *"Mirror of Kalandra") { p.h.act(Do::Watch(mirror)); }
+    let s = p.until("the mirror", |s| s.watched.iter().any(|r| *r.watched.name == *"Mirror of Kalandra" && r.now.is_some()));
+    for r in &s.watched { let w = &r.watched; p.h.act(Do::Alert((w.kind.clone(), w.name.clone(), w.variant.clone()), woke_market::alerts::Side::Below, Some(9_999_999.))); }
+    p.until("the alerts", |s| s.watched.iter().all(|r| r.watched.any()));
+    p.all.prices(prices(poe2));
+    p.all.log_opened(woke_feature::log::Opened { path: "a".into(), poe2, id: 1, at: 0 });
+    p.all.log_lines("a", &["2026/12/24 10:00:00 1 abc [DEBUG Client 1] Generating level 60 area \"HideoutLuxurious\" with seed 7", "2026/12/24 10:00:01 2 abc [INFO Client 1] : You have entered Luxurious Hideout."].map(String::from), |_| Some(woke_base::time::now_ms()), 1);
+    p.until("past it", |s| s.home && s.past().any(|r| *r.watched.name == *"Mirror of Kalandra"));
+    let d = p.dock(woke_market::KIND, |h| Box::new(MarketIcon(h)));
+    p.mouse_on(&d, &[Spot::Icon("market")]);
+    p.r.wait("past-Mirror of Kalandra");
+    p.mouse_on(&d, &[Spot::Card("market")]);
+    p.r.shot("dock-card");
 
     // From the search over the game: whatever was filtered.
     p.r.open(0, Some(json!({ "search": "divine orb" })));

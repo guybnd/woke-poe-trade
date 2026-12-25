@@ -5,7 +5,7 @@ import { NotReached } from '../runner.mjs'
 import { middle, part, player } from '../player.mjs'
 import { site } from '../site.mjs'
 import { sleep } from '../session.mjs'
-import { O, SEARCHES, SOLD, TRADES, cardOf, chat, inBox, menuLine, mustWindow, nextOf, offerOf, offersIn, openCard, openWindow, pressStep, says, shutWindow, spot, tapIn, whisper, windowOf, wordsIn } from './trades-read.mjs'
+import { O, SEARCHES, SOLD, TRADES, cardOf, chat, inBox, menuLine, mustWindow, nextOf, noted, offerOf, offersIn, openCard, openWindow, pressStep, says, shutWindow, spot, tapIn, whisper, windowOf, wordsIn } from './trades-read.mjs'
 import { LIB, moveWindow, withSite } from './library-window.mjs'
 import { wants } from './windows.mjs'
 
@@ -184,7 +184,7 @@ const typing = part('trade-searches-window', 150, 'The saved searches of the gam
 
 /** What a player without any tool of the tools' page has: nothing starts it before a window shows a site. */
 export const ENDS = 20
-const alone = part('site-without-the-page', 150, "With nothing that needs the tools' page and the overlay opened first, a saved search still shows its page beside the list: clicks and typing reach it. The overlay's key and Escape in it go back to the game, whose clicks it leaves alone then, and Ctrl + W shuts its window. Some time after that the browser ends.", "The trade site itself: the page is one of this PC. That the browser stays 5 minutes for a player: here 20 s.", async (p, finds, ctx, s) => {
+const alone = part('site-without-the-page', 150, "With nothing that needs the tools' page and the overlay opened first, a saved search still shows its page beside the list: clicks and typing reach it. The overlay's key and Escape in it go back to the game, whose clicks it leaves alone then. Some time after its window was shut the browser ends.", "The trade site itself: the page is one of this PC. That the browser stays 5 minutes for a player: here 20 s.", async (p, finds, ctx, s) => {
   const said = s.site.said, there = async () => { try { return (await p.pages()).length > 0 } catch { return false } }
   if (!s.log.some(l => l.includes('app: tools: '))) throw new NotReached('the app says nothing of the page: a build from before PAGE-NEEDS.md')
   finds.check('the app finds nothing that needs the page', s.log.some(l => l.includes('tools: nothing needs the page with no tool open')), s.log.filter(l => l.includes('needed with no tool open')).at(-1))
@@ -241,10 +241,8 @@ const alone = part('site-without-the-page', 150, "With nothing that needs the to
   await tapIn(p, SEARCHES, 'saved-1')
   finds.check('and asked for again it comes back', await p.wait(() => said.includes('up'), 20000) && await spot(p, SEARCHES, 'beside', 2000) && await inPage(), show(said))
   finds.check('in the same browser, and by itself again', !p.said('its browser is up') && await p.wait(byItself, 5000, 300), `${show(all)}; ${p.since().filter(l => l.includes('its browser is up')).join(' / ')}`)
-  if (!await inPage()) throw new NotReached('the page is not there for Ctrl + W')
   p.mark()
-  await p.key('Ctrl+W')
-  finds.check('Ctrl + W in it shuts its window', await p.gone(O, SEARCHES))
+  finds.check('its window shuts', await shutWindow(p, SEARCHES))
   await p.overlay(false)
   finds.check('some time after, the browser ends', await p.wait(async () => p.said('tools: nothing needs the page any more, it ends') && !await there(), (ENDS + 20) * 1000, 300), p.since().filter(l => l.includes('tools: ')).slice(-4).join(' / '))
 }, { covers: [] })
@@ -278,7 +276,7 @@ const crashes = part('site-keeps-crashing', 120, "A site's page beside a list th
   await tapIn(p, SEARCHES, 'site-again')
   finds.check('which brings it back, and it takes clicks', await up() && await click(), show(said))
 }, { covers: [] })
-const under = part('site-ends-overlay-up', 180, "The tools' browser ends though the overlay is left open: some time after a saved search's page was closed, and opening or shutting the overlay in between doesn't make it later. A page that is open holds it. Asked for again right then, the page comes back. When its window was shut from inside the page, the overlay keeps the keyboard as the browser goes.", 'That a sign-in, a live search or a page with unsaved work holds it. For a player it is 5 minutes: here 20 s.', async (p, finds, ctx, s) => {
+const under = part('site-ends-overlay-up', 180, "The tools' browser ends though the overlay is left open: some time after a saved search's page was closed, and opening or shutting the overlay in between doesn't make it later. A page that is open holds it. Asked for again right then, the page comes back. When its window was shut with the keyboard on the page, the overlay keeps the keyboard as the browser goes.", 'That a sign-in, a live search or a page with unsaved work holds it. For a player it is 5 minutes: here 20 s.', async (p, finds, ctx, s) => {
   const said = s.site.said, ENDED = 'tools: nothing needs the page any more, it ends', ended = () => p.said(ENDED)
   const there = async () => { try { return (await p.pages()).length > 0 } catch { return false } }
   const last = () => p.since().filter(l => l.includes('tools: ')).slice(-4).join(' / ') || 'the app said nothing of it'
@@ -306,12 +304,11 @@ const under = part('site-ends-overlay-up', 180, "The tools' browser ends though 
   finds.check('the overlay is still open', !await p.front() && !!windowOf(p, SEARCHES), names(p))
   finds.check('asked for right then, the page comes back', await opens() && await click(), `${names(p, windowOf(p, SEARCHES))}; the page: ${show(said)}`)
 
-  // Its window shut from inside: the keyboard was on the browser.
+  // Its window shut right after a click in it: the keyboard was on the browser.
   const [x, y, w, h] = p.inside(O, windowOf(p, SEARCHES), 'beside')
   p.mark()
-  await p.key('Ctrl+W')
-  if (!await p.gone(O, SEARCHES)) throw new NotReached("Ctrl + W in the page doesn't shut its window")
-  if (!finds.check('its window shut from inside the page, it ends too', await p.wait(async () => ended() && !await there(), (ENDS + 8) * 1000, 300), last())) return
+  if (!await shutWindow(p, SEARCHES)) throw new NotReached("its window doesn't shut")
+  if (!finds.check('its window shut with the keyboard on the page, it ends too', await p.wait(async () => ended() && !await there(), (ENDS + 8) * 1000, 300), last())) return
   await sleep(1000)
   finds.check('the overlay still has the keyboard', !await p.front())
   await p.got()
@@ -416,7 +413,7 @@ const two = part('sites-in-two-windows', 240, "Trade searches and the Regex libr
     // The keyboard goes from one page to the other with the click, and the key comes right behind it.
     const back = async () => { if (!await p.overlay(true) || !await spot(p, LIB, 'beside', 4000) || !await spot(p, SEARCHES, 'beside', 4000)) throw new NotReached("the two pages aren't there again") }
     await back()
-    for (const key of ['Shift+Space', 'Escape']) for (const [type, other, name] of [[LIB, SEARCHES, 'the library'], [SEARCHES, LIB, 'the saved searches']]) {
+    for (const key of ['Shift+Space', 'Escape', 'Ctrl+W']) for (const [type, other, name] of [[LIB, SEARCHES, 'the library'], [SEARCHES, LIB, 'the saved searches']]) {
       let went = 0
       for (; went < 3; went++) {
         s.site.said.length = page.said.length = 0
@@ -468,9 +465,8 @@ const two = part('sites-in-two-windows', 240, "Trade searches and the Regex libr
     if (!await p.wait(both, 10000, 500)) throw new NotReached(`the two pages don't take clicks again: ${show(s.site.said)}, ${show(page.said)}`)
     await p.click(free(SEARCHES, LIB))
     await p.click(free(LIB, SEARCHES))
-    await p.key('Ctrl+W')
-    if (!finds.check('Ctrl + W right after a click shuts the window of the page clicked, and no other', await p.gone(O, LIB) && !!windowOf(p, SEARCHES), names(p))) return
-    await goes('with the library shut from inside its page, the key still works', [], async () => {})
+    if (!finds.check('the library shuts right after a click in its page, and no other does', await shutWindow(p, LIB) && !!windowOf(p, SEARCHES), names(p))) return
+    await goes('and the key still works', [], async () => {})
     if (!await p.overlay(true) || !await spot(p, SEARCHES, 'beside', 4000)) throw new NotReached("the saved searches' page isn't there again")
     await goes('and after a click in the page that is left', [s.site.said], () => p.click(whole(SEARCHES)))
   } finally { page.shut() }
@@ -484,7 +480,7 @@ const live = part('alert-live-search', 120, 'A new result of a live search is co
   finds.check('no live search runs by itself', !icon() && !s.pages.said.length, show(s.pages.said))
   // A start with saved answers has no browser for the trade site (crates/signin), as on a PC where that can't start.
   await tapIn(p, SEARCHES, 'saved-10')
-  finds.check("one at the trade site, whose browser can't start: it says that it stopped", await p.wait(() => says(p, SEARCHES, 'The live search stopped'), 6000) && !icon(), wordsIn(p, windowOf(p, SEARCHES)).join(', '))
+  finds.check("one at the trade site, whose browser can't start: it says that it stopped", await p.wait(() => noted(p).some(t => t.includes('The live search stopped')), 6000) && !icon(), `its note: ${noted(p).join(', ') || 'none'}; the window: ${wordsIn(p, windowOf(p, SEARCHES)).join(', ')}`)
   finds.check('and it is still in the list, to be opened again', await spot(p, SEARCHES, 'saved-10'), names(p, windowOf(p, SEARCHES)))
   await tapIn(p, SEARCHES, 'saved-9')
   if (!await p.wait(() => s.pages.said.includes('up'), 12000)) throw new NotReached("the page of this PC never came up beside the list")
@@ -535,7 +531,6 @@ const open = (own, entries, env = {}, more = () => ({}), change) => async ctx =>
   const web = await own?.()
   try {
     const s = await player(ctx, { run: 'tools', title: `Woke trades ${ctx.game}`, saved: true, page: false, env: { ...env, ...more(web) }, change: c => settings(c, ctx.game, entries?.(web, ctx.game) ?? [], change) })
-    s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
     Object.assign(s, { site: web, pages: web })
     const { after } = s
     s.after = () => { web?.shut(); after?.() }

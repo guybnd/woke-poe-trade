@@ -155,12 +155,14 @@ struct Drawn<'a> { c: &'a Card, ink: &'a Ink, /** Held open by a click: with its
 impl Drawn<'_> {
     fn small(&self) -> Div { div().text_size(self.ink.px(11.5)) }
     /// The name of a line's part.
-    fn name(&self, words: impl Into<SharedString>) -> Div { div().flex_none().label(self.ink.px(13.)).text_color(FAINT).child(words.into()) }
+    fn name(&self, words: impl Into<SharedString>) -> Div { div().flex_none().label(self.ink.px(13.)).spaced(0.08).text_color(FAINT).child(words.into()) }
+    /// The same on the run line, in ordinary letters.
+    fn plain(&self, words: impl Into<SharedString>) -> Div { self.name(words).body(self.ink.px(13.)) }
     /// A part of the card under a line.
     fn under(&self, d: Div) -> Div { d.mt(self.ink.px(4.)).pt(self.ink.px(4.)).border_t_1().border_color(LINE) }
     fn quiet(&self, id: &'static str, act: &str, arg: &str) -> gpui::Stateful<Div> {
         let ink = self.ink;
-        ink.does(ink.row(4.).flex_none().h(tall(22. * ink.z)).px(ink.px(6.)).rounded(px(2.)).label(ink.px(13.)).text_color(DIM).whitespace_nowrap(), id, act, arg).hover(|s| s.text_color(FG).bg(ACCENT_SOFT))
+        ink.does(ink.row(4.).flex_none().h(tall(22. * ink.z)).px(ink.px(6.)).rounded(px(2.)).body(ink.px(11.5)).text_color(DIM).whitespace_nowrap(), id, act, arg).hover(|s| s.text_color(FG).bg(ACCENT_SOFT))
     }
 
     fn place(&self) -> Div {
@@ -170,7 +172,7 @@ impl Drawn<'_> {
         let level = c.level.map(|l| {
             let chip = c.pill.as_ref().map(|p| {
                 let ink_of = match p.band { Band::Safe => UP, Band::Edge => WARN, Band::Penalty => DOWN };
-                ink.chip().num(ink.px(11.5)).text_color(if p.band == Band::Penalty { DOWN } else { FG }).child(div().flex_none().size(ink.px(6.)).rounded_full().bg(ink_of)).child(p.chip.clone())
+                ink.chip().spaced(0.03).child(div().flex_none().size(ink.px(6.)).rounded_full().bg(ink_of)).child(p.chip.clone())
             });
             let d = ink.row(5.).flex_none().num(ink.px(13.)).whitespace_nowrap().relative().children(word(|| format!("Lv {l}"))).child(format!("Lv {l}")).children(chip).placed("level");
             match &c.pill { Some(p) => d.tooltip(tip(p.title.clone())), None => d }
@@ -276,26 +278,26 @@ impl Drawn<'_> {
         let time = |ms: i64| div().flex_none().num(ink.px(13.)).child(clock(ms));
         let why = "Timed before town and AFK time were kept, so this still has some of them in";
         let count = t.st.history.len();
-        let runs = self.quiet("runs", "runs", "history").tooltip(tip("Past runs")).child(ink.sign("fa-list", 11.)).child("Runs").children((count > 0).then(|| div().num(ink.px(11.5)).text_color(FAINT).child(count.to_string())));
+        let runs = self.quiet("runs", "runs", "history").tooltip(tip("Past runs")).child(ink.sign("fa-list", 12.)).child("Runs").children((count > 0).then(|| div().num(ink.px(11.5)).text_color(FAINT).child(count.to_string())));
         // Bigger text takes a second line.
         let line = self.under(ink.row(6.)).flex_wrap().whitespace_nowrap();
         let Some(run) = &t.st.run else {
-            let line = if count == 0 { line.child(self.name("No run yet")).child(div().min_w_0().truncate().text_color(FAINT).child(format!("Starts in {}", t.rules.first_zone().replacen("the ", "The ", 1)))) } else {
+            let line = if count == 0 { line.child(self.plain("No run yet")).child(div().min_w_0().truncate().text_color(FAINT).child(format!("Starts in {}", t.rules.first_zone().replacen("the ", "The ", 1)))) } else {
                 let best = n.best.map(|(id, ms)| {
                     let about = t.st.history.iter().any(|r| r.id == id && r.is_rough(t.st.leave()));
                     ink.row(4.).flex_none().child(div().text_color(FAINT).child("Best")).child(time(ms).text_color(DIM).child("").when(about, |d| d.flex().child(rough("best-rough", true, why).unwrap()))).into_any_element()
                 });
-                line.child(self.name("No run going")).children(best)
+                line.child(self.plain("No run going")).children(best)
             };
             return line.child(div().flex_1()).child(runs)
         };
         let paused = !run.finished && run.running_since.is_none();
         let open = ink.does(ink.row(6.).flex_none(), "run-times", "runs", "splits").tooltip(tip("Open your splits")).hover(|s| s.text_color(ACCENT))
-            .child(self.name("Run")).child(time(n.total).relative().children(word(|| clock(n.total)))).children(n.act.map(|a| ink.row(6.).ml(ink.px(4.)).child(self.name("Act")).child(time(a))));
-        let delta = n.delta.map(|d| ink.chip().num(ink.px(11.5)).text_color(tone(Some(d))).children(rough("run-rough", n.rough(), why)).child(delta(d)));
+            .child(self.plain("Run")).child(time(n.total).relative().children(word(|| clock(n.total)))).children(n.act.map(|a| ink.row(6.).ml(ink.px(4.)).child(self.plain("Act")).child(time(a))));
+        let delta = n.delta.map(|d| ink.chip().spaced(0.03).children(rough("run-rough", n.rough(), why)).child(delta(d)));
         line.child(open).child(div().flex_1()).children(delta)
             .children(paused.then(|| ink.chip().text_color(WARN).placed("paused").child(ink.sign("fa-pause", 9.)).tooltip(tip("Paused"))))
-            .child(ink.row(6.).flex_none().child(self.quiet("splits", "runs", "splits").tooltip(tip("Splits: each act against your best run")).child(ink.sign("fa-stopwatch", 11.)).child("Splits")).child(runs))
+            .child(ink.row(6.).flex_none().child(self.quiet("splits", "runs", "splits").tooltip(tip("Splits: each act against your best run")).child(ink.sign("fa-stopwatch", 12.)).child("Splits")).child(runs))
     }
 
     fn gem(&self, id: impl Into<ElementId>, name: &str, shown: &str) -> gpui::Stateful<Div> {
@@ -366,7 +368,7 @@ impl Drawn<'_> {
     fn hands(&self) -> Div {
         let (c, ink) = (self.c, self.ink);
         let arrow = |id: &'static str, sign: &str, title: &'static str, by: &str| ink.button(id, "step", by).w(tall(24. * ink.z)).px_0().justify_center().child(ink.sign(sign, 11.)).tooltip(tip(title));
-        let other = c.other.as_ref().map(|o| self.quiet("follow", "follow", &o.name).child(ink.sign("fa-exchange-alt", 11.)).child(o.name.clone()).tooltip(tip(format!("Follow {} ({}, level {}) instead", o.name, o.class, o.level))));
+        let other = c.other.as_ref().map(|o| self.quiet("follow", "follow", &o.name).child(ink.sign("fa-exchange-alt", 12.)).child(o.name.clone()).tooltip(tip(format!("Follow {} ({}, level {}) instead", o.name, o.class, o.level))));
         let keys = [&c.back_key, &c.on_key].into_iter().flatten().map(|k| ink.keys(k)).collect::<Vec<_>>();
         let does = |act: Act, words: &'static str| ink.row(4.).child(act.sign()).child(words);
         let known = !keys.is_empty();
@@ -418,7 +420,7 @@ impl Tool for TimerIcon {
         let Some((t, run)) = s.as_ref().and_then(|s| { let t = s.timer.as_ref()?; Some((t, t.st.run.as_ref()?)) }) else { return div().into_any_element() };
         let now = w.now as i64;
         let (n, total) = (Numbers::of(&t.st, t.rules, now), run.elapsed(now));
-        let row = |name: String, right: Div| ink.row(8.).justify_between().num(ink.px(13.)).child(div().min_w_0().truncate().text_color(DIM).child(name)).child(right.flex_none());
+        let row = |name: String, right: Div| ink.row(8.).justify_between().num(ink.px(13.)).child(div().body(ink.px(13.)).min_w_0().truncate().text_color(DIM).child(name)).child(right.flex_none());
         let time = |ms: i64| div().child(clock(ms));
         let act = n.rows.iter().find(|r| r.state == RowState::Current);
         let raced = n.cmp.as_ref().filter(|c| n.best.map(|b| b.0) != Some(c.id)).map_or("PB".into(), |c| date(c.started_at));

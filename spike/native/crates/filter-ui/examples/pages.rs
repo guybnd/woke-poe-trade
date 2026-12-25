@@ -327,11 +327,13 @@ const CARD1: &[Shot] = &[
     ("altf-white", &[Copy(WHITE1), Hover(5., 700.)]), ("altf-step", &[Key("4"), Hover(5., 700.)]),
     ("altf-known", &[Copy(KNOWN1), Hover(5., 700.)]),
     ("altf-unique", &[Copy(UNIQUE1), Hover(5., 700.)]), ("altf-chaos", &[Copy(CHAOS), Hover(5., 700.)]), ("altf-flask", &[Copy(FLASK1), Hover(5., 700.)]),
+    ("altf-small", &[Drag((100., 16.), (100., 266.)), Tap("item-card", "small"), Hover(5., 700.)]), ("altf-small-menu", &[Right(60., 124.)]), ("altf-back", &[Key("escape"), Tap("item-card", "small"), Hover(5., 700.)]),
 ];
 const RARE2: &str = "Item Class: Body Armours\nRarity: Rare\nVile Robe\n--------\nEnergy Shield: 160\n--------\nRequirements:\nLevel: 65\nInt: 157\n--------\nItem Level: 81\n--------\nUnidentified\n";
 const WHITE2: &str = "Item Class: Boots\nRarity: Normal\nRough Greaves\n--------\nArmour: 14\n--------\nItem Level: 30\n";
 const UNIQUE2: &str = "Item Class: Belts\nRarity: Unique\nHeadhunter\nHeavy Belt\n--------\nItem Level: 80\n--------\n+55(40-55) to Strength\n";
-const CARD2: &[Shot] = &[("altf-rare", &[Copy(RARE2), Hover(5., 700.)]), ("altf-white", &[Copy(WHITE2), Hover(5., 700.)]), ("altf-unique", &[Copy(UNIQUE2), Hover(5., 700.)]), ("altf-chaos", &[Copy(CHAOS), Hover(5., 700.)]), ("altf-step", &[Key("2"), Hover(5., 700.)])];
+const CARD2: &[Shot] = &[("altf-rare", &[Copy(RARE2), Hover(5., 700.)]), ("altf-white", &[Copy(WHITE2), Hover(5., 700.)]), ("altf-unique", &[Copy(UNIQUE2), Hover(5., 700.)]), ("altf-chaos", &[Copy(CHAOS), Hover(5., 700.)]), ("altf-step", &[Key("2"), Hover(5., 700.)]),
+    ("altf-small", &[Drag((100., 16.), (100., 266.)), Tap("item-card", "small"), Hover(5., 700.)]), ("altf-small-menu", &[Right(60., 124.)]), ("altf-back", &[Key("escape"), Tap("item-card", "small"), Hover(5., 700.)])];
 /// With the filters in the game's own folder: a new file, another filter picked
 /// in the game, and a game that still runs the last version.
 const IN_GAME: &[Shot] = &[
@@ -501,6 +503,7 @@ fn main() {
                 for (name, steps) in shots.iter().filter(|s| s.0.contains(&only)) {
                     for s in *steps {
                         win.update(cx, |_, w, cx| {
+                            if matches!(s, Tap(..)) { woke_ui::places::on() }
                             let _ = woke_ui::places::taken();
                             if woke_ui::places::is_on() { w.refresh() }
                             w.draw(cx).clear(cx);

@@ -163,8 +163,10 @@ impl Body for TradesWindow {
 - **`const ALONE: bool = true`** is for a card that is looked at and gone (the map check): while it's open
   no other tool is drawn, nor covers anything, neither the loot filter nor a pinned check nor a page's
   window, and opening any other tool shuts it. The others aren't shut; `shown` tells them.
-  It has no minimize button. The settings never open it by themselves (a start, a change of game): only
+  It has no minimize button, unless it says `const FOLDS: bool = true` (the map card). The settings never open it by themselves (a start, a change of game): only
   `cx.open` and its key do.
+- **Buttons under the frame**, on no ground (the map card's "Map mods" and "Close"): `Body::row_under`. Their
+  height counts as the window's, and they go while it's minimized.
 - **`const PIN: bool = true`** puts the pin in the title bar (Craft): pinned it stays on the screen while
   you play, clicks going through it to the game, and `shown` stays on; not pinned it shuts when the
   overlay goes. The window writes `pinned` and the `hide-on-blur` flag into your entry; you draw nothing.
@@ -315,7 +317,7 @@ All shared looks come from `woke_ui::parts`, by what they are:
 | A bar for what scrolls | Nothing to do: in a tool's window all that has `overflow_y_scroll` and an id, and every `list` (give it `reset_with_uniform_height`), gets the game's bar while there is more than fits, and its rows are that much narrower. Heads that stay over such rows: `Table::heads`, or `look::BAR` more at the right. `scrollbar` is only for a popup and the search |
 | An item by name; a price with its coin | `item`; `price`: `window_price` in a window, `price_text` in the price check |
 | How old prices are, at the foot of a window | `states::age_light`: the light, "just now", and the source on hover; give it the minutes after which it turns yellow and red |
-| Tabs; a dropdown; one of a few buttons; a switch | `tabs`; `choose`; `choose::segmented` (`segmented_told`: with words on hover); `bits::toggle` (`bits::check` without words; `bits::slide` is the loot filter's own) |
+| Tabs; a dropdown; one that is a chip; one of a few buttons; a switch | `tabs`; `choose`; `choose::drop_chip`; `choose::segmented` (`segmented_told`: with words on hover); `bits::toggle` (`bits::check` without words; `bits::slide` is the loot filter's own) |
 | Words in small capitals | `.label(size)` with today's letter spacing: `.spaced(0.04)` for heads and buttons, 0.03 chips and switches, 0.05 tabs. The shared parts have it |
 | What stands in a toolbar | `.min_h(look::row_height())`, so chips and switches are as high as the search box |
 | A menu or a popover | `popup` |

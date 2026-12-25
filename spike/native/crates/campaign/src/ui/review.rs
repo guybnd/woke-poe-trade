@@ -152,7 +152,7 @@ fn acts(l: &Looked, mine: &Cut, r: &Review, deaths: usize) -> Div {
     let on: Option<&Visit> = l.lit.and_then(|(a, i)| all.get(a)?.1.get(i));
     let words = div().flex().items_center().gap(px(8.)).h(tall(18.)).body(XS).text_color(DIM).whitespace_nowrap().overflow_hidden();
     let words = match on {
-        Some(v) => words.child(div().min_w_0().truncate().text_color(FG).child(v.name.clone())).child(div().num(XS).child(clock(v.dur.unwrap_or(0) * 1000))).children(v.level.map(|l| format!("lv {l}"))).children(skull("pointed-deaths", v.deaths, true)),
+        Some(v) => words.child(div().min_w_0().truncate().text_color(FG).child(v.name.clone())).child(div().digits().child(clock(v.dur.unwrap_or(0) * 1000))).children(v.level.map(|l| format!("lv {l}"))).children(skull("pointed-deaths", v.deaths, true)),
         // Nothing pointed at: that one can, and the run as a whole.
         None => words.child(icon('\u{f245}', px(10.)).text_color(FAINT).opacity(0.6)).child(r.summary()).when(deaths > 0, |d| d.child("·").child(div().flex().items_center().gap(px(4.)).child(icon('\u{f54c}', XS)).child(deaths.to_string()))),
     };

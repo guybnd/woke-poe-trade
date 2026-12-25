@@ -115,7 +115,7 @@ impl SoulCoresWindow {
                 let lit = open.as_ref() == Some(&r.skill);
                 let right = |d: gpui::Div| d.w_full().flex().justify_end().num(MD);
                 line.cells([
-                    div().flex().items_center().min_w_0().gap(px(6.)).child(icon(if lit { '\u{f0d7}' } else { '\u{f0da}' }, XS).w(px(8.)).flex_none().text_color(FAINT))
+                    div().flex().items_center().min_w_0().gap(px(6.)).child(fold_mark(lit))
                         .child(names(div().placed(SharedString::from(format!("gem-{}", r.skill))), Named::new(r.skill.clone()), &popups, Vec::new).body(MD).min_w_0().truncate().text_color(gem_ink(r.colour)).child(r.skill.clone())).into_any_element(),
                     match r.clean { Some(c) => right(div()).child(price("clean", &state.rates, Some(c), MD, NO_PRICE)), None => right(div()).text_color(FAINT).child("none") }.into_any_element(),
                     right(div()).text_color(DIM).child(percent(r.result.bad_chance())).into_any_element(),
@@ -126,9 +126,9 @@ impl SoulCoresWindow {
             }
             Line::Roll(r, one) => {
                 let cell = |w: f32| div().flex().flex_none().justify_end().w(wide(w));
-                div().flex().size_full().items_center().gap(px(6.)).pl(px(IN)).pr(PAD).num(SM)
+                div().flex().size_full().items_center().gap(px(6.)).pl(px(IN)).pr(PAD).body(SM)
                     .child(div().flex().flex_1().min_w_0().child(support(r, &popups).body(SM).truncate().text_color(gem_ink(r.colour)).child(r.support.clone())))
-                    .child(cell(52.).text_color(DIM).child(chance(*one)))
+                    .child(cell(52.).digits().text_color(DIM).child(chance(*one)))
                     .child(cell(66.).child(match r.chaos {
                         Some(c) => price(SharedString::from(format!("roll-{}", r.support)), &state.rates, Some(c), SM, NO_PRICE),
                         None => word(SharedString::from(format!("thin-{}", r.support)), "\u{b7}", format!("Under {MIN_LISTINGS} poe.ninja listings: counted as 0")).text_color(FAINT),
@@ -137,7 +137,7 @@ impl SoulCoresWindow {
             Line::More(n) => {
                 let me = fold.clone();
                 div().flex().size_full().items_center().pl(px(IN)).child(div().placed("more-rolls").flex().items_center().gap(px(6.)).body(SM).text_color(DIM).cursor_pointer().reach().hover(|s| s.text_color(FG))
-                    .child(icon(if all { '\u{f0d7}' } else { '\u{f0da}' }, XS).w(px(8.))).child(format!("+{n} more"))
+                    .child(fold_mark(all)).child(format!("+{n} more"))
                     .on_click(move |_, _, cx| { let _ = me.update(cx, |this, cx| { this.all_rolls = !this.all_rolls; cx.notify() }); })).into_any_element()
             }
             Line::Bad { all, chance } => div().flex().flex_wrap().size_full().content_start().items_center().gap(px(4.)).pl(px(IN)).pr(PAD).pt(px(2.)).pb(px(6.)).border_b_1().border_color(LINE_SOFT).body(SM)
@@ -148,6 +148,8 @@ impl SoulCoresWindow {
     }
 }
 fn support(r: &Roll, popups: &Entity<Popups>) -> gpui::Stateful<gpui::Div> { names(div().placed(SharedString::from(format!("support-{}", r.support))), Named::new(format!("{} Support", r.support)), popups, Vec::new) }
+/// WFoldCaret.
+fn fold_mark(open: bool) -> gpui::Div { div().flex().flex_none().justify_center().w(px(10.)).text_color(DIM).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.))) }
 /// How many lines the bad supports take, as they're drawn: their count, then a chip each.
 fn bad_lines(all: &[Roll], room: f32, w: &Window) -> usize {
     let (mut lines, mut x) = (1, 0.);

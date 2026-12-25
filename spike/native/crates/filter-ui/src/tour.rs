@@ -174,7 +174,7 @@ impl Tour {
         let shade = |l: f32, t: f32, w: f32, h: f32| div().absolute().left(px(l)).top(px(t)).w(px(w.max(0.))).h(px(h.max(0.))).bg(ca(0, 0.45));
         let ring = div().absolute().left(px(l)).top(px(top)).w(px(r - l)).h(px(b - top)).border_2().border_color(ACCENT);
         let step = &STEPS[at];
-        let card = div().placed("tour").absolute().left(px(x)).top(px(y)).w(px(260.)).occlude().px(px(8.)).py(px(6.)).bg(woke_ui::theme::POPUP).border_1().border_color(ACCENT).num(XS).text_color(FG)
+        let card = div().placed("tour").absolute().left(px(x)).top(px(y)).w(px(260.)).occlude().px(px(8.)).py(px(6.)).bg(woke_ui::theme::POPUP).border_1().border_color(ACCENT).body(XS).text_color(FG)
             .shadow(vec![shadow(0., 4., 14., 0., ca(0, 0.55), false)]).when(known.is_none(), |d| d.opacity(0.))
             .child(mark("tour-card"))
             // The arrow: a sliver of the frame's colour towards the target.
@@ -216,7 +216,7 @@ impl Tour {
             // The Alt+F card isn't always there to open.
             let can = t.show != Show::Sample || self.sample.is_some();
             div().flex().flex_col().w(px(250.)).gap(px(6.)).px(px(10.)).py(px(8.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
-                .child(div().num(SM).bold().text_color(ACCENT).child(t.name)).children(picture.map(|d| d.flex().flex_wrap().items_center().gap(px(3.)).min_h(px(22.)).num(XS)))
+                .child(div().body(SM).bold().text_color(ACCENT).child(t.name)).children(picture.map(|d| d.flex().flex_wrap().items_center().gap(px(3.)).min_h(px(22.)).body(XS)))
                 .child(div().flex_1().body(XS).child(t.text))
                 .when(can, |d| d.child(div().flex().child(button(("show", i)).child("Show me").on_click(cx.listener(move |this, _, w, cx| this.show(&TILES[i], w, cx))))))
         }).collect::<Vec<_>>();
@@ -230,7 +230,7 @@ impl Tour {
     /// The "?" of the title bar.
     pub fn button(&self, cx: &mut Context<Self>) -> AnyElement {
         let lit = self.lit(cx);
-        div().placed("how").relative().child(mark("help")).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).border_1().num(SM).cursor_pointer().child("?").tooltip(tip("How the filter works"))
+        div().placed("how").relative().child(mark("help")).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).border_1().body(SM).cursor_pointer().child("?").tooltip(tip("How the filter works"))
             .border_color(if lit || self.help { ACCENT } else { LINE_STRONG }).text_color(if lit || self.help { ACCENT } else { DIM }).hover(|s| s.text_color(FG))
             .when(lit, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT_SOFT, false)])).on_click(cx.listener(|this, _, _, cx| this.toggle_help(cx))).into_any_element()
     }

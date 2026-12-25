@@ -41,7 +41,7 @@ impl Render for Style {
         let edit = |f: fn(&mut Presets, bool)| { let me = me.clone(); on(move |v: bool, _: &mut Window, cx: &mut App| me.update(cx, |t, cx| t.edit(cx, |p| f(p, v)))) };
         // A number out of range is left as it was.
         let num = |ok: fn(f64) -> Option<f64>, f: fn(&mut Presets, f64)| { let me = me.clone(); on(move |v: f64, _: &mut Window, cx: &mut App| me.update(cx, |t, cx| match ok(v) { Some(v) => t.edit(cx, |p| f(p, v)), None => cx.notify() })) };
-        let old = old_look(&p.look).map(|says| div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(px(10.)).py(px(8.)).bg(PANEL_2).rounded(px(2.)).num(SM)
+        let old = old_look(&p.look).map(|says| div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).px(px(10.)).py(px(8.)).bg(PANEL_2).rounded(px(2.)).body(SM)
             .child(format!("Every label still follows sliders you set earlier: {says}."))
             .child(button("look-reset").child(icon('\u{f0e2}', XS)).child(div().pl(px(5.)).child("Back to 100%")).tooltip(tip("Drop these: every label as its own step, section and rule say")).on_click(cx.listener(|this, _, _, cx| this.edit(cx, |p| p.look = LabelLook { on: false, size: 100., background: 100., colour: 100. })))));
         let size_box = number_box("bigger-size", woke_ui::steps::Steps::within(25., 45.).at(size), 64., num(|v| (v.fract() == 0. && (25. ..=45.).contains(&v)).then_some(v), |p, v| p.bigger.size = v), window, cx);
@@ -52,8 +52,8 @@ impl Render for Style {
             .child(card().child(div().flex().items_center().gap(px(8.)).child(toggle("bigger", bigger, "Bigger labels: never smaller than", edit(|p, v| p.bigger.on = v))).child(size_box)
                 .child(label("Orb of Augmentation", &Patch { font_size: Some(size), ..Patch::default() }, 1., false))))
             .child(card().child(div().flex().child(toggle("blind", blind, "Colour-blind safe beams and map icons", edit(|p, v| p.colour_blind.on = v))))
-                .child(div().flex().items_center().gap(px(8.)).num(XS).text_color(DIM).children(SWAPS.map(|(from, to)| div().flex().items_center().gap(px(4.)).child(dot(from)).child(icon('\u{f061}', XS).text_color(FAINT)).child(dot(to))))))
-            .child(card().child(div().flex().items_center().gap(px(8.)).child(toggle("volume", volume, "Drop sound volume", edit(|p, v| p.volume.on = v))).child(volume_box).child(div().num(SM).text_color(DIM).child("%"))
+                .child(div().flex().items_center().gap(px(8.)).body(XS).text_color(DIM).children(SWAPS.map(|(from, to)| div().flex().items_center().gap(px(4.)).child(dot(from)).child(icon('\u{f061}', XS).text_color(FAINT)).child(dot(to))))))
+            .child(card().child(div().flex().items_center().gap(px(8.)).child(toggle("volume", volume, "Drop sound volume", edit(|p, v| p.volume.on = v))).child(volume_box).child(div().body(SM).text_color(DIM).child("%"))
                 .child(info("volume-info", "Every alert sound at this share of its volume."))))
     }
 }

@@ -220,7 +220,6 @@ const sounds = part('sound-packs', 120, "A save puts the app's sounds the filter
 export default [
   area('filter-warnings', warnings, { before: (_, user, { game }) => picks(user, game, FILE) }),
   area('filter-settings-page', settingsPage, {
-    page: true,
     change: c => { c.widgets.find(w => w.wmType === 'woke-loot-filter').reloadViaChat = false },
     before: (_, user) => fs.mkdirSync(path.join(user, 'Documents', 'Filters of mine'), { recursive: true })
   }),

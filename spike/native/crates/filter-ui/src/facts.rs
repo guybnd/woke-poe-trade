@@ -1,12 +1,15 @@
 //! What a Loot page shows, worked out once per change: each row's steps and
 //! words, the sections and their counts (loot-page.ts, stack-bar.ts, CurrencyTab.vue).
 use crate::edit::{State, pinned, state};
+use crate::move_log::day_of;
+use crate::review::{time_text, until_text};
 use crate::names::{Section as Named, group_of, groups};
 use crate::price::{Rates, grouped};
 use std::collections::HashMap;
 use woke_loot::cats::{Cat, Kind, Mode};
 use woke_loot::currency::{Eff, ItemEdit, STEP_NAMES};
 use woke_loot::rows::{Held, Row, mode_of};
+use woke_loot::step_hold::{DOUBT_MS, HOLD_MS};
 use woke_loot::steps::{Stacks, fixed_of};
 use woke_loot::{Str, js};
 
@@ -266,7 +269,7 @@ pub fn state_tip(r: &RowFacts) -> String {
     };
     format!("{now}. Click: {}", crate::edit::next_state(r.state, r.pinnable).words())
 }
-pub fn price_tip(r: &Row, fixed: bool, eff: &Eff, rates: &Rates) -> String {
+pub fn price_tip(r: &Row, fixed: bool, eff: &Eff, rates: &Rates, now: f64) -> String {
     const EDIT: &str = "Set a step or price to change it";
     let one = || rates.text(1., None);
     debug_assert!(mode_of(eff, r) as u8 <= 2);
@@ -277,7 +280,24 @@ pub fn price_tip(r: &Row, fixed: bool, eff: &Eff, rates: &Rates) -> String {
     else if r.free { format!("No price on poe.ninja: counts as {}", one()) }
     else if let Some(why) = r.why { format!("{why}. {EDIT}") }
     else if r.est { format!("No usable price: a guess. {EDIT}") }
-    else { "poe.ninja".into() }
+    else { held_title(r, rates, now).unwrap_or_else(|| "poe.ninja".into()) }
+}
+/// Why a held price isn't what poe.ninja says, and when it moves (heldTitle).
+pub fn held_title(r: &Row, rates: &Rates, now: f64) -> Option<String> {
+    if r.kind == "gold" || r.none || r.est { return None }
+    Some(held_says(r.held.as_deref()?, rates, now))
+}
+fn held_says(h: &Held, rates: &Rates, now: f64) -> String {
+    let live = rates.text(h.live, None);
+    let same_day = |at: f64| day_of(at) == day_of(now);
+    if h.review { return format!("Waiting for you: poe.ninja says {live} now. Apply or Keep it on the Prices tab.") }
+    if let Some(at) = h.snoozed { return format!("You said ask me later: poe.ninja says {live} now. It asks again on the Prices tab {} {}.", if same_day(at) { "at" } else { "tomorrow at" }, time_text(at)) }
+    if h.kept { return format!("You kept it here: poe.ninja says {live} now. A price that moves it to other steps asks again.") }
+    let lead = if h.doubt { format!("Held until the price proves real: poe.ninja says {live} now, from few listings or a 10x rise.") } else { format!("Held so its step doesn't flip: poe.ninja says {live} now.") };
+    let Some(since) = h.since else { return format!("{lead} It moves once the price clears the step's line by 20% (50% going down) for {}.", if h.doubt { "3 days" } else { "a day" }) };
+    let when = since + if h.doubt { DOUBT_MS } else { HOLD_MS };
+    let at = if same_day(when) { format!("at {}", time_text(when)) } else if h.doubt { until_text(when).replacen(' ', " at ", 1) } else { format!("tomorrow at {}", time_text(when)) };
+    format!("{lead} Past the step's line since {}: it moves {at} if it stays there.", time_text(since))
 }
 /// The tag beside a price: "est.", "held · now 5c".
 pub fn price_tag(r: &Row, fixed: bool, rates: &Rates) -> Option<String> {
@@ -293,6 +313,19 @@ pub fn count_of(n: usize, what: &str) -> String { format!("{} {what}{}", grouped
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_held_price_says_why() {
+        let rates = Rates::default();
+        let now = 1_798_000_000_000.;
+        let says = |h: Held| held_says(&h, &rates, now);
+        let h = Held { live: 5., ..Default::default() };
+        assert_eq!(says(Held { review: true, ..h.clone() }), format!("Waiting for you: poe.ninja says {} now. Apply or Keep it on the Prices tab.", rates.text(5., None)));
+        assert!(says(Held { kept: true, ..h.clone() }).starts_with("You kept it here"));
+        assert!(says(h.clone()).ends_with("for a day.") && says(Held { doubt: true, ..h.clone() }).ends_with("for 3 days."));
+        assert!(says(Held { snoozed: Some(now), ..h.clone() }).contains(&format!("tab at {}.", time_text(now))) && says(Held { snoozed: Some(now + HOLD_MS), ..h.clone() }).contains("tab tomorrow at"));
+        assert!(says(Held { since: Some(now), ..h.clone() }).contains(&format!("since {0}: it moves tomorrow at {0} if", time_text(now))));
+        assert!(says(Held { since: Some(now), doubt: true, ..h }).contains(&until_text(now + DOUBT_MS).replacen(' ', " at ", 1)));
+    }
     #[test]
     fn a_stack_in_pieces() {
         let s = segs(&[Some(3.), Some(10.), None, None, None], &[], 20.);

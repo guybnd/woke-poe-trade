@@ -135,7 +135,10 @@ fn lines(g: &Given, p: &Priced, rates: &Rates) -> Vec<Line> {
     p.labels(g.search.world.things()).into_iter().zip(&p.prices).map(|(label, i)| {
         let doubt = match &i.held {
             Some(h) => Some(format!("{} Check live offers before you trust it.", h.text(rates))),
-            None => saved_step(i.chaos, i.d1, i.d7).map(|usual| format!("Was {} a day or a week ago. A sudden step like this is often a few fake listings: check live offers before you trust it.", rates.price(usual))),
+            None => saved_step(i.chaos, i.d1.or(i.before), i.d7).map(|usual| {
+                let when = if i.d1.is_none() && i.before.is_some() { "when you last played" } else { "a day or a week ago" };
+                format!("Was {} {when}. A sudden step like this is often a few fake listings: check live offers before you trust it.", rates.price(usual))
+            }),
         };
         Line { label, doubt, thin: thin_mark(i.gaps, i.vol, g.poe2()).map(|t| t.text()), item: i.clone() }
     }).collect()

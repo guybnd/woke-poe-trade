@@ -29,13 +29,13 @@ impl BossRunsWindow {
         let varies: Vec<&String> = s.bosses.iter().flat_map(|w| &w.worth.varies).filter(|n| had.insert(*n)).collect();
         around(list.child(group("Profitable now", set))
             .children(r.good.iter().map(|i| self.boss(*i, true, cx)))
-            .when(r.good.is_empty(), |d| d.child(div().px(PAD).py(px(4.)).num(XS).text_color(FAINT).child("Nothing in profit at these prices.")))
+            .when(r.good.is_empty(), |d| d.child(div().px(PAD).py(px(4.)).body(XS).text_color(FAINT).child("Nothing in profit at these prices.")))
             .when(!r.losing.is_empty(), |d| d.child(group("Losing money", set)).children(r.losing.iter().map(|i| self.boss(*i, true, cx))))
             .when(!r.no_data.is_empty(), |d| d.child(group("Needs data", set)).children(r.no_data.iter().map(|i| self.boss(*i, false, cx))))
             // Those count as nothing until one click checks them all. PoE 2 has no such look-up.
             .when(!varies.is_empty() && !s.poe2, |d| {
                 let busy = varies.iter().any(|n| s.asked.contains(*n));
-                d.child(div().flex().flex_none().flex_wrap().gap_x(px(4.)).px(PAD).py(px(6.)).num(XS).text_color(DIM)
+                d.child(div().flex().flex_none().flex_wrap().gap_x(px(4.)).px(PAD).py(px(6.)).body(XS).text_color(DIM)
                     .child(div().max_w_full().child(format!("* Leaves out {} unidentified {} with no price yet.", varies.len(), if varies.len() == 1 { "unique" } else { "uniques" })))
                     .child(div().placed("check-varies").text_color(ACCENT).when(!busy, |d| d.cursor_pointer().reach().hover(|s| s.underline()).on_click(cx.listener(|this, _, _, _| this.of.act(Do::LookUp { all: true })))).child(if busy { "Checking…" } else { "Check them" }))
                     .child(div().text_color(FAINT).child("· 1 trade search each")))
@@ -54,7 +54,7 @@ impl BossRunsWindow {
                 .when(!w.worth.varies.is_empty(), |d| d.child(div().placed("varies").text_color(FAINT).child("*").tooltip(tip(format!("Leaves out {}: unidentified, no price until checked on trade.", w.worth.varies.join(", "))))))
                 .when(w.worth.estimated > 0, |d| d.child(div().placed("estimate").ml(px(3.)).text_color(WARN).child("~").tooltip(tip("Uses estimated drop chances, not measured kills"))))
         } else {
-            div().flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(FAINT).child("entry").child(money.show("value", w.worth.entry_missing.is_empty().then_some(w.worth.entry), XS))
+            div().flex().flex_none().items_center().gap(px(4.)).body(XS).text_color(FAINT).child("entry").child(money.show("value", w.worth.entry_missing.is_empty().then_some(w.worth.entry), XS))
         };
         div().placed(SharedString::from(format!("boss-{id}"))).relative().flex().flex_none().flex_col().gap(px(1.)).pl(PAD).pr(px(6.)).py(px(6.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().reach_row()
             .hover(|s| s.bg(ACCENT_SOFT)).when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))

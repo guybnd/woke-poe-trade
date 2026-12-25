@@ -2,8 +2,9 @@
 use crate::data::{Data, Flip};
 use serde_json::{Value, json};
 use std::rc::Rc;
-use woke_options::{Around, Do, Doc, List, Page, Place, Row, See, all, button, by, fact, next_id, num, numbers, picks, tool};
+use woke_options::{Around, Do, Doc, Dress, List, Page, Place, Row, See, all, button, by, fact, next_id, num, numbers, picks, tool};
 use woke_settings::game_fields::on_top;
+use woke_ui::theme::{DIM, INFO, WARN};
 
 fn text(v: &Value) -> &str { v.as_str().unwrap_or("") }
 fn each(v: &Value) -> impl Iterator<Item = &Value> { v.as_array().into_iter().flatten() }
@@ -241,8 +242,8 @@ pub fn map_mods(poe2: bool) -> Page {
         Row::pick("profile", "Profile in use", tool("activeProfile"), 1, names).drop().no_reset(),
         Row::text("name", "Its name", name, "Profile name"),
         Row::buttons("profiles", "", vec![
-            button("New", add(|_, id| json!({ "id": id, "name": format!("Build {id}"), "ratings": {}, "mins": {}, "highlight": "good" }))),
-            button("Copy", add(|was, id| { let mut p = was.clone(); p["id"] = id.into(); p["name"] = format!("{} copy", text(&was["name"])).into(); for k in ["ratings", "heistRatings", "chartRatings", "tabSearch", "mins"] { if p[k].is_null() { p[k] = json!({}) } } p })),
+            button("New", add(|_, id| json!({ "id": id, "name": format!("Build {id}"), "ratings": {}, "mins": {}, "highlight": "good" }))).sign('\u{f067}'),
+            button("Copy", add(|was, id| { let mut p = was.clone(); p["id"] = id.into(); p["name"] = format!("{} copy", text(&was["name"])).into(); for k in ["ratings", "heistRatings", "chartRatings", "tabSearch", "mins"] { if p[k].is_null() { p[k] = json!({}) } } p })).sign('\u{f0c5}'),
             button("Remove", gone).sure("Remove this profile, with its ratings?").when(|see| each(&see.tool()["profiles"]).count() > 1),
         ]),
         Row::buttons("gone", "Ratings of the past", vec![button("Remove them", clean)]).when(|see| !dead_ratings(see.tool(), see.facts()).is_empty()).shown(|see| {
@@ -283,7 +284,8 @@ pub fn runeshape(_: bool) -> Page {
             Row::switch("prices", "Price each Combinations reward", tool("showPrices"), true).hint("From poe.ninja."),
             Row::switch("rumours", "Rate Island Rumours", tool("showRumours"), true).hint("Beside the Uncharted Waters panel."),
         ]).hint("Reads the screen while it runs; you pick the runes yourself.\n- **Gold glow:** worth carrying. **Green line:** new. **Slash:** you carry it already.\n- **Star:** the best pick: the heaviest new rune in the row whose new runes weigh the most.\n- Each gilded rune is named from the reward beside it, or from its glyph.\n- **Island Rumours:** each gets its tier, the map it charts and what it holds; a star on the best.\n\nWeights and tiers are from RuneTracker.")
-        .part("Rune weights", runes.into_iter().map(|r| Row::number(format!("rune-{}", r.id), r.name.trim_end_matches(" Rune").to_string(), weights(&r.id, r.weight), r.weight, ANY, "").hint(r.effect.clone())).collect()).columns(3).hint("Higher is more worth carrying. Above 2 gets the gold glow.")
+        .part("Rune weights", runes.into_iter().map(|r| Row::number(format!("rune-{}", r.id), r.name.trim_end_matches(" Rune").to_string(), weights(&r.id, r.weight), r.weight, ANY, "").hint(r.effect.clone())
+            .art(r.icon.then(|| format!("/images/runeshape/{}.png", r.id).into()), match &*r.tier { "gold" => Some(gpui::rgb(0xe6c35c)), "purple" => Some(gpui::rgb(0xb07cff)), "blue" => Some(gpui::rgb(0x5aa0ff)), _ => None })).collect()).columns(2).hint("Higher is more worth carrying. Above 2 gets the gold glow.")
         .part("Glyphs you named", vec![Row::list("glyphs", "", List::new(tool("glyphs"), move |g| named(text(&g[2])), |_| vec![])).when(|see| each(&see.tool()["glyphs"]).count() > 0)]).hint("Taken off the list, a glyph shows ? again.")
 }
 
@@ -339,8 +341,10 @@ fn weight_row(f: &'static Flip, i: usize) -> Row {
         if of.read(v, x).as_object().is_some_and(|o| o.is_empty()) { of.write(v, Value::Null, x) }
     });
     let own = move |see: &See| !see.tool()["weights"][&f.id][&item.name].is_null();
-    Row::number(format!("{}-{}", f.id, item.name), item.short.clone(), at, 0., (0., 99.), "%").clears("–").back(own)
+    Row::number(format!("{}-{}", f.id, item.name), item.short.clone(), at, // More than 99 is 99, as it's written.
+        0., (0., 1e6), "").clears("–").back(own)
         .shown(move |see| if own(see) { "Yours".into() } else if item.estimate { "Estimated".into() } else if item.weight.is_some() { f.source.clone() } else { "No weight".into() })
+        .tag(move |see| if own(see) { INFO } else if item.estimate { WARN } else { DIM })
 }
 pub fn flips(_: bool) -> Page {
     let page = Page::new("woke-scarab-flip").part("", vec![
@@ -352,8 +356,8 @@ pub fn flips(_: bool) -> Page {
     Data::of(false).flips.iter().fold(page, |p, f| {
         let reset = Do::Change(Doc::Tool, Rc::new(move |v: &mut Value, x: &Around| tool("weights").at(f.id.as_str()).write(v, Value::Null, x)));
         let mut rows: Vec<Row> = (0..f.items.len()).map(|i| weight_row(f, i)).collect();
-        rows.push(Row::buttons(format!("{}-reset", f.id), "", vec![button("Back to the listed weights", reset).when(move |see| see.tool()["weights"][&f.id].is_object())]));
-        p.part(format!("Drop weights: {}", f.name), rows).columns(2).folded().hint("How often each comes up, as a share of all results. Changing one scales the rest. Your numbers stay through updates. Blank goes back to the listed weight, and 0 means it never comes up.")
+        rows.push(Row::buttons(format!("{}-reset", f.id), "", vec![button("Reset this tab", reset).when(move |see| see.tool()["weights"][&f.id].is_object())]));
+        p.part(format!("Drop weights: {}", f.name), rows).tab(f.name.clone(), woke_base::text::capital(&f.noun), move |see| see.tool()["family"] == f.id).hint("Weights are relative: changing one scales the rest. Your numbers stay through updates. Blank goes back to the listed weight, and 0 means it never comes up.")
     })
 }
 pub fn disenchant(_: bool) -> Page {
@@ -450,9 +454,9 @@ pub fn search(poe2: bool) -> Page {
             write.write(v, if n == "folded" { Value::Null } else { n }, x);
             if v["groups"].as_object().is_some_and(|o| o.is_empty()) { tool("groups").write(v, Value::Null, x) }
         });
-        Row::pick(format!("group-{}", g.name), g.name.clone(), at, "folded", picks(&[("open", "Open"), ("folded", "Folded"), ("off", "Off")])).shown(|_| g.note.clone())
+        Row::pick(format!("group-{}", g.name), g.name.clone(), at, "folded", picks(&[("open", "Open"), ("folded", "Folded"), ("off", "Off")])).shown(|_| g.note.clone()).signs(&['\u{f03a}', '\u{f422}', '\u{f070}'])
     });
-    Page::new("woke-search").part("What search shows", rows.collect()).hint("Open shows every result. Folded shows the top 3, then \"+N more\". Off leaves the group out, and the list end says so. Prices and answers always show in full, and a chip above the results shows its groups in full.")
+    Page::new("woke-search").part("What search shows", rows.collect()).hint("Open shows every result. Folded shows the top 3, then \"+N more\". Off leaves the group out, and the list end says so. Prices and answers always show in full, and a chip above the results shows its groups in full.").dress(Dress::Close)
 }
 
 #[cfg(test)]

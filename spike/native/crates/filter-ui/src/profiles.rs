@@ -49,7 +49,7 @@ fn done(a: &mut Ask, filter: &Entity<Filter>, cx: &mut gpui::Context<Ask>) {
     a.stop(cx);
 }
 
-fn chip() -> gpui::Stateful<gpui::Div> { div().placed("profile").flex().items_center().gap(px(6.)).max_w(px(224.)).px(px(9.)).py(px(1.)).rounded(px(2.)).border_1().border_color(ca(0xc8a565, 0.7)).bg(ca(0xc8a565, 0.18)).num(SM).text_color(c(0xf2d79e)) }
+fn chip() -> gpui::Stateful<gpui::Div> { div().placed("profile").flex().items_center().gap(px(6.)).max_w(px(224.)).px(px(9.)).py(px(1.)).rounded(px(2.)).border_1().border_color(ca(0xc8a565, 0.7)).bg(ca(0xc8a565, 0.18)).body(SM).text_color(c(0xf2d79e)) }
 
 pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &App) -> AnyElement {
     let f = p.filter.read(cx);
@@ -59,10 +59,10 @@ pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &Ap
     let stop = { let ask = ask.clone(); move || ghost("cancel").child("Cancel").on_click({ let ask = ask.clone(); move |_, _, cx| ask.update(cx, |a, cx| a.stop(cx)) }) };
     let go = |words: &'static str| { let (ask, filter) = (ask.clone(), p.filter.clone()); button("go").child(words).on_click(move |_, _, cx| ask.update(cx, |a, cx| done(a, &filter, cx))) };
     if let Some(Asking::Remove(id)) = &a.now {
-        return div().flex().items_center().gap(px(6.)).num(SM).child(format!("Remove {}? Its file stays in your filter folder.", f.profile_name(*id))).child(go("Remove")).child(stop()).into_any_element();
+        return div().flex().items_center().gap(px(6.)).body(SM).child(format!("Remove {}? Its file stays in your filter folder.", f.profile_name(*id))).child(go("Remove")).child(stop()).into_any_element();
     }
     if let (Some(now), Some(field)) = (&a.now, &a.field) {
-        return div().flex().items_center().gap(px(6.)).num(SM).children(a.problem.clone().map(|t| div().text_color(WARN).child(t)))
+        return div().flex().items_center().gap(px(6.)).body(SM).children(a.problem.clone().map(|t| div().text_color(WARN).child(t)))
             .child(well(true).flex().items_center().w(px(176.)).h(woke_ui::look::tall(24.)).px(px(7.)).child(field.clone()))
             .child(go(if matches!(now, Asking::Rename(_)) { "Rename" } else { "Add" })).child(stop()).into_any_element();
     }

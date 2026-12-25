@@ -121,6 +121,9 @@ pub struct Status {
     /// missing in files from before.
     #[serde(deserialize_with = "given")]
     pub read_once: Option<Option<Vec<String>>>,
+    /// What the site counted at the last sync that listed all.
+    #[serde(deserialize_with = "whole")]
+    pub listed: i64,
 }
 /// Which of your tabs count, by name: those you left out, and those there were to pick from.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -128,7 +131,7 @@ pub struct Status {
 pub struct Choice { #[serde(deserialize_with = "soft")] pub out: Vec<String>, #[serde(deserialize_with = "soft")] pub known: Vec<String> }
 impl Choice {
     /// One that wasn't there yet goes by its name.
-    pub fn leaves_out(&self, tab: &str) -> bool { if self.known.iter().any(|k| k == tab) { self.out.iter().any(|o| o == tab) } else { prices_all(tab) } }
+    pub fn leaves_out(&self, tab: &str) -> bool { if self.known.iter().any(|k| k == tab) { self.out.iter().any(|o| o == tab) } else { is_dump(tab) } }
     pub fn turned(&self, tab: &str, on: bool) -> Choice {
         let mut c = self.clone();
         c.out.retain(|o| o != tab);
@@ -141,6 +144,10 @@ impl Choice {
 pub fn prices_all(tab: &str) -> bool {
     let t = tab.trim_start().to_ascii_lowercase();
     t.starts_with('$') || ["~price", "~b/o"].iter().any(|p| t.strip_prefix(p).is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')))
+}
+/// A tab you throw things in, by its name: they start out of the count.
+pub fn is_dump(tab: &str) -> bool {
+    prices_all(tab) || tab.split(|c: char| !c.is_alphanumeric()).any(|w| w.to_ascii_lowercase().starts_with("dump"))
 }
 /// That price.
 pub fn tab_price(tab: &str) -> Option<Price> {
@@ -165,6 +172,39 @@ pub struct Sync {
     /// In the order they were found.
     pub tabs: Arc<Vec<StashTab>>,
 }
+/// How far your first read of PoE 2's public tabs is.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Start { SignIn, Never, Reading, /** So many tabs were found, and none counts before you say so. */ Pick(usize), AllOut, /** It went through, and the site had nothing. */ Nothing, Failed(Failed), Done }
+impl Start {
+    /// What to say of it: a line, and what helps under it.
+    pub fn words(&self, st: &Status, now: i64) -> (String, Vec<String>) {
+        let left = st.left_out(|k| kind_name(k).into());
+        let next = match st.next_sync_at.filter(|at| *at > now) {
+            Some(at) => format!("You can try again in {} min. It also syncs by itself between maps, at most once an hour.", ((at - now) as f64 / 60_000.).ceil().max(1.)),
+            None => "It also syncs by itself between maps, at most once an hour.".into(),
+        };
+        match self {
+            Start::SignIn => ("Sign in to pathofexile.com to read your stash".into(), vec!["The trade site only lists your tabs to someone who is signed in.".into()]),
+            Start::Never => ("See what your stash is worth, and how it changes".into(), vec!["Only public tabs can be read. You pick which of them count before anything is added up.".into()]),
+            Start::Reading => (st.words(), vec![st.resumes(now).map_or("The first read can take a few minutes: price checks go first.".into(), |r| format!("Waiting for the trade site's limit. {r}"))]),
+            Start::Pick(n) => (format!("Found {}. Pick which ones count.", crate::words::many(*n, "public tab", "public tabs")), vec!["Nothing is counted until you do, so dump tabs can stay out.".into()]),
+            Start::AllOut => ("Every tab is left out".into(), vec!["Pick at least one to see what it's worth.".into()]),
+            Start::Nothing => ("The trade site lists nothing of yours in this league".into(), [
+                "Is one of your tabs public? Right-click a tab in the game to change that.".to_string(),
+                "A tab that was just made public, or items just put in it, can take a while to be listed.".into(), left, next,
+            ].into_iter().filter(|l| !l.is_empty()).collect()),
+            Start::Failed(e) => match e.retry_at.filter(|at| *at > now) {
+                Some(at) => ("The trade site asked to slow down".into(), vec![format!("The next sync can start in {} min. Nothing is wrong with your tabs.", ((at - now) as f64 / 60_000.).ceil().max(1.))]),
+                None => (e.message.trim_end_matches('.').into(), vec![next]),
+            },
+            Start::Done => Default::default(),
+        }
+    }
+}
+/// A kind a sync can leave out, as Settings names it.
+pub fn kind_name(key: &str) -> &str {
+    match key { "nonunique" => "Rare and magic gear", "weapon" => "Weapons", "armour" => "Armour", "accessory" => "Jewellery", "gem" => "Gems", "jewel" => "Jewels", "flask" => "Flasks and charms", "map" => "Waystones and fragments", "card" => "Cards", "sanctum.relic" => "Relics", "currency" => "Currency", _ => key }
+}
 impl Sync {
     pub fn read(v: Value) -> Option<Sync> {
         let status = Status::deserialize(&v).ok()?;
@@ -183,12 +223,15 @@ impl Sync {
     }
     /// All it read, parted by what you picked.
     fn with(mut self, items: Vec<Held>) -> Sync {
+        // How many it couldn't see is only known while the app runs; after a start it's what the site counted beside these.
+        let st = &mut self.status;
+        if !st.running && st.unseen == 0 && st.waiting == 0 && matches!(&st.read_once, Some(Some(k)) if *k == st.excluded) { st.unseen = (st.listed - items.len() as i64).max(0) }
         let mut tabs: IndexMap<String, StashTab> = IndexMap::new();
         for h in &items {
             // Most sit in the same tab as the one before.
             if !tabs.contains_key(h.tab()) {
                 let picked = self.choice.as_ref().and_then(Option::as_ref);
-                tabs.insert(h.tab().into(), StashTab { name: h.tab().into(), on: picked.map_or(!prices_all(h.tab()) || self.choice.is_none(), |c| !c.leaves_out(h.tab())), new: picked.is_some_and(|c| !c.known.iter().any(|k| k == h.tab())), ..StashTab::default() });
+                tabs.insert(h.tab().into(), StashTab { name: h.tab().into(), on: picked.map_or(!is_dump(h.tab()) || self.choice.is_none(), |c| !c.leaves_out(h.tab())), new: picked.is_some_and(|c| !c.known.iter().any(|k| k == h.tab())), ..StashTab::default() });
             }
             let t = &mut tabs[h.tab()];
             t.items += 1;
@@ -202,6 +245,19 @@ impl Sync {
     /// Nothing counts before you said which tabs do.
     pub fn needs_pick(&self) -> bool { matches!(self.choice, Some(None)) && !self.tabs.is_empty() }
     pub fn can_pick(&self) -> bool { self.choice.is_some() && !self.tabs.is_empty() }
+    /// Where the first read stands. The window, the icon's card and Settings all tell it by this.
+    pub fn start(&self, signed_in: Option<bool>) -> Start {
+        let st = &self.status;
+        if !self.items.is_empty() { return Start::Done }
+        if self.needs_pick() { return Start::Pick(self.tabs.len()) }
+        if st.running { return Start::Reading }
+        // Its error stays until the next read, also once you have signed in.
+        let out = st.error.as_ref().is_some_and(|e| e.kind == "signed-out");
+        if signed_in == Some(false) || out && signed_in.is_none() { return Start::SignIn }
+        if let Some(e) = st.error.as_ref().filter(|_| !out) { return Start::Failed(e.clone()) }
+        if !self.tabs.is_empty() { return Start::AllOut }
+        if st.read_at.is_some() { Start::Nothing } else { Start::Never }
+    }
     /// What its total covers: the status's, and the tabs left out.
     pub fn scope(&self) -> Scope {
         let mut out: Vec<&str> = self.tabs.iter().filter(|t| !t.on).map(|t| t.name.as_str()).collect();
@@ -479,7 +535,7 @@ fn split_at(points: &[Point], i: usize) -> Option<Split> {
     if i == 0 { return None }
     match p.held { Some(held) => Some(Split { gain: p.gain.flatten()?, held: held? }), None => split(&points[i - 1], p) }
 }
-fn gain_at(points: &[Point], i: usize) -> Option<f64> { split_at(points, i).map(|s| s.gain) }
+pub fn gain_at(points: &[Point], i: usize) -> Option<f64> { split_at(points, i).map(|s| s.gain) }
 
 /// Since the last sync before `day_start`, or today's first. None when nothing
 /// of today can be told.

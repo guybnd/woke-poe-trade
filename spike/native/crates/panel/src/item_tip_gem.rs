@@ -2,7 +2,7 @@
 //! level and quality it is listed at, and a ring for each support socket.
 use woke_ui::places::Placed as _;
 use super::text::*;
-use super::named::{ROOM, Strip};
+use super::named::{Priced, ROOM};
 use super::{MIN, data_file, data_records, keywords};
 use gpui::{Bounds, Context, Div, Pixels, Rgba, Window, canvas, div, prelude::*, px};
 use serde_json::Value;
@@ -116,7 +116,7 @@ pub struct GemView {
     left: Vec<Rc<Rich>>,
     /// Each with the tabs over it, if it has any.
     sections: Vec<(Vec<String>, Vec<Rc<Rich>>)>,
-    strip: Option<Strip>,
+    strip: Option<Rc<Priced>>,
 }
 
 impl GemView {
@@ -241,7 +241,7 @@ impl GemView {
         })
     }
     /// With what it sells for under it.
-    pub(crate) fn sell(&mut self, strip: Option<Strip>) {
+    pub(crate) fn sell(&mut self, strip: Option<Rc<Priced>>) {
         if strip.is_some() { self.w = self.w.max(ROOM) }
         self.strip = strip;
     }

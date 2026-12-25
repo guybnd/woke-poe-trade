@@ -50,12 +50,15 @@ impl Known {
             }
             f => named(&s.type_line, f, level.as_ref()),
         };
+        let by_name = by_name.count(s.stack);
         match &s.tip {
             Some(t) => Known::Own(Whole { named: named(line, s.frame, level.as_ref()), text: text_of(s).into(), item: t.clone() }, by_name),
             None => Known::Name(by_name),
         }
     }
     pub fn tipped(&self, d: Stateful<gpui::Div>) -> Stateful<gpui::Div> { match self { Known::Name(n) => item::tipped(d, n.clone()), Known::Own(o, _) => item::whole_tip(d, o.clone()) } }
+    /// So many of it.
+    pub fn count(self, n: f64) -> Known { match self { Known::Name(of) => Known::Name(of.count(n)), own => own } }
     /// What its menu goes by.
     pub fn named(&self) -> &Named { match self { Known::Name(n) | Known::Own(_, n) => n } }
 }

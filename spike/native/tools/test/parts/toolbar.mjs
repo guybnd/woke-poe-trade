@@ -9,9 +9,10 @@ import { middle, part as played, start as starts } from '../player.mjs'
 import { cross } from '../png.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, saved as savedFilter, whole, withFilter } from './loot-filter.mjs'
-import { leaveReads, readerOn } from './net-worth.mjs'
+import { leaveReads, NAME, readerOn } from './net-worth.mjs'
 import { searchSays, searchTyped, searchUp } from './ctrl-space.mjs'
 import { shutWindow } from './trades-read.mjs'
+import { looks } from './settings-page.mjs'
 
 const show = v => JSON.stringify(v)
 /** A boss's room, a map and a hideout of each game: `[area, name, level]`. */
@@ -316,7 +317,12 @@ const play = [
     finds.check('and it is saved', await p.wait(() => saved() !== before && saved(), 8000, 200), `${before.length} characters, then ${saved().length}`)
     await p.keep('filter-level')
     const now = level()
-    await over(p, at(p, 'level-2', c))
+    // Saved, the card gets a note more and grows: its levels are looked for once they stand still.
+    const second = () => at(p, 'level-2', p.place('dock', 'card loot-filter') ?? c)
+    let wheeled = null, since = Date.now()
+    await p.wait(() => { const b = second(); if (String(b) !== String(wheeled)) { wheeled = b; since = Date.now() } return Date.now() - since > 800 }, 6000)
+    if (!wheeled) throw new NotReached(`the card has no levels after the save: ${names(p)}`)
+    await over(p, wheeled)
     await p.act('wheel -120')
     finds.check('the wheel over them steps on', await p.wait(() => level() !== now && level(), 5000), `${now}, then ${level()}`)
     await sleep(1500)
@@ -453,7 +459,7 @@ const LEAGUE = 'Standard'
 /** The Net worth card's chart, over the reads that `leaveReads` put there before the start. */
 async function chart (p, finds) {
   await mustCard(p, 'net-worth')
-  const spark = () => p.place('dock', 'card-spark')
+  const spark = () => p.place('overlay', 'card-spark')
   if (!await p.wait(spark, 8000)) throw new NotReached(`the Net worth card has no chart. It has: ${names(p)}`)
   await sleep(500)
   const [x, y, w, h] = spark(), to = share => p.act(`move ${Math.round(x + w * share)} ${Math.round(y + h / 2)}`)
@@ -469,7 +475,7 @@ async function chart (p, finds) {
   const last = await point(first)
   finds.check('and another one further along', !!last, `${first}, then ${last}`)
   await p.click([x + w * 0.95, y + h / 2])
-  const kept = () => p.place('dock', 'top-0')
+  const kept = () => p.place('overlay', 'top-0')
   finds.check('a click opens what changed in it', await p.wait(kept, 2000), names(p))
   await p.act('move 5 5')
   await sleep(700)
@@ -586,12 +592,20 @@ const bar = [
     await p.overlay(true)
     await sleep(400)
     const other = ctx.game === 1 ? 'PoE 2' : 'PoE 1', size = q => at(q, 'all-tools')?.[2] ?? 0
-    const zoom = q => q.js("getComputedStyle(document.documentElement).zoom + ' ' + getComputedStyle(document.documentElement).getPropertyValue('--w-ui-size') + ' ' + document.documentElement.className + ' ' + JSON.stringify(document.documentElement.dataset)")
+    const kept = () => { const l = looks(s); return show([l['woke.uiSize'], l[ctx.game === 2 ? 'woke.uiArt.poe2' : 'woke.uiArt']]) }
+    /** The toolbar from its layout button to its grip, with the mouse off it. */
+    const bar = async (q, name) => {
+      await q.act('move 5 5')
+      await sleep(500)
+      const a = at(q, 'layout'), b = at(q, 'grip')
+      if (!a || !b) throw new NotReached(`no toolbar to look at: ${names(q)}`)
+      return { box: [a[0], a[1], a[2], b[1] + b[3] - a[1]].map(Math.round), pic: await q.shot(name) }
+    }
     await p.keep('look-before')
     await press(p, 'layout')
     if (!await p.wait(() => at(p, 'Everything bigger'), 2500)) throw new NotReached(`the layout button opened nothing: ${names(p)}`)
     await p.keep('layout-open')
-    const was = size(p), look = await zoom(p)
+    const was = size(p), look = kept()
     const sizes = all(p, /^(S|M|L|XL|XXL)$/).map(a => a[0])
     const current = config(s)?.widgets.find(w => w.wmType === 'menu')?.railSize?.toUpperCase() ?? 'XL'
     const pick = sizes[sizes.indexOf(current) + 1] ?? sizes.at(-2)
@@ -599,9 +613,18 @@ const bar = [
     await press(p, pick)
     finds.check(`size ${pick} changes the toolbar`, await p.wait(() => Math.abs(size(p) - was) >= 2, 2500), `${was}, then ${size(p)}`)
     if (!at(p, other)) await press(p, 'layout')
+    // Only its look is another: the same picture twice is the measure for what moves by itself.
+    const one = await bar(p, 'theme-one'), still = (await bar(p, 'theme-still')).pic.changed(one.pic, one.box).share
+    if (!at(p, other)) await press(p, 'layout')
     await press(p, other)
+    const themed = (await bar(p, 'theme-other')).pic.changed(one.pic, one.box).share
+    finds.check(`the toolbar takes the look of ${other}`, themed > 0.01 && themed > still * 3, `${(themed * 100).toFixed(1)} % of it changed, ${(still * 100).toFixed(1)} % by itself`)
+    if (!at(p, other)) await press(p, 'layout')
+    // For the tools: the toolbar and its menus have sizes of their own.
+    const chip = () => at(p, other)?.[2] ?? 0, own = [size(p), chip()]
     await press(p, 'Everything bigger')
-    finds.check("the page's look follows", await p.wait(async () => await zoom(p) !== look, 4000), `${look}, then ${await zoom(p)}`)
+    finds.check('both are saved', await p.wait(() => { const [a, b] = JSON.parse(kept()), [c, d] = JSON.parse(look); return a && b && a !== c && b !== d }, 4000), `${look}, then ${kept()}`)
+    finds.check('and Everything bigger leaves the toolbar and its menu as they are', own[1] > 0 && show([size(p), chip()]) === show(own), `${show(own)}, then ${show([size(p), chip()])}`)
     await p.key('Escape')
     await p.keep('look-after')
     for (const [type, name] of [['woke-regex-library', 'regex library'], ['settings', 'settings']]) {
@@ -626,13 +649,13 @@ const bar = [
     }
     await p.overlay(true)
     await sleep(500)
-    const now = [size(p), await zoom(p)]
+    const now = [size(p), kept()], before = await bar(p, 'theme-before-restart')
     await sleep(4000)
     const q = await ctx.again()
     await q.overlay(true)
     await sleep(1500)
-    const then = [size(q), await zoom(q)]
-    finds.check('both are the same after a restart', Math.abs(then[0] - now[0]) <= 1 && then[1] === now[1], `${show(now)}, then ${show(then)}`)
+    const then = [size(q), kept()], moved = (await bar(q, 'theme-restarted')).pic.changed(before.pic, before.box).share
+    finds.check('both are the same after a restart', Math.abs(then[0] - now[0]) <= 1 && then[1] === now[1] && moved < Math.max(0.02, still * 3), `${show(now)}, then ${show(then)}; ${(moved * 100).toFixed(1)} % of the toolbar changed`)
     await q.keep('look-restarted')
     // As it was, for the parts after this one.
     await press(q, 'layout')
@@ -859,16 +882,17 @@ const held = [
     await q.keep('key-free')
   }),
   part('taken-key-warning/goes', 90, 'Once the other program lets the key go, the warning goes when the game is left and come back to, without a restart.', 'The game is left by its window closing and opening, not by Alt + Tab.', async (p, finds, game, ctx) => {
-    const back = async () => {
+    const back = async (meanwhile = () => {}) => {
       if (await p.act('leave') !== 'true') throw new NotReached("the stand-in's window didn't shut")
       await sleep(1500)
+      await meanwhile()
       p.mark()
       await p.act(`enter ${title(ctx)}`)
       if (!await p.wait(() => p.said(`game: ${title(ctx)}`), 8000)) throw new NotReached("the app didn't find the stand-in again")
       return p.wait(() => p.front(), 3000)
     }
-    // It has it already where this is the area's first part. What was free is taken while we're away.
-    if (!icon(p, 'toolkit')) { await p.take(KEYS); await back() }
+    // It has it already where this is the area's first part. What was free is taken while we're away: with the game in front the app has it.
+    if (!icon(p, 'toolkit')) await back(() => p.take(KEYS))
     if (!await warned(p, finds, 'warned')) return
     await p.give()
     await back()
@@ -931,7 +955,8 @@ export default [
   area('toolbar-play', play, undefined, { page: false }),
   area('toolbar-cards', cards),
   area('toolbar-hovers', hovers, c => { c.leagueId = LEAGUE; widget('woke-net-worth', { dockIcon: true, hotkey: null })(c) }, {
-    // The reader is off in a new player's folder. PoE 2 has no stash value to draw.
+    // The reader is off in a new player's folder. PoE 2 has no stash value to draw. A login that isn't there would sign the reader out.
+    env: { WOKE_SAVED_ACCOUNT: NAME },
     before: (kept, ctx) => { folder(kept, ctx); if (ctx.game === 1) { readerOn(kept); leaveReads(kept, LEAGUE) } }
   }),
   // Alt + K is a quick check, which leaves the game in front.

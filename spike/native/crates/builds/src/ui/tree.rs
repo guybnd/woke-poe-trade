@@ -19,6 +19,7 @@ use std::sync::Arc;
 use woke_feature::Handle;
 use woke_ui::parts::bits::{icon_button, keys};
 use woke_ui::parts::choose::choose;
+use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::item;
 use woke_ui::parts::look::*;
 use woke_ui::parts::on;
@@ -26,7 +27,6 @@ use woke_ui::parts::passive;
 use woke_ui::parts::popup::Popups;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{chip_button, empty_with, sign};
-use woke_ui::parts::tick::tick;
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::{button, tip};
@@ -130,7 +130,7 @@ impl TreeView {
             if rows.is_empty() { continue }
             list = list.child(caps(name)).children(rows.into_iter().map(|(i, x)| {
                 let ids = x.ids.clone();
-                div().placed(("total", i)).flex().flex_none().gap(px(8.)).py(px(2.)).num(SM).hover(|s| s.bg(LINE_SOFT)).child(div().flex().flex_none().justify_end().w(woke_ui::look::wide(51.)).child(x.amount.clone())).child(div().flex_1().min_w_0().text_color(DIM).child(x.text.clone()))
+                div().placed(("total", i)).flex().flex_none().gap(px(8.)).py(px(2.)).hover(|s| s.bg(LINE_SOFT)).child(div().flex().flex_none().justify_end().w(woke_ui::look::wide(51.)).num(MD).semibold().child(x.amount.clone())).child(div().flex_1().min_w_0().text_color(DIM).child(x.text.clone()))
                     .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                         if *over { this.row = Some((i, ids.clone())) } else if this.row.as_ref().is_some_and(|r| r.0 == i) { this.row = None }
                         cx.notify()
@@ -144,7 +144,7 @@ impl TreeView {
     fn tools(&mut self, all: &[Arc<woke_pob::parse::Tree>], from: Option<usize>, at: usize, m: &Map, cx: &mut Context<Self>) -> AnyElement {
         let d = &m.diff;
         let count = |c: Rgba, t: String| div().text_color(c).child(t);
-        let mut said = div().placed("tree-points").flex().flex_none().num(XS).text_color(DIM).whitespace_nowrap();
+        let mut said = div().placed("tree-points").flex().flex_none().num(SM).text_color(DIM).whitespace_nowrap();
         said = if m.comparing { said.child(count(UP, format!("+{}", m.points()))).children((d.removed > 0).then(|| div().flex().child(" · ").child(count(DOWN, format!("-{} respec", d.removed))))) }
             else { said.child(format!("{} {}", m.points(), if m.points() == 1 { "point" } else { "points" })) };
         let sets = m.weapon_points();
@@ -154,8 +154,9 @@ impl TreeView {
         let changes = from.filter(|_| !self.poe2).map(|f| {
             let (on_tick, on_pick) = (me.clone(), me.clone());
             let picks: Vec<(usize, SharedString)> = all.iter().enumerate().filter(|(i, _)| *i != at).map(|(i, t)| (i, t.title.clone().into())).collect();
-            div().placed("tree-changes").flex().flex_none().items_center().gap(px(6.)).num(SM).text_color(DIM)
-                .child(tick("changes", self.pick.changes, Some(on(move |v: bool, _: &mut Window, cx: &mut App| on_tick.update(cx, |t, cx| { t.pick.changes = v; cx.notify() })))).arrow_row()).child("Changes from")
+            div().placed("tree-changes").flex().flex_none().items_center().gap(px(6.)).body(SM).text_color(DIM)
+                .child(div().placed("changes").flex().items_center().gap(px(6.)).cursor_pointer().reach_row().hover(|s| s.text_color(FG)).child(tick_box(self.pick.changes, SM)).child("Changes from")
+                    .on_click(move |_, _, cx| on_tick.update(cx, |t, cx| { t.pick.changes = !t.pick.changes; cx.notify() })))
                 .child(div().id("from").max_w(px(160.)).child(choose("tree-from", &f, picks, &self.popups, on(move |v: usize, _: &mut Window, cx: &mut App| on_pick.update(cx, |t, cx| { (t.pick.from, t.pick.changes) = (Some(v), true); cx.notify() })))).tooltip(tip("Tree to compare against")))
         });
         let side = self.side;
@@ -205,14 +206,14 @@ impl Render for TreeView {
         })).tooltip(tip("Weapon set passives only work while you hold that set: the other set's fade, and Totals counts this one")));
         let tools = self.tools(&all, from, at, &m, cx);
         let key = if self.poe2 { None } else { match s.tool.get("treeHotkey") { None => Some("Alt + T".to_string()), Some(k) => k.as_str().map(Into::into) } };
-        let news = key.filter(|_| !woke_ui::tips::gone(DRAWN_TIP)).map(|k| div().placed("tree-tip").flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).num(SM).text_color(ACCENT).child(icon('\u{f542}', XS))
+        let news = key.filter(|_| !woke_ui::tips::gone(DRAWN_TIP)).map(|k| div().placed("tree-tip").flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(4.)).body(SM).text_color(ACCENT).child(icon('\u{f542}', XS))
             .child(div().flex().flex_wrap().flex_1().items_center().gap(px(4.)).child("New: in game, open your passive tree and press").child(keys(&k)).child("to draw the active build's missing points right on it."))
             .child(icon_button("tree-tip-close", '\u{f00d}', "Got it").on_click(cx.listener(|_, _, _, cx| { woke_ui::tips::retire(DRAWN_TIP); cx.notify() }))));
         let side = self.side.then(|| self.side(&m, w, cx));
         let rings = self.rings();
         self.board.update(cx, |b, cx| b.ring(rings, cx));
-        out.child(head(m.url.clone(), cx)).child(div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).child(div().flex().flex_wrap().gap(px(4.)).min_w_0().children(chips)).children(sets).child(tools))
-            .children(m.old_note().map(|t| div().placed("tree-old").flex_none().px(px(PAD)).pb(px(4.)).num(XS).text_color(WARN).child(t))).children(news)
+        out.child(head(m.url.clone(), cx)).children(news).child(div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(4.)).px(px(PAD)).py(px(6.)).child(div().flex().flex_wrap().gap(px(4.)).min_w_0().children(chips)).children(sets).child(tools))
+            .children(m.old_note().map(|t| div().placed("tree-old").flex_none().px(px(PAD)).pb(px(4.)).body(SM).text_color(WARN).child(t)))
             .child(div().flex().flex_1().min_h_0().border_t_1().border_color(LINE).child(div().flex_1().min_w_0().h_full().child(self.board.clone())).children(side))
     }
 }

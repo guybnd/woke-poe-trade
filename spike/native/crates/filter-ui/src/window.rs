@@ -307,7 +307,7 @@ impl Render for Editor {
         let tools = div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).children(back).child(self.finder.clone());
         let nav = self.p.nav.clone();
         div().placed("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
-            .relative().size_full().border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
+            .relative().size_full().border_1().border_color(c(0)).text_color(FG).body(MD).occlude()
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
             .child(art::floor(set))
             .child(div().absolute().top(px(40.)).left(px(11.)).right(px(11.)).bottom(px(11.)).flex().flex_col().overflow_hidden().bg(woke_ui::look::VEIL)

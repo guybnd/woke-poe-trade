@@ -95,6 +95,7 @@ fn add_rows(all: &mut Value) {
         ("UniqueAccessory", "Impresence", Some("Cold, Onyx Amulet"), 14.), ("UniqueAccessory", "Impresence", Some("Physical, Onyx Amulet"), 9.), ("UniqueAccessory", "Impresence", Some("Lightning, Onyx Amulet"), 11.),
         ("Oil", "Golden Oil", None, 28.), ("Oil", "Silver Oil", None, 6.), ("Oil", "Opalescent Oil", None, 3.), ("Oil", "Black Oil", None, 2.), ("Oil", "Crimson Oil", None, 1.5), ("Oil", "Violet Oil", None, 1.),
         ("SkillGem", "Greater Multistrike Support", Some("1"), 140.), ("SkillGem", "Invention Support", Some("1"), 60.),
+        ("Viscera", "Molten Core", Some("+(2-3)% to maximum Fire Resistance"), 310.), ("Viscera", "Molten Core", Some("+(22-28)% to Fire Resistance"), 6.), ("Viscera", "Molten Core", Some("+(14-18)% to Fire Resistance"), 1.),
     ];
     for (kind, name, variant, chaos) in rows {
         // As in the real feed, a row with no variant doesn't name one.
@@ -402,6 +403,7 @@ fn lend(shop: &Shop, kept: &Path, cx: &mut App) {
     }
     let game = if shop.data.is_poe2() { Game::Poe2 } else { Game::Poe1 };
     let kit = Kit::new(shop.data.clone(), Tables::load(&shop.public.join("data"), game).unwrap(), &shop.public.join("data"), &kept.join("lend"));
+    let _ = kit.tiers.set(woke_price::actions::Tiers::load(&shop.public.join("data"), game).unwrap());
     let market = shop.market(Site::Listed);
     let sources = Sources { history: History::new(&market.client, kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances: None, league_start: None, leagues: Arc::from([]) };
     cx.set_global(woke_panel::ties::Ties { market: Some(market), sources: Some(sources), kit: Some(Arc::new(kit)), menu: Some(std::rc::Rc::new(Menu)), stash: Some(Arc::new(woke_panel::ties::Stash::new(|_| Some(serde_json::json!({ "tabs": [{ "items": [{ "name": "", "typeLine": "Deafening Essence of Greed", "stack": 34 }, { "name": "", "typeLine": "Iron Rune", "stack": 1200 }] }] }))))), files: Some(own_files(shop.now)), bosses: Default::default() });
@@ -1031,6 +1033,8 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("stack-2b", true, "", &["Iron Rune", "Soul Core of Tacati", "Flesh Catalyst", "Uncut Spirit Gem"]),
         ("stack-2c", true, "", &["Headhunter", "Liquid Paranoia", "Simulacrum", "Exalted Orb"]),
         ("stack-2-craft", true, "Boots", &["Essence of Hysteria", "Iron Rune"]),
+        ("other-1a", false, "", &["Watcher's Eye", "Strand Map", "Craicic Vassal", "Vaal Regalia"]),
+        ("other-2a", true, "", &["Megalomaniac", "Mageblood", "Heavy Belt", "Vile Robe"]),
     ] {
         let shop = if poe2 { two.clone() } else { one.clone() };
         let kept = kept.clone();
@@ -1039,6 +1043,27 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data: shop.data.clone(), league: "Standard".into() })));
             let of = |n: &&str| woke_ui::parts::item::Named { gear: Some(gear.into()).filter(|_| !gear.is_empty()), ..woke_ui::parts::item::Named::new(n.to_string()) };
             (vec![Part::Row(14., names.iter().filter_map(|n| woke_ui::parts::item::tooltip(&of(n), w, cx)).collect())], false)
+        }));
+    }
+
+    // What a list knows beside the name: a whole stack, several prices, a filter's unique base, which effect of a Viscera.
+    for (name, poe2, from) in [("more-1a", false, 0), ("more-1b", false, 3), ("more-1c", false, 6), ("more-2a", true, 0), ("more-2b", true, 3)] {
+        let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
+        add(name, (1500., 900.), 2500, Box::new(move |w, cx| {
+            use woke_ui::parts::item::{Named, OnBase, tooltip};
+            use woke_ui::theme::{ACCENT, DIM, DOWN};
+            lend(&shop, &kept, cx);
+            woke_ui::parts::item::set(Some(std::rc::Rc::new(woke_panel::Names { data: shop.data.clone(), league: "Standard".into() })));
+            let on = |name: &'static str, chaos, word, ink| OnBase { name: name.into(), chaos, word, ink };
+            let all = if poe2 { vec![Named::new("Divine Orb").count(3.), Named::new("Heavy Belt"), Named::new("Headhunter").prices([900., 4200., 12000.]), Named::new("Iron Rune").count(12.)] } else {
+                vec![
+                    Named::new("Divine Orb").count(23.), Named::new("Vaal Regalia"), Named::new("Fireball").kind(Some("SkillGem")).prices([1., 40., 260.]),
+                    Named { on_base: vec![on("Headhunter", Some(9000.), "worth it", ACCENT), on("Belt of the Deceiver", Some(1.), "trash", DOWN), on("The Magnate", Some(12.), "some value", DIM), on("Mageblood", None, "", DIM)], ..Named::new("Heavy Belt") },
+                    Named { on_base: vec![on("Goldrim", None, "", DIM), on("Wurm's Molt", None, "", DIM)], ..Named::new("Leather Cap") },
+                    Named::new("Molten Core").kind(Some("Viscera")).variant(Some("+(22-28)% to Fire Resistance")), Named::new("Bastion of Hope").kind(Some("ForbiddenJewel")).variant(Some("Forbidden Flesh, Guardian")),
+                ]
+            };
+            (vec![Part::Row(14., all.iter().skip(from).take(3).filter_map(|n| tooltip(n, w, cx)).collect())], false)
         }));
     }
 

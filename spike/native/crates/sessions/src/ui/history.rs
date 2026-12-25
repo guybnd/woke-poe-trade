@@ -27,7 +27,8 @@ use woke_ui::widgets::{item_picture, tip};
 const TIME: f32 = 40.;
 fn high(r: &Row) -> Pixels { match r { Row::Day { .. } => tall(32.), Row::Char { .. } | Row::Read(_) => tall(21.), Row::Death(_) | Row::Map { .. } => row_height() } }
 fn sign_of(v: f64) -> Rgba { if v >= 0. { UP } else { DOWN } }
-fn caret(open: bool) -> Div { div().flex().flex_none().justify_center().w(px(10.)).text_color(DIM).child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS)) }
+fn bold(t: String) -> Div { div().semibold().child(t) }
+fn caret(open: bool) -> Div { div().flex().flex_none().justify_center().w(px(10.)).text_color(DIM).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.))) }
 
 /// The picture of a mechanic met: the app's own, or of an item everyone knows it by.
 fn mechanic(name: &str) -> Option<AnyElement> {
@@ -89,7 +90,7 @@ impl SessionsWindow {
         }
         let (away, to) = (self.away, std::mem::take(&mut self.to_picked));
         let mut rows: Vec<AnyElement> = vec![self.totals(&l, cx).into_any_element()];
-        rows.extend(away.map(|a| div().flex_none().px(PAD).pb(px(6.)).num(XS).text_color(DIM).child(match a { Away::Range => "That map is outside this range. Pick League or All above to see it.", Away::Later => "That map shows here once you start the next one." }).into_any_element()));
+        rows.extend(away.map(|a| div().flex_none().px(PAD).pb(px(6.)).body(XS).text_color(DIM).child(match a { Away::Range => "That map is outside this range. Pick League or All above to see it.", Away::Later => "That map shows here once you start the next one." }).into_any_element()));
         for (i, r) in l.rows.iter().enumerate() {
             if to && matches!(r, Row::Map { map, .. } if Some(map.entered_at) == self.map) { self.scroll[0].scroll_to_item(rows.len()) }
             let (me, l) = (cx.entity(), l.clone());
@@ -114,15 +115,15 @@ impl SessionsWindow {
     fn totals(&self, l: &Listing, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let s = &self.now;
         let died = if l.died_in > 0 { format!("{} in {}", words::deaths(l.deaths), words::maps(l.died_in)) } else { "No deaths in these maps".into() };
-        let n = div().flex().items_baseline().gap(px(4.)).child(div().when(l.deaths > 0, |d| d.text_color(DOWN)).child(l.deaths.to_string())).when(l.died_in > 0, |d| d.child(div().text_size(XS).text_color(DIM).child(format!("in {}", l.died_in))));
+        let n = div().flex().items_baseline().gap(px(4.)).child(div().when(l.deaths > 0, |d| d.text_color(DOWN)).child(bold(l.deaths.to_string()))).when(l.died_in > 0, |d| d.child(div().text_size(XS).text_color(DIM).child(format!("in {}", l.died_in))));
         let on_now = l.filter != Filter::All || s.desk.vaults;
         let words = match &l.filter { Filter::All => "Filter".to_string(), Filter::Met(n) => format!("Only {n}"), Filter::Death => "Only a death".into() };
         div().flex().flex_none().items_center().gap(px(8.)).px(PAD).py(px(8.))
             .child(div().flex_1().min_w_0().child(cells("history-totals", vec![
-                Tile::new("Maps", l.maps.to_string()).tip(format!("Maps {}", words::range(s.desk.range, s.desk.sold.is_some()))),
-                Tile::new("Avg map", l.avg_ms.map_or(DASH.into(), words::clock)).tip("Average map time; quick looks under 30 s left out"),
+                Tile::new("Maps", bold(l.maps.to_string())).tip(format!("Maps {}", words::range(s.desk.range, s.desk.sold.is_some()))),
+                Tile::new("Avg map", bold(l.avg_ms.map_or(DASH.into(), words::clock))).tip("Average map time; quick looks under 30 s left out"),
                 Tile::new("Deaths", n).tip(died),
-                Tile::new("Vaults", if l.vaults > 0 { format!("{} out", l.vaults) } else { DASH.into() }).ink(DIM).tip("Vaults and other side areas are never counted. Filter › Also list vaults shows them."),
+                Tile::new("Vaults", bold(if l.vaults > 0 { format!("{} out", l.vaults) } else { DASH.into() })).ink(DIM).tip("Vaults and other side areas are never counted. Filter › Also list vaults shows them."),
             ])))
             .child(bits::ghost("history-filter").when(on_now, |d| d.text_color(ACCENT)).children(word(|| words.clone())).child(words).child(icon('\u{f0d7}', XS)).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.filters(e, cx))))
     }
@@ -159,7 +160,7 @@ impl SessionsWindow {
         let avg = d.avg_ms.map_or(String::new(), |ms| format!(" · avg {}", words::clock(ms)));
         let money = (d.reads > 0).then(|| div().flex().child("\u{a0}· ").child(div().text_color(sign_of(d.chaos)).child(window_price(&self.money().day(d.chaos, d.rate, d.div), XS.into(), self.now.poe2))));
         div().placed(("day", at as usize)).flex().items_center().size_full().gap(px(8.)).px(PAD).pt(px(6.)).border_b_1().border_color(LINE_STRONG).cursor(woke_ui::cursors::ROW).reach()
-            .child(caret(open)).child(div().label(px(13.5)).text_color(ACCENT).child(title)).when(!date.is_empty(), |x| x.child(div().num(XS).text_color(DIM).child(date)))
+            .child(caret(open)).child(div().label(px(13.5)).text_color(ACCENT).child(title)).when(!date.is_empty(), |x| x.child(div().body(XS).text_color(DIM).child(date)))
             .children(word(|| words::maps(d.maps))).child(div().ml_auto().flex().num(XS).text_color(DIM).child(format!("{}{avg}", words::maps(d.maps))).children(money))
             .on_click(cx.listener(move |this, _, _, cx| { if !this.pick.flipped.remove(&at) { this.pick.flipped.insert(at); } cx.notify() }))
     }
@@ -174,7 +175,7 @@ impl SessionsWindow {
     }
     fn row(&self, id: SharedString, at: i64) -> Stateful<Div> {
         div().placed(id).relative().flex().items_center().size_full().gap(px(8.)).px(PAD).border_b_1().border_color(LINE_SOFT).body(MD).cursor(woke_ui::cursors::ROW).reach().hover(|s| s.bg(ACCENT_SOFT))
-            .child(div().flex_none().w(wide(TIME)).num(SM).text_color(DIM).child(words::time(at)))
+            .child(div().flex_none().w(wide(TIME)).num(MD).text_color(DIM).child(words::time(at)))
     }
     fn death(&self, d: &Death, cx: &mut Context<Self>) -> Stateful<Div> {
         let (row, run) = (d.id.clone(), d.run_key.clone());
@@ -184,7 +185,7 @@ impl SessionsWindow {
             .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(div().min_w_0().truncate().child(d.name.clone())).child(div().flex_none().text_color(DIM).child(level)).child(caret(open)))
             .child(skulls(None, true)).child(div().flex_none().w(wide(52.)))
             .on_click(cx.listener(move |this, _, _, cx| this.turn(row.clone(), run.clone(), cx)));
-        tipped(line, Named::new(SharedString::from(d.name.clone())).note(format!("Died at {}\n{}", words::time(d.at), d.character)))
+        tipped(line, Named::new(SharedString::from(d.name.clone())).unpriced().note(format!("Died at {}\n{}", words::time(d.at), d.character)))
     }
     fn map_row(&self, m: &MapRun, vault: bool, pace: Option<&Pace>, deaths: &[Death], cx: &mut Context<Self>) -> Stateful<Div> {
         let s = &self.now;
@@ -199,26 +200,27 @@ impl SessionsWindow {
         let line = self.row(format!("map-{at}").into(), at).children(word(|| format!("{} {}", m.name, words::clock(m.map_ms as f64))))
             .when(lit, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             .child(div().flex().flex_1().min_w_0().overflow_hidden().items_center().gap(px(6.))
-                .child(div().flex_shrink(1.).min_w(px(60.)).truncate().when(vault, |d| d.text_color(DIM)).child(m.name.clone()))
+                .child(div().flex_none().when(vault, |d| d.text_color(DIM)).child(m.name.clone()))
                 .child(div().flex_none().text_color(DIM).child(if vault { "not counted".into() } else { s.desk.rules.tier_text(m.area_level.max(0) as u32, &m.name) }))
                 .children(met).children(levels).when(!deaths.is_empty(), |d| d.child(caret(open))))
             // Dimmed: only a party member died there.
             .child(if m.deaths > 0 { skulls(Some(m.deaths), true) } else if deaths.is_empty() { no_skull() } else { skulls(Some(deaths.len() as i64), false) })
-            .child(div().flex().flex_col().flex_none().items_end().w(wide(52.)).gap(px(2.)).num(SM).line_height(px(14.)).child(div().text_color(ink).child(words::clock(m.map_ms as f64))).children(bar))
+            .child(div().flex().flex_col().flex_none().items_end().w(wide(52.)).gap(px(2.)).num(MD).line_height(px(14.)).child(div().text_color(ink).child(words::clock(m.map_ms as f64))).children(bar))
             // Another one is picked and opens; the picked one opens and shuts.
             .on_click(cx.listener(move |this, _, _, cx| if this.map == Some(at) { this.turn(key.clone(), Some(key.clone()), cx) } else { this.pick_map(at, cx) }));
-        let name = if vault { m.name.clone() } else { self.item_of(m) };
-        tipped(line, Named::new(SharedString::from(name)).note(words::run(m, vault, pace)))
+        // What is no item has its name and the run, and no price.
+        let of = match self.item_of(m) { Some(n) if !vault => Named::new(n), _ => Named::new(m.name.clone()).unpriced() };
+        tipped(line, of.note(words::run(m, vault, pace)))
     }
     /// The item it was, for its picture and price.
-    fn item_of(&self, m: &MapRun) -> String {
+    fn item_of(&self, m: &MapRun) -> Option<String> {
         let data = self.at.data.now();
         let area = |n: &str| data.as_ref().and_then(|d| d.items_by_ref(Namespace::Area, n)).is_some_and(|a| !a.is_empty());
-        match maps::item_of(&self.now.desk.rules, m, area, |n| item::is(item::Is::Unique, n)) { maps::Item::Named(n) => n, maps::Item::None => m.name.clone() }
+        match maps::item_of(&self.now.desk.rules, m, area, |n| item::is(item::Is::Unique, n)) { maps::Item::Named(n) => Some(n), maps::Item::None => None }
     }
 }
 /// Deaths keep a column of their own, so that the times stay in line.
 fn skulls(n: Option<i64>, mine: bool) -> Div {
-    div().flex().flex_none().items_center().justify_end().gap(px(3.)).w(wide(28.)).num(SM).text_color(if mine { DOWN } else { DIM }).child(icon('\u{f54c}', px(10.))).children(n.map(|n| n.to_string()))
+    div().flex().flex_none().items_center().justify_end().gap(px(3.)).w(wide(28.)).num(MD).text_color(if mine { DOWN } else { DIM }).child(icon('\u{f54c}', px(10.))).children(n.map(|n| n.to_string()))
 }
 fn no_skull() -> Div { div().flex_none().w(wide(28.)) }

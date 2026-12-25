@@ -893,8 +893,8 @@ impl Panel {
     /// The table's width, in columns of the usual text size: with bigger text fewer fit.
     fn room(&self) -> f32 { self.frame.inner() / look::widened() }
 
-    /// Whether the quality column has its whole heading, with the seller's name still at its widest.
-    fn says_quality(&self, t: &Table) -> bool { self.shows_quality() && !t.no_quality && self.used_least(t) + QUALITY - NUMBER + NAME <= self.room() + Self::gives(t) }
+    /// Whether the quality column has its whole heading, with the seller's name still at its widest: under "+3" the name has room already.
+    fn says_quality(&self, t: &Table) -> bool { self.shows_quality() && !t.no_quality && self.used_least(t) + QUALITY - NUMBER + if t.columns.len() > t.fit { NAME - MORE } else { NAME } <= self.room() + Self::gives(t) }
     /// The width of every column, the time's at its least.
     fn used(&self, t: &Table) -> f32 { self.used_least(t) + if self.says_quality(t) { QUALITY - NUMBER } else { 0. } }
     fn used_least(&self, t: &Table) -> f32 {

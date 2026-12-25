@@ -72,11 +72,12 @@ const league = part('league-choice/settings', 480, "A league picked in Settings 
     const some = re => q.places(O).filter(a => re.test(a[0])), who = q.place(O, 'who')
     return { ticks: told(rows(q)), numbers: some(/^(min|max)-\d+$/).map(([n, b]) => `${n}=${say(b)}`).join(' '), listings: q.place(O, 'count') ? say(q.place(O, 'count')) : '', who: who ? say(who) : '' }
   }
-  /** Ticks the first mod that isn't, and types its least number. */
+  /** Ticks the first mod that isn't ticked, and types its least number. */
   const edit = async q => {
-    const r = rows(q).find(r => !r.on)
+    // The check may have ticked them all by itself: then one of those with a number.
+    const all = rows(q), r = all.find(r => !r.on) ?? all.findLast(r => q.place(O, `min-${r.id}`))
     if (!r) throw new NotReached(`no mod to tick: ${names(q)}`)
-    await q.tap(O, `words-${r.id}`)
+    if (!r.on) await q.tap(O, `words-${r.id}`)
     const box = await q.wait(() => q.place(O, `min-${r.id}`), 3000)
     if (!box) throw new NotReached(`${r.text} was clicked and has no box for a number`)
     await q.click(middle(box))
@@ -124,6 +125,8 @@ const league = part('league-choice/settings', 480, "A league picked in Settings 
   // The answers are saved ones, so its prices are in after this.
   await sleep(3000)
   await shut(p)
+  // The keys are the game's to give again once it is in front.
+  await sleep(400)
   await p.key('Ctrl+P')
   if (finds.check('its key brings the last check back', await p.wait(() => windowUp(p), 4000), names(p))) {
     await sleep(500)

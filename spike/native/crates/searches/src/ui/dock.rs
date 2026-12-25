@@ -60,7 +60,7 @@ impl Tool for LiveIcon {
             .child(ink.sign(if s.ping { "fa-bell" } else { "fa-bell-slash" }, 11.)).child("ping").tooltip(tip_acts(if s.ping { "Ping on: beeps when a new result appears" } else { "Ping off" }, vec![(Act::Click, "Switch".into())], None));
         ink.col(3.).px(ink.px(PAD)).pt(ink.px(4.)).pb(ink.px(6.)).child(ink.row(6.).child(count).children(total)).children(rows)
             .child(ink.row(6.).justify_between().mt(ink.px(2.))
-                .child(ink.row(4.).num(ink.px(11.5)).text_color(DIM).child(Act::Click.sign()).child("whisper").placed("cue-whisper").tooltip(tip("Click the icon to whisper")))
+                .child(ink.row(4.).body(ink.px(11.5)).text_color(DIM).child(Act::Click.sign()).child("whisper").placed("cue-whisper").tooltip(tip("Click the icon to whisper")))
                 .child(ping)).into_any_element()
     }
     fn act(&mut self, act: &str, _: &str, w: &mut World) {

@@ -246,11 +246,11 @@ impl ShareBox {
                 let mut says = s.name.as_ref().map_or("A shared filter".to_string(), |n| format!("Profile “{n}”"));
                 if none { says += ". It holds nothing this version can read." }
                 else if !whole(s) { says += &format!(". An older code with only part of a filter: {}. A new profile starts from the defaults for the rest; in “{name}” the rest stays yours.", held(s)) }
-                div().num(XS).text_color(DIM).child(says)
+                div().body(XS).text_color(DIM).child(says)
             });
             div().flex().flex_col().gap(px(8.)).child(row).children(what)
         });
-        let warn = (!o.missing.is_empty()).then(|| div().num(XS).text_color(WARN).child(missing_line(&o.missing)));
+        let warn = (!o.missing.is_empty()).then(|| div().body(XS).text_color(WARN).child(missing_line(&o.missing)));
         let foot = if !o.import {
             Some(div().flex().flex_wrap().items_center().gap(px(8.))
                 .child(button("copy").child(icon(if o.copied > 0 { '\u{f00c}' } else { '\u{f0c5}' }, XS)).child(div().pl(px(5.)).child(if o.copied > 0 { "Copied" } else { "Copy code" })).on_click(cx.listener(|this, _, _, cx| this.copy(cx))))
@@ -262,7 +262,7 @@ impl ShareBox {
                 .child(button("as-new").when(none, |d| d.opacity(0.5).cursor_default()).child("As a new profile").on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(true, cx) })))
                 .child(button("into").when(none, |d| d.opacity(0.5).cursor_default()).child(format!("Into “{name}”")).tooltip(tip(o.code.as_ref().filter(|s| !whole(s)).map_or(format!("Replaces everything in {name}. Undo works."), |s| format!("Replaces only what the code holds: {}. Undo works.", held(s))))).on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(false, cx) }))))
         };
-        div().placed("share-box").occlude().flex().flex_col().gap(px(8.)).w(px(544.)).px(px(10.)).py(px(8.)).bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(3.)).num(SM).text_color(FG)
+        div().placed("share-box").occlude().flex().flex_col().gap(px(8.)).w(px(544.)).px(px(10.)).py(px(8.)).bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(3.)).body(SM).text_color(FG)
             .shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).child(head).children(input).children(warn).children(foot).into_any_element()
     }
 }

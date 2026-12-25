@@ -49,6 +49,9 @@ export async function shutWindow (p, type) {
 }
 export const says = (p, type, word) => { const w = windowOf(p, type); return !!w && wordsIn(p, w).some(t => t.includes(word)) }
 
+/** What a tool's note at its foot says: below a short window it stands outside of it. */
+export const noted = p => p.places(O).filter(a => a[0] === 'note').flatMap(a => wordsIn(p, a[1]))
+
 /** A line of a menu, by its words. */
 export async function menuLine (p, box, words) {
   const at = await p.wait(() => inBox(p, box(), 'words').find(a => a[0] === words)?.[1], 3000)

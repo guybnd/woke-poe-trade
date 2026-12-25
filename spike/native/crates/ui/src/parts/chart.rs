@@ -333,7 +333,7 @@ fn drawing(c: Chart, hover: Option<Hover>, b: Bounds<Pixels>, cx: &App) -> Optio
 
 /// What a line's colour stands for: put these in a row under the chart.
 pub fn key(line: &Line, words: impl Into<SharedString>) -> gpui::Div {
-    div().flex().items_center().gap(px(4.)).num(XS).text_color(crate::theme::DIM).child(div().flex_none().w(px(10.)).h(px(2.)).bg(line.ink)).child(words.into())
+    div().flex().items_center().gap(px(4.)).body(XS).text_color(crate::theme::DIM).child(div().flex_none().w(px(10.)).h(px(2.)).bg(line.ink)).child(words.into())
 }
 
 #[cfg(test)]

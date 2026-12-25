@@ -16,13 +16,13 @@ use woke_base::text::finished;
 use woke_core::data::Records;
 use woke_net::prices::book::{Query, Row};
 use woke_net::prices::trust::{category_of_ns, held_price};
-use woke_net::prices::units::{PriceUnit, Rates, Show, bulk_per_divine, format_amount};
+use woke_net::prices::units::{PriceUnit, Rates, Show, ago_phrase, bulk_per_divine, format_amount};
 use woke_net::table::tip::TipItem;
 use woke_ui::places::Placed as _;
 use woke_ui::theme::*;
 
 /// As wide as the page's tooltip gets.
-const MAX: f32 = 432.;
+pub(super) const MAX: f32 = 432.;
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -104,31 +104,44 @@ impl Shop {
 pub(crate) enum Priced {
     One(Strip),
     /// The trade site's own unidentified ones, looked up before.
-    Unid(String, bool),
+    Unid { price: String, when: String, poe2: bool },
     /// A unique's roll decides, and nothing is known of it.
     Varies,
+    /// A name with several prices: the least, the most, how many.
+    Range([String; 2], usize, bool),
 }
 impl Priced {
     /// Which of its kinds the price is of.
     pub fn kind(&self) -> Option<&str> { match self { Priced::One(s) => s.row.variant.as_deref(), _ => None } }
-    pub fn of(t: &Ties, ns: &'static str, name: &str, variant: Option<&str>, poe2: bool) -> Option<Priced> {
+    pub fn range(t: &Ties, (low, high, n): (f64, f64, usize), poe2: bool) -> Option<Priced> {
+        let shop = Shop::now(t)?;
+        let rates = shop.market.prices.book().rates(shop.unit);
+        Some(Priced::Range([low, high].map(|c| rates.unit_price(c)), n, poe2))
+    }
+    /// `count`: how many of it, to say what they are worth together.
+    pub fn of(t: &Ties, ns: &'static str, name: &str, variant: Option<&str>, count: f64, poe2: bool) -> Option<Priced> {
         let shop = Shop::now(t)?;
         if variant.is_none() && ns == "UNIQUE" && is_variable(name, poe2) {
             let rates = shop.market.prices.book().rates(shop.unit);
-            let unid = t.sources.as_ref().and_then(|s| s.unid.get(&shop.league, s.league_start, name)).and_then(|q| q.chaos);
-            return Some(unid.map_or(Priced::Varies, |c| Priced::Unid(rates.unit_price(c), poe2)));
+            let unid = t.sources.as_ref().and_then(|s| s.unid.get(&shop.league, s.league_start, name)).and_then(|q| Some((q.chaos?, q.ts)));
+            let when = |ts: f64| if ts > 0. { format!(" \u{b7} {}", ago_phrase(Some(ts), shop.market.client.now())) } else { String::new() };
+            return Some(unid.map_or(Priced::Varies, |(c, ts)| Priced::Unid { price: rates.unit_price(c), when: when(ts), poe2 }));
         }
         let book = shop.market.prices.book();
         let row = match variant { Some(_) => book.find(&Query::new(ns, name, variant))?.row, None => book.by_name(ns, name)? };
         let rates = book.rates(shop.unit);
         let held = held_price(&row, book.feed_days(), category_of_ns(ns), poe2).map(|h| h.text(&rates));
-        Some(Priced::One(Strip { rates, row, held, poe2 }))
+        Some(Priced::One(Strip { rates, row, held, poe2, count }))
     }
     /// The last row of a tooltip's box, as wide as it is. `edge`: the colour of the box's own.
     pub fn draw(&self, edge: u32, w: &Window) -> Div {
         match self {
             Priced::One(s) => s.draw(edge, w),
-            Priced::Unid(price, poe2) => foot(edge).child(line().children(woke_ui::places::word(|| format!("sells for {price} unidentified"))).child(price_text(price, 15., *poe2).text_color(FG)).child("unidentified")),
+            Priced::Unid { price, when, poe2 } => foot(edge).child(line().children(woke_ui::places::word(|| format!("sells for {price} unidentified"))).child(price_text(price, 15., *poe2).text_color(FG)).child(format!("unidentified{when}"))),
+            Priced::Range([low, high], n, poe2) => {
+                let one = |p: &str| price_text(p, 15., *poe2).text_color(FG);
+                foot(edge).child(line().children(woke_ui::places::word(|| format!("sells for {low} to {high}"))).children((low != high).then(|| div().flex().items_center().gap(px(5.)).child(one(low)).child("to"))).child(one(high)).child(div().ml_auto().flex_none().child(format!("{n} prices"))))
+            }
             Priced::Varies => foot(edge).child(line().children(woke_ui::places::word(|| "sells for what its roll makes it")).child("Price depends on the hidden roll")),
         }
     }
@@ -150,7 +163,7 @@ impl Prices {
 }
 
 /// What it sells for and how that moved: poe.ninja's price and its line over the days the player picked.
-pub(crate) struct Strip { rates: Rates, row: Row, held: Option<String>, poe2: bool }
+pub(crate) struct Strip { rates: Rates, row: Row, held: Option<String>, poe2: bool, /** How many of it. */ count: f64 }
 /// Room for it.
 pub(super) const ROOM: f32 = 330.;
 /// A price as it reads on a row of `name`. An orb in its own coin would always be 1: a Divine Orb reads in
@@ -168,7 +181,12 @@ fn reads(rates: &Rates, name: &str, chaos: f64) -> String {
     }
 }
 impl Strip {
-    fn of(p: Prices, poe2: bool) -> Option<Strip> { Some(Strip { row: p.row?, rates: p.rates, held: p.held, poe2 }) }
+    fn of(p: Prices, count: f64, poe2: bool) -> Option<Strip> { Some(Strip { row: p.row?, rates: p.rates, held: p.held, poe2, count }) }
+    /// What as many as there are sell for together.
+    fn together(&self) -> Option<(String, String)> {
+        let all = self.row.chaos * self.count;
+        (self.count > 1.).then(|| (if self.row.name == "Divine Orb" { reads(&self.rates, "Divine Orb", all) } else { self.rates.price(all) }, format!("for {}", format_amount(self.count))))
+    }
     pub(super) fn draw(&self, edge: u32, w: &Window) -> Div {
         let (r, chaos, name) = (&self.rates, self.row.chaos, self.row.name.as_str());
         let small = r.to_small(chaos);
@@ -193,7 +211,9 @@ impl Strip {
             div().ml_auto().flex_none().text_color(if *change >= 0. { UP } else { DOWN }).child(format!("{}{n}%", if *change >= 0. { '+' } else { '\u{2212}' }))
         });
         let top = line().children(woke_ui::places::word(|| format!("sells for {price}"))).child(price_text(&price, 15., self.poe2).text_color(FG))
-            .children(each.map(|t| div().flex_none().child(t))).children(self.row.variant.clone().map(|v| div().min_w_0().child(v))).children(change);
+            .children(each.map(|t| div().flex_none().child(t)))
+            .children(self.together().map(|(all, n)| div().relative().flex().flex_none().items_center().gap(px(5.)).children(woke_ui::places::word(|| format!("{all} {n}"))).child("\u{b7}").child(price_text(&all, 15., self.poe2).text_color(FG)).child(n.clone())))
+            .children(self.row.variant.clone().map(|v| div().min_w_0().child(v))).children(change);
         // It can be clicked only while it stays put.
         let left = div().flex().flex_none().items_center().w(px(LEFT)).h(px(20.)).map(|d| if woke_ui::kept::holds(w) {
             d.child(div().flex().gap(px(2.)).children(spans.iter().map(|(s, t)| {
@@ -303,18 +323,19 @@ fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Price
 }
 
 /// The gem's tooltip. None: the data has no text for it, or isn't read yet.
-pub(crate) fn gem_by_name(name: &str, poe2: bool, of: Option<&Version>, shop: Option<&Shop>, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+/// `count`: how many of it. `range`: its price, where it has several.
+pub(crate) fn gem_by_name(name: &str, poe2: bool, of: Option<&Version>, shop: Option<&Shop>, (count, range): (f64, Option<Rc<Priced>>), window: &mut Window, cx: &mut App) -> Option<AnyView> {
     if !is_read(poe2) { return None }
     let mut prices = shop.and_then(|s| Prices::read(s, name, poe2));
     if let (Some(p), Some(of)) = (&mut prices, of) { (p.row, p.held) = (p.versions.iter().find(|r| r.variant.as_ref() == Some(&of.key)).cloned(), None) }
     if poe2 {
         let mut view = gem::GemView::read(&serde_json::json!({ "frameType": 4, "typeLine": name }), window)?;
-        view.sell(prices.and_then(|p| Strip::of(p, true)));
+        view.sell(range.or_else(|| Some(Rc::new(Priced::One(Strip::of(prices?, count, true)?)))));
         return Some(cx.new(|_| view).into());
     }
     let look = look_of(name)?;
     let (head, blocks) = laid(name, &look, sections(name, &look, of, prices.as_ref())?, MAX, window);
-    let strip = prices.and_then(|p| Strip::of(p, false)).map(|s| Rc::new(Priced::One(s)));
+    let strip = range.or_else(|| Some(Rc::new(Priced::One(Strip::of(prices?, count, false)?))));
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width(), if strip.is_some() { ROOM } else { 0. }]).fold(0., f32::max);
     let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip, max: MAX, live: false };
     Some(cx.new(|_| view).into())
@@ -514,7 +535,7 @@ mod tests {
 
     #[test]
     fn versions_by_level_then_quality() {
-        let row = |v: &str, chaos: f64| Row { name: "X".into(), variant: Some(v.into()), chaos, graph: vec![], vol: None, list: None, est: None };
+        let row = |v: &str, chaos: f64| Row { name: "X".into(), variant: Some(v.into()), chaos, ..Row::default() };
         let rates = Rates { divine: Some(200.), exalt: None, pick: PriceUnit::default() };
         let mut p = Prices { rates, row: None, held: None, versions: vec![row("21/20c", 400.), row("1", 1.), row("20/20", 30.)] };
         let read = |p: &Prices| versions(p).iter().map(|l| l.iter().map(|x| x.0.as_str()).collect::<String>()).collect::<Vec<_>>();

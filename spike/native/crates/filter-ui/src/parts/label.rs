@@ -28,7 +28,7 @@ pub fn extras(look: &Patch, filter: &Entity<Filter>) -> Div {
     let beam = look.effect.clone().flatten();
     let mark = look.icon.clone().flatten();
     let sound = look.sound.clone().flatten();
-    div().flex().flex_none().items_center().gap(px(6.)).num(SM)
+    div().flex().flex_none().items_center().gap(px(6.)).body(SM)
         .children(beam.map(|b| div().placed("beam").w(px(3.)).h(px(14.)).rounded(px(2.)).bg(game_colour(&b.color)).tooltip(tip(format!("Beam: {}{}", b.color, if b.temp { " (temporary)" } else { "" })))))
         .children(mark.map(|m| div().placed("icon").text_color(game_colour(&m.color)).child(glyph(&m.shape)).tooltip(tip(format!("Minimap: {} {}", m.color, m.shape)))))
         .children(sound.map(|s| {

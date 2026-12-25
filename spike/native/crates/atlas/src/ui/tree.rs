@@ -273,11 +273,11 @@ impl TreeView {
                 .child(div().absolute().top_0().bottom_0().left(px(HANDLE / 2.)).right(px(HANDLE / 2.)).children(marks)).tooltip(tip("Step back through the plan: the tree as it is after this many points")));
         }
         let (stepping, over) = (at < long, long > points);
-        let row = row.child(div().placed("points").flex_none().min_w(woke_ui::look::wide(108.)).num(XS).whitespace_nowrap().text_color(if over { DOWN } else { DIM }).child(format!("{}{long} / {points} points", if stepping { format!("{at} of ") } else { String::new() })).when(over, |d| d.tooltip(tip("More points than the atlas has")))).children(track);
+        let row = row.child(div().placed("points").flex_none().min_w(woke_ui::look::wide(140.)).num(SM).whitespace_nowrap().text_color(if over { DOWN } else { DIM }).child(format!("{}{long} / {points} points", if stepping { format!("{at} of ") } else { String::new() })).when(over, |d| d.tooltip(tip("More points than the atlas has")))).children(track);
         let reach = stepping.then(|| {
             let (last, next) = (self.marks.iter().rev().find(|m| m.at <= at), self.marks.iter().find(|m| m.at > at));
             let said = [last.map(|m| format!("Last: {}", m.name)), next.map(|m| format!("next: {} at {}", m.name, m.at))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
-            div().placed("reach").flex_1().min_w_0().truncate().num(XS).child(said).when_some(next, |d, m| d.tooltip(tip(format!("Next notable: {} at point {}", m.name, m.at))))
+            div().placed("reach").flex_1().min_w_0().truncate().body(SM).child(said).when_some(next, |d, m| d.tooltip(tip(format!("Next notable: {} at point {}", m.name, m.at))))
         });
         (at, row, reach)
     }
@@ -304,16 +304,16 @@ impl TreeView {
             let ink = shown.contains(&name).then(|| gpui::rgb(lit(&shown, &name)));
             let next: Vec<String> = if on_now.contains(&name) { on_now.iter().filter(|n| **n != name).cloned().collect() } else { on_now.iter().cloned().chain([name.clone()]).collect() };
             let (feature, over) = (self.feature.clone(), name.clone());
-            div().placed(("mechanic", i)).flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(2.)).rounded(px(2.)).num(SM).text_color(if ink.is_some() { FG } else { DIM }).cursor_pointer().reach_row().when(ink.is_some(), |d| d.bg(PANEL_2)).hover(|s| s.text_color(FG).bg(LINE_SOFT))
+            div().placed(("mechanic", i)).flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(2.)).rounded(px(2.)).body(SM).text_color(if ink.is_some() { FG } else { DIM }).cursor_pointer().reach_row().when(ink.is_some(), |d| d.bg(PANEL_2)).hover(|s| s.text_color(FG).bg(LINE_SOFT))
                 .child(div().flex().flex_none().items_center().justify_center().size(px(26.)).rounded_full().border_2().border_color(ink.unwrap_or(NONE)).children(m.icons.get(&x.name).and_then(|n| self.icons.get(n)).map(|i| whole_picture(i, 22.))))
                 .child(div().flex_1().min_w_0().truncate().child(super::bits::short(&name).to_string()))
-                .child(div().flex().flex_none().num(XS).child(div().when(x.taken > 0, |d| d.text_color(ACCENT)).child(x.taken.to_string())).child(format!("/{}", x.all)))
+                .child(div().flex().flex_none().num(SM).child(div().when(x.taken > 0, |d| d.text_color(ACCENT)).child(x.taken.to_string())).child(format!("/{}", x.all)))
                 .tooltip(tip(format!("{name}: {} of {} passives taken", x.taken, x.all)))
                 .on_hover(cx.listener(move |this, on: &bool, _, cx| { if *on { this.preview = Some(over.clone()) } else if this.preview.as_ref() == Some(&over) { this.preview = None } cx.notify() }))
                 .on_click(move |_, _, _| feature.act(Do::Edit(Edit::Lit(next.clone()))))
         });
         div().placed("mechanics-list").absolute().left(px(8.)).top(px(if dirty { 56. } else { 8. })).bottom(px(8.)).w(px(200.)).flex().flex_col().occlude().bg(ca(0x0a0806, 0.88)).border_1().border_color(LINE).rounded(px(2.))
-            .child(div().flex().flex_none().items_center().justify_between().px(px(8.)).py(px(4.)).label(SM).text_color(FAINT).border_b_1().border_color(LINE).child("Mechanics")
+            .child(div().flex().flex_none().items_center().justify_between().px(px(8.)).py(px(4.)).label(MD).spaced(0.08).text_color(FAINT).border_b_1().border_color(LINE).child("Mechanics")
                 .children((!on_now.is_empty()).then(|| div().placed("mechanics-clear").text_color(DIM).cursor_pointer().reach_row().hover(|s| s.text_color(FG)).child("Clear").on_click(move |_, _, _| clear.act(Do::Edit(Edit::Lit(vec![])))))))
             .child(div().placed("mechanics-rows").flex().flex_col().flex_1().min_h_0().p(px(2.)).overflow_y_scroll().track_scroll(&self.scroll).children(rows))
     }
@@ -353,7 +353,7 @@ impl Render for TreeView {
         let list = (!l.mechanics_hidden).then(|| self.list(&m, &l.lit, dirty, cx));
         out.child(self.head(dirty, &l, of.shown(), cx)).children(why)
             .child(div().flex().flex_none().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(6.)).px(px(12.)).py(px(6.)).border_b_1().border_color(LINE)
-                .child(steps).children(reach).children(self.warnings.iter().enumerate().map(|(i, t)| div().placed(("warning", i)).flex().min_w_0().items_center().gap(px(4.)).num(XS).text_color(WARN).child(icon('\u{f071}', XS)).child(div().min_w_0().truncate().child(t.clone())).tooltip(tip(t.clone())))).child(self.tools(link, w, cx)))
+                .child(steps).children(reach).children(self.warnings.iter().enumerate().map(|(i, t)| div().placed(("warning", i)).flex().min_w_0().items_center().gap(px(4.)).body(SM).text_color(WARN).child(icon('\u{f071}', XS)).child(div().min_w_0().truncate().child(t.clone())).tooltip(tip(t.clone())))).child(self.tools(link, w, cx)))
             .child(div().id("tree-map").relative().flex_1().min_h_0().w_full().on_key_down(cx.listener(move |this, e, _, cx| this.key(e, dirty, cx))).child(self.board.clone()).children(list).children(dirty.then(|| self.stamp(cx))))
             .children(dirty.then(|| div().absolute().top_0().left_0().size_full().border_2().border_color(ACCENT)))
     }

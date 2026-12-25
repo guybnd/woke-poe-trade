@@ -144,6 +144,8 @@ pub fn lay(spans: &[Span], strut: Face, max: f32, left: bool, window: &Window) -
 }
 
 impl Rich {
+    /// Where its last line ends.
+    pub fn end(&self) -> f32 { self.segs.last().map_or(0., |s| s.x + s.width) }
     /// `lit`: it lights where a kept tooltip beside its own lacks it.
     fn paint(&self, lit: bool, b: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         if lit { light_line(&self.text, b, window) }

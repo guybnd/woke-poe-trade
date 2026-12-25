@@ -123,7 +123,7 @@ impl BossRunsWindow {
         div().flex().flex_none().flex_wrap().gap(px(4.)).px(PAD).py(px(6.)).children(notes::notes(&it.worth, self.now.poe2, self.now.prefs.planned_runs).into_iter().map(|n| {
             let mark = match words::sign(n.sign) { Ok(s) => icon(s, XS), Err(l) => div().semibold().child(l) };
             let acts = n.act.map(|(_, says)| (Act::Click, SharedString::from(says))).into_iter().collect();
-            chip(SharedString::from(format!("note-{}", n.key)), false, n.act.is_some()).when(n.warn, |d| d.text_color(WARN)).child(mark).child(n.text)
+            chip(SharedString::from(format!("note-{}", n.key)), false, n.act.is_some()).child(mark).child(n.text)
                 .children(n.act.map(|(_, says)| div().flex().gap(px(4.)).child("·").child(div().text_color(ACCENT).child(says))))
                 .tooltip(tip_acts(n.tip, acts, None))
                 .when_some(n.act, |d, (act, _)| d.on_click(cx.listener(move |this, _, _, cx| match act { notes::Act::CheckTrade => this.look_up(cx), notes::Act::FreeEntry => this.edit(Edit::OwnEntry(true)) })))

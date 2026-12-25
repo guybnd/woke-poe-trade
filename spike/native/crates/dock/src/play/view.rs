@@ -21,7 +21,7 @@ use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::look::tall;
 use woke_ui::places::Placed as _;
 use woke_ui::theme::*;
-use woke_ui::widgets::{Act, tip, tip_acts, whole};
+use woke_ui::widgets::{Act, plate, tip, tip_acts, whole};
 use keys::GripMenu;
 
 /// A part of the overlay the mouse matters in, in the screen's own pixels from the overlay's top left.
@@ -69,9 +69,11 @@ impl Ink {
         self.row(4.).flex_none().label(self.px(13.)).line_height(self.px(16.)).px(self.px(7.)).py(self.px(1.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).text_color(DIM).whitespace_nowrap()
     }
     pub fn keys(&self, keys: &str) -> Div { caps(keys, self.z).flex_none() }
+    /// The game's own button, never narrower than its two ends.
     pub fn button(&self, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
-        self.does(self.row(6.).flex_none().h(tall(24. * self.z)).px(self.px(7.)).label(self.px(13.)).text_color(GOLD).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).shadow(bevel_shadow()), id, act, arg)
-            .hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI))
+        let (end, ink) = if self.set == Set::Poe2 { (20., c(0xe3cf9e)) } else { (16., c(0xf1c48c)) };
+        self.does(self.row(6.).relative().flex_none().h(woke_ui::look::row_height() * self.z).min_w(self.px(end * 2.)).px(self.px(end + 4.)).label(self.px(13.)).spaced(0.04).text_color(ink).child(plate(self.set, end * self.z, false)), id, act, arg)
+            .hover(|s| s.text_color(c(0xfff3d6)))
     }
     /// The wheel over it goes to the tool, down as "1", up as "-1".
     pub fn wheel(&self, d: Div, id: impl Into<ElementId>, act: &str) -> Stateful<Div> {

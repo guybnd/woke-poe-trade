@@ -5,6 +5,7 @@ use super::text::*;
 use super::{Block, Head, ItemTip, Look, MIN, data_file, keywords, named::Priced};
 use crate::cards::markup_in;
 use crate::files::Stackable;
+use super::list::{self, List};
 use crate::name_facts::Line;
 use crate::tables::Table;
 use gpui::{AnyView, App, Div, Rgba, Window, div, prelude::*, px};
@@ -284,10 +285,21 @@ impl Tag {
 }
 struct Row { tags: Vec<Tag>, text: Rc<Rich>, side: Option<(Rc<Rich>, &'static str)>, lit: bool }
 /// Slots as a table: their names in a column, what each does beside them.
-pub(super) struct Rows { rows: Vec<Row>, tags: f32, edge: u32 }
+pub(super) struct Rows { rows: Vec<Row>, tags: f32, /** What is left of the widest beside them. */ room: f32, edge: u32 }
 const GAP: f32 = 8.;
+/// A line's height.
+const LINE: f32 = LINE_FACE.size * LINE_FACE.lead;
 const TAG_FACE: Face = Face { size: 12., ..LINE_FACE };
 
+impl Row {
+    /// Where its side stands: after the last word, or under it where that leaves no room.
+    fn side_at(&self, room: f32) -> Option<(f32, f32)> {
+        let wide = self.side.as_ref()?.0.w.ceil() + 10.;
+        let end = self.text.end();
+        Some(if end + 6. + wide <= room { (end + 6., self.text.h - LINE) } else { (0., self.text.h) })
+    }
+    fn width(&self, room: f32) -> f32 { self.side_at(room).map_or(0., |s| s.0 + self.side.as_ref().map_or(0., |s| s.0.w.ceil() + 10.)).max(self.text.w) }
+}
 impl Rows {
     fn read(data: &GameData, slots: &[Slot], look: &Look, window: &Window) -> Rows {
         let (room, kw, lit) = (MAX - 2. - 28., keywords(look.poe2), c(0xffe2a0));
@@ -305,12 +317,11 @@ impl Rows {
         })).fold(0., f32::max).ceil();
         let rows = slots.iter().zip(all).map(|(s, tags_)| {
             let side = s.side.map(|s| (Rc::new(lay(&[span(s.word(), TAG_FACE, look.label)], TAG_FACE, room, false, window)), s.word()));
-            let left = room - tags - GAP - side.as_ref().map_or(0., |s| s.0.w.ceil() + 16.);
-            Row { tags: tags_, text: Rc::new(lay(&kw.spans(&s.text, LINE_FACE, s.ink.unwrap_or(look.aug)), LINE_FACE, left, true, window)), side, lit: s.lit }
+            Row { tags: tags_, text: Rc::new(lay(&kw.spans(&s.text, LINE_FACE, s.ink.unwrap_or(look.aug)), LINE_FACE, room - tags - GAP, true, window)), side, lit: s.lit }
         }).collect();
-        Rows { rows, tags, edge: look.edge }
+        Rows { rows, tags, room: room - tags - GAP, edge: look.edge }
     }
-    pub(super) fn width(&self) -> f32 { 28. + self.tags + GAP + self.rows.iter().map(|r| r.text.w + r.side.as_ref().map_or(0., |s| s.0.w.ceil() + 16.)).fold(0., f32::max) }
+    pub(super) fn width(&self) -> f32 { 28. + self.tags + GAP + self.rows.iter().map(|r| r.width(self.room)).fold(0., f32::max) }
     pub(super) fn draw(&self) -> Div {
         const LIT: u32 = 0xe3b75f;
         div().w_full().flex().flex_col().children(self.rows.iter().enumerate().map(|(i, r)| {
@@ -324,14 +335,13 @@ impl Rows {
                     div().relative().flex().flex_none().items_center().gap(px(3.)).pl(px(2.)).pr(px(5.)).py(px(1.)).border_1().border_color(line).bg(ground).rounded(px(2.))
                         .children(woke_ui::places::word(move || name)).children(t.icon.as_ref().map(|i| item_picture(i, 16.))).child(t.label.draw_plain())
                 })))
-                .child(div().flex_1().child(r.text.draw()))
-                .children(r.side.as_ref().map(|(word, name)| div().relative().flex_none().px(px(4.)).border_1().border_color(FAINT).rounded(px(2.)).children(woke_ui::places::word(|| *name)).child(word.draw_plain())))
+                .child(div().relative().flex_1().when(r.side_at(self.room).is_some_and(|(_, y)| y >= r.text.h), |d| d.pb(px(LINE))).child(r.text.draw()).children(r.side.as_ref().zip(r.side_at(self.room)).map(|((word, name), (x, y))| div().absolute().left(px(x)).top(px(y + 1.)).px(px(4.)).border_1().border_color(FAINT).rounded(px(2.)).children(woke_ui::places::word(|| *name)).child(word.draw_plain()))))
         }))
     }
 }
 
 /// `frame`: whose bars and colours, "currency", "card", "gem". `under`: the second line in the name's bar. `gear`: the class of the item being crafted.
-pub(crate) struct Says<'a> { pub name: &'a str, pub under: &'a str, pub frame: &'static str, pub parts: Vec<Part>, pub gear: Option<&'a str>, pub price: Option<Rc<Priced>> }
+pub(crate) struct Says<'a> { pub name: &'a str, pub under: &'a str, pub frame: &'static str, pub parts: Vec<Part>, pub gear: Option<&'a str>, pub list: Option<&'a List>, pub price: Option<Rc<Priced>> }
 pub(crate) fn view(data: &GameData, mut s: Says, window: &mut Window, cx: &mut App) -> AnyView {
     let poe2 = data.is_poe2();
     if let Some(class) = s.gear { focus(&mut s.parts, class, poe2) }
@@ -357,7 +367,7 @@ pub(crate) fn view(data: &GameData, mut s: Says, window: &mut Window, cx: &mut A
         Part::Lines(l) => Block::Lines(l.iter().map(line).collect()),
         Part::Help(t) => Block::Lines(t.lines().map(|l| Rc::new(lay(&kw.spans(l, DESC_FACE, c(0x7f7f7f)), DESC_FACE, room, false, window))).collect()),
         Part::Slots(rows) => Block::Slots(Rows::read(data, rows, &look, window)),
-    })).map(|b| if on.take() { Block::On(Box::new(b)) } else { b }).collect();
+    })).map(|b| if on.take() { Block::On(Box::new(b)) } else { b }).chain(s.list.map(|l| Block::List(list::Lines::read(l, &look, MAX, window)))).collect();
     let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
     let mut tip = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None, strip: None, max: MAX, live: false };
     tip.sell(s.price);

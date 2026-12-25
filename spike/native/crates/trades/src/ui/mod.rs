@@ -149,7 +149,7 @@ impl Render for TradesWindow {
         let pick = { let me = cx.weak_entity(); on(move |to: bool, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, _| { this.feature.act(Do::OnLog(to)); this.looks(to) }); }) };
         let head = div().flex_none().px(px(8.)).pt(px(8.)).bg(ca(0, 0.18)).child(tabs("trades-tabs", &s.on_log, vec![tab(false, "Offers").count(open), tab(true, "Log")], woke_ui::look::art(self.at.poe2), pick, window, cx));
         let problem = s.sales_error.as_ref().map(|e| { let tell = tell.clone();
-            div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(6.)).num(SM).bg(Rgba { a: 0.1, ..DOWN }).border_b_1().border_color(Rgba { a: 0.3, ..DOWN })
+            div().flex().flex_none().items_center().gap(px(8.)).px(px(PAD)).py(px(6.)).body(SM).bg(Rgba { a: 0.1, ..DOWN }).border_b_1().border_color(Rgba { a: 0.3, ..DOWN })
                 .child(icon('\u{f071}', XS).text_color(DOWN)).child(div().flex_1().min_w_0().child(format!("Couldn't read the sales log: {e}"))).child(button("retry").flex_none().child("Retry").on_click(move |_, _, _| tell(Do::ReadSales))) });
         let page = div().id(if s.on_log { "log" } else { "offers" }).flex().flex_col().flex_auto().min_h_0().overflow_y_scroll();
         let page = if s.on_log { page.children(log::page(&s, &self.at.popups, &tell)) } else {

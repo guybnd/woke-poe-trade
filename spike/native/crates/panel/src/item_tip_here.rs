@@ -124,12 +124,21 @@ fn with_numbers(data: &GameData, tips: &Tips, mut item: Value) -> Value {
 pub(super) fn read(data: &GameData, item: &Value, tip: TipItem, place: &Place, window: &Window, cx: &App) -> ItemTip {
     let (Some(name), Some(tips)) = (item["name"].as_str().filter(|_| item["byName"] == true), tips_ready(data)) else { return ItemTip::read(data, item, tip, place, window) };
     let tips = &*tips;
+    // Nothing stands at the sides of its lines, so it's no wider than any other by name.
+    let by_name = Place { max: named::MAX, margin: 10., ..place.clone() };
+    let place = if place.here { place } else { &by_name };
     let mut view = ItemTip::read(data, &with_numbers(data, tips, item.clone()), tip, place, window);
     {
-        if lines_of(item, "explicitMods").is_empty() { view.add([name_facts::pool(tips, name)].into_iter().filter(|g| !g.is_empty()).collect(), window) }
+        if data.is_poe2() || lines_of(item, "explicitMods").is_empty() {
+            // One in place can have them among its own.
+            let own = lines_of(item, "explicitMods");
+            let mut pool = name_facts::pool(tips, name);
+            pool.retain(|l| !own.iter().any(|o| o.trim_matches(['<', '>']) == l[0].0.trim_matches(['<', '>'])));
+            view.add([pool].into_iter().filter(|g| !g.is_empty()).collect(), window);
+        }
         let flavour = name_facts::flavour(data, tips, name);
         if !flavour.is_empty() {
-            let face = Face { size: 14., ..DESC_FACE };
+            let face = Face { italic: true, ..LINE_FACE };
             view.push(Block::Lines(flavour.iter().map(|l| Rc::new(lay(&[span(l.as_str(), face, view.look.flavour())], face, view.max - 2. - 28., false, window))).collect()), window);
         }
         let asked = cx.try_global::<crate::ties::Ties>().and_then(name_facts::Asked::now);

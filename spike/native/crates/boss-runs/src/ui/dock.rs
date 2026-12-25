@@ -58,11 +58,11 @@ fn boss(s: &State, b: &Weighed, popups: &Entity<Popups>) -> impl IntoElement + u
         let hidden = (d.price.mode == Some(Mode::Unid)).then(|| d.price.listings.map_or("Depends on the hidden roll. Open Boss runs to check unidentified copies on trade.".into(), |n| format!("Unidentified: middle of the cheapest 10 of {} instant buyouts on trade.", woke_net::js::num(n))));
         div().flex().items_center().gap(px(6.))
             .child(names(div().placed(SharedString::from(format!("here-{}", d.name))), named, popups, Vec::new).flex_1().min_w_0().truncate().child(d.name.clone()))
-            .child(div().flex_none().w(px(46.)).text_right().num(MD).text_color(if d.chance.is_none() { FAINT } else { DIM }).child(d.chance.map_or("?".into(), words::percent)))
+            .child(div().flex_none().w(px(46.)).text_right().text_color(if d.chance.is_none() { FAINT } else { DIM }).child(d.chance.map_or("?".into(), words::percent)))
             .child(div().placed(SharedString::from(format!("price-{}", d.name))).flex().flex_none().justify_end().w(px(58.)).child(money.show("cost", d.price.chaos, MD)).when_some(hidden, |x, says| x.tooltip(tip(says))))
     }).collect::<Vec<_>>();
     let more = w.drops.len().saturating_sub(DROPS);
-    div().placed(id("here")).flex().flex_col().gap(px(2.))
+    div().placed(id("here")).flex().flex_col().gap(px(2.)).num(MD)
         .child(div().label(MD).text_color(ACCENT).truncate().child(w.boss.name.clone()))
         .children(drops)
         .children(if w.drops.is_empty() { Some(faint("No drop list for this boss yet.".into())) } else { (more > 0).then(|| faint(format!("+{more} more"))) })

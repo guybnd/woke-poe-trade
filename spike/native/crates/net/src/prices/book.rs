@@ -7,7 +7,6 @@ use super::units::{PriceUnit, Rates};
 use crate::js;
 use memchr::memmem;
 use serde::{Deserialize, Serialize};
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -129,6 +128,9 @@ pub struct Row {
     pub chaos: f64,
     #[serde(default)]
     pub graph: Vec<Option<f64>>,
+    /// PoE 2, when it isn't the same: the line to judge the price by, not to show (`PriceDays::judged`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub judged: Option<Vec<Option<f64>>>,
     /// PoE 2 exchange rows: divines traded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vol: Option<f64>,
@@ -138,6 +140,11 @@ pub struct Row {
     /// PoE 2, a new league's first week: a stand-in ("day1" or "tier").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub est: Option<String>,
+}
+
+impl Row {
+    /// The line to judge the price by: thin, or priced today only.
+    pub fn judged(&self) -> &[Option<f64>] { self.judged.as_deref().unwrap_or(&self.graph) }
 }
 
 /// A row found by query, with its page.
@@ -191,9 +198,8 @@ pub struct PriceBook {
     pub updated_at: Option<f64>,
     /// PoE 2's day-one stand-ins with nothing new from poe.ninja.
     pub not_live: bool,
-    /// PoE 2: how many days ago each day of the app's own record was, today
-    /// last. The rows' lines are of those days only.
-    pub(super) recorded: Option<Vec<usize>>,
+    /// PoE 2: the rows' lines are the app's own daily record.
+    pub(super) recorded: bool,
     /// Its prices as one list (`list`), while somebody holds it.
     pub(super) list: Arc<Mutex<Weak<List>>>,
     /// What the trade sites' orbs are worth (`Worth`), once asked for.
@@ -202,14 +208,6 @@ pub struct PriceBook {
 
 fn quoted(s: &str) -> String {
     serde_json::Value::from(s).to_string()
-}
-
-/// The days a PoE 2 download's lines are of, at its end.
-fn recorded(text: &str) -> Option<Vec<usize>> {
-    use super::poe2::RECORDED;
-    let list = text[text.rfind(RECORDED)? + RECORDED.len()..].strip_suffix("]}")?;
-    let days: Vec<usize> = list.split(',').map(|d| d.parse().ok().filter(|d| *d < GRAPH_DAYS)).collect::<Option<_>>()?;
-    (days.len() <= GRAPH_DAYS).then_some(days)
 }
 
 fn split_blocks(text: &str, poe2: bool) -> Vec<Block> {
@@ -264,7 +262,7 @@ impl PriceBook {
             poe2,
             blocks: split_blocks(&text, poe2),
             not_live: text.starts_with("{\"live\":false,"),
-            recorded: recorded(&text).filter(|_| poe2),
+            recorded: poe2 && text.ends_with(super::poe2::RECORDED),
             text: text.into(),
             updated_at: Some(now),
             ..Default::default()
@@ -367,20 +365,10 @@ impl PriceBook {
         out
     }
 
-    /// A line for judging a price by, not for showing. In PoE 2 the app writes
-    /// down only the days it runs on: those stand side by side, and what was
-    /// priced on the first of them counts as priced before too. Else every price
-    /// would look new in the record's first week, or after days not played.
-    pub fn settled<'g>(&self, graph: &'g [Option<f64>]) -> Cow<'g, [Option<f64>]> {
-        let Some(days) = self.recorded.as_ref().filter(|_| graph.len() == GRAPH_DAYS) else { return graph.into() };
-        let own: Vec<_> = days.iter().map(|ago| graph[GRAPH_DAYS - 1 - ago]).collect();
-        std::iter::repeat_n(own[0], GRAPH_DAYS - own.len()).chain(own.iter().copied()).collect()
-    }
-
     /// How many of the last 7 days the league has prices for, by the Divine
-    /// Orb's line; 7 when there is none, and by the app's own record (`settled`).
+    /// Orb's line; 7 when there is none, and by the app's own record (`PriceDays::judged`).
     pub fn feed_days(&self) -> usize {
-        if self.recorded.is_some() { return GRAPH_DAYS }
+        if self.recorded { return GRAPH_DAYS }
         let divine = self.blocks.iter().filter(|b| b.kind == "Currency").find_map(|b| {
             let lines = self.lines(b);
             let (row, _) = Self::row_at(lines, memmem::find(lines.as_bytes(), b"{\"name\":\"Divine Orb\"")?)?;

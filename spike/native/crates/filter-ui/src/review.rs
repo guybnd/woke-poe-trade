@@ -158,13 +158,12 @@ pub fn in_text(at: f64, now: f64) -> String {
     let ms = (at - now).max(0.);
     if ms < 3_600_000. { format!("in {} min", num(round(ms / 60_000.).max(1.))) } else { format!("in {} h", num(round(ms / 3_600_000.))) }
 }
-/// "2:05 PM".
+/// "14:05".
 pub fn time_text(at: f64) -> String {
     let m = (local(at) / 60_000.).floor().rem_euclid(1440.) as u32;
-    let h = m / 60;
-    format!("{}:{:02} {}", if h % 12 == 0 { 12 } else { h % 12 }, m % 60, if h < 12 { "AM" } else { "PM" })
+    format!("{:02}:{:02}", m / 60, m % 60)
 }
-/// "Wed 2:05 PM".
+/// "Wed 14:05".
 pub fn until_text(at: f64) -> String { format!("{} {}", weekday((local(at) / 86_400_000.).floor() as i64), time_text(at)) }
 fn weekday(z: i64) -> &'static str { DAYS[(z + 4).rem_euclid(7) as usize] }
 /// "Today", "Yesterday", "Tue 22 Dec".

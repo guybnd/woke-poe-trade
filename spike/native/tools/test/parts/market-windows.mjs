@@ -343,7 +343,8 @@ const toWeights = part('flips-weights', 45, "Weights in Flips opens the settings
   await press(p, FLIPS, 'weights')
   const own = () => p.place(O, SETTINGS)
   finds.check('it opens the settings', await p.wait(own, 10000), names(p))
-  const seen = () => own() && wordsIn(p, own()).some(w => w.startsWith('Drop weights') && w.includes(family))
+  // The table's first column is named after what the open tab has: "Essence".
+  const seen = () => own() && (w => w.includes('Drop weights') && w.includes(family.replace(/s$/, '')))(wordsIn(p, own()))
   finds.check('with the drop weights in view', await p.wait(seen, 4000, 150), own() ? show(wordsIn(p, own()).slice(0, 40)) : names(p))
   await p.keep('flips-weights')
   if (own()) finds.check('the settings shut', await shut(p, SETTINGS))
@@ -363,11 +364,7 @@ const past = (c, game) => {
   const own = { watchlist: [{ ...DEAR[game], aboveDiv: 0.5, belowDiv: null }] }
   wants(c, MARKET, game === 2 ? { poe2: { ...own, minChaos: 5, typeFilter: '' } } : own)
 }
-const open_ = (change, saved = true) => async ctx => {
-  const s = await start(ctx => ({ run: 'tools', title: `Woke market ${ctx.game}`, saved, page: false, change: c => change(c, ctx.game) }))(ctx)
-  s.lines = (...said) => ctx.logged(s.kept, ctx.game, said)
-  return s
-}
+const open_ = (change, saved = true) => start(ctx => ({ run: 'tools', title: `Woke market ${ctx.game}`, saved, page: false, change: c => change(c, ctx.game) }))
 export default [
   { name: 'market-window', page: true, start: 60000, open: open_(settings), parts: [market] },
   { name: 'market-alert', page: true, start: 60000, open: open_(past), parts: [alert] },

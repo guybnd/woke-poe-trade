@@ -6,8 +6,8 @@ const g = process.argv[2], S = 'C:/GitHub/woke/scratch/native-test'
 const [W, H, DPI] = (process.env.DRIVE_SCREEN ?? '2560 1440 144').split(' ').map(Number)
 const at = (x, y) => `${Math.round(x * W / 2560)} ${Math.round(y * H / 1440)}`, dock = (x, y) => `${Math.round(x * DPI / 144)} ${Math.round(y * DPI / 144)}`
 const items = process.env.DRIVE_ITEMS ?? `C:/GitHub/woke/wt/native-spike/spike/native/out/kit/items/poe${g}`
-const a = await start({ game: g, kept: `C:\\GitHub\\woke\\scratch\\native-test\\kept-${g}-c396`, shots: S + '/k' + g, wait: 6000 })
-await a.look(); let fine = true
+const a = await start({ game: g, kept: `C:\\GitHub\\woke\\scratch\\native-test\\kept-${g}-c396`, shots: S + '/k' + g, wait: 6000, page: false })
+let fine = true
 const say = (what, ok, more = '') => { fine &&= ok; console.log(`${ok ? 'PASS' : 'FAIL'} poe${g} ${what} ${ok ? '' : more}`) }
 const front = async () => await a.act('front') === 'true'
 const got = () => a.act('got')
@@ -43,5 +43,5 @@ await a.act('move ' + at(1920, 720)); await a.act('key Ctrl+D'); await sleep(150
 await a.act('key Escape'); await sleep(600); if (!await front()) { await a.act('key Escape'); await sleep(600) } say('Escape after the check: the game is in front', await front())
 await a.act('move ' + at(1920, 720)); await a.act('key Alt+]'); await sleep(2000); await a.act('shot stricter'); say('Alt + ] keeps the game in front', await front()); console.log('     and gave the game:', await got())
 await a.act('key Alt+['); await sleep(2000); await a.act('shot looser'); say('Alt + [ keeps the game in front', await front()); console.log('     and gave the game:', await got())
-console.log(a.log.filter(l => /hotkey|filter|strict/i.test(l)).slice(-12).join('\n')); console.log('page errors:', a.errors.length, a.errors.slice(0, 3))
+console.log(a.log.filter(l => /hotkey|filter|strict/i.test(l)).slice(-12).join('\n'))
 await a.end(); process.exit(fine ? 0 : 1)

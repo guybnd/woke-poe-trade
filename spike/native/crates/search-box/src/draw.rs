@@ -60,15 +60,17 @@ pub fn ink(kind: &str) -> Rgba { if kind.starts_with("Unique") { UNIQUE } else i
 /// The brighter button, for what Enter does. Its ground is the plate alone: one behind it stuck out under PoE 2's.
 pub fn primary(id: &'static str) -> Stateful<Div> { button(id).text_color(GOLD_HI) }
 
+/// A tip's item, for its tooltip and its picture.
+pub fn item_of(t: &Tip) -> Named { Named::new(t.name.clone()).kind(t.kind.clone()).variant(t.variant.clone()).prices(t.prices.iter().copied()) }
 /// The item a card or one of its lines is about: its tooltip, and its menu.
 pub fn about(d: Stateful<Div>, t: &Tip, popups: &Entity<Popups>) -> Stateful<Div> {
     if let Some(it) = &t.whole {
-        let of = woke_ui::parts::item::Whole { named: Named::new(t.name.clone()).kind(t.kind.clone()).variant(t.variant.clone()), text: it.text.clone().into(), item: it.item.clone() };
+        let of = woke_ui::parts::item::Whole { named: item_of(t), text: it.text.clone().into(), item: it.item.clone() };
         return if it.text.is_empty() { woke_ui::parts::item::whole_tip(d, of) } else { woke_ui::parts::item::whole(d, of, popups, Vec::new) }
     }
     match &t.own {
         Some(own) => { let (name, own) = (t.name.clone(), own.clone()); d.tooltip(move |_, cx| { woke_ui::widgets::beside_the_mouse(60); cx.new(|_| Words { name: name.clone(), own: own.clone() }).into() }) }
-        None => names(d, Named::new(t.name.clone()).kind(t.kind.clone()).variant(t.variant.clone()), popups, Vec::new),
+        None => names(d, item_of(t), popups, Vec::new),
     }
 }
 /// A tooltip of its own words: a quest item's, a map's cards.
@@ -108,7 +110,7 @@ pub fn is_item(name: &str) -> bool { use woke_ui::parts::item::{Is, is}; [Is::Un
 pub fn named_of(e: &woke_search::found::Entry) -> Option<Tip> {
     use woke_search::found::{Act, What};
     match &e.what {
-        What::Price(p) => Some(Tip { name: p.name.to_string(), kind: Some(p.kind.to_string()), variant: (p.prices.len() == 1 && !p.prices[0].variant.is_empty()).then(|| p.prices[0].variant.to_string()), ..Tip::default() }),
+        What::Price(p) => Some(Tip { name: p.name.to_string(), kind: Some(p.kind.to_string()), variant: (p.prices.len() == 1 && !p.prices[0].variant.is_empty()).then(|| p.prices[0].variant.to_string()), prices: p.prices.iter().map(|x| x.chaos).collect(), ..Tip::default() }),
         What::Item(t) => Some(Tip::of(&*t.ref_name)),
         What::Card(c) if c.not_item.is_some() => None,
         What::Card(c) => c.tip.clone().or_else(|| Some(c.title.as_ref().unwrap_or(&c.name)).filter(|n| is_item(n)).map(Tip::of)),

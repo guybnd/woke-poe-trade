@@ -39,6 +39,13 @@ pub fn choose<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: 
         menu(pop, entries.collect::<Vec<Entry>>())
     })
 }
+/// A long row of choices as one button (WDropChip): the picked one's sign and name, and the list under it on a click.
+pub fn drop_chip(id: &'static str, sign: Option<AnyElement>, shown: impl Into<SharedString>, popups: &Entity<Popups>, entries: impl Fn() -> Vec<Entry> + 'static) -> Stateful<Div> {
+    let (shown, spot): (SharedString, _) = (shown.into(), Spot::default());
+    let opens = super::popup::opens(true, &spot, popups, format!("{id}-list"), move |p| menu(p, entries()));
+    div().placed(id).relative().flex().flex_initial().min_w_0().max_w(crate::look::wide(240.)).items_center().gap(px(6.)).h(crate::look::tall(23.)).px(px(9.)).border_1().border_color(c(0x6a5030)).rounded(px(2.)).bg(linear_gradient(180., linear_color_stop(c(0x211a12), 0.), linear_color_stop(c(0x16110c), 1.)))
+        .label(MD).text_color(c(0xe6c98a)).cursor_pointer().reach().hover(|s| s.text_color(c(0xf2d38c)).border_color(c(0xa07a44))).child(spot.mark()).children(sign).child(div().relative().min_w_0().truncate().children(crate::places::word(|| shown.to_string())).child(shown)).child(icon('\u{f0d7}', px(9.))).on_click(opens)
+}
 /// Buttons side by side, one lit (WSegmented). Each: value, words, icon, colour when lit.
 pub fn segmented<T: Copy + PartialEq + 'static, S: Clone + Into<SharedString>>(id: impl Into<ElementId>, now: T, all: &[(T, S, Option<char>, Rgba)], set: On<T>) -> Stateful<Div> {
     parts_of(id, now, all.iter().map(|(v, label, sign, ink)| (*v, label.clone().into(), *sign, *ink, "".into(), true)), set)

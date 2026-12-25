@@ -3,7 +3,7 @@
 //! from outside, since nothing here knows the game's data.
 use super::popup::{Entry, Popups};
 use crate::widgets::{item_picture, picture_or};
-use gpui::{AnyElement, AnyView, App, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point, SharedString, Stateful, Window, div, prelude::*, px};
+use gpui::{AnyElement, AnyView, App, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Window, div, prelude::*, px};
 use super::look::*;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -13,14 +13,25 @@ use std::sync::Arc;
 /// some names are two things. `variant`: which of its versions. `note`: your own lines under its tooltip's.
 /// `instead`: what its tooltip says when nothing is known of the name. `unpriced`: the name's price isn't this one's, so its menu says none.
 /// `gear`: the class of the item it's to be used on, whose lines its tooltip puts first (`on_gear`).
+/// `count`: how many of it there are, so its tooltip says what they are worth together. `prices`: a name with several
+/// prices, the least, the most and how many: no one price is its own. `on_base`: what a unique's base can drop as.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Named { pub name: SharedString, pub kind: Option<SharedString>, pub variant: Option<SharedString>, pub note: Option<SharedString>, pub instead: Option<SharedString>, pub unpriced: bool, pub gear: Option<SharedString> }
+pub struct Named { pub name: SharedString, pub kind: Option<SharedString>, pub variant: Option<SharedString>, pub note: Option<SharedString>, pub instead: Option<SharedString>, pub unpriced: bool, pub gear: Option<SharedString>, pub count: f64, pub prices: Option<(f64, f64, usize)>, pub on_base: Vec<OnBase> }
+/// A unique on a base: `word` says how good or how rare it is, in its own colour.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OnBase { pub name: SharedString, pub chaos: Option<f64>, pub word: &'static str, pub ink: Rgba }
 impl Named {
     pub fn new(name: impl Into<SharedString>) -> Named { Named { name: name.into(), ..Named::default() } }
     pub fn kind(self, kind: Option<impl Into<SharedString>>) -> Named { Named { kind: kind.map(Into::into), ..self } }
     pub fn variant(self, v: Option<impl Into<SharedString>>) -> Named { Named { variant: v.map(Into::into), ..self } }
     pub fn note(self, text: impl Into<SharedString>) -> Named { Named { note: Some(text.into()), ..self } }
     pub fn instead(self, text: impl Into<SharedString>) -> Named { Named { instead: Some(text.into()), ..self } }
+    pub fn count(self, n: f64) -> Named { Named { count: n.abs(), ..self } }
+    /// `all`: every price of it. One is its own.
+    pub fn prices(self, all: impl IntoIterator<Item = f64>) -> Named {
+        let of = all.into_iter().fold(None, |r: Option<(f64, f64, usize)>, p| Some(r.map_or((p, p, 1), |r| (r.0.min(p), r.1.max(p), r.2 + 1))));
+        Named { prices: of.filter(|r| r.2 > 1), ..self }
+    }
     pub fn unpriced(self) -> Named { Named { unpriced: true, ..self } }
 }
 /// One item with its own mods, a build's or a saved one: more than its name.

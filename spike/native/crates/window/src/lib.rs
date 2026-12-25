@@ -111,8 +111,9 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     const SETTINGS: bool = true;
     /// While it's open no other tool's window is drawn or covers anything, today's page's neither, and
     /// opening another shuts it: a card that is looked at and gone. They come back when it goes.
-    /// It can't be minimized.
     const ALONE: bool = false;
+    /// It can be minimized to its title bar. One that is alone can't, unless it says so: the map card.
+    const FOLDS: bool = !Self::ALONE;
     /// Its title bar has a pin. Pinned it stays on the screen while you play, and clicks go through it to
     /// the game; not pinned it shuts when the overlay goes. The player's choice is `pinned` in its entry.
     const PIN: bool = false;
@@ -127,6 +128,11 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head { Head::default() }
     /// Asked for on every draw: the trade site of an open search, a page of the wiki.
     fn beside(&mut self, _: &mut Window, _: &mut Context<Self>) -> Option<Beside> { None }
+    /// A row of buttons under the window's frame, on no ground of its own, as wide as the window. Its height
+    /// counts as the window's. Asked for on every draw, not while it's minimized.
+    fn row_under(&mut self, _: &mut Window, _: &mut Context<Self>) -> Option<AnyElement> { None }
+    /// How big it is drawn, for a window that "Panel size" doesn't size.
+    fn zoom(&self) -> Option<f32> { None }
     /// What `beside` has now.
     fn room(&self) -> Room { Room::Site }
     /// It shows a page of another site alone now, no list or card: the window is so wide and high
@@ -167,7 +173,9 @@ trait Held {
     fn focus(&self, cx: &App) -> FocusHandle;
     fn head(&self, w: &mut Window, cx: &mut App) -> Head;
     fn beside(&self, w: &mut Window, cx: &mut App) -> Option<(Beside, Room)>;
+    fn row_under(&self, w: &mut Window, cx: &mut App) -> Option<AnyElement>;
     fn page(&self, cx: &App) -> Option<(f32, f32)>;
+    fn zoom(&self, cx: &App) -> Option<f32>;
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App);
     fn shown(&self, on: bool, cx: &mut App);
     fn asks(&self, cx: &mut App) -> bool;
@@ -180,14 +188,16 @@ trait Held {
 }
 impl<B: Body> Held for Entity<B> {
     fn has_settings(&self) -> bool { B::SETTINGS }
-    fn shrinks(&self) -> bool { !B::ALONE }
+    fn shrinks(&self) -> bool { B::FOLDS }
     fn pins(&self) -> bool { B::PIN }
     fn options(&self) -> bool { B::OPTIONS }
     fn view(&self) -> AnyView { self.clone().into() }
     fn focus(&self, cx: &App) -> FocusHandle { self.focus_handle(cx) }
     fn head(&self, w: &mut Window, cx: &mut App) -> Head { self.update(cx, |b, cx| b.head(w, cx)) }
     fn beside(&self, w: &mut Window, cx: &mut App) -> Option<(Beside, Room)> { self.update(cx, |b, cx| Some((b.beside(w, cx)?, b.room()))) }
+    fn row_under(&self, w: &mut Window, cx: &mut App) -> Option<AnyElement> { self.update(cx, |b, cx| b.row_under(w, cx)) }
     fn page(&self, cx: &App) -> Option<(f32, f32)> { self.read(cx).page() }
+    fn zoom(&self, cx: &App) -> Option<f32> { self.read(cx).zoom() }
     fn go(&self, to: &Value, w: &mut Window, cx: &mut App) { self.update(cx, |b, cx| { b.go(to, w, cx); cx.notify() }) }
     fn closed(&self, cx: &mut App) { self.update(cx, |b, cx| b.closed(cx)) }
     fn asks(&self, cx: &mut App) -> bool { self.update(cx, |b, cx| b.asks(cx)) }

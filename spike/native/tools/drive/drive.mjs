@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline'
 // tools/test/ gives the folders and the app by DRIVE_...; without those it's the laptop's checkout.
 const GIVEN = process.env.DRIVE_KEPT ? process.env : null
 export const sleep = ms => new Promise(r => setTimeout(r, ms))
-export async function start({ game, kept, shots, port = 9555, args = [], wait = 5000, today = null, exe = 'C:/GitHub/woke/wt/native-app/spike/native/target/release/' }) {
+export async function start({ game, kept, shots, port = 9555, args = [], wait = 5000, today = null, page = true, exe = 'C:/GitHub/woke/wt/native-app/spike/native/target/release/' }) {
   const title = `Woke window test ${game}`, R = 'C:\\GitHub\\woke\\wt\\native-app\\'
   if (GIVEN) { kept = GIVEN.DRIVE_KEPT; shots = GIVEN.DRIVE_SHOTS }
   const env = GIVEN ? { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` } : { ...process.env, WOKE_NATIVE_DATA: R + 'renderer\\public', WOKE_NATIVE_PAGE: R + 'renderer\\dist', WOKE_NATIVE_ASSETS: R + 'spike\\native\\out\\assets', WOKE_NATIVE_KEPT: kept, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }
@@ -29,6 +29,7 @@ export async function start({ game, kept, shots, port = 9555, args = [], wait = 
   }
   const send = (method, params = {}) => new Promise(r => { asks.set(++id, r); ws.send(JSON.stringify({ id, method, params })) })
   const js = async expression => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value
-  await act('front'); for (let i = 0; i < 20 && !(await fetch(`http://127.0.0.1:${port}/json`).then(() => 1, () => 0)); i++) await sleep(500)
+  // A player's start has no page to look into.
+  await act('front'); for (let i = 0; i < 20 && !(page ? await fetch(`http://127.0.0.1:${port}/json`).then(() => 1, () => 0) : log.some(l => l.includes('app: ready') || l.includes('app: up'))); i++) await sleep(500)
   return { act, js, look, log, errors, pid: p.pid, end: async () => { await act('quit'); ws?.close(); await new Promise(r => p.exitCode !== null ? r() : p.on('exit', r)) } }
 }

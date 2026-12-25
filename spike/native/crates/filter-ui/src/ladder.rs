@@ -83,7 +83,7 @@ pub fn maps(p: &PageCx, window: &mut Window, cx: &mut App) -> (AnyElement, Optio
     let (a, poe2) = (f.auto(), f.poe2());
     let (looser, stricter) = (f.hotkey("looserHotkey").map(str::to_owned), f.hotkey("stricterHotkey").map(str::to_owned));
     let has = (looser.is_some(), stricter.is_some());
-    let chip = div().placed("maps").flex().flex_none().items_center().gap(px(4.)).px(px(7.)).py(px(1.)).border_1().rounded(px(2.)).bg(PANEL_2).num(XS).cursor_pointer().whitespace_nowrap()
+    let chip = div().placed("maps").flex().flex_none().items_center().gap(px(4.)).px(px(7.)).py(px(1.)).border_1().rounded(px(2.)).bg(PANEL_2).body(XS).cursor_pointer().whitespace_nowrap()
         .border_color(if a.on { ACCENT } else { LINE }).text_color(if a.on { FG } else { DIM }).hover(|s| s.text_color(FG)).child(icon('\u{f2f1}', XS)).child("Maps")
         .when(a.on && a.paused, |d| d.child(div().text_color(WARN).child("paused")))
         .tooltip(tip(if a.on { "Strictness follows your maps: click for the ladder" } else { "Strictness stays put: click to follow your maps" }))
@@ -92,17 +92,17 @@ pub fn maps(p: &PageCx, window: &mut Window, cx: &mut App) -> (AnyElement, Optio
     let follow = { let f = p.filter.clone(); on(move |v: bool, _: &mut Window, cx: &mut App| set(&f, cx, |a| a.on = v)) };
     let resume = (a.on && a.paused).then(|| {
         let f = p.filter.clone();
-        div().flex().items_center().gap(px(8.)).child(div().num(XS).text_color(WARN).child("Paused after a manual change")).child(button("resume").child("Resume").on_click(move |_, _, cx| f.update(cx, |f, cx| f.resume_auto(cx))))
+        div().flex().items_center().gap(px(8.)).child(div().body(XS).text_color(WARN).child("Paused after a manual change")).child(button("resume").child("Resume").on_click(move |_, _, cx| f.update(cx, |f, cx| f.resume_auto(cx))))
     });
     let levels: Vec<(usize, SharedString)> = LEVEL_NAMES.iter().enumerate().map(|(i, n)| (i, SharedString::from(*n))).collect();
     let steps = a.ladder.iter().enumerate().map(|(i, s)| {
         let f = p.filter.clone();
         let pick = on(move |v: usize, _: &mut Window, cx: &mut App| set(&f, cx, |a| a.ladder[i].level = v));
         div().flex().flex_col().flex_1().min_w_0().gap(px(2.))
-            .child(div().flex().num(XS).text_color(DIM).child(a.label(i, poe2)).child(div().text_color(FAINT).child(format!(" · area {}+", s.from))))
+            .child(div().flex().body(XS).text_color(DIM).child(a.label(i, poe2)).child(div().text_color(FAINT).child(format!(" · area {}+", s.from))))
             .child(choose(format!("ladder-{i}"), &s.level, levels.clone(), &p.popups, pick).w_full())
     });
-    let in_game = (looser.is_some() || stricter.is_some()).then(|| div().flex().items_center().gap(px(8.)).num(XS).text_color(DIM).child("Step in game:")
+    let in_game = (looser.is_some() || stricter.is_some()).then(|| div().flex().items_center().gap(px(8.)).body(XS).text_color(DIM).child("Step in game:")
         .children(looser.map(|k| keys(&k))).when(has.0, |d| d.child("looser")).children(stricter.map(|k| keys(&k))).when(has.1, |d| d.child("stricter")));
     let fold = div().flex().flex_col().gap(px(6.)).w(relative(1.)).px(px(8.)).py(px(6.)).bg(PANEL_2).rounded(px(2.))
         .child(div().flex().items_center().gap(px(8.)).child(toggle("follow", a.on, format!("Follow my last {RECENT_MAPS} maps"), follow)).child(info("follow-info", FOLLOW)).child(div().flex_1()).children(resume))

@@ -25,7 +25,7 @@ pub fn rank_pick(id: impl Into<SharedString>, popups: &Entity<Popups>, name: &st
     let (spot, inner, open) = (Spot::default(), popups.clone(), popups.read(cx).is_open(&id));
     let at = spot.clone();
     let popups = popups.clone();
-    div().placed(id.clone()).relative().flex().flex_none().items_center().justify_center().gap(px(2.)).min_w(px(28.)).pl(px(4.)).pr(px(3.)).rounded(px(2.)).bg(ca(0, 0.6)).num(XS).line_height(px(13.)).text_color(rank_ink(&mult, rank)).cursor_pointer()
+    div().placed(id.clone()).relative().flex().flex_none().items_center().justify_center().gap(px(2.)).min_w(px(28.)).pl(px(4.)).pr(px(3.)).rounded(px(2.)).bg(ca(0, 0.6)).body(XS).line_height(px(13.)).text_color(rank_ink(&mult, rank)).cursor_pointer()
         .border_1().border_color(if open { ACCENT } else { super::bits::NONE }).hover(|s| s.border_color(ACCENT)).when(was.is_some(), |d| d.border_b_2().border_color(ACCENT))
         .child(spot.mark()).child(rank_text(rank)).child(icon('\u{f0d7}', px(9.)).opacity(0.6)).tooltip(tip(title))
         .on_click(move |_, _, cx| {
@@ -34,7 +34,7 @@ pub fn rank_pick(id: impl Into<SharedString>, popups: &Entity<Popups>, name: &st
             popups.update(cx, |p, cx| p.toggle(id.clone(), at.under(), cx, move |_, _| {
                 let line = |key: usize, sign: char, ink: Rgba, text: &'static str, words: &'static str, points: Option<String>, on: bool, to: Option<Wk>| {
                     let (inner, pick) = (inner.clone(), pick.clone());
-                    div().placed(key).flex().items_center().gap(px(6.)).px(px(10.)).py(px(3.)).num(SM).text_color(FG).cursor_pointer().hover(|s| s.bg(PANEL_2)).when(on, |d| d.bg(PANEL_2))
+                    div().placed(key).flex().items_center().gap(px(6.)).px(px(10.)).py(px(3.)).body(SM).text_color(FG).cursor_pointer().hover(|s| s.bg(PANEL_2)).when(on, |d| d.bg(PANEL_2))
                         .child(div().flex_none().w(px(16.)).flex().justify_center().text_color(ink).child(icon(sign, SM)))
                         .child(div().flex_none().w(px(24.)).text_size(XS).font_weight(FontWeight::SEMIBOLD).text_color(ink).child(text))
                         .child(div().flex_1().truncate().child(words)).child(div().text_size(XS).text_color(DIM).children(points))
@@ -50,4 +50,4 @@ pub fn rank_pick(id: impl Into<SharedString>, popups: &Entity<Popups>, name: &st
         }).into_any_element()
 }
 /// The points of a drop, red under zero.
-pub fn drop_points(p: f64) -> gpui::Div { div().flex_none().num(XS).text_color(if p < 0. { NEG } else { GOLD_HI }).child(points_text(p)) }
+pub fn drop_points(p: f64) -> gpui::Div { div().flex_none().body(XS).text_color(if p < 0. { NEG } else { GOLD_HI }).child(points_text(p)) }
