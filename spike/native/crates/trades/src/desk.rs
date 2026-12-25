@@ -212,6 +212,8 @@ impl Desk {
         if matches!(&e, read::Event::Whisper { sent: true, asked: Some(_), .. }) && !self.set.buying { return None }
         let did = self.book.hear(&e, at);
         if let Some(id) = did.finished {
+            // Opened again out of the history and traded after all: it would come back there as not traded.
+            if self.history.get(&id).is_some_and(|k| k.reopened_at.is_some()) { h.keep(self.history.remove(&id)) }
             let sale = self.book.get(&id).map(|o| sales::id(o, written));
             if !live && self.sales.iter().any(|s| Some(&s.id) == sale.as_ref()) { self.book.take(&id); } else { self.log_sale(&id, written, false, h) }
         }

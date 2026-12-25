@@ -20,6 +20,7 @@ impl Outside for Trade {
     fn quote(&self, _: &Played, name: &str) -> Option<Quote> { self.found.lock().unwrap().contains(name).then_some(Quote { chaos: 700., listings: 12. }) }
     fn is_asked(&self, name: &str) -> bool { self.asked.lock().unwrap().contains(name) }
     fn look_up(&self, _: &Played, names: &[String]) { *self.asked.lock().unwrap() = names.iter().cloned().collect() }
+    fn unid_page(&self, _: &Played, name: &str) -> Option<String> { Some(format!("https://example.test/{name}")) }
     fn stop(&self) { *self.stopped.lock().unwrap() += 1 }
 }
 struct Fake { settings: Mutex<Arc<Value>>, all: OnceLock<Weak<Features>>, file: Vec<String> }
@@ -105,6 +106,9 @@ fn an_evening_at_a_boss_in_poe1() {
 
     // Put away and back home: nothing is kept worked out.
     h.act(Do::Open(false));
+    let s = until("minimized", &h, |s| s.bosses.is_empty() && !s.looked_at);
+    assert_eq!((s.here.len(), *trade.stopped.lock().unwrap()), (1, 0));
+    h.act(Do::Away);
     all.log_lines("a", &[line("Generating level 60 area \"HideoutLuxurious\" with seed 1")], |_| None, 2);
     let s = until("home", &h, |s| s.here.is_empty() && s.bosses.is_empty() && s.shop.is_none());
     assert_eq!((s.sort, *trade.stopped.lock().unwrap()), (Sort::Run, 1));
@@ -143,10 +147,14 @@ fn a_change_touches_only_its_own() {
     let mut w = json!({ "wmId": 9, "kills": { "a": [{ "ts": 5, "drops": [{ "name": "x", "qty": 2, "new": 1 }] }] }, "extraDrops": null, "priceModes": { "x": "unid" }, "mine": 1 });
     let s = String::from;
     let mut go = |e: Edit| { change(&mut w, false, e); w.clone() };
-    let kill = Kill { ts: 7., drops: vec![], league: None };
+    let kill = Kill { ts: 7., drops: vec![], league: None, saved: Value::Null };
     assert_eq!(go(Edit::Kill { boss: s("a"), kill: kill.clone(), at: Some(0) })["kills"]["a"], json!([{ "ts": 7, "drops": [] }, { "ts": 5, "drops": [{ "name": "x", "qty": 2, "new": 1 }] }]));
     // It moved since it was drawn: still the one meant.
     assert_eq!(go(Edit::Unkill { boss: s("a"), at: 1, ts: 7. })["kills"]["a"].as_array().unwrap().len(), 1);
+    // Undo puts back all of it, what this app doesn't know too.
+    let old = Prefs::read(&go(Edit::OwnEntry(false)), false).kills_of("a")[0].clone();
+    go(Edit::Unkill { boss: s("a"), at: 0, ts: 5. });
+    assert_eq!(go(Edit::Kill { boss: s("a"), kill: old, at: Some(0) })["kills"]["a"], json!([{ "ts": 5, "drops": [{ "name": "x", "qty": 2, "new": 1 }] }]));
     assert_eq!(go(Edit::Unkill { boss: s("a"), at: 0, ts: 99. })["kills"]["a"].as_array().unwrap().len(), 1);
     let d = Got { name: s("y"), variant: Some(s("20")), qty: 1. };
     go(Edit::AddDrop { boss: s("a"), drop: d.clone(), at: None });

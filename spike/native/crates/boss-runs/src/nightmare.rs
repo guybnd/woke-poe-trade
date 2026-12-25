@@ -15,7 +15,7 @@ pub const MAP: &str = "Nightmare Map";
 pub const FRAGMENTS: [&str; 10] =
     ["Reality", "Awakening", "Decaying", "Blazing", "Devouring", "Cosmic", "Synthesising", "Lonely", "Traumatic", "Reverent"];
 pub const PER_KILL: f64 = 2.;
-const FAVOURED_SHARE: f64 = 0.8;
+pub const FAVOURED_SHARE: f64 = 0.8;
 /// In percent.
 const UNIQUE_CHANCE: f64 = 5.;
 const RUN_SECONDS: f64 = 240.;

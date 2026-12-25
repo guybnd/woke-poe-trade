@@ -741,6 +741,30 @@ impl Tool for Offers {
         }
     }
 }
+/// Counts in sight only.
+struct Clock(Rc<RefCell<Vec<bool>>>);
+impl Tool for Clock {
+    fn id(&self) -> Id { "campaign" }
+    fn look(&self, w: &World) -> Look { Look::of(w.facts, "campaign", "Campaign", true) }
+    fn card(&self, _: &World, _: &Ink) -> gpui::AnyElement { unreachable!() }
+    fn sight(&mut self, w: &mut World) { self.0.borrow_mut().push(w.seen.contains("campaign")) }
+}
+#[test]
+fn a_tool_hears_when_its_icon_is_in_sight() {
+    for g in BOTH {
+        let mut c = core(g);
+        let heard: Rc<RefCell<Vec<bool>>> = Default::default();
+        let h = heard.clone();
+        c.add(Box::new(move |_| Some(Box::new(Clock(h.clone())))));
+        let after = |c: &mut Core, f: &dyn Fn(&mut Core)| { f(c); c.see(); heard.take() };
+        assert_eq!(after(&mut c, &|_| ()), [true], "{g:?}: just made");
+        assert_eq!(after(&mut c, &|c| c.state(false, false, false)), [false]);
+        assert_eq!(after(&mut c, &|c| c.state(true, false, false)), [true]);
+        assert_eq!(after(&mut c, &|c| c.dismiss("campaign", For::Always)), [false]);
+        assert_eq!(after(&mut c, &|c| c.bring_back("campaign")), [true]);
+        assert_eq!(after(&mut c, &|c| c.look_again()), [] as [bool; 0]);
+    }
+}
 #[test]
 fn an_icon_from_another_crate() {
     for g in BOTH {
@@ -751,7 +775,7 @@ fn an_icon_from_another_crate() {
         let i = c.add(Box::new(move |_| Some(Box::new(Offers { heard: h.clone(), new: n.clone() }))));
         c.state(true, false, false);
         assert!(c.look("trade").unwrap().title == "Trades" && c.lines().0.is_empty());
-        let mut hears = |c: &mut Core, n: &[&'static str]| { new.borrow_mut().extend(n); c.changed(i); c.see(); heard.take().join("; ") };
+        let hears = |c: &mut Core, n: &[&'static str]| { new.borrow_mut().extend(n); c.changed(i); c.see(); heard.take().join("; ") };
         // Its key: open while you play, and the tool's look knows how. The same key lets go.
         assert_eq!(hears(&mut c, &["key"]), "held Some(Key)");
         assert!(c.is_open("trade") && c.look("trade").unwrap().badge.as_deref() == Some("Some(Key)"));

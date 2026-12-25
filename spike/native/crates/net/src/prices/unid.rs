@@ -275,9 +275,14 @@ impl UnidPrices {
     }
 
     fn with<T>(&self, f: impl FnOnce(&mut Quotes, f64) -> T) -> T {
-        let out = f(&mut lock(&self.0.state).0, self.0.client.now());
+        f(&mut lock(&self.0.state).0, self.0.client.now())
+    }
+    /// What the worker has to know of. `data`: what the names are looked up with, kept until the last is.
+    fn tell(&self, data: Option<&Arc<GameData>>, f: impl FnOnce(&mut Quotes, f64)) {
+        let mut state = lock(&self.0.state);
+        if let Some(d) = data { state.1 = Some(d.clone()) }
+        f(&mut state.0, self.0.client.now());
         self.0.wake.notify_all();
-        out
     }
     /// `start`: when that league opened. It says how long a saved quote counts.
     pub fn get(&self, league: &str, start: Option<f64>, name: &str) -> Option<Quote> {
@@ -290,15 +295,13 @@ impl UnidPrices {
         self.with(|q, _| q.is_pending(name))
     }
     pub fn request(&self, at: &Shop, names: &[&str]) {
-        lock(&self.0.state).1 = Some(at.data.clone());
-        self.with(|q, now| q.request(&at.league, at.worth, names, now));
+        self.tell(Some(&at.data), |q, now| q.request(&at.league, at.worth, names, now));
     }
     pub fn ask(&self, at: &Shop, name: &str) {
-        lock(&self.0.state).1 = Some(at.data.clone());
-        self.with(|q, now| q.ask(&at.league, at.worth, name, now));
+        self.tell(Some(&at.data), |q, now| q.ask(&at.league, at.worth, name, now));
     }
     pub fn stop(&self) {
-        self.with(|q, _| q.stop());
+        self.tell(None, |q, _| q.stop());
     }
 }
 
@@ -333,7 +336,8 @@ fn work(s: &Shared) {
             (Next::Wait(ms), _) => {
                 state = s.wake.wait_timeout(state, Duration::from_secs_f64(ms / 1000.0)).unwrap_or_else(|e| e.into_inner()).0;
             }
-            _ => state = s.wake.wait(state).unwrap_or_else(|e| e.into_inner()),
+            // Nothing left: the game's data isn't held for it.
+            _ => { state.1 = None; state = s.wake.wait(state).unwrap_or_else(|e| e.into_inner()) }
         }
     }
 }

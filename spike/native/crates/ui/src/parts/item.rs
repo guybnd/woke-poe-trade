@@ -70,10 +70,12 @@ pub fn names(d: Stateful<Div>, of: Named, popups: &Entity<Popups>, more: impl Fn
         menu(&of, more(), e.position, &popups, w, cx);
     })
 }
+/// Its tooltip, for a name in the middle of a text. None before the app has items to look in.
+pub fn tooltip(of: &Named, w: &mut Window, cx: &mut App) -> Option<gpui::AnyView> { Some(items()?.tip(of, w, cx)) }
 /// Its tooltip alone.
 pub fn tipped(d: Stateful<Div>, of: Named) -> Stateful<Div> {
     if items().is_none() { return d }
-    d.tooltip(move |w, cx| match items() { Some(i) => i.tip(&of, w, cx), None => cx.new(|_| gpui::Empty).into() })
+    d.tooltip(move |w, cx| tooltip(&of, w, cx).unwrap_or_else(|| cx.new(|_| gpui::Empty).into()))
 }
 /// Its menu, for a button that opens it.
 pub fn menu(of: &Named, more: Vec<Entry>, at: Point<Pixels>, popups: &Entity<Popups>, w: &mut Window, cx: &mut App) {

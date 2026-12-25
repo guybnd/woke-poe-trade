@@ -79,6 +79,10 @@ pub struct World {
     pub league: String,
     /// Icons whose card you pinned or keep open.
     pub kept: HashSet<Id>,
+    /// Icons put away: for good, a while, or where you are.
+    pub away: HashSet<Id>,
+    /// Icons that are drawn now: not those put away, nor any without the game or under a window that covers it.
+    pub seen: HashSet<Id>,
     /// Cards held open: by a click until the overlay shuts, or by a key until it comes again.
     pub held: HashMap<Id, Held>,
     out: Vec<PlayEvent>,
@@ -96,6 +100,8 @@ impl World {
     pub fn unpeek(&mut self, id: Id, key: Option<&str>) { self.asks.push((id, Ask::NoLine(key.map(Into::into)))) }
     /// Its card stays open while you play, or goes if it did: what a key does.
     pub fn hold(&mut self, id: Id) { self.asks.push((id, Ask::Hold)) }
+    /// That window is about to open.
+    pub fn opens(&self, window: i64) -> bool { self.out.iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)) }
     /// A few words by its icon for `notes::STAYS`, in place of the one there. `undo`: with that button, which comes to `act` under this name.
     pub fn note(&mut self, id: Id, text: &str, undo: Option<(&str, &str)>) { self.asks.push((id, Ask::Note { text: text.into(), undo: undo.map(|(act, arg)| (act.into(), arg.into())) })) }
     /// A tool's window, by its kind: for `Look::wm_id`.
@@ -120,6 +126,8 @@ pub trait Tool {
     fn opened(&mut self, _on: bool, _w: &mut World) {}
     /// Its card is held open now (`World::held`), or let go: by its key, a click, its window, or its icon gone.
     fn held(&mut self, _by: Option<Held>, _w: &mut World) {}
+    /// Its icon came into sight, or went out of it (`World::seen`): what counts there rests meanwhile.
+    fn sight(&mut self, _w: &mut World) {}
     /// Its lines in the shelf are others: these are up. One closed by the player, or whose time is over, is gone.
     fn lines(&mut self, _up: &[String], _w: &mut World) {}
     /// Its feature has something new to show, or the tool was just made: a line to put up, a card
@@ -201,8 +209,11 @@ pub struct Core {
     /// What the page shows for the part of a card the mouse is on.
     page_tip: Option<PageTip>,
     /// The menu a right-click in this icon's card opened, and when it goes: the mouse left both.
-    item_menu: Option<(Id, picture::Picture)>,
+    /// The page's, or none for one of a card drawn here (`Play::popups`).
+    item_menu: Option<(Id, Option<picture::Picture>)>,
     item_menu_due: Option<f64>,
+    /// The Undo of what such a menu did was pressed.
+    menu_undone: Option<u32>,
     /// How often the page wants its clocks run: its own are slow off screen.
     pub page_clock: Option<f64>,
     shown: Vec<Shown>,
@@ -250,8 +261,8 @@ impl Core {
     pub fn new(settings: Shared, now: f64, offset: f64) -> Core {
         let game = settings.borrow().game;
         let mut c = Core {
-            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
-            tools: tools::all(game), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
+            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), seen: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
+            tools: tools::all(game), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, notes: Notes::default(), found: false, active: false, blocked: false, seen: false,
         };
@@ -310,8 +321,11 @@ impl Core {
     /// Tells the tools what became of their cards and lines. True: something may be another now.
     fn tell_own(&mut self) -> bool {
         let mut told = std::mem::replace(&mut self.world.held, self.held.clone()) != self.held;
+        let seen = if (self.found || self.active) && !self.blocked { self.shown.iter().map(|s| s.id).collect() } else { HashSet::new() };
+        let was = std::mem::replace(&mut self.world.seen, seen);
         for t in &mut self.tools {
             let id = t.id();
+            if was.contains(id) != self.world.seen.contains(id) { t.sight(&mut self.world); told = true }
             let held = self.held.get(id).copied();
             if held != self.told_held.get(id).copied() {
                 match held { Some(h) => { self.told_held.insert(id, h); } None => { self.told_held.remove(id); } }
@@ -335,6 +349,7 @@ impl Core {
     /// Asks every tool what it shows. After anything that may have changed it.
     pub fn look_again(&mut self) {
         self.world.kept = self.pins.0.iter().filter_map(|p| known(p.shows())).chain(self.held.keys().copied()).collect();
+        self.world.away = { let s = self.world.settings.borrow(); let row = Row::of(&s); row::ORDER.iter().copied().filter(|id| row.hidden(id) || self.away.is(&s, id, self.world.now)).collect() };
         let mut looks: Vec<(Id, Look)> = self.tools.iter().map(|t| (t.id(), t.look(&self.world))).collect();
         for (id, l) in &self.page { if !looks.iter().any(|(own, _)| own == id) { looks.push((id, l.clone())) } }
         for (id, l) in &looks {
@@ -429,7 +444,8 @@ impl Core {
         if let Some(z) = all["pinScale"].as_f64().filter(|z| *z >= 10.) { self.pin_scale = z as f32 }
         if !self.own_pins && let Some(p) = all["pins"].as_str().map(|p| Pins::read(Some(p))).filter(|p| !p.0.is_empty()) { self.pins = p; self.pins_changed() }
         self.page_tip = serde_json::from_value(all["tip"].clone()).unwrap_or_default();
-        self.item_menu = serde_json::from_value::<ItemMenu>(all["menu"].clone()).ok().and_then(|m| Some((known(&m.id)?, m.card)));
+        let theirs = serde_json::from_value::<ItemMenu>(all["menu"].clone()).ok().and_then(|m| Some((known(&m.id)?, Some(m.card))));
+        if theirs.is_some() || !self.own_menu() { self.item_menu = theirs }
         if self.item_menu.is_none() { self.item_menu_due = None; self.over.remove(&Spot::Popup); }
         let Some(list) = all["icons"].as_array() else { return self.look_again() };
         let up: Vec<Id> = self.page.iter().filter(|(_, l)| l.up).map(|(id, _)| *id).collect();
@@ -513,10 +529,15 @@ impl Core {
     pub fn shut_item_menu(&mut self) -> bool {
         self.item_menu_due = None;
         self.over.remove(&Spot::Popup);
-        let was = self.item_menu.take().is_some();
-        if was { self.world.say(PlayEvent::Page(json!({ "do": "menu-shut" }))) }
-        was
+        let was = self.item_menu.take();
+        let theirs = was.as_ref().is_some_and(|m| m.1.is_some());
+        if theirs { self.world.say(PlayEvent::Page(json!({ "do": "menu-shut" }))) }
+        was.is_some()
     }
+    /// The menu that's open is one of a card drawn here.
+    pub fn own_menu(&self) -> bool { self.item_menu.as_ref().is_some_and(|m| m.1.is_none()) }
+    /// One came up in that card, in place of any other.
+    fn own_menu_up(&mut self, id: Id) { self.shut_item_menu(); self.item_menu = Some((id, None)); }
     /// Alt holds a tooltip: the mouse goes on into it, and its card stays.
     pub fn tip_held(&self) -> bool { self.active && self.page_tip.as_ref().is_some_and(|t| t.held) }
     pub fn is_over(&self, s: Spot) -> bool { self.over.contains(&s) }

@@ -5,17 +5,13 @@ use std::time::Duration;
 
 /// How often the page of a live search is asked. No other page ever is.
 pub const EVERY: Duration = Duration::from_millis(1500);
-/// How many results it lists, and the newest three.
-pub const SCRIPT: &str = "(() => { const all = document.querySelectorAll('.resultset > .row[data-id]'); const words = (r, at) => ((r.querySelector(at) || {}).innerText || '').replace(/\\s+/g, ' ').trim(); \
-    return { count: all.length, latest: Array.from(all).slice(0, 3).map(r => ({ name: words(r, '.itemName'), price: words(r, '[data-field=\"price\"]') })) } })()";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Found { pub name: String, pub price: String }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Rows { pub count: usize, pub latest: Vec<Found> }
-/// The script's answer, as JSON. None: the page was changing.
-pub fn read(answer: &str) -> Option<Rows> {
-    let v: Value = serde_json::from_str(answer).ok()?;
+/// The answer of `woke_pages::signed::LIVE_ROWS`. None: the page was changing.
+pub fn read(v: &Value) -> Option<Rows> {
     // A page can say anything: no more than a card has room for.
     let short = |v: &Value, most| v.as_str().unwrap_or("").chars().take(most).collect();
     Some(Rows { count: v["count"].as_u64()?.min(100_000) as usize, latest: v["latest"].as_array().into_iter().flatten().take(3).map(|r| Found { name: short(&r["name"], 120), price: short(&r["price"], 60) }).collect() })
