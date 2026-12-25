@@ -20,6 +20,11 @@ test('the keys `wants` gives a tool are those it gives itself as it is added', a
   for (const [type, folder] of Object.entries(from)) {
     const init = /export function init\w+Widget \(w: \w+\) \{\n([\s\S]*?)\n\}/.exec(web(`${folder}/widget.ts`))[1]
     const own = Object.fromEntries([...init.matchAll(/^ {2}(?:if \(w\.\w+ === undefined\) )?w\.(\w*[hH]otkey) = (?:'(.+?)'|(\w+_KEY))$/gm)].map(m => [m[1], m[2] ?? named[m[3]]]))
+    // Native's own: Watch has a key, and carrying one that's easier to reach.
+    if (type === 'woke-runeshape-scan') {
+      const rust = name => new RegExp(`const ${name}: &str = "(.+?)"`).exec(here('../../crates/settings/src/upgrade.rs'))[1]
+      Object.assign(own, { hotkey: rust('WATCH_KEY'), carryHotkey: rust('CARRY_KEY'), [rust('KEYS_JX')]: true })
+    }
     assert.deepEqual(KEYS[type], own, type)
   }
   // No other tool has keys of its own that its page doesn't fill in for a saved one.

@@ -18,14 +18,18 @@ const TABLE: &str = "data/runeshape-combinations.json";
 
 /// A rune on the list, as its slot shows it.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Slot { pub id: String, pub name: String, pub title: String, /** "/images/…". */ pub icon: Option<String>, /** What stands there without a picture. */ pub letter: String }
+pub struct Slot { pub id: String, pub name: String, pub title: String, /** "/images/…". */ pub icon: Option<String>, /** What stands there without a picture. */ pub letter: String, /** What the game draws it in; none without a name. */ pub colour: Option<rune::Colour> }
 impl Slot {
     pub fn of(id: &str) -> Slot {
-        let Some(r) = rune::by_id(id) else { return Slot { id: id.into(), name: "Unnamed rune".into(), title: "A gilded rune the scan couldn't name".into(), icon: None, letter: "?".into() } };
+        let Some(r) = rune::by_id(id) else { 
+            let like: Vec<_> = rune::unnamed(id).map(rune::like).unwrap_or_default().into_iter().map(|r| r.name.as_str()).collect();
+            let more = if like.is_empty() { String::new() } else { format!(".\nLooks most like: {}", like.join(", ")) };
+            return Slot { id: id.into(), name: "Unnamed rune".into(), title: format!("A gilded rune the scan couldn't name{more}"), icon: None, letter: "?".into(), colour: None }
+        };
         let name = r.name.strip_suffix(" Rune").unwrap_or(&r.name);
         Slot {
             id: id.into(), name: name.into(), title: format!("{}: {}", r.name, r.effect), icon: r.icon.then(|| format!("/images/runeshape/{}.png", r.id)),
-            letter: name.trim().chars().next().map_or("?".into(), |c| c.to_uppercase().to_string()),
+            letter: name.trim().chars().next().map_or("?".into(), |c| c.to_uppercase().to_string()), colour: Some(r.colour()),
         }
     }
 }

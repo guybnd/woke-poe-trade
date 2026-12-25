@@ -255,6 +255,18 @@ fn solver(out: &Path, g: &Value) {
     for rune in ["power", "moon", "arcane", "tidal"] { h.act(woke_reads::solver::Do::Carry(rune.into())) }
     p.saved("carried", |s| s["carried"].as_array().unwrap().len() == 4);
     p.r.shot("carried");
+    // One of each colour, and one that stays without a name. What it is shows at once.
+    let was = h.state().unwrap().carried.iter().map(|c| c.id.clone()).collect::<Vec<_>>();
+    for rune in ["opulent", "wisdom", "glyph:ab339b9bd5535353"] { h.act(woke_reads::solver::Do::Carry(rune.into())) }
+    p.saved("each colour", |s| s["carried"].as_array().unwrap().len() == was.len() + 3);
+    p.r.settle();
+    p.r.shot("colours");
+    let at = p.r.at("rune-glyph:ab339b9bd5535353");
+    p.r.hover(at.center());
+    p.r.later(Duration::from_millis(50));
+    p.r.shot("no-name");
+    for rune in ["opulent", "wisdom", "glyph:ab339b9bd5535353"] { h.act(woke_reads::solver::Do::Carry(rune.into())) }
+    p.saved("those off again", |s| s["carried"].as_array().unwrap().len() == was.len());
     p.r.click("rune-moon");
     p.saved("one less", |s| s["carried"].as_array().unwrap().len() == 3);
     p.r.click("clear");
