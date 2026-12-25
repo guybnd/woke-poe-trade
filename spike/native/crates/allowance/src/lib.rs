@@ -1,6 +1,7 @@
 //! The trade allowance: the bar under a check once half of it is used, its
 //! hover card with who used it, and the line under a "Retry after" error. And
 //! the meter Net worth has at its foot: both kinds, always, with the same card.
+use woke_ui::look::wide;
 use woke_ui::places::Placed as _;
 use gpui::{AnyElement, App, Bounds, Context, Div, FocusHandle, PathBuilder, Pixels, Rgba, SharedString, Stateful, Task, Window, anchored, canvas, deferred, div, fill, point, prelude::*, px, relative, size};
 use serde_json::{Value, json};
@@ -271,7 +272,7 @@ fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, p
     let (tone, period) = (tone(card.level), period_label(card.window.period));
     let share = if card.blocked_for > 0. { 1. } else { card.window.share() };
     let paused = sync.map_or(0., |s| s.paused_for);
-    let number = |n: usize| div().w(px(23.)).flex_none().flex().justify_end().num(SM).child(n.to_string());
+    let number = |n: usize| div().w(wide(23.)).flex_none().flex().justify_end().num(SM).child(n.to_string());
     let sub = |s: String| div().mt(px(4.)).label(MD).text_color(DIM).child(s);
     let fill = |t: Tool| if t == Tool::StashSync { INFO } else { ACCENT };
     let chip = |tone: Rgba, sign: char, words: String| div().flex().items_center().gap(px(4.)).px(px(7.)).h(look::tall(20.)).min_w_0().text_size(XS).text_color(tone)
@@ -287,8 +288,8 @@ fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, p
         } else {
             div().text_size(XS).text_color(DIM).child(if t.tool == Tool::PriceCheck { "price check" } else { "" }).into_any_element()
         };
-        div().flex().items_center().gap(px(6.)).child(div().w(px(104.)).flex_none().truncate().text_color(type_colour(t)).child(t.label.clone()))
-            .child(track(t.n as f64 / most as f64, 5., fill(t.tool))).child(number(t.n)).child(div().min_w(px(66.)).flex_none().flex().justify_end().child(end))
+        div().flex().items_center().gap(px(6.)).child(div().w(wide(104.)).flex_none().truncate().text_color(type_colour(t)).child(t.label.clone()))
+            .child(track(t.n as f64 / most as f64, 5., fill(t.tool))).child(number(t.n)).child(div().min_w(wide(66.)).flex_none().flex().justify_end().child(end))
     }).collect();
     let tips: Vec<_> = card.tips.iter().enumerate().map(|(i, t)| {
         // What it says whole; its buttons go under it when both don't fit.
@@ -307,11 +308,11 @@ fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, p
     let left: Vec<_> = client.map(Client::rules).into_iter().flatten().filter_map(|(label, rules, waiting)| {
         let says = still_left(&rules, (label == card.kind.label()).then_some(&card.window));
         if says.is_empty() && waiting == 0 { return None }
-        Some(div().flex().gap(px(6.)).text_size(XS).child(div().w(px(69.)).flex_none().text_color(if waiting > 0 { WARN } else { DIM }).child(label))
+        Some(div().flex().gap(px(6.)).text_size(XS).child(div().w(wide(69.)).flex_none().text_color(if waiting > 0 { WARN } else { DIM }).child(label))
             .child(div().placed(SharedString::from(format!("allowance-left {label}"))).flex().flex_col().flex_1().min_w_0().num(XS).children(says))
             .when(waiting > 0, |d| d.child(div().flex_none().text_color(WARN).relative().children(woke_ui::places::word(|| format!("{waiting} waiting"))).child(format!("{waiting} waiting")))))
     }).collect();
-    div().min_w(px(219.)).max_w(px(320.)).w(px(300.)).px(px(10.)).py(px(8.)).flex().flex_col().gap(px(4.)).body(SM).text_color(FG)
+    div().min_w(wide(219.)).max_w(wide(320.)).w(wide(300.)).px(px(10.)).py(px(8.)).flex().flex_col().gap(px(4.)).body(SM).text_color(FG)
         .bg(Rgba { a: 1., ..TIP_BG }).border_1().border_color(LINE).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
         .child(div().flex().items_center().gap(px(6.)).pb(px(4.)).mb(px(2.)).border_b_1().border_color(LINE).child(ring(share, tone))
             .child(div().label(SM).child(card.kind.label())).child(div().num(SM).bold().relative().children(woke_ui::places::word(|| format!("used {}/{}", num(card.window.hits), num(card.window.max)))).text_color(if card.level == Level::Ok { FG } else { tone }).child(format!("{}/{}", num(card.window.hits), num(card.window.max))))
@@ -321,7 +322,7 @@ fn card<T: Metered>(card: &Card, sync: Option<&Sync>, client: Option<&Client>, p
         .children(card.tools.iter().map(|(t, n)| {
             let sign = ['\u{f688}', '\u{f2f1}', '\u{f00a}'][*t as usize];
             let words = if *t == Tool::StashSync && paused > 0. { "Stash sync \u{b7} paused" } else { t.label() };
-            div().flex().items_center().gap(px(6.)).child(div().w(px(12.)).flex_none().text_color(DIM).child(icon(sign, px(11.)))).child(div().min_w(px(80.)).flex_none().child(words))
+            div().flex().items_center().gap(px(6.)).child(div().w(wide(12.)).flex_none().text_color(DIM).child(icon(sign, px(11.)))).child(div().min_w(wide(80.)).flex_none().child(words))
                 .child(track(*n as f64 / top as f64, 5., fill(*t))).child(number(*n))
         }))
         .when(!types.is_empty(), |d| d.child(sub(format!("{} by item type", card.kind.label()))).children(types))
