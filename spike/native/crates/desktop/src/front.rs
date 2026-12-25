@@ -1,6 +1,7 @@
 //! Whether the app still has right who is in front. Windows tells it with an
 //! event for each change, but one can come before the window it names is really
 //! in front, with none after it: the hotkeys then stay off with the game there.
+use std::time::Duration;
 
 /// Who Windows says is in front.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +34,35 @@ pub fn missed(front: Front, seen: Seen) -> bool {
 /// says so with one more event. `asked`: the game was asked to the front since the overlay
 /// opened, by its key, Escape or a line on its way there: that shuts it.
 pub fn told_again(kept: bool, asked: bool) -> bool { kept && !asked }
+
+/// Windows refused the overlay the front though its key asked for it: it is asked again a few times, for a moment only.
+/// Not once the player has pressed another key, or that one anew: those are the game's.
+#[derive(Debug, Default)]
+pub struct Again { at: Duration, /** The hotkey's own, till they are let go. */ keys: Vec<u16>, quiet: bool, tries: usize }
+/// Between the tries, in ms: 150 in all.
+const TRIES: [u32; 4] = [30, 30, 40, 50];
+/// The game has 500 ms to copy, the overlay `answers::LATE` to open, and then come the tries.
+const FOR: Duration = Duration::from_millis(1400);
+impl Again {
+    /// A hotkey that opens the overlay was pressed, with these keys.
+    pub fn hotkey(&mut self, keys: Vec<u16>, now: Duration) { *self = Again { at: now, keys, quiet: true, tries: 0 } }
+    /// A key of the player's, not one this app sent.
+    pub fn key(&mut self, vk: u16, down: bool) {
+        if !down { self.keys.retain(|k| *k != vk) } else if !self.keys.contains(&vk) { self.quiet = false }
+    }
+    /// It was refused. Some: ask again in so many ms.
+    pub fn refused(&mut self, now: Duration) -> Option<u32> {
+        if !self.may(now) { return None }
+        let next = TRIES.get(self.tries).copied();
+        self.tries += 1;
+        next
+    }
+    pub fn may(&self, now: Duration) -> bool { self.quiet && now.saturating_sub(self.at) < FOR }
+    /// An opening of its own: the tries start anew.
+    pub fn first(&mut self) { self.tries = 0 }
+    /// The next opening is for no hotkey, or a hotkey came that opens nothing.
+    pub fn never(&mut self) { *self = Again::default() }
+}
 
 /// A window with a title the app looks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -75,6 +105,35 @@ mod tests {
         assert!(r.rested(again) && r.takes());
         r.mouse(false);
         assert!(!r.takes() && !r.rested(again), "gone, clicks are the game's at once");
+    }
+    #[test]
+    fn a_refused_overlay_asks_again_only_while_the_player_presses_nothing() {
+        const fn ms(n: u64) -> Duration { Duration::from_millis(n) }
+        let (ctrl, d, w) = (0x11, 0x44, 0x57);
+        let after = |keys: &[(u16, bool)]| { let mut a = Again::default(); a.hotkey(vec![ctrl, d], ms(5000)); for k in keys { a.key(k.0, k.1) } a };
+        let tries = |a: &mut Again| { let (mut now, mut all) = (ms(5270), vec![]); while let Some(n) = a.refused(now) { all.push(n); now += ms(n as u64) } all };
+        assert_eq!(tries(&mut after(&[])), [30, 30, 40, 50]);
+        assert_eq!(tries(&mut after(&[(d, true), (d, true), (d, false), (ctrl, false)])), [30, 30, 40, 50], "held a moment, then let go");
+        assert_eq!(tries(&mut after(&[(w, true)])), [0u32; 0], "the player walks on");
+        assert_eq!(tries(&mut after(&[(ctrl, false), (ctrl, true)])), [0u32; 0], "a new press, for the game");
+        assert_eq!(tries(&mut after(&[(w, false)])), [30, 30, 40, 50], "one held since before goes up");
+        // Halfway through.
+        let mut a = after(&[]);
+        assert_eq!(a.refused(ms(5270)), Some(30));
+        a.key(w, true);
+        assert!(!a.may(ms(5300)) && a.refused(ms(5300)).is_none());
+        // Not asked for by a key, or by one long ago.
+        assert_eq!(Again::default().refused(ms(300)), None);
+        assert_eq!(after(&[]).refused(ms(6399)), Some(30));
+        assert_eq!(after(&[]).refused(ms(6400)), None);
+        let mut a = after(&[]);
+        a.never();
+        assert_eq!(a.refused(ms(5100)), None);
+        // Each opening has its own tries.
+        let mut a = after(&[]);
+        tries(&mut a);
+        a.first();
+        assert_eq!(a.refused(ms(5500)), Some(30));
     }
     #[test]
     fn an_overlay_windows_refused_stays_until_the_player_goes_back() {

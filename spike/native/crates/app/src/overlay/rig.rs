@@ -51,7 +51,7 @@ impl Overlay {
             ("moves", _) => if let Some(r) = &mut self.rig { r.moves = true },
             // As a click on a window of the app's does, and as if Windows then kept the front from it.
             ("open", _) => platform::open_overlay_now(),
-            ("refuse", on) => platform::REFUSES.store(on == "on", std::sync::atomic::Ordering::Relaxed),
+            ("refuse", on) => platform::REFUSES.store(match on { "on" => platform::REFUSE, "first" => platform::REFUSE_FIRST, _ => 0 }, std::sync::atomic::Ordering::Relaxed),
             ("keys", on) => platform::send(Cmd::LogKeys(on == "on")),
             ("hide", _) => self.hide_all(!self.hidden, cx),
             _ => {}

@@ -165,6 +165,7 @@ const TIMER_WATCH: usize = 4;
 const TIMER_PEEK: usize = 5;
 const TIMER_SNIP: usize = 6;
 const TIMER_OPENS: usize = 7;
+const TIMER_AGAIN: usize = 8;
 /// Alt held alone this long, in ms, hides the overlay until it's let go.
 const PEEK_AFTER: u32 = 275;
 /// How often the real mouse is looked at while an area of ours has it.
@@ -339,6 +340,11 @@ struct State {
     /// The overlay is open, but Windows refused it the front and the player is still
     /// in the game: the hotkeys work and the game takes what is typed.
     kept: bool,
+    /// Whether a refused overlay asks once more, and its timer.
+    again: front::Again,
+    again_timer: usize,
+    /// When the last one came, and its keys.
+    hotkey: (Duration, Vec<u16>),
     /// The game was asked to the front then.
     asked_front: Option<Instant>,
     unhook_timer: usize,
@@ -446,6 +452,7 @@ fn run(titles: Vec<String>) {
                 // The overlay was found hung, or is back: its places on the dock go or come with it.
                 WM_THERE => touch_state(),
                 WM_TIMER if with(|s| s.opens_timer != 0 && s.opens_timer == msg.wParam.0) => too_late(),
+                WM_TIMER if with(|s| s.again_timer != 0 && s.again_timer == msg.wParam.0) => ask_again(),
                 // An item is here the moment the game wrote it; the timer ends a copy that never came.
                 WM_CLIPBOARDUPDATE => done(actions.tick(&mut pc)),
                 WM_TIMER if timer != 0 && msg.wParam.0 == timer => done(actions.tick(&mut pc)),
@@ -467,6 +474,7 @@ fn run(titles: Vec<String>) {
                     // In the overlay or another program the rest isn't about the game.
                     if let Some((vk, down, ours, right)) = key.filter(|_| with(|s| s.game_active || s.kept)) {
                         actions.key(vk, down, ours, pc.now());
+                        if !ours { with(|s| s.again.key(vk, down)) }
                         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
                         if !ours && !with(|s| s.open) { peek_key(vk, down, right) }
                     }
@@ -1048,6 +1056,26 @@ fn click_through(on: bool) { overlay_window::ask(true, |o| o.through = on) }
 
 /// False: Windows refused.
 fn force_foreground(target: HWND) -> bool {
+    let a = ask_front(target, 250, false);
+    if let Asked { given: false, gone: false, .. } = a { log(format!("Windows refused to change who is in front: {}; {}", in_front(), a.how())) }
+    a.given
+}
+/// What came of asking. `gone`: somebody else came to the front meanwhile, so nobody was asked.
+struct Asked { given: bool, joined: bool, answered: bool, error: u32, gone: bool }
+impl Asked {
+    /// For the log: how it was asked, and how long after the hotkey that wanted it.
+    fn how(&self) -> String {
+        let now = since_start();
+        let (since, keys) = with(|s| (now.saturating_sub(s.hotkey.0), s.hotkey.1.clone()));
+        let held = keys.iter().any(|k| unsafe { GetAsyncKeyState(*k as i32) } < 0);
+        let key = if keys.is_empty() { "no hotkey before it".into() } else { format!("{} ms after a hotkey, {}", since.as_millis(), if held { "still held" } else { "let go by now" }) };
+        format!("{}, error {}, {key}", if self.joined { "joined to its thread" } else if self.answered { "not joined to its thread" } else { "its thread not asked, or no answer" }, self.error)
+    }
+}
+/// A key or a mouse button is held: its end would go to the overlay, and the game would think it still down.
+fn anything_held() -> bool { (0x01..0xFF).any(|vk| unsafe { GetAsyncKeyState(vk) } < 0) }
+/// `ms`: so long the program in front has to answer, before it's joined. `free`: only with nothing held by then.
+fn ask_front(target: HWND, ms: u32, free: bool) -> Asked {
     unsafe {
         let me = GetCurrentThreadId();
         let (front, mut pid) = (GetForegroundWindow(), 0);
@@ -1057,16 +1085,21 @@ fn force_foreground(target: HWND) -> bool {
         // every key with it. A game that loads or draws slowly gets longer, as without joining Windows may refuse.
         let ours = pid == std::process::id();
         let mut given = ours && SetForegroundWindow(target).as_bool();
-        let answers = !given && fg != 0 && fg != me && overlay_window::answers(front, if ours { 50 } else { 250 });
+        let answers = !given && fg != 0 && fg != me && overlay_window::answers(front, if ours { 50 } else { ms });
         // The player may have gone elsewhere in that time.
-        if !ours && GetForegroundWindow() != front { return false }
+        if !ours && GetForegroundWindow() != front { return Asked { given: false, joined: false, answered: answers, error: 0, gone: true } }
+        if free && anything_held() { return Asked { given: false, joined: false, answered: answers, error: 0, gone: false } }
         let attach = answers && AttachThreadInput(me, fg, true).as_bool();
-        if !given { given = SetForegroundWindow(target).as_bool() }
+        let mut error = 0;
+        if !given {
+            SetLastError(WIN32_ERROR(0));
+            given = SetForegroundWindow(target).as_bool();
+            error = GetLastError().0;
+        }
         // `BringWindowToTop`, without waiting for whose it is.
         let _ = SetWindowPos(target, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         if attach { let _ = AttachThreadInput(me, fg, false); }
-        if !given { log(format!("Windows refused to change who is in front: {}", in_front())) }
-        given
+        Asked { given, joined: attach, answered: answers, error, gone: false }
     }
 }
 
@@ -1083,6 +1116,8 @@ fn ask_to_open(again: bool, anywhere: bool) -> Option<u32> {
     let new = again || !lock(&OPENING).waits();
     let n = lock(&OPENING).ask(again, anywhere, since_start());
     if new {
+        // Only a key's own opening asks for the front more than once.
+        if !again || anywhere { with(|s| s.again.never()) }
         end_opens_timer();
         let t = unsafe { SetTimer(None, TIMER_OPENS, answers::LATE.as_millis() as u32 + 20, None) };
         with(|s| s.opens_timer = t);
@@ -1123,7 +1158,10 @@ fn not_opened(late: bool) {
     emit(Event::NotOpened { late });
 }
 /// For examples/acts.rs: Windows refuses the overlay the front from now on, or no longer.
-pub static REFUSES: AtomicBool = AtomicBool::new(false);
+/// Or only the first time it asks.
+pub static REFUSES: AtomicU32 = AtomicU32::new(0);
+pub const REFUSE: u32 = 1;
+pub const REFUSE_FIRST: u32 = 2;
 fn open_now() {
     let (ov, open) = with(|s| (s.overlay, s.open));
     if ov == 0 || open && !with(|s| s.kept) { return }
@@ -1134,12 +1172,15 @@ fn open_now() {
     unregister();
     listen();
     place();
-    let given = !REFUSES.load(Ordering::Relaxed) && force_foreground(hwnd(ov));
+    end_again();
+    with(|s| s.again.first());
+    let given = REFUSES.load(Ordering::Relaxed) == 0 && force_foreground(hwnd(ov));
     let (game, fg) = (with(|s| s.game), unsafe { GetForegroundWindow() }.0 as isize);
     // Nobody in front: the game had it last, and the hotkeys are the way back to it.
     if game != 0 && (fg == game || fg == 0 && !given) {
         with(|s| s.kept = true);
         register();
+        if fg == game { again_soon(); }
     } else if !given && elsewhere() {
         // It would lie over that program and take its clicks.
         return on_foreground()
@@ -1147,6 +1188,32 @@ fn open_now() {
     // Looked at once more, should Windows have said yes and done nothing.
     watcher::seen(-1);
     if !open { emit(Event::Focus { game: false, overlay: true }) }
+}
+
+fn end_again() {
+    let old = with(|s| std::mem::take(&mut s.again_timer));
+    if old != 0 { let _ = unsafe { KillTimer(None, old) }; }
+}
+fn again_soon() -> bool {
+    let now = since_start();
+    let next = with(|s| s.again.refused(now));
+    if let Some(ms) = next { let t = unsafe { SetTimer(None, TIMER_AGAIN, ms, None) }; with(|s| s.again_timer = t) }
+    next.is_some()
+}
+/// Refused a moment ago, see [`front::Again`]: only while the overlay is still open over the game, which is in front.
+fn ask_again() {
+    end_again();
+    let now = since_start();
+    let (ov, game, waits) = with(|s| (s.overlay, s.game, s.open && s.kept && s.asked_front.is_none() && s.again.may(now)));
+    if ov == 0 || !waits || unsafe { GetForegroundWindow() }.0 as isize != game { return }
+    if !anything_held() && REFUSES.load(Ordering::Relaxed) != REFUSE && overlay_window::answers(hwnd(ov), 20) {
+        let a = ask_front(hwnd(ov), 30, true);
+        if a.gone { return }
+        if a.given && unsafe { GetForegroundWindow() }.0 as isize == ov { return log(format!("the overlay was asked to the front once more, and has it; {}", a.how())) }
+        if again_soon() { return }
+        return log(format!("the overlay stays open without the keyboard, asked again and refused; {}", a.how()))
+    }
+    again_soon();
 }
 
 /// A line is on its way to the game, and the overlay is open over it without the
@@ -1478,6 +1545,15 @@ fn pressed(hk: &Shortcut, actions: &mut GameActions, pc: &mut Windows) {
     let parts: Vec<&str> = hk.shortcut.split(" + ").collect();
     let main = parts.iter().find(|k| mod_vk(k).is_none()).and_then(|k| vk_of(k)).unwrap_or(0) as u16;
     if actions.repeats(&hk.shortcut, main, pc.now()) { return }
+    let keys: Vec<u16> = parts.iter().filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).collect();
+    let now = since_start();
+    let opens = match &hk.action {
+        Action::ToggleOverlay => true,
+        Action::TriggerEvent { focus_overlay, .. } | Action::CopyItem { focus_overlay, .. } => *focus_overlay == Some(true),
+        _ => false,
+    };
+    end_again();
+    with(|s| { s.hotkey = (now, keys.clone()); if opens { s.again.hotkey(keys, now) } else { s.again.never() } });
     let up: Vec<INPUT> = parts.iter().rev().filter(|k| !hk.keep_mod_keys || mod_vk(k).is_none())
         .filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).map(|v| key(v, false)).collect();
     send_keys(&up);

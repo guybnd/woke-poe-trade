@@ -1206,6 +1206,76 @@ fn refused(t: &mut Try, other: HWND) {
     t.stuck("a refused overlay");
 }
 
+/// The check key where Windows refuses the front: what the player can do with the check, and the game with its keys.
+fn refused_check(t: &mut Try, item: &std::path::Path) {
+    /// The middle of the check's name, from its last "overlay where".
+    fn on_check(all: &[String]) -> Option<(i32, i32)> {
+        let v: serde_json::Value = all.iter().rev().find_map(|l| serde_json::from_str(l.strip_prefix("overlay where ")?).ok())?;
+        let at = v["areas"].as_array()?.iter().find(|a| a[0] == "name")?[1].as_array()?.iter().filter_map(|n| n.as_f64()).collect::<Vec<_>>();
+        (at.len() == 4).then(|| ((at[0] + at[2] / 2.) as i32, (at[1] + at[3] / 2.) as i32))
+    }
+    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+    t.fresh();
+    t.tell("refuse on");
+    combo(&[VK_CONTROL, letter('D')]);
+    wait(1000);
+    let s = said();
+    let (at, checked) = (on_check(&s), s.iter().any(|l| l.starts_with("check: copied")));
+    let open = is_open(t);
+    t.say("refused the front, the check key's check is open over the game, which keeps the keyboard", checked && at.is_some() && open && overlay_shows(t.pid) && t.playing(), format!("open: {open}, its name at {at:?}, in front {}", who()));
+    got();
+    combo(&[letter('K')]);
+    combo(&[VK_ESCAPE]);
+    wait(300);
+    let (g, open) = (got(), is_open(t));
+    t.say("the player's keys are the game's there, Escape too, and the check stays", line(&g) == "K Esc" && open && t.playing(), format!("game {g:?}, open: {open}"));
+    if let Some(at) = at {
+        go(at);
+        click();
+        wait(400);
+        let (g, open) = (got(), is_open(t));
+        t.say("a click on the check gives it the keyboard", t.ours() && open && !has(&g, "press"), format!("in front {}, open: {open}, game {g:?}", who()));
+        combo(&[VK_ESCAPE]);
+        let took = back_in(t, 1500);
+        wait(300);
+        let (g, open) = (got(), is_open(t));
+        t.say("and then Escape shuts it, and the game hears nothing of that", took.is_some() && !open && !has(&g, "+Esc"), format!("{took:?} ms, open: {open}, game {g:?}"));
+    }
+    t.fresh();
+    combo(&[VK_CONTROL, letter('D')]);
+    wait(1000);
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(700);
+    said();
+    t.tell("state");
+    let state = said().into_iter().find(|l| l.contains("did state: ")).unwrap_or("no word from the app".into());
+    t.say("the overlay's own key shuts a check that never had the keyboard", state.contains("open=false active=false") && t.playing(), format!("{state}, in front {}", who()));
+    // Refused only the first time: it asks again for a moment, but not once the player plays on.
+    t.fresh();
+    t.tell("refuse first");
+    combo(&[VK_CONTROL, letter('D')]);
+    wait(700);
+    let s = said();
+    let (gave, still) = (s.iter().any(|l| l.contains("once more, and has it")), s.iter().any(|l| l.contains("asked again and refused")));
+    let what = "refused the front once, the overlay asks again and has the keyboard";
+    if still { println!("UNPROVEN {what}: Windows itself refused it then, {s:?}") } else { t.say(what, gave && t.ours(), format!("{s:?}, in front {}", who())) }
+    combo(&RESCUE);
+    back_in(t, 1500);
+    wait(300);
+    t.fresh();
+    combo(&[VK_CONTROL, letter('D')]);
+    combo(&[letter('K')]);
+    wait(700);
+    let (g, s) = (got(), said());
+    t.say("not once the player has pressed another key: the game keeps the front", t.playing() && has(&g, "+K") && has(&g, "-K") && !s.iter().any(|l| l.contains("once more, and has it")), format!("game {g:?}, {s:?}, in front {}", who()));
+    combo(&RESCUE);
+    back_in(t, 1500);
+    wait(300);
+    t.tell("refuse off");
+    t.fresh();
+    t.stuck("a check that was refused the front");
+}
+
 /// Nothing of ours opens or stays over another program, and the game is the window the player went to.
 fn went_elsewhere(t: &mut Try, other: HWND, item: &std::path::Path) {
     t.fresh();
@@ -1602,7 +1672,7 @@ const PARTS: [(&str, Part); 19] = [
     ("game-typing", |t, other, _| typing(t, other)),
     ("game-lines", |t, other, _| lines_close_together(t, other)),
     ("item-keys", |t, _, files| items(t, files)),
-    ("refused-front", |t, other, _| refused(t, other)),
+    ("refused-front", |t, other, files| { refused(t, other); refused_check(t, &files[0]) }),
     ("refused-by-windows", |t, other, files| refused_by_windows(t, other, &files[0])),
     ("hung-open", |t, _, _| hung_open(t)),
     ("hung-check", |t, _, files| hung_check(t, &files[0])),
