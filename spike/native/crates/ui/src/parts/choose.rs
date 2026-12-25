@@ -16,8 +16,19 @@ pub fn select(id: impl Into<SharedString>, shown: impl Into<SharedString>, popup
     let id: SharedString = id.into();
     let spot = Spot::default();
     let opens = super::popup::opens(true, &spot, popups, id.to_string(), draw);
-    div().placed(id).relative().flex().flex_none().items_center().gap(px(5.)).h(crate::look::tall(22.)).px(px(6.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).num(SM).text_color(FG).cursor_pointer().reach()
-        .hover(|s| s.border_color(LINE_STRONG)).child(spot.mark()).child(div().flex_1().min_w_0().truncate().child(shown.into())).child(icon('\u{f0d7}', XS).text_color(DIM)).on_click(opens)
+    well(false).placed(id).relative().flex().flex_none().items_center().gap(px(5.)).h(crate::look::tall(26.)).px(px(6.)).text_color(FG).cursor(crate::cursors::ROW).reach()
+        .child(spot.mark()).child(div().flex_1().min_w_0().truncate().child(shown.into())).child(arrow()).on_click(opens)
+}
+/// Its gold arrow, in place of the browser's.
+fn arrow() -> impl IntoElement {
+    gpui::canvas(|_, _, _| (), |b, _, w, _| {
+        let at = |x: f32, y: f32| b.origin + gpui::point(b.size.width * (x / 10.), b.size.height * (y / 6.));
+        let mut line = gpui::PathBuilder::stroke(px(1.45));
+        line.move_to(at(1., 1.));
+        line.line_to(at(5., 5.));
+        line.line_to(at(9., 1.));
+        if let Ok(line) = line.build() { w.paint_path(line, c(0xd9c08a)) }
+    }).flex_none().w(px(9.)).h(px(6.))
 }
 /// A dropdown of plain choices.
 pub fn choose<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: &T, all: Vec<(T, SharedString)>, popups: &Entity<Popups>, set: On<T>) -> Stateful<Div> {

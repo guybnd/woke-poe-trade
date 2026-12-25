@@ -5,7 +5,7 @@ use super::drag::{Held, follow, held, part};
 use super::number::number;
 use super::reach::{ByKey, hold};
 use super::{On, on};
-use gpui::{AnyElement, App, ElementId, MouseButton, MouseDownEvent, SharedString, Window, div, prelude::*, px, relative};
+use gpui::{AnyElement, App, Bounds, ElementId, HitboxBehavior, MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, Window, canvas, div, fill, prelude::*, px, relative, size};
 use std::rc::Rc;
 use super::look::*;
 
@@ -34,13 +34,30 @@ pub fn slider(id: impl Into<ElementId>, v: f64, r: Range, off: bool, set: On<f64
     };
     let k = r.of(now);
     let step = { let set = set.clone(); on(move |d: f64, w: &mut Window, cx: &mut App| { let n = r.next(v, d); if n != v { set(n, w, cx) } }) };
-    let el = div().placed(id).relative().flex_1().min_w(px(40.)).h(px(14.)).when(off, |d| d.opacity(0.45)).when(!off, |d| d.cursor(crate::cursors::ROW).grip(&keys, step).on_mouse_down(MouseButton::Left, press))
-        .child(spot.mark())
-        .child(div().absolute().left_0().right_0().top(px(5.)).h(px(4.)).rounded(px(2.)).bg(c(0x2a2118)))
-        .child(div().absolute().left_0().w(relative(k)).top(px(5.)).h(px(4.)).rounded(px(2.)).bg(ACCENT))
-        .child(div().absolute().left(relative(k)).ml(px(-6.)).top(px(1.)).size(px(12.)).rounded_full().bg(GOLD_HI).border_1().border_color(c(0x5a4020)))
-        .child(follow(state, Rc::new(move |_, k| r.at(k)), on(move |(_, n), w, cx| if n != v { set(n, w, cx) })));
+    // The handle stays inside the track.
+    let way = || div().absolute().top_0().bottom_0().left(px(HANDLE / 2.)).right(px(HANDLE / 2.));
+    let el = div().placed(id).relative().flex_1().min_w(px(40.)).h(px(18.)).when(off, |d| d.opacity(0.5)).when(!off, |d| d.cursor(crate::cursors::ROW).grip(&keys, step).on_mouse_down(MouseButton::Left, press))
+        .child(div().absolute().left_0().right_0().top(px(2.)).h(px(14.)).bg(c(0)).border_1().border_l_3().border_r_3().border_color(c(0x4a3522)))
+        .child(way().child(spot.mark()).child(handle(off).absolute().left(relative(k)).ml(px(-HANDLE / 2.)).top_0())
+            .child(follow(state, Rc::new(move |_, k| r.at(k)), on(move |(_, n), w, cx| if n != v { set(n, w, cx) }))));
     (now, el.into_any_element())
+}
+
+/// How wide the handle is: its middle goes from half of that to as far from the other end.
+pub const HANDLE: f32 = 30.;
+/// The game's copper handle, a little brighter under the mouse; grey while it can't be moved.
+fn handle(off: bool) -> gpui::Div {
+    let set = crate::look::worn();
+    div().w(px(HANDLE)).h(px(18.)).child(canvas(|b, w, _| w.insert_hitbox(b, HitboxBehavior::Normal), move |b, hit, w, _| {
+        let Some(img) = set.get("slider-thumb") else { return };
+        let (wide, high) = crate::art::natural(&img);
+        let fits = (f32::from(b.size.width) / wide).min(f32::from(b.size.height) / high);
+        let b = Bounds::centered_at(b.center(), size(px(wide * fits), px(high * fits)));
+        let _ = w.paint_image(b, b, Default::default(), img, 0, off);
+        let over = !off && hit.is_hovered(w);
+        if over { w.paint_quad(fill(b.inset(px(2.)), ca(0xffe2a0, 0.12))) }
+        w.on_mouse_event(move |_: &MouseMoveEvent, phase, w, _| if phase.capture() && !off && hit.is_hovered(w) != over { w.refresh() });
+    }).size_full())
 }
 
 pub const BIAS: Range = Range { min: 20., max: 300., step: 5. };
