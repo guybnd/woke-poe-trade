@@ -1,0 +1,477 @@
+   0.02  ## screen 2560 1440 144
+   0.57  ## app 15856 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 1" --rig --key "item-check.hotkey=Alt + I"
+   0.71    app: marks say {}
+   0.71    app: overlay where {"areas":[],"words":[]}
+   0.71    app: dock where {"areas":[],"words":[]}
+   0.71    app: filters where …\data\game-poe1-9-15\user\Documents\My Games\Path of Exile
+   0.71    app: tools: nothing needs the page with no tool open
+   0.71    app: game: Woke test 1
+   0.71    app: filters where …\data\game-poe1-9-15\user\Documents\My Games\Path of Exile
+   0.71    app: filters where …\data\game-poe1-9-15\user\Documents\My Games\Path of Exile
+   0.72    app: filters where …\data\game-poe1-9-15\user\Documents\My Games\Path of Exile
+   0.72    app: info [game log] PoE 1: follows …\data\game-poe1-9-15\poe1\Client.txt from 468
+   0.73    app: data: read in 13.7 ms
+   0.76    app: overlay where {"areas":[["scroll",[904,61,689,751]],["filters",[928,68,641,669]],["name",[928,68,201,36]],["rarity",[1137,69,112,34]],["corrupted",[929,114,151,34]],["influence-0",[1089,114,135,34]],["num-12",[1114,159,91,23]],["word",[1126,156,15,29]],["less",[1143,155,18,31]],["box ",[1162,155,21,31]],["more",[1184,155,18,31]],["num-13",[1207,159,91,23]],["word",[1219,156,15,29]],["less",[1236,155,18,31]],["box ",[1255,155,21,31]],["more",[1277,155,18,31]],["num-14",[1300,159,90,23]],["word",[1312,156,14,29]],["less",[1328,155,18,31]],["box ",[1347,155,21,31]],["more",[1369,155,18,31]],["num-0",[1404,69,162,23]],["word",[1416,66,47,29]],["less",[1504,65,18,31]],["box ",[1523,65,21,31]],["more",[1545,65,18,31]],["num-6",[1404,97,162,23]],["word",[1416,94,53,29]],["swap",[1470,102,20,13]],["less",[1492,92,18,32]],["box ",[1511,93,33,31]],["more",[1545,92,18,32]],["num-11",[1404,125,162,23]],["word",[1416,122,66,29]],["less",[1492,120,18,32]],["box ",[1511,121,33,31]],["more",[1545,120,18,32]],["es",[930,210,298,45]],["base",[1236,210,331,45]],["row-1",[930,276,637,87]],["tier-1",[936,289,30,27]],["text",[1064,285,213,29]],["compared-1",[1290,292,41,21]],["worth-1",[1344,291,60,24]],["min-1",[1411,286,70,34]],["box min",[1411,287,70,31]],["max-1",[1484,286,70,34]],["box max",[1484,287,70,31]],["any-value-1",[1383,286,26,34]],["slider-1",[1009,334,346,13]],["Any",[1412,329,45,23]],["Near",[1457,329,51,23]],["Top",[1509,329,44,23]],["row-6",[929,420,639,38]],["tier-6",[938,425,30,27]],["words-6",[1101,424,309,30]],["row-5",[930,462,637,87]],["tier-5",[936,475,30,27]],["text",[1071,471,273,29]],["worth-5",[1344,477,60,24]],["min-5",[1411,472,70,34]],["box min",[1411,473,70,31]],["max-5",[1484,472,70,34]],["box max",[1484,473,70,31]],["any-value-5",[1383,472,26,34]],["slider-5",[1009,520,346,13]],["Any",[1412,515,45,23]],["Near",[1457,515,51,23]],["Top",[1509,515,44,23]],["row-3",[930,591,637,87]],["tier-3",[936,604,30,27]],["text",[984,600,360,29]],["worth-3",[1344,606,60,24]],["min-3",[1411,601,70,34]],["box min",[1411,602,70,31]],["max-3",[1484,601,70,34]],["box max",[1484,602,70,31]],["any-value-3",[1383,601,26,34]],["slider-3",[1003,649,358,13]],["Any",[1412,644,45,23]],["Near",[1457,644,51,23]],["Top",[1509,644,44,23]],["add-0",[920,682,551,45]],["box Add a mod to search for…",[968,686,464,41]],["new-group",[1481,690,95,32]],["all",[939,182,49,29]],["fold",[998,182,119,29]],["hidden",[1127,182,83,29]],["all-Base",[1220,184,54,24]],["all-Any",[1275,184,50,24]],["all-Near",[1326,184,60,24]],["all-Top",[1387,184,48,24]],["all-By value",[1436,184,109,24]],["search",[929,750,118,37]],["bulk",[1055,750,140,37]],["trade",[1476,751,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,803]],["edge-bottom",[900,821,697,7]],["corner",[1591,810,18,18]]],"words":[["Body Armour",[928,68,177,36]],["1",[1162,155,21,31]],["1",[1255,155,21,31]],["6",[1347,155,21,31]],["6",[1523,65,21,31]],["86",[1511,93,33,31]],["20",[1511,121,33,31]],["Energy Shield: #",[1070,285,201,29]],["1089",[1411,287,70,31]],["",[1484,287,70,31]],["#% increased Energy Shield",[1101,424,309,30]],["+# total maximum Life ",[1077,471,261,29]],["110",[1411,473,70,31]],["",[1484,473,70,31]],["+#% total Elemental Resistance ",[990,600,348,29]],["31",[1411,602,70,31]],["",[1484,602,70,31]],["",[968,686,464,41]],["+1 hidden",[943,180,83,29]],["league Standard",[1189,1,119,60]]]}
+   0.77    app: ready
+   9.10    app: no event told who is in front: Game, the app had Seen { game: false, open: false, kept: false, typing: false }
+   9.10    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+   9.10    app: rig focus game=true overlay=false
+   9.10    app: window kept up by: nothing
+   9.31  ## ready
+   9.31    app: rig did refuse off: open=false active=false pinned=false hidden=false
+   9.64    app: hotkey Ctrl + D
+   9.71    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 64 ms
+   9.71    app: check: copied 67.2 ms, built 68.6 ms
+   9.71    app: shown 69 ms after the key
+   9.71    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+   9.73    app: rig focus game=false overlay=true
+   9.73    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+   9.73    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+   9.94    app: steps: window shown 68.9, frame 69.7, render 69.7, painted 71.2, render 77.5, painted 77.9, render 87.5, painted 88.4, render 88.9, painted 89.2, frame 99.6, render 99.6, painted 99.9, frame 131.3, render 131.3, painted 131.7, frame 162.2, frame 178.1, frame 209.6, frame 240.3, frame 272.2, frame 302.2
+  10.33    app: the overlay is shut by overlay.rs:1061
+  10.33    app: overlay where {"areas":[],"words":[]}
+  10.33    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  10.33    app: rig focus game=true overlay=false
+  10.77    app: a window's pictures: read ahead in 2.8 ms
+  10.99    app: hotkey Ctrl + D
+  11.05    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 64 ms
+  11.06    app: check: copied 66.2 ms, built 66.9 ms
+  11.06    app: shown 67 ms after the key
+  11.06    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  11.07    app: rig focus game=false overlay=true
+  11.07    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  11.07    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  11.07    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  11.13    app: the overlay is open, the mouse is on it
+  11.30    app: steps: window shown 67.1, frame 68.1, render 68.1, painted 69.1, render 80.9, painted 81.3, render 84.5, painted 85.1, render 85.3, painted 85.7, frame 107.0, render 107.0, painted 107.4, frame 138.0, render 138.1, painted 138.5, frame 168.9, frame 200.7, frame 230.8, frame 262.3, frame 293.8, frame 310.2
+  11.67    app: the overlay is shut by overlay.rs:1061
+  11.68    app: overlay where {"areas":[],"words":[]}
+  11.68    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  11.68    app: rig focus game=true overlay=false
+  12.15    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  12.49    app: hotkey Ctrl + D
+  12.55    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 64 ms
+  12.56    app: check: copied 66.3 ms, built 67.0 ms
+  12.56    app: shown 67 ms after the key
+  12.56    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  12.57    app: Windows refused to change who is in front: in front is the game (0x13a098e), the overlay is open; joined to its thread, error 0, 72 ms after a hotkey, let go by now
+  12.61    app: the overlay asked joined to the game and the overlay: given, 43 ms
+  12.61    app: rig focus game=false overlay=true
+  12.61    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  12.62    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  12.65    app: the overlay is open, the mouse is on it
+  12.65    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  12.76    app: steps: window shown 67.1, frame 67.7, render 67.7, painted 68.5, render 77.3, painted 77.7, frame 95.4, render 95.4, painted 95.7, render 113.1, painted 113.4, frame 126.6, render 126.6, painted 127.1, frame 157.8, render 157.8, painted 158.2, frame 173.4, frame 203.8, frame 219.6, frame 235.6, frame 268.1
+  13.21    app: the overlay is shut by overlay.rs:1061
+  13.21    app: overlay where {"areas":[],"words":[]}
+  13.21    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  13.21    app: rig focus game=true overlay=false
+  13.87    app: hotkey Ctrl + D
+  13.93    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 63 ms
+  13.94    app: check: copied 66.0 ms, built 67.1 ms
+  13.94    app: shown 67 ms after the key
+  13.94    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  13.95    app: Windows refused to change who is in front: in front is the game (0x13a098e), the overlay is open; joined to its thread, error 0, 73 ms after a hotkey, let go by now
+  13.98    app: the overlay asked joined to the game and the overlay: given, 41 ms
+  13.98    app: rig focus game=false overlay=true
+  13.98    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  13.99    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  14.01    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  14.04    app: the overlay is open, the mouse is on it
+  14.16    app: steps: window shown 67.4, frame 68.8, render 68.8, painted 69.5, render 76.7, painted 77.0, frame 90.1, render 90.1, painted 90.4, render 112.5, painted 112.8, frame 120.8, render 120.8, painted 121.3, frame 136.9, render 136.9, painted 137.4, frame 168.2, render 168.2, painted 169.0, frame 199.0, frame 228.9, frame 260.2, frame 291.6
+  14.59    app: the overlay is shut by overlay.rs:1061
+  14.59    app: overlay where {"areas":[],"words":[]}
+  14.59    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  14.59    app: rig focus game=true overlay=false
+  15.07    app: rig did refuse plain: open=false active=false pinned=false hidden=false
+  15.40    app: hotkey Ctrl + D
+  15.47    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 66 ms
+  15.47    app: check: copied 69.1 ms, built 70.5 ms
+  15.47    app: shown 70 ms after the key
+  15.47    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  15.51    app: the overlay asked joined to the game and the overlay: given, 38 ms
+  15.51    app: rig focus game=false overlay=true
+  15.53    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  15.56    app: the overlay is open, the mouse is on it
+  15.56    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  15.73    app: steps: window shown 70.9, frame 72.5, render 72.5, painted 73.4, render 111.4, painted 111.8, frame 132.4, render 132.4, painted 133.0, frame 164.3, render 164.4, painted 165.2, frame 195.9, frame 226.2, frame 256.4, frame 272.7, frame 303.5, frame 334.2
+  16.11    app: the overlay is shut by overlay.rs:1061
+  16.11    app: overlay where {"areas":[],"words":[]}
+  16.12    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  16.12    app: rig focus game=true overlay=false
+  16.78    app: hotkey Ctrl + D
+  16.85    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 65 ms
+  16.85    app: check: copied 68.5 ms, built 69.4 ms
+  16.85    app: shown 69 ms after the key
+  16.85    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  16.89    app: the overlay asked joined to the game and the overlay: given, 39 ms
+  16.89    app: rig focus game=false overlay=true
+  16.90    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  16.93    app: the overlay is open, the mouse is on it
+  16.93    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  17.12    app: steps: window shown 69.6, frame 70.3, render 70.4, painted 71.2, render 110.8, painted 111.2, frame 124.4, render 124.4, painted 124.9, frame 154.8, render 154.8, painted 155.4, frame 186.3, frame 217.8, frame 248.7, frame 280.8, frame 312.9, frame 342.6
+  17.49    app: the overlay is shut by overlay.rs:1061
+  17.49    app: overlay where {"areas":[],"words":[]}
+  17.50    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  17.50    app: rig focus game=true overlay=false
+  17.98    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  18.13  PASS W is held as the check opens: the overlay has the front, nothing is stuck, and the next press counts once: held on: the overlay in front: true, before it the game heard ["+W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(()); held on: the overlay in front: true, before it the game heard ["+W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(()); tapped: the overlay in front: true, before it the game heard ["+W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(()); tapped: the overlay in front: true, before it the game heard ["+W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(()); tapped, with the ordinary way off: the overlay in front: true, before it the game heard ["+W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(()); tapped, with the ordinary way off: the overlay in front: true, before it the game heard ["+W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(())
+  18.13  PASS W is held: it ends the same whichever way the overlay came to the front: ["the ordinary way", "the ordinary way", "joined to both", "joined to both", "joined to both", "joined to both"]
+  18.13    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  18.40    app: hotkey Ctrl + D
+  18.46    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 65 ms
+  18.47    app: check: copied 67.4 ms, built 68.3 ms
+  18.47    app: shown 68 ms after the key
+  18.47    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  18.48    app: rig focus game=false overlay=true
+  18.48    app: keys that nobody held any more counted as down, put right: 0x20
+  18.48    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  18.48    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  18.52    app: the overlay is open, the mouse is on it
+  18.71    app: steps: window shown 68.6, frame 69.4, render 69.5, painted 70.2, render 83.1, painted 83.6, render 85.9, painted 86.3, render 86.6, painted 86.9, frame 97.2, render 97.2, painted 97.5, frame 128.0, render 128.0, painted 128.4, frame 160.1, frame 191.5, frame 222.0, frame 253.8, frame 284.9, frame 316.7
+  19.09    app: the overlay is shut by overlay.rs:1061
+  19.09    app: overlay where {"areas":[],"words":[]}
+  19.09    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  19.09    app: rig focus game=true overlay=false
+  19.69    app: hotkey Ctrl + D
+  19.75    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 64 ms
+  19.75    app: check: copied 65.5 ms, built 66.0 ms
+  19.75    app: shown 66 ms after the key
+  19.75    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  19.77    app: rig focus game=false overlay=true
+  19.77    app: keys that nobody held any more counted as down, put right: 0x20
+  19.77    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  19.77    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  19.82    app: the overlay is open, the mouse is on it
+  20.00    app: steps: window shown 66.2, frame 67.2, render 67.2, painted 67.9, render 79.3, painted 79.6, render 83.2, painted 83.7, render 83.9, painted 84.2, frame 105.7, render 105.7, painted 106.0, frame 138.0, render 138.1, painted 138.7, frame 154.6, frame 188.4, frame 218.7, frame 249.6, frame 280.9, frame 313.4
+  20.38    app: the overlay is shut by overlay.rs:1061
+  20.38    app: overlay where {"areas":[],"words":[]}
+  20.38    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  20.38    app: rig focus game=true overlay=false
+  20.86    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  21.13    app: hotkey Ctrl + D
+  21.19    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 64 ms
+  21.20    app: check: copied 66.6 ms, built 67.6 ms
+  21.20    app: shown 68 ms after the key
+  21.20    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  21.20    app: Windows refused to change who is in front: in front is the game (0x13a098e), the overlay is open; joined to its thread, error 0, 74 ms after a hotkey, let go by now
+  21.24    app: the overlay asked joined to the game and the overlay: given, 40 ms
+  21.24    app: rig focus game=false overlay=true
+  21.24    app: keys that nobody held any more counted as down, put right: 0x20
+  21.25    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  21.28    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  21.29    app: the overlay is open, the mouse is on it
+  21.40    app: steps: window shown 67.9, frame 69.5, render 69.6, painted 70.6, render 76.8, painted 77.1, frame 87.6, render 87.6, painted 87.9, render 112.2, painted 112.6, frame 119.2, render 119.2, painted 119.7, frame 150.3, render 150.3, painted 150.7, frame 167.0, render 167.0, painted 167.4, frame 197.7, frame 228.0, frame 244.4, frame 275.3
+  21.85    app: the overlay is shut by overlay.rs:1061
+  21.85    app: overlay where {"areas":[],"words":[]}
+  21.86    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  21.86    app: rig focus game=true overlay=false
+  22.45    app: hotkey Ctrl + D
+  22.51    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 64 ms
+  22.52    app: check: copied 66.2 ms, built 66.8 ms
+  22.52    app: shown 67 ms after the key
+  22.52    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  22.52    app: Windows refused to change who is in front: in front is the game (0x13a098e), the overlay is open; joined to its thread, error 0, 72 ms after a hotkey, let go by now
+  22.56    app: the overlay asked joined to the game and the overlay: given, 41 ms
+  22.56    app: rig focus game=false overlay=true
+  22.56    app: keys that nobody held any more counted as down, put right: 0x20
+  22.58    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  22.61    app: the overlay is open, the mouse is on it
+  22.61    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  22.76    app: steps: window shown 66.9, frame 67.9, render 67.9, painted 68.7, render 75.7, painted 76.0, frame 96.8, render 96.8, painted 97.2, render 111.2, painted 111.6, frame 126.7, render 126.8, painted 127.3, frame 158.0, render 158.1, painted 158.6, frame 189.1, frame 219.6, frame 250.3, frame 281.4, frame 312.2
+  23.16    app: the overlay is shut by overlay.rs:1061
+  23.17    app: overlay where {"areas":[],"words":[]}
+  23.17    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  23.17    app: rig focus game=true overlay=false
+  23.65    app: rig did refuse plain: open=false active=false pinned=false hidden=false
+  23.92    app: hotkey Ctrl + D
+  23.99    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 64 ms
+  23.99    app: check: copied 68.1 ms, built 69.2 ms
+  23.99    app: shown 69 ms after the key
+  23.99    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  24.03    app: the overlay asked joined to the game and the overlay: given, 38 ms
+  24.03    app: rig focus game=false overlay=true
+  24.05    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  24.08    app: the overlay is open, the mouse is on it
+  24.08    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  24.24    app: steps: window shown 69.5, frame 70.4, render 70.4, painted 71.2, render 110.4, painted 110.8, frame 130.7, render 130.8, painted 131.3, frame 163.5, render 163.6, painted 164.3, frame 194.8, frame 226.4, frame 257.2, frame 273.0, frame 303.9, frame 320.2
+  24.64    app: the overlay is shut by overlay.rs:1061
+  24.64    app: overlay where {"areas":[],"words":[]}
+  24.64    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  24.64    app: rig focus game=true overlay=false
+  25.24    app: hotkey Ctrl + D
+  25.30    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 63 ms
+  25.30    app: check: copied 65.2 ms, built 66.0 ms
+  25.30    app: shown 66 ms after the key
+  25.31    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  25.35    app: the overlay asked joined to the game and the overlay: given, 40 ms
+  25.35    app: rig focus game=false overlay=true
+  25.38    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  25.39    app: the overlay is open, the mouse is on it
+  25.41    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  25.55    app: steps: window shown 66.3, frame 67.4, render 67.4, painted 68.3, render 107.7, painted 108.1, frame 112.2, render 112.2, painted 112.6, frame 141.7, render 141.7, painted 142.3, frame 173.5, render 173.6, painted 174.1, frame 206.3, frame 235.7, frame 266.6, frame 297.4, frame 313.5
+  25.96    app: the overlay is shut by overlay.rs:1061
+  25.96    app: overlay where {"areas":[],"words":[]}
+  25.96    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  25.96    app: rig focus game=true overlay=false
+  26.44    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  26.59  PASS Shift is held as the check opens: the overlay has the front, nothing is stuck, and the next press counts once: held on: the overlay in front: true, before it the game heard ["+Shift"], of the end [], its key shut it: true, the next press ["+Shift", "-Shift"], a held one taken for let go: false, Ok(()); held on: the overlay in front: true, before it the game heard ["+Shift"], of the end [], its key shut it: true, the next press ["+Shift", "-Shift"], a held one taken for let go: false, Ok(()); tapped: the overlay in front: true, before it the game heard ["+Shift"], of the end [], its key shut it: true, the next press ["+Shift", "-Shift"], a held one taken for let go: false, Ok(()); tapped: the overlay in front: true, before it the game heard ["+Shift"], of the end [], its key shut it: true, the next press ["+Shift", "-Shift"], a held one taken for let go: false, Ok(()); tapped, with the ordinary way off: the overlay in front: true, before it the game heard ["+Shift"], of the end [], its key shut it: true, the next press ["+Shift", "-Shift"], a held one taken for let go: false, Ok(()); tapped, with the ordinary way off: the overlay in front: true, before it the game heard ["+Shift"], of the end [], its key shut it: true, the next press ["+Shift", "-Shift"], a held one taken for let go: false, Ok(())
+  26.59  PASS Shift is held: it ends the same whichever way the overlay came to the front: ["the ordinary way", "the ordinary way", "joined to both", "joined to both", "joined to both", "joined to both"]
+  26.59    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  26.97    app: hotkey Ctrl + D
+  27.03    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 65 ms
+  27.03    app: check: copied 68.6 ms, built 69.5 ms
+  27.03    app: shown 70 ms after the key
+  27.04    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  27.05    app: rig focus game=false overlay=true
+  27.05    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  27.05    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  27.05    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  27.30    app: steps: window shown 69.8, frame 71.2, render 71.2, painted 71.9, render 83.3, painted 84.0, render 86.5, painted 87.0, render 87.3, painted 87.6, frame 115.4, render 115.4, painted 115.8, frame 147.1, frame 177.8, frame 207.8, frame 239.4, frame 271.2, frame 300.9, frame 333.6
+  27.69    app: the overlay is shut by overlay.rs:1061
+  27.69    app: overlay where {"areas":[],"words":[]}
+  27.70    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  27.70    app: rig focus game=true overlay=false
+  28.51    app: hotkey Ctrl + D
+  28.57    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 63 ms
+  28.57    app: check: copied 65.4 ms, built 66.8 ms
+  28.57    app: shown 67 ms after the key
+  28.58    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  28.59    app: rig focus game=false overlay=true
+  28.59    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  28.59    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  28.59    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  28.83    app: steps: window shown 67.0, frame 68.0, render 68.1, painted 69.2, render 80.0, painted 80.4, render 83.1, painted 83.6, render 84.0, painted 84.3, frame 102.5, render 102.5, painted 102.9, frame 133.2, frame 164.9, frame 196.9, frame 227.2, frame 258.9, frame 289.5, frame 320.4
+  29.24    app: the overlay is shut by overlay.rs:1061
+  29.24    app: overlay where {"areas":[],"words":[]}
+  29.24    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  29.24    app: rig focus game=true overlay=false
+  29.80    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  30.18    app: hotkey Ctrl + D
+  30.30    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 123 ms
+  30.30    app: check: copied 127.0 ms, built 127.5 ms
+  30.30    app: shown 128 ms after the key
+  30.30    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  30.32    app: Windows refused to change who is in front: in front is the game (0x13a098e), the overlay is open; joined to its thread, error 0, 135 ms after a hotkey, let go by now
+  30.36    app: the overlay asked joined to the game and the overlay: given, 44 ms
+  30.36    app: rig focus game=false overlay=true
+  30.36    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  30.37    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  30.40    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  30.54    app: steps: window shown 127.9, frame 129.7, render 129.8, painted 130.5, render 140.3, painted 140.7, frame 167.4, render 167.4, painted 167.9, render 177.0, painted 177.4, frame 198.7, render 198.7, painted 199.3, frame 230.0, render 230.0, painted 230.4, frame 245.7, frame 276.6, frame 307.6, frame 338.9, frame 370.3
+  31.00    app: the overlay is shut by overlay.rs:1061
+  31.00    app: overlay where {"areas":[],"words":[]}
+  31.14    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  31.14    app: rig focus game=true overlay=false
+  32.72    app: hotkey Ctrl + D
+  32.79    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 66 ms
+  32.79    app: check: copied 68.5 ms, built 69.1 ms
+  32.79    app: shown 69 ms after the key
+  32.79    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  32.79    app: Windows refused to change who is in front: in front is the game (0x13a098e), the overlay is open; joined to its thread, error 0, 74 ms after a hotkey, let go by now
+  32.83    app: the overlay asked joined to the game and the overlay: given, 39 ms
+  32.83    app: rig focus game=false overlay=true
+  32.84    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  32.87    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  33.03    app: steps: window shown 69.2, frame 69.9, render 70.0, painted 70.7, render 75.5, painted 75.9, frame 92.1, render 92.1, painted 92.5, render 111.7, painted 111.9, frame 123.6, render 123.6, painted 124.3, frame 155.7, render 155.8, painted 156.7, frame 187.5, frame 218.6, frame 249.9, frame 280.2, frame 311.9
+  33.48    app: the overlay is shut by overlay.rs:1061
+  33.48    app: overlay where {"areas":[],"words":[]}
+  33.59    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  33.59    app: rig focus game=true overlay=false
+  34.06    app: rig did refuse plain: open=false active=false pinned=false hidden=false
+  34.44    app: hotkey Ctrl + D
+  34.50    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 63 ms
+  34.50    app: check: copied 65.1 ms, built 65.7 ms
+  34.50    app: shown 66 ms after the key
+  34.50    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  34.55    app: the overlay asked joined to the game and the overlay: given, 39 ms
+  34.55    app: rig focus game=false overlay=true
+  34.57    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  34.60    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  34.72    app: steps: window shown 66.0, frame 67.0, render 67.0, painted 67.9, frame 102.1, render 102.1, painted 102.5, frame 134.2, render 134.2, painted 134.9, frame 164.6, render 164.6, painted 165.0, frame 195.7, frame 226.4, frame 242.7, frame 258.3, frame 289.1
+  35.19    app: the overlay is shut by overlay.rs:1061
+  35.19    app: overlay where {"areas":[],"words":[]}
+  35.33    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  35.33    app: rig focus game=true overlay=false
+  36.31    app: hotkey Ctrl + D
+  36.37    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 63 ms
+  36.37    app: check: copied 64.3 ms, built 64.9 ms
+  36.37    app: shown 65 ms after the key
+  36.37    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  36.41    app: the overlay asked joined to the game and the overlay: given, 39 ms
+  36.41    app: rig focus game=false overlay=true
+  36.44    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  36.47    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  36.64    app: steps: window shown 65.1, frame 65.9, render 65.9, painted 67.1, render 106.7, painted 107.2, frame 130.3, render 130.3, painted 131.0, frame 161.2, render 161.3, painted 162.6, frame 191.3, frame 221.5, frame 238.3, frame 269.7, frame 301.3, frame 332.7
+  37.06    app: the overlay is shut by overlay.rs:1061
+  37.06    app: overlay where {"areas":[],"words":[]}
+  37.07    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  37.07    app: rig focus game=true overlay=false
+  38.06    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  38.21  PASS the right mouse button is held as the check opens: the overlay has the front, nothing is stuck, and the next press counts once: held on: the overlay in front: true, before it the game heard ["+right"], of the end [], its key shut it: true, the next press ["+right", "-right"], a held one taken for let go: false, Ok(()); held on: the overlay in front: true, before it the game heard ["+right"], of the end [], its key shut it: true, the next press ["+right", "-right"], a held one taken for let go: false, Ok(()); tapped: the overlay in front: true, before it the game heard ["+right"], of the end ["-right"], its key shut it: true, the next press ["+right", "-right"], a held one taken for let go: false, Ok(()); tapped: the overlay in front: true, before it the game heard ["+right"], of the end ["-right"], its key shut it: true, the next press ["+right", "-right"], a held one taken for let go: false, Ok(()); tapped, with the ordinary way off: the overlay in front: true, before it the game heard ["+right"], of the end ["-right"], its key shut it: true, the next press ["+right", "-right"], a held one taken for let go: false, Ok(()); tapped, with the ordinary way off: the overlay in front: true, before it the game heard ["+right"], of the end ["-right"], its key shut it: true, the next press ["+right", "-right"], a held one taken for let go: false, Ok(())
+  38.21  FAIL the right mouse button is held: it ends the same whichever way the overlay came to the front: ["the ordinary way", "the ordinary way", "joined to both", "joined to both", "joined to both", "joined to both"]
+  38.21    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  38.49    app: hotkey Ctrl + D
+  38.55    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 63 ms
+  38.55    app: check: copied 66.9 ms, built 68.4 ms
+  38.55    app: shown 68 ms after the key
+  38.56    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  38.74    app: rig focus game=false overlay=true
+  38.74    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  38.78  ## picture taken
+  38.78    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  38.79    app: the overlay is open, the mouse is on it
+  38.81    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  38.95    app: steps: window shown 69.1, frame 70.6, render 70.7, painted 71.7, frame 215.5, render 215.6, painted 216.0, render 239.1, painted 239.5, frame 293.9, render 293.9, painted 294.5, frame 324.2, render 324.2, painted 324.7, frame 340.2, frame 371.7, frame 403.2, frame 435.1, frame 464.7
+  39.55    app: the overlay is shut by overlay.rs:1061
+  39.55    app: overlay where {"areas":[],"words":[]}
+  39.55    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  39.55    app: rig focus game=true overlay=false
+  40.15    app: hotkey Ctrl + D
+  40.22    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 65 ms
+  40.22    app: check: copied 68.3 ms, built 69.4 ms
+  40.22    app: shown 69 ms after the key
+  40.22    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  40.28    app: rig focus game=false overlay=true
+  40.28    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  40.30    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  40.33    app: the overlay is open, the mouse is on it
+  40.33    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  40.45    app: steps: window shown 69.5, frame 70.6, render 70.6, painted 71.4, render 80.0, painted 80.4, render 82.8, painted 83.2, frame 83.9, render 83.9, painted 84.2, frame 114.4, frame 145.6, render 145.7, painted 146.7, frame 176.4, render 176.5, painted 176.9, frame 207.7, frame 238.9, frame 272.0, frame 302.4
+  40.83    app: the overlay is shut by overlay.rs:1061
+  40.84    app: overlay where {"areas":[],"words":[]}
+  41.08    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  41.08    app: rig focus game=true overlay=false
+  41.31    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  41.83    app: hotkey Ctrl + D
+  41.89    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 64 ms
+  41.89    app: check: copied 67.5 ms, built 68.1 ms
+  41.89    app: shown 68 ms after the key
+  41.90    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  41.91    app: Windows refused to change who is in front: in front is the game (0x13a098e), the overlay is open; joined to its thread, error 0, 78 ms after a hotkey, let go by now
+  41.95    app: the overlay asked joined to the game and the overlay: given, 40 ms
+  41.95    app: rig focus game=false overlay=true
+  41.95    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  41.98    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  41.99    app: the overlay is open, the mouse is on it
+  42.14    app: steps: window shown 68.2, frame 69.6, render 69.6, painted 70.3, render 79.2, painted 79.6, frame 92.1, render 92.1, painted 92.5, render 115.2, painted 115.6, frame 122.7, render 122.7, painted 123.2, frame 155.3, render 155.4, painted 156.4, frame 186.3, render 186.4, painted 187.5, frame 218.6, frame 248.6, frame 279.2, frame 310.3
+  42.54    app: the overlay is shut by overlay.rs:1061
+  42.54    app: overlay where {"areas":[],"words":[]}
+  42.55    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  42.55    app: rig focus game=true overlay=false
+  43.15    app: hotkey Ctrl + D
+  43.21    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 66 ms
+  43.22    app: check: copied 70.3 ms, built 71.3 ms
+  43.22    app: shown 71 ms after the key
+  43.22    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  43.49    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  43.49    app: Windows refused to change who is in front: in front is the game (0x13a098e), the overlay is open; joined to its thread, error 0, 347 ms after a hotkey, let go by now
+  43.53    app: the overlay asked joined to the game and the overlay: given, 39 ms
+  43.53    app: rig focus game=false overlay=true
+  43.53    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  43.56    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  43.59    app: the overlay is open, the mouse is on it
+  43.59    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  43.71    app: steps: window shown 71.9, frame 72.9, render 73.0, painted 73.7, window shown 332.7, render 349.3, painted 349.7, frame 351.3, render 351.3, painted 351.7, frame 378.8, render 378.8, painted 379.3, render 384.8, painted 385.1, frame 410.3, render 410.4, painted 411.0, frame 440.7, render 440.7, painted 441.2, frame 472.2, frame 504.3, frame 535.3, frame 566.8
+  44.33    app: the overlay is shut by overlay.rs:1061
+  44.33    app: overlay where {"areas":[],"words":[]}
+  44.33    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  44.33    app: rig focus game=true overlay=false
+  44.81    app: rig did refuse plain: open=false active=false pinned=false hidden=false
+  45.08    app: hotkey Ctrl + D
+  45.15    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 66 ms
+  45.15    app: check: copied 67.9 ms, built 68.5 ms
+  45.15    app: shown 68 ms after the key
+  45.15    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  45.20    app: the overlay asked joined to the game and the overlay: given, 43 ms
+  45.20    app: rig focus game=false overlay=true
+  45.22    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  45.24    app: the overlay is open, the mouse is on it
+  45.25    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  45.41    app: steps: window shown 68.9, frame 69.5, render 69.5, painted 70.3, frame 112.6, render 112.6, painted 113.1, frame 143.2, render 143.2, painted 143.7, frame 173.7, render 173.8, painted 174.2, frame 206.6, frame 237.9, frame 268.6, frame 299.6, frame 330.9
+  45.80    app: the overlay is shut by overlay.rs:1061
+  45.80    app: overlay where {"areas":[],"words":[]}
+  45.99    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  45.99    app: rig focus game=true overlay=false
+  46.76    app: hotkey Ctrl + D
+  46.82    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 64 ms
+  46.82    app: check: copied 65.8 ms, built 66.5 ms
+  46.82    app: shown 66 ms after the key
+  46.82    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  46.87    app: the overlay asked joined to the game and the overlay: given, 44 ms
+  46.87    app: rig focus game=false overlay=true
+  46.89    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  46.92    app: the overlay is open, the mouse is on it
+  46.92    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  47.06    app: steps: window shown 66.9, frame 67.7, render 67.7, painted 68.5, frame 109.6, render 109.6, painted 110.2, frame 140.5, render 140.6, painted 141.1, frame 171.0, render 171.1, painted 171.4, frame 202.9, frame 233.9, frame 250.4, frame 281.3, frame 311.7
+  47.47    app: the overlay is shut by overlay.rs:1061
+  47.47    app: overlay where {"areas":[],"words":[]}
+  47.48    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  47.48    app: rig focus game=true overlay=false
+  47.95    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  48.10  PASS W is tapped before the item comes as the check opens: the overlay has the front, nothing is stuck, and the next press counts once: held on: the overlay in front: true, before it the game heard ["+W", "-W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(()); held on: the overlay in front: true, before it the game heard ["+W", "-W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(()); tapped: the overlay in front: true, before it the game heard ["+W", "-W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(()); tapped: the overlay in front: true, before it the game heard ["+W", "-W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(()); tapped, with the ordinary way off: the overlay in front: true, before it the game heard ["+W", "-W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(()); tapped, with the ordinary way off: the overlay in front: true, before it the game heard ["+W", "-W"], of the end [], its key shut it: true, the next press ["+W", "-W"], a held one taken for let go: false, Ok(())
+  48.10  PASS W is tapped before the item comes: it ends the same whichever way the overlay came to the front: ["the ordinary way", "the ordinary way", "joined to both", "joined to both", "joined to both", "joined to both"]
+  48.22  PASS no key stuck after what was held as a check opened: the game thinks [], Windows says []
+  48.34    app: rig did refuse plain: open=false active=false pinned=false hidden=false
+  48.49    app: hotkey Ctrl + D
+  48.56    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 63 ms
+  48.56    app: check: copied 65.7 ms, built 66.7 ms
+  48.56    app: shown 67 ms after the key
+  48.56    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  49.04    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  49.26    app: the overlay asked joined to both, and no answer in time: taken apart, 215 ms
+  49.26    app: the overlay is open without the keyboard: Escape shuts it, a click on it takes the keyboard
+  49.26    app: rig focus game=false overlay=true
+  49.31    app: the overlay is open, the mouse is on it
+  49.84    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  49.90    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  49.96    app: steps: window shown 66.9, frame 67.8, render 67.9, painted 68.7, window shown 551.4, frame 553.8, render 553.8, painted 554.3, frame 612.1, render 612.2, painted 612.8, frame 674.0, frame 735.5, frame 768.1, frame 1344.6, render 1344.7, painted 1345.3, frame 1407.1, render 1407.1, painted 1408.1, frame 1469.4
+  50.68    app: rig did state: open=true active=true pinned=false hidden=false
+  50.83    app: rig did refuse off: open=true active=true pinned=false hidden=false
+  50.98    app: rescue hotkey: clicks go back to the game
+  50.98    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  50.98    app: rig focus game=true overlay=false
+  50.98    app: overlay where {"areas":[],"words":[]}
+  51.32  FAIL the game stops as the check asks for the front, and Escape shuts the check meanwhile: given up in time: false, the check showed: true, 1.5 s later rig did state: open=true active=true pinned=false hidden=false, on screen: true, in front WokeActsGame 0x13a098e of process 26136, after the rescue key Some(0) ms; []
+  51.39  ## picture taken
+  51.44    app: rig did refuse plain: open=false active=false pinned=false hidden=false
+  51.60    app: hotkey Ctrl + D
+  51.66    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 65 ms
+  51.66    app: check: copied 69.9 ms, built 71.0 ms
+  51.66    app: shown 71 ms after the key
+  51.67    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  52.03    app: the overlay asked joined to both, and no answer in time: taken apart, 361 ms
+  52.03    app: the overlay is open without the keyboard: Escape shuts it, a click on it takes the keyboard
+  52.03    app: rig focus game=false overlay=true
+  52.05    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  52.08    app: the overlay is open, the mouse is on it
+  52.10    app: steps: window shown 71.6, frame 73.4, render 73.5, painted 74.3, frame 115.8, render 115.9, painted 116.5, frame 179.9, frame 237.9, frame 285.4, frame 332.3, frame 393.7, frame 455.9, render 456.0, painted 457.2, frame 504.8
+  52.10    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  53.73    app: rig did state: open=true active=true pinned=false hidden=false
+  54.06    app: rig did refuse off: open=true active=true pinned=false hidden=false
+  54.06    app: rescue hotkey: clicks go back to the game
+  54.06    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  54.06    app: rig focus game=true overlay=false
+  54.06    app: overlay where {"areas":[],"words":[]}
+  54.38  PASS the game stops as the check asks for the front: given up in time: true, the check showed: true, 1.5 s later rig did state: open=true active=true pinned=false hidden=false, on screen: true, in front WokeActsGame 0x13a098e of process 26136, after the rescue key Some(0) ms; ["the overlay asked joined to both, and no answer in time: taken apart, 361 ms", "the overlay is open without the keyboard: Escape shuts it, a click on it takes the keyboard"]
+  54.50    app: hotkey Ctrl + D
+  54.50    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 3 ms
+  54.50    app: check: copied 5.3 ms, built 6.1 ms
+  54.50    app: shown 6 ms after the key
+  54.51    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  54.89    app: the overlay's window answered after 389 ms
+  54.90    app: Windows refused to change who is in front: in front is the game (0x13a098e), the overlay is open; joined to its thread, error 0, 396 ms after a hotkey, let go by now
+  54.93  PASS after all that: the next check key opens the check: ["hotkey Ctrl + D", "item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 3 ms", "check: copied 5.3 ms, built 6.1 ms", "shown 6 ms after the key", "overlay where {\"areas\":[[\"scroll\",[904,61,689,118]],[\"filters\",[928,68,641,36]],[\"name\",[928,68,216,36]],[\"search\",[929,117,118,37]],[\"bulk\",[1055,117,140,37]],[\"trade\",[1476,118,92,34]],[\"bar\",[888,1,721,60]],[\"league\",[1189,1,119,60]],[\"pin\",[975,10,36,36]],[\"look\",[1459,10,36,36]],[\"close\",[1561,11,33,33]],[\"edge-right\",[1602,13,7,170]],[\"edge-bottom\",[900,188,697,7]],[\"corner\",[1591,177,18,18]]],\"words\":[[\"Black Mórrigan\",[928,68,216,36]],[\"league Standard\",[1189,1,119,60]]]}", "the overlay's window answered after 389 ms", "Windows refused to change who is in front: in front is the game (0x13a098e), the overlay is open; joined to its thread, error 0, 396 ms after a hotkey, let go by now"], on screen: true, in front Zed::Window 0x5e307fa of process 15856
+  54.93    app: the overlay asked joined to the game and the overlay: given, 37 ms
+  54.94    app: rig focus game=false overlay=true
+  54.94    app: rescue hotkey: clicks go back to the game
+  54.94    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  54.94    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  54.94    app: another one in front: in front is the game (0x13a098e), the overlay is shut
+  54.94    app: rig focus game=true overlay=false
+  54.98  PASS after all that: and the rescue key shuts it: Some(0) ms, in front WokeActsGame 0x13a098e of process 26136
+  55.28    app: rig did areas off: open=false active=false pinned=false hidden=false
+  55.67    app: rig did restore on: open=false active=false pinned=false hidden=false
+  55.79    app: rig did state: open=false active=false pinned=false hidden=false
+  55.94  ## end held-as-it-opens rested
+  56.27  ## left keys=[] clipboard=put back

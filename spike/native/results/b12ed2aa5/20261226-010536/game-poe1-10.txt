@@ -1,0 +1,779 @@
+   0.02  ## screen 2560 1440 144
+   0.58  ## app 4832 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 1" --rig --key "item-check.hotkey=Alt + I"
+   0.71    app: marks say {}
+   0.71    app: overlay where {"areas":[],"words":[]}
+   0.71    app: dock where {"areas":[],"words":[]}
+   0.72    app: filters where …\data\game-poe1-10-16\user\Documents\My Games\Path of Exile
+   0.72    app: tools: nothing needs the page with no tool open
+   0.72    app: game: Woke test 1
+   0.72    app: filters where …\data\game-poe1-10-16\user\Documents\My Games\Path of Exile
+   0.72    app: filters where …\data\game-poe1-10-16\user\Documents\My Games\Path of Exile
+   0.72    app: filters where …\data\game-poe1-10-16\user\Documents\My Games\Path of Exile
+   0.73    app: info [game log] PoE 1: follows …\data\game-poe1-10-16\poe1\Client.txt from 468
+   0.73    app: data: read in 12.0 ms
+   0.77    app: overlay where {"areas":[["scroll",[904,61,689,751]],["filters",[928,68,641,669]],["name",[928,68,201,36]],["rarity",[1137,69,112,34]],["corrupted",[929,114,151,34]],["influence-0",[1089,114,135,34]],["num-12",[1114,159,91,23]],["word",[1126,156,15,29]],["less",[1143,155,18,31]],["box ",[1162,155,21,31]],["more",[1184,155,18,31]],["num-13",[1207,159,91,23]],["word",[1219,156,15,29]],["less",[1236,155,18,31]],["box ",[1255,155,21,31]],["more",[1277,155,18,31]],["num-14",[1300,159,90,23]],["word",[1312,156,14,29]],["less",[1328,155,18,31]],["box ",[1347,155,21,31]],["more",[1369,155,18,31]],["num-0",[1404,69,162,23]],["word",[1416,66,47,29]],["less",[1504,65,18,31]],["box ",[1523,65,21,31]],["more",[1545,65,18,31]],["num-6",[1404,97,162,23]],["word",[1416,94,53,29]],["swap",[1470,102,20,13]],["less",[1492,92,18,32]],["box ",[1511,93,33,31]],["more",[1545,92,18,32]],["num-11",[1404,125,162,23]],["word",[1416,122,66,29]],["less",[1492,120,18,32]],["box ",[1511,121,33,31]],["more",[1545,120,18,32]],["es",[930,210,298,45]],["base",[1236,210,331,45]],["row-1",[930,276,637,87]],["tier-1",[936,289,30,27]],["text",[1064,285,213,29]],["compared-1",[1290,292,41,21]],["worth-1",[1344,291,60,24]],["min-1",[1411,286,70,34]],["box min",[1411,287,70,31]],["max-1",[1484,286,70,34]],["box max",[1484,287,70,31]],["any-value-1",[1383,286,26,34]],["slider-1",[1009,334,346,13]],["Any",[1412,329,45,23]],["Near",[1457,329,51,23]],["Top",[1509,329,44,23]],["row-6",[929,420,639,38]],["tier-6",[938,425,30,27]],["words-6",[1101,424,309,30]],["row-5",[930,462,637,87]],["tier-5",[936,475,30,27]],["text",[1071,471,273,29]],["worth-5",[1344,477,60,24]],["min-5",[1411,472,70,34]],["box min",[1411,473,70,31]],["max-5",[1484,472,70,34]],["box max",[1484,473,70,31]],["any-value-5",[1383,472,26,34]],["slider-5",[1009,520,346,13]],["Any",[1412,515,45,23]],["Near",[1457,515,51,23]],["Top",[1509,515,44,23]],["row-3",[930,591,637,87]],["tier-3",[936,604,30,27]],["text",[984,600,360,29]],["worth-3",[1344,606,60,24]],["min-3",[1411,601,70,34]],["box min",[1411,602,70,31]],["max-3",[1484,601,70,34]],["box max",[1484,602,70,31]],["any-value-3",[1383,601,26,34]],["slider-3",[1003,649,358,13]],["Any",[1412,644,45,23]],["Near",[1457,644,51,23]],["Top",[1509,644,44,23]],["add-0",[920,682,551,45]],["box Add a mod to search for…",[968,686,464,41]],["new-group",[1481,690,95,32]],["all",[939,182,49,29]],["fold",[998,182,119,29]],["hidden",[1127,182,83,29]],["all-Base",[1220,184,54,24]],["all-Any",[1275,184,50,24]],["all-Near",[1326,184,60,24]],["all-Top",[1387,184,48,24]],["all-By value",[1436,184,109,24]],["search",[929,750,118,37]],["bulk",[1055,750,140,37]],["trade",[1476,751,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,803]],["edge-bottom",[900,821,697,7]],["corner",[1591,810,18,18]]],"words":[["Body Armour",[928,68,177,36]],["1",[1162,155,21,31]],["1",[1255,155,21,31]],["6",[1347,155,21,31]],["6",[1523,65,21,31]],["86",[1511,93,33,31]],["20",[1511,121,33,31]],["Energy Shield: #",[1070,285,201,29]],["1089",[1411,287,70,31]],["",[1484,287,70,31]],["#% increased Energy Shield",[1101,424,309,30]],["+# total maximum Life ",[1077,471,261,29]],["110",[1411,473,70,31]],["",[1484,473,70,31]],["+#% total Elemental Resistance ",[990,600,348,29]],["31",[1411,602,70,31]],["",[1484,602,70,31]],["",[968,686,464,41]],["+1 hidden",[943,180,83,29]],["league Standard",[1189,1,119,60]]]}
+   0.77    app: ready
+   9.09    app: no event told who is in front: Game, the app had Seen { game: false, open: false, kept: false, typing: false }
+   9.09    app: another one in front: in front is the game (0x25050c), the overlay is shut
+   9.09    app: rig focus game=true overlay=false
+   9.09    app: window kept up by: nothing
+   9.32  ## ready
+   9.44    app: hotkey Shift + Space
+   9.45    app: overlay where {"areas":[],"words":[]}
+   9.46    app: rig focus game=false overlay=true
+   9.46    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+   9.48    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+   9.79    app: rig the own key counted 1 1 times
+   9.79    app: rig did own: open=false active=true pinned=false hidden=false
+   9.94    app: the overlay is shut by overlay.rs:1501
+   9.94    app: overlay where {"areas":[],"words":[]}
+   9.94    app: another one in front: in front is the game (0x25050c), the overlay is shut
+   9.94    app: rig focus game=true overlay=false
+   9.96    app: hotkey Shift + Space
+   9.96    app: rig focus game=false overlay=true
+   9.96    app: keys that nobody held any more counted as down, put right: 0x1b
+   9.96    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+   9.97    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+   9.97    app: the overlay is shut by overlay.rs:1501
+   9.97    app: Escape right after the overlay's key, before the overlay was in front: it shuts
+   9.98    app: overlay where {"areas":[],"words":[]}
+   9.98    app: another one in front: in front is the game (0x25050c), the overlay is shut
+   9.98    app: rig focus game=true overlay=false
+  10.48    app: rig did state: open=false active=false pinned=false hidden=false
+  10.64    app: rig the own key counted 2 2 times
+  10.64    app: rig did own: open=false active=false pinned=false hidden=false
+  10.78    app: a window's pictures: read ahead in 3.2 ms
+  10.91    app: hotkey Shift + Space
+  10.92    app: rig focus game=false overlay=true
+  10.92    app: keys that nobody held any more counted as down, put right: 0x1b
+  10.95    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  10.95    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  10.97    app: the overlay is open, the mouse is on it
+  11.25    app: rig the own key counted 3 3 times
+  11.25    app: rig did own: open=false active=true pinned=false hidden=false
+  11.40    app: the overlay is shut by overlay.rs:1501
+  11.40    app: overlay where {"areas":[],"words":[]}
+  11.41    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  11.41    app: rig focus game=true overlay=false
+  11.42    app: hotkey Shift + Space
+  11.44    app: rig focus game=false overlay=true
+  11.44    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  11.44    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  11.44    app: the overlay is shut by overlay.rs:1501
+  11.44    app: Escape right after the overlay's key, before the overlay was in front: it shuts
+  11.44    app: overlay where {"areas":[],"words":[]}
+  11.45    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  11.45    app: rig focus game=true overlay=false
+  11.95    app: rig did state: open=false active=false pinned=false hidden=false
+  12.10    app: rig the own key counted 4 4 times
+  12.10    app: rig did own: open=false active=false pinned=false hidden=false
+  12.25  PASS 20 ms from press to press, Escape, the overlay's key, Escape: it ends shut, with the game in front: 2 of 2; 
+  12.37    app: hotkey Shift + Space
+  12.38    app: rig focus game=false overlay=true
+  12.38    app: keys that nobody held any more counted as down, put right: 0x1b
+  12.41    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  12.41    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  12.43    app: the overlay is open, the mouse is on it
+  12.71    app: rig the own key counted 5 5 times
+  12.71    app: rig did own: open=false active=true pinned=false hidden=false
+  12.87    app: the overlay is shut by overlay.rs:1501
+  12.87    app: overlay where {"areas":[],"words":[]}
+  12.87    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  12.87    app: rig focus game=true overlay=false
+  12.89    app: hotkey Shift + Space
+  12.89    app: rig focus game=false overlay=true
+  12.89    app: keys that nobody held any more counted as down, put right: 0x1b
+  12.90    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  12.90    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  12.94    app: the overlay is open, the mouse is on it
+  13.40    app: rig did state: open=false active=true pinned=false hidden=false
+  13.55    app: rig the own key counted 6 6 times
+  13.55    app: rig did own: open=false active=true pinned=false hidden=false
+  13.70    app: the overlay is shut by overlay.rs:1061
+  13.70    app: overlay where {"areas":[],"words":[]}
+  13.71    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  13.71    app: rig focus game=true overlay=false
+  14.06    app: hotkey Shift + Space
+  14.07    app: rig focus game=false overlay=true
+  14.07    app: keys that nobody held any more counted as down, put right: 0x20
+  14.10    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  14.10    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  14.13    app: the overlay is open, the mouse is on it
+  14.40    app: rig the own key counted 8 7 times
+  14.40    app: rig did own: open=false active=true pinned=false hidden=false
+  14.55    app: the overlay is shut by overlay.rs:1501
+  14.56    app: overlay where {"areas":[],"words":[]}
+  14.56    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  14.56    app: rig focus game=true overlay=false
+  14.57    app: hotkey Shift + Space
+  14.58    app: rig focus game=false overlay=true
+  14.58    app: keys that nobody held any more counted as down, put right: 0x1b
+  14.59    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  14.59    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  14.62    app: the overlay is open, the mouse is on it
+  15.09    app: rig did state: open=false active=true pinned=false hidden=false
+  15.23    app: rig the own key counted 9 8 times
+  15.23    app: rig did own: open=false active=true pinned=false hidden=false
+  15.39    app: the overlay is shut by overlay.rs:1061
+  15.39    app: overlay where {"areas":[],"words":[]}
+  15.39    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  15.39    app: rig focus game=true overlay=false
+  15.63  PASS 20 ms from press to press, Escape, the overlay's key: it ends open, with the keyboard: 2 of 2; 
+  15.75    app: rig the own key counted 10 8 times
+  15.75    app: rig did own: open=false active=false pinned=false hidden=false
+  15.90    app: hotkey Shift + Space
+  15.91    app: rig focus game=false overlay=true
+  15.91    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  15.91    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  15.92    app: the overlay is shut by overlay.rs:1061
+  15.92    app: overlay where {"areas":[],"words":[]}
+  15.92    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  15.92    app: rig focus game=true overlay=false
+  15.94    app: hotkey Shift + Space
+  15.96    app: hotkey Shift + Space
+  16.47    app: rig did state: open=false active=false pinned=false hidden=false
+  16.62    app: rig the own key counted 12 9 times
+  16.62    app: rig did own: open=false active=false pinned=false hidden=false
+  16.89    app: rig the own key counted 12 9 times
+  16.89    app: rig did own: open=false active=false pinned=false hidden=false
+  17.04    app: hotkey Shift + Space
+  17.05    app: rig focus game=false overlay=true
+  17.05    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  17.05    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  17.06    app: the overlay is shut by overlay.rs:1061
+  17.06    app: overlay where {"areas":[],"words":[]}
+  17.07    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  17.07    app: rig focus game=true overlay=false
+  17.08    app: hotkey Shift + Space
+  17.10    app: hotkey Shift + Space
+  17.61    app: rig did state: open=false active=false pinned=false hidden=false
+  17.76    app: rig the own key counted 14 10 times
+  17.76    app: rig did own: open=false active=false pinned=false hidden=false
+  17.91  FAIL 20 ms from press to press, the overlay's key four times: it ends shut, with the game in front: 0 of 2; began right: true, 2 of 4 presses of its key counted, 1 of 2 to open it, open: false, in front WokeActsGame 0x25050c of process 7100, game ["+Shift", "-Space", "-Space", "-Shift", "+Shift", "-Space", "-Shift", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "rig focus game=false overlay=true", "the overlay is shut by overlay.rs:1061", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false", "hotkey Shift + Space", "hotkey Shift + Space"]; began right: true, 2 of 4 presses of its key counted, 1 of 2 to open it, open: false, in front WokeActsGame 0x25050c of process 7100, game ["+Shift", "-Space", "-Space", "-Shift", "+Shift", "-Space", "-Shift", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "rig focus game=false overlay=true", "the overlay is shut by overlay.rs:1061", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false", "hotkey Shift + Space", "hotkey Shift + Space"]
+  17.98  ## picture taken
+  18.03    app: rig the own key counted 14 10 times
+  18.03    app: rig did own: open=false active=false pinned=false hidden=false
+  18.18    app: hotkey Shift + Space
+  18.19    app: rig focus game=false overlay=true
+  18.19    app: keys that nobody held any more counted as down, put right: 0x20
+  18.19    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  18.19    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  18.20    app: the overlay is shut by overlay.rs:1061
+  18.20    app: overlay where {"areas":[],"words":[]}
+  18.21    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  18.21    app: rig focus game=true overlay=false
+  18.22    app: hotkey Shift + Space
+  18.73    app: rig did state: open=false active=false pinned=false hidden=false
+  18.88    app: rig the own key counted 16 11 times
+  18.88    app: rig did own: open=false active=false pinned=false hidden=false
+  19.16    app: rig the own key counted 16 11 times
+  19.16    app: rig did own: open=false active=false pinned=false hidden=false
+  19.31    app: hotkey Shift + Space
+  19.32    app: rig focus game=false overlay=true
+  19.32    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  19.32    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  19.33    app: the overlay is shut by overlay.rs:1061
+  19.33    app: overlay where {"areas":[],"words":[]}
+  19.33    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  19.33    app: rig focus game=true overlay=false
+  19.35    app: hotkey Shift + Space
+  19.86    app: rig did state: open=false active=false pinned=false hidden=false
+  20.01    app: rig the own key counted 18 12 times
+  20.01    app: rig did own: open=false active=false pinned=false hidden=false
+  20.16  FAIL 20 ms from press to press, the overlay's key three times: it ends open, with the keyboard: 0 of 2; began right: true, 2 of 3 presses of its key counted, 1 of 2 to open it, open: false, in front WokeActsGame 0x25050c of process 7100, game ["+Shift", "-Space", "-Space", "-Shift", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "rig focus game=false overlay=true", "the overlay is shut by overlay.rs:1061", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false", "hotkey Shift + Space"]; began right: true, 2 of 3 presses of its key counted, 1 of 2 to open it, open: false, in front WokeActsGame 0x25050c of process 7100, game ["+Shift", "-Space", "-Space", "-Shift", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "rig focus game=false overlay=true", "the overlay is shut by overlay.rs:1061", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false", "hotkey Shift + Space"]
+  20.21  ## picture taken
+  20.28    app: rig the own key counted 18 12 times
+  20.28    app: rig did own: open=false active=false pinned=false hidden=false
+  20.43    app: hotkey Shift + Space
+  20.44    app: rig focus game=false overlay=true
+  20.44    app: keys that nobody held any more counted as down, put right: 0x20
+  20.44    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  20.44    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  20.45    app: the overlay is shut by overlay.rs:1501
+  20.45    app: overlay where {"areas":[],"words":[]}
+  20.45    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  20.45    app: rig focus game=true overlay=false
+  20.96    app: rig did state: open=false active=false pinned=false hidden=false
+  21.11    app: rig the own key counted 19 13 times
+  21.11    app: rig did own: open=false active=false pinned=false hidden=false
+  21.38    app: rig the own key counted 19 13 times
+  21.38    app: rig did own: open=false active=false pinned=false hidden=false
+  21.53    app: hotkey Shift + Space
+  21.54    app: rig focus game=false overlay=true
+  21.54    app: keys that nobody held any more counted as down, put right: 0x1b
+  21.55    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  21.55    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  21.55    app: the overlay is shut by overlay.rs:1501
+  21.55    app: Escape right after the overlay's key, before the overlay was in front: it shuts
+  21.55    app: overlay where {"areas":[],"words":[]}
+  21.56    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  21.56    app: rig focus game=true overlay=false
+  22.06    app: rig did state: open=false active=false pinned=false hidden=false
+  22.21    app: rig the own key counted 20 14 times
+  22.21    app: rig did own: open=false active=false pinned=false hidden=false
+  22.36  PASS 20 ms from press to press, the overlay's key, Escape: it ends shut, with the game in front: 2 of 2; 
+  22.48    app: rig the own key counted 20 14 times
+  22.48    app: rig did own: open=false active=false pinned=false hidden=false
+  22.64    app: hotkey Shift + Space
+  22.65    app: rig focus game=false overlay=true
+  22.65    app: keys that nobody held any more counted as down, put right: 0x1b
+  22.65    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  22.65    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  22.65    app: the overlay is shut by overlay.rs:1501
+  22.66    app: overlay where {"areas":[],"words":[]}
+  22.66    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  22.66    app: rig focus game=true overlay=false
+  22.67    app: hotkey Shift + Space
+  23.18    app: rig did state: open=false active=false pinned=false hidden=false
+  23.33    app: rig the own key counted 21 15 times
+  23.33    app: rig did own: open=false active=false pinned=false hidden=false
+  23.61    app: rig the own key counted 21 15 times
+  23.61    app: rig did own: open=false active=false pinned=false hidden=false
+  23.76    app: hotkey Shift + Space
+  23.77    app: rig focus game=false overlay=true
+  23.77    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  23.77    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  23.78    app: the overlay is shut by overlay.rs:1501
+  23.78    app: overlay where {"areas":[],"words":[]}
+  23.78    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  23.78    app: rig focus game=true overlay=false
+  23.80    app: hotkey Shift + Space
+  24.31    app: rig did state: open=false active=false pinned=false hidden=false
+  24.46    app: rig the own key counted 22 16 times
+  24.46    app: rig did own: open=false active=false pinned=false hidden=false
+  24.61  FAIL 20 ms from press to press, the overlay's key, Escape, the overlay's key: it ends open, with the keyboard: 0 of 2; began right: true, 1 of 2 presses of its key counted, 1 of 2 to open it, open: false, in front WokeActsGame 0x25050c of process 7100, game ["+Shift", "-Space", "-Esc", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "rig focus game=false overlay=true", "the overlay is shut by overlay.rs:1501", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false", "hotkey Shift + Space"]; began right: true, 1 of 2 presses of its key counted, 1 of 2 to open it, open: false, in front WokeActsGame 0x25050c of process 7100, game ["+Shift", "-Space", "-Esc", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "rig focus game=false overlay=true", "the overlay is shut by overlay.rs:1501", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false", "hotkey Shift + Space"]
+  24.66  ## picture taken
+  24.73    app: hotkey Shift + Space
+  24.74    app: rig focus game=false overlay=true
+  24.74    app: keys that nobody held any more counted as down, put right: 0x1b
+  24.75    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  24.77    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  24.79    app: the overlay is open, the mouse is on it
+  25.07    app: rig the own key counted 23 17 times
+  25.07    app: rig did own: open=false active=true pinned=false hidden=false
+  25.22    app: the overlay is shut by overlay.rs:1501
+  25.22    app: overlay where {"areas":[],"words":[]}
+  25.23    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  25.23    app: rig focus game=true overlay=false
+  25.26    app: hotkey Shift + Space
+  25.27    app: rig focus game=false overlay=true
+  25.27    app: keys that nobody held any more counted as down, put right: 0x1b
+  25.28    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  25.28    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  25.30    app: the overlay is shut by overlay.rs:1501
+  25.30    app: overlay where {"areas":[],"words":[]}
+  25.30    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  25.30    app: rig focus game=true overlay=false
+  25.82    app: rig did state: open=false active=false pinned=false hidden=false
+  25.97    app: rig the own key counted 24 18 times
+  25.97    app: rig did own: open=false active=false pinned=false hidden=false
+  26.25    app: hotkey Shift + Space
+  26.25    app: rig focus game=false overlay=true
+  26.25    app: keys that nobody held any more counted as down, put right: 0x1b
+  26.27    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  26.29    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  26.30    app: the overlay is open, the mouse is on it
+  26.59    app: rig the own key counted 25 19 times
+  26.59    app: rig did own: open=false active=true pinned=false hidden=false
+  26.74    app: the overlay is shut by overlay.rs:1501
+  26.74    app: overlay where {"areas":[],"words":[]}
+  26.74    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  26.74    app: rig focus game=true overlay=false
+  26.78    app: hotkey Shift + Space
+  26.79    app: rig focus game=false overlay=true
+  26.79    app: keys that nobody held any more counted as down, put right: 0x1b
+  26.80    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  26.80    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  26.82    app: the overlay is shut by overlay.rs:1501
+  26.82    app: overlay where {"areas":[],"words":[]}
+  26.82    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  26.82    app: rig focus game=true overlay=false
+  27.34    app: rig did state: open=false active=false pinned=false hidden=false
+  27.49    app: rig the own key counted 26 20 times
+  27.49    app: rig did own: open=false active=false pinned=false hidden=false
+  27.64  PASS 40 ms from press to press, Escape, the overlay's key, Escape: it ends shut, with the game in front: 2 of 2; 
+  27.76    app: hotkey Shift + Space
+  27.77    app: rig focus game=false overlay=true
+  27.77    app: keys that nobody held any more counted as down, put right: 0x1b
+  27.78    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  27.80    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  27.81    app: the overlay is open, the mouse is on it
+  28.10    app: rig the own key counted 27 21 times
+  28.10    app: rig did own: open=false active=true pinned=false hidden=false
+  28.25    app: the overlay is shut by overlay.rs:1501
+  28.25    app: overlay where {"areas":[],"words":[]}
+  28.26    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  28.26    app: rig focus game=true overlay=false
+  28.29    app: hotkey Shift + Space
+  28.30    app: rig focus game=false overlay=true
+  28.30    app: keys that nobody held any more counted as down, put right: 0x1b
+  28.31    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  28.31    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  28.34    app: the overlay is open, the mouse is on it
+  28.81    app: rig did state: open=false active=true pinned=false hidden=false
+  28.96    app: rig the own key counted 28 22 times
+  28.96    app: rig did own: open=false active=true pinned=false hidden=false
+  29.11    app: the overlay is shut by overlay.rs:1061
+  29.11    app: overlay where {"areas":[],"words":[]}
+  29.12    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  29.12    app: rig focus game=true overlay=false
+  29.48    app: hotkey Shift + Space
+  29.48    app: rig focus game=false overlay=true
+  29.48    app: keys that nobody held any more counted as down, put right: 0x20
+  29.50    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  29.52    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  29.53    app: the overlay is open, the mouse is on it
+  29.82    app: rig the own key counted 30 23 times
+  29.82    app: rig did own: open=false active=true pinned=false hidden=false
+  29.97    app: the overlay is shut by overlay.rs:1501
+  29.97    app: overlay where {"areas":[],"words":[]}
+  29.97    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  29.97    app: rig focus game=true overlay=false
+  30.01    app: hotkey Shift + Space
+  30.01    app: rig focus game=false overlay=true
+  30.01    app: keys that nobody held any more counted as down, put right: 0x1b
+  30.03    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  30.03    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  30.06    app: the overlay is open, the mouse is on it
+  30.53    app: rig did state: open=false active=true pinned=false hidden=false
+  30.68    app: rig the own key counted 31 24 times
+  30.68    app: rig did own: open=false active=true pinned=false hidden=false
+  30.83    app: the overlay is shut by overlay.rs:1061
+  30.83    app: overlay where {"areas":[],"words":[]}
+  30.83    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  30.83    app: rig focus game=true overlay=false
+  31.07  PASS 40 ms from press to press, Escape, the overlay's key: it ends open, with the keyboard: 2 of 2; 
+  31.19    app: rig the own key counted 32 24 times
+  31.19    app: rig did own: open=false active=false pinned=false hidden=false
+  31.34    app: hotkey Shift + Space
+  31.58    app: rig focus game=false overlay=true
+  31.58    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  31.58    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  31.59    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  31.59    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  31.59    app: rig focus game=true overlay=false
+  31.59    app: hotkey Shift + Space
+  31.59    app: hotkey Shift + Space
+  31.59    app: hotkey Shift + Space
+  31.98    app: rig did state: open=false active=false pinned=false hidden=false
+  32.13    app: rig the own key counted 34 25 times
+  32.13    app: rig did own: open=false active=false pinned=false hidden=false
+  32.40    app: rig the own key counted 34 25 times
+  32.40    app: rig did own: open=false active=false pinned=false hidden=false
+  32.55    app: hotkey Shift + Space
+  32.55    app: overlay where {"areas":[],"words":[]}
+  33.06    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  33.08    app: rig focus game=false overlay=true
+  33.08    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  33.08    app: rig focus game=true overlay=false
+  33.08    app: hotkey Shift + Space
+  33.08    app: hotkey Shift + Space
+  33.08    app: hotkey Shift + Space
+  33.08    app: the overlay's window answered after 525 ms
+  33.19    app: rig did state: open=false active=false pinned=false hidden=false
+  33.34    app: rig the own key counted 36 26 times
+  33.34    app: rig did own: open=false active=false pinned=false hidden=false
+  33.49  FAIL 40 ms from press to press, the overlay's key four times: it ends shut, with the game in front: 0 of 2; began right: true, 2 of 4 presses of its key counted, 1 of 2 to open it, open: false, in front WokeActsGame 0x25050c of process 7100, game ["+Shift", "-Space", "-Space", "-Shift", "+Shift", "-Space", "-Shift", "+Shift", "-Space", "-Shift", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "rig focus game=false overlay=true", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false", "hotkey Shift + Space", "hotkey Shift + Space", "hotkey Shift + Space"]; began right: true, 2 of 4 presses of its key counted, 1 of 2 to open it, open: false, in front WokeActsGame 0x25050c of process 7100, game ["+Shift", "-Space", "-Space", "-Shift", "+Shift", "-Space", "-Shift", "+Shift", "-Space", "-Shift", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "the overlay's window didn't answer within 250 ms: the keys go on without it", "rig focus game=false overlay=true", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false", "hotkey Shift + Space", "hotkey Shift + Space", "hotkey Shift + Space", "the overlay's window answered after 525 ms"]
+  33.61    app: rig the own key counted 36 26 times
+  33.61    app: rig did own: open=false active=false pinned=false hidden=false
+  33.77    app: hotkey Shift + Space
+  33.77    app: rig focus game=false overlay=true
+  33.79    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  33.79    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  33.81    app: the overlay is shut by overlay.rs:1061
+  33.81    app: overlay where {"areas":[],"words":[]}
+  33.81    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  33.81    app: rig focus game=true overlay=false
+  33.85    app: hotkey Shift + Space
+  34.37    app: rig did state: open=false active=false pinned=false hidden=false
+  34.52    app: rig the own key counted 38 27 times
+  34.52    app: rig did own: open=false active=false pinned=false hidden=false
+  34.79    app: rig the own key counted 38 27 times
+  34.79    app: rig did own: open=false active=false pinned=false hidden=false
+  34.94    app: hotkey Shift + Space
+  35.08    app: rig focus game=false overlay=true
+  35.08    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  35.08    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  35.08    app: hotkey Shift + Space
+  35.09    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  35.09    app: hotkey Shift + Space
+  35.09    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  35.09    app: rig focus game=true overlay=false
+  35.54    app: rig did state: open=false active=false pinned=false hidden=false
+  35.69    app: rig the own key counted 40 28 times
+  35.69    app: rig did own: open=false active=false pinned=false hidden=false
+  35.84  FAIL 40 ms from press to press, the overlay's key three times: it ends open, with the keyboard: 0 of 2; began right: true, 2 of 3 presses of its key counted, 1 of 2 to open it, open: false, in front WokeActsGame 0x25050c of process 7100, game ["+Shift", "-Space", "-Space", "-Shift", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "rig focus game=false overlay=true", "the overlay is shut by overlay.rs:1061", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false", "hotkey Shift + Space"]; began right: true, 2 of 3 presses of its key counted, 1 of 2 to open it, open: false, in front WokeActsGame 0x25050c of process 7100, game ["+Shift", "-Space", "-Space", "-Shift", "+Shift", "-Space", "-Shift", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "rig focus game=false overlay=true", "hotkey Shift + Space", "hotkey Shift + Space", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false"]
+  35.96    app: rig the own key counted 40 28 times
+  35.96    app: rig did own: open=false active=false pinned=false hidden=false
+  36.56    app: hotkey Shift + Space
+  36.56    app: Escape right after the overlay's key, before the overlay was in front: it shuts
+  37.06    app: rig did state: open=false active=false pinned=false hidden=false
+  37.21    app: rig the own key counted 41 29 times
+  37.21    app: rig did own: open=false active=false pinned=false hidden=false
+  37.48    app: rig the own key counted 41 29 times
+  37.48    app: rig did own: open=false active=false pinned=false hidden=false
+  37.63    app: hotkey Shift + Space
+  37.63    app: overlay where {"areas":[],"words":[]}
+  37.64    app: rig focus game=false overlay=true
+  37.65    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  37.65    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  37.67    app: the overlay is shut by overlay.rs:1501
+  37.67    app: overlay where {"areas":[],"words":[]}
+  37.68    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  37.68    app: rig focus game=true overlay=false
+  38.19    app: rig did state: open=false active=false pinned=false hidden=false
+  38.34    app: rig the own key counted 42 30 times
+  38.34    app: rig did own: open=false active=false pinned=false hidden=false
+  38.49  PASS 40 ms from press to press, the overlay's key, Escape: it ends shut, with the game in front: 2 of 2; 
+  38.95    app: rig the own key counted 42 30 times
+  38.95    app: rig did own: open=false active=false pinned=false hidden=false
+  38.95    app: hotkey Shift + Space
+  38.95    app: hotkey Shift + Space
+  38.96    app: rig focus game=false overlay=true
+  38.96    app: keys that nobody held any more counted as down, put right: 0x1b
+  38.98    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  39.00    app: the overlay is open, the mouse is on it
+  39.01    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  39.45    app: rig did state: open=false active=true pinned=false hidden=false
+  39.74    app: rig the own key counted 43 31 times
+  39.74    app: rig did own: open=false active=true pinned=false hidden=false
+  39.75    app: the overlay is shut by overlay.rs:1061
+  39.76    app: overlay where {"areas":[],"words":[]}
+  39.76    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  39.76    app: rig focus game=true overlay=false
+  40.11    app: rig the own key counted 44 31 times
+  40.11    app: rig did own: open=false active=false pinned=false hidden=false
+  40.26    app: hotkey Shift + Space
+  40.49    app: rig focus game=false overlay=true
+  40.49    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  40.49    app: Escape right after the overlay's key, before the overlay was in front: it shuts
+  40.49    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  40.49    app: rig focus game=true overlay=false
+  40.49    app: hotkey Shift + Space
+  40.49    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  40.49    app: rig focus game=true overlay=false
+  40.50    app: overlay where {"areas":[],"words":[]}
+  40.50    app: rig focus game=false overlay=true
+  40.51    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  40.54    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  40.55    app: the overlay is open, the mouse is on it
+  40.86    app: rig did state: open=false active=true pinned=false hidden=false
+  41.28    app: rig the own key counted 46 33 times
+  41.28    app: rig did own: open=false active=true pinned=false hidden=false
+  41.43    app: the overlay is shut by overlay.rs:1061
+  41.43    app: overlay where {"areas":[],"words":[]}
+  41.44    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  41.44    app: rig focus game=true overlay=false
+  41.67  FAIL 40 ms from press to press, the overlay's key, Escape, the overlay's key: it ends open, with the keyboard: 1 of 2; began right: true, 44 of 2 presses of its key counted, 32 of 2 to open it, open: true, in front Zed::Window 0x4b007ac of process 4832, game ["+Shift", "-Space", "-Shift", "+Esc", "-Esc", "+Shift", "-Space", "-Shift", "-Space"], the app ["hotkey Shift + Space", "hotkey Shift + Space", "rig focus game=false overlay=true", "the overlay is open, the mouse is on it"]
+  41.79    app: hotkey Shift + Space
+  42.18    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  42.18    app: rig focus game=false overlay=true
+  42.19    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  42.19    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  42.19    app: the overlay's window answered after 397 ms
+  42.23    app: the overlay is open, the mouse is on it
+  42.49    app: rig the own key counted 48 34 times
+  42.49    app: rig did own: open=false active=true pinned=false hidden=false
+  42.98    app: the overlay is shut by overlay.rs:1501
+  42.98    app: overlay where {"areas":[],"words":[]}
+  42.98    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  42.98    app: rig focus game=true overlay=false
+  42.98    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  42.98    app: the overlay's own key, pressed while the overlay came or went
+  43.71    app: rig did state: open=false active=false pinned=false hidden=false
+  43.71    app: rig the own key counted 49 35 times
+  43.71    app: rig did own: open=false active=false pinned=false hidden=false
+  43.99    app: hotkey Shift + Space
+  44.44    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  44.44    app: rig focus game=false overlay=true
+  44.45    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  44.45    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  44.45    app: the overlay's window answered after 461 ms
+  44.49    app: the overlay is open, the mouse is on it
+  44.75    app: rig the own key counted 50 36 times
+  44.75    app: rig did own: open=false active=true pinned=false hidden=false
+  44.90    app: the overlay is shut by overlay.rs:1501
+  44.90    app: overlay where {"areas":[],"words":[]}
+  44.91    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  44.91    app: rig focus game=true overlay=false
+  44.98    app: hotkey Shift + Space
+  44.99    app: rig focus game=false overlay=true
+  44.99    app: keys that nobody held any more counted as down, put right: 0x1b
+  45.02    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  45.02    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  45.03    app: the overlay is open, the mouse is on it
+  45.06    app: the overlay is shut by overlay.rs:1501
+  45.06    app: overlay where {"areas":[],"words":[]}
+  45.07    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  45.07    app: rig focus game=true overlay=false
+  45.60    app: rig did state: open=false active=false pinned=false hidden=false
+  45.81    app: rig the own key counted 51 37 times
+  45.81    app: rig did own: open=false active=false pinned=false hidden=false
+  45.96  PASS 80 ms from press to press, Escape, the overlay's key, Escape: it ends shut, with the game in front: 2 of 2; 
+  46.08    app: hotkey Shift + Space
+  46.54    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  46.54    app: rig focus game=false overlay=true
+  46.55    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  46.55    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  46.55    app: the overlay's window answered after 463 ms
+  46.59    app: the overlay is open, the mouse is on it
+  46.85    app: rig the own key counted 52 38 times
+  46.85    app: rig did own: open=false active=true pinned=false hidden=false
+  47.00    app: the overlay is shut by overlay.rs:1501
+  47.00    app: overlay where {"areas":[],"words":[]}
+  47.01    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  47.01    app: rig focus game=true overlay=false
+  47.01    app: keys that nobody held any more counted as down, put right: 0x1b
+  47.08    app: hotkey Shift + Space
+  47.09    app: rig focus game=false overlay=true
+  47.09    app: keys that nobody held any more counted as down, put right: 0x1b
+  47.12    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  47.12    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  47.13    app: the overlay is open, the mouse is on it
+  47.62    app: rig did state: open=false active=true pinned=false hidden=false
+  47.88    app: rig the own key counted 53 39 times
+  47.88    app: rig did own: open=false active=true pinned=false hidden=false
+  47.92    app: the overlay is shut by overlay.rs:1061
+  47.93    app: overlay where {"areas":[],"words":[]}
+  47.93    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  47.93    app: rig focus game=true overlay=false
+  48.29    app: hotkey Shift + Space
+  48.72    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  48.72    app: rig focus game=false overlay=true
+  48.73    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  48.73    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  48.73    app: the overlay's window answered after 439 ms
+  48.77    app: the overlay is open, the mouse is on it
+  49.03    app: rig the own key counted 55 40 times
+  49.03    app: rig did own: open=false active=true pinned=false hidden=false
+  49.52    app: the overlay is shut by overlay.rs:1501
+  49.52    app: overlay where {"areas":[],"words":[]}
+  49.53    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  49.53    app: rig focus game=true overlay=false
+  49.53    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  49.53    app: the overlay's own key, pressed while the overlay came or went
+  49.54    app: rig focus game=false overlay=true
+  49.55    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  49.58    app: the overlay is open, the mouse is on it
+  49.58    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  49.80    app: rig did state: open=false active=true pinned=false hidden=false
+  50.31    app: rig the own key counted 56 41 times
+  50.31    app: rig did own: open=false active=true pinned=false hidden=false
+  50.46    app: the overlay is shut by overlay.rs:1061
+  50.46    app: overlay where {"areas":[],"words":[]}
+  50.47    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  50.47    app: rig focus game=true overlay=false
+  50.70  PASS 80 ms from press to press, Escape, the overlay's key: it ends open, with the keyboard: 2 of 2; 
+  50.83    app: rig the own key counted 57 41 times
+  50.83    app: rig did own: open=false active=false pinned=false hidden=false
+  50.98    app: hotkey Shift + Space
+  51.23    app: rig focus game=false overlay=true
+  51.23    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  51.23    app: hotkey Shift + Space
+  51.23    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  51.23    app: hotkey Shift + Space
+  51.23    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  51.23    app: rig focus game=true overlay=false
+  51.23    app: hotkey Shift + Space
+  51.76    app: rig did state: open=false active=false pinned=false hidden=false
+  51.91    app: rig the own key counted 59 42 times
+  51.91    app: rig did own: open=false active=false pinned=false hidden=false
+  52.18    app: rig the own key counted 59 42 times
+  52.18    app: rig did own: open=false active=false pinned=false hidden=false
+  52.71    app: hotkey Shift + Space
+  52.71    app: overlay where {"areas":[],"words":[]}
+  52.71    app: hotkey Shift + Space
+  52.71    app: hotkey Shift + Space
+  52.71    app: hotkey Shift + Space
+  52.72    app: rig focus game=false overlay=true
+  52.72    app: keys that nobody held any more counted as down, put right: 0x10, 0xa0
+  52.73    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  52.75    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  52.77    app: the overlay is open, the mouse is on it
+  53.21    app: rig did state: open=false active=true pinned=false hidden=false
+  53.36    app: rig the own key counted 60 43 times
+  53.36    app: rig did own: open=false active=true pinned=false hidden=false
+  53.51    app: the overlay is shut by overlay.rs:1061
+  53.51    app: overlay where {"areas":[],"words":[]}
+  53.52    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  53.52    app: rig focus game=true overlay=false
+  53.75  FAIL 80 ms from press to press, the overlay's key four times: it ends shut, with the game in front: 0 of 2; began right: true, 2 of 4 presses of its key counted, 1 of 2 to open it, open: false, in front WokeActsGame 0x25050c of process 7100, game ["+Shift", "-Space", "-Space", "-Shift", "+Shift", "-Space", "-Shift", "+Shift", "-Space", "-Shift", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "rig focus game=false overlay=true", "hotkey Shift + Space", "hotkey Shift + Space", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false", "hotkey Shift + Space"]; began right: true, 1 of 4 presses of its key counted, 1 of 2 to open it, open: true, in front Zed::Window 0x4b007ac of process 4832, game ["+Shift", "-Space", "-Shift", "+Shift", "-Space", "-Space", "-Shift", "+Shift", "-Space", "-Shift", "+Shift", "-Space", "-Shift"], the app ["hotkey Shift + Space", "hotkey Shift + Space", "hotkey Shift + Space", "hotkey Shift + Space", "rig focus game=false overlay=true", "the overlay is open, the mouse is on it"]
+  53.87    app: rig the own key counted 61 43 times
+  53.87    app: rig did own: open=false active=false pinned=false hidden=false
+  54.03    app: hotkey Shift + Space
+  54.03    app: rig focus game=false overlay=true
+  54.03    app: keys that nobody held any more counted as down, put right: 0x20
+  54.05    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  54.06    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  54.08    app: the overlay is open, the mouse is on it
+  54.10    app: the overlay is shut by overlay.rs:1061
+  54.11    app: overlay where {"areas":[],"words":[]}
+  54.11    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  54.11    app: rig focus game=true overlay=false
+  54.19    app: hotkey Shift + Space
+  54.19    app: rig focus game=false overlay=true
+  54.19    app: keys that nobody held any more counted as down, put right: 0x20
+  54.22    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  54.23    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  54.23    app: the overlay is open, the mouse is on it
+  54.73    app: rig did state: open=false active=true pinned=false hidden=false
+  54.88    app: rig the own key counted 64 45 times
+  54.88    app: rig did own: open=false active=true pinned=false hidden=false
+  55.03    app: the overlay is shut by overlay.rs:1061
+  55.03    app: overlay where {"areas":[],"words":[]}
+  55.03    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  55.03    app: rig focus game=true overlay=false
+  55.39    app: rig the own key counted 65 45 times
+  55.39    app: rig did own: open=false active=false pinned=false hidden=false
+  55.54    app: hotkey Shift + Space
+  55.55    app: rig focus game=false overlay=true
+  55.55    app: keys that nobody held any more counted as down, put right: 0x20
+  55.56    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  55.58    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  55.60    app: the overlay is open, the mouse is on it
+  55.62    app: the overlay is shut by overlay.rs:1061
+  55.62    app: overlay where {"areas":[],"words":[]}
+  55.63    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  55.63    app: rig focus game=true overlay=false
+  55.70    app: hotkey Shift + Space
+  55.71    app: rig focus game=false overlay=true
+  55.71    app: keys that nobody held any more counted as down, put right: 0x20
+  55.72    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  55.74    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  55.76    app: the overlay is open, the mouse is on it
+  56.24    app: rig did state: open=false active=true pinned=false hidden=false
+  56.39    app: rig the own key counted 68 47 times
+  56.39    app: rig did own: open=false active=true pinned=false hidden=false
+  56.54    app: the overlay is shut by overlay.rs:1061
+  56.54    app: overlay where {"areas":[],"words":[]}
+  56.55    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  56.55    app: rig focus game=true overlay=false
+  56.78  PASS 80 ms from press to press, the overlay's key three times: it ends open, with the keyboard: 2 of 2; 
+  56.90    app: rig the own key counted 69 47 times
+  56.90    app: rig did own: open=false active=false pinned=false hidden=false
+  57.06    app: hotkey Shift + Space
+  57.07    app: rig focus game=false overlay=true
+  57.07    app: keys that nobody held any more counted as down, put right: 0x20
+  57.09    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  57.09    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  57.12    app: the overlay is open, the mouse is on it
+  57.13    app: the overlay is shut by overlay.rs:1501
+  57.14    app: overlay where {"areas":[],"words":[]}
+  57.14    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  57.14    app: rig focus game=true overlay=false
+  57.67    app: rig did state: open=false active=false pinned=false hidden=false
+  57.88    app: rig the own key counted 70 48 times
+  57.88    app: rig did own: open=false active=false pinned=false hidden=false
+  58.15    app: rig the own key counted 70 48 times
+  58.15    app: rig did own: open=false active=false pinned=false hidden=false
+  58.30    app: hotkey Shift + Space
+  58.62    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  58.62    app: Windows refused to change who is in front: in front is the game (0x25050c), the overlay is open; joined to its thread, error 0, 313 ms after a hotkey, let go by now
+  58.62    app: the overlay's window answered after 312 ms
+  58.66    app: the overlay asked joined to the game and the overlay: given, 41 ms
+  58.66    app: rig focus game=false overlay=true
+  58.66    app: keys that nobody held any more counted as down, put right: 0x1b
+  58.66    app: Escape right after the overlay's key, before the overlay was in front: it shuts
+  58.66    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  58.66    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  58.66    app: rig focus game=true overlay=false
+  58.92    app: rig did state: open=false active=false pinned=false hidden=false
+  59.07    app: rig the own key counted 71 49 times
+  59.07    app: rig did own: open=false active=false pinned=false hidden=false
+  59.22  PASS 80 ms from press to press, the overlay's key, Escape: it ends shut, with the game in front: 2 of 2; 
+  59.34    app: rig the own key counted 71 49 times
+  59.34    app: rig did own: open=false active=false pinned=false hidden=false
+  59.50    app: hotkey Shift + Space
+  59.50    app: overlay where {"areas":[],"words":[]}
+  59.91    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  59.91    app: rig focus game=false overlay=true
+  59.91    app: Escape right after the overlay's key, before the overlay was in front: it shuts
+  59.91    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  59.91    app: rig focus game=true overlay=false
+  59.91    app: hotkey Shift + Space
+  59.92    app: the overlay (0x4b007ac) is made active while shut: in front is the game (0x25050c), the overlay is shut
+  59.92    app: the overlay's window answered after 416 ms
+  59.93    app: rig focus game=false overlay=true
+  59.94    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  59.97    app: the overlay is open, the mouse is on it
+  59.97    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  60.20    app: rig did state: open=false active=true pinned=false hidden=false
+  60.70    app: rig the own key counted 73 51 times
+  60.70    app: rig did own: open=false active=true pinned=false hidden=false
+  60.71    app: the overlay is shut by overlay.rs:1061
+  60.71    app: overlay where {"areas":[],"words":[]}
+  60.71    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  60.71    app: rig focus game=true overlay=false
+  60.79    app: memory a minute after launch: 62 MB (app 62)
+  61.04    app: rig the own key counted 74 51 times
+  61.04    app: rig did own: open=false active=false pinned=false hidden=false
+  61.19    app: hotkey Shift + Space
+  61.20    app: rig focus game=false overlay=true
+  61.22    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  61.23    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  61.25    app: the overlay is open, the mouse is on it
+  61.27    app: the overlay is shut by overlay.rs:1501
+  61.27    app: overlay where {"areas":[],"words":[]}
+  61.27    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  61.27    app: rig focus game=true overlay=false
+  61.35    app: hotkey Shift + Space
+  61.35    app: rig focus game=false overlay=true
+  61.35    app: keys that nobody held any more counted as down, put right: 0x1b
+  61.38    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  61.39    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  61.41    app: the overlay is open, the mouse is on it
+  61.89    app: rig did state: open=false active=true pinned=false hidden=false
+  62.04    app: rig the own key counted 76 53 times
+  62.04    app: rig did own: open=false active=true pinned=false hidden=false
+  62.19    app: the overlay is shut by overlay.rs:1061
+  62.19    app: overlay where {"areas":[],"words":[]}
+  62.20    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  62.20    app: rig focus game=true overlay=false
+  62.43  FAIL 80 ms from press to press, the overlay's key, Escape, the overlay's key: it ends open, with the keyboard: 1 of 2; began right: true, 18446744073709551544 of 2 presses of its key counted, 18446744073709551566 of 2 to open it, open: true, in front Zed::Window 0x4b007ac of process 4832, game ["+Shift", "-Space", "-Space", "-Shift", "+Esc", "-Esc", "+Shift", "-Space", "-Shift", "-Space"], the app ["hotkey Shift + Space", "the overlay's window didn't answer within 250 ms: the keys go on without it", "rig focus game=false overlay=true", "Escape right after the overlay's key, before the overlay was in front: it shuts", "another one in front: in front is the game (0x25050c), the overlay is shut", "rig focus game=true overlay=false", "hotkey Shift + Space", "the overlay (0x4b007ac) is made active while shut: in front is the game (0x25050c), the overlay is shut", "the overlay's window answered after 416 ms", "rig focus game=false overlay=true", "the overlay is open, the mouse is on it"]
+  62.55    app: hotkey Shift + Space
+  62.57    app: rig focus game=false overlay=true
+  62.57    app: keys that nobody held any more counted as down, put right: 0x20
+  62.59    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  62.61    app: the overlay is open, the mouse is on it
+  62.62    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  63.45    app: the overlay is shut by overlay.rs:1061
+  63.45    app: overlay where {"areas":[],"words":[]}
+  63.46    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  63.46    app: rig focus game=true overlay=false
+  63.48    app: hotkey Shift + Space
+  64.91  FAIL the overlay's key held for a second opens it, once: ours in front at each repeat [true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false], then WokeActsGame 0x25050c of process 7100
+  64.91    app: rig did state: open=false active=false pinned=false hidden=false
+  65.04    app: hotkey Shift + Space
+  65.05    app: rig focus game=false overlay=true
+  65.05    app: keys that nobody held any more counted as down, put right: 0x20
+  65.07    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  65.08    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  65.10    app: the overlay is open, the mouse is on it
+  65.78    app: the overlay is shut by overlay.rs:1061
+  65.78    app: overlay where {"areas":[],"words":[]}
+  65.78    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  65.78    app: rig focus game=true overlay=false
+  66.28    app: hotkey Shift + Space
+  67.66    app: rig did state: open=false active=false pinned=false hidden=false
+  67.81  PASS held with the overlay open it shuts it, once: open at first: true, the game in front at each repeat [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true], then WokeActsGame 0x25050c of process 7100
+  67.81  PASS no key stuck after the overlay's key held: the game was told of no end of [], and may be of ["Shift", "Esc", "Space"], as with an overlay that doesn't hang; up as it got the keyboard back: []; Windows says []
+  67.93    app: hotkey Ctrl + D
+  67.93    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 2 ms
+  67.93    app: check: copied 3.1 ms, built 3.7 ms
+  67.93    app: shown 4 ms after the key
+  67.94    app: overlay where {"areas":[["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  67.95    app: rig focus game=false overlay=true
+  67.95    app: keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0
+  67.97    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  67.97    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,118]],["filters",[928,68,641,36]],["name",[928,68,216,36]],["search",[929,117,118,37]],["bulk",[1055,117,140,37]],["trade",[1476,118,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,170]],["edge-bottom",[900,188,697,7]],["corner",[1591,177,18,18]]],"words":[["Black Mórrigan",[928,68,216,36]],["league Standard",[1189,1,119,60]]]}
+  67.98  PASS after all that: the next check key opens the check: ["hotkey Ctrl + D", "item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 2 ms", "check: copied 3.1 ms, built 3.7 ms", "shown 4 ms after the key", "overlay where {\"areas\":[[\"scroll\",[904,61,689,118]],[\"filters\",[928,68,641,36]],[\"name\",[928,68,216,36]],[\"search\",[929,117,118,37]],[\"bulk\",[1055,117,140,37]],[\"trade\",[1476,118,92,34]],[\"bar\",[888,1,721,60]],[\"league\",[1189,1,119,60]],[\"pin\",[975,10,36,36]],[\"look\",[1459,10,36,36]],[\"close\",[1561,11,33,33]],[\"edge-right\",[1602,13,7,170]],[\"edge-bottom\",[900,188,697,7]],[\"corner\",[1591,177,18,18]]],\"words\":[[\"Black Mórrigan\",[928,68,216,36]],[\"league Standard\",[1189,1,119,60]]]}", "rig focus game=false overlay=true", "keys that nobody held any more counted as down, put right: 0x10, 0x20, 0xa0"], on screen: true, in front Zed::Window 0x4b007ac of process 4832
+  67.98    app: rescue hotkey: clicks go back to the game
+  67.98    app: another one in front: in front is the game (0x25050c), the overlay is shut
+  67.98    app: rig focus game=true overlay=false
+  67.98    app: overlay where {"areas":[],"words":[]}
+  68.02  PASS after all that: and the rescue key shuts it: Some(0) ms, in front WokeActsGame 0x25050c of process 7100
+  68.32    app: rig did areas off: open=false active=false pinned=false hidden=false
+  68.47    app: rig did restore on: open=false active=false pinned=false hidden=false
+  68.74    app: rig did state: open=false active=false pinned=false hidden=false
+  68.90  ## end fast-keys rested
+  69.22  ## left keys=[] clipboard=put back

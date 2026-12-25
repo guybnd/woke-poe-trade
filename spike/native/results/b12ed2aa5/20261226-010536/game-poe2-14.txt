@@ -1,0 +1,124 @@
+   0.02  ## screen 2560 1440 144
+   0.79  ## app 18776 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 2" --rig --key "item-check.hotkey=Alt + I"
+   1.13    app: marks say {}
+   1.13    app: overlay where {"areas":[],"words":[]}
+   1.13    app: dock where {"areas":[],"words":[]}
+   1.13    app: filters where …\data\game-poe2-14-20\user\Documents\My Games\Path of Exile
+   1.13    app: tools: nothing needs the page with no tool open
+   1.13    app: game: Woke test 2
+   1.13    app: filters where …\data\game-poe2-14-20\user\Documents\My Games\Path of Exile 2
+   1.14    app: filters where …\data\game-poe2-14-20\user\Documents\My Games\Path of Exile 2
+   1.14    app: error [GameConfig] Failed to find game configuration file in the default location.
+   1.14    app: filters where …\data\game-poe2-14-20\user\Documents\My Games\Path of Exile 2
+   1.14    app: filters where …\data\game-poe2-14-20\user\Documents\My Games\Path of Exile 2
+   1.14    app: filters where …\data\game-poe2-14-20\user\Documents\My Games\Path of Exile 2
+   1.15    app: info [game log] PoE 2: follows …\data\game-poe2-14-20\poe2\Client.txt from 497
+   1.15    app: data: read in 10.4 ms
+   1.18    app: overlay where {"areas":[["scroll",[904,61,689,660]],["filters",[928,68,641,578]],["name",[928,68,201,36]],["rarity",[1137,69,112,34]],["corrupted",[929,114,192,34]],["num-4",[1404,69,162,23]],["word",[1416,67,30,27]],["less",[1504,65,18,31]],["box ",[1523,65,21,31]],["more",[1545,65,18,31]],["num-6",[1404,97,162,23]],["word",[1416,94,53,29]],["swap",[1470,102,20,13]],["less",[1492,92,18,32]],["box ",[1511,93,33,31]],["more",[1545,92,18,32]],["num-11",[1404,125,162,23]],["word",[1416,122,66,29]],["less",[1492,120,18,32]],["box ",[1511,121,33,31]],["more",[1545,120,18,32]],["armour",[930,176,542,45]],["chip-8",[1480,176,87,45]],["row-1",[930,242,637,87]],["tier-1",[936,255,30,27]],["text",[1169,251,153,29]],["compared-1",[1356,258,41,21]],["min-1",[1411,252,70,34]],["box min",[1411,253,70,31]],["max-1",[1484,252,70,34]],["box max",[1484,253,70,31]],["any-value-1",[1383,252,26,34]],["slider-1",[1020,300,324,13]],["Any",[1412,295,45,23]],["Near",[1457,295,51,23]],["Top",[1509,295,44,23]],["empty-3",[1472,360,89,22]],["row-5",[929,386,639,38]],["tier-5",[938,391,30,27]],["words-5",[1131,390,249,30]],["row-6",[929,424,639,38]],["tier-6",[938,429,30,27]],["words-6",[1173,428,165,30]],["empty-4",[1472,470,89,22]],["row-2",[930,500,637,87]],["tier-2",[936,513,30,27]],["text",[1121,509,249,29]],["min-2",[1411,510,70,34]],["box min",[1411,511,70,31]],["max-2",[1484,510,70,34]],["box max",[1484,511,70,31]],["any-value-2",[1383,510,26,34]],["slider-2",[1003,558,358,13]],["Any",[1412,553,45,23]],["Near",[1457,553,51,23]],["Top",[1509,553,44,23]],["add-0",[920,591,551,45]],["box Add a mod to search for…",[968,595,464,41]],["new-group",[1481,599,95,32]],["all",[939,148,49,29]],["fold",[998,148,119,29]],["all-Base",[1127,150,54,24]],["all-Any",[1182,150,50,24]],["all-Near",[1233,150,60,24]],["all-Top",[1294,150,48,24]],["all-By value",[1343,150,109,24]],["search",[929,659,118,37]],["bulk",[1055,659,140,37]],["trade",[1476,660,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,712]],["edge-bottom",[900,730,697,7]],["corner",[1591,719,18,18]]],"words":[["Body Armour",[928,68,177,36]],["3",[1523,65,21,31]],["80",[1511,93,33,31]],["20",[1511,121,33,31]],["Armour: #",[1175,251,141,29]],["2959",[1411,253,70,31]],["",[1484,253,70,31]],["#% increased Armour",[1131,390,249,30]],["# to Armour",[1173,428,165,30]],["+# total to Strength ",[1127,509,237,29]],["31",[1411,511,70,31]],["",[1484,511,70,31]],["",[968,595,464,41]],["league Standard",[1189,1,119,60]]]}
+   1.18    app: ready
+   9.75    app: no event told who is in front: Game, the app had Seen { game: false, open: false, kept: false, typing: false }
+   9.75    app: another one in front: in front is the game (0x36050c), the overlay is shut
+   9.75    app: rig focus game=true overlay=false
+   9.75    app: window kept up by: nothing
+  10.01  ## ready
+  10.13    app: rig did restore on: open=false active=false pinned=false hidden=false
+  10.41    app: hotkey Shift + Space
+  10.41    app: overlay where {"areas":[],"words":[]}
+  10.42    app: rig focus game=false overlay=true
+  10.44    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  10.45    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  10.75    app: rig did state: open=false active=true pinned=false hidden=false
+  10.90  PASS a long step: its own key opens the overlay, in front: open: true, on screen: true, in front Zed::Window 0x9a303a8 of process 18776
+  11.22    app: rig hangs
+  11.92    app: rig did hang 700: open=false active=true pinned=false hidden=false
+  12.35    app: rig did state: open=false active=true pinned=false hidden=false
+  12.50  PASS a step of 0.7 s is no hang: the overlay stays open and in front: open: true, in front Zed::Window 0x9a303a8 of process 18776
+  12.70    app: the overlay is shut by overlay.rs:1061
+  12.70    app: overlay where {"areas":[],"words":[]}
+  12.71    app: another one in front: in front is the game (0x36050c), the overlay is shut
+  12.71    app: rig focus game=true overlay=false
+  12.83    app: hotkey Shift + Space
+  12.84    app: rig focus game=false overlay=true
+  12.84    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  12.87    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  12.89    app: the overlay is open, the mouse is on it
+  13.17    app: rig did state: open=false active=true pinned=false hidden=false
+  13.32  PASS the overlay opened by its key and shut with Escape: its own key opens the overlay, in front: open: true, on screen: true, in front Zed::Window 0x9a303a8 of process 18776
+  13.32    app: the overlay is shut by overlay.rs:1501
+  13.32    app: overlay where {"areas":[],"words":[]}
+  13.33    app: another one in front: in front is the game (0x36050c), the overlay is shut
+  13.33    app: rig focus game=true overlay=false
+  13.66  PASS the overlay opened by its key and shut with Escape: the game has the front: Some(0) ms, in front WokeActsGame 0x36050c of process 13664
+  13.66  PASS no key stuck after the overlay opened by its key and shut with Escape: the game was told of no end of ["Shift"], and may be of ["Shift"], as with an overlay that doesn't hang; up as it got the keyboard back: ["Shift"]; Windows says []
+  13.78    app: hotkey Shift + Space
+  14.15    app: the overlay's window didn't answer within 250 ms: the keys go on without it
+  14.16    app: rig focus game=false overlay=true
+  14.16    app: keys that nobody held any more counted as down, put right: 0x1b
+  14.16    app: the overlay's window answered after 377 ms
+  14.18    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  14.21    app: the overlay is open, the mouse is on it
+  14.21    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  14.45    app: rig did state: open=false active=true pinned=false hidden=false
+  14.60  PASS the overlay hangs and nobody presses the rescue key: its own key opens the overlay, in front: open: true, on screen: true, in front Zed::Window 0x9a303a8 of process 18776
+  14.95    app: rig hangs
+  15.80  PASS the overlay hangs and nobody presses the rescue key: the game has the front within 2 s: Some(1197) ms, in front WokeActsGame 0x36050c of process 13664
+  16.55  PASS the overlay hangs and nobody presses the rescue key: a click is the game's: ["press", "let go"], in front WokeActsGame 0x36050c of process 13664
+  17.09  PASS the overlay hangs and nobody presses the rescue key: a chat key types in the game, once: ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"]
+  20.95    app: rig did hang 6000: open=false active=true pinned=false hidden=false
+  20.95    app: rig did state: open=false active=true pinned=false hidden=false
+  20.95    app: the overlay hasn't answered for a second: clicks and keys go back to the game
+  20.96    app: another one in front: in front is the game (0x36050c), the overlay is shut
+  20.96    app: rig focus game=true overlay=false
+  20.96    app: 1 of our windows taken off the screen in 0.6 ms: 1 hang
+  20.96    app: hotkey F5
+  20.96    app: the overlay's window answered after 5160 ms
+  20.96    app: overlay where {"areas":[],"words":[]}
+  20.96    app: a window's pictures: read ahead in 2.9 ms
+  22.46    app: rig did state: open=false active=false pinned=false hidden=false
+  22.61  PASS the overlay hangs and nobody presses the rescue key: once it answers nothing opens, and the game keeps the front: rig did state: open=false active=false pinned=false hidden=false, in front meanwhile {}
+  22.92  PASS no key stuck after the overlay hangs and nobody presses the rescue key: the game was told of no end of [], and may be of ["Shift"], as with an overlay that doesn't hang; up as it got the keyboard back: []; Windows says []
+  23.29  PASS the overlay hangs and nobody presses the rescue key, once it answers: a click is the game's: ["press", "let go"], in front WokeActsGame 0x36050c of process 13664
+  23.29    app: hotkey F5
+  23.83  PASS the overlay hangs and nobody presses the rescue key, once it answers: a chat key types in the game, once: ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"]
+  23.95    app: hotkey Shift + Space
+  23.96    app: rig focus game=false overlay=true
+  23.98    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  23.99    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-18",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  24.02    app: the overlay is open, the mouse is on it
+  24.29    app: rig did state: open=false active=true pinned=false hidden=false
+  24.44  PASS the overlay hangs and nobody presses the rescue key, afterwards: its own key opens the overlay, in front: open: true, on screen: true, in front Zed::Window 0x9a303a8 of process 18776
+  24.44    app: the overlay is shut by overlay.rs:1061
+  24.44    app: overlay where {"areas":[],"words":[]}
+  24.45    app: another one in front: in front is the game (0x36050c), the overlay is shut
+  24.45    app: rig focus game=true overlay=false
+  24.48  PASS the overlay hangs and nobody presses the rescue key, afterwards: the same key shuts it: Some(0) ms, in front WokeActsGame 0x36050c of process 13664
+  24.60    app: window kept up by: rig
+  24.60    app: rig did areas on: open=false active=false pinned=false hidden=false
+  24.75    app: rig over [1]
+  24.79    app: rig hover 1 true
+  24.88    app: rig hangs
+  27.12  PASS the overlay hangs with the mouse on the dock: after two seconds a click there is the game's: ["press", "let go"], in front WokeActsGame 0x36050c of process 13664
+  27.61  PASS the overlay hangs with the mouse on the dock: also when the mouse comes back: ["press", "let go"]
+  29.88    app: rig did hang 5000: open=false active=false pinned=false hidden=false
+  29.88    app: rig hover 1 false
+  29.88    app: the overlay hasn't answered for a second: clicks and keys go back to the game
+  29.88    app: 1 of our windows taken off the screen in 0.2 ms: 1 hang
+  29.88    app: rig over []
+  32.23    app: rig over [1]
+  32.37    app: rig hover 1 true
+  32.67    app: rig click 1
+  32.67    app: rig pressed 1 at 200,250
+  32.74    app: rig let go outside 2
+  32.74    app: rig let go outside 3
+  32.74    app: rig let go 1
+  32.74    app: click on a place: in front is the game (0x36050c), the overlay is shut
+  32.90  PASS the overlay hangs with the mouse on the dock: once it answers the place is on screen and works again: app ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place: in front is the game (0x36050c), the overlay is shut"], game [], on screen: true
+  32.90    app: window kept up by: nothing
+  32.90    app: rig did areas off: open=false active=false pinned=false hidden=false
+  32.90    app: rig over []
+  33.17  PASS no key stuck after the overlay hangs with the mouse on the dock: the game thinks [], Windows says []
+  33.17    app: rig did areas off: open=false active=false pinned=false hidden=false
+  33.32    app: rig did restore on: open=false active=false pinned=false hidden=false
+  33.77    app: rig did state: open=false active=false pinned=false hidden=false
+  33.92  ## end hung-alone rested
+  34.24  ## left keys=[] clipboard=put back

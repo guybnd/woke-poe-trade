@@ -1,0 +1,124 @@
+   0.02  ## screen 2560 1440 144
+   0.77  ## app 2368 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 2" --rig --key "item-check.hotkey=Alt + I"
+   1.09    app: marks say {}
+   1.09    app: overlay where {"areas":[],"words":[]}
+   1.09    app: dock where {"areas":[],"words":[]}
+   1.09    app: filters where …\data\game-poe2-16-22\user\Documents\My Games\Path of Exile
+   1.09    app: tools: nothing needs the page with no tool open
+   1.09    app: game: Woke test 2
+   1.09    app: filters where …\data\game-poe2-16-22\user\Documents\My Games\Path of Exile 2
+   1.10    app: filters where …\data\game-poe2-16-22\user\Documents\My Games\Path of Exile 2
+   1.10    app: error [GameConfig] Failed to find game configuration file in the default location.
+   1.10    app: filters where …\data\game-poe2-16-22\user\Documents\My Games\Path of Exile 2
+   1.10    app: filters where …\data\game-poe2-16-22\user\Documents\My Games\Path of Exile 2
+   1.10    app: filters where …\data\game-poe2-16-22\user\Documents\My Games\Path of Exile 2
+   1.10    app: info [game log] PoE 2: follows …\data\game-poe2-16-22\poe2\Client.txt from 497
+   1.11    app: data: read in 10.9 ms
+   1.14    app: overlay where {"areas":[["scroll",[904,61,689,660]],["filters",[928,68,641,578]],["name",[928,68,201,36]],["rarity",[1137,69,112,34]],["corrupted",[929,114,192,34]],["num-4",[1404,69,162,23]],["word",[1416,67,30,27]],["less",[1504,65,18,31]],["box ",[1523,65,21,31]],["more",[1545,65,18,31]],["num-6",[1404,97,162,23]],["word",[1416,94,53,29]],["swap",[1470,102,20,13]],["less",[1492,92,18,32]],["box ",[1511,93,33,31]],["more",[1545,92,18,32]],["num-11",[1404,125,162,23]],["word",[1416,122,66,29]],["less",[1492,120,18,32]],["box ",[1511,121,33,31]],["more",[1545,120,18,32]],["armour",[930,176,542,45]],["chip-8",[1480,176,87,45]],["row-1",[930,242,637,87]],["tier-1",[936,255,30,27]],["text",[1169,251,153,29]],["compared-1",[1356,258,41,21]],["min-1",[1411,252,70,34]],["box min",[1411,253,70,31]],["max-1",[1484,252,70,34]],["box max",[1484,253,70,31]],["any-value-1",[1383,252,26,34]],["slider-1",[1020,300,324,13]],["Any",[1412,295,45,23]],["Near",[1457,295,51,23]],["Top",[1509,295,44,23]],["empty-3",[1472,360,89,22]],["row-5",[929,386,639,38]],["tier-5",[938,391,30,27]],["words-5",[1131,390,249,30]],["row-6",[929,424,639,38]],["tier-6",[938,429,30,27]],["words-6",[1173,428,165,30]],["empty-4",[1472,470,89,22]],["row-2",[930,500,637,87]],["tier-2",[936,513,30,27]],["text",[1121,509,249,29]],["min-2",[1411,510,70,34]],["box min",[1411,511,70,31]],["max-2",[1484,510,70,34]],["box max",[1484,511,70,31]],["any-value-2",[1383,510,26,34]],["slider-2",[1003,558,358,13]],["Any",[1412,553,45,23]],["Near",[1457,553,51,23]],["Top",[1509,553,44,23]],["add-0",[920,591,551,45]],["box Add a mod to search for…",[968,595,464,41]],["new-group",[1481,599,95,32]],["all",[939,148,49,29]],["fold",[998,148,119,29]],["all-Base",[1127,150,54,24]],["all-Any",[1182,150,50,24]],["all-Near",[1233,150,60,24]],["all-Top",[1294,150,48,24]],["all-By value",[1343,150,109,24]],["search",[929,659,118,37]],["bulk",[1055,659,140,37]],["trade",[1476,660,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,712]],["edge-bottom",[900,730,697,7]],["corner",[1591,719,18,18]]],"words":[["Body Armour",[928,68,177,36]],["3",[1523,65,21,31]],["80",[1511,93,33,31]],["20",[1511,121,33,31]],["Armour: #",[1175,251,141,29]],["2959",[1411,253,70,31]],["",[1484,253,70,31]],["#% increased Armour",[1131,390,249,30]],["# to Armour",[1173,428,165,30]],["+# total to Strength ",[1127,509,237,29]],["31",[1411,511,70,31]],["",[1484,511,70,31]],["",[968,595,464,41]],["league Standard",[1189,1,119,60]]]}
+   1.14    app: ready
+   9.45    app: no event told who is in front: Game, the app had Seen { game: false, open: false, kept: false, typing: false }
+   9.46    app: another one in front: in front is the game (0x6f10256), the overlay is shut
+   9.46    app: rig focus game=true overlay=false
+   9.46    app: window kept up by: nothing
+   9.71  ## ready
+   9.93    app: hotkey Shift + Space
+   9.93    app: overlay where {"areas":[],"words":[]}
+  10.29    app: rig focus game=false overlay=true
+  10.29    app: rescue hotkey: clicks go back to the game
+  10.29    app: another one in front: in front is the game (0x6f10256), the overlay is shut
+  10.29    app: rig focus game=true overlay=false
+  10.42    app: hotkey F5
+  10.46  PASS the game hangs: the overlay's key and the one after it are heard at once: the overlay's 0 ms, F5 0 ms, in front WokeActsGame 0x6f10256 of process 17588
+  11.38    app: a window's pictures: read ahead in 2.8 ms
+  14.46  PASS no key stuck after a hung game: the game thinks [], Windows says []
+  18.08  PASS a program that promised a text hangs, and no key of ours: another program than this app holds the clipboard, or nobody: a copy of the stand-in's own got it after Some(3402) ms, held till then by {"a program Windows won't name"}, and had it empty after Some(0) ms more
+  21.77    app: rig did restore on: open=false active=false pinned=false hidden=false
+  22.05    app: what was copied last can't be kept: its program doesn't answer
+  22.05    app: hotkey Ctrl + D
+  22.21  NOTE the clipboard was busy: a program Windows won't name has it open
+  22.50    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard didn't change
+  22.51    app: the clipboard is held open by a program Windows won't name
+  22.51    app: no item text for price-check
+  22.51    app: a note was shown
+  22.51    app: note: Another program is using the clipboard. Try again.
+  22.51    app: window kept up by: dock
+  22.51    app: dock over the game: a note
+  22.51    app: overlay where {"areas":[],"words":[["Another program is using the clipboard. Try again.",[1107,1345,351,27]]]}
+  22.93  PASS a program that promised a text hangs, and nobody can copy: the check key is heard at once, only copies, and says why nothing came: heard after 21 ms, ["what was copied last can't be kept: its program doesn't answer", "hotkey Ctrl + D", "item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard didn't change", "the clipboard is held open by a program Windows won't name", "no item text for price-check", "a note was shown", "note: Another program is using the clipboard. Try again.", "window kept up by: dock", "dock over the game: a note", "overlay where {\"areas\":[],\"words\":[[\"Another program is using the clipboard. Try again.\",[1107,1345,351,27]]]}"], ["+Ctrl", "-D", "-D", "-Ctrl", "+Ctrl", "+C", "-C", "-Ctrl"]
+  22.94    app: rescue hotkey: clicks go back to the game
+  26.98  PASS no key stuck after a hung program: the game thinks [], Windows says []
+  27.10    app: hotkey Ctrl + D
+  27.10    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 2 ms
+  27.10    app: check: copied 4.0 ms, built 5.1 ms
+  27.10    app: shown 5 ms after the key
+  27.11    app: overlay where {"areas":[["scroll",[904,61,689,439]],["filters",[928,68,641,357]],["name",[928,68,231,36]],["rarity",[1167,69,127,34]],["corrupted",[929,114,192,34]],["uncatalysed",[1130,114,153,34]],["num-6",[1440,69,126,34]],["word",[1452,70,38,32]],["less",[1492,70,18,32]],["box ",[1511,70,33,31]],["more",[1545,70,18,32]],["row-1",[930,179,637,49]],["tier-1",[936,192,30,27]],["text",[1082,188,326,29]],["row-2",[930,236,637,49]],["tier-2",[936,249,30,27]],["text",[1093,245,305,29]],["row-3",[930,312,637,54]],["tier-3",[936,325,30,27]],["text",[1100,321,290,29]],["min-3",[1411,322,70,34]],["box min",[1411,323,70,31]],["max-3",[1484,322,70,34]],["box max",[1484,323,70,31]],["any-value-3",[1383,322,26,34]],["add-0",[920,370,551,45]],["box Add a mod to search for…",[968,374,464,41]],["new-group",[1481,378,95,32]],["all",[939,148,49,29]],["fold",[998,148,119,29]],["all-Base",[1127,150,54,24]],["all-Any",[1182,150,50,24]],["all-Near",[1233,150,60,24]],["search",[929,438,118,37]],["bulk",[1055,438,140,37]],["trade",[1476,439,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["craft",[1417,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,491]],["edge-bottom",[900,509,697,7]],["corner",[1591,498,18,18]]],"words":[["Twisted Amulet",[928,68,207,36]],["75",[1511,70,33,31]],["Allocates Touch of the Grave",[1088,188,314,29]],["Allocates Shattering Claws",[1099,245,293,29]],["# Prefix Modifier allowed",[1106,321,278,29]],["-1",[1411,323,70,31]],["",[1484,323,70,31]],["",[968,374,464,41]],["league Standard",[1189,1,119,60]],["Another program is using the clipboard. Try again.",[1107,1345,351,27]]]}
+  27.12    app: rig focus game=false overlay=true
+  27.12    app: window kept up by: a price check, the open overlay
+  27.12    app: dock over the game: put away
+  27.12    app: overlay where {"areas":[["row-grip",[1280,1325,22,40]],["scroll",[904,61,689,439]],["filters",[928,68,641,357]],["name",[928,68,231,36]],["rarity",[1167,69,127,34]],["corrupted",[929,114,192,34]],["uncatalysed",[1130,114,153,34]],["num-6",[1440,69,126,34]],["word",[1452,70,38,32]],["less",[1492,70,18,32]],["box ",[1511,70,33,31]],["more",[1545,70,18,32]],["row-1",[930,179,637,49]],["tier-1",[936,192,30,27]],["text",[1082,188,326,29]],["row-2",[930,236,637,49]],["tier-2",[936,249,30,27]],["text",[1093,245,305,29]],["row-3",[930,312,637,54]],["tier-3",[936,325,30,27]],["text",[1100,321,290,29]],["min-3",[1411,322,70,34]],["box min",[1411,323,70,31]],["max-3",[1484,322,70,34]],["box max",[1484,323,70,31]],["any-value-3",[1383,322,26,34]],["add-0",[920,370,551,45]],["box Add a mod to search for…",[968,374,464,41]],["new-group",[1481,378,95,32]],["all",[939,148,49,29]],["fold",[998,148,119,29]],["all-Base",[1127,150,54,24]],["all-Any",[1182,150,50,24]],["all-Near",[1233,150,60,24]],["search",[929,438,118,37]],["bulk",[1055,438,140,37]],["trade",[1476,439,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["craft",[1417,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,491]],["edge-bottom",[900,509,697,7]],["corner",[1591,498,18,18]]],"words":[["Twisted Amulet",[928,68,207,36]],["75",[1511,70,33,31]],["Allocates Touch of the Grave",[1088,188,314,29]],["Allocates Shattering Claws",[1099,245,293,29]],["# Prefix Modifier allowed",[1106,321,278,29]],["-1",[1411,323,70,31]],["",[1484,323,70,31]],["",[968,374,464,41]],["league Standard",[1189,1,119,60]],["Another program is using the clipboard. Try again.",[1107,1345,351,27]]]}
+  27.14    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,439]],["filters",[928,68,641,357]],["name",[928,68,231,36]],["rarity",[1167,69,127,34]],["corrupted",[929,114,192,34]],["uncatalysed",[1130,114,153,34]],["num-6",[1440,69,126,34]],["word",[1452,70,38,32]],["less",[1492,70,18,32]],["box ",[1511,70,33,31]],["more",[1545,70,18,32]],["row-1",[930,179,637,49]],["tier-1",[936,192,30,27]],["text",[1082,188,326,29]],["row-2",[930,236,637,49]],["tier-2",[936,249,30,27]],["text",[1093,245,305,29]],["row-3",[930,312,637,54]],["tier-3",[936,325,30,27]],["text",[1100,321,290,29]],["min-3",[1411,322,70,34]],["box min",[1411,323,70,31]],["max-3",[1484,322,70,34]],["box max",[1484,323,70,31]],["any-value-3",[1383,322,26,34]],["add-0",[920,370,551,45]],["box Add a mod to search for…",[968,374,464,41]],["new-group",[1481,378,95,32]],["all",[939,148,49,29]],["fold",[998,148,119,29]],["all-Base",[1127,150,54,24]],["all-Any",[1182,150,50,24]],["all-Near",[1233,150,60,24]],["search",[929,438,118,37]],["bulk",[1055,438,140,37]],["trade",[1476,439,92,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["craft",[1417,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,491]],["edge-bottom",[900,509,697,7]],["corner",[1591,498,18,18]]],"words":[["Twisted Amulet",[928,68,207,36]],["75",[1511,70,33,31]],["Allocates Touch of the Grave",[1088,188,314,29]],["Allocates Shattering Claws",[1099,245,293,29]],["# Prefix Modifier allowed",[1106,321,278,29]],["-1",[1411,323,70,31]],["",[1484,323,70,31]],["",[968,374,464,41]],["league Standard",[1189,1,119,60]],["Another program is using the clipboard. Try again.",[1107,1281,351,27]]]}
+  27.15  PASS once the hung program answers: the next check key opens the check: ["hotkey Ctrl + D", "item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard changed after 2 ms", "check: copied 4.0 ms, built 5.1 ms", "shown 5 ms after the key", "overlay where {\"areas\":[[\"scroll\",[904,61,689,439]],[\"filters\",[928,68,641,357]],[\"name\",[928,68,231,36]],[\"rarity\",[1167,69,127,34]],[\"corrupted\",[929,114,192,34]],[\"uncatalysed\",[1130,114,153,34]],[\"num-6\",[1440,69,126,34]],[\"word\",[1452,70,38,32]],[\"less\",[1492,70,18,32]],[\"box \",[1511,70,33,31]],[\"more\",[1545,70,18,32]],[\"row-1\",[930,179,637,49]],[\"tier-1\",[936,192,30,27]],[\"text\",[1082,188,326,29]],[\"row-2\",[930,236,637,49]],[\"tier-2\",[936,249,30,27]],[\"text\",[1093,245,305,29]],[\"row-3\",[930,312,637,54]],[\"tier-3\",[936,325,30,27]],[\"text\",[1100,321,290,29]],[\"min-3\",[1411,322,70,34]],[\"box min\",[1411,323,70,31]],[\"max-3\",[1484,322,70,34]],[\"box max\",[1484,323,70,31]],[\"any-value-3\",[1383,322,26,34]],[\"add-0\",[920,370,551,45]],[\"box Add a mod to search for…\",[968,374,464,41]],[\"new-group\",[1481,378,95,32]],[\"all\",[939,148,49,29]],[\"fold\",[998,148,119,29]],[\"all-Base\",[1127,150,54,24]],[\"all-Any\",[1182,150,50,24]],[\"all-Near\",[1233,150,60,24]],[\"search\",[929,438,118,37]],[\"bulk\",[1055,438,140,37]],[\"trade\",[1476,439,92,34]],[\"bar\",[888,1,721,60]],[\"league\",[1189,1,119,60]],[\"pin\",[975,10,36,36]],[\"craft\",[1417,10,36,36]],[\"look\",[1459,10,36,36]],[\"close\",[1555,11,33,33]],[\"edge-right\",[1602,13,7,491]],[\"edge-bottom\",[900,509,697,7]],[\"corner\",[1591,498,18,18]]],\"words\":[[\"Twisted Amulet\",[928,68,207,36]],[\"75\",[1511,70,33,31]],[\"Allocates Touch of the Grave\",[1088,188,314,29]],[\"Allocates Shattering Claws\",[1099,245,293,29]],[\"# Prefix Modifier allowed\",[1106,321,278,29]],[\"-1\",[1411,323,70,31]],[\"\",[1484,323,70,31]],[\"\",[968,374,464,41]],[\"league Standard\",[1189,1,119,60]],[\"Another program is using the clipboard. Try again.\",[1107,1345,351,27]]]}", "rig focus game=false overlay=true", "window kept up by: a price check, the open overlay", "dock over the game: put away", "overlay where {\"areas\":[[\"row-grip\",[1280,1325,22,40]],[\"scroll\",[904,61,689,439]],[\"filters\",[928,68,641,357]],[\"name\",[928,68,231,36]],[\"rarity\",[1167,69,127,34]],[\"corrupted\",[929,114,192,34]],[\"uncatalysed\",[1130,114,153,34]],[\"num-6\",[1440,69,126,34]],[\"word\",[1452,70,38,32]],[\"less\",[1492,70,18,32]],[\"box \",[1511,70,33,31]],[\"more\",[1545,70,18,32]],[\"row-1\",[930,179,637,49]],[\"tier-1\",[936,192,30,27]],[\"text\",[1082,188,326,29]],[\"row-2\",[930,236,637,49]],[\"tier-2\",[936,249,30,27]],[\"text\",[1093,245,305,29]],[\"row-3\",[930,312,637,54]],[\"tier-3\",[936,325,30,27]],[\"text\",[1100,321,290,29]],[\"min-3\",[1411,322,70,34]],[\"box min\",[1411,323,70,31]],[\"max-3\",[1484,322,70,34]],[\"box max\",[1484,323,70,31]],[\"any-value-3\",[1383,322,26,34]],[\"add-0\",[920,370,551,45]],[\"box Add a mod to search for…\",[968,374,464,41]],[\"new-group\",[1481,378,95,32]],[\"all\",[939,148,49,29]],[\"fold\",[998,148,119,29]],[\"all-Base\",[1127,150,54,24]],[\"all-Any\",[1182,150,50,24]],[\"all-Near\",[1233,150,60,24]],[\"search\",[929,438,118,37]],[\"bulk\",[1055,438,140,37]],[\"trade\",[1476,439,92,34]],[\"bar\",[888,1,721,60]],[\"league\",[1189,1,119,60]],[\"pin\",[975,10,36,36]],[\"craft\",[1417,10,36,36]],[\"look\",[1459,10,36,36]],[\"close\",[1555,11,33,33]],[\"edge-right\",[1602,13,7,491]],[\"edge-bottom\",[900,509,697,7]],[\"corner\",[1591,498,18,18]]],\"words\":[[\"Twisted Amulet\",[928,68,207,36]],[\"75\",[1511,70,33,31]],[\"Allocates Touch of the Grave\",[1088,188,314,29]],[\"Allocates Shattering Claws\",[1099,245,293,29]],[\"# Prefix Modifier allowed\",[1106,321,278,29]],[\"-1\",[1411,323,70,31]],[\"\",[1484,323,70,31]],[\"\",[968,374,464,41]],[\"league Standard\",[1189,1,119,60]],[\"Another program is using the clipboard. Try again.\",[1107,1345,351,27]]]}"], on screen: true, in front Zed::Window 0xaa07e0 of process 2368
+  27.15    app: rescue hotkey: clicks go back to the game
+  27.16    app: another one in front: in front is the game (0x6f10256), the overlay is shut
+  27.16    app: rig focus game=true overlay=false
+  27.16    app: window kept up by: nothing
+  27.16    app: window kept up by: dock
+  27.16    app: dock over the game: a note
+  27.16    app: overlay where {"areas":[],"words":[["Another program is using the clipboard. Try again.",[1107,1345,351,27]]]}
+  27.19  PASS once the hung program answers: and the rescue key shuts it: Some(0) ms, in front WokeActsGame 0x6f10256 of process 17588
+  27.51    app: dock over the game: put away
+  27.51    app: window kept up by: nothing
+  27.78    app: what was copied last can't be kept: its program doesn't answer
+  27.78    app: hotkey F5
+  27.87    app: what was copied last can't be kept: its program doesn't answer
+  27.93    app: what was copied last can't be kept: its program doesn't answer
+  28.46    app: the clipboard takes long: the program that copied last doesn't answer
+  28.46    app: what was copied last can't be kept: its program doesn't answer
+  28.52    app: what was copied last can't be kept: its program doesn't answer
+  28.54    app: dropped a chat command: the clipboard didn't take it
+  28.55    app: the clipboard is held open by a program Windows won't name
+  28.55    app: rig dropped /hideout
+  28.55    app: rig why busy
+  28.55    app: a note was shown
+  28.55    app: note: Not sent: "/hideout". Another program is using the clipboard, try again.
+  28.55    app: window kept up by: dock
+  28.55    app: dock over the game: a note
+  28.56    app: steps: frame 5.6, render 5.6, painted 8.9, render 17.2, painted 18.3, frame 24.3, render 25.1, painted 26.5, render 40.8, painted 41.6, render 41.8, painted 42.4, render 52.4, painted 53.1, render 55.9, painted 56.6, painted 58.5, window shown 58.6, window shown 58.7, frame 62.9, painted 63.0, frame 118.9, painted 119.2, frame 181.9, frame 243.8, frame 306.5, frame 369.5, window shown 1461.6, frame 1463.7
+  28.56    app: overlay where {"areas":[],"words":[["Not sent: \"/hideout\". Another program is using the clipboard, try again.",[1051,1318,463,54]]]}
+  28.95  PASS a program that promised a text hangs, and nobody can copy: a chat key is heard at once, types nothing, and says why: heard after 26 ms, ["-F5", "-F5"], ["what was copied last can't be kept: its program doesn't answer", "hotkey F5", "what was copied last can't be kept: its program doesn't answer", "what was copied last can't be kept: its program doesn't answer", "the clipboard takes long: the program that copied last doesn't answer", "what was copied last can't be kept: its program doesn't answer", "what was copied last can't be kept: its program doesn't answer", "dropped a chat command: the clipboard didn't take it", "the clipboard is held open by a program Windows won't name", "rig dropped /hideout", "rig why busy", "a note was shown", "note: Not sent: \"/hideout\". Another program is using the clipboard, try again.", "window kept up by: dock", "dock over the game: a note", "steps: frame 5.6, render 5.6, painted 8.9, render 17.2, painted 18.3, frame 24.3, render 25.1, painted 26.5, render 40.8, painted 41.6, render 41.8, painted 42.4, render 52.4, painted 53.1, render 55.9, painted 56.6, painted 58.5, window shown 58.6, window shown 58.7, frame 62.9, painted 63.0, frame 118.9, painted 119.2, frame 181.9, frame 243.8, frame 306.5, frame 369.5, window shown 1461.6, frame 1463.7", "overlay where {\"areas\":[],\"words\":[[\"Not sent: \\\"/hideout\\\". Another program is using the clipboard, try again.\",[1051,1318,463,54]]]}"]
+  30.62    app: the clipboard couldn't be put back: another program holds it
+  31.96  PASS no key stuck after a hung program and a chat key: the game thinks [], Windows says []
+  32.23    app: what was copied last can't be kept: its program doesn't answer
+  32.23    app: hotkey Ctrl + D
+  32.41  NOTE the clipboard was busy: parsecd.exe has it open
+  32.54    app: hotkey F5
+  32.58  PASS a program that promised a text hangs: the keys after one another are heard at once: the check key 16 ms, F5 0 ms
+  32.69    app: item key Ctrl + D: left Alt wasn't let go, right Alt was up, the clipboard didn't change
+  32.75    app: what was copied last can't be kept: its program doesn't answer
+  32.89    app: the clipboard is held open by parsecd.exe
+  32.89    app: no item text for price-check
+  32.89    app: a note was shown
+  32.89    app: note: Another program is using the clipboard. Try again.
+  32.89    app: dropped a chat command: the clipboard didn't take it
+  32.89    app: overlay where {"areas":[],"words":[["Another program is using the clipboard. Try again.",[1107,1345,351,27]]]}
+  32.90    app: the clipboard is held open by parsecd.exe
+  32.90    app: rig dropped /hideout
+  32.90    app: rig why busy
+  32.90    app: a note was shown
+  32.90    app: note: Not sent: "/hideout". Another program is using the clipboard, try again.
+  32.95    app: overlay where {"areas":[],"words":[["Not sent: \"/hideout\". Another program is using the clipboard, try again.",[1051,1318,463,54]]]}
+  34.79    app: the clipboard couldn't be put back: another program holds it
+  37.08    app: rescue hotkey: clicks go back to the game
+  37.24    app: hotkey F5
+  38.18  PASS once it answers a chat key types again: ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"]
+  38.18  PASS no key stuck after a promised text: the game thinks [], Windows says []
+  38.18    app: rig did areas off: open=false active=false pinned=false hidden=false
+  38.38    app: rig did restore on: open=false active=false pinned=false hidden=false
+  40.43    app: memory: spare parts given back in 136.0 ms, with 0 answers the page had read (0.0 MB)
+  40.99    app: dock over the game: put away
+  40.99    app: window kept up by: nothing
+  40.99    app: overlay where {"areas":[],"words":[]}
+  41.09    app: rig did state: open=false active=false pinned=false hidden=false
+  41.15    app: memory: spare parts given back in 0.4 ms, with 0 answers the page had read (0.0 MB)
+  41.24  ## end hung-game rested
+  41.57  ## left keys=[] clipboard=put back
