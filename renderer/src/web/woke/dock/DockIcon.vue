@@ -393,6 +393,9 @@ const styles = useCssModule()
   border-radius: 50%;
   border: 1px solid var(--w-panel);
 }
+/* Over the whole row, not only their own icon: the next icon and the ring (1)
+   would cover what stands out of the slot. */
+.badge, .stack, .led, .pinMark { z-index: 2; }
 .led-on { background: var(--w-up); box-shadow: 0 0 5px var(--w-up); }
 .led-warn { background: var(--w-warn); }
 .led-error { background: var(--w-down); box-shadow: 0 0 5px var(--w-down); }

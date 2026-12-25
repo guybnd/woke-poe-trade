@@ -1,0 +1,1 @@
+- Icon row: count bubbles are no longer cut off by the next icon, and the Campaign ring no longer runs over its bubble.
