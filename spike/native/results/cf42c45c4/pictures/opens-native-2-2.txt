@@ -1,0 +1,7 @@
+SHIPPED OPENS native poe2 try 2 woke-boss-runs (native): first 61.6 ms, later 41.0 61.5 56.9 57.3 53.1, 494356 pixels changed
+SHIPPED OPENS native poe2 try 2 woke-trade-searches (native): first 37.4 ms, later 44.7 36.0 40.7 28.1 27.9, 352004 pixels changed
+SHIPPED OPENS native poe2 try 2 woke-trade (native): first 75.2 ms, later 44.0 40.8 42.4 48.4 43.3, 322519 pixels changed
+SHIPPED OPENS native poe2 try 2 woke-run-timer (native): first 58.2 ms, later 36.9 51.5 44.8 48.2 50.1, 185640 pixels changed
+SHIPPED OPENS native poe2 try 2 woke-mechanics (native): first 66.6 ms, later 45.0 45.5 45.2 41.2 28.0, 259717 pixels changed
+SHIPPED OPENS native poe2 try 2 woke-market-tracker (native): first 66.7 ms, later 36.9 48.4 40.7 51.0 37.1, 426668 pixels changed
+SHIPPED OPENS native poe2 try 2 woke-map-mods (native): first 82.6 ms, later 40.5 36.2 36.5 36.2 32.6, 506279 pixels changed

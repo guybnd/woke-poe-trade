@@ -1,0 +1,11 @@
+OPENS native poe1 try 1 woke-map-mods (native): first 73.7 ms, later 33.3 49.2 44.7 36.5 36.7, 492868 pixels changed
+OPENS native poe1 try 1 woke-market-tracker (native): first 62.4 ms, later 36.4 40.8 36.9 35.6 43.7, 432380 pixels changed
+OPENS native poe1 try 1 woke-mechanics (native): first 55.2 ms, later 43.9 28.5 24.5 28.3 27.6, 265370 pixels changed
+OPENS native poe1 try 1 woke-run-timer (native): first 29.3 ms, later 25.3 27.6 28.1 27.4 28.2, 211406 pixels changed
+OPENS native poe1 try 1 woke-trade (native): first 27.9 ms, later 27.1 27.8 29.5 29.3 26.5, 327832 pixels changed
+OPENS native poe1 try 1 woke-trade-searches (native): first 44.3 ms, later 28.2 27.7 28.1 27.2 28.0, 355216 pixels changed
+OPENS native poe1 try 1 woke-boss-runs (native): first 51.5 ms, later 57.1 37.8 57.3 36.6 36.9, 527426 pixels changed
+OPENS native poe1 try 1 woke-lab (native): first 32.3 ms, later 28.5 28.5 28.5 28.4 19.6, 303698 pixels changed
+OPENS native poe1 try 1 woke-scarab-flip (native): first 41.7 ms, later 27.0 28.6 28.5 27.9 27.9, 354292 pixels changed
+OPENS native poe1 try 1 woke-stacked-decks (native): first 29.3 ms, later 27.1 28.9 26.5 25.4 28.6, 171487 pixels changed
+OPENS native poe1 try 1 woke-disenchant (native): first 44.8 ms, later 28.6 28.4 52.3 28.2 32.7, 381697 pixels changed

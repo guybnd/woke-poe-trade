@@ -1,0 +1,11 @@
+OPENS today poe1 try 1 woke-map-mods (page): first 325.8 ms, later 173.1 156.4 149.7 198.4 179.6, 482505 pixels changed
+OPENS today poe1 try 1 woke-market-tracker (page): first 306.3 ms, later 169.8 167.2 178.7 173.1 180.8, 423275 pixels changed
+OPENS today poe1 try 1 woke-mechanics (page): first notopen ms, later 129.8 117.7 114.5 115.6 115.6, 193731 pixels changed
+OPENS today poe1 try 1 woke-run-timer (not found): first notopen ms, later notopen notopen notopen notopen notopen, 203367 pixels changed
+OPENS today poe1 try 1 woke-trade (page): first 118.9 ms, later 120.4 109.5 112.0 102.7 105.1, 299787 pixels changed
+OPENS today poe1 try 1 woke-trade-searches (page): first 132.1 ms, later 127.0 124.1 135.8 127.7 130.9, 349298 pixels changed
+OPENS today poe1 try 1 woke-boss-runs (page): first 275.3 ms, later 167.3 142.4 178.8 136.2 163.2, 387346 pixels changed
+OPENS today poe1 try 1 woke-lab (page): first 98.6 ms, later 72.3 71.2 65.5 82.0 66.8, 177024 pixels changed
+OPENS today poe1 try 1 woke-scarab-flip (page): first 168.1 ms, later 115.0 120.0 112.5 106.9 108.4, 289018 pixels changed
+OPENS today poe1 try 1 woke-stacked-decks (page): first 77.5 ms, later 78.8 74.4 77.9 78.1 92.0, 160772 pixels changed
+OPENS today poe1 try 1 woke-disenchant (page): first 219.8 ms, later 140.5 133.4 132.0 152.4 133.5, 373248 pixels changed

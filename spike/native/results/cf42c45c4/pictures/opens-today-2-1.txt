@@ -1,0 +1,7 @@
+OPENS today poe2 try 1 woke-map-mods (page): first 308.2 ms, later 154.8 169.3 168.6 140.7 184.2, 476502 pixels changed
+OPENS today poe2 try 1 woke-market-tracker (page): first 249.2 ms, later 145.9 181.4 157.2 150.1 163.0, 419045 pixels changed
+OPENS today poe2 try 1 woke-mechanics (page): first notopen ms, later 126.0 102.7 123.3 106.8 109.7, 188456 pixels changed
+OPENS today poe2 try 1 woke-run-timer (not found): first notopen ms, later notopen notopen notopen notopen notopen, 196896 pixels changed
+OPENS today poe2 try 1 woke-trade (page): first 110.5 ms, later 95.5 102.0 99.6 98.8 103.7, 301647 pixels changed
+OPENS today poe2 try 1 woke-trade-searches (page): first 131.6 ms, later 130.5 123.2 116.1 112.1 128.2, 345286 pixels changed
+OPENS today poe2 try 1 woke-boss-runs (page): first 520.7 ms, later 129.3 165.4 157.1 152.5 132.4, 373744 pixels changed
