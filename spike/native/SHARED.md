@@ -159,7 +159,8 @@ impl Body for TradesWindow {
 - **To check it**: `crates/window/examples/stage/mod.rs` runs your real window on Linux
   with no display, in both games' looks: clicks, drags, keys, and pictures of it. Use it
   from an example of your own (`#[path = "../../window/examples/stage/mod.rs"] mod stage;`,
-  as `crates/window/examples/window.rs` does). Every port has one.
+  as `crates/window/examples/window.rs` does). Every port has one. `cargo test` doesn't run them:
+  `python3 tools/windows_worked.py` does, all of them in both games, or the ones you name.
 - **`const ALONE: bool = true`** is for a card that is looked at and gone (the map check): while it's open
   no other tool is drawn, nor covers anything, neither the loot filter nor a pinned check nor a page's
   window, and opening any other tool shuts it. The others aren't shut; `shown` tells them.
