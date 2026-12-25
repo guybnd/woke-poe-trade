@@ -1,5 +1,8 @@
 //! A whole player's folder against a server on this PC: updating, going back,
 //! and every way a download can go wrong. Runs on Windows too (WinHTTP).
+// A test build refuses the names used here, which is its job: tests/lock.rs looks at that.
+// One for Wine starts only versions with its own mark, which the made-up ones here don't have.
+#![cfg(not(any(feature = "test-build", feature = "wine-build")))]
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};

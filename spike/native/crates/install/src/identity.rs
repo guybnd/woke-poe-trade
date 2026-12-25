@@ -95,7 +95,7 @@ impl Identity {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "test-build")))]
 pub(crate) fn sample() -> Identity {
     Identity {
         id: "test.woke".into(), name: "Woke Test".into(), publisher: "x".into(), folder: "woke-test".into(), data: "woke-test-data".into(), was: vec!["woke-older".into(), "woke-oldest".into()],
@@ -103,7 +103,8 @@ pub(crate) fn sample() -> Identity {
     }
 }
 
-#[cfg(test)]
+// A test build takes its own names only: tests/lock.rs.
+#[cfg(all(test, not(feature = "test-build")))]
 mod tests {
     use super::*;
     #[test]

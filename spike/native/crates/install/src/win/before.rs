@@ -91,7 +91,7 @@ fn net(who: &Identity, b: &Beside, starter: &Path) -> Result<(), String> {
 }
 /// Today's app was put somewhere else: this one only knows the usual folder.
 pub fn elsewhere(who: &Identity, over: &Over, root: &Path) -> Option<String> {
-    let at = place::text(windows::Win32::System::Registry::HKEY_CURRENT_USER, &woke_home::key(&format!("Software\\{}", over.entry)), "InstallLocation").filter(|a| !a.is_empty())?;
+    let at = place::folder_of(over).filter(|a| !a.is_empty())?;
     // Written down by one that is gone since.
     (known_path(Path::new(&at)) != known_path(root) && Path::new(&at).join(who.starter()).exists()).then(|| format!("The {} you have is in {at}, and this setup only knows {}. Remove that one first: your settings stay.", who.name, root.display()))
 }

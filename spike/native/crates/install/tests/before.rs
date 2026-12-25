@@ -1,5 +1,7 @@
 //! Taking the place of today's app and giving it back, without Windows: what is
 //! where after an error or a power cut at every step, and what is asked and fetched first.
+// A test build refuses the names used here, which is its job: tests/lock.rs looks at that.
+#![cfg(not(feature = "test-build"))]
 use sha2::Digest;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

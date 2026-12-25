@@ -64,6 +64,7 @@ pub fn restore(over: &Over) -> std::result::Result<(), String> {
 }
 pub fn forget_saved(over: &Over) { let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(saved(over).1)) }; }
 /// Where today's app wrote down its folder.
+pub fn folder_of(over: &Over) -> Option<String> { own(&format!(r"Software\{}", over.entry), "InstallLocation") }
 pub fn forget_folder(over: &Over) { let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(woke_home::key(&format!(r"Software\{}", over.entry)))) }; }
 pub fn unlist(who: &Identity) { let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(woke_home::key(&entry(who)))) }; }
 /// Windows runs it once at the next sign-in, should this PC go off in the middle. None: not any more.
