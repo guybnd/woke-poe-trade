@@ -4,13 +4,13 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 
 | Group | Rows |
 |---|---|
-| a: needs no Windows test | 4 |
+| a: needs no Windows test | 1 |
 | b: can be scripted | 59 |
 | c: needs a person at the laptop | 7 |
 | d: needs the real game or Guy's sign-in | 11 |
-| proven, still run | 62 |
+| proven, still run | 65 |
 
-**a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
+**a** (1): Not needed in native.
 
 **b** (59): Price check window, League choice, Price check settings, Price check switches, Tooltips by name, Uniques by name, Craft button, Save search, Filter in Ctrl + Space, Filter warnings, Reload filter, Filter settings page, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Tool data, F5 and zoom in tools, Pop-ups with no tool open, Game log, Trades, Market, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock cards, Mouse Back, Notes over the game, What's new, Wickerman icon, Map mods off the screen, Build on the tree, Atlas tree, Small toolbar bits, Wiki in Item info, Undo after Exclude, Tools after a crash.
 
@@ -24,10 +24,10 @@ On the devbox, no Windows.
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| `first-day-prices` | First-day prices | a | PoE 1 | test | none | `crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read. |  | nothing |
-| `poe-2-filter-names` | PoE 2 filter names | a | PoE 2 | test | none | `crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file. |  | nothing |
+| `first-day-prices` | First-day prices | proven | PoE 1 | test | none | `crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read. |  | nothing |
+| `poe-2-filter-names` | PoE 2 filter names | proven | PoE 2 | test | none | `crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file. |  | nothing |
 | `not-needed-in-native` | Not needed in native | a | both | test | none | Nothing is built for this row: it lists parts of today's app that exist only because of Electron. There is nothing to run. |  | nothing |
-| `what-s-new-at-each-release` | What's new at each release | a | both | test | none | A test or the packaging compares crates/dock/data with the app's own list of news. |  | nothing |
+| `what-s-new-at-each-release` | What's new at each release | proven | both | test | none | A test or the packaging compares crates/dock/data with the app's own list of news. |  | nothing |
 
 ## Run `check`
 
