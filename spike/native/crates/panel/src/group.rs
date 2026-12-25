@@ -33,9 +33,11 @@ impl Panel {
         let text = match head {
             Some(g) if g.kind == GroupKind::Not => "None of".into_any_element(),
             Some(g) if g.kind == GroupKind::One => "One of".into_any_element(),
-            _ => self.mod_text(f).into_any_element(),
+            _ => self.mod_line(f),
         };
-        let words = self.words_on_hover(div().placed(key("words")), f, None).flex().items_center().gap(px(4.)).min_w_0().cursor_pointer()
+        // Cut to one line; the whole of it on hover.
+        let whole = Some(woke_price::look::text::row_text(f)).filter(|t| t.contains('\n') || t.chars().count() > 36).map(SharedString::from);
+        let words = self.words_on_hover(div().placed(key("words")), f, whole).flex().items_center().gap(px(4.)).min_w_0().cursor_pointer()
             .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
             .children(gem_icon(f))
             .when(f.not, |d| d.child(tag("not", SLATE, c(0))))
@@ -47,7 +49,7 @@ impl Panel {
             let mut ends = div().group("boxes").relative().flex().flex_none().gap(px(1.));
             for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
                 let b = self.box_of(NumberBox::Row(id, end), hint, GOLD_HI, window, cx);
-                ends = ends.child(woke_ui::text_input::well(false).placed(key(hint)).tooltip(tip(Self::box_help(f, end == End2::Min))).w(px(48.)).h(tall(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
+                ends = ends.child(woke_ui::text_input::well(false).placed(key(hint)).tooltip(tip(Self::box_help(f, end == End2::Min))).w(woke_ui::look::wide(48.)).h(tall(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
             }
             ends.children(self.empty_boxes(f, cx))
         });
@@ -61,7 +63,7 @@ impl Panel {
         let pick = under.is_some().then(|| self.roll_pick(f, cx)).flatten();
         div().placed(key("group-row")).flex().flex_col().py(px(7.)).pr(px(4.)).pl(px(if head.is_some() { 4. } else { 24. })).border_b_1().border_color(SLATE)
             .child(div().flex().items_center().min_h(px(18.)).label(LG).line_height(relative(1.2)).text_color(FG)
-                .child(div().placed(key("tick")).flex_none().w(px(20.)).cursor_pointer().text_color(if on { FG } else { GREY })
+                .child(div().placed(key("tick")).flex_none().w(tall(20.)).cursor_pointer().text_color(if on { FG } else { GREY })
                     .map(|d| if !on && head.is_some_and(|g| g.expanded) {
                         // Open but not ticked: its rows do nothing until it is.
                         let mix = |t: f32| Rgba { r: SLATE.r + (GREY.r - SLATE.r) * t, g: SLATE.g + (GREY.g - SLATE.g) * t, b: SLATE.b + (GREY.b - SLATE.b) * t, a: 1. };
@@ -71,7 +73,7 @@ impl Panel {
                     .on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |p| p.tick(id)))))
                 .child(words).children(arrow).children(support_tier(f).map(|t| t.ml(px(8.))))
                 .child(div().flex_1().min_w(px(8.))).children(right))
-            .children(under.map(|t| div().pl(px(20.)).flex().items_center().gap(px(8.)).child(t.flex_none()).children(bar).when(pick.is_some(), |d| d.child(div().flex_1())).children(pick)))
+            .children(under.map(|t| div().pl(tall(20.)).flex().items_center().gap(px(8.)).child(t.flex_none()).children(bar).when(pick.is_some(), |d| d.child(div().flex_1())).children(pick)))
             .into_any_element()
     }
 }

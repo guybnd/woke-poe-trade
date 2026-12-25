@@ -100,8 +100,8 @@ impl Panel {
             }
         }
         list.extend(side.map(edged));
-        if unknown { list.extend(self.unknown_lines()) } else if !layout.lines.iter().any(|l| matches!(l, Line::Row { .. })) && self.preset().filters.mageblood.is_none() && self.preset().filters.picker.is_none() {
-            list.push(div().px(px(6.)).py(px(8.)).border_b_1().border_color(c(0x4a5568)).body(px(14.)).child("No relevant stats were found").into_any_element());
+        if unknown { list.extend(self.unknown_lines()) } else if !layout.lines.iter().any(|l| matches!(l, Line::Row { .. })) && layout.chips.is_empty() && layout.tiles.is_none() && self.preset().filters.mageblood.is_none() && self.preset().filters.picker.is_none() {
+            list.push(div().px(px(6.)).py(px(8.)).border_b_1().border_color(c(0x4a5568)).label(px(14.)).debug_selector(|| "no-stats".into()).child("No relevant stats were found").into_any_element());
         }
         let added = self.added(window, cx);
         let foot = self.tip_line(cx);

@@ -857,6 +857,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("unid-pick", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &[]), ("unid-taken", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &["take", "list"]),
         ("unid-pick-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &[]), ("unid-taken-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &["take", "list"]),
         ("unid-influence", false, format!("{shaped}--------\r\nShaper Item\r\nElder Item\r\n"), Site::Listed, "Covens", &[]),
+        ("timeless", false, one.item("unique-brutal-restraint-330"), Site::Listed, "Covens", &[]), ("gem-sockets", true, read("poe2/SkillGemSockets"), Site::Listed, "Forbidden Rites", &["search"]),
         ("warrant", false, WARRANT.into(), Site::Listed, "Covens", &[]), ("ties-row-menu", false, WARRANT.into(), Site::Listed, "Covens", &["later:menu=Determination"]),
     ];
     let (one_rare, poe2_worn) = (one.item("rare-body-armour-es"), poe2_rare.clone());

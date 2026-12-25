@@ -1765,6 +1765,84 @@ mod allowance {
     }
 }
 
+/// What today's price check does that this one did not.
+mod as_today {
+    use super::*;
+    use gpui::{Modifiers, VisualTestContext, px, size};
+    use serde_json::json;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    fn draw(cx: &mut VisualTestContext) { for _ in 0..2 { cx.run_until_parked(); cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) } }
+
+    /// Until one is picked there is only the question: nothing is searched, by itself or when asked.
+    fn an_unread_unique_waits_for_the_pick(game: Game, text: &str, cx: &mut TestAppContext) {
+        let asked = Arc::new(AtomicU32::new(0));
+        let count = asked.clone();
+        let mut o = open(game, text, Arc::new(move |r| { count.fetch_add(r.path.contains("/search/") as u32, Ordering::SeqCst); json(200, json!({ "id": "Q", "total": 0, "result": [] })) }), |p, cx| p.with_unid(cx), cx);
+        assert!(o.panel.read_with(o.cx, |p, _| p.asks_which()));
+        o.panel.update(o.cx, |p, cx| { p.begin_for(true, cx); p.search(false, false, cx); p.search(true, true, cx) });
+        o.step("list");
+        draw(o.cx);
+        assert!(o.panel.read_with(o.cx, |p, _| p.listings.is_none()), "nothing on its way");
+        assert!(o.cx.debug_bounds("filters").is_none(), "the bare base's filters");
+        o.step("take");
+        assert!(!o.panel.read_with(o.cx, |p, _| p.asks_which()));
+        o.panel.update(o.cx, |p, cx| p.search(false, false, cx));
+        o.until("the pick's search", |p, _| p.listings.is_some());
+        draw(o.cx);
+        assert!(o.cx.debug_bounds("filters").is_some());
+        let end = Instant::now() + Duration::from_secs(20);
+        while asked.load(Ordering::SeqCst) == 0 { assert!(Instant::now() < end, "never searched"); std::thread::sleep(Duration::from_millis(3)) }
+    }
+    #[gpui::test]
+    fn an_unread_unique_waits_for_the_pick_poe1(cx: &mut TestAppContext) { an_unread_unique_waits_for_the_pick(Game::Poe1, "Item Class: Rings\r\nRarity: Unique\r\nTwo-Stone Ring\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n", cx) }
+    #[gpui::test]
+    fn an_unread_unique_waits_for_the_pick_poe2(cx: &mut TestAppContext) { an_unread_unique_waits_for_the_pick(Game::Poe2, &item(Game::Poe2, "UnidentifiedUnique"), cx) }
+
+    /// With every mod a column of its own: a dot only on those away, and a long name to read.
+    fn who_sells_on_a_crowded_table(game: Game, name: &str, cx: &mut TestAppContext) {
+        let trade: Trade = Arc::new(|req| {
+            if req.path.contains("/search/") { return json(200, json!({ "id": "Q", "total": 3, "result": ["a0", "a1", "a2"] })) }
+            let Some(ids) = req.path.split("/fetch/").nth(1) else { return json(200, json!({})) };
+            json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
+                let online = match id { "a0" => json!({ "league": "Standard" }), "a1" => json!({ "league": "Standard", "status": "afk" }), _ => json!(null) };
+                json!({ "id": id, "item": { "name": "", "typeLine": "Vaal Regalia", "baseType": "Vaal Regalia", "ilvl": 84, "identified": true },
+                    "listing": { "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": 1, "currency": "divine" }, "account": { "name": format!("Longsellername{id}#1234"), "lastCharacterName": id, "online": online }, "whisper": "@x hi" } })
+            }).collect::<Vec<_>>() }))
+        });
+        let mut o = open(game, &item(game, name), trade, |p, _| p, cx);
+        o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.toggle_all()));
+        o.cx.simulate_resize(size(px(crate::WIDTH), px(2400.)));
+        o.step("search");
+        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() == 3));
+        draw(o.cx);
+        assert_eq!([0, 1, 2].map(|i| o.cx.debug_bounds(["away-0", "away-1", "away-2"][i]).is_some()), [false, true, true]);
+        for i in 0..3 {
+            let at = o.cx.debug_bounds(["listing-0", "listing-1", "listing-2"][i]).unwrap();
+            o.cx.simulate_mouse_move(at.center(), None, Modifiers::none());
+            draw(o.cx);
+            let seller = o.cx.debug_bounds(["seller-0", "seller-1", "seller-2"][i]).unwrap();
+            assert!(seller.size.width >= px(44.), "{game:?}: {:?}", seller.size.width);
+            assert!(seller.right() <= at.right(), "{game:?}: cut at the end");
+        }
+    }
+    #[gpui::test]
+    fn who_sells_on_a_crowded_table_poe1(cx: &mut TestAppContext) { who_sells_on_a_crowded_table(Game::Poe1, "rare-body-armour-es", cx) }
+    #[gpui::test]
+    fn who_sells_on_a_crowded_table_poe2(cx: &mut TestAppContext) { who_sells_on_a_crowded_table(Game::Poe2, "HighDamageRareItem", cx) }
+
+    /// Sockets are a number of the gem's own: with them there is something to search.
+    #[gpui::test]
+    fn a_gem_with_sockets_says_nothing_is_missing(cx: &mut TestAppContext) {
+        for (name, says) in [("SkillGemSockets", false), ("Logbook", true)] {
+            let o = open(Game::Poe2, &item(Game::Poe2, name), empty(), |p, _| p, cx);
+            o.cx.simulate_resize(size(px(crate::WIDTH), px(1600.)));
+            draw(o.cx);
+            assert_eq!(o.cx.debug_bounds("no-stats").is_some(), says, "{name}");
+        }
+    }
+}
+
 /// Pointing at a listing: its item's tooltip, and whose it is at its time.
 mod pointed {
     use super::*;

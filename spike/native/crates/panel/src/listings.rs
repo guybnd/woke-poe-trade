@@ -34,6 +34,7 @@ use woke_price::maps::settings::Rating;
 use woke_price::maps::valdo;
 use woke_price::*;
 use woke_ui::look;
+use woke_ui::parts::look::PANEL_2;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, picture, tip};
 
@@ -56,6 +57,12 @@ fn stat_width(c: &Column) -> f32 { STAT.max(c.label.chars().count() as f32 * 7.2
 /// What a column can spare: four digits, or its heading.
 fn stat_gives(c: &Column) -> f32 { stat_width(c) - 40f32.max(c.label.chars().count() as f32 * 7.2 + 9.) }
 const NUMBER: f32 = 44.;
+/// The quality column with its whole heading. "Q" where there is no room for it.
+const QUALITY: f32 = 60.;
+/// Under "+3" of the heading: free on every line, so a pointed-at seller's name may reach into it.
+const MORE: f32 = 22.;
+/// The most such a name gets on top of the time's own room.
+const NAME: f32 = 50.;
 /// How narrow the price and the tags can be with what stands in them now.
 #[derive(Clone, Copy)]
 struct Snug { amount: f32, yours: f32, price: f32, count: f32 }
@@ -326,7 +333,7 @@ impl Panel {
         self.run_search(bulk, false, true, cx);
     }
     fn run_search(&mut self, bulk: bool, fresh: bool, again: bool, cx: &mut Context<Self>) {
-        if self.answered_elsewhere(cx) { return }
+        if self.asks_which() || self.answered_elsewhere(cx) { return }
         let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
         let (columns, name) = (self.columns(), self.log_name());
         let p = self.preset();
@@ -886,11 +893,14 @@ impl Panel {
     /// The table's width, in columns of the usual text size: with bigger text fewer fit.
     fn room(&self) -> f32 { self.frame.inner() / look::widened() }
 
+    /// Whether the quality column has its whole heading, with the seller's name still at its widest.
+    fn says_quality(&self, t: &Table) -> bool { self.shows_quality() && !t.no_quality && self.used_least(t) + QUALITY - NUMBER + NAME <= self.room() + Self::gives(t) }
     /// The width of every column, the time's at its least.
-    fn used(&self, t: &Table) -> f32 {
+    fn used(&self, t: &Table) -> f32 { self.used_least(t) + if self.says_quality(t) { QUALITY - NUMBER } else { 0. } }
+    fn used_least(&self, t: &Table) -> f32 {
         let numbers = [self.item.stack_size.is_some(), self.shows_level(), self.is_gem(), self.shows_quality() && !t.no_quality, self.six_sockets()].into_iter().filter(|on| *on).count();
         Self::price_width(t) + Self::count_width(t) + NUMBER * numbers as f32 + Self::runes_width(t) + t.columns[..t.fit].iter().map(stat_width).sum::<f32>()
-            + if t.columns.len() > t.fit { 22. } else { 0. } + 56. + if self.seller == Seller::No { 0. } else { SELLER }
+            + if t.columns.len() > t.fit { MORE } else { 0. } + 56. + if self.seller == Seller::No { 0. } else { SELLER }
     }
     /// The stat columns shown, whether your own coin's price is, and whether it all fits.
     #[cfg(test)]
@@ -906,7 +916,7 @@ impl Panel {
     /// What all of them can spare on a table that is too wide.
     fn gives(t: &Table) -> f32 { Self::price_gives(t) + Self::count_gives(t) + t.columns[..t.fit].iter().map(stat_gives).sum::<f32>() }
     /// For the name of a seller pointed at: what the table can do without, on every line alike.
-    fn name_room(&self, t: &Table) -> f32 { (self.room() - self.used(t) + Self::gives(t)).clamp(0., 50.) }
+    fn name_room(&self, t: &Table) -> f32 { (self.room() - self.used(t) + Self::gives(t)).clamp(0., NAME) }
     /// What the tags can.
     fn count_gives(t: &Table) -> f32 { if t.tags && t.snug.is_none() { (Self::count_width(t) - t.marks - if t.keeps > 0 { KEEP } else { 0. } - t.tags_need).clamp(0., 28.) } else { 0. } }
     /// The sockets are pictures, which don't grow with the text; the heading does.
@@ -916,19 +926,20 @@ impl Panel {
     }
     fn count_width(t: &Table) -> f32 { t.snug.map_or(21. + t.ways.width(t.counts) + if t.tags { 62. } else { 0. }, |s| s.count) + if t.twice && t.snug.is_none() { 40. } else { 0. } + if t.keeps > 0 { KEEP } else { 0. } + t.marks }
 
-    /// The table's other columns, in order: a cell of each for one line.
-    fn cells(&self, t: &Table, first: AnyElement, second: AnyElement, number: impl Fn(&str) -> AnyElement, stats: Vec<AnyElement>, last: AnyElement) -> gpui::Div {
+    /// The table's other columns, in order: a cell of each for one line. `fade` leaves the last
+    /// one out: a time says how old it is in its full colour.
+    fn cells(&self, t: &Table, fade: f32, first: AnyElement, second: AnyElement, number: impl Fn(&str) -> AnyElement, stats: Vec<AnyElement>, last: AnyElement) -> gpui::Div {
         let (price, count) = (Self::price_width(t), Self::count_width(t));
-        let slot = |w: f32, e: AnyElement| div().flex_none().w(look::wide(w)).h_full().flex().items_center().child(e);
+        let slot = |w: f32, e: AnyElement| div().flex_none().opacity(fade).w(look::wide(w)).h_full().flex().items_center().child(e);
         // Short of room, the two widest and the numbers give some, on every line alike, so the time stays in.
         let give = |w: f32, less: f32, e: AnyElement| slot(w, e).flex_shrink(177. / w).min_w(look::wide(w - less));
         let mut d = div().flex().items_center().w_full().h(look::tall(24.))
             .child(give(price, Self::price_gives(t), first)).child(give(count, Self::count_gives(t), second));
         for (on, what) in [(self.item.stack_size.is_some(), "stack"), (self.shows_level(), "level"), (self.is_gem(), "gem"), (self.shows_quality() && !t.no_quality, "quality"), (self.six_sockets(), "sockets")] {
-            if on { d = d.child(give(NUMBER, if self.seller == Seller::No || what == "sockets" { 0. } else { 10. }, number(what))) }
+            if on { d = d.child(give(if what == "quality" && self.says_quality(t) { QUALITY } else { NUMBER }, if self.seller == Seller::No || what == "sockets" { 0. } else { 10. }, number(what))) }
         }
         if t.runes > 0 { d = d.child(slot(Self::runes_width(t), number("runes"))) }
-        d.children(stats.into_iter().zip(&t.columns[..t.fit]).map(|(s, c)| give(stat_width(c), stat_gives(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(look::wide(22.))))
+        d.children(stats.into_iter().zip(&t.columns[..t.fit]).map(|(s, c)| give(stat_width(c), stat_gives(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(look::wide(MORE))))
             .child(div().debug_selector(|| "last-cell".into()).flex_1().min_w(look::wide(if self.seller == Seller::No { 54. + self.name_room(t) } else { 54. + SELLER_LEAST })).h_full().flex().items_center().justify_end().child(last))
     }
 
@@ -947,11 +958,11 @@ impl Panel {
                 .children(t.columns[t.fit..].iter().enumerate().filter_map(|(i, c)| self.range_here(c).map(|r| here_chip(format!("{} {r}", c.label)).placed(("here-more", i)).tooltip(tip(format!("{}: filtered here, {r}", c.title))))))
         });
         let (inside, outside) = if names { (more, None) } else { (None, more) };
-        div().relative().child(self.cells(t, right(word("Price")), div().into_any_element(), |w| match w {
+        div().relative().bg(PANEL_2).child(self.cells(t, 1., right(word("Price")), div().into_any_element(), |w| match w {
             "runes" => told("head-runes", "Augment sockets, with the rune or soul core in each. A hollow ring is an empty socket.", right(word("Runes"))),
             // Longer than its column: it starts over the empty end of the one before.
             "sockets" => div().w_full().flex().justify_end().child(div().flex_none().child(told("head-sockets", "Sockets. Gold: all six linked. Blue: six sockets, not all linked.", right(word("Sockets"))))).into_any_element(),
-            _ => right(word(match w { "stack" => "Stock", "level" => "iLvl", "gem" => "Level", _ => "Q" })),
+            _ => right(word(match w { "stack" => "Stock", "level" => "iLvl", "gem" => "Level", _ if self.says_quality(t) => "Quality", _ => "Q" })),
         }, stats, div().when(names, |d| d.relative().w_full().h_full().flex().items_center().justify_between().children(inside).child(div().pl(px(8.)).child(word("Seller")))).child(told("head-listed", "Point at any row to light up that seller's other listings. Sellers with several listings get a colour and a count.", div().px(px(8.)).child(word("Listed")).into_any_element())).into_any_element()).h(look::tall(21.)).border_b_1().border_color(LINE_STRONG))
             .children(outside).children(self.mark_spot(woke_price::frame::Stop::Listings)).into_any_element()
     }
@@ -969,7 +980,7 @@ impl Panel {
             None => div().placed(("own-none", i)).w_full().flex().justify_end().px(px(4.)).num(MD).text_color(DIM).child("–").tooltip(tip("Your item hasn't got this mod")).into_any_element(),
         }).collect();
         let linked = self.item.sockets.as_ref().and_then(|s| s.linked).filter(|n| *n > 0);
-        self.cells(t, div().px(px(8.)).num(SM).font_weight(FontWeight::SEMIBOLD).text_color(ACCENT).child("Yours").into_any_element(), div().into_any_element(), |w| match w {
+        self.cells(t, 1., div().px(px(8.)).num(SM).font_weight(FontWeight::SEMIBOLD).text_color(ACCENT).child("Yours").into_any_element(), div().into_any_element(), |w| match w {
             "level" => num(self.item.item_level.map(|n| n.to_string()).unwrap_or_default()),
             "sockets" if self.preset().filters.socket_colours.is_some() => told("own-sockets", format!("Your sockets: {}", linked.map(|n| format!("{n}L")).unwrap_or_default()), Self::dots(&own_socket_dots(self.item.sockets.as_ref().map_or("", |s| s.layout.as_str())))),
             "sockets" => div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(if linked == Some(6) { GOLD_HI } else { DIM }).child(linked.map(|n| format!("{n}L")).unwrap_or_default()).into_any_element(),
@@ -1012,7 +1023,7 @@ impl Panel {
             .children(corrupt.map(|s| chip(s, t.even()).when(covered, |d| d.invisible())))
             .children(beast_keep(self.item.category.as_ref(), &x.listed_item).map(|n| div().placed(("keep", i)).flex_none().px(px(4.)).border_1().border_color(UP).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(UP).whitespace_nowrap()
                 .tooltip(tip(format!("{n}% chance not to be consumed when sacrificed at the Blood Altar"))).child(format!("{n}% keep"))))
-            .children(line.marks.iter().take(3).enumerate().map(|(k, (label, r))| rating_box(div().placed(("mark", i * 4 + k)), *r).line_height(px(14.)).px(px(4.)).flex_shrink(1.).min_w_0().max_w(look::wide(220.)).truncate()
+            .children(line.marks.iter().take(3).enumerate().map(|(k, (label, r))| rating_box(div().placed(("mark", i * 4 + k)), *r).num(XS).line_height(px(14.)).px(px(4.)).flex_shrink(1.).min_w_0().max_w(look::wide(220.)).truncate()
                 .tooltip(tip(format!("{}: {label}", r.word()))).child(label.clone())))
             .when(line.marks.len() > 3, |d| d.child(div().placed(("more-marks", i)).flex_none().text_size(XS).text_color(DIM)
                 .tooltip(tip(line.marks[3..].iter().map(|(label, r)| format!("{}: {label}", r.word())).collect::<Vec<_>>().join("\n"))).child(format!("+{}", line.marks.len() - 3))));
@@ -1023,17 +1034,21 @@ impl Panel {
         }).collect();
         let right = |s: Option<String>| div().w_full().flex().justify_end().px(px(8.)).num(MD).children(s).into_any_element();
         let age = match line.row.tone { Some(AgeTone::New) => UP, Some(AgeTone::Week) => WARN, Some(AgeTone::Old) => DOWN, _ => DIM };
-        let status = match line.row.status { AccountStatus::Online => c(0x4ade80), AccountStatus::Afk => c(0xfb923c), _ => c(0xf87171) };
+        // Most are online: only the others have a dot.
+        let status = match line.row.status { AccountStatus::Online => None, AccountStatus::Afk => Some(c(0xfb923c)), _ => Some(c(0xf87171)) };
         let lit = l.lit().is_some_and(|s| s == x.account_name);
         // Pointed at, the time makes way for whose it is, on each of their lines. A long name is cut to the
         // cell's room: nothing moves, nothing is covered, and the tooltip has it whole.
         let who = x.account_name.split('#').next().unwrap_or("");
         let said = (lit && self.seller == Seller::No).then(|| div().debug_selector(|| format!("seller-{i}")).min_w_0().truncate().text_color(line.seller.map_or(LOWER, |s| s.0)).child(who.to_string()));
+        // Short of room, the name has the cell to itself, and the free space before it.
+        let tight = said.is_some() && self.name_room(t) < NAME;
         let time = if line.row.age_text.is_empty() { x.relative_date.clone() } else { line.row.age_text.clone() };
         let last = div().placed(("listed", i)).debug_selector(|| format!("listed-{i}")).h_full().flex().map(|d| if said.is_some() { d.min_w_0() } else { d.flex_none() }).items_center().gap(px(5.)).px(px(8.)).num(SM).text_color(age).whitespace_nowrap()
+            .when(tight, |d| d.pl(px(2.)).when(t.columns.len() > t.fit, |d| d.ml(-look::wide(MORE))))
             .when(x.is_mine && self.seller == Seller::No, |d| d.child(div().px(px(4.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")))
-            .child(div().flex_none().size(px(6.)).rounded_full().bg(status))
-            .children(line.seller.map(|(tone, n)| div().placed(("seller-n", i)).flex_none().text_color(tone).child(format!("×{n}"))))
+            .children(status.filter(|_| !tight).map(|s| div().debug_selector(|| format!("away-{i}")).flex_none().size(px(6.)).rounded_full().bg(s)))
+            .children(line.seller.filter(|_| !tight).map(|(tone, n)| div().placed(("seller-n", i)).flex_none().text_color(tone).child(format!("×{n}"))))
             .child(match said { Some(name) => name.into_any_element(), None => time.into_any_element() });
         // Settings: a name on every line. Your own says "You".
         let last = match self.seller {
@@ -1042,8 +1057,9 @@ impl Panel {
                 d.text_color(ACCENT).child("You")
             } else { d.text_color(DIM).child(if by == Seller::Character { x.ign.clone() } else { x.account_name.clone() }) })).child(last.flex_none()).into_any_element(),
         };
-        let fade = if line.row.dropped.is_some() { 0.4 } else if line.row.band == AgeBand::Stale && !t.all_stale { 0.5 } else { 1. };
-        self.cells(t, price.into_any_element(), second.into_any_element(), |w| match w {
+        let fade = if line.row.dropped.is_some() { 0.4 } else { 1. };
+        let stale = if fade < 1. || line.row.band != AgeBand::Stale || t.all_stale { 1. } else if l.over == Some(i) { 0.85 } else { 0.5 };
+        self.cells(t, stale, price.into_any_element(), second.into_any_element(), |w| match w {
             "stack" => right(x.stack_size.map(woke_net::client::number_text)),
             "level" => right(x.item_level.clone()),
             "gem" => div().px(px(8.)).num(MD).flex().gap(px(3.)).children(x.level.clone()).children(x.corrupt_level.map(|n| div().placed(("corrupt-level", i)).text_color(DOWN).child(format!("+{n}"))
@@ -1206,7 +1222,7 @@ impl Panel {
                     if all { "listings the search found" } else { "loaded" }, if all { ": searching again finds no more" } else { "" }))
                     .when(!all, |d| d.child(div().text_color(ACCENT).child("Search for these filters ↑"))))
             })
-            .when(more, |d| d.child(div().flex().justify_center().py(px(6.)).border_t_1().border_dashed().border_color(LINE).items_center().gap(px(6.)).map(|d| if v.more_pages || l.loading_more {
+            .when(more, |d| d.child(div().flex().justify_center().py(px(6.)).bg(Rgba { a: 0.07, ..INFO }).border_t_1().border_dashed().border_color(LINE).items_center().gap(px(6.)).map(|d| if v.more_pages || l.loading_more {
                 let idle = !l.loading_more && held == 0.;
                 d.child(self.small("load-more", false).gap(px(4.)).tooltip(tip(words::load_more(held > 0., v.left_to_load))).when(!idle, |d| d.opacity(0.5).cursor_default())
                     .child(if l.loading_more { "Loading" } else if v.page_no_answer { "Try again" } else { "Load more" }).when(held > 0., |d| d.child(wait_clock(held)))
@@ -1215,7 +1231,7 @@ impl Panel {
                 d.child(self.small("load-pricier", false).tooltip(tip(words::pricier(&from))).child("Pricier").children(l.said(Spot::Pricier)).on_click(cx.listener(|this, _, _, cx| this.pricier(cx))))
             } else { d.child(link(cx)) }.children(failed.filter(|_| !l.loading_more).map(|f| div().num(SM).text_color(WARN).child(f))))))
             .when(settled && !t.warnings.is_empty(), |d| d.child(div().pt(px(4.)).px(px(8.)).label(SM).line_height(px(17.)).text_color(DIM)
-                .children(t.warnings.iter().map(|w| div().flex().gap(px(4.)).child(div().text_color(WARN).child("⚑")).child(w.clone())))))
+                .children(t.warnings.iter().map(|w| div().flex().gap(px(4.)).child(div().flex_none().text_color(WARN).child("⚑")).child(div().flex_1().min_w_0().child(w.clone()))))))
             .children(self.foot(l).filter(|_| settled))
             .into_any_element())
     }
