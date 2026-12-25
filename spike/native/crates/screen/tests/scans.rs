@@ -1,7 +1,7 @@
 //! When the scans look, what they say, and that they stop.
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use woke_screen::apart::Helper;
@@ -12,12 +12,12 @@ fn load(file: &str) -> Image { picture::decode(&std::fs::read(at("testing/fixtur
 fn combos() -> Image { load("screens/runeshape-combos-1080p.png") }
 fn blank() -> Image { Image { w: 1280, h: 720, data: vec![20; 1280 * 720 * 4].into() } }
 
-struct Fake { img: Mutex<Image>, mouse: Mutex<(i32, i32)>, active: Mutex<bool>, focused: Mutex<bool>, shots: AtomicUsize, parts: Mutex<Vec<Rect>>, rests: AtomicUsize }
+struct Fake { img: Mutex<Image>, mouse: Mutex<(i32, i32)>, active: Mutex<bool>, focused: Mutex<bool>, shots: AtomicUsize, parts: Mutex<Vec<Rect>>, rests: AtomicUsize, breaks: AtomicBool }
 impl Game for Fake {
     fn bounds(&self) -> Option<Rect> { let i = self.img.lock().unwrap(); Some(Rect { x: 0, y: 0, w: i.w, h: i.h }) }
     fn active(&self) -> bool { *self.active.lock().unwrap() }
     fn focused(&self) -> bool { self.active() && *self.focused.lock().unwrap() }
-    fn shot(&self, part: Rect) -> Result<Image, String> { self.shots.fetch_add(1, Ordering::SeqCst); self.parts.lock().unwrap().push(part); Ok(self.img.lock().unwrap().crop(part)) }
+    fn shot(&self, part: Rect) -> Result<Image, String> { if self.breaks.swap(false, Ordering::SeqCst) { std::panic::resume_unwind(Box::new(())) } self.shots.fetch_add(1, Ordering::SeqCst); self.parts.lock().unwrap().push(part); Ok(self.img.lock().unwrap().crop(part)) }
     fn cursor(&self) -> (i32, i32) { *self.mouse.lock().unwrap() }
     fn rest(&self) { self.rests.fetch_add(1, Ordering::SeqCst); }
 }
@@ -30,7 +30,7 @@ fn desk(img: Image, minute: u64) -> Desk { desk_with(img, minute, model().into()
 fn model() -> PathBuf { at("renderer/public/data/ocr/poe.traineddata") }
 fn desk_with(img: Image, minute: u64, reader: Ocr) -> Desk {
     let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
-    let game = Arc::new(Fake { img: Mutex::new(img), mouse: Mutex::new((5, 5)), active: Mutex::new(true), focused: Mutex::new(true), shots: AtomicUsize::new(0), parts: Mutex::default(), rests: AtomicUsize::new(0) });
+    let game = Arc::new(Fake { img: Mutex::new(img), mouse: Mutex::new((5, 5)), active: Mutex::new(true), focused: Mutex::new(true), shots: AtomicUsize::new(0), parts: Mutex::default(), rests: AtomicUsize::new(0), breaks: AtomicBool::new(false) });
     let said = Said::default();
     let to = said.clone();
     let emit = Arc::new(move |name: &str, v: Value| {
@@ -99,6 +99,17 @@ fn a_panel_is_read_once_and_cleared_when_it_goes() {
     nap(900);
     assert_eq!((d.shots(), d.screen.listening()), (shots, false), "it still looks");
     assert_eq!(d.ask("runeshape-scan-status", json!({}))["running"], false);
+}
+
+#[test]
+fn a_scan_that_broke_off_is_stopped_and_starts_again() {
+    let d = desk(combos(), 60_000);
+    d.game.breaks.store(true, Ordering::SeqCst);
+    d.ask("runeshape-scan-start", json!({}));
+    wait("it to stop", || d.ask("runeshape-scan-status", json!({}))["running"] == false);
+    assert!(!d.screen.listening() && states(&d).last() == Some(&(false, false)));
+    d.ask("runeshape-scan-start", json!({}));
+    wait("a reading", || d.count("reading") == 1);
 }
 
 #[test]

@@ -1,5 +1,5 @@
 //! The bosses, best first.
-use super::bits::{PAD, group, sign_of};
+use super::bits::{PAD, sign_of};
 use super::{BossRunsWindow, Tab, words};
 use crate::calc::{Weighed, rank};
 use crate::feature::Do;
@@ -7,6 +7,7 @@ use crate::prefs::{Edit, Sort};
 use gpui::{Context, Div, IntoElement, MouseButton, MouseDownEvent, SharedString, Stateful, Window, div, prelude::*, px};
 use std::collections::HashSet;
 use woke_ui::look::{art, wide};
+use woke_ui::parts::group;
 use woke_ui::parts::item::{self, Named};
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Entry, item as line};

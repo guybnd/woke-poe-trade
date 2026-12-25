@@ -1,8 +1,8 @@
 //! One result that several threads wait for.
-use std::sync::{Condvar, Mutex, MutexGuard};
+use std::sync::{Condvar, Mutex};
 
 /// A panic elsewhere mustn't leave the player unable to sign out.
-pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
+pub use woke_base::lock;
 
 pub struct Once<T>(Mutex<Option<T>>, Condvar);
 impl<T: Clone> Once<T> {

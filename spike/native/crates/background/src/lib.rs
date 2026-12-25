@@ -20,6 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::thread::JoinHandle;
 use std::time::Duration;
+use woke_base::sync::Anyway;
 
 /// Given by the app: takes an event's name and payload to the windows, as
 /// today's page expects them. Called from this crate's own threads.
@@ -122,13 +123,13 @@ struct Started {
 struct Busy<'a>(&'a Background);
 impl<'a> Busy<'a> {
     fn with(b: &'a Background) -> Self {
-        *b.busy.lock().unwrap() += 1;
+        *b.busy.lock().anyway() += 1;
         Busy(b)
     }
 }
 impl Drop for Busy<'_> {
     fn drop(&mut self) {
-        *self.0.busy.lock().unwrap() -= 1;
+        *self.0.busy.lock().anyway() -= 1;
         self.0.idle.notify_all();
     }
 }
@@ -198,13 +199,13 @@ impl Background {
     /// One started before for the same folder goes quiet, though something may
     /// still hold it: it follows no log and reads nothing by itself any more.
     pub fn start(&self) {
-        let mut later = self.later.lock().unwrap();
+        let mut later = self.later.lock().anyway();
         if later.is_some() {
             return;
         }
         {
             let me = Started { kept: self.kept.clone(), left: self.left.clone(), log: Arc::downgrade(&self.log), site: self.site.as_ref().map_or(Weak::new(), Arc::downgrade) };
-            let mut started = STARTED.lock().unwrap();
+            let mut started = STARTED.lock().anyway();
             let before = started.iter().position(|s| s.kept == me.kept).map(|i| started.swap_remove(i));
             started.push(me);
             drop(started);
@@ -312,8 +313,8 @@ impl Background {
     /// Waits for the answers under way, so that quitting cuts no save short, and
     /// not for a read of the site. False: they took longer than this.
     pub fn flush(&self, within: Duration) -> bool {
-        let busy = self.busy.lock().unwrap();
-        let done = !self.idle.wait_timeout_while(busy, within, |n| *n > 0).unwrap().1.timed_out();
+        let busy = self.busy.lock().anyway();
+        let done = !self.idle.wait_timeout_while(busy, within, |n| *n > 0).anyway().1.timed_out();
         if let Some(s) = &self.site {
             s.finish();
         }
@@ -327,7 +328,7 @@ impl Drop for Background {
         if let Some(s) = &self.site {
             s.stop();
         }
-        if let Some((stop, thread)) = self.later.lock().unwrap().take() {
+        if let Some((stop, thread)) = self.later.lock().anyway().take() {
             drop(stop);
             let _ = thread.join();
         }

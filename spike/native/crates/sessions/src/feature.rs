@@ -1,12 +1,16 @@
 //! Sessions as a part of the app: it follows the log, keeps play sessions, maps
 //! and deaths in today's files, and says what its window and dock card draw.
 use crate::deaths::{Deaths, Match};
+use crate::desk::{Desk, Shown};
 use crate::maps::{self, Character, MapRun};
 use crate::modlist::{self, ModList};
 use crate::night::{self, Came, Draft, GAP, Night};
 use crate::recorder::{Out, Recorder, Seen};
+use crate::rates::RateTime;
+use crate::sales::Sold;
 use crate::saved::rows;
 use crate::spend::{self, Gain};
+use crate::totals::{Range, Session};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
@@ -14,7 +18,10 @@ use std::sync::Arc;
 use std::time::Duration;
 use woke_core::GameData;
 use woke_feature::{Asked, Cx, Doc, Feature, Kept, Lane, Line, Log, Played, topics};
+use woke_net::prices::book::PriceBook;
 use woke_play::areas::{Rules, Table};
+use woke_price::maps::poe2::WaystoneMods;
+use woke_price::maps::settings::Rating;
 use woke_clock::day_key;
 use woke_settings::Game;
 
@@ -37,6 +44,11 @@ pub trait Outside: Send + Sync + 'static {
     fn data(&self, game: Game) -> Option<Arc<GameData>>;
     /// PoE 2's table of areas (data/poe2/areas.json).
     fn areas(&self) -> Option<Table>;
+    /// The mods of PoE 2's waystones (data/poe2/waystone-mods.json), to rate them by.
+    fn waystones(&self) -> Option<Arc<WaystoneMods>>;
+    /// What you sold on PoE 2's trade site in this league, as Net worth keeps
+    /// and prices it, without what you left out there. None: it can't be read now.
+    fn sold(&self, league: &str, prices: &PriceBook) -> Option<Vec<Sold>>;
 }
 
 /// A saved list. An entry that can't be read costs only itself.
@@ -64,23 +76,39 @@ pub struct State {
     pub nights_error: String,
     pub maps_error: String,
     pub deaths_error: String,
+    /// What the window and the card need besides.
+    pub desk: Shown,
 }
 pub enum Do {
     /// "Try again" on an error.
     Retry,
     /// Map history is open, or was closed.
     History(bool),
+    /// The window came up, or was put away.
+    Open(bool),
+    Range(Range),
+    ListVaults(bool),
+    /// For every tool.
+    Per(RateTime),
+    /// One of Farming's old sessions, changed or put back.
+    Save(Box<Session>),
+    Remove(String),
+    /// These, into a file.
+    Export(Vec<String>),
+    /// The map whose deaths are unfolded, by its instance: its mods are wanted.
+    Unfold(Option<String>),
+    Rate { key: String, rating: Rating },
 }
 
 /// One game's: its files stay open to be written when you change to the other.
-struct Book {
+pub(crate) struct Book {
     poe2: bool,
     /// Where it's played, as long as this is the game: a session can end after you changed to the other.
     league: String,
     divine: Option<f64>,
     /// Saved before there were prices: they get today's rate once it's known.
     undated: Vec<i64>,
-    rules: Rules,
+    pub(crate) rules: Arc<Rules>,
     rec: Recorder,
     nights: Doc<Rows<Night>>,
     recent: Doc<Rows<MapRun>>,
@@ -94,7 +122,7 @@ struct Book {
     draft_sig: String,
     live: Option<Arc<Night>>,
     live_sig: Option<String>,
-    deaths: Arc<Deaths>,
+    pub(crate) deaths: Arc<Deaths>,
     deaths_read: bool,
     deaths_error: String,
     /// To read them or to write them.
@@ -104,18 +132,18 @@ struct Book {
     look: u64,
     /// This PC can't read the screen: the maps you check still count.
     blind: bool,
-    data: Option<Arc<GameData>>,
+    pub(crate) data: Option<Arc<GameData>>,
     mods: Option<ModList>,
     all: Option<Arc<Vec<MapRun>>>,
     all_error: String,
 }
-fn suffix(poe2: bool) -> &'static str { if poe2 { "-poe2" } else { "" } }
+pub(crate) fn suffix(poe2: bool) -> &'static str { if poe2 { "-poe2" } else { "" } }
 
 impl Book {
     fn new(poe2: bool, areas: Option<Table>) -> Book {
         let story = format!("session-story{}", suffix(poe2));
         Book {
-            poe2, league: String::new(), divine: None, undated: vec![], rules: if poe2 { Rules::poe2(areas) } else { Rules::poe1() }, rec: Recorder::default(),
+            poe2, league: String::new(), divine: None, undated: vec![], rules: Arc::new(if poe2 { Rules::poe2(areas) } else { Rules::poe1() }), rec: Recorder::default(),
             nights: Doc::new(&story, "nights"), recent: Doc::new(&story, "recent-maps"), draft: Doc::new(&story, "tonight"), days: vec![],
             begin: Some((0, 0)), held: vec![], quiet: None, draft_sig: String::new(), live: None, live_sig: None,
             deaths: Arc::default(), deaths_read: false, deaths_error: String::new(), deaths_at: Some(0), deaths_dirty: false,
@@ -302,14 +330,14 @@ fn ask_deaths(cx: &mut Cx<Sessions>, poe2: bool, asks: Vec<(&'static str, Value)
     }
 }
 
-pub struct Sessions { out: Arc<dyn Outside>, books: [Option<Book>; 2], poe2: bool, skip: Option<Vec<String>> }
+pub struct Sessions { pub(crate) out: Arc<dyn Outside>, books: [Option<Book>; 2], pub(crate) poe2: bool, skip: Option<Vec<String>>, pub(crate) desk: Desk }
 impl Sessions {
-    pub fn new(out: Arc<dyn Outside>) -> Sessions { Sessions { out, books: [None, None], poe2: false, skip: None } }
-    fn book(&mut self) -> &mut Book {
+    pub fn new(out: Arc<dyn Outside>) -> Sessions { Sessions { out, books: [None, None], poe2: false, skip: None, desk: Desk::default() } }
+    pub(crate) fn book(&mut self) -> &mut Book {
         let (out, skip, poe2) = (&self.out, &self.skip, self.poe2);
         self.books[usize::from(poe2)].get_or_insert_with(|| {
             let mut b = Book::new(poe2, if poe2 { out.areas() } else { None });
-            b.rules.skip(skip.as_deref());
+            Arc::make_mut(&mut b.rules).skip(skip.as_deref());
             b
         })
     }
@@ -322,12 +350,16 @@ impl Sessions {
         let league = &*x.cx.played().league;
         if *b.league != *league { (b.league, b.divine, b.undated) = (league.into(), None, vec![]) }
         b.divine = x.cx.prices().worth("Divine Orb").or(b.divine);
+        let was = Arc::as_ptr(&b.deaths);
         f(b, &mut x);
+        let died = was != Arc::as_ptr(&b.deaths);
         let At { look, deaths, .. } = x;
         ask_deaths(cx, poe2, deaths);
         if let Some((n, map)) = look { read_mods(cx, self.poe2, n, map, 0) }
         self.arm(cx);
         cx.changed();
+        // The mods of the map you're in may just have been read.
+        if died && self.desk.shown.mods.is_some() { self.work_mods(cx) }
     }
     fn arm(&self, cx: &mut Cx<Self>) {
         match self.books.iter().flatten().filter_map(Book::next).min() {
@@ -340,7 +372,7 @@ impl Sessions {
         if list == self.skip && self.books.iter().any(Option::is_some) { return }
         self.skip = list;
         for b in self.books.iter_mut().flatten() {
-            b.rules.skip(self.skip.as_deref());
+            Arc::make_mut(&mut b.rules).skip(self.skip.as_deref());
             // The live one follows at once.
             b.live_sig = None;
         }
@@ -370,17 +402,18 @@ impl Feature for Sessions {
     type Do = Do;
 
     fn state(&self) -> State {
-        let Some(b) = &self.books[usize::from(self.poe2)] else { return State { poe2: self.poe2, ..State::default() } };
+        let Some(b) = &self.books[usize::from(self.poe2)] else { return State { poe2: self.poe2, desk: self.desk.shown.clone(), ..State::default() } };
         let day = b.days.iter().find_map(|d| d.1.error());
         State {
             poe2: b.poe2, live: b.live.clone(), nights: b.nights.get().0.clone(), maps: b.recent.get().0.clone(), all: b.all.clone(), deaths: b.deaths.clone(),
             nights_error: b.nights.error().unwrap_or_default().into(),
             maps_error: b.recent.error().or(day).unwrap_or(&b.all_error).into(),
-            deaths_error: b.deaths_error.clone(),
+            deaths_error: b.deaths_error.clone(), desk: self.desk.shown.clone(),
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) {
         self.read_skip(cx);
+        self.turned(cx);
         self.hear(cx, |b, x| b.wake(x));
     }
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
@@ -393,7 +426,18 @@ impl Feature for Sessions {
                     if !b.deaths_error.is_empty() { b.sync_deaths(x) }
                 });
                 if self.book().all.is_none() && !self.book().all_error.is_empty() { self.act(Do::History(true), cx) }
+                if !self.desk.shown.farming_error.is_empty() { self.read_farming(cx) }
             }
+            Do::Open(on) => self.open(on, cx),
+            // The settings come back changed.
+            Do::Range(r) => cx.change_tool(KIND, |w| w["range"] = r.id().into()),
+            Do::ListVaults(on) => cx.change_tool(KIND, |w| w["historySkipped"] = on.into()),
+            Do::Per(t) => cx.change(|s| { if !s["woke"].is_object() { s["woke"] = json!({}) } s["woke"]["rateTime"] = t.id().into() }),
+            Do::Save(s) => self.save(*s, cx),
+            Do::Remove(id) => self.remove(&id, cx),
+            Do::Export(ids) => self.export(&ids, cx),
+            Do::Unfold(of) => self.unfold(of, cx),
+            Do::Rate { key, rating } => self.rate(&key, rating, cx),
             Do::History(false) => { let b = self.book(); (b.all, b.all_error) = (None, String::new()) }
             Do::History(true) => {
                 let poe2 = self.poe2;
@@ -416,19 +460,32 @@ impl Feature for Sessions {
     }
     fn log(&mut self, log: Log<'_>, cx: &mut Cx<Self>) { self.hear(cx, |b, x| b.lines(log.lines(), log.live(), x)) }
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) {
-        if was.game == cx.played().game { return }
+        if was.same_place(cx.played()) { return }
+        if was.game == cx.played().game { return self.turned(cx) }
         let x = At::new(cx);
         if let Some(b) = &mut self.books[usize::from(was.poe2())] { b.save_draft(true, &x) }
+        self.turned(cx);
         // The other game's: read before its log comes.
         self.hear(cx, |b, x| b.wake(x));
     }
-    fn prices(&mut self, cx: &mut Cx<Self>) { self.hear(cx, |b, x| b.priced(x)) }
+    fn prices(&mut self, cx: &mut Cx<Self>) {
+        self.look(cx);
+        self.read_sold(cx);
+        self.hear(cx, |b, x| b.priced(x));
+    }
     fn settings(&mut self, cx: &mut Cx<Self>) {
         self.read_skip(cx);
+        self.look(cx);
+        if self.desk.shown.mods.is_some() { self.work_mods(cx) }
         self.hear(cx, |b, x| b.show(x));
     }
     fn told(&mut self, topic: &str, data: &Value, cx: &mut Cx<Self>) {
-        if topic != topics::ITEM { return }
+        match topic {
+            "trade-history" => return self.read_sold(cx),
+            topics::DOC => return self.wrote(data["collection"].as_str().unwrap_or(""), data["key"].as_str().unwrap_or(""), cx),
+            topics::ITEM => {}
+            _ => return,
+        }
         let poe2 = cx.played().poe2();
         let Some(text) = data["text"].as_str().filter(|t| t.starts_with(if poe2 { "Item Class: Waystones" } else { "Item Class: Maps" })) else { return };
         let at = &data["position"];
