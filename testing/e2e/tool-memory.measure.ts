@@ -63,6 +63,14 @@ for (const game of ['poe1', 'poe2'] as const) {
       const r = { game, run: info.repeatEachIndex, step, heapBefore: mb(before.usedSize), heap: mb(heap.usedSize), heapHeld: mb(heap.totalSize), buffers: mb(heap.backingStorageSize ?? 0), nodes: dom.nodes, live, documents: dom.documents, listeners: dom.jsEventListeners, pageBefore: page0, page: sum('renderer'), gpu: sum('GPU'), all: sum(), ...more }
       fs.appendFileSync(out, JSON.stringify(r) + '\n')
     }
+    // The native parts' own, of a host built with WOKE_HEAP=1.
+    const native = async (name: string) => {
+      const dir = env.WOKE_HEAP_OUT
+      if (!dir) return
+      fs.writeFileSync(`${dir}/ask.new`, `${game}-${info.repeatEachIndex}-${name}`)
+      fs.renameSync(`${dir}/ask.new`, `${dir}/ask`)
+      for (let i = 0; i < 600 && fs.existsSync(`${dir}/ask`); i++) await page.waitForTimeout(100)
+    }
     const snapshot = async (name: string) => {
       if (!env.WOKE_MEMORY_SNAPS) return
       const f = fs.createWriteStream(`${env.WOKE_MEMORY_SNAPS}/${game}-${info.repeatEachIndex}-${name}.heapsnapshot`)
@@ -95,6 +103,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     }
     await page.waitForTimeout(12_000)
     await row('launch')
+    await native('launch')
     for (let round = 1; round <= rounds; round++) {
       const slow: Record<string, number> = {}
       for (const [kind, id] of ids) {
@@ -110,6 +119,7 @@ for (const game of ['poe1', 'poe2'] as const) {
       }
       await page.waitForTimeout(3000)
       await row(`round ${round}`, { opened: slow })
+      if ([1, 2, 3, 5, rounds].includes(round)) await native(`round-${round}`)
       if (round === 2 || round === rounds) await snapshot(`r${round}`)
     }
   })

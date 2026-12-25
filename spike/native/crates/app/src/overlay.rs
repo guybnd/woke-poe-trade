@@ -891,6 +891,7 @@ impl Overlay {
         let start = Instant::now();
         // What shows while you play keeps its pictures.
         if !self.drawn_in_play() { woke_ui::art::let_go(cx) }
+        gpui::spare::let_go(cx);
         crate::memory::let_go();
         self.say(format!("memory: spare parts given back in {:.1} ms", ms(start.elapsed())));
     }
@@ -2240,7 +2241,7 @@ pub fn run(args: &[String]) {
             if rigged {
                 let mut lines = rig::listen();
                 cx.spawn(async move |cx| while let Some(l) = lines.next().await {
-                    if told.update(cx, |this, _, cx| this.rig_told(&l, cx)).is_err() { break }
+                    if told.update(cx, |this, w, cx| this.rig_told(&l, w, cx)).is_err() { break }
                 }).detach();
             }
             while let Some(e) = heard.next().await {

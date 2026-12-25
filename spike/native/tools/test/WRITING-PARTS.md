@@ -38,7 +38,7 @@ something there? Ask the thread "Finish the native game actions" and it's added 
   what it takes; past it the part is a FAIL and the app is shut.
 - The id is the row's id in `windows-list.json`. A part that proves other rows, or more than one,
   says so in a last argument: `{ covers: ['pins', 'dock-layout'] }`; one that is on no list says
-  `{ covers: [] }`. Two parts with one id, two that prove the same row, or an id that isn't on the
+  `{ covers: [] }`. A long one that no usual run should play says `named: true`: only `--only` with its id starts it. Two parts with one id, two that prove the same row, or an id that isn't on the
   list: the run stops before it starts anything.
 - **Both games, always.** `ctx.game` is 1 or 2. Use a real item of each from `testing/fixtures`.
 - Put parts that need the same start in one area. They run in the order they stand in. Another

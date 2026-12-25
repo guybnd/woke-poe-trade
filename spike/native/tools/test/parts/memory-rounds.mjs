@@ -1,0 +1,77 @@
+// Whether the app keeps more memory each time its windows are opened and closed. Some 25 minutes a game, so it
+// is played only when asked for by name: node tools/test/run.mjs --only memory-rounds
+import fs from 'node:fs'
+import path from 'node:path'
+import { NotReached } from '../runner.mjs'
+import { part, start } from '../player.mjs'
+import { sleep } from '../session.mjs'
+import { open as openFilter, shut as shutFilter, withFilter } from './loot-filter.mjs'
+import { SETTINGS, TOOLS, allShut } from './tool-windows.mjs'
+
+const ITEM = { 1: 'items/rare-belt-catalysed.txt', 2: 'poe2/RareWaystoneT15Corrupted.txt' }
+/** Weighed after these. After each a new page takes the old one's place, so the first three also say what that leaves behind. */
+export const WEIGHED = [1, 2, 3, 10]
+/** What ten rounds may leave more than one does, in MB: the same state differs by 2 or 3 from one start to the next. */
+export const MOST = 8
+
+/** The app's line of `WOKE_MEMORY`, or null: `{ all, app, page, used, held, rest }` in MB. */
+export function read (line) {
+  const m = /memory now: (\d+) MB \((.*?)\); app: heaps (\d+) of (\d+),.*? rest (\d+),/.exec(line)
+  if (!m) return null
+  const of = kind => m[2].split(', ').filter(p => p.startsWith(`${kind} `)).reduce((n, p) => n + Number(p.slice(kind.length + 1)), 0)
+  return { all: Number(m[1]), app: of('app'), page: of('page'), used: Number(m[3]), held: Number(m[4]), rest: Number(m[5]) }
+}
+/** `[name, ok, what was seen]`. `seen`: what was read, by the number of rounds before it. */
+export function judge (seen) {
+  const last = WEIGHED.at(-1), more = seen[last].app - seen[1].app
+  return [`the app's own process holds no more than ${MOST} MB more after ${last} rounds than after one`, more <= MOST, `${more} MB more: ${Object.entries(seen).map(([n, r]) => `${r.app} after ${n}`).join(', ')}`]
+}
+
+export default [{
+  name: 'memory-rounds', page: true, start: 90000,
+  open: start(({ game }) => ({ run: 'tools', title: `Woke memory ${game}`, saved: true, env: { WOKE_MEMORY: '10' }, change: c => { SETTINGS.tools(c, game); withFilter(c) } })),
+  parts: [
+    part('memory-rounds', 3000, "With every tool, the price check and the loot filter opened and closed ten times, the app's own process holds as much as after one time.",
+      "What the first time leaves is only written down, in memory-rounds.md, and so is the page's.", async (p, finds, ctx, s) => {
+        const seen = {}, told = []
+        const weigh = async n => {
+          await p.act('move 5 5')
+          if (!await p.front()) throw new NotReached("the game isn't in front")
+          // A minute after the last tool closed. Then a new page may come, and give back what loading it left.
+          if (n && !await p.wait(() => p.said('memory with no tool open: '), 150000, 500)) throw new NotReached("the app didn't say what it holds with no tool open")
+          await sleep(n ? 50000 : 75000)
+          const from = s.log.length, line = await p.wait(() => s.log.slice(from).find(l => read(l)), 30000, 500)
+          if (!line) throw new NotReached("the app didn't write what it holds: a build from before WOKE_MEMORY")
+          seen[n] = read(line)
+          told.push(`After ${n} rounds: ${line.slice(line.indexOf('memory now: ') + 12)}`)
+          if (n) await p.look()
+        }
+        await allShut(p)
+        await weigh(0)
+        const own = TOOLS.filter(t => !t.game || t.game === ctx.game)
+        await p.item(ITEM[ctx.game])
+        for (let n = 1; n <= WEIGHED.at(-1); n++) {
+          for (const t of own) {
+            if (!await p.open(t.type, t.name)) finds.check(`${t.name} opens in round ${n}`, false)
+            await p.tidy()
+          }
+          await openFilter(p)
+          await shutFilter(p)
+          await p.mark().act('move 600 500')
+          await p.key('Ctrl+D')
+          if (!await p.wait(() => p.said('check: copied'), 6000)) finds.check(`the price check comes in round ${n}`, false)
+          await sleep(1500)
+          await p.act('move 5 5')
+          await p.key('Escape')
+          await sleep(500)
+          // The last tool of all, so that what the app says of itself comes after everything.
+          p.mark()
+          await p.open(own[0].type, own[0].name)
+          await p.tidy()
+          if (WEIGHED.includes(n)) await weigh(n)
+        }
+        fs.appendFileSync(path.join(ctx.results, 'memory-rounds.md'), `PoE ${ctx.game}\n\n${told.join('\n\n')}\n\n`)
+        finds.check(...judge(seen))
+      }, { covers: [], named: true })
+  ]
+}]
