@@ -74,7 +74,7 @@ use woke_net::trade::leagues::Leagues;
 use woke_settings::played::Played;
 use woke_price::maps::{settings::MapMods, shared};
 use crate::map_mods::Kept;
-use woke_ui::parts::hotkey;
+use woke_ui::parts::{hotkey, moves};
 use woke_panel::{Escape, Kit, Market, Odd, Panel, PanelEvent, SignIn, Sources, UNSUPPORTED, View, is_retired};
 use woke_price::frame::Position;
 use woke_ui::look;
@@ -111,7 +111,7 @@ const TOO_SLOW: Duration = Duration::from_millis(25);
 /// How many checks in a row were drawn that slowly.
 static SLOW: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 fn fade_now() -> Duration { if !woke_panel::moving() || SLOW.load(Relaxed) >= 2 { Duration::ZERO } else { *FADES } }
-/// Times one more drawing of a check just opened.
+/// Times how long the first picture of a check just opened takes to get to the screen.
 fn time_drawing(window: &mut Window) {
     window.on_next_frame(|w, _| {
         let first = Instant::now();
@@ -119,7 +119,6 @@ fn time_drawing(window: &mut Window) {
             let slow = first.elapsed() > TOO_SLOW;
             SLOW.store(if slow { SLOW.load(Relaxed).saturating_add(1) } else { 0 }, Relaxed);
         });
-        w.refresh();
     });
 }
 /// What happened when since the last check opened, kept only while logging.
@@ -250,7 +249,7 @@ enum Shown {
     Ready,
 }
 /// `fade` is none for the unseen check that readies fonts and pictures.
-struct Open { shown: Shown, fade: Option<Duration>, _events: Vec<Subscription> }
+struct Open { shown: Shown, fade: Option<Duration>, /** How it comes. */ comes: Option<gpui::Moving>, _events: Vec<Subscription> }
 
 pub struct Overlay {
     pub(crate) books: Option<Arc<Books>>,
@@ -268,6 +267,8 @@ pub struct Overlay {
     pinned: bool,
     /// Unpinned by a click while you play: it goes once the mouse leaves it.
     leaves: bool,
+    /// All of it was just shut, and fades: till then it's seen over the game, which has its clicks and keys already.
+    fades: Option<Task<()>>,
     /// A tool's window is pinned to stay while you play.
     stays: bool,
     /// The game is in front.
@@ -1020,9 +1021,21 @@ impl Overlay {
     /// The window is over the game only while there's something to draw on it.
     /// Whatever else is drawn while you play counts here too.
     fn on_screen(&self) {
+        let in_play = self.drawn_in_play();
+        // Said first, or it would be gone for a moment.
+        if in_play { platform::set_shown_without_focus(true) }
         platform::send(Cmd::Show(self.open.is_some() || self.active));
-        platform::set_shown_without_focus(self.drawn_in_play());
+        if !in_play { platform::set_shown_without_focus(false) }
         self.say_holding();
+    }
+    /// The last of it was shut: seen till it faded.
+    fn fades_out(&mut self, takes: Duration, cx: &mut Context<Self>) {
+        if self.open.is_some() || self.active || cx.reduce_motion() { return }
+        self.fades = Some(cx.spawn(async move |this, cx| {
+            // A frame or two go by before it begins, and one without it comes after (`come_and_go`).
+            cx.background_executor().timer(takes + Duration::from_millis(120)).await;
+            let _ = this.update(cx, |this, _| { this.fades = None; this.on_screen() });
+        }));
     }
     /// Nothing was open for a while: memory nobody uses goes back to Windows.
     fn give_back(&mut self, cx: &mut Context<Self>) {
@@ -1501,15 +1514,13 @@ impl Overlay {
             EditorEvent::Bar(e) => { let z = this.panel_zoom(); this.grab_loot(None, &MouseDownEvent { position: e.position * z, ..e.clone() }, cx) } // heard in its own pixels
         });
         // Already on screen: it doesn't fade in again.
-        let there = self.loot_up.as_ref().filter(|_| self.active).map(|w| w.opened);
-        let opened = there.unwrap_or_else(|| { self.count += 1; self.count });
         // Asked for on purpose: a title bar alone isn't what was asked for.
         self.small_loot(false, cx);
         self.loot_rest = None;
         let _showing = self.filter(cx).update(cx, |f, cx| f.show(cx));
         self.shut_alone(None, cx);
         self.layers.raise(Layer::Loot);
-        self.loot_up = Some(LootWindow { editor, opened, next_time: None, small: None, _showing, _events });
+        self.loot_up = Some(LootWindow { editor, next_time: None, small: None, _showing, _events });
         self.loot_told(cx);
         platform::open_overlay_now();
         cx.notify();
@@ -1538,7 +1549,7 @@ impl Overlay {
         let Ok(check) = books.check(&text, &self.played.league) else { return false };
         let panel = cx.new(|cx| Panel::new(books.kit.clone(), check, self.played.league.to_string(), cx));
         let events = cx.subscribe(&panel, |_, _, _, _| ());
-        self.open = Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), side: None, right: false, at: (0, 0) }), fade: None, _events: vec![events] });
+        self.open = Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), side: None, right: false, at: (0, 0) }), fade: None, comes: None, _events: vec![events] });
         cx.notify();
         true
     }
@@ -1743,7 +1754,9 @@ impl Overlay {
         self.count += 1;
         if !matches!(shown, Shown::Ready) { self.shut_alone(None, cx) }
         self.layers.raise(Layer::Check);
-        self.open = Some(Open { shown, fade: Some(fade_now()), _events: events });
+        let fade = fade_now();
+        let comes = if matches!(shown, Shown::Rule { .. }) { Some(moves::opens()) } else if matches!(shown, Shown::Ready) { Some(moves::ready_comes()) } else { (!fade.is_zero()).then(|| gpui::Moving::new().fade(SEEN, 1., fade, |t| 1. - (1. - t).powi(5))) };
+        self.open = Some(Open { shown, fade: Some(fade), comes, _events: events });
         // Without a fade nothing depends on how long one takes.
         if !fade_now().is_zero() { time_drawing(window) }
         let built = pressed.elapsed();
@@ -2086,6 +2099,7 @@ impl Overlay {
         }
         if felt { self.feel() }
         platform::send(Cmd::StopTrack);
+        self.fades_out(if matches!(was.shown, Shown::Ready) { moves::READY_GOES } else { moves::SHUTS }, cx);
         // The dock stays while the overlay has the keyboard.
         self.on_screen();
         self.rest_soon(cx);
@@ -2115,6 +2129,7 @@ impl Overlay {
         self.filter_told_open(cx);
         self.playing(cx);
         if self.open.is_some() { self.close(cx) } else {
+            self.fades_out(moves::SHUTS, cx);
             self.on_screen();
             // The tools' page says so of its own windows (`ToolsEvent::Quiet`), and of nobody else's.
             if self.windows_used.get() { self.rest_soon(cx) }
@@ -2207,8 +2222,30 @@ impl Overlay {
                     .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(lists).top(at.y).child(look::check(z, side.clone())).child(measure(side_size)))
             }
         };
-        let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return Some(place.opacity(solid).into_any_element()) };
-        Some(place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element())
+        Some(place.opacity(solid).into_any_element())
+    }
+}
+
+impl Overlay {
+    fn check_part(&self, drawn: AnyElement) -> moves::Part {
+        let part = moves::part(0, drawn);
+        match &self.open {
+            // One that only readies the pictures was never seen.
+            Some(Open { fade: Some(_), comes, shown: Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }, .. }) => part.moving(comes.clone(), self.count).goes(moves::shuts),
+            Some(Open { comes, shown: Shown::Ready, .. }) => part.moving(comes.clone(), self.count).goes(moves::ready_goes),
+            o => part.moving(o.as_ref().and_then(|o| o.comes.clone()), self.count),
+        }
+    }
+    /// The shade behind the windows, and what hears a click beside them.
+    fn ground_drawn(&self, cx: &mut Context<Self>) -> Vec<moves::Part> {
+        if !self.active { return vec![] }
+        let s = self.settings.borrow();
+        // No shade behind the small poe.ninja card.
+        let shade = (!matches!(&self.open, Some(Open { shown: Shown::Card { .. }, .. }))).then(|| look::backdrop(look::darkness(s.value["overlayBackground"].as_str().unwrap_or("")))).flatten();
+        let closes = s.value["overlayBackgroundClose"] != false;
+        let hears = div().id("ground").absolute().top_0().left_0().size_full()
+            .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| if !woke_ui::beside::shut_one(cx) { this.leave(cx) })));
+        shade.map(|s| moves::part(1, s).comes(moves::shade_comes).goes(moves::shuts)).into_iter().chain([moves::part(0, hears)]).collect()
     }
 }
 
@@ -2225,6 +2262,16 @@ impl Render for Overlay {
         if self.peek && !self.active {
             return div().id("overlay").track_focus(&self.keys).key_context("Overlay").size_full().children(self.carried_drawn(true, cx)).children(self.kept_drawn(cx)).children(woke_ui::places::told()).into_any_element()
         }
+        let layers = self.layers_drawn(cx).into_iter().filter_map(|l| Some(match l {
+            // A new check in place of the last one comes as fast as the first.
+            Layer::Check => self.check_part(self.check_drawn(solid, screen, cx)?),
+            Layer::Loot => moves::window(1, self.loot_drawn(screen, cx)?),
+            Layer::Tool(id) => moves::window(id as u64 + 2, self.window_drawn(id, cx)?),
+        })).collect();
+        let windows = moves::come_and_go("windows", layers, window, cx);
+        let search = self.search_drawn().map(|s| moves::window(0, s)).into_iter().collect();
+        let search = moves::come_and_go("search", search, window, cx);
+        let ground = moves::come_and_go("shade", self.ground_drawn(cx), window, cx);
         let me = cx.entity();
         hotkey::ahead(div().id("overlay").track_focus(&self.keys), move |e, _, cx| me.update(cx, |this, cx| this.own_key(e, cx)))
             // Before what is under the mouse hears it: a click that asks the page for a tool counts anew.
@@ -2267,26 +2314,15 @@ impl Render for Overlay {
             }) }).absolute().size_0())
             // At the places read off the game, so never zoomed, and as solid as ever: only its text follows Settings › Look, as today.
             .children(self.marks_drawn())
-            .children(self.active.then(|| {
-                let s = self.settings.borrow();
-                // No shade behind the small poe.ninja card.
-                let shade = (!matches!(&self.open, Some(Open { shown: Shown::Card { .. }, .. }))).then(|| look::backdrop(look::darkness(s.value["overlayBackground"].as_str().unwrap_or("")))).flatten();
-                let closes = s.value["overlayBackgroundClose"] != false;
-                div().id("ground").absolute().top_0().left_0().size_full().children(shade)
-                    .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| if !woke_ui::beside::shut_one(cx) { this.leave(cx) })))
-            }))
+            .children(ground)
             .children(self.dock_drawn(false, cx))
             // With everything hidden it still has the notes.
             .children(self.stays_drawn(cx))
             .children(self.carried_drawn(false, cx))
             .child(div().absolute().top_0().left_0().size_full().child(look::window(self.panel_zoom(), self.play.icons.clone())))
-            .children(self.layers_drawn(cx).into_iter().filter_map(|l| match l {
-                Layer::Check => self.check_drawn(solid, screen, cx),
-                Layer::Loot => self.loot_drawn(screen, cx),
-                Layer::Tool(id) => self.window_drawn(id, cx),
-            }).collect::<Vec<_>>())
+            .children(windows)
             .children(self.dock_drawn(true, cx))
-            .children(self.steps_drawn(cx)).children(self.search_drawn())
+            .children(self.steps_drawn(cx)).children(search)
             .children(self.hidden_note(cx)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
             .children(self.kept_drawn(cx))
             .children(self.area_drawn(cx))
@@ -2457,7 +2493,7 @@ pub fn run(args: &[String]) {
                 keys: cx.focus_handle(),
                 pinned: false,
                 peek: false,
-                leaves: false, covered: false, stays: false, in_game: false,
+                leaves: false, fades: None, covered: false, stays: false, in_game: false,
                 boxed: false,
                 lent: false,
                 hovered: false,

@@ -1,4 +1,5 @@
 //! The Flips window and its icon over the game (WidgetScarabFlip.vue). PoE 1 only.
+use woke_ui::parts::moves::Folds as _;
 use super::*;
 use crate::flip_tool::{Do, Flips, KIND, Note, Shown, Table as Numbers, View, capital, percent};
 use crate::flips::{Bucket, By, Flip, How, Range, Row, Source, Supply, short, tribe_icon};
@@ -15,7 +16,7 @@ use woke_ui::parts::item::{self, Named, names};
 use woke_ui::parts::on;
 use woke_ui::parts::states::{age_light, empty_with, skeleton};
 use woke_ui::parts::table::{Col, Rows, Sort, Table, one_line};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{pages, tab, tabs};
 use woke_ui::parts::tiles::{Tile, cells};
 use woke_ui::widgets::button;
 use woke_window::{Age, At, Body, Head, Spec, Tall, follow};
@@ -163,6 +164,7 @@ impl FlipsWindow {
                 }
             };
             let d = l.cells(cells);
+            let d = if let Line::Tribe(_, open) = row { d.folds(*open) } else { d };
             match row.item() {
                 Some(n) => names(d, Named::new(n.to_string()).kind(Some(kind)), &popups, Vec::new).into_any_element(),
                 None => d.tooltip(tip(if matches!(row, Line::Tribe(_, true)) { "Hides its Tattoos" } else { "Shows its Tattoos" })).into_any_element(),
@@ -250,7 +252,7 @@ impl Render for FlipsWindow {
         let to_weights = self.feature.clone();
         let weights = matches!(s.table.as_deref().map(|t| &t.flip), Some(Flip::Pool(_) | Flip::Range(_) | Flip::Tribes(_)));
         root.child(div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("families", &s.family.id, families, woke_ui::look::art(false), pick, w, cx)))
-            .when(methods.len() > 1 || s.views().len() > 1, |d| d.child(tools)).children(self.verdict(&s)).children(self.page(&s, w, cx))
+            .when(methods.len() > 1 || s.views().len() > 1, |d| d.child(tools)).children(pages("families", self.verdict(&s).into_iter().map(IntoElement::into_any_element).chain(self.page(&s, w, cx)).collect(), w, cx))
             .child(div().flex().flex_none().items_center().gap(px(8.)).min_h(woke_ui::look::tall(30.)).border_t_1().border_color(LINE_SOFT).px(px(PAD)).py(px(4.))
                 .child(chip(false).placed("source").flex_shrink(1.).min_w_0().child(icon('\u{f24e}', XS)).child(div().min_w_0().truncate().child(s.source())).tooltip(tip(s.source_title())))
                 .when(weights, |d| d.child(button("weights").child(icon('\u{f1de}', XS)).child("Weights").on_click(move |_, _, _| to_weights.act(Do::Weights))))

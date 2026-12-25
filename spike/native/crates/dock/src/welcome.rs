@@ -22,7 +22,7 @@ impl Dock {
             s.welcome()?
         };
         match what {
-            Welcome::Card => { self.carded = true; Some(self.card(screen, window, cx)) }
+            Welcome::Card => { self.carded = true; Some(moves::menu("card comes", self.card(screen, window, cx)).into_any_element()) }
             Welcome::Labels if self.carded || self.tip.is_some() || matches!(self.drag, Some(Drag::Pin { moving: true, .. })) => None,
             Welcome::Labels => { self.labelled = true; Some(self.labels(screen)) }
         }

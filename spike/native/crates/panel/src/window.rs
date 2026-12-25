@@ -93,7 +93,7 @@ impl Render for Panel {
                     .child(div().relative().child(mods).children(mods_spot)))
                 .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line())));
         // The bar for a new price stays in view under a long list.
-        shell(self, &scroll, rate, right, content, listed, note, window, cx)
+        shell(self, &scroll, rate, right, content, listed, note.map(|n| (self.noted, n)), window, cx)
             .on_action(cx.listener(|this, _: &Escape, w, cx| if this.back_out(w, cx) {}
                 // Out of the box typed in first; the next one closes the check.
                 else if w.context_stack().iter().any(|c| c.contains("Field")) { w.blur(cx) } else { cx.propagate() }))

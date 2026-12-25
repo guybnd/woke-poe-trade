@@ -15,7 +15,7 @@ const FILE: &str = "loot-window.json";
 const LEAST: (f64, f64) = (760., 420.);
 /// Closed this long, its pages are let go.
 const REST: std::time::Duration = std::time::Duration::from_secs(60);
-pub(super) struct LootWindow { pub editor: Entity<Editor>, pub opened: usize, /** Its key, and what takes the line off again. */ pub next_time: Option<(String, Task<()>)>, pub small: Option<Small>, /** The filter stays built while it's up. */ pub _showing: woke_filter_ui::Showing, pub _events: Subscription }
+pub(super) struct LootWindow { pub editor: Entity<Editor>, /** Its key, and what takes the line off again. */ pub next_time: Option<(String, Task<()>)>, pub small: Option<Small>, /** The filter stays built while it's up. */ pub _showing: woke_filter_ui::Showing, pub _events: Subscription }
 /// Minimized: where the bar is, and whether it was dragged there.
 #[derive(Clone, Copy)]
 pub(super) struct Small { at: Position, moved: bool }
@@ -150,9 +150,11 @@ impl Overlay {
         let b = self.loot_standing(screen);
         let edge = |id: &'static str, x: i8, y: i8, cursor: CursorStyle| div().id(id).absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, cx.listener(move |this, e, _, cx| { this.grab_loot(Some(Sides { x, y }), e, cx); cx.stop_propagation() }));
         use CursorStyle::{ResizeLeftRight as ACROSS, ResizeUpDown as DOWN, ResizeUpLeftDownRight as FALLS, ResizeUpRightDownLeft as RISES};
-        let (fade, opened, z) = (super::fade_now(), w.opened, self.panel_zoom());
+        let z = self.panel_zoom();
+        let lifted = self.drag.as_ref().is_some_and(|d| d.moving && matches!(d.loot, Some(None)));
         let window = div().absolute().left(b.origin.x).top(b.origin.y).w(b.size.width).h(b.size.height).occlude()
             .when(!front, |d| d.capture_any_mouse_down(cx.listener(|this, _, _, cx| this.raise(Layer::Loot, cx))))
+            .when(lifted, |d| d.child(woke_window::lifted(z)))
             .child(woke_ui::look::panel(z, div().relative().size_full().child(w.editor.clone()).children(w.next_time.as_ref().map(|n| super::dock::next_time_line(&n.0).top(px(44.))))))
             .when(w.small.is_none(), |d| d
                 .child(edge("loot-left", -1, 0, ACROSS).left_0().top(px(14.)).bottom(px(14.)).w(px(6.)))
@@ -164,8 +166,7 @@ impl Overlay {
                 .child(edge("loot-top-right", 1, -1, RISES).right_0().top_0().size(px(7.)))
                 .child(edge("loot-bottom-left", -1, 1, RISES).left_0().bottom_0().size(px(14.)))
                 .child(edge("loot-corner", 1, 1, FALLS).right_0().bottom_0().size(px(14.))));
-        if fade.is_zero() { return Some(window.into_any_element()) }
-        Some(window.with_animation(("loot", opened), Animation::new(fade).with_easing(ease_out_quint()), |d, t| d.opacity(t)).into_any_element())
+        Some(window.into_any_element())
     }
 }
 

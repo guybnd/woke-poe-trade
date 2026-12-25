@@ -1,4 +1,5 @@
 //! Drawing a setting: its words, its control, and the marks every one has.
+use woke_ui::parts::moves::Folds as _;
 use super::{Cell, Picking, SettingsWindow, hint, small, told};
 use crate::feature::Do as Ask;
 use gpui::{AnyElement, App, ClipboardItem, Context, Div, IntoElement, Rgba, SharedString, Window, canvas, div, point, prelude::*, px, relative};
@@ -117,7 +118,7 @@ impl SettingsWindow {
             let head = head.gap(px(8.)).when_some(self.met(&p.title, true), |d, spot| d.relative().bg(ACCENT_SOFT).child(spot.mark()));
             out = out.child(if p.folded {
                 let (at, cell, label) = (p.open_at.clone(), cell.clone(), p.title.clone());
-                div().placed(key.clone()).cursor_pointer().reach().when(more, |d| d.mt(px(-20.)).self_start().hover(|s| s.text_color(FG))).child(head.when(!more, |d| d.child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).text_color(DIM)))).on_click(cx.listener(move |this, _, _, cx| {
+                div().placed(key.clone()).folds(open).cursor_pointer().reach().when(more, |d| d.mt(px(-20.)).self_start().hover(|s| s.text_color(FG))).child(head.when(!more, |d| d.child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).text_color(DIM)))).on_click(cx.listener(move |this, _, _, cx| {
                     if open { this.open.remove(&key); } else { this.open.insert(key.clone()); }
                     // No change of the player's: nothing to undo.
                     if let Some(at) = &at { let had = this.undo.len(); this.put(&cell, at, (!open).into(), label.clone(), false, cx); this.undo.truncate(had) }
@@ -201,14 +202,18 @@ impl SettingsWindow {
         let all = page.parts.iter().filter_map(|p| p.tab.as_ref()).map(|t| woke_ui::parts::tabs::tab(t.name.clone(), t.name.clone())).collect();
         let pick = told(cx, |this, t: SharedString, _, cx| { this.tab = Some(t); this.tab_list.set_offset(point(px(0.), px(0.))); cx.notify() });
         let (list, was) = (self.tab_list.clone(), self.tab_list.offset().y);
+        // What slides in from the side of the tab picked.
+        let mut page = vec![
+            grid().mt(px(6.)).py(px(3.)).body(SM).text_color(DIM).child(div().relative().flex_1().min_w_0().children(word(|| tab.what.clone())).child(tab.what.clone())).child(div().flex_none().w(source).child("Source")).child(div().flex_none().w(share).text_right().whitespace_nowrap().child("% of results")).child(div().flex_none().w(reset)).into_any_element(),
+            // The wheel is the list's as long as it moves, then the page's.
+            div().placed("tab-list").on_scroll_wheel(move |_, _, cx| if list.offset().y.clamp(-list.max_offset().y, px(0.)) != was { cx.stop_propagation() }).child(div().id("tab-rows").flex().flex_col().max_h(woke_ui::look::tall(320.)).overflow_y_scroll().track_scroll(&self.tab_list).children(rows)).into_any_element(),
+        ];
+        page.extend(under);
         div().flex().flex_col().flex_none().w_full().max_w(woke_ui::look::wide(CLOSE))
             .child(div().relative().mt(px(4.)).body(MD).text_color(FG).children(word(|| title.clone())).child(title).when_some(self.met(&p.title, true), |d, spot| d.bg(ACCENT_SOFT).child(spot.mark())))
             .child(div().pt(px(2.)).pb(px(8.)).body(SM).line_height(relative(1.5)).text_color(DIM).child(words(&p.hint)))
             .child(woke_ui::parts::tabs::tabs("tabs", &tab.name, all, woke_ui::look::art(self.poe2), pick, w, cx))
-            .child(grid().mt(px(6.)).py(px(3.)).body(SM).text_color(DIM).child(div().relative().flex_1().min_w_0().children(word(|| tab.what.clone())).child(tab.what.clone())).child(div().flex_none().w(source).child("Source")).child(div().flex_none().w(share).text_right().whitespace_nowrap().child("% of results")).child(div().flex_none().w(reset)))
-            // The wheel is the list's as long as it moves, then the page's.
-            .child(div().placed("tab-list").on_scroll_wheel(move |_, _, cx| if list.offset().y.clamp(-list.max_offset().y, px(0.)) != was { cx.stop_propagation() }).child(div().id("tab-rows").flex().flex_col().max_h(woke_ui::look::tall(320.)).overflow_y_scroll().track_scroll(&self.tab_list).children(rows)))
-            .children(under)
+            .children(woke_ui::parts::tabs::pages("tabs", page, w, cx))
     }
     /// "Turn it on?", under the row that asks first.
     fn asks_first(&mut self, cell: &Cell, r: &Row, name: &SharedString, cx: &mut Context<Self>) -> Option<Div> {

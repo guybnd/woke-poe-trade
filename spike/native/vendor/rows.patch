@@ -1,5 +1,5 @@
 diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
-index 6b7dc3e81..b98dc7e59 100644
+index e24829ad7..626360137 100644
 --- a/spike/native/vendor/gpui/src/elements/div.rs
 +++ b/spike/native/vendor/gpui/src/elements/div.rs
 @@ -825,6 +825,9 @@ pub trait InteractiveElement: Sized {
@@ -12,7 +12,7 @@ index 6b7dc3e81..b98dc7e59 100644
      /// Set index of the tab stop order, and set this node as a tab stop.
      /// This will default the element to being a tab stop. See [`Self::tab_stop`] for more information.
      /// This should only be used in conjunction with `tab_group`
-@@ -2247,6 +2250,8 @@ pub struct Interactivity {
+@@ -2250,6 +2253,8 @@ pub struct Interactivity {
      pub(crate) key_context: Option<KeyContext>,
      pub(crate) focusable: bool,
      pub(crate) tracked_focus_handle: Option<FocusHandle>,
@@ -21,7 +21,7 @@ index 6b7dc3e81..b98dc7e59 100644
      pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
      pub(crate) scroll_anchor: Option<ScrollAnchor>,
      pub(crate) scroll_offset: Option<Rc<RefCell<Point<Pixels>>>>,
-@@ -2745,7 +2750,9 @@ impl Interactivity {
+@@ -2763,7 +2768,9 @@ impl Interactivity {
                                          // to the first item in the whole window instead of its own.
                                          if let Some(focus_handle) = &self.tracked_focus_handle {
                                              window.next_frame.tab_stops.insert(focus_handle);
@@ -31,7 +31,7 @@ index 6b7dc3e81..b98dc7e59 100644
                                          if let Some(hitbox) = hitbox {
                                              #[cfg(debug_assertions)]
                                              self.paint_debug_info(
-@@ -2777,6 +2784,7 @@ impl Interactivity {
+@@ -2795,6 +2802,7 @@ impl Interactivity {
                                                  && style.overflow.y == Overflow::Scroll
                                              {
                                                  let most = self.scroll_most(bounds, &style, window).y;
@@ -40,24 +40,24 @@ index 6b7dc3e81..b98dc7e59 100644
                                              }
                                              self.paint_mouse_listeners(
 diff --git a/spike/native/vendor/gpui/src/scroll_keys.rs b/spike/native/vendor/gpui/src/scroll_keys.rs
-index 3d0186840..f9bc54a5b 100644
+index 5dee6744a..20512dac2 100644
 --- a/spike/native/vendor/gpui/src/scroll_keys.rs
 +++ b/spike/native/vendor/gpui/src/scroll_keys.rs
 @@ -3,7 +3,7 @@
  //! under the mouse; at its end the one around it.
  use crate::key_dispatch::DispatchNodeId;
  use crate::{ListState, WeakListState};
--use crate::{Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Window, WindowId, point, px};
-+use crate::{Bounds, FocusHandle, WeakFocusHandle, App, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Window, WindowId, point, px};
+-use crate::{App, Bounds, EntityId, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Size, Window, WindowId, point, px};
++use crate::{App, Bounds, EntityId, FocusHandle, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Size, WeakFocusHandle, Window, WindowId, point, px};
  use std::cell::{Cell, RefCell};
  use std::rc::{Rc, Weak};
  use std::time::Instant;
-@@ -28,10 +28,15 @@ impl Of {
+@@ -40,10 +40,15 @@ impl Of {
      }
  }
  /// Something that scrolls down, as it was last drawn.
--struct Part { window: WindowId, /** Its place among what may have the keyboard. */ node: Option<DispatchNodeId>, of: Of, hitbox: Hitbox, most: Pixels, high: Pixels }
-+struct Part { window: WindowId, /** Its place among what may have the keyboard. */ node: Option<DispatchNodeId>, of: Of, hitbox: Hitbox, most: Pixels, high: Pixels, /** In the pixels of its zoom. */ bounds: Bounds<Pixels>, zoom: f32 }
+-struct Part { window: WindowId, /** Its place among what may have the keyboard. */ node: Option<DispatchNodeId>, of: Of, hitbox: Hitbox, most: Pixels, size: Size<Pixels>, view: EntityId }
++struct Part { window: WindowId, /** Its place among what may have the keyboard. */ node: Option<DispatchNodeId>, of: Of, hitbox: Hitbox, most: Pixels, size: Size<Pixels>, view: EntityId, /** In the pixels of its zoom. */ bounds: Bounds<Pixels>, zoom: f32 }
 +/// What the arrows go to, and the parts it scrolls in, the outermost first.
 +struct Row { window: WindowId, focus: WeakFocusHandle, /** In the window's own pixels. */ bounds: Bounds<Pixels>, inside: Vec<Of> }
  thread_local! {
@@ -69,7 +69,7 @@ index 3d0186840..f9bc54a5b 100644
      /// What was pressed in, an outer one first.
      static PRESSED: RefCell<Vec<Of>> = const { RefCell::new(vec![]) };
      static SCROLLED: Cell<Option<Instant>> = const { Cell::new(None) };
-@@ -45,6 +50,8 @@ pub(crate) fn moved() { SCROLLED.set(Some(Instant::now())) }
+@@ -57,6 +62,8 @@ pub(crate) fn moved() { SCROLLED.set(Some(Instant::now())) }
  pub(crate) fn begin(window: &Window) {
      let id = window.handle.window_id();
      PARTS.with_borrow_mut(|p| p.retain(|p| p.window != id && p.of.is_there()));
@@ -78,16 +78,16 @@ index 3d0186840..f9bc54a5b 100644
  }
  /// While it's painted, before what is in it.
  pub(crate) fn drawn(offset: &Offset, hitbox: &Hitbox, most: Pixels, bounds: Bounds<Pixels>, window: &mut Window) { add(Of::Box(Rc::downgrade(offset)), hitbox, most, bounds, window) }
-@@ -52,7 +59,7 @@ pub(crate) fn drawn(offset: &Offset, hitbox: &Hitbox, most: Pixels, bounds: Boun
- pub(crate) fn drawn_list(state: &ListState, hitbox: &Hitbox, bounds: Bounds<Pixels>, window: &mut Window) { add(Of::List(state.downgrade()), hitbox, state.max_offset_for_scrollbar().y, bounds, window) }
+@@ -65,7 +72,7 @@ pub(crate) fn drawn_list(state: &ListState, hitbox: &Hitbox, bounds: Bounds<Pixe
  fn add(of: Of, hitbox: &Hitbox, most: Pixels, bounds: Bounds<Pixels>, window: &mut Window) {
      let id = window.handle.window_id();
--    PARTS.with_borrow_mut(|p| p.push(Part { window: id, node: window.next_frame.dispatch_tree.active_node_id(), of: of.clone(), hitbox: hitbox.clone(), most, high: bounds.size.height }));
-+    PARTS.with_borrow_mut(|p| p.push(Part { window: id, node: window.next_frame.dispatch_tree.active_node_id(), of: of.clone(), hitbox: hitbox.clone(), most, high: bounds.size.height, bounds, zoom: window.zoom() }));
+     let view = window.current_view();
+-    PARTS.with_borrow_mut(|p| p.push(Part { window: id, node: window.next_frame.dispatch_tree.active_node_id(), of: of.clone(), hitbox: hitbox.clone(), most, size: bounds.size, view }));
++    PARTS.with_borrow_mut(|p| p.push(Part { window: id, node: window.next_frame.dispatch_tree.active_node_id(), of: of.clone(), hitbox: hitbox.clone(), most, size: bounds.size, view, bounds, zoom: window.zoom() }));
      let hitbox = hitbox.clone();
      window.on_mouse_event(move |e: &MouseDownEvent, phase, window, _| if phase.capture() && e.button == MouseButton::Left && hitbox.is_hovered(window) { PRESSED.with_borrow_mut(|p| p.push(of.clone())) });
  }
-@@ -84,3 +91,55 @@ pub(crate) fn key(e: &KeyDownEvent, path: &[DispatchNodeId], window: &mut Window
+@@ -109,3 +116,55 @@ pub(crate) fn key(e: &KeyDownEvent, path: &[DispatchNodeId], window: &mut Window
      if took { window.refresh() }
      took
  }

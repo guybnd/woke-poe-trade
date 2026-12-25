@@ -1,5 +1,6 @@
 //! What every part of the window draws with: money, hovers with bold words,
 //! folding heads, the edges you drag, and the box for a price of your own.
+use woke_ui::parts::moves::Folds as _;
 use super::NetWorthWindow;
 use crate::feature::{Do, NetWorth, State};
 use crate::words::{self, Money};
@@ -85,7 +86,7 @@ pub fn link(id: impl Into<ElementId>, ink: Rgba) -> Stateful<Div> { div().placed
 pub fn small_link(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> { div().placed(id).flex_none().body(XS).text_color(DIM).underline().cursor_pointer().reach().hover(|s| s.text_color(FG)).child(text.into()) }
 /// A part's name with a caret: a click folds it.
 pub fn fold(id: impl Into<ElementId>, open: bool, text: Option<AnyElement>, title: Option<&'static str>, set: On<()>) -> Stateful<Div> {
-    div().placed(id).flex().flex_none().items_center().gap(px(5.)).min_w(px(14.)).cursor_pointer().reach().text_color(DIM).hover(|s| s.text_color(FG))
+    div().placed(id).folds(open).flex().flex_none().items_center().gap(px(5.)).min_w(px(14.)).cursor_pointer().reach().text_color(DIM).hover(|s| s.text_color(FG))
         .child(div().flex_none().w(px(8.)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(8.)))).children(text).when_some(title, |d, t| d.tooltip(tip(t))).on_click(move |_, w, cx| { cx.stop_propagation(); set((), w, cx) })
 }
 /// What the picture of a row is, or its room.

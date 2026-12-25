@@ -8,7 +8,7 @@ use std::rc::Rc;
 /// The ones next to it too, for a quick turn of the wheel.
 fn near(b: Bounds<Pixels>, window: &Window) -> bool {
     const NEAR: Pixels = px(60.);
-    let seen = window.content_mask().bounds;
+    let seen = window.in_reach();
     b.bottom() + NEAR >= seen.top() && b.top() - NEAR <= seen.bottom()
 }
 /// `make` a row this tall, when any of it can be seen.

@@ -1,12 +1,14 @@
 // What the other parts of three rows leave out: the circle on the checked item and the window's fade, a filter
-// the game still runs an older version of, and "Log keys" over another program. How to write one: ../WRITING-PARTS.md.
+// the game still runs an older version of, and "Log keys" over another program. And what moves in the app's windows,
+// with "Animations" on and off. How to write one: ../WRITING-PARTS.md.
 import fs from 'node:fs'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { CARD, STRICTER, enter, gameFolder, once, saved as savedFilter, sent, shut as shutFilter, stepOf, strict, whole, withFilter, word } from './loot-filter.mjs'
-import { ITEMS, area, config, files, isOn, names, of, page, pct, press, saved, seen, shut, turn, widget, windowUp } from './settings-page.mjs'
+import { read } from './idle-cost.mjs'
+import { IN, ITEMS, area, config, files, glides, isOn, names, of, onPage, page, pct, press, saved, seen, shut, shutSettings, turn, up, widget, win, windowUp, within } from './settings-page.mjs'
 
 // ---- the price check's window ----
 
@@ -200,7 +202,142 @@ const elsewhere = part('app-log/other-program', 90, 'With "Log keys" on, what is
   await p.overlay(false)
 })
 
+// ---- what moves ----
+
+// So many times as long as a player's, so that a picture is taken on the way. The longest takes 200 ms of his.
+const SLOWER = 12, OVER = 200 * SLOWER + 400
+const MOVED = 0.01, SAME = 0.002
+/** Its page on the right, in the pictures of these parts, and its list on the left. */
+const side = (p, name) => p.inside('overlay', win(p), name)
+/** Three pictures: a moment after `does`, when it must be over, and a moment later. Shares of `box()` that differ. */
+async function moves (p, name, does, box) {
+  await does()
+  // Drawn by then, and with the longer movements far from over.
+  await sleep(120)
+  const first = await p.shot(`${name}-first`)
+  await sleep(OVER)
+  const last = await p.shot(`${name}-last`), at = box()
+  await sleep(500)
+  const still = await p.shot(`${name}-still`)
+  return { last, way: last.changed(first, at).share, after: still.changed(last, at).share }
+}
+const told = m => `${pct(m.way)} was elsewhere at first, ${pct(m.after)} later`
+/** Settings by its button, as soon as it is there. */
+async function opened (p, s) {
+  // The toolbar went with the last window.
+  await p.overlay(true)
+  const b = await p.at('overlay', `tool-${widget(config(s), IN)?.wmId}`)
+  if (!b) throw new NotReached(`Settings has no button on the toolbar: ${names(p)}`)
+  await p.click(middle(b))
+  if (!await p.wait(() => up(p), 10000, 10)) throw new NotReached("Settings didn't open")
+}
+/** A page by its name on the left, which has to be in view. */
+async function toPage (p, name) {
+  const b = p.places('overlay', 'words').find(a => a[0] === name && a[1][0] < side(p, 'main')[0])?.[1]
+  if (!b) throw new NotReached(`${name} isn't in view: ${names(p)}`)
+  await p.click(middle(b))
+  return p.wait(() => p.place('overlay', `page ${name}`, 'words'), 1000, 10)
+}
+/** Off or on by its switch, and saved. */
+async function animations (p, finds, s, on) {
+  await page(p, 'Look & icon row')
+  const ok = await turn(p, of('Animations'), on) && await saved(files(p, s), c => (c.animations ?? true) === on)
+  await sleep(OVER)
+  return finds.check(`Animations goes ${on ? 'on' : 'off'}, and is saved`, ok, String(config(s)?.animations))
+}
+const movement = part('movement', 150, "Settings comes into place while a click works at once: a page is picked while the window is still on its way. In PoE 1 the page of a tab (Drop weights, on the page of Market & flips) slides in. With Animations off all of it is there in the first picture.", `Each movement is made ${SLOWER} times as long for the pictures. That Windows' own switch for animations does the same, and what else moves (notes, menus, folds): those are tested without Windows.`, async (p, finds, ctx, s) => {
+  glides.set(p, OVER)
+  // Opened once by way of All tools, if it has no button yet.
+  await page(p, 'Price check')
+  await sleep(OVER)
+  const round = async on => {
+    await shutSettings(p)
+    await sleep(OVER)
+    const how = on ? 'on' : 'off'
+    const window = await moves(p, `opens-${how}`, () => opened(p, s), () => win(p))
+    finds.check(on ? 'the window comes into place, and then stands still' : 'off, the window is there at once', (on ? window.way > MOVED : window.way < SAME) && window.after < SAME, told(window))
+    await shutSettings(p)
+    await sleep(OVER)
+    await opened(p, s)
+    const opens = Date.now()
+    const picked = await toPage(p, 'Hotkeys'), took = Date.now() - opens
+    // Its rise alone is 120 ms of a player's.
+    finds.check(on ? 'a click works while it is still on its way' : 'off, a click works too', picked && (!on || took < 120 * SLOWER), picked ? `the page was there after ${took} ms` : 'no page came')
+    await sleep(OVER)
+    const comes = await moves(p, `page-${how}`, () => toPage(p, 'Price check'), () => side(p, 'main'))
+    finds.check(`${on ? '' : 'off, '}a page of Settings is there at once, as today's`, comes.way < SAME && comes.after < SAME, told(comes))
+    // Flips, whose drop weights are in tabs, is a tool of PoE 1.
+    if (ctx.game !== 1) return
+    await page(p, 'Market & flips')
+    // Added first, where the settings don't have it yet.
+    if (on && await onPage(p, 'Add Flips')) { await p.click(middle(p.place('overlay', 'add-woke-scarab-flip'))); await p.wait(() => !p.place('overlay', 'add-woke-scarab-flip'), 3000) }
+    if (!await onPage(p, 'Drop weights')) throw new NotReached(`no drop weights: ${names(p)}`)
+    const tabs = () => p.places('overlay').filter(a => a[0].startsWith('tab-') && a[0] !== 'tab-list' && within(side(p, 'main'), a[1]))
+    if (tabs().length < 2) throw new NotReached(`the drop weights have no tabs: ${names(p)}`)
+    const slides = await moves(p, `tab-${how}`, () => p.click(middle(tabs().at(on ? 1 : 0)[1])), () => side(p, 'main'))
+    finds.check(on ? 'the page of a tab slides in, and then stands still' : 'off, the page of a tab is there at once', (on ? slides.way > MOVED : slides.way < SAME) && slides.after < SAME, told(slides))
+  }
+  await round(true)
+  if (await animations(p, finds, s, false)) await round(false)
+  await animations(p, finds, s, true)
+  await shutSettings(p)
+  await p.overlay(false)
+})
+const scrolling = part('smooth-scrolling', 180, 'The wheel and Page Down glide to where they end, on a page of Settings; with Animations off they are there in the first picture.', `Each glide is made ${SLOWER} times as long for the pictures. The middle button: the test has no such button.`, async (p, finds, ctx, s) => {
+  glides.set(p, OVER)
+  const round = async on => {
+    await page(p, 'Price check')
+    await sleep(OVER)
+    const main = () => side(p, 'main'), [x, y, , h] = main(), how = on ? 'on' : 'off'
+    // Its edge: nothing there takes the wheel or lights up. Clicked, as Page Down is for what was clicked in last.
+    await p.click([Math.round(x + 6), Math.round(y + h / 2)])
+    await sleep(300)
+    let was = await p.shot(`before-${how}`)
+    for (const [what, line, name] of [['the wheel', 'wheel -240', 'wheel'], ['the wheel back up', 'wheel 240', 'back'], ['Page Down', 'key PageDown', 'page-down']]) {
+      const m = await moves(p, `${name}-${how}`, () => p.act(line), main), far = m.last.changed(was, main()).share
+      if (!finds.check(`${on ? '' : 'off, '}${what} scrolls`, far > MOVED, pct(far))) return
+      finds.check(on ? `${what} glides there, and then it stands still` : `off, ${what} is there at once`, (on ? m.way > MOVED : m.way < SAME) && m.after < SAME, told(m))
+      was = m.last
+    }
+  }
+  await round(true)
+  if (await animations(p, finds, s, false)) await round(false)
+  await animations(p, finds, s, true)
+  await shutSettings(p)
+  await p.overlay(false)
+})
+/** The app's own count of a whole minute, from now on: the one under way isn't one. */
+async function wholeMinute (p, s) {
+  const lines = () => s.log.filter(l => l.includes('app: wakes in ')), from = lines().length
+  if (!await p.wait(() => lines().length >= from + 2, 185000, 500)) throw new NotReached("the app didn't write what woke it")
+  const r = read(lines().at(-1))
+  if (!r) throw new NotReached(`its line reads otherwise: ${lines().at(-1)}`)
+  return { ...r, frames: Object.entries(r.counts).reduce((n, [what, k]) => n + (what.startsWith('frame drawn') ? k : 0), 0) }
+}
+const rests = part('movement/rests', 480, 'With a window open and nothing moving, no more is drawn in a minute after the window, a page and the wheel moved than before the wheel did, and with nothing open nothing is.', 'What it costs while something moves.', async (p, finds, ctx, s) => {
+  await page(p, 'Price check')
+  const [x, y, , h] = side(p, 'main')
+  await p.act(`move ${Math.round(x + 6)} ${Math.round(y + h / 2)}`)
+  const before = await wholeMinute(p, s)
+  const was = await p.shot('before-wheel')
+  for (const by of [-120, -120, -120, 120, -120]) { await p.act(`wheel ${by}`); await sleep(120) }
+  await p.key('PageDown')
+  await sleep(600)
+  const far = (await p.shot('after-wheel')).changed(was, side(p, 'main')).share
+  if (!finds.check('the page scrolls', far > MOVED, pct(far))) return
+  const after = await wholeMinute(p, s), say = r => `${r.frames} frames, ${r.ms} ms, by cycles ${r.cycles}`
+  finds.check('nothing more is drawn once it stands still', after.frames <= before.frames && after.frames < 10, `${say(before)}, then ${say(after)}: ${Object.entries(after.counts).map(([what, n]) => `${what} ${n}`).join(', ')}`)
+  await shutSettings(p)
+  await p.overlay(false)
+  await p.act('move 5 5')
+  const shutNow = await wholeMinute(p, s)
+  finds.check('and nothing with all shut', shutNow.frames === 0, say(shutNow))
+})
+
 export default [
+  area('movement', [movement], { env: { WOKE_SLOW_MOVES: String(SLOWER) } }),
+  area('smooth-scrolling', [scrolling], { env: { WOKE_SLOW_MOVES: String(SLOWER) } }),
+  area('movement-rests', [rests], { env: { WOKE_WAKES: '1' } }),
   area('settings-circle', [circle], { env: { WOKE_FADE: String(FADE) } }),
   area('settings-log-elsewhere', [elsewhere]),
   {

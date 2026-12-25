@@ -1,5 +1,6 @@
 //! The Stacked decks window and its icon over the game (WidgetStackedDecks.vue,
 //! DeckSummary.vue, DeckHistory.vue). PoE 1 only.
+use woke_ui::parts::moves::Folds as _;
 use super::*;
 use crate::deck_tool::{Decks, Do, Files, KIND, Now, Opened, Place, Shown, View};
 use crate::decks::{Own, Past, Row, Summary, signed};
@@ -22,7 +23,7 @@ use woke_ui::parts::profit::{Ask, Profit, said};
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::{empty_with, sign as big_sign, skeleton};
 use woke_ui::parts::table::{Col, Rows, Sort, Table, one_line};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{pages, tab, tabs};
 use woke_ui::parts::tiles::{Tile, cells};
 use woke_ui::parts::{On, on};
 use woke_ui::text_input::{Field, FieldEvent, well};
@@ -229,7 +230,7 @@ impl DecksWindow {
         if !t.cheap.is_empty() {
             let open = shown.cheap;
             let f = self.feature.clone();
-            rows.push(div().placed("cheap").flex().flex_none().items_center().gap(px(6.)).min_h(woke_ui::look::tall(22.)).mt(px(2.)).border_t_1().border_dashed().border_color(LINE).body(MD).text_color(DIM).cursor_pointer().reach().hover(|d| d.text_color(FG).bg(LINE_SOFT))
+            rows.push(div().placed("cheap").folds(open).flex().flex_none().items_center().gap(px(6.)).min_h(woke_ui::look::tall(22.)).mt(px(2.)).border_t_1().border_dashed().border_color(LINE).body(MD).text_color(DIM).cursor_pointer().reach().hover(|d| d.text_color(FG).bg(LINE_SOFT))
                 .child(div().flex_none().w(px(16.)).flex().justify_center().child(fold(open))).child(div().flex_1().min_w_0().truncate().child(shown.filter.line(t, rates))).child(text(&rates.price(t.cheap_chaos), MD))
                 .tooltip(tip_acts(shown.filter.title(), vec![(Act::Click, if open { "Fold" } else { "Show the cards" }.into())], None)).on_click(move |_, _, _| f.act(Do::Cheap(!open))).into_any_element());
             if open { rows.extend(t.cheap.iter().map(|r| self.row(id, r, s, rates, true, w, cx))) }
@@ -344,7 +345,10 @@ impl Render for DecksWindow {
         let pick = on(move |past: bool, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.turn(past, cx)); });
         let bar = div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("deck-tabs", &self.past, vec![tab(false, "Session"), tab(true, "Past sessions").count(s.saved)], woke_ui::look::art(false), pick, w, cx));
         root.child(bar)
-            .map(|d| if self.past { d.children(self.history(&s, w, cx)) } else { match &s.now { Some(n) => { let all = self.now(n, &s, w, cx); d.child(self.page("session", all)) } None => d.child(self.none(&s, cx)) } })
+            .children({
+                let all = if self.past { self.history(&s, w, cx).into_iter().map(IntoElement::into_any_element).collect() } else { match &s.now { Some(n) => { let all = self.now(n, &s, w, cx); vec![self.page("session", all).into_any_element()] } None => vec![self.none(&s, cx).into_any_element()] } };
+                pages("deck-tabs", all, w, cx)
+            })
     }
 }
 
@@ -398,7 +402,7 @@ impl Tool for DecksIcon {
         let more = t.rows.len().saturating_sub(IN_CARD);
         div().flex().flex_col().gap(px(6.)).px(px(PAD)).pt(px(6.)).child(stats(&sum, &n.rates, ink.popups())).children(chips(&sum)).children(chart(&sum.chart))
             .child(div().flex().flex_none().flex_col().children(t.rows.iter().take(IN_CARD).map(|r| row(r, false))).when(more > 0, |d| d.child(div().pt(px(2.)).body(XS).text_color(FAINT).child(format!("and {more} more cards"))))
-                .when(!t.cheap.is_empty(), |d| d.child(ink.does(div().flex().flex_none().items_center().gap(px(6.)).min_h(woke_ui::look::tall(22.)).border_t_1().border_dashed().border_color(LINE).body(MD).text_color(DIM), "cheap", "cheap", if s.cheap { "" } else { "1" }).hover(|d| d.text_color(FG).bg(LINE_SOFT))
+                .when(!t.cheap.is_empty(), |d| d.child(ink.does(div().flex().flex_none().items_center().gap(px(6.)).min_h(woke_ui::look::tall(22.)).border_t_1().border_dashed().border_color(LINE).body(MD).text_color(DIM), "cheap", "cheap", if s.cheap { "" } else { "1" }).folds(s.cheap).hover(|d| d.text_color(FG).bg(LINE_SOFT))
                     .child(div().flex_none().w(px(16.)).flex().justify_center().child(fold(s.cheap))).child(div().flex_1().min_w_0().truncate().child(s.filter.line(t, &n.rates))).child(text(&n.rates.price(t.cheap_chaos), MD))
                     .tooltip(tip_acts(s.filter.title(), vec![(Act::Click, if s.cheap { "Fold" } else { "Show the cards" }.into())], None))))
                 .when(s.cheap, |d| d.children(t.cheap.iter().map(|r| row(r, true)))))

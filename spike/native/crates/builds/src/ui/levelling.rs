@@ -1,5 +1,6 @@
 //! The Leveling tab: what the next stage changes, the links to socket, and the
 //! gems to tick off (NextSection.vue and half of BuildDetail.vue).
+use woke_ui::parts::moves::Folds as _;
 use super::BuildsWindow;
 use super::bits::{caps_row, dim, dots, small};
 use super::gems::{How, colours, marks, split};
@@ -63,7 +64,7 @@ impl BuildsWindow {
             n.gems.as_ref().map(|(_, a, d)| [(count(a) > 0).then(|| format!("+{}", a.len())), (count(d) > 0).then(|| format!("−{}", d.len())), Some("gems".into())].into_iter().flatten().collect::<Vec<_>>().join(" ")),
             n.gear.as_ref().map(|g| format!("{} {}", g.1.len(), if g.1.len() == 1 { "item" } else { "items" })),
         ].into_iter().flatten().collect::<Vec<_>>().join(" · ");
-        let head = div().placed("next").flex().flex_none().items_center().gap(px(6.)).w_full().min_w_0().py(px(2.)).label(MD).spaced(0.08).text_color(FAINT).cursor_pointer().reach_row().hover(|s| s.text_color(FG))
+        let head = div().placed("next").folds(!folded).flex().flex_none().items_center().gap(px(6.)).w_full().min_w_0().py(px(2.)).label(MD).spaced(0.08).text_color(FAINT).cursor_pointer().reach_row().hover(|s| s.text_color(FG))
             .child(icon(if folded { '\u{f054}' } else { '\u{f078}' }, px(9.))).child(div().flex().flex_none().child("Next · ").child(div().text_color(ACCENT).child(stage.clone())))
             .children(folded.then(|| div().ml_auto().min_w_0().truncate().body(SM).text_color(DIM).child(sum))).on_click(cx.listener(move |this, _, _, _| this.feature.act(Do::Set("nextFolded", json!(!folded)))));
         let mut out = div().placed("next-stage").flex().flex_none().flex_col().gap(px(4.)).pt(px(6.)).child(head);

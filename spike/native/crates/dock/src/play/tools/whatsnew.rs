@@ -1,6 +1,7 @@
 //! What's new: after an update, a line for each new thing until it's shown or
 //! dismissed, and one thing a day worth knowing. Ported from WhatsNew.vue,
 //! tab-bar/news.ts, news-groups.ts and worth-knowing.ts.
+use woke_ui::parts::moves::Folds as _;
 use super::super::facts::{Facts, News};
 use super::super::look::{Choice, Look};
 use super::super::view::Ink;
@@ -195,7 +196,7 @@ impl Tool for WhatsNew {
         let mut out: Vec<Div> = groups.iter().map(|g| {
             let many = g.lines.len() > 1;
             let on = many && open.as_deref() == Some(&g.key);
-            let head = many.then(|| ink.row(4.).child(ink.does(ink.row(6.).flex_1().min_w_0().py(ink.px(1.)), gpui::SharedString::from(format!("fold-{}", g.key)), "fold", &g.key)
+            let head = many.then(|| ink.row(4.).child(ink.does(ink.row(6.).flex_1().min_w_0().py(ink.px(1.)), gpui::SharedString::from(format!("fold-{}", g.key)), "fold", &g.key).folds(on)
                 .child(div().w(ink.px(10.)).flex_none().text_color(FAINT).child(ink.sign(if on { "fa-chevron-down" } else { "fa-chevron-right" }, 10.)))
                 .child(name(&g.lines[0].wm_type, &g.name, g.topic.as_deref()))
                 .child(div().flex_none().text_size(ink.px(10.5)).px(ink.px(6.)).rounded(ink.px(8.)).border_1().border_color(LINE).child(g.lines.len().to_string()))

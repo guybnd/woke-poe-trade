@@ -1,4 +1,5 @@
 //! White bases whose Chance Orb unique is worth the line (ChancingTab.vue).
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::look::*;
@@ -94,7 +95,7 @@ impl Render for Page {
                 .child(info("info", INFO)))
             .when(c.on, |d| d.child(div().body(XS).text_color(FAINT).child(words)).child(div().flex().flex_col().flex_none().gap(px(2.)).children(above)))
             .when(under > 0, |d| d
-                .child(div().placed("below").reach().flex().flex_none().items_center().gap(px(6.)).mt(px(6.)).body(SM).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+                .child(div().placed("below").folds(open).reach().flex().flex_none().items_center().gap(px(6.)).mt(px(6.)).body(SM).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
                     .child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.)))
                     .child(SharedString::from(format!("Under the line: {under} base{}{}", if under == 1 { "" } else { "s" }, if more > 0 { format!(", {more} ticked") } else { String::new() })))
                     .on_click(cx.listener(|this, _, _, cx| { this.below = !this.below; cx.notify() })))

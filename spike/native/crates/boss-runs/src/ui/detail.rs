@@ -13,7 +13,7 @@ use woke_ui::parts::item;
 use woke_ui::parts::look::*;
 use woke_ui::parts::{bars, on};
 use woke_ui::parts::reach::ByKey as _;
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{self, tab, tabs};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{well, wheel};
 use woke_ui::widgets::{Act, tip, tip_acts};
@@ -35,10 +35,10 @@ impl BossRunsWindow {
                 .when(worth.kills > 0, |d| d.child(chip("mine", false, false).child(format!("{} of my kills", worth.kills)))))
             .child(self.hero(it, cx))
             .child(div().flex_none().px(PAD).child(tabs("boss-tabs", &self.tab, all, art(now.poe2), pick, w, cx)))
-            .child(div().flex().flex_1().min_h_0()
+            .child(tabs::page("boss-tabs", div().flex().flex_1().min_h_0()
                 .child(div().relative().flex().flex_1().min_w_0()
                     .child(div().placed(SharedString::from(format!("page-{}-{:?}", b.id, self.tab))).flex().flex_col().flex_1().min_w_0().overflow_y_scroll().track_scroll(&self.scroll[1]).child(page)))
-                .child(self.side(it, cx)))
+                .child(self.side(it, cx)), w, cx))
             .into_any_element()
     }
     fn hero(&self, it: &Weighed, cx: &mut Context<Self>) -> impl IntoElement + use<> {

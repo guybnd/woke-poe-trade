@@ -223,7 +223,7 @@ impl Play {
             .child(self.lifts(0.)).child(self.area(Spot::Popup, true, |_| ())).child(card.draw(&ink))
             .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover(Spot::Popup, *on, cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation());
-        Some(deferred(div().absolute().inset_0().children(layer).child(menu)).with_priority(3).into_any_element())
+        Some(deferred(div().absolute().inset_0().children(layer).child(woke_ui::parts::moves::menu("menu comes", menu))).with_priority(3).into_any_element())
     }
 }
 

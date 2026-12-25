@@ -1,5 +1,6 @@
 //! A page whose items show by their price: Currency now, every other kind of
 //! loot with a price as its sections are named (CurrencyTab.vue).
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::uniques::{self, Note};
 use super::{PageCx, item_card, soon, waystones};
@@ -389,7 +390,7 @@ impl Priced {
             let set = on(move |m: Mode, _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| edit::set_items_mode(&mut c.items, &names, m))));
             let now = match g.whole { Whole::One(m) => Some(m), Whole::Mixed => None };
             div().flex().items_center().gap(px(8.)).px(px(2.)).py(px(3.)).mt(px(2.)).border_b_1().border_color(LINE)
-                .child(div().placed(g.name).reach().flex().flex_shrink(1.).min_w_0().items_center().gap(px(8.)).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.fold(at, cx)))
+                .child(div().placed(g.name).folds(is_open).reach().flex().flex_shrink(1.).min_w_0().items_center().gap(px(8.)).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.fold(at, cx)))
                     .child(div().w(px(10.)).text_color(DIM).child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)))).child({ let d = div().placed("group-name").min_w(px(88.)).body(SM).text_color(c_(0xd8c89c)).child(g.name); if s.cat == Cat::Jewclus && g.name != "Any size" { d.tooltip(name_tip(&self.p.filter, g.name, "normal", None)) } else { d } })
                     .child(div().flex_none().body(XS).text_color(DIM).child(format!("{} of {} show", g.shown, g.all))).child(div().flex().w(px(128.)).min_w_0().flex_shrink(1.).child(bar(&g.steps))))
                 .child(div().flex_1()).child(div().flex_none().body(XS).text_color(DIM).child(if self.kind == Kind::Gems { "Whole band" } else if s.cat == Cat::Jewclus { "Whole size" } else { "Whole tier" }))

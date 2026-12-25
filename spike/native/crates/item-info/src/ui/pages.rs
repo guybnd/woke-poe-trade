@@ -12,7 +12,7 @@ use woke_ui::parts::look::*;
 use woke_ui::parts::on;
 use woke_ui::parts::search::search;
 use woke_ui::parts::states::{empty_with, list_row, no_match, sign, skeleton};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{page, tab, tabs};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::button;
@@ -79,7 +79,7 @@ impl ItemInfoWindow {
         let hint = |k: &str, words: &'static str| div().flex().flex_none().items_center().gap(px(5.)).child(keys(k)).child(words);
         let foot = div().flex().flex_none().items_center().gap(px(12.)).px(px(PAD)).py(px(4.)).border_t_1().border_color(LINE).num(SM).text_color(DIM)
             .children(s.keys.of(p.tab).filter(|_| p.tab != Tab::Bookmarks).map(|k| hint(k, "Your browser"))).child(hint("Esc", "Back to game"));
-        root.child(div().flex_none().pt(px(6.)).child(row)).child(inside).child(foot)
+        root.child(div().flex_none().pt(px(6.)).child(row)).child(page("pages", inside, w, cx)).child(foot)
     }
     fn page(&self, p: &Pages, name: SharedString, cx: &mut Context<Self>) -> Div {
         let room = div().placed("page").relative().flex().flex_col().flex_1().min_h_0();

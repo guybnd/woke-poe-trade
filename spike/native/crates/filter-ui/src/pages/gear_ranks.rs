@@ -1,5 +1,6 @@
 //! Base ranks (BaseRanks.vue): a paper doll picks the slot, lanes on the left
 //! filter and take bases, and each row carries its ranks to click.
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::base_ranks::{self, Bases, DEFENCES, DOLL, Lane, ORDER, Row, choices, defence_ink, extra_of, groups, kind_label, lane_of_key, lane_tip, needs, put_extra, reset, same_extra, signed, weapons};
@@ -348,7 +349,7 @@ impl Ranks {
         match r {
             Row::Group { cat, open, count, all } => {
                 let key = *cat;
-                line(c(0x5a4630)).bg(linear_gradient(90., linear_color_stop(ca(0xc8a45c, 0.08), 0.), linear_color_stop(ca(0xc8a45c, 0.), 0.6))).child(art(b.top_art(all, &self.lanes))).child(name(*open, kind_label(f.poe2(), key), *count))
+                line(c(0x5a4630)).folds(*open).bg(linear_gradient(90., linear_color_stop(ca(0xc8a45c, 0.08), 0.), linear_color_stop(ca(0xc8a45c, 0.), 0.6))).child(art(b.top_art(all, &self.lanes))).child(name(*open, kind_label(f.poe2(), key), *count))
                     .child(div().flex().flex_none().w(px(160.)).h(px(5.)).border_1().border_color(c(0)).children(self.mix(all))).on_click(cx.listener(move |this, _, _, cx| this.toggle(key, cx))).into_any_element()
             }
             Row::Family { key, label, open, bases } => {
@@ -356,7 +357,7 @@ impl Ranks {
                 let same = bases.iter().all(|i| self.lanes[*i] == lane).then_some(lane);
                 let (key, mine, of) = (key.clone(), bases.clone(), bases.clone());
                 let n = bases.len();
-                line(lane.ink()).when(bases.iter().all(|i| self.picked.contains(i)), picked).child(art(b.list[bases[0]].icon.as_deref())).child(name(*open, label, n))
+                line(lane.ink()).folds(*open).when(bases.iter().all(|i| self.picked.contains(i)), picked).child(art(b.list[bases[0]].icon.as_deref())).child(name(*open, label, n))
                     .child(self.ranks(bases.iter().all(|i| b.list[*i].exotic), same, |l| lane_tip(l, &format!("{}: all {n}", l.label()), poe2), move |this, l, cx| this.rank(&of, l, false, cx), cx))
                     .tooltip(tip(format!("{label}: {n} bases. Click to open; its ranks set them all.")))
                     .when(self.brush.is_none(), |d| d.on_drag(Dragged { list: mine.clone(), words: format!("{n} bases").into() }, |d, _, _, cx| cx.new(|_| d.clone())))
@@ -402,8 +403,9 @@ impl Ranks {
         // Only the rows in sight are made; the rest is room.
         let rows = self.view_rows();
         let seen = self.area.get().size.height.max(px(600.));
-        let first = ((f32::from(-self.scroll.offset().y) / ROW).floor().max(0.) as usize).saturating_sub(3).min(rows.len());
-        let last = (first + (f32::from(seen) / ROW) as usize + 8).min(rows.len());
+        let (from, to) = self.scroll.in_reach(cx);
+        let first = ((f32::from(from) / ROW).floor().max(0.) as usize).saturating_sub(3).min(rows.len());
+        let last = (first + (f32::from(seen.max(to - from)) / ROW) as usize + 8).min(rows.len());
         let made: Vec<_> = (first..last).map(|i| self.row(i, &rows[i], window, cx)).collect();
         let (area, more) = (self.area.clone(), self.rows.len().saturating_sub(self.cap));
         let body = div().placed("rows").size_full().overflow_y_scroll().track_scroll(&self.scroll)

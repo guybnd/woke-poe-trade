@@ -1,4 +1,5 @@
 //! The Lab gems window (WidgetLabGems.vue) and its part of the Labyrinth's card over the game.
+use woke_ui::parts::moves::Folds as _;
 use super::bits::{caret, grow, tag};
 use crate::gems::{Colour, Mode, STATES, state_text};
 use crate::lab_gems::{Do, KIND, LabGems, Row, Shown, Sums};
@@ -19,7 +20,7 @@ use woke_ui::parts::popup::Popups;
 use woke_ui::parts::price::window_price;
 use woke_ui::parts::reach::ByKey as _;
 use woke_ui::parts::states::{chip, empty_with, skeleton};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{page, pages, tab, tabs};
 use woke_ui::parts::{On, on};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::widgets::{item_picture, picture, tip};
@@ -151,7 +152,7 @@ impl LabGemsWindow {
         let (toggled, base, told) = (name.clone(), r.pick.base_chaos, if s.set.runner { "Profit after the base gem and the lab entry" } else { "Profit after buying the base gem" });
         names(row(id("base")), of.clone(), &self.popups, Vec::new).cursor_pointer().reach_row()
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.open = (this.open.as_ref() != Some(&toggled)).then(|| toggled.clone()); cx.notify() }))
-            .child(caret(open)).child(dot(ink_of(r.pick.colour), 10.))
+            .folds(open).child(caret(open)).child(dot(ink_of(r.pick.colour), 10.))
             .child(div().flex().flex_1().items_center().gap(px(6.)).min_w_0().child(art(&of, 20., '\u{f3a5}')).child(div().relative().min_w_0().truncate().children(word(|| name.clone())).child(name.clone())))
             .child(cell(70.).text_color(DIM).child(div().placed(id("paid")).when(base.is_some(), |d| d.tooltip(tip("Base gem price"))).child(price_or_none(id("no-price"), &s.rates, base))))
             .child(cell(70.).child(price(&s.rates, r.value)))
@@ -174,10 +175,14 @@ impl Render for LabGemsWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let s = self.state();
         let root = div().flex().flex_col().flex_auto().min_h_0().body(MD).child(self.tabs(&s, w, cx)).child(self.tools(&s, w, cx));
-        let Some(sums) = s.sums.clone() else { return root.child(div().flex_none().px(PAD).pb(px(6.)).num(SM).text_color(DIM).child("Waiting for poe.ninja prices.")).child(skeleton("lab-gems-load", 8)) };
+        let Some(sums) = s.sums.clone() else { 
+            let waits = vec![div().flex_none().px(PAD).pb(px(6.)).num(SM).text_color(DIM).child("Waiting for poe.ninja prices.").into_any_element(), skeleton("lab-gems-load", 8).into_any_element()];
+            return root.children(pages("lab-gems-tabs", waits, w, cx))
+        };
         let rows = if s.set.one_gem { self.bases(&s, &sums, cx) } else { self.colours(&s, &sums) };
-        root.children(self.runner(&s, &sums)).child(div().relative().flex().flex_col().flex_auto().min_h_0()
-            .child(div().placed("gems").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(rows)))
+        let gems = div().relative().flex().flex_col().flex_auto().min_h_0()
+            .child(div().placed("gems").flex().flex_col().flex_auto().min_h_0().overflow_y_scroll().track_scroll(&self.scroll).children(rows));
+        root.children(self.runner(&s, &sums).map(|r| page("lab-gems-tabs", r, w, cx))).child(page("lab-gems-tabs", gems, w, cx))
     }
 }
 

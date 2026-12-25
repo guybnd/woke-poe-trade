@@ -8,6 +8,7 @@ use crate::nav::{Loot, Nav, Tab};
 use crate::pages::{self, PageCx};
 use crate::parts::bits::{NONE, empty, ghost, info, keys};
 use crate::parts::on;
+use woke_ui::parts::moves;
 use crate::parts::popup::{Popups, item, menu};
 use crate::parts::reach::{ByKey, typing, walk};
 use crate::share_box::ShareBox;
@@ -224,7 +225,8 @@ impl Editor {
             .child(div().placed("small").absolute().right(px(if poe2 { 62. } else { 66. })).flex().items_center().justify_center().w(px(20.)).h_full().cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Small))))
             .child(div().placed("close").cursor_pointer().child(woke_ui::parts::bits::close_coin(woke_ui::look::art(poe2))).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Close))))
     }
-    fn tabs(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+    fn tabs(&self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let turns = woke_ui::parts::tabs::turns("filter-tabs", w, cx);
         let f = self.p.filter.read(cx);
         let (poe2, now, homeless, waits) = (f.poe2(), self.p.nav.read(cx).tab, f.homeless(), f.waiting());
         let gear = if poe2 { "Rare gear, charms and flasks by a score you tune, and base ranks" } else { "Rare gear, flasks and tinctures by a score you tune, base ranks and special gear" };
@@ -234,13 +236,17 @@ impl Editor {
             (Tab::Legend, "Every class from Small to Tink, with its map icon"), (Tab::History, "Your changes, and your earlier saves"),
         ];
         div().relative().child(tour::mark("tabs")).flex().flex_none().px(px(8.)).gap(px(2.)).border_b_1().border_color(LINE).children(all.map(|(t, says)| {
-            let (lit, nav) = (t == now, self.p.nav.clone());
+            let (lit, nav, turns) = (t == now, self.p.nav.clone(), turns.clone());
             let name = rail::name_of(t, Loot::OwnRules, poe2);
             let n = match t { Tab::History => homeless, Tab::Prices => waits, _ => 0 };
             let spot = match t { Tab::Gear => Some("tab-gear"), Tab::Preview => Some("tab-preview"), _ => None };
             div().placed(name).relative().children(spot.map(tour::mark)).flex().items_center().gap(px(5.)).px(px(11.)).py(px(6.)).label(MD).cursor_pointer().reach().border_b_2().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
                 .child(if t == Tab::Loot { "Loot" } else { name }).when(n > 0, |d| d.child(waiting(n)))
-                .tooltip(tip(says)).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.pick_tab(t, cx)))
+                .tooltip(tip(says)).on_click(move |_, _, cx| {
+                    // These two are big, and just show.
+                    if !lit && !matches!(t, Tab::Loot | Tab::Gear) { turns(t as usize > now as usize, cx) }
+                    nav.update(cx, |n, cx| n.pick_tab(t, cx))
+                })
         }))
     }
     /// Its problems, over the page.
@@ -298,20 +304,23 @@ impl Render for Editor {
             if tab == Tab::Loot {
                 let top = all_loot(&self.p, window, cx);
                 div().flex().flex_col().flex_1().min_h_0().child(top).child(div().flex().flex_1().min_h_0().child(rail::rail(&self.p, cx)).child(page)).into_any_element()
-            } else { div().flex().flex_1().min_h_0().child(page).into_any_element() }
+            } else { woke_ui::parts::tabs::page("filter-tabs", div().flex().flex_1().min_h_0().child(page), window, cx).into_any_element() }
         };
         let back = behind.map(|(t, l)| {
             let (name, nav) = (rail::name_of(t, l, poe2), self.p.nav.clone());
             ghost("back").child(icon('\u{f060}', XS)).child(name).tooltip(tip(format!("Back to {name} (mouse back button)"))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.back_out(cx)))
         });
         let tools = div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).children(back).child(self.finder.clone());
+        let note = self.toast.clone().map(|(t, undo)| moves::note(self.toasts as u64, div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(
+            woke_ui::widgets::note(t, undo.map(|undo| woke_ui::widgets::undo_word("toast-undo").on_click(cx.listener(move |this, _, _, cx| { this.take_back(&undo, cx); })))).occlude()))).into_iter().collect();
+        let note = moves::come_and_go("note", note, window, cx);
         let nav = self.p.nav.clone();
         div().placed("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
             .relative().size_full().border_1().border_color(c(0)).text_color(FG).body(MD).occlude()
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
             .child(art::floor(set))
             .child(div().absolute().top(px(40.)).left(px(11.)).right(px(11.)).bottom(px(11.)).flex().flex_col().overflow_hidden().bg(woke_ui::look::VEIL)
-                .child(self.tabs(cx)).child(tools).children(self.banner(cx)).child(body).child(footer(&self.p, cx)))
+                .child(self.tabs(window, cx)).child(tools).children(self.banner(cx)).child(body).child(footer(&self.p, cx)))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(BAR)));
@@ -324,8 +333,7 @@ impl Render for Editor {
             .child(self.ends(poe2, cx))
             .child(tour::mark("window")).child(self.tour.clone())
             .child(div().absolute().top(px(40.)).right(px(102.)).child(self.share.clone()))
-            .children(self.toast.clone().map(|(t, undo)| div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(
-                woke_ui::widgets::note(t, undo.map(|undo| woke_ui::widgets::undo_word("toast-undo").on_click(cx.listener(move |this, _, _, cx| { this.take_back(&undo, cx); })))).occlude())))
+            .children(note)
             .child(self.p.popups.clone())
     }
 }

@@ -1,4 +1,5 @@
 //! Beside the list: the stash search you take into the game (MapSearchCard.vue), and what you want from a map.
+use woke_ui::parts::moves::Folds as _;
 use super::bits::*;
 use super::{Filter, MapModsWindow, Now, key_of};
 use crate::feature::{Do, List};
@@ -141,7 +142,7 @@ impl MapModsWindow {
         let form = div().placed("save-box").flex().flex_wrap().items_center().gap(px(6.)).px(px(6.)).py(px(5.)).rounded(px(2.)).border_1().border_color(ACCENT).bg(ACCENT_SOFT)
             .child(div().flex_none().body(SM).text_color(ACCENT).child(what))
             .child(well(focused).flex().flex_1().min_w(px(140.)).items_center().h(woke_ui::look::tall(24.)).px(px(6.)).child(div().flex_1().min_w_0().child(x.name.clone())))
-            .when(!all.is_empty(), |d| d.child(ghost("saved-ones").arrow_row().child(icon(if open { '\u{f077}' } else { '\u{f078}' }, XS)).tooltip(tip("Pick a saved search to overwrite")).on_click(cx.listener(move |this, _, _, cx| { if let Some(x) = &mut this.saving { x.open = !open } cx.notify() }))))
+            .when(!all.is_empty(), |d| d.child(ghost("saved-ones").folds(open).arrow_row().child(icon(if open { '\u{f077}' } else { '\u{f078}' }, XS)).tooltip(tip("Pick a saved search to overwrite")).on_click(cx.listener(move |this, _, _, cx| { if let Some(x) = &mut this.saving { x.open = !open } cx.notify() }))))
             .child(div().flex().ml_auto().gap(px(6.)).child(small("save-it", None, verb, empty).when(!empty, |d| d.on_click(cx.listener(|this, _, _, cx| this.save(cx))))).child(ghost("cancel").child("Cancel").on_click(cx.listener(|this, _, _, cx| { this.saving = None; cx.notify() }))));
         let picks = (open && !all.is_empty()).then(|| div().id("saved").flex().flex_col().max_h(px(160.)).overflow_y_scroll().border_1().border_color(LINE).rounded(px(2.)).bg(PANEL).children(all.into_iter().enumerate().map(|(i, e)| {
             let name = e.name.clone();

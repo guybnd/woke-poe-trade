@@ -1,6 +1,7 @@
 //! The window's own parts, whatever it shows: stone, frame and title bar, its
 //! drag and resize edges, the look and league menus, the league list's notes,
 //! and the trade allowance bar's place.
+use woke_ui::parts::moves;
 use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::PanelEvent;
@@ -149,7 +150,9 @@ fn bar_sign(id: &'static str, sign: char, on: bool, strong: f32) -> gpui::Statef
 /// The window round `content`. `left` follows the pin in the title bar, `right` stands before the look menu,
 /// `foot` stays under what scrolls.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option<AnyElement>, right: Vec<AnyElement>, content: Div, foot: Option<AnyElement>, note: Option<AnyElement>, window: &mut Window, cx: &mut Context<T>) -> Div {
+pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option<AnyElement>, right: Vec<AnyElement>, content: Div, foot: Option<AnyElement>, note: Option<(u64, AnyElement)>, window: &mut Window, cx: &mut Context<T>) -> Div {
+    let note = note.map(|(n, line)| moves::note(n, div().absolute().bottom(px(16.)).left_0().right_0().flex().justify_center().child(line)));
+    let note = moves::come_and_go("note", note.into_iter().collect(), window, cx);
     let (pinned, league) = (this.pinned(), this.league());
     let banners = banner(this.frame(), cx);
     let update = this.frame().update.as_ref().map(|(there, then)| note_box(WARN, '\u{f06a}', div().flex().flex_wrap().gap_x(px(4.)).child(there.clone()).child(div().text_color(DIM).child(then.clone())), vec![]).mx(px(16.)).mt(px(8.)));
@@ -203,7 +206,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
         .child(div().placed("close").absolute().top(px(7.)).right(px(close)).size(px(22.)).cursor_pointer().occlude().tooltip(tip("Close"))
             .child(woke_ui::parts::bits::close_coin(set))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))
-        .children(note.map(|n| div().absolute().bottom(px(16.)).left_0().right_0().flex().justify_center().child(n)))
+        .children(note)
         .child(div().placed("edge-right").absolute().top(px(8.)).bottom(px(8.)).right_0().w(px(5.)).occlude().cursor(CursorStyle::ResizeLeftRight).on_mouse_down(MouseButton::Left, grab(Edge::Right, cx)))
         .child(div().placed("edge-bottom").absolute().left(px(8.)).right(px(8.)).bottom_0().h(px(5.)).occlude().cursor(CursorStyle::ResizeUpDown).on_mouse_down(MouseButton::Left, grab(Edge::Bottom, cx)))
         .child(div().placed("corner").absolute().right_0().bottom_0().size(px(12.)).occlude().cursor(CursorStyle::ResizeUpLeftDownRight).on_mouse_down(MouseButton::Left, grab(Edge::Corner, cx)))

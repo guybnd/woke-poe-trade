@@ -1,4 +1,5 @@
 //! Pale Sovereign's Demand's tab (PoE 2): the Affinities of your build's tags, each with a box for every tier it comes in.
+use woke_ui::parts::moves::Folds as _;
 use super::bits::{Ask, Foot, MOD, Tagged, finder, foot, grow, head, small, tag_chip, tag_icon};
 use super::{JewelWindow, Part, U};
 use crate::feature::{Affinities, Got, Tab};
@@ -67,7 +68,7 @@ impl JewelWindow {
         let (toggled, best) = (r.name.to_string(), r.best());
         div().placed(id("row")).relative().flex().flex_none().items_center().gap(px(8.)).min_h(tall(24.)).px(px(4.)).py(px(1.)).border_b_1().border_color(LINE_SOFT).body(SM).hover(|s| s.bg(WELL))
             .when(lit, |d| d.bg(WELL).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(GOLD_HI)))
-            .child(div().placed(id("open")).flex().flex_none().items_center().gap(px(5.)).w(wide(112.)).text_color(GOLD_HI).cursor_pointer().reach().hover(|s| s.text_color(FG)).tooltip(tip(if open { "Close" } else { "Show every line and the items it needs" }))
+            .child(div().placed(id("open")).folds(open).flex().flex_none().items_center().gap(px(5.)).w(wide(112.)).text_color(GOLD_HI).cursor_pointer().reach().hover(|s| s.text_color(FG)).tooltip(tip(if open { "Close" } else { "Show every line and the items it needs" }))
                 .on_click(cx.listener(move |this, _, _, cx| { if !this.pale.open.remove(&toggled) { this.pale.open.insert(toggled.clone()); } cx.notify() }))
                 .child(div().flex().flex_none().w(px(9.)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.)).text_color(DIM))).child(div().relative().min_w_0().truncate().children(word(|| name.clone())).child(name.clone())))
             .child(div().flex().flex_none().gap(px(3.)).children(TIERS.map(|t| match r.tiers[t as usize] {

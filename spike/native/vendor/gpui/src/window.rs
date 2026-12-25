@@ -1080,6 +1080,8 @@ pub(crate) struct Frame {
     pub(crate) tooltip_requests: Vec<Option<TooltipRequest>>,
     pub(crate) cursor_styles: Vec<CursorStyleRequest>,
     pub(crate) painted_images: Vec<RenderImageParams>,
+    /// See `moves.rs`.
+    pub(crate) kept: Vec<crate::moves::Kept>,
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) debug_bounds: FxHashMap<String, Bounds<Pixels>>,
     #[cfg(any(test, feature = "test-support"))]
@@ -1138,6 +1140,7 @@ impl Frame {
             tooltip_requests: Vec::new(),
             cursor_styles: Vec::new(),
             painted_images: Vec::new(),
+            kept: Vec::new(),
 
             #[cfg(any(test, feature = "test-support"))]
             debug_bounds: FxHashMap::default(),
@@ -1163,6 +1166,7 @@ impl Frame {
         self.tooltip_requests.clear();
         self.cursor_styles.clear();
         self.painted_images.clear();
+        self.kept.clear();
         self.hitboxes.clear();
         self.window_control_hitboxes.clear();
         self.deferred_draws.clear();
@@ -1579,6 +1583,12 @@ pub struct Window {
     pub(crate) rendered_entity_stack: Vec<EntityId>,
     pub(crate) element_offset_stack: Vec<Point<Pixels>>,
     pub(crate) element_opacity: f32,
+    /// See `wheel.rs`.
+    pub(crate) reach: Edges<Pixels>,
+    /// How the thumb of the bar that is painted moves.
+    pub(crate) thumb: Option<(crate::Moving, f32)>,
+    /// See `folds.rs`.
+    pub(crate) fold_heads: Vec<crate::folds::Head>,
     pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
     pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
     /// The [`TextInputConfiguration`] most recently forwarded to the platform
@@ -2418,6 +2428,7 @@ impl Window {
                                     .window_profiler
                                     .record_frame_signal(request_frame_options.signal_at);
                                 if force_render {
+                                    window.rendered_frame.kept.clear();
                                     // Bypass cached view reuse so we don't replay stale
                                     // atlas tile references after a GPU device recovery.
                                     window.refresh();
@@ -2589,6 +2600,7 @@ impl Window {
                     .update(&mut cx, |_, window, cx| {
                         window.active.set(active);
                         if !active {
+                            window.pan_ends(cx);
                             window.shut_tips();
                             window.pointer_away = false;
                         }
@@ -2824,6 +2836,9 @@ impl Window {
             element_offset_stack: Vec::new(),
             content_mask_stack: Vec::new(),
             element_opacity: 1.0,
+            fold_heads: Vec::new(),
+            reach: Default::default(),
+            thumb: None,
             requested_autoscroll: None,
             last_text_input_configuration: None,
             focused_text_input: None,
@@ -3483,8 +3498,13 @@ impl Window {
     }
 
     pub(crate) fn advance_scene_animations(&mut self, cx: &App) {
-        let elapsed = cx.background_executor().now() - cx.synced_animation_epoch;
-        self.rendered_frame.scene.advance_animations(elapsed);
+        let now = cx.background_executor().now();
+        self.rendered_frame.scene.advance_animations(now - cx.synced_animation_epoch);
+        if self.rendered_frame.scene.groups.going {
+            self.rendered_frame.scene.move_groups(now);
+            self.scene_animation_interval
+                .set(self.rendered_frame.scene.animation_frame_interval());
+        }
     }
 
     /// Runs all callbacks scheduled via [`Self::on_next_frame`], returning how many ran.
@@ -4292,6 +4312,7 @@ impl Window {
         let arena_scope = ElementArenaScope::enter(&cx.element_arena);
 
         if self.platform_window.prepare_frame() {
+            self.rendered_frame.kept.clear();
             self.refresh();
         }
         self.invalidate_entities();
@@ -4330,12 +4351,16 @@ impl Window {
                     AtlasKey::Image(_) => false,
                 });
                 self.sprite_atlas.take_glyphs_invalidated();
+                self.rendered_frame.kept.clear();
                 self.glyph_cache.clear();
                 self.last_atlas_scale_factor = scale_factor;
             } else if self.sprite_atlas.take_glyphs_invalidated() {
+                self.rendered_frame.kept.clear();
                 self.glyph_cache.clear();
             }
             self.draw_roots(cx);
+            self.folds_end();
+            self.pan_seen();
             crate::select::end(self);
             #[cfg(feature = "profiler")]
             {
@@ -4557,6 +4582,7 @@ impl Window {
         self.tips.quiet = false;
         crate::cut_off::begin();
         crate::scroll_keys::begin(self);
+        self.reach = Default::default();
         crate::select::begin(self);
 
         self.a11y.sync_active_flag();
@@ -6831,12 +6857,13 @@ impl Window {
         subscription
     }
 
-    fn reset_cursor_style(&self, cx: &mut App) {
+    pub(crate) fn reset_cursor_style(&self, cx: &mut App) {
         // Set the cursor only if we're the active window.
         if self.is_window_hovered() {
             // A drag can start before the next paint records its cursor in the frame.
             let style = cx
                 .active_drag_cursor_style()
+                .or_else(|| crate::wheel::cursor(self.handle.window_id()))
                 .or_else(|| self.rendered_frame.cursor_style(self))
                 .unwrap_or(CursorStyle::Arrow);
             cx.platform.set_cursor_style(style);
@@ -7242,6 +7269,9 @@ impl Window {
     }
 
     fn dispatch_mouse_event(&mut self, event: &dyn Any, cx: &mut App) {
+        if self.wheel_hears(event, cx) {
+            return;
+        }
         self.mouse_hit_test = self.rendered_frame.hit_test(self.mouse_position());
 
         #[cfg(any(feature = "inspector", debug_assertions))]
@@ -7280,6 +7310,11 @@ impl Window {
         }
 
         self.rendered_frame.mouse_listeners = mouse_listeners;
+        if let Some(press) = event.downcast_ref::<crate::MouseDownEvent>()
+            && cx.propagate_event
+        {
+            self.wheel_pressed(press);
+        }
 
         if cx.has_active_drag() {
             if event.is::<MouseMoveEvent>() {
@@ -7326,6 +7361,9 @@ impl Window {
     }
 
     fn dispatch_key_event(&mut self, event: &dyn Any, cx: &mut App) {
+        if let Some(press) = event.downcast_ref::<KeyDownEvent>() {
+            crate::wheel::key(press, self, cx);
+        }
         if self.invalidator.is_dirty() {
             self.draw(cx).clear(cx);
         }
@@ -7560,7 +7598,7 @@ impl Window {
         }
 
         if let Some(event) = event.downcast_ref::<KeyDownEvent>()
-            && (crate::select::key(event, self, cx) || crate::scroll_keys::key(event, &dispatch_path, self))
+            && (crate::select::key(event, self, cx) || crate::scroll_keys::key(event, &dispatch_path, self, cx))
         {
             cx.propagate_event = false;
             return;

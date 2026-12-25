@@ -79,6 +79,8 @@ struct StateInner {
     item_measurement_ready: Option<Box<dyn Fn(usize, &App) -> bool>>,
     follow_state: FollowState,
     bar: crate::bars::BarState,
+    /// So much over its top and under its foot is drawn too, while it glides.
+    over: (Pixels, Pixels),
 }
 
 #[derive(Clone, Copy)]
@@ -218,6 +220,8 @@ pub enum ListHorizontalSizingBehavior {
 struct LayoutItemsResponse {
     max_item_width: Pixels,
     scroll_top: ListOffset,
+    /// How much of them lies over the top.
+    above: Pixels,
     item_layouts: VecDeque<ItemLayout>,
 }
 
@@ -232,6 +236,7 @@ pub struct ListPrepaintState {
     hitbox: Hitbox,
     layout: LayoutItemsResponse,
     bar: Option<crate::bars::Bar>,
+    glided: Option<crate::wheel::Glided>,
 }
 
 #[derive(Clone)]
@@ -331,6 +336,7 @@ impl ListState {
             item_measurement_ready: None,
             follow_state: FollowState::default(),
             bar: crate::bars::BarState::likely(),
+            over: Default::default(),
         })))
     }
 
@@ -941,6 +947,11 @@ impl StateInner {
             })
     }
 
+    fn top_now(&self) -> Pixels {
+        // At its foot it counts from behind its last row.
+        self.scroll_top(&self.logical_scroll_top()).min(self.max_scroll_offset())
+    }
+
     fn scroll_top(&self, logical_scroll_top: &ListOffset) -> Pixels {
         let (start, ..) = self.items.find::<ListItemSummary, _>(
             (),
@@ -1090,12 +1101,12 @@ impl StateInner {
         cursor.seek(&Count(scroll_top.item_ix), Bias::Right);
         for (ix, item) in cursor.by_ref().enumerate() {
             let visible_height = rendered_height - scroll_top.offset_in_item;
-            if visible_height >= available_height + self.overdraw {
+            if visible_height >= available_height + self.overdraw.max(self.over.1) {
                 break;
             }
 
             let item_index = scroll_top.item_ix + ix;
-            let (size, ready) = if visible_height >= available_height
+            let (size, ready) = if visible_height >= available_height + self.over.1
                 && let Some(size) = item.size()
             {
                 (size, self.is_item_ready(item_index, cx))
@@ -1115,7 +1126,7 @@ impl StateInner {
                     anchor.position = scroll_top;
                 }
 
-                if visible_height < available_height {
+                if visible_height < available_height + self.over.1 {
                     item_layouts.push_back(ItemLayout {
                         index: item_index,
                         element,
@@ -1203,15 +1214,25 @@ impl StateInner {
         }
 
         // Measure items in the leading overdraw
+        let mut above = px(0.);
         if !provisional {
             let mut leading_overdraw = scroll_top.offset_in_item;
-            while leading_overdraw < self.overdraw {
+            while leading_overdraw < self.overdraw.max(self.over.0) {
                 cursor.prev();
                 if let Some(item) = cursor.item() {
-                    let size = if let ListItem::Measured { size, .. } = item {
+                    let index = cursor.start().0;
+                    let size = if leading_overdraw < self.over.0 {
+                        // It's seen on the way.
+                        let mut element = render_item(index, window, cx);
+                        let size = element.layout_as_root(available_item_space, window, cx);
+                        above += size.height;
+                        item_layouts.push_front(ItemLayout { index, element, size });
+                        rendered_focused_item |= item.contains_focused(window, cx);
+                        size
+                    } else if let ListItem::Measured { size, .. } = item {
                         *size
                     } else {
-                        let mut element = render_item(cursor.start().0, window, cx);
+                        let mut element = render_item(index, window, cx);
                         element.layout_as_root(available_item_space, window, cx)
                     };
 
@@ -1269,6 +1290,7 @@ impl StateInner {
         LayoutItemsResponse {
             max_item_width,
             scroll_top,
+            above,
             item_layouts,
         }
     }
@@ -1306,11 +1328,14 @@ impl StateInner {
             // Only paint the visible items, if there is actually any space for them (taking padding into account)
             if bounds.size.height > padding.top + padding.bottom {
                 let mut item_origin = bounds.origin + Point::new(padding.left, padding.top);
-                item_origin.y -= layout_response.scroll_top.offset_in_item;
+                item_origin.y -= layout_response.scroll_top.offset_in_item + layout_response.above;
                 for item in &mut layout_response.item_layouts {
+                    let (was, over) = (window.reach, self.over);
+                    (window.reach.top, window.reach.bottom) = (was.top + over.0, was.bottom + over.1);
                     window.with_content_mask(Some(ContentMask { bounds }), |window| {
                         item.element.prepaint_at(item_origin, window, cx);
                     });
+                    window.reach = was;
 
                     if let Some(autoscroll_bounds) = window.take_autoscroll()
                         && autoscroll
@@ -1547,7 +1572,11 @@ impl Element for List {
         window: &mut Window,
         cx: &mut App,
     ) -> ListPrepaintState {
-        let state = &mut *self.state.0.borrow_mut();
+        let of = crate::scroll_keys::Of::List(self.state.downgrade());
+        let glided = crate::wheel::glided(&of, window, cx);
+        let mut borrowed = self.state.0.borrow_mut();
+        let state = &mut *borrowed;
+        state.over = glided.as_ref().map_or((px(0.), px(0.)), |g| (g.over.top, g.over.bottom));
         state.reset = false;
 
         let mut style = Style::default();
@@ -1615,7 +1644,11 @@ impl Element for List {
             }
             (most >= px(1.)).then(|| crate::bars::Bar::place(bars, whole, most, &state.bar, window))
         });
-        ListPrepaintState { hitbox, layout, bar }
+        drop(borrowed);
+        if glided.is_some() {
+            crate::wheel::settle(&of, window);
+        }
+        ListPrepaintState { hitbox, layout, bar, glided }
     }
 
     fn paint(
@@ -1636,6 +1669,7 @@ impl Element for List {
         // to prevent the list from scrolling. This matches the ordering of
         // div-based scroll containers.
         let list_state = self.state.clone();
+        let of = crate::scroll_keys::Of::List(self.state.downgrade());
         let height = bounds.size.height;
         let scroll_top = prepaint.layout.scroll_top;
         let hitbox_id = prepaint.hitbox.id;
@@ -1644,8 +1678,10 @@ impl Element for List {
         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
                 accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
-                let pixel_delta = accumulated_scroll_delta.pixel_delta(px(20.));
+                let (pixel_delta, glides) = crate::wheel::far(&accumulated_scroll_delta, height);
+                let glides = glides && crate::wheel::far(&event.delta, height).1;
                 crate::scroll_keys::moved();
+                let was = list_state.0.borrow().top_now();
                 list_state.0.borrow_mut().scroll(
                     &scroll_top,
                     height,
@@ -1653,18 +1689,25 @@ impl Element for List {
                     current_view,
                     window,
                     cx,
-                )
+                );
+                let by = was - list_state.0.borrow().top_now();
+                if glides && by != px(0.) {
+                    crate::wheel::went(&of, point(px(0.), by), bounds.size, crate::wheel::How::Wheel, window, cx);
+                }
             }
         });
 
-        window.with_content_mask(Some(ContentMask { bounds }), |window| {
+        window.with_content_mask(Some(ContentMask { bounds }), |window| window.gliding(prepaint.glided.as_ref(), |window| {
+            let (heads, begun) = window.boxes_begin();
             for item in &mut prepaint.layout.item_layouts {
                 item.element.paint(window, cx);
             }
-        });
+            let all_high = self.state.0.borrow().items.summary().height;
+            window.box_ends(heads, begun, bounds, Some(all_high));
+        }));
         if let Some(bar) = prepaint.bar.take() {
             let (at, state) = (-self.state.scroll_px_offset_for_scrollbar().y, self.state.clone());
-            bar.paint(at, move |to| state.set_offset_from_scrollbar(point(px(0.), -to)), window);
+            bar.paint(at, prepaint.glided.as_ref(), move |to| state.set_offset_from_scrollbar(point(px(0.), -to)), window);
         }
     }
 }

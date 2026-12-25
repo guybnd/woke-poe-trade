@@ -37,19 +37,19 @@ fn the_others_are_out_of_sight_and_come_back(cx: &mut TestAppContext) {
             assert_eq!(a.alone_kinds(), ["card"]);
             a.see(true, cx);
             // The settings alone don't open it.
-            a.follow(&[entry(3, "card")], poe2, |_| true, Duration::ZERO, w, cx);
+            a.follow(&[entry(3, "card")], poe2, |_| true, w, cx);
             assert!(!a.is_open(3));
-            for id in [1, 2] { a.open(&entry(id, "tool"), None, Duration::ZERO, w, cx); }
+            for id in [1, 2] { a.open(&entry(id, "tool"), None, w, cx); }
             assert!(a.alone().is_none() && a.is_drawn(1) && a.is_drawn(2));
         });
         assert_eq!(took(), [(false, true); 2], "poe2 {poe2}");
-        act(&mut |a, w, cx| { a.open(&entry(3, "card"), None, Duration::ZERO, w, cx); assert_eq!((a.alone(), [1, 2, 3].map(|i| a.is_drawn(i)), a.is_open(1)), (Some(3), [false, false, true], true)) });
+        act(&mut |a, w, cx| { a.open(&entry(3, "card"), None, w, cx); assert_eq!((a.alone(), [1, 2, 3].map(|i| a.is_drawn(i)), a.is_open(1)), (Some(3), [false, false, true], true)) });
         assert_eq!(took(), [(false, false), (false, false), (true, true)]);
         // The overlay goes and comes: only that one is seen again.
         act(&mut |a, _, cx| { a.see(false, cx); a.see(true, cx) });
         assert_eq!(took(), [(true, false), (true, true)]);
         // One the settings open meanwhile isn't seen either.
-        act(&mut |a, w, cx| a.follow(&[entry(1, "tool"), entry(2, "tool"), entry(4, "tool"), entry(3, "card")], poe2, |_| true, Duration::ZERO, w, cx));
+        act(&mut |a, w, cx| a.follow(&[entry(1, "tool"), entry(2, "tool"), entry(4, "tool"), entry(3, "card")], poe2, |_| true, w, cx));
         assert_eq!(took(), []);
         act(&mut |a, _, cx| { a.shut(3, cx); assert!(a.alone().is_none()) });
         let mut after = took();
@@ -76,7 +76,7 @@ fn a_pinned_one_stays_while_you_play(cx: &mut TestAppContext) {
         cx.update(|w, cx| all.read(cx).0.clone().update(cx, |a, cx| {
             a.see(true, cx);
             assert!(!a.any_stays(cx));
-            for (id, pinned) in [(1, true), (2, false)] { a.open(&entry(id, pinned), None, Duration::ZERO, w, cx); }
+            for (id, pinned) in [(1, true), (2, false)] { a.open(&entry(id, pinned), None, w, cx); }
             assert!(a.any_stays(cx) && a.goes(&entry(2, false)) && !a.goes(&entry(1, true)));
         }));
         assert_eq!(took(), [(false, true); 2]);

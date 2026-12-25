@@ -15,7 +15,7 @@ use std::rc::Rc;
 use std::time::Duration;
 use woke_settings::Game;
 use woke_ui::art::{self, Set};
-use woke_ui::parts::On;
+use woke_ui::parts::{On, moves};
 use woke_ui::parts::popup::{Did, Popups};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::look::tall;
@@ -855,11 +855,11 @@ impl Play {
         rows.push(line(away.len(), "row-settings".into(), &Choice::new("Icon row settings", "fas fa-cog", ""), cx));
         let up = at.y > screen.height / 2.;
         Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_any_mouse_down(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
-            .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(window(self.set()).child(self.lifts(0.)).child(div().p(px(4.)).min_w(px(200.)).children(rows))))).with_priority(3).into_any_element())
+            .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(woke_ui::parts::moves::menu("menu comes", window(self.set()).child(self.lifts(0.)).child(div().p(px(4.)).min_w(px(200.)).children(rows)))))).with_priority(3).into_any_element())
     }
     /// What was just done, with its Undo: by the icon it was about, or where it belongs.
     /// Those that would cover each other stand in one column, the newest nearest to its place.
-    fn notes(&mut self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn notes(&mut self, screen: Size<Pixels>, w: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         // The screen's own size: today's distances don't grow with the panels.
         self.noted = self.beside_notes();
         let far = |v: f32| px(v / self.zoom);
@@ -879,9 +879,10 @@ impl Play {
                 (None, Place::At(x, y)) => (screen.width * x as f32, screen.height * y as f32, false),
                 (None, _) => (screen.width / 2., screen.height - far(40.), true),
             };
-            let line = self.note_line(n, cx);
+            let line = moves::came(("note", n.n), moves::note_comes, self.note_line(n, cx)).kept(moves::key("notes", n.n)).into_any_element();
             match spots.iter_mut().find(|s| s.2 == up && (s.0 - x).abs() < px(376.) && (s.1 - y).abs() < px(46.)) { Some(s) => s.3.push(line), None => spots.push((x, y, up, vec![line])) }
         }
+        let gone = moves::come_and_go("notes", self.core.notes.shown().map(|n| moves::elsewhere(n.n).goes(moves::note_goes)).collect(), w, cx);
         spots.into_iter().map(|(x, y, up, mut lines)| {
             if !up { lines.reverse() }
             // The whole of it stays on screen beside an icon near the edge.
@@ -891,7 +892,7 @@ impl Play {
             let lines = lines.into_iter().map(|l| div().flex_none().max_w_full().child(l));
             deferred(div().absolute().left(left).w(px(372.)).top(px(4.)).bottom(px(4.)).flex().flex_col().items_center().map(|d| if up { d.justify_end() } else { d.child(room(y - px(4.))) })
                 .child(div().flex_none().w_full().flex().flex_col().items_center().gap(px(4.)).children(lines)).when(up, |d| d.child(room(screen.height - y - px(4.))))).with_priority(3).into_any_element()
-        }).collect()
+        }).chain((!gone.is_empty()).then(|| deferred(div().absolute().children(gone)).with_priority(3).into_any_element())).collect()
     }
     fn note_line(&self, n: &Note, cx: &mut Context<Self>) -> AnyElement {
         let id = n.n;
@@ -972,7 +973,7 @@ impl Render for Play {
         let seen = self.core.active || self.core.found;
         self.hung.clear();
         let (row, popups) = seen.then(|| self.row(screen, window, cx)).flatten().unzip();
-        let notes = self.notes(screen, cx);
+        let notes = self.notes(screen, window, cx);
         let menu = self.grip_layer(screen, cx);
         let pins = if seen { self.pins_drawn(screen, window, cx) } else { vec![] };
         // Only to look at: the mouse there is the game's.

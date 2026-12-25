@@ -1,5 +1,6 @@
 //! Runs of a strategy: start one, see what it makes while it goes, and look
 //! back at those that are over, one by one or side by side.
+use woke_ui::parts::moves::Folds as _;
 use super::NetWorthWindow;
 use super::bits::*;
 use super::parts::times_pick;
@@ -443,7 +444,7 @@ impl Cols<'_> {
         let open = self.v.runs.before;
         if !old.is_empty() {
             let sum: f64 = old.iter().filter_map(|r| r.chaos).sum();
-            out.push(link("run-before", ACCENT).body(SM).self_start().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(8.))).child(format!("{} sold · {}", words::many(old.len(), "pre-run listing", "pre-run listings"), ui.money.text(sum)))
+            out.push(link("run-before", ACCENT).folds(open).body(SM).self_start().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(8.))).child(format!("{} sold · {}", words::many(old.len(), "pre-run listing", "pre-run listings"), ui.money.text(sum)))
                 .tooltip(tip("Listed before the run, sold since: not this run's profit. Their currency shows under In, as not counted")).on_click(ui.click(|v, _, _| v.runs.before = !v.runs.before)).into_any_element());
             if open { for r in &old { out.push(self.sold_row(r, w, cx)) } }
         }

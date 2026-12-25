@@ -8,6 +8,7 @@ use crate::{
     AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, HitboxId, Hsla,
     NativeViewId, Path, PathTiles, Pixels, Point, Radians, ScaledPixels, Size, TimedTransformation,
     bounds_tree::BoundsTree,
+    moves::{Groups, STILL, placed, widened},
 };
 use smallvec::SmallVec;
 use std::{
@@ -65,6 +66,39 @@ pub struct Scene {
     pub surfaces: Vec<PaintSurface>,
     pub native_views: Vec<PaintNativeView>,
     animations: Vec<SpriteAnimation>,
+    /// See `moves.rs`.
+    pub(crate) groups: Groups,
+    moved: Moved,
+    /// See `folds.rs`.
+    pub(crate) folds: Vec<crate::folds::Fold>,
+}
+
+/// The shapes of a scene's movements as they were painted: where each is in the scene's list, and its movement.
+#[derive(Default)]
+struct Moved {
+    shadows: Vec<(u32, u16, Shadow)>,
+    quads: Vec<(u32, u16, Quad)>,
+    paths: Vec<(u32, u16, PaintedPath)>,
+    underlines: Vec<(u32, u16, Underline)>,
+    monochrome_sprites: Vec<(u32, u16, MonochromeSprite)>,
+    subpixel_sprites: Vec<(u32, u16, SubpixelSprite)>,
+    polychrome_sprites: Vec<(u32, u16, PolychromeSprite)>,
+}
+
+/// The list is about to be sorted by `key`: where each of `moved` will be then.
+fn follow<T>(list: &[T], moved: &mut [(u32, u16, T)], key: impl Fn(&T) -> (u32, u32)) {
+    if moved.is_empty() {
+        return;
+    }
+    let mut order: Vec<u32> = (0..list.len() as u32).collect();
+    order.sort_by_key(|index| key(&list[*index as usize]));
+    let mut place = vec![0u32; list.len()];
+    for (to, from) in order.into_iter().enumerate() {
+        place[from as usize] = to as u32;
+    }
+    for (index, ..) in moved {
+        *index = place[*index as usize];
+    }
 }
 
 #[expect(missing_docs)]
@@ -101,6 +135,64 @@ impl Scene {
         self.surfaces.clear();
         self.native_views.clear();
         self.animations.clear();
+        self.groups.clear();
+        self.moved = Moved::default();
+        self.folds.clear();
+    }
+
+    /// Shows everything that moves where it is at that time.
+    pub(crate) fn move_groups(&mut self, now: gpui_scheduler::Instant) {
+        if self.groups.all.is_empty() {
+            return;
+        }
+        let poses = self.groups.poses(now);
+        macro_rules! place {
+            ($list:ident, |$to:ident, $was:ident, $seen:ident| $faint:expr) => {
+                for (index, group, $was) in &self.moved.$list {
+                    let Some($to) = self.$list.get_mut(*index as usize) else { continue };
+                    let (by, $seen, mask) = placed(&poses, *group, $was.content_mask.bounds);
+                    $to.bounds = shifted(widened(&poses, *group, $was.bounds), by);
+                    $to.content_mask.bounds = mask;
+                    $faint
+                }
+            };
+        }
+        place!(shadows, |to, was, seen| {
+            
+            to.color = was.color.opacity(seen);
+        });
+        for (index, group, was) in &self.moved.shadows {
+            let Some(to) = self.shadows.get_mut(*index as usize) else { continue };
+            let (by, ..) = placed(&poses, *group, was.content_mask.bounds);
+            to.shape_bounds = shifted(widened(&poses, *group, was.shape_bounds), by);
+        }
+        place!(quads, |to, was, seen| {
+            to.background = was.background.opacity(seen);
+            to.border_color = was.border_color.opacity(seen);
+        });
+        place!(underlines, |to, was, seen| to.color = was.color.opacity(seen));
+        place!(subpixel_sprites, |to, was, seen| to.color = was.color.opacity(seen));
+        place!(polychrome_sprites, |to, was, seen| to.opacity = was.opacity * seen);
+        for (index, group, was) in &self.moved.monochrome_sprites {
+            let Some(to) = self.monochrome_sprites.get_mut(*index as usize) else { continue };
+            let (by, seen, mask) = placed(&poses, *group, was.content_mask.bounds);
+            // One that turns has just been turned to where it is now.
+            let (color, turned) = if to.animation == SpriteAnimationId::NONE { (was.color, was.transformation) } else { (to.color, to.transformation) };
+            to.color = color.opacity(seen);
+            to.transformation = turned;
+            to.transformation.translation[0] += by.x;
+            to.transformation.translation[1] += by.y;
+            to.content_mask.bounds = mask;
+        }
+        for (index, group, was) in &self.moved.paths {
+            let Some(to) = self.paths.get_mut(*index as usize) else { continue };
+            let (by, seen, mask) = placed(&poses, *group, was.paint.content_mask.bounds);
+            to.bounds = shifted(was.bounds, by);
+            to.paint.bounds = shifted(was.paint.bounds, by);
+            to.paint.content_mask.bounds = mask;
+            to.paint.color = was.paint.color.opacity(seen);
+            to.by = by;
+        }
     }
 
     /// Inserts a sprite that [`Self::advance_animations`] keeps moving. The
@@ -121,7 +213,8 @@ impl Scene {
     /// its animations need a frame: `None` when nothing in it animates, and
     /// zero when an animation wants every frame.
     pub(crate) fn animation_frame_interval(&self) -> Option<Duration> {
-        self.animations
+        let moves = self.groups.going.then_some(crate::moves::EVERY);
+        let turns = self.animations
             .iter()
             .map(|animation| {
                 animation
@@ -129,7 +222,8 @@ impl Scene {
                     .min_frame_interval()
                     .unwrap_or_default()
             })
-            .min()
+            .min();
+        moves.into_iter().chain(turns).min()
     }
 
     /// Moves every animated sprite to its pose at `elapsed` time on the app's
@@ -187,9 +281,9 @@ impl Scene {
             self.primitive_bounds
                 .insert(layer.bounds, layer.max_kind, layer.max_shared_kind);
         for index in layer.primitives.into_iter().flatten() {
-            if let PaintOperation::Primitive(primitive) = &self.paint_operations[index] {
-                let primitive = primitive.clone();
-                self.push_primitive(primitive, order);
+            if let PaintOperation::Primitive(primitive, group) = &self.paint_operations[index] {
+                let (primitive, group) = (primitive.clone(), *group);
+                self.push_primitive(primitive, order, group);
             }
         }
     }
@@ -203,38 +297,38 @@ impl Scene {
     fn insert_layer_around_native_views(&mut self, layer: Layer) {
         let mut part = Vec::new();
         for index in layer.primitives.into_iter().flatten() {
-            let PaintOperation::Primitive(primitive) = &self.paint_operations[index] else {
+            let PaintOperation::Primitive(primitive, group) = &self.paint_operations[index] else {
                 continue;
             };
-            let primitive = primitive.clone();
+            let (primitive, group) = (primitive.clone(), *group);
             if primitive.kind() == PrimitiveKind::NativeView {
                 self.insert_layer_part(std::mem::take(&mut part));
-                self.insert_layer_part(vec![primitive]);
+                self.insert_layer_part(vec![(primitive, group)]);
             } else {
-                part.push(primitive);
+                part.push((primitive, group));
             }
         }
         self.insert_layer_part(part);
     }
 
-    fn insert_layer_part(&mut self, primitives: Vec<Primitive>) {
-        let Some(first) = primitives.first() else {
+    fn insert_layer_part(&mut self, primitives: Vec<(Primitive, u16)>) {
+        let Some((first, group)) = primitives.first() else {
             return;
         };
-        let mut bounds = first.clipped_bounds();
+        let mut bounds = self.groups.covers(*group, first.clipped_bounds());
         let mut max_kind = PrimitiveKind::Shadow;
         let mut max_shared_kind = PrimitiveKind::NativeView;
-        for primitive in &primitives {
+        for (primitive, group) in &primitives {
             let kind = primitive.kind();
-            bounds = bounds.join(&primitive.clipped_bounds());
+            bounds = bounds.join(&self.groups.covers(*group, primitive.clipped_bounds()));
             max_kind = max_kind.max(kind);
             max_shared_kind = max_shared_kind.min(kind.max_shared_kind());
         }
         let order = self
             .primitive_bounds
             .insert(bounds, max_kind, max_shared_kind);
-        for primitive in primitives {
-            self.push_primitive(primitive, order);
+        for (primitive, group) in primitives {
+            self.push_primitive(primitive, order, group);
         }
     }
 
@@ -249,6 +343,9 @@ impl Scene {
             return false;
         }
 
+        let group = self.groups.now();
+        // On its way it may lie over what it's clear of in the end.
+        let clipped_bounds = if group == STILL { clipped_bounds } else { self.groups.covers(group, clipped_bounds) };
         let kind = primitive.kind();
         if let Some(&layer) = self.layer_stack.last()
             && let Some(layer) = self.layers.get_mut(layer)
@@ -266,14 +363,27 @@ impl Scene {
             let order = self
                 .primitive_bounds
                 .insert(clipped_bounds, kind, kind.max_shared_kind());
-            self.push_primitive(primitive.clone(), order);
+            self.push_primitive(primitive.clone(), order, group);
         }
         self.paint_operations
-            .push(PaintOperation::Primitive(primitive));
+            .push(PaintOperation::Primitive(primitive, group));
         true
     }
 
-    fn push_primitive(&mut self, primitive: Primitive, order: DrawOrder) {
+    fn push_primitive(&mut self, primitive: Primitive, order: DrawOrder, group: u16) {
+        if group != STILL {
+            match &primitive {
+                Primitive::Shadow(x) => self.moved.shadows.push((self.shadows.len() as u32, group, *x)),
+                Primitive::Quad(x) => self.moved.quads.push((self.quads.len() as u32, group, *x)),
+                Primitive::Path(x) => self.moved.paths.push((self.paths.len() as u32, group, x.clone())),
+                Primitive::Underline(x) => self.moved.underlines.push((self.underlines.len() as u32, group, *x)),
+                Primitive::MonochromeSprite(x) => self.moved.monochrome_sprites.push((self.monochrome_sprites.len() as u32, group, *x)),
+                Primitive::SubpixelSprite(x) => self.moved.subpixel_sprites.push((self.subpixel_sprites.len() as u32, group, *x)),
+                Primitive::PolychromeSprite(x) => self.moved.polychrome_sprites.push((self.polychrome_sprites.len() as u32, group, *x)),
+                // Another program's picture stays in its place.
+                Primitive::Surface(_) | Primitive::NativeView(_) => {}
+            }
+        }
         match primitive {
             Primitive::Shadow(shadow) => self.shadows.push(Shadow { order, ..shadow }),
             Primitive::Quad(quad) => self.quads.push(Quad { order, ..quad }),
@@ -305,9 +415,43 @@ impl Scene {
     }
 
     pub fn replay(&mut self, range: Range<usize>, prev_scene: &Scene) {
+        self.replay_with(range, prev_scene, true)
+    }
+
+    /// The same without other programs' pictures.
+    pub(crate) fn replay_picture(&mut self, range: Range<usize>, prev_scene: &Scene) {
+        self.replay_with(range, prev_scene, false)
+    }
+
+    /// That movement of the scene before, in this one. `known`: those that are here already.
+    fn group_again(&mut self, was: u16, prev_scene: &Scene, base: u16, known: &mut Vec<(u16, u16)>) -> u16 {
+        let Some(group) = prev_scene.groups.all.get(was as usize) else {
+            return base;
+        };
+        // One that fades away is painted from its last picture, which was in the same movement: not twice in it.
+        if self.groups.all.get(base as usize).is_some_and(|open| open.is_of(group)) {
+            return base;
+        }
+        if let Some((_, now)) = known.iter().find(|(old, _)| *old == was) {
+            return *now;
+        }
+        let outer = self.group_again(group.outer_of(), prev_scene, base, known);
+        let now = self.groups.add(group.again(outer));
+        known.push((was, now));
+        now
+    }
+
+    fn replay_with(&mut self, range: Range<usize>, prev_scene: &Scene, native: bool) {
+        let (base, mut known) = (self.groups.now(), Vec::new());
         for operation in &prev_scene.paint_operations[range] {
             match operation {
-                PaintOperation::Primitive(primitive) => {
+                PaintOperation::Primitive(Primitive::NativeView(_) | Primitive::Surface(_), _) if !native => {}
+                PaintOperation::Primitive(primitive, group) => {
+                    let depth = self.groups.depth();
+                    if *group != STILL {
+                        let group = self.group_again(*group, prev_scene, base, &mut known);
+                        self.groups.enter(group);
+                    }
                     // Animation ids index the scene they were inserted into.
                     if let Primitive::MonochromeSprite(sprite) = primitive
                         && let Some(animation) =
@@ -317,6 +461,53 @@ impl Scene {
                     } else {
                         self.insert_primitive(primitive.clone());
                     }
+                    self.groups.back_to(depth);
+                }
+                PaintOperation::StartLayer => self.push_layer(),
+                PaintOperation::EndLayer => self.pop_layer(),
+            }
+        }
+    }
+
+    /// Paints all of it once more, with the parts that a fold moves in their movements.
+    fn fold(&mut self) {
+        let folds = std::mem::take(&mut self.folds);
+        let was = std::mem::take(self);
+        let mut known = Vec::new();
+        let mut groups = was.groups;
+        groups.back_to(0);
+        self.groups = groups;
+        for (index, operation) in was.paint_operations.into_iter().enumerate() {
+            match operation {
+                PaintOperation::Primitive(primitive, mut group) => {
+                    let is_box = matches!(primitive, Primitive::Quad(_) | Primitive::Shadow(_));
+                    for (n, fold) in folds.iter().enumerate() {
+                        let Some(part) = fold.part(index, primitive.bounds(), is_box) else { continue };
+                        // Painted again as it was, in it.
+                        if self.groups.is_in(group, fold.way()) {
+                            continue;
+                        }
+                        let key = (n, part, group);
+                        group = match known.iter().find(|(k, _)| *k == key) {
+                            Some((_, to)) => *to,
+                            None => {
+                                let to = fold.group(part, group, &mut self.groups);
+                                known.push((key, to));
+                                to
+                            }
+                        };
+                    }
+                    if group != STILL {
+                        self.groups.enter(group);
+                    }
+                    if let Primitive::MonochromeSprite(sprite) = &primitive
+                        && let Some(animation) = was.animations.get(sprite.animation.0 as usize).copied()
+                    {
+                        self.insert_animated_sprite(*sprite, animation);
+                    } else {
+                        self.insert_primitive(primitive);
+                    }
+                    self.groups.back_to(0);
                 }
                 PaintOperation::StartLayer => self.push_layer(),
                 PaintOperation::EndLayer => self.pop_layer(),
@@ -326,7 +517,17 @@ impl Scene {
 
     pub fn finish(&mut self) {
         debug_assert!(self.layer_stack.is_empty(), "unbalanced scene layers");
+        if !self.folds.is_empty() {
+            self.fold();
+        }
         let keys = &mut Vec::new();
+        follow(&self.shadows, &mut self.moved.shadows, |shadow| (shadow.order, 0));
+        follow(&self.quads, &mut self.moved.quads, |quad| (quad.order, 0));
+        follow(&self.paths, &mut self.moved.paths, |path| (path.order, 0));
+        follow(&self.underlines, &mut self.moved.underlines, |underline| (underline.order, 0));
+        follow(&self.monochrome_sprites, &mut self.moved.monochrome_sprites, |sprite| (sprite.order, sprite.tile.texture_id.index));
+        follow(&self.subpixel_sprites, &mut self.moved.subpixel_sprites, |sprite| (sprite.order, sprite.tile.texture_id.index));
+        follow(&self.polychrome_sprites, &mut self.moved.polychrome_sprites, |sprite| (sprite.order, sprite.tile.texture_id.index));
         sort_in_place(&mut self.shadows, keys, |shadow| (shadow.order, 0));
         sort_in_place(&mut self.quads, keys, |quad| (quad.order, 0));
         self.paths.sort_by_key(|path| path.order);
@@ -373,7 +574,7 @@ impl Scene {
         }
         let mut first_painted: Vec<(NativeViewId, HitboxId)> = Vec::new();
         for operation in &self.paint_operations {
-            if let PaintOperation::Primitive(Primitive::NativeView(native_view)) = operation
+            if let PaintOperation::Primitive(Primitive::NativeView(native_view), _) = operation
                 && !first_painted.iter().any(|(id, _)| *id == native_view.id)
             {
                 first_painted.push((native_view.id, native_view.hitbox_id));
@@ -412,6 +613,10 @@ impl Scene {
             native_views_iter: self.native_views.iter().peekable(),
         }
     }
+}
+
+fn shifted(bounds: Bounds<ScaledPixels>, by: Point<f32>) -> Bounds<ScaledPixels> {
+    Bounds { origin: Point::new(ScaledPixels(bounds.origin.x.0 + by.x), ScaledPixels(bounds.origin.y.0 + by.y)), size: bounds.size }
 }
 
 /// Sorts small `(key, index)` pairs instead of the primitives themselves, then moves each
@@ -504,7 +709,8 @@ impl PrimitiveKind {
 }
 
 pub(crate) enum PaintOperation {
-    Primitive(Primitive),
+    /// With the movement it's in.
+    Primitive(Primitive, u16),
     StartLayer,
     EndLayer,
 }
@@ -1275,6 +1481,8 @@ pub struct PaintedPath {
     bounds: Bounds<ScaledPixels>,
     tiles: Rc<PathTiles>,
     paint: PathPaint,
+    /// How far off its curves are, on its way.
+    by: Point<f32>,
 }
 
 #[expect(missing_docs)]
@@ -1301,6 +1509,7 @@ impl PaintedPath {
             bounds: tiles.painted_bounds(),
             tiles: Rc::new(tiles),
             paint,
+            by: Point::default(),
         }
     }
 
@@ -1317,10 +1526,23 @@ impl PaintedPath {
         let paint_index = paints.len() as u32;
         let curve_start = curves.len() as u32;
         paints.push(self.paint);
-        curves.extend_from_slice(self.tiles.curves());
+        if self.by == Point::default() {
+            curves.extend_from_slice(self.tiles.curves());
+        } else {
+            curves.extend(self.tiles.curves().iter().map(|curve| PathCurve {
+                p0: curve.p0 + self.by,
+                p1: curve.p1 + self.by,
+                ..*curve
+            }));
+        }
         tiles.extend(self.tiles.tiles().iter().map(|tile| PathTile {
             paint: paint_index,
             curve_start: curve_start + tile.curve_start,
+            top_left: tile.top_left + self.by,
+            bottom_right: tile.bottom_right + self.by,
+            reference: tile.reference + self.by,
+            curves_top_left: tile.curves_top_left + self.by,
+            curves_bottom_right: tile.curves_bottom_right + self.by,
             ..*tile
         }));
     }

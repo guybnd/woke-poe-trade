@@ -1,5 +1,6 @@
 //! What a Nightmare Map is worth in each of the five maps it opens: profit bars,
 //! the fragment by map grid, and the Templar Vaults (today's NightmareStrip.vue).
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::{BOSS_RUNS, Panel, tool_on};
 use super::maps::*;
@@ -81,11 +82,11 @@ impl Panel {
         let rates = self.parts.as_ref()?.about.rates();
         let (open, grid) = (self.kit.maps.is_open(NIGHTMARE, true), self.kit.maps.is_open(GRID, false));
         let vaults = self.maps.vaults_tab && !f.vaults.is_empty();
-        let link = div().placed("nightmare-grid").mt(px(4.)).flex().items_center().gap(px(4.)).text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG))
+        let link = div().placed("nightmare-grid").folds(grid).mt(px(4.)).flex().items_center().gap(px(4.)).text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG))
             .child(if grid { "Back to the profit bars" } else if f.estimated { "~ estimates \u{b7} Show the fragment \u{d7} map grid" } else { "Show the fragment \u{d7} map grid" }).child(icon(if grid { '\u{f080}' } else { '\u{f0ce}' }, px(11.)))
             .on_click(cx.listener(move |this, _, _, cx| { this.kit.maps.fold(GRID, !grid); cx.notify() }));
         Some(div().flex().flex_col().px(px(8.)).pt(px(4.)).pb(px(6.)).border_1().border_color(LINE_STRONG).rounded(px(4.)).bg(ZONE).text_color(FG).num(XS)
-            .child(div().placed("nightmare-fold").flex().items_center().gap(px(8.)).text_size(SM).cursor_pointer()
+            .child(div().placed("nightmare-fold").folds(open).flex().items_center().gap(px(8.)).text_size(SM).cursor_pointer()
                 .child(div().label(SM).text_color(GOLD).child("Worth running")).child(div().flex_1())
                 .child(div().relative().children(woke_ui::places::word(|| format!("worth running {} {}", best.name, best.worth().round()))).flex().gap(px(3.)).text_color(DIM).child(format!("as {}", best.name)).child(worth(&rates, best).text_size(SM)))
                 .child(icon(if open { '\u{f077}' } else { '\u{f078}' }, px(11.)).text_color(DIM))

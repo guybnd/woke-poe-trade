@@ -1081,7 +1081,7 @@ impl Panel {
             .tooltip(super::item_tip::inspect::with_menu(super::listing_tip::listing_tip(self.data.clone(), x.listed_item.clone(), self.sold_by(l, line))))
             .children(line.seller.map(|(tone, _)| div().absolute().right_0().top_0().bottom_0().w(px(3.)).bg(tone)))
             .when(woke_net::table::tip::tip_item(&x.listed_item).is_some(), |d| d.on_mouse_down(gpui::MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| this.open_item_menu(i, e.position, cx))))
-            .on_mouse_down(gpui::MouseButton::Middle, cx.listener(move |this, _, _, cx| this.copy_whisper(i, cx)))
+            .on_mouse_down(gpui::MouseButton::Middle, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.copy_whisper(i, cx) }))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if let Some(l) = this.listings.as_mut() {
                 if *on { l.over = Some(i) } else if l.over == Some(i) { l.over = None }
                 cx.notify();

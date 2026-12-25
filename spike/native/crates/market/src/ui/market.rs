@@ -1,6 +1,7 @@
 //! The Market window (WidgetMarketTracker.vue) with Movers, the Watchlist and
 //! the search of every price, and its icon over the game. The Prices tab is in
 //! shelf.rs, the Map tab in map_view.rs.
+use woke_ui::parts::moves::Folds as _;
 use super::*;
 use crate::alerts::{self, Side};
 use crate::feature::{Do, Id as ItemId, KIND, LEAST, Market, Picks, Row, Shown, Tab, Why};
@@ -31,7 +32,7 @@ use woke_ui::parts::search::search;
 use woke_ui::parts::spark::{Level, Moment, Spark, marked};
 use woke_ui::parts::states::{Tone, banner, chip_button, delta, empty_with, no_match, sign as big_sign, skeleton};
 use woke_ui::parts::table::{Col, Line, Rows, Sort, Table, one_line};
-use woke_ui::parts::tabs::{tab, tabs};
+use woke_ui::parts::tabs::{page, pages, tab, tabs};
 use woke_ui::parts::{On, on};
 use woke_ui::text_input::{Field, FieldEvent, well};
 use woke_ui::widgets::{button, item_picture, tip_acts};
@@ -296,7 +297,7 @@ impl MarketWindow {
                     let shut = { let (me, of) = (me.clone(), key(r)); move |_: &gpui::ClickEvent, w: &mut Window, cx: &mut App| { cx.stop_propagation(); let _ = me.update(cx, |this, cx| if this.editor.as_ref().is_some_and(|e| e.of == of) { this.editor = None; cx.notify() } else { this.edit(of.clone(), w, cx) }); } };
                     names(l.cells([
                         star(key(r), true, "Remove from watchlist", "Del"), with_art(&x.kind, &x.name, &x.variant).into_any_element(),
-                        alert_chips(r, &s).on_click(shut).into_any_element(),
+                        alert_chips(r, &s).folds(matches!(all.get(l.i + 1), Some(Entry_::Editor))).on_click(shut).into_any_element(),
                         div().w_full().h(px(20.)).children(spark(r, &s)).into_any_element(),
                         price_as("now", r.now.map(|c| s.rates.format(c, Show::Auto, x.name == "Exalted Orb")), live.and_then(|i| thin_mark(i.gaps, i.vol, s.poe2)).map(|t| t.text()), s.poe2).into_any_element(),
                         div().placed("change").child(delta(r.line.as_ref().and_then(|l| l.change))).tooltip(tip("Change over 24h")).into_any_element(),
@@ -489,11 +490,11 @@ impl Render for MarketWindow {
         let root = root.children(failed).child(div().flex_none().px(px(8.)).pt(px(8.)).child(tabs("market-tabs", &now, all, woke_ui::look::art(s.poe2), pick, w, cx)));
         // These two take all the height there is.
         let filled = |parts: Vec<AnyElement>| div().flex().flex_col().flex_shrink(1.).min_h_0().h(px(4000.)).children(parts);
-        if now == Tab::Prices { let parts = self.shelf(&s, w, cx); return root.child(filled(parts)) }
+        if now == Tab::Prices { let parts = self.shelf(&s, w, cx); return root.child(page("market-tabs", filled(parts), w, cx)) }
         let root = root.child(self.toolbar(&s, searching, w, cx)).children(self.meta(&s, searching, cx));
-        if now == Tab::Map && !searching { let parts = self.map(&s, w, cx); return root.child(filled(parts)) }
+        if now == Tab::Map && !searching { let parts = self.map(&s, w, cx); return root.child(page("market-tabs", filled(parts), w, cx)) }
         let parts = if s.league.is_empty() { vec![self.no_league()] } else if searching { self.found(&s, w, cx) } else if now == Tab::Movers { self.movers(&s, w, cx) } else { self.watchlist(&s, w, cx) };
-        root.children(parts)
+        root.children(pages("market-tabs", parts, w, cx))
     }
 }
 

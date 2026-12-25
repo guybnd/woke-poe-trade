@@ -335,7 +335,7 @@ impl Saving {
             .children(replace).children(will).child(foot);
         Some(div().child(deferred(anchored().position(point(px(0.), px(0.))).child(div().placed("save-back").occlude().w(view.width).h(view.height)
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.open = None; cx.notify() })))).with_priority(10))
-            .child(deferred(anchored().position(point(left, top)).child(panel)).with_priority(11)).into_any_element())
+            .child(deferred(anchored().position(point(left, top)).child(woke_ui::parts::moves::menu("box comes", panel))).with_priority(11)).into_any_element())
     }
 
     fn step(&mut self, step: &str, text: &str, cx: &mut Context<Self>) {

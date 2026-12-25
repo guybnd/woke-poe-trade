@@ -2,6 +2,7 @@
 //! (Trade searches, Atlas strategies, the Regex library, PoB builds):
 //! SavedTree.vue. What is done to it is worked out in crates/tree; the tool
 //! says what its list is, what stands in an item's row, and applies the changes.
+use crate::parts::moves::Folds as _;
 use super::bits::Spot;
 use super::in_sight::{Heights, in_sight_of};
 use super::look::*;
@@ -334,7 +335,7 @@ fn item_row<H: Host>(h: &mut H, id: i64, depth: usize, w: &mut Window, cx: &mut 
 fn folder_row<H: Host>(h: &mut H, r: &Row, path: &str, cx: &mut Context<H>) -> AnyElement {
     let name: SharedString = paths::leaf(path).to_string().into();
     let (art, p) = (h.folder_art(path), path.to_string());
-    row(h, &r.at, r.depth, name.clone(), cx).gap(px(6.)).pt(px(2.)).pr(px(PAD)).label(MD).text_color(DIM).hover(|s| s.text_color(FG))
+    row(h, &r.at, r.depth, name.clone(), cx).folds(r.open).gap(px(6.)).pt(px(2.)).pr(px(PAD)).label(MD).text_color(DIM).hover(|s| s.text_color(FG))
         .child(div().flex_none().w(px(10.)).child(icon(if r.open { '\u{f078}' } else { '\u{f054}' }, XS))).children(art)
         .child(div().relative().min_w_0().truncate().children(word(|| name.clone())).child(name)).child(div().ml_auto().flex_none().num(MD).child(r.total.to_string()))
         .on_click(cx.listener(move |h: &mut H, _: &ClickEvent, w, cx| act(h, w, cx, |t, l| t.toggle(l, &p)))).into_any_element()

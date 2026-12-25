@@ -561,14 +561,14 @@ fn big(out: &std::path::Path, by: i64) {
     println!("{} rows", p.h.state().unwrap().worth.as_ref().unwrap().lines.len());
     p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx)));
     let at = Instant::now();
-    p.r.with(|s, w, cx| { let e = s.entries[0].clone(); s.all.update(cx, |a, cx| a.open(&e, None, Duration::ZERO, w, cx)) });
+    p.r.with(|s, w, cx| { let e = s.entries[0].clone(); s.all.update(cx, |a, cx| a.open(&e, None, w, cx)) });
     let first = p.r.draw_time();
     println!("opened and drawn in {:.1} ms (the drawing {:.1} ms)", ms(at.elapsed()), ms(first));
     for _ in 0..3 {
         p.r.with(|s, _, cx| s.all.clone().update(cx, |a, cx| a.shut(3, cx)));
         p.r.settle();
         let at = Instant::now();
-        p.r.with(|s, w, cx| { let e = s.entries[0].clone(); s.all.update(cx, |a, cx| a.open(&e, None, Duration::ZERO, w, cx)) });
+        p.r.with(|s, w, cx| { let e = s.entries[0].clone(); s.all.update(cx, |a, cx| a.open(&e, None, w, cx)) });
         p.r.draw_time();
         let took = ms(at.elapsed());
         let (held, _) = steady(&mut p, Duration::from_millis(1700), |_| false);

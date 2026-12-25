@@ -12,7 +12,7 @@ use woke_ui::parts::help::help;
 use woke_ui::parts::look::*;
 use woke_ui::parts::popup::{Did, Popups, any_open, item, menu};
 use woke_ui::parts::reach::{typing, typing_words, walk};
-use woke_ui::parts::{On, on, price};
+use woke_ui::parts::{On, moves, on, price};
 use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::{Act, item_picture, note, shaded, tip, tip_acts, undo_word};
@@ -36,7 +36,7 @@ pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** 
 /// The mouse is down on the title bar (None) or on edges.
 #[derive(Clone, Copy)]
 struct Drag { by: Option<Sides>, from: Point<Pixels>, start: Start, moving: bool }
-struct Note { text: SharedString, undo: Option<On<()>>, since: Instant, _ends: Task<()> }
+struct Note { n: u64, text: SharedString, undo: Option<On<()>>, since: Instant, _ends: Task<()> }
 /// A note whose window went before its time was up: whoever draws the windows shows it on, since its Undo is wanted most then.
 #[derive(Clone)]
 pub struct NoteLeft { pub text: SharedString, pub undo: Option<On<()>>, /** When it came up. */ pub since: Instant, /** What it has still to go. */ pub stays: Duration }
@@ -68,12 +68,12 @@ pub struct Frame {
     /// The points it can be held by are shown.
     choosing: bool,
     note: Option<Note>,
+    noted_so_far: u64,
     next_time: Option<(SharedString, &'static str, Task<()>)>,
     /// The overlay is up and this window open: what of it shows is another matter.
     up: bool,
     /// Body and frame both know: not told twice.
     in_sight: bool,
-    pub(crate) fade: (usize, Duration),
     _heard: [Subscription; 3],
 }
 impl EventEmitter<FrameEvent> for Frame {}
@@ -89,7 +89,7 @@ impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
-        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), noted: Rc::default(), drag: None, under: 0., choosing: false, note: None, next_time: None, up: false, in_sight: false, fade: (0, Duration::ZERO), _heard }
+        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), noted: Rc::default(), drag: None, under: 0., choosing: false, note: None, noted_so_far: 0, next_time: None, up: false, in_sight: false, _heard }
     }
     fn zoom(&self, cx: &App) -> f64 { self.body.zoom(cx).map_or_else(|| zoom_of(self.screen), f64::from) }
     /// How big it may be now: its width, its height if it has one, and the most.
@@ -201,7 +201,8 @@ impl Frame {
             cx.background_executor().timer(NOTE).await;
             let _ = this.update(cx, |f, cx| { f.note = None; cx.notify() });
         });
-        self.note = Some(Note { text, undo, since, _ends });
+        self.noted_so_far += 1;
+        self.note = Some(Note { n: self.noted_so_far, text, undo, since, _ends });
         if self.in_sight { cx.emit(FrameEvent::Noted) }
         self.leave_note(cx);
         cx.notify();
@@ -497,6 +498,10 @@ fn spare(head: &mut Head, room: f32) {
 }
 fn ago(mins: i64) -> String { match mins { 0 => "a moment".into(), m if m < 60 => format!("{m}m"), m if m < 1440 => format!("{}h", m / 60), m => format!("{}d", m / 1440) } }
 
+/// The deeper shadow of a window that the mouse carries (`[data-w-lifted]`), under it. `z`: its size.
+pub fn lifted(z: f32) -> Div {
+    div().absolute().inset_0().rounded(px(4. * z)).shadow([(14., 32., 0.65), (3., 8., 0.5)].map(|(down, soft, dark)| shadow(0., down * z, soft * z, 0., ca(0, dark), false)).to_vec())
+}
 /// What sizes a window: thin strips along its sides, the corners over them. For any that stands like these.
 pub fn edges(grab: impl Fn(&(Sides, MouseDownEvent), &mut Window, &mut App) + 'static, [across, down, falls, rises]: [CursorStyle; 4]) -> [Stateful<Div>; 8] {
     let grab = Rc::new(grab);
@@ -565,6 +570,8 @@ impl Render for Frame {
         }).text_color(FG).body(MD)
             .on_mouse_down(MouseButton::Right, cx.listener(|f, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); if !price::units_menu(e.position, &f.popups, cx) && !typing(w) { f.menu(e.position, cx) } }))
             .capture_any_mouse_down(|_, _, _| price::forget());
+        let note = self.note_drawn((known - self.under) / z, (at.top / z, (s.h - at.top - known) / z), cx).filter(|_| !small);
+        let note = moves::come_and_go("note", self.note.as_ref().zip(note).map(|(n, el)| moves::note(n.n, el)).into_iter().collect(), window, cx);
         let inside = if small { inside.bg(PANEL_SOLID).child(title).child(self.popups.clone()) } else {
             inside.border_1().border_color(c(0)).child(crate::site::inside(Some(cx.entity_id())))
                 .child(art::floor(set))
@@ -579,7 +586,7 @@ impl Render for Frame {
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }).absolute().size_full())
                 .child(title)
                 .children(self.next_time.as_ref().map(|n| div().absolute().top(px(self.bar() + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child(crate::site::over()).child("Next time:").child(keys(&n.0)).child(n.1)))
-                .children(self.note_drawn((known - self.under) / z, (at.top / z, (s.h - at.top - known) / z), cx)).child(crate::site::inside(None)).child(self.popups.clone())
+                .children(note).child(crate::site::inside(None)).child(self.popups.clone())
         };
         let (cell, me) = (self.drawn.clone(), cx.entity().downgrade());
         let measure = canvas(move |b, w, cx| if cell.replace(b) != b {
@@ -603,8 +610,6 @@ impl Render for Frame {
                 .when(!small, |d| d.children(self.edges(cx)).child(grips())))
             .children(under.map(|u| woke_ui::look::panel(z as f32, div().w(own(w)).h(px(self::under())).pt(px(UNDER_GAP)).flex().flex_col().justify_center().text_color(FG).child(u))))
             .child(measure).children(self.holds(cx)).children(self.ears(cx));
-        let (n, fade) = self.fade;
-        if fade.is_zero() { return window.into_any_element() }
-        window.with_animation(("window", n), Animation::new(fade).with_easing(ease_out_quint()), |d, t| d.opacity(t)).into_any_element()
+        window
     }
 }

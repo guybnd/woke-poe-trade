@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus nineteen changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus twenty changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -134,8 +134,16 @@ the mouse before it, while hints in words stay over both. A word's card that was
 tooltip, since GPUI draws the tooltip after everything. `crates/ui/tests/front.rs` proves the order. Apply it after
 `page.patch`.
 
-The twentieth is `rows.patch`: Up and Down go over whatever is a row, as in today's `WPanel.vue`. An element says
+The twentieth is `moves.patch`: what moves in today's app moves here, without anything drawn anew for it. A part is
+painted once, in its place; on the way there the shapes of the finished picture are shifted and made fainter before each
+frame is shown, 60 a second at most (`moves.rs`, `scene.rs`). So a click finds all of it at once, and when it's over the window rests.
+`folds.rs` finds what a head opened or shut and lets that glide. `wheel.rs` is the wheel, Page Up and Page Down as in
+Chromium, with its curve and its times, and the middle button that pans: a list is drawn where it ends, with the strip
+it comes from (`Window::in_reach`, `ScrollHandle::in_reach` for what draws only what can be seen), and a press stops it where it's
+seen. With `App::reduce_motion` nothing of it moves. `crates/ui/tests/moves.rs` and `wheel.rs` prove it. Apply it after `front.patch`.
+
+The twenty-first is `rows.patch`: Up and Down go over whatever is a row, as in today's `WPanel.vue`. An element says
 it is one with `arrow_row()` (ours do with `reach_row()`); `Window::arrow_row` gives the next one the keyboard and
 scrolls to it, `Window::reveal_row` scrolls to where Tab landed (`scroll_keys.rs`). `crates/window/src/frame.rs`
 calls it for every tool window. `crates/window/tests/arrows.rs` proves it. Apply it after
-`front.patch`.
+`moves.patch`.

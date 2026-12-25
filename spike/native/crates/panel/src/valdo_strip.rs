@@ -1,5 +1,6 @@
 //! A Valdo map's strip: Void and the Reward for the trade search, and the map's
 //! mods, whose Has and Not filter the listings already loaded.
+use woke_ui::parts::moves::Folds as _;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use super::maps::*;
@@ -22,7 +23,7 @@ impl Panel {
         let open = self.kit.maps.is_open(VALDO, true);
         let hidden = self.hidden_by_valdo().filter(|(n, _)| *n > 0).map(|(n, all)| format!("{n} of {all} listings hidden"));
         let headline = [(f.not > 0).then(|| format!("{} Not", f.not)), (f.has > 0).then(|| format!("{} Has", f.has)), hidden].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
-        let head = div().placed("valdo-head").flex().items_center().gap(px(8.)).cursor_pointer()
+        let head = div().placed("valdo-head").folds(open).flex().items_center().gap(px(8.)).cursor_pointer()
             .child(div().flex_none().label(SM).text_color(GOLD).child("Trade search")).child(div().flex_1())
             .when(!headline.is_empty(), |d| d.child(div().min_w_0().truncate().text_size(SM).font_weight(FontWeight::MEDIUM).child(headline)))
             .child(help("valdo-help", HELP)).child(chevron(open))

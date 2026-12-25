@@ -368,10 +368,10 @@ impl Panel {
         let at = p.unit_menu?;
         let poe2 = self.data.is_poe2();
         let switch = super::item_menu::unit_switch(p.about.unit, poe2, Panel::pick_unit, cx);
-        Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
+        Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(woke_ui::parts::moves::menu("menu comes", 
             woke_ui::widgets::on_sheet(div().placed("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
-                .child(switch)).shuts_beside(cx, |this, cx| this.shut_unit_menu(cx)))).with_priority(10).into_any_element())
+                .child(switch)).shuts_beside(cx, |this, cx| this.shut_unit_menu(cx))))).with_priority(10).into_any_element())
     }
     pub(crate) fn shut_unit_menu(&mut self, cx: &mut Context<Self>) -> bool {
         let open = self.parts.as_mut().and_then(|p| p.unit_menu.take()).is_some();

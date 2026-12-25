@@ -79,7 +79,7 @@ impl Overlay {
     /// The box that sets where a scan looks: over every window, for as long as the overlay is open.
     pub(super) fn area_drawn(&self, cx: &App) -> Option<Entity<woke_over::AreaBox>> { self.marks.over.read(cx).area().filter(|_| self.active && !self.hidden).cloned() }
     /// What is on screen with the game in front.
-    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys || self.notices.left_open.on || self.rig_up() || self.play.seen || self.runes_seen() || self.kept.seen || self.stays && self.found }
+    pub(super) fn drawn_in_play(&self) -> bool { self.fades.is_some() || self.hidden || self.marks.up || self.notices.keys || self.notices.left_open.on || self.rig_up() || self.play.seen || self.runes_seen() || self.kept.seen || self.stays && self.found }
     fn runes_seen(&self) -> bool { self.carried.as_ref().is_some_and(|c| c.seen) }
     /// To the log, when it changes: everything that keeps the window over the game,
     /// by name. What the dock shows there is a line of its own ("dock over the game").

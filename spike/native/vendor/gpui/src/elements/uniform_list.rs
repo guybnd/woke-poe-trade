@@ -473,9 +473,14 @@ impl Element for UniformList {
 
                     let scroll_top = -scroll_offset.y.to_f64();
                     let item_height_f64 = item_height.to_f64();
-                    let first_visible_element_ix =
-                        ((scroll_top - padding.top.to_f64()) / item_height_f64).floor() as usize;
+                    let over = window.reach;
+                    let first_visible_element_ix = ((scroll_top
+                        - padding.top.to_f64()
+                        - over.top.to_f64())
+                        / item_height_f64)
+                        .floor() as usize;
                     let last_visible_element_ix = ((scroll_top
+                        + over.bottom.to_f64()
                         + padded_bounds.size.height.to_f64())
                         / item_height_f64)
                         .ceil() as usize;
@@ -560,9 +565,11 @@ impl Element for UniformList {
             window,
             cx,
             |_, window, cx| {
+                let (heads, begun) = window.boxes_begin();
                 for item in &mut request_layout.items {
                     item.paint(window, cx);
                 }
+                window.box_ends(heads, begun, bounds, Some(bounds.size.height));
                 for decoration in &mut request_layout.decorations {
                     decoration.paint(window, cx);
                 }

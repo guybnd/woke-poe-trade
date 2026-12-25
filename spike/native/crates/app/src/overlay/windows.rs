@@ -152,7 +152,7 @@ impl Overlay {
         // Switched on just now, its feature must be there to hear that its window opens.
         self.features_settings();
         let to = Some(to).filter(|t| !t.is_null());
-        self.windows.update(cx, |w, cx| w.open(&entry, to, fade_now(), window, cx));
+        self.windows.update(cx, |w, cx| w.open(&entry, to, window, cx));
         // Whole again, if it was its bar alone: before anyone reads the old place.
         if let Some(entry) = self.settings.borrow_mut().widget_by_id(id) { self.windows.read(cx).keep(id, entry, cx) }
         self.windows_changed(cx);
@@ -239,7 +239,7 @@ impl Overlay {
         cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| {
             let s = this.settings.borrow();
             let poe2 = this.game == Game::Poe2;
-            this.windows.update(cx, |all, cx| all.follow(s.widgets(), poe2, |kind| s.widget_on(kind), fade_now(), w, cx));
+            this.windows.update(cx, |all, cx| all.follow(s.widgets(), poe2, |kind| s.widget_on(kind), w, cx));
             // One that has the overlay to itself doesn't come back by itself (`Windows::follow`). It counts as shut
             // then, or its button would only shut what isn't there.
             let gone: Vec<i64> = { let all = this.windows.read(cx); s.widgets().iter().filter(|e| e["wmWants"] == "show" && e["wmType"].as_str().is_some_and(|k| all.alone_kinds().contains(&k))).filter_map(|e| e["wmId"].as_i64()).filter(|id| !all.is_open(*id)).collect() };

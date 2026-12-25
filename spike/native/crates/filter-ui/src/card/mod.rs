@@ -17,6 +17,7 @@ use crate::parts::item::picture as item_art;
 use crate::parts::label::{extras, label};
 use crate::parts::number::number;
 use crate::parts::on;
+use woke_ui::parts::moves;
 use crate::parts::popup::{Popups, item, menu};
 use crate::score_card::{self, Score};
 use gpui::{AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, DispatchPhase, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Subscription, Task, Window, bounds, canvas, div, point, prelude::*, px, size};
@@ -469,8 +470,9 @@ impl Render for ItemCard {
             (None, false) => waiting(),
             _ => self.body(window, cx),
         };
-        let toast = self.toast.as_ref().map(|t| div().absolute().bottom(px(56.)).left_0().right_0().flex().justify_center().child(
-            woke_ui::widgets::note(t.0.clone(), None).occlude()));
+        let toast = self.toast.as_ref().map(|t| moves::note(t.1 as u64, div().absolute().bottom(px(56.)).left_0().right_0().flex().justify_center().child(
+            woke_ui::widgets::note(t.0.clone(), None).occlude()))).into_iter().collect();
+        let toast = moves::come_and_go("note", toast, window, cx);
         let (footer, banner) = (self.footer(cx), self.banner(cx));
         let (me, held, drawn) = (cx.entity().downgrade(), self.grab, self.drawn.clone());
         let follow = canvas(move |b, _, _| drawn.set(b), move |_, _, window, _| {
