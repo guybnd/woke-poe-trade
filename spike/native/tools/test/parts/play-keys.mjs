@@ -407,6 +407,32 @@ const back = part('mouse-back', 90, "The mouse's Back button over a price check 
   finds.check('Back shuts the tool under it', await p.gone(O, LIB), p.places(O).map(a => a[0]).slice(0, 40).join(', '))
 })
 
+// ---- another key for the overlay ----
+
+// Each types something else than its name says, or moves in a box, or is one of two with the same sign. The last is the usual one, for what comes after.
+const OVERLAY_KEYS = ['Shift + 1', 'NumpadAdd', 'Home', 'Shift + Space']
+const overlayKey = part('overlay-key-changed', 240, "Set to another key, that key opens the overlay from the game and shuts it, also while you type in the search, and the game gets nothing of it.", 'Changing it in Settings: here it is in the settings at the start.', async (p, finds, ctx) => {
+  for (const [i, key] of OVERLAY_KEYS.entries()) {
+    if (i) p = await ctx.again({ before: kept => { const file = path.join(kept, 'apt-data/config.json'), c = JSON.parse(fs.readFileSync(file, 'utf8')); c.overlayKey = key; fs.writeFileSync(file, JSON.stringify(c)) } })
+    if (!await p.wait(() => p.front(), 8000)) throw new NotReached('the game is not in front')
+    if (taken(p).includes(key)) { finds.unproven(`${key} is another program's`); continue }
+    const press = async on => { await p.key(chord(key)); return p.wait(async () => await p.front() === !on, 3000) }
+    const quiet = async when => { await sleep(300); const got = await p.got(), held = await p.act('held'); finds.check(`${key}: the game gets nothing of it, and none stays held, ${when}`, !got && !held, `the game got "${got}", held: ${held || 'none'}`) }
+    await p.act('move 5 5')
+    await p.got()
+    if (!finds.check(`${key} opens the overlay`, await press(true), p.since().slice(-5).join(' | '))) continue
+    await sleep(300)
+    if (!finds.check(`${key} shuts it`, await press(false), p.since().slice(-5).join(' | '))) { await p.key('Escape'); continue }
+    await quiet('opened and shut')
+    await p.key('Ctrl+Space')
+    if (!await p.wait(() => searchUp(p), 6000)) throw new NotReached("Ctrl + Space didn't open the search")
+    await p.act('type orb')
+    await sleep(300)
+    if (!finds.check(`${key} shuts the search too, while you type in it`, await press(false) && await p.wait(() => !searchUp(p), 3000), p.since().slice(-5).join(' | '))) { await p.key('Escape'); continue }
+    await quiet('from the search')
+  }
+}, { covers: [] })
+
 // ---- a key with nothing to work on ----
 
 const NOTES = { item: 'No item under the mouse. Hover over an item and try again.', page: "Woke can't read this item yet, so it can't find its page." }
@@ -512,6 +538,10 @@ export default [
   {
     name: 'play-odd', page: true, start: 60000,
     open: start(ctx => ({ run: 'keys', title: `Woke odd keys ${ctx.game}`, page: false, change: c => { c.commands = ODD.map(k => ({ text: `/test ${k}`, hotkey: k, send: true })) } })), parts: [odd]
+  },
+  {
+    name: 'play-overlay-key', page: true, start: 60000,
+    open: start(ctx => ({ run: 'keys', title: `Woke overlay key ${ctx.game}`, page: false, saved: true, change: c => { c.overlayKey = OVERLAY_KEYS[0] } })), parts: [overlayKey]
   },
   {
     name: 'play-notes', page: true, start: 60000,
