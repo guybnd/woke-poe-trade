@@ -723,7 +723,7 @@ impl Overlay {
                 self.tools.read(cx).told();
             }
             DockEvent::Open { id, kind } => self.open_tool(Some(*id), kind, &serde_json::Value::Null, window, cx),
-            DockEvent::Close { id, kind } if opens(kind) == Opens::Native => self.shut_own(*id, cx),
+            DockEvent::Close { id, kind } if opens(kind) == Opens::Native => self.shut_from_dock(*id, cx),
             DockEvent::Close { id, kind } if READY.contains(&kind.as_str()) => self.tools.update(cx, |t, cx| t.set(*id, false, cx)),
             DockEvent::Close { kind, .. } => if kind == "woke-loot-filter" { self.shut_loot(cx) },
             DockEvent::Settings(kind) => self.open_settings(kind, cx),

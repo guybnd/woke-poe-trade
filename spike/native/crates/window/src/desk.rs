@@ -114,6 +114,8 @@ impl Windows {
         }
         Some(id)
     }
+    /// It has something to ask before the player shuts it (`Body::asks`).
+    pub fn asks(&mut self, id: i64, cx: &mut Context<Self>) -> bool { self.all.iter().find(|o| o.id == id && o.open).is_some_and(|o| o.frame.clone().update(cx, |f, cx| f.asks(cx))) }
     /// Off the screen. Its body stays a while, with what was typed in it.
     pub fn shut(&mut self, id: i64, cx: &mut Context<Self>) {
         let Some(one) = self.all.iter_mut().find(|o| o.id == id && o.open) else { return };

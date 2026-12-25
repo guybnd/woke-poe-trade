@@ -287,6 +287,7 @@ pub fn atlas(_poe2: bool) -> Page {
                 if tool["selectedId"] == s["id"] { tool["selectedId"] = Value::Null }
                 // A strategy added next gets the same number.
                 drop_draft(tool, &s["id"]);
+                if let (Some(at), Some(id)) = (tool["pointsAt"].as_object_mut(), s["id"].as_i64()) { at.remove(&id.to_string()); }
             }))])
         .part("Atlas tree data", vec![Row::text("data", "Address", tool("dataUrl"), "https://raw.githubusercontent.com/grindinggear/atlastree-export/master/data.json").wide().hint("Leave it empty for GGG's own.")])
 }

@@ -153,10 +153,17 @@ impl Overlay {
         self.settings.borrow_mut().set_open(id, false);
         self.windows_changed(cx);
     }
+    /// Its icon, which counts as off already. It may ask something first, and stays until that's answered.
+    pub(super) fn shut_from_dock(&mut self, id: i64, cx: &mut Context<Self>) {
+        let asks = self.active && self.windows.read(cx).is_drawn(id) && self.windows.update(cx, |w, cx| w.asks(id, cx));
+        if !asks { return self.shut_own(id, cx) }
+        self.settings.borrow_mut().set_open(id, true);
+        self.windows_changed(cx);
+    }
     /// Its own key: over the game it opens, and shuts again.
     pub(super) fn toggle_own(&mut self, id: i64, kind: &str, window: &mut Window, cx: &mut Context<Self>) {
         if self.active && self.windows.read(cx).is_drawn(id) {
-            self.shut_own(id, cx);
+            if !self.windows.update(cx, |w, cx| w.asks(id, cx)) { self.shut_own(id, cx) }
             // The guide is looked up in the middle of a fight: its key takes you back too.
             if kind == woke_challenges::KIND { self.leave(cx) }
             return

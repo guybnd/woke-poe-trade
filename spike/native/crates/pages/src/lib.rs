@@ -8,6 +8,7 @@ pub use docs::answer as doc_answer;
 pub mod hover;
 pub mod issue;
 mod lab;
+pub mod atlas;
 pub mod live_data;
 pub mod log;
 pub mod perf;
@@ -214,6 +215,7 @@ pub struct Pages {
     pub reports: Arc<Reports>,
     pub perf: Arc<Perf>,
     live: live_data::LiveData,
+    atlas: atlas::Atlas,
     fetch: Fetch,
     lanes: Mutex<HashMap<&'static str, Sender<Job>>>,
     busy: Arc<Busy>,
@@ -242,9 +244,10 @@ impl Pages {
         let http = o.http.clone();
         let fetch: Fetch = Arc::new(move |req| http.as_ref().ok_or("No connection".to_string())?.send(req));
         let live = live_data::LiveData::new(&o.kept, fetch.clone());
+        let atlas = atlas::Atlas::new(&o.kept, fetch.clone());
         let o = Options { ask_about_crashes: Box::new(|| true), ..o };
         let perf = o.perf.clone().unwrap_or_default();
-        Arc::new(Pages { o, say, parts: RwLock::default(), log, reports, perf, live, fetch, lanes: Mutex::default(), busy: Arc::default(), missing: Mutex::default() })
+        Arc::new(Pages { o, say, parts: RwLock::default(), log, reports, perf, live, atlas, fetch, lanes: Mutex::default(), busy: Arc::default(), missing: Mutex::default() })
     }
     /// Its calls are asked before this crate's own.
     pub fn join(&self, part: Arc<dyn Part>) { self.parts.write().unwrap_or_else(|e| e.into_inner()).push(part) }
@@ -452,7 +455,7 @@ impl Pages {
     pub fn missing(&self) -> Vec<String> { self.missing.lock().unwrap_or_else(|e| e.into_inner()).clone() }
 
     fn own(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
-        if let Some(a) = docs::answer(&self.o.kept, op, args).or_else(|| self.live.answer(op, args)).or_else(|| self.reports.answer(op, args)) { return Some(a) }
+        if let Some(a) = docs::answer(&self.o.kept, op, args).or_else(|| self.live.answer(op, args)).or_else(|| self.reports.answer(op, args)).or_else(|| self.atlas.answer(op, args)) { return Some(a) }
         Some(Ok(match op {
             "lab-layout-image" => return Some(lab::picture(&self.fetch, args["url"].as_str().unwrap_or("")).map(|p| json!(p))),
             "update-check" => updates::check(&self.fetch, &self.o.version),

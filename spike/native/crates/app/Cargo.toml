@@ -33,6 +33,7 @@ woke-boss-runs = { path = "../boss-runs" }
 woke-sessions = { path = "../sessions" }
 woke-net-worth = { path = "../net-worth" }
 woke-settings-window = { path = "../settings-window" }
+woke-atlas = { path = "../atlas" }
 woke-builds = { path = "../builds" }
 woke-on-tree = { path = "../on-tree" }
 woke-campaign = { path = "../campaign" }

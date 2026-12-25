@@ -227,6 +227,12 @@ again. You never give it a place. pathofexile.com is shown with the player's log
   the bar and the pane. The list keeps its width, the player's size for the page is kept
   apart (`wokeSizes.browser`, as today), and the window is moved when there's no room.
   `bar_as` is a bar with a title of your own.
+- Something to ask before the player shuts it (changes that aren't saved): `Body::asks` says
+  true and shows the question, and the body says `Say::Shut` itself once it's answered. The X,
+  its menu, its key and its icon ask; the overlay going never does.
+- A passive tree to move about in: `woke_builds::ui::board::Board`, fed by a `Map`
+  (`Map::plain` for a tree with only points on it). One `paint::Kept` per window holds its
+  pictures; let it go a while after the last tree went.
 - Pages with no list or card beside them, in a window that also has a small card (Item info):
   `Body::page` says how wide and high while they show, in shares of the game's window, and the
   player's size for them is kept apart (`wokeSizes.item-lookup`, as today).

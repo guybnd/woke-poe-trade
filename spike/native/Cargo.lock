@@ -7329,6 +7329,7 @@ dependencies = [
  "serde",
  "serde_json",
  "windows 0.62.2",
+ "woke-atlas",
  "woke-background",
  "woke-base",
  "woke-boss-runs",
@@ -7378,6 +7379,40 @@ dependencies = [
  "woke-trades",
  "woke-ui",
  "woke-web",
+ "woke-window",
+]
+
+[[package]]
+name = "woke-atlas"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "indexmap",
+ "regex",
+ "serde_json",
+ "woke-base",
+ "woke-builds",
+ "woke-choices",
+ "woke-core",
+ "woke-dock",
+ "woke-feature",
+ "woke-made-up",
+ "woke-net",
+ "woke-on-tree",
+ "woke-panel",
+ "woke-regex-library",
+ "woke-screen",
+ "woke-search-rows",
+ "woke-searches",
+ "woke-sessions",
+ "woke-settings",
+ "woke-tree",
+ "woke-ui",
  "woke-window",
 ]
 
