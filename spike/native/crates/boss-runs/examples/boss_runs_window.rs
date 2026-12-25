@@ -195,6 +195,13 @@ fn icon(p: &mut Play) {
     p.r.wait("average");
     on(p, Spot::Card("boss-runs"));
     p.r.shot("card");
+    // A price there switches the unit too.
+    p.r.right(if p.poe2 { "price-Hand of Wisdom and Action" } else { "price-The Celestial Brace" });
+    assert!(p.r.find("Divines").is_some(), "a price on the card has its menu");
+    p.r.shot("card-units");
+    p.r.click("Divines");
+    let end = Instant::now() + Duration::from_secs(5);
+    while p.app.settings()["woke"]["priceUnit"][if p.poe2 { "poe2" } else { "poe1" }] != "div" { p.r.settle(); assert!(Instant::now() < end, "the card's unit was never saved") }
     // "Log a kill" of its menu, and a click with the overlay up.
     let act = |p: &mut Play, act: &'static str| { let d = d.clone(); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| c.act("boss-runs", act, "")))) };
     let boss = if p.poe2 { "poe2-xesht" } else { "uber-exarch" };

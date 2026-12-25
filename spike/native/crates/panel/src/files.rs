@@ -49,6 +49,8 @@ pub(crate) static DROPS: Lazy<CardDrops> = Lazy::of("card-drops.json");
 /// What each card's full set gives (it holds other items' texts too).
 pub(crate) static CARDS: Lazy<HashMap<String, CardText>> = Lazy::of("tips/items.json");
 pub(crate) static PATCHES: Lazy<Patches> = Lazy::of("league/patches.json");
+/// Pictures of items the game's data has none of, from poe.ninja: by its word for what they are, then by name. PoE 1's.
+pub(crate) static NINJA_ART: Lazy<HashMap<String, HashMap<String, String>>> = Lazy::of("league/ninja-icons.json");
 /// PoE 2's stackables and gems, by name.
 pub(crate) static POE2_TEXTS: Lazy<Poe2Texts> = Lazy::of("poe2/item-text.json");
 pub(crate) static SOUL_CORES: Lazy<SoulData> = Lazy::of("soul-cores.json");

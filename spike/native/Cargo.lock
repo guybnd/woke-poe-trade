@@ -7615,6 +7615,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-options"
+version = "0.0.0"
+dependencies = [
+ "gpui",
+ "serde_json",
+ "woke-ui",
+]
+
+[[package]]
 name = "woke-over"
 version = "0.0.0"
 dependencies = [
@@ -7762,8 +7771,10 @@ dependencies = [
  "woke-dock",
  "woke-feature",
  "woke-net",
+ "woke-pages",
  "woke-panel",
  "woke-price",
+ "woke-search-rows",
  "woke-settings",
  "woke-tree",
  "woke-ui",

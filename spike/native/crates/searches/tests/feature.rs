@@ -140,7 +140,7 @@ fn without_a_league_of_its_own_only_when_you_want_it() {
 fn a_live_search_counts_what_is_new_until_you_look() {
     for g in GAMES {
         let r = run(g);
-        let rows = |n: usize, top: &str| live::read(&json!({ "count": n, "latest": [{ "name": top, "price": "3 divine" }, { "name": "", "price": "" }] }).to_string()).unwrap();
+        let rows = |n: usize, top: &str| live::read(&json!({ "count": n, "latest": [{ "name": top, "price": "3 divine" }, { "name": "", "price": "" }] })).unwrap();
         r.h.act(Do::Open(3, Where::Here));
         let v = r.until("open", |s| s.site.as_ref().is_some_and(|s| s.live)).site.as_ref().unwrap().visit;
         let s = r.act(Do::Rows(v, rows(10, "old")));
@@ -287,4 +287,32 @@ fn the_other_game_has_its_own() {
     r.all.played(Played::new(Game::Poe2, "Standard"));
     let s = r.until("league", |s| s.league == "Standard");
     assert_eq!(s.other_league(s.saved.get(1).unwrap()), None);
+}
+
+/// An entry from before most of its keys, as `Body::first` leaves it.
+#[test]
+fn an_old_entry_works_and_isnt_rewritten() {
+    for g in GAMES {
+        let old = json!({ "id": 1, "name": "boots", "url": url(g, "Standard", "boots"), "category": "Gear" });
+        let list = if two(g) { json!({ "entries": [], "poe2": { "entries": [old] } }) } else { json!({ "entries": [old] }) };
+        let mut w = json!({ "wmId": 5, "wmType": KIND, "anchor": { "x": 3 } });
+        for (k, v) in list.as_object().unwrap() { w[k] = v.clone() }
+        let r = run_on(g, json!({ "widgets": [w.clone(), { "wmType": "woke-pob-builds" }] }));
+        let s = r.until("read", |s| s.saved.searches.len() == 1);
+        assert_eq!((s.keys, s.follow, s.ping, s.saved.view, s.saved.sort), (true, true, false, View::All, Sort::default()));
+        assert_eq!(r.tool(), w, "nothing is written for reading it");
+        assert!(r.all.key("woke-trade:5:1:overlay"));
+        let s = r.until("open", |s| s.site.is_some());
+        assert_eq!((s.site.as_ref().unwrap().url.clone(), s.open().unwrap().times), (url(g, "Mirage", "boots"), 1));
+        r.act(Do::Pin(1));
+        r.act(Do::Tree(vec![Change::Remove(vec![1])]));
+        assert_eq!(r.list()["entries"], json!([]));
+        r.stop();
+        // Never opened in this game: its own part isn't there at all.
+        let r = run_on(g, json!({ "widgets": [{ "wmId": 5, "wmType": KIND, "anchor": { "x": 3 } }, { "wmType": "woke-pob-builds" }] }));
+        assert!(r.until("empty", |_| true).saved.searches.is_empty());
+        r.act(Do::ListShown);
+        assert!(r.until("the ready-made ones", |s| s.saved.levelling).saved.searches.iter().all(|s| s.preset));
+        r.stop();
+    }
 }

@@ -139,6 +139,15 @@ mod on_windows {
                 if w.contains(part) { return Some(w) }
             }
         }
+        /// Which of them come, in whatever order.
+        fn hears_all<const N: usize>(&self, parts: [&str; N]) -> [bool; N] {
+            let (end, mut had) = (Instant::now() + SLOW, [false; N]);
+            while !had.iter().all(|h| *h) && let Ok(w) = self.heard.recv_timeout(end.saturating_duration_since(Instant::now())) {
+                assert!(!w.contains("made-up-login"), "the login reached the tool's page");
+                for (h, p) in had.iter_mut().zip(parts) { *h |= w.contains(p) }
+            }
+            had
+        }
         fn shows(&self, title: &str) { self.until(&format!("\"title\":\"{title}")); }
         fn sees(&self, title: &str) -> bool { self.hears(&format!("\"title\":\"{title}")).is_some() }
         fn deaf(&self) { while self.heard.try_recv().is_ok() {} }
@@ -371,6 +380,7 @@ mod on_windows {
         check("it follows its tool, and its size", soon(|| fills([250, 180, 400, 300])));
         place([50, 50, 600, 400], vec![[200, 150, 100, 100]]);
         check("another tool lies over it", soon(|| !is_at(350, 300) && is_at(250, 300) && is_at(450, 300)));
+        check("and all the rest shows", soon(|| fills([150, 150, 600, 400])));
         place([50, 50, 600, 400], vec![]);
         check("and is gone again", soon(|| fills([150, 150, 600, 400])));
         // A native window of the app over it: in front until the tools have the keyboard.
@@ -426,11 +436,13 @@ mod on_windows {
         std::thread::sleep(Duration::from_millis(300));
         check("the page's own cuts aren't its", is_at(550, 400));
         ask(Ask::Go(format!("{}/signed", bed.home)));
-        d.shows("Signed in");
-        check("it says that Back leads somewhere", d.hears("\"back\":true").is_some());
+        let [there, back] = d.hears_all(["\"title\":\"Signed in", "\"back\":true"]);
+        check("it goes to another page", there);
+        check("it says that Back leads somewhere", back);
         ask(Ask::Back);
-        check("and goes there", d.sees("visitor") || d.sees("in as"));
-        check("Forward too, now", d.hears("\"forward\":true").is_some());
+        let [there, forward] = d.hears_all(["\"title\":\"visitor", "\"forward\":true"]);
+        check("and goes there", there);
+        check("Forward too, now", forward);
         ask(Ask::Run { call: 5, code: signed::LIVE_ROWS.into() });
         check("a live search's rows", d.until("\"call\":5").contains("\"count\":2"));
         if is_at(250, 300) && click(250, 300) {

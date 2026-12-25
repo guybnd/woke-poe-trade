@@ -751,7 +751,7 @@ fn an_icon_from_another_crate() {
         let i = c.add(Box::new(move |_| Some(Box::new(Offers { heard: h.clone(), new: n.clone() }))));
         c.state(true, false, false);
         assert!(c.look("trade").unwrap().title == "Trades" && c.lines().0.is_empty());
-        let mut hears = |c: &mut Core, n: &[&'static str]| { new.borrow_mut().extend(n); c.changed(i); c.see(); heard.take().join("; ") };
+        let hears = |c: &mut Core, n: &[&'static str]| { new.borrow_mut().extend(n); c.changed(i); c.see(); heard.take().join("; ") };
         // Its key: open while you play, and the tool's look knows how. The same key lets go.
         assert_eq!(hears(&mut c, &["key"]), "held Some(Key)");
         assert!(c.is_open("trade") && c.look("trade").unwrap().badge.as_deref() == Some("Some(Key)"));

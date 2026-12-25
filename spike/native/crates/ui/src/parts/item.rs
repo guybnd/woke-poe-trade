@@ -9,13 +9,14 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 /// `kind`: poe.ninja's word for what it is ("UniqueArmour"), where it's known:
-/// some names are two things. `variant`: which of its versions.
+/// some names are two things. `variant`: which of its versions. `note`: your own lines under its tooltip's.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Named { pub name: SharedString, pub kind: Option<SharedString>, pub variant: Option<SharedString> }
+pub struct Named { pub name: SharedString, pub kind: Option<SharedString>, pub variant: Option<SharedString>, pub note: Option<SharedString> }
 impl Named {
     pub fn new(name: impl Into<SharedString>) -> Named { Named { name: name.into(), ..Named::default() } }
     pub fn kind(self, kind: Option<impl Into<SharedString>>) -> Named { Named { kind: kind.map(Into::into), ..self } }
     pub fn variant(self, v: Option<impl Into<SharedString>>) -> Named { Named { variant: v.map(Into::into), ..self } }
+    pub fn note(self, text: impl Into<SharedString>) -> Named { Named { note: Some(text.into()), ..self } }
 }
 /// What a name can be.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

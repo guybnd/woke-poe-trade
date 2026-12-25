@@ -168,7 +168,8 @@ blocks and picture, with the mouse on them: `--example controls -- out/assets <f
 `item::names(div().id(..), Named::new(name).kind(type).variant(v), &at.popups, || vec![..the row's own lines..])`
 gives a row the game tooltip and the item's right-click menu; `item::art` is its
 picture, `item::tipped` the tooltip alone. `kind` is poe.ninja's word
-("UniqueArmour"), for where a list knows it. `item::is(Is::Unique, name)` and
+("UniqueArmour"), for where a list knows it, and
+`.note(text)` puts your row's own lines under the tooltip's. `item::is(Is::Unique, name)` and
 `item::bases(unique)` answer what a name is. What a menu did ("Watching X", with
 Undo) shows at the window's foot by itself (`popup::Did`). With no data read yet
 a name is plain and its menu has the row's own lines only.
@@ -190,6 +191,10 @@ again. You never give it a place. pathofexile.com is shown with the player's log
   `site::led_by(KIND, &handle, wish, tell, cx)`. `wish` makes a `Wish { url, visit, reads }`
   of the state, `tell` makes what the feature does with an answer or the page's end. The
   window draws `site::of(KIND, cx)`.
+- Next to a list, in a window that gets wider for it: `Body::beside` gives a `Beside` with
+  the bar and the pane. The list keeps its width, the player's size for the page is kept
+  apart (`wokeSizes.browser`, as today), and the window is moved when there's no room.
+  `bar_as` is a bar with a title of your own.
 - `run` and `read` run scripts, seen or not. On pathofexile.com only those in
   `woke_pages::signed::SCRIPTS` run: a new one is added there, and reviewed.
 - The page is a real browser over what we draw. Menus, tooltips, the window's notes and
@@ -221,6 +226,12 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
   a click while you play (`Look::game_click`) as `"game-click"`, a part of the card under
   the name you gave it.
 
+- An item's name in a card gets its tooltip and menu as in a window:
+  `names(d, named, ink.popups(), more)`. The menu works while the game has the keyboard, and
+  goes with its card. What a line did is said by the icon.
+- `w.note(id, text, undo)` says something by the icon, with Undo when `undo` names what
+  `act` gets for it.
+
 ### Prices, and rows in the Ctrl + Space search
 
 - Every price of the league is one list, `woke_net::prices::list::List`, from
@@ -236,6 +247,9 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
 - A feature with answers for the search implements `woke_search_rows::Offers`
   (`crates/search-rows`): plain cards, no window code. The line that hands it in
   (`searches` in `features.rs`) comes with the search itself (1171).
+- What the player saved (a search, a regex, a build) goes in "Your saved items" with the
+  other tools' and is ranked with them: implement `woke_search_rows::saved::Keeps`, not
+  `Offers`. The Trade searches one is `woke_searches::search_box::InSearch(handle)`.
 
 ## 4. Controls (crates/ui)
 
@@ -269,6 +283,36 @@ A table in a window, whole: `crates/window/examples/table.rs`. In short:
 - Sizes by `look::tall`, `look::row_height`; never a font or colour of your own
   (`crates/ui/LOOK.md`).
 - Every id is `placed(..)`, so the Windows script can find it.
+
+### A tool's settings (crates/options)
+
+A tool's page in Settings comes from its own crate: `options.rs` with
+`pub fn page(poe2: bool) -> Page`, and one line beside its window's in
+`crates/app/src/features.rs`. It says which settings there are, it draws nothing:
+
+```rust
+use woke_options::*;
+pub fn page(_poe2: bool) -> Page {
+    Page::new(crate::KIND).part("Offers", vec![
+        Row::switch("ping", "Ping on a new offer", tool("ping"), true).hint("A short sound when a buyer whispers you."),
+        Row::pick("bubble", "Keep the offer bubble", tool("bubbleSeconds"), 60, numbers(&[(30, "30 seconds"), (60, "1 minute")])).drop(),
+        Row::text("busy", "Busy reply", tool("replies.busy"), "One moment"),
+    ])
+}
+```
+
+- The Settings window draws every page alike and gives each row its search, Undo,
+  "changed, click to reset", and saving. A change is one edit of that one field.
+- **Its keys are there already**: they come from the settings' list of tools
+  (`ToolKey`). `Row::key` is for one that isn't in it.
+- **An old form, or one value a game**: `by(doc, get, put)`, with the same reading as
+  your `settings()`, and a `put` that writes only that field.
+- **The default stands in the row and in your `settings()`**: a test goes over every
+  row in both games and fails where they differ.
+- What no row fits draws itself: `Row::own`. It changes things through `Hands`, never
+  by itself, so Undo knows of it.
+- `when`: not there otherwise. `off`: there, but greyed. Facts that aren't settings
+  (signed in, the league list) are in `see.facts()`.
 
 ## 5. What a port changes elsewhere
 

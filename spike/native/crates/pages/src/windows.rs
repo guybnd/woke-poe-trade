@@ -404,12 +404,15 @@ impl Sites {
                 None => { let _ = ShowWindow(window, SW_HIDE); }
                 Some(p) => {
                     let [x, y, w, h] = p.at;
+                    // First its place, then its shape: Windows doesn't take a shape along when a window
+                    // that isn't shown yet is moved, and the page was cut off by as much as it moved.
+                    let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
                     if p.cuts.is_empty() { SetWindowRgn(window, None, true); } else {
                         let shape = Area::of(Some(p), (x, y));
                         // The window owns it from here.
                         if SetWindowRgn(window, Some(shape.0), true) != 0 { std::mem::forget(shape) }
                     }
-                    let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    let _ = ShowWindow(window, SW_SHOWNA);
                 }
             }
             // A browser paints its ground (white) into the page's window, which

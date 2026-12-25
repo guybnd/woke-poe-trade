@@ -15,25 +15,34 @@ use woke_boss_runs::ui::{BossRunsIcon, BossRunsWindow};
 use std::time::Duration;
 use woke_dock::play::Play;
 use woke_feature::{App, Asked, Features, Played, Sound};
+use woke_searches::{feature::Searches, ui::{LiveIcon, SearchesWindow}};
 use woke_settings::Game;
+use woke_trades::{feature::{Around, Trades}, ui::{TradesIcon, TradesWindow}};
 use woke_window::Windows;
 
 /// Every feature of the app, a line each.
-///
-/// Trades (woke_trades) and Trade searches (woke_searches) join with their windows:
-/// as long as today's pages do the same work, each line would be heard twice.
 fn all(to: &Features) {
+    // Outlives the feature: one made anew after a fault doesn't announce the same offers.
+    let around = Around::new(woke_base::time::now_ms());
+    to.add(move || Trades::new(around.clone()));
+    to.add(Searches::new);
     to.add(|| BossRuns::new(Arc::new(Asks { root })));
 }
 /// Every window that is drawn here, a line each. Today's page leaves those out by itself.
 pub fn windows(of: &Features, to: &mut Windows) {
+    if let Some(h) = of.get::<Trades>() { to.add(move |at, w, cx| TradesWindow::new(at, h.clone(), w, cx)) }
+    if let Some(h) = of.get::<Searches>() { to.add(move |at, w, cx| SearchesWindow::new(at, h.clone(), w, cx)) }
     if let Some(h) = of.get::<BossRuns>() { to.add(move |at, w, cx| BossRunsWindow::new(h.clone(), at, w, cx)) }
 }
 /// Every page of another site that a feature leads, a line each: it stays as long as the feature
-/// wants it, with the window shut too. `if let Some(h) = of.get::<Searches>() { woke_window::site::led_by(KIND, &h, wish, tell, cx) }`.
-pub fn sites(_of: &Features, _cx: &mut gpui::App) {}
+/// wants it, with the window shut too.
+pub fn sites(of: &Features, cx: &mut gpui::App) {
+    if let Some(h) = of.get::<Searches>() { woke_searches::ui::led(&h, cx) }
+}
 /// Every icon over the game that is a feature's, a line each: `if let Some(h) = of.get::<Trades>() { to.add(&h, .., cx) }`.
 pub fn icons(of: &Features, to: &mut Play, cx: &mut gpui::Context<Play>) {
+    if let Some(h) = of.get::<Trades>() { to.add(&h, |h, _| Some(Box::new(TradesIcon::new(h))), cx) }
+    if let Some(h) = of.get::<Searches>() { to.add(&h, |h, _| Some(Box::new(LiveIcon::new(h))), cx) }
     if let Some(h) = of.get::<BossRuns>() { to.add(&h, |h, _| Some(Box::new(BossRunsIcon::new(h))), cx) }
 }
 

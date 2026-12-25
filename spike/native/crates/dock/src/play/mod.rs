@@ -201,8 +201,11 @@ pub struct Core {
     /// What the page shows for the part of a card the mouse is on.
     page_tip: Option<PageTip>,
     /// The menu a right-click in this icon's card opened, and when it goes: the mouse left both.
-    item_menu: Option<(Id, picture::Picture)>,
+    /// The page's, or none for one of a card drawn here (`Play::popups`).
+    item_menu: Option<(Id, Option<picture::Picture>)>,
     item_menu_due: Option<f64>,
+    /// The Undo of what such a menu did was pressed.
+    menu_undone: Option<u32>,
     /// How often the page wants its clocks run: its own are slow off screen.
     pub page_clock: Option<f64>,
     shown: Vec<Shown>,
@@ -251,7 +254,7 @@ impl Core {
         let game = settings.borrow().game;
         let mut c = Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
-            tools: tools::all(game), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
+            tools: tools::all(game), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, notes: Notes::default(), found: false, active: false, blocked: false, seen: false,
         };
@@ -429,7 +432,8 @@ impl Core {
         if let Some(z) = all["pinScale"].as_f64().filter(|z| *z >= 10.) { self.pin_scale = z as f32 }
         if !self.own_pins && let Some(p) = all["pins"].as_str().map(|p| Pins::read(Some(p))).filter(|p| !p.0.is_empty()) { self.pins = p; self.pins_changed() }
         self.page_tip = serde_json::from_value(all["tip"].clone()).unwrap_or_default();
-        self.item_menu = serde_json::from_value::<ItemMenu>(all["menu"].clone()).ok().and_then(|m| Some((known(&m.id)?, m.card)));
+        let theirs = serde_json::from_value::<ItemMenu>(all["menu"].clone()).ok().and_then(|m| Some((known(&m.id)?, Some(m.card))));
+        if theirs.is_some() || !self.own_menu() { self.item_menu = theirs }
         if self.item_menu.is_none() { self.item_menu_due = None; self.over.remove(&Spot::Popup); }
         let Some(list) = all["icons"].as_array() else { return self.look_again() };
         let up: Vec<Id> = self.page.iter().filter(|(_, l)| l.up).map(|(id, _)| *id).collect();
@@ -513,10 +517,15 @@ impl Core {
     pub fn shut_item_menu(&mut self) -> bool {
         self.item_menu_due = None;
         self.over.remove(&Spot::Popup);
-        let was = self.item_menu.take().is_some();
-        if was { self.world.say(PlayEvent::Page(json!({ "do": "menu-shut" }))) }
-        was
+        let was = self.item_menu.take();
+        let theirs = was.as_ref().is_some_and(|m| m.1.is_some());
+        if theirs { self.world.say(PlayEvent::Page(json!({ "do": "menu-shut" }))) }
+        was.is_some()
     }
+    /// The menu that's open is one of a card drawn here.
+    pub fn own_menu(&self) -> bool { self.item_menu.as_ref().is_some_and(|m| m.1.is_none()) }
+    /// One came up in that card, in place of any other.
+    fn own_menu_up(&mut self, id: Id) { self.shut_item_menu(); self.item_menu = Some((id, None)); }
     /// Alt holds a tooltip: the mouse goes on into it, and its card stays.
     pub fn tip_held(&self) -> bool { self.active && self.page_tip.as_ref().is_some_and(|t| t.held) }
     pub fn is_over(&self, s: Spot) -> bool { self.over.contains(&s) }
