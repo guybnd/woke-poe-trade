@@ -355,6 +355,11 @@ struct State {
     /// Runs from the press until Alt is let go.
     peek_timer: usize,
     through: Through,
+    /// See [`HOTKEYS_ONLY`]: the last hotkeys' keys, and when.
+    eaten: Vec<(u16, u32)>,
+    /// The key that is to open the overlay with an item was pressed then, and the overlay came to the front then.
+    check_at: Option<u32>,
+    check_front: Option<u32>,
     track: Option<Track>,
     zone: Option<Rect>,
     in_zone: bool,
@@ -491,6 +496,7 @@ fn run(titles: Vec<String>) {
                 }
                 WM_HOTKEY => {
                     let id = msg.wParam.0 as i32;
+                    if HOTKEYS_ONLY.load(Ordering::Relaxed) { with(|s| { s.eaten.truncate(7); s.eaten.insert(0, ((msg.lParam.0 >> 16) as u16, msg.time)) }) }
                     if id == RESCUE_ID { rescue() }
                     else if id == ESCAPE_ID || id == SHIFT_ESCAPE_ID { escape_pressed() }
                     else if id == BARE_ID {
@@ -510,7 +516,7 @@ fn run(titles: Vec<String>) {
                     else if id == SITE_ID {
                         catch_up(msg.time, &mut actions, &mut pc);
                         // The overlay's thread shuts it, and may take a moment: one more press opens it again after that.
-                        if own_acts(false, msg.time) {
+                        if own_hotkey_acts(false, msg.time) {
                             log("the overlay's key in a site");
                             if LEAVING.load(Ordering::SeqCst) || !with(|s| s.open) { own_key_pressed(msg.time) }
                             else if with(|s| if s.site_told { s.site_again = if s.site_again.is_some() { None } else { Some(msg.time) }; false } else { s.site_told = true; true }) { emit(Event::SiteKey) }
@@ -738,6 +744,8 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
 /// A key, or the wheel with Ctrl held: wherever the player is.
 fn heard(msg: &MSG, actions: &mut GameActions, pc: &mut Windows) {
     let key = on_input(HRAWINPUT(msg.lParam.0 as *mut _));
+    // For the tests: as if Windows told of a hotkey's press only as a hotkey.
+    if let Some((vk, true, false, _)) = key && with(|s| s.eaten.iter().any(|e| e.0 == vk && e.1.abs_diff(msg.time) <= 16)) { return }
     if let Some((vk, down, false, _)) = key { own_key_told(vk, down, msg.time) }
     if let Some((vk, down, false, _)) = key { snip_key(vk, down) }
     if let Some((vk, down, ours, right)) = key.filter(|_| with(|s| s.log_keys)) {
@@ -748,8 +756,6 @@ fn heard(msg: &MSG, actions: &mut GameActions, pc: &mut Windows) {
     }
     // In the overlay or another program the rest isn't about the game.
     if let Some((vk, down, ours, right)) = key.filter(|_| with(|s| s.game_active || s.kept)) {
-        // For the tests: as if Windows told of a hotkey's press only as a hotkey.
-        if HOTKEYS_ONLY.load(Ordering::Relaxed) && down && !ours && with(|s| s.hotkeys.iter().any(|h| parse_keys(&h.shortcut).is_some_and(|k| k.1 == vk as u32))) { return }
         actions.key(vk, down, ours, pc.now());
         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
         if !ours && !with(|s| s.open) { peek_key(vk, down, right, msg.time) }
@@ -794,6 +800,11 @@ impl State {
     /// Which of the hotkeys it is.
     fn own_place(&self) -> Option<usize> { self.hotkeys.iter().position(|h| matches!(h.action, Action::ToggleOverlay)) }
 }
+/// The same for a hotkey, once what the keyboard told before it is taken in.
+fn own_hotkey_acts(repeats: bool, at: u32) -> bool {
+    with(|s| s.own_key.hotkey(at));
+    own_acts(repeats, at)
+}
 fn own_acts(repeats: bool, at: u32) -> bool {
     let (acts, held) = with(|s| (s.own_key.acts(repeats, at), s.own_key.held()));
     OWN_HELD.store(held, Ordering::SeqCst);
@@ -807,7 +818,16 @@ fn own_key_told(vk: u16, down: bool, at: u32) {
     if vk != VK_ESCAPE.0 { return }
     if !down { with(|s| s.escape.let_go()); return escape_as_kept() }
     // The game got it too: nothing can be done about that.
-    if own_opening_ends() || with(|s| s.open && s.own_front.is_some_and(|front| quick::before(at, front))) {
+    let after = with(|s| s.check_at.is_some_and(|key| !quick::before(at, key)));
+    if after && (with(|s| !s.open) && lock(&OPENING).end()) {
+        not_opened(false);
+        log("Escape right after the check's key, before the overlay was in front: it stays shut");
+    }
+    else if after && with(|s| s.open && s.check_front.is_some_and(|front| quick::before(at, front))) {
+        log("Escape right after the check's key, before the overlay was in front: it shuts");
+        focus_game_now();
+    }
+    else if own_opening_ends() || with(|s| s.open && s.own_front.is_some_and(|front| quick::before(at, front))) {
         log("Escape right after the overlay's key, before the overlay was in front: it shuts");
         focus_game_now();
     }
@@ -1490,7 +1510,7 @@ fn open_now() {
     // The game closed or the player went elsewhere while that waited, and it is shut.
     if !with(|s| s.open) { return on_foreground() }
     let own = with(|s| std::mem::take(&mut s.own_opens));
-    with(|s| s.own_front = own.then_some(ticks() as u32));
+    with(|s| (s.own_front, s.check_front) = (own.then_some(ticks() as u32), (!own).then_some(ticks() as u32)));
     // Nobody in front: the game had it last, and the hotkeys are the way back to it.
     if game != 0 && (fg == game || fg == 0 && !given) {
         with(|s| s.kept = true);
@@ -1989,10 +2009,11 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
     let parts: Vec<&str> = hk.shortcut.split(" + ").collect();
     let main = parts.iter().find(|k| mod_vk(k).is_none()).and_then(|k| vk_of(k)).unwrap_or(0) as u16;
     let own = matches!(hk.action, Action::ToggleOverlay);
+    if own { with(|s| s.check_at = None) }
     if own { catch_up(at, actions, pc) }
     hotkey_ends_look(at);
     let repeats = actions.repeats(&hk.shortcut, main, pc.now());
-    if if own { !own_acts(repeats, at) } else { repeats } { return }
+    if if own { !own_hotkey_acts(repeats, at) } else { repeats } { return }
     let keys: Vec<u16> = parts.iter().filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).collect();
     let now = since_start();
     with(|s| s.hotkey = (now, keys));
@@ -2019,6 +2040,7 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
             let focus_overlay = focus_overlay == Some(true);
             let kept = hk.keep_mod_keys && focus_overlay && target == woke_settings::keys::PRICE_CHECK && hk.shortcut.starts_with("Ctrl + ");
             with(|s| s.ctrl_kept = kept);
+            if focus_overlay { with(|s| s.check_at = Some(at)) }
             // Taken under the one before: that goes first.
             if focus_overlay && !with(|s| s.check.as_ref() == Some(hk)) { with(|s| s.again.ctrl()); check_again(); with(|s| s.check = Some(hk.clone())) }
             let mut pt = POINT::default();

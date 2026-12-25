@@ -5,6 +5,8 @@
 //! of it for the game. The overlay's window hears a new press as one still held, when the end of the one before went
 //! to the game. Only the keyboard itself (raw input) tells the two apart, but that is another message, which may be
 //! handled later than the press. So `crates/app/src/platform.rs` first takes in all the keyboard told until then.
+//! And of a press that is a hotkey Windows may tell as the hotkey only: that is the keyboard's word too, once what it
+//! told before is taken in, its end above all ([`OwnKey::hotkey`]).
 
 /// A key held repeats within a second, whatever the keyboard's settings: one not heard of for longer was let go unheard,
 /// in a program with more rights than this one say.
@@ -25,6 +27,8 @@ impl OwnKey {
         }
         (self.down, self.last) = (down, at);
     }
+    /// It came as a hotkey. With an end heard since the last one it's a new press, else one still held.
+    pub fn hotkey(&mut self, at: u32) { if !self.presses.iter().any(|p| at.wrapping_sub(*p) <= NEAR) { self.told(true, at) } }
     fn is_down(&self, at: u32) -> bool { self.down && at.wrapping_sub(self.last) as i32 <= SILENT as i32 }
     /// Something heard it, pressed at `at`. Whether it counts, once for each press: what heard an earlier one may be
     /// slower than what heard this. `repeats`: what else is known says it's one still held.
@@ -70,6 +74,33 @@ mod tests {
         k.told(false, 6100);
         k.told(true, 6120);
         assert!(!k.held() && k.acts(true, 6120), "let go and pressed anew");
+    }
+    /// 25 December, on Windows: Space held a little long opened the overlay and shut it again, and of quick presses
+    /// some were lost.
+    #[test]
+    fn a_hotkey_whose_press_the_keyboard_doesnt_tell() {
+        let mut k = OwnKey::default();
+        for (n, repeats) in [false, true, true, true].into_iter().enumerate() {
+            let at = 1000 + n as u32 * 40;
+            k.hotkey(at);
+            assert!(k.acts(repeats, at) && k.held(), "press {n}");
+            k.told(false, at + 10);
+        }
+        // Held: the first repeat as a hotkey, the next ones to the window, which the keyboard tells of.
+        k.hotkey(5000);
+        assert!(k.acts(false, 5000));
+        k.hotkey(5500);
+        assert!(!k.acts(false, 5500) && k.held());
+        for at in [5533, 5566] { k.told(true, at); assert!(!k.acts(false, at) && k.held()) }
+        // Told by both, it's one press.
+        k.told(false, 5600);
+        k.told(true, 5700);
+        k.hotkey(5700);
+        assert!(k.acts(false, 5700) && !k.acts(false, 5700));
+        k.told(false, 5710);
+        k.hotkey(5800);
+        k.told(true, 5800);
+        assert!(k.acts(false, 5800) && !k.acts(false, 5801));
     }
     #[test]
     fn a_press_heard_late_leaves_the_next_one_alone() {

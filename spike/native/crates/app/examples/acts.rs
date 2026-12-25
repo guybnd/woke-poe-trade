@@ -1803,7 +1803,11 @@ fn held_as_it_opens(t: &mut Try, item: &std::path::Path) {
                 let free = t.free(&BTreeSet::from([VK_CONTROL.0, VK_SHIFT.0, VK_SPACE.0, letter('D').0, w.0]));
                 let end = format!("the overlay in front: {ours}, before it the game heard {g:?}, of the end {released:?}, its key shut it: {}, the next press {after:?}, a held one taken for let go: {forgot}, {free:?}", back.is_some());
                 let right = ours && back.is_some() && after == [format!("+{own}"), format!("-{own}")] && !forgot && free.is_ok() && (!tapped || g == ["+W", "-W"]);
-                ends.push((way, joined, right, end));
+                // Joined, the game hears the button's end, and else the overlay does: both are fine, as long as it's one end
+                // and no more, and the next click counts once.
+                let right = right && (own != "right" || released.is_empty() || released == ["-right"]);
+                let same = if own == "right" { end.replace(&format!("of the end {released:?}, "), "") } else { end.clone() };
+                ends.push((way, joined, right, end, same));
                 if back.is_none() { combo(&RESCUE); back_in(t, 1500); wait(200) }
             }
         }
@@ -1813,7 +1817,7 @@ fn held_as_it_opens(t: &mut Try, item: &std::path::Path) {
         let saw = ends.iter().map(|e| format!("{}: {}", e.0, e.3)).collect::<Vec<_>>().join("; ");
         t.say(&format!("{what} as the check opens: the overlay has the front, nothing is stuck, and the next press counts once"), ends.iter().all(|e| e.2), &saw);
         if ends.iter().any(|e| e.1) && ends.iter().any(|e| !e.1) {
-            t.say(&format!("{what}: it ends the same whichever way the overlay came to the front"), ends.iter().all(|e| e.3 == ends[0].3), format!("{ways:?}"));
+            t.say(&format!("{what}: it ends the same whichever way the overlay came to the front"), ends.iter().all(|e| e.4 == ends[0].4), format!("{ways:?}"));
         } else { println!("UNPROVEN {what}: Windows gave the front one way only, {ways:?}, so the two can't be compared") }
     }
     t.fresh();
@@ -2275,13 +2279,22 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
     // The presses of its own key that counted, and those of them that were to open it.
     fn counted(t: &mut Try) -> (usize, usize) {
         said();
-        t.tell("own");
-        said().iter().find_map(|l| { let mut n = l.split_once("the own key counted ")?.1.split(' ').map_while(|n| n.parse().ok()); Some((n.next()?, n.next()?)) }).unwrap_or((usize::MAX, usize::MAX))
+        // Its thread may be a moment at something else.
+        for _ in 0..3 {
+            t.tell("own");
+            let n = said().iter().find_map(|l| { let mut n = l.split_once("the own key counted ")?.1.split(' ').map_while(|n| n.parse().ok()); Some((n.next()?, n.next()?)) });
+            if let Some(n) = n { return n }
+            wait(500);
+        }
+        println!("the app didn't say how many of its key's presses counted");
+        (0, 0)
     }
     // What opens by a key and goes elsewhere to come up again: see `Try::stuck_but`.
     let normal = BTreeSet::from([VK_SHIFT.0, VK_ESCAPE.0]);
     ITEM.lock().unwrap().clear();
-    for every in [20, 40, 80] {
+    // Windows may tell of a hotkey's press as the hotkey only, where Wine tells of the key too.
+    for (every, only) in [(20, true), (40, true), (80, true), (40, false)] {
+        t.tell(if only { "hotkeys-only on" } else { "hotkeys-only off" });
         for (what, opened, list, ends_open) in ALL {
             let (mut fine, mut saw) = (0, vec![]);
             const ROUNDS: usize = 2;
@@ -2302,10 +2315,10 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
                 let (s, g) = (said(), got());
                 let (open, front) = (is_open(t), who());
                 let now = counted(t);
-                let (own, opens) = (now.0.wrapping_sub(before.0), now.1.wrapping_sub(before.1));
+                let (own, opens) = (now.0 as i64 - before.0 as i64, now.1 as i64 - before.1 as i64);
                 // As it should go: each own key turns it over, and Escape shuts it.
                 let (mut up, mut all, mut wants) = (opened, 0, 0);
-                for k in list { if *k == OWN { up = !up; all += 1; wants += up as usize } else { up = false } }
+                for k in list { if *k == OWN { up = !up; all += 1; wants += up as i64 } else { up = false } }
                 let right = began && (own, opens) == (all, wants) && open == ends_open && if ends_open { t.ours() } else { t.playing() && !overlay_shows(t.pid) };
                 if right { fine += 1 } else {
                     let told: Vec<&String> = s.iter().filter(|l| ["hotkey ", "overlay", "focus "].iter().any(|w| l.contains(w)) && !l.starts_with("overlay where")).collect();
@@ -2314,9 +2327,10 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
                 if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
                 if let Err(e) = t.free(&normal) { if right { fine -= 1 } saw.push(e) }
             }
-            t.say(&format!("{every} ms from press to press, {what}: it ends {}", if ends_open { "open, with the keyboard" } else { "shut, with the game in front" }), fine == ROUNDS, format!("{fine} of {ROUNDS}; {}", saw.join("; ")));
+            t.say(&format!("{every} ms from press to press{}, {what}: it ends {}", if only { "" } else { ", each told by the keyboard too" }, if ends_open { "open, with the keyboard" } else { "shut, with the game in front" }), fine == ROUNDS, format!("{fine} of {ROUNDS}; {}", saw.join("; ")));
         }
     }
+    t.tell("hotkeys-only on");
     // Held for longer than Windows waits with its repeats.
     t.fresh();
     keys(&[(VK_SHIFT, true), (VK_SPACE, true)]);
@@ -2339,6 +2353,7 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
     let open = is_open(t);
     t.say("held with the overlay open it shuts it, once", began && seen.iter().all(|s| *s) && t.playing() && !open, format!("open at first: {began}, the game in front at each repeat {seen:?}, then {}", who()));
     if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
+    t.tell("hotkeys-only off");
     t.stuck_but("the overlay's key held", &BTreeSet::from([VK_SHIFT.0, VK_ESCAPE.0, VK_SPACE.0]));
     *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
     works_again(t, "after all that");
