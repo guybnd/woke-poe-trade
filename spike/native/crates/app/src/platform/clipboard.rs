@@ -29,11 +29,15 @@ fn shut() {
 }
 /// For the log, when the game copied nothing or a line couldn't go out: another program has the clipboard open, and then
 /// nobody else can write to it, the game neither. Its file name alone: a folder can have the player's name.
-pub fn say_holder() {
-    if OURS.load(SeqCst) { return super::log("the clipboard is open in this app") }
-    if unsafe { OpenClipboard(None) }.is_ok() { unsafe { let _ = CloseClipboard(); } return }
+/// True: so it is.
+pub fn say_holder() -> bool {
+    // For longer than `LIMIT`: this app waits for the program that copied last.
+    if OURS.load(SeqCst) { super::log("the clipboard is open in this app"); return true }
+    // A moment's look at what was copied, as many programs take, is no hold.
+    if open() { shut(); return false }
     let who = unsafe { GetOpenClipboardWindow() }.ok().map_or("a program that doesn't say".into(), |w| super::program_of(w).unwrap_or("a program Windows won't name".into()));
     super::log(format!("the clipboard is held open by {who}"));
+    true
 }
 /// Its bytes, from an open clipboard.
 fn part(format: u32) -> Option<Vec<u8>> {
