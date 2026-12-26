@@ -1,0 +1,1 @@
+- Loot filter: picking an item in the search box right after the app starts opens that item's row, also when prices are still loading.
