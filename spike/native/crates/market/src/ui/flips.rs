@@ -10,7 +10,6 @@ use woke_dock::play::look::{Choice, Look};
 use woke_dock::play::{Id, Ink, PlayEvent, Tool, World};
 use woke_feature::Handle;
 use woke_net::js;
-use woke_ui::parts::bits::info;
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item::{self, Named, names};
 use woke_ui::parts::on;
