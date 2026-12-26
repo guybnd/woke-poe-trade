@@ -298,8 +298,15 @@ export default [
       await page(p, 'Currency')
       const head = await p.wait(() => p.places(O).find(a => a[0].startsWith('head-')), 4000), rowsOf = () => p.places(O).filter(a => a[0].startsWith('row-')).length
       if (finds.check('the page has sections', head, names(p))) {
-        const before = rowsOf()
-        await p.click([head[1][0] + 60, middle(head[1])[1]])
+        const click = () => { const at = p.place(O, head[0]); return p.click([at[0] + 60, middle(at)[1]]) }
+        let before = rowsOf()
+        await click()
+        // One that a part before this left open folds by that.
+        if (await p.wait(() => rowsOf() !== before, 3000) && rowsOf() < before) {
+          await sleep(500)
+          before = rowsOf()
+          await click()
+        }
         const opened = await p.wait(() => rowsOf() > before, 3000)
         await p.keep('open')
         await p.tap(O, head[0])
@@ -317,8 +324,9 @@ export default [
       await toItem(p)
       await cycle(p)
       const mine = await changes(p, s, g, was)
-      const share = async n => { await p.tap(O, 'profile'); await p.at(O, 'menu', 3000); await press(p, () => inside(p, 'menu', String(n)), 'Share in the profiles'); return p.at(O, 'share-box') }
-      if (!finds.check('Share opens its box', mine && await share(5), names(p))) return
+      // By its words: how many lines are above depends on how many profiles the parts before this left.
+      const share = async line => { await p.tap(O, 'profile'); await p.at(O, 'menu', 3000); await press(p, () => p.places(O, 'words').find(w => w[0].startsWith(line))?.[1], `${line} in the profiles`); return p.at(O, 'share-box') }
+      if (!finds.check('Share opens its box', mine && await share('Share “'), names(p))) return
       await p.tap(O, 'copy')
       await sleep(600)
       await p.keep('shared')
@@ -326,7 +334,7 @@ export default [
       await toItem(p)
       await cycle(p)
       was = await changes(p, s, g, mine)
-      await share(6)
+      await share('Import a shared filter')
       await p.key('Ctrl+V')
       await sleep(300)
       await p.tap(O, 'read')
