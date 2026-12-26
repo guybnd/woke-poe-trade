@@ -4,10 +4,13 @@ name: Native release
 # Started by hand only: no push, tag, release or schedule starts it. By default it is a dry run:
 # it builds, checks, prints the checksums and keeps nothing.
 #
-# With the words "publish native <version>" typed in, on master, it also signs the build record
-# (gh attestation verify <file> -R guybnd/woke-poe-trade) and puts the files on a PRE-release:
-# no player's app looks at those. Who gets it after that is another step, by hand, for every
-# number: spike/native/packaging/release/rollout.mjs, README there.
+# With the words "publish native <version>" typed in, on a branch named native-release..., it also
+# signs the build record (gh attestation verify <file> -R guybnd/woke-poe-trade) and keeps the
+# files with the run. It makes no tag, release or feed: it has no right to write to the repository.
+# Those are a person's steps on their own PC: spike/native/packaging/release/rollout.mjs.
+#
+# Master has a small file of this name that only refuses: GitHub starts by hand only what has a
+# file there, and then runs the chosen branch's own.
 on:
   workflow_dispatch:
     inputs:
@@ -19,7 +22,7 @@ on:
         required: false
         default: ''
       words:
-        description: Empty for a dry run. To put it out for testers, "publish native <version>"
+        description: Empty for a dry run. For a build that may go out, "publish native <version>"
         required: false
         default: ''
 
@@ -51,7 +54,7 @@ jobs:
         [[ -z "$BEFORE" || "$BEFORE" =~ ^1\.9[0-9]{2}\.(0|[1-9][0-9]*)$ ]] || { echo "::error::$BEFORE isn't one of native's numbers"; exit 1; }
         if [ -z "$WORDS" ]; then echo "A dry run: nothing is published or kept."; echo "publish=no" >> "$GITHUB_OUTPUT"; exit 0; fi
         [ "$WORDS" = "publish native $VERSION" ] || { echo "::error::Those aren't the words. Leave them empty for a dry run."; exit 1; }
-        [ "$GITHUB_REF" = refs/heads/master ] || { echo "::error::Only master is published"; exit 1; }
+        [[ "$GITHUB_REF" == refs/heads/native-release* ]] || { echo "::error::Only a native-release branch is built to go out"; exit 1; }
         echo "publish=yes" >> "$GITHUB_OUTPUT"
     # The files' line ends go into the app and the setup.
     - run: git config --global core.autocrlf false
@@ -87,21 +90,16 @@ jobs:
         if-no-files-found: error
         retention-days: 14
 
-  # Only here, and only with the words, may anything be written.
-  testers:
+  # Only with the words: the record that GitHub built these files.
+  sign:
     needs: build
-    if: needs.build.outputs.publish == 'yes' && github.ref == 'refs/heads/master'
+    if: needs.build.outputs.publish == 'yes' && startsWith(github.ref, 'refs/heads/native-release')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
       id-token: write
       attestations: write
     steps:
-    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-      with:
-        node-version: 22
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: native-release
@@ -112,12 +110,3 @@ jobs:
         subject-path: |
           ${{ runner.temp }}/release/*.exe
           ${{ runner.temp }}/release/*.pack
-    - name: A pre-release for testers
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        WORDS: ${{ inputs.words }}
-        GIT_AUTHOR_NAME: github-actions[bot]
-        GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-        GIT_COMMITTER_NAME: github-actions[bot]
-        GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-      run: node spike/native/packaging/release/rollout.mjs testers "$RUNNER_TEMP/release" --word "$WORDS"

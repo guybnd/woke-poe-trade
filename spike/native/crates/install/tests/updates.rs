@@ -15,8 +15,8 @@ use woke_install::identity::Identity;
 use woke_install::layout::{Note, Ready, Root, State};
 use woke_install::pack::{self, Fail, LIST, Manifest, OnDisk, Watch, stage};
 use woke_install::rules::is_game;
-use woke_install::update::{App, Updater, there_is, waiting};
-use woke_install::{Version, fetch};
+use woke_install::update::{App, Updater, there_is, waiting, waits as waits_for};
+use woke_install::{Version, fetch, now_ms};
 
 // ---------- A server that can misbehave ----------
 
@@ -446,6 +446,81 @@ fn a_stopped_release_does_not_go_in_though_it_waits() {
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(app.restarts.load(Relaxed), 0);
     assert_eq!(pc.root.choose().unwrap(), Some(v("1.0.0")));
+    u.end();
+}
+
+/// Fetched, then the app was closed: what the starter does at the next start.
+#[test]
+fn a_version_that_waited_is_asked_for_again_before_it_goes_in() {
+    use woke_install::layout::WAITS;
+    let start = |pc: &Pc| { let w = waits_for(&pc.root, &pc.who, fetch::web(), Duration::from_secs(2)); (w, pc.root.choose_now(w).unwrap().unwrap().to_string()) };
+    let old = |pc: &Pc| pc.root.change(|s| s.asked = None).unwrap();
+    let ready = || { let pc = Pc::new(); let (u, _) = pc.open(true); u.begin(); reaches(&u, "update-downloaded"); u.end(); pc };
+    // The answer is a moment old: no question, no wait.
+    let pc = ready();
+    pc.server.files.lock().unwrap().clear();
+    assert_eq!(start(&pc), (false, "1.0.1".into()));
+    // Still given.
+    let pc = ready();
+    old(&pc);
+    assert_eq!(start(&pc), (false, "1.0.1".into()));
+    // Stopped, or given to fewer than this player's place: dropped.
+    for share in [0, 20] {
+        let pc = ready();
+        old(&pc);
+        pc.root.change(|s| s.place = Some(50.)).unwrap();
+        pc.share(json!(share));
+        assert_eq!(start(&pc), (false, "1.0.0".into()));
+        assert_eq!(pc.root.state().ready, None);
+    }
+    // No answer: it waits, start after start, and goes in with the next yes.
+    let pc = ready();
+    old(&pc);
+    let files = std::mem::take(&mut *pc.server.files.lock().unwrap());
+    for _ in 0..2 { assert_eq!(start(&pc), (true, "1.0.0".into())) }
+    assert!(pc.root.state().ready.is_some() && pc.root.state().previous.is_none());
+    // Tidying leaves it.
+    pc.root.tidy();
+    *pc.server.files.lock().unwrap() = files.clone();
+    assert_eq!(start(&pc), (false, "1.0.1".into()));
+    // Not for ever.
+    let pc = ready();
+    pc.server.files.lock().unwrap().clear();
+    pc.root.change(|s| (s.asked, s.unasked) = (None, Some(now_ms() - WAITS.as_millis() as u64 + 60_000))).unwrap();
+    assert_eq!(start(&pc), (true, "1.0.0".into()));
+    pc.root.change(|s| s.unasked = Some(now_ms() - WAITS.as_millis() as u64)).unwrap();
+    assert_eq!(start(&pc), (false, "1.0.1".into()));
+    // A clock that was wrong doesn't hold it for longer.
+    let pc = ready();
+    pc.server.files.lock().unwrap().clear();
+    pc.root.change(|s| (s.asked, s.unasked) = (Some((v("1.0.1"), now_ms() + 9_000_000)), Some(now_ms() + 9_000_000))).unwrap();
+    assert_eq!(start(&pc), (true, "1.0.0".into()));
+    assert!(pc.root.state().unasked.unwrap() <= now_ms());
+    // Going back never asks.
+    let pc = updated();
+    pc.server.files.lock().unwrap().clear();
+    pc.root.change(|s| (s.asked, s.ready) = (None, Some(Ready { version: v("1.0.0"), back: true }))).unwrap();
+    assert_eq!(start(&pc), (false, "1.0.0".into()));
+}
+
+/// Asked by hand or by itself, with the feed gone: the app stays as it is, and doesn't restart over and over.
+#[test]
+fn no_restart_for_a_version_that_cant_be_asked_for() {
+    let pc = Pc::new();
+    let (u, app) = pc.open(true);
+    u.begin();
+    reaches(&u, "update-downloaded");
+    let files = std::mem::take(&mut *pc.server.files.lock().unwrap());
+    std::thread::sleep(Duration::from_millis(700));
+    app.used.store(false, Relaxed);
+    u.action("update-and-restart");
+    until("asked", || pc.root.state().unasked.is_some());
+    std::thread::sleep(Duration::from_millis(1500));
+    assert_eq!(app.restarts.load(Relaxed), 0);
+    // It answers again.
+    *pc.server.files.lock().unwrap() = files;
+    u.action("update-and-restart");
+    until("restarts", || app.restarts.load(Relaxed) == 1);
     u.end();
 }
 

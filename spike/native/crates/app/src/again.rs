@@ -68,7 +68,7 @@ pub fn alone() -> bool {
     use windows::core::w;
     while todays_app_runs() {
         // SAFETY: a box of Windows' own; it returns once it's answered.
-        let answer = woke_install::guard::asks(|| unsafe { MessageBoxW(None, w!("The Woke PoE Trade you already had is running, and both use the same keys.\n\nQuit it first: right-click its icon by the clock and pick Quit. Then press Retry."), w!("Woke PoE Trade (native)"), MB_RETRYCANCEL | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST) });
+        let answer = woke_install::guard::asks(|| unsafe { MessageBoxW(None, w!("The Woke PoE Trade you already had is running, and both use the same keys.\n\nQuit it first: right-click its icon by the clock and pick Quit. Then press Retry."), &windows::core::HSTRING::from(crate::faults::name()), MB_RETRYCANCEL | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST) });
         if answer != IDRETRY { return false }
     }
     true

@@ -6,7 +6,7 @@
 //! ready, and the next start uses it. All this decides is when to start again.
 use crate::fetch::{Remote, Web, read};
 use crate::identity::Identity;
-use crate::layout::{Note, Ready, Root, State};
+use crate::layout::{FRESH, Note, Ready, Root, State};
 use crate::pack::{Fail, LIST, LIST_MOST, Manifest, Watch, given_to, stage};
 use crate::rules::{self, Closed, Playing, Verdict};
 use crate::{Version, now_ms};
@@ -68,7 +68,7 @@ struct Now {
     verdict: Option<Verdict>,
     stop: Arc<AtomicBool>,
 }
-enum Job { Check, Fetch(Version), Back, Try, End }
+enum Job { Check, Fetch(Version), Go(Version), Back, Try, End }
 
 pub struct Updater {
     root: Root,
@@ -84,7 +84,7 @@ pub struct Updater {
     jobs: Mutex<Sender<Job>>,
     /// The first wait after a broken download.
     pub(crate) wait: Duration,
-    /// 10 minutes. Before the app restarts by itself for an update, an answer older than this is
+    /// `FRESH`. Before the app restarts for an update, an answer older than this is
     /// asked for again: the release may have been stopped since.
     fresh: Duration,
 }
@@ -111,6 +111,30 @@ pub fn there_is(state: &Value) -> Option<(String, &'static str)> {
     Some((format!("Update available: {}", state["version"].as_str()?), then))
 }
 
+/// Before a start, by the starter: a version that is ready was fetched a while ago, and may have been
+/// stopped since. So the feed is asked once more, for `most` at the longest. True: it can't be asked,
+/// and what is ready waits. One that isn't offered to this player any more is dropped, also for a
+/// newer one: the app fetches that.
+pub fn waits(root: &Root, who: &Identity, web: Result<Arc<dyn Web>, String>, most: Duration) -> bool {
+    let s = root.state();
+    let Some(v) = s.ready.filter(|r| !r.back).map(|r| r.version) else { return false };
+    if s.may_go(v, now_ms(), FRESH) { return false }
+    let (tell, told) = channel();
+    if let Ok(web) = web {
+        let from = who.latest.clone();
+        std::thread::spawn(move || { let _ = tell.send(offered(&*web, &from)); });
+    }
+    match told.recv_timeout(most) {
+        Ok(Ok((m, share))) => {
+            let given = m.version == v && root.is_given(share);
+            let _ = root.change(|s| if given { s.was_told(v, now_ms()) } else { (s.ready, s.unasked) = (None, None) });
+            false
+        }
+        _ => root.change(|s| { s.was_not_told(now_ms()); !s.may_go(v, now_ms(), FRESH) }).unwrap_or(true),
+    }
+}
+fn offered(web: &dyn Web, from: &str) -> Result<(Manifest, f64), String> { read(web, from, LIST_MOST).and_then(|t| Ok((Manifest::read(&t)?, given_to(&t)?))) }
+
 impl Updater {
     /// `auto`, `while_playing`: the player's two switches (`AppPrefs`). Starts nothing by itself: see `begin`.
     pub fn new(root: Root, who: Identity, current: Version, web: Arc<dyn Web>, app: Arc<dyn App>, auto: bool, while_playing: bool) -> Arc<Updater> { Self::with_wait(root, who, current, web, app, auto, while_playing, Duration::from_secs(1)) }
@@ -119,8 +143,9 @@ impl Updater {
     pub fn with_wait(root: Root, who: Identity, current: Version, web: Arc<dyn Web>, app: Arc<dyn App>, auto: bool, while_playing: bool, wait: Duration) -> Arc<Updater> {
         let (send, jobs) = channel();
         // Every start takes the version that is ready. One still there couldn't be taken (nothing
-        // can be written): restarting for it would do so forever.
-        let stuck = root.state().ready.filter(|r| !r.back).map(|r| r.version);
+        // can be written): restarting for it would do so forever. Not one that only waits for the feed.
+        let s = root.state();
+        let stuck = s.ready.filter(|r| !r.back && s.unasked.is_none()).map(|r| r.version);
         let now = Now {
             auto, while_playing, info: json!({ "state": "initial" }), downloaded: None, found: None, fetching: false, checking: false, checked: None, waits_for_start: None, lost: stuck, phase: Phase::Idle, target: None, leaves: false,
             progress: None, error: None, told: Instant::now(), restarting: false, game_seen: Instant::now(), verdict: None, stop: Arc::default(),
@@ -135,6 +160,7 @@ impl Updater {
                 match job {
                     Job::Check => this.check(),
                     Job::Fetch(v) => this.fetch_known(v),
+                    Job::Go(v) => this.go(v),
                     Job::Back => this.go_back(),
                     Job::Try => {}
                     Job::End => return,
@@ -161,6 +187,8 @@ impl Updater {
             Ok(_) => {}
             Err(e) => self.log(format!("warn [Updater] {e}")),
         }
+        let s = self.root.state();
+        if let (Some(r), Some(_)) = (s.ready, s.unasked) { self.log(format!("info [Updater] {} waits: it couldn't be asked whether it is still offered.", r.version)) }
         self.send(Job::Check);
     }
     /// The app is closing: a download stops, and goes on at the next start.
@@ -219,7 +247,7 @@ impl Updater {
             "check-for-update" => self.send(Job::Check),
             "update-and-restart" => {
                 let go = { let n = self.now(); n.downloaded.filter(|_| !self.goes_back(&n)) };
-                if let Some(v) = go { self.restart(&format!("Installing {v}: asked from the overlay")) }
+                if let Some(v) = go { if self.root.state().may_go(v, now_ms(), self.fresh) { self.go_in(v) } else { self.send(Job::Go(v)) } }
             }
             _ => return false,
         }
@@ -276,8 +304,14 @@ impl Updater {
             n.checking = true;
             if n.downloaded.is_none() { drop(n); self.set(json!({ "state": "checking-for-update" })) }
         }
-        let found = read(&*self.web, &self.who.latest, LIST_MOST).and_then(|t| Ok((Manifest::read(&t)?, given_to(&t)?)));
+        let found = offered(&*self.web, &self.who.latest);
         let given = match &found { Ok((m, share)) if m.version > self.current => self.root.is_given(*share), _ => true };
+        let _ = self.root.change(|s| match &found {
+            Ok((m, _)) if given && m.version > self.current => s.was_told(m.version, now_ms()),
+            Ok(_) => s.unasked = None,
+            Err(_) if s.ready.is_some_and(|r| !r.back) => s.was_not_told(now_ms()),
+            Err(_) => {}
+        });
         let found = found.map(|(m, _)| m);
         let skip = self.root.state().skip;
         let (mut info, mut fetch) = (None, None);
@@ -394,7 +428,7 @@ impl Updater {
         let (Some(what), true) = (what, own) else { return };
         let (auto, while_playing, seen) = { let n = self.now(); (n.auto, n.while_playing, n.game_seen) };
         if !back && !(self.reopened && !while_playing) && let Some(why) = rules::also_playing(Playing { game: self.app.game_runs(), auto, while_playing, in_use: self.app.in_use(), up: self.started.elapsed(), unused: self.app.unused_for() }) {
-            if self.asked_again() { return }
+            if !self.may_go(what) { return }
             self.app.notify(&format!("Updating to {what}"), "The overlay closes and starts again.");
             return self.restart(&format!("Installing {what}: {why}"));
         }
@@ -404,18 +438,26 @@ impl Updater {
         let verdict = rules::when_closed(Closed { auto: auto || back, game, since, in_use: self.app.in_use() });
         let words = if back { format!("Going back to {what}") } else { format!("{what} downloaded") };
         if self.now().verdict.replace(verdict) != Some(verdict) { self.log(format!("info [Updater] {words}: {}.", verdict.words())) }
-        if verdict == Verdict::Install && !back && self.asked_again() { return }
+        if verdict == Verdict::Install && !back && !self.may_go(what) { return }
         // Once more, right before: the game may have started in the meantime.
         if verdict != Verdict::Install || self.app.game_runs() != Some(false) { return }
         self.restart(&if back { format!("Going back to {what}: Path of Exile is closed") } else { format!("Installing {what}: Path of Exile is closed") });
     }
-    /// True: the last answer was old, so it was asked again, and the next turn decides by the new one.
-    /// No connection leaves the update as it was.
-    fn asked_again(&self) -> bool {
-        let old = self.now().checked.is_none_or(|c| c.elapsed() >= self.fresh);
-        if old { self.check(); self.send(Job::Try) }
-        old
+    /// The feed gave it to this player just now. With an older answer it is asked again, and the next
+    /// turn decides. When it can't be asked the update waits, `WAITS` at the longest.
+    fn may_go(&self, v: Version) -> bool {
+        if self.root.state().may_go(v, now_ms(), self.fresh) { return true }
+        if self.now().checked.is_none_or(|c| c.elapsed() >= self.fresh) { self.check(); self.send(Job::Try) }
+        false
     }
+    /// The player wants it now, and the last answer is old.
+    fn go(&self, v: Version) {
+        self.check();
+        let there = { let n = self.now(); n.downloaded == Some(v) && !self.goes_back(&n) };
+        if there && self.root.state().may_go(v, now_ms(), self.fresh) { return self.go_in(v) }
+        if there { self.app.notify(&format!("{v} waits"), "Couldn't ask whether it is still offered. It goes in when that works.") } else { self.app.notify(&format!("{v} isn't offered any more"), "The version you have stays.") }
+    }
+    fn go_in(&self, v: Version) { self.restart(&format!("Installing {v}: asked from the overlay")) }
     fn restart(&self, why: &str) {
         {
             let mut n = self.now();

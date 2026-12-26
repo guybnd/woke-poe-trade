@@ -86,7 +86,9 @@ pub fn run(root: &Root, args: Vec<String>) -> i32 {
                 Err(e) => { leaves = false; let _ = root.change(|s| s.leave = false); let title = who.name.clone(); std::thread::spawn(move || say(&title, &format!("Couldn't go back to the version before:\n{e}\n\nNothing has changed. Try again from Settings."), false)); }
             }
         }
-        let v = match root.choose() {
+        // Not on top of a start that is slow already: a few seconds, and only when a version waits to go in.
+        let waits = crate::update::waits(root, &who, crate::fetch::web(), Duration::from_secs(4));
+        let v = match root.choose_now(waits) {
             Ok(Some(v)) => v,
             Ok(None) => { words = Some("Its files are missing: a cleaner or antivirus may have taken them.\n\nRun setup again. Your settings stay.".into()); code = 2; break }
             Err(e) => { words = Some(format!("It can't start.\n\n{e}")); code = 2; break }
