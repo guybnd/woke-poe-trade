@@ -149,7 +149,11 @@ const regex = part('regex-window', 130, 'A search is added to the Regex library 
   await p.act(`move ${middle(row()).map(Math.round).join(' ')}`); await sleep(300)
   const inRow = name => p.inside(O, row(), name)
   await p.click(middle(await p.wait(() => row() && inRow('copy'), 2000) || (() => { throw new NotReached('no copy button in its row') })()))
-  finds.check('its copy button puts it on the clipboard', await p.wait(async () => await p.act('clip') === SAID, 2500), await p.act('clip'))
+  const copied = ms => p.wait(async () => await p.act('clip') === SAID, ms)
+  let took = await copied(500)
+  // For a second after the press the button has a tick: with one the press came and the clipboard was not written, without one it never came.
+  if (!took) { await p.keep('regex-copy-pressed'); took = await copied(2000) }
+  finds.check('its copy button puts it on the clipboard', took, await p.act('clip'))
 
   await p.got()
   await p.click([row()[0] + 60, middle(row())[1]])
