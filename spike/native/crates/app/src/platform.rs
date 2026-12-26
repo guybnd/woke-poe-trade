@@ -1307,7 +1307,8 @@ fn takes(fg: isize) -> bool {
 /// it when it's someone else than that thread last saw, twice within 15 ms, so one on
 /// its way is mostly left alone; if not, that thread finds nothing amiss. Today's app
 /// looks every 83 ms; here a change nobody told of is put right within 250: 220 and at
-/// most 14 later to share a waking, then 15.
+/// most 14 later to share a waking, then 15. Within 263 when the look before came early,
+/// with one at the log that was asked for at once. Windows may add a few ms to each.
 mod watcher {
     use super::*;
     use woke_base::pulse;
