@@ -1573,7 +1573,8 @@ fn open_now() {
     // Not by who is in front: with the menu by the clock that is a window of ours. On its way back to the game, and opened
     // again before Windows' word on it, it is as it was.
     let coming = with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING);
-    let played = with(|s| s.game_active || s.kept || s.typing || s.game != 0 && s.game == unsafe { GetForegroundWindow() }.0 as isize);
+    let fg = unsafe { GetForegroundWindow() }.0 as isize;
+    let played = with(|s| s.game_active || s.kept || s.typing || s.game != 0 && s.game == fg);
     if played || !coming { OVER_GAME.store(played, Ordering::SeqCst) }
     // The bare key is ours before Ctrl goes up, so that one more press isn't the game's.
     let kept = with(|s| std::mem::take(&mut s.ctrl_kept));

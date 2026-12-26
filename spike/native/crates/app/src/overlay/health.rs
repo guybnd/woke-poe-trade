@@ -98,6 +98,7 @@ impl Overlay {
         let facts = Facts::of(settings_game(self.game));
         let Some(n) = facts.news.iter().chain(&facts.worth).find(|n| n.id == id) else { return };
         self.say(format!("What's new: Show me {id}"));
+        self.picked_in_play(cx);
         let kind = n.wm_type.as_str();
         if n.settings_page.is_none() && kind != "woke-net-worth" && !self.settings.borrow().widget_on(kind) {
             self.settings.borrow_mut().switch_on(kind);

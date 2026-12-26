@@ -929,6 +929,51 @@ const never = [
   }, { covers: [] })
 ]
 
+// ---- the tool that was picked is the one you see ----
+
+const LOOT = 'loot-filter', LIBRARY = 'woke-regex-library', PICKED = 'woke-trade'
+/** The tools' windows on the overlay, the lowest first. */
+const lying = p => p.places('overlay').map(a => a[0]).filter(n => [LOOT, LIBRARY, PICKED].includes(n))
+/** A place in the middle of that window, on none of the others: neither its bar nor its edge. */
+function free (p, name) {
+  const b = p.place('overlay', name), others = [LOOT, LIBRARY, PICKED].filter(n => n !== name).map(n => p.place('overlay', n)).filter(Boolean)
+  for (const down of [0.5, 0.35, 0.65, 0.8]) {
+    for (let x = 0.05; b && x < 1; x += 0.05) {
+      const at = [b[0] + b[2] * x, b[1] + b[3] * down]
+      if (!others.some(o => at[0] > o[0] - 8 && at[0] < o[0] + o[2] + 8 && at[1] > o[1] - 8 && at[1] < o[1] + o[3] + 8)) return at.map(Math.round)
+    }
+  }
+  return null
+}
+const picked = [
+  part('picked-comes-alone', 120, 'With the loot filter and the regex library left open, a click on the Trades icon while you play shows Trades alone; opened with its key the overlay has all three again, and a press in the middle of one brings it over the others.', 'A tool pinned to the screen stays beside the one picked: the unit tests have that.', async (p, finds, game) => {
+    game.enter('boss')
+    game.offer('Kaltenhalt')
+    await p.click(middle(await needIcon(p, 'trade', 12000)))
+    if (!finds.check('its window opens', await p.at('overlay', PICKED, 6000), names(p))) return
+    await sleep(1500)
+    finds.check('alone', show(lying(p)) === show([PICKED]), lying(p).join(', '))
+    await p.keep('picked')
+    if (!await p.overlay(false)) throw new NotReached("the game didn't come back to the front")
+    if (!await p.overlay(true)) throw new NotReached("the overlay doesn't open")
+    finds.check('the next time the others are there too', await p.wait(() => lying(p).length === 3, 6000), lying(p).join(', '))
+    await sleep(800)
+    finds.check('the one picked still lies in front', lying(p).at(-1) === PICKED, lying(p).join(', '))
+    await p.keep('all')
+    let tried = 0
+    for (const name of [LOOT, LIBRARY, PICKED, LOOT]) {
+      const at = free(p, name)
+      if (!at) continue
+      tried++
+      await p.act(`move ${at.join(' ')}`)
+      await p.act(`click ${at.join(' ')}`)
+      finds.check(`${name}: a press in it brings it to the front`, await p.wait(() => lying(p).at(-1) === name, 2000), `at ${at.join(', ')}: ${lying(p).join(', ')}`)
+      await p.keep(`pressed-${tried}`)
+    }
+    if (tried < 2) throw new NotReached(`the windows hide each other: ${show(p.places('overlay').filter(a => lying(p).includes(a[0])))}`)
+  }, { covers: [] })
+]
+
 // ---- what the app starts with ----
 
 const change = game => having(widget('woke-trade', { ping: false, trackBuying: true }), widget('woke-boss-runs'), widget('woke-campaign', { wmWants: 'show' }), c => { withFilter(c); c.widgets.at(-1).stricterHotkey = 'Ctrl + Alt + K' },
@@ -964,5 +1009,12 @@ export default [
   // Only what a new player has.
   area('toolbar-first', first, c => { c.woke.welcome = { due: true, labelOpens: 3 } }, { own: () => () => {}, before: () => {} }),
   area('toolbar-never-opened', never, c => { c.widgets = c.widgets.filter(w => !NEVER.some(n => n[1] === w.wmType)) }, { page: false, own: () => () => {}, before: (kept, ctx) => { folder(kept, ctx); readerOn(kept) } }),
+  // Left open, the filter's over all else by its number: it comes with the first opening.
+  area('toolbar-picked', picked, c => {
+    const up = (type, more) => { let w = c.widgets.find(w => w.wmType === type); if (!w) { widget(type)(c); w = c.widgets.at(-1) } Object.assign(w, { wmWants: 'show', wmFlags: [] }, more) }
+    up('woke-regex-library', { wmZorder: 2, anchor: { pos: 'tl', x: 2, y: 12 } })
+    up('woke-loot-filter', { wmZorder: 9 })
+    Object.assign(c.widgets.find(w => w.wmType === 'woke-trade'), { wmZorder: 1, anchor: { pos: 'tl', x: 4, y: 55 } })
+  }, { page: false }),
   area('toolbar-key-taken', held, c => { c.woke.hideAllHotkey = TAKEN }, { page: false, takes: [KEYS] })
 ]
