@@ -94,7 +94,7 @@ impl Panel {
         }
         let first = groups[0].id;
         out.child(div().relative().children(super::flash::mark("add-mod")).flex().items_start().justify_end().gap(px(6.))
-            .when(one, |d| d.child(div().flex_1().min_w_0().child(self.add_line(first, "Add a mod to look for\u{2026}", window, cx))))
+            .when(one, |d| d.child(div().flex_1().min_w_0().child(self.add_line(first, "Add a mod to search for\u{2026}", window, cx))))
             .child(div().placed("new-group").flex_none().mt(px(5.)).px(px(8.)).border_1().border_dashed().border_color(GOLD_FADE).map(|d| if self.on_strip() { d.num(XS) } else { d.label(MD) }).text_color(GOLD).cursor_pointer()
                 .hover(|s| s.text_color(GOLD_HI)).tooltip(tip("Another group, like the trade site's: Not, Count, Weighted sum\u{2026}")).child("+ group")
                 .on_click(cx.listener(|this, _, _, cx| this.new_group(cx)))))
