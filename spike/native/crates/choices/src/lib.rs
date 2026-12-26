@@ -95,6 +95,7 @@ impl Choices {
             search_stat_range: self.stat_range,
             rare_auto_tick: self.rare_auto_tick,
             magic_base: self.magic_base.clone(),
+            map_search: true,
             ..Options::new(league)
         }
     }
@@ -201,7 +202,7 @@ mod tests {
     #[test]
     fn settings_that_are_not_there() {
         let c = Choices::read(&Value::Null, false);
-        let (got, new) = (c.options("Standard", None), Options::new("Standard"));
+        let (got, new) = (c.options("Standard", None), Options { map_search: true, ..Options::new("Standard") });
         assert_eq!(format!("{got:?}"), format!("{new:?}"));
         assert!(c.auto_search && c.auto_search_locked && c.ninja_first && c.ninja_card);
         assert_eq!((c.seller, c.latency, c.account.as_str()), (Seller::No, 2., ""));

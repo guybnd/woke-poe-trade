@@ -1,15 +1,16 @@
-//! PoE 1's map strip: the verdict and juice, the farming goal, the map's kind,
-//! its numbers as tiles, and its mods with Any, Has and Not. Nothing here searches.
+//! PoE 1's strip on a chart, contract, blueprint or invitation: the verdict and
+//! juice, its numbers as tiles, and its mods with Any, Has and Not. A map's box
+//! is map_board.rs. Nothing here searches.
 use woke_ui::parts::moves::Folds as _;
 use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::{BOSS_RUNS, Panel, tool_on};
 use super::maps::*;
-use gpui::{AnyElement, ClickEvent, Context, FontWeight, MouseButton, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
+use gpui::{AnyElement, ClickEvent, Context, FontWeight, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
 use std::time::Duration;
 use woke_price::actions::number;
 use woke_price::maps::check::Verdict;
-use woke_price::maps::settings::{Goal, Rating};
+use woke_price::maps::settings::Rating;
 use woke_price::maps::strip::{self, KindFacts, ModRow, Tile};
 use woke_price::maps::State;
 use woke_ui::text_input::{Field, FieldEvent};
@@ -17,8 +18,8 @@ use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
-const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- **Has** finds maps with the mod, **Not** finds maps without it, **Any** ignores it.\n- A **number tile** searches at least its value. Type or [[Scroll]] to change it.\n- **Kind** finds only maps of this map's kind (its influence). Click it to pick another.\n- The badge and dots are your **Map mods** ratings.";
-const PLAIN_MAP: &str = "maps/normal.png";
+const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- **Has** finds maps with the mod, **Not** finds maps without it, **Any** ignores it.\n- A **number tile** searches at least its value. Type or [[Scroll]] to change it.\n- The badge and dots are your **Map mods** ratings.";
+pub(crate) const PLAIN_MAP: &str = "maps/normal.png";
 
 
 fn state_title(s: State) -> &'static str {
@@ -32,7 +33,9 @@ impl Panel {
     /// Every strip of the open check, in today's order.
     pub(crate) fn map_strips(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let worth = self.nightmare_strip(cx);
-        let parts: Vec<AnyElement> = if self.maps.facts.is_some() {
+        let parts: Vec<AnyElement> = if self.maps.board.is_some() {
+            vec![self.map_board(worth, window, cx)]
+        } else if self.maps.facts.is_some() {
             vec![self.map_strip(worth, window, cx)]
         } else {
             [self.poe2_strip(cx), self.valdo_strip(window, cx), worth].into_iter().flatten().collect()
@@ -68,11 +71,8 @@ impl Panel {
             .when(!f.summary.is_empty() || !f.picked.is_empty(), |d| d.child(div().flex().flex_wrap().text_size(XS).text_color(DIM)
                 .child(format!("{}{}", f.summary, if both { " \u{b7} " } else { "" }))
                 .when(!f.picked.is_empty(), |d| d.child("Search:\u{a0}").child(div().text_color(FG).child(f.picked.clone())))));
-        if f.farming { zone = zone.child(self.farming(&f, window, cx)) }
-        zone = zone.children(self.undo_line(cx));
-        if f.kinds.is_some() || f.has_filters { zone = zone.child(self.kind_row(&f, cx)) }
-        if let Some(k) = f.kinds.as_ref().filter(|_| self.maps.kinds_open) { zone = zone.child(self.kind_menu(k, cx)) }
-        if !f.tiles.is_empty() || !f.extra_off.is_empty() { zone = zone.child(self.map_tiles(&f, window, cx)) }
+        if f.has_filters { zone = zone.child(self.plain_row(&f, cx)) }
+        if !f.tiles.is_empty() { zone = zone.child(self.map_tiles(&f, window, cx)) }
         if open {
             let profile = self.kit.maps.set().profile().name.clone();
             let mut list = div().flex().flex_col().gap(px(2.)).pt(px(4.)).border_t_1().border_color(LINE);
@@ -90,72 +90,32 @@ impl Panel {
 
     // ---- farming ----
 
-    fn farming(&mut self, f: &strip::Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let naming = self.maps.naming.as_ref().map(|n| n.0.clone());
-        let part = |id: gpui::ElementId, on: bool, first: bool| div().placed(id).flex().items_center().gap(px(3.)).px(px(6.)).text_size(XS).text_color(DIM).cursor_pointer()
-            .when(!first, |d| d.border_l_1().border_color(LINE)).when(on, |d| d.bg(RAISED).text_color(FG)).when(!on, |d| d.hover(|s| s.bg(CHIP_GROUND)));
-        let mut seg = segment();
-        for (i, g) in Goal::ALL.into_iter().enumerate() {
-            seg = seg.child(part(("goal", i).into(), f.goal == Some(g), i == 0).tooltip(tip(g.title()))
-                .children(match g { Goal::Currency => Some(self.orb("Chaos Orb", 16.)), Goal::Atlas => Some(picture(PLAIN_MAP, 16.)), Goal::Any => None }).child(g.label())
-                .on_click(cx.listener(move |this, _, _, cx| this.pick_goal(g, cx))));
-        }
-        for (i, t) in f.templates.iter().enumerate() {
-            let (pick, gone) = (t.id.clone(), t.id.clone());
-            seg = seg.child(part(("template", i).into(), t.on, false).tooltip(tip(t.title.clone())).child(t.name.clone())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let kit = this.kit.clone();
-                        this.maps.picked_since = true;
-                        kit.maps.change(|set| this.strip_edit(|s, at| s.pick_template(at, set, &pick, &|f| kit.choices.get(f).is_some())));
-                        this.changed(cx);
-                    })))
-                .child(div().placed(("drop-template", i)).px(px(4.)).text_size(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(DOWN)).tooltip(tip(format!("Delete the {} template", t.name)))
-                    .child(icon('\u{f00d}', px(10.))).on_click(cx.listener(move |this, _, _, cx| this.drop_template(&gone, cx))));
-        }
-        div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(4.))
-            .child(div().min_w(px(39.6)).text_size(XS).text_color(DIM).child("Farming")).child(seg)
-            .map(|d| match naming {
-                Some(field) => {
-                    let lit = field.read(cx).is_focused(window);
-                    d.child(div().w(look::tall(88.)).h(look::tall(18.)).px(px(4.)).num(XS).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).child(field))
-                }
-                None => d.child(tool("save-template", false).tooltip(tip("Save what you picked (numbers and their mins, Kind, mods set to Not) as a Farming button for the next maps"))
-                    .child(icon('\u{2b}', px(10.))).child("Save").on_click(cx.listener(|this, _: &ClickEvent, w, cx| this.start_naming(w, cx)))),
-            })
-            .when_some(f.exclude.as_ref(), |d, e| d.child(tool("exclude-bad", e.on).tooltip(tip(e.title.clone())).child(icon('\u{f05e}', px(10.))).child("Exclude my bad mods")
-                .on_click(cx.listener(|this, _, _, cx| {
-                    let kit = this.kit.clone();
-                    kit.maps.change(|set| this.maps.strip.toggle_exclude(set));
-                    this.changed(cx);
-                }))))
-            .into_any_element()
-    }
-    pub(crate) fn pick_goal(&mut self, g: Goal, cx: &mut Context<Self>) {
-        let kit = self.kit.clone();
-        self.maps.picked_since = true;
-        kit.maps.change(|set| self.strip_edit(|s, at| s.set_goal(at, set, g, &|f| kit.choices.get(f).is_some())));
-        self.changed(cx);
-    }
-    pub(crate) fn start_naming(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let name = self.kit.maps.set().next_template_name();
+    /// `of`: the saved button to rename; none for a new one.
+    pub(crate) fn start_naming(&mut self, of: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        let set = self.kit.maps.set().farms(self.data.is_poe2()).clone();
+        let name = of.as_ref().and_then(|id| set.farm_templates.iter().find(|t| t.id == *id)).map_or_else(|| set.next_template_name(), |t| t.name.clone());
         let field = cx.new(|cx| { let mut f = Field::new("", window, cx); f.set(name, cx); f });
         let events = cx.subscribe(&field, |this: &mut Panel, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Submit | FieldEvent::Blur) { this.save_template(cx) });
         window.focus(&gpui::Focusable::focus_handle(&field, cx), cx);
         field.update(cx, |f, cx| f.select_all_text(cx));
-        self.maps.naming = Some((field, events));
+        self.maps.naming = Some(Naming { field, _events: events, of });
         cx.notify();
     }
     fn save_template(&mut self, cx: &mut Context<Self>) {
-        let Some((field, _)) = self.maps.naming.take() else { return };
+        let Some(Naming { field, of, .. }) = self.maps.naming.take() else { return };
         let name: String = field.read(cx).text().trim().chars().take(24).collect();
-        let kit = self.kit.clone();
-        let name = if name.is_empty() { kit.maps.set().next_template_name() } else { name };
+        let (kit, poe2) = (self.kit.clone(), self.data.is_poe2());
+        if let Some(id) = of {
+            if !name.is_empty() { kit.maps.change(|set| if let Some(t) = set.farms_mut(poe2).farm_templates.iter_mut().find(|t| t.id == id) { t.name = name }) }
+            return self.changed(cx);
+        }
+        let name = if name.is_empty() { kit.maps.set().farms(poe2).next_template_name() } else { name };
         let ms = woke_base::time::now_ms() as u64;
-        kit.maps.change(|set| self.strip_edit(|s, at| s.save(at, set, &name, ms)));
+        self.save_farm(&name, ms);
         self.changed(cx);
     }
-    fn drop_template(&mut self, id: &str, cx: &mut Context<Self>) {
-        self.maps.deleted = self.kit.maps.change(|set| set.delete_template(id));
+    pub(crate) fn drop_template(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.maps.deleted = self.kit.maps.change(|set| set.farms_mut(self.data.is_poe2()).delete_template(id));
         self.maps.deletes += 1;
         let mine = self.maps.deletes;
         self.maps.picked_since = false;
@@ -165,19 +125,19 @@ impl Panel {
             let _ = this.update(cx, |this, cx| if this.maps.deletes == mine { this.maps.deleted = None; cx.notify() });
         }).detach();
     }
-    fn undo_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn undo_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let d = self.maps.deleted.as_ref()?;
-        Some(div().flex().gap(px(8.)).text_size(XS).text_color(DIM).child(format!("{} template deleted", d.template.name))
+        Some(div().flex().gap(px(8.)).text_size(XS).text_color(DIM).child(format!("{} deleted", d.template.name))
             .child(div().placed("undo-template").text_color(ACCENT).cursor_pointer().child("Undo").on_click(cx.listener(|this, _, _, cx| {
                 let since = this.maps.picked_since;
-                if let Some(d) = this.maps.deleted.take() { this.kit.maps.change(|set| set.put_back(d, since)) }
+                if let Some(d) = this.maps.deleted.take() { this.kit.maps.change(|set| set.farms_mut(this.data.is_poe2()).put_back(d, since)) }
                 this.changed(cx);
             }))).into_any_element())
     }
 
     // ---- kind ----
 
-    fn kind_icons(&self, k: &KindFacts, key: &str) -> Vec<AnyElement> {
+    pub(crate) fn kind_icons(&self, k: &KindFacts, key: &str) -> Vec<AnyElement> {
         let mut out = vec![];
         let influence = |n: &str| picture(&format!("influence-{n}.png"), 16.);
         if key.starts_with("elder") { out.push(influence("Elder")) }
@@ -192,112 +152,86 @@ impl Panel {
         if key.ends_with("Originator") || key == "any-originator" { out.push(self.orb("Originator's Exalted Orb", 16.)) }
         out
     }
-    fn kind_row(&self, f: &strip::Facts, cx: &mut Context<Self>) -> AnyElement {
-        let row = div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(4.));
-        let row = match &f.kinds {
-            None => row,
-            Some(k) => {
-                let any = k.current.as_deref() == Some("any");
-                let shown = k.shown.map(|i| &k.choices[i]);
-                row.child(div().min_w(px(39.6)).text_size(XS).text_color(DIM).child("Kind")).child(segment().text_size(XS)
-                    .child(div().placed("kind").flex().items_center().gap(px(4.)).px(px(6.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).text_color(DIM).when(!any, |d| d.bg(RAISED).text_color(FG)).tooltip(tip(k.title.clone()))
-                        .children(shown.map(|c| self.kind_icons(k, &c.key)).unwrap_or_default()).child(shown.map_or("Your pick".to_owned(), |c| c.label.clone())).child(icon('\u{f0d7}', px(10.)).text_color(DIM))
-                        .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.maps.kinds_open = !this.maps.just_shut(); cx.notify() })))
-                    .child(div().placed("any-kind").px(px(6.)).border_l_1().border_color(LINE).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).text_color(DIM).when(any, |d| d.bg(RAISED).text_color(FG)).tooltip(tip("Search maps of every kind")).child("Any kind")
-                        .on_click(cx.listener(|this, _, _, cx| this.pick_kind("any", cx)))))
-            }
-        };
-        row.child(div().flex_1()).when(f.has_filters, |d| d.child(tool("base-map", f.base_only).tooltip(tip(f.base_title)).child(picture(PLAIN_MAP, 16.)).child("Base map")
-            .on_click(cx.listener(|this, _, _, cx| {
-                let kit = this.kit.clone();
-                let set = kit.maps.set().clone();
-                this.strip_step(cx, |s, at| s.toggle_base(at, &set));
-            })))).into_any_element()
+    fn plain_row(&self, f: &strip::Facts, cx: &mut Context<Self>) -> AnyElement {
+        div().flex().justify_end().child(tool("base-map", f.base_only).tooltip(tip(f.base_title)).child(picture(PLAIN_MAP, 16.)).child("Base map")
+            .on_click(cx.listener(|this, _, _, cx| this.strip_step(cx, |s, at| s.toggle_base(at))))).into_any_element()
     }
     fn pick_kind(&mut self, key: &str, cx: &mut Context<Self>) {
         self.maps.kinds_open = false;
         self.strip_step(cx, |s, at| s.pick_kind(at, key));
     }
-    fn kind_menu(&self, k: &KindFacts, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn kind_menu(&self, k: &KindFacts, cx: &mut Context<Self>) -> AnyElement {
         div().placed("kinds").flex().flex_wrap().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(RAISED)
-            .shuts_beside(cx, |this, _| { let open = this.maps.kinds_open || this.maps.extras_open; this.maps.shut_lists(); open })
+            .shuts_beside(cx, |this, _| { let open = this.maps.kinds_open; this.maps.shut_lists(); open })
             .child(div().w_full().px(px(8.)).py(px(2.)).label(XS).text_color(DIM).border_b_1().border_color(LINE).child("Search maps that are"))
             .children(k.choices.iter().enumerate().map(|(i, c)| {
                 let key = c.key.clone();
                 let on = k.current.as_ref() == Some(&c.key);
                 div().placed(("kind-option", i)).flex().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).text_size(SM).cursor_pointer().hover(|s| s.bg(CHIP_GROUND))
                     .map(|d| if c.is_wide() { d.w_full().border_t_1().border_color(LINE) } else { d.w(gpui::relative(0.5)) }).when(on, |d| d.bg(ACCENT_SOFT).text_color(ACCENT))
-                    .children(self.kind_icons(k, &c.key)).child(format!("{}{}", c.label, if c.key == k.own { " (this map)" } else { "" }))
+                    .children(self.kind_icons(k, &c.key)).child(div().min_w_0().child(format!("{}{}", c.label, if c.key == k.own { " (this map)" } else { "" })))
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_kind(&key, cx)))
             })).into_any_element()
     }
 
     // ---- numbers ----
 
-    fn prop_icon(&self, label: &str) -> AnyElement {
+    /// The game's own things for each number.
+    pub(crate) fn prop_icon(&self, label: &str, size: f32) -> AnyElement {
+        if self.data.is_poe2() {
+            return self.orb(match label {
+                // The omens named after these are too dark to tell apart this small.
+                "Rarity" => "Orb of Alchemy", "Pack" => "Breach Splinter", "Mon. rarity" => "Regal Orb", "Effect" => "Orb of Augmentation",
+                "Revives" => "Omen of Resurgence", _ => "Waystone (Tier 15)",
+            }, size)
+        }
         match label {
-            "Drops" | "Quant" => picture("increased.png", 16.), "Rarity" => self.orb("Orb of Alchemy", 16.), "Pack" => self.orb("Bestiary Scarab of the Herd", 16.),
-            "Currency" => self.orb("Chaos Orb", 16.), "Threads" => self.orb("Ambush Scarab", 16.), "Maps" => picture(PLAIN_MAP, 16.), _ => self.orb("Stacked Deck", 16.),
+            "Drops" | "Quant" => self.orb("Timeless Vaal Splinter", size), "Rarity" => self.orb("Orb of Alchemy", size), "Pack" => self.orb("Bestiary Scarab of the Herd", size),
+            "Currency" => self.orb("Chaos Orb", size), "Threads" => self.orb("Ambush Scarab", size), "Maps" => picture(PLAIN_MAP, size), _ => self.orb("Stacked Deck", size),
         }
     }
     fn map_tiles(&mut self, f: &strip::Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let n = f.tiles.len().max(1) as f32;
-        let room = self.frame.inner() - 18. - if f.extra_off.is_empty() { 0. } else { 28. };
-        let narrow = (room - 4. * (n - 1.)) / n <= 92.;
-        let mut row = div().relative().flex().gap(px(4.));
+        let narrow = (self.frame.inner() - 18. - 4. * (n - 1.)) / n <= 92.;
+        let mut row = div().flex().gap(px(4.));
         for t in &f.tiles { row = row.child(self.map_tile(t, narrow, window, cx)) }
-        if !f.extra_off.is_empty() {
-            let open = self.maps.extras_open;
-            row = row.child(div().placed("add-number").flex_none().w(px(24.)).flex().items_center().justify_center().border_1().border_dashed().border_color(if open { LINE_STRONG } else { LINE }).rounded(px(2.)).text_color(if open { FG } else { DIM }).cursor_pointer()
-                .hover(|s| s.text_color(FG).border_color(LINE_STRONG)).tooltip(tip("Add a number this map hasn't got (Rarity, More Maps...)")).child(icon('\u{2b}', px(12.)))
-                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.maps.extras_open = !this.maps.just_shut(); cx.notify() })));
-            if open {
-                row = row.child(gpui::deferred(div().placed("extras").occlude().absolute().top_full().right_0().mt(px(2.)).min_w(px(120.)).flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(RAISED)
-                    .shuts_beside(cx, |this, _| { let open = this.maps.kinds_open || this.maps.extras_open; this.maps.shut_lists(); open })
-                    .child(super::frame::felt(&self.frame.reach()))
-                    .children(f.extra_off.iter().enumerate().map(|(i, &label)| div().placed(("extra", i)).flex().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).text_size(SM).text_color(FG).whitespace_nowrap().cursor_pointer()
-                        .hover(|s| s.bg(CHIP_GROUND)).child(self.prop_icon(label)).child(label)
-                        .on_click(cx.listener(move |this, _, _, cx| { this.maps.extras_open = false; this.strip_step(cx, |s, at| s.add_extra(at, label)) }))))).with_priority(5));
-            }
-        }
         row.into_any_element()
     }
     fn map_tile(&mut self, t: &Tile, narrow: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let label = t.label;
         let min = (t.on && t.filter.is_some()).then(|| self.min_box(label, t.min, narrow, window, cx));
         let value = div().num(SM).semibold().text_color(if t.value.is_some() { FG } else { DIM }).child(strip::tile_text(t));
-        let body = if narrow { div().flex().items_center().gap(px(3.)).child(self.prop_icon(label)).child(value) }
-            else { div().flex().flex_col().gap(px(1.)).child(div().flex().items_center().gap(px(4.)).min_w_0().child(self.prop_icon(label)).child(div().min_w_0().truncate().label(XS).child(label))).child(value) };
+        let body = if narrow { div().flex().items_center().gap(px(3.)).child(self.prop_icon(label, 16.)).child(value) }
+            else { div().flex().flex_col().gap(px(1.)).child(div().flex().items_center().gap(px(4.)).min_w_0().child(self.prop_icon(label, 16.)).child(div().min_w_0().truncate().label(XS).child(label))).child(value) };
         let d = div().placed(label).relative().flex_1().min_w_0().flex().flex_col().gap(px(1.)).px(px(5.)).pt(px(2.)).pb(px(3.)).border_1().border_color(LINE).rounded(px(2.)).bg(RAISED).text_color(DIM).text_size(SM)
             .tooltip(tip(t.title.clone()));
         if t.filter.is_none() { return d.opacity(0.7).child(body).into_any_element() }
-        let (on, faded) = (t.on, t.faded);
         d.cursor_pointer().map(|d| if t.on { d.bg(ACCENT_SOFT).border_color(ACCENT).text_color(FG) } else { d.border_dashed().border_color(LINE_STRONG) })
-            .when(t.goal_key, |d| d.shadow(vec![shadow(0., 0., 0., 1., faint(GOLD, 0.45), true)]))
-            .when(t.faded, |d| d.opacity(0.55))
-            // One hover to an element: gpui stops at a second.
-            .when(t.faded || !t.on, |d| d.hover(move |s| { let s = if faded { s.opacity(1.) } else { s }; if on { s } else { s.text_color(FG) } }))
+            .when(!t.on, |d| d.hover(|s| s.text_color(FG)))
             .child(body).children(min)
             .on_click(cx.listener(move |this, _, _, cx| this.strip_step(cx, |s, at| s.toggle_prop(at, label))))
-            .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
-                cx.stop_propagation();
-                let y: f32 = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
-                if y != 0. && this.strip_edit(|s, at| s.wheel(at, label, y > 0.)) == Some(true) {
-                    // Made anew: one being typed in would put its old number back.
-                    this.maps.mins.remove(label);
-                    this.changed(cx)
-                }
-            }))
+            .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| this.wheel_number(label, e, cx)))
             .into_any_element()
     }
+    pub(crate) fn wheel_number(&mut self, label: &'static str, e: &ScrollEvent, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        let y: f32 = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
+        if y != 0. && self.strip_edit(|s, at| s.wheel(at, label, y > 0.)) == Some(true) {
+            // Made anew: one being typed in would put its old number back.
+            self.maps.mins.remove(label);
+            self.changed(cx)
+        }
+    }
+    /// The tiles on show, a map's or a chart's.
+    fn map_numbers(&self) -> &[Tile] { self.maps.board.as_ref().map(|b| &b.tiles[..]).or(self.maps.facts.as_ref().map(|f| &f.tiles[..])).unwrap_or_default() }
     /// The least a number may be. Kept when Enter is pressed or the box is left, never past the map's own.
-    fn min_box(&mut self, label: &'static str, min: Option<f64>, narrow: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn min_box(&mut self, label: &'static str, min: Option<f64>, narrow: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if !self.maps.mins.contains_key(label) {
             let field = cx.new(|cx| { let mut f = Field::number("", window, cx).stepped(); f.set_colour(ACCENT); f });
             let events = cx.subscribe_in(&field, window, move |this: &mut Panel, field, e: &FieldEvent, w, cx| match e {
                 FieldEvent::Blur => {
                     let typed = field.read(cx).value();
-                    let now = this.maps.facts.as_ref().and_then(|f| f.tiles.iter().find(|t| t.label == label)).filter(|t| t.on).map(|t| t.min);
+                    let now = this.map_numbers().iter().find(|t| t.label == label).filter(|t| t.on).map(|t| t.min);
                     if now.is_none_or(|n| n == typed) { return }
                     let kept = this.strip_edit(|s, at| s.type_min(at, label, typed)).flatten();
                     field.update(cx, |f, cx| f.set_value(kept, cx));

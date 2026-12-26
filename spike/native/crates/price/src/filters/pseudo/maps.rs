@@ -24,7 +24,9 @@ pub fn map_rows(ctx: &mut Ctx, bulk: bool) -> Result<(), Error> {
         return Ok(());
     }
     if env.data.is_poe2() {
-        return if bulk { Ok(()) } else { waystone_rows(ctx) };
+        if bulk { return Ok(()) }
+        waystone_rows(ctx)?;
+        return waystone_extras(ctx);
     }
     if item.info.ref_name == "Map" {
         kind_rows(ctx);
@@ -52,6 +54,8 @@ pub fn map_rows(ctx: &mut Ctx, bulk: bool) -> Result<(), Error> {
         let mut row = pseudo_row(env, pseudo_by_ref(env.data, "# Modifiers")?, roll, false, 0.0)?;
         row.disabled = false;
         ctx.filters.push(row);
+    } else {
+        many_row(ctx)?;
     }
     Ok(())
 }
@@ -85,6 +89,10 @@ fn extra_rows(ctx: &mut Ctx) -> Result<(), Error> {
     for ref_ in [MORE_CURRENCY, MORE_SCARABS, MORE_MAPS, MORE_CARDS] {
         rows.push(pseudo_row(env, pseudo_by_ref(env.data, ref_)?, open_roll(0.0), false, ctx.range)?);
     }
+    push_extras(ctx, rows);
+    Ok(())
+}
+fn push_extras(ctx: &mut Ctx, rows: Vec<StatFilter>) {
     let have: Vec<_> = ctx.filters.iter().filter_map(|f| f.trade_id.first().cloned()).collect();
     for mut row in rows {
         if row.trade_id.first().is_some_and(|id| have.contains(id)) {
@@ -99,6 +107,34 @@ fn extra_rows(ctx: &mut Ctx) -> Result<(), Error> {
         }
         ctx.filters.push(row);
     }
+}
+
+/// The numbers this waystone hasn't got, for the map search's tiles.
+fn waystone_extras(ctx: &mut Ctx) -> Result<(), Error> {
+    if !ctx.env.map_search { return Ok(()) }
+    let mut rows = Vec::new();
+    for (ref_, id) in [
+        ("Item Rarity: +#%", "item.map_item_rarity"),
+        ("Pack Size: +#%", "item.map_pack_size"),
+        ("Waystone Drop Chance: +#%", "item.map_drop_chance"),
+        ("Monster Rarity: +#%", "item.map_rare_monsters"),
+        ("Monster Effectiveness: +#%", "item.map_magic_monsters"),
+        ("Revives Available: #", "item.map_revives"),
+    ] {
+        rows.push(prop_row(ctx.env, Prop::new(ref_, id, open_roll(0.0), false), ctx.range)?);
+    }
+    push_extras(ctx, rows);
+    many_row(ctx)
+}
+
+/// "8 mods" on a map that doesn't say how many it has: off, for its chip.
+fn many_row(ctx: &mut Ctx) -> Result<(), Error> {
+    let env = ctx.env;
+    if !env.map_search || ctx.filters.iter().any(|f| f.stat_ref == "# Modifiers") { return Ok(()) }
+    let mut row = pseudo_row(env, pseudo_by_ref(env.data, "# Modifiers")?, open_roll(MANY_MODS), false, 0.0)?;
+    row.map_extra = true;
+    row.disabled = true;
+    ctx.filters.push(row);
     Ok(())
 }
 

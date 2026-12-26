@@ -1,6 +1,8 @@
 //! The map sections of the price check, without their drawing: Map mods'
 //! verdict and juice, what a map's trade search asks for, PoE 2's waystones,
 //! tablets and logbooks, and Valdo maps.
+pub mod board;
+pub mod catalog;
 pub mod check;
 pub mod plan;
 pub mod poe2;

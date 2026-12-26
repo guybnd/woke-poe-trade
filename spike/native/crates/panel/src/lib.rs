@@ -31,6 +31,7 @@ mod list;
 mod listings;
 mod listing_tip;
 mod listing_words;
+mod map_board;
 mod map_strip;
 mod cluster;
 mod magic_menu;
