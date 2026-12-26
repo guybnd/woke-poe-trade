@@ -97,6 +97,8 @@ pub struct Filter {
     /// while nothing shows the filter (`show` builds it again).
     pub built: Option<Arc<Built>>,
     pub building: bool,
+    /// "Go to rule" waited for the first prices once and none came.
+    pub(crate) no_prices: bool,
     pub(crate) counts: Counts,
     showing: Rc<()>,
     resting: Option<gpui::Task<()>>,
@@ -187,7 +189,7 @@ impl Filter {
                 let _ = this.update(cx, |_, cx| cx.notify());
             }).detach();
             Filter {
-                game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, counts: Counts::default(), showing: Rc::default(), resting: None, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
+                game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, no_prices: false, counts: Counts::default(), showing: Rc::default(), resting: None, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
                 saving: false, switching: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, page_rules: None, history_shut: false, grown: None, owed: false, keeping: Default::default(), builds: 0, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, picked: false, once_saved: None, hotkeys: HashMap::new(), writes: 0, before: vec![], leaves: None, looks: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
             }
         })

@@ -121,7 +121,7 @@ export function ownTierLabel (type: string, tier: string): string | null {
     }
     case 'woke->rest': return restName(tier)
     case 'woke->preset': return PRESETS[tier] ?? (tier.startsWith('recipe') ? `Chaos recipe ${tier.slice(6)}` : null)
-    case 'woke->chancing': return tier === 'bases' ? 'Your chancing list' : null
+    case 'woke->chancing': return tier === 'bases' ? 'Your chancing list' : tier === 'chase' ? 'Chancing bases with a dear unique' : null
     case 'woke->build': return BUILD[tier] ?? (tier.startsWith('links') ? `${tier.slice(5)}-links in your colours` : null)
   }
   return null
@@ -193,6 +193,8 @@ export function plainFlaskWhy (note: string): string | null {
 
 // A base worth chancing: what its uniques are worth, or that you added it.
 export function chancingWhy (note: string, added: boolean): string {
+  const one = /a unique on them is worth (.+) or more$/.exec(note)?.[1]
+  if (one) return `Worth chancing: one unique on this base is worth ${one} or more.`
   const worth = /average (.+) or more$/.exec(note)?.[1]
   return added || !worth ? 'You added this base to the ones worth chancing.' : `Worth chancing: the uniques on this base average ${worth} or more.`
 }

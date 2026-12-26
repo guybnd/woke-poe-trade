@@ -135,7 +135,7 @@ pub fn own_tier_label(game: Game, kind: &str, tier: &str) -> Option<String> {
             "hideflasks" => "Flasks under 20% quality",
             _ => return tier.strip_prefix("recipe").map(|n| format!("Chaos recipe {n}")),
         }.into()),
-        "woke->chancing" => (tier == "bases").then(|| "Your chancing list".into()),
+        "woke->chancing" => match tier { "bases" => Some("Your chancing list".into()), "chase" => Some("Chancing bases with a dear unique".into()), _ => None },
         "woke->build" => Some(match tier {
             "gems" => "Gems",
             "uniques" => "Unique bases",
@@ -231,6 +231,9 @@ pub fn plain_flask_why(note: &str) -> Option<String> {
 }
 /// A base worth chancing: what its uniques are worth, or that you added it.
 pub fn chancing_why(note: &str, added: bool) -> String {
+    if let Some(one) = note.strip_suffix(" or more").and_then(|n| n.split_once("a unique on them is worth ")).map(|n| n.1).filter(|n| !n.is_empty()) {
+        return format!("Worth chancing: one unique on this base is worth {one} or more.");
+    }
     let worth = note.strip_suffix(" or more").and_then(|n| n.split_once("average ")).map(|n| n.1).filter(|n| !n.is_empty() && !added);
     match worth {
         Some(worth) => format!("Worth chancing: the uniques on this base average {worth} or more."),
@@ -287,6 +290,7 @@ mod tests {
     fn notes_and_keys() {
         assert_eq!(chancing_why("woke: chancing, average 2 div or more", false), "Worth chancing: the uniques on this base average 2 div or more.");
         assert_eq!(chancing_why("woke: chancing, average 2 div or more", true), "You added this base to the ones worth chancing.");
+        assert_eq!(chancing_why("bases worth chancing: a unique on them is worth 50 div or more", true), "Worth chancing: one unique on this base is worth 50 div or more.");
         assert_eq!(rule_note("$type->woke->build $tier->gems woke: your build's gems (build: Test (2))"), "your build's gems");
         assert_eq!(rule_note("plain"), "");
         assert_eq!((key_word("WaystoneTier"), key_word("TwiceCorrupted"), key_word("Mirrored")), ("waystone tier".into(), "twice corrupted".into(), "mirrored".into()));

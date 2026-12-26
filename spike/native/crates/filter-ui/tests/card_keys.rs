@@ -76,3 +76,53 @@ fn the_cards_keys_stay_its_own(cx: &mut TestAppContext) {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// "Go to rule" pressed before the first prices are in: it waits, and opens the item's own row once they are.
+/// With none to come it opens after 5 seconds, and at once from then on.
+#[gpui::test]
+fn go_to_rule_waits_for_prices(cx: &mut TestAppContext) {
+    use gpui::{AppContext, Focusable, px, size};
+    use std::{cell::RefCell, rc::Rc};
+    cx.executor().allow_parking();
+    let set = prices::live();
+    for game in [Game::Poe1, Game::Poe2] {
+        for come in [true, false] {
+            let two = game == Game::Poe2;
+            let public = renderer().join("public");
+            let data = Arc::new(woke_core::GameData::load(&public, if two { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap());
+            let dir = std::env::temp_dir().join(format!("woke-card-go-{}-{two}-{come}", std::process::id()));
+            let filter = cx.update(|cx| Filter::open(public, Disk::new(&dir, game), game, Some(data.clone()), Market { league: "Standard".into(), ..Market::default() }, cx));
+            let text = "Item Class: Stackable Currency\nRarity: Currency\nOrb of Annulment\n--------\nStack Size: 5/20\n";
+            let parsed = woke_core::parse(&data, text).ok().map(Arc::new);
+            let own = filter.clone();
+            let (card, vx) = cx.add_window_view(|_, cx| woke_filter_ui::ItemCard::new(own, None, cx));
+            vx.simulate_resize(size(px(900.), px(900.)));
+            let opened: Rc<RefCell<Vec<Option<String>>>> = Rc::default();
+            let to = opened.clone();
+            let _sub = vx.update(|_, cx| cx.subscribe(&card, move |_, e, _| if let woke_filter_ui::CardEvent::Open(Some((_, row))) = e { to.borrow_mut().push(row.as_ref().map(|r| r.name.to_string())) }));
+            card.update(vx, |c, cx| c.show(text.into(), parsed, cx));
+            vx.update(|w, cx| w.focus(&card.focus_handle(cx), cx));
+            // The background jobs are real threads: give them time.
+            let settle = |vx: &mut gpui::VisualTestContext| for _ in 0..60 { vx.run_until_parked(); std::thread::sleep(Duration::from_millis(5)); if filter.read_with(vx, |f, _| f.settled() && f.built.is_some()) { vx.run_until_parked() } };
+            for _ in 0..40 { settle(vx); if filter.read_with(vx, |f, _| f.built.is_some()) { break } }
+            settle(vx);
+            vx.simulate_keystrokes("g");
+            settle(vx);
+            assert_eq!(*opened.borrow(), Vec::<Option<String>>::new(), "{game:?}: opened with no prices in");
+            if come {
+                let snap = if two { Snapshot { divine: Some(prices::divine2()), two: set.two.clone(), ..Snapshot::default() } } else { Snapshot { divine: Some(174.), items: set.items.clone(), ..Snapshot::default() } };
+                filter.update(vx, |f, cx| f.set_market(Market { prices: Some(Arc::new(snap)), league: "Standard".into(), at: Some(woke_filter_ui::store::now()), ..Market::default() }, cx));
+                for _ in 0..40 { settle(vx); if !opened.borrow().is_empty() { break } }
+                assert_eq!(*opened.borrow(), [Some("Orb of Annulment".to_string())], "{game:?}");
+            } else {
+                vx.executor().advance_clock(Duration::from_secs(5));
+                settle(vx);
+                assert_eq!(*opened.borrow(), [None], "{game:?}: with no prices to come");
+                vx.simulate_keystrokes("g");
+                settle(vx);
+                assert_eq!(*opened.borrow(), [None, None], "{game:?}: the second press waited too");
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+}

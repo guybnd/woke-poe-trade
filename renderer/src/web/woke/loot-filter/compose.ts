@@ -254,7 +254,8 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   const divine = cfg.prices.divine
   let chancing: FilterBlock[] = []
   if (cfg.presets.chancing.on && chance && divine && divine > 0) {
-    chancing = chancingBlocks(chancingShown(chance, cfg.presets.chancing.div * divine, cfg.presets.chancing), `${cfg.presets.chancing.div} div`)
+    const { div, chase } = cfg.presets.chancing
+    chancing = chancingBlocks(chancingShown(chance, div * divine, chase * divine, cfg.presets.chancing), `${div} div`, { line: chase * divine, text: `${chase} div` })
     insertBuildBlocks(next, chancing)
   }
   insertBuildBlocks(next, ruleBlocks(cfg.rules, nameCheck(next), gameKinds(poe2)))

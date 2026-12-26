@@ -1,0 +1,1 @@
+- Loot filter, item card (Alt + F): "Go to rule" pressed right after the app starts now waits for prices and opens the item's own row, not just the first page. (PoE 1 and PoE 2)
