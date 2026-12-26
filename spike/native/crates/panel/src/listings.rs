@@ -9,7 +9,7 @@ use super::maps::rating_box;
 use super::no_answer::{Slow, silent_strip};
 use futures::StreamExt;
 use gpui::{AnyElement, Context, FontWeight, Rgba, SharedString, Window, div, prelude::*, px, relative};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_choices::Seller;
@@ -111,7 +111,10 @@ struct Line {
     in_range: bool,
     /// The price in the player's own unit, when the seller asked in another.
     yours: Option<SharedString>,
-    seller: Option<(Rgba, usize)>,
+    /// A seller with several rows: their colour, and how many listings they have here.
+    seller: Option<(Rgba, u32)>,
+    /// Their cheapest, which the others fold under: whether those are shown.
+    fold: Option<bool>,
     dots: Vec<SocketDot>,
     runes: Vec<RuneSlot>,
     /// A Valdo map's mods the profile rates.
@@ -155,7 +158,7 @@ pub(crate) struct Table {
     keeps: usize,
     /// Every row is a merchant's.
     all_shops: bool,
-    /// Priced in the coin picked, and sellers with two or more at a price.
+    /// Priced in the coin picked, and sellers with two or more.
     in_coin: usize,
     bulk_sellers: usize,
 }
@@ -193,6 +196,8 @@ pub(crate) struct Listings {
     /// How the listings before were looked at, for when the trade site puts them back.
     before: Option<(bool, Coins)>,
     bulk: bool,
+    /// Sellers whose every listing is shown.
+    open: HashSet<String>,
     /// Only beasts with a chance not to be used up.
     keep: bool,
     coins: Coins,
@@ -256,8 +261,6 @@ fn beast_keep(category: Option<&ItemCategory>, item: &serde_json::Value) -> Opti
     if category != Some(&ItemCategory::CapturedBeast) { return None }
     item.get("explicitMods")?.as_array()?.iter().find_map(|m| woke_net::related::beasts::keep_chance(&woke_net::table::tip::mod_text(m)))
 }
-/// Copies that sell differently never share a row.
-fn corrupt(g: &Grouped) -> u8 { g.listing.corrupt_kind() }
 fn values(data: &woke_core::GameData, item: &serde_json::Value, category: Option<&ItemCategory>, columns: &[Column]) -> Vec<Cell> {
     let stats = ListedStats::read(data, item, category);
     columns.iter().map(|c| {
@@ -376,17 +379,13 @@ impl Panel {
         };
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
         self.listings = Some(Listings {
-            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
+            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, open: HashSet::new(), keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
         });
         self.recount(cx);
         self.count_up(cx);
         if bulk { self.load_enough(Spot::Bulk, cx) }
     }
 
-    fn kind(&self, g: &Grouped, columns: &[Column]) -> String {
-        let category = self.item.category.as_ref();
-        format!("{}|{:?}|{}", corrupt(g), beast_keep(category, &g.listing.listed_item), joined(&values(&self.data, &g.listing.listed_item, category, columns)))
-    }
     fn six_sockets(&self) -> bool {
         use ItemCategory::*;
         !self.data.is_poe2() && matches!(self.item.category, Some(BodyArmour | Bow | Staff | Warstaff | TwoHandedAxe | TwoHandedMace | TwoHandedSword))
@@ -445,8 +444,8 @@ impl Panel {
         let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
         let mut listings: Vec<Grouped> = grouped.iter().filter(|g| coins.holds(&g.listing.price_currency)).cloned().collect();
         let in_coin = listings.len();
-        let bulk_sellers = if l.bulk { rows::bulk_seller_count(&listings, |g| self.kind(g, columns)) } else { 0 };
-        if l.bulk { listings = rows::bulk_only(&listings, |g| self.kind(g, columns)).into_iter().cloned().collect() }
+        if l.bulk { listings = rows::of_bulk_sellers(&listings).into_iter().cloned().collect() }
+        let bulk_sellers = if l.bulk { rows::sellers(&listings) } else { 0 };
 
         let ways = Ways::read(&grouped, &listings, self.can_sign_in());
         let marked: Vec<Vec<(String, Rating)>> = listings.iter().map(|g| profile.as_ref().map_or(vec![], |p| valdo::marks(&g.listing.listed_item, p))).collect();
@@ -467,40 +466,44 @@ impl Panel {
         width += marks as f64;
         let fit = cols::columns_that_fit(self.room() as f64, width, 1., columns.len()).min(columns.len());
 
-        let mut made = rows::group(&listings, now, &found.dropped, |g| {
-            let x = &g.listing;
-            let mut key = format!("{}|{:?}", corrupt(g), beast_keep(self.item.category.as_ref(), &x.listed_item));
-            if stack { key += &format!("|{:?}", x.stack_size) }
-            if level { key += &format!("|{:?}", x.item_level) }
-            if gem { key += &format!("|{:?}|{:?}", x.level, x.corrupt_level) }
-            if quality { key += &format!("|{:?}", x.quality) }
-            key + "|" + &joined(&values(&self.data, &x.listed_item, self.item.category.as_ref(), &columns[..fit]))
-        });
+        // Each has its own item and door, so only the same copies share a row: those came folded.
+        let mut made = rows::group(&listings, now, &found.dropped, |g| g.listing.id.clone());
         if worth.rates.divine.is_some() { rows::sort_by_value(&mut made, |r| worth.listing(&listings[r.members[0]].listing)) }
 
-        let mut per_seller: HashMap<&str, usize> = HashMap::new();
-        for r in &made {
-            let x = &listings[r.members[0]].listing;
-            if !x.account_name.is_empty() && !x.is_mine { *per_seller.entry(&x.account_name).or_default() += 1 }
+        // One row for each seller, their cheapest. The rest fold under it.
+        let counts = made.iter().any(|r| r.count > 1);
+        let mut at: HashMap<&str, usize> = HashMap::new();
+        let mut by_seller: Vec<Vec<Row>> = vec![];
+        for row in made {
+            let who = listings[row.members[0]].listing.account_name.as_str();
+            match at.get(who).filter(|_| !who.is_empty()) {
+                Some(n) => by_seller[*n].push(row),
+                None => { at.insert(who, by_seller.len()); by_seller.push(vec![row]) }
+            }
         }
-        let mut tones: HashMap<&str, Rgba> = HashMap::new();
+        let mut tones = 0;
+        let mut shown = vec![];
+        for mut theirs in by_seller {
+            if theirs.len() == 1 { shown.extend(theirs.pop().map(|r| (r, None, None))); continue }
+            let seller = Some((SELLERS[tones % SELLERS.len()], theirs.iter().map(|r| r.count).sum::<u32>()));
+            tones += 1;
+            let open = l.open.contains(&listings[theirs[0].members[0]].listing.account_name);
+            // Folded, the row says how many they have in all, not how many at this price.
+            if !open { theirs.truncate(1); theirs[0].count = 1 }
+            shown.extend(theirs.into_iter().enumerate().map(|(i, r)| (r, seller, (i == 0).then_some(open))));
+        }
         let mut lines = vec![];
-        for row in made.iter() {
+        for (row, seller, fold) in shown {
             let x = &listings[row.members[0]].listing;
-            let several = per_seller.get(x.account_name.as_str()).copied().unwrap_or(0);
-            let seller = (several > 1).then(|| {
-                let next = SELLERS[tones.len() % SELLERS.len()];
-                (*tones.entry(&x.account_name).or_insert(next), several)
-            });
             let in_range = found.range.as_ref().zip(found.prices.get(&x.id)).is_some_and(|(r, c)| row.dropped.is_none() && *c >= r.low && *c <= r.high);
             lines.push(Line {
                 cells: values(&self.data, &x.listed_item, self.item.category.as_ref(), &columns[..fit]),
-                in_range, seller,
+                in_range, seller, fold,
                 yours: worth.your_unit(x.price_amount, &x.price_currency).map(Into::into),
                 dots: if self.preset().filters.socket_colours.is_some() { socket_dots(&x.listed_item) } else { vec![] },
                 runes: if runes > 0 { rune_slots(&x.listed_item) } else { vec![] },
                 marks: marked[row.members[0]].clone(),
-                way: ways.of(x), row: row.clone(),
+                way: ways.of(x), row,
             });
         }
         let blank = self.is_blank();
@@ -508,12 +511,13 @@ impl Panel {
         let judged = if blank { insight::build(&[], |_| 1, &worth, now) } else { found.clone() };
         let warnings = if blank { vec!["No mods are ticked, so these listings can’t price this rare. Tick the mods that matter, then search.".into()] } else { judged.signals.iter().filter(|s| s.kind != insight::SignalKind::Old).map(|s| s.text.clone()).collect() };
         let mut table = Table {
-            any_yours: lines.iter().any(|l| l.yours.is_some()), counts: lines.iter().any(|l| l.row.count > 1),
+            // By all of them, so that nothing moves aside when a seller's open.
+            any_yours: listings.iter().any(|g| worth.your_unit(g.listing.price_amount, &g.listing.price_currency).is_some()), counts,
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
             columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, marks, ways, keeps, in_coin, bulk_sellers,
             all_shops: false, blank, snug: None, no_quality: false, no_sockets: false, terse: Terse::No, tags_need: 0.,
         };
-        table.all_shops = table.lines.iter().all(|l| table.listings[l.row.members[0]].listing.has_fee);
+        table.all_shops = table.listings.iter().all(|g| g.listing.has_fee);
         // With no mods to show there is room for how much is for sale at each price.
         if table.counts && table.fit == 0 { table.ways.bar(table.lines.iter().map(|l| l.row.count).max().unwrap_or(1)) }
         if self.used(&table) > self.room() { table.ways.bar(1) }
@@ -598,6 +602,13 @@ impl Panel {
     #[cfg(test)]
     pub(crate) fn can_ask_again(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.search.stage() == woke_net::trade::ask::Stage::Ready) }
     #[cfg(test)]
+    pub(crate) fn open_sellers(&mut self, cx: &mut Context<Self>) {
+        if let Some(l) = self.listings.as_mut() { l.open = l.table.listings.iter().map(|g| g.listing.account_name.clone()).collect() }
+        self.recount(cx);
+    }
+    #[cfg(test)]
+    pub(crate) fn asks_shown(&self) -> Vec<f64> { self.listings.as_ref().map_or(vec![], |l| l.table.lines.iter().map(|x| l.table.listings[x.row.members[0]].listing.price_amount).collect()) }
+    #[cfg(test)]
     pub(crate) fn is_silent(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.table.view.no_answer) }
     #[cfg(test)]
     pub(crate) fn is_bulk(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.bulk) }
@@ -654,17 +665,16 @@ impl Panel {
 
     /// Bulk and the currency chip filter what's loaded, so they load on until enough show.
     fn load_enough(&mut self, spot: Spot, cx: &mut Context<Self>) {
-        let (data, category) = (self.data.clone(), self.item.category.clone());
+        let category = self.item.category.clone();
         let Some(l) = self.listings.as_ref() else { return };
-        let (want, picked, columns, collapse, same) = (l.want.clone(), l.coins, l.columns.clone(), l.query.collapse_merchant, l.query.same.clone());
+        let (want, picked, collapse, same) = (l.want.clone(), l.coins, l.query.collapse_merchant, l.query.same.clone());
         let job = l.search.load_more(usize::MAX, move |v| {
             let (bulk, keep, coins) = *want.lock().unwrap_or_else(|e| e.into_inner());
             // Put off meanwhile, or the search has to wait: these would be the older one's pages.
             if v.limit_wait.is_some() || !match spot { Spot::Bulk => bulk, Spot::Keep => keep, _ => coins == picked } { return true }
             let all: Vec<Grouped> = woke_net::trade::listing::fold_seller_listings(&v.listings, collapse, &*same).into_iter()
                 .filter(|g| coins.holds(&g.listing.price_currency) && (!keep || beast_keep(category.as_ref(), &g.listing.listed_item).is_some())).collect();
-            if !bulk { return all.len() >= currency::ENOUGH }
-            rows::bulk_seller_count(&all, |g| format!("{}|{}", corrupt(g), joined(&values(&data, &g.listing.listed_item, category.as_ref(), &columns)))) >= rows::BULK_ENOUGH
+            if bulk { rows::sellers(rows::of_bulk_sellers(&all)) >= rows::BULK_ENOUGH } else { rows::sellers(&all) >= currency::ENOUGH }
         });
         self.after(job, move |this, note, cx| {
             let still = this.listings.as_ref().is_some_and(|l| match spot { Spot::Bulk => l.bulk, Spot::Keep => l.keep, _ => l.coins == picked });
@@ -678,6 +688,14 @@ impl Panel {
         let on = l.bulk;
         self.recount(cx);
         if on { self.load_enough(Spot::Bulk, cx) }
+    }
+    /// Shows a seller's other listings under their cheapest, or folds them.
+    pub(crate) fn toggle_seller(&mut self, i: usize, cx: &mut Context<Self>) {
+        let Some(l) = self.listings.as_mut() else { return };
+        let Some(line) = l.table.lines.get(i).filter(|x| x.fold.is_some()) else { return };
+        let who = l.table.listings[line.row.members[0]].listing.account_name.clone();
+        if !l.open.remove(&who) { l.open.insert(who); }
+        self.recount(cx);
     }
     pub(crate) fn toggle_keep(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.listings.as_mut() else { return };
@@ -973,7 +991,7 @@ impl Panel {
             // Longer than its column: it starts over the empty end of the one before.
             "sockets" => div().w_full().flex().justify_end().child(div().flex_none().child(told("head-sockets", "Sockets. Gold: all six linked. Blue: six sockets, not all linked.", right(word("Sockets"))))).into_any_element(),
             _ => right(word(match w { "stack" => "Stock", "level" => "iLvl", "gem" => "Level", _ if self.says_quality(t) => "Quality", _ => "Q" })),
-        }, stats, div().when(names, |d| d.relative().w_full().h_full().flex().items_center().justify_between().children(inside).child(div().pl(px(8.)).child(word("Seller")))).child(told("head-listed", "Point at any row to light up that seller's other listings. Sellers with several listings get a colour and a count.", div().px(px(8.)).child(word("Listed")).into_any_element())).into_any_element()).h(look::tall(21.)).border_b_1().border_color(LINE_STRONG))
+        }, stats, div().when(names, |d| d.relative().w_full().h_full().flex().items_center().justify_between().children(inside).child(div().pl(px(8.)).child(word("Seller")))).child(told("head-listed", "One row for each seller: their cheapest. A row with a count opens to that seller's other listings.", div().px(px(8.)).child(word("Listed")).into_any_element())).into_any_element()).h(look::tall(21.)).border_b_1().border_color(LINE_STRONG))
             .children(outside).children(self.mark_spot(woke_price::frame::Stop::Listings)).into_any_element()
     }
 
@@ -1003,7 +1021,8 @@ impl Panel {
     fn sold_by(&self, l: &Listings, line: &Line) -> String {
         let of = &l.table.listings[line.row.members[0]];
         let mut words = if of.listing.is_mine { "Your own listing".to_owned() } else { format!("Sold by {}", of.listing.account_name.split('#').next().unwrap_or("")) };
-        if let Some((_, n)) = line.seller { words += &format!(", with {n} rows here") }
+        if let Some((_, n)) = line.seller { words += &format!(", with {n} listings here") }
+        if let Some(open) = line.fold { words += if open { ". Click to fold them." } else { ". Click to see them all." } }
         // What the verdict makes of a row, where the item itself has less to say.
         if !super::item_tip::has_item_tip(&self.data, &of.listing.listed_item) && let Some(more) = line.row.title(of) { words = format!("{words}\n{more}") }
         words
@@ -1058,7 +1077,8 @@ impl Panel {
             .when(tight, |d| d.pl(px(2.)).when(t.columns.len() > t.fit, |d| d.ml(-look::wide(MORE))))
             .when(x.is_mine && self.seller == Seller::No, |d| d.child(div().px(px(4.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")))
             .children(status.filter(|_| !tight).map(|s| div().debug_selector(|| format!("away-{i}")).flex_none().size(px(6.)).rounded_full().bg(s)))
-            .children(line.seller.filter(|_| !tight).map(|(tone, n)| div().placed(("seller-n", i)).flex_none().text_color(tone).child(format!("×{n}"))))
+            .children(line.seller.filter(|_| !tight).map(|(tone, n)| div().placed(("seller-n", i)).flex_none().flex().items_center().gap(px(3.)).text_color(tone)
+                .children(line.fold.map(|open| woke_ui::theme::icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, px(10.)))).when(line.fold.is_some(), |d| d.child(format!("×{n}")))))
             .child(match said { Some(name) => name.into_any_element(), None => time.into_any_element() });
         // Settings: a name on every line. Your own says "You".
         let last = match self.seller {
@@ -1086,6 +1106,9 @@ impl Panel {
             }))).into_any_element(),
         }, stats, last.into_any_element())
             .placed(("listing", i)).debug_selector(|| format!("listing-{i}")).children(woke_ui::places::word(|| x.account_name.clone())).relative().border_b_1().border_color(LINE_SOFT).opacity(fade).hover(|s| s.bg(ACCENT_SOFT).opacity(fade.max(0.85)))
+            .when(line.fold.is_some(), |d| d.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.toggle_seller(i, cx))))
+            // An open seller's rows are one block.
+            .when_some(line.seller.filter(|_| line.fold != Some(false)), |d, (tone, _)| d.bg(Rgba { a: 0.06, ..tone }))
             .when(lit && line.seller.is_some(), |d| d.bg(Rgba { a: 0.14, ..line.seller.map_or(LOWER, |s| s.0) }))
             .when(line.in_range, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             .tooltip(super::item_tip::inspect::with_menu(super::listing_tip::listing_tip(self.data.clone(), x.listed_item.clone(), self.sold_by(l, line))))

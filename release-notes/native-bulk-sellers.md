@@ -1,1 +1,3 @@
-- **Price check:** searches show all of a seller's listings, not only the cheapest one: copies at one price are one row with how many there are. Bulk works again on maps, waystones and gear, where it always came up empty. The setting "Show indication on collapsed listings" is gone, as every search does it now.
+- **Price check:** the table has one row per seller, their cheapest. A seller with more has a count: click the row to see their other listings, each with its own price and item. Prices still count each seller once.
+- **Bulk:** works again on maps, waystones and gear, where it always came up empty. It shows sellers with 2 or more listings.
+- The setting "Show indication on collapsed listings" is gone, as every search does it now.
