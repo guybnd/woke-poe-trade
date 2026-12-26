@@ -96,14 +96,14 @@
               </div>
             </template>
             <!-- Folds to its heading with a count; kept as you left it (ui/fold.ts). -->
-            <div class="w-group-label" :class="$style.tipsHead">
+            <div v-if="mech.tips.length" class="w-group-label" :class="$style.tipsHead">
               <WFoldHead fold="mechanics-tips">
                 Rules of thumb <span class="w-faint" :class="$style.count">{{ mech.tips.length }}</span>
                 <!-- Remove when WOKEPOET-156 rewrites the guide for 3.30. -->
                 <span v-if="!poe2" class="w-chip" :class="$style.verChip" title="Written for 3.29: many mechanics change in 3.30, and this guide is being updated." data-guide-version>3.29</span>
               </WFoldHead>
             </div>
-            <ul v-if="tipsOpen" class="w-slot" :class="$style.tips">
+            <ul v-if="tipsOpen && mech.tips.length" class="w-slot" :class="$style.tips">
               <li v-for="tip in mech.tips" :key="tip">{{ tip }}</li>
             </ul>
           </div>

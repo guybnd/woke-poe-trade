@@ -31,7 +31,7 @@ export function mechanicCard (m: Mechanic, ctx: LookupContext, items: readonly P
   }
   if (!sections.length) sections.push({ text: ['No poe.ninja prices for it yet.'] })
   else if (sections.every(s => s.rows?.every(r => r.note === 'est.'))) sections.unshift({ text: ["No poe.ninja prices for it yet: est. is what it sold for in the last league's first days."] })
-  sections.push({ text: m.tips })
+  if (m.tips.length) sections.push({ text: m.tips })
   return {
     id: `poe2-mechanic:${m.id}`,
     group: 'Atlas',

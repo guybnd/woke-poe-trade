@@ -1,1 +1,1 @@
-- League mechanics: the Ritual tip on deferring had it backwards. It now says to defer what you can't afford yet, in both games. The Abyss omens and Delirium area level tips in PoE 2 are easier to read.
+- League mechanics: the Rules of thumb are rewritten for both games, with real advice for Ritual, Conquerors, Expedition, Abyss and more. Mechanics with nothing useful to say no longer show the section.
