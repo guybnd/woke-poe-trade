@@ -69,6 +69,7 @@ impl Offers for Drops {
         }
         if c.sections.is_empty() { c = c.section(Section::line("No poe.ninja prices for it yet.")) }
         else if guessed { c.sections.insert(0, Section::line("No poe.ninja prices for it yet: est. is what it sold for in the last league's first days.")) }
-        vec![c.section(Section::text(m.tips.clone())).actions((cx.on)(TOOL).then(|| Action::tool("Open League mechanics", TOOL)))]
+        if !m.tips.is_empty() { c = c.section(Section::text(m.tips.clone())) }
+        vec![c.actions((cx.on)(TOOL).then(|| Action::tool("Open League mechanics", TOOL)))]
     }
 }
