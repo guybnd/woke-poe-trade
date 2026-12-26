@@ -355,6 +355,7 @@ import { clearDriverCaches } from '@/web/woke/price-insight/drivers'
 import { AppConfig, rootFontPx } from '@/web/Config'
 import { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { ItemFilters, FilterOrGroup } from '../filters/interfaces'
+import { nameAtTier } from '../filters/waystone-tier'
 import { ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import { ItemCategory } from '@/parser/meta'
@@ -1558,7 +1559,7 @@ export default defineComponent({
         return !!r && !r.disabled && r.value === 'normal' &&
           !!searchResult.value && listSettled.value && !props.stale && searchResult.value.total < FEW_WHITES
       }),
-      whiteBase: computed(() => props.item.info.name),
+      whiteBase: computed(() => nameAtTier(props.item.info.name, props.filters.mapTier)),
       // The rarity lives on the check's live filters, not on this search's copy.
       searchAnyRarity: () => {
         holdVerdictHeight()
@@ -1602,7 +1603,7 @@ export default defineComponent({
       rateLimited,
       showSeller: computed(() => widget.value.showSeller),
       makeTradeLink,
-      suggestName: () => proposeSearchName(props.item, props.stats),
+      suggestName: () => proposeSearchName(props.item, props.stats, props.filters.mapTier),
       openTradeLink () {
         showBrowser(makeTradeLink())
         ctx.emit('reset')

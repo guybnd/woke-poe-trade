@@ -1,7 +1,8 @@
 //! Saving a search among the player's trade searches (trade-searches/widget.ts,
 //! propose-name.ts and SaveSearchButton.vue): what the box offers, and what
 //! saving does to the saved window. PoE 2's list is that window's own `poe2`.
-use crate::{FilterOrGroup, FilterTag};
+use crate::{FilterNumeric, FilterOrGroup, FilterTag};
+use crate::filters::waystone;
 use crate::filters::pick_list::locale_cmp;
 use regex::Regex;
 use serde_json::{Value, json};
@@ -197,7 +198,7 @@ pub fn short_label(text: &str) -> String {
 }
 
 /// What you'd call the item: a unique or gem by name, anything else with its first two ticked mods.
-pub fn propose_name(item: &ParsedItem, stats: &[FilterOrGroup]) -> String {
+pub fn propose_name(item: &ParsedItem, stats: &[FilterOrGroup], map_tier: Option<FilterNumeric>) -> String {
     let name = &item.info.name;
     let whole = |n: f64| n != 0.;
     let clip = |s: String| if s.chars().count() > LONGEST { format!("{}\u{2026}", s.chars().take(LONGEST - 1).collect::<String>().trim_end()) } else { s };
@@ -207,6 +208,8 @@ pub fn propose_name(item: &ParsedItem, stats: &[FilterOrGroup]) -> String {
     if let Some(level) = item.gem_level {
         return clip(match item.quality.filter(|q| whole(*q)) { Some(q) => format!("{name} {level}/{q}"), None => format!("{name} {level}") });
     }
+    // A waystone's name has its tier: the one searched.
+    if waystone::tier_of(name).is_some() { return waystone::name_at_tier(name, map_tier).into_owned() }
     if let Some(tier) = item.map_tier { return clip(format!("{name} T{tier}")) }
     let mut labels: Vec<String> = Vec::new();
     for s in stats {

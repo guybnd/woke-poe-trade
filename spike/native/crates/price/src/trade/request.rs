@@ -7,7 +7,7 @@ use crate::Error;
 use crate::filters::pseudo::maps::KIND_FAMILIES;
 use crate::filters::resolve::{ids_of, pseudo_by_ref};
 use crate::filters::types::*;
-use crate::filters::{pickers, poe2 as poe2_rows};
+use crate::filters::{pickers, poe2 as poe2_rows, waystone};
 use serde_json::{Map, Value, json};
 use woke_core::data::{GameData, Stat, StatOrGroup};
 use woke_core::js;
@@ -186,6 +186,8 @@ pub fn search_request(data: &GameData, filters: &ItemFilters, stats: &[FilterOrG
     if let Some(sub) = search.sub.as_ref().filter(|s| !s.disabled) {
         search = &sub.search;
     }
+    let searched = waystone::at_tier(search, filters.map_tier);
+    let search = &*searched;
     let set = |v: &Option<String>| js::filled(v.as_deref()).map(str::to_owned);
     if let Some(name) = set(&search.name_trade).or(set(&search.name)) {
         query["name"] = with_disc(&name, search.discriminator_trade.as_ref());

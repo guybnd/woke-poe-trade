@@ -90,6 +90,7 @@ const PROPERTIES: Record<string, { label: string, read: Reader, showOnly?: boole
 }
 
 const LABELS: Array<[RegExp, string]> = [
+  [/^# Modifiers$/, 'Mods'],
   // "Gain #% of Physical Damage as Extra Fire Damage": the element is the word that differs.
   [/as Extra Fire Damage/i, '→Fire'],
   [/as Extra Cold Damage/i, '→Cold'],

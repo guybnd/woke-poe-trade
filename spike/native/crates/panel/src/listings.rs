@@ -1202,7 +1202,7 @@ impl Panel {
                 .child(if merchant { "No listings from Merchant sellers." } else { "No listings." })
                 .when(merchant, |d| d.child(everyone(cx)))))
             .when_some(whites, |d, n| {
-                let base = &self.item.info.name;
+                let base = woke_price::filters::waystone::name_at_tier(&self.item.info.name, self.preset().filters.map_tier);
                 d.child(self.notice_of(if n == 0. { format!("No white {base} listed{}.", if merchant { " by Merchant sellers" } else { "" }) } else { format!("Only {n} white {base} listed.") })
                     .child(div().placed("any-rarity").text_color(ACCENT).cursor_pointer().tooltip(tip("Set the rarity chip to Any and search again: magic and rare copies of this base too, which may carry mods."))
                         .child("Search any rarity").on_click(cx.listener(|this, _, _, cx| this.any_rarity(cx))))
