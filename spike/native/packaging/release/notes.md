@@ -4,9 +4,10 @@
 
 - **The loot filter opens again, in PoE 1 and PoE 2.** 2.0.0 came without the filter's tables and said "The filter's tables didn't load". Its sounds were missing too.
 - **PoE 1:** the atlas tree has its built-in copy again, for when the newest one can't be downloaded.
-- **PoE 2 price check:** three Grip of Kulemak mods were missing from its list. Its mods can be unticked and take ranges, and unrevealed desecrated mods are searched by how many there are.
+- **PoE 2, Grip of Kulemak:** three of its mods were missing from the price check. All of them are lines like any other mod now, under each lord's heading, and can be unticked and take ranges. Unrevealed desecrated mods are searched by how many there are.
 - **Price card:** a long list beside it, such as Forgemarks & Bloodmarks, no longer runs off the bottom of the screen, and its heading stays on one line.
 - **Price check:** the Merchant Only panel stays open while you move the mouse to it.
+- **PoE 2, waystones:** the Waystone Tier box finds the tier you set, 1 to 16; changing it used to find nothing. With the box off, every tier is searched. Rare and magic waystones have a "# Modifiers" row, on by itself from 8 mods, and a Mods column in the listings.
 
 If you have 2.0.0, this comes in by itself. Everything below is for who comes from 1.330.47.
 
