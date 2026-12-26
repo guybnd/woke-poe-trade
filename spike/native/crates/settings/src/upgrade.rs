@@ -234,6 +234,8 @@ fn steps(game: Game, config: &mut Value, now: i64) -> Done {
     fold_into_sessions(game, config)?;
     new_windows(game, config, now);
     for w in windows_mut(config).iter_mut().filter(|w| is(w, "woke-megalo")) {
+        // Damaged into text, there is no flag to take out: no reason to give up the whole file.
+        if w["wmFlags"].is_string() { continue }
         list(&mut w["wmFlags"], "a window's flags")?.retain(|f| f != "menu::skip");
     }
     for w in windows_mut(config).iter_mut().filter(|w| is(w, crate::NET_WORTH)) { remove(w, "runHotkey") }
