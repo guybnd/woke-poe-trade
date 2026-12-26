@@ -1733,8 +1733,10 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
     let again: usize = std::env::var("ACTS_AGAIN").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
     // `ACTS_ESC=30`: only the step "Escape, and D right after it", 1 to 12 ms after, so many times over.
     let escs: usize = std::env::var("ACTS_ESC").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
+    // `ACTS_LATE_ESC=40`: only Escape 20 ms after the check's key, in a game that copies after 60 ms, so many times over.
+    let late: usize = std::env::var("ACTS_LATE_ESC").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
     for (what, moves, pinned) in [("on one item", false, false), ("the mouse on another item for the second", true, false), ("with another check pinned", false, true)] {
-        if again > 0 || escs > 0 { break }
+        if again > 0 || escs > 0 || late > 0 { break }
         for lag in [15u64, 60] {
             for gap in [20u64, 80, 400] {
                 t.fresh();
@@ -1809,7 +1811,7 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
     let dropped = |s: &[String]| std::env::var_os("WOKE_WINE").is_some() && s.iter().any(|l| l.contains("Ctrl is up already as the overlay opens"));
     // Pressed again as the first copy ends and the overlay is on its way, is refused the front, or gets it the other way.
     for (way, tell) in [("", "refuse off"), (", the overlay refused the front", "refuse on"), (", with the ordinary way off", "refuse plain")] {
-        if escs > 0 { break }
+        if escs > 0 || late > 0 { break }
         if again > 0 && std::env::var("ACTS_WAY").is_ok_and(|w| !way.contains(&w)) { continue }
         t.tell("bare on");
         let (mut wrong, mut tries, mut bare, mut lost) = (vec![], 0, 0, 0);
@@ -1866,6 +1868,7 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
     t.tell("bare on");
     let afters: Vec<u64> = if escs > 0 { (0..escs).flat_map(|_| 1..=12).collect() } else { vec![2, 6, 12, 20, 35, 60, 120] };
     for (way, tell) in [("", "refuse off"), (", the check without the keyboard", "refuse on")] {
+        if late > 0 { break }
         let mut wrong = vec![];
         for after in &afters {
             t.fresh();
@@ -1903,6 +1906,7 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
     if escs > 0 { t.tell("refuse off"); return ITEM.lock().unwrap().clear() }
     // Ctrl let go while the check is up: D is the game's from then on.
     for (way, tell) in [("", "refuse off"), (", the check without the keyboard", "refuse on")] {
+        if late > 0 { break }
         t.fresh();
         t.tell(tell);
         put_text(t.game, "MINE");
@@ -1930,13 +1934,17 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
     // Escape while the game still copies: the check stays shut, and its key works the next time. With the keys in the app's
     // log, so that it shows whether Windows told of that Escape. ACTS_KEYS=off: without, as that asks Windows for the keys anew.
     if std::env::var("ACTS_KEYS").as_deref() != Ok("off") { t.tell("keys on") }
-    for (escape, lag) in [(20u64, 60u64), (60, 300), (100, 120)] {
+    let tries = if late > 0 { vec![(20u64, 60u64); late] } else { vec![(20, 60), (60, 300), (100, 120)] };
+    for (n, (escape, lag)) in tries.into_iter().enumerate() {
         t.fresh();
         put_text(t.game, "MINE");
         *ITEM.lock().unwrap() = items[0].clone();
         LAG.store(lag, Ordering::Relaxed);
         got();
         said();
+        // Many times over: at another moment of Windows' own clock each time, which goes on every 15.6 ms.
+        let before = Instant::now();
+        while late > 0 && before.elapsed() < Duration::from_millis(n as u64 % 16) { std::hint::spin_loop() }
         let from = Instant::now();
         keys(&[(VK_CONTROL, true), (d, true)]);
         while from.elapsed() < Duration::from_millis(escape / 2) { std::hint::spin_loop() }
@@ -1957,6 +1965,7 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
         t.say(&format!("Escape {escape} ms after the check's key, in a game that copies after {lag} ms: no check comes, the game hears one Escape at most, the clipboard is put back, and the next press checks"), shut_ && escapes == 1 && g.iter().filter(|k| *k == "+C").count() == 1 && heard && clip == "MINE" && next && t.free(&BTreeSet::from([VK_ESCAPE.0])).is_ok(), format!("shut: {shut_}, {now}, clipboard {:?}, the next one: {next}, game {g:?}, {:?}", clip.lines().next().unwrap_or(""), s.iter().filter(|l| l.contains("Escape")).collect::<Vec<_>>()));
     }
     t.tell("keys off");
+    if late > 0 { LAG.store(0, Ordering::Relaxed); return ITEM.lock().unwrap().clear() }
     // One item after the other with Ctrl held all along, the check of the first shut by Escape.
     t.fresh();
     put_text(t.game, "MINE");
