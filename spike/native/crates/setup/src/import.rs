@@ -87,7 +87,7 @@ pub(crate) fn settings_of(from: &Path) -> Result<Source, String> {
     for ms in [100, 250, 500, 0] {
         match read_text(&file) {
             Ok(t) if is_config(&t) => return check(t),
-            Ok(_) => last = "The settings file there is damaged. Start today's app once: it puts its own copy back.".into(),
+            Ok(_) => last = "The settings file there is damaged. Start the app you had once: it puts its own copy back.".into(),
             Err(e) if e.missing() => return Err("There are no settings in that folder.".into()),
             Err(e) => last = format!("Couldn't read the settings there: {}", e.said),
         }
@@ -99,7 +99,7 @@ pub(crate) fn settings_of(from: &Path) -> Result<Source, String> {
 pub(crate) fn check(text: String) -> Result<Source, String> {
     let config = parse(&text).ok_or("The settings file there is damaged.")?;
     let is = |v: &Value, n: i64| v.as_f64() == Some(n as f64);
-    let old = "Those settings are from an older version. Update today's app, start it once and try again.";
+    let old = "Those settings are from an older version. Update the app you had, start it once and try again.";
     let new = "Those settings are from a newer version than this app knows.";
     let compare = |v: &Value, n: i64| if v.as_f64().is_some_and(|v| v > n as f64) { new } else { old };
     if !is(&config["configVersion"], CONFIG_VERSION) {
@@ -131,7 +131,7 @@ pub(crate) fn apart(from: &Path, kept: &Path) -> Result<(), String> {
     let real = |p: &Path| std::fs::canonicalize(p).map_err(|e| Fail::new(e, "realpath", Some(p), None).said);
     let (a, b) = (real(from)?, real(kept)?);
     if a.starts_with(&b) || b.starts_with(&a) {
-        return Err("That is this app's own folder. Pick the one today's app uses.".into());
+        return Err("That is this app's own folder. Pick the one of the app you had.".into());
     }
     Ok(())
 }
