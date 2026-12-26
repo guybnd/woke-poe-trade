@@ -329,7 +329,7 @@ jobs:
           WOKE_NATIVE_ASSETS: out/assets
           WOKE_NATIVE_KEPT: out/kept
       # Only the modules this branch changed and those that show their results. All of them: native-release.yml.
-      - run: node tools/affected.mjs --run --no-check --profile quick --else "$BEFORE"
+      - run: node tools/affected.mjs --run --no-check --profile quick --base 695674033
         id: picked
         env:
           BEFORE: ${{ github.event.before }}
@@ -474,3 +474,36 @@ jobs:
         with:
           name: loot
           path: spike/native/out/draws/loot
+  standin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: standin-linux-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: standin-linux-
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libxcb1-dev libx11-xcb-dev libfontconfig-dev libfreetype-dev libasound2-dev libssl-dev clang cmake
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: renderer
+      - run: node tools/assets/pack.mjs
+      - run: cargo build -p woke-panel --example stand_in
+      - run: |
+          export TMPDIR=$PWD/out/standin; mkdir -p "$TMPDIR"
+          node tools/test/fake/stand-in.mjs --only seller-row-opens,listing-texts,listing-texts/scrolled,exchange-and-bulk-stay
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: standin
+          path: |
+            spike/native/out/standin/**/*.png
+            spike/native/out/standin/**/*.txt
