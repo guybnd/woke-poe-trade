@@ -1,7 +1,7 @@
 # Automated in-game testing
 
 The toolkit's checks, so a change is tested before anyone opens the game.
-Five layers, all run by CI on every pull request (`.github/workflows/test.yml`),
+Five layers. CI runs the first three on every pull request (`.github/workflows/test.yml`),
 except that a pull request touching only the website skips them, and master runs
 everything after a merge, at most every 2 hours:
 
@@ -10,8 +10,8 @@ everything after a merge, at most every 2 hours:
 | Unit tests | `renderer/test` (vitest) | Item parsing, map stash regex against every map mod, campaign route walked end to end, Client.txt parsing (farming, mechanics, lab, trade whispers), loot filter parse/match/edits, poe.ninja, trade insight, essences, boss runs, league-start investments |
 | OCR tests | `testing/vision` (vitest) | the app's text reader reading map tooltips and essence monoliths from screenshots |
 | Fake-game tests | `testing/e2e` (Playwright) | The real app on a fake Path of Exile: hotkeys, clipboard, Client.txt, screenshots, the overlay, settings on disk |
-| Performance checks | `testing/perf` (Playwright) | Every module on: startup, idle in a map, opening the overlay, price check, memory, against budgets (see perf/README.md) |
-| Real Electron smoke test | `testing/electron` (`npm run test:electron`, under `xvfb-run`) | The actual Electron app laid out like the installer: overlay page loads and mounts, `<webview>` loads a page, Electron process count and memory against `electron/budgets.json`. Catches Electron upgrades and Chromium switches the browser-based tests can't see |
+| Performance checks, by hand only | `testing/perf` (Playwright) | Every module on: startup, idle in a map, opening the overlay, price check, memory, against budgets (see perf/README.md) |
+| Real Electron smoke test, by hand only | `testing/electron` (`npm run test:electron`, under `xvfb-run`) | The actual Electron app laid out like the installer: overlay page loads and mounts, `<webview>` loads a page, Electron process count and memory against `electron/budgets.json`. Catches Electron upgrades and Chromium switches the browser-based tests can't see |
 
 ## The fake game
 

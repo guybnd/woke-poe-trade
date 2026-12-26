@@ -4,9 +4,8 @@ description: >
   package.json and lockfile, so most jobs skip npm ci (a package.json out of
   step with its lock misses the cache and fails npm ci, as before). main's
   install skips its scripts and Electron's binary (the fake game and the type
-  check don't need them); the Windows package job installs main in full on
-  its own. Saved right after the install, so what a job adds later (Electron's
-  binary in game-checks) never lands in the cache. Run after checkout and
+  check don't need them); release.yml installs main in full on its own. Saved
+  right after the install, so what a job adds later never lands in the cache. Run after checkout and
   setup-node. On a self-hosted runner (scripts/pc-runner.ps1) the installs
   stay in the workspace between runs instead, and npm ci runs only when a
   package.json or lockfile changed.
