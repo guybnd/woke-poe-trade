@@ -312,8 +312,10 @@ impl SettingsWindow {
         let tells = r.tells.as_ref().map(|f| f(&see));
         let options = !self.in_setup;
         let quiet = options && matches!(r.control, Control::Note) && r.status.is_none() && r.beside.is_empty() && shown.is_none() && (!r.hint.is_empty() || r.label.ends_with('.'));
-        let label = div().relative().flex().flex_wrap().items_center().gap(px(8.)).when(options, |d| d.text_size(LG).line_height(relative(1.33)).text_color(NAME)).when(quiet, |d| d.text_size(SM).text_color(DIM)).children(r.art.as_ref().map(|(picture, line)| div().flex().flex_none().items_center().gap(px(5.)).child(div().w(px(3.)).h(woke_ui::look::tall(22.)).when_some(*line, |d, ink| d.bg(ink))).child(div().size(px(20.)).children(picture.as_ref().map(|p| woke_ui::widgets::item_picture(p, 20.))))))
-            .children(word(|| r.label.clone())).child(div().min_w_0().child(words(&r.label))).children(hint(id(format!("{}-hint", cell.key)), tells.as_deref().unwrap_or(&r.hint)))
+        let label = div().relative().flex().flex_wrap().items_center().gap(px(8.)).when(options, |d| d.text_size(LG).line_height(relative(1.33)).text_color(NAME)).when(quiet, |d| d.text_size(SM).text_color(DIM))
+            // A long name breaks and keeps its ? beside it, not on a line of its own.
+            .child(div().flex().items_center().gap(px(8.)).min_w_0().children(r.art.as_ref().map(|(picture, line)| div().flex().flex_none().items_center().gap(px(5.)).child(div().w(px(3.)).h(woke_ui::look::tall(22.)).when_some(*line, |d, ink| d.bg(ink))).child(div().size(px(20.)).children(picture.as_ref().map(|p| woke_ui::widgets::item_picture(p, 20.))))))
+            .children(word(|| r.label.clone())).child(div().min_w_0().child(words(&r.label))).children(hint(id(format!("{}-hint", cell.key)), tells.as_deref().unwrap_or(&r.hint)).map(|h| div().flex_none().child(h))))
             .when(r.restart, |d| d.child(div().flex_none().px(px(6.)).border_1().border_color(WARN).rounded(px(2.)).body(XS).line_height(woke_ui::look::tall(16.)).text_color(WARN).child("Restart to apply")));
         let left = div().flex().flex_col().min_w_0().when(!r.wide, |d| d.flex_1()).when(!r.label.is_empty(), |d| d.child(label))
             .children(shown.map(|t| { let t = words(&t).replace("\n• ", if options { " " } else { "\n• " }); div().relative().mt(px(2.)).body(SM).line_height(relative(1.4)).text_color(DIM).children(word(|| t.clone())).child(t) }));
