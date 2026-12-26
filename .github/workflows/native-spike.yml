@@ -312,6 +312,7 @@ jobs:
         working-directory: renderer
       - run: node tools/assets/pack.mjs
       - run: tzutil /s "AUS Eastern Standard Time"
+        shell: cmd
       - run: cargo test --profile quick --no-fail-fast -p woke-search -p woke-settings-window
   # Every answer against today's app.
   test:
