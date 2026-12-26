@@ -54,6 +54,12 @@ const oneStat = (f, oneNumber) => Object.values(f.trade?.ids ?? {}).flat().some(
 // The kinds the price check searches by (the rest, Crucible trees, Sanctum,
 // Ultimatum, Delve and such, the file never had): ids of other kinds are left out.
 export const KEPT_KINDS = new Set(['explicit', 'implicit', 'fractured', 'enchant', 'crafted', 'imbued', 'veiled'])
+// Options that need no line, so the refresh doesn't ask for one:
+// - what Breach grafts did ("Uses level # Falling Crystals"): since 3.30 their
+//   item class is RemovedItem, and nobody has one listed;
+// - "Area contains Alva": only on Valdo maps (26 Dec 2026: all 2,062 listed),
+//   whose panel shows every mod by its text and doesn't search by it.
+const NEEDS_NO_LINE = new Set(['implicit.pseudo_graft_skill_gem', 'explicit.stat_3187151138|3'])
 const keptIds = (trade) => Object.entries(trade?.ids ?? {}).filter(([k]) => KEPT_KINDS.has(k))
 
 // Map mods the game reworded: the old wording no longer rolls (the trade site
@@ -251,6 +257,7 @@ export function refreshStats (prev, fresh, tradeStats, oneNumber = new Set()) {
   for (const [id, text] of tradeStats) {
     if (!id.includes('|') || !KEPT_KINDS.has(id.split('.')[0])) continue
     const [base, raw] = id.split('|')
+    if (NEEDS_NO_LINE.has(base) || NEEDS_NO_LINE.has(id)) continue
     const value = Number(raw)
     if (lineOptions.has(base)) {
       if (byId.has(id) || byWording.has(wkey(text))) continue
