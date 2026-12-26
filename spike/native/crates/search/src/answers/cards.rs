@@ -108,7 +108,7 @@ pub fn by_map(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let mut out = vec![];
     if on && letters_of(typed) >= 4 && (starts("Scrying", typed) || starts("Scry", typed)) {
         out.push(Card::new("scrying-window", GROUP, "Scrying", "Which map to scry, by the cards a Scrying Orb adds per map", "fas fa-eye").tip(Tip::of("Scrying Orb"))
-            .section(Section::line("A Scrying Orb names a map. Used on a map on your Atlas, that map's own divination cards become the named map's. The Scrying window ranks maps by what that adds per map you run, with the orb's price from trade and a Buy link."))
+            .section(Section::line("A Scrying Orb names a map. Use it on a map on your Atlas to swap that map's div cards for the named map's."))
             .action(Action::tool("Open Scrying", SCRYING)));
     }
     let q = one_line(&fold_accents(typed).to_lowercase());
@@ -142,6 +142,6 @@ fn map_card(w: &World, drops: &CardDrops, map: &str, scry: bool, cx: &Cx) -> Car
     Card::new(format!("map-cards:{map}"), GROUP, format!("{label}: {}", crate::text::count(m.cards.len(), "card")), sub, "fas fa-map").title(map).tip(Tip::of(map))
         .section(Section::rows(rows).label(format!("Cards in {label}{}", m.tier.map_or(String::new(), |t| format!(" (tier {t})")))))
         .sections(about.map(|a| Section::line(format!("About {a} per card from this map's list. 1 in N: how many of this map's own cards it takes, on average, to get that one."))))
-        .section(Section::line("Sources: Divcord, weights from the Prohibited Library (by drop weight; cards from bosses and league content are not counted). Prices are poe.ninja's, per card."))
+        .section(Section::line("Cards from Divcord, drop weights from the Prohibited Library, prices from poe.ninja. Boss and league cards aren't counted."))
         .actions(best.map(|b| Action::search(format!("Look up {}", b.0), &b.0))).actions(orb.then(|| Action::open("Scry it", SCRYING, map))).action(Action::url("Divcord", page))
 }

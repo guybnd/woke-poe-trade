@@ -646,8 +646,8 @@ impl Side {
         let keep = a.keep.map(|k| self.small().placed("keep").flex().items_center().gap(self.z(6.)).px(self.z(12.)).py(self.z(5.)).text_color(UP).when(n > 0, |d| d.border_b_1().border_color(LINE))
             .child(icon('\u{f1b8}', SM * self.k())).child(format!("{k}% chance this beast isn't used up"))
             .tooltip(tip(format!("{k}% chance not to be consumed when sacrificed at the Blood Altar. The trade site can't search for it: listings that have it show a {k}% keep tag."))));
-        self.boxed().child(self.head().justify_between().child("Blood Altar").children((n > 0).then(|| self.count(format!("{n} recipe{}", if n > 1 { "s" } else { "" })))))
-            .children(keep).when(n > 0, |d| d.child(self.list("altar".into(), window).children(rows)).child(self.foot("Since 3.30 a recipe needs only these beasts. Click one to price check it.")))
+        self.boxed().child(self.head().id("altar-name").tooltip(tip("Click a beast to price check it")).justify_between().child("Blood Altar").children((n > 0).then(|| self.count(format!("{n} recipe{}", if n > 1 { "s" } else { "" })))))
+            .children(keep).when(n > 0, |d| d.child(self.list("altar".into(), window).children(rows)))
     }
 
     fn failed(&self, why: &str, cx: &mut Context<Self>) -> AnyElement {
@@ -702,7 +702,7 @@ impl MenuHost for Side {
 impl Render for Side {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.fitted && self.surely_fits(window.viewport_size().height.into()) { (self.fitted, self.shown) = (true, true) }
-        let menu = self.menu.as_ref().map(|m| item_menu::layer(m, self.about.unit, self.about.poe2(), cx));
+        let menu = self.menu.as_ref().map(|m| item_menu::layer(m, None, self.about.unit, self.about.poe2(), cx));
         // The card's own menu shows with no list too.
         let Some(l) = self.loaded.as_ref().filter(|_| !self.is_empty()) else { return div().children(self.said_line(cx).map(|d| div().w(px(320.)).child(d))).children(menu) };
         let mut boxes: Vec<Div> = vec![];

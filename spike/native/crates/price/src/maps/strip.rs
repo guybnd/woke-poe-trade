@@ -32,7 +32,7 @@ fn raises(label: &str) -> &'static str {
     match label {
         "Drops" => "Atlas Drops raises Maps, Threads and league resources found (Splinters, Hiveblood, Lifeforce), not currency. It also counts as Item Rarity.",
         "Quant" => "Item Quantity: more items of every kind (old maps and charts only).",
-        "Rarity" => "Item Rarity makes drops better: higher rarity means better currency from monsters, and more magic, rare and unique items.",
+        "Rarity" => "Item Rarity: better currency from monsters, and more magic, rare and unique items.",
         "Pack" => "Pack size: more monsters, so more of everything.",
         "Currency" => "T17 bonus: more currency items dropped.",
         "Threads" => "T17 bonus: more Threads dropped.",

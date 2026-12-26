@@ -35,6 +35,8 @@ const FEW: usize = 16;
 /// PoE 2's Mage's Legacies; the value of one is how many times the belt has it.
 const LEGACY: &str = "Legacy of #";
 const ROOM: &str = "Has Room: ";
+/// A unique's keystone at random. Its line on the item is the keystone's bare name, as if it granted it outright.
+const KEYSTONE: &str = "#(Ancestral Bond-Zealot's Oath)";
 
 pub fn label(kind: AddedModKind) -> &'static str { KINDS[kind as usize].1 }
 
@@ -52,6 +54,8 @@ pub struct Entry {
     ids: [Vec<String>; COUNT],
     /// One choice of a stat that has several ("Legacy of Ruby"): its number on the trade site.
     pub option: Option<f64>,
+    /// All its numbers there, by kind: two passives can share a name.
+    options: [Vec<f64>; COUNT],
     /// The stat it is a choice of, "#" for the choice.
     of: String,
     /// Few enough choices to show them all.
@@ -110,13 +114,33 @@ impl Index {
     }
 }
 
+/// Choices the trade site has no such kind of: an id it doesn't know fails the whole search.
+const UNLISTED: [(&str, f64); 1] = [("crafted.stat_3891355829", 1.)];
 /// A line for each choice of a stat. PoE 1 has a stat for each already, but for a Temple's rooms: open is 1.
 fn choices_of(stat: Stat, poe2: bool) -> Vec<Entry> {
     let ids = KINDS.map(|k| ids_of(&stat, k.0));
     if ids.iter().all(Vec::is_empty) { return vec![] }
-    let line = |words: &str, option| Entry { stat_ref: words.into(), hay: words.to_lowercase(), ids: ids.clone(), option: Some(option), of: stat.ref_.clone(), few: stat.matchers.len() <= FEW };
-    if !poe2 { return if stat.ref_.starts_with(ROOM) { vec![line(&stat.ref_, 1.)] } else { vec![] } }
-    stat.matchers.iter().filter_map(|m| Some(line(&m.string, m.value?))).collect()
+    let line = |words: &str, option| Entry { stat_ref: words.into(), hay: words.to_lowercase(), option: Some(option), of: stat.ref_.clone(), few: stat.matchers.len() <= FEW, ..Default::default() };
+    if !poe2 {
+        if !stat.ref_.starts_with(ROOM) { return vec![] }
+        let options = std::array::from_fn(|k| if ids[k].is_empty() { vec![] } else { vec![1.] });
+        return vec![Entry { ids, options, ..line(&stat.ref_, 1.) }];
+    }
+    let (mut out, mut at): (Vec<Entry>, HashMap<String, usize>) = Default::default();
+    for m in &stat.matchers {
+        let Some(value) = m.value else { continue };
+        let words = if stat.ref_ == KEYSTONE { format!("Random keystone: {}", m.string) } else { m.string.clone() };
+        let i = *at.entry(words).or_insert_with_key(|w| { out.push(line(w, value)); out.len() - 1 });
+        for (kind, ..) in KINDS {
+            // Some passives can only be anointed.
+            if m.no_explicit == Some(true) && kind != Enchant { continue }
+            let its: Vec<String> = ids[kind as usize].iter().filter(|id| !UNLISTED.contains(&(id.as_str(), value))).cloned().collect();
+            if its.is_empty() { continue }
+            out[i].ids[kind as usize] = its;
+            out[i].options[kind as usize].push(value);
+        }
+    }
+    out
 }
 
 fn kind_id(kind: AddedModKind) -> &'static str {
@@ -323,7 +347,7 @@ impl Index {
         let trade_id = self.ids_for(data, item, gear, e, hit.kind);
         // The first group is the one a mod with no group sits in.
         let group = if group == groups[0].id { 0 } else { group };
-        filters.added_mods.push(AddedMod { stat_ref: e.stat_ref.clone(), group, weight: None, kind: hit.kind, trade_id, option: e.option, min: least, max: None, disabled: false, before_not: None });
+        filters.added_mods.push(AddedMod { stat_ref: e.stat_ref.clone(), group, weight: None, kind: hit.kind, trade_id, options: e.options[hit.kind as usize].clone(), min: least, max: None, disabled: false, before_not: None });
         filters.added_mods.len() - 1
     }
 

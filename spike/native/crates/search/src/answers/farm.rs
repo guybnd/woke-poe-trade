@@ -131,7 +131,7 @@ pub fn map_bonus(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
             .section(rows(&[("Item Rarity", "better currency drops"), ("Pack size", "more of everything"), ("More Currency (T17)", "more currency items")]).label("Farming currency"))
             .section(rows(&[("Atlas Drops", "more Maps, Threads, league resources"), ("More Maps, More Threads (T17)", "more of each"), ("Pack size", "more of everything")]).label("Farming maps and Threads"))
             .section(Section::text(vec!["In 3.30 Atlas Drops replaced Item Quantity on map mods. It raises Maps, Threads and league resources found (Splinters, Hiveblood, Lifeforce), not currency, and also counts as Item Rarity.".into(),
-                "Pick your goal with Farming on any map's Trade search in the price check: the numbers that matter start on. It also sets the Planner's goal.".into()]))
+                "Pick Farming when you price check a map and these stats start ticked. It also sets the Planner's goal.".into()]))
             .action(Action::url("Patch notes: poedb", "https://poedb.tw/us/Version_3.30.0"))];
     }
     let all = w.kept(|w| w.json::<Bonuses>("map-bonuses.json"));

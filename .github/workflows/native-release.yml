@@ -113,6 +113,9 @@ jobs:
       uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: 22
+    - name: The words a player reads are short and plain
+      shell: bash
+      run: node --test spike/native/tools/test/words.test.mjs
     - &rust
       name: Rust, the linker and NSIS
       run: |

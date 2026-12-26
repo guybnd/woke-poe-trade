@@ -31,11 +31,16 @@ pub struct Reports {
 fn cut(s: &str, n: usize) -> &str { s.char_indices().nth(n).map_or(s, |(i, _)| &s[..i]) }
 fn words(v: &Value) -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|l| l.as_str().map(Into::into)).collect() }
 
+/// One for the whole run, whoever writes or asks: this run's own faults are for the next start.
+fn this_run() -> i64 {
+    static RUN: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *RUN.get_or_init(now_ms)
+}
 impl Reports {
     /// The game of each report, asked when it is written: for one that starts before any game does.
     pub fn with_game(mut self, poe2: impl Fn() -> bool + Send + Sync + 'static) -> Reports { self.poe2 = Box::new(poe2); self }
     pub fn new(kept: &std::path::Path, poe2: bool, version: String, desk: Arc<dyn Desk>, log: Arc<Log>, prompt: Box<dyn Fn() -> bool + Send + Sync>) -> Reports {
-        Reports { folder: kept.join("crash-reports"), poe2: Box::new(move || poe2), version, session: now_ms(), desk, log, prompt, noted: Mutex::default() }
+        Reports { folder: kept.join("crash-reports"), poe2: Box::new(move || poe2), version, session: this_run(), desk, log, prompt, noted: Mutex::default() }
     }
 
     fn app(&self) -> String { format!("Version: {} (native, {})", self.version, self.desk.system()) }

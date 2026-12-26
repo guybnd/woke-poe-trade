@@ -30,6 +30,8 @@ pub struct Options {
     pub rare_auto_tick: bool,
     /// Which magic gear starts on its base type.
     pub magic_base: MagicBase,
+    /// "Next price checks, tick this mod", by `wanted::tick_key`: laid over the check later, but they count here.
+    pub ticks: std::collections::BTreeMap<String, bool>,
 }
 
 impl Options {
@@ -45,6 +47,7 @@ impl Options {
             use_en: false,
             rare_auto_tick: true,
             magic_base: MagicBase::Groups(Vec::new()),
+            ticks: Default::default(),
         }
     }
 }

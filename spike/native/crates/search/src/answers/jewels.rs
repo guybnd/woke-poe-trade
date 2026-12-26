@@ -30,7 +30,7 @@ pub fn searcher(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     }
     if !any(&["Jewel searcher", "Megalomaniac searcher", "Megalo search"], q) { return vec![] }
     let text = if cx.poe2 { format!("A tab per jewel. Megalomaniac: scores every notable it can roll and searches for jewels with the ones you tick. Pale Sovereign: the Affinities {PALE} can roll, by tag.") }
-        else { "A tab per jewel. Megalomaniac: reads your build, scores every notable it can roll and searches for 2 or 3 you tick. Forbidden Flame and Flesh: the notables a pair can give your class, with what each pair costs. Timeless: the best seeds for the stats you want.".into() };
+        else { "Megalomaniac: the best notables for your build. Forbidden Flame and Flesh: your class's notables and what each pair costs. Timeless: the best seeds for the stats you want.".into() };
     card("megalo-searcher", "Jewel searcher", "Trade search for the notables your build wants", "Megalomaniac", text, if cx.poe2 { &["Megalomaniac", PALE] } else { &["Megalomaniac", FLAME, FLESH] }, "megalo")
 }
 
@@ -44,7 +44,7 @@ pub fn forbidden(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     let mut out = vec![];
     if any(&["Forbidden pair finder", "Forbidden Flame Flesh"], q) {
         out.push(card("forbidden-finder".into(), "Jewel searcher: Forbidden Flame and Flesh", "The notables your class can take, and what each pair costs".into()).tip(Tip::of(FLAME))
-            .section(Section::line("Lists the ascendancy notables a Forbidden Flame and Flesh pair can give your class, with poe.ninja's price of each pair. Price runs two trade searches for the real cheapest pair, and Flame or Flesh opens the price check on that jewel."))
+            .section(Section::line("Pairs are priced from poe.ninja. Price finds the cheapest real pair with two trade searches. Flame or Flesh price checks that jewel."))
             .section(Section::rows(both().into())).action(Action::open("Open the searcher", SEARCHER, "forbidden")));
     }
     struct Pairs(Vec<Pair>);
@@ -122,7 +122,7 @@ pub fn watchers_eye(w: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     }
     out
 }
-const EYE_HOW: &str = "Tick the auras you run (your PoB build's start ticked), pick the Watcher's Eye mods you want, and price a jewel with them: one trade search, in the price check, or on the trade site.";
+const EYE_HOW: &str = "Tick your auras and the Watcher's Eye mods you want, then price a jewel with them. Your PoB build's auras start ticked.";
 
 /// PoE 2: "legacy of topaz", "mageblood lookup".
 pub fn mageblood(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
@@ -133,6 +133,6 @@ pub fn mageblood(_: &World, typed: &str, ask: &Ask) -> Vec<Card> {
     if letters_of(q) < 4 || !(low.contains("legac") || low.contains("mage")) { return vec![] }
     if !any(&["Mageblood lookup", "Mage's Legacy", "Legacy search"], q) && !LEGACIES.iter().any(|l| rank(&format!("Legacy of {l}"), q).is_some()) { return vec![] }
     vec![Card::new("mageblood-lookup", "Mageblood lookup", "Mageblood lookup", "Trade search by Mage's Legacies and extra copies", "fas fa-gem").tip(Tip::of("Mageblood"))
-        .section(Section::line("Tick the legacies you want and how many extra copies, like 3 and 1 extra. Copies are of your ticks, or of any legacy. Only one copy of a legacy gives its bonus, but every copy raises the effect of all of them."))
+        .section(Section::line("Tick the legacies you want and set the extra copies, of those or of any legacy. An extra copy doesn't repeat the bonus, but raises the effect of all your legacies."))
         .section(Section::rows(vec![jewel("Mageblood", &ask.cx)])).action(Action::new("Open the lookup", Does::CheckItem { name: "Mageblood".into(), namespace: "UNIQUE".into() }))]
 }

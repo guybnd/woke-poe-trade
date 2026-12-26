@@ -191,7 +191,7 @@ impl Books {
     pub fn check_item(&self, item: ParsedItem, league: &str) -> Result<Check, String> { self.check_in(Arc::new(item), league, None) }
     /// `last`: the currency a check of the same item had, which it keeps, "any" too.
     fn check_in(&self, item: Arc<ParsedItem>, league: &str, last: Option<Option<String>>) -> Result<Check, String> {
-        let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &self.kit.player().options(league, last)).map_err(|e| e.to_string())?;
+        let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &self.kit.choices.count_in(self.kit.player().options(league, last))).map_err(|e| e.to_string())?;
         // A Valdo map with no mods is made up ("valdo headhunter" in Ctrl + Space): with or without the Void mod.
         if item.map_completion_reward.is_some() && item.new_mods.is_empty() && !item.mods_lost {
             for s in presets.presets.iter_mut().flat_map(|p| &mut p.stats) { woke_price::maps::valdo::any_void(s) }
@@ -441,7 +441,7 @@ impl Overlay {
                 self.marks_know(cx);
             }
             Event::Focus { game, overlay } => {
-                if overlay { self.host.tabs().overlay_used() }
+                if overlay { self.host.tabs().overlay_used(); self.want_prices() }
                 // Gone from the overlay, the search goes with it; on its way there it stays.
                 if !overlay && self.active { self.shut_search(cx) }
                 if overlay != self.active { self.layers.turned(overlay, Instant::now()) }
@@ -542,7 +542,8 @@ impl Overlay {
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
             Event::MouseOver(ids) => { self.carried_over(&ids, cx); self.play.icons.update(cx, |p, cx| p.mouse_over(&ids, cx)) }
-            Event::Pressed { id, right } => self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)),
+            // A card of the dock may show prices.
+            Event::Pressed { id, right } => { self.want_prices(); self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)) }
             Event::SiteKey => self.leave(cx),
             Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
             // A tooltip left over the game takes the mouse while it's held. With the overlay open it hears the key itself.
@@ -1193,12 +1194,14 @@ impl Overlay {
         }).detach();
     }
 
+    /// Someone looks at prices, or is about to: they are brought up to date, if it's time.
+    fn want_prices(&self) { if let Some((m, _)) = &self.market { m.prices.want() } }
     /// Prices stay fresh with no window open, while a tool that follows them is on.
     fn keep_prices(&self) {
         let Some((market, _)) = &self.market else { return };
         let s = self.settings.borrow();
         // Today's widgets that ask for prices while they are hidden.
-        let tools: &[&str] = if self.game == Game::Poe2 { &["woke-market-tracker", "woke-loot-filter", "woke-trade"] } else { &["woke-market-tracker", "woke-lab-gems", "woke-scarab-flip"] };
+        let tools: &[&str] = if self.game == Game::Poe2 { &["woke-market-tracker", "woke-loot-filter", "woke-trade"] } else { &["woke-market-tracker", "woke-loot-filter", "woke-lab-gems", "woke-scarab-flip"] };
         market.prices.keep(tools.iter().any(|t| s.widget_on(t)));
     }
     fn drop_market(&mut self) {
@@ -1909,6 +1912,7 @@ impl Overlay {
                 return Some(View::Odd(odd));
             }
         };
+        self.want_prices();
         let ask = self.host_ask();
         // The picture under the mouse at the key press, for which unique an unidentified one is.
         let host = self.host.clone();
@@ -2461,7 +2465,9 @@ pub fn run(args: &[String]) {
                 // A box that had the keyboard is gone: Escape and the overlay's key still work.
                 cx.on_focus_lost(window, |this: &mut Overlay, w, cx| { let to = this.front_focus(cx).unwrap_or_else(|| this.keys.clone()); w.focus(&to, cx) }),
             ];
-            let play = play::new(settings.clone(), log && told, &host.features, window, cx);
+            let play = play::new(settings.clone(), log && told, &host.features, || host.setup.page_storage(), window, cx);
+            let pinned = host.with_looks(looks::pinned);
+            play.icons.update(cx, |p, cx| p.pin_scale(pinned, cx));
             let kept = kept::new(cx);
             let search = search::new(window, cx);
             let marks = marks::new(host.clone(), settings.clone(), window, cx);

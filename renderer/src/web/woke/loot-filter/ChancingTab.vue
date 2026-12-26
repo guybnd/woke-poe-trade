@@ -7,18 +7,24 @@
     <div :class="$style.top">
       <WToggle v-model="c.on">Show bases worth chancing: uniques on them average</WToggle>
       <WField v-model.number="line" type="number" suffix="div" style="width: 5.5rem;" label="Chancing line in divines" />
-      <WInfo text="White bases where a Chance Orb's unique is worth the line or more on average, each unique counted by how often it drops.
+      <span>or one is worth</span>
+      <WField v-model.number="chase" type="number" suffix="div" style="width: 6rem;" label="Single unique line in divines" />
+      <WInfo text="White bases worth a Chance Orb: uniques on them average the line, counted by how often each drops.
+- Or one unique is worth the second number: crown here, gold border on the ground.
 - Chase uniques count: they're why you chance.
 - Boss, league and recipe uniques are left out: a Chance Orb can't make them.
-- Runemastered and Runeforged bases are left out: they only come as uniques.
-- Untick a base to leave it out; tick one under the line to add it.
+- Runemastered and Runeforged bases only come as uniques, so they're left out.
+- Untick a base to leave it out; tick one under both lines to add it.
 - Without prices, no chancing rules are written." />
     </div>
     <div v-if="c.on" class="w-faint text-xs" data-chancing-note>{{ note }}</div>
     <ul v-if="c.on && above.length" :class="$style.list" data-chancing-list>
       <li v-for="b in above" :key="b.base" :class="[$style.row, { [$style.off]: !shown(b) }]" data-chancing-base :data-chancing-on="shown(b) ? '' : undefined">
         <input type="checkbox" :checked="shown(b)" :aria-label="`Show ${b.base} for chancing`" @change="flip(b)">
-        <span v-item-tip="{ name: b.base }" :class="$style.base">{{ b.base }}</span>
+        <span>
+          <span v-item-tip="{ name: b.base }" :class="$style.base">{{ b.base }}</span>
+          <span v-if="crowned(b)" :class="$style.crown" :title="`One unique on ${b.base} is worth ${c.chase} div or more`" data-chancing-crown><i class="fas fa-crown" /> {{ c.chase }} div+</span>
+        </span>
         <span :class="$style.avg" :title="`Average unique from a Chance Orb on ${b.base}`">{{ priceDiv(b.avg) }}</span>
         <span :class="$style.uniques">
           <span v-for="u in b.uniques" :key="u.name" v-item-tip="{ name: u.name }" :class="$style.unique" :title="`${pct(u.share)} of chanced ${b.base}s`">{{ u.name }} <span class="w-faint">{{ priceDiv(u.chaos) }} · {{ pct(u.share) }}</span></span>
@@ -32,7 +38,10 @@
       <ul v-if="belowOpen" :class="$style.list" data-chancing-below>
         <li v-for="b in below" :key="b.base" :class="[$style.row, { [$style.off]: !shown(b) }]" data-chancing-base :data-chancing-on="shown(b) ? '' : undefined">
           <input type="checkbox" :checked="shown(b)" :aria-label="`Show ${b.base} for chancing`" @change="flip(b)">
-          <span v-item-tip="{ name: b.base }" :class="$style.base">{{ b.base }}</span>
+          <span>
+            <span v-item-tip="{ name: b.base }" :class="$style.base">{{ b.base }}</span>
+            <span v-if="crowned(b)" :class="$style.crown" :title="`One unique on ${b.base} is worth ${c.chase} div or more`" data-chancing-crown><i class="fas fa-crown" /> {{ c.chase }} div+</span>
+          </span>
           <span :class="$style.avg" :title="`Average unique from a Chance Orb on ${b.base}`">{{ priceDiv(b.avg) }}</span>
           <span :class="$style.uniques">
             <span v-for="u in b.uniques" :key="u.name" v-item-tip="{ name: u.name }" :class="$style.unique" :title="`${pct(u.share)} of chanced ${b.base}s`">{{ u.name }} <span class="w-faint">{{ priceDiv(u.chaos) }} · {{ pct(u.share) }}</span></span>
@@ -49,6 +58,7 @@ import { WField, WInfo, WToggle, vItemTip } from '../ui'
 import WFoldHead from '../ui/WFoldHead.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
+import { chancingQualifies, isChase } from './chancing'
 import type { ChanceBase } from './chancing'
 import { lootPriceDiv } from './loot-game'
 
@@ -59,20 +69,27 @@ const line = computed({
   get: () => c.value.div,
   set: (v: number) => { if (Number.isFinite(v) && v >= 0.1 && v <= 1000) c.value.div = v }
 })
+const chase = computed({
+  get: () => c.value.chase,
+  set: (v: number) => { if (Number.isFinite(v) && v >= 1 && v <= 10000) c.value.chase = v }
+})
 const divine = computed(() => props.store.prices.chanceDivine?.value ?? null)
 const all = computed(() => {
   const list = props.store.prices.chance?.value
   return list && divine.value ? list : null
 })
 const lineUnits = computed(() => c.value.div * (divine.value ?? 0))
-const above = computed(() => all.value?.filter(b => b.avg >= lineUnits.value) ?? [])
-const below = computed(() => all.value?.filter(b => b.avg < lineUnits.value) ?? [])
+const chaseUnits = computed(() => c.value.chase * (divine.value ?? 0))
+const crowned = (b: ChanceBase) => isChase(b, chaseUnits.value)
+const qualifies = (b: ChanceBase) => chancingQualifies(b, lineUnits.value, chaseUnits.value)
+const above = computed(() => all.value?.filter(qualifies) ?? [])
+const below = computed(() => all.value?.filter(b => !qualifies(b)) ?? [])
 const belowOpen = ref(false)
 
-const shown = (b: ChanceBase) => b.avg >= lineUnits.value ? !c.value.off.includes(b.base) : c.value.extra.includes(b.base)
-// A base's tick: at the line it goes in `off`, under it in `extra`.
+const shown = (b: ChanceBase) => qualifies(b) ? !c.value.off.includes(b.base) : c.value.extra.includes(b.base)
+// A base's tick: one a trigger picks goes in `off`, any other in `extra`.
 function flip (b: ChanceBase) {
-  const key = b.avg >= lineUnits.value ? 'off' : 'extra'
+  const key = qualifies(b) ? 'off' : 'extra'
   const list = c.value[key]
   c.value[key] = list.includes(b.base) ? list.filter(x => x !== b.base) : [...list, b.base]
 }
@@ -102,6 +119,8 @@ const pct = (share: number) => {
 .off .base, .off .avg, .off .uniques { opacity: 0.45; }
 .off .base { text-decoration: line-through; }
 .base { color: var(--w-text); }
+.crown { margin-left: 6px; padding: 0 5px; border: 1px solid #ffc828; border-radius: 3px; color: #ffc828; font-size: var(--w-fs-xs); white-space: nowrap; }
+.off .crown { opacity: 0.45; }
 .avg { font-variant-numeric: tabular-nums; text-align: right; }
 .uniques { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 .unique { color: var(--w-r-unique, #af6025); }

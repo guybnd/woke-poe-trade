@@ -58,8 +58,8 @@ impl MapModsWindow {
             chip_button(SharedString::from(format!("goal-{}", goal_words(g))), g == p.goal).child(pic.draw(15.)).child(goal_words(g)).on_click(move |_, _, _| tell(Do::PlanGoal(g)))
         }));
         let (how, reset) = match p.goal {
-            Goal::One(g) => (format!("T17 mods that give it{}. Untick the ones your build can't run: they're avoided. Mods you rated avoid in Maps start unticked, and are avoided even when not listed.", if g == plan::Goal::Pack { " (the 17-20% ones; every mod gives about 5%)" } else { "" }), "Tick and untick by your Maps ratings again"),
-            Goal::Two(_) => ("Waystone mods that add it. The best start ticked, as many as the stash search fits (8 at most); the rest are left out until you tick them. Untick the ones your build can't run: they're avoided. Mods you rated Bad start unticked, and are avoided even when not listed.".into(), "Tick and untick by your Waystones ratings again"),
+            Goal::One(g) => (format!("T17 mods that give it{}. Untick the ones your build can't run and the search avoids them.\nMods you rated Bad in Maps start unticked and are avoided even when not listed.", if g == plan::Goal::Pack { " (the 17-20% ones; every mod gives about 5%)" } else { "" }), "Tick and untick by your Maps ratings again"),
+            Goal::Two(_) => ("Waystone mods that add it. The best start ticked, up to 8. Untick the ones your build can't run and the search avoids them.\nThe rest are left out until you tick them. Mods you rated Bad start unticked and are avoided even when not listed.".into(), "Tick and untick by your Waystones ratings again"),
         };
         let tell = n.tell.clone();
         let words = div().flex().items_center().gap(px(8.)).child(hint(how).flex_1().min_w_0()).when(p.counts.by_hand(), |d| d.child(ghost("reset-ticks").child("Reset ticks").tooltip(tip(reset)).on_click(move |_, _, _| tell(Do::PlanReset))));
@@ -137,15 +137,15 @@ impl MapModsWindow {
         let off = p.ticked.is_empty() || p.problem.is_some();
         let tell = n.tell.clone();
         let note = p.problem.clone().or_else(|| match &p.no_stat[..] { [] => None, all => Some(format!("The trade site has no filter for {}: it counts the rest.", if let [one] = all { one.clone() } else { format!("{} of the ticked mods", all.len()) })) });
-        let trade = part(false).child(group("Trade search")).child(hint(format!("{}. The trade site counts the mods itself, so any number works.", asked(p)))).children(note.map(|t| div().id("trade-note").body(SM).text_color(WARN).child(t).when(p.no_stat.len() > 1, |d| d.tooltip(tip(p.no_stat.join(", "))))))
+        let trade = part(false).child(group("Trade search")).child(hint(format!("{}.", asked(p)))).children(note.map(|t| div().id("trade-note").body(SM).text_color(WARN).child(t).when(p.no_stat.len() > 1, |d| d.tooltip(tip(p.no_stat.join(", "))))))
             .child(small("search-trade", Some('\u{f35d}'), "Search trade", off).w_full().justify_start().when(!off, |d| d.on_click(move |_, _, _| tell(Do::Trade))));
         let s = &p.search;
         let about = (!two && s.usable()).then(|| if s.least > 3 {
-            format!("There was room, so each mod is searched by {} or more characters of its text where its text allows, instead of the shortest 3.\n- Longer text is less likely to also match a rare map's random name.\n- It shortens again by itself when you tick more mods.", s.least)
-        } else { "Each mod is searched by the shortest text (3 characters or more) that no other T17 mod has, so the search fits.\n- Text that short can, rarely, also match a rare map's random name.\n- Tick fewer mods and it uses longer text by itself.".into() });
+            format!("Most mods are searched by {} or more characters, so few random map names match. Ticking more mods shortens it.", s.least)
+        } else { "Each mod is searched by a short piece of its text. Rarely, that also matches a rare map's random name. Tick fewer mods for longer text.".into() });
         let stash = part(false).child(div().flex().items_center().gap(px(8.)).child(group("Stash search").flex_1()).children(about.map(|t| info("about-search", &t))));
         let stash = if s.too_long {
-            stash.child(hint(format!("Too many mods to fit the stash box: it can't count, so \"{} of {}\" needs a term for every group of mods. Use the trade search above, or tick fewer mods.", p.counts.need, p.ticked.len())))
+            stash.child(hint(format!("{} of {} is too long for the stash search box. Tick fewer mods or use the trade search.", p.counts.need, p.ticked.len())))
         } else {
             let off = !s.usable();
             let (copy, paste, tell) = (s.text.clone(), s.text.clone(), n.tell.clone());

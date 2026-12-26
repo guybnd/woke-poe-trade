@@ -119,7 +119,7 @@ pub fn at_start(setup: &Setup, kept: &Path, source: impl FnOnce() -> Option<Path
                 (n, _) => format!("{n} files couldn't be read, {} among them", b.left[0]),
             };
             failed(&why, true);
-            Some((format!("Took over the settings of the app you had, not all of it. {why}"), true))
+            Some((format!("Brought over only some of your old settings. {why}"), true))
         }
     }
 }
@@ -136,5 +136,5 @@ fn joined(kept: &Path, since: Option<u64>, note: &dyn Fn(Value) -> Value) -> Opt
     }
     // Held by another program: once more at the next start.
     if left == 0 { let _ = std::fs::remove_file(kept.join(FILE)); } else { write(kept, &note(json!({ "join": true }))) }
-    Some((format!("Took over the settings of the app you went back to, as they are now. {files} files and {entries} entries from this one were added again{}.", if left > 0 { format!(", {left} files couldn't be read") } else { String::new() }), false))
+    Some((format!("Brought over your settings from the app you went back to. {files} files and {entries} entries from here were added back{}.", if left > 0 { format!(", {left} files couldn't be read") } else { String::new() }), false))
 }

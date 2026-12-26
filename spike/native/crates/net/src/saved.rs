@@ -85,7 +85,7 @@ impl Saved {
 /// A connection of its own for what never has the login: pictures, links to builds.
 #[cfg(windows)]
 pub fn plain() -> Result<std::sync::Arc<dyn Transport>, String> {
-    Ok(match Saved::wanted() { Some(saved) => std::sync::Arc::new(saved), None => std::sync::Arc::new(crate::http::WinHttp::new(crate::client::USER_AGENT)?) })
+    Ok(match Saved::wanted() { Some(saved) => std::sync::Arc::new(saved), None => std::sync::Arc::new(crate::http::WinHttp::new(&crate::client::user_agent())?) })
 }
 
 fn art(path: &str) -> Option<Vec<u8>> {
@@ -101,7 +101,7 @@ fn may_ask(named: &str, host: &str) -> bool { !host.contains("pathofexile") && n
 fn real(req: &Request) -> Option<Result<Response, String>> {
     static LINE: std::sync::OnceLock<Result<crate::http::WinHttp, String>> = std::sync::OnceLock::new();
     if !may_ask(&std::env::var("WOKE_SAVED_REAL").ok()?, &req.host) { return None }
-    Some(match LINE.get_or_init(|| crate::http::WinHttp::new(crate::client::USER_AGENT)) { Ok(line) => line.send(req), Err(e) => Err(e.clone()) })
+    Some(match LINE.get_or_init(|| crate::http::WinHttp::new(&crate::client::user_agent())) { Ok(line) => line.send(req), Err(e) => Err(e.clone()) })
 }
 
 impl Transport for Saved {

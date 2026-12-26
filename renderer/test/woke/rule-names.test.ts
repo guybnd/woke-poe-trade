@@ -23,8 +23,9 @@ import type { Base } from '../helpers/loot-rows'
 import { BASES, LEVEL_TEXT, rowsCase, setupRows, teardownRows } from '../helpers/loot-rows'
 
 const LEVELS = [0, 1, 2, 3, 4, 5, 6]
-// Bases worth chancing: one at the default line, the others under it.
-const CHANCE = [{ base: 'Heavy Belt', avg: 1000, uniques: [] }, { base: 'Leather Belt', avg: 10, uniques: [] }, { base: 'Rawhide Belt', avg: 10, uniques: [] }]
+// Bases worth chancing: one at the default line, the others under it, the last two with one unique at 50 div.
+const dear = [{ name: 'Mageblood', chaos: 50 * 200, share: 0.001 }]
+const CHANCE = [{ base: 'Heavy Belt', avg: 1000, uniques: [] }, { base: 'Leather Belt', avg: 10, uniques: [] }, { base: 'Rawhide Belt', avg: 10, uniques: [] }, { base: 'Cloth Belt', avg: 10, uniques: dear }, { base: 'Wide Belt', avg: 10, uniques: dear }]
 const build = { buildName: 'Test', gems: ['Fireball'], uniqueBases: ['Glorious Plate'], rareBases: ['Glorious Plate'], linkColours: ['r', 'g', 'b'], weaponClasses: ['Bows'] }
 
 type Settings = ReturnType<typeof rowsCase>['config']['presets']
@@ -140,6 +141,7 @@ describe.each(BASES)('the filter\'s rules in words, %s', base => {
     const at = (name: string) => card(item('Belts', 'Normal', name, 'Item Level: 84'), 80, { all: true, level: 6, tweak: p => { p.chancing.extra = ['Leather Belt', 'Rawhide Belt'] } })
     expect(at('Heavy Belt').match.final!.block.type).toBe('woke->chancing')
     expect(at('Heavy Belt').card.why.value).toBe('Worth chancing: the uniques on this base average 2 div or more.')
+    expect(at(base === 'poe2' ? 'Wide Belt' : 'Cloth Belt').card.why.value).toBe('Worth chancing: one unique on this base is worth 50 div or more.')
     expect(at(base === 'poe2' ? 'Rawhide Belt' : 'Leather Belt').card.why.value).toBe('You added this base to the ones worth chancing.')
   })
 

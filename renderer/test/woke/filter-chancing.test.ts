@@ -112,17 +112,13 @@ describe('the chancing rule (PoE 1)', () => {
   it('shows the bases at 2 div', () => {
     const { doc } = composeFilter(ownBaseText('1-REGULAR'), input())
     const ours = doc.blocks.filter(b => b.type === CHANCING_TYPE)
-    expect(ours).toHaveLength(1)
-    expect(ours[0].conditions.find(c => c.key === 'BaseType')?.values).toEqual(['Siege Axe'])
+    expect(ours.map(b => [b.tier, b.conditions.find(c => c.key === 'BaseType')?.values])).toEqual([['chase', ['Heavy Belt']], ['bases', ['Siege Axe']]])
     const m = matchItem(doc, normal('Siege Axe'))
     expect(m.final?.block.type).toBe(CHANCING_TYPE)
     expect(m.visibility).toBe('Show')
     // A magic or corrupted one isn't for chancing.
     expect(matchItem(doc, { ...normal('Siege Axe'), rarity: 'Magic' }).final?.block.type).not.toBe(CHANCING_TYPE)
     expect(matchItem(doc, { ...normal('Siege Axe'), corrupted: true }).final?.block.type).not.toBe(CHANCING_TYPE)
-    // Heavy and Leather Belts: a 150 div Mageblood still averages under 2 div,
-    // so they're no chancing bases at the default line.
-    expect(matchItem(doc, normal('Heavy Belt')).final?.block.type).not.toBe(CHANCING_TYPE)
     expect(validateFilter(doc).filter(e => e.block.type === CHANCING_TYPE).map(e => e.message)).toEqual([])
     expect(serializeFilter(doc)).toContain('CustomAlertSoundOptional "7chancing.mp3" 300')
   })
@@ -134,8 +130,22 @@ describe('the chancing rule (PoE 1)', () => {
     }
   })
 
+  it('one unique at 50 div shows the base, average or not, with its own gold look (WOKEPOET-1049)', () => {
+    const { doc } = composeFilter(ownBaseText('1-REGULAR'), input())
+    const belt = matchItem(doc, normal('Heavy Belt'))
+    expect(belt.final?.block).toMatchObject({ type: CHANCING_TYPE, tier: 'chase' })
+    expect(belt.final?.block.actions.find(a => a.key === 'SetBorderColor')?.args).toEqual(['255', '200', '40', '255'])
+    expect(matchItem(doc, normal('Siege Axe')).final?.block.actions.find(a => a.key === 'SetBorderColor')?.args).toEqual(['0', '200', '80', '255'])
+    // Mageblood here is 150 div: a 151 div chase line leaves the belt out.
+    const above = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.chase = 151 })).doc
+    expect(matchItem(above, normal('Heavy Belt')).final?.block.type).not.toBe(CHANCING_TYPE)
+    // Unticked, it leaves the rule too.
+    const off = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.off = ['Heavy Belt'] })).doc
+    expect(matchItem(off, normal('Heavy Belt')).final?.block.type).not.toBe(CHANCING_TYPE)
+  })
+
   it('the line follows the setting', () => {
-    const { doc } = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.div = 0.25 }))
+    const { doc } = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.div = 0.25; p.chancing.chase = 1000 }))
     const bases = doc.blocks.find(b => b.type === CHANCING_TYPE)!.conditions.find(c => c.key === 'BaseType')!.values
     expect(bases).toEqual(['Heavy Belt', 'Siege Axe'])
     expect(matchItem(doc, normal('Heavy Belt')).final?.block.type).toBe(CHANCING_TYPE)
@@ -144,28 +154,28 @@ describe('the chancing rule (PoE 1)', () => {
   it('a base switched off at the line leaves the rule; one ticked under the line joins it (Guy 2026-12-18)', () => {
     const bases = (doc: ReturnType<typeof composeFilter>['doc']) => doc.blocks.find(b => b.type === CHANCING_TYPE)?.conditions.find(c => c.key === 'BaseType')?.values
     // 0.25 div: Heavy Belt and Siege Axe at the line; Siege Axe switched off.
-    const off = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.div = 0.25; p.chancing.off = ['Siege Axe'] })).doc
+    const off = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.div = 0.25; p.chancing.chase = 1000; p.chancing.off = ['Siege Axe'] })).doc
     expect(bases(off)).toEqual(['Heavy Belt'])
     expect(matchItem(off, normal('Siege Axe')).final?.block.type).not.toBe(CHANCING_TYPE)
     // 2 div: Heavy Belt is under the line; ticked, it shows with Siege Axe.
-    const extra = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.extra = ['Heavy Belt'] })).doc
+    const extra = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.chase = 1000; p.chancing.extra = ['Heavy Belt'] })).doc
     expect(bases(extra)).toEqual(['Heavy Belt', 'Siege Axe'])
     // Every base at the line switched off: no chancing rule at all.
-    const both = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.off = ['Siege Axe'] })).doc
+    const both = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.chase = 1000; p.chancing.off = ['Siege Axe'] })).doc
     expect(both.blocks.some(b => b.type === CHANCING_TYPE)).toBe(false)
   })
 
   it('on by default at 2 div, also for settings saved before it', () => {
-    expect(defaultPresets().chancing).toEqual({ on: true, div: 2, off: [], extra: [] })
+    expect(defaultPresets().chancing).toEqual({ on: true, div: 2, chase: 50, off: [], extra: [] })
     const old = defaultPresets() as Partial<ReturnType<typeof defaultPresets>>
     delete old.chancing
-    expect(normalizePresets(old).chancing).toEqual({ on: true, div: 2, off: [], extra: [] })
+    expect(normalizePresets(old).chancing).toEqual({ on: true, div: 2, chase: 50, off: [], extra: [] })
     // Saved before the per-base switches: none switched.
-    expect(normalizePresets({ ...defaultPresets(), chancing: { on: false, div: 5 } as never }).chancing).toEqual({ on: false, div: 5, off: [], extra: [] })
-    expect(normalizePresets({ ...defaultPresets(), chancing: { on: true, div: 2, off: ['Heavy Belt', 'Heavy Belt', 7], extra: 'x' } as never }).chancing).toEqual({ on: true, div: 2, off: ['Heavy Belt'], extra: [] })
+    expect(normalizePresets({ ...defaultPresets(), chancing: { on: false, div: 5 } as never }).chancing).toEqual({ on: false, div: 5, chase: 50, off: [], extra: [] })
+    expect(normalizePresets({ ...defaultPresets(), chancing: { on: true, div: 2, off: ['Heavy Belt', 'Heavy Belt', 7], extra: 'x' } as never }).chancing).toEqual({ on: true, div: 2, chase: 50, off: ['Heavy Belt'], extra: [] })
     // On by default doesn't count as a preset you switched on.
     expect(presetsOn(defaultPresets())).toBe(false)
-    expect(presetsOn({ ...defaultPresets(), chancing: { on: false, div: 2, off: [], extra: [] } })).toBe(true)
+    expect(presetsOn({ ...defaultPresets(), chancing: { on: false, div: 2, chase: 50, off: [], extra: [] } })).toBe(true)
   })
 
   it('the safety net doesn\'t read the chancing bases as unique bases', () => {
@@ -176,7 +186,7 @@ describe('the chancing rule (PoE 1)', () => {
   })
 
   it('no bases, no rule', () => {
-    expect(chancingBlocks([], '2 div')).toEqual([])
+    expect(chancingBlocks([], '2 div', { line: 50 * DIVINE, text: '50 div' })).toEqual([])
   })
 })
 

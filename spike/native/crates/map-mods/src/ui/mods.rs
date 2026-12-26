@@ -2,7 +2,7 @@
 use woke_ui::parts::moves::Folds as _;
 use super::bits::*;
 use super::rows::{Cell, FOUND, Found, Mod, Row, Trial, by_rating};
-use super::{Filter, MapModsWindow, Now, Tab, View, key_of};
+use super::{Filter, MapModsWindow, Now, Tab, View};
 use crate::bonus::{self, Bonus, RowBonus};
 use crate::entry::{next_preset, shared_rating};
 use crate::feature::{Do, List, One};
@@ -203,7 +203,7 @@ impl MapModsWindow {
             let mut top = tools().child(self.finder(format!("Filter {} {noun} mods", self.counts.0), filters, w, cx));
             if maps {
                 top = top.child(self.presets(n, &PRESETS, list, ratings, (!view.t17).then_some("t17-killers"), cx)).child(self.sorting(n, b, view.t17, cx));
-            } else { top = top.child(hint(if mode == Mode::Heist { "These ratings also set the verdict when you check a contract or blueprint." } else { "These ratings also set the verdict when you check a chart." })) }
+            }
             if maps && !view.t17 && ratings.iter().any(|r| b.lists.t17.contains(r.0)) { top = top.child(hint("T17 picks are kept but left out of the search. Checking a T17 map still flags them.").text_color(WARN)) }
             let head = (maps && b.bonuses.is_some()).then(|| {
                 let mut all: Vec<AnyElement> = NUMBERS.iter().map(|c| div().id(c.key()).flex().flex_none().justify_end().w(px(COLUMN)).child(bonus_pic(*c).draw(15.)).tooltip(tip(c.label())).into_any_element()).collect();
@@ -321,15 +321,13 @@ impl MapModsWindow {
     pub(super) fn expedition_side(&self, n: &Now) -> AnyElement {
         let name = |s: &'static str| tipped(div().placed(s).body(SM).text_color(CURRENCY).children(word(|| s)).child(s), Named::new(s));
         let small = || div().body(SM).line_height(px(15.5));
-        let logbooks = part(true).child(group("Logbooks")).child(div().flex().child(name(expedition::LOGBOOK)))
-            .child(small().child("Reveals an Ocean Biome on the Atlas, with at least one Grand Expedition. It has no mods to check: the danger is the remnants you meet there."))
-            .child(div().flex().flex_wrap().items_center().gap(px(4.)).body(SM).text_color(DIM).child("Bad and Care remnant mods show on its price check").children(key_of(&n.own.raw["hotkey"]).map(|k| div().flex().items_center().gap(px(4.)).child("and the").child(k).child("card"))));
-        let sagas = part(false).child(group("Sagas")).child(hint("Active in your inventory, a Saga changes your next Logbook reveal."))
+        let logbooks = part(true).child(group("Logbooks")).child(div().flex().child(name(expedition::LOGBOOK)));
+        let sagas = part(false).child(group("Sagas"))
             .children(expedition::SAGAS.map(|s| div().flex().flex_col().child(div().flex().child(name(s))).child(small().text_color(DIM).child(woke_price::maps::poe2::saga(s).unwrap_or_default()))));
         let island = n.s.book.as_ref().and_then(|b| b.two()).and_then(|b| b.remnants.as_ref()).map(|r| {
             // The bosses' lines never roll: the Sagas have them.
             let all: Vec<_> = r.island.iter().filter(|m| m.boss.is_none()).collect();
-            part(false).gap(px(4.)).child(group(format!("Island mods · {}", all.len()))).child(hint("What a revealed island can have, shown when you hover it on the Atlas."))
+            part(false).gap(px(4.)).child(group(format!("Island mods · {}", all.len())))
                 .children(all.into_iter().enumerate().map(|(i, m)| small().id(("island", i)).py(px(1.)).border_t_1().border_color(LINE_SOFT).child(m.lines.join(", ")).tooltip(woke_panel::mod_tip("Logbook island mod", &m.lines.join("\n"), Vec::<SharedString>::new()))))
         });
         div().flex().flex_col().child(logbooks).child(sagas).children(island).into_any_element()

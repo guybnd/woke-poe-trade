@@ -201,6 +201,29 @@ mod saved_day {
     #[gpui::test]
     fn the_day_comes_when_the_chart_opens_poe2(cx: &mut TestAppContext) { the_day_comes_when_the_chart_opens(Game::Poe2, "UniqueMageblood", "UniqueAccessory", cx) }
 
+    /// Left open before a search, the next check opens with it, until it searches.
+    fn the_chart_stays_as_you_left_it(game: Game, name: &str, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        let is_open = |o: &Open| o.panel.read_with(o.cx, |p, cx| p.chart_view(cx).unwrap().is_open());
+        // The verdict stands in its place where poe.ninja comes first, and it searches by itself where that is on.
+        o.panel.update(o.cx, |p, _| { let mut c = p.kit.player(); (c.ninja_first, c.auto_search, c.auto_search_locked) = (false, false, false); p.kit.set_player(c) });
+        o.panel.update(o.cx, |p, cx| p.begin(cx));
+        assert!(!is_open(&o), "{game:?}: starts shut");
+        o.step("chart");
+        assert!(is_open(&o) && o.panel.read_with(o.cx, |p, _| p.kit.folds.chart()), "{game:?}: kept");
+        // Another item in this window, with its own parts.
+        o.panel.update(o.cx, |p, cx| { p.renew_prices(cx); p.begin(cx) });
+        o.cx.run_until_parked();
+        assert!(is_open(&o), "{game:?}: open again");
+        o.panel.update(o.cx, |p, cx| p.search(false, false, cx));
+        o.cx.run_until_parked();
+        assert!(!is_open(&o) && o.panel.read_with(o.cx, |p, _| p.kit.folds.chart()), "{game:?}: a search takes its place, and it's still kept");
+    }
+    #[gpui::test]
+    fn the_chart_stays_as_you_left_it_poe1(cx: &mut TestAppContext) { the_chart_stays_as_you_left_it(Game::Poe1, "unique-will-of-uul-netol", cx) }
+    #[gpui::test]
+    fn the_chart_stays_as_you_left_it_poe2(cx: &mut TestAppContext) { the_chart_stays_as_you_left_it(Game::Poe2, "UniqueMageblood", cx) }
+
     #[gpui::test]
     fn without_saved_prices_there_is_no_24h(cx: &mut TestAppContext) {
         for answer in [None, Some(json!({ "times": [], "rows": {} }))] {
@@ -1006,6 +1029,16 @@ mod header {
                 o.cx.run_until_parked();
                 assert!(!on(&mut o, id));
             }
+            // Emptied while you type in it, it stays empty and goes off once you leave it. It isn't filled with a 0.
+            let head = NumberBox::Head(level, false);
+            o.panel.update_in(o.cx, |p, w, cx| { use gpui::Focusable; let f = p.boxes[&head].0.focus_handle(cx); w.focus(&f, cx) });
+            o.cx.run_until_parked();
+            o.cx.simulate_keystrokes("ctrl-a backspace");
+            o.cx.run_until_parked();
+            assert_eq!(o.panel.read_with(o.cx, |p, cx| p.boxes[&head].0.read(cx).value()), None, "{game:?}");
+            o.cx.simulate_keystrokes("escape");
+            o.cx.run_until_parked();
+            assert!(o.panel.read_with(o.cx, |p, _| p.num(level)).unwrap().disabled, "{game:?}");
             // A mod added by hand: from nothing, and never below 0.
             o.panel.update_in(o.cx, |p, w, cx| p.type_added("life", true, w, cx));
             let least = NumberBox::Add(AddBox::Min(0));
@@ -1544,6 +1577,29 @@ mod header {
     fn a_full_side_can_be_asked_for_poe1(cx: &mut TestAppContext) { a_full_side_can_be_asked_for(Game::Poe1, &full("Rings", "Ruby Ring"), cx) }
     #[gpui::test]
     fn a_full_side_can_be_asked_for_poe2(cx: &mut TestAppContext) { a_full_side_can_be_asked_for(Game::Poe2, &full("Rings", "Ruby Ring"), cx) }
+
+    /// The app feels the mouse where a mod's menu reaches, and not once it has shut.
+    fn a_mods_menu_is_felt(game: Game, cx: &mut TestAppContext) {
+        use gpui::{Modifiers, MouseButton};
+        let mut o = open(game, &full("Rings", "Ruby Ring"), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(1600.)));
+        o.panel.update_in(o.cx, |p, w, cx| p.type_added("to dexterity", true, w, cx));
+        o.cx.run_until_parked();
+        let felt = |o: &Open| o.panel.read_with(o.cx, |p, _| p.frame.menu.get());
+        assert_eq!(felt(&o), None);
+        let at = o.cx.debug_bounds("added-0").unwrap().center();
+        o.cx.simulate_event(gpui::MouseDownEvent { button: MouseButton::Right, position: at, modifiers: Modifiers::none(), click_count: 1, first_mouse: false });
+        o.cx.run_until_parked();
+        let menu = felt(&o).unwrap_or_else(|| panic!("{game:?}: not felt"));
+        assert!(menu.size.width > gpui::px(100.) && menu.size.height > gpui::px(40.) && menu.contains(&(at + gpui::point(gpui::px(20.), gpui::px(20.)))), "{game:?}: {menu:?} from {at:?}");
+        o.panel.update(o.cx, |p, cx| { p.shut_menu(); cx.notify() });
+        o.cx.run_until_parked();
+        assert_eq!(felt(&o), None, "{game:?}");
+    }
+    #[gpui::test]
+    fn a_mods_menu_is_felt_poe1(cx: &mut TestAppContext) { a_mods_menu_is_felt(Game::Poe1, cx) }
+    #[gpui::test]
+    fn a_mods_menu_is_felt_poe2(cx: &mut TestAppContext) { a_mods_menu_is_felt(Game::Poe2, cx) }
 
     /// A right-click on an added mod: every line of its menu, inside a group and out.
     fn an_added_mod_has_a_menu(game: Game, cx: &mut TestAppContext) {

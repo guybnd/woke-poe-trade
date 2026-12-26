@@ -114,3 +114,38 @@ fn poe2_presets_as_today() { compare(Game::Poe2, "price-poe2", &["Standard", "Mi
 /// (tests-items/live-24-dec): every tick, number and body.
 #[test]
 fn live_check_items_search_as_today() { compare(Game::Poe1, "live-poe1", &["Covens"], 3) }
+
+/// "Next price checks, tick this mod": a mod you always want takes one of the four places, and one you never want takes none.
+#[test]
+fn your_own_choices_count_among_the_four() {
+    use woke_price::filters::wanted::tick_key;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().map(|p| p.join("renderer/public")).find(|p| p.is_dir()).unwrap();
+    for (game, class, base, mods) in [
+        (woke_core::Game::Poe1, "Rings", "Ruby Ring", ["{ Prefix Modifier \"Rotund\" (Tier: 1) \u{2014} Life }\n+75(70-79) to maximum Life", "{ Suffix Modifier \"of the Magma\" (Tier: 1) \u{2014} Elemental, Fire, Resistance }\n+47(46-48)% to Fire Resistance",
+            "{ Suffix Modifier \"of the Ice\" (Tier: 1) \u{2014} Elemental, Cold, Resistance }\n+47(46-48)% to Cold Resistance", "{ Suffix Modifier \"of Bameth\" (Tier: 1) \u{2014} Chaos, Resistance }\n+34(31-35)% to Chaos Resistance"]),
+        (woke_core::Game::Poe2, "Rings", "Ruby Ring", ["{ Prefix Modifier \"Rotund\" (Tier: 1) \u{2014} Life }\n+115(100-119) to maximum Life", "{ Suffix Modifier \"of the Magma\" (Tier: 1) \u{2014} Elemental, Fire, Resistance }\n+43(41-45)% to Fire Resistance",
+            "{ Suffix Modifier \"of the Ice\" (Tier: 1) \u{2014} Elemental, Cold, Resistance }\n+43(41-45)% to Cold Resistance", "{ Suffix Modifier \"of Bameth\" (Tier: 1) \u{2014} Chaos, Resistance }\n+25(24-27)% to Chaos Resistance"]),
+    ] {
+        let data = woke_core::GameData::load(&root, game).unwrap();
+        let tables = woke_price::tables::Tables::load(&root.join("data"), game).unwrap();
+        let item = woke_core::parse(&data, &format!("Item Class: {class}\nRarity: Rare\nDoom Hold\n{base}\n--------\nItem Level: 84\n--------\n{}\n", mods.join("\n"))).unwrap();
+        let rows = |opts: &woke_price::Options| -> Vec<(String, bool)> {
+            let p = woke_price::create_presets(&data, &tables, &item, opts).unwrap();
+            woke_price::actions::rows(&p.presets[0].stats).filter(|f| f.hidden.is_none() && f.tag != woke_price::filters::FilterTag::Property).map(|f| (tick_key(f.tag.as_str(), f), !f.disabled)).collect()
+        };
+        let mut opts = woke_price::Options::new("Standard");
+        let plain = rows(&opts);
+        let ticked: Vec<&String> = plain.iter().filter(|r| r.1).map(|r| &r.0).collect();
+        assert!(!ticked.is_empty() && ticked.len() <= 4, "{game:?}: {plain:?}");
+        // Always for one that starts off: with it there are still four at most.
+        for (key, _) in plain.iter().filter(|r| !r.1) {
+            opts.ticks = [(key.clone(), true)].into();
+            let now = rows(&opts).iter().filter(|r| r.1 && r.0 != *key).count();
+            assert!(now + 1 <= 4, "{game:?}: {key} makes {}", now + 1);
+        }
+        // Never for one that starts on: its place goes to the next.
+        opts.ticks = [(ticked[0].clone(), false)].into();
+        let others = rows(&opts).iter().filter(|r| r.1 && r.0 != *ticked[0]).count();
+        assert!(others >= ticked.len() - 1, "{game:?}: {others}");
+    }
+}

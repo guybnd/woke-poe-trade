@@ -135,7 +135,7 @@ impl Filter {
         self.reload()?;
         if !self.waits_for_reload() && !self.prices_wait() { return None }
         let new_file = self.is_new_in_game();
-        let text = if new_file { "Loot filter saved as a new file, which the game can't see yet. In Options › Game, press Reload next to Item Filter, then reload here.".into() }
+        let text = if new_file { "New filter saved. In Options › Game, press Reload next to Item Filter, then reload here.".into() }
             else { format!("{} The game still uses your old filter.", if self.waits_for_reload() { "Loot filter saved." } else { self.why_waiting().note() }) };
         Some(DockReload { text, new_file })
     }

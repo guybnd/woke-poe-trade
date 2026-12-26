@@ -96,10 +96,8 @@ impl Query {
     }
     /// Every id of a row is one of the site's "any of these".
     fn row(&mut self, row: &Row) {
-        match row.ids {
-            [id] => self.and.push(row.filter(id)),
-            _ => self.groups.push(count(1.0, Some(row.disabled), row.all())),
-        }
+        let mut all = row.all();
+        if all.len() == 1 { self.and.append(&mut all) } else { self.groups.push(count(1.0, Some(row.disabled), all)) }
     }
 }
 
@@ -112,11 +110,13 @@ struct Row<'a> {
     max: Option<f64>,
     invert: bool,
     option: Option<f64>,
+    /// Any one of these, for an added mod.
+    options: &'a [f64],
 }
 
 impl<'a> Row<'a> {
     fn new(ids: &'a [String], disabled: bool) -> Row<'a> {
-        Row { ids, disabled, value: None, min: None, max: None, invert: false, option: None }
+        Row { ids, disabled, value: None, min: None, max: None, invert: false, option: None, options: &[] }
     }
     fn of(f: &'a StatFilter) -> Row<'a> {
         let roll = f.roll.as_ref();
@@ -130,21 +130,24 @@ impl<'a> Row<'a> {
         }
     }
     fn added(m: &'a AddedMod) -> Row<'a> {
-        Row { min: m.min, max: m.max, option: m.option, ..Row::new(&m.trade_id, m.disabled) }
+        Row { min: m.min, max: m.max, options: &m.options, ..Row::new(&m.trade_id, m.disabled) }
     }
     fn all(&self) -> Vec<Value> {
-        self.ids.iter().map(|id| self.filter(id)).collect()
+        self.ids.iter().flat_map(|id| {
+            let one = self.options.is_empty().then(|| self.filter(id, self.option));
+            one.into_iter().chain(self.options.iter().map(move |o| self.filter(id, Some(*o))))
+        }).collect()
     }
     /// An id can start with how its number is searched: "{empty}" without one,
     /// "{empty_if_100}" without one at 100, "{div_by_3}" a third of it.
-    fn filter(&self, id: &str) -> Value {
+    fn filter(&self, id: &str, option: Option<f64>) -> Value {
         let (rule, id) = id.strip_prefix('{').and_then(|i| i.split_once('}')).unwrap_or(("", id));
         let open = rule == "empty" || (rule == "empty_if_100" && self.value == Some(100.0));
         let by = rule.strip_prefix("div_by_").map_or(1.0, js::number) * if self.invert { -1.0 } else { 1.0 };
         let end = |v: Option<f64>| v.filter(|_| !open).map(|v| v / by);
         let (min, max) = (end(self.min), end(self.max));
         let mut value = if self.invert { range(max, min) } else { range(min, max) };
-        if let Some(option) = self.option {
+        if let Some(option) = option {
             value.insert("option".into(), number(option));
         }
         json!({ "id": id, "value": value, "disabled": self.disabled })

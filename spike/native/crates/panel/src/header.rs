@@ -125,6 +125,7 @@ impl Panel {
         let small = |b: String| div().h(look::tall(24.)).flex().items_center().whitespace_nowrap().label(px(12.)).text_color(DIM).child(b).into_any_element();
         let mut facts = self.header_facts(cx);
         facts.extend(colours.map(|c| div().flex().children(c).into_any_element()));
+        if let Some(chip) = &self.filter_chip { chip.update(cx, |c, _| c.within = self.frame.reach()) }
         super::top::Top {
             width: px(self.frame.inner()), flows,
             name: div().relative().max_w(px(self.frame.inner())).flex().items_center().gap(px(6.)).child(title).children(self.cluster_drop(cx)).children(self.magic_pin(cx)).into_any_element(),
@@ -285,7 +286,7 @@ impl Panel {
                 .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
             .when_some(matched, |d, (fit, loaded, total)| d.child(div().placed("matched").min_w_0().truncate().mx(px(4.)).num(SM).text_color(INFO).flex().gap(px(4.))
-                .tooltip(tip(format!("Filtered from the {loaded} listings already loaded, without a new search. They're still the cheapest that fit; the search found {total}.")))
+                .tooltip(tip(format!("The cheapest that fit, out of the {loaded} loaded. No new search. The search found {total}.")))
                 .child(div().text_color(DIM).child("Matched")).child(format!("{fit} of {loaded} here"))))
             .children(exchange)
             .when(!self.by_exchange(), |d| d.child(div().flex_1()).child(self.trade_button(cx)))

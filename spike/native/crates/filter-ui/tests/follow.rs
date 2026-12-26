@@ -215,8 +215,8 @@ fn the_game_is_told_only_when_you_say(cx: &mut TestAppContext) {
 }
 
 fn steps(r: &Run) -> Option<String> { r.filter.read_with(&r.cx, |f, _| f.new_file_steps().map(str::to_owned)) }
-const NOTE: &str = "Saved as a new filter file, which the game can't see yet: in Options › Game, press Reload next to Item Filter, then press Reload now.";
-const HINT: &str = " To use it, in Options › Game, press Reload next to Item Filter.";
+const NOTE: &str = "New filter saved. To see it in game, press Reload next to Item Filter in Options › Game, then press Reload now.";
+const HINT: &str = " To use it, press Reload next to Item Filter in Options › Game.";
 
 #[gpui::test]
 fn a_new_file_shows_its_steps(cx: &mut TestAppContext) {
@@ -282,7 +282,7 @@ fn a_switch_of_profile_shuts_the_steps(cx: &mut TestAppContext) {
         let id = r.filter.read_with(&r.cx, |f, _| f.profiles.list().iter().map(|p| p["id"].as_u64().unwrap()).find(|id| *id != f.profiles.active()).unwrap());
         r.act(|f, cx| assert!(f.switch_profile(id, cx)));
         assert_eq!((steps(&r), r.sent.borrow().len(), reload(&r).unwrap().new_file), (None, 0, true));
-        assert_eq!(r.last().0, format!("Switched to {}. To use it, in Options › Game, press Reload next to Item Filter.", r.filter.read_with(&r.cx, |f, _| f.profile_name(id))));
+        assert_eq!(r.last().0, format!("Switched to {}. To use it, press Reload next to Item Filter in Options › Game.", r.filter.read_with(&r.cx, |f, _| f.profile_name(id))));
         // The second one goes to the first as well, by itself: no pop-up for that.
         let other = r.filter.read_with(&r.cx, |f, _| f.profiles.list().iter().map(|p| p["id"].as_u64().unwrap()).find(|x| *x != id).unwrap());
         r.act(|f, cx| assert!(f.switch_profile(other, cx)));
@@ -952,5 +952,30 @@ fn it_is_let_go_when_nothing_shows_it(cx: &mut TestAppContext) {
         r.act(|f, cx| f.save(cx));
         r.wait(1);
         assert_eq!(r.file(), first);
+    });
+}
+
+/// PoE 1: what the last prices listed is in the settings at once, for a start with none.
+#[gpui::test]
+fn the_safety_nets_list_is_kept_without_a_save(cx: &mut TestAppContext) {
+    let mut r = Run::new(Game::Poe1, false, cx);
+    r.wait(5);
+    let listed = r.filter.read_with(&r.cx, |f, _| f.cfg.safety_net.last.clone());
+    assert!(listed.is_some());
+    let r = again(r, Game::Poe1, cx);
+    assert_eq!(r.filter.read_with(&r.cx, |f, _| f.cfg.safety_net.last.clone()), listed);
+    let kept = serde_json::from_slice::<serde_json::Value>(&std::fs::read(r.dir.join("kept/loot/poe1/settings.json")).unwrap()).unwrap();
+    assert!(kept["safetyNet"]["last"].is_object(), "{kept}");
+}
+/// Undo puts back settings as they were: an update's one-time changes to old ones aren't done to them again.
+#[gpui::test]
+fn undo_gives_back_the_same_settings(cx: &mut TestAppContext) {
+    both(cx, false, |mut r, _| {
+        let of = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.cfg.save()["presets"].clone());
+        let was = of(&r);
+        r.act(|f, cx| f.edit_currency(cx, |c| c.line = 3.5));
+        assert_ne!(of(&r), was);
+        r.act(|f, cx| f.undo(cx));
+        assert_eq!(of(&r), was);
     });
 }

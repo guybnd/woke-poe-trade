@@ -144,6 +144,8 @@ pub struct Facts {
     pub headline: String,
     /// Rarity, pack size, waystones and revives; or a tablet's uses.
     pub side: Side,
+    /// Whether each of its numbers is as high as you want it; none where you set nothing.
+    pub meets: [Option<bool>; 4],
     pub rows: Vec<Row>,
     /// The line over the rows, or instead of them.
     pub note: Option<&'static str>,
@@ -194,7 +196,8 @@ pub fn waystone(text: &str, data: &WaystoneMods, set: &MapMods) -> Option<Facts>
     let rows = r.mods.into_iter().filter(|m| m.2 != Rating::Ok).filter_map(|(line, m, rating)| {
         Some(Row { key: m?.lines[0].clone(), tip: line.clone(), text: line.replace('\n', " "), rating, head })
     }).collect();
-    Some(Facts { tab: r.tab, badge: r.verdict.label(), verdict: Some(r.verdict), headline: r.headline, side: r.side, rows, note: None })
+    let meets = if let Side::Numbers(n) = &r.side { std::array::from_fn(|i| set.poe2.least[i].map(|l| n[i] >= l)) } else { [None; 4] };
+    Some(Facts { meets, tab: r.tab, badge: r.verdict.label(), verdict: Some(r.verdict), headline: r.headline, side: r.side, rows, note: None })
 }
 
 /// `poe2/expedition-mods.json`: the remnant mods.
@@ -230,7 +233,7 @@ pub fn expedition(ref_name: &str, data: &Remnants, set: &MapMods) -> Option<Fact
     Some(Facts {
         tab: Tab::Expedition, badge: if saga.is_some() { "Saga" } else { "Logbook" }, verdict: None,
         headline: saga.unwrap_or_else(|| "Reveals an Ocean Biome with at least one Grand Expedition".into()),
-        side: Side::None,
+        side: Side::None, meets: [None; 4],
         note: Some(if rows.is_empty() { "Mark the remnant mods your build can't take in Map mods, Expedition tab, and they show here." } else { "Remnants to watch for:" }),
         rows,
     })
@@ -249,7 +252,10 @@ mod tests {
         let data = WaystoneMods::read(DATA.as_bytes()).unwrap();
         let f = waystone(ITEM, &data, &MapMods::default()).unwrap();
         assert_eq!((f.badge, f.headline.as_str()), ("Risky", "1 mod to be careful with"));
-        assert_eq!(f.side, Side::Numbers([56., 0., 95., 2.]));
+        assert_eq!((f.side, f.meets), (Side::Numbers([56., 0., 95., 2.]), [None; 4]));
+        let own = |highlight: &str| super::super::shared::read(&serde_json::json!({ "profiles": [{ "id": 1 }], "poe2": { "waystone": { "highlight": highlight, "mins": { "rarity": 60, "waystones": 95, "revives": 0 } } } })).unwrap();
+        assert_eq!(waystone(ITEM, &data, &own("good")).unwrap().meets, [Some(false), None, Some(true), None]);
+        assert_eq!(waystone(ITEM, &data, &own("bad")).unwrap().meets, [None; 4]);
         assert_eq!(f.rows.len(), 1);
         assert_eq!(f.rows[0].key, "#% maximum Player Resistances");
         let mut set = MapMods::default();
