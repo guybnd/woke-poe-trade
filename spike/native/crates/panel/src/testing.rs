@@ -483,7 +483,7 @@ mod troubles {
     fn pointing_at_who_opens_the_exchanges_own_menu(cx: &mut TestAppContext) {
         for (game, name) in [(Game::Poe1, "currency-divine"), (Game::Poe2, "RareItem")] {
             let o = open(game, &item(game, name), empty(), |p, _| p, cx);
-            let at = gpui::point(gpui::px(40.), gpui::px(40.));
+            let at = gpui::bounds(gpui::point(gpui::px(40.), gpui::px(40.)), gpui::size(gpui::px(90.), gpui::px(20.)));
             o.panel.update(o.cx, |p, cx| p.hover_who(true, true, at, cx));
             assert!(o.panel.read_with(o.cx, |p, _| p.online.is_none()), "not at once");
             o.cx.executor().advance_clock(Duration::from_millis(90));
@@ -492,7 +492,7 @@ mod troubles {
             // The exchange has no merchants to pick.
             assert_eq!(o.panel.read_with(o.cx, |p, _| p.who(true).0.to_string()), "Online");
             o.panel.update(o.cx, |p, cx| p.hover_who(false, true, at, cx));
-            o.cx.executor().advance_clock(Duration::from_millis(250));
+            o.cx.executor().advance_clock(Duration::from_millis(350));
             o.cx.run_until_parked();
             assert_eq!(o.panel.read_with(o.cx, |p, _| p.online_is_bulk()), None);
         }
@@ -1874,6 +1874,39 @@ mod as_today {
     fn the_warning_wraps_poe1(cx: &mut TestAppContext) { the_warning_wraps(Game::Poe1, "rare-ring", cx) }
     #[gpui::test]
     fn the_warning_wraps_poe2(cx: &mut TestAppContext) { the_warning_wraps(Game::Poe2, "RareRingResLife", cx) }
+
+    /// Slowly from the button to the menu, from wherever the mouse came onto it, and shut once it's off both.
+    fn the_mouse_gets_to_the_sellers_menu(game: Game, name: &str, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), three(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(crate::WIDTH), px(2400.)));
+        o.step("search");
+        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() == 3));
+        draw(o.cx);
+        let who = o.cx.debug_bounds("who").unwrap();
+        fn to(o: &mut Open, x: gpui::Pixels, y: gpui::Pixels) {
+            o.cx.simulate_mouse_move(gpui::point(x, y), None, Modifiers::none());
+            draw(o.cx);
+            o.cx.executor().advance_clock(Duration::from_millis(400));
+            draw(o.cx);
+        }
+        let is_open = |o: &Open| o.panel.read_with(o.cx, |p, _| p.online_is_bulk()).is_some();
+        for (from, click) in [(who.top() + px(1.), false), (who.bottom() - px(1.), false), (who.center().y, true)] {
+            to(&mut o, who.center().x, from);
+            if click { o.cx.simulate_click(gpui::point(who.center().x, from), Modifiers::none()); draw(o.cx) }
+            assert!(is_open(&o), "{game:?}: opens");
+            let menu = o.cx.debug_bounds("online-menu").unwrap();
+            let mut y = from;
+            while y < menu.top() + px(20.) { y += px(1.); to(&mut o, who.center().x, y); assert!(is_open(&o), "{game:?}: gone at {y:?}, button {who:?}, menu {menu:?}") }
+            to(&mut o, menu.right() - px(12.), menu.bottom() - px(12.));
+            assert!(is_open(&o) && o.panel.read_with(o.cx, |p, _| p.frame.menu.get()).is_some_and(|m| m.contains(&menu.center())));
+            to(&mut o, px(2.), px(2390.));
+            assert!(!is_open(&o) && o.panel.read_with(o.cx, |p, _| p.frame.menu.get()).is_none(), "{game:?}: off both");
+        }
+    }
+    #[gpui::test]
+    fn the_mouse_gets_to_the_sellers_menu_poe1(cx: &mut TestAppContext) { the_mouse_gets_to_the_sellers_menu(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn the_mouse_gets_to_the_sellers_menu_poe2(cx: &mut TestAppContext) { the_mouse_gets_to_the_sellers_menu(Game::Poe2, "RareRingResLife", cx) }
 
     /// With every mod a column of its own: a dot only on those away, and a long name to read.
     fn who_sells_on_a_crowded_table(game: Game, name: &str, cx: &mut TestAppContext) {

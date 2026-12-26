@@ -283,6 +283,8 @@ pub struct Overlay {
     lent: bool,
     /// The mouse is on the pinned window.
     hovered: bool,
+    /// The window's open menu that may reach past it, on the screen in real pixels.
+    check_menu: Option<Rect>,
     /// Whether it has rested there long enough for its clicks to be ours.
     rest: woke_desktop::front::Rest,
     active: bool,
@@ -1707,6 +1709,7 @@ impl Overlay {
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
             PanelEvent::Chat { text } => platform::send_chat(text, None),
+            PanelEvent::MenuMoved => this.menu_moved(cx),
         })
     }
 
@@ -1831,7 +1834,7 @@ impl Overlay {
         if focus { platform::open_overlay_now() } else if self.pinned {
             self.feel();
         } else {
-            platform::send(Cmd::Track { from: at, area: self.reach(right, at.0), close_px: 40. * self.scale as f64, hold: self.hold() });
+            platform::send(Cmd::Track { from: at, area: self.reach(right, at.0), also: self.check_menu, close_px: 40. * self.scale as f64, hold: self.hold() });
         }
         cx.notify();
     }
@@ -2090,7 +2093,7 @@ impl Overlay {
         let real = |v: Pixels| (f32::from(v) * scale) as i32;
         let area = Rect { x: rect.x + real(area.origin.x), y: rect.y + real(area.origin.y), w: real(area.size.width), h: real(area.size.height) };
         if let Some(Open { shown: Shown::Card { mouse, tracked, focus, .. }, .. }) = &mut self.open && !*focus && tracked.as_ref() != Some(&area) {
-            platform::send(Cmd::Track { from: *mouse, area, close_px: 40. * scale as f64, hold });
+            platform::send(Cmd::Track { from: *mouse, area, also: None, close_px: 40. * scale as f64, hold });
             *tracked = Some(area);
         }
         cx.notify();
@@ -2520,6 +2523,7 @@ pub fn run(args: &[String]) {
                 boxed: false,
                 lent: false,
                 hovered: false,
+                check_menu: None,
                 rest: Default::default(),
                 active: false,
                 last: None,

@@ -49,6 +49,11 @@ impl Rect {
     fn has(&self, x: i32, y: i32) -> bool {
         x > self.x && x < self.x + self.w && y > self.y && y < self.y + self.h
     }
+    /// The smallest that holds both.
+    pub fn with(self, o: Rect) -> Rect {
+        let (x, y) = (self.x.min(o.x), self.y.min(o.y));
+        Rect { x, y, w: (self.x + self.w).max(o.x + o.w) - x, h: (self.y + self.h).max(o.y + o.h) - y }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,7 +90,10 @@ pub enum Cmd {
     SiteKey(Option<String>),
     /// The window for sites alone, and the overlay's key: while it is in front that works there.
     Sites(isize, String),
-    Track { from: (i32, i32), area: Rect, close_px: f64, hold: Hold },
+    /// `also`: a menu of it that reaches past `area`.
+    Track { from: (i32, i32), area: Rect, also: Option<Rect>, close_px: f64, hold: Hold },
+    /// The tracked window's menu opened, moved or shut. Nothing when none is tracked.
+    TrackAlso(Option<Rect>),
     StopTrack,
     /// See [`set_hit_areas`] and [`set_shown_without_focus`].
     HitAreas(Vec<HitArea>),
@@ -340,7 +348,7 @@ pub fn start(titles: Vec<String>, on_event: impl Fn(Event) + Send + Sync + 'stat
     std::thread::Builder::new().name("platform".into()).stack_size(512 << 10).spawn(move || run(titles)).unwrap();
 }
 
-struct Track { from: (i32, i32), area: Rect, close_px: f64, hold: Hold }
+struct Track { from: (i32, i32), area: Rect, also: Option<Rect>, close_px: f64, hold: Hold }
 
 #[derive(Default)]
 struct State {
@@ -751,8 +759,9 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
         // Late, with the game in front again: its own hotkeys are on.
         Cmd::SiteKey(key) => { with(|s| s.site_key.held(key)); site_key() }
         Cmd::Sites(window, key) => { with(|s| s.site_key.sites(window, key)); site_key() }
-        Cmd::Track { from, area, close_px, hold } => {
-            with(|s| s.track = Some(Track { from, area, close_px, hold }));
+        Cmd::TrackAlso(also) => with(|s| if let Some(t) = &mut s.track { t.also = also }),
+        Cmd::Track { from, area, also, close_px, hold } => {
+            with(|s| s.track = Some(Track { from, area, also, close_px, hold }));
             hook_mouse();
         }
         Cmd::Zone(zone) => {
@@ -2398,7 +2407,7 @@ fn mouse(m: u32, p: POINT, data: u32) {
     let next = with(|s| {
         // The mouse is a snipping tool's while the overlay waits for it.
         let Some(t) = s.track.as_ref().filter(|_| !s.snip.waits()) else { return vec![] };
-        let inside = t.area.has(p.x, p.y);
+        let inside = t.area.has(p.x, p.y) || t.also.is_some_and(|a| a.has(p.x, p.y));
         if m == WM_MOUSEMOVE {
             if !s.open && held != Some(t.hold) {
                 let d = f64::hypot((p.x - t.from.0) as f64, (p.y - t.from.1) as f64);

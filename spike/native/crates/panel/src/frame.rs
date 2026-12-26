@@ -74,6 +74,8 @@ pub struct Frame {
     pub(crate) bar: f32,
     /// Where the window was last drawn.
     pub at: Rc<Cell<Bounds<Pixels>>>,
+    /// The open menu that may reach past the window, where it was last drawn.
+    pub menu: Rc<Cell<Option<Bounds<Pixels>>>>,
     pub(crate) meter: Meter,
     /// Settings' "Price check window size": the text size, 16 for 100%.
     pub font: f64,
@@ -83,7 +85,7 @@ impl Frame {
     pub fn new(poe2: bool) -> Frame {
         Frame {
             width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, open: None, bar: 0.,
-            at: Rc::default(), meter: Meter::default(), font: 16.,
+            at: Rc::default(), menu: Rc::default(), meter: Meter::default(), font: 16.,
         }
     }
     /// The window art picked for this game.
