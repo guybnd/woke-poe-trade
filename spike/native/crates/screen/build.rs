@@ -37,7 +37,7 @@ fn main() {
     for d in ["DISABLED_LEGACY_ENGINE", "GRAPHICS_DISABLED", "FAST_FLOAT"] { tess.define(d, None); }
     if x86 { for d in ["HAVE_AVX", "HAVE_AVX2", "HAVE_FMA", "HAVE_SSE4_1"] { tess.define(d, None); } }
     // Newer compilers no longer bring these in by themselves.
-    if msvc { tess.flag("/EHsc").flag("/FIcstdint").flag("/FIcstdlib"); } else { tess.flag("-includecstdint").flag("-includecstdlib"); }
+    if msvc { tess.flag("/D_USE_MATH_DEFINES").flag("/EHsc").flag("/FIcstdint").flag("/FIcstdlib"); } else { tess.flag("-includecstdint").flag("-includecstdlib"); }
     // Which of these runs is chosen by what the processor has.
     let special: [(&str, &[&str], &[&str]); 5] = [
         ("dotproductavx", &["-mavx"], &["/arch:AVX"]), ("dotproductfma", &["-mfma"], &["/arch:AVX2", "-D__FMA__"]), ("dotproductsse", &["-msse4.1"], &["-D__SSE4_1__"]),

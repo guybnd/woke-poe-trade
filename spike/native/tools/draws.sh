@@ -20,6 +20,8 @@ wait
 one p1-group-menu poe1 $R 1000 group=open &
 one p2-grip poe2 pickers/poe2/grip-of-kulemak 1000 &
 one p2-grip-list poe2 pickers/poe2/grip-of-kulemak 1000 "pick-type=" &
+for n in 2 3; do LORDS=$n one p2-grip-way$n poe2 pickers/poe2/grip-of-kulemak 1000 "pick-tick=1" & done
+one p2-lich poe2 drawn/lich 1000 &
 one p2-grip-off poe2 pickers/poe2/grip-of-kulemak 1000 "pick-tick=1" &
 wait
 [ "$(ls $O/*.png | wc -l)" -ge 10 ]

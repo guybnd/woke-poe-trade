@@ -46,8 +46,10 @@ pub(super) fn under_name(name: &str, tones: Option<Tones>, rows: Vec<AnyElement>
     let head = div().flex().items_center().gap(px(6.)).pt(px(4.)).pb(px(1.)).px(px(10.)).label(XS).text_color(DIM)
         .child(div().when_some(tones, |d, t| d.text_color(t.word)).child(name.to_owned()))
         .child(div().flex_1().h(px(1.)).bg(tones.map_or(LINE, |t| t.line)));
-    div().relative().flex().flex_col().child(head).children(rows)
-        .children(tones.map(|t| div().absolute().left_0().top_0().bottom_0().w(px(3.)).bg(t.edge))).into_any_element()
+    let way = std::env::var("LORDS").unwrap_or_default();
+    let rows: Vec<AnyElement> = if way == "2" { rows.into_iter().map(|r| div().relative().child(r).child(div().absolute().left(px(12.)).top(px(9.)).label(XS).when_some(tones, |d, t| d.text_color(t.word)).child(name.to_owned())).into_any_element()).collect() } else { rows };
+    div().relative().flex().flex_col().when(way.is_empty(), |d| d.child(head)).children(rows)
+        .children(tones.filter(|_| way != "2").map(|t| div().absolute().left_0().top_0().bottom_0().w(px(3.)).bg(t.edge))).into_any_element()
 }
 fn tones(side: AffixSide) -> Option<Tones> {
     let of = |edge, word, line| Some(Tones { edge: c(edge), word: c(word), line: c(line) });
