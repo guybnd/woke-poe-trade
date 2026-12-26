@@ -13,8 +13,31 @@ Today's app in Rust, Windows only: price check, loot filter, dock and settings n
 - `crates/app`: the program: windows, hotkeys, screens (gpui).
 - `goldens/`: scripts that run today's TypeScript and save its answers, which the Rust tests compare with.
 - `FEATURES-*.md`: what each feature does today; ticked when the native one does it.
-- All builds share one target folder, so only one runs at a time.
+- Each worktree has its own target folder. On one PC, one build at a time: see below.
 - The app keeps its own data folder and never touches today's app's settings or PoE's filter folder.
+
+## Building and testing without the wait
+
+In Git Bash, from `spike/native`, after `source env.sh`. Run each in the background and do other work meanwhile; never sleep or poll.
+
+| When | Command |
+|---|---|
+| A new worktree, before its first edit and first build | `node tools/warm.mjs from /c/GitHub/woke/wt/native-warm` |
+| Trying a change in the app | `node tools/turn.mjs cargo build --profile fast -p woke-app --bin woke-app` |
+| While writing | the one test: `node tools/turn.mjs cargo test -p woke-panel <name>` |
+| The work is done, once | `node tools/turn.mjs node tools/affected.mjs --run` |
+| A release, or measuring speed | `node tools/turn.mjs cargo build --release -p woke-app --bin woke-app` |
+
+- `turn.mjs` lets one build run at a time, first come, first served, and none while Path of Exile is open. It only works if everyone uses it.
+- `affected.mjs` picks the tests by what changed: the changed modules, those that show their results, and a compile check of the rest that uses them. It names the app test's parts too: play the ones that show your change if the app behaves differently. All tests and all parts run once per release. A new module or a new part file goes in its `SHOWS` and `PARTS`.
+- The `fast` profile is in `target/fast`. After a small price check edit it took 26 s on the laptop, a release build 7 minutes. Its speed says nothing about the release's.
+- `warm.mjs from` copies what `native-warm` built, so only what differs is compiled. It covers the `fast` build, not tests. Nobody works in `native-warm`. To bring it up to date after a merge:
+
+      git -C /c/GitHub/woke/wt/native-warm fetch origin
+      git -C /c/GitHub/woke/wt/native-warm checkout --detach origin/native-release-prep
+      cd /c/GitHub/woke/wt/native-warm/spike/native && source env.sh && node tools/turn.mjs node tools/warm.mjs save
+
+- A build script or `include_bytes!` must not use a full path inside the worktree (`OUT_DIR`, `CARGO_MANIFEST_DIR`): every module that uses it is then built again in each new worktree, or worse, watches the wrong one's files.
 
 ## The built-in trade window
 

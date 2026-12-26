@@ -11,6 +11,7 @@ Guy's standing flow. Don't ask him for any step here; report only when it's live
 
 - Work in a git worktree, never the main clone and never a separate clone (on Guy's PC: `E:\Git\woke\wt\<name>`, see handbook/guys-setup.md).
 - Checks: `scripts\woke-check.cmd`, never npm/npx directly. With PoE open it pushes and waits for CI; with PoE closed it runs locally at low priority. One targeted `npx vitest run <file>` is fine while iterating.
+- Native app (`spike/native`): `node tools/affected.mjs --run`, once, when the work is done. It tests the modules the change reaches; everything runs once per release.
 - Item lists: any new visible item name needs the item tooltip (`WItemRow` or `v-item-tip`) or the tip-audit gate fails every fake-game test. A new list needs a fake-game spec.
 - Data: a change to `renderer/public/data/*/items` or `stats.ndjson` needs `node src/assets/bump-data-version.mjs` in `renderer/`. Master data ships to players at once.
 - Perf budgets (startup JS, allJs, RAM) are only trimmed, never raised without Guy. Move code to lazy chunks to fit.
@@ -22,7 +23,9 @@ Guy's standing flow. Don't ask him for any step here; report only when it's live
 
 ## 3. Review
 
-- A separate reviewer (not the author) does an adversarial bug pass on the diff; fix what it finds.
+- A separate reviewer (not the author) does an adversarial bug pass on the diff, once, at the end; fix what it finds.
+- Always for new features, bigger changes, and anything touching prices, trade searches, saved settings, sign-in or the updater, even two lines.
+- Not needed for a small fix in one module with a test that failed before and passes now.
 - Exception: loot filter PRs are in fast mode and skip the adversarial review.
 - Anything odd you can't prove is fine stays flagged as open until Guy confirms.
 
