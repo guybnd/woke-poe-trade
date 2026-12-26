@@ -484,11 +484,18 @@ const oneSet = part('map-and-item-strips/one-set', 150, "A mod rated Bad in Map 
   const chips = q => q.places('overlay').filter(a => /^rate-\d+$/.test(a[0]))
   // The box has a row for each of the map's mods, with its rating as the colour of the row's left edge.
   const mods = q => q.places('overlay').filter(a => /^(map|must|never)-mod-\d+$/.test(a[0]))
+  // A row's place begins inside its edge, which is 3 wide: this is the middle of that.
+  const z = ctx.screen.dpi / 96, edge = ([x, y, , h]) => [x - Math.round(2 * z), y + 3, Math.round(z), h - 6]
   const bad = async (q, name, inWindow = false) => {
     await q.act('move 5 5'); await sleep(400)
     const pic = await q.shot(name), row = inWindow ? rowOf(q, mod.words) : null
     if (inWindow && row === null) throw new NotReached(`Map mods lists no mod with "${mod.type}"`)
-    if (!inWindow) return mods(q).filter(([, [x, y, , h]]) => pic.share([x, y + 3, 2, h - 6], RED).share > 0.6)
+    if (!inWindow) {
+      // Each has an edge, brown where it isn't rated: without one this looks at the wrong place.
+      const bare = mods(q).filter(([, b]) => pic.share(edge(b), (r, g, b) => r + g + b > 150).share < 0.6)
+      if (bare.length) throw new NotReached(`no edge is seen on ${bare.map(a => a[0]).join(', ')}`)
+      return mods(q).filter(([, b]) => pic.share(edge(b), RED).share > 0.6)
+    }
     return chips(q).filter(a => a[0] === `rate-${row}` && pic.share(a[1], RED).share > 0.04)
   }
   const strip = async q => {
