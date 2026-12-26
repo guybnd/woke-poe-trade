@@ -3,7 +3,7 @@
 //! first time a picker is on show, never at startup.
 
 use super::pickers::{is_affinity, is_keystone, is_start, key_filters, stat_key, stat_id, SPLIT_REFS, PRISM_REF, between};
-use super::types::{PickerFilter, PickerKind};
+use super::types::{PickRange, PickerFilter, PickerKind};
 use serde::Deserialize;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
