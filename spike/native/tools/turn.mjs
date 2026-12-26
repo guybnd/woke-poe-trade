@@ -6,6 +6,8 @@
 //
 // First come, first served, but a short one goes before a long one that came up to ten minutes earlier. What counts
 // as long is told from the command (isLong); --long and --short say it yourself.
+// --release-first goes before all of those: only for what the release that is being made waits for. One that runs is
+// never interrupted.
 // Nothing starts while Path of Exile is open: it waits, and keeps its place. --no-wait ends with exit code 3 instead.
 // Nobody holds the line for ever: a command is stopped (exit code 124) after 30 minutes, a long one after 60, and
 // one that does nothing at all for 5. --minutes <n> for one that needs more. Time the PC slept doesn't count.
@@ -48,9 +50,11 @@ export function line (dir, now = Date.now(), lives = alive) {
   return out.sort((a, b) => due(a) - due(b) || (a < b ? -1 : 1))
 }
 
-export function ticket (dir, pid = process.pid, now = Date.now(), kind = 'short') {
+/** So much earlier does one for the release seem to have come. As a time, every version of this file understands it. */
+const FIRST = 1e12
+export function ticket (dir, pid = process.pid, now = Date.now(), kind = 'short', first = false) {
   fs.mkdirSync(dir, { recursive: true })
-  const name = `${String(now).padStart(15, '0')}-${pid}-${kind}.ticket`
+  const name = `${String(first ? now - FIRST : now).padStart(15, '0')}-${pid}-${first ? 'short' : kind}.ticket`
   fs.writeFileSync(path.join(dir, name), '')
   return name
 }
@@ -89,6 +93,7 @@ export function options (argv) {
   while (rest[0]?.startsWith('--')) {
     const f = rest.shift()
     if (f === '--long' || f === '--short') o.kind = f.slice(2)
+    else if (f === '--release-first') o.first = true
     else if (f === '--no-wait') o.wait = false
     else if (f === '--minutes' && Number(rest[0]) > 0) o.minutes = Number(rest.shift())
     else throw new Error(`${f}: not an option of turn.mjs, or no number behind it`)
@@ -179,25 +184,34 @@ async function run ([command, ...args], minutes, env, look) {
   return await watch ?? code
 }
 
-async function main (argv) {
+/** Says the holder's number when it has the first version of this file and started this one: that version doesn't tell. */
+async function under (dir) {
+  let holder
+  try { holder = read(fs.readFileSync(path.join(dir, 'turn'), 'utf8')) } catch {}
+  return holder && !holder.kind && (await started(holder.pid))?.has(process.pid) ? holder.pid : 0
+}
+
+export async function main (argv) {
   let o
   try { o = options(argv) } catch (e) { console.error(e.message); return 2 }
-  if (!o.command.length) { console.error('node tools/turn.mjs [--short | --long] [--minutes <n>] [--no-wait] <command>'); return 2 }
+  if (!o.command.length) { console.error('node tools/turn.mjs [--short | --long | --release-first] [--minutes <n>] [--no-wait] <command>'); return 2 }
   const dir = process.env.WOKE_BUILD_LINE || 'C:\\GitHub\\woke\\cache\\build-line'
   const look = Number(process.env.WOKE_TURN_LOOK) || MINUTE
   // Started by a command that has the turn: it would wait for itself.
   const above = process.env.WOKE_TURN
   try { if (above && fs.readFileSync(path.join(dir, 'turn'), 'utf8') === above) return await run(o.command, o.minutes, {}, look) } catch (e) { if (e.code !== 'ENOENT') { console.error(e.message); return 1 } }
 
-  const mine = ticket(dir, process.pid, Date.now(), o.kind), began = Date.now()
+  if (await under(dir)) return await run(o.command, o.minutes, {}, look)
+
+  const mine = ticket(dir, process.pid, Date.now(), o.kind, o.first), began = Date.now()
   const beat = setInterval(() => { try { fs.writeFileSync(path.join(dir, mine), '') } catch {} }, 30_000)
   const out = code => { clearInterval(beat); leave(dir, mine); return code }
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(out(1)))
   let said
-  const say = (key, text) => { if (said !== key) { console.log(text); said = key } }
+  const say = (key, text) => { if (said !== key) { console.error(text); said = key } }
   const playing = () => programs().some(p => /^PathOfExile/i.test(p))
   try {
-    if (o.wait && playing()) console.log('Path of Exile is open: nothing starts here until it is closed. In a hurry, use GitHub.')
+    if (o.wait && playing()) console.error('Path of Exile is open: nothing starts here until it is closed. In a hurry, use GitHub.')
     while (!take(dir, mine)) {
       const before = line(dir).indexOf(mine)
       say(before, before > 0 ? `${before} before this one.` : 'Next. Another one is still running.')
@@ -219,7 +233,7 @@ async function main (argv) {
     }
     const waited = Math.round((Date.now() - began) / 1000), start = Date.now()
     const code = await run(o.command, o.minutes, { WOKE_TURN: mine }, look)
-    console.log(`Waited ${waited} s, ran ${Math.round((Date.now() - start) / 1000)} s.`)
+    console.error(`Waited ${waited} s, ran ${Math.round((Date.now() - start) / 1000)} s.`)
     return out(code)
   } catch (e) { console.error(e.message); return out(1) }
 }

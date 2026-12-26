@@ -73,6 +73,16 @@ test('a short one goes before a long one, but not one that came ten minutes late
   const d = folder(), long = ticket(d, 11, 0, 'long'), soon = ticket(d, 12, 9 * MINUTE), late = ticket(d, 13, 11 * MINUTE), next = ticket(d, 14, MINUTE, 'long')
   assert.deepEqual(line(d, Date.now(), all), [soon, long, next, late])
 })
+test('one for the release goes before all others, whichever version of this file looks', () => {
+  const d = folder(), now = 1_798_290_000_000
+  const long = ticket(d, 11, now, 'long'), short = ticket(d, 12, now + 1000), b = ticket(d, 14, now + 3000, 'long', true), a = ticket(d, 13, now + 2000, 'short', true)
+  assert.deepEqual(line(d, Date.now(), all), [a, b, short, long])
+  const old = `${String(now - 5000).padStart(15, '0')}-15.ticket`; fs.writeFileSync(path.join(d, old), '')
+  assert.deepEqual(line(d, Date.now(), all), [a, b, old, long, short])
+  // The first version sorts by name and takes the number behind the first dash.
+  assert.equal(fs.readdirSync(d).filter(f => f.endsWith('.ticket')).sort()[0], a)
+  assert.equal(a.split('-')[1].split('.')[0], '13')
+})
 test('with a ticket of the first version in the line, the time alone counts, as it does there', () => {
   const d = folder(), long = ticket(d, 11, 0, 'long'), short = ticket(d, 12, MINUTE)
   assert.deepEqual(line(d, Date.now(), all), [short, long])
@@ -110,6 +120,7 @@ test('what a script of a script started is found by Git Bash\'s own list, and an
 test('options end where the command begins', () => {
   assert.deepEqual(options(['--minutes', '90', '--no-wait', 'cargo', 'test', '--release']), { wait: false, minutes: 90, kind: 'long', command: ['cargo', 'test', '--release'] })
   assert.deepEqual(options(['cargo', 'check']), { wait: true, minutes: 30, kind: 'short', command: ['cargo', 'check'] })
+  assert.deepEqual(options(['--release-first', 'bash', 'make.sh']), { wait: true, first: true, minutes: 60, kind: 'long', command: ['bash', 'make.sh'] })
   assert.throws(() => options(['--minutes', 'cargo']))
   assert.throws(() => options(['--release', 'cargo']))
 })
