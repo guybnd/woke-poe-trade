@@ -5,6 +5,7 @@ import path from 'path'
 import type { Locator } from '@playwright/test'
 import { test, expect, tempDir } from './harness'
 import { filterFolder, lootFilter, openEditor, openLootRow, UNIQUES_HIDDEN } from './loot-filter-kit'
+import { poe2League, routePoe2 } from './poe2-world'
 
 // Each test boots its own overlay: the file's tests can spread over workers.
 test.describe.configure({ mode: 'parallel' })
@@ -487,6 +488,27 @@ test('Currency weights: Go to rule on an Alt + F card opens that item on its own
   }
 })
 
+
+// On a busy PC the card is up before prices are in, and Go to rule then opened
+// Currency's first page. It waits for them.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: Go to rule pressed before prices are in opens the item's row once they are`, async ({ overlay, fakeApp }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    let release = () => {}
+    const held = new Promise<void>(resolve => { release = resolve })
+    await overlay.page.route(game === 'poe2' ? '**/poe2/**/overview*' : '**/dense/overviews*', async route => { await held; await route.fallback() })
+    await overlay.boot({ ...(game === 'poe2' ? { game, patch: poe2League } : {}), widgets: [{ ...lootFilter(tempDir('woke-filters-'), 3), presets: { currency: { on: true } } }] })
+    await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+    const name = game === 'poe2' ? 'Exalted Orb' : 'Divine Orb'
+    await overlay.copyItem(['Item Class: Stackable Currency', 'Rarity: Currency', name, '--------', 'Stack Size: 1/20'].join('\n'), 'Alt + F')
+    const button = overlay.page.locator('[data-altf-goto]')
+    await button.click()
+    await expect(button).toHaveText(/Loading prices/)
+    release()
+    await expect(overlay.page.locator(`[data-currency-item="${name}"]`)).toBeInViewport()
+    expect(overlay.errors).toEqual([])
+  })
+}
 
 test('Rare weights: Alt + F on an unidentified rare shows its score, and Go to rule the Gear tab', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')

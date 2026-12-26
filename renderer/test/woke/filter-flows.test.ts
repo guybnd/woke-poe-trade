@@ -421,6 +421,26 @@ describe('the step-by-step list', () => {
     expect(host.writes).toEqual([])
   })
 
+  // Settings from before the Gear line followed Strictness: the app moves it once.
+  it('the Gear line the app moves itself is no step, and Undo gets past it', async () => {
+    const { store, config } = await opened({ presets: { ...config0().presets, weights: { ...config0().presets.weights, on: true, need: 2 ** 3.2, lineV: 0 } } })
+    expect(config.presets.weights.lineV).toBe(1)
+    await wait()
+    expect(store.timeline.value.steps).toEqual([])
+
+    config.presets.weights.mult.t1 = 2
+    await wait()
+    expect(store.timeline.value.steps).toHaveLength(1)
+    // A step from before the move: undoing it brings the old line back, which moves again.
+    store.timeline.value.steps[0].before.presets!.weights.lineV = 0
+    store.undoStep()
+    await wait()
+    expect(config.presets.weights.lineV).toBe(1)
+    expect(store.timeline.value).toMatchObject({ at: 0, steps: [{}] })
+    store.redoStep()
+    expect(config.presets.weights.mult.t1).toBe(2)
+  })
+
   it('quick changes to one setting gather into one step', async () => {
     const { store, config } = await opened()
     for (const fontSize of [30, 31, 32, 33]) store.edit({ kind: 'style', type: 'woke->rest', tier: 'currency', patch: { fontSize } })

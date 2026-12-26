@@ -277,12 +277,23 @@ export class FakeApp {
   // (the price check's Weighted sum v2 group). Each test ends with the reader
   // as a new player has it (on, signed out), and with no pathofexile.com
   // answers left set. Off and on again: a fresh reader, with no last error.
-  // Not a full reset: PoE 2 stash sync and the experimental rows stay as set.
+  // The tabs, sales and account it kept on disk go too: a kept read shows in Net
+  // worth instead of the sign-in (the welcome card's flake).
+  // PoE 2 stash sync goes off, with its left-out kinds as at first: left on, the
+  // next test's press on its switch turned it off instead of asking.
+  // Not a full reset: the experimental rows stay as set.
   async signOut () {
     site.reply = null
     site.requests.length = 0
     await runWokeHandler('personal-set', { on: false })
+    for (const dir of ['woke-personal', 'woke-personal-poe2']) {
+      for (const kept of ['stash', 'poe2-stash', 'sales', 'tabs.json', 'account.json']) {
+        fs.rmSync(path.join(this.opts.userData, dir, kept), { recursive: true, force: true })
+      }
+    }
     await runWokeHandler('personal-set', { on: true })
+    await runWokeHandler('poe2-stash-sync-set', { on: false })
+    await runWokeHandler('poe2-sync-exclusions', { exclude: ['nonunique'] })
   }
 
   // OCR workers (tesseract, about 80 MB each) loaded right now.

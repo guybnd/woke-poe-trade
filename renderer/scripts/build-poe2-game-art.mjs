@@ -153,6 +153,24 @@ export function encodePng ({ width, height, data }) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))])
 }
 
+/** Whether two of our PNGs hold the same picture: another zlib packs the same one to other bytes. */
+export function samePng (a, b) {
+  const parts = (png) => {
+    const idat = []
+    let head = ''
+    for (let i = 8; i < png.length;) {
+      const n = png.readUInt32BE(i)
+      const type = png.toString('latin1', i + 4, i + 8)
+      if (type === 'IHDR') head = png.toString('hex', i + 8, i + 8 + n)
+      if (type === 'IDAT') idat.push(png.subarray(i + 8, i + 8 + n))
+      i += n + 12
+    }
+    return { head, raw: zlib.inflateSync(Buffer.concat(idat)) }
+  }
+  const x = parts(a); const y = parts(b)
+  return x.head === y.head && x.raw.equals(y.raw)
+}
+
 // ---- the build ----
 
 /**
@@ -229,7 +247,8 @@ async function main () {
     try {
       const img = decodeDds(Buffer.from(await game.file(f.dds)))
       const png = encodePng(fit(img, f.w * CELL_PX, f.h * CELL_PX))
-      if (!check) { fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, png) }
+      const had = fs.existsSync(out) && samePng(fs.readFileSync(out), png)
+      if (!check && !had) { fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, png) }
       written.add(url)
     } catch (e) {
       failed.push(`${f.dds}: ${e.message}`)
@@ -252,7 +271,12 @@ async function main () {
   console.log(`localArt set on ${set} lines, dropped from ${dropped}${keptOld ? `, ${keptOld} kept their old picture` : ''}`)
   if (failed.length) {
     console.log(`pictures that failed (${failed.length}): ${failed.join(' | ')}`)
-    process.exitCode = 1
+    // In the data refresh a picture or two is no reason to hold back every
+    // item and stat: the pull request names them, and its art test fails for
+    // a base left with none.
+    if (process.env.REFRESH_REPORT && failed.length < files.size / 2) {
+      fs.appendFileSync(process.env.REFRESH_REPORT, failed.map(f => JSON.stringify(`picture ${f}`) + '\n').join(''))
+    } else process.exitCode = 1
   }
   if (missing.length) console.log(`bases and gems still without art (${missing.length}): ${missing.join(' | ')}`)
   if (check) return

@@ -38,14 +38,17 @@ test('at 1440p, where panels are zoomed, the item tooltip stays at the cursor an
   const detail = await openBuild(overlay, 2560, 1440)
   await detail.getByRole('tab', { name: 'Gear' }).click()
   const row = detail.locator('[class*="gearRow"]').first()
+  // Measured from the mouse, not the row: rows still change width as their art loads.
   await row.hover()
   const rowBox = (await row.boundingBox())!
+  const mouse = { x: Math.round(rowBox.x + rowBox.width / 2), y: Math.round(rowBox.y + rowBox.height / 2) }
+  await overlay.page.mouse.move(mouse.x, mouse.y)
   const tip = overlay.page.getByRole('tooltip')
   await expect(tip).toBeVisible()
   await overlay.page.waitForTimeout(300)
   await overlay.snap('item tooltip 1440p')
   const tipBox = (await tip.boundingBox())!
-  expect(tipBox.x).toBeCloseTo(rowBox.x + rowBox.width / 2 + 16, -1)
+  expect(tipBox.x).toBeCloseTo(mouse.x + 16, -1)
   expect(tipBox.x + tipBox.width).toBeLessThanOrEqual(2560)
   expect(tipBox.y + tipBox.height).toBeLessThanOrEqual(1440)
 })

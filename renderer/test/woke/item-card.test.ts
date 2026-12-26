@@ -267,6 +267,11 @@ describe.each(GAMES)('the Alt+F card, $base', ({ base, orb, rare, rareBase }) =>
     expect(block.type).toBe('woke->rest')
     expect(c.card.goTo.value?.at.tier).toMatch(new RegExp(`^cat:[a-z0-9]+:${orb}$`))
     expect(lootPlaceOf(c.store, c.facts, block)).toMatchObject({ name: orb, label: c.card.placeOf(block) })
+    // Before prices are in a priced item is on one of these: the jump waits here too.
+    expect(c.card.goToWaits.value).toBe(false)
+    const lookup = c.store.prices.lootLookup as { value: unknown }
+    lookup.value = null
+    expect(c.card.goToWaits.value).toBe(true)
   })
 
   it('a jump made before prices are in waits for them and finds the row', async () => {
@@ -276,10 +281,14 @@ describe.each(GAMES)('the Alt+F card, $base', ({ base, orb, rare, rareBase }) =>
     const now = lookup.value
     lookup.value = null
     expect(lootPlaceOf(c.store, c.facts, block)).toBeNull()
+    // Alt+F's Go to rule waits the same way (SampleCard.vue).
+    expect(c.card.goToWaits.value).toBe(true)
     const waits = pricesIn(c.store, 60_000)
     lookup.value = now
     await waits
     expect(lootPlaceOf(c.store, c.facts, block)?.name).toBe(orb)
+    expect(c.card.goToWaits.value).toBe(false)
+    expect(c.card.goTo.value?.at.tier).toMatch(new RegExp(`:${orb}$`))
     // They never come: it gives up, and the next jump doesn't wait again.
     lookup.value = null
     await pricesIn(c.store, 5)
