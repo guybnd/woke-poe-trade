@@ -5,6 +5,8 @@
 - **Less text:** explanations under settings, lists and switches are gone or behind a hover, and about 120 texts across the app are shorter and clearer.
 - **League mechanics:** the Rules of thumb are rewritten for both games, with real advice for Ritual, Conquerors, Expedition, Abyss and more. Mechanics with nothing useful to say no longer show the section.
 - **Loot filter, chancing bases:** a base now also shows when any one unique a Chance Orb can make on it is worth 50 div or more (you can change the number), so Heavy Belt and Leather Belt are back while Mageblood and Headhunter are dear. They get a gold border, a yellow map icon and a yellow beam. This is on for everyone: a PoE 1 filter you already have gains the two belts at its next update, unless you left them out. Everything else you set there stays.
+- **Price check, sellers:** the table has one row per seller, their cheapest. A seller with more has a count: click the row to see their other listings, each with its own price and item. Prices still count each seller once. The setting "Show indication on collapsed listings" is gone, as every search does it now.
+- **Bulk** works again on maps, waystones and gear, where it always came up empty. It shows sellers with 2 or more listings.
 - **Settings, About:** a "Support Woke PoE Trade" section with a Ko-fi link takes the place of the list of Awakened PoE Trade's Patreon supporters. Awakened PoE Trade is still credited there and on Credits.
 
 ### Fixed in 2.0.2
@@ -15,6 +17,7 @@
 - **Loot filter:** Undo gives back the same settings, and the safety net list is kept without a save. On the item card (Alt + F), "Go to rule" pressed right after the app starts waits for prices and opens the item's own row, and the card tells you when a rule you set to or from Minimal isn't in the game yet.
 - **Net worth:** Liquid counts fragments, and a late answer no longer lands in another league. In PoE 2 the dock's number follows the tabs and kinds you count at once.
 - **The overlay's key** pressed right after Escape always opens the overlay again. While the app was busy, that press could get lost.
+- **Minimising the game** with the overlay open takes the overlay along. Its windows stayed on the desktop before.
 - **The mouse's Back button** goes back in the tool under it instead of closing everything.
 - **Prices** from poe.ninja stay fresh with any tool open.
 - **Smaller things:** The note at the start shows the version instead of "Native test build". Boss runs no longer count times of 0, the Labyrinth window can switch between the layout and poelab's whole page again, price charts mark a new patch at your first start on it, and a change of Windows' scaling is noticed with the game standing still.
