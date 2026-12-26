@@ -30,6 +30,13 @@ export function files (dir, commit) {
   return out
 }
 
+/** Every folder of a commit, the same way. */
+export function folders (dir, commit) {
+  const out = new Map()
+  for (const l of git(dir, 'ls-tree', '-r', '-d', '-z', commit).split('\0')) { const m = l.match(/^\d+ tree ([0-9a-f]+)\t([\s\S]+)$/); if (m) out.set(m[2], m[1]) }
+  return out
+}
+
 /** Gives the files of `to` that are the same in `from` their time there. How many were, and how many weren't. */
 export function takeTimes (from, fromCommit, to, toCommit) {
   const there = files(from, fromCommit), here = files(to, toCommit)
@@ -39,6 +46,9 @@ export function takeTimes (from, fromCommit, to, toCommit) {
     const file = path.join(to, f)
     if (there.get(f) === blob) { const t = fs.statSync(path.join(from, f)); fs.utimesSync(file, t.atime, t.mtime); same++ } else { fs.utimesSync(file, now, now); other++ }
   }
+  // Cargo looks at the folders' times too, where a build script watches a whole one.
+  const before = folders(from, fromCommit)
+  for (const [d, tree] of folders(to, toCommit)) if (before.get(d) === tree) { const t = fs.statSync(path.join(from, d)); fs.utimesSync(path.join(to, d), t.atime, t.mtime) }
   return { same, other }
 }
 
