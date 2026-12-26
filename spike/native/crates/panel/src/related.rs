@@ -702,7 +702,7 @@ impl MenuHost for Side {
 impl Render for Side {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.fitted && self.surely_fits(window.viewport_size().height.into()) { (self.fitted, self.shown) = (true, true) }
-        let menu = self.menu.as_ref().map(|m| item_menu::layer(m, self.about.unit, self.about.poe2(), cx));
+        let menu = self.menu.as_ref().map(|m| item_menu::layer(m, None, self.about.unit, self.about.poe2(), cx));
         // The card's own menu shows with no list too.
         let Some(l) = self.loaded.as_ref().filter(|_| !self.is_empty()) else { return div().children(self.said_line(cx).map(|d| div().w(px(320.)).child(d))).children(menu) };
         let mut boxes: Vec<Div> = vec![];

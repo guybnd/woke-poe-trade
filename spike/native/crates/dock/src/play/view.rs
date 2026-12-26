@@ -188,6 +188,9 @@ mod keys;
 mod marks;
 #[cfg(all(test, target_os = "linux"))]
 mod marks_test;
+/// The interface with its art. Its folder is one for the whole process, so every test here says the same one.
+#[cfg(test)]
+fn dressed(cx: &mut App) { woke_ui::init(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/assets"), cx) }
 mod pinned;
 mod popped;
 use popped::Float;
@@ -412,6 +415,8 @@ impl Play {
     pub fn names(&self) -> String { self.core.names() }
     /// The pins, as `PlayEvent::Pins` last gave them.
     pub fn stored_pins(&mut self, raw: Option<&str>, cx: &mut Context<Self>) { self.with(cx, |c| c.stored_pins(raw)) }
+    /// How big the pinned cards are, in percent.
+    pub fn pin_scale(&mut self, to: f32, cx: &mut Context<Self>) { if self.core.pin_scale != to { self.with(cx, |c| c.pin_scale = to); cx.notify() } }
     /// The page's notes: see `Core::page_notes`.
     pub fn page_notes(&mut self, v: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.page_notes(v)) }
     /// One of the app's own, for this long.
@@ -1042,7 +1047,7 @@ mod tests {
     /// A name cut short shows whole on hover, one that fits shows nothing.
     #[gpui::test]
     fn a_cut_name_shows_whole(cx: &mut TestAppContext) {
-        cx.update(super::marks_test::dressed);
+        cx.update(super::dressed);
         struct Names;
         impl Render for Names {
             fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -1107,7 +1112,7 @@ mod tests {
     }
     #[gpui::test]
     fn a_long_line_of_the_shelf_shows_whole(cx: &mut TestAppContext) {
-        cx.update(super::marks_test::dressed);
+        cx.update(super::dressed);
         const LONG: &str = "Buyer_two wants Headhunter Leather Belt of the very long name that no line of the shelf has room for, 5 chaos";
         for (game, zoom) in [Game::Poe1, Game::Poe2].into_iter().flat_map(|g| [0.75, 1., 1.33].map(|z| (g, z))) {
             let mut book = Book::of(game).default.clone();

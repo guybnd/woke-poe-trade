@@ -216,8 +216,8 @@ pub struct AddedMod {
     pub weight: Option<f64>,
     pub kind: AddedModKind,
     pub trade_id: Vec<String>,
-    /// Which choice of a stat that has several.
-    pub option: Option<f64>,
+    /// Which choice of a stat that has several: the trade site's numbers for it, any of which will do.
+    pub options: Vec<f64>,
     pub min: Option<f64>,
     pub max: Option<f64>,
     pub disabled: bool,

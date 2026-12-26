@@ -17,6 +17,7 @@ use woke_ui::places::Placed as _;
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::{Act, item_picture, note, shaded, tip, tip_acts, undo_word};
 
+const BACK: MouseButton = MouseButton::Navigate(gpui::NavigationDirection::Back);
 /// The title bar's height, and that bar alone.
 pub const BAR: f32 = 40.;
 /// The same of the app's own window.
@@ -36,7 +37,7 @@ const NEXT_TIME: Duration = Duration::from_secs(3);
 pub fn pressed(f: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement { div().absolute().top_0().left_0().size_full().capture_any_mouse_down(move |_, w, cx| f(w, cx)) }
 
 /// What a window tells whoever has them all.
-pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Away, Settings, ToGame, /** It went out of sight with a note still up. */ Left(NoteLeft), /** It has a new note. */ Noted }
+pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Away, Settings, ToGame, /** The mouse's Back, which the tool had no use for. */ Back, /** It went out of sight with a note still up. */ Left(NoteLeft), /** It has a new note. */ Noted }
 /// The mouse is down on the title bar (None) or on edges.
 #[derive(Clone, Copy)]
 struct Drag { by: Option<Sides>, from: Point<Pixels>, start: Start, moving: bool }
@@ -71,6 +72,8 @@ pub struct Frame {
     under: f64,
     /// The points it can be held by are shown.
     choosing: bool,
+    /// The mouse's Back is down on it, and the tool had no step back for it.
+    back_free: bool,
     note: Option<Note>,
     noted_so_far: u64,
     next_time: Option<(SharedString, &'static str, Task<()>)>,
@@ -93,7 +96,7 @@ impl Frame {
     pub(crate) fn new(kind: &'static str, spec: Spec, poe2: bool, body: Rc<dyn Held>, popups: Entity<Popups>, kept: Kept, w: &Window, cx: &mut Context<Self>) -> Frame {
         let [seen, said] = body.heard(cx);
         let _heard = [seen, said, cx.subscribe(&popups, |f, _, did: &Did, cx| f.note(did.0.clone(), did.1.clone(), cx))];
-        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), noted: Rc::default(), drag: None, under: 0., choosing: false, note: None, noted_so_far: 0, next_time: None, up: false, in_sight: false, _heard }
+        Frame { screen: screen_of(w), kind, spec, beside: None, wider: 0., page: None, poe2, body, popups, kept, drawn: Rc::default(), noted: Rc::default(), drag: None, under: 0., choosing: false, back_free: false, note: None, noted_so_far: 0, next_time: None, up: false, in_sight: false, _heard }
     }
     fn zoom(&self, cx: &App) -> f64 { self.body.zoom(cx).map_or_else(|| zoom_of(self.screen), f64::from) }
     /// How big it may be now: its width, its height if it has one, and the most.
@@ -600,6 +603,10 @@ impl Render for Frame {
         let foot = h.is_none() && a.hold.y == 1. && at.top > 0.;
         let carried = self.drag.is_some_and(|d| d.moving && d.by.is_none());
         let window = div().absolute().left(px(at.left as f32)).map(|d| if foot { d.bottom(px((s.h * (1. - a.y / 100.)).max(0.) as f32)) } else { d.top(px(at.top as f32)) }).occlude()
+            // A tool with a step back takes the press for itself, and then letting go does nothing more.
+            .capture_any_mouse_down(cx.listener(|f, _, _, _| f.back_free = false))
+            .on_mouse_down(BACK, cx.listener(|f, _, _, cx| { cx.stop_propagation(); f.back_free = true }))
+            .on_mouse_up(BACK, cx.listener(|f, _, _, cx| { cx.stop_propagation(); if std::mem::take(&mut f.back_free) { cx.emit(FrameEvent::Back) } }))
             // Lifted off the others while it's moved.
             .when(carried, |d| d.rounded(px(4.)).shadow(vec![shadow(0., 14., 32., 0., ca(0, 0.65), false), shadow(0., 3., 8., 0., ca(0, 0.5), false)]))
             // Its height isn't known before it was drawn once, and with that its place.

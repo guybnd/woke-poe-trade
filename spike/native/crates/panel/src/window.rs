@@ -104,6 +104,7 @@ impl Render for Panel {
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
+            .on_mouse_up_out(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .children(menu).children(unit_menu).children(online).children(item_menu).children(hover_card).children(runes_card).children(magic_menu).children(save).children(tour)
     }
 }

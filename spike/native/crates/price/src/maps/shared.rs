@@ -34,6 +34,8 @@ pub fn read(widget: &Value) -> Option<MapMods> {
         valdo_skip: words(&p["valdoSkip"]), valdo_keep: words(&p["valdoKeep"]),
     })).collect();
     let tab = |name: &str, new: Tab| if widget["poe2"][name]["ratings"].is_object() { Tab { ratings: ratings(&widget["poe2"][name]["ratings"]) } } else { new };
+    let own = &widget["poe2"]["waystone"];
+    let least = ["rarity", "pack", "waystones", "revives"].map(|k| own["mins"][k].as_f64().filter(|n| *n > 0. && own["highlight"] != "bad"));
     Some(MapMods {
         on: true,
         strip_on_price_check: widget["stripOnPriceCheck"] != false,
@@ -44,17 +46,19 @@ pub fn read(widget: &Value) -> Option<MapMods> {
         farm_templates: widget["farmTemplates"].as_array().into_iter().flatten().filter_map(plain::<Template>).filter(|t| !t.id.is_empty()).collect(),
         farm_template: widget["farmTemplate"].as_str().map(Into::into),
         valdo_seen: words(&widget["valdoSeen"]),
-        poe2: Poe2 { waystone: tab("waystone", new.poe2.waystone), tablet: tab("tablet", new.poe2.tablet), expedition: tab("expedition", new.poe2.expedition) },
+        poe2: Poe2 { waystone: tab("waystone", new.poe2.waystone), tablet: tab("tablet", new.poe2.tablet), expedition: tab("expedition", new.poe2.expedition), least },
     }.mended())
 }
 
 /// The window as Map mods sets itself up (widget.ts, `initMapModsWidget`), for
 /// the first rating made in the price check. Its page brings over what older versions had.
 pub fn set_up(widget: &mut Value) {
+    // A key picked or cleared in Settings before the first use stays.
+    let hotkey = widget.get("hotkey").cloned().unwrap_or_else(|| json!("Alt + M"));
     let new = MapMods::default();
     let first = |p: &Profile| json!({ "id": p.id, "name": p.name, "mins": {}, "highlight": "good", "ratings": p.ratings });
     for (key, v) in [
-        ("wmTitle", json!("Map mods")), ("wmFlags", json!(["invisible-on-blur"])), ("anchor", json!({ "pos": "tc", "x": 50, "y": 10 })), ("hotkey", json!("Alt + M")), ("regexHotkey", Value::Null),
+        ("wmTitle", json!("Map mods")), ("wmFlags", json!(["invisible-on-blur"])), ("anchor", json!({ "pos": "tc", "x": 50, "y": 10 })), ("hotkey", hotkey), ("regexHotkey", Value::Null),
         ("regexText", json!("")), ("stripOnPriceCheck", json!(true)), ("activeProfile", json!(1)), ("profiles", json!([first(new.profile())])), ("weights", json!(new.weights)),
     ] { widget[key] = v }
 }
@@ -224,6 +228,11 @@ mod tests {
         set_up(&mut w);
         assert_eq!(read(&w), Some(MapMods::default()));
         assert_eq!((&w["wmId"], &w["wmWants"], &w["hotkey"]), (&json!(9), &json!("hide"), &json!("Alt + M")));
+        for own in [json!("F7"), Value::Null] {
+            let mut w = json!({ "wmId": 9, "wmType": KIND, "wmFlags": ["uninitialized"], "hotkey": own });
+            set_up(&mut w);
+            assert_eq!(w["hotkey"], own);
+        }
     }
 
     #[test]

@@ -207,7 +207,7 @@ impl Panel {
     /// A header number left empty reads 0 and is off.
     pub(crate) fn left_box(&mut self, id: NumberBox, cx: &mut Context<Self>) {
         let NumberBox::Head(n, false) = id else { return };
-        if self.boxes.get(&id).is_some_and(|b| b.0.read(cx).value().is_none()) {
+        if self.num(n).is_some_and(|f| !f.disabled) && self.boxes.get(&id).is_some_and(|b| b.0.read(cx).value().is_none()) {
             self.edit_num(n, |f| { f.value = 0.; f.disabled = true });
             self.changed(cx);
         }
@@ -269,6 +269,8 @@ impl Panel {
     }
 
     pub(crate) fn drag_to(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
+        // It was let go where the window didn't see it, over the game.
+        if e.pressed_button.is_none() && self.drag.is_some() { self.drag = None; return cx.notify() }
         match &mut self.drag {
             Some(Drag::Number { target, from, start, drag }) => {
                 let Some(steps) = drag.steps(f64::from(f32::from(e.position.x - from.x))) else { return };

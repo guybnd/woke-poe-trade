@@ -244,7 +244,8 @@ fn raced(l: &Look) -> String { match &l.cmp { Some(c) if l.best.is_none_or(|b| b
 
 impl Render for TimerWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = div().flex().flex_col().flex_1().min_h_0();
+        // Back to the list from a past run. It keeps the button with none open too, as today.
+        let body = div().flex().flex_col().flex_1().min_h_0().on_mouse_down(gpui::MouseButton::Navigate(gpui::NavigationDirection::Back), cx.listener(|this, _, w, cx| { cx.stop_propagation(); this.back_out(w, cx); }));
         let state = self.now();
         let Some(t) = state.as_ref().and_then(|s| s.timer.as_ref()) else { return body.child(empty("One moment…")) };
         let now = woke_base::time::now_ms();

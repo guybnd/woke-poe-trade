@@ -20,7 +20,8 @@ pub struct GoToRule;
 
 #[derive(Default)]
 pub struct FilterChip { verdict: Option<Verdict>, /// Just its mark, where the line is full.
-    pub(crate) short: bool, open: bool, /// Open as the mouse went down: the menu shuts before its chip hears the click.
+    pub(crate) short: bool, /// The window it is in, whose menus the app feels the mouse on.
+    pub(crate) within: super::frame::Reach, open: bool, /// Open as the mouse went down: the menu shuts before its chip hears the click.
     was: bool }
 impl EventEmitter<GoToRule> for FilterChip {}
 impl FilterChip {
@@ -41,10 +42,10 @@ impl Render for FilterChip {
         };
         let chip = chip.capture_any_mouse_down(cx.listener(|this, _, _, _| this.was = this.open));
         // Its menu hangs from the chip's own corner.
-        let menu = self.open.then(|| div().absolute().left_0().bottom_0().child(deferred(anchored().offset(point(px(0.), px(2.))).snap_to_window_with_margin(px(8.)).child(
+        let menu = self.open.then(|| div().absolute().left_0().bottom_0().child(deferred(anchored().offset(point(px(0.), px(2.))).snap_to_window_with_margin(px(8.)).child(super::frame::reaches(&self.within,
             woke_ui::parts::moves::menu("menu comes", woke_ui::widgets::on_sheet(div().placed("filter-menu").occlude().min_w(px(150.)).p(px(4.)).body(MD).text_color(FG)
                 .child(div().placed("go").flex().items_center().gap(px(9.)).h(look::row_height()).px(px(8.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).child(icon('\u{f061}', XS).text_color(GOLD)).child("Go to rule")
-                    .on_click(cx.listener(|this, _, _, cx| { this.open = false; cx.stop_propagation(); cx.notify(); cx.emit(GoToRule) })))).shuts_beside(cx, |this, _| std::mem::take(&mut this.open))))).with_priority(10)));
+                    .on_click(cx.listener(|this, _, _, cx| { this.open = false; cx.stop_propagation(); cx.notify(); cx.emit(GoToRule) })))).shuts_beside(cx, |this, _| std::mem::take(&mut this.open)))))).with_priority(10)));
         div().relative().flex_none().child(chip).children(menu).into_any_element()
     }
 }
@@ -64,7 +65,7 @@ mod tests {
     }
     #[gpui::test]
     fn its_menu_shuts_alone(cx: &mut TestAppContext) {
-        let (screen, cx) = cx.add_window_view(|_, cx| Screen { chip: cx.new(|_| FilterChip { verdict: Some(Verdict { mark: Mark::Shown, title: "Shown".into(), rule: true }), short: false, open: true, was: false }), leaves: 0 });
+        let (screen, cx) = cx.add_window_view(|_, cx| Screen { chip: cx.new(|_| FilterChip { verdict: Some(Verdict { mark: Mark::Shown, title: "Shown".into(), rule: true }), short: false, within: Default::default(), open: true, was: false }), leaves: 0 });
         cx.run_until_parked();
         let at = point(px(900.), px(600.));
         for leaves in [0, 1] {

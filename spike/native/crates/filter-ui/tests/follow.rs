@@ -954,3 +954,34 @@ fn it_is_let_go_when_nothing_shows_it(cx: &mut TestAppContext) {
         assert_eq!(r.file(), first);
     });
 }
+
+/// PoE 1: what the last prices listed is in the settings at once, for a start with none.
+#[gpui::test]
+fn the_safety_nets_list_is_kept_without_a_save(cx: &mut TestAppContext) {
+    let mut r = Run::new(Game::Poe1, false, cx);
+    // Without a single item's price it's as if there were none.
+    let last = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.cfg.safety_net.last.clone());
+    assert!(last(&r).is_none());
+    let mirror = woke_loot::economy::Price { kind: "Currency".into(), name: "Mirror of Kalandra".into(), chaos: 90_000., ..Default::default() };
+    r.act(|f, cx| { let m = Market { prices: Some(Arc::new(Snapshot { divine: Some(170.), items: vec![mirror], ..Snapshot::default() })), ..f.market.clone() }; f.set_market(m, cx) });
+    r.wait(5);
+    let listed = last(&r);
+    assert_eq!(listed.as_ref().and_then(|l| l.line), Some(20.));
+    let r = again(r, Game::Poe1, cx);
+    assert_eq!(r.filter.read_with(&r.cx, |f, _| f.cfg.safety_net.last.clone()), listed);
+    let kept = serde_json::from_slice::<serde_json::Value>(&std::fs::read(r.dir.join("kept/loot/poe1/settings.json")).unwrap()).unwrap();
+    assert!(kept["safetyNet"]["last"].is_object(), "{kept}");
+}
+
+/// Undo puts back settings as they were: an update's one-time changes to old ones aren't done to them again.
+#[gpui::test]
+fn undo_gives_back_the_same_settings(cx: &mut TestAppContext) {
+    both(cx, false, |mut r, _| {
+        let of = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.cfg.save()["presets"].clone());
+        let was = of(&r);
+        r.act(|f, cx| f.edit_currency(cx, |c| c.line = 3.5));
+        assert_ne!(of(&r), was);
+        r.act(|f, cx| f.undo(cx));
+        assert_eq!(of(&r), was);
+    });
+}
