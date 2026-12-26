@@ -11,7 +11,7 @@ the words `publish native <version>` typed behind it. Each release needs Guy's y
 | `try.mjs`, `stand-in.mjs` | the whole rollout on this PC with 100 players and today's own updater; nothing leaves the PC |
 | `notes.md` | the text of the GitHub release |
 | `../real.json` | the real app: its names and addresses. `../last-of-today.mjs` sets the last version of today's app |
-| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with every test and the signed build record. Starts when something lands on a `native-release…` branch, or by hand; it can't make a release |
+| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with every test, in groups at the same time, and the signed build record. A new module is tested in the group `rest` by itself. The PC there is set to Melbourne time, which the recorded answers are from. Starts when something lands on a `native-release…` branch, or by hand; it can't make a release |
 
 ## The number
 

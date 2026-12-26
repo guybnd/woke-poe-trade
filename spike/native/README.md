@@ -29,11 +29,11 @@ In Git Bash, from `spike/native`, after `source env.sh`. Run each in the backgro
 | A release, or measuring speed | `node tools/turn.mjs cargo build --release -p woke-app --bin woke-app` |
 
 - `turn.mjs` lets one build run at a time, first come, first served. It only works if everyone uses it.
-  - A short build goes before a long one that came up to ten minutes earlier. A release build, `affected.mjs` and the tests of more than two modules count as long; `--long` or `--short` before the command says it yourself.
+  - A short build goes before a long one that came up to ten minutes earlier. A release build, `affected.mjs`, `warm.mjs`, `make.sh`, and `cargo test` for more than two modules or with none named count as long; `--long` or `--short` before the command says it yourself.
   - While Path of Exile is open it waits and keeps its place. `--no-wait` ends with exit code 3 instead.
   - It stops a command (exit code 124) after 30 minutes, a long one after 60, and one that does nothing at all for 5: a test that hangs would hold up everybody. `--minutes <n>` for one that needs more, such as a first release build while the PC is busy.
 - A worktree you're done with: delete its `spike/native/target`. It is only compiled output, 2 to 40 GB of it. Not the worktree `native-spike`: `env.sh` takes the shaders from its `out` folder.
-- `affected.mjs` picks the tests by what changed: the changed modules, those that show their results, and a compile check of the rest that uses them. It names the app test's parts too: play the ones that show your change if the app behaves differently. All tests and all parts run once per release. A new module or a new part file goes in its `SHOWS` and `PARTS`.
+- `affected.mjs` picks the tests by what changed: the changed modules, those that show their results, and a compile check of the rest that uses them. It names the app test's parts too: play the ones that show your change if the app behaves differently. All tests and all parts run once per release. A new module or a new part file goes in its `SHOWS` and `PARTS`. It counts the commits that no other pushed branch has. If another one has them all, it says so: give it `--base <commit>`.
 - The `fast` profile is in `target/fast`. After a small price check edit it took 26 s on the laptop, a release build 7 minutes. Its speed says nothing about the release's.
 - `warm.mjs from` copies what `native-warm` built, so only what differs is compiled. It covers the `fast` build, not tests. Nobody works in `native-warm`. To bring it up to date after a merge:
 
