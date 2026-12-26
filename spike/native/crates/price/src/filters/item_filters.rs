@@ -309,7 +309,8 @@ pub(crate) fn create_filters(
         f.unidentified = Some(Switch { disabled: true, hidden: false });
     }
     if item.is_veiled {
-        f.veiled = Some(VeiledFilter {
+        // PoE 2 has no veiled mods to name: its rows count the unrevealed ones (tweaks.rs).
+        f.veiled = (!data.is_poe2()).then(|| VeiledFilter {
             stat_refs: item
                 .stats_by_type
                 .iter()

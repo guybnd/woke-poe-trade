@@ -754,6 +754,19 @@ mod pickers {
         o.step("pick=increased Critical Hit Chance");
         assert!(body(&o).contains("stat_587431675") && !body(&o).contains("stat_2375316951"), "{}", body(&o));
     }
+    /// PoE 2's unrevealed mods are counted: all of them, or one side's.
+    #[gpui::test]
+    fn an_unborn_lichs_unrevealed_mods_are_counted(cx: &mut TestAppContext) {
+        const LICH: &str = "Item Class: Staves\nRarity: Unique\nThe Unborn Lich\nRavenous Staff\n--------\nRequires: Level 65, 109 (augmented) Int\n--------\nItem Level: 86\n--------\nGrants Skill: Level 20 Feast of Flesh\n--------\n{ Unique Modifier }\n78(60-80)% increased Desecrated Modifier magnitudes \u{2014} Unscalable Value\n{ Prefix Modifier \"\" }\nDesecrated Prefix\n{ Prefix Modifier \"\" }\nDesecrated Prefix\n{ Suffix Modifier \"of the Veil\" }\nDesecrated Suffix\n{ Suffix Modifier \"of the Veil\" }\nDesecrated Suffix\n--------\nIn ghastly pits beneath the world,\nKulemak grows countless new bodies,\neach more powerful than the last.\nNot all of his abominations survive.";
+        let mut o = open(Game::Poe2, LICH, empty(), |p, _| p, cx);
+        o.until("the list", |p, _| p.picks_read());
+        let sent: serde_json::Value = serde_json::from_str(&body(&o)).expect("a body");
+        let asked: Vec<_> = sent["query"]["stats"].as_array().into_iter().flatten().flat_map(|g| g["filters"].as_array().into_iter().flatten())
+            .filter(|f| f["id"].as_str().is_some_and(|id| id.contains("unrevealed"))).map(|f| (f["id"].as_str().unwrap_or_default().to_owned(), f["value"]["min"].as_f64(), f["disabled"] == true)).collect();
+        let one = |id: &str, n, off| (format!("pseudo.pseudo_number_of_unrevealed_{id}"), Some(n), off);
+        assert_eq!(asked, [one("mods", 4., false), one("prefix_mods", 2., true), one("suffix_mods", 2., true)]);
+        assert!(o.panel.read_with(o.cx, |p, _| p.preset().filters.veiled.is_none() && p.item.unknown_modifiers.is_empty()));
+    }
     #[gpui::test]
     fn a_mods_lines_take_ranges(cx: &mut TestAppContext) {
         use crate::numbers::{End2, NumberBox};

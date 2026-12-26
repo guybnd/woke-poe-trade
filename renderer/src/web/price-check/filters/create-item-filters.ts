@@ -246,7 +246,8 @@ function gearChips (item: ParsedItem, opts: CreateOptions): Chips {
     unidentified: item.isUnidentified ? { value: true, disabled: !isUnique }
       : item.unidUnticked ? { value: true, disabled: true }
         : undefined,
-    veiled: item.isVeiled
+    // PoE 2 has no veiled mods to name: its rows count the unrevealed ones (affix-slots.ts).
+    veiled: item.isVeiled && !isPoe2Data()
       ? { statRefs: item.statsByType.filter(calc => calc.type === ModifierType.Veiled).map(calc => calc.stat.ref), disabled: false }
       : undefined,
     foulborn: isUnique ? { value: Boolean(item.isFoulborn) } : undefined,

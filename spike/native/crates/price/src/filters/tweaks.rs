@@ -11,6 +11,7 @@ use crate::Error;
 use crate::look::order::affix_slots;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory::{self, *};
+use woke_core::parser::mods::Generation;
 use woke_core::parser::modifiers::{ModifierMechanic, ModifierType, TotalMode, stat_sources_total};
 use woke_core::parser::q20::{QUALITY_CHANGING_ENCHANT, prop_quality};
 use woke_core::parser::stats::RollGeneration;
@@ -98,6 +99,49 @@ pub fn empty_affix(poe2: bool, id: RowId, suffix: bool, open: usize) -> StatFilt
         better: None,
     });
     row
+}
+
+/// PoE 2's unrevealed desecrated mods: at least as many as this copy has. With some on
+/// both sides the total is ticked, and each side has an unticked row of its own.
+pub(super) fn unrevealed_rows(env: &Env) -> Vec<StatFilter> {
+    let on = |side| {
+        let mods = env.item.new_mods.iter().filter(|m| m.info.kind == ModifierType::Veiled);
+        mods.filter(|m| m.info.generation == Some(side)).count()
+    };
+    let (prefix, suffix) = (on(Generation::Prefix), on(Generation::Suffix));
+    let both = prefix > 0 && suffix > 0;
+    let row = |id: &str, name: &str, n: usize, disabled: bool| {
+        let trade_id = vec![format!("pseudo.pseudo_number_of_unrevealed_{id}")];
+        let mut row = StatFilter::new(trade_id, name, name, FilterTag::Type(ModifierType::Pseudo));
+        row.id = env.new_id();
+        row.disabled = disabled;
+        row.roll = Some(RowRoll {
+            value: n as f64,
+            min: Some(n as f64),
+            max: None,
+            default: Range { min: n as f64, max: n as f64 },
+            bounds: None,
+            plain: None,
+            trade_invert: false,
+            dp: false,
+            dp_places: None,
+            is_negated: false,
+            goodness: None,
+            better: None,
+        });
+        row
+    };
+    let mut out = Vec::new();
+    if both {
+        out.push(row("mods", "# Unrevealed Modifiers", prefix + suffix, false));
+    }
+    if prefix > 0 {
+        out.push(row("prefix_mods", "# Unrevealed Prefix Modifiers", prefix, both));
+    }
+    if suffix > 0 {
+        out.push(row("suffix_mods", "# Unrevealed Suffix Modifiers", suffix, both));
+    }
+    out
 }
 
 /// "Grants Lesser Assault Affinity": PoE 2 only; each copy rolls its own.
