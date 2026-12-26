@@ -17,7 +17,7 @@ use woke_loot::js;
 use woke_loot::presets::Chancing;
 use woke_ui::widgets::tip;
 
-const INFO: &str = "White bases where a Chance Orb's unique is worth the line or more on average, each unique counted by how often it drops.\n- Chase uniques count: they're why you chance.\n- Boss, league and recipe uniques are left out: a Chance Orb can't make them.\n- Runemastered and Runeforged bases are left out: they only come as uniques.\n- Untick a base to leave it out; tick one under the line to add it.\n- Without prices, no chancing rules are written.";
+const INFO: &str = "White bases worth an Orb of Chance: their average unique, weighted by drop chance, is worth the line or more.\n- Chase uniques count.\n- Boss, league and recipe uniques don't: an Orb of Chance can't make them.\n- Runemastered and Runeforged bases are left out: they only come as uniques.\n- Untick a base to leave it out; tick one under the line to add it.\n- Without prices, no chancing rules are written.";
 
 struct Page { p: PageCx, below: bool, built: Option<Arc<Built>>, line: f64 }
 

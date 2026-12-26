@@ -103,7 +103,7 @@ fn poe2_as_today() { game(true) }
 fn every_table_is_whole() {
     for poe2 in [false, true] {
         let t = table(poe2);
-        for m in &t.mechanics { assert!(!m.tips.is_empty() && !m.guide.when.is_empty() && (m.icon.is_some() || !m.items.is_empty() || m.id == "covens"), "{}", m.id) }
+        for m in &t.mechanics { assert!(m.tips.iter().all(|t| !t.is_empty()) && !m.guide.when.is_empty() && (m.icon.is_some() || !m.items.is_empty() || m.id == "covens"), "{}", m.id) }
         for id in t.speakers.values() { assert!(t.find(id).is_some(), "{id}") }
     }
     let kinds = &table(false).find("bestiary").unwrap().groups[0];

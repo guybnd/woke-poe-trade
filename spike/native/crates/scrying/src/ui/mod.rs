@@ -32,7 +32,7 @@ const CARD: char = '\u{f24d}';
 const PAD: Pixels = px(12.);
 const COLS: [f32; 3] = [80., 80., 70.];
 const VALUE_HELP: &str = "One of the map's own cards on average: each card's price by its share of drops.\n- Shares: the Prohibited Library's card weights.";
-const GAIN_HELP: &str = "What a scry adds per map run, over your map's own cards.\n- Cards per map, by how much more one card is worth.\n- Scrying works on non-unique maps with bonus objectives.";
+const GAIN_HELP: &str = "What a scry adds per map, compared to your map's own cards.\n- Cards per map × how much more each card is worth.\n- Scrying works on non-unique maps with bonus objectives.";
 
 pub struct ScryingWindow {
     of: Handle<Scrying>,

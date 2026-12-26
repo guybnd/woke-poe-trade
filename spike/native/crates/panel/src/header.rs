@@ -286,7 +286,7 @@ impl Panel {
                 .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
             .when_some(matched, |d, (fit, loaded, total)| d.child(div().placed("matched").min_w_0().truncate().mx(px(4.)).num(SM).text_color(INFO).flex().gap(px(4.))
-                .tooltip(tip(format!("Filtered from the {loaded} listings already loaded, without a new search. They're still the cheapest that fit; the search found {total}.")))
+                .tooltip(tip(format!("The cheapest that fit, out of the {loaded} loaded. No new search. The search found {total}.")))
                 .child(div().text_color(DIM).child("Matched")).child(format!("{fit} of {loaded} here"))))
             .children(exchange)
             .when(!self.by_exchange(), |d| d.child(div().flex_1()).child(self.trade_button(cx)))

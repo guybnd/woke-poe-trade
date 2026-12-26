@@ -18,7 +18,7 @@ use woke_ui::places::Placed as _;
 use woke_ui::text_input::well;
 use woke_window::Say;
 
-const ORDER: &str = "Which drop rate counts, first to last:\n- Your typed rates\n- Community rates\n- Your kill log\n- Estimates\n\nPrices are from poe.ninja. **Search trade** prices jewels from unidentified trade listings.";
+const ORDER: &str = "Which drop rate counts, first to last:\n- Your typed rates\n- Your kill log, from 20 kills\n- Community rates\n- Your kill log, from 5 kills\n- Estimates\n\nPrices are from poe.ninja. **Search trade** prices jewels from unidentified trade listings.";
 
 impl BossRunsWindow {
     pub(super) fn rates(&self, it: &Weighed, win: &mut Window, cx: &mut Context<Self>) -> AnyElement {

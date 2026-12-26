@@ -296,12 +296,10 @@ fn look_menu<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<AnyElement> {
     let sizes = div().flex().items_center().gap(px(6.))
         .child(step("size-smaller", '\u{f068}', "Smaller", -1., cx))
         .child(div().min_w(px(42.)).text_center().text_size(MD).child(format!("{}%", (f.font / 16. * 100.).round())))
-        .child(step("size-bigger", '\u{2b}', "Bigger", 1., cx))
-        .child(div().flex_1().min_w_0().text_size(XS).text_color(FAINT).child("This window, map check and Settings. UI size (toolbar menu, Settings) sizes all the panels too."));
+        .child(step("size-bigger", '\u{2b}', "Bigger", 1., cx));
     let body = div().w(px(300.)).px(px(10.)).pt(px(8.)).pb(px(10.)).flex().flex_col().gap(px(6.)).num(SM).line_height(relative(1.3))
-        .child(div().text_color(DIM).child("Look")).child(looks)
-        .child(div().text_color(DIM).child("Size")).child(sizes)
-        .child(div().text_size(XS).text_color(FAINT).child("The look changes every panel, not just the price check."));
+        .child(div().id("look-name").text_color(DIM).child("Look").tooltip(tip("Changes every panel"))).child(looks)
+        .child(div().id("size-name").text_color(DIM).child("Size").tooltip(tip("Sizes this window, map check and Settings. UI size in the toolbar menu or Settings sizes all panels."))).child(sizes);
     Some(popup(f, "look-menu", b.origin + point(b.size.width - px(34.), px(34.)), gpui::Anchor::TopRight, body, cx))
 }
 
@@ -341,7 +339,7 @@ fn banner<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<Div> {
     let made = match f.banner.as_ref()? {
         Banner::Loading => note_box(INFO, '\u{f05a}', "Loading leagues\u{2026}", vec![]),
         Banner::Failed => note_box(DOWN, SIGN, div().flex().flex_col().child(div().semibold().child("Failed to load leagues"))
-            .child("Make sure the realm is not under maintenance. Also try clicking on the Browser button, you may need to complete a CAPTCHA there."), retry(cx)),
+            .child("The realm may be under maintenance, or the site wants a CAPTCHA. Press Browser to check."), retry(cx)),
         Banner::Stale => note_box(WARN, SIGN, "Couldn't read the league list. Using last launch's.", retry(cx)),
         Banner::Offer { offer, selected } => note_box(WARN, SIGN, format!("{offer} is open."), vec![
             act("offer-take", format!("Price in {offer}"), LeagueAct::Take, cx), act("offer-stay", format!("Stay in {selected}"), LeagueAct::Stay, cx),

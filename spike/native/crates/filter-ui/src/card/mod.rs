@@ -407,7 +407,7 @@ impl ItemCard {
         };
         let last = s.keys.last().map_or(1, |k| k.key);
         div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).child(key(&s.auto, cx)).child(key(&s.hide, cx)).children(s.keys.iter().map(|k| key(k, cx))))
-            .when(!lit, |d| d.child(div().body(XS).text_color(FAINT).child(format!("Move the mouse onto this card, then press {}, or 0 to hide it.", if last > 1 { format!("1-{last}") } else { "1".into() }))))
+            .when(!lit, |d| d.child(div().body(XS).text_color(FAINT).child(format!("Hover this card to use keys 0 and {}", if last > 1 { format!("1-{last}") } else { "1".into() }))))
     }
     /// The tour's card under the part it is about.
     fn tour(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {

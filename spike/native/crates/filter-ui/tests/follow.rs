@@ -215,8 +215,8 @@ fn the_game_is_told_only_when_you_say(cx: &mut TestAppContext) {
 }
 
 fn steps(r: &Run) -> Option<String> { r.filter.read_with(&r.cx, |f, _| f.new_file_steps().map(str::to_owned)) }
-const NOTE: &str = "Saved as a new filter file, which the game can't see yet: in Options › Game, press Reload next to Item Filter, then press Reload now.";
-const HINT: &str = " To use it, in Options › Game, press Reload next to Item Filter.";
+const NOTE: &str = "New filter saved. To see it in game, press Reload next to Item Filter in Options › Game, then press Reload now.";
+const HINT: &str = " To use it, press Reload next to Item Filter in Options › Game.";
 
 #[gpui::test]
 fn a_new_file_shows_its_steps(cx: &mut TestAppContext) {

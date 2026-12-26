@@ -5,7 +5,7 @@ use woke_ui::places::Placed as _;
 use super::{BOSS_RUNS, Panel, tool_on};
 use super::maps::*;
 use super::ninja::{price_text, segments};
-use gpui::{AnyElement, Context, FontWeight, Render, SharedString, Window, div, prelude::*, px, relative};
+use gpui::{AnyElement, Context, FontWeight, Render, Window, div, prelude::*, px, relative};
 use std::sync::Arc;
 use woke_core::GameData;
 use woke_net::js;
@@ -132,6 +132,7 @@ impl Panel {
         let row = |first: AnyElement, cells: Vec<AnyElement>, apart: bool| div().flex().items_center().when(apart, |d| d.border_t_1().border_color(LINE).pt(px(2.))).min_h(px(17.))
             .child(div().flex_none().w(relative(0.34)).pr(px(2.)).overflow_hidden().whitespace_nowrap().child(first))
             .children(cells.into_iter().map(|e| div().flex_none().w(relative(0.66 / n)).overflow_hidden().whitespace_nowrap().flex().justify_center().child(e)));
+        let about = format!("{}Fragments a kill and your kill log: Boss runs \u{203a} Nightmare", if f.estimated { format!("~ is an estimate: no drop rates are published.\n{} fragments a kill. % is copies a kill.\nThe unique's 5% is from a 3.29 guide.\n", js::num(f.per_kill)) } else { String::new() });
         let words = |s: &'static str| div().text_color(DIM).child(s).into_any_element();
         let price = |p: Option<f64>| price_text(&chaos(rates, p), 11., false);
         let mut out = div().mt(px(3.)).flex().flex_col().num(XS)
@@ -144,15 +145,12 @@ impl Panel {
         out.child(row(div().text_color(UNIQUE).child("Unique").into_any_element(), f.columns.iter().enumerate().map(|(i, m)|
                 div().placed(("unique", i)).flex().flex_col().items_center().tooltip(tip(m.unique)).children(unique_picture(&self.data, m.unique, 20.)).child(div().when(m.unique_share.1, |d| d.text_color(WARN)).child(share(&m.unique_share.0, m.unique_share.1))).child(price(m.unique_price)).into_any_element()).collect(), true))
             .when(f.columns.iter().any(|m| m.vault.is_some()), |d| d.child(row(words("Vault"), f.columns.iter().enumerate().map(|(i, m)| self.vault_name(("grid-vault", i), f, m, rates)).collect(), true)))
-            .child(row(words("Loot"), f.columns.iter().map(|m| div().flex().when(f.estimated, |d| d.text_color(WARN).child("~")).child(price(Some(m.loot))).into_any_element()).collect(), true))
+            .child(row(div().placed("loot-name").text_color(DIM).child("Loot").tooltip(tip(about)).into_any_element(), f.columns.iter().map(|m| div().flex().when(f.estimated, |d| d.text_color(WARN).child("~")).child(price(Some(m.loot))).into_any_element()).collect(), true))
             .child(row(div().flex().items_center().gap(px(3.)).text_color(DIM).child("Profit").child(div().flex().text_color(FAINT).child("(map\u{a0}").child(price(f.map_price)).child(")")).into_any_element(),
                 f.columns.iter().enumerate().map(|(i, m)| match m.profit {
                     Some(_) => worth(rates, m).into_any_element(),
                     None => div().placed(("no-price", i)).text_color(DIM).tooltip(tip("No poe.ninja price yet for the Nightmare Map")).child("\u{2014}").into_any_element(),
                 }).collect(), false))
-            .child(div().mt(px(4.)).pt(px(4.)).border_t_1().border_color(LINE).text_color(FAINT).num(XS)
-                .when(f.estimated, |d| d.child(SharedString::from(format!("~ is an estimate: no drop rates are published. {} fragments a kill, % = copies a kill; the unique's 5% is a 3.29 guide's figure.", js::num(f.per_kill)))))
-                .child("Fragments a kill and your kill log live in Boss runs \u{203a} Nightmare."))
             .into_any_element()
     }
 

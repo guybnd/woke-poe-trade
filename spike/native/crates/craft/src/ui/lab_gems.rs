@@ -31,7 +31,7 @@ const ART: &str = "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMv
 const PAD: Pixels = px(12.);
 const COLUMN: f32 = 76.;
 const THIN: &str = "Thin market: few poe.ninja days this week";
-const SKIP: &str = "Skip low confidence: leave thin-market gems out. They count as 0 and leave the lists. Most gems are thin, so EVs become a floor.";
+const SKIP: &str = "Leave out thin-market gems. They count as 0, and most gems are thin, so EVs come out low.";
 
 fn ink_of(of: Colour) -> Rgba { c([0xd0533f, 0x57b04d, 0x4f7ed6][of as usize]) }
 fn dot(ink: Rgba, size: f32) -> Div { div().flex_none().size(px(size)).rounded_full().bg(ink) }

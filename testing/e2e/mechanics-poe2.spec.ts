@@ -40,13 +40,20 @@ test("PoE 2's league mechanics: its own list, prices and tips", async ({ overlay
   await expect(rail.getByRole('tab', { name: 'Breach' })).toHaveText('')
   await expect(rail.getByRole('tab', { name: 'Breach' })).toHaveAttribute('title', 'Breach')
   await openTips(panel)
-  await expect(panel.getByText(/Refined catalysts add quality to jewels/)).toBeVisible()
+  await expect(panel.getByText(/Don't hoard Wombgifts/)).toBeVisible()
   // PoE 1's guide version chip isn't on PoE 2's tips.
   await expect(panel.locator('[data-guide-version]')).toHaveCount(0)
   await overlay.snap('poe2 mechanics breach')
   await rail.getByRole('tab', { name: /Delirium|DLR/ }).click()
-  await expect(panel.getByText(/Potent ones from area level 65/)).toBeVisible()
+  await expect(panel.getByText(/Potent ones need area level 65/)).toBeVisible()
   await overlay.snap('poe2 mechanics delirium')
+  await rail.getByRole('tab', { name: 'Ritual' }).click()
+  await expect(panel.getByText(/Keep enough tribute back when you reroll/)).toBeVisible()
+  await overlay.snap('poe2 mechanics ritual')
+  // A mechanic with no tips has no Rules of thumb heading either.
+  await rail.getByRole('tab', { name: 'Trials' }).click()
+  await expect(panel.getByText('Rules of thumb')).toHaveCount(0)
+  await overlay.snap('poe2 mechanics trials')
 })
 
 test('A fresh PoE 2 League mechanics panel opens clear of the tool rail at 1920x1080', async ({ overlay }) => {
@@ -63,8 +70,8 @@ test("A fresh PoE 2 window opens on Breach, not the league's Conquerors card", a
   await overlay.boot({ game: 'poe2', overlayActive: true, widgets: [{ ...MECHANICS, tab: 'delve' }] })
   const panel = overlay.widget('woke-mechanics')
   await openTips(panel)
-  await expect(panel.getByText(/Refined catalysts add quality to jewels/)).toBeVisible({ timeout: 20_000 })
-  await expect(panel.getByText(/Mark of Silas puts a Bloodmoon/)).toHaveCount(0)
+  await expect(panel.getByText(/Don't hoard Wombgifts/)).toBeVisible({ timeout: 20_000 })
+  await expect(panel.getByText(/Enemy armies often scale/)).toHaveCount(0)
 })
 
 test("PoE 2's Conquerors league: a castle switches to its card, priced once poe.ninja lists its items", async ({ overlay }) => {
@@ -72,10 +79,10 @@ test("PoE 2's Conquerors league: a castle switches to its card, priced once poe.
   await overlay.boot({ game: 'poe2', overlayActive: true, widgets: [MECHANICS] })
   const panel = overlay.widget('woke-mechanics')
   await openTips(panel)
-  await expect(panel.getByText(/Refined catalysts add quality to jewels/)).toBeVisible()
+  await expect(panel.getByText(/Don't hoard Wombgifts/)).toBeVisible()
   // Rathmire Castle, an Atlas castle (Conquerors_* in the area table).
   await overlay.log(enter('Conquerors_Castle_Ezomyte', 'Rathmire Castle', 80))
-  await expect(panel.getByText(/Mark of Silas puts a Bloodmoon on a castle/)).toBeVisible({ timeout: 20_000 })
+  await expect(panel.getByText(/Enemy armies often scale/)).toBeVisible({ timeout: 20_000 })
   await expect(panel.getByText('Forgemark metals, hides and gold')).toBeVisible()
   await expect(panel.getByText('Bloodvials')).toBeVisible()
   await overlay.snap('poe2 mechanics conquerors')

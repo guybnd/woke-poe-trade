@@ -179,7 +179,7 @@ impl Panel {
         if self.list_open && hidden > 0 {
             let more = match fit { TabFit::Short | TabFit::Tight => "", _ => " hidden" };
             out.push(quiet(div().placed("hidden")).child(if self.hidden_too { format!("Hide {hidden}") } else { format!("+{hidden}{more}") })
-                .tooltip(tip("The filters the price check keeps out of the way, such as rolls that can't vary. Click to show them faded in among the others. Doesn't change the search."))
+                .tooltip(tip("Hidden filters, such as rolls that can't vary. Click to show them. Doesn't change the search."))
                 .on_click(cx.listener(|this, _, _, cx| { this.hidden_too = !this.hidden_too; this.changed(cx) })).into_any_element());
         }
         if fit != TabFit::Apart { out.extend(self.roll_strip(true, cx)) }

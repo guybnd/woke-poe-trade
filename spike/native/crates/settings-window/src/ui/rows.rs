@@ -116,7 +116,7 @@ impl SettingsWindow {
             // The ready-made sets, before the tools.
             let first = p.dress == Dress::Tools && matches!(p.rows[0].control, Control::Chips { .. });
             let head = if more { div().relative().flex().flex_none().items_center().py(px(8.)).body(MD).text_color(ACCENT).child(div().w(px(10.)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(10.)))).children(word(|| p.title.clone())).child(p.title.clone()) } else if p.dress == Dress::Tools { carved::group(p.title.clone(), woke_ui::look::worn()).children(word(|| p.title.clone())).when(first, |d| d.mx(px(12.)).mt(px(if self.in_setup { 0. } else { 16. })).mb(px(10.))) } else { section_title(self.in_setup, p.title.clone()) };
-            let head = head.gap(px(8.)).when_some(self.met(&p.title, true), |d, spot| d.relative().bg(ACCENT_SOFT).child(spot.mark()));
+            let head = head.gap(px(8.)).children(hint(id(format!("{key}-hint")), &p.hint)).when_some(self.met(&p.title, true), |d, spot| d.relative().bg(ACCENT_SOFT).child(spot.mark()));
             out = out.child(if p.folded {
                 let (at, cell, label) = (p.open_at.clone(), cell.clone(), p.title.clone());
                 div().placed(key.clone()).folds(open).cursor_pointer().reach().when(more, |d| d.mt(px(-20.)).self_start().hover(|s| s.text_color(FG))).child(head.when(!more, |d| d.child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).text_color(DIM)))).on_click(cx.listener(move |this, _, _, cx| {
@@ -140,7 +140,8 @@ impl SettingsWindow {
             });
         }
         if !open { return out }
-        if !p.hint.is_empty() { out = out.child(div().when(p.dress != Dress::Close, |d| d.pt(px(8.))).pb(px(8.)).body(SM).line_height(relative(if p.dress == Dress::Close { 1.75 } else { 1.5 })).text_color(DIM).child(words(&p.hint))) }
+        // Any other part's are behind the "?" by its name.
+        if p.dress == Dress::Close && !p.hint.is_empty() { out = out.child(div().pb(px(8.)).body(SM).line_height(relative(1.75)).text_color(DIM).child(words(&p.hint))) }
         self.slim = p.columns > 1;
         // After a heading of its own a tool's part has plain rows.
         let mut plain = false;
@@ -211,8 +212,7 @@ impl SettingsWindow {
         ];
         page.extend(under);
         div().flex().flex_col().flex_none().w_full().max_w(woke_ui::look::wide(CLOSE))
-            .child(div().relative().mt(px(4.)).body(MD).text_color(FG).children(word(|| title.clone())).child(title).when_some(self.met(&p.title, true), |d, spot| d.bg(ACCENT_SOFT).child(spot.mark())))
-            .child(div().pt(px(2.)).pb(px(8.)).body(SM).line_height(relative(1.5)).text_color(DIM).child(words(&p.hint)))
+            .child(div().relative().flex().items_center().gap(px(8.)).mt(px(4.)).mb(px(8.)).body(MD).text_color(FG).children(word(|| title.clone())).child(title).children(hint("tabs-hint", &p.hint)).when_some(self.met(&p.title, true), |d, spot| d.bg(ACCENT_SOFT).child(spot.mark())))
             .child(woke_ui::parts::tabs::tabs("tabs", &tab.name, all, woke_ui::look::art(self.poe2), pick, w, cx))
             .children(woke_ui::parts::tabs::pages("tabs", page, w, cx))
     }
