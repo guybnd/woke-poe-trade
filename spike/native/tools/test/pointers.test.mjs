@@ -12,7 +12,7 @@ describe('the mouse pointers', { concurrency: 4 }, () => {
     const r = await playPart('mouse-pointers', game, app)
     assert.equal(r.result, 'PASS', r.said)
   })
-  for (const [how, why] of [['windows', /gold on its cross/], ['too-small', /dark on its title bar/], ['dark-in-play', /gold on a button of its card/], ['no-line', /a gold line goes round/]]) test(`fail with one that is wrong: ${how}`, async () => {
+  for (const [how, why] of [['windows', /gold on its cross/], ['too-small', /dark on its title bar/], ['dark-in-play', /gold on the line of its card/], ['no-line', /a gold line goes round/]]) test(`fail with one that is wrong: ${how}`, async () => {
     const r = await playPart('mouse-pointers', 1, app, how)
     assert.equal(r.result, 'FAIL', r.said)
     assert.match(r.checks.filter(c => !c.ok).map(c => c.name).join('; '), why)
