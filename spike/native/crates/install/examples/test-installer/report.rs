@@ -1,6 +1,6 @@
 //! What was found, in the form of spike/native/tools/test (`results.json`, `summary.md`),
 //! written again after every check: a run that is cut off leaves what it had.
-use crate::it::plan;
+use crate::it::{Mode, mode, plan};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -95,9 +95,9 @@ fn write(r: &mut Run) {
             results.push(json!({ "id": p.id(), "game": game, "result": word, "why": why, "checks": of.iter().map(|c| json!({ "name": c.name, "ok": c.ok, "saw": c.saw })).collect::<Vec<Value>>(), "seconds": seconds, "pictures": pictures, "log": "logs/run.log" }));
         }
     }
-    let whole = json!({ "build": r.build, "windows": system, "started": r.started, "ended": r.ended, "stopped": r.stopped, "results": results });
+    let whole = json!({ "build": r.build, "run": format!("{:?}", mode()), "windows": system, "started": r.started, "ended": r.ended, "stopped": r.stopped, "results": results });
     let _ = std::fs::write(r.dir.join("results.json"), serde_json::to_vec_pretty(&whole).unwrap_or_default());
-    let mut text = format!("# Installer, updates, previous version, start with Windows and moving from today's app\n\nBuild {}, started {}, {}.\n\n", r.build, r.started, match (&r.ended, &r.stopped) { (_, Some(w)) => format!("STOPPED: {w}"), (None, None) => "NOT ENDED: it was cut off".into(), (Some(e), None) => format!("ended {e}, {} minutes", (r.clock.elapsed().as_secs_f32() / 6.).round() / 10.) });
+    let mut text = format!("# Installer, updates, previous version, start with Windows and moving from today's app\n\n{}Build {}, started {}, {}.\n\n", match mode() { Mode::First => "The FIRST part (`--first`): what a release rests on. The rest is `--rest`, and isn't in these results.\n\n", Mode::Rest => "The REST (`--rest`): what `--first` left out.\n\n", _ => "" }, r.build, r.started, match (&r.ended, &r.stopped) { (_, Some(w)) => format!("STOPPED: {w}"), (None, None) => "NOT ENDED: it was cut off".into(), (Some(e), None) => format!("ended {e}, {} minutes", (r.clock.elapsed().as_secs_f32() / 6.).round() / 10.) });
     text += &format!("| Part | Game | Result | Seconds | Checks | Why |\n|---|---|---|---|---|---|\n{table}");
     let open: Vec<_> = all.iter().filter(|c| c.ok != Some(true)).collect();
     if !open.is_empty() { text += "\n## Not passed\n\n"; for c in open { text += &format!("- {}: {} ({}){}\n", if c.ok.is_none() { "not run" } else { "FAIL" }, c.name, c.part.row(), if c.saw.is_empty() { String::new() } else { format!(": {}", c.saw) }) } }

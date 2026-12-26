@@ -92,7 +92,7 @@ fn status(now: &Now) -> String { if crate::admin::is_out() { "PoE runs as admin:
 fn show(window: HWND, how: NOTIFY_ICON_MESSAGE) {
     let now = shared().now.clone();
     let mut d = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: window, uID: 1, uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP, uCallbackMessage: CLICKED, ..Default::default() };
-    let tip = format!("Woke PoE Trade (native): {}", status(&now));
+    let tip = format!("{}: {}", crate::faults::name(), status(&now));
     for (to, c) in d.szTip.iter_mut().take(127).zip(tip.encode_utf16()) { *to = c }
     unsafe {
         d.hIcon = picture(&now.icon);

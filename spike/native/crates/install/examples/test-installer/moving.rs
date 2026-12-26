@@ -2,7 +2,7 @@
 //! names, folders and entries of its own (packaging/move.json). First with the small stand-in for
 //! this app, which can crash and hang, then with the real one.
 use crate::feed::Server;
-use crate::it::{LEVELS, level};
+use crate::it::{LEVELS, Mode, level, mode};
 use crate::pc::{self, App, until};
 use crate::report::{self, Got, Part::{self, Moving}, check, not_run, say, shot, stage};
 use serde_json::json;
@@ -47,6 +47,9 @@ pub const PLAN: [(Part, u8, &str); 20] = [
     (Moving, 0, STOPPED), (Moving, 0, SILENT), (Moving, 0, HELD), (Moving, 0, COMES), (Moving, 0, DATA), (Moving, 0, ENTRY), (Moving, 0, START), (Moving, 0, CLICK), (Moving, 0, NOTE), (Moving, 0, STAYS),
     (Moving, 0, UNDONE), (Moving, 0, CRASH), (Moving, 0, ASKS), (Moving, 0, SETUP), (Moving, 0, NOTED), (Moving, 0, MENDED), (Moving, 0, REAL), (Moving, 1, CAME), (Moving, 2, CAME), (Moving, 0, REAL_BACK),
 ];
+
+/// What a release rests on (`--first`): it comes, it goes back by a click and after crashes, and both with the real app.
+pub fn in_first(name: &str) -> bool { ![STOPPED, SILENT, HELD, ASKS, SETUP, NOTED, MENDED].contains(&name) }
 
 // ---------- What is there ----------
 
@@ -203,8 +206,9 @@ impl Pc<'_> {
         check(Moving, 0, name, text.is_some() && opened && same, &format!("said {text:?}, opened {opened} {other}"));
     }
     fn back_box(&self, picture: &str, secs: u64) -> (bool, String) {
-        let t = self.answer("back on 1.330.47", Some("OK"), picture, secs).unwrap_or_default();
-        (t.contains("Undo beside \"Skipping 1.999.999\""), t.replace(['\r', '\n'], " "))
+        let over = self.who.over.as_ref().expect("the made-up today's app");
+        let t = self.answer(&format!("back on {}", over.newest), Some("OK"), picture, secs).unwrap_or_default();
+        (t.contains(&format!("Undo beside \"Skipping {}\"", over.skip)), t.replace(['\r', '\n'], " "))
     }
 }
 
@@ -213,7 +217,8 @@ pub fn all(here: &Path, feed: &Server) {
     let own = woke_made_up::pc().unwrap();
     let p = Pc { here, feed, root: own.program.clone(), data: own.data.clone(), beside: Beside::of(&who, own.data.parent().unwrap()), who };
     // Each stands on its own: one that can't go on doesn't stop the others.
-    for (what, step) in [("Moving over: when it may not", refusals as fn(&Pc) -> Got), ("Moving over, and back by a click", there_and_back), ("Moving over to one that crashes", crashes), ("Moving over to one that hangs", hangs), ("Back when the kept copy is damaged", by_setup), ("Moving over, cut off halfway", cut_off), ("Moving over to the real app, and back", real)] {
+    for (what, step, first) in [("Moving over: when it may not", refusals as fn(&Pc) -> Got, false), ("Moving over, and back by a click", there_and_back, true), ("Moving over to one that crashes", crashes, true), ("Moving over to one that hangs", hangs, false), ("Back when the kept copy is damaged", by_setup, false), ("Moving over, cut off halfway", cut_off, false), ("Moving over to the real app, and back", real, true)] {
+        if match mode() { Mode::First => !first, Mode::Rest => first, _ => false } { continue }
         stage(what);
         if let Err(e) = step(&p) { say(&format!("The rest of this can't be tried: {e}")) }
         pc::keep_logs();

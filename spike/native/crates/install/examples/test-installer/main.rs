@@ -7,6 +7,11 @@
 //!
 //! `test-installer.exe --clean` takes away what a run left that Windows itself cut off.
 //!
+//! `--first` does only what a release rests on, in a third of the time or so: setup and the first
+//! start, one update, going back a version, removing it, moving over from a made-up "today's app"
+//! and back by a click and after crashes, and the look before and after. `--rest` does all that
+//! `--first` leaves out. Both together are a whole run; each is one of its own, with its own results.
+//!
 //! `--only-real` leaves the stand-in app's round out, and `--only-move` does only the
 //! moving over from a made-up "today's app" (`move`): the other checks are "not run" then.
 //!
@@ -78,7 +83,21 @@ mod it {
         (Installer, 2, "a link from its PoE 2 folder to another folder: it doesn't start, and nothing is written there"),
     ];
     const LOCKED: usize = 0;
-    pub fn plan() -> impl Iterator<Item = &'static (Part, u8, &'static str)> { PLAN.iter().chain(&super::moving::PLAN) }
+    /// In `--first` only, by their place in PLAN.
+    const FIRST_ONLY: [usize; 8] = [9, 10, 11, 12, 13, 14, 15, 16];
+    /// In `--rest` only.
+    const REST_ONLY: [usize; 8] = [6, 7, 17, 18, 19, 21, 24, 25];
+
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    pub enum Mode { Whole, First, Rest, OnlyReal, OnlyMove }
+    static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
+    pub fn mode() -> Mode { *MODE.get().unwrap_or(&Mode::Whole) }
+    /// What this run has to check: what another part has isn't "not run" here.
+    pub fn plan() -> impl Iterator<Item = &'static (Part, u8, &'static str)> {
+        let m = mode();
+        let real = PLAN.iter().enumerate().filter(move |(i, _)| match m { Mode::First => !REST_ONLY.contains(i), Mode::Rest => !FIRST_ONLY.contains(i), _ => true }).map(|(_, p)| p);
+        real.chain(super::moving::PLAN.iter().filter(move |p| match m { Mode::First => super::moving::in_first(p.2), Mode::Rest => !super::moving::in_first(p.2), _ => true }))
+    }
 
     fn v(s: &str) -> Version { Version::read(s).unwrap() }
     fn code(s: std::io::Result<std::process::ExitStatus>) -> Option<i32> { s.ok().and_then(|s| s.code()) }
@@ -100,9 +119,14 @@ mod it {
                 let left = pc::clean();
                 return if left.is_empty() { println!("Nothing of the test app is left on this PC.") } else { println!("Still there:\n{}", left.join("\n")) };
             }
-            "" | "--only-real" | "--only-move" => {}
-            other => return println!("What is {other}? Start it without anything after its name."),
+            "" => {}
+            "--first" => { let _ = MODE.set(Mode::First); }
+            "--rest" => { let _ = MODE.set(Mode::Rest); }
+            "--only-real" => { let _ = MODE.set(Mode::OnlyReal); }
+            "--only-move" => { let _ = MODE.set(Mode::OnlyMove); }
+            other => return println!("What is {other}? Start it with --first, with --rest, or with nothing after its name for both."),
         }
+        let mode = mode();
         let here = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
         // ---------- May it run at all? ----------
         let refuse = |why: &str| -> ! { println!("REFUSED: {why}\nNothing was installed or changed."); std::process::exit(2) };
@@ -122,7 +146,7 @@ mod it {
         // SAFETY: there is no other thread yet.
         for name in ["TEMP", "TMP"] { unsafe { std::env::set_var(name, &temp) } }
         println!("Looking whether these are the locked test builds");
-        if let Err(e) = locked(&here, arg(0) == "--only-move") {
+        if let Err(e) = locked(&here) {
             check(PLAN[LOCKED].0, 0, PLAN[LOCKED].2, false, &e);
             let _ = std::fs::remove_dir_all(&temp);
             report::end(Some(&format!("REFUSED before anything was installed: {e}")));
@@ -136,9 +160,9 @@ mod it {
         let before = before_after(&here, "before");
         if let Some(why) = before.as_ref().ok().and_then(|t| t.lines().find(|l| l.starts_with("STOP"))) { pc::over(Some(why)) }
 
-        if arg(0).is_empty() { small(&here) }
+        if matches!(mode, Mode::Whole | Mode::Rest) { small(&here) }
         let feed = serve(here.join("real"));
-        if arg(0) != "--only-move" {
+        if mode != Mode::OnlyMove {
             real(&here, &feed);
             let left = pc::clean();
             if !left.is_empty() { pc::over(Some(&format!("the real app's round left something that can't be removed: {}", left.join(", ")))) }
@@ -160,10 +184,11 @@ mod it {
     fn find(all: &[u8], some: &[u8]) -> bool { !some.is_empty() && all.len() >= some.len() && (0..=all.len() - some.len()).any(|i| all[i] == some[0] && all[i..].starts_with(some)) }
     /// Every setup carries the pack that is looked at, whole; each program in the pack has the mark, and so
     /// has the starter that does setup's work; and all of it is for the test app's own id, folders and feed.
-    fn locked(here: &Path, only_move: bool) -> Result<(), String> {
+    fn locked(here: &Path) -> Result<(), String> {
         let at = report::dir().join("unpacked");
         let done = (|| { for (folder, versions, own) in [("small", &SMALL[..], "test.json"), ("real", &[OLD, NEW][..], "test.json"), ("move", &super::moving::VERSIONS[..], "move/move.json")] {
-            if only_move && folder != "move" { continue }
+            // Only what this run starts.
+            if match mode() { Mode::OnlyMove => folder != "move", Mode::First | Mode::OnlyReal => folder == "small", _ => false } { continue }
             for version in versions {
                 let dir = here.join(folder).join(version);
                 let read = |f: &str| std::fs::read(dir.join(f)).map_err(|e| format!("{}: {e}", dir.join(f).display()));
@@ -226,6 +251,11 @@ mod it {
 
     // ---------- The stand-in app's round ----------
 
+    fn in_wine() -> bool {
+        use windows::Win32::System::LibraryLoader::*;
+        unsafe { GetModuleHandleW(windows::core::w!("ntdll.dll")).is_ok_and(|m| GetProcAddress(m, windows::core::s!("wine_get_version")).is_some()) }
+    }
+
     fn small(here: &Path) {
         stage("The updater's own tests");
         let run = |name: &str, args: &[&str], secs: u64, line: &mut dyn FnMut(&str)| -> Option<i32> {
@@ -237,7 +267,11 @@ mod it {
             pc::run(c, secs, |l| { let _ = writeln!(log, "{l}"); line(l) })
         };
         let mut last = String::new();
-        let ended = run("updates-test", &[], 300, &mut |l| if l.starts_with("test result:") { last = l.into() });
+        // Wine lets a folder with an open file in it be renamed, and these are about Windows refusing it.
+        let held: &[&str] = if in_wine() { &["a_refused_move_leaves_both_where_they_are", "setup_again_over_a_file_in_use"] } else { &[] };
+        for t in held { not_run(Updates, 0, &format!("the updater's own test {t}"), "only on real Windows: a folder with an open file in it") }
+        let skip: Vec<&str> = held.iter().flat_map(|t| ["--skip", t]).collect();
+        let ended = run("updates-test", &skip, 300, &mut |l| if l.starts_with("test result:") { last = l.into() });
         let name = "the updater's own tests";
         if last.is_empty() { not_run(Updates, 0, name, "they gave no result, see logs/updates-test.log") } else { check(Updates, 0, name, ended == Some(0) && last.contains(" 0 failed"), &last) }
 
@@ -343,7 +377,7 @@ mod it {
         check(PLAN[5].0, 0, PLAN[5].2, here_now && other > 0 && sent < other + other / 10 && sent < whole, &format!("{sent} bytes in {took:.1} s, of which {other} differ from the version before; all of it is {whole}; {}", state()));
         if !here_now { return Err("the update didn't come".into()) }
         let (had, id) = app.up().last().cloned().unwrap();
-        for game in [2u8, 1] {
+        for game in if mode() == Mode::First { vec![] } else { vec![2u8, 1] } {
             let plan = &PLAN[5 + game as usize];
             if game == 1 { drop(stand_in.replace(StandIn::open(here, 1)?)); }
             say(&format!("  {LOOKS_AGAIN} seconds with the stand-in for PoE {game} open: it must not restart"));
@@ -357,6 +391,7 @@ mod it {
         let new = until(60, || app.up().last().is_some_and(|u| u.0 == NEW));
         check(PLAN[8].0, 0, PLAN[8].2, new && root.state().current == Some(v(NEW)), &format!("{:?}", app.up().last()));
         if !new { return Err("1.0.11 didn't open".into()) }
+        if mode() != Mode::Rest {
         match shared(&root) { Ok((all, files)) => check(PLAN[9].0, 0, PLAN[9].2, all, &files), Err(e) => check(PLAN[9].0, 0, PLAN[9].2, false, &e) }
         say("  A minute's wait: a new version must run that long");
         let good = until(100, || root.state().trying.is_none() && entry("DisplayVersion").as_deref() == Some(NEW));
@@ -379,9 +414,11 @@ mod it {
         let came = until(10, || root.state().ready.is_some() || app.up().last().is_some_and(|u| u.1 != id));
         check(PLAN[14].0, 0, PLAN[14].2, said["skipped"] == NEW && !came, &said.to_string());
         kept(Previous, 15);
+        }
         drop(stand_in);
 
         // ---------- Start with Windows ----------
+        if mode() != Mode::First {
         stage("Start with Windows");
         let set = |on: bool| app.ask(json!({ "op": "setup-prefs-set", "args": { "openAtLogin": on } }), 10);
         set(true);
@@ -404,6 +441,7 @@ mod it {
 
         // ---------- A link out of its folders ----------
         stage("A link out of the test build's folders");
+        let current = root.state().current.ok_or("no version is in use")?;
         let closed = win::stop(&who.id).is_some();
         for (game, folder) in [(1u8, "Path of Exile"), (2, "Path of Exile 2")] {
             let plan = &PLAN[23 + game as usize];
@@ -413,7 +451,7 @@ mod it {
             // Needs no rights, unlike a link of the other kind.
             let made = Command::new("cmd.exe").args(["/c", "mklink", "/J"]).arg(&link).arg(&to).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success()) && std::fs::symlink_metadata(&link).is_ok_and(|m| m.file_type().is_symlink());
             if !made || !closed { let _ = std::fs::remove_dir(&link); not_run(plan.0, game, plan.2, if closed { "no such link could be made here" } else { "the app didn't close" }); continue }
-            let mut c = Command::new(root.version(v(OLD)).join("woke-app.exe")).arg("--try-folders").stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
+            let mut c = Command::new(root.version(current).join("woke-app.exe")).arg("--try-folders").stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
             let ended = until(60, || c.try_wait().is_ok_and(|e| e.is_some()));
             if !ended { let _ = c.kill(); }
             let got = code(c.wait());
@@ -424,7 +462,9 @@ mod it {
         }
         let times = app.up().len();
         let _ = Command::new(&starter).spawn();
-        let runs = until(60, || app.up().len() > times);
+        if !until(60, || app.up().len() > times) { say("It didn't open again after that") }
+        }
+        let runs = app.up().last().is_some_and(|u| pc::runs(u.1));
 
         // ---------- Out ----------
         stage("Removing it while it runs");

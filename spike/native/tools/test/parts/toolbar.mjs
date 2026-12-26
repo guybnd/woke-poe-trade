@@ -936,7 +936,10 @@ const LOOT = 'loot-filter', LIBRARY = 'woke-regex-library', PICKED = 'woke-trade
 const lying = p => p.places('overlay').map(a => a[0]).filter(n => [LOOT, LIBRARY, PICKED].includes(n))
 /** A place in the middle of that window, on none of the others: neither its bar nor its edge. */
 function free (p, name) {
-  const b = p.place('overlay', name), others = [LOOT, LIBRARY, PICKED].filter(n => n !== name).map(n => p.place('overlay', n)).filter(Boolean)
+  // The library in its text box, as a line of its list goes to the game with a click.
+  const b = p.place('overlay', name), box = b && name === LIBRARY && p.inside('overlay', b, 'filter')
+  if (box) return [box[0] + box[2] / 2, box[1] + box[3] / 2].map(Math.round)
+  const others = [LOOT, LIBRARY, PICKED].filter(n => n !== name).map(n => p.place('overlay', n)).filter(Boolean)
   for (const down of [0.5, 0.35, 0.65, 0.8]) {
     for (let x = 0.05; b && x < 1; x += 0.05) {
       const at = [b[0] + b[2] * x, b[1] + b[3] * down]

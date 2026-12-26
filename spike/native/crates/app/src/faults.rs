@@ -41,10 +41,16 @@ pub fn note(line: &str) {
     if line.starts_with("shown ") { crate::updates::used() }
     log().write(&format!("info [app] {line}"))
 }
+/// The app's name where only we and testers must tell two of them apart: a test build, and a copy
+/// that no setup put here. The one players have is just the app.
+pub fn name() -> String {
+    let mark = if woke_made_up::TEST { " (test build)" } else if woke_made_up::WINE { " (Wine build)" } else if woke_install::guard::join().is_none() { " (native)" } else { "" };
+    format!("Woke PoE Trade{mark}")
+}
 /// Only for the one copy that runs: a second one would take its file away.
 pub fn keep_log() {
     woke_base::links::noted_by(note);
-    log().keep(paths::kept(), "native-log", format!("Woke PoE Trade (native) {}, started {}", crate::updates::version(), woke_pages::time::iso(woke_pages::time::now_ms())));
+    log().keep(paths::kept(), "native-log", format!("{} {}, started {}", name(), crate::updates::version(), woke_pages::time::iso(woke_pages::time::now_ms())));
 }
 
 /// The game being played: 1 or 2, and 0 before there is one.
@@ -101,6 +107,13 @@ fn after(args: &[String], flag: &str) -> Option<String> { args.iter().position(|
 /// Task Manager's "End task" gives 1: that one is meant.
 fn crashed(code: i32) -> bool { code as u32 >= 0xC000_0000 || code == 101 }
 
+/// A run by hand to try or measure something. What isn't known here, an option of the app before
+/// this one say, is a player's start like any other.
+pub fn is_try(args: &[String]) -> bool {
+    let test = args.iter().any(|a| a == woke_home::TEST);
+    args.iter().any(|a| match a.as_str() { "--offline" | "--no-setup" | "--title" | "--rig" | "--key" | "--try-folders" => true, "--log" | "--quits" => !test, _ => false })
+}
+
 /// Runs the app as a second process and starts it again when it breaks. True:
 /// that is done, and this process has nothing left to do. Only for the app as a
 /// player starts it: a test or a measurement runs without the second process.
@@ -108,9 +121,8 @@ pub fn watch(args: &[String]) -> bool {
     // What a test hears by goes along, and only a test's.
     let test = args.iter().any(|a| a == woke_home::TEST);
     let told = move |a: &String| a == woke_home::TEST || test && ["--log", "--quits"].contains(&a.as_str());
-    let plain = args.iter().enumerate().all(|(i, a)| a == "--setup" || told(a) || a.starts_with("--listen") || a == "--after" || i > 0 && args[i - 1] == "--after");
     let Ok(exe) = std::env::current_exe() else { return false };
-    if !plain { return false }
+    if is_try(args) || args.iter().any(|a| a == WATCHED) { return false }
     let (mut args, mut ends): (Vec<String>, Vec<Instant>) = (args.to_vec(), vec![]);
     loop {
         let Ok(status) = Command::new(&exe).args(&args).arg(WATCHED).status() else { return !ends.is_empty() };
@@ -128,4 +140,15 @@ pub fn plain(args: impl Iterator<Item = String>) -> Vec<String> {
     let mut args: Vec<String> = args.filter(|a| a != WATCHED && a != "--setup").collect();
     for flag in ["--after", AFTER_CRASH] { if let Some(at) = args.iter().position(|a| a == flag) { args.drain(at..(at + 2).min(args.len())); } }
     args
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_a_try_runs_without_the_one_that_watches() {
+        let of = |a: &[&str]| is_try(&a.iter().map(|a| a.to_string()).collect::<Vec<_>>());
+        for player in [&[][..], &["--setup"], &["--no-updates"], &["--no-overlay", "--what"], &["C:\\x.txt"], &["--after", "12"], &["--listen=1"], &[woke_home::TEST, "--log", "--quits"]] { assert!(!of(player), "{player:?}") }
+        for ours in [&["--log"][..], &["--offline"], &["--title", "Woke 1"], &["--no-updates", "--no-setup"], &["--key", "a.b=C"]] { assert!(of(ours), "{ours:?}") }
+    }
 }

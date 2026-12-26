@@ -18,7 +18,8 @@ exe=; path() { echo "$1"; }
 if [ $windows = yes ]; then
   exe=.exe; path() { cygpath -w "$1"; }
   # Where the toolchain is, as for every native build there. Its shaders are another checkout's: ours are made below.
-  . "$native/env.sh"; unset GPUI_SHADERS_DIR
+  # GitHub's own Windows machine has it on the PATH (native-release.yml).
+  if [ -d /c/GitHub/woke/tools/rust ]; then . "$native/env.sh"; fi; unset GPUI_SHADERS_DIR
 fi
 export CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=x86_64-w64-mingw32-clang
 
@@ -162,6 +163,8 @@ for (const l of require("fs").readFileSync(0, "utf8").split("\n")) { let m; try 
 
 case ${1:-} in
   check) check ;;
+  # For release/make.sh: where NSIS is.
+  nsis) nsis; echo "MAKENSIS='$MAKENSIS' NSISDIR='${NSISDIR:-}'" ;;
   build) [ -n "${2:-}" ] || { echo "folder.sh build <new folder>"; exit 2; }; build "$2" ;;
   look) [ -n "${2:-}" ] || { echo "folder.sh look <folder>"; exit 2; }; node "$here/like.mjs" "$2" ;;
   *) sed -n '2,12p' "$0"; exit 2 ;;

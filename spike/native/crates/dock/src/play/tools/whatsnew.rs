@@ -26,6 +26,8 @@ fn three(v: &str) -> Option<[u32; 3]> {
 /// A new league starts the count again; a version that isn't a release ends nothing.
 pub fn expired(since: &str, version: &str) -> bool {
     match (three(version), three(since)) {
+        // A line of this app isn't news in the one before it, whose numbers end below 1.900.0.
+        (Some(v), Some(s)) if v[0] == 1 && s[0] == 1 && v[1] < 900 && s[1] >= 900 => true,
         (Some(v), Some(s)) if v[0] != 0 => if v[..2] == s[..2] { v[2] >= s[2] + RELEASES } else { v[..2] > s[..2] && v[2] >= RELEASES - 1 },
         _ => false,
     }
