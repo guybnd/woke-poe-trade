@@ -1,0 +1,3 @@
+- Overlay and hotkeys: they no longer stay as they were after a screenshot, or after the game closed or started again, and a hotkey that another program was using works again once that program lets go of it. (PoE 1 and PoE 2)
+- Loot filter search: Enter on a gem without a price opens the Gems page instead of Currency (PoE 1), and a waystone opens its own page (PoE 2).
+- The mouse's Back button closes the tool under it and leaves the overlay open, for every tool that isn't pinned. (PoE 1 and PoE 2)
