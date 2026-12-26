@@ -249,6 +249,59 @@ const parts = [
     await sleep(500)
     await p.keep('bar-settings')
   }),
+  mine('map-bar/summary', 120, "The summary after a map, while you play: its corner makes it wider and taller, also when the mouse runs ahead of it, and the next one is as big. Its cog turns it off, and Undo beside the icon brings it back; the game gets none of those clicks. The cog's Settings opens Sessions' own.", '', async (p, finds, game, s, ctx) => {
+    const [a, b] = MAPS[game], home = game === 1 ? ['HideoutLuxurious', 'Luxurious Hideout', 60] : ['HideoutFelled', 'Felled Hideout', 65]
+    const enter = ([id, name, level]) => ctx.logged(s.kept, game, [`Generating level ${level} area "${id}" with seed ${++seeds}`, game === 2 ? `[SCENE] Set Source [${name}]` : `: You have entered ${name}.`])
+    const card = () => p.place('overlay', 'summary'), saved = () => { try { return JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')).widgets.find(w => w.wmType === SESSIONS) } catch { return null } }
+    // It takes the mouse once that has rested on it.
+    const rest = async name => {
+      const b = await p.wait(() => p.place('overlay', name), 2500)
+      if (!b) throw new NotReached(`no ${name}: ${names(p)}`)
+      await p.act(`move ${at(b)}`); await sleep(700)
+      return p.place('overlay', name)
+    }
+    const map = async where => {
+      enter(where); await sleep(1500); enter(home)
+      if (!await p.wait(card, 6000)) throw new NotReached(`no summary: ${names(p)}`)
+      await sleep(600)
+    }
+    await map(a)
+    const was = card(), grip = await rest('summary-grip'), [x, y] = middle(grip).map(Math.round)
+    await p.got()
+    await p.act(`drag ${x} ${y} ${x + 120} ${y + 90}`)
+    await sleep(600)
+    const big = card()
+    finds.check('its corner makes it wider on both sides, and taller', big && Math.abs(big[2] - was[2] - 240) < 12 && Math.abs(big[3] - was[3] - 90) < 12, `${show(was)}, then ${show(big)}`)
+    finds.check('its size is kept', await kept(p, () => saved()?.chipSize?.w > 500), show(saved()?.chipSize))
+    await p.keep('summary-big')
+    await p.act('move 5 5')
+    await map(b)
+    finds.check('the next one is as big', big && Math.abs(card()[2] - big[2]) < 3 && card()[3] >= big[3] - 3, `${show(big)}, then ${show(card())}`)
+
+    await p.act(`click ${at(await rest('summary-cog'))}`)
+    const off = await p.wait(() => p.place('overlay', 'pop-off'), 2000)
+    if (!finds.check('its cog offers to turn it off', off && p.place('overlay', 'pop-settings'), names(p))) return
+    await p.keep('summary-cog')
+    await p.act(`click ${at(off)}`)
+    finds.check('turned off, it goes', await p.wait(() => !card(), 2000), names(p))
+    finds.check('and is off', await kept(p, () => saved()?.afterMap === false), show(saved()?.afterMap))
+    const undo = await p.wait(() => p.place('overlay', 'note-undo') ?? p.place('dock', 'note-undo'), 2500)
+    await p.keep('summary-undo')
+    if (finds.check('a note beside the icon has Undo', undo, names(p))) {
+      await p.act(`move ${at(undo)}`); await sleep(400)
+      await p.act(`click ${at(p.place('overlay', 'note-undo') ?? undo)}`)
+      finds.check('Undo turns it on again', await kept(p, () => saved()?.afterMap === true), show(saved()?.afterMap))
+    }
+    const got = await p.got()
+    finds.check('the game got none of those clicks, and is in front', !/click/.test(got) && await p.front(), got)
+
+    await p.act('move 5 5')
+    await map(a)
+    await p.act(`click ${at(await rest('summary-cog'))}`)
+    await p.act(`click ${at(await p.wait(() => p.place('overlay', 'pop-settings'), 2000) ?? [0, 0, 0, 0])}`)
+    finds.check("Settings opens Sessions' own", await p.wait(() => p.places('overlay', 'words').some(w => /Progress bar/.test(w[0])) || p.place('overlay', 'row Progress bar'), 5000), names(p))
+    await p.keep('summary-settings')
+  }),
   mine('sessions-record', 200, "With the window never opened, two maps and a death are recorded: on the icon's card as they happen, in the files, in the window after, and still there after a restart. The icon's menu opens the play sessions.", '', async (p, finds, game, s, ctx) => {
     const [a, b] = MAPS[game], icon = () => p.place('dock', 'icon session-analytics')
     const enter = ([id, name, level]) => ctx.logged(s.kept, game, [`Generating level ${level} area "${id}" with seed ${++seeds}`, game === 2 ? `[SCENE] Set Source [${name}]` : `: You have entered ${name}.`])
