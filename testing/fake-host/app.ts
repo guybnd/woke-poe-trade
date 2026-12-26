@@ -288,8 +288,11 @@ export class FakeApp {
   // worth instead of the sign-in (the welcome card's flake).
   // PoE 2 stash sync goes off, with its left-out kinds as at first: left on, the
   // next test's press on its switch turned it off instead of asking.
+  // A scan a test left on reads on in this process, and the next test's card said Always on.
   // Not a full reset: the experimental rows stay as set.
   async signOut () {
+    await runWokeHandler('runeshape-scan-stop', null)
+    await runWokeHandler('essence-scan-stop', null)
     site.reply = null
     site.requests.length = 0
     await runWokeHandler('personal-set', { on: false })
