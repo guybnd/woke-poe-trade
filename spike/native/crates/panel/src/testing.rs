@@ -435,7 +435,7 @@ mod troubles {
         // Four sellers with four copies each and four with one.
         let site: Trade = Arc::new(move |req| {
             if req.path.contains("/search/") {
-                let body: serde_json::Value = serde_json::from_slice(req.body.as_deref().unwrap()).unwrap();
+                let body: serde_json::Value = serde_json::from_str(req.body.as_deref().unwrap()).unwrap();
                 log.lock().unwrap().push(body.pointer("/query/filters/trade_filters/filters/collapse").is_some());
                 return super::json(200, json!({ "id": "Q", "total": 20, "result": (0..20).map(|i| format!("row{i}")).collect::<Vec<_>>() }));
             }
