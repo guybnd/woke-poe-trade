@@ -7,7 +7,7 @@ use crate::model::{DATA_URL, Model};
 use crate::planner;
 use crate::shots::{self, Look, Read};
 use crate::strategies::{self as ops, Edit, Library, Set, Strategy};
-use crate::tree::{code_of, encode, expand, short_links, trim_end};
+use crate::tree::{code_of, decode, encode, expand, short_links, trim_end};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -324,6 +324,8 @@ impl Atlas {
         let model = self.now.tree.clone();
         let full = match expand(&text, codes).and_then(|t| planner::rewrite(&t, model.as_deref()).map_err(|e| if model.is_none() { self.now.no_tree.clone().unwrap_or(e) } else { e })) { Ok(t) => t, Err(e) => return self.failed(e, cx) };
         let lone = !full.contains(woke_base::text::is_space) && code_of(&full).is_some();
+        // A link alone that holds no tree would come in as a strategy with nothing in it.
+        if lone && let Err(e) = decode(trim_end(&full)) { return self.failed(e, cx) }
         let mut s = if lone { Strategy { name: "Imported tree".into(), tree: trim_end(&full).into(), ..Strategy::default() } } else { read_guide(&full) };
         if !name.is_empty() { s.name = name }
         s.folder = into;
