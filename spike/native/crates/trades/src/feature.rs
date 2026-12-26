@@ -96,6 +96,8 @@ pub struct Shown {
     pub lines: Vec<DockLine>,
     /// Another number: the offers' lines go up again, those that are up too.
     pub anew: u32,
+    /// More than before: a buyer came or has another price, and you were told.
+    pub told: u32,
     pub note: Option<Note>,
     /// The window is on screen: the note is at its foot, else by the icon.
     pub window: bool,
@@ -129,7 +131,7 @@ pub enum Do {
     RemoveSale(String),
     Undo(u32),
     NoteOver(u32),
-    /// A line in the dock was closed, or its time was over.
+    /// A line in the dock was closed, by its key and what it said.
     LineClosed(String, String),
     /// Its card in the dock opened or closed.
     Card(bool),
@@ -268,7 +270,7 @@ impl Feature for Trades {
     fn state(&self) -> Shown {
         let price = |n: &str| worth(&self.prices, n);
         let rates = self.prices.rates(self.unit);
-        let Some(t) = self.table() else { return Shown { game: self.now, offers: vec![], older: vec![], front: None, expanded: None, afk: false, in_dock: false, count: 0, unseen: false, here: false, lines: vec![], anew: 0, note: None, window: false, sales: Arc::default(), totals: Totals::default(), sales_read: false, sales_error: None, rates, rows: Rows::default(), step_key: None, on_log: false, history_open: false, prices_at: None } };
+        let Some(t) = self.table() else { return Shown { game: self.now, offers: vec![], older: vec![], front: None, expanded: None, afk: false, in_dock: false, count: 0, unseen: false, here: false, lines: vec![], anew: 0, told: 0, note: None, window: false, sales: Arc::default(), totals: Totals::default(), sales_read: false, sales_error: None, rates, rows: Rows::default(), step_key: None, on_log: false, history_open: false, prices_at: None } };
         let d = &t.desk;
         let row = |o: &Offer| Row {
             value: sales::chaos(o.price.as_ref(), &price).map(|c| rates.price(c)).filter(|v| *v != crate::read::price_label(o.price.as_ref(), d.game)),
@@ -289,6 +291,7 @@ impl Feature for Trades {
             here: d.someone_here(),
             lines: d.lines(),
             anew: d.anew(),
+            told: d.told(),
             note: d.note().map(|n| Note { n: n.n, text: n.text.clone(), undo: n.has_undo() }),
             window: self.look.window,
             sales: t.league.clone(),

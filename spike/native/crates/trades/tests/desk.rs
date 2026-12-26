@@ -535,17 +535,29 @@ fn a_closed_line_comes_back_with_another_price() {
             // A close of what it said before, on its way meanwhile, isn't one of this.
             p.d.line_closed(&one, &was, &mut p.h);
             assert_eq!(p.said().len(), 2);
-            // Closed too, it stays closed, and so does the first price.
+            assert_eq!(p.h.pings, 3, "with its sound");
+            // Closed too, and the first price again: that is news as well.
             p.close(&one);
             assert_eq!(p.said().len(), 1);
+            p.wait(1000);
             p.whisper("One");
-            assert_eq!(p.said().len(), 1);
-            // It takes over with a new price when the other ends.
+            assert!(p.said().contains(&was) && p.h.pings == 4, "{:?}", p.said());
+            // In its line you see the price change: no sound.
             p.line(&wants(g, "One").replace(paid, "9 divine"));
+            assert!(p.said().iter().any(|l| l.contains('9')) && p.h.pings == 4);
+            // The only one up, closed: the same again is nothing new, another price is.
             p.d.dismiss(&two, &mut p.h);
-            assert_eq!(p.said().len(), 1);
             p.close(&one);
             assert!(p.said().is_empty() && p.d.unseen());
+            p.wait(1000);
+            p.line(&wants(g, "One").replace(paid, "9 divine"));
+            assert!(p.said().is_empty() && p.h.pings == 4);
+            p.line(&wants(g, "One").replace(paid, "8 divine"));
+            assert!(p.said().len() == 1 && p.said()[0].contains('8') && p.h.pings == 5, "{:?}", p.said());
+            // Closed, it stays so when another comes.
+            p.close(&one);
+            p.whisper("Three");
+            assert!(p.said().len() == 1 && p.said()[0].starts_with("Three: "), "{:?}", p.said());
         }
     }
 }
@@ -569,5 +581,20 @@ fn a_second_log_puts_older_buyers_below() {
         read(&mut p, "Oldest", 9);
         assert!(p.said().len() == 2 && p.said()[1].starts_with("Older: "), "{:?}", p.said());
         assert_eq!(p.h.pings, 1);
+    }
+}
+
+/// Nobody listened when the new price came: news too, once.
+#[test]
+fn a_new_price_you_missed_is_news() {
+    for g in BOTH {
+        let mut p = play_with(g, json!({ "bubbleSeconds": 0 }));
+        let one = p.whisper("One");
+        p.close(&one);
+        p.wait(5000);
+        let (at, paid) = (T + 4000, if g == Game::Poe2 { "5 exalted" } else { "5 chaos" });
+        let l = format!("{}{}", stamp(at), wants(g, "One").replace(paid, "7 divine"));
+        for _ in 0..2 { p.d.read_back([(l.as_str(), at)], &mut p.h) }
+        assert!(p.said().len() == 1 && p.said()[0].contains('7') && p.h.pings == 2, "{:?}", p.said());
     }
 }

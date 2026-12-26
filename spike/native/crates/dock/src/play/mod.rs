@@ -95,7 +95,7 @@ pub struct World {
     asks: Vec<(Id, Ask)>,
 }
 /// What a tool asks of its icon.
-enum Ask { Line { key: String, text: String, ms: Option<f64> }, NoLine(Option<String>), Hold, Shut, Pop(f64), NoPop, Note { text: String, undo: Option<(String, String)> } }
+enum Ask { Line { key: String, text: String, ms: Option<f64> }, NoLine(Option<String>), LetBack(String), Hold, Shut, Pop(f64), NoPop, Note { text: String, undo: Option<(String, String)> } }
 impl World {
     pub fn say(&mut self, e: PlayEvent) { self.out.push(e) }
     /// A line in the shelf for a few seconds.
@@ -104,6 +104,8 @@ impl World {
     pub fn peek_as(&mut self, id: Id, key: &str, text: &str, ms: Option<f64>) { self.asks.push((id, Ask::Line { key: key.into(), text: text.into(), ms })) }
     /// Takes that line down, or all of the icon's.
     pub fn unpeek(&mut self, id: Id, key: Option<&str>) { self.asks.push((id, Ask::NoLine(key.map(Into::into)))) }
+    /// That line may be put up again as it was when the player closed it: its tool knows it's news.
+    pub fn let_back(&mut self, id: Id, key: &str) { self.asks.push((id, Ask::LetBack(key.into()))) }
     /// Its card stays open while you play, or goes if it did: what a key does.
     pub fn hold(&mut self, id: Id) { self.asks.push((id, Ask::Hold)) }
     /// Its card or menu goes, and one about to open stays shut: what is under it is looked at.
@@ -411,6 +413,7 @@ impl Core {
             match ask {
                 Ask::Line { key, text, ms } => self.peek(id, &key, &text, ms),
                 Ask::NoLine(key) => if let Some(l) = self.lines.get_mut(id) { l.list.retain(|m| key.as_ref().is_some_and(|k| *k != m.key)) },
+                Ask::LetBack(key) => if let Some(l) = self.lines.get_mut(id) { l.closed.retain(|c| c.0 != key) },
                 Ask::Hold => self.hold(id),
                 Ask::Shut => self.close(),
                 Ask::Pop(ms) => self.put_pop(id, ms),

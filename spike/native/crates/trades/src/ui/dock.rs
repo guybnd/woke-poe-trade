@@ -19,6 +19,8 @@ pub struct TradesIcon {
     /// The lines it put up last, and those of them that went before the desk took them off its list.
     had: Vec<DockLine>,
     gone: HashSet<String>,
+    /// Those of the shelf when it last said so. With its pop-ups off, or the icon put away, a line never gets there.
+    up: Vec<String>,
     /// `Shown::anew` of those.
     anew: u32,
     /// The last note, and when it's over.
@@ -30,7 +32,7 @@ pub struct TradesIcon {
     older: usize,
 }
 impl TradesIcon {
-    pub fn new(feature: Handle<Trades>) -> TradesIcon { TradesIcon { feature, had: vec![], gone: HashSet::new(), anew: 0, note: 0, note_over: None, open: false, clock: None, older: history::PAGE } }
+    pub fn new(feature: Handle<Trades>) -> TradesIcon { TradesIcon { feature, had: vec![], gone: HashSet::new(), up: vec![], anew: 0, note: 0, note_over: None, open: false, clock: None, older: history::PAGE } }
     /// What there is to show in this game.
     fn state(&self, w: &World) -> Option<Arc<Shown>> { self.feature.state().filter(|s| (s.game == Game::Poe2) == w.poe2()) }
     /// Drawn anew each second only while an age on the card has seconds.
@@ -48,6 +50,8 @@ impl TradesIcon {
         self.gone.retain(|k| s.lines.iter().any(|l| l.key == *k && self.had.contains(l)));
         // All of them again: put up together, the last is on top.
         for l in s.lines.iter().filter(|l| !self.gone.contains(&l.key)) {
+            // The desk knows which you closed. One on its way there is still among those it had.
+            if !self.had.iter().any(|h| h.key == l.key && h.text == l.text) { w.let_back(ID, &l.key) }
             match l.stays {
                 Stays::Listed => w.peek_as(ID, &l.key, &l.text, Some(f64::INFINITY)),
                 Stays::Until(at) => if at as f64 > w.now { w.peek_as(ID, &l.key, &l.text, Some(at as f64 - w.now)) },
@@ -80,7 +84,7 @@ impl Tool for TradesIcon {
         Look {
             badge: if s.unseen { Some("!".into()) } else { (s.count > 0).then(|| s.count.to_string()) },
             tone: if s.unseen { Tone::Warn } else if s.here { Tone::Up } else { Tone::Accent },
-            led: s.afk.then_some(Led::Warn), wm_id: Some(w.window(KIND)), wake: s.count as u32, card_width: 368., menu,
+            led: s.afk.then_some(Led::Warn), wm_id: Some(w.window(KIND)), wake: s.told * 1000 + s.count as u32, card_width: 368., menu,
             ..Look::of(w.facts, ID, "Trades", s.in_dock)
         }
     }
@@ -116,8 +120,11 @@ impl Tool for TradesIcon {
         self.feature.act(Do::Card(on));
         self.wind(w);
     }
-    fn lines(&mut self, up: &[String], _: &mut World) {
-        for l in &self.had { if !up.contains(&l.key) && self.gone.insert(l.key.clone()) { self.feature.act(Do::LineClosed(l.key.clone(), l.text.clone())) } }
+    fn lines(&mut self, up: &[String], w: &mut World) {
+        // One whose time is over wasn't closed: the desk knows that time, and may have more by now.
+        let over = |l: &DockLine| matches!(l.stays, Stays::Until(at) if at as f64 <= w.now + 1.);
+        for l in self.had.iter().filter(|l| self.up.contains(&l.key) && !over(l)) { if !up.contains(&l.key) && self.gone.insert(l.key.clone()) { self.feature.act(Do::LineClosed(l.key.clone(), l.text.clone())) } }
+        self.up = up.to_vec();
     }
     fn changed(&mut self, w: &mut World) {
         let Some(s) = self.state(w) else { return };

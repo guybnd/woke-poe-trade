@@ -108,10 +108,12 @@ pub struct Desk {
     bubble: Option<String>,
     /// Until then the lines and the icon stay.
     lingers: Option<i64>,
-    /// Lines you closed with their x, by offer and as they were: with another price it's another line.
+    /// Lines you closed with their x, by offer and as they were: with another price it's another line. Kept until the offer is closed or asks for something else.
     put_away: HashSet<(String, String)>,
     /// Counts the times all lines have to go up again, as one read back belongs under those that are up.
     anew: u32,
+    /// How many times a buyer was announced, or another price came for a line that is up.
+    told: u32,
     said: Vec<DockLine>,
     unsent: HashMap<String, Unsent>,
     waiting: Vec<Waiting>,
@@ -130,6 +132,9 @@ pub struct Desk {
     on_offers: bool,
 }
 
+/// An offer a line of the log brought, or whose price it changed; its line was up then.
+struct Came { id: String, new: bool, up: bool }
+
 fn state(o: &Offer) -> (usize, bool, bool, Option<Closed>, Option<i64>) { (o.step, o.traded, o.in_area, o.closed, o.skipped_at) }
 
 /// The icon's one line of its own (`shelf::MAIN`): closed with its x, it comes back the next time.
@@ -141,7 +146,7 @@ fn newest(of: &[&Offer]) -> Option<String> { of.iter().max_by_key(|o| o.at).map(
 impl Desk {
     pub fn new(game: Game, set: Set) -> Desk {
         Desk {
-            game, set, book: Book::default(), history: History::default(), sales: Arc::default(), sales_error: None, sales_read: false, open: Open::Front, unseen: vec![], bubble: None, lingers: None, put_away: HashSet::new(), anew: 0,
+            game, set, book: Book::default(), history: History::default(), sales: Arc::default(), sales_error: None, sales_read: false, open: Open::Front, unseen: vec![], bubble: None, lingers: None, put_away: HashSet::new(), anew: 0, told: 0,
             said: vec![], unsent: HashMap::new(), waiting: vec![], last_sent: 0, note: None, notes: game as u32, removed_until: 0, kept: vec![], replayed: false, card: false, window: false, on_offers: false,
         }
     }
@@ -191,6 +196,8 @@ impl Desk {
     }
     /// Another number than before: the lines go up again in their order, those that are up too.
     pub fn anew(&self) -> u32 { self.anew }
+    /// More than before: the icon comes back if you put it away, for a new price too.
+    pub fn told(&self) -> u32 { self.told }
     fn line_of(&self, o: &Offer) -> String { format!("{}: {} · {}", o.who, label(&o.item, o.qty, o.bulk), price_label(o.price.as_ref(), self.game)) }
     /// The buyers whose line you didn't close.
     fn lined(&self) -> Vec<&Offer> { self.buyers().into_iter().filter(|o| !self.put_away.contains(&(o.id.clone(), self.line_of(o)))).collect() }
@@ -219,10 +226,11 @@ impl Desk {
     }
 
     /// `written`: the time on the line; a sale is named by it, so that the same line
-    /// read again after a restart is the same sale. The new offer, if there is one.
-    fn line(&mut self, text: &str, at: i64, written: i64, live: bool, h: &mut impl Hands) -> Option<String> {
+    /// read again after a restart is the same sale. The new offer, or the one with a new price, if there is one.
+    fn line(&mut self, text: &str, at: i64, written: i64, live: bool, h: &mut impl Hands) -> Option<Came> {
         let e = read::line(text, self.game)?;
         if matches!(&e, read::Event::Whisper { sent: true, asked: Some(_), .. }) && !self.set.buying { return None }
+        let up: Vec<String> = if self.bubble.is_some() { self.lined().iter().map(|o| o.id.clone()).collect() } else { vec![] };
         let did = self.book.hear(&e, at);
         if let Some(id) = did.finished {
             // Opened again out of the history and traded after all: it would come back there as not traded.
@@ -230,13 +238,19 @@ impl Desk {
             let sale = self.book.get(&id).map(|o| sales::id(o, written));
             if !live && self.sales.iter().any(|s| Some(&s.id) == sale.as_ref()) { self.book.take(&id); } else { self.log_sale(&id, written, false, h) }
         }
+        if let Some(id) = did.changed { return Some(Came { up: up.contains(&id), new: false, id }) }
         let id = did.added?;
         if !live && self.book.get(&id).is_some_and(|o| self.history.closed_before(o)) { self.book.take(&id); return None }
-        Some(id)
+        Some(Came { id, new: true, up: false })
     }
     /// A line just written.
     pub fn live(&mut self, text: &str, at: i64, written: i64, h: &mut impl Hands) {
-        if let Some(id) = self.line(text, at, written, true, h) && !h.announced(text) { self.announce(&id, h) }
+        if let Some(c) = self.line(text, at, written, true, h) {
+            // Whatever it said when you closed it: that's over, should it say it again.
+            self.put_away.retain(|(id, _)| *id != c.id);
+            // Another price counts as a new offer. In a line that is up you see it change: no sound, but the icon is there for it.
+            if !h.announced(text) { if c.up { self.told += 1 } else { self.announce(&c.id, h) } }
+        }
         self.settle(h);
     }
     /// Lines from before, with the time on each.
@@ -246,15 +260,15 @@ impl Desk {
         for (text, at) in lines {
             if at < now - REPLAY || at > now + 60_000 { continue }
             // Written while the app ran and nobody listened: news to you, as a live one.
-            let Some(id) = self.line(text, at, at, false, h) else { continue };
-            more |= self.book.get(&id).is_some_and(|o| o.dir == Dir::Sell);
-            if at >= h.since() && now - at < NEWS && !h.announced(text) { news.push(id) }
+            let Some(Came { id, new, up }) = self.line(text, at, at, false, h) else { continue };
+            more |= new && self.book.get(&id).is_some_and(|o| o.dir == Dir::Sell);
+            if at >= h.since() && now - at < NEWS && !h.announced(text) { if up { self.told += 1 } else if !news.contains(&id) { news.push(id) } }
         }
         self.book.prune(now);
         for id in news { if self.shown().iter().any(|o| o.id == id && o.is_open()) { self.announce(&id, h) } }
         // Open since before the restart: no sound, but their lines, for as long as after a new one.
         // A later read doesn't bring back lines whose time was over.
-        if self.bubble.is_none() && (!self.replayed || self.set.stay == 0) && let Some(id) = newest(&self.buyers()) {
+        if self.bubble.is_none() && (!self.replayed || self.set.stay == 0) && let Some(id) = newest(&self.lined()) {
             self.bubble = Some(id);
             if self.set.stay > 0 { self.touched(now) }
         }
@@ -265,8 +279,10 @@ impl Desk {
     }
     fn announce(&mut self, id: &str, h: &mut impl Hands) {
         if self.book.get(id).is_none_or(|o| o.dir != Dir::Sell) { return }
+        self.told += 1;
+        self.put_away.retain(|(i, _)| i != id);
         // In the open card or window you see it come in.
-        if !self.card && !(self.window && self.on_offers) { self.unseen.push(id.into()) }
+        if !self.card && !(self.window && self.on_offers) && !self.unseen.iter().any(|u| u == id) { self.unseen.push(id.into()) }
         if self.set.ping { h.ping() }
         self.touched(h.now());
         self.bubble = Some(id.into());
@@ -275,21 +291,17 @@ impl Desk {
     // ---- the lines in the dock ----
 
     fn touched(&mut self, now: i64) { self.lingers = (self.set.stay > 0).then(|| now + self.set.stay) }
-    fn end_bubble(&mut self) {
-        self.bubble = None;
-        self.put_away.clear();
-    }
     fn say(&mut self, key: String, text: String, stays: Stays) {
         self.said.retain(|l| l.key != key);
         // Nobody closes them when the dock is off.
         if self.said.len() > 4 { self.said.remove(0); }
         self.said.push(DockLine { key, text, stays });
     }
-    /// Its x, or the dock let it go. `text`: what it said, which the offer may no longer.
+    /// Closed with its x, or a line with no end the desk knows is over. `text`: what it said, which the offer may no longer.
     pub fn line_closed(&mut self, key: &str, text: &str, h: &mut impl Hands) {
         let had = self.said.len();
         self.said.retain(|l| l.key != key);
-        if had == self.said.len() && self.bubble.is_some() { self.put_away.insert((key.into(), text.into())); }
+        if had == self.said.len() { self.put_away.insert((key.into(), text.into())); }
         self.settle(h);
     }
 
@@ -305,7 +317,7 @@ impl Desk {
         // the line of each: an offer you didn't look at gets its "!" now.
         if let Some(id) = &self.bubble {
             let lines = self.lined();
-            if !lines.iter().any(|o| o.id == *id) { match newest(&lines) { Some(id) => self.bubble = Some(id), None => self.end_bubble() } }
+            if !lines.iter().any(|o| o.id == *id) { match newest(&lines) { Some(id) => self.bubble = Some(id), None => self.bubble = None } }
         }
         let over: Vec<String> = self.unsent.iter().filter(|(id, u)| self.book.get(id).is_none_or(|o| state(o) != u.state)).map(|(id, _)| id.clone()).collect();
         for id in over { self.clear_unsent(&id) }
@@ -331,7 +343,7 @@ impl Desk {
     pub fn tick(&mut self, h: &mut impl Hands) {
         let now = h.now();
         self.book.prune(now);
-        if self.lingers.is_some_and(|t| t <= now) { self.lingers = None; self.end_bubble() }
+        if self.lingers.is_some_and(|t| t <= now) { (self.lingers, self.bubble) = (None, None) }
         self.said.retain(|l| !matches!(l.stays, Stays::Until(t) if t <= now));
         self.settle(h);
     }
