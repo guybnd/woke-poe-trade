@@ -17,14 +17,16 @@ import { OWN_REST_TYPE, PLAIN_GEAR } from './own-base'
 import type { LootFilterStore } from './store'
 
 // The rows have prices, or `ms` passed: right after start a jump would find no
-// row yet, and prices are a moment away.
+// row yet, and prices are a moment away. Where none come (a private league,
+// offline) only the first jump waits.
+const without = new WeakSet<object>()
 export function pricesIn (store: Pick<LootFilterStore, 'prices'>, ms = 5000): Promise<void> {
   const lookup = store.prices.lootLookup
-  if (lookup.value) return Promise.resolve()
+  if (lookup.value || without.has(lookup)) return Promise.resolve()
   return new Promise(resolve => {
     const done = () => { stop(); clearTimeout(timer); resolve() }
     const stop = watch(lookup, v => { if (v) done() })
-    const timer = setTimeout(done, ms)
+    const timer = setTimeout(() => { without.add(lookup); done() }, ms)
   })
 }
 

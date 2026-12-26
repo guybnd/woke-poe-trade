@@ -280,9 +280,10 @@ describe.each(GAMES)('the Alt+F card, $base', ({ base, orb, rare, rareBase }) =>
     lookup.value = now
     await waits
     expect(lootPlaceOf(c.store, c.facts, block)?.name).toBe(orb)
-    // They never come: it gives up.
+    // They never come: it gives up, and the next jump doesn't wait again.
     lookup.value = null
     await pricesIn(c.store, 5)
+    await pricesIn(c.store, 60_000)
     lookup.value = now
   })
 })

@@ -161,6 +161,29 @@ test('a search pick made before prices are in opens the item\'s row once they ar
   expect(overlay.errors).toEqual([])
 })
 
+test('a search pick waiting for prices gives way to what you do meanwhile', async ({ overlay, fakeApp }) => {
+  let release = () => {}
+  const held = new Promise<void>(resolve => { release = resolve })
+  await overlay.page.route('**/dense/overviews*', async route => { await held; await route.fallback() })
+  await overlay.boot({ widgets: [{ ...lootFilter(tempDir('woke-filters-')), presets: { currency: { on: true } } }] })
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+Shift+F')
+  await overlay.pressHotkey('Alt + Shift + F')
+  const page = overlay.page
+  const box = page.getByPlaceholder('Find any item, or paste one')
+  await box.fill('headhunt')
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await box.press('Enter')
+  const maps = page.locator('[data-loot-class="maps"]')
+  await maps.click()
+  const prices = page.waitForResponse('**/dense/overviews*')
+  release()
+  await prices
+  // The jump would land within moments of the prices.
+  await page.waitForTimeout(1500)
+  await expect(maps).toHaveAttribute('aria-pressed', 'true')
+  expect(overlay.errors).toEqual([])
+})
+
 // Bringing a panel to the front gave it the top z-order plus one, for good: in
 // Guy's config Net worth reached 1004, over the tooltip's 1000, so its rows'
 // tooltips opened behind the window.
