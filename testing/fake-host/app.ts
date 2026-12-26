@@ -279,7 +279,9 @@ export class FakeApp {
   // answers left set. Off and on again: a fresh reader, with no last error.
   // The tabs, sales and account it kept on disk go too: a kept read shows in Net
   // worth instead of the sign-in (the welcome card's flake).
-  // Not a full reset: PoE 2 stash sync and the experimental rows stay as set.
+  // PoE 2 stash sync goes off, with its left-out kinds as at first: left on, the
+  // next test's press on its switch turned it off instead of asking.
+  // Not a full reset: the experimental rows stay as set.
   async signOut () {
     site.reply = null
     site.requests.length = 0
@@ -290,6 +292,8 @@ export class FakeApp {
       }
     }
     await runWokeHandler('personal-set', { on: true })
+    await runWokeHandler('poe2-stash-sync-set', { on: false })
+    await runWokeHandler('poe2-sync-exclusions', { exclude: ['nonunique'] })
   }
 
   // OCR workers (tesseract, about 80 MB each) loaded right now.

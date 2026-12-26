@@ -7,7 +7,7 @@
 // show.
 import fs from 'fs'
 import path from 'path'
-import { test, expect, FIXTURES, pressButton, signInStash } from './harness'
+import { test, expect, FIXTURES, signInStash } from './harness'
 import { POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
 import { siteDir } from './site-snap'
 
@@ -78,8 +78,7 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
 
   const sync = settings.getByRole('switch', { name: 'PoE 2 stash sync' })
   await expect(sync).toHaveAttribute('aria-checked', 'false')
-  // Not by mouse: the rows above still move as the sign-in lands.
-  await pressButton(sync)
+  await sync.click()
   const warning = settings.locator('[data-poe2-stash-confirm]')
   await expect(warning).toContainText('public')
   await expect(warning).toContainText('visible to buyers')

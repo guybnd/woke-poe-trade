@@ -72,8 +72,7 @@ test('PoE 2: Listed shows your priced public-tab items, and the price check know
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
   await signInStash(settings)
-  // Not by mouse: the rows above still move as the sign-in lands, and a press missed it.
-  await pressButton(settings.getByRole('switch', { name: 'PoE 2 stash sync' }))
+  await settings.getByRole('switch', { name: 'PoE 2 stash sync' }).click()
   await settings.locator('[data-poe2-stash-confirm-on]').click()
   const chips = settings.locator('[data-poe2-stash-exclude]')
   // Rare and magic gear is left out by default: counted again, so the rare rings count.
