@@ -294,7 +294,7 @@ fn what_you_did_in_one_game_holds_after_going_to_the_other() {
         r.h.act(Do::Undo(n));
         r.write(&wants(g, "Later"));
         let s = r.until("later", |s| s.count == 2);
-        for o in &s.offers { r.h.act(Do::LineClosed(o.offer.id.clone())) }
+        for l in &s.lines { r.h.act(Do::LineClosed(l.key.clone(), l.text.clone())) }
         r.until("not looked at", |s| s.unseen);
         r.switch(other);
         let s = r.until("there again", is(other));
@@ -324,5 +324,57 @@ fn a_fault_right_after_closing_an_offer_doesnt_open_it_again() {
         assert!(s.offers.iter().map(|o| &o.offer).chain(&s.older).any(|o| o.who == "Closed"), "{s:?}");
         r.app.faults.store(0, SeqCst);
         assert!(whos(&r.stop().offers.lock().unwrap()[two(g)]).contains(&"Closed"));
+    }
+}
+
+/// What the player sees in the dock's shelf, top first.
+#[test]
+fn the_shelf_has_the_newest_on_top_and_shows_a_new_price() {
+    use woke_dock::play::Core;
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut r = run(g, Arc::default());
+        let mut dock = Core::new(std::rc::Rc::new(std::cell::RefCell::new(settings(g, true))), now() as f64, 0.);
+        let h = r.h.clone();
+        let icon = dock.add(Box::new(move |_| Some(Box::new(woke_trades::ui::TradesIcon::new(h.clone())))));
+        dock.state(true, false, false);
+        let texts = |dock: &Core| dock.lines().0.into_iter().map(|(_, m)| m.text).collect::<Vec<_>>();
+        let see = |dock: &mut Core| { std::thread::sleep(Duration::from_millis(3)); dock.tick(now() as f64); dock.changed(icon); dock.see(); texts(dock) };
+        r.write(&wants(g, "Live"));
+        r.until("it came", |s| s.count == 1);
+        assert_eq!(see(&mut dock).len(), 1);
+        // The game's other log, with one from before.
+        let at = now() - 5 * 60_000;
+        r.app.logs.lock().unwrap()[1 - two(g)].push((line(at, &wants(g, "Older")), Some(at)));
+        r.all.log_opened(Opened { path: ["two", "one"][two(g)].into(), poe2: g == Game::Poe2, id: 9, at: 10 });
+        r.until("both", |s| s.count == 2);
+        let up = see(&mut dock);
+        assert!(up.len() == 2 && up[0].starts_with("Live: ") && up[1].starts_with("Older: "), "{up:?}");
+        // Its x, then another price.
+        let older = r.until("its line", |s| s.lines.len() == 2).lines.iter().find(|l| l.text.starts_with("Older: ")).unwrap().key.clone();
+        dock.close_line("trade", &older);
+        see(&mut dock);
+        r.until("closed", |s| s.lines.len() == 1);
+        assert_eq!(see(&mut dock).len(), 1);
+        // Into the log that is read now.
+        let again = line(now(), &wants(g, "Older").replace(if g == Game::Poe2 { "60 exalted" } else { "300 chaos" }, "7 divine"));
+        r.all.log_lines(["two", "one"][two(g)], &[again], written, 20);
+        r.until("back", |s| s.lines.len() == 2);
+        let up = see(&mut dock);
+        assert!(up.len() == 2 && up[0].starts_with("Older: ") && up[0].contains('7'), "{up:?}");
+        // Their lines over, a skip says who's next, each time, also after you closed that line.
+        for l in &r.until("both lines", |s| s.lines.len() == 2).lines { dock.close_line("trade", &l.key) }
+        see(&mut dock);
+        r.until("over", |s| s.lines.is_empty());
+        let mut next = vec![];
+        for _ in 0..3 {
+            assert!(r.all.key("woke-trade:3:skip"));
+            r.until("who's next", |s| s.lines.len() == 1);
+            next.push(see(&mut dock).join(" and "));
+            for l in &r.h.state().unwrap().lines { dock.close_line("trade", &l.key) }
+            see(&mut dock);
+            r.until("closed", |s| s.lines.is_empty());
+        }
+        assert!(next[0].starts_with("Next: ") && next[1].starts_with("Next: ") && next[0] != next[1] && next[2] == next[0], "{next:?}");
+        r.stop();
     }
 }

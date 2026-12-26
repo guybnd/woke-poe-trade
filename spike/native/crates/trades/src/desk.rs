@@ -108,8 +108,10 @@ pub struct Desk {
     bubble: Option<String>,
     /// Until then the lines and the icon stay.
     lingers: Option<i64>,
-    /// Lines you closed with their x.
-    put_away: HashSet<String>,
+    /// Lines you closed with their x, by offer and as they were: with another price it's another line.
+    put_away: HashSet<(String, String)>,
+    /// Counts the times all lines have to go up again, as one read back belongs under those that are up.
+    anew: u32,
     said: Vec<DockLine>,
     unsent: HashMap<String, Unsent>,
     waiting: Vec<Waiting>,
@@ -130,13 +132,16 @@ pub struct Desk {
 
 fn state(o: &Offer) -> (usize, bool, bool, Option<Closed>, Option<i64>) { (o.step, o.traded, o.in_area, o.closed, o.skipped_at) }
 
+/// The icon's one line of its own (`shelf::MAIN`): closed with its x, it comes back the next time.
+const MAIN: &str = woke_dock::play::shelf::MAIN;
+
 /// Whose line is on top when none is asked for: the last to come, as in today's app. Lines put up together have no other order.
 fn newest(of: &[&Offer]) -> Option<String> { of.iter().max_by_key(|o| o.at).map(|o| o.id.clone()) }
 
 impl Desk {
     pub fn new(game: Game, set: Set) -> Desk {
         Desk {
-            game, set, book: Book::default(), history: History::default(), sales: Arc::default(), sales_error: None, sales_read: false, open: Open::Front, unseen: vec![], bubble: None, lingers: None, put_away: HashSet::new(),
+            game, set, book: Book::default(), history: History::default(), sales: Arc::default(), sales_error: None, sales_read: false, open: Open::Front, unseen: vec![], bubble: None, lingers: None, put_away: HashSet::new(), anew: 0,
             said: vec![], unsent: HashMap::new(), waiting: vec![], last_sent: 0, note: None, notes: game as u32, removed_until: 0, kept: vec![], replayed: false, card: false, window: false, on_offers: false,
         }
     }
@@ -177,13 +182,18 @@ impl Desk {
     pub fn note(&self) -> Option<&Note> { self.note.as_ref() }
     pub fn lines(&self) -> Vec<DockLine> {
         let stays = self.lingers.map_or(Stays::Listed, Stays::Until);
-        let mut buyers = if self.bubble.is_some() { self.buyers() } else { vec![] };
+        let mut buyers = if self.bubble.is_some() { self.lined() } else { vec![] };
         buyers.sort_by_key(|o| o.at);
         // Yours that you skipped to, or that just came: on top.
         buyers.sort_by_key(|o| self.bubble.as_deref() == Some(&o.id));
-        let offers = buyers.into_iter().map(|o| DockLine { key: o.id.clone(), text: format!("{}: {} · {}", o.who, label(&o.item, o.qty, o.bulk), price_label(o.price.as_ref(), self.game)), stays });
-        offers.chain(self.said.iter().cloned()).filter(|l| !self.put_away.contains(&l.key)).collect()
+        let offers = buyers.into_iter().map(|o| DockLine { key: o.id.clone(), text: self.line_of(o), stays });
+        offers.chain(self.said.iter().cloned()).collect()
     }
+    /// Another number than before: the lines go up again in their order, those that are up too.
+    pub fn anew(&self) -> u32 { self.anew }
+    fn line_of(&self, o: &Offer) -> String { format!("{}: {} · {}", o.who, label(&o.item, o.qty, o.bulk), price_label(o.price.as_ref(), self.game)) }
+    /// The buyers whose line you didn't close.
+    fn lined(&self) -> Vec<&Offer> { self.buyers().into_iter().filter(|o| !self.put_away.contains(&(o.id.clone(), self.line_of(o)))).collect() }
     /// The league's, newest first.
     pub fn league_sales(&self, league: &str) -> Vec<&Sale> { self.sales.iter().filter(|s| league.is_empty() || s.league == league).collect() }
 
@@ -232,11 +242,13 @@ impl Desk {
     /// Lines from before, with the time on each.
     pub fn read_back<'a>(&mut self, lines: impl IntoIterator<Item = (&'a str, i64)>, h: &mut impl Hands) {
         let now = h.now();
-        let mut news = vec![];
+        let (mut news, up, mut more) = (vec![], self.bubble.is_some(), false);
         for (text, at) in lines {
             if at < now - REPLAY || at > now + 60_000 { continue }
             // Written while the app ran and nobody listened: news to you, as a live one.
-            if let Some(id) = self.line(text, at, at, false, h) && at >= h.since() && now - at < NEWS && !h.announced(text) { news.push(id) }
+            let Some(id) = self.line(text, at, at, false, h) else { continue };
+            more |= self.book.get(&id).is_some_and(|o| o.dir == Dir::Sell);
+            if at >= h.since() && now - at < NEWS && !h.announced(text) { news.push(id) }
         }
         self.book.prune(now);
         for id in news { if self.shown().iter().any(|o| o.id == id && o.is_open()) { self.announce(&id, h) } }
@@ -246,6 +258,8 @@ impl Desk {
             self.bubble = Some(id);
             if self.set.stay > 0 { self.touched(now) }
         }
+        // Out of a second log while there are lines up: all of them again, so that the newest is on top.
+        if up && more && let Some(id) = newest(&self.lined()) { (self.bubble, self.anew) = (Some(id), self.anew + 1) }
         self.replayed = true;
         self.settle(h);
     }
@@ -271,11 +285,11 @@ impl Desk {
         if self.said.len() > 4 { self.said.remove(0); }
         self.said.push(DockLine { key, text, stays });
     }
-    /// Its x, or the dock let it go.
-    pub fn line_closed(&mut self, key: &str, h: &mut impl Hands) {
+    /// Its x, or the dock let it go. `text`: what it said, which the offer may no longer.
+    pub fn line_closed(&mut self, key: &str, text: &str, h: &mut impl Hands) {
         let had = self.said.len();
         self.said.retain(|l| l.key != key);
-        if had == self.said.len() && self.bubble.is_some() { self.put_away.insert(key.into()); }
+        if had == self.said.len() && self.bubble.is_some() { self.put_away.insert((key.into(), text.into())); }
         self.settle(h);
     }
 
@@ -284,13 +298,13 @@ impl Desk {
         // Closed ones are dealt with: opened again they bring no "!" back.
         let open: HashSet<&str> = self.book.offers.iter().filter(|o| o.is_open()).map(|o| o.id.as_str()).collect();
         self.unseen.retain(|id| open.contains(id.as_str()));
-        self.put_away.retain(|id| open.contains(id.as_str()));
+        self.put_away.retain(|(id, _)| open.contains(id.as_str()));
         // The next one opens by itself after there was none.
         if self.front().is_none() { self.open = Open::Front }
         // The last one's line is over: the next takes its place. None left, or you closed
         // the line of each: an offer you didn't look at gets its "!" now.
         if let Some(id) = &self.bubble {
-            let lines: Vec<&Offer> = self.buyers().into_iter().filter(|o| !self.put_away.contains(&o.id)).collect();
+            let lines = self.lined();
             if !lines.iter().any(|o| o.id == *id) { match newest(&lines) { Some(id) => self.bubble = Some(id), None => self.end_bubble() } }
         }
         let over: Vec<String> = self.unsent.iter().filter(|(id, u)| self.book.get(id).is_none_or(|o| state(o) != u.state)).map(|(id, _)| id.clone()).collect();
@@ -464,8 +478,8 @@ impl Desk {
                 if let Some(o) = self.book.get_mut(&id) { o.skip(now) }
                 self.touched(now);
                 if let Some(o) = self.front().filter(|o| o.id != id).cloned() {
-                    if self.bubble.is_some() && o.dir == Dir::Sell { self.put_away.remove(&o.id); self.bubble = Some(o.id) }
-                    else { self.say("next".into(), format!("Next: {}, {}", o.who, label(&o.item, o.qty, o.bulk)), Stays::Until(now + 2500)) }
+                    if self.bubble.is_some() && o.dir == Dir::Sell { self.put_away.retain(|(id, _)| *id != o.id); self.bubble = Some(o.id) }
+                    else { self.say(MAIN.into(), format!("Next: {}, {}", o.who, label(&o.item, o.qty, o.bulk)), Stays::Until(now + 2500)) }
                 }
                 self.settle(h);
             }
