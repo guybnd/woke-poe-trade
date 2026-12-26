@@ -16,7 +16,7 @@ woke-poe-trade is a Path of Exile 1 toolkit forked from Awakened PoE Trade (APT)
 - **Nothing permanently on screen during gameplay:** situational info sits behind hover icons. Only one-off popups, such as price check, may show by themselves.
 - **Tests:** merges go in on local checks (typecheck, lint, unit tests, build). GitHub CI runs on every PR but doesn't gate merges; releases are built on GitHub. Each feature adds a test or scenario in `testing/`.
 - **Event Horizon from cloud sessions:** the board's MCP runs on the maintainer's PC, so cloud sessions can't follow the `.clauderc` ticket rule. They report to the project coordinator, and a session on the PC updates the ticket.
-- **Performance:** new pollers tick only while needed. CI enforces perf budgets.
+- **Performance:** new pollers tick only while needed. Perf budgets (`testing/perf`) are checked by hand, not by CI.
 
 ## Local setup
 
