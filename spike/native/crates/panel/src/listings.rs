@@ -195,6 +195,8 @@ pub(crate) struct Listings {
     want: Arc<Mutex<(bool, bool, Coins)>>,
     /// How the listings before were looked at, for when the trade site puts them back.
     before: Option<(bool, Coins)>,
+    /// They're back: whether the search still to come was asked for as Bulk.
+    to_come: Option<bool>,
     bulk: bool,
     /// Sellers whose every listing is shown.
     open: HashSet<String>,
@@ -332,8 +334,8 @@ impl Panel {
     /// Searches by the ticked rows. Any wait the trade site asks for is kept by the client.
     pub fn search(&mut self, bulk: bool, fresh: bool, cx: &mut Context<Self>) { self.run_search(bulk, fresh, false, cx) }
     /// The trade site didn't answer: asks for what's missing. A search answered in the last few minutes isn't sent again.
-    fn try_again(&mut self, cx: &mut Context<Self>) {
-        let bulk = self.listings.as_ref().is_some_and(|l| l.bulk);
+    pub(crate) fn try_again(&mut self, cx: &mut Context<Self>) {
+        let bulk = self.listings.as_ref().is_some_and(|l| l.to_come.unwrap_or(l.bulk));
         self.run_search(bulk, false, true, cx);
     }
     fn run_search(&mut self, bulk: bool, fresh: bool, again: bool, cx: &mut Context<Self>) {
@@ -379,7 +381,7 @@ impl Panel {
         };
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
         self.listings = Some(Listings {
-            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, open: HashSet::new(), keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
+            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, to_come: None, bulk, open: HashSet::new(), keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
         });
         self.recount(cx);
         self.count_up(cx);
@@ -409,7 +411,10 @@ impl Panel {
         let poe2 = self.data.is_poe2();
         let view = l.search.view();
         // Refused for now, or not answered: the listings from before stay as they were looked at.
-        if !view.fetching && view.result.is_some() && (view.limit_wait.is_some() || view.no_answer) && let Some(b) = l.before.take() { (l.bulk, l.coins) = b }
+        if !view.fetching && view.result.is_some() && (view.limit_wait.is_some() || view.no_answer) && let Some(b) = l.before.take() {
+            l.to_come = Some(l.bulk);
+            (l.bulk, l.coins) = b;
+        }
         *l.want.lock().unwrap_or_else(|e| e.into_inner()) = (l.bulk, l.keep, l.coins);
         let Some(l) = self.listings.as_ref() else { return };
         let grouped = l.search.grouped();
@@ -608,6 +613,9 @@ impl Panel {
     }
     #[cfg(test)]
     pub(crate) fn asks_shown(&self) -> Vec<f64> { self.listings.as_ref().map_or(vec![], |l| l.table.lines.iter().map(|x| l.table.listings[x.row.members[0]].listing.price_amount).collect()) }
+    /// The trade site's wait is over: the next tick searches.
+    #[cfg(test)]
+    pub(crate) fn end_wait(&mut self) { if let Some(l) = self.listings.as_mut() { l.wait = Some((Instant::now(), Duration::ZERO)) } }
     #[cfg(test)]
     pub(crate) fn is_silent(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.table.view.no_answer) }
     #[cfg(test)]
@@ -634,8 +642,8 @@ impl Panel {
                 cx.notify();
                 let Some((from, all)) = this.listings.as_ref().and_then(|l| l.wait) else { return false };
                 if from.elapsed() < all { return true }
-                // A new search's listings start with Bulk off, but for Search bulk's own.
-                let bulk = this.listings.as_ref().is_some_and(|l| l.bulk && l.table.view.listings.is_empty());
+                // As it was asked for, however the older listings are looked at meanwhile.
+                let bulk = this.listings.as_ref().is_some_and(|l| l.to_come.unwrap_or(l.bulk && l.table.view.listings.is_empty()));
                 this.search(bulk, false, cx);
                 false
             });

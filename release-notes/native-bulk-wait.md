@@ -1,0 +1,1 @@
+- **Bulk:** a Bulk search the trade site makes wait, or does not answer, is still Bulk when it is asked again.

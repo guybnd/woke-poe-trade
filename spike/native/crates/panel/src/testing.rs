@@ -311,6 +311,7 @@ mod troubles {
     use serde_json::json;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use woke_net::http::Headers;
+    use woke_net::trade::ask::Patience;
 
     /// Sixty for sale. `page` answers a page of listings in its own way, by which page it is.
     fn sells(page: impl Fn(usize) -> Option<Result<Response, String>> + Send + Sync + 'static) -> (Trade, Arc<AtomicUsize>) {
@@ -557,6 +558,60 @@ mod troubles {
     fn a_search_that_waits_loads_nothing_older_poe1(cx: &mut TestAppContext) { a_search_that_waits_loads_nothing_older(Game::Poe1, "rare-ring", cx) }
     #[gpui::test]
     fn a_search_that_waits_loads_nothing_older_poe2(cx: &mut TestAppContext) { a_search_that_waits_loads_nothing_older(Game::Poe2, "RareItem", cx) }
+
+    /// A search told to wait, or not answered, over older listings: the one after it is Bulk or not as it was asked for, not as the older ones are looked at.
+    fn a_search_put_off_stays_as_asked(game: Game, name: &str, cx: &mut TestAppContext) {
+        for silent in [false, true] {
+            for bulk in [true, false] {
+                let said = format!("{game:?}, silent {silent}, bulk {bulk}");
+                let (plain, _) = sells(|_| None);
+                let searches = Arc::new(AtomicUsize::new(0));
+                let count = searches.clone();
+                let (tell, wait) = std::sync::mpsc::channel::<()>();
+                let wait = std::sync::Mutex::new(wait);
+                let site: Trade = Arc::new(move |req| {
+                    if req.path.contains("/search/") && count.fetch_add(1, Ordering::Relaxed) == 1 {
+                        if silent { let _ = wait.lock().unwrap().recv(); return Err("late".into()) }
+                        return Ok(Response { status: 429, headers: Headers::new([("Retry-After", "60")]), body: vec![] });
+                    }
+                    let mut answer = plain(req)?;
+                    answer.headers = Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:60:60"), ("X-Rate-Limit-Ip-State", "1:60:0")]);
+                    Ok(answer)
+                });
+                let mut o = searched(game, name, site, cx);
+                // The older ones are looked at the other way.
+                if !bulk {
+                    o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
+                    o.until("the pages for Bulk", |p, _| p.settled() && p.loaded() == 60);
+                }
+                let patience = |o: &Open, limit| o.panel.read_with(o.cx, |p, _| p.market.as_ref().unwrap().client.set_patience(Patience { again: Duration::from_secs(20), limit }));
+                if silent { patience(&o, Duration::from_millis(100)) }
+                o.panel.update(o.cx, |p, cx| {
+                    p.preset_mut().filters.trade.offline ^= true;
+                    p.search(bulk, false, cx);
+                });
+                o.until("the older listings", |p, _| p.settled() && p.listings.as_ref().is_some_and(|l| l.is_put_back()));
+                assert_eq!(o.panel.read_with(o.cx, |p, _| (p.is_silent(), p.is_bulk())), (silent, !bulk), "{said}");
+                if silent {
+                    patience(&o, Duration::from_secs(20));
+                    o.panel.update(o.cx, |p, cx| p.try_again(cx));
+                } else {
+                    // The site's minute on the client's quick clock.
+                    std::thread::sleep(Duration::from_millis(400));
+                    o.panel.update(o.cx, |p, _| p.end_wait());
+                    o.cx.executor().advance_clock(Duration::from_secs(2));
+                    o.cx.run_until_parked();
+                }
+                o.until("the search after it", |p, _| p.settled() && searches.load(Ordering::Relaxed) == 3 && p.listings.as_ref().is_some_and(|l| !l.is_put_back()) && p.loaded() == if bulk { 60 } else { 20 });
+                assert_eq!(o.panel.read_with(o.cx, |p, _| p.is_bulk()), bulk, "{said}");
+                let _ = tell.send(());
+            }
+        }
+    }
+    #[gpui::test]
+    fn a_search_put_off_stays_as_asked_poe1(cx: &mut TestAppContext) { a_search_put_off_stays_as_asked(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn a_search_put_off_stays_as_asked_poe2(cx: &mut TestAppContext) { a_search_put_off_stays_as_asked(Game::Poe2, "RareItem", cx) }
 
     /// The site's own rule is full: searching anew would take the listings away for a wait.
     #[gpui::test]
