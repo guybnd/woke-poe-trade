@@ -335,7 +335,7 @@ jobs:
           mkdir -p out/draws
           cargo build -p woke-web --example open
           ./target/debug/examples/open.exe | tee out/draws/web-msvc.txt
-      # The same with the laptop's toolchain, which has no static loader.
+      # The same with the laptop's toolchain: no static loader, so the program carries the DLL itself.
       - name: The browser window without MSVC
         if: contains(steps.picked.outputs.changed, ' web ') || contains(steps.picked.outputs.changed, ' everything ')
         run: |
