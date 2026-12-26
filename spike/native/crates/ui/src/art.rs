@@ -11,7 +11,10 @@ use woke_base::sync::Anyway;
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 static LOADED: LazyLock<Mutex<HashMap<String, Option<Arc<RenderImage>>>>> = LazyLock::new(Default::default);
 
+/// One for the whole process: the first stays.
 pub fn set_root(dir: PathBuf) {
+    // Two tests with two folders: which art they're drawn with would hang on who came first.
+    debug_assert!(ROOT.get().is_none_or(|r| *r == dir), "the art comes from {:?}, not from {dir:?}", ROOT.get());
     let _ = ROOT.set(dir);
 }
 

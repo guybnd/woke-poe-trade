@@ -6,6 +6,9 @@ use serde_json::json;
 use std::sync::Arc;
 use woke_settings::{Book, Settings};
 
+/// The interface with its art. Its folder is one for the whole process, so every test here says the same one.
+pub(super) fn dressed(cx: &mut App) { woke_ui::init(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/assets"), cx) }
+
 struct Stage(Entity<Play>, f32);
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().bg(rgb(0x5a82b4)).child(woke_ui::look::window(self.1, self.0.clone())) }
@@ -39,8 +42,7 @@ fn near(p: &image::Rgba<u8>, c: Rgba, by: i32) -> bool { [c.r, c.g, c.b].iter().
 fn marks_lie_over_the_next_icon() {
     let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
     let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
-    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/assets");
-    cx.update(|cx| woke_ui::init(&assets, cx));
+    cx.update(dressed);
     for game in [Game::Poe1, Game::Poe2] { for active in [false, true] { for zoom in [0.9, 1., 1.5] {
         let how = (game, active, zoom);
         // The bubble's lit rim, all the way round its right side.
@@ -66,8 +68,7 @@ fn marks_lie_over_the_next_icon() {
 fn grounds_are_as_todays() {
     let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
     let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
-    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/assets");
-    cx.update(|cx| woke_ui::init(&assets, cx));
+    cx.update(dressed);
     for game in [Game::Poe1, Game::Poe2] {
         let (shot, [a, b]) = picture(&mut cx, "ground", (game, false, 1.), json!({ "card": { "h": 200, "parts": [] } }));
         let at = |x: f32, y: f32| shot.get_pixel(x as u32, y as u32).0;
