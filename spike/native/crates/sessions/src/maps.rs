@@ -4,6 +4,7 @@
 //!
 //! The log names no character on a zone line: the first death or level-up after
 //! the game starts decides. Kills, XP and loot aren't logged.
+use crate::glance::Going;
 use crate::night::GAP;
 use crate::saved::{More, each, soft, whole, whole_or};
 use regex::Regex;
@@ -13,7 +14,7 @@ use woke_play::areas::{Rules, known_name};
 use woke_play::line::{self, Said};
 use woke_play::me::Me;
 use woke_play::runs::{Counts, Step};
-use woke_play::stretch::{PlayLog, Stretch};
+use woke_play::stretch::{PlayLog, State as Where, Stretch};
 
 /// One day's file holds this many, a lot more than a day of play.
 pub const MOST: usize = 1000;
@@ -169,6 +170,16 @@ impl MapLog {
             },
         }
         done
+    }
+    /// The map you're in, and since when its time runs on beside what it has; none: AFK.
+    pub fn here(&self) -> Option<(&MapRun, Option<i64>)> {
+        let c = self.current.as_ref().filter(|_| self.in_map)?;
+        Some((c, self.log.current.as_ref().filter(|o| Stretch { at: (*o).clone(), to: o.from + 1 }.of_run(&c.key) > 0).map(|o| o.from)))
+    }
+    /// Where the time goes now.
+    pub fn going(&self) -> Going {
+        let (afk, hub) = self.log.current.as_ref().map_or((false, false), |o| (o.afk || o.state == Where::Off, o.state == Where::Hub));
+        Going { heard: self.last_at(), afk, hub }
     }
     /// The map you came out of: it can still be gone back into, so it isn't saved yet.
     pub fn left(&self) -> Option<&MapRun> { self.current.as_ref().filter(|_| !self.in_map) }

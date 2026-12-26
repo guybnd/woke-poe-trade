@@ -3,6 +3,7 @@
 use crate::after::{self, After};
 use crate::deaths::{Deaths, Match};
 use crate::desk::{Change, Desk, Shown};
+use crate::glance::{Going, Here};
 use crate::maps::{self, Character, MapRun};
 use crate::modlist::{self, ModList};
 use crate::night::{self, Came, Draft, GAP, Night};
@@ -80,8 +81,11 @@ pub struct State {
     /// The same for the search, once `Do::Ran` asked for them.
     pub ran: Option<Arc<Vec<Ran>>>,
     pub deaths: Arc<Deaths>,
-    /// The map you just left, until you are in one again. None while its summary is turned off.
+    /// The map you just left, until you are in one again.
     pub after: Option<Arc<After>>,
+    /// The map you're in, unless you don't count it as one.
+    pub here: Option<Arc<Here>>,
+    pub going: Going,
     /// Why the files can't be read or written; empty when they can.
     pub nights_error: String,
     pub maps_error: String,
@@ -100,6 +104,8 @@ pub enum Do {
     Ran(bool),
     /// The window came up, or was put away.
     Open(bool),
+    /// One of its own settings.
+    Set(&'static str, Value),
     Range(Range),
     ListVaults(bool),
     /// For every tool.
@@ -315,6 +321,10 @@ impl Book {
         }
         Some(all)
     }
+    fn here(&self) -> Option<Arc<Here>> {
+        let (run, since) = self.rec.maps.here().filter(|h| !self.rules.is_skipped(&h.0.name))?;
+        Some(Arc::new(Here { usual: maps::usual_for(&self.rules, run, &self.recent.get().0), since, heard: self.rec.maps.last_at(), run: run.clone() }))
+    }
     fn all_answer(&mut self, said: Asked) {
         self.asking -= 1;
         let meanwhile = if self.asking == 0 { std::mem::take(&mut self.meanwhile) } else { self.meanwhile.clone() };
@@ -510,7 +520,7 @@ impl Feature for Sessions {
         let Some(b) = &self.books[usize::from(self.poe2)] else { return State { poe2: self.poe2, desk: self.desk.shown.clone(), ..State::default() } };
         let day = b.days.iter().find_map(|d| d.1.error());
         State {
-            poe2: b.poe2, live: b.live.clone(), nights: b.nights.get().0.clone(), maps: b.recent.get().0.clone(), all: b.all_now(), after: b.after.clone().filter(|_| self.desk.shown.after), ran: b.ran.clone(), deaths: b.deaths.clone(),
+            poe2: b.poe2, live: b.live.clone(), nights: b.nights.get().0.clone(), maps: b.recent.get().0.clone(), all: b.all_now(), after: b.after.clone(), here: b.here(), going: b.rec.maps.going(), ran: b.ran.clone(), deaths: b.deaths.clone(),
             nights_error: b.nights.error().unwrap_or_default().into(),
             maps_error: b.recent.error().or(day).unwrap_or(&b.all_error).into(),
             deaths_error: b.deaths_error.clone(), desk: self.desk.shown.clone(),
@@ -536,6 +546,7 @@ impl Feature for Sessions {
             Do::Open(on) => self.open(on, cx),
             // The settings come back changed.
             Do::Range(r) => cx.change_tool(KIND, |w| w["range"] = r.id().into()),
+            Do::Set(name, v) => cx.change_tool(KIND, |w| w[name] = v),
             Do::Show(to) => cx.open(KIND, to),
             Do::ListVaults(on) => cx.change_tool(KIND, |w| w["historySkipped"] = on.into()),
             Do::Per(t) => cx.change(|s| { if !s["woke"].is_object() { s["woke"] = json!({}) } s["woke"]["rateTime"] = t.id().into() }),

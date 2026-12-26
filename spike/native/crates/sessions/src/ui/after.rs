@@ -17,7 +17,7 @@ fn against(ms: f64) -> (String, Rgba) {
 fn pair(name: impl IntoElement, value: impl IntoElement) -> gpui::Div { div().flex().justify_between().gap(px(8.)).whitespace_nowrap().child(div().min_w_0().truncate().text_color(DIM).child(name)).child(div().flex().flex_none().gap(px(4.)).child(value)) }
 
 /// `bar`: the run whose bar the mouse is on.
-pub(super) fn after(a: &After, rules: &Rules, bar: Option<usize>, ink: &Ink) -> Popped {
+pub(super) fn after(a: &After, rules: &Rules, at: Option<(f32, f32)>, bar: Option<usize>, ink: &Ink) -> Popped {
     let took = a.run.map_ms as f64;
     let say = |t: String| word(move || t);
     let lead = div().flex_none().child(div().label(px(44.)).line_height(px(46.)).text_color(GOLD).children(say(clock(took))).child(clock(took)))
@@ -57,6 +57,6 @@ pub(super) fn after(a: &After, rules: &Rules, bar: Option<usize>, ink: &Ink) -> 
         .child(div().flex().items_center().gap(px(14.)).pt(px(8.)).pb(px(4.)).child(lead).children(bars).child(div().flex_1().min_w_0().num(MD).children(rows)))
         .child(div().h(px(1.)).mx(px(18.)).mt(px(4.)).mb(px(7.)).bg(LINE))
         .child(div().flex().items_end().gap(px(8.)).child(div().flex().flex_1().min_w_0().flex_wrap().gap(px(4.)).children(died).children(met).children(level))
-            .child(div().flex_none().text_size(SM).text_color(FAINT).child("Click: open in Sessions")));
-    Popped { title: a.run.name.clone(), small: rules.tier_text(a.run.area_level.max(0) as u32, &a.run.name), body: body.into_any_element() }
+            .child(div().flex_none().text_size(SM).text_color(FAINT).child("Click to dismiss")));
+    Popped { title: a.run.name.clone(), small: rules.tier_text(a.run.area_level.max(0) as u32, &a.run.name), body: body.into_any_element(), at }
 }

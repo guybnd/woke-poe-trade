@@ -89,7 +89,7 @@ pub fn main() {
             if std::env::args().any(|a| a == "tall") { std::mem::forget(p); continue }
         }
         // The cards of two help marks.
-        for (page, mark) in [("general", "own.unit-hint"), ("loot-filter", "t33.safe-hint")] {
+        for (page, mark) in [("game", "own.unit-hint"), ("loot-filter", "t33.safe-hint")] {
             p.go(json!({ "page": page }));
             let at = p.r.at(mark).center();
             p.r.hover(at);
@@ -251,7 +251,7 @@ fn work(p: &mut Play, poe2: bool) {
 
     // Areas not counted as maps: the Sessions window reads this list.
     let skipped = |v: &Value| of(v, "woke-session-analytics")["skipAreas"].clone();
-    p.go(json!({ "page": "farming" }));
+    p.go(json!({ "page": "farming", "find": "Not counted as maps" }));
     assert!(skipped(&p.now()).is_null());
     p.r.click("box One area per line");
     p.r.key("enter");
