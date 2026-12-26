@@ -87,6 +87,25 @@ fn info(f: &File) -> std::io::Result<Info> {
     }
 }
 
+/// Its size alone, none once it is deleted: all that a look needs. `info` asks for the drive, the name and the
+/// times too, which is several times the work.
+#[cfg(unix)]
+fn size(f: &File) -> Option<u64> { info(f).ok().filter(|i| !i.deleted).map(|i| i.size) }
+#[cfg(windows)]
+fn size(f: &File) -> Option<u64> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::*;
+    // SAFETY: a plain struct to fill in, whose size is given.
+    unsafe {
+        let mut i: FILE_STANDARD_INFO = std::mem::zeroed();
+        if GetFileInformationByHandleEx(f.as_raw_handle(), FileStandardInfo, (&raw mut i).cast(), size_of::<FILE_STANDARD_INFO>() as u32) == 0 {
+            // Some drives don't know that question.
+            return info(f).ok().filter(|i| !i.deleted).map(|i| i.size);
+        }
+        (i.NumberOfLinks != 0).then_some(i.EndOfFile as u64)
+    }
+}
+
 #[cfg(unix)]
 fn read_at(f: &File, buf: &mut [u8], at: u64) -> std::io::Result<usize> {
     std::os::unix::fs::FileExt::read_at(f, buf, at)
@@ -151,7 +170,7 @@ impl Watch {
         let quiet = self.lively.is_some_and(|t| now.saturating_duration_since(t) >= QUIET);
         let every = if self.file.is_none() { WAIT_EVERY } else if quiet { NAME_SELDOM } else { NAME_EVERY };
         let name = self.named.is_none_or(|t| now.saturating_duration_since(t) >= every);
-        let size = self.file.as_deref().map(|f| info(f).ok().filter(|i| !i.deleted).map(|i| i.size));
+        let size = self.file.as_deref().map(size);
         let changed = size.is_some_and(|s| s != Some(self.size));
         if !(name || changed) || told.swap(true, SeqCst) { return None }
         if let Some(Some(size)) = size { self.size = size }
