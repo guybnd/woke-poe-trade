@@ -837,7 +837,7 @@ fn catch_up(at: u32, actions: &mut GameActions, pc: &mut Windows) {
 
 // ---- The overlay's own key, however fast: crates/desktop, quick.rs ----
 
-/// The game was asked to the front that often, and this thread has yet to do it.
+/// The game was asked to the front that often, and this thread has yet to do it. Or it is at it: [`TakenIn`].
 static GOING: AtomicU32 = AtomicU32::new(0);
 /// The key is still held since it last did something.
 static OWN_HELD: AtomicBool = AtomicBool::new(false);
@@ -851,9 +851,17 @@ pub static OWN_COUNT: AtomicU32 = AtomicU32::new(0);
 pub static OWN_OPENS: AtomicU32 = AtomicU32::new(0);
 /// For the overlay's thread, which has just heard its key: this thread has to say what it means. It may
 /// be held, or the overlay is on its way out, so that this press is to open it again.
-pub fn own_key_waits() -> bool {
-    OWN_HELD.load(Ordering::SeqCst) || LEAVING.load(Ordering::SeqCst) || GOING.load(Ordering::SeqCst) > 0 || !IS_OPEN.load(Ordering::SeqCst) && !TYPING.load(Ordering::SeqCst)
+/// `active`: as far as that thread knows the overlay is open. It may have shut it a moment ago, by an Escape just before.
+pub fn own_key_waits(active: bool) -> bool {
+    OWN_HELD.load(Ordering::SeqCst) || LEAVING.load(Ordering::SeqCst) || GOING.load(Ordering::SeqCst) > 0 || !(active && IS_OPEN.load(Ordering::SeqCst)) && !TYPING.load(Ordering::SeqCst)
 }
+/// For as long as this thread takes in who is in front: [`LEAVING`] is over by then, and [`IS_OPEN`] says so only at the
+/// end. The overlay's key right after Escape was taken for one that shuts it there, and got lost.
+struct TakenIn;
+impl TakenIn { fn new() -> TakenIn { GOING.fetch_add(1, Ordering::SeqCst); TakenIn } }
+impl Drop for TakenIn { fn drop(&mut self) { GOING.fetch_sub(1, Ordering::SeqCst); } }
+/// For examples/acts.rs: that takes so many ms longer.
+pub static SLOW_FRONT: AtomicU32 = AtomicU32::new(0);
 /// It does then. `repeats`: it came as one still held.
 pub fn own_key(repeats: bool) { send(Cmd::OwnKey { repeats }) }
 /// The overlay's thread does what it means by itself.
@@ -1336,6 +1344,7 @@ fn game_gone() {
 }
 
 fn on_foreground() {
+    let _taken_in = TakenIn::new();
     let fg = unsafe { GetForegroundWindow() }.0 as isize;
     watcher::seen(fg);
     let (game, overlay, was_game, was_open) = with(|s| (s.game, s.overlay, s.game_active, s.open));
@@ -1345,6 +1354,8 @@ fn on_foreground() {
     with(|s| s.friends = friends.clone());
     let is_overlay = overlay != 0 && fg == overlay || friends.contains(&fg);
     if fg != 0 { nobody_yet_over() }
+    let slow = SLOW_FRONT.load(Ordering::Relaxed);
+    if slow > 0 { std::thread::sleep(Duration::from_millis(slow as u64)) }
     if fg == overlay && fg != 0 {
         let last = LAST_FRONT.load(Ordering::SeqCst);
         if MAY_COME_LATE.swap(false, Ordering::SeqCst) && !was_open && last != 0 && !with(|s| s.touch.typing()) {

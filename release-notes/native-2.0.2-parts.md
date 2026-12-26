@@ -1,0 +1,1 @@
+- Native app: the overlay's key pressed right after Escape always opens the overlay again. While the app was busy that press could get lost.

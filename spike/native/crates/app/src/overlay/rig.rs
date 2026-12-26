@@ -58,6 +58,7 @@ impl Overlay {
                 platform::REFUSES.store(on == "on", std::sync::atomic::Ordering::Relaxed);
                 platform::REFUSES_PLAIN.store(on == "plain", std::sync::atomic::Ordering::Relaxed);
             }
+            ("slow-front", ms) => platform::SLOW_FRONT.store(ms.parse().unwrap_or(0), std::sync::atomic::Ordering::Relaxed),
             ("bare", on) => platform::BARE_TOLD.store(on == "on", std::sync::atomic::Ordering::Relaxed),
             ("hotkeys-only", on) => platform::HOTKEYS_ONLY.store(on == "on", std::sync::atomic::Ordering::Relaxed),
             ("own", _) => {

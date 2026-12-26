@@ -1083,7 +1083,7 @@ impl Overlay {
     /// The overlay's own key puts it away, whatever has the keyboard.
     fn own_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) {
         // Still held, or pressed again before the overlay is gone: the thread that has the keyboard's word tells which.
-        if e.is_held || platform::own_key_waits() { platform::own_key(e.is_held) } else { platform::own_key_took(); self.leave(cx) }
+        if e.is_held || platform::own_key_waits(self.active) { platform::own_key(e.is_held) } else { platform::own_key_took(); self.leave(cx) }
     }
     /// A click beside everything, or the overlay's own key: back to the game.
     #[track_caller]
