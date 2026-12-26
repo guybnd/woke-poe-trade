@@ -963,14 +963,19 @@ fn back_to_theirs() -> bool {
     // The player is somewhere else by now: nothing is brought up. Nobody in front is the overlay's own way in.
     let ours = with(|s| fg == s.overlay || s.friends.contains(&fg)) || fg == 0 && COMES.load(Ordering::SeqCst);
     if !ours { on_foreground(); return true }
-    click_through(true);
     let there = theirs != 0 && on_screen(hwnd(theirs));
     // Closed or minimised since: the desktop has the keyboard then, as Windows would pick the next one by itself, maybe
     // the game. That brings no window up.
     let to = if there { hwnd(theirs) } else { unsafe { GetShellWindow() } };
+    shut_for(to, &format!("the overlay was opened over another program: {}", if there { "back to that one" } else { "that one is gone or minimised, so nothing is brought up" }));
+    true
+}
+/// The overlay goes, and this one has the front in place of the game.
+fn shut_for(to: HWND, why: &str) {
+    click_through(true);
     // From a window of ours Windows lets us say who is next: nothing is joined.
     let given = !to.0.is_null() && unsafe { SetForegroundWindow(to) }.as_bool();
-    log(format!("the overlay was opened over another program: {}{}", if there { "back to that one" } else { "that one is gone or minimised, so nothing is brought up" }, if given { "" } else { ", which Windows refused" }));
+    log(format!("{why}{}", if given { "" } else { ", which Windows refused" }));
     // Not when Windows tells of it: a program that is slow to answer isn't in front yet, and the overlay would lie over it.
     nobody_yet_over();
     let friends = with(|s| { (s.open, s.site_told, s.site_again) = (false, false, None); s.friends.clone() });
@@ -982,6 +987,18 @@ fn back_to_theirs() -> bool {
     place();
     emit(Event::Focus { game: false, overlay: false });
     if unsafe { GetForegroundWindow() } == to { on_foreground() }
+}
+/// When the overlay last opened.
+static OPENED: Mutex<Option<Instant>> = Mutex::new(None);
+/// The game was minimised under the open overlay, by Windows + M say. The overlay has the front then, so Windows tells of
+/// nobody new, and it would stay over the desktop. Not one that goes down by itself as the overlay opens, as a game in
+/// fullscreen does: the player has just asked for the overlay.
+fn game_minimised() -> bool {
+    let (game, open) = with(|s| (s.game, s.open));
+    if !open || game == 0 || !unsafe { IsIconic(hwnd(game)) }.as_bool() { return false }
+    let fg = unsafe { GetForegroundWindow() }.0 as isize;
+    if !with(|s| fg == s.overlay || s.friends.contains(&fg)) || lock(&OPENED).is_some_and(|t| t.elapsed() < Duration::from_secs(1)) { return false }
+    if !back_to_theirs() { shut_for(unsafe { GetShellWindow() }, "the game was minimised under the open overlay, which goes with it") }
     true
 }
 /// Where the player can see it: not closed, hidden, minimised or on another desktop of Windows'.
@@ -1227,7 +1244,7 @@ fn win_event(ev: u32, w: HWND, obj: i32) {
         }
         // To or from a screen of Windows' own, an admin prompt say: what was let go there nobody heard.
         EVENT_SYSTEM_DESKTOPSWITCH => { ctrl_ended("a screen of Windows' own"); with(|s| s.lifted.forget(End::Away)); check_again() }
-        EVENT_OBJECT_LOCATIONCHANGE if w.0 as isize == game && obj == OBJID_WINDOW.0 => place(),
+        EVENT_OBJECT_LOCATIONCHANGE if w.0 as isize == game && obj == OBJID_WINDOW.0 => if !game_minimised() { place() },
         EVENT_OBJECT_DESTROY if w.0 as isize == game && obj == OBJID_WINDOW.0 => game_gone(),
         _ => {}
     }
@@ -1411,7 +1428,7 @@ fn on_foreground() {
     if is_game == was_game && open == was_open && typing == was_typing { place(); return }
     with(|s| { s.game_active = is_game; s.open = open });
     // By a click on a window of ours beside it, with no opening of its own.
-    if open && !was_open { with(|s| s.before.opens(was_game || was_typing)) }
+    if open && !was_open { *lock(&OPENED) = Some(Instant::now()); with(|s| s.before.opens(was_game || was_typing)) }
     if was_open != open {
         click_through(!open);
         // A tool's window whose own thread is stuck doesn't hear that it is to go, and would lie over the game.
@@ -1681,6 +1698,7 @@ fn open_now() {
     check_again();
     if lifts { send_keys(&[key(0x11, false)]); }
     // Clickable and on screen before it's focused.
+    *lock(&OPENED) = Some(Instant::now());
     with(|s| { s.open = true; s.show = true; s.game_active = false; s.typing = false; s.kept = false; s.asked_front = None });
     click_through(false);
     unregister_others();
