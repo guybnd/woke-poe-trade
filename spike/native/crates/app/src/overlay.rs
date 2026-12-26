@@ -2102,13 +2102,21 @@ impl Overlay {
         self.kept_opened(false, cx);
         self.filter_told_open(cx);
         self.playing(cx);
+        // Before anything hides the window: one that goes while it is in front leaves that to the next by itself, and the
+        // game had the keyboard before the input thread took the check's key from it (a D right after Escape, Ctrl held).
+        // Opened over another program, from the menu by the clock, that one is to come back and not the game: after it.
+        let over_game = platform::opened_over_game();
+        if over_game {
+            platform::send(Cmd::StopTrack);
+            platform::send(Cmd::FocusGame);
+        }
         if self.open.is_some() { self.close(cx) } else {
             self.on_screen();
             // The tools' page says so of its own windows (`ToolsEvent::Quiet`), and of nobody else's.
             if self.windows_used.get() { self.rest_soon(cx) }
         }
         cx.notify();
-        platform::send(Cmd::FocusGame);
+        if !over_game { platform::send(Cmd::FocusGame) }
     }
 }
 
