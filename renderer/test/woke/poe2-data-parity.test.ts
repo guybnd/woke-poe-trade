@@ -125,9 +125,11 @@ describe('PoE 2 data rebuild: rune and soul core lines by slot', () => {
 })
 
 // The mod tier tables pick a base's page by its tags (mod-tiers.ts kindOf), so
-// every base must land on the same page as before.
+// every base must land on the same page as before. A base new to the game's
+// files gets a page others of its kind have: none, where they all have one,
+// means its tags weren't read. A new kind of item needs a look and a new snapshot.
 describe('PoE 2 data rebuild: every base keeps its mod tier page', () => {
-  it('kindOf of every base is what the snapshot has', () => {
+  it('kindOf of every base is what the snapshot has, and a new base has its kind\'s', () => {
     const tiers = new Poe2ModTiers(JSON.parse(fs.readFileSync(path.join(DATA, 'mod-tiers.json'), 'utf8')) as Poe2ModTierFile)
     const items = fs.readFileSync(process.env.WOKE_PARITY_ITEMS ?? path.join(DATA, 'en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean)
       .map(l => JSON.parse(l) as { name: string, namespace: string, tags?: string[], craftable?: { category: string } })
@@ -137,6 +139,12 @@ describe('PoE 2 data rebuild: every base keeps its mod tier page', () => {
       now[`${i.name}|${i.craftable.category}`] = tiers.kindOf({ name: i.name, category: i.craftable.category, tags: i.tags })
     }
     if (process.env.WOKE_WRITE_PARITY) fs.writeFileSync(KINDS, JSON.stringify(now, null, 1) + '\n')
-    expect(now).toEqual(JSON.parse(fs.readFileSync(KINDS, 'utf8')))
+    const before = JSON.parse(fs.readFileSync(KINDS, 'utf8')) as typeof now
+    expect(Object.fromEntries(Object.keys(before).map(k => [k, now[k]]))).toEqual(before)
+    const pages: Record<string, Set<string | null>> = {}
+    const kind = (k: string) => k.split('|')[1]
+    for (const [k, page] of Object.entries(before)) (pages[kind(k)] ??= new Set()).add(page)
+    const odd = Object.keys(now).filter(k => !(k in before) && !pages[kind(k)]?.has(now[k]))
+    expect(odd.map(k => `${k}: ${now[k]}`)).toEqual([])
   })
 })

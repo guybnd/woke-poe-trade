@@ -133,7 +133,12 @@ for (const game of ['poe2', 'poe1'] as const) {
         const file: NoTradeFile = { built: 'test/woke/unique-mod-sweep.test.ts (WRITE_UNIQUE_NO_TRADE=1) from testing/fixtures/unique-mod-lines', lines: keys }
         fs.writeFileSync(NO_TRADE[game], '{\n  "built": ' + JSON.stringify(file.built) + ',\n  "lines": [\n' + keys.map(k => '    ' + JSON.stringify(k)).join(',\n') + '\n  ]\n}\n')
       }
-      expect(JSON.parse(fs.readFileSync(NO_TRADE[game], 'utf8')).lines, 'rerun with WRITE_UNIQUE_NO_TRADE=1').toEqual(keys)
+      const shipped = (JSON.parse(fs.readFileSync(NO_TRADE[game], 'utf8')) as NoTradeFile).lines
+      expect(keys.filter(k => !shipped.includes(k)), 'rerun with WRITE_UNIQUE_NO_TRADE=1').toEqual([])
+      // One the trade site has listed since reads as its stat and never gets to
+      // the list: harmless until the next rewrite. Any other is no unique's line.
+      const all = new Set(mods.flatMap(m => m.lines).flatMap(l => [l, ...l.split('\n')]).map(l => noTradeKey(asCopied(l).trimEnd())))
+      expect(shipped.filter(k => !all.has(k)), 'rerun with WRITE_UNIQUE_NO_TRADE=1').toEqual([])
       // The sweep reads the lines it should: a broken fixture or reader would
       // leave most of them unread and still list nothing above.
       expect(dead.size / lines).toBeLessThan(0.1)

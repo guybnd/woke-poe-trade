@@ -108,7 +108,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // old share code, undo step or profile) stays where it is at the level the
   // filter has, once that's known.
   watch([doc, () => cfg().presets.weights.lineV], () => {
-    if (doc.value && cfg().presets.weights.lineV !== 1) lineFollows(cfg().presets.weights, levelNow.value)
+    if (!doc.value || cfg().presets.weights.lineV === 1) return
+    lineFollows(cfg().presets.weights, levelNow.value)
+    // Not a change of yours: as a step it was one you never made, and after an
+    // Undo to an old one it came back on top, so Undo got no further.
+    lineFollows(settled.presets.weights, levelNow.value)
   }, { immediate: true })
   // Loot settings saved while every step price moved with Strictness: once
   // the filter's level is known, the steps stay where they are at it and
@@ -1193,6 +1197,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // Saves run one at a time: two quick fixes in a row must not race for the
   // same temp file, and the last one writes the latest edits.
   let saveQueue: Promise<unknown> = Promise.resolve()
+  // Steps when prices moved a list while a file was being written: the writes
+  // that follow prices look again then, as they turned the move down mid-save.
+  const movedInWrite = ref(0)
   // follow: a write of rules that follow prices by themselves (the Loot
   // tab's steps, cluster prices), which never read as unsaved.
   // why: what a write nobody asked for brings (the dock's Reload note says it).
@@ -1230,6 +1237,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         extra: extraSig('write'),
         user: userSig('write'),
         loot: lootSig.value,
+        net: safetyList.value,
         defaults: defaultsSig(),
         settings: copySettings(),
         stepTs: stepTsNow(),
@@ -1280,6 +1288,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       delete cfg().priceTiers
       pushHistory(written.settings)
       lastSaved.value = Date.now()
+      if (safetyList.value !== written.net || lootSig.value !== written.loot) movedInWrite.value++
       if (opts.noReload) {
         if (!netWaitsForReload.value) { remindedOfAuto = false; autoWhy.value = [] }
         netWaitsForReload.value = true
@@ -1505,7 +1514,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // woke: the net's list lives in the file, so a new list has to reach the file
   // or the game keeps judging by old prices. Only when nothing of yours is
   // unsaved; the reload still waits for town.
-  watch(() => [safetyList.value, prices.currentLeague.value], () => {
+  watch(() => [safetyList.value, prices.currentLeague.value, movedInWrite.value], () => {
     if (!cfg().safetyNet.on || !netPrices() || baseText.value == null) return
     if (!outputSaved.value || !dirty.value || !mayAutoSave()) return
     // Nobody pressed anything, so nothing gets typed into chat for this.
@@ -1517,7 +1526,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // day, or your Apply in review mode) reaches the file by itself. Never
   // "unsaved": it follows prices, as the net does.
   // Also when your unsaved changes go (Discard): a move held back by them.
-  watch(() => [lootSig.value, dirty.value, lootReady.value] as const, ([sig]) => {
+  watch(() => [lootSig.value, dirty.value, lootReady.value, movedInWrite.value] as const, ([sig]) => {
     if (!sig || sig === cfg().savedLootSig || baseText.value == null) return
     // Only on live prices with sticky steps in: before that the Loot tab runs
     // on guesses, or on today's prices with no hold (or review) applied.

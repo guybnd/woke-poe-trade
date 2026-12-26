@@ -24,3 +24,23 @@ for (const placed of [true, false]) {
     await overlay.snap('poe2 open campaign')
   })
 }
+
+// Campaign adds the Run timer by itself. When the timer's code came in after
+// the search was opened, the timer showing itself closed the search.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the Run timer Campaign adds doesn't close a search opened before it loaded`, async ({ overlay }) => {
+    let release = () => {}
+    const held = new Promise<void>(resolve => { release = resolve })
+    let asked = false
+    await overlay.page.route(/\/WidgetRunTimer-[^/]*\.js/, async route => { asked = true; await held; await route.fallback() })
+    await overlay.boot({ game, widgets: [{ wmType: 'woke-campaign' }] })
+    const box = overlay.widget('woke-search').getByRole('textbox', { name: 'Search', exact: true })
+    await overlay.pressHotkey('Ctrl + Space')
+    await expect(box).toBeFocused()
+    await expect.poll(() => asked).toBe(true)
+    release()
+    // Loaded: it gives itself a name and a place.
+    await expect.poll(() => overlay.app.readConfig()?.widgets.find((w: { wmType: string }) => w.wmType === 'woke-run-timer')?.wmTitle).toBe('Run timer')
+    await expect(box).toBeFocused()
+  })
+}

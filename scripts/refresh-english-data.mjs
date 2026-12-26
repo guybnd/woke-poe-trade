@@ -12,7 +12,9 @@
 //                        files here go back to how they were)
 //
 // The work is done by renderer/scripts/refresh-poe1-items.mjs,
-// refresh-poe1-stats.mjs and refresh-poe2-data.mjs. This adds:
+// refresh-poe1-stats.mjs and refresh-poe2-data.mjs, and build-poe2-game-art.mjs
+// for the pictures of new PoE 2 items (the trade site has none until one is
+// listed). This adds:
 // - lines that only moved, or list the same things in another order, stay as
 //   they were: the trade site reorders its lists all the time;
 // - one game failing (a patch day table, a blocked trade site) doesn't stop the
@@ -45,16 +47,19 @@ export const GAMES = {
     name: 'PoE 1',
     scripts: ['refresh-poe1-items.mjs', 'refresh-poe1-stats.mjs'],
     lists: [`${DATA}/en/items.ndjson`, `${DATA}/en/stats.ndjson`],
-    also: ['renderer/scripts/data/poe1-trade-seen.json']
+    also: ['renderer/scripts/data/poe1-trade-seen.json'],
+    dirs: []
   },
   poe2: {
     name: 'PoE 2',
-    scripts: ['refresh-poe2-data.mjs'],
+    scripts: ['refresh-poe2-data.mjs', 'build-poe2-game-art.mjs --cdn'],
     lists: [`${DATA}/poe2/en/items.ndjson`, `${DATA}/poe2/en/stats.ndjson`],
     // The date these were made changes with every run.
     also: [`${DATA}/poe2/en/client_strings.js`, `${DATA}/poe2/exchange-groups.json`, `${DATA}/poe2/README.md`,
       // The trade lists the data was made with: the tests hold it to them.
-      ...['stats', 'items', 'static'].map(n => `testing/fixtures/poe2-trade2/${n}.json`)]
+      ...['stats', 'items', 'static'].map(n => `testing/fixtures/poe2-trade2/${n}.json`)],
+    // Folders whose files come and go.
+    dirs: ['renderer/public/images/poe2-art']
   }
 }
 
@@ -158,16 +163,38 @@ const git = (args, opts = {}) => execFileSync('git', args, { cwd: ROOT, encoding
 const file = (rel) => path.join(ROOT, rel)
 const read = (rel) => fs.readFileSync(file(rel), 'utf8')
 
+/** Every file under a folder, by its path from the repository's root. */
+export function filesIn (dir, root = ROOT) {
+  const out = new Map()
+  for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true, recursive: true })) {
+    if (!e.isFile()) continue
+    const full = path.join(e.parentPath ?? e.path, e.name)
+    out.set(path.relative(root, full).split(path.sep).join('/'), fs.readFileSync(full))
+  }
+  return out
+}
+/** The paths two such lists don't share, or hold other bytes for. */
+export const differ = (a, b) => [...new Set([...a.keys(), ...b.keys()])].filter(rel => !(a.has(rel) && b.has(rel) && a.get(rel).equals(b.get(rel)))).sort()
+/** Puts a folder back to what `before` holds. */
+export function putFolder (dir, before, root = ROOT) {
+  for (const rel of differ(before, filesIn(dir, root))) {
+    if (!before.has(rel)) { fs.rmSync(path.join(root, rel)); continue }
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+    fs.writeFileSync(path.join(root, rel), before.get(rel))
+  }
+}
+
 /** Refreshes one game's files; puts them back and throws when a step fails. */
 function refresh (game) {
-  const { scripts, lists, also } = GAMES[game]
+  const { scripts, lists, also, dirs } = GAMES[game]
+  const folders = new Map(dirs.map(dir => [dir, filesIn(dir)]))
   const before = new Map([...lists, ...also].map(rel => [rel, read(rel)]))
   const put = (rel, text) => { if (read(rel) !== text) fs.writeFileSync(file(rel), text) }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'english-data-'))
   const skippedFile = path.join(dir, 'skipped.txt')
   try {
     const env = { GAME_DATA_PATCH: 'live', ...process.env, REFRESH_REPORT: skippedFile }
-    for (const s of scripts) execFileSync(process.execPath, [file(`renderer/scripts/${s}`)], { cwd: ROOT, stdio: 'inherit', timeout: 15 * 60_000, env })
+    for (const [s, ...opts] of scripts.map(s => s.split(' '))) execFileSync(process.execPath, [file(`renderer/scripts/${s}`), ...opts], { cwd: ROOT, stdio: 'inherit', timeout: 15 * 60_000, env })
     const reports = lists.map(rel => {
       const { text, ...report } = settle(before.get(rel), read(rel))
       const differs = report.added.length + report.dropped.length + report.changed.length > 0
@@ -175,6 +202,7 @@ function refresh (game) {
       return { rel, ...report, clashes: rel.endsWith('stats.ndjson') ? newClashes(before.get(rel), read(rel)) : [] }
     })
     const moved = also.filter(rel => moreThanDate(before.get(rel), read(rel)))
+    moved.push(...[...folders].flatMap(([dir, had]) => differ(had, filesIn(dir))))
     const changed = reports.some(r => r.added.length || r.dropped.length || r.changed.length) || moved.some(rel => !rel.endsWith('README.md'))
     for (const rel of also) if (!changed || (!moved.includes(rel) && !rel.endsWith('README.md'))) put(rel, before.get(rel))
     // What a script left for a person: one JSON string per line.
@@ -182,6 +210,7 @@ function refresh (game) {
     return { game, changed, reports, moved, skipped }
   } catch (e) {
     for (const [rel, text] of before) put(rel, text)
+    for (const [dir, had] of folders) putFolder(dir, had)
     throw e
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 }
@@ -260,13 +289,20 @@ function showFile (commit, rel) {
  * @returns {string[]} the files put here
  */
 function keepGame (game, waiting) {
-  const { lists, also } = GAMES[game]
+  const { lists, also, dirs } = GAMES[game]
   const files = [...lists, ...also]
   const texts = new Map(files.map(rel => [rel, showFile(waiting.sha, rel)]))
   if (files.some(rel => texts.get(rel) == null || showFile(waiting.base, rel) !== showFile('HEAD', rel))) return []
+  if (dirs.length && git(['diff', '--name-only', waiting.base, 'HEAD', '--', ...dirs])) return []
   const changed = files.filter(rel => texts.get(rel) !== showFile('HEAD', rel))
   for (const rel of changed) fs.writeFileSync(file(rel), texts.get(rel))
-  return changed
+  const pictures = dirs.length ? git(['diff', '--no-renames', '--name-status', 'HEAD', waiting.sha, '--', ...dirs]).split('\n').filter(Boolean).map(l => l.split('\t')) : []
+  for (const [how, rel] of pictures) {
+    if (how === 'D') { fs.rmSync(file(rel), { force: true }); continue }
+    fs.mkdirSync(path.dirname(file(rel)), { recursive: true })
+    fs.writeFileSync(file(rel), execFileSync('git', ['show', `${waiting.sha}:${rel}`], { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 }))
+  }
+  return changed.length || pictures.length ? [...changed, ...dirs] : []
 }
 
 function openPullRequest (files, body, waiting) {
@@ -291,7 +327,7 @@ function openPullRequest (files, body, waiting) {
   if (runs === '0') gh(['workflow', 'run', 'test.yml', '--ref', BRANCH])
 }
 
-const allFiles = () => [...Object.values(GAMES).flatMap(g => [...g.lists, ...g.also]), VERSION]
+const allFiles = () => [...Object.values(GAMES).flatMap(g => [...g.lists, ...g.also, ...g.dirs]), VERSION]
 
 function main () {
   const args = process.argv.slice(2)
@@ -324,6 +360,7 @@ function main () {
   }
   if (results.some(r => r.changed)) {
     const files = results.filter(r => r.changed).flatMap(r => [...GAMES[r.game].lists, ...GAMES[r.game].also])
+    const dirs = results.filter(r => r.changed).flatMap(r => GAMES[r.game].dirs)
     const kept = []
     try {
       if (waiting?.number && waiting.sha) {
@@ -335,12 +372,17 @@ function main () {
         }
       }
       execFileSync(process.execPath, [file('renderer/src/assets/bump-data-version.mjs')], { stdio: 'inherit' })
-      files.push(VERSION)
+      files.push(...dirs, VERSION)
       const body = bodyOf(results, failed, JSON.parse(read(VERSION)).version, kept)
       console.log(body)
       if (pr) openPullRequest(files, body, waiting)
     } finally {
-      if (pr) git(['checkout', '--quiet', 'HEAD', '--', ...files])
+      if (pr) {
+        git(['checkout', '--quiet', 'HEAD', '--', ...files])
+        // New pictures: there were none of anyone's own before this run (main's first check).
+        const folders = Object.values(GAMES).flatMap(g => g.dirs)
+        git(['clean', '-fdq', '--', ...folders])
+      }
     }
   } else {
     console.log(`Nothing new${failed.length ? ' in what could be read' : ''}.`)

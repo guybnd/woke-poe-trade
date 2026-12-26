@@ -264,7 +264,10 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   props.config.compareTo = null
   props.config.run = null
   props.config.history = []
-  wm.show(props.config.wmId)
+  // Placed by Campaign it's open already: showing it would close Search or
+  // Settings opened while it was still loading.
+  if (props.config.wmWants === 'show') wm.bringToTop(props.config.wmId)
+  else wm.show(props.config.wmId)
 }
 migrateRunTimer(props.config)
 hideWhilePlaying(props.config)

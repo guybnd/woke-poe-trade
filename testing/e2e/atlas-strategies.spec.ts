@@ -1,23 +1,20 @@
 // Atlas strategies like PoB builds: the list with folders, the atlas tree in
 // the middle to click passives on, the loadout on the right (Threads,
-// currency, regexes kept in the Regex library). Uses GGG's live 3.30 atlas
-// export, like the app.
+// currency, regexes kept in the Regex library). Uses GGG's atlas export as
+// the app ships it (atlas-export.ts).
 import fs from 'fs'
 import path from 'path'
 import { test, expect, FIXTURES } from './harness'
 import type { Overlay } from './harness'
+import { atlasNodes, serveAtlasExport } from './atlas-export'
 
 // Each test boots its own overlay: the file's tests can spread over workers
 // and shards (one file alone otherwise sets how short a shard can be).
 test.describe.configure({ mode: 'parallel' })
 
-const DATA = 'https://raw.githubusercontent.com/grindinggear/atlastree-export/master/data.json'
-
 // A link taking the start's neighbours and a few steps out: a real path.
-async function smallTreeLink (): Promise<string> {
-  const res = await fetch(DATA)
-  if (!res.ok) throw new Error(`Atlas data answered ${res.status}`)
-  const { nodes } = await res.json() as { nodes: Record<string, { out?: string[], in?: string[], isMastery?: boolean }> }
+function smallTreeLink (): string {
+  const nodes = atlasNodes()
   const start = nodes.root.out![0]
   const links = (id: string) => [...(nodes[id]?.out ?? []), ...(nodes[id]?.in ?? [])].filter(x => nodes[x] && !nodes[x].isMastery)
   const taken: string[] = []
@@ -35,35 +32,8 @@ async function smallTreeLink (): Promise<string> {
   return `https://www.pathofexile.com/fullscreen-atlas-skill-tree/${bytes.toString('base64url')}`
 }
 
-// GGG's export (data.json and its sprite sheets), downloaded once per worker:
-// every boot fetching it live from GitHub ran past the tree's 30 s wait under CI load.
-const EXPORT = 'https://raw.githubusercontent.com/grindinggear/atlastree-export/master/'
-const exportCache = new Map<string, Promise<{ status: number, headers: Record<string, string>, body: Buffer }>>()
-
-async function serveExportFromCache (overlay: Overlay) {
-  await overlay.page.route(`${EXPORT}**`, async (route) => {
-    const url = route.request().url()
-    let hit = exportCache.get(url)
-    if (!hit) {
-      hit = route.fetch().then(async res => {
-        // The body comes decoded: drop the headers that describe the wire copy.
-        const { 'content-encoding': _enc, 'content-length': _len, ...headers } = res.headers()
-        return { status: res.status(), headers, body: await res.body() }
-      })
-      exportCache.set(url, hit)
-      hit.then(r => { if (r.status !== 200) exportCache.delete(url) }, () => exportCache.delete(url))
-    }
-    try {
-      await route.fulfill(await hit)
-    } catch {
-      await route.abort().catch(() => {})
-    }
-  })
-}
-
 async function bootAtlas (overlay: Overlay, treeUrl: string, more: { selectedId?: number, whatsNew?: string[], gone?: boolean } = {}) {
-  if (more.gone) await overlay.page.route(`${EXPORT}**`, async route => { await route.abort() })
-  else await serveExportFromCache(overlay)
+  await serveAtlasExport(overlay, { gone: more.gone })
   await overlay.boot({
     overlayActive: true,
     widgets: [{
@@ -102,7 +72,7 @@ test("GGG's export gone, nothing cached: the tree the app ships, with its art", 
 
 test('the tree edits the strategy: hover shows the path, a click takes it', async ({ overlay, fakeApp }) => {
   test.setTimeout(90_000)
-  const atlas = await bootAtlas(overlay, await smallTreeLink())
+  const atlas = await bootAtlas(overlay, smallTreeLink())
   await expect(atlas.getByText('Juicing', { exact: true })).toBeVisible()
   const points = atlas.getByText(/\d+ \/ \d+ points/)
   await expect(points).toBeVisible({ timeout: 30_000 })
@@ -156,7 +126,7 @@ test('the tree edits the strategy: hover shows the path, a click takes it', asyn
 
 test('Save as makes a new strategy and leaves the first as it was', async ({ overlay, fakeApp }) => {
   test.setTimeout(90_000)
-  const atlas = await bootAtlas(overlay, await smallTreeLink())
+  const atlas = await bootAtlas(overlay, smallTreeLink())
   const points = atlas.getByText(/\d+ \/ \d+ points/)
   await expect(points).toBeVisible({ timeout: 30_000 })
   const canvas = atlas.locator('canvas').last()
@@ -209,7 +179,7 @@ async function takeAPassive (overlay: Overlay, atlas: ReturnType<Overlay['widget
 
 test('unsaved changes: a gold frame and label on the tree, and closing asks first', async ({ overlay, fakeApp }) => {
   test.setTimeout(90_000)
-  const atlas = await bootAtlas(overlay, await smallTreeLink())
+  const atlas = await bootAtlas(overlay, smallTreeLink())
   await takeAPassive(overlay, atlas)
   await expect(atlas.locator('[data-unsaved]')).toBeVisible()
   await overlay.snap('unsaved tree: gold frame and a label with Save')
@@ -251,7 +221,7 @@ test('unsaved changes: a gold frame and label on the tree, and closing asks firs
 
 test('the tree button in the loadout asks too, and an answered draft isn\'t asked about again', async ({ overlay }) => {
   test.setTimeout(90_000)
-  const atlas = await bootAtlas(overlay, await smallTreeLink())
+  const atlas = await bootAtlas(overlay, smallTreeLink())
   await takeAPassive(overlay, atlas)
   const dialog = overlay.page.getByRole('alertdialog')
   await atlas.getByTitle('Hide the tree').last().click()
@@ -268,7 +238,7 @@ test('the tree button in the loadout asks too, and an answered draft isn\'t aske
 
 test('closing without saving keeps the tree edit for next time', async ({ overlay, fakeApp }) => {
   test.setTimeout(90_000)
-  const atlas = await bootAtlas(overlay, await smallTreeLink())
+  const atlas = await bootAtlas(overlay, smallTreeLink())
   await takeAPassive(overlay, atlas)
   await atlas.locator('[data-w-panel]').first().locator('button:has(i.fa-times)').click()
   fakeApp.clearReceived()
@@ -319,7 +289,7 @@ test('Threads, regexes in the library, and importing a guide', async ({ overlay,
 
 test('mechanics light up on the tree', async ({ overlay, fakeApp }) => {
   test.setTimeout(90_000)
-  const atlas = await bootAtlas(overlay, await smallTreeLink())
+  const atlas = await bootAtlas(overlay, smallTreeLink())
   const breach = atlas.getByTitle(/^Breach: \d+ of/)
   await expect(breach).toBeVisible({ timeout: 30_000 })
   await breach.click()
@@ -335,7 +305,7 @@ test('mechanics light up on the tree', async ({ overlay, fakeApp }) => {
 
 test('Tree totals in the loadout add up the taken passives, and fold', async ({ overlay }) => {
   test.setTimeout(90_000)
-  const atlas = await bootAtlas(overlay, await smallTreeLink())
+  const atlas = await bootAtlas(overlay, smallTreeLink())
   await expect(atlas.getByText(/\d+ \/ \d+ points/)).toBeVisible({ timeout: 30_000 })
   const fold = atlas.getByRole('button', { name: /Tree totals/ })
   await expect(fold).toHaveAttribute('aria-expanded', 'true')
@@ -349,7 +319,7 @@ test('Tree totals in the loadout add up the taken passives, and fold', async ({ 
 
 test('a notable with types opens its types to take it with one, and to change or refund it', async ({ overlay }) => {
   test.setTimeout(120_000)
-  const atlas = await bootAtlas(overlay, await smallTreeLink())
+  const atlas = await bootAtlas(overlay, smallTreeLink())
   const points = atlas.getByText(/\d+ \/ \d+ points/)
   await expect(points).toBeVisible({ timeout: 30_000 })
   const before = Number((await points.textContent())!.trim().split(' ')[0])
@@ -389,7 +359,7 @@ test('a notable with types opens its types to take it with one, and to change or
 
 test('the points slider steps back through the plan in the order it was taken', async ({ overlay, fakeApp }) => {
   test.setTimeout(90_000)
-  const atlas = await bootAtlas(overlay, await smallTreeLink())
+  const atlas = await bootAtlas(overlay, smallTreeLink())
   const points = atlas.getByText(/\d+ \/ \d+ points/)
   await expect(points).toBeVisible({ timeout: 30_000 })
   const slider = atlas.getByRole('slider', { name: /Points taken/ })
@@ -472,7 +442,7 @@ test('the list: loose strategies first, drag and drop, Alt + arrows, several at 
 
 test('screenshots of the atlas tree import as a new strategy (pick B)', async ({ overlay, fakeApp }) => {
   test.setTimeout(120_000)
-  const atlas = await bootAtlas(overlay, await smallTreeLink())
+  const atlas = await bootAtlas(overlay, smallTreeLink())
   await expect(atlas.getByText(/\d+ \/ \d+ points/)).toBeVisible({ timeout: 30_000 })
   await atlas.getByTitle('Import a tree link, guide text or strategy code').click()
 

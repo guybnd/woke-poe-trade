@@ -277,11 +277,18 @@ export class FakeApp {
   // (the price check's Weighted sum v2 group). Each test ends with the reader
   // as a new player has it (on, signed out), and with no pathofexile.com
   // answers left set. Off and on again: a fresh reader, with no last error.
+  // The tabs, sales and account it kept on disk go too: a kept read shows in Net
+  // worth instead of the sign-in (the welcome card's flake).
   // Not a full reset: PoE 2 stash sync and the experimental rows stay as set.
   async signOut () {
     site.reply = null
     site.requests.length = 0
     await runWokeHandler('personal-set', { on: false })
+    for (const dir of ['woke-personal', 'woke-personal-poe2']) {
+      for (const kept of ['stash', 'poe2-stash', 'sales', 'tabs.json', 'account.json']) {
+        fs.rmSync(path.join(this.opts.userData, dir, kept), { recursive: true, force: true })
+      }
+    }
     await runWokeHandler('personal-set', { on: true })
   }
 

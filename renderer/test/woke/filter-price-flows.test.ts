@@ -103,6 +103,7 @@ async function opened (over: Partial<LootFilterWidget> = {}) {
 
 const written = () => parseFilter(host.files.get(OUTPUT)!)
 const netBases = () => written().blocks.filter(b => b.type === SAFETY_RULE_TYPE).flatMap(b => b.conditions.find(c => c.key === 'BaseType')!.values)
+const netBasesSoFar = () => host.files.has(OUTPUT) ? netBases() : []
 const settled = async () => { await nextTick(); await nextTick(); await new Promise(resolve => setTimeout(resolve, 0)) }
 
 describe('the net follows prices into the file', () => {
@@ -120,6 +121,29 @@ describe('the net follows prices into the file', () => {
     expect(sent.chat.filter(c => c.startsWith('/itemfilter'))).toHaveLength(chatBefore)
     expect(store.pendingReload.value).toBe(wasPending)
     expect(store.netWaitsForReload.value).toBe(true)
+  })
+
+  it.each(['first', 'second'])('prices that come in while your %s save is being written reach the file after it', async (which) => {
+    const { store } = await opened()
+    if (which === 'second') {
+      await store.save()
+      hideHeavy(store)
+    }
+    let release = () => {}
+    const held = new Promise<void>(resolve => { release = resolve })
+    const real = sent.host!
+    sent.host = { ...real, request: async (name: string, args: Record<string, unknown>) => { if (name === 'filter-write') await held; return await real.request(name, args) } } as FakeHost
+    const saving = store.save()
+    await settled()
+    P.safety.value = VALUABLE
+    await settled()
+    expect(netBasesSoFar()).toEqual([])
+    release()
+    await saving
+    await settled()
+    await settled()
+    expect(netBases()).toContain('Leather Belt')
+    expect(store.dirty.value).toBe(false)
   })
 
   it('waits while you have unsaved changes', async () => {

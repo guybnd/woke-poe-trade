@@ -33,8 +33,8 @@
           AL
           <input class="w-input" v-model.number="areaLevelModel" type="number" min="1" max="86" :class="$style.num" aria-label="Area level">
         </label>
-        <button v-if="goTo" type="button" :class="$style.goTo" class="w-focusable" :title="`Open the editor on ${goTo.label} (G)`" data-altf-goto @click="goToRule">
-          <span :class="$style.cap" :style="focused ? '' : 'opacity: .55'">G</span> Go to rule ›
+        <button v-if="goTo" type="button" :class="$style.goTo" class="w-focusable" :title="`Open the editor on ${goTo.label} (G)`" :aria-busy="opening || undefined" data-altf-goto @click="goToRule">
+          <span :class="$style.cap" :style="focused ? '' : 'opacity: .55'">G</span> {{ opening ? 'Loading prices…' : 'Go to rule ›' }}
         </button>
       </div>
 
@@ -79,7 +79,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 import { useWindowKeys } from '../ui/window-keys'
 import { hintsOff, isHintDone } from '../shared/hints'
 import { configTaken } from '../shared/apply-config'
@@ -118,7 +118,7 @@ const emit = defineEmits<{
 
 // Identified rares are scored by their mods.
 onMounted(() => { loadAffixTable() })
-const { name, verdict, visible, maybe, why, price, steps, hide, auto, look, goTo, placeOf, onRow, byScore } = useItemCard(props)
+const { name, verdict, visible, maybe, why, price, steps, hide, auto, look, goTo, goToWaits, placeOf, onRow, byScore } = useItemCard(props)
 const labelText = computed(() => look.value && (props.facts.stackSize ?? 1) > 1 ? `${props.facts.stackSize}x ${name.value}` : name.value)
 const maybeTip = computed(() => props.match.uncertain.map(u => `Might be caught earlier by ${placeOf(u.block)} (the copy doesn't say: ${[...new Set(unknownKeys(u).map(keyWord))].join(', ')})`).join('\n'))
 
@@ -182,14 +182,31 @@ const unsavedCount = computed(() => {
   return `${n} change${n === 1 ? '' : 's'}`
 })
 const unsavedList = computed(() => cardUndo.steps.value.slice(-12).join('\n'))
-function goToRule () { emit('open-editor', goTo.value?.at) }
+// Waiting for prices, to know the item's row.
+const opening = ref(false)
+let gone = false
+onUnmounted(() => { gone = true })
+async function goToRule () {
+  if (opening.value) return
+  if (goToWaits.value) {
+    const { facts } = props
+    opening.value = true
+    try {
+      const { pricesIn } = await import('./loot-place')
+      await pricesIn(props.store)
+    } finally { opening.value = false }
+    // Closed, or another item checked meanwhile.
+    if (gone || facts !== props.facts || !cardShown(panel.value?.el, props.config.wmWants === 'show')) return
+  }
+  emit('open-editor', goTo.value?.at)
+}
 
 // Keys reach the overlay only while it has focus (card-keys.ts). A card key
 // is the card's even when it can't act now (greyed out): it mustn't fall
 // through to typing a search (TabBar's type-to-search).
 const { focused } = useCardKeys(() => panel.value?.el, (key) => {
   if (key === 'g' || key === 'G') {
-    if (goTo.value) goToRule()
+    if (goTo.value) goToRule().catch(() => {})
     return true
   }
   return runCardKey([hide.value, ...steps.value], key) || /^[0-5]$/.test(key)
