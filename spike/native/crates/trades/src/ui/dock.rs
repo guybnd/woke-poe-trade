@@ -19,6 +19,8 @@ pub struct TradesIcon {
     /// The lines it put up last, and those of them that went before the desk took them off its list.
     had: Vec<DockLine>,
     gone: HashSet<String>,
+    /// `Shown::anew` of those.
+    anew: u32,
     /// The last note, and when it's over.
     note: u32,
     note_over: Option<f64>,
@@ -28,7 +30,7 @@ pub struct TradesIcon {
     older: usize,
 }
 impl TradesIcon {
-    pub fn new(feature: Handle<Trades>) -> TradesIcon { TradesIcon { feature, had: vec![], gone: HashSet::new(), note: 0, note_over: None, open: false, clock: None, older: history::PAGE } }
+    pub fn new(feature: Handle<Trades>) -> TradesIcon { TradesIcon { feature, had: vec![], gone: HashSet::new(), anew: 0, note: 0, note_over: None, open: false, clock: None, older: history::PAGE } }
     /// What there is to show in this game.
     fn state(&self, w: &World) -> Option<Arc<Shown>> { self.feature.state().filter(|s| (s.game == Game::Poe2) == w.poe2()) }
     /// Drawn anew each second only while an age on the card has seconds.
@@ -38,8 +40,11 @@ impl TradesIcon {
         self.clock = ages.then(|| self.clock.filter(|at| *at > w.now).unwrap_or(w.now + SECOND));
     }
     fn put_lines(&mut self, s: &Shown, w: &mut World) {
-        if s.lines == self.had { return }
-        for l in self.had.iter().filter(|l| !s.lines.iter().any(|n| n.key == l.key)) { w.unpeek(ID, Some(&l.key)) }
+        let anew = std::mem::replace(&mut self.anew, s.anew) != s.anew;
+        if s.lines == self.had && !anew { return }
+        // One that is up keeps its place: to get another it goes first.
+        let again = |key: &str| anew && s.offers.iter().any(|r| r.offer.id == key);
+        for l in self.had.iter().filter(|l| again(&l.key) || !s.lines.iter().any(|n| n.key == l.key)) { w.unpeek(ID, Some(&l.key)) }
         self.gone.retain(|k| s.lines.iter().any(|l| l.key == *k && self.had.contains(l)));
         // All of them again: put up together, the last is on top.
         for l in s.lines.iter().filter(|l| !self.gone.contains(&l.key)) {
@@ -112,7 +117,7 @@ impl Tool for TradesIcon {
         self.wind(w);
     }
     fn lines(&mut self, up: &[String], _: &mut World) {
-        for l in &self.had { if !up.contains(&l.key) && self.gone.insert(l.key.clone()) { self.feature.act(Do::LineClosed(l.key.clone())) } }
+        for l in &self.had { if !up.contains(&l.key) && self.gone.insert(l.key.clone()) { self.feature.act(Do::LineClosed(l.key.clone(), l.text.clone())) } }
     }
     fn changed(&mut self, w: &mut World) {
         let Some(s) = self.state(w) else { return };

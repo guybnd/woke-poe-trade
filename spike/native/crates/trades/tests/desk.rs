@@ -57,6 +57,7 @@ impl Play {
     fn reply(&mut self, id: &str, r: Reply) { self.wait(600); self.d.reply(id, r, &mut self.h) }
     fn drop_last(&mut self) { let n = self.h.chat.len() as u32; self.d.dropped(n, Unsent::Away, &mut self.h) }
     fn offer(&self, id: &str) -> &Offer { self.d.book.get(id).unwrap() }
+    fn close(&mut self, id: &str) { let l = self.d.lines().into_iter().find(|l| l.key == id).expect("its line is up"); self.d.line_closed(id, &l.text, &mut self.h) }
     fn said(&self) -> Vec<String> { self.d.lines().into_iter().map(|l| l.text).collect() }
     fn in_history(&self, id: &str) -> bool { self.d.history.get(id).is_some_and(|o| o.reopened_at.is_none() && o.removed_at.is_none()) }
 }
@@ -276,10 +277,10 @@ fn each_buyer_has_a_line_the_last_on_top() {
         p.press("skip");
         assert_eq!(keys(&p).last(), Some(&one));
         // Their x: with the last of them it's over, and unseen ones say so.
-        p.d.line_closed(&one, &mut p.h);
+        p.close(&one);
         assert_eq!(keys(&p), [two.clone()]);
         assert!(!p.d.unseen());
-        p.d.line_closed(&two, &mut p.h);
+        p.close(&two);
         assert!(keys(&p).is_empty() && p.d.unseen());
         // The line is over: a skip says who's next in one of its own.
         p.press("skip");
@@ -451,7 +452,7 @@ fn an_offer_whose_line_you_closed_isnt_lost_when_the_other_ends() {
         let one = p.whisper("One");
         p.wait(1000);
         let two = p.whisper("Two");
-        p.d.line_closed(&one, &mut p.h);
+        p.close(&one);
         p.d.dismiss(&two, &mut p.h);
         assert_eq!((p.said().len(), p.d.unseen(), p.d.count()), (0, true, 1));
         // Closed and opened again, it has its line back.
@@ -509,5 +510,64 @@ fn after_a_restart_the_newest_buyer_is_on_top() {
             p.whisper("Five");
             assert_eq!(who(&p), ["One", "Two", "Three", "Five"]);
         }
+    }
+}
+
+/// Today's dock knows a closed line by its text too: the same buyer with another price is news.
+#[test]
+fn a_closed_line_comes_back_with_another_price() {
+    for g in BOTH {
+        for stay in [0, 30] {
+            let mut p = play_with(g, json!({ "bubbleSeconds": stay }));
+            let one = p.whisper("One");
+            p.wait(1000);
+            let two = p.whisper("Two");
+            let was = p.said()[0].clone();
+            p.close(&one);
+            // Asked again as before: still closed.
+            p.whisper("One");
+            assert_eq!((p.said().len(), p.d.count()), (1, 2));
+            let (paid, pays) = if g == Game::Poe2 { ("5 exalted", "7 divine") } else { ("5 chaos", "7 divine") };
+            p.line(&wants(g, "One").replace(paid, pays));
+            assert_eq!(p.id("One"), one, "the same offer");
+            let now = p.said().into_iter().find(|l| l.starts_with("One: ")).expect("its line is back");
+            assert!(now != was && now.contains('7'), "{now}");
+            // A close of what it said before, on its way meanwhile, isn't one of this.
+            p.d.line_closed(&one, &was, &mut p.h);
+            assert_eq!(p.said().len(), 2);
+            // Closed too, it stays closed, and so does the first price.
+            p.close(&one);
+            assert_eq!(p.said().len(), 1);
+            p.whisper("One");
+            assert_eq!(p.said().len(), 1);
+            // It takes over with a new price when the other ends.
+            p.line(&wants(g, "One").replace(paid, "9 divine"));
+            p.d.dismiss(&two, &mut p.h);
+            assert_eq!(p.said().len(), 1);
+            p.close(&one);
+            assert!(p.said().is_empty() && p.d.unseen());
+        }
+    }
+}
+
+/// A second log is read while a buyer's line is up: what it holds goes below, and all go up anew for that.
+#[test]
+fn a_second_log_puts_older_buyers_below() {
+    for g in BOTH {
+        let mut p = play(g);
+        let live = p.whisper("Live");
+        let (was, read) = (p.d.anew(), |p: &mut Play, who: &str, ago: i64| { let at = T - ago * 60_000; let l = format!("{}{}", stamp(at), wants(g, who)); p.d.read_back([(l.as_str(), at)], &mut p.h) });
+        read(&mut p, "Older", 5);
+        assert!(p.said()[0].starts_with("Older: ") && p.said()[1].starts_with("Live: "), "{:?}", p.said());
+        assert_ne!(p.d.anew(), was);
+        // Nothing new in it: all stays as you see it.
+        let was = p.d.anew();
+        p.d.read_back([], &mut p.h);
+        assert_eq!(p.d.anew(), was);
+        // A line you closed doesn't come back for it.
+        p.close(&live);
+        read(&mut p, "Oldest", 9);
+        assert!(p.said().len() == 2 && p.said()[1].starts_with("Older: "), "{:?}", p.said());
+        assert_eq!(p.h.pings, 1);
     }
 }
