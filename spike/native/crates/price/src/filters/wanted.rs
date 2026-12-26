@@ -118,6 +118,16 @@ pub(super) fn order(a: f64, b: f64) -> Ordering {
     a.partial_cmp(&b).unwrap_or(Ordering::Equal)
 }
 
+/// A row in the player's "Next price checks, tick this mod".
+pub fn tick_key(tag: &str, row: &StatFilter) -> String { format!("{tag}|{}", row.stat_ref) }
+/// This row was a pseudo total once: a choice saved then still counts.
+pub fn was_total(row: &StatFilter) -> bool { row.tag.as_str() == "explicit" && row.stat_ref == "#% increased Movement Speed" }
+/// Always (true), Never, or no choice.
+pub fn choice(ticks: &std::collections::BTreeMap<String, bool>, row: &StatFilter) -> Option<bool> {
+    let old = || was_total(row).then(|| ticks.get(&tick_key("pseudo", row))).flatten();
+    ticks.get(&tick_key(row.tag.as_str(), row)).or_else(old).copied()
+}
+
 /// Ticks a new rare's rows; false when its gear has no list.
 pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup]) -> bool {
     if !env.rare_auto_tick {
@@ -130,7 +140,9 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
     let is_wanted = |f: &StatFilter, s: &StatSource| wants(list, f, s);
     let top = |f: &StatFilter, s: &StatSource| is_top(f, s, 2.0, Some(list));
 
-    let open: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].hidden.is_none()).collect();
+    // Rows the player's own choice decides take no place from the list, or one each.
+    let (open, own): (Vec<usize>, Vec<usize>) = (0..rows.len()).filter(|&i| rows[i].hidden.is_none()).partition(|&i| choice(&env.ticks, &rows[i]).is_none());
+    let always = own.iter().filter(|&&i| rows[i].tag != property && choice(&env.ticks, &rows[i]) == Some(true)).count();
     let having = |test: &dyn Fn(&StatFilter, &StatSource) -> bool| -> Vec<usize> {
         let fits = |&i: &usize| rows[i].tag != property && rows[i].sources.iter().any(|s| test(&rows[i], s));
         open.iter().copied().filter(fits).collect()
@@ -159,14 +171,14 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
     if let Some(i) = charms.filter(|_| env.item.category == Some(Belt) && env.data.is_poe2()) {
         picks.insert(0, i);
     }
-    picks.truncate(MAX_TICKED);
+    picks.truncate(MAX_TICKED.saturating_sub(always));
     for &i in &picks {
         rows[i].disabled = false;
     }
 
     // Default totals give way to picked mods. Properties like DPS don't count.
     let on: Vec<usize> = open.into_iter().filter(|&i| !rows[i].disabled && rows[i].tag != property).collect();
-    let extra = on.len().saturating_sub(MAX_TICKED);
+    let extra = (on.len() + always).saturating_sub(MAX_TICKED);
     let totals = on.into_iter().filter(|i| !picks.contains(i));
     let totals: Vec<usize> = totals.filter(|&i| rows[i].tag == FilterTag::Type(ModifierType::Pseudo)).collect();
     for i in totals.into_iter().take(extra) {

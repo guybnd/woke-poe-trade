@@ -47,6 +47,7 @@ mod numbers;
 mod online;
 mod poe2_strip;
 mod patch_marks;
+pub use patch_marks::{heard as game_version, open_seen as open_game_versions};
 mod prices;
 pub mod rate_chip;
 pub mod related;
@@ -307,7 +308,10 @@ impl Panel {
         let value = self.number(id);
         if let Some((field, _)) = self.boxes.get(&id) {
             let field = field.clone();
-            field.update(cx, |f, cx| if !f.is_focused(window) || f.value() != value { f.set_value(value, cx) });
+            // Emptied, a header number is 0 until you leave the box, and then it's off (`left_box`): it stays empty for what you type next.
+            // The box hears that you left it only after the next drawing, so the focus says nothing here.
+            let emptied = value == Some(0.) && matches!(id, NumberBox::Head(n, false) if self.num(n).is_some_and(|f| !f.disabled));
+            field.update(cx, |f, cx| if !(emptied && f.value().is_none()) && (!f.is_focused(window) || f.value() != value) { f.set_value(value, cx) });
             return field;
         }
         let field = cx.new(|cx| {

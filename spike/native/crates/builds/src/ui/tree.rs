@@ -195,7 +195,10 @@ impl Render for TreeView {
             self.map = Some((key, m));
         }
         let m = self.map.as_ref().expect("just made").1.clone();
-        if let Some(t) = s.timeless.as_ref().filter(|t| t.0 == m.ask) && self.timeless.is_none() { self.timeless = Some(m.timeless(&t.1)) }
+        if let Some(t) = s.timeless.as_ref().filter(|t| t.0 == m.ask) && self.timeless.is_none() {
+            // The search reads the passives as the jewel has them: it's made anew below.
+            (self.timeless, self.lit) = (Some(m.timeless(&t.1)), Default::default());
+        }
         let typed = if self.side { self.query.read(cx).text().trim().to_string() } else { String::new() };
         if typed != self.lit.0 { self.lit = (typed.clone(), if typed.chars().count() < 2 { vec![] } else { m.find(&typed, self.timeless.as_ref()) }) }
         let chips = all.iter().enumerate().map(|(i, t)| {

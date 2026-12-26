@@ -24,6 +24,7 @@ const ROMAN: [&str; 5] = ["I", "II", "III", "IV", "V"];
 pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts: &Options) -> Result<Presets, Error> {
     let mut env = Env::new(data, tables, item, 1);
     env.rare_auto_tick = opts.rare_auto_tick;
+    env.ticks = opts.ticks.clone();
     let mut out = game_presets(&env, opts)?;
     if data.is_poe2() {
         poe2::add_rows(&env, &mut out, opts)?;

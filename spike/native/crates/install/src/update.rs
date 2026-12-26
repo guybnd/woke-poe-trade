@@ -179,7 +179,7 @@ impl Updater {
     /// Once the app is up: says what changed since the last run, and looks for an update.
     pub fn begin(&self) {
         match self.root.change(|s| s.note.take()) {
-            Ok(Some(Note::Updated { version })) if version == self.current => self.app.notify(&format!("Updated to {version}"), "Installed by itself. Release notes are in Settings › About."),
+            Ok(Some(Note::Updated { version })) if version == self.current => self.app.notify(&format!("Updated to {version}"), "Release notes are in Settings › About."),
             Ok(Some(Note::WentBack { from, to })) => {
                 self.log(format!("error [Updater] {from} didn't start {} times: back on {to}. {from} is skipped.", crate::layout::TRIES));
                 self.app.notify(&format!("Back on {to}"), &format!("{from} didn't start on this PC. The next version will be tried when it's out."));

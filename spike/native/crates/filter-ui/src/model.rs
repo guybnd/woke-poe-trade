@@ -850,7 +850,8 @@ impl Filter {
         let level = self.cfg.level;
         self.profiles.keep(&self.cfg);
         history::put(&mut self.profiles.config, part);
-        self.cfg = self.profiles.settings().own(self.game);
+        // As they were then: what an update changes once in old settings isn't done to them again.
+        self.cfg = Config::read_as(&self.profiles.config, self.game, true).own(self.game);
         self.cfg.level = level;
     }
     fn changed(&mut self, cx: &mut Context<Self>) { self.changed_by(None, cx) }
@@ -933,6 +934,11 @@ impl Filter {
     fn landed(&mut self, built: Built, cx: &mut Context<Self>) {
         self.building = false;
         drop_stale(&mut self.cfg, &built);
+        // What the safety net goes by when prices are missing. No step to undo.
+        if built.net_fresh.is_some() && built.net_fresh != self.cfg.safety_net.last {
+            self.cfg.safety_net.last = built.net_fresh.clone();
+            self.keep(cx);
+        }
         if let Some(h) = built.hold.as_ref().filter(|_| !built.moved.is_empty()) {
             let moved = built.moved.iter().map(|m| Logged::moved(m, Who::Auto, m.at)).collect();
             self.log(ToLog::Add(h.league.to_string(), moved), cx);

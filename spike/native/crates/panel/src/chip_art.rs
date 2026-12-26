@@ -52,10 +52,10 @@ impl Panel {
         let given = given.when(more > 0, |d| d.child(format!("and {more} more.")));
         let b = at.get();
         // It starts right under the chip, so the mouse can go from one to the other.
-        Some(deferred(anchored().position(point(b.origin.x, b.origin.y + b.size.height)).snap_to_window_with_margin(px(4.)).child(
+        Some(deferred(anchored().position(point(b.origin.x, b.origin.y + b.size.height)).snap_to_window_with_margin(px(4.)).child(self.frame.reaches(
             div().placed("runes-card").occlude().pt(px(2.)).on_hover(cx.listener(|this, on: &bool, _, cx| this.runes_hover(None, *on, cx)))
                 .child(tip_frame().max_w(px(360.)).flex().flex_col().child(full).child("Leaves out listings with this line from a rune or soul core.")
-                    .child(given).child("Click or Alt + Click to search with it again.")))).with_priority(5).into_any_element())
+                    .child(given).child("Click or Alt + Click to search with it again."))))).with_priority(5).into_any_element())
     }
     /// The mouse is on a left out chip (`on_chip`) or its card, or left it: a moment to cross over.
     pub(crate) fn runes_hover(&mut self, on_chip: Option<(RowId, Rc<Cell<Bounds<Pixels>>>)>, on: bool, cx: &mut Context<Self>) {

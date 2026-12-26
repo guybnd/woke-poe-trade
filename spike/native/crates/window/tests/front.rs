@@ -91,3 +91,42 @@ fn a_press_is_heard_over_all_that_keeps_the_mouse(cx: &mut TestAppContext) {
         assert_eq!((heard.get(), clicked.get()), (n, n), "at {x}: heard, and what was pressed got it too");
     }
 }
+
+/// A tool that has one step back.
+struct Steps { focus: FocusHandle, open: bool }
+impl Render for Steps {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().on_mouse_down(BACK, cx.listener(|this, _, _, cx| if std::mem::take(&mut this.open) { cx.stop_propagation() }))
+    }
+}
+const BACK: MouseButton = MouseButton::Navigate(gpui::NavigationDirection::Back);
+impl Focusable for Steps { fn focus_handle(&self, _: &gpui::App) -> FocusHandle { self.focus.clone() } }
+impl EventEmitter<Say> for Steps {}
+impl Body for Steps {
+    const KIND: &'static str = "tool";
+    fn spec(_: bool) -> Spec { Spec { title: "Made up", width: 400., tall: Tall::Px(300.), ..Spec::default() } }
+}
+/// The tool's own step first, then its window: what is behind it hears neither.
+#[gpui::test]
+fn the_mouses_back_is_the_windows(cx: &mut TestAppContext) {
+    cx.update(|cx| woke_ui::init("nowhere".as_ref(), cx));
+    let (stage, cx) = cx.add_window_view(|_, cx| {
+        let mut all = Windows::new(false);
+        all.add::<Steps>(|_, _, cx| Steps { focus: cx.focus_handle(), open: true });
+        Stage(cx.new(|_| all))
+    });
+    let all = stage.read_with(cx, |s, _| s.0.clone());
+    cx.update(|w, cx| all.update(cx, |a, cx| { a.see(true, cx); a.open(&entry(1), None, w, cx); }));
+    for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
+    let back = Rc::<Cell<u32>>::default();
+    let heard = back.clone();
+    cx.update(|_, cx| cx.subscribe(&all, move |_, e: &Told, _| if let Told::Back(1) = e { heard.set(heard.get() + 1) }).detach());
+    let at = all.read_with(cx, |a, cx| a.frame(1).unwrap().read(cx).place(cx).0);
+    for (nth, told) in [(1, 0), (2, 1)] {
+        let p = point(at.left() + px(100.), at.top() + px(150.));
+        cx.simulate_mouse_move(p, None, Modifiers::none());
+        cx.simulate_mouse_down(p, BACK, Modifiers::none());
+        cx.simulate_mouse_up(p, BACK, Modifiers::none());
+        assert_eq!(back.get(), told, "press {nth}");
+    }
+}

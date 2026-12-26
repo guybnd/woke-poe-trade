@@ -26,13 +26,15 @@ pub struct Env<'a> {
     pub tables: &'a Tables,
     pub item: &'a ParsedItem,
     pub rare_auto_tick: bool,
+    /// `Options::ticks`.
+    pub ticks: std::collections::BTreeMap<String, bool>,
     next: Cell<u32>,
 }
 
 impl<'a> Env<'a> {
     /// `next` is the first row id to give out.
     pub fn new(data: &'a GameData, tables: &'a Tables, item: &'a ParsedItem, next: u32) -> Env<'a> {
-        Env { data, tables, item, rare_auto_tick: true, next: Cell::new(next) }
+        Env { data, tables, item, rare_auto_tick: true, ticks: Default::default(), next: Cell::new(next) }
     }
     /// The first id not given out.
     pub fn next_id(&self) -> u32 {

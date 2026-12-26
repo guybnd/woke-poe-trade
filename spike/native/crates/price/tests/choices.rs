@@ -100,6 +100,11 @@ fn an_anointment_is_an_amulets_and_sizes_go_by_size() {
     assert_eq!(on[0], ("Allocates Void".into(), AddedModKind::Enchant, false));
     assert!(on.contains(&("Allocates Void".into(), AddedModKind::Explicit, true)));
     assert_eq!(s.asked(&amulet, "allocates void", None, AddedGroupType::And), json!([{ "type": "and", "filters": [{ "id": "enchant.stat_2954116742", "value": { "option": 3492 }, "disabled": false }] }]));
+    // Some passives can only be anointed.
+    assert_eq!(s.list(&amulet, "allocates ruination", None).iter().map(|l| l.1).collect::<Vec<_>>(), [AddedModKind::Enchant]);
+    // The site has this one, but not as a crafted mod.
+    let jewel = |kind| s.list(&ring, "upgrades radius to medium", Some(kind)).len();
+    assert_eq!((jewel(AddedModKind::Explicit), jewel(AddedModKind::Crafted)), (1, 0));
     let sizes: Vec<String> = s.list(&ring, "only affects passives", None).into_iter().map(|l| l.0).filter(|l| l.starts_with("Only affects")).collect();
     assert_eq!(sizes.len(), 8);
     assert!(sizes[0].contains("Very Small") && sizes[7].contains("Massive"), "{sizes:?}");
