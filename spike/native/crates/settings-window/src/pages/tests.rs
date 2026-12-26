@@ -245,6 +245,8 @@ fn general_here(poe2: bool) {
             let want = act["changed"].as_object().cloned().unwrap_or_default();
             // Its ids came from the settings, not from the page.
             if want.is_empty() || act["tag"] == "select" && act["typed"] == "37" { continue }
+            // Taken away on purpose: every search now asks for all of a seller's listings, so it had nothing left to change.
+            if act["words"] == "price_check.accurate_collapsed" { continue }
             // Today's page makes the icon row's settings as it opens; ours with the first change of one.
             let mut before = g.base.clone();
             before["woke"]["dock"] = json!({ "x": 50, "y": 92, "centred": true, "vertical": false, "peeks": true, "noPeek": [], "hidden": [], "dismissed": {} });

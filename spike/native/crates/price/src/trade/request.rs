@@ -168,8 +168,17 @@ fn with_disc(name: &str, disc: Option<&String>) -> Value {
 /// The body of a search, laid out for the open game's site. Fails where
 /// today's app throws.
 pub fn search_body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup]) -> Result<Value, Error> {
-    let body = search_request(data, filters, stats)?;
+    let mut body = search_request(data, filters, stats)?;
+    every_listing(&mut body);
     Ok(if data.is_poe2() { poe2::lay_out(body) } else { body })
+}
+
+/// Never "collapse": the site would then send one listing of each seller, so Bulk finds nobody and a seller's
+/// other items stay unseen. The table folds a seller's copies itself.
+fn every_listing(body: &mut Value) {
+    let Some(groups) = body.pointer_mut("/query/filters").and_then(Value::as_object_mut) else { return };
+    let Some(trade) = groups.get_mut("trade_filters").and_then(|g| g["filters"].as_object_mut()) else { return };
+    if trade.shift_remove("collapse").is_some() && trade.is_empty() { groups.shift_remove("trade_filters"); }
 }
 
 /// The same in PoE 1's layout, in both games: today's createTradeRequest, to
@@ -290,9 +299,8 @@ fn how_to_trade(q: &mut Query, f: &ItemFilters) {
     if let Some(currency) = js::filled(trade.currency.as_deref()) {
         q.option("trade_filters", "price", currency);
     }
-    if trade.collapse_listings == Collapse::Api
-        && (trade.offline || !trade.merchant_only || trade.collapse_merchant)
-    {
+    // Only in the search's name: `search_body` takes it out.
+    if trade.collapse_listings == Collapse::Api && trade.counts_sellers_once() {
         q.option("trade_filters", "collapse", "true");
     }
     if let Some(listed) = js::filled(trade.listed.as_deref()) {
