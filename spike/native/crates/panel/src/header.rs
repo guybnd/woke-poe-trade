@@ -283,7 +283,7 @@ impl Panel {
                 .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_search(*on, cx)))
                 .on_click(cx.listener(|this, _, _, cx| { this.on_search = false; this.submit(cx) }))))
             .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::bevel("bulk").h(look::tall(26.)).child("Search bulk")
-                .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
+                .tooltip(tip("Search, then show only sellers with 2 or more listings. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
             .when_some(matched, |d, (fit, loaded, total)| d.child(div().placed("matched").min_w_0().truncate().mx(px(4.)).num(SM).text_color(INFO).flex().gap(px(4.))
                 .tooltip(tip(format!("The cheapest that fit, out of the {loaded} loaded. No new search. The search found {total}.")))

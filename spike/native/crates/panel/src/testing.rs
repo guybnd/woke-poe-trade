@@ -466,6 +466,43 @@ mod troubles {
     #[gpui::test]
     fn bulk_finds_who_has_more_poe2(cx: &mut TestAppContext) { bulk_finds_who_has_more(Game::Poe2, "RareWaystoneT15Corrupted", cx) }
 
+    /// One row for each seller, their cheapest: a click on it shows the others under it, each with its price, and one more folds them.
+    fn a_seller_opens(game: Game, name: &str, cx: &mut TestAppContext) {
+        // One with three prices among two with one listing each.
+        let rows = [("a", 1), ("b", 2), ("a", 3), ("c", 4), ("a", 5)];
+        let site: Trade = Arc::new(move |req| {
+            if req.path.contains("/search/") { return super::json(200, json!({ "id": "Q", "total": 5, "result": ["0", "1", "2", "3", "4"] })) }
+            let Some(ids) = req.path.split("/fetch/").nth(1) else { return super::json(200, json!({})) };
+            super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
+                let (who, asks) = rows[id.parse::<usize>().unwrap()];
+                json!({ "id": id, "item": { "ilvl": 84, "identified": true }, "listing": { "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": asks, "currency": "chaos" },
+                    "account": { "name": format!("{who}#1234"), "lastCharacterName": "x", "online": {} }, "whisper": "@x hi" } })
+            }).collect::<Vec<_>>() }))
+        });
+        let mut o = open(game, &item(game, name), site, |p, _| p, cx);
+        o.step("search");
+        o.until("a row for each seller", |p, _| p.settled() && p.asks_shown() == [1., 2., 4.]);
+        for shown in [&[1., 3., 5., 2., 4.][..], &[1., 2., 4.]] {
+            o.cx.run_until_parked();
+            let row = o.cx.debug_bounds("listing-0").unwrap().center();
+            o.cx.simulate_click(row, gpui::Modifiers::none());
+            o.cx.run_until_parked();
+            assert_eq!(o.panel.read_with(o.cx, |p, _| p.asks_shown()), shown, "{game:?}");
+        }
+        // One with a single listing has nothing to open.
+        let row = o.cx.debug_bounds("listing-1").unwrap().center();
+        o.cx.simulate_click(row, gpui::Modifiers::none());
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.asks_shown()), [1., 2., 4.], "{game:?}");
+        // Bulk has whoever has more than one, at whatever price.
+        o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.asks_shown()), [1.], "{game:?}");
+    }
+    #[gpui::test]
+    fn a_seller_opens_poe1(cx: &mut TestAppContext) { a_seller_opens(Game::Poe1, "map-rare-t16", cx) }
+    #[gpui::test]
+    fn a_seller_opens_poe2(cx: &mut TestAppContext) { a_seller_opens(Game::Poe2, "RareWaystoneT15Corrupted", cx) }
+
     /// The seller's menu on a check with next to no listings: all of it shows, past the window's own foot.
     fn a_short_checks_menu_is_whole(game: Game, name: &str, cx: &mut TestAppContext) {
         let mut o = open(game, &item(game, name), super::empty(), |p, _| p, cx);
