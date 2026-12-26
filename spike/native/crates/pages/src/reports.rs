@@ -67,6 +67,13 @@ impl Reports {
         self.write(&self.report(kind, title, detail));
         self.log.write(&format!("error [crash] {title}"));
     }
+    /// The run before this one broke, and only this one can write it down: it is offered now, not at the next start.
+    pub fn last_run_broke(&self, kind: &str, title: &str, detail: &str) {
+        let mut r = self.report(kind, title, detail);
+        r["session"] = json!(0);
+        self.write(&r);
+        self.log.write(&format!("error [crash] {title}"));
+    }
     fn report(&self, kind: &str, title: &str, detail: &str) -> Value {
         let at = now_ms();
         let errors: Vec<String> = self.noted.lock().unwrap_or_else(|e| e.into_inner()).errors.iter().filter(|e| at - e.0 < TEN_MINUTES).map(|e| e.1.clone()).collect();

@@ -2233,7 +2233,7 @@ impl Overlay {
             Shown::Ready => {
                 let s = self.settings.borrow();
                 let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
-                div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(look::window(self.panel_zoom(), woke_ui::ready::strip(&text("overlayKey"), &text("appIcon"), self.game == Game::Poe2)))
+                div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(look::window(self.panel_zoom(), woke_ui::ready::strip(&text("overlayKey"), &text("appIcon"), &crate::updates::version(), self.game == Game::Poe2)))
             }
             Shown::Card { card, mouse, size, side, side_size, .. } => {
                 let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));

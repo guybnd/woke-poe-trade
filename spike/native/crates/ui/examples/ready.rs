@@ -11,7 +11,7 @@ use std::sync::Arc;
 struct Note(bool);
 impl Render for Note {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().bg(rgb(0x2b3138)).flex().items_center().justify_center().child(woke_ui::ready::strip("Shift + Space", "eternal-orb", self.0))
+        div().size_full().bg(rgb(0x2b3138)).flex().items_center().justify_center().child(woke_ui::ready::strip("Shift + Space", "eternal-orb", "2.0.2", self.0))
     }
 }
 pub fn main() {

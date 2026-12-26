@@ -13,6 +13,7 @@ import filterFolder from './filter-folder.mjs'
 import last from './last-gaps.mjs'
 import takeOver from './import.mjs'
 import league from './league.mjs'
+import { MARKET } from './market-windows.mjs'
 import oldSettings from './old-settings.mjs'
 import { wants } from './windows.mjs'
 import { ITEMS, area, button, check, config, files, hold, isOn, listed, looks, mustCheck, names, of, page, pct, press, row, rows, said, saved, search, seen, show, shut, shutSettings, slide, text, tickAlways, turn, up, valueOf, widget, windowUp, within, without, write } from './settings-page.mjs'
@@ -219,7 +220,18 @@ async function look (p, ctx, name) {
 const LOOK = 'Look & icon row', SIZE = of('UI size')
 /** The sizes of each part are folded for a new player. */
 async function fineTune (p) { if (await valueOf(p, of('Text size')) === null) await button(p, 'Fine-tune each part') }
-const looking = part('look-settings', 280, 'UI size, text size, dense rows, panel opacity, own colours, the other window art and the unit of prices each change the price check over the game, and the looks hold after a restart.', '', async (p, finds, ctx, s) => {
+/** How tall a line of Market's table is: "Row density" is for the tables of the tools, and the price check has none. */
+async function marketLine (p, name) {
+  await must(p, MARKET, 'market')
+  // The last may be cut off by the list's end.
+  const all = () => p.places('overlay').filter(a => /^row-\d+$/.test(a[0]) && within(p.place('overlay', MARKET) ?? [0, 0, 0, 0], a[1])).sort((a, b) => a[1][1] - b[1][1]).slice(0, -1).map(a => a[1][3])
+  if (!await p.wait(() => all().length > 2, 9000)) throw new NotReached(`Market has no rows to measure: ${names(p)}`)
+  await p.keep(`market-${name}`)
+  const tall = Math.min(...all())
+  await shutOwn(p, MARKET)
+  return tall
+}
+const looking = part('look-settings', 340, "UI size, text size, panel opacity, the other window art and the unit of prices each change the price check over the game, dense rows make the lines of Market's table lower, own colours are kept, and the looks hold after a restart.", '', async (p, finds, ctx, s) => {
   const f = files(p, s), kept = (key, is) => p.wait(() => is(looks(s)[key]), 5000, 150)
   const share = (a, b) => b.picture.changed(a.picture, a.filters).share
   const plain = await look(p, ctx, 'before')
@@ -239,9 +251,15 @@ const looking = part('look-settings', 280, 'UI size, text size, dense rows, pane
   await page(p, LOOK)
   await slide(p, of('Text size'), 100)
 
+  await shutSettings(p)
+  const usual = await marketLine(p, 'usual')
+  await page(p, LOOK)
   await press(p, of('Row density'), 'Compact')
   finds.check('dense rows are kept', await kept('woke.density', v => v === 'compact'), show(looks(s)))
-  await look(p, ctx, 'dense')
+  await shutSettings(p)
+  const dense = await marketLine(p, 'dense')
+  // 24 in place of 28.
+  finds.check("the lines of Market's table are that much lower", Math.abs(dense / usual - 24 / 28) < 0.05, `${usual}, then ${dense}`)
   await page(p, LOOK)
   await press(p, of('Row density'), 'Comfortable')
 
@@ -280,11 +298,37 @@ const looking = part('look-settings', 280, 'UI size, text size, dense rows, pane
   finds.unproven('a person has to see in the pictures that no text is cut off, and that the dense rows, the colours and the unit look right')
 })
 
-const motion = part('look-settings/motion', 200, 'With Animations off a price check and the filter don\'t move: two pictures 200 ms apart are the same. Panel size 160 % is kept.', "Windows' own Animation effects aren't switched off: that is a setting of this PC. The colours on the icons over the game, and a note's size, are for a person to see.", async (p, finds, ctx, s) => {
+/** What's new put away by its menu: how tall the Undo of the note is then. Ctrl + Z brings the icon back. */
+async function noteTall (p, name) {
+  const NEWS = 'icon whats-new'
+  await p.overlay(true)
+  if (!await p.at('dock', NEWS, 6000)) throw new NotReached("no icon of What's new to put away")
+  await sleep(600)
+  await p.act(`right ${middle(p.place('dock', NEWS)).map(Math.round).join(' ')}`)
+  if (!await p.at('overlay', 'dismiss-0', 3000)) throw new NotReached(`its menu has nothing to put it away: ${names(p)}`)
+  await sleep(300)
+  await p.tap('overlay', 'dismiss-0')
+  if (!await p.at('overlay', 'button undo', 3000)) throw new NotReached(`no note with an Undo came: ${names(p)}`)
+  await sleep(300)
+  const box = p.place('overlay', 'button undo')
+  await p.keep(name)
+  await p.key('Ctrl+Z')
+  if (!box || !await p.at('dock', NEWS, 3000)) throw new NotReached('the note went before it was measured, or its icon stayed away')
+  return box[3]
+}
+const motion = part('look-settings/motion', 260, 'With Animations off a price check and the filter don\'t move: two pictures 200 ms apart are the same. The icons over the game wear a colour of your own. Panel size 160 % is kept, and a note grows with it.', "Windows' own Animation effects aren't switched off: that is a setting of this PC. How the colours and the big note look is for a person to see.", async (p, finds, ctx, s) => {
   const f = files(p, s)
+  await p.overlay(false)
+  if (!await p.at('dock', 'icon net-worth', 10000)) throw new NotReached('no icon of Net worth to look at')
+  await p.act('move 5 5')
+  await sleep(600)
+  const plain = await p.shot('icons-plain')
   await page(p, LOOK)
   finds.check('Animations go off', await turn(p, of('Animations'), false) && await saved(f, c => c.animations === false), show(config(s)?.animations))
   await turn(p, of('Own colours for the app'), true)
+  // The first, Gold, looks as without any.
+  await press(p, of('Presets'), 'Azure')
+  finds.check('Azure is kept', await p.wait(() => (looks(s)['woke.appColors'] ?? '').includes('#4aa8f0'), 5000), show(looks(s)))
   await mustCheck(p, ctx, 'belt')
   await search(p)
   await p.act('move 5 5')
@@ -297,7 +341,10 @@ const motion = part('look-settings/motion', 200, 'With Animations off a price ch
   }
   await still('price-check', p.place('overlay', 'filters'))
   await shut(p)
+  await sleep(600)
   await p.keep('icons-in-own-colours')
+  const worn = (await p.shot('icons-azure')).changed(plain, p.place('dock', 'icon net-worth'))
+  finds.check('the icons over the game wear it', worn.share > 0.02, `${pct(worn.share)} of the icon is another`)
   await p.key('Alt+Shift+F')
   if (!await p.at('overlay', 'loot-filter', 8000) || !await p.at('overlay', 'how', 8000)) throw new NotReached(`the filter's window didn't open: ${names(p)}`)
   await sleep(1500)
@@ -310,10 +357,16 @@ const motion = part('look-settings/motion', 200, 'With Animations off a price ch
   await page(p, LOOK)
   await fineTune(p)
   await turn(p, of('Match the game window'), false)
+  const usual = await slide(p, of('Panel size'), 100)
+  await shutSettings(p)
+  const small = await noteTall(p, 'panels-100')
+  await page(p, LOOK)
   const scale = await slide(p, of('Panel size'), 160)
   finds.check('Panel size goes to 160 %, and is kept', scale >= 150 && await p.wait(() => +looks(s)['woke.uiScale'] === scale, 5000), `${scale}, ${show(looks(s))}`)
-  await p.keep('panels-160')
-  finds.unproven("the icons' colours and a note's size at 160 % are for a person to see")
+  await shutSettings(p)
+  const big = await noteTall(p, 'panels-160')
+  finds.check('a note is that much bigger', Math.abs(big / small - scale / usual) < 0.15, `${small} at ${usual} %, then ${big} at ${scale} %`)
+  finds.unproven("how the icons' colours and the big note look is for a person to see")
 })
 
 const newKey = part('picking-a-new-hotkey', 120, "The price check's field takes Ctrl + Alt + J, which then checks and the old key doesn't; Escape in a waiting field changes nothing and leaves Settings open.", '', async (p, finds, ctx, s) => {
