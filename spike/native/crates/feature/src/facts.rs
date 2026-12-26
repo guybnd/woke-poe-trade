@@ -58,10 +58,15 @@ pub struct Facts {
     pub modules: Vec<String>,
     pub icons: HashMap<String, Icon>,
 }
+static RUNS: OnceLock<String> = OnceLock::new();
+/// The version of this app, for which of its news is still news: the one in the file is that of the
+/// app the file was written by. Called once, before anything asks for the facts.
+pub fn runs(version: String) { let _ = RUNS.set(version); }
+
 impl Facts {
     pub fn of(game: Game) -> &'static Facts {
         static F: [OnceLock<Facts>; 2] = [OnceLock::new(), OnceLock::new()];
         let (i, text) = match game { Game::Poe1 => (0, include_str!("../../dock/data/poe1.json")), Game::Poe2 => (1, include_str!("../../dock/data/poe2.json")) };
-        F[i].get_or_init(|| { let mut f: Facts = serde_json::from_str(text).expect("the icon row's data"); f.poe2 = i == 1; f })
+        F[i].get_or_init(|| { let mut f: Facts = serde_json::from_str(text).expect("the icon row's data"); f.poe2 = i == 1; if let Some(v) = RUNS.get() { f.version = v.clone() } f })
     }
 }
