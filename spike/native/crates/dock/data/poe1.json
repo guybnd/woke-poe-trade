@@ -168,11 +168,24 @@
  "news": [
   {
    "id": "craft-by-hand",
-   "since": "1.330.48",
+   "since": "1.900.0",
    "wmType": "woke-craft",
    "name": "Craft",
    "note": "New: reset any item to Normal, Magic or Rare, uncorrupt it, or add sockets and runes to see what they do",
    "show": false
+  },
+  {
+   "id": "native-app",
+   "since": "1.900.0",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "settings",
+   "settingsPage": "Install & updates",
+   "name": "Woke PoE Trade",
+   "note": "New: the whole app is rebuilt. Sign in to pathofexile.com once more. You can go back to the old one here",
+   "show": true
   },
   {
    "id": "loot-base-extra-score",
@@ -789,6 +802,11 @@
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
    "fa": "fa-hammer"
   },
+  "settings": {
+   "name": "",
+   "art": null,
+   "fa": "fa-cog"
+  },
   "woke-loot-filter": {
    "name": "",
    "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
@@ -818,11 +836,6 @@
    "name": "",
    "art": "/images/exa.png",
    "fa": "fa-search-dollar"
-  },
-  "settings": {
-   "name": "",
-   "art": null,
-   "fa": "fa-cog"
   },
   "woke-run-timer": {
    "name": "",

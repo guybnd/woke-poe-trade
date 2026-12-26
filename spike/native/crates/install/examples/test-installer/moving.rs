@@ -206,8 +206,9 @@ impl Pc<'_> {
         check(Moving, 0, name, text.is_some() && opened && same, &format!("said {text:?}, opened {opened} {other}"));
     }
     fn back_box(&self, picture: &str, secs: u64) -> (bool, String) {
-        let t = self.answer("back on 1.330.47", Some("OK"), picture, secs).unwrap_or_default();
-        (t.contains("Undo beside \"Skipping 1.999.999\""), t.replace(['\r', '\n'], " "))
+        let over = self.who.over.as_ref().expect("the made-up today's app");
+        let t = self.answer(&format!("back on {}", over.newest), Some("OK"), picture, secs).unwrap_or_default();
+        (t.contains(&format!("Undo beside \"Skipping {}\"", over.skip)), t.replace(['\r', '\n'], " "))
     }
 }
 

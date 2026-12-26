@@ -50,6 +50,28 @@ pub struct State {
     pub lost: Option<Version>,
     /// The next start goes back to the app this one took the place of (before.rs).
     pub leave: bool,
+    /// This player's place in the line, from 0 up to 100: a release given to 20 of 100 goes to
+    /// places below 20. Drawn once, so who has a release keeps it as the share grows.
+    pub place: Option<f64>,
+    /// The last time the feed said that this version is given to this player.
+    pub asked: Option<(Version, u64)>,
+    /// Since when the feed can't be asked. Gone with the next answer, whatever it is.
+    pub unasked: Option<u64>,
+}
+/// An answer of the feed holds this long; after that it is asked again before a version goes in.
+pub const FRESH: std::time::Duration = std::time::Duration::from_secs(600);
+/// A version that is ready waits this long for a feed that can't be asked. A rollout is over by
+/// then, so a stop would have come; and who can never reach the feed isn't left behind for ever.
+pub const WAITS: std::time::Duration = std::time::Duration::from_secs(3 * 24 * 3600);
+impl State {
+    /// May it go in without asking (again)?
+    pub fn may_go(&self, v: Version, now: u64, fresh: std::time::Duration) -> bool {
+        let within = |at: u64, d: std::time::Duration| at <= now && now - at < d.as_millis() as u64;
+        self.asked.is_some_and(|(a, at)| a == v && within(at, fresh)) || self.unasked.is_some_and(|at| at <= now && !within(at, WAITS))
+    }
+    pub fn was_told(&mut self, v: Version, now: u64) { (self.asked, self.unasked) = (Some((v, now)), None) }
+    /// A clock that was set back starts the wait anew.
+    pub fn was_not_told(&mut self, now: u64) { self.unasked = Some(self.unasked.filter(|at| *at <= now).unwrap_or(now)) }
 }
 
 #[derive(Clone, Debug)]
@@ -98,6 +120,16 @@ impl Root {
         let out = f(&mut s);
         if s != before || !self.file().exists() { write_whole(&self.file(), &serde_json::to_vec_pretty(&s).map_err(|e| e.to_string())?)? }
         Ok(out)
+    }
+
+    /// Is this player among the first `share` of 100? One whose place can't be kept waits for everybody's turn.
+    pub fn is_given(&self, share: f64) -> bool {
+        if share >= 100. { return true }
+        if share <= 0. { return false }
+        self.change(|s| *s.place.get_or_insert_with(|| {
+            use std::hash::{BuildHasher, Hasher};
+            (std::hash::RandomState::new().build_hasher().finish() % 10_000) as f64 / 100.
+        })).is_ok_and(|p| p < share)
     }
 
     /// A test build only ever runs versions that keep to the made-up PC too: an
@@ -152,8 +184,16 @@ impl Root {
     }
 
     /// Before a start: takes the version that is ready, and says which one to run.
-    pub fn choose(&self) -> Result<Option<Version>, String> {
-        let kept = self.change(|s| self.next(s));
+    pub fn choose(&self) -> Result<Option<Version>, String> { self.choose_now(false) }
+    /// `waits`: what is ready stays ready, and the version in use is run (`update::waits`).
+    pub fn choose_now(&self, waits: bool) -> Result<Option<Version>, String> {
+        let kept = self.change(|s| {
+            let ready = if waits { s.ready.take() } else { None };
+            let v = self.next(s);
+            // Not one it had to fall back on.
+            if waits { s.ready = ready.filter(|r| s.current != Some(r.version)) }
+            v
+        });
         if let Err(e) = kept {
             // The state can't be written (a full disk): no switch then, but what works still opens.
             let mut s = self.state();
