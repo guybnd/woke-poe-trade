@@ -1,6 +1,24 @@
-**Version 2.0.1, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.2, made for PoE 1: 3.30 · PoE 2: 1.0**
 
-### Fixed in 2.0.1
+### New in 2.0.2
+
+- **Less text:** explanations under settings, lists and switches are gone or behind a hover, and about 120 texts across the app are shorter and clearer.
+- **League mechanics:** the Rules of thumb are rewritten for both games, with real advice for Ritual, Conquerors, Expedition, Abyss and more. Mechanics with nothing useful to say no longer show the section.
+- **Loot filter, chancing bases:** a base now also shows when any one unique a Chance Orb can make on it is worth 50 div or more (you can change the number), so Heavy Belt and Leather Belt are back while Mageblood and Headhunter are dear. They get a gold border, a yellow map icon and a yellow beam.
+- **Settings, About:** a "Support Woke PoE Trade" section with a Ko-fi link takes the place of the list of Awakened PoE Trade's Patreon supporters. Awakened PoE Trade is still credited there and on Credits.
+
+### Fixed in 2.0.2
+
+- **Price check:** menus that hang over the edge of a pinned window can be clicked there. Emptying a number in the header turns it off instead of searching for 0. Mods you set to Always or Never count towards the four ticked on a rare. "Pinned size" works again, and pinned cards from the old app come over. poe.ninja's chart stays open between checks if you left it open.
+- **Add a mod** no longer offers lines the trade site doesn't have, and searches both passives when two share a name.
+- **PoE 2, waystones:** a waystone's numbers go green or red by your own minimums.
+- **Loot filter:** Undo gives back the same settings, and the safety net list is kept without a save. On the item card (Alt + F), "Go to rule" pressed right after the app starts waits for prices and opens the item's own row, and the card tells you when a rule you set to or from Minimal isn't in the game yet.
+- **Net worth:** Liquid counts fragments, and a late answer no longer lands in another league. In PoE 2 the dock's number follows the tabs and kinds you count at once.
+- **The mouse's Back button** goes back in the tool under it instead of closing everything.
+- **Prices** from poe.ninja stay fresh with any tool open.
+- **Smaller things:** Boss runs no longer count times of 0, the Labyrinth window can switch between the layout and poelab's whole page again, price charts mark a new patch at your first start on it, and a change of Windows' scaling is noticed with the game standing still.
+
+### Fixed in 2.0.1, if you skipped it
 
 - **The loot filter opens again, in PoE 1 and PoE 2.** 2.0.0 came without the filter's tables and said "The filter's tables didn't load". Its sounds were missing too.
 - **PoE 1:** the atlas tree has its built-in copy again, for when the newest one can't be downloaded.
@@ -9,7 +27,7 @@
 - **Price check:** the Merchant Only panel stays open while you move the mouse to it.
 - **PoE 2, waystones:** the Waystone Tier box finds the tier you set, 1 to 16; changing it used to find nothing. With the box off, every tier is searched. Rare and magic waystones have a "# Modifiers" row, on by itself from 8 mods, and a Mods column in the listings.
 
-If you have 2.0.0, this comes in by itself. Everything below is for who comes from 1.330.47.
+If you have 2.0.0 or 2.0.1, this comes in by itself. Everything below is for who comes from 1.330.47.
 
 ### New in 2.0
 
