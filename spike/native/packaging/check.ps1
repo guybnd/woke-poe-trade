@@ -11,6 +11,16 @@ $local = $env:LOCALAPPDATA; $cv = 'HKCU:\Software\Microsoft\Windows\CurrentVersi
 $desk = [Environment]::GetFolderPath('Desktop'); $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
 $docs = [Environment]::GetFolderPath('MyDocuments')
 
+# ---------- Not inside another app's private copy ----------
+# Windows gives what an app from its store starts (a terminal inside such an app too) copies of AppData and the
+# registry of its own: a check there would look at those, not at the PC's.
+$kernel = Add-Type -PassThru -Namespace WokeCheck -Name Kernel -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder name);'
+$long = 0; $answer = $kernel::GetCurrentPackageFullName([ref]$long, $null)
+if ($answer -ne 15700) {
+  $in = New-Object Text.StringBuilder ([Math]::Max($long, 1)); [void]$kernel::GetCurrentPackageFullName([ref]$long, $in)
+  "STOP: this runs inside the app $in, which has copies of AppData and the registry of its own. Start it from a PowerShell of the Start menu"; exit 1
+}
+
 # ---------- Today's real app, as Windows' list of apps has it ----------
 $todaysKey = '800d5147-2814-58fe-a1a2-25d40c5ddaf2'; $todaysId = 'io.github.guybnd.woke-poe-trade'
 $mine = '^(io\.github\.guybnd\.woke-poe-trade\.native-test|woke-native-test-today)$'
@@ -67,10 +77,16 @@ foreach ($d in @($docs, "$env:USERPROFILE\Documents", "$env:USERPROFILE\OneDrive
 foreach ($s in "$env:APPDATA\woke-poe-trade\apt-data\config.json", "$local\woke-native-spike\loot\poe1\settings.json", "$local\woke-native-spike\loot\poe2\settings.json", "$NativeData\loot\poe1\settings.json", "$NativeData\loot\poe2\settings.json") {
   if (Test-Path -LiteralPath $s) { foreach ($m in [regex]::Matches((Get-Content -Raw -Encoding UTF8 -LiteralPath $s), '"folder"\s*:\s*"((?:[^"\\]|\\.)+)"')) { $dirs += ('"' + $m.Groups[1].Value + '"' | ConvertFrom-Json) } }
 }
-# The games' logs, where the installers say.
+# The games' own folders: where the installers say, and in every Steam library. Only their logs: the app reads nothing else there.
+$steam = @((Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath, "${env:ProgramFiles(x86)}\Steam") | Where-Object { $_ } | ForEach-Object { $_.Replace('/', '\').TrimEnd('\') }
+$libraries = @($steam) + @(foreach ($s in $steam) {
+  $f = "$s\steamapps\libraryfolders.vdf"
+  if (Test-Path -LiteralPath $f) { foreach ($m in [regex]::Matches((Get-Content -Raw -Encoding UTF8 -LiteralPath $f), '"path"\s+"([^"]+)"')) { $m.Groups[1].Value.Replace('\\', '\').TrimEnd('\') } }
+}) | Sort-Object -Unique
 foreach ($g in 'Path of Exile', 'Path of Exile 2') {
   $at = (Get-ItemProperty "HKCU:\Software\GrindingGearGames\$g" -ErrorAction SilentlyContinue).InstallLocation
-  foreach ($d in @($at, "${env:ProgramFiles(x86)}\Grinding Gear Games\$g", "${env:ProgramFiles(x86)}\Steam\steamapps\common\$g")) { if ($d) { $dirs += "$($d.TrimEnd('\'))\logs" } }
+  $found = @(@($at, "${env:ProgramFiles(x86)}\Grinding Gear Games\$g") + @($libraries | ForEach-Object { "$_\steamapps\common\$g" }) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | ForEach-Object { $_.TrimEnd('\') } | Sort-Object -Unique)
+  if ($found) { foreach ($d in $found) { "$g is in $d"; $dirs += "$d\logs" } } else { "NOT COVERED: no folder of $g found, its logs aren't compared" }
 }
 $dirs = @($dirs | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') } | Sort-Object -Unique)
 function Get-Sum($f) {

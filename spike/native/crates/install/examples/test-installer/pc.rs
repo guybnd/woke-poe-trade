@@ -107,6 +107,15 @@ pub fn stay_awake() {
 pub fn runs(id: u32) -> bool { win::running().is_none_or(|all| all.iter().any(|p| p.0 == id)) }
 
 pub const LOCKED: &str = "--locked-screen";
+/// The app from Windows' store whose private copy of AppData and the registry this runs in.
+pub fn inside() -> Option<String> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" { fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32; }
+    const NONE: i32 = 15700;
+    let (mut long, mut name) = (512u32, [0u16; 512]);
+    let r = unsafe { GetCurrentPackageFullName(&mut long, name.as_mut_ptr()) };
+    (r != NONE).then(|| if r == 0 { String::from_utf16_lossy(&name).trim_end_matches('\0').to_string() } else { format!("(no name, {r})") })
+}
 /// Behind the lock screen programs start, close and get messages as ever. But no window is in front, no key
 /// arrives, and a picture may be an old one: whoever needs one of those asks here first, each time.
 /// Windows keeps this program at the lock screen only.
