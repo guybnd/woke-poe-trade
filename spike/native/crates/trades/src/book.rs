@@ -159,7 +159,7 @@ pub struct Book {
 }
 /// What a line of the log did, by the offers' ids.
 #[derive(Default, Debug, PartialEq)]
-pub struct Did { pub added: Option<String>, pub finished: Option<String> }
+pub struct Did { pub added: Option<String>, pub finished: Option<String>, /** One you have, now for another price or number. */ pub changed: Option<String> }
 
 /// Kept in the history, so it may not come again after a restart.
 fn new_id(at: i64) -> String {
@@ -190,7 +190,7 @@ impl Book {
                 let dir = if *sent { Dir::Buy } else { Dir::Sell };
                 if *sent { self.target = Some((who.clone(), at)) }
                 match asked {
-                    Some(a) => return Did { added: self.asks(dir, who, body, a, at), finished: None },
+                    Some(a) => return self.asks(dir, who, body, a, at),
                     // It stays with what they want to buy.
                     None if dir == Dir::Sell => for o in self.offers.iter_mut().filter(|o| o.is_open() && o.who == *who) {
                         o.messages.push(body.clone());
@@ -223,7 +223,7 @@ impl Book {
                     o.settle();
                     o.step = o.step.max(at_thanks(o.dir));
                 }
-                return Did { added: None, finished: Some(id) }
+                return Did { finished: Some(id), ..Did::default() }
             }
             Event::Offline(who) => {
                 let who = who.clone().or_else(|| self.target.as_ref().filter(|t| at - t.1 <= 15_000).map(|t| t.0.clone()));
@@ -236,14 +236,15 @@ impl Book {
     }
 
     /// The new offer's id; None when they asked for the same before.
-    fn asks(&mut self, dir: Dir, who: &str, body: &str, a: &Asked, at: i64) -> Option<String> {
+    fn asks(&mut self, dir: Dir, who: &str, body: &str, a: &Asked, at: i64) -> Did {
         if let Some(o) = self.offers.iter_mut().find(|o| o.same(dir, who, &a.item)) {
             o.last_at = at;
             o.repeats += 1;
             (o.offline, o.skipped_at) = (false, None);
+            let changed = (o.price != a.price || o.qty != a.qty).then(|| o.id.clone());
             // Listed anew since: the newest whisper says what they pay now.
             (o.price, o.qty, o.tab, o.note, o.body) = (a.price.clone(), a.qty, a.tab.clone(), a.note.clone(), body.into());
-            return None
+            return Did { changed, ..Did::default() }
         }
         let id = new_id(at);
         self.offers.push(Offer {
@@ -251,7 +252,7 @@ impl Book {
             id: id.clone(), dir, who: who.into(), body: body.into(), at, last_at: at, repeats: 0, step: 0, missed: None, in_area: false, traded: false, offline: false,
             messages: vec![], skipped_at: None, acted_at: None, closed_at: None, closed: None, reopened_at: None, removed_at: None,
         });
-        Some(id)
+        Did { added: Some(id), ..Did::default() }
     }
 
     /// Who "Trade accepted" was with: the log doesn't say. A buyer in your area, first

@@ -378,3 +378,100 @@ fn the_shelf_has_the_newest_on_top_and_shows_a_new_price() {
         r.stop();
     }
 }
+
+/// Closed and asked again, over and over, in the shelf itself; and the time of lines you gave more just as it ran out.
+#[test]
+fn the_shelf_follows_the_price_and_your_reply() {
+    use woke_dock::play::Core;
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut r = run(g, Arc::default());
+        let mut dock = Core::new(std::rc::Rc::new(std::cell::RefCell::new(settings(g, true))), now() as f64, 0.);
+        let h = r.h.clone();
+        let icon = dock.add(Box::new(move |_| Some(Box::new(woke_trades::ui::TradesIcon::new(h.clone())))));
+        dock.state(true, false, false);
+        let texts = |dock: &Core| dock.lines().0.into_iter().map(|(_, m)| m.text).collect::<Vec<_>>();
+        let paid = if g == Game::Poe2 { "60 exalted" } else { "300 chaos" };
+        for (n, price) in [paid, "7 divine", paid, "7 divine"].into_iter().enumerate() {
+            r.write(&wants(g, "One").replace(paid, price));
+            let s = r.until("its line", |s| s.lines.len() == 1);
+            assert_eq!(r.app.sounds.load(SeqCst), n as u32 + 1);
+            dock.tick(now() as f64); dock.changed(icon); dock.see();
+            assert_eq!(texts(&dock), [s.lines[0].text.clone()]);
+            assert_eq!(s.lines[0].text.contains('7'), price != paid, "{:?}", s.lines);
+            if n == 3 { break }
+            dock.close_line("trade", &s.lines[0].key);
+            dock.see();
+            r.until("closed", |s| s.lines.is_empty());
+            dock.changed(icon); dock.see();
+            assert!(texts(&dock).is_empty());
+        }
+        // The dock's time for it is over; the desk, which hears your reply first, gives it more.
+        let s = r.h.state().unwrap();
+        let woke_trades::desk::Stays::Until(end) = s.lines[0].stays else { panic!("{:?}", s.lines) };
+        dock.tick(end as f64 + 0.5); dock.see();
+        assert!(texts(&dock).is_empty());
+        std::thread::sleep(Duration::from_millis(5));
+        r.h.act(Do::Reply(s.offers[0].offer.id.clone(), Reply::Step(Step::Invite)));
+        r.until("more time", |s| s.lines.first().is_some_and(|l| !matches!(l.stays, woke_trades::desk::Stays::Until(t) if t <= end)));
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(r.h.state().unwrap().lines.len(), 1, "the dock didn't close it");
+        dock.changed(icon); dock.see();
+        assert_eq!(texts(&dock).len(), 1);
+        r.stop();
+    }
+}
+
+#[test]
+fn a_line_you_never_saw_isnt_closed_and_a_new_price_brings_the_icon_back() {
+    use woke_dock::play::{Core, row};
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut r = run(g, Arc::default());
+        let set = std::rc::Rc::new(std::cell::RefCell::new(settings(g, true)));
+        // Up for a minute: it wakes from the first.
+        let mut dock = Core::new(set.clone(), now() as f64 - 60_000., 0.);
+        let h = r.h.clone();
+        let icon = dock.add(Box::new(move |_| Some(Box::new(woke_trades::ui::TradesIcon::new(h.clone())))));
+        dock.state(true, false, false);
+        let see = |dock: &mut Core| { dock.tick(now() as f64); dock.changed(icon); dock.see(); dock.lines().0.into_iter().filter(|(id, _)| *id == "trade").map(|(_, m)| m.text).collect::<Vec<_>>() };
+        r.write(&wants(g, "One"));
+        let one = r.until("one", |s| s.lines.len() == 1).lines[0].key.clone();
+        assert_eq!(see(&mut dock).len(), 1);
+        // No pop-ups: the second's line never comes up, and the first ends meanwhile.
+        row::set_peeks(&mut set.borrow_mut(), "trade", false);
+        r.write(&wants(g, "Two"));
+        r.until("two", |s| s.lines.len() == 2);
+        assert_eq!(see(&mut dock).len(), 1);
+        r.h.act(Do::Dismiss(one));
+        r.until("one is done", |s| s.count == 1);
+        see(&mut dock);
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(r.h.state().unwrap().lines.len(), 1, "nobody closed it");
+        row::set_peeks(&mut set.borrow_mut(), "trade", true);
+        r.write(&wants(g, "Three"));
+        r.until("three", |s| s.lines.len() == 2);
+        assert_eq!(see(&mut dock).len(), 2);
+        // Their lines closed and the icon put away: another price wakes it, the same one doesn't.
+        for l in &r.h.state().unwrap().lines { dock.close_line("trade", &l.key) }
+        see(&mut dock);
+        r.until("closed", |s| s.lines.is_empty());
+        see(&mut dock);
+        dock.dismiss("trade", row::For::HalfHour);
+        assert!(see(&mut dock).is_empty() && dock.look("trade").is_none());
+        std::thread::sleep(Duration::from_millis(5));
+        r.write(&wants(g, "Two"));
+        r.until("again", |s| s.offers.iter().any(|o| o.offer.repeats == 1));
+        assert!(see(&mut dock).is_empty() && dock.look("trade").is_none());
+        r.write(&wants(g, "Two").replace(if g == Game::Poe2 { "60 exalted" } else { "300 chaos" }, "7 divine"));
+        r.until("another price", |s| s.lines.len() == 1);
+        let up = see(&mut dock);
+        assert!(up.len() == 1 && up[0].starts_with("Two: ") && up[0].contains('7') && dock.look("trade").is_some(), "{up:?}");
+        // Put away with that line still up: a new price brings the icon back, and the line says it.
+        dock.dismiss("trade", row::For::HalfHour);
+        assert!(see(&mut dock).is_empty());
+        r.write(&wants(g, "Two").replace(if g == Game::Poe2 { "60 exalted" } else { "300 chaos" }, "9 divine"));
+        r.until("a third price", |s| s.lines.iter().any(|l| l.text.contains('9')));
+        let up = see(&mut dock);
+        assert!(up.len() == 1 && up[0].contains('9'), "{up:?}");
+        r.stop();
+    }
+}
