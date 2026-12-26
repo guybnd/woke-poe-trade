@@ -78,6 +78,27 @@ impl Again {
     }
 }
 
+/// The last one in front that isn't the overlay.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Last { Game, /** Its window. The desktop is one too. */ Program(isize), #[default] Nobody }
+/// Where the player goes back to as the overlay shuts: opened over the game that's the game, and opened from the menu by
+/// the clock it's the program used before.
+#[derive(Debug, Default)]
+pub struct Before { last: Last, back: Last }
+impl Before {
+    /// This one came to the front, and is neither the overlay nor beside it nor one that [`passes_by`].
+    pub fn front(&mut self, who: Last) { self.last = who }
+    /// `played`: the game was in front till now, or the overlay lay over it already.
+    pub fn opens(&mut self, played: bool) { self.back = if played { Last::Game } else { self.last } }
+    pub fn back(&self) -> Last { self.back }
+}
+/// Windows' own that are in front for a moment only: the taskbar, on the way to an icon by the clock, the box of hidden
+/// icons, the start menu, the switcher of Alt + Tab. And the window of our own icon there. By the window's class.
+pub fn passes_by(class: &str) -> bool {
+    ["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland", "Windows.UI.Core.CoreWindow",
+        "XamlExplorerHostIslandWindow", "Xaml_WindowedPopupClass", "MultitaskingViewFrame", "TaskSwitcherWnd", "ForegroundStaging", "#32768", "woke-tray"].contains(&class)
+}
+
 /// A window with a title the app looks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Named { pub title: String, /** One of the game's own programs has it. */ pub real: bool }
@@ -134,6 +155,33 @@ impl SiteKey {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_overlay_goes_back_to_where_it_was_opened() {
+        let mut b = Before::default();
+        b.opens(false);
+        assert_eq!(b.back(), Last::Nobody, "started just now, nothing seen yet");
+        b.front(Last::Program(7));
+        b.opens(false);
+        assert_eq!(b.back(), Last::Program(7));
+        // From the game to the menu by the clock.
+        b.front(Last::Game);
+        assert_eq!(b.back(), Last::Program(7), "that opening is as it was");
+        b.opens(false);
+        assert_eq!(b.back(), Last::Game);
+        // Opened again while the game is slow to take the front: however long that is.
+        b.opens(false);
+        assert_eq!(b.back(), Last::Game);
+        // A change nobody told of: what the app knows of the game counts.
+        b.front(Last::Program(7));
+        b.opens(true);
+        assert_eq!(b.back(), Last::Game);
+    }
+    #[test]
+    fn the_way_to_the_menu_by_the_clock_is_no_program() {
+        assert!(passes_by("Shell_TrayWnd") && passes_by("TopLevelWindowForOverflowXamlIsland") && passes_by("Windows.UI.Core.CoreWindow"));
+        assert!(!passes_by("Chrome_WidgetWin_1") && !passes_by("CabinetWClass") && !passes_by("ApplicationFrameWindow"));
+        assert!(!passes_by("Progman") && !passes_by("WorkerW"), "back to the desktop, not to what was used before it");
+    }
     #[test]
     fn a_pinned_check_has_the_mouse_only_while_it_rests_there() {
         let mut r = Rest::default();
