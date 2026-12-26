@@ -214,7 +214,7 @@ jobs:
     - *packages
     - run: node tools/assets/pack.mjs
       working-directory: spike/native
-    - run: node --test tools/affected.test.mjs tools/keep-dates.test.mjs tools/turn.test.mjs tools/warm.test.mjs tools/line/line.test.mjs
+    - run: node --test tools/affected.test.mjs tools/keep-dates.test.mjs tools/turn.test.mjs tools/warm.test.mjs tools/line/line.test.mjs tools/line/install.test.mjs
       if: matrix.name == 'rest'
       working-directory: spike/native
     # The answers the tests compare with were recorded in this time zone.

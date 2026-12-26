@@ -134,29 +134,39 @@ export function worked (before, after) {
 }
 
 const windows = process.platform === 'win32'
+/** By its full path: whoever calls this may have any PATH. */
+const system = name => path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', name)
 const ask = (file, args) => new Promise(resolve => execFile(file, args, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: MINUTE, windowsHide: true }, (e, out) => resolve(e ? null : out)))
 /** The command and all it started, or null when that can't be told. */
 async function started (pid) {
   if (!windows) return null
   const [cim, ps] = await Promise.all([
-    ask('powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,KernelModeTime,UserModeTime,CreationDate,Name | % { "$($_.ProcessId) $($_.ParentProcessId) $([long](($_.KernelModeTime+$_.UserModeTime)/10000)) $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 }) $($_.Name)" }']),
+    ask(system('WindowsPowerShell\\v1.0\\powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,KernelModeTime,UserModeTime,CreationDate,Name,ExecutablePath | % { "$($_.ProcessId) $($_.ParentProcessId) $([long](($_.KernelModeTime+$_.UserModeTime)/10000)) $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 }) $($_.Name)|$($_.ExecutablePath)" }']),
     ask('ps', [])
   ])
   if (!cim) return null
   const rows = cim.trim().split(/\r?\n/).map(l => { const p = l.split(' '); return [...p.slice(0, 4).map(Number), p.slice(4).join(' ')] })
   const out = tree(rows, pid, ps ? links(ps) : [])
-  // Without Git Bash's own list, what its scripts started is out of sight.
-  return !ps && rows.some(r => out.has(r[0]) && /^(ba|da)?sh\.exe$/i.test(r[4])) ? null : out
+  const shell = !ps && rows.find(r => out.has(r[0]) && /^(ba|da)?sh\.exe\|/i.test(r[4]))
+  if (!shell) return out
+  // Without Git Bash's own list, what its scripts started is out of sight. It is beside the shell, or in usr/bin.
+  const at = path.dirname(shell[4].split('|')[1])
+  const own = await ask(path.join(at, 'ps.exe'), []) ?? await ask(path.join(at, '..', 'usr', 'bin', 'ps.exe'), [])
+  return own && tree(rows, pid, links(own))
 }
 /** The command with all it started. */
 async function stopAll (child) {
-  if (windows) for (const pid of [child.pid, ...(await started(child.pid) ?? new Map()).keys()]) { try { execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore' }) } catch {} }
+  if (windows) for (const pid of [child.pid, ...(await started(child.pid) ?? new Map()).keys()]) { try { execFileSync(system('taskkill.exe'), ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore' }) } catch {} }
   child.kill('SIGKILL')
 }
 
 function programs () {
   if (!windows || process.env.WOKE_TURN_ALONE) return []
-  return execFileSync('tasklist', ['/fo', 'csv', '/nh'], { encoding: 'utf8', windowsHide: true }).split('\n').map(l => l.split('"')[1] ?? '')
+  // The tests show it a list of their own.
+  const [file, ...args] = process.env.WOKE_TURN_LIST ? [process.execPath, process.env.WOKE_TURN_LIST] : [system('tasklist.exe'), '/fo', 'csv', '/nh']
+  for (let i = 0; i < 3; i++) { try { return execFileSync(file, args, { encoding: 'utf8', windowsHide: true }).split('\n').map(l => l.split('"')[1] ?? '') } catch {} }
+  // No reason to build nothing at all.
+  return []
 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -184,24 +194,39 @@ async function run ([command, ...args], minutes, env, look) {
   return await watch ?? code
 }
 
-/** Says the holder's number when it has the first version of this file and started this one: that version doesn't tell. */
-async function under (dir) {
-  let holder
-  try { holder = read(fs.readFileSync(path.join(dir, 'turn'), 'utf8')) } catch {}
-  return holder && !holder.kind && (await started(holder.pid))?.has(process.pid) ? holder.pid : 0
+/**
+ * Asks whether this was started by a command that has the turn: it would wait for itself. Its ticket says so, not the
+ * file `turn`: that may be another's after the PC slept. The first version of this file doesn't tell what it starts, so
+ * for a holder with that one it is looked up. Asked again and again, as a ticket can be gone for half a minute.
+ */
+export function above (dir) {
+  const ticket = process.env.WOKE_TURN
+  let seen, sure = false, next = 0, unsure = 0
+  return async () => {
+    if (ticket && read(ticket) && fs.existsSync(path.join(dir, ticket))) return true
+    let holder
+    try { holder = fs.readFileSync(path.join(dir, 'turn'), 'utf8') } catch { return false }
+    if (!read(holder) || read(holder).kind) return false
+    if (holder !== seen) { seen = holder; sure = false; next = 0; unsure = 0 }
+    if (sure || Date.now() < next) return false
+    const all = await started(read(holder).pid)
+    if (all) { sure = true; return all.has(process.pid) }
+    // Can't tell. That version has no time limit: rather two builds at once than a line that never moves.
+    unsure ||= Date.now(); next = Date.now() + 30_000
+    return Date.now() - unsure > 10 * MINUTE
+  }
 }
 
-export async function main (argv) {
+/** `refuse`: without a turn already, it only says this. */
+export async function main (argv, refuse) {
   let o
   try { o = options(argv) } catch (e) { console.error(e.message); return 2 }
   if (!o.command.length) { console.error('node tools/turn.mjs [--short | --long | --release-first] [--minutes <n>] [--no-wait] <command>'); return 2 }
   const dir = process.env.WOKE_BUILD_LINE || 'C:\\GitHub\\woke\\cache\\build-line'
   const look = Number(process.env.WOKE_TURN_LOOK) || MINUTE
-  // Started by a command that has the turn: it would wait for itself.
-  const above = process.env.WOKE_TURN
-  try { if (above && fs.readFileSync(path.join(dir, 'turn'), 'utf8') === above) return await run(o.command, o.minutes, {}, look) } catch (e) { if (e.code !== 'ENOENT') { console.error(e.message); return 1 } }
-
-  if (await under(dir)) return await run(o.command, o.minutes, {}, look)
+  const has = above(dir)
+  try { if (await has()) return await run(o.command, o.minutes, {}, look) } catch (e) { console.error(e.message); return 1 }
+  if (refuse) { console.error(refuse); return 2 }
 
   const mine = ticket(dir, process.pid, Date.now(), o.kind, o.first), began = Date.now()
   const beat = setInterval(() => { try { fs.writeFileSync(path.join(dir, mine), '') } catch {} }, 30_000)
@@ -213,6 +238,7 @@ export async function main (argv) {
   try {
     if (o.wait && playing()) console.error('Path of Exile is open: nothing starts here until it is closed. In a hurry, use GitHub.')
     while (!take(dir, mine)) {
+      if (await has()) return out(await run(o.command, o.minutes, {}, look))
       const before = line(dir).indexOf(mine)
       say(before, before > 0 ? `${before} before this one.` : 'Next. Another one is still running.')
       if (!o.wait && playing()) { console.error('Path of Exile is open: no builds here now.'); return out(3) }

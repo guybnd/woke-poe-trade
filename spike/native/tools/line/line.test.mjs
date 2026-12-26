@@ -1,66 +1,24 @@
-// The build line in cargo's place, tried with a made-up cargo in a folder of its own. Needs the laptop's toolchain.
+// What calls cargo takes a turn.
 import test, { after, before } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { execFileSync, spawn } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
 import { plan } from './cargo.mjs'
+import { alive, at, bin, cleanUp, dir, env, events, go, here, install, real, setUp, tickets, tools, until } from './testing.mjs'
 
-test('only the build of `cargo run` takes a turn, not the program', () => {
+before(setUp)
+after(cleanUp)
+
+test('cargo runs keep.mjs in the program\'s place, and all other words stay as they are', () => {
   const w = s => s.split(' ')
-  assert.deepEqual(plan(w('test -p a')), { turn: w('test -p a') })
-  assert.deepEqual(plan(w('+stable run -q -p a --example b -- --release x')), { turn: w('+stable build -q -p a --example b'), after: w('+stable run -q -p a --example b -- --release x') })
-  assert.deepEqual(plan(w('r --features a,b words for it')).turn, w('build --features a,b'))
-  assert.deepEqual(plan(w('--color never run')).turn, w('--color never build'))
-  assert.deepEqual(plan(w('build --bin run')), { turn: w('build --bin run') })
+  assert.deepEqual(plan(w('test -p a run'), 'x'), w('test -p a run'))
+  assert.deepEqual(plan(w('--color never build --bin run'), 'x'), w('--color never build --bin run'))
+  const p = plan(w('+stable -q r -p a -- --release run'), 'C:\\to "it".json')
+  assert.deepEqual([...p.slice(0, 4), ...p.slice(5)], w('+stable -q r --config -p a -- --release run'))
+  assert.match(p[4], /^target\.'cfg\(all\(\)\)'\.runner=\[".*keep\.mjs","C:\\\\to \\"it\\"\.json"\]$/)
 })
-
-const here = path.dirname(fileURLToPath(import.meta.url)), tools = 'C:\\GitHub\\woke\\tools', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'line-'))
-const at = (...p) => path.join(dir, ...p), bin = at('bin'), tickets = at('tickets'), log = at('log')
-const env = { ...process.env, WOKE_TOOLS: tools, WOKE_CARGO_BIN: bin, WOKE_LINE: at('line'), WOKE_BUILD_LINE: tickets, WOKE_TURN_ALONE: '1', WOKE_TURN: '', FAKE_LOG: log, PATH: `${bin};${process.env.PATH}` }
-const skip = !fs.existsSync(path.join(tools, 'rust')) && 'needs the toolchain in ' + tools
-const install = what => execFileSync(process.execPath, [path.join(here, 'install.mjs'), what], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-/** Says what it was asked, and when it began and ended. */
-const FAKE = `use std::io::Write;
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let say = |what: &str| {
-        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
-        let turn = std::env::var("WOKE_TURN").is_ok_and(|t| !t.is_empty());
-        let mut f = std::fs::OpenOptions::new().append(true).create(true).open(std::env::var("FAKE_LOG").unwrap()).unwrap();
-        f.write_all(format!("{ms} {what} {} {turn} {}\\n", std::process::id(), args.join(" ")).as_bytes()).unwrap();
-    };
-    say("begin");
-    println!("made-up cargo {args:?}");
-    let ms = args.iter().find_map(|a| a.strip_prefix("--ms=")).map_or(300, |m| m.parse().unwrap());
-    std::thread::sleep(std::time::Duration::from_millis(ms));
-    say("end");
-    std::process::exit(args.iter().find_map(|a| a.strip_prefix("--code=")).map_or(0, |c| c.parse().unwrap()));
-}`
-const events = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '').split('\n').filter(Boolean).map(l => { const [ms, what, pid, turn, ...args] = l.split(' '); return { ms: +ms, what, pid: +pid, turn: turn === 'true', args: args.join(' ') } })
-const go = (command, args, more = {}, options = {}) => {
-  const p = spawn(command, args, { env: { ...env, ...more }, windowsHide: true, ...options })
-  let out = '', err = ''
-  p.stdout.on('data', d => { out += d }); p.stderr.on('data', d => { err += d })
-  return { p, ended: new Promise((resolve, reject) => p.on('error', reject).on('close', code => resolve({ code, out, err }))) }
-}
-const until = async (what, ok) => { const end = Date.now() + 20_000; while (!ok()) { assert.ok(Date.now() < end, what); await new Promise(resolve => setTimeout(resolve, 50)) } }
-const alive = pid => { try { process.kill(pid, 0); return true } catch { return false } }
-let original
-const real = { skip }
-
-before(() => {
-  if (skip) return
-  fs.mkdirSync(bin); fs.writeFileSync(at('fake.rs'), FAKE)
-  execFileSync(path.join(tools, 'rust', 'cargo', 'bin', 'rustc.exe'), ['--edition', '2024', '-C', 'target-feature=+crt-static', at('fake.rs'), '-o', path.join(bin, 'cargo.exe')], { env: { ...process.env, CARGO_HOME: path.join(tools, 'rust', 'cargo'), RUSTUP_HOME: path.join(tools, 'rust', 'rustup'), PATH: `${path.join(tools, 'llvm-mingw', 'bin')};${process.env.PATH}` } })
-  original = fs.readFileSync(path.join(bin, 'cargo.exe'))
-  install('on'); install('on')
-  assert.ok(fs.readFileSync(at('line', 'cargo', 'cargo.exe')).equals(original), 'the real one is kept, also when it is put on twice')
-  fs.rmSync(log, { force: true })
-})
-after(() => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }) } catch {} })
 
 test('whoever calls cargo takes a turn: never two at once, with the words and the exit code as they were', real, async () => {
   const all = await Promise.all([
@@ -98,12 +56,52 @@ const r = spawnSync('bash', [${JSON.stringify(slash('outer.sh'))}], { stdio: 'in
   const old = await go(process.execPath, [at('first.mjs')]).ended
   assert.equal(old.code, 0, old.err); assert.ok(events().some(e => e.what === 'end' && e.args === 'build old-above'))
 })
-test('a program that `cargo run` starts keeps nobody waiting', real, async () => {
-  const app = go('cargo', ['run', '-p', 'app', '--', '--ms=9000']); await until('it runs', () => events().some(e => e.args === 'run -p app -- --ms=9000'))
-  const e = events(); assert.equal(e.find(x => x.args === 'build -p app').turn, true); assert.equal(e.find(x => x.args.startsWith('run -p app')).turn, false)
-  assert.equal((await go('cargo', ['build', 'meanwhile']).ended).code, 0)
-  assert.equal(events().some(x => x.what === 'end' && x.args.startsWith('run -p app')), false, 'it still runs')
-  await app.ended
+test('a program that `cargo run` starts is no cargo.exe and keeps nobody waiting: with the real cargo', real, async () => {
+  const their = path.join(dir, 'their'), bin2 = path.join(their, 'bin'), crate = path.join(their, 'crate')
+  fs.mkdirSync(bin2, { recursive: true }); fs.mkdirSync(path.join(crate, 'src', 'bin'), { recursive: true })
+  fs.copyFileSync(path.join(tools, 'rust', 'cargo', 'bin', 'rustup.exe'), path.join(bin2, 'cargo.exe'))
+  fs.writeFileSync(path.join(crate, 'Cargo.toml'), '[package]\nname = "tiny"\nversion = "0.1.0"\nedition = "2024"\n[workspace]\n')
+  fs.writeFileSync(path.join(crate, 'src', 'main.rs'), `fn main() {
+    let v = |n: &str| std::env::var(n).unwrap_or_default();
+    println!("{:?} in {} of {} turn={} node={}", std::env::args().skip(1).collect::<Vec<_>>(), std::env::current_dir().unwrap().display(), v("CARGO_MANIFEST_DIR"), v("WOKE_TURN"), v("NODE_OPTIONS"));
+    std::thread::sleep(std::time::Duration::from_millis(std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(0)));
+    std::process::exit(7)
+}`)
+  const more = { WOKE_CARGO_BIN: bin2, WOKE_LINE: path.join(their, 'line'), CARGO_HOME: path.join(tools, 'rust', 'cargo'), RUSTUP_HOME: path.join(tools, 'rust', 'rustup'), PATH: `${bin2};${path.join(tools, 'llvm-mingw', 'bin')};${process.env.PATH}` }
+  install('on', more)
+  const cwd = path.join(crate, 'src')
+  const app = go('cargo', ['run', '-q', '--', '12000', 'a "b" \\', '', '--help'], { ...more, NODE_OPTIONS: '--no-such-option' }, { cwd })
+  let out = ''; app.p.stdout.on('data', d => { out += d }); await until('the program runs', () => out.includes('\n'))
+  assert.equal(out.trim(), `["12000", "a \\"b\\" \\\\", "", "--help"] in ${cwd} of ${crate} turn= node=--no-such-option`)
+  assert.deepEqual(fs.readdirSync(tickets), [], 'the turn is given back')
+  const from = Date.now(), b = await go('cargo', ['build', 'meanwhile']).ended
+  assert.equal(b.code, 0); assert.ok(Date.now() - from < 8000, b.err); assert.equal(app.p.exitCode, null, 'it still runs')
+  assert.equal((await app.ended).code, 7)
+  assert.match((await go('cargo', ['run', '--help'], more, { cwd }).ended).out, /cargo(\.exe)? run/)
+  fs.writeFileSync(path.join(crate, 'src', 'bin', 'two.rs'), 'fn main() {}')
+  const two = await go('cargo', ['run'], more, { cwd }).ended
+  assert.equal(two.code, 101); assert.match(two.err, /could not determine which binary to run/)
+  assert.equal((await go('cargo', ['run', '--bin', 'two'], more, { cwd }).ended).code, 0)
+  assert.deepEqual(fs.readdirSync(os.tmpdir()).filter(f => /^woke-run-/.test(f)), [])
+  install('off', more)
+})
+test('one whose turn or ticket got lost on the way doesn\'t wait for itself', real, async () => {
+  const slash = f => at(f).replaceAll('\\', '/')
+  fs.writeFileSync(at('lost.sh'), `#!/bin/bash\nrm "${slash('tickets')}/turn"\ncargo build no-turn || exit 1\nrm "${slash('tickets')}/$WOKE_TURN"\n(sleep 4; touch "${slash('tickets')}/$WOKE_TURN") &\ncargo build no-ticket\n`)
+  // One more in the line, that never gets a turn: before it, the one without a ticket would wait.
+  const r = await go(process.execPath, [path.join(here, '..', 'turn.mjs'), 'bash', slash('lost.sh')]).ended
+  assert.equal(r.code, 0, r.err); assert.ok(events().some(e => e.what === 'end' && e.args === 'build no-ticket'))
+})
+test('below the first version: without ps on the PATH, and as cargo.exe', real, async () => {
+  const bash = execFileSync('bash', ['-c', 'cygpath -w /usr/bin/bash.exe'], { encoding: 'utf8' }).trim(), slash = f => at(f).replaceAll('\\', '/')
+  fs.writeFileSync(at('deep.sh'), `cargo build no-ps\n`); fs.writeFileSync(at('top.sh'), `"$BASH" "${slash('deep.sh')}"\ncargo.exe build old-exe\n`)
+  fs.writeFileSync(at('first2.mjs'), fs.readFileSync(at('first.mjs'), 'utf8').replace(/spawnSync\('bash', \[.*?\]/, () => `spawnSync(${JSON.stringify(bash)}, [${JSON.stringify(slash('top.sh'))}]`))
+  const r = await go(process.execPath, [at('first2.mjs')], { PATH: `${bin};${process.env.SystemRoot}\\System32` }).ended
+  assert.equal(r.code, 0, r.err); for (const a of ['build no-ps', 'build old-exe']) assert.ok(events().some(e => e.what === 'end' && e.args === a), a)
+})
+test('when Windows doesn\'t say what runs, it builds all the same', real, async () => {
+  fs.writeFileSync(at('broken.mjs'), 'process.exit(1)')
+  assert.equal((await go('cargo', ['build', 'blind'], { WOKE_TURN_LIST: at('broken.mjs') }).ended).code, 0)
 })
 test('stopping the caller stops the build and gives the place back', real, async () => {
   const a = go('cargo', ['build', '--ms=60000']); await until('it builds', () => events().some(e => e.args === 'build --ms=60000'))
@@ -111,16 +109,6 @@ test('stopping the caller stops the build and gives the place back', real, async
   a.p.kill(); await a.ended
   await until('the build ends too', () => !alive(pid))
   assert.equal((await go('cargo', ['build', 'next']).ended).code, 0)
-})
-test('taken out again, cargo is as it was; not while somebody builds', real, async () => {
-  const a = go('cargo', ['build', '--ms=2500']); await until('it builds', () => events().some(e => e.args === 'build --ms=2500'))
-  assert.throws(() => install('off'), e => e.status === 3)
-  // In the line it gets there, also with one behind it. That one finds the real cargo then.
-  const off = go(process.execPath, [path.join(here, '..', 'turn.mjs'), process.execPath, path.join(here, 'install.mjs'), 'off'])
-  await until('it waits', () => fs.readdirSync(tickets).length === 3)
-  const behind = go(process.execPath, [path.join(here, '..', 'turn.mjs'), 'cargo', 'build', 'behind'])
-  await a.ended; assert.equal((await off.ended).code, 0); assert.equal((await behind.ended).code, 0)
-  assert.deepEqual(fs.readdirSync(bin), ['cargo.exe']); assert.ok(fs.readFileSync(path.join(bin, 'cargo.exe')).equals(original))
 })
 test('the tests in cargo.rs', real, () => {
   const made = at('unit.exe'), env2 = { ...env, CARGO_HOME: path.join(tools, 'rust', 'cargo'), RUSTUP_HOME: path.join(tools, 'rust', 'rustup'), PATH: `${path.join(tools, 'llvm-mingw', 'bin')};${process.env.PATH}`, WOKE_LINE: dir, WOKE_NODE: '' }
