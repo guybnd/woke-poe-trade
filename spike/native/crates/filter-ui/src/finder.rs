@@ -6,7 +6,7 @@ use crate::drops::Drop;
 use crate::ground::text_colour;
 use crate::look::*;
 use crate::model::Filter;
-use crate::nav::{Nav, Tab};
+use crate::nav::{Loot, Nav, Tab};
 use crate::pages::PageCx;
 use crate::parts::bits::NONE;
 use woke_ui::widgets::tip;
@@ -173,6 +173,7 @@ impl Finder {
 /// Goes to a rule's page; the search is done.
 pub fn go(n: &mut Nav, to: Place, cx: &mut Context<Nav>) {
     match to {
+        Place::Search(k, name) => { n.go(Tab::Loot, Some(Loot::Priced(k)), cx); return n.search(name.to_string().into(), cx) }
         Place::Tab(t) => if n.tab != t { n.go(t, None, cx) },
         Place::Loot(l, at) => { n.focus = at; if (n.tab, n.loot) == (Tab::Loot, l) { cx.notify() } else { n.go(Tab::Loot, Some(l), cx) } }
     }
