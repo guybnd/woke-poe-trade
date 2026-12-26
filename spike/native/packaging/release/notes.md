@@ -6,14 +6,26 @@
 
 - **Sign in to pathofexile.com once more**, if you use Net worth or anything else that reads your stash. The old sign-in can't be carried over.
 - That's all. Your hotkeys, settings, loot filters, Net worth history, sessions, trades, notes, regexes, saved searches, builds list, pinned cards and window places come along, for both games.
+- **Want the old app back?** Right-click the icon by the clock › **Go back to 1.330.47**, then close the game. It's as you left it. If the new app doesn't start, the old one comes back by itself. [By hand, and more](#if-you-want-the-old-app-back) below.
 - **Your loot filter:** the file your game uses stays as it is until you save your filter or change its Strictness in the new app. Until then it gets no new prices either. A copy of the old file is kept first. From then on the app keeps it up to date with new prices by itself, as before.
 
 ### If you want the old app back
 
-Settings › Install & updates › **The app before this one: Go back**, or a right-click on the icon by the clock. It changes over once Path of Exile is closed, and you find the old app as you left it. If the new app doesn't start on your PC, the old one comes back by itself.
+**From the app:** Settings › Install & updates › **The app before this one: Go back**, or a right-click on the icon by the clock › **Go back to 1.330.47**. It changes over once Path of Exile has been closed for 3 minutes, and you find the old app as you left it.
 
-- **For 14 days this needs no download and no internet.** After that the old app may have to be downloaded again first (153 MB). Without internet that fails, and the new app stays as it is.
-- What you change or record in the new app stays there. After going back, the old app doesn't update until you press Undo beside "Skipping 99.0.0" on the same page.
+**By itself:** if the new app crashes three times in its first minute, or never comes up, the old one is put back and opens, and a box says so.
+
+**If the new app doesn't open at all,** put the old one back by hand:
+
+1. Press Windows + R, paste this line and press Enter. It tells the old app to leave the new one alone; without it, the new one comes in again by itself.
+   `cmd /c echo {"skip":"99.0.0"}>"%APPDATA%\woke-poe-trade\apt-data\woke-rollback.json"`
+2. Download [Woke-PoE-Trade-Setup-1.330.47.exe](https://github.com/guybnd/woke-poe-trade/releases/download/v1.330.47/Woke-PoE-Trade-Setup-1.330.47.exe) and run it. Your settings are where they were.
+
+Good to know:
+
+- **For 14 days the first two need no download and no internet.** After that the old app may have to be downloaded again first (153 MB). Without internet that fails, and the new app stays as it is.
+- What you change or record in the new app stays there.
+- **After going back, the old app stays as it is and gets no updates, also not a repaired new app.** To get it, press Undo beside "Skipping 99.0.0" in the old app's Settings › Install & updates and then quit the app: it comes in on the way out or at the next start. Or run the new setup from the releases page.
 - **If you come to the new app again,** the old app's settings win: hotkeys, notes, regexes, saved searches, builds list and loot filter settings are as they are in the old app then, and what you had changed in the new one is replaced. It isn't deleted: it is kept in a folder named "before-import-…" with the app's files. What the new app recorded is added to the old app's: trades, sessions, deaths, Net worth history and price history.
 
 ### Did you ever turn on "Record all key presses"?

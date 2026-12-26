@@ -7,7 +7,7 @@ the words `publish native <version>` typed behind it. Each release needs Guy's y
 |---|---|
 | `make.sh <version> <folder> [<version before>]` | builds and checks every file of a release from this checkout |
 | `verify.mjs <folder> <version> [<version before>]` | opens each file: right sums, no lock of a test build, given to 0 of 100 |
-| `rollout.mjs …` | who gets it: testers, shares, stop, withdraw, the Discord post, status |
+| `rollout.mjs …` | who gets it: a pre-release, everybody, shares, the brake (`withdraw`), the Discord post, status |
 | `try.mjs`, `stand-in.mjs` | the whole rollout on this PC with 100 players and today's own updater; nothing leaves the PC |
 | `notes.md` | the text of the GitHub release |
 | `../real.json` | the real app: its names and addresses. `../last-of-today.mjs` sets the last version of today's app |
@@ -45,69 +45,71 @@ everything up to 99.0.0 (`skip` in `../real.json`), so no version of this one co
   been able to ask for 3 days. A start with a version waiting takes up to 4 seconds longer while it asks.
 
 Today's players get native from `latest.yml` on the release GitHub calls "latest", with `stagingPercentage`.
-So there are two shares, one for each app, and `stop` sets both to 0.
+So there are two shares, one for each app: `everybody` sets both to 100, `stop` both to 0.
 
-## The first release
+## The first release: 2.0.0, to everybody at once
 
-1. The laptop's check has passed on real Windows (`../folder.sh`, `test-installer.exe --first`).
-2. Master has the small `native-release.yml` that only refuses (branch `native-release-master`). GitHub starts by hand
-   only what has a file there, and then runs the chosen branch's own. Nothing else has to be on master.
-   For a tag, GitHub runs the workflows of the tag's own commit: those of this branch leave native's tags alone, and
-   `rollout.mjs` looks before it makes the tag.
-3. A dry run: `gh workflow run native-release.yml --ref native-release-prep -f version=2.0.0`. Nothing is kept.
-4. The same with `-f words="publish native 2.0.0"`: it signs the build record and keeps the files with the run.
-5. `gh run download <run> -n native-release -D <folder>`, then `$R testers <folder> --word "publish native 2.0.0"`:
-   a **pre-release** with the setup, and the feed. No app looks at it. It refuses files GitHub has no record of building.
-   `gh` must be signed in as a person with the `workflow` scope: a workflow's own token may not make a release of a
-   commit whose workflows differ from master's.
-
-Then by hand, each line first without `--word`:
+1. Master has the small `native-release.yml` that only refuses, and a `release.yml` and `discord-release.yml` that leave
+   native's tags alone (branch `native-release-master`). GitHub starts by hand only what has a file there, and then runs
+   the chosen branch's own.
+2. `gh workflow run native-release.yml --ref native-release-prep -f version=2.0.0 -f words="publish native 2.0.0"`:
+   GitHub builds and checks every file, signs the build record and keeps the files with the run. Without the words it is
+   a dry run that keeps nothing.
+3. `gh run download <run> -n native-release -D <folder>`, then `verify.mjs <folder> 2.0.0`, and the sums in SHA256SUMS.txt.
+4. Then, each line first without `--word`:
 
 ```sh
 R="node spike/native/packaging/release/rollout.mjs"
+$R testers <folder>   --word "publish native 2.0.0"   # a pre-release, and native's own feed at 0. Nobody's app sees it
+$R everybody 2.0.0    --word "publish native 2.0.0"   # native's feed, then today's share, and last "latest"
 $R status
-$R today 2.0.0 20  --word "publish native 2.0.0"   # native becomes "latest" here
-$R today 2.0.0 50  --word "publish native 2.0.0"
-$R today 2.0.0 100 --word "publish native 2.0.0"
-$R announce 2.0.0  --word "publish native 2.0.0"   # refuses below 100
+$R announce 2.0.0     --word "publish native 2.0.0"   # the Discord post, once the addresses were read from outside
 ```
 
-Any other share works the same way (`today 2.0.0 5`). From 20 on, the front page's and README's Download leads to
-native too: a setup run by hand never asks for a share. The website's Download page names today's version until
-master has the release day's texts (branch `native-release-day`).
+5. The website's texts: branch `native-release-day`. README and the front page lead to "latest" by themselves.
 
-| Step | Players | Go on when |
-|---|---|---|
-| Testers | 2 to 4, by the link | Each moved over from 1.330.47 on a real PC and played an evening. Both games were played. One went back and came again. Sign-in, Net worth, the loot filter and price checks work. No crash report |
-| 20 | about 6 of 30 | A day has passed. The setup was downloaded about that often (`status` on GitHub's release page). Nobody was left without a working app, nobody lost anything they had saved, and no fault without an answer |
-| 50 | about 15 | Another day, the same, and somebody of the new ones plays the other game |
-| 100 | everybody | The post goes out when it has been at 100 for some hours |
+`testers` makes the tag, which GitHub keeps for good. The Discord post can only be deleted by hand, in Discord. All
+else can be undone. `gh` must be signed in as a person with the `workflow` scope.
 
-That is 3 to 4 days from testers to everybody. Players who wait keep 1.330.47 with its faults, so don't rest on a step
-that is fine. The app sends nothing home: a fault is seen only when a player says so, or in the download counts.
+`today <version> <share>` and `native <version> <share>` give it to a part of the players instead.
 
-**Stop at once** when an app doesn't open, something saved is gone, a filter in the game is changed wrongly, or two
-players report the same crash.
-
-## When it goes wrong
+## When it goes wrong: the brake
 
 ```sh
-$R stop 2.0.0     --word "publish native 2.0.0"    # nobody new gets it, from either app
-$R withdraw 2.0.0 --word "publish native 2.0.0"    # also: 1.330.47 is "latest" again, and Download leads to it
+$R withdraw 2.0.0 --word "publish native 2.0.0"
 ```
 
-Neither takes native away from who has it. For them:
+In this order, so that it may be cut off anywhere: 1.330.47 is "latest" again, native's feed gives nothing, `latest.yml`
+of 2.0.0 says 0, 2.0.0 is a pre-release, its setup is taken off, its page says it is withdrawn. Then it reads the public
+addresses back, which can take 5 minutes for the feed. A step that fails doesn't hold up the others; run the same line
+again until it ends with "Nobody gets it any more".
 
-- **A better one, under a higher number.** Also when the better one is the code from before: an app never goes to a lower
-  number by itself. `make.sh 2.0.1 <folder> 2.0.0` (or the workflow with "before" filled in), then
-  `testers`, `native 2.0.1 20` and `100`, and only then `today 2.0.1 <share>`. The order is held by the script.
-- **Back by hand**: Settings › Install & updates, or the icon by the clock.
-- A version that ends badly three times in its first minute goes back by itself.
+| A player who | after the brake |
+|---|---|
+| hasn't looked yet | keeps 1.330.47, at once: GitHub doesn't keep the answer for "latest" |
+| has it downloaded and waiting | keeps 1.330.47: setup asks "latest" again before it touches anything, says it stopped, and the old app opens |
+| is past setup's last question, a few seconds | gets native, and can go back |
+| has native | keeps it until they go back, or a better one comes. Its own updates stop within 5 minutes and its next look |
+| runs a setup they downloaded by hand | gets native: a setup run by hand asks nobody |
+| clicks Download on the website or README a minute later | gets 1.330.47 |
+| clicks the setup's link in the Discord post | finds nothing. Delete the post by hand |
+
+**Use it at once** when an app doesn't open, something saved is gone, a filter in the game is changed wrongly, or two
+players report the same crash. The app sends nothing home: a fault is seen only when a player says so.
+
+`stop <version>` only sets both shares to 0. Neither takes native away from who has it. For them:
+
+- **A better one, under a higher number,** also when it is the code from before: `make.sh 2.0.1 <folder> 2.0.0` (or the
+  workflow with "before" filled in), `testers`, `everybody 2.0.1`.
+- **Back by themselves**: Settings › Install & updates, the icon by the clock, or by hand (`notes.md`). A version that ends
+  badly three times in its first minute goes back by itself.
+- **Who went back stays back**, also from a repaired one, until they press Undo beside "Skipping 99.0.0" in the old app's
+  Settings › Install & updates or run the new setup. Say so in the notes and the post of the repaired one.
 
 ## Every later release
 
-`native <version> <share>` first, for players who have native; then `today <version> <share>` for those who still
-have today's app, which also makes it "latest". Each release needs its setup and `latest.yml` for them.
+`testers <folder>`, then `everybody <version>`: native's players first, then those who still have today's app, and it
+becomes "latest". Each release needs its setup and `latest.yml` for them.
 
 ## Checks
 
