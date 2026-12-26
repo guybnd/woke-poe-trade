@@ -1,0 +1,19 @@
+name: Native release
+
+# Only a door. GitHub starts a workflow by hand only when master has a file of its name, and then
+# runs the chosen branch's own version of it. The real one is on the native app's branch:
+#   gh workflow run native-release.yml --ref <that branch> -f version=...
+# Run from master, this one builds nothing and fails.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  refuses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+    - run: |
+        echo "::error::Nothing is built from master. Pick the native app's branch."
+        exit 1
