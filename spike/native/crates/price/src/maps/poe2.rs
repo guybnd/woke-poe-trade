@@ -97,6 +97,14 @@ pub fn template(line: &str) -> String {
     let t = RANGE.replace_all(&t, "$1");
     NUMBER.replace_all(&t, "#").trim().to_owned()
 }
+/// A copied mod without its roll ranges and marks: "22(20-25)% more Monster Life" is "22% more Monster Life".
+pub fn plain(text: &str) -> String {
+    text.split('\n').map(|l| {
+        let l = UNSCALABLE.replace(l, "");
+        let l = TAGGED.replace(&l, "");
+        RANGE.replace_all(&l, "$1").trim().to_owned()
+    }).collect::<Vec<_>>().join("\n")
+}
 fn sections(text: &str) -> impl Iterator<Item = &str> { text.split("\n--------\n") }
 /// The modifier lines, without headers, implicits and flavour text.
 fn mod_lines(text: &str) -> Vec<&str> {

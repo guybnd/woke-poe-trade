@@ -1,0 +1,1 @@
+- Price check: a new search box for PoE 1 maps and PoE 2 waystones. A map or waystone picked in Ctrl search opens it too: pick what you farm, set the numbers, and put mods in Must have or Never from a list of every mod it can have. Right-click a farming button to save your search on it. "Add a mod" on a waystone finds its mods again.

@@ -31,7 +31,7 @@ impl Plan {
     pub fn read(saved: &Value, farming: Farming) -> Plan {
         let picked = crate::entry::truthy(&saved["goalPicked"]);
         let own = saved["goal"].as_str().and_then(|g| Goal::ALL.into_iter().find(|a| a.key() == g)).unwrap_or(Goal::Currency);
-        let goal = match farming { _ if picked => own, Farming::Currency => Goal::Currency, Farming::Atlas => Goal::Maps, Farming::Any => own };
+        let goal = match farming { _ if picked => own, Farming::Currency => Goal::Currency, Farming::Atlas => Goal::Maps, _ => own };
         Plan { goal, picked, counts: Counts::read(saved), total: saved["total"].as_f64().unwrap_or(0.) }
     }
 }

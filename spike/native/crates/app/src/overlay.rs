@@ -183,7 +183,7 @@ impl Books {
         self.check_item(woke_panel::by_name::made(&self.kit.data, info).ok_or("It can't be checked by its name.")?, league)
     }
     /// What a tool or a paste asks for. Off the window's thread too.
-    fn check_asked(&self, text: &str, item: &serde_json::Value, league: &str) -> Result<Check, String> {
+    pub(crate) fn check_asked(&self, text: &str, item: &serde_json::Value, league: &str) -> Result<Check, String> {
         if item.is_null() { return self.check(text, league) }
         self.check_item(woke_panel::by_name::asked(&self.kit.data, text, item)?, league)
     }

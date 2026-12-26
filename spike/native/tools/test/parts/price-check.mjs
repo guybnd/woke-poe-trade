@@ -586,8 +586,8 @@ const window = {
     of('map-and-item-strips', 60, "A map's mods and warnings stand over its check, each with its texts.", 'Whether each warning is the right one.', async (c, finds, ctx) => {
       const { p } = ctx
       for (const [what, file, need, over] of ctx.game === 1
-        ? [['a deadly map', 'items/map-rare-t16-deadly.txt', ['map-head', 'goal-0', 'map-mod-0', 'map-mod-3'], 'map-mod-text-0'], ['an Originator map', 'items/map-originator-t16.txt', ['map-head', 'map-mod-0', 'map-mod-2'], 'map-mod-text-0']]
-        : [['a corrupted waystone', 'poe2/RareWaystoneT15Corrupted.txt', ['headline', 'number-0', 'line-0'], 'line-0'], ['a tablet', 'poe2/TabletRareRemnant.txt', ['headline'], 'headline']]) {
+        ? [['a deadly map', 'items/map-rare-t16-deadly.txt', ['map-head', 'farm-0', 'map-mod-0', 'map-mod-3', 'add-map-mod'], 'map-mod-text-0'], ['an Originator map', 'items/map-originator-t16.txt', ['map-head', 'map-mod-0', 'map-mod-2'], 'map-mod-text-0']]
+        : [['a corrupted waystone', 'poe2/RareWaystoneT15Corrupted.txt', ['headline', 'farm-0', 'map-mod-0', 'add-map-mod'], 'map-mod-text-0'], ['a tablet', 'poe2/TabletRareRemnant.txt', ['headline'], 'headline']]) {
         await c.window(file)
         for (const n of need) finds.check(`${what} has its ${n}`, p.place(O, n))
         const box = p.place(O, need[0])
@@ -597,6 +597,38 @@ const window = {
         await c.rest()
       }
     }),
+    of('map-and-item-strips/by-name', 90, 'A map or waystone picked in Ctrl + Space opens on its search box with nothing asked but the tier. A farming button ticks numbers; the list of mods stays open while one goes to Must have and one to Never; the search asks for all of it.', 'Which numbers a button should tick.', async (c, finds, ctx) => {
+      const { p } = ctx
+      const name = ctx.game === 1 ? 'Map' : 'Waystone (Tier 15)'
+      await openSearch(p, name)
+      const row = () => searchRow(p, name)
+      if (!await p.wait(row, 6000)) throw new NotReached(`the search has no row ${name}`)
+      await p.click(middle(row().at))
+      await sleep(250)
+      await p.key('Enter')
+      if (!finds.check('Enter opens its search box', await p.at(O, 'map-board', 8000))) return
+      await c.quiet()
+      if (p.place(O, 'tour-end')) { await p.tap(O, 'tour-end'); await c.quiet() }
+      finds.check('no mod is picked yet', !p.place(O, 'must-mod-0') && !p.place(O, 'never-mod-0'))
+      await c.tells('a farming button', 'farm-0', /Right-click/)
+      await p.keep('blank')
+      await p.tap(O, 'farm-0')
+      await p.tap(O, 'add-map-mod')
+      if (!finds.check('the list of mods opens', await p.at(O, 'listed-0'))) return
+      const box = i => p.place(O, `listed-set-${i}`)
+      await p.click(middle(box(0)))
+      await c.quiet()
+      finds.check('one goes to Must have, and the list stays', p.place(O, 'must-mod-0') && p.place(O, 'listed-0'))
+      await p.click(middle(box(3)))
+      await c.quiet()
+      finds.check('one goes to Never', p.place(O, 'never-mod-0'))
+      await p.keep('picked')
+      c.mark()
+      const q = await c.search()
+      const of = type => (q?.query?.stats ?? []).filter(g => g.type === type && !g.disabled).flatMap(g => g.filters.filter(f => !f.disabled))
+      finds.check('the search asks for both', of('and').length >= 1 && of('not').length === 1, JSON.stringify(q))
+      finds.check('and for the number', Object.entries(q?.query?.filters?.map_filters?.filters ?? {}).some(([k, v]) => k !== 'map_tier' && v.min > 0), JSON.stringify(q))
+    }, { covers: [] }),
     of('jewel-and-ring-pickers', 60, 'What a jewel or ring can have is picked from a list: typing filters it, a pick goes into the search.', null, async (c, finds, ctx) => {
       const { p } = ctx
       await c.window(ctx.game === 1 ? 'items/unique-forbidden-flame-unnatural-strength.txt' : 'poe2/PrismOfBelief.txt')

@@ -2,7 +2,7 @@
 //! the app's settings, where the Map mods page has them too. This reads them for
 //! the price check's strips and lays a change made there back, that change only:
 //! what else the window keeps (its search, its planner) isn't ours to touch.
-use super::settings::{Goal, MapMods, Poe2, Profile, Rating, Ratings, Tab, Template, Weights};
+use super::settings::{Farms, Goal, MapMods, Poe2, Profile, Rating, Ratings, Tab, Template, Weights};
 use serde_json::{Map, Value, json};
 
 pub const KIND: &str = "woke-map-mods";
@@ -19,6 +19,14 @@ fn without_nulls(v: &Value) -> Value {
     match v { Value::Object(o) => o.iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k.clone(), without_nulls(v))).collect::<Map<_, _>>().into(), v => v.clone() }
 }
 fn plain<T: serde::de::DeserializeOwned>(v: &Value) -> Option<T> { serde_json::from_value(without_nulls(v)).ok() }
+
+fn farms(at: &Value) -> Farms {
+    Farms {
+        goal: plain::<Goal>(&at["goal"]).unwrap_or_default(),
+        farm_templates: at["farmTemplates"].as_array().into_iter().flatten().filter_map(plain::<Template>).filter(|t| !t.id.is_empty()).collect(),
+        farm_template: at["farmTemplate"].as_str().map(Into::into),
+    }
+}
 
 /// Whether the window has been set up: before that it holds nothing of the player's.
 pub fn is_set_up(widget: &Value) -> bool {
@@ -42,11 +50,9 @@ pub fn read(widget: &Value) -> Option<MapMods> {
         active_profile: widget["activeProfile"].as_u64().and_then(|n| n.try_into().ok()).unwrap_or(0),
         profiles,
         weights: plain::<Weights>(&widget["weights"]).unwrap_or(new.weights),
-        goal: plain::<Goal>(&widget["goal"]).unwrap_or_default(),
-        farm_templates: widget["farmTemplates"].as_array().into_iter().flatten().filter_map(plain::<Template>).filter(|t| !t.id.is_empty()).collect(),
-        farm_template: widget["farmTemplate"].as_str().map(Into::into),
+        farms: farms(widget),
         valdo_seen: words(&widget["valdoSeen"]),
-        poe2: Poe2 { waystone: tab("waystone", new.poe2.waystone), tablet: tab("tablet", new.poe2.tablet), expedition: tab("expedition", new.poe2.expedition), least },
+        poe2: Poe2 { waystone: tab("waystone", new.poe2.waystone), tablet: tab("tablet", new.poe2.tablet), expedition: tab("expedition", new.poe2.expedition), farms: farms(&widget["poe2"]), least },
     }.mended())
 }
 
@@ -82,11 +88,28 @@ fn lay_words(was: &[String], now: &[String], at: &mut Value, key: &str) {
     if kept.is_empty() { if let Some(o) = at.as_object_mut() { o.shift_remove(key); } } else { at[key] = json!(kept) }
 }
 
+fn lay_farms(was: &Farms, now: &Farms, at: &mut Value) {
+    if was.goal != now.goal { at["goal"] = json!(now.goal) }
+    if was.farm_templates != now.farm_templates {
+        if !at["farmTemplates"].is_array() { at["farmTemplates"] = json!([]) }
+        if let Some(kept) = at["farmTemplates"].as_array_mut() {
+            kept.retain(|t| !was.farm_templates.iter().any(|b| t["id"] == b.id) || now.farm_templates.iter().any(|n| t["id"] == n.id));
+            for (i, t) in now.farm_templates.iter().enumerate() {
+                if was.farm_templates.contains(t) { continue }
+                match kept.iter().position(|k| k["id"] == t.id) { Some(at) => kept[at] = template(t), None => kept.insert(i.min(kept.len()), template(t)) }
+            }
+        }
+    }
+    if was.farm_template != now.farm_template {
+        match &now.farm_template { Some(id) => at["farmTemplate"] = json!(id), None => if let Some(o) = at.as_object_mut() { o.shift_remove("farmTemplate"); } }
+    }
+}
+
 /// Lays what changed from `was` to `now` over the window.
 pub fn lay(was: &MapMods, now: &MapMods, widget: &mut Value) {
     if was.strip_on_price_check != now.strip_on_price_check { widget["stripOnPriceCheck"] = now.strip_on_price_check.into() }
     if was.active_profile != now.active_profile { widget["activeProfile"] = now.active_profile.into() }
-    if was.goal != now.goal { widget["goal"] = json!(now.goal) }
+    lay_farms(&was.farms, &now.farms, widget);
     for p in &now.profiles {
         // One deleted in the window meanwhile stays gone.
         let (Some(b), Some(at)) = (was.profiles.iter().find(|b| b.id == p.id), widget["profiles"].as_array_mut().and_then(|l| l.iter_mut().find(|o| o["id"] == p.id))) else { continue };
@@ -96,25 +119,13 @@ pub fn lay(was: &MapMods, now: &MapMods, widget: &mut Value) {
         lay_words(&b.valdo_skip, &p.valdo_skip, at, "valdoSkip");
         lay_words(&b.valdo_keep, &p.valdo_keep, at, "valdoKeep");
     }
-    if was.farm_templates != now.farm_templates {
-        if !widget["farmTemplates"].is_array() { widget["farmTemplates"] = json!([]) }
-        if let Some(kept) = widget["farmTemplates"].as_array_mut() {
-            kept.retain(|t| !was.farm_templates.iter().any(|b| t["id"] == b.id) || now.farm_templates.iter().any(|n| t["id"] == n.id));
-            for (i, t) in now.farm_templates.iter().enumerate() {
-                if was.farm_templates.contains(t) { continue }
-                match kept.iter().position(|k| k["id"] == t.id) { Some(at) => kept[at] = template(t), None => kept.insert(i.min(kept.len()), template(t)) }
-            }
-        }
-    }
-    if was.farm_template != now.farm_template {
-        match &now.farm_template { Some(id) => widget["farmTemplate"] = json!(id), None => if let Some(o) = widget.as_object_mut() { o.shift_remove("farmTemplate"); } }
-    }
     lay_words(&was.valdo_seen, &now.valdo_seen, widget, "valdoSeen");
     if was.poe2 != now.poe2 {
         // As the page makes it (poe2/state.ts): it fills in no half of a part.
         let tab = |t: &Tab| json!({ "ratings": t.ratings, "highlight": "good", "autoTrim": true });
         if !widget["poe2"].is_object() { widget["poe2"] = json!({}) }
         let kept = &mut widget["poe2"];
+        lay_farms(&was.poe2.farms, &now.poe2.farms, kept);
         for (name, b, n) in [("waystone", &was.poe2.waystone, &now.poe2.waystone), ("tablet", &was.poe2.tablet, &now.poe2.tablet), ("expedition", &was.poe2.expedition, &now.poe2.expedition)] {
             if b == n { continue }
             if !kept[name]["ratings"].is_object() { kept[name] = if name == "expedition" { json!({ "ratings": n.ratings }) } else { tab(n) } } else { lay_ratings(&b.ratings, &n.ratings, &mut kept[name], "ratings") }
@@ -146,7 +157,7 @@ pub fn bring(now: &MapMods, old: &MapMods, poe2: bool) -> MapMods {
     if to.ratings == start.ratings || to.ratings.0.is_empty() { to.ratings = from.ratings.clone() }
     for (to, from) in [(&mut to.heist_ratings, &from.heist_ratings), (&mut to.chart_ratings, &from.chart_ratings)] { if to.0.is_empty() { *to = from.clone() } }
     if to.valdo_skip.is_empty() && to.valdo_keep.is_empty() { (to.valdo_skip, to.valdo_keep) = (from.valdo_skip.clone(), from.valdo_keep.clone()) }
-    if out.farm_templates.is_empty() && out.farm_template.is_none() && out.goal == new.goal { (out.farm_templates, out.farm_template, out.goal) = (old.farm_templates.clone(), old.farm_template.clone(), old.goal) }
+    if out.farms == new.farms { out.farms = old.farms.clone() }
     if out.valdo_seen.is_empty() { out.valdo_seen = old.valdo_seen.clone() }
     out
 }
@@ -168,8 +179,8 @@ mod tests {
     fn the_windows_ratings_are_the_strips() {
         let set = read(&window()).unwrap();
         assert_eq!((set.profile().name.as_str(), set.profile().ratings.clone()), ("Boss", Ratings::of([("One", Rating::Deadly), ("Two", Rating::Good)])));
-        assert_eq!((set.goal, set.weights.quantity, set.weights.rarity, set.profile().valdo_skip.clone()), (Goal::Atlas, 2., 0.4, vec!["Skip me".to_owned()]));
-        assert_eq!((set.farm_templates[0].name.as_str(), set.poe2.waystone.ratings.get("W"), set.poe2.tablet.ratings.0.len()), ("Mine", Some(Rating::Warn), 0));
+        assert_eq!((set.farms.goal, set.weights.quantity, set.weights.rarity, set.profile().valdo_skip.clone()), (Goal::Atlas, 2., 0.4, vec!["Skip me".to_owned()]));
+        assert_eq!((set.farms.farm_templates[0].name.as_str(), set.poe2.waystone.ratings.get("W"), set.poe2.tablet.ratings.0.len()), ("Mine", Some(Rating::Warn), 0));
         // Never opened: nothing of the player's.
         for w in [Value::Null, json!({ "wmFlags": ["uninitialized"] }), json!({ "wmFlags": [], "profiles": [] })] { assert_eq!(read(&w), None) }
     }
@@ -204,13 +215,13 @@ mod tests {
         let was = read(&w).unwrap();
         let mut now = was.clone();
         now.active_profile = 1;
-        now.save_template(Template { id: "t2".into(), name: "New".into(), ..Default::default() });
+        now.farms.save_template(Template { id: "t2".into(), name: "New".into(), ..Default::default() });
         lay(&was, &now, &mut w);
         assert_eq!((&w["activeProfile"], &w["farmTemplate"], w["farmTemplates"].as_array().unwrap().len()), (&json!(1), &json!("t2"), 2));
         assert_eq!((&w["farmTemplates"][0], w["farmTemplates"][1].get("excludeNot")), (&window()["farmTemplates"][0], None));
         assert_eq!(read(&w).unwrap(), now);
         let was = now.clone();
-        now.delete_template("t2");
+        now.farms.delete_template("t2");
         lay(&was, &now, &mut w);
         assert_eq!((w.get("farmTemplate"), w["farmTemplates"].as_array().unwrap().len()), (None, 1));
         // A profile the window deleted doesn't come back.
@@ -245,7 +256,7 @@ mod tests {
         let now = read(&window()).unwrap();
         let out = bring(&now, &old, false);
         assert_eq!((out.profile().ratings.get("Old"), out.profile().ratings.get("One"), out.profile().chart_ratings.get("Chart")), (None, Some(Rating::Deadly), Some(Rating::Good)));
-        assert_eq!((out.poe2 == now.poe2, out.farm_templates == now.farm_templates), (true, true));
+        assert_eq!((out.poe2 == now.poe2, out.farms == now.farms), (true, true));
         assert_eq!(bring(&MapMods::default(), &old, false).profile().ratings.get("Old"), Some(Rating::Deadly));
         let out = bring(&now, &old, true);
         assert_eq!((out.poe2.tablet.ratings.get("T"), out.poe2.waystone.ratings.get("W"), out.profile() == now.profile()), (Some(Rating::Good), Some(Rating::Warn), true));

@@ -77,7 +77,7 @@ pub(crate) fn open_made<'a>(game: Game, made: impl FnOnce(&Arc<GameData>) -> wok
     while prices.book().is_empty() && Instant::now() < end { std::thread::sleep(Duration::from_millis(5)) }
     let sources = Sources { history: History::new(&client, &kept), unid: Arc::new(UnidPrices::new(&client, kept.clone(), || {})), chances: None, league_start: None, leagues: Arc::new([league.into()]) };
     let item = Arc::new(made(&data));
-    let presets = create_presets(&data, &kit.tables, &item, &Options::new(league)).unwrap();
+    let presets = create_presets(&data, &kit.tables, &item, &Options { map_search: true, ..Options::new(league) }).unwrap();
     let market = Market { client, prices: Arc::new(prices) };
     let (panel, cx) = cx.add_window_view(|_, cx| with(Panel::new(kit, Check { item, presets }, league.into(), cx), cx).with_market(market).with_prices(sources, cx));
     let _ = std::fs::remove_dir_all(kept);
@@ -2006,10 +2006,16 @@ mod bigger_text {
     #[gpui::test]
     fn a_line_uses_its_whole_row(cx: &mut TestAppContext) {
         let mut wrapped = [0; 2];
-        for (game, name) in [(Game::Poe1, "rare-body-armour-tiers"), (Game::Poe1, "unique-belt-catalysed"), (Game::Poe1, "rare-eldritch"), (Game::Poe2, "RareWaystoneT15Corrupted"), (Game::Poe2, "HighDamageRareItem")] {
+        for (game, name) in [(Game::Poe1, "rare-body-armour-tiers"), (Game::Poe1, "unique-belt-catalysed"), (Game::Poe1, "rare-eldritch"), (Game::Poe2, "RareTimeLostSapphire"), (Game::Poe2, "HighDamageRareItem")] {
             for text in [100., 115., 125., 150.] {
                 gpui::set_text_scale(text / 100.);
-                let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+                let o = open(game, &item(game, name), empty(), move |mut p, _| {
+                    // Its long mods come ticked.
+                    if name == "RareTimeLostSapphire" {
+                        for s in &mut p.preset_mut().stats { if let woke_price::FilterOrGroup::Row(r) = s { r.disabled = true } }
+                    }
+                    p
+                }, cx);
                 // Tall enough for every line: one cut off at the bottom would pass for the height of a line.
                 o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(1600.)));
                 o.cx.run_until_parked();
@@ -3480,14 +3486,14 @@ mod beside {
         let poe2 = game == Game::Poe2;
         let (rare, magic, map) = if poe2 { ("RareItem", "MagicRingLifeCast", "RareWaystoneT15Corrupted") } else { ("rare-ring", "magic-ring", "map-rare-t16") };
         type Is = fn(&Panel) -> bool;
-        let menus: [(&str, &str, Is); 9] = [
+        let menus: [(&str, &str, Is); 10] = [
             ("menu=", rare, |p| p.menu.is_some()), ("group=", rare, |p| p.adding.menu.is_some()), ("online", rare, |p| p.online.is_some()),
             ("look", rare, |p| !p.frame_shut()), ("league", rare, |p| !p.frame_shut()), ("magic-menu", magic, |p| p.magic_menu.is_some()),
-            ("map=kinds", map, |p| p.maps.kinds_open), ("map=extras", map, |p| p.maps.extras_open), ("unit", rare, |p| p.parts.as_ref().is_some_and(|p| p.unit_menu.is_some())),
+            ("map=kinds", map, |p| p.maps.kinds_open), ("map=list", map, |p| p.maps.picking.is_some()), ("map=farm-menu=Any", map, |p| p.maps.menu.is_some()), ("unit", rare, |p| p.parts.as_ref().is_some_and(|p| p.unit_menu.is_some())),
         ];
         for (step, name, is) in menus {
-            // The strip with those two is PoE 1's.
-            if poe2 && step.starts_with("map=") { continue }
+            // Only PoE 1's maps are of a kind.
+            if poe2 && step == "map=kinds" { continue }
             let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
             o.step(step);
             o.shuts_beside(&format!("{game:?} {step}"), is);
@@ -3525,6 +3531,78 @@ mod beside {
     fn every_menu_shuts_alone_poe2(cx: &mut TestAppContext) { every_menu_shuts_alone(Game::Poe2, cx) }
 }
 
+mod map_search {
+    use super::*;
+    use woke_price::maps::board::Facts;
+    use woke_price::{AddedModKind, CorruptedSearch};
+
+    fn blank<'a>(game: Game, cx: &'a mut TestAppContext) -> Open<'a> {
+        let name = if game == Game::Poe2 { "Waystone (Tier 15)" } else { "Map" };
+        let sent = serde_json::json!({ "rawText": "VIRTUAL_ITEM", "info": { "refName": name, "namespace": "ITEM", "unique": null } });
+        open_made(game, |data| crate::by_name::asked(data, "VIRTUAL_ITEM", &sent).unwrap(), empty(), |p, _| p, cx)
+    }
+    fn board(o: &Open) -> std::rc::Rc<Facts> { o.panel.read_with(o.cx, |p, _| p.maps.board.clone().expect("the box")) }
+    fn press(o: &mut Open, what: &'static str) {
+        let at = o.cx.debug_bounds(what).unwrap_or_else(|| panic!("no {what}")).center();
+        o.cx.simulate_mouse_move(at, None, gpui::Modifiers::none());
+        o.cx.simulate_click(at, gpui::Modifiers::none());
+        o.cx.run_until_parked();
+    }
+    /// Picked in Ctrl search it opens on the box, and every part of it does its work.
+    fn a_blank_one_can_be_filled(game: Game, cx: &mut TestAppContext) {
+        let mut o = blank(game, cx);
+        o.cx.simulate_resize(gpui::size(gpui::px(520.), gpui::px(1400.)));
+        o.cx.run_until_parked();
+        for part in ["map-board", "farm-0", "save-template", "add-map-mod", "my-unwanted", "many-mods"] { assert!(o.cx.debug_bounds(part).is_some(), "{part}") }
+        assert!(o.cx.debug_bounds("map-head").is_none() && o.cx.debug_bounds("mod-list").is_none());
+        press(&mut o, "farm-0");
+        assert!(board(&o).farms[0].on && board(&o).tiles.iter().any(|t| t.on));
+        // The list stays open while mods are put on both sides.
+        press(&mut o, "add-map-mod");
+        assert!(o.cx.debug_bounds("mod-list").is_some() && o.cx.debug_bounds("farm-0").is_none());
+        press(&mut o, "listed-set-0");
+        press(&mut o, "listed-set-3");
+        assert_eq!((board(&o).must.len(), board(&o).never.len()), (1, 1));
+        assert!(o.cx.debug_bounds("mod-list").is_some());
+        // The other button moves it, the cross takes it out.
+        press(&mut o, "must-set-1");
+        assert_eq!((board(&o).must.len(), board(&o).never.len()), (0, 2));
+        press(&mut o, "never-drop-0");
+        assert_eq!(board(&o).never.len(), 1);
+        press(&mut o, "shut-list");
+        press(&mut o, "many-mods");
+        assert_eq!((board(&o).many, o.panel.read_with(o.cx, |p, _| p.preset().filters.corrupted.unwrap().search)), (Some(true), CorruptedSearch::Any));
+        o.step("map=save=Mine");
+        let b = board(&o);
+        assert!(b.farms.last().unwrap().on && b.farms.last().unwrap().name == "Mine");
+        o.step("map=goal=Any");
+        assert_eq!((board(&o).never.len(), board(&o).many), (1, Some(true)), "what you put in by hand stays");
+        o.step("map=goal=Mine");
+        assert_eq!((board(&o).never.len(), board(&o).many), (1, Some(true)));
+    }
+    #[gpui::test]
+    fn a_blank_one_can_be_filled_poe1(cx: &mut TestAppContext) { a_blank_one_can_be_filled(Game::Poe1, cx) }
+    #[gpui::test]
+    fn a_blank_one_can_be_filled_poe2(cx: &mut TestAppContext) { a_blank_one_can_be_filled(Game::Poe2, cx) }
+
+    /// A mod rated while the list shows the unwanted ones joins it, and one click puts it in Never.
+    fn rating_reaches_the_list(game: Game, cx: &mut TestAppContext) {
+        let mut o = blank(game, cx);
+        o.step("map=list=Unwanted");
+        let before = board(&o).unwanted.0;
+        o.step("map=bad=Chilled Ground");
+        assert_eq!(board(&o).unwanted, (before + 1, before + 1));
+        o.step("map=unwanted");
+        let b = board(&o);
+        assert!(b.unwanted.1 == 0 && b.never.iter().any(|r| r.text.contains("Chilled Ground")));
+        let all = o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods.iter().all(|m| m.kind == AddedModKind::Explicit && !m.trade_id.is_empty()));
+        assert!(all && b.must.is_empty());
+    }
+    #[gpui::test]
+    fn rating_reaches_the_list_poe1(cx: &mut TestAppContext) { rating_reaches_the_list(Game::Poe1, cx) }
+    #[gpui::test]
+    fn rating_reaches_the_list_poe2(cx: &mut TestAppContext) { rating_reaches_the_list(Game::Poe2, cx) }
+}
 mod waystones {
     use super::super::numbers::{Num, NumberBox};
     use super::*;

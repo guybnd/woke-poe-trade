@@ -101,6 +101,16 @@ impl Panel {
             .into_any_element()
     }
 
+    /// "+ group" in a map's box: Must have and Never are the first two.
+    pub(crate) fn new_map_group(&mut self, cx: &mut Context<Self>) {
+        self.adding.menu = Some(add::add_group(&mut self.preset_mut().filters));
+        self.changed(cx);
+    }
+    /// A group of a map's box that is neither, with a line of its own to add to it.
+    pub(crate) fn board_group(&mut self, g: &AddedGroup, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let all = add::groups_of(&self.preset().filters);
+        self.group(g, &all, window, cx)
+    }
     fn group(&mut self, g: &AddedGroup, all: &[AddedGroup], window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let id = g.id;
         let (_, name, _, help) = GROUP_TYPES[g.kind as usize];
