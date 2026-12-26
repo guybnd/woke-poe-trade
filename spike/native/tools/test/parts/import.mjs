@@ -318,11 +318,11 @@ const both = part('taking-over-your-settings/settings-on-both-sides', 200, "Nati
   sameLogin('after it')
   const aside = asides(s.kept)
   finds.check('the settings from before are in one folder, to the letter', aside.length === 1 && text(path.join(s.kept, aside[0], 'apt-data/config.json')) === was.config, show(aside))
-  finds.check('the log has the note: what was added, what stayed, and where the old ones are', s.log.some(l => /Added \d+ saved things.* from the app you had\. .*stayed\./.test(l) && l.includes('Your settings from before this are in') && l.includes(aside[0] ?? 'no folder')), s.log.filter(l => /the app you had/.test(l)).join(' | '))
+  finds.check('the log has the note: what was added, what stayed, and where the old ones are', s.log.some(l => /Added \d+ saved things.* from the app you had\. .*kept as they are here\./.test(l) && l.includes('Your settings from before this are in') && l.includes(aside[0] ?? 'no folder')), s.log.filter(l => /the app you had/.test(l)).join(' | '))
   untouched(finds, 'after it', was.from, from)
 
   await p.overlay(true)
-  finds.check('the overlay shows the note', await p.at('overlay', 'notice-joined', 5000) && p.places('overlay', 'words').some(w => /^Added \d+ saved things.* stayed\.$/.test(w[0])), names(p))
+  finds.check('the overlay shows the note', await p.at('overlay', 'notice-joined', 5000) && p.places('overlay', 'words').some(w => /^Added \d+ saved things.* kept as they are here\.$/.test(w[0])), names(p))
   finds.check('with a button to the old settings', p.place('overlay', 'joined-folder'), names(p))
   await p.keep('note')
   await p.tap('overlay', 'joined-dismiss')

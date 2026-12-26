@@ -749,7 +749,7 @@ impl Filter {
                             f.remember_copy(&copied.name, copied.level, cx);
                         }
                         // The game lists a new file only once its list is refreshed.
-                        if created { cx.emit(FilterEvent::Toast("Saved as a new filter file, which the game can't see yet: in Options › Game, press Reload next to Item Filter, then pick it in that list.".into())) }
+                        if created { cx.emit(FilterEvent::Toast("New filter saved. To see it in game, press Reload next to Item Filter in Options › Game, then pick it in that list.".into())) }
                     }
                     Err(e) => f.error = Some(format!("Not saved, {e}").into()),
                 }

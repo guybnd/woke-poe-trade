@@ -455,7 +455,7 @@ impl Updater {
         self.check();
         let there = { let n = self.now(); n.downloaded == Some(v) && !self.goes_back(&n) };
         if there && self.root.state().may_go(v, now_ms(), self.fresh) { return self.go_in(v) }
-        if there { self.app.notify(&format!("{v} waits"), "Couldn't ask whether it is still offered. It goes in when that works.") } else { self.app.notify(&format!("{v} isn't offered any more"), "The version you have stays.") }
+        if there { self.app.notify(&format!("{v} waits"), "Couldn't check it's still offered. It installs once that works.") } else { self.app.notify(&format!("{v} isn't offered any more"), "The version you have stays.") }
     }
     fn go_in(&self, v: Version) { self.restart(&format!("Installing {v}: asked from the overlay")) }
     fn restart(&self, why: &str) {

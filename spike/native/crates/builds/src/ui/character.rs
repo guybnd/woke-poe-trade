@@ -70,9 +70,9 @@ impl BuildsWindow {
                 .child(choose("which-build", &now, picks, &self.at.popups, on(move |rel: String, _: &mut Window, _: &mut App| feature.act(Do::IsMe(rel))))));
         }
         out = out.children(c.error.clone().map(|e| dim(e).text_color(DOWN).pt(px(4.))));
-        out = out.child(small(if !s.poe2 { "Kept apart from the build: reading your character never changes it.".into() }
-            else if !there && c.looked && !pending { format!("In Path of Building (PoE 2): Import/Export Build › Import from website, pick {} and save. PoE 2's characters can only be read signed in, as PoB is, so the import stands in for your character. Re-import it there to bring it up to date.", if s.me.name.is_empty() { "your character" } else { &s.me.name }) }
-            else { "Your character as PoB last imported it, kept apart from the build: this never changes either.".into() }).pt(px(4.)));
+        if s.poe2 && !there && c.looked && !pending {
+            out = out.child(small(format!("In Path of Building (PoE 2), open Import/Export Build › Import from website, pick {} and save. Import again to update it.", if s.me.name.is_empty() { "your character" } else { &s.me.name })).pt(px(4.)))
+        }
         if s.poe2 && c.import.as_ref().is_some_and(|i| i.rel == o.rel) {
             return out.child(div().pt(px(8.)).text_color(DIM).child("This build is your character's import: pick the build you follow to compare with it.")).into_any_element()
         }
@@ -117,8 +117,7 @@ impl BuildsWindow {
             .children(x.attr.iter().map(|v| div().num(MD).child(v.to_string())));
         let names = div().flex().flex_col().flex_none().gap(px(1.)).w(woke_ui::look::wide(96.)).child(small(" ")).children(RESISTS.iter().zip(INKS).map(|(r, c)| div().text_color(gpui::rgb(c)).child(*r))).children(ATTRIBUTES.iter().map(|a| div().text_color(DIM).child(*a)));
         let mut out = div().placed("defences").flex().flex_col().flex_none().child(caps("Resists and attributes"))
-            .child(div().flex().flex_none().gap(px(16.)).child(names).child(col("you", "You", now)).children(then.map(|x| col("build", "With the build's gear", x))))
-            .child(small(if s.poe2 { "As Path of Building worked them out when each file was saved." } else { "From your gear, tree, jewels and auras, after the acts' penalty. Pantheon, flasks, charges, abyss jewels in gear and other buffs aren't counted." }).pt(px(4.)));
+            .child(div().flex().flex_none().gap(px(16.)).child(names).child(col("you", "You", now)).children(then.map(|x| col("build", "With the build's gear", x))));
         let row = || div().flex().flex_none().items_baseline().justify_between().gap(px(8.)).min_w_0();
         match d {
             Defences::One(d) if !d.needs.is_empty() => {

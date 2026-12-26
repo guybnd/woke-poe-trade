@@ -116,12 +116,11 @@ impl TimerWindow {
     fn counted(&self, t: &Times) -> AnyElement {
         let leave = t.st.leave();
         let one = |id: &'static str, counts: bool, name: &'static str, title: &'static str, what: fn() -> Do| chip(id, counts).when(!counts, |d| d.line_through().opacity(0.55)).child(icon(if counts { '\u{f00c}' } else { '\u{f05e}' }, px(10.))).child(name).tooltip(tip(title)).on_click(self.ask(what));
-        let note = t.st.leave_note();
         div().flex().flex_col().flex_none().px(px(PAD)).pt(px(7.)).gap(px(3.))
             .child(div().placed("leave-out").flex().items_center().gap(px(5.)).body(MD).text_color(FAINT).child("Count")
                 .child(one("town", !leave.town, "Town & hideout", if leave.town { "Town and hideout time is left out. Click to count it" } else { "Counted. Click to leave town and hideout time out of these times" }, || Do::CountTown))
                 .child(one("afk", !leave.afk, "AFK", if leave.afk { "AFK time is left out. Click to count it" } else { "Counted. Click to leave AFK time out of these times" }, || Do::CountAfk)))
-            .when(!note.is_empty(), |d| d.child(div().body(XS).text_color(FAINT).child(note))).into_any_element()
+            .into_any_element()
     }
     fn splits(&self, t: &Times, l: &Look) -> Vec<AnyElement> {
         let leave = t.st.leave();

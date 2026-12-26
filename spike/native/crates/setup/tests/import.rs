@@ -796,7 +796,7 @@ fn a_start_with_settings_on_both_sides() {
     assert!(same(&kept.all()));
     let note = catch_up::note(&kept.0).unwrap();
     assert_eq!(std::fs::read_to_string(note.folder.join("apt-data/config.json")).unwrap(), mine);
-    assert!(note.short.starts_with("Added ") && note.short.contains(" stayed.") && note.long.contains("Trade searches") && note.long.contains("Settings: font size") && note.long.contains(&note.folder.display().to_string()), "{note:?}");
+    assert!(note.short.starts_with("Added ") && note.short.contains(" kept as they are here.") && note.long.contains("Trade searches") && note.long.contains("Settings: font size") && note.long.contains(&note.folder.display().to_string()), "{note:?}");
     // The app reads them, and it is over: no second time, whatever changes there.
     assert_eq!(*app(&kept).settings(), now);
     assert_eq!(catch_up::once(&kept.0, || panic!("not again")), None);

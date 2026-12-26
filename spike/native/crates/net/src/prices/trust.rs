@@ -242,7 +242,7 @@ impl Doubt {
             Doubt::Estimate { from } if from == "day1" => {
                 "Estimate: what it sold for in the last league's first days. poe.ninja has no price for this league yet.".into()
             }
-            Doubt::Estimate { .. } => "Rough estimate from the reference filter's tier for it. poe.ninja has no price for this league yet.".into(),
+            Doubt::Estimate { .. } => "Rough estimate from its loot filter tier. poe.ninja has no price for this league yet.".into(),
             Doubt::DropRate => "Far more than a card this common can be worth for how often it drops. Likely a few fake listings.".into(),
             Doubt::Spike { usual } => format!("Usually {}. A sudden step like this is often a few fake listings.", rates.price(*usual)),
             Doubt::OneDay { usual: Some(u) } => {

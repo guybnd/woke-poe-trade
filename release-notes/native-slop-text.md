@@ -1,0 +1,2 @@
+- **Less text:** explanations under settings, lists and switches are gone or behind a hover, and about 120 clumsy texts across the app are shorter and clearer.
+- **Fixes:** Boss runs, the Run timer, PoE 2 tablets and a hidden Chronicle of Atzoatl room no longer say something wrong.

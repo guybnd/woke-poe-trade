@@ -149,7 +149,7 @@ impl Special {
                 .child(first().text_color(gem_ink(r.colour)).child(r.support.clone())).child(cell(60.).num(SM).child(chance(best.chance()))).child(cell(90.).child(price(r.chaos))))))
             .child(div().text_size(XS).text_color(DIM).child(format!("{more}{} bad rolls: {bad}", best.bad)))
             .when(best.unpriced > 0., |d| d.child(foot(format!("{} of {}'s rolls have under {MIN_LISTINGS} poe.ninja listings and count as 0.", percent(best.unpriced), best.core))))
-            .child(foot(format!("{} supports and {} bad ones fit {skill} with {} (the game's own link rules). Odds are a community estimate: every outcome equally likely, bad ones included. GGG hasn't published them.", best.good, best.bad, best.core)))
+            .child(foot(format!("{} supports and {} bad ones fit {skill} with {}. Community odds: every outcome equally likely, bad ones too.", best.good, best.bad, best.core)))
             .into_any_element())
     }
 

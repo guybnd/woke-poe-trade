@@ -223,7 +223,7 @@ impl Panel {
             .map(|d| match state { Mine::On => d.child(icon('\u{f00c}', px(9.))), Mine::Mixed => d.child(div().w(px(7.)).h(px(2.)).bg(c(0x1a1206))), Mine::Off => d });
         let important = rooms.iter().filter(|r| r.important && r.row.is_some()).count();
         let mine = temple::my_temple(stats, rooms).map(|state| row().border_t_0().placed("my-temple").cursor_pointer().child(tick(state)).child(div().flex_1().bold().child("My temple")).child(count(important))
-            .tooltip(tip(format!("My temple ticks Tier 3 rooms, the Apex and any room poe.ninja prices at twice a usual Chronicle or more ({important} here). Untick to clear them.")))
+            .tooltip(tip(format!("Ticks Tier 3 rooms, the Apex and rooms worth at least twice a usual Chronicle on poe.ninja ({important} here). Untick to clear them.")))
             .on_click(cx.listener(|this, _, _, cx| this.tick_my_temple(cx))));
         let first = mine.is_none();
         let lines: Vec<AnyElement> = rooms.iter().enumerate().map(|(i, r)| {

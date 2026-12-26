@@ -22,7 +22,7 @@ pub(crate) fn bulk(on: bool, more_pages: bool) -> String {
 pub(crate) fn pricier(from: &Floor) -> String {
     let n = number_text(from.min);
     let price = match from.unit { "divine" => format!("{n} div"), "exalted" => format!("{n} ex"), _ => format!("{n}c") };
-    format!("The trade site hands back the cheapest 100 at most, and this search found more. Search again from {price} up and add those listings (one trade search).")
+    format!("Adds listings from {price} up. The trade site gives 100 per search at most. Uses one trade search.")
 }
 pub(crate) fn load_more(waits: bool, left: usize) -> String {
     if waits { return "The trade site asked Woke to slow down. Loading more is back when this reaches 0.".into() }
@@ -32,12 +32,12 @@ pub(crate) fn load_more(waits: bool, left: usize) -> String {
 pub(crate) fn failure(error: &str) -> String {
     match () {
         _ if wait_named(error).is_some() => "The trade site is limiting requests. Searching again too soon makes the wait longer.".into(),
-        _ if error.contains("JSON") => "Make sure the realm is not under maintenance. Also try clicking on the Browser button, you may need to complete a CAPTCHA there.".into(),
+        _ if error.contains("JSON") => "The realm may be under maintenance, or the site wants a CAPTCHA. Press Browser to check.".into(),
         _ => format!("Error: {error}"),
     }
 }
 pub(crate) const FAILED: &str = "Trade site request failed";
-pub(crate) const EXCHANGE: &str = "This item is available on the Currency Exchange Market";
+pub(crate) const EXCHANGE: &str = "Also on the Currency Exchange";
 pub(crate) const WAIT: &str = "The trade site asked Woke to slow down. Searching again sooner makes the wait longer, so Woke searches again by itself when this reaches 0.";
 
 #[cfg(test)]

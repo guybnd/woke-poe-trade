@@ -234,7 +234,7 @@ impl Odd {
 
     fn bad(&self, unknown: bool, search: Option<&NewItem>, cx: &mut Context<Self>) -> Div {
         let (name, help) = if unknown {
-            ("Unknown Item", "If this Item was introduced in this League, it will likely be supported in the next app update.")
+            ("Unknown Item", "If it is new this league, the next app update will likely add it.")
         } else {
             ("An error occurred while parsing the item", "This is probably a bug and you can report it on GitHub.")
         };

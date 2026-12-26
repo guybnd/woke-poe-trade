@@ -226,7 +226,7 @@ impl SetupWindow {
                     .child(div().text_color(DIM).child("You can also pick it later in the overlay's settings.")).into_any_element()
             } else if of["ids"].is_array() { self.drawn(poe2, "league", &self.pages[usize::from(poe2)][0], w, cx).into_any_element() } else { says_("Loading leagues…", DIM) });
         }
-        out.push(says_("The game is read in English: set the game client to English for price checks and the tools that read its log.", FAINT));
+        out.push(says_("Set the game to English: price checks and the tools that read its log need it.", FAINT));
         out
     }
     fn ready(&self, now: &Now) -> Vec<AnyElement> {
@@ -265,7 +265,7 @@ impl Render for SetupWindow {
             0 => self.game(&now, cx),
             1 => self.league(&now, w, cx),
             2 => {
-                let mut out = vec![head("Which tools do you want?"), says_("Switched-off tools don't load, don't take hotkeys and don't poll anything. Price check is always on.", DIM)];
+                let mut out = vec![head("Which tools do you want?"), says_("Switched-off tools don't run or take hotkeys. Price check is always on.", DIM)];
                 if now.both(self.poe2) { out.push(says_(format!("These are {}'s tools. Tools only {} has are in Settings while you play it.", NAMES[usize::from(self.poe2)], NAMES[usize::from(!self.poe2)]), FAINT)) }
                 out.push(self.drawn(self.poe2, "tools", &self.pages[usize::from(self.poe2)][1], w, cx).mx(px(-26.)).into_any_element());
                 out

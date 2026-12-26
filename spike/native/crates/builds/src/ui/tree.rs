@@ -137,7 +137,7 @@ impl TreeView {
                     }))
             }));
         }
-        list = list.children(none.then(|| div().pt(px(8.)).text_color(DIM).child("Nothing in this tree says that."))).child(small(m.foot(self.held, t)).pt(px(8.)));
+        list = list.children(none.then(|| div().pt(px(8.)).text_color(DIM).child("Nothing in this tree says that."))).children(Some(m.foot(self.held, t)).filter(|f| !f.is_empty()).map(|f| small(f).pt(px(8.))));
         div().placed("tree-side").flex().flex_col().flex_none().w(px(304.)).min_h_0().px(px(PAD)).py(px(8.)).border_l_1().border_color(LINE)
             .child(search(&self.query, 0., w, cx)).children(found.map(|n| dim(format!("{n} {} lit on the tree", if n == 1 { "node" } else { "nodes" })).pt(px(4.)))).child(list).into_any_element()
     }

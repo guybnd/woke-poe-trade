@@ -1148,7 +1148,7 @@ impl Panel {
         if l.bulk && wide { out.push((format!("{} bulk {}", some(t.bulk_sellers, "No"), if t.bulk_sellers == 1 { "seller" } else { "sellers" }), DIM)) }
         if t.hidden > 0 && wide { out.push((format!("{} hidden by your Valdo Has / Not", t.hidden), DIM)) }
         if l.keep && wide && t.loaded > t.keeps { out.push((format!("{} without the keep mod hidden", t.loaded - t.keeps), DIM)) }
-        (!out.is_empty()).then(|| div().placed("foot").tooltip(tip("Prices come from the cheapest listings the trade site returned")).pt(px(5.)).flex().flex_wrap().justify_end().gap_x(px(10.)).num(XS).children(out.into_iter().map(|(words, ink)| div().text_color(ink).child(words))))
+        (!out.is_empty()).then(|| div().placed("foot").pt(px(5.)).flex().flex_wrap().justify_end().gap_x(px(10.)).num(XS).children(out.into_iter().map(|(words, ink)| div().text_color(ink).child(words))))
     }
     pub(crate) fn results(&self, _: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let l = self.listings.as_ref()?;
@@ -1215,7 +1215,7 @@ impl Panel {
             })
             .when(l.keep && settled, |d| {
                 let all = total.is_some_and(|n| t.loaded as f64 >= n);
-                d.child(self.notice_of(format!("The trade site can't search for this mod, so Keep only filters the listings already loaded: {} of the {} {} {} it.{}",
+                d.child(self.notice_of(format!("Keep only: {} of the {} {} {} it.{}",
                     if t.keeps > 0 { t.keeps.to_string() } else { "none".into() }, t.loaded, if all { "listings the search found" } else { "loaded" }, if t.keeps == 1 { "has" } else { "have" },
                     if self.floor().is_some() { " Pricier loads more." } else { "" })).children(l.said(Spot::Keep).map(|n| n.ml(px(0.)))))
             })

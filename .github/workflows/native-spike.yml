@@ -30,6 +30,8 @@ jobs:
             spike/native/target
           key: native-check-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
           restore-keys: native-check-
+      - name: The words a player reads are short and plain
+        run: node --test tools/test/words.test.mjs
       - run: cargo check --workspace --all-targets
   press:
     concurrency:

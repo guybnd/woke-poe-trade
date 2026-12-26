@@ -28,7 +28,7 @@ const BONE: char = '\u{f5d7}';
 /// The sign of all slots.
 const CHILD: char = '\u{f1ae}';
 const SLOTS: [(&str, &str); 5] = [("", "All slots"), ("Head", "Head"), ("Torso", "Torso"), ("Upper Limb", "Upper"), ("Lower Limb", "Lower")];
-const TIERS: &str = "Rows show the version for the area level of your last zone; which version drops where isn't published.\n- **Lesser** in the acts\n- **Plain** in maps up to area level 77\n- **Greater** from area level 78\n- Hover a row for every version; left-click it for prices and sources";
+const TIERS: &str = "Rows show the version for your last zone's area level. GGG hasn't published these, so they are a guess:\n- **Lesser** in the acts\n- **Plain** in maps up to area level 77\n- **Greater** from area level 78\n\nHover a row for every version. Left-click it for prices and sources.";
 /// Fewer letters find nothing.
 const LETTERS: usize = 3;
 /// A line of a version's words, and the words before it.
