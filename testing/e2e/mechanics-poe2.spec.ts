@@ -45,8 +45,12 @@ test("PoE 2's league mechanics: its own list, prices and tips", async ({ overlay
   await expect(panel.locator('[data-guide-version]')).toHaveCount(0)
   await overlay.snap('poe2 mechanics breach')
   await rail.getByRole('tab', { name: /Delirium|DLR/ }).click()
-  await expect(panel.getByText(/Potent ones from area level 65/)).toBeVisible()
+  await expect(panel.getByText(/Potent ones need area level 65/)).toBeVisible()
   await overlay.snap('poe2 mechanics delirium')
+  // You defer what you can't afford yet, not the cheap rewards.
+  await rail.getByRole('tab', { name: 'Ritual' }).click()
+  await expect(panel.getByText(/Omen too expensive\? Defer it/)).toBeVisible()
+  await overlay.snap('poe2 mechanics ritual')
 })
 
 test('A fresh PoE 2 League mechanics panel opens clear of the tool rail at 1920x1080', async ({ overlay }) => {
