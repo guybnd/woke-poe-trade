@@ -7,6 +7,7 @@ pub mod death_mods;
 pub mod deaths;
 mod desk;
 pub mod feature;
+pub mod glance;
 pub use desk::{Change, Shown};
 pub mod history;
 pub mod listing;

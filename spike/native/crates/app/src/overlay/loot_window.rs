@@ -146,14 +146,13 @@ impl Overlay {
 
     pub(super) fn loot_drawn(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let w = self.loot_up.as_ref().filter(|_| self.active && self.loot_seen(cx))?;
-        let front = self.layers.in_front(Layer::Loot);
+        let me = cx.entity().downgrade();
         let b = self.loot_standing(screen);
         let edge = |id: &'static str, x: i8, y: i8, cursor: CursorStyle| div().id(id).absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, cx.listener(move |this, e, _, cx| { this.grab_loot(Some(Sides { x, y }), e, cx); cx.stop_propagation() }));
         use CursorStyle::{ResizeLeftRight as ACROSS, ResizeUpDown as DOWN, ResizeUpLeftDownRight as FALLS, ResizeUpRightDownLeft as RISES};
         let z = self.panel_zoom();
         let lifted = self.drag.as_ref().is_some_and(|d| d.moving && matches!(d.loot, Some(None)));
         let window = div().absolute().left(b.origin.x).top(b.origin.y).w(b.size.width).h(b.size.height).occlude()
-            .when(!front, |d| d.capture_any_mouse_down(cx.listener(|this, _, _, cx| this.raise(Layer::Loot, cx))))
             .when(lifted, |d| d.child(woke_window::lifted(z)))
             .child(woke_ui::look::panel(z, div().relative().size_full().child(w.editor.clone()).children(w.next_time.as_ref().map(|n| super::dock::next_time_line(&n.0).top(px(44.))))))
             .when(w.small.is_none(), |d| d
@@ -166,7 +165,7 @@ impl Overlay {
                 .child(edge("loot-top-right", 1, -1, RISES).right_0().top_0().size(px(7.)))
                 .child(edge("loot-bottom-left", -1, 1, RISES).left_0().bottom_0().size(px(14.)))
                 .child(edge("loot-corner", 1, 1, FALLS).right_0().bottom_0().size(px(14.))));
-        Some(window.into_any_element())
+        Some(window.child(woke_window::pressed(move |_, cx| { let _ = me.update(cx, |this, cx| this.raise(Layer::Loot, cx)); })).into_any_element())
     }
 }
 

@@ -3,7 +3,7 @@ use super::look::{Choice, Group, Led, Look, Tone};
 use super::row::{self, For, Row};
 use super::shelf::{self, Side};
 use super::notes::{Back, Note, Own, Place};
-use super::{Core, Id, PlayEvent, Spot};
+use super::{Core, Id, PlayEvent, PopSize, Spot};
 use crate::{DIM, FAINT, PANEL, SLOT_LINE, Shared, caps, carved, glyph, tool_icon};
 use gpui::*;
 use gpui::prelude::FluentBuilder as _;
@@ -171,6 +171,11 @@ impl Ink {
         let (play, tool, name, now) = (self.play.clone(), self.id, SharedString::from(name.to_string()), now.to_string());
         move |w, cx| { let _ = play.update(cx, |p, cx| p.open_box(tool, name.clone(), &now, words, w, cx)); }
     }
+    /// The same on a summary, where a click elsewhere takes that away and a drag moves it.
+    pub fn does_there(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
+        let tell = self.tells(act, arg);
+        d.placed(id).cursor_pointer().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_click(move |_, _, cx| { cx.stop_propagation(); tell(cx) })
+    }
     /// The same for a part that has its own click.
     pub fn tells(&self, act: &str, arg: &str) -> impl Fn(&mut App) + use<> {
         let (play, tool, act, arg) = (self.play.clone(), self.id, act.to_string(), arg.to_string());
@@ -185,9 +190,10 @@ mod marks;
 mod marks_test;
 mod pinned;
 mod popped;
+use popped::Float;
 mod typing;
 
-enum Drag { Row { grab: Point<Pixels>, from: Point<Pixels>, moving: bool }, Pin { id: Id, grab: Point<Pixels>, live: Option<super::pins::Spot> }, Fade(Id) }
+enum Drag { Row { grab: Point<Pixels>, from: Point<Pixels>, moving: bool }, Pin { id: Id, grab: Point<Pixels>, live: Option<super::pins::Spot> }, Fade(Id), /** By its top centre. */ Float { of: Float, grab: Point<Pixels>, from: Point<Pixels>, live: Option<(f32, f32)> }, /** The summary's corner. */ Corner { id: Id, had: Option<PopSize>, was: Size<Pixels>, from: Point<Pixels>, live: Option<PopSize> } }
 
 /// A wheel's notch, where Windows scrolls one line for it.
 const NOTCH: f32 = 16.;
@@ -228,6 +234,13 @@ pub struct Play {
     /// Where each pin was laid out, and its slider.
     pins: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
     range: Rc<Cell<Bounds<Pixels>>>,
+    /// Where the summary and the bars were laid out; where one was just dragged to, until its tool says so too: that
+    /// is what it said before; and that the press now ending was such a drag.
+    floats: Rc<RefCell<HashMap<Float, Bounds<Pixels>>>>,
+    carried: HashMap<Float, (Option<(f32, f32)>, (f32, f32))>,
+    /// The summary's size, the same way.
+    resized: Option<(Id, Option<PopSize>, PopSize)>,
+    was_drag: bool,
     /// Pinned from a row low on the screen: it stands above this, once its height is known.
     above: Option<(Id, Pixels)>,
     /// The box on a card that has the keyboard.
@@ -275,7 +288,7 @@ impl Play {
         cx.subscribe(&popups, |this, _, did: &Did, cx| this.menu_did(did, cx)).detach();
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], lifted: Rc::default(), front: vec![], hovered: false, hung: vec![], pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), popups: popups.clone(), pressed: None, menu_of: None, menu_known: false, undos: vec![], window: None, alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], lifted: Rc::default(), front: vec![], hovered: false, hung: vec![], pins: Rc::default(), floats: Rc::default(), carried: HashMap::new(), resized: None, was_drag: false, range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), popups: popups.clone(), pressed: None, menu_of: None, menu_known: false, undos: vec![], window: None, alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -444,6 +457,8 @@ impl Play {
         self.with(cx, |c| c.act(id, act, if sum < 0. { "1" } else { "-1" }));
     }
     fn drag_to(&mut self, at: Point<Pixels>, screen: Size<Pixels>, cx: &mut Context<Self>) {
+        if matches!(self.drag, Some(Drag::Float { .. })) { return self.drag_float(at, screen, cx) }
+        if matches!(self.drag, Some(Drag::Corner { .. })) { return self.drag_corner(at, cx) }
         if !matches!(self.drag, Some(Drag::Row { .. })) { return self.drag_pin(at, screen, cx) }
         let Some(Drag::Row { grab, from, moving }) = &mut self.drag else { return };
         if !*moving && f32::from(at.x - from.x).hypot(f32::from(at.y - from.y)) < DRAG_FROM { return }
@@ -455,6 +470,8 @@ impl Play {
     fn drop(&mut self, cx: &mut Context<Self>) {
         match self.drag.take() {
             Some(Drag::Row { moving: true, .. }) => self.with(cx, |c| c.world.say(PlayEvent::Changed)),
+            Some(Drag::Float { of, live, .. }) => self.put_float(of, live, cx),
+            Some(Drag::Corner { id, had, live, .. }) => self.put_corner(id, had, live, cx),
             Some(Drag::Pin { id, live, .. }) => self.with(cx, |c| { c.dragged = None; if let Some(to) = live { c.put_pin(id, to) } }),
             _ => {}
         }
@@ -976,7 +993,8 @@ impl Render for Play {
         let (row, popups) = seen.then(|| self.row(screen, window, cx)).flatten().unzip();
         let notes = self.notes(screen, window, cx);
         let menu = self.grip_layer(screen, cx);
-        let summary = self.summary(seen, window, cx);
+        let summary = self.summary(seen, screen, window, cx);
+        let bars = if seen { self.bars_drawn(screen, cx) } else { vec![] };
         let pins = if seen { self.pins_drawn(screen, window, cx) } else { vec![] };
         // Only to look at: the mouse there is the game's.
         let kept = self.core.kept().filter(|_| seen).map(|k| {
@@ -985,7 +1003,7 @@ impl Render for Play {
             div().absolute().left(ink.px(k.r.0)).top(ink.px(k.r.1)).w(ink.px(k.r.2)).h(ink.px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(popups.into_iter().flatten()).child(summary).children(notes).children(menu).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx)).children(self.press_elsewhere(cx)).children(self.left_yet(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(bars).children(row).children(popups.into_iter().flatten()).child(summary).children(notes).children(menu).child(self.popups.clone()).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx)).children(self.press_elsewhere(cx)).children(self.left_yet(cx))
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }

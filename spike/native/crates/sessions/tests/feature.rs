@@ -194,17 +194,28 @@ fn a_map_you_just_left() {
         let home = |s: i64| ago(s, &area("HideoutFelled", 60, 1));
         let say = |l: &[String]| all.log_lines("a", l, line_time, 9);
         say(&[ago(900, &area(id, 80, 50)), ago(899, &if two { format!("[SCENE] Set Source [{name}]") } else { format!(": You have entered {name}.") }), ago(850, ": Zed has been slain.")]);
-        until("in it", &h, |s| s.live.is_some());
+        let s = until("in it", &h, |s| s.here.is_some());
+        let here = s.here.as_ref().unwrap();
+        assert!((here.run.name.as_str(), here.run.deaths, here.usual) == (name, 1, None) && here.since == Some(here.run.entered_at) && s.live.is_some());
+        assert_eq!(here.ms(here.run.entered_at + 65_000), 65_000);
         assert!(h.state().unwrap().after.is_none());
         say(&[home(780)]);
         let s = until("left", &h, |s| s.after.is_some());
+        assert!(s.here.is_none() && s.going.hub);
         let a = s.after.as_ref().unwrap();
         assert_eq!((a.run.name.as_str(), a.run.map_ms, a.run.deaths, a.usual, a.last.as_ref().map(|l| l.1)), (name, 120_000, 1, None, Some(6 * MIN * 1000)));
         // It isn't saved before the next one, and listed all the same.
         assert_eq!((s.maps.len(), s.all.as_ref().unwrap().len(), s.all.as_ref().unwrap()[0].entered_at, s.all.as_ref().unwrap()[0].league.as_deref()), (2, 3, a.run.entered_at, Some("Mirage")));
         // Back in through its portal, and out again: the whole of it.
         say(&[ago(700, &area(id, 80, 50))]);
-        until("back in", &h, |s| s.after.is_none());
+        let s = until("back in", &h, |s| s.after.is_none());
+        let here = s.here.as_ref().unwrap();
+        assert_eq!(here.ms(here.since.unwrap() + 1_000), 121_000, "its time goes on where it was");
+        // AFK it stands still.
+        say(&[ago(660, ": AFK mode is now ON. Autoreply \"This player is AFK.\"")]);
+        assert_eq!(until("AFK", &h, |s| s.going.afk).here.as_ref().unwrap().since, None);
+        say(&[ago(660, ": AFK mode is now OFF.")]);
+        until("back", &h, |s| !s.going.afk);
         say(&[home(640)]);
         assert_eq!(until("out again", &h, |s| s.after.is_some()).after.as_ref().unwrap().run.map_ms, 180_000);
         // From one straight into the next there is nothing to say; that one counts by now.
@@ -221,7 +232,7 @@ fn a_map_you_just_left() {
         until("once more", &h, |s| s.after.is_some());
         app.change(&mut |v| v["widgets"][0]["afterMap"] = false.into());
         all.settings(&|_| true);
-        until("off", &h, |s| s.after.is_none());
+        until("off", &h, |s| !s.desk.after);
         app.change(&mut |v| v["widgets"][0]["skipAreas"] = json!([name]));
         app.change(&mut |v| v["widgets"][0]["afterMap"] = true.into());
         all.settings(&|_| true);
@@ -229,6 +240,16 @@ fn a_map_you_just_left() {
         say(&[ago(60, &area(id, 80, 54)), home(30)]);
         until("not counted", &h, |s| s.all.as_ref().unwrap().len() == 7);
         assert!(h.state().unwrap().after.is_none(), "{game:?}");
+        say(&[ago(20, &area(id, 80, 55))]);
+        until("in a vault", &h, |s| s.all.as_ref().unwrap().len() == 7 && !s.going.hub);
+        assert!(h.state().unwrap().here.is_none(), "{game:?}");
+        // Net worth's run, as it's written.
+        let c = format!("net-worth{}", if two { "-poe2" } else { "" });
+        app.has(&format!("{c}/Mirage-run-glance"), json!({ "league": "Mirage", "maps": 2, "profitChaos": 40, "startAt": 5, "at": 6 }));
+        all.told(topics::DOC, &json!({ "collection": c, "key": "Mirage-run-glance" }));
+        assert_eq!(until("a run", &h, |s| s.desk.run.is_some()).desk.run.as_ref().unwrap().profit, 40.);
+        h.act(Do::Set("glancePos", json!({ "x": 0.2, "y": 0.1 })));
+        until("moved", &h, |_| app.settings.lock().unwrap()["widgets"][0]["glancePos"]["x"] == 0.2);
         assert!(all.stop(Duration::from_secs(5)));
     }
 }

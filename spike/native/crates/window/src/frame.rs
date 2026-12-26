@@ -31,6 +31,10 @@ const NOTE_ROOM: f64 = 80.;
 /// "Next time: Alt + G from the game" (shared/key-peek.ts).
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
+/// Hears a press anywhere in the window it is the last child of: its buttons, lists and boxes keep the mouse
+/// from what lies under them (`occlude`), so the window itself wouldn't hear of it. Not one on a menu over it.
+pub fn pressed(f: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement { div().absolute().top_0().left_0().size_full().capture_any_mouse_down(move |_, w, cx| f(w, cx)) }
+
 /// What a window tells whoever has them all.
 pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Away, Settings, ToGame, /** It went out of sight with a note still up. */ Left(NoteLeft), /** It has a new note. */ Noted }
 /// The mouse is down on the title bar (None) or on edges.
@@ -588,7 +592,7 @@ impl Render for Frame {
                 .children(self.next_time.as_ref().map(|n| div().absolute().top(px(self.bar() + 4.)).right(px(6.)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(3.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.)).body(XS).whitespace_nowrap().child(crate::site::over()).child("Next time:").child(keys(&n.0)).child(n.1)))
                 .children(note).child(crate::site::inside(None)).child(self.popups.clone())
         };
-        let (cell, me) = (self.drawn.clone(), cx.entity().downgrade());
+        let (cell, me, raised) = (self.drawn.clone(), cx.entity().downgrade(), cx.entity().downgrade());
         let measure = canvas(move |b, w, cx| if cell.replace(b) != b {
             // Held by its middle or its foot it stands elsewhere now, and what lies under it is told where it is.
             w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); });
@@ -600,16 +604,16 @@ impl Render for Frame {
             .when(carried, |d| d.rounded(px(4.)).shadow(vec![shadow(0., 14., 32., 0., ca(0, 0.65), false), shadow(0., 3., 8., 0., ca(0, 0.5), false)]))
             // Its height isn't known before it was drawn once, and with that its place.
             .when(h.is_none() && was == px(0.) && a.hold.y != 0., |d| d.opacity(0.))
-            .capture_any_mouse_down(cx.listener(|f, _, w, cx| {
+            .child(div().relative().child(if self.body.options() { woke_ui::look::own_panel(z as f32, inside) } else { woke_ui::look::panel(z as f32, inside) })
+                .when(!small, |d| d.children(self.edges(cx)).child(grips())))
+            .children(under.map(|u| woke_ui::look::panel(z as f32, div().w(own(w)).h(px(self::under())).pt(px(UNDER_GAP)).flex().flex_col().justify_center().text_color(FG).child(u))))
+            .child(measure).children(self.holds(cx)).children(self.ears(cx))
+            .child(pressed(move |w, cx| { let _ = raised.update(cx, |f, cx| {
                 cx.emit(FrameEvent::Raised);
                 // What was pressed may take the keyboard after this.
                 let focus = f.body.focus(cx);
                 if !focus.contains_focused(w, cx) { w.focus(&focus, cx) }
-            }))
-            .child(div().relative().child(if self.body.options() { woke_ui::look::own_panel(z as f32, inside) } else { woke_ui::look::panel(z as f32, inside) })
-                .when(!small, |d| d.children(self.edges(cx)).child(grips())))
-            .children(under.map(|u| woke_ui::look::panel(z as f32, div().w(own(w)).h(px(self::under())).pt(px(UNDER_GAP)).flex().flex_col().justify_center().text_color(FG).child(u))))
-            .child(measure).children(self.holds(cx)).children(self.ears(cx));
+            }); }));
         window
     }
 }

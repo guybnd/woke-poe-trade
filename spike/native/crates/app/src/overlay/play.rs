@@ -97,6 +97,7 @@ impl Overlay {
             look::Window::New(kind) => (None, Some(kind.to_owned())),
         };
         self.say(format!("opened from its icon: {}{}", kind.as_deref().unwrap_or("nothing, its window is gone"), if id.is_none() { ", for the first time" } else { "" }));
+        if kind.is_some() { self.picked_in_play(cx) }
         match kind.as_deref() {
             // It brings the overlay up itself.
             Some("woke-loot-filter") => return self.open_loot_at(None, window, cx),
@@ -107,7 +108,8 @@ impl Overlay {
     }
     fn open_page(&mut self, page: &str, cx: &mut Context<Self>) {
         // It is only a part of its page there.
-        if page == "Icon row" { self.settings_at(serde_json::json!({ "page": page, "find": page }), cx) } else { self.settings_page(Some(page), cx) }
+        if page.starts_with("woke-") { self.settings_at(serde_json::json!({ "kind": page }), cx) }
+        else if page == "Icon row" { self.settings_at(serde_json::json!({ "page": page, "find": page }), cx) } else { self.settings_page(Some(page), cx) }
         if !self.active { platform::open_overlay_now() }
     }
 }

@@ -484,20 +484,20 @@ impl gpui::Render for Behind {
         gpui::div().absolute().inset_0().bg(gpui::rgb(0x20242a)).children(self.game.clone().map(|g| gpui::img(g).absolute().top_0().left_0().size_full())).child(self.dock.clone())
     }
 }
-/// The summary of a map, as you come out of it: drawn, clear of what you play by, and a click on it.
+/// The bar while you're in a map, and its summary as you come out of it: drawn, clear of what you play by, put elsewhere and dismissed.
 fn after(p: &mut Play) {
     use gpui::AppContext as _;
     let (id, name, other) = if p.poe2 { ("MapRiverhold", "Riverhold", ("MapSump", "Sump")) } else { ("MapWorldsStrand", "Strand", ("MapWorldsDunes", "Dunes")) };
     let level = if p.poe2 { 79 } else { 83 };
     let entered = |n: &str| if p.poe2 { format!("[SCENE] Set Source [{n}]") } else { format!(": You have entered {n}.") };
-    let from = now_ms() / 1000 * 1000 - 40 * MIN;
+    // The last of them goes on for three minutes now.
+    let from = now_ms() / 1000 * 1000 - 1640 * 1000;
     let (mut lines, mut t) = (vec![], from);
     for (i, secs) in [231, 198, 305, 187, 244].into_iter().enumerate() {
         let (id, name) = if i == 4 { other } else { (id, name) };
         lines.extend([at(t, &area(id, level, 40 + i as i64)), at(t + 1000, &entered(name)), at(t + secs * 1000, &area("HideoutFelled", 60, 1))]);
         t += secs * 1000 + 60_000;
     }
-    let last = t;
     let more = if p.poe2 { vec!["Alva: We're not alone."] } else { vec!["Einhar, Beastmaster: Ha! You are captured, stupid beast.", "Sister Cassia: Watch out!"] };
     lines.extend([at(t, &area(id, level, 60)), at(t + 1000, &entered(name))]);
     lines.extend(more.iter().map(|m| at(t + 20_000, m)));
@@ -520,6 +520,43 @@ fn after(p: &mut Play) {
     });
     p.r.settle();
     assert!(p.r.find("summary").is_none());
+    let look = |p: &mut Play| { p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| c.tick(now_ms() as f64)))); p.r.settle(); p.r.names().into_iter().find(|n| n.starts_with("tool-bar")) };
+    let set = |p: &mut Play, k: &str, v: Value| p.app.change(&mut |s| s["widgets"][0][k] = v.clone());
+    let bar = look(p).expect("no bar in a map");
+    // The words of it that can be asked for: the map and the session's maps are on it, and the time counts.
+    let time = |p: &mut Play| { look(p); p.r.names().into_iter().find(|n| n.len() == 4 && n.as_bytes()[1] == b':').expect("no time on the bar") };
+    let first = time(p);
+    assert!(p.r.find(name).is_some() && p.r.find("6 maps").is_some(), "{:?}", p.r.names());
+    std::thread::sleep(Duration::from_millis(1100));
+    assert!(time(p) > first, "{first}: it stands still");
+    let b = p.r.at(&bar);
+    assert!((f32::from(b.center().x) - 960.).abs() < 1. && b.bottom() < px(100.), "{b:?}");
+    p.r.shot("bar");
+    set(p, "glanceFields", json!(["map", "time", "deaths", "mechanics", "maps", "profit", "perHour", "total", "avg", "last"]));
+    p.until("all on it", |s, _| s.desk.glance.has(woke_sessions::glance::Field::Deaths));
+    look(p);
+    p.r.shot("bar-all");
+    // Net worth's strategy run stands there instead of the session.
+    let c = format!("net-worth{}", if p.poe2 { "-poe2" } else { "" });
+    p.app.docs.lock().unwrap().insert(format!("{c}/Mirage-run-glance"), json!({ "league": "Mirage", "maps": 4, "profitChaos": 1260, "divine": 180, "startAt": from, "at": t - 1000, "timeTo": t - 1000, "time": { "map": 1_165_000, "play": 0, "hub": 300_000, "off": 0 } }));
+    p.all.told(topics::DOC, &json!({ "collection": c, "key": "Mirage-run-glance" }));
+    p.until("a run", |s, _| s.desk.run.is_some());
+    look(p);
+    p.r.shot("bar-run");
+    // With the overlay open it's put elsewhere, and its cog opens its settings.
+    let state = |p: &mut Play, active: bool| { p.r.with(|_, _, cx| d.update(cx, |d, cx| d.state(true, active, false, cx))); p.r.settle() };
+    state(p, true);
+    let b = p.r.at(&bar);
+    p.r.hover(b.center());
+    p.r.shot("bar-open");
+    p.r.drag(b.center(), b.center() + point(px(-300.), px(60.)));
+    p.until("the bar moved", |s, _| s.desk.glance.at.is_some());
+    let now = p.r.at(&bar);
+    assert!((f32::from(now.center().x) - 660.).abs() < 2. && (f32::from(now.top() - b.top()) - 60.).abs() < 2., "{b:?} {now:?}");
+    state(p, false);
+    set(p, "glance", json!(false));
+    p.until("turned off", |s, _| !s.desk.glance.on);
+    assert!(look(p).is_none(), "{}: a bar that is off", p.r.tag);
     p.all.log_lines("a", &[at(t + 172_000, &area("HideoutFelled", 60, 1))], |l| line_time(l), 1);
     p.until("left", |s, _| s.after.is_some());
     let a = p.h.state().unwrap().after.clone().unwrap();
@@ -536,15 +573,58 @@ fn after(p: &mut Play) {
     p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| { let now = c.world.now; c.tick(now) })));
     for i in [1, 2] { let b = p.r.at(&format!("after-bar-{i}")).center(); p.r.hover(b); p.r.settle() }
     p.r.shot("after-bar");
-    p.r.click("summary");
-    p.until("Sessions, at that map", |_, a| *a.opened.lock().unwrap() == [(KIND.to_string(), json!({ "tab": format!("map:{last}") }))]);
+    // Dragged, it stays up and stands there from then on.
+    let (b, grip) = (p.r.at("summary"), p.r.at("summary-title").center());
+    p.r.drag(grip, grip + point(px(500.), px(-200.)));
+    p.until("the summary moved", |s, a| s.desk.after_at.is_some() && a.settings()["widgets"][0]["chipPos"]["x"].is_number());
+    let now = p.r.at("summary");
+    assert!((f32::from(now.left() - b.left()) - 500.).abs() < 2. && (f32::from(now.top() - b.top()) + 200.).abs() < 2., "{b:?} {now:?}");
+    p.r.shot("after-moved");
+    // Its corner makes it bigger, from the middle, and it stays so.
+    let (b, grip) = (now, p.r.at("summary-grip").center());
+    p.r.drag(grip, grip + point(px(60.), px(80.)));
+    p.until("the size kept", |s, a| s.desk.after_size.is_some() && a.settings()["widgets"][0]["chipSize"]["h"].is_number());
+    let now = p.r.at("summary");
+    assert!((f32::from(now.size.width - b.size.width) - 120.).abs() < 2. && (f32::from(now.size.height - b.size.height) - 80.).abs() < 2. && (now.center().x - b.center().x).abs() < px(2.), "{b:?} {now:?}");
+    p.r.shot("after-big");
+    // Sideways only, its height stays; back up to what is in it, that is its height.
+    let grip = p.r.at("summary-grip").center();
+    p.r.drag(grip, grip + point(px(-60.), px(4.)));
+    p.until("narrower", |s, _| s.desk.after_size.is_some_and(|z| (z.wide - f32::from(b.size.width)).abs() < 2.));
+    assert!((p.r.at("summary").size.height - now.size.height).abs() < px(2.));
+    let grip = p.r.at("summary-grip").center();
+    p.r.drag(grip, grip + point(px(0.), px(-150.)));
+    p.until("lower", |s, _| s.desk.after_size.is_some_and(|z| z.tall.is_some_and(|t| t < 200.)));
+    assert!((p.r.at("summary").size.height - b.size.height).abs() < px(2.));
+    // Its cog says what can be done with it. Turned off there, Undo brings it back.
+    let shown = |s: &Value| s["widgets"][0]["afterMap"] != false;
+    p.r.click("summary-cog");
+    p.r.wait("pop-off");
+    p.r.shot("after-cog");
+    p.r.click("pop-off");
+    p.until("turned off", |s, a| !s.desk.after && !shown(&a.settings()));
     p.r.gone("summary");
-    // Its row is there before the next map begins.
-    p.r.with(|s, _, _| s.over = None);
-    p.r.open(0, Some(json!({ "tab": format!("map:{last}") })));
-    p.r.wait(&format!("map-{last}"));
-    p.r.wait("fate");
-    p.r.shot("after-opened");
+    p.r.shot("after-off");
+    p.r.click("button undo");
+    p.until("on again", |s, a| s.desk.after && shown(&a.settings()));
+    // Its settings.
+    let said: std::rc::Rc<std::cell::RefCell<Vec<String>>> = Default::default();
+    let hear = said.clone();
+    p.r.with(|_, _, cx| cx.subscribe(&d, move |_, _, e: &woke_dock::play::PlayEvent, _| if let woke_dock::play::PlayEvent::Settings(to) = e { hear.borrow_mut().push(to.clone()) }).detach());
+    let again = |p: &mut Play| { on(p, false); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| { c.world.pop("session-analytics", 60_000.); c.act("session-analytics", "bar-left", "") }))); p.r.wait("summary"); state(p, true) };
+    again(p);
+    assert!(p.r.find("pop-off").is_none());
+    p.r.click("summary-cog");
+    p.r.wait("pop-settings");
+    p.r.click("pop-settings");
+    p.r.gone("summary");
+    assert_eq!(*said.borrow(), [KIND]);
+    state(p, false);
+    again(p);
+    // A click takes it away and opens nothing.
+    p.r.click("summary");
+    p.r.gone("summary");
+    assert!(p.app.opened.lock().unwrap().is_empty());
 }
 
 /// Over the game: the icon while a session goes on, and its card.

@@ -4,6 +4,7 @@
 //! over the game only needs what a session earned.
 use crate::death_mods::{self, Mods};
 use crate::feature::{KIND, Sessions, suffix};
+use crate::glance::{self, Glance, RunNow};
 use crate::rates::RateTime;
 use crate::sales::Sold;
 use crate::saved::rows;
@@ -13,6 +14,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
+use woke_dock::play::PopSize;
 use woke_feature::{Cx, Lane};
 use woke_net::prices::units::Rates;
 use woke_play::areas::Rules;
@@ -32,8 +34,14 @@ pub struct Shown {
     pub range: Range,
     /// Map history lists vaults too.
     pub vaults: bool,
-    /// A summary over the game after each map.
+    /// A summary over the game after each map: how long it stays (0: until the next), and where.
     pub after: bool,
+    pub after_secs: f64,
+    pub after_at: Option<(f32, f32)>,
+    pub after_size: Option<PopSize>,
+    /// The bar over the game, and the strategy run that goes on.
+    pub glance: Glance,
+    pub run: Option<Arc<RunNow>>,
     /// Its window's name, if the player gave it one, and its key.
     pub title: Option<String>,
     pub hotkey: Option<String>,
@@ -59,7 +67,7 @@ pub struct Shown {
 impl Default for Shown {
     fn default() -> Shown {
         Shown {
-            league: String::new(), rules: Arc::new(Rules::poe1()), rates: Rates::default(), time: RateTime::default(), range: Range::League, vaults: false, after: true, title: None, hotkey: None, open: false, gains: Arc::default(), sold: None,
+            league: String::new(), rules: Arc::new(Rules::poe1()), rates: Rates::default(), time: RateTime::default(), range: Range::League, vaults: false, after: true, after_secs: AFTER_SECS, after_size: None, after_at: None, glance: Glance::default(), run: None, title: None, hotkey: None, open: false, gains: Arc::default(), sold: None,
             farmed: Arc::default(), farming: None, farming_error: String::new(), exported: String::new(), mods: None, mods_key: None,
         }
     }
@@ -70,6 +78,7 @@ pub(crate) struct Desk { pub shown: Shown, /** The map's instance whose mods are
 /// On its way to a game's files, or failed and waiting for Try again.
 struct Unsaved { n: u64, poe2: bool, op: &'static str, args: Value, /** Why it couldn't be saved. */ why: Option<String> }
 
+const AFTER_SECS: f64 = 8.;
 /// The first wait before sales that couldn't be read are looked for again, and the longest.
 const SOLD_WAIT: Duration = Duration::from_secs(3);
 const SOLD_WAIT_MOST: Duration = Duration::from_secs(120);
@@ -93,12 +102,15 @@ impl Sessions {
         s.time = RateTime::of(&all);
         (s.range, s.vaults) = (Range::of(&tool["range"]), tool["historySkipped"] == true);
         s.after = tool["afterMap"] != false;
+        s.after_size = tool["chipSize"]["w"].as_f64().map(|w| PopSize::new(w as f32, tool["chipSize"]["h"].as_f64().map(|h| h as f32)));
+        (s.after_secs, s.after_at) = (tool["chipSeconds"].as_f64().filter(|n| *n >= 0.).unwrap_or(AFTER_SECS), glance::spot(&tool["chipPos"]));
+        s.glance = Glance::of(&tool);
         (s.title, s.hotkey) = (word(&tool["wmTitle"]), word(&tool["hotkey"]));
     }
     /// Another game or league: what was read is the other one's.
     pub(crate) fn turned(&mut self, cx: &mut Cx<Self>) {
         let s = &mut self.desk.shown;
-        (s.gains, s.sold, s.farmed, s.farming, s.mods) = (Arc::default(), None, Arc::default(), None, None);
+        (s.gains, s.sold, s.farmed, s.farming, s.mods, s.run) = (Arc::default(), None, Arc::default(), None, None, None);
         s.exported = String::new();
         (self.desk.of, self.desk.unread) = (None, None);
         self.look(cx);
@@ -106,6 +118,7 @@ impl Sessions {
         self.read_farming(cx);
         self.read_sold(cx);
         self.read_gains(cx);
+        self.read_run(cx);
     }
     pub(crate) fn open(&mut self, on: bool, cx: &mut Cx<Self>) {
         self.desk.shown.open = on;
@@ -159,6 +172,18 @@ impl Sessions {
             cx.changed();
         });
     }
+    /// Net worth's strategy run, while one goes.
+    fn read_run(&mut self, cx: &mut Cx<Self>) {
+        let league = cx.played().league.to_string();
+        if league.is_empty() { return }
+        let here = Self::when_here(cx);
+        cx.ask_later(Lane::Files, "doc-get", json!({ "collection": gains_of(self.poe2), "key": format!("{league}-run-glance") }), move |said, me, cx| {
+            let Ok(t) = said else { return };
+            if !here(cx) { return }
+            me.desk.shown.run = RunNow::of(&serde_json::from_str(&t).unwrap_or_default(), &league).map(Arc::new);
+            cx.changed();
+        });
+    }
     pub(crate) fn read_sold(&mut self, cx: &mut Cx<Self>) {
         if !cx.played().poe2() || cx.played().league.is_empty() { return }
         // One at a time, so an older answer never comes after a newer one.
@@ -189,6 +214,7 @@ impl Sessions {
     /// A file changed, by whoever wrote it.
     pub(crate) fn wrote(&mut self, collection: &str, key: &str, cx: &mut Cx<Self>) {
         if collection == gains_of(self.poe2) && key.strip_suffix("-gains") == Some(&*cx.played().league) { self.read_gains(cx) }
+        if collection == gains_of(self.poe2) && key.strip_suffix("-run-glance") == Some(&*cx.played().league) { self.read_run(cx) }
         // A sale was left out in Net worth, or put back.
         if collection == "net-worth-poe2" && key.strip_prefix("line-out:") == Some(&*cx.played().league) { self.read_sold(cx) }
     }

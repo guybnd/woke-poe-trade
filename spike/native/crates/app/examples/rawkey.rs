@@ -1,10 +1,13 @@
 //! What does Windows tell a window that listens to the raw keyboard (RIDEV_INPUTSINK, as the app does) about a key that
-//! is a hotkey of ours? No app and no game needed: `rawkey.exe` runs for about 10 s and prints. It takes the front with
+//! is a hotkey of ours? No app and no game needed: `rawkey.exe` runs for about 50 s and prints. It takes the front with
 //! a small window of its own, and presses F23 and F24 only, keys that no keyboard has and nothing uses.
 //!
 //! Each case presses the key down five times, 40 ms apart, as one held does, and lets it go. Its line starts with
 //! RESULT: how many raw downs and ups came, how many hotkeys, how many plain key downs the window in front got, whether
 //! a raw down came before the hotkey, and whether GetAsyncKeyState had the key down while it was held.
+//!
+//! The last four cases take 40 s more: 200 quick presses each, between two windows of its own, with the front changing at
+//! each press or not. They count the let-gos the raw keyboard didn't tell of.
 #[cfg(windows)]
 fn main() { unsafe { run() } }
 #[cfg(not(windows))]
@@ -87,6 +90,53 @@ unsafe fn run() {
                 let _ = UnregisterHotKey(None, 1);
             }
         }
+        // Quick presses while the front changes hands: a let-go that is lost there makes the next press count as one still
+        // held. The app signs up for the keyboard anew at each change of the front, so that is tried with and without.
+        use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering::SeqCst};
+        static OTHER: AtomicIsize = AtomicIsize::new(0);
+        static STOP: AtomicU32 = AtomicU32::new(0);
+        let there = std::thread::spawn(|| {
+            let w = CreateWindowExW(WS_EX_TOPMOST, w!("STATIC"), w!("rawkey 2"), WS_POPUP | WS_VISIBLE, 400, 200, 160, 60, None, None, None, None).unwrap();
+            OTHER.store(w.0 as isize, SeqCst);
+            let mut m = MSG::default();
+            while STOP.load(SeqCst) == 0 { while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() { DispatchMessageW(&m); } std::thread::sleep(Duration::from_millis(1)) }
+            let _ = DestroyWindow(w);
+        });
+        while OTHER.load(SeqCst) == 0 { std::thread::sleep(Duration::from_millis(1)) }
+        let other = HWND(OTHER.load(SeqCst) as *mut _);
+        let target = listener.0 as isize;
+        let sign_up = move || { let _ = RegisterRawInputDevices(&[RAWINPUTDEVICE { usUsagePage: 1, usUsage: 6, dwFlags: RIDEV_INPUTSINK, hwndTarget: HWND(target as *mut _) }], size_of::<RAWINPUTDEVICE>() as u32); };
+        for (what, changes, anew, always) in [
+            ("nothing changes", false, false, false),
+            ("the front changes", true, false, false),
+            ("the front changes, and the keyboard is signed up for anew, as the app does", true, true, false),
+            ("the keyboard is signed up for anew all the time", false, false, true),
+        ] {
+            let busy = always.then(|| { STOP.store(0, SeqCst); let on = std::sync::Arc::new(AtomicU32::new(1)); let o = on.clone(); (on, std::thread::spawn(move || { let mut n = 0u64; while o.load(SeqCst) == 1 { sign_up(); n += 1 } n })) });
+            let (mut downs, mut ups, mut nobody, mut lost, mut taps, mut changed) = (0, 0, 0, vec![], 0, 0u32);
+            // The let-go comes 0 to 19 ms after the change.
+            for n in 0..200u64 {
+                let now = GetForegroundWindow();
+                if now != front && now != other { println!("RESULT quick presses, {what}: stopped after {taps}, neither window of its own is in front"); break }
+                let mut all = vec![];
+                send(VK_F24, true);
+                if changes { let _ = SetForegroundWindow(if now == front { other } else { front }); }
+                if anew { sign_up() }
+                let from = Instant::now();
+                while from.elapsed() < Duration::from_millis(n % 20) { std::hint::spin_loop() }
+                nobody += GetForegroundWindow().is_invalid() as u32;
+                send(VK_F24, false);
+                hear(30, VK_F24, &mut all);
+                changed += (GetForegroundWindow() != now) as u32;
+                let of = |w: &str| all.iter().filter(|a| a.starts_with(w)).count();
+                (downs, ups, taps) = (downs + of("raw down"), ups + of("raw up"), taps + 1);
+                if of("raw up") == 0 { lost.push(n % 20) }
+            }
+            let times = busy.map(|(on, t)| { on.store(0, SeqCst); t.join().unwrap_or(0) });
+            println!("RESULT quick presses, {what}: {taps} presses, the front changed at {changed}, {downs} raw downs, {ups} raw ups, nobody in front at {nobody} let-gos, let-gos lost so many ms after the change: {lost:?}{}", times.map_or(String::new(), |n| format!(", signed up {n} times")));
+        }
+        STOP.store(1, SeqCst);
+        let _ = there.join();
         let _ = DestroyWindow(front);
     }
 }

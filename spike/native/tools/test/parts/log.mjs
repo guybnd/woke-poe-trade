@@ -74,13 +74,14 @@ function evening (repo, game) {
   return lines.map(l => new Date(at(l) + by).toISOString().slice(0, 19).replaceAll('-', '/').replace('T', ' ') + l.slice(19))
 }
 /**
- * What today's code makes of those files (session-story's MapLog and NightTracker), newest map first. The last
- * map isn't in the list: it comes there once the next one starts. The session's card has it.
+ * What today's code makes of those files (session-story's MapLog and NightTracker), newest map first. `left` is
+ * the last one: it's saved only once the next one starts, so with the log emptied it's gone from the list after a
+ * restart. The session's card has it.
  */
 const EVENING = {
-  1: { card: '11m · 2 maps', avg: '3:05', rows: ['Strand 3:50'] },
+  1: { card: '11m · 2 maps', avg: '3:05', left: 'Cemetery 2:20', rows: ['Strand 3:50'] },
   2: {
-    card: '7h 03m · 22 maps', avg: '14:15',
+    card: '7h 03m · 22 maps', avg: '14:15', left: 'Site of the Chosen 0:32',
     rows: ['Grazed Prairie 10:15', 'Grazed Prairie 7:03', 'Scorched Cay 27:18', 'Lush Isle 11:18', 'Frigid Bluffs 31:35', 'The Assembly 27:36', 'Secluded Temple 1:42', 'Marrow 8:09', 'Overgrown 41:13', 'Obscure Island 1:18', 'Bastille 8:22', 'Snowfall 46:24', 'Riverhold 25:36', 'The Assembly 4:53', 'Sump 6:39', 'Razed Fields 5:54', 'Riverhold 6:36', 'Stagnant Basin 7:49', 'Lush Isle 8:31', 'Barren Atoll 9:15', 'Frigid Bluffs 15:38'].reverse()
   }
 }
@@ -179,7 +180,7 @@ const sessions = [
     const g = ctx.game, lines = evening(ctx.repo, g), file = logOf(s, g), at = fs.statSync(file).size, each = g === 1 ? 1 : 20
     for (let i = 0; i < lines.length; i += each) { fs.appendFileSync(file, lines.slice(i, i + each).map(l => l + '\r\n').join('')); await sleep(g === 1 ? 60 : 110) }
     await sleep(1500)
-    await sameEvening(p, finds, EVENING[g], '')
+    await sameEvening(p, finds, { ...EVENING[g], rows: [EVENING[g].left, ...EVENING[g].rows] }, '')
     await p.keep('sessions')
     await p.overlay(false)
     // Started again without the lines: what is there after can only come from what was saved.

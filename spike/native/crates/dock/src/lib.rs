@@ -117,6 +117,8 @@ pub struct Dock {
     quiet: bool,
     /// The window that hides all others now: another's icon brings that one, open or not.
     pub alone: Option<i64>,
+    /// Open, but out of sight for the one picked while you played: a click brings them.
+    pub aside: Vec<i64>,
     undo: Option<(SharedString, Vec<Gone>, std::time::Instant)>,
     /// How many of them there were.
     undone: u64,
@@ -192,7 +194,7 @@ impl Dock {
         Dock {
             settings, rail: Rc::default(), cells: Rc::default(), popup: None, popup_size: Rc::default(), popup_spot: Rc::default(), tip: None, over: false, drag: None, dragged: false,
             reshape: None, find, name, renaming: false, lit: None, lit_news: None, undo: None, undone: 0, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
-            book: None, items: None, reads: None, names: None, _names: None, priced: vec![], marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false, alone: None,
+            book: None, items: None, reads: None, names: None, _names: None, priced: vec![], marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false, alone: None, aside: vec![],
         }
     }
 
@@ -247,12 +249,14 @@ impl Dock {
         if self.settings.borrow().welcome() == Some(Welcome::Card) { self.change(cx, |s| s.end_welcome()) }
     }
 
+    /// Its window is open, and something keeps it out of sight.
+    fn hides(&self, id: i64) -> bool { self.alone.is_some_and(|a| a != id) || self.aside.contains(&id) }
     /// A click on a tool's icon: its window opens, or shuts.
     fn toggle(&mut self, tab: &Tab, cx: &mut Context<Self>) {
         self.tip = None;
         if std::mem::take(&mut self.dragged) { return }
         if tab.kind == OLD_SEARCH { return self.search("", cx) }
-        let (id, kind, open) = (tab.id, tab.kind.clone(), !tab.open || self.alone.is_some_and(|a| a != tab.id));
+        let (id, kind, open) = (tab.id, tab.kind.clone(), !tab.open || self.hides(tab.id));
         self.change(cx, |s| s.set_open(id, open));
         if !open { return cx.emit(DockEvent::Close { id, kind }) }
         cx.emit(DockEvent::Open { id, kind: kind.clone() });

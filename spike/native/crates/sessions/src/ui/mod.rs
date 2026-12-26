@@ -6,6 +6,7 @@ mod after;
 mod deaths;
 mod dock;
 mod farming;
+mod glance;
 mod history;
 mod night_card;
 mod nights;

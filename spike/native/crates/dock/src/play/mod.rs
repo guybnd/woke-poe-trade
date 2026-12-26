@@ -19,7 +19,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
-pub use pops::Popped;
+pub use pops::{Bar, PopSize, Popped};
 pub use view::{HitArea, Ink, Play};
 
 use facts::Facts;
@@ -55,7 +55,7 @@ pub enum PlayEvent {
     Open(Window),
     /// The overlay opens, with nothing new on it.
     Overlay,
-    /// The overlay opens, at this page of the settings.
+    /// The overlay opens, at this page of the settings, or at the one of this kind of tool ("woke-…").
     Settings(String),
     /// Typed into the stash's search.
     Search(String),
@@ -130,8 +130,14 @@ pub trait Tool {
     fn id(&self) -> Id;
     fn look(&self, w: &World) -> Look;
     fn card(&self, w: &World, ink: &view::Ink) -> gpui::AnyElement;
-    /// What its summary says, while one is up (`World::pop`). A click on it is `act("pop", "")`.
+    /// What its summary says, while one is up (`World::pop`). A click takes it away. Dragged, it's
+    /// `act("pop-at", "0.5 0.3")`: its top centre, as shares of the screen, to keep and give back.
     fn pop(&self, _w: &World, _ink: &view::Ink) -> Option<Popped> { None }
+    /// A thin bar over the game, as long as this says so. While you play the mouse goes through it;
+    /// with the overlay open it's dragged: `act("bar-at", "0.5 0.05")`.
+    fn bar(&self, _w: &World) -> Option<Bar> { None }
+    /// What is on it.
+    fn bar_body(&self, _w: &World, _ink: &view::Ink) -> gpui::AnyElement { gpui::IntoElement::into_any_element(gpui::Empty) }
     /// A click on something of its own, by the name it gave it. The wheel over its icon (`Look::wheel`)
     /// or its card (`Ink::steps`) is "wheel" with "1" or "-1"; a click while you play, with
     /// `Look::game_click`, is "game-click"; one with the overlay open is "activate".
@@ -278,6 +284,7 @@ pub struct Core {
     /// The summary that is up, and how many there were.
     pop: Option<pops::Pop>,
     pops: u64,
+    bars: Vec<(Id, Bar)>,
     /// The game's window is there; the overlay has the keyboard; a window that covers everything is open.
     pub found: bool,
     pub active: bool,
@@ -292,7 +299,7 @@ impl Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, league: String::new(), kept: HashSet::new(), away: HashSet::new(), seen: HashSet::new(), held: HashMap::new(), out: vec![], asks: vec![] },
             tools: tools::all(), given: vec![], told_held: HashMap::new(), told_lines: HashMap::new(), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, typing: None, item_menu: None, item_menu_due: None, menu_undone: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, quiet: None, menu: None, held: HashMap::new(), page_held: HashMap::new(), held_said: (0, 0.), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
-            all_lines: false, asking: None, notes: Notes::default(), pop: None, pops: 0, found: false, active: false, blocked: false, seen: false,
+            all_lines: false, asking: None, notes: Notes::default(), pop: None, pops: 0, bars: vec![], found: false, active: false, blocked: false, seen: false,
         };
         c.look_again();
         c
@@ -398,6 +405,7 @@ impl Core {
         self.card = self.card.filter(here);
         self.menu = self.menu.filter(here);
         self.asking = self.asking.filter(here);
+        self.bars = self.tools.iter().filter_map(|t| Some((t.id(), t.bar(&self.world)?))).collect();
         self.tell_open();
         for (id, ask) in std::mem::take(&mut self.world.asks) {
             match ask {
@@ -433,7 +441,7 @@ impl Core {
     fn tool(&self, id: Id) -> Option<&dyn Tool> { self.tools.iter().find(|t| t.id() == id).map(|t| &**t) }
     pub fn place(&self) -> Where { Where::of(self.world.zone.kind) }
     /// Anything to be seen while the game has the keyboard.
-    pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty() || self.kept().is_some() || self.notes.shown().next().is_some() || self.popped().is_some()) }
+    pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty() || self.kept().is_some() || self.notes.shown().next().is_some() || self.popped().is_some() || !self.bars().is_empty()) }
     /// What that is, for the log.
     pub fn names(&self) -> String {
         let mut all: Vec<String> = self.groups().iter().map(|g| g.host.id.to_string()).collect();
@@ -441,6 +449,7 @@ impl Core {
         if self.kept().is_some() { all.push("craft pinned".into()) }
         if self.notes.shown().next().is_some() { all.push("a note".into()) }
         if let Some(p) = self.popped() { all.push(format!("{}'s summary", p.id)) }
+        all.extend(self.bars().iter().map(|b| format!("{}'s bar", b.0)));
         if all.is_empty() { "nothing".into() } else { all.join(", ") }
     }
     /// With the overlay open the window itself is there.
@@ -795,6 +804,8 @@ impl Core {
         let mut at: Vec<f64> = self.due.values().map(|d| d.0).collect();
         at.extend(self.notes.next());
         at.extend(self.pop_next());
+        // It counts only where it's seen.
+        if self.found || self.active { at.extend(self.bars().iter().filter_map(|b| b.1.again)) }
         at.extend(self.rest.map(|r| r.1));
         at.extend(self.tools.iter().filter_map(|t| t.next()));
         at.extend(self.just_set.map(|j| j.1));
