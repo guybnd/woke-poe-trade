@@ -1,0 +1,94 @@
+name: Native head start
+
+# A compiled copy of the native app that every branch can start from. The native app isn't on
+# master, and GitHub lets a branch read only its own saved builds and master's: without this, the
+# first run of each new native branch compiles everything from nothing (about 20 minutes).
+#
+# Builds the branch below as native-spike.yml on it does. The keys, the paths and the draw job's
+# build line have to stay the same as there, or that workflow doesn't find the copy or builds it
+# again. Nothing is published.
+on:
+  workflow_dispatch:
+  schedule:
+  - cron: '17 */6 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-head-start
+  cancel-in-progress: false
+
+env:
+  NATIVE: native-release-prep
+
+jobs:
+  build:
+    if: github.repository == 'guybnd/woke-poe-trade' && github.ref == 'refs/heads/master'
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [draw, check]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        ref: ${{ env.NATIVE }}
+        persist-credentials: false
+    - id: at
+      run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      id: saved
+      with:
+        path: |
+          ~/.cargo/registry
+          spike/native/target
+        key: dated-${{ matrix.job }}-${{ hashFiles('spike/native/Cargo.lock') }}-${{ steps.at.outputs.sha }}
+        restore-keys: dated-${{ matrix.job }}-
+    # Nothing new on the branch: the copy is there, and reading it just now keeps it from expiring.
+    - if: steps.saved.outputs.cache-hit != 'true'
+      run: node tools/keep-dates.mjs
+    - if: steps.saved.outputs.cache-hit != 'true' && matrix.job == 'check'
+      run: cargo check --workspace --all-targets
+    - if: steps.saved.outputs.cache-hit != 'true' && matrix.job == 'draw'
+      run: |
+        cargo build -p woke-app -p woke-panel --bin woke-app --example prices --features woke-app/shots
+        cargo test --no-run -p woke-panel -p woke-price --lib
+    - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      if: steps.saved.outputs.cache-hit != 'true'
+      with:
+        path: |
+          ~/.cargo/registry
+          spike/native/target
+        key: ${{ steps.saved.outputs.cache-primary-key }}
+
+  # Each saved build is about 1 GB, the repository has 10 GB, and past that GitHub drops whatever
+  # was used longest ago. Only the newest of a branch's builds is ever read, so the older ones go.
+  # Apart from the build, so the right to delete is never near the branch's own code.
+  tidy:
+    needs: build
+    if: "!cancelled() && github.repository == 'guybnd/woke-poe-trade' && github.ref == 'refs/heads/master'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        for name in dated- native-; do
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/caches?key=$name&per_page=100" --jq '.actions_caches[]'
+        done |
+          jq -rs '
+            map(select(.key | test("^(dated|native)-.*[0-9a-f]{64}-[0-9a-f]{40}$")))
+            | group_by([.ref, (.key | sub("[0-9a-f]{64}-[0-9a-f]{40}$"; ""))])
+            | map(sort_by(.created_at) | .[:-1][]) | .[] | "\(.id) \(.ref) \(.key)"' |
+          while read -r id what; do
+            echo "older: $what"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" || true
+          done
