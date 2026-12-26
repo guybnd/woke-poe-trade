@@ -130,6 +130,9 @@ pub struct Desk {
 
 fn state(o: &Offer) -> (usize, bool, bool, Option<Closed>, Option<i64>) { (o.step, o.traded, o.in_area, o.closed, o.skipped_at) }
 
+/// Whose line is on top when none is asked for: the last to come, as in today's app. Lines put up together have no other order.
+fn newest(of: &[&Offer]) -> Option<String> { of.iter().max_by_key(|o| o.at).map(|o| o.id.clone()) }
+
 impl Desk {
     pub fn new(game: Game, set: Set) -> Desk {
         Desk {
@@ -239,7 +242,7 @@ impl Desk {
         for id in news { if self.shown().iter().any(|o| o.id == id && o.is_open()) { self.announce(&id, h) } }
         // Open since before the restart: no sound, but their lines, for as long as after a new one.
         // A later read doesn't bring back lines whose time was over.
-        if self.bubble.is_none() && (!self.replayed || self.set.stay == 0) && let Some(id) = self.buyers().first().map(|o| o.id.clone()) {
+        if self.bubble.is_none() && (!self.replayed || self.set.stay == 0) && let Some(id) = newest(&self.buyers()) {
             self.bubble = Some(id);
             if self.set.stay > 0 { self.touched(now) }
         }
@@ -287,8 +290,8 @@ impl Desk {
         // The last one's line is over: the next takes its place. None left, or you closed
         // the line of each: an offer you didn't look at gets its "!" now.
         if let Some(id) = &self.bubble {
-            let lines: Vec<String> = self.buyers().iter().map(|o| o.id.clone()).filter(|o| !self.put_away.contains(o)).collect();
-            if lines.is_empty() { self.end_bubble() } else if !lines.contains(id) { self.bubble = Some(lines[0].clone()) }
+            let lines: Vec<&Offer> = self.buyers().into_iter().filter(|o| !self.put_away.contains(&o.id)).collect();
+            if !lines.iter().any(|o| o.id == *id) { match newest(&lines) { Some(id) => self.bubble = Some(id), None => self.end_bubble() } }
         }
         let over: Vec<String> = self.unsent.iter().filter(|(id, u)| self.book.get(id).is_none_or(|o| state(o) != u.state)).map(|(id, _)| id.clone()).collect();
         for id in over { self.clear_unsent(&id) }
