@@ -487,7 +487,8 @@ impl Panel {
             "pick-class" => { if let Some(c) = self.picking.read().and_then(|l| l.classes.iter().find(|c| **c == text).copied()) { self.set_class(c) } cx.notify() }
             "pick-key" => self.pick_key(text, window, cx),
             "pick-tick" => {
-                let key = self.picker().and_then(|f| f.picks.iter().find(|k| self.picking.label(k).contains(text)).cloned());
+                // By its place: its words may not be read yet.
+                let key = self.picker().and_then(|f| f.picks.get(text.parse::<usize>().ok()?).cloned());
                 match key { Some(k) => self.tick_pick(&k, cx), None => self.say(format!("no pick for {text}"), cx) }
             }
             "pick" => {
