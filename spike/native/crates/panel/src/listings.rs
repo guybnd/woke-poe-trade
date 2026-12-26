@@ -1036,7 +1036,8 @@ impl Panel {
         let found = coin(&x.price_currency);
         let amount = woke_net::client::number_text(x.price_amount);
         let (amount_wide, yours_wide) = t.snug.map_or((36., 75.), |s| (s.amount, s.yours));
-        let price = div().w_full().flex().items_center().justify_end().gap(px(3.)).px(px(8.)).num(MD).whitespace_nowrap()
+        let price = div().relative().w_full().flex().items_center().justify_end().gap(px(3.)).px(px(8.)).num(MD).whitespace_nowrap()
+            .children(woke_ui::places::word(|| format!("asks {} {}", woke_net::client::number_text(x.price_amount), x.price_currency)))
             .child(div().min_w(look::wide(amount_wide)).flex().justify_end().font_weight(FontWeight::MEDIUM).when(line.in_range, |d| d.text_color(ACCENT))
                 .when(currency::strikes_ask(&x.price_currency, self.data.is_poe2()), |d| d.line_through()).child(amount))
             .map(|d| match found {
@@ -1077,7 +1078,7 @@ impl Panel {
             .when(tight, |d| d.pl(px(2.)).when(t.columns.len() > t.fit, |d| d.ml(-look::wide(MORE))))
             .when(x.is_mine && self.seller == Seller::No, |d| d.child(div().px(px(4.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")))
             .children(status.filter(|_| !tight).map(|s| div().debug_selector(|| format!("away-{i}")).flex_none().size(px(6.)).rounded_full().bg(s)))
-            .children(line.seller.filter(|_| !tight).map(|(tone, n)| div().placed(("seller-n", i)).flex_none().flex().items_center().gap(px(3.)).text_color(tone)
+            .children(line.seller.filter(|_| !tight).map(|(tone, n)| div().placed(("seller-n", i)).relative().children(woke_ui::places::word(|| format!("×{n}"))).flex_none().flex().items_center().gap(px(3.)).text_color(tone)
                 .children(line.fold.map(|open| woke_ui::theme::icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, px(10.)))).when(line.fold.is_some(), |d| d.child(format!("×{n}")))))
             .child(match said { Some(name) => name.into_any_element(), None => time.into_any_element() });
         // Settings: a name on every line. Your own says "You".

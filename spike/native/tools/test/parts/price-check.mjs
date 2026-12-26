@@ -1387,6 +1387,59 @@ const down = {
     })
   ]
 }
+/** What one seller asks for three different rings, among sellers with one ring each. In the order the site has them: cheapest first. */
+const THREE = [['Three#1111', 11, 'First Ring'], ['Two#2222', 12, 'Another Ring'], ['Three#1111', 13, 'Second Ring'], ['One#3333', 14, 'Other Ring'], ['Three#1111', 15, 'Third Ring']]
+const COIN = ['chaos', 'exalted']
+/** The trade site's answers: those five, then more sellers with one each. */
+const threeOfOne = (web, game) => {
+  const file = path.join(web, game === 2 ? 'poe2-trade2/fetch-gold-rings.json' : 'http/www.pathofexile.com/api/trade/fetch/_any.json')
+  const one = JSON.parse(fs.readFileSync(file, 'utf8')).result[0]
+  const item = game === 2 ? one.item : { ...one.item, typeLine: 'Gold Ring', baseType: 'Gold Ring', rarity: 'Rare', frameType: 2, identified: true, explicitMods: ['+40 to maximum Life'] }
+  const rows = Array.from({ length: 40 }, (_, i) => THREE[i] ?? [`Single${i}#4444`, 20 + i, `Ring ${i}`])
+  put(file, { result: rows.map(([who, amount, name]) => ({ ...one, item: { ...item, name }, listing: { ...one.listing, price: { ...one.listing.price, amount, currency: COIN[game - 1] }, account: { ...one.listing.account, name: who } } })) })
+}
+const sellers = {
+  name: 'price-check-sellers', page: true, start: 60000,
+  // Also a settings file from before: it still has the switch that is gone.
+  open: open(() => ({ saved: threeOfOne, change: c => { settings(c); widget(c, 'price-check').collapseListings = 'app' } })),
+  parts: [
+    of('seller-row-opens', 90, "A seller with three different listings has one row with their count. A click shows the others, each with its own price and item, and another folds them. Bulk keeps that seller and hides those with one listing.", 'The listings are made up. How the real site answers.', async (c, finds, ctx) => {
+      const { p } = ctx, coin = COIN[ctx.game - 1]
+      await c.window(c.of('ring'))
+      await c.list()
+      /** What the rows ask, from the top. */
+      const asks = () => p.places(O, 'words').filter(a => a[0].startsWith('asks ')).sort((a, b) => a[1][1] - b[1][1]).map(a => a[0].slice(5))
+      const are = async (...want) => { const w = want.map(n => `${n} ${coin}`); return [await p.wait(() => { const now = asks(); return w.every((x, i) => now[i] === x) }, 4000), `wanted ${w.join(', ')}, there is ${asks().slice(0, 6).join(', ')}`] }
+      const counts = () => p.places(O, 'words').filter(a => /^×/.test(a[0])).map(a => a[0]).join(' ')
+      finds.check('each seller has one row, their cheapest', ...await are(11, 12, 14, 20))
+      finds.check('the one with three says so, and no other has a count', counts() === '×3', counts())
+      await p.keep('folded')
+      await p.tap(O, 'listing-0')
+      if (!finds.check('a click shows the others under it', ...await are(11, 13, 15, 12))) return
+      await c.quiet()
+      await c.away()
+      await p.keep('open')
+      for (const [i, name, who] of [[0, 'First Ring', 'Three'], [1, 'Second Ring', 'Three'], [2, 'Third Ring', 'Three'], [3, 'Another Ring', 'Two']]) {
+        const t = await c.hint(`listing-${i}`)
+        finds.check(`row ${i + 1} has its own item's tooltip`, t?.words.includes(`item ${name}`) && t.words.some(w => w.startsWith(`Sold by ${who}`)), `wanted ${name} of ${who}, there is ${t?.words.join(' | ')}`)
+        if (i === 1) await p.keep('second-item')
+      }
+      await c.away()
+      await p.tap(O, 'listing-0')
+      finds.check('another click folds them', ...await are(11, 12, 14, 20))
+      await p.tap(O, 'bulk-only')
+      finds.check('Bulk keeps that seller and hides those with one listing', await p.wait(() => asks().join() === `11 ${coin}`, 6000), asks().slice(0, 6).join(', '))
+      await c.quiet()
+      finds.check('also with all of them loaded', asks().join() === `11 ${coin}`, asks().slice(0, 6).join(', '))
+      await p.keep('bulk')
+      await p.tap(O, 'listing-0')
+      finds.check('the seller opens there too', ...await are(11, 13, 15))
+      finds.check('and nobody else is there', asks().length === 3, asks().join(', '))
+      await p.tap(O, 'bulk-only')
+      finds.check('without Bulk the others are back', await p.wait(() => asks().length > 3, 4000), asks().slice(0, 6).join(', '))
+    }, { covers: [] })
+  ]
+}
 const errors = {
   name: 'price-check-errors', page: true, start: 60000,
   open: open(() => ({ saved: web => { for (const f of ['http/www.pathofexile.com/api/trade/fetch/_any.json', 'poe2-trade2/fetch-gold-rings.json']) fs.rmSync(path.join(web, f)) } })),
@@ -1598,4 +1651,4 @@ const beside = {
     }, { app: true, covers: [] })
   ]
 }
-export default [speed, window, own, limit, down, errors, sync, tools, beside]
+export default [speed, window, own, limit, down, sellers, errors, sync, tools, beside]
