@@ -1470,7 +1470,10 @@ const beside = {
   name: 'price-check-beside', page: true, start: 60000,
   open: async ctx => {
     const web = await site(), entries = [{ id: 1, name: 'Ring', url: web.url, category: '', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }]
-    const list = mine => ({ levelling: true, entries: mine ? entries : [] })
+    // Enough that fit one letter to make the list longer than its window, in a folded folder: till then one row more.
+    const more = Array.from({ length: 40 }, (_, i) => ({ ...entries[0], id: 2 + i, name: `Spare ${i + 1}`, category: 'Spare' }))
+    // The ready-made Levelling folder counts as added: without it here there is none.
+    const list = mine => ({ levelling: true, entries: mine ? [...entries, ...more] : [], folders: mine ? [{ name: 'Spare' }] : [], closedFolders: mine ? ['Spare'] : [] })
     try {
       const s = await open(() => ({ env: { WOKE_PAGE_DONE: 'all' }, change: c => { settings(c); wants(c, SEARCHES, { anchor: { pos: 'tl', x: 4, y: 8 }, liveAlert: true, followLeague: false, ...list(ctx.game === 1), poe2: list(ctx.game === 2) }) } }))(ctx)
       const { after } = s
@@ -1558,22 +1561,19 @@ const beside = {
       const top = seen()
       await tapIn(p, SEARCHES, 'saved-1')
       if (!await spot(p, SEARCHES, 'beside', 6000) || !await p.wait(() => said.includes('up'), 20000)) throw new NotReached(`no page beside the saved searches: ${there()}; the page: ${said}`)
-      // A letter that fits the search opened and so many of those the app comes with that the list is longer than the window.
-      let was = null
-      for (const letter of 'rea') {
-        await tapIn(p, SEARCHES, 'filter')
-        await p.key('Ctrl+A')
-        await p.act(`type ${letter}`)
-        await c.quiet()
-        const list = await spot(p, SEARCHES, 'list'), typed = seen()
-        if (!list || typed === top) throw new NotReached(`nothing came of typing ${letter}: ${there()}`)
-        await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
-        for (let i = 0; i < 2; i++) await p.act('wheel -120')
-        await p.act('move 5 5')
-        await c.quiet()
-        if (seen() !== typed) { was = seen(); break }
-      }
-      if (was === null) throw new NotReached('the list has nothing to scroll')
+      // A letter that fits the search opened and the spare ones.
+      await tapIn(p, SEARCHES, 'filter')
+      await p.key('Ctrl+A')
+      await p.act('type r')
+      await c.quiet()
+      const list = await spot(p, SEARCHES, 'list'), typed = seen()
+      if (!list || typed === top) throw new NotReached(`nothing came of typing r: ${there()}`)
+      await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
+      for (let i = 0; i < 2; i++) await p.act('wheel -120')
+      await p.act('move 5 5')
+      await c.quiet()
+      const was = seen()
+      if (was === typed) throw new NotReached(`the list has nothing to scroll: ${was.slice(0, 600)}`)
       const [x, y] = middle(pane()), hits = () => p.act(`hits ${Math.round(x)} ${Math.round(y)}`), site = await hits()
       await p.keep('before')
       const same = async what => {
