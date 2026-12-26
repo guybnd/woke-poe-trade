@@ -251,6 +251,11 @@ mod it {
 
     // ---------- The stand-in app's round ----------
 
+    fn in_wine() -> bool {
+        use windows::Win32::System::LibraryLoader::*;
+        unsafe { GetModuleHandleW(windows::core::w!("ntdll.dll")).is_ok_and(|m| GetProcAddress(m, windows::core::s!("wine_get_version")).is_some()) }
+    }
+
     fn small(here: &Path) {
         stage("The updater's own tests");
         let run = |name: &str, args: &[&str], secs: u64, line: &mut dyn FnMut(&str)| -> Option<i32> {
@@ -262,7 +267,11 @@ mod it {
             pc::run(c, secs, |l| { let _ = writeln!(log, "{l}"); line(l) })
         };
         let mut last = String::new();
-        let ended = run("updates-test", &[], 300, &mut |l| if l.starts_with("test result:") { last = l.into() });
+        // Wine lets a folder with an open file in it be renamed, and these are about Windows refusing it.
+        let held: &[&str] = if in_wine() { &["a_refused_move_leaves_both_where_they_are", "setup_again_over_a_file_in_use"] } else { &[] };
+        for t in held { not_run(Updates, 0, &format!("the updater's own test {t}"), "only on real Windows: a folder with an open file in it") }
+        let skip: Vec<&str> = held.iter().flat_map(|t| ["--skip", t]).collect();
+        let ended = run("updates-test", &skip, 300, &mut |l| if l.starts_with("test result:") { last = l.into() });
         let name = "the updater's own tests";
         if last.is_empty() { not_run(Updates, 0, name, "they gave no result, see logs/updates-test.log") } else { check(Updates, 0, name, ended == Some(0) && last.contains(" 0 failed"), &last) }
 
