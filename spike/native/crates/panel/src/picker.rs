@@ -217,7 +217,7 @@ impl Panel {
                 if o.as_ref().is_some_and(|o| matches!(o.numbers.get(n), Some(Some(_)))) {
                     for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
                         let field = self.number_box(NumberBox::PickLine(i, n, end), hint, window, cx);
-                        line = line.child(well(field.read(cx).is_focused(window)).flex_none().w(px(52.)).h(look::tall(24.)).child(field));
+                        line = line.child(well(field.read(cx).is_focused(window)).flex_none().w(px(46.)).h(look::tall(24.)).child(field));
                     }
                 }
                 lines.push(line.into_any_element());
@@ -227,7 +227,11 @@ impl Panel {
                 .child(div().placed(("unpick", i)).debug_selector(|| format!("unpick-{i}")).flex_none().cursor_pointer().tooltip(tip(if on { "Leave it out of the search" } else { "Search with it" })).child(tick_box(on, px(13.)))
                     .on_click(cx.listener(move |this, _, _, cx| this.tick_pick(&ticked, cx))))
                 .child(div().flex_1().min_w_0().flex().flex_col().gap(px(2.)).children(lines))
-                .children(o.and_then(|o| o.group).map(|g| small().flex_none().child(g).when(desecrated, |d| d.px(px(5.)).border_1().border_color(MOD_DESECRATED).rounded_full().text_color(MOD_DESECRATED))))
+                .children(o.and_then(|o| o.group).map(|g| {
+                    let tag = small().flex_none().child(g).when(desecrated, |d| d.px(px(5.)).border_1().border_color(MOD_DESECRATED).rounded_full().text_color(MOD_DESECRATED));
+                    // As wide for each lord, so the boxes stand in one line down the list.
+                    div().flex_none().flex().justify_end().when(desecrated, |d| d.min_w(look::wide(70.))).child(tag)
+                }))
                 .when(f.kind == PickerKind::Megalo, |d| d.child(div().placed(("must", i)).flex_none().px(px(6.)).border_1().rounded(px(3.)).text_size(px(12.)).cursor_pointer()
                     .border_color(if must { ACCENT } else { LINE }).text_color(if must { ACCENT } else { DIM })
                     .tooltip(tip(if must { "Must: the jewel has this notable. Click to make it a Want." }

@@ -43,6 +43,10 @@ pub fn run(args: &[String]) {
             // The first drawing asks for the pictures.
             any.update(cx, |_, w, cx| w.draw(cx).clear(cx)).unwrap();
             cx.background_executor().timer(Duration::from_millis(1500)).await;
+            // A list that filled meanwhile is painted past its foot for a moment, and only a window
+            // that shows cuts that off. The picture is of the drawing after it.
+            any.update(cx, |_, w, cx| w.draw(cx).clear(cx)).unwrap();
+            cx.background_executor().timer(Duration::from_millis(400)).await;
             save(any, &out, cx);
             cx.update(|cx| cx.quit());
         }).detach();
