@@ -25,6 +25,7 @@ fn of_game(one: &'static str, two: &'static str) -> Place {
     by(Doc::All, move |v, x| pick(x.poe2).read(v, x), move |v, n, x| pick(x.poe2).write_as_is(v, n, x))
 }
 const DISCORD: &str = "https://discord.gg/XrUcvXrt4e";
+const KOFI: &str = "https://ko-fi.com/wheks";
 
 pub fn game_log() -> Place { of_game("clientLog", "woke.poe2.clientLog") }
 
@@ -455,15 +456,13 @@ pub fn debug(_: bool) -> Page {
         Row::block("log", "Log", |see| text(&see.get(&asked("app-log"))).into()),
     ])
 }
-pub fn about(poe2: bool) -> Page {
-    let names = Data::of(poe2).patrons.join(" · ");
+pub fn about(_: bool) -> Page {
     Page::new("").ask("setup-prefs", Value::Null)
         .part("", vec![Row::own("app", "", |see, hands, _, _| about_block(see, hands))])
-        .part("Awakened PoE Trade supporters", vec![Row::own("names", "", move |_, hands, _, _| {
-            div().flex().flex_col().gap(px(8.)).w_full().body(SM).child(div().flex().items_center().gap(px(12.)).child(picture("peepoLove2x.webp", 32.))
-                .child(div().flex().flex_wrap().text_color(DIM).child("This toolkit is built on Awakened PoE Trade. These people keep it going on\u{a0}").child(says_link("patreon", "Patreon", Do::Link("https://patreon.com/awakened_poe_trade".into()), hands).text_color(ACCENT)).child(":")))
-                .child(div().line_height(relative(1.6)).text_color(FG).child(names.clone())).into_any_element()
-        })])
+        .part("Support Woke PoE Trade", vec![
+            Row::buttons("kofi", "Leave a tip", vec![link("Tip on Ko-fi", KOFI).sign('\u{f004}')]).hint("Woke PoE Trade is free. If it helps you, you can leave a tip. Opens in your browser."),
+            Row::buttons("discord", "Discord", vec![link("Join the Discord", DISCORD).sign(woke_ui::signs::DISCORD)]).hint("Ask questions and share ideas with other players. Opens in your browser."),
+        ])
 }
 /// Words that do something, underlined under the mouse.
 fn says_link(id: &'static str, words: &'static str, act: Do, hands: &Hands) -> gpui::Stateful<gpui::Div> {
