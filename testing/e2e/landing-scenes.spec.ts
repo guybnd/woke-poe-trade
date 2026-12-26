@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
-import { test, expect, FIXTURES, tempDir, signInStash } from './harness'
+import { test, expect, FIXTURES, tempDir, pressButton, signInStash } from './harness'
 import type { Overlay } from './harness'
 import { atlasNodes } from './atlas-export'
 import { CATALYSED_RING, POE2_LEAGUE, enter, info, poe2Item, poe2League, routePoe2 as recordedPoe2 } from './poe2-world'
@@ -436,7 +436,8 @@ test('poe2: Net worth and Listed from the public tabs', async ({ overlay, fakeAp
     const settings = overlay.widget('settings')
     await settings.getByText('All modules', { exact: true }).first().click()
     await signInStash(settings)
-    await settings.getByRole('switch', { name: 'PoE 2 stash sync' }).click()
+    // Not by mouse: the rows above still move as the sign-in lands, and a press missed it.
+    await pressButton(settings.getByRole('switch', { name: 'PoE 2 stash sync' }))
     await settings.locator('[data-poe2-stash-confirm-on]').click()
     const chips = settings.locator('[data-poe2-stash-exclude]')
     for (const key of ['weapon', 'armour', 'flask', 'card', 'sanctum.relic', 'gem', 'map']) {
