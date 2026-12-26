@@ -487,3 +487,27 @@ fn one_opened_again_and_traded_leaves_the_history() {
         assert!(p.d.history.get(&id).is_none());
     }
 }
+
+/// After a restart all lines go up together: as in today's app the last buyer is on top, and stays the one when another closes.
+#[test]
+fn after_a_restart_the_newest_buyer_is_on_top() {
+    for g in BOTH {
+        for stay in [0, 30] {
+            let mut p = Play { d: Desk::new(g, Set::of(&json!({ "bubbleSeconds": stay }))), h: Fake { now: T, ..Fake::default() } };
+            p.d.loaded(vec![], &mut p.h);
+            // Two in the same second too: the later line is the newer one.
+            let lines: Vec<(String, i64)> = [("One", 9), ("Two", 5), ("Three", 2), ("Four", 2)].map(|(who, ago)| { let at = T - ago * 60_000; (format!("{}{}", stamp(at), wants(g, who)), at) }).into();
+            p.d.read_back(lines.iter().map(|(l, at)| (l.as_str(), *at)), &mut p.h);
+            let who = |p: &Play| p.said().iter().map(|l| l.split(':').next().unwrap().to_string()).collect::<Vec<_>>();
+            assert_eq!((who(&p), p.h.pings), (["One", "Two", "Three", "Four"].map(String::from).to_vec(), 0), "the last is on top, and no sound");
+            assert_eq!(p.d.front().unwrap().who, "One", "the key still takes the one who waits longest");
+            let id = p.id("Four");
+            p.d.dismiss(&id, &mut p.h);
+            assert_eq!(who(&p), ["One", "Two", "Three"]);
+            // One that comes now is on top of those.
+            p.wait(1000);
+            p.whisper("Five");
+            assert_eq!(who(&p), ["One", "Two", "Three", "Five"]);
+        }
+    }
+}
