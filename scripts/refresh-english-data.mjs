@@ -173,8 +173,12 @@ export function filesIn (dir, root = ROOT) {
   }
   return out
 }
-/** The paths two such lists don't share, or hold other bytes for. */
-export const differ = (a, b) => [...new Set([...a.keys(), ...b.keys()])].filter(rel => !(a.has(rel) && b.has(rel) && a.get(rel).equals(b.get(rel)))).sort()
+/** The paths two such lists don't share, or hold other bytes for (a Windows checkout's line endings aside). */
+export function differ (a, b) {
+  const same = (rel) => a.get(rel).equals(b.get(rel)) ||
+    (rel.endsWith('.json') && a.get(rel).toString().replace(/\r\n/g, '\n') === b.get(rel).toString().replace(/\r\n/g, '\n'))
+  return [...new Set([...a.keys(), ...b.keys()])].filter(rel => !(a.has(rel) && b.has(rel) && same(rel))).sort()
+}
 /** Puts a folder back to what `before` holds. */
 export function putFolder (dir, before, root = ROOT) {
   for (const rel of differ(before, filesIn(dir, root))) {
@@ -378,7 +382,7 @@ function main () {
       if (pr) openPullRequest(files, body, waiting)
     } finally {
       if (pr) {
-        git(['checkout', '--quiet', 'HEAD', '--', ...files])
+        git(['checkout', '--quiet', 'HEAD', '--', ...allFiles()])
         // New pictures: there were none of anyone's own before this run (main's first check).
         const folders = Object.values(GAMES).flatMap(g => g.dirs)
         git(['clean', '-fdq', '--', ...folders])

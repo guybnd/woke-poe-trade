@@ -26,6 +26,10 @@ const NO_TRADE = {
   poe1: path.resolve(__dirname, '../../public/data/unique-no-trade.json'),
   poe2: path.resolve(__dirname, '../../public/data/poe2/unique-no-trade.json')
 }
+const STATS = {
+  poe1: path.resolve(__dirname, '../../public/data/en/stats.ndjson'),
+  poe2: path.resolve(__dirname, '../../public/data/poe2/en/stats.ndjson')
+}
 
 // A rolled line as the advanced copy (Ctrl+Alt+C) shows it: "(15-30)% x" -> "22(15-30)% x".
 export function asCopied (line: string): string {
@@ -136,9 +140,11 @@ for (const game of ['poe2', 'poe1'] as const) {
       const shipped = (JSON.parse(fs.readFileSync(NO_TRADE[game], 'utf8')) as NoTradeFile).lines
       expect(keys.filter(k => !shipped.includes(k)), 'rerun with WRITE_UNIQUE_NO_TRADE=1').toEqual([])
       // One the trade site has listed since reads as its stat and never gets to
-      // the list: harmless until the next rewrite. Any other is no unique's line.
-      const all = new Set(mods.flatMap(m => m.lines).flatMap(l => [l, ...l.split('\n')]).map(l => noTradeKey(asCopied(l).trimEnd())))
-      expect(shipped.filter(k => !all.has(k)), 'rerun with WRITE_UNIQUE_NO_TRADE=1').toEqual([])
+      // the list: harmless until the next rewrite. Only a stat of its very
+      // words will do: read as another stat, it's a wrong match.
+      const own = new Set(fs.readFileSync(STATS[game], 'utf8').split(/\r?\n/).filter(Boolean)
+        .flatMap(l => (JSON.parse(l) as { matchers: Array<{ string: string }> }).matchers).map(m => noTradeKey(m.string)))
+      expect(shipped.filter(k => !keys.includes(k) && !own.has(k)), 'rerun with WRITE_UNIQUE_NO_TRADE=1').toEqual([])
       // The sweep reads the lines it should: a broken fixture or reader would
       // leave most of them unread and still list nothing above.
       expect(dead.size / lines).toBeLessThan(0.1)

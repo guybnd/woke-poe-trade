@@ -79,7 +79,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { useWindowKeys } from '../ui/window-keys'
 import { hintsOff, isHintDone } from '../shared/hints'
 import { configTaken } from '../shared/apply-config'
@@ -182,19 +182,20 @@ const unsavedCount = computed(() => {
   return `${n} change${n === 1 ? '' : 's'}`
 })
 const unsavedList = computed(() => cardUndo.steps.value.slice(-12).join('\n'))
-// Waiting for prices, to know the item's row.
-const opening = ref(false)
+// The item a Go to rule press waits for prices for, to know its row.
+const waitsFor = shallowRef<typeof props.facts | null>(null)
+const opening = computed(() => waitsFor.value != null && waitsFor.value === props.facts)
 let gone = false
 onUnmounted(() => { gone = true })
 async function goToRule () {
   if (opening.value) return
   if (goToWaits.value) {
     const { facts } = props
-    opening.value = true
+    waitsFor.value = facts
     try {
       const { pricesIn } = await import('./loot-place')
       await pricesIn(props.store)
-    } finally { opening.value = false }
+    } finally { if (waitsFor.value === facts) waitsFor.value = null }
     // Closed, or another item checked meanwhile.
     if (gone || facts !== props.facts || !cardShown(panel.value?.el, props.config.wmWants === 'show')) return
   }

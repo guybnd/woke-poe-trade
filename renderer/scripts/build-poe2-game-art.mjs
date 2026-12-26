@@ -271,7 +271,12 @@ async function main () {
   console.log(`localArt set on ${set} lines, dropped from ${dropped}${keptOld ? `, ${keptOld} kept their old picture` : ''}`)
   if (failed.length) {
     console.log(`pictures that failed (${failed.length}): ${failed.join(' | ')}`)
-    process.exitCode = 1
+    // In the data refresh a picture or two is no reason to hold back every
+    // item and stat: the pull request names them, and its art test fails for
+    // a base left with none.
+    if (process.env.REFRESH_REPORT && failed.length < files.size / 2) {
+      fs.appendFileSync(process.env.REFRESH_REPORT, failed.map(f => JSON.stringify(`picture ${f}`) + '\n').join(''))
+    } else process.exitCode = 1
   }
   if (missing.length) console.log(`bases and gems still without art (${missing.length}): ${missing.join(' | ')}`)
   if (check) return

@@ -13,6 +13,11 @@ const nd = (...rows: any[]) => rows.map(r => JSON.stringify(r)).join('\n') + '\n
 const item = (name: string, more: any = {}) => ({ name, refName: name, namespace: 'ITEM', ...more })
 
 describe('a folder of pictures', () => {
+  it('a list checked out with Windows line endings is no change', () => {
+    const list = (text: string) => new Map([['art/files.json', Buffer.from(text)]])
+    expect(differ(list('["a"]\r\n'), list('["a"]\n'))).toEqual([])
+    expect(differ(list('["a"]\r\n'), list('["b"]\n'))).toEqual(['art/files.json'])
+  })
   it('names what a run added, took or changed, and a failed run puts it all back', () => {
     const root = fs.mkdtempSync(join(os.tmpdir(), 'woke-pictures-'))
     try {

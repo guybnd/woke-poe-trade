@@ -126,8 +126,8 @@ describe('PoE 2 data rebuild: rune and soul core lines by slot', () => {
 
 // The mod tier tables pick a base's page by its tags (mod-tiers.ts kindOf), so
 // every base must land on the same page as before. A base new to the game's
-// files gets a page others of its kind have: none, where they all have one,
-// means its tags weren't read. A new kind of item needs a look and a new snapshot.
+// files gets a page others of its kind have: none, where others have one, means
+// its tags weren't read. A new kind of item needs a look and a new snapshot.
 describe('PoE 2 data rebuild: every base keeps its mod tier page', () => {
   it('kindOf of every base is what the snapshot has, and a new base has its kind\'s', () => {
     const tiers = new Poe2ModTiers(JSON.parse(fs.readFileSync(path.join(DATA, 'mod-tiers.json'), 'utf8')) as Poe2ModTierFile)
@@ -144,6 +144,9 @@ describe('PoE 2 data rebuild: every base keeps its mod tier page', () => {
     const pages: Record<string, Set<string | null>> = {}
     const kind = (k: string) => k.split('|')[1]
     for (const [k, page] of Object.entries(before)) (pages[kind(k)] ??= new Set()).add(page)
+    for (const set of Object.values(pages)) if (set.size > 1) set.delete(null)
+    const added = Object.keys(now).filter(k => !(k in before))
+    if (added.length) console.log(`new bases: ${added.map(k => `${k}: ${now[k]}`).join(', ')}`)
     const odd = Object.keys(now).filter(k => !(k in before) && !pages[kind(k)]?.has(now[k]))
     expect(odd.map(k => `${k}: ${now[k]}`)).toEqual([])
   })

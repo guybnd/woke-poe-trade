@@ -11,3 +11,5 @@ scripts/discord-release.mjs text eol=lf
 main/native/*/source/** -text
 main/native/**/*.node binary
 main/native/SHA256SUMS text eol=lf
+# Written with LF by renderer/scripts/build-poe2-game-art.mjs.
+renderer/public/images/poe2-art/files.json text eol=lf
