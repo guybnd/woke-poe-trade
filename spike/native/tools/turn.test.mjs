@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { isLong, line, ticket, take, leave, options, tree, worked } from './turn.mjs'
+import { isLong, line, links, ticket, take, leave, options, tree, worked } from './turn.mjs'
 
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'turn-'))
 const all = () => true
@@ -41,7 +41,27 @@ test('one that was killed holds nobody up', () => {
 test('a number that another program got counts as gone after ten minutes', () => {
   const d = folder(), a = ticket(d, 11, 1000), old = new Date(Date.now() - 11 * MINUTE)
   fs.utimesSync(path.join(d, a), old, old)
-  assert.deepEqual(line(d, Date.now(), all), [])
+  const now = Date.now()
+  assert.deepEqual(line(d, now, all), [a])
+  assert.deepEqual(line(d, now + 46_000, all), [])
+})
+test('after the PC slept a running one keeps the turn: it has time to be heard', () => {
+  const d = folder(), a = ticket(d, 11, 1000), b = ticket(d, 12, 2000), old = new Date(Date.now() - 60 * MINUTE)
+  assert.equal(take(d, a, all), true)
+  fs.utimesSync(path.join(d, a), old, old)
+  assert.equal(take(d, b, all), false)
+  fs.writeFileSync(path.join(d, a), '')
+  const now = Date.now()
+  assert.deepEqual(line(d, now + 46_000, all), [a, b])
+  assert.equal(fs.readFileSync(path.join(d, 'turn'), 'utf8'), a)
+})
+test('a turn left empty when the PC went off is given up after a minute', () => {
+  const d = folder(), a = ticket(d, 11, 1000), lock = path.join(d, 'turn')
+  fs.writeFileSync(lock, '')
+  assert.equal(take(d, a, all), false); assert.ok(fs.existsSync(lock))
+  const old = new Date(Date.now() - 2 * MINUTE); fs.utimesSync(lock, old, old)
+  assert.equal(take(d, a, all), false)
+  assert.equal(take(d, a, all), true)
 })
 test('leaving gives back only your own turn', () => {
   const d = folder(), a = ticket(d, 11, 1000), b = ticket(d, 12, 2000)
@@ -76,9 +96,16 @@ test('long: a release, everything, or the tests of many modules', () => {
   const w = s => isLong(s.split(' '))
   assert.equal(w('cargo build --release -p woke-app'), true)
   assert.equal(w('node tools/affected.mjs --run'), true)
-  assert.equal(w('cargo test -p a -p b -p c'), true)
+  for (const s of ['cargo test -p a -p b -p c', 'cargo test --package=a --package=b --package=c', 'cargo test', 'cargo build -r', 'cargo build --profile release', 'nice -n 10 cargo test --workspace', 'bash packaging/release/make.sh 2.0.2 out']) assert.equal(w(s), true, s)
   assert.equal(w('cargo test -p woke-panel one'), false)
   assert.equal(w('cargo build --profile fast -p woke-app --bin woke-app'), false)
+})
+test('what a script of a script started is found by Git Bash\'s own list, and an old number is not', () => {
+  const ps = ['      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND', '      100       1     100         10  ?         197609 23:27:28 /usr/bin/bash', 'S     101     100     100         20  ?         197609 23:27:28 /usr/bin/bash'].join('\r\n')
+  assert.deepEqual(links(ps), [[20, 10]])
+  const rows = [[10, 1, 0, 50], [20, 999, 0, 60], [21, 20, 7, 70], [30, 10, 9, 40]]
+  assert.deepEqual([...tree(rows, 10, links(ps)).keys()].sort(), [10, 20, 21])
+  assert.deepEqual([...tree(rows, 10).keys()], [10])
 })
 test('options end where the command begins', () => {
   assert.deepEqual(options(['--minutes', '90', '--no-wait', 'cargo', 'test', '--release']), { wait: false, minutes: 90, kind: 'long', command: ['cargo', 'test', '--release'] })
@@ -119,6 +146,15 @@ test('for real: a command that hangs is stopped, one that works is not', { skip:
   const [x, y] = await Promise.all([a.ended, b.ended])
   assert.equal(x.code, 124, x.text); assert.match(x.text, /hangs/)
   assert.equal(y.code, 0, y.text)
+})
+test('for real: a script of a script that works is no hang, and is stopped with the rest', { skip: process.platform !== 'win32' && 'asks Windows' }, async () => {
+  const d = folder(), at = f => path.join(d, f).replaceAll('\\', '/')
+  fs.writeFileSync(at('busy.js'), `require('fs').writeFileSync(${JSON.stringify(at('pid'))},String(process.pid));for(;;);`)
+  fs.writeFileSync(at('inner.sh'), `#!/bin/bash\n"${process.execPath.replaceAll('\\', '/')}" '${at('busy.js')}'\necho after\n`)
+  fs.writeFileSync(at('outer.sh'), `#!/bin/bash\ncd "$(dirname "$0")"\n./inner.sh\necho after\n`)
+  const x = await start(path.join(d, 'line'), ['--minutes', '0.3', 'bash', at('outer.sh')], { WOKE_TURN_LOOK: '1000' }).ended
+  assert.equal(x.code, 124, x.text); assert.match(x.text, /held up the line/)
+  assert.throws(() => process.kill(Number(fs.readFileSync(at('pid'), 'utf8')), 0), 'the busy one still runs')
 })
 test('for real: one that is killed is passed over', async () => {
   const d = folder(), a = start(d, js('setTimeout(()=>{},15000)')); await held(d)

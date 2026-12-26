@@ -23,7 +23,6 @@ name: Native release
 on:
   push:
     branches: ['native-release*']
-    paths: ['spike/native/**', 'renderer/**', '.github/workflows/native-release.yml']
   workflow_dispatch:
     inputs:
       version:
@@ -96,7 +95,6 @@ jobs:
     timeout-minutes: 240
     outputs:
       sums: ${{ steps.sums.outputs.sums }}
-      artifact: ${{ steps.kept.outputs.artifact-id }}
     defaults:
       run:
         shell: bash
@@ -137,10 +135,9 @@ jobs:
       run: |
         cat "$RUNNER_TEMP/release/SHA256SUMS.txt"
         { echo 'sums<<END'; grep -E '\.(exe|pack)$' "$RUNNER_TEMP/release/SHA256SUMS.txt"; echo END; } >> "$GITHUB_OUTPUT"
-    # Never in a dry run: whoever can see this page could take the setup from it. Built ahead, the
-    # next job takes it off this page again at once.
+    # Never in a dry run: whoever can see this page could take the setup from it. Built ahead, it is
+    # taken off this page again at once: "keep", then "clear".
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      id: kept
       if: needs.asked.outputs.publish == 'yes'
       with:
         name: native-release
@@ -158,24 +155,44 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
-      actions: write
+    # Two branches may build the same version: one draft of it at a time.
+    concurrency:
+      group: native-ahead-${{ needs.asked.outputs.version }}
+      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       VERSION: ${{ needs.asked.outputs.version }}
-      ARTIFACT: ${{ needs.build.outputs.artifact }}
     steps:
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: native-release
         path: release
-    - run: gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$ARTIFACT"
-    # Only drafts of this name are ever taken away: those of earlier builds.
+    # Taken away are only drafts named native-ahead-...: earlier builds of this version, and versions that are out by now.
     - run: |
-        gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.draft and (.tag_name | startswith("native-ahead-"))) | .id' > old.txt
+        gh api --paginate --slurp "repos/$GH_REPO/releases" | jq -r --arg mine "native-ahead-$VERSION" 'add | [.[] | select(.draft | not) | .tag_name] as $out
+          | .[] | select(.draft and (.tag_name | startswith("native-ahead-")))
+          | select(.tag_name == $mine or (("v" + (.tag_name | ltrimstr("native-ahead-"))) as $v | $out | index($v))) | .id' > old.txt
         gh release create "native-ahead-$VERSION" --draft --prerelease --title "Built ahead, not out: $VERSION" \
           --notes "Built from $GITHUB_SHA by $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID. Never publish this draft: rollout.mjs makes the release from its files. It may go out only if that run's tests passed." release/*
         while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done < old.txt
+
+  # Also when "keep" failed or a newer push ended this run: nothing of a build ahead stays on a public page.
+  clear:
+    name: Off the public page
+    needs: [asked, build, keep]
+    if: always() && github.event_name == 'push' && needs.build.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+    - run: |
+        gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id' > left.txt
+        while read -r id; do gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"; done < left.txt
 
   # Every test there is, with the release's own toolchain. A new module is in "rest" by itself.
   tests:
@@ -200,6 +217,9 @@ jobs:
     - *rust
     - *packages
     - run: node tools/assets/pack.mjs
+      working-directory: spike/native
+    - run: node --test tools/affected.test.mjs tools/keep-dates.test.mjs tools/turn.test.mjs tools/warm.test.mjs
+      if: matrix.name == 'rest'
       working-directory: spike/native
     - run: cargo test --locked --no-fail-fast --target x86_64-pc-windows-gnullvm ${{ matrix.crates }}
       working-directory: spike/native

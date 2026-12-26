@@ -19,20 +19,27 @@ const MINUTE = 60_000
 const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 /** Older than this without a sign of life, and it's another program that got the same number. */
 const SILENT = 10 * MINUTE
+/** A living one that silent gets this long to be heard: after the PC slept, everybody looks silent at first. */
+const DOUBT = 45_000
 /** So much later may a short one come and still go before a long one. A long one never waits for more than those. */
 const HEAD_START = 10 * MINUTE
 const OUTSIDE = 15 * MINUTE
 
 const read = f => { const m = f.match(/^(\d+)-(\d+)(?:-(short|long))?\.ticket$/); return m && { at: Number(m[1]), pid: Number(m[2]), kind: m[3] } }
 
+const doubted = new Map()
 /** The tickets still waiting or running, in order. Those left behind by something that was killed are taken away. */
 export function line (dir, now = Date.now(), lives = alive) {
   const out = []
   for (const f of fs.readdirSync(dir).filter(read)) {
     const file = path.join(dir, f), at = fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs
     if (at === undefined) continue
-    if (lives(read(f).pid) && now - at < SILENT) out.push(f)
-    else fs.rmSync(file, { force: true })
+    if (lives(read(f).pid)) {
+      if (now - at < SILENT) doubted.delete(file)
+      else if (!doubted.has(file)) doubted.set(file, now)
+      if (!doubted.has(file) || now - doubted.get(file) < DOUBT) { out.push(f); continue }
+    }
+    fs.rmSync(file, { force: true })
   }
   // A worktree with the first version of this file writes tickets without a kind and goes by the time alone. Both
   // have to see the same one in front, or each would wait for the other.
@@ -50,15 +57,15 @@ export function ticket (dir, pid = process.pid, now = Date.now(), kind = 'short'
 
 /** True once: for the first in line, when nobody holds the turn. */
 export function take (dir, mine, lives = alive) {
-  // Woken from sleep, the others may have taken this one for gone.
+  // The others may have taken this one for gone.
   if (!fs.existsSync(path.join(dir, mine))) fs.writeFileSync(path.join(dir, mine), '')
   if (line(dir, Date.now(), lives)[0] !== mine) return false
   const lock = path.join(dir, 'turn')
   try { fs.writeFileSync(lock, mine, { flag: 'wx' }); return true } catch (e) { if (e.code !== 'EEXIST') throw e }
-  let holder
-  try { holder = fs.readFileSync(lock, 'utf8') } catch { return false }
-  // Gone without giving it back. An empty one is being written this moment.
-  if (holder && !line(dir, Date.now(), lives).includes(holder)) fs.rmSync(lock, { force: true })
+  let holder, since
+  try { holder = fs.readFileSync(lock, 'utf8'); since = fs.statSync(lock).mtimeMs } catch { return false }
+  // Gone without giving it back. An empty one is being written this moment, or was when the PC went off.
+  if (holder ? !line(dir, Date.now(), lives).includes(holder) : Date.now() - since > MINUTE) fs.rmSync(lock, { force: true })
   return false
 }
 
@@ -70,8 +77,11 @@ export function leave (dir, mine) {
 
 /** Everything of the app optimised, or the tests of many modules. */
 export function isLong (words) {
-  if (words.some(w => /^(--release|--workspace|--all)$/.test(w) || /(^|[\\/])(affected|warm)\.mjs$/.test(w))) return true
-  return words.includes('test') && words.filter(w => w === '-p' || w === '--package').length > 2
+  if (words.some(w => /(^|[\\/])((affected|warm)\.mjs|make\.sh)$/.test(w))) return true
+  if (!words.some(w => /(^|[\\/])cargo(\.exe)?$/.test(w))) return false
+  if (words.some((w, i) => /^(--release|-r|--profile=release|--workspace|--all)$/.test(w) || (w === '--profile' && words[i + 1] === 'release'))) return true
+  const named = words.filter(w => /^(-p|--package)(=|$)/.test(w)).length
+  return words.includes('test') && (named === 0 || named > 2)
 }
 
 export function options (argv) {
@@ -88,17 +98,28 @@ export function options (argv) {
   return { ...o, command: rest }
 }
 
-/** The processor time of a program and all it started, by number: rows of [pid, parent, ms]. */
-export function tree (rows, root) {
-  const out = new Map(), todo = [root]
+/**
+ * The processor time of a program and all it started, by number: rows of [pid, parent, ms, when it began].
+ * `more`: [pid, parent] that Windows doesn't know of. A script started by a script in Git Bash has a parent there
+ * that is gone, but Git Bash itself still knows.
+ */
+export function tree (rows, root, more = []) {
+  const all = new Map(rows.map(r => [r[0], r])), out = new Map(), todo = [root]
   while (todo.length) {
-    const pid = todo.pop()
-    for (const [p, parent, ms] of rows) {
-      if (p === pid && !out.has(p)) out.set(p, ms)
-      if (parent === pid && p !== pid && !out.has(p)) todo.push(p)
-    }
+    const pid = todo.pop(), own = all.get(pid)
+    if (!own || out.has(pid)) continue
+    out.set(pid, own[2])
+    // Older than its parent: another program had that number before.
+    for (const [p, parent, , began] of rows) if (parent === pid && !(began < own[3])) todo.push(p)
+    for (const [p, parent] of more) if (parent === pid) todo.push(p)
   }
   return out
+}
+/** What `ps` of Git Bash says, as [pid, parent] in Windows' own numbers. */
+export function links (text) {
+  const all = text.split(/\r?\n/).slice(1).map(l => l.replace(/^[A-Z ]/, ' ').trim().split(/\s+/).map(Number)).filter(r => r[3] > 0)
+  const real = new Map(all.map(r => [r[0], r[3]]))
+  return all.filter(r => real.has(r[1])).map(r => [r[3], real.get(r[1])])
 }
 /** Did anything happen between the two? Something new started, or more than a second of work a minute. */
 export function worked (before, after) {
@@ -108,14 +129,23 @@ export function worked (before, after) {
 }
 
 const windows = process.platform === 'win32'
-const rows = () => new Promise(resolve => {
-  if (!windows) return resolve(null)
-  const ask = 'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,KernelModeTime,UserModeTime | % { "$($_.ProcessId) $($_.ParentProcessId) $([long](($_.KernelModeTime+$_.UserModeTime)/10000))" }'
-  execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', ask], { encoding: 'utf8', maxBuffer: 1 << 26, timeout: MINUTE, windowsHide: true }, (e, out) => resolve(e ? null : out.trim().split(/\r?\n/).map(l => l.split(' ').map(Number))))
-})
+const ask = (file, args) => new Promise(resolve => execFile(file, args, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: MINUTE, windowsHide: true }, (e, out) => resolve(e ? null : out)))
+/** The command and all it started, or null when that can't be told. */
+async function started (pid) {
+  if (!windows) return null
+  const [cim, ps] = await Promise.all([
+    ask('powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,KernelModeTime,UserModeTime,CreationDate,Name | % { "$($_.ProcessId) $($_.ParentProcessId) $([long](($_.KernelModeTime+$_.UserModeTime)/10000)) $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 }) $($_.Name)" }']),
+    ask('ps', [])
+  ])
+  if (!cim) return null
+  const rows = cim.trim().split(/\r?\n/).map(l => { const p = l.split(' '); return [...p.slice(0, 4).map(Number), p.slice(4).join(' ')] })
+  const out = tree(rows, pid, ps ? links(ps) : [])
+  // Without Git Bash's own list, what its scripts started is out of sight.
+  return !ps && rows.some(r => out.has(r[0]) && /^(ba|da)?sh\.exe$/i.test(r[4])) ? null : out
+}
 /** The command with all it started. */
-function stopAll (child) {
-  if (windows) { try { execFileSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { stdio: 'ignore' }) } catch {} }
+async function stopAll (child) {
+  if (windows) for (const pid of [child.pid, ...(await started(child.pid) ?? new Map()).keys()]) { try { execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore' }) } catch {} }
   child.kill('SIGKILL')
 }
 
@@ -137,13 +167,12 @@ async function run ([command, ...args], minutes, env, look) {
       if (done) return
       // A PC that slept: only one look's time counts.
       const now = Date.now(); spent += Math.min(now - last, 2 * look); last = now
-      if (spent >= minutes * MINUTE) { console.error(`Stopped: it ran for ${minutes} minutes and held up the line. More time: --minutes <n>.`); stopAll(child); return 124 }
-      const all = await rows()
-      if (done || !all) { before = null; still = 0; continue }
-      const after = tree(all, child.pid)
+      if (spent >= minutes * MINUTE) { console.error(`Stopped: it ran for ${minutes} minutes and held up the line. More time: --minutes <n>.`); await stopAll(child); return 124 }
+      const after = await started(child.pid)
+      if (done || !after) { before = null; still = 0; continue }
       still = before && !worked(before, after) ? still + 1 : 0
       before = after
-      if (still >= 5) { console.error('Stopped: it hangs. Nothing it started did any work for 5 minutes.'); stopAll(child); return 124 }
+      if (still >= 5) { console.error('Stopped: it hangs. Nothing it started did any work for 5 minutes.'); await stopAll(child); return 124 }
     }
   })()
   const code = await ended
@@ -166,11 +195,13 @@ async function main (argv) {
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(out(1)))
   let said
   const say = (key, text) => { if (said !== key) { console.log(text); said = key } }
+  const playing = () => programs().some(p => /^PathOfExile/i.test(p))
   try {
+    if (o.wait && playing()) console.log('Path of Exile is open: nothing starts here until it is closed. In a hurry, use GitHub.')
     while (!take(dir, mine)) {
       const before = line(dir).indexOf(mine)
-      say(before, `${before} before this one.`)
-      if (!o.wait && programs().some(p => /^PathOfExile/i.test(p))) { console.error('Path of Exile is open: no builds here now.'); return out(3) }
+      say(before, before > 0 ? `${before} before this one.` : 'Next. Another one is still running.')
+      if (!o.wait && playing()) { console.error('Path of Exile is open: no builds here now.'); return out(3) }
       await wait(2000)
     }
     // Now nobody in the line starts one; what still runs came from outside it.

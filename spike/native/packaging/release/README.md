@@ -114,7 +114,7 @@ The build is there before anybody says go:
 2. Push to the `native-release…` branch, the last commit without `[skip ci]`. GitHub builds the version that `notes.md` names and runs every
    test, about half an hour. A newer push starts it again and ends the older one.
 3. The files wait in a draft release, `native-ahead-<version>`. Only who may write to the repository sees it, and it is
-   never published itself. For about a minute before that they are on the run's page, which is public.
+   never published itself. Until then, about a minute, they are on the run's page, which is public.
 4. `gh release download native-ahead-<version> -D <folder>`, `verify.mjs <folder> <version> <version before>`, then:
 
 A failed test stops the release: the files get no build record, and `testers` refuses files without one. A test that

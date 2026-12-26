@@ -2,7 +2,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { affected, modules, SHOWS, PARTS } from './affected.mjs'
+import os from 'node:os'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { affected, modules, ownBase, SHOWS, PARTS } from './affected.mjs'
 
 const all = modules()
 const of = (...f) => affected(f.map(x => 'spike/native/' + x), all)
@@ -41,4 +44,22 @@ test('a module whose tests use a changed one is compiled too', () => {
 test('the maps name real modules and real part files', () => {
   for (const [m, to] of Object.entries(SHOWS)) for (const x of [m, ...to]) assert.ok(all[x], x)
   for (const [m, files] of Object.entries(PARTS)) { assert.ok(all[m], m); for (const f of files) assert.ok(fs.existsSync(new URL(`./test/parts/${f}.mjs`, import.meta.url)), f) }
+})
+test('a branch begins where no other pushed branch goes on, also once it is pushed itself', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-')), far = path.join(dir, 'far.git'), here = path.join(dir, 'here')
+  const run = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean)
+  run(dir, 'init', '-q', '--bare', far); run(dir, 'clone', '-q', far, here)
+  const git = (...a) => run(here, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=', ...a)
+  const commit = name => { git('commit', '-q', '--allow-empty', '-m', name); return git('rev-parse', 'HEAD')[0] }
+  git('checkout', '-q', '-b', 'release'); commit('one'); const base = commit('two'); git('push', '-q', 'origin', 'release')
+  git('checkout', '-q', '-b', 'fix'); const first = commit('three'), second = commit('four')
+  assert.equal(ownBase(undefined, git), base)
+  git('push', '-q', 'origin', 'fix')
+  assert.equal(ownBase(undefined, git), base, 'pushed')
+  // The same under a second name: nothing is this branch's own, so GitHub says since when.
+  git('push', '-q', 'origin', 'fix:other')
+  assert.equal(ownBase(undefined, git), second)
+  assert.equal(ownBase(base, git), base)
+  assert.equal(ownBase('0'.repeat(40), git), first)
+  fs.rmSync(dir, { recursive: true, force: true })
 })
