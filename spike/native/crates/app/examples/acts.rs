@@ -2771,6 +2771,21 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
     t.fresh();
     keys(&[(VK_SHIFT, true), (VK_SPACE, true)]);
     wait(500);
+    // Windows has given the overlay the front, and its thread is at a picture: it gives an Escape then to nobody.
+    let (mut fine, mut saw) = (0, vec![]);
+    for _ in 0..TRIES {
+        t.fresh();
+        said();
+        t.tell("busy-opening 200");
+        press_fast(&[OWN, ESC], 110);
+        wait(700);
+        t.tell("busy-opening 0");
+        let (s, open) = (said(), is_open(t));
+        if s.iter().any(|l| l.contains("focus game=false overlay=true")) && !open && t.playing() && !overlay_shows(t.pid) { fine += 1 } else { saw.push(format!("open: {open}, in front {}, the app {s:?}", who())) }
+        if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
+        if let Err(e) = t.free_by_now(&normal) { saw.push(e) }
+    }
+    t.say("the overlay's key and Escape while its thread is busy for 0.2 s: it ends shut, with the game in front", fine == TRIES, format!("{fine} of {TRIES}; {}", saw.join("; ")));
     let mut seen = vec![t.ours()];
     for _ in 0..20 { keys(&[(VK_SPACE, true)]); wait(33); seen.push(t.ours()) }
     keys(&[(VK_SPACE, false), (VK_SHIFT, false)]);

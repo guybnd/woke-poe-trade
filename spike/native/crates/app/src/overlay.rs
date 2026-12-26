@@ -496,6 +496,7 @@ impl Overlay {
                 self.say(format!("the key for {target} came too late, so it does nothing"));
                 if came.opening.is_none() { self.was_stuck(cx) }
             }
+            Event::Busy(ms) => std::thread::sleep(Duration::from_millis(ms as u64)),
             Event::LetGo(n) => {
                 if !self.active { self.shut_search(cx) }
                 platform::heard_let_go(n)
