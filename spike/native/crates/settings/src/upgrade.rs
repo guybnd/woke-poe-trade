@@ -332,7 +332,7 @@ fn fold_into_sessions(game: Game, config: &mut Value) -> Done {
             if truthy(&s["skipAreas"]) && missing(sessions, "skipAreas") { sessions["skipAreas"] = s["skipAreas"].clone() }
             if truthy(&s["historySkipped"]) && missing(sessions, "historySkipped") { sessions["historySkipped"] = true.into() }
             // The summary after a map and the bar during one: as they were set.
-            for k in ["glance", "glanceShow", "glanceFields", "glancePos", "chipSeconds", "chipPos"] { if !missing(s, k) && missing(sessions, k) { sessions[k] = s[k].clone() } }
+            for k in ["glance", "glanceShow", "glanceFields", "glancePos", "chipSeconds", "chipPos", "chipSize"] { if !missing(s, k) && missing(sessions, k) { sessions[k] = s[k].clone() } }
             if s["chipPlace"] == "off" && missing(sessions, "afterMap") { sessions["afterMap"] = false.into() }
         }
         let ids: Vec<Option<Value>> = old.iter().map(|w| w.get("wmId").cloned()).collect();
