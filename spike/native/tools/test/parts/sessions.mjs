@@ -164,6 +164,91 @@ const parts = [
     await shut(p)
     await p.overlay(false)
   }),
+  mine('map-bar', 150, "In a map a thin bar says which and its time, which counts. While you play, clicks go through it. Out of the map a summary comes up and goes by itself after 8 seconds; clicks beside it reach the game, one on it takes it away and opens nothing. Both are dragged, and stay where they were put, and the bar's cog opens its settings.", 'What a map was worth: no stash is read.', async (p, finds, game, s, ctx) => {
+    const [a, b] = MAPS[game], home = game === 1 ? ['HideoutLuxurious', 'Luxurious Hideout', 60] : ['HideoutFelled', 'Felled Hideout', 65]
+    const enter = ([id, name, level]) => ctx.logged(s.kept, game, [`Generating level ${level} area "${id}" with seed ${++seeds}`, game === 2 ? `[SCENE] Set Source [${name}]` : `: You have entered ${name}.`])
+    const bar = () => p.places('overlay').find(x => /^tool-bar-\d+$/.test(x[0]))?.[1], card = () => p.place('overlay', 'summary')
+    const words = box => says(p, box).join(' | '), clock = () => words(bar()).match(/\b\d+:\d\d\b/)?.[0]
+    const tool = () => { try { return JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')).widgets.find(w => w.wmType === SESSIONS) } catch { return null } }
+    const near = (one, two) => !!one && !!two && Math.hypot(...middle(one).map((v, i) => v - middle(two)[i])) < 4
+    const drag = async (from, by) => { const [x, y] = middle(from).map(Math.round); await p.act(`drag ${x} ${y} ${x + by[0]} ${y + by[1]}`); await sleep(500) }
+
+    enter(a)
+    if (!finds.check('the bar comes with the map', await p.wait(bar, 12000), names(p))) return
+    finds.check('and says which', await p.wait(() => words(bar()).includes(a[1]), 2000), words(bar()))
+    const was = clock()
+    finds.check('its time counts', was && await p.wait(() => clock() && clock() !== was, 3000), `${was}, then ${clock()}`)
+    await p.act('move 5 5')
+    await p.got()
+    await p.click(middle(bar()))
+    await sleep(300)
+    const through = await p.got()
+    finds.check('a click on it reaches the game', /click/.test(through) && await p.front(), through)
+    await p.keep('bar')
+
+    enter(home)
+    if (!finds.check('out of the map its summary comes', await p.wait(card, 4000), names(p))) return
+    const came = Date.now()
+    finds.check('and the bar goes', await p.wait(() => !bar(), 2000), names(p))
+    await sleep(500)
+    await p.keep('summary')
+    const c = card(), beside = [c[0] - 60, c[1] + c[3] / 2]
+    await p.got()
+    await p.click(beside)
+    await sleep(300)
+    const got = await p.got()
+    finds.check('a click beside it reaches the game, which stays in front', /click/.test(got) && await p.front(), got)
+    await p.wait(() => !card(), 12000)
+    const stayed = Date.now() - came
+    finds.check('it goes by itself after 8 seconds', !card() && stayed > 6500 && stayed < 10500, `${(stayed / 1000).toFixed(1)} s`)
+
+    enter(b)
+    await p.wait(bar, 4000)
+    await sleep(1200)
+    enter(home)
+    if (!await p.wait(card, 4000)) throw new NotReached(`no summary after the second map: ${names(p)}`)
+    await sleep(600)
+    await p.act(`move ${at(card())}`)
+    await sleep(700)
+    await p.got()
+    await p.act(`click ${at(card())}`)
+    finds.check('a click on it takes it away', await p.wait(() => !card(), 2000), names(p))
+    await sleep(500)
+    const none = await p.got()
+    finds.check('the game gets nothing of that click, and no window opens', !/click/.test(none) && !win(p) && await p.front(), none || names(p))
+
+    enter(a)
+    if (!await p.wait(bar, 4000)) throw new NotReached(`no bar in the third map: ${names(p)}`)
+    await p.overlay(true)
+    await sleep(500)
+    const from = bar()
+    await drag(from, [-240, 160])
+    const to = bar()
+    finds.check('with the overlay open the bar is dragged', near([from[0] - 240, from[1] + 160, from[2], from[3]], to), `${show(from)}, then ${show(to)}`)
+    finds.check('its place is kept', await kept(p, () => tool()?.glancePos?.y > 0), show(tool()?.glancePos))
+    await p.keep('bar-dragged')
+    await p.overlay(false)
+    await sleep(500)
+    finds.check('and it stays there while you play', near(bar(), to), `${show(to)}, then ${show(bar())}`)
+    enter(home)
+    if (!await p.wait(card, 4000)) throw new NotReached(`no summary after the third map: ${names(p)}`)
+    await p.overlay(true)
+    await sleep(400)
+    const old = card(), title = () => p.places('overlay').find(x => x[0] === 'summary-title')?.[1]
+    if (!old || !title()) throw new NotReached(`the summary went as the overlay opened: ${names(p)}`)
+    await drag(title(), [200, 120])
+    finds.check('the summary is dragged too, and is still up', near([old[0] + 200, old[1] + 120, old[2], old[3]], card()), `${show(old)}, then ${show(card())}`)
+    finds.check('and its place kept', await kept(p, () => tool()?.chipPos?.x > 0.5), show(tool()?.chipPos))
+    await p.keep('summary-dragged')
+
+    enter(a)
+    if (!await p.wait(bar, 4000)) throw new NotReached(`no bar with the overlay open: ${names(p)}`)
+    await sleep(500)
+    await p.tap('overlay', 'bar-cog')
+    finds.check("its cog opens Sessions' settings", await p.wait(() => p.places('overlay', 'words').some(w => /Progress bar/.test(w[0])) || p.place('overlay', 'row Progress bar'), 5000), names(p))
+    await sleep(500)
+    await p.keep('bar-settings')
+  }),
   mine('sessions-record', 200, "With the window never opened, two maps and a death are recorded: on the icon's card as they happen, in the files, in the window after, and still there after a restart. The icon's menu opens the play sessions.", '', async (p, finds, game, s, ctx) => {
     const [a, b] = MAPS[game], icon = () => p.place('dock', 'icon session-analytics')
     const enter = ([id, name, level]) => ctx.logged(s.kept, game, [`Generating level ${level} area "${id}" with seed ${++seeds}`, game === 2 ? `[SCENE] Set Source [${name}]` : `: You have entered ${name}.`])
