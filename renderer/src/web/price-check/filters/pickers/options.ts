@@ -114,13 +114,15 @@ export function clusterType (item: ParsedItem): string | null {
   return null
 }
 
-function fromPool (mods: ReadonlyArray<{ lines: string[], group?: string }>): { options: PickOption[], unknown: number } {
+function fromPool (kind: PickerKind, mods: ReadonlyArray<{ lines: string[], group?: string }>): { options: PickOption[], unknown: number } {
   const options: PickOption[] = []
   let unknown = 0
   for (const m of mods) {
-    const filters = modFilters(m.lines)
+    // The tables wrap a long line as "an\n enemy"; the stats have that break without its space.
+    const filters = modFilters(m.lines.map(l => l.replaceAll('\n ', '\n')))
     if (!filters) { unknown++; continue }
-    options.push({ key: pickKey(filters), label: m.lines.join('\n'), group: m.group, lines: m.lines })
+    const lines = m.lines.map(l => l.replaceAll('\n ', ' '))
+    options.push({ key: pickKey(filters.map(f => siteFilter(kind, f))), label: lines.join('\n'), group: m.group, lines })
   }
   return { options, unknown }
 }
@@ -255,16 +257,16 @@ export async function pickList (kind: PickerKind, item: ParsedItem, notableLines
     }
     case 'cane': {
       const pools = await loadPools1()
-      const { options, unknown } = fromPool(pools.cane.map(m => ({ lines: m.lines, group: m.from === 'Catarina' ? "Catarina's" : m.from === 'Chosen' ? 'Chosen' : 'of the Order' })))
+      const { options, unknown } = fromPool(kind, pools.cane.map(m => ({ lines: m.lines, group: m.from === 'Catarina' ? "Catarina's" : m.from === 'Chosen' ? 'Chosen' : 'of the Order' })))
       return { options, unknown }
     }
     case 'grip': {
       const pools = await loadPools2()
-      return fromPool(pools.grip.map(m => ({ lines: m.lines, group: m.lord })))
+      return fromPool(kind, pools.grip.map(m => ({ lines: m.lines, group: m.lord })))
     }
     case 'lich': {
       const pools = await loadPools2()
-      const mods = fromPool(pools.lich)
+      const mods = fromPool(kind, pools.lich)
       const skills = statOptions(STATS_ITERATOR('Grants Skill: Level #'), s => pools.lichSkills.some(n => s.ref === `Grants Skill: Level # ${n}`),
         (_s, t) => t.replace(/^Grants Skill: Level # /, '')).map(o => ({ ...o, group: 'Granted skill' }))
       return { options: [...mods.options, ...skills], unknown: mods.unknown }

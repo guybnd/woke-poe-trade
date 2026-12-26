@@ -3,7 +3,7 @@
 //! first time a picker is on show, never at startup.
 
 use super::pickers::{is_affinity, is_keystone, is_start, key_filters, stat_key, stat_id, SPLIT_REFS, PRISM_REF, between};
-use super::types::{PickerFilter, PickerKind};
+use super::types::{PickRange, PickerFilter, PickerKind};
 use serde::Deserialize;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -23,6 +23,8 @@ pub struct PickOption {
     pub group: Option<String>,
     /// The node's or mod's lines, for its hover.
     pub lines: Vec<String>,
+    /// A mod from the game's tables: the number each of its lines rolls, none where it's fixed.
+    pub numbers: Vec<Option<LineNumber>>,
     /// Forbidden: the class the notable is for.
     pub class: Option<&'static str>,
     /// A keystone's icon on the tree, and where a sheet of the site's has it (PoE 1).
@@ -34,6 +36,10 @@ pub struct PickOption {
     pub gem: Option<String>,
     pub icon: Option<String>,
 }
+
+/// The number a mod's line rolls: where the trade site has it, and what it can be.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineNumber { pub id: String, pub low: f64, pub high: f64, pub invert: bool }
 
 /// A part of a picture: its address, and x, y, width and height in it.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -79,26 +85,40 @@ fn stat_options<'s>(kind: PickerKind, stats: impl Iterator<Item = Stat>, test: i
     out
 }
 
+static RANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\((-?[0-9.]+)-(-?[0-9.]+)\)").expect("a fixed pattern"));
 /// "(28-56)% increased X" to "28% increased X": a line the parser reads.
 fn low_roll(line: &str) -> String {
-    static RANGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\((-?[0-9.]+)-(?:-?[0-9.]+)\)").expect("a fixed pattern"));
     RANGE.replace_all(line, "$1").into_owned()
 }
 
-/// A mod's lines as one pick, or none when a line has no stat.
-fn mod_key(kind: PickerKind, lines: &[String], data: &GameData) -> Option<String> {
-    let key = |line: &String| {
+/// A mod's lines as one pick and the number of each, or none when a line has no stat.
+fn mod_key(kind: PickerKind, lines: &[String], data: &GameData) -> Option<(String, Vec<Option<LineNumber>>)> {
+    let read = |line: &String| {
         let found = parse_stat(data, &low_roll(line), false, ModifierType::Explicit, None).ok()??;
-        stat_key(kind, &found.stat, found.translation.value)
+        let key = stat_key(kind, &found.stat, found.translation.value)?;
+        let mut rolls = RANGE.captures_iter(line);
+        let number = match (rolls.next(), rolls.next()) {
+            (Some(r), None) if !key.contains('#') => {
+                let (a, b): (f64, f64) = (r[1].parse().ok()?, r[2].parse().ok()?);
+                let invert = (found.stat.trade.inverted == Some(true)) != found.translation.negates();
+                Some(LineNumber { id: key.clone(), low: a.min(b), high: a.max(b), invert })
+            }
+            _ => None,
+        };
+        Some((key, number))
     };
-    let mut keys = lines.iter().map(key).collect::<Option<Vec<_>>>()?;
+    let (mut keys, numbers): (Vec<_>, Vec<_>) = lines.iter().map(read).collect::<Option<Vec<_>>>()?.into_iter().unzip();
     keys.sort();
-    Some(keys.join("+"))
+    Some((keys.join("+"), numbers))
 }
 fn from_pool(kind: PickerKind, mods: Vec<(Vec<String>, Option<String>)>, data: &GameData) -> PickList {
     let all = mods.len();
+    // The tables wrap a long line as "an\n enemy"; the stats have that break without its space.
+    let wrap = |lines: &[String], with: &str| lines.iter().map(|l| l.replace("\n ", with)).collect::<Vec<_>>();
     let options: Vec<PickOption> = mods.into_iter().filter_map(|(lines, group)| {
-        Some(PickOption { key: mod_key(kind, &lines, data)?, label: lines.join("\n"), group, lines, ..Default::default() })
+        let (key, numbers) = mod_key(kind, &wrap(&lines, "\n"), data)?;
+        let lines = wrap(&lines, " ");
+        Some(PickOption { key, label: lines.join("\n"), group, lines, numbers, ..Default::default() })
     }).collect();
     PickList { unknown: all - options.len(), options, ..Default::default() }
 }
@@ -501,14 +521,52 @@ impl PickerFilter {
     pub fn is_full(&self) -> bool {
         self.picks.len() >= self.kind.max()
     }
+    pub fn is_ticked(&self, key: &str) -> bool {
+        !self.off.iter().any(|k| k == key)
+    }
+    /// The picks the search asks for.
+    pub fn searched(&self) -> Vec<&String> {
+        self.picks.iter().take(self.kind.max()).filter(|k| self.is_ticked(k)).collect()
+    }
+    /// Ticks a pick, or leaves it out of the search without losing it.
+    pub fn tick(&mut self, key: &str) {
+        if !self.is_ticked(key) {
+            self.off.retain(|k| k != key);
+            self.disabled = false;
+        } else if self.has(key) {
+            self.off.push(key.to_owned());
+        }
+    }
+    /// The range asked of one line, by its trade id.
+    pub fn range(&self, key: &str, id: &str) -> Option<&PickRange> {
+        self.ranges.iter().find(|r| r.key == key && r.id == id)
+    }
+    /// Setting a number ticks its mod, as on any row.
+    pub fn set_range(&mut self, key: &str, line: &LineNumber, change: impl FnOnce(&mut PickRange)) {
+        if !self.has(key) { return }
+        let at = self.ranges.iter().position(|r| r.key == key && r.id == line.id).unwrap_or_else(|| {
+            self.ranges.push(PickRange { key: key.to_owned(), id: line.id.clone(), min: None, max: None, invert: line.invert });
+            self.ranges.len() - 1
+        });
+        change(&mut self.ranges[at]);
+        self.off.retain(|k| k != key);
+        self.disabled = false;
+    }
+    /// What was said of picks that are gone goes with them.
+    fn tidy(&mut self) {
+        let PickerFilter { picks, off, ranges, .. } = self;
+        off.retain(|k| picks.contains(k));
+        ranges.retain(|r| picks.contains(&r.key));
+    }
     /// How many of the picks to ask for.
     pub fn needed(&self) -> u32 {
-        let all = self.picks.len() as u32;
+        let all = self.searched().len() as u32;
         self.need.unwrap_or(all).min(all).max(1)
     }
     /// A Megalomaniac of two or three notables: how many of the picks is a choice.
     pub fn has_choice(&self) -> bool {
-        self.kind == PickerKind::Megalo && self.need.is_some() && self.picks.len() > 2 && self.picks.iter().filter(|p| self.must.contains(p)).count() < 2
+        let picks = self.searched();
+        self.kind == PickerKind::Megalo && self.need.is_some() && picks.len() > 2 && picks.iter().filter(|p| self.must.contains(p)).count() < 2
     }
     pub fn add(&mut self, key: &str, group_of: impl Fn(&str) -> Option<String>) {
         if self.has(key) { return }
@@ -522,11 +580,13 @@ impl PickerFilter {
         if self.kind == PickerKind::Megalo && self.must.len() < 3 { self.must.push(key.to_owned()) }
         if self.kind.counts() { self.need = Some(self.need.unwrap_or(u32::MAX).min(self.picks.len() as u32)) }
         self.disabled = false;
+        self.tidy();
     }
     pub fn toggle(&mut self, key: &str, group_of: impl Fn(&str) -> Option<String>) {
         if !self.has(key) { return self.add(key, group_of) }
         self.picks.retain(|p| p != key);
         self.must.retain(|p| p != key);
+        self.tidy();
         if self.kind.counts() { self.need = self.need.map(|n| n.min((self.picks.len() as u32).max(1))) }
     }
     pub fn toggle_must(&mut self, key: &str) {
@@ -586,6 +646,15 @@ pub fn matches<'o>(options: impl Iterator<Item = &'o PickOption>, query: &str) -
     by_name
 }
 
+/// Each group once: the pools list a lord's mods in several places. What was found
+/// by what it does stays last, as found.
+pub fn by_group(found: &mut [Match]) {
+    let names = found.iter().take_while(|m| m.1.is_none()).count();
+    let mut groups: Vec<Option<String>> = Vec::new();
+    for (o, _) in &found[..names] { if !groups.contains(&o.group) { groups.push(o.group.clone()) } }
+    found[..names].sort_by_key(|(o, _)| groups.iter().position(|g| *g == o.group));
+}
+
 /// `localeCompare` for option names: marks before digits before letters, accents
 /// only as a tie-break, then lower case first.
 pub(crate) fn locale_cmp(a: &str, b: &str) -> Ordering {
@@ -604,7 +673,7 @@ mod tests {
     use super::*;
 
     fn filter(kind: PickerKind) -> PickerFilter {
-        PickerFilter { kind, picks: vec![], must: vec![], need: kind.counts().then_some(1), num: None, class: None, disabled: true }
+        PickerFilter { kind, picks: vec![], must: vec![], need: kind.counts().then_some(1), num: None, class: None, off: vec![], ranges: vec![], disabled: true }
     }
     fn none(_: &str) -> Option<String> { None }
 
@@ -631,6 +700,33 @@ mod tests {
         assert_eq!((f.picks.len(), f.must.join("")), (4, "abc".to_owned()));
         f.toggle_must("d");
         assert_eq!(f.must.join(""), "bcd");
+    }
+    #[test]
+    fn an_unticked_pick_stays_with_its_range() {
+        let line = LineNumber { id: "a".into(), low: 1., high: 9., invert: false };
+        let mut f = filter(PickerKind::Grip);
+        for k in ["a", "b"] { f.toggle(k, none) }
+        f.set_range("a", &line, |r| r.min = Some(5.));
+        f.tick("a");
+        assert_eq!((f.picks.len(), f.range("a", "a").unwrap().min), (2, Some(5.)));
+        assert_eq!(f.searched(), ["b"]);
+        // A new number ticks it again.
+        f.set_range("a", &line, |r| r.min = Some(6.));
+        assert_eq!(f.searched(), ["a", "b"]);
+        // Taken out, nothing of it is left for the next time.
+        f.tick("a");
+        f.toggle("a", none);
+        f.toggle("a", none);
+        assert_eq!(f.searched(), ["b", "a"]);
+        assert!(f.range("a", "a").is_none());
+    }
+    #[test]
+    fn a_group_split_in_the_list_is_one() {
+        let o = |label: &str, group: &str| PickOption { label: label.into(), group: Some(group.into()), ..Default::default() };
+        let all = [o("1", "x"), o("2", "y"), o("3", "x"), o("4", "y"), o("5", "x")];
+        let mut found = matches(all.iter(), "");
+        by_group(&mut found);
+        assert_eq!(found.iter().map(|m| m.0.label.as_str()).collect::<String>(), "13524");
     }
     #[test]
     fn a_number_needed_never_passes_the_picks() {

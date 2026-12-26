@@ -448,7 +448,7 @@ impl Panel {
     }
 }
 
-fn cross(id: impl Into<gpui::ElementId>) -> gpui::Stateful<gpui::Div> {
+pub(super) fn cross(id: impl Into<gpui::ElementId>) -> gpui::Stateful<gpui::Div> {
     div().placed(id).flex_none().px(px(2.)).cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(11.)))
 }
 

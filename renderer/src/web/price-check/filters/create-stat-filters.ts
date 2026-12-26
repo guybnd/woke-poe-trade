@@ -6,7 +6,7 @@ import { QUALITY_CHANGING_ENCHANT } from '@/parser/calc-q20'
 import { ModifierMechanic, ModifierType, type StatCalculated } from '@/parser/modifiers'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
 import { markClusterSpots } from '@/web/woke/cluster-type/spots'
-import { affixSlots, emptyAffixRow, isTablet } from './affix-slots'
+import { affixSlots, emptyAffixRow, isTablet, unrevealedRows } from './affix-slots'
 import { countFracInTotals, isFracturedCalc, promoteFractured, untickBesideFractured } from './fractured-rows'
 import { FilterTag, type FilterGroup, type FilterOrGroup, type StatFilter } from './interfaces'
 import { filterPseudo } from './pseudo'
@@ -218,6 +218,7 @@ export function initUiModFilters (item: ParsedItem, { searchStatRange }: { searc
   ctx.filters.push(...rowsOf(ctx))
   if (item.isVeiled) untick(ctx.filters)
   applyRowRules(ctx)
+  if (item.isVeiled && isPoe2Data()) ctx.filters.push(...unrevealedRows(item))
   // Rolls from data aren't this copy's, and a lowest roll can read as a best
   // one: nothing is ticked, whatever the rules picked.
   if (item.rollsFromData) untick([...ctx.filters, ...ctx.groups.map(group => group.meta)])

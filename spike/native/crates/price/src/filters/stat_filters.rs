@@ -241,6 +241,9 @@ pub fn mod_rows(env: &Env, range: f64) -> Result<Vec<FilterOrGroup>, Error> {
     }
 
     tweaks::finish(&mut ctx)?;
+    if item.is_veiled && env.data.is_poe2() {
+        ctx.filters.extend(tweaks::unrevealed_rows(env));
+    }
     // Rolls from the data aren't this copy's: nothing is ticked.
     if item.rolls_from_data {
         ctx.filters.iter_mut().for_each(|f| f.disabled = true);

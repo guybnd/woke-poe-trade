@@ -1,6 +1,6 @@
 // An item's mods, and the lines some items have in their place: a logbook's
 // areas, a mercenary's skills, a temple's rooms.
-import { CLIENT_STRINGS as _$, ITEM_BY_REF, ITEM_BY_TRANSLATED, STAT_BY_MATCH_STR, StatBetter } from '@/assets/data'
+import { CLIENT_STRINGS as _$, isPoe2Data, ITEM_BY_REF, ITEM_BY_TRANSLATED, STAT_BY_MATCH_STR, StatBetter } from '@/assets/data'
 import type { Stat, StatMatcher } from '@/assets/data'
 import { ItemCategory, JEWELLERY } from './meta'
 import { ModifierMechanic, ModifierType, sumStatsByModType } from './modifiers'
@@ -28,8 +28,9 @@ export function readMod (lines: string[], item: ParserState, info: ModifierInfo)
 
   if (info.type === ModifierType.Veiled) {
     // It is its name ("Catarina's Veiled"). An unrevealed mod with no name in
-    // its header still takes its side's slot, with no stats.
-    if (!info.name) return
+    // its header still takes its side's slot, with no stats. PoE 2's names say
+    // nothing ("of the Veil").
+    if (!info.name || isPoe2Data()) return
     const found = STAT_BY_MATCH_STR(info.name)
     if (found) mod.stats.push(asStat(found))
     else item.unknownModifiers.push({ text: info.name, type: info.type })

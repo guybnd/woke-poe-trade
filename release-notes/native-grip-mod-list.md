@@ -1,0 +1,2 @@
+- **Grip of Kulemak (PoE 2):** its mods show in full, each line with its own min and max. Unticking a mod keeps it in the list, × takes it out. Its Armour, Evasion (with Deflection) and Critical Hit Chance mods find rings again, its Flask Charges, minion revival and Onslaught on kill mods are in the list by name, each lord has one heading, and scrolling the mod list no longer moves the price check.
+- **Unrevealed desecrated mods (PoE 2):** the price check searches by how many an item has, in total or by prefix and suffix, such as on The Unborn Lich.
