@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::process::Command;
 fn main() {
-    for f in ["starter.rc", "starter.manifest"] { println!("cargo:rerun-if-changed={f}") }
+    for f in ["starter.rc", "starter.manifest", "../../../../main/build/icons/icon.ico"] { println!("cargo:rerun-if-changed={f}") }
     println!("cargo:rerun-if-env-changed=RC");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") { return }
     let (out, here) = (std::env::var("OUT_DIR").unwrap(), std::env::var("CARGO_MANIFEST_DIR").unwrap());
