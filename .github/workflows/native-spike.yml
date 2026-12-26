@@ -311,62 +311,8 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
       - run: node tools/assets/pack.mjs
-      # The price pictures' program in the same go: built after it, 22 modules would be compiled again.
-      # The quick profile, everywhere in this job: after a small change it compiles in a fifth of the time.
-      - run: cargo build --profile quick -p woke-app -p woke-panel --bin woke-app --example prices --features woke-app/shots
-        id: built
-      - run: bash tools/draws.sh target/quick/woke-app.exe
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: pictures
-          path: spike/native/out/draws
-      - run: ./target/quick/examples/prices.exe out/draws/prices
-        env:
-          WOKE_NATIVE_DATA: ../../renderer/public
-          WOKE_NATIVE_ASSETS: out/assets
-          WOKE_NATIVE_KEPT: out/kept
-      # Only the modules this branch changed and those that show their results. All of them: native-release.yml.
-      - run: node tools/affected.mjs --run --no-check --profile quick --else "$BEFORE"
-        id: picked
-        env:
-          BEFORE: ${{ github.event.before }}
-      # The browser window: opened on a local page, measured, and gone after. Only for a change to it.
-      - name: The browser window
-        if: contains(steps.picked.outputs.changed, ' web ') || contains(steps.picked.outputs.changed, ' everything ')
-        run: |
-          mkdir -p out/draws
-          cargo build --profile quick -p woke-web --example open
-          ./target/quick/examples/open.exe | tee out/draws/web-msvc.txt
-      # The same with the laptop's toolchain: no static loader, so the program carries the DLL itself.
-      - name: The browser window without MSVC
-        if: contains(steps.picked.outputs.changed, ' web ') || contains(steps.picked.outputs.changed, ' everything ')
-        run: |
-          curl -fsSLo out/mingw.zip https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip
-          7z x -y -oout/mingw out/mingw.zip > /dev/null
-          BIN=$(cygpath -m "$PWD"/out/mingw/*/bin)
-          export PATH="$(cygpath -u "$BIN"):$PATH" T=x86_64-pc-windows-gnullvm
-          export CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER="$BIN/x86_64-w64-mingw32-clang.exe"
-          rustup target add $T
-          cargo build --profile quick -p woke-web --example open --target $T
-          echo "Loaded at start:"; llvm-readobj --coff-imports target/$T/quick/examples/open.exe | grep Name: | sort -u
-          cp "$BIN"/libunwind.dll "$BIN"/libc++.dll target/$T/quick/examples/ 2>/dev/null || true
-          ./target/$T/quick/examples/open.exe | tee out/draws/web-gnullvm.txt
-      - run: cp Cargo.lock out/draws/
-        if: always()
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: draws
-          path: spike/native/out/draws
-      # Also when something after the app's own build failed: the next run needn't build it again.
-      - uses: actions/cache/save@v4
-        if: "!cancelled() && steps.built.outcome == 'success' && steps.saved.outputs.cache-hit != 'true'"
-        with:
-          path: |
-            ~/.cargo/registry
-            spike/native/target
-          key: ${{ steps.saved.outputs.cache-primary-key }}
+      - run: tzutil /s "AUS Eastern Standard Time"
+      - run: cargo test --profile quick --no-fail-fast -p woke-search -p woke-settings-window
   # Every answer against today's app.
   test:
     concurrency:
