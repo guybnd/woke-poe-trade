@@ -1807,9 +1807,12 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
         if again > 0 && std::env::var("ACTS_WAY").is_ok_and(|w| !way.contains(&w)) { continue }
         t.tell("bare on");
         let (mut wrong, mut tries, mut bare, mut lost) = (vec![], 0, 0, 0);
-        for gap in (0..again.max(1)).flat_map(|_| (10..=60u64).step_by(2)) {
+        // Given the front, the overlay has Ctrl up for a few ms only before the keyboard is its own: the last ones make that longer.
+        let slower = if tell == "refuse on" { vec![] } else { vec![(30u64, 160), (36, 160), (42, 160), (48, 160)] };
+        for (gap, busy) in (0..again.max(1)).flat_map(|_| (10..=60u64).step_by(2)).map(|gap| (gap, 0)).chain(slower) {
             t.fresh();
             t.tell(tell);
+            t.tell(&format!("busy-opening {busy}"));
             put_text(t.game, "MINE");
             *ITEM.lock().unwrap() = items[0].clone();
             LAG.store(15, Ordering::Relaxed);
@@ -1842,12 +1845,13 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
             t.tell("refuse off");
             for _ in 0..3 { if t.playing() && all_shut(&state(t)) { break } combo(&[VK_ESCAPE]); back_in(t, 800); wait(150); }
             tries += 1;
-            bare += s.iter().any(|l| l.contains("the check's key again")) as usize;
+            bare += s.iter().any(|l| l.contains("the check's key again") || l.contains("it came as the overlay opened")) as usize;
             let g = got();
             let (plain, copied, check, search) = (g.iter().any(|k| k == "+D" || k == "again D"), g.iter().any(|k| k == "+C"), s.iter().any(|l| l.starts_with("check: copied")), on_part(&s, "search-box").is_some());
             let free = t.free(&BTreeSet::from([VK_ESCAPE.0]));
             if spoilt { lost += 1; println!("NOTE {gap} ms{way}: Wine let go of Ctrl by itself, {} times heard by the game, game {g:?}", CTRL_ENDS.load(Ordering::SeqCst)) } else if plain || !copied || !check || search || free.is_err() { wrong.push(format!("{gap} ms: plain D {plain}, copied {copied}, check {check}, search {search}, {free:?}, {g:?}, the app {:?}", s.iter().filter(|l| !l.starts_with("overlay where")).collect::<Vec<_>>())) }
         }
+        t.tell("busy-opening 0");
         t.say(&format!("Ctrl held and D again as the copy ends, 10 to 60 ms after the first{way}: a check each time and never a plain D"), wrong.is_empty() && lost < tries / 2, format!("{tries} tries, in {bare} the second D came with Ctrl up for Windows, {lost} spoilt by Wine, wrong {wrong:?}"));
         if bare == 0 { println!("UNPROVEN Ctrl held and D again{way}: no second D came with Ctrl up for Windows, so that this app takes that one isn't shown") }
     }
@@ -2767,6 +2771,21 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
         if let Err(e) = t.free_by_now(&normal) { saw.push(e) }
     }
     t.say("Escape and the overlay's key while its thread is busy for 0.4 s: it ends open, with the keyboard", fine == TRIES, format!("{fine} of {TRIES}; {}", saw.join("; ")));
+    // Windows has given the overlay the front, and its thread is at a picture: it gives an Escape then to nobody.
+    let (mut fine, mut saw) = (0, vec![]);
+    for _ in 0..TRIES {
+        t.fresh();
+        said();
+        t.tell("busy-opening 200");
+        press_fast(&[OWN, ESC], 110);
+        wait(700);
+        t.tell("busy-opening 0");
+        let (s, open) = (said(), is_open(t));
+        if s.iter().any(|l| l.contains("focus game=false overlay=true")) && !open && t.playing() && !overlay_shows(t.pid) { fine += 1 } else { saw.push(format!("open: {open}, in front {}, the app {s:?}", who())) }
+        if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
+        if let Err(e) = t.free_by_now(&normal) { saw.push(e) }
+    }
+    t.say("the overlay's key and Escape while its thread is busy for 0.2 s: it ends shut, with the game in front", fine == TRIES, format!("{fine} of {TRIES}; {}", saw.join("; ")));
     // Held for longer than Windows waits with its repeats.
     t.fresh();
     keys(&[(VK_SHIFT, true), (VK_SPACE, true)]);

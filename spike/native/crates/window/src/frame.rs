@@ -35,6 +35,8 @@ const NEXT_TIME: Duration = Duration::from_secs(3);
 /// Hears a press anywhere in the window it is the last child of: its buttons, lists and boxes keep the mouse
 /// from what lies under them (`occlude`), so the window itself wouldn't hear of it. Not one on a menu over it.
 pub fn pressed(f: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement { div().absolute().top_0().left_0().size_full().capture_any_mouse_down(move |_, w, cx| f(w, cx)) }
+/// The same for the mouse's Back, let go.
+pub fn let_go_back(f: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement { div().absolute().top_0().left_0().size_full().on_mouse_up(BACK, move |_, w, cx| f(w, cx)) }
 
 /// What a window tells whoever has them all.
 pub(crate) enum FrameEvent { /** Pressed: it comes to the front. */ Raised, /** Its place or size changed for good. */ Kept, Shut { /** By the menu, which is easily hit by mistake. */ undo: bool }, Away, Settings, ToGame, /** The mouse's Back, which the tool had no use for. */ Back, /** It went out of sight with a note still up. */ Left(NoteLeft), /** It has a new note. */ Noted }
