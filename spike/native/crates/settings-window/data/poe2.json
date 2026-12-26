@@ -686,7 +686,7 @@
   {
    "id": "about",
    "name": "About",
-   "about": "Version, links and the people who support Awakened PoE Trade.",
+   "about": "Version, links and how to support Woke PoE Trade.",
    "group": "app",
    "sub": null,
    "icon": {
@@ -697,7 +697,8 @@
    "kinds": [],
    "find": [
     "About",
-    "Patreon"
+    "Ko-fi",
+    "Donate"
    ],
    "aliases": [
     "settings.about"
