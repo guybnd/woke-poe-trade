@@ -92,6 +92,30 @@ fn a_press_is_heard_over_all_that_keeps_the_mouse(cx: &mut TestAppContext) {
     }
 }
 
+/// The price check's Back, with all of it keeping the mouse: it is heard there, and what is behind it hears nothing.
+#[gpui::test]
+fn back_is_heard_over_all_that_keeps_the_mouse(cx: &mut TestAppContext) {
+    struct Check(Rc<Cell<u32>>, Rc<Cell<u32>>);
+    impl Render for Check {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let (heard, behind) = (self.0.clone(), self.1.clone());
+            div().size_full().on_mouse_up(BACK, move |_, _, _| behind.set(behind.get() + 1))
+                .child(div().absolute().top_0().left_0().size(px(200.)).occlude().child(div().size_full().occlude())
+                    .child(woke_window::let_go_back(move |_, cx| { cx.stop_propagation(); heard.set(heard.get() + 1) })))
+        }
+    }
+    let (heard, behind) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let (a, b) = (heard.clone(), behind.clone());
+    let (_, cx) = cx.add_window_view(|_, _| Check(a, b));
+    for (x, told) in [(50., (1, 0)), (300., (1, 1))] {
+        let p = point(px(x), px(50.));
+        cx.simulate_mouse_move(p, None, Modifiers::none());
+        cx.simulate_mouse_down(p, BACK, Modifiers::none());
+        cx.simulate_mouse_up(p, BACK, Modifiers::none());
+        assert_eq!((heard.get(), behind.get()), told, "at {x}");
+    }
+}
+
 /// A tool that has one step back.
 struct Steps { focus: FocusHandle, open: bool }
 impl Render for Steps {

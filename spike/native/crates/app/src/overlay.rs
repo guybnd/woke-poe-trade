@@ -2216,15 +2216,16 @@ impl Overlay {
                 // Under a tool's window: a click brings it up.
                 let back = cx.entity().downgrade();
                 let up = || { let me = back.clone(); woke_window::pressed(move |_, cx| { let _ = me.update(cx, |this, cx| this.raise(Layer::Check, cx)); }) };
-                let stand = |left: f32| div().on_mouse_up(BACK, { let me = back.clone(); move |_, _, cx| { let _ = me.update(cx, |this, cx| this.back_on_check(cx)); } }).occlude().absolute().left(px(left)).top(px(f.top as f32));
+                let go_back = || { let me = back.clone(); woke_window::let_go_back(move |_, cx| { let _ = me.update(cx, |this, cx| this.back_on_check(cx)); }) };
+                let stand = |left: f32| div().occlude().absolute().left(px(left)).top(px(f.top as f32));
                 // The list towards the screen's middle, and with a dragged window.
                 let beside = if f.right { f.left as f32 - SIDE_WIDTH * z } else { (f.left + f.width) as f32 };
                 div().absolute().size_full().children(circle)
                     .child(stand(f.left as f32).w(px(f.width as f32)).child(woke_window::site::over_as(sites::CHECK))
                         .child(look::check(z, view.draw())).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
                             w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, _| this.redrawn()); });
-                        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()).child(up()))
-                    .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(woke_window::site::over_as(sites::CHECK)).child(look::check(z, s)).child(up())))
+                        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()).child(up()).child(go_back()))
+                    .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(woke_window::site::over_as(sites::CHECK)).child(look::check(z, s)).child(up()).child(go_back())))
             }
             Shown::Rule { card, right } => {
                 // Beside the game's side panel, half way down.
@@ -2249,8 +2250,10 @@ impl Overlay {
                         w.defer(cx, move |_, cx| { let _ = overlay.update(cx, |this, cx| this.placed(screen, cx)); });
                     }, |_, _, _, _| ()).absolute().size_full()
                 };
-                div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(on.card.x).top(on.card.y).child(look::window(z, look::barred(card.clone()))).child(measure(size)))
-                    .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(on.lists.x).top(on.lists.y).child(look::check(z, side.clone())).child(measure(side_size)))
+                let back = cx.entity().downgrade();
+                let go_back = || { let me = back.clone(); woke_window::let_go_back(move |_, cx| { let _ = me.update(cx, |this, cx| this.back_on_check(cx)); }) };
+                div().absolute().size_full().child(div().occlude().absolute().left(on.card.x).top(on.card.y).child(look::window(z, look::barred(card.clone()))).child(measure(size)).child(go_back()))
+                    .child(div().occlude().absolute().left(on.lists.x).top(on.lists.y).child(look::check(z, side.clone())).child(measure(side_size)).child(go_back()))
             }
         };
         Some(place.opacity(solid).into_any_element())
