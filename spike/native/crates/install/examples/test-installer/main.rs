@@ -15,6 +15,9 @@
 //! `--only-real` leaves the stand-in app's round out, and `--only-move` does only the
 //! moving over from a made-up "today's app" (`move`): the other checks are "not run" then.
 //!
+//! `--first --locked-screen` also runs behind the lock screen, which is refused otherwise: pictures, the
+//! overlay and finding the game's window are "not run" then, and so the run doesn't stand for a release by itself.
+//!
 //! The results are in `out/test/<when>`, in the form of spike/native/tools/test.
 #[cfg(not(windows))]
 fn main() { eprintln!("Only on Windows") }
@@ -351,7 +354,8 @@ mod it {
             let on = stand_in.as_ref().unwrap();
             let plan = &PLAN[2 + game as usize];
             let found = until(30, || app.ask(json!({ "op": "plays" }), 5) == Some(json!(game)));
-            check(plan.0, game, plan.2, found, "");
+            // It looks for the window in front, and there is none behind the lock screen.
+            if !found && pc::locked() { not_run(plan.0, game, plan.2, pc::BEHIND) } else { check(plan.0, game, plan.2, found, "") }
             match pc::over_the_game(on, &format!("overlay-poe{game}")) { Ok(f) => shot(Installer, game, &f, &format!("the overlay over the stand-in for PoE {game}")), Err(e) => not_run(Installer, game, &format!("picture of the overlay over PoE {game}"), &e) }
             let set = app.ask(json!({ "op": "set", "game": game, "level": to }), 10) == Some(json!(true)) && until(20, || level(&data, game) == Some(to));
             check(Installer, game, &format!("a PoE {game} setting can be changed"), set, &format!("the loot filter's area level is {:?}", level(&data, game)));

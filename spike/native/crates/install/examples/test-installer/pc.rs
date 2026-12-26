@@ -106,6 +106,13 @@ pub fn stay_awake() {
 }
 pub fn runs(id: u32) -> bool { win::running().is_none_or(|all| all.iter().any(|p| p.0 == id)) }
 
+pub const LOCKED: &str = "--locked-screen";
+/// Behind the lock screen programs start, close and get messages as ever. But no window is in front, no key
+/// arrives, and a picture may be an old one: whoever needs one of those asks here first, each time.
+/// Windows keeps this program at the lock screen only.
+pub fn locked() -> bool { win::running().is_none_or(|all| all.iter().any(|p| p.1.eq_ignore_ascii_case("logonui.exe"))) }
+pub const BEHIND: &str = "the screen is locked, and this needs it";
+
 /// Why the test mustn't run now: the rules of tools/test/safe.mjs.
 pub fn busy(first: bool) -> Option<String> {
     let Some(all) = win::running() else { return Some("Windows didn't say what is running.".into()) };
@@ -116,9 +123,8 @@ pub fn busy(first: bool) -> Option<String> {
         if n.starts_with("woke poe trade") || n.starts_with("woke native") || n == "woke-app.exe" || n == "woke-start.exe" { return Some(format!("a Woke app is running ({}). Quit it first: right-click its icon by the clock.", path_of(*id).map_or(name.clone(), |p| p.display().to_string()))) }
         // Today's app from a checkout. One that doesn't say where it is may be it.
         if n == "electron.exe" && path_of(*id).is_none_or(|p| low(&p).contains("woke")) { return Some("today's app may be running from a checkout (electron.exe). Quit it first.".into()) }
-        // Windows 11 keeps this one at the lock screen only.
-        if first && n == "logonui.exe" { return Some("the screen is locked. Unlock it and leave it on.".into()) }
     }
+    if first && locked() && !std::env::args().any(|a| a == LOCKED) { return Some(format!("the screen is locked. Unlock it and leave it on, or add {LOCKED}: what needs a screen is \"not run\" then.")) }
     if first && win::is_open(woke_made_up::ID) { return Some("the test app is running. Quit it first.".into()) }
     // SAFETY: only looks.
     if first && unsafe { OpenEventW(SYNCHRONIZATION_SYNCHRONIZE, false, &HSTRING::from(WAITS)) }.map(|h| unsafe { CloseHandle(h) }).is_ok() { return Some("the last run is still being taken away. Try again in a minute.".into()) }
@@ -497,6 +503,7 @@ fn png(wide: u32, high: u32, bgra: &[u8]) -> Vec<u8> {
 }
 /// Of one window alone, whatever lies over it.
 pub fn picture_of(window: isize, name: &str) -> Result<String, String> {
+    if locked() { return Err(BEHIND.into()) }
     let h = HWND(window as _);
     let mut r = RECT::default();
     // SAFETY: a window that is gone gives an error.
@@ -531,6 +538,7 @@ fn over_it(h: HWND) -> Option<String> {
 /// another program, nor a picture of one.
 pub fn over_the_game(game: &StandIn, name: &str) -> Result<String, String> {
     if std::env::var_os("WOKE_NO_WINDOW").is_some() { return Err("the app has no window here".into()) }
+    if locked() { return Err(BEHIND.into()) }
     let h = window_of(game.0.id()).ok_or("the stand-in has no window")?;
     let front = || { let mut id = 0; unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut id)) }; id };
     let good = || { let id = front(); id == game.0.id() || id != std::process::id() && ours(id) };
