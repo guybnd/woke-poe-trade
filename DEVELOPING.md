@@ -265,8 +265,8 @@ build of this app (or just the settings when it's plain APT).
 
 Every published release posts to the Discord announcements channel: version,
 its notes (the release body without the install how-to and SmartScreen line,
-cut to fit with a link to the rest) and links to the installer, the portable
-exe and the release page. `.github/workflows/discord-release.yml` does it, run
+cut to fit with a link to the rest) and links to the installer and
+the release page. `.github/workflows/discord-release.yml` does it, run
 by `release.yml` right after it publishes, or by GitHub when a draft is
 published by hand.
 
