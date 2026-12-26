@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 134,
+  "version": 135,
   "files": {
     "en": {
       "items": "10b4c70217931804b4ecb4674e818b9e0e688f15ac105713ead348aa3a39a44f",
@@ -19,8 +19,8 @@
       "stats": "9ee21a76923483500ee3c8d5bd9df94f07aa69175ad598a25487245fbcf47ab8"
     },
     "poe2/en": {
-      "items": "f68acc21893a80980d86fda90e308f64c74387ee53b4f3ad536c37bbd4d3cd2f",
-      "stats": "0b3eec733803ce0140272f6a9b7f4986d6a0f4bd580bf4625b059ade6474b8d2"
+      "items": "1a1522f6c5d599ddaa4706e3e6e3b9883bf2fb4bcfbee0cd6a9770389d6ac3ea",
+      "stats": "47511405b4b3969d1fbf5d607982668db2aab7ea0b336836978251df7af48945"
     }
   },
   "shared": {
