@@ -2078,9 +2078,9 @@ impl Overlay {
         let (scale, rect) = (self.scale, self.rect);
         let Some(Open { shown: Shown::Card { mouse, size, side, side_size, .. }, .. }) = &self.open else { return };
         let mouse = point(px((mouse.0 - rect.x) as f32 / scale), px((mouse.1 - rect.y) as f32 / scale));
-        let (at, _, whole) = beside(mouse, size.get(), side_size.get(), screen);
+        let on = beside(mouse, size.get(), side_size.get(), px(CARD_GAP * look::now().ui_zoom()), screen);
         side.clone().update(cx, |s, cx| s.set_reach(size.get().height / look::now().ui_zoom(), cx));
-        let mut area = instant_area(mouse, at, whole);
+        let mut area = instant_area(mouse, on.all.origin, on.all.size);
         // A menu open on it counts as the card, wherever it reaches.
         if let Some(at) = side.read(cx).menu_at() {
             let room = Size::new(px(430.), px(200.));
@@ -2170,14 +2170,19 @@ pub fn sources(market: &Market, changed: impl Fn() + Send + Sync + 'static) -> S
     }
 }
 
-/// The instant card with its lists beyond it: where both start, where the card
-/// does, and their size together. Only the card's own height moves them up.
-fn beside(mouse: Point<Pixels>, card: Size<Pixels>, side: Size<Pixels>, screen: Size<Pixels>) -> (Point<Pixels>, Pixels, Size<Pixels>) {
-    let more = if side.height > px(0.) { side.width + px(CARD_GAP * look::now().ui_zoom()) } else { px(0.) };
+/// Where the instant card and its lists start, and the room they take together.
+#[derive(Debug, PartialEq)]
+struct Beside { card: Point<Pixels>, lists: Point<Pixels>, all: Bounds<Pixels> }
+/// The instant card with its lists beyond it. The lists' height never moves the card: they start
+/// level with it, and higher only as far as they'd end under the screen's bottom.
+fn beside(mouse: Point<Pixels>, card: Size<Pixels>, side: Size<Pixels>, gap: Pixels, screen: Size<Pixels>) -> Beside {
+    let more = if side.height > px(0.) { side.width + gap } else { px(0.) };
     let at = instant_place(mouse, size(card.width + more, card.height), screen);
+    let top = at.y.min(screen.height - side.height).max(px(0.));
     // Left of the mouse the card stays on the mouse's side.
-    let x = if at.x < mouse.x { at.x + more } else { at.x };
-    (at, x, size(card.width + more, card.height.max(side.height)))
+    let (x, lists) = if at.x < mouse.x { (at.x + more, at.x) } else { (at.x, at.x + card.width + gap) };
+    let end = (at.y + card.height).max(top + side.height);
+    Beside { card: point(x, at.y), lists: point(lists, top), all: Bounds::new(point(at.x, top), size(card.width + more, end - top)) }
 }
 
 fn ms(d: Duration) -> f64 { d.as_secs_f64() * 1000. }
@@ -2225,9 +2230,8 @@ impl Overlay {
             }
             Shown::Card { card, mouse, size, side, side_size, .. } => {
                 let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));
-                let (at, x, _) = beside(mouse, size.get(), side_size.get(), screen);
                 let z = look::now().ui_zoom();
-                let lists = if at.x < mouse.x { at.x } else { x + size.get().width + px(CARD_GAP * z) };
+                let on = beside(mouse, size.get(), side_size.get(), px(CARD_GAP * z), screen);
                 // Their sizes are known once laid out: they move then, the card still unseen, and the mouse is tracked into them.
                 let measure = |size: &Rc<Cell<Size<Pixels>>>| {
                     let (size, overlay) = (size.clone(), cx.entity().downgrade());
@@ -2237,8 +2241,8 @@ impl Overlay {
                         w.defer(cx, move |_, cx| { let _ = overlay.update(cx, |this, cx| this.placed(screen, cx)); });
                     }, |_, _, _, _| ()).absolute().size_full()
                 };
-                div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(x).top(at.y).child(look::window(z, look::barred(card.clone()))).child(measure(size)))
-                    .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(lists).top(at.y).child(look::check(z, side.clone())).child(measure(side_size)))
+                div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(on.card.x).top(on.card.y).child(look::window(z, look::barred(card.clone()))).child(measure(size)))
+                    .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(on.lists.x).top(on.lists.y).child(look::check(z, side.clone())).child(measure(side_size)))
             }
         };
         Some(place.opacity(solid).into_any_element())
@@ -2625,5 +2629,24 @@ mod tests {
         let one = r#"2026/12/20 17:00:00 1 abc [DEBUG Client 1] Generating level 83 area "MapWorldsStrand" with seed 7"#;
         assert_eq!(super::area_of(one), Some(("MapWorldsStrand", 83)));
         assert_eq!(super::area_of("] : You have entered Strand."), None);
+    }
+
+    /// An item low on the screen: a long list moves up to end on it, and the card stays where it is.
+    #[test]
+    fn long_lists_stay_on_the_screen() {
+        use gpui::{point, px, size};
+        let (screen, card, gap) = (size(px(1920.), px(1080.)), size(px(336.), px(330.)), px(8.));
+        let on = |x: f32, y: f32, tall: f32| super::beside(point(px(x), px(y)), card, size(px(392.), px(tall)), gap, screen);
+        for x in [300., 1700.] {
+            let (short, long) = (on(x, 900., 300.), on(x, 900., 700.));
+            assert_eq!((short.card.y, short.lists.y), (px(750.), px(750.)), "level with the card while they fit");
+            assert_eq!(long.card, short.card, "the card stays");
+            assert_eq!(long.lists, point(short.lists.x, px(380.)), "only as far up as they need");
+            assert_eq!((long.all.top(), long.all.bottom()), (px(380.), px(1080.)), "the mouse can move onto all of it");
+            assert_eq!(on(x, 100., 700.).lists.y, px(88.), "room below: level with the card");
+            assert_eq!(on(x, 900., 1300.).lists.y, px(0.), "taller than the screen: from its top");
+        }
+        let alone = super::beside(point(px(300.), px(900.)), card, size(px(0.), px(0.)), gap, screen);
+        assert_eq!(alone.all.size, card, "no lists: the card alone");
     }
 }
