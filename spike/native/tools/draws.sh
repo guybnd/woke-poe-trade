@@ -22,4 +22,10 @@ one p2-grip poe2 pickers/poe2/grip-of-kulemak 1000 &
 one p2-grip-list poe2 pickers/poe2/grip-of-kulemak 1000 "pick-type=" &
 one p2-grip-off poe2 pickers/poe2/grip-of-kulemak 1000 "pick-tick=Mana" &
 wait
+one s1-folded poe1 items/map-rare-t16 1100 search &
+one s1-open poe1 items/map-rare-t16 1100 search seller-opens=0 &
+one s1-bulk poe1 items/map-rare-t16 1100 search bulk-on &
+wait
+one s2-open poe2 poe2/RareWaystoneT15Corrupted 1100 search seller-opens=0 &
+wait
 [ "$(ls $O/*.png | wc -l)" -ge 10 ]

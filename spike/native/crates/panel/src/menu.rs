@@ -137,6 +137,8 @@ impl Panel {
             ("chart" | "my-checks" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
             ("map", _) => self.map_step(text, window, cx),
             ("search", _) => self.search(false, false, cx),
+            ("seller-opens", _) => self.toggle_seller(text.parse().unwrap_or(0), cx),
+            ("bulk-on", _) => self.toggle_bulk(cx),
             ("item-menu", _) => self.open_item_menu(text.parse().unwrap_or(0), gpui::point(px(150.), px(300.)), cx),
             ("keep", _) => self.toggle_keep(cx),
             ("colours", _) => self.toggle_colour_tiles(cx),
