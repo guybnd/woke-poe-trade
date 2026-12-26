@@ -54,6 +54,10 @@ impl Overlay {
             // Settings in the menu by the clock.
             ("menu", _) => { let _ = self.host.teller().unbounded_send(Word::OpenSettings); }
             ("shut", _) => self.shut(cx),
+            // What the app hears of Windows' word on who is in front: all, half or none of it, or nothing of the game's end either.
+            ("events", what) => platform::DEAF.store(match what { "half" => 1, "none" => 2, "nothing" => 3, _ => 0 }, std::sync::atomic::Ordering::Relaxed),
+            // As if the keys for a screen snip were pressed: the real ones bring up Windows' tool.
+            ("snip", _) => platform::send(Cmd::RigSnip),
             ("refuse", on) => {
                 platform::REFUSES.store(on == "on", std::sync::atomic::Ordering::Relaxed);
                 platform::REFUSES_PLAIN.store(on == "plain", std::sync::atomic::Ordering::Relaxed);

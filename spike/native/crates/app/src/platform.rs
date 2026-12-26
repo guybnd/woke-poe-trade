@@ -70,6 +70,8 @@ pub enum Cmd {
     OpenOverlay { heard: u32 },
     /// The same from the menu by the clock, which any program can be behind.
     OpenFromMenu,
+    /// For examples/acts.rs: as the keys for a screen snip.
+    RigSnip,
     /// From a window beside the overlay, a tool of the page say, to the overlay itself.
     Front,
     /// The same, from that window of ours only: it is about to close.
@@ -164,6 +166,10 @@ const WM_HUNG: u32 = WM_APP + 3;
 const WM_OPENS: u32 = WM_APP + 4;
 /// From `overlay_window`: whether the overlay hangs has changed.
 const WM_THERE: u32 = WM_APP + 5;
+/// From [`watcher`]: the game's window is no more.
+const WM_GONE: u32 = WM_APP + 6;
+/// From [`watcher`]: time to try a hotkey again that another program had.
+const WM_KEYS: u32 = WM_APP + 7;
 /// To the overlay's window, which says that it's there.
 const PING: u32 = WM_APP + 0x3A2;
 const RESCUE_ID: i32 = 1;
@@ -355,6 +361,9 @@ struct State {
     rect: Rect,
     hotkeys: Vec<Shortcut>,
     registered: usize,
+    /// Those of them that another program has, and how often they were tried since.
+    refused: Vec<String>,
+    tries: usize,
     /// The overlay's own key is one of ours without the others, while the front goes from one to the other.
     own_registered: bool,
     own_key: quick::OwnKey,
@@ -564,6 +573,8 @@ fn run(titles: Vec<String>) {
                     }
                 }
                 WM_FRONT => look_front(),
+                WM_GONE => look_gone(),
+                WM_KEYS => refused_again(),
                 WM_HUNG => hung(),
                 WM_OPENS => opens(msg.wParam.0 as u32),
                 // The overlay was found hung, or is back: its places on the dock go or come with it.
@@ -628,6 +639,8 @@ fn count_wake(msg: &MSG, timers: [(&str, usize); 3]) {
         WM_CMD => "command",
         WM_FRONT => "someone else in front",
         WM_OPENS => "the overlay opens",
+        WM_GONE => "the game is gone",
+        WM_KEYS => "a taken hotkey",
         WM_INPUT => "key or wheel",
         WM_HOTKEY => "hotkey",
         WM_CLIPBOARDUPDATE => "clipboard",
@@ -713,6 +726,11 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
             if heard == lock(&OPENING).times() { open_overlay(false); } else { log("the overlay stays shut: the game got everything back since that was asked for") }
         }
         Cmd::OpenFromMenu => { ask_to_open(true, true); }
+        Cmd::RigSnip => {
+            let (now, front) = (ticks(), snip::in_front());
+            with(|s| { s.snip.arm(now); s.snip.front(now, &front) });
+            snip_later();
+        }
         Cmd::Front => {
             let fg = unsafe { GetForegroundWindow() }.0 as isize;
             if with(|s| s.open && s.friends.contains(&fg)) { force_foreground(hwnd(with(|s| s.overlay))); }
@@ -922,6 +940,7 @@ fn register_own() {
 }
 /// All the others go, and it stays till the overlay has the front.
 fn unregister_others() {
+    watcher::keys_in(0);
     let (n, own) = with(|s| (std::mem::take(&mut s.registered), s.own_place()));
     for i in (0..n).filter(|i| Some(*i) != own) { unsafe { let _ = UnregisterHotKey(None, FIRST_ID + i as i32); } }
     with(|s| s.own_registered |= n > 0 && own.is_some());
@@ -1176,12 +1195,12 @@ fn set_game(w: HWND) {
     emit(Event::GameFound { title: title_of(w) });
     // One before it, if the player only went to another: its size isn't this one's.
     with(|s| s.rect = Rect::default());
-    watcher::again();
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) };
+    watcher::again(w.0 as isize, pid);
     woke_background::log::game_runs(true);
     crate::admin::game(w.0 as isize);
-    let mut pid = 0;
     unsafe {
-        GetWindowThreadProcessId(w, Some(&mut pid));
         for old in with(|s| std::mem::take(&mut s.game_hooks)) { if old != 0 { let _ = UnhookWinEvent(HWINEVENTHOOK(old as *mut _)); } }
         // From the game's process only, and one for each: a range would bring all that lies between.
         let hooks = [EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE].map(|ev| SetWinEventHook(ev, ev, None, Some(on_win_event), pid, 0, WINEVENT_OUTOFCONTEXT).0 as isize);
@@ -1193,6 +1212,7 @@ unsafe extern "system" fn on_win_event(_h: HWINEVENTHOOK, ev: u32, w: HWND, obj:
 fn win_event(ev: u32, w: HWND, obj: i32) {
     let game = with(|s| s.game);
     gpui::wakes::count(match ev { EVENT_OBJECT_DESTROY => "event: gone", EVENT_OBJECT_LOCATIONCHANGE => "event: moved", _ => "event: front" });
+    if deaf(ev) { return }
     match ev {
         EVENT_SYSTEM_FOREGROUND | EVENT_SYSTEM_MINIMIZEEND => {
             // The event's own window may not be in front yet, or no more.
@@ -1205,6 +1225,15 @@ fn win_event(ev: u32, w: HWND, obj: i32) {
         EVENT_OBJECT_DESTROY if w.0 as isize == game && obj == OBJID_WINDOW.0 => game_gone(),
         _ => {}
     }
+}
+/// Only examples/acts.rs sets it, by the rig: 1 loses half of the events on who is in front, 2 all, 3 also those of the game's window.
+pub static DEAF: AtomicU32 = AtomicU32::new(0);
+fn deaf(ev: u32) -> bool {
+    let how = DEAF.load(Ordering::Relaxed);
+    if how == 0 { return false }
+    static N: AtomicU32 = AtomicU32::new(1);
+    let odd = N.fetch_add(1, Ordering::Relaxed).wrapping_mul(2_654_435_761) >> 13 & 1 == 1;
+    match ev { EVENT_SYSTEM_FOREGROUND | EVENT_SYSTEM_MINIMIZEEND => how > 1 || odd, EVENT_OBJECT_DESTROY | EVENT_OBJECT_LOCATIONCHANGE => how > 2, _ => false }
 }
 /// Nobody in front, and not by us: a screen of Windows' own, where Ctrl or Alt may be let go unheard.
 fn with_nobody() {
@@ -1232,12 +1261,22 @@ fn look_front() {
         s.snip.watches(),
     ));
     if fg == 0 { with_nobody() }
-    if snips { return }
+    if snips {
+        if front::counts_in_a_snip(who, seen, with(|s| s.snip.waits())) { on_foreground() }
+        return
+    }
     // From one program to another nothing else is to be put right.
     used(fg);
     if !front::missed(who, seen) { return }
     log(format!("no event told who is in front: {who:?}, the app had {seen:?}"));
     on_foreground();
+}
+/// The game's end that no event told.
+fn look_gone() {
+    let game = with(|s| s.game);
+    if game == 0 || !watcher::is_gone() { return }
+    log("no event told that the game's window is gone");
+    game_gone();
 }
 /// The overlay keeps clicks or keys from the game: open, typed in, or with the mouse on the dock. Not while a window
 /// beside it has the keyboard, on a thread of its own: what is typed there mustn't end up in the game.
@@ -1259,11 +1298,24 @@ mod watcher {
     const NAME: &str = "front look";
     static SEEN: AtomicIsize = AtomicIsize::new(-1);
     static ON: AtomicBool = AtomicBool::new(false);
+    /// The game's window and its process: Windows gives a window's number out again.
+    static GAME: AtomicIsize = AtomicIsize::new(0);
+    static PROCESS: AtomicU32 = AtomicU32::new(0);
+    /// Looks until the refused hotkeys are tried again. 0: there are none.
+    static KEYS: AtomicU32 = AtomicU32::new(0);
     static LOOK: OnceLock<pulse::Look> = OnceLock::new();
 
     pub fn seen(front: isize) { SEEN.store(front, Ordering::Relaxed) }
+    pub fn keys_in(looks: u32) { KEYS.store(looks, Ordering::Relaxed) }
+    pub fn is_gone() -> bool {
+        let now = process_of(hwnd(GAME.load(Ordering::Relaxed)));
+        now == 0 || now != PROCESS.load(Ordering::Relaxed)
+    }
+    fn post(what: u32) { let _ = unsafe { PostThreadMessageW(super::THREAD.load(Ordering::SeqCst), what, WPARAM(0), LPARAM(0)) }; }
     /// A game was found.
-    pub fn again() {
+    pub fn again(game: isize, process: u32) {
+        GAME.store(game, Ordering::Relaxed);
+        PROCESS.store(process, Ordering::Relaxed);
         // To measure what the look costs. Without it a change Windows doesn't tell of is missed.
         if std::env::var_os("WOKE_NO_FRONT_LOOK").is_some() { return }
         seen(-1);
@@ -1275,9 +1327,12 @@ mod watcher {
                 let fg = unsafe { GetForegroundWindow() }.0 as isize;
                 let before = odd.take();
                 beat(fg);
+                if is_gone() { post(WM_GONE); return Some(EVERY) }
+                // With nobody in front too the hotkeys are on, for as long as that lasts: no tries then.
+                if fg == GAME.load(Ordering::Relaxed) && KEYS.try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1)) == Ok(1) { post(WM_KEYS) }
                 if fg == SEEN.load(Ordering::Relaxed) { return Some(EVERY) }
                 if before != Some(fg) { odd = Some(fg); return Some(AGAIN) }
-                let _ = unsafe { PostThreadMessageW(super::THREAD.load(Ordering::SeqCst), WM_FRONT, WPARAM(0), LPARAM(0)) };
+                post(WM_FRONT);
                 Some(EVERY)
             })
         });
@@ -1315,6 +1370,8 @@ fn game_gone() {
     listen();
     place();
     emit(Event::GameGone);
+    // An event brings no message: without one nothing starts to look for the next game.
+    wake();
 }
 
 fn on_foreground() {
@@ -1987,7 +2044,13 @@ fn snip_later() {
 }
 fn snip_tick() {
     // Over: what changed meanwhile happens now.
-    if with(|s| s.snip.tick(ticks())) { log("the screen snip is over"); on_foreground() }
+    if with(|s| s.snip.tick(ticks())) {
+        log("the screen snip is over");
+        on_foreground();
+        // Back in the game with no word of it: that is no change, and the hold had let go of the hotkeys.
+        let fg = unsafe { GetForegroundWindow() }.0 as isize;
+        if with(|s| (s.game_active || s.kept) && s.registered == 0 && (fg == 0 || fg == s.game)) { register() }
+    }
     snip_later();
 }
 
@@ -2166,11 +2229,46 @@ fn register() {
         let ok = parse_keys(k).is_some_and(|(m, vk)| unsafe { RegisterHotKey(None, FIRST_ID + i as i32, m, vk) }.is_ok());
         if !ok { failed.push(k.clone()) }
     }
-    with(|s| s.registered = keys.len());
+    // The overlay's log names those that are refused.
+    for k in with(|s| std::mem::replace(&mut s.refused, failed.clone())) { if !failed.contains(&k) && keys.contains(&k) { log(format!("hotkey {k} is free again, and ours")) } }
+    with(|s| (s.registered, s.tries) = (keys.len(), 0));
+    refused_later();
     // None too: the warning about a taken key goes once it is free, or another was picked.
     emit(Event::HotkeysFailed(failed));
 }
+/// Another program may give a key back a moment later, or never.
+fn refused_later() {
+    let (tries, refused) = with(|s| { s.tries += 1; (s.tries, s.refused.clone()) });
+    // One that no key stands for never comes.
+    watcher::keys_in(if refused.iter().any(|k| parse_keys(k).is_some()) { front::next_try(tries) } else { 0 });
+}
+/// Tries only those another program had, while ours are on.
+fn refused_again() {
+    let (on, game, keys, refused) = with(|s| (s.registered > 0 && (s.game_active || s.kept), s.game, s.hotkeys.clone(), s.refused.clone()));
+    if !on || refused.is_empty() { return }
+    let (mut left, mut asked) = (refused.clone(), false);
+    // The player may have left, and nobody told yet: then not now.
+    if unsafe { GetForegroundWindow() }.0 as isize == game {
+        for (i, k) in keys.iter().map(|h| &h.shortcut).enumerate().filter(|(_, k)| refused.contains(k)) {
+            let Some((m, vk)) = parse_keys(k) else { continue };
+            // Held down now it was pressed for that other program: ours begins with the next press.
+            if unsafe { GetAsyncKeyState(vk as i32) } < 0 { continue }
+            asked = true;
+            if unsafe { RegisterHotKey(None, FIRST_ID + i as i32, m, vk) }.is_ok() {
+                log(format!("hotkey {k} is free again, and ours"));
+                left.retain(|l| l != k);
+            }
+        }
+    }
+    if left != refused {
+        with(|s| s.refused = left.clone());
+        emit(Event::HotkeysFailed(left));
+    }
+    // Not a try: the next one doesn't wait longer for it.
+    if asked { refused_later() } else { watcher::keys_in(front::next_try(2)) }
+}
 fn unregister() {
+    watcher::keys_in(0);
     if with(|s| std::mem::take(&mut s.own_registered)) && let Some(i) = with(|s| s.own_place()) { unsafe { let _ = UnregisterHotKey(None, FIRST_ID + i as i32); } }
     for i in 0..with(|s| std::mem::take(&mut s.registered)) { unsafe { let _ = UnregisterHotKey(None, FIRST_ID + i as i32); } }
     // Until here that key was taken, by ourselves.

@@ -28,6 +28,14 @@ pub fn missed(front: Front, seen: Seen) -> bool {
     }
 }
 
+/// The same after the keys of a screen snip. `waits`: the overlay stays for its picture, and who comes to the front says for
+/// how long. Nobody in front is no news here either: the tool may be on its way.
+pub fn counts_in_a_snip(front: Front, seen: Seen, waits: bool) -> bool { front != Front::Nobody && (waits || missed(front, seen)) }
+
+/// A hotkey another program has, tried in vain `tries` times: after how many looks (4 or 5 a second) to try once more. Soon
+/// at first, as most give it back in a moment, then twice a minute, as some never do.
+pub fn next_try(tries: usize) -> u32 { [1, 2, 4, 9, 18].get(tries.saturating_sub(1)).copied().unwrap_or(136) }
+
 /// An event names the game as in front. True: that's nothing new, the overlay stays open
 /// over it. `kept`: Windows refused the overlay the front, so the game never lost it, and
 /// says so with one more event. `asked`: the game was asked to the front since the overlay
@@ -349,5 +357,22 @@ mod tests {
         assert_eq!(turn(&mut k, SITES), Some(None));
         k.held(None);
         assert_eq!(turn(&mut k, PAGE), None);
+    }
+
+    #[test]
+    fn a_snip_hears_of_everybody_but_nobody() {
+        let game = Seen { game: true, ..Seen::default() };
+        for waits in [false, true] { assert!(!counts_in_a_snip(Front::Nobody, game, waits)) }
+        assert!(counts_in_a_snip(Front::Other, game, false));
+        assert!(!counts_in_a_snip(Front::Game, game, false));
+        // The game was in front all along for the app, whose hotkeys the wait had let go of.
+        assert!(counts_in_a_snip(Front::Game, game, true));
+    }
+    #[test]
+    fn a_taken_hotkey_is_tried_soon_and_then_rarely() {
+        let of: Vec<u32> = (1..9).map(next_try).collect();
+        assert_eq!(of, [1, 2, 4, 9, 18, 136, 136, 136]);
+        // None at all would never come: 0 stands for that.
+        assert!((0..1000).all(|n| next_try(n) > 0));
     }
 }
