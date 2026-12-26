@@ -711,6 +711,19 @@
    "show": true
   },
   {
+   "id": "map-search-box-poe2",
+   "since": "2.0.2",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Maps",
+   "name": "Price check",
+   "note": "New: search waystones by what you farm, with Must have and Never lists. Pick one in Ctrl search to start blank",
+   "search": "Waystone (Tier 15)",
+   "show": true
+  },
+  {
    "id": "native-app",
    "since": "2.0.0",
    "games": [
@@ -1207,6 +1220,11 @@
    "art": null,
    "fa": "fa-filter"
   },
+  "price-check": {
+   "name": "",
+   "art": null,
+   "fa": "fa-window-maximize"
+  },
   "settings": {
    "name": "",
    "art": null,
@@ -1226,11 +1244,6 @@
    "name": "",
    "art": "/images/art/admiral-darnaws-papers.png",
    "fa": "fa-route"
-  },
-  "price-check": {
-   "name": "",
-   "art": null,
-   "fa": "fa-window-maximize"
   },
   "woke-search": {
    "name": "",
