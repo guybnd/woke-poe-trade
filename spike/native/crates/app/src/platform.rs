@@ -556,6 +556,7 @@ fn run(titles: Vec<String>) {
                             log("the check's key again, with Ctrl held all along");
                             pressed(&hk, msg.time, &mut actions, &mut pc)
                         }
+                        else if with(|s| s.again.is_lifted()) { bare_says(|| "it came as the overlay opened: it does nothing, and isn't the game's".into()) }
                     }
                     // Its Alt is held, and up for a copy. With the overlay about to open it does nothing, and isn't the game's.
                     else if id >= ALT_ID {
