@@ -821,7 +821,8 @@
    "renderer/src/web/woke/pob-builds/",
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/trade-searches/game-list.ts",
-   "testing/fixtures/pob-poe2/"
+   "testing/fixtures/pob-poe2/",
+   "testing/fixtures/pob-poe2-site/"
   ],
   "price-check-add-mod.spec.ts": [
    "renderer/src/parser/",
