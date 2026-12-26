@@ -85,7 +85,7 @@ export function installLayoutAudit (opts: { marks: boolean } = { marks: true }) 
     const parts: string[] = []
     for (let e: Element | null = el, i = 0; e && e !== document.body && i < 5; e = e.parentElement, i++) {
       // CSS module classes (_tierRow_1okt4_82) by their name in the template ($tierRow).
-      const cls = [...e.classList].map(c => c.replace(/^_(.+?)_[a-z0-9]{5}(_\d+)?$/, '$$$1')).filter(c => !c.startsWith('w-enter')).slice(0, 3).join('.')
+      const cls = [...e.classList].map(c => c.replace(/^_(.+?)_[a-z0-9]{5}(_\d+)?$/, '$$$1')).filter(c => !/^w-(enter|close)-/.test(c)).slice(0, 3).join('.')
       parts.unshift(e.tagName.toLowerCase() + (e.id ? `#${e.id}` : '') + (cls ? `.${cls}` : ''))
     }
     return parts.join(' > ')

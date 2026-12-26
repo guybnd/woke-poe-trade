@@ -82,8 +82,10 @@ jobs:
         path: |
           ~/.cargo/registry
           spike/native/target
-        key: native-tests-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-        restore-keys: native-tests-${{ hashFiles('spike/native/Cargo.lock') }}-
+        key: dated-tests-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+        restore-keys: dated-tests-${{ hashFiles('spike/native/Cargo.lock') }}-
+    # Before cargo: which files are as in the saved build.
+    - run: node tools/keep-dates.mjs
     - name: The modules this change reaches
       if: github.event_name != 'workflow_dispatch'
       run: node tools/affected.mjs --base HEAD^1 --run
@@ -97,4 +99,4 @@ jobs:
         path: |
           ~/.cargo/registry
           spike/native/target
-        key: native-tests-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+        key: dated-tests-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}

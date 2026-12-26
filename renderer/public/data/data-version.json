@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 136,
+  "version": 137,
   "files": {
     "en": {
       "items": "10b4c70217931804b4ecb4674e818b9e0e688f15ac105713ead348aa3a39a44f",
@@ -71,7 +71,9 @@
     "poe2/exchange-groups.json": "9a326bcf617567e763fc75b4080087c03506947aa0d640d65b1b1c247e80a483",
     "poe2/unique-no-trade.json": "d866e9fc0ae17705193af8b0a8c66c125450002ceb87dfdcaa63b743bb9f1acb",
     "poe2/quest-items.json": "bacaaa438b9201ba7fa54d10ec2ec5f37e8d7e9c69970459d2843ca0f93c8214",
-    "poe2/keywords.json": "a57a5fc8a5ff2ae60b9cf30cb9341f2fc0c2ba7fda29e9e4a803e0b230319181"
+    "poe2/keywords.json": "a57a5fc8a5ff2ae60b9cf30cb9341f2fc0c2ba7fda29e9e4a803e0b230319181",
+    "poe2/granted-skills.json": "fa0fb2895677d046cc4a1c8e8e231ea517e966c76d406dcb91248e203f089e9c",
+    "poe2/item-skills.json": "24ec38facaabb514c8d894c70f8b87324a7af98a19b6dfc35248df9aeef8efb0"
   },
   "formats": {
     "poe2": 1

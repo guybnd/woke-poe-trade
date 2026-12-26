@@ -12,7 +12,7 @@ import { game } from './game'
 import { fakeHook } from './stubs/native-addon'
 import { registeredShortcuts, shellCalls, site } from 'electron'
 import { uIOhook, UiohookKey, EventType } from '../../main/native/uiohook'
-import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed, appPageCookie, browserLink } from '../../main/src/server'
+import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed, appPageCookie, browserLink, freshConfig } from '../../main/src/server'
 import { Logger } from '../../main/src/RemoteLogger'
 import { GameWindow } from '../../main/src/windowing/GameWindow'
 import { OverlayWindow } from '../../main/src/windowing/OverlayWindow'
@@ -80,6 +80,8 @@ export class FakeApp {
   // The game is running and only lists filter files it has seen: a new one
   // comes back as created, as on Windows with the game open. Reset per boot.
   newFilterFiles = false
+  // What a window that asks for the settings gets instead of them, while set. Reset per boot.
+  freshSettings: string | null = null
   readonly unlistedFilters = new Set<string>()
   // Settles once the log watcher is following clientLogPath.
   logWatcherReady: Promise<unknown> = Promise.resolve()
@@ -90,6 +92,7 @@ export class FakeApp {
   setGame (g: Game) {
     setActiveGame(g)
     this.newFilterFiles = false
+    this.freshSettings = null
     this.unlistedFilters.clear()
     this.setup = { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null }
   }
@@ -386,6 +389,7 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   registerWokeHandler('setup-game-logs', async (args: { game?: Game } | null) =>
     app.setup.logs[args?.game ?? activeGame()].map(path => ({ path, source: 'steam' as const, modified: Date.now(), size: 1 })))
   registerWokeHandler('setup-finish', async (args: { game?: Game } | null) => { app.setup.finished = args ?? {}; return true })
+  registerWokeHandler('config-fresh', async (args) => app.freshSettings ?? await freshConfig(args?.waitMs))
   registerWokeHandler('filter-write', async (args) => {
     const isNew = !(await listFilters(args)).files.some(f => f.name.toLowerCase() === args.name.toLowerCase())
     const res = await writeFilter(args)
