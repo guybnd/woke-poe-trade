@@ -9,12 +9,19 @@ use woke_ui::look::{self, Look};
 
 /// Before the first window.
 pub(super) fn first(looks: &Looks, cx: &mut App) { look::set(Look::read(|k| looks.get(k)), cx) }
+/// "Pinned size", in percent. The whole toolkit's size counts in it, as in every other.
+pub(super) fn pinned(looks: &Looks) -> f32 {
+    let own = looks.get("woke.pinScale").and_then(|v| v.parse::<f32>().ok()).filter(|n| n.is_finite()).map_or(100., |n| n.clamp(50., 100.));
+    own * Look::read(|k| looks.get(k)).ui_zoom()
+}
 
 impl Overlay {
     /// They changed: here, on the page, or in the settings.
     pub(super) fn looks_changed(&mut self, cx: &mut Context<Self>) {
         let look = self.host.with_looks(|l| Look::read(|k| l.get(k)));
         self.wear(|cx| look::set(look, cx), cx);
+        let pinned = self.host.with_looks(pinned);
+        self.play.icons.update(cx, |p, cx| p.pin_scale(pinned, cx));
     }
     /// Picked in the price check's window.
     pub(super) fn keep_art(&mut self, art: Set, cx: &mut Context<Self>) {

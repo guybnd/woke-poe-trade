@@ -94,10 +94,11 @@ impl NetWorth {
         (self.reading_up, self.up_error) = (true, None);
         let (league, now) = (key.1.clone(), self.now());
         cx.later(Lane::Aside, move || site::own(&asks.0, &asks.1, &league, 0, now, quiet), move |read, me, cx| {
+            // Of a league you left: this one's own read may be on its way.
+            if me.whose(cx) != key { return }
             me.reading_up = false;
             match read {
-                Ok(read) if me.whose(cx) == key => me.merge(&key.1, read, cx),
-                Ok(_) => {}
+                Ok(read) => me.merge(&key.1, read, cx),
                 Err(e) => if !quiet { me.up_error = Some(e) },
             }
             me.show(cx);
@@ -139,9 +140,10 @@ impl NetWorth {
         self.check_errors.remove(&id);
         let (rates, league, now) = (self.sale_rates.clone(), key.1.clone(), self.now());
         cx.later(Lane::Aside, move || site::cheapest(&client, &account, &league, &l, body, mine, &rates, now), move |said, me, cx| {
+            if me.whose(cx) != key { return }
             me.checking.remove(&id);
             match said {
-                Ok(c) => if me.whose(cx) == key { me.keep_cheapest(cx, move |d, league| d.keep(league, &id, c.clone())) },
+                Ok(c) => me.keep_cheapest(cx, move |d, league| d.keep(league, &id, c.clone())),
                 Err(e) => { me.check_errors.insert(id, e); }
             }
             me.show(cx);

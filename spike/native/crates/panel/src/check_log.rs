@@ -115,8 +115,8 @@ impl Panel {
         }).detach();
     }
     fn log_label(&self) -> String {
-        let base = &self.item.info.name;
-        if self.item.rarity == Some(woke_core::parser::item::ItemRarity::Rare) { format!("Rare {base}") } else { base.clone() }
+        let base = woke_price::filters::waystone::name_at_tier(&self.item.info.name, self.preset().filters.map_tier);
+        if self.item.rarity == Some(woke_core::parser::item::ItemRarity::Rare) { format!("Rare {base}") } else { base.into_owned() }
     }
 }
 

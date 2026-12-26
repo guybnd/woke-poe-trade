@@ -7,6 +7,7 @@ use super::magic_menu::Scope;
 use gpui::{AnimationExt as _, AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
 use woke_core::data::Namespace;
 use woke_core::parser::item::ItemRarity;
+use woke_core::parser::meta::ItemCategory;
 use woke_net::prices::lookup::is_valuable_base;
 use woke_price::actions::rarity::{self, Step};
 use woke_price::filters::item_filters::has_rarity_chip;
@@ -49,10 +50,13 @@ pub fn rarity_colour(r: Option<ItemRarity>) -> Rgba {
 }
 
 impl Panel {
-    fn heading(&self) -> SharedString {
+    pub(crate) fn heading(&self) -> SharedString {
         let f = &self.preset().filters;
         let s = match &f.search_relaxed { Some(r) if !r.disabled => &r.search, _ => &f.search_exact };
+        let s = woke_price::filters::waystone::at_tier(s, f.map_tier);
         s.name.clone().or_else(|| s.base_type.clone()).map(Into::into).unwrap_or_else(|| {
+            // Any tier (its box off).
+            if self.data.is_poe2() && s.category == Some(ItemCategory::Map) { return "Waystone".into() }
             let id = s.category_trade.as_deref().or_else(|| s.category.as_ref().and_then(woke_price::trade::category::trade_id));
             category_name(id.unwrap_or_default()).into()
         })
@@ -63,7 +67,8 @@ impl Panel {
             return Some(if self.item.is_vestigial { format!("Vestigial {}", b.name) } else { b.name.clone() });
         }
         let relaxed = self.preset().filters.search_relaxed.is_some();
-        (!relaxed && self.item.info.name != heading).then(|| self.item.info.name.clone())
+        let waystone = woke_price::filters::waystone::tier_of(&self.item.info.ref_name).is_some();
+        (!relaxed && !waystone && self.item.info.name != heading).then(|| self.item.info.name.clone())
     }
     /// The colour of the rarity searched, else the item's own.
     fn heading_colour(&self) -> Rgba {
@@ -120,6 +125,7 @@ impl Panel {
         let small = |b: String| div().h(look::tall(24.)).flex().items_center().whitespace_nowrap().label(px(12.)).text_color(DIM).child(b).into_any_element();
         let mut facts = self.header_facts(cx);
         facts.extend(colours.map(|c| div().flex().children(c).into_any_element()));
+        if let Some(chip) = &self.filter_chip { chip.update(cx, |c, _| c.within = self.frame.reach()) }
         super::top::Top {
             width: px(self.frame.inner()), flows,
             name: div().relative().max_w(px(self.frame.inner())).flex().items_center().gap(px(6.)).child(title).children(self.cluster_drop(cx)).children(self.magic_pin(cx)).into_any_element(),
@@ -280,7 +286,7 @@ impl Panel {
                 .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
             .when_some(matched, |d, (fit, loaded, total)| d.child(div().placed("matched").min_w_0().truncate().mx(px(4.)).num(SM).text_color(INFO).flex().gap(px(4.))
-                .tooltip(tip(format!("Filtered from the {loaded} listings already loaded, without a new search. They're still the cheapest that fit; the search found {total}.")))
+                .tooltip(tip(format!("The cheapest that fit, out of the {loaded} loaded. No new search. The search found {total}.")))
                 .child(div().text_color(DIM).child("Matched")).child(format!("{fit} of {loaded} here"))))
             .children(exchange)
             .when(!self.by_exchange(), |d| d.child(div().flex_1()).child(self.trade_button(cx)))

@@ -26,7 +26,7 @@ use woke_net::related::unique::{Foul, Version};
 use woke_net::related::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Tips, beasts, foul_url, price_text, ratio_text};
 use woke_price::{FilterOrGroup, GroupKind};
 use woke_ui::parts::look::{PANEL_2, PANEL_3};
-use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
+use woke_ui::theme::{ACCENT, ACCENT_SOFT, DIM, DOWN, FAINT, FG, LINE, LINE_SOFT, LINE_STRONG, PANEL_SOLID, UP, SM, XS, Type, c, ca, icon, shadow, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
 use woke_ui::widgets::{button, item_picture, picture, tip};
 
 // The warmer, stronger shades are `look::check`'s.
@@ -398,7 +398,7 @@ impl Side {
             .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.55), false)]).num(MD * self.k()).line_height(relative(1.5)).text_color(FG)
     }
     fn head(&self) -> Div {
-        div().flex().flex_none().items_center().gap(self.z(8.)).px(self.z(12.)).py(self.z(6.)).bg(SOLID).border_b_1().border_color(LINE).label(LG * self.k()).text_color(ACCENT)
+        div().flex().flex_none().items_center().gap(self.z(8.)).px(self.z(12.)).py(self.z(6.)).bg(SOLID).border_b_1().border_color(LINE).label(MD * self.k()).text_color(ACCENT)
     }
     fn count(&self, text: impl Into<SharedString>) -> Div {
         div().flex_none().num(SM * self.k()).text_color(FAINT).whitespace_nowrap().child(text.into())
@@ -536,9 +536,11 @@ impl Side {
     fn section(&self, l: &Loaded, s: &Section, first: bool, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let open = self.open.contains(&s.key);
         let key = s.key.clone();
-        let top = s.summary(&self.about.rates()).map(|(text, coin)| self.coin_text(text, coin).ml_auto().num(SM * self.k()).text_color(DIM));
-        let head = self.fold(format!("head/{key}"), open, first, s.title.clone())
-            .children(Some(s.count()).filter(|n| *n > 0).map(|n| self.count(n.to_string()))).children(top)
+        // One line: how many while they are open, and what they're worth once folded, when no row says it.
+        let rates = self.about.rates();
+        let top = s.summary(&rates).filter(|_| !open || !s.says_summary(&rates)).map(|(text, coin)| self.coin_text(text, coin).ml_auto().num(SM * self.k()).text_color(DIM));
+        let count = Some(s.count()).filter(|n| *n > 0 && (open || top.is_none())).map(|n| self.count(n.to_string()).when(top.is_none(), |d| d.ml_auto()));
+        let head = self.fold(format!("head/{key}"), open, first, s.title.clone()).children(count).children(top)
             .on_click({ let key = key.clone(); cx.listener(move |this, _, _, cx| this.toggle(&key, cx)) });
         let mut out = vec![head.into_any_element()];
         if open {
@@ -644,8 +646,8 @@ impl Side {
         let keep = a.keep.map(|k| self.small().placed("keep").flex().items_center().gap(self.z(6.)).px(self.z(12.)).py(self.z(5.)).text_color(UP).when(n > 0, |d| d.border_b_1().border_color(LINE))
             .child(icon('\u{f1b8}', SM * self.k())).child(format!("{k}% chance this beast isn't used up"))
             .tooltip(tip(format!("{k}% chance not to be consumed when sacrificed at the Blood Altar. The trade site can't search for it: listings that have it show a {k}% keep tag."))));
-        self.boxed().child(self.head().justify_between().child("Blood Altar").children((n > 0).then(|| self.count(format!("{n} recipe{}", if n > 1 { "s" } else { "" })))))
-            .children(keep).when(n > 0, |d| d.child(self.list("altar".into(), window).children(rows)).child(self.foot("Since 3.30 a recipe needs only these beasts. Click one to price check it.")))
+        self.boxed().child(self.head().id("altar-name").tooltip(tip("Click a beast to price check it")).justify_between().child("Blood Altar").children((n > 0).then(|| self.count(format!("{n} recipe{}", if n > 1 { "s" } else { "" })))))
+            .children(keep).when(n > 0, |d| d.child(self.list("altar".into(), window).children(rows)))
     }
 
     fn failed(&self, why: &str, cx: &mut Context<Self>) -> AnyElement {
@@ -700,7 +702,7 @@ impl MenuHost for Side {
 impl Render for Side {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.fitted && self.surely_fits(window.viewport_size().height.into()) { (self.fitted, self.shown) = (true, true) }
-        let menu = self.menu.as_ref().map(|m| item_menu::layer(m, self.about.unit, self.about.poe2(), cx));
+        let menu = self.menu.as_ref().map(|m| item_menu::layer(m, None, self.about.unit, self.about.poe2(), cx));
         // The card's own menu shows with no list too.
         let Some(l) = self.loaded.as_ref().filter(|_| !self.is_empty()) else { return div().children(self.said_line(cx).map(|d| div().w(px(320.)).child(d))).children(menu) };
         let mut boxes: Vec<Div> = vec![];

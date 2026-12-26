@@ -2803,7 +2803,7 @@ A file used by several areas is listed once, in the first area that needs it. Li
 | `renderer/src/assets/data/build-indexes.ts` | 70 | interfaces, fnv1a | none (takes ndjson text) | y |
 | `renderer/src/assets/vite-plugin-make-indexes.ts` | 29 | make-index-files.mjs | build step only | n |
 | `renderer/src/assets/make-index-files.mjs` | 138 | fnv1a | reads items/stats.ndjson of en, ru, cmn-Hant, ko, poe2/en; writes the 4 .bin files each | n if Rust builds its own index |
-| `renderer/src/assets/data/index.ts` | 364 | interfaces, build-indexes, fnv1a | `<dir>/client_strings.js`, items.ndjson, stats.ndjson, 4 index files; item-drop.json (PoE 1), patrons.json, images/poe2-art/files.json (PoE 2) | y |
+| `renderer/src/assets/data/index.ts` | 364 | interfaces, build-indexes, fnv1a | `<dir>/client_strings.js`, items.ndjson, stats.ndjson, 4 index files; item-drop.json (PoE 1), images/poe2-art/files.json (PoE 2) | y |
 | `renderer/src/parser/meta.ts` | 141 | none | none | y |
 | `renderer/src/parser/ParsedItem.ts` | 166 | modifiers, advanced-mod-desc, stat-translations, meta | none | y (types) |
 | `renderer/src/parser/advanced-mod-desc.ts` | 271 | assets/data, modifiers | none | y |

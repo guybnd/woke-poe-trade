@@ -49,6 +49,11 @@ impl Rect {
     fn has(&self, x: i32, y: i32) -> bool {
         x > self.x && x < self.x + self.w && y > self.y && y < self.y + self.h
     }
+    /// The smallest that holds both.
+    pub fn with(self, o: Rect) -> Rect {
+        let (x, y) = (self.x.min(o.x), self.y.min(o.y));
+        Rect { x, y, w: (self.x + self.w).max(o.x + o.w) - x, h: (self.y + self.h).max(o.y + o.h) - y }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +82,8 @@ pub enum Cmd {
     /// The same, from that window of ours only: it is about to close.
     FrontFrom(isize),
     FocusGame,
+    /// The PC was asleep: Windows may have dropped the mouse hook and says nothing of it.
+    PcWoke,
     /// See [`own_key`] and [`own_key_took`].
     OwnKey { repeats: bool },
     OwnKeyTook,
@@ -87,7 +94,10 @@ pub enum Cmd {
     SiteKey(Option<String>),
     /// The window for sites alone, and the overlay's key: while it is in front that works there.
     Sites(isize, String),
-    Track { from: (i32, i32), area: Rect, close_px: f64, hold: Hold },
+    /// `also`: a menu of it that reaches past `area`.
+    Track { from: (i32, i32), area: Rect, also: Option<Rect>, close_px: f64, hold: Hold },
+    /// The tracked window's menu opened, moved or shut. Nothing when none is tracked.
+    TrackAlso(Option<Rect>),
     StopTrack,
     /// See [`set_hit_areas`] and [`set_shown_without_focus`].
     HitAreas(Vec<HitArea>),
@@ -346,7 +356,7 @@ pub fn start(titles: Vec<String>, on_event: impl Fn(Event) + Send + Sync + 'stat
     std::thread::Builder::new().name("platform".into()).stack_size(512 << 10).spawn(move || run(titles)).unwrap();
 }
 
-struct Track { from: (i32, i32), area: Rect, close_px: f64, hold: Hold }
+struct Track { from: (i32, i32), area: Rect, also: Option<Rect>, close_px: f64, hold: Hold }
 
 #[derive(Default)]
 struct State {
@@ -359,6 +369,8 @@ struct State {
     mouse_hook: Option<HHOOK>,
     key_hook: Option<HHOOK>,
     rect: Rect,
+    /// The game window's, as last told.
+    dpi: u32,
     hotkeys: Vec<Shortcut>,
     registered: usize,
     /// Those of them that another program has, and how often they were tried since.
@@ -769,8 +781,9 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
         // Late, with the game in front again: its own hotkeys are on.
         Cmd::SiteKey(key) => { with(|s| s.site_key.held(key)); site_key() }
         Cmd::Sites(window, key) => { with(|s| s.site_key.sites(window, key)); site_key() }
-        Cmd::Track { from, area, close_px, hold } => {
-            with(|s| s.track = Some(Track { from, area, close_px, hold }));
+        Cmd::TrackAlso(also) => with(|s| if let Some(t) = &mut s.track { t.also = also }),
+        Cmd::Track { from, area, also, close_px, hold } => {
+            with(|s| s.track = Some(Track { from, area, also, close_px, hold }));
             hook_mouse();
         }
         Cmd::Zone(zone) => {
@@ -780,6 +793,11 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
             if on { hook_mouse() } else { unhook_mouse() }
         }
         Cmd::StopTrack => stop_track(),
+        Cmd::PcWoke => if let Some(h) = with(|s| s.mouse_hook.take()) {
+            unsafe { let _ = UnhookWindowsHookEx(h); }
+            hook_mouse();
+            log("the PC was asleep: the mouse is listened to anew");
+        },
         Cmd::HitAreas(list) => {
             let (at, down) = (mouse_at(), buttons_down());
             touched(with(|s| s.touch.areas(&list, at, &down, clock())));
@@ -1490,10 +1508,12 @@ fn place() {
                 r = Rect { x: pt.x, y: pt.y, w: rc.right, h: rc.bottom };
             }
         }
-        if r != last && r.w > 0 {
+        // Windows' scaling can change with the game standing where it was.
+        let dpi = if r.w > 0 { GetDpiForWindow(hwnd(game)).max(96) } else { 0 };
+        let scaled = dpi != 0 && game != 0 && with(|s| std::mem::replace(&mut s.dpi, dpi)) != dpi;
+        if (r != last || scaled) && r.w > 0 {
             with(|s| s.rect = r);
             if overlay != 0 { overlay_window::ask(wait, |o| o.at = Some(r)) }
-            let dpi = GetDpiForWindow(hwnd(game)).max(96);
             emit(Event::GameRect { rect: r, scale: dpi as f32 / 96.0 });
         }
         *NOW.lock().unwrap_or_else(|e| e.into_inner()) = with(|s| Now { window: s.game, game: (s.game != 0).then_some(s.rect), focused: s.game_active, open: s.open });
@@ -2496,7 +2516,7 @@ fn mouse(m: u32, p: POINT, data: u32) {
     let next = with(|s| {
         // The mouse is a snipping tool's while the overlay waits for it.
         let Some(t) = s.track.as_ref().filter(|_| !s.snip.waits()) else { return vec![] };
-        let inside = t.area.has(p.x, p.y);
+        let inside = t.area.has(p.x, p.y) || t.also.is_some_and(|a| a.has(p.x, p.y));
         if m == WM_MOUSEMOVE {
             if !s.open && held != Some(t.hold) {
                 let d = f64::hypot((p.x - t.from.0) as f64, (p.y - t.from.1) as f64);

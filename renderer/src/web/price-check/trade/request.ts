@@ -12,6 +12,7 @@ import { poe2PriceRows } from '../filters/poe2-hooks'
 import { kindToQuery } from '../filters/pseudo/map-kind'
 import { decodeFamilyFromSource, SearchMode } from '../filters/pseudo/mercenary'
 import { emptyModCount } from '../filters/row-label'
+import { atTier } from '../filters/waystone-tier'
 import { CATEGORY_TO_TRADE_ID } from './trade-ids'
 
 interface Range { min?: number, max?: number }
@@ -118,7 +119,7 @@ function tradeBox (query: Query, { trade }: ItemFilters) {
 function itemName (query: Query, filters: ItemFilters) {
   const { searchExact, searchRelaxed, rarity, foil } = filters
   const picked = searchRelaxed && !searchRelaxed.disabled ? searchRelaxed : searchExact
-  const search = picked.sub && !picked.sub.disabled ? picked.sub : picked
+  const search = atTier(picked.sub && !picked.sub.disabled ? picked.sub : picked, filters.mapTier)
 
   const named = (name: string): Named => search.discriminatorTrade
     ? { discriminator: search.discriminatorTrade, option: name }

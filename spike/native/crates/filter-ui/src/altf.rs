@@ -72,6 +72,8 @@ pub struct Found {
     pub row: Option<Row>,
     /// The Loot tab's own card shows it.
     pub priced: bool,
+    /// No prices were in yet, so no item had a row.
+    pub bare: bool,
 }
 
 /// "s0" to "s5": the step rules every Loot section shares.
@@ -184,7 +186,7 @@ pub fn find(b: &Built, f: &Facts, prices: bool) -> Found {
         hidden, look: read(m.actions()), own_look: read(m.own_actions()), priced,
         source: match m.rule { None => Source::None, Some(r) if r.kind == NET => Source::Net, Some(r) if r.kind == OWN => Source::Own, _ => Source::Woke },
         rule: rule.map(made), without: behind.map(|m| m.hidden()),
-        maybe_shown: hidden && m.uncertain.iter().any(|r| !r.hidden()), maybe, row: row.cloned(),
+        maybe_shown: hidden && m.uncertain.iter().any(|r| !r.hidden()), maybe, row: row.cloned(), bare: b.item_rows().is_empty(),
         newest_flasks: b.doc.blocks().any(|r| r.kind == REST && r.tier == "newestflasks"),
     }
 }
@@ -194,7 +196,7 @@ pub fn in_older(b: &Built, old: &Doc, f: &Facts, row: Option<&Row>) -> Option<St
     let (now, then) = (b.matcher().find(f), Matcher::new(b.game, old).find(f));
     let same_rule = now.rule.map(|r| (&r.kind, &r.tier)) == then.rule.map(|r| (&r.kind, &r.tier));
     let looks = |m: &Match| { let mut a: Vec<Action> = m.actions().into_iter().cloned().collect(); a.sort_by(|x, y| x.key.cmp(&y.key)); a };
-    if now.hidden() == then.hidden() && same_rule && looks(&now) == looks(&then) { return None }
+    if now.visibility == then.visibility && same_rule && looks(&now) == looks(&then) { return None }
     let rule = then.rule.map_or_else(|| "no rule, the game default".into(), |r| place(b.game, &r.kind, &r.tier, row));
     Some(if then.hidden() { format!("is hidden: {rule}") }
         // Shown either way, so it's the look or sound that differs.
@@ -221,7 +223,13 @@ impl Found {
     }
     /// Scored gear and flasks have a card of their own.
     pub fn scored(&self) -> bool { self.source == Source::Woke && self.rule.as_ref().is_some_and(|r| r.kind == WEIGHTS) }
+    /// "Go to rule" opens the item's own row, which comes with the prices.
+    pub fn row_to_come(&self) -> bool {
+        self.bare && self.row.is_none() && self.rule.as_ref().is_some_and(|r| on_own_row(r) || r.kind == REST && !r.tier.starts_with("maps") && !matches!(r.tier.as_str(), "rares" | "plaingear"))
+    }
 }
+/// The rule opens the item's own row, not a page.
+fn on_own_row(r: &Rule) -> bool { has_row(r) || crate::card::says::gem_rule(&r.note).is_some() || r.kind == STEPS && r.tier == "mapfloor" }
 
 /// Where "Go to rule" lands.
 #[derive(Debug, Clone, PartialEq)]
@@ -229,8 +237,7 @@ pub enum Spot { Row(Kind, Str), Section(Cat), Kind(Kind), Maps, Recipes, Chancin
 pub fn spot(r: &Rule, row: Option<&Row>) -> Spot {
     let on_row = |row: &Row| Spot::Row(row.cat.kind(), row.name.clone());
     let gem = crate::card::says::gem_rule(&r.note);
-    let own_row = has_row(r) || gem.is_some() || r.kind == STEPS && r.tier == "mapfloor";
-    if own_row && let Some(row) = row { return on_row(row) }
+    if on_own_row(r) && let Some(row) = row { return on_row(row) }
     match r.kind.as_str() {
         REST if r.tier.starts_with("maps") => Spot::Maps,
         REST if matches!(r.tier.as_str(), "rares" | "plaingear") => Spot::Rares,
@@ -240,6 +247,7 @@ pub fn spot(r: &Rule, row: Option<&Row>) -> Spot {
         "woke->levelling" | "woke->build" => Spot::Levelling,
         "woke->rule" => Spot::Own,
         "woke->look" => Spot::Style,
+        "woke->chancing" => Spot::Chancing,
         STEPS => match r.tier.as_str() {
             _ if r.note.contains(": recipe: ") => Spot::Recipes,
             _ if gem.is_some() => gem.map_or(Spot::Nowhere, |g| Spot::Section(g.0)),

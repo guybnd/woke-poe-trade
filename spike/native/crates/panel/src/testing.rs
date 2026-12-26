@@ -201,6 +201,29 @@ mod saved_day {
     #[gpui::test]
     fn the_day_comes_when_the_chart_opens_poe2(cx: &mut TestAppContext) { the_day_comes_when_the_chart_opens(Game::Poe2, "UniqueMageblood", "UniqueAccessory", cx) }
 
+    /// Left open before a search, the next check opens with it, until it searches.
+    fn the_chart_stays_as_you_left_it(game: Game, name: &str, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        let is_open = |o: &Open| o.panel.read_with(o.cx, |p, cx| p.chart_view(cx).unwrap().is_open());
+        // The verdict stands in its place where poe.ninja comes first, and it searches by itself where that is on.
+        o.panel.update(o.cx, |p, _| { let mut c = p.kit.player(); (c.ninja_first, c.auto_search, c.auto_search_locked) = (false, false, false); p.kit.set_player(c) });
+        o.panel.update(o.cx, |p, cx| p.begin(cx));
+        assert!(!is_open(&o), "{game:?}: starts shut");
+        o.step("chart");
+        assert!(is_open(&o) && o.panel.read_with(o.cx, |p, _| p.kit.folds.chart()), "{game:?}: kept");
+        // Another item in this window, with its own parts.
+        o.panel.update(o.cx, |p, cx| { p.renew_prices(cx); p.begin(cx) });
+        o.cx.run_until_parked();
+        assert!(is_open(&o), "{game:?}: open again");
+        o.panel.update(o.cx, |p, cx| p.search(false, false, cx));
+        o.cx.run_until_parked();
+        assert!(!is_open(&o) && o.panel.read_with(o.cx, |p, _| p.kit.folds.chart()), "{game:?}: a search takes its place, and it's still kept");
+    }
+    #[gpui::test]
+    fn the_chart_stays_as_you_left_it_poe1(cx: &mut TestAppContext) { the_chart_stays_as_you_left_it(Game::Poe1, "unique-will-of-uul-netol", cx) }
+    #[gpui::test]
+    fn the_chart_stays_as_you_left_it_poe2(cx: &mut TestAppContext) { the_chart_stays_as_you_left_it(Game::Poe2, "UniqueMageblood", cx) }
+
     #[gpui::test]
     fn without_saved_prices_there_is_no_24h(cx: &mut TestAppContext) {
         for answer in [None, Some(json!({ "times": [], "rows": {} }))] {
@@ -483,7 +506,7 @@ mod troubles {
     fn pointing_at_who_opens_the_exchanges_own_menu(cx: &mut TestAppContext) {
         for (game, name) in [(Game::Poe1, "currency-divine"), (Game::Poe2, "RareItem")] {
             let o = open(game, &item(game, name), empty(), |p, _| p, cx);
-            let at = gpui::point(gpui::px(40.), gpui::px(40.));
+            let at = gpui::bounds(gpui::point(gpui::px(40.), gpui::px(40.)), gpui::size(gpui::px(90.), gpui::px(20.)));
             o.panel.update(o.cx, |p, cx| p.hover_who(true, true, at, cx));
             assert!(o.panel.read_with(o.cx, |p, _| p.online.is_none()), "not at once");
             o.cx.executor().advance_clock(Duration::from_millis(90));
@@ -492,7 +515,7 @@ mod troubles {
             // The exchange has no merchants to pick.
             assert_eq!(o.panel.read_with(o.cx, |p, _| p.who(true).0.to_string()), "Online");
             o.panel.update(o.cx, |p, cx| p.hover_who(false, true, at, cx));
-            o.cx.executor().advance_clock(Duration::from_millis(250));
+            o.cx.executor().advance_clock(Duration::from_millis(350));
             o.cx.run_until_parked();
             assert_eq!(o.panel.read_with(o.cx, |p, _| p.online_is_bulk()), None);
         }
@@ -715,6 +738,127 @@ mod pickers {
         assert!(o.panel.update_in(o.cx, |p, w, cx| p.shut_picker(w, cx)));
         assert!(!o.panel.update_in(o.cx, |p, w, cx| p.shut_picker(w, cx)));
     }
+    fn ring(cx: &mut TestAppContext) -> Open<'_> {
+        let mut o = open(Game::Poe2, &text("pickers/poe2/grip-of-kulemak.txt"), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(gpui::size(gpui::px(700.), gpui::px(1400.)));
+        o.until("the list", |p, _| p.picks_read());
+        draw(&mut o);
+        o
+    }
+    fn draw(o: &mut Open) { for _ in 0..2 { o.cx.run_until_parked(); o.cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) } }
+
+    /// Its tick leaves a mod out of the search and in the list. The ring's armour is the global
+    /// stat: the local one, on armour alone, finds no ring.
+    #[gpui::test]
+    fn an_unticked_mod_stays_in_the_list(cx: &mut TestAppContext) {
+        let mut o = ring(cx);
+        let (was, before) = (o.panel.read_with(o.cx, |p, _| picks(p)), body(&o));
+        assert_eq!(was.len(), 2);
+        assert!(before.contains("stat_2866361420") && !before.contains("stat_1062208444"), "{before}");
+        for armour in [false, true] {
+            let at = o.cx.debug_bounds("unpick-0").expect("the first mod's tick").center();
+            o.cx.simulate_click(at, gpui::Modifiers::none());
+            draw(&mut o);
+            assert_eq!(o.panel.read_with(o.cx, |p, _| picks(p)), was);
+            assert_eq!(body(&o).contains("stat_2866361420"), armour);
+        }
+        assert_eq!(body(&o), before);
+    }
+    /// All of them off is the list off, and one ticked then comes back by itself.
+    #[gpui::test]
+    fn one_mod_comes_back_alone(cx: &mut TestAppContext) {
+        let mut o = ring(cx);
+        let was = o.panel.read_with(o.cx, |p, _| picks(p));
+        for k in &was { o.panel.update(o.cx, |p, cx| p.tick_pick(k, cx)) }
+        assert!(o.panel.read_with(o.cx, |p, _| p.preset().filters.picker.as_ref().unwrap().disabled));
+        assert!(!body(&o).contains("stat_2866361420"));
+        o.panel.update(o.cx, |p, cx| p.tick_pick(&was[0], cx));
+        let on = o.panel.read_with(o.cx, |p, _| p.preset().filters.picker.as_ref().unwrap().searched().into_iter().cloned().collect::<Vec<_>>());
+        assert_eq!(on, was[..1]);
+        assert_eq!(o.panel.read_with(o.cx, |p, _| picks(p)), was);
+    }
+    /// The ring's own numbers stand in its lines.
+    #[gpui::test]
+    fn a_ring_shows_what_it_rolled(cx: &mut TestAppContext) {
+        let o = ring(cx);
+        let rolls: Vec<f64> = o.panel.read_with(o.cx, |p, _| picks(p).iter().flat_map(|k| woke_price::filters::pickers::own_rolls(&p.item, woke_price::PickerKind::Grip, k)).map(|r| r.1).collect());
+        assert_eq!(rolls.len(), 4, "{rolls:?}");
+        for v in [35., 25., 11., 8.] { assert!(rolls.contains(&v), "{rolls:?}") }
+    }
+    /// A real one: its evasion and deflection mod, and the critical one from the list, are the global stats too.
+    #[gpui::test]
+    fn a_rings_evasion_and_crit_are_global(cx: &mut TestAppContext) {
+        const RING: &str = "Item Class: Rings\nRarity: Unique\nGrip of Kulemak\nAbyssal Signet\n--------\nItem Level: 82\n--------\n{ Implicit Modifier }\nInflict Abyssal Wasting on Hit\n--------\n{ Unique Modifier \u{2014} Aura }\n20(30-20)% reduced Presence Area of Effect\n{ Unique Modifier }\n26(30-20)% reduced Light Radius\n{ Unique Modifier }\nAbyssal Wasting you inflict has Infinite Duration \u{2014} Unscalable Value\n{ Unique Modifier \u{2014} Damage, Elemental, Fire, Ailment }\n34(30-40)% increased Ignite Magnitude\n{ Unique Modifier }\n16(10-16)% increased Skill Effect Duration\n{ Unique Modifier }\n37(30-40)% increased Evasion Rating\nGain Deflection Rating equal to 11(10-20)% of Evasion Rating\n--------\nDrink deeply of the Well.\nLet the Abyss coil within.";
+        let mut o = open(Game::Poe2, RING, empty(), |p, _| p, cx);
+        o.until("the list", |p, _| p.picks_read());
+        let (mine, sent) = (o.panel.read_with(o.cx, |p, _| picks(p)), body(&o));
+        assert_eq!(mine.len(), 4, "{mine:?}");
+        assert!(sent.contains("stat_2106365538") && sent.contains("stat_3033371881") && !sent.contains("stat_124859000"), "{sent}");
+        o.panel.update(o.cx, |p, cx| p.toggle_pick(&mine[0], cx));
+        o.step("pick=increased Critical Hit Chance");
+        assert!(body(&o).contains("stat_587431675") && !body(&o).contains("stat_2375316951"), "{}", body(&o));
+    }
+    /// PoE 2's unrevealed mods are counted: all of them, or one side's.
+    #[gpui::test]
+    fn an_unborn_lichs_unrevealed_mods_are_counted(cx: &mut TestAppContext) {
+        const LICH: &str = "Item Class: Staves\nRarity: Unique\nThe Unborn Lich\nRavenous Staff\n--------\nRequires: Level 65, 109 (augmented) Int\n--------\nItem Level: 86\n--------\nGrants Skill: Level 20 Feast of Flesh\n--------\n{ Unique Modifier }\n78(60-80)% increased Desecrated Modifier magnitudes \u{2014} Unscalable Value\n{ Prefix Modifier \"\" }\nDesecrated Prefix\n{ Prefix Modifier \"\" }\nDesecrated Prefix\n{ Suffix Modifier \"of the Veil\" }\nDesecrated Suffix\n{ Suffix Modifier \"of the Veil\" }\nDesecrated Suffix\n--------\nIn ghastly pits beneath the world,\nKulemak grows countless new bodies,\neach more powerful than the last.\nNot all of his abominations survive.";
+        let mut o = open(Game::Poe2, LICH, empty(), |p, _| p, cx);
+        o.until("the list", |p, _| p.picks_read());
+        let sent: serde_json::Value = serde_json::from_str(&body(&o)).expect("a body");
+        let asked: Vec<_> = sent["query"]["stats"].as_array().into_iter().flatten().flat_map(|g| g["filters"].as_array().into_iter().flatten())
+            .filter(|f| f["id"].as_str().is_some_and(|id| id.contains("unrevealed"))).map(|f| (f["id"].as_str().unwrap_or_default().to_owned(), f["value"]["min"].as_f64(), f["disabled"] == true)).collect();
+        let one = |id: &str, n, off| (format!("pseudo.pseudo_number_of_unrevealed_{id}"), Some(n), off);
+        assert_eq!(asked, [one("mods", 4., false), one("prefix_mods", 2., true), one("suffix_mods", 2., true)]);
+        assert!(o.panel.read_with(o.cx, |p, _| p.preset().filters.veiled.is_none() && p.item.unknown_modifiers.is_empty()));
+    }
+    #[gpui::test]
+    fn a_mods_lines_take_ranges(cx: &mut TestAppContext) {
+        use crate::numbers::{End2, NumberBox};
+        let mut o = ring(cx);
+        let min = |pick, line| NumberBox::PickLine(pick, line, End2::Min);
+        let set = |o: &mut Open, id, v| o.panel.update(o.cx, |p, cx| p.set_number(id, Some(v), cx));
+        set(&mut o, min(0, 0), 35.);
+        assert!(body(&o).contains("\"min\":35"), "{}", body(&o));
+        // The next mod isn't given the range of the one taken out; the wheel starts at its lowest roll.
+        let first = o.panel.read_with(o.cx, |p, _| picks(p))[0].clone();
+        o.panel.update(o.cx, |p, cx| p.toggle_pick(&first, cx));
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.number(min(0, 0))), None);
+        o.panel.update(o.cx, |p, cx| p.step(min(0, 0), true, cx));
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.number(min(0, 0))), Some(5.));
+        // "15% reduced" or more is -15 or less there.
+        o.step("pick=reduced Slowing Potency");
+        set(&mut o, min(1, 1), 15.);
+        assert!(body(&o).contains("\"max\":-15"), "{}", body(&o));
+    }
+    #[gpui::test]
+    fn each_lord_has_one_heading(cx: &mut TestAppContext) {
+        let mut o = ring(cx);
+        o.step("pick-type=");
+        let mut groups = o.panel.read_with(o.cx, |p, cx| p.groups_listed(cx));
+        assert!(groups.len() > 70);
+        groups.dedup();
+        assert_eq!(groups.into_iter().flatten().collect::<Vec<_>>(), ["Amanamu", "Kurgal", "Ulaman"]);
+    }
+    #[gpui::test]
+    fn the_wheel_over_the_list_leaves_the_check_where_it_is(cx: &mut TestAppContext) {
+        use gpui::{ScrollDelta, ScrollEvent, point, px, size};
+        let mut o = ring(cx);
+        // Low enough that the check scrolls too.
+        o.cx.simulate_resize(size(px(700.), px(420.)));
+        o.step("pick-type=");
+        draw(&mut o);
+        let at = |o: &mut Open| o.cx.debug_bounds("pick-list").expect("the list").intersect(&o.panel.read_with(o.cx, |p, _| p.scroll.bounds())).center();
+        let tops = |o: &mut Open| o.panel.read_with(o.cx, |p, _| (p.scroll.offset().y, p.picking.scroll.offset().y));
+        let turn = |o: &mut Open, by: f32| { let position = at(o); o.cx.simulate_event(ScrollEvent { position, delta: ScrollDelta::Pixels(point(px(0.), px(by))), ..Default::default() }); draw(o) };
+        assert!(o.panel.read_with(o.cx, |p, _| p.scroll.max_offset().y) > px(0.), "nothing to scroll under it");
+        let was = tops(&mut o);
+        turn(&mut o, -60.);
+        let now = tops(&mut o);
+        assert!(now.0 == was.0 && now.1 < was.1, "{was:?} {now:?}");
+        // And past its end.
+        for _ in 0..3 { turn(&mut o, -20_000.) }
+        assert_eq!(tops(&mut o).0, was.0);
+    }
     #[gpui::test]
     fn an_item_without_one_reads_nothing(cx: &mut TestAppContext) {
         for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
@@ -823,6 +967,16 @@ mod header {
                 o.cx.run_until_parked();
                 assert!(!on(&mut o, id));
             }
+            // Emptied while you type in it, it stays empty and goes off once you leave it. It isn't filled with a 0.
+            let head = NumberBox::Head(level, false);
+            o.panel.update_in(o.cx, |p, w, cx| { use gpui::Focusable; let f = p.boxes[&head].0.focus_handle(cx); w.focus(&f, cx) });
+            o.cx.run_until_parked();
+            o.cx.simulate_keystrokes("ctrl-a backspace");
+            o.cx.run_until_parked();
+            assert_eq!(o.panel.read_with(o.cx, |p, cx| p.boxes[&head].0.read(cx).value()), None, "{game:?}");
+            o.cx.simulate_keystrokes("escape");
+            o.cx.run_until_parked();
+            assert!(o.panel.read_with(o.cx, |p, _| p.num(level)).unwrap().disabled, "{game:?}");
             // A mod added by hand: from nothing, and never below 0.
             o.panel.update_in(o.cx, |p, w, cx| p.type_added("life", true, w, cx));
             let least = NumberBox::Add(AddBox::Min(0));
@@ -1362,6 +1516,29 @@ mod header {
     #[gpui::test]
     fn a_full_side_can_be_asked_for_poe2(cx: &mut TestAppContext) { a_full_side_can_be_asked_for(Game::Poe2, &full("Rings", "Ruby Ring"), cx) }
 
+    /// The app feels the mouse where a mod's menu reaches, and not once it has shut.
+    fn a_mods_menu_is_felt(game: Game, cx: &mut TestAppContext) {
+        use gpui::{Modifiers, MouseButton};
+        let mut o = open(game, &full("Rings", "Ruby Ring"), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(1600.)));
+        o.panel.update_in(o.cx, |p, w, cx| p.type_added("to dexterity", true, w, cx));
+        o.cx.run_until_parked();
+        let felt = |o: &Open| o.panel.read_with(o.cx, |p, _| p.frame.menu.get());
+        assert_eq!(felt(&o), None);
+        let at = o.cx.debug_bounds("added-0").unwrap().center();
+        o.cx.simulate_event(gpui::MouseDownEvent { button: MouseButton::Right, position: at, modifiers: Modifiers::none(), click_count: 1, first_mouse: false });
+        o.cx.run_until_parked();
+        let menu = felt(&o).unwrap_or_else(|| panic!("{game:?}: not felt"));
+        assert!(menu.size.width > gpui::px(100.) && menu.size.height > gpui::px(40.) && menu.contains(&(at + gpui::point(gpui::px(20.), gpui::px(20.)))), "{game:?}: {menu:?} from {at:?}");
+        o.panel.update(o.cx, |p, cx| { p.shut_menu(); cx.notify() });
+        o.cx.run_until_parked();
+        assert_eq!(felt(&o), None, "{game:?}");
+    }
+    #[gpui::test]
+    fn a_mods_menu_is_felt_poe1(cx: &mut TestAppContext) { a_mods_menu_is_felt(Game::Poe1, cx) }
+    #[gpui::test]
+    fn a_mods_menu_is_felt_poe2(cx: &mut TestAppContext) { a_mods_menu_is_felt(Game::Poe2, cx) }
+
     /// A right-click on an added mod: every line of its menu, inside a group and out.
     fn an_added_mod_has_a_menu(game: Game, cx: &mut TestAppContext) {
         use gpui::{Modifiers, MouseButton};
@@ -1695,7 +1872,8 @@ mod bigger_text {
             for text in [100., 115., 125., 150.] {
                 gpui::set_text_scale(text / 100.);
                 let o = open(game, &item(game, name), empty(), |p, _| p, cx);
-                o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(900.)));
+                // Tall enough for every line: one cut off at the bottom would pass for the height of a line.
+                o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(1600.)));
                 o.cx.run_until_parked();
                 woke_ui::places::on();
                 woke_ui::places::taken();
@@ -1874,6 +2052,39 @@ mod as_today {
     fn the_warning_wraps_poe1(cx: &mut TestAppContext) { the_warning_wraps(Game::Poe1, "rare-ring", cx) }
     #[gpui::test]
     fn the_warning_wraps_poe2(cx: &mut TestAppContext) { the_warning_wraps(Game::Poe2, "RareRingResLife", cx) }
+
+    /// Slowly from the button to the menu, from wherever the mouse came onto it, and shut once it's off both.
+    fn the_mouse_gets_to_the_sellers_menu(game: Game, name: &str, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), three(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(crate::WIDTH), px(2400.)));
+        o.step("search");
+        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() == 3));
+        draw(o.cx);
+        let who = o.cx.debug_bounds("who").unwrap();
+        fn to(o: &mut Open, x: gpui::Pixels, y: gpui::Pixels) {
+            o.cx.simulate_mouse_move(gpui::point(x, y), None, Modifiers::none());
+            draw(o.cx);
+            o.cx.executor().advance_clock(Duration::from_millis(400));
+            draw(o.cx);
+        }
+        let is_open = |o: &Open| o.panel.read_with(o.cx, |p, _| p.online_is_bulk()).is_some();
+        for (from, click) in [(who.top() + px(1.), false), (who.bottom() - px(1.), false), (who.center().y, true)] {
+            to(&mut o, who.center().x, from);
+            if click { o.cx.simulate_click(gpui::point(who.center().x, from), Modifiers::none()); draw(o.cx) }
+            assert!(is_open(&o), "{game:?}: opens");
+            let menu = o.cx.debug_bounds("online-menu").unwrap();
+            let mut y = from;
+            while y < menu.top() + px(20.) { y += px(1.); to(&mut o, who.center().x, y); assert!(is_open(&o), "{game:?}: gone at {y:?}, button {who:?}, menu {menu:?}") }
+            to(&mut o, menu.right() - px(12.), menu.bottom() - px(12.));
+            assert!(is_open(&o) && o.panel.read_with(o.cx, |p, _| p.frame.menu.get()).is_some_and(|m| m.contains(&menu.center())));
+            to(&mut o, px(2.), px(2390.));
+            assert!(!is_open(&o) && o.panel.read_with(o.cx, |p, _| p.frame.menu.get()).is_none(), "{game:?}: off both");
+        }
+    }
+    #[gpui::test]
+    fn the_mouse_gets_to_the_sellers_menu_poe1(cx: &mut TestAppContext) { the_mouse_gets_to_the_sellers_menu(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn the_mouse_gets_to_the_sellers_menu_poe2(cx: &mut TestAppContext) { the_mouse_gets_to_the_sellers_menu(Game::Poe2, "RareRingResLife", cx) }
 
     /// With every mod a column of its own: a dot only on those away, and a long name to read.
     fn who_sells_on_a_crowded_table(game: Game, name: &str, cx: &mut TestAppContext) {
@@ -3171,4 +3382,30 @@ mod beside {
     }
     #[gpui::test]
     fn every_menu_shuts_alone_poe2(cx: &mut TestAppContext) { every_menu_shuts_alone(Game::Poe2, cx) }
+}
+
+mod waystones {
+    use super::super::numbers::{Num, NumberBox};
+    use super::*;
+    use woke_price::CorruptedSearch;
+
+    /// A clean Tier 15 raised to 16 looks for Tier 16s, which are all corrupted.
+    #[gpui::test]
+    fn the_name_and_the_corrupted_chip_follow_the_tier(cx: &mut TestAppContext) {
+        let text = item(Game::Poe2, "RareWaystoneT15Corrupted").replace('\r', "");
+        let clean = text.trim_end().trim_end_matches("--------\nCorrupted").to_owned();
+        for (text, below) in [(clean, CorruptedSearch::NotCorrupted), (text, CorruptedSearch::Any)] {
+            let o = open(Game::Poe2, &text, empty(), |p, _| p, cx);
+            let says = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.heading().to_string(), p.preset().filters.corrupted.unwrap().search));
+            assert_eq!(says(&o), ("Waystone (Tier 15)".into(), below));
+            let tier = NumberBox::Head(Num::MapTier, false);
+            // 17 is over the highest there is.
+            for (typed, name, corrupted) in [(17., "Waystone (Tier 16)", CorruptedSearch::Any), (3., "Waystone (Tier 3)", below)] {
+                o.panel.update(o.cx, |p, cx| p.set_number(tier, Some(typed), cx));
+                assert_eq!(says(&o), (name.into(), corrupted));
+            }
+            o.panel.update(o.cx, |p, cx| p.switch_num(Num::MapTier, cx));
+            assert_eq!(says(&o), ("Waystone".into(), below));
+        }
+    }
 }

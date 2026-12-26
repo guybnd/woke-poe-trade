@@ -29,7 +29,26 @@ fn paint(p: Paint) -> Rgba {
 }
 
 /// A side's edge, its heading's word and its heading's line (Guy's pick, 25 December 2026).
-struct Tones { edge: Rgba, word: Rgba, line: Rgba }
+#[derive(Clone, Copy)]
+pub(super) struct Tones { edge: Rgba, word: Rgba, line: Rgba }
+/// The same for each lord whose mods a Grip of Kulemak has.
+pub(super) fn lord_tones(lord: &str) -> Option<Tones> {
+    let of = |edge, word, line| Some(Tones { edge: c(edge), word: c(word), line: c(line) });
+    match lord {
+        "Amanamu" => of(0xc9803c, 0xe6b27c, 0x634224),
+        "Kurgal" => of(0x3fa3a3, 0x84cfcf, 0x265252),
+        "Ulaman" => of(0xc25a5a, 0xe39a9a, 0x603030),
+        _ => None,
+    }
+}
+/// Whose mods these are, and them, as a side's are.
+pub(super) fn under_name(name: &str, tones: Option<Tones>, rows: Vec<AnyElement>) -> AnyElement {
+    let head = div().flex().items_center().gap(px(6.)).pt(px(4.)).pb(px(1.)).px(px(10.)).label(XS).text_color(DIM)
+        .child(div().when_some(tones, |d, t| d.text_color(t.word)).child(name.to_owned()))
+        .child(div().flex_1().h(px(1.)).bg(tones.map_or(LINE, |t| t.line)));
+    div().relative().flex().flex_col().child(head).children(rows)
+        .children(tones.map(|t| div().absolute().left_0().top_0().bottom_0().w(px(3.)).bg(t.edge))).into_any_element()
+}
 fn tones(side: AffixSide) -> Option<Tones> {
     let of = |edge, word, line| Some(Tones { edge: c(edge), word: c(word), line: c(line) });
     match side {
@@ -141,7 +160,8 @@ impl Panel {
     /// All, how many mods are ticked, the hidden ones, and the roll buttons where they fit.
     fn tab_parts(&self, fit: TabFit, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let l = &self.layout;
-        let all = self.facts.all.unwrap_or(AllState::None);
+        let some_off = self.preset().filters.picker.as_ref().is_some_and(|p| p.kind.is_mods() && !p.disabled && !p.off.is_empty());
+        let all = match self.facts.all.unwrap_or(AllState::None) { AllState::None => AllState::None, _ if some_off => AllState::Mixed, all => all };
         let none = all == AllState::None;
         let glyph = match all { AllState::Mixed => icon('\u{f146}', px(11.)), _ => tick_box(!none, px(11.)) };
         let hidden = l.hidden;
@@ -159,15 +179,20 @@ impl Panel {
         if self.list_open && hidden > 0 {
             let more = match fit { TabFit::Short | TabFit::Tight => "", _ => " hidden" };
             out.push(quiet(div().placed("hidden")).child(if self.hidden_too { format!("Hide {hidden}") } else { format!("+{hidden}{more}") })
-                .tooltip(tip("The filters the price check keeps out of the way, such as rolls that can't vary. Click to show them faded in among the others. Doesn't change the search."))
+                .tooltip(tip("Hidden filters, such as rolls that can't vary. Click to show them. Doesn't change the search."))
                 .on_click(cx.listener(|this, _, _, cx| { this.hidden_too = !this.hidden_too; this.changed(cx) })).into_any_element());
         }
         if fit != TabFit::Apart { out.extend(self.roll_strip(true, cx)) }
         out
     }
     fn counted(&self) -> String {
-        let l = &self.layout;
-        if l.counted == 0 { "No mods".into() } else if self.searches().len() > 1 { format!("{} of {}", l.ticked, l.counted) } else { format!("Mods {} of {}", l.ticked, l.counted) }
+        let (mut ticked, mut counted) = (self.layout.ticked, self.layout.counted);
+        // A picker counts as one mod; one that lists its mods as lines, as each of them.
+        if let Some(p) = self.preset().filters.picker.as_ref().filter(|p| p.kind.is_mods() && !p.picks.is_empty()) {
+            if !p.disabled { ticked = ticked - 1 + p.searched().len() }
+            counted = counted - 1 + p.picks.len();
+        }
+        if counted == 0 { "No mods".into() } else if self.searches().len() > 1 { format!("{ticked} of {counted}") } else { format!("Mods {ticked} of {counted}") }
     }
     /// Whether the roll buttons fit on the box's edge. Measured again only when a word on it changed.
     pub(crate) fn fit_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {

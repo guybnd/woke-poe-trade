@@ -8,6 +8,8 @@ on:
     paths: ['spike/native/**', '.github/workflows/native-spike.yml']
 permissions:
   contents: read
+# Saved builds are named dated-...: only a workflow that runs tools/keep-dates.mjs may save one
+# under that name. One saved without it would have the wrong dates, and old code could pass as built.
 jobs:
   # Compile errors, as soon as possible.
   check:
@@ -28,8 +30,11 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-check-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-check-
+          key: dated-check-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-check-
+      - run: node tools/keep-dates.mjs
+      - name: The words a player reads are short and plain
+        run: node --test tools/test/words.test.mjs
       - run: cargo check --workspace --all-targets
   press:
     concurrency:
@@ -50,8 +55,9 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-
+          key: dated-release-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-release-
+      - run: node tools/keep-dates.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
       - run: node tools/assets/pack.mjs
@@ -127,8 +133,9 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-
+          key: dated-release-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-release-
+      - run: node tools/keep-dates.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
       - run: node tools/assets/pack.mjs
@@ -173,8 +180,9 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-
+          key: dated-release-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-release-
+      - run: node tools/keep-dates.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
       - run: node tools/assets/pack.mjs
@@ -271,46 +279,70 @@ jobs:
             spike/native/out/compare/*.md
             spike/native/out/compare/*.ndjson
             spike/native/out/compare/shots
-  # Pictures of the window, drawn off screen.
+  # Pictures of the window, drawn off screen. The app's own are up as soon as they're drawn, as
+  # "pictures"; everything is in "draws" at the end. Then the tests of what this branch changed.
+  # Doesn't wait for the check: a compile error stops it just as well.
   draw:
-    if: "!startsWith(github.ref_name, 'native-spike-loot')"
+    if: contains(github.event.head_commit.message, '[run]') && github.ref_name != 'native-spike-speed' && !startsWith(github.ref_name, 'native-spike-loot')
     concurrency:
       group: native-draw-${{ github.ref }}
       cancel-in-progress: false
-    needs: check
     runs-on: windows-latest
-    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_QUICK_DEBUG: 'false'
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
         working-directory: spike/native
     steps:
+      # Every branch's history, without the files: tools/affected.mjs asks what only this branch changed.
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/cache/restore@v4
+        id: saved
         with:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-draw-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-draw-
+          key: dated-draw-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-draw-
+      - run: node tools/keep-dates.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
       - run: node tools/assets/pack.mjs
-      - run: cargo build -p woke-app --features shots
-      - run: bash tools/draws.sh target/debug/woke-app.exe
-      - run: cargo run -p woke-panel --example prices -- out/draws/prices
+      # The price pictures' program in the same go: built after it, 22 modules would be compiled again.
+      # The quick profile, everywhere in this job: after a small change it compiles in a fifth of the time.
+      - run: cargo build --profile quick -p woke-app -p woke-panel --bin woke-app --example prices --features woke-app/shots
+        id: built
+      - run: bash tools/draws.sh target/quick/woke-app.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: spike/native/out/draws
+      - run: ./target/quick/examples/prices.exe out/draws/prices
         env:
           WOKE_NATIVE_DATA: ../../renderer/public
           WOKE_NATIVE_ASSETS: out/assets
           WOKE_NATIVE_KEPT: out/kept
-      # The browser window: opened on a local page, measured, and gone after.
-      - run: cargo test -p woke-web -p woke-net --lib --test travel --test client && cargo test -p woke-panel -p woke-price --lib
-      - run: |
+      # Only the modules this branch changed and those that show their results. All of them: native-release.yml.
+      - run: node tools/affected.mjs --run --no-check --profile quick --else "$BEFORE"
+        id: picked
+        env:
+          BEFORE: ${{ github.event.before }}
+      # The browser window: opened on a local page, measured, and gone after. Only for a change to it.
+      - name: The browser window
+        if: contains(steps.picked.outputs.changed, ' web ') || contains(steps.picked.outputs.changed, ' everything ')
+        run: |
           mkdir -p out/draws
-          cargo build -p woke-web --example open
-          ./target/debug/examples/open.exe | tee out/draws/web-msvc.txt
-      # The same with the laptop's toolchain, which has no static loader.
+          cargo build --profile quick -p woke-web --example open
+          ./target/quick/examples/open.exe | tee out/draws/web-msvc.txt
+      # The same with the laptop's toolchain: no static loader, so the program carries the DLL itself.
       - name: The browser window without MSVC
+        if: contains(steps.picked.outputs.changed, ' web ') || contains(steps.picked.outputs.changed, ' everything ')
         run: |
           curl -fsSLo out/mingw.zip https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip
           7z x -y -oout/mingw out/mingw.zip > /dev/null
@@ -318,11 +350,10 @@ jobs:
           export PATH="$(cygpath -u "$BIN"):$PATH" T=x86_64-pc-windows-gnullvm
           export CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER="$BIN/x86_64-w64-mingw32-clang.exe"
           rustup target add $T
-          cargo build -p woke-web --example open --target $T
-          bash tools/webview2-loader.sh target/$T/debug/examples
-          echo "Loaded at start:"; llvm-readobj --coff-imports target/$T/debug/examples/open.exe | grep Name: | sort -u
-          cp "$BIN"/libunwind.dll "$BIN"/libc++.dll target/$T/debug/examples/ 2>/dev/null || true
-          ./target/$T/debug/examples/open.exe | tee out/draws/web-gnullvm.txt
+          cargo build --profile quick -p woke-web --example open --target $T
+          echo "Loaded at start:"; llvm-readobj --coff-imports target/$T/quick/examples/open.exe | grep Name: | sort -u
+          cp "$BIN"/libunwind.dll "$BIN"/libc++.dll target/$T/quick/examples/ 2>/dev/null || true
+          ./target/$T/quick/examples/open.exe | tee out/draws/web-gnullvm.txt
       - run: cp Cargo.lock out/draws/
         if: always()
       - uses: actions/upload-artifact@v4
@@ -330,6 +361,14 @@ jobs:
         with:
           name: draws
           path: spike/native/out/draws
+      # Also when something after the app's own build failed: the next run needn't build it again.
+      - uses: actions/cache/save@v4
+        if: "!cancelled() && steps.built.outcome == 'success' && steps.saved.outputs.cache-hit != 'true'"
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: ${{ steps.saved.outputs.cache-primary-key }}
   # Every answer against today's app.
   test:
     concurrency:
@@ -350,8 +389,9 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-test-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-test-
+          key: dated-test-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-test-
+      - run: node tools/keep-dates.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
       # Goldens too new to be saved in the repository yet: today's TypeScript
@@ -390,8 +430,9 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-loot-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-loot-
+          key: dated-loot-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-loot-
+      - run: node tools/keep-dates.mjs
       - run: cargo test --no-fail-fast -p woke-loot
       - run: cargo run --release -p woke-loot --example measure
   # The loot filter's screens: their tests and pictures.
@@ -416,8 +457,9 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-screens-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-screens-
+          key: dated-screens-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-screens-
+      - run: node tools/keep-dates.mjs
       - run: cargo test --no-fail-fast -p woke-filter-ui
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer

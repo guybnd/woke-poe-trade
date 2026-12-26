@@ -18,5 +18,8 @@ one p1-groups poe1 $R 1200 "add=maximum life" "group=Count" "add=fire res" "add=
 one p2-weighted poe2 $X 1200 "add=attack speed" "group=Not" "add=reflect" "group=Weighted sum" "add=increased damage" &
 wait
 one p1-group-menu poe1 $R 1000 group=open &
+one p2-grip poe2 pickers/poe2/grip-of-kulemak 1000 &
+one p2-grip-list poe2 pickers/poe2/grip-of-kulemak 1000 "pick-type=" &
+one p2-grip-off poe2 pickers/poe2/grip-of-kulemak 1000 "pick-tick=Mana" &
 wait
 [ "$(ls $O/*.png | wc -l)" -ge 10 ]

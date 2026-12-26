@@ -7,7 +7,7 @@ use crate::Error;
 use crate::filters::pseudo::maps::KIND_FAMILIES;
 use crate::filters::resolve::{ids_of, pseudo_by_ref};
 use crate::filters::types::*;
-use crate::filters::{pickers, poe2 as poe2_rows};
+use crate::filters::{pickers, poe2 as poe2_rows, waystone};
 use serde_json::{Map, Value, json};
 use woke_core::data::{GameData, Stat, StatOrGroup};
 use woke_core::js;
@@ -96,10 +96,8 @@ impl Query {
     }
     /// Every id of a row is one of the site's "any of these".
     fn row(&mut self, row: &Row) {
-        match row.ids {
-            [id] => self.and.push(row.filter(id)),
-            _ => self.groups.push(count(1.0, Some(row.disabled), row.all())),
-        }
+        let mut all = row.all();
+        if all.len() == 1 { self.and.append(&mut all) } else { self.groups.push(count(1.0, Some(row.disabled), all)) }
     }
 }
 
@@ -112,11 +110,13 @@ struct Row<'a> {
     max: Option<f64>,
     invert: bool,
     option: Option<f64>,
+    /// Any one of these, for an added mod.
+    options: &'a [f64],
 }
 
 impl<'a> Row<'a> {
     fn new(ids: &'a [String], disabled: bool) -> Row<'a> {
-        Row { ids, disabled, value: None, min: None, max: None, invert: false, option: None }
+        Row { ids, disabled, value: None, min: None, max: None, invert: false, option: None, options: &[] }
     }
     fn of(f: &'a StatFilter) -> Row<'a> {
         let roll = f.roll.as_ref();
@@ -130,21 +130,24 @@ impl<'a> Row<'a> {
         }
     }
     fn added(m: &'a AddedMod) -> Row<'a> {
-        Row { min: m.min, max: m.max, option: m.option, ..Row::new(&m.trade_id, m.disabled) }
+        Row { min: m.min, max: m.max, options: &m.options, ..Row::new(&m.trade_id, m.disabled) }
     }
     fn all(&self) -> Vec<Value> {
-        self.ids.iter().map(|id| self.filter(id)).collect()
+        self.ids.iter().flat_map(|id| {
+            let one = self.options.is_empty().then(|| self.filter(id, self.option));
+            one.into_iter().chain(self.options.iter().map(move |o| self.filter(id, Some(*o))))
+        }).collect()
     }
     /// An id can start with how its number is searched: "{empty}" without one,
     /// "{empty_if_100}" without one at 100, "{div_by_3}" a third of it.
-    fn filter(&self, id: &str) -> Value {
+    fn filter(&self, id: &str, option: Option<f64>) -> Value {
         let (rule, id) = id.strip_prefix('{').and_then(|i| i.split_once('}')).unwrap_or(("", id));
         let open = rule == "empty" || (rule == "empty_if_100" && self.value == Some(100.0));
         let by = rule.strip_prefix("div_by_").map_or(1.0, js::number) * if self.invert { -1.0 } else { 1.0 };
         let end = |v: Option<f64>| v.filter(|_| !open).map(|v| v / by);
         let (min, max) = (end(self.min), end(self.max));
         let mut value = if self.invert { range(max, min) } else { range(min, max) };
-        if let Some(option) = self.option {
+        if let Some(option) = option {
             value.insert("option".into(), number(option));
         }
         json!({ "id": id, "value": value, "disabled": self.disabled })
@@ -186,6 +189,8 @@ pub fn search_request(data: &GameData, filters: &ItemFilters, stats: &[FilterOrG
     if let Some(sub) = search.sub.as_ref().filter(|s| !s.disabled) {
         search = &sub.search;
     }
+    let searched = waystone::at_tier(search, filters.map_tier);
+    let search = &*searched;
     let set = |v: &Option<String>| js::filled(v.as_deref()).map(str::to_owned);
     if let Some(name) = set(&search.name_trade).or(set(&search.name)) {
         query["name"] = with_disc(&name, search.discriminator_trade.as_ref());
@@ -721,13 +726,17 @@ fn picks(q: &mut Query, picker: &PickerFilter) {
         let one = |(id, option): (String, Option<f64>)| {
             let mut value: Map<_, _> = option.map(|o| ("option".into(), number(o))).into_iter().collect();
             value.extend(level.clone());
+            if let Some(r) = picker.range(key, &id) {
+                let (min, max) = (finite(r.min), finite(r.max));
+                value.extend(if r.invert { range(max.map(|v| -v), min.map(|v| -v)) } else { range(min, max) });
+            }
             json!({ "id": id, "value": value, "disabled": false })
         };
         pickers::key_filters(key).into_iter().map(one).collect()
     };
-    let list = &picker.picks[..picker.picks.len().min(picker.kind.max())];
+    let list = picker.searched();
     if picker.kind == PickerKind::Megalo {
-        let (must, want): (Vec<&String>, Vec<&String>) = list.iter().partition(|k| picker.must.contains(k));
+        let (must, want): (Vec<&String>, Vec<&String>) = list.iter().copied().partition(|k| picker.must.contains(k));
         q.and.extend(must.iter().flat_map(|k| filters(k)));
         // Three notables, or as few as asked for while there is a choice.
         let all = match picker.need {
@@ -741,10 +750,10 @@ fn picks(q: &mut Query, picker: &PickerFilter) {
     } else if picker.kind.counts() {
         if !list.is_empty() {
             let need = picker.need.map_or(list.len(), |n| n as usize).clamp(1, list.len());
-            q.groups.push(count(need as f64, None, list.iter().flat_map(filters).collect()));
+            q.groups.push(count(need as f64, None, list.iter().flat_map(|k| filters(k)).collect()));
         }
     } else {
-        q.and.extend(list.iter().flat_map(filters));
+        q.and.extend(list.iter().flat_map(|k| filters(k)));
     }
 }
 

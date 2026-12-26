@@ -47,6 +47,7 @@ mod numbers;
 mod online;
 mod poe2_strip;
 mod patch_marks;
+pub use patch_marks::{heard as game_version, open_seen as open_game_versions};
 mod prices;
 pub mod rate_chip;
 pub mod related;
@@ -130,6 +131,8 @@ pub enum PanelEvent {
     Art(woke_ui::art::Set),
     /// Open Craft on this item's text.
     Craft { text: String, at: Point<Pixels> },
+    /// `Frame::menu` is another: a menu opened, moved or shut.
+    MenuMoved,
 }
 
 /// What the mouse is doing while a button is held.
@@ -188,6 +191,7 @@ pub struct Panel {
     online: Option<online::Online>,
     /// The mouse is on the button that opens it, or on the menu.
     who_hover: online::Hover,
+    who_at: online::Spot,
     item_menu: Option<item_menu::ItemMenu>,
     /// For a name drawn where no listener can be made.
     me: gpui::WeakEntity<Panel>,
@@ -244,7 +248,7 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, tab_fit: Default::default(), tab_key: None, opened: vec![], by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), noted: 0, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), who_at: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None,
         };
@@ -304,7 +308,10 @@ impl Panel {
         let value = self.number(id);
         if let Some((field, _)) = self.boxes.get(&id) {
             let field = field.clone();
-            field.update(cx, |f, cx| if !f.is_focused(window) || f.value() != value { f.set_value(value, cx) });
+            // Emptied, a header number is 0 until you leave the box, and then it's off (`left_box`): it stays empty for what you type next.
+            // The box hears that you left it only after the next drawing, so the focus says nothing here.
+            let emptied = value == Some(0.) && matches!(id, NumberBox::Head(n, false) if self.num(n).is_some_and(|f| !f.disabled));
+            field.update(cx, |f, cx| if !(emptied && f.value().is_none()) && (!f.is_focused(window) || f.value() != value) { f.set_value(value, cx) });
             return field;
         }
         let field = cx.new(|cx| {

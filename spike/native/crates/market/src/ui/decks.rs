@@ -339,7 +339,7 @@ impl Render for DecksWindow {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let root = div().flex().flex_col().flex_auto().min_h_0().body(MD);
         let Some(s) = self.state() else { return root };
-        let root = root.on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), cx.listener(|this, _, w, cx| { this.back_out(w, cx); }));
+        let root = root.on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), cx.listener(|this, _, w, cx| if this.back_out(w, cx) { cx.stop_propagation() }));
         if self.place == Place::Sessions { return root.children(self.history(&s, w, cx)) }
         let me = cx.weak_entity();
         let pick = on(move |past: bool, _: &mut Window, cx: &mut App| { let _ = me.update(cx, |this, cx| this.turn(past, cx)); });

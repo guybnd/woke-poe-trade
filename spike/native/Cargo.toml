@@ -29,3 +29,17 @@ opt-level = 3
 [profile.quick]
 inherits = "dev"
 opt-level = 0
+
+# For trying a change in the real app: behaves as the release does, without the minutes of optimising it
+# as a whole. Never for a release or for measuring speed.
+[profile.fast]
+inherits = "release"
+opt-level = 1
+lto = "off"
+codegen-units = 256
+incremental = true
+strip = false
+[profile.fast.package."*"]
+opt-level = 3
+codegen-units = 16
+incremental = false

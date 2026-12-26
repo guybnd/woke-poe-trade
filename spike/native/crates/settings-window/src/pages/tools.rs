@@ -110,7 +110,7 @@ pub fn campaign(poe2: bool) -> Page {
     }));
     let mut route = vec![Row::switch("start", "League start", league, true).shown(move |_| if poe2 { "Vendor checks, the Act 1 workshop and other extra stops" } else { "Trials, the Den and other extra stops" }.into())];
     if !poe2 {
-        route.push(Row::switch("library", "Siosa's library in Act 3", library, true).shown(|_| "The stop for gems".into()));
+        route.push(Row::switch("library", "Siosa's library in Act 3", library, true).hint("The stop for gems"));
         route.push(Row::pick("bandits", "Bandits", bandit, "kill", picks(&[("kill", "Kill all"), ("oak", "Help Oak"), ("kraityn", "Help Kraityn"), ("alira", "Help Alira")])).drop());
     }
     route.push(Row::buttons("again", "Where you are", vec![button("Restart route", again).sure("Back to step 1?")]).shown(step));
@@ -118,18 +118,18 @@ pub fn campaign(poe2: bool) -> Page {
         Row::number("steps", "Steps on the card", tool("cardSteps"), 3., (1., 8.), ""),
         Row::number("behind", "Finished steps on the card", tool("cardBehind"), 1., (0., 5.), "").hint("Shown faded above the current step, with how long each took. 0 hides them."),
     ];
-    if !poe2 { card.push(Row::switch("build", "Active build on the card", tool("showBuild"), true).shown(|_| "Its tree and main gems, from Path of Building".into())) }
+    if !poe2 { card.push(Row::switch("build", "Active build on the card", tool("showBuild"), true).hint("Its tree and main gems, from Path of Building")) }
     let notes = tool("actNotes");
     let acts = if poe2 { 6 } else { 11 };
     let act = |n: i32| if !poe2 && n == 11 { "Epilogue".to_string() } else { format!("Act {n}") };
     Page::new("woke-campaign")
         .part("", vec![title(), follow_char()])
-        .part("Route", route).hint(if poe2 { "Steps move on by themselves as you enter each zone, read from the game's log." } else { "Steps move on by themselves as you enter each zone, read from the game's log. The route is from exile-leveling (MIT)." })
+        .part("Route", route).hint(if poe2 { "Steps move on as you enter each zone." } else { "Steps move on as you enter each zone. Route from exile-leveling (MIT)." })
         .part("Card", card)
         .part("On screen while levelling", vec![Row::many("pins", "", tool("pins").or(json!([])), picks(&PINS)).words("pins times level xp")])
-        .hint("Off by default. Times and level sit beside the campaign icon; the step and its hint are a line in the message strip under the icon row.\n- The step line's x hides it for this run, or always.\n- Never in maps, hideouts or on a character past the campaign.\n- Times need the **Run timer**.")
+        
         .part("Notes per act", (1..=acts).map(|n| Row::lines(format!("act-{n}"), act(n), notes.at(if poe2 { format!("poe2-{n}") } else { n.to_string() }), "Note for the whole act")).collect())
-        .hint("Your own reminders, shown on the card under the route.").folded()
+        .folded()
         .part("Notes per zone", vec![Row::list("zones", "", List::new(tool("zoneNotes"), |e| match text(&e["zone"]) { "" => "New note".into(), z => z.into() }, |at| vec![Row::text("zone", "Zone", at.field("zone"), "The Ledge"), Row::lines("text", "Reminder", at.field("text"), "")])
             .add("Add a zone note", |all, _| json!({ "id": next_id(all), "zone": "", "text": "" })))]).folded()
 }
@@ -149,9 +149,9 @@ pub fn run_timer(poe2: bool) -> Page {
         Row::switch("sub", if poe2 { "Sub-splits for each act's last boss" } else { "Sub-splits for key bosses" }, tool("subSplits"), true).shown(move |_| if poe2 { "Count Geonor, Jamanra, Doryani…: timed when you enter their area" } else { "Brutus, Merveil, Dominus, Kitava…: timed when they first speak, or when you enter their area" }.into()),
         Row::buttons("clear", "Saved runs", vec![button("Clear past runs", clear).sure("Delete every saved run, your best too?").off(move |see| runs(see) == 0)]).shown(move |see| match runs(see) { 0 => "None yet".into(), 1 => "1 run".into(), n => format!("{n} runs") }),
     ]).hint(if poe2 {
-        "Times your PoE 2 campaign from the game's log.\n- A run splits when you first enter each act, and ends at The Ziggurat Refuge.\n- PoE 2 runs and your best are kept apart from PoE 1's.\n- The strip's buttons start, pause or end a run by hand (overlay active).\n- With the campaign tracker placed, the time shows in its strip and this shows only the splits."
+        "A run splits as you enter each act and ends at The Ziggurat Refuge. PoE 1 and PoE 2 runs are kept apart.\nStart, pause or end it with the buttons at the top of the Run timer window."
     } else {
-        "Times your campaign from the game's log.\n- A run splits when you first enter each act and ends at the Epilogue after Kitava.\n- The strip's buttons start, pause or end a run by hand (overlay active).\n- With the campaign tracker placed, the time shows in its strip and this shows only the splits."
+        "A run splits as you enter each act and ends at the Epilogue after Kitava.\nStart, pause or end it with the buttons at the top of the Run timer window."
     })
 }
 
@@ -212,9 +212,8 @@ pub fn stacked_decks(_: bool) -> Page {
         Row::switch("sound", "Sound on a big hit", tool("hitSound"), false).hint("A short chime."),
         Row::number("under", "Hide cards under", tool("cheapUnder"), 2., ANY, "c").hint("Cards worth less than this fold into one line under the card list. 0 lists every card."),
         Row::switch("count", "Count them in Got and Result", tool("countCheap"), true).hint("Off: Got, Result and the chart only count cards worth the amount above or more, as if you never sold the cheap ones."),
-        Row::note("how", "A session starts with the first card and ends after 15 minutes without one, or when you start a new one from the icon. The price check of a Stacked Deck says whether to open or sell them."),
         Row::buttons("weights", "Card weights from the community's Prohibited Library, with thanks", vec![button("See them", Do::Link("https://docs.google.com/spreadsheets/d/1PmGES_e1on6K7O5ghHuoorEjruAVb7dQ5m7PGrW7t80".into()))]),
-    ])
+    ]).hint("A session starts with the first card and ends after 15 minutes without one. You can start a new one from the icon.\nThe price check of a Stacked Deck says whether to open or sell them.")
 }
 
 const WEIGHTS: [(&str, &str, f64); 7] = [("quantity", "Atlas drops", 1.), ("rarity", "Item rarity", 0.4), ("packSize", "Pack size", 0.8), ("currency", "More currency", 1.), ("scarabs", "More threads", 1.), ("maps", "More maps", 0.6), ("divCards", "More div cards", 0.6)];
@@ -263,8 +262,8 @@ pub fn map_mods(poe2: bool) -> Page {
             let one = dead.len() == 1;
             format!("{} rated {} in the game any more, so {} can't match a map:\n{}", dead.len(), if one { "mod isn't" } else { "mods aren't" }, if one { "it" } else { "they" }, dead.join("\n"))
         }),
-    ]).hint("One profile per build.\n- Rate mods and set rewards (minimums and juice weights) in the Map mods window.\n- Maps, heist and charts each keep their own picks.")
-    .part("Juice weights", WEIGHTS.iter().map(|(k, name, first)| Row::slider(format!("weight-{k}"), *name, tool("weights").at(*k), *first, (0., 2., 0.1), "")).collect()).hint("How much each stat counts toward the juice score. Set a stat to 0 to ignore it.")
+    ]).hint("Rate mods and set rewards in the Map mods window. Maps, heist and charts each keep their own picks.")
+    .part("Juice weights", WEIGHTS.iter().map(|(k, name, first)| Row::slider(format!("weight-{k}"), *name, tool("weights").at(*k), *first, (0., 2., 0.1), "")).collect()).hint("0 leaves the stat out of the juice score.")
 }
 
 pub fn essence_scan(_: bool) -> Page {
@@ -276,7 +275,7 @@ pub fn essence_scan(_: bool) -> Page {
             Row::switch("auto", "Start in maps", tool("autoInMaps"), false).hint("Scans by itself in every map, and stops in town and hideout. Uses about 40 MB more memory while in maps."),
             Row::switch("icon", "In maps, show the dock icon while the scan is off", tool("iconWhenOff"), true).hint("Click it to start."),
             Row::number("value", "Also highlight a monolith worth at least", tool("valueAlertChaos"), 50., ANY, "c").hint("0: never by its value."),
-        ]).hint("Reads the essence monolith under your mouse, prices its essences from poe.ninja and says whether to corrupt it.\n- **Corrupt** when it holds an essence ticked here: Misery, Envy, Dread and Scorn can become Horror, Hysteria, Insanity or Delirium.\n- Under it: the best case after corrupting, minus a Vaal Orb. The odds aren't published, so it's not an average.\n- **Scan mode** reads only while your cursor rests on a label. **Start in maps** runs it in maps only.\n\nIt only reads the screen; you use the Remnant yourself.")
+        ]).hint("Reads the essence monolith under your mouse and prices it from poe.ninja.\n- **Corrupt**: it holds an essence ticked here. Misery, Envy, Dread and Scorn can become Horror, Hysteria, Insanity or Delirium.\n- The number under it is the best case after corrupting, minus a Vaal Orb, not an average.\n- It only reads the screen. You use the Remnant yourself.")
         .part("Corrupt when the monolith holds any of these", vec![
             Row::many("types", "", flags(), Rc::new(move |_: &See| d.types.iter().map(|t| (t.as_str().into(), t.as_str().into())).collect())).first(json!(d.meds)),
             Row::buttons("sets", "", vec![button("MEDS only", set(d.meds.clone())), button("None", set(vec![]))]),
@@ -295,7 +294,7 @@ pub fn runeshape(_: bool) -> Page {
         .part("", vec![
             Row::switch("prices", "Price each Combinations reward", tool("showPrices"), true).hint("From poe.ninja."),
             Row::switch("rumours", "Rate Island Rumours", tool("showRumours"), true).hint("Beside the Uncharted Waters panel."),
-        ]).hint("Reads the screen while it runs; you pick the runes yourself.\n- **Gold glow:** worth carrying. **Green line:** new. **Slash:** you carry it already.\n- **Star:** the best pick: the heaviest new rune in the row whose new runes weigh the most.\n- Each gilded rune is named from the reward beside it, or from its glyph.\n- **Island Rumours:** each gets its tier, the map it charts and what it holds; a star on the best.\n\nWeights and tiers are from RuneTracker.")
+        ]).hint("It only reads the screen. You pick the runes yourself.\n- **Gold glow**: worth carrying.\n- **Green line**: new.\n- **Slash**: you carry it already.\n- **Star**: the best pick, by weight.\n- **Island Rumours**: tier, map and what it holds. A star marks the best.\n\nWeights and tiers are community biased. You can edit the weights below.")
         .part("Rune weights", runes.into_iter().map(|r| Row::number(format!("rune-{}", r.id), r.name.trim_end_matches(" Rune").to_string(), weights(&r.id, r.weight), r.weight, ANY, "").hint(r.effect.clone())
             .art(r.icon.then(|| format!("/images/runeshape/{}.png", r.id).into()), match &*r.tier { "gold" => Some(gpui::rgb(0xe6c35c)), "purple" => Some(gpui::rgb(0xb07cff)), "blue" => Some(gpui::rgb(0x5aa0ff)), _ => None })).collect()).columns(2).hint("Higher is more worth carrying. Above 2 gets the gold glow.")
         .part("Glyphs you named", vec![Row::list("glyphs", "", List::new(tool("glyphs"), move |g| named(text(&g[2])), |_| vec![])).when(|see| each(&see.tool()["glyphs"]).count() > 0)]).hint("Taken off the list, a glyph shows ? again.")
@@ -316,7 +315,7 @@ pub fn loot_filter(_: bool) -> Page {
         Row::number("level", "Area level when unknown", by_game("fallbackAreaLevel").as_(|v| v, |v| v.as_f64().map_or(Value::Null, |n| num(n.round()))), 83., (1., 86.), ""),
         Row::switch("chat", "Reload the filter in game after saving", chat.clone(), true).hint("Types [[/itemfilter]] and its name in chat."),
         Row::switch("safe", "Quick fixes reload at once only in town or hideout", tool("reloadWhenSafe"), true).off(move |see| !see.on(&chat)).hint("Elsewhere they wait for \"Reload now\". Automatic saves always wait: GGG's rules need a key press or click for every command."),
-    ]).hint("Your edits are a list of changes, put back on our filter each time it opens.\n- Looks, steps, hidden items and your own rules all count.\n- After an app update, a change that no longer fits shows under **History**, to give it a new home.\n- If the chat command misses a change, press refresh by the filter in the game's Options › Game.")
+    ]).hint("Your edits stay when our filter updates. One that no longer fits waits under **History**.\nIf updating fails, try to refresh the filter list in the game's Options › Game.")
 }
 pub fn trades(_: bool) -> Page {
     Page::new("woke-trade")
@@ -328,7 +327,7 @@ pub fn trades(_: bool) -> Page {
         ])
         // A box left empty turns the button off: that isn't the same as never set.
         .part("Replies", woke_trades::replies::ALL.iter().map(|(k, name, first)| { let mut r = Row::text(format!("reply-{k}"), *name, tool("replies").at(*k), *first); if let woke_options::Control::Text { at, .. } = &mut r.control { *at = at.clone().or(*first) } r.first(*first).wide() }).collect())
-        .hint("{who} is the other player, {item} the item, {price} the price. Leave a reply empty to turn its button off.")
+        .hint("{who}: the player. {item}: the item. {price}: the price. An empty reply has no button.")
 }
 
 /// What a weight is as a share of its group, among the others as they are now.
@@ -369,7 +368,7 @@ pub fn flips(_: bool) -> Page {
         let reset = Do::Change(Doc::Tool, Rc::new(move |v: &mut Value, x: &Around| tool("weights").at(f.id.as_str()).write(v, Value::Null, x)));
         let mut rows: Vec<Row> = (0..f.items.len()).map(|i| weight_row(f, i)).collect();
         rows.push(Row::buttons(format!("{}-reset", f.id), "", vec![button("Reset this tab", reset).when(move |see| see.tool()["weights"][&f.id].is_object())]));
-        p.part(format!("Drop weights: {}", f.name), rows).tab(f.name.clone(), woke_base::text::capital(&f.noun), move |see| see.tool()["family"] == f.id).hint("Weights are relative: changing one scales the rest. Your numbers stay through updates. Blank goes back to the listed weight, and 0 means it never comes up.")
+        p.part(format!("Drop weights: {}", f.name), rows).tab(f.name.clone(), woke_base::text::capital(&f.noun), move |see| see.tool()["family"] == f.id).hint("Changing one weight changes the share of the rest. Blank: the listed weight. 0: never comes up. Yours stay through updates.")
     })
 }
 pub fn disenchant(_: bool) -> Page {
@@ -381,7 +380,7 @@ pub fn disenchant(_: bool) -> Page {
 pub fn boss_runs(_: bool) -> Page {
     let of = |name| per_game(name, json!({}));
     Page::new("woke-boss-runs").part("", vec![
-        Row::number("runs", "Planned runs", of("plannedRuns"), 0., ANY, "").hint("Drops rarer than 1 in this many runs stay out of the loot.\n- A short session isn't judged on a jackpot it will likely never see.\n- **0** counts every drop."),
+        Row::number("runs", "Planned runs", of("plannedRuns"), 0., ANY, "").hint("Leaves out drops rarer than 1 in this many runs. **0** counts every drop."),
         Row::switch("entry", "I own the entry items", of("ownEntry"), false).hint("Count the entry cost as free."),
     ])
 }
@@ -426,7 +425,7 @@ pub fn mechanics(poe2: bool) -> Page {
     let d = woke_mechanics::table::table(poe2);
     let name = if poe2 { "poe2Hidden" } else { "hidden" };
     let mut page = Page::new("woke-mechanics").part("", vec![Row::switch("follow", "Panel follows my zone", tool("autoSwitch"), true).hint("With the panel open, entering a mechanic's zone switches it to that mechanic.")])
-        .hint("In a zone with a mechanic, an icon appears in the dock.\n- Rest the mouse on it for that mechanic's top prices.\n- Click it with the overlay open for the full panel.\n- All tools opens the panel any time.");
+        .hint("An icon shows in the dock in a zone with a mechanic.\nHover it for top prices, click it with the overlay open for the full panel. All tools opens it any time.");
     for g in &d.page.groups {
         let rows = d.mechanics.iter().filter(|m| g.kinds.contains(&m.guide.kind)).map(|m| {
             let at = by(Doc::Tool, move |v, _| (!each(&v[name]).any(|h| h == m.id.as_str())).into(), move |v, on, _| {
@@ -434,11 +433,11 @@ pub fn mechanics(poe2: bool) -> Page {
                 if on == false { gone.push(m.id.as_str().into()) }
                 v[name] = gone.into();
             });
-            let mut hint = String::from("When it comes up:");
+            let mut hint = format!("{}\n\nWhen it comes up:", m.guide.gets);
             for w in &m.guide.when { hint += &format!("\n- {w}") }
             if d.speakers.values().any(|s| *s == m.id) { hint += "\nIf two NPCs speak in one map, the last one decides the card." }
             if let Some(gap) = &m.guide.gap { hint += &format!("\n{gap}") }
-            let row = Row::switch(format!("on-{}", m.id), &*m.label, at, true).shown(|_| m.guide.gets.clone()).hint(hint);
+            let row = Row::switch(format!("on-{}", m.id), &*m.label, at, true).hint(hint);
             match &m.guide.tool { Some(t) => row.beside(button(&*t.go, Do::Page(&t.page))), None => row }
         });
         page = page.part(&*g.label, rows.collect());

@@ -1,0 +1,1 @@
+- **Price check (PoE 2):** the Waystone Tier box now finds the tier you set, any from 1 to 16. Changing it used to find nothing. At Tier 16 it leaves out what no Tier 16 has ("Not corrupted", 8 mods), and with the box off it searches every tier. Rare and magic waystones also have a "# Modifiers" row, on by itself for one with 8 mods.

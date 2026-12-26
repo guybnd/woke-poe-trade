@@ -26,13 +26,15 @@ pub struct Env<'a> {
     pub tables: &'a Tables,
     pub item: &'a ParsedItem,
     pub rare_auto_tick: bool,
+    /// `Options::ticks`.
+    pub ticks: std::collections::BTreeMap<String, bool>,
     next: Cell<u32>,
 }
 
 impl<'a> Env<'a> {
     /// `next` is the first row id to give out.
     pub fn new(data: &'a GameData, tables: &'a Tables, item: &'a ParsedItem, next: u32) -> Env<'a> {
-        Env { data, tables, item, rare_auto_tick: true, next: Cell::new(next) }
+        Env { data, tables, item, rare_auto_tick: true, ticks: Default::default(), next: Cell::new(next) }
     }
     /// The first id not given out.
     pub fn next_id(&self) -> u32 {
@@ -241,6 +243,9 @@ pub fn mod_rows(env: &Env, range: f64) -> Result<Vec<FilterOrGroup>, Error> {
     }
 
     tweaks::finish(&mut ctx)?;
+    if item.is_veiled && env.data.is_poe2() {
+        ctx.filters.extend(tweaks::unrevealed_rows(env));
+    }
     // Rolls from the data aren't this copy's: nothing is ticked.
     if item.rolls_from_data {
         ctx.filters.iter_mut().for_each(|f| f.disabled = true);

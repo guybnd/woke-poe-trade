@@ -53,6 +53,10 @@ impl PickerKind {
     pub fn counts(self) -> bool {
         self == PickerKind::Cluster
     }
+    /// Its picks are whole mods of the game's, drawn as the item's other mods are.
+    pub fn is_mods(self) -> bool {
+        matches!(self, PickerKind::Grip | PickerKind::Lich | PickerKind::Cane)
+    }
     /// The lines the picker stands in for. `rolled`: not one of the unique's fixed lines.
     fn takes(self, ref_: &str, rolled: bool) -> bool {
         match self {
@@ -110,6 +114,11 @@ pub(super) fn stat_id(kind: PickerKind, stat: &Stat) -> Option<&str> {
     // PoE 2 lists a Megalomaniac's notables as enchants, not explicits.
     Some(match id.as_str() {
         "explicit.stat_2954116742" if kind == PickerKind::Megalo => "enchant.stat_2954116742",
+        // Armour, Evasion Rating and Critical Hit Chance have a local id first, which is only
+        // on armour and weapons themselves. The Grip is a ring: its lines are the global ones.
+        "explicit.stat_1062208444" if kind == PickerKind::Grip => "explicit.stat_2866361420",
+        "explicit.stat_124859000" if kind == PickerKind::Grip => "explicit.stat_2106365538",
+        "explicit.stat_2375316951" if kind == PickerKind::Grip => "explicit.stat_587431675",
         id => id,
     })
 }
@@ -138,6 +147,17 @@ fn is_rolled(item: &ParsedItem, ref_: &str, affix: bool) -> bool {
         Some(fixed) => !fixed.iter().any(|f| f == ref_),
         None => affix,
     }
+}
+
+/// What the item itself rolled for a pick: each line's trade id and number. None for a mod it doesn't have.
+pub fn own_rolls(item: &ParsedItem, kind: PickerKind, key: &str) -> Vec<(String, f64)> {
+    let read = |m: &std::sync::Arc<woke_core::parser::mods::ParsedModifier>| {
+        let mut all: Vec<(String, f64)> = m.stats.iter().filter_map(|s| Some((stat_id(kind, &s.stat)?.to_owned(), s.roll.as_ref()?.value))).collect();
+        all.sort_by(|a, b| a.0.cmp(&b.0));
+        let wanted: Vec<String> = key_filters(key).into_iter().map(|(id, _)| id).collect();
+        (!all.is_empty() && all.iter().all(|(id, _)| wanted.contains(id))).then_some(all)
+    };
+    item.new_mods.iter().filter(|m| m.info.kind != ModifierType::Implicit).find_map(read).unwrap_or_default()
 }
 
 /// The item's own picks: one per mod the picker stands in for.
@@ -175,6 +195,8 @@ fn open_picker(item: &ParsedItem, kind: PickerKind, poe2: bool) -> PickerFilter 
         need: if kind.counts() { Some(1) } else { (megalo && poe2).then_some(2) },
         num: (kind == PickerKind::Prism).then(|| (prism_level(), None)),
         class: None,
+        off: Vec::new(),
+        ranges: Vec::new(),
         disabled: false,
     }
 }

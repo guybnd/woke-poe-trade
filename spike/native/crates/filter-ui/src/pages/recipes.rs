@@ -18,7 +18,7 @@ use woke_loot::loot::{RECIPES, Recipe};
 use woke_loot::presets::SLOTS;
 use woke_ui::widgets::tip;
 
-const INFO_: &str = "Items worth vendoring for currency, shown in maps (area level 68+).\n- By price: the step the reward's price reaches, like that currency's own.\n- Pick a step to set it by hand. Off leaves the item to the filter's plain rules.\n- Equipment and the valuable rules come first, so a recipe never makes a better item quieter.\n- While levelling, the presets (6 sockets, vendor quality) still decide.";
+const INFO_: &str = "Items worth vendoring for currency, shown in maps (area level 68+).\n- By price: the step the reward's price reaches, like that currency's own.\n- Pick a step to set it by hand. Off leaves the item to the filter's own rules.\n- Equipment and the valuable rules come first, so a recipe never makes a better item quieter.\n- While levelling, the presets (6 sockets, vendor quality) still decide.";
 
 const WAITS: &str = "By price: waiting for prices";
 const BY_PRICE: &str = "By price: the step its reward's price reaches";
@@ -103,14 +103,14 @@ impl Render for Page {
         let c = f.currency();
         let is_on = c.on;
         let shows = RECIPES.iter().enumerate().filter(|(i, r)| picked(c, r.id).or_else(|| Some(f.built.as_ref()?.recipes.get(*i)?.0)).is_some_and(|s| s > 0)).count();
-        let note = if is_on { format!("{shows} of {} recipes show in maps.", RECIPES.len()) } else { "Off: presets and the filter's plain rules decide recipe items.".into() };
+        let note = is_on.then(|| format!("{shows} of {} recipes show in maps.", RECIPES.len()));
         let filter = self.p.filter.clone();
         let set = on(move |v, _: &mut Window, cx: &mut App| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.on = v)));
         let rows: Vec<_> = RECIPES.iter().enumerate().map(|(i, r)| self.row(i, r, cx)).collect();
         div().placed("recipes").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(12.)).py(px(10.))
             .child(div().flex().flex_none().items_center().gap(px(8.)).mb(px(4.)).child(toggle("on", is_on, "Prices decide endgame loot", set))
                 .child(div().px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).body(XS).text_color(DIM).child("Beta")).child(info("info", INFO_)))
-            .children(rows).child(div().body(SM).text_color(DIM).child(note)).child(self.chaos(cx))
+            .children(rows).children(note.map(|n| div().body(SM).text_color(DIM).child(n))).child(self.chaos(cx))
     }
 }
 

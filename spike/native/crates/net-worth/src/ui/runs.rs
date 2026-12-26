@@ -402,7 +402,7 @@ impl Cols<'_> {
         out.extend(self.more(List::Used, used.len(), ""));
         if f.other != 0. && !self.only {
             out.push(div().id("other-out").flex().justify_between().py(px(2.)).num(XS).child(div().text_color(DIM).child("Other, not this run's")).child(div().text_color(if f.other > 0. { DOWN } else { UP }).child(format!("{}{}", if f.other > 0. { "−" } else { "+" }, ui.money.text(f.other.abs()))))
-                .tooltip(tip("Taken off Profit with no row of its own: last run's held items, collected left-out sales, oversized pre-run listings, small rows.")).into_any_element());
+                .tooltip(tip("Not this run's: items held from your last run, collected sales you left out, oversized pre-run listings and small rows.")).into_any_element());
         }
         out
     }
@@ -499,7 +499,7 @@ fn past(v: &mut NetWorthWindow, ui: &Ui, w: &mut Window, cx: &mut Context<NetWor
     let mut cols = vec![
         col(By::New, "Run".into(), "Newest first"), col(By::Maps, "Maps".into(), "Most maps and boss fights first"), col(By::Profit, "Profit".into(), "Biggest profit first"), col(By::PerMap, format!("Per {unit}"), "Best per map or fight first"), col(By::PerHour, "Per hour".into(), "Best per hour first"),
         col(By::Cost, "Cost".into(), "Cost a map: maps, scarabs and fragments used up, plus costs typed on older runs. Cheapest first").up_first(),
-        col(By::WithoutTop, format!("Per {unit}, no best drop"), "Per map with the run's single biggest drop taken out (currency and plain maps aren't drops), so one lucky drop doesn't decide it. The drop shows under the number. Best first"),
+        col(By::WithoutTop, format!("Per {unit}, no best drop"), "Per map without the run's biggest drop, shown under the number. Currency and plain maps aren't drops. Best first"),
     ];
     if !by_name { cols.push(Col::new("acts", "").wide(ACTS).plain()) }
     let head = heads(&cols, Sort { by: sort.id(), down: sort != By::Cost }, ui.does(|v, to: Sort, _, _| if let Some(by) = By::ALL.into_iter().find(|b| b.id() == to.by) { v.runs.sort = by })).px(px(4.));

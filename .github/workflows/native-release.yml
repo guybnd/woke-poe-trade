@@ -1,17 +1,28 @@
 name: Native release
 
-# Builds a release of the native app on GitHub's machine and checks every file of it.
-# Started by hand only: no push, tag, release or schedule starts it. By default it is a dry run:
-# it builds, checks, prints the checksums and keeps nothing.
+# Builds a release of the native app on GitHub's machine, checks every file of it and runs every test.
+# It publishes nothing: that is a person's step on their own PC, with the words
+# (spike/native/packaging/release/rollout.mjs).
 #
-# With the words "publish native <version>" typed in, on a branch named native-release..., it also
-# signs the build record (gh attestation verify <file> -R guybnd/woke-poe-trade) and keeps the
-# files with the run. It makes no tag, release or feed: it has no right to write to the repository.
-# Those are a person's steps on their own PC: spike/native/packaging/release/rollout.mjs.
+# By itself, when something lands on a native-release... branch: the version that notes.md names is
+# built ahead, so it is ready before anybody says go. The files wait in a draft release named
+# native-ahead-<version>, which only who may write to the repository can see. A commit with
+# [skip ci] in its message starts nothing. If notes.md still names a version that is out, only the
+# tests run.
+#
+# By hand: a dry run builds, checks, prints the checksums and keeps nothing. With the words
+# "publish native <version>" typed in, it keeps the files with the run.
+#
+# A file gets GitHub's record of who built it (gh attestation verify <file> -R guybnd/woke-poe-trade)
+# only when all tests passed, and rollout.mjs puts nothing out without that record. So a failed test
+# stops a release. A test that is wrong itself is put right first; one that failed by chance:
+# "Re-run failed jobs".
 #
 # Master has a small file of this name that only refuses: GitHub starts by hand only what has a
 # file there, and then runs the chosen branch's own.
 on:
+  push:
+    branches: ['native-release*']
   workflow_dispatch:
     inputs:
       version:
@@ -29,42 +40,84 @@ on:
 permissions:
   contents: read
 
+# Ahead: only the newest commit of a branch counts. One started by hand is never cut off.
 concurrency:
-  group: native-release
-  cancel-in-progress: false
+  group: native-release${{ github.event_name == 'push' && format('-{0}', github.ref) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
-  build:
-    runs-on: windows-2022
-    timeout-minutes: 240
+  asked:
+    name: What was asked for
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
+      version: ${{ steps.asked.outputs.version }}
+      before: ${{ steps.asked.outputs.before }}
+      build: ${{ steps.asked.outputs.build }}
       publish: ${{ steps.asked.outputs.publish }}
-    defaults:
-      run:
-        shell: bash
     env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
       VERSION: ${{ inputs.version }}
       BEFORE: ${{ inputs.before }}
       WORDS: ${{ inputs.words }}
     steps:
-    - name: What was asked for
-      id: asked
-      run: |
-        [[ "$VERSION" =~ ^([2-9]|[1-8][0-9])\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::$VERSION isn't one of native's numbers"; exit 1; }
-        [[ -z "$BEFORE" || "$BEFORE" =~ ^([2-9]|[1-8][0-9])\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::$BEFORE isn't one of native's numbers"; exit 1; }
-        if [ -z "$WORDS" ]; then echo "A dry run: nothing is published or kept."; echo "publish=no" >> "$GITHUB_OUTPUT"; exit 0; fi
-        [ "$WORDS" = "publish native $VERSION" ] || { echo "::error::Those aren't the words. Leave them empty for a dry run."; exit 1; }
-        [[ "$GITHUB_REF" == refs/heads/native-release* ]] || { echo "::error::Only a native-release branch is built to go out"; exit 1; }
-        echo "publish=yes" >> "$GITHUB_OUTPUT"
-    # The files' line ends go into the app and the setup.
-    - run: git config --global core.autocrlf false
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       with:
         persist-credentials: false
-    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        sparse-checkout: spike/native/packaging/release
+    - id: asked
+      run: |
+        build=yes publish=no
+        if [ "$GITHUB_EVENT_NAME" = push ]; then
+          VERSION=$(sed -nE '1s/^\*\*Version ([0-9.]+), made for .*/\1/p' spike/native/packaging/release/notes.md)
+          BEFORE=$(gh api "repos/$GH_REPO/contents/native.json?ref=native-feed" -H 'Accept: application/vnd.github.raw' --jq .version)
+          publish=yes
+        fi
+        number='^([2-9]|[1-8][0-9])\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+        [[ "$VERSION" =~ $number ]] || { echo "::error::\"$VERSION\" isn't one of native's numbers"; exit 1; }
+        [[ -z "$BEFORE" || "$BEFORE" =~ $number ]] || { echo "::error::\"$BEFORE\" isn't one of native's numbers"; exit 1; }
+        if [ "$GITHUB_EVENT_NAME" = push ]; then
+          tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION" --jq "[.[] | select(.ref == \"refs/tags/v$VERSION\")] | length")
+          if [ "$tag" != 0 ]; then echo "::notice::$VERSION is out already, so only the tests run. Name the next version in notes.md to have it built."; build=no publish=no; fi
+        elif [ -z "$WORDS" ]; then echo "A dry run: nothing is published or kept."
+        else
+          [ "$WORDS" = "publish native $VERSION" ] || { echo "::error::Those aren't the words. Leave them empty for a dry run."; exit 1; }
+          [[ "$GITHUB_REF" == refs/heads/native-release* ]] || { echo "::error::Only a native-release branch is built to go out"; exit 1; }
+          publish=yes
+        fi
+        { echo "version=$VERSION"; echo "before=$BEFORE"; echo "build=$build"; echo "publish=$publish"; } | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: asked
+    if: needs.asked.outputs.build == 'yes'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.asked.outputs.version }}
+      BEFORE: ${{ needs.asked.outputs.before }}
+    steps:
+    # The files' line ends go into the app and the setup.
+    - &ends
+      run: git config --global core.autocrlf false
+    - &code
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        persist-credentials: false
+    - &node
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: 22
-    - name: Rust, the linker and NSIS
+    - name: The words a player reads are short and plain
+      shell: bash
+      run: node --test spike/native/tools/test/words.test.mjs
+    - &rust
+      name: Rust, the linker and NSIS
       run: |
         rustup toolchain install 1.100.1 --profile minimal --target x86_64-pc-windows-gnullvm
         rustup default 1.100.1
@@ -76,37 +129,132 @@ jobs:
         cygpath -w "$PWD/llvm/$name/bin" >> "$GITHUB_PATH"
         [ -f "/c/Program Files (x86)/NSIS/makensis.exe" ] || choco install nsis -y --no-progress
     # The packages' own install scripts aren't needed, and don't run.
-    - run: npm ci --ignore-scripts --no-audit --no-fund
+    - &packages
+      run: npm ci --ignore-scripts --no-audit --no-fund
       working-directory: renderer
     - name: Build and check every file
       run: spike/native/packaging/release/make.sh "$VERSION" "$RUNNER_TEMP/release" $BEFORE
-    - run: cat "$RUNNER_TEMP/release/SHA256SUMS.txt"
-    # Never in a dry run: whoever can see this page could take the setup from it.
+    - id: sums
+      run: |
+        cat "$RUNNER_TEMP/release/SHA256SUMS.txt"
+        { echo 'sums<<END'; grep -E '\.(exe|pack)$' "$RUNNER_TEMP/release/SHA256SUMS.txt"; echo END; } >> "$GITHUB_OUTPUT"
+    # Never in a dry run: whoever can see this page could take the setup from it. Built ahead, it is
+    # taken off this page again at once: "keep", then "clear".
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      if: steps.asked.outputs.publish == 'yes'
+      if: needs.asked.outputs.publish == 'yes'
       with:
         name: native-release
         path: ${{ runner.temp }}/release
         if-no-files-found: error
-        retention-days: 14
+        retention-days: ${{ github.event_name == 'push' && 1 || 14 }}
 
-  # Only with the words: the record that GitHub built these files.
+  # Built ahead: from this run's page, which everybody can see, into a draft, which nobody else can.
+  # It runs nothing of the branch: it only moves files.
+  keep:
+    name: Into a draft
+    needs: [asked, build]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    # Two branches may build the same version: one draft of it at a time.
+    concurrency:
+      group: native-ahead-${{ needs.asked.outputs.version }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.asked.outputs.version }}
+    steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: native-release
+        path: release
+    # Taken away are only drafts named native-ahead-...: earlier builds of this version, and versions that are out by now.
+    - run: |
+        gh api --paginate --slurp "repos/$GH_REPO/releases" | jq -r --arg mine "native-ahead-$VERSION" 'add | [.[] | select(.draft | not) | .tag_name] as $out
+          | .[] | select(.draft and (.tag_name | startswith("native-ahead-")))
+          | select(.tag_name == $mine or (("v" + (.tag_name | ltrimstr("native-ahead-"))) as $v | $out | index($v))) | .id' > old.txt
+        gh release create "native-ahead-$VERSION" --draft --prerelease --title "Built ahead, not out: $VERSION" \
+          --notes "Built from $GITHUB_SHA by $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID. Never publish this draft: rollout.mjs makes the release from its files. It may go out only if that run's tests passed." release/*
+        while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done < old.txt
+
+  # Also when "keep" failed or a newer push ended this run: nothing of a build ahead stays on a public page.
+  clear:
+    name: Off the public page
+    needs: [asked, build, keep]
+    if: always() && github.event_name == 'push' && needs.build.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+    - run: |
+        gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id' > left.txt
+        while read -r id; do gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"; done < left.txt
+
+  # Every test there is, with the release's own toolchain. A new module is in "rest" by itself.
+  tests:
+    name: Tests, ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [price, loot, app, tools, windows, rest]
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - *ends
+    - *code
+    - *node
+    - *rust
+    - *packages
+    - run: node tools/assets/pack.mjs
+      working-directory: spike/native
+    - run: node --test tools/affected.test.mjs tools/keep-dates.test.mjs tools/turn.test.mjs tools/warm.test.mjs
+      if: matrix.name == 'rest'
+      working-directory: spike/native
+    # The answers the tests compare with were recorded in this time zone.
+    - run: tzutil /s "AUS Eastern Standard Time"
+      shell: cmd
+    - run: |
+        which=()
+        case $GROUP in
+          rest) which=(--workspace); for m in $PRICE $LOOT $APP $TOOLS $WINDOWS; do which+=(--exclude "woke-$m"); done ;;
+          app) which=(-p woke-app --bin woke-app) ;;
+          *) list=${GROUP^^}; for m in ${!list}; do which+=(-p "woke-$m"); done ;;
+        esac
+        cargo test --locked --no-fail-fast --target x86_64-pc-windows-gnullvm "${which[@]}"
+      working-directory: spike/native
+      env:
+        GROUP: ${{ matrix.name }}
+        PRICE: core price net panel settings base pages
+        LOOT: loot filter-ui live
+        APP: app
+        TOOLS: market campaign challenges craft net-worth trades reads mechanics regex-library scrying map-mods searches builds jewels
+        WINDOWS: atlas boss-runs sessions search search-box settings-window look
+        CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER: x86_64-w64-mingw32-clang
+
+  # The record that GitHub built these files. Only when every test passed.
   sign:
-    needs: build
-    if: needs.build.outputs.publish == 'yes' && startsWith(github.ref, 'refs/heads/native-release')
+    needs: [asked, build, tests]
+    if: needs.asked.outputs.publish == 'yes' && startsWith(github.ref, 'refs/heads/native-release')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       id-token: write
       attestations: write
     steps:
-    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-      with:
-        name: native-release
-        path: ${{ runner.temp }}/release
+    - env:
+        SUMS: ${{ needs.build.outputs.sums }}
+      run: printf '%s\n' "$SUMS" | tee sums.txt
     - name: Build provenance
       uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
       with:
-        subject-path: |
-          ${{ runner.temp }}/release/*.exe
-          ${{ runner.temp }}/release/*.pack
+        subject-checksums: sums.txt

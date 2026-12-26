@@ -19,7 +19,7 @@ const NOT_DETECTED = 'The game log shows nothing for this one, so the icon can\'
 export const GUIDE: Record<string, MechanicGuide> = {
   delve: {
     kind: 'zone',
-    gets: 'Fossils and resonators ranked by price, so you only detour for nodes worth it. A few rules of thumb in the full panel.',
+    gets: 'Fossils and resonators ranked by price, so you only detour for nodes worth it. A rule of thumb in the full panel.',
     when: ['You enter the Azurite Mine', 'Niko speaks in a map']
   },
   expedition: {
@@ -46,7 +46,7 @@ export const GUIDE: Record<string, MechanicGuide> = {
   },
   breach: {
     kind: 'boss',
-    gets: 'A tip on Breach Rings, and the Breach Thread in the full panel. Nothing else to price: breaches drop corrupted rings, which poe.ninja doesn\'t list.',
+    gets: 'The Breach Thread in the full panel. Nothing else to price: breaches drop corrupted rings, which poe.ninja doesn\'t list.',
     when: ['You enter a Breachlord\'s domain'],
     gap: 'Breaches inside a map don\'t show in the game log, so the icon won\'t come up for them.'
   },
@@ -86,7 +86,7 @@ export const GUIDE: Record<string, MechanicGuide> = {
   },
   sanctum: {
     kind: 'zone',
-    gets: 'Unique relics by price and a couple of tips on resolve.',
+    gets: 'Unique relics by price.',
     when: ['You enter the Forbidden Sanctum']
   },
   heist: {

@@ -50,7 +50,7 @@ fn spent(before: &Busy, now: &Busy, per_ms: f64) -> Vec<(&'static str, f64, f64)
 fn line(over: Duration, spent: &[(&str, f64, f64)], threads: &[(String, f64, f64)], counts: &[(String, u64)]) -> String {
     let each: Vec<String> = spent.iter().map(|(kind, ms, by)| format!("{kind} {ms:.0}/{by:.1}")).collect();
     let counts: Vec<String> = counts.iter().map(|(what, n)| format!("{what} {n}")).collect();
-    let sum = |f: fn(&(&str, f64, f64)) -> f64| spent.iter().map(f).sum::<f64>();
+    let sum = |f: fn(&(&str, f64, f64)) -> f64| spent.iter().map(f).fold(0., |a, b| a + b);
     format!("wakes in {} s: {:.0} ms, by cycles {:.1} ({}; threads: {}); {}", over.as_secs(), sum(|s| s.1), sum(|s| s.2), each.join(", "), crate::threads::told(threads), if counts.is_empty() { "nothing woke".into() } else { counts.join(", ") })
 }
 

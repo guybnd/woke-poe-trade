@@ -30,8 +30,11 @@ use woke_web::{Mouth, Own, page};
 pub const NATIVE: [&str; 7] = ["menu", "price-check", "woke-loot-filter", "big-hit", "tree-marks", "scan-marks", "notices"];
 /// The scans whose results are drawn over the game here.
 const DRAWN: [&str; 4] = ["essence-scan", "runeshape-scan", "tree-overlay", "atlas-overlay"];
-/// Those of Settings › Look that no native window reads: only the page does.
+/// Those of Settings › Look that no window takes from `look.rs`.
 const PAGE_LOOKS: [&str; 3] = ["woke.pinScale", "woke.sizeFineTune", "woke.perfAdvanced"];
+
+/// How far back in the game's log its start is looked for: more than a long day of play.
+const GAME_START: u64 = 16 * 1024 * 1024;
 
 /// For the overlay, from any thread.
 pub enum Word {
@@ -241,8 +244,16 @@ impl woke_background::Events for Events {
         self.mouths.say(&woke_pages::event(name, payload))
     }
     fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }
-    fn log_opened(&self, path: &str, id: u64, at: u64) { self.features.log_opened(Opened { path: path.into(), poe2: self.poe2, id, at }) }
-    fn log_lines(&self, path: &str, lines: &[String], to: u64) { self.features.log_lines(path, lines, |l| woke_background::line_time(l.as_bytes()), to) }
+    fn log_opened(&self, path: &str, id: u64, at: u64) {
+        // The game says its version as it starts, which can be long before this app does.
+        let (log, poe2) = (path.to_string(), self.poe2);
+        std::thread::spawn(move || for (l, when) in woke_background::read_between(&log, None, at.saturating_sub(GAME_START), at) { woke_panel::game_version(&l, poe2, || when) });
+        self.features.log_opened(Opened { path: path.into(), poe2: self.poe2, id, at })
+    }
+    fn log_lines(&self, path: &str, lines: &[String], to: u64) {
+        for l in lines.iter().filter(|l| l.contains("User agent: PoE ")) { woke_panel::game_version(l, self.poe2, || woke_background::line_time(l.as_bytes())) }
+        self.features.log_lines(path, lines, |l| woke_background::line_time(l.as_bytes()), to)
+    }
 }
 
 /// What only the app can do for the settings and the setup window.
@@ -294,6 +305,8 @@ impl Host {
             woke_install::guard::works(|| today(&setup, &tell));
             for said in woke_setup::poe_re::once(&paths::kept(), woke_setup::windows::source) { let _ = tell.unbounded_send(Word::Log(said)); }
         }
+        if bring_over { woke_setup::folds::once(&setup, &paths::kept()) }
+        woke_panel::open_game_versions(&paths::kept());
         if let Some(script) = woke_setup::poe_re::script(&paths::kept()) { woke_pages::sites::start_with(script) }
         // Until a game's window is there: the one picked, else the last one played. Setup is for it.
         let poe2 = setup.start(&[]) == woke_setup::Game::Poe2;

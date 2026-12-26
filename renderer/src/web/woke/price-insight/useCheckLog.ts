@@ -1,6 +1,7 @@
 import { computed, Ref, watch, onUnmounted } from 'vue'
 import { ItemRarity, ParsedItem } from '@/parser'
 import type { ItemFilters, FilterOrGroup } from '@/web/price-check/filters/interfaces'
+import { nameAtTier } from '@/web/price-check/filters/waystone-tier'
 import { createTradeRequest, SearchResult } from '@/web/price-check/trade/pathofexile-trade'
 import type { Insight } from './insight'
 import { hashKey, logPriceCheck } from './price-log'
@@ -13,8 +14,8 @@ export function searchLogKey (league: string, filters: ItemFilters, stats: Filte
   return hashKey(league + '\u0000' + JSON.stringify(createTradeRequest(filters, stats)))
 }
 
-function itemLabel (item: ParsedItem): string {
-  const base = item.info.name
+function itemLabel (item: ParsedItem, filters: ItemFilters): string {
+  const base = nameAtTier(item.info.name, filters.mapTier)
   return item.rarity === ItemRarity.Rare ? `Rare ${base}` : base
 }
 
@@ -42,7 +43,7 @@ export function useCheckLog (
     // A verdict that left out divine listings isn't worth comparing against later.
     if (insight.value.signals.some(s => s.kind === 'norate')) return
     const league = props.filters.trade.league
-    const label = itemLabel(props.item)
+    const label = itemLabel(props.item, props.filters)
     const n = insight.value.kept.length
     timer = setTimeout(() => {
       logPriceCheck({ key: k, league, label, ts: Date.now(), fair: r.fair, low: r.low, high: r.high, n, ...(isPoe2Data() ? { game: 'poe2' as const } : {}) })

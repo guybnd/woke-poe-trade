@@ -258,9 +258,20 @@ describe('PoE 2: item pickers', () => {
     expect(opts(request())).toEqual(expect.arrayContaining(f.picks.flatMap(k => k.split('+'))))
   })
 
+  it('The Unborn Lich: its unrevealed mods are counted, all of them or one side\'s', () => {
+    const text = ['Item Class: Staves', 'Rarity: Unique', 'The Unborn Lich', 'Ravenous Staff', '--------', 'Requires: Level 65, 109 (augmented) Int', '--------', 'Item Level: 86', '--------', 'Grants Skill: Level 20 Feast of Flesh', '--------', '{ Unique Modifier }', '78(60-80)% increased Desecrated Modifier magnitudes — Unscalable Value', '{ Prefix Modifier "" }', 'Desecrated Prefix', '{ Prefix Modifier "" }', 'Desecrated Prefix', '{ Suffix Modifier "of the Veil" }', 'Desecrated Suffix', '{ Suffix Modifier "of the Veil" }', 'Desecrated Suffix', '--------', 'In ghastly pits beneath the world,', 'Kulemak grows countless new bodies,', 'each more powerful than the last.', 'Not all of his abominations survive.'].join('\n')
+    const { item, preset } = check(text)
+    expect(item.unknownModifiers).toEqual([])
+    expect(preset.filters.veiled).toBeUndefined()
+    const rows = preset.stats.flatMap(s => 'tradeId' in s && s.tradeId[0].includes('unrevealed') ? [[s.statRef, s.roll!.min, s.disabled]] : [])
+    expect(rows).toEqual([['# Unrevealed Modifiers', 4, false], ['# Unrevealed Prefix Modifiers', 2, true], ['# Unrevealed Suffix Modifiers', 2, true]])
+  })
+
   it('Grip of Kulemak and The Unborn Lich: their mods, from the game\'s own tables', async () => {
     const item = parseItem(fixture('poe2/PrismOfBelief.txt'))
     const grip = await pickList('grip', item)
+    // Every mod has its stat: one without can't be picked, and shows as a bare id on a ring that has it.
+    expect(grip.unknown).toBe(0)
     expect(grip.options.length).toBeGreaterThan(70)
     expect(new Set(grip.options.map(o => o.group))).toEqual(new Set(['Amanamu', 'Kurgal', 'Ulaman']))
     const lich = await pickList('lich', item)

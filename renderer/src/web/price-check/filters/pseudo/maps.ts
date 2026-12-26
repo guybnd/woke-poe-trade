@@ -8,6 +8,7 @@ import { FilterTag, type InternalTradeId, type StatFilter } from '../interfaces'
 import { noSourcePseudoToFilter, propToFilter } from './item-property'
 import { findAndResolveByRef, statToNotFilter } from './utils'
 import { mapKindFilters } from './map-kind'
+import { MANY_MODS } from '../waystone-tier'
 
 /** One of a map's numbers: a filter box of the trade site, or one of its pseudo stats. */
 type MapNumber = { ref: string, tradeId: InternalTradeId } | { pseudo: string }
@@ -107,9 +108,8 @@ export function chartProps (bulk: boolean, ctx: FiltersCreationContext) {
 
 // ---- the second game's waystones ----
 
-// Each searched on PoE 2's map filters. PoE 1's missing numbers and pseudo
-// stats (More Maps, # Modifiers) aren't in PoE 2's data, so none of them are
-// made. The Map mods strip, which owns Rarity and Pack rows on PoE 1 maps, is
+// Each searched on PoE 2's map filters. PoE 1's missing numbers and More Maps
+// and the like aren't in PoE 2's data, so none of them are made. The Map mods strip, which owns Rarity and Pack rows on PoE 1 maps, is
 // off in PoE 2 (ModuleDef.games), so these stay plain rows.
 const WAYSTONE: Array<{ key: keyof NonNullable<ParsedItem['waystone']>, ref: string, tradeId: InternalTradeId, off?: true }> = [
   { key: 'itemRarity', ref: 'Item Rarity: +#%', tradeId: 'item.map_item_rarity' },
@@ -131,6 +131,16 @@ function waystoneRows (ctx: FiltersCreationContext) {
     taken.add(tradeId)
     ctx.filters.push(numberRow({ ref, tradeId }, value, off, ctx))
   }
+  modCountRow(ctx)
+}
+
+// How many mods it has: on for one with eight or more, waiting on any other. A
+// copy without mod headers doesn't say which lines are one mod, so it gets none.
+function modCountRow (ctx: FiltersCreationContext) {
+  const mods = ctx.item.newMods.filter(({ info }) => info.generation === 'prefix' || info.generation === 'suffix').length
+  const pseudo = pseudoStatByRef(MODIFIERS)
+  if (!mods || !pseudo) return
+  ctx.filters.push(noSourcePseudoToFilter({ pseudo, roll: rollOf(mods), disabled: mods < MANY_MODS }, { ...ctx, searchInRange: 0 }))
 }
 
 // ---- mods ----

@@ -18,7 +18,7 @@ done
 # makensis for Windows takes Windows' paths only, in a -D too.
 win() { if command -v cygpath > /dev/null; then cygpath -w "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; else echo "$1"; fi; }
 get() { node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]])' "$who" "$1"; }
-work=$(mktemp -d "${out%/}.XXXX"); trap 'rm -rf "$work"' EXIT
+work=$(mktemp -d "${out%/}.XXXX"); work=$(cd "$work" && pwd); trap 'rm -rf "$work"' EXIT
 mkdir -p "$out" "$work/app" "$work/setup"
 # Who may be built, by the lock in both programs. The test app stays in folders of its own
 # (crates/made-up). The real app's names with feeds on this PC are for Wine, and its programs
@@ -66,7 +66,10 @@ if [ -n "$data" ]; then
   mkdir -p "$work/app/public/images"
   cp -rL "$data/images/app-icons" "$data/images/poe2-art" "$data/images/poe2-tree" "$work/app/public/images/"
   mkdir -p "$work/app/public/spare-tree"
-  cp -rL "$data/spare-tree/assets" "$work/app/public/spare-tree/"
+  cp -rL "$data/spare-tree/assets" "$data/spare-tree/data.json" "$work/app/public/spare-tree/"
+  # The loot filter: the sounds it plays, and its tables, which the app looks for in "src" beside "public".
+  cp -rL "$data/sounds" "$work/app/public/"
+  (cd "$data/.." && find src/web/woke/loot-filter -name '*.json' -exec cp -L --parents {} "$work/app/" \;)
   for l in ru ko cmn-Hant; do rm -rf "$work/app/public/data/$l" "$work/app/public/data/poe2/$l" "$work/app/page/data/$l" "$work/app/page/data/poe2/$l"; done
 fi
 # The licence texts of what is inside, for the folder and Settings › Credits. Not for the stand-in app.

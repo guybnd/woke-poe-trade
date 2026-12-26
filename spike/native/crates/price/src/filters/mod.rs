@@ -14,6 +14,7 @@ pub mod stat_filters;
 pub(crate) mod tweaks;
 pub mod types;
 pub mod wanted;
+pub mod waystone;
 
 pub use item_filters::Options;
 pub use presets::create_presets;

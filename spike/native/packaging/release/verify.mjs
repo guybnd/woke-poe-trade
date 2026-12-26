@@ -10,7 +10,12 @@ const REAL = fileURLToPath(new URL('../real.json', import.meta.url))
 /** Anything of a test build, or of the programs that only try things. */
 const NEVER = ['Woke test build', 'Woke Wine build', 'woke-native-test-pc']
 /** Without one of these the app opens with something missing. */
-const NEEDS = ['woke-app.exe', 'woke-start.exe', 'THIRD_PARTY_NOTICES.txt', 'page/index.html', 'assets/', 'public/data/en/', 'public/data/poe2/en/', 'public/images/app-icons/', 'public/images/poe2-art/', 'public/images/poe2-tree/', 'public/spare-tree/assets/']
+const NEEDS = ['woke-app.exe', 'woke-start.exe', 'THIRD_PARTY_NOTICES.txt', 'page/index.html', 'assets/', 'public/data/en/', 'public/data/poe2/en/', 'public/images/app-icons/', 'public/images/poe2-art/', 'public/images/poe2-tree/', 'public/spare-tree/assets/', 'public/spare-tree/data.json', 'public/sounds/game/', 'public/sounds/neversink/']
+/** The loot filter's tables and both games' data, each by name: 2.0.0 went out without the first, and its loot filter didn't open. */
+const RENDERER = fileURLToPath(new URL('../../../../renderer/', import.meta.url)), TABLES = 'src/web/woke/loot-filter'
+const under = (dir, as) => fs.readdirSync(path.join(RENDERER, dir), { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => /\.(nd)?json$/.test(f)).map(f => `${as}/${f}`)
+// Only English is in the app: build.sh.
+const tables = () => [...under(TABLES, TABLES), ...under('public/data', 'public/data').filter(f => !/\/(ru|ko|cmn-Hant)\//.test(f))]
 
 /** `wine`: the description of a set of packaging/today.sh, which only the stand-in for GitHub takes. */
 export function verify (dir, version, before, wine) {
@@ -61,7 +66,7 @@ export function verify (dir, version, before, wine) {
   }
   for (const n of never) if (setup.includes(n)) no(`the setup has "${n}" in it: a test build`)
   if (wine) return { wrong, files: names.length, setup: setup.length }
-  for (const n of NEEDS) if (!names.some(f => n.endsWith('/') ? f.startsWith(n) : f === n)) no(`the app has no ${n}`)
+  for (const n of [...NEEDS, ...tables()]) if (!names.some(f => n.endsWith('/') ? f.startsWith(n) : f === n)) no(`the app has no ${n}`)
 
   const sums = has('SHA256SUMS.txt').toString().trim().split('\n').map(l => l.split(/\s+\*?/))
   for (const f of want.filter(f => !/SHA256SUMS|commit/.test(f))) if (sums.find(s => s[1] === f)?.[0] !== createHash('sha256').update(has(f)).digest('hex')) no(`SHA256SUMS.txt is wrong for ${f}`)

@@ -404,7 +404,7 @@ const back = part('mouse-back', 90, "The mouse's Back button over a price check 
 
   await mustLibrary(p)
   await over(await spot(p, LIB, 'title'), "a tool's window")
-  finds.check('Back shuts the tool under it', await p.gone(O, LIB), p.places(O).map(a => a[0]).slice(0, 40).join(', '))
+  finds.check('Back shuts the tool under it, and the overlay stays', await p.gone(O, LIB) && !await p.front(), p.places(O).map(a => a[0]).slice(0, 40).join(', '))
 })
 
 // ---- another key for the overlay ----

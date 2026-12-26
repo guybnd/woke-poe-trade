@@ -165,7 +165,7 @@ impl Rules {
         }).collect();
         let none = rows.is_empty();
         div().placed("rules").flex_1().min_w_0().h_full().overflow_y_scroll().p(px(8.)).flex().flex_col().gap(px(4.))
-            .child(div().flex().flex_none().items_center().gap(px(8.)).pb(px(4.)).child(div().label(LG).text_color(FG).child("Your rules")).child(div().body(XS).text_color(FAINT).child("top of the filter, first one wins")).child(div().flex_1())
+            .child(div().flex().flex_none().items_center().gap(px(8.)).pb(px(4.)).child(div().label(LG).text_color(FG).child("Your rules")).child(div().flex_1())
                 .child(ghost("new").child(icon('\u{f067}', XS)).child("New rule").tooltip(tip("Make a rule from any conditions, ahead of everything else")).on_click(cx.listener(|this, _, _, cx| this.add(cx)))))
             .when(none, |d| d.child(empty("No rules of your own yet. Make one to show, hide or restyle anything by its conditions.")))
             .children(rows)

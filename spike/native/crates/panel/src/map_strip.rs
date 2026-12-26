@@ -254,6 +254,7 @@ impl Panel {
             if open {
                 row = row.child(gpui::deferred(div().placed("extras").occlude().absolute().top_full().right_0().mt(px(2.)).min_w(px(120.)).flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(RAISED)
                     .shuts_beside(cx, |this, _| { let open = this.maps.kinds_open || this.maps.extras_open; this.maps.shut_lists(); open })
+                    .child(super::frame::felt(&self.frame.reach()))
                     .children(f.extra_off.iter().enumerate().map(|(i, &label)| div().placed(("extra", i)).flex().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).text_size(SM).text_color(FG).whitespace_nowrap().cursor_pointer()
                         .hover(|s| s.bg(CHIP_GROUND)).child(self.prop_icon(label)).child(label)
                         .on_click(cx.listener(move |this, _, _, cx| { this.maps.extras_open = false; this.strip_step(cx, |s, at| s.add_extra(at, label)) }))))).with_priority(5));

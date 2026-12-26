@@ -62,7 +62,7 @@ pub fn start(folder: &HSTRING, own: bool, done: &Done) -> Result<()> {
     use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
     use windows::core::{Error, HRESULT, Interface, s};
     type Create = unsafe extern "system" fn(PCWSTR, PCWSTR, *mut c_void, *mut c_void) -> HRESULT;
-    const LOADER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/WebView2Loader.dll"));
+    const LOADER: &[u8] = include_bytes!(env!("WEBVIEW2_LOADER"));
     // Once for the whole run: it stays loaded.
     static CREATE: Mutex<Option<Create>> = Mutex::new(None);
     let mut create = CREATE.lock().unwrap_or_else(|e| e.into_inner());

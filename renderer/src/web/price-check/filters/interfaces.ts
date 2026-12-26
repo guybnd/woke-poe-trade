@@ -78,6 +78,8 @@ export interface ItemFilters {
   quality?: FilterNumeric
   gemLevel?: FilterNumeric
   mapTier?: FilterNumeric
+  // woke: what a waystone's tier box switched off at Tier 16 (waystone-tier.ts).
+  topTierOff?: { clean: boolean, many: boolean }
   mapBlighted?: {
     value: 'Blighted' | 'Blight-ravaged' | false
   }

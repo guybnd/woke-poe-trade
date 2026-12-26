@@ -194,6 +194,15 @@ impl Section {
         };
         Some((format!("top {}", price_text(&top)), Some(top.currency)))
     }
+    /// Open, the group itself says its summary: the total under it, or its first row.
+    pub fn says_summary(&self, rates: &Rates) -> bool {
+        let first_tops = |worth: Vec<f64>| worth.first().is_some_and(|first| worth.iter().all(|w| w <= first));
+        self.sum.is_some() || first_tops(match (self.foul.is_empty(), self.versions.is_empty()) {
+            (false, _) => self.foul.iter().map(|k| k.chaos.unwrap_or(-1.)).collect(),
+            (_, false) => self.versions.iter().map(|v| v.chaos).collect(),
+            _ => self.rows.iter().map(|r| r.price.map_or(-1., |p| rates.chaos_of(&p))).collect(),
+        })
+    }
 }
 
 impl Ask<'_> {
@@ -895,6 +904,9 @@ mod tests {
         assert!(f.family && f.rows[0].info.ref_name == "Ambush Scarab of Containment");
         assert!(f.rows.iter().any(|r| r.own));
         assert_eq!(f.summary(&s.book.rates(PriceUnit::Exalt)), Some(("top 30".into(), Some("chaos"))));
+        assert!(f.says_summary(&s.book.rates(PriceUnit::Exalt)), "its first row is the top price");
+        let turned = Section { rows: f.rows.iter().rev().cloned().collect(), ..Section::default() };
+        assert!(!turned.says_summary(&s.book.rates(PriceUnit::Exalt)));
     }
 
     #[test]

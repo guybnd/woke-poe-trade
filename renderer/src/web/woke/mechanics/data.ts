@@ -53,6 +53,7 @@ export interface Mechanic {
   groups: PriceGroup[]
   // Scarab family words (matched against Scarab names).
   scarabs?: RegExp
+  /** Empty for a mechanic with nothing worth saying: the heading goes too. */
   tips: string[]
   // Client.txt area id or zone name that switches the widget to this mechanic.
   zone?: RegExp
@@ -98,8 +99,7 @@ export const MECHANICS: Mechanic[] = [
     ],
     scarabs: /Sulphite/,
     tips: [
-      'Fossil nodes show their fossil icon on the mine map; detour only for the ones at the top of this list.',
-      'Walls hide extra fossil and resonator chests; flares reveal them from the cart path.'
+      'Fossil nodes show their icon on the mine map. Only detour for the ones near the top of this list.'
     ],
     zone: /^Delve|Azurite Mine/i
   },
@@ -111,9 +111,8 @@ export const MECHANICS: Mechanic[] = [
     groups: [EXPEDITION_GROUP],
     scarabs: /Expedition/,
     tips: [
-      'Prices are per unit and drop amounts differ, so the priciest currency is not always the best faction to run.',
-      'Place explosives on remnants that add vendor currency quantity or rarity first.',
-      'Skip remnants your build cannot handle; one bad remnant can brick the run.'
+      "The priciest currency isn't always the best faction to run: some drop in bigger stacks.",
+      "Blow up remnants that add vendor currency first. Skip any your build can't handle."
     ],
     zone: /^Expedition/i
   },
@@ -135,11 +134,7 @@ export const MECHANICS: Mechanic[] = [
       { label: 'Sacred lifeforce', types: ['Currency'], match: /^Sacred Crystallised Lifeforce$/ }
     ],
     scarabs: /Harvest/,
-    tips: [
-      'Sacred Flora each hold one lifeforce colour; open the colours that rank higher here.',
-      'Colours are priced per 100; Sacred lifeforce per unit.',
-      'Kill the tier 4 monsters first: they drop the most lifeforce.'
-    ],
+    tips: [],
     zone: /Sacred Grove|^Harvest/i
   },
   {
@@ -153,8 +148,8 @@ export const MECHANICS: Mechanic[] = [
     ],
     scarabs: /Blight/,
     tips: [
-      'Cassia upgrades three oils into one of the next tier; compare with the next price up.',
-      'Blight-ravaged maps drop Tainted Oil and have more lanes; bring a tower setup that covers all of them.'
+      'Cassia turns 3 oils into 1 of the next tier. Compare prices before you upgrade.',
+      'Blight-ravaged maps drop Tainted Oil, but have more lanes to cover.'
     ],
     zone: /Blight/i
   },
@@ -168,8 +163,8 @@ export const MECHANICS: Mechanic[] = [
     ],
     scarabs: /Essence/,
     tips: [
-      'Corrupting with a Remnant of Corruption can turn essences into Horror, Hysteria, Insanity or Delirium.',
-      'Three of an essence upgrade to the next tier at the vendor.'
+      'A Vaal Orb can turn some essences into Horror, Hysteria, Insanity or Delirium. Remember MEDS (Misery, Envy, Dread, Scorn) and Vaal those when you can.',
+      '3 of an essence make 1 of the next tier at the vendor.'
     ]
   },
   {
@@ -181,9 +176,7 @@ export const MECHANICS: Mechanic[] = [
     // breaches drop Breach Rings (rare, corrupted), which poe.ninja doesn't price.
     groups: [],
     scarabs: /Breach/,
-    tips: [
-      'Breaches drop Breach Rings, which come corrupted: check their mods before vendoring.'
-    ],
+    tips: [],
     zone: /Breach/i
   },
   {
@@ -195,9 +188,7 @@ export const MECHANICS: Mechanic[] = [
       { label: 'Splinters and emblems', types: ['Fragment'], match: /^Timeless .*(Splinter|Emblem)$/ }
     ],
     scarabs: /Legion/,
-    tips: [
-      'Open the generals and sergeants first: they carry the splinter drops.'
-    ],
+    tips: [],
     zone: /Legion/i
   },
   {
@@ -210,9 +201,7 @@ export const MECHANICS: Mechanic[] = [
       { label: 'Simulacrum', types: ['Fragment'], match: /Simulacrum/ }
     ],
     scarabs: /Delirium/,
-    tips: [
-      'Put delirium orbs on maps whose reward type is near the top of this list.'
-    ],
+    tips: [],
     zone: /Affliction|Simulacrum/i
   },
   {
@@ -226,7 +215,8 @@ export const MECHANICS: Mechanic[] = [
     ],
     scarabs: /Ritual/,
     tips: [
-      'Defer cheap rewards so expensive ones show up again on later altars.'
+      "Keep enough tribute back when you reroll. You don't want to be the one who can't afford to defer a Mageblood.",
+      "Deferred items come back in later maps, and can return several times. If you can't afford to defer one again in the same map, don't worry: it only goes for good after you miss it many times."
     ]
   },
   {
@@ -237,9 +227,7 @@ export const MECHANICS: Mechanic[] = [
     groups: [
       { label: 'Allflame Embers', types: ['AllflameEmber'], limit: 12 }
     ],
-    tips: [
-      'Prices are for one ember.'
-    ]
+    tips: []
   },
   {
     // 3.30 league: Wickerman Viscera (the game's word for the trophies), priced by slot.
@@ -254,11 +242,7 @@ export const MECHANICS: Mechanic[] = [
       cheapest: true,
       limit: 10
     })),
-    tips: [
-      "Each price is the Viscera's cheapest effect; Market › Prices lists every effect.",
-      'Each Wickerman slot holds one Viscera, dropped by a boss you empowered with Fates; the best of each slot is at the top.',
-      'Viscera come in 3 tiers; the top tier only drops in the endgame. Pinnacle Viscera need a Grim Fate.'
-    ]
+    tips: []
   },
   {
     id: 'ultimatum',
@@ -270,7 +254,7 @@ export const MECHANICS: Mechanic[] = [
     ],
     scarabs: /Ultimatum/,
     tips: [
-      'Stop when the next round adds a modifier your build cannot handle; you lose everything on failure.'
+      'Fail a round and you lose everything. Stop if the next modifier is bad for your build.'
     ],
     zone: /Ultimatum|Trialmaster/i
   },
@@ -282,10 +266,7 @@ export const MECHANICS: Mechanic[] = [
     groups: [
       { label: 'Relics', types: ['UniqueRelic'], limit: 10 }
     ],
-    tips: [
-      'Keep resolve high early; take deferred currency rewards on floors you are sure to clear.',
-      'Pick rooms that remove afflictions before stacking boons.'
-    ],
+    tips: [],
     zone: /^Sanctum|Forbidden Sanctum/i
   },
   {
@@ -296,10 +277,7 @@ export const MECHANICS: Mechanic[] = [
     groups: [
       { label: 'Replica uniques', types: ['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory', 'UniqueJewel', 'UniqueFlask'], match: /^Replica /, limit: 12 }
     ],
-    tips: [
-      'Blueprint reward rooms are revealed by rogues; check this list before choosing which reward to take.',
-      'Grand Heist curio displays hold replica uniques and experimented bases.'
-    ],
+    tips: [],
     zone: /^Heist|Rogue Harbour/i
   },
   {
@@ -319,7 +297,7 @@ export const MECHANICS: Mechanic[] = [
     ],
     scarabs: /Bestiary/,
     tips: [
-      'Itemise beasts you will not use; the top ones are worth more sold than spent on recipes.'
+      "Sell the top beasts itemised. They're often worth more than the recipes they make."
     ]
   },
   {
@@ -341,9 +319,9 @@ export const MECHANICS: Mechanic[] = [
       { label: 'Runegrafts', types: ['Runegraft'], limit: 8 }
     ],
     tips: [
-      'Kingsmarch shipments to Karui ports bring Tattoos; to Kalguuran ports, Runegrafts.',
-      'The vendor takes 3 Tattoos of one tribe for 1 random Tattoo of that tribe. Flips, Tattoos tab, says which tribe pays.',
-      'The vendor takes 3 Runegrafts for 1 random Runegraft. Flips, Runegrafts tab, says which are worth it.'
+      'Ship to Karui ports for Tattoos, to Kalguuran ports for Runegrafts.',
+      'Vendor 3 Tattoos of one tribe for a random one of that tribe. Flips › Tattoos shows which tribe pays.',
+      'Vendor 3 Runegrafts for a random one. Flips › Runegrafts shows which are worth it.'
     ],
     zone: /^Kingsmarch/i
   },
@@ -357,9 +335,7 @@ export const MECHANICS: Mechanic[] = [
       { label: 'Temple drops', types: ['Fragment'], match: /^Royal Visage$/ }
     ],
     scarabs: /Incursion/,
-    tips: [
-      'Atziri now lives in the Temple of Atzoatl; in level 81+ Temples she can drop a Royal Visage.'
-    ],
+    tips: [],
     zone: /Incursion|Temple of Atzoatl/i
   },
   {
@@ -370,8 +346,8 @@ export const MECHANICS: Mechanic[] = [
     groups: [],
     scarabs: /Betrayal/,
     tips: [
-      'Interrogate to move a member up or out; Bargain to swap divisions.',
-      'The captain of a division gives the best version of its reward.'
+      "Execute raises a member's rank, Interrogate lowers it. Bargain can swap divisions.",
+      "A division's captain gives the best version of its reward."
     ],
     zone: /Betrayal|Syndicate|Safehouse|Mastermind/i
   }

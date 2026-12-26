@@ -191,7 +191,7 @@ impl Books {
     pub fn check_item(&self, item: ParsedItem, league: &str) -> Result<Check, String> { self.check_in(Arc::new(item), league, None) }
     /// `last`: the currency a check of the same item had, which it keeps, "any" too.
     fn check_in(&self, item: Arc<ParsedItem>, league: &str, last: Option<Option<String>>) -> Result<Check, String> {
-        let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &self.kit.player().options(league, last)).map_err(|e| e.to_string())?;
+        let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &self.kit.choices.count_in(self.kit.player().options(league, last))).map_err(|e| e.to_string())?;
         // A Valdo map with no mods is made up ("valdo headhunter" in Ctrl + Space): with or without the Void mod.
         if item.map_completion_reward.is_some() && item.new_mods.is_empty() && !item.mods_lost {
             for s in presets.presets.iter_mut().flat_map(|p| &mut p.stats) { woke_price::maps::valdo::any_void(s) }
@@ -283,6 +283,8 @@ pub struct Overlay {
     lent: bool,
     /// The mouse is on the pinned window.
     hovered: bool,
+    /// The window's open menu that may reach past it, on the screen in real pixels.
+    check_menu: Option<Rect>,
     /// Whether it has rested there long enough for its clicks to be ours.
     rest: woke_desktop::front::Rest,
     active: bool,
@@ -439,7 +441,7 @@ impl Overlay {
                 self.marks_know(cx);
             }
             Event::Focus { game, overlay } => {
-                if overlay { self.host.tabs().overlay_used() }
+                if overlay { self.host.tabs().overlay_used(); self.want_prices() }
                 // Gone from the overlay, the search goes with it; on its way there it stays.
                 if !overlay && self.active { self.shut_search(cx) }
                 if overlay != self.active { self.layers.turned(overlay, Instant::now()) }
@@ -540,7 +542,8 @@ impl Overlay {
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
             Event::MouseOver(ids) => { self.carried_over(&ids, cx); self.play.icons.update(cx, |p, cx| p.mouse_over(&ids, cx)) }
-            Event::Pressed { id, right } => self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)),
+            // A card of the dock may show prices.
+            Event::Pressed { id, right } => { self.want_prices(); self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)) }
             Event::SiteKey => self.leave(cx),
             Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
             // A tooltip left over the game takes the mouse while it's held. With the overlay open it hears the key itself.
@@ -1191,12 +1194,14 @@ impl Overlay {
         }).detach();
     }
 
+    /// Someone looks at prices, or is about to: they are brought up to date, if it's time.
+    fn want_prices(&self) { if let Some((m, _)) = &self.market { m.prices.want() } }
     /// Prices stay fresh with no window open, while a tool that follows them is on.
     fn keep_prices(&self) {
         let Some((market, _)) = &self.market else { return };
         let s = self.settings.borrow();
         // Today's widgets that ask for prices while they are hidden.
-        let tools: &[&str] = if self.game == Game::Poe2 { &["woke-market-tracker", "woke-loot-filter", "woke-trade"] } else { &["woke-market-tracker", "woke-lab-gems", "woke-scarab-flip"] };
+        let tools: &[&str] = if self.game == Game::Poe2 { &["woke-market-tracker", "woke-loot-filter", "woke-trade"] } else { &["woke-market-tracker", "woke-loot-filter", "woke-lab-gems", "woke-scarab-flip"] };
         market.prices.keep(tools.iter().any(|t| s.widget_on(t)));
     }
     fn drop_market(&mut self) {
@@ -1707,6 +1712,7 @@ impl Overlay {
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
             PanelEvent::Chat { text } => platform::send_chat(text, None),
+            PanelEvent::MenuMoved => this.menu_moved(cx),
         })
     }
 
@@ -1831,7 +1837,7 @@ impl Overlay {
         if focus { platform::open_overlay_now() } else if self.pinned {
             self.feel();
         } else {
-            platform::send(Cmd::Track { from: at, area: self.reach(right, at.0), close_px: 40. * self.scale as f64, hold: self.hold() });
+            platform::send(Cmd::Track { from: at, area: self.reach(right, at.0), also: self.check_menu, close_px: 40. * self.scale as f64, hold: self.hold() });
         }
         cx.notify();
     }
@@ -1906,6 +1912,7 @@ impl Overlay {
                 return Some(View::Odd(odd));
             }
         };
+        self.want_prices();
         let ask = self.host_ask();
         // The picture under the mouse at the key press, for which unique an unidentified one is.
         let host = self.host.clone();
@@ -2078,9 +2085,9 @@ impl Overlay {
         let (scale, rect) = (self.scale, self.rect);
         let Some(Open { shown: Shown::Card { mouse, size, side, side_size, .. }, .. }) = &self.open else { return };
         let mouse = point(px((mouse.0 - rect.x) as f32 / scale), px((mouse.1 - rect.y) as f32 / scale));
-        let (at, _, whole) = beside(mouse, size.get(), side_size.get(), screen);
+        let on = beside(mouse, size.get(), side_size.get(), px(CARD_GAP * look::now().ui_zoom()), screen);
         side.clone().update(cx, |s, cx| s.set_reach(size.get().height / look::now().ui_zoom(), cx));
-        let mut area = instant_area(mouse, at, whole);
+        let mut area = instant_area(mouse, on.all.origin, on.all.size);
         // A menu open on it counts as the card, wherever it reaches.
         if let Some(at) = side.read(cx).menu_at() {
             let room = Size::new(px(430.), px(200.));
@@ -2090,7 +2097,7 @@ impl Overlay {
         let real = |v: Pixels| (f32::from(v) * scale) as i32;
         let area = Rect { x: rect.x + real(area.origin.x), y: rect.y + real(area.origin.y), w: real(area.size.width), h: real(area.size.height) };
         if let Some(Open { shown: Shown::Card { mouse, tracked, focus, .. }, .. }) = &mut self.open && !*focus && tracked.as_ref() != Some(&area) {
-            platform::send(Cmd::Track { from: *mouse, area, close_px: 40. * scale as f64, hold });
+            platform::send(Cmd::Track { from: *mouse, area, also: None, close_px: 40. * scale as f64, hold });
             *tracked = Some(area);
         }
         cx.notify();
@@ -2170,14 +2177,19 @@ pub fn sources(market: &Market, changed: impl Fn() + Send + Sync + 'static) -> S
     }
 }
 
-/// The instant card with its lists beyond it: where both start, where the card
-/// does, and their size together. Only the card's own height moves them up.
-fn beside(mouse: Point<Pixels>, card: Size<Pixels>, side: Size<Pixels>, screen: Size<Pixels>) -> (Point<Pixels>, Pixels, Size<Pixels>) {
-    let more = if side.height > px(0.) { side.width + px(CARD_GAP * look::now().ui_zoom()) } else { px(0.) };
+/// Where the instant card and its lists start, and the room they take together.
+#[derive(Debug, PartialEq)]
+struct Beside { card: Point<Pixels>, lists: Point<Pixels>, all: Bounds<Pixels> }
+/// The instant card with its lists beyond it. The lists' height never moves the card: they start
+/// level with it, and higher only as far as they'd end under the screen's bottom.
+fn beside(mouse: Point<Pixels>, card: Size<Pixels>, side: Size<Pixels>, gap: Pixels, screen: Size<Pixels>) -> Beside {
+    let more = if side.height > px(0.) { side.width + gap } else { px(0.) };
     let at = instant_place(mouse, size(card.width + more, card.height), screen);
+    let top = at.y.min(screen.height - side.height).max(px(0.));
     // Left of the mouse the card stays on the mouse's side.
-    let x = if at.x < mouse.x { at.x + more } else { at.x };
-    (at, x, size(card.width + more, card.height.max(side.height)))
+    let (x, lists) = if at.x < mouse.x { (at.x + more, at.x) } else { (at.x, at.x + card.width + gap) };
+    let end = (at.y + card.height).max(top + side.height);
+    Beside { card: point(x, at.y), lists: point(lists, top), all: Bounds::new(point(at.x, top), size(card.width + more, end - top)) }
 }
 
 fn ms(d: Duration) -> f64 { d.as_secs_f64() * 1000. }
@@ -2225,9 +2237,8 @@ impl Overlay {
             }
             Shown::Card { card, mouse, size, side, side_size, .. } => {
                 let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));
-                let (at, x, _) = beside(mouse, size.get(), side_size.get(), screen);
                 let z = look::now().ui_zoom();
-                let lists = if at.x < mouse.x { at.x } else { x + size.get().width + px(CARD_GAP * z) };
+                let on = beside(mouse, size.get(), side_size.get(), px(CARD_GAP * z), screen);
                 // Their sizes are known once laid out: they move then, the card still unseen, and the mouse is tracked into them.
                 let measure = |size: &Rc<Cell<Size<Pixels>>>| {
                     let (size, overlay) = (size.clone(), cx.entity().downgrade());
@@ -2237,8 +2248,8 @@ impl Overlay {
                         w.defer(cx, move |_, cx| { let _ = overlay.update(cx, |this, cx| this.placed(screen, cx)); });
                     }, |_, _, _, _| ()).absolute().size_full()
                 };
-                div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(x).top(at.y).child(look::window(z, look::barred(card.clone()))).child(measure(size)))
-                    .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(lists).top(at.y).child(look::check(z, side.clone())).child(measure(side_size)))
+                div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(on.card.x).top(on.card.y).child(look::window(z, look::barred(card.clone()))).child(measure(size)))
+                    .child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(on.lists.x).top(on.lists.y).child(look::check(z, side.clone())).child(measure(side_size)))
             }
         };
         Some(place.opacity(solid).into_any_element())
@@ -2454,7 +2465,9 @@ pub fn run(args: &[String]) {
                 // A box that had the keyboard is gone: Escape and the overlay's key still work.
                 cx.on_focus_lost(window, |this: &mut Overlay, w, cx| { let to = this.front_focus(cx).unwrap_or_else(|| this.keys.clone()); w.focus(&to, cx) }),
             ];
-            let play = play::new(settings.clone(), log && told, &host.features, window, cx);
+            let play = play::new(settings.clone(), log && told, &host.features, || host.setup.page_storage(), window, cx);
+            let pinned = host.with_looks(looks::pinned);
+            play.icons.update(cx, |p, cx| p.pin_scale(pinned, cx));
             let kept = kept::new(cx);
             let search = search::new(window, cx);
             let marks = marks::new(host.clone(), settings.clone(), window, cx);
@@ -2516,6 +2529,7 @@ pub fn run(args: &[String]) {
                 boxed: false,
                 lent: false,
                 hovered: false,
+                check_menu: None,
                 rest: Default::default(),
                 active: false,
                 last: None,
@@ -2625,5 +2639,24 @@ mod tests {
         let one = r#"2026/12/20 17:00:00 1 abc [DEBUG Client 1] Generating level 83 area "MapWorldsStrand" with seed 7"#;
         assert_eq!(super::area_of(one), Some(("MapWorldsStrand", 83)));
         assert_eq!(super::area_of("] : You have entered Strand."), None);
+    }
+
+    /// An item low on the screen: a long list moves up to end on it, and the card stays where it is.
+    #[test]
+    fn long_lists_stay_on_the_screen() {
+        use gpui::{point, px, size};
+        let (screen, card, gap) = (size(px(1920.), px(1080.)), size(px(336.), px(330.)), px(8.));
+        let on = |x: f32, y: f32, tall: f32| super::beside(point(px(x), px(y)), card, size(px(392.), px(tall)), gap, screen);
+        for x in [300., 1700.] {
+            let (short, long) = (on(x, 900., 300.), on(x, 900., 700.));
+            assert_eq!((short.card.y, short.lists.y), (px(750.), px(750.)), "level with the card while they fit");
+            assert_eq!(long.card, short.card, "the card stays");
+            assert_eq!(long.lists, point(short.lists.x, px(380.)), "only as far up as they need");
+            assert_eq!((long.all.top(), long.all.bottom()), (px(380.), px(1080.)), "the mouse can move onto all of it");
+            assert_eq!(on(x, 100., 700.).lists.y, px(88.), "room below: level with the card");
+            assert_eq!(on(x, 900., 1300.).lists.y, px(0.), "taller than the screen: from its top");
+        }
+        let alone = super::beside(point(px(300.), px(900.)), card, size(px(0.), px(0.)), gap, screen);
+        assert_eq!(alone.all.size, card, "no lists: the card alone");
     }
 }

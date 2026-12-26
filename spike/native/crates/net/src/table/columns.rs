@@ -239,6 +239,9 @@ const LABEL_MAX: usize = 6;
 
 /// A word short enough for a narrow column.
 pub fn column_label(stat_ref: &str) -> String {
+    if stat_ref == "# Modifiers" {
+        return "Mods".into();
+    }
     let text = stat_ref.to_ascii_lowercase();
     let has = |parts: &[&str]| {
         let mut rest = text.as_str();

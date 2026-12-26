@@ -50,11 +50,11 @@ impl Panel {
             MenuItem::Entry(e) => self.menu_line(m, i, e, cx),
         }).collect();
         let item = self.item_menu.as_ref().and_then(|i| i.item.as_ref()).map(|e| super::item_menu::strip(e, self.data.is_poe2(), cx).flex_none().border_b_1().border_color(LINE));
-        Some(deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(woke_ui::parts::moves::menu("menu comes", 
+        Some(deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(self.frame.reaches(woke_ui::parts::moves::menu("menu comes", 
             woke_ui::widgets::on_sheet(div().placed("menu").occlude().track_focus(&self.menu_focus).min_w(look::wide(200.)).max_w(look::wide(if item.is_some() { 420. } else { 320. })).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
                 .body(MD).text_color(FG)
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.menu_key(e, cx)))
-                .children(item).children(lines)).shuts_beside(cx, |this, _| { let open = this.menu.is_some(); this.shut_menu(); open })))).with_priority(10).into_any_element())
+                .children(item).children(lines)).shuts_beside(cx, |this, _| { let open = this.menu.is_some(); this.shut_menu(); open }))))).with_priority(10).into_any_element())
     }
 
     fn menu_line(&self, m: &Menu, i: usize, e: &Entry, cx: &mut Context<Self>) -> AnyElement {
@@ -143,7 +143,7 @@ impl Panel {
             // The mouse on this row of the listings.
             ("over", _) => if let Some(l) = self.listings.as_mut() { l.over = text.parse().ok() },
             ("look" | "craft" | "league" | "allowance" | "wide" | "moved" | "low" | "loading" | "failed" | "stale" | "offer" | "update", _) => { self.frame.step(what); self.width_changed(cx) }
-            ("pick" | "pick-type" | "pick-key" | "pick-class" | "legacies", _) => self.pick_step(what, text, window, cx),
+            ("pick" | "pick-tick" | "pick-type" | "pick-key" | "pick-class" | "legacies", _) => self.pick_step(what, text, window, cx),
             ("save" | "save-folder" | "save-new" | "save-replace" | "save-list" | "save-now", _) => self.save_step(what, text, window, cx),
             ("listed-pick" | "listed-type" | "listed-save" | "listed-under" | "listed-match" | "listed-clear" | "listed-more", _) => self.listed_step(what, text, window, cx),
             ("list" | "take", _) => self.unid_step(what, cx),

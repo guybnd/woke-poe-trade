@@ -118,6 +118,8 @@ pub struct ItemFilters {
     pub quality: Option<FilterNumeric>,
     pub gem_level: Option<FilterNumeric>,
     pub map_tier: Option<FilterNumeric>,
+    /// What a waystone's tier box switched off at Tier 16.
+    pub top_tier_off: Option<TopTierOff>,
     pub map_blighted: Option<MapBlighted>,
     pub map_completion_reward: Option<MapReward>,
     pub item_level: Option<FilterNumeric>,
@@ -149,7 +151,7 @@ impl ItemFilters {
             search_exact: SearchFilter::default(), search_relaxed: None, rarity: None, linked_sockets: None,
             white_sockets: None, socket_colours: None, not_catalysed: None, corrupted: None, fractured: None,
             imbued_gem: false, mirrored: None, split: None, foil: None, foulborn: None, vestigial: None,
-            influences: Vec::new(), quality: None, gem_level: None, map_tier: None, map_blighted: None,
+            influences: Vec::new(), quality: None, gem_level: None, map_tier: None, top_tier_off: None, map_blighted: None,
             map_completion_reward: None, item_level: None, required_level: None, stack_size: None,
             unidentified: None, veiled: None, area_level: None, sentinel_charge: None, sanctified: None,
             mageblood: None, picker: None, added_mods: Vec::new(), added_groups: Vec::new(),
@@ -158,6 +160,8 @@ impl ItemFilters {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TopTierOff { pub clean: bool, pub many: bool }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CorruptedFilter { pub search: CorruptedSearch, /** The chip says so; the search is the same. */ pub twice: bool }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -180,7 +184,22 @@ pub struct PickerFilter {
     pub need: Option<u32>,
     pub num: Option<(Option<f64>, Option<f64>)>,
     pub class: Option<String>,
+    /// Picks left unticked: still on show, out of the search.
+    pub off: Vec<String>,
+    /// What the numbers in the picks' lines must be.
+    pub ranges: Vec<PickRange>,
     pub disabled: bool,
+}
+/// One line of a pick, and the range asked of its number as the line words it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PickRange {
+    pub key: String,
+    /// The line's trade id, one of the key's.
+    pub id: String,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    /// The trade site counts it the other way ("20% reduced" is -20).
+    pub invert: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -197,8 +216,8 @@ pub struct AddedMod {
     pub weight: Option<f64>,
     pub kind: AddedModKind,
     pub trade_id: Vec<String>,
-    /// Which choice of a stat that has several.
-    pub option: Option<f64>,
+    /// Which choice of a stat that has several: the trade site's numbers for it, any of which will do.
+    pub options: Vec<f64>,
     pub min: Option<f64>,
     pub max: Option<f64>,
     pub disabled: bool,

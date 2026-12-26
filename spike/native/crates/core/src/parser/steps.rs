@@ -1127,8 +1127,8 @@ fn stats_from_mod(data: &GameData, lines: &[String], item: &mut ParsedItem, info
     let mut stats = Vec::new();
     if kind == ModifierType::Veiled {
         // An unrevealed mod with no name has nothing to look up: it still takes
-        // its side's slot, with no stats.
-        if let Some(name) = filled(info.name.as_deref()) {
+        // its side's slot, with no stats. PoE 2's names say nothing ("of the Veil").
+        if let Some(name) = filled(info.name.as_deref()).filter(|_| !data.is_poe2()) {
             match data.stat_by_match(name) {
                 Some((stat, translation)) => stats.push(ParsedStat { stat, translation, roll: None }),
                 None => push_unknown(item, name, kind),

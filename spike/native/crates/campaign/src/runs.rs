@@ -493,15 +493,6 @@ impl Run {
 }
 impl Store {
     pub fn leave(&self) -> Leave { Leave { town: self.skip_town, afk: self.skip_afk } }
-    /// Why a run the switches can't change stays as it was. Empty when none does.
-    pub fn leave_note(&self) -> &'static str {
-        let o = self.leave();
-        let any = |f: fn(&Run) -> bool| o.any() && self.run.iter().chain(&self.history).any(f);
-        if any(|r| !r.has_away()) { return "~ Runs with no timeline (Client.txt no longer has them) keep their whole time." }
-        if any(|r| r.away_estimated) { return "~ Town time for runs rebuilt from Client.txt is an estimate: breaks count where they happened." }
-        if o.afk && any(|r| r.afk_unknown) { return "~ AFK time wasn't kept before 21 Dec, so older runs (~) still have it in." }
-        ""
-    }
     /// The runs as the Splits tab has them.
     pub fn shown(&self, now: i64) -> Store {
         let o = self.leave();

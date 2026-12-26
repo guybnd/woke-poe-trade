@@ -60,6 +60,13 @@ enum What {
     /** Hotkeys of the page's tools. */ Keys,
     /** All of them. */ AllKeys,
 }
+impl What {
+    /// What its rows are about, for the "?" by their name: a first part with no name of its own can't show one.
+    fn about(&self) -> &SharedString {
+        static NONE: SharedString = SharedString::new_static("");
+        match self { What::Switches(p, _) | What::Rows(p) => p.parts.first().filter(|f| f.title.is_empty() && f.dress != woke_options::Dress::Close).map_or(&NONE, |f| &f.hint), _ => &NONE }
+    }
+}
 /// A setting of another page that its tools go by.
 struct Use { label: &'static str, value: Option<String>, page: &'static str, warn: bool }
 
@@ -409,17 +416,17 @@ impl SettingsWindow {
                 }))))
             .on_click(cx.listener(|this, _, _, cx| this.turn_to(&p.id, cx)))
     }
-    fn heading(&self, p: &PageInfo) -> Div {
+    fn heading(&self, p: &PageInfo, about: &str) -> Div {
         let set = woke_ui::look::worn();
         div().flex().flex_col().flex_none().gap(px(12.)).child(div().flex().items_center().gap(px(12.))
             .child(div().relative().flex().flex_none().items_center().justify_center().size(px(40.)).child(carved::slot_art(true, set).opacity(1.)).child(div().relative().child(art(&p.icon, 28., false))))
-            .child(div().flex_1().min_w_0().child(div().label(px(20.7)).line_height(px(25.)).text_color(rows::TITLE).children(word(|| format!("page {}", p.name))).child(p.name.clone())).child(div().body(SM).text_color(DIM).child(words(&p.about)))))
+            .child(div().flex_1().min_w_0().child(div().label(px(20.7)).line_height(px(25.)).text_color(rows::TITLE).flex().items_center().gap(px(8.)).children(word(|| format!("page {}", p.name))).child(p.name.clone()).children(hint("page-hint", about))).child(div().body(SM).text_color(DIM).child(words(&p.about)))))
             .child(carved::rule_across(set))
     }
     /// A tool's name over its settings, or nothing.
     fn title(&self, t: &SharedString) -> Option<Div> { (!t.is_empty()).then(|| rows::section_title(self.in_setup, t.clone())) }
     fn draw(&mut self, b: Block, docs: &Docs, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let title = self.title(&b.title);
+        let title = self.title(&b.title).map(|d| d.gap(px(8.)).children(hint(SharedString::from(format!("{}-hint", b.title)), b.what.about())));
         let room = div().flex().flex_col().flex_none().children(title);
         Some(match b.what {
             What::Switches(p, uses) => {
@@ -432,7 +439,7 @@ impl SettingsWindow {
                 }))))
             }
             What::Rows(p) => room.child(self.parts(&b.cell, &p, docs, w, cx)),
-            What::Plain => room.child(div().py(px(8.)).body(MD).text_color(DIM).child("No settings of its own. Everything it needs is set above or in General.")),
+            What::Plain => room.child(div().py(px(8.)).body(MD).text_color(DIM).child("No settings.")),
             What::Missing(kind) => {
                 let add = small(SharedString::from(format!("add-{kind}")), format!("Add {}", b.title)).on_click(cx.listener(move |this, _, _, _| { this.added = true; this.feature.act(Ask::Add(kind.clone())) })).into_any_element();
                 room.child(empty_with(Some(woke_ui::parts::states::sign('\u{f055}')), "Not on your overlay yet. Add it to set it up; it stays hidden until you open it.", vec![add]))
@@ -548,8 +555,10 @@ impl Render for SettingsWindow {
         let mut main: Vec<AnyElement> = vec![];
         if typed.is_empty() {
             let id = self.page.clone();
-            if let Some(p) = self.info(&id) { main.push(self.heading(p).into_any_element()) }
-            let blocks: Vec<AnyElement> = self.blocks(&id, &docs).into_iter().filter_map(|b| self.draw(b, &docs, w, cx)).collect();
+            let blocks = self.blocks(&id, &docs);
+            let about: SharedString = blocks.iter().filter(|b| b.title.is_empty()).map(|b| b.what.about()).find(|t| !t.is_empty()).cloned().unwrap_or_default();
+            if let Some(p) = self.info(&id) { main.push(self.heading(p, &about).into_any_element()) }
+            let blocks: Vec<AnyElement> = blocks.into_iter().filter_map(|b| self.draw(b, &docs, w, cx)).collect();
             main.push(div().flex().flex_col().flex_none().gap(px(20.)).children(blocks).into_any_element())
         } else { main.push(self.results(&typed, &docs, cx).into_any_element()) }
         let report = self.reporting.then(|| self.draw_report(cx));

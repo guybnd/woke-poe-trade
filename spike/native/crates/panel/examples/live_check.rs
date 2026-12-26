@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_core::{Game, GameData, parse};
-use woke_net::client::{SystemClock, USER_AGENT};
+use woke_net::client::{SystemClock, user_agent};
 use woke_net::http::{Request, Response, Transport, WinHttp};
 use woke_net::prices::store::Prices;
 use woke_net::trade::leagues::{Leagues, Saved};
@@ -56,7 +56,7 @@ fn main() {
     let data = Arc::new(GameData::load(&public, game).unwrap());
     let (now, refused) = (Arc::new(Mutex::new(String::new())), Arc::new(AtomicBool::new(false)));
     let last = Arc::new(Mutex::new(Instant::now()));
-    let site = Watched { http: WinHttp::new(USER_AGENT).unwrap(), out: out.clone(), now: now.clone(), count: AtomicUsize::new(0), refused: refused.clone(), last: last.clone(), began: Instant::now() };
+    let site = Watched { http: WinHttp::new(&user_agent()).unwrap(), out: out.clone(), now: now.clone(), count: AtomicUsize::new(0), refused: refused.clone(), last: last.clone(), began: Instant::now() };
     let client = Client::with(ClientOptions { poe2, ..Default::default() }, Box::new(site), Box::new(SystemClock::default()));
     let mut leagues = Leagues::new(poe2, Saved::default());
     leagues.loaded(client.leagues().wait(), client.now(), 0.0);

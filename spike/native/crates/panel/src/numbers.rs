@@ -11,6 +11,7 @@ use woke_price::*;
 use woke_ui::look;
 use woke_ui::text_input::wheel;
 use woke_ui::theme::*;
+use woke_price::filters::waystone::{asks_top_tier, top_tier_changed};
 use woke_ui::widgets::tip;
 
 /// The header's numbers.
@@ -48,7 +49,8 @@ impl Num {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum NumberBox { Head(Num, bool), Row(RowId, End2), Add(AddBox), /** An item picker's. */ Pick(End2) }
+pub enum NumberBox { Head(Num, bool), Row(RowId, End2), Add(AddBox), /** An item picker's. */ Pick(End2),
+    /** A line of a picked mod: the pick, its line. */ PickLine(usize, usize, End2) }
 /// The boxes of the mods added by hand, by their place, and of their groups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AddBox { Min(usize), Max(usize), Weight(usize), GroupMin(u32), GroupMax(u32) }
@@ -101,6 +103,7 @@ impl Panel {
             }
             return;
         }
+        let top = asks_top_tier(&self.preset().filters);
         let f = &mut self.preset_mut().filters;
         let at = match n {
             Num::Links => &mut f.linked_sockets,
@@ -121,12 +124,19 @@ impl Panel {
             Num::Sockets | Num::Uses => return,
         };
         if let Some(at) = at { change(at) }
+        let now = asks_top_tier(&self.preset().filters);
+        if now != top {
+            top_tier_changed(self.preset_mut(), now);
+        }
     }
 
     /// The item in hand always fits, whatever the game's highest is.
     pub(crate) fn start_ceilings(&self) -> HashMap<Num, f64> {
         Num::CHIPS.into_iter().chain(Num::COLOURS)
-            .filter_map(|n| self.num(n).map(|f| (n, number::ceiling(n.limit(), &f))))
+            .filter_map(|n| {
+                let limit = if n == Num::MapTier && self.data.is_poe2() { Some(limit::WAYSTONE_TIER) } else { n.limit() };
+                self.num(n).map(|f| (n, number::ceiling(limit, &f)))
+            })
             .collect()
     }
 
@@ -151,6 +161,11 @@ impl Panel {
             NumberBox::Pick(end) => {
                 let (min, max) = self.preset().filters.picker.as_ref()?.num?;
                 if end == End2::Min { min } else { max }
+            }
+            NumberBox::PickLine(pick, line, end) => {
+                let (key, line) = self.pick_line(pick, line)?;
+                let r = self.preset().filters.picker.as_ref()?.range(&key, &line.id)?;
+                if end == End2::Min { r.min } else { r.max }
             }
         }
     }
@@ -182,6 +197,9 @@ impl Panel {
             NumberBox::Pick(end) => if let Some((min, max)) = self.preset_mut().filters.picker.as_mut().and_then(|p| p.num.as_mut()) {
                 *(if end == End2::Min { min } else { max }) = v;
             },
+            NumberBox::PickLine(pick, line, end) => if let Some((key, line)) = self.pick_line(pick, line) && let Some(p) = &mut self.preset_mut().filters.picker {
+                p.set_range(&key, &line, |r| *(if end == End2::Min { &mut r.min } else { &mut r.max }) = v);
+            },
         }
         self.changed(cx);
     }
@@ -189,7 +207,7 @@ impl Panel {
     /// A header number left empty reads 0 and is off.
     pub(crate) fn left_box(&mut self, id: NumberBox, cx: &mut Context<Self>) {
         let NumberBox::Head(n, false) = id else { return };
-        if self.boxes.get(&id).is_some_and(|b| b.0.read(cx).value().is_none()) {
+        if self.num(n).is_some_and(|f| !f.disabled) && self.boxes.get(&id).is_some_and(|b| b.0.read(cx).value().is_none()) {
             self.edit_num(n, |f| { f.value = 0.; f.disabled = true });
             self.changed(cx);
         }
@@ -223,6 +241,12 @@ impl Panel {
                 let next = number::wheel(&number::WheelBox { value: self.number(id), step: Some(1.), min, ..Default::default() }, up);
                 if next.is_some() { self.set_number(id, next, cx) }
             }
+            // An empty box starts at that end of what the mod rolls.
+            NumberBox::PickLine(pick, line, end) => {
+                let from = self.pick_line(pick, line).map(|(_, l)| if end == End2::Min { l.low } else { l.high });
+                let next = number::wheel(&number::WheelBox { value: self.number(id), from, ..Default::default() }, up);
+                if next.is_some() { self.set_number(id, next, cx) }
+            }
         }
     }
     #[cfg(test)]
@@ -236,7 +260,7 @@ impl Panel {
     }
     fn press(&mut self, id: NumberBox, e: &MouseDownEvent, cx: &mut Context<Self>) {
         let start = match id {
-            NumberBox::Head(..) | NumberBox::Add(_) | NumberBox::Pick(_) => self.number(id).unwrap_or(0.),
+            NumberBox::Head(..) | NumberBox::Add(_) | NumberBox::Pick(_) | NumberBox::PickLine(..) => self.number(id).unwrap_or(0.),
             NumberBox::Row(row, _) => self.row(row).and_then(number::drag_start).unwrap_or(0.),
         };
         self.drag = Some(Drag::Number { target: id, from: e.position, start, drag: number::Drag::default() });
@@ -245,6 +269,8 @@ impl Panel {
     }
 
     pub(crate) fn drag_to(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
+        // It was let go where the window didn't see it, over the game.
+        if e.pressed_button.is_none() && self.drag.is_some() { self.drag = None; return cx.notify() }
         match &mut self.drag {
             Some(Drag::Number { target, from, start, drag }) => {
                 let Some(steps) = drag.steps(f64::from(f32::from(e.position.x - from.x))) else { return };
@@ -259,7 +285,7 @@ impl Panel {
                         if let Some(r) = self.row_mut(row) { number::drag_row(r, start, steps) }
                         self.changed(cx);
                     }
-                    NumberBox::Row(..) | NumberBox::Add(_) | NumberBox::Pick(_) => {}
+                    NumberBox::Row(..) | NumberBox::Add(_) | NumberBox::Pick(_) | NumberBox::PickLine(..) => {}
                 }
             }
             Some(Drag::Slide { row, end, track, moved }) => {

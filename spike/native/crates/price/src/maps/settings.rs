@@ -163,14 +163,19 @@ pub struct Tab { pub ratings: Ratings }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Poe2 { pub waystone: Tab, pub tablet: Tab, pub expedition: Tab }
+pub struct Poe2 {
+    pub waystone: Tab, pub tablet: Tab, pub expedition: Tab,
+    /// The least you want of a waystone's rarity, pack size, waystones and revives; none while the search lights up those to skip. Set in Map mods only.
+    #[serde(skip)]
+    pub least: [Option<f64>; 4],
+}
 impl Default for Poe2 {
     fn default() -> Poe2 {
         let ratings = Ratings::of([
             ("#% maximum Player Resistances", Rating::Warn),
             ("Players have #% less Recovery Rate of Life and Energy Shield", Rating::Warn),
         ]);
-        Poe2 { waystone: Tab { ratings }, tablet: Tab::default(), expedition: Tab::default() }
+        Poe2 { waystone: Tab { ratings }, tablet: Tab::default(), expedition: Tab::default(), least: [None; 4] }
     }
 }
 

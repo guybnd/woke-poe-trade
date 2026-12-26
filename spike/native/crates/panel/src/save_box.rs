@@ -112,13 +112,13 @@ impl Panel {
         let this = cx.weak_entity();
         Some(bookmark(high, self.saving.as_ref()?.read(cx).saved, move |at, w, cx| {
             let _ = this.update(cx, |this, cx| if let Some(url) = this.trade_link() {
-                let name = propose_name(&this.item, this.stats());
+                let name = propose_name(&this.item, this.stats(), this.preset().filters.map_tier);
                 this.open_save(at, url, name, w, cx)
             });
         }))
     }
     pub(crate) fn shut_save(&mut self, cx: &mut Context<Self>) -> bool { self.saving.as_ref().is_some_and(|s| s.update(cx, |s, cx| s.shut(cx))) }
-    pub(crate) fn save_layer(&mut self, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> { self.saving.clone()?.update(cx, |s, cx| s.layer(w, cx)) }
+    pub(crate) fn save_layer(&mut self, w: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> { self.saving.clone()?.update(cx, |s, cx| s.layer_in(&self.frame.reach(), w, cx)) }
     #[cfg(test)]
     pub(crate) fn saving_is(&self, cx: &App) -> (bool, bool) { self.saving.as_ref().map_or((false, false), |s| { let s = s.read(cx); (s.saved, s.is_open()) }) }
 
@@ -128,7 +128,7 @@ impl Panel {
         let Some(saving) = self.saving.clone() else { return };
         if step == "save" && !saving.read(cx).is_open() {
             let Some(url) = self.trade_link() else { return };
-            let name = propose_name(&self.item, self.stats());
+            let name = propose_name(&self.item, self.stats(), self.preset().filters.map_tier);
             let from = Bounds::new(point(self.frame.at.get().right() - px(58.), px(496.)), gpui::size(px(30.), px(24.)));
             return self.open_save(from, url, name, window, cx)
         }
@@ -258,7 +258,9 @@ impl Saving {
     }
 
     /// The box, over everything in the window.
-    pub fn layer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// On a tool's own window, which feels the mouse everywhere it draws.
+    pub fn layer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> { self.layer_in(&Default::default(), window, cx) }
+    pub(crate) fn layer_in(&mut self, within: &super::frame::Reach, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let b = self.open.as_ref()?;
         let named = !b.name.read(cx).text().trim().is_empty();
         let label = |s: &'static str| div().flex_none().w(look::wide(56.)).label(MD).text_color(DIM).child(s);
@@ -288,7 +290,7 @@ impl Saving {
         let any = !b.list.replaceable().is_empty();
         let row = |id, on: bool, picked: bool| div().placed(("replace", id)).flex().flex_none().items_center().gap(px(6.)).h(look::tall(24.)).px(px(8.)).label(MD).cursor_pointer()
             .when(on, |d| d.bg(ACCENT_SOFT)).when(picked, |d| d.text_color(GOLD));
-        let list = b.picks.map(|lit| div().id("replace-list").absolute().top(look::tall(28.)).left_0().right_0().max_h(px(192.)).overflow_y_scroll().track_scroll(&b.scroll).occlude().py(px(2.)).flex().flex_col()
+        let list = b.picks.map(|lit| div().id("replace-list").w_full().max_h(px(192.)).overflow_y_scroll().track_scroll(&b.scroll).occlude().py(px(2.)).flex().flex_col()
             .bg(woke_ui::theme::POPUP).border_1().border_color(LINE_STRONG).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
             .children(b.options().into_iter().enumerate().map(|(i, (id, words))| row(i, i == lit, id == b.replace)
                 .when(id.is_none(), |d| d.child(icon('\u{2b}', px(11.)).text_color(FAINT))).child(div().min_w_0().truncate().child(words))
@@ -306,7 +308,7 @@ impl Saving {
                     w.focus(&b.picks_focus.clone(), cx);
                     cx.notify();
                 })))
-            .children(list.map(|l| deferred(l).with_priority(12)))));
+            .children(list.map(|l| deferred(div().absolute().top(look::tall(28.)).left_0().right_0().child(super::frame::reaches(within, l))).with_priority(12)))));
         let will = b.list.will(&b.url, b.replace).map(|(mark, words, help)| line().child(label("")).child(div().placed("save-state").flex().items_center().gap(px(4.)).h(look::tall(20.)).px(px(7.)).label(MD).text_color(DIM)
             .bg(CHIP_GROUND).border_1().border_color(CHIP_LINE).rounded(px(2.)).tooltip(tip(help)).child(icon(mark, px(12.))).child(words)));
         let key = |k: &'static str| div().num(XS).px(px(5.)).h(look::tall(16.)).flex().items_center().rounded(px(2.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).text_color(DIM).child(k);
@@ -335,7 +337,7 @@ impl Saving {
             .children(replace).children(will).child(foot);
         Some(div().child(deferred(anchored().position(point(px(0.), px(0.))).child(div().placed("save-back").occlude().w(view.width).h(view.height)
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.open = None; cx.notify() })))).with_priority(10))
-            .child(deferred(anchored().position(point(left, top)).child(woke_ui::parts::moves::menu("box comes", panel))).with_priority(11)).into_any_element())
+            .child(deferred(anchored().position(point(left, top)).child(super::frame::reaches(within, woke_ui::parts::moves::menu("box comes", panel)))).with_priority(11)).into_any_element())
     }
 
     fn step(&mut self, step: &str, text: &str, cx: &mut Context<Self>) {
