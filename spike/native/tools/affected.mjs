@@ -4,6 +4,7 @@
 //   node tools/affected.mjs --base <commit>  since that commit
 //   node tools/affected.mjs --commit <commit>  what that one commit changed
 //   node tools/affected.mjs --run            runs the module tests and the compile check (not the app parts)
+//   node tools/affected.mjs --run --no-check the module tests alone: on GitHub, where a job of its own compiles everything
 //
 // Three layers:
 //   tests    the changed modules' own, and those of the modules in SHOWS that put their results on screen
@@ -177,6 +178,8 @@ async function partIds (files) {
 async function main (argv) {
   const all = modules(), a = affected(changedFiles(argv), all)
   const p = names => names.flatMap(m => ['-p', all[m].package])
+  // For the workflow's later steps: which modules changed, each between two spaces.
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed= ${a.everything ? 'everything' : a.changed.join(' ')} \n`)
   if (!a.tests.length) { console.log('No module changed: no Rust tests needed.'); if (a.unknown.length) console.log('Not a module, look at it yourself: ' + a.unknown.join(', ')); return 0 }
   const test = a.everything ? ['test', '--workspace'] : ['test', ...p(a.tests)]
   const check = a.check.length ? ['check', '--tests', ...p(a.check)] : null
@@ -188,7 +191,7 @@ async function main (argv) {
   if (a.unknown.length) console.log('Not a module, look at it yourself: ' + a.unknown.join(', '))
   console.log(`\ncargo ${test.join(' ')}${check ? `\ncargo ${check.join(' ')}` : ''}`)
   if (!argv.includes('--run')) return 0
-  for (const args of [test, check].filter(Boolean)) {
+  for (const args of [test, argv.includes('--no-check') ? null : check].filter(Boolean)) {
     const t = Date.now(), r = spawnSync('cargo', args, { cwd: native, stdio: 'inherit' })
     console.log(`cargo ${args[0]}: ${r.status === 0 ? 'fine' : 'FAILED'} in ${Math.round((Date.now() - t) / 1000)} s`)
     if (r.status !== 0) return r.status ?? 1

@@ -6,8 +6,6 @@ use serde_json::json;
 use std::sync::Arc;
 use woke_settings::{Book, Settings};
 
-/// The interface with its art. Its folder is one for the whole process, so every test here says the same one.
-pub(super) fn dressed(cx: &mut App) { woke_ui::init(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../out/assets"), cx) }
 
 struct Stage(Entity<Play>, f32);
 impl Render for Stage {
