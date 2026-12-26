@@ -11,6 +11,7 @@ tests = "\n".join(f.read_text() for f in (here / "test/parts").glob("*.mjs"))
 written = lambda i: re.search(rf"""['"`]{re.escape(i)}['"`]""", tests)
 # Only some of a row's parts are left, or they go by other ids than the row's: these, and nothing else of it.
 ONLY = {
+    "Reload filter": "filter-in-the-game-folder",
     "League choice": "league-choice/settings", "Dock cards": "dock-cards/hovers", "Overlay on the game": "hung-play", "Sites in tools": "sites-in-two-windows",
     "Filter in Ctrl + Space": "filter-in-ctrl-space", "Other tool windows": "forbidden-pairs", "Regex and search tools": "jewel-searcher timeless-seeds", "PoE 1 tool windows": "poe-1-tool-windows",
     "Tips and tours": "tips-and-tours/map", "Uniques by name": "uniques-by-name/search", "Essence scan": "essence-scan/settings-words", "Net worth": "",
