@@ -51,7 +51,9 @@ impl Saved {
             let had = self.read(if poe2 { "poe2-trade2/fetch-gold-rings.json" } else { "http/www.pathofexile.com/api/trade/fetch/_any.json" })?;
             let had = had["result"].as_array()?;
             let rows: Vec<Value> = ids.split(',').enumerate().map(|(i, id)| {
-                let mut r = had[i % had.len()].clone();
+                // By its place in the whole search, so that a longer file has other listings on each page.
+                let at = id.rsplit('x').next().and_then(|n| n.parse().ok()).unwrap_or(i);
+                let mut r = had[at % had.len()].clone();
                 r["id"] = id.into();
                 if r["listing"]["whisper"].is_null() { r["listing"]["whisper"] = format!("@SellerChar{i} Hi, a made-up whisper").into() }
                 r
