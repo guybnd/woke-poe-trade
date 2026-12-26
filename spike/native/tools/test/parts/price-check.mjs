@@ -566,7 +566,7 @@ const window = {
       }
       finds.check('at least three mods have one', shown >= 3, `${shown} of ${rows.length}`)
     }),
-    of('poe-ninja-card', 60, "Resting on poe.ninja's price says how old and how sure it is, a click opens its graph.", 'The prices are made-up answers.', async (c, finds, ctx) => {
+    of('poe-ninja-card', 60, "Resting on poe.ninja's price says how old and how sure it is, a click opens its graph and one more shuts it.", 'The prices are made-up answers.', async (c, finds, ctx) => {
       const { p } = ctx
       await c.window(c.of('unique'))
       if (!finds.check("poe.ninja's price is shown", await p.at(O, 'ninja-mark'))) return
@@ -575,9 +575,13 @@ const window = {
       await p.keep('card')
       await p.tap(O, 'ninja-mark')
       // poe.ninja has no history of PoE 2's uniques: its graph opens and says so, with the link to the site.
-      finds.check('a click on it opens the graph', await p.at(O, ctx.game === 1 ? 'price-chart' : 'chart-link'))
+      const chart = ctx.game === 1 ? 'price-chart' : 'chart-link'
+      if (!finds.check('a click on it opens the graph', await p.at(O, chart))) return
       await c.quiet()
       await p.keep('chart')
+      // Left open it's open at the next check too, and the parts after this one would have it.
+      await p.tap(O, 'ninja-mark')
+      finds.check('one more shuts it', await p.gone(O, chart))
     }),
     of('map-and-item-strips', 60, "A map's mods and warnings stand over its check, each with its texts.", 'Whether each warning is the right one.', async (c, finds, ctx) => {
       const { p } = ctx
