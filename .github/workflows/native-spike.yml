@@ -329,7 +329,7 @@ jobs:
           WOKE_NATIVE_ASSETS: out/assets
           WOKE_NATIVE_KEPT: out/kept
       # Only the modules this branch changed and those that show their results. All of them: native-release.yml.
-      - run: node tools/affected.mjs --run --no-check --profile quick --else "$BEFORE"
+      - run: node tools/affected.mjs --run --no-check --profile quick --base 03abad58489107aa9ffef1aed5d43d612b63ce90
         id: picked
         env:
           BEFORE: ${{ github.event.before }}

@@ -3,7 +3,7 @@
 
 use super::insight::DropReason;
 use crate::js;
-use crate::trade::listing::{AccountStatus, Grouped};
+use crate::trade::listing::{AccountStatus, Grouped, Listing};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
@@ -155,31 +155,42 @@ pub fn sort_by_value<T>(items: &mut [T], chaos_of: impl Fn(&T) -> Option<f64>) {
     });
 }
 
+/// Each seller's cheapest, by place: what prices are worked out from, so one with many listings is still one opinion.
+/// `chaos_of`: what it asks. Without a name, each is a seller of its own.
+pub fn cheapest_of_each(listings: &[Listing], chaos_of: impl Fn(&Listing) -> Option<f64>) -> Vec<usize> {
+    let mut best: HashMap<&str, (usize, f64)> = HashMap::new();
+    let mut out = vec![];
+    for (i, l) in listings.iter().enumerate() {
+        let asks = chaos_of(l).unwrap_or(f64::INFINITY);
+        match l.account_name.as_str() {
+            "" => out.push(i),
+            who => {
+                let had = best.entry(who).or_insert((i, asks));
+                if asks < had.1 { *had = (i, asks) }
+            }
+        }
+    }
+    out.extend(best.into_values().map(|b| b.0));
+    out.sort_unstable();
+    out
+}
+
 /// Rows the bulk toggle aims for before it stops loading pages.
 pub const BULK_ENOUGH: usize = 10;
 
-/// The bulk toggle: sellers with two or more copies at one price, a stack
-/// counting as more than one. `kind`: what else copies must share.
-pub fn bulk_only<'a>(listings: &'a [Grouped], kind: impl Fn(&Grouped) -> String) -> Vec<&'a Grouped> {
-    bulk_keyed(listings, kind).into_iter().map(|(g, _)| g).collect()
+/// Sellers among these. Without a name, each is one of its own.
+pub fn sellers<'a>(listings: impl IntoIterator<Item = &'a Grouped>) -> usize {
+    let mut nameless = 0;
+    let names: HashSet<&str> = listings.into_iter().map(|g| g.listing.account_name.as_str()).filter(|n| { nameless += usize::from(n.is_empty()); !n.is_empty() }).collect();
+    names.len() + nameless
 }
 
-type BulkKey<'a> = (&'a str, u64, &'a str, String);
-
-fn bulk_keyed<'a>(listings: &'a [Grouped], kind: impl Fn(&Grouped) -> String) -> Vec<(&'a Grouped, BulkKey<'a>)> {
-    let keyed: Vec<(&Grouped, BulkKey)> = listings
-        .iter()
-        .map(|g| (g, (g.listing.account_name.as_str(), g.listing.price_amount.to_bits(), g.listing.price_currency.as_str(), kind(g))))
-        .collect();
-    let mut copies: HashMap<&BulkKey, u32> = HashMap::new();
-    for (g, k) in &keyed {
-        *copies.entry(k).or_default() += g.listed_times;
+/// Everything of the sellers with two or more listings, whatever each asks. A stack counts as more than one.
+pub fn of_bulk_sellers(listings: &[Grouped]) -> Vec<&Grouped> {
+    let many = |g: &Grouped| g.listed_times > 1 || g.listing.stack_size.unwrap_or(0.0) > 1.0;
+    let mut has: HashMap<&str, u32> = HashMap::new();
+    for g in listings {
+        *has.entry(&g.listing.account_name).or_default() += if many(g) { 2 } else { 1 };
     }
-    let keep: Vec<bool> = keyed.iter().map(|(g, k)| g.listing.stack_size.unwrap_or(0.0) > 1.0 || copies[k] > 1).collect();
-    keyed.into_iter().zip(keep).filter(|(_, k)| *k).map(|(g, _)| g).collect()
-}
-
-/// Sellers the toggle keeps: one per account, price and kind.
-pub fn bulk_seller_count(listings: &[Grouped], kind: impl Fn(&Grouped) -> String) -> usize {
-    bulk_keyed(listings, kind).into_iter().map(|(_, k)| k).collect::<HashSet<_>>().len()
+    listings.iter().filter(|g| many(g) || (!g.listing.account_name.is_empty() && has[g.listing.account_name.as_str()] > 1)).collect()
 }

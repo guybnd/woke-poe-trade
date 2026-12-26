@@ -8,6 +8,7 @@ use crate::client::{Client, Inner, Policy, Search, Wait};
 use crate::job::{CANCELLED, Cancel, Job, lock};
 use crate::table::currency::{CHAOS_HUNT_LIMIT, chaos_may_hide};
 use serde_json::{Value, json};
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
@@ -29,6 +30,8 @@ pub struct ListingQuery {
     /// The search's currency filter (filters.trade.currency).
     pub currency: Option<String>,
     pub collapse_merchant: bool,
+    /// Prices count each seller once, so the opening fetch goes by how many sellers are in.
+    pub sellers_once: bool,
     /// Whether two listings of one seller show the same stats.
     pub same: SameStats,
 }
@@ -77,6 +80,7 @@ struct State {
 #[derive(Clone)]
 struct Asked {
     collapse_merchant: bool,
+    sellers_once: bool,
     same: SameStats,
 }
 
@@ -219,7 +223,7 @@ impl Pager<'_> {
             s.source = Some(found.clone());
             s.item = q.item;
             s.query = q.text();
-            s.asked = Some(Asked { collapse_merchant: q.collapse_merchant, same: q.same.clone() });
+            s.asked = Some(Asked { collapse_merchant: q.collapse_merchant, sellers_once: q.sellers_once, same: q.same.clone() });
             s.fetched = 2 * PAGE;
             s.page_loading = true;
         })?;
@@ -266,6 +270,10 @@ impl Pager<'_> {
 
         loop {
             let more = self.state(|s| {
+                if s.asked.as_ref().is_some_and(|a| a.sellers_once) {
+                    let sellers: HashSet<&str> = s.view.listings.iter().map(|l| l.account_name.as_str()).collect();
+                    return sellers.len() < MIN_GROUPED && s.can_fetch_more();
+                }
                 let runs = seller_runs(&s.grouped());
                 let single = runs.iter().filter(|copies| **copies <= 2).count();
                 (single < MIN_NOT_GROUPED || runs.len() < MIN_GROUPED) && s.can_fetch_more()

@@ -189,7 +189,7 @@ async function main (argv) {
   // For the workflow's later steps: which modules changed, each between two spaces.
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed= ${a.everything ? 'everything' : a.changed.join(' ')} \n`)
   if (!a.tests.length) { console.log('No module changed: no Rust tests needed.'); if (a.unknown.length) console.log('Not a module, look at it yourself: ' + a.unknown.join(', ')); return 0 }
-  const test = a.everything ? ['test', ...profile, '--workspace'] : ['test', ...profile, ...p(a.tests)]
+  const test = a.everything ? ['test', '--no-fail-fast', ...profile, '--workspace'] : ['test', '--no-fail-fast', ...profile, ...p(a.tests)]
   const check = a.check.length ? ['check', ...profile, '--tests', ...p(a.check)] : null
   console.log(`changed  ${a.everything ? 'something every module is built from' : a.changed.join(', ') || 'only files that tests read'}`)
   console.log(`tests    ${a.tests.length} of ${Object.keys(all).length} modules: ${a.tests.join(', ')}`)

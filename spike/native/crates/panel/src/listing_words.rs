@@ -14,9 +14,9 @@ pub(crate) fn count(found: Option<(f64, bool)>, shown: usize, no_answer: bool) -
 }
 pub(crate) fn bulk(on: bool, more_pages: bool) -> String {
     match (on, more_pages) {
-        (true, _) => "Showing sellers with 2 or more copies at one price. Click to show all.".into(),
-        (_, true) => format!("Only sellers with 2 or more copies at one price. Loads more listings if fewer than {BULK_ENOUGH} sellers show (up to 100)."),
-        _ => "Only sellers with 2 or more copies at one price.".into(),
+        (true, _) => "Showing sellers with 2 or more listings. Click to show all.".into(),
+        (_, true) => format!("Only sellers with 2 or more listings. Loads more listings if fewer than {BULK_ENOUGH} sellers show (up to 100)."),
+        _ => "Only sellers with 2 or more listings.".into(),
     }
 }
 pub(crate) fn pricier(from: &Floor) -> String {

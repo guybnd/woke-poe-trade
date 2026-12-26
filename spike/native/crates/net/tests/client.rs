@@ -110,6 +110,7 @@ fn query(item: u64, name: &str) -> ListingQuery {
         item,
         currency: None,
         collapse_merchant: true,
+        sellers_once: false,
         same: Arc::new(|_, _| true),
     }
 }
