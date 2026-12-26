@@ -292,16 +292,19 @@ function imbued (web) {
   fs.mkdirSync(to, { recursive: true })
   fs.writeFileSync(path.join(to, 'ImbuedGem.json'), JSON.stringify({ lines }))
 }
+const results = start(ctx => ({
+  run: 'tools', title: `Woke scan results ${ctx.game}`, page: false, saved: ctx.game === 1 ? imbued : true,
+  change: c => {
+    c.woke.hints = without
+    if (ctx.game === 2) return wants(c, SOLVER, { wmTitle: 'Expedition Solver', carried: ['power', 'moon'], glyphs: [], weights: {}, area: null, scanHotkey: 'Alt + Q', hotkey: null, keysQV: true, keysQ1: true, showPrices: true, showRumours: true })
+    wants(c, ESSENCE, { wmTitle: 'Essence scan', hotkey: 'Alt + V', onceHotkey: null, flagTypes: ['Misery', 'Envy', 'Dread', 'Scorn'], valueAlertChaos: 50, autoInMaps: false, iconWhenOff: true })
+    wants(c, CORES, { wmTitle: 'Soul cores', core: 'instability', paysOnly: false })
+    wants(c, WICKER, { wmTitle: 'Wickerman', slot: 'all' })
+  }
+}))
 export default [{
-  name: 'scan-results', page: true, start: 60000, parts: [essence, solver, bar, area, cores, wicker],
-  open: start(ctx => ({
-    run: 'tools', title: `Woke scan results ${ctx.game}`, page: false, saved: ctx.game === 1 ? imbued : true,
-    change: c => {
-      c.woke.hints = without
-      if (ctx.game === 2) return wants(c, SOLVER, { wmTitle: 'Expedition Solver', carried: ['power', 'moon'], glyphs: [], weights: {}, area: null, scanHotkey: 'Alt + Q', hotkey: null, keysQV: true, keysQ1: true, showPrices: true, showRumours: true })
-      wants(c, ESSENCE, { wmTitle: 'Essence scan', hotkey: 'Alt + V', onceHotkey: null, flagTypes: ['Misery', 'Envy', 'Dread', 'Scorn'], valueAlertChaos: 50, autoInMaps: false, iconWhenOff: true })
-      wants(c, CORES, { wmTitle: 'Soul cores', core: 'instability', paysOnly: false })
-      wants(c, WICKER, { wmTitle: 'Wickerman', slot: 'all' })
-    }
-  }))
+  name: 'scan-results', page: true, start: 60000, open: results, parts: [essence, solver, area, cores, wicker]
+}, {
+  // A start of its own: the solver's part leaves a rune out of the list that this one begins with.
+  name: 'runes-bar', page: true, games: [2], start: 60000, open: results, parts: [bar]
 }, { name: 'scan-key-from-the-start', page: true, start: 60000, open: noPage(false), parts: [fromStart] }, { name: 'scan-key-switched-on', page: true, start: 60000, open: noPage(true), parts: [switchedOn] }]

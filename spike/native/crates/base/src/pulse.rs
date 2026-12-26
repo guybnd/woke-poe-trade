@@ -1,7 +1,7 @@
 //! One thread for all that must look now and then because Windows tells nobody: who is in front,
 //! whether the game's log grew. Looks that are due at about the same time share one waking of the
 //! processor, and Windows may put it a few ms later to share it with other programs' too.
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 /// Answers when it wants to look again; None: not before `again`. It runs with all others waiting,
@@ -14,6 +14,19 @@ static ALL: Mutex<All> = Mutex::new(All { last: 0, items: vec![], runs: false })
 fn all() -> MutexGuard<'static, All> { ALL.lock().unwrap_or_else(PoisonError::into_inner) }
 /// How much earlier or later a look may come to share a waking: 14 ms of 220, none of 15.
 fn give(wait: Duration) -> Duration { if wait < Duration::from_millis(50) { Duration::ZERO } else { (wait / 16).min(Duration::from_millis(60)) } }
+
+/// When a look comes again. Those with room to give go by one clock, on whole multiples of their wait, so two that
+/// look as often come together whenever each began. That is never later than the wait, and once sooner.
+fn next(from: Instant, wait: Duration) -> Instant {
+    static CLOCK: OnceLock<Instant> = OnceLock::new();
+    if give(wait).is_zero() { return from + wait }
+    let (clock, w) = (*CLOCK.get_or_init(|| from), wait.as_nanos());
+    let past = match from.checked_duration_since(clock) {
+        Some(d) => d.as_nanos() % w,
+        None => (w - (clock - from).as_nanos() % w) % w,
+    };
+    from + (wait - Duration::from_nanos(past as u64))
+}
 
 /// Looks until it is dropped.
 #[must_use]
@@ -58,7 +71,9 @@ fn round(items: &mut [Item], now: Instant) -> Option<(Instant, Duration)> {
         for i in items.iter_mut().filter(|i| i.due.is_some_and(|d| d <= now + i.give)) {
             crate::wakes::count(i.name);
             let wait = (i.check)();
-            (i.due, i.give) = (wait.map(|w| now + w), wait.map_or(Duration::ZERO, give));
+            // One that came early goes on from when it was due, or it would be due again at once.
+            let from = i.due.map_or(now, |d| d.max(now));
+            (i.due, i.give) = (wait.map(|w| next(from, w)), wait.map_or(Duration::ZERO, give));
         }
         crate::wakes::count("looks: awake");
     }
@@ -88,7 +103,6 @@ mod bell {
 mod bell {
     use super::*;
     use std::ffi::c_void;
-    use std::sync::OnceLock;
     type Handle = *mut c_void;
     #[link(name = "kernel32")]
     unsafe extern "system" {
@@ -145,6 +159,26 @@ mod tests {
         assert!((10..=11).contains(&a.load(SeqCst)));
         assert!((19..=22).contains(&b.load(SeqCst)));
         assert!(wakes <= 22, "{wakes} wakings");
+    }
+    /// As the look at who is in front and the one at the log do: each wakes the processor alone otherwise.
+    #[test]
+    fn two_with_the_same_wait_come_together_whenever_they_began() {
+        for apart in [20, 80, 110, 150, 200] {
+            // A waking comes some ms late, as Windows has it.
+            for late in [0, 9] {
+                let (a, b, from) = (Arc::default(), Arc::default(), Instant::now());
+                let mut items = [item("a", &a, Some(MS(220)), from), item("b", &b, Some(MS(220)), from + MS(apart))];
+                let (mut now, mut wakes) = (from, 0);
+                while now < from + MS(22_000) {
+                    wakes += 1;
+                    let (due, _) = round(&mut items, now).unwrap();
+                    assert!(due > now && due <= now + MS(220) + give(MS(220)));
+                    now = due + MS(late);
+                }
+                for n in [a.load(SeqCst), b.load(SeqCst)] { assert!((99..=102).contains(&n), "{n} looks, {apart} ms apart") }
+                assert!(wakes <= 103, "{wakes} wakings, {apart} ms apart");
+            }
+        }
     }
     #[test]
     fn a_quick_second_look_comes_as_soon_as_it_says() {
