@@ -442,6 +442,7 @@ impl Overlay {
                 if overlay { self.host.tabs().overlay_used() }
                 // Gone from the overlay, the search goes with it; on its way there it stays.
                 if !overlay && self.active { self.shut_search(cx) }
+                if overlay != self.active { self.layers.turned(overlay, Instant::now()) }
                 (self.active, self.in_game) = (overlay, game);
                 woke_ui::places::away(!game && !overlay);
                 self.keys_let_go();
@@ -967,7 +968,8 @@ impl Overlay {
         let menu = self.loot_up.as_ref().filter(|_| self.loot_seen(cx)).and_then(|w| w.editor.read(cx).popup_at(cx));
         let seen = self.windows_seen();
         let play = self.stays_seen();
-        let own = self.windows.update(cx, |w, cx| { w.see_or_play(seen, play, cx); if seen { w.cover(cx) } else { vec![] } });
+        let aside = self.put_aside();
+        let own = self.windows.update(cx, |w, cx| { w.put_aside(aside, cx); w.see_or_play(seen, play, cx); if seen { w.cover(cx) } else { vec![] } });
         if !own.is_empty() { self.windows_used.set(true) }
         // The page's windows make way for the scan area's box, all of them: it's moved anywhere.
         let area = self.area_drawn(cx).map(|_| Bounds::new(Point::default(), screen));
@@ -1482,13 +1484,15 @@ impl Overlay {
     /// Its window was left open when the app last ended: it is there again as the overlay first comes, between the
     /// others as it lay (`Settings::lie_so`).
     pub(super) fn loot_back(&mut self, cx: &mut Context<Self>) {
+        // With a tool picked while you played it waits for the next time.
+        if self.layers.aside(Layer::Loot) { return }
         let Some(win) = self.win.filter(|_| std::mem::take(&mut self.loot_left) && self.loot_up.is_none()) else { return };
         // Switched off since, or shut: its icon counts it as shut too.
         if self.loot_lies().is_none() { return self.loot_open(false) }
         let me = cx.weak_entity();
         cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| {
             let Some(z) = this.loot_lies().filter(|_| this.loot_up.is_none()) else { return };
-            let over: Vec<Layer> = this.layers.from_below().filter(|l| matches!(l, Layer::Tool(id) if this.settings.borrow_mut().widget_by_id(*id).and_then(|w| w["wmZorder"].as_i64()).unwrap_or(0) > z)).collect();
+            let over = this.layers.over_the_filter(|l| matches!(l, Layer::Tool(id) if this.settings.borrow_mut().widget_by_id(id).and_then(|w| w["wmZorder"].as_i64()).unwrap_or(0) > z));
             this.open_loot_at(None, w, cx);
             for l in &over { this.raise(*l, cx) }
             if !over.is_empty() && let Some(to) = this.front_focus(cx) { w.focus(&to, cx) }
@@ -2136,6 +2140,7 @@ impl Overlay {
         self.web.update(cx, |w, _| w.close_trade());
         // Already on its way back: the dock doesn't flash up in between.
         self.shut_search(cx);
+        if self.active { self.layers.turned(false, Instant::now()) }
         self.active = false;
         self.kept_opened(false, cx);
         self.filter_told_open(cx);
@@ -2200,19 +2205,17 @@ impl Overlay {
                         .child(div().size(px(20. * big)).rounded_full().bg(rgba(0xffffff80)))
                 });
                 // Under a tool's window: a click brings it up.
-                let under = !self.layers.in_front(Layer::Check);
-                let up = cx.listener(|this: &mut Overlay, _: &MouseDownEvent, _, cx| this.raise(Layer::Check, cx));
-                let up = Rc::new(up);
                 let back = cx.entity().downgrade();
-                let stand = |left: f32| div().on_mouse_up(BACK, { let me = back.clone(); move |_, _, cx| { let _ = me.update(cx, |this, cx| this.back_on_check(cx)); } }).when(under, |d| { let up = up.clone(); d.capture_any_mouse_down(move |e, w, cx| up(e, w, cx)) }).occlude().absolute().left(px(left)).top(px(f.top as f32));
+                let up = || { let me = back.clone(); woke_window::pressed(move |_, cx| { let _ = me.update(cx, |this, cx| this.raise(Layer::Check, cx)); }) };
+                let stand = |left: f32| div().on_mouse_up(BACK, { let me = back.clone(); move |_, _, cx| { let _ = me.update(cx, |this, cx| this.back_on_check(cx)); } }).occlude().absolute().left(px(left)).top(px(f.top as f32));
                 // The list towards the screen's middle, and with a dragged window.
                 let beside = if f.right { f.left as f32 - SIDE_WIDTH * z } else { (f.left + f.width) as f32 };
                 div().absolute().size_full().children(circle)
                     .child(stand(f.left as f32).w(px(f.width as f32)).child(woke_window::site::over_as(sites::CHECK))
                         .child(look::check(z, view.draw())).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
                             w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, _| this.redrawn()); });
-                        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()))
-                    .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(woke_window::site::over_as(sites::CHECK)).child(look::check(z, s))))
+                        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()).child(up()))
+                    .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(woke_window::site::over_as(sites::CHECK)).child(look::check(z, s)).child(up())))
             }
             Shown::Rule { card, right } => {
                 // Beside the game's side panel, half way down.

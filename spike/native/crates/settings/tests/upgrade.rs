@@ -163,5 +163,24 @@ fn the_expedition_solver_gets_its_easier_keys_once() {
         assert_eq!(read(game, v.clone(), 0), Found::Now { value: v, moved: false });
     }
 }
+/// Session story had the summary after a map and the bar during one. Sessions has them now, as big and where they were.
+#[test]
+fn the_old_summary_and_bar_stay_as_they_were_set() {
+    let set = json!({ "glance": false, "glanceShow": "run", "glancePos": { "x": 0.2, "y": 0.9 }, "chipSeconds": 15, "chipPos": { "x": 0.7, "y": 0.4 }, "chipSize": { "w": 520, "h": 210 }, "chipPlace": "off" });
+    let releases = lines("releases");
+    for game in [Game::Poe1, Game::Poe2] {
+        let release = releases.iter().rev().find(|r| r["config"]["widgets"].as_array().is_some_and(|l| l.iter().any(|w| w["wmType"] == "woke-session-story"))).expect("a release with Session story");
+        let mut old = release["config"].clone();
+        let story = old["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmType"] == "woke-session-story").unwrap();
+        for (k, v) in set.as_object().unwrap() { story[k] = v.clone() }
+        let Found::Now { value, .. } = read(game, old, 0) else { panic!("not read") };
+        let list = value["widgets"].as_array().unwrap();
+        assert!(!list.iter().any(|w| w["wmType"] == "woke-session-story"));
+        let sessions = list.iter().find(|w| w["wmType"] == "woke-session-analytics").unwrap();
+        for k in ["glance", "glanceShow", "glancePos", "chipSeconds", "chipPos", "chipSize"] { assert_eq!(sessions[k], set[k], "{k}") }
+        assert_eq!(sessions["afterMap"], false);
+    }
+}
+
 #[test] fn poe1() { check("poe1", Game::Poe1) }
 #[test] fn poe2() { check("poe2", Game::Poe2) }

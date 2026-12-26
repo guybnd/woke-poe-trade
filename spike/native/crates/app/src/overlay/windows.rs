@@ -11,18 +11,37 @@ const BACK_FOR: Duration = Duration::from_secs(10);
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Layer { /** The price check, and what stands in its place. */ Check, Loot, /** By its number in the settings. */ Tool(i64) }
 /// The last one lies in front.
-pub(super) struct Layers(Vec<Layer>, /** The tools' windows were in sight as last drawn. */ bool);
-impl Default for Layers { fn default() -> Layers { Layers(vec![Layer::Loot, Layer::Check], false) } }
+pub(super) struct Layers(Vec<Layer>, /** The tools' windows were in sight as last drawn. */ bool, Option<Picked>);
+/// A tool picked while you play is what the overlay opens with: the others are out of sight until it opens again.
+struct Picked { /** In sight, with those opened since. */ seen: Vec<Layer>, /** The overlay is on its way for it. */ since: Instant }
+/// It has come by then, or it won't.
+const COMES: Duration = Duration::from_secs(3);
+impl Default for Layers { fn default() -> Layers { Layers(vec![Layer::Loot, Layer::Check], false, None) } }
 impl Layers {
     /// False: it is there.
     pub fn raise(&mut self, l: Layer) -> bool {
-        if self.0.last() == Some(&l) { return false }
+        let back = self.aside(l);
+        if back && let Some(p) = &mut self.2 { p.seen.push(l) }
+        if self.0.last() == Some(&l) { return back }
         self.0.retain(|x| *x != l);
         self.0.push(l);
         true
     }
+    /// From here on only what is raised is seen, and `stays`.
+    pub fn pick(&mut self, stays: Vec<Layer>) { self.2 = Some(Picked { seen: stays, since: Instant::now() }) }
+    /// The overlay came or went: without a pick just now all are seen again.
+    pub fn turned(&mut self, on: bool, now: Instant) { if self.2.as_ref().is_some_and(|p| !on || now.saturating_duration_since(p.since) > COMES) { self.2 = None } }
+    /// Open but out of sight. Never a check: one that isn't pinned went.
+    pub fn aside(&self, l: Layer) -> bool { l != Layer::Check && self.2.as_ref().is_some_and(|p| !p.seen.contains(&l)) }
+    /// What was raised since the start, the lowest first: the filter's window isn't back yet.
+    fn over_loot(&self) -> impl Iterator<Item = Layer> + '_ { self.0.iter().copied().skip_while(|l| *l != Layer::Loot).skip(1) }
+    /// Those that lie over the filter's window as it comes back: by the numbers kept (`over`), and what was raised before.
+    pub fn over_the_filter(&self, over: impl Fn(Layer) -> bool) -> Vec<Layer> {
+        let raised: Vec<Layer> = self.over_loot().collect();
+        self.0.iter().copied().filter(|l| *l != Layer::Loot && (raised.contains(l) || over(*l))).collect()
+    }
     pub fn from_below(&self) -> impl DoubleEndedIterator<Item = Layer> + use<> { self.0.clone().into_iter() }
-    /// Whether anything lies over it, seen or not.
+    #[cfg(test)]
     pub fn in_front(&self, l: Layer) -> bool { self.0.last() == Some(&l) }
     /// Those open now, the lowest first: one that came by itself lies under what was there.
     fn follow(&mut self, open: &[i64]) {
@@ -48,7 +67,8 @@ impl Overlay {
     /// A check out of sight feels no mouse, and the trade site beside it goes with it.
     fn cover_check(&mut self, cx: &mut Context<Self>) {
         let alone = self.by_itself(cx);
-        self.dock.update(cx, |d, _| d.alone = alone);
+        let aside = self.put_aside();
+        self.dock.update(cx, |d, _| (d.alone, d.aside) = (alone, aside));
         let covered = alone.is_some();
         if std::mem::replace(&mut self.covered, covered) == covered || self.open.is_none() { return }
         if covered { self.hovered = false; self.rest.mouse(false); }
@@ -67,6 +87,18 @@ impl Overlay {
         let now = self.windows.read(cx).any_stays(cx);
         if std::mem::replace(&mut self.stays, now) != now { self.on_screen(); cx.notify() }
     }
+    /// A tool is picked while you play: the overlay comes with it alone. What is pinned was in sight already.
+    pub(super) fn picked_in_play(&mut self, cx: &App) {
+        if self.active { return }
+        let windows = self.windows.read(cx);
+        let stays = windows.open_ones().filter(|id| windows.frame(*id).is_some_and(|f| f.read(cx).stays())).map(Layer::Tool).collect();
+        self.layers.pick(stays);
+    }
+    /// By their numbers in the settings.
+    pub(super) fn put_aside(&self) -> Vec<i64> {
+        let s = self.settings.borrow();
+        s.widgets().iter().filter(|w| w["wmWants"] == "show").filter_map(|w| { let id = w["wmId"].as_i64()?; self.layers.aside(if w["wmType"] == "woke-loot-filter" { Layer::Loot } else { Layer::Tool(id) }).then_some(id) }).collect()
+    }
     /// Which lies over which goes to the settings too, for the next start.
     pub(super) fn keep_order(&self) {
         // Somebody is reading them: the next save has it.
@@ -78,9 +110,9 @@ impl Overlay {
     /// The lowest first, without what is out of sight for a window that is alone (`Body::ALONE`).
     pub(super) fn layers_drawn(&self, cx: &App) -> Vec<Layer> {
         let alone = self.by_itself(cx);
-        self.layers.from_below().filter(|l| alone.is_none_or(|id| *l == Layer::Tool(id))).collect()
+        self.layers.from_below().filter(|l| alone.is_none_or(|id| *l == Layer::Tool(id)) && !self.layers.aside(*l)).collect()
     }
-    pub(super) fn loot_seen(&self, cx: &App) -> bool { self.loot_up.is_some() && !self.hidden && !self.check_alone() && self.by_itself(cx).is_none() }
+    pub(super) fn loot_seen(&self, cx: &App) -> bool { self.loot_up.is_some() && !self.layers.aside(Layer::Loot) && !self.hidden && !self.check_alone() && self.by_itself(cx).is_none() }
     /// The open windows: out of sight, what is scrolled in them stays where it was.
     pub(super) fn kept_scrolled(&self, cx: &App) -> Vec<EntityId> {
         let windows = self.windows.read(cx);
@@ -304,7 +336,7 @@ impl Overlay {
 
 #[cfg(test)]
 mod tests {
-    use super::{Layer::*, Layers};
+    use super::{COMES, Instant, Layer::*, Layers};
     #[test]
     fn the_one_pressed_last_lies_in_front() {
         let mut l = Layers::default();
@@ -314,5 +346,41 @@ mod tests {
         // One shut, and two that the settings opened.
         l.follow(&[7, 4, 9]);
         assert_eq!(l.from_below().collect::<Vec<_>>(), [Tool(7), Tool(9), Check, Tool(4), Loot]);
+    }
+    #[test]
+    fn a_tool_picked_in_play_comes_alone() {
+        let mut l = Layers::default();
+        l.follow(&[3, 4, 5]);
+        l.raise(Loot);
+        let aside = |l: &Layers| [Loot, Check, Tool(3), Tool(4), Tool(5)].into_iter().filter(|x| l.aside(*x)).collect::<Vec<_>>();
+        assert!(aside(&l).is_empty());
+        // 5 is pinned.
+        l.pick(vec![Tool(5)]);
+        l.raise(Tool(3));
+        l.turned(true, Instant::now());
+        assert_eq!(aside(&l), [Loot, Tool(4)]);
+        // Opened from there it comes too, also one that lies in front of all.
+        assert!(l.raise(Loot) && !l.raise(Loot) && aside(&l) == [Tool(4)]);
+        // The next time all are there, as they lay.
+        l.turned(false, Instant::now());
+        l.turned(true, Instant::now());
+        assert!(aside(&l).is_empty());
+        assert_eq!(l.from_below().collect::<Vec<_>>(), [Tool(4), Tool(5), Check, Tool(3), Loot]);
+        // Picked, but the overlay didn't come: opened later it is the usual way.
+        l.pick(vec![]);
+        l.turned(true, Instant::now() + COMES * 2);
+        assert!(aside(&l).is_empty());
+    }
+    /// The filter's window was left open: it comes back with the first opening, under what was picked for that.
+    #[test]
+    fn the_filter_comes_back_under_the_pick() {
+        let mut l = Layers::default();
+        l.follow(&[3, 4]);
+        l.raise(Tool(3));
+        assert_eq!(l.over_the_filter(|x| x == Tool(4)), [Tool(4), Check, Tool(3)]);
+        let over = l.over_the_filter(|_| false);
+        l.raise(Loot);
+        for x in over { l.raise(x); }
+        assert!(l.in_front(Tool(3)));
     }
 }

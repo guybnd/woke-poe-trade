@@ -97,6 +97,7 @@ impl Overlay {
             look::Window::New(kind) => (None, Some(kind.to_owned())),
         };
         self.say(format!("opened from its icon: {}{}", kind.as_deref().unwrap_or("nothing, its window is gone"), if id.is_none() { ", for the first time" } else { "" }));
+        if kind.is_some() { self.picked_in_play(cx) }
         match kind.as_deref() {
             // It brings the overlay up itself.
             Some("woke-loot-filter") => return self.open_loot_at(None, window, cx),
