@@ -697,8 +697,21 @@
  },
  "news": [
   {
+   "id": "native-app",
+   "since": "1.900.0",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "settings",
+   "settingsPage": "Install & updates",
+   "name": "Woke PoE Trade",
+   "note": "New: the whole app is rebuilt. Sign in to pathofexile.com once more. You can go back to the old one here",
+   "show": true
+  },
+  {
    "id": "boss-runs-sevira",
-   "since": "1.330.48",
+   "since": "1.900.0",
    "games": [
     "poe2"
    ],
@@ -1175,6 +1188,11 @@
   }
  ],
  "toolIcons": {
+  "settings": {
+   "name": "",
+   "art": null,
+   "fa": "fa-cog"
+  },
   "woke-boss-runs": {
    "name": "",
    "art": "/images/maven-witness.png",
@@ -1209,11 +1227,6 @@
    "name": "",
    "art": "/images/poe2/exa.png",
    "fa": "fa-search-dollar"
-  },
-  "settings": {
-   "name": "",
-   "art": null,
-   "fa": "fa-cog"
   },
   "woke-pob-builds": {
    "name": "",

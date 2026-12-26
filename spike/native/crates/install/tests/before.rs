@@ -149,6 +149,8 @@ impl Web for Fake {
         Ok(Reply { status: if range.is_some() { 206 } else { 200 }, from: range.map(|r| r.0), body: Box::new(std::io::Cursor::new(part)) })
     }
 }
+/// The last version of today's app: packaging/last-of-today.mjs.
+fn last() -> String { who().over.unwrap().newest.to_string() }
 fn feed(text: &str) -> Fake { Fake { files: [(who().over.unwrap().feed, text.as_bytes().to_vec())].into(), ..Default::default() } }
 
 #[test]
@@ -175,7 +177,7 @@ fn its_own_files_first_then_its_setup_then_a_download() {
     let pc = Pc::new();
     put(&pc.dir.0.join("woke-poe-trade-updater/installer.exe"), TODAYS);
     exchange(&pc.b, &pc.b.before, Some(&pc.b.new)).unwrap();
-    pc.record("1.330.47");
+    pc.record(&last());
     let none = Fake::default();
     ready(&pc, &none).unwrap();
     assert_eq!(way(&pc.root(), &pc.who, &pc.b), Some(Way::Folder));
@@ -190,7 +192,7 @@ fn its_own_files_first_then_its_setup_then_a_download() {
     std::fs::remove_file(&setup).unwrap();
     put(&pc.dir.0.join("woke-poe-trade-updater/installer.exe"), "damaged");
     assert!(ready(&pc, &none).is_err() && way(&pc.root(), &pc.who, &pc.b).is_none());
-    ready(&pc, &Fake { cut: Some(20), ..release("1.330.47") }).unwrap();
+    ready(&pc, &Fake { cut: Some(20), ..release(&last()) }).unwrap();
     assert_eq!(std::fs::read(&setup).unwrap(), TODAYS);
 }
 
@@ -199,7 +201,7 @@ fn a_wrong_download_is_never_kept() {
     let pc = Pc::new();
     exchange(&pc.b, &pc.b.before, Some(&pc.b.new)).unwrap();
     put(&pc.b.root.join("before.json"), "{}");
-    let mut web = release("1.330.47");
+    let mut web = release(&last());
     web.files.iter_mut().filter(|f| f.0.ends_with(".exe")).for_each(|f| f.1[5] ^= 1);
     assert!(matches!(ready(&pc, &web), Err(Fail::Damaged(_))));
     assert!(way(&pc.root(), &pc.who, &pc.b).is_none() && !pc.b.root.join("before-setup.half").exists());
@@ -212,9 +214,9 @@ fn an_older_one_goes_back_to_the_newest() {
     put(&pc.dir.0.join("woke-poe-trade-updater/installer.exe"), "an old setup");
     exchange(&pc.b, &pc.b.before, Some(&pc.b.new)).unwrap();
     pc.record("1.330.9");
-    assert_eq!(offered(&pc.root(), &pc.who, None), Some(v("1.330.47")));
+    assert_eq!(offered(&pc.root(), &pc.who, None), Some(v(&last())));
     assert_eq!(way(&pc.root(), &pc.who, &pc.b), None);
-    ready(&pc, &release("1.330.47")).unwrap();
+    ready(&pc, &release(&last())).unwrap();
     assert_eq!(std::fs::read(pc.b.root.join(SETUP)).unwrap(), TODAYS);
     pc.record("1.330.10");
     assert_eq!(offered(&pc.root(), &pc.who, None), Some(v("1.330.10")));
@@ -226,7 +228,7 @@ fn who_had_the_portable_one_or_none() {
     let roaming = pc.dir.0.join("Roaming");
     assert_eq!(offered(&pc.root(), &pc.who, Some(&roaming)), None);
     put(&roaming.join("woke-poe-trade/apt-data/config.json"), "{}");
-    assert_eq!(offered(&pc.root(), &pc.who, Some(&roaming)), Some(v("1.330.47")));
+    assert_eq!(offered(&pc.root(), &pc.who, Some(&roaming)), Some(v(&last())));
 }
 
 #[test]
@@ -260,7 +262,7 @@ fn its_folder_goes_after_two_weeks() {
     put(&pc.dir.0.join("woke-poe-trade-updater/installer.exe"), TODAYS);
     put(&pc.dir.0.join("woke-poe-trade-updater/pending/new.exe"), "native's setup");
     exchange(&pc.b, &pc.b.before, Some(&pc.b.new)).unwrap();
-    pc.record("1.330.47");
+    pc.record(&last());
     before::tidy(&pc.root(), &pc.who, &pc.dir.0);
     assert!(pc.b.before.exists());
     let mut r = record(&pc.root()).unwrap();
@@ -278,7 +280,23 @@ fn the_description_of_today() {
     let w = who();
     let o = w.over.as_ref().unwrap();
     assert_eq!((w.entry(), w.starter().as_str(), w.folder.as_str()), ("800d5147-2814-58fe-a1a2-25d40c5ddaf2", "Woke PoE Trade.exe", "woke-poe-trade"));
-    assert!(o.goes_to(None) == v("1.330.47") && o.oldest == v("1.330.10") && o.skip == v("1.999.999"));
+    assert!(o.goes_to(None) == v(&last()) && o.oldest == v("1.330.10") && o.skip == v("1.999.999"));
     let text = include_str!("../../../packaging/today.json");
     for (a, b) in [("\"1.999.999\"", "\"1.330.40\""), ("woke-poe-trade-updater", ".."), ("Setup-{version}.exe", "Setup.exe")] { assert!(text.contains(a)); assert!(Identity::read(text.replace(a, b).as_bytes()).is_err(), "{b}") }
+}
+
+/// The three descriptions tell of one today's app, and the real one's updates don't hang on GitHub's "latest".
+#[test]
+fn the_real_description() {
+    let read = |t: &str| serde_json::from_str::<serde_json::Value>(t).unwrap();
+    let (real, wine, made_up) = (read(include_str!("../../../packaging/real.json")), read(include_str!("../../../packaging/today.json")), read(include_str!("../../../packaging/move.json")));
+    for k in ["oldest", "newest", "skip"] { assert!(real["over"][k] == wine["over"][k] && real["over"][k] == made_up["over"][k], "{k}: use packaging/last-of-today.mjs") }
+    let mut same = real.clone();
+    for k in ["latest", "releases"] { same[k] = wine[k].clone(); }
+    for k in ["feed", "releases"] { same["over"][k] = wine["over"][k].clone(); }
+    assert_eq!(same, wine, "only the addresses differ");
+    let i = Identity::read(real.to_string().as_bytes()).unwrap();
+    let o = i.over.unwrap();
+    for a in [&i.latest, &i.releases, &o.feed, &o.releases] { assert!(a.starts_with("https://") && a.contains("guybnd/woke-poe-trade"), "{a}") }
+    assert!(!i.latest.contains("releases/latest") && !i.releases.contains("latest") && o.feed.ends_with("/releases/latest/download/latest.yml"));
 }

@@ -26,7 +26,6 @@ mod it {
     use woke_install::{Version, fetch, win};
 
     const WHO: &str = include_str!("../../../packaging/move.json");
-    const OWN: &str = "1.330.47";
 
     fn pc() -> &'static woke_made_up::Pc { woke_made_up::pc().expect("a test build") }
     fn say(line: &str) { let _ = std::fs::File::options().create(true).append(true).open(pc().root.join("today-said.txt")).and_then(|mut f| f.write_all(format!("{line}\n").as_bytes())); }
@@ -98,7 +97,7 @@ mod it {
         let list = format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{}", over.entry);
         let (out, exe) = (dir.join(format!("Uninstall {}.exe", who.name)), dir.join(who.starter()));
         for (n, t) in [
-            ("DisplayName", format!("{} {OWN}", who.name)), ("DisplayVersion", OWN.to_string()), ("DisplayIcon", format!("{},0", exe.display())), ("Publisher", "made up".into()), ("Comments", "The made-up app of the test".into()),
+            ("DisplayName", format!("{} {}", who.name, over.newest)), ("DisplayVersion", over.newest.to_string()), ("DisplayIcon", format!("{},0", exe.display())), ("Publisher", "made up".into()), ("Comments", "The made-up app of the test".into()),
             ("UninstallString", format!("\"{}\" /currentuser", out.display())), ("QuietUninstallString", format!("\"{}\" /currentuser /S", out.display())),
         ] { set(&list, n, &t)? }
         let places = format!(r"Software\{}", over.entry);
@@ -118,7 +117,7 @@ mod it {
         let text = fetch::read(&*web, &over.feed, 1 << 20)?;
         let text = String::from_utf8_lossy(&text).into_owned();
         let v = Version::read(line(&text, "version:")).ok_or("no version")?;
-        if v <= Version::read(OWN).unwrap() { return Err("nothing newer".into()) }
+        if v <= over.newest { return Err("nothing newer".into()) }
         let skip = std::fs::read(pc().roaming.join(&over.data).join("apt-data/woke-rollback.json")).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).and_then(|j| Version::read(j["skip"].as_str()?));
         if skip.is_some_and(|s| v <= s) { return Err(format!("{v} is skipped")) }
         if line(&text, "stagingPercentage:") == "0" { return Err(format!("{v} isn't given out")) }

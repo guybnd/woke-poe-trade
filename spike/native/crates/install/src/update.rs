@@ -7,7 +7,7 @@
 use crate::fetch::{Remote, Web, read};
 use crate::identity::Identity;
 use crate::layout::{Note, Ready, Root, State};
-use crate::pack::{Fail, LIST, LIST_MOST, Manifest, Watch, stage};
+use crate::pack::{Fail, LIST, LIST_MOST, Manifest, Watch, given_to, stage};
 use crate::rules::{self, Closed, Playing, Verdict};
 use crate::{Version, now_ms};
 use serde_json::{Value, json};
@@ -84,6 +84,9 @@ pub struct Updater {
     jobs: Mutex<Sender<Job>>,
     /// The first wait after a broken download.
     pub(crate) wait: Duration,
+    /// 10 minutes. Before the app restarts by itself for an update, an answer older than this is
+    /// asked for again: the release may have been stopped since.
+    fresh: Duration,
 }
 
 /// The note over the game, from the state the pages get: the version that waits,
@@ -122,7 +125,7 @@ impl Updater {
             auto, while_playing, info: json!({ "state": "initial" }), downloaded: None, found: None, fetching: false, checking: false, checked: None, waits_for_start: None, lost: stuck, phase: Phase::Idle, target: None, leaves: false,
             progress: None, error: None, told: Instant::now(), restarting: false, game_seen: Instant::now(), verdict: None, stop: Arc::default(),
         };
-        let this = Arc::new(Updater { root, app, web, who, current, started: Instant::now(), reopened: crate::guard::join().is_some_and(|h| h.reopened), now: Mutex::new(now), turn: Condvar::new(), jobs: Mutex::new(send), wait });
+        let this = Arc::new(Updater { root, app, web, who, current, started: Instant::now(), reopened: crate::guard::join().is_some_and(|h| h.reopened), now: Mutex::new(now), turn: Condvar::new(), jobs: Mutex::new(send), wait, fresh: wait * 600 });
         let weak = Arc::downgrade(&this);
         let work = std::thread::Builder::new().name("woke-update".into()).spawn(move || {
             let mut due = Instant::now() + EVERY;
@@ -273,7 +276,9 @@ impl Updater {
             n.checking = true;
             if n.downloaded.is_none() { drop(n); self.set(json!({ "state": "checking-for-update" })) }
         }
-        let found = read(&*self.web, &self.who.latest, LIST_MOST).and_then(|t| Manifest::read(&t));
+        let found = read(&*self.web, &self.who.latest, LIST_MOST).and_then(|t| Ok((Manifest::read(&t)?, given_to(&t)?)));
+        let given = match &found { Ok((m, share)) if m.version > self.current => self.root.is_given(*share), _ => true };
+        let found = found.map(|(m, _)| m);
         let skip = self.root.state().skip;
         let (mut info, mut fetch) = (None, None);
         {
@@ -285,11 +290,11 @@ impl Updater {
                     // An update already here still goes in.
                     if n.downloaded.is_none() { info = Some(json!({ "state": "error", "checkedAt": now_ms(), "why": if e.starts_with("Couldn't connect") { "Couldn't reach GitHub. Check the connection and try again." } else { e } })) }
                 }
-                Ok(m) if m.version <= self.current || Some(m.version) <= skip => {
+                Ok(m) if m.version <= self.current || Some(m.version) <= skip || !given => {
                     n.found = None;
-                    // A release that was pulled doesn't go in.
+                    // A release that was pulled or stopped doesn't go in.
                     let pulled = n.downloaded.take();
-                    let skipped = (m.version > self.current).then_some(m.version);
+                    let skipped = (m.version > self.current && Some(m.version) <= skip).then_some(m.version);
                     let mut i = json!({ "state": "update-not-available", "checkedAt": now_ms() });
                     if let Some(s) = skipped { i["skipped"] = json!(s) }
                     info = Some(i);
@@ -389,6 +394,7 @@ impl Updater {
         let (Some(what), true) = (what, own) else { return };
         let (auto, while_playing, seen) = { let n = self.now(); (n.auto, n.while_playing, n.game_seen) };
         if !back && !(self.reopened && !while_playing) && let Some(why) = rules::also_playing(Playing { game: self.app.game_runs(), auto, while_playing, in_use: self.app.in_use(), up: self.started.elapsed(), unused: self.app.unused_for() }) {
+            if self.asked_again() { return }
             self.app.notify(&format!("Updating to {what}"), "The overlay closes and starts again.");
             return self.restart(&format!("Installing {what}: {why}"));
         }
@@ -398,9 +404,17 @@ impl Updater {
         let verdict = rules::when_closed(Closed { auto: auto || back, game, since, in_use: self.app.in_use() });
         let words = if back { format!("Going back to {what}") } else { format!("{what} downloaded") };
         if self.now().verdict.replace(verdict) != Some(verdict) { self.log(format!("info [Updater] {words}: {}.", verdict.words())) }
+        if verdict == Verdict::Install && !back && self.asked_again() { return }
         // Once more, right before: the game may have started in the meantime.
         if verdict != Verdict::Install || self.app.game_runs() != Some(false) { return }
         self.restart(&if back { format!("Going back to {what}: Path of Exile is closed") } else { format!("Installing {what}: Path of Exile is closed") });
+    }
+    /// True: the last answer was old, so it was asked again, and the next turn decides by the new one.
+    /// No connection leaves the update as it was.
+    fn asked_again(&self) -> bool {
+        let old = self.now().checked.is_none_or(|c| c.elapsed() >= self.fresh);
+        if old { self.check(); self.send(Job::Try) }
+        old
     }
     fn restart(&self, why: &str) {
         {

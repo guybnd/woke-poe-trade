@@ -391,6 +391,64 @@ fn a_pulled_release_does_not_go_in() {
     assert_eq!(pc.root.choose().unwrap(), Some(v("1.0.0")));
 }
 
+impl Pc {
+    /// The newest release goes to so many of 100.
+    fn share(&self, n: Value) {
+        let mut f = self.server.files.lock().unwrap();
+        let list = f.get_mut(&format!("/latest/{LIST}")).unwrap();
+        let mut feed: Value = serde_json::from_slice(list).unwrap();
+        feed["share"] = n;
+        *list = serde_json::to_vec(&feed).unwrap();
+    }
+    /// What a check says, by hand as by itself.
+    fn asks(&self) -> Value { let (u, _) = self.open(true); let a = u.answer("update-check", &Value::Null).unwrap().unwrap(); u.end(); a }
+}
+
+#[test]
+fn a_release_reaches_its_share_and_who_has_it_keeps_it() {
+    let pc = Pc::new();
+    pc.share(json!(0));
+    assert_eq!(pc.asks(), json!({ "kind": "up-to-date", "current": "1.0.0" }));
+    assert_eq!(pc.root.state().place, None, "nobody's turn: no place is needed");
+    pc.share(json!(20));
+    pc.asks();
+    let place = pc.root.state().place.expect("a place in the line");
+    assert!((0. ..100.).contains(&place));
+    // It never changes, whatever the share does.
+    for share in [1, 20, 50, 99] {
+        pc.root.change(|s| (s.ready, s.place) = (None, Some(place))).unwrap();
+        pc.share(json!(share));
+        let got = pc.asks()["kind"] != "up-to-date";
+        assert_eq!((got, pc.root.state().place), (place < share as f64, Some(place)), "{share}");
+    }
+    for (place, share, given) in [(19.99, 20, true), (20., 20, false), (0., 1, true), (99.99, 100, true), (0., 0, false)] {
+        pc.root.change(|s| s.place = Some(place)).unwrap();
+        assert_eq!(pc.root.is_given(share as f64), given, "{place} of {share}");
+    }
+    // Anything else in its place gives it to nobody.
+    for bad in [json!("20"), json!(-1), json!(101), json!(null)] { pc.share(bad); assert_eq!(pc.asks()["kind"], "error") }
+}
+
+#[test]
+fn a_stopped_release_does_not_go_in_though_it_waits() {
+    let pc = Pc::new();
+    let (u, app) = pc.open(true);
+    app.used.store(false, Relaxed);
+    *app.game.lock().unwrap() = Some("PathOfExile.exe");
+    u.begin();
+    reaches(&u, "update-downloaded");
+    pc.share(json!(0));
+    std::thread::sleep(Duration::from_millis(700));
+    // The game closes, and before it restarts for the update the app asks once more by itself.
+    *app.game.lock().unwrap() = None;
+    u.set_while_playing(false);
+    reaches(&u, "update-not-available");
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(app.restarts.load(Relaxed), 0);
+    assert_eq!(pc.root.choose().unwrap(), Some(v("1.0.0")));
+    u.end();
+}
+
 #[test]
 fn a_ready_version_that_lost_a_file_is_left_and_never_loops() {
     let pc = Pc::new();

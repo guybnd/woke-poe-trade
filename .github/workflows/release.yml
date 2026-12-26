@@ -12,6 +12,8 @@ on:
   push:
     tags:
       - 'v*'
+      # The native app's numbers, 1.900.0 to 1.999.x: native-release.yml makes those.
+      - '!v1.9[0-9][0-9].*'
   workflow_dispatch:
     inputs:
       notes:
@@ -47,6 +49,10 @@ jobs:
         version=$(node -p "require('./main/package.json').version")
         if [[ "$GITHUB_REF" == refs/tags/* && "v$version" != "$GITHUB_REF_NAME" ]]; then
           echo "Tag $GITHUB_REF_NAME does not match main/package.json version $version"
+          exit 1
+        fi
+        if [[ "$version" =~ ^1\.9[0-9]{2}\. ]]; then
+          echo "Version $version is one of the native app's numbers (native-release.yml). Today's app never has one."
           exit 1
         fi
         # major.LEAGUE.patch: 3.30 is 1.330.x, a 4.0 league 1.400.x (DEVELOPING.md).

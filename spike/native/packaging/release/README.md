@@ -1,0 +1,99 @@
+# Releasing the native app
+
+Nothing here publishes by itself. Every command that could says first what it would change, and does it only with
+the words `publish native <version>` typed behind it. Each release needs Guy's yes.
+
+| File | What it does |
+|---|---|
+| `make.sh <version> <folder> [<version before>]` | builds and checks every file of a release from this checkout |
+| `verify.mjs <folder> <version> [<version before>]` | opens each file: right sums, no lock of a test build, given to 0 of 100 |
+| `rollout.mjs …` | who gets it: testers, shares, stop, withdraw, the Discord post, status |
+| `try.mjs`, `stand-in.mjs` | the whole rollout on this PC with 100 players and today's own updater; nothing leaves the PC |
+| `notes.md` | the text of the GitHub release |
+| `../real.json` | the real app: its names and addresses. `../last-of-today.mjs` sets the last version of today's app |
+| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with the signed build record. By hand only |
+
+## The number
+
+**1.900.0**, then 1.900.1 and so on. Today's updater only takes a higher number than its own, and after going back it
+skips everything up to 1.999.999. Today's app counts `1.<league>.<patch>`: 1.330 now, 1.331 with the next league, 1.400
+with a 4.0. 1.900 is above all of those and below the skip. `release.yml` refuses 1.9xx, `make.sh` refuses anything else.
+
+## Native's own updates
+
+`https://raw.githubusercontent.com/guybnd/woke-poe-trade/native-feed/native.json`: one file on a branch of its own,
+`native-feed`, which holds nothing else. It is the newest release's `native.json` with `share` beside it: how many of
+100 players get it. 0 is stop. It doesn't move with GitHub's "latest release", and its history shows every change.
+
+- Who can change it: whoever may push to the repository. `rollout.mjs` never forces, so two changes at once can't
+  overwrite each other. A change is seen within 5 minutes of GitHub's cache, then at each app's next check:
+  its start, or 6 hours after the last one. Before an app restarts by itself for an update it asks once more.
+- It doesn't answer, or is lost for a while: the app works as before, stays on its version, says so only in
+  Settings, and asks again. An update already downloaded still goes in.
+- It is lost for good (the repository or the account): the address is in every installed copy, so those stay on their
+  version until the player runs a new setup by hand. The releases themselves are in the same place, so a second
+  address elsewhere wouldn't help. While it still answers, an update can bring a new address.
+- What a stop can't do: a version that was downloaded before the stop goes in when the app starts before its next check.
+
+Today's players get native from `latest.yml` on the release GitHub calls "latest", with `stagingPercentage`.
+So there are two shares, one for each app, and `stop` sets both to 0.
+
+## The first release
+
+1. The laptop's check has passed on real Windows (`../folder.sh`, `test-installer.exe --first`).
+2. Master has this folder and `native-release.yml`: GitHub starts a workflow only from there. Its version of
+   `release.yml` and `discord-release.yml` leave native's tags alone; `rollout.mjs` looks before it makes the tag.
+3. A dry run: Actions › Native release › Run workflow, version `1.900.0`, the words left empty. Nothing is kept.
+4. The same with the words `publish native 1.900.0`: a **pre-release** with the setup, and the feed. No app looks at it.
+
+Then by hand, each line first without `--word`:
+
+```sh
+R="node spike/native/packaging/release/rollout.mjs"
+$R status
+$R today 1.900.0 20  --word "publish native 1.900.0"   # native becomes "latest" here
+$R today 1.900.0 50  --word "publish native 1.900.0"
+$R today 1.900.0 100 --word "publish native 1.900.0"
+$R announce 1.900.0  --word "publish native 1.900.0"   # refuses below 100
+```
+
+Any other share works the same way (`today 1.900.0 5`). From 20 on, the website's and README's Download leads to
+native too: a setup run by hand never asks for a share.
+
+| Step | Players | Go on when |
+|---|---|---|
+| Testers | 2 to 4, by the link | Each moved over from 1.330.47 on a real PC and played an evening. Both games were played. One went back and came again. Sign-in, Net worth, the loot filter and price checks work. No crash report |
+| 20 | about 6 of 30 | A day has passed. The setup was downloaded about that often (`status` on GitHub's release page). Nobody was left without a working app, nobody lost anything they had saved, and no fault without an answer |
+| 50 | about 15 | Another day, the same, and somebody of the new ones plays the other game |
+| 100 | everybody | The post goes out when it has been at 100 for some hours |
+
+That is 3 to 4 days from testers to everybody. Players who wait keep 1.330.47 with its faults, so don't rest on a step
+that is fine. The app sends nothing home: a fault is seen only when a player says so, or in the download counts.
+
+**Stop at once** when an app doesn't open, something saved is gone, a filter in the game is changed wrongly, or two
+players report the same crash.
+
+## When it goes wrong
+
+```sh
+$R stop 1.900.0     --word "publish native 1.900.0"    # nobody new gets it, from either app
+$R withdraw 1.900.0 --word "publish native 1.900.0"    # also: 1.330.47 is "latest" again, and Download leads to it
+```
+
+Neither takes native away from who has it. For them:
+
+- **A better one, under a higher number.** Also when the better one is the code from before: an app never goes to a lower
+  number by itself. `make.sh 1.900.1 <folder> 1.900.0` (or the workflow with "before" filled in), then
+  `testers`, `native 1.900.1 20` and `100`, and only then `today 1.900.1 <share>`. The order is held by the script.
+- **Back by hand**: Settings › Install & updates, or the icon by the clock.
+- A version that ends badly three times in its first minute goes back by itself.
+
+## Every later release
+
+`native <version> <share>` first, for players who have native; then `today <version> <share>` for those who still
+have today's app, which also makes it "latest". Each release needs its setup and `latest.yml` for them.
+
+## Checks
+
+`node try.mjs <main/node_modules> <today.sh's folder> <today's setup>` plays all of this, wrong words and wrong
+orders too. `cargo test -p woke-install` has the share and the stop inside native.
