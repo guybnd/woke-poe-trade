@@ -11,7 +11,24 @@ const LEFT: f64 = 2_500.;
 const UNDER: f64 = 400.;
 
 /// What the tool has in it; the frame, its title and its close button are drawn for it.
-pub struct Popped { pub title: String, /** Beside it, smaller. */ pub small: String, pub body: gpui::AnyElement, /** Where you dragged it: its top centre, as shares of the screen. */ pub at: Option<(f32, f32)> }
+pub struct Popped {
+    pub title: String,
+    /// Beside it, smaller.
+    pub small: String,
+    pub body: gpui::AnyElement,
+    /// Where you dragged it: its top centre, as shares of the screen.
+    pub at: Option<(f32, f32)>,
+    /// As big as you made it.
+    pub size: Option<PopSize>,
+    /// The cog in its title: what the tool hears of a click on it, and its tooltip.
+    pub cog: Option<(&'static str, &'static str)>,
+}
+/// `tall`: at least so high. None: as high as what is in it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PopSize { pub wide: f32, pub tall: Option<f32> }
+impl PopSize {
+    pub fn new(wide: f32, tall: Option<f32>) -> PopSize { PopSize { wide: wide.clamp(340., 960.).round(), tall: tall.filter(|t| *t > 0.).map(|t| t.min(600.).round()) } }
+}
 /// `again`: when it says something else by itself.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Bar { pub at: Option<(f32, f32)>, pub again: Option<f64> }

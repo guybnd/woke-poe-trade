@@ -580,6 +580,47 @@ fn after(p: &mut Play) {
     let now = p.r.at("summary");
     assert!((f32::from(now.left() - b.left()) - 500.).abs() < 2. && (f32::from(now.top() - b.top()) + 200.).abs() < 2., "{b:?} {now:?}");
     p.r.shot("after-moved");
+    // Its corner makes it bigger, from the middle, and it stays so.
+    let (b, grip) = (now, p.r.at("summary-grip").center());
+    p.r.drag(grip, grip + point(px(60.), px(80.)));
+    p.until("the size kept", |s, a| s.desk.after_size.is_some() && a.settings()["widgets"][0]["chipSize"]["h"].is_number());
+    let now = p.r.at("summary");
+    assert!((f32::from(now.size.width - b.size.width) - 120.).abs() < 2. && (f32::from(now.size.height - b.size.height) - 80.).abs() < 2. && (now.center().x - b.center().x).abs() < px(2.), "{b:?} {now:?}");
+    p.r.shot("after-big");
+    // Sideways only, its height stays; back up to what is in it, that is its height.
+    let grip = p.r.at("summary-grip").center();
+    p.r.drag(grip, grip + point(px(-60.), px(4.)));
+    p.until("narrower", |s, _| s.desk.after_size.is_some_and(|z| (z.wide - f32::from(b.size.width)).abs() < 2.));
+    assert!((p.r.at("summary").size.height - now.size.height).abs() < px(2.));
+    let grip = p.r.at("summary-grip").center();
+    p.r.drag(grip, grip + point(px(0.), px(-150.)));
+    p.until("lower", |s, _| s.desk.after_size.is_some_and(|z| z.tall.is_some_and(|t| t < 200.)));
+    assert!((p.r.at("summary").size.height - b.size.height).abs() < px(2.));
+    // Its cog says what can be done with it. Turned off there, Undo brings it back.
+    let shown = |s: &Value| s["widgets"][0]["afterMap"] != false;
+    p.r.click("summary-cog");
+    p.r.wait("pop-off");
+    p.r.shot("after-cog");
+    p.r.click("pop-off");
+    p.until("turned off", |s, a| !s.desk.after && !shown(&a.settings()));
+    p.r.gone("summary");
+    p.r.shot("after-off");
+    p.r.click("button undo");
+    p.until("on again", |s, a| s.desk.after && shown(&a.settings()));
+    // Its settings.
+    let said: std::rc::Rc<std::cell::RefCell<Vec<String>>> = Default::default();
+    let hear = said.clone();
+    p.r.with(|_, _, cx| cx.subscribe(&d, move |_, _, e: &woke_dock::play::PlayEvent, _| if let woke_dock::play::PlayEvent::Settings(to) = e { hear.borrow_mut().push(to.clone()) }).detach());
+    let again = |p: &mut Play| { on(p, false); p.r.with(|_, _, cx| d.update(cx, |d, cx| d.with(cx, |c| { c.world.pop("session-analytics", 60_000.); c.act("session-analytics", "bar-left", "") }))); p.r.wait("summary"); state(p, true) };
+    again(p);
+    assert!(p.r.find("pop-off").is_none());
+    p.r.click("summary-cog");
+    p.r.wait("pop-settings");
+    p.r.click("pop-settings");
+    p.r.gone("summary");
+    assert_eq!(*said.borrow(), [KIND]);
+    state(p, false);
+    again(p);
     // A click takes it away and opens nothing.
     p.r.click("summary");
     p.r.gone("summary");

@@ -14,6 +14,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Duration;
+use woke_dock::play::PopSize;
 use woke_feature::{Cx, Lane};
 use woke_net::prices::units::Rates;
 use woke_play::areas::Rules;
@@ -37,6 +38,7 @@ pub struct Shown {
     pub after: bool,
     pub after_secs: f64,
     pub after_at: Option<(f32, f32)>,
+    pub after_size: Option<PopSize>,
     /// The bar over the game, and the strategy run that goes on.
     pub glance: Glance,
     pub run: Option<Arc<RunNow>>,
@@ -65,7 +67,7 @@ pub struct Shown {
 impl Default for Shown {
     fn default() -> Shown {
         Shown {
-            league: String::new(), rules: Arc::new(Rules::poe1()), rates: Rates::default(), time: RateTime::default(), range: Range::League, vaults: false, after: true, after_secs: AFTER_SECS, after_at: None, glance: Glance::default(), run: None, title: None, hotkey: None, open: false, gains: Arc::default(), sold: None,
+            league: String::new(), rules: Arc::new(Rules::poe1()), rates: Rates::default(), time: RateTime::default(), range: Range::League, vaults: false, after: true, after_secs: AFTER_SECS, after_size: None, after_at: None, glance: Glance::default(), run: None, title: None, hotkey: None, open: false, gains: Arc::default(), sold: None,
             farmed: Arc::default(), farming: None, farming_error: String::new(), exported: String::new(), mods: None, mods_key: None,
         }
     }
@@ -100,6 +102,7 @@ impl Sessions {
         s.time = RateTime::of(&all);
         (s.range, s.vaults) = (Range::of(&tool["range"]), tool["historySkipped"] == true);
         s.after = tool["afterMap"] != false;
+        s.after_size = tool["chipSize"]["w"].as_f64().map(|w| PopSize::new(w as f32, tool["chipSize"]["h"].as_f64().map(|h| h as f32)));
         (s.after_secs, s.after_at) = (tool["chipSeconds"].as_f64().filter(|n| *n >= 0.).unwrap_or(AFTER_SECS), glance::spot(&tool["chipPos"]));
         s.glance = Glance::of(&tool);
         (s.title, s.hotkey) = (word(&tool["wmTitle"]), word(&tool["hotkey"]));

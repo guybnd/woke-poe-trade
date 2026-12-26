@@ -193,7 +193,7 @@ pub fn sessions(_: bool) -> Page {
     let fields = tool("glanceFields").or(json!(["map", "time", "maps", "profit", "last"]));
     let (after, bar) = (|see: &See| see.tool()["afterMap"] != false, |see: &See| see.tool()["glance"] != false);
     Page::new("woke-session-analytics").part("After a map", vec![
-        Row::switch("after", "Summary after each map", tool("afterMap"), true).hint("When you leave a map: its time against your usual, deaths and what you met, over the game. A click dismisses it. Drag it to move it."),
+        Row::switch("after", "Summary after each map", tool("afterMap"), true).hint("When you leave a map: its time against your usual, deaths and what you met, over the game. A click dismisses it. Drag it to move it, and its corner to resize it. Its cog turns it off too."),
         Row::pick("after-stays", "It stays", tool("chipSeconds"), 8, numbers(&[(5, "5 s"), (8, "8 s"), (15, "15 s"), (30, "30 s"), (0, "Until the next map")])).when(after),
     ]).part("During a map", vec![
         Row::switch("bar", "Progress bar", tool("glance"), true).hint("A thin line over the game: the map you're in, its time so far, and this session. While you play, clicks go through it. Open the overlay to drag it."),
