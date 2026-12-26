@@ -5,7 +5,7 @@ use crate::text::{one_line, plain, rank, small, starts};
 use serde::Deserialize;
 use std::collections::HashSet;
 use woke_core::data::Namespace;
-use woke_net::prices::special::{Hit, Tier, VisceraTable};
+use woke_net::prices::special::{Hit, Tier, VisceraTable, at_weakest};
 use woke_net::related::locale_cmp;
 use woke_search_rows::{Row, Tip};
 
@@ -88,7 +88,7 @@ pub fn viscera_text(w: &World, name: &str, effect: Option<&str>) -> Option<Strin
         let pool = if fits.is_empty() { v.tiers.iter().collect() } else { fits };
         pool.iter().find(|t| t.label == "Med").or(pool.first()).copied()
     })?;
-    let lines = tier.text.split('\n').map(|l| weakest(w, l)).collect::<Vec<_>>().join("\n");
+    let lines = tier.text.split('\n').map(|l| at_weakest(&w.data, l, true)).collect::<Vec<_>>().join("\n");
     Some(format!("Item Class: Viscera\n{name}\n--------\n{}\n--------\n{{ Implicit Modifier }}\n{lines}\n--------\nTake this to the Wickerman in a town or hideout to attach it.", v.slot))
 }
 /// An effect's first line without its numbers.
@@ -96,17 +96,6 @@ fn shape(text: &str) -> String {
     let line = re!(r"\+([\d(#])").replace_all(text.split('\n').next().unwrap_or(""), "$1").into_owned();
     plain(&re!(r"\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)|-?\d+(?:\.\d+)?").replace_all(&line, "#"))
 }
-/// "(10-15)%" as an advanced copy has it, "10(10-15)%". The weaker end isn't
-/// always the first: "(30-20)% reduced" is written best first.
-fn weakest(w: &World, line: &str) -> String {
-    let range = re!(r"(-?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)");
-    let ends = |last: bool| -> f64 { range.captures_iter(line).map(|c| c[if last { 3 } else { 2 }].parse::<f64>().unwrap_or(0.) * if c[1].is_empty() { 1. } else { -1. }).sum() };
-    let matched = re!(r"\d+(?:\.\d+)?").replace_all(&range.replace_all(line, "#"), "#").into_owned();
-    let better = w.data.stat_by_match(&matched).or_else(|| w.data.stat_by_match(&range.replace_all(line, "#"))).map_or(0., |(s, m)| s.better as i8 as f64 * if m.negate == Some(true) { -1. } else { 1. });
-    let last = better * (ends(false) - ends(true)) > 0.;
-    range.replace_all(line, |c: &regex::Captures| format!("{0}{1}({0}{2}-{0}{3})", &c[1], &c[if last { 3 } else { 2 }], &c[2], &c[3])).into_owned()
-}
-
 // ---- Templar Vaults ----
 
 #[derive(Deserialize, Default)]

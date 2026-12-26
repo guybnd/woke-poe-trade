@@ -29,7 +29,9 @@ pub fn takes_copy(game: Game, text: &str) -> bool {
 
 /// "+(10-20) to Strength" rolled at the middle of its range: "+15(10-20) to Strength". Craft's Divine Orb reads the range.
 pub fn typical_roll(line: &str) -> String {
-    re!(r"\((-?[0-9]+(?:\.[0-9]+)?)-(-?[0-9]+(?:\.[0-9]+)?)\)").replace_all(line, |c: &regex::Captures| {
+    // "-(30-20)%" has its minus outside: the game writes "-25(-30--20)%".
+    let line = re!(r"-\(([0-9]+(?:\.[0-9]+)?)-([0-9]+(?:\.[0-9]+)?)\)").replace_all(line, "(-$1--$2)");
+    re!(r"\((-?[0-9]+(?:\.[0-9]+)?)-(-?[0-9]+(?:\.[0-9]+)?)\)").replace_all(&line, |c: &regex::Captures| {
         let mid = (n(&c[1]) + n(&c[2])) / 2.;
         let mid = if c[0].contains('.') { round(mid * 10.) / 10. } else { round(mid) };
         format!("{}{}", num(mid), &c[0])
@@ -64,4 +66,13 @@ pub fn takes_entry(game: Game, info: &BaseType, base: Option<&BaseType>) -> bool
 pub fn entry_text(info: &BaseType, file: &ModFile, stats: &Stats) -> Option<String> {
     let category = info.craftable.as_ref()?.category.as_str();
     Some(craft_bases([info], file, stats).first().map_or_else(|| base_text(&info.ref_name, &item_class(file.game, category)), |b| b.copy(BASE_LEVEL)))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_typical_roll_keeps_a_minus_outside() {
+        assert_eq!(super::typical_roll("+(10-20) to Strength"), "+15(10-20) to Strength");
+        assert_eq!(super::typical_roll("-(30-20)% to Fire Resistance"), "-25(-30--20)% to Fire Resistance");
+    }
 }

@@ -8,6 +8,8 @@ use serde::Deserialize;
 use std::path::Path;
 use std::sync::LazyLock;
 use woke_core::GameData;
+use woke_core::parser::modifiers::ModifierType;
+use woke_core::parser::stats::{ParsedStat, parse_stat};
 
 // ---- Viscera ----
 
@@ -107,6 +109,8 @@ fn effect_shape(text: &str) -> String {
 fn re(text: &str) -> Regex { Regex::new(text).expect("a fixed pattern") }
 static RANGE_OR_NUMBER: LazyLock<Regex> = LazyLock::new(|| re(r"(-?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)|-?\d+(?:\.\d+)?"));
 static RANGE: LazyLock<Regex> = LazyLock::new(|| re(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)"));
+/// With a minus outside of it.
+static SIGNED_RANGE: LazyLock<Regex> = LazyLock::new(|| re(r"(-?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)"));
 /// An advanced copy's "9(8-12)".
 static ROLLED: LazyLock<Regex> = LazyLock::new(|| re(r"(\d)\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)"));
 static NUMBER: LazyLock<Regex> = LazyLock::new(|| re(r"-?\d+(?:\.\d+)?"));
@@ -173,7 +177,27 @@ pub fn held_tier(data: &GameData, v: &Viscera, name: &str, lines: &[&str]) -> Op
     fits.iter().copied().find(|i| v.tiers[*i].label == word.unwrap_or("Med")).or(fits.first().copied())
 }
 
-/// The item's text as if it held another version, each range at its first number.
+/// A line with each range at its first or last number, "16(14-18)" as an advanced copy
+/// writes it. "-(30-20)" has its sign outside: the game writes "-20(-30--20)".
+fn rolled_at(line: &str, last: bool, advanced: bool) -> String {
+    SIGNED_RANGE.replace_all(line, |m: &regex::Captures| {
+        let (minus, a, b) = (&m[1], &m[2], &m[3]);
+        let roll = format!("{minus}{}", if last { b } else { a });
+        if advanced { format!("{roll}({minus}{a}-{minus}{b})") } else { roll }
+    }).into_owned()
+}
+/// Each range at its weakest roll, so a search from it finds the whole range. Which end that is depends on
+/// the stat: "(30-20)% reduced" is written best first, "(15-10)% slower" worst first.
+pub fn at_weakest(data: &GameData, line: &str, advanced: bool) -> String {
+    let read = |last| parse_stat(data, &rolled_at(line, last, true), false, ModifierType::Implicit, None).ok().flatten();
+    let last_is_weaker = match (read(false), read(true)) {
+        (Some(ParsedStat { stat, roll: Some(first), .. }), Some(ParsedStat { roll: Some(last), .. })) => f64::from(stat.better as i8) * (first.value - last.value) > 0.,
+        _ => false,
+    };
+    rolled_at(line, last_is_weaker, advanced)
+}
+
+/// The item's text as if it held another version, each range at its weakest roll.
 pub fn other_tier_text(data: &GameData, v: &Viscera, raw: &str, from: usize, to: usize) -> Option<String> {
     let (held, want) = (v.tiers.get(from)?, v.tiers.get(to)?);
     let raw = raw.replace("\r\n", "\n");
@@ -184,7 +208,7 @@ pub fn other_tier_text(data: &GameData, v: &Viscera, raw: &str, from: usize, to:
         at.push(lines.iter().enumerate().position(|(k, l)| !at.contains(&k) && line_matches(data, t, l.trim()))?);
     }
     at.sort_unstable();
-    let rolled = RANGE.replace_all(&want.text, if advanced { "$1($1-$2)" } else { "$1" }).into_owned();
+    let rolled = want.text.split('\n').map(|l| at_weakest(data, l, advanced)).collect::<Vec<_>>().join("\n");
     let mut out: Vec<String> = lines.iter().enumerate().filter(|(k, _)| !at[1..].contains(k)).map(|(k, l)| if k == at[0] { rolled.clone() } else { l.to_string() }).collect();
     let named = out.iter().position(|l| !l.starts_with("Item Class:") && !l.starts_with("Rarity:") && !l.trim().is_empty());
     if let Some(i) = named && out[i].trim().to_lowercase().ends_with(&v.name.to_lowercase()) { out[i] = v.tier_name(to) }
