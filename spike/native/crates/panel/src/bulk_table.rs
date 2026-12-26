@@ -5,7 +5,7 @@ use super::listing_words as words;
 use super::ninja::{About, coin_file};
 use super::no_answer::{Slow, silent_strip};
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, Entity, EventEmitter, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Subscription,
+    AnyElement, ClickEvent, Context, Div, Entity, EventEmitter, MouseButton, Pixels, Rgba, SharedString, Stateful, Subscription,
     Window, div, prelude::*, px,
 };
 use std::collections::HashMap;
@@ -51,9 +51,9 @@ pub enum BulkEvent {
     /// Paste this into the game's chat and send it. The app says so if it never went out.
     Whisper { text: String },
     /// The word for who is searched was clicked here: open its menu.
-    OnlineMenu(Point<Pixels>),
+    OnlineMenu(gpui::Bounds<Pixels>),
     /// The mouse came onto it or left it.
-    OnlineHover(bool, Point<Pixels>),
+    OnlineHover(bool, gpui::Bounds<Pixels>),
     /// A map's Exchange chip or "Back to listings".
     Back,
     /// This trade site page, in the app or the browser as the player set it.
@@ -115,6 +115,7 @@ pub struct BulkTable {
     pub(crate) save: Option<(bool, super::save_box::SaveAt)>,
     /// Who is searched, and whether that is narrower than most would want.
     pub(crate) who: (SharedString, bool),
+    who_at: super::online::Spot,
 }
 impl EventEmitter<BulkEvent> for BulkTable {}
 
@@ -123,7 +124,7 @@ impl BulkTable {
     pub fn new(about: About, ask: Ask, by_account: bool, cx: &mut Context<Self>) -> Self {
         let mut table = BulkTable {
             side: Side::all(about.poe2())[0], about, ask, by_account, asked: vec![], sides: HashMap::new(), picked: false, searched: false, error: None,
-            whispered: String::new(), retry_at: None, no_answer: false, slow: Slow::new(), again: AskAgain::default(), shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false, save: None, who: ("Online".into(), false),
+            whispered: String::new(), retry_at: None, no_answer: false, slow: Slow::new(), again: AskAgain::default(), shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false, save: None, who: ("Online".into(), false), who_at: Default::default(),
         };
         table.search(cx);
         table
@@ -409,9 +410,9 @@ impl BulkTable {
         let (who, narrow) = self.who.clone();
         let link = self.trade_link();
         bar.child(left.child(div().flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().children(sides))
-            .child(div().placed("bulk-online").flex().items_center().gap(px(3.)).px(px(4.)).cursor_pointer().when(narrow, |d| d.text_color(WARN)).hover(|s| s.text_color(FG)).child(icon('\u{f1da}', px(10.))).child(who)
-                .on_hover(cx.listener(|_, on: &bool, w, cx| cx.emit(BulkEvent::OnlineHover(*on, w.mouse_position() + gpui::point(px(-8.), px(14.))))))
-                .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &MouseDownEvent, _, cx| cx.emit(BulkEvent::OnlineMenu(e.position + gpui::point(px(-8.), px(14.)))))))
+            .child(div().placed("bulk-online").relative().child(super::online::keeps_spot(&self.who_at)).flex().items_center().gap(px(3.)).px(px(4.)).cursor_pointer().when(narrow, |d| d.text_color(WARN)).hover(|s| s.text_color(FG)).child(icon('\u{f1da}', px(10.))).child(who)
+                .on_hover(cx.listener(|this, on: &bool, _, cx| cx.emit(BulkEvent::OnlineHover(*on, this.who_at.get()))))
+                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| cx.emit(BulkEvent::OnlineMenu(this.who_at.get())))))
             .children(map))
             .child({
                 let (this, inside, saved) = (cx.weak_entity(), link.clone(), link.clone());

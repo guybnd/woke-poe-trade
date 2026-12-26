@@ -56,8 +56,21 @@ impl Overlay {
     /// unpinned by a click there until the mouse leaves it.
     pub(super) fn feel(&mut self) {
         let at = match &self.open { Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) if (self.pinned || self.leaves) && !self.covered => Some(self.ground(*right)), _ => None };
+        // An open menu counts as the window, wherever it reaches.
+        let at = at.map(|r| self.check_menu.map_or(r, |m| r.with(m)));
         platform::send(Cmd::Zone(at));
         self.check_area(at.filter(|_| self.rest.takes()));
+    }
+    /// The window's menu opened, moved or shut: the mouse can go onto it without leaving the window.
+    pub(super) fn menu_moved(&mut self, cx: &mut Context<Self>) {
+        let menu = match &self.open { Some(Open { shown: Shown::Window(Checked { view, .. }), .. }) => view.clone().frame(cx, |f| f.menu.get()), _ => None };
+        // It counts in the window's own pixels.
+        let (z, r) = (self.check_zoom() * self.scale, self.rect);
+        let real = |v: Pixels| (f32::from(v) * z) as i32;
+        let menu = menu.map(|m| Rect { x: r.x + real(m.origin.x), y: r.y + real(m.origin.y), w: real(m.size.width), h: real(m.size.height) });
+        if std::mem::replace(&mut self.check_menu, menu) == menu { return }
+        platform::send(Cmd::TrackAlso(menu));
+        self.redrawn();
     }
     /// Tells the window its size, after a check opens and on every resize.
     pub(super) fn stand(&mut self, cx: &mut Context<Self>) {
@@ -72,6 +85,7 @@ impl Overlay {
         let z = self.check_zoom();
         let at = gpui::bounds(point(px(f.left as f32 / z), px(f.top as f32 / z)), size(px(f.width as f32 / z), px(0.)));
         view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.update, v.pin_key, v.craft, v.font) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, update, key, craft, font) });
+        self.menu_moved(cx);
         cx.notify();
     }
 

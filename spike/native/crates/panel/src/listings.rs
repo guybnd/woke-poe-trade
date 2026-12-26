@@ -859,10 +859,10 @@ impl Panel {
         // Until the answer: the dots alone.
         if v.result.is_none() { return bar.into_any_element() }
         let (who, narrow) = self.who(false);
-        let bar = bar.child(div().placed("who").flex().items_center().gap(px(4.)).min_w_0().px(px(4.)).cursor_pointer().text_color(if narrow { WARN } else { DIM }).hover(|s| s.text_color(FG))
+        let bar = bar.child(div().placed("who").debug_selector(|| "who".into()).relative().child(super::online::keeps_spot(&self.who_at)).flex().items_center().gap(px(4.)).min_w_0().px(px(4.)).cursor_pointer().text_color(if narrow { WARN } else { DIM }).hover(|s| s.text_color(FG))
                 .child(Self::icon("\u{f1da}", 10.)).children(woke_ui::places::word(|| who.to_string())).child(div().truncate().child(who))
-                .on_hover(cx.listener(|this, on: &bool, w, cx| this.hover_who(*on, false, w.mouse_position() + gpui::point(px(-8.), px(14.)), cx)))
-                .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_online(e.position + gpui::point(px(-8.), px(14.)), false, cx))));
+                .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_who(*on, false, this.who_at.get(), cx)))
+                .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, _, _, cx| this.open_online(this.who_at.get(), false, cx))));
         let poe2 = self.data.is_poe2();
         let cur = l.query.currency.as_deref();
         bar.child(self.small("bulk-only", l.bulk).tooltip(tip(words::bulk(l.bulk, v.more_pages))).child("Bulk").children(l.said(Spot::Bulk))

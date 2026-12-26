@@ -4,7 +4,8 @@ use woke_ui::beside::Beside as _;
 use woke_ui::places::Placed as _;
 use super::Panel;
 use std::time::Duration;
-use gpui::{AnyElement, Context, Pixels, Point, SharedString, anchored, deferred, div, prelude::*, px};
+use gpui::{AnyElement, Bounds, Context, Pixels, SharedString, anchored, canvas, deferred, div, prelude::*, px};
+use std::{cell::Cell, rc::Rc};
 use woke_price::TradeOptions;
 use woke_ui::look;
 use woke_ui::theme::*;
@@ -18,10 +19,23 @@ const COINS_POE2: [(Option<&str>, &str); 5] = [
     (None, "Any Currency"), (Some("exalted"), "Exalted Orb"), (Some("divine"), "Divine Orb"), (Some("chaos"), "Chaos Orb"), (Some("exalted_divine"), "Exalted or Divine Orbs"),
 ];
 
-pub(crate) struct Online { at: Point<Pixels>, bulk: bool }
-/// Where the mouse is: on the button, on the menu.
+/// How long the mouse may be off both, on its way from the button to the menu.
+const CROSSING: Duration = Duration::from_millis(300);
+/// Between the button and the menu, a pixel of it on the button: the place is rounded to whole pixels. It counts as the menu, so the way there never leaves both.
+const GAP: Pixels = px(5.);
+
+/// `under`: the button.
+pub(crate) struct Online { under: Bounds<Pixels>, bulk: bool }
+/// Where the button was last drawn.
+pub(crate) type Spot = Rc<Cell<Bounds<Pixels>>>;
+/// Drawn in the button: keeps its place in `at`.
+pub(crate) fn keeps_spot(at: &Spot) -> impl IntoElement + use<> {
+    let at = at.clone();
+    canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full()
+}
+/// Where the mouse is: on the button, between it and the menu, on the menu.
 #[derive(Clone, Copy, Default)]
-pub(crate) struct Hover { button: bool, menu: bool }
+pub(crate) struct Hover { button: bool, gap: bool, menu: bool }
 
 impl Panel {
     /// The words on the button, and whether the search is narrower than most would want.
@@ -32,32 +46,36 @@ impl Panel {
         let narrow = matches!(t.listed.as_deref(), Some("1day" | "3days" | "1week")) || t.currency.as_deref().is_some_and(|c| c != "chaos_divine");
         (format!("{word}{league}").into(), narrow)
     }
-    pub(crate) fn open_online(&mut self, at: Point<Pixels>, bulk: bool, cx: &mut Context<Self>) {
-        self.online = Some(Online { at, bulk });
+    pub(crate) fn open_online(&mut self, under: Bounds<Pixels>, bulk: bool, cx: &mut Context<Self>) {
+        self.online = Some(Online { under, bulk });
         cx.notify();
     }
     /// Pointing at the button opens the menu; leaving both shuts it.
-    pub(crate) fn hover_who(&mut self, on: bool, bulk: bool, at: Point<Pixels>, cx: &mut Context<Self>) {
+    pub(crate) fn hover_who(&mut self, on: bool, bulk: bool, under: Bounds<Pixels>, cx: &mut Context<Self>) {
         self.who_hover.button = on;
         if !on { return self.leave_online(cx) }
         if self.online.is_some() { return }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(80)).await;
-            let _ = this.update(cx, |this, cx| if this.who_hover.button && this.online.is_none() { this.open_online(at, bulk, cx) });
+            let _ = this.update(cx, |this, cx| if this.who_hover.button && this.online.is_none() { this.open_online(under, bulk, cx) });
         }).detach();
     }
     #[cfg(test)]
     pub(crate) fn online_is_bulk(&self) -> Option<bool> { self.online.as_ref().map(|o| o.bulk) }
     fn leave_online(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_millis(200)).await;
-            let _ = this.update(cx, |this, cx| if !this.who_hover.button && !this.who_hover.menu { this.shut_online(cx); });
+            cx.background_executor().timer(CROSSING).await;
+            let _ = this.update(cx, |this, cx| if matches!(this.who_hover, Hover { button: false, gap: false, menu: false }) { this.shut_online(cx); });
         }).detach();
     }
     pub(crate) fn shut_online(&mut self, cx: &mut Context<Self>) -> bool {
         self.who_hover = Hover::default();
         let open = self.online.take().is_some();
-        if open { cx.notify() }
+        if open {
+            self.frame.menu.set(None);
+            cx.emit(super::PanelEvent::MenuMoved);
+            cx.notify()
+        }
         open
     }
     #[cfg(test)]
@@ -108,8 +126,16 @@ impl Panel {
                 right.push(pick(word.into(), radio(on), on, word.into(), Box::new(move |t| t.currency = value.map(Into::into)), cx));
             }
         }
-        Some(deferred(anchored().position(o.at).snap_to_window_with_margin(px(8.)).child(woke_ui::parts::moves::came("list comes", woke_ui::parts::moves::popover_comes, 
-            woke_ui::widgets::on_sheet(div().placed("online-menu").occlude().p(px(8.)).flex().gap(px(32.)).body(MD)
-                .child(div().flex().flex_col().gap(px(4.)).children(left)).child(div().flex().flex_col().gap(px(4.)).children(right))).id("online-sheet").on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.menu = *on; if !on { this.leave_online(cx) } })).shuts_beside(cx, |this, cx| this.shut_online(cx))))).with_priority(10).into_any_element())
+        // The app feels the mouse on the menu too, where it reaches past the window.
+        let (drawn, me) = (self.frame.menu.clone(), cx.weak_entity());
+        let tells = canvas(move |b, w, cx| if drawn.replace(Some(b)) != Some(b) {
+            w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.emit(super::PanelEvent::MenuMoved)); });
+        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full();
+        Some(deferred(anchored().position(o.under.bottom_left() - gpui::point(px(0.), px(1.))).snap_to_window_with_margin(px(8.)).child(woke_ui::parts::moves::came("list comes", woke_ui::parts::moves::popover_comes,
+            div().relative().pt(GAP).child(tells).child(woke_ui::widgets::on_sheet(div().placed("online-menu").debug_selector(|| "online-menu".into()).p(px(8.)).flex().gap(px(32.)).body(MD)
+                .child(div().flex().flex_col().gap(px(4.)).children(left)).child(div().flex().flex_col().gap(px(4.)).children(right)))
+                // The sheet keeps the mouse from all behind it, what it lies in too, so each is heard by itself. Nothing in it may do the same.
+                .id("online-sheet").on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.menu = *on; if !on { this.leave_online(cx) } })))
+                .id("online-way").on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.gap = *on; if !on { this.leave_online(cx) } })).shuts_beside(cx, |this, cx| this.shut_online(cx))))).with_priority(10).into_any_element())
     }
 }
