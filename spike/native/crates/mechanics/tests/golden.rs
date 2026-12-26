@@ -41,8 +41,10 @@ fn betrayal_of(what: &str, b: &Value, all: &[Price]) {
     let at = |m: &str| b["config"]["betrayalAt"][m].as_u64().map(|d| d as usize);
     let got = goals.iter().map(|g| { let now = at(&g.member); json!([g.member, g.division, now == Some(g.division), now.map_or("where now?".into(), |d| format!("now {}", betrayal::divisions()[d].0))]) }).collect();
     same(&format!("{what} goals"), got, &b["goals"]);
-    let got = betrayal::members().map(|m| { let (a, text) = betrayal::advice(m, &goals, at); json!([match a { Advice::Move => "move", Advice::Keep => "keep", Advice::Execute => "execute", Advice::Any => "any" }, text]) }).collect();
-    same(&format!("{what} advice"), got, &b["advice"]);
+    let got = betrayal::members().map(|m| { let (a, text) = betrayal::advice(m, &goals, at); json!([match a { Advice::Move => "move", Advice::Keep => "keep", Advice::Any => "any" }, text]) }).collect();
+    // Cut by the owner: what to do with one who stays, and with one who holds a wanted slot.
+    let want = b["advice"].as_array().unwrap().iter().map(|a| match a[0].as_str() { Some("keep") => json!(["keep", ""]), Some("execute") => json!(["any", "Not part of a goal: Interrogate, or take whatever pays most now."]), _ => a.clone() }).collect();
+    same(&format!("{what} advice"), got, &want);
 }
 fn game(poe2: bool) {
     let all = lines(if poe2 { "poe2" } else { "poe1" });

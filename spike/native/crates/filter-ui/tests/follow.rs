@@ -282,7 +282,7 @@ fn a_switch_of_profile_shuts_the_steps(cx: &mut TestAppContext) {
         let id = r.filter.read_with(&r.cx, |f, _| f.profiles.list().iter().map(|p| p["id"].as_u64().unwrap()).find(|id| *id != f.profiles.active()).unwrap());
         r.act(|f, cx| assert!(f.switch_profile(id, cx)));
         assert_eq!((steps(&r), r.sent.borrow().len(), reload(&r).unwrap().new_file), (None, 0, true));
-        assert_eq!(r.last().0, format!("Switched to {}. To use it, in Options › Game, press Reload next to Item Filter.", r.filter.read_with(&r.cx, |f, _| f.profile_name(id))));
+        assert_eq!(r.last().0, format!("Switched to {}. To use it, press Reload next to Item Filter in Options › Game.", r.filter.read_with(&r.cx, |f, _| f.profile_name(id))));
         // The second one goes to the first as well, by itself: no pop-up for that.
         let other = r.filter.read_with(&r.cx, |f, _| f.profiles.list().iter().map(|p| p["id"].as_u64().unwrap()).find(|x| *x != id).unwrap());
         r.act(|f, cx| assert!(f.switch_profile(other, cx)));

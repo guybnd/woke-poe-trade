@@ -2,7 +2,7 @@
 use woke_ui::parts::moves::Folds as _;
 use super::bits::*;
 use super::rows::{Cell, FOUND, Found, Mod, Row, Trial, by_rating};
-use super::{Filter, MapModsWindow, Now, Tab, View, key_of};
+use super::{Filter, MapModsWindow, Now, Tab, View};
 use crate::bonus::{self, Bonus, RowBonus};
 use crate::entry::{next_preset, shared_rating};
 use crate::feature::{Do, List, One};
