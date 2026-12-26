@@ -137,7 +137,8 @@ Most of it can be tried on Linux first, over the same panel with no app around i
     cargo build -p woke-panel --example stand_in
     node tools/test/fake/stand-in.mjs [--game 2] [--only id,id]
 
-`price-check-window/speed` times the native app alone, into `check-times.md` of the run. Beside today's app,
+`price-check-window/speed` times the native app alone, into `check-times.md` of the run, with the app's own part of it
+on a second line: that one doesn't depend on how often Windows shows a picture. Beside today's app,
 item by item, with a verdict at the end (it takes about half an hour):
 
     node tools/compare/run.mjs <today's exe> <native exe> <press exe> samples <out folder> 4 2 today-still,native-still
