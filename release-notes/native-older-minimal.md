@@ -1,1 +1,1 @@
-- Loot filter, item card (Alt + F): it now also says when the game still runs an older version of your filter in which the item's rule was not Minimal, or was. (PoE 1 and PoE 2)
+- Loot filter, item card (Alt + F): it now also tells you when a rule you set to or from Minimal is not in the game yet. (PoE 1 and PoE 2)
