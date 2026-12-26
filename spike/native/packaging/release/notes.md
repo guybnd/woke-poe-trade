@@ -4,7 +4,7 @@
 
 - **Less text:** explanations under settings, lists and switches are gone or behind a hover, and about 120 texts across the app are shorter and clearer.
 - **League mechanics:** the Rules of thumb are rewritten for both games, with real advice for Ritual, Conquerors, Expedition, Abyss and more. Mechanics with nothing useful to say no longer show the section.
-- **Loot filter, chancing bases:** a base now also shows when any one unique a Chance Orb can make on it is worth 50 div or more (you can change the number), so Heavy Belt and Leather Belt are back while Mageblood and Headhunter are dear. They get a gold border, a yellow map icon and a yellow beam.
+- **Loot filter, chancing bases:** a base now also shows when any one unique a Chance Orb can make on it is worth 50 div or more (you can change the number), so Heavy Belt and Leather Belt are back while Mageblood and Headhunter are dear. They get a gold border, a yellow map icon and a yellow beam. This is on for everyone: a PoE 1 filter you already have gains the two belts at its next update, unless you left them out. Everything else you set there stays.
 - **Settings, About:** a "Support Woke PoE Trade" section with a Ko-fi link takes the place of the list of Awakened PoE Trade's Patreon supporters. Awakened PoE Trade is still credited there and on Credits.
 
 ### Fixed in 2.0.2
