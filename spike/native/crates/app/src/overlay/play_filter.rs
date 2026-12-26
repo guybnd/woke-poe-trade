@@ -57,7 +57,7 @@ impl Overlay {
             // The mouse is on its icon: one that was let go is there again by the time it's clicked.
             "near" => { if let Some(f) = &self.filter { drop(f.update(cx, |f, cx| f.show(cx))) } return }
             "step" => return self.filter_key(if arg == "1" { "stricter" } else { "looser" }, window, cx),
-            "open" => { self.open_loot_at(None, window, cx); return self.filter_tab(arg, cx) }
+            "open" => { self.picked_in_play(cx); self.open_loot_at(None, window, cx); return self.filter_tab(arg, cx) }
             // The icon opens the window itself.
             "tab" => return cx.defer_in(window, { let tab = arg.to_string(); move |this, _, cx| this.filter_tab(&tab, cx) }),
             _ => {}
@@ -76,7 +76,7 @@ impl Overlay {
             ("off", _) => f.turn_off_notes(cx),
             _ => {}
         });
-        if edit { self.open_loot_at(None, window, cx) }
+        if edit { self.picked_in_play(cx); self.open_loot_at(None, window, cx) }
     }
     /// The editor's tab a notice is about, by its name.
     fn filter_tab(&mut self, name: &str, cx: &mut Context<Self>) {
