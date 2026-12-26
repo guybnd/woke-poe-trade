@@ -433,7 +433,7 @@ mod troubles {
         let asked: Arc<std::sync::Mutex<Vec<bool>>> = Arc::default();
         let log = asked.clone();
         // Four sellers with four copies each and four with one.
-        let site: Trade = Arc::new(move |req| {
+        let plain: Trade = Arc::new(move |req| {
             if req.path.contains("/search/") {
                 let body: serde_json::Value = serde_json::from_str(req.body.as_deref().unwrap()).unwrap();
                 log.lock().unwrap().push(body.pointer("/query/filters/trade_filters/filters/collapse").is_some());
@@ -446,6 +446,12 @@ mod troubles {
                 json!({ "id": id, "item": { "ilvl": 84, "identified": true }, "listing": { "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": who + 1, "currency": "chaos" },
                     "account": { "name": format!("seller{who}#1234"), "lastCharacterName": "x", "online": {} }, "whisper": "@x hi" } })
             }).collect::<Vec<_>>() }))
+        });
+        // As the real site: every answer says how much it allows. Unsaid, it's one request in 5 seconds, and the second search below may be told to wait.
+        let site: Trade = Arc::new(move |req| {
+            let mut answer = plain(req)?;
+            answer.headers = Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:60:60"), ("X-Rate-Limit-Ip-State", "1:60:0")]);
+            Ok(answer)
         });
         let lines = |p: &Panel| p.listings.as_ref().map_or(0, |l| l.lines());
         let mut o = open(game, &item(game, name), site, |p, _| p, cx);
