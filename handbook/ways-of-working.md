@@ -66,7 +66,7 @@ Release notes and What's new lines are one file per PR so PRs don't conflict. If
 
 ### Perf budgets
 
-Budgets in `testing/perf/budgets.json` (startup JS, all JS, filter weights, overlay heap, RAM) are only ever trimmed, never raised, unless Guy approves. Fit a feature by lazy-loading, sharing or removing code. Measure the packaged build, not dev.
+For the old overlay, by hand only (GitHub no longer checks them): budgets in `testing/perf/budgets.json` (startup JS, all JS, filter weights, overlay heap, RAM) are only ever trimmed, never raised, unless Guy approves. Fit a feature by lazy-loading, sharing or removing code. Measure the packaged build, not dev.
 
 ### Data
 

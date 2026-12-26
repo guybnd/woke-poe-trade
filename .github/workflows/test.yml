@@ -57,7 +57,6 @@ jobs:
     outputs:
       unit: ${{ steps.result.outputs.unit }}
       game: ${{ steps.result.outputs.game }}
-      package: ${{ steps.result.outputs.package }}
       site: ${{ steps.files.outputs.site }}
       # A pull request's own share of the tests (testing/tools/ci-scope.mjs):
       # "all", nothing (""), or a space-separated list. Master runs everything.
@@ -70,7 +69,6 @@ jobs:
       checksOn: ${{ steps.where.outputs.checks }}
       siteOn: ${{ steps.where.outputs.site }}
       smallOn: ${{ steps.where.outputs.small }}
-      windowsOn: ${{ steps.where.outputs.windows }}
       # On GitHub's, as many as this run's tests fill (see the scope step).
       shards: ${{ steps.where.outputs.e2e && '[1]' || steps.scope.outputs.shards || '[1,2,3,4]' }}
       shardCount: ${{ steps.where.outputs.e2e && '1' || steps.scope.outputs.shardCount || '4' }}
@@ -85,12 +83,9 @@ jobs:
     #     run needs.
     #   - The devbox (scripts/devbox-runner), by the repo variable WOKE_DEVBOX.
     #     "spill": the small jobs, and the unit and website jobs when no other run
-    #     has test jobs there. The e2e and performance jobs measure time, and the
-    #     devbox is busy with other work, so GitHub keeps those. "always": every
+    #     has test jobs there. The fake-game tests go by the clock, and
+    #     the devbox is busy with other work, so GitHub keeps those. "always": every
     #     job the PC doesn't take. Anything else is off.
-    #   - The laptop (scripts/windows-runner) takes "Windows package" when its
-    #     heartbeat (WOKE_WINDOWS_SEEN, set only while it is free) is under 150 s
-    #     old and no other run has a job for it.
     # Otherwise, or on an error here, GitHub's runners.
     - id: where
       continue-on-error: true
@@ -99,7 +94,6 @@ jobs:
         REPO: ${{ github.repository }}
         SEEN: ${{ vars.WOKE_PC_SEEN }}
         SLOTS: ${{ vars.WOKE_PC_SLOTS || '2' }}
-        WINDOWS_SEEN: ${{ vars.WOKE_WINDOWS_SEEN }}
         DEVBOX: ${{ vars.WOKE_DEVBOX }}
         OWN: ${{ github.repository == 'guybnd/woke-poe-trade' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && github.event_name != 'schedule' && github.event_name != 'push' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'guybnd')) }}
       run: |
@@ -129,11 +123,6 @@ jobs:
           echo "PC jobs queued or running: $n of $SLOTS"
           if [ $((n + 2)) -le "$SLOTS" ]; then on woke-pc 'unit e2e'; fi
         fi
-        if [ -n "$WINDOWS_SEEN" ] && [ $(( $(date +%s) - WINDOWS_SEEN )) -lt 150 ]; then
-          n=$(busy woke-windows)
-          echo "Laptop jobs queued or running: $n"
-          if [ "$n" = 0 ]; then on woke-windows windows; fi
-        fi
     - id: files
       env:
         GH_TOKEN: ${{ github.token }}
@@ -144,14 +133,13 @@ jobs:
       run: |
         unit=true
         game=true
-        package=true
         landing=false
         site=true
         files=
         listed=false
         skip_all () {
           {
-            echo "unit=false"; echo "game=false"; echo "package=false"; echo "landing=false"; echo "site=false"; echo "skip=true"
+            echo "unit=false"; echo "game=false"; echo "landing=false"; echo "site=false"; echo "skip=true"
           } >> "$GITHUB_OUTPUT"
           exit 0
         }
@@ -165,7 +153,7 @@ jobs:
           while read -r id sha at how; do
             [ -n "$id" ] || continue
             [ "$sha" = "$HEAD_SHA" ] || { [ "$GITHUB_EVENT_NAME" = push ] && [ "$how" = success ] && [[ "$at" > "$since" ]]; } || continue
-            full=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=50" --jq '[.jobs[] | select(.name == "Fake-game OCR, perf, Electron" and (.conclusion == "success" or .conclusion == "failure"))] | length') || full=0
+            full=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=50" --jq '[.jobs[] | select(.name == "Fake-game tests" and (.conclusion == "success" or .conclusion == "failure"))] | length') || full=0
             if [ "${full:-0}" -gt 0 ]; then
               echo "::notice::Master had its full run at $at ($GITHUB_SERVER_URL/$REPO/actions/runs/$id), so this one skips. If that run failed, there is an open issue."
               skip_all
@@ -188,11 +176,6 @@ jobs:
           fi
           # GitHub lists at most 3000 files, so a list that long may be cut short.
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)') || files=
-          # main's code that can change what the installer has to hold: a file
-          # added, removed or renamed, or a changed line about imports, workers
-          # or bundled files. A diff too long to list counts too, and so does
-          # an answer that never came.
-          bundles=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | select(.filename | startswith("main/src/")) | select(.status != "modified" or .patch == null or (.patch | split("\n") | any(test("^[-+].*(\\bimport\\b|\\brequire\\b|\\bfrom [^a-z]|__dirname|resourcesPath|isPackaged|Worker|[.]node\\b)")))) | .filename') || bundles=unknown
           [ -n "$files" ] && [ "$(printf '%s\n' "$files" | wc -l)" -lt 3000 ] && listed=true
         elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF_NAME" != master ] && [ -z "$FULL" ]; then
           # A branch started by hand: what it changed since master. A comparison
@@ -206,10 +189,7 @@ jobs:
           printf '%s\n' "$files" > "$RUNNER_TEMP/pr-files.txt"
           unit=false
           game=false
-          package=false
           site=false
-          # By hand there's no list of changed lines: any of main's code counts.
-          [ -z "${bundles-unknown}" ] || package=main
           while IFS= read -r file; do
             case "$file" in
               # Only the website and its screenshots use these.
@@ -226,11 +206,8 @@ jobs:
               # build also needs the renderer's packages.
               renderer/src/web/woke/settings/credits.ts|renderer/src/assets/font/*|renderer/package.json|renderer/package-lock.json|renderer/tsconfig*.json) unit=true; game=true; site=true ;;
               renderer/*) unit=true; game=true ;;
-              main/package.json) unit=true; game=true; site=true; package=true ;;
-              # main's code only when it touches what gets packaged (above).
-              # The OCR, perf, Electron job builds and starts it either way.
-              main/src/*) unit=true; game=true; [ "$package" = false ] || package=true ;;
-              main/*|.github/workflows/test.yml|.github/workflows/release.yml|.github/actions/*) unit=true; game=true; package=true ;;
+              main/package.json) unit=true; game=true; site=true ;;
+              main/*|.github/workflows/test.yml|.github/workflows/release.yml|.github/actions/*) unit=true; game=true ;;
               # The other workflows and our machines' own scripts: no test
               # here reads them.
               .github/workflows/*|scripts/woke-check.*|scripts/woke-dev.*|scripts/pc-runner.*|scripts/devbox-runner/*|scripts/windows-runner/*) ;;
@@ -245,12 +222,10 @@ jobs:
               *) unit=true; game=true ;;
             esac
           done <<< "$files"
-          [ "$package" = true ] || package=false
         fi
-        echo "Unit tests: $unit, fake-game tests: $game, Windows package: $package"
+        echo "Unit tests: $unit, fake-game tests: $game"
         echo "unit=$unit" >> "$GITHUB_OUTPUT"
         echo "game=$game" >> "$GITHUB_OUTPUT"
-        echo "package=$package" >> "$GITHUB_OUTPUT"
         echo "landing=$landing" >> "$GITHUB_OUTPUT"
         echo "site=$site" >> "$GITHUB_OUTPUT"
         echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -325,11 +300,9 @@ jobs:
       env:
         UNIT: ${{ steps.files.outputs.unit }}
         GAME: ${{ steps.files.outputs.game }}
-        PACKAGE: ${{ steps.files.outputs.package }}
       run: |
         echo "unit=$UNIT" >> "$GITHUB_OUTPUT"
         echo "game=$GAME" >> "$GITHUB_OUTPUT"
-        echo "package=$PACKAGE" >> "$GITHUB_OUTPUT"
 
   # The website built as Pages builds it, then checked at phone and desktop
   # sizes (docs/scripts/check-phone.mjs). Only when docs/ or
@@ -478,8 +451,9 @@ jobs:
         exit $failed
 
   # The fake-game tests run side by side: the overlay tests in up to four parts
-  # (game-e2e) and the OCR, performance and real Electron checks
-  # (game-checks). "Fake-game tests" waits for them all and fails if any did.
+  # (game-e2e) and the tests that need no window (game-checks: main's code, the
+  # readers of screenshots, the picking of a pull request's tests). "Fake-game
+  # tests" waits for them all and fails if any did.
   # A master ruleset requires that name, so keep it on the last job.
   game-e2e:
     name: Fake-game e2e (${{ matrix.shard }}/${{ needs.changes.outputs.shardCount || 4 }})
@@ -548,11 +522,11 @@ jobs:
         retention-days: 2
 
   game-checks:
-    name: Fake-game OCR, perf, Electron
+    name: Fake-game main and OCR tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.game != 'false' }}
     runs-on: ${{ fromJSON(needs.changes.outputs.checksOn || '"ubuntu-latest"') }}
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       with:
@@ -569,52 +543,9 @@ jobs:
           main/package-lock.json
           testing/package-lock.json
     - uses: ./.github/actions/fake-game-setup
-    - name: OCR tests
+    - name: Main and OCR tests
       run: npx vitest run
       working-directory: ./testing
-    # Every module on: startup, a map, opening the overlay, a price check,
-    # memory. Counts and sizes over testing/perf/budgets.json fail the run.
-    - name: Performance checks
-      # On the busy devbox a slow drag sends a message more: a second try there.
-      run: npx playwright test -c playwright.perf.config.ts ${{ runner.environment == 'self-hosted' && '--retries=1' || '' }}
-      working-directory: ./testing
-    # The real Electron app (not the fake host): overlay page loads, <webview>
-    # works, process count and memory. See testing/electron/smoke.mjs.
-    # Electron's zip comes from GitHub releases, which sometimes answers 504 for
-    # a while. Keep it between runs, and try a few times when it isn't kept yet.
-    - name: Cache Electron
-      if: runner.environment != 'self-hosted'
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: .electron-cache
-        key: electron-${{ runner.os }}-${{ hashFiles('main/package-lock.json') }}
-        restore-keys: electron-${{ runner.os }}-
-    - name: Get Electron
-      run: |
-        for try in 1 2 3 4; do
-          node node_modules/electron/install.js && exit 0
-          [ "$try" = 4 ] && exit 1
-          echo "Electron download failed (try $try), waiting $((try * 30)) s"
-          sleep $((try * 30))
-        done
-      working-directory: ./main
-      env:
-        electron_config_cache: ${{ github.workspace }}/.electron-cache
-    - name: Build main
-      run: node build/script.mjs --prod
-      working-directory: ./main
-    - name: Real Electron smoke test
-      run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run test:electron
-      working-directory: ./testing
-    - name: Upload perf results
-      if: ${{ !cancelled() }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      with:
-        name: fake-game-perf
-        path: |
-          testing/perf-results
-          testing/test-results
-        retention-days: 7
 
   game:
     name: Fake-game tests
@@ -628,7 +559,7 @@ jobs:
         E2E: ${{ needs.game-e2e.result }}
         CHECKS: ${{ needs.game-checks.result }}
       run: |
-        echo "Overlay tests: $E2E, OCR/perf/Electron: $CHECKS"
+        echo "Overlay tests: $E2E, main and OCR tests: $CHECKS"
         [ "$E2E" = success ] && [ "$CHECKS" = success ]
 
   # The parts' reports in one, with the flaky tests listed. On its own, so a
@@ -684,60 +615,12 @@ jobs:
         if-no-files-found: ignore
         retention-days: 7
 
-  # The Windows installer built as release.yml builds it, without publishing,
-  # so a broken install or package step fails a pull request instead of the
-  # next release tag. Only when packaging can have changed (see the files
-  # step; and on master): the Windows runner is slow. Windows only, since nothing else is released.
-  package:
-    name: Windows package
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.package != 'false' }}
-    runs-on: ${{ fromJSON(needs.changes.outputs.windowsOn || '"windows-2022"') }}
-    timeout-minutes: 40
-    # Electron's zip comes from GitHub releases, which sometimes answers 504.
-    # Keep it between runs (npm ci and electron-builder both read this cache).
-    env:
-      electron_config_cache: ${{ github.workspace }}/.electron-cache
-      ELECTRON_CACHE: ${{ github.workspace }}/.electron-cache
-    steps:
-    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-      with:
-        node-version: 22
-        cache: npm
-        cache-dependency-path: |
-          renderer/package-lock.json
-          main/package-lock.json
-    - run: npm ci
-      working-directory: ./renderer
-    - run: npm run build
-      working-directory: ./renderer
-    - name: Cache Electron
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: .electron-cache
-        key: electron-${{ runner.os }}-${{ hashFiles('main/package-lock.json') }}
-        restore-keys: electron-${{ runner.os }}-
-    - run: npm ci
-      working-directory: ./main
-    - run: npm run build
-      working-directory: ./main
-    # Never publishes: releases come from release.yml (tags).
-    - run: npm run package -- --win -p never
-      working-directory: ./main
-    - name: Test build
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      with:
-        name: windows-test-build
-        path: main/dist/*.exe
-        retention-days: 7
-
   # Master's full run has nobody watching it, so a failure opens an issue
   # assigned to the owner (GitHub mails that), later failures update it, and
   # the next pass closes it.
   master-result:
     name: Master's full run
-    needs: [changes, site, unit, game, package]
+    needs: [changes, site, unit, game]
     if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -754,7 +637,6 @@ jobs:
           Website on phones: ${{ needs.site.result }}
           Unit tests, lint, types: ${{ needs.unit.result }}
           Fake-game tests: ${{ needs.game.result }}
-          Windows package: ${{ needs.package.result }}
       run: |
         title="Master's full test run failed"
         run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

@@ -62,7 +62,7 @@ describe('the native addons we keep', () => {
   })
 
   // Loading starts nothing. Linux needs X11 libraries the unit tests' runner
-  // may not have: the real-Electron smoke test covers it there.
+  // may not have: the real-Electron smoke test, run by hand, covers it there.
   it.runIf(process.platform === 'win32' && process.arch === 'x64')('load, with the functions we call', () => {
     expect(slashes(addonFile('uiohook'))).toContain('main/native/uiohook/prebuilds/win32-x64/')
     expect(Object.keys(loadAddon<object>('overlay-window')).sort()).toEqual(['activateOverlay', 'focusTarget', 'overlayInFront', 'screenshot', 'start'])

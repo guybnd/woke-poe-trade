@@ -1,5 +1,8 @@
 # Performance checks
 
+By hand only since 27 December 2026: they measure the old overlay, which the
+native app replaced, so GitHub no longer runs them.
+
 `perf.spec.ts` runs the toolkit with **every module on** against the fake game
 (see ../README.md) and measures:
 

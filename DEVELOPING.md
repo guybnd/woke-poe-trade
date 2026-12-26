@@ -11,7 +11,7 @@ Note that these 2 both depend on each other, and one cannot run without the othe
 
 The most up-to-date instructions can always be derived from CI:
 
-[.github/workflows/test.yml](.github/workflows/test.yml) (the "Windows package" job builds the installer) and [.github/workflows/release.yml](.github/workflows/release.yml)
+[.github/workflows/test.yml](.github/workflows/test.yml) (tests) and [.github/workflows/release.yml](.github/workflows/release.yml)
 
 Here's what that looks like as of 2026-08-01.
 
@@ -162,13 +162,12 @@ WOKE_DEVBOX` does the same from any machine:
 | `WOKE_DEVBOX` | |
 | --- | --- |
 | `off` | GitHub's machines |
-| `spill` | the devbox takes the unit, website and small jobs, GitHub's machines the e2e and performance ones, and everything while another run's tests are on the devbox |
+| `spill` | the devbox takes the unit, website and small jobs, GitHub's machines the fake-game ones, and everything while another run's tests are on the devbox |
 | `always` | the devbox only; runs wait for each other |
 
 **If the devbox goes down, set it to `off`**: until then new runs wait for it.
 Cancel the runs already waiting, then use "Re-run all jobs", not "Re-run failed
-jobs", which sends them back to the devbox. "Windows package" needs
-Windows: it runs on the laptop below, or on GitHub's.
+jobs", which sends them back to the devbox.
 
 Each runner is a container with nothing of the machine's in it: no sudo, no
 docker, none of its folders but the slot pool's (its program, settings and what the
@@ -187,7 +186,22 @@ times over:
 A Playwright update that needs new system packages, or a change to these files,
 needs `devbox-runner.sh update`.
 
+## Checks the old overlay no longer gets
+
+The native app replaced the overlay, so since 27 December 2026 GitHub no longer
+builds the overlay's Windows installer, holds it to the budgets in
+`testing/perf` or starts the real Electron app on pull requests and master. All
+three still run by hand: `npm run package` in `main/`, `npm run test:perf` and
+`npm run test:electron` in `testing/`. Do that before another 1.x release:
+`release.yml` still builds one, but nothing has tried its installer since. To
+bring the jobs back, revert the commit that wrote this and put "Windows package"
+back among master's required checks.
+
 ## Runner on the laptop
+
+**It has no job any more:** it was for "Windows package", which built the old
+overlay's installer on pull requests and stopped on 27 December 2026 (see "Checks
+the old overlay no longer gets"). `uninstall` removes it from the laptop.
 
 `scripts/windows-runner/windows-runner.ps1` keeps one GitHub Actions runner on
 a Windows machine (label `woke-windows`) for "Windows package". The owner's runs
