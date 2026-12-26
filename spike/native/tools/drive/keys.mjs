@@ -29,9 +29,11 @@ await a.act('key Shift+Space'); await sleep(700); await a.act('click ' + at(1280
 await a.act('key Shift+Space'); await sleep(700); await a.act('click ' + dock(27, 270)); await sleep(450); await a.act('type regex library'); await sleep(350); await a.act('key Enter'); await sleep(1500)
 let s = await see(); say('the Regex library opens', !!s?.n, JSON.stringify(s)); await a.act('shot tool')
 await got(); await a.act('click ' + at(1900, 1300)); await sleep(700); say('a click beside it goes back to the game', await front()); say('and it is out of sight', !await see()); await a.act('shot away'); console.log('     the game got:', await got())
-await a.act('key Shift+Space'); await sleep(900); s = await see(); say('Shift + Space brings it back', !!s?.n)
+await a.act('key Shift+Space'); await sleep(900); s = await see(); say('Shift + Space brings it back', !!s?.n); const all = s?.rows
 if (s?.box) { await a.act('click ' + s.box.join(' ')); await sleep(300); await a.act('type flec'); await sleep(500); await a.act('shot typed'); await a.act('clip something else'); await a.act('key Ctrl+A'); await a.act('key Ctrl+C'); await sleep(400); const typed = await a.act('clip'); say('its box takes typing', typed === 'flec', typed) } else say('its box is there', false)
-await a.act('key Escape'); await sleep(700); const f1 = await front(); await a.act('shot escaped'); say('Escape in it goes back to the game', f1)
+// In a tool's search box Escape empties it and leaves it, as in every window the app draws (`Frame::back_out`). The next one goes back.
+await a.act('key Escape'); await sleep(700); s = await see(); await a.act('shot escaped'); say('Escape in it empties it, and the overlay stays', !await front() && !!s?.rows && s.rows === all, `${s?.rows} of ${all} rows`)
+await a.act('key Escape'); await sleep(700); say('Escape again goes back to the game', await front())
 if (await front()) { await a.act('key Shift+Space'); await sleep(900) }
 s = await see(); if (s?.shut) { await a.act('click ' + s.shut.join(' ')); await sleep(900) } say('its × closes it', !(await see())?.n)
 if (!await front()) { await a.act('key Shift+Space'); await sleep(700) }
