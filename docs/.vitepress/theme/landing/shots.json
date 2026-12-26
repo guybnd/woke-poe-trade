@@ -185,7 +185,7 @@
  "pob-gems-1": {"from": "landing-scenes--poe1-gems-by-where-they-come-from", "crop": [416, 112, 496, 782]},
  "pob-gems-2": {"from": "landing-scenes--poe2-gems-by-where-they-come-from", "crop": [416, 118, 496, 776]},
  "tree-1": {"from": "landing--hl-pob-tree", "crop": [880, 130, 990, 790]},
- "tree-2": {"from": "pob-poe2--poe2-tree", "crop": [900, 130, 980, 745]},
+ "tree-2": {"from": "pob-poe2--poe2-tree-of-a-1-0-build", "el": "[data-w-panel]:has(canvas[data-middle])"},
  "pob-costs-1": {"from": "landing--hl-pob-costs", "crop": [405, 130, 480, 625]},
  "character-2": {"from": "pob-poe2--poe2-character-tab", "crop": [416, 122, 496, 772]},
  "pob-filter-2": {"from": "landing-scenes--poe2-build-filter-in-use", "crop": [420, 130, 490, 420]},
