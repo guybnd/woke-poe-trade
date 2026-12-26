@@ -1,2 +1,4 @@
 # Bash on Windows stops at a CRLF.
 *.sh text eol=lf
+# The release check looks for it in the setup byte for byte, and GitHub builds with LF.
+real.json text eol=lf
