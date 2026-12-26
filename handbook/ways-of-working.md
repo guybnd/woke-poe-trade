@@ -49,7 +49,7 @@ The `woke-ship-pr` skill runs this end to end.
    - **Not shown:** anything that couldn't be proven (needs the real game, live trade site), flagged as open.
    - "CI is green" alone isn't proof.
 6. **Merge.** The thread that wrote the PR merges it itself once review and checks pass, with a standalone `gh pr merge N -R guybnd/woke-poe-trade --squash`: never chained with `&&` or `;`, never `--admin`. Pushes to master are blocked.
-7. **After merge.** Move the ticket to Done, put master on the dev build, clean up worktrees with the sweep script, kill any watchers or servers you started. Report to Guy only when it's live or blocked.
+7. **After merge.** Move the ticket to Done, put master on the dev build, clean up worktrees with the sweep script, delete the branch on GitHub if it's still there (a native branch joined with `git merge` always is), kill any watchers or servers you started. Report to Guy only when it's live or blocked. A daily sweep (`.github/workflows/branch-sweep.yml`) deletes landed branches that were missed; it never deletes work that hasn't landed, so delete throwaway and test branches yourself.
 
 ### Batch, don't trickle
 
