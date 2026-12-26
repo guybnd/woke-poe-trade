@@ -22,7 +22,7 @@ LEFT = {
     "Look settings": "the text that is cut off, and own colours on the icons, by eye", "Taking over your settings": "a person looks at the picture of the price graph with My checks", "Sites in tools": "the signed-in trade site, Guy's", "Net worth": "a real account, Guy's",
     "Overlay on the game": "the real game, Guy's",
     "Work with no tool open": "sounds, by ear",
-    "Ready note": "a start with the game behind another window, not written yet", "App notices": "the notice of a waiting update, in an installed app (try-all.exe)", "Reminders": "Reset overlay key in the menu by the clock, by hand",
+    "Ready note": "a start with the game behind another window, by hand", "App notices": "the notice of a waiting update, in an installed app, by hand", "Reminders": "Reset overlay key in the menu by the clock, by hand",
 }
 NOTHING = {"Not needed in native": "nothing to test: it lists what only Electron needed"}
 rows, unbuilt = {}, []

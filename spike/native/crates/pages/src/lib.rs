@@ -650,6 +650,24 @@ mod tests {
         assert_eq!(lane("personal-set"), Some("reader"));
         for op in &SITE[1..] { assert_eq!(lane(op), None, "{op}") }
     }
+    /// Started again after a crash, it offers that one at once. What breaks in this run waits for the next start.
+    #[test]
+    fn the_crash_before_this_run_is_offered_and_this_runs_own_is_not() {
+        let kept = std::env::temp_dir().join(format!("woke-pages-crash-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&kept);
+        // As in the app: one writes, another is asked.
+        let of = || Reports::new(&kept, false, "0".into(), Arc::new(NoDesk), Arc::new(Log::new(Arc::new(|_, _| ()))), Box::new(|| true));
+        let (writes, asked) = (of(), of());
+        let pending = || asked.answer("crash-pending", &Value::Null).unwrap().unwrap();
+        writes.broke("overlay-gone", "The tools stopped", "");
+        assert_eq!(pending(), Value::Null);
+        writes.last_run_broke("process-gone", "The app stopped by itself and was started again", "");
+        let one = pending();
+        assert!(one["count"] == 1 && one["title"] == "The app stopped by itself and was started again", "{one}");
+        asked.answer("crash-dismiss", &Value::Null);
+        assert_eq!(pending(), Value::Null);
+        let _ = std::fs::remove_dir_all(&kept);
+    }
     #[test]
     fn the_next_page_knows_what_was_heard() {
         let kept = std::env::temp_dir().join(format!("woke-pages-heard-{}", std::process::id()));

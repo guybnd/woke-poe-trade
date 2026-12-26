@@ -1343,6 +1343,8 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     // Not when it is this app that has it open, waiting for the hung one.
     let told_why = |s: &[String]| s.iter().any(|l| l.starts_with("note: ") && l.contains("Another program is using the clipboard"))
         && s.iter().any(|l| l.contains("the clipboard is held open by ") && !l.ends_with("a program that doesn't say")) && !s.iter().any(|l| l.contains("the clipboard is open in this app"));
+    // Its own line waits for the hung one, and it says so.
+    let waits_itself = |s: &[String]| s.iter().any(|l| l.starts_with("note: Not sent")) && s.iter().any(|l| l.contains("the clipboard takes long: the program that copied last doesn't answer"));
     *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
     t.fresh();
     hang(t.game, 3500);
@@ -1367,7 +1369,10 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     let saw = format!("a copy of the stand-in's own got it after {opened:?} ms, held till then by {by:?}, and had it empty after {emptied:?} ms more");
     // This app opens it without saying who, as others may.
     // For as long as the hang: then nobody can copy, whatever this app does.
-    let outside = !by.is_empty() && by.iter().all(|b| b != "a program that doesn't say" && !b.starts_with("woke") && !b.starts_with("acts")) && opened.is_none_or(|ms| ms >= 3000);
+    // Or nobody has it open, and Windows itself makes whoever empties it wait for the program that promised: the game's copy,
+    // and this app's line, wait as long then. Which of the two it is depends on what else runs on the PC.
+    let emptying = by.is_empty() && opened.is_some_and(|ms| ms < 1000) && emptied.is_none_or(|ms| ms >= 3000);
+    let outside = emptying || !by.is_empty() && by.iter().all(|b| b != "a program that doesn't say" && !b.starts_with("woke") && !b.starts_with("acts")) && opened.is_none_or(|ms| ms >= 3000);
     if by.contains("a program that doesn't say") { println!("UNPROVEN {what}: {saw}. `front.exe clipboard` does the same without the app") } else { t.say(what, !by.iter().any(|b| b.starts_with("woke")), saw) }
     wait(3500);
 
@@ -1404,7 +1409,7 @@ fn hung_others(t: &mut Try, other: HWND, item: &std::path::Path) {
     let what = "a program that promised a text hangs: a chat key types in the game, once";
     let typed = pastes(&g) == 1 && has(&g, "paste[/hideout]");
     if outside && !typed {
-        t.say("a program that promised a text hangs, and nobody can copy: a chat key is heard at once, types nothing, and says why", key < AT_ONCE && s.iter().any(|l| l.contains("can't be kept")) && !half(&g) && told_why(&s), format!("heard after {key} ms, {g:?}, {s:?}"))
+        t.say("a program that promised a text hangs, and nobody can copy: a chat key is heard at once, types nothing, and says why", key < AT_ONCE && s.iter().any(|l| l.contains("can't be kept")) && !half(&g) && (told_why(&s) || emptying && waits_itself(&s)), format!("heard after {key} ms, {g:?}, {s:?}"))
     } else if !not_ours(&s, what) { t.say(what, typed && s.iter().any(|l| l.contains("can't be kept")), format!("{g:?}, {s:?}")) }
     wait(3000);
     t.stuck("a hung program and a chat key");
@@ -2191,6 +2196,9 @@ fn back_to_theirs(t: &mut Try, other: HWND) {
         to_front(tray);
         wait(300);
         said();
+        // A click on the real icon lets the app take the front: Windows gives that to the program whose icon it is. Nobody
+        // clicks here, and without it Windows refuses until the app gets a hotkey of its own.
+        if let Err(e) = unsafe { AllowSetForegroundWindow(t.pid) } { println!("NOTE the app couldn't be let through to the front as by a click on its icon: {e}") }
         t.tell("menu");
         let at = Instant::now();
         while !t.ours() && at.elapsed() < Duration::from_secs(3) { wait(20) }
@@ -2736,6 +2744,29 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
         }
     }
     t.tell(AS_WINDOWS);
+    // The app's thread was at something else, a slow picture say, and gets both at once; or is told late that the game is in front.
+    const TRIES: usize = 6;
+    let (mut fine, mut saw) = (0, vec![]);
+    for n in 0..TRIES {
+        t.fresh();
+        combo(OWN);
+        let from = Instant::now();
+        while !t.ours() && from.elapsed() < Duration::from_millis(2000) { wait(10) }
+        wait(300);
+        t.tell(["slow-front 0", "slow-front 40"][n % 2]);
+        let (began, before) = (t.ours(), counted(t));
+        said();
+        t.tell_now("hang 400");
+        wait(100);
+        press_fast(&[ESC, OWN], 60);
+        wait(1100);
+        let (s, now, open) = (said(), counted(t), is_open(t));
+        t.tell("slow-front 0");
+        if began && open && t.ours() && (now.0 - before.0, now.1 - before.1) == (1, 1) { fine += 1 } else { saw.push(format!("began open: {began}, counted {before:?} then {now:?}, open: {open}, in front {}, the app {s:?}", who())) }
+        if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
+        if let Err(e) = t.free_by_now(&normal) { saw.push(e) }
+    }
+    t.say("Escape and the overlay's key while its thread is busy for 0.4 s: it ends open, with the keyboard", fine == TRIES, format!("{fine} of {TRIES}; {}", saw.join("; ")));
     // Held for longer than Windows waits with its repeats.
     t.fresh();
     keys(&[(VK_SHIFT, true), (VK_SPACE, true)]);

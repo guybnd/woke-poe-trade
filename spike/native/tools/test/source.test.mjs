@@ -91,7 +91,9 @@ test('no lock stays broken after a panic', () => {
 const own = () => code('crates').filter(f => /[\\/]src[\\/]/.test(f) && !/tests?\.rs$|testing/.test(f)).map(f => fs.readFileSync(f, 'utf8').split(/^#\[cfg\((?:all\()?test\b.*\]\s*\n(?:.*\n)?(?:pub(?:\([a-z]+\))? )?mod \w+ \{/m)[0])
 /** Made in one file and said in another, and how: `drawn` is a note's words, which the script has from `overlay where`. */
 const ELSEWHERE = [
-  ['Took over the settings of the app you had', 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
+  // Whole, to its full stop: the start of it alone once let a part wait for an end that was reworded.
+  ['Took over the settings of the app you had.', 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
+  ['Brought over only some of your old settings. ', 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
   ["Couldn't take over the settings of the app you had: ", 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
   ['wakes in ', 'app/src/wakes.rs', 'app/src/wakes.rs', 'crate::faults::note(&line('],
   ['its browser is up', 'web/src/window.rs', 'app/src/tools.rs', 'cx.emit(ToolsEvent::Log(format!("tools: {e}")))'],

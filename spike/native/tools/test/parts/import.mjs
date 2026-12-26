@@ -165,7 +165,7 @@ const taking = part('taking-over-your-settings', 260, 'The first start brings ov
   try {
     q = await ctx.again({ before: kept => { empty(kept); held = hold(lost, 120, 'None') } })
     const why = json(path.join(s.kept, 'takeover.json'))
-    finds.check('with a file held, the log says that not all came over', q.said('Took over the settings of the app you had, not all of it.'), show(why))
+    finds.check('with a file held, the log says that not all came over', q.said("Brought over only some of your old settings. One file couldn't be read: woke-trades/Made up.json"), show([why, q.session.log.filter(l => /old settings|the app you had/.test(l))]))
     finds.check('and names the file', why?.partly === true && /woke-trades\/Made up\.json/.test(why.why), show(why))
     finds.check('it is not there', !fs.existsSync(path.join(s.kept, 'woke-trades/Made up.json')))
     await q.overlay(true)

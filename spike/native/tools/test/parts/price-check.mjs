@@ -1420,13 +1420,24 @@ const HEAVY = [
   ['poe2/ItemAllTheModifierTypes.txt', 'poe2/RareTrap.txt', 'poe2/RareWaystoneT15Corrupted.txt', 'poe2/BowThreeAugments.txt', 'poe2/UniqueScreamcatcher.txt']
 ]
 const MOST = 150
+/** What the app itself takes for a check, from its line "steps:", ms: when its first picture was handed to Windows, and
+ * the drawing of all of them together. Windows' own wait between two pictures is in neither. Null: no such line. */
+export const drawingOf = lines => {
+  const line = lines.findLast(l => l.includes('app: steps: '))
+  let from = null, first = null, drawing = 0
+  for (const [, what, ms] of line?.matchAll(/(render|painted) ([\d.]+)/g) ?? []) {
+    if (what === 'render') from = +ms
+    else if (from !== null) { first ??= +ms; drawing += ms - from; from = null }
+  }
+  return first === null ? null : { first, drawing: Math.round(drawing * 10) / 10 }
+}
 const speed = {
   name: 'price-check-speed', page: true, start: 60000,
   // As in tools/compare: nothing fades, and no search starts by itself while it's timed.
   open: open(() => ({ env: { READS: '1', WOKE_FADE: '0' }, change: c => { settings(c); c.animations = false; Object.assign(widget(c, 'price-check'), { smartInitialSearch: false, lockedInitialSearch: false }) } })),
   parts: [
     of('price-check-window/speed', 120, `The heaviest items are readable within ${MOST} ms of the key, the first check after the start too.`, "Today's app beside it: tools/compare.", async (c, finds, ctx) => {
-      const { p } = ctx, { w, h } = ctx.screen, times = []
+      const { p } = ctx, { w, h } = ctx.screen, times = [], owns = []
       const black = await p.act(`scene ${w}x${h} 0,0 ${path.join(ctx.repo, 'testing/fixtures/unid-art', fs.readdirSync(path.join(ctx.repo, 'testing/fixtures/unid-art')).find(f => f.endsWith('.png')))}`)
       if (black.startsWith('none')) throw new NotReached(`the game shows no picture: ${black}`)
       for (let pass = 0; pass < 3; pass++) {
@@ -1440,12 +1451,17 @@ const speed = {
           const up = p.said('check: copied') && c.up() && other > 10000
           if (!finds.check(`${f}: it comes and is timed`, up && Number.isFinite(ms) && ms > 0, `${ms} ms, ${other} pixels`)) return
           times.push([f, pass, ms])
+          // Said some pictures later.
+          await p.wait(() => drawingOf(p.since()), 1000)
+          owns.push([f, drawingOf(p.since())])
           await c.rest()
         }
       }
       const slow = times.toSorted((a, b) => b[2] - a[2])
       finds.check(`none takes ${MOST} ms`, slow[0][2] < MOST, slow.map(t => `${path.basename(t[0], '.txt')} ${t[2]}`).join(', '))
       fs.appendFileSync(path.join(ctx.results, 'check-times.md'), `PoE ${ctx.game}, key to readable, ms: ${times.map(t => `${path.basename(t[0], '.txt')} ${t[2]}`).join(', ')}\n\n`)
+      // Beside it, never in its place: a slow screen makes the time above longer, and not these.
+      fs.appendFileSync(path.join(ctx.results, 'check-times.md'), `PoE ${ctx.game}, the app's own part, ms to its first picture / all its drawing: ${owns.map(([f, o]) => `${path.basename(f, '.txt')} ${o ? `${o.first} / ${o.drawing}` : 'not said'}`).join(', ')}\n\n`)
     }, { app: true, covers: [] })
   ]
 }
@@ -1454,7 +1470,10 @@ const beside = {
   name: 'price-check-beside', page: true, start: 60000,
   open: async ctx => {
     const web = await site(), entries = [{ id: 1, name: 'Ring', url: web.url, category: '', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }]
-    const list = mine => ({ levelling: true, entries: mine ? entries : [] })
+    // Enough that fit one letter to make the list longer than its window, in a folded folder: till then one row more.
+    const more = Array.from({ length: 40 }, (_, i) => ({ ...entries[0], id: 2 + i, name: `Spare ${i + 1}`, category: 'Spare' }))
+    // The ready-made Levelling folder counts as added: without it here there is none.
+    const list = mine => ({ levelling: true, entries: mine ? [...entries, ...more] : [], folders: mine ? [{ name: 'Spare' }] : [], closedFolders: mine ? ['Spare'] : [] })
     try {
       const s = await open(() => ({ env: { WOKE_PAGE_DONE: 'all' }, change: c => { settings(c); wants(c, SEARCHES, { anchor: { pos: 'tl', x: 4, y: 8 }, liveAlert: true, followLeague: false, ...list(ctx.game === 1), poe2: list(ctx.game === 2) }) } }))(ctx)
       const { after } = s
@@ -1542,22 +1561,19 @@ const beside = {
       const top = seen()
       await tapIn(p, SEARCHES, 'saved-1')
       if (!await spot(p, SEARCHES, 'beside', 6000) || !await p.wait(() => said.includes('up'), 20000)) throw new NotReached(`no page beside the saved searches: ${there()}; the page: ${said}`)
-      // A letter that fits the search opened and so many of those the app comes with that the list is longer than the window.
-      let was = null
-      for (const letter of 'rea') {
-        await tapIn(p, SEARCHES, 'filter')
-        await p.key('Ctrl+A')
-        await p.act(`type ${letter}`)
-        await c.quiet()
-        const list = await spot(p, SEARCHES, 'list'), typed = seen()
-        if (!list || typed === top) throw new NotReached(`nothing came of typing ${letter}: ${there()}`)
-        await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
-        for (let i = 0; i < 2; i++) await p.act('wheel -120')
-        await p.act('move 5 5')
-        await c.quiet()
-        if (seen() !== typed) { was = seen(); break }
-      }
-      if (was === null) throw new NotReached('the list has nothing to scroll')
+      // A letter that fits the search opened and the spare ones.
+      await tapIn(p, SEARCHES, 'filter')
+      await p.key('Ctrl+A')
+      await p.act('type r')
+      await c.quiet()
+      const list = await spot(p, SEARCHES, 'list'), typed = seen()
+      if (!list || typed === top) throw new NotReached(`nothing came of typing r: ${there()}`)
+      await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
+      for (let i = 0; i < 2; i++) await p.act('wheel -120')
+      await p.act('move 5 5')
+      await c.quiet()
+      const was = seen()
+      if (was === typed) throw new NotReached(`the list has nothing to scroll: ${was.slice(0, 600)}`)
       const [x, y] = middle(pane()), hits = () => p.act(`hits ${Math.round(x)} ${Math.round(y)}`), site = await hits()
       await p.keep('before')
       const same = async what => {

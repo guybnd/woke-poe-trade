@@ -1,0 +1,1 @@
+- Native app: the overlay's key pressed right after Escape always opens the overlay again. While the app was busy that press could get lost. The note at the start shows the app's version. A copy that runs without the installer offers to report a crash as soon as it's back, not a start later.

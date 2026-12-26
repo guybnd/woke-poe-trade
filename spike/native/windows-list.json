@@ -1893,7 +1893,23 @@
    "needs": "a build with 95f0f447d",
    "leaves": "",
    "proven": false,
-   "group": "b"
+   "group": "c"
+  },
+  {
+   "id": "app-notices/update",
+   "row": "App notices",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "eyes",
+   "steps": "Installed test copy, one version behind, over the stand-in. Let it fetch the update, then press Hide; start it again and press Restart now.",
+   "proof": "The note says which version waits and when it installs. Hide puts it away and the app goes on; Restart now brings the app back as the new version.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
   },
   {
    "id": "ready-note",
@@ -1909,7 +1925,23 @@
    "needs": "a build with 95f0f447d",
    "leaves": "",
    "proven": false,
-   "group": "b"
+   "group": "c"
+  },
+  {
+   "id": "ready-note/behind",
+   "row": "Ready note",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "eyes",
+   "steps": "Start the app with a browser in front and the stand-in open behind it. Wait 10 seconds, then click into the stand-in.",
+   "proof": "Nothing shows over the browser. Once the stand-in is in front the note comes, once, with the overlay key and the app's version, and goes after 3 seconds.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
   },
   {
    "id": "fullscreen-warning",
@@ -1968,8 +2000,8 @@
     2
    ],
    "run": "eyes",
-   "steps": "Look at the icon by the clock, hover it, right-click; use Settings, Reset overlay key, Open config folder, Quit. Restart Explorer.",
-   "proof": "The words say whether a game is found; each line works; the icon is back after Explorer restarts.",
+   "steps": "Look at the icon by the clock, hover it, right-click; use Settings, Reset overlay key, Open config folder, Quit. With a browser in front pick Settings, then press Escape. Restart Explorer.",
+   "proof": "The words say whether a game is found; each line works; Settings opens over the browser, and Escape brings the browser back, not the game; the icon is back after Explorer restarts.",
    "needs": "native-spike-test-guard merged",
    "leaves": "",
    "proven": false,
@@ -2085,7 +2117,23 @@
    "needs": "a build with 95f0f447d",
    "leaves": "",
    "proven": true,
-   "group": "b"
+   "group": "c"
+  },
+  {
+   "id": "crash-reports/installed",
+   "row": "Crash reports",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "eyes",
+   "steps": "Installed test copy: have it end as by a crash (`press.exe`'s word `crash`), then look at the very next start.",
+   "proof": "It offers the report at that start, not one later, and names the right game. Look at it, don't send it.",
+   "needs": "",
+   "leaves": "",
+   "proven": true,
+   "group": "c"
   },
   {
    "id": "reminders",
@@ -2101,7 +2149,23 @@
    "needs": "a build with 95f0f447d",
    "leaves": "",
    "proven": false,
-   "group": "b"
+   "group": "c"
+  },
+  {
+   "id": "reminders/reset-key",
+   "row": "Reminders",
+   "who": "person",
+   "games": [
+    1,
+    2
+   ],
+   "run": "eyes",
+   "steps": "Pick another overlay key in Settings, then right-click the icon by the clock: Reset overlay key.",
+   "proof": "Windows' note \"Overlay key reset\" comes once, and Shift + Space opens the overlay.",
+   "needs": "",
+   "leaves": "",
+   "proven": false,
+   "group": "c"
   },
   {
    "id": "new-league-items",

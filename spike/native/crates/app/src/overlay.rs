@@ -1083,7 +1083,7 @@ impl Overlay {
     /// The overlay's own key puts it away, whatever has the keyboard.
     fn own_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) {
         // Still held, or pressed again before the overlay is gone: the thread that has the keyboard's word tells which.
-        if e.is_held || platform::own_key_waits() { platform::own_key(e.is_held) } else { platform::own_key_took(); self.leave(cx) }
+        if e.is_held || platform::own_key_waits(self.active) { platform::own_key(e.is_held) } else { platform::own_key_took(); self.leave(cx) }
     }
     /// A click beside everything, or the overlay's own key: back to the game.
     #[track_caller]
@@ -2233,7 +2233,7 @@ impl Overlay {
             Shown::Ready => {
                 let s = self.settings.borrow();
                 let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
-                div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(look::window(self.panel_zoom(), woke_ui::ready::strip(&text("overlayKey"), &text("appIcon"), self.game == Game::Poe2)))
+                div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(look::window(self.panel_zoom(), woke_ui::ready::strip(&text("overlayKey"), &text("appIcon"), &crate::updates::version(), self.game == Game::Poe2)))
             }
             Shown::Card { card, mouse, size, side, side_size, .. } => {
                 let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));
