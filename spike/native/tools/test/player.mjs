@@ -107,7 +107,7 @@ export class Player {
   async act (line) {
     const word = line.split(' ')[0]
     // A list glides for up to 200 ms after it was scrolled, and a press stops it where it is: another row than meant.
-    if (['click', 'right', 'drag'].includes(word)) { const left = this.#scrolled + 230 - performance.now(); if (left > 0) await sleep(left) }
+    if (['click', 'right', 'drag'].includes(word)) { const left = this.#scrolled + 230 - performance.now(); if (left > 0) await sleep(Math.ceil(left) + 1) }
     try { return await this.#did(line, word) } finally { if (word === 'wheel' || /^key (.*\+)?Page(Up|Down)$/.test(line)) this.#scrolled = performance.now() }
   }
   async #did (line, word) {
