@@ -170,11 +170,14 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
     }
     LRESULT(0)
 }
-fn window(title: &str, at: (i32, i32, i32, i32), game: bool) -> HWND {
+fn window(title: &str, at: (i32, i32, i32, i32), game: bool) -> HWND { window_as(title, at, if game { "WokeActsGame" } else { "WokeActsOther" }) }
+fn window_as(title: &str, at: (i32, i32, i32, i32), class: &str) -> HWND {
+    let game = class == "WokeActsGame";
+    let named: Vec<u16> = class.encode_utf16().chain([0]).collect();
     let (tx, rx) = mpsc::channel();
     let wide: Vec<u16> = title.encode_utf16().chain([0]).collect();
     std::thread::spawn(move || unsafe {
-        let class = if game { w!("WokeActsGame") } else { w!("WokeActsOther") };
+        let class = PCWSTR(named.as_ptr());
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(seen), lpszClassName: class, hbrBackground: windows::Win32::Graphics::Gdi::CreateSolidBrush(COLORREF(if game { 0x0040_3020 } else { 0x0080_8080 })), hCursor: LoadCursorW(None, IDC_ARROW).unwrap(), ..Default::default() });
         let h = CreateWindowExW(Default::default(), class, PCWSTR(wide.as_ptr()), WS_POPUP | WS_VISIBLE, at.0, at.1, at.2, at.3, None, None, None, None).unwrap();
         SetWindowLongPtrW(h, GWL_USERDATA, game as isize);
@@ -2174,6 +2177,84 @@ fn nothing_to_show(t: &mut Try, item: &std::path::Path) {
     ITEM.lock().unwrap().clear();
 }
 /// Nothing of ours opens or stays over another program, and the game is the window the player went to.
+/// Opened from the menu by the clock over another program: that one comes back as the overlay shuts, and not the game.
+fn back_to_theirs(t: &mut Try, other: HWND) {
+    let (sw, _) = screen();
+    let second = window("A second program", (sw - 400, 100, 300, 200), false);
+    // On the way to the menu by the clock the taskbar has the front, or the box of hidden icons.
+    let tray = window_as("", (sw - 200, 400, 100, 100), "NotifyIconOverflowWindow");
+    let opened = |t: &mut Try, from: HWND| {
+        to_front(from);
+        // No event tells of one that was minimised, in Wine: the app looks by itself every 220 ms.
+        wait(500);
+        if front() != from { return false }
+        to_front(tray);
+        wait(300);
+        said();
+        t.tell("menu");
+        let at = Instant::now();
+        while !t.ours() && at.elapsed() < Duration::from_secs(3) { wait(20) }
+        wait(400);
+        t.ours()
+    };
+    let shut = |t: &mut Try, how: &str| {
+        match how {
+            "Escape" => for _ in 0..3 { if !t.ours() { break } combo(&[VK_ESCAPE]); wait(500) },
+            "the overlay's key" => { combo(&[VK_SHIFT, VK_SPACE]); wait(700) }
+            "the rescue key" => { combo(&[VK_CONTROL, VK_SHIFT, VK_MENU, VK_SPACE]); wait(700) }
+            // Its thread stops for a while, and the app lets go by itself after a second.
+            "a hang" => { t.tell_now("hang 2500"); wait(3500) }
+            _ => { t.tell("shut"); wait(500) }
+        }
+    };
+    let which = |h: HWND, game: HWND| if h == other { "the program" } else if h == second { "the second program" } else if h == game { "the game" } else { "neither" };
+    for drawn in [false, true] {
+        let dock = if drawn { "the dock drawn all game long" } else { "nothing drawn in play" };
+        for how in ["Escape", "the overlay's key", "its own way", "the rescue key", "a hang"] {
+            t.fresh();
+            t.tell(if drawn { "areas on" } else { "areas off" });
+            let up = opened(t, other);
+            shut(t, how);
+            let s = said();
+            t.say(&format!("{dock}, shut by {how}: the program used before is back, and nothing of ours lies over it"), up && front() == other && !overlay_shows(t.pid), format!("it came up: {up}, in front {} ({}), ours on screen {}, app {s:?}", which(front(), t.game), who(), overlay_shows(t.pid)));
+        }
+        t.fresh();
+        t.tell(if drawn { "areas on" } else { "areas off" });
+        let up = opened(t, t.game);
+        shut(t, "its own way");
+        t.say(&format!("{dock}, opened there from the game: the game is back"), up && t.playing(), format!("it came up: {up}, in front {}", who()));
+
+        for (gone, how) in [("minimised", SW_SHOWMINNOACTIVE), ("hidden", SW_HIDE)] {
+            t.fresh();
+            t.tell(if drawn { "areas on" } else { "areas off" });
+            to_front(second);
+            wait(200);
+            let up = opened(t, other);
+            unsafe { let _ = ShowWindow(other, how); }
+            wait(300);
+            let held = t.ours();
+            shut(t, "its own way");
+            let (at, s) = (front(), said());
+            t.say(&format!("{dock}, that program {gone} meanwhile: nothing is brought up in its place"), up && held && which(at, t.game) == "neither" && !t.ours() && !overlay_shows(t.pid), format!("it came up: {up}, still ours then: {held}, in front {} ({}), app {s:?}", which(at, t.game), who()));
+            unsafe { let _ = ShowWindow(other, SW_SHOWNOACTIVATE); }
+            wait(200);
+        }
+        t.fresh();
+        t.tell(if drawn { "areas on" } else { "areas off" });
+        let up = opened(t, other);
+        to_front(second);
+        shut(t, "its own way");
+        t.say(&format!("{dock}, gone on to a second program meanwhile: that one stays in front"), up && front() == second && !overlay_shows(t.pid), format!("it came up: {up}, in front {} ({})", which(front(), t.game), who()));
+    }
+    unsafe { for w in [second, tray] { let _ = PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0)); } }
+    t.fresh();
+    combo(&[VK_CONTROL, letter('D')]);
+    wait(700);
+    combo(&[VK_ESCAPE]);
+    wait(500);
+    t.say("and a check opened over the game after all that goes back to the game", t.playing(), format!("in front {}", who()));
+    t.stuck("the overlay opened over another program");
+}
 fn went_elsewhere(t: &mut Try, other: HWND, item: &std::path::Path) {
     t.fresh();
     *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
@@ -2690,7 +2771,7 @@ fn usual() -> &'static str { if std::env::var_os("WOKE_RAW_DOWNS").is_some() { "
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 25] = [
+const PARTS: [(&str, Part); 26] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -2714,6 +2795,7 @@ const PARTS: [(&str, Part); 25] = [
     ("fast-keys", |t, _, files| fast_keys(t, &files[0])),
     ("same-name", |t, _, _| same_name(t)),
     ("other-program", |t, other, files| went_elsewhere(t, other, &files[0])),
+    ("back-to-theirs", |t, other, _| back_to_theirs(t, other)),
     ("hide-and-back", |t, _, files| back(t, &files[0])),
     ("toolkit-no-files", |t, _, _| toolkit(t)),
 ];

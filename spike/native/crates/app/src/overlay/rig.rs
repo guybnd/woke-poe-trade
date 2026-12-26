@@ -51,6 +51,9 @@ impl Overlay {
             ("moves", _) => if let Some(r) = &mut self.rig { r.moves = true },
             // As a click on a window of the app's does, and as if Windows then kept the front from it.
             ("open", _) => platform::open_overlay_now(),
+            // Settings in the menu by the clock.
+            ("menu", _) => { let _ = self.host.teller().unbounded_send(Word::OpenSettings); }
+            ("shut", _) => self.shut(cx),
             ("refuse", on) => {
                 platform::REFUSES.store(on == "on", std::sync::atomic::Ordering::Relaxed);
                 platform::REFUSES_PLAIN.store(on == "plain", std::sync::atomic::Ordering::Relaxed);
