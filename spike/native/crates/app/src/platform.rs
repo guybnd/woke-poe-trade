@@ -923,7 +923,11 @@ fn own_key_told(vk: u16, down: bool, at: u32, actions: &mut GameActions) {
     let since = with(|s| { s.escape_at = Some(at); quick::escape_after(s.check_at, at) });
     let after = since.is_some();
     // 0 or less: by the two times it would have been the earlier one, and the check opened.
-    if let Some(ms) = since && actions.escaped() { log(format!("Escape after an item's key, during its copy: nothing opens for it, {ms} ms by Windows' clock")) }
+    if let Some(ms) = since {
+        if actions.escaped() { log(format!("Escape after an item's key, during its copy: nothing opens for it, {ms} ms by Windows' clock")) }
+        // So that a check that opens in spite of an Escape, with no line at all, means that Windows never told of that key.
+        else if ms <= 3000 { log(format!("Escape {ms} ms after an item's key, with no copy under way")) }
+    }
     if after && (with(|s| !s.open) && lock(&OPENING).end()) {
         not_opened(false);
         log("Escape right after the check's key, before the overlay was in front: it stays shut");
@@ -2122,7 +2126,13 @@ fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool, bool)> {
     let mut raw = RAWINPUT::default();
     let mut size = size_of::<RAWINPUT>() as u32;
     let got = unsafe { GetRawInputData(h, RID_INPUT, Some(&mut raw as *mut _ as *mut _), &mut size, size_of::<RAWINPUTHEADER>() as u32) };
-    if got == 0 || got == u32::MAX { return None }
+    if got == 0 || got == u32::MAX {
+        let error = unsafe { windows::Win32::Foundation::GetLastError() }.0;
+        // The mouse says a thing on every move: not for each of them.
+        static UNREAD: AtomicU32 = AtomicU32::new(0);
+        if UNREAD.fetch_add(1, Ordering::Relaxed) < 20 { log(format!("a key was told of and can't be read: {error}")) }
+        return None
+    }
     if raw.header.dwType == RIM_TYPEKEYBOARD.0 {
         let k = unsafe { raw.data.keyboard };
         let down = k.Flags as u32 & RI_KEY_BREAK == 0;

@@ -1927,7 +1927,9 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
         let (g, s, now) = (got(), said(), state(t));
         t.say(&format!("Ctrl let go while the check is up{way}, then Escape: D is the game's, both times"), up && g.iter().filter(|k| *k == "+D").count() == 2 && !g.iter().any(|k| k == "+C") && !s.iter().any(|l| l.starts_with("check: copied")), format!("a check before it: {up}, game {g:?}, {now}"));
     }
-    // Escape while the game still copies: the check stays shut, and its key works the next time.
+    // Escape while the game still copies: the check stays shut, and its key works the next time. With the keys in the app's
+    // log, so that it shows whether Windows told of that Escape.
+    t.tell("keys on");
     for (escape, lag) in [(20u64, 60u64), (60, 300), (100, 120)] {
         t.fresh();
         put_text(t.game, "MINE");
@@ -1954,6 +1956,7 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
         shut(t);
         t.say(&format!("Escape {escape} ms after the check's key, in a game that copies after {lag} ms: no check comes, the game hears one Escape at most, the clipboard is put back, and the next press checks"), shut_ && escapes == 1 && g.iter().filter(|k| *k == "+C").count() == 1 && heard && clip == "MINE" && next && t.free(&BTreeSet::from([VK_ESCAPE.0])).is_ok(), format!("shut: {shut_}, {now}, clipboard {:?}, the next one: {next}, game {g:?}, {:?}", clip.lines().next().unwrap_or(""), s.iter().filter(|l| l.contains("Escape")).collect::<Vec<_>>()));
     }
+    t.tell("keys off");
     // One item after the other with Ctrl held all along, the check of the first shut by Escape.
     t.fresh();
     put_text(t.game, "MINE");
