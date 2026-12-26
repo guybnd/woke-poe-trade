@@ -423,8 +423,7 @@ struct State {
     opens_timer: usize,
     /// A box waits for the keyboard, and the overlay's thread didn't answer yet.
     take_again: bool,
-    /// The key that went down last, until it's let go.
-    down: u16,
+    snip_keys: snip::Keys,
     /// The overlay is open, but Windows refused it the front and the player is still
     /// in the game: the hotkeys work and the game takes what is typed.
     kept: bool,
@@ -2019,8 +2018,10 @@ fn peek_over() {
 fn ticks() -> u64 { unsafe { windows::Win32::System::SystemInformation::GetTickCount64() } }
 /// A key of the player's, with the game or the overlay in front.
 fn snip_key(vk: u16, down: bool) {
-    if !down { return with(|s| if s.down == vk { s.down = 0 }) }
-    if with(|s| std::mem::replace(&mut s.down, vk)) == vk || !snip::is_key(vk, snip::held()) || !with(|s| s.game_active || s.open) { return }
+    let (held, now) = (snip::held(), ticks());
+    if with(|s| s.snip_keys.told(vk, down, held, now) && (s.game_active || s.open)) { snip_coming() }
+}
+fn snip_coming() {
     let (now, front) = (ticks(), snip::in_front());
     with(|s| { s.snip.arm(now); s.snip.front(now, &front) });
     snip_later();
@@ -2028,6 +2029,8 @@ fn snip_key(vk: u16, down: bool) {
 /// Another window is in front. True: nothing changes for now, as a snipping
 /// tool took the keyboard and the overlay is to be in its picture.
 fn snipping(game: bool, overlay: bool, was_game: bool, was_overlay: bool) -> bool {
+    // The tool can be there before the S is let go, and its press may not have been told.
+    if !game && !overlay && (was_game || was_overlay) && with(|s| !s.snip.watches()) && snip::is_held() { snip_coming() }
     let (watches, waits) = with(|s| (s.snip.watches(), s.snip.waits()));
     if !watches { return false }
     if game || overlay {

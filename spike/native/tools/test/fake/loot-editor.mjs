@@ -85,7 +85,7 @@ export default ({ game, how, say, where, gets }) => {
       }
       if (find !== null && find.length > 1 && focus === 'find') { a.found = [x + 300, y + 62, 400, 200]; hits().forEach((_, i) => { a[i] = [x + 305, y + 65 + i * 24, 390, 20] }) }
       if (help) Object.assign(a, { 'filter-help': [x + 10, y + 40, 980, 700], 'show-0': [x + 20, y + 200, 60, 20] })
-      if (menu) { a.menu = [x + 780, y + 30, 200, 260]; for (const i of menu) a[i] = [x + 785, y + 35 + i * 26, 190, 22] }
+      if (menu) { a.menu = [x + 780, y + 30, 200, 260]; for (const i of menu) a[i] = [x + 785, y + 35 + i * 26, 190, 22]; w[`Share “${name()}”…`] = a[5]; w['Import a shared filter…'] = a[6] }
       if (naming) a.go = [x + 700, y + 5, 40, 20]
       if (steps) Object.assign(a, { 'new-file': [x + 200, y + 300, 300, 150], done: [x + 400, y + 420, 60, 20], later: [x + 320, y + 420, 60, 20] })
       if (share) { a['share-box'] = [x + 300, y + 40, 500, 150]; a['share-close'] = [x + 780, y + 45, 16, 16]; if (share === 'out') a.copy = [x + 310, y + 100, 60, 20]; else a.read = [x + 600, y + 70, 40, 20]; if (code) a.into = [x + 400, y + 130, 60, 20] }

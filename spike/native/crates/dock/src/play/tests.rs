@@ -210,6 +210,7 @@ fn a_card_opens_after_a_rest_and_shuts_after_leaving() {
     assert!(!c.is_open("toolkit"));
     at(&mut c, 120.);
     assert!(c.is_open("toolkit"));
+    assert!(c.only_icons().is_none(), "a card is more than its icon");
     // Over the gap to the card in time.
     c.mouse(on(&[]));
     at(&mut c, 300.);
