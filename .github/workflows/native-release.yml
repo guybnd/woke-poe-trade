@@ -9,8 +9,8 @@ name: Native release
 # files with the run. It makes no tag, release or feed: it has no right to write to the repository.
 # Those are a person's steps on their own PC: spike/native/packaging/release/rollout.mjs.
 #
-# Master has a small file of this name that only refuses: GitHub starts by hand only what has a
-# file there, and then runs the chosen branch's own.
+# From master it only does dry runs. A build that may go out comes from a native-release branch cut
+# from master, and runs that branch's own copy of this file.
 on:
   workflow_dispatch:
     inputs:

@@ -8,16 +8,14 @@ import { ocrDir } from '../woke/ocr-dir'
 import { perfTime } from '../woke/perf'
 
 export class OcrWorker {
-  // woke: how many are loaded now (each holds 100-200 MB); for the perf tests.
+  // woke: how many are loaded now (each holds about 80 MB); for the perf tests.
   static live = 0
 
   // woke: the installer ships the OCR files; the config folder copy still wins.
   private binDir = ocrDir()
   private api: Comlink.Remote<WorkerAPI>
-  private lang = ''
   private worker: Worker
-  // opencv + tesseract load in the background (about a second), so startup
-  // doesn't wait for them; every call waits for this first.
+  // The text reader's load. Every call waits for it, and fails if it failed.
   private ready: Promise<void> = Promise.resolve()
 
   private constructor () {
@@ -27,33 +25,22 @@ export class OcrWorker {
     this.api = Comlink.wrap<WorkerAPI>(nodeEndpoint(this.worker))
   }
 
-  static async create () {
+  // Resolves once the reader is loaded (or failed to: then every call says why).
+  // model: the text model to read with, or none for Tesseract's English.
+  static async create (model: Promise<Uint8Array | null>) {
     const worker = new OcrWorker()
-    worker.ready = perfTime('OCR worker load', worker.api.init(worker.binDir)).catch(() => {})
+    const load = async () => {
+      const data = await model
+      await worker.api.init(worker.binDir, data && Comlink.transfer(data, [data.buffer]))
+    }
+    worker.ready = perfTime('OCR worker load', load())
+    await worker.ready.catch(() => {})
     return worker
   }
 
-  // Frees the worker's memory (opencv + tesseract heaps); the object is unusable after.
+  // Frees the worker's memory (tesseract's heap); the object is unusable after.
   async terminate () {
     await this.worker.terminate()
-  }
-
-  async updateOptions (lang: string) {
-    await this.ready
-    try {
-      if (lang !== this.lang) {
-        await this.api.changeLanguage(lang, this.binDir)
-      }
-    } catch {} finally {
-      this.lang = lang
-    }
-  }
-
-  // Switches this worker to a model of our own; `lang` stays as it was, so
-  // a later updateOptions call with the same language won't undo it.
-  async loadModel (data: Uint8Array, name: string) {
-    await this.ready
-    await this.api.loadModel(data, name)
   }
 
   async scanAreaModList (corner: ImageData, refH: number) {

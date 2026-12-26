@@ -20,6 +20,9 @@ import { ocrDir, USER_OCR_DIR, OCR_GUIDE_URL, missingOcrFiles, ensureOcrFiles, l
 // quickHide: how soon after Esc or a click it looks again (the panel's
 // closing has to have drawn).
 const QUICK_LOOK_MS = 120
+// How soon it looks again when the mouse was still moving, or something new was
+// found (read once a second look matches).
+const SOON_MS = 120
 
 // Stop after this long without the game focused, so it can't run forever.
 const IDLE_STOP_MS = 30 * 60 * 1000
@@ -148,30 +151,21 @@ export const RUNESHAPE_SCAN: ScannerKind = {
 // and digits. Ships with the renderer's static data; stock English is used
 // if it's missing.
 const SCAN_MODEL = 'poe'
-let scanModel: Uint8Array | null | undefined
 
-function readScanModel (): Uint8Array | null {
-  if (scanModel !== undefined) return scanModel
+async function readScanModel (): Promise<Uint8Array | null> {
   const candidates = [
     path.join(__dirname, 'data/ocr', `${SCAN_MODEL}.traineddata`),
     path.join(__dirname, '../../renderer/public/data/ocr', `${SCAN_MODEL}.traineddata`)
   ]
-  scanModel = null
   for (const file of candidates) {
-    try { scanModel = new Uint8Array(fs.readFileSync(file)); break } catch {}
+    // Its own buffer: it's handed over to the worker.
+    try { return new Uint8Array(await fs.promises.readFile(file)) } catch {}
   }
-  return scanModel
+  return null
 }
 
-async function useScanModel (w: OcrWorker) {
-  const data = readScanModel()
-  if (!data) return
-  // Each worker gets its own copy (it's transferred to the worker's heap).
-  try { await w.loadModel(data.slice(), SCAN_MODEL) } catch {}
-}
-
-// One OCR worker shared by all scan modes (each would load tesseract + opencv).
-// It holds 100-200 MB, so it's shut down once no scan has run for a while.
+// One OCR worker shared by all scan modes (each would load tesseract).
+// It holds about 80 MB, so it's shut down once no scan has run for a while.
 // Long enough that a read key pressed now and then finds it warm.
 const WORKER_IDLE_MS = 10 * 60 * 1000
 let sharedWorker: Promise<OcrWorker> | null = null
@@ -180,12 +174,23 @@ const runningScanners = new Set<ScreenScanner>()
 
 async function getWorker (): Promise<OcrWorker> {
   clearTimeout(idleTimer)
-  sharedWorker ??= OcrWorker.create().then(async (w) => {
-    await w.updateOptions('en')
-    await useScanModel(w)
-    return w
-  })
+  sharedWorker ??= OcrWorker.create(readScanModel())
   return await sharedWorker
+}
+
+// A scan tool's window was opened: the reader loads now, so the first read
+// doesn't wait for it. Unused, it goes again after WORKER_IDLE_MS.
+export async function warmOcr (): Promise<{ ok: boolean }> {
+  if (!checkOcr().ok) return { ok: false }
+  try {
+    await getWorker()
+    return { ok: true }
+  } catch {
+    sharedWorker = null
+    return { ok: false }
+  } finally {
+    releaseWorker()
+  }
 }
 
 function scannerStopped (scanner: ScreenScanner) {
@@ -263,6 +268,13 @@ export class ScreenScanner {
   // A frame is being read; lookSoon: the next one comes quickly (quickHide).
   private inFrame = false
   private lookSoon = false
+  // Why the next look comes after SOON_MS, if it does.
+  private soon: 'moved' | 'new' | null = null
+  // Read this soon after it showed, a panel may still have been fading in:
+  // the next look reads it again, and what it says replaces the first if it
+  // differs.
+  private recheck = false
+  private lastReading = ''
   // Bumped by Esc: a frame shot before it drops what it read.
   private hideSeq = 0
 
@@ -322,6 +334,8 @@ export class ScreenScanner {
     this.lastReadingAt = Date.now()
     this.emptyAt = null
     this.failures = 0
+    this.soon = null
+    this.recheck = false
     this.mouse = cursorInScreenPixels()
   }
 
@@ -454,7 +468,7 @@ export class ScreenScanner {
         if (!this.running) return
         const soon = this.lookSoon
         this.lookSoon = false
-        this.schedule(soon ? QUICK_LOOK_MS : this.kind.frameMs)
+        this.schedule(soon ? QUICK_LOOK_MS : this.soon ? SOON_MS : this.kind.frameMs)
       })
     }, delayMs)
   }
@@ -492,6 +506,8 @@ export class ScreenScanner {
   }
 
   private async frame () {
+    const why = this.soon
+    this.soon = null
     if (this.paused) return
     if (!this.poeWindow.isActive) {
       // Time away isn't time with nothing to read: coming back must not stop it.
@@ -521,7 +537,7 @@ export class ScreenScanner {
     if (!whole) {
       // Wait for the cursor to rest, and skip frames while it sits where
       // there was nothing to read.
-      if (moved) return
+      if (moved) { this.soon = 'moved'; return }
       if (this.emptyAt && this.emptyAt.x === this.mouse.x && this.emptyAt.y === this.mouse.y) return
     }
 
@@ -542,32 +558,30 @@ export class ScreenScanner {
       const data = cropRegion(shot, bounds.width, bounds.height, crop)
       const instant = this.instant
       this.instant = false
-      const again = instant ? data.slice() : null
+      // Not once its marks were taken down: then it's a reading like any other.
+      const recheck = this.recheck && this.lastReadSig != null
+      this.recheck = false
       const opts = {
         cursor: { x: cursor.x - crop.x, y: cursor.y - crop.y },
         originX: crop.x,
         originY: crop.y,
         refHeight: bounds.height,
         stableSig: this.prevSig,
-        lastReadSig: this.lastReadSig,
+        lastReadSig: recheck ? null : this.lastReadSig,
         instant,
         ...this.kind.extraOpts?.()
       }
-      let res = await this.kind.read(this.worker!, { width: crop.width, height: crop.height, data }, opts)
-      // First frame after a start: found something but waits for a matching
-      // frame. Read it now from the same frame.
-      if (again && res.sig != null && !res.lines && !res.lineImages && this.running && !this.paused) {
-        res = await this.kind.read(this.worker!, { width: crop.width, height: crop.height, data: again }, { ...opts, stableSig: res.sig })
-      }
+      const res = await this.kind.read(this.worker!, { width: crop.width, height: crop.height, data }, opts)
       perfRecord(`${this.kind.name}: frame`, performance.now() - t0)
       // Stopped or paused while the worker was reading, or Esc took it down
       // since the shot: drop the result.
       if (!this.running || this.paused || hide !== this.hideSeq) return
-      this.failures = 0
+      const before = this.prevSig
       this.prevSig = res.sig
       this.emptyAt = res.sig == null ? { ...this.mouse } : null
       if (res.sig != null && (!this.kind.keepsAlive || this.kind.keepsAlive(res))) this.lastReadingAt = Date.now()
       if (res.sig == null) {
+        this.failures = 0
         // Tooltip gone: hovering the same map again later reads it again.
         if (this.lastReadSig != null) {
           this.lastReadSig = null
@@ -575,6 +589,9 @@ export class ScreenScanner {
         }
         return
       }
+      // Just appeared, or just changed from what was read. Something that never
+      // holds still is looked at as often as ever.
+      if (!res.lines && !res.lineImages && res.sig !== this.lastReadSig && (before == null || before === this.lastReadSig)) this.soon = 'new'
       if (res.lineImages) {
         const t1 = performance.now()
         res.lines = res.lineImages.length ? await this.worker!.ocrLines(res.lineImages) : []
@@ -590,6 +607,7 @@ export class ScreenScanner {
         if (!this.running || this.paused || hide !== this.hideSeq) return
       }
       if (res.lines) {
+        this.failures = 0
         perfRecord(`${this.kind.name}: read text`, res.elapsed)
         this.lastReadSig = res.sig
         const reading: MapScanReading = {
@@ -599,6 +617,10 @@ export class ScreenScanner {
           ocrMs: Math.round(res.elapsed),
           data: res.data
         }
+        if (this.kind.wholeWindow && !recheck) this.recheck = why === 'new' || instant
+        const read = JSON.stringify([res.sig, res.lines, res.data])
+        if (recheck && read === this.lastReading) return
+        this.lastReading = read
         if (this.startedAt) {
           perfRecord(`${this.kind.name}: start to result`, performance.now() - this.startedAt)
           this.startedAt = 0

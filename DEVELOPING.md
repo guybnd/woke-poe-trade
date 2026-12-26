@@ -265,8 +265,8 @@ build of this app (or just the settings when it's plain APT).
 
 Every published release posts to the Discord announcements channel: version,
 its notes (the release body without the install how-to and SmartScreen line,
-cut to fit with a link to the rest) and links to the installer, the portable
-exe and the release page. `.github/workflows/discord-release.yml` does it, run
+cut to fit with a link to the rest) and links to the installer and
+the release page. `.github/workflows/discord-release.yml` does it, run
 by `release.yml` right after it publishes, or by GitHub when a draft is
 published by hand.
 
@@ -307,7 +307,7 @@ hashes in `manifest.json`) into `main/build/cv-ocr` first
 (`build/unpack-ocr.mjs`), so essence scan and Sessions work out
 of the box. An installed app that lost them downloads the same packed files
 from its own release tag, so never move or rename `main/ocr-files`. To change
-one, run `node ocr-files/pack.mjs <folder with the plain files>`.
+one, see `main/ocr-files/README.md`. Files marked `retired` there (OpenCV) are for app versions up to 1.330.47 only and don't ship.
 
 Useful flags: `--setup` opens the first-run setup window again, `--no-updates`
 turns off update downloads. Crash reports are saved in

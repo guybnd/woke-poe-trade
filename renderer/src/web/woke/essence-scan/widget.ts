@@ -18,7 +18,7 @@ export interface EssenceScanWidget extends Widget {
   valueAlertChaos: number
   // Scan mode starts by itself when you enter a map and stops in town and
   // hideout. The hotkey still stops it for the rest of that map. Off by
-  // default: the scan's OCR worker holds about 430 MB while it runs.
+  // default: the scan's OCR worker holds about 80 MB while it runs.
   autoInMaps: boolean
   // In maps, the dock icon stays while the scan is off, so you can see and
   // start it.

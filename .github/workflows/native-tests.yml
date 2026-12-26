@@ -1,0 +1,100 @@
+name: Native tests
+
+# The native app (spike/native) on every pull request: the tests of the modules a change reaches, and
+# a compile check of everything else that uses them, as `node tools/affected.mjs --run` picks them.
+# After a merge the same for that merge, which also saves the build the next pull requests start from.
+# By hand: every module's tests.
+#
+# "Native app tests" can be a required check: there is no path filter, since a check that never
+# reports blocks a merge forever, while a job skipped by its `if` counts as passed.
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # A minute on Linux, so a change that reaches no module needs no Windows machine.
+  picks:
+    name: What native needs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.pick.outputs.run }}
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        # HEAD is the merge; its first parent is master before it.
+        fetch-depth: 2
+        persist-credentials: false
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    - id: pick
+      shell: bash
+      run: |
+        if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+        node spike/native/tools/affected.mjs --base HEAD^1 | tee "$RUNNER_TEMP/picks.txt"
+        run=true
+        # The picker's own words when no module is reached.
+        if grep -q '^No module changed' "$RUNNER_TEMP/picks.txt"; then run=false; fi
+        # A change to this workflow tries itself out.
+        if git diff --name-only HEAD^1 | grep -qx '.github/workflows/native-tests.yml'; then run=true; fi
+        echo "run=$run" >> "$GITHUB_OUTPUT"
+    - name: The picker's own tests
+      run: node --test spike/native/tools/affected.test.mjs
+
+  tests:
+    name: Native app tests
+    needs: picks
+    # When picking failed there's no answer, and everything it picks runs.
+    if: ${{ !cancelled() && needs.picks.outputs.run != 'false' }}
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+    # Golden files are compared byte for byte.
+    - run: git config --global core.autocrlf false
+      working-directory: .
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        fetch-depth: 2
+        persist-credentials: false
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    # The version releases are built with (native-release.yml).
+    - run: |
+        rustup toolchain install 1.100.1 --profile minimal
+        rustup default 1.100.1
+    - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: |
+          ~/.cargo/registry
+          spike/native/target
+        key: native-tests-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+        restore-keys: native-tests-${{ hashFiles('spike/native/Cargo.lock') }}-
+    - name: The modules this change reaches
+      if: github.event_name != 'workflow_dispatch'
+      run: node tools/affected.mjs --base HEAD^1 --run
+    - name: Every module
+      if: github.event_name == 'workflow_dispatch'
+      run: cargo test --workspace --no-fail-fast
+    # Only master's: every branch can read those, and a branch's own would push them out.
+    - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      if: github.ref == 'refs/heads/master'
+      with:
+        path: |
+          ~/.cargo/registry
+          spike/native/target
+        key: native-tests-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}

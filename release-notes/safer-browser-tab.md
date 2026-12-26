@@ -1,0 +1,3 @@
+- Browser tab: safer. Open it from the tray icon (Open in Browser): an old bookmark or typed address no longer works, and its window sizes start fresh once. It now follows the game you play, PoE 1 or PoE 2, and catches up on your settings after the app was away.
+- Browser tab on another device (`--listen`): use "Copy a browser link for another device" in the tray menu, and open the link there.
+- Atlas tree (Alt + T): the first press after a start marks the tree sooner.

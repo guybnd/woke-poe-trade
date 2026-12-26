@@ -1,6 +1,6 @@
 # The native app
 
-Today's app in Rust, Windows only: price check, loot filter, dock and settings native, the other windows as today's pages in WebView2. Guy went for it on 24 December 2026. It lives on its own branch, not on master, and nothing is released without him.
+Today's app in Rust, Windows only: price check, loot filter, dock and settings native, the other windows as today's pages in WebView2. Guy went for it on 24 December 2026. It is on master, and releases are built from `native-release` branches cut from it. Nothing is released without him.
 
 `start.cmd` starts a release build from this checkout as a player would.
 

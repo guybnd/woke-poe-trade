@@ -239,6 +239,16 @@
    "main/src/woke/essence-scan-vision.ts",
    "renderer/src/web/woke/essence-scan/"
   ],
+  "scan-warm-poe1.spec.ts": [
+   "main/src/vision/",
+   "main/src/woke/map-scan.ts",
+   "renderer/src/web/woke/essence-scan/"
+  ],
+  "scan-warm-poe2.spec.ts": [
+   "main/src/vision/",
+   "main/src/woke/map-scan.ts",
+   "renderer/src/web/woke/runeshape/"
+  ],
   "runeshape-scan.spec.ts": [
    "main/src/woke/rumour-vision.ts",
    "main/src/woke/runeshape-scan-vision.ts",
@@ -414,6 +424,14 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
+  ],
+  "browser-tab.spec.ts": [
+   "main/src/host-files/page-keys.ts",
+   "main/src/host-files/request-guard.ts",
+   "main/src/server.ts",
+   "renderer/src/util/socket.ts",
+   "renderer/src/web/background/IPC.ts",
+   "renderer/src/web/woke/game.ts"
   ],
   "button-frame.spec.ts": [
    "main/src/woke/loot-filter.ts",
@@ -803,7 +821,8 @@
    "renderer/src/web/woke/pob-builds/",
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/trade-searches/game-list.ts",
-   "testing/fixtures/pob-poe2/"
+   "testing/fixtures/pob-poe2/",
+   "testing/fixtures/pob-poe2-site/"
   ],
   "price-check-add-mod.spec.ts": [
    "renderer/src/parser/",
@@ -1177,6 +1196,21 @@
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
+  ],
+  "poe2-search-campaign.spec.ts": [
+   "renderer/src/web/woke/search/item-actions.ts",
+   "renderer/src/web/woke/search/rows/settings.ts",
+   "renderer/src/web/woke/poe2/campaign/zones.ts",
+   "renderer/src/web/woke/tab-bar/tools.ts"
+  ],
+  "title-keys.spec.ts": [
+   "renderer/src/web/woke/ui/WPanel.vue",
+   "renderer/src/web/woke/ui/WKbd.vue",
+   "renderer/src/web/woke/essence-scan/",
+   "renderer/src/web/woke/runeshape/",
+   "renderer/src/web/woke/atlas/AtlasWindow.vue",
+   "renderer/src/web/woke/pob-builds/WidgetPobBuilds.vue",
+   "renderer/src/web/woke/lab/WidgetLab.vue"
   ],
   "poe2-search-trials.spec.ts": [
    "renderer/src/web/woke/search/poe2/trials.ts",

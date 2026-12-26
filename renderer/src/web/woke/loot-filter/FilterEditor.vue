@@ -1,6 +1,6 @@
 <template>
   <WPanel ref="panel" data-w-switches :keys="windowKeys.help" :title="config.wmTitle || 'Loot filter'" icon="wisdom" width="68rem" max-height="85vh" :scroll="false" fill :class="{ [$style.dirtyFrame]: unsaved }"
-    :busy="store.loading.value && !!store.doc.value" :hotkey="config.editorHotkey ?? undefined">
+    :busy="(store.loading.value && !!store.doc.value) || waiting > 0" :hotkey="config.editorHotkey ?? undefined">
     <template #actions>
       <ProfileSwitcher :config="config" :store="store" />
       <!-- How the filter works: lit until first opened. -->
@@ -369,8 +369,14 @@ function openRule (rule: RuleJump) {
   openOwn(rule, true).catch(() => {})
 }
 
+let jumpSeq = 0
+// Jumps waiting for prices: the window shows it's busy.
+const waiting = ref(0)
+onUnmounted(() => { jumpSeq++ })
 watch(() => props.focus, (f) => {
   if (!f) return
+  // Newer than a jump still waiting for prices.
+  jumpSeq++
   if (openOnTab(f)) return
   openOwn({ type: f.type, tier: f.tier, itemClass: f.itemClass }).catch(() => {})
 }, { immediate: true })
@@ -395,7 +401,6 @@ function openOnTab (f: { type: string, tier: string | null }): boolean {
 // Loot › Levelling, your rules on Your rules, the look on Style. A rule with
 // no page of its own says so and stays put. A newer jump wins over one still
 // loading the Loot row lookup.
-let jumpSeq = 0
 async function openOwn (r: RuleJump, remember = false) {
   const seq = ++jumpSeq
   let type = r.type
@@ -407,8 +412,17 @@ async function openOwn (r: RuleJump, remember = false) {
   if (made) { type = made.type; tier = made.tier; block = block && { ...block, type, tier } }
   const toLevelling = r.levelling || type === 'woke->levelling' || type === 'woke->build'
   if (toLevelling) { type = CURRENCY_TYPE; tier = 'levelling' } else if ((type === OWN_REST_TYPE || (type === CURRENCY_TYPE && /^s[0-5]$/.test(tier ?? ''))) && r.facts && block) {
-    const { lootPlaceOf } = await import('./loot-place')
+    const { lootPlaceOf, pricesIn } = await import('./loot-place')
     if (seq !== jumpSeq) return
+    // Plain gear has its own tab, whatever the prices.
+    if (type !== OWN_REST_TYPE || !PLAIN_GEAR.test(tier ?? '')) {
+      // Whatever you do meanwhile wins: another tab or Loot page, or other words in the search.
+      const at = () => [tab.value, search.value, lootTab.value?.lastStep()].join('|')
+      const from = at()
+      waiting.value++
+      await pricesIn(props.store).finally(() => { waiting.value-- })
+      if (seq !== jumpSeq || at() !== from) return
+    }
     const p = lootPlaceOf(props.store, r.facts, block)
     if (p) { type = CURRENCY_TYPE; tier = `cat:${p.cat}:${p.name}` }
   }

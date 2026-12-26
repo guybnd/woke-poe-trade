@@ -73,6 +73,15 @@ test('a line about to be heard is left to the next page, not to this one', async
   expect((await page()).isNews('a', START)).toBe(true)
 })
 
+test('a card not checked or heard yet is left to the next page', async () => {
+  const old = await page()
+  old.keepCards([{ line: 'c', name: 'The Doctor', deck: 3, session: 's', at: START }])
+  const now = await page()
+  expect(now.keptCards().map(c => c.line)).toEqual(['c'])
+  now.heard(['c'])
+  expect((await page()).keptCards()).toEqual([])
+})
+
 test("the native app's word counts when the browser itself ended", async () => {
   let told = ''
   w.wokeTell = (what) => { told = what.heard }

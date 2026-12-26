@@ -1,5 +1,5 @@
 import path from 'path'
-import { app, Tray, Menu, shell, nativeImage, dialog } from 'electron'
+import { app, Tray, Menu, shell, nativeImage, dialog, clipboard } from 'electron'
 import type { ServerEvents } from './server'
 import { appIconFile } from './woke/app-icon'
 import { appPrefs, canRestartApp, onAppPrefsChange, restartApp, setAppPrefs } from './woke/app-prefs'
@@ -41,7 +41,10 @@ export class AppTray {
     if (process.platform !== 'win32') return
     this.tray.displayBalloon({ iconType: 'info', title, content })
   }
-  serverPort = 0
+  // woke: a link that lets a browser on this PC in, and with --listen one for
+  // another device (server.ts).
+  browserLink?: () => string
+  browserLinkFromAfar?: () => string | null
   // woke: opens the first-run setup window.
   onRunSetup?: () => void
   // woke: "Go back to X" (AppUpdater.trayRollbackItem).
@@ -76,6 +79,22 @@ export class AppTray {
   // woke: a second launch quits at once; say why, or it just looks broken.
   notifyAlreadyRunning () {
     this.notify('Woke PoE Trade is already running', `It's in the tray. Press ${this.overlayKey} in game to open it.`)
+  }
+
+  // A balloon is Windows' own.
+  private say (title: string, content: string) {
+    if (process.platform === 'win32') this.notify(title, content)
+    else void dialog.showMessageBox({ title, message: content })
+  }
+
+  private copyLink () {
+    const link = this.browserLinkFromAfar?.()
+    if (!link) {
+      this.say('No link', 'The --listen option names no address another device can reach.')
+      return
+    }
+    clipboard.writeText(link)
+    this.say('Link copied', 'Open it on the other device in the next 10 minutes. Whoever opens it sees your settings, and can search, trade and chat as you.')
   }
 
   // woke: only for a player whose game runs as admin, or who already chose
@@ -116,9 +135,11 @@ export class AppTray {
       {
         label: 'Open in Browser',
         click: () => {
-          shell.openExternal(`http://localhost:${this.serverPort}`)
+          const link = this.browserLink?.()
+          if (link) shell.openExternal(link)
         }
       },
+      ...(process.argv.some(arg => arg.startsWith('--listen')) ? [{ label: 'Copy a browser link for another device', click: () => { this.copyLink() } }] : []),
       {
         label: `Reset overlay key to ${DEFAULT_OVERLAY_KEY}`,
         click: () => { this.onResetOverlayKey?.() }

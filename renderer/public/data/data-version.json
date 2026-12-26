@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 134,
+  "version": 136,
   "files": {
     "en": {
       "items": "10b4c70217931804b4ecb4674e818b9e0e688f15ac105713ead348aa3a39a44f",
@@ -19,8 +19,8 @@
       "stats": "9ee21a76923483500ee3c8d5bd9df94f07aa69175ad598a25487245fbcf47ab8"
     },
     "poe2/en": {
-      "items": "f68acc21893a80980d86fda90e308f64c74387ee53b4f3ad536c37bbd4d3cd2f",
-      "stats": "0b3eec733803ce0140272f6a9b7f4986d6a0f4bd580bf4625b059ade6474b8d2"
+      "items": "4b939de4a879746c5819ceb8bb7726aad01a946ad180ffb0130e51cf522c5aee",
+      "stats": "47511405b4b3969d1fbf5d607982668db2aab7ea0b336836978251df7af48945"
     }
   },
   "shared": {
@@ -69,7 +69,7 @@
     "poe2/waystone-mods.json": "311cba96c296681888f8926e4380d2097ffc3d87db7cf83fd165e06a30fc0fbd",
     "poe2/day1-prices.json": "e06dcc37ca2632592f2b29299e6beefd379a05c821d03075db5924ac690d0cb9",
     "poe2/exchange-groups.json": "9a326bcf617567e763fc75b4080087c03506947aa0d640d65b1b1c247e80a483",
-    "poe2/unique-no-trade.json": "ad690c3ffb753ec89d057102268643544a0b547c7d39a683bb3844ab4b6be361",
+    "poe2/unique-no-trade.json": "d866e9fc0ae17705193af8b0a8c66c125450002ceb87dfdcaa63b743bb9f1acb",
     "poe2/quest-items.json": "bacaaa438b9201ba7fa54d10ec2ec5f37e8d7e9c69970459d2843ca0f93c8214",
     "poe2/keywords.json": "a57a5fc8a5ff2ae60b9cf30cb9341f2fc0c2ba7fda29e9e4a803e0b230319181"
   },

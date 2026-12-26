@@ -25,12 +25,12 @@ import { CLASS_ITEMS, STATE_ITEMS } from '../helpers/filter-items'
 import { fakeHost } from '../helpers/filter-host'
 import type { FakeHost } from '../helpers/filter-host'
 
-const sent = vi.hoisted(() => ({ chat: [] as string[], versions: [] as unknown[], log: null as null | ((lines: unknown[]) => void), host: null as FakeHost | null, wokeEvent: null as null | ((e: { topic: string, data: unknown }) => void) }))
+const sent = vi.hoisted(() => ({ chat: [] as string[], versions: [] as unknown[], ids: [] as Array<string | undefined>, log: null as null | ((lines: unknown[]) => void), host: null as FakeHost | null, wokeEvent: null as null | ((e: { topic: string, data: unknown }) => void) }))
 
 vi.mock('@/web/woke/shared/host', () => ({ hostRequest: (name: string, args: Record<string, unknown>) => sent.host!.request(name, args) }))
 vi.mock('@/web/background/IPC', () => ({
   MainProcess: {
-    sendEvent: (e: { payload: { text: string, version?: string } }) => { sent.chat.push(e.payload.text); sent.versions.push(e.payload.version) },
+    sendEvent: (e: { payload: { text: string, version?: string, id?: string } }) => { sent.chat.push(e.payload.text); sent.ids.push(e.payload.id); sent.versions.push(e.payload.version) },
     onEvent: (name: string, fn: (e: { topic: string, data: unknown }) => void) => {
       if (name === 'MAIN->CLIENT::woke-event') sent.wokeEvent = fn
       return { abort () {} }
@@ -55,6 +55,7 @@ beforeEach(() => {
   sent.host = host
   sent.chat = []
   sent.versions = []
+  sent.ids = []
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
@@ -100,6 +101,11 @@ function ownRule (doc: ReturnType<typeof parseFilter>, f: ItemFacts, change: { v
     anchor: conditionSignature(b),
     pin: change.pin
   }
+}
+
+// Main says it dropped the nth filter command.
+function lose (n: number) {
+  sent.wokeEvent!({ topic: 'chat-dropped', data: { id: sent.ids[n], text: sent.chat[n] } })
 }
 
 describe('saving', () => {
@@ -355,10 +361,12 @@ describe('reloading in game', () => {
 
   it('a changed file gets a reload of its own, however soon; the same file does not', async () => {
     const { store } = await opened()
+    area('HideoutFelled', 1)
     await store.setLevel(3)
     await store.setLevel(4)
     store.reloadInGame(true)
-    const [a, b, again] = sent.versions.slice(-3)
+    expect(sent.versions).toHaveLength(3)
+    const [a, b, again] = sent.versions
     expect(a).toBeTruthy()
     expect(b).not.toBe(a)
     expect(again).toBe(b)
@@ -368,9 +376,9 @@ describe('reloading in game', () => {
     const { store } = await opened()
     await store.save({ reloadNow: true })
     expect(store.pendingReload.value).toBe(false)
-    sent.wokeEvent!({ topic: 'chat-dropped', data: { id: 'filter-reload', text: 'something else' } })
+    sent.wokeEvent!({ topic: 'chat-dropped', data: { id: 'trade', text: 'something else' } })
     expect(store.pendingReload.value).toBe(false)
-    sent.wokeEvent!({ topic: 'chat-dropped', data: { id: 'filter-reload', text: '/itemfilter NeverSink (woke)' } })
+    lose(0)
     expect(store.pendingReload.value).toBe(true)
   })
 
@@ -411,6 +419,26 @@ describe('the step-by-step list', () => {
     expect(store.timeline.value.at).toBe(1)
     expect(readStyle(store.doc.value!.blocks.find(b => b.tier === 'currency')!.actions).fontSize).toBe(44)
     expect(host.writes).toEqual([])
+  })
+
+  // Settings from before the Gear line followed Strictness: the app moves it once.
+  it('the Gear line the app moves itself is no step, and Undo gets past it', async () => {
+    const { store, config } = await opened({ presets: { ...config0().presets, weights: { ...config0().presets.weights, on: true, need: 2 ** 3.2, lineV: 0 } } })
+    expect(config.presets.weights.lineV).toBe(1)
+    await wait()
+    expect(store.timeline.value.steps).toEqual([])
+
+    config.presets.weights.mult.t1 = 2
+    await wait()
+    expect(store.timeline.value.steps).toHaveLength(1)
+    // A step from before the move: undoing it brings the old line back, which moves again.
+    store.timeline.value.steps[0].before.presets!.weights.lineV = 0
+    store.undoStep()
+    await wait()
+    expect(config.presets.weights.lineV).toBe(1)
+    expect(store.timeline.value).toMatchObject({ at: 0, steps: [{}] })
+    store.redoStep()
+    expect(config.presets.weights.mult.t1).toBe(2)
   })
 
   it('quick changes to one setting gather into one step', async () => {

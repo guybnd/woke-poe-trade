@@ -46,11 +46,17 @@ class HostTransport {
           else if (this.connected) this.onLineBack?.()
           resolve()
         },
-        message: text => { this.selfDispatch(JSON.parse(text)) }
+        message: text => { this.selfDispatch(JSON.parse(text)) },
+        lost: () => { if (this.connected && !this.isElectron) this.checkLetIn() }
       })
     })
     this.connected = true
     this.markConnected()
+  }
+
+  // After the app restarted it wants a new link from a tab: the page says so.
+  private checkLetIn () {
+    fetch('/config').then(({ status }) => { if (status === 403) window.location.reload() }, () => {})
   }
 
   private addLog (message: string) {

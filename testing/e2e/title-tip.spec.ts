@@ -1,5 +1,6 @@
 // A plain `title` hover shows in the app's own card (title-tip.ts), not the
 // browser's grey tooltip, and the title is back on the element once it's done.
+import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 import { poe2League } from './poe2-world'
 
@@ -7,10 +8,32 @@ const RELOAD = 'Load the league list again'
 // --w-frame in the game look (theme.css): the bronze line every panel wears.
 const FRAME = 'rgb(107, 86, 54)'
 
+// The hover code loads a moment after the page (main.ts), and a hover before
+// that shows nothing: waits until a titled box of its own gets its card.
+async function tipsReady (page: Page) {
+  await page.evaluate(() => {
+    const el = document.createElement('div')
+    el.id = 'tips-ready'
+    el.title = 'Ready'
+    Object.assign(el.style, { position: 'fixed', left: '300px', top: '200px', width: '40px', height: '20px', zIndex: '5000' })
+    document.body.appendChild(el)
+  })
+  const card = page.getByRole('tooltip')
+  await expect(async () => {
+    await page.mouse.move(5, 5)
+    await page.mouse.move(320, 210)
+    await expect(card).toHaveText('Ready', { timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await page.mouse.move(5, 5)
+  await expect(card).toHaveCount(0)
+  await page.evaluate(() => { document.querySelector('#tips-ready')!.remove() })
+}
+
 // The card wears the panels' frame in both games: bronze line, lit corner marks.
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: the title card wears the game look's bronze frame`, async ({ overlay }) => {
     await overlay.boot({ overlayActive: true, widgets: [], titleTips: true, ...(game === 'poe2' ? { game, patch: poe2League } : {}) })
+    await tipsReady(overlay.page)
     await overlay.widget('menu').locator('.fa-cog').click()
     const page = overlay.page
     expect(await page.evaluate(() => document.documentElement.dataset.wokeArt)).toBe(game)
@@ -28,6 +51,7 @@ for (const game of ['poe1', 'poe2'] as const) {
 
 test('a title hover shows the app card under the pointer and puts the title back', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
+  await tipsReady(overlay.page)
   await overlay.widget('menu').locator('.fa-cog').click()
   const page = overlay.page
   const reload = page.getByTitle(RELOAD)
@@ -59,6 +83,7 @@ test('a title hover shows the app card under the pointer and puts the title back
 
 test('pressing a titled button hides the card until the pointer leaves, and the title comes back', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
+  await tipsReady(overlay.page)
   await overlay.widget('menu').locator('.fa-cog').click()
   const page = overlay.page
   const reload = page.getByTitle(RELOAD)
@@ -80,6 +105,7 @@ test('pressing a titled button hides the card until the pointer leaves, and the 
 
 test('the settings Close button stays put while hovered', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
+  await tipsReady(overlay.page)
   await overlay.widget('menu').locator('.fa-cog').click()
   const page = overlay.page
   const close = page.locator('[data-w-settings] > header button:has(> .fa-times)')
@@ -111,6 +137,7 @@ async function tipsReady (page: import('@playwright/test').Page) {
 
 test('text cut short with "…" shows its whole text in the card, and text that fits shows none', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
+  await tipsReady(overlay.page)
   const page = overlay.page
   await tipsReady(page)
   const LONG = 'Vendor recipes and Harvest rerolls worth doing right now'
@@ -138,6 +165,7 @@ test('text cut short with "…" shows its whole text in the card, and text that 
 
 test('a cut label inside a titled button shows the button\'s title, not the label', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
+  await tipsReady(overlay.page)
   const page = overlay.page
   await tipsReady(page)
   await page.evaluate(() => {
@@ -166,6 +194,7 @@ test('a cut label inside a titled button shows the button\'s title, not the labe
 // Settings follows the price check's Size, and so does a title card from it.
 test('a title card in Settings is as big as Settings at a bigger Size', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true, patch: (c: { fontSize: number }) => { c.fontSize = 20 } })
+  await tipsReady(overlay.page)
   await overlay.widget('menu').locator('.fa-cog').click()
   const page = overlay.page
   const reload = page.getByTitle(RELOAD)
@@ -199,6 +228,7 @@ async function svgShape (page: import('@playwright/test').Page, id: string, nati
 
 test('an SVG title shows in the card, follows its text and comes back as the page left it', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
+  await tipsReady(overlay.page)
   const page = overlay.page
   await tipsReady(page)
   const shape = await svgShape(page, 'svg-tip', false)
@@ -223,6 +253,7 @@ test('an SVG title shows in the card, follows its text and comes back as the pag
 
 test('data-native-title on a parent keeps an SVG title on the browser', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
+  await tipsReady(overlay.page)
   const page = overlay.page
   const shape = await svgShape(page, 'svg-native', true)
   await shape.hover()

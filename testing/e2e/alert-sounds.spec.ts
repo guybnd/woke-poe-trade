@@ -146,7 +146,7 @@ const steps = (from: number, to: number) => {
 type Ends = 'reload' | 'twice' | 'crash' | 'browser'
 async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[], freq: number, write: (i: number) => string, shown: (i: number) => Promise<void>) {
   // A page that ends 0.1 s into the sound leaves a click: the next one plays it
-  // again. Up to 0.25 s it can go either way.
+  // again. Up to 0.25 s it can go either way, each time the page ends.
   const times = async () => {
     // The page can be on its way.
     const all = await page.evaluate(() => JSON.parse(localStorage.getItem('test-notes') ?? '[]') as Played[]).catch(() => [])
@@ -214,7 +214,8 @@ async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[],
     await page.waitForTimeout(2500)
     const now = await times()
     const whole = now.whole - before.whole, cut = now.cut - before.cut
-    if (whole !== 1 && !(whole === 0 && cut === 1)) wrong.push(`written ${step} ms from the end, ${end % 1000} into the second: ${whole} times, ${cut} cut off`)
+    const eitherWay = whole === 0 && cut >= 1 && cut <= (ends === 'twice' ? 2 : 1)
+    if (whole !== 1 && !eitherWay) wrong.push(`written ${step} ms from the end, ${end % 1000} into the second: ${whole} times, ${cut} cut off`)
     else await shown(i).catch(() => { wrong.push(`written ${step} ms from the end, ${end % 1000} into the second: heard, but not shown on top`) })
   }
   expect(wrong).toEqual([])

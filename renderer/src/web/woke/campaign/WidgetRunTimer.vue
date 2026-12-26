@@ -266,7 +266,12 @@ if (fillTool(props.config, w => {
   w.compareTo = null
   w.run = null
   w.history = []
-})) showNew(wm, props.config)
+})) {
+  // Placed by Campaign it's open already: showing it would close Search or
+  // Settings opened while it was still loading.
+  if (props.config.wmWants === 'show') wm.bringToTop(props.config.wmId)
+  else showNew(wm, props.config)
+}
 keepFilled(() => { migrateRunTimer(props.config) })
 hideWhilePlaying(props.config)
 if (!props.config.lastLogAt) props.config.lastLogAt = Date.now()

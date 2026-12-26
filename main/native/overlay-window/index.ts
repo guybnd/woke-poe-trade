@@ -27,7 +27,9 @@ export interface AttachEvent extends Rectangle {
 }
 
 type TargetEvent =
-  | { type: typeof FOCUS | typeof BLUR | typeof DETACH }
+  | { type: typeof FOCUS | typeof DETACH }
+  // Whether the game lost it to the overlay. undefined on Linux.
+  | { type: typeof BLUR, toOverlay?: boolean }
   | ({ type: typeof MOVERESIZE } & Rectangle)
   | ({ type: typeof ATTACH } & AttachEvent)
 
@@ -35,6 +37,7 @@ export interface OverlayAddon {
   start: (overlayHandle: Buffer | undefined, title: string, onEvent: (e: TargetEvent) => void) => void
   activateOverlay: () => void
   focusTarget: () => void
+  overlayInFront?: () => boolean // Windows only
   screenshot: () => Buffer
 }
 
@@ -70,6 +73,9 @@ class OverlayFollower {
   // The game's picture (no title bar), in physical pixels.
   targetBounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 }
   targetHasFocus = false
+  // The overlay took the front from the game, but overlayHasFocus still said no:
+  // Windows can be a moment behind its own event. Until the front moves again.
+  overlayTookFocus = false
 
   private window?: BrowserWindow
   private started = false
@@ -79,6 +85,14 @@ class OverlayFollower {
   private placedAt = 0
   private placeTimer?: NodeJS.Timeout
 
+  // Whether Windows has the overlay in front. Electron's own isFocused() is only
+  // about the windows of our program: when Windows refuses to bring the overlay
+  // to the front, Electron says it's focused while another program has the keys.
+  get overlayHasFocus () {
+    if (!this.window) return false
+    return addon.overlayInFront ? addon.overlayInFront() : this.window.isFocused()
+  }
+
   // Starts watching for a window titled exactly `title`. With no window there's
   // nothing to place: only the events and `targetBounds`. Works once.
   attachByTitle (window: BrowserWindow | undefined, title: string, _options?: { hasTitleBarOnMac?: boolean }) {
@@ -86,10 +100,14 @@ class OverlayFollower {
     this.started = true
     this.window = window
     window?.on('blur', () => {
+      this.overlayTookFocus = false
       // Overlay to some other program (to the game is handled by its focus).
       if (!this.targetHasFocus && this.handingFocusTo !== 'game') window.hide()
     })
-    window?.on('focus', () => { this.handingFocusTo = undefined })
+    window?.on('focus', () => {
+      this.handingFocusTo = undefined
+      this.overlayTookFocus = false
+    })
     addon.start(window?.getNativeWindowHandle(), title, e => { this.handle(e) })
   }
 
@@ -129,17 +147,20 @@ class OverlayFollower {
       case FOCUS:
         this.handingFocusTo = undefined
         this.targetHasFocus = true
+        this.overlayTookFocus = false
         this.window?.setIgnoreMouseEvents(true)
         if (this.window && !this.window.isVisible()) this.showOverGame(this.window)
         this.events.emit('focus')
         break
       case BLUR:
         this.targetHasFocus = false
-        if (this.handingFocusTo !== 'overlay' && !this.window?.isFocused()) this.window?.hide()
+        if (this.wentToOverlay(e.toOverlay)) this.overlayTookFocus = !this.overlayHasFocus
+        else this.window?.hide()
         this.events.emit('blur')
         break
       case DETACH:
         this.targetHasFocus = false
+        this.overlayTookFocus = false
         this.window?.hide()
         this.events.emit('detach')
         break
@@ -149,6 +170,17 @@ class OverlayFollower {
         this.events.emit('moveresize', e)
         break
     }
+  }
+
+  // The game lost the front: is it the overlay that has it?
+  private wentToOverlay (toOverlay: boolean | undefined) {
+    // Linux: what we asked for, or what Electron says.
+    if (toOverlay === undefined) return this.handingFocusTo === 'overlay' || !!this.window?.isFocused()
+    // The event may have waited while the front moved on, so ask Windows now.
+    // Windows can also be a moment behind its own event: then the event counts,
+    // if Electron agrees. Electron alone doesn't (see overlayHasFocus), and when
+    // the overlay loses the front after all, the window's own blur hides it.
+    return this.overlayHasFocus || (toOverlay && !!this.window?.isFocused())
   }
 
   // Without taking focus from the game, and above everything: 'screen-saver' is

@@ -1,7 +1,7 @@
 # OCR bench
 
 Measures how well map scan and essence scan read the screen, by running the
-app's own vision and OCR code (the same opencv + tesseract wasm files) on
+app's own vision and OCR code (the same tesseract wasm files) on
 labelled screenshots. Use it before and after any change to
 `src/woke/map-scan-vision.ts`, the OCR model or the parsers in
 `renderer/src/web/woke/`.
@@ -15,6 +15,9 @@ You need the OCR files the app uses: `npm run unpack-ocr` puts them in
 cd main
 npm run ocr-bench -- --ocr <cv-ocr dir> --fails
 ```
+
+`npm run ocr-reads` times each scan tool from the key press to the answer, first
+read and later ones, with the memory it takes; see the top of `reads.mjs`.
 
 Options:
 

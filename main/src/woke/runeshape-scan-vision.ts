@@ -5,10 +5,11 @@
 // each Island Rumour. Positions go back as fractions of the window.
 // Runs in the vision worker (OCR needs tesseract from ../vision).
 import type { ImageData } from '../vision/utils'
-import { ocrLine } from './map-scan-vision'
+import { readLine } from './read-line'
 import type { LineImage, ScanOptions, ScanResult } from './map-scan-vision'
 import { combinationsRegion, readCombinationRows } from './runeshape-vision'
-import { findMapTooltip, findRumourPanels, lineImage, readMapTooltip, readRumourLines } from './rumour-vision'
+import type { CombinationRow } from './runeshape-vision'
+import { blueMask, findMapTooltip, findRumourPanels, lineImage, readMapTooltip, readRumourLines } from './rumour-vision'
 import type { Rect } from './rumour-vision'
 
 // A row needs this many icon cells to count as a Combinations row.
@@ -56,6 +57,19 @@ function frac (r: Rect, o: { x: number, y: number }, W: number, H: number): Frac
   return { x: (r.x + o.x) / W, y: (r.y + o.y) / H, width: r.width / W, height: r.height / H }
 }
 
+// The last frame's Combinations panel. While Expedition mode watches an open
+// panel, most frames are the same to the pixel.
+let last: { panel: ImageData, rows: CombinationRow[] } | null = null
+
+function combinationRows (panel: ImageData): CombinationRow[] {
+  if (last && last.panel.width === panel.width && last.panel.height === panel.height &&
+    Buffer.compare(last.panel.data, panel.data) === 0) return last.rows
+  const rows = readCombinationRows(panel)
+  // A copy: readCombinationRows keeps its workings for as long as `panel`.
+  last = rows.length ? { panel: { ...panel, data: panel.data.slice() }, rows } : null
+  return rows
+}
+
 export function scanRuneshape (img: ImageData, opts: ScanOptions): ScanResult {
   const t0 = performance.now()
   const W = img.width
@@ -68,7 +82,7 @@ export function scanRuneshape (img: ImageData, opts: ScanOptions): ScanResult {
   const region = opts.area ? areaRect(opts.area, W, img.height) : combinationsRegion(W, img.height)
   if (region.width > 0 && region.height > 0) {
     const panel = crop(img, region)
-    const rows = readCombinationRows(panel).filter(r => r.cells.length >= MIN_ROW_CELLS)
+    const rows = combinationRows(panel).filter(r => r.cells.length >= MIN_ROW_CELLS)
     // Three rows of rune boxes, two of three boxes or more, a row of five, or
     // one with a gilded rune: a lone row of two boxes is too easy to find
     // elsewhere (the Uncharted Waters panel had one). A panel with nothing
@@ -110,7 +124,7 @@ export function scanRuneshape (img: ImageData, opts: ScanOptions): ScanResult {
   const g = found[0]
   const sig = `r:${Math.round(g.header.x / 6)},${Math.round(g.header.y / 6)}/` + g.lines.map(l => Math.round(l.y / 6)).join('.')
   if (!read(sig)) return { sig, elapsed: performance.now() - t0 }
-  const panel = readRumourLines(img, g, ocrLine)
+  const panel = readRumourLines(img, g, readLine)
   // Not Island Rumours after all: read once, so it isn't OCR'd every frame
   // while it stays (no data: the overlay shows nothing for it).
   if (!panel) return { sig, lines: [], elapsed: performance.now() - t0 }
@@ -132,14 +146,15 @@ function mapTooltip (img: ImageData, opts: ScanOptions, t0: number): ScanResult 
   // By the cursor, and from the middle of the window: an island's panel
   // opened by a click stays up while the mouse is elsewhere, and something
   // blue by the cursor may look like a tooltip. The first that reads wins.
-  const near = findMapTooltip(img, opts.cursor, H)
-  const mid = findMapTooltip(img, { x: Math.round(W / 2), y: Math.round(img.height / 2) }, H)
+  const blue = blueMask(img)
+  const near = findMapTooltip(img, opts.cursor, H, blue)
+  const mid = findMapTooltip(img, { x: Math.round(W / 2), y: Math.round(img.height / 2) }, H, blue)
   const found = [near, mid].filter((g, i, all): g is NonNullable<typeof g> => g != null && (i === 0 || all[0]?.title.y !== g.title.y))
   if (!found.length) return { sig: null, elapsed: performance.now() - t0 }
   const sig = 'm:' + found.map(g => `${Math.round(g.title.x / 6)},${Math.round(g.title.y / 6)},${Math.round(g.title.width / 6)}`).join('/')
   if ((!opts.instant && sig !== opts.stableSig) || sig === opts.lastReadSig) return { sig, elapsed: performance.now() - t0 }
   let read: ReturnType<typeof readMapTooltip> = null
-  for (const g of found) if (!read) read = readMapTooltip(img, g, ocrLine)
+  for (const g of found) if (!read) read = readMapTooltip(img, g, readLine)
   // Some other tooltip: read once, then left alone while it stays.
   if (!read) return { sig, lines: [], elapsed: performance.now() - t0 }
   const at = { x: opts.originX ?? 0, y: opts.originY ?? 0 }
@@ -188,7 +203,7 @@ export function readTooltipText (img: ImageData, cursor: { x: number, y: number 
     let rx = x0 - 1
     for (let y = a; y <= b; y++) for (let x = x0; x < x1; x++) if (bright(x, y)) { if (x < lx) lx = x; if (x > rx) rx = x }
     if (rx - lx < h) continue
-    const text = ocrLine(lineImage(img, { x: lx, y: a, width: rx - lx + 1, height: h }, true)).trim()
+    const text = readLine(lineImage(img, { x: lx, y: a, width: rx - lx + 1, height: h }, true)).trim()
     if (text) out.push(text)
   }
   return out.reverse()

@@ -16,7 +16,7 @@ import { isFoulborn } from '../shared/item-identity'
 import { openSavedNatively } from '../shared/native'
 import { savedOpenRequest } from '../shared/saved-open'
 import { priceCheckTradeStatus } from '../shared/trade-status'
-import { moduleSettingsPage } from '../tab-bar/tools'
+import { isDockOnly, moduleSettingsPage } from '../tab-bar/tools'
 import { copyText, toast } from '../ui'
 import { refForNamespace, tradeSearch, virtualUnique } from '../ui/tooltip/item-menu-logic'
 import { canPriceCheck as canCheckByName, openPriceCheck } from '../ui/tooltip/item-price-check'
@@ -173,9 +173,10 @@ export function useItemActions ({ wm, prices, selected, foulPicked, remember, se
     if ('url' in action) openUrl(action.url)
     else if ('tool' in action) {
       const w = wm.widgets.value.find(w => w.wmType === action.tool)
-      // One with no window (Campaign): its page in Settings.
-      if (w?.wmFlags.includes('menu::skip')) openSettings(wm, moduleSettingsPage(w.wmType, type => type))
+      // One with no window (Campaign): its page in Settings, placed or not.
+      if (isDockOnly(action.tool)) openSettings(wm, moduleSettingsPage(action.tool, type => type))
       else if (w) wm.show(w.wmId)
+      else toast('Place that window from the dock first.', { ms: 2500 })
     } else if ('open' in action) {
       // The tool shows it; the palette steps aside. No window of that tool yet
       // (never placed): say so and stay open.

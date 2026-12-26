@@ -27,7 +27,7 @@ export class HttpProxy {
       delete req.headers[TRADE_TAG_HEADER]
 
       for (const key in req.headers) {
-        if (key.startsWith('sec-') || key === 'host' || key === 'origin' || key === 'content-length') {
+        if (key.startsWith('sec-') || key === 'host' || key === 'origin' || key === 'cookie' || key === 'content-length') {
           delete req.headers[key]
         }
       }

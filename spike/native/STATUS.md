@@ -72,13 +72,13 @@ The short run is `2 1 today,native` in place of `3 3`, with `COMPARE_REST=8000`.
 
 ## What changed in today's app since
 
-The spike matches master as merged on 24 December (`git merge-base HEAD origin/master`).
+Native and today's app are both on master. What changed in today's app since a commit:
 
 ```
-git log --oneline $(git merge-base HEAD origin/master)..origin/master -- renderer/src/parser renderer/src/web/price-check renderer/src/web/woke/price-insight renderer/src/web/woke/loot-filter
+git log --oneline <commit>..origin/master -- renderer/src/parser renderer/src/web/price-check renderer/src/web/woke/price-insight renderer/src/web/woke/loot-filter
 ```
 
-1. Merge master into `native-spike` (only `spike/` and one workflow file are ours, so it should not conflict).
+1. Start from master: it has both.
 2. Rerun the scripts in `goldens/` and the Rust tests. What fails is what changed in reading, searches, prices and the written filter.
 3. Screens, clicks and wording are not covered by goldens: read the log above for those, and drop from `FEATURES-*.md` whatever the cut removed.
 

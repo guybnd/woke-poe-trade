@@ -29,7 +29,7 @@
       </template>
     </DockItem>
     <div class="flex gap-2 min-w-0 min-h-0 items-start">
-      <WPanel class="shrink-0" :title="config.wmTitle || 'Labyrinth'" icon="lab" width="14rem">
+      <WPanel class="shrink-0" :title="config.wmTitle || 'Labyrinth'" icon="lab" width="18rem">
         <template #meta>
           <span :title="resetTitle"><i class="far fa-clock" /> <span class="w-num">{{ resetIn }}</span></span>
         </template>

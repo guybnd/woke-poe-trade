@@ -149,7 +149,7 @@ jobs:
           main/dist/*.exe
           main/dist/latest.yml
           main/dist/SHA256SUMS.txt
-        retention-days: 14
+        retention-days: 7
 
   # A release published with GITHUB_TOKEN doesn't fire other workflows, so start
   # the Discord post (discord-release.yml) here. Its own job keeps actions: write

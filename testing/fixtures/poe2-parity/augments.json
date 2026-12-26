@@ -192,6 +192,9 @@
  "Bat Idol": {
   "Drop Blood Ground while moving, dealing 25% of your maximum Life per second as Physical Damage": [
    "Boots"
+  ],
+  "Minions Leech 8% of Physical Attack Damage as Life": [
+   "Sceptre"
   ]
  },
  "Bear Idol": {

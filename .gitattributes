@@ -6,8 +6,10 @@ testing/fixtures/trade-queries.json text eol=lf
 # Starts with a #! line, which vitest can't import with a CRLF after it
 # (SyntaxError in discord-release.test.ts on Windows checkouts).
 scripts/discord-release.mjs text eol=lf
-# The native addons' C source and binaries, kept byte for byte as published
+# The native addons' C source and binaries, kept byte for byte as recorded
 # (main/native/SHA256SUMS, checked by testing/main/native-files.test.ts).
 main/native/*/source/** -text
 main/native/**/*.node binary
 main/native/SHA256SUMS text eol=lf
+# Written with LF by renderer/scripts/build-poe2-game-art.mjs.
+renderer/public/images/poe2-art/files.json text eol=lf

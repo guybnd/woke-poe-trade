@@ -332,13 +332,20 @@ export function useItemCard (props: CardProps) {
     : null)
 
   // ---- Go to rule ----
+  // These rules open the item's own row on the Loot tab.
+  const opensRow = (b: FilterBlock) => (b.type === CURRENCY_TYPE && /^s[0-5]$/.test(b.tier ?? '')) || plainMap.value || /^map(\d+|floor)$/.test(b.tier ?? '') || gemSectionRule(b.comment) != null
+  // So do the filter's plain rules, which hold a priced item until prices are in.
+  const plainRow = (b: FilterBlock) => b.type === OWN_REST_TYPE && !/^maps/.test(b.tier ?? '') && !PLAIN_GEAR.test(b.tier ?? '')
+  // Right after the start there are no rows until prices are in: a jump waits
+  // for them, or it would open the Loot tab's first page.
+  const goToWaits = computed(() => !place.value && !props.store.prices.lootLookup.value && !!rule.value && (opensRow(rule.value) || plainRow(rule.value)))
   const goTo = computed<{ at: { type: string, tier: string }, label: string } | null>(() => {
     const b = rule.value
     if (!b?.type || !b.tier || b.tier.startsWith('#')) return null
     const label = placeOf(b)
     const loot = (tier: string) => ({ at: { type: CURRENCY_TYPE, tier }, label })
     // A step rule, or a normal map's tier rule, opens the item's own row on the Loot tab.
-    if (place.value && ((b.type === CURRENCY_TYPE && /^s[0-5]$/.test(b.tier)) || plainMap.value || /^map(\d+|floor)$/.test(b.tier) || gemSectionRule(b.comment))) return loot(`cat:${place.value.cat}:${place.value.name}`)
+    if (place.value && opensRow(b)) return loot(`cat:${place.value.cat}:${place.value.name}`)
     // Any of our own map or waystone rules opens the Maps page, and the rest of
     // the filter's plain rules the item's own page.
     if (b.type === OWN_REST_TYPE) {
@@ -351,5 +358,5 @@ export function useItemCard (props: CardProps) {
     return { at: { type: b.type, tier: b.tier }, label }
   })
 
-  return { name, verdict, visible, maybe, why, price, steps, hide, auto, look, goTo, placeOf, onRow, byScore, byLoot }
+  return { name, verdict, visible, maybe, why, price, steps, hide, auto, look, goTo, goToWaits, placeOf, onRow, byScore, byLoot }
 }

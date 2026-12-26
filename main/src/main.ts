@@ -5,7 +5,7 @@ import './woke/user-data'
 import { app, powerMonitor, session, shell } from 'electron'
 import { uIOhook } from '../native/uiohook'
 import os from 'node:os'
-import { startServer, eventPipe, httpRoutes, configFlushed } from './server'
+import { startServer, eventPipe, httpRoutes, configFlushed, appPageCookie, browserLink, browserLinkFromAfar } from './server'
 import { docWritesDone } from './woke/data-files'
 import { deathWritesDone } from './woke/death-recap-store'
 import { Logger } from './RemoteLogger'
@@ -191,9 +191,12 @@ app.on('ready', async () => {
       perfMark('server listening')
       // TODO: move up (currently crashes)
       logger.write(`info ${os.type()} ${os.release} / v${app.getVersion()}`)
-      overlay.loadAppPage(port)
+      // woke: the app's own windows are let in by this; see server.ts.
+      await session.defaultSession.cookies.set(appPageCookie())
+      overlay.loadAppPage(port, browserLink)
       perfMark('overlay page requested')
-      appTray.serverPort = port
+      appTray.browserLink = browserLink
+      appTray.browserLinkFromAfar = browserLinkFromAfar
       maybeOpenSetup(port)
     },
     // fixes(linux): window is black instead of transparent

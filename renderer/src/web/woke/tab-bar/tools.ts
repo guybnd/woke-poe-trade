@@ -225,6 +225,8 @@ export function groupByModule<T extends { wmType: string }> (items: T[]): Array<
 // A tool's own page in Settings, under its name there (`typeName`: the
 // registry's translated name). A dock-only tool's page is named apart.
 const DOCK_ONLY_PAGES: Record<string, string> = { 'woke-campaign': 'Campaign & run timer' }
+/** Whether a tool has no window, only its dock icon and its page in Settings. */
+export const isDockOnly = (wmType: string) => wmType in DOCK_ONLY_PAGES
 export function moduleSettingsPage (wmType: string, typeName: (wmType: string) => string): string {
   return DOCK_ONLY_PAGES[wmType] ?? typeName(wmType)
 }

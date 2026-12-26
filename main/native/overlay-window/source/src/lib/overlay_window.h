@@ -40,6 +40,11 @@ struct ow_event_attach {
   struct ow_window_bounds bounds;
 };
 
+struct ow_event_blur {
+  // defined only on Windows: the overlay itself came to the front
+  bool to_overlay;
+};
+
 struct ow_event_fullscreen {
   bool is_fullscreen;
 };
@@ -52,6 +57,7 @@ struct ow_event {
   enum ow_event_type type;
   union {
     struct ow_event_attach attach;
+    struct ow_event_blur blur;
     struct ow_event_fullscreen fullscreen;
     struct ow_event_moveresize moveresize;
   } data;
@@ -67,6 +73,10 @@ void ow_start_hook(char* target_window_title, void* overlay_window_id);
 void ow_activate_overlay();
 
 void ow_focus_target();
+
+#ifdef _WIN32
+bool ow_overlay_in_front();
+#endif
 
 void ow_emit_event(struct ow_event* event);
 
