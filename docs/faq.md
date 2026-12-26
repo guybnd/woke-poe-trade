@@ -57,4 +57,4 @@ title: FAQ
 
 - **How do I disable auto-updates?**
 
-  This is possible by using the [command line flag](/cmd-flags).
+  Settings › Install & updates, **Install updates automatically**.

@@ -11,12 +11,11 @@ const { theme } = useData()
 Download %NAME% from its <a :href="theme.github.releasesUrl">GitHub releases</a> only. Other mirrors are not
 known to the developer, and downloading from them may be unsafe.
 
-| Download link | Automatic updates | Startup time |
-|---------------|-------------------|--------------|
-| <a :href="`${theme.github.releasesUrl}/download/v${theme.appVersion}/Woke-PoE-Trade-Setup-${theme.appVersion}.exe`">Windows 10+ (installer)</a> | ✔ | Fast |
-| <a :href="`${theme.github.releasesUrl}/download/v${theme.appVersion}/Woke-PoE-Trade-${theme.appVersion}-portable.exe`">Windows 10+ (portable)</a> | ❌ | Slower |
+Take `Woke-PoE-Trade-Setup-….exe` from the <a :href="`${theme.github.releasesUrl}/latest`">latest release</a> and run it. It is for Windows 10 or 11, 64-bit, and updates itself after that. The other files there are for the updates.
 
-Latest version is <span class="bg-gray-100 border rounded px-1">{{ theme.appVersion }}</span>. If the links above don't work yet, take the files from the <a :href="`${theme.github.releasesUrl}/latest`">latest release</a>.
+It is made for **PoE 1: 3.30 · PoE 2: 1.0**, the leagues of today.
+
+Already have the app? It updates by itself, and your settings come along. There is no portable version any more: if you used it, run the setup once.
 
 The app isn't code-signed, so Windows SmartScreen may warn on first run: click **More info > Run anyway**.
 
@@ -30,6 +29,8 @@ The app isn't code-signed, so Windows SmartScreen may warn on first run: click *
 - PoE language
   - ✔ English
   - ❌ Any other: the app reads the game's English text only
+
+- Windows 10 or 11, 64-bit
 
 No Administrator rights required, but\
 ⚠ **If you run PoE client as Admin, OS security boundaries take effect.
