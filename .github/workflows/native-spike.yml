@@ -8,6 +8,8 @@ on:
     paths: ['spike/native/**', '.github/workflows/native-spike.yml']
 permissions:
   contents: read
+# Saved builds are named dated-...: only a workflow that runs tools/keep-dates.mjs may save one
+# under that name. One saved without it would have the wrong dates, and old code could pass as built.
 jobs:
   # Compile errors, as soon as possible.
   check:
@@ -28,8 +30,8 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-check-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-check-
+          key: dated-check-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-check-
       - run: node tools/keep-dates.mjs
       - run: cargo check --workspace --all-targets
   press:
@@ -51,8 +53,8 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-
+          key: dated-release-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-release-
       - run: node tools/keep-dates.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
@@ -129,8 +131,8 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-
+          key: dated-release-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-release-
       - run: node tools/keep-dates.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
@@ -176,8 +178,8 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-
+          key: dated-release-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-release-
       - run: node tools/keep-dates.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
@@ -279,7 +281,7 @@ jobs:
   # "pictures"; everything is in "draws" at the end. Doesn't wait for the check: a compile error
   # stops it just as well.
   draw:
-    if: contains(github.event.head_commit.message, '[run]') && !startsWith(github.ref_name, 'native-spike-loot')
+    if: contains(github.event.head_commit.message, '[run]') && github.ref_name != 'native-spike-speed' && !startsWith(github.ref_name, 'native-spike-loot')
     concurrency:
       group: native-draw-${{ github.ref }}
       cancel-in-progress: false
@@ -297,8 +299,8 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-draw-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-draw-
+          key: dated-draw-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-draw-
       - run: node tools/keep-dates.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
@@ -371,8 +373,8 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-test-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-test-
+          key: dated-test-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-test-
       - run: node tools/keep-dates.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
@@ -412,8 +414,8 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-loot-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-loot-
+          key: dated-loot-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-loot-
       - run: node tools/keep-dates.mjs
       - run: cargo test --no-fail-fast -p woke-loot
       - run: cargo run --release -p woke-loot --example measure
@@ -439,8 +441,8 @@ jobs:
           path: |
             ~/.cargo/registry
             spike/native/target
-          key: native-screens-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-screens-
+          key: dated-screens-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: dated-screens-
       - run: node tools/keep-dates.mjs
       - run: cargo test --no-fail-fast -p woke-filter-ui
       - run: npm ci --ignore-scripts --no-audit --no-fund
