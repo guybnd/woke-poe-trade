@@ -59,7 +59,8 @@ All fixes from one pick page, one Delivered page or one round of Guy's comments 
 
 Guy's laptop has 16 GB, and one native build uses nearly all of it.
 
-- **One queue.** Every native build and test on the laptop goes through it, also from a script or an old worktree. What the current release waits for goes first; speed measurements and other work nobody waits for go last.
+- **One queue.** Every `cargo` build and test on the laptop takes its turn by itself, from any script or worktree. Several commands in one turn, or more time: `node C:/GitHub/woke/tools/line/turn.mjs [--minutes <n>] <command>`. Start speed measurements and other work nobody waits for when the line is empty.
+- **The release goes first.** `--release-first` in that command goes before everything that waits. Only the session that owns the release uses it, or one it asks to: nothing checks this.
 - **Big test runs go to GitHub.** The laptop does quick builds, pictures and the tests of one or two modules. For the rest, push a `native-spike-<name>` branch with `[run]` in the newest commit's message: GitHub compiles it, draws the pictures and runs the tests that `tools/affected.mjs` picks. Everything runs on the `native-release` branches.
 - **About three sessions that build native code at a time.** Before starting another, look at the queue (`C:\GitHub\woke\cache\build-line`). Reading, planning and GitHub work can go alongside.
 - **One session owns a release.** It merges finished work into the release branch as it lands and says what is in and what is left out. The others hand it a commit that compiles, not a folder of uncommitted files.
