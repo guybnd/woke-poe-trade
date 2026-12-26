@@ -1,0 +1,1 @@
+- **Grip of Kulemak (PoE 2):** its mods show in full, each line with its own min and max. Unticking a mod keeps it in the list, × takes it out. Increased Armour and Evasion mods find rings again, each lord has one heading, and scrolling the mod list no longer moves the price check.

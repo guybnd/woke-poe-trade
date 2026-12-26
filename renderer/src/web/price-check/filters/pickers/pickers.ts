@@ -223,7 +223,14 @@ export function statFilter (stat: Stat, option: number | undefined): PickFilter 
 
 // PoE 2 lists a Megalomaniac's notables as enchants, not explicits (megalo/poe2/pool.ts).
 const ALLOCATES = 'explicit.stat_2954116742'
+// "increased Armour" and "increased Evasion Rating" list the local id first, which is only on
+// armour itself. Grip of Kulemak is a ring: its lines are the global ones.
+const RING_IDS: Record<string, string> = {
+  'explicit.stat_1062208444': 'explicit.stat_2866361420',
+  'explicit.stat_124859000': 'explicit.stat_2106365538'
+}
 export function siteFilter (kind: PickerKind, f: PickFilter): PickFilter {
+  if (kind === 'grip' && RING_IDS[f.id]) return { ...f, id: RING_IDS[f.id] }
   return kind === 'megalo' && f.id === ALLOCATES ? { ...f, id: 'enchant.stat_2954116742' } : f
 }
 

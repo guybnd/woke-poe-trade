@@ -180,7 +180,22 @@ pub struct PickerFilter {
     pub need: Option<u32>,
     pub num: Option<(Option<f64>, Option<f64>)>,
     pub class: Option<String>,
+    /// Picks left unticked: still on show, out of the search.
+    pub off: Vec<String>,
+    /// What the numbers in the picks' lines must be.
+    pub ranges: Vec<PickRange>,
     pub disabled: bool,
+}
+/// One line of a pick, and the range asked of its number as the line words it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PickRange {
+    pub key: String,
+    /// The line's trade id, one of the key's.
+    pub id: String,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    /// The trade site counts it the other way ("20% reduced" is -20).
+    pub invert: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

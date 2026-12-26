@@ -48,7 +48,8 @@ impl Num {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum NumberBox { Head(Num, bool), Row(RowId, End2), Add(AddBox), /** An item picker's. */ Pick(End2) }
+pub enum NumberBox { Head(Num, bool), Row(RowId, End2), Add(AddBox), /** An item picker's. */ Pick(End2),
+    /** A line of a picked mod: the pick, its line. */ PickLine(usize, usize, End2) }
 /// The boxes of the mods added by hand, by their place, and of their groups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AddBox { Min(usize), Max(usize), Weight(usize), GroupMin(u32), GroupMax(u32) }
@@ -152,6 +153,11 @@ impl Panel {
                 let (min, max) = self.preset().filters.picker.as_ref()?.num?;
                 if end == End2::Min { min } else { max }
             }
+            NumberBox::PickLine(pick, line, end) => {
+                let (key, line) = self.pick_line(pick, line)?;
+                let r = self.preset().filters.picker.as_ref()?.range(&key, &line.id)?;
+                if end == End2::Min { r.min } else { r.max }
+            }
         }
     }
 
@@ -181,6 +187,9 @@ impl Panel {
             }
             NumberBox::Pick(end) => if let Some((min, max)) = self.preset_mut().filters.picker.as_mut().and_then(|p| p.num.as_mut()) {
                 *(if end == End2::Min { min } else { max }) = v;
+            },
+            NumberBox::PickLine(pick, line, end) => if let Some((key, line)) = self.pick_line(pick, line) && let Some(p) = &mut self.preset_mut().filters.picker {
+                p.set_range(&key, &line, |r| *(if end == End2::Min { &mut r.min } else { &mut r.max }) = v);
             },
         }
         self.changed(cx);
@@ -223,6 +232,12 @@ impl Panel {
                 let next = number::wheel(&number::WheelBox { value: self.number(id), step: Some(1.), min, ..Default::default() }, up);
                 if next.is_some() { self.set_number(id, next, cx) }
             }
+            // An empty box starts at that end of what the mod rolls.
+            NumberBox::PickLine(pick, line, end) => {
+                let from = self.pick_line(pick, line).map(|(_, l)| if end == End2::Min { l.low } else { l.high });
+                let next = number::wheel(&number::WheelBox { value: self.number(id), from, ..Default::default() }, up);
+                if next.is_some() { self.set_number(id, next, cx) }
+            }
         }
     }
     #[cfg(test)]
@@ -236,7 +251,7 @@ impl Panel {
     }
     fn press(&mut self, id: NumberBox, e: &MouseDownEvent, cx: &mut Context<Self>) {
         let start = match id {
-            NumberBox::Head(..) | NumberBox::Add(_) | NumberBox::Pick(_) => self.number(id).unwrap_or(0.),
+            NumberBox::Head(..) | NumberBox::Add(_) | NumberBox::Pick(_) | NumberBox::PickLine(..) => self.number(id).unwrap_or(0.),
             NumberBox::Row(row, _) => self.row(row).and_then(number::drag_start).unwrap_or(0.),
         };
         self.drag = Some(Drag::Number { target: id, from: e.position, start, drag: number::Drag::default() });
@@ -259,7 +274,7 @@ impl Panel {
                         if let Some(r) = self.row_mut(row) { number::drag_row(r, start, steps) }
                         self.changed(cx);
                     }
-                    NumberBox::Row(..) | NumberBox::Add(_) | NumberBox::Pick(_) => {}
+                    NumberBox::Row(..) | NumberBox::Add(_) | NumberBox::Pick(_) | NumberBox::PickLine(..) => {}
                 }
             }
             Some(Drag::Slide { row, end, track, moved }) => {

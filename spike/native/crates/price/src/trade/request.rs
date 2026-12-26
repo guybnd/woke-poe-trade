@@ -721,13 +721,17 @@ fn picks(q: &mut Query, picker: &PickerFilter) {
         let one = |(id, option): (String, Option<f64>)| {
             let mut value: Map<_, _> = option.map(|o| ("option".into(), number(o))).into_iter().collect();
             value.extend(level.clone());
+            if let Some(r) = picker.range(key, &id) {
+                let (min, max) = (finite(r.min), finite(r.max));
+                value.extend(if r.invert { range(max.map(|v| -v), min.map(|v| -v)) } else { range(min, max) });
+            }
             json!({ "id": id, "value": value, "disabled": false })
         };
         pickers::key_filters(key).into_iter().map(one).collect()
     };
-    let list = &picker.picks[..picker.picks.len().min(picker.kind.max())];
+    let list = picker.searched();
     if picker.kind == PickerKind::Megalo {
-        let (must, want): (Vec<&String>, Vec<&String>) = list.iter().partition(|k| picker.must.contains(k));
+        let (must, want): (Vec<&String>, Vec<&String>) = list.iter().copied().partition(|k| picker.must.contains(k));
         q.and.extend(must.iter().flat_map(|k| filters(k)));
         // Three notables, or as few as asked for while there is a choice.
         let all = match picker.need {
@@ -741,10 +745,10 @@ fn picks(q: &mut Query, picker: &PickerFilter) {
     } else if picker.kind.counts() {
         if !list.is_empty() {
             let need = picker.need.map_or(list.len(), |n| n as usize).clamp(1, list.len());
-            q.groups.push(count(need as f64, None, list.iter().flat_map(filters).collect()));
+            q.groups.push(count(need as f64, None, list.iter().flat_map(|k| filters(k)).collect()));
         }
     } else {
-        q.and.extend(list.iter().flat_map(filters));
+        q.and.extend(list.iter().flat_map(|k| filters(k)));
     }
 }
 
