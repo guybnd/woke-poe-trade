@@ -37,9 +37,11 @@ Every visible change is shown as a mockup before it's built, and Guy answers ins
 The `woke-ship-pr` skill runs this end to end.
 
 1. **Worktree per change.** Never work in the main clone. Never a separate clone.
-2. **Checks.** Typecheck, lint, unit tests. Use `scripts\woke-check.cmd` (see CLAUDE.md: it avoids stuttering the game while Guy plays). GitHub requires the master checks to be green before a merge.
-3. **Adversarial review.** A separate reviewer, not the author, does a bug pass on the diff; fix what it finds.
-   - Exceptions: loot filter PRs run in fast mode, and tiny visual or wording-only fixes (CSS, copy, icons, layout tweaks with no logic change) skip the separate review. Local checks and CI still run. Anything touching logic, data or prices gets the full review.
+2. **Checks.** Typecheck, lint, unit tests. Use `scripts\woke-check.cmd` (see CLAUDE.md: it avoids stuttering the game while Guy plays). GitHub requires the master checks to be green before a merge. Test only the modules the change reaches (native app: `node tools/affected.mjs` in `spike/native`), once, when the work is done. Everything runs once per release.
+3. **Adversarial review.** A separate reviewer, not the author, does a bug pass on the diff, once, at the end; fix what it finds.
+   - Always: new features, bigger changes, and anything touching prices, trade searches, saved settings, sign-in or the updater, even two lines.
+   - Not needed: a small fix in one module with a test that failed before and passes now.
+   - Exceptions: loot filter PRs run in fast mode, and tiny visual or wording-only fixes (CSS, copy, icons, layout tweaks with no logic change) skip the separate review. Local checks and CI still run.
 4. **Notes.** A user-facing note in `release-notes/<branch>.md` (one bullet). A player-facing feature also gets a What's new line in `renderer/src/web/woke/tab-bar/news/<branch>.ts` (rules in CLAUDE.md). Bug fixes and polish get no What's new line.
 5. **Proof.** The PR body has a `## Proof` section before merge:
    - **Tests:** the tests added or run, by file, with pass counts, and what was checked in PoE 1 and in PoE 2.
