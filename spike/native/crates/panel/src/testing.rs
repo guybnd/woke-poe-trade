@@ -1795,7 +1795,8 @@ mod bigger_text {
             for text in [100., 115., 125., 150.] {
                 gpui::set_text_scale(text / 100.);
                 let o = open(game, &item(game, name), empty(), |p, _| p, cx);
-                o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(900.)));
+                // Tall enough for every line: one cut off at the bottom would pass for the height of a line.
+                o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(1600.)));
                 o.cx.run_until_parked();
                 woke_ui::places::on();
                 woke_ui::places::taken();
