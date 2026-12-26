@@ -18,7 +18,6 @@ export const isPoe2Data = () => DATA_GAME === 'poe2'
 
 export let CLIENT_STRINGS: TranslationDict
 export let ITEM_DROP: DropEntry[]
-export let APP_PATRONS: Array<{ from: string, months: number, style: number }>
 
 export let ITEM_BY_TRANSLATED: ItemLookups['ITEM_BY_TRANSLATED'] = () => undefined
 export let ITEM_BY_REF: ItemLookups['ITEM_BY_REF'] = () => undefined
@@ -74,7 +73,6 @@ export async function init () {
     // PoE 1's drop groups. PoE 2 has none: its names can be the same (its
     // Headhunter read as The Doctor's reward).
     isPoe2Data() ? (ITEM_DROP = []) : loadJson<DropEntry[]>('item-drop.json').then(groups => { ITEM_DROP = groups }),
-    loadJson<typeof APP_PATRONS>('patrons.json').then(patrons => { APP_PATRONS = patrons }),
     loadGameData()
   ])
 

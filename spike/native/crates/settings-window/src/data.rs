@@ -56,7 +56,6 @@ pub struct Data {
     pub module_groups: Vec<Group>,
     pub presets: Vec<Preset>,
     pub credits: serde_json::Value,
-    pub patrons: Vec<String>,
     pub search_groups: Vec<SearchGroup>,
     pub dock: Vec<DockIcon>,
     pub icons: Vec<Named>,
