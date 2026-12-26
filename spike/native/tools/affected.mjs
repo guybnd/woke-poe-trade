@@ -2,8 +2,10 @@
 //
 //   node tools/affected.mjs                  what this branch changed that no other pushed branch has, committed or not
 //   node tools/affected.mjs --base <commit>  since that commit
+//   node tools/affected.mjs --else <commit>  since that commit, if every commit of this branch is in another one too
 //   node tools/affected.mjs --commit <commit>  what that one commit changed
 //   node tools/affected.mjs --run            runs the module tests and the compile check (not the app parts)
+//   node tools/affected.mjs --run --no-check the module tests alone: on GitHub, where a job of its own compiles everything
 //
 // Three layers:
 //   tests    the changed modules' own, and those of the modules in SHOWS that put their results on screen
@@ -149,17 +151,22 @@ export function affected (files, all) {
 const git = (...a) => execFileSync('git', a, { cwd: native, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').filter(Boolean)
 
 /** Where this branch's own work begins: after the newest commit that another pushed branch has too. */
-function ownBase () {
-  const branch = git('rev-parse', '--abbrev-ref', 'HEAD')[0]
-  const own = git('rev-list', '--topo-order', 'HEAD', '--not', `--exclude=refs/remotes/origin/${branch}`, '--remotes')
-  return own.length ? git('rev-parse', own.at(-1) + '^')[0] : git('rev-parse', 'HEAD')[0]
+export function ownBase (otherwise, ask = git) {
+  const branch = ask('rev-parse', '--abbrev-ref', 'HEAD')[0]
+  // For --remotes the pattern begins after refs/remotes/. With that in it, it leaves out nothing, and a branch that
+  // was pushed counts as another one: no tests at all.
+  const own = ask('rev-list', '--topo-order', 'HEAD', '--not', `--exclude=origin/${branch}`, '--remotes')
+  if (own.length) return ask('rev-parse', own.at(-1) + '^')[0]
+  if (otherwise === undefined) { console.log('Every commit of this branch is in another pushed branch too, so only what is not committed counts. All since a commit: --base <commit>'); return ask('rev-parse', 'HEAD')[0] }
+  // GitHub gives only zeros for a branch that is new, and a commit it no longer has after a forced push.
+  try { return ask('rev-parse', '--verify', '--quiet', `${otherwise}^{commit}`)[0] } catch { return ask('rev-parse', 'HEAD^')[0] }
 }
 
 function changedFiles (argv) {
   const after = flag => { const i = argv.indexOf(flag); return i < 0 ? null : argv[i + 1] }
   const commit = after('--commit')
   if (commit) return git('diff-tree', '--no-commit-id', '--name-only', '-r', '-m', commit)
-  const base = after('--base') ?? ownBase()
+  const base = after('--base') ?? ownBase(after('--else') ?? undefined)
   const top = git('rev-parse', '--show-toplevel')[0]
   const fresh = execFileSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: top, encoding: 'utf8' }).split('\n').filter(Boolean)
   return [...new Set([...git('diff', '--name-only', base), ...fresh])]
@@ -177,6 +184,8 @@ async function partIds (files) {
 async function main (argv) {
   const all = modules(), a = affected(changedFiles(argv), all)
   const p = names => names.flatMap(m => ['-p', all[m].package])
+  // For the workflow's later steps: which modules changed, each between two spaces.
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed= ${a.everything ? 'everything' : a.changed.join(' ')} \n`)
   if (!a.tests.length) { console.log('No module changed: no Rust tests needed.'); if (a.unknown.length) console.log('Not a module, look at it yourself: ' + a.unknown.join(', ')); return 0 }
   const test = a.everything ? ['test', '--workspace'] : ['test', ...p(a.tests)]
   const check = a.check.length ? ['check', '--tests', ...p(a.check)] : null
@@ -188,7 +197,7 @@ async function main (argv) {
   if (a.unknown.length) console.log('Not a module, look at it yourself: ' + a.unknown.join(', '))
   console.log(`\ncargo ${test.join(' ')}${check ? `\ncargo ${check.join(' ')}` : ''}`)
   if (!argv.includes('--run')) return 0
-  for (const args of [test, check].filter(Boolean)) {
+  for (const args of [test, argv.includes('--no-check') ? null : check].filter(Boolean)) {
     const t = Date.now(), r = spawnSync('cargo', args, { cwd: native, stdio: 'inherit' })
     console.log(`cargo ${args[0]}: ${r.status === 0 ? 'fine' : 'FAILED'} in ${Math.round((Date.now() - t) / 1000)} s`)
     if (r.status !== 0) return r.status ?? 1
