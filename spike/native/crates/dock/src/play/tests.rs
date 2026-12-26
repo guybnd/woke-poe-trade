@@ -977,6 +977,12 @@ fn a_summary_comes_and_goes_by_itself() {
     }
 }
 
+#[test]
+fn a_summary_is_never_too_small_or_too_big() {
+    let of = |w, t| { let s = PopSize::new(w, t); (s.wide, s.tall) };
+    assert_eq!([of(20., None), of(4000., Some(4000.)), of(500.4, Some(0.)), of(500., Some(210.6))], [(340., None), (960., Some(600.)), (500., None), (500., Some(211.))]);
+}
+
 /// A tool with a bar over the game.
 struct Barred(Rc<Cell<bool>>);
 impl Tool for Barred {

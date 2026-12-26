@@ -19,7 +19,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
-pub use pops::{Bar, Popped};
+pub use pops::{Bar, PopSize, Popped};
 pub use view::{HitArea, Ink, Play};
 
 use facts::Facts;

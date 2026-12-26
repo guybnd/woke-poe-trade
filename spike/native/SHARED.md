@@ -284,6 +284,8 @@ if let Some(h) = of.get::<Trades>() { to.add(&h, |h, game| Some(Box::new(TradesI
   title, a small word beside it, the body), `w.unpop(id)` takes it away. One at a time, in the upper middle of the
   screen. It goes after `ms` (`f64::INFINITY`: when you take it down), stays while the mouse rests on it, and never takes the
   keyboard. A click dismisses it. Dragged, it says `act("pop-at", "x y")`, shares of the screen: keep them and give them back as `Popped::at`.
+  Its corner resizes it: `act("pop-size", "wide tall")`, tall 0 for as high as what is in it; give it back as `Popped::size`.
+  `Popped::cog` puts a cog in its title: what that offers is the tool's. A button in the body is `ink.does_there`, or the click takes the summary away too.
 - A thin bar that stands over the game: `Tool::bar` says that it's up, where, and when it says something else by itself
   (`Bar`), `Tool::bar_body` draws what is on it. While you play, clicks go through it. With the overlay open it can be
   dragged: `act("bar-at", "x y")`.
