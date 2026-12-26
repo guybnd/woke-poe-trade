@@ -11,7 +11,7 @@ the words `publish native <version>` typed behind it. Each release needs Guy's y
 | `try.mjs`, `stand-in.mjs` | the whole rollout on this PC with 100 players and today's own updater; nothing leaves the PC |
 | `notes.md` | the text of the GitHub release |
 | `../real.json` | the real app: its names and addresses. `../last-of-today.mjs` sets the last version of today's app |
-| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with the signed build record. By hand only; it can't make a release |
+| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with every test, in groups at the same time, and the signed build record. A new module is tested in the group `rest` by itself. The PC there is set to Melbourne time, which the recorded answers are from. Starts when something lands on a `native-release…` branch, or by hand; it can't make a release |
 
 ## The number
 
@@ -107,6 +107,18 @@ players report the same crash. The app sends nothing home: a fault is seen only 
   Settings › Install & updates or run the new setup. Say so in the notes and the post of the repaired one.
 
 ## Every later release
+
+The build is there before anybody says go:
+
+1. The first line of `notes.md` names the new version. Without that, only the tests run.
+2. Push to the `native-release…` branch, the last commit without `[skip ci]`. GitHub builds the version that `notes.md` names and runs every
+   test, about half an hour. A newer push starts it again and ends the older one.
+3. The files wait in a draft release, `native-ahead-<version>`. Only who may write to the repository sees it, and it is
+   never published itself. Until then, about a minute, they are on the run's page, which is public.
+4. `gh release download native-ahead-<version> -D <folder>`, `verify.mjs <folder> <version> <version before>`, then:
+
+A failed test stops the release: the files get no build record, and `testers` refuses files without one. A test that
+is wrong itself is put right first. For one that failed by chance: `gh run rerun <run> --failed`.
 
 `testers <folder>`, then `everybody <version>`: native's players first, then those who still have today's app, and it
 becomes "latest". Each release needs its setup and `latest.yml` for them.

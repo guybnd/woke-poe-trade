@@ -1,45 +1,71 @@
-// Runs a command when it's this one's turn: one native build at a time on a PC, first come, first served.
+// Runs a command when it's this one's turn: one native build at a time on a PC.
 //
 //   node tools/turn.mjs cargo build --profile fast -p woke-app --bin woke-app
 //
 // Start it in the background and do other work: it ends when the command does, with its exit code.
-// It also waits for builds started without it, and won't start while Path of Exile is open (exit code 3).
+//
+// First come, first served, but a short one goes before a long one that came up to ten minutes earlier. What counts
+// as long is told from the command (isLong); --long and --short say it yourself.
+// Nothing starts while Path of Exile is open: it waits, and keeps its place. --no-wait ends with exit code 3 instead.
+// Nobody holds the line for ever: a command is stopped (exit code 124) after 30 minutes, a long one after 60, and
+// one that does nothing at all for 5. --minutes <n> for one that needs more. Time the PC slept doesn't count.
+// It also waits for builds started without it, but no longer than 15 minutes.
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
+const MINUTE = 60_000
 const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 /** Older than this without a sign of life, and it's another program that got the same number. */
-const SILENT = 10 * 60_000
+const SILENT = 10 * MINUTE
+/** A living one that silent gets this long to be heard: after the PC slept, everybody looks silent at first. */
+const DOUBT = 45_000
+/** So much later may a short one come and still go before a long one. A long one never waits for more than those. */
+const HEAD_START = 10 * MINUTE
+const OUTSIDE = 15 * MINUTE
 
+const read = f => { const m = f.match(/^(\d+)-(\d+)(?:-(short|long))?\.ticket$/); return m && { at: Number(m[1]), pid: Number(m[2]), kind: m[3] } }
+
+const doubted = new Map()
 /** The tickets still waiting or running, in order. Those left behind by something that was killed are taken away. */
 export function line (dir, now = Date.now(), lives = alive) {
   const out = []
-  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.ticket')).sort()) {
+  for (const f of fs.readdirSync(dir).filter(read)) {
     const file = path.join(dir, f), at = fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs
     if (at === undefined) continue
-    if (lives(Number(f.split('-')[1].split('.')[0])) && now - at < SILENT) out.push(f)
-    else fs.rmSync(file, { force: true })
+    if (lives(read(f).pid)) {
+      if (now - at < SILENT) doubted.delete(file)
+      else if (!doubted.has(file)) doubted.set(file, now)
+      if (!doubted.has(file) || now - doubted.get(file) < DOUBT) { out.push(f); continue }
+    }
+    fs.rmSync(file, { force: true })
   }
-  return out
+  // A worktree with the first version of this file writes tickets without a kind and goes by the time alone. Both
+  // have to see the same one in front, or each would wait for the other.
+  const plain = out.some(f => !read(f).kind)
+  const due = f => read(f).at + (!plain && read(f).kind === 'long' ? HEAD_START : 0)
+  return out.sort((a, b) => due(a) - due(b) || (a < b ? -1 : 1))
 }
 
-export function ticket (dir, pid = process.pid, now = Date.now()) {
+export function ticket (dir, pid = process.pid, now = Date.now(), kind = 'short') {
   fs.mkdirSync(dir, { recursive: true })
-  const name = `${String(now).padStart(15, '0')}-${pid}.ticket`
+  const name = `${String(now).padStart(15, '0')}-${pid}-${kind}.ticket`
   fs.writeFileSync(path.join(dir, name), '')
   return name
 }
 
 /** True once: for the first in line, when nobody holds the turn. */
 export function take (dir, mine, lives = alive) {
+  // The others may have taken this one for gone.
+  if (!fs.existsSync(path.join(dir, mine))) fs.writeFileSync(path.join(dir, mine), '')
   if (line(dir, Date.now(), lives)[0] !== mine) return false
   const lock = path.join(dir, 'turn')
   try { fs.writeFileSync(lock, mine, { flag: 'wx' }); return true } catch (e) { if (e.code !== 'EEXIST') throw e }
-  const holder = fs.readFileSync(lock, 'utf8')
-  // Gone without giving it back. An empty one is being written this moment.
-  if (holder && !line(dir, Date.now(), lives).includes(holder)) fs.rmSync(lock, { force: true })
+  let holder, since
+  try { holder = fs.readFileSync(lock, 'utf8'); since = fs.statSync(lock).mtimeMs } catch { return false }
+  // Gone without giving it back. An empty one is being written this moment, or was when the PC went off.
+  if (holder ? !line(dir, Date.now(), lives).includes(holder) : Date.now() - since > MINUTE) fs.rmSync(lock, { force: true })
   return false
 }
 
@@ -49,38 +75,153 @@ export function leave (dir, mine) {
   fs.rmSync(path.join(dir, mine), { force: true })
 }
 
+/** Everything of the app optimised, or the tests of many modules. */
+export function isLong (words) {
+  if (words.some(w => /(^|[\\/])((affected|warm)\.mjs|make\.sh)$/.test(w))) return true
+  if (!words.some(w => /(^|[\\/])cargo(\.exe)?$/.test(w))) return false
+  if (words.some((w, i) => /^(--release|-r|--profile=release|--workspace|--all)$/.test(w) || (w === '--profile' && words[i + 1] === 'release'))) return true
+  const named = words.filter(w => /^(-p|--package)(=|$)/.test(w)).length
+  return words.includes('test') && (named === 0 || named > 2)
+}
+
+export function options (argv) {
+  const o = { wait: true }, rest = [...argv]
+  while (rest[0]?.startsWith('--')) {
+    const f = rest.shift()
+    if (f === '--long' || f === '--short') o.kind = f.slice(2)
+    else if (f === '--no-wait') o.wait = false
+    else if (f === '--minutes' && Number(rest[0]) > 0) o.minutes = Number(rest.shift())
+    else throw new Error(`${f}: not an option of turn.mjs, or no number behind it`)
+  }
+  o.kind ??= isLong(rest) ? 'long' : 'short'
+  o.minutes ??= o.kind === 'long' ? 60 : 30
+  return { ...o, command: rest }
+}
+
+/**
+ * The processor time of a program and all it started, by number: rows of [pid, parent, ms, when it began].
+ * `more`: [pid, parent] that Windows doesn't know of. A script started by a script in Git Bash has a parent there
+ * that is gone, but Git Bash itself still knows.
+ */
+export function tree (rows, root, more = []) {
+  const all = new Map(rows.map(r => [r[0], r])), out = new Map(), todo = [root]
+  while (todo.length) {
+    const pid = todo.pop(), own = all.get(pid)
+    if (!own || out.has(pid)) continue
+    out.set(pid, own[2])
+    // Older than its parent: another program had that number before.
+    for (const [p, parent, , began] of rows) if (parent === pid && !(began < own[3])) todo.push(p)
+    for (const [p, parent] of more) if (parent === pid) todo.push(p)
+  }
+  return out
+}
+/** What `ps` of Git Bash says, as [pid, parent] in Windows' own numbers. */
+export function links (text) {
+  const all = text.split(/\r?\n/).slice(1).map(l => l.replace(/^[A-Z ]/, ' ').trim().split(/\s+/).map(Number)).filter(r => r[3] > 0)
+  const real = new Map(all.map(r => [r[0], r[3]]))
+  return all.filter(r => real.has(r[1])).map(r => [r[3], real.get(r[1])])
+}
+/** Did anything happen between the two? Something new started, or more than a second of work a minute. */
+export function worked (before, after) {
+  let ms = 0
+  for (const [pid, now] of after) { if (!before.has(pid)) return true; ms += now - before.get(pid) }
+  return ms > 1000
+}
+
+const windows = process.platform === 'win32'
+const ask = (file, args) => new Promise(resolve => execFile(file, args, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: MINUTE, windowsHide: true }, (e, out) => resolve(e ? null : out)))
+/** The command and all it started, or null when that can't be told. */
+async function started (pid) {
+  if (!windows) return null
+  const [cim, ps] = await Promise.all([
+    ask('powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,KernelModeTime,UserModeTime,CreationDate,Name | % { "$($_.ProcessId) $($_.ParentProcessId) $([long](($_.KernelModeTime+$_.UserModeTime)/10000)) $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 }) $($_.Name)" }']),
+    ask('ps', [])
+  ])
+  if (!cim) return null
+  const rows = cim.trim().split(/\r?\n/).map(l => { const p = l.split(' '); return [...p.slice(0, 4).map(Number), p.slice(4).join(' ')] })
+  const out = tree(rows, pid, ps ? links(ps) : [])
+  // Without Git Bash's own list, what its scripts started is out of sight.
+  return !ps && rows.some(r => out.has(r[0]) && /^(ba|da)?sh\.exe$/i.test(r[4])) ? null : out
+}
+/** The command with all it started. */
+async function stopAll (child) {
+  if (windows) for (const pid of [child.pid, ...(await started(child.pid) ?? new Map()).keys()]) { try { execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore' }) } catch {} }
+  child.kill('SIGKILL')
+}
+
 function programs () {
-  if (process.platform !== 'win32') return []
-  return execFileSync('tasklist', ['/fo', 'csv', '/nh'], { encoding: 'utf8' }).split('\n').map(l => l.split('"')[1] ?? '')
+  if (!windows || process.env.WOKE_TURN_ALONE) return []
+  return execFileSync('tasklist', ['/fo', 'csv', '/nh'], { encoding: 'utf8', windowsHide: true }).split('\n').map(l => l.split('"')[1] ?? '')
 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-async function main ([command, ...args]) {
-  if (!command) { console.error('node tools/turn.mjs <command>'); return 2 }
+/** Runs it, and stops it when its time is up or it hangs. `look` is the time between two looks. */
+async function run ([command, ...args], minutes, env, look) {
+  const child = spawn(command, args, { stdio: 'inherit', env: { ...process.env, ...env } })
+  const ended = new Promise((resolve, reject) => child.on('error', reject).on('exit', c => resolve(c ?? 1)))
+  let done = false, spent = 0, still = 0, before = null, last = Date.now()
+  ended.catch(() => {}).finally(() => { done = true })
+  const watch = (async () => {
+    while (!done) {
+      await Promise.race([wait(look), ended.catch(() => {})])
+      if (done) return
+      // A PC that slept: only one look's time counts.
+      const now = Date.now(); spent += Math.min(now - last, 2 * look); last = now
+      if (spent >= minutes * MINUTE) { console.error(`Stopped: it ran for ${minutes} minutes and held up the line. More time: --minutes <n>.`); await stopAll(child); return 124 }
+      const after = await started(child.pid)
+      if (done || !after) { before = null; still = 0; continue }
+      still = before && !worked(before, after) ? still + 1 : 0
+      before = after
+      if (still >= 5) { console.error('Stopped: it hangs. Nothing it started did any work for 5 minutes.'); await stopAll(child); return 124 }
+    }
+  })()
+  const code = await ended
+  return await watch ?? code
+}
+
+async function main (argv) {
+  let o
+  try { o = options(argv) } catch (e) { console.error(e.message); return 2 }
+  if (!o.command.length) { console.error('node tools/turn.mjs [--short | --long] [--minutes <n>] [--no-wait] <command>'); return 2 }
   const dir = process.env.WOKE_BUILD_LINE || 'C:\\GitHub\\woke\\cache\\build-line'
-  const mine = ticket(dir), began = Date.now()
-  const beat = setInterval(() => { const t = new Date(); try { fs.utimesSync(path.join(dir, mine), t, t) } catch {} }, 30_000)
+  const look = Number(process.env.WOKE_TURN_LOOK) || MINUTE
+  // Started by a command that has the turn: it would wait for itself.
+  const above = process.env.WOKE_TURN
+  try { if (above && fs.readFileSync(path.join(dir, 'turn'), 'utf8') === above) return await run(o.command, o.minutes, {}, look) } catch (e) { if (e.code !== 'ENOENT') { console.error(e.message); return 1 } }
+
+  const mine = ticket(dir, process.pid, Date.now(), o.kind), began = Date.now()
+  const beat = setInterval(() => { try { fs.writeFileSync(path.join(dir, mine), '') } catch {} }, 30_000)
   const out = code => { clearInterval(beat); leave(dir, mine); return code }
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(out(1)))
   let said
+  const say = (key, text) => { if (said !== key) { console.log(text); said = key } }
+  const playing = () => programs().some(p => /^PathOfExile/i.test(p))
   try {
-    for (;;) {
-      const first = take(dir, mine)
-      if (first) {
-        // Now nobody in the line starts one; what still runs came from outside it.
-        while (programs().some(p => /^(cargo|rustc)\.exe$/i.test(p))) { if (said !== 'outside') { console.log('First in line. A build started outside the line is still running.'); said = 'outside' } await wait(3000) }
-        if (programs().some(p => /^PathOfExile/i.test(p))) { console.error('Path of Exile is open: no builds here now.'); return out(3) }
-        break
-      }
+    if (o.wait && playing()) console.log('Path of Exile is open: nothing starts here until it is closed. In a hurry, use GitHub.')
+    while (!take(dir, mine)) {
       const before = line(dir).indexOf(mine)
-      if (before !== said) { console.log(`${before} before this one.`); said = before }
+      say(before, before > 0 ? `${before} before this one.` : 'Next. Another one is still running.')
+      if (!o.wait && playing()) { console.error('Path of Exile is open: no builds here now.'); return out(3) }
       await wait(2000)
     }
+    // Now nobody in the line starts one; what still runs came from outside it.
+    let since = Date.now(), closed = 2
+    for (;;) {
+      const now = programs()
+      if (now.some(p => /^PathOfExile/i.test(p))) {
+        if (!o.wait) { console.error('Path of Exile is open: no builds here now.'); return out(3) }
+        say('game', 'First in line. Path of Exile is open: this starts when it is closed. In a hurry, use GitHub.')
+        since = Date.now(); closed = 0
+      } else if (closed < 2) closed++ // Twice in a row: it may only be starting again.
+      else if (now.some(p => /^(cargo|rustc)\.exe$/i.test(p)) && Date.now() - since < OUTSIDE) say('outside', 'First in line. A build started outside the line is still running.')
+      else break
+      await wait(3000)
+    }
     const waited = Math.round((Date.now() - began) / 1000), start = Date.now()
-    const code = await new Promise((resolve, reject) => spawn(command, args, { stdio: 'inherit' }).on('error', reject).on('exit', c => resolve(c ?? 1)))
+    const code = await run(o.command, o.minutes, { WOKE_TURN: mine }, look)
     console.log(`Waited ${waited} s, ran ${Math.round((Date.now() - start) / 1000)} s.`)
     return out(code)
   } catch (e) { console.error(e.message); return out(1) }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2))
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exit(await main(process.argv.slice(2)))

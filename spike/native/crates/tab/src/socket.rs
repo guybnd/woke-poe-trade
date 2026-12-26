@@ -68,7 +68,9 @@ fn talk(shared: &Shared, stream: &TcpStream, hello: &str, rest: Vec<u8>, open: &
             }
             let (kind, words) = match words.recv_timeout(left) { Ok(w) => w, Err(RecvTimeoutError::Timeout) => continue, Err(RecvTimeoutError::Disconnected) => break };
             counted.fetch_sub(words.len(), Relaxed);
-            if (&writes).write_all(&frame(kind, &words)).is_err() || kind == CLOSE { break }
+            if (&writes).write_all(&frame(kind, &words)).is_err() { break }
+            // The rest is up to `end`.
+            if kind == CLOSE { let _ = writes.shutdown(Shutdown::Write); return }
         }
         let _ = writes.shutdown(Shutdown::Both);
     }).ok()?;
@@ -78,7 +80,7 @@ fn talk(shared: &Shared, stream: &TcpStream, hello: &str, rest: Vec<u8>, open: &
 fn listen(stream: &TcpStream, rest: Vec<u8>, waiting: &AtomicUsize, tell: &Sender<(u8, Vec<u8>)>, line: &mut dyn crate::Line) -> Option<()> {
     let back = |kind: u8, words: Vec<u8>| { waiting.fetch_add(words.len(), Relaxed); let _ = tell.send((kind, words)); };
     // Ended with a reason, so the page knows whether to come back.
-    let end = |code: u16| { back(CLOSE, code.to_be_bytes().to_vec()); std::thread::sleep(Duration::from_millis(100)); None };
+    let end = |code: u16| { back(CLOSE, code.to_be_bytes().to_vec()); http::hear_out(stream); None };
     let mut from = std::io::Cursor::new(rest).chain(stream);
     let mut so_far: Option<Vec<u8>> = None;
     loop {
