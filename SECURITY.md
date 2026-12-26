@@ -8,7 +8,7 @@ Supported: the latest release. Older versions update themselves to it.
 
 ## What the app does on your PC
 
-Woke PoE Trade is an overlay for Path of Exile 1 and 2, built on [Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade). What it can reach, and why (the code is under `spike/native/crates/`):
+Woke PoE Trade is an overlay for Path of Exile 1 and 2, built on [Awakened PoE Trade](https://github.com/SnosMe/awakened-poe-trade). What it can reach, and why (the code is in [`spike/native/crates/` of v2.0.0](https://github.com/guybnd/woke-poe-trade/tree/v2.0.0/spike/native/crates)):
 
 | What | Why | Where in the code |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Other sites' pages (signing in, the trade site, the lab) open in Edge's own engi
 
 ## Builds and updates
 
-- Installers are built by [`.github/workflows/native-release.yml`](.github/workflows/native-release.yml) on GitHub's runners from the released commit, never on a developer's PC. Each release has a `SHA256SUMS.txt`, and a signed build provenance record you can check with `gh attestation verify <file> -R guybnd/woke-poe-trade`.
+- Installers are built by [`.github/workflows/native-release.yml`](https://github.com/guybnd/woke-poe-trade/blob/v2.0.0/.github/workflows/native-release.yml) on GitHub's runners from the released commit, never on a developer's PC. Each release has a `SHA256SUMS.txt`, and a signed build provenance record you can check with `gh attestation verify <file> -R guybnd/woke-poe-trade`.
 - Automatic updates come from this repository's GitHub releases. Which version is out is one file on the branch `native-feed`; every file is checked against its SHA-256 there before it is used. They can be turned off in Settings › Install & updates.
 - The app is not code-signed yet, so Windows SmartScreen warns on first run.
 - GitHub Actions are pinned to commit hashes and kept current by Dependabot.
