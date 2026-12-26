@@ -1,4 +1,4 @@
-**Woke PoE Trade is rebuilt from the ground up**, for PoE 1 and PoE 2. It is the same app with the same tools, made anew, no longer drawn by a built-in browser. It comes as a normal update and brings your things along.
+**Woke PoE Trade is rebuilt from the ground up**, for PoE 1 and PoE 2. It is the same app with the same tools, made anew, no longer drawn by a built-in browser, and the download is a little over half the size. It comes as a normal update and brings your things along.
 
 ### What you need to do
 
