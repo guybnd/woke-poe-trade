@@ -11,7 +11,7 @@ the words `publish native <version>` typed behind it. Each release needs Guy's y
 | `try.mjs`, `stand-in.mjs` | the whole rollout on this PC with 100 players and today's own updater; nothing leaves the PC |
 | `notes.md` | the text of the GitHub release |
 | `../real.json` | the real app: its names and addresses. `../last-of-today.mjs` sets the last version of today's app |
-| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with the signed build record. By hand only |
+| `/.github/workflows/native-release.yml` | the same build on GitHub's machine, with the signed build record. By hand only; it can't make a release |
 
 ## The number
 
@@ -27,13 +27,17 @@ with a 4.0. 1.900 is above all of those and below the skip. `release.yml` refuse
 
 - Who can change it: whoever may push to the repository. `rollout.mjs` never forces, so two changes at once can't
   overwrite each other. A change is seen within 5 minutes of GitHub's cache, then at each app's next check:
-  its start, or 6 hours after the last one. Before an app restarts by itself for an update it asks once more.
+  its start, or 6 hours after the last one. An answer holds 10 minutes: before a version goes in, by an app
+  that restarts for it or at the next start, it is asked for again.
 - It doesn't answer, or is lost for a while: the app works as before, stays on its version, says so only in
-  Settings, and asks again. An update already downloaded still goes in.
+  Settings, and asks again. An update already downloaded waits, for 3 days
+  after the first time it couldn't ask; then it goes in. By then a rollout is over and a stop would have come, and
+  a PC that can never reach the feed isn't left behind for ever.
 - It is lost for good (the repository or the account): the address is in every installed copy, so those stay on their
   version until the player runs a new setup by hand. The releases themselves are in the same place, so a second
   address elsewhere wouldn't help. While it still answers, an update can bring a new address.
-- What a stop can't do: a version that was downloaded before the stop goes in when the app starts before its next check.
+- What a stop can't do: reach who has the version already, who got a yes in the last 10 minutes, or a PC that hasn't
+  been able to ask for 3 days. A start with a version waiting takes up to 4 seconds longer while it asks.
 
 Today's players get native from `latest.yml` on the release GitHub calls "latest", with `stagingPercentage`.
 So there are two shares, one for each app, and `stop` sets both to 0.
@@ -41,10 +45,16 @@ So there are two shares, one for each app, and `stop` sets both to 0.
 ## The first release
 
 1. The laptop's check has passed on real Windows (`../folder.sh`, `test-installer.exe --first`).
-2. Master has this folder and `native-release.yml`: GitHub starts a workflow only from there. Its version of
-   `release.yml` and `discord-release.yml` leave native's tags alone; `rollout.mjs` looks before it makes the tag.
-3. A dry run: Actions › Native release › Run workflow, version `1.900.0`, the words left empty. Nothing is kept.
-4. The same with the words `publish native 1.900.0`: a **pre-release** with the setup, and the feed. No app looks at it.
+2. Master has the small `native-release.yml` that only refuses (branch `native-release-master`). GitHub starts by hand
+   only what has a file there, and then runs the chosen branch's own. Nothing else has to be on master.
+   For a tag, GitHub runs the workflows of the tag's own commit: those of this branch leave native's tags alone, and
+   `rollout.mjs` looks before it makes the tag.
+3. A dry run: `gh workflow run native-release.yml --ref native-release-prep -f version=1.900.0`. Nothing is kept.
+4. The same with `-f words="publish native 1.900.0"`: it signs the build record and keeps the files with the run.
+5. `gh run download <run> -n native-release -D <folder>`, then `$R testers <folder> --word "publish native 1.900.0"`:
+   a **pre-release** with the setup, and the feed. No app looks at it. It refuses files GitHub has no record of building.
+   `gh` must be signed in as a person with the `workflow` scope: a workflow's own token may not make a release of a
+   commit whose workflows differ from master's.
 
 Then by hand, each line first without `--word`:
 
@@ -57,8 +67,9 @@ $R today 1.900.0 100 --word "publish native 1.900.0"
 $R announce 1.900.0  --word "publish native 1.900.0"   # refuses below 100
 ```
 
-Any other share works the same way (`today 1.900.0 5`). From 20 on, the website's and README's Download leads to
-native too: a setup run by hand never asks for a share.
+Any other share works the same way (`today 1.900.0 5`). From 20 on, the front page's and README's Download leads to
+native too: a setup run by hand never asks for a share. The website's Download page names today's version until
+master has the release day's texts (branch `native-release-day`).
 
 | Step | Players | Go on when |
 |---|---|---|

@@ -1,7 +1,7 @@
 // Who gets native, step by step. Without --word every command only says what it would change:
 //
 //   rollout.mjs status
-//   rollout.mjs testers <folder of make.sh>   a pre-release, for who is sent the link; nobody's app sees it
+//   rollout.mjs testers <folder of the run>   a pre-release, for who is sent the link; nobody's app sees it
 //   rollout.mjs today <version> <0-100>       so many of 100 players of today's app get it (the first time: it becomes "latest")
 //   rollout.mjs native <version> <0-100>      so many of 100 players who have native already get it
 //   rollout.mjs stop <version>                nobody gets it any more, neither from today's app nor from native
@@ -16,6 +16,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { verify } from './verify.mjs'
 
@@ -38,6 +39,11 @@ const github = {
     const at = (f) => run('git', ['show', `${commit}:.github/workflows/${f}`])
     if (!at('release.yml').includes("'!v1.9[0-9][0-9].*'")) stop(`release.yml of ${commit} would build today's app for a native tag`)
     if (!at('discord-release.yml').includes("startsWith(github.event.release.tag_name, 'v1.9')")) stop(`discord-release.yml of ${commit} would post as soon as native is "latest"`)
+  },
+  /** GitHub's own record that its machine built this very file: what README and SECURITY.md promise. */
+  signed (file) {
+    const sum = createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+    try { return JSON.parse(run('gh', ['api', `repos/${REPO}/attestations/sha256:${sum}`])).attestations.length > 0 } catch (e) { if (/404/.test(e.stderr + e.stdout)) return false; throw e }
   },
   create (v, dir, files, notes, commit) {
     run('gh', ['release', 'create', `v${v}`, '-R', REPO, '--prerelease', '--latest=false', '--target', commit, '--title', `Woke PoE Trade ${v}`, '--notes-file', notes, ...files.map(f => path.join(dir, f))])
@@ -72,6 +78,7 @@ const folder = (at) => {
     latest: () => state().latest,
     file: (v, name) => fs.readFileSync(path.join(dir(v), name), 'utf8'),
     ready () {},
+    signed: (file) => !fs.existsSync(path.join(at, 'unsigned.txt')) || !fs.readFileSync(path.join(at, 'unsigned.txt'), 'utf8').includes(path.basename(file)),
     create (v, from, files) { fs.mkdirSync(dir(v)); for (const f of files) fs.copyFileSync(path.join(from, f), path.join(dir(v), f)); const s = state(); save({ ...s, pre: [...s.pre, v] }) },
     put: (v, name, text) => fs.writeFileSync(path.join(dir(v), name), text),
     makeLatest (v) { const s = state(); save({ latest: v, pre: s.pre.filter(p => p !== v) }) },
@@ -117,7 +124,7 @@ switch (what) {
     process.exit(0)
   }
   case 'testers': {
-    if (!a || !fs.existsSync(path.join(a, 'native.json'))) stop('testers <folder of make.sh>')
+    if (!a || !fs.existsSync(path.join(a, 'native.json'))) stop('testers <folder of the run>')
     const list = JSON.parse(fs.readFileSync(path.join(a, 'native.json'))); v = list.version
     const { wrong } = verify(a, v, list.before, at ? path.join(at, 'who.json') : undefined)
     if (wrong.length) stop(`the folder isn't a release:\n  ${wrong.join('\n  ')}`)
@@ -126,6 +133,7 @@ switch (what) {
     if (inFeed() && !list.before) stop('native is out already, and this one names no version before it: nobody could go back')
     const commit = at ? 'this PC' : fs.readFileSync(path.join(a, 'commit.txt'), 'utf8').trim(), notes = path.join(ROOT, 'spike/native/packaging/release/notes.md')
     place.ready(commit)
+    for (const f of fs.readdirSync(a).filter(f => /\.(exe|pack)$/.test(f))) if (!place.signed(path.join(a, f))) stop(`GitHub has no record of building ${f}. Only what native-release.yml built and signed goes out`)
     step(`a pre-release v${v} of ${commit.slice(0, 9)} with ${fs.readdirSync(a).length} files. Today's app doesn't look at pre-releases.`, () => place.create(v, a, fs.readdirSync(a), notes, commit))
     // The app of the first testers asks it for updates.
     if (!inFeed()) step(`native's own feed, new: ${v}`, () => place.putFeed(JSON.stringify({ ...list, share: 0 }), `${v} for 0 of 100`))
