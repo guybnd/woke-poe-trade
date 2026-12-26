@@ -113,8 +113,11 @@ fn mod_key(kind: PickerKind, lines: &[String], data: &GameData) -> Option<(Strin
 }
 fn from_pool(kind: PickerKind, mods: Vec<(Vec<String>, Option<String>)>, data: &GameData) -> PickList {
     let all = mods.len();
+    // The tables wrap a long line as "an\n enemy"; the stats have that break without its space.
+    let wrap = |lines: &[String], with: &str| lines.iter().map(|l| l.replace("\n ", with)).collect::<Vec<_>>();
     let options: Vec<PickOption> = mods.into_iter().filter_map(|(lines, group)| {
-        let (key, numbers) = mod_key(kind, &lines, data)?;
+        let (key, numbers) = mod_key(kind, &wrap(&lines, "\n"), data)?;
+        let lines = wrap(&lines, " ");
         Some(PickOption { key, label: lines.join("\n"), group, lines, numbers, ..Default::default() })
     }).collect();
     PickList { unknown: all - options.len(), options, ..Default::default() }

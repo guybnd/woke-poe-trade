@@ -118,9 +118,11 @@ function fromPool (kind: PickerKind, mods: ReadonlyArray<{ lines: string[], grou
   const options: PickOption[] = []
   let unknown = 0
   for (const m of mods) {
-    const filters = modFilters(m.lines)
+    // The tables wrap a long line as "an\n enemy"; the stats have that break without its space.
+    const filters = modFilters(m.lines.map(l => l.replaceAll('\n ', '\n')))
     if (!filters) { unknown++; continue }
-    options.push({ key: pickKey(filters.map(f => siteFilter(kind, f))), label: m.lines.join('\n'), group: m.group, lines: m.lines })
+    const lines = m.lines.map(l => l.replaceAll('\n ', ' '))
+    options.push({ key: pickKey(filters.map(f => siteFilter(kind, f))), label: lines.join('\n'), group: m.group, lines })
   }
   return { options, unknown }
 }

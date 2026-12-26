@@ -261,6 +261,8 @@ describe('PoE 2: item pickers', () => {
   it('Grip of Kulemak and The Unborn Lich: their mods, from the game\'s own tables', async () => {
     const item = parseItem(fixture('poe2/PrismOfBelief.txt'))
     const grip = await pickList('grip', item)
+    // Every mod has its stat: one without can't be picked, and shows as a bare id on a ring that has it.
+    expect(grip.unknown).toBe(0)
     expect(grip.options.length).toBeGreaterThan(70)
     expect(new Set(grip.options.map(o => o.group))).toEqual(new Set(['Amanamu', 'Kurgal', 'Ulaman']))
     const lich = await pickList('lich', item)
