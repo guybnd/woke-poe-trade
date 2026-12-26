@@ -7,10 +7,10 @@
 //!
 //! `test-installer.exe --clean` takes away what a run left that Windows itself cut off.
 //!
-//! `--first` does only what a release rests on, in a third of the time or so: setup and the first
-//! start, one update, going back a version, removing it, moving over from a made-up "today's app"
-//! and back by a click and after crashes, and the look before and after. `--rest` does all that
-//! `--first` leaves out. Both together are a whole run; each is one of its own, with its own results.
+//! `--first` does only what a release rests on, in under ten minutes, all of it with the real app: setup
+//! and the first start, one update, removing it, moving over from a made-up "today's app" with the settings
+//! of both games, back by a click without it coming again, and the look before and after. `--rest` does all
+//! that `--first` leaves out. Both together are a whole run; each is one of its own, with its own results.
 //!
 //! `--only-real` leaves the stand-in app's round out, and `--only-move` does only the
 //! moving over from a made-up "today's app" (`move`): the other checks are "not run" then.
@@ -83,10 +83,8 @@ mod it {
         (Installer, 2, "a link from its PoE 2 folder to another folder: it doesn't start, and nothing is written there"),
     ];
     const LOCKED: usize = 0;
-    /// In `--first` only, by their place in PLAN.
-    const FIRST_ONLY: [usize; 8] = [9, 10, 11, 12, 13, 14, 15, 16];
-    /// In `--rest` only.
-    const REST_ONLY: [usize; 8] = [6, 7, 17, 18, 19, 21, 24, 25];
+    /// In `--rest` only, by their place in PLAN.
+    const REST_ONLY: [usize; 14] = [6, 7, 9, 10, 13, 14, 15, 16, 17, 18, 19, 21, 24, 25];
 
     #[derive(Clone, Copy, PartialEq, Debug)]
     pub enum Mode { Whole, First, Rest, OnlyReal, OnlyMove }
@@ -95,7 +93,7 @@ mod it {
     /// What this run has to check: what another part has isn't "not run" here.
     pub fn plan() -> impl Iterator<Item = &'static (Part, u8, &'static str)> {
         let m = mode();
-        let real = PLAN.iter().enumerate().filter(move |(i, _)| match m { Mode::First => !REST_ONLY.contains(i), Mode::Rest => !FIRST_ONLY.contains(i), _ => true }).map(|(_, p)| p);
+        let real = PLAN.iter().enumerate().filter(move |(i, _)| match m { Mode::First => !REST_ONLY.contains(i), _ => true }).map(|(_, p)| p);
         real.chain(super::moving::PLAN.iter().filter(move |p| match m { Mode::First => super::moving::in_first(p.2), Mode::Rest => !super::moving::in_first(p.2), _ => true }))
     }
 
@@ -391,12 +389,12 @@ mod it {
         let new = until(60, || app.up().last().is_some_and(|u| u.0 == NEW));
         check(PLAN[8].0, 0, PLAN[8].2, new && root.state().current == Some(v(NEW)), &format!("{:?}", app.up().last()));
         if !new { return Err("2.0.1 didn't open".into()) }
-        if mode() != Mode::Rest {
+        kept(Updates, 11);
+        if mode() != Mode::First {
         match shared(&root) { Ok((all, files)) => check(PLAN[9].0, 0, PLAN[9].2, all, &files), Err(e) => check(PLAN[9].0, 0, PLAN[9].2, false, &e) }
         say("  A minute's wait: a new version must run that long");
         let good = until(100, || root.state().trying.is_none() && entry("DisplayVersion").as_deref() == Some(NEW));
         check(PLAN[10].0, 0, PLAN[10].2, good && root.state().current == Some(v(NEW)), &format!("Windows' list says {:?}", entry("DisplayVersion")));
-        kept(Updates, 11);
 
         // ---------- Back ----------
         stage("Going back to 2.0.0, with the feed off");

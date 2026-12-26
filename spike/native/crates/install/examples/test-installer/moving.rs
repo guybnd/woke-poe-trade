@@ -43,13 +43,14 @@ const MENDED: &str = "what Windows would start then puts today's app back whole,
 const REAL: &str = "the real app takes the place of today's and opens";
 const CAME: &str = "the settings came along";
 const REAL_BACK: &str = "the real app goes back by the call its Settings row makes";
-pub const PLAN: [(Part, u8, &str); 20] = [
+const REAL_STAYS: &str = "the real app doesn't come again by itself after that";
+pub const PLAN: [(Part, u8, &str); 21] = [
     (Moving, 0, STOPPED), (Moving, 0, SILENT), (Moving, 0, HELD), (Moving, 0, COMES), (Moving, 0, DATA), (Moving, 0, ENTRY), (Moving, 0, START), (Moving, 0, CLICK), (Moving, 0, NOTE), (Moving, 0, STAYS),
-    (Moving, 0, UNDONE), (Moving, 0, CRASH), (Moving, 0, ASKS), (Moving, 0, SETUP), (Moving, 0, NOTED), (Moving, 0, MENDED), (Moving, 0, REAL), (Moving, 1, CAME), (Moving, 2, CAME), (Moving, 0, REAL_BACK),
+    (Moving, 0, UNDONE), (Moving, 0, CRASH), (Moving, 0, ASKS), (Moving, 0, SETUP), (Moving, 0, NOTED), (Moving, 0, MENDED), (Moving, 0, REAL), (Moving, 1, CAME), (Moving, 2, CAME), (Moving, 0, REAL_BACK), (Moving, 0, REAL_STAYS),
 ];
 
-/// What a release rests on (`--first`): it comes, it goes back by a click and after crashes, and both with the real app.
-pub fn in_first(name: &str) -> bool { ![STOPPED, SILENT, HELD, ASKS, SETUP, NOTED, MENDED].contains(&name) }
+/// What a release rests on (`--first`): the real app comes with both games' settings, goes back by a click, and stays away.
+pub fn in_first(name: &str) -> bool { [REAL, CAME, REAL_BACK, REAL_STAYS].contains(&name) }
 
 // ---------- What is there ----------
 
@@ -217,7 +218,7 @@ pub fn all(here: &Path, feed: &Server) {
     let own = woke_made_up::pc().unwrap();
     let p = Pc { here, feed, root: own.program.clone(), data: own.data.clone(), beside: Beside::of(&who, own.data.parent().unwrap()), who };
     // Each stands on its own: one that can't go on doesn't stop the others.
-    for (what, step, first) in [("Moving over: when it may not", refusals as fn(&Pc) -> Got, false), ("Moving over, and back by a click", there_and_back, true), ("Moving over to one that crashes", crashes, true), ("Moving over to one that hangs", hangs, false), ("Back when the kept copy is damaged", by_setup, false), ("Moving over, cut off halfway", cut_off, false), ("Moving over to the real app, and back", real, true)] {
+    for (what, step, first) in [("Moving over: when it may not", refusals as fn(&Pc) -> Got, false), ("Moving over, and back by a click", there_and_back, false), ("Moving over to one that crashes", crashes, false), ("Moving over to one that hangs", hangs, false), ("Back when the kept copy is damaged", by_setup, false), ("Moving over, cut off halfway", cut_off, false), ("Moving over to the real app, and back", real, true)] {
         if match mode() { Mode::First => !first, Mode::Rest => first, _ => false } { continue }
         stage(what);
         if let Err(e) = step(&p) { say(&format!("The rest of this can't be tried: {e}")) }
@@ -398,5 +399,8 @@ fn real(p: &Pc) -> Got {
     let opened = until(60, || p.today_ups() > ups);
     let (same, other) = p.as_it_was(&was, 20);
     check(Moving, 0, REAL_BACK, told && opened && same, &format!("{said:?} opened {opened}, {text} {other}"));
+    let skip = std::fs::read_to_string(p.skip()).unwrap_or_default();
+    let again = p.found().err().unwrap_or("it came".into());
+    check(Moving, 0, REAL_STAYS, skip.contains("99.0.0") && again.contains(&format!("{v} is skipped")) && p.todays_in(), &format!("{} {again}", skip.replace('\n', " ")));
     Ok(())
 }

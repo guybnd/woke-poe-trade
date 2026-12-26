@@ -8,7 +8,7 @@ mkdir "$out" "$out/small" "$out/real" "$out/move"
 cp -r "$small"/1.0.[0-3] "$small/test.json" "$small/try-all.exe" "$small/updates-test.exe" "$out/small/"
 cp -r "$real/2.0.0" "$real/2.0.1" "$out/real/"
 # Moving over from a made-up "today's app": it, and three versions of this one.
-cp -r "$real"/move/1.34[0-2].0 "$real/move/fake-today.exe" "$here/move.json" "$out/move/"
+cp -r "$real"/move/2.0.[0-2] "$real/move/fake-today.exe" "$here/move.json" "$out/move/"
 cp "$program" "$out/test-installer.exe"
 cp "$here/check.ps1" "$here/test.json" "$out/"
 echo "$build" > "$out/build.txt"

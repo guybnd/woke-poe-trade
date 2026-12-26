@@ -72,8 +72,27 @@ try {
   does(B, 'today', B, '100'); await reaches('everybody', B, 100)
   does(B, 'announce', B); check('one post', fs.readFileSync(path.join(at, 'discord.txt'), 'utf8') === `${B}\n`)
   // A bad one that has reached everybody.
-  does(C, 'testers', set(C)); does(C, 'native', C, '20'); does(C, 'today', C, '100'); await reaches('the third', C, 100)
-  does(C, 'withdraw', C); await reaches('withdrawn', C, 0)
+  does(C, 'testers', set(C)); fs.writeFileSync(path.join(at, 'releases', `v${C}`, 'notes.txt'), 'The notes'); await reaches('the third, hidden', B, 100)
+  does(C, 'everybody', C); await reaches('the third', C, 100); check('and all who have native', feed() === `${C} for 100`, feed())
+  // The brake, cut off after each of its steps: nobody gets it from the first on, and the same line finishes it.
+  const full = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-full-')); fs.cpSync(at, full, { recursive: true })
+  const back = () => { fs.rmSync(at, { recursive: true }); fs.cpSync(full, at, { recursive: true }) }
+  const brake = (...a) => roll('withdraw', C, '--word', `publish native ${C}`, ...a)
+  const parts = roll('withdraw', C).stdout.split('\n').filter(l => l.startsWith('would do')).length
+  check('the brake has six steps, and says them first', parts === 6 && feed() === `${C} for 100`, String(parts))
+  for (let n = 1; n < parts; n++) {
+    back(); const c = brake('--cut', String(n)); await reaches(`the brake cut off after ${n}`, C, 0)
+    const r = brake(); check(`  and the same line again does the rest`, c.status === 3 && r.status === 0 && (r.stdout.match(/^done/gm) ?? []).length === parts - n && r.stdout.includes('Nobody gets it any more'), r.stdout + r.stderr)
+  }
+  back(); fs.rmSync(path.join(at, 'native.json'))
+  check('without a feed it works too', brake().status === 0)
+  back(); fs.writeFileSync(path.join(at, 'breaks.txt'), 'putFeed'); let r = brake()
+  check('one step fails: the rest is done, and it says so', r.status === 1 && /FAILED: native's own feed/.test(r.stderr) && /NOT RIGHT: native's own feed/.test(r.stderr) && (r.stdout.match(/^done/gm) ?? []).length === parts - 1, r.stdout + r.stderr)
+  fs.rmSync(path.join(at, 'breaks.txt')); r = brake(); check('and the same line again finishes it', r.status === 0, r.stdout + r.stderr)
+  r = brake(); check('once more changes nothing and reads it back again', r.status === 0 && r.stdout.includes('withdrawn already') && (r.stdout.match(/right after/g) ?? []).length === 4, r.stdout + r.stderr)
+  await reaches('withdrawn', C, 0); refuses('a withdrawn one again', 'everybody', C); refuses('nor by its share', 'today', C, '100')
+  check('the release page says so first', fs.readFileSync(path.join(at, 'releases', `v${C}`, 'notes.txt'), 'utf8').startsWith('**This version is withdrawn.'))
+  fs.rmSync(full, { recursive: true })
   check("today's app is the latest again, native's feed gives nothing out", JSON.parse(fs.readFileSync(path.join(at, 'state.json'))).latest === '1.330.47' && feed() === `${C} for 0`, feed())
   console.info(roll('status').stdout.trim())
 } finally { server.kill(); fs.rmSync(path.dirname(at), { recursive: true }) }
