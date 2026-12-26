@@ -32,11 +32,11 @@ pub enum Told {
     /** One has a new note: it takes the place of what stands at the foot of the screen, as the only one there. */ Noted,
 }
 
-pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** They can be seen: the overlay is up. */ seen: bool, /** You play, and nothing hides those that are pinned. */ playing: bool, data: Shelf, left: Vec<NoteLeft> }
+pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** They can be seen: the overlay is up. */ seen: bool, /** You play, and nothing hides those that are pinned. */ playing: bool, data: Shelf, left: Vec<NoteLeft>, /** Those out of sight for the one that was picked. */ aside: Vec<i64> }
 impl EventEmitter<Told> for Windows {}
 
 impl Windows {
-    pub fn new(poe2: bool) -> Windows { Windows { kinds: vec![], all: vec![], poe2, seen: false, playing: false, data: Shelf::default(), left: vec![] } }
+    pub fn new(poe2: bool) -> Windows { Windows { kinds: vec![], all: vec![], poe2, seen: false, playing: false, data: Shelf::default(), left: vec![], aside: vec![] } }
     /// One line per tool, in crates/app/src/features.rs.
     pub fn add<B: Body>(&mut self, make: impl Fn(At, &mut Window, &mut Context<B>) -> B + 'static) {
         let make = Rc::new(make);
@@ -48,8 +48,15 @@ impl Windows {
     pub fn alone_kinds(&self) -> Vec<&'static str> { self.kinds.iter().filter(|k| k.alone).map(|k| k.name).collect() }
     /// The open one that has the overlay to itself.
     pub fn alone(&self) -> Option<i64> { self.all.iter().rev().find(|o| o.open && self.kinds.iter().any(|k| k.alone && k.name == o.kind)).map(|o| o.id) }
-    /// Open, and not out of sight for one that is alone.
-    pub fn is_drawn(&self, id: i64) -> bool { self.is_open(id) && self.alone().is_none_or(|a| a == id) }
+    /// These stay open, out of sight. Asked on every draw.
+    pub fn put_aside(&mut self, ids: Vec<i64>, cx: &mut Context<Self>) {
+        if self.aside == ids { return }
+        self.aside = ids;
+        if self.seen { self.look(cx) }
+        cx.notify();
+    }
+    /// Open, and not out of sight for one that is alone, or put aside.
+    pub fn is_drawn(&self, id: i64) -> bool { self.is_open(id) && !self.aside.contains(&id) && self.alone().is_none_or(|a| a == id) }
     fn drawn(&self) -> impl Iterator<Item = &One> { self.all.iter().filter(|o| self.is_drawn(o.id)) }
     /// Tells each whether it can be seen now.
     fn look(&self, cx: &mut Context<Self>) { for o in self.all.iter().filter(|o| o.open) { let on = if self.seen { self.is_drawn(o.id) } else { self.playing && o.frame.read(cx).stays() }; o.frame.update(cx, |f, cx| f.sight(on, cx)) } }
