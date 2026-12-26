@@ -2,17 +2,21 @@
 //! short list as chips, a long one as picks with a box to add more by typing.
 //! Its list is read after the window is up, off its thread.
 use woke_ui::beside::Beside as _;
-use woke_ui::places::Placed as _;
+use woke_ui::places::{self, Placed as _};
 use super::add::cross;
 use super::item_tip::words_tip;
+use super::list::{lord_tones, under_name};
 use super::numbers::{End2, NumberBox};
+use super::row::coloured;
 use super::{Panel, PanelEvent};
-use gpui::{AnyElement, Context, Div, Entity, Focusable, KeyDownEvent, MouseButton, Rgba, ScrollHandle, SharedString, Stateful, Subscription, Window, canvas, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, Entity, Focusable, KeyDownEvent, MouseButton, Rgba, ScrollHandle, SharedString, Stateful, Subscription, Window, canvas, div, prelude::*, px, relative};
 use std::sync::Arc;
 use woke_price::filters::pick_list::{self, LineNumber, PickList, PickOption, by_group, chip_label, key_label, matches};
+use woke_price::filters::pickers::own_rolls;
+use woke_price::look::text;
 use woke_price::*;
 use woke_ui::art;
-use woke_ui::text_input::{Field, FieldEvent, well, wheel};
+use woke_ui::text_input::{Field, FieldEvent, show_number, well, wheel};
 use woke_ui::look;
 use woke_ui::parts::choose;
 use woke_ui::theme::*;
@@ -50,6 +54,10 @@ impl Picking {
 fn one_line(label: &str) -> String { label.replace('\n', " \u{b7} ") }
 /// One stat's line, without the breaks the trade site has in long ones.
 fn unbroken(line: &str) -> String { line.split_whitespace().collect::<Vec<_>>().join(" ") }
+/// The item's number before the line's range, as the game shows it: "35(30-40)% increased Armour".
+fn with_roll(line: &str, roll: Option<f64>) -> String {
+    match (roll, line.find('(')) { (Some(v), Some(at)) => format!("{}{}{}", &line[..at], show_number(v), &line[at..]), _ => line.to_owned() }
+}
 
 /// What a tag's picture is called; the Affinities have no others.
 fn tag_art(tag: &str) -> String { tag.to_lowercase().replace(' ', "-") }
@@ -114,6 +122,10 @@ impl Panel {
         let f = self.picker()?.clone();
         self.want_picks(cx);
         let (kind, on) = (f.kind, !f.disabled);
+        if kind.is_mods() {
+            let failed = matches!(self.picking.list, Some(Err(_))).then(|| small().px(px(8.)).py(px(2.)).child("Couldn't read this item's list."));
+            return Some(div().relative().flex().flex_col().children(super::flash::mark("item-picker")).children(self.pick_mods(&f, window, cx)).children(failed).into_any_element())
+        }
         let body = if kind.is_short() { self.pick_chips(&f, cx) } else { self.pick_rows(&f, window, cx) };
         let head = div().flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).border_b_1().border_color(LINE)
             .child(tick("picker-on", on, kind.title()).tooltip(tip(format!("Search by the {} below. Off, the search leaves them out.", kind.title().to_lowercase())))
@@ -184,13 +196,18 @@ impl Panel {
     pub(crate) fn toggle_pick(&mut self, key: &str, cx: &mut Context<Self>) {
         // The picks after it move up a place: their boxes are made anew.
         self.boxes.retain(|b, _| !matches!(b, NumberBox::PickLine(..)));
-        self.change_picks(cx, |f, p| f.toggle(key, |k| p.option(k)?.group.clone()));
+        self.change_picks(cx, |f, p| {
+            let mods = f.kind.is_mods();
+            if mods { f.wake() }
+            f.toggle(key, |k| p.option(k)?.group.clone());
+            if mods { f.settle() }
+        });
     }
 
     // ---- a long one ----
 
     /// In the search or out of it; it stays in the list either way.
-    pub(crate) fn tick_pick(&mut self, key: &str, cx: &mut Context<Self>) { self.change_picks(cx, |f, _| f.tick(key)) }
+    pub(crate) fn tick_pick(&mut self, key: &str, cx: &mut Context<Self>) { self.change_picks(cx, |f, _| if f.kind.is_mods() { f.click(key) } else { f.tick(key) }) }
     /// A pick, and the number one of its lines rolls.
     pub(crate) fn pick_line(&self, pick: usize, line: usize) -> Option<(String, LineNumber)> {
         let key = self.picker()?.picks.get(pick)?;
@@ -198,40 +215,21 @@ impl Panel {
     }
 
     fn pick_rows(&mut self, f: &PickerFilter, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let desecrated = matches!(f.kind, PickerKind::Grip | PickerKind::Lich);
-        let ink = if desecrated { MOD_DESECRATED } else { ACCENT };
         let mut out: Vec<AnyElement> = Vec::new();
         for (i, k) in f.picks.iter().enumerate() {
             let o = self.picking.option(k).cloned();
             let (must, on) = (f.must.contains(k), f.is_ticked(k));
-            // A mod is a line for each of its stats, as on the item, each with its own range.
-            let words: Vec<String> = match &o { Some(o) if !o.numbers.is_empty() => o.lines.iter().map(|l| unbroken(l)).collect(), _ => vec![self.picking.label(k)] };
-            let mut lines: Vec<AnyElement> = Vec::new();
-            for (n, text) in words.into_iter().enumerate() {
-                let key = k.clone();
-                let name = div().placed(("picked", i * LINES + n)).flex_1().min_w_0().flex().items_center().gap(px(6.)).text_color(ink).cursor_pointer().when(!on, |d| d.opacity(0.5))
-                    .children(o.as_ref().filter(|_| n == 0).and_then(|o| art_of(o, self.data.is_poe2()))).child(div().flex_1().min_w_0().line_height(gpui::relative(1.3)).child(text))
-                    .on_click(cx.listener(move |this, _, _, cx| this.tick_pick(&key, cx)));
-                let name = match &o { Some(o) => self.pick_tip(name, o, false), None => name };
-                let mut line = div().flex().items_center().gap(px(6.)).child(name);
-                if o.as_ref().is_some_and(|o| matches!(o.numbers.get(n), Some(Some(_)))) {
-                    for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
-                        let field = self.number_box(NumberBox::PickLine(i, n, end), hint, window, cx);
-                        line = line.child(well(field.read(cx).is_focused(window)).flex_none().w(px(46.)).h(look::tall(24.)).child(field));
-                    }
-                }
-                lines.push(line.into_any_element());
-            }
+            let key = k.clone();
+            let name = div().placed(("picked", i)).flex_1().min_w_0().flex().items_center().gap(px(6.)).text_color(ACCENT).cursor_pointer().when(!on, |d| d.opacity(0.5))
+                .children(o.as_ref().and_then(|o| art_of(o, self.data.is_poe2()))).child(div().min_w_0().truncate().child(self.picking.label(k)))
+                .on_click(cx.listener(move |this, _, _, cx| this.tick_pick(&key, cx)));
+            let name = match &o { Some(o) => self.pick_tip(name, o, false), None => name };
             let (ticked, gone, turned) = (k.clone(), k.clone(), k.clone());
             out.push(div().flex().items_center().gap(px(6.)).px(px(8.)).py(px(2.)).when(i % 2 == 0, |d| d.bg(ca(0xffffff, 0.025)))
                 .child(div().placed(("unpick", i)).debug_selector(|| format!("unpick-{i}")).flex_none().cursor_pointer().tooltip(tip(if on { "Leave it out of the search" } else { "Search with it" })).child(tick_box(on, px(13.)))
                     .on_click(cx.listener(move |this, _, _, cx| this.tick_pick(&ticked, cx))))
-                .child(div().flex_1().min_w_0().flex().flex_col().gap(px(2.)).children(lines))
-                .children(o.and_then(|o| o.group).map(|g| {
-                    let tag = small().flex_none().child(g).when(desecrated, |d| d.px(px(5.)).border_1().border_color(MOD_DESECRATED).rounded_full().text_color(MOD_DESECRATED));
-                    // As wide for each lord, so the boxes stand in one line down the list.
-                    div().flex_none().flex().justify_end().when(desecrated, |d| d.min_w(look::wide(70.))).child(tag)
-                }))
+                .child(name)
+                .children(o.and_then(|o| o.group).map(|g| small().flex_none().child(g)))
                 .when(f.kind == PickerKind::Megalo, |d| d.child(div().placed(("must", i)).flex_none().px(px(6.)).border_1().rounded(px(3.)).text_size(px(12.)).cursor_pointer()
                     .border_color(if must { ACCENT } else { LINE }).text_color(if must { ACCENT } else { DIM })
                     .tooltip(tip(if must { "Must: the jewel has this notable. Click to make it a Want." }
@@ -241,8 +239,73 @@ impl Panel {
                 .child(cross(("remove-pick", i)).tooltip(tip("Remove")).on_click(cx.listener(move |this, _, _, cx| this.toggle_pick(&gone, cx))))
                 .into_any_element());
         }
-        out.push(self.add_pick(f, ink, window, cx));
+        out.push(self.add_pick(f, ACCENT, window, cx));
         out
+    }
+
+    // ---- whole mods, as the item's other lines ----
+
+    /// Each under its lord's heading, where it has one.
+    fn pick_mods(&mut self, f: &PickerFilter, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let ink = if f.kind == PickerKind::Cane { MAGIC } else { MOD_DESECRATED };
+        let mut groups: Vec<(Option<String>, Vec<AnyElement>)> = Vec::new();
+        for (i, key) in f.picks.iter().enumerate() {
+            let group = self.picking.option(key).and_then(|o| o.group.clone());
+            let row = self.pick_mod(f, i, key, ink, window, cx);
+            match groups.iter_mut().find(|g| g.0 == group) { Some(g) => g.1.push(row), None => groups.push((group, vec![row])) }
+        }
+        let mut out: Vec<AnyElement> = Vec::new();
+        for (group, rows) in groups {
+            match group { Some(g) => out.push(under_name(&g, lord_tones(&g), rows)), None => out.extend(rows) }
+        }
+        out.push(div().pt(px(2.)).label(LG).child(self.add_pick(f, ink, window, cx)).into_any_element());
+        out
+    }
+    /// One mod: a line for each of its stats, as in the game's tooltip. Ticked, it's framed and
+    /// each line has its min and max, as any ticked row has.
+    fn pick_mod(&mut self, f: &PickerFilter, i: usize, key: &str, ink: Rgba, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let on = !f.disabled && f.is_ticked(key);
+        let o = self.picking.option(key).cloned();
+        let rolls = own_rolls(&self.item, f.kind, key);
+        let lines: Vec<(String, Option<LineNumber>)> = match &o {
+            Some(o) if !o.numbers.is_empty() => o.lines.iter().zip(&o.numbers).map(|(l, n)| {
+                let own = n.as_ref().and_then(|n| rolls.iter().find(|r| r.0 == n.id).map(|r| if n.low < 0. { r.1 } else { r.1.abs() }));
+                (with_roll(&unbroken(l), own), n.clone())
+            }).collect(),
+            _ => vec![(self.picking.label(key), None)],
+        };
+        let mut out: Vec<AnyElement> = Vec::new();
+        for (n, (line, number)) in lines.into_iter().enumerate() {
+            let place = i * LINES + n;
+            let mut parts = Vec::new();
+            text::words(&line, &mut parts);
+            let words = div().placed(("picked", place)).when(n == 0, |d| d.debug_selector(|| format!("unpick-{i}"))).min_w_0().px(px(4.)).label(LG).line_height(relative(if on { 1.3 } else { 1.35 })).text_center().text_color(ink).cursor_pointer()
+                .child(coloured(&parts, false)).children(places::word(|| line.clone()));
+            let words = match &o { Some(o) => self.pick_tip(words, o, false), None => words };
+            let gone = key.to_owned();
+            // Beside the words, and only while the mouse is on the mod.
+            let left = div().flex_1().flex().when(n == 0, |d| d.child(div().invisible().group_hover("pick", |s| s.visible())
+                .child(cross(("remove-pick", i)).tooltip(tip("Take it off this list")).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.toggle_pick(&gone, cx) })))));
+            let mut ends = div().flex().flex_none().gap(px(1.));
+            if on && number.is_some() {
+                for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
+                    let b = self.box_of(NumberBox::PickLine(i, n, end), hint, GOLD_HI, window, cx);
+                    let help = if end == End2::Min { "Search minimum: listings need at least this. Empty, any value matches." } else { "Search maximum: listings need at most this. Empty, no upper limit." };
+                    ends = ends.child(well(false).cursor(woke_ui::cursors::NUMBER).placed((if end == End2::Min { "pick-min" } else { "pick-max" }, place)).tooltip(tip(help))
+                        // A click in a box is not one on the mod.
+                        .on_click(|_, _, cx| cx.stop_propagation())
+                        .w(look::tall(48.)).h(look::tall(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
+                }
+            }
+            out.push(div().flex().when(on, |d| d.items_start()).when(!on, |d| d.items_center()).child(left).child(words).child(div().flex_1().flex().justify_end().child(ends)).into_any_element());
+        }
+        let clicked = key.to_owned();
+        div().placed(("pick-mod", i)).group("pick").mx(px(6.)).flex().flex_col().rounded(px(2.)).cursor_pointer()
+            .map(|d| if on {
+                d.my(px(2.)).pl(px(4.)).pr(px(8.)).py(px(6.)).gap(px(3.)).border_1().border_color(FRAME).bg(vertical(ca(0xd4a64a, 0.10), ca(0xd4a64a, 0.04))).shadow(bevel_shadow())
+            } else { d.py(px(3.)).px(px(2.)).hover(|s| s.bg(ACCENT_SOFT)) })
+            .on_click(cx.listener(move |this, _, _, cx| this.tick_pick(&clicked, cx)))
+            .children(out).into_any_element()
     }
 
     fn pick_field(&mut self, kind: PickerKind, window: &mut Window, cx: &mut Context<Self>) -> Entity<Field> {
@@ -328,7 +391,7 @@ impl Panel {
     fn add_picked(&mut self, key: &str, cx: &mut Context<Self>) {
         if let Some((field, _)) = &self.picking.field { field.update(cx, |f, cx| f.set("", cx)) }
         self.picking.sel = 0;
-        self.change_picks(cx, |f, p| f.add(key, |k| p.option(k)?.group.clone()));
+        self.change_picks(cx, |f, p| { if f.kind.is_mods() { f.wake() } f.add(key, |k| p.option(k)?.group.clone()) });
     }
     /// The group of each line the open list has, in its order.
     #[cfg(test)]
@@ -423,6 +486,10 @@ impl Panel {
             "legacies" => { self.legacies_open = !self.legacies_open; cx.notify() }
             "pick-class" => { if let Some(c) = self.picking.read().and_then(|l| l.classes.iter().find(|c| **c == text).copied()) { self.set_class(c) } cx.notify() }
             "pick-key" => self.pick_key(text, window, cx),
+            "pick-tick" => {
+                let key = self.picker().and_then(|f| f.picks.iter().find(|k| self.picking.label(k).contains(text)).cloned());
+                match key { Some(k) => self.tick_pick(&k, cx), None => self.say(format!("no pick for {text}"), cx) }
+            }
             "pick" => {
                 let key = self.picking.read().and_then(|l| Some(matches(self.picking.offered(l, None).into_iter(), text).first()?.0.key.clone()));
                 match key { Some(k) => self.toggle_pick(&k, cx), None => self.say(format!("no option for {text}"), cx) }

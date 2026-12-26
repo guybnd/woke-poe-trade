@@ -741,6 +741,27 @@ mod pickers {
         }
         assert_eq!(body(&o), before);
     }
+    /// All of them off is the list off, and one ticked then comes back by itself.
+    #[gpui::test]
+    fn one_mod_comes_back_alone(cx: &mut TestAppContext) {
+        let mut o = ring(cx);
+        let was = o.panel.read_with(o.cx, |p, _| picks(p));
+        for k in &was { o.panel.update(o.cx, |p, cx| p.tick_pick(k, cx)) }
+        assert!(o.panel.read_with(o.cx, |p, _| p.preset().filters.picker.as_ref().unwrap().disabled));
+        assert!(!body(&o).contains("stat_2866361420"));
+        o.panel.update(o.cx, |p, cx| p.tick_pick(&was[0], cx));
+        let on = o.panel.read_with(o.cx, |p, _| p.preset().filters.picker.as_ref().unwrap().searched().into_iter().cloned().collect::<Vec<_>>());
+        assert_eq!(on, was[..1]);
+        assert_eq!(o.panel.read_with(o.cx, |p, _| picks(p)), was);
+    }
+    /// The ring's own numbers stand in its lines.
+    #[gpui::test]
+    fn a_ring_shows_what_it_rolled(cx: &mut TestAppContext) {
+        let o = ring(cx);
+        let rolls: Vec<f64> = o.panel.read_with(o.cx, |p, _| picks(p).iter().flat_map(|k| woke_price::filters::pickers::own_rolls(&p.item, woke_price::PickerKind::Grip, k)).map(|r| r.1).collect());
+        assert_eq!(rolls.len(), 4, "{rolls:?}");
+        for v in [35., 25., 11., 8.] { assert!(rolls.contains(&v), "{rolls:?}") }
+    }
     /// A real one: its evasion and deflection mod, and the critical one from the list, are the global stats too.
     #[gpui::test]
     fn a_rings_evasion_and_crit_are_global(cx: &mut TestAppContext) {
