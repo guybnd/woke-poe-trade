@@ -321,6 +321,9 @@ pub fn knows_open() { KNOWS_AT.store((ticks() as u32).max(1), Ordering::SeqCst);
 static KNOWS_AT: AtomicU32 = AtomicU32::new(0);
 /// The Escape that shut it then, should that thread get it after all: it did what it was for.
 static ESCAPE_DONE: AtomicU32 = AtomicU32::new(0);
+/// The same for the overlay's own key: when, and which key.
+static OWN_DONE: AtomicU32 = AtomicU32::new(0);
+static OWN_DONE_KEY: AtomicU32 = AtomicU32::new(0);
 /// The opened overlay hears where a resting mouse is. `slipped`: its icons moved since it was last asked.
 pub fn mouse_again(slipped: bool) { send(Cmd::MouseAgain { slipped }) }
 
@@ -376,6 +379,9 @@ struct State {
     /// The overlay's own key is one of ours without the others, while the front goes from one to the other.
     own_registered: bool,
     own_key: quick::OwnKey,
+    beside: quick::Beside,
+    /// The last Escape, in ticks.
+    escape_at: Option<u32>,
     /// The newest opening is for the overlay's own key, pressed then, in ticks; and when that one had the front.
     own_opens: bool,
     own_asked: Option<u32>,
@@ -882,6 +888,9 @@ impl State {
 }
 /// The same for a hotkey, once what the keyboard told before it is taken in.
 fn own_hotkey_acts(repeats: bool, at: u32) -> bool {
+    // Told by the keyboard as well, and done by that already: see `own_key_told`.
+    let done = OWN_DONE.load(Ordering::SeqCst);
+    if done != 0 && at.abs_diff(done) <= 16 { return false }
     with(|s| s.own_key.hotkey(at));
     own_acts(repeats, at)
 }
@@ -893,8 +902,17 @@ fn own_acts(repeats: bool, at: u32) -> bool {
 }
 /// A key of the player's went down or up.
 fn own_key_told(vk: u16, down: bool, at: u32, actions: &mut GameActions) {
-    let own = with(|s| s.own_place().and_then(|i| parse_keys(&s.hotkeys[i].shortcut))).is_some_and(|k| k.1 == vk as u32);
-    if own { OWN_HELD.store(with(|s| { s.own_key.told(down, at); s.own_key.held() }), Ordering::SeqCst); }
+    with(|s| s.beside.told(vk, down));
+    if let Some((held, _)) = with(|s| s.own_place().and_then(|i| parse_keys(&s.hotkeys[i].shortcut))).filter(|k| k.1 == vk as u32) {
+        OWN_HELD.store(with(|s| { s.own_key.told(down, at); s.own_key.held() }), Ordering::SeqCst);
+        // No hotkey any more, and Windows gives it to nobody: the overlay has the front, and its thread is at a picture.
+        if down && overlay_unaware(at) && own_beside(held) && own_acts(false, at) {
+            log("the overlay's own key before the overlay's thread had the keyboard: it shuts");
+            OWN_DONE_KEY.store(vk as u32, Ordering::SeqCst);
+            OWN_DONE.store(at, Ordering::SeqCst);
+            own_key_pressed(at);
+        }
+    }
     if vk != VK_ESCAPE.0 { return }
     if !down {
         if with(|s| s.escape.is_held()) { log("Escape is let go, by the keyboard's word: the next is the game's") }
@@ -902,8 +920,10 @@ fn own_key_told(vk: u16, down: bool, at: u32, actions: &mut GameActions) {
         return escape_as_kept()
     }
     // The game got it too: nothing can be done about that.
-    let after = with(|s| s.check_at.is_some_and(|key| !quick::before(at, key)));
-    if after && actions.escaped() { log("Escape after an item's key, during its copy: nothing opens for it") }
+    let since = with(|s| { s.escape_at = Some(at); quick::escape_after(s.check_at, at) });
+    let after = since.is_some();
+    // 0 or less: by the two times it would have been the earlier one, and the check opened.
+    if let Some(ms) = since && actions.escaped() { log(format!("Escape after an item's key, during its copy: nothing opens for it, {ms} ms by Windows' clock")) }
     if after && (with(|s| !s.open) && lock(&OPENING).end()) {
         not_opened(false);
         log("Escape right after the check's key, before the overlay was in front: it stays shut");
@@ -916,11 +936,22 @@ fn own_key_told(vk: u16, down: bool, at: u32, actions: &mut GameActions) {
         log("Escape right after the overlay's key, before the overlay was in front: it shuts");
         focus_game_now();
     }
-    else if with(|s| s.open && !s.kept) && match KNOWS_AT.load(Ordering::SeqCst) { 0 => true, knows => !quick::before(knows, at) } {
+    else if overlay_unaware(at) {
         log("Escape before the overlay's thread had the keyboard: it shuts");
         ESCAPE_DONE.store(at, Ordering::SeqCst);
         focus_game_now();
     }
+}
+/// The overlay had the front then, and its thread had yet to hear of it.
+fn overlay_unaware(at: u32) -> bool {
+    with(|s| s.open && !s.kept) && match KNOWS_AT.load(Ordering::SeqCst) { 0 => true, knows => !quick::before(knows, at) }
+}
+/// With just what belongs beside the overlay's own key: Space alone is typed.
+fn own_beside(m: HOT_KEY_MODIFIERS) -> bool {
+    let down = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } < 0;
+    let wants = quick::Beside { shift: m.contains(MOD_SHIFT), ctrl: m.contains(MOD_CONTROL), alt: m.contains(MOD_ALT) };
+    let now = quick::Beside { shift: down(VK_SHIFT), ctrl: down(VK_CONTROL), alt: down(VK_MENU) };
+    !down(VK_LWIN) && !down(VK_RWIN) && with(|s| s.beside).just(wants, now)
 }
 /// The overlay's key was pressed, and what comes after it says that the overlay is to stay shut. False: none is on its way.
 fn own_opening_ends() -> bool {
@@ -1535,6 +1566,9 @@ pub fn calm(window: isize) {
         if matches!(msg, WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN | WM_MBUTTONDBLCLK | WM_XBUTTONDOWN | WM_XBUTTONDBLCLK | WM_KEYDOWN | WM_SYSKEYDOWN | WM_CHAR | WM_MOUSEWHEEL)
             && from_before() { return LRESULT(0) }
         if msg == WM_KEYDOWN && w.0 == VK_ESCAPE.0 as usize && ESCAPE_DONE.load(Ordering::SeqCst) == unsafe { GetMessageTime() } as u32 { return LRESULT(0) }
+        // What it types comes with the same time.
+        if (matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN) && w.0 == OWN_DONE_KEY.load(Ordering::SeqCst) as usize || msg == WM_CHAR)
+            && match OWN_DONE.load(Ordering::SeqCst) { 0 => false, at => at == unsafe { GetMessageTime() } as u32 } { return LRESULT(0) }
         if msg == PING { lock(&BEAT).answered(); return LRESULT(0) }
         // Opened, it goes up when this thread gets to it: after the others were lifted, if it was drawing.
         if msg == WM_WINDOWPOSCHANGED && unsafe { above::rose(l) } { send(Cmd::Lift) }
@@ -2073,7 +2107,7 @@ pub fn windows_moves() -> bool {
 fn hear_keys() {
     let on = with(|s| s.game_active || s.open || s.log_keys);
     // It may be let go unheard.
-    if !on { with(|s| { s.own_key = quick::OwnKey::default(); s.plays_on.unheard() }); OWN_HELD.store(false, Ordering::SeqCst); ctrl_ended("the keyboard isn't heard any more"); with(|s| s.lifted.forget(End::Away)); check_again() }
+    if !on { with(|s| { s.own_key = quick::OwnKey::default(); s.beside = quick::Beside::default(); s.plays_on.unheard() }); OWN_HELD.store(false, Ordering::SeqCst); ctrl_ended("the keyboard isn't heard any more"); with(|s| s.lifted.forget(End::Away)); check_again() }
     hear(6, on)
 }
 /// Which keys are heard. Called as the game or the overlay gets the keyboard.
@@ -2315,7 +2349,12 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
             let focus_overlay = focus_overlay == Some(true);
             let kept = hk.keep_mod_keys && focus_overlay && target == woke_settings::keys::PRICE_CHECK && hk.shortcut.starts_with("Ctrl + ");
             with(|s| s.ctrl_kept = kept);
-            if focus_overlay || target == woke_settings::keys::PRICE_CHECK { with(|s| s.check_at = Some(at)) }
+            if focus_overlay || target == woke_settings::keys::PRICE_CHECK {
+                // With the same time nothing tells which of the two came first. Said for each one near, so that a check
+                // that opens in spite of an Escape, with no line about it, means that Windows never told of that key.
+                let before = with(|s| { s.check_at = Some(at); s.escape_at }).map(|e| at.wrapping_sub(e)).filter(|ms| *ms <= 100);
+                if let Some(ms) = before { log(format!("Escape {ms} ms before the check's key by Windows' clock: taken for the earlier one")) }
+            }
             // Taken under the one before: that goes first.
             if focus_overlay && !with(|s| s.check.as_ref() == Some(hk)) { ctrl_ended("another check's key"); check_again(); with(|s| s.check = Some(hk.clone())) }
             let mut pt = POINT::default();

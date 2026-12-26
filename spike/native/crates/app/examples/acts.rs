@@ -2792,6 +2792,23 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
         if let Err(e) = t.free_by_now(&normal) { saw.push(e) }
     }
     t.say("the overlay's key and Escape while its thread is busy for 0.2 s: it ends shut, with the game in front", fine == TRIES, format!("{fine} of {TRIES}; {}", saw.join("; ")));
+    // Its own key then, which is no hotkey any more either.
+    let (mut fine, mut saw) = (0, vec![]);
+    for _ in 0..TRIES {
+        t.fresh();
+        let before = counted(t);
+        said();
+        t.tell("busy-opening 200");
+        press_fast(&[OWN, OWN], 110);
+        wait(700);
+        t.tell("busy-opening 0");
+        let (s, open) = (said(), is_open(t));
+        let now = counted(t);
+        if (now.0 as i64 - before.0 as i64, now.1 as i64 - before.1 as i64) == (2, 1) && !open && t.playing() && !overlay_shows(t.pid) { fine += 1 } else { saw.push(format!("counted {before:?} then {now:?}, open: {open}, in front {}, the app {s:?}", who())) }
+        if t.ours() { combo(OWN); back_in(t, 1500); wait(200); }
+        if let Err(e) = t.free_by_now(&normal) { saw.push(e) }
+    }
+    t.say("the overlay's key twice while its thread is busy for 0.2 s: it ends shut, with the game in front", fine == TRIES, format!("{fine} of {TRIES}; {}", saw.join("; ")));
     // Held for longer than Windows waits with its repeats.
     t.fresh();
     keys(&[(VK_SHIFT, true), (VK_SPACE, true)]);

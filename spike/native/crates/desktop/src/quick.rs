@@ -57,6 +57,22 @@ impl OwnKey {
     pub fn held(&self) -> bool { self.down && !self.presses.contains(&self.since) }
 }
 
+/// What the player holds beside a key, by the keyboard's word. Windows may count it as up: the app lets go of a hotkey's
+/// keys for the game.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Beside { pub shift: bool, pub ctrl: bool, pub alt: bool }
+impl Beside {
+    /// A key of the player's, by its number in Windows.
+    pub fn told(&mut self, vk: u16, down: bool) {
+        match vk { 0x10 => self.shift = down, 0x11 => self.ctrl = down, 0x12 => self.alt = down, _ => {} }
+    }
+    /// Just these are held. `now`: what Windows counts as down, for one that went down before anybody listened.
+    pub fn just(self, wants: Beside, now: Beside) -> bool {
+        let one = |told: bool, wants: bool, now: bool| if wants { told || now } else { !told };
+        one(self.shift, wants.shift, now.shift) && one(self.ctrl, wants.ctrl, now.ctrl) && one(self.alt, wants.alt, now.alt)
+    }
+}
+
 /// Said at `at`, for what was so before the overlay's key opened it with a press at `press`: that press is the newer word.
 pub fn outdated(at: u32, press: u32) -> bool { (1..5000).contains(&press.wrapping_sub(at)) }
 
@@ -64,9 +80,22 @@ pub fn outdated(at: u32, press: u32) -> bool { (1..5000).contains(&press.wrappin
 /// Both in Windows' ticks, which come every 16 ms: with the same one it's the game's too, as shutting twice does no harm.
 pub fn before(at: u32, front: u32) -> bool { front.wrapping_sub(at) as i32 >= 0 }
 
+/// Escape heard at `at`, once an item's key pressed at `key` is taken in: it's for that one, so many ms after it. All the
+/// keyboard told before that key was taken in as it came, so only the order counts: with both in one tick, or with a
+/// hotkey told a moment late, the times say it was the earlier one.
+pub fn escape_after(key: Option<u32>, at: u32) -> Option<i32> { key.map(|key| at.wrapping_sub(key) as i32) }
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_escape_in_one_tick_with_the_checks_key_is_for_that_check() {
+        assert_eq!(escape_after(Some(1000), 1000), Some(0), "one tick");
+        assert_eq!(escape_after(Some(1016), 1000), Some(-16), "the hotkey has the later time");
+        assert_eq!(escape_after(Some(1000), 1031), Some(31));
+        assert_eq!(escape_after(Some(u32::MAX), 0), Some(1), "the clock starts over");
+        assert_eq!(escape_after(None, 1000), None);
+    }
     #[test]
     fn every_quick_press_counts_and_a_held_key_once() {
         let mut k = OwnKey::default();
@@ -158,6 +187,22 @@ mod tests {
         let mut k = OwnKey::default();
         k.told(true, 1000);
         assert!(!k.acts(true, 1400));
+    }
+    #[test]
+    fn the_overlays_key_is_that_only_with_what_belongs_beside_it() {
+        let (none, shift) = (Beside::default(), Beside { shift: true, ..Beside::default() });
+        let mut b = Beside::default();
+        assert!(!b.just(shift, none) && b.just(none, none), "Space alone is typed");
+        assert!(b.just(shift, shift), "held since before anybody listened");
+        b.told(0x10, true);
+        assert!(b.just(shift, none), "Windows counts it as up, let go of for the game");
+        assert!(!b.just(none, none));
+        b.told(0x11, true);
+        assert!(!b.just(shift, shift), "Ctrl too");
+        b.told(0x11, false);
+        b.told(0x20, true);
+        b.told(0x10, false);
+        assert_eq!(b, none);
     }
     #[test]
     fn what_was_said_before_a_press_doesnt_undo_it() {
