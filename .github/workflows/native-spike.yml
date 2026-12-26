@@ -6,8 +6,6 @@ on:
     paths: ['spike/native/**', '.github/workflows/native-spike.yml']
 permissions:
   contents: read
-env:
-  WOKE_NO_READER: '1'
 concurrency:
   group: native-check-${{ github.ref }}
   cancel-in-progress: true
