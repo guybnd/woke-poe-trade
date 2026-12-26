@@ -22,6 +22,8 @@
 - **The mouse's Back button** goes back in the tool under it instead of closing everything. Over a price check it closes only the check.
 - **Win + Shift + S** keeps the overlay in view for your picture.
 - **Atlas:** a tree link that can't be read is refused and says why, instead of adding an empty strategy.
+- **Atlas tree, build tree and timeless jewels:** a passive keeps its ring and tooltip while your mouse rests on it. They went away at once on screens taller than 1080p, or with a changed panel or interface size.
+- **Copy buttons:** a copy arrives even while another program is using the clipboard. It could get lost, though the button showed a tick.
 - **Prices** from poe.ninja stay fresh with any tool open.
 - **Smaller things:** The note at the start shows the version instead of "Native test build". Boss runs no longer count times of 0, the Labyrinth window can switch between the layout and poelab's whole page again, price charts mark a new patch at your first start on it, and a change of Windows' scaling is noticed with the game standing still.
 
