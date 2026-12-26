@@ -117,8 +117,11 @@ pub(crate) fn write(mut stream: &TcpStream, a: &Answer) {
     }
     head.push_str("\r\n");
     if stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&a.body)).is_err() { return }
-    // What it still sends is read first: closing on it would throw the answer away.
     let _ = stream.shutdown(std::net::Shutdown::Write);
-    let (until, mut rest) = (Instant::now() + Duration::from_millis(500), vec![]);
-    while more(stream, &mut rest, until).is_some() && rest.len() < BODY_MOST {}
+    hear_out(stream);
+}
+/// What it still sends is read before the end: Windows throws our last words away when some of it is left.
+pub(crate) fn hear_out(stream: &TcpStream) {
+    let (until, mut rest, mut all) = (Instant::now() + Duration::from_millis(500), vec![], 0);
+    while more(stream, &mut rest, until).is_some() && all < BODY_MOST { all += rest.len(); rest.clear() }
 }

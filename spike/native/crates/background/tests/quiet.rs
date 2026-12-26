@@ -6,31 +6,43 @@ use std::time::{Duration, Instant};
 use woke_background::{Background, Game, Login, PcClock, SignIn, Signed};
 use woke_net::http::{Headers, Request, Response, Transport};
 
-/// Threads of this program with a name of ours. The tests here run one after
-/// another for that: each takes the same lock.
-#[cfg(target_os = "linux")]
+/// Threads of this program with a name of ours: the test runner's own come and go.
+/// The tests here run one after another for that: each takes the same lock.
 fn threads() -> Vec<String> {
-    let names = std::fs::read_dir("/proc/self/task").unwrap().flatten().filter_map(|t| std::fs::read_to_string(t.path().join("comm")).ok());
-    names.map(|n| n.trim().to_string()).filter(|n| ["game log", "old prices", "character", "sales", "stash", "PoE 2 stash"].contains(&n.as_str())).collect()
+    names().into_iter().filter(|n| ["game log", "old prices", "character", "sales", "stash", "PoE 2 stash"].contains(&n.as_str())).collect()
+}
+#[cfg(target_os = "linux")]
+fn names() -> Vec<String> {
+    std::fs::read_dir("/proc/self/task").unwrap().flatten().filter_map(|t| std::fs::read_to_string(t.path().join("comm")).ok()).map(|n| n.trim().to_string()).collect()
 }
 #[cfg(windows)]
-fn threads() -> Vec<String> {
-    use windows_sys::Win32::Foundation::CloseHandle;
+fn names() -> Vec<String> {
+    use windows_sys::Win32::Foundation::{CloseHandle, LocalFree};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
+    use windows_sys::Win32::System::Threading::{GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION};
     let me = std::process::id();
-    let mut n = 0;
+    let mut out = vec![];
     unsafe {
         let all = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
         let mut t: THREADENTRY32 = std::mem::zeroed();
         t.dwSize = size_of::<THREADENTRY32>() as u32;
         let mut more = Thread32First(all, &mut t);
         while more != 0 {
-            n += usize::from(t.th32OwnerProcessID == me);
+            if t.th32OwnerProcessID == me {
+                let thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, 0, t.th32ThreadID);
+                let mut name = std::ptr::null_mut();
+                if !thread.is_null() && GetThreadDescription(thread, &mut name) >= 0 {
+                    let long = (0..).take_while(|i| *name.add(*i) != 0).count();
+                    out.push(String::from_utf16_lossy(std::slice::from_raw_parts(name, long)));
+                    LocalFree(name.cast());
+                }
+                CloseHandle(thread);
+            }
             more = Thread32Next(all, &mut t);
         }
         CloseHandle(all);
     }
-    vec!["any".into(); n]
+    out
 }
 
 static ONE: Mutex<()> = Mutex::new(());

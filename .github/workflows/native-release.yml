@@ -200,11 +200,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-        - { name: price, crates: '-p woke-core -p woke-price -p woke-net -p woke-panel -p woke-settings -p woke-base -p woke-pages' }
-        - { name: loot, crates: '-p woke-loot -p woke-filter-ui -p woke-live' }
-        - { name: app, crates: '-p woke-app --bin woke-app' }
-        - { name: rest, crates: '--workspace --exclude woke-core --exclude woke-price --exclude woke-net --exclude woke-panel --exclude woke-settings --exclude woke-base --exclude woke-pages --exclude woke-loot --exclude woke-filter-ui --exclude woke-live --exclude woke-app' }
+        name: [price, loot, app, tools, windows, rest]
     runs-on: windows-2022
     timeout-minutes: 90
     defaults:
@@ -221,9 +217,25 @@ jobs:
     - run: node --test tools/affected.test.mjs tools/keep-dates.test.mjs tools/turn.test.mjs tools/warm.test.mjs
       if: matrix.name == 'rest'
       working-directory: spike/native
-    - run: cargo test --locked --no-fail-fast --target x86_64-pc-windows-gnullvm ${{ matrix.crates }}
+    # The answers the tests compare with were recorded in this time zone.
+    - run: tzutil /s "AUS Eastern Standard Time"
+      shell: cmd
+    - run: |
+        which=()
+        case $GROUP in
+          rest) which=(--workspace); for m in $PRICE $LOOT $APP $TOOLS $WINDOWS; do which+=(--exclude "woke-$m"); done ;;
+          app) which=(-p woke-app --bin woke-app) ;;
+          *) list=${GROUP^^}; for m in ${!list}; do which+=(-p "woke-$m"); done ;;
+        esac
+        cargo test --locked --no-fail-fast --target x86_64-pc-windows-gnullvm "${which[@]}"
       working-directory: spike/native
       env:
+        GROUP: ${{ matrix.name }}
+        PRICE: core price net panel settings base pages
+        LOOT: loot filter-ui live
+        APP: app
+        TOOLS: market campaign challenges craft net-worth trades reads mechanics regex-library scrying map-mods searches builds jewels
+        WINDOWS: atlas boss-runs sessions search search-box settings-window look
         CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER: x86_64-w64-mingw32-clang
 
   # The record that GitHub built these files. Only when every test passed.
