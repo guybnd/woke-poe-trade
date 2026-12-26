@@ -190,10 +190,11 @@ fn held_to_the_end_the_next_start_has_it() {
         std::fs::create_dir_all(copy.join("apt-data")).unwrap();
         let next = Pc { aside: copy.join("aside.json"), kept: copy };
         std::fs::copy(&pc.aside, next.at()).unwrap();
-        std::fs::copy(pc.unsaved(), next.unsaved()).unwrap();
         if still {
             next.hold();
         }
+        // After that: the folder in the file's place is new, and Windows copies a file with its old time.
+        std::fs::write(next.unsaved(), std::fs::read(pc.unsaved()).unwrap()).unwrap();
         let (b, _) = next.app();
         assert_eq!(b.settings()["fontSize"], 20);
         assert_eq!(b.notice(), None);

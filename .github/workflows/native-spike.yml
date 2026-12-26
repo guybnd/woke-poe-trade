@@ -279,21 +279,25 @@ jobs:
             spike/native/out/compare/*.ndjson
             spike/native/out/compare/shots
   # Pictures of the window, drawn off screen. The app's own are up as soon as they're drawn, as
-  # "pictures"; everything is in "draws" at the end. Doesn't wait for the check: a compile error
-  # stops it just as well.
+  # "pictures"; everything is in "draws" at the end. Then the tests of what this branch changed.
+  # Doesn't wait for the check: a compile error stops it just as well.
   draw:
     if: contains(github.event.head_commit.message, '[run]') && github.ref_name != 'native-spike-speed' && !startsWith(github.ref_name, 'native-spike-loot')
     concurrency:
       group: native-draw-${{ github.ref }}
       cancel-in-progress: false
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
         working-directory: spike/native
     steps:
+      # Every branch's history, without the files: tools/affected.mjs asks what only this branch changed.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
       - uses: actions/cache/restore@v4
         id: saved
         with:
@@ -306,7 +310,8 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
       - run: node tools/assets/pack.mjs
-      - run: cargo build -p woke-app --features shots
+      # The price pictures' program in the same go: built after it, 22 modules would be compiled again.
+      - run: cargo build -p woke-app -p woke-panel --bin woke-app --example prices --features woke-app/shots
         id: built
       - run: bash tools/draws.sh target/debug/woke-app.exe
       - uses: actions/upload-artifact@v4
@@ -314,19 +319,26 @@ jobs:
         with:
           name: pictures
           path: spike/native/out/draws
-      - run: cargo run -p woke-panel --example prices -- out/draws/prices
+      - run: ./target/debug/examples/prices.exe out/draws/prices
         env:
           WOKE_NATIVE_DATA: ../../renderer/public
           WOKE_NATIVE_ASSETS: out/assets
           WOKE_NATIVE_KEPT: out/kept
-      # The browser window: opened on a local page, measured, and gone after.
-      - run: cargo test -p woke-web -p woke-net --lib --test travel --test client && cargo test -p woke-panel -p woke-price --lib
-      - run: |
+      # Only the modules this branch changed and those that show their results. All of them: native-release.yml.
+      - run: node tools/affected.mjs --run --no-check --else "$BEFORE"
+        id: picked
+        env:
+          BEFORE: ${{ github.event.before }}
+      # The browser window: opened on a local page, measured, and gone after. Only for a change to it.
+      - name: The browser window
+        if: contains(steps.picked.outputs.changed, ' web ') || contains(steps.picked.outputs.changed, ' everything ')
+        run: |
           mkdir -p out/draws
           cargo build -p woke-web --example open
           ./target/debug/examples/open.exe | tee out/draws/web-msvc.txt
       # The same with the laptop's toolchain: no static loader, so the program carries the DLL itself.
       - name: The browser window without MSVC
+        if: contains(steps.picked.outputs.changed, ' web ') || contains(steps.picked.outputs.changed, ' everything ')
         run: |
           curl -fsSLo out/mingw.zip https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip
           7z x -y -oout/mingw out/mingw.zip > /dev/null
