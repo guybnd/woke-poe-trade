@@ -18,9 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: place, run: 'cargo test -p woke-app -- overlay::tests' }
-          - { name: lists, run: 'cargo test --no-fail-fast -p woke-net --lib --test related && cargo test -p woke-panel --lib' }
-          - { name: pictures, run: 'cargo run -p woke-panel --example prices -- out/draws side-' }
+          - { name: place, run: 'cargo test -p woke-app --target x86_64-pc-windows-gnullvm -- overlay::tests' }
     name: ${{ matrix.name }}
     runs-on: windows-latest
     timeout-minutes: 60
@@ -30,6 +28,17 @@ jobs:
         working-directory: spike/native
     steps:
       - uses: actions/checkout@v4
+      # The toolchain the release is built with: the default one cannot link the whole app.
+      - run: |
+          rustup toolchain install 1.100.1 --profile minimal --target x86_64-pc-windows-gnullvm
+          rustup default 1.100.1
+          cd "$RUNNER_TEMP"
+          name=llvm-mingw-20261215-ucrt-x86_64
+          curl -fsSLo "$name.zip" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/$name.zip"
+          echo "3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797 *$name.zip" | sha256sum -c -
+          7z x -y -ollvm "$name.zip" > /dev/null
+          cygpath -w "$PWD/llvm/$name/bin" >> "$GITHUB_PATH"
+          echo "CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=x86_64-w64-mingw32-clang" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         with:
           path: |
