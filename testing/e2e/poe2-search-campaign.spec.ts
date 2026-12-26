@@ -39,8 +39,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(box).toBeFocused()
     await expect.poll(() => asked).toBe(true)
     release()
-    // Loaded: it gives itself a name and a place.
-    await expect.poll(() => overlay.app.readConfig()?.widgets.find((w: { wmType: string }) => w.wmType === 'woke-run-timer')?.wmTitle).toBe('Run timer')
+    await expect(overlay.page.locator(`#widget-${overlay.savedWidget('woke-run-timer').wmId}`)).toBeAttached()
     await expect(box).toBeFocused()
   })
 }

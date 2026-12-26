@@ -143,7 +143,7 @@ for (const game of ['poe2', 'poe1'] as const) {
       // the list: harmless until the next rewrite. Only a stat of its very
       // words will do: read as another stat, it's a wrong match.
       const own = new Set(fs.readFileSync(STATS[game], 'utf8').split(/\r?\n/).filter(Boolean)
-        .flatMap(l => (JSON.parse(l) as { matchers: Array<{ string: string }> }).matchers).map(m => noTradeKey(m.string)))
+        .flatMap(l => (JSON.parse(l) as { matchers?: Array<{ string: string }> }).matchers ?? []).map(m => noTradeKey(m.string)))
       expect(shipped.filter(k => !keys.includes(k) && !own.has(k)), 'rerun with WRITE_UNIQUE_NO_TRADE=1').toEqual([])
       // The sweep reads the lines it should: a broken fixture or reader would
       // leave most of them unread and still list nothing above.

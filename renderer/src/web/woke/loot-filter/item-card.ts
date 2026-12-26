@@ -334,9 +334,11 @@ export function useItemCard (props: CardProps) {
   // ---- Go to rule ----
   // These rules open the item's own row on the Loot tab.
   const opensRow = (b: FilterBlock) => (b.type === CURRENCY_TYPE && /^s[0-5]$/.test(b.tier ?? '')) || plainMap.value || /^map(\d+|floor)$/.test(b.tier ?? '') || gemSectionRule(b.comment) != null
+  // So do the filter's plain rules, which hold a priced item until prices are in.
+  const plainRow = (b: FilterBlock) => b.type === OWN_REST_TYPE && !/^maps/.test(b.tier ?? '') && !PLAIN_GEAR.test(b.tier ?? '')
   // Right after the start there are no rows until prices are in: a jump waits
   // for them, or it would open the Loot tab's first page.
-  const goToWaits = computed(() => !place.value && !props.store.prices.lootLookup.value && !!rule.value && opensRow(rule.value))
+  const goToWaits = computed(() => !place.value && !props.store.prices.lootLookup.value && !!rule.value && (opensRow(rule.value) || plainRow(rule.value)))
   const goTo = computed<{ at: { type: string, tier: string }, label: string } | null>(() => {
     const b = rule.value
     if (!b?.type || !b.tier || b.tier.startsWith('#')) return null
