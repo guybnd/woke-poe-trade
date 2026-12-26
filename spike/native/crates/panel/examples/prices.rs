@@ -287,7 +287,8 @@ impl Saved {
             return Some(in_order(&all).into_bytes());
         }
         let kind = path.split("type=").nth(1)?.split('&').next()?;
-        self.file(&format!("poe2-ninja/{kind}.json"))
+        // The saved forgemarks stand under the site's older name for them.
+        self.file(&format!("poe2-ninja/{}.json", if kind == "Verisium" { "Forgemarks" } else { kind }))
     }
 }
 impl Transport for Saved {
@@ -991,11 +992,20 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     }
     // The instant card with its lists.
     for (name, poe2, item) in [("side-card-doctor", false, "card-the-doctor"), ("side-card-scarab", false, "scarab-ambush-containment-329"), ("side-card-gem", false, "GEM::Greater Multistrike Support"),
-        ("side-card-beast", false, "beast-black-morrigan"), ("side-card-poe2", true, "ITEM::Greater Exalted Orb")] {
+        ("side-card-beast", false, "beast-black-morrigan"), ("side-card-poe2", true, "ITEM::Greater Exalted Orb"),
+        // The longest heading: on one line, open and folded.
+        ("side-card-family", true, "ITEM::Bloodvial of Eldra"), ("side-card-family-folded", true, "ITEM::Bloodvial of Eldra"), ("side-card-scarab-folded", false, "scarab-ambush-containment-329")] {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
         add(name, (960., 900.), 2500, Box::new(move |_, cx| {
             let about = made(&shop, item);
             let list = side(about.clone(), &kept, true, cx);
+            if name.ends_with("folded") {
+                let list = list.clone();
+                cx.spawn(async move |cx| {
+                    cx.background_executor().timer(Duration::from_millis(1800)).await;
+                    cx.update(|cx| list.update(cx, |l, cx| l.toggle("related", cx)));
+                }).detach();
+            }
             let card: AnyView = cx.new(|_| InstantCard::new(about, Span::Week, vec![])).into();
             (vec![Part::Row(CARD_GAP, vec![card, list.into()])], false)
         }));
