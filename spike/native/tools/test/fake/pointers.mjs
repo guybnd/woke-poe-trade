@@ -6,9 +6,9 @@ const [X, Y, W, H] = [100, 100, 352, 600], /** The made-up display is at 150 %. 
 export default ({ how, where }) => {
   let mouse = [5, 5], front = true, open = false, all = false, areas = {}
   function draw () {
-    const icon = [300, 320, 34, 34], card = [260, 200, 200, 100], dock = { 'icon loot-filter': icon }
+    const icon = [300, 320, 34, 34], card = [260, 200, 200, 100], dock = { 'icon net-worth': icon }
     areas = {}
-    if (front && (inside(mouse, icon) || inside(mouse, card))) { dock['card loot-filter'] = card; areas['level-2'] = [300, 240, 20, 20] }
+    if (front && (inside(mouse, icon) || inside(mouse, card))) { dock['card net-worth'] = card; areas.open = [300, 240, 20, 20] }
     if (!front) { areas.grip = [500, 330, 12, 20]; areas['all-tools'] = [10, 200, 40, 40]; if (all) areas.popup = [60, 200, 30, 30] }
     if (!front && open) Object.assign(areas, { 'woke-regex-library': [X, Y, W, H], title: [X, Y, W, 24], close: [X + 328, Y + 2, 20, 20], filter: [X + 6, Y + 30, 240, 26], generate: [X + 6, Y + 200, 200, 26] })
     where(dock, {}, 'dock'); where(areas)
@@ -17,9 +17,9 @@ export default ({ how, where }) => {
   function pointer () {
     const s = how === 'too-small' ? 32 : SIDE
     if (how === 'windows') return on('close') ? 'windows hand' : 'windows arrow'
-    if (front && !on('level-2') && !inside(mouse, [300, 320, 34, 34])) return 'windows arrow'
+    if (front && !on('open') && !inside(mouse, [300, 320, 34, 34])) return 'windows arrow'
     if (on('filter')) return 'windows text'
-    if (on('level-2')) return how === 'dark-in-play' ? `dark ${s}` : `gold ${s}`
+    if (on('open')) return how === 'dark-in-play' ? `dark ${s}` : `gold ${s}`
     if (on('grip')) return `a hand ${s}`
     if (open && mouse[0] > X + W - 14 && mouse[1] > Y + H - 14 && inside(mouse, [X, Y, W, H])) return 'windows corner'
     if (open && inside(mouse, [X + W - 6, Y + 14, 6, H])) return `across ${s}`
