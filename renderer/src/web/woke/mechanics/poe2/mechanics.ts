@@ -69,7 +69,7 @@ export const POE2_MECHANICS: Mechanic[] = [
       { label: 'Simulacrum and keys', match: /^Simulacrum( Splinter)?$|^Raven's Reflection$|^Tangmazu's Reliquary Key$/ }
     ],
     tips: [
-      'Diluted and plain emotions drop anywhere; Potent ones from area level 65, Concentrated Fear, Suffering and Isolation from 69, 73 and 77.',
+      'Diluted and plain emotions drop anywhere. Potent ones need area level 65; Concentrated Fear needs 69, Suffering 73 and Isolation 77.',
       '300 Simulacrum Splinters make a Simulacrum.'
     ],
     zone: /Delirium/i
@@ -85,8 +85,8 @@ export const POE2_MECHANICS: Mechanic[] = [
       { label: 'The King in the Mists', match: /^An Audience with the King$|^Head of the King$|^Call of the Shadows$|^Petition Splinter$|^Ritualistic Reliquary Key$/ }
     ],
     tips: [
-      'Defer cheap rewards so expensive omens show up again on later altars.',
-      'The Abyss omens (Light, the Necromancy ones and the rest) are on the Abyss card too.'
+      'Omen too expensive? Defer it for a little tribute: it comes back at a later altar, cheaper.',
+      'Omen of Light and the Necromancy omens drop in Abysses. The Abyss card lists them all.'
     ],
     zone: /Ritual/i
   },

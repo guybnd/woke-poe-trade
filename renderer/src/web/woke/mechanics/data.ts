@@ -226,7 +226,7 @@ export const MECHANICS: Mechanic[] = [
     ],
     scarabs: /Ritual/,
     tips: [
-      'Defer cheap rewards so expensive ones show up again on later altars.'
+      'Too expensive? Defer it for a little tribute: it comes back at a later altar, cheaper.'
     ]
   },
   {
