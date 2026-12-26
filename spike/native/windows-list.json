@@ -1968,8 +1968,8 @@
     2
    ],
    "run": "eyes",
-   "steps": "Look at the icon by the clock, hover it, right-click; use Settings, Reset overlay key, Open config folder, Quit. Restart Explorer.",
-   "proof": "The words say whether a game is found; each line works; the icon is back after Explorer restarts.",
+   "steps": "Look at the icon by the clock, hover it, right-click; use Settings, Reset overlay key, Open config folder, Quit. With a browser in front pick Settings, then press Escape. Restart Explorer.",
+   "proof": "The words say whether a game is found; each line works; Settings opens over the browser, and Escape brings the browser back, not the game; the icon is back after Explorer restarts.",
    "needs": "native-spike-test-guard merged",
    "leaves": "",
    "proven": false,
