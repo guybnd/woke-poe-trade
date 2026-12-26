@@ -14,9 +14,10 @@
 - **PoE 2, waystones:** a waystone's numbers go green or red by your own minimums.
 - **Loot filter:** Undo gives back the same settings, and the safety net list is kept without a save. On the item card (Alt + F), "Go to rule" pressed right after the app starts waits for prices and opens the item's own row, and the card tells you when a rule you set to or from Minimal isn't in the game yet.
 - **Net worth:** Liquid counts fragments, and a late answer no longer lands in another league. In PoE 2 the dock's number follows the tabs and kinds you count at once.
+- **The overlay's key** pressed right after Escape always opens the overlay again. While the app was busy, that press could get lost.
 - **The mouse's Back button** goes back in the tool under it instead of closing everything.
 - **Prices** from poe.ninja stay fresh with any tool open.
-- **Smaller things:** Boss runs no longer count times of 0, the Labyrinth window can switch between the layout and poelab's whole page again, price charts mark a new patch at your first start on it, and a change of Windows' scaling is noticed with the game standing still.
+- **Smaller things:** The note at the start shows the version instead of "Native test build". Boss runs no longer count times of 0, the Labyrinth window can switch between the layout and poelab's whole page again, price charts mark a new patch at your first start on it, and a change of Windows' scaling is noticed with the game standing still.
 
 ### Fixed in 2.0.1, if you skipped it
 
