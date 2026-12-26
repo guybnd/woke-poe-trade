@@ -93,8 +93,11 @@ impl Local {
 /// The game's patches in this time, as marks on a chart: none until `want_patches` read them.
 pub fn patches(poe2: bool, from: f64, to: f64) -> Vec<Mark> {
     let local = Local(local_offset());
-    PATCHES.get().map(|p| p.within(poe2, from, to)).unwrap_or_default().into_iter()
-        .map(|m| Mark { at: m.at, title: format!("{} · {}", m.title, local.day_first(m.at)).into(), label: m.label.into(), ink: INFO }).collect()
+    PATCHES.get().map(|p| p.within(poe2, from, to, &super::patch_marks::seen(poe2))).unwrap_or_default().into_iter().map(|m| {
+        let day = local.day_first(m.at);
+        let title = if m.seen { format!("{}, seen {day} (first game start on it; the patch can be older)", m.title) } else { format!("{} · {day}", m.title) };
+        Mark { at: m.at, title: title.into(), label: m.label.into(), ink: INFO }
+    }).collect()
 }
 /// Reads the patches, and draws `cx`'s view again once they are there.
 pub fn want_patches<E: 'static>(cx: &mut Context<E>) { PATCHES.want(cx, |_, _| ()) }

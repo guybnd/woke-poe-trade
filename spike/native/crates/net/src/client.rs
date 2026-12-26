@@ -17,7 +17,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
-pub const USER_AGENT: &str = "poe-price-overlay/0.1 (native test)";
+/// Whose requests these are, for the sites that are asked.
+pub fn user_agent() -> String { VERSION.get().map_or("woke-poe-trade".into(), |v| format!("woke-poe-trade/{v}")) }
+static VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+/// The app's own version, said once before the first request.
+pub fn app_version(v: String) { let _ = VERSION.set(v); }
 
 /// Time, so tests can move it.
 pub trait Clock: Send + Sync {
@@ -367,7 +371,7 @@ impl Client {
     #[cfg(windows)]
     pub fn new(options: ClientOptions) -> Result<Self, String> {
         if let Some(saved) = crate::saved::Saved::wanted() { return Ok(Self::with(options, Box::new(saved), Box::new(SystemClock::default()))) }
-        Ok(Self::with(options, Box::new(crate::http::WinHttp::new(USER_AGENT)?), Box::new(SystemClock::default())))
+        Ok(Self::with(options, Box::new(crate::http::WinHttp::new(&user_agent())?), Box::new(SystemClock::default())))
     }
 
     /// On a connection others use too, such as the one with the login.

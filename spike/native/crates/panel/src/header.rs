@@ -125,6 +125,7 @@ impl Panel {
         let small = |b: String| div().h(look::tall(24.)).flex().items_center().whitespace_nowrap().label(px(12.)).text_color(DIM).child(b).into_any_element();
         let mut facts = self.header_facts(cx);
         facts.extend(colours.map(|c| div().flex().children(c).into_any_element()));
+        if let Some(chip) = &self.filter_chip { chip.update(cx, |c, _| c.within = self.frame.reach()) }
         super::top::Top {
             width: px(self.frame.inner()), flows,
             name: div().relative().max_w(px(self.frame.inner())).flex().items_center().gap(px(6.)).child(title).children(self.cluster_drop(cx)).children(self.magic_pin(cx)).into_any_element(),

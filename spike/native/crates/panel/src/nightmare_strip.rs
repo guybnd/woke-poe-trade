@@ -46,7 +46,12 @@ fn reward_row(data: &Arc<GameData>, panel: Option<&Panel>, rates: &Rates, i: usi
     div().placed(("reward", i)).flex().items_center().gap(px(8.)).min_h(px(28.)).whitespace_nowrap().when(i > 0, |d| d.border_t_1().border_color(LINE_SOFT))
         .child(picture)
         .child(div().flex_1().flex().items_center().gap(px(6.)).pr(px(if fit { 8. } else { 16. })).when(fit, |d| d.min_w_0().overflow_hidden())
-            .child(div().placed("words").when(fit, |d| d.min_w_0().truncate()).when_some(named.map(String::from), |d, n| match panel { Some(p) => p.names_item(d, n), None => d.tooltip(super::by_name::name_tip(data, n)) }).child(r.reward.text.clone()))
+            .child(div().placed("words").when(fit, |d| d.min_w_0().truncate()).map(|d| match (&r.reward.items[..], panel) {
+                // The picture may only stand for it: a tooltip and a menu are for a reward that is that one item.
+                ([one], Some(p)) => p.names_item(d, one.name.clone()),
+                ([one], None) => d.tooltip(super::by_name::name_tip(data, one.name.clone())),
+                _ => d.tooltip(tip(r.reward.text.clone())),
+            }).child(r.reward.text.clone()))
             .when(r.reward.rare, |d| d.child(div().flex_none().px(px(3.)).text_size(XS).text_color(UNIQUE).border_1().border_color(UNIQUE).rounded(px(2.)).child("rare"))))
         .child(match r.price {
             Some(p) => price_text(&rates.price(p), if fit { 11. } else { 11.5 }, false).into_any_element(),

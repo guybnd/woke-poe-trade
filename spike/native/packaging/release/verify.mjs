@@ -11,9 +11,11 @@ const REAL = fileURLToPath(new URL('../real.json', import.meta.url))
 const NEVER = ['Woke test build', 'Woke Wine build', 'woke-native-test-pc']
 /** Without one of these the app opens with something missing. */
 const NEEDS = ['woke-app.exe', 'woke-start.exe', 'THIRD_PARTY_NOTICES.txt', 'page/index.html', 'assets/', 'public/data/en/', 'public/data/poe2/en/', 'public/images/app-icons/', 'public/images/poe2-art/', 'public/images/poe2-tree/', 'public/spare-tree/assets/', 'public/spare-tree/data.json', 'public/sounds/game/', 'public/sounds/neversink/']
-/** The loot filter's tables, each by name: 2.0.0 went out without them, and its loot filter didn't open. */
+/** The loot filter's tables and both games' data, each by name: 2.0.0 went out without the first, and its loot filter didn't open. */
 const RENDERER = fileURLToPath(new URL('../../../../renderer/', import.meta.url)), TABLES = 'src/web/woke/loot-filter'
-const tables = () => fs.readdirSync(path.join(RENDERER, TABLES), { recursive: true }).filter(f => f.endsWith('.json')).map(f => `${TABLES}/${f.replaceAll('\\', '/')}`)
+const under = (dir, as) => fs.readdirSync(path.join(RENDERER, dir), { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => /\.(nd)?json$/.test(f)).map(f => `${as}/${f}`)
+// Only English is in the app: build.sh.
+const tables = () => [...under(TABLES, TABLES), ...under('public/data', 'public/data').filter(f => !/\/(ru|ko|cmn-Hant)\//.test(f))]
 
 /** `wine`: the description of a set of packaging/today.sh, which only the stand-in for GitHub takes. */
 export function verify (dir, version, before, wine) {
