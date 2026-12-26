@@ -48,6 +48,16 @@ pub struct Manifest {
     pub files: Vec<Entry>,
 }
 
+/// How many of 100 players get the newest release: `share` beside its list in the feed, and only
+/// there. None in it: everybody. 0: nobody, which is how a bad one is stopped.
+pub fn given_to(feed: &[u8]) -> Result<f64, String> {
+    let all: serde_json::Value = serde_json::from_slice(feed).map_err(|e| format!("The release's list can't be read: {e}"))?;
+    match all.get("share") {
+        None => Ok(100.),
+        Some(s) => s.as_f64().filter(|s| (0. ..=100.).contains(s)).ok_or_else(|| "The release's list is damaged: its share".into()),
+    }
+}
+
 fn safe(path: &str) -> bool {
     const DEVICES: [&str; 6] = ["con", "prn", "aux", "nul", "conin$", "conout$"];
     !path.is_empty() && path.len() < 180 && path.split('/').all(|p| {

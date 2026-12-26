@@ -50,6 +50,9 @@ pub struct State {
     pub lost: Option<Version>,
     /// The next start goes back to the app this one took the place of (before.rs).
     pub leave: bool,
+    /// This player's place in the line, from 0 up to 100: a release given to 20 of 100 goes to
+    /// places below 20. Drawn once, so who has a release keeps it as the share grows.
+    pub place: Option<f64>,
 }
 
 #[derive(Clone, Debug)]
@@ -98,6 +101,16 @@ impl Root {
         let out = f(&mut s);
         if s != before || !self.file().exists() { write_whole(&self.file(), &serde_json::to_vec_pretty(&s).map_err(|e| e.to_string())?)? }
         Ok(out)
+    }
+
+    /// Is this player among the first `share` of 100? One whose place can't be kept waits for everybody's turn.
+    pub fn is_given(&self, share: f64) -> bool {
+        if share >= 100. { return true }
+        if share <= 0. { return false }
+        self.change(|s| *s.place.get_or_insert_with(|| {
+            use std::hash::{BuildHasher, Hasher};
+            (std::hash::RandomState::new().build_hasher().finish() % 10_000) as f64 / 100.
+        })).is_ok_and(|p| p < share)
     }
 
     /// A test build only ever runs versions that keep to the made-up PC too: an
