@@ -1928,8 +1928,8 @@ fn check_key_twice(t: &mut Try, files: &[std::path::PathBuf]) {
         t.say(&format!("Ctrl let go while the check is up{way}, then Escape: D is the game's, both times"), up && g.iter().filter(|k| *k == "+D").count() == 2 && !g.iter().any(|k| k == "+C") && !s.iter().any(|l| l.starts_with("check: copied")), format!("a check before it: {up}, game {g:?}, {now}"));
     }
     // Escape while the game still copies: the check stays shut, and its key works the next time. With the keys in the app's
-    // log, so that it shows whether Windows told of that Escape.
-    t.tell("keys on");
+    // log, so that it shows whether Windows told of that Escape. ACTS_KEYS=off: without, as that asks Windows for the keys anew.
+    if std::env::var("ACTS_KEYS").as_deref() != Ok("off") { t.tell("keys on") }
     for (escape, lag) in [(20u64, 60u64), (60, 300), (100, 120)] {
         t.fresh();
         put_text(t.game, "MINE");
