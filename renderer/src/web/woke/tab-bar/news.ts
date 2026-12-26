@@ -75,6 +75,8 @@ export function newsExpired (since: string, version: string): boolean {
   const v = version.match(/^(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number)
   const s = since.match(/^(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number)
   if (!v || !s || v[0] === 0) return false
+  // A line of the native app (its numbers start at 1.900.0) isn't news in the app before it.
+  if (s[0] === 1 && s[1] >= 900 && v[0] === 1 && v[1] < 900) return true
   if (v[0] !== s[0] || v[1] !== s[1]) return v[0] > s[0] || (v[0] === s[0] && v[1] > s[1]) ? v[2] >= NEWS_RELEASES - 1 : false
   return v[2] >= s[2] + NEWS_RELEASES
 }

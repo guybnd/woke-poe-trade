@@ -58,6 +58,7 @@ fn main() {
     // A copy setup put here has a starter beside it, which writes down a crash of
     // any process of the app and opens it again: first, so nothing is missed.
     let here = woke_install::guard::join();
+    if let Some(h) = &here { woke_feature::facts::runs(h.version.to_string()) }
     // The text reader's own process is this program too.
     woke_screen::apart::run_if_asked();
     // A test stops here rather than use a real folder.

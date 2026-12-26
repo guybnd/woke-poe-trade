@@ -1,0 +1,123 @@
+name: Native release
+
+# Builds a release of the native app on GitHub's machine and checks every file of it.
+# Started by hand only: no push, tag, release or schedule starts it. By default it is a dry run:
+# it builds, checks, prints the checksums and keeps nothing.
+#
+# With the words "publish native <version>" typed in, on master, it also signs the build record
+# (gh attestation verify <file> -R guybnd/woke-poe-trade) and puts the files on a PRE-release:
+# no player's app looks at those. Who gets it after that is another step, by hand, for every
+# number: spike/native/packaging/release/rollout.mjs, README there.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, 1.900.0 or later (native's own numbers)
+        required: true
+      before:
+        description: The native version before it (empty for the very first)
+        required: false
+        default: ''
+      words:
+        description: Empty for a dry run. To put it out for testers, "publish native <version>"
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 240
+    outputs:
+      publish: ${{ steps.asked.outputs.publish }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ inputs.version }}
+      BEFORE: ${{ inputs.before }}
+      WORDS: ${{ inputs.words }}
+    steps:
+    - name: What was asked for
+      id: asked
+      run: |
+        [[ "$VERSION" =~ ^1\.9[0-9]{2}\.(0|[1-9][0-9]*)$ ]] || { echo "::error::$VERSION isn't one of native's numbers"; exit 1; }
+        [[ -z "$BEFORE" || "$BEFORE" =~ ^1\.9[0-9]{2}\.(0|[1-9][0-9]*)$ ]] || { echo "::error::$BEFORE isn't one of native's numbers"; exit 1; }
+        if [ -z "$WORDS" ]; then echo "A dry run: nothing is published or kept."; echo "publish=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+        [ "$WORDS" = "publish native $VERSION" ] || { echo "::error::Those aren't the words. Leave them empty for a dry run."; exit 1; }
+        [ "$GITHUB_REF" = refs/heads/master ] || { echo "::error::Only master is published"; exit 1; }
+        echo "publish=yes" >> "$GITHUB_OUTPUT"
+    # The files' line ends go into the app and the setup.
+    - run: git config --global core.autocrlf false
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    - name: Rust, the linker and NSIS
+      run: |
+        rustup toolchain install 1.100.1 --profile minimal --target x86_64-pc-windows-gnullvm
+        rustup default 1.100.1
+        cd "$RUNNER_TEMP"
+        name=llvm-mingw-20261215-ucrt-x86_64
+        curl -fsSLo "$name.zip" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/$name.zip"
+        echo "3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797 *$name.zip" | sha256sum -c -
+        7z x -y -ollvm "$name.zip" > /dev/null
+        cygpath -w "$PWD/llvm/$name/bin" >> "$GITHUB_PATH"
+        [ -f "/c/Program Files (x86)/NSIS/makensis.exe" ] || choco install nsis -y --no-progress
+    # The packages' own install scripts aren't needed, and don't run.
+    - run: npm ci --ignore-scripts --no-audit --no-fund
+      working-directory: renderer
+    - name: Build and check every file
+      run: spike/native/packaging/release/make.sh "$VERSION" "$RUNNER_TEMP/release" $BEFORE
+    - run: cat "$RUNNER_TEMP/release/SHA256SUMS.txt"
+    # Never in a dry run: whoever can see this page could take the setup from it.
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      if: steps.asked.outputs.publish == 'yes'
+      with:
+        name: native-release
+        path: ${{ runner.temp }}/release
+        if-no-files-found: error
+        retention-days: 14
+
+  # Only here, and only with the words, may anything be written.
+  testers:
+    needs: build
+    if: needs.build.outputs.publish == 'yes' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: native-release
+        path: ${{ runner.temp }}/release
+    - name: Build provenance
+      uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+      with:
+        subject-path: |
+          ${{ runner.temp }}/release/*.exe
+          ${{ runner.temp }}/release/*.pack
+    - name: A pre-release for testers
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        WORDS: ${{ inputs.words }}
+        GIT_AUTHOR_NAME: github-actions[bot]
+        GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        GIT_COMMITTER_NAME: github-actions[bot]
+        GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+      run: node spike/native/packaging/release/rollout.mjs testers "$RUNNER_TEMP/release" --word "$WORDS"
