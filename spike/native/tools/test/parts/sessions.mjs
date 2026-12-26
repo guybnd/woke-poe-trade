@@ -285,11 +285,11 @@ const parts = [
     await p.act(`click ${at(off)}`)
     finds.check('turned off, it goes', await p.wait(() => !card(), 2000), names(p))
     finds.check('and is off', await kept(p, () => saved()?.afterMap === false), show(saved()?.afterMap))
-    const undo = await p.wait(() => p.place('overlay', 'note-undo') ?? p.place('dock', 'note-undo'), 2500)
+    const undo = await p.wait(() => p.place('overlay', 'button undo'), 2500)
     await p.keep('summary-undo')
     if (finds.check('a note beside the icon has Undo', undo, names(p))) {
       await p.act(`move ${at(undo)}`); await sleep(400)
-      await p.act(`click ${at(p.place('overlay', 'note-undo') ?? undo)}`)
+      await p.act(`click ${at(p.place('overlay', 'button undo') ?? undo)}`)
       finds.check('Undo turns it on again', await kept(p, () => saved()?.afterMap === true), show(saved()?.afterMap))
     }
     const got = await p.got()
