@@ -196,7 +196,7 @@ pub fn in_older(b: &Built, old: &Doc, f: &Facts, row: Option<&Row>) -> Option<St
     let (now, then) = (b.matcher().find(f), Matcher::new(b.game, old).find(f));
     let same_rule = now.rule.map(|r| (&r.kind, &r.tier)) == then.rule.map(|r| (&r.kind, &r.tier));
     let looks = |m: &Match| { let mut a: Vec<Action> = m.actions().into_iter().cloned().collect(); a.sort_by(|x, y| x.key.cmp(&y.key)); a };
-    if now.hidden() == then.hidden() && same_rule && looks(&now) == looks(&then) { return None }
+    if now.visibility == then.visibility && same_rule && looks(&now) == looks(&then) { return None }
     let rule = then.rule.map_or_else(|| "no rule, the game default".into(), |r| place(b.game, &r.kind, &r.tier, row));
     Some(if then.hidden() { format!("is hidden: {rule}") }
         // Shown either way, so it's the look or sound that differs.
