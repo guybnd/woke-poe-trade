@@ -240,6 +240,14 @@ fn wording(with_marks: &str, numbers: &[Number], keep: &[usize]) -> String {
     out
 }
 
+/// A few wordings keep the minus outside the number: "-# seconds to Minion Revival timer".
+fn minus_outside(with_marks: &str, numbers: &[Number]) -> Option<(String, Vec<Number>)> {
+    let [n] = numbers else { return None };
+    let text = n.text.strip_prefix('-')?.to_owned();
+    let bounds = n.bounds.map(|b| Range { min: -b.max, max: -b.min });
+    Some((with_marks.replacen('#', "-#", 1), vec![Number { text, roll: -n.roll, bounds, ..n.clone() }]))
+}
+
 /// The line without the list range the advanced copy adds after a choice:
 /// "Medium Ring(Very Small-Massive)". ` ?\([^()\d]+-[^()\d]+\)$`
 fn without_option_range(line: &str) -> Option<&str> {
@@ -288,6 +296,7 @@ fn parse_wording(
             let values = numbers.iter().enumerate().filter(|(i, _)| !keep.contains(i));
             (wording(&with_marks, &numbers, keep), values.map(|(_, n)| n.clone()).collect())
         })
+        .chain(minus_outside(&with_marks, &numbers))
         // Last, the line as it is.
         .chain(std::iter::once_with(|| (line.to_owned(), Vec::new())));
     for (text, values) in texts {

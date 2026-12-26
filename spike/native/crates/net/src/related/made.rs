@@ -87,7 +87,8 @@ pub fn unique_text(name: &str, base: &str, category: Option<&ItemCategory>, mods
         out.push("--------".into());
         for l in lines {
             out.push(header.into());
-            let low = re!(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)").replace_all(l, "$1$0");
+            // "-(30-20)%" has its minus outside: the game writes "-30(-30--20)%".
+            let low = re!(r"(-?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)").replace_all(l, "$1$2($1$2-$1$3)");
             out.extend(plain_line(&low).split('\n').map(String::from));
         }
     }
@@ -313,5 +314,8 @@ mod tests {
         assert_eq!(mod_lines(&tip, None).unwrap().explicits, ["a"]);
         let mods = ModLines { base: "Ring".into(), implicits: vec![], explicits: vec!["+(10-20) to [Life|Life]".into()] };
         assert_eq!(unique_text("X", "Ring", None, &mods), "Item Class: Unique\nRarity: Unique\nX\nRing\n--------\n{ Unique Modifier }\n+10(10-20) to Life");
+        let mods = ModLines { base: "Ring".into(), implicits: vec![], explicits: vec!["-(30-20)% to Fire Resistance".into()] };
+        let text = unique_text("X", "Ring", None, &mods);
+        assert!(text.ends_with("-30(-30--20)% to Fire Resistance"), "{text}");
     }
 }
