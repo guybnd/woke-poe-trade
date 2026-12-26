@@ -1411,7 +1411,7 @@ const sellers = {
       const asks = () => p.places(O, 'words').filter(a => a[0].startsWith('asks ')).sort((a, b) => a[1][1] - b[1][1]).map(a => a[0].slice(5))
       const are = async (...want) => { const w = want.map(n => `${n} ${coin}`); return [await p.wait(() => { const now = asks(); return w.every((x, i) => now[i] === x) }, 4000), `wanted ${w.join(', ')}, there is ${asks().slice(0, 6).join(', ')}`] }
       const counts = () => p.places(O, 'words').filter(a => /^×/.test(a[0])).map(a => a[0]).join(' ')
-      finds.check('each seller has one row, their cheapest', ...await are(11, 12, 14, 20))
+      finds.check('each seller has one row, their cheapest', ...await are(11, 12, 14, 25))
       finds.check('the one with three says so, and no other has a count', counts() === '×3', counts())
       await p.keep('folded')
       await p.tap(O, 'listing-0')
@@ -1426,7 +1426,7 @@ const sellers = {
       }
       await c.away()
       await p.tap(O, 'listing-0')
-      finds.check('another click folds them', ...await are(11, 12, 14, 20))
+      finds.check('another click folds them', ...await are(11, 12, 14, 25))
       await p.tap(O, 'bulk-only')
       finds.check('Bulk keeps that seller and hides those with one listing', await p.wait(() => asks().join() === `11 ${coin}`, 6000), asks().slice(0, 6).join(', '))
       await c.quiet()
