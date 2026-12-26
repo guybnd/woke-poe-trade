@@ -478,11 +478,11 @@ mod troubles {
         o.cx.run_until_parked();
         let menu = o.cx.debug_bounds("online-menu").unwrap();
         assert!(menu.top() >= under.bottom() && menu.bottom() < gpui::px(1600.), "{game:?}: {menu:?} under {under:?}");
-        let last = gpui::point(menu.right() - gpui::px(60.), menu.bottom() - gpui::px(16.));
-        o.cx.simulate_click(last, gpui::Modifiers::none());
+        let listed = |o: &Open| o.panel.read_with(o.cx, |p, _| p.preset().filters.trade.listed.clone());
+        assert_eq!(listed(&o), None);
+        o.cx.simulate_click(gpui::point(menu.left() + gpui::px(60.), menu.bottom() - gpui::px(16.)), gpui::Modifiers::none());
         o.cx.run_until_parked();
-        let coin = if game == Game::Poe2 { "exalted_divine" } else { "chaos_divine" };
-        assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.trade.currency.clone()).as_deref(), Some(coin), "{game:?}");
+        assert_eq!(listed(&o).as_deref(), Some("2months"), "{game:?}");
     }
     #[gpui::test]
     fn a_short_checks_menu_is_whole_poe1(cx: &mut TestAppContext) { a_short_checks_menu_is_whole(Game::Poe1, "map-rare-t16", cx) }
