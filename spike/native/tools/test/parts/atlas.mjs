@@ -224,6 +224,9 @@ const comes = mine('atlas-import', 120, "A strategy's code from the clipboard co
   finds.check('its bin takes it out', await kept(p, () => !came()) && await p.wait(() => !row(), 3000), seen(p))
   await p.tap(O, 'note-undo')
   finds.check('Undo brings it back', await kept(p, () => came()?.id === id) && await p.wait(row, 3000), seen(p))
+  // Undo picks it again. The parts after this one, on the same start, go by the first.
+  await tapIn(p, ATLAS, 'saved-1')
+  if (!await kept(p, () => own(s).selectedId === 1)) throw new NotReached(`the first strategy can't be picked again: ${seen(p)}`)
   await shutWindow(p, ATLAS)
   await p.overlay(false)
 })
