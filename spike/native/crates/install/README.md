@@ -169,6 +169,9 @@ Microsoft signed it, and runs it for this user. The app can ask again:
   build in it is the locked test build, runs `check.ps1` before and after, takes
   everything away again (a second copy of it does when it is stopped), and writes
   `out/test/<when>/summary.md` and `results.json`. What it couldn't do is "not run".
+  `--first` does only what a release rests on: setup, one update, going back, removing, moving over and back by a click
+  and after crashes, and `check.ps1` before and after. `--rest` does what that leaves out. Each writes its own results,
+  and says in them which part it was. Nothing after the name: both in one run.
   With `WOKE_NO_WINDOW=1` the test build runs without what it draws, for Wine.
   Moving over (`moving.rs`; alone with `--only-move`) goes from a made-up "today's app",
   `examples/fake-today.rs`, that has its own names in `packaging/move.json`: data on the made-up PC, the
