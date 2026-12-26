@@ -656,7 +656,8 @@ const window = {
       await c.window('poe2/UniqueMageblood.txt')
       await c.list()
       const legacies = q => c.stats(q).filter(f => f.id.startsWith('explicit.stat_264262054|')).map(f => f.id.split('|')[1]).sort().join(',')
-      const was = legacies(c.asked().at(-1)?.query)
+      // Another part may have checked this belt just now: then its answer is shown again and nothing is asked.
+      const was = legacies(await c.search())
       finds.check("the item's own are searched", was.split(',').length === 4, was)
       await p.tap(O, 'legacies-fold')
       if (!finds.check('its list opens', await p.at(O, 'legacy-1'))) return

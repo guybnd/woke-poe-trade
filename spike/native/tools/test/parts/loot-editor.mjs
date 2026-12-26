@@ -296,6 +296,14 @@ export default [
       if (!p.place(O, 'rail')) await p.tap(O, 'Your rules')
       await page(p, 'Gold')
       await page(p, 'Currency')
+      // A page stays as far down as it was left, and a part before this may have left it at an item. By its edge, where nothing takes the wheel.
+      for (let i = 0; i < 20 && !inside(p, 'page', 'page-name'); i++) {
+        const b = p.place(O, 'page')
+        if (!b) break
+        await p.act(`move ${Math.round(b[0] + 4)} ${Math.round(middle(b)[1])}`)
+        await p.act('wheel 600')
+        await sleep(180)
+      }
       const head = await p.wait(() => p.places(O).find(a => a[0].startsWith('head-')), 4000), rowsOf = () => p.places(O).filter(a => a[0].startsWith('row-')).length
       if (finds.check('the page has sections', head, names(p))) {
         const click = () => { const at = p.place(O, head[0]); return p.click([at[0] + 60, middle(at)[1]]) }
@@ -494,7 +502,7 @@ export default [
         if (!row) throw new NotReached(`no row of the filter: ${searchRows(p).map(r => `${r.name}: ${r.sub}`).join(' | ')}`)
         await p.click(middle(row.at))
         await sleep(300)
-        await pressIn(p, 'action-0')
+        await pressIn(p, 'act-0')
         finds.check('and its button opens the filter', await p.at(O, 'loot-filter', 8000))
         await p.keep('opened')
       }

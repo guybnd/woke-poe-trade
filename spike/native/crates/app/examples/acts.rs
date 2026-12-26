@@ -511,8 +511,14 @@ fn handed_on(t: &mut Try) {
     button(true);
     go(OFF);
     button(false);
-    wait(100);
-    let (g, s) = (got(), said());
+    // Who is told of its end is asked here, not how soon: while the app draws it hears of it later.
+    let (mut s, until) = (vec![], Instant::now() + Duration::from_secs(1));
+    loop {
+        wait(100);
+        s.extend(said());
+        if has(&s, "rig let go outside 1") || Instant::now() > until { break }
+    }
+    let g = got();
     t.say("a drag from a place ends outside it for us, and the game gets nothing of it", has(&s, "rig let go outside 1") && !has(&g, "press") && !has(&g, "let go") && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
     click();
     let g = got();
