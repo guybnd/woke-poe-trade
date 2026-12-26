@@ -41,6 +41,8 @@ fn compare(game: Game, name: &str) {
         let item = saved::read(&data, &g).expect("item");
         let map = item.category == Some(ItemCategory::Map);
         assert_eq!(json!(map), g["map"]);
+        // Today's app finds no mod for a waystone at all: `waystone_mods_are_found` has those.
+        if map && data.is_poe2() { continue }
         let ix = &whole[map as usize];
         let gear = if data.is_poe2() && !map { Gear::new(&data, &item, pools.as_ref(), None) } else { Gear::default() };
         for a in g["asked"].as_array().unwrap() {
@@ -68,6 +70,22 @@ fn compare(game: Game, name: &str) {
 fn poe1() { compare(Game::Poe1, "add-poe1") }
 #[test]
 fn poe2() { compare(Game::Poe2, "add-poe2") }
+
+/// Every mod a waystone can roll can be added to its search.
+#[test]
+fn waystone_mods_are_found() {
+    let native = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().find(|p| p.join("goldens").is_dir()).expect("spike folder").to_path_buf();
+    let public = native.join("../../renderer/public");
+    let data = GameData::load(&public, Game::Poe2).expect("game data");
+    let ix = Index::new(&data, true);
+    assert!(!ix.search("monster", None, &Gear::default(), &[]).is_empty());
+    let mods: Value = serde_json::from_slice(&std::fs::read(public.join("data/poe2/waystone-mods.json")).unwrap()).unwrap();
+    let mods = mods["waystone"].as_array().unwrap();
+    // The trade site has one stat for more and less.
+    let known = |l: &str| ix.of_line(l).or_else(|| ix.of_line(&l.replace(" less ", " more "))).is_some();
+    let missing: Vec<&Value> = mods.iter().filter(|m| !m["lines"].as_array().unwrap().iter().any(|l| known(l.as_str().unwrap()))).collect();
+    assert!(mods.len() > 40 && missing.is_empty(), "{} of {} not found: {missing:#?}", missing.len(), mods.len());
+}
 
 /// Two passives of one name are one line, found by either; a keystone at random says that it is.
 #[test]

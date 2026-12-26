@@ -11,7 +11,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 use woke_base::text::utf16;
-use woke_core::data::{FromAreaMods, Namespace, Stat, StatGroupResolver, StatOrGroup};
+use crate::maps::check::tagged;
+use woke_core::data::{Namespace, Stat, StatGroupResolver, StatOrGroup};
 use woke_core::parser::meta::ItemCategory;
 use woke_core::{GameData, ParsedItem};
 use AddedModKind::*;
@@ -91,7 +92,8 @@ impl Index {
         let mut at: HashMap<String, usize> = HashMap::new();
         let mut entries: Vec<Entry> = Vec::new();
         for stat in stats {
-            if map && !matches!(&stat.from_area_mods, Some(FromAreaMods::Kind(k)) if k == "yes" || k == "ubermap_exclusive") { continue }
+            // PoE 2 only says that it is one.
+            if map && !matches!(tagged(&stat), Some("yes" | "ubermap_exclusive")) { continue }
             let mut ids: [Vec<String>; COUNT] = Default::default();
             for (kind, ..) in KINDS {
                 if map && !matches!(kind, Explicit | Implicit) { continue }

@@ -12,7 +12,7 @@
 ### Fixed in 2.0.2
 
 - **Price check:** menus that hang over the edge of a pinned window can be clicked there. Emptying a number in the header turns it off instead of searching for 0. Mods you set to Always or Never count towards the four ticked on a rare. "Pinned size" works again, and pinned cards from the old app come over. poe.ninja's chart stays open between checks if you left it open.
-- **Add a mod** no longer offers lines the trade site doesn't have, and searches both passives when two share a name.
+- **Add a mod** finds the mods of PoE 2 waystones; it found nothing for them before. It no longer offers lines the trade site doesn't have, and searches both passives when two share a name.
 - **PoE 2, waystones:** a waystone's numbers go green or red by your own minimums.
 - **Loot filter:** Undo gives back the same settings, and the safety net list is kept without a save. On the item card (Alt + F), "Go to rule" pressed right after the app starts waits for prices and opens the item's own row, and the card tells you when a rule you set to or from Minimal isn't in the game yet.
 - **Net worth:** Liquid counts fragments, and a late answer no longer lands in another league. In PoE 2 the dock's number follows the tabs and kinds you count at once.
