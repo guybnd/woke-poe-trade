@@ -80,6 +80,8 @@ pub enum Cmd {
     /// The same, from that window of ours only: it is about to close.
     FrontFrom(isize),
     FocusGame,
+    /// The PC was asleep: Windows may have dropped the mouse hook and says nothing of it.
+    PcWoke,
     /// See [`own_key`] and [`own_key_took`].
     OwnKey { repeats: bool },
     OwnKeyTook,
@@ -361,6 +363,8 @@ struct State {
     mouse_hook: Option<HHOOK>,
     key_hook: Option<HHOOK>,
     rect: Rect,
+    /// The game window's, as last told.
+    dpi: u32,
     hotkeys: Vec<Shortcut>,
     registered: usize,
     /// The overlay's own key is one of ours without the others, while the front goes from one to the other.
@@ -771,6 +775,11 @@ fn command(c: Cmd, at: u32, actions: &mut GameActions, pc: &mut Windows) {
             if on { hook_mouse() } else { unhook_mouse() }
         }
         Cmd::StopTrack => stop_track(),
+        Cmd::PcWoke => if let Some(h) = with(|s| s.mouse_hook.take()) {
+            unsafe { let _ = UnhookWindowsHookEx(h); }
+            hook_mouse();
+            log("the PC was asleep: the mouse is listened to anew");
+        },
         Cmd::HitAreas(list) => {
             let (at, down) = (mouse_at(), buttons_down());
             touched(with(|s| s.touch.areas(&list, at, &down, clock())));
@@ -1442,10 +1451,12 @@ fn place() {
                 r = Rect { x: pt.x, y: pt.y, w: rc.right, h: rc.bottom };
             }
         }
-        if r != last && r.w > 0 {
+        // Windows' scaling can change with the game standing where it was.
+        let dpi = if r.w > 0 { GetDpiForWindow(hwnd(game)).max(96) } else { 0 };
+        let scaled = dpi != 0 && game != 0 && with(|s| std::mem::replace(&mut s.dpi, dpi)) != dpi;
+        if (r != last || scaled) && r.w > 0 {
             with(|s| s.rect = r);
             if overlay != 0 { overlay_window::ask(wait, |o| o.at = Some(r)) }
-            let dpi = GetDpiForWindow(hwnd(game)).max(96);
             emit(Event::GameRect { rect: r, scale: dpi as f32 / 96.0 });
         }
         *NOW.lock().unwrap_or_else(|e| e.into_inner()) = with(|s| Now { window: s.game, game: (s.game != 0).then_some(s.rect), focused: s.game_active, open: s.open });

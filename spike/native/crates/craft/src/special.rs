@@ -60,7 +60,7 @@ impl SpecialData {
 /// Vaal Cultivation Orb on a corrupted unique.
 pub fn cultivate(item: &CraftItem, data: Option<&SpecialData>, rnd: Random) -> Pressed {
     let Some(own) = data.and_then(|d| d.cultivation.get(&item.name)) else {
-        return Pressed { item: CraftItem { gone: Some(Gone::Replaced), ..item.clone() }, note: "Vaal Cultivation Orb: replaced by another corrupted unique of its class (which one: not in our data)".into(), odds: "Not a Vaal unique: it is always replaced".into() };
+        return Pressed { item: CraftItem { gone: Some(Gone::Replaced), ..item.clone() }, note: "Vaal Cultivation Orb: replaced by another corrupted unique of its class, unknown which".into(), odds: "Not a Vaal unique: it is always replaced".into() };
     };
     let has: HashSet<String> = item.mods.iter().flat_map(|m| &m.lines).map(|l| skeleton(l)).collect();
     let mut fresh: Vec<&String> = own.iter().filter(|t| !t.split('\n').any(|l| has.contains(&skeleton(l)))).collect();
@@ -86,7 +86,7 @@ pub fn sacrifice(item: &CraftItem, data: Option<&SpecialData>, rnd: Random) -> O
     if let Some(up) = up { *(if second { &mut next.enchant2 } else { &mut next.enchant }) = Some(roll_keep(up, rnd)) }
     Some(Pressed {
         item: next,
-        note: if up.is_some() { format!("Orb of Sacrifice: {} upgraded, a modifier removed", re!(r"\(.*?\)").replace_all(now, "")) } else { "Orb of Sacrifice: a modifier removed (the upgraded enchantment is not in our data)".into() },
+        note: if up.is_some() { format!("Orb of Sacrifice: {} upgraded, a modifier removed", re!(r"\(.*?\)").replace_all(now, "")) } else { "Orb of Sacrifice: a modifier removed, enchantment upgraded, unknown to what".into() },
         odds: if can.is_empty() { String::new() } else { format!("Which modifier: 1 in {}", can.len()) },
     })
 }

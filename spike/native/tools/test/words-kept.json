@@ -1,0 +1,302 @@
+[
+ {
+  "file": "boss-runs/src/offers.rs",
+  "text": "~ is an estimate: no drop rates are published. {} fragments a kill, 80% from the boss's favoured ones, 5% for the unique (3.29 guide). % is copies a kill. Change it or log kills in Boss runs › Nightmare.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "builds/src/live.rs",
+  "text": "{}, {} {}, as pathofexile.com showed it at {} (UTC). Woke PoE Trade writes this file again on each read: edits here don't last. Saved {}.",
+  "why": "A note inside a file it writes, not on screen."
+ },
+ {
+  "file": "craft/src/bench.rs",
+  "text": "Only on a Ring or Belt the Genesis Tree births, with a node that says “Birthed Items can roll additional {k}-related Modifiers” (or always have one). The game gives each the same weight.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "craft/src/engine.rs",
+  "text": "Corrupts the item: no change, a corrupted modifier or a reroll. In PoE 1 its sockets and links can change too. No currency changes it after that.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "filter-ui/src/notes.rs",
+  "text": "The game couldn't load your filter. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Open the editor and save again.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "filter-ui/src/tour.rs",
+  "text": "One set of step prices for everything. Open it and drag a handle to see more or less. Click a step's dot to turn it off.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "filter-ui/src/window.rs",
+  "text": "The game couldn't load your filter last time it tried. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Save again; the syntax check will name the rule if one is broken.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "net-worth/src/offers.rs",
+  "text": "When 10 div or more, mostly currency, leaves your stash, it counts as a purchase, not a loss. Mark or dismiss one in Net worth's change list.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "net-worth/src/words.rs",
+  "text": "{}. poe.ninja says {}, far too much for how often this card drops, so likely fake listings. Counts again once that price comes down. Right-click to set your own price",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "net-worth/src/words.rs",
+  "text": "{}. poe.ninja says {}, from only one of the last 7 days{}, so it may be fake. Counts once a second day has a price. Right-click to set your own price",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "net-worth/src/words.rs",
+  "text": "Counted at {}, its usual price. poe.ninja says {} now, a sudden step of {}× or more, which a few fake listings can cause. {}Right-click to set your own price",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "net-worth/src/words.rs",
+  "text": "Held at the last read's price. poe.ninja says {}, a jump of 5× or more in a thin market, which one fake listing can cause. Counts at {} if it holds, sooner if it falls back. Right-click to set your own price",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "over/src/essence.rs",
+  "text": "Best case, not the average: every essence goes up a tier, or one Misery, Envy, Dread or Scorn becomes the priciest corruption-only essence. No odds are published.{rough}",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "panel/src/add.rs",
+  "text": "Mods this kind of item doesn't roll as a prefix or suffix, by the game's data. Still searchable: a unique, a corruption or an older item can have them.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "panel/src/listings.rs",
+  "text": "Show only the loaded listings with a chance not to be consumed at the Blood Altar. The trade site can't search for this mod, so this filters the listings already loaded.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "panel/src/related.rs",
+  "text": "{k}% chance not to be consumed when sacrificed at the Blood Altar. The trade site can't search for it: listings that have it show a {k}% keep tag.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "pob/src/lib.rs",
+  "text": "Path of Building isn't installed, so the build file is shown in its folder. If PoB is somewhere unusual, set its path in this window's settings.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "price/src/add.rs",
+  "text": "Each mod's value times its weight, added up, must be in the group's range. Every mod's own range must still hold. Needs you signed in to pathofexile.com.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "price/src/add.rs",
+  "text": "Each mod's value times its weight, added up, must be in the group's range. A mod outside its own range is left out of the sum instead of failing the listing. Needs you signed in to pathofexile.com.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "settings-window/src/health.rs",
+  "text": "Path of Exile 2's Client.txt isn't found yet, so the tools that follow your zones and level-ups can't. Start the game, or set it in Settings › Game & league.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "settings-window/src/health.rs",
+  "text": "Path of Exile 2's settings file (poe2_production_Config.ini) isn't found, so the overlay can't read your in-game keys or which loot filter the game uses. Set it in Settings › Game & league.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "craft/src/ui/held.rs",
+  "text": "Chance one Divine raises this above what it is now. Worst and best: every number at its low or high end; typical: the middle of 600 Divines.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "craft/src/ui/lists.rs",
+  "text": "No spawn weights are known for this kind of item, so Craft can't say how likely each mod is. Every mod that fits can still roll.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "craft/src/ui/lists.rs",
+  "text": "Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "filter-ui/src/pages/can_be.rs",
+  "text": "Only a boss drops it, so it's left out of the average. Tick it while you farm that boss to count it in this base's price.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "filter-ui/src/pages/gear_rares.rs",
+  "text": "Mods from Price check's list of valuable mods. Great: a top 5 mod at tier 1. Good: tier 2, or another at tier 1. Fair: one tier lower.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "filter-ui/src/pages/levelling.rs",
+  "text": "Every white and blue ring, amulet and belt until Act 2, then Ruby, Sapphire, Topaz and Two-Stone rings, Leather and Heavy belts, Amber, Jade, Lapis and Onyx amulets.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "filter-ui/src/pages/levelling.rs",
+  "text": "White and blue armour in your defences: every piece in Act 1, then on a base within 5 levels of the area. Other white and blue gear hides.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "install/src/win/before.rs",
+  "text": "Another program still holds some files of the version you had, so they couldn't be put back yet. Restart this PC: that puts them back by itself.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "install/src/win/watch.rs",
+  "text": "It runs already, but this copy can't reach it. It may have been opened as administrator, or by another program: close it there and try again.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "map-mods/src/ui/mods.rs",
+  "text": "Rates every unrated mod with this bonus as want; your own ratings stay. The stash search can't tell a T17 mod from a regular one on the same line.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "map-mods/src/ui/planner.rs",
+  "text": "Each mod is searched by a short piece of its text. Rarely, that also matches a rare map's random name. Tick fewer mods for longer text.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "net/src/prices/cards.rs",
+  "text": "About {} Stacked Decks gives this card. Each deck draws one card by drop weight, the same odds as a card dropping anywhere (the Prohibited Library's research)",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "net/src/prices/flips.rs",
+  "text": "No one has measured the odds yet, so this shows the worst and best result, not an average. Set your own weights in Settings for one.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "net-worth/src/ui/parts.rs",
+  "text": "It uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared.",
+  "why": "Sign-in warning: every part of it matters."
+ },
+ {
+  "file": "net-worth/src/ui/runs.rs",
+  "text": "Syncs your public tabs one last time, then shows the summary. When the trade site can't be asked yet, the run ends with the last sync",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "net-worth/src/ui/up.rs",
+  "text": "Still cheapest? Price check a listing with its own mods to rank your price, then set a new one at the foot. The bolt searches by name only",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/cards.rs",
+  "text": "About {a} per card from this map's list. 1 in N: how many of this map's own cards it takes, on average, to get that one.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/farm.rs",
+  "text": "In 3.30 Atlas Drops replaced Item Quantity on map mods. It raises Maps, Threads and league resources found (Splinters, Hiveblood, Lifeforce), not currency, and also counts as Item Rarity.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/gems.rs",
+  "text": "Put a Divine Vessel in the map device and kill the map boss; the filled vessel waits in the device. Give the Captured Soul to Sin or right-click it.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/jewels.rs",
+  "text": "Pick a Timeless jewel, a socket and the stats you want. It goes through every seed, lists the best ones, shows what each does to your passives, and looks up their prices.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/jewels.rs",
+  "text": "A tab per jewel. Megalomaniac: scores every notable it can roll and searches for jewels with the ones you tick. Pale Sovereign: the Affinities {PALE} can roll, by tag.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/jewels.rs",
+  "text": "Megalomaniac: the best notables for your build. Forbidden Flame and Flesh: your class's notables and what each pair costs. Timeless: the best seeds for the stats you want.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/jewels.rs",
+  "text": "Tick the legacies you want and set the extra copies, of those or of any legacy. An extra copy doesn't repeat the bonus, but raises the effect of all your legacies.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/league.rs",
+  "text": "~ is an estimate of the best of the 4 rewards you see, as GGG publishes no odds. Rare rewards count as a tenth as likely. Uniques, most gems and Facetor's Lens have no price and count as 0. Gems are priced at level 1.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/times.rs",
+  "text": "Three identified items of the same base type and rarity (a unique: the same unique). Not normal gear, corrupted or mirrored items; waystones can be normal.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "settings-window/src/pages/general.rs",
+  "text": "It uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared.",
+  "why": "Sign-in warning: every part of it matters."
+ },
+ {
+  "file": "settings-window/src/pages/general.rs",
+  "text": "Best mods ticks up to 4 mods buyers look for on that kind of gear. None starts every rare with nothing ticked. Right-click a mod for Always tick or Never tick.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "settings-window/src/pages/general.rs",
+  "text": "{}, as you left it. Comes back when Path of Exile is closed. What you changed or recorded here stays here. Updates are off there until you turn them on in Settings › Install & updates",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "settings-window/src/pages/general.rs",
+  "text": "Path of Exile has one of the most generous communities in gaming. The people below build tools, run sites, dig through game data and write guides on their own time, mostly for free, and this toolkit stands on their work. If one of these projects helps you, go tell them, star the repo or support them. Stay sane, exile.",
+  "why": "The thank-you of the credits page."
+ },
+ {
+  "file": "settings-window/src/pages/tools.rs",
+  "text": "When you leave a map: its time against your usual, deaths and what you met, over the game. A click dismisses it. Drag it to move it, and its corner to resize it. Its cog turns it off too.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "settings-window/src/pages/tools.rs",
+  "text": "A thin line over the game: the map you're in, its time so far, and this session. While you play, clicks go through it. Open the overlay to drag it.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "settings-window/src/pages/tools.rs",
+  "text": "In hideout, at most every 30 minutes, with one trade search. Starts once your listings have been read: a Refresh on the Listed tab or a run's Start.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "settings-window/src/pages/tools.rs",
+  "text": "Open shows every result. Folded shows the top 3, then \"+N more\". Off leaves the group out, and the list end says so. Prices and answers always show in full, and a chip above the results shows its groups in full.",
+  "why": "The owner kept it as it is, 26 Dec 2026."
+ },
+ {
+  "file": "settings-window/src/ui/report.rs",
+  "text": "The log is too long for a link: the issue gets its last {} of {} lines, and the whole log goes to your clipboard to paste.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "settings-window/src/ui/setup.rs",
+  "text": "Settings are behind the cog once the overlay is open. Every key can be changed in Settings → Hotkeys. The app keeps running in the tray: right-click its icon to quit or run this setup again.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/poe2/corruption.rs",
+  "text": "A Vaal Orb can add one of these as an enchantment; it can also do something else or nothing. Omen of Corruption makes sure it changes the item.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/poe2/exchange.rs",
+  "text": "Average rates from poe.ninja, for pairs trading {} div or more a day among the {} busiest currencies. You may not get both prices. The gold fee isn't counted.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/poe2/mod_tiers.rs",
+  "text": "Chance: how often a new {small} on an item level {LEVEL} {place} is this tier, by poe2db's weights. ~ uses the next tier's weight, as this one's isn't known.",
+  "why": "Older than the check. Shorten it when you change it."
+ },
+ {
+  "file": "search/src/answers/poe2/waystones.rs",
+  "text": "Expedition Logbook (0.5): reveals an Ocean Biome on the Atlas with at least one Grand Expedition. Used at a Logbook Expedition node; it has no mods of its own.",
+  "why": "Older than the check. Shorten it when you change it."
+ }
+]

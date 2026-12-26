@@ -84,7 +84,7 @@ fn card(mods: &Mods, g: &Group, others: &[String]) -> Card {
     let page = match &*g.kind { "Cannons" => "Crossbows", "Bucklers_str_dex" => "Shields_str_dex", k => k };
     let mut c = Card::new(format!("poe2-mod-tiers|{}|{small}|{}", g.kind, g.line), "Mod tiers", line, format!("{side} · {} · {place}{also}", count(tiers.len(), "tier")), "fas fa-layer-group")
         .title(text.replace('\n', " / ")).section(Section::table(Table::new(&head[..4 + weighted as usize], rows)).label(format!("{side} tiers on {place}")));
-    if weighted { c = c.section(Section::line(format!("Chance: how likely a new {small} on an item level {LEVEL} {place} is this tier, from poe2db's spawn weights (~: poe2db has none for that tier, so it borrows the next one's)."))) }
+    if weighted { c = c.section(Section::line(format!("Chance: how often a new {small} on an item level {LEVEL} {place} is this tier, by poe2db's weights. ~ uses the next tier's weight, as this one's isn't known."))) }
     if unknown > 0 { c = c.section(Section::line(if weighted { format!("Weights not known for 1.0 yet for {unknown} {small}es here: these chances read high.") } else { "Chance: weights not known for 1.0 yet.".into() })) }
     c.action(Action::url("Open on poe2db", format!("https://poe2db.tw/us/{}#ModifiersCalc", encode_uri_component(page))))
 }

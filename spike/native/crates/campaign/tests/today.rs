@@ -145,7 +145,7 @@ impl Play {
                 "marks": r.marks.iter().map(|m| json!({ "id": m.id, "label": m.label, "totalMs": m.total, "cmpTotalMs": m.cmp_total, "deltaMs": m.delta })).collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
             "delta": l.delta, "best": [l.best.map(|b| b.0), l.best.map(|b| b.1)], "racing": l.cmp.as_ref().map(|r| r.id), "sum": l.sum_of_best,
-            "rough": [l.run_rough, l.cmp_rough], "note": t.st.leave_note(),
+            "rough": [l.run_rough, l.cmp_rough],
             "readouts": marks::readouts(&pins, racing.as_ref(), p.at.state.level, pill.as_ref(), now).iter().map(|r| json!({
                 "id": PINS.iter().find(|p| p.0 == r.pin).unwrap().1, "text": r.text, "minCh": Some(r.room).filter(|r| *r > 0.),
                 "tone": match r.tone { Tone::Plain => "", Tone::Up => "up", Tone::Down => "down", Tone::Dim => "dim" },

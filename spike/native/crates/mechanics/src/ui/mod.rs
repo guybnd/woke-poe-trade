@@ -158,6 +158,8 @@ impl MechanicsWindow {
                 row().id(SharedString::from(format!("scarab-{}", s.of.name))).child(name.child(picture(&s.of, 18.)).child(div().min_w_0().truncate().child(short_scarab(&s.of.name)))).child(price(s, true, self.money())).into_any_element()
             }));
         }
+        // Nothing worth saying about it: no heading either.
+        if v.of.tips.is_empty() { return out }
         let open = self.now.prefs.tips;
         let head = group_fold("Rules of thumb", set, open).pr(px(18.)).placed("tips").folds(open).cursor_pointer().reach().child(count(v.of.tips.len()))
             // To go when WOKEPOET-156 rewrites the guide for 3.30.

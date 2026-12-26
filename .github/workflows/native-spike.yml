@@ -33,6 +33,8 @@ jobs:
           key: dated-check-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
           restore-keys: dated-check-
       - run: node tools/keep-dates.mjs
+      - name: The words a player reads are short and plain
+        run: node --test tools/test/words.test.mjs
       - run: cargo check --workspace --all-targets
   press:
     concurrency:

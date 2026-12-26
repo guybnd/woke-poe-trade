@@ -352,7 +352,7 @@ impl Render for AtlasWindow {
         let typed = self.filter.read(cx).text().to_string();
         let nothing = if !self.saved.is_empty() { None } else if s.library.is_empty() {
             let feature = self.feature.clone();
-            Some(empty_with(Some(picture("maps/normal.png", 32.)), "No strategies yet. Start one and click passives on the tree, or import a guide's tree link or text.", vec![
+            Some(empty_with(Some(picture("maps/normal.png", 32.)), "No strategies yet", vec![
                 tree::primary("empty-new").gap(px(5.)).child(icon('+', XS)).child("New strategy").on_click(move |_, _, _| feature.act(Do::New(String::new()))).into_any_element(),
                 button("empty-import").reach().gap(px(5.)).child(icon('\u{f56f}', XS)).child("Import").on_click(cx.listener(|this, _, w, cx| this.import_box(true, w, cx))).into_any_element(),
             ]))

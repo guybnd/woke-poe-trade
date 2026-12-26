@@ -76,6 +76,8 @@ pub struct Frame {
     pub at: Rc<Cell<Bounds<Pixels>>>,
     /// The open menu that may reach past the window, where it was last drawn.
     pub menu: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// The menus of the drawing that is under way, all in one.
+    menus: Rc<Cell<Option<Bounds<Pixels>>>>,
     pub(crate) meter: Meter,
     /// Settings' "Price check window size": the text size, 16 for 100%.
     pub font: f64,
@@ -85,9 +87,13 @@ impl Frame {
     pub fn new(poe2: bool) -> Frame {
         Frame {
             width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, open: None, bar: 0.,
-            at: Rc::default(), menu: Rc::default(), meter: Meter::default(), font: 16.,
+            at: Rc::default(), menu: Rc::default(), menus: Rc::default(), meter: Meter::default(), font: 16.,
         }
     }
+    /// Round a menu that may reach past the window: the app feels the mouse on that part too.
+    pub(crate) fn reaches(&self, menu: impl IntoElement) -> Div { reaches(&self.menus, menu) }
+    /// For a part of the window that draws a menu of its own (`reaches`).
+    pub(crate) fn reach(&self) -> Reach { self.menus.clone() }
     /// The window art picked for this game.
     pub fn look(&self) -> Set { look::art(self.poe2) }
     pub(crate) fn is_poe2(&self) -> bool { self.poe2 }
@@ -163,6 +169,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let update = this.frame().update.as_ref().map(|(there, then)| note_box(WARN, '\u{f06a}', div().flex().flex_wrap().gap_x(px(4.)).child(there.clone()).child(div().text_color(DIM).child(then.clone())), vec![]).mx(px(16.)).mt(px(8.)));
     let allowance = allowance_bar(this, cx);
     let menus = [look_menu(this.frame(), cx), league_menu(this.frame(), &league, cx)];
+    let tells = tells_menus(this.frame(), cx);
     let f = this.frame();
     let (set, moved, open, has_leagues) = (f.look(), f.moved, f.open, !f.leagues.is_empty());
     let pin_help = if pinned { "Pinned: stays open while you play. Click to unpin" } else { "Pin: keep this check open while you go and buy" };
@@ -175,7 +182,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
         .border_1().border_color(c(0)).text_color(FG).occlude()
         .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
         .child(canvas(move |b, w, cx| if { let was = at.replace(b); was.origin != b.origin || was.size.width != b.size.width } { w.defer(cx, |w, _| w.refresh()) }, |_, _, _, _| ()).absolute().top_0().left_0().size_full())
-        .child(art::floor(set))
+        .child(art::floor(set)).child(tells)
         .children(update).children(banners)
         .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere()).child(gpui::selectable("words", content)))
         .children(foot.map(|f| div().relative().flex_none().child(f)))
@@ -230,11 +237,29 @@ fn grab<T: Framed>(edge: Edge, cx: &mut Context<T>) -> impl Fn(&MouseDownEvent, 
 
 // ---- menus ----
 
-fn popup(id: &'static str, at: Point<Pixels>, corner: gpui::Anchor, body: Div, cx: &mut Context<impl Framed>) -> AnyElement {
-    deferred(anchored().position(at).anchor(corner).snap_to_window_with_margin(px(8.)).child(
+/// Where the menus of one drawing reach.
+pub(crate) type Reach = Rc<Cell<Option<Bounds<Pixels>>>>;
+pub(crate) fn reaches(all: &Reach, menu: impl IntoElement) -> Div { div().relative().child(felt(all)).child(menu) }
+/// The same as a child of a list that places itself.
+pub(crate) fn felt(all: &Reach) -> impl IntoElement + use<> {
+    let all = all.clone();
+    canvas(move |b, _, _| all.set(Some(all.get().map_or(b, |a| a.union(&b)))), |_, _, _, _| ()).absolute().top_0().left_0().size_full()
+}
+
+fn popup(f: &Frame, id: &'static str, at: Point<Pixels>, corner: gpui::Anchor, body: Div, cx: &mut Context<impl Framed>) -> AnyElement {
+    deferred(anchored().position(at).anchor(corner).snap_to_window_with_margin(px(8.)).child(f.reaches(
         woke_ui::widgets::on_sheet(body).placed(id).text_color(FG)
             .shuts_beside(cx, |this, _| this.frame().open.take().is_some()),
-    )).with_priority(10).into_any_element()
+    ))).with_priority(10).into_any_element()
+}
+/// After every menu is laid out: where they reach now, or that none is open.
+fn tells_menus<T: Framed>(f: &Frame, cx: &mut Context<T>) -> impl IntoElement + use<T> {
+    let (all, drawn, me) = (f.menus.clone(), f.menu.clone(), cx.weak_entity());
+    // Twice deferred: a list inside a menu is laid out a round after it.
+    deferred(deferred(canvas(move |_, w, cx| {
+        let now = all.take();
+        if drawn.replace(now) != now { w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.emit(PanelEvent::MenuMoved)); }) }
+    }, |_, _, _, _| ()).absolute().size_0()).with_priority(20)).with_priority(20)
 }
 
 fn look_menu<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<AnyElement> {
@@ -271,13 +296,11 @@ fn look_menu<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<AnyElement> {
     let sizes = div().flex().items_center().gap(px(6.))
         .child(step("size-smaller", '\u{f068}', "Smaller", -1., cx))
         .child(div().min_w(px(42.)).text_center().text_size(MD).child(format!("{}%", (f.font / 16. * 100.).round())))
-        .child(step("size-bigger", '\u{2b}', "Bigger", 1., cx))
-        .child(div().flex_1().min_w_0().text_size(XS).text_color(FAINT).child("This window, map check and Settings. UI size (toolbar menu, Settings) sizes all the panels too."));
+        .child(step("size-bigger", '\u{2b}', "Bigger", 1., cx));
     let body = div().w(px(300.)).px(px(10.)).pt(px(8.)).pb(px(10.)).flex().flex_col().gap(px(6.)).num(SM).line_height(relative(1.3))
-        .child(div().text_color(DIM).child("Look")).child(looks)
-        .child(div().text_color(DIM).child("Size")).child(sizes)
-        .child(div().text_size(XS).text_color(FAINT).child("The look changes every panel, not just the price check."));
-    Some(popup("look-menu", b.origin + point(b.size.width - px(34.), px(34.)), gpui::Anchor::TopRight, body, cx))
+        .child(div().id("look-name").text_color(DIM).child("Look").tooltip(tip("Changes every panel"))).child(looks)
+        .child(div().id("size-name").text_color(DIM).child("Size").tooltip(tip("Sizes this window, map check and Settings. UI size in the toolbar menu or Settings sizes all panels."))).child(sizes);
+    Some(popup(f, "look-menu", b.origin + point(b.size.width - px(34.), px(34.)), gpui::Anchor::TopRight, body, cx))
 }
 
 /// Today's app opens Settings on this click. Here the leagues are listed right away.
@@ -295,7 +318,7 @@ fn league_menu<T: Framed>(f: &Frame, league: &str, cx: &mut Context<T>) -> Optio
             }))
     }).collect();
     let body = div().min_w(px(200.)).p(px(4.)).flex().flex_col().num(MD).child(div().px(px(8.)).pt(px(3.)).pb(px(3.)).label(MD).text_color(GOLD).child("League")).children(rows);
-    Some(popup("league-menu", b.origin + point(b.size.width / 2., px(TITLE)), gpui::Anchor::TopCenter, body, cx))
+    Some(popup(f, "league-menu", b.origin + point(b.size.width / 2., px(TITLE)), gpui::Anchor::TopCenter, body, cx))
 }
 
 // ---- the league list ----
@@ -316,7 +339,7 @@ fn banner<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<Div> {
     let made = match f.banner.as_ref()? {
         Banner::Loading => note_box(INFO, '\u{f05a}', "Loading leagues\u{2026}", vec![]),
         Banner::Failed => note_box(DOWN, SIGN, div().flex().flex_col().child(div().semibold().child("Failed to load leagues"))
-            .child("Make sure the realm is not under maintenance. Also try clicking on the Browser button, you may need to complete a CAPTCHA there."), retry(cx)),
+            .child("The realm may be under maintenance, or the site wants a CAPTCHA. Press Browser to check."), retry(cx)),
         Banner::Stale => note_box(WARN, SIGN, "Couldn't read the league list. Using last launch's.", retry(cx)),
         Banner::Offer { offer, selected } => note_box(WARN, SIGN, format!("{offer} is open."), vec![
             act("offer-take", format!("Price in {offer}"), LeagueAct::Take, cx), act("offer-stay", format!("Stay in {selected}"), LeagueAct::Stay, cx),

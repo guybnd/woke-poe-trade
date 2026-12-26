@@ -84,8 +84,8 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     };
     // The game reads a filter only when told to.
     let can = f.reload();
-    let copy = can.clone().zip(f.copied.clone().filter(|c| !c.created)).map(|(r, c)| ghost("use-copy").child("Use it now").tooltip(tip("Type /itemfilter in chat now to play on the offline copy")).on_click({ let dir = f.folder(); move |_, _, cx| r(&dir.join(&c.name), cx) }));
-    let again = can.clone().filter(|_| saved && !dirty).map(|_| { let filter = p.filter.clone(); ghost("reload").child("Reload now").tooltip(tip("Type /itemfilter in chat now to reload the saved filter")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))) });
+    let copy = can.clone().zip(f.copied.clone().filter(|c| !c.created)).map(|(r, c)| ghost("use-copy").child("Use it now").tooltip(tip("Types /itemfilter in chat to play on the offline copy")).on_click({ let dir = f.folder(); move |_, _, cx| r(&dir.join(&c.name), cx) }));
+    let again = can.clone().filter(|_| saved && !dirty).map(|_| { let filter = p.filter.clone(); ghost("reload").child("Reload now").tooltip(tip("Types /itemfilter in chat to reload the saved filter")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))) });
     let offered = f.copied.is_none();
     let save = {
         let filter = p.filter.clone();

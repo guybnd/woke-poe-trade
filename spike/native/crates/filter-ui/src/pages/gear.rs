@@ -11,7 +11,7 @@ use woke_loot::Ctx;
 use woke_loot::weight_settings::{FlaskSet, Weights};
 
 const ONE: [(Gear, &str, &str, char); 4] = [(Gear::Rares, "Rare gear", "Vaal Regalia", '\u{f553}'), (Gear::Ranks, "Base ranks", "Armourer's Scrap", '\u{e561}'), (Gear::Flasks, "Flasks", "Quicksilver Flask", '\u{f0c3}'), (Gear::Tinctures, "Tinctures", "Prismatic Tincture", '\u{f492}')];
-const TWO: [(Gear, &str, &str, char); 4] = [(Gear::Rares, "Rare gear", "Vaal Cuirass", '\u{f553}'), (Gear::Ranks, "Base ranks", "Armourer's Scrap", '\u{e561}'), (Gear::Charms, "Charms", "Silver Charm", '\u{f492}'), (Gear::LifeMana, "Life and mana flasks", "Ultimate Life Flask", '\u{f0c3}')];
+const TWO: [(Gear, &str, &str, char); 4] = [(Gear::Rares, "Rare gear", "Vaal Cuirass", '\u{f553}'), (Gear::Ranks, "Base ranks", "Armourer's Scrap", '\u{e561}'), (Gear::Charms, "Charms", "Silver Charm", '\u{f492}'), (Gear::LifeMana, "Life & mana flasks", "Ultimate Life Flask", '\u{f0c3}')];
 
 pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
     let p = p.clone();

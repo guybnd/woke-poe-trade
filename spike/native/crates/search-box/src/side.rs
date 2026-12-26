@@ -354,7 +354,7 @@ impl SearchBox {
         });
         div().flex().flex_col().flex_none().mt(px(12.))
             .child(div().flex().items_center().gap(px(8.)).min_h(tall(24.)).border_b_1().border_color(LINE).child(first().child(caps(a.heading.clone()))).child(second().child(caps(if a.me.is_some() { "Also needs" } else { "Needs" }))).child(cell(COST).child(caps("Beasts"))))
-            .children(rows).child(note(a.note.clone()).mt(px(4.))).into_any_element()
+            .children(rows).when(!a.note.is_empty(), |d| d.child(note(a.note.clone()).mt(px(4.)))).into_any_element()
     }
     fn drops(&self, f: &DropFacts, d: &Detail, e: &Entry, cx: &mut Context<Self>) -> AnyElement {
         const SOURCES: [(&str, &str); 2] = [("Divcord", "Divcord: the community sheet of where each card drops, verified by players"), ("Prohibited Library", "Prohibited Library: each card's drop weight, behind every 1 in N here")];

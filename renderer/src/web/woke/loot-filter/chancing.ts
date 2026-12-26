@@ -5,7 +5,10 @@
 // Chase uniques count here, unlike the Loot tab's average: they're the reason
 // to chance (Mageblood on a Heavy Belt). Boss, league and recipe uniques
 // never come from a Chance Orb, and uniques you left out of the average stay
-// out. One rule replaces NeverSink's fixed chancing tiers in both games.
+// out. A base also counts when any one of those uniques is worth `chase` or
+// more (WOKEPOET-1049; 50 div, Guy 2026-12-26): Mageblood is too rare to lift
+// Heavy Belt's average to the line. Our rules replace NeverSink's fixed
+// chancing tiers in both games.
 import type { FilterBlock } from './parse'
 import type { EconomyGroup, PriceLookup } from './economy'
 import { DROP_WEIGHT, ECONOMY_GROUPS } from './economy'
@@ -13,6 +16,7 @@ import { addedBlock } from './rules'
 
 export const CHANCING_TYPE = 'woke->chancing'
 export const CHANCING_DIV = 2
+export const CHASE_DIV = 50
 
 export interface ChanceUnique { name: string, chaos: number, share: number }
 export interface ChanceBase {
@@ -58,21 +62,37 @@ export function chanceBases (lookup: PriceLookup, bases: Iterable<string>): Chan
   return out.sort((a, b) => b.avg - a.avg || a.base.localeCompare(b.base))
 }
 
-// What the rule shows: the bases at the line (in the list's unit), less the ones you switched
-// off, plus the ones under it you switched on (Guy 2026-12-18: "turn
+// A unique on the base is worth the chase line on its own (`uniques` is
+// dearest first). `chase` is in the list's unit.
+export const isChase = (c: ChanceBase, chase: number) => (c.uniques[0]?.chaos ?? 0) >= chase
+
+// Either trigger: the average reaches `line`, or one unique reaches `chase`.
+export const chancingQualifies = (c: ChanceBase, line: number, chase: number) => c.avg >= line || isChase(c, chase)
+
+// What the rules show: the bases either trigger picks, less the ones you
+// switched off, plus the others you switched on (Guy 2026-12-18: "turn
 // individually on off").
-export function chancingShown (list: readonly ChanceBase[], line: number, pick: { off: readonly string[], extra: readonly string[] }): ChanceBase[] {
+export function chancingShown (list: readonly ChanceBase[], line: number, chase: number, pick: { off: readonly string[], extra: readonly string[] }): ChanceBase[] {
   const off = new Set(pick.off)
   const extra = new Set(pick.extra)
-  return list.filter(c => c.avg >= line ? !off.has(c.base) : extra.has(c.base))
+  return list.filter(c => chancingQualifies(c, line, chase) ? !off.has(c.base) : extra.has(c.base))
 }
 
-// The rule: plain, unmirrored, uncorrupted copies of the picked bases, in
+// The rules: plain, unmirrored, uncorrupted copies of the picked bases, in
 // NeverSink's chancing green with its chancing sound (the store copies the
-// pack sound into the filter folder when it saves).
-export function chancingBlocks (picks: readonly ChanceBase[], lineText: string): FilterBlock[] {
+// pack sound into the filter folder when it saves). Bases with a chase unique
+// get their own rule, so the ground label tells them apart: a gold border and
+// a yellow map icon and beam.
+export function chancingBlocks (picks: readonly ChanceBase[], lineText: string, chase: { line: number, text: string }): FilterBlock[] {
+  return [
+    ...chancingBlock('chase', `bases worth chancing: a unique on them is worth ${chase.text} or more`, picks.filter(c => isChase(c, chase.line)), ['255', '200', '40', '255'], 'Yellow'),
+    ...chancingBlock('bases', `bases worth chancing: uniques on them average ${lineText} or more`, picks.filter(c => !isChase(c, chase.line)), ['0', '200', '80', '255'], 'Green')
+  ]
+}
+
+function chancingBlock (tier: string, comment: string, picks: readonly ChanceBase[], border: string[], mark: string): FilterBlock[] {
   if (!picks.length) return []
-  const b = addedBlock(CHANCING_TYPE, 'bases', `bases worth chancing: uniques on them average ${lineText} or more`, [
+  const b = addedBlock(CHANCING_TYPE, tier, comment, [
     { key: 'Mirrored', op: '', count: null, values: ['False'] },
     { key: 'Corrupted', op: '', count: null, values: ['False'] },
     { key: 'Rarity', op: '', count: null, values: ['Normal'] },
@@ -81,11 +101,11 @@ export function chancingBlocks (picks: readonly ChanceBase[], lineText: string):
   b.actions = [
     { key: 'SetFontSize', args: ['40'] },
     { key: 'SetTextColor', args: ['255', '255', '255', '255'] },
-    { key: 'SetBorderColor', args: ['0', '200', '80', '255'] },
+    { key: 'SetBorderColor', args: border },
     { key: 'SetBackgroundColor', args: ['0', '60', '25', '230'] },
     { key: 'CustomAlertSoundOptional', args: ['7chancing.mp3', '300'] },
-    { key: 'PlayEffect', args: ['Green', 'Temp'] },
-    { key: 'MinimapIcon', args: ['2', 'Green', 'Moon'] }
+    { key: 'PlayEffect', args: [mark, 'Temp'] },
+    { key: 'MinimapIcon', args: ['2', mark, 'Moon'] }
   ]
   return [b]
 }

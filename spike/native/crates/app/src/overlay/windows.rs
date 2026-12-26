@@ -155,6 +155,14 @@ impl Overlay {
             Told::Away(id) => { self.settings.borrow_mut().set_open(id, false); self.windows_changed(cx) }
             Told::Settings(id) => self.settings_at(serde_json::json!({ "widget": id }), cx),
             Told::ToGame => self.leave(cx),
+            // It closes, and the overlay stays. One that stays while you play stays now too.
+            Told::Back(id) => {
+                let closes = self.active && {
+                    let all = self.windows.read(cx);
+                    all.kind(id).is_some_and(|k| woke_settings::opens::alone().contains(&k)) || self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| all.goes(w))
+                };
+                if !closes { self.leave(cx) } else if !self.windows.update(cx, |w, cx| w.asks(id, cx)) { self.shut_own(id, cx) }
+            }
             Told::Noted => self.play.icons.update(cx, |p, cx| p.end_foot(cx)),
             Told::Notes => for n in self.windows.update(cx, |w, _| w.notes_left()) { self.note_left(n, cx) },
         }

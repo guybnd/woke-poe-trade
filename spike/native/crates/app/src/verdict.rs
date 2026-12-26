@@ -42,7 +42,7 @@ pub struct Judge {
 pub fn verdict(x: &Found, price: Option<f64>, line: f64) -> Option<Verdict> {
     let rule = x.rule.as_ref().is_some_and(Rule::goes) && x.source != Source::Net;
     let place = x.rule.as_ref().map_or("", |r| r.place.as_str());
-    if x.source == Source::Net { return Some(Verdict { mark: Mark::Shown, title: "Your filter would hide it, but it is worth more than your safety net line, so it shows.".into(), rule: false }) }
+    if x.source == Source::Net { return Some(Verdict { mark: Mark::Shown, title: "Your filter hides this, but it's worth more than your safety net, so it shows.".into(), rule: false }) }
     if x.hidden {
         let dear = price.is_some_and(|p| p >= line.min(10.));
         return Some(Verdict { mark: if dear { Mark::Dear } else { Mark::Hidden }, title: format!("Hidden by {place}.").into(), rule });

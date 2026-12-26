@@ -45,7 +45,7 @@ pub enum GameRun { #[default] Unknown, No, Since(f64) }
 /// `at`: when it was made. Kept on disk: the app may start again meanwhile.
 struct NewFile { file: String, at: f64, told: bool, shown: bool, /** From before this run of the app. */ recalled: bool }
 const NEW_FILES: &str = "new-filters.json";
-const RELOAD_STEPS: &str = "in Options › Game, press Reload next to Item Filter";
+const RELOAD_STEPS: &str = "press Reload next to Item Filter in Options › Game";
 #[derive(Default)]
 pub(crate) struct InGame {
     uses: GameFilter,
@@ -209,7 +209,7 @@ impl Filter {
         let Some(n) = self.new_file_mut() else { return };
         n.told = true;
         if n.shown || quiet { return }
-        cx.emit(FilterEvent::Steps(format!("Saved as a new filter file, which the game can't see yet: {RELOAD_STEPS}, then {last}.").into()));
+        cx.emit(FilterEvent::Steps(format!("New filter saved. To see it in game, {RELOAD_STEPS}, then {last}.").into()));
     }
     /// The steps on the end of a note that takes the place of theirs.
     pub fn new_file_hint(&self) -> Option<String> { (self.is_new_in_game() && self.new_file_steps().is_none()).then(|| format!("To use it, {RELOAD_STEPS}.")) }

@@ -550,8 +550,8 @@ impl InstantCard {
             } else { d })
             .children(change.map(|(ch, _)| div().placed("instant-change").child(change_text(ch.round(), &short)).tooltip(tip(format!("Change over the last {long}, from {from}")))))
             .child(div().placed("instant-badge").text_size(z(11.)).opacity(0.8).map(|d| if self.about.name() == "Chaos Orb" {
-                d.tooltip(tip("This is used to provide instant pricing without any delay. Chaos for divines trades in the game's Currency Exchange."))
-            } else { d.tooltip(tip("This is used to provide instant pricing without any delay. For live data, press Space")) }).child(if updated.is_empty() { "poe.ninja".into() } else { format!("poe.ninja, {updated}") }))
+                d.tooltip(tip("poe.ninja price. Chaos for divines trades in the game's Currency Exchange."))
+            } else { d.tooltip(tip("poe.ninja price. For live offers, press Space")) }).child(if updated.is_empty() { "poe.ninja".into() } else { format!("poe.ninja, {updated}") }))
             .into_any_element()
     }
 
@@ -710,7 +710,7 @@ impl NinjaVerdict {
         div().flex().flex_col().gap(px(6.))
             .child(div().flex().items_center().gap(px(8.)).num(SM).line_height(px(16.)).text_color(DIM)
                 .child(div().placed("ninja-badge").flex_none().text_size(XS).semibold().line_height(px(14.)).px(px(5.)).border_1().border_color(NINJA_BLUE).rounded(px(2.)).text_color(NINJA_BLUE)
-                    .child("POE.NINJA").tooltip(tip("This is used to provide instant pricing without any delay. For live data, press Enter")))
+                    .child("POE.NINJA").tooltip(tip("poe.ninja price. For live offers, press Enter")))
                 .child(if updated.is_empty() { "Cached price".into() } else { format!("Cached price, updated {updated}") }).child(div().flex_1())
                 .when_some(week, |d, (line, week, days)| d.child(div().w(px(32.)).flex_none().child(spark(line, 14.))).child(change_text(week.round(), &if days < WEEK { format!(" {days}d") } else { " 7d".into() }))))
             .child(div().flex().flex_wrap().items_baseline().gap_x(px(8.)).child(main)

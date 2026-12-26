@@ -137,4 +137,30 @@ describe('chancing bases (PoE 2, real data)', () => {
     expect(matchItem(doc, { ...ring, rarity: 'Magic' }).final?.block.type).not.toBe(CHANCING_TYPE)
     expect(validateFilter(doc).filter(e => e.block.type === CHANCING_TYPE).map(e => e.message)).toEqual([])
   })
+  it('one unique at 50 div shows the base under a higher average line (WOKEPOET-1049)', () => {
+    const l = lookups2({ exalt: EXALT, item: () => null, unique: n => n === 'Original Sin' ? 150 * DIVINE_CHAOS : 1, uniquesOn: b => own.bases?.().get(b) ?? [], restricted }).loot
+    const p = defaultPresets()
+    p.chancing.div = 500
+    const { doc } = composeFilter('#TYPE: 3-STRICT', {
+      presets: p,
+      rules: [],
+      edits: [],
+      buildRules: { ...DEFAULT_BUILD_RULES },
+      build: null,
+      moves: [],
+      safetyNet: { on: false, minChaos: 20 },
+      prices: { lookup: null, loot: null, safety: null, breakdown: null, chance: chanceBases(l, own.bases!().keys()), divine: DIVINE_CHAOS },
+      dustList: null,
+      heldBack: () => false,
+      stackHeld: () => false,
+      own,
+      ownBase: true,
+      game: 'poe2',
+      gameNames: d => keepGameNames(d, NAMES)
+    })
+    const ours = doc.blocks.filter(b => b.type === CHANCING_TYPE && !b.disabled)
+    expect(ours.map(b => b.tier)).toEqual(['chase'])
+    expect(ours[0].conditions.find(c => c.key === 'BaseType')!.values).toContain('Amethyst Ring')
+    expect(validateFilter(doc).filter(e => e.block.type === CHANCING_TYPE).map(e => e.message)).toEqual([])
+  })
 })

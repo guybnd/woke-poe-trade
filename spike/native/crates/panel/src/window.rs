@@ -34,7 +34,7 @@ impl Panel {
     /// Its listings are often for signed-in players only.
     fn warrant_hint(&self) -> Option<gpui::Div> {
         (self.item.info.ref_name == "Mercenary Warrant" && self.listings.is_none() && !self.web.builtin).then(|| div().mt(px(16.)).child(
-            note_box(INFO, '\u{f05a}', "Price-checking this item will most likely require you to enable the built-in browser and log in to your account.", vec![]).bg(WELL).border_color(WELL).py(px(8.)).pr(px(12.)).pl(px(8.)),
+            note_box(INFO, '\u{f05a}', "You'll likely need the built-in browser on and your account signed in.", vec![]).bg(WELL).border_color(WELL).py(px(8.)).pr(px(12.)).pl(px(8.)),
         ))
     }
     /// The game always copies the mods with their kinds. A text without those
@@ -104,6 +104,7 @@ impl Render for Panel {
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
+            .on_mouse_up_out(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .children(menu).children(unit_menu).children(online).children(item_menu).children(hover_card).children(runes_card).children(magic_menu).children(save).children(tour)
     }
 }
