@@ -408,13 +408,13 @@ fn poe2_tabs_are_picked_before_they_count() {
     assert_eq!((s.listed.listings.len(), &*s.left.as_ref().unwrap()[0].name, s.left.as_ref().unwrap()[0].chaos), (1, "~b/o 14 divine", 1000.));
 
     // Straight from Listed, with a way back. The dock's number goes with it, before the next sync.
-    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(600));
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(600));
     h.act(Do::CountTab { name: "Shop".into(), on: false });
     let n = until("the shop is out", &h, |s| s.note.is_some() && s.two.as_ref().is_some_and(|t| t.chaos == 400.) && s.listed.listings.is_empty()).note.as_ref().unwrap().n;
-    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(400));
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(400));
     h.act(Do::Undo(n));
     until("it's back", &h, |s| s.two.as_ref().is_some_and(|t| t.chaos == 600.) && s.listed.listings.len() == 1);
-    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(600));
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(600));
 
     // Later tabs go by their name, and say they're new; another total isn't compared with this one.
     let choice = app.sync.lock().unwrap()["tabChoice"].clone();
@@ -431,12 +431,12 @@ fn poe2_tabs_are_picked_before_they_count() {
     *app.sync.lock().unwrap() = third.clone();
     app.now.store(T0 + 2 * HOUR, SeqCst);
     all.told("poe2-stash", &third);
-    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(800) && g["netChaos"] == json!(200));
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(800) && g["netChaos"] == json!(200));
     h.act(Do::CountTab { name: "More".into(), on: false });
-    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(600) && g["netChaos"].is_null());
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(600) && g["netChaos"].is_null());
     h.act(Do::Shown(false));
     std::thread::sleep(Duration::from_millis(100));
-    file(&app, "net-worth/L-glance", |g| g["chaos"] == json!(600) && g["netChaos"].is_null());
+    file(&app, "net-worth-poe2/L-glance", |g| g["chaos"] == json!(600) && g["netChaos"].is_null());
 }
 
 /// PoE 2 keeps what came and went with each sync, as PoE 1 does with each read: also what is gone altogether, and what you bought.
