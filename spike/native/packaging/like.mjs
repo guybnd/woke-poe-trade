@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url'
 
 const MARK = 'Woke test build: made-up folders only, lock 3'
 const ID = 'io.github.guybnd.woke-poe-trade.native-test'
-const VERSIONS = { small: ['1.0.0', '1.0.1', '1.0.2', '1.0.3'], real: ['1.0.10', '1.0.11'], move: ['1.340.0', '1.341.0', '1.342.0'] }
-const BEFORE = { '1.0.1': '1.0.0', '1.0.2': '1.0.1', '1.0.3': '1.0.2', '1.0.10': '1.0.9', '1.0.11': '1.0.10', '1.341.0': '1.340.0', '1.342.0': '1.341.0' }
+const VERSIONS = { small: ['1.0.0', '1.0.1', '1.0.2', '1.0.3'], real: ['2.0.0', '2.0.1'], move: ['2.0.0', '2.0.1', '2.0.2'] }
+const BEFORE = { '1.0.1': '1.0.0', '1.0.2': '1.0.1', '1.0.3': '1.0.2', '2.0.1': '2.0.0', '2.0.2': '2.0.1' }
 /** Compiled or bundled on the PC that builds: the bytes may differ, the files are still counted. */
 const BUILT = /^(woke-app\.exe|woke-start\.exe|THIRD_PARTY_NOTICES\.txt|page\/(THIRD_PARTY_NOTICES\.txt|index\.html|assets))$/
 

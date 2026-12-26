@@ -18,7 +18,7 @@ use woke_install::identity::Identity;
 use woke_install::win;
 
 /// The stand-in for this app twice, and the real one.
-pub const VERSIONS: [&str; 3] = ["1.340.0", "1.341.0", "1.342.0"];
+pub const VERSIONS: [&str; 3] = ["2.0.0", "2.0.1", "2.0.2"];
 pub const TODAY: &str = "move/fake-today.exe";
 const LIST: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -275,7 +275,7 @@ fn there_and_back(p: &Pc) -> Got {
     let (same, other) = p.as_it_was(&was, 20);
     check(Moving, 0, CLICK, p.todays_in() && opened && same, &format!("opened {opened} {other}"));
     let skip = std::fs::read_to_string(p.skip()).unwrap_or_default();
-    check(Moving, 0, NOTE, told && skip.contains("1.999.999") && files(&p.todays_data(), &["woke-rollback.json"]) == was.data, &format!("{} {text}", skip.replace('\n', " ")));
+    check(Moving, 0, NOTE, told && skip.contains("99.0.0") && files(&p.todays_data(), &["woke-rollback.json"]) == was.data, &format!("{} {text}", skip.replace('\n', " ")));
 
     let mut tries = vec![];
     for v in &VERSIONS[..2] { p.gives(v, 100); tries.push(p.found().err().unwrap_or("it came".into())) }

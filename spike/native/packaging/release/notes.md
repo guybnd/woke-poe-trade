@@ -1,3 +1,5 @@
+**Version 2.0.0, made for PoE 1: 3.30 · PoE 2: 1.0**
+
 **Woke PoE Trade is rebuilt from the ground up**, for PoE 1 and PoE 2. It comes as a normal update, brings your things along, and the download is a little over half the size.
 
 ### What you need to do
@@ -11,7 +13,7 @@
 Settings › Install & updates › **The app before this one: Go back**, or a right-click on the icon by the clock. It changes over once Path of Exile is closed, and you find the old app as you left it. If the new app doesn't start on your PC, the old one comes back by itself.
 
 - **For 14 days this needs no download and no internet.** After that the old app may have to be downloaded again first (153 MB). Without internet that fails, and the new app stays as it is.
-- What you change or record in the new app stays there. After going back, the old app doesn't update until you press Undo beside "Skipping 1.999.999" on the same page.
+- What you change or record in the new app stays there. After going back, the old app doesn't update until you press Undo beside "Skipping 99.0.0" on the same page.
 - **If you come to the new app again,** the old app's settings win: hotkeys, notes, regexes, saved searches, builds list and loot filter settings are as they are in the old app then, and what you had changed in the new one is replaced. It isn't deleted: it is kept in a folder named "before-import-…" with the app's files. What the new app recorded is added to the old app's: trades, sessions, deaths, Net worth history and price history.
 
 ### Did you ever turn on "Record all key presses"?

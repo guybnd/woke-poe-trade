@@ -48,28 +48,28 @@ mod it {
 
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     const SMALL: [&str; 4] = ["1.0.0", "1.0.1", "1.0.2", "1.0.3"];
-    const OLD: &str = "1.0.10";
-    const NEW: &str = "1.0.11";
+    const OLD: &str = "2.0.0";
+    const NEW: &str = "2.0.1";
     /// Longer than the updater waits before it looks again whether it may restart.
     const LOOKS_AGAIN: u64 = 75;
 
     /// What a whole run checks with the real app. One of these that never came is "not run".
     pub const PLAN: [(Part, u8, &str); 26] = [
         (Installer, 0, "the build is the locked test build"),
-        (Installer, 0, "setup installs 1.0.10 and opens it"),
+        (Installer, 0, "setup installs 2.0.0 and opens it"),
         (Installer, 0, "every folder it uses is the test build's own"),
         (Installer, 1, "it finds the stand-in for PoE 1"),
         (Installer, 2, "it finds the stand-in for PoE 2"),
-        (Updates, 0, "1.0.11 is fetched from the feed on this PC, only what changed"),
+        (Updates, 0, "2.0.1 is fetched from the feed on this PC, only what changed"),
         (Updates, 1, "no restart while the stand-in for PoE 1 runs"),
         (Updates, 2, "no restart while the stand-in for PoE 2 runs"),
-        (Updates, 0, "Restart now opens 1.0.11"),
+        (Updates, 0, "Restart now opens 2.0.1"),
         (Updates, 0, "files that didn't change are shared by both versions"),
         (Updates, 0, "after a minute it counts as good"),
         (Updates, 1, "the PoE 1 setting that was changed is still there"),
         (Updates, 2, "the PoE 2 setting that was changed is still there"),
-        (Previous, 0, "back on 1.0.10 without a connection"),
-        (Previous, 0, "1.0.11 doesn't come back by itself"),
+        (Previous, 0, "back on 2.0.0 without a connection"),
+        (Previous, 0, "2.0.1 doesn't come back by itself"),
         (Previous, 1, "the PoE 1 setting that was changed is still there"),
         (Previous, 2, "the PoE 2 setting that was changed is still there"),
         (Startup, 0, "on: the entry is in Windows' start-up list"),
@@ -390,7 +390,7 @@ mod it {
         app.ask(json!({ "op": "restart-now" }), 5);
         let new = until(60, || app.up().last().is_some_and(|u| u.0 == NEW));
         check(PLAN[8].0, 0, PLAN[8].2, new && root.state().current == Some(v(NEW)), &format!("{:?}", app.up().last()));
-        if !new { return Err("1.0.11 didn't open".into()) }
+        if !new { return Err("2.0.1 didn't open".into()) }
         if mode() != Mode::Rest {
         match shared(&root) { Ok((all, files)) => check(PLAN[9].0, 0, PLAN[9].2, all, &files), Err(e) => check(PLAN[9].0, 0, PLAN[9].2, false, &e) }
         say("  A minute's wait: a new version must run that long");
@@ -399,7 +399,7 @@ mod it {
         kept(Updates, 11);
 
         // ---------- Back ----------
-        stage("Going back to 1.0.10, with the feed off");
+        stage("Going back to 2.0.0, with the feed off");
         feed.off.store(true, Relaxed);
         app.ask(json!({ "op": "rollback-start" }), 10);
         let ready = until(60, || root.state().ready.is_some_and(|r| r.back) || app.up().last().is_some_and(|u| u.0 == OLD));

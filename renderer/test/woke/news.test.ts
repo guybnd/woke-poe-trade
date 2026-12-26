@@ -46,7 +46,7 @@ describe("What's new lines", () => {
       expect(n.since, n.id).toMatch(/^\d+\.\d+\.\d+$/)
       const v = num(n.since.split('.').map(Number))
       // The native app's own numbers (spike/native/packaging/release/README.md): newest of all.
-      if (/^1\.9\d\d\.\d+$/.test(n.since)) { expect(v, n.id).toBeLessThanOrEqual(prev); prev = v; continue }
+      if (/^([2-9]|\d\d+)\.\d+\.\d+$/.test(n.since)) { expect(v, n.id).toBeLessThanOrEqual(prev); prev = v; continue }
       expect(v, `${n.id}: since ${n.since} is past the next release (${app} + 1)`).toBeLessThanOrEqual(num([major, league, patch + 1]))
       // Newest at the top: a new line goes first, with the next release.
       expect(v, `${n.id}: since ${n.since} is newer than the line above it`).toBeLessThanOrEqual(prev)
@@ -65,10 +65,10 @@ describe("What's new lines", () => {
     expect(newsExpired('1.330.21', '2.0.1')).toBe(true)
     expect(newsExpired('1.331.1', '1.330.21')).toBe(false)
     // The native app's lines show there, and never in the app before it.
-    expect(newsExpired('1.900.0', '1.330.47')).toBe(true)
-    expect(newsExpired('1.900.0', '1.900.1')).toBe(false)
-    expect(newsExpired('1.900.0', '1.900.2')).toBe(true)
-    expect(newsExpired('1.330.47', '1.900.0')).toBe(false)
+    expect(newsExpired('2.0.0', '1.330.47')).toBe(true)
+    expect(newsExpired('2.0.0', '2.0.1')).toBe(false)
+    expect(newsExpired('2.0.0', '2.0.2')).toBe(true)
+    expect(newsExpired('1.330.47', '2.0.0')).toBe(false)
     // Not a release: the fake app, or before the app says its version.
     expect(newsExpired('1.330.21', '0.0.0-test')).toBe(false)
     expect(newsExpired('1.330.21', '0.0.00000')).toBe(false)

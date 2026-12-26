@@ -35,7 +35,7 @@ jobs:
   announce:
     # The native app becomes the latest release while only some players get it. Its post is started
     # by hand once everybody can have it (spike/native/packaging/release/rollout.mjs announce).
-    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.release.tag_name, 'v1.9')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v1.')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

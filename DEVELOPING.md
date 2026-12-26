@@ -297,8 +297,10 @@ break in the app itself. The releases before this scheme are 0.1.0 to 0.4.3;
 1.330.0 sorts after them, so installs update as usual.
 
 The release workflow refuses a version that doesn't follow this, and the
-game patch for saved search stamps (`GAME_PATCH` in
-`renderer/src/web/woke/shared/library.ts`) moves with the middle number.
+game patch for saved search stamps (`renderer/src/web/woke/shared/leagues.json`)
+moves with the middle number. The native app has its own numbers, from 2.0.0
+on, with the leagues beside them as a label from that same file
+(`spike/native/packaging/release/README.md`).
 
 `npm run package` in `main/` unpacks the OCR files (`main/ocr-files`, Brotli,
 hashes in `manifest.json`) into `main/build/cv-ocr` first
@@ -344,4 +346,4 @@ By hand, once the league is out (one Event Horizon ticket each):
 - [ ] Mechanics cheat sheets and the Betrayal board (`woke/mechanics/`), boss areas (`woke/shared/boss-areas.ts`) and essences (`woke/essence-scan/essences.ts`) when the league changes them.
 - [ ] The last league's poe.ninja history file into the investment tool, once poe.ninja posts it.
 - [ ] Code that only a release ships (the four items above, client_strings.js): tag a patch release.
-- [ ] The league's first release: `<major>.<league>.0` (see **Version numbers**), and `GAME_PATCH` to the league's patch.
+- [ ] The league's first release: `<major>.<league>.0` (see **Version numbers**), and the league's patch in `renderer/src/web/woke/shared/leagues.json`.

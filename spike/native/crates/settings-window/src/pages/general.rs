@@ -405,7 +405,7 @@ pub fn install(_: bool) -> Page {
     let restart = move |waits: fn(&See) -> bool| ask("Restart now", "app-restart").when(move |see| waits(see) && restarts(see));
     Page::new("").ask("setup-prefs", Value::Null).ask("rollback-state", Value::Null)
         .part("Updates", vec![
-            Row::note("version", "Version").words("check for updates").status(|see| text(&see.facts()["update"]["text"]).trim_end_matches('.').into())
+            Row::note("version", "Version").words("check for updates").shown(|_| format!("Made for {}", woke_feature::facts::made_for())).status(|see| text(&see.facts()["update"]["text"]).trim_end_matches('.').into())
                 .tag(|see| { let u = &see.facts()["update"]; if text(&u["text"]).starts_with("Up to date") { UP } else if u["checking"] == true || text(&u["text"]).starts_with("Checking") || text(&u["text"]).starts_with("Downloading") { DIM } else if text(&u["text"]).starts_with("Couldn't") { WARN } else { ACCENT } })
                 .before(|see| text(&see.docs.app["version"]).into())
                 .beside(ask("Install now", "update-install").main().when(|see| see.facts()["update"]["install"] == true))
@@ -478,6 +478,7 @@ fn about_block(see: &See, hands: &Hands) -> AnyElement {
     let version = text(&see.docs.app["version"]).to_string();
     div().flex().flex_col().items_center().w_full().pt(px(8.)).pb(px(24.)).body(MD).text_color(FG)
         .child(picture(&format!("app-icons/{icon_id}.png"), 48.)).child(div().text_size(LG).child("Woke PoE Trade")).child(div().relative().children(word(|| version.clone())).child(format!("Version {version}")))
+        .child(div().text_color(DIM).child(format!("Made for {}", woke_feature::facts::made_for())))
         .child(div().flex().text_color(DIM).child("Built on\u{a0}").child(says_link("apt", "Awakened PoE Trade", Do::Link("https://github.com/SnosMe/awakened-poe-trade".into()), hands).border_b_1().border_color(DIM)).child("\u{a0}by SnosMe"))
         .child(div().text_color(DIM).text_center().child("Unofficial fan project, not affiliated with or endorsed by Grinding Gear Games"))
         .child(div().flex().flex_wrap().justify_center().gap(px(8.)).pt(px(2.)).child(lined("notes", "Release notes", Do::Link("https://github.com/guybnd/woke-poe-trade/releases".into()))).child(lined("report", "Report a bug on GitHub", Do::Ask("report", Value::Null)))

@@ -81,7 +81,7 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
   const cases = {
     zones,
     lines: lines.map(l => [l, parseLogLine(l)]),
-    expired: ['1.330.45', '1.330.46', '1.330.47', '1.330.48', '1.330.49', '1.331.0', '1.331.1', '1.900.0', '1.900.1', '1.900.2', '0.0.0-test'].map(v => [v, news.filter(n => !newsExpired(n.since, v)).map(n => n.id)]),
+    expired: ['1.330.45', '1.330.46', '1.330.47', '1.330.48', '1.330.49', '1.331.0', '1.331.1', '2.0.0', '2.0.1', '2.0.2', '0.0.0-test'].map(v => [v, news.filter(n => !newsExpired(n.since, v)).map(n => n.id)]),
     groups: groupNews(news as any).map(g => [g.key, g.name, g.topic ?? null, g.lines.map(n => n.id)]),
     pins: [null, 'nope', '{}', JSON.stringify([
       { id: 'a', kind: 'dock', title: 'A', opacity: 5, spots: { town: { x: 150, y: 10 }, field: { x: 'x' } }, data: { id: 'run-timer', n: 3 } },

@@ -63,6 +63,13 @@ static RUNS: OnceLock<String> = OnceLock::new();
 /// app the file was written by. Called once, before anything asks for the facts.
 pub fn runs(version: String) { let _ = RUNS.set(version); }
 
+/// The leagues this version was made for: "PoE 1: 3.30 · PoE 2: 1.0". Not how new the game data is, which the app
+/// fetches by itself. The one place that says it is the file; a new league changes it there.
+pub fn made_for() -> &'static str {
+    static S: OnceLock<String> = OnceLock::new();
+    S.get_or_init(|| { let l: HashMap<String, String> = serde_json::from_str(include_str!("../../../../../renderer/src/web/woke/shared/leagues.json")).expect("the leagues"); format!("PoE 1: {} · PoE 2: {}", l["poe1"], l["poe2"]) })
+}
+
 impl Facts {
     pub fn of(game: Game) -> &'static Facts {
         static F: [OnceLock<Facts>; 2] = [OnceLock::new(), OnceLock::new()];

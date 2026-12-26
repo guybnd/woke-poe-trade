@@ -2,7 +2,7 @@
   <div :class="$style.page">
     <w-setting-section title="Updates">
       <!-- The one place for the version and updates; About links here. -->
-      <w-setting-row label="Version" data-setting="Check for updates">
+      <w-setting-row label="Version" data-setting="Check for updates" show-hint :hint="`Made for PoE 1: ${LEAGUES.poe1} · PoE 2: ${LEAGUES.poe2}`">
         <span class="w-num">{{ prefs?.version ?? '…' }}</span>
         <span v-if="status" :class="[$style.status, status.tone === 'error' ? $style.statusBad : status.tone === 'ok' ? $style.statusOk : status.tone === 'busy' ? $style.statusBusy : $style.statusNew]" role="status" data-update-status>
           <i v-if="status.tone === 'ok'" class="fas fa-check" />{{ status.text }}
@@ -73,6 +73,7 @@ import { Host } from '@/web/background/IPC'
 import RollbackRows from '../app/RollbackRows.vue'
 import { openDiscord, openReportDialog } from '../app/report'
 import { inNativeApp } from '../shared/native'
+import LEAGUES from '../shared/leagues.json'
 
 interface Prefs {
   version: string

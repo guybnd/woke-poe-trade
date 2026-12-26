@@ -15,9 +15,14 @@ the words `publish native <version>` typed behind it. Each release needs Guy's y
 
 ## The number
 
-**1.900.0**, then 1.900.1 and so on. Today's updater only takes a higher number than its own, and after going back it
-skips everything up to 1.999.999. Today's app counts `1.<league>.<patch>`: 1.330 now, 1.331 with the next league, 1.400
-with a 4.0. 1.900 is above all of those and below the skip. `release.yml` refuses 1.9xx, `make.sh` refuses anything else.
+**2.0.0**. Fixes are 2.0.1, 2.0.2 and so on, a bigger update is 2.1.0. The leagues aren't in the number but beside it, as
+a label: "PoE 1: 3.30 · PoE 2: 1.0", the leagues this version was made for. It says nothing about how new the game data
+is, which the app fetches by itself. The label comes from `renderer/src/web/woke/shared/leagues.json`; a new league
+changes it there, and `rollout.mjs` refuses notes that don't start with the version and that label.
+
+Today's app has 1.x and never gets a higher first number: `release.yml` refuses anything else and starts for `v1.` tags
+only. `make.sh`, `native-release.yml` and `rollout.mjs` take 2.0.0 and up. Whoever goes back to today's app has it skip
+everything up to 99.0.0 (`skip` in `../real.json`), so no version of this one comes in by itself.
 
 ## Native's own updates
 
@@ -49,9 +54,9 @@ So there are two shares, one for each app, and `stop` sets both to 0.
    only what has a file there, and then runs the chosen branch's own. Nothing else has to be on master.
    For a tag, GitHub runs the workflows of the tag's own commit: those of this branch leave native's tags alone, and
    `rollout.mjs` looks before it makes the tag.
-3. A dry run: `gh workflow run native-release.yml --ref native-release-prep -f version=1.900.0`. Nothing is kept.
-4. The same with `-f words="publish native 1.900.0"`: it signs the build record and keeps the files with the run.
-5. `gh run download <run> -n native-release -D <folder>`, then `$R testers <folder> --word "publish native 1.900.0"`:
+3. A dry run: `gh workflow run native-release.yml --ref native-release-prep -f version=2.0.0`. Nothing is kept.
+4. The same with `-f words="publish native 2.0.0"`: it signs the build record and keeps the files with the run.
+5. `gh run download <run> -n native-release -D <folder>`, then `$R testers <folder> --word "publish native 2.0.0"`:
    a **pre-release** with the setup, and the feed. No app looks at it. It refuses files GitHub has no record of building.
    `gh` must be signed in as a person with the `workflow` scope: a workflow's own token may not make a release of a
    commit whose workflows differ from master's.
@@ -61,13 +66,13 @@ Then by hand, each line first without `--word`:
 ```sh
 R="node spike/native/packaging/release/rollout.mjs"
 $R status
-$R today 1.900.0 20  --word "publish native 1.900.0"   # native becomes "latest" here
-$R today 1.900.0 50  --word "publish native 1.900.0"
-$R today 1.900.0 100 --word "publish native 1.900.0"
-$R announce 1.900.0  --word "publish native 1.900.0"   # refuses below 100
+$R today 2.0.0 20  --word "publish native 2.0.0"   # native becomes "latest" here
+$R today 2.0.0 50  --word "publish native 2.0.0"
+$R today 2.0.0 100 --word "publish native 2.0.0"
+$R announce 2.0.0  --word "publish native 2.0.0"   # refuses below 100
 ```
 
-Any other share works the same way (`today 1.900.0 5`). From 20 on, the front page's and README's Download leads to
+Any other share works the same way (`today 2.0.0 5`). From 20 on, the front page's and README's Download leads to
 native too: a setup run by hand never asks for a share. The website's Download page names today's version until
 master has the release day's texts (branch `native-release-day`).
 
@@ -87,15 +92,15 @@ players report the same crash.
 ## When it goes wrong
 
 ```sh
-$R stop 1.900.0     --word "publish native 1.900.0"    # nobody new gets it, from either app
-$R withdraw 1.900.0 --word "publish native 1.900.0"    # also: 1.330.47 is "latest" again, and Download leads to it
+$R stop 2.0.0     --word "publish native 2.0.0"    # nobody new gets it, from either app
+$R withdraw 2.0.0 --word "publish native 2.0.0"    # also: 1.330.47 is "latest" again, and Download leads to it
 ```
 
 Neither takes native away from who has it. For them:
 
 - **A better one, under a higher number.** Also when the better one is the code from before: an app never goes to a lower
-  number by itself. `make.sh 1.900.1 <folder> 1.900.0` (or the workflow with "before" filled in), then
-  `testers`, `native 1.900.1 20` and `100`, and only then `today 1.900.1 <share>`. The order is held by the script.
+  number by itself. `make.sh 2.0.1 <folder> 2.0.0` (or the workflow with "before" filled in), then
+  `testers`, `native 2.0.1 20` and `100`, and only then `today 2.0.1 <share>`. The order is held by the script.
 - **Back by hand**: Settings › Install & updates, or the icon by the clock.
 - A version that ends badly three times in its first minute goes back by itself.
 

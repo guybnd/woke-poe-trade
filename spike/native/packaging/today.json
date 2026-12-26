@@ -16,6 +16,6 @@
     "setup": "Woke-PoE-Trade-Setup-{version}.exe",
     "oldest": "1.330.10",
     "newest": "1.330.47",
-    "skip": "1.999.999"
+    "skip": "99.0.0"
   }
 }

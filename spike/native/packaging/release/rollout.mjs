@@ -8,7 +8,7 @@
 //   rollout.mjs withdraw <version>            stop, and the last of today's app is GitHub's "latest" again
 //   rollout.mjs announce <version>            the Discord post; refuses below 100
 //
-//   --word "publish native 1.900.0"           do it. The words name the version, so an old line does nothing.
+//   --word "publish native 2.0.0"           do it. The words name the version, so an old line does nothing.
 //   --at <folder>                             a stand-in for GitHub on this PC (stand-in.mjs serves it)
 //
 // Needs `gh`, signed in as somebody who may write to the repository, but for --at.
@@ -37,8 +37,8 @@ const github = {
   /** The new tag's commit has to know that native's tags are no releases of today's app, or pushing it would start one. */
   ready (commit) {
     const at = (f) => run('git', ['show', `${commit}:.github/workflows/${f}`])
-    if (!at('release.yml').includes("'!v1.9[0-9][0-9].*'")) stop(`release.yml of ${commit} would build today's app for a native tag`)
-    if (!at('discord-release.yml').includes("startsWith(github.event.release.tag_name, 'v1.9')")) stop(`discord-release.yml of ${commit} would post as soon as native is "latest"`)
+    if (!at('release.yml').includes("\n      - 'v1.*'\n")) stop(`release.yml of ${commit} would build today's app for a native tag`)
+    if (!at('discord-release.yml').includes("|| startsWith(github.event.release.tag_name, 'v1.')")) stop(`discord-release.yml of ${commit} would post as soon as native is "latest"`)
   },
   /** GitHub's own record that its machine built this very file: what README and SECURITY.md promise. */
   signed (file) {
@@ -98,7 +98,7 @@ const share = (yml) => { const s = /^stagingPercentage: (\d+)$/m.exec(yml)?.[1];
 const inFeed = () => { const t = place.feed(); return t && JSON.parse(t) }
 const number = (s) => /^\d+$/.test(s ?? '') && Number(s) <= 100 ? Number(s) : stop(`"${s}" isn't a share from 0 to 100`)
 const native = (v) => {
-  if (!/^1\.\d+\.\d+$/.test(v ?? '') || !older(who.over.newest, v) || !older(v, who.over.skip)) stop(`"${v}" isn't a version of native`)
+  if (!/^\d+\.\d+\.\d+$/.test(v ?? '') || !older(who.over.newest, v) || !older(v, who.over.skip)) stop(`"${v}" isn't a version of native`)
   return place.release(v) ?? stop(`${v} isn't out, not even for testers`)
 }
 /** What is to be done, in words and as a step. */
@@ -132,6 +132,8 @@ switch (what) {
     if (list.before && !place.release(list.before)) stop(`${list.before}, which it says comes before it, isn't out`)
     if (inFeed() && !list.before) stop('native is out already, and this one names no version before it: nobody could go back')
     const commit = at ? 'this PC' : fs.readFileSync(path.join(a, 'commit.txt'), 'utf8').trim(), notes = path.join(ROOT, 'spike/native/packaging/release/notes.md')
+    const l = JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/src/web/woke/shared/leagues.json'))), head = `**Version ${v}, made for PoE 1: ${l.poe1} · PoE 2: ${l.poe2}**`
+    if (!at && !fs.readFileSync(notes, 'utf8').startsWith(head)) stop(`notes.md doesn't start with ${head}`)
     place.ready(commit)
     for (const f of fs.readdirSync(a).filter(f => /\.(exe|pack)$/.test(f))) if (!place.signed(path.join(a, f))) stop(`GitHub has no record of building ${f}. Only what native-release.yml built and signed goes out`)
     step(`a pre-release v${v} of ${commit.slice(0, 9)} with ${fs.readdirSync(a).length} files. Today's app doesn't look at pre-releases.`, () => place.create(v, a, fs.readdirSync(a), notes, commit))

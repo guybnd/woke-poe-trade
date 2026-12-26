@@ -82,8 +82,8 @@ Programs\woke-poe-trade-new, -left, -moving.json, -mend.exe    only while files 
   kept folder isn't whole, today's own setup does it: the one in its updater's folder, or a download.
   Who had a version before 1.330.10, or the portable one, gets 1.330.47: older ones can't leave updates alone.
 - **Then**: `woke-rollback.json`, the one file written in today's data, tells today's app to skip
-  updates up to 1.999.999, so no later version of this one comes in by itself. The player undoes that in today's app:
-  Settings › Install & updates, Undo beside "Skipping 1.999.999".
+  updates up to 99.0.0, so no later version of this one comes in by itself. The player undoes that in today's app:
+  Settings › Install & updates, Undo beside "Skipping 99.0.0".
   Who comes again has today's settings brought over anew, and this app's own history joined to them.
 - What can't come along: the sign-in for pathofexile.com, which is in the browser's own store.
   What doesn't go back: anything changed or recorded in this app.

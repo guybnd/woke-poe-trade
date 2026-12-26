@@ -26,8 +26,8 @@ fn three(v: &str) -> Option<[u32; 3]> {
 /// A new league starts the count again; a version that isn't a release ends nothing.
 pub fn expired(since: &str, version: &str) -> bool {
     match (three(version), three(since)) {
-        // A line of this app isn't news in the one before it, whose numbers end below 1.900.0.
-        (Some(v), Some(s)) if v[0] == 1 && s[0] == 1 && v[1] < 900 && s[1] >= 900 => true,
+        // A line of this app isn't news in the one before it, whose numbers all start with 1.
+        (Some(v), Some(s)) if v[0] == 1 && s[0] >= 2 => true,
         (Some(v), Some(s)) if v[0] != 0 => if v[..2] == s[..2] { v[2] >= s[2] + RELEASES } else { v[..2] > s[..2] && v[2] >= RELEASES - 1 },
         _ => false,
     }
@@ -208,6 +208,7 @@ impl Tool for WhatsNew {
             div().children(head).children(list)
         }).collect();
         if let Some(n) = worth { out.push(div().child(ink.col(6.).pl(ink.px(16.)).child(line(n, Some(name(&n.wm_type, &n.name, Some("Worth knowing"))), note(ink, &n.note, key.as_deref()).into_any_element())))) }
+        if !groups.is_empty() { out.push(div().pl(ink.px(16.)).text_size(ink.px(11.5)).text_color(FAINT).child(format!("Version {}, made for {}", w.facts.version, super::super::facts::made_for()))) }
         ink.col(6.).px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(8.)).children(out.into_iter().enumerate().map(|(i, d)| d.when(i > 0, |d| d.border_t_1().border_color(LINE_SOFT).pt(ink.px(6.))))).into_any_element()
     }
     fn changed(&mut self, w: &mut World) { self.pick(w) }

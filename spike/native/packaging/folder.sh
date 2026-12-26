@@ -142,15 +142,15 @@ for (const l of require("fs").readFileSync(0, "utf8").split("\n")) { let m; try 
   # An update as most are: only the program differs.
   { cat "$work/real/woke-app.exe"; printf next; } > "$work/app-next.exe"
   set=(--who "$here/test.json" --bin "$work/real" --page "$root/renderer/dist" --assets "$native/out/assets" --data "$root/renderer/public")
-  "$here/build.sh" "${set[@]}" --version 1.0.10 --before 1.0.9 --out "$work/versions/1.0.10"
-  "$here/build.sh" "${set[@]}" --version 1.0.11 --before 1.0.10 --app "$work/app-next.exe" --out "$work/versions/1.0.11"
+  "$here/build.sh" "${set[@]}" --version 2.0.0 --out "$work/versions/2.0.0"
+  "$here/build.sh" "${set[@]}" --version 2.0.1 --before 2.0.0 --app "$work/app-next.exe" --out "$work/versions/2.0.1"
 
   stage "what moves in from the made-up today's app: the stand-in's two versions and the app"
   set=(--who "$here/move.json" --out)
   mkdir -p "$work/versions/move" "$work/q" "$work/r"; cp "$work"/few/{woke-start,fake-app}.exe "$work/q/"; echo made up > "$work/r/a.txt"
-  "$here/build.sh" "${set[@]}" "$work/versions/move/1.340.0" --version 1.340.0 --bin "$work/q" --app "$work/q/fake-app.exe" --page "$work/r"
-  "$here/build.sh" "${set[@]}" "$work/versions/move/1.341.0" --version 1.341.0 --before 1.340.0 --bin "$work/q" --app "$work/q/fake-app.exe" --page "$work/r"
-  "$here/build.sh" "${set[@]}" "$work/versions/move/1.342.0" --version 1.342.0 --before 1.341.0 --bin "$work/real" --app "$work/real/woke-app.exe" --page "$root/renderer/dist" --assets "$native/out/assets" --data "$root/renderer/public"
+  "$here/build.sh" "${set[@]}" "$work/versions/move/2.0.0" --version 2.0.0 --bin "$work/q" --app "$work/q/fake-app.exe" --page "$work/r"
+  "$here/build.sh" "${set[@]}" "$work/versions/move/2.0.1" --version 2.0.1 --before 2.0.0 --bin "$work/q" --app "$work/q/fake-app.exe" --page "$work/r"
+  "$here/build.sh" "${set[@]}" "$work/versions/move/2.0.2" --version 2.0.2 --before 2.0.1 --bin "$work/real" --app "$work/real/woke-app.exe" --page "$root/renderer/dist" --assets "$native/out/assets" --data "$root/renderer/public"
   cp "$work/few/fake-today.exe" "$work/versions/move/"
 
   stage "the folder"

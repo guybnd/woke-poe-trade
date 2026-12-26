@@ -1,6 +1,6 @@
 // The whole rollout on this PC, with 100 players whose apps ask as today's does: its own updater
 // (electron-updater, from main/node_modules), one place in the line each. Nothing is installed.
-//   node packaging/release/try.mjs <main/node_modules> <folder of packaging/today.sh with 1.900.0, 1.900.1 and 1.900.2> <folder with today's setup and latest.yml>
+//   node packaging/release/try.mjs <main/node_modules> <folder of packaging/today.sh with 2.0.0, 2.0.1 and 2.0.2> <folder with today's setup and latest.yml>
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -41,7 +41,7 @@ const made = node(path.join(here, 'stand-in.mjs'), 'new', at, who, todays)
 if (made.status) { console.error(made.stderr); process.exit(1) }
 const server = spawn(process.execPath, [path.join(here, 'stand-in.mjs'), 'serve', at], { stdio: 'inherit' })
 await new Promise(r => setTimeout(r, 800))
-const A = '1.900.0', B = '1.900.1', C = '1.900.2', set = (v) => path.join(sets, v)
+const A = '2.0.0', B = '2.0.1', C = '2.0.2', set = (v) => path.join(sets, v)
 try {
   await reaches('before anything', A, 0)
   const state = () => ['state.json', 'native.json'].map(f => fs.existsSync(path.join(at, f)) ? fs.readFileSync(path.join(at, f), 'utf8') : '').join() + fs.readdirSync(path.join(at, 'releases'))
@@ -49,7 +49,7 @@ try {
   check('without the words nothing changes, and it says what it would do', dry.status === 0 && dry.stdout.includes('Nothing was changed') && state() === was, dry.stdout + dry.stderr)
   refuses('the wrong words', 'testers', set(A), '--word', 'publish'); refuses("another version's words", 'testers', set(A), '--word', `publish native ${B}`)
   check('nor with the wrong words', state() === was)
-  fs.writeFileSync(path.join(at, 'unsigned.txt'), 'Woke-PoE-Trade-Setup-1.900.0.exe')
+  fs.writeFileSync(path.join(at, 'unsigned.txt'), 'Woke-PoE-Trade-Setup-2.0.0.exe')
   refuses('a file GitHub has no build record of', 'testers', set(A), '--word', `publish native ${A}`); check('nor then', state() === was)
   fs.rmSync(path.join(at, 'unsigned.txt'))
   refuses('a version that isn\'t out', 'today', A, '20', '--word', `publish native ${A}`)

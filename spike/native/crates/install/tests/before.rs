@@ -37,7 +37,7 @@ impl Pc {
         let (dir, who) = (Dir::new(), who());
         let b = Beside::of(&who, &dir.0);
         for f in ["Woke PoE Trade.exe", "resources/app.asar", "resources/elevate.exe", "locales/en-US.pak", "Uninstall Woke PoE Trade.exe", "icudtl.dat"] { put(&b.root.join(f), format!("today's {f}")) }
-        for f in ["Woke PoE Trade.exe", "install.json", "state.json", "Uninstall.exe", "versions/1.340.0/woke-app.exe"] { put(&b.new.join(f), format!("native's {f}")) }
+        for f in ["Woke PoE Trade.exe", "install.json", "state.json", "Uninstall.exe", "versions/2.0.0/woke-app.exe"] { put(&b.new.join(f), format!("native's {f}")) }
         Pc { dir, who, b }
     }
     fn root(&self) -> Root { Root(self.b.root.clone()) }
@@ -156,10 +156,10 @@ fn feed(text: &str) -> Fake { Fake { files: [(who().over.unwrap().feed, text.as_
 #[test]
 fn only_a_version_that_is_still_given_out() {
     let over = who().over.unwrap();
-    let ask = |t: &str| may_come(&feed(t), &over, v("1.340.0"));
-    for yes in ["version: 1.340.0\n", "version: 1.340.0\nstagingPercentage: 5\n", "version: '1.340.1'\nstagingPercentage: 100\n", "version: 1.340.0\nstagingPercentage: 0.5\n"] { assert_eq!(ask(yes), Ok(()), "{yes}") }
-    for no in ["version: 1.340.0\nstagingPercentage: 0\n", "version: 1.330.47\n", "<html>", ""] { assert!(ask(no).is_err(), "{no}") }
-    assert!(may_come(&Fake::default(), &over, v("1.340.0")).unwrap_err().contains("another time"));
+    let ask = |t: &str| may_come(&feed(t), &over, v("2.0.0"));
+    for yes in ["version: 2.0.0\n", "version: 2.0.0\nstagingPercentage: 5\n", "version: '2.0.1'\nstagingPercentage: 100\n", "version: 2.0.0\nstagingPercentage: 0.5\n"] { assert_eq!(ask(yes), Ok(()), "{yes}") }
+    for no in ["version: 2.0.0\nstagingPercentage: 0\n", "version: 1.330.47\n", "<html>", ""] { assert!(ask(no).is_err(), "{no}") }
+    assert!(may_come(&Fake::default(), &over, v("2.0.0")).unwrap_err().contains("another time"));
 }
 
 const TODAYS: &[u8] = b"MZ today's own setup, long enough to come in a few parts";
@@ -240,7 +240,7 @@ fn the_one_file_in_todays_data() {
     let skip = |t: &str| serde_json::from_str::<serde_json::Value>(t).unwrap()["skip"].clone();
     let at = data.join("apt-data/woke-rollback.json");
     let s = Skip::write(&d.0, &over).unwrap();
-    assert_eq!(skip(&std::fs::read_to_string(&at).unwrap()), "1.999.999");
+    assert_eq!(skip(&std::fs::read_to_string(&at).unwrap()), "99.0.0");
     let mut now = all(&data);
     now.retain(|f| !f.0.ends_with("woke-rollback.json"));
     assert_eq!(now, before);
@@ -248,9 +248,9 @@ fn the_one_file_in_todays_data() {
     assert_eq!(all(&data), before);
     // What is there stays, as does a skip that reaches further.
     let had = r#"{"skip":"1.330.45","more":1}"#;
-    assert_eq!(serde_json::from_str::<serde_json::Value>(&skipping(Some(had), over.skip)).unwrap(), serde_json::json!({ "skip": "1.999.999", "more": 1 }));
-    assert_eq!(skip(&skipping(Some(r#"{"skip":"3.0.0"}"#), over.skip)), "3.0.0");
-    for bad in ["", "[]", "nonsense", r#"{"skip":7}"#] { assert_eq!(skip(&skipping(Some(bad), over.skip)), "1.999.999") }
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&skipping(Some(had), over.skip)).unwrap(), serde_json::json!({ "skip": "99.0.0", "more": 1 }));
+    assert_eq!(skip(&skipping(Some(r#"{"skip":"100.0.1"}"#), over.skip)), "100.0.1");
+    for bad in ["", "[]", "nonsense", r#"{"skip":7}"#] { assert_eq!(skip(&skipping(Some(bad), over.skip)), "99.0.0") }
     put(&at, had);
     Skip::write(&d.0, &over).unwrap().take_back();
     assert_eq!(std::fs::read_to_string(&at).unwrap(), had);
@@ -280,9 +280,9 @@ fn the_description_of_today() {
     let w = who();
     let o = w.over.as_ref().unwrap();
     assert_eq!((w.entry(), w.starter().as_str(), w.folder.as_str()), ("800d5147-2814-58fe-a1a2-25d40c5ddaf2", "Woke PoE Trade.exe", "woke-poe-trade"));
-    assert!(o.goes_to(None) == v(&last()) && o.oldest == v("1.330.10") && o.skip == v("1.999.999"));
+    assert!(o.goes_to(None) == v(&last()) && o.oldest == v("1.330.10") && o.skip == v("99.0.0"));
     let text = include_str!("../../../packaging/today.json");
-    for (a, b) in [("\"1.999.999\"", "\"1.330.40\""), ("woke-poe-trade-updater", ".."), ("Setup-{version}.exe", "Setup.exe")] { assert!(text.contains(a)); assert!(Identity::read(text.replace(a, b).as_bytes()).is_err(), "{b}") }
+    for (a, b) in [("\"99.0.0\"", "\"1.330.40\""), ("woke-poe-trade-updater", ".."), ("Setup-{version}.exe", "Setup.exe")] { assert!(text.contains(a)); assert!(Identity::read(text.replace(a, b).as_bytes()).is_err(), "{b}") }
 }
 
 /// The three descriptions tell of one today's app, and the real one's updates don't hang on GitHub's "latest".
