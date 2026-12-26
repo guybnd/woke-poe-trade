@@ -81,7 +81,7 @@ fn the_cards_keys_stay_its_own(cx: &mut TestAppContext) {
 /// With none to come it opens after 5 seconds, and at once from then on.
 #[gpui::test]
 fn go_to_rule_waits_for_prices(cx: &mut TestAppContext) {
-    use gpui::{AppContext, Focusable, px, size};
+    use gpui::{Focusable, px, size};
     use std::{cell::RefCell, rc::Rc};
     cx.executor().allow_parking();
     let set = prices::live();

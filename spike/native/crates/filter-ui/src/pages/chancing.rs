@@ -92,8 +92,9 @@ impl Render for Page {
         let boxed = |w: f32, field: AnyElement| div().flex().flex_none().items_center().gap(px(5.)).w(px(w)).h(woke_ui::look::tall(24.)).px(px(7.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).body(SM).child(div().flex_1().child(field)).child(div().text_color(FAINT).child("div"));
         let above: Vec<_> = at.iter().map(|&i| self.row(i, &all[i], cx)).collect();
         let more = under.iter().filter(|&&i| lines.shows(&all[i], &c)).count();
-        let (open, under) = (self.below, under.len());
+        let open = self.below;
         let below: Vec<_> = if open { under.iter().map(|&i| self.row(i, &all[i], cx)).collect() } else { vec![] };
+        let under = under.len();
         div().placed("chancing").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(12.)).py(px(10.))
             .child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).mb(px(4.))
                 .child(toggle("on", c.on, "Show bases worth chancing: uniques on them average", set_on))
