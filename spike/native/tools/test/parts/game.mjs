@@ -63,6 +63,10 @@ export default [{
     part('same-name', 60, "Two windows of one name: the hotkeys and the overlay go with the one whose program is the game's by its name, and never with the other.", "The windows have the test's title, not the game's: with that one the app also passes over the folder at the start, which is only in its unit tests.", ['overlay-on-the-game/same-name']),
     part('other-program', 70, 'Nothing opens or stays over another program, which gets its clicks, also when the player leaves during a copy; "Log keys" hears its keys only while on; a second window of the game takes over.', undefined, ['overlay-on-the-game/other-program']),
     part('back-to-theirs', 150, "Settings picked in the menu by the clock over another program: shutting the overlay by any key, or its own hang, brings that program back and not the game, also with the dock drawn; one minimised or hidden meanwhile, and nothing is brought up; the player gone on to a second one, and that stays.", "The menu by the clock itself: a window of the kind the taskbar has stands in for it, and the pick is told to the app. A program really closed counts as a hidden one."),
+    part('front-switching', 420, "Some 170 times back and forth between the game and another program, slow and as fast as it goes, from five states: nothing of ours stays over the other program, and all of it is there in the game."),
+    part('front-switching-deaf', 420, "The same with the app told nothing by Windows of who is in front: its own look puts it right within half a second."),
+    part('front-switching-half', 420, "The same with half of what Windows tells lost."),
+    part('front-switching-odd', 420, "The same around a screen snip, a hotkey another program had, a game that is minimised, hangs, or is closed and started again.", "The snip's keys themselves: the app is told they were pressed, and a program with a snipping tool's name stands in for one."),
     part('hide-and-back', 60, "Hide all, its note, and the mouse's Back beside everything.", 'Back beside the small poe.ninja card.')
   ]
 }, {

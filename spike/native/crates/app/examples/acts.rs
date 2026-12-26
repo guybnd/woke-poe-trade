@@ -15,6 +15,8 @@
 mod pointer;
 #[allow(dead_code)]
 mod shot;
+#[path = "switching/mod.rs"]
+mod switching;
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
@@ -2771,7 +2773,7 @@ fn usual() -> &'static str { if std::env::var_os("WOKE_RAW_DOWNS").is_some() { "
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 26] = [
+const PARTS: [(&str, Part); 30] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -2796,6 +2798,10 @@ const PARTS: [(&str, Part); 26] = [
     ("same-name", |t, _, _| same_name(t)),
     ("other-program", |t, other, files| went_elsewhere(t, other, &files[0])),
     ("back-to-theirs", |t, other, _| back_to_theirs(t, other)),
+    ("front-switching", |t, other, files| switching::many(t, other, &files[0], "all", 9)),
+    ("front-switching-deaf", |t, other, files| switching::many(t, other, &files[0], "none", 9)),
+    ("front-switching-half", |t, other, files| switching::many(t, other, &files[0], "half", 9)),
+    ("front-switching-odd", |t, other, files| switching::odd(t, other, &files[0])),
     ("hide-and-back", |t, _, files| back(t, &files[0])),
     ("toolkit-no-files", |t, _, _| toolkit(t)),
 ];
@@ -2816,6 +2822,7 @@ fn main() {
     let mut flag = |f: &str| { let on = a.first().is_some_and(|x| x == f); if on { a.remove(0); } on };
     let (serves, no_files) = (flag("--serve"), flag("--no-files"));
     if a.first().is_some_and(|x| x == "--odd") { unsafe { let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); } return odd() }
+    if a.first().is_some_and(|x| x == "--snipper") { return switching::as_snipper() }
     if a.first().is_some_and(|x| x == "--twin") { unsafe { let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); } return twin(&a[1]) }
     let cut = a.iter().position(|x| x == "--").expect("-- <app>");
     let mut files: Vec<_> = std::fs::read_dir(&a[1]).expect("items folder").flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
