@@ -477,11 +477,14 @@ fn say(t: i64) -> String {
 }
 
 /// The game behind the icons: a real picture of it where there is one (PoE 1).
-struct Behind { game: Option<Arc<gpui::RenderImage>>, dock: gpui::Entity<Dock> }
+/// `opened`: a window you opened since, and how often it was clicked.
+struct Behind { game: Option<Arc<gpui::RenderImage>>, dock: gpui::Entity<Dock>, opened: std::rc::Rc<std::cell::Cell<Option<usize>>> }
 impl gpui::Render for Behind {
     fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
         use gpui::prelude::*;
+        let opened = self.opened.clone();
         gpui::div().absolute().inset_0().bg(gpui::rgb(0x20242a)).children(self.game.clone().map(|g| gpui::img(g).absolute().top_0().left_0().size_full())).child(self.dock.clone())
+            .children(opened.get().map(|n| gpui::div().id("opened").occlude().absolute().left(px(1200.)).top(px(80.)).size(px(520.)).bg(gpui::rgb(0x40302a)).on_click(move |_, _, _| opened.set(Some(n + 1)))))
     }
 }
 /// The bar while you're in a map, and its summary as you come out of it: drawn, clear of what you play by, put elsewhere and dismissed.
@@ -512,10 +515,11 @@ fn after(p: &mut Play) {
         Arc::new(gpui::RenderImage::new(vec![image::Frame::new(g)]))
     });
     let set = Settings::new(if p.poe2 { Game::Poe2 } else { Game::Poe1 }, json!({ "widgets": [{ "wmId": 3, "wmType": KIND }] }));
+    let opened = std::rc::Rc::new(std::cell::Cell::new(None));
     let d = p.r.with(|s, _, cx| {
         s.order.clear();
         let d = cx.new(|cx| { let mut d = Dock::new(std::rc::Rc::new(std::cell::RefCell::new(set)), 0., cx); d.add(&h, |h, _| Some(Box::new(SessionsIcon::new(h))), cx); d.state(true, false, false, cx); d });
-        s.over = Some(cx.new(|_| Behind { game, dock: d.clone() }).into());
+        s.over = Some(cx.new(|_| Behind { game, dock: d.clone(), opened: opened.clone() }).into());
         d
     });
     p.r.settle();
@@ -621,6 +625,17 @@ fn after(p: &mut Play) {
     assert_eq!(*said.borrow(), [KIND]);
     state(p, false);
     again(p);
+    // What you open while it is up lies over it, and has the clicks there.
+    opened.set(Some(0));
+    p.r.with(|_, _, cx| cx.refresh_windows());
+    p.r.settle();
+    p.r.shot("after-opened");
+    p.r.click("summary");
+    assert_eq!(opened.get(), Some(1));
+    p.r.wait("summary");
+    opened.set(None);
+    p.r.with(|_, _, cx| cx.refresh_windows());
+    p.r.settle();
     // A click takes it away and opens nothing.
     p.r.click("summary");
     p.r.gone("summary");

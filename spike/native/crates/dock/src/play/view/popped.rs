@@ -13,12 +13,12 @@ const BAR_TOP: f32 = 52.;
 pub(super) enum Float { Pop(Id), Bar(Id) }
 
 impl Play {
-    /// With none up its going is still drawn.
+    /// With none up its going is still drawn. Not `deferred`: what you open while it is up lies over it.
     pub(super) fn summary(&mut self, seen: bool, screen: Size<Pixels>, w: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let up = self.core.popped().filter(|_| seen).map(|p| (p.id, p.n, p.takes));
         let part = up.and_then(|(id, n, takes)| Some(moves::window(n, cx.part_if_any(self, w, |t, _, cx| t.summary_card(id, takes, screen, cx))?)));
         let drawn = moves::come_and_go("summary", part.into_iter().collect(), w, cx);
-        deferred(div().absolute().inset_0().children(drawn)).with_priority(2).into_any_element()
+        div().absolute().inset_0().children(drawn).into_any_element()
     }
     fn summary_card(&mut self, id: Id, takes: bool, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let p = self.core.tool(id)?.pop(&self.core.world, &self.ink(id, 1., cx))?;
