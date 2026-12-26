@@ -434,7 +434,7 @@ fn corrupt(item: &CraftItem, pool: &ModPool, rnd: Random, extra: &Extra) -> Pres
             (next, format!("Corrupted: rerolled as a rare{}", kept_note(item)))
         }
         "implicit" => match weighted(extra.implicits.iter().map(|x| x.chance), rnd) {
-            None => (done, "Corrupted: gained a corrupted implicit (which one is not in our data)".into()),
+            None => (done, "Corrupted: gained a corrupted implicit, unknown which".into()),
             Some(at) => {
                 let got = &extra.implicits[at];
                 let lines: Vec<String> = got.text.split('\n').map(|l| roll(l, rnd)).collect();

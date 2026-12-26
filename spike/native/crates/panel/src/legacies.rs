@@ -75,7 +75,7 @@ impl Panel {
             .when(!off, |d| d.cursor_pointer().hover(|s| s.text_color(FG)).tooltip(tip(help)).on_click(cx.listener(move |this, _, _, cx| this.change_legacies(cx, |f| f.set_extra(to))))).child(icon(sign, px(9.)));
         div().placed("copies").flex_1().min_w_0().h(look::tall(42.)).flex().flex_col().items_center().justify_center().gap(px(1.)).line_height(relative(1.2)).border_1().rounded(px(3.))
             .map(|d| if any { d.border_color(ACCENT) } else { d.border_dashed().border_color(LINE_STRONG) })
-            .tooltip(tip("Extra copies on the belt. - and + set how many; click the words below them, or right-click the tile, to switch between copies of your picks and copies of any legacy."))
+            .tooltip(tip("Extra copies on the belt. Click the words, or right-click, to switch between your picks and any legacy."))
             .when(some, |d| d.on_mouse_down(MouseButton::Right, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.change_legacies(cx, MagebloodFilter::toggle_any) })))
             .child(div().flex().items_center().gap(px(2.)).child(step("fewer-copies", '\u{f068}', "Fewer extra copies", n.saturating_sub(1), n == 0))
                 .child(div().min_w(px(24.)).flex().justify_center().text_color(ACCENT).semibold().child(format!("+{n}")))

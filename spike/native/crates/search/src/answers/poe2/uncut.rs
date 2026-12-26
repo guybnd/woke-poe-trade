@@ -38,7 +38,6 @@ fn card(kinds: &[Kind], cx: &Cx) -> Card {
     let priced = kinds.iter().any(|k| k.levels.clone().any(|l| cx.price(&k.at(l)).is_some()));
     let mut text = vec!["A level makes every gem of its tier or lower, and the gem starts at that level.".to_string()];
     if !priced { text.push("poe.ninja has no uncut gem prices for this league yet.".into()) }
-    text.push("Cut gems have no poe.ninja price, so which gem is worth cutting isn't shown.".into());
     let id = format!("poe2:uncut:{}", kinds.iter().map(|k| k.id).collect::<Vec<_>>().join("-"));
     let sub = one.map_or("Skill, Spirit and Support, by level".into(), |k| format!("Levels {}-{}, priced", k.levels.start(), k.levels.end()));
     let card = Card::new(id, "Uncut gems", one.map_or("Uncut gems", |k| k.name), sub, "fas fa-gem")

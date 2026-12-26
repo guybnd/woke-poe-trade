@@ -31,6 +31,8 @@ pub enum Do {
     /// Its picture's address, read from poelab's page in the window: poelab may
     /// answer the app itself with nothing but a check of the browser.
     Found(Lab, String),
+    /// The window shows poelab's whole page, or just the layout.
+    WholePage(bool),
 }
 #[derive(Clone, PartialEq, Debug)]
 pub enum Picture { Loading, /** Its address. */ Here(String), Failed(String) }
@@ -49,6 +51,8 @@ pub struct Shown {
     pub layout: Option<Layout>,
     /// poelab's page of that layout.
     pub page: Option<String>,
+    /// The window shows all of that page rather than the picture.
+    pub whole_page: bool,
     /// The hotkey keeps the card up.
     pub held: bool,
     /// Word that a layout is there, to show for a moment: another number, another word.
@@ -81,6 +85,7 @@ impl Labs {
     fn read(&mut self, cx: &Cx<Self>) {
         self.tool = if is_on(self.game, &cx.settings(), LAB) { cx.tool(LAB) } else { Value::Null };
         self.now.by_itself = self.tool["autoOpen"] != false;
+        self.now.whole_page = self.tool["fullPage"] == true;
         self.now.usual = Some(self.usual());
         self.now.key = self.tool["hotkeyOverlay"].as_str().map(Into::into);
         self.now.notes = woke_base::text::trim(self.tool["notes"].as_str().unwrap_or("")).into();
@@ -197,6 +202,11 @@ impl Feature for Labs {
             // The layout goes on in the window.
             Do::LetGo { opens } => if self.now.held { if opens || cx.tool(LAB)["wmWants"] == "show" { self.now.held = false } else { self.let_go(cx) } },
             Do::Show(lab) => { self.open(lab, cx); cx.open(LAB, Value::Null) }
+            Do::WholePage(on) => {
+                cx.change_tool(LAB, |w| w["fullPage"] = on.into());
+                self.tool["fullPage"] = on.into();
+                self.now.whole_page = on;
+            }
             // Not one of another lab, whose page a click on that one led to.
             Do::Found(lab, url) => if !crate::lab::of_another(&url, lab) && let Some(l) = self.now.layout.as_mut().filter(|l| l.lab == lab && matches!(l.picture, Picture::Failed(_))) { l.picture = Picture::Here(url) },
         }

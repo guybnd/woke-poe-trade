@@ -184,17 +184,17 @@ impl Start {
             None => "It also syncs by itself between maps, at most once an hour.".into(),
         };
         match self {
-            Start::SignIn => ("Sign in to pathofexile.com to read your stash".into(), vec!["The trade site only lists your tabs to someone who is signed in.".into()]),
+            Start::SignIn => ("Sign in to pathofexile.com to read your stash".into(), vec![]),
             Start::Never => ("See what your stash is worth, and how it changes".into(), vec!["Only public tabs can be read. You pick which of them count before anything is added up.".into()]),
             Start::Reading => (st.words(), vec![st.resumes(now).map_or("The first read can take a few minutes: price checks go first.".into(), |r| format!("Waiting for the trade site's limit. {r}"))]),
-            Start::Pick(n) => (format!("Found {}. Pick which ones count.", crate::words::many(*n, "public tab", "public tabs")), vec!["Nothing is counted until you do, so dump tabs can stay out.".into()]),
+            Start::Pick(n) => (format!("Found {}. Pick which ones count.", crate::words::many(*n, "public tab", "public tabs")), vec![]),
             Start::AllOut => ("Every tab is left out".into(), vec!["Pick at least one to see what it's worth.".into()]),
             Start::Nothing => ("The trade site lists nothing of yours in this league".into(), [
                 "Is one of your tabs public? Right-click a tab in the game to change that.".to_string(),
                 "A tab that was just made public, or items just put in it, can take a while to be listed.".into(), left, next,
             ].into_iter().filter(|l| !l.is_empty()).collect()),
             Start::Failed(e) => match e.retry_at.filter(|at| *at > now) {
-                Some(at) => ("The trade site asked to slow down".into(), vec![format!("The next sync can start in {} min. Nothing is wrong with your tabs.", ((at - now) as f64 / 60_000.).ceil().max(1.))]),
+                Some(at) => ("The trade site asked to slow down".into(), vec![format!("The next sync can start in {} min.", ((at - now) as f64 / 60_000.).ceil().max(1.))]),
                 None => (e.message.trim_end_matches('.').into(), vec![next]),
             },
             Start::Done => Default::default(),

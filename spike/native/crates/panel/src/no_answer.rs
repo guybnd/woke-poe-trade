@@ -39,7 +39,7 @@ impl Slow {
                 Stage::Early => d,
                 Stage::AskedAgain => d.child(aside("asked again")),
                 Stage::Ready => d.child(small("ask-again")
-                    .tooltip(tip("Ask the trade site once more. The first request keeps waiting too, and whichever is answered first shows. Uses one more of your trade requests."))
+                    .tooltip(tip("Asks the trade site again. Uses one more trade request."))
                     .child("Try again").map(|d| if wait > 0 { d.gap(px(4.)).opacity(0.5).child(wait_clock(wait as f64)) } else { d.on_click(press) })),
             })).into_any_element())
     }

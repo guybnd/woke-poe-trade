@@ -35,8 +35,10 @@ export const POE2_MECHANICS: Mechanic[] = [
       { label: 'Castles', match: /^Mark of Silas$/ }
     ],
     tips: [
-      'Forgemarks swap a modifier you pick; Sanguar Resin, Thread and Oil mark one whose tier the Reforging Bench can then raise.',
-      'A Mark of Silas puts a Bloodmoon on a castle, draining its garrison power over time.'
+      'Low and high level Forgemarks work differently, so read each one first.',
+      'Sometimes you can use several Forgemarks, but only if you apply them all at the same time.',
+      'Enemy armies often scale with the army you had in your last battle. Keep yours lean to keep them reasonable.',
+      "A bigger army is said to bring bigger hauls from the enemy army's vault."
     ],
     zone: /^Conquerors_/,
     notDefault: true
@@ -53,8 +55,7 @@ export const POE2_MECHANICS: Mechanic[] = [
       { label: 'Splinters, Breachstones and keys', match: /^Breach Splinter$|^((Xoph|Tul|Esh|Uul-Netol|Chayula)'s )?((Charged|Enriched|Pure|Flawless) )?Breachstone$|^Breachlord Sac$|^Xesht's Reliquary Key$/ }
     ],
     tips: [
-      'Refined catalysts add quality to jewels, the plain ones to rings and amulets.',
-      '300 Breach Splinters combine into a Revelatory Wombgift.'
+      "Don't hoard Wombgifts until your tree is well upgraded. Use them to get more upgrades as you go."
     ],
     zone: /Breach/i
   },
@@ -69,7 +70,8 @@ export const POE2_MECHANICS: Mechanic[] = [
       { label: 'Simulacrum and keys', match: /^Simulacrum( Splinter)?$|^Raven's Reflection$|^Tangmazu's Reliquary Key$/ }
     ],
     tips: [
-      'Diluted and plain emotions drop anywhere; Potent ones from area level 65, Concentrated Fear, Suffering and Isolation from 69, 73 and 77.',
+      'Delirium scales up both difficulty and rewards, to as much as 200%.',
+      'Diluted and plain emotions drop anywhere. Potent ones need area level 65; Concentrated Fear needs 69, Suffering 73 and Isolation 77.',
       '300 Simulacrum Splinters make a Simulacrum.'
     ],
     zone: /Delirium/i
@@ -85,8 +87,8 @@ export const POE2_MECHANICS: Mechanic[] = [
       { label: 'The King in the Mists', match: /^An Audience with the King$|^Head of the King$|^Call of the Shadows$|^Petition Splinter$|^Ritualistic Reliquary Key$/ }
     ],
     tips: [
-      'Defer cheap rewards so expensive omens show up again on later altars.',
-      'The Abyss omens (Light, the Necromancy ones and the rest) are on the Abyss card too.'
+      "Keep enough tribute back when you reroll. You don't want to be the one who can't afford to defer a Mageblood.",
+      "Deferred items come back in later maps, and can return several times. If you can't afford to defer one again in the same map, don't worry: it only goes for good after you miss it many times."
     ],
     zone: /Ritual/i
   },
@@ -104,7 +106,8 @@ export const POE2_MECHANICS: Mechanic[] = [
       { label: 'Boss keys', match: /^Olroth's Reliquary Key$|^The Triskelion Reforged$|^Shattered Triskelion$/ }
     ],
     tips: [
-      "Sagas are omens for your next logbook: Medved's, Vorana's, Uhtred's or Olroth's makes sure that one shows up in it, Aldur's adds special modifiers to its Grand Expedition areas."
+      "A Saga adds a boss encounter to your next logbook. Medved's, Vorana's, Uhtred's and Olroth's each guarantee that one shows up. Aldur's adds special modifiers to its Grand Expedition areas.",
+      "To juice a Grand Expedition, collect as many different powerful (purple or gold) runes as you can, then finish on the biggest remnant. If there's one with 8 to 10 runes, save it for last."
     ],
     zone: /Expedition/i
   },
@@ -126,8 +129,8 @@ export const POE2_MECHANICS: Mechanic[] = [
     // only the first.
     glanceAll: true,
     tips: [
-      'Sinistral Necromancy makes a bone add a prefix, Dextral a suffix; Omen of Light makes an Annulment take off a Desecrated modifier.',
-      'Preserved and Ancient bones are worth taking; Gnawed ones sell for little.'
+      'Abyssal omens mostly drop from the last encounter in the Abyssal Depths. Go to the top left corner and open the chests.',
+      'The Abyssal Depths are almost always worth running.'
     ],
     zone: /Abyss/i
   },
@@ -144,9 +147,7 @@ export const POE2_MECHANICS: Mechanic[] = [
       // Burning Monolith: they're on the Citadels card.
       { label: 'Trial of the Sekhemas', match: /^(Djinn|Test of (Cunning|Strength|Time|Will)) Barya$|^Zarokh's Reliquary Key/ }
     ],
-    tips: [
-      'Fates open the Trial of Chaos, Baryas the Trial of the Sekhemas: price them before running or selling.'
-    ],
+    tips: [],
     zone: /^Sanctum_|Ultimatum|Trial ?of ?Chaos/i
   },
   {
@@ -165,8 +166,7 @@ export const POE2_MECHANICS: Mechanic[] = [
       { label: 'Arbiter key', match: /^The Arbiter's Reliquary Key$/ }
     ],
     tips: [
-      'The citadel bosses drop the Origin pieces: the Spark and the Cradle combine in the Tower of Origins, and the Core goes to its apex.',
-      'Crisis fragments open the doors of the Burning Monolith, Calamity fragments its harder fight.'
+      'Citadel fragments drop more often the higher the waystone drop chance on your waystone. Use the highest you can find.'
     ],
     zone: /^MapUberBoss_(Copper|Iron|Stone)Citadel|^MapUberBoss_(Divinity|Monolith)$/
   }

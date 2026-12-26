@@ -59,6 +59,7 @@ fn main() {
     // any process of the app and opens it again: first, so nothing is missed.
     let here = woke_install::guard::join();
     if let Some(h) = &here { woke_feature::facts::runs(h.version.to_string()) }
+    woke_net::client::app_version(updates::version());
     // The text reader's own process is this program too.
     woke_screen::apart::run_if_asked();
     // A test stops here rather than use a real folder.

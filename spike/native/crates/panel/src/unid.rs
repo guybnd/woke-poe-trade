@@ -106,7 +106,7 @@ impl Panel {
     fn start_over(&mut self, item: ParsedItem, cx: &mut Context<Self>) -> bool {
         // Another copy of the same unique keeps the currency picked.
         let kept = (item.info.namespace == self.item.info.namespace && item.info.ref_name == self.item.info.ref_name).then(|| self.currency());
-        let mut presets = match create_presets(&self.data, &self.kit.tables, &item, &self.kit.player().options(&self.title, kept)) {
+        let mut presets = match create_presets(&self.data, &self.kit.tables, &item, &self.kit.choices.count_in(self.kit.player().options(&self.title, kept))) {
             Ok(p) => p,
             Err(e) => { self.say(e.to_string(), cx); return false }
         };

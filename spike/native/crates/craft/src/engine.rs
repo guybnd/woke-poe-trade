@@ -437,7 +437,7 @@ pub fn outcome(item: &CraftItem, pool: &ModPool, action: &Action, omens: &[Omen]
         }
         Op::Corrupt => {
             o.mode = Mode::None;
-            o.notes.push("Corrupts the item: unchanged, a corrupted modifier, rerolled, or (PoE 1) sockets and links change. After that, no currency changes it.".into());
+            o.notes.push("Corrupts the item: no change, a corrupted modifier or a reroll. In PoE 1 its sockets and links can change too. No currency changes it after that.".into());
             if !meta.keeps.is_empty() {
                 o.says.push(format!("keeps {} if rerolled", sides_text(&meta.keeps)));
                 o.notes.push(format!("If it is rerolled as a rare, the {} stay.", sides_text(&meta.keeps)));

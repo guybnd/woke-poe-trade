@@ -93,7 +93,8 @@ const mechanics = part('mechanics-window', 150, "League mechanics lists the game
   const q = await ctx.again()
   await must(q, MECHANICS)
   finds.check('after a restart the same one is open', tab() === 'delirium' && await q.wait(() => has(q, MECHANICS, 'group-0'), 6000), String(tab()))
-  finds.check('as wide, and with its rules of thumb', Math.abs(windowOf(q, MECHANICS)[2] - wide) > 30 && has(q, MECHANICS, 'tips-list') === folded, names(q, MECHANICS).join(', '))
+  // PoE 1's Delirium has no rules of thumb to show: only that they stay unfolded.
+  finds.check('as wide, and with its rules of thumb', Math.abs(windowOf(q, MECHANICS)[2] - wide) > 30 && (g === 1 ? entry(s, MECHANICS)?.tipsOpen === true : has(q, MECHANICS, 'tips-list')) === folded, names(q, MECHANICS).join(', '))
   await shutWindow(q, MECHANICS)
   await q.overlay(false)
 }, { covers: [] })

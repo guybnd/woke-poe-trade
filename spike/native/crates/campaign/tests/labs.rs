@@ -185,3 +185,18 @@ fn the_key_with_the_overlay_up_is_the_windows() {
     d.until("waiting", |s| !s.held && here(s, Lab::Merciless));
     assert_eq!(wants(&d), "show");
 }
+
+/// Layout or poelab's whole page: kept, for every lab.
+#[test]
+fn the_whole_page_is_kept() {
+    let d = Desk::new(Game::Poe1);
+    d.h.act(Do::Open(Lab::Uber));
+    d.until("the picture", |s| here(s, Lab::Uber) && !s.whole_page);
+    d.h.act(Do::WholePage(true));
+    d.until("the page", |s| s.whole_page && here(s, Lab::Uber));
+    assert_eq!(d.app.settings()["widgets"][0]["fullPage"], true);
+    d.h.act(Do::Open(Lab::Cruel));
+    d.until("another's page", |s| s.whole_page && here(s, Lab::Cruel));
+    d.h.act(Do::WholePage(false));
+    d.until("the picture again", |s| !s.whole_page);
+}

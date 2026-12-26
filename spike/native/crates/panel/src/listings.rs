@@ -318,7 +318,7 @@ impl Panel {
         let rows = stat_rows(&p.stats, self.data.is_poe2());
         let places: Vec<Option<u8>> = p.stats.iter().filter(|s| s.is_sent()).map(|s| s.head().roll.as_ref().and_then(|r| r.dp_places)).collect();
         let mut columns = cols::stat_columns_with_places(&rows, &places);
-        let added: Vec<AddedRow> = p.filters.added_mods.iter().filter(|m| m.option.is_none()).map(|m| AddedRow {
+        let added: Vec<AddedRow> = p.filters.added_mods.iter().filter(|m| m.options.is_empty()).map(|m| AddedRow {
             stat_ref: m.stat_ref.clone(), trade_id: m.trade_id.clone(), kind: format!("{:?}", m.kind).to_lowercase(), min: m.min, max: m.max, disabled: m.disabled, group: m.group,
             not_group: p.filters.added_groups.iter().any(|g| g.id == m.group && g.kind == AddedGroupType::Not), total: parts(&m.stat_ref, self.data.is_poe2()),
         }).collect();
@@ -334,6 +334,8 @@ impl Panel {
         self.run_search(bulk, false, true, cx);
     }
     fn run_search(&mut self, bulk: bool, fresh: bool, again: bool, cx: &mut Context<Self>) {
+        // A header number you emptied is off, though its box still has the keyboard.
+        for id in self.boxes.keys().copied().collect::<Vec<_>>() { self.left_box(id, cx) }
         if self.asks_which() || self.answered_elsewhere(cx) { return }
         let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
         let (columns, name) = (self.columns(), self.log_name());
@@ -355,6 +357,7 @@ impl Panel {
         market.client.count_as(woke_net::trade::allowance::type_label(&self.item));
         let keep = self.listings.as_ref().is_some_and(|l| l.keep);
         let before = self.listings.as_ref().filter(|l| !l.table.view.listings.is_empty()).map(|l| (l.bulk, l.coins));
+        self.chart_gives_way(cx);
         // The same verdict again is a new point when it's from a new search.
         self.log.last = None;
         let search = match self.listings.take() {
@@ -1131,7 +1134,7 @@ impl Panel {
     pub(crate) fn item_menu_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         // Under a row's own menu it stands in that one.
         if self.menu.is_some() { return None }
-        Some(item_menu::layer(self.item_menu.as_ref()?, self.kit.unit(), self.data.is_poe2(), cx))
+        Some(item_menu::layer(self.item_menu.as_ref()?, Some(&self.frame), self.kit.unit(), self.data.is_poe2(), cx))
     }
     fn everyone(&mut self, cx: &mut Context<Self>) {
         self.preset_mut().filters.trade.merchant_only = false;
@@ -1148,7 +1151,7 @@ impl Panel {
         if l.bulk && wide { out.push((format!("{} bulk {}", some(t.bulk_sellers, "No"), if t.bulk_sellers == 1 { "seller" } else { "sellers" }), DIM)) }
         if t.hidden > 0 && wide { out.push((format!("{} hidden by your Valdo Has / Not", t.hidden), DIM)) }
         if l.keep && wide && t.loaded > t.keeps { out.push((format!("{} without the keep mod hidden", t.loaded - t.keeps), DIM)) }
-        (!out.is_empty()).then(|| div().placed("foot").tooltip(tip("Prices come from the cheapest listings the trade site returned")).pt(px(5.)).flex().flex_wrap().justify_end().gap_x(px(10.)).num(XS).children(out.into_iter().map(|(words, ink)| div().text_color(ink).child(words))))
+        (!out.is_empty()).then(|| div().placed("foot").pt(px(5.)).flex().flex_wrap().justify_end().gap_x(px(10.)).num(XS).children(out.into_iter().map(|(words, ink)| div().text_color(ink).child(words))))
     }
     pub(crate) fn results(&self, _: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let l = self.listings.as_ref()?;
@@ -1215,7 +1218,7 @@ impl Panel {
             })
             .when(l.keep && settled, |d| {
                 let all = total.is_some_and(|n| t.loaded as f64 >= n);
-                d.child(self.notice_of(format!("The trade site can't search for this mod, so Keep only filters the listings already loaded: {} of the {} {} {} it.{}",
+                d.child(self.notice_of(format!("Keep only: {} of the {} {} {} it.{}",
                     if t.keeps > 0 { t.keeps.to_string() } else { "none".into() }, t.loaded, if all { "listings the search found" } else { "loaded" }, if t.keeps == 1 { "has" } else { "have" },
                     if self.floor().is_some() { " Pricier loads more." } else { "" })).children(l.said(Spot::Keep).map(|n| n.ml(px(0.)))))
             })

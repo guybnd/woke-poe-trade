@@ -97,7 +97,7 @@ fn card(s: &State, v: &View, ink: &Ink) -> Vec<AnyElement> {
     let loaded = s.prices_at.is_some();
     if v.of.id == BETRAYAL { return syndicate(s, money, loaded) }
     if v.of.id == EXPEDITION && !s.poe2 { return vendors(s, v, money, loaded, ink) }
-    if v.of.groups.is_empty() { return vec![div().px(PAD).pt(px(4.)).pb(px(8.)).body(SM).text_color(DIM).child(v.of.tips[0].clone()).into_any_element()] }
+    if v.of.groups.is_empty() { return vec![div().px(PAD).pt(px(4.)).pb(px(8.)).body(SM).text_color(DIM).child(v.of.tips.first().cloned().unwrap_or_else(|| "No prices for it on poe.ninja.".into())).into_any_element()] }
     Prices { groups: on_card(v.of, &v.groups, loaded), loaded, money, set, popups: ink.popups(), top: Some(ROWS), pick: None }.show()
 }
 /// Who isn't where you want them yet, or the slots worth having.

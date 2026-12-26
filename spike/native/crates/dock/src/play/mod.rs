@@ -35,6 +35,9 @@ use zone::{Said, Zone};
 
 use crate::Shared;
 
+/// The pins of the app before this one, as `Core::stored_pins` takes them. None: it had none.
+pub fn pins_before(raw: &str) -> Option<String> { Some(Pins::read(Some(raw))).filter(|p| !p.0.is_empty()).map(|p| p.text()) }
+
 /// An icon's name, one of `row::ORDER`.
 pub type Id = &'static str;
 

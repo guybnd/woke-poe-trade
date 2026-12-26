@@ -96,7 +96,7 @@ pub fn night_card(s: &State, n: &Night, live: bool, selected: Option<i64>, pick:
     let time = s.desk.time;
     let ms = n.rate_ms(time) as f64;
     let left = if n.hub_ms.is_none() && time == RateTime::Play { "hideout time not recorded for this session" } else { time.left_out() };
-    let hours = format!("Per hour of {}: {left}\nPlay, + Hideout or All changes what counts, in every tool at once", words::duration(ms));
+    let hours = format!("Per hour of {}: {left}", words::duration(ms));
     let entered: Vec<Option<i64>> = n.strip.iter().map(|p| p.map.and_then(|m| n.maps.get(m)).map(|m| m.entered_at)).collect();
     let picked = selected.and_then(|at| entered.iter().position(|e| *e == Some(at)));
     let pick = pick.map(|pick| on(move |i: usize, w: &mut gpui::Window, cx: &mut gpui::App| if let Some(at) = entered.get(i).copied().flatten() { pick(at, w, cx) }));

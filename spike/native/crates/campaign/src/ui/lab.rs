@@ -9,6 +9,7 @@ use std::time::Duration;
 use woke_feature::Handle;
 use woke_ui::art;
 use woke_ui::parts::bits::{ghost, icon_button, keys};
+use woke_ui::parts::choose::segmented_told;
 use woke_ui::parts::zoomable::zoomable;
 use woke_ui::widgets::item_picture;
 use woke_window::site::{self, Site, SiteEvent};
@@ -17,7 +18,7 @@ use woke_window::{At, Body, Head, Say, Spec, Tall};
 const ART: &str = "/images/app-icons/offering-to-the-goddess.png";
 const BROWSER: char = '\u{f35d}';
 
-/// poelab's own page, where the app got no picture from it.
+/// poelab's own page: where the app got no picture from it, or you asked for all of it.
 struct Page { lab: Lab, site: Entity<Site>, _follows: [Subscription; 2] }
 pub struct LabWindow { page: Option<Page>, labs: Handle<Labs>, focus: FocusHandle, /** The layout at its real size. */ big: bool, seen: bool, beat: Option<Task<()>> }
 impl EventEmitter<Say> for LabWindow {}
@@ -29,7 +30,14 @@ impl Body for LabWindow {
     fn head(&mut self, _: &mut Window, _: &mut Context<Self>) -> Head {
         let left = duration(until_reset(woke_base::time::now_ms()));
         let resets = div().placed("resets").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).whitespace_nowrap().child(outline_icon('\u{f017}', XS)).child(left.clone()).tooltip(tip(format!("Resets in {left} (labs reset at midnight UTC)")));
-        Head { buttons: vec![resets.into_any_element()], ..Head::default() }
+        // Only where there is a picture to go back to: else the page is all there is.
+        let s = self.labs.state();
+        let there = s.as_ref().is_some_and(|s| matches!(s.layout, Some(Layout { picture: Picture::Here(_), .. })));
+        let switch = there.then(|| {
+            let labs = self.labs.clone();
+            segmented_told("whole-page", s.is_some_and(|s| s.whole_page), &[(false, "Layout", "Show just the layout"), (true, "poelab page", "Show poelab's whole page")], on(move |whole, _: &mut Window, _: &mut App| labs.act(Do::WholePage(whole)))).into_any_element()
+        });
+        Head { buttons: switch.into_iter().chain([resets.into_any_element()]).collect(), ..Head::default() }
     }
     fn shown(&mut self, on: bool, cx: &mut Context<Self>) { self.seen = on; self.beat = None; cx.notify() }
     fn back_out(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool { cx.notify(); std::mem::take(&mut self.big) }
@@ -82,6 +90,7 @@ impl LabWindow {
         let side = div().flex().flex_col().flex_1().min_w_0().min_h_0();
         let waits = || div().flex_1().m(px(8.)).rounded(px(2.)).bg(PANEL_2).flex().items_center().justify_center().body(SM).text_color(FAINT).child("Loading today's layout");
         let url = match &l.picture { Picture::Loading => { self.page = None; return side.child(waits()) } Picture::Failed(why) => return side.child(self.page(l.lab, why, cx)), Picture::Here(url) => url };
+        if self.labs.state().is_some_and(|s| s.whole_page) { return side.child(self.page(l.lab, "poelab's page didn't load", cx)) }
         let old = l.stale(woke_base::time::now_ms()).map(|d| banner(WARN, format!("Today's layout isn't posted yet. This one is from {d}.")));
         let side = side.children(old);
         match art::web(url, w, cx) {

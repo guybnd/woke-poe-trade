@@ -353,7 +353,6 @@ fn changes_col(v: &NetWorthWindow, ui: &Ui, n: &Now, tonight: Option<&Session>, 
     }
     if groups.len() > most { rows.push(small_link("older", format!("Show older ({})", groups.len() - most)).mt(px(4.)).on_click(ui.click(|v, _, _| v.hold.more.more += GROUPS)).into_any_element()) }
     out.push(div().id("changes-list").flex().flex_col().gap(px(1.)).pr(px(2.)).when(!fixed, |d| d.max_h(px(320.)).overflow_y_scroll()).children(rows).into_any_element());
-    if tonight.is_some() { out.push(div().flex_none().mt(px(8.)).body(XS).text_color(DIM).child("Gains are read when you enter your hideout").into_any_element()) }
     out
 }
 type OpenBox = (SharedString, Entity<Field>, bool);

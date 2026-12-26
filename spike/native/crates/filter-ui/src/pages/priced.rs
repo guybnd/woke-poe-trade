@@ -37,12 +37,12 @@ use woke_loot::style::{Colour, Patch};
 use crate::look::*;
 use woke_ui::widgets::tip;
 
-const GOLD_INFO: &str = "In maps (area level 68+), a gold pile shows by its size.\n- Slide where each step starts on the **ruler**: bigger piles get a louder step.\n- **Strictness** scales every size.\n- Untick **Show** on a step to hide its piles.\n- The section's chip sets **Hide**, **By price** or **Always**.\n\nOnly this profile. Your own rules, build rules and presets still win.";
+const GOLD_INFO: &str = "In maps (area level 68+), a gold pile shows by its size.\n- Slide where each step starts on the **ruler**: bigger piles get a louder step.\n- **Strictness** scales every size.\n- Untick **Show** on a step to hide its piles.\n- The section's chip sets **Hide**, **By price** or **Always**.\n\nYour own rules, build rules and presets still win.";
 const NORMAL_MAP_HELP: &str = "Normal maps' Show it:\n- **From tier**: the tier slider decides (Loot › Maps).\n- **By price estimate**: each tier by its price; the slider is greyed.\n- **Always show** / **Always hide**: every tier.\n- A tier row set to Always show or Always hide wins over all of these.";
 fn info_text(kind: Kind) -> String {
     if kind == Kind::Gold { return GOLD_INFO.into() }
     let stacks = if matches!(kind, Kind::Currency | Kind::Fragments | Kind::Cards) { "- A stack counts at its whole price. Big stacks of cheap items count less.\n" } else { "" };
-    format!("In maps (area level 68+), {} show by poe.ninja price.\n{stacks}- Under the **line** it hides. Above it, each step starts at the price you set.\n- A step's dot on the ruler hides it everywhere. A section can set its own.\n- Each section's chip sets **Hide**, **By price** or **Always**, and a **Price bias**.\n- [[Click]] an item to set its step, price or look by hand.\n- No solid price: a guess, marked **est.** None at all: **no price**.\n\nOnly this profile. Your own rules, build rules and presets still win.", names::page_name(kind).to_lowercase())
+    format!("In maps (area level 68+), {} show by poe.ninja price.\n{stacks}- Under the **line** it hides. Above it, each step starts at the price you set.\n- A step's dot on the ruler hides it everywhere. A section can set its own.\n- Each section's chip sets **Hide**, **By price** or **Always**, and a **Price bias**.\n- [[Click]] an item to set its step, price or look by hand.\n- No solid price: a guess, marked **est.** None at all: **no price**.\n\nYour own rules, build rules and presets still win.", names::page_name(kind).to_lowercase())
 }
 fn empty_text(kind: Kind, built: bool, waits: bool) -> String {
     if !built { "Building your filter…".into() }
@@ -198,7 +198,7 @@ impl Priced {
         let f = self.p.filter.read(cx);
         let c = f.currency();
         let (is_on, waits, game) = (c.on, f.market.prices.is_none(), f.game);
-        let state = if !is_on { "Off: the filter's plain rules decide" } else if waits { "Waiting for prices: the filter's plain rules decide meanwhile" } else { "" };
+        let state = if !is_on { "Off: the filter's own rules decide" } else if waits { "Waiting for prices: the filter's own rules decide meanwhile" } else { "" };
         let changed = edit::page_changed(c, game, cats);
         let size = f.built.as_ref().map(|b| format!("{} rules", js::num(b.doc.blocks().count() as f64))).unwrap_or_default();
         let filter = self.p.filter.clone();

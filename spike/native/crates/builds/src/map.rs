@@ -141,15 +141,14 @@ impl Map {
     }
     /// Under the totals.
     pub fn foot(&self, held: Option<u8>, t: Option<&Timeless>) -> String {
-        if self.p.poe2 { return format!("From this tree and its attribute picks: no gear, jewels or ascendancy.{}", held.map_or(String::new(), |s| format!(" Weapon set passives: set {} only.", SET_NAMES[usize::from(s) - 1]))) }
-        let more = match t {
+        if self.p.poe2 { return held.map_or(String::new(), |s| format!("Weapon set passives: set {} only.", SET_NAMES[usize::from(s) - 1])) }
+        match t {
             _ if self.asked.is_empty() => "",
-            None => " Timeless jewels' changes aren't counted.",
-            Some(t) if !t.found => " Timeless jewels' changes need Path of Building installed.",
-            Some(t) if t.missed => " Some Timeless jewels' changes aren't counted.",
-            Some(_) => " Timeless jewels' changes come from your Path of Building install.",
-        };
-        format!("From this tree, its masteries, its jewels and their cluster passives: no gear or ascendancy.{more}")
+            None => "Timeless jewels' changes aren't counted.",
+            Some(t) if !t.found => "Timeless jewels' changes need Path of Building installed.",
+            Some(t) if t.missed => "Some Timeless jewels' changes aren't counted.",
+            Some(_) => "Timeless jewels' changes come from your Path of Building install.",
+        }.into()
     }
     /// What holds the build, and the tree it comes from.
     pub fn area(&self) -> Area {

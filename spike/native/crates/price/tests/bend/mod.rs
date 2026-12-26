@@ -10,7 +10,7 @@ fn added(n: u32, group: u32, kind: &str) -> AddedMod {
         group,
         kind: if kind == "pseudo" { AddedModKind::Pseudo } else { AddedModKind::Explicit },
         trade_id: if n % 2 == 1 { vec![id] } else { vec![id.clone(), format!("{id}0")] },
-        option: None,
+        options: vec![],
         min: (n % 3 != 0).then_some(x),
         max: (n % 4 == 0).then_some(x * 2.),
         weight: (n % 5 == 0).then_some(2.),

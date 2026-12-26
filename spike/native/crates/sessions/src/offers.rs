@@ -120,7 +120,7 @@ fn earned(s: &State, cx: &Cx) -> Option<Card> {
     } else { rows.push(Row::new("Sold").value("nothing yet").dim()) }
     rows.extend([Row::new("Played").value(duration(n.played_ms() as f64)), Row::new("Maps").value(count.to_string())]);
     Some(Card::new("answer:session-profit", "Answer", if live { "This session: profit" } else { "Last session: profit" }, sub, "fas fa-chart-bar").section(Section::rows(rows))
-        .section(Section::line("From your sales on the trade site: PoE 2 has no stash reads, so what you sold stands in for your loot.")).action(open("Open Sessions", "history")))
+        .section(Section::line("Counts your trade site sales, not your loot.")).action(open("Open Sessions", "history")))
 }
 
 // ---- PoE 2: your last death ----

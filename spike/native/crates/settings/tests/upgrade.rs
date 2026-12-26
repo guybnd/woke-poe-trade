@@ -81,6 +81,11 @@ fn check(name: &str, game: Game) {
         let odd = list.iter().any(|w| w["wmId"].as_f64().is_none_or(|n| n > 9e15));
         let keeps_all = |value: &Value| list.iter().filter(|w| !gone(w) && !["stash-search", "woke-session-story", "woke-death-recap"].iter().any(|t| w["wmType"] == *t))
             .all(|w| value["widgets"].as_array().unwrap().iter().any(|m| m["wmType"] == w["wmType"] && id(m) == id(w)));
+        // A Regex library whose list is text stops today's page as it moves the old Stash searches there ("".map,
+        // apt-import.ts), and every setting is lost. Here that list counts as empty and all the rest stays.
+        let mut listed = before.clone();
+        for w in listed["widgets"].as_array_mut().into_iter().flatten().filter(|w| w["wmType"] == "woke-regex-library" && w["entries"].is_string()) { w["entries"] = json!([]) }
+        let as_if_empty = |value: &Value| listed != before && list.iter().any(|w| w["wmType"] == "stash-search") && keeps_all(value) && matches!(read(game, listed.clone(), now), Found::Now { value: v, .. } if v == *value);
         // A new window of the same tool, with the same impossible number, isn't the player's own.
         let kinds_of = |v: &Value| v["widgets"].as_array().unwrap().iter().map(|w| w["wmType"].clone()).collect::<Vec<_>>();
         let new = case["after"] == "new" && case["notice"] == "upgrade-failed";
@@ -91,6 +96,7 @@ fn check(name: &str, game: Game) {
             (Found::Now { value, .. }, None) if case["stopped"].is_null() => value,
             (Found::Newer(value), Some("newer")) => value,
             (Found::Now { value, .. }, Some("upgrade-failed")) if (shared || odd) && keeps_all(&value) => { *better.entry("a tool with a removed one's number stays").or_default() += 1; continue }
+            (Found::Now { value, .. }, Some("upgrade-failed")) if as_if_empty(&value) => { *better.entry("old searches go into a library whose list was damaged").or_default() += 1; continue }
             (mine, notice) => { wrong.push(format!("{i} {}: native {:.150} / today {notice:?} {}; {}", case["kind"], format!("{mine:?}"), case["stopped"], case["ops"])); continue }
         };
         let mut today = answer(&before, &case["after"]);

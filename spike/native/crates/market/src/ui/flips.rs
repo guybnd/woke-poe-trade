@@ -10,7 +10,6 @@ use woke_dock::play::look::{Choice, Look};
 use woke_dock::play::{Id, Ink, PlayEvent, Tool, World};
 use woke_feature::Handle;
 use woke_net::js;
-use woke_ui::parts::bits::info;
 use woke_ui::parts::choose::segmented;
 use woke_ui::parts::item::{self, Named, names};
 use woke_ui::parts::on;
@@ -193,12 +192,6 @@ impl FlipsWindow {
             .children(o.buckets.iter().map(bucket))
             .child(div().flex_none().px(px(PAD)).pt(px(10.)).pb(px(4.)).label(SM).text_color(GOLD).child("Biggest sources of value")).children(o.sources.iter().enumerate().map(source)).into_any_element()
     }
-    fn rare_words(&self, s: &Shown, t: &Numbers) -> Option<AnyElement> {
-        let Flip::Pool(m) = &t.flip else { return None };
-        let more = m.typical_rare.map_or(String::new(), |r| format!(" ({})", s.rates.price(r)));
-        Some(div().flex().flex_none().items_center().gap(px(6.)).px(px(PAD)).py(px(8.)).num(SM).text_color(DIM).child("Rare but cheap, so they may rise later. Hold them rather than flipping them.")
-            .child(info("rare-why", &format!("These drop under {} of the time but cost less than a third of a typical rare {}{more}.", percent(s.family.rare.unwrap_or(0.)), s.family.noun))).into_any_element())
-    }
     /// Nothing to list: why, and what helps.
     fn nothing(&self, s: &Shown, id: &'static str, words: String, title: String, button: Option<AnyElement>) -> AnyElement {
         let name = if id == "no-cost" { s.method.lifeforce() } else { s.any.as_ref().map(|a| a.to_string()) };
@@ -218,12 +211,9 @@ impl FlipsWindow {
             Flip::Tribes(l) if l.is_empty() => vec![self.nothing(s, "no-tribes", "No Tattoo prices yet".into(), "poe.ninja has no tribe Tattoo prices yet.".into(), None)],
             Flip::Range(_) | Flip::Tribes(_) => self.table(s, t, w, cx).into(),
             _ if s.view == View::Odds => vec![self.odds(s, t)],
-            _ if s.view == View::Rare => {
-                let mut l: Vec<AnyElement> = self.rare_words(s, t).into_iter().collect();
-                if t.rare.is_empty() { l.push(self.nothing(s, "none-rare", "None rare and cheap now".into(), format!("No exceptionally rare {noun} is cheap right now."), None)) } else { l.extend(self.table(s, t, w, cx)) }
-                l
-            }
-            _ if t.buy.is_empty() => vec![self.nothing(s, "none-worth", "Nothing worth flipping".into(), format!("No {noun} is worth flipping this way right now."), None)],
+            _ if s.view == View::Rare && t.rare.is_empty() => vec![self.nothing(s, "none-rare", "None rare and cheap now".into(), String::new(), None)],
+            _ if s.view == View::Rare => self.table(s, t, w, cx).into(),
+            _ if t.buy.is_empty() => vec![self.nothing(s, "none-worth", "Nothing worth flipping".into(), String::new(), None)],
             _ => self.table(s, t, w, cx).into(),
         }
     }

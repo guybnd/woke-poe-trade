@@ -415,6 +415,8 @@ impl Play {
     pub fn names(&self) -> String { self.core.names() }
     /// The pins, as `PlayEvent::Pins` last gave them.
     pub fn stored_pins(&mut self, raw: Option<&str>, cx: &mut Context<Self>) { self.with(cx, |c| c.stored_pins(raw)) }
+    /// How big the pinned cards are, in percent.
+    pub fn pin_scale(&mut self, to: f32, cx: &mut Context<Self>) { if self.core.pin_scale != to { self.with(cx, |c| c.pin_scale = to); cx.notify() } }
     /// The page's notes: see `Core::page_notes`.
     pub fn page_notes(&mut self, v: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.page_notes(v)) }
     /// One of the app's own, for this long.

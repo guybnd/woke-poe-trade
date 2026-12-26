@@ -82,14 +82,14 @@ impl Flasks {
         let bias = (pts(f.need) - pts(4.)).round();
         let maps = if self.p.filter.read(cx).poe2() { 65 } else { 68 };
         let (title, what) = name(self.set);
-        let words = format!("In maps (area level {maps}+), white and magic {what} get points: their base rank, quality from 20% and item level {}+.\n- Under the **line** they hide; Strictness moves the line, as on Rare gear.\n- From Strict, from area level 75 on, ones under 20% quality hide whatever their points.\n- {title} have their own settings.\n\nThe same switch as Rare gear.", self.top);
+        let words = format!("In maps (area level {maps}+), white and magic {what} score points for base rank, quality from 20% and item level {}+.\n- Under the **line** they hide. Strictness moves the line.\n- From Strict and area level 75, any under 20% quality hide.\n- {title} have their own settings.\n- Turning this off turns off Rare gear's score too.", self.top);
         let p = self.p.clone();
         let tool = |id: &'static str, title: &'static str| icon_button(id, '\u{f0e2}', title).border_1().border_color(LINE).bg(PANEL_2);
         div().flex().flex_none().items_center().gap(px(8.))
-            .child(toggle("flasks-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Score endgame rares, flasks and tinctures" } else { "Off: the filter's plain rules decide" })))
+            .child(toggle("flasks-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Score endgame rares, flasks and tinctures" } else { "Off: the filter's own rules decide" })))
             .child(info("info", &words)).child(ladder)
             .child(div().placed("bias").body(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
-                .tooltip(tip(format!("The line is {} at {}: where Strictness puts it{}. Strictness still moves it.", points_text(pts(line_at(f.need, self.level))), LEVEL_NAMES[self.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))
+                .tooltip(tip(format!("Line: {} at {}, set by Strictness{}", points_text(pts(line_at(f.need, self.level))), LEVEL_NAMES[self.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))
             .when(bias != 0., |d| d.child(tool("line-back", "The line back to where Strictness puts it").on_click(cx.listener(|this, _, _, cx| this.put(cx, |f| f.need = 4.)))))
             .child(div().flex_1())
             .when(*f != FlaskSettings::default(), |d| d.child(tool("defaults", "Back to the defaults").on_click(cx.listener(|this, _, _, cx| this.put(cx, |f| *f = FlaskSettings::default())))))
@@ -105,7 +105,7 @@ impl Flasks {
         }
         let (p, set, level) = (self.p.clone(), self.set, self.level);
         let put = on(move |(i, v): (usize, f64), _, cx: &mut App| change(&p, cx, |_, w| set_handle(w.flasks.get_mut(set), i, v, level)));
-        let titles = ["Under the line they hide. Drag it for your own bias over Strictness.", "Normal from here", "Big, with a sound, from here", "Beam from here"].map(String::from);
+        let titles = ["Drops under this line hide. Drag it to hide more or fewer. Strictness still moves it.", "Normal from here", "Big, with a sound, from here", "Beam from here"].map(String::from);
         points_ruler(PointsRuler { id: "flask-ruler", starts: at, colours: FLASK_CSS, shares: Default::default(), titles }, &state, put, window, cx)
     }
     fn ranks(&self, f: &FlaskSettings, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -181,7 +181,7 @@ impl Render for Flasks {
         div().placed("flasks").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(10.)).pt(px(6.)).pb(px(8.)).child(top).child(ruler)
             .child(div().flex().flex_none().items_start().gap(px(6.))
                 .child(self.card('\u{f3ed}', "Base rank", "A base's rank: pick it on each row of the chart".into(), ranks).w(relative(0.29)))
-                .child(self.card('\u{f062}', "Quality", "Points for each % of quality from 20: in order, each at least the one before. Empty a box for the one before's value.".into(), quality).flex_1())
+                .child(self.card('\u{f062}', "Quality", "Points for each % of quality from 20. A box can't be lower than the one before it. An empty box copies the one before it.".into(), quality).flex_1())
                 .child(self.card('\u{f012}', "Item level", format!("Item level {} and up rolls the top mods", self.top), level).w(relative(0.23))))
             .child(self.card(if vial { '\u{e4f3}' } else { '\u{f0c3}' }, name(self.set).0, String::new(), chart).flex_none())
     }
