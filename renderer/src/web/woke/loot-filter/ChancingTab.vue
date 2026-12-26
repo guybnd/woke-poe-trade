@@ -119,7 +119,7 @@ const pct = (share: number) => {
 .off .base, .off .avg, .off .uniques { opacity: 0.45; }
 .off .base { text-decoration: line-through; }
 .base { color: var(--w-text); }
-.crown { margin-left: 6px; padding: 0 5px; border: 1px solid #ffc828; border-radius: 3px; color: #ffc828; font-size: 0.85em; white-space: nowrap; }
+.crown { margin-left: 6px; padding: 0 5px; border: 1px solid #ffc828; border-radius: 3px; color: #ffc828; font-size: var(--w-fs-xs); white-space: nowrap; }
 .off .crown { opacity: 0.45; }
 .avg { font-variant-numeric: tabular-nums; text-align: right; }
 .uniques { display: flex; flex-wrap: wrap; gap: 2px 10px; }
