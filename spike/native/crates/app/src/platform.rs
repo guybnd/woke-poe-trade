@@ -1564,9 +1564,17 @@ pub static REFUSES: AtomicBool = AtomicBool::new(false);
 pub static REFUSES_PLAIN: AtomicBool = AtomicBool::new(false);
 /// See `heard`.
 pub static HOTKEYS_ONLY: AtomicBool = AtomicBool::new(false);
+/// The game was played as the overlay opened, and no other program used.
+static OVER_GAME: AtomicBool = AtomicBool::new(true);
+pub fn opened_over_game() -> bool { OVER_GAME.load(Ordering::SeqCst) }
 fn open_now() {
     let (ov, open) = with(|s| (s.overlay, s.open));
     if ov == 0 || open && !with(|s| s.kept) { return }
+    // Not by who is in front: with the menu by the clock that is a window of ours. On its way back to the game, and opened
+    // again before Windows' word on it, it is as it was.
+    let coming = with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING);
+    let played = with(|s| s.game_active || s.kept || s.typing || s.game != 0 && s.game == unsafe { GetForegroundWindow() }.0 as isize);
+    if played || !coming { OVER_GAME.store(played, Ordering::SeqCst) }
     // The bare key is ours before Ctrl goes up, so that one more press isn't the game's.
     let kept = with(|s| std::mem::take(&mut s.ctrl_kept));
     // Late, over a player who plays on: shown, and the keys stay the game's, that Ctrl too.
