@@ -236,7 +236,9 @@ export class Player {
     for (let i = 0; i < 12 && this.tools().length; i++) {
       // Another each time: one may lie over the cross of the next.
       const all = this.tools()
-      await this.click(middle(this.inside('overlay', this.place('overlay', all[i % all.length]), 'close')))
+      // The one before may go only now.
+      const box = this.place('overlay', all[i % all.length]), cross = box && this.inside('overlay', box, 'close')
+      if (cross) await this.click(middle(cross))
       await this.act('move 5 5')
       await sleep(250)
       if (i === 5) await this.key('Escape')

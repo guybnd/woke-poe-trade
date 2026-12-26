@@ -76,7 +76,11 @@ async function onPassive (p, ids) {
   if (!b) throw new NotReached(`no tree: ${seen(p)}`)
   await tapIn(p, ATLAS, 'tree-fit')
   await sleep(500)
-  const over = () => { for (const a of p.places(O)) { const m = /^tree-node-(\d+)$/.exec(a[0]); if (m && ids.has(+m[1])) return +m[1] } return null }
+  const nodeOf = a => { const m = /^tree-node-(\d+)$/.exec(a[0]); return m && ids.has(+m[1]) ? +m[1] : null }
+  const over = () => { for (const a of p.places(O)) if (nodeOf(a)) return nodeOf(a); return null }
+  // The app says a passive's place some 50 ms after the mouse met it, when the mouse is on its way to the next spot.
+  p.mark()
+  const met = () => { for (const l of p.since()) { const m = /^ {2}app: overlay where (\{.*\})$/.exec(l), a = m && JSON.parse(m[1]).areas.find(nodeOf); if (a) return a[1] } return null }
   const free = [b[0] + b[2] * 0.4, b[1] + b[3] * 0.12, b[2] * 0.58, b[3] * 0.84]
   // First far apart, then in between.
   for (const [n, from] of [[12, 0], [12, 0.5], [30, 0.25]]) {
@@ -84,10 +88,14 @@ async function onPassive (p, ids) {
       const at = [free[0] + free[2] * (x + from) / n, free[1] + free[3] * (y + from) / n].map(Math.round)
       await p.act(`move ${at.join(' ')}`)
       await sleep(25)
-      if (!over()) continue
-      await sleep(150)
+      const box = met()
+      p.mark()
+      if (!box) continue
+      const back = middle(box).map(Math.round)
+      await p.act(`move ${back.join(' ')}`)
+      await sleep(200)
       const id = over()
-      if (id) return { id, at }
+      if (id) return { id, at: back }
     }
   }
   throw new NotReached(`the mouse met none of the ${ids.size} passives`)
