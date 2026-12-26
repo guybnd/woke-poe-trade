@@ -395,8 +395,8 @@ const open_ = start(ctx => ({
   change: c => { c.woke.hints = without; wants(c, SESSIONS, { wmTitle: 'Sessions', range: 'all', ...(ctx.game === 2 ? { poe2: { range: 'all' } } : {}) }) }
 }))
 // This one counts the session's maps, so it has a start of its own: the maps of the parts before it are in the same session.
-const counts = parts.filter(p => p.id === 'sessions-record')
+const counts = parts.filter(x => x.id === 'sessions-record')
 export default [
-  { name: 'sessions-window', page: true, start: 60000, open: open_, parts: parts.filter(p => !counts.includes(p)) },
+  { name: 'sessions-window', page: true, start: 60000, open: open_, parts: parts.filter(x => !counts.includes(x)) },
   { name: 'sessions-record', page: true, start: 60000, open: open_, parts: counts }
 ]
