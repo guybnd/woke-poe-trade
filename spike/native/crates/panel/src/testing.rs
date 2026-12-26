@@ -741,6 +741,19 @@ mod pickers {
         }
         assert_eq!(body(&o), before);
     }
+    /// A real one: its evasion and deflection mod, and the critical one from the list, are the global stats too.
+    #[gpui::test]
+    fn a_rings_evasion_and_crit_are_global(cx: &mut TestAppContext) {
+        const RING: &str = "Item Class: Rings\nRarity: Unique\nGrip of Kulemak\nAbyssal Signet\n--------\nItem Level: 82\n--------\n{ Implicit Modifier }\nInflict Abyssal Wasting on Hit\n--------\n{ Unique Modifier \u{2014} Aura }\n20(30-20)% reduced Presence Area of Effect\n{ Unique Modifier }\n26(30-20)% reduced Light Radius\n{ Unique Modifier }\nAbyssal Wasting you inflict has Infinite Duration \u{2014} Unscalable Value\n{ Unique Modifier \u{2014} Damage, Elemental, Fire, Ailment }\n34(30-40)% increased Ignite Magnitude\n{ Unique Modifier }\n16(10-16)% increased Skill Effect Duration\n{ Unique Modifier }\n37(30-40)% increased Evasion Rating\nGain Deflection Rating equal to 11(10-20)% of Evasion Rating\n--------\nDrink deeply of the Well.\nLet the Abyss coil within.";
+        let mut o = open(Game::Poe2, RING, empty(), |p, _| p, cx);
+        o.until("the list", |p, _| p.picks_read());
+        let (mine, sent) = (o.panel.read_with(o.cx, |p, _| picks(p)), body(&o));
+        assert_eq!(mine.len(), 4, "{mine:?}");
+        assert!(sent.contains("stat_2106365538") && sent.contains("stat_3033371881") && !sent.contains("stat_124859000"), "{sent}");
+        o.panel.update(o.cx, |p, cx| p.toggle_pick(&mine[0], cx));
+        o.step("pick=increased Critical Hit Chance");
+        assert!(body(&o).contains("stat_587431675") && !body(&o).contains("stat_2375316951"), "{}", body(&o));
+    }
     #[gpui::test]
     fn a_mods_lines_take_ranges(cx: &mut TestAppContext) {
         use crate::numbers::{End2, NumberBox};

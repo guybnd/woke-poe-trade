@@ -110,10 +110,11 @@ pub(super) fn stat_id(kind: PickerKind, stat: &Stat) -> Option<&str> {
     // PoE 2 lists a Megalomaniac's notables as enchants, not explicits.
     Some(match id.as_str() {
         "explicit.stat_2954116742" if kind == PickerKind::Megalo => "enchant.stat_2954116742",
-        // "increased Armour" and "increased Evasion Rating" have a local id first, which is
-        // only on armour itself. The Grip is a ring: its lines are the global ones.
+        // Armour, Evasion Rating and Critical Hit Chance have a local id first, which is only
+        // on armour and weapons themselves. The Grip is a ring: its lines are the global ones.
         "explicit.stat_1062208444" if kind == PickerKind::Grip => "explicit.stat_2866361420",
         "explicit.stat_124859000" if kind == PickerKind::Grip => "explicit.stat_2106365538",
+        "explicit.stat_2375316951" if kind == PickerKind::Grip => "explicit.stat_587431675",
         id => id,
     })
 }
