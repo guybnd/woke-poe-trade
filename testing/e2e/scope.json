@@ -1604,7 +1604,16 @@
   "every-tool-opens.spec.ts": [],
   "native-app-page.spec.ts": [],
   "native-beside.spec.ts": [],
+  "native-cold-open.spec.ts": [
+    "renderer/src/parser/",
+    "renderer/src/web/item-check/",
+    "renderer/src/web/price-check/"
+  ],
   "native-dock-cards.spec.ts": [],
+  "native-empty-window.spec.ts": [],
+  "native-idle-page.spec.ts": [],
+  "native-kept-log.spec.ts": [],
+  "native-sessions-once.spec.ts": [],
   "native-first-open.spec.ts": [],
   "native-holds.spec.ts": [],
   "native-notes.spec.ts": [],
