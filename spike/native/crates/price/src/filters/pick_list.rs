@@ -537,6 +537,20 @@ impl PickerFilter {
             self.off.push(key.to_owned());
         }
     }
+    /// A click on a pick drawn as a mod line. With all of them off the picker is off too, as
+    /// "All" leaves it, and one ticked then comes back alone.
+    pub fn click(&mut self, key: &str) {
+        self.wake();
+        self.tick(key);
+        self.settle();
+    }
+    /// Off as a whole becomes each of them off.
+    pub fn wake(&mut self) {
+        if self.disabled { self.off = self.picks.clone(); self.disabled = false }
+    }
+    pub fn settle(&mut self) {
+        if !self.picks.is_empty() && self.searched().is_empty() { self.disabled = true; self.off.clear() }
+    }
     /// The range asked of one line, by its trade id.
     pub fn range(&self, key: &str, id: &str) -> Option<&PickRange> {
         self.ranges.iter().find(|r| r.key == key && r.id == id)

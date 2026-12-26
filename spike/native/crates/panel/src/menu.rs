@@ -143,7 +143,7 @@ impl Panel {
             // The mouse on this row of the listings.
             ("over", _) => if let Some(l) = self.listings.as_mut() { l.over = text.parse().ok() },
             ("look" | "craft" | "league" | "allowance" | "wide" | "moved" | "low" | "loading" | "failed" | "stale" | "offer" | "update", _) => { self.frame.step(what); self.width_changed(cx) }
-            ("pick" | "pick-type" | "pick-key" | "pick-class" | "legacies", _) => self.pick_step(what, text, window, cx),
+            ("pick" | "pick-tick" | "pick-type" | "pick-key" | "pick-class" | "legacies", _) => self.pick_step(what, text, window, cx),
             ("save" | "save-folder" | "save-new" | "save-replace" | "save-list" | "save-now", _) => self.save_step(what, text, window, cx),
             ("listed-pick" | "listed-type" | "listed-save" | "listed-under" | "listed-match" | "listed-clear" | "listed-more", _) => self.listed_step(what, text, window, cx),
             ("list" | "take", _) => self.unid_step(what, cx),
