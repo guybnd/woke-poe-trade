@@ -1,0 +1,1 @@
+- Price card: a long related list beside it (Forgemarks & Bloodmarks, for one) no longer runs off the bottom of the screen, and its heading stays on one line.
