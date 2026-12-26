@@ -346,7 +346,6 @@ jobs:
           export CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER="$BIN/x86_64-w64-mingw32-clang.exe"
           rustup target add $T
           cargo build -p woke-web --example open --target $T
-          bash tools/webview2-loader.sh target/$T/debug/examples
           echo "Loaded at start:"; llvm-readobj --coff-imports target/$T/debug/examples/open.exe | grep Name: | sort -u
           cp "$BIN"/libunwind.dll "$BIN"/libc++.dll target/$T/debug/examples/ 2>/dev/null || true
           ./target/$T/debug/examples/open.exe | tee out/draws/web-gnullvm.txt
