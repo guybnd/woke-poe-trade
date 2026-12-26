@@ -3,7 +3,7 @@
 
 use super::insight::DropReason;
 use crate::js;
-use crate::trade::listing::{AccountStatus, Grouped};
+use crate::trade::listing::{AccountStatus, Grouped, Listing};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
@@ -153,6 +153,26 @@ pub fn sort_by_value<T>(items: &mut [T], chaos_of: impl Fn(&T) -> Option<f64>) {
         let v = |x: &T| chaos_of(x).unwrap_or(f64::INFINITY);
         v(a).total_cmp(&v(b))
     });
+}
+
+/// Each seller's cheapest, by place: what prices are worked out from, so one with many listings is still one opinion.
+/// `chaos_of`: what it asks. Without a name, each is a seller of its own.
+pub fn cheapest_of_each(listings: &[Listing], chaos_of: impl Fn(&Listing) -> Option<f64>) -> Vec<usize> {
+    let mut best: HashMap<&str, (usize, f64)> = HashMap::new();
+    let mut out = vec![];
+    for (i, l) in listings.iter().enumerate() {
+        let asks = chaos_of(l).unwrap_or(f64::INFINITY);
+        match l.account_name.as_str() {
+            "" => out.push(i),
+            who => {
+                let had = best.entry(who).or_insert((i, asks));
+                if asks < had.1 { *had = (i, asks) }
+            }
+        }
+    }
+    out.extend(best.into_values().map(|b| b.0));
+    out.sort_unstable();
+    out
 }
 
 /// Rows the bulk toggle aims for before it stops loading pages.

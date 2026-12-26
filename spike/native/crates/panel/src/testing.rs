@@ -758,6 +758,40 @@ mod kept {
         assert_eq!((&e["league"], e["game"].as_str()), (&json!("Standard"), (game == Game::Poe2).then_some("poe2")));
         assert!(e["label"].as_str().unwrap().starts_with("Rare ") && e["fair"].as_f64().unwrap() > 0. && e["ts"].as_f64().unwrap() > 1e12, "{e}");
     }
+    /// The price said is the one of a search with one listing of each seller, however many they have.
+    fn a_flood_leaves_the_price(game: Game, name: &str, cx: &mut TestAppContext) {
+        let fair = |flood: usize, cx: &mut TestAppContext| {
+            let files: Files = Arc::default();
+            let docs = shelf(&files, json!([]), Value::Null);
+            // The cheapest seller's own come first, then twelve others.
+            let site: Trade = Arc::new(move |req| {
+                if req.path.contains("/search/") {
+                    let ids: Vec<_> = (0..12 + flood).map(|i| format!("row{i}")).collect();
+                    return super::json(200, json!({ "id": "Q", "total": ids.len(), "result": ids }));
+                }
+                let Some(ids) = req.path.split("/fetch/").nth(1) else { return super::json(200, json!({})) };
+                super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
+                    let n = id[3..].parse::<usize>().unwrap();
+                    let (who, asks) = if n < flood { (0, 10.) } else { (n - flood + 1, 10. + (n - flood) as f64) };
+                    json!({ "id": id, "item": { "ilvl": 84, "identified": true }, "listing": { "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": asks, "currency": "chaos" },
+                        "account": { "name": format!("seller{who}#1234"), "lastCharacterName": "x", "online": {} }, "whisper": "@x hi" } })
+                }).collect::<Vec<_>>() }))
+            });
+            let mut o = open(game, &item(game, name), site, move |p, _| p.with_docs(docs, false), cx);
+            o.step("search");
+            o.until("ten sellers", move |p, _| p.settled() && p.loaded() >= 12);
+            o.cx.executor().advance_clock(Duration::from_millis(2600));
+            let f = files.clone();
+            o.until("the log", move |_, _| f.lock().unwrap().contains_key("price-log/checks"));
+            let at = files.lock().unwrap()["price-log/checks"][0]["fair"].as_f64().unwrap();
+            at
+        };
+        assert_eq!(fair(1, cx), fair(15, cx), "{game:?}");
+    }
+    #[gpui::test]
+    fn a_flood_leaves_the_price_poe1(cx: &mut TestAppContext) { a_flood_leaves_the_price(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn a_flood_leaves_the_price_poe2(cx: &mut TestAppContext) { a_flood_leaves_the_price(Game::Poe2, "RareItem", cx) }
     #[gpui::test]
     fn each_search_is_logged_once_it_settles_poe1(cx: &mut TestAppContext) { each_search_is_logged_once_it_settles(Game::Poe1, "rare-ring", cx) }
     #[gpui::test]

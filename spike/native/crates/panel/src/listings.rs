@@ -25,7 +25,7 @@ use woke_net::table::insight::{self, Insight};
 use woke_net::table::local::{self, Change, Check, Results};
 use woke_net::table::rows::{self, AgeBand, AgeTone, Row};
 use woke_net::table::tip::{RuneSlot, SocketDot, own_socket_dots, rune_slots, socket_dots, socket_summary};
-use woke_net::trade::listing::{AccountStatus, Grouped};
+use woke_net::trade::listing::{AccountStatus, Grouped, Listing};
 use woke_net::trade::ask::NO_ANSWER;
 use woke_net::trade::ratelimit::{wait_clock, wait_named};
 use woke_net::trade::search::{ListingQuery, ListingSearch, MORE_PAGES, View};
@@ -348,6 +348,7 @@ impl Panel {
             item: Arc::as_ptr(&self.item) as usize as u64,
             currency: trade.currency.clone(),
             collapse_merchant: trade.collapse_merchant,
+            sellers_once: trade.counts_sellers_once(),
             same: Arc::new(move |a, b| {
                 let of = |l: &woke_net::trade::listing::Listing| (beast_keep(category.as_ref(), &l.listed_item), joined(&values(&data, &l.listed_item, category.as_ref(), &shown)));
                 of(a) == of(b)
@@ -436,8 +437,11 @@ impl Panel {
         let now = now_ms();
         let times: HashMap<String, u32> = grouped.iter().map(|g| (g.listing.id.clone(), g.listed_times)).collect();
         let plain: Vec<_> = grouped.iter().map(|g| g.listing.clone()).collect();
-        let found: Insight = insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now);
-        let asks = (self.listed.is_shown() && l.query.search.league == self.title).then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league)));
+        // A seller with many listings doesn't move the price: only their cheapest counts.
+        let once = l.query.sellers_once;
+        let cheapest = |all: &[Listing]| -> Vec<Listing> { rows::cheapest_of_each(all, |x| worth.listing(x)).into_iter().map(|i| all[i].clone()).collect() };
+        let found: Insight = if once { insight::build(&cheapest(&plain), |_| 1, &worth, now) } else { insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now) };
+        let asks = (self.listed.is_shown() && l.query.search.league == self.title).then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league), once));
         let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
         let mut listings: Vec<Grouped> = grouped.iter().filter(|g| coins.holds(&g.listing.price_currency)).cloned().collect();
         let in_coin = listings.len();
