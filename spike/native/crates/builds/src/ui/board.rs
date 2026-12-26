@@ -161,7 +161,7 @@ impl Board {
         cx.emit(Did::Hovered);
         cx.notify();
         // What stands for it is there from the next frame on: a mouse that rests by then hasn't met it.
-        if self.hovered.is_some() { w.on_next_frame(|w, _| w.on_next_frame(|w, cx| { let e = MouseMoveEvent { position: w.mouse_position(), pressed_button: None, modifiers: w.modifiers() }; w.dispatch_event(gpui::PlatformInput::MouseMove(e), cx); })) }
+        if self.hovered.is_some() { woke_ui::meet_again(w) }
     }
     fn wheel(&mut self, e: &ScrollEvent, b: Bounds<Pixels>, w: &mut Window, cx: &mut Context<Self>) {
         let by = f32::from(e.delta.pixel_delta(px(20.)).y);

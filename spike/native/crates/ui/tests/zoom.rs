@@ -56,6 +56,36 @@ fn a_zoomed_part_takes_its_room_and_hears_the_mouse_in_its_own_pixels(cx: &mut T
     assert_eq!(seen.scrolled.get(), px(20.));
 }
 
+/// Something that is drawn once the mouse is on it, as a passive of a tree is.
+struct Meets { zoom: f32, met: Rc<RefCell<Vec<Point<Pixels>>>>, left: Rc<Cell<bool>> }
+impl Render for Meets {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let (met, left) = (self.met.clone(), self.left.clone());
+        let part = div().id("part").size(px(40.))
+            .on_mouse_move(move |e, w, _| { if met.borrow().is_empty() { woke_ui::meet_again(w) } met.borrow_mut().push(e.position) })
+            .on_hover(move |over, _, _| if !over { left.set(true) });
+        div().size_full().pt(px(300.)).pl(px(300.)).child(zoomed(self.zoom, part))
+    }
+}
+#[gpui::test]
+fn a_mouse_that_rests_is_met_again_where_it_is(cx: &mut TestAppContext) {
+    for zoom in [0.7, 1., 1.35] {
+        let (met, left) = (Rc::new(RefCell::new(vec![])), Rc::new(Cell::new(false)));
+        let kept = (met.clone(), left.clone());
+        let (_, cx) = cx.add_window_view(|_, _| Meets { zoom, met: kept.0, left: kept.1 });
+        cx.simulate_resize(size(px(600.), px(600.)));
+        cx.run_until_parked();
+        let at = point(px(310.), px(312.));
+        cx.simulate_mouse_move(at, None, Modifiers::default());
+        for _ in 0..2 { cx.update(|w, cx| w.simulate_next_frame(cx)); cx.run_until_parked() }
+        let met = met.borrow();
+        assert_eq!(met.len(), 2, "{zoom}: {met:?}");
+        for m in met.iter() { assert!((*m * zoom - at).magnitude() < 0.01, "{zoom}: {met:?}") }
+        assert!(!left.get(), "{zoom}: it never left");
+        cx.update(|w, _| assert_eq!(w.mouse_position(), at));
+    }
+}
+
 #[gpui::test]
 fn text_grows_with_the_zoom_and_with_the_text_size(cx: &mut TestAppContext) {
     let plain = { let (_, cx) = open(1., cx); at(cx, "text") };

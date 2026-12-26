@@ -89,11 +89,12 @@ async function onPassive (p, ids) {
       await p.act(`move ${at.join(' ')}`)
       await sleep(25)
       const box = met()
-      p.mark()
-      if (!box) continue
+      if (!box) { p.mark(); continue }
       const back = middle(box).map(Math.round)
       await p.act(`move ${back.join(' ')}`)
       await sleep(200)
+      // What was said on the way back is no news at the next spot.
+      p.mark()
       const id = over()
       if (id) return { id, at: back }
     }
