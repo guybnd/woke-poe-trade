@@ -16,6 +16,8 @@ for (const file of new Set(all.map(a => a[0]))) {
     const some = new RegExp(inJson(from).split('{}').map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('((?:[^"\\\\]|\\\\.)*?)'), 'g')
     now = now.replace(some, (_, ...got) => { n++; let i = 0; return inJson(to).replace(/\{\}/g, () => got[i++]) })
   }
+  // A part whose last words went isn't drawn.
+  now = now.replaceAll(',{"text":[]}', '')
   if (now !== was) fs.writeFileSync(at(file), zlib.gzipSync(now, { level: 9 }))
   console.log(`${file}: ${n}`)
 }
