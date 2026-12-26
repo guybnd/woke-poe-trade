@@ -1,4 +1,16 @@
-**Version 2.0.0, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.1, made for PoE 1: 3.30 · PoE 2: 1.0**
+
+### Fixed in 2.0.1
+
+- **The loot filter opens again, in PoE 1 and PoE 2.** 2.0.0 came without the filter's tables and said "The filter's tables didn't load". Its sounds were missing too.
+- **PoE 1:** the atlas tree has its built-in copy again, for when the newest one can't be downloaded.
+- **PoE 2 price check:** three Grip of Kulemak mods were missing from its list. Its mods can be unticked and take ranges, and unrevealed desecrated mods are searched by how many there are.
+- **Price card:** a long list beside it, such as Forgemarks & Bloodmarks, no longer runs off the bottom of the screen, and its heading stays on one line.
+- **Price check:** the Merchant Only panel stays open while you move the mouse to it.
+
+If you have 2.0.0, this comes in by itself. Everything below is for who comes from 1.330.47.
+
+### New in 2.0
 
 **Woke PoE Trade is rebuilt from the ground up**, for PoE 1 and PoE 2. It comes as a normal update, brings your things along, and the download is a little over half the size.
 
