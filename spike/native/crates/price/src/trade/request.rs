@@ -287,11 +287,8 @@ fn how_to_trade(q: &mut Query, f: &ItemFilters) {
     if let Some(currency) = js::filled(trade.currency.as_deref()) {
         q.option("trade_filters", "price", currency);
     }
-    if trade.collapse_listings == Collapse::Api
-        && (trade.offline || !trade.merchant_only || trade.collapse_merchant)
-    {
-        q.option("trade_filters", "collapse", "true");
-    }
+    // Never "collapse": the site would then send one listing of each seller, so Bulk finds nobody and a seller's
+    // other items stay unseen. The table folds a seller's copies itself.
     if let Some(listed) = js::filled(trade.listed.as_deref()) {
         q.option("trade_filters", "indexed", listed);
     }

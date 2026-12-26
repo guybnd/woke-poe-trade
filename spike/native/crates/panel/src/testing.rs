@@ -405,6 +405,68 @@ mod troubles {
     #[gpui::test]
     fn searching_anew_reads_the_pages_anew_poe2(cx: &mut TestAppContext) { searching_anew_reads_the_pages_anew(Game::Poe2, "RareItem", cx) }
 
+    /// With "collapse" the site sends one listing of each seller, and Bulk has nobody to show: no search asks for it.
+    fn bulk_finds_who_has_more(game: Game, name: &str, cx: &mut TestAppContext) {
+        let asked: Arc<std::sync::Mutex<Vec<bool>>> = Arc::default();
+        let log = asked.clone();
+        // Four sellers with four copies each and four with one.
+        let site: Trade = Arc::new(move |req| {
+            if req.path.contains("/search/") {
+                let body: serde_json::Value = serde_json::from_slice(req.body.as_deref().unwrap()).unwrap();
+                log.lock().unwrap().push(body.pointer("/query/filters/trade_filters/filters/collapse").is_some());
+                return super::json(200, json!({ "id": "Q", "total": 20, "result": (0..20).map(|i| format!("row{i}")).collect::<Vec<_>>() }));
+            }
+            let Some(ids) = req.path.split("/fetch/").nth(1) else { return super::json(200, json!({})) };
+            super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
+                let n = id[3..].parse::<u32>().unwrap();
+                let who = if n < 16 { n / 4 } else { n };
+                json!({ "id": id, "item": { "ilvl": 84, "identified": true }, "listing": { "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": who + 1, "currency": "chaos" },
+                    "account": { "name": format!("seller{who}#1234"), "lastCharacterName": "x", "online": {} }, "whisper": "@x hi" } })
+            }).collect::<Vec<_>>() }))
+        });
+        let lines = |p: &Panel| p.listings.as_ref().map_or(0, |l| l.lines());
+        let mut o = open(game, &item(game, name), site, |p, _| p, cx);
+        o.step("search");
+        o.until("all of them, a seller's copies in one row", |p, _| p.settled() && p.loaded() == 20 && lines(p) == 8);
+        for (on, rows) in [(true, 4), (false, 8)] {
+            o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
+            o.cx.run_until_parked();
+            assert_eq!(o.panel.read_with(o.cx, |p, _| (p.is_bulk(), lines(p))), (on, rows), "{game:?}");
+        }
+        assert_eq!(*asked.lock().unwrap(), [false], "{game:?}: one search, for every listing");
+        o.panel.update(o.cx, |p, cx| { p.preset_mut().filters.trade.offline = true; p.search(true, false, cx) });
+        o.until("Search bulk", |p, _| p.settled() && p.is_bulk() && lines(p) == 4);
+        assert_eq!(*asked.lock().unwrap(), [false, false], "{game:?}: offline sellers too");
+    }
+    #[gpui::test]
+    fn bulk_finds_who_has_more_poe1(cx: &mut TestAppContext) { bulk_finds_who_has_more(Game::Poe1, "map-rare-t16", cx) }
+    #[gpui::test]
+    fn bulk_finds_who_has_more_poe2(cx: &mut TestAppContext) { bulk_finds_who_has_more(Game::Poe2, "RareWaystoneT15Corrupted", cx) }
+
+    /// The seller's menu on a check with next to no listings: all of it shows, past the window's own foot.
+    fn a_short_checks_menu_is_whole(game: Game, name: &str, cx: &mut TestAppContext) {
+        let mut o = open(game, &item(game, name), super::empty(), |p, _| p, cx);
+        o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(1600.)));
+        o.step("search");
+        o.until("nothing found", |p, _| p.settled());
+        o.cx.run_until_parked();
+        let under = o.cx.debug_bounds("who").unwrap();
+        o.panel.update(o.cx, |p, cx| p.open_online(under, false, cx));
+        o.cx.run_until_parked();
+        let (menu, all) = (o.cx.debug_bounds("online-menu").unwrap(), o.panel.read_with(o.cx, |p, _| p.frame.at.get()));
+        assert!(menu.top() >= under.bottom() && menu.bottom() > all.bottom() && menu.bottom() < gpui::px(1600.), "{game:?}: {menu:?} in {all:?}");
+        // Its last line, past the window's foot, takes a click.
+        let last = gpui::point(menu.right() - gpui::px(60.), menu.bottom() - gpui::px(16.));
+        o.cx.simulate_click(last, gpui::Modifiers::none());
+        o.cx.run_until_parked();
+        let coin = if game == Game::Poe2 { "exalted_divine" } else { "chaos_divine" };
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.trade.currency.clone()).as_deref(), Some(coin), "{game:?}");
+    }
+    #[gpui::test]
+    fn a_short_checks_menu_is_whole_poe1(cx: &mut TestAppContext) { a_short_checks_menu_is_whole(Game::Poe1, "map-rare-t16", cx) }
+    #[gpui::test]
+    fn a_short_checks_menu_is_whole_poe2(cx: &mut TestAppContext) { a_short_checks_menu_is_whole(Game::Poe2, "RareWaystoneT15Corrupted", cx) }
+
     /// A changed search has to wait: the older listings stay as they were looked at, and no more of them are asked for.
     fn a_search_that_waits_loads_nothing_older(game: Game, name: &str, cx: &mut TestAppContext) {
         let (plain, pages) = sells(|_| None);

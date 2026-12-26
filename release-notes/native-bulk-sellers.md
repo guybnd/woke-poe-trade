@@ -1,0 +1,1 @@
+- **Price check:** searches show all of a seller's listings, not only the cheapest one: copies at one price are one row with how many there are. Bulk works again on maps, waystones and gear, where it always came up empty. The setting "Show indication on collapsed listings" is gone, as every search does it now.

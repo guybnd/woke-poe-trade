@@ -109,10 +109,7 @@ const numberOr = <T>(n: number | '' | undefined, none: T) => typeof n === 'numbe
 
 function tradeBox (query: Query, { trade }: ItemFilters) {
   if (trade.currency) put(query, 'trade_filters', 'price', { option: trade.currency })
-  const onlyMerchants = trade.merchantOnly && !trade.offline
-  if (trade.collapseListings === 'api' && (!onlyMerchants || trade.collapseMerchant)) {
-    put(query, 'trade_filters', 'collapse', yesNo(true))
-  }
+  // Never "collapse": it gives one listing of each seller, so Bulk finds nobody.
   if (trade.listed) put(query, 'trade_filters', 'indexed', { option: trade.listed })
 }
 

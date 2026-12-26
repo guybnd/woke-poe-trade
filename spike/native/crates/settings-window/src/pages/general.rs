@@ -360,7 +360,6 @@ pub fn price_check(poe2: bool) -> Page {
             Row::switch("browser", "Enable builtin browser", p("builtinBrowser"), false).hint("Logging in to your PoE account may slightly reduce the number of requests you can make per minute, but allows more complex queries when price-checking items."),
         ])
         .part("Requests to the trade site", vec![
-            Row::switch("collapsed", "Show indication on collapsed listings", p("collapseListings").as_(|v| (v == "app").into(), |on| if on == true { "app" } else { "api" }.into()), false),
             Row::switch("auto-quick", "Search at once", p("smartInitialSearch"), true).shown({ let quick = quick.clone(); move |see| format!("When pressing {} + {}", hold(see), quick(see).unwrap_or_default()) }).when(move |see| quick(see).is_some()),
             Row::switch("auto-locked", "Search at once", p("lockedInitialSearch"), true).shown({ let locked = locked.clone(); move |see| format!("When pressing {}", locked(see).unwrap_or_default()) }).when(move |see| locked(see).is_some()),
             Row::switch("ninja", "poe.ninja price first", p("wokeNinjaFirst"), true).shown(|_| "For currency and other exchange items: search live only on a click".into()),
