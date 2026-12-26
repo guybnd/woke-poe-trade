@@ -407,8 +407,11 @@ async function openOwn (r: RuleJump, remember = false) {
   if (made) { type = made.type; tier = made.tier; block = block && { ...block, type, tier } }
   const toLevelling = r.levelling || type === 'woke->levelling' || type === 'woke->build'
   if (toLevelling) { type = CURRENCY_TYPE; tier = 'levelling' } else if ((type === OWN_REST_TYPE || (type === CURRENCY_TYPE && /^s[0-5]$/.test(tier ?? ''))) && r.facts && block) {
-    const { lootPlaceOf } = await import('./loot-place')
-    if (seq !== jumpSeq) return
+    const from = tab.value
+    const { lootPlaceOf, pricesIn } = await import('./loot-place')
+    await pricesIn(props.store)
+    // A newer jump, or another tab picked meanwhile, wins.
+    if (seq !== jumpSeq || tab.value !== from) return
     const p = lootPlaceOf(props.store, r.facts, block)
     if (p) { type = CURRENCY_TYPE; tier = `cat:${p.cat}:${p.name}` }
   }

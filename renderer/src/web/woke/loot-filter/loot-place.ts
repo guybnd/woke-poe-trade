@@ -3,6 +3,7 @@
 // it by the item's section ("Loot › Early league, Decent") and Go to rule
 // opens the item's row, as Alt+F's card does. Loaded only when needed: it
 // pulls in the whole Loot tab item list.
+import { watch } from 'vue'
 import { ALL_CATEGORIES } from './loot-sections'
 import { CSTEP_NAMES, CURRENCY_TYPE } from './currency-settings'
 import type { CurrencyItem } from './loot-item'
@@ -14,6 +15,18 @@ import { ruleLabel } from './parse'
 import type { FilterBlock } from './parse'
 import { OWN_REST_TYPE, PLAIN_GEAR } from './own-base'
 import type { LootFilterStore } from './store'
+
+// The rows have prices, or `ms` passed: right after start a jump would find no
+// row yet, and prices are a moment away.
+export function pricesIn (store: Pick<LootFilterStore, 'prices'>, ms = 5000): Promise<void> {
+  const lookup = store.prices.lootLookup
+  if (lookup.value) return Promise.resolve()
+  return new Promise(resolve => {
+    const done = () => { stop(); clearTimeout(timer); resolve() }
+    const stop = watch(lookup, v => { if (v) done() })
+    const timer = setTimeout(done, ms)
+  })
+}
 
 export interface LootPlace { cat: string, catName: string, name: string, label: string }
 

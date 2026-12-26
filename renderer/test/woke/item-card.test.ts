@@ -12,7 +12,7 @@ import { LV_GEAR_TYPE } from '@/web/woke/loot-filter/levelling-gear'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { useItemCard } from '@/web/woke/loot-filter/item-card'
 import type { CardProps } from '@/web/woke/loot-filter/item-card'
-import { lootPlaceOf } from '@/web/woke/loot-filter/loot-place'
+import { lootPlaceOf, pricesIn } from '@/web/woke/loot-filter/loot-place'
 import type { LootFilterStore } from '@/web/woke/loot-filter/store'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { filterBases } from '@/web/woke/loot-filter/weights'
@@ -267,6 +267,23 @@ describe.each(GAMES)('the Alt+F card, $base', ({ base, orb, rare, rareBase }) =>
     expect(block.type).toBe('woke->rest')
     expect(c.card.goTo.value?.at.tier).toMatch(new RegExp(`^cat:[a-z0-9]+:${orb}$`))
     expect(lootPlaceOf(c.store, c.facts, block)).toMatchObject({ name: orb, label: c.card.placeOf(block) })
+  })
+
+  it('a jump made before prices are in waits for them and finds the row', async () => {
+    const c = open(base, ORB(orb))
+    const block = c.match().final!.block
+    const lookup = c.store.prices.lootLookup as { value: unknown }
+    const now = lookup.value
+    lookup.value = null
+    expect(lootPlaceOf(c.store, c.facts, block)).toBeNull()
+    const waits = pricesIn(c.store, 60_000)
+    lookup.value = now
+    await waits
+    expect(lootPlaceOf(c.store, c.facts, block)?.name).toBe(orb)
+    // They never come: it gives up.
+    lookup.value = null
+    await pricesIn(c.store, 5)
+    lookup.value = now
   })
 })
 

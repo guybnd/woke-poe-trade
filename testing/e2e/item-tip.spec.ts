@@ -143,6 +143,24 @@ test('a unique\'s base in the loot filter lists the uniques it can drop as, with
   await overlay.snap('unique base')
 })
 
+// The search box worked before prices were in, and a pick then opened Currency
+// with no row (one in three runs of the test above on a busy PC).
+test('a search pick made before prices are in opens the item\'s row once they are', async ({ overlay, fakeApp }) => {
+  let release = () => {}
+  const held = new Promise<void>(resolve => { release = resolve })
+  await overlay.page.route('**/dense/overviews*', async route => { await held; await route.fallback() })
+  await overlay.boot({ widgets: [{ ...lootFilter(tempDir('woke-filters-')), presets: { currency: { on: true } } }] })
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+Shift+F')
+  await overlay.pressHotkey('Alt + Shift + F')
+  const box = overlay.page.getByPlaceholder('Find any item, or paste one')
+  await box.fill('headhunt')
+  await expect(overlay.page.getByRole('option').first()).toBeVisible()
+  await box.press('Enter')
+  release()
+  await expect(overlay.page.locator('[data-currency-item="Leather Belt"]').first()).toBeVisible()
+  expect(overlay.errors).toEqual([])
+})
+
 // Bringing a panel to the front gave it the top z-order plus one, for good: in
 // Guy's config Net worth reached 1004, over the tooltip's 1000, so its rows'
 // tooltips opened behind the window.
