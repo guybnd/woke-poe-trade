@@ -288,6 +288,8 @@ jobs:
       group: native-draw-${{ github.ref }}
       cancel-in-progress: false
     runs-on: windows-latest
+    env:
+      CARGO_PROFILE_QUICK_DEBUG: 'false'
     timeout-minutes: 90
     defaults:
       run:
@@ -312,21 +314,22 @@ jobs:
         working-directory: renderer
       - run: node tools/assets/pack.mjs
       # The price pictures' program in the same go: built after it, 22 modules would be compiled again.
-      - run: cargo build -p woke-app -p woke-panel --bin woke-app --example prices --features woke-app/shots
+      # The quick profile, everywhere in this job: after a small change it compiles in a fifth of the time.
+      - run: cargo build --profile quick -p woke-app -p woke-panel --bin woke-app --example prices --features woke-app/shots
         id: built
-      - run: bash tools/draws.sh target/debug/woke-app.exe
+      - run: bash tools/draws.sh target/quick/woke-app.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: pictures
           path: spike/native/out/draws
-      - run: ./target/debug/examples/prices.exe out/draws/prices
+      - run: ./target/quick/examples/prices.exe out/draws/prices
         env:
           WOKE_NATIVE_DATA: ../../renderer/public
           WOKE_NATIVE_ASSETS: out/assets
           WOKE_NATIVE_KEPT: out/kept
       # Only the modules this branch changed and those that show their results. All of them: native-release.yml.
-      - run: node tools/affected.mjs --run --no-check --else "$BEFORE"
+      - run: node tools/affected.mjs --run --no-check --profile quick --else "$BEFORE"
         id: picked
         env:
           BEFORE: ${{ github.event.before }}
@@ -335,8 +338,8 @@ jobs:
         if: contains(steps.picked.outputs.changed, ' web ') || contains(steps.picked.outputs.changed, ' everything ')
         run: |
           mkdir -p out/draws
-          cargo build -p woke-web --example open
-          ./target/debug/examples/open.exe | tee out/draws/web-msvc.txt
+          cargo build --profile quick -p woke-web --example open
+          ./target/quick/examples/open.exe | tee out/draws/web-msvc.txt
       # The same with the laptop's toolchain: no static loader, so the program carries the DLL itself.
       - name: The browser window without MSVC
         if: contains(steps.picked.outputs.changed, ' web ') || contains(steps.picked.outputs.changed, ' everything ')
@@ -347,10 +350,10 @@ jobs:
           export PATH="$(cygpath -u "$BIN"):$PATH" T=x86_64-pc-windows-gnullvm
           export CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER="$BIN/x86_64-w64-mingw32-clang.exe"
           rustup target add $T
-          cargo build -p woke-web --example open --target $T
-          echo "Loaded at start:"; llvm-readobj --coff-imports target/$T/debug/examples/open.exe | grep Name: | sort -u
-          cp "$BIN"/libunwind.dll "$BIN"/libc++.dll target/$T/debug/examples/ 2>/dev/null || true
-          ./target/$T/debug/examples/open.exe | tee out/draws/web-gnullvm.txt
+          cargo build --profile quick -p woke-web --example open --target $T
+          echo "Loaded at start:"; llvm-readobj --coff-imports target/$T/quick/examples/open.exe | grep Name: | sort -u
+          cp "$BIN"/libunwind.dll "$BIN"/libc++.dll target/$T/quick/examples/ 2>/dev/null || true
+          ./target/$T/quick/examples/open.exe | tee out/draws/web-gnullvm.txt
       - run: cp Cargo.lock out/draws/
         if: always()
       - uses: actions/upload-artifact@v4
