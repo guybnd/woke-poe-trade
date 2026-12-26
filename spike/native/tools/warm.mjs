@@ -15,8 +15,9 @@ const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** What is built, and the folders under target/ it ends up in: the app to try, and every module's tests. */
 const BUILDS = [
   ['build', '--offline', '--profile', 'fast', '-p', 'woke-app', '--bin', 'woke-app'],
-  ['test', '--offline', '--workspace', '--no-run'],
-  ['check', '--offline', '--workspace', '--tests']
+  // A module whose tests don't compile doesn't cost the others theirs: it's only not there to take over.
+  ['test', '--offline', '--workspace', '--no-run', '--no-fail-fast'],
+  ['check', '--offline', '--workspace', '--tests', '--keep-going']
 ]
 const FOLDERS = ['fast', 'debug']
 const STAMP = 'warm.json'
@@ -63,13 +64,17 @@ function save () {
   if (changes(root)) throw new Error('This worktree has changes that are not committed.')
   const commit = head(root)
   fs.rmSync(stamp, { force: true })
+  const broken = []
   for (const args of BUILDS) {
     const r = spawnSync('cargo', args, { cwd: native, stdio: 'inherit' })
-    if (r.status !== 0) throw new Error(`cargo ${args[0]} failed, so nothing is saved.`)
+    if (r.status === 0) continue
+    if (args[0] === 'build' || r.status !== 101) throw new Error(`cargo ${args[0]} failed, so nothing is saved.`)
+    broken.push(args[0])
   }
   if (changes(root) || head(root) !== commit) throw new Error('The worktree changed while it was built, so nothing is saved.')
   fs.writeFileSync(stamp, JSON.stringify({ commit }))
   console.log(`Saved: ${commit.slice(0, 9)} can be taken over from ${root}`)
+  if (broken.length) console.log(`Not all of it: cargo ${broken.join(' and cargo ')} found errors, named above.`)
 }
 
 function copy (source, target) {
