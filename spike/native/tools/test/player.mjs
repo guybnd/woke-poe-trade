@@ -219,8 +219,21 @@ export class Player {
     await this.click(middle(b))
     return b
   }
-  /** The tools whose windows are up. All tools' own row of one goes by the same name, and has no cross. */
-  tools () { return this.places('overlay').filter(a => /^(woke-.*|settings|item-check)$/.test(a[0]) && this.inside('overlay', a[1], 'close')).map(a => a[0]) }
+  /**
+   * The windows that are up, the lowest first: `{ name, box, cross }`. A window tells of itself and then of what is in it, so its
+   * cross is the next one, in the right end of its bar. Not the first within its box: that may be the cross of one it lies over.
+   * All tools' own row of a tool goes by the same name and has no cross; a tool's gear is a `settings` too.
+   */
+  windows () {
+    const all = this.places('overlay')
+    return all.flatMap(([name, box], i) => {
+      if (!/^(woke-.*|settings|item-check|loot-filter)$/.test(name) || box[2] < 200) return []
+      const cross = all.slice(i + 1).find(([n, b]) => { const [x, y] = middle(b); return n === 'close' && x < box[0] + box[2] && x > box[0] + box[2] - 100 && y >= box[1] && y < box[1] + 100 })?.[1]
+      return cross ? [{ name, box, cross }] : []
+    })
+  }
+  /** The tools whose windows are up, the lowest first. The loot filter isn't one of them. */
+  tools () { return this.windows().map(w => w.name).filter(n => n !== 'loot-filter') }
   /** All tools' icon on the bar, by where it is on a new player's. */
   async allTools () {
     const z = this.ctx.screen.dpi / 144
@@ -233,12 +246,14 @@ export class Player {
     for (const k of ['Alt', 'Ctrl', 'Shift']) await this.act(`up ${k}`)
     await this.overlay(true)
     await sleep(300)
-    for (let i = 0; i < 12 && this.tools().length; i++) {
-      // Another each time: one may lie over the cross of the next.
-      const all = this.tools()
-      // The one before may go only now.
-      const box = this.place('overlay', all[i % all.length]), cross = box && this.inside('overlay', box, 'close')
-      if (cross) await this.click(middle(cross))
+    for (let i = 0, before = '', stuck = 0; i < 12 && this.tools().length; i++) {
+      // The one in front first, and another when that didn't help. The loot filter stays, unless it lies over the cross.
+      const all = this.windows(), tools = all.filter(w => w.name !== 'loot-filter').reverse(), now = all.map(w => w.name).join()
+      stuck = now === before ? stuck + 1 : 0
+      before = now
+      const one = tools[stuck % tools.length], [x, y] = middle(one.cross)
+      const over = all.slice(all.indexOf(one) + 1).findLast(({ box: b }) => x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3])
+      await this.click(middle((over ?? one).cross))
       await this.act('move 5 5')
       await sleep(250)
       if (i === 5) await this.key('Escape')
