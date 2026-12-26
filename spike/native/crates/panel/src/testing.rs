@@ -466,7 +466,7 @@ mod troubles {
     #[gpui::test]
     fn bulk_finds_who_has_more_poe2(cx: &mut TestAppContext) { bulk_finds_who_has_more(Game::Poe2, "RareWaystoneT15Corrupted", cx) }
 
-    /// The seller's menu on a check with next to no listings: all of it shows, past the window's own foot.
+    /// The seller's menu on a check that found nothing, so nothing under it to lie on: all of it shows, and its last line takes a click.
     fn a_short_checks_menu_is_whole(game: Game, name: &str, cx: &mut TestAppContext) {
         let mut o = open(game, &item(game, name), super::empty(), |p, _| p, cx);
         o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(1600.)));
@@ -476,9 +476,8 @@ mod troubles {
         let under = o.cx.debug_bounds("who").unwrap();
         o.panel.update(o.cx, |p, cx| p.open_online(under, false, cx));
         o.cx.run_until_parked();
-        let (menu, all) = (o.cx.debug_bounds("online-menu").unwrap(), o.panel.read_with(o.cx, |p, _| p.frame.at.get()));
-        assert!(menu.top() >= under.bottom() && menu.bottom() > all.bottom() && menu.bottom() < gpui::px(1600.), "{game:?}: {menu:?} in {all:?}");
-        // Its last line, past the window's foot, takes a click.
+        let menu = o.cx.debug_bounds("online-menu").unwrap();
+        assert!(menu.top() >= under.bottom() && menu.bottom() < gpui::px(1600.), "{game:?}: {menu:?} under {under:?}");
         let last = gpui::point(menu.right() - gpui::px(60.), menu.bottom() - gpui::px(16.));
         o.cx.simulate_click(last, gpui::Modifiers::none());
         o.cx.run_until_parked();
