@@ -3305,3 +3305,29 @@ mod beside {
     #[gpui::test]
     fn every_menu_shuts_alone_poe2(cx: &mut TestAppContext) { every_menu_shuts_alone(Game::Poe2, cx) }
 }
+
+mod waystones {
+    use super::super::numbers::{Num, NumberBox};
+    use super::*;
+    use woke_price::CorruptedSearch;
+
+    /// A clean Tier 15 raised to 16 looks for Tier 16s, which are all corrupted.
+    #[gpui::test]
+    fn the_name_and_the_corrupted_chip_follow_the_tier(cx: &mut TestAppContext) {
+        let text = item(Game::Poe2, "RareWaystoneT15Corrupted").replace('\r', "");
+        let clean = text.trim_end().trim_end_matches("--------\nCorrupted").to_owned();
+        for (text, below) in [(clean, CorruptedSearch::NotCorrupted), (text, CorruptedSearch::Any)] {
+            let o = open(Game::Poe2, &text, empty(), |p, _| p, cx);
+            let says = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.heading().to_string(), p.preset().filters.corrupted.unwrap().search));
+            assert_eq!(says(&o), ("Waystone (Tier 15)".into(), below));
+            let tier = NumberBox::Head(Num::MapTier, false);
+            // 17 is over the highest there is.
+            for (typed, name, corrupted) in [(17., "Waystone (Tier 16)", CorruptedSearch::Any), (3., "Waystone (Tier 3)", below)] {
+                o.panel.update(o.cx, |p, cx| p.set_number(tier, Some(typed), cx));
+                assert_eq!(says(&o), (name.into(), corrupted));
+            }
+            o.panel.update(o.cx, |p, cx| p.switch_num(Num::MapTier, cx));
+            assert_eq!(says(&o), ("Waystone".into(), below));
+        }
+    }
+}

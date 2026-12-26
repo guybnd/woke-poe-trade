@@ -3,6 +3,7 @@
 
 use super::magic_base::MagicBase;
 use super::types::*;
+use super::waystone;
 use crate::{Error, trade::category};
 use std::sync::Arc;
 use woke_core::data::{BaseType, GameData, Namespace};
@@ -377,7 +378,8 @@ fn searched_base(
                 disabled: false,
             });
         }
-        f.map_tier = js::truthy(item.map_tier).map(|tier| numeric(tier, false));
+        // A magic waystone's own name hides the tier ("Waystone (Tier 2) of Smothering"): its base has it.
+        f.map_tier = js::truthy(item.map_tier.or_else(|| waystone::tier_of(&info.ref_name))).map(|tier| numeric(tier, false));
     } else if info.ref_name == "Expedition Logbook" && item.area_level.is_some() {
         let brackets = [1.0, 68.0, 73.0, 78.0, 81.0, 83.0];
         f.area_level = item.area_level.map(|level| numeric(floor_to_bracket(level, &brackets), false));

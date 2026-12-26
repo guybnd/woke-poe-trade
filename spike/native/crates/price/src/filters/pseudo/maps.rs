@@ -6,6 +6,7 @@ use crate::filters::item_filters::is;
 use crate::filters::resolve::{by_ref, find_by_ref, ids_of, not_row, pseudo_by_ref};
 use crate::filters::stat_filters::Ctx;
 use crate::filters::types::*;
+use crate::filters::waystone::MANY_MODS;
 use woke_core::js;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory::{Chart, Map};
@@ -102,7 +103,7 @@ fn extra_rows(ctx: &mut Ctx) -> Result<(), Error> {
 }
 
 fn waystone_rows(ctx: &mut Ctx) -> Result<(), Error> {
-    let Some(ws) = &ctx.env.item.waystone else { return Ok(()) };
+    let Some(ws) = &ctx.env.item.waystone else { return mod_count_row(ctx) };
     let mut have = Vec::new();
     for (value, ref_, id, ticked) in [
         (ws.item_rarity, "Item Rarity: +#%", "item.map_item_rarity", true),
@@ -119,6 +120,18 @@ fn waystone_rows(ctx: &mut Ctx) -> Result<(), Error> {
         have.push(id);
         ctx.push_prop(Prop::new(ref_, id, open_roll(value), ticked))?;
     }
+    mod_count_row(ctx)
+}
+
+/// How many mods it has: on for one with eight or more, waiting on any other. A
+/// copy without mod headers doesn't say which lines are one mod, so it gets none.
+fn mod_count_row(ctx: &mut Ctx) -> Result<(), Error> {
+    let env = ctx.env;
+    let mods = env.item.new_mods.iter().filter(|m| m.info.generation.is_some()).count();
+    let Some(stat) = pseudo_by_ref(env.data, "# Modifiers").ok().filter(|_| mods > 0) else { return Ok(()) };
+    let mut row = pseudo_row(env, stat, open_roll(mods as f64), false, 0.0)?;
+    row.disabled = (mods as f64) < MANY_MODS;
+    ctx.filters.push(row);
     Ok(())
 }
 

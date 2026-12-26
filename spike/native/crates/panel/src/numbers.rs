@@ -11,6 +11,7 @@ use woke_price::*;
 use woke_ui::look;
 use woke_ui::text_input::wheel;
 use woke_ui::theme::*;
+use woke_price::filters::waystone::{asks_top_tier, top_tier_changed};
 use woke_ui::widgets::tip;
 
 /// The header's numbers.
@@ -102,6 +103,7 @@ impl Panel {
             }
             return;
         }
+        let top = asks_top_tier(&self.preset().filters);
         let f = &mut self.preset_mut().filters;
         let at = match n {
             Num::Links => &mut f.linked_sockets,
@@ -122,12 +124,19 @@ impl Panel {
             Num::Sockets | Num::Uses => return,
         };
         if let Some(at) = at { change(at) }
+        let now = asks_top_tier(&self.preset().filters);
+        if now != top {
+            top_tier_changed(self.preset_mut(), now);
+        }
     }
 
     /// The item in hand always fits, whatever the game's highest is.
     pub(crate) fn start_ceilings(&self) -> HashMap<Num, f64> {
         Num::CHIPS.into_iter().chain(Num::COLOURS)
-            .filter_map(|n| self.num(n).map(|f| (n, number::ceiling(n.limit(), &f))))
+            .filter_map(|n| {
+                let limit = if n == Num::MapTier && self.data.is_poe2() { Some(limit::WAYSTONE_TIER) } else { n.limit() };
+                self.num(n).map(|f| (n, number::ceiling(limit, &f)))
+            })
             .collect()
     }
 

@@ -6,6 +6,7 @@ export const NUMERIC_LIMITS = {
   sockets: 6,
   uses: 20,
   mapTier: 17,
+  waystoneTier: 16,
   areaLevel: 86,
   itemLevel: 100,
   requiredLevel: 100,

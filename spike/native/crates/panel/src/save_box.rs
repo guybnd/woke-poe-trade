@@ -112,7 +112,7 @@ impl Panel {
         let this = cx.weak_entity();
         Some(bookmark(high, self.saving.as_ref()?.read(cx).saved, move |at, w, cx| {
             let _ = this.update(cx, |this, cx| if let Some(url) = this.trade_link() {
-                let name = propose_name(&this.item, this.stats());
+                let name = propose_name(&this.item, this.stats(), this.preset().filters.map_tier);
                 this.open_save(at, url, name, w, cx)
             });
         }))
@@ -128,7 +128,7 @@ impl Panel {
         let Some(saving) = self.saving.clone() else { return };
         if step == "save" && !saving.read(cx).is_open() {
             let Some(url) = self.trade_link() else { return };
-            let name = propose_name(&self.item, self.stats());
+            let name = propose_name(&self.item, self.stats(), self.preset().filters.map_tier);
             let from = Bounds::new(point(self.frame.at.get().right() - px(58.), px(496.)), gpui::size(px(30.), px(24.)));
             return self.open_save(from, url, name, window, cx)
         }

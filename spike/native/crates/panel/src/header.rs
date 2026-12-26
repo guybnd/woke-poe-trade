@@ -7,6 +7,7 @@ use super::magic_menu::Scope;
 use gpui::{AnimationExt as _, AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
 use woke_core::data::Namespace;
 use woke_core::parser::item::ItemRarity;
+use woke_core::parser::meta::ItemCategory;
 use woke_net::prices::lookup::is_valuable_base;
 use woke_price::actions::rarity::{self, Step};
 use woke_price::filters::item_filters::has_rarity_chip;
@@ -49,10 +50,13 @@ pub fn rarity_colour(r: Option<ItemRarity>) -> Rgba {
 }
 
 impl Panel {
-    fn heading(&self) -> SharedString {
+    pub(crate) fn heading(&self) -> SharedString {
         let f = &self.preset().filters;
         let s = match &f.search_relaxed { Some(r) if !r.disabled => &r.search, _ => &f.search_exact };
+        let s = woke_price::filters::waystone::at_tier(s, f.map_tier);
         s.name.clone().or_else(|| s.base_type.clone()).map(Into::into).unwrap_or_else(|| {
+            // Any tier (its box off).
+            if self.data.is_poe2() && s.category == Some(ItemCategory::Map) { return "Waystone".into() }
             let id = s.category_trade.as_deref().or_else(|| s.category.as_ref().and_then(woke_price::trade::category::trade_id));
             category_name(id.unwrap_or_default()).into()
         })
@@ -63,7 +67,8 @@ impl Panel {
             return Some(if self.item.is_vestigial { format!("Vestigial {}", b.name) } else { b.name.clone() });
         }
         let relaxed = self.preset().filters.search_relaxed.is_some();
-        (!relaxed && self.item.info.name != heading).then(|| self.item.info.name.clone())
+        let waystone = woke_price::filters::waystone::tier_of(&self.item.info.ref_name).is_some();
+        (!relaxed && !waystone && self.item.info.name != heading).then(|| self.item.info.name.clone())
     }
     /// The colour of the rarity searched, else the item's own.
     fn heading_colour(&self) -> Rgba {

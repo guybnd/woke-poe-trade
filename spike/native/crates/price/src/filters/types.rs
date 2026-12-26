@@ -118,6 +118,8 @@ pub struct ItemFilters {
     pub quality: Option<FilterNumeric>,
     pub gem_level: Option<FilterNumeric>,
     pub map_tier: Option<FilterNumeric>,
+    /// What a waystone's tier box switched off at Tier 16.
+    pub top_tier_off: Option<TopTierOff>,
     pub map_blighted: Option<MapBlighted>,
     pub map_completion_reward: Option<MapReward>,
     pub item_level: Option<FilterNumeric>,
@@ -149,7 +151,7 @@ impl ItemFilters {
             search_exact: SearchFilter::default(), search_relaxed: None, rarity: None, linked_sockets: None,
             white_sockets: None, socket_colours: None, not_catalysed: None, corrupted: None, fractured: None,
             imbued_gem: false, mirrored: None, split: None, foil: None, foulborn: None, vestigial: None,
-            influences: Vec::new(), quality: None, gem_level: None, map_tier: None, map_blighted: None,
+            influences: Vec::new(), quality: None, gem_level: None, map_tier: None, top_tier_off: None, map_blighted: None,
             map_completion_reward: None, item_level: None, required_level: None, stack_size: None,
             unidentified: None, veiled: None, area_level: None, sentinel_charge: None, sanctified: None,
             mageblood: None, picker: None, added_mods: Vec::new(), added_groups: Vec::new(),
@@ -158,6 +160,8 @@ impl ItemFilters {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TopTierOff { pub clean: bool, pub many: bool }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CorruptedFilter { pub search: CorruptedSearch, /** The chip says so; the search is the same. */ pub twice: bool }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
