@@ -18,7 +18,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { remember, still, sum } from './passed.mjs'
+import { remember, same, still, sum } from './passed.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PREFIX = 'spike/native/'
@@ -100,6 +100,17 @@ function named (full, all) {
   return []
 }
 
+/** The same for a picture of the app: by its folder as it is below images, by its file name, by the folders above. Not by a word alone:
+    "armour" and "stats" are in most modules, and one small picture had half of them tested, some on Windows. */
+function shown (at, all) {
+  const parts = at.split('/'), file = parts.pop(), bare = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const who = r => Object.keys(all).filter(m => all[m].files.some(t => r.test(t)))
+  const inside = n => { const folder = parts.slice(0, n).join('/'); return new RegExp(`${PLAIN.has(folder) ? 'images/' : '["/]'}${bare(folder)}/`) }
+  const looks = [...(parts.length > 1 ? [inside(parts.length)] : []), new RegExp(`(^|[^\\w-])${bare(file)}\\b`), ...parts.map((_, i) => inside(parts.length - i))]
+  for (const r of looks) { const by = who(r); if (by.length) return by }
+  return []
+}
+
 /** Files outside the modules that tests read. null: not such a file. [] : no module names it, main says so. */
 export function readers (full, all) {
   const golden = full.match(/^spike\/native\/goldens\/(?:([^/]+)\/)?/)
@@ -110,6 +121,9 @@ export function readers (full, all) {
     return Object.keys(all).filter(m => m === (golden[1] ?? 'core') || all[m].files.some(t => t.includes('goldens') && (whole.test(t) || piece.test(t))))
   }
   if (full.startsWith('spike/native/tests-items/')) return Object.keys(all).filter(m => all[m].files.some(t => t.includes('tests-items')))
+  if (/\.md$/.test(full)) return null
+  const picture = PICTURE.test(full) && full.match(/^renderer\/public\/images\/(.+)$/)
+  if (picture) return shown(picture[1], all)
   return full.startsWith('testing/fixtures/') || full.startsWith('renderer/public/') || /^renderer\/src\/.*\.(json|txt|css)$/.test(full) ? named(full, all) : null
 }
 
@@ -222,7 +236,8 @@ async function partIds (files) {
 }
 
 /** Built from Windows' own libraries: on another machine there is nothing of them to test. */
-export const runsHere = m => process.platform === 'win32' || !['app', 'web'].includes(m)
+export const ONLY_WINDOWS = ['app', 'web']
+export const runsHere = m => process.platform === 'win32' || !ONLY_WINDOWS.includes(m)
 /** Those with tests that only run on Windows. */
 const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin', 'web']
 /** The modules a change has to have tested on Windows: it reaches one with such tests, or one of its files is for Windows only or has tests for it. */
@@ -231,14 +246,21 @@ export function onWindows (files, tests, read = f => { try { return fs.readFileS
   return [...new Set([...tests.filter(m => ON_WINDOWS.includes(m)), ...own])]
 }
 
-/** What a change picks, and of that what passed already (`was`: the files as they are now) and nothing since could change. */
+/**
+ * What a change picks, and of that what passed already (`was`: the files as they are now) and nothing since could change.
+ * When only others changed something since, by what the release branch got, theirs reaches what it had tested for itself:
+ * the rest that is built on it has to compile, as after any change. When this branch changed something, all built on it.
+ */
 export function picked (argv, all, was) {
   const { files, base } = changedFiles(argv)
   const at = c => execFileSync('git', ['show', `${c}:${PREFIX}Cargo.lock`], { cwd: native, encoding: 'utf8', maxBuffer: 1 << 28 })
   const since = (files, base) => files.includes(PREFIX + 'Cargo.lock') ? newVersions(at(base), argv.includes('--commit') ? at(argv[argv.indexOf('--commit') + 1]) : fs.readFileSync(path.join(native, 'Cargo.lock'), 'utf8')) : undefined
   const outside = since(files, base), a = affected(files, all, outside)
-  const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was, Object.keys(all)) : new Set()
-  return { files, a, outside, done }
+  const done = was ? still(native, (now, tree, onto) => {
+    const x = affected(now, all, since(now, tree)), both = now.filter(f => files.includes(f)), theirs = !both.length || same(native, both, [onto, tree], [base, was])
+    return x.everything ? null : theirs ? x.tests : [...x.tests, ...x.check]
+  }, was, Object.keys(all)) : new Set()
+  return { files, a, outside, done, base }
 }
 
 async function main (argv) {
