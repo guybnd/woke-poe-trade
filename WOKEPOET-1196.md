@@ -9,13 +9,22 @@ effort: M
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 type: feature
 history:
   - type: activity
     user: Claude (connector)
     date: '2026-12-25T13:29:39.459Z'
     comment: Created ticket.
+    id: a-2026-12-25t13-29-39-459z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:27.408Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Shipped since 2.0.0,
+      carried runes included. Left: your word from a real map.
+    selfAttested: true
+    id: c-2026-12-27t23-08-27-408z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

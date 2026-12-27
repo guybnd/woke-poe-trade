@@ -7,7 +7,7 @@ effort: XL
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 type: epic
 history:
   - type: activity
@@ -15,6 +15,17 @@ history:
     date: '2026-12-24T00:44:38.610Z'
     comment: Created ticket.
     id: a-2026-12-24t00-44-38-610z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:27.017Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Players are on native
+      since 2.0.0, and the old Electron app is removed. Left under this: sign-in
+      and travel tried on the real trade site (1157), speed and memory with the
+      real game running (1163), three things for you to look at in the game
+      (1189, 1195, 1196), and the design tickets 1180 to 1187.
+    selfAttested: true
+    id: c-2026-12-27t23-08-27-017z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

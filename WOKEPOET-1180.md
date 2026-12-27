@@ -7,13 +7,24 @@ effort: M
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 type: chore
 history:
   - type: activity
     user: Claude (connector)
     date: '2026-12-24T15:05:25.898Z'
     comment: Created ticket.
+    id: a-2026-12-24t15-05-25-898z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:27.218Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Partly there: features
+      are handed one "played" value (game and league). The price check's parts
+      still have their own set_league (crates/panel: chart, ninja, prices,
+      related).
+    selfAttested: true
+    id: c-2026-12-27t23-08-27-218z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

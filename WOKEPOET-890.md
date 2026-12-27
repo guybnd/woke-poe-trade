@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-890
 title: 'Core items, stats and client strings from game tables (all languages)'
-status: Todo
+status: Done
 priority: None
 effort: XL
 assignee: unassigned
@@ -86,9 +86,24 @@ history:
       Left: upstream-data.yml still merges APT's items and stats for
       en/ru/ko/cmn-Hant. Retiring it for English is a call for Guy.
     id: a-2026-12-02t19-55-38-191z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.453Z'
+    comment: >-
+      Board check 28 Dec 2026. English items and stats come from the game files
+      and the trade site, checked every three hours (PRs 1978, 2013). The other
+      languages were dropped on purpose (PR 1961).
+    completionComment: true
+    id: c-2026-12-27t23-08-25-453z
+  - type: status_change
+    from: Todo
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.454Z'
 subtasks:
   - WOKEPOET-897
   - WOKEPOET-898
+needsAction: null
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 

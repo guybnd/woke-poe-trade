@@ -9,7 +9,7 @@ tags:
   - epic
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Claude
 history:
   - type: activity
     user: Agent
@@ -52,6 +52,14 @@ history:
       PoE 2 morning live-check page (pass/fail per tool, all ports through PR
       1280): https://claude.ai/artifact/NTNdrPQAnV6pDrSCjA5kfx
     id: a-2026-11-30t23-28-21-278z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:26.578Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. PoE 2 is launched. The
+      only part left here is the atlas (WOKEPOET-681).
+    selfAttested: true
+    id: c-2026-12-27t23-08-26-578z
 subtasks:
   - WOKEPOET-662
   - WOKEPOET-663

@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1156
 title: 'Native 6: WebView2 windows, opening and one simple window'
-status: Backlog
+status: Done
 priority: None
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Agent
 type: feature
 history:
   - type: activity
@@ -15,6 +15,20 @@ history:
     date: '2026-12-24T00:45:12.826Z'
     comment: Created ticket.
     id: a-2026-12-24t00-45-12-826z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.772Z'
+    comment: >-
+      Board check 28 Dec 2026. Browser windows work, and since every tool is
+      drawn natively they are only used for real websites and the sign-in.
+    completionComment: true
+    id: c-2026-12-27t23-08-25-772z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.774Z'
+needsAction: null
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

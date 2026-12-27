@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-764
 title: Retire the NeverSink-era screens once the new filter is done
-status: Todo
+status: Done
 priority: Low
 effort: L
 assignee: unassigned
@@ -24,6 +24,20 @@ history:
       onto our own (file name kept). Left here: the NeverSink-era screens for
       filter-file users and NeverSink wording in tab help.
     id: a-2026-12-01t01-56-01-783z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.392Z'
+    comment: >-
+      Board check 28 Dec 2026. Done with "Loot filter: only our own filter" (PR
+      1946), and native never had the old screens.
+    completionComment: true
+    id: c-2026-12-27t23-08-25-392z
+  - type: status_change
+    from: Todo
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.394Z'
+needsAction: null
 ---
 Guy (2026-11-29): once the new own-filter system is finished, retire the old NeverSink screens completely to clean up the app.
 

@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1049
 title: 'Chancing bases: Heavy Belt and Leather Belt fall under the 2 div average'
-status: Ready
+status: Done
 priority: Medium
 effort: S
 assignee: unassigned
@@ -279,6 +279,27 @@ history:
       flux/WOKEPOET-1049-…; the user merges (Worker must not). On CI failure or
       review comments, fix on the same branch and push.
     id: a-2026-12-21t16-45-47-056z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:07:58.879Z'
+    comment: >-
+      Board check 28 Dec 2026. Shipped in 2.0.2, with the line at 50 div instead
+      of 100 (you can change the number): Heavy Belt and Leather Belt show
+      again. PR 1792 for the old app was closed.
+    completionComment: true
+    id: c-2026-12-27t23-07-58-879z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:07:58.885Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-27T23:08:28.953Z'
+    comment: >-
+      Worktree removed: the ticket is ready or finished. It is made again when
+      work goes on.
+    id: a-2026-12-27t23-08-28-953z
 swimlane: null
 needsAction: null
 promptReraised: 'require-input:Require Input'
@@ -320,6 +341,8 @@ tokenMetadata:
   costIsEstimated: true
   cacheReadTokens: 3698125
   cacheCreationTokens: 139134
+reviewState: null
+turnHanded: landed
 ---
 > **TL;DR:** With the average rule at 2 div, Heavy Belt and Leather Belt no longer show as chancing bases. User decided (2026-12-21): add a second trigger, any chanceable unique worth 100 div or more.
 

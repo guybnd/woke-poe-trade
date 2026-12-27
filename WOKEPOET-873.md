@@ -3,7 +3,7 @@ id: WOKEPOET-873
 title: >-
   Untangle Session analytics and Session story, retire Farming store reads, drop
   hidden module-on checks
-status: Backlog
+status: Done
 priority: Low
 effort: M
 assignee: unassigned
@@ -27,6 +27,20 @@ history:
     to: Backlog
     user: Agent
     date: '2026-12-21T16:09:25.177Z'
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.446Z'
+    comment: >-
+      Board check 28 Dec 2026. Overtaken: Sessions is one tool since PR 1949,
+      and native records sessions, maps and deaths without a window. The code
+      this names is the old app's.
+    completionComment: true
+    id: c-2026-12-27t23-08-25-446z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.448Z'
 needsAction: null
 ---
 Split from WOKEPOET-756 after PR 1369 (one shared map tracker, shared/map-runs.ts; Session story <-> Net worth .ts cross imports moved to shared/).

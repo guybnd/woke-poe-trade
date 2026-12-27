@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1159
 title: 'Native 9: background work for builds (PoB) and screen reading'
-status: Backlog
+status: Done
 priority: None
 effort: L
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Agent
 type: feature
 history:
   - type: activity
@@ -15,6 +15,20 @@ history:
     date: '2026-12-24T00:45:15.128Z'
     comment: Created ticket.
     id: a-2026-12-24t00-45-15-128z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.826Z'
+    comment: >-
+      Board check 28 Dec 2026. Path of Building and screen reading are native
+      since 2.0.0.
+    completionComment: true
+    id: c-2026-12-27t23-08-25-826z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.827Z'
+needsAction: null
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-502
 title: 'Spacing and link tokens (WButton link variant, lint on changed files)'
-status: Backlog
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -30,6 +30,19 @@ history:
     to: Backlog
     user: Agent
     date: '2026-12-21T16:09:29.090Z'
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.226Z'
+    comment: >-
+      Board check 28 Dec 2026. Overtaken: this was about the old app's page
+      code, which is gone (PR 2017). Native has its own shared look.
+    completionComment: true
+    id: c-2026-12-27t23-08-25-226z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.228Z'
 needsAction: null
 ---
 Plan C (Guy's pick). Spacing and link tokens, a WButton link variant, and a lint that runs on changed files.

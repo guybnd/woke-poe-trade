@@ -1,19 +1,36 @@
 ---
 id: WOKEPOET-1178
 title: 'Native port 12: Atlas, Mechanics, jewels and the remaining small tools'
-status: Backlog
+status: Done
 priority: None
 effort: XL
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Agent
 type: feature
 history:
   - type: activity
     user: Claude (connector)
     date: '2026-12-24T15:05:23.967Z'
     comment: Created ticket.
+    id: a-2026-12-24t15-05-23-967z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:26.251Z'
+    comment: >-
+      Board check 28 Dec 2026. Native draws this itself since 2.0.0 (26 Dec
+      2026), in every game it belongs to, and the list of what native lacks
+      (spike/native/GAPS.md) has nothing missing. WebView2 is left for websites
+      and the sign-in.
+    completionComment: true
+    id: c-2026-12-27t23-08-26-251z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:26.253Z'
+needsAction: null
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

@@ -7,7 +7,7 @@ effort: M
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 type: spike
 history:
   - type: activity
@@ -15,6 +15,15 @@ history:
     date: '2026-12-24T00:45:18.937Z'
     comment: Created ticket.
     id: a-2026-12-24t00-45-18-937z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:27.174Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Still open: the timings
+      that are written down were made over a stand-in game
+      (spike/native/PROVEN.md), not the real one.
+    selfAttested: true
+    id: c-2026-12-27t23-08-27-174z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

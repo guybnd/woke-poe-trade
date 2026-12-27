@@ -7,13 +7,22 @@ effort: M
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 type: chore
 history:
   - type: activity
     user: Claude (connector)
     date: '2026-12-24T15:05:27.762Z'
     comment: Created ticket.
+    id: a-2026-12-24t15-05-27-762z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:27.266Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Still open: the flags are
+      still in crates/filter-ui/src/model.rs.
+    selfAttested: true
+    id: c-2026-12-27t23-08-27-266z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

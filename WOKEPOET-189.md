@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-189
 title: J. Map mod checker and map stats for 3.30
-status: Grooming
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -70,6 +70,20 @@ history:
       shipped. Left to confirm: removed corruption outcomes, the Delirious % mod
       from Delirium Orbs, and the 31 added/removed maps in our map lists.
     id: a-2026-11-18t06-13-00-672z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.171Z'
+    comment: >-
+      Board check 28 Dec 2026. The map check reads Atlas Drops instead of
+      quantity, and knows the new 3.30 suffixes (Viridian Wildwood, the buried
+      Sentinels and so on). In native since 2.0.0.
+    completionComment: true
+    id: c-2026-12-27t23-08-25-171z
+  - type: status_change
+    from: Grooming
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.172Z'
 swimlane: null
 needsAction: null
 ---

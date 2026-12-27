@@ -7,7 +7,7 @@ effort: S
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 type: chore
 history:
   - type: activity
@@ -15,6 +15,15 @@ history:
     date: '2026-12-23T19:41:51.941Z'
     comment: Created ticket.
     id: a-2026-12-23t19-41-51-941z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:26.793Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Half done: the tools that
+      were cut are off the website. Left: setting an item by hand and PoE 1's
+      corrupted implicits in Craft.
+    selfAttested: true
+    id: c-2026-12-27t23-08-26-793z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

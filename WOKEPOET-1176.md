@@ -1,19 +1,35 @@
 ---
 id: WOKEPOET-1176
 title: 'Native port 10: Craft'
-status: Backlog
+status: Done
 priority: None
 effort: L
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Agent
 type: feature
 history:
   - type: activity
     user: Claude (connector)
     date: '2026-12-24T15:05:21.974Z'
     comment: Created ticket.
+    id: a-2026-12-24t15-05-21-974z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:26.201Z'
+    comment: >-
+      Board check 28 Dec 2026. Native draws this itself since 2.0.0 (26 Dec
+      2026), in every game it belongs to, and the list of what native lacks
+      (spike/native/GAPS.md) has nothing missing.
+    completionComment: true
+    id: c-2026-12-27t23-08-26-201z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:26.202Z'
+needsAction: null
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

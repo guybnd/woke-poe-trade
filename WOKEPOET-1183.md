@@ -7,13 +7,23 @@ effort: L
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 type: chore
 history:
   - type: activity
     user: Claude (connector)
     date: '2026-12-24T15:05:28.762Z'
     comment: Created ticket.
+    id: a-2026-12-24t15-05-28-762z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:27.270Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Half done: overlay.rs is
+      split into a file per subject (27 Dec) and is about 640 lines now. The
+      price check's Panel still has its long list of fields.
+    selfAttested: true
+    id: c-2026-12-27t23-08-27-270z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

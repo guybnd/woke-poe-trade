@@ -7,13 +7,22 @@ effort: M
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 type: bug
 history:
   - type: activity
     user: Claude (connector)
     date: '2026-12-25T13:29:33.264Z'
     comment: Created ticket.
+    id: a-2026-12-25t13-29-33-264z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:27.360Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Shipped since 2.0.0.
+      Left: your word that it works in the game.
+    selfAttested: true
+    id: c-2026-12-27t23-08-27-360z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

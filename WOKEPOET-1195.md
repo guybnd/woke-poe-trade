@@ -9,13 +9,24 @@ effort: M
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 type: bug
 history:
   - type: activity
     user: Claude (connector)
     date: '2026-12-25T13:29:38.556Z'
     comment: Created ticket.
+    id: a-2026-12-25t13-29-38-556z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:27.364Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Shipped since 2.0.0.
+      Left: your word that Alt + F works in the game. Pressing D twice with Ctrl
+      held has code against it now (ctrl_kept in crates/app/src/platform.rs);
+      whether the 20 ms case is gone isn't written down.
+    selfAttested: true
+    id: c-2026-12-27t23-08-27-364z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

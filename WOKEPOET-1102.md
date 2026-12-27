@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - polish
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Claude
 parentId: WOKEPOET-1099
 history:
   - type: activity
@@ -78,6 +78,15 @@ history:
     to: Todo
     user: Agent
     date: '2026-12-21T16:10:26.795Z'
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:26.689Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Still open in native: a
+      problem brings the icon back once per kind, not when its text changes
+      (crates/dock/src/play/tools/toolkit.rs).
+    selfAttested: true
+    id: c-2026-12-27t23-08-26-689z
 needsAction: null
 swimlane: null
 promptReraised: 'require-input:Grooming'

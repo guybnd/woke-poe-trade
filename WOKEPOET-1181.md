@@ -7,13 +7,23 @@ effort: L
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 type: chore
 history:
   - type: activity
     user: Claude (connector)
     date: '2026-12-24T15:05:26.821Z'
     comment: Created ticket.
+    id: a-2026-12-24t15-05-26-821z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:27.222Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Partly there: after a
+      second without an answer from the overlay, clicks and keys go back to the
+      game. platform.rs is still about 2,700 lines and not split as wanted.
+    selfAttested: true
+    id: c-2026-12-27t23-08-27-222z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - docs
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Claude
 parentId: WOKEPOET-149
 history:
   - type: activity
@@ -48,6 +48,15 @@ history:
       Cloister, Divine, Multitude), and Catarina always drops Propagation,
       Kulemak or Ethereal.
     id: a-2026-11-12t07-42-28-069z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:26.523Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Partly done: atlas
+      strategies know Threads (WOKEPOET-211) and 2.0.2 rewrote the League
+      mechanics rules for both games. Not checked against the whole list above.
+    selfAttested: true
+    id: c-2026-12-27t23-08-26-523z
 ---
 > TL;DR: rewrite the atlas strategies and mechanics guide text for 3.30. The tree data loads by itself, but our text and presets don't.
 

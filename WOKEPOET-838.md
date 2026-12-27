@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Claude
 history:
   - type: activity
     user: Agent
@@ -25,6 +25,14 @@ history:
     to: Backlog
     user: Agent
     date: '2026-12-21T16:09:24.341Z'
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:26.632Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Still open: native does
+      nothing on this key in PoE 2.
+    selfAttested: true
+    id: c-2026-12-27t23-08-26-632z
 needsAction: null
 ---
 Feature map rows builds-passive-tree-overlay + background-tree-overlay (Guy picked Build 2026-12-01). Blocked: tree-fit needs real PoE 2 passive tree screenshots (zoomed out + in) to measure zoom steps and HUD; asked Guy to drop them in E:\Git\woke\scratch\poe2-tree. PoE 2 tree data has link orbit info for arcs.

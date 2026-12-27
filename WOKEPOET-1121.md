@@ -3,7 +3,7 @@ id: WOKEPOET-1121
 title: >-
   price-check.spec.ts:218 resize is flaky (failed 1 of 4 on polish-levelling, 0
   of 4 on master)
-status: Todo
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -17,6 +17,21 @@ history:
     date: '2026-12-20T01:47:40.842Z'
     comment: Created ticket.
     id: a-2026-12-20t01-47-40-842z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.507Z'
+    comment: >-
+      Board check 28 Dec 2026. Won't do: this is a test of the old app's price
+      check window, which is no longer worked on. Native has its own tests for
+      moving and sizing it.
+    completionComment: true
+    id: c-2026-12-27t23-08-25-507z
+  - type: status_change
+    from: Todo
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.508Z'
+needsAction: null
 ---
 > **TL;DR:** The price check window's drag-and-resize test failed once and then passed again with no relevant change. Find out what makes the corner drag miss the resize grip.
 

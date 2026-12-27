@@ -7,12 +7,22 @@ effort: None
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 history:
   - type: activity
     user: Claude (connector)
     date: '2026-12-25T00:51:24.356Z'
     comment: Created ticket.
+    id: a-2026-12-25t00-51-24-356z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:27.316Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Still open: Net worth
+      keeps its own count of days on purpose, with a comment saying so
+      (crates/net-worth/src/price.rs).
+    selfAttested: true
+    id: c-2026-12-27t23-08-27-316z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

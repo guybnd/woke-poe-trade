@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1151
 title: 'Native 1: price check matches today''s app after the cut'
-status: Backlog
+status: Done
 priority: None
 effort: L
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Agent
 type: feature
 history:
   - type: activity
@@ -15,6 +15,20 @@ history:
     date: '2026-12-24T00:45:08.031Z'
     comment: Created ticket.
     id: a-2026-12-24t00-45-08-031z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:07:58.896Z'
+    comment: >-
+      Board check 28 Dec 2026. The price check is native and in players' hands
+      since 2.0.0; GAPS.md has no price check row left.
+    completionComment: true
+    id: c-2026-12-27t23-07-58-896z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:07:58.897Z'
+needsAction: null
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

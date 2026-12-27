@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1154
 title: 'Native 4: hotkeys'
-status: Backlog
+status: Done
 priority: None
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Agent
 type: feature
 history:
   - type: activity
@@ -15,6 +15,21 @@ history:
     date: '2026-12-24T00:45:10.852Z'
     comment: Created ticket.
     id: a-2026-12-24t00-45-10-852z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.718Z'
+    comment: >-
+      Board check 28 Dec 2026. Hotkeys are native since 2.0.0. The one known
+      leftover, a plain D when it is pressed twice within 20 ms, is kept in
+      "Native toolbar and item keys" (WOKEPOET-1195).
+    completionComment: true
+    id: c-2026-12-27t23-08-25-718z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.720Z'
+needsAction: null
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

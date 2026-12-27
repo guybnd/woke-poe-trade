@@ -7,7 +7,7 @@ effort: S
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Claude
 type: feature
 history:
   - type: activity
@@ -15,6 +15,15 @@ history:
     date: '2026-12-24T00:45:13.312Z'
     comment: Created ticket.
     id: a-2026-12-24t00-45-13-312z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:27.167Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Built and shipped since
+      2.0.0. Left: nobody wrote down that travelling to a seller worked on the
+      real trade site, in both games.
+    selfAttested: true
+    id: c-2026-12-27t23-08-27-167z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

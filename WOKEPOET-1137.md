@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - process
 createdBy: Agent
-updatedBy: Engine
+updatedBy: Claude
 type: chore
 history:
   - type: activity
@@ -30,6 +30,15 @@ history:
       No answer on where it goes in 10 minutes: queued behind the tickets of the
       same priority.
     id: a-2026-12-23t06-13-59-387z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:26.743Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Still open: the pick page
+      skill asks for numbered pins on busy mocks, but the check before
+      publishing and the "no white flash" rule aren't in yet.
+    selfAttested: true
+    id: c-2026-12-27t23-08-26-743z
 prompt: null
 promptAnswer: null
 autoQueuedAt: '2026-12-23T06:13:59.387Z'

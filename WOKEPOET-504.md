@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-504
 title: Window sweeps from the checker list
-status: Backlog
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -30,6 +30,19 @@ history:
     to: Backlog
     user: Agent
     date: '2026-12-21T16:09:30.755Z'
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.233Z'
+    comment: >-
+      Board check 28 Dec 2026. Overtaken: the layout checker looked at the old
+      app's windows, which are gone (PR 2017).
+    completionComment: true
+    id: c-2026-12-27t23-08-25-233z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.235Z'
 needsAction: null
 ---
 Plan C (Guy's pick). Sweep each window the layout checker flags.

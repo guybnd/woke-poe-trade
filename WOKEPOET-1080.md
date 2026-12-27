@@ -10,7 +10,7 @@ assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Claude
 parentId: WOKEPOET-1071
 history:
   - type: activity
@@ -106,6 +106,14 @@ history:
     to: Todo
     user: Agent
     date: '2026-12-21T16:10:10.992Z'
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:26.679Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Still open in native: PoE
+      2 Sales has its own div switch (salesUnit in crates/net-worth).
+    selfAttested: true
+    id: c-2026-12-27t23-08-26-679z
 needsAction: null
 swimlane: null
 promptReraised: 'require-input:Grooming'

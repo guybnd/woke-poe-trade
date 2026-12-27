@@ -3,7 +3,7 @@ id: WOKEPOET-1138
 title: >-
   Timeless jewel seed finder: pick a jewel, a socket and stats, get the best
   seeds, search trade
-status: In Progress
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -52,6 +52,20 @@ history:
     date: '2026-12-23T04:51:55.286Z'
     selfAttested: true
     id: c-2026-12-23t04-51-55-286z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.562Z'
+    comment: >-
+      Board check 28 Dec 2026. All parts are merged: PRs 1843, 1856 and 1864
+      (Zorath's jewel), and native has the Timeless tab.
+    completionComment: true
+    id: c-2026-12-27t23-08-25-562z
+  - type: status_change
+    from: In Progress
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.563Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1843'
+needsAction: null
 ---
 Guy picked this on the Big tasks page (section 4). A tool of its own like Path of Building's: jewel + socket + wanted stats -> ranked seeds -> trade searches. Seed tables are read from the Path of Building install (main/src/woke/pob-timeless.ts). Mocks first. Loads only when opened (perf budgets nearly full). PoE 2 (Heroic Tragedy, Undying Hate): results must be calculated from the seed; unproven, check against real jewels before offering it.

@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Claude
 parentId: WOKEPOET-1110
 history:
   - type: activity
@@ -80,6 +80,15 @@ history:
     to: Todo
     user: Agent
     date: '2026-12-21T16:10:42.301Z'
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:26.736Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Still open in native: the
+      marks are still guessed at 12, 24 and 36
+      (crates/challenges/src/progress.rs).
+    selfAttested: true
+    id: c-2026-12-27t23-08-26-736z
 needsAction: null
 swimlane: null
 promptReraised: 'require-input:Grooming'

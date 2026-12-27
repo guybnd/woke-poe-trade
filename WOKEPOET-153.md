@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Claude
 parentId: WOKEPOET-149
 history:
   - type: activity
@@ -47,6 +47,15 @@ history:
       shipped in #545/#548. Left: the T2-T5 chip by the name in price check
       (pick A); nothing in renderer/src/web/price-check reads the tier yet.
     id: a-2026-11-18t06-12-59-185z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:26.517Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Half done: native reads
+      the tier from "Unidentified (Tier 2)", but nothing shows it. The chip by
+      the name isn't built.
+    selfAttested: true
+    id: c-2026-12-27t23-08-26-517z
 ---
 > TL;DR: on launch day, copy real 3.30 items to check how the game writes them. Then read the tier into price check as Guy's pick A, a T2-T5 chip by the name (mock https://claude.ai/artifact/XR9H8kNY9NnKJiE6hFmR5F).
 

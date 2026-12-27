@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-258
 title: 'Flips: outline Catalysts and Runegrafts in stash tabs'
-status: Backlog
+status: Done
 priority: Low
 effort: S
 assignee: unassigned
@@ -96,6 +96,19 @@ history:
     to: Backlog
     user: Agent
     date: '2026-12-21T16:08:15.340Z'
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.178Z'
+    comment: >-
+      Board check 28 Dec 2026. No longer wanted: Flips stopped drawing outlines
+      over the stash (PR 1936, one of your cuts of 24 Dec).
+    completionComment: true
+    id: c-2026-12-27t23-08-25-178z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.179Z'
 parentId: WOKEPOET-110
 needsAction: null
 swimlane: null

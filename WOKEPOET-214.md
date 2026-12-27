@@ -9,7 +9,7 @@ tags:
   - feature
   - '3.30'
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Claude
 history:
   - type: activity
     user: Agent
@@ -83,6 +83,14 @@ history:
     to: Backlog
     user: Agent
     date: '2026-12-21T16:09:23.666Z'
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:08:26.570Z'
+    comment: >-
+      Board check 28 Dec 2026, against the native app. Built: Alt + T draws the
+      atlas strategy too, in PoE 1. Left: it was never seen over the real game.
+    selfAttested: true
+    id: c-2026-12-27t23-08-26-570z
 swimlane: null
 needsAction: null
 ---

@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-699
 title: Levelling loot filter (M5)
-status: Todo
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -31,6 +31,19 @@ history:
     selfAttested: true
     pin: true
     id: c-2026-11-28t05-34-57-350z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.345Z'
+    comment: >-
+      Board check 28 Dec 2026. All eight parts are released (WOKEPOET-700 to
+      707).
+    completionComment: true
+    id: c-2026-12-27t23-08-25-345z
+  - type: status_change
+    from: Todo
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.346Z'
 subtasks:
   - WOKEPOET-700
   - WOKEPOET-701
@@ -40,5 +53,6 @@ subtasks:
   - WOKEPOET-705
   - WOKEPOET-706
   - WOKEPOET-707
+needsAction: null
 ---
 Epic, NeverSink retirement M5: our own levelling loot filter. Nothing is built until Guy picks.

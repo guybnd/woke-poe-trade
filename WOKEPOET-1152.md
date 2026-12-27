@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1152
 title: 'Native 2: live trade checks from copied items'
-status: Backlog
+status: Done
 priority: None
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude (connector)
+updatedBy: Agent
 type: feature
 history:
   - type: activity
@@ -15,6 +15,21 @@ history:
     date: '2026-12-24T00:45:08.947Z'
     comment: Created ticket.
     id: a-2026-12-24t00-45-08-947z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:08:25.664Z'
+    comment: >-
+      Board check 28 Dec 2026. Live trade checks from copied items are what
+      every player uses since 2.0.0. The old app is gone, so there is nothing
+      left to compare with.
+    completionComment: true
+    id: c-2026-12-27t23-08-25-664z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:08:25.666Z'
+needsAction: null
 ---
 > Filed by Claude through the connector. The user did not write this text.
 
