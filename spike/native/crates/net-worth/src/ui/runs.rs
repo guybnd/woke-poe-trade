@@ -10,7 +10,7 @@ use super::sold::Known;
 use crate::away::Away;
 use crate::feature::{Do, Phase, Shown, State, kit_price};
 use crate::ledger::{self, clock};
-use crate::line_marks::{DAYS, weekday};
+use crate::line_marks::day_name;
 use crate::open_run::{Flow, From, Moved, OpenRun};
 use crate::outside;
 use crate::rates::{EVERYWHERE, span};
@@ -100,7 +100,7 @@ impl RunList {
 // ---- words ----
 
 /// "Wed, Dec 23 03:13".
-fn day(at: i64) -> String { format!("{}, {} {}", DAYS[weekday(at) as usize], ledger::month_day(at), clock(at)) }
+fn day(at: i64) -> String { format!("{}, {} {}", day_name(at), ledger::month_day(at), clock(at)) }
 /// A time today, with its day for anything older.
 fn when(at: i64, now: i64) -> String { if woke_clock::day_start(at) == woke_clock::day_start(now) { clock(at) } else { day(at) } }
 /// With its unit, for a sentence.

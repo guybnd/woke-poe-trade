@@ -83,9 +83,7 @@ fn spent(run: &Run, runs: f64, also: &[&str]) -> (f64, Vec<String>) {
 fn average(l: &[f64]) -> Option<f64> { (!l.is_empty()).then(|| l.iter().sum::<f64>() / l.len() as f64) }
 /// "4:05", "1:04:05".
 pub fn clock(ms: f64) -> String {
-    let s = round(ms / 1000.).max(0.) as i64;
-    let (h, m, s) = (s / 3600, s % 3600 / 60, s % 60);
-    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+    woke_base::time::clock(round(ms / 1000.).max(0.) as i64)
 }
 fn minutes(ms: f64) -> String { let m = round(ms / 60_000.); format!("{} {}", text(m.max(1.)), if m == 1. { "minute" } else { "minutes" }) }
 

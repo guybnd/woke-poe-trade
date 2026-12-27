@@ -3,9 +3,7 @@ use woke_base::text::trim;
 
 /// "4:30", "1:02:03".
 pub fn clock(seconds: f64) -> String {
-    let s = (seconds + 0.5).floor().max(0.) as u64;
-    let (h, m, s) = (s / 3600, s % 3600 / 60, s % 60);
-    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+    woke_base::time::clock((seconds + 0.5).floor().max(0.) as i64)
 }
 /// "4:30", "4.5" (minutes) or "270s". None: nothing that takes time, the old one stays.
 pub fn parse(text: &str) -> Option<f64> { seconds(trim(text)).filter(|s| *s > 0.) }

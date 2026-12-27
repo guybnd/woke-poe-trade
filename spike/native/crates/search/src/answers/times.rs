@@ -22,16 +22,13 @@ const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "Jun
 fn local(at: f64, long: bool) -> String {
     let (y, m, d) = woke_clock::local_date(at as i64);
     let (h, min) = woke_clock::time_of_day(at as i64);
-    let day = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][woke_base::time::days_from_civil(y, m, d).rem_euclid(7) as usize];
+    let day = woke_base::time::weekday(woke_base::time::days_from_civil(y, m, d));
     let month = MONTHS[(m - 1) as usize];
     format!("{day} {d} {}, {h:02}:{min:02}", if long { month } else { &month[..3] })
 }
 fn date(at: f64) -> String { let (y, m, d) = woke_clock::local_date(at as i64); format!("{d} {} {y}", MONTHS[(m - 1) as usize]) }
 /// "45m", "2h 05m".
-fn duration(ms: f64) -> String {
-    let m = (ms.max(0.) / 60_000. + 0.5).floor() as i64;
-    if m < 60 { format!("{m}m") } else { format!("{}h {:02}m", m / 60, m % 60) }
-}
+use woke_base::time::span as duration;
 fn card(id: &str, name: String, sub: impl Into<String>, icon: &str, rows: Vec<Row>, button: (&str, &str)) -> Card {
     Card::new(id, "Countdowns", name, sub, icon).section(Section::rows(rows)).action(Action::url(button.0, button.1))
 }

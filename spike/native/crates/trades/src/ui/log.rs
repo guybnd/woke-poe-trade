@@ -22,16 +22,13 @@ const MOST: usize = 200;
 /// The day on this PC's calendar, counted from 1970.
 fn day_of(at: i64) -> i64 { let (y, m, d) = woke_clock::local_date(at); days_from_civil(y, m, d) }
 /// "09:05" on this PC's clock.
-pub fn clock(at: i64) -> String { let (h, m) = woke_clock::time_of_day(at); format!("{h:02}:{m:02}") }
+pub use woke_clock::time_text as clock;
 /// "Today", "Yesterday", "Tue, Dec 22".
 fn name_of(day: i64, today: i64) -> String {
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    // 1970 began on a Thursday.
-    const DAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
     if day == today { return "Today".into() }
     if day == today - 1 { return "Yesterday".into() }
     let (_, m, d) = civil_from_days(day);
-    format!("{}, {} {d}", DAYS[day.rem_euclid(7) as usize], MONTHS[(m - 1) as usize])
+    format!("{}, {} {d}", woke_base::time::weekday(day), woke_base::time::MONTHS[(m - 1) as usize])
 }
 
 fn sum(s: &Shown, chaos: f64) -> String { s.rates.price(chaos) }

@@ -73,7 +73,7 @@ pub fn sign(s: Sign) -> Result<char, &'static str> {
         Sign::Icon(i) => Ok(match i { "fas fa-user" => '\u{f007}', "fas fa-users" => '\u{f0c0}', "fas fa-ban" => '\u{f05e}', "fas fa-tag" => '\u{f02b}', "fas fa-gem" => '\u{f3a5}', "fas fa-puzzle-piece" => '\u{f12e}', "fas fa-skull" => '\u{f54c}', _ => '\u{f05a}' }),
     }
 }
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+use woke_base::time::MONTHS;
 /// "Dec 19", with the year when it's another.
 pub fn day(ts: i64, now: i64) -> String {
     let (y, m, d) = woke_clock::local_date(ts);

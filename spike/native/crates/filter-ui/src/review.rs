@@ -151,8 +151,7 @@ impl Ticks {
 
 // ---- times ----
 
-const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+use woke_base::time::{MONTHS, weekday};
 /// "in 21 h", "in 40 min".
 pub fn in_text(at: f64, now: f64) -> String {
     let ms = (at - now).max(0.);
@@ -165,7 +164,6 @@ pub fn time_text(at: f64) -> String {
 }
 /// "Wed 14:05".
 pub fn until_text(at: f64) -> String { format!("{} {}", weekday((local(at) / 86_400_000.).floor() as i64), time_text(at)) }
-fn weekday(z: i64) -> &'static str { DAYS[(z + 4).rem_euclid(7) as usize] }
 /// "Today", "Yesterday", "Tue 22 Dec".
 pub fn day_label(day: &str, now: f64) -> String {
     if day == day_of(now) { return "Today".into() }
