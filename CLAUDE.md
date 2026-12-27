@@ -28,14 +28,15 @@ This repo carries how Guy wants the project run. Read these before your first ch
 
 When something looks wrong and isn't settled, flag it as open until Guy confirms. Every change works in PoE 1 and PoE 2.
 
-# Don't stutter the game
+# Where to run things
 
-Guy plays Path of Exile on the same PC while threads work.
+**Use whichever machine is free: the devbox, the home PC or GitHub, the laptop last.** `GAP: the native checks don't run on the devbox yet, and the home PC has no runner registered now.`
 
-- **Never sleep or poll.** Start a slow command in the background once and do other work; you're told when it ends. One native build at a time.
+- **Never sleep or poll.** Start a slow command in the background once and do other work; you're told when it ends.
 - **On master** (website, item data, the old overlay) run checks with `scripts\woke-check.cmd`, not npm/npx: it tests what the branch reaches, here or, with PoE open, on GitHub ("Checks while playing" in DEVELOPING.md). One test while writing is fine: `npx vitest run <file>` from `renderer/` or `testing/`.
-- While PoE is open (any `PathOfExile*` process), no full suites, type checks, `vite build`, Playwright or packaging here. Don't raise `WOKE_TEST_WORKERS` then.
 - Stop what you start: dev servers, watchers and `tail -F`/`grep` monitors outlive the thread and keep using CPU.
+
+**Only on the PC Guy is playing on, and nowhere else**, so the game doesn't stutter: one native build at a time, no more than 4 test workers, and while PoE is open (any `PathOfExile*` process) no full suites, type checks, `vite build`, Playwright or packaging.
 
 # Every line item has a hover tooltip
 
