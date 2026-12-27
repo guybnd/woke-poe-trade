@@ -16,7 +16,7 @@ use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
 use woke_ui::widgets::{chip, tip};
 
-const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- **Must**: every tablet found has it. **Any**: it is one of a group, and you pick how many of the group a tablet needs. **Never**: no tablet found has it.\n- Press a mod to go round: Must, Any, Never, off. Its three buttons do the same.\n- The cross takes the line away.\n- **High value** mods start in the search on every tablet you check. Point at a mod to make it one. Press the chip to stop.\n- **Tablet needs** finds tablets with some of your mods. Press a number or scroll over it.\n- **Save this search** keeps the type, the uses and every line. Lines that are off stay too.";
+const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- **Must**: every tablet found has it. **Never**: no tablet found has it.\n- **Any**: it is one of a group, and you pick how many of the group a tablet needs.\n- Press a mod to go round: Must, Any, Never, off. Its three buttons do the same.\n- The cross takes the line away.\n- **High value** mods start in the search on every tablet you check. Point at a mod to make it one. Press the chip to stop.\n- The number under the mods is how many Any mods a tablet needs. Press one or scroll over it.\n- **Save this search** keeps the type, the uses and every line. Lines that are off stay too.";
 const NEAR: f32 = 26.;
 const LIST: f32 = 230.;
 
