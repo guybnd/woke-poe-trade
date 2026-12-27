@@ -2,7 +2,7 @@
 //! Game log lines carry no zone, so every line's time goes through here: one
 //! copy, for whoever reads the log. Not in crates/base, which has no Windows calls.
 use std::cell::Cell;
-use woke_base::time::{civil_from_days, days_from_civil};
+use woke_base::time::{MONTHS, civil_from_days, days_from_civil};
 
 const MIN: i64 = 60;
 const DAY: i64 = 86_400;
@@ -89,9 +89,10 @@ pub fn time_of_day(ms: i64) -> (i64, i64) {
     let s = (s + offset_at(s)).rem_euclid(DAY);
     (s / 3600, s % 3600 / MIN)
 }
+/// "09:05", on the PC's clock.
+pub fn time_text(ms: i64) -> String { let (h, m) = time_of_day(ms); format!("{h:02}:{m:02}") }
 /// "Nov 20, 2026, 14:05", on the PC's clock.
 pub fn date_and_time(ms: i64) -> String {
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     let ((y, m, d), (h, min)) = (local_date(ms), time_of_day(ms));
     format!("{} {d}, {y}, {h:02}:{min:02}", MONTHS[m as usize - 1])
 }

@@ -68,10 +68,10 @@ pub fn times(from: i64, to: i64, n: f64) -> (Vec<i64>, bool) {
 }
 /// Sunday is 0.
 pub fn weekday(at: i64) -> i64 { let (y, m, d) = woke_clock::local_date(at); (woke_base::time::days_from_civil(y, m, d) + 4).rem_euclid(7) }
-pub const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+pub fn day_name(at: i64) -> &'static str { let (y, m, d) = woke_clock::local_date(at); woke_base::time::weekday(woke_base::time::days_from_civil(y, m, d)) }
 /// The words of those times: a time of day, a weekday, or a date over more than two weeks.
-pub fn time_word(at: i64, day: bool, long: bool) -> String { if !day { clock(at) } else if long { month_day(at) } else { DAYS[weekday(at) as usize].into() } }
+pub fn time_word(at: i64, day: bool, long: bool) -> String { if !day { clock(at) } else if long { month_day(at) } else { day_name(at).into() } }
 /// "09:05", "Dec 22 09:05".
 pub fn day_or_time(at: i64, now: i64) -> String { if woke_clock::day_start(at) == woke_clock::day_start(now) { clock(at) } else { format!("{} {}", month_day(at), clock(at)) } }
 /// "Today 09:05", "Tue, Dec 22 09:05".
-pub fn when(at: i64, now: i64) -> String { if woke_clock::day_start(at) == woke_clock::day_start(now) { format!("Today {}", clock(at)) } else { format!("{}, {} {}", DAYS[weekday(at) as usize], month_day(at), clock(at)) } }
+pub fn when(at: i64, now: i64) -> String { if woke_clock::day_start(at) == woke_clock::day_start(now) { format!("Today {}", clock(at)) } else { format!("{}, {} {}", day_name(at), month_day(at), clock(at)) } }

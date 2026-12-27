@@ -3,17 +3,12 @@ use crate::route::Kind;
 
 /// "1:12:04", "14:31".
 pub fn clock(ms: i64) -> String {
-    let s = ms.max(0) / 1000;
-    let (h, m, s) = (s / 3600, s % 3600 / 60, s % 60);
-    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+    woke_base::time::clock(ms.max(0) / 1000)
 }
 /// "+1:05" behind, "−0:42" ahead.
 pub fn delta(ms: i64) -> String { format!("{}{}", if ms < 0 { "−" } else { "+" }, clock(ms.abs())) }
 /// "42m", "3h 05m".
-pub fn duration(ms: i64) -> String {
-    let m = (ms.max(0) + 30_000) / 60_000;
-    if m < 60 { format!("{m}m") } else { format!("{}h {:02}m", m / 60, m % 60) }
-}
+pub fn duration(ms: i64) -> String { woke_base::time::span(ms as f64) }
 /// "+3", "−2", "±0".
 pub fn gap(n: i64) -> String { format!("{}{}", match n { 1.. => "+", 0 => "±", _ => "−" }, n.abs()) }
 

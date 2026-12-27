@@ -15,21 +15,17 @@ pub const NO_PRICE: &str = "No poe.ninja price yet";
 
 /// "4:05", or "1:04:05" past an hour.
 pub fn clock(ms: f64) -> String {
-    let s = (ms.max(0.) / 1000.) as i64;
-    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
+    woke_base::time::clock((ms.max(0.) / 1000.) as i64)
 }
 /// "45m", "2h 05m".
-pub fn duration(ms: f64) -> String {
-    let m = js::round(ms.max(0.) / 60_000.) as i64;
-    if m < 60 { format!("{m}m") } else { format!("{}h {:02}m", m / 60, m % 60) }
-}
+pub use woke_base::time::span as duration;
 /// "09:05".
-pub fn time(at: i64) -> String { let (h, m) = woke_clock::time_of_day(at); format!("{h:02}:{m:02}") }
+pub use woke_clock::time_text as time;
 /// "Sun 22 Nov".
 pub fn date(at: i64) -> String {
     let (y, m, d) = woke_clock::local_date(at);
-    let day = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][woke_base::time::days_from_civil(y, m, d).rem_euclid(7) as usize];
-    let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(m - 1).clamp(0, 11) as usize];
+    let day = woke_base::time::weekday(woke_base::time::days_from_civil(y, m, d));
+    let month = woke_base::time::MONTHS[(m - 1).clamp(0, 11) as usize];
     format!("{day} {d} {month}")
 }
 pub fn moment(at: i64) -> String { format!("{} {}", date(at), time(at)) }

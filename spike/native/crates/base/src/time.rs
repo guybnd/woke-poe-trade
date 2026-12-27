@@ -35,6 +35,23 @@ pub fn civil_from_days(days: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(m <= 2), m, doy - (153 * mp + 2) / 5 + 1)
 }
 
+pub const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/// "Thu" for 0, the first day of 1970: from the days since then.
+pub fn weekday(days: i64) -> &'static str { ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][days.rem_euclid(7) as usize] }
+
+// How long something took. Each tool rounds its own way before it.
+
+/// "4:05", or "1:04:05" past an hour, from whole seconds.
+pub fn clock(seconds: i64) -> String {
+    let (h, m, s) = (seconds / 3600, seconds % 3600 / 60, seconds % 60);
+    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+}
+/// "45m", "2h 05m", to the nearest minute.
+pub fn span(ms: f64) -> String {
+    let m = (ms.max(0.) / 60_000. + 0.5).floor() as i64;
+    if m < 60 { format!("{m}m") } else { format!("{}h {:02}m", m / 60, m % 60) }
+}
+
 /// "2026-11-17": the UTC day, as `toISOString` starts.
 pub fn utc_date(ms: f64) -> String {
     let (y, m, d) = civil_from_days((ms / DAY as f64).floor() as i64);
@@ -55,6 +72,12 @@ mod tests {
             assert_eq!(iso(ms), text);
             assert_eq!(utc_date(ms as f64), text[..10]);
         }
+    }
+    #[test]
+    fn times_in_words() {
+        assert_eq!([0, 65, 3599, 3600, 3845].map(clock), ["0:00", "1:05", "59:59", "1:00:00", "1:04:05"]);
+        assert_eq!([-5., 29_999., 30_000., 3_569_999., 3_570_000., 7_500_000.].map(span), ["0m", "0m", "1m", "59m", "1h 00m", "2h 05m"]);
+        assert_eq!((weekday(0), weekday(3), weekday(-1), weekday(days_from_civil(2026, 12, 27))), ("Thu", "Sun", "Wed", "Sun"));
     }
     #[test]
     fn a_day_there_and_back() {

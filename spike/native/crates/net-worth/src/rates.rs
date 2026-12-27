@@ -104,10 +104,7 @@ pub fn log_from(now: i64, reads: impl Iterator<Item = i64>) -> i64 {
 // ---- in words ----
 
 /// "45m", "2h 05m".
-pub fn span(ms: f64) -> String {
-    let m = woke_net::js::round(ms.max(0.) / 60_000.) as i64;
-    if m < 60 { format!("{m}m") } else { format!("{}h {:02}m", m / 60, m % 60) }
-}
+pub use woke_base::time::span;
 /// "1m 40s" while it's under ten minutes.
 pub fn short_span(ms: f64) -> String {
     let s = woke_net::js::round(ms / 1000.) as i64;

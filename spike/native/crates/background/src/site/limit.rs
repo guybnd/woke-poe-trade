@@ -40,10 +40,9 @@ pub fn rules(headers: &Headers) -> Vec<Rule> {
 
 /// "Wed, 21 Oct 2026 07:28:00 GMT".
 fn http_date(s: &str) -> Option<f64> {
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     let p: Vec<&str> = s.split_whitespace().collect();
     let [_, d, m, y, clock, "GMT"] = p[..] else { return None };
-    let m = MONTHS.iter().position(|x| *x == m)? as i64 + 1;
+    let m = woke_base::time::MONTHS.iter().position(|x| *x == m)? as i64 + 1;
     let t: Vec<i64> = clock.split(':').map(|x| x.parse().ok()).collect::<Option<_>>()?;
     let [h, min, sec] = t[..] else { return None };
     Some(((woke_net::js::days_from_civil(y.parse().ok()?, m, d.parse().ok()?) * 86_400 + h * 3600 + min * 60 + sec) * 1000) as f64)

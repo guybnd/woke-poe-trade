@@ -57,7 +57,7 @@ fn local_offset() -> f64 {
     let minutes = |t: &Time| woke_net::js::days_from_civil(i64::from(t.0[0]), i64::from(t.0[1]), i64::from(t.0[3])) as f64 * 1440. + f64::from(t.0[4]) * 60. + f64::from(t.0[5]);
     ((minutes(&here) - minutes(&utc)) / 15.).round() * 15.
 }
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+use woke_base::time::MONTHS;
 
 /// "14:05" on this PC's clock.
 pub fn clock(ts: f64) -> String { Local(local_offset()).time(ts) }
