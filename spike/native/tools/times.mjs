@@ -14,7 +14,8 @@ const MIN = 60_000
 /** Guy's: a small feature from design to merged, and its checks. */
 export const FEATURE = 10 * MIN, CHECKS = MIN
 
-export function note (cwd, what, from = Date.now(), to = Date.now(), more = {}) { fs.appendFileSync(file(cwd), JSON.stringify({ what, from, to, ...more }) + '\n') }
+/** WOKE_NO_NOTES: whoever started this notes it. */
+export function note (cwd, what, from = Date.now(), to = Date.now(), more = {}) { if (!process.env.WOKE_NO_NOTES) fs.appendFileSync(file(cwd), JSON.stringify({ what, from, to, ...more }) + '\n') }
 export function noted (cwd) { try { return fs.readFileSync(file(cwd), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) } catch { return [] } }
 
 /** ms of each kind since the worktree was made, or since the last feature that was joined from it. */
