@@ -263,8 +263,8 @@ impl Panel {
         // The box these stand in is a line narrower on each side.
         let fit = stat_tiles::fit(l.tiles.as_ref().map_or(&[], |t| &t.groups), &words, self.frame.inner() - 2., window);
         let groups = l.tiles.iter().flat_map(|t| &t.groups).map(|g| {
-            let in_strip = g.len() > 1 && !fit.one_line;
-            div().flex().flex_grow(1.).when(in_strip, |d| d.w_full())
+            // Where they don't all fit, a weapon with three damage types has a line for its DPS.
+            div().flex().flex_none().flex_grow(1.).when(g.len() > 3 && !fit.one_line, |d| d.w_full())
                 .children(g.iter().enumerate().map(|(i, cell)| self.tile(cell, i > 0, fit, cx)))
         }).collect::<Vec<_>>();
         let chips = l.chips.iter().map(|at| self.chip(*at, cx)).collect::<Vec<_>>();

@@ -388,7 +388,7 @@ impl Panel {
     /// "Quality 20": the word switches it, ‹ and › show while pointed at.
     pub(crate) fn num_chip(&mut self, n: Num, slim: bool, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         let f = self.num(n)?;
-        let (h, text) = if slim { (look::tall(17.), px(12.)) } else { (look::tall(24.), MD) };
+        let (h, text) = if slim { (look::tall(16.), px(12.)) } else { (look::tall(24.), MD) };
         let on = !f.disabled;
         let ink = if on { GOLD_HI } else { c(0x8f897e) };
         let both = matches!(n, Num::ItemLevel | Num::RequiredLevel) && self.num(Num::ItemLevel).is_some() && self.num(Num::RequiredLevel).is_some();
