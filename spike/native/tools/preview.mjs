@@ -95,6 +95,10 @@ function cargo (small) {
   return [real && !playing() ? real : 'cargo']
 }
 
+/** Windows doesn't let a running program be built again, so there it's a copy. */
+const keep = (exe, own) => { fs.rmSync(own, { force: true }); (windows ? fs.copyFileSync : fs.linkSync)(exe, own) }
+let building = null
+
 /** Builds only what these views need. Never throws for code that doesn't compile: `errors` has what the compiler says. */
 function build (views, env, say, small = false) {
   const parts = [...new Set(views.map(v => VIEWS[v]))]
@@ -102,7 +106,7 @@ function build (views, env, say, small = false) {
     const began = Date.now(), errors = []
     let exe, fresh = true, left = '', told = '', inLine = 0
     const [program, ...first] = cargo(small)
-    const c = spawn(program, [...first, 'build', '--profile', 'quick', '-p', 'woke-look', '--no-default-features', '--features', parts.join(','), '--message-format', 'json'], { cwd: native, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const c = building = spawn(program, [...first, 'build', '--profile', 'quick', '-p', 'woke-look', '--no-default-features', '--features', parts.join(','), '--message-format', 'json'], { cwd: native, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     c.stdout.setEncoding('utf8').on('data', t => {
       const lines = (left + t).split('\n'); left = lines.pop()
       for (const l of lines) {
@@ -117,7 +121,7 @@ function build (views, env, say, small = false) {
       inLine = Number(told.match(/Waited (\d+) s, ran/)?.[1] ?? 0)
       for (const l of t.split(/\r?\n/)) if (/before this one|still running|Path of Exile/.test(l)) say(l.trim())
     })
-    c.on('error', reject).on('close', code => resolve({ ok: code === 0, exe, fresh, errors: errors.length || code === 0 ? errors : [told.trim()], inLine, ms: Date.now() - began - inLine * 1000 }))
+    c.on('error', reject).on('close', code => { building = null; resolve({ ok: code === 0, exe, fresh, errors: errors.length || code === 0 ? errors : [told.trim()], inLine, ms: Date.now() - began - inLine * 1000 }) })
   })
 }
 
@@ -141,12 +145,12 @@ async function live ({ views, games, item }, env) {
   const look = [views[0], games[0] ?? 'poe1', item].filter(Boolean).join(' ')
   const says = path.join(box, 'says.json')
   let now = null, n = 0, saved = Date.now(), dirty = true, small = false, ended = false, changed = () => {}
-  const end = () => { ended = true; changed() }
+  const end = () => { ended = true; building?.kill(); changed() }
 
   /** Opens the new one over the old one, which only goes once the new one is there. */
   const open = exe => new Promise(resolve => {
     const own = path.join(box, `woke-look-${++n}${windows ? '.exe' : ''}`)
-    fs.copyFileSync(exe, own) // Windows doesn't let a running program be built again.
+    keep(exe, own)
     const c = spawn(own, look.split(' '), { env: { ...env, LOOK: look, LOOK_BOX: box }, stdio: ['pipe', 'pipe', 'pipe'] })
     let told = '', there = false
     const late = setTimeout(() => { c.kill(); done('The window did not open in 30 s.') }, 30_000)
@@ -221,7 +225,7 @@ async function pictures (folder, { views, games, item, does }, env) {
   const start = Date.now()
   const all = views.flatMap(v => (games.length ? games : ['poe1', 'poe2']).map(g => [v, g]))
   const own = path.join(work, `pictures-${process.pid}${windows ? '.exe' : ''}`)
-  fs.copyFileSync(b.exe, own)
+  keep(b.exe, own)
   let wrong = 0
   const one = ([v, g]) => new Promise(resolve => {
     const file = path.resolve(folder, `${v}-${g}.png`), look = [v, g, item].filter(Boolean)
