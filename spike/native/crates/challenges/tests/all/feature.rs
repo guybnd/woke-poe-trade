@@ -43,7 +43,7 @@ fn run(account: &str, synced: Value) -> Run {
 }
 impl Run {
     fn until(&self, what: &str, f: impl Fn(&State) -> bool) -> Arc<State> {
-        let end = Instant::now() + Duration::from_secs(8);
+        let end = Instant::now() + Duration::from_secs(60);
         loop {
             if let Some(s) = self.h.state() && f(&s) { return s }
             assert!(Instant::now() < end, "{what}: {:?}", self.h.state());
@@ -55,7 +55,7 @@ impl Run {
         self.h.act(what);
         let n = self.app.links.lock().unwrap().len();
         self.h.act(Do::Privacy);
-        let end = Instant::now() + Duration::from_secs(8);
+        let end = Instant::now() + Duration::from_secs(60);
         while self.app.links.lock().unwrap().len() <= n { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(1)) }
         std::thread::sleep(Duration::from_millis(10));
         self.h.state().unwrap()

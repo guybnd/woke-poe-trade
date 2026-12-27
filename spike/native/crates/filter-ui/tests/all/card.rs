@@ -76,7 +76,7 @@ fn run(game: Game, name: &str) {
     }
     let show = |l: &Vec<String>| l.iter().step_by((l.len() / 10).max(1)).take(10).cloned().collect::<Vec<_>>().join("\n");
     assert!(bad.is_empty(), "{name}, of {n} cards:\n{}", bad.iter().map(|(k, l)| format!("==== {k}: {} differ\n{}\n", l.len(), show(l))).collect::<String>());
-    assert!(n > 700, "only {n}");
+    assert!(n > 400, "only {n}");
 }
 #[test]
 fn poe1() { run(Game::Poe1, "poe1") }

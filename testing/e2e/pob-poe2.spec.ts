@@ -10,7 +10,7 @@ test.describe.configure({ mode: 'parallel' })
 const BUILDS = path.join(FIXTURES, 'pob-poe2')
 const BUILD = 'Flameblast Gemling'
 
-async function boot (overlay: Overlay, activeBuild: string | null = null, overlayActive = true, extra: Array<Record<string, unknown>> = []) {
+async function boot (overlay: Overlay, activeBuild: string | null = null, overlayActive = true, extra: Array<Record<string, unknown>> = [], buildsDir = BUILDS) {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({
     game: 'poe2',
@@ -19,7 +19,7 @@ async function boot (overlay: Overlay, activeBuild: string | null = null, overla
       wmWants: 'show',
       wmFlags: ['invisible-on-blur'],
       anchor: { pos: 'tl', x: 5, y: 12 },
-      buildsDir: BUILDS,
+      buildsDir,
       pobExe: '',
       pinned: [],
       activeBuild,
@@ -170,6 +170,22 @@ test("the tree button draws PoE 2's tree with the build's points", async ({ over
   expect(await totalsOf()).not.toBe(setOne)
   await overlay.page.waitForTimeout(300)
   await overlay.snap('poe2 tree totals')
+})
+
+// The website's picture: a finished build saved on 1.0's own tree, so every path joins up.
+test('a build saved on the 1.0 tree is drawn whole, with no old tree note', async ({ overlay }) => {
+  const list = await boot(overlay, null, true, [], path.join(FIXTURES, 'pob-poe2-site'))
+  await list.getByText('Dagger Infiltrator').first().click()
+  const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
+  await detail.getByRole('button', { name: 'Passive tree' }).click()
+  const tree = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Passive tree' }).filter({ has: overlay.page.locator('canvas') })
+  await expect(tree).toContainText(/\d+ points · 8 ascendancy/)
+  await expect(tree).not.toContainText("Made on PoB's")
+  const canvas = tree.locator('canvas[data-art]')
+  await expect(canvas).toHaveAttribute('data-art', 'ready')
+  await expect(canvas).toHaveAttribute('data-middle', 'ready')
+  await overlay.page.waitForTimeout(800)
+  await overlay.snap('poe2 tree of a 1.0 build')
 })
 
 test('Ctrl+Space finds a skill of the build in use', async ({ overlay }) => {

@@ -116,7 +116,7 @@ fn a_dropped_line_leaves_its_step() {
         p.drop_last();
         assert!(p.offer(&id).is_open() && !p.in_history(&id) && p.d.unsent(&id).is_some());
         assert_eq!(p.h.saved.last().unwrap(), &("delete", id.clone()));
-        assert_eq!((p.offer(&id).state(Step::Trade), p.d.expanded()), (StepState::Now, Some(id.as_str())));
+        assert_eq!((p.offer(&id).state(Step::Trade), p.d.front().map(|o| o.id.as_str())), (StepState::Now, Some(id.as_str())));
         // It moved on by itself: nothing left to say.
         p.line(": Kaltenhalt has joined the area.");
         assert_eq!(p.d.unsent(&id), None);
@@ -151,23 +151,78 @@ fn rows_open_and_close() {
         let one = p.whisper("One");
         p.wait(1000);
         let two = p.whisper("Two");
-        assert_eq!(p.d.expanded(), Some(one.as_str()));
-        p.d.expand(&one);
-        assert_eq!(p.d.expanded(), None);
-        p.d.expand(&two);
-        assert_eq!(p.d.expanded(), Some(two.as_str()));
+        let front = |p: &Play| p.d.front().map(|o| o.id.clone());
+        assert_eq!(front(&p), Some(one.clone()));
+        p.d.pick(&two);
+        assert_eq!(front(&p), Some(two.clone()));
+        // The key answers the one you see, and leaves it in front.
+        p.press("step");
+        assert_eq!((p.h.chat.last().unwrap().as_str(), front(&p)), ("/invite Two", Some(two.clone())));
         // It goes: the front one is open.
         p.d.dismiss(&two, &mut p.h);
-        assert_eq!(p.d.expanded(), Some(one.as_str()));
+        assert_eq!(front(&p), Some(one.clone()));
         // Closed stays on screen a moment, with a way back to where it was.
         assert!(p.d.shown().iter().any(|o| o.id == two));
         p.d.reopen(&two, &mut p.h);
-        assert_eq!((p.d.expanded(), p.d.count()), (Some(two.as_str()), 2));
+        assert_eq!((front(&p), p.d.count()), (Some(two.clone()), 2));
         // All closed by hand: the next that comes opens by itself.
-        p.d.expand(&two);
         p.d.clear_all(&mut p.h);
         let three = p.whisper("Three");
-        assert_eq!(p.d.expanded(), Some(three.as_str()));
+        assert_eq!(front(&p), Some(three));
+    }
+}
+
+#[test]
+fn buyers_of_one_item_share_a_card_and_hear_that_it_is_sold() {
+    for g in BOTH {
+        let mut p = play(g);
+        let one = p.whisper("One");
+        let two = p.whisper("Two");
+        assert_eq!(p.offer(&one).card(), p.offer(&two).card());
+        p.d.pick(&two);
+        p.press("step");
+        p.line(": Two has joined the area.");
+        p.line(": Trade accepted.");
+        assert!(!p.d.is_sold(p.offer(&two)) && p.d.is_sold(p.offer(&one)));
+        p.press("step");
+        p.press("step");
+        // The other one is next, and gets an answer instead of an invite.
+        assert_eq!((p.d.front().map(|o| o.id.clone()), p.d.answer(p.offer(&one))), (Some(one.clone()), Some(Reply::Sold)));
+        p.press("step");
+        assert!(p.h.chat.last().unwrap().starts_with("@One Sorry, "), "{:?}", p.h.chat);
+        assert_eq!(p.d.count(), 0);
+        // Much later the same words mean another one of it.
+        p.wait(200_000);
+        let three = p.whisper("Three");
+        assert!(!p.d.is_sold(p.offer(&three)));
+    }
+}
+
+#[test]
+fn a_wrong_price_closes_the_offer_and_all_of_an_item_go_at_once() {
+    for g in BOTH {
+        let mut p = play(g);
+        let one = p.whisper("One");
+        p.reply(&one, Reply::Wrong);
+        assert_eq!((p.h.chat.last().unwrap().as_str(), p.d.count()), ("@One Sorry, that price was a mistake.", 0));
+        let ids = [p.whisper("Two"), p.whisper("Three")];
+        p.d.dismiss_all(&ids, &mut p.h);
+        assert_eq!(p.d.count(), 0);
+        let n = p.d.note().unwrap().n;
+        p.d.undo(n, &mut p.h);
+        assert_eq!(p.d.count(), 2);
+    }
+}
+
+#[test]
+fn a_purchase_has_a_trade_before_the_thanks() {
+    for g in BOTH {
+        let mut p = play(g);
+        let l = wants(g, "Seller").replace("@From", "@To");
+        p.line(&l);
+        for _ in 0..3 { p.press("step") }
+        assert_eq!(p.h.chat, ["/hideout Seller", "/tradewith Seller", "@Seller Thanks!"]);
+        assert_eq!(p.d.count(), 0);
     }
 }
 

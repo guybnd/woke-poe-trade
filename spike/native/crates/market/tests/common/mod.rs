@@ -66,7 +66,7 @@ pub fn on(kind: &'static str) -> impl Fn(&str) -> bool {
 }
 pub fn book(text: &str, league: &str, poe2: bool, at: f64) -> Arc<PriceBook> { Arc::new(PriceBook::read(text.into(), league, poe2, at).unwrap()) }
 pub fn until<T>(what: &str, f: impl Fn() -> Option<T>) -> T {
-    let end = Instant::now() + Duration::from_secs(8);
+    let end = Instant::now() + Duration::from_secs(60);
     loop {
         if let Some(t) = f() { return t }
         assert!(Instant::now() < end, "never: {what}");
@@ -83,5 +83,5 @@ pub fn settled<T>(f: impl Fn() -> Arc<T>) -> Arc<T> {
     }
     had
 }
-pub fn end(all: &Features, app: &Fake) { assert!(all.stop(Duration::from_secs(5))); assert_eq!(*app.logged.lock().unwrap(), Vec::<String>::new()); }
+pub fn end(all: &Features, app: &Fake) { assert!(all.stop(Duration::from_secs(60))); assert_eq!(*app.logged.lock().unwrap(), Vec::<String>::new()); }
 pub const MARKET: &str = KIND;

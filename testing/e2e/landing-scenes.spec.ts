@@ -7,6 +7,7 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 import { test, expect, FIXTURES, tempDir, signInStash } from './harness'
 import type { Overlay } from './harness'
+import { atlasNodes } from './atlas-export'
 import { CATALYSED_RING, POE2_LEAGUE, enter, info, poe2Item, poe2League, routePoe2 as recordedPoe2 } from './poe2-world'
 import { liveDense, liveExchange } from './site-dress'
 import { liveNinjaPoe2, siteDir } from './site-snap'
@@ -764,10 +765,8 @@ test('poe1: the Market map with a day of trade', async ({ overlay }) => {
 
 // An atlas tree as a player would take it: every Breach passive, then Ritual's,
 // each by the shortest way from what is taken already.
-async function mechanicTree (words: RegExp[], max: number): Promise<string> {
-  const res = await fetch('https://raw.githubusercontent.com/grindinggear/atlastree-export/master/data.json')
-  if (!res.ok) throw new Error(`Atlas data answered ${res.status}`)
-  const { nodes } = await res.json() as { nodes: Record<string, { name?: string, stats?: string[], out?: string[], in?: string[], isMastery?: boolean }> }
+function mechanicTree (words: RegExp[], max: number): string {
+  const nodes = atlasNodes<{ name?: string, stats?: string[], out?: string[], in?: string[], isMastery?: boolean }>()
   const links = (id: string) => [...(nodes[id]?.out ?? []), ...(nodes[id]?.in ?? [])].filter(x => nodes[x] && x !== 'root' && !nodes[x].isMastery)
   const start = nodes.root.out![0]
   const taken = new Set([start])
@@ -804,7 +803,7 @@ test('poe1: an atlas strategy, its tree, setup and what its runs earned', async 
     rows: [{ name: 'Breach farm', count: 4, maps: 52, fights: 0, profitChaos: 41.6 * perDiv, perMapChaos: 0.8 * perDiv, perHour: { play: 7.4 * perDiv, hub: 6.1 * perDiv, all: 5.8 * perDiv }, costPerMapChaos: 0.2 * perDiv, perMapNoTopChaos: 0.6 * perDiv, small: false }]
   }))
   try {
-    const treeUrl = await mechanicTree([/Breach/, /Ritual/, /Maps? found|chance to drop/i], 118)
+    const treeUrl = mechanicTree([/Breach/, /Ritual/, /Maps? found|chance to drop/i], 118)
     await overlay.boot({
       overlayActive: true,
       widgets: [{

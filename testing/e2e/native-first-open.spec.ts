@@ -84,7 +84,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     if (game === 'poe2') await routePoe2(overlay)
     await overlay.boot({ overlayActive: true, game, patch: (c: Config) => { if (game === 'poe2') poe2League(c) } })
     const type = game === 'poe1' ? 'woke-atlas-strategies' : 'woke-pob-builds'
-    const c = await flush(fakeApp)
+    // Not flush alone: a save of the page still on its way came back after the new tool and took it off again.
+    const c = await settled(fakeApp)
     const wmId = Math.max(...c.widgets.map((w: Config) => w.wmId)) + 1
     c.widgets.push({ wmId, wmType: type, wmTitle: '', wmWants: 'show', wmZorder: null, wmFlags: ['uninitialized'] })
     const send = () => { fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: JSON.stringify(c) } }) }

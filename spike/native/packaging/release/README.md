@@ -21,8 +21,8 @@ a label: "PoE 1: 3.30 · PoE 2: 1.0", the leagues this version was made for. It 
 is, which the app fetches by itself. The label comes from `renderer/src/web/woke/shared/leagues.json`; a new league
 changes it there, and `rollout.mjs` refuses notes that don't start with the version and that label.
 
-Today's app has 1.x and never gets a higher first number: `release.yml` refuses anything else and starts for `v1.` tags
-only. `make.sh`, `native-release.yml` and `rollout.mjs` take 2.0.0 and up. Whoever goes back to today's app has it skip
+Today's app has 1.x and never gets a higher first number. It gets no more releases: its code and its `release.yml` are
+gone from master. `make.sh`, `native-release.yml` and `rollout.mjs` take 2.0.0 and up. Whoever goes back to today's app has it skip
 everything up to 99.0.0 (`skip` in `../real.json`), so no version of this one comes in by itself.
 
 ## Native's own updates

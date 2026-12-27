@@ -71,9 +71,14 @@ function queued<T> (league: string, fn: () => Promise<T>): Promise<T> {
   return next
 }
 
+// Both name files.
+const isDate = (date: unknown): date is string => typeof date === 'string' && /^\d{4}-\d\d-\d\d$/.test(date)
+const isTime = (ts: unknown): ts is number => typeof ts === 'number' && Number.isInteger(ts) && ts >= 0 && ts <= 8.64e15
+
 async function saveDaily (league: string, rows: DailyRow[]) {
   const byDate = new Map<string, DailyRow[]>()
   for (const r of rows) {
+    if (!isDate(r.date)) continue
     const list = byDate.get(r.date)
     if (list) list.push(r)
     else byDate.set(r.date, [r])
@@ -247,6 +252,7 @@ export async function clearMarketStore () {
 export const marketHandlers: Partial<WokeHandlers> = {
   'market-save': async ({ snapshot, daily }) => {
     const snap = snapshot as Snapshot
+    if (!isTime(snap.ts)) throw new Error('Not a time')
     return await queued(snap.league, async () => {
       const key = pricesKey(snap)
       // Day rows first: a snapshot on disk then always has its day rows, so a
@@ -322,6 +328,7 @@ export const marketHandlers: Partial<WokeHandlers> = {
       })
     }
     for (const s of (snapshots as Snapshot[]) ?? []) {
+      if (!isTime(s.ts)) continue
       const dir = path.join(leagueDir(s.league), 'snapshots')
       try {
         await fs.access(path.join(dir, `${s.ts}.json`))

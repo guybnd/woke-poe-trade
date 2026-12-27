@@ -108,7 +108,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // old share code, undo step or profile) stays where it is at the level the
   // filter has, once that's known.
   watch([doc, () => cfg().presets.weights.lineV], () => {
-    if (doc.value && cfg().presets.weights.lineV !== 1) lineFollows(cfg().presets.weights, levelNow.value)
+    if (!doc.value || cfg().presets.weights.lineV === 1) return
+    lineFollows(cfg().presets.weights, levelNow.value)
+    // Not a change of yours: as a step it was one you never made, and after an
+    // Undo to an old one it came back on top, so Undo got no further.
+    lineFollows(settled.presets.weights, levelNow.value)
   }, { immediate: true })
   // Loot settings saved while every step price moved with Strictness: once
   // the filter's level is known, the steps stay where they are at it and
@@ -1193,6 +1197,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // Saves run one at a time: two quick fixes in a row must not race for the
   // same temp file, and the last one writes the latest edits.
   let saveQueue: Promise<unknown> = Promise.resolve()
+  // Steps when prices moved a list while a file was being written: the writes
+  // that follow prices look again then, as they turned the move down mid-save.
+  const movedInWrite = ref(0)
   // follow: a write of rules that follow prices by themselves (the Loot
   // tab's steps, cluster prices), which never read as unsaved.
   // why: what a write nobody asked for brings (the dock's Reload note says it).
@@ -1230,6 +1237,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         extra: extraSig('write'),
         user: userSig('write'),
         loot: lootSig.value,
+        net: safetyList.value,
         defaults: defaultsSig(),
         settings: copySettings(),
         stepTs: stepTsNow(),
@@ -1261,7 +1269,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       }
       const text = serializeFilter(doc.value, header())
       const res = await hostRequest('filter-write', { dir: cfg().folder, name, text })
-      fileText = hash(text)
+      fileText = hash(`${name}\n${text}`)
       // A file the game hasn't listed yet: "/itemfilter" would fail with
       // "Failed to load Item Filter" until its filter list is refreshed.
       if (res?.created) notListed(name)
@@ -1280,6 +1288,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       delete cfg().priceTiers
       pushHistory(written.settings)
       lastSaved.value = Date.now()
+      if (safetyList.value !== written.net || lootSig.value !== written.loot) movedInWrite.value++
       if (opts.noReload) {
         if (!netWaitsForReload.value) { remindedOfAuto = false; autoWhy.value = [] }
         netWaitsForReload.value = true
@@ -1446,7 +1455,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   // Another filter file in the game, from a click (the no-app copy's Use it now).
   function useFilter (name: string) {
-    MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text: `/itemfilter ${stem(name)}`, immediate: true } })
+    const text = `/itemfilter ${stem(name)}`
+    asked.push({ text, folder: cfg().folder, version: '', at: Date.now() })
+    MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text, immediate: true } })
   }
 
   // The game is on the no-app copy, not your woke filter.
@@ -1454,8 +1465,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   const reloadCommand = () => `/itemfilter ${stem(outputName(cfg()))}`
 
-  // Its name for main: lost, it goes back to waiting here instead of a note.
-  const RELOAD_LINE = 'filter-reload'
+  // Filter commands just asked for and not known lost, oldest first. A lost one
+  // is heard of within a second. One with an id goes back to waiting here when
+  // it's lost; the others get a note on screen.
+  interface Asked { id?: string, text: string, folder: string, version: string, at: number }
+  let asked: Asked[] = []
+  let reloads = 0
+  const ASKED_MS = 5000
   // What the file holds: a changed one is reloaded however soon it follows the last.
   let fileText = ''
   function sendReload () {
@@ -1463,19 +1479,34 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // The game moves to the file as it is now.
     forgetGameFile()
     sentOver.value = gameFilter.value.name
+    const line = { id: `filter-reload:${++reloads}`, text: reloadCommand(), version: fileText }
+    const at = Date.now()
+    asked = asked.filter(a => at - a.at < ASKED_MS)
+    asked.push({ ...line, folder: cfg().folder, at })
     MainProcess.sendEvent({
       name: 'CLIENT->MAIN::user-action',
       // Right away: extra presses can't pile up and fire later, mid-fight.
-      payload: { action: 'paste-in-chat', text: reloadCommand(), immediate: true, id: RELOAD_LINE, version: fileText }
+      payload: { action: 'paste-in-chat', ...line, immediate: true }
     })
   }
 
-  // The game didn't have focus, so the command never went out: still waiting.
+  // The game didn't have focus, so the command never went out: still waiting,
+  // unless the last one that did go out brings it the file as it is now.
   const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
-    if (topic !== 'chat-dropped' || (data as { id?: string }).id !== RELOAD_LINE) return
-    // Another filter was picked meanwhile.
-    if ((data as { text: string }).text !== reloadCommand()) return
-    sentOver.value = null
+    if (topic !== 'chat-dropped') return
+    const { id, text } = data as { id?: string, text: string }
+    const lost = asked.find(a => a.id === id && a.text === text)
+    if (!lost) return
+    const now = Date.now()
+    asked = asked.filter(a => a !== lost && now - a.at < ASKED_MS)
+    // Another filter or folder was picked meanwhile.
+    const isMine = (a: Asked) => a.text === reloadCommand() && a.folder === cfg().folder
+    if (id == null || !isMine(lost)) return
+    const last = asked.at(-1)
+    const gotOlder = last != null && isMine(last)
+    if (gotOlder && last.version === fileText) return
+    // An older save of it did go out: the game is still on this filter.
+    if (!gotOlder) sentOver.value = null
     holdReload()
   })
   onUnmounted(() => { chatDropped.abort() })
@@ -1483,7 +1514,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // woke: the net's list lives in the file, so a new list has to reach the file
   // or the game keeps judging by old prices. Only when nothing of yours is
   // unsaved; the reload still waits for town.
-  watch(() => [safetyList.value, prices.currentLeague.value], () => {
+  watch(() => [safetyList.value, prices.currentLeague.value, movedInWrite.value], () => {
     if (!cfg().safetyNet.on || !netPrices() || baseText.value == null) return
     if (!outputSaved.value || !dirty.value || !mayAutoSave()) return
     // Nobody pressed anything, so nothing gets typed into chat for this.
@@ -1495,7 +1526,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // day, or your Apply in review mode) reaches the file by itself. Never
   // "unsaved": it follows prices, as the net does.
   // Also when your unsaved changes go (Discard): a move held back by them.
-  watch(() => [lootSig.value, dirty.value, lootReady.value] as const, ([sig]) => {
+  watch(() => [lootSig.value, dirty.value, lootReady.value, movedInWrite.value] as const, ([sig]) => {
     if (!sig || sig === cfg().savedLootSig || baseText.value == null) return
     // Only on live prices with sticky steps in: before that the Loot tab runs
     // on guesses, or on today's prices with no hold (or review) applied.

@@ -149,8 +149,8 @@ const paused = shallowRef(false)
 const entries = shallowRef<Entry[]>([])
 const current = shallowRef<Entry | null>(null)
 const state = computed(() => scanState(running.value, paused.value))
-// The title row holds both buttons with their keys: a cap is about 2.2rem.
-const width = computed(() => `${24 + 2.2 * [props.config.hotkey, props.config.onceHotkey].flatMap(k => k ? k.split(' + ') : []).length}rem`)
+// The title row holds both buttons with their keys: a cap is up to 2.5rem.
+const width = computed(() => `${28.5 + 2.5 * [props.config.hotkey, props.config.onceHotkey].flatMap(k => k ? k.split(' + ') : []).length}rem`)
 let nextId = 1
 
 // Badge: monoliths worth corrupting since the dock card was last opened.
@@ -190,6 +190,10 @@ function estimateTitle (r: PricedMonolith) {
 }
 
 const setupProblem = shallowRef<string | null>(null)
+// Opened, not just open since start-up: a read is likely next.
+watch(() => props.config.wmWants, (w) => {
+  if (w === 'show') hostRequest('ocr-warm', null).catch(() => {})
+})
 hostRequest('ocr-check', null)
   .then(c => { setupProblem.value = c.ok ? null : c.message })
   .catch(() => {})

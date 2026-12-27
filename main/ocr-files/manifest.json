@@ -14,13 +14,15 @@
     },
     {
       "name": "opencv.js",
-      "needed": true,
+      "needed": false,
+      "retired": true,
       "bytes": 151432,
       "sha256": "0bddd12eb70f762a8a4b1d10480728163c1f0f40e6cbdb014db345a497823dca"
     },
     {
       "name": "opencv_js.wasm",
-      "needed": true,
+      "needed": false,
+      "retired": true,
       "bytes": 2037316,
       "sha256": "89c7be7efc9ff043af2ba519beb339e2fcdae48b44b667a117f357035286ed41"
     },

@@ -119,7 +119,7 @@ export function newVersions (before, after) {
 const rust = dir => !fs.existsSync(dir) ? [] : fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? rust(path.join(dir, e.name)) : e.name.endsWith('.rs') ? fs.readFileSync(path.join(dir, e.name), 'utf8') : [])
 
 /** Nothing to test: words and pictures. */
-const NOTHING = [/\.md$/, /^pictures\//, /^results\//, /^PROVEN/]
+const NOTHING = [/\.md$/, /^windows-tests\.tgz$/, /^pictures\//, /^results\//, /^PROVEN/]
 
 export function modules (root = native) {
   const out = {}
@@ -213,7 +213,7 @@ export function changedFiles (argv) {
 export const ONLY_WINDOWS = ['app', 'web']
 export const runsHere = m => process.platform === 'win32' || !ONLY_WINDOWS.includes(m)
 /** Those with tests that only run on Windows. */
-const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin', 'web']
+export const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin', 'web']
 /** The modules a change has to have tested on Windows: it reaches one with such tests, or one of its files is for Windows only or has tests for it. */
 export function onWindows (files, tests, read = f => { try { return fs.readFileSync(path.join(native, '../..', f), 'utf8') } catch { return '' } }) {
   const own = files.filter(f => f.startsWith(PREFIX + 'crates/') && f.endsWith('.rs') && (/\/win(dows)?(\.rs$|\/)/.test(f) || /^#!\[cfg\(windows\)\]|cfg\(all\(test, windows\)\)|^#\[cfg\(windows\)\]\r?\n(pub(\(crate\))? )?mod \w+ \{/m.test(read(f)))).map(f => f.slice(PREFIX.length).split('/')[1])

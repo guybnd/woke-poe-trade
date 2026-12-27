@@ -1,0 +1,1 @@
+- **Loot filter:** after two quick saves, the dock no longer says a reload is waiting when the game already has your newest filter.

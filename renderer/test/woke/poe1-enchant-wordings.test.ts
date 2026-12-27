@@ -138,4 +138,16 @@ describe('refresh-poe1-stats: wordings of a one-number stat', () => {
     // Two stats: the "#" is the duration, the 100 the chance. Left out.
     expect(lines[2].matchers).toHaveLength(1)
   })
+
+  // Grafts left the game in 3.30, and only Valdo maps contain Alva.
+  it('leaves out options that need no line, and still names others it can\'t place', () => {
+    const { lines, report } = refreshStats([], [], [
+      ['implicit.pseudo_graft_skill_gem|2428126196', 'Uses level # Enervating Grasp'],
+      ['explicit.stat_3187151138|3', 'Area contains Alva'],
+      ['explicit.stat_3187151138|5', 'Area contains Niko'],
+      ['explicit.stat_1|2', 'Some new option']
+    ])
+    expect(lines).toEqual([])
+    expect(report.unplacedOptions).toEqual(['explicit.stat_3187151138|5', 'explicit.stat_1|2'])
+  })
 })

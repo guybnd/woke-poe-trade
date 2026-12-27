@@ -93,20 +93,36 @@ for (const game of [1, 2] as const) {
     })
     await page.waitForTimeout(2500)
     const KEYS: Record<string, string> = { Shift: 'Shift', Alt: 'Alt', Space: ' ' }
+    // The round presses after set times, enough on a player's PC. A slow page is waited for here, as a player would:
+    // its All tools button before a click on it, and the box having the keyboard before anything is typed.
+    // Where that button is goes to the round: its own place for it is a 1440p screen's, just above it on this one.
+    let button: Array<[string, number[]]> = []
+    const allTools = overlay.widget('menu').getByRole('button', { name: 'All tools' }), box = page.locator('[data-w-popup] textarea')
     const act = async (line: string) => {
       const [word, ...rest] = line.split(' '), said = rest.join(' '), [x, y] = rest.map(Number)
       if (word === 'front') return String(fakeApp.game.focused)
       if (word === 'click') await page.mouse.click(x, y)
       if (word === 'move') await page.mouse.move(x, y)
-      if (word === 'type') await page.keyboard.type(said)
+      if (word === 'type') {
+        await expect(box).toBeFocused()
+        await page.keyboard.type(said)
+        await expect(box).toHaveValue(said)
+      }
       if (word === 'key') {
-        if (said === 'Shift+Space') { if (fakeApp.game.focused) await overlay.pressHotkey(overlay.config.overlayKey); else fakeApp.focusGame(true) } else if (fakeApp.game.focused) await overlay.pressHotkey(said.split('+').join(' + '))
+        if (said === 'Shift+Space') {
+          if (fakeApp.game.focused) {
+            await overlay.pressHotkey(overlay.config.overlayKey)
+            await expect(allTools).toBeVisible()
+            const b = (await allTools.boundingBox())!
+            button = [['all-tools', [b.x, b.y, b.width, b.height]]]
+          } else fakeApp.focusGame(true)
+        } else if (fakeApp.game.focused) await overlay.pressHotkey(said.split('+').join(' + '))
         else await page.keyboard.press(said.split('+').map(k => KEYS[k] ?? k).join('+'))
       }
       return 'true'
     }
     const saw: string[] = []
-    const { opened, wrong } = await round({ act, places: () => [], dpi: 96, js: (code: string) => page.evaluate(code) }, game, (t: Tool) => { saw.push(t.type) })
+    const { opened, wrong } = await round({ act, places: () => button, dpi: 96, js: (code: string) => page.evaluate(code) }, game, (t: Tool) => { saw.push(t.type) })
     expect(wrong).toEqual([])
     expect(opened).toBe(windowsOf(game).length)
     expect(saw).toEqual(windowsOf(game).map((t: Tool) => t.type))

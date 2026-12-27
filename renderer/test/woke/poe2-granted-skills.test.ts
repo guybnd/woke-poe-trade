@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-// @ts-expect-error a build script, without types
 import { basesIn, blocksIn, granted, kindsOf, passivesOf } from '../../scripts/build-poe2-granted-skills.mjs'
 
 const LUA = `return {
@@ -34,7 +33,7 @@ Variant: Cold
 }`
 
 describe('the skills PoE 2 uniques grant, from Path of Building', () => {
-  const found = blocksIn(LUA).map(kindsOf)
+  const found = blocksIn(LUA).map(kindsOf).filter(u => u !== null)
   it('has the version that drops now, and each kind its own skill', () => {
     const deals = (what: string) => ({ explicit: [`Allies in your Presence deal (15-23) to (28-35) added Attack ${what} Damage`] })
     expect(granted(found, { 'The Hallowed Monarch': { explicit: [] }, "Hinekora's Sight": {}, 'Guiding Palm': { ...deals('Cold'), variants: [deals('Fire')] } })).toEqual({
