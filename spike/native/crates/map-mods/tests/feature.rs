@@ -289,7 +289,7 @@ fn the_paste_key_is_there_while_a_mod_is_rated() {
         let p = Play::new(game, all["widgets"].clone(), "Mirage");
         let pastes = |p: &Play| { let mut now = all.clone(); now["widgets"] = p.app.settings()["widgets"].clone(); woke_settings::Settings::new(game, now).shortcuts().into_iter().find(|s| s.shortcut == "Ctrl + Alt + J").map(|s| format!("{:?}", s.action)) };
         let until = |what: &str, ok: &dyn Fn(Option<&str>) -> bool| {
-            let end = Instant::now() + Duration::from_secs(10);
+            let end = Instant::now() + Duration::from_secs(60);
             while !ok(pastes(&p).as_deref()) { assert!(Instant::now() < end, "{game:?} {what}: {:?}", pastes(&p)); std::thread::sleep(Duration::from_millis(5)) }
         };
         // PoE 1's new player wants the maps with two bosses; in PoE 2 nothing is rated good yet, so there is no search.

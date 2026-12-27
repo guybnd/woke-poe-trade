@@ -13,6 +13,8 @@ me=$$ up=$PPID; [ $up -gt 1 ] && ( while kill -0 $me 2> /dev/null; do kill -0 $u
 turn () { exec 9> "$1.lock"; flock -n 9 || { echo "Another check has the devbox: this one is next."; flock 9; }; }
 # A short check may use the whole machine; long compiles there take 4 (lane.sh).
 export CARGO_BUILD_JOBS=14
+# What passed in one of the folders passed in the other.
+export WOKE_PASSED=$repo/.git/woke-passed
 . $work/rust/env.sh
 # The answers the tests compare with were recorded in this time zone.
 export TZ=Australia/Sydney VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json WOKE_NATIVE_KEPT=$work/native-kept WOKE_HEAVY=short CARGO_PROFILE_QUICK_DEBUG=false CARGO_TERM_COLOR=never
@@ -48,5 +50,8 @@ else
 fi
 [ -d out/check ] && tar -C out/check -c . >&3
 # Over 60 GB it starts afresh, so it never fills the disk.
-for t in $repo $here; do gb=$(du -s --block-size=1G $t/spike/native/target 2> /dev/null | cut -f1); [ "${gb:-0}" -gt 60 ] && rm -rf $t/spike/native/target; done
+for t in $repo $here; do
+  [ -n "$(find $t.sized -mtime -1 2> /dev/null)" ] && continue; touch $t.sized # Once a day: counting takes a while.
+  gb=$(du -s --block-size=1G $t/spike/native/target 2> /dev/null | cut -f1); [ "${gb:-0}" -gt 60 ] && rm -rf $t/spike/native/target
+done
 exit $code

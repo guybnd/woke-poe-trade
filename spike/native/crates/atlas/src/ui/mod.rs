@@ -11,7 +11,7 @@ use crate::KIND;
 use crate::feature::{Atlas, Do, Shown, first};
 use crate::strategies::{Edit, Sort, Strategy};
 use bits::{plural, price, thread_picture};
-use gpui::{AnyElement, App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, ScrollHandle, SharedString, Task, Window, div, point, prelude::*, px};
+use gpui::{AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, ScrollHandle, SharedString, Task, Window, div, point, prelude::*, px};
 use import::ImportBox;
 use loadout::{Did, Loadout};
 use serde_json::Value;
@@ -146,7 +146,7 @@ impl AtlasWindow {
         let Some(s) = self.state() else { return };
         let all: Vec<&Strategy> = ids.iter().filter_map(|id| s.library.get(*id)).collect();
         if all.is_empty() { return }
-        cx.write_to_clipboard(ClipboardItem::new_string(s.code(&all, base)));
+        let says = if woke_ui::copy(s.code(&all, base), cx) { says } else { woke_ui::NOT_COPIED };
         self.feature.act(Do::Say(says.into()))
     }
     fn says(&self, words: impl Into<SharedString>, sign: char, cx: &Context<Self>, f: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static) -> woke_ui::parts::popup::Item {

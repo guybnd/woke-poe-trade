@@ -58,3 +58,18 @@ test('--try pushes nothing, and what it tested is not tested again', t => {
   p.write(p.here, 'b.txt', '1', 'Mine'); assert.equal(p.go({ dry: true }), 0); assert.equal(p.tip(), 'a.txt')
   assert.equal(p.go({ test: () => assert.fail('tested twice') }), 0); assert.equal(p.tip(), 'Mine [skip ci]')
 })
+test('it is named after its own newest commit, also when the release branch was merged in by hand', t => {
+  const p = place(t); p.write(p.here, 'b.txt', '1', 'A tick only when it was copied')
+  p.write(p.other, 'c.txt', '1', 'Somebody else'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  p.run(p.here, 'fetch', '-q'); p.run(p.here, 'merge', '-q', '--no-edit', 'origin/native-release-prep')
+  assert.equal(p.go(), 0, p.said.join('\n')); assert.equal(p.tip(), 'A tick only when it was copied [skip ci]')
+})
+test('what reaches no module is joined without a test, whatever the others did meanwhile', t => {
+  const p = place(t); p.write(p.here, 'tool.mjs', '1', 'A tool')
+  p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  assert.equal(p.go({ test: () => assert.fail('tested'), reaches: files => files.some(f => f.endsWith('.txt')) }), 0); assert.equal(p.tip(), 'A tool [skip ci]')
+})
+test('a script test that fails stops it, also when no module is reached', t => {
+  const p = place(t); p.write(p.here, 'tool.mjs', '1', 'A tool'); const was = p.tip(); let seen
+  assert.equal(p.go({ scripts: files => { seen = files; return 1 }, reaches: () => false }), 1); assert.deepEqual(seen, ['tool.mjs']); assert.equal(p.tip(), was)
+})

@@ -34,6 +34,11 @@ fn parts_seen(v: &Value) -> Vec<Value> {
             if w.is_array() { out.push(w.clone()) } else if w != "" && !w.is_null() { out.push(json!([w, "text"])) }
         }
     }
+    // Today's app paints the verb of "Skills Fire an additional Projectile" like the damage.
+    if let Some(i) = out.windows(3).position(|w| w[1] == json!(["Fire", "fire"]) && w[2][1] == "text" && text::fires(w[2][0].as_str().unwrap_or_default())) {
+        let whole: String = out.drain(i..i + 3).filter_map(|p| p[0].as_str().map(String::from)).collect();
+        out.insert(i, json!([whole, "text"]));
+    }
     out
 }
 fn parts_mine(parts: &[(String, Part)]) -> Vec<Value> {

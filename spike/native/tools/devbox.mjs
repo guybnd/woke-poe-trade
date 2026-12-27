@@ -2,6 +2,7 @@
 // The files go as they are, committed or not, and never through GitHub. check.mjs and join.mjs use it by themselves.
 // Who it is stands in a file beside the worktrees and not here, as this repository is public.
 // On the devbox itself that file has no host: its workspaces use the same test folder, which is compiled already.
+// setsid there, so that devbox.sh can stop all it started, as it does when ssh is gone.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -24,7 +25,7 @@ export function devbox (cwd) {
 export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = console.log } = {}) {
   if (!box) return 3
   const from = Date.now(), git = (a, env = {}) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }).trim()
-  const how = ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8'], [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'bash'] : ['bash']
+  const how = ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8'], [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'bash'] : process.platform === 'linux' ? ['setsid', '--wait', 'bash'] : ['bash']
   const was = sum(cwd)
   onto ??= git(['merge-base', 'origin/native-release-prep', 'HEAD'])
   const commit = git(['commit-tree', was, '-p', onto, '-m', 'Check'])
@@ -46,7 +47,7 @@ export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = c
     note(cwd, 'build', from, from + all, { waited: Math.max(0, all - (there?.ms ?? all)), command: 'check on the devbox' })
     if (to && there) keepPictures(got, path.join(to, there.platform), say)
     say(`${code ? 'FAILED' : 'Fine'} on the devbox: ${Math.round(all / 1000)} s in all.`)
-    if (!code && args.includes('--joined')) remember(cwd, was)
+    if (!code && args.includes('--joined') && !args.includes('--linux')) remember(cwd, was)
     return code ? 1 : 0
   } finally { fs.rmSync(got, { recursive: true, force: true }) }
 }

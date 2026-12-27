@@ -10,7 +10,7 @@ pub use site::led;
 use crate::art;
 use crate::feature::{Do, KIND, Searches, Shown, Where};
 use crate::saved::{Sort, View};
-use gpui::{AnyElement, App, ClipboardItem, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle, SharedString, Window, div, point, prelude::*, px};
+use gpui::{AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, ScrollHandle, SharedString, Window, div, point, prelude::*, px};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -80,8 +80,7 @@ impl SearchesWindow {
     /// The links go to the clipboard, a line each.
     fn copy(&self, ids: &[i64], cx: &mut Context<Self>) {
         let Some(s) = self.state() else { return };
-        cx.write_to_clipboard(ClipboardItem::new_string(s.links(ids)));
-        self.feature.act(Do::Copied(ids.len()));
+        if woke_ui::copy(s.links(ids), cx) { self.feature.act(Do::Copied(ids.len())) } else { cx.emit(Say::Note(woke_ui::NOT_COPIED.into(), None)) }
     }
     fn remove(&mut self, ids: Vec<i64>, w: &mut Window, cx: &mut Context<Self>) { self.done(vec![Change::Remove(ids)], w, cx) }
     /// A menu's line that does something here.
