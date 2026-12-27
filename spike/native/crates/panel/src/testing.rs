@@ -54,6 +54,12 @@ impl Clock for Fast {
     fn sleep(&self, ms: f64) { std::thread::sleep(Duration::from_secs_f64(ms / 200_000.)) }
 }
 
+/// A game's data, read once for all tests: each on its own took most of their time, and gigabytes.
+pub(crate) fn game_data(game: Game) -> Arc<GameData> {
+    static BOTH: [std::sync::OnceLock<Arc<GameData>>; 2] = [const { std::sync::OnceLock::new() }; 2];
+    BOTH[(game == Game::Poe2) as usize].get_or_init(|| Arc::new(GameData::load(&public(), game).unwrap())).clone()
+}
+
 pub(crate) struct Open<'a> { pub panel: Entity<Panel>, pub cx: &'a mut VisualTestContext }
 
 /// `with`: what the app would add before the market. The check has not searched yet.
@@ -64,7 +70,7 @@ pub(crate) fn open<'a>(game: Game, text: &str, trade: Trade, with: impl FnOnce(P
 pub(crate) fn open_made<'a>(game: Game, made: impl FnOnce(&Arc<GameData>) -> woke_core::ParsedItem, trade: Trade, with: impl FnOnce(Panel, &mut Context<Panel>) -> Panel + 'static, cx: &'a mut TestAppContext) -> Open<'a> {
     cx.executor().allow_parking();
     super::item_tip::set_data_root(public());
-    let data = Arc::new(GameData::load(&public(), game).unwrap());
+    let data = game_data(game);
     let folder = public().join("data");
     static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let kept = std::env::temp_dir().join(format!("woke-panel-{}-{}", std::process::id(), COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
@@ -1095,7 +1101,7 @@ mod drawing {
         let mut names: Vec<String> = std::fs::read_dir(fixtures().join(if game == Game::Poe2 { "poe2" } else { "items" })).unwrap()
             .map(|f| f.unwrap().file_name().into_string().unwrap()).filter_map(|n| n.strip_suffix(".txt").map(Into::into)).collect();
         names.sort();
-        let data = GameData::load(&public(), game).unwrap();
+        let data = game_data(game);
         let tables = Tables::load(&public().join("data"), game).unwrap();
         let (mut drawn, mut totals) = (0, 0);
         for name in names {
@@ -1851,7 +1857,7 @@ mod header {
         use std::io::Read;
         crate::item_tip::set_data_root(public());
         for (game, name) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
-            let data = GameData::load(&public(), game).unwrap();
+            let data = game_data(game);
             let tables = Tables::load(&public().join("data"), game).unwrap();
             let mut text = String::new();
             let file = public().join(format!("../../spike/native/goldens/price/rolled-{name}.ndjson.gz"));
@@ -2620,7 +2626,7 @@ mod shown {
     fn alt_keeps_a_tooltip(game: Game, keyword: bool, cx: &mut TestAppContext) {
         cx.executor().allow_parking();
         super::super::item_tip::set_data_root(public());
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         super::super::related::read_tips(&data);
         let (_, cx) = cx.add_window_view(|_, _| Rows(data));
         cx.simulate_resize(size(px(1200.), px(800.)));
@@ -2669,7 +2675,7 @@ mod shown {
         cx.executor().allow_parking();
         crate::item_tip::set_data_root(public());
         woke_ui::places::on();
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         let (_, cx) = cx.add_window_view(|_, _| Listed { data, item: Arc::new(item) });
         cx.simulate_resize(size(px(1200.), px(800.)));
         cx.simulate_mouse_move(point(px(20.), px(310.)), None, Modifiers::none());
@@ -2734,7 +2740,7 @@ mod shown {
         cx.executor().allow_parking();
         crate::item_tip::set_data_root(public());
         woke_ui::places::on();
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         prepare(&data);
         while !is_prepared(&data) { std::thread::sleep(Duration::from_millis(5)) }
         let tips = super::super::related::read_tips(&data).unwrap();
@@ -2780,7 +2786,7 @@ mod shown {
     fn table<'a>(game: Game, names: [&'static str; 2], cx: &'a mut TestAppContext) -> (Entity<KeptTips>, &'a mut VisualTestContext) {
         cx.executor().allow_parking();
         super::super::item_tip::set_data_root(public());
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         super::super::related::read_tips(&data);
         let tips = cx.update(KeptTips::host);
         let kept = tips.clone();
@@ -3062,7 +3068,7 @@ mod asked_for {
     }
     fn by_name(game: Game, unique: (&str, &str), base: (&str, ItemCategory), gem: &str) {
         crate::item_tip::set_data_root(public());
-        let data = GameData::load(&public(), game).unwrap();
+        let data = game_data(game);
         let made = |v: Value| asked(&data, "VIRTUAL_ITEM", &v);
         let u = made(named(unique.0, "UNIQUE", Some(unique.1))).unwrap();
         assert_eq!((u.info.ref_name.as_str(), u.info.unique.as_ref().unwrap().base.as_str()), unique);
@@ -3089,7 +3095,7 @@ mod asked_for {
             (Game::Poe1, &["Headhunter", "Watcher's Eye", "Leather Belt", "Expedition Logbook", "Chronicle of Atzoatl", "Divine Orb", "The Doctor", "Enlighten Support", "Vaal Grace", "Craicic Croaker", "Incandescent Invitation"][..]),
             (Game::Poe2, &["Headhunter", "Heavy Belt", "Exalted Orb", "Iron Rune", "Fireball"][..]),
         ] {
-            let data = GameData::load(&public(), game).unwrap();
+            let data = game_data(game);
             use woke_core::Namespace::*;
             for name in all {
                 let info = [Unique, Gem, DivinationCard, Item, CapturedBeast].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().cloned()).unwrap_or_else(|| panic!("{name}"));
@@ -3099,7 +3105,7 @@ mod asked_for {
                 assert_eq!(serde_json::to_value(&got).unwrap(), sent, "{name}");
             }
         }
-        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let data = game_data(Game::Poe1);
         // Each base of a unique on several is its own item, and one asked for as it drops has no mods.
         for i in data.items_by_ref(woke_core::Namespace::Unique, "Grand Spectrum").unwrap() {
             let mut v = named("Grand Spectrum", "UNIQUE", i.unique.as_ref().map(|u| u.base.as_str()));

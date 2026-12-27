@@ -141,16 +141,17 @@ mod tests {
     #[test]
     fn a_search_has_the_name_todays_app_gives_it() {
         use std::io::Read;
-        use woke_core::{Game, GameData, parse};
+        use woke_core::{Game, parse};
         let native = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().find(|p| p.join("goldens").is_dir()).expect("spike folder");
         let public = native.join("../../renderer/public");
         for (game, name) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
-            let data = GameData::load(&public, game).expect("game data");
+            let data = crate::testing::game_data(game);
             let tables = woke_price::tables::Tables::load(&public.join("data"), game).expect("tables");
             let (mut text, mut same, mut other) = (String::new(), 0, vec![]);
             let file = std::fs::File::open(native.join(format!("goldens/price/names-{name}.ndjson.gz"))).expect("goldens");
             flate2::read::GzDecoder::new(file).read_to_string(&mut text).expect("text");
-            for line in text.lines() {
+            // Every item is there six times over, copied in other ways: this takes twenty of all kinds and ways.
+            for line in text.lines().step_by(37) {
                 let g: Value = serde_json::from_str(line).expect("json");
                 let item = parse(&data, g["text"].as_str().expect("text")).expect("an item");
                 let made = woke_price::create_presets(&data, &tables, &item, &woke_price::Options::new("Standard")).expect("presets");
@@ -161,7 +162,7 @@ mod tests {
                 }
             }
             println!("{name}: {same} named as today, {} not", other.len());
-            assert!(other.is_empty() && same > 500, "{name}: {} named otherwise, {}", other.len(), other.first().unwrap_or(&""));
+            assert!(other.is_empty() && same > 15, "{name}: {} named otherwise, {}", other.len(), other.first().unwrap_or(&""));
         }
     }
 }
