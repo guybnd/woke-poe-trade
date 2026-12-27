@@ -97,13 +97,26 @@ function assets () {
   return path.dirname(other)
 }
 
+/** Path of Exile runs, or that can't be told. */
+function playing () {
+  try { return /"PathOfExile/i.test(execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tasklist.exe'), ['/fi', 'IMAGENAME eq PathOfExile*', '/fo', 'csv', '/nh'], { encoding: 'utf8', windowsHide: true })) } catch { return true }
+}
+/**
+ * On Guy's laptop `cargo` takes a turn first, 6 s even when nobody else builds. Guy, 27 December 2026: a small rebuild
+ * of the preview may skip that while the game is closed. The first build may not, nor one with other settings.
+ */
+function cargo (small) {
+  const real = small && above('tools', 'rust', 'cargo', 'real', 'cargo.exe')
+  return real && !playing() ? real : 'cargo'
+}
+
 /** Builds only what these views need. Never throws for code that doesn't compile: `errors` has what the compiler says. */
-function build (views, env, say) {
+function build (views, env, say, small = false) {
   const parts = [...new Set(views.map(v => VIEWS[v]))]
   return new Promise((resolve, reject) => {
     const began = Date.now(), errors = []
     let exe, fresh = true, left = '', told = '', inLine = 0
-    const c = spawn('cargo', ['build', '--profile', 'quick', '-p', 'woke-look', '--no-default-features', '--features', parts.join(','), '--message-format', 'json'], { cwd: native, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const c = spawn(cargo(small), ['build', '--profile', 'quick', '-p', 'woke-look', '--no-default-features', '--features', parts.join(','), '--message-format', 'json'], { cwd: native, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     c.stdout.setEncoding('utf8').on('data', t => {
       const lines = (left + t).split('\n'); left = lines.pop()
       for (const l of lines) {
@@ -141,7 +154,7 @@ async function live ({ views, games, item }, env) {
   write(path.join(box, 'open.json'), { pid: process.pid })
   const look = [views[0], games[0] ?? 'poe1', item].filter(Boolean).join(' ')
   const says = path.join(box, 'says.json')
-  let now = null, n = 0, saved = Date.now(), dirty = true, ended = false, changed = () => {}
+  let now = null, n = 0, saved = Date.now(), dirty = true, small = false, ended = false, changed = () => {}
   const end = () => { ended = true; changed() }
 
   /** Opens the new one over the old one, which only goes once the new one is there. */
@@ -175,6 +188,7 @@ async function live ({ views, games, item }, env) {
   const watcher = fs.watch(path.join(native, 'crates'), { recursive: true }, (_, f) => {
     if (!f || !/\.(rs|toml)$/.test(f) || !fs.existsSync(path.join(native, 'crates', f))) return
     if (!dirty) saved = Date.now()
+    if (/\.toml$/.test(f)) small = false
     dirty = true; changed()
   })
   const asked = setInterval(() => { if (fs.existsSync(path.join(box, 'stop'))) end() }, 200)
@@ -186,9 +200,12 @@ async function live ({ views, games, item }, env) {
     dirty = false
     const since = saved
     write(says, { title: ' · building', error: read(says)?.error })
-    const b = await build(views, env, l => console.log(l))
+    const quick = small
+    small = true
+    const b = await build(views, env, l => console.log(l), quick)
     if (ended) break
     if (!b.ok) {
+      if (!quick) small = false // Not all of it is built yet.
       const text = b.errors.join('\n')
       console.log(`${text}\nIt doesn't compile.${now ? ' The window stays as it was.' : ''}`)
       write(says, { title: ' · doesn\'t compile', error: text })
