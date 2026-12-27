@@ -1714,7 +1714,7 @@ impl Overlay {
             PanelEvent::Close => this.shut(cx),
             PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
             // `hear` has the window it needs.
-            PanelEvent::Check(_) => {}
+            PanelEvent::Check(_) | PanelEvent::Uniques(_) | PanelEvent::MapMods => {}
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
@@ -1866,7 +1866,12 @@ impl Overlay {
         let mut events = vec![self.listen(&checked.view, cx)];
         if let Some(side) = &checked.side { events.push(self.hear_side(side, window, cx)) }
         let View::Check(panel) = &checked.view else { return events };
-        events.push(cx.subscribe_in(panel, window, |this: &mut Overlay, _, e: &PanelEvent, w, cx| if let PanelEvent::Check(item) = e { this.check_related(item, w, cx) }));
+        events.push(cx.subscribe_in(panel, window, |this: &mut Overlay, _, e: &PanelEvent, w, cx| match e {
+            PanelEvent::Check(item) => this.check_related(item, w, cx),
+            PanelEvent::MapMods => this.open_tool(None, "woke-map-mods", &serde_json::Value::Null, w, cx),
+            PanelEvent::Uniques(on) => if let Some(Open { shown: Shown::Window(Checked { side: Some(side), .. }), .. }) = &this.open { side.clone().update(cx, |s, cx| s.set_bases(on.clone(), cx)) },
+            _ => {}
+        }));
         let Some(books) = self.books.clone() else { return events };
         let mut shown = panel.read(cx).item().clone();
         events.push(cx.observe_in(panel, window, move |this, panel, w, cx| {
