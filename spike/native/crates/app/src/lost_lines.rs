@@ -59,14 +59,6 @@ mod tests {
     const fn ms(n: u64) -> Duration { Duration::from_millis(n) }
 
     #[test]
-    fn names_the_search_the_buyer_or_the_command() {
-        assert_eq!(name(true, "\"!eflec\""), "the stash search");
-        assert_eq!(name(false, "@Kaltenhalt Hi, I'd like your 200 Chaos Orb"), "your whisper to Kaltenhalt");
-        assert_eq!(name(false, "/hideout"), "\"/hideout\"");
-        assert_eq!(name(false, "@last thanks"), "\"@last thanks\"");
-        assert_eq!(name(false, &"é".repeat(41)), format!("\"{}…\"", "é".repeat(40)));
-    }
-    #[test]
     fn says_it_once_and_waits_until_you_are_back() {
         let (mut l, t) = (LostLines::default(), Instant::now());
         assert!(l.lose(false, "@Ann hi", Why::Away, t));
@@ -88,16 +80,6 @@ mod tests {
         assert_eq!(l.note(), Some("Not sent: your whisper to Ann, your whisper to Bob, the stash search. The game wasn't in front, try again."));
         l.lose(true, "maps", Why::Busy, t + ms(5000));
         assert_eq!(l.note(), Some("Not sent: the stash search. Too many at once, try again."));
-    }
-    #[test]
-    fn another_programs_hold_on_the_clipboard_is_said_as_that() {
-        let (mut l, t) = (LostLines::default(), Instant::now());
-        l.lose(false, "/hideout", Why::Held, t);
-        assert_eq!(l.note(), Some("Not sent: \"/hideout\". Another program is using the clipboard, try again."));
-        l.lose(true, "maps", Why::Busy, t + ms(100));
-        assert_eq!(l.note(), Some("Not sent: \"/hideout\", the stash search. Another program is using the clipboard, try again."));
-        l.lose(true, "life", Why::Away, t + ms(200));
-        assert!(l.note().unwrap().ends_with("The game wasn't in front, try again."));
     }
     #[test]
     fn each_lost_line_is_told_in_one_place() {

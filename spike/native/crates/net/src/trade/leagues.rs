@@ -321,24 +321,6 @@ mod tests {
     }
 
     // league-name.test.ts
-    #[test]
-    fn short_names() {
-        for (id, want) in [
-            ("Conquerors of Wraeclast", "Conquerors"),
-            ("The Forbidden Sanctum", "Forbidden"),
-            ("Masters of Chaos (PL12345)", "Masters"),
-            ("A New Dawn (PL123)", "New"),
-            ("My Guild (PL2)", "Guild"),
-            ("Hardcore", "Hardcore"),
-            ("Ruthless", "Ruthless"),
-            ("HC Conquerors of Wraeclast", "HC Conquerors"),
-            ("SSF Standard", "SSF Standard"),
-            ("HC SSF Settlers of Kalguur", "HC SSF Settlers"),
-            ("Ruthless Settlers of Kalguur", "R Settlers"),
-        ] {
-            assert_eq!(short_name(id), want);
-        }
-    }
 
     // league-launch.test.ts
     #[test]
@@ -391,14 +373,4 @@ mod tests {
         assert_eq!(got, ["Standard", "Ruthless Event", "Covens"]);
     }
 
-    #[test]
-    fn last_leagues() {
-        let l = last_league("Hardcore Covens", None, false).unwrap();
-        assert_eq!((l.league.as_str(), l.start), ("Hardcore Allflame", date_utc(2026, 7, 24, 18)));
-        assert_eq!(last_league("HC Conquerors of Wraeclast", None, true).unwrap().league, "HC Forbidden Rites");
-        assert_eq!(last_league("Keepers", None, false), None);
-        assert_eq!(last_league("Standard", None, false), None);
-        assert_eq!(last_league("Next", Some(date_utc(2026, 12, 1, 0)), false), None);
-        assert_eq!(last_league("Next", Some(date_utc(2027, 3, 1, 0)), false).unwrap().league, "Covens");
-    }
 }

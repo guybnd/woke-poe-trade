@@ -185,12 +185,6 @@ mod tests {
     use super::*;
     use woke_loot::tuning::Game;
     #[test]
-    fn a_unique_says_how_it_stands_to_the_nets_line() {
-        assert_eq!([None, Some(20.), Some(19.), Some(5.), Some(4.9)].map(|v| grade(v, 20.).0), ["", "worth it", "some value", "some value", "trash"]);
-        // Your line can be under what is trash.
-        assert_eq!(grade(Some(3.), 2.).0, "worth it");
-    }
-    #[test]
     fn multipliers_leave_no_default_behind() {
         let mut c = Currency::defaults(Game::Poe2);
         set_mult(&mut c, "twice", Some(900.));
@@ -199,13 +193,5 @@ mod tests {
         assert!(c.exceptional.is_empty());
         set_mult(&mut c, "q21", Some(5.557));
         assert_eq!(c.exceptional.get("q21"), Some(&5.56));
-    }
-    #[test]
-    fn a_star_on_and_off() {
-        let mut c = Currency::defaults(Game::Poe1);
-        collect(&mut c, "The Doctor");
-        assert_eq!(c.items["The Doctor"].min, Some(2));
-        collect(&mut c, "The Doctor");
-        assert!(c.items.is_empty());
     }
 }

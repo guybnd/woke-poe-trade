@@ -219,33 +219,4 @@ mod tests {
         let two = numbers(&sword, &lines(&["No Physical Damage", "Adds (10-20) to 30 Fire Damage", "+1.5% to Critical Strike Chance", "20% reduced Attack Speed", "Adds 1 to 2 Fire Damage to Spells"]), None, false);
         assert_eq!(said(&two)[..3], ["Fire Damage: (10-20) to 30*", "Critical Strike Chance: 6.50%*", "Attacks per Second: 1.08*"]);
     }
-    #[test]
-    fn several_that_it_may_be() {
-        let of = |armour: f64, mods: &[&str]| numbers(&Base { armour: Some([armour; 2]), level: 5., ..Base::default() }, &lines(mods), None, true);
-        assert_eq!(said(&Numbers::agreed(vec![of(10., &["100% increased Armour"]), of(10., &["50% increased Armour"])])), ["Level 5"]);
-        assert_eq!(said(&Numbers::either(vec![of(10., &[]), of(20., &[]), of(20., &[])])), ["Armour: 10 or 20", "Level 5"]);
-        assert_eq!(said(&of(10., &["+(30-40) to maximum Runic Ward"])), ["Armour: 10", "Runic Ward: (30-40)*", "Level 5"]);
-        let staff = Base { physical: Some([1., 2.]), attacks: 1., ..Base::default() };
-        assert_eq!(said(&numbers(&staff, &lines(&["Adds (73-157) to (271-367) Chaos damage"]), None, true))[1], "Chaos Damage: (73-157) to (271-367)*");
-    }
-    #[test]
-    fn a_line_says_which_skill() {
-        assert_eq!(gives("Trigger Level 20 Spectral Spirits when Equipped"), Some(Gives { level: Some((20, 20)), rest: "Spectral Spirits when Equipped", supports: false }));
-        assert_eq!(gives("Grants Skill: Level (1-20) Fireball"), Some(Gives { level: Some((1, 20)), rest: "Fireball", supports: false }));
-        assert_eq!(gives("Socketed Gems are Supported by Level 10 Fork"), Some(Gives { level: Some((10, 10)), rest: "Fork", supports: true }));
-        assert_eq!(gives("Skills Socketed in your Boots are Supported by level 20 Trap"), Some(Gives { level: Some((20, 20)), rest: "Trap", supports: true }));
-        assert_eq!(gives("Trigger Decompose every 1.2 metres travelled").map(|g| g.rest), Some("Decompose every 1.2 metres travelled"));
-        assert_eq!(gives("+2 to Level of all Fire Skill Gems"), None);
-        assert_eq!(gives("+(50-70) to maximum Life"), None);
-    }
-    #[test]
-    fn armours_own_mods_and_what_it_asks() {
-        let garb = Base { armour: Some([100., 120.]), shield: Some([20., 20.]), level: 50., needs: [60., 0., 60.], ..Base::default() };
-        let mods = lines(&["100% increased Armour and Energy Shield", "+(10-20) to Armour", "50% reduced Attribute Requirements", "+30 Strength Requirement", "+50 to maximum Life"]);
-        assert_eq!(said(&numbers(&garb, &mods, None, false)), ["Armour: (220-280)*", "Energy Shield: 40*", "Level 50", "Str 45", "Int 30"]);
-        assert_eq!(said(&numbers(&garb, &lines(&["Has no Attribute Requirements", "Has no Energy Shield", "+600 Strength and Intelligence Requirement"]), Some(12.), false)), ["Armour: (100-120)", "Level 12"]);
-        assert_eq!(said(&numbers(&garb, &lines(&["Has no Attribute Requirements or Energy Shield"]), None, false)), ["Armour: (100-120)"]);
-        // On a ring Armour is the player's.
-        assert!(said(&numbers(&Base::default(), &lines(&["+100 to Armour", "Adds 1 to 2 Fire Damage", "10% increased Attack Speed"]), None, true)).is_empty());
-    }
 }

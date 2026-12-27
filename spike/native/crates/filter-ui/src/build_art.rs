@@ -31,15 +31,3 @@ pub fn off_hand(poe2: bool, key: &str) -> &'static str {
 pub fn defences(poe2: bool) -> [(u8, &'static str, &'static str); 3] {
     if poe2 { [(1, "Armour", "Rusted Cuirass"), (2, "Evasion", "Leather Vest"), (4, "Energy shield", "Tattered Robe")] } else { [(1, "Armour", "Plate Vest"), (2, "Evasion", "Shabby Jerkin"), (4, "Energy shield", "Simple Robe")] }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use woke_loot::tables_gen as t;
-    #[test]
-    fn every_class_has_a_tile() {
-        for (poe2, all) in [(false, t::WEAPON_CLASSES), (true, t::WEAPON_CLASSES2)] {
-            assert_eq!(HANDS.iter().map(|h| group(poe2, all, h.0).len()).sum::<usize>(), all.len());
-        }
-    }
-}

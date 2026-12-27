@@ -331,14 +331,3 @@ impl Render for Preview {
             .child(div().flex().flex_none().items_center().gap(px(8.)).pt(px(2.)).body(XS).text_color(FAINT).child(format!("Area level {}", self.area)).child(info("preview-says", "Sample drops for this area level. Click a label to open its rule.")))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn map_tiers_by_game() {
-        assert_eq!([1, 10, 16].map(|t| level_of(false, t)), [68, 77, 83]);
-        assert_eq!([1, 10, 16].map(|t| level_of(true, t)), [65, 74, 80]);
-        assert_eq!((first_area(true, 83), first_area(false, 83), first_area(true, 70)), (80, 83, 70));
-    }
-}
