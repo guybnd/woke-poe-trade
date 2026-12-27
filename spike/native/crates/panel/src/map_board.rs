@@ -67,6 +67,16 @@ pub(super) fn two_names() -> gpui::Div {
     let name = |word: &'static str, ink: Rgba| div().flex().flex_none().whitespace_nowrap().text_color(ink).child(word);
     div().flex().flex_none().w(px(52.)).text_size(XS).line_height(px(14.)).child(name("Must", UP).w(px(21.)).justify_end()).child(name("Never", DOWN).pl(px(5.)))
 }
+/// The same over a tablet's three buttons.
+pub(super) fn three_names() -> gpui::Div {
+    let name = |word: &'static str, ink: Rgba| div().w(px(24.)).flex().flex_none().justify_center().whitespace_nowrap().text_color(ink).child(word);
+    div().flex().flex_none().gap(px(4.)).text_size(XS).line_height(px(14.)).child(name("Must", UP)).child(name("Any", ACCENT)).child(name("Never", DOWN))
+}
+/// The wheel over a list with more than it shows is the list's, at its ends too: the check under it stays put.
+pub(super) fn holds_wheel(state: &ListState, list: gpui::Div) -> gpui::Div {
+    let state = state.clone();
+    list.on_scroll_wheel(move |_, _, cx| if state.max_offset_for_scrollbar().y > px(0.) { woke_ui::text_input::wheel::elsewhere(); cx.stop_propagation() })
+}
 pub(super) fn heading(words: &'static str, ink: Rgba) -> gpui::Div { div().label(MD).text_color(ink).child(words) }
 
 impl Panel {
@@ -366,10 +376,9 @@ impl Panel {
                 .tooltip(tip(title)).child(icon(sign, px(11.)))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); set(this, if on { State::Any } else { to }, cx) }))
         };
-        let tablet = self.maps.tablet_facts.is_some();
         div().flex().flex_none().gap(px(4.))
-            .child(button(0, State::Has, '\u{f00c}', UP, if now == State::Has { "In Must have. Click to take it out." } else if tablet { "Want it: tablets with this mod" } else { "Must have: only maps with this mod" }))
-            .child(button(1, State::Not, '\u{f05e}', DOWN, if now == State::Not { "In Never. Click to take it out." } else if tablet { "Never: only tablets without this mod" } else { "Never: only maps without this mod" }))
+            .child(button(0, State::Has, '\u{f00c}', UP, if now == State::Has { "In Must have. Click to take it out." } else { "Must have: only maps with this mod" }))
+            .child(button(1, State::Not, '\u{f05e}', DOWN, if now == State::Not { "In Never. Click to take it out." } else { "Never: only maps without this mod" }))
             .into_any_element()
     }
     fn picked_row(&self, list: &'static str, i: usize, r: &Row, state: State, cx: &mut Context<Self>) -> AnyElement {
@@ -484,7 +493,7 @@ impl Panel {
         let body = if n == 0 { div().px(px(6.)).py(px(4.)).text_size(MD).text_color(DIM).child(none).into_any_element() } else {
             // As high as its rows, to a point: a few matches leave no empty box.
             let high = (n as f32 * if poe2 { 38. } else { NEAR }).min(LIST);
-            div().h(px(high)).flex().flex_col().child(list(state, move |i, _, cx| {
+            holds_wheel(&state.clone(), div()).h(px(high)).flex().flex_col().child(list(state, move |i, _, cx| {
                 let Some(&at) = hits.get(i) else { return div().into_any_element() };
                 me.update(cx, |this, cx| this.listed_row(i, at, sel == Some(i), cx)).unwrap_or_else(|_| div().into_any_element())
             }).flex_1().min_h_0()).into_any_element()
@@ -534,6 +543,7 @@ impl Panel {
 
     /// For off-screen drawing: a step of the box. False: not one of its.
     pub(crate) fn board_steps(&mut self, what: &str, text: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.maps.tablet_facts.is_some() { return self.tablet_steps(what, text, window, cx) }
         let Some(f) = self.maps.board.clone() else { return false };
         let has = |s: &str| s.contains(text);
         let find = || f.own.iter().chain(&f.must).chain(&f.never).find(|r| has(&r.text)).cloned();

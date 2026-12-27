@@ -1,8 +1,7 @@
 //! The box of a tablet: its type, its mods, the count, what is saved.
 use super::*;
-use woke_price::maps::State;
 use woke_price::maps::settings::Rating;
-use woke_price::maps::tablet::{Facts, TYPES, short};
+use woke_price::maps::tablet::{Facts, TYPES, Want, short};
 
 fn facts(o: &Open) -> std::rc::Rc<Facts> { o.panel.read_with(o.cx, |p, _| p.maps.tablet_facts.clone().expect("the box")) }
 fn tablet<'a>(cx: &'a mut TestAppContext) -> Open<'a> {
@@ -17,7 +16,7 @@ fn press(o: &mut Open, what: &'static str) {
     o.cx.run_until_parked();
 }
 fn kind(name: &str) -> usize { (0..TYPES.len()).find(|i| short(*i) == name).unwrap() }
-fn states(o: &Open) -> Vec<State> { facts(o).own.iter().map(|l| l.state).collect() }
+fn states(o: &Open) -> Vec<Want> { facts(o).own.iter().map(|l| l.state).collect() }
 fn listed(o: &Open, key: &str) -> usize { o.panel.read_with(o.cx, |p, _| p.kit.maps.tablets(&p.data).unwrap().mods.iter().position(|m| m.key == key).unwrap()) }
 /// What goes to the trade site.
 fn sent(o: &Open) -> String { o.panel.read_with(o.cx, |p, _| { let f = &p.preset().filters; format!("{:?} {:?} {:?}", f.search_exact.base_type, f.added_groups, f.added_mods) }) }
@@ -28,15 +27,15 @@ fn high_value_mods_start_in_the_search(cx: &mut TestAppContext) {
     let f = facts(&o);
     assert_eq!(f.kind, Some(kind("Expedition")));
     assert_eq!(f.own.len(), 4);
-    assert_eq!(states(&o), [State::Any, State::Has, State::Any, State::Any]);
-    assert_eq!((f.wanted, f.room, f.need), (1, 1, 1));
+    assert_eq!(states(&o), [Want::Off, Want::Must, Want::Off, Want::Off]);
+    assert_eq!((f.must, f.some), (1, 0));
     assert_eq!(f.own[1].text, "Map has 20% increased Monster Rarity");
     assert_eq!(o.panel.read_with(o.cx, |p, _| p.preset().filters.added_mods[1].min), Some(18.));
 }
 #[gpui::test]
 fn a_press_goes_round_and_the_line_stays(cx: &mut TestAppContext) {
     let mut o = tablet(cx);
-    for to in [State::Has, State::Not, State::Any] {
+    for to in [Want::Must, Want::Some, Want::Never, Want::Off] {
         o.panel.update(o.cx, |p, cx| p.press_tablet(0, cx));
         assert_eq!((states(&o)[0], facts(&o).own.len()), (to, 4));
     }
@@ -46,17 +45,47 @@ fn a_press_goes_round_and_the_line_stays(cx: &mut TestAppContext) {
     assert_eq!(facts(&o).own.len(), 3);
 }
 #[gpui::test]
-fn the_count_is_what_one_tablet_can_have(cx: &mut TestAppContext) {
+fn some_it_must_have_and_any_of_the_others(cx: &mut TestAppContext) {
     let mut o = tablet(cx);
-    for key in ["#% increased Rarity of Items found in Map", "#% increased Pack Size in Map"] {
-        let i = listed(&o, key);
-        o.panel.update(o.cx, |p, cx| p.put_tablet(i, State::Has, cx));
-    }
+    let all = ["#% increased Rarity of Items found in Map", "#% increased Pack Size in Map"].map(|key| listed(&o, key));
+    for i in all { o.panel.update(o.cx, |p, cx| p.put_tablet(i, Want::Some, cx)) }
     let f = facts(&o);
-    // Three prefixes wanted, two fit.
-    assert_eq!((f.wanted, f.room, f.need, f.added.len()), (3, 2, 2, 2));
-    assert!(woke_price::maps::tablet::too_many(&f).unwrap().contains("so 2 is the most"));
-    assert!(sent(&o).contains("Count"), "{}", sent(&o));
+    // One prefix it must have, so one more fits.
+    assert_eq!((f.must, f.some, f.room, f.need, f.added.len()), (1, 2, 1, 1, 2));
+    assert!(woke_price::maps::tablet::too_many(&f).unwrap().contains("so 1 is the most"));
+    let groups = |o: &Open| o.panel.read_with(o.cx, |p, _| { let f = &p.preset().filters; f.added_groups.iter().map(|g| (format!("{:?}", g.kind), g.min, f.added_mods.iter().filter(|m| !m.disabled && m.group == g.id).count())).collect::<Vec<_>>() });
+    let is = |all: &[(&str, Option<f64>, usize)]| all.iter().map(|g| (g.0.to_owned(), g.1, g.2)).collect::<Vec<_>>();
+    assert_eq!(groups(&o), is(&[("And", None, 0), ("And", None, 1), ("Not", None, 0), ("Count", Some(1.), 2)]));
+    // Without it two of them fit, and both can be asked for.
+    o.panel.update(o.cx, |p, cx| { p.drop_tablet(1, cx); p.tablet_step(false, cx, |s, at, _| s.set_need(at, 2)) });
+    assert_eq!(groups(&o), is(&[("And", None, 0), ("And", None, 0), ("Not", None, 0), ("Count", Some(2.), 2)]));
+    for i in all { o.panel.update(o.cx, |p, cx| p.put_tablet(i, Want::Must, cx)) }
+    assert!(!facts(&o).over && groups(&o).len() == 3);
+    let third = o.panel.read_with(o.cx, |p, _| p.kit.maps.tablets(&p.data).unwrap().mods.iter().position(|m| m.text.contains("increased Monster Rarity")).unwrap());
+    o.panel.update(o.cx, |p, cx| p.put_tablet(third, Want::Must, cx));
+    assert!(facts(&o).over, "three prefixes don't fit");
+}
+#[gpui::test]
+fn the_list_opens_on_a_press_and_keeps_the_wheel(cx: &mut TestAppContext) {
+    let mut o = tablet(cx);
+    o.cx.simulate_resize(gpui::size(gpui::px(crate::WIDTH), gpui::px(420.)));
+    o.cx.run_until_parked();
+    let open = |o: &Open| o.panel.read_with(o.cx, |p, _| p.maps.finder.is_some());
+    assert!(!open(&o), "it starts closed");
+    o.panel.update_in(o.cx, |p, w, cx| p.open_finder(w, cx));
+    o.cx.run_until_parked();
+    let page = |o: &Open| o.panel.read_with(o.cx, |p, _| p.scroll.offset().y);
+    let listed = |o: &Open| o.panel.read_with(o.cx, |p, _| p.maps.finder.as_ref().unwrap().scrolled());
+    // The box is brought into sight first, as a player would.
+    o.panel.update(o.cx, |p, cx| { let most = p.scroll.max_offset().y; p.scroll.set_offset(gpui::point(gpui::px(0.), -most / 2.)); cx.notify() });
+    o.cx.run_until_parked();
+    let (was, at) = (page(&o), o.cx.debug_bounds("tablet-find").expect("the box").bottom_left() + gpui::point(gpui::px(60.), gpui::px(40.)));
+    for _ in 0..60 {
+        o.cx.simulate_event(gpui::ScrollEvent { position: at, delta: gpui::ScrollDelta::Lines(gpui::point(0., -3.)), ..Default::default() });
+    }
+    o.cx.run_until_parked();
+    assert!(listed(&o) > gpui::px(0.), "the list scrolled");
+    assert_eq!(page(&o), was, "at its end too the page stays");
 }
 #[gpui::test]
 fn another_type_takes_its_mods_along(cx: &mut TestAppContext) {
@@ -87,5 +116,5 @@ fn a_high_value_mod_is_yours_to_pick(cx: &mut TestAppContext) {
     let high = |o: &Open| o.panel.read_with(o.cx, |p, _| p.kit.maps.set().poe2.tablet.ratings.iter().filter(|r| r.1 == Rating::Good).count());
     assert_eq!(high(&o), 8);
     press(&mut o, "high-value-1");
-    assert_eq!((high(&o), states(&o)[1]), (7, State::Has), "this search stays as it is");
+    assert_eq!((high(&o), states(&o)[1]), (7, Want::Must), "this search stays as it is");
 }

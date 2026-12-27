@@ -1,5 +1,5 @@
 //! The search box of a PoE 2 tablet, without its drawing: its type, the mods it
-//! must have, never has or that wait switched off, and how many of them it needs.
+//! must have, any few of which will do, that it never has or that wait switched off.
 //! What is picked lies in the check's added mods, so it is searched, marked on
 //! listings and changed by its number box like any other.
 use super::catalog::filled;
@@ -8,7 +8,6 @@ use super::poe2::{Family, Tab, WaystoneMods};
 use super::settings::{MapMods, Picked, Rating, TabletLine, TabletSearch};
 use super::strip::rows_mut;
 use super::waystones::trade_ids;
-use super::State;
 use crate::filters::item_filters::is_tablet;
 use crate::filters::presets::VIRTUAL;
 use crate::filters::types::*;
@@ -32,6 +31,16 @@ const HOLDS: usize = 2;
 /// The groups the picked mods sit in: the first is always there, and empty.
 const MUST: u32 = 1;
 const NEVER: u32 = 2;
+const SOME: u32 = 3;
+
+/// What the search does with a mod. `Some`: it is one of those a tablet needs any few of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Want { Off, Must, Some, Never }
+impl Want {
+    pub fn next(self) -> Want {
+        match self { Want::Off => Want::Must, Want::Must => Want::Some, Want::Some => Want::Never, Want::Never => Want::Off }
+    }
+}
 
 /// Whether a check gets the box: a tablet that isn't unique, by the same switch as a waystone's.
 pub fn is_shown(item: &ParsedItem, set: &MapMods) -> bool {
@@ -110,7 +119,7 @@ struct Kept {
     owned: HashSet<RowId>,
     /// The type searched. None: any.
     kind: Option<usize>,
-    /// How many of the wanted mods a tablet needs. None: all it can have.
+    /// How many of the "any of these" mods a tablet needs. None: one.
     need: Option<usize>,
     /// The most prefixes and suffixes one holds.
     holds: (usize, usize),
@@ -130,7 +139,7 @@ pub struct Line {
     pub listed: Option<usize>,
     pub text: String,
     pub prefix: Option<bool>,
-    pub state: State,
+    pub state: Want,
     /// It has a least number to ask for.
     pub number: bool,
 }
@@ -141,10 +150,13 @@ pub struct Facts {
     pub kind: Option<usize>,
     pub own: Vec<Line>,
     pub added: Vec<Line>,
-    /// How many mods are wanted, the most of them one tablet can have, and how many it needs.
-    pub wanted: usize,
+    pub must: usize,
+    /// How many mods are "any of these", the most of them that fit beside those it must have, and how many it needs.
+    pub some: usize,
     pub room: usize,
     pub need: usize,
+    /// No tablet has all it must have.
+    pub over: bool,
     pub holds: (usize, usize),
     /// The least uses left, and whether that is asked for.
     pub uses: Option<(f64, bool)>,
@@ -153,18 +165,16 @@ pub struct Facts {
 }
 
 fn share(a: &[String], b: &[String]) -> bool { a.iter().any(|id| b.contains(id)) }
-fn state(m: &AddedMod) -> State { if m.disabled { State::Any } else if m.group == NEVER { State::Not } else { State::Has } }
+fn state(m: &AddedMod) -> Want { if m.disabled { Want::Off } else { match m.group { NEVER => Want::Never, SOME => Want::Some, _ => Want::Must } } }
 /// Never asks for no number: it waits in `before_not`.
-fn put(m: &mut AddedMod, to: State) {
-    m.disabled = to == State::Any;
-    match to {
-        State::Not if m.group != NEVER => { m.before_not = Some(BeforeNot { group: MUST, min: m.min.take(), max: m.max.take() }); m.group = NEVER }
-        State::Has | State::Any if m.group == NEVER => {
-            if let Some(was) = m.before_not.take() { (m.min, m.max) = (was.min, was.max) }
-            m.group = MUST;
-        }
-        _ => {}
+fn put(m: &mut AddedMod, to: Want) {
+    m.disabled = to == Want::Off;
+    if to == Want::Never {
+        if m.group != NEVER { m.before_not = Some(BeforeNot { group: MUST, min: m.min.take(), max: m.max.take() }); m.group = NEVER }
+        return;
     }
+    if m.group == NEVER && let Some(was) = m.before_not.take() { (m.min, m.max) = (was.min, was.max) }
+    m.group = if to == Want::Some { SOME } else { MUST };
 }
 fn made(stat_ref: &str, trade_id: &[String], min: Option<f64>, on: bool) -> AddedMod {
     AddedMod { stat_ref: stat_ref.into(), group: MUST, weight: None, kind: AddedModKind::Explicit, trade_id: trade_id.to_vec(), options: vec![], min, max: None, disabled: !on, before_not: None }
@@ -195,13 +205,14 @@ impl Strip {
     }
     fn of(&self, at: &At) -> Option<&Kept> { self.kept.get(at.preset.id) }
 
-    /// The mods wanted, and the most of them one tablet can have.
-    fn room(k: &Kept, at: &At) -> (usize, usize) {
-        let wanted: Vec<Option<bool>> = at.preset.filters.added_mods.iter().filter(|m| state(m) == State::Has).map(|m| at.mods.of_id(&m.trade_id).map(|i| at.mods.mods[i].prefix)).collect();
-        let of = |kind| wanted.iter().filter(|w| **w == kind).count();
-        (wanted.len(), of(Some(true)).min(k.holds.0) + of(Some(false)).min(k.holds.1) + of(None))
+    /// The mods that are "any of these", the most of them that fit beside those a tablet must have, and whether those alone are too many.
+    fn room(k: &Kept, at: &At) -> (usize, usize, bool) {
+        let of = |want, prefix| at.preset.filters.added_mods.iter().filter(|m| state(m) == want && at.mods.of_id(&m.trade_id).map(|i| at.mods.mods[i].prefix) == prefix).count();
+        let (must, some) = ([of(Want::Must, Some(true)), of(Want::Must, Some(false))], [of(Want::Some, Some(true)), of(Want::Some, Some(false)), of(Want::Some, None)]);
+        let fits = |i: usize, holds: usize| some[i].min(holds.saturating_sub(must[i]));
+        (some.iter().sum(), fits(0, k.holds.0) + fits(1, k.holds.1) + some[2], must[0] > k.holds.0 || must[1] > k.holds.1)
     }
-    fn need(k: &Kept, room: usize) -> usize { k.need.unwrap_or(room).min(room) }
+    fn need(k: &Kept, room: usize) -> usize { k.need.unwrap_or(1).min(room).max(1) }
     /// Puts the tablet's own mods in front, and the type and the count into the search.
     fn lay(&mut self, at: &mut At) {
         let Some(k) = self.kept.get(at.preset.id) else { return };
@@ -212,12 +223,11 @@ impl Strip {
             all.insert(n, m);
             n += 1;
         }
-        let (wanted, room) = Self::room(k, at);
-        let need = Self::need(k, room);
+        let (some, room, _) = Self::room(k, at);
         let group = |id, kind, min| AddedGroup { id, kind, min, max: None };
-        let must = if need < wanted { group(MUST, AddedGroupType::Count, Some(need as f64)) } else { group(MUST, AddedGroupType::And, None) };
         let f = &mut at.preset.filters;
-        f.added_groups = vec![group(0, AddedGroupType::And, None), must, group(NEVER, AddedGroupType::Not, None)];
+        f.added_groups = vec![group(0, AddedGroupType::And, None), group(MUST, AddedGroupType::And, None), group(NEVER, AddedGroupType::Not, None)];
+        if some > 0 { f.added_groups.push(group(SOME, AddedGroupType::Count, Some(Self::need(k, room) as f64))) }
         // Of one type it goes by its base, of any by what kind of item it is.
         if let Some(kind) = k.kind {
             let base = at.data.items_by_ref(Namespace::Item, TYPES[kind].0).and_then(|i| i.first().map(|i| i.name.clone())).unwrap_or_else(|| TYPES[kind].0.into());
@@ -235,8 +245,8 @@ impl Strip {
         self.lay(at);
     }
 
-    pub fn set(&mut self, at: &mut At, i: usize, to: State) { self.change(at, |_, at| if let Some(m) = at.preset.filters.added_mods.get_mut(i) { put(m, to) }) }
-    /// A press on a line: want it, don't want it, off, and round again.
+    pub fn set(&mut self, at: &mut At, i: usize, to: Want) { self.change(at, |_, at| if let Some(m) = at.preset.filters.added_mods.get_mut(i) { put(m, to) }) }
+    /// A press on a line: must have, any of these, never, off, and round again.
     pub fn press(&mut self, at: &mut At, i: usize) {
         let Some(m) = at.preset.filters.added_mods.get(i) else { return };
         self.set(at, i, state(m).next());
@@ -249,12 +259,12 @@ impl Strip {
             for o in k.own.iter_mut().filter(|o| share(&o.trade_id, &m.trade_id)) { o.gone = true }
         });
     }
-    pub fn state_of(&self, at: &At, listed: usize) -> Option<State> {
+    pub fn state_of(&self, at: &At, listed: usize) -> Option<Want> {
         let ids = &at.mods.mods.get(listed)?.trade_id;
         at.preset.filters.added_mods.iter().find(|m| share(&m.trade_id, ids)).map(state)
     }
     /// A mod of the list goes into the search, or changes there.
-    pub fn put_listed(&mut self, at: &mut At, listed: usize, to: State) {
+    pub fn put_listed(&mut self, at: &mut At, listed: usize, to: Want) {
         self.change(at, |k, at| {
             let Some(m) = at.mods.mods.get(listed) else { return };
             let all = &mut at.preset.filters.added_mods;
@@ -280,10 +290,10 @@ impl Strip {
         });
         out
     }
-    /// A tablet needs this many of the wanted mods. All of them: also of those picked later.
+    /// A tablet needs this many of the "any of these" mods.
     pub fn set_need(&mut self, at: &mut At, n: usize) {
-        let Some((_, room)) = self.of(at).map(|k| Self::room(k, at)) else { return };
-        self.change(at, |k, _| k.need = (n < room).then_some(n.max(1)));
+        let Some((_, room, _)) = self.of(at).map(|k| Self::room(k, at)) else { return };
+        self.change(at, |k, _| k.need = Some(n.min(room).max(1)));
     }
     pub fn step_need(&mut self, at: &mut At, up: bool) {
         let Some(now) = self.of(at).map(|k| Self::need(k, Self::room(k, at).1)) else { return };
@@ -295,7 +305,7 @@ impl Strip {
     fn lines(at: &At) -> Vec<TabletLine> {
         at.preset.filters.added_mods.iter().filter_map(|m| {
             let key = at.mods.mods[at.mods.of_id(&m.trade_id)?].key.clone();
-            let picked = match state(m) { State::Has => Picked::Has, State::Not => Picked::Not, State::Any => Picked::Off };
+            let picked = match state(m) { Want::Must => Picked::Has, Want::Some => Picked::Some, Want::Never => Picked::Not, Want::Off => Picked::Off };
             Some(TabletLine { key, state: picked, min: m.min.or(m.before_not.as_ref().and_then(|b| b.min)) })
         }).collect()
     }
@@ -303,7 +313,8 @@ impl Strip {
     /// The search as it stands.
     pub fn as_saved(&self, at: &At, id: String, name: String) -> Option<TabletSearch> {
         let k = self.of(at)?;
-        Some(TabletSearch { id, name, kind: k.kind.map(|i| short(i).to_owned()), uses: Self::uses(at).filter(|u| u.1).map(|u| u.0), need: k.need, lines: Self::lines(at) })
+        let (some, room, _) = Self::room(k, at);
+        Some(TabletSearch { id, name, kind: k.kind.map(|i| short(i).to_owned()), uses: Self::uses(at).filter(|u| u.1).map(|u| u.0), need: (some > 0).then(|| Self::need(k, room)), lines: Self::lines(at) })
     }
     /// A name to start from: "My Breach".
     pub fn new_name(&self, at: &At, set: &MapMods) -> String {
@@ -317,11 +328,13 @@ impl Strip {
         self.change(at, |k, at| {
             k.kind = t.kind.as_ref().and_then(|n| (0..TYPES.len()).find(|i| short(*i) == n));
             k.need = t.need;
+            // Saved while the count was of all its mods.
+            let all = t.need.is_some() && !t.lines.iter().any(|l| l.state == Picked::Some);
             for o in &mut k.own { o.gone = false }
             at.preset.filters.added_mods = t.lines.iter().filter_map(|l| {
                 let m = at.mods.mods.iter().find(|m| m.key == l.key)?;
                 let mut a = made(&m.stat_ref, &m.trade_id, l.min, true);
-                put(&mut a, match l.state { Picked::Has => State::Has, Picked::Not => State::Not, Picked::Off => State::Any });
+                put(&mut a, match l.state { Picked::Has if all => Want::Some, Picked::Has => Want::Must, Picked::Some => Want::Some, Picked::Not => Want::Never, Picked::Off => Want::Off });
                 Some(a)
             }).collect();
             if let Some(f) = rows_mut(&mut at.preset.stats).find(|f| is_uses_box(f)) {
@@ -351,16 +364,20 @@ impl Strip {
             (own.is_some(), Line { at: i, listed, text: text.replace('\n', ", "), prefix: listed.map(|l| at.mods.mods[l].prefix), state: state(m), number })
         };
         let (own, added): (Vec<_>, Vec<_>) = at.preset.filters.added_mods.iter().enumerate().map(line).partition(|l| l.0);
-        let (wanted, room) = Self::room(k, at);
+        let (some, room, over) = Self::room(k, at);
+        let must = at.preset.filters.added_mods.iter().filter(|m| state(m) == Want::Must).count();
         let now = self.as_saved(at, String::new(), String::new())?;
         let saved = set.poe2.tablet_searches.iter().map(|t| Saved { id: t.id.clone(), name: t.name.clone(), kind: t.kind.as_ref().and_then(|n| (0..TYPES.len()).find(|i| short(*i) == n)), on: Self::same(&now, t) }).collect();
         let bare = |l: Vec<(bool, Line)>| l.into_iter().map(|l| l.1).collect();
-        Some(Facts { kind: k.kind, own: bare(own), added: bare(added), wanted, room, need: Self::need(k, room), holds: k.holds, uses: Self::uses(at), saved, owned: k.owned.clone() })
+        Some(Facts { kind: k.kind, own: bare(own), added: bare(added), must, some, room, need: Self::need(k, room), over, holds: k.holds, uses: Self::uses(at), saved, owned: k.owned.clone() })
     }
 }
-/// What is said under the count when more mods are picked than one tablet has.
+/// What is said under the count when no tablet can have what is asked for, or fewer of "any of these" than are picked.
 pub fn too_many(f: &Facts) -> Option<String> {
-    (f.wanted > f.room).then(|| format!("One tablet holds {} prefixes and {} suffixes at most, so {} is the most of these it can have.", num(f.holds.0 as f64), num(f.holds.1 as f64), f.room))
+    let holds = format!("One tablet holds {} prefixes and {} suffixes at most", num(f.holds.0 as f64), num(f.holds.1 as f64));
+    if f.over { Some(format!("{holds}, so none has all your Must mods. Set some of them to Any.")) }
+    else if f.some > 0 && f.room == 0 { Some(format!("{holds}, so none of the Any mods fits beside your Must mods.")) }
+    else { (f.some > f.room).then(|| format!("{holds}, so {} is the most of the Any mods it can have.", f.room)) }
 }
 /// Its ratings are the tablets' own.
 pub const TAB: Tab = Tab::Tablet;

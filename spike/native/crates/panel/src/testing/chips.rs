@@ -109,22 +109,22 @@ fn the_name_steps(game: Game, text: &str, base: bool, cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_name_steps_poe1(cx: &mut TestAppContext) { the_name_steps(Game::Poe1, &item(Game::Poe1, "rare-eldritch"), true, cx) }
 
-/// Near, Top and Base on every ticked mod, and what the box's edge says of them.
+/// Mine, Top and Smart on every ticked mod, and the bare base, which has no roll button lit.
 fn the_roll_buttons_work(game: Game, name: &str, cx: &mut TestAppContext) {
     let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
-    let now = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.roll_now(), p.reminded().contains(&p.roll_now().unwrap_or("none").to_string())));
-    let words = o.panel.read_with(o.cx, |p, _| p.roll_words());
-    assert_eq!(words, ["Base", "Any", "Near", "Top", "By value"]);
-    assert_eq!(now(&o), (Some("Any"), false), "what it opened with isn't told");
+    let now = |o: &Open| o.panel.read_with(o.cx, |p, _| (p.roll_now(), p.facts.base));
+    let (words, base) = o.panel.read_with(o.cx, |p, _| (p.roll_words(), p.can_price_as_base()));
+    assert_eq!((words, base), (vec!["Any", "Mine", "Top", "Smart"], true));
+    assert_eq!(now(&o), (Some("Any"), false));
     let body = |o: &Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap().to_string());
     let before = body(&o);
-    for (step, word) in [("near", "Near"), ("value", "By value"), ("top", "Top"), ("base", "Base")] {
+    for (step, is) in [("near", (Some("Mine"), false)), ("value", (Some("Smart"), false)), ("top", (Some("Top"), false)), ("base", (None, true))] {
         o.step(step);
-        assert_eq!(now(&o), (Some(word), true));
-        assert_ne!(body(&o), before, "{word} searches for something else");
+        assert_eq!(now(&o), is);
+        assert_ne!(body(&o), before, "{step} searches for something else");
     }
     o.step("base");
-    assert_eq!(now(&o).0, Some("Top"), "a second click on Base puts back what was");
+    assert_eq!(now(&o), (Some("Top"), false), "a second click on As base puts back what was");
     o.step("any");
     assert_eq!((now(&o), body(&o)), ((Some("Any"), false), before));
 }
