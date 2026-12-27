@@ -91,7 +91,7 @@ for (const [game, rare, unique] of [
       const w = await open(rare)
       const at = w.item.value.mods.length - 1
       const line = '18(15-20)% increased bonuses gained from right Equipped Ring'
-      const mods = w.item.value.mods.map((m, i) => i === at ? { ...m, mod: null, fractured: true, lines: [line] } : m)
+      const mods = w.item.value.mods.map((m, i) => i === at ? { ...m, mod: null as unknown as ItemMod['mod'], fractured: true, lines: [line] } : m)
       w.steps.value = [{ ...w.steps.value[0], item: { ...w.item.value, fractured: true, mods } }]
       await nextTick()
       const menu = () => w.openMenu(w.item.value.mods[at], { preventDefault () {}, clientX: 0, clientY: 0 } as unknown as MouseEvent)
@@ -110,7 +110,7 @@ for (const [game, rare, unique] of [
       w.go(0)
       expect(w.item.value.mods).toHaveLength(at + 1)
       // One not revealed yet can only come off.
-      w.steps.value = [{ ...w.steps.value[0], item: { ...w.item.value, mods: mods.map((m, i) => i === at ? { ...m, fractured: false, desecrated: true, unrevealed: true, lines: [] } : m) } }]
+      w.steps.value = [{ ...w.steps.value[0], item: { ...w.item.value, mods: mods.map((m, i) => i === at ? { ...m, fractured: false, desecrated: true, unrevealed: true, lines: [] } as ItemMod : m) } }]
       await nextTick()
       menu()
       expect(w.menu.value).toMatchObject({ tiers: [], locks: false, turns: false, title: `Unrevealed Desecrated ${w.item.value.mods[at].gen === 'prefix' ? 'Prefix' : 'Suffix'}` })

@@ -9,11 +9,10 @@ name: NeverSink vs ours
 # we hide, and the reverse, in the job summary and in one issue whose text
 # each run replaces. A comparison for us to read: nothing here changes our
 # filter (renderer/test/woke/neversink-diff.test.ts writes the report).
-# Every Tuesday after the NeverSink watch, or by hand. A pull request that
+# By hand only (Guy 2026-12-27): it tests the old overlay's filter code, not
+# the native app's, so the weekly run was stopped. A pull request that
 # changes the report runs it too, into the job summary only.
 on:
-  schedule:
-    - cron: '53 6 * * 2'
   workflow_dispatch:
     inputs:
       live:

@@ -4,12 +4,16 @@
 //
 // Browsers set Origin and Sec-Fetch-Site themselves and pages can't forge them.
 // Host stops DNS rebinding, where a site points its own name at 127.0.0.1 to
-// look same-origin. Anything else on this PC runs as the player already.
+// look same-origin. Who asks is the key's business: page-keys.ts.
 import fs from 'fs'
 import path from 'path'
 import type { ServerResponse } from 'http'
 
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+// This PC, under a name of our own: browsers take every name ending in
+// .localhost for it, and a cookie goes to every port of a name. Another local
+// server the player visits is never sent this one's.
+export const TAB_HOST = 'woke.localhost'
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', TAB_HOST])
 
 export interface GuardHeaders {
   host?: string
@@ -17,33 +21,64 @@ export interface GuardHeaders {
   'sec-fetch-site'?: string | string[]
 }
 
-function hostnameOf (host: string): string | null {
+function urlOf (host: string): URL | null {
   try {
-    return new URL(`http://${host}`).hostname
+    return new URL(`http://${host}`)
   } catch {
     return null
   }
 }
 
-// extraHosts: started with --listen, where other machines are the point: this
-// PC's own addresses count too. A site's own name still doesn't.
-export function isOwnPageRequest (headers: GuardHeaders, extraHosts?: ReadonlySet<string>): boolean {
+export interface OwnServer {
+  // With --listen, this PC's own addresses count too.
+  hosts?: ReadonlySet<string>
+  // The ports our page is served at: the server's, and Vite's in dev.
+  ports?: readonly number[]
+}
+
+// changes: a POST or the socket. A browser always says where those come from,
+// so one without an Origin isn't our page.
+export function isOwnPageRequest (headers: GuardHeaders, { hosts, ports }: OwnServer = {}, changes = false): boolean {
   const { host, origin } = headers
-  if (!host) return false
-  const name = hostnameOf(host) ?? ''
-  if (!LOOPBACK.has(name) && !extraHosts?.has(name)) return false
+  const at = host ? urlOf(host) : null
+  if (!at || (!LOOPBACK.has(at.hostname) && !hosts?.has(at.hostname))) return false
+  if (ports && !ports.includes(Number(at.port || 80))) return false
 
   const site = headers['sec-fetch-site']
   if (site === 'cross-site' || site === 'same-site') return false
 
   // No Origin: not a cross-site browser request (those are refused above, or
   // can't read the answer). With one, it must be the page this server serves.
-  if (origin == null) return true
-  try {
-    return new URL(origin).host === new URL(`http://${host}`).host
-  } catch {
-    return false
-  }
+  if (origin == null) return !changes
+  return origin === at.origin
+}
+
+// Every answer: not to be shown inside another site's page, used by one, or
+// read as another kind of file than it says.
+export function guardAnswer (res: ServerResponse) {
+  res.setHeader('x-frame-options', 'DENY')
+  res.setHeader('cross-origin-resource-policy', 'same-origin')
+  res.setHeader('x-content-type-options', 'nosniff')
+  res.setHeader('referrer-policy', 'same-origin')
+}
+
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.wasm': 'application/wasm'
 }
 
 // Serves a file below `root`. A missing file is a 404, not an uncaught stream
@@ -55,6 +90,8 @@ export function sendFile (root: string, url: string, res: ServerResponse) {
     res.end()
     return
   }
+  const type = TYPES[path.extname(full).toLowerCase()]
+  if (type) res.setHeader('content-type', type)
   const stream = fs.createReadStream(full)
   stream.on('error', () => {
     if (res.headersSent) {

@@ -29,7 +29,7 @@ pub const POE2: &[&str] = &[
     "poe2/forgemarks.json", "poe2/emotions.json", "poe2/corruption-special.json", "poe2/expedition-mods.json", "poe2/filter-names.json", "poe2/gem-levels.json",
     "poe2/item-text.json", "poe2/maps.json", "poe2/mod-tiers.json", "poe2/explicit-pools.json", "poe2/passive-tree.json", "poe2/trials.json", "poe2/uniques.json",
     "poe2/waystone-mods.json", "league/patches.json", "poe2/day1-prices.json", "poe2/exchange-groups.json", "poe2/unique-no-trade.json", "poe2/quest-items.json",
-    "poe2/keywords.json",
+    "poe2/keywords.json", "poe2/granted-skills.json", "poe2/item-skills.json",
 ];
 /// Downloads of older versions of the app.
 const OLD: [&str; 4] = ["all-games", "ru", "cmn-Hant", "ko"];

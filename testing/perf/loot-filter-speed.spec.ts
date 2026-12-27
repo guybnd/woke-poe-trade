@@ -149,6 +149,6 @@ for (const game of ['poe1', 'poe2'] as const) {
     await page.waitForTimeout(3000)
     const files = fs.readdirSync(folder)
     console.log(`${game} files ${files.join(', ')} ${files.map(f => fs.statSync(path.join(folder, f)).size).join(' ')}`)
-    await page.screenshot({ path: `/home/guy/work/rust/speed/today-${game}.png` })
+    await page.screenshot({ path: test.info().outputPath(`today-${game}.png`) })
   })
 }

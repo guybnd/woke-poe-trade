@@ -88,7 +88,7 @@ describe('a pull request', () => {
     expect(scope(['testing/fixtures/poe2-parity/parse.json'])).toEqual({ e2e: [], unit: 'all' })
     // Their neighbours still run everything.
     expect(scope(['testing/fixtures/drops/poe1-drops.json']).e2e).toBe('all')
-    expect(scope(['.github/workflows/release.yml']).e2e).toBe('all')
+    expect(scope(['.github/workflows/test.yml']).e2e).toBe('all')
     expect(scope(['.github/actions/fake-game-setup/action.yml']).e2e).toBe('all')
     expect(scope(['scripts/game-data/source.mjs'])).toEqual({ e2e: 'all', unit: 'all' })
     // No unit test imports the fake game; the map says which overlay tests it runs.
@@ -128,6 +128,26 @@ describe('a pull request', () => {
     expect(r.e2e).toContain('price-check.spec.ts')
     expect(r.e2e).toContain('price-stat-columns.spec.ts')
     expect(r.e2e).not.toContain('wickerman-dock.spec.ts')
+  })
+})
+
+describe('the native app', () => {
+  // Its own tests are native-tests.yml's. The page's tests read a few of its files.
+  const READ = ['spike/native/crates/pages/src/holds.js', 'spike/native/crates/settings/data/poe1.json', 'spike/native/tools/test/titles.json', 'spike/native/goldens/loot/build-poe1.json.gz']
+  const OWN = ['spike/native/crates/panel/src/lib.rs', 'spike/native/Cargo.lock', 'spike/native/crates/pages/src/lib.rs', 'spike/native/goldens/loot/screens.json']
+
+  it('runs none of these tests for its own code, and all for what they read', () => {
+    expect(scope(OWN, DOC)).toEqual({ e2e: [], unit: [] })
+    for (const f of READ) expect(scope([f], DOC), f).toEqual({ e2e: 'all', unit: 'all' })
+  })
+
+  it('has the same list in test.yml', () => {
+    const yml = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8').split('\n')
+    const at = yml.findIndex(l => l.trim().startsWith('spike/native/crates/pages/src/*.js|'))
+    expect(yml[at + 1].trim()).toBe('spike/native/*) ;;')
+    const list = yml[at].trim().split(')')[0].split('|').map(p => new RegExp('^' + p.replace(/\./g, '\\.').replace(/\*/g, '.*') + '$'))
+    for (const f of READ) expect(list.some(p => p.test(f)), f).toBe(true)
+    for (const f of OWN) expect(list.some(p => p.test(f)), f).toBe(false)
   })
 })
 

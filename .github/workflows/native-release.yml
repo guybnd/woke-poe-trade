@@ -21,8 +21,8 @@ name: Native release
 # stops a release. A test that is wrong itself is put right first; one that failed by chance:
 # "Re-run failed jobs".
 #
-# Master has a small file of this name that only refuses: GitHub starts by hand only what has a
-# file there, and then runs the chosen branch's own.
+# From master it only does dry runs. A build that may go out comes from a native-release branch cut
+# from master, and runs that branch's own copy of this file.
 on:
   workflow_dispatch:
     inputs:

@@ -125,12 +125,13 @@ export class OverlayWindow {
     })
   }
 
-  loadAppPage (port: number) {
+  // browserLink: for --no-overlay, where the page is a browser tab.
+  loadAppPage (port: number, browserLink: () => string) {
     const url = process.env.VITE_DEV_SERVER_URL ||
       `http://localhost:${port}/index.html`
 
     if (!this.window) {
-      shell.openExternal(url)
+      shell.openExternal(browserLink())
       return
     }
 
@@ -153,7 +154,7 @@ export class OverlayWindow {
 
   get isGameActive () { return this.poeWindow.isActive }
 
-  get isFocused () { return this.window?.isFocused() ?? true }
+  get isFocused () { return this.window ? OverlayController.overlayHasFocus : true }
 
   // The mouse is over a dock icon or card: the window takes clicks while the
   // game keeps focus, so keys still reach the game.
@@ -205,27 +206,25 @@ export class OverlayWindow {
     this.noteState('dock card clicked')
   }
 
-  // The mouse left a clicked dock icon or card. If you tabbed to another program
-  // in the meantime, the game mustn't jump back in front of it.
+  // The mouse left a clicked dock icon or card.
   releaseCard = (why = 'mouse left the dock card') => {
-    if (!this.isCardActive) return
-    if (!this.window || this.window.isFocused() || OverlayController.targetHasFocus) {
-      this.assertGameActive(why)
-    } else {
-      this.isCardActive = false
-      this.isInteractable = false
-      this.setClickThrough(true, why)
-    }
+    if (this.isCardActive) this.assertGameActive(why)
   }
 
+  // If you tabbed to another program in the meantime, the game mustn't jump back
+  // in front of it, nor its hotkeys come on there: both wait for the game.
   assertGameActive = (why: unknown = 'back to the game') => {
     this.why = typeof why === 'string' ? why : 'back to the game'
     if (this.isInteractable) {
       this.isCardActive = false
       this.isInteractable = false
-      OverlayController.focusTarget()
-      this.mirrorLibrary(true)
-      this.poeWindow.isActive = true
+      if (this.isFocused || OverlayController.targetHasFocus || OverlayController.overlayTookFocus) {
+        OverlayController.focusTarget()
+        this.mirrorLibrary(true)
+        this.poeWindow.isActive = true
+      } else {
+        this.setClickThrough(true, this.why)
+      }
     }
     this.noteState(this.why)
   }
@@ -280,7 +279,7 @@ export class OverlayWindow {
     const snipHold = new SnipHold(
       () => { if (!window.isDestroyed()) hide() },
       // A closed window has nothing left to hide.
-      () => window.isDestroyed() || this.poeWindow.hasFocus || window.isFocused(),
+      () => window.isDestroyed() || this.poeWindow.hasFocus || this.isFocused,
       (m) => this.logger.write(m),
       startForegroundWatch
     )

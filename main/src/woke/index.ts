@@ -8,7 +8,7 @@ import type { GameWindow } from '../windowing/GameWindow'
 import { deleteBuild, duplicateBuild, importBuild, listBuilds, moveBuild, moveBuildFolder, openBuild, readBuild, renameBuild, restoreBuild, saveLiveBuild, showBuild } from './pob-builds'
 import { timelessRewrites } from './pob-timeless'
 import { listFilters, readFilter, filterUnlisted, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
-import { ScreenScanner, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor, setRuneshapeArea } from './map-scan'
+import { ScreenScanner, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor, setRuneshapeArea, warmOcr } from './map-scan'
 import { combinationsRegion } from './runeshape-vision'
 import { WokeHoverTracker } from './hover'
 import { TreeOverlay } from './tree-overlay'
@@ -60,6 +60,7 @@ const handlers: Partial<WokeHandlers> = {
   'filter-sound-install': installSound,
   'perf-stats': async () => perfSnapshot(),
   'ocr-check': async () => await ensureOcr(),
+  'ocr-warm': async () => await warmOcr(),
   'hotkey-failures': async () => hotkeyFailures(),
   'lab-layout-image': labLayoutImage,
   'path-stat': pathStat,
@@ -201,8 +202,9 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
     const handler = Object.prototype.hasOwnProperty.call(handlers, op)
       ? handlers[op] as ((args: unknown) => Promise<unknown>) | undefined
       : undefined
+    const answer = server.answerTo()
     const reply = (payload: { ok: boolean, data?: unknown, error?: string }) => {
-      server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-response', payload: { id, ...payload } })
+      answer({ name: 'MAIN->CLIENT::woke-response', payload: { id, ...payload } })
     }
     if (!handler) {
       reply({ ok: false, error: `Unknown op: ${op}` })
