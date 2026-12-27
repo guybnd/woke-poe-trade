@@ -1,21 +1,33 @@
 #!/usr/bin/env bash
-# The app's windows on Linux, on a screen nobody sees, for work on their look:
+# The Linux half of tools/preview.mjs, which has the same words on Windows: start that.
+# The app's windows on a screen nobody sees, for work on their look:
 #   look.sh pic <file.png> <what...> [-- <mouse and keys>]   one picture, then close
 #   look.sh live <what...>    open and stay; code edits show in it as they are saved
 #   look.sh do <mouse and keys>    in the live window: xdotool's words, "mousemove 80 60 click 1", "key Escape"
 #   look.sh shot <file.png>   a picture of the live window
 #   look.sh log | stop
-# <what> = price|filter|card|dock [poe1|poe2] [item file]. SCALE=2 for twice the pixels (pic: the default).
+# <what> = a view of tools/preview.mjs [poe1|poe2] [item file]. SCALE=2 for twice the pixels (pic: the default).
 # One live window for each copy of the repository. More in crates/look/README.md.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
-TOOLS=${LOOK_TOOLS:-/home/guy/work/rust}
+# The tools: LOOK_TOOLS, else a folder "rust" with an env.sh in a folder above, else what is installed.
+up() { local d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); [ -e "$d/$1" ] && { echo "$d/$1"; return; }; done; true; }
+found=$(up rust/env.sh); TOOLS=${LOOK_TOOLS:-${found%/env.sh}}
 [ -f "$TOOLS/env.sh" ] && . "$TOOLS/env.sh"
 X=$TOOLS/x11/usr
 export PATH=$PATH:$X/bin:$TOOLS/dx LD_LIBRARY_PATH=$X/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 export WOKE_NATIVE_DATA=$(readlink -f ../../renderer/public) WOKE_NATIVE_ASSETS=$PWD/out/assets
 export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}
-HEAVY=$(command -v heavy || ls /home/guy/work/heavy 2>/dev/null || true)
+HEAVY=$(command -v heavy || up heavy)
+# In one line, what is missing and how to get it.
+need() { command -v "$1" > /dev/null || { echo "$1 is missing: $2" >&2; exit 1; }; }
+needs() {
+  need cargo 'install Rust from https://rustup.rs'
+  need node 'install Node.js'
+  need Xvfb 'install the package xvfb'
+  need xdotool 'install the package xdotool'
+  python3 -c 'import PIL' 2> /dev/null || { echo 'Pillow is missing: install the package python3-pil' >&2; exit 1; }
+}
 RUN=$PWD/target/look
 mkdir -p "$RUN"
 
@@ -47,7 +59,7 @@ live() { [ -f "$RUN/live/dx.pid" ] || { echo "nothing is open: look.sh live <wha
 cmd=${1:-help}; shift || true
 case $cmd in
   pic)
-    file=$1; shift
+    needs; file=$1; shift
     what=(); while [ $# -gt 0 ] && [ "$1" != -- ]; do what+=("$1"); shift; done; [ $# -gt 0 ] && shift
     assets
     # Nothing changed since the last build: no queue.
@@ -61,6 +73,7 @@ case $cmd in
     if [ $# -gt 0 ]; then xdotool "$@"; picture "$dir" "$file"; fi
     ;;
   live)
+    needs; need dx 'cargo install dioxus-cli@0.7.10 --locked'
     stop; assets; screen "$RUN/live"
     export LOOK="$*" GPUI_X11_SCALE_FACTOR=${SCALE:-1}
     port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
@@ -81,5 +94,5 @@ case $cmd in
   shot) live; picture "$RUN/live" "$1" ;;
   log) tail -n "${1:-40}" "$RUN/live/log" ;;
   stop) stop ;;
-  *) sed -n '2,10s/^# \{0,1\}//p' "$0" ;;
+  *) sed -n '2,11s/^# \{0,1\}//p' "$0" ;;
 esac

@@ -1,25 +1,43 @@
-# See the native windows while working on them
+# See one window of the native app while you work on it
 
-`look.sh` (in `spike/native`) opens one of the app's windows on a Linux machine, on a screen nobody sees:
+One command, the same on Windows and Linux, from `spike/native`:
 
 ```
-./look.sh pic out.png filter poe2                              one picture
-./look.sh pic out.png price poe1 unique-kaoms-heart            another item: a file of testing/fixtures/items (poe2 for PoE 2)
-./look.sh pic out.png filter -- mousemove 200 100 click 1      press something first (xdotool's words)
-./look.sh live card poe1                                       stays open; edits to the code show in it
-./look.sh do key 0                                             press something in it
-./look.sh shot out.png                                         its picture now
-./look.sh stop
+node tools/preview.mjs map poe1                          opens it and stays: save a file, and the change shows
+node tools/preview.mjs price poe1 unique-kaoms-heart     another item: a file of testing/fixtures/items (poe2 for PoE 2)
+node tools/preview.mjs do click save key escape          works the open window
+node tools/preview.mjs shot out.png                      its picture now
+node tools/preview.mjs stop
+
+node tools/preview.mjs pictures out map map-mods         a picture of each, in both games, then it ends
+node tools/preview.mjs pictures out settings -- click 300,200     the same, after pressing something
 ```
 
-What it shows: `price`, `filter`, `card` (Alt + F) and `dock`, in both games. The dock takes `flat`, `welcome` and `names` in place of an item (`dock poe2 flat+welcome`). Prices are the saved ones the checks use and
-nothing is fetched. Settings and filters go in a folder of the run, never the real ones. Pictures come at twice the size;
-`SCALE=1` for the real one. Places for `mousemove` are pixels of the picture.
+It says in one line what is missing and how to get it. Start it in the background and go on working.
 
-Good to know
-- `LOOK_SET="woke.textScale=150 woke.uiSize=160 woke.density=compact" ./look.sh pic ...` draws it in another look (Settings › Look; the names are in `crates/ui/src/look.rs`).
+| View | What it is |
+|---|---|
+| `price` | The price check of an item |
+| `map` | The same of a map or waystone: the map box |
+| `filter`, `card` | The loot filter's window, and its card (Alt + F) |
+| `dock`, `notes` | The dock, and the notes over the game. In place of an item the dock takes `flat`, `welcome` and `names` (`dock poe2 flat+welcome`) |
+| `map-mods`, `settings`, `market`, `boss-runs`, `net-worth` | That tool's window |
+
+Prices are the saved ones the checks use and nothing is fetched. Settings and filters are the preview's own, never the real ones.
+
+## How an edit gets to the window
+
+- **Windows**: it watches `crates`, builds only what this view uses, and opens the new window over the old one: same place, same size, and what you clicked, typed and scrolled is done again in it. Until the new one is there the old one stays. Code that doesn't compile leaves the last good window open, with the error in it.
+  - Clicks are done again by their place. If your edit moves a button, click it again yourself. `stop` and open it anew to start over.
+  - It doesn't use dx: dx 0.7.10 links for Microsoft's compiler only, and this project builds with llvm-mingw.
+- **Linux**: gpui's hot-reload with dx puts the new code in the running window, on a screen nobody sees (`look.sh`, which this command calls).
+- On Windows `do` takes a name or a word in the window, or a place (`200,100`). On Linux it takes a place.
+
+## Good to know
+
+- `LOOK_SET="woke.textScale=150 woke.uiSize=160 woke.density=compact"` before the command draws it in another look (Settings › Look; the names are in `crates/ui/src/look.rs`).
 - Item art comes from `testing/fixtures/icons`. An item without a picture there has none here either.
 - Built with this crate only. The app never has `hot-reload`.
-- The tools it needs (Rust's settings, a screen, dx 0.7.10) are in `/home/guy/work/rust` on the devbox. Elsewhere, set `LOOK_TOOLS`
-  or have `Xvfb`, `xdotool`, `dx`, Mesa's Vulkan driver and Python with Pillow installed.
-- On Windows, `cargo run -p woke-look -- filter poe2` opens the same window; `look.sh` is for Linux.
+- On Linux it needs `Xvfb`, `xdotool`, `dx` 0.7.10, Mesa's Vulkan driver and Python with Pillow: installed, or in a folder `rust` with an `env.sh` somewhere above the repository, or where `LOOK_TOOLS` says. `SCALE=1` for pictures at the real size.
+- On Windows it finds Rust and llvm-mingw in a folder `tools` above the repository, or on the PATH. Pictures there come at the screen's own scale, and no window shows on the screen for them.
+- A new view: a line in `view` (`src/main.rs`), its part in `Cargo.toml`, and its name in `VIEWS` (`tools/preview.mjs`). A tool's window takes one function in `src/tools.rs`.
