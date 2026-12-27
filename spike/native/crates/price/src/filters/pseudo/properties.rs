@@ -183,20 +183,19 @@ fn weapon(ctx: &mut Ctx) -> Result<(), Error> {
     // The shares that pick and hide rows leave chaos out; Total DPS counts it, as the site does.
     let dps = parts.phys.value + parts.ele.value;
     let small = |part: f64| part / dps < 0.67;
-    let ele_on = elemental && !small(parts.ele.value);
-    let phys_on = physical && !small(parts.phys.value) && bought_for_physical(item, poe2);
+    // One DPS row starts ticked: Physical over three quarters of all of it, else Total, or the only kind there is.
+    let phys_on = physical && attack_weapon(item) && parts.phys.value / parts.total.value > PHYSICAL_SHARE;
 
     let kinds = [physical, elemental, there(Some(parts.chaos.value))];
-    if kinds.iter().filter(|&&k| k).count() >= 2 {
-        // One DPS row starts ticked: the kind that makes up most of it, else the total.
-        let ticked = physical && elemental && !ele_on && !phys_on;
-        ctx.push_prop(Prop::new("Total DPS: #", "item.total_dps", Some(parts.total), ticked))?;
+    let several = kinds.iter().filter(|&&k| k).count() >= 2;
+    if several {
+        ctx.push_prop(Prop::new("Total DPS: #", "item.total_dps", Some(parts.total), !phys_on))?;
     }
     if elemental {
         let small = small(parts.ele.value);
         ctx.push_prop(Prop {
             hidden: small.then_some("filters.hide_ele_dps"),
-            ..Prop::new("Elemental DPS: #", "item.elemental_dps", Some(parts.ele), ele_on)
+            ..Prop::new("Elemental DPS: #", "item.elemental_dps", Some(parts.ele), !several)
         })?;
     }
     if physical {
@@ -245,11 +244,10 @@ fn set_aside(ctx: &mut Ctx, used: impl Fn(&str) -> bool) {
     ctx.in_total.extend(aside);
 }
 
-fn bought_for_physical(item: &ParsedItem, poe2: bool) -> bool {
-    is_any(item, |c| {
-        matches!(
-            c,
-            OneHandedAxe | TwoHandedAxe | OneHandedSword | TwoHandedSword | Bow | Warstaff | Crossbow | Spear | Trap
-        )
-    }) || (poe2 && is_any(item, |c| matches!(c, OneHandedMace | TwoHandedMace | Flail | Talisman)))
+/// Physical DPS starts ticked over this share of the whole.
+const PHYSICAL_SHARE: f64 = 0.75;
+
+/// A wand's or a staff's physical damage sells nothing.
+fn attack_weapon(item: &ParsedItem) -> bool {
+    !is_any(item, |c| matches!(c, Wand | Sceptre | RuneDagger | Staff | FishingRod))
 }

@@ -133,7 +133,10 @@ useRarePicker({
     // Rows the right-click menu's Always / Never tick decides (tick-prefs.ts,
     // applied later) take no slot from the list, or one each.
     const pref = (f: StatFilter) => prefs[tickKey(f)]
+    // A ticked Total DPS counts the chaos damage already.
+    const total = filters.some(f => !f.disabled && f.tradeId[0] === 'item.total_dps')
     const open = filters.filter(f => !f.hidden && pref(f) == null)
+    const pickable = open.filter(f => f.tag !== FilterTag.Property && !(total && f.statRef === 'Adds # to # Chaos Damage'))
     const always = filters.filter(f => !f.hidden && f.tag !== FilterTag.Property && pref(f) === 'on').length
 
     // A total made only of mods its gear never sells on: a weapon's resistances.
@@ -144,13 +147,13 @@ useRarePicker({
     // Wanted mods first, best tier first; then other tier 1-2 mods, rarest
     // spawn first (a rare mod is less often filler). isTop leaves never mods out.
     const isWanted = (f: StatFilter) => (s: Source) => onList(list.wanted, s) && isTop(f, s, WANTED_MAX_TIER)
-    const wanted = open
-      .filter(f => f.tag !== FilterTag.Property && f.sources.some(isWanted(f)))
+    const wanted = pickable
+      .filter(f => f.sources.some(isWanted(f)))
       .sort((a, b) => (bestTier(a, isWanted(a)) - bestTier(b, isWanted(b))) || byGoodness(a, b))
     const top = (f: StatFilter) => (s: Source) => isTop(f, s, 2)
     const share = (f: StatFilter) => Math.min(Infinity, ...f.sources.filter(top(f)).map(s => shareOf(list, s)))
-    const rest = open
-      .filter(f => !wanted.includes(f) && f.tag !== FilterTag.Property && f.sources.some(top(f)))
+    const rest = pickable
+      .filter(f => !wanted.includes(f) && f.sources.some(top(f)))
       .sort((a, b) => (share(a) - share(b)) || (bestTier(a, top(a)) - bestTier(b, top(b))) || byGoodness(a, b))
     const picks = [...wanted, ...rest]
     const charms = open.find(f => f.tag === FilterTag.Implicit && f.statRef === CHARM_SLOTS && (f.roll?.value ?? 0) > 1)

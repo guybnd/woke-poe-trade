@@ -120,10 +120,13 @@ fn a_weapon_starts_with_one_dps_row_and_no_filler() {
         woke_price::actions::rows(&p.presets[0].stats).filter(|f| !f.disabled).map(|f| f.stat_ref.clone()).collect()
     };
     let trap = text("pictures/poe2-trap.txt");
-    assert_eq!(on(&TWO, &trap), ["Elemental DPS: #"]);
-    // As much of one as of the other: the total.
-    let even = trap.replace("Physical Damage: 46-88", "Physical Damage: 246-288");
-    assert_eq!(on(&TWO, &even), ["Total DPS: #"]);
+    let physical = |range: &str| on(&TWO, &trap.replace("Physical Damage: 46-88", &format!("Physical Damage: {range}")));
+    // 20%, 70% and 79% of its damage: Total up to three quarters, never Elemental.
+    assert_eq!(physical("46-88"), ["Total DPS: #"]);
+    assert_eq!(physical("600-640"), ["Total DPS: #"]);
+    assert_eq!(physical("900-1100"), ["Physical DPS: #"]);
+    // The total counts the chaos damage: its mod isn't asked for on top.
+    assert_eq!(on(&ONE, &text("items/rare-sword-ele-chaos.txt")), ["Total DPS: #"]);
     let sword = "Item Class: One Hand Swords\nRarity: Rare\nDoom Edge\nJewelled Foil\n--------\nOne Handed Sword\nPhysical Damage: 120-220 (augmented)\nElemental Damage: 5-10 (augmented)\nCritical Strike Chance: 5.50%\nAttacks per Second: 1.60\n--------\nItem Level: 84\n--------\n{ Prefix Modifier \"Flaring\" (Tier: 1) \u{2014} Damage, Physical, Attack }\nAdds 22(20-25) to 45(41-46) Physical Damage\n{ Suffix Modifier \"of the Gods\" (Tier: 1) \u{2014} Attribute }\n+52(51-55) to Strength\n{ Suffix Modifier \"of the Vampire\" (Tier: 1) \u{2014} Life, Attack }\nGrants 5(4-5) Life per Enemy Hit\n{ Suffix Modifier \"of the Magma\" (Tier: 1) \u{2014} Elemental, Fire, Resistance }\n+47(46-48)% to Fire Resistance\n";
     assert_eq!(on(&ONE, sword), ["Physical DPS: #"]);
 }

@@ -177,15 +177,12 @@ export const WEAPON_STATS = new Set<string>([
 const POE2_LOCAL_CRIT = '#% to Critical Hit Chance'
 const POE2_WEAPON_STATS = new Set<string>([...WEAPON_STATS, POE2_LOCAL_CRIT])
 
-/** Weapons whose physical damage is looked for. */
-const PHYSICAL_WEAPONS = new Set([
-  ItemCategory.OneHandedAxe, ItemCategory.TwoHandedAxe, ItemCategory.OneHandedSword, ItemCategory.TwoHandedSword,
-  ItemCategory.Bow, ItemCategory.Warstaff, ItemCategory.Crossbow, ItemCategory.Spear, ItemCategory.Trap
+/** A wand's or a staff's physical damage sells nothing. */
+const CASTER_WEAPONS = new Set([
+  ItemCategory.Wand, ItemCategory.Sceptre, ItemCategory.RuneDagger, ItemCategory.Staff, ItemCategory.FishingRod
 ])
-const POE2_PHYSICAL_WEAPONS = new Set([
-  ...PHYSICAL_WEAPONS,
-  ItemCategory.OneHandedMace, ItemCategory.TwoHandedMace, ItemCategory.Flail, ItemCategory.Talisman
-])
+/** Physical DPS starts picked over this share of the whole. */
+const PHYSICAL_SHARE = 0.75
 
 /** A kind of damage under this share of the total is folded away. */
 const MAIN_SHARE = 0.67
@@ -199,15 +196,13 @@ function weaponProps (ctx: FiltersCreationContext) {
 
   // Shares of the two together, without chaos.
   const isSmall = (part: StatRoll) => part.value / (phys.value + ele.value) < MAIN_SHARE
-  const elePicked = Boolean(item.weaponELEMENTAL) && !isSmall(ele)
-  const physPicked = Boolean(item.weaponPHYSICAL) && !isSmall(phys) &&
-    (poe2 ? POE2_PHYSICAL_WEAPONS : PHYSICAL_WEAPONS).has(item.category!)
+  // One DPS row starts picked: Physical over three quarters of all of it, else Total, or the only kind there is.
+  const physPicked = Boolean(item.weaponPHYSICAL) && !CASTER_WEAPONS.has(item.category!) &&
+    phys.value / total.value > PHYSICAL_SHARE
+  const several = [item.weaponPHYSICAL, item.weaponELEMENTAL, chaos.value].filter(Boolean).length >= 2
 
-  if ([item.weaponPHYSICAL, item.weaponELEMENTAL, chaos.value].filter(Boolean).length >= 2) {
-    // One DPS row starts picked: the kind that makes up most of it, else the total.
-    // With chaos as the second kind it waits unpicked.
-    const picked = item.weaponPHYSICAL && item.weaponELEMENTAL && !elePicked && !physPicked
-    add({ ref: 'Total DPS: #', tradeId: 'item.total_dps', roll: total, sources: [], disabled: !picked })
+  if (several) {
+    add({ ref: 'Total DPS: #', tradeId: 'item.total_dps', roll: total, sources: [], disabled: physPicked })
   }
 
   if (item.weaponELEMENTAL) {
@@ -217,7 +212,7 @@ function weaponProps (ctx: FiltersCreationContext) {
       tradeId: 'item.elemental_dps',
       roll: ele,
       sources: [],
-      disabled: !elePicked,
+      disabled: several,
       hidden: small ? 'filters.hide_ele_dps' : undefined
     })
   }

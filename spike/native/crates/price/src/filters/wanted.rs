@@ -3,6 +3,7 @@
 
 use super::stat_filters::Env;
 use super::types::*;
+use crate::look::dps::ADDS_CHAOS;
 use crate::tables::{Tables, WantedMods};
 use std::cmp::Ordering;
 use woke_core::js;
@@ -150,8 +151,10 @@ pub(super) fn tick(env: &Env, rows: &mut [StatFilter], groups: &mut [FilterGroup
             rows[i].disabled = true;
         }
     }
+    // A ticked Total DPS counts the chaos damage already.
+    let total = rows.iter().any(|f| !f.disabled && f.trade_id.first().is_some_and(|id| id == "item.total_dps"));
     let having = |test: &dyn Fn(&StatFilter, &StatSource) -> bool| -> Vec<usize> {
-        let fits = |&i: &usize| rows[i].tag != property && rows[i].sources.iter().any(|s| test(&rows[i], s));
+        let fits = |&i: &usize| rows[i].tag != property && !(total && rows[i].stat_ref == ADDS_CHAOS) && rows[i].sources.iter().any(|s| test(&rows[i], s));
         open.iter().copied().filter(fits).collect()
     };
     // Wanted mods first, best tier first; then other tier 1-2 mods, rarest first.

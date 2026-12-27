@@ -73,9 +73,10 @@ describe('Total DPS filter', () => {
     expect(total.disabled).toBe(false)
   })
 
-  it('keeps the old picks: ele picked, phys hidden by its small share', () => {
+  it('only the total starts picked, phys hidden by its small share', () => {
     const { prop } = load('rare-sword-ele-chaos.txt')
-    expect(prop('item.elemental_dps')!.disabled).toBe(false)
+    expect(prop('item.total_dps')!.disabled).toBe(false)
+    expect(prop('item.elemental_dps')!.disabled).toBe(true)
     const pdps = prop('item.physical_dps')!
     expect(pdps.disabled).toBe(true)
     expect(pdps.hidden).toBe('filters.hide_phys_dps')
