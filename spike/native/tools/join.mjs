@@ -16,10 +16,14 @@
 // - The push starts nothing on GitHub, as no workflow listens to this branch: all tests run there once per release, and
 //   nobody waits for them. So its commits carry no [skip ci]: with that, the release's pull request would get no checks.
 // - It ends with where the feature's time went (times.mjs). When its first line says TELL GUY, do that at once.
+// - Its last line names each test that failed and passed when run again alone (shaky.mjs). A test that hangs is stopped after
+//   10 minutes without a word, and named: that is a failed one.
+// - Then the devbox compiles the programs for Windows by itself (ahead.mjs), so the next feature doesn't wait for them.
 // - The game is open, another build has had the PC for two minutes, or this worktree has nothing compiled: the tests run on Guy's devbox instead
 //   (devbox.mjs), or on GitHub (github.mjs) where that can't be reached or a module has tests that only
 //   Windows can run, and it waits for them.
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -28,6 +32,7 @@ import { keep, lines, note, now } from './times.mjs'
 import { compiled, devbox } from './devbox.mjs'
 import { takePlace } from './place.mjs'
 import { looks } from './ready.mjs'
+import { startAhead } from './ahead.mjs'
 import { runnerTests, runScriptTests } from './script-tests.mjs'
 import { affected, changedFiles, modules } from './affected.mjs'
 
@@ -36,7 +41,7 @@ const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 /** What turn.mjs ends with when it didn't build: the game is open, or its patience was over. */
 const BUSY = [3, 4]
-const here = theirs => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--profile', 'quick', '--base', theirs], { cwd: native, stdio: 'inherit' }).status
+const here = theirs => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/check.mjs', '--joined', '--base', theirs], { cwd: native, stdio: 'inherit' }).status
 const check = theirs => { const box = devbox(native), { files } = changedFiles(['--base', theirs]), code = (box && (!box.host || !compiled(native))) || looks(files).length || runnerTests(files).length ? 3 : here(theirs); if (!BUSY.includes(code)) return code; return spawnSync(process.execPath, ['tools/check.mjs', '--both', '--joined', '--onto', theirs], { cwd: native, stdio: 'inherit' }).status ?? 1 }
 
 const reaches = files => { const a = affected(files, modules()); return a.everything || a.tests.length + a.check.length > 0 || looks(files).length > 0 || runnerTests(files).length > 0 || files.some(f => f.endsWith('Cargo.lock')) }
@@ -53,7 +58,7 @@ export function join (cwd, how = {}) {
   let place
   try { return joined(cwd, { ...how, line: (...a) => { place = how.line?.(...a); return place } }) } finally { place?.done() }
 }
-function joined (cwd, { into = TARGET, dry = false, test = check, scripts = () => 0, reaches, line, say = console.log }) {
+function joined (cwd, { into = TARGET, dry = false, test = check, scripts = () => 0, reaches, line, shaky = () => [], after = () => {}, say = console.log }) {
   const began = Date.now()
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const ok = (...a) => { try { git(...a); return true } catch { return false } }
@@ -67,6 +72,7 @@ function joined (cwd, { into = TARGET, dry = false, test = check, scripts = () =
     const own = (...not) => Number(git('rev-list', '--count', '--no-merges', 'HEAD', '--not', `origin/${into}`, ...not)), more = own() - own(`origin/${TARGET}`)
     if (more) return say(`STOPPED: ${more} commits in here are in ${TARGET} and not in ${into}. Start a branch from origin/${into}, pick your own commits onto it (git cherry-pick), and join that.`), 2
   }
+  const weak = () => { const l = shaky(); return l.length ? [`SHAKY: ${l.join(', ')}. Failed, and passed when run again alone. Repair it if it's yours, else tell who wrote it; node tools/shaky.mjs has the list.`] : [] }
   let place
   for (let round = 1; round <= ROUNDS; round++) {
     git('fetch', '-q', 'origin', into)
@@ -92,13 +98,14 @@ function joined (cwd, { into = TARGET, dry = false, test = check, scripts = () =
     }
     // One commit on the release branch per feature.
     const commit = git('commit-tree', 'HEAD^{tree}', '-p', theirs, '-p', 'HEAD', '-m', own, '-m', `Joined from ${branch}.`)
-    if (dry) return say(`Would push ${commit.slice(0, 9)} to ${into}: ${own}`), 0
+    if (dry) return say([`Would push ${commit.slice(0, 9)} to ${into}: ${own}`, ...weak()].join('\n')), 0
     // Those ahead may have gone in meanwhile: then theirs comes in first. That is no round of its own.
     if (place.turn()) { git('fetch', '-q', 'origin', into); if (git('rev-parse', `origin/${into}`) !== theirs) { round--; continue } }
     if (ok('push', '-q', 'origin', `${commit}:refs/heads/${into}`)) {
       note(cwd, 'join', began)
       const times = now(cwd)
-      say([`Joined: ${commit.slice(0, 9)} is in ${into}.`, ...lines(times)].join('\n'))
+      say([`Joined: ${commit.slice(0, 9)} is in ${into}.`, ...lines(times), ...weak()].join('\n'))
+      if (into === TARGET) after(commit)
       keep(cwd, own, times)
       note(cwd, 'joined')
       // It landed, so its own branch on GitHub isn't needed any more.
@@ -113,5 +120,7 @@ function joined (cwd, { into = TARGET, dry = false, test = check, scripts = () =
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const said = process.argv.indexOf('--into'), into = said < 0 || process.argv[said + 1] === TARGET ? undefined : process.argv[said + 1] ?? ''
-  process.exitCode = join(native, { into, dry: process.argv.includes('--try'), line: (branch, files) => takePlace(native, { branch, into, ...placeOf(files, process.argv.includes('--behind')) }), scripts: runScriptTests, reaches })
+  const heard = process.env.WOKE_HEARD = path.join(os.tmpdir(), `woke-heard-${process.pid}`), shaky = () => { try { return [...new Set(fs.readFileSync(heard, 'utf8').split('\n').filter(Boolean))] } catch { return [] } }
+  process.exitCode = join(native, { into, shaky, after: commit => startAhead(native, commit), dry: process.argv.includes('--try'), line: (branch, files) => takePlace(native, { branch, into, ...placeOf(files, process.argv.includes('--behind')) }), scripts: runScriptTests, reaches })
+  fs.rmSync(heard, { force: true })
 }

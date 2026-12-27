@@ -104,3 +104,8 @@ test('--into: a release that is being made gets that change alone, and not what 
   for (const wrong of ['native-release-9.9.9', 'master', '']) { assert.equal(p.go({ into: wrong }), 2); assert.match(p.said.at(-1), /no release branch/) }
   assert.equal(tip(into), 'A fix')
 })
+test('a shaky test is named in the last line, and the devbox is told of what is in', t => {
+  const p = place(t), told = []; p.write(p.here, 'b.txt', '1', 'Mine')
+  assert.equal(p.go({ shaky: () => ['price: a::b'], after: c => told.push(c) }), 0); assert.match(p.said.at(-1).split('\n').at(-1), /^SHAKY: price: a::b\. Failed, and passed when run again alone/)
+  assert.deepEqual(told, [p.run(p.far, 'rev-parse', 'native-release-prep')])
+})
