@@ -82,6 +82,7 @@ impl Overlay {
                 self.tools.read(cx).to_dock(what)
             }
             PlayEvent::Undo(own) => self.undone(*own, cx),
+            PlayEvent::Restart => if !crate::updates::install_now() { self.end(true, cx) },
             PlayEvent::ShowNews(id) => self.show_news(id, window, cx),
             PlayEvent::Pins(text) => super::place::save(PINS, &Value::from(text.as_str())),
             PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),

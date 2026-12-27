@@ -938,6 +938,12 @@ impl Overlay {
                 self.dock.update(cx, |_, cx| cx.notify());
             }
             Word::Update(state) => {
+                let (fetching, waits) = (woke_install::update::fetching(&state), woke_install::update::waiting(&state));
+                // Further along is its icon's alone: nothing else draws again for each percent.
+                let only_further = fetching.as_ref().is_some_and(|f| f.1.is_some());
+                let update = fetching.map(|(version, part)| serde_json::json!({ "version": version, "part": part })).or(waits.map(|(version, _)| serde_json::json!({ "version": version, "ready": true })));
+                self.play.icons.update(cx, |p, cx| p.tell("update", "state", &update.unwrap_or_default(), cx));
+                if only_further { return }
                 self.notices.update = woke_install::update::waiting(&state).map(|(version, when)| notices::Update { version, when });
                 self.notices.there_is = woke_install::update::there_is(&state).map(|(there, then)| (there.into(), then.into()));
                 self.stand(cx);

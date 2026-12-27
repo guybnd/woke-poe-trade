@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use woke_settings::Settings;
 
 /// Fixed, so icons don't jump around as they come and go.
-pub const ORDER: [&str; 23] = [
+pub const ORDER: [&str; 24] = [
     "toolkit", "whats-new", "trade", "campaign", "run-timer", "lab", "lab-gems", "challenges", "mechanics", "stacked-decks", "boss-runs", "session-analytics",
-    "essence-scan", "runeshape-scan", "trade-live", "atlas", "regex-library", "market", "scarab-flip", "loot-filter", "wickerman", "pob-builds", "net-worth",
+    "essence-scan", "runeshape-scan", "trade-live", "atlas", "regex-library", "market", "scarab-flip", "loot-filter", "wickerman", "pob-builds", "net-worth", "update",
 ];
 /// Those that put up a line when something happens.
 pub const PEEKS: [&str; 5] = ["campaign", "lab", "loot-filter", "trade", "trade-live"];

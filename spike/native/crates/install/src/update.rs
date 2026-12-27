@@ -97,6 +97,12 @@ pub fn waiting(state: &Value) -> Option<(String, &'static str)> {
     Some((state["version"].as_str()?.into(), when))
 }
 
+/// An update being downloaded, from the same state: its version, and how much of it is here (0 to 1), once that is known.
+pub fn fetching(state: &Value) -> Option<(String, Option<f64>)> {
+    if state["state"] != "update-available" || !state["noDownloadReason"].is_null() { return None }
+    Some((state["version"].as_str()?.into(), state["progress"].as_f64()))
+}
+
 /// The line over a price check, from the same state: the version there is, and what becomes of it.
 pub fn there_is(state: &Value) -> Option<(String, &'static str)> {
     let then = match (state["state"].as_str()?, state["noDownloadReason"].as_str()) {
@@ -394,7 +400,20 @@ impl Updater {
             n.stop = Arc::default();
             n.stop.clone()
         };
-        let got = self.bring(m, &stop, &|_, _| {}, |s| {
+        let told = |got: u64, all: u64| {
+            let mut n = self.now();
+            if fetching(&n.info).is_none() { return }
+            // Whole percents: more would only draw the same again.
+            let part = if all == 0 { 1. } else { (got as f64 / all as f64 * 100.).floor() / 100. };
+            if n.info["progress"] == json!(part) { return }
+            n.info["progress"] = json!(part);
+            if part < 1. && n.told.elapsed() < Duration::from_millis(250) { return }
+            n.told = Instant::now();
+            let info = n.info.clone();
+            drop(n);
+            self.app.tell("updater-state", info);
+        };
+        let got = self.bring(m, &stop, &told, |s| {
             // Going back was asked for meanwhile: that comes first.
             if !s.leave && s.ready.is_none_or(|r| !r.back) && Some(v) > s.skip { s.ready = Some(Ready { version: v, back: false }) }
         });
