@@ -1,14 +1,14 @@
 //! The search box of a PoE 2 tablet: its type, your saved searches, its mods,
 //! how many of them a tablet needs, and the list to add more from. Nothing here searches.
-use super::map_board::{Seen as _, heading, rating_word, two_names};
+use super::map_board::{Seen as _, heading, holds_wheel, rating_word, three_names};
 use super::maps::*;
 use super::numbers::{AddBox, Num, NumberBox};
 use super::{Panel, PanelEvent};
 use gpui::{AnyElement, Context, Entity, ListAlignment, ListState, MouseButton, MouseDownEvent, ScrollDelta, ScrollEvent, Subscription, Window, div, list, prelude::*, px};
 use std::rc::Rc;
 use woke_price::maps::settings::{MapMods, Rating, TabletSearch};
-use woke_price::maps::tablet::{self, At, Facts, Item, Line, Strip};
-use woke_price::maps::{State, count, num};
+use woke_price::maps::tablet::{self, At, Facts, Item, Line, Strip, Want};
+use woke_price::maps::{count, num};
 use woke_ui::beside::Beside as _;
 use woke_ui::look;
 use woke_ui::places::Placed as _;
@@ -16,12 +16,14 @@ use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
 use woke_ui::widgets::{chip, tip};
 
-const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- Press a mod to go round: want it, don't want it, off. The tick and the crossed circle do the same.\n- The cross takes the line away.\n- **High value** mods start in the search on every tablet you check. Point at a mod to make it one. Press the chip to stop.\n- **Tablet needs** finds tablets with some of your mods. Press a number or scroll over it.\n- **Save this search** keeps the type, the uses and every line. Lines that are off stay too.";
+const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- **Must**: every tablet found has it. **Any**: it is one of a group, and you pick how many of the group a tablet needs. **Never**: no tablet found has it.\n- Press a mod to go round: Must, Any, Never, off. Its three buttons do the same.\n- The cross takes the line away.\n- **High value** mods start in the search on every tablet you check. Point at a mod to make it one. Press the chip to stop.\n- **Tablet needs** finds tablets with some of your mods. Press a number or scroll over it.\n- **Save this search** keeps the type, the uses and every line. Lines that are off stay too.";
 const NEAR: f32 = 26.;
 const LIST: f32 = 230.;
 
-/// The box's list of mods, and what is typed over it.
+/// The box's list of mods while it is open, and what is typed over it.
 pub(crate) struct Finder { pub field: Entity<Field>, _events: Subscription, pub items: Rc<Vec<Item>>, by: Option<(String, Option<usize>, Vec<String>)>, state: ListState }
+#[cfg(test)]
+impl Finder { pub fn scrolled(&self) -> gpui::Pixels { -self.state.scroll_px_offset_for_scrollbar().y } }
 
 fn icon_of(kind: Option<usize>) -> Option<&'static str> { kind.map(|k| tablet::TYPES[k].0) }
 
@@ -35,7 +37,7 @@ impl Panel {
         Some(kit.maps.change(|set| f(strip, &mut at, set)))
     }
     /// `moves`: its lines may stand elsewhere after it, so their number boxes are made anew.
-    fn tablet_step(&mut self, moves: bool, cx: &mut Context<Self>, f: impl FnOnce(&mut Strip, &mut At, &mut MapMods)) {
+    pub(crate) fn tablet_step(&mut self, moves: bool, cx: &mut Context<Self>, f: impl FnOnce(&mut Strip, &mut At, &mut MapMods)) {
         self.tablet_edit(f);
         if moves { self.boxes.retain(|b, _| !matches!(b, NumberBox::Add(_))) }
         self.changed(cx);
@@ -93,10 +95,12 @@ impl Panel {
         for (words, id, lines) in [("On this tablet", "tablet-own", &f.own), ("Added", "tablet-added", &f.added)] {
             if lines.is_empty() { continue }
             let rows: Vec<AnyElement> = lines.iter().map(|l| self.tablet_line(l, window, cx)).collect();
-            zone = zone.child(div().seen(id).flex().flex_col().gap(px(3.)).child(div().flex().items_end().justify_between().pr(px(24.)).child(heading(words, GOLD)).child(two_names())).children(rows));
+            zone = zone.child(div().seen(id).flex().flex_col().gap(px(3.)).child(div().flex().items_end().justify_between().pr(px(24.)).child(heading(words, GOLD)).child(three_names())).children(rows));
         }
         zone = zone.child(self.tablet_need(&f, cx)).children(tablet::too_many(&f).map(|t| div().seen("tablet-too-many").text_size(SM).text_color(DIM).child(t)));
-        Some(zone.child(self.tablet_list(&f, window, cx)).into_any_element())
+        let zone = zone.child(self.tablet_list(&f, window, cx));
+        // As a map's: a press in the box, or in a menu that hangs out of it, keeps the list open.
+        Some(if self.maps.finder.is_some() { zone.shuts_beside(cx, |this, _| this.maps.menu.is_none() && this.maps.finder.take().is_some()).into_any_element() } else { zone.into_any_element() })
     }
 
     fn tablet_saved(&mut self, f: &Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -205,20 +209,20 @@ impl Panel {
     }
     /// What a line of the box and one of the list share.
     #[allow(clippy::too_many_arguments)]
-    fn tablet_row(&self, id: (&'static str, usize), text: String, prefix: Option<bool>, now: State, waits: bool, listed: Option<usize>, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+    fn tablet_row(&self, id: (&'static str, usize), text: String, prefix: Option<bool>, now: Want, waits: bool, listed: Option<usize>, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let (key, rating) = self.tablet_rating(listed);
         let keeps = self.keeps();
-        let tint = match now { State::Has => Some(UP), State::Not => Some(DOWN), State::Any => None };
+        let tint = match now { Want::Must => Some(UP), Want::Some => Some(ACCENT), Want::Never => Some(DOWN), Want::Off => None };
         let edge = match rating { Rating::Deadly => DOWN, Rating::Warn => WARN, _ => LINE_STRONG };
         let head = match prefix { Some(true) => "Prefix", Some(false) => "Suffix", None => "Tablet mod" };
-        let mut notes = vec!["Press to go round: want it, don't want it, off".to_owned()];
+        let mut notes = vec!["Press to go round: Must, Any, Never, off".to_owned()];
         if keeps && key.is_some() { notes.push(if rating == Rating::Ok { "Right-click to rate it".into() } else { format!("Rated {}. Right-click to change it.", rating_word(rating)) }) }
         let rated = key.clone().filter(|_| keeps);
         div().seen(id).group("tablet-mod").flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(4.)).py(px(2.)).min_h(px(23.)).text_size(MD).line_height(px(17.)).border_l(px(3.)).border_color(tint.unwrap_or(edge)).cursor(woke_ui::cursors::ROW)
             .map(|d| match tint { Some(t) => d.bg(faint(t, 0.13)), None => d.hover(|s| s.bg(CHIP_GROUND)) })
             .child(div().flex_none().w(px(9.)).num(XS).text_color(DIM).child(match prefix { Some(true) => "P", Some(false) => "S", None => "" }))
             .child(div().relative().flex_1().min_w_0().flex().flex_wrap().items_center().gap_x(px(6.))
-                .child(div().min_w_0().text_color(if waits { DIM } else { FG }).when(now == State::Not, |d| d.line_through()).id(("tablet-text", id.1 + if id.0 == "tablet-listed" { 1000 } else { 0 })).tooltip(mod_tip(head, &text, notes)).child(text.replace('\n', ", ")))
+                .child(div().min_w_0().text_color(if waits { DIM } else { FG }).when(now == Want::Never, |d| d.line_through()).id(("tablet-text", id.1 + if id.0 == "tablet-listed" { 1000 } else { 0 })).tooltip(mod_tip(head, &text, notes)).child(text.replace('\n', ", ")))
                 .children(rated.clone().map(|k| self.high_chip(id.1 + if id.0 == "tablet-listed" { 1000 } else { 0 }, k, rating, cx))))
             .when_some(rated, |d, key| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
@@ -228,38 +232,57 @@ impl Panel {
     }
     fn tablet_line(&mut self, l: &Line, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let i = l.at;
-        let least = (l.number && l.state != State::Not).then(|| self.box_of(NumberBox::Add(AddBox::Min(i)), "any", if l.state == State::Has { ACCENT } else { DIM }, window, cx));
-        self.tablet_row(("tablet-mod", i), l.text.clone(), l.prefix, l.state, l.state == State::Any, l.listed, cx)
+        let least = (l.number && l.state != Want::Never).then(|| self.box_of(NumberBox::Add(AddBox::Min(i)), "any", if l.state == Want::Off { DIM } else { ACCENT }, window, cx));
+        self.tablet_row(("tablet-mod", i), l.text.clone(), l.prefix, l.state, l.state == Want::Off, l.listed, cx)
             .on_click(cx.listener(move |this, _, _, cx| this.press_tablet(i, cx)))
             .children(least.map(|b| div().seen(("tablet-min", i)).flex().flex_none().items_center().gap(px(2.)).num(SM).text_color(DIM).tooltip(tip("At least this much. Drag it, type or scroll.")).child("\u{2265}")
                 .child(b.w(look::tall(36.)).h(look::tall(18.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(ZONE)).on_click(|_, _, cx| cx.stop_propagation())))
-            .child(self.two_buttons(("tablet-set", i), l.state, cx, move |this, to, cx| this.tablet_step(false, cx, |s, at, _| s.set(at, i, to))))
+            .child(self.three_buttons(("tablet-set", i), l.state, cx, move |this, to, cx| this.tablet_step(false, cx, |s, at, _| s.set(at, i, to))))
             .child(div().seen(("tablet-drop", i)).flex().flex_none().items_center().justify_center().w(px(18.)).h(px(19.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).tooltip(tip("Take this line away")).child(icon('\u{f00d}', px(11.)))
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.drop_tablet(i, cx) })))
             .into_any_element()
     }
+    fn three_buttons(&self, id: (&'static str, usize), now: Want, cx: &mut Context<Self>, set: impl Fn(&mut Panel, Want, &mut Context<Panel>) + Clone + 'static) -> AnyElement {
+        div().flex().flex_none().gap(px(4.)).children([
+            (Want::Must, '\u{f00c}', UP, "Must: every tablet found has this mod"),
+            (Want::Some, '\u{f03a}', ACCENT, "Any: one of a group. You pick how many of the group a tablet needs."),
+            (Want::Never, '\u{f05e}', DOWN, "Never: no tablet found has this mod"),
+        ].into_iter().enumerate().map(|(n, (to, sign, ink, title))| {
+            let (on, set) = (now == to, set.clone());
+            div().seen((id.0, id.1 * 3 + n)).flex().flex_none().items_center().justify_center().w(px(24.)).h(px(19.)).border_1().rounded(px(2.)).cursor_pointer()
+                .map(|d| if on { d.border_color(ink).bg(faint(ink, 0.45)).text_color(FG) } else { d.border_color(LINE_STRONG).bg(RAISED).text_color(ink).hover(move |s| s.border_color(ink).bg(faint(ink, 0.16))) })
+                .tooltip(tip(if on { "Click to switch it off" } else { title })).child(icon(sign, px(11.)))
+                .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); set(this, if on { Want::Off } else { to }, cx) }))
+        })).into_any_element()
+    }
     fn tablet_need(&self, f: &Facts, cx: &mut Context<Self>) -> AnyElement {
-        let words = |s: &'static str| div().seen("tablet-need").min_h(look::tall(22.)).flex().items_center().text_size(MD).text_color(DIM).child(s).into_any_element();
-        match f.wanted { 0 => return words("No mods picked yet."), 1 => return words("Shows tablets with this 1 mod."), _ => {} }
-        div().seen("tablet-need").flex().items_center().gap(px(6.)).text_size(MD).child("Tablet needs")
-            .child(segment().placed("tablet-count").children((1..=f.room).map(|n| div().seen(("tablet-count", n)).px(px(8.)).py(px(1.)).num(SM).cursor_pointer().when(n > 1, |d| d.border_l_1().border_color(LINE))
-                .map(|d| if n == f.need { d.bg(ACCENT_SOFT).text_color(FG) } else { d.text_color(DIM).hover(|s| s.text_color(FG)) }).child(if n == f.wanted { "All".to_owned() } else { n.to_string() })
+        let words = |s: String| div().seen("tablet-need").min_h(look::tall(22.)).flex().items_center().text_size(MD).text_color(DIM).child(s).into_any_element();
+        match (f.some, f.must) {
+            (0, 0) => return words("No mods picked yet.".into()),
+            (0, 1) => return words("Shows tablets with your 1 Must mod.".into()),
+            (0, n) => return words(format!("Shows tablets with all {n} Must mods.")),
+            _ => {}
+        }
+        let first = match f.must { 0 => "Tablet needs".to_owned(), n => format!("{} and at least", count(n, "Must mod", "Must mods")) };
+        div().seen("tablet-need").flex().items_center().gap(px(6.)).text_size(MD).child(first)
+            .child(segment().placed("tablet-count").children((1..=f.room.max(1)).map(|n| div().seen(("tablet-count", n)).px(px(8.)).py(px(1.)).num(SM).cursor_pointer().when(n > 1, |d| d.border_l_1().border_color(LINE))
+                .map(|d| if n == f.need { d.bg(ACCENT_SOFT).text_color(FG) } else { d.text_color(DIM).hover(|s| s.text_color(FG)) }).child(n.to_string())
                 .on_click(cx.listener(move |this, _, _, cx| this.tablet_step(false, cx, |s, at, _| s.set_need(at, n))))))
                 .on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| {
                     cx.stop_propagation();
                     let y: f32 = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
                     if y != 0. { this.tablet_step(false, cx, |s, at, _| s.step_need(at, y > 0.)) }
                 })))
-            .child(format!("of my {} mods", f.wanted)).into_any_element()
+            .child(format!("of {}", count(f.some, "Any mod", "Any mods"))).into_any_element()
     }
 
     // ---- the list ----
 
     fn tablet_list(&mut self, f: &Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let line = || div().seen("tablet-find").relative().children(super::flash::mark("add-mod")).flex().items_center().gap(px(6.)).h(look::tall(26.)).px(px(8.)).border_1().rounded(px(2.)).num(MD);
         if self.maps.finder.is_none() {
-            let field = cx.new(|cx| Field::new("Add a mod\u{2026}", window, cx));
-            let events = cx.subscribe(&field, |_: &mut Panel, _, _: &FieldEvent, cx| cx.notify());
-            self.maps.finder = Some(Finder { field, _events: events, items: Rc::default(), by: None, state: ListState::new(0, ListAlignment::Top, px(200.)) });
+            return line().border_dashed().border_color(LINE_STRONG).text_color(DIM).italic().cursor_pointer().hover(|s| s.text_color(FG).border_color(ACCENT)).child("+ Add a mod\u{2026}")
+                .on_click(cx.listener(|this, _, w, cx| this.open_finder(w, cx))).into_any_element();
         }
         let Some(all) = self.kit.maps.tablets(&self.data) else { return div().into_any_element() };
         let set = self.kit.maps.set();
@@ -276,26 +299,45 @@ impl Panel {
         let (field, items, state) = (p.field.clone(), p.items.clone(), p.state.clone());
         let (n, me) = (items.len(), cx.entity().downgrade());
         let body = if n == 0 { div().px(px(6.)).py(px(4.)).text_size(MD).text_color(DIM).child("No mod like that on this type.").into_any_element() } else {
-            div().h(px((n as f32 * NEAR).min(LIST))).flex().flex_col().child(list(state, move |i, _, cx| {
+            holds_wheel(&state.clone(), div()).h(px((n as f32 * NEAR).min(LIST))).flex().flex_col().child(list(state, move |i, _, cx| {
                 let Some(it) = items.get(i).cloned() else { return div().into_any_element() };
                 me.update(cx, |this, cx| this.tablet_listed(&it, i == 0, cx)).unwrap_or_else(|_| div().into_any_element())
             }).flex_1().min_h_0()).into_any_element()
         };
         let lit = field.read(cx).is_focused(window);
         div().seen("tablet-list").flex().flex_col()
-            .child(div().seen("tablet-find").relative().children(super::flash::mark("add-mod")).flex().items_center().gap(px(6.)).h(look::tall(26.)).px(px(8.)).border_1().border_color(if lit { ACCENT } else { GOLD_FADE }).rounded(px(2.)).num(MD)
-                .child(icon('\u{2b}', px(10.)).text_color(GOLD)).child(div().flex_1().min_w_0().child(field)))
-            .child(div().p(px(6.)).border_1().border_t_0().border_color(GOLD_FADE).child(body)).into_any_element()
+            .child(line().border_color(if lit { ACCENT } else { GOLD_FADE })
+                .child(icon('\u{2b}', px(10.)).text_color(GOLD)).child(div().flex_1().min_w_0().child(field))
+                .child(div().seen("tablet-shut").flex_none().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).tooltip(tip("Close the list")).child(icon('\u{f00d}', px(12.))).on_click(cx.listener(|this, _, _, cx| { this.maps.finder = None; cx.notify() }))))
+            .child(div().p(px(6.)).border_1().border_t_0().border_color(GOLD_FADE).when(n > 0, |d| d.child(div().flex().justify_end().pr(px(15.)).child(three_names()))).child(body)).into_any_element()
+    }
+    pub(crate) fn open_finder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let field = cx.new(|cx| Field::new("Type to narrow the list\u{2026}", window, cx));
+        let events = cx.subscribe(&field, |_: &mut Panel, _, _: &FieldEvent, cx| cx.notify());
+        window.focus(&gpui::Focusable::focus_handle(&field, cx), cx);
+        self.maps.finder = Some(Finder { field, _events: events, items: Rc::default(), by: None, state: ListState::new(0, ListAlignment::Top, px(200.)) });
+        cx.notify();
+    }
+    /// For off-screen drawing: `must=Rarity`, `any=Pack Size`, `need=2`, `list`.
+    pub(crate) fn tablet_steps(&mut self, what: &str, text: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let to = match what {
+            "must" => Want::Must, "any" => Want::Some, "never" => Want::Never, "off" => Want::Off,
+            "need" => { if let Ok(n) = text.parse() { self.tablet_step(false, cx, |s, at, _| s.set_need(at, n)) } return true }
+            "list" => { self.open_finder(window, cx); return true }
+            _ => return false,
+        };
+        match self.kit.maps.tablets(&self.data).and_then(|all| all.mods.iter().position(|m| m.text.contains(text))) { Some(i) => self.put_tablet(i, to, cx), None => self.say(format!("no such mod: {text}"), cx) }
+        true
     }
     fn tablet_listed(&mut self, it: &Item, first: bool, cx: &mut Context<Self>) -> AnyElement {
         let i = match it { Item::Head(h) => return div().pt(px(if first { 0. } else { 7. })).pb(px(2.)).label(MD).text_color(GOLD).child(h.clone()).into_any_element(), Item::Mod(i) => *i };
         let Some(m) = self.kit.maps.tablets(&self.data).map(|all| all.mods[i].clone()) else { return div().into_any_element() };
-        let now = self.tablet_edit(|s, at, _| s.state_of(at, i)).flatten().unwrap_or(State::Any);
+        let now = self.tablet_edit(|s, at, _| s.state_of(at, i)).flatten().unwrap_or(Want::Off);
         div().w_full().pb(px(2.)).child(self.tablet_row(("tablet-listed", i), m.text.clone(), Some(m.prefix), now, false, Some(i), cx)
             .on_click(cx.listener(move |this, _, _, cx| this.put_tablet(i, now.next(), cx)))
-            .child(self.two_buttons(("tablet-put", i), now, cx, move |this, to, cx| this.put_tablet(i, to, cx)))).into_any_element()
+            .child(self.three_buttons(("tablet-put", i), now, cx, move |this, to, cx| this.put_tablet(i, to, cx)))).into_any_element()
     }
     pub(crate) fn press_tablet(&mut self, i: usize, cx: &mut Context<Self>) { self.tablet_step(false, cx, |s, at, _| s.press(at, i)) }
     pub(crate) fn drop_tablet(&mut self, i: usize, cx: &mut Context<Self>) { self.tablet_step(true, cx, |s, at, _| s.remove(at, i)) }
-    pub(crate) fn put_tablet(&mut self, listed: usize, to: State, cx: &mut Context<Self>) { self.tablet_step(true, cx, |s, at, _| s.put_listed(at, listed, to)) }
+    pub(crate) fn put_tablet(&mut self, listed: usize, to: Want, cx: &mut Context<Self>) { self.tablet_step(true, cx, |s, at, _| s.put_listed(at, listed, to)) }
 }
