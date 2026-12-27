@@ -339,7 +339,7 @@ impl SettingsWindow {
             let s = &docs.settings;
             let mut uses = vec![];
             if needs("poll") || needs("prices") { uses.push(Use { label: "League", value: of(if poe2 { &s["woke"]["poe2"]["leagueId"] } else { &s["leagueId"] }), page: "game", warn: false }) }
-            if needs("account") { let a = of(&s["accountName"]); uses.push(Use { label: "Account name", warn: a.is_none(), value: a.or(Some("not set".into())), page: "game" }) }
+            if needs("account") { let a = of(&s["accountName"]).or_else(|| Some(pages::signed_name(&docs.facts).to_string()).filter(|n| !n.is_empty())); uses.push(Use { label: "Account name", warn: a.is_none(), value: a.or(Some("not set".into())), page: "game" }) }
             if needs("log") { uses.push(Use { label: "Game log", value: Some(if of(if poe2 { &s["woke"]["poe2"]["clientLog"] } else { &s["clientLog"] }).is_some() { "set" } else { "automatic" }.into()), page: "game", warn: false }) }
             if needs("ocr") { uses.push(Use { label: "Screen reading", value: None, page: "screen", warn: false }) }
             if needs("hotkeys") { uses.push(Use { label: "Hotkeys", value: None, page: "hotkeys", warn: false }) }

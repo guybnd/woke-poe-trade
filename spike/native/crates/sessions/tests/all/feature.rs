@@ -149,6 +149,8 @@ fn an_evening_with_the_app_closed_and_then_a_map() {
         all.log_lines("a", &[ago(0, &area(id, level, 99)), ago(0, name)], line_time, 10);
         let s = until("the live map", &h, |s| s.live.is_some() && s.deaths.runs.len() == 1);
         assert_eq!(s.live.as_ref().unwrap().maps.len(), 1);
+        // So that its profit can be said in divines.
+        assert_eq!(s.live.as_ref().unwrap().divine, Some(150.));
         assert!(s.deaths.runs[0].by_tier || !two);
         // Every map saved comes in with the older ones while Map history is open.
         h.act(Do::History(true));

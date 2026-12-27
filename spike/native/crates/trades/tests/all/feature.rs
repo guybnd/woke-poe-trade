@@ -521,6 +521,8 @@ fn one_click_says_that_it_is_too_cheap(g: Game) {
     assert_eq!(c.own.as_ref().map(|w| (w.id.as_str(), w.price.clone())), Some(("own", Some((15., unit.to_string())))));
     let q = asked.lock().unwrap().clone();
     assert_eq!(q.len(), 2, "one for your listing, one for the like of it");
+    // Without the account it finds anybody's of that base.
+    assert_eq!(q[0]["query"]["filters"]["trade_filters"]["filters"]["account"]["input"], "me#1");
     assert!(q[1].to_string().contains("pseudo_total_life"), "by its mods: {}", q[1]);
     // One step under the cheapest, in divines from one up.
     let better = if g == Game::Poe2 { (1.5, "divine") } else { (47., "chaos") };

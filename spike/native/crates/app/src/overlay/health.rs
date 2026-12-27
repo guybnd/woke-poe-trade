@@ -20,11 +20,12 @@ const FIRST_LOOK: Duration = Duration::from_secs(30);
 const AGAIN: Duration = Duration::from_secs(60);
 
 fn ask(host: &Host, op: &str) -> Option<Value> { host.ask(op, &Value::Null)?.ok().and_then(|t| serde_json::from_str(&t).ok()) }
-fn is_signed(host: &Host) -> bool { host.reader() && ask(host, "stash-auth-status").is_some_and(|v| v["signedIn"] == true) }
+/// The account signed in to pathofexile.com.
+fn account(host: &Host) -> Option<String> { ask(host, "stash-auth-status").filter(|v| host.reader() && v["signedIn"] == true)?["account"].as_str().map(Into::into) }
 
 #[derive(Default)]
 pub(super) struct Health {
-    failed: Vec<String>, files: Option<Files>, said: Vec<Value>, builds: bool, build: Option<String>, signed: Option<bool>,
+    failed: Vec<String>, files: Option<Files>, said: Vec<Value>, builds: bool, build: Option<String>, signed: Option<bool>, pub(super) account: Option<String>,
     /// Its icons are made anew, and it is, for each game that starts: the old one's looks end with it.
     _watch: Option<[Task<()>; 2]>,
 }
@@ -32,7 +33,7 @@ pub(super) struct Health {
 impl Overlay {
     /// The icons were made anew: they know nothing yet.
     pub(super) fn health_anew(&mut self, cx: &mut Context<Self>) {
-        self.health = Health { failed: std::mem::take(&mut self.health.failed), ..Health::default() };
+        self.health = Health { failed: std::mem::take(&mut self.health.failed), account: self.health.account.take(), ..Health::default() };
         // The build in use can go, or come back, at any time.
         let rings = self.host.features.get::<Builds>().map(|h| h.watch());
         let builds = cx.spawn(async move |this, cx| if let Some(mut rings) = rings {
@@ -47,13 +48,14 @@ impl Overlay {
             loop {
                 cx.background_executor().timer(wait).await;
                 let Ok(host) = this.update(cx, |this, _| this.host.clone()) else { return };
-                let (files, is) = cx.background_spawn(async move {
+                let (files, who) = cx.background_spawn(async move {
                     let files = late.then(|| ask(&host, "game-files")).flatten();
-                    (files.map(|f| Files { log: f["log"].is_string(), config: f["config"].is_string() }), is_signed(&host))
+                    (files.map(|f| Files { log: f["log"].is_string(), config: f["config"].is_string() }), account(&host))
                 }).await;
                 let there = this.update(cx, |this, cx| {
                     if files.is_some() { this.health.files = files }
-                    this.signed(is, cx);
+                    this.signed(who.is_some(), cx);
+                    this.account_is(who, cx);
                     this.see_health(cx);
                 });
                 if there.is_err() { return }
@@ -66,6 +68,12 @@ impl Overlay {
     /// Who is signed in decides the day's line of What's new, which waits for it.
     pub(super) fn signed(&mut self, is: bool, cx: &mut Context<Self>) {
         if self.health.signed.replace(is) != Some(is) { self.play.icons.update(cx, |p, cx| p.tell("whats-new", "signed", &is.into(), cx)) }
+    }
+    /// Your own listings are known by it, where Settings has no other name.
+    pub(super) fn account_is(&mut self, who: Option<String>, cx: &mut Context<Self>) {
+        if self.health.account == who { return }
+        self.health.account = who;
+        self.apply_choices(cx)
     }
     /// Whether there are PoB builds, and why the one in use can't be read. Nothing of the other game's, nor of a
     /// tool that is off: the feature hears of both a little later.

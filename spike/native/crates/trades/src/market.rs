@@ -87,7 +87,7 @@ pub struct Ask<'a> { pub client: &'a Client, pub data: &'a GameData, /** The gam
 const PAGE: usize = 10;
 /// In seconds.
 const SHORT: f64 = 15.;
-const NO_ACCOUNT: &str = "Set your account name in Settings to find your listing";
+const NO_ACCOUNT: &str = "Sign in to pathofexile.com, or set your account name in Settings, to find your listing";
 const NOT_FOUND: &str = "Couldn't find your listing on the trade site";
 
 /// The base in a whisper's words, the longest that is one.

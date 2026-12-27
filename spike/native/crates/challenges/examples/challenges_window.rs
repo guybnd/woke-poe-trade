@@ -34,7 +34,7 @@ impl App for Fake {
         let all = self.all.get().unwrap().clone();
         std::thread::spawn(move || if let Some(a) = all.upgrade() { a.settings(&|_| true) });
     }
-    fn ask(&self, _: Option<Game>, op: &str, _: &Value) -> Asked { panic!("{op}") }
+    fn ask(&self, _: Option<Game>, op: &str, _: &Value) -> Asked { Err(format!("{op}: not here")) }
     fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
     fn chat(&self, _: &str) -> u32 { 0 }
     fn search_stash(&self, _: &str) {}

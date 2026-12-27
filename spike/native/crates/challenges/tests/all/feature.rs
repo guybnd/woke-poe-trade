@@ -9,7 +9,7 @@ use woke_feature::*;
 use woke_settings::Game;
 
 #[derive(Default)]
-struct Fake { settings: Mutex<Arc<Value>>, saves: Mutex<u32>, links: Mutex<Vec<String>>, opened: Mutex<u32> }
+struct Fake { settings: Mutex<Arc<Value>>, saves: Mutex<u32>, links: Mutex<Vec<String>>, opened: Mutex<u32>, signed: Mutex<Option<String>> }
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) {
@@ -19,7 +19,11 @@ impl App for Fake {
         *self.saves.lock().unwrap() += 1;
         *s = Arc::new(v)
     }
-    fn ask(&self, _: Option<Game>, op: &str, _: &Value) -> Asked { panic!("asked for {op}") }
+    fn ask(&self, _: Option<Game>, op: &str, _: &Value) -> Asked {
+        assert_eq!(op, "stash-auth-status");
+        let who = self.signed.lock().unwrap().clone();
+        Ok(json!({ "signedIn": who.is_some(), "account": who }).to_string())
+    }
     fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
     fn chat(&self, _: &str) -> u32 { panic!("chat") }
     fn search_stash(&self, _: &str) {}
@@ -31,8 +35,10 @@ impl App for Fake {
     fn log(&self, line: &str) { panic!("{line}") }
 }
 struct Run { app: Arc<Fake>, all: Features, h: Handle<Challenges> }
-fn run(account: &str, synced: Value) -> Run {
+fn run(account: &str, synced: Value) -> Run { run_as(None, account, synced) }
+fn run_as(signed: Option<&str>, account: &str, synced: Value) -> Run {
     let app = Arc::<Fake>::default();
+    *app.signed.lock().unwrap() = signed.map(Into::into);
     *app.settings.lock().unwrap() = Arc::new(json!({ "accountName": account, "widgets": [{ "wmId": 1, "wmType": "price-check" }, { "wmId": 5, "wmType": KIND, "url": "", "lastSynced": synced, "later": "kept" }] }));
     let all = Features::new(app.clone(), Played::new(Game::Poe1, "Hardcore Mirage"));
     let h = all.add(Challenges::default);
@@ -105,6 +111,26 @@ fn a_sync_ticks_once_and_keeps_the_count() {
     r.until("nothing to tick", |s| s.ticks.is_none());
     assert_eq!(r.act(Do::HideDone(true)).hide_done, true);
     assert_eq!(r.entry()["wokeSizes"], json!({ "browser": { "w": 704.0, "h": 700.0 } }));
+}
+#[test]
+fn signed_in_no_name_has_to_be_typed() {
+    let r = run_as(Some("Me#1"), "", json!(1.0));
+    let read = |of: &str| {
+        let end = Instant::now() + Duration::from_secs(60);
+        // The answer to who is signed in comes a little after the start.
+        while r.act(Do::Sync).reads.as_ref().is_none_or(|(url, _)| !url.contains(of)) { assert!(Instant::now() < end, "{of}") }
+    };
+    read("Me");
+    // One typed goes before it.
+    r.app.change(&mut |s| s["accountName"] = "Typed#2".into());
+    r.all.settings(&|k| k == KIND);
+    read("Typed");
+    // Signed out, with none typed: nobody's.
+    r.app.change(&mut |s| s["accountName"] = "".into());
+    r.all.settings(&|k| k == KIND);
+    r.all.told("stash-reader", &json!({ "account": null }));
+    r.until("nobody's", |s| s.reads.is_none());
+    assert_eq!(r.act(Do::Sync).problem, Some(Problem::NoAccount));
 }
 #[test]
 fn what_can_go_wrong() {

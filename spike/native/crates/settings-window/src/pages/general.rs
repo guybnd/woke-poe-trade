@@ -101,12 +101,16 @@ pub fn game(poe2: bool) -> Page {
         ])
         .part("Character", vec![
             Row::text("follow", "Follow character", follow, "Latest from Client.txt").whole().hint(format!("The campaign guide and run timer follow this {}character's level-ups. Empty: whoever you played last.", if poe2 { "Path of Exile 2 " } else { "" })),
-            Row::text("account", "Account name", all("accountName"), "Account name").whole().hint(if poe2 { "Highlights your own listings in price check." } else { "Highlights your own listings in price check, and syncs the challenge guide from your public profile." }),
+            account_name("Account name").hint(if poe2 { "Highlights your own listings in price check. Empty: the account you're signed in with." } else { "Highlights your own listings in price check, and syncs the challenge guide from your public profile. Empty: the account you're signed in with." }),
         ])
         .part("Per hour", vec![Row::pick("time", "Time counted", time, "play", picks(&[("play", "Play"), ("hub", "+ Hideout"), ("all", "All")]))
             .hint(format!("Used by {}Sessions and [[Ctrl + Space]].\n- **Play**: maps and other areas.\n- **+ Hideout**: hideout and town too.\n- **All**: AFK and the game closed too.", if poe2 { "" } else { "Net worth, strategy runs, " }))])
         .part("Stash reader", vec![sign_in()]).when(|see| see.on(&app("stashReader"))).ask("stash-auth-status", json!({ "verify": true }))
 }
+/// Who is signed in to pathofexile.com, as the page asked; empty when nobody is.
+pub(crate) fn signed_name(facts: &Value) -> &str { let who = &facts["asked"]["stash-auth-status"]; if who["signedIn"] == true { text(&who["account"]) } else { "" } }
+/// Left empty, the account you're signed in with counts, and stands there.
+pub(super) fn account_name(like: &'static str) -> Row { Row::text("account", "Account name", all("accountName"), like).whole().stands(|see| signed_name(see.facts()).into()) }
 const TERMS: &str = "It uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared.";
 const SIGNED: &str = "Signs in inside the app. The login stays in the app's own store and is never shown or copied.";
 pub(super) fn sign_in() -> Row {
@@ -346,7 +350,7 @@ pub fn price_check(poe2: bool) -> Page {
     let (quick, locked) = (key("hotkey"), key("hotkeyLocked"));
     let hold = |see: &See| see.other("price-check")["hotkeyHold"].as_str().unwrap_or("Ctrl").to_string();
     let mut out = Page::new("")
-        .part("League and account", vec![game(poe2).parts.remove(0).rows.remove(0), Row::text("account", "Account name", all("accountName"), "Account name").whole()])
+        .part("League and account", vec![game(poe2).parts.remove(0).rows.remove(0), account_name("Account name")]).ask("stash-auth-status", json!({}))
         .part("Search", vec![
             Row::pick("rares", "Mods ticked on rares", p("wokeRareAutoTick"), "wanted", picks(&[("wanted", "Best mods"), ("off", "None")])).hint("Best mods ticks up to 4 mods buyers look for on that kind of gear. None starts every rare with nothing ticked. Right-click a mod for Always tick or Never tick."),
             Row::number("range", "Fill stat values", p("searchStatRange"), 10., (0., 50.), "% around the roll").hint("0 searches for the exact value.").beside(button("Exact value", Do::Change(Doc::All, Rc::new(|v, x| of_first("price-check", "searchStatRange").write(v, 0.into(), x)))).off(|see| see.other("price-check")["searchStatRange"] == 0)),
