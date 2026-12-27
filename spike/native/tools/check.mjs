@@ -27,7 +27,7 @@ import { note } from './times.mjs'
 import { alike } from './test/png.mjs'
 import { asked, onGithub, stopGithub } from './github.mjs'
 import { compiled, devbox, onDevbox, programsFor } from './devbox.mjs'
-import { canRun, madeFrom, outOfDate } from './dock-data.mjs'
+import { looks, wrong } from './ready.mjs'
 import { args as scriptArgs, failed as failedOf, runnerTests } from './script-tests.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -110,7 +110,7 @@ export const passing = (modules, bad) => modules.filter(m => !bad.some(t => path
 export function left (which, was, all = modules()) {
   const { files, a, done, base } = picked(which, all, was)
   const skip = a.tests.filter(m => done.has(m) || (ONLY_WINDOWS.includes(m) && done.has(`${m}@windows`)))
-  return { base, need: onWindows(files, a.tests).filter(m => !done.has(m) && !done.has(`${m}@windows`)), skip, nothing: skip.length > 0 && skip.length === a.tests.length && !madeFrom(files) && !runnerTests(files).length }
+  return { base, need: onWindows(files, a.tests).filter(m => !done.has(m) && !done.has(`${m}@windows`)), skip, nothing: skip.length > 0 && skip.length === a.tests.length && !looks(files).length && !runnerTests(files).length }
 }
 
 async function main (argv) {
@@ -176,24 +176,25 @@ async function check (argv) {
   // For joining all that a merge tests, in one go. Not what passed here before and nothing since could change.
   const wanted = !joined && a.changed.length ? a.changed : a.tests, here = (windows ?? wanted).filter(runsHere), which = here.filter(m => !done.has(m))
   if (!windows && here.length < wanted.length) console.log(`Not tested here: ${wanted.filter(m => !runsHere(m)).join(', ')}, whose tests need Windows. join.mjs has them run there.`)
-  if (!windows && madeFrom(files)) {
-    const old = canRun() ? await outOfDate(run) : 'The toolbar\'s data has to be compared, and renderer/node_modules isn\'t here: node tools/check.mjs --devbox does it.'
-    if (old) { console.log(old); return 1 }
-    console.log('The toolbar\'s data matches the website\'s code.')
-  }
+  // What a release would stop for.
+  const look = windows ? [] : looks(files, joined), first = await wrong(look.filter(l => l.before), run)
+  if (first) { console.log(first); return 1 }
+  const end = new AbortController(), seen = wrong(look.filter(l => !l.before), (file, args, how) => run(file, args, { ...how, signal: end.signal })).then(bad => ({ bad, ms: Date.now() - from }))
+  const amiss = async () => { const { bad } = await seen; if (bad) console.log(`\n${bad}`); return bad ? 1 : 0 }
   const scripts = windows ? [] : runnerTests(files)
   if (scripts.length) {
     const r = await run(process.execPath, scriptArgs(scripts))
     console.log(`${r.code ? `${failedOf(r.out) || r.out.slice(-30).join('\n')}\nFAILED` : 'Fine'} in ${Math.round(r.ms / 1000)} s: ${scripts.join(', ')}`)
-    if (r.code) return 1
+    if (r.code) { end.abort(); return 1 }
   }
   if (windows && (!here.length || here.some(m => !all[m]))) { console.log(`NOTHING WAS TESTED: --windows needs modules by name, not "${windows}".`); return 1 }
-  if (!wanted.length && !windows) { console.log('No module changed: nothing to check.'); return 0 }
+  if (!wanted.length && !windows) { console.log(`No module changed: nothing to ${look.length ? `compile. Looked at: ${look.map(l => l.name).join(', ')}` : 'check'}.`); return amiss() }
   if (which.length < here.length) console.log(`Passed already: ${here.filter(m => done.has(m)).join(', ')}`)
   // Compiled on the devbox already (built.mjs).
   const ready = windows && unpack(native)
   if (ready && which.some(m => !ready.some(p => path.basename(p.dir) === m))) { console.log(`NOTHING WAS TESTED: the packet has no program of ${which.filter(m => !ready.some(p => path.basename(p.dir) === m))}.`); return 1 }
   const lines = [], said = [], build = !which.length || ready ? { code: 0, out: [], ms: 0 } : await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
+  if (build.code) end.abort()
   if ([3, 4].includes(build.code)) { console.log(said.filter(l => /Path of Exile|for the PC/.test(l)).at(-1) ?? 'The PC is busy.'); return build.code }
   if (build.out.some(l => l.includes('ENOENT'))) { console.log('cargo was not found: source env.sh first.'); return 1 }
   if (build.code) { console.log(errors(said).join('\n\n') || said.slice(-20).join('\n')); console.log(`\nThe build FAILED after ${s(build.ms).trim()}.`); return 1 }
@@ -207,22 +208,23 @@ async function check (argv) {
   const tests = Date.now() - testing
   const bad = tested.filter(t => t.code), count = tested.reduce((n, t) => n + Number(t.out.join('\n').match(/(\d+) passed/)?.[1] ?? 0), 0)
   for (const t of bad) console.log(`\n${t.name} FAILED\n${t.out.join('\n')}`)
-  const took = Date.now() - from
+  const old = await amiss(), took = Date.now() - from
   note(native, 'check', from)
   // These aren't run again as long as nothing they need is changed, also when others failed.
   const good = passing(here, bad)
   if (which.length && good.length) remember(native, was, good, onto)
-  console.log(`\n${bad.length || drawn.some(d => d.code) ? 'FAILED' : 'Fine'} in ${s(took).trim()}${took > LIMIT * 1000 ? `: more than ${LIMIT} s, say so to Guy with these times` : ''}`)
+  console.log(`\n${old || bad.length || drawn.some(d => d.code) ? 'FAILED' : 'Fine'} in ${s(took).trim()}${took > LIMIT * 1000 ? `: more than ${LIMIT} s, say so to Guy with these times` : ''}`)
   console.log(`  build    ${s(build.ms)}  ${which.join(', ')}`)
   console.log(`  tests    ${s(tests)}  ${count} passed${alone.length ? `, only when run alone: ${alone.join(', ')}` : ''}${bad.length ? `, FAILED: ${bad.map(t => t.name).join(', ')}` : ''}`)
   const slow = tested.filter(t => t.ms > 15000).sort((a, b) => b.ms - a.ms).slice(0, 4)
   if (slow.length) console.log(`           slowest: ${slow.map(t => `${path.basename(t.dir)} ${t.name} ${Math.round(t.ms / 1000)} s`).join(', ')}`)
+  if (look.length) console.log(`  release  ${s((await seen).ms)}  ${old ? 'FAILED, see above' : look.map(l => l.name).join(', ')}`)
   for (const d of drawn) {
     console.log(`  pictures ${s(d.ms)}  ${d.names.length} drawn, ${d.changed.length} look different from last time`)
     for (const n of d.changed) console.log(`           ${path.join(d.now, n + '.png')}`)
     if (d.code) console.log(d.out.join('\n'))
   }
-  if (bad.length || drawn.some(d => d.code)) return 1
+  if (old || bad.length || drawn.some(d => d.code)) return 1
   // Beside it the devbox compiles all of it for Windows.
   if (!joined || windows) return 0
   // --no-check: the devbox compiles all of it for Windows meanwhile.

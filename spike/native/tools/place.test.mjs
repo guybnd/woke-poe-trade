@@ -11,6 +11,9 @@ test('by who came first; features before clean-up, tools at once; past each othe
   const panel = one(1, 60, ['panel'], ['panel', 'app']), price = one(2, 70, ['price', 'panel'], ['price', 'panel', 'app']), dock = one(3, 80, ['dock'], ['dock', 'atlas']), tool = one(4, 55, [], []), tidy = one(9, 50, ['dock'], ['dock'], true)
   assert.deepEqual([who(panel, price, dock, tool, tidy), who(price, panel, dock, tool, tidy), who(dock, panel, price, tool, tidy)], [[], [1], []])
   assert.deepEqual(who(tidy, panel, price), [1, 2]); assert.deepEqual([who(tool, panel, price, tidy), who(one(5, 90, [], [], true), panel, tool)], [[], []])
+  // Into another release's branch: neither has the other in it.
+  const fix = { ...panel, pid: 10, since: 90, into: 'native-release-2.0.3' }
+  assert.deepEqual([who(fix, panel, price), who(price, { ...fix, since: 60 }), who(fix, { ...fix, pid: 11, since: 80 })], [[], [], [11]])
   // Built on what is ahead, though that tests something else.
   assert.deepEqual(who(one(6, 90, ['app'], ['app']), panel), [1]); assert.deepEqual(who(one(7, 90, ['*'], ['*']), dock), [3]); assert.deepEqual(who(dock, one(8, 60, ['*'], ['*'])), [8])
 })

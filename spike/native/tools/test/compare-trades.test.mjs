@@ -17,7 +17,7 @@ test('each game has its own offers and searches, none of them on the trade site'
     assert.equal(s.length, 1)
     assert.equal(list.length, 40)
     assert.ok(list.every(e => e.url.startsWith('http://127.0.0.1:')))
-    assert.ok([c.clientLog, c.gameConfig, c.woke.poe2.clientLog, c.woke.poe2.gameConfig].every(f => f.startsWith('/made/up')))
+    assert.ok([c.clientLog, c.gameConfig, c.woke.poe2.clientLog, c.woke.poe2.gameConfig].every(f => f.replaceAll('\\', '/').startsWith('/made/up')))
     assert.equal(whispers(game).match(/@From Memory_buyer_\d+:/g).length, 12)
   }
 })

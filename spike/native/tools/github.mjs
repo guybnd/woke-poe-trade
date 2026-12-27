@@ -18,6 +18,9 @@ export const WORKFLOW = '.github/workflows/native-check.yml'
 const APPEARS = 120_000
 /** Until a machine has begun with it. Longer, and waiting costs more than it saves. */
 const BEGINS = 10 * 60_000
+/** GitHub has a queue for each kind of machine: once windows-latest took over 5 minutes, while windows-2022 took 3 seconds. A
+    minute without one, and the other kind is asked for too. */
+const SLOW = 60_000, OTHER = 'windows-latest', second = branch => `${branch}-2`
 const ENDS = 45 * 60_000
 const wait = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 
@@ -58,7 +61,7 @@ function along (cwd, packet) {
  * `args` for check.mjs there; `to`: a folder for the pictures; `call` is gh, for the test of this.
  * `packet`: a file with the finished test programs, which goes along so that nothing is compiled there (built.mjs).
  */
-export function onGithub (cwd, { args = [], to, onto, packet, say = console.log, call = gh, pause = wait } = {}) {
+export function onGithub (cwd, { args = [], to, onto, packet, say = console.log, call = gh, pause = wait, slow = SLOW } = {}) {
   const from = Date.now()
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const top = git('rev-parse', '--show-toplevel')
@@ -69,28 +72,43 @@ export function onGithub (cwd, { args = [], to, onto, packet, say = console.log,
   const why = packet ? unfit(packet, here(cwd, devbox(cwd))) : []
   if (why.length) { say(`THE FINISHED PROGRAMS STAY HERE, as the repository is public: ${why.slice(0, 5).join('; ')}${why.length > 5 ? `; and ${why.length - 5} more` : ''}. GitHub compiles them itself, 5 minutes more. Say so in your report.`); packet = undefined }
   const own = git('rev-parse', '--abbrev-ref', 'HEAD'), branch = nameFor(cwd, args)
-  // No [skip ci] in it: that would start nothing.
-  const commit = git('commit-tree', packet ? along(cwd, packet) : 'HEAD^{tree}', '-p', onto, '-m', `Check of ${own}`, '-m', `Check: ${args.join(' ')}`)
-  git('push', '-q', '-f', 'origin', `${commit}:refs/heads/${branch}`)
-  try {
-    let id, url
-    while (!id) {
+  const tree = packet ? along(cwd, packet) : 'HEAD^{tree}', sent = []
+  /** Up with it, on a branch of its own: the run GitHub makes of it, or nothing. */
+  const send = machine => {
+    const at = machine ? second(branch) : branch, began = Date.now()
+    // No [skip ci] in it: that would start nothing.
+    const commit = git('commit-tree', tree, '-p', onto, '-m', `Check of ${own}`, '-m', `Check: ${args.join(' ')}`, ...(machine ? ['-m', `Machine: ${machine}`] : []))
+    git('push', '-q', '-f', 'origin', `${commit}:refs/heads/${at}`); sent.push(at)
+    for (;;) {
       const r = call(cwd, 'run', 'list', '--commit', commit, '--json', 'databaseId,workflowName,url')
       const run = r.code ? null : JSON.parse(r.text || '[]').find(x => x.workflowName === 'Native check')
-      if (run) { id = String(run.databaseId); url = run.url } else if (Date.now() - from > APPEARS) return say(`NOTHING WAS CHECKED. GitHub shows no run of ${commit.slice(0, 9)} on ${branch} after ${APPEARS / 1000} s${r.error ? `: ${r.error}` : ': nothing in spike/native is different, or it was asked about another repository.'}`), 3
-      else pause(2000)
+      if (run) { say(`On GitHub: ${run.url}`); return String(run.databaseId) }
+      if (Date.now() - began > APPEARS) return say(`GitHub shows no run of ${commit.slice(0, 9)} on ${at} after ${APPEARS / 1000} s${r.error ? `: ${r.error}` : ''}.`)
+      pause(2000)
     }
-    say(`On GitHub: ${url}`)
+  }
+  try {
+    let id = send(), runs = [id], is = 'none'
+    if (!id) return say('NOTHING WAS CHECKED.'), 3
     if (!packet) for (const l of savedBuild(cwd, call)) say(l)
-    let is = 'none'
+    const asked = Date.now()
     while (['none', 'busy'].includes(is)) {
-      const r = call(cwd, 'run', 'view', id, '--json', 'status,jobs')
-      if (!r.code) is = state(JSON.parse(r.text))
+      for (const run of runs) {
+        const r = call(cwd, 'run', 'view', run, '--json', 'status,jobs')
+        if (!r.code) is = state(JSON.parse(r.text))
+        if (is === 'none') continue
+        // The first that began does it.
+        for (const other of runs.filter(x => x !== run)) call(cwd, 'run', 'cancel', other)
+        id = run; runs = [run]
+        break
+      }
       if (Date.now() - from > (is === 'none' ? BEGINS : ENDS)) {
-        call(cwd, 'run', 'cancel', id)
+        for (const run of runs) call(cwd, 'run', 'cancel', run)
         return say(`NOTHING WAS CHECKED. ${is === 'none' ? 'No machine was free' : 'It wasn\'t done'} after ${Math.round((Date.now() - from) / 60_000)} minutes. Tell Guy.`), 4
       }
-      if (['none', 'busy'].includes(is)) pause(10_000)
+      // Finished programs run on either.
+      if (is === 'none' && packet && sent.length < 2 && Date.now() - asked > slow) { say(`No machine has begun yet: a ${OTHER} is asked for too, and whichever begins first does it.`); const run = send(OTHER); if (run) runs.push(run) }
+      if (['none', 'busy'].includes(is)) pause(5000)
     }
     const code = is === 'passed' ? 0 : is === 'failed' ? 1 : 3
     const got = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-check-'))
@@ -110,7 +128,7 @@ export function onGithub (cwd, { args = [], to, onto, packet, say = console.log,
       if (!code && args.includes('--joined') && !args.some(a => a.startsWith('--windows='))) remember(cwd, was)
       return code
     } finally { fs.rmSync(got, { recursive: true, force: true }) }
-  } finally { try { git('push', '-q', 'origin', '--delete', branch) } catch {} }
+  } finally { for (const at of sent) try { git('push', '-q', 'origin', '--delete', at) } catch {} }
 }
 
 /** What is wrong with the builds GitHub keeps, if anything: without master's each check there compiles everything. */
@@ -121,10 +139,13 @@ export function savedBuild (cwd, call = gh) {
   return said
 }
 
-/** Ends the check that this branch has going there. The one that waits for it hears that it ended. */
+/** Ends the check that this branch has going there, on either kind of machine. The one that waits for it hears that it ended. */
 export function stopGithub (cwd, args, call = gh) {
-  const branch = nameFor(cwd, args), r = call(cwd, 'run', 'list', '--branch', branch, '--json', 'databaseId,status')
-  for (const run of r.code ? [] : JSON.parse(r.text || '[]')) if (run.status !== 'completed') call(cwd, 'run', 'cancel', String(run.databaseId))
+  const branch = nameFor(cwd, args)
+  for (const at of [branch, second(branch)]) {
+    const r = call(cwd, 'run', 'list', '--branch', at, '--json', 'databaseId,status')
+    for (const run of r.code ? [] : JSON.parse(r.text || '[]')) if (run.status !== 'completed') call(cwd, 'run', 'cancel', String(run.databaseId))
+  }
 }
 
 /** The new pictures in place of the old ones, naming those that changed. Each kind of machine draws letters its own way. */

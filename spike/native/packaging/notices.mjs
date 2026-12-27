@@ -4,6 +4,8 @@
 //
 //   node packaging/notices.mjs <folder of the app, with page/ in it>
 //
+//   node packaging/notices.mjs --check     writes nothing: would it work?
+//
 // Fails when a crate names no licence.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -79,7 +81,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const missing = list.filter(c => !c.license && !c.texts.length)
   if (missing.length) throw new Error('no licence found for ' + missing.map(c => c.name).join(', '))
   const text = todaysPart() + nativePart(list)
-  fs.writeFileSync(path.join(app, 'THIRD_PARTY_NOTICES.txt'), text)
+  if (app !== '--check') fs.writeFileSync(path.join(app, 'THIRD_PARTY_NOTICES.txt'), text)
   // Settings › Credits shows it from there.
   if (fs.existsSync(path.join(app, 'page'))) fs.writeFileSync(path.join(app, 'page/THIRD_PARTY_NOTICES.txt'), text)
   console.info(`notices: ${list.length} crates, ${Math.round(text.length / 1024)} KB`)
