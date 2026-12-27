@@ -2,7 +2,7 @@
 //! Rows that are off go along as `disabled`, so the site lists them unticked
 //! when the search is opened there.
 
-use super::{category, poe2};
+use super::category;
 use crate::Error;
 use crate::filters::pseudo::maps::KIND_FAMILIES;
 use crate::filters::resolve::{ids_of, pseudo_by_ref};
@@ -170,7 +170,7 @@ fn with_disc(name: &str, disc: Option<&String>) -> Value {
 pub fn search_body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup]) -> Result<Value, Error> {
     let mut body = search_request(data, filters, stats)?;
     every_listing(&mut body);
-    Ok(if data.is_poe2() { poe2::lay_out(body) } else { body })
+    Ok(if data.is_poe2() { woke_core::trade2::lay_out(body) } else { body })
 }
 
 /// Never "collapse": the site would then send one listing of each seller, so Bulk finds nobody and a seller's

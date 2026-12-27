@@ -11,6 +11,7 @@
 pub mod data;
 pub mod js;
 pub mod parser;
+pub mod trade2;
 pub mod weapon;
 
 pub use data::{BaseType, DataError, Game, GameData, Namespace, Stat, StatMatcher, StatOrGroup};
