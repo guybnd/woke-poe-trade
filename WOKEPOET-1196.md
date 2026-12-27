@@ -3,13 +3,13 @@ id: WOKEPOET-1196
 title: >-
   Native Expedition Solver: new keys, rune colours, and a bar with carried runes
   (PoE 2)
-status: Backlog
+status: Done
 priority: None
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude
+updatedBy: Agent
 type: feature
 history:
   - type: activity
@@ -25,6 +25,18 @@ history:
       carried runes included. Left: your word from a real map.
     selfAttested: true
     id: c-2026-12-27t23-08-27-408z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:10:00.485Z'
+    comment: 'Guy, 28 Dec 2026: the Expedition Solver works in the game.'
+    completionComment: true
+    id: c-2026-12-27t23-10-00-485z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:10:00.489Z'
+needsAction: null
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

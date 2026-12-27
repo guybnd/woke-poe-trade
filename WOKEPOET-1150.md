@@ -26,6 +26,14 @@ history:
       (1189, 1195, 1196), and the design tickets 1180 to 1187.
     selfAttested: true
     id: c-2026-12-27t23-08-27-017z
+  - type: comment
+    user: Claude
+    date: '2026-12-27T23:10:00.501Z'
+    comment: >-
+      28 Dec 2026: Guy confirmed 1189, 1195 and 1196 in the game, all three are
+      Done. Left under this: 1157, 1163 and the design tickets 1180 to 1187.
+    selfAttested: true
+    id: c-2026-12-27t23-10-00-501z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 

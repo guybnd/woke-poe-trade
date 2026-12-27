@@ -3,13 +3,13 @@ id: WOKEPOET-1195
 title: >-
   Native toolbar and item keys: Alt + F copies, icons open their tool, card gets
   out of the way
-status: Backlog
+status: Done
 priority: None
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Claude (connector)
-updatedBy: Claude
+updatedBy: Agent
 type: bug
 history:
   - type: activity
@@ -27,6 +27,21 @@ history:
       whether the 20 ms case is gone isn't written down.
     selfAttested: true
     id: c-2026-12-27t23-08-27-364z
+  - type: comment
+    user: Agent
+    date: '2026-12-27T23:10:00.437Z'
+    comment: >-
+      Guy, 28 Dec 2026: Alt + F works in the game. The old report of a plain D
+      when it is pressed twice within 20 ms was not tested on its own; open a
+      new ticket if it shows again.
+    completionComment: true
+    id: c-2026-12-27t23-10-00-437z
+  - type: status_change
+    from: Backlog
+    to: Done
+    user: Agent
+    date: '2026-12-27T23:10:00.439Z'
+needsAction: null
 ---
 > Filed by Claude through the connector. The user did not write this text.
 
