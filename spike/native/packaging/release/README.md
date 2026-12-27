@@ -6,7 +6,7 @@ the words `publish native <version>` typed behind it. Each release needs Guy's y
 | File | What it does |
 |---|---|
 | `make.sh <version> <folder> [<version before>]` | builds and checks every file of a release from this checkout |
-| `make.sh parts <folder>` | the page, the starter and the packer alone: GitHub's second machine makes them while the first compiles the app |
+| `make.sh parts <folder> [<version> [<version before>]]` | the page, the starter and the packer alone: GitHub's second machine makes them while the first compiles the app. With a version it also runs every check of a release on one with a stand-in for the app, so a mistake beside the app shows in minutes |
 | `verify.mjs <folder> <version> [<version before>]` | opens each file: right sums, no lock of a test build, given to 0 of 100 |
 | `rollout.mjs …` | who gets it: a pre-release, everybody, shares, the brake (`withdraw`), the Discord post, status |
 | `try.mjs`, `stand-in.mjs` | the whole rollout on this PC with 100 players and today's own updater; nothing leaves the PC |

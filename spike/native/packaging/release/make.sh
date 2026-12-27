@@ -3,9 +3,11 @@
 #
 #   release/make.sh <version> <new folder> [<the native version before it>]
 #
-# Two machines at once: `make.sh parts <new folder>` on one makes the page, the starter and the packer; the
-# other runs the line above with WOKE_PARTS=<folder> and makes the rest. It takes them from there once a file
-# "ready" is in it, 15 minutes after the app at most. The same commands either way.
+# Two machines at once: `make.sh parts <new folder> [<version> [<version before>]]` on one makes the page, the
+# starter and the packer; the other runs the line above with WOKE_PARTS=<folder> and makes the rest. It takes them
+# from there once a file "ready" is in it, 15 minutes after the app at most. The same commands either way.
+# With a version, "parts" also makes a whole release around a stand-in for the app, checks it as the real one is
+# checked and throws it away: what is wrong beside the app shows in minutes, and not after the long compile.
 #
 # On Windows in Git Bash (GitHub's machine: .github/workflows/native-release.yml), or on Linux to
 # try it. The programs have neither lock of the test builds, so the folder's setup is the real app:
@@ -33,15 +35,32 @@ small() {
   cargo build --locked --release -p woke-install --bin woke-start --target $W
   cargo build --locked --release -p woke-install --bin woke-pack
 }
+# <folder of the programs> <the page> <version> <the version before, or nothing> <folder to make>
+release() {
+  WOKE_RELEASE=yes "$pack/build.sh" --who "$pack/real.json" --version "$3" ${4:+--before "$4"} --bin "$1" \
+    --page "$2" --assets "$native/out/assets" --data "$root/renderer/public" --out "$5"
+  git -C "$root" rev-parse HEAD > "$5/commit.txt"
+  (cd "$5" && sha256sum *.exe *.pack native.json latest.yml > SHA256SUMS.txt)
+  node "$here/verify.mjs" "$(path "$5")" "$3" $4
+}
+# build.sh asks this at the end. Asked first too, as it takes seconds and the app 20 minutes.
+say "is the toolbar's data today's?"
+(cd "$root/renderer" && WOKE_CHECK=1 node node_modules/vitest/vitest.mjs run --config ../spike/native/goldens/dock/dock.config.mts)
 if [ "$only" = parts ]; then
   page; small
+  if [ -n "${3:-}" ]; then
+    say "a release around a stand-in for the app, to be thrown away"
+    node tools/assets/pack.mjs
+    # The starter in the app's place, with the toolbar's data in it, as the app has it.
+    cp "$t/$W/release/woke-start.exe" "$work/bin/"
+    cat "$t/$W/release/woke-start.exe" crates/dock/data/poe1.json crates/dock/data/poe2.json > "$work/bin/woke-app.exe"
+    PACK="$t/release/woke-pack$exe" release "$work/bin" "$root/renderer/dist" "$3" "${4:-}" "$work/files"
+    rm -rf "$work/files" "$work/bin"
+  fi
   mkdir -p "$work/parts"; cp -r "$root/renderer/dist" "$work/parts/page"
   cp "$t/$W/release/woke-start.exe" "$t/release/woke-pack$exe" "$work/parts/"
   mv "$work/parts" "$out"; rm -rf "$work"; say "READY: the parts, in $out"; exit
 fi
-# build.sh asks this at the end. Asked here too, as it takes seconds and the app 20 minutes.
-say "is the toolbar's data today's?"
-(cd "$root/renderer" && WOKE_CHECK=1 node node_modules/vitest/vitest.mjs run --config ../spike/native/goldens/dock/dock.config.mts)
 dist=$root/renderer/dist
 [ -n "${WOKE_PARTS:-}" ] || page
 say "the pictures"
@@ -67,10 +86,6 @@ fi
 export PACK="$work/woke-pack$exe"
 
 say "the release"
-WOKE_RELEASE=yes "$pack/build.sh" --who "$pack/real.json" --version "$v" ${before:+--before "$before"} --bin "$work/bin" \
-  --page "$dist" --assets "$native/out/assets" --data "$root/renderer/public" --out "$work/files"
-git -C "$root" rev-parse HEAD > "$work/files/commit.txt"
-(cd "$work/files" && sha256sum *.exe *.pack native.json latest.yml > SHA256SUMS.txt)
-node "$here/verify.mjs" "$(path "$work/files")" "$v" $before
+release "$work/bin" "$dist" "$v" "$before" "$work/files"
 mv "$work/files" "$out"; rm -rf "$work"
 say "READY: $out. Nothing of it was published, installed or started."

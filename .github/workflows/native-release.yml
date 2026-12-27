@@ -145,7 +145,12 @@ jobs:
         # "parts" is long done by the time the app is compiled. Fetched beside it; make.sh waits for "ready".
         ( for _ in {1..240}; do
             if GH_TOKEN=$token gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n parts -D "$RUNNER_TEMP/parts" 2> /dev/null; then touch "$RUNNER_TEMP/parts/ready"; break; fi
-            rm -rf "$RUNNER_TEMP/parts"; sleep 15
+            rm -rf "$RUNNER_TEMP/parts"
+            # That machine found something wrong: the compile here is for nothing, so it ends now.
+            if [ "$(GH_TOKEN=$token gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name == "The page and the starter") | .conclusion' 2> /dev/null)" = failure ]; then
+              echo "::error::Stopped: \"The page and the starter\" failed, see there"
+              MSYS_NO_PATHCONV=1 taskkill /F /IM cargo.exe /IM rustc.exe > /dev/null 2>&1; break; fi
+            sleep 15
           done ) &
         unset token
         WOKE_PARTS="$RUNNER_TEMP/parts" spike/native/packaging/release/make.sh "$VERSION" "$RUNNER_TEMP/release" $BEFORE
@@ -179,7 +184,12 @@ jobs:
     - *node
     - *rust
     - *packages
-    - run: spike/native/packaging/release/make.sh parts "$RUNNER_TEMP/parts"
+    # It also makes and checks a whole release around a stand-in for the app, and throws that away: what is wrong
+    # beside the app turns this red within minutes. "build" makes the same checks again on the real one.
+    - run: spike/native/packaging/release/make.sh parts "$RUNNER_TEMP/parts" "$VERSION" $BEFORE
+      env:
+        VERSION: ${{ needs.asked.outputs.version }}
+        BEFORE: ${{ needs.asked.outputs.before }}
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: parts
