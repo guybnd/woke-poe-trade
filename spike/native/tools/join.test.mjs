@@ -53,6 +53,12 @@ test('somebody else is quicker: theirs goes in and is tested too', t => {
   assert.equal(p.go({ test: slow }), 0); assert.equal(tests, 2); assert.equal(p.tip(), 'Mine')
   assert.ok(p.run(p.far, 'ls-tree', '--name-only', 'native-release-prep').includes('c.txt'))
 })
+test('a clone made for another branch only sees what the others did', t => {
+  const p = place(t); p.run(p.here, 'config', 'remote.origin.fetch', '+refs/heads/master:refs/remotes/origin/master')
+  p.write(p.here, 'b.txt', '1', 'Mine'); p.run(p.here, 'push', '-q', 'origin', 'map-box')
+  p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  assert.equal(p.go(), 0, p.said.join('\n')); assert.equal(p.tip(), 'Mine'); assert.equal(p.run(p.far, 'branch', '--list', 'map-box'), '')
+})
 test('--try pushes nothing, and what it tested is not tested again', t => {
   const p = place(t)
   p.write(p.here, 'b.txt', '1', 'Mine'); assert.equal(p.go({ dry: true }), 0); assert.equal(p.tip(), 'a.txt')

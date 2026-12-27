@@ -62,20 +62,22 @@ function joined (cwd, { into = TARGET, dry = false, test = check, scripts = () =
   const began = Date.now()
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const ok = (...a) => { try { git(...a); return true } catch { return false } }
+  // By name on both sides: a clone made for one branch only would keep the others as they were, or not have them.
+  const bring = (...names) => git('fetch', '-q', 'origin', ...names.map(n => `+refs/heads/${n}:refs/remotes/origin/${n}`))
   const branch = git('rev-parse', '--abbrev-ref', 'HEAD')
   if (branch === 'HEAD' || branch === 'master' || branch.startsWith('native-release')) return say(`STOPPED: ${branch} isn't a feature's branch`), 2
   if (git('status', '--porcelain')) return say('STOPPED: commit your changes first'), 2
   if (!/^native-release-(prep|\d+\.\d+\.\d+)$/.test(into) || !git('ls-remote', '--heads', 'origin', into)) return say(`STOPPED: there is no release branch ${into}`), 2
   // All that waits for the next release would come along.
   if (into !== TARGET) {
-    git('fetch', '-q', 'origin', TARGET, into)
+    bring(TARGET, into)
     const own = (...not) => Number(git('rev-list', '--count', '--no-merges', 'HEAD', '--not', `origin/${into}`, ...not)), more = own() - own(`origin/${TARGET}`)
     if (more) return say(`STOPPED: ${more} commits in here are in ${TARGET} and not in ${into}. Start a branch from origin/${into}, pick your own commits onto it (git cherry-pick), and join that.`), 2
   }
   const weak = () => { const l = shaky(); return l.length ? [`SHAKY: ${l.join(', ')}. Failed, and passed when run again alone. Repair it if it's yours, else tell who wrote it; node tools/shaky.mjs has the list.`] : [] }
   let place
   for (let round = 1; round <= ROUNDS; round++) {
-    git('fetch', '-q', 'origin', into)
+    bring(into)
     const theirs = git('rev-parse', `origin/${into}`)
     if (ok('merge-base', '--is-ancestor', 'HEAD', theirs)) return say('It is in the release branch already.'), 0
     // Of its own commits only: the release branch's are in here too once it was merged.
@@ -100,7 +102,7 @@ function joined (cwd, { into = TARGET, dry = false, test = check, scripts = () =
     const commit = git('commit-tree', 'HEAD^{tree}', '-p', theirs, '-p', 'HEAD', '-m', own, '-m', `Joined from ${branch}.`)
     if (dry) return say([`Would push ${commit.slice(0, 9)} to ${into}: ${own}`, ...weak()].join('\n')), 0
     // Those ahead may have gone in meanwhile: then theirs comes in first. That is no round of its own.
-    if (place.turn()) { git('fetch', '-q', 'origin', into); if (git('rev-parse', `origin/${into}`) !== theirs) { round--; continue } }
+    if (place.turn()) { bring(into); if (git('rev-parse', `origin/${into}`) !== theirs) { round--; continue } }
     if (ok('push', '-q', 'origin', `${commit}:refs/heads/${into}`)) {
       note(cwd, 'join', began)
       const times = now(cwd)
@@ -109,8 +111,7 @@ function joined (cwd, { into = TARGET, dry = false, test = check, scripts = () =
       keep(cwd, own, times)
       note(cwd, 'joined')
       // It landed, so its own branch on GitHub isn't needed any more.
-      git('fetch', '-q', 'origin')
-      if (ok('merge-base', '--is-ancestor', `origin/${branch}`, commit)) ok('push', '-q', 'origin', '--delete', branch)
+      if (ok('fetch', '-q', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`) && ok('merge-base', '--is-ancestor', `origin/${branch}`, commit)) ok('push', '-q', 'origin', '--delete', branch)
       return 0
     }
     say(`Somebody else joined in between (${round} of ${ROUNDS}). Only what theirs reaches is tested again.`)
