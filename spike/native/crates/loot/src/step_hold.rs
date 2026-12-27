@@ -403,10 +403,6 @@ pub fn undo_point(hold: &StepHold, keys: Vec<Str>) -> Undo {
     let was = hold.now.clone().parts().into_iter().map(|(part, m)| (part, keys.iter().filter_map(|k| Some((k.clone(), *m.as_ref()?.get(k)?))).collect())).collect();
     Undo { league: hold.league.clone(), keys, was }
 }
-/// The last answer of the league played now.
-pub fn last_undo(list: &[Undo], hold: Option<&StepHold>) -> Option<usize> {
-    list.iter().rposition(|u| Some(&u.league) == hold.map(|h| &h.league))
-}
 pub fn undo(hold: &StepHold, u: &Undo) -> Option<StepHold> {
     if hold.league != u.league {
         return None;
@@ -419,25 +415,6 @@ pub fn undo(hold: &StepHold, u: &Undo) -> Option<StepHold> {
         m.extend(was.iter().map(|(k, v)| (k.clone(), *v)));
     }
     Some(next)
-}
-/// Shows a list of rows with the prices their steps are held at (withHold).
-pub fn with_hold(rows: &mut [Row], hold: Option<&StepHold>, doubt: &dyn Fn(&Row) -> bool) {
-    let Some((n, h)) = hold.and_then(|h| Some((&h.now, h.now.h.as_ref()?))) else { return };
-    let has = |m: &Option<Nums>, k: &Str| m.as_ref().is_some_and(|m| m.contains_key(k));
-    for it in rows.iter_mut().filter(|r| holdable(r)) {
-        let key = hold_key(it);
-        let Some(was) = n.p.get(&key).copied().filter(|w| *w > 0.0 && h.contains_key(&key)) else { continue };
-        let mut held = Held { live: it.chaos, reference: Some(was), since: n.s.get(&key).map(|s| s.abs()), doubt: big_jump(was, it.chaos) || doubt(it), ..Held::default() };
-        if has(&n.hk, &key) && has(&n.k, &key) {
-            held.kept = true;
-        } else if has(&n.r, &key) {
-            held.review = true;
-        } else if has(&n.hz, &key) {
-            held.snoozed = n.z.as_ref().and_then(|z| z.get(&key).copied());
-        }
-        it.chaos = was;
-        it.held = Some(Box::new(held));
-    }
 }
 
 /// The saved form: PoE 2 marks its prices' unit.

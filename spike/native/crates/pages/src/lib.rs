@@ -586,7 +586,6 @@ pub mod tell {
     /// "chat command". `busy`: the game was in front, but too many were waiting.
     /// `id`: the page's own name for it. One without gets a note there too, so the app never tells of it.
     pub fn chat_dropped(what: &str, text: &str, id: &str, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
-    pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 
 fn settings_in(text: &Value) -> Option<Value> { text.as_str().and_then(whole).map(|w| w.0).filter(settings_shaped) }
