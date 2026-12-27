@@ -7451,7 +7451,7 @@
        "value": {
         "min": 31
        },
-       "disabled": false
+       "disabled": true
       },
       {
        "id": "pseudo.pseudo_total_fire_resistance",
@@ -7472,7 +7472,7 @@
        "value": {
         "min": 112
        },
-       "disabled": false
+       "disabled": true
       }
      ]
     },
@@ -7558,9 +7558,6 @@
      "filters": {
       "dps": {
        "min": 634
-      },
-      "edps": {
-       "min": 328
       }
      }
     }
@@ -7760,7 +7757,7 @@
        "value": {
         "min": 31
        },
-       "disabled": false
+       "disabled": true
       },
       {
        "id": "pseudo.pseudo_total_fire_resistance",
