@@ -120,7 +120,9 @@ Merging a feature starts nothing on GitHub. The long run happens once, when a re
 3. The files wait in a draft release, `native-ahead-<version>`. Only who may write to the repository sees it, and it is
    never published itself. Until then, about a minute, they are on the run's page, which is public.
 4. `gh release download native-ahead-<version> -D <folder>`, `verify.mjs <folder> <version> <version before>`.
-5. The rollout, below.
+5. **A version goes to players only on Guy's word for that version.** Guy can give it ahead, such as "release it when
+   it's done". A yes to one version is none for the next. Without it, stop here: no `testers`, no `everybody`.
+6. The rollout, below.
 
 The tests on a screen play the app in both games (`tools/test/README.md`). They play one compiled in the same run with
 quicker settings, not the very program that goes out. Their logs and pictures stay on the run's page for a week, as `screen`.
