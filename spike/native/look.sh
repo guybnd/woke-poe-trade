@@ -35,8 +35,9 @@ screen() {
   : > "$1/display"
   setsid Xvfb -displayfd 3 -screen 0 3200x1800x24 -fbdir "$1" -nolisten tcp 3> "$1/display" > "$1/screen.log" 2>&1 &
   note $! "$1/screen.pid"
-  for _ in $(seq 100); do [ -s "$1/display" ] && break; sleep .05; done
-  [ -s "$1/display" ] || { echo "no screen:"; cat "$1/screen.log"; exit 1; } >&2
+  # Seconds on a busy machine.
+  for _ in $(seq 600); do [ -s "$1/display" ] && break; kill -0 $! 2>/dev/null || break; sleep .05; done
+  [ -s "$1/display" ] || { gone "$1/screen.pid"; echo "no screen:"; cat "$1/screen.log"; exit 1; } >&2
   export DISPLAY=:$(tr -d '\n' < "$1/display")
 }
 picture() { python3 crates/look/picture.py "$1/Xvfb_screen0" "$2" "$DISPLAY"; }
