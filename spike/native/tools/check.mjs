@@ -63,6 +63,9 @@ export function programs (lines) {
 /** Only the errors of what the compiler said: a block each, up to its empty line. */
 export const errors = lines => lines.join('\n').split(/\n(?=(?:error|warning)[:[])/).filter(b => /^error[:[]/.test(b)).map(b => b.split('\n\n')[0].trimEnd())
 
+/** Which tests failed, as the program ends its output: their names, each on a line. */
+export const failures = out => { const at = out.lastIndexOf('failures:'); return at < 0 ? [] : out.slice(at + 1).filter(l => /^ {4}\S+$/.test(l)).map(l => l.trim()) }
+
 /** The pictures that aren't what they were, and the new ones. */
 export function changedPictures (names, before, after) {
   return names.filter(n => fs.existsSync(path.join(after, n + '.png')) && !alike(path.join(before, n + '.png'), path.join(after, n + '.png')))
@@ -118,7 +121,7 @@ async function check (argv) {
   const joined = argv.includes('--joined'), only = argv.filter(a => !a.startsWith('--')), all = modules(), was = sum(native), { a, done } = picked(base, all, joined ? was : null)
   // For joining all that a merge tests, in one go. Not what passed here before and nothing since could change.
   const wanted = !joined && a.changed.length ? a.changed : a.tests, here = wanted.filter(runsHere), which = here.filter(m => !done.has(m))
-  if (here.length < wanted.length) console.log('Not tested here: app, whose tests need Windows. join.mjs has them run there.')
+  if (here.length < wanted.length) console.log(`Not tested here: ${wanted.filter(m => !runsHere(m)).join(', ')}, whose tests need Windows. join.mjs has them run there.`)
   if (!wanted.length) { console.log('No module changed: nothing to check.'); return 0 }
   if (which.length < here.length) console.log(`Passed already: ${here.filter(m => done.has(m)).join(', ')}`)
   const lines = [], said = [], build = !which.length ? { code: 0, out: [], ms: 0 } : await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
@@ -131,7 +134,7 @@ async function check (argv) {
   const tested = await inTurn(found.sort((a, b) => size(b) - size(a)), AT_ONCE, one), drawn = await drawing, alone = []
   // Some measure time, and fail when the machine is too busy: each of a few that failed once more, with nothing beside it.
   const failed = tested.filter(t => t.code)
-  if (failed.length < 7) for (const t of failed) { const r = await one(t); if (!r.code) { alone.push(t.name); tested[tested.indexOf(t)] = r } }
+  if (failed.length < 7) for (const t of failed) { const r = await one(t); if (!r.code) { alone.push(`${path.basename(t.dir)}: ${failures(t.out).join(', ') || t.name}`); tested[tested.indexOf(t)] = r } }
   const tests = Date.now() - testing
   const bad = tested.filter(t => t.code), count = tested.reduce((n, t) => n + Number(t.out.join('\n').match(/(\d+) passed/)?.[1] ?? 0), 0)
   for (const t of bad) console.log(`\n${t.name} FAILED\n${t.out.join('\n')}`)
@@ -142,6 +145,8 @@ async function check (argv) {
   console.log(`\n${bad.length || drawn.some(d => d.code) ? 'FAILED' : 'Fine'} in ${s(took).trim()}${took > LIMIT * 1000 ? `: more than ${LIMIT} s, say so to Guy with these times` : ''}`)
   console.log(`  build    ${s(build.ms)}  ${which.join(', ')}`)
   console.log(`  tests    ${s(tests)}  ${count} passed${alone.length ? `, only when run alone: ${alone.join(', ')}` : ''}${bad.length ? `, FAILED: ${bad.map(t => t.name).join(', ')}` : ''}`)
+  const slow = tested.filter(t => t.ms > 15000).sort((a, b) => b.ms - a.ms).slice(0, 4)
+  if (slow.length) console.log(`           slowest: ${slow.map(t => `${path.basename(t.dir)} ${t.name} ${Math.round(t.ms / 1000)} s`).join(', ')}`)
   for (const d of drawn) {
     console.log(`  pictures ${s(d.ms)}  ${d.names.length} drawn, ${d.changed.length} look different from last time`)
     for (const n of d.changed) console.log(`           ${path.join(d.now, n + '.png')}`)
