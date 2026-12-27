@@ -171,6 +171,14 @@ WOKE_DEVBOX` does the same from any machine:
 Cancel the runs already waiting, then use "Re-run all jobs", not "Re-run failed
 jobs", which sends them back to the devbox.
 
+The native app's short check (`native-check.yml`, on the native branches only) runs
+here too unless the mode is `off`. If no runner here has started it within 90
+seconds, because they are busy or the devbox is down, GitHub's Windows machine does
+it. With the devbox down the run then stays open, though its check is done: cancel
+it, or set the mode to `off`. Its compiled files stay in the runner's own volume,
+in `/runner/native`, and start over past 20 GB. A container without Rust and a C
+compiler gets them there by itself, without root (`native-tools.sh`).
+
 Each runner is a container with nothing of the machine's in it: no sudo, no
 docker, none of its folders but the slot pool's (its program, settings and what the
 machine writes for it read-only, and its state: who waits and who runs). It can reach the internet but not the home network
