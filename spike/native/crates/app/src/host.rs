@@ -323,6 +323,7 @@ impl Host {
             open.say(&woke_pages::event(name, payload))
         };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, hear, tell.clone());
+        crate::next::watch(tell.clone());
         let looks = Looks::open(&paths::kept(), [&woke_ui::look::KEYS[..], &PAGE_LOOKS].concat());
         let host = Arc::new(Host { setup, features, chats, log: Arc::default(), mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), copied: Mutex::default(), looks: Mutex::new(looks), setup_up: AtomicBool::new(false), offline, heard: woke_pages::Heard::new(), ui });
         let _ = own.set(Arc::downgrade(&host));
