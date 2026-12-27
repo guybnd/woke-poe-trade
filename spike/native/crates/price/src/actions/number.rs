@@ -83,7 +83,7 @@ pub fn focus_row(f: &mut StatFilter, end: End) {
 }
 
 const DRAG_START_PX: f64 = 3.0;
-const DRAG_STEP_PX: f64 = 8.0;
+pub const DRAG_STEP_PX: f64 = 8.0;
 
 /// A press on a number that may turn into a drag. One that never moved types in
 /// the box instead (`moved` stays false).
@@ -92,9 +92,11 @@ pub struct Drag { applied: f64, pub moved: bool }
 impl Drag {
     /// How many steps from the press, `dx` pixels away from it; `None` when
     /// nothing changed since the last call.
-    pub fn steps(&mut self, dx: f64) -> Option<f64> {
+    pub fn steps(&mut self, dx: f64) -> Option<f64> { self.steps_of(dx, DRAG_STEP_PX) }
+    /// The same with a step every `px` pixels: more for a number with few values.
+    pub fn steps_of(&mut self, dx: f64, px: f64) -> Option<f64> {
         self.moved |= dx.abs() >= DRAG_START_PX;
-        let steps = (dx / DRAG_STEP_PX).trunc();
+        let steps = (dx / px).trunc();
         if !self.moved || steps == self.applied { return None }
         self.applied = steps;
         Some(steps)

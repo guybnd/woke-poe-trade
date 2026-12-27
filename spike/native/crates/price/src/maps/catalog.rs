@@ -17,6 +17,8 @@ pub struct MapMod {
     pub text: String,
     /// What a waystone's mod gives.
     pub gives: String,
+    /// The same as numbers, by their tile.
+    pub adds: Vec<(&'static str, f64)>,
     pub stat_ref: String,
     pub trade_id: Vec<String>,
     /// PoE 2's prefix or suffix; PoE 1's data doesn't say.
@@ -27,6 +29,11 @@ pub struct MapMod {
     hay: String,
 }
 
+impl MapMod {
+    /// How much it adds to a number: 0 for none.
+    pub fn added(&self, label: &str) -> f64 { self.adds.iter().find(|a| a.0 == label).map_or(0., |a| a.1) }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Tab { #[default] All, Prefix, Suffix, Desecrated, Unwanted, Wanted }
 impl Tab {
@@ -34,13 +41,28 @@ impl Tab {
         if poe2 { &[Tab::All, Tab::Prefix, Tab::Suffix, Tab::Desecrated, Tab::Unwanted, Tab::Wanted] } else { &[Tab::All, Tab::Unwanted, Tab::Wanted] }
     }
     pub fn label(self) -> &'static str {
-        match self { Tab::All => "All", Tab::Prefix => "Prefix", Tab::Suffix => "Suffix", Tab::Desecrated => "Desecrated", Tab::Unwanted => "Unwanted", Tab::Wanted => "Wanted" }
+        match self { Tab::All => "All", Tab::Prefix => "Prefix", Tab::Suffix => "Suffix", Tab::Desecrated => "Desecrated", Tab::Unwanted => "Rated bad", Tab::Wanted => "Rated good" }
     }
     pub fn title(self) -> &'static str {
         match self {
             Tab::All => "Every mod it can have", Tab::Prefix => "Prefixes only", Tab::Suffix => "Suffixes only", Tab::Desecrated => "Mods that only desecrating gives",
-            Tab::Unwanted => "The mods you rated Unwanted", Tab::Wanted => "The mods you rated Wanted",
+            Tab::Unwanted => "The mods you rated Bad", Tab::Wanted => "The mods you rated Good",
         }
+    }
+}
+
+/// What the list goes by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sort { Adds(&'static str), Name, Rating }
+impl Sort {
+    /// PoE 1's data doesn't say what a mod gives.
+    pub fn of(poe2: bool) -> &'static [Sort] {
+        if poe2 { &[Sort::Adds("Rarity"), Sort::Adds("Pack"), Sort::Adds("Waystones"), Sort::Adds("Mon. rarity"), Sort::Adds("Effect")] } else { &[Sort::Name, Sort::Rating] }
+    }
+    /// The number searched for first, in PoE 2.
+    pub fn first(poe2: bool, on: impl IntoIterator<Item = &'static str>) -> Sort {
+        let all = Sort::of(poe2);
+        on.into_iter().map(Sort::Adds).find(|s| all.contains(s)).unwrap_or(all[0])
     }
 }
 
@@ -61,7 +83,7 @@ fn of_stat(s: &Stat) -> Option<MapMod> {
     let text = plain().find(|m| m.string == s.ref_).or_else(|| plain().next()).map_or(&s.ref_, |m| &m.string).clone();
     let wordings: Vec<String> = s.matchers.iter().map(|m| m.string.clone()).collect();
     let hay = std::iter::once(&s.ref_).chain(&wordings).cloned().collect::<Vec<_>>().join("\n").to_lowercase();
-    Some(MapMod { key: text.clone(), text, gives: String::new(), stat_ref: s.ref_.clone(), trade_id: ids, prefix: None, desecrated: false, wordings, hay })
+    Some(MapMod { key: text.clone(), text, gives: String::new(), adds: vec![], stat_ref: s.ref_.clone(), trade_id: ids, prefix: None, desecrated: false, wordings, hay })
 }
 
 /// "20-24", "-10 to -8", "3".
@@ -79,9 +101,9 @@ fn filled(m: &Family) -> String {
     }
     out
 }
-fn gives(m: &Family) -> String {
+fn adds(m: &Family) -> Vec<(&'static str, f64)> {
     let word = |k: &str| match k { "rarity" => "Rarity", "pack" => "Pack", "magicRare" => "Mon. rarity", "effect" => "Effect", _ => "Waystones" };
-    m.rewards.iter().filter_map(|(k, v)| Some(format!("{}% {}", num(v.as_f64()?), word(k)))).collect::<Vec<_>>().join(", ")
+    m.rewards.iter().filter_map(|(k, v)| Some((word(k), v.as_f64()?))).collect()
 }
 
 impl Catalog {
@@ -99,9 +121,10 @@ impl Catalog {
             let id = trade_id(data, f)?;
             // The stat by its id: a line's own words may be another stat's as well.
             let stat_ref = [f.lines.join("\n"), f.key().to_owned()].iter().find_map(|t| Some(data.stat_by_match(t)?.0.ref_.clone())).unwrap_or_else(|| f.key().to_owned());
-            let (text, gives) = (filled(f), gives(f));
+            let (text, adds) = (filled(f), adds(f));
+            let gives = adds.iter().map(|(l, v)| format!("{}% {l}", num(*v))).collect::<Vec<_>>().join(", ");
             let hay = format!("{text}\n{}\n{gives}", f.lines.join("\n")).to_lowercase();
-            Some(MapMod { key: f.key().into(), text, gives, stat_ref, trade_id: vec![id], prefix: Some(f.prefix()), desecrated: f.desecrated(), wordings: vec![], hay })
+            Some(MapMod { key: f.key().into(), text, gives, adds, stat_ref, trade_id: vec![id], prefix: Some(f.prefix()), desecrated: f.desecrated(), wordings: vec![], hay })
         }).filter(|m| seen.insert(m.trade_id.clone())).collect();
         Catalog { mods, poe2: true }
     }
@@ -111,6 +134,15 @@ impl Catalog {
     /// A mod by one of its trade ids, else by its stat.
     pub fn find(&self, ids: &[String], stat_ref: &str) -> Option<&MapMod> {
         self.mods.iter().find(|m| m.trade_id.iter().any(|id| ids.contains(id))).or_else(|| self.mods.iter().find(|m| m.stat_ref == stat_ref))
+    }
+    /// Puts places of `list` in order. Equal ones stay as they were.
+    pub fn sort(&self, hits: &mut [usize], by: Sort, set: &MapMods) {
+        match by {
+            Sort::Name => {}
+            Sort::Adds(l) => hits.sort_by(|a, b| self.mods[*b].added(l).total_cmp(&self.mods[*a].added(l))),
+            // What you want on top, what you can't run last.
+            Sort::Rating => hits.sort_by_key(|i| match self.rating(&self.mods[*i], set) { Rating::Good => 0, Rating::Ok => 1, Rating::Warn => 2, Rating::Deadly => 3 }),
+        }
     }
     /// The places of the mods on a tab that have every typed word in them.
     pub fn list(&self, typed: &str, tab: Tab, set: &MapMods) -> Vec<usize> {

@@ -155,7 +155,10 @@ impl Panel {
             let ink = ink.map(|i| if clash.is_some() { WARN } else { i });
             let base = is_valuable_base(&self.item);
             let help = rarity::title(step, self.item.category.as_ref(), self.item.rarity, base, poe2, clash.as_deref());
-            let word = if step == Step::Any { "Rarity" } else { step.label() };
+            // In the map search Rarity is a number as well.
+            let map = self.maps.board.is_some();
+            let help = if map { format!("The {}'s own colour: white, blue or yellow. How much Item Rarity it gives is the number further down.\n\n{help}", if poe2 { "waystone" } else { "map" }) } else { help };
+            let word = match step { Step::Any if map => "Any colour", Step::Any => "Rarity", _ => step.label() };
             out.push(chip("rarity", ink.is_some()).relative().children(super::flash::mark("rarity-chip")).tooltip(tip(help))
                 .when_some(ink, |d, ink| d.border_color(ink).text_color(ink).bg(gpui::Rgba { a: 0.12, ..ink }))
                 .gap(px(5.)).child(self.orb(orb, 16.)).child(word)
@@ -280,12 +283,17 @@ impl Panel {
         let exchange = self.exchange_button(cx);
         let glow = self.search_glows();
         let matched = self.matched();
+        let least = self.kit.maps.bulk_least();
         Some(div().flex().flex_wrap().items_center().gap(px(4.)).pt(px(8.))
             .child(glowing(glow, woke_ui::widgets::bevel("search").min_w(px(80.)).h(look::tall(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
                 .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_search(*on, cx)))
                 .on_click(cx.listener(|this, _, _, cx| { this.on_search = false; this.submit(cx) }))))
             .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::bevel("bulk").h(look::tall(26.)).child("Search bulk")
-                .tooltip(tip("Search, then show only sellers with 2 or more listings. Loads more listings (up to 100) if fewer than 10 sellers show."))
+                .debug_selector(|| "bulk".into()).pr(px(3.)).tooltip(tip(super::listing_words::bulk_search(least)))
+                .child(div().placed("bulk-least").debug_selector(|| "bulk-least".into()).flex().items_center().justify_center().h(look::tall(18.)).min_w(look::tall(28.)).px(px(4.)).num(SM).text_color(ACCENT).bg(c(0x0f0b07)).border_1().border_color(LINE_STRONG).rounded(px(2.))
+                    .cursor(woke_ui::cursors::NUMBER).child(format!("{least}+"))
+                    .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, e, _, cx| this.press(super::numbers::NumberBox::Bulk, e, cx))))
+                .on_scroll(cx.listener(|this, e: &gpui::ScrollEvent, _, cx| this.wheel_bulk(e, cx)))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
             .when_some(matched, |d, (fit, loaded, total)| d.child(div().placed("matched").min_w_0().truncate().mx(px(4.)).num(SM).text_color(INFO).flex().gap(px(4.))
                 .tooltip(tip(format!("The cheapest that fit, out of the {loaded} loaded. No new search. The search found {total}.")))

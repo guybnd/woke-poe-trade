@@ -587,7 +587,7 @@ const window = {
       const { p } = ctx
       for (const [what, file, need, over] of ctx.game === 1
         ? [['a deadly map', 'items/map-rare-t16-deadly.txt', ['map-head', 'farm-0', 'map-mod-0', 'map-mod-3', 'add-map-mod'], 'map-mod-text-0'], ['an Originator map', 'items/map-originator-t16.txt', ['map-head', 'map-mod-0', 'map-mod-2'], 'map-mod-text-0']]
-        : [['a corrupted waystone', 'poe2/RareWaystoneT15Corrupted.txt', ['headline', 'farm-0', 'map-mod-0', 'add-map-mod'], 'map-mod-text-0'], ['a tablet', 'poe2/TabletRareRemnant.txt', ['headline'], 'headline']]) {
+        : [['a corrupted waystone', 'poe2/RareWaystoneT15Corrupted.txt', ['headline', 'save-template', 'map-mod-0', 'add-map-mod'], 'map-mod-text-0'], ['a tablet', 'poe2/TabletRareRemnant.txt', ['headline'], 'headline']]) {
         await c.window(file)
         for (const n of need) finds.check(`${what} has its ${n}`, p.place(O, n))
         const box = p.place(O, need[0])
@@ -597,7 +597,7 @@ const window = {
         await c.rest()
       }
     }),
-    of('map-and-item-strips/by-name', 90, 'A map or waystone picked in Ctrl + Space opens on its search box with nothing asked but the tier. A farming button ticks numbers; the list of mods stays open while one goes to Must have and one to Never; the search asks for all of it.', 'Which numbers a button should tick.', async (c, finds, ctx) => {
+    of('map-and-item-strips/by-name', 90, 'A map or waystone picked in Ctrl + Space opens on its search box with nothing asked but the tier. A farming button (PoE 1) or a number (PoE 2) is ticked; the list of mods stays open while one goes to Must have and one to Never; the search asks for all of it.', 'Which numbers a button should tick.', async (c, finds, ctx) => {
       const { p } = ctx
       const name = ctx.game === 1 ? 'Map' : 'Waystone (Tier 15)'
       await openSearch(p, name)
@@ -610,9 +610,9 @@ const window = {
       await c.quiet()
       if (p.place(O, 'tour-end')) { await p.tap(O, 'tour-end'); await c.quiet() }
       finds.check('no mod is picked yet', !p.place(O, 'must-mod-0') && !p.place(O, 'never-mod-0'))
-      await c.tells('a farming button', 'farm-0', /Right-click/)
+      if (ctx.game === 1) await c.tells('a farming button', 'farm-0', /Right-click/)
       await p.keep('blank')
-      await p.tap(O, 'farm-0')
+      await p.tap(O, ctx.game === 1 ? 'farm-0' : 'Rarity')
       await p.tap(O, 'add-map-mod')
       if (!finds.check('the list of mods opens', await p.at(O, 'listed-0'))) return
       const box = i => p.place(O, `listed-set-${i}`)

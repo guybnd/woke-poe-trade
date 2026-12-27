@@ -12,12 +12,21 @@ pub(crate) fn count(found: Option<(f64, bool)>, shown: usize, no_answer: bool) -
     if total > shown as f64 { return format!("{shown} listings shown of the {all} the search found") }
     format!("The search found {all} {}", if total == 1. { "listing" } else { "listings" })
 }
-pub(crate) fn bulk(on: bool, more_pages: bool) -> String {
-    match (on, more_pages) {
-        (true, _) => "Showing sellers with 2 or more listings. Click to show all.".into(),
-        (_, true) => format!("Only sellers with 2 or more listings. Loads more listings if fewer than {BULK_ENOUGH} sellers show (up to 100)."),
-        _ => "Only sellers with 2 or more listings.".into(),
-    }
+/// `least`: how many a seller has at least.
+pub(crate) fn bulk(on: bool, more_pages: bool, least: u32) -> String {
+    let said = match (on, more_pages) {
+        (true, _) => format!("Showing sellers with {least} or more. Click to show all."),
+        (_, true) => format!("Only sellers with {least} or more. Loads more listings if fewer than {BULK_ENOUGH} sellers show (up to 100)."),
+        _ => format!("Only sellers with {least} or more."),
+    };
+    format!("{said} Scroll to change how many.")
+}
+pub(crate) fn bulk_search(least: u32) -> String {
+    format!("The same search, showing only sellers with {least} or more. Loads up to 100 listings if fewer than {BULK_ENOUGH} sellers show.\n\nScroll here, or drag the number, to change how many.")
+}
+/// Sellers with fewer than asked for, but more than one.
+pub(crate) fn fewer(sellers: usize, least: u32) -> String {
+    format!("Show {sellers} with {}", if least > 3 { format!("2 to {}", least - 1) } else { "2".into() })
 }
 pub(crate) fn pricier(from: &Floor) -> String {
     let n = number_text(from.min);
@@ -66,6 +75,6 @@ mod tests {
         assert!(pricier(&Floor { min: 12.5, unit: "divine" }).contains("from 12.5 div up"));
         assert!(pricier(&Floor { min: 140., unit: "chaos" }).contains("from 140c up"));
         assert!(pricier(&Floor { min: 3., unit: "exalted" }).contains("from 3 ex up"));
-        assert!(bulk(true, true).ends_with("Click to show all.") && bulk(false, true).contains("fewer than 10") && !bulk(false, false).contains("Loads"));
+        assert!(bulk(true, true, 5).contains("Click to show all.") && bulk(false, true, 5).contains("fewer than 10") && !bulk(false, false, 5).contains("Loads"));
     }
 }
