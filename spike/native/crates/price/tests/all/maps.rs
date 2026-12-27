@@ -41,9 +41,9 @@ fn a_good_and_a_bad_tablet() {
     let said = |file: &str| {
         let text = String::from_utf8(read(&format!("testing/fixtures/poe2/{file}.txt"))).unwrap();
         let r = poe2::read(&text, &mods, &set.poe2).expect("a tablet");
-        let bad: Vec<String> = r.mods.iter().filter(|m| m.2 == Rating::Deadly).map(|m| m.0.clone()).collect();
+        let bad: Vec<String> = r.mods.iter().filter(|m| m.2 == Rating::Deadly).map(|m| m.1.unwrap().key().to_owned()).collect();
         (verdict(r.verdict), r.headline, bad)
     };
     assert_eq!(said("TabletRareRemnant"), ("run", "Nothing you marked Bad".into(), vec![]));
-    assert_eq!(said("TabletCorruptedFiveMods"), ("skip", "1 mod your build can't run".into(), vec!["Monsters have 15% increased Effectiveness".into()]));
+    assert_eq!(said("TabletCorruptedFiveMods"), ("skip", "1 mod your build can't run".into(), vec!["Monsters have #% increased Effectiveness".into()]));
 }
