@@ -79,6 +79,7 @@ pub fn go(n: &mut Nav, to: Where, mark: &str, cx: &mut Context<Nav>) {
     match to {
         Where::Here => {}
         Where::At(Place::Tab(t)) => n.pick_tab(t, cx),
+        Where::At(Place::Search(k, name)) => { n.query = name.to_string().into(); n.pick(Loot::Priced(k), cx) }
         Where::At(Place::Loot(l, at)) => { n.focus = at; n.query = "".into(); n.pick(l, cx) }
         Where::Gear(g) => { if mark == EXTRA { n.focus = Some(Focus::ExtraScore) } n.pick_tab(Tab::Gear, cx); n.pick_gear(g, cx) }
     }

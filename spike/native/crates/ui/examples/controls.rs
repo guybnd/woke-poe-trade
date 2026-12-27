@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use woke_ui::parts::blocks::{At, Bar, Block, PLAIN, QUIET, blocks};
-use woke_ui::parts::chart::{Chart, Hover, Line, Mark, Scale, Side, chart, key};
+use woke_ui::parts::chart::{Chart, Hover, Line, Mark, Says, Scale, Side, chart, key};
 use woke_ui::parts::bars::progress;
 use woke_ui::parts::zoomable::{across, zoomable};
 use woke_ui::parts::on;
@@ -30,7 +30,7 @@ impl Render for Stage {
                 .child(div().num(XS).text_color(DIM).child(said))
                 .child(chart("levels", self.chart.clone(), None))
                 .child(div().flex().gap(px(12.)).child(key(&self.chart.lines[1], "Level")).child(key(&self.chart.lines[0], "Best run")))
-                .child(chart("price", self.price.clone(), Some(Hover::points(self.part, on(move |p, _, cx: &mut App| me3.update(cx, |s, cx| { s.part = p; cx.notify() })), points, |p| vec![vec![(format!("Dec {}", p.0).into(), false)], vec![(format!("{:.0}c", p.1).into(), true)]]))))
+                .child(chart("price", self.price.clone(), Some(Hover::points(self.part, on(move |p, _, cx: &mut App| me3.update(cx, |s, cx| { s.part = p; cx.notify() })), points, |p| Says::Price { when: format!("Dec {}", p.0).into(), prices: vec![format!("{:.0} c", p.1)], poe2: false }))))
                 .children([0., 0.02, 0.4, 1.].map(progress)))
             .child(panel(420.).h(px(300.)).child(zoomable("layout", self.picture.clone(), self.big, on(move |b, _, cx: &mut App| me2.update(cx, |s, cx| { s.big = b; cx.notify() })), w, cx)))
             .child(panel(260.).child(across(self.picture.clone())))

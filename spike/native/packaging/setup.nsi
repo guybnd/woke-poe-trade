@@ -78,12 +78,23 @@ FunctionEnd
   ClearErrors
   FileOpen $2 "${from}\said.txt" r
   ${IfNot} ${Errors}
+    ; Two bytes a character. FileReadUTF16LE and FileReadWord read nothing with
+    ; NSIS 3.04, and it never says that the file is over.
     ${Do}
       ClearErrors
-      FileReadUTF16LE $2 $3
+      FileReadByte $2 $3
       ${If} ${Errors}
+      ${OrIf} $3 == ""
         ${ExitDo}
       ${EndIf}
+      FileReadByte $2 $4
+      ${If} ${Errors}
+      ${OrIf} $4 == ""
+        ${ExitDo}
+      ${EndIf}
+      IntOp $4 $4 << 8
+      IntOp $3 $3 | $4
+      IntFmt $3 "%c" $3
       StrCpy $1 "$1$3"
     ${Loop}
     FileClose $2

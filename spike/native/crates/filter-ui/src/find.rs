@@ -3,12 +3,13 @@
 use crate::nav::{Focus, Loot, Tab};
 use std::collections::HashMap;
 use woke_loot::cats::{Cat, Kind};
+use woke_loot::currency::TYPE;
 use woke_loot::doc::{Block, Cond, Doc};
 use woke_loot::items::{Items, Ns};
 use woke_loot::matcher::{Facts, eval};
 use woke_loot::rows::Row;
 use woke_loot::tuning::Game;
-use woke_loot::{GameTables, Str};
+use woke_loot::{GameTables, Str, own_base};
 
 /// In the order a tie goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -73,7 +74,7 @@ pub fn catalog(t: &GameTables) -> Vec<Found> {
                 let size = known(&i.name, (i.w, i.h));
                 let map = cat == Some("Map") || i.name.ends_with(" Map");
                 let sort = if map { Sort::Map } else if cat.is_some() { Sort::Base } else if i.exchanged { Sort::Currency } else { Sort::Item };
-                found(sort, i.name.clone(), class_of(cat, i.class.as_ref(), &i.name, size, t.game).or(map.then(|| "Maps".into())), map || cat.is_some_and(|c| !NO_RARITY.contains(&c)), size)
+                found(sort, i.name.clone(), class_of(cat, i.class.as_ref(), &i.name, size, t.game).or(map.then(|| if t.game == Game::Poe2 { "Waystones".into() } else { "Maps".into() })), map || cat.is_some_and(|c| !NO_RARITY.contains(&c)), size)
             }
         }
     }).collect()
@@ -133,7 +134,9 @@ pub fn facts(f: &Found, t: &GameTables, rarity: &str, classes: &HashMap<Str, Str
         crucible_tree: no, blighted_map: no, uber_blighted_map: no, any_enchantment: no, exarch_tier: zero, eater_tier: zero, corrupted_mods: zero, enchantments: Some(vec![]), area_level: Some(area),
         stack_size: (matches!(f.sort, Sort::Currency | Sort::Card) || is("Stackable Currency")).then_some(1.), gem_level: (f.sort == Sort::Gem).then_some(1.), ..Facts::default()
     };
-    if f.sort == Sort::Map || is("Maps") {
+    if is("Waystones") {
+        out.waystone_tier = f.base.rsplit_once("(Tier ").and_then(|(_, n)| n.strip_suffix(')')?.parse().ok());
+    } else if f.sort == Sort::Map || is("Maps") {
         // A map's tier follows the area it drops in.
         let tier = (area - 67.).clamp(1., 16.);
         (out.map_tier, out.drop_level) = (Some(tier), Some(67. + tier));
@@ -178,8 +181,13 @@ pub fn copied(text: &str, list: &[Found], t: &GameTables, classes: &HashMap<Str,
 // ---- where a rule is ----
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Place { Loot(Loot, Option<Focus>), Tab(Tab) }
+pub enum Place { Loot(Loot, Option<Focus>), Tab(Tab), /** An item with no row of its own (a gem's level nobody sells): its page, searched for its name. */ Search(Kind, Str) }
 
+/// The page of an item that a rule for many items caught and that has no row: searched where every item has a name of its own.
+fn no_row(f: &Facts, game: Game) -> Option<Place> {
+    let kind = kind_of(f, game);
+    (matches!(kind, Kind::Gems | Kind::Cards | Kind::Uniques) && !f.name.is_empty()).then(|| Place::Search(kind, f.name.clone()))
+}
 /// The page a rule is on; None when it has none.
 pub fn place(kind: &str, tier: &str, conds: &[Cond], facts: Option<&Facts>, rows: &[Row], game: Game) -> Option<Place> {
     let priced = |k: Kind, at: Option<Focus>| Some(if k == Kind::Special { Place::Tab(Tab::Gear) } else { Place::Loot(Loot::Priced(k), at) });
@@ -188,14 +196,24 @@ pub fn place(kind: &str, tier: &str, conds: &[Cond], facts: Option<&Facts>, rows
         "woke->rule" => return Some(Place::Loot(Loot::OwnRules, None)),
         "woke->look" => return Some(Place::Tab(Tab::Style)),
         "woke->gear" | "woke->weights" => return Some(Place::Tab(Tab::Gear)),
-        // What no other rule takes: plain gear, maps, and items that have a row.
-        "woke->rest" if matches!(tier, "rares" | "plaingear") => return Some(Place::Tab(Tab::Gear)),
-        "woke->rest" if tier.starts_with("maps") => return if game == Game::Poe2 { Some(Place::Loot(Loot::Waystones, None)) } else { priced(Kind::Maps, None) },
-        "woke->rest" => return row(rows, facts?, conds, game).and_then(|r| priced(r.cat.kind(), Some(Focus::Item(r.name.clone())))),
-        "woke->currency" => {}
+        // The filter's plain rules, for what no other rule caught: the item's row, as the Alt+F card.
+        own_base::REST => return match tier {
+            "rares" | "plaingear" => Some(Place::Tab(Tab::Gear)),
+            t if t.starts_with("maps") => place(TYPE, "mapfloor", conds, facts, rows, game),
+            _ => {
+                let f = facts?;
+                if let Some(r) = row(rows, f, conds, game) { return priced(r.cat.kind(), Some(Focus::Item(r.name.clone()))) }
+                // Right after the start: a gem's rows come with the prices.
+                (tier == "gems" && !rows.iter().any(|r| r.cat.kind() == Kind::Gems)).then(|| no_row(f, game)).flatten()
+            }
+        },
+        TYPE => {}
         _ => return None,
     }
-    if tier.len() == 2 && tier.starts_with('s') && let Some(f) = facts && let Some(r) = row(rows, f, conds, game) { return priced(r.cat.kind(), Some(Focus::Item(r.name.clone()))) }
+    if tier.len() == 2 && tier.starts_with('s') && let Some(f) = facts {
+        if let Some(r) = row(rows, f, conds, game) { return priced(r.cat.kind(), Some(Focus::Item(r.name.clone()))) }
+        if let Some(p) = no_row(f, game) { return Some(p) }
+    }
     if let Some((cat, name)) = tier.strip_prefix("cat:").and_then(|t| t.split_once(':')) {
         let cat = Cat::parse(cat)?;
         return priced(cat.kind(), Some(if name.is_empty() { Focus::Section(cat) } else { Focus::Item(name.into()) }));
@@ -213,6 +231,7 @@ pub fn place(kind: &str, tier: &str, conds: &[Cond], facts: Option<&Facts>, rows
 /// The page of an item with no row of its own, as before the first prices: by the class the game gives it.
 fn kind_of(f: &Facts, game: Game) -> Kind {
     let class = f.item_class.as_deref().unwrap_or("");
+    let unique = f.rarity.as_deref() == Some("Unique");
     match class {
         c if c.ends_with(" Gems") => Kind::Gems,
         "Divination Cards" => Kind::Cards,
@@ -220,8 +239,8 @@ fn kind_of(f: &Facts, game: Game) -> Kind {
         "Vault Keys" => if game == Game::Poe2 { Kind::Fragments } else { Kind::League },
         "Relics" | "Expedition Logbooks" => Kind::League,
         "Maps" => Kind::Maps,
-        "Jewels" | "Abyss Jewels" => Kind::Jewels,
-        _ if f.rarity.as_deref() == Some("Unique") => Kind::Uniques,
+        "Jewels" | "Abyss Jewels" if !unique => Kind::Jewels,
+        _ if unique => Kind::Uniques,
         _ => Kind::Currency,
     }
 }
@@ -298,9 +317,13 @@ mod tests {
             }
         }
         assert_eq!(at("maps->blighted", "x", Game::Poe1), None);
+        // The plain rules for what no other rule caught.
         for g in [Game::Poe1, Game::Poe2] {
-            assert_eq!(at("woke->rest", "rares", g), Some(Place::Tab(Tab::Gear)));
-            assert_eq!(at("woke->rest", "currency", g), None);
+            for t in ["rares", "plaingear"] { assert_eq!(at("woke->rest", t, g), Some(Place::Tab(Tab::Gear)), "{t}") }
+            for t in ["unknown", "currency"] { assert_eq!(at("woke->rest", t, g), None, "{t}") }
+            // A unique jewel is a unique first, and the page is searched for an item that has a name.
+            let f = Facts { name: "Voices".into(), item_class: Some("Jewels".into()), rarity: Some("Unique".into()), ..Facts::default() };
+            assert_eq!(place("woke->currency", "s3", &[], Some(&f), &[], g), Some(Place::Search(Kind::Uniques, "Voices".into())));
         }
         assert_eq!(at("woke->rest", "maps-t16", Game::Poe1), Some(Place::Loot(Loot::Priced(Kind::Maps), None)));
         assert_eq!(at("woke->rest", "maps-t16", Game::Poe2), Some(Place::Loot(Loot::Waystones, None)));

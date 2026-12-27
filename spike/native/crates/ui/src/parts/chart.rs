@@ -7,6 +7,7 @@ use super::draw::{dot, ground, stroke, strip};
 use super::fit::within;
 use super::look::*;
 use super::mark_labels::{self, LETTER};
+use super::price::price_text;
 use crate::look::widened;
 use crate::places::Placed as _;
 use crate::widgets::{item_picture, tip, tip_frame};
@@ -129,7 +130,65 @@ pub struct Reading {
     pub at: f64,
     /// Where, how big (3 is usual) and in what colour.
     pub dots: Vec<(At, f32, Rgba)>,
-    pub says: Vec<Said>,
+    pub says: Says,
+}
+/// The box beside the chart.
+pub enum Says {
+    /// Sentences, which wrap.
+    Lines(Vec<Said>),
+    /// One price, in each unit it has: the first is the one looked at.
+    Price { when: SharedString, prices: Vec<String>, poe2: bool },
+    /// What several lines were at, one under the other.
+    Compared { when: SharedString, rows: Vec<Compared>, poe2: bool },
+}
+/// A line of the chart, and its price there.
+pub struct Compared {
+    pub ink: Rgba,
+    pub dashed: bool,
+    pub name: SharedString,
+    /** Dim, after the name. */ pub note: SharedString,
+    pub day: SharedString,
+    pub price: String,
+    /** The one looked at. */ pub main: bool,
+}
+impl Says {
+    fn is_empty(&self) -> bool { matches!(self, Says::Lines(l) if l.is_empty()) }
+    /// All of it as one line, for tests.
+    fn text(&self) -> String {
+        match self {
+            Says::Lines(l) => l.iter().map(Said::text).collect::<Vec<_>>().join(" | "),
+            Says::Price { when, prices, .. } => format!("{when} | {}", prices.join(" · ")),
+            Says::Compared { when, rows, .. } => std::iter::once(when.to_string())
+                .chain(rows.iter().map(|r| format!("{}{}{} {}: {}", r.name, if r.note.is_empty() { "" } else { " " }, r.note, r.day, r.price))).collect::<Vec<_>>().join(" | "),
+        }
+    }
+    /// Only as wide as what it says. No `flex_wrap` here: a row that wraps, even by a
+    /// rounding, takes all the width there is, however short its words are.
+    fn card(self) -> gpui::Div {
+        let quiet = |t: SharedString| div().num(XS).text_color(crate::theme::DIM).child(t);
+        let card = tip_frame().px(px(12.)).py(px(9.)).flex().flex_col();
+        match self {
+            Says::Lines(lines) => card.max_w(px(300.)).num(SM).gap(px(3.)).children(lines.into_iter().map(Said::line)),
+            Says::Price { when, prices, poe2 } => card.whitespace_nowrap().gap(px(1.)).child(quiet(when))
+                .child(div().flex().items_center().gap(px(9.)).children(prices.iter().enumerate().map(|(i, t)| {
+                    if i == 0 { price_text(t, 15., poe2).bold().text_color(GOLD_HI) } else { price_text(t, 11., poe2).text_color(crate::theme::DIM) }
+                }))),
+            Says::Compared { when, rows, poe2 } => {
+                // Columns, so that the days and the prices line up.
+                let column = || div().flex().flex_none().flex_col();
+                let cell = || div().flex().flex_none().items_center().h(crate::look::tall(18.));
+                let (mut names, mut days, mut prices) = (column(), column(), column().items_end());
+                for r in rows {
+                    let swatch = div().flex().flex_none().w(px(12.)).gap(px(2.)).children((0..if r.dashed { 2 } else { 1 }).map(|_| div().flex_1().h(px(2.)).bg(r.ink)));
+                    names = names.child(cell().gap(px(6.)).child(swatch).child(div().num(SM).semibold().child(r.name)).children(Some(r.note).filter(|n| !n.is_empty()).map(quiet)));
+                    days = days.child(cell().child(quiet(r.day)));
+                    let price = price_text(&r.price, 12.5, poe2);
+                    prices = prices.child(cell().child(if r.main { price.bold().text_color(GOLD_HI) } else { price }));
+                }
+                card.whitespace_nowrap().gap(px(2.)).child(quiet(when)).child(div().flex().gap(px(12.)).child(names).child(days).child(prices))
+            }
+        }
+    }
 }
 /// One line of it. True: bold.
 #[derive(Clone, Default)]
@@ -143,7 +202,18 @@ pub struct Said {
     pub after: Option<SharedString>,
 }
 impl From<Vec<(SharedString, bool)>> for Said { fn from(words: Vec<(SharedString, bool)>) -> Said { Said { words, ..Said::default() } } }
-impl Said { fn text(&self) -> String { self.words.iter().map(|t| &*t.0).chain(self.after.as_deref()).collect() } }
+impl Said {
+    fn text(&self) -> String { self.words.iter().map(|t| &*t.0).chain(self.after.as_deref()).collect() }
+    /// The bold words, the picture and the end stay whole; the rest wraps beside them.
+    fn line(self) -> gpui::Div {
+        let d = div().when(self.faded, |d| d.opacity(0.55));
+        let word = |(t, strong): (SharedString, bool)| div().when(strong, |d| d.semibold()).child(t);
+        if self.words.len() == 1 && self.art.is_none() && self.after.is_none() { return d.children(self.words.into_iter().map(word)) }
+        d.flex().items_center().children(self.art.filter(|a| !a.is_empty()).map(|a| div().flex_none().mr(px(5.)).child(item_picture(&a, 14.))))
+            .children(self.words.into_iter().map(|w| { let strong = w.1; word(w).map(|d| if strong { d.flex_none() } else { d.min_w_0() }) }))
+            .children(self.after.map(|t| div().flex_none().text_color(crate::theme::DIM).child(t)))
+    }
+}
 /// The mouse over the chart.
 #[derive(Clone)]
 pub struct Hover {
@@ -157,8 +227,8 @@ pub struct Hover {
 }
 impl Hover {
     /// Reads the point nearest to the mouse.
-    pub fn points(part: Option<f32>, point_at: On<Option<f32>>, points: Vec<At>, say: impl Fn(At) -> Vec<Vec<(SharedString, bool)>> + 'static) -> Hover {
-        Hover { part, point_at, press: None, read: Rc::new(move |t, _| nearest(&points, t).map(|p| Reading { at: p.0, dots: vec![(p, 3., ACCENT)], says: say(p).into_iter().map(Into::into).collect() })) }
+    pub fn points(part: Option<f32>, point_at: On<Option<f32>>, points: Vec<At>, say: impl Fn(At) -> Says + 'static) -> Hover {
+        Hover { part, point_at, press: None, read: Rc::new(move |t, _| nearest(&points, t).map(|p| Reading { at: p.0, dots: vec![(p, 3., ACCENT)], says: say(p) })) }
     }
 }
 pub fn nearest(points: &[At], t: f64) -> Option<At> { points.iter().copied().min_by(|a, b| (a.0 - t).abs().total_cmp(&(b.0 - t).abs())) }
@@ -324,10 +394,7 @@ fn drawing(c: Chart, hover: Option<Hover>, b: Bounds<Pixels>, cx: &App) -> Optio
         .on_mouse_move(move |e: &MouseMoveEvent, w, cx| (h.point_at)(Some((e.position.x - b.origin.x) / b.size.width), w, cx))
         .on_hover(move |on, w, cx| if !on { gone(None, w, cx) })
         .children(reading.filter(|r| !r.says.is_empty()).map(|r| deferred(anchored().position(point(b.right() + px(8.), b.top() - px(4.))).snap_to_window_with_margin(px(8.))
-            .child(tip_frame().relative().children(crate::places::word(|| format!("reading {}", r.says.iter().map(Said::text).collect::<Vec<_>>().join(" | ")))).max_w(px(300.)).num(SM).flex().flex_col().gap(px(3.)).children(r.says.into_iter().map(|l| {
-                div().flex().flex_wrap().items_center().when(l.faded, |d| d.opacity(0.55)).children(l.art.filter(|a| !a.is_empty()).map(|a| div().flex_none().mr(px(5.)).child(item_picture(&a, 14.))))
-                    .children(l.words.into_iter().map(|(t, strong)| div().when(strong, |d| d.semibold()).child(t))).children(l.after.map(|t| div().text_color(crate::theme::DIM).child(t)))
-            })))).with_priority(2)))
+            .child({ let word = crate::places::word(|| format!("reading {}", r.says.text())); r.says.card().children(word) })).with_priority(2)))
         .into_any_element())
 }
 

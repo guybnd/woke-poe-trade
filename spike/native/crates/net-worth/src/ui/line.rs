@@ -14,7 +14,7 @@ use gpui::{AnyElement, App, Div, Entity, Rgba, Window, div, prelude::*, px};
 use std::rc::Rc;
 use std::sync::Arc;
 use woke_net::prices::units::format_amount;
-use woke_ui::parts::chart::{Band, Chart, Column, Dots, Hover, Line, Reading, Said, Scale, Side};
+use woke_ui::parts::chart::{Band, Chart, Column, Dots, Hover, Line, Reading, Said, Says, Scale, Side};
 use woke_ui::parts::look::*;
 use woke_ui::parts::{On, item, on};
 use woke_ui::places::Placed as _;
@@ -144,7 +144,7 @@ pub fn hover(ui: &Ui, p: &Piece, part: Option<f32>, wide: f32, point_at: On<Opti
         if all.len() > MOST_SOLD { says.push(vec![(format!("+{} more sold", all.len() - MOST_SOLD).into(), false)].into()) }
         if clicks && (!x.top.is_empty() || !x.daily && x.net.is_some() && switch(&ui.s, x.at).is_some()) { says.push(vec![("Click for what changed".into(), false)].into()) }
         let high = if p.by_kind { x.by.iter().sum() } else { x.div + p.on_top(i) };
-        Some(Reading { at: x.at as f64, dots: vec![((x.at as f64, high), 3., ACCENT)], says })
+        Some(Reading { at: x.at as f64, dots: vec![((x.at as f64, high), 3., ACCENT)], says: Says::Lines(says) })
     } };
     let press = press.map(|f| { let (p, feet) = (p.clone(), feet); on(move |(t, at): (f64, gpui::Point<gpui::Pixels>), w: &mut Window, cx: &mut App| if let Some(i) = p.at(t, near, &feet) { f((i, at), w, cx) }) });
     Some(Hover { part, point_at, read: Rc::new(read), press })
