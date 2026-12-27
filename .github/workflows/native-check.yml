@@ -1,0 +1,202 @@
+name: Native check
+
+# The short check of a native feature (spike/native/tools/check.mjs): the tests of the modules the
+# branch changed, and their pictures. It builds no release and publishes nothing.
+#
+# On the devbox (scripts/devbox-runner, "Runners on the devbox" in DEVELOPING.md), where the compiled
+# files are kept from run to run. On GitHub's Windows machine instead when the devbox is off, not heard
+# from or full, or when it gives this no room within 90 seconds.
+#
+# tools/github.mjs starts it too and reads its answer: it needs this file's name, the workflow's name and
+# the artifact "pictures" as they are.
+#
+# The repository is public: only the owner's own pushes to it may reach the devbox. "where" sees to that
+# here and the guard on the machine (job-started.sh) again. No pull request starts this.
+on:
+  push:
+    branches: ['native-*', '!native-release*', '!native-feed']
+    paths: ['spike/native/**', '.github/workflows/native-check.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: native-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  # As in native-head-start.yml on master: another value, and the saved build is of no use.
+  CARGO_PROFILE_QUICK_DEBUG: 'false'
+
+jobs:
+  where:
+    name: Whose machine
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      devbox: ${{ steps.where.outputs.devbox }}
+    steps:
+    - id: where
+      # Any error here: GitHub's machine.
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        OWN: ${{ github.repository == 'guybnd/woke-poe-trade' && github.event_name == 'push' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' }}
+        MODE: ${{ vars.WOKE_DEVBOX }}
+        SEEN: ${{ vars.WOKE_DEVBOX_SEEN }}
+        MESSAGE: ${{ github.event.head_commit.message }}
+      run: |
+        github () { echo "On GitHub: $1"; exit 0; }
+        [ "$OWN" = true ] || github "not the owner's own push"
+        # tools/github.mjs asks for this. Linux doesn't compile what only Windows has.
+        if grep -qE '^Check:.*--joined' <<< "$MESSAGE"; then github "the last check before a feature lands needs Windows"; fi
+        case "$MODE" in spill|always) ;; *) github "the devbox is switched off" ;; esac
+        # Nothing there at all: the devbox has no heartbeat yet (devbox-runner.sh update sets it up), so it's
+        # tried, and "taken" sees whether it answers.
+        [ -z "$SEEN" ] || { [[ "$SEEN" =~ ^[0-9]+$ ]] && [ $(( $(date +%s) - SEEN )) -lt 300 ]; } || github "the devbox wasn't heard from in 5 minutes"
+        # Two runners there take tests. Jobs that wait or run, in every other run that uses them.
+        n=0
+        for workflow in test.yml native-check.yml; do for status in queued in_progress; do
+          for id in $(gh api "repos/$REPO/actions/workflows/$workflow/runs?status=$status&per_page=100" --jq '.workflow_runs[].id'); do
+            [ "$id" = "$GITHUB_RUN_ID" ] && continue
+            n=$((n + $(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.status != "completed") | select(.labels | index("woke-devbox"))] | length')))
+          done
+        done; done
+        [ "$n" -lt 2 ] || github "both runners of the devbox are taken"
+        echo "On the devbox"
+        echo "devbox=yes" >> "$GITHUB_OUTPUT"
+
+  devbox:
+    name: On the devbox
+    needs: where
+    if: needs.where.outputs.devbox == 'yes'
+    runs-on: [self-hosted, woke-devbox]
+    # The wait for room in the machine's slot pool counts too.
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Beside the workspace, which other workflows sweep. Only this workflow writes there.
+      CARGO_HOME: /runner/native/cargo
+      CARGO_TARGET_DIR: /runner/native/target
+      # The container has 10 GB for all of them together.
+      CARGO_BUILD_JOBS: '8'
+    steps:
+    # "taken" looks for this step by its name.
+    - name: There is room
+      id: room
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.name == "On GitHub" and .conclusion != "skipped")] | length')
+        if [ "$n" = 0 ]; then echo "mine=yes" >> "$GITHUB_OUTPUT"; else echo "It took too long: GitHub's machine has it."; fi
+    - if: steps.room.outputs.mine == 'yes'
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        persist-credentials: false
+        clean: false
+        fetch-depth: 0
+    - name: Tidy the kept workspace
+      if: steps.room.outputs.mine == 'yes'
+      run: git reset -q --hard && git clean -ffdxq -e node_modules -e /renderer/dist -e /testing/.cache
+    - if: steps.room.outputs.mine == 'yes'
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    - if: steps.room.outputs.mine == 'yes'
+      uses: ./.github/actions/npm-deps
+      with:
+        dirs: renderer
+    # The files' dates belong to the compiled files, so they are kept with them.
+    - name: The kept build
+      if: steps.room.outputs.mine == 'yes'
+      run: |
+        mkdir -p "$CARGO_TARGET_DIR" target
+        if [ "$(du -sm "$CARGO_TARGET_DIR" | cut -f1)" -gt 20000 ]; then echo "over 20 GB, starting over"; rm -rf /runner/native/target; mkdir -p "$CARGO_TARGET_DIR"; fi
+        cp "$CARGO_TARGET_DIR/kept-dates.json" target/ 2> /dev/null || true
+        node tools/keep-dates.mjs
+        cp target/kept-dates.json "$CARGO_TARGET_DIR/"
+        node tools/assets/pack.mjs
+        # The last pictures: the check names those that look different from them.
+        mkdir -p out && rm -rf out/check && cp -r /runner/native/check out/ 2> /dev/null || true
+        rm -f out/check/check.json
+      working-directory: spike/native
+    - name: The check
+      if: steps.room.outputs.mine == 'yes'
+      run: |
+        source ../../scripts/devbox-runner/native-tools.sh /runner/native/tools
+        code=0; node tools/check.mjs --base "$(git merge-base origin/native-release-prep HEAD)" || code=$?
+        if [ -d out/check ]; then rm -rf /runner/native/check; cp -r out/check /runner/native/; fi
+        exit $code
+      working-directory: spike/native
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      if: "!cancelled() && steps.room.outputs.mine == 'yes'"
+      with:
+        name: pictures
+        path: spike/native/out/check
+        if-no-files-found: ignore
+        retention-days: 7
+
+  # Did the devbox start it? It runs on GitHub's machine beside the check and costs that no time.
+  taken:
+    name: The devbox took it
+    needs: where
+    if: needs.where.outputs.devbox == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      taken: ${{ steps.look.outputs.taken }}
+    steps:
+    - id: look
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        for i in {1..18}; do
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.name == "On the devbox") | .steps[]? | select(.name == "There is room" and .status != "queued" and .status != "pending")] | length')
+          if [ "$n" != 0 ]; then echo "taken=yes" | tee -a "$GITHUB_OUTPUT"; exit 0; fi
+          sleep 5
+        done
+        echo "No room within 90 seconds: GitHub's machine does it."
+
+  github:
+    name: On GitHub
+    needs: [where, taken]
+    if: "!cancelled() && (needs.where.outputs.devbox != 'yes' || needs.taken.outputs.taken != 'yes')"
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+        filter: blob:none
+    # Master's copy (native-head-start.yml there). Only read: there is room for 10 GB in all.
+    - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: |
+          ~/.cargo/registry
+          spike/native/target
+        key: dated-draw-none
+        restore-keys: dated-draw-
+    - run: node tools/keep-dates.mjs
+    - run: npm ci --ignore-scripts --no-audit --no-fund
+      working-directory: renderer
+    - run: node tools/assets/pack.mjs
+    - name: The check
+      run: node tools/check.mjs --base "$(git merge-base origin/native-release-prep HEAD)"
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      if: "!cancelled()"
+      with:
+        name: pictures
+        path: spike/native/out/check
+        if-no-files-found: ignore
+        retention-days: 7
