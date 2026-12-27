@@ -279,14 +279,14 @@ impl Panel {
         // Off, it can be dragged on.
         let number = match min {
             Some(m) => div().flex_none().w(look::tall(44.)).child(m).into_any_element(),
-            None => div().placed(("off", label.len())).flex_none().w(look::tall(44.)).h(look::tall(18.)).px(px(4.)).flex().items_center().justify_center().num(SM).border_1().border_color(LINE).rounded(px(2.)).bg(ZONE).child("any")
+            None => div().placed(gpui::SharedString::from(format!("off-{label}"))).flex_none().w(look::tall(44.)).h(look::tall(18.)).px(px(4.)).flex().items_center().justify_center().num(SM).border_1().border_color(LINE).rounded(px(2.)).bg(ZONE).child("any")
                 .cursor(woke_ui::cursors::NUMBER).on_mouse_down(MouseButton::Left, cx.listener(move |this, e, _, cx| this.press(super::numbers::NumberBox::Map(label), e, cx))).into_any_element(),
         };
         let tile = div().seen(label).flex_1().min_w_0().pl(px(5.)).pr(px(3.)).text_size(SM).border_1().rounded(px(2.)).bg(RAISED).cursor_pointer().tooltip(tip(t.title.clone()))
             .map(|d| if on { d.border_color(ACCENT).text_color(FG) } else { d.border_color(LINE_STRONG).text_color(DIM).hover(|s| s.text_color(FG)) });
         let line = || div().flex().items_center().min_w_0().gap(px(4.));
         let tile = if by_name { tile.h(look::tall(26.)).flex().items_center().gap(px(4.)).child(sign).child(name).child(number) } else {
-            let has = div().seen(("own", label.len())).flex_1().min_w_0().truncate().num(XS).map(|d| match own { Some(v) => d.text_color(if good { UP } else { FG }).child(format!("has {v}")), None => d.text_color(DIM).child("has none") });
+            let has = div().seen(gpui::SharedString::from(format!("own-{label}"))).flex_1().min_w_0().truncate().num(XS).map(|d| match own { Some(v) => d.text_color(if good { UP } else { FG }).child(format!("has {v}")), None => d.text_color(DIM).child("has none") });
             tile.py(px(3.)).flex().flex_col().gap(px(2.)).child(line().child(sign).child(name)).child(line().child(has).child(number))
         };
         tile.on_click(cx.listener(move |this, _, _, cx| this.board_step(cx, |s, at, _, _, _| s.press_tile(at, label))))
