@@ -6,8 +6,7 @@ use std::sync::Arc;
 use woke_builds::open::{Open, With};
 use woke_builds::feature::{Import, Me};
 use woke_builds::passives::Passives;
-use woke_builds::search_box::{in_use, saved, yours};
-use woke_pob::Entry;
+use woke_builds::search_box::{in_use, yours};
 use woke_pob::in_use::Progress;
 use woke_pob::parse::details;
 

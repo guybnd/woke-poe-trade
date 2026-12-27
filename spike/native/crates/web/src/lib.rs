@@ -337,6 +337,9 @@ mod tests {
     use super::*;
     use std::time::Instant;
 
+    /// Held by a test with a browser: `ending` counts all that this program started.
+    pub static BROWSER: Mutex<()> = Mutex::new(());
+
     #[test]
     fn only_web_pages() {
         for good in ["https://www.pathofexile.com/login", "HTTP://127.0.0.1:80/", "about:blank", ""] { assert!(is_page(good), "{good}") }
@@ -467,6 +470,7 @@ mod tests {
     /// or can't start (Wine has none): it ends by itself, and lets go of its folder.
     #[test]
     fn one_inside_another_ends_with_it() {
+        let _one = BROWSER.lock().unwrap_or_else(|e| e.into_inner());
         use windows::Win32::UI::WindowsAndMessaging::*;
         use windows::core::w;
         let kept = std::env::temp_dir().join(format!("woke-inside-{}", std::process::id()));

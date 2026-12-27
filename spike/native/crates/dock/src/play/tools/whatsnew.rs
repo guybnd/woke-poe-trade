@@ -257,7 +257,7 @@ mod tests {
     fn a_line_a_day_worth_knowing() {
         let all = &Facts::of(Game::Poe1).worth;
         let mut h = json!({});
-        let mut on = |h: &mut Value, day: &str| { let new = refresh(h, day, all, |n, h| !has(&h["done"], &n.id)); (new, h["wk"]["id"].as_str().map(str::to_owned)) };
+        let on = |h: &mut Value, day: &str| { let new = refresh(h, day, all, |n, h| !has(&h["done"], &n.id)); (new, h["wk"]["id"].as_str().map(str::to_owned)) };
         assert_eq!(on(&mut h, "2026-12-30"), (true, None));
         assert_eq!(h["since"], "2026-12-30");
         assert_eq!(on(&mut h, "2026-12-31"), (false, None));

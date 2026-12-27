@@ -1,8 +1,7 @@
 //! Against what today's app makes of the same lists and links (goldens/searches).
 use serde_json::{Value, json};
 use std::{io::Read, sync::LazyLock};
-use woke_core::{Game, GameData};
-use woke_searches::{art, change, levelling, link, saved::{Saved, Sort, View}};
+use woke_searches::{change, levelling, link, saved::{Saved, Sort, View}};
 
 fn answers(kind: &str) -> Vec<&'static Value> {
     static ALL: LazyLock<Vec<Value>> = LazyLock::new(|| {

@@ -44,7 +44,7 @@ fn a_press_on_anything_in_it_raises_a_window(cx: &mut TestAppContext) {
         cx.update(|_, cx| cx.subscribe(&all, move |_, e: &Told, _| if let Told::Front(id) = e { heard.borrow_mut().push(*id) }).detach());
         let at = |id: i64, cx: &mut gpui::VisualTestContext| all.read_with(cx, |a, cx| a.frame(id).unwrap().read(cx).place(cx).0);
         let (first, second) = (at(1, cx), at(2, cx));
-        let mut press = |p, cx: &mut gpui::VisualTestContext| {
+        let press = |p, cx: &mut gpui::VisualTestContext| {
             cx.simulate_mouse_move(p, None, Modifiers::none());
             cx.simulate_mouse_down(p, MouseButton::Left, Modifiers::none());
             cx.simulate_mouse_up(p, MouseButton::Left, Modifiers::none());
