@@ -7,7 +7,7 @@
 // - Conflicts: nothing changes, it names the files. Merge origin/native-release-prep by hand and start it again.
 // - Code that affected.mjs --run has passed already isn't tested twice.
 // - Somebody else was quicker: it takes theirs in and tests again, three times at most.
-// - It starts nothing on GitHub (the push has [skip ci]): all tests run there once per release, and nobody waits for them.
+// - The push starts nothing on GitHub: all tests run there once per release, and nobody waits for them.
 // - It ends with where the feature's time went (times.mjs). When its first line says TELL GUY, do that at once.
 // - The game is open, or another build has had the PC for two minutes: the tests run on Guy's devbox instead
 //   (devbox.mjs), or on GitHub (github.mjs) where that can't be reached or a module has tests that only
@@ -45,10 +45,10 @@ export function join (cwd, { dry = false, test = check, scripts = () => 0, reach
     git('fetch', '-q', 'origin', TARGET)
     const theirs = git('rev-parse', `origin/${TARGET}`)
     if (ok('merge-base', '--is-ancestor', 'HEAD', theirs)) return say('It is in the release branch already.'), 0
-    const quiet = ' [skip ci]'
     // Of its own commits only: the release branch's are in here too once it was merged.
     const own = (git('log', '-1', '--no-merges', '--format=%s', `${theirs}..HEAD`) || git('log', '-1', '--format=%s')).replace(/ *\[skip ci\]/g, '')
-    if (!ok('merge-base', '--is-ancestor', theirs, 'HEAD') && !ok('merge', '-q', '--no-edit', '-m', `Join ${TARGET} into ${branch}${quiet}`, theirs)) {
+    // A feature's branch that is pushed starts a check at GitHub: not for this.
+    if (!ok('merge-base', '--is-ancestor', theirs, 'HEAD') && !ok('merge', '-q', '--no-edit', '-m', `Join ${TARGET} into ${branch} [skip ci]`, theirs)) {
       const files = git('diff', '--name-only', '--diff-filter=U'); ok('merge', '--abort')
       return say(`STOPPED: conflicts in\n  ${files.replaceAll('\n', '\n  ')}\nNothing was changed. Merge origin/${TARGET} by hand, then start this again.`), 1
     }
@@ -63,8 +63,8 @@ export function join (cwd, { dry = false, test = check, scripts = () => 0, reach
       remember(cwd, was)
     }
     // One commit on the release branch per feature.
-    const commit = git('commit-tree', 'HEAD^{tree}', '-p', theirs, '-p', 'HEAD', '-m', `${own}${quiet}`, '-m', `Joined from ${branch}.`)
-    if (dry) return say(`Would push ${commit.slice(0, 9)} to ${TARGET}: ${own}${quiet}`), 0
+    const commit = git('commit-tree', 'HEAD^{tree}', '-p', theirs, '-p', 'HEAD', '-m', own, '-m', `Joined from ${branch}.`)
+    if (dry) return say(`Would push ${commit.slice(0, 9)} to ${TARGET}: ${own}`), 0
     if (ok('push', '-q', 'origin', `${commit}:refs/heads/${TARGET}`)) {
       note(cwd, 'join', began)
       const times = now(cwd)
