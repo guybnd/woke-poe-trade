@@ -1,6 +1,7 @@
 // What has passed its tests in this worktree, by git's own sum of all files, kept in the worktree's git folder:
 //   <sum>                 all picked tests and the compile check (affected.mjs --run)
 //   <sum> panel,ui        the tests of these modules (check.mjs)
+//   <sum> screen@windows  only their part on Windows: some have tests of their own there
 // The sum is of the files as they are, committed or not: the commit of these very files has the same one.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -44,7 +45,7 @@ export function still (cwd, reached, now = sum(cwd), every = []) {
     let files
     try { files = tree === now ? [] : git(cwd, ['diff', '--name-only', tree, now]).split('\n').filter(Boolean) } catch { continue }
     const hit = files.length ? reached(files, tree) : []
-    if (hit) for (const m of modules) if (!hit.includes(m)) ok.add(m)
+    if (hit) for (const m of modules) if (!hit.includes(m.split('@')[0])) ok.add(m)
   }
   return ok
 }

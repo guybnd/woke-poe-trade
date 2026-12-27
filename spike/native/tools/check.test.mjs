@@ -20,11 +20,14 @@ test('no more programs at once than allowed, and the answers in the order asked'
   assert.deepEqual([got, most], [[60, 10, 40, 2, 20], 2])
 })
 test('two machines at once: both have to pass, a failure on the devbox ends the other, and without the devbox GitHub does it all', async () => {
-  const go = async (codes, need = ['app', 'web'], nothing) => { const said = []; const code = await both(async (...a) => { said.push(a.join(' ')); return codes[a.join(' ')] }, () => said.push('stop'), need, nothing); return [code, said.slice(2)] }
+  const go = async (codes, need = ['app', 'web'], nothing) => { const said = []; const code = await both(async (...a) => { said.push(a.join(' ')); return codes[a.join(' ')] }, () => said.push('stop'), need, nothing, need => kept.push(need.join())); return [code, said.slice(2)] }, kept = []
   assert.deepEqual(await go({ '--devbox --linux': 0, '--github --windows=app,web': 0 }), [0, []])
+  assert.deepEqual(kept, ['app,web'])
   assert.deepEqual(await go({ '--devbox --linux': 0, '--github --windows=app,web': 1 }), [1, []])
   assert.deepEqual(await go({ '--devbox --linux': 1, '--github --windows=app,web': 3 }), [1, ['stop']])
-  assert.deepEqual(await go({ '--devbox --linux': 3, '--github --windows=app,web': 3, '--github': 0 }), [0, ['stop', '--github']])
+  assert.deepEqual(await go({ '--devbox --linux': 3, '--github --windows=app,web': 3, '--github': 0 }), [0, ['stop', '--github']]); assert.equal(kept.length, 1)
+  // What passed on GitHub counts, whatever the devbox says.
+  assert.deepEqual(await go({ '--devbox --linux': 1, '--github --windows=app,web': 0 }), [1, ['stop']]); assert.equal(kept.length, 2)
   assert.deepEqual(await go({ '--devbox': 1 }, []), [1, []]); assert.deepEqual(await go({ '--devbox --compile': 0 }, [], true), [0, []])
 })
 test('on GitHub it compares with the commit it was sent for, not with what the workflow says', () => {
@@ -71,6 +74,11 @@ test('somebody else merged in between: only what theirs reaches of ours is teste
   const half = after('crates/panel/src/lib.rs'); assert.ok(half.skip.includes('price') && !half.skip.includes('panel') && half.need.includes('app'), String(half.skip))
   // A test file alters nothing but its own module.
   const test = after(git(['ls-tree', '-r', '--name-only', 'HEAD', 'spike/native/crates/core/tests']).split('\n').find(f => f.endsWith('.rs')).slice('spike/native/'.length)); assert.ok(test.skip.includes('price') && test.skip.includes('app'), String(test.skip))
+  // Only the Windows half passed: app has no other. screen has, so here it is still to be tested.
+  const own = ['crates/screen/src/lib.rs', 'crates/app/src/main.rs'], c = commit('HEAD', ...own); fs.writeFileSync(process.env.WOKE_PASSED, tree(c) + ' app@windows,screen@windows\n')
+  const windows = left(['--commit', c], tree(c)); assert.ok(windows.skip.includes('app') && !windows.skip.includes('screen') && !windows.nothing); assert.ok(!windows.need.some(m => ['app', 'screen'].includes(m)), String(windows.need))
+  const d = commit(commit('HEAD', 'crates/screen/tests/today.rs'), ...own), again = left(['--commit', d], tree(d)); assert.ok(again.need.includes('screen') && !again.need.includes('app'), String(again.need))
+  fs.writeFileSync(process.env.WOKE_PASSED, first + '\n')
   // How everything is compiled.
   assert.deepEqual(after('Cargo.toml').skip, [])
 })

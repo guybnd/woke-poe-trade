@@ -222,7 +222,8 @@ async function partIds (files) {
 }
 
 /** Built from Windows' own libraries: on another machine there is nothing of them to test. */
-export const runsHere = m => process.platform === 'win32' || !['app', 'web'].includes(m)
+export const ONLY_WINDOWS = ['app', 'web']
+export const runsHere = m => process.platform === 'win32' || !ONLY_WINDOWS.includes(m)
 /** Those with tests that only run on Windows. */
 const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin', 'web']
 /** The modules a change has to have tested on Windows: it reaches one with such tests, or one of its files is for Windows only or has tests for it. */

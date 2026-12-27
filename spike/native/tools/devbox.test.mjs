@@ -35,3 +35,33 @@ test('on the devbox itself there is no host: the same script, without ssh', t =>
   assert.equal(fs.readFileSync(path.join(dir, 'seen'), 'utf8'), 'loose'); assert.match(said[0], /FAILED on the devbox/)
   assert.equal(git(path.join(dir, 'native-checks'), 'for-each-ref', 'refs/checks'), '')
 })
+/** A devbox of its own: no compiler, only a note of each time it is asked, and in which folder. */
+function compiler (t) {
+  const { dir, main, git } = place(t), work = dir.replaceAll('\\', '/'), asked = path.join(dir, 'asked')
+  git(dir, 'clone', '-q', main, 'native-checks'); fs.mkdirSync(path.join(dir, 'rust')); fs.writeFileSync(asked, '')
+  fs.writeFileSync(path.join(dir, 'rust/env.sh'), 'flock () { :; }; rustc () { echo 1; }\n')
+  fs.writeFileSync(path.join(dir, 'heavy'), '#!/usr/bin/env bash\nbasename "$(git rev-parse --show-toplevel)" >> "$(dirname "$0")/asked"\n! grep -q wrong ../../spike/native/crates/a.rs\n', { mode: 0o755 })
+  const put = (cwd, f, text) => { fs.mkdirSync(path.dirname(path.join(cwd, f)), { recursive: true }); fs.writeFileSync(path.join(cwd, f), text) }
+  const said = [], onto = git(main, 'rev-parse', 'HEAD')
+  put(main, 'spike/native/crates/a.rs', '1')
+  return { dir, main, git, put, said, check: (cwd = main) => onDevbox(cwd, { box: { work }, onto, args: ['--compile'], say: x => said.push(x) }), asked: () => fs.readFileSync(asked, 'utf8').trim().split('\n').filter(Boolean) }
+}
+test('the same code is compiled once; words and scripts beside the app change nothing, code does', t => {
+  const { main, put, check, asked } = compiler(t)
+  assert.deepEqual([check(), check()], [0, 0]); assert.equal(asked().length, 1)
+  put(main, 'release-notes/x.md', '- x'); put(main, 'spike/native/tools/join.mjs', '1'); check(); assert.equal(asked().length, 1)
+  // Tests take these in when they are compiled.
+  put(main, 'spike/native/tools/test/x.mjs', '1'); check(); assert.equal(asked().length, 2)
+  put(main, 'spike/native/crates/a.rs', '2'); check(); assert.equal(asked().length, 3)
+})
+test('what did not compile is compiled again', t => {
+  const { main, put, check, asked } = compiler(t)
+  put(main, 'spike/native/crates/a.rs', 'wrong')
+  assert.deepEqual([check(), check()], [1, 1]); assert.equal(asked().length, 2)
+})
+test('a workspace compiles in the folder it had last, others in others', t => {
+  const { dir, main, git, put, check, asked } = compiler(t), other = path.join(dir, 'other')
+  git(main, 'worktree', 'add', '-q', '--detach', other, 'HEAD'); put(other, 'spike/native/crates/a.rs', 'b')
+  check(); check(other); put(main, 'spike/native/crates/a.rs', '3'); check(); put(other, 'spike/native/crates/a.rs', 'c'); check(other)
+  const [a, b, c, d] = asked(); assert.notEqual(a, b); assert.deepEqual([c, d], [a, b])
+})
