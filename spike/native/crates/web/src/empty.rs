@@ -12,7 +12,7 @@ use windows::core::{PCWSTR, PWSTR};
 pub const ENGINE: &str = "msedgewebview2.exe";
 /// Its last processes let go of their files a moment after they end.
 const EDGE: Duration = Duration::from_secs(2);
-const PATIENCE: Duration = Duration::from_secs(6);
+pub const PATIENCE: Duration = Duration::from_secs(6);
 
 /// Deletes all it can below, and says of the rest why not. One that stays keeps none of the others.
 fn sweep(path: &Path, left: &mut Vec<(PathBuf, Error)>) {
@@ -108,7 +108,8 @@ pub fn clear_asides(data: &Path) -> Result<()> {
 }
 
 /// Its windows are closed. Ok with words: the folder is gone from its place, and these files of it are left beside it.
-pub fn empty(data: &Path, gone: &dyn Fn(&Path) -> Result<()>) -> Result<Option<String>> {
+/// `patience`: `PATIENCE`, or less in a test.
+pub fn empty(data: &Path, gone: &dyn Fn(&Path) -> Result<()>, patience: Duration) -> Result<Option<String>> {
     let start = Instant::now();
     let _ = clear_asides(data);
     let mut ended = vec![];
@@ -123,7 +124,7 @@ pub fn empty(data: &Path, gone: &dyn Fn(&Path) -> Result<()>) -> Result<Option<S
                 if let Some(p) = h.process && unsafe { TerminateProcess(p, 1) }.is_ok() && !ended.contains(&h.pid) { ended.push(h.pid) }
             }
         }
-        if start.elapsed() > PATIENCE {
+        if start.elapsed() > patience {
             let mut words = if left.is_empty() { format!("{}: {why}", data.file_name().unwrap_or_default().to_string_lossy()) } else { said(data, &left) };
             if !ended.is_empty() { words += &format!("; browser processes ended: {ended:?}") }
             let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();

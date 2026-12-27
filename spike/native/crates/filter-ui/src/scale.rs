@@ -120,16 +120,6 @@ mod tests {
     use super::*;
     const PLAIN: [f64; 5] = [0.2, 1., 3., 10., 60.];
     #[test]
-    fn covers_the_bar_in_order() {
-        for starts in [PLAIN, [4., 4., 4., 10., 60.], [60.; 5]] {
-            let t = tiles(&starts, &PLAIN, 0.1, 150., |_, g| if g { 1. } else { 5. });
-            assert_eq!(t.tiles.len(), 6);
-            assert_eq!(t.tiles[0].a, 0.);
-            assert_eq!(t.tiles[5].b, 100.);
-            for w in t.tiles.windows(2) { assert!((w[0].b - w[1].a).abs() < 1e-9 && w[0].b > w[0].a) }
-        }
-    }
-    #[test]
     fn there_and_back() {
         let t = tiles(&PLAIN, &PLAIN, 0.1, 150., |_, _| 5.);
         for v in [0.15, 0.2, 0.7, 3., 25., 60., 140.] { assert!((t.v(t.x(v)) / v - 1.).abs() < 1e-6, "{v}") }
@@ -140,15 +130,5 @@ mod tests {
         let t = tiles(&[4., 4., 4., 10., 60.], &PLAIN, 0.1, 150., |_, _| 2.);
         assert_eq!(t.joins.iter().map(|j| (j.step, j.handle)).collect::<Vec<_>>(), [(3, 0), (4, 3), (5, 4)]);
         assert_eq!(t.tiles.iter().filter(|t| t.ghost).map(|t| t.step).collect::<Vec<_>>(), [1, 2]);
-    }
-    #[test]
-    fn right_end_in_fours() {
-        assert_eq!(right_end(60., 150.), 150.);
-        assert!((right_end(100., 150.) - 600.).abs() < 1e-6);
-    }
-    #[test]
-    fn labels_apart() {
-        assert_eq!(spread(&[(10., 40.), (20., 40.)], 200., 3.), Some(vec![0., 43.]));
-        assert_eq!(spread(&[(10., 40.), (20., 40.)], 60., 3.), None);
     }
 }

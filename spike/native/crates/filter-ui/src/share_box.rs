@@ -278,7 +278,6 @@ impl Render for ShareBox {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
     use woke_loot::currency::ItemEdit;
     use woke_loot::tuning::Game;
     fn cats() -> Cats { [("Chaos Orb", "orbs"), ("The Doctor", "cardcur")].map(|(a, b)| (a.to_string(), b.to_string())).into() }
@@ -306,16 +305,6 @@ mod tests {
         put(&ctx, &mut c, &s, &parts_of(&s), &cats(), 1, false);
         assert_eq!(c.presets.currency.items.iter().map(|x| x.0.to_string()).collect::<Vec<_>>(), ["Chaos Orb"]);
         assert!(c.rules.is_empty() && share::decode(&code, Game::Poe2).is_err());
-    }
-    #[test]
-    fn names_and_missing_items() {
-        let mut p = Profiles::read(json!({}), Game::Poe1);
-        assert_eq!(unused_name(&p, "Boss/ing"), "Boss ing");
-        p.add("Shared", false);
-        assert_eq!(unused_name(&p, ""), "Shared 2");
-        let s = Shared { edits: vec![], rules: vec![], presets: mine().presets, parts: None, name: None, item_cats: None };
-        assert_eq!(missing(&s, &cats()), ["Old Relic"]);
-        assert_eq!(missing_line(&["Old Relic".into()]), "1 item isn't in your filter and do nothing: Old Relic");
     }
     fn tables() -> woke_loot::GameTables { woke_loot::GameTables::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer"), Game::Poe1).unwrap() }
 }

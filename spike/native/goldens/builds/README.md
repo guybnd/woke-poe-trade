@@ -1,6 +1,6 @@
 # Goldens of the builds window
 
-What today's app makes of a build, for `crates/pob/tests/model.rs` (what a build
+What today's app makes of a build, for `crates/pob/tests/all/model.rs` (what a build
 means) and `crates/builds/tests` (the passive trees, costs and your character).
 From `renderer/`, about 10 seconds:
 

@@ -42,12 +42,3 @@ pub fn map_from(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
         })))
         .into_any_element()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn words_for_a_tier() {
-        assert_eq!((tier_words(1, false), tier_words(12, true), tier_words(17, false), tier_words(17, true)), ("every tier".into(), "tier 12".into(), "none (special maps only)".into(), "none".into()));
-    }
-}

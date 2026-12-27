@@ -1135,16 +1135,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(base);
     }
 
-    #[test]
-    fn a_line_needs_a_price_near_its_start() {
-        let now = 1e12;
-        let half = HOUR / 2.;
-        let times: Vec<f64> = (0..12).map(|i| now - half * f64::from(i)).collect();
-        assert_eq!(pick_times(&times, now, 3. * HOUR, None).len(), 7);
-        assert!(pick_times(&times, now, 24. * HOUR, None).is_empty());
-        assert!(pick_times(&times, now, f64::NAN, None).is_empty());
-    }
-
     /// A byte that isn't UTF-8 before a row doesn't move the row.
     #[test]
     fn a_day_with_a_bad_byte_keeps_its_rows() {

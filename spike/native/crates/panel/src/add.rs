@@ -321,8 +321,6 @@ impl Panel {
 
     #[cfg(test)]
     pub(crate) fn found_mods(&self) -> Vec<String> { let index = self.kit.add_index(self.on_map()); self.adding.lines.iter().flat_map(|l| &l.1.hits).map(|h| index.entry(h).stat_ref.clone()).collect() }
-    #[cfg(test)]
-    pub(crate) fn finds_mods(&self, w: &Window, cx: &gpui::App) -> bool { self.adding.lines.iter().any(|l| l.1.field.read(cx).is_focused(w)) }
     /// The empty box's list, while it has the keyboard.
     fn offer(&mut self, group: u32, window: &Window, cx: &mut Context<Self>) {
         if self.on_map() { return }

@@ -1,0 +1,1 @@
+- Price check: DPS, attack speed, crit, armour, evasion, energy shield, ward and block have icons from the game. Their words make way when there are too many boxes for one line.

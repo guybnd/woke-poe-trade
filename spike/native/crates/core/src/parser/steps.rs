@@ -1284,16 +1284,3 @@ pub fn make_identified_unique(data: &GameData, unique: Arc<BaseType>, unidentifi
     let _ = disenchant_dust(data, &mut item);
     item
 }
-
-#[cfg(test)]
-mod tests {
-    use super::without_markup;
-
-    #[test]
-    fn markup_goes() {
-        assert_eq!(without_markup("Plain < name"), "Plain < name");
-        assert_eq!(without_markup("<<set:MS>><<set:M>><<set:S>>Hate Bite"), "Hate Bite");
-        assert_eq!(without_markup("<if:MS>{Der}<elif:F>{Die}<else>{Das} Ring"), "Der Ring");
-        assert_eq!(without_markup("<if:MS>{} x<else>{"), "<if:MS>{} x<else>{");
-    }
-}

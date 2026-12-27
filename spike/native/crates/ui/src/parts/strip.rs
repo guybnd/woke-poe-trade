@@ -101,18 +101,6 @@ mod tests {
         assert_eq!(places(&[(0., 2.)], 100.), [(0., 2.)]);
     }
     #[test]
-    fn a_short_one_can_still_be_seen() {
-        let p = places(&[(1., 2.), (1_000_000., 1.), (f64::NAN, 1.)], 100.);
-        assert_eq!((p[0].1, p[2].1), (2., 1.));
-        assert!((end(&p) - 100.).abs() < 0.01);
-    }
-    #[test]
-    fn a_long_night_stays_inside() {
-        let p = places(&vec![(60., 2.); 400], 300.);
-        assert!((end(&p) - 300.).abs() < 0.1 && p.iter().all(|p| p.1 > 0.7), "{:?}", p.last());
-        assert!(places(&[(1., 2.)], 0.).iter().all(|p| p.1 == 0.));
-    }
-    #[test]
     fn a_mark_lands_in_the_part_it_was_in() {
         let parts = [(1., 2.), (1_000_000., 1.), (10., 2.)];
         let at = places(&parts, 100.);

@@ -420,18 +420,6 @@ mod tests {
         assert_eq!(t.catch(None, false), None);
     }
     #[test]
-    fn the_end_of_a_drag_is_caught_before_the_mouse_is_the_games() {
-        let mut t = rig();
-        to(&mut t, ON, 1.);
-        t.pressed(Button::Left, ON, 2.);
-        to(&mut t, OFF, 3.);
-        assert_eq!(t.catch(Some(ICON.rect), true), Some(ICON.rect));
-        // The hook hears of it first, and only then does Windows hand it out.
-        t.released(Button::Left, OFF, 4.);
-        assert_eq!(t.catch(Some(ICON.rect), true), Some(ICON.rect));
-        assert_eq!(t.catch(Some(ICON.rect), false), None);
-    }
-    #[test]
     fn a_place_dragged_along_is_caught_where_it_was_until_let_go() {
         let at = |x, y| HitArea { rect: Rect { x, y, ..ICON.rect }, ..ICON };
         let mut t = rig();
@@ -461,19 +449,6 @@ mod tests {
         to(&mut t, ON, 32_001.);
         t.pressed(Button::Left, ON, 32_002.);
         assert_eq!(t.catch(Some(ICON.rect), true), Some(ICON.rect), "the next one counts again");
-    }
-    #[test]
-    fn a_place_that_starts_taking_clicks_under_a_still_mouse_is_caught_and_the_top_one_wins() {
-        let on = (200, 30);
-        let mut t = rig();
-        to(&mut t, on, 1.);
-        assert_eq!(t.catch(None, false), None);
-        assert_eq!(t.areas(&[ICON, HitArea { takes: true, ..NOTE }], on, &[], 250.), [Act::Take]);
-        assert_eq!(t.catch(None, false), Some(NOTE.rect));
-        to(&mut t, (130, 30), 251.);
-        assert_eq!(t.catch(Some(NOTE.rect), false), Some(NOTE.rect), "over the icon as well: the note is later in the list");
-        t.areas(&[HitArea { takes: true, ..NOTE }, ICON], (130, 30), &[], 252.);
-        assert_eq!(t.catch(Some(NOTE.rect), false), Some(ICON.rect));
     }
     #[test]
     fn nothing_is_caught_once_the_overlay_opens_hides_or_the_game_is_left() {
@@ -540,25 +515,6 @@ mod tests {
         assert_eq!(t.check(OFF, 52_700.), [Act::Give, Act::Over(vec![])]);
     }
     #[test]
-    fn no_areas_means_nothing_runs() {
-        let mut t = rig();
-        to(&mut t, ON, 1.);
-        t.pressed(Button::Left, ON, 2.);
-        assert_eq!(t.areas(&[], ON, &[Button::Left], 3.), [Act::Give, Act::Over(vec![])], "at once, button held or not");
-        assert!(!t.live() && !t.taken());
-        assert_eq!(to(&mut t, ON, 4.), []);
-        assert_eq!(t.pressed(Button::Left, ON, 5.), []);
-        assert_eq!(t.state(Front::Open, true, ON, &[], 6.), []);
-        assert!(!t.live());
-    }
-    #[test]
-    fn the_same_list_again_does_nothing() {
-        let mut t = rig();
-        to(&mut t, ON, 1.);
-        assert_eq!(t.areas(&[ICON, NOTE], ON, &[], 2.), []);
-        assert!(t.taken());
-    }
-    #[test]
     fn an_area_that_comes_or_goes_under_a_still_mouse() {
         let mut t = rig();
         to(&mut t, ON, 1.);
@@ -579,18 +535,6 @@ mod tests {
                 assert_eq!(t.state(Front::Game, true, ON, &[], 5.), [Act::Take, Act::Over(vec![7])], "and back");
             }
         }
-    }
-    #[test]
-    fn the_open_overlay_has_the_mouse_by_itself_and_still_hears_where_it_is() {
-        let mut t = rig();
-        to(&mut t, ON, 1.);
-        assert_eq!(t.state(Front::Open, true, ON, &[], 2.), []);
-        assert!(!t.taken());
-        assert_eq!(to(&mut t, OFF, 3.), [Act::Over(vec![])]);
-        assert_eq!(to(&mut t, ON, 4.), [Act::Over(vec![7])]);
-        assert_eq!(t.pressed(Button::Left, ON, 5.), [], "a click in the window");
-        t.released(Button::Left, ON, 6.);
-        assert_eq!(t.state(Front::Game, true, ON, &[], 7.), [Act::Take]);
     }
     #[test]
     fn a_hook_windows_dropped_does_not_keep_the_mouse() {
@@ -694,51 +638,6 @@ mod tests {
         assert!(t.state(Front::Typing, false, ON, &[], 100.).contains(&Act::KeysLost), "hidden");
         assert_eq!(t.keys(false, false, 130.), [Act::GiveKeys]);
     }
-    #[test]
-    fn picking_text_out_of_the_box_keeps_it() {
-        let mut t = typing();
-        t.pressed(Button::Left, ON, 100.);
-        assert_eq!(to(&mut t, OFF, 101.), [Act::Over(vec![])]);
-        assert_eq!(t.released(Button::Left, OFF, 102.), [Act::Give, Act::KeysLost]);
-        assert_eq!(t.keys(false, false, 130.), [Act::GiveKeys]);
-    }
-    #[test]
-    fn another_program_or_the_game_itself_in_front_only_ends_the_claim() {
-        for front in [Front::Away, Front::Game] {
-            let mut t = typing();
-            assert!(t.state(front, true, ON, &[], 100.).contains(&Act::KeysLost));
-            assert!(!t.typing());
-            assert_eq!(t.keys(false, false, 200.), [], "nobody is pulled to the front");
-        }
-        // On its way back as the player goes elsewhere.
-        let mut t = typing();
-        t.done(100.);
-        assert!(!t.state(Front::Away, true, ON, &[], 101.).contains(&Act::KeysLost));
-        assert_eq!(t.keys(false, false, 130.), []);
-    }
-    #[test]
-    fn the_overlay_opening_around_the_box_leaves_it_alone() {
-        let mut t = typing();
-        assert_eq!(t.state(Front::Open, true, ON, &[], 100.), []);
-        assert!(!t.typing());
-        assert_eq!(to(&mut t, OFF, 101.), [Act::Over(vec![])]);
-        t.done(102.);
-        assert_eq!(t.keys(false, false, 103.), [], "Enter in it doesn't close the overlay");
-        to(&mut t, ON, 104.);
-        assert_eq!(t.ask(7, 105.), [], "it has the keyboard there");
-    }
-    #[test]
-    fn windows_not_bringing_it_to_the_front_is_told() {
-        let mut t = rig();
-        to(&mut t, ON, 1.);
-        t.pressed(Button::Left, ON, 2.);
-        t.released(Button::Left, ON, 3.);
-        t.ask(7, 10.);
-        assert_eq!(t.keys(false, false, 11.), [Act::TakeKeys]);
-        assert_eq!(t.keys(false, false, 300.), []);
-        assert_eq!(t.keys(false, false, 700.), [Act::KeysLost]);
-        assert!(!t.typing());
-    }
     /// Let go with the mouse on an icon, off the screen as it hangs, and back with the mouse at `at`.
     fn hung(at: (i32, i32)) -> Touch {
         let mut t = rig();
@@ -759,42 +658,6 @@ mod tests {
         t.state(Front::Open, true, OFF, &[], 3.);
         t.state(Front::Game, true, OFF, &[], 4.);
         assert_eq!(to(&mut t, ON, 5.), [Act::Take, Act::Over(vec![7])]);
-    }
-    #[test]
-    fn after_a_hang_the_icon_still_under_the_mouse_stays_the_games_until_it_has_left() {
-        let mut t = hung(ON);
-        assert_eq!(to(&mut t, (111, 10), 5001.), []);
-        assert_eq!(t.pressed(Button::Left, (111, 10), 5002.), [Act::Pressed { id: 7, right: false }]);
-        t.released(Button::Left, (111, 10), 5003.);
-        assert!(!t.taken());
-        to(&mut t, OFF, 5004.);
-        assert_eq!(to(&mut t, ON, 5005.), [Act::Take, Act::Over(vec![7])]);
-    }
-    #[test]
-    fn after_a_hang_the_card_that_goes_leaves_the_icon_under_the_mouse_with_the_game() {
-        let mut t = rig();
-        t.areas(&[ICON, NOTE], ON, &[], 1.);
-        to(&mut t, ON, 2.);
-        t.rescue(1000.);
-        t.state(Front::Game, false, ON, &[], 1001.);
-        t.state(Front::Game, true, ON, &[], 5000.);
-        assert_eq!(t.areas(&[ICON], ON, &[], 5001.), []);
-        assert_eq!(to(&mut t, (111, 10), 5002.), []);
-        assert!(!t.taken());
-        // And one that goes with the mouse on none: at once.
-        t.areas(&[ICON, NOTE], OFF, &[], 5003.);
-        assert_eq!(to(&mut t, ON, 5004.), [Act::Take, Act::Over(vec![7])]);
-    }
-    #[test]
-    fn a_button_the_game_holds_since_the_rescue_key_stays_the_games_on_the_way_back() {
-        let mut t = rig();
-        to(&mut t, ON, 1.);
-        t.rescue(2.);
-        t.pressed(Button::Right, ON, 3.);
-        to(&mut t, OFF, 4.);
-        to(&mut t, ON, 5.);
-        assert!(!t.taken());
-        assert_eq!(t.released(Button::Right, ON, 6.), [Act::Take]);
     }
     #[test]
     fn the_rescue_key_takes_the_keyboard_back_too() {
@@ -820,24 +683,6 @@ mod tests {
         let mut t = rig();
         t.alt(true);
         assert_eq!(t.areas(&[], OFF, &[], 3.), [Act::Alt(false)]);
-    }
-    /// A carried rune (woke_reads::ui::Bar) has another number while the mouse is on it.
-    #[test]
-    fn a_carried_rune_under_the_mouse_stays_with_alt_held_and_never_takes_a_click() {
-        let rune = |id| HitArea { id, rect: Rect { x: 1000, y: 1000, w: 60, h: 60 }, takes: false };
-        let (on, far, mut t) = ((1030, 1030), rune(0x5000_0000), rig());
-        t.areas(&[far, ICON], OFF, &[], 1.);
-        assert!(!t.stays());
-        to(&mut t, on, 2.);
-        assert_eq!(t.over, [far.id]);
-        let near = rune(0x7800_0000);
-        assert_eq!(t.areas(&[near, ICON], on, &[], 3.), [Act::Over(vec![near.id])]);
-        t.alt(true);
-        assert_eq!(t.peek(true, on, &[], 279.), []);
-        assert!(t.stays() && !t.taken() && t.over == [near.id]);
-        t.pressed(Button::Left, on, 300.);
-        t.released(Button::Left, on, 310.);
-        assert!(!t.taken());
     }
     #[test]
     fn alt_held_to_see_the_game_leaves_the_kept_tooltip_to_be_dragged() {

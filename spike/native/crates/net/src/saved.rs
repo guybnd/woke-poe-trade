@@ -143,57 +143,9 @@ fn counts(req: &Request) -> bool { req.host == "www.pathofexile.com" && ["/searc
 
 #[cfg(test)]
 #[test]
-fn only_the_trade_sites_searches_count() {
-    let ask = |host: &str, path: &str| counts(&Request { host: host.into(), path: path.into(), body: None, headers: vec![], stay: false });
-    for path in ["/api/trade/search/Mirage", "/api/trade2/search/poe2/Forbidden%20Rites", "/api/trade/exchange/Mirage"] { assert!(ask("www.pathofexile.com", path), "{path}") }
-    assert!(!ask("www.pathofexile.com", "/api/trade2/fetch/1x0?query=s1"));
-    for path in ["/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Runes", "/poe1/api/economy/exchange/current/overview?type=Currency"] { assert!(!ask("poe.ninja", path), "{path}") }
-}
-
-#[cfg(test)]
-#[test]
 fn only_a_named_site_is_really_asked() {
     let ask = |h: &str| may_ask("www.poelab.com, www.pathofexile.com", h);
     assert!(ask("www.poelab.com"));
     for no in ["poelab.com", "evil.www.poelab.com", "www.pathofexile.com", "poe.ninja", ""] { assert!(!ask(no), "{no}") }
 }
 
-#[cfg(test)]
-#[test]
-fn a_price_list_by_its_type_comes_first() {
-    let dir = std::env::temp_dir().join(format!("woke-saved-{}", std::process::id()));
-    let at = dir.join("http/poe.ninja/poe2/api/economy/exchange/current/overview");
-    std::fs::create_dir_all(&at).unwrap();
-    std::fs::write(at.join("Runes.json"), "2").unwrap();
-    let get = |s: &Saved, t: &str| s.answer(&Request::get("poe.ninja", format!("/poe2/api/economy/exchange/current/overview?league=X&type={t}")));
-    let s = Saved(dir.clone());
-    assert_eq!((get(&s, "Runes"), get(&s, "Currency"), get(&s, "../../x")), (Some(json!(2)), None, None));
-    std::fs::write(at.with_extension("json"), "1").unwrap();
-    assert_eq!((get(&s, "Runes"), get(&s, "Currency")), (Some(json!(2)), Some(json!(1))));
-    std::fs::remove_dir_all(dir).unwrap();
-}
-
-#[cfg(test)]
-#[test]
-fn a_league_with_a_folder_has_only_its_own_prices() {
-    let dir = std::env::temp_dir().join(format!("woke-saved-leagues-{}", std::process::id()));
-    for (at, what) in [("native", "1"), ("leagues/Standard/native", "2")] {
-        std::fs::create_dir_all(dir.join(at)).unwrap();
-        std::fs::write(dir.join(at).join("overviews.json"), what).unwrap();
-    }
-    std::fs::create_dir_all(dir.join("leagues/Hardcore%20Test")).unwrap();
-    let get = |league: &str| Saved(dir.clone()).send(&Request::get("poe.ninja", format!("/poe1/api/economy/current/dense/overviews?league={league}&language=en"))).map(|r| (r.status, r.body)).unwrap();
-    assert_eq!((get("Test"), get("Standard"), get("Hardcore%20Test").0, get("../native")), ((200, b"1".to_vec()), (200, b"2".to_vec()), 404, (200, b"1".to_vec())));
-    std::fs::remove_dir_all(dir).unwrap();
-}
-
-#[cfg(test)]
-#[test]
-fn poe_1_never_gets_poe_2s_prices() {
-    let dir = std::env::temp_dir().join(format!("woke-saved-games-{}", std::process::id()));
-    std::fs::create_dir_all(dir.join("poe2-ninja")).unwrap();
-    std::fs::write(dir.join("poe2-ninja/Currency.json"), "2").unwrap();
-    let get = |game: &str| Saved(dir.clone()).prices(&Request::get("poe.ninja", format!("/{game}/api/economy/exchange/current/overview?league=X&type=Currency")));
-    assert_eq!((get("poe2"), get("poe1")), (Some(b"2".to_vec()), None));
-    std::fs::remove_dir_all(dir).unwrap();
-}

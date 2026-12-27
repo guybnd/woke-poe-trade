@@ -59,10 +59,12 @@ impl Drop for Gone {
 /// Copies today's storage to `copy`, reads it there and removes the copy.
 /// `from`: today's folder. No storage at all is nothing to bring, not a problem.
 pub fn bring(from: &Path, copy: &Path) -> Looks {
-    bring_of(from, copy, ORIGIN, &wanted)
+    bring_of(from, copy, ORIGIN, &wanted, &WAITS)
 }
+/// How long it waits after each try, in ms.
+pub(crate) const WAITS: [u64; 4] = [100, 300, 600, 0];
 /// The same of another page's things: `origin` is its address, with no "/" after it.
-pub(crate) fn bring_of(from: &Path, copy: &Path, origin: &str, wanted: &dyn Fn(&str) -> bool) -> Looks {
+pub(crate) fn bring_of(from: &Path, copy: &Path, origin: &str, wanted: &dyn Fn(&str) -> bool, waits: &[u64]) -> Looks {
     let site = Site { origin, wanted };
     let dir = from.join("Local Storage/leveldb");
     // A link could lead anywhere.
@@ -77,7 +79,7 @@ pub(crate) fn bring_of(from: &Path, copy: &Path, origin: &str, wanted: &dyn Fn(&
     let mut out = Looks::default();
     // Today's app may be running and tidying its files: a copy that lacks one
     // is taken again.
-    for wait in [100, 300, 600, 0] {
+    for &wait in waits {
         out = match take(&dir, copy) {
             Ok(()) => read(copy, &site),
             Err(e) => Looks { problem: Some(e.said), ..Looks::default() },

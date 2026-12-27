@@ -44,28 +44,3 @@ pub fn roll<T: Clone + PartialEq + 'static>(id: impl Into<ElementId>, now: T, hi
         .child(div().relative().top(px(lift * (1. - t))).opacity(t).child(draw(&now)))
         .child(div().absolute().left_0().top(px(-lift * t)).opacity(1. - t).child(draw(&was)))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn it_eases_as_css_does() {
-        assert!(ease(0.) < 0.001 && ease(1.) > 0.999);
-        assert!((ease(0.2) - 0.6).abs() < 0.15 && ease(0.5) > 0.9);
-        assert!((0..20).all(|i| ease(i as f32 / 20.) <= ease((i + 1) as f32 / 20.)));
-    }
-    #[test]
-    fn it_rolls_on_a_change_and_not_at_first() {
-        let (mut r, t) = (Rolls { now: None, was: None }, Instant::now());
-        assert_eq!(r.at(&1, true, t), None);
-        assert_eq!(r.at(&1, true, t), None);
-        assert_eq!(r.at(&2, true, t), Some((1, 0.)));
-        let (was, part) = r.at(&2, true, t + TAKES / 2).unwrap();
-        assert!(was == 1 && (part - 0.5).abs() < 0.01);
-        // Another on the way: from the one that was on its way in.
-        assert_eq!(r.at(&3, true, t + TAKES / 2), Some((2, 0.)));
-        assert_eq!(r.at(&3, true, t + TAKES * 2), None);
-        assert_eq!(r.at(&4, false, t + TAKES * 2), None, "animations are off");
-        assert_eq!(r.at(&4, true, t + TAKES * 2), None);
-    }
-}

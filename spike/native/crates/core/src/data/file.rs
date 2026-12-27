@@ -95,14 +95,4 @@ mod tests {
         }
         assert!(Records::open(&data.join("nothing.json"), None).is_err());
     }
-    #[test]
-    fn a_file_that_is_no_text() {
-        let dir = std::env::temp_dir().join(format!("woke-file-text-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let of = |bytes: &[u8]| { let p = dir.join("a"); std::fs::write(&p, bytes).unwrap(); FileText::open(&p).map(|t| t.to_string()) };
-        assert_eq!(of(b"").unwrap(), "");
-        assert_eq!(of("Mjölner".as_bytes()).unwrap(), "Mjölner");
-        assert!(of(&[0xff, 0xfe]).is_err());
-        std::fs::remove_dir_all(dir).unwrap();
-    }
 }

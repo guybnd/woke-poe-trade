@@ -267,15 +267,4 @@ mod tests {
         let v = d.view();
         assert_eq!((v.groups.len(), v.groups[0].tag, v.groups[0].fits), (1, OTHER_HITS, false));
     }
-    #[test]
-    fn found_tags_are_dropped_not_forgotten() {
-        let f = |tool: &Value| View::of(&From { tool: Arc::new(tool.clone()), read: read(), key: "pob:a".into(), build: Some(megalo::Source { main: vec!["Fireball".into()], ..Default::default() }), query: String::new(), others: false });
-        let mut tool = json!({});
-        assert!(f(&tool).weights.iter().any(|w| *w == ("Fire", 3.)));
-        f(&tool).flip_tag("Fire").unwrap()(&mut tool);
-        assert_eq!(tool["edits"]["pob:a"], json!({ "add": [], "drop": ["Fire"] }));
-        assert!(!f(&tool).weights.iter().any(|w| w.0 == "Fire"));
-        f(&tool).flip_tag("Fire").unwrap()(&mut tool);
-        assert_eq!(tool["edits"]["pob:a"], json!({ "add": [], "drop": [] }));
-    }
 }

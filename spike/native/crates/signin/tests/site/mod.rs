@@ -16,7 +16,6 @@ pub enum Mood { Fine, Limited, Challenge, Blocked, Down, Maintenance }
 /// headers and then a byte now and then.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Stall { Silent, Headers, Trickle }
-pub const STALLS: [Stall; 3] = [Stall::Silent, Stall::Headers, Stall::Trickle];
 
 #[derive(Clone, Debug)]
 pub struct Asked { pub host: String, pub path: String, pub cookie: Option<String> }
@@ -211,13 +210,6 @@ fn call(port: u16, jar: &Jar, req: &Request, until: &Until) -> Result<Response, 
     for (_, set) in headers.0.iter().filter(|(k, _)| k == "set-cookie") { jar.take_for(&req.host, set, turn) }
     headers.0.retain(|(k, _)| k != "set-cookie");
     Ok(Response { status, headers, body: all[at + 4..].to_vec() })
-}
-
-/// No site at all.
-pub struct Offline(pub Jar);
-impl Transport for Offline {
-    fn jar(&self) -> Option<&Jar> { Some(&self.0) }
-    fn send(&self, _: &Request) -> Result<Response, String> { Err("Failed to fetch".into()) }
 }
 
 pub fn until(what: &str, ok: impl Fn() -> bool) {

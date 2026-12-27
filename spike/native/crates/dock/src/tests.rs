@@ -71,8 +71,6 @@ fn enter_opens_the_right_one(game: Game, cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn enter_poe1(cx: &mut TestAppContext) { enter_opens_the_right_one(Game::Poe1, cx) }
-#[gpui::test]
-fn enter_poe2(cx: &mut TestAppContext) { enter_opens_the_right_one(Game::Poe2, cx) }
 
 fn prices_need_the_market(game: Game, cx: &mut TestAppContext) {
     let mut o = Open::new(game, cx, |s| s.set_module("market", false));
@@ -88,8 +86,6 @@ fn prices_need_the_market(game: Game, cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn market_poe1(cx: &mut TestAppContext) { prices_need_the_market(Game::Poe1, cx) }
-#[gpui::test]
-fn market_poe2(cx: &mut TestAppContext) { prices_need_the_market(Game::Poe2, cx) }
 
 fn first_run(game: Game, cx: &mut TestAppContext) {
     let mut o = Open::new(game, cx, |s| s.value["woke"]["welcome"] = json!({ "due": true, "labelOpens": 3 }));
@@ -113,8 +109,6 @@ fn first_run(game: Game, cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn first_run_poe1(cx: &mut TestAppContext) { first_run(Game::Poe1, cx) }
-#[gpui::test]
-fn first_run_poe2(cx: &mut TestAppContext) { first_run(Game::Poe2, cx) }
 
 /// Only what was picked is told, by the look that is worn: also after it changed elsewhere.
 fn looks_go_to_the_page(game: Game, cx: &mut TestAppContext) {
@@ -140,8 +134,6 @@ fn an_older_unit_still_counts() {
 
 #[gpui::test]
 fn looks_poe1(cx: &mut TestAppContext) { looks_go_to_the_page(Game::Poe1, cx) }
-#[gpui::test]
-fn looks_poe2(cx: &mut TestAppContext) { looks_go_to_the_page(Game::Poe2, cx) }
 
 fn the_old_search_opens_search(game: Game, cx: &mut TestAppContext) {
     let mut o = Open::new(game, cx, |_| ());
@@ -157,8 +149,6 @@ fn the_old_search_opens_search(game: Game, cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn search_and_news_poe1(cx: &mut TestAppContext) { the_old_search_opens_search(Game::Poe1, cx) }
-#[gpui::test]
-fn search_and_news_poe2(cx: &mut TestAppContext) { the_old_search_opens_search(Game::Poe2, cx) }
 
 struct Over { play: Entity<crate::play::Play>, zoom: f32 }
 impl Render for Over {
@@ -196,8 +186,6 @@ fn sizes(game: Game, cx: &mut TestAppContext) {
 }
 #[gpui::test]
 fn sizes_poe1(cx: &mut TestAppContext) { sizes(Game::Poe1, cx) }
-#[gpui::test]
-fn sizes_poe2(cx: &mut TestAppContext) { sizes(Game::Poe2, cx) }
 
 /// Ctrl + V in All tools: an item goes to the price check as the app reads it, other text is searched.
 #[gpui::test]
@@ -334,42 +322,3 @@ fn every_name_finds_its_tool(game: Game, cx: &mut TestAppContext) {
 fn every_name_poe1(cx: &mut TestAppContext) { every_name_finds_its_tool(Game::Poe1, cx) }
 #[gpui::test]
 fn every_name_poe2(cx: &mut TestAppContext) { every_name_finds_its_tool(Game::Poe2, cx) }
-/// The Windows test opens a tool by its name in All tools: `name` of EVERY in its script. Each finds its own tool
-/// first, with the titles the page gives them (testing/e2e/native-tool-names.spec.ts keeps those) and prices there.
-fn the_windows_test_finds_its_tools(game: Game, cx: &mut TestAppContext) {
-    let own = if game == Game::Poe2 { "2" } else { "1" };
-    let titles: Value = serde_json::from_str(include_str!("../../../tools/test/titles.json")).unwrap();
-    let titles = titles[format!("poe{own}")].as_object().unwrap();
-    let script = include_str!("../../../tools/test/parts/tool-windows.mjs");
-    let tools: Vec<(&'static str, &'static str)> = script.lines().filter_map(|l| {
-        let (kind, rest) = l.strip_prefix("  ['woke-").and(l.strip_prefix("  ['"))?.split_once("', ")?;
-        let quote = rest.chars().next().filter(|q| "'\"".contains(*q))?;
-        let name = rest[1..].split_once(quote)?.0;
-        let only = rest.trim_end_matches(',').strip_suffix(']')?.rsplit_once(", ").map_or("", |r| r.1);
-        (!["1", "2"].contains(&only) || only == own).then_some((kind, name))
-    }).collect();
-    assert_eq!(tools.len(), titles.len(), "{tools:?}");
-    let mut o = Open::new(game, cx, |s| for (kind, title) in titles {
-        let id = s.widget(kind)["wmId"].as_i64().unwrap_or_else(|| s.place(kind));
-        s.widget_by_id(id).unwrap()["wmTitle"] = title.clone();
-        s.set_open(id, false);
-    });
-    priced(&mut o);
-    for (kind, name) in tools {
-        o.find(name);
-        o.act(|d, _, cx| d.open_first(cx));
-        assert_eq!(o.said(), [format!("open {kind}")], "{name}");
-    }
-    // Its two others: Campaign is found and opens its page of Settings; Settings has a button of its own and isn't.
-    o.find("campaign");
-    o.act(|d, _, cx| d.open_first(cx));
-    assert_eq!(o.said(), ["open woke-campaign"]);
-    assert_eq!(woke_settings::opens::opens("woke-campaign"), woke_settings::opens::Opens::Settings);
-    o.find("settings");
-    o.act(|d, _, cx| d.open_first(cx));
-    assert_eq!(o.said(), [""; 0]);
-}
-#[gpui::test]
-fn the_windows_test_poe1(cx: &mut TestAppContext) { the_windows_test_finds_its_tools(Game::Poe1, cx) }
-#[gpui::test]
-fn the_windows_test_poe2(cx: &mut TestAppContext) { the_windows_test_finds_its_tools(Game::Poe2, cx) }

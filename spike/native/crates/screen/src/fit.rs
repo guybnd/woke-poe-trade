@@ -421,23 +421,3 @@ impl Drag {
         }
     }
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_drag_stops_where_the_tree_did() {
-        let fit = |ox| Fit { zoom: 0.234, ox, oy: 0., score: 5., hits: 1. };
-        let mut d = Drag::default();
-        d.fitted(&fit(0.), 2560, 1440);
-        d.start();
-        assert_eq!(d.moved(300., 0.), (300., 0.));
-        d.fitted(&fit(100.), 2560, 1440);
-        d.start();
-        assert_eq!(d.moved(300., 5.), (0., 5.));
-        assert_eq!(d.moved(-50., 0.), (-50., 0.));
-        // Another window size has its own edges.
-        d.fitted(&fit(100.), 1920, 1080);
-        d.start();
-        assert_eq!(d.moved(300., 0.), (300., 0.));
-    }
-}

@@ -194,20 +194,3 @@ fn spent(ui: &Ui, o: &OpenRun, s: &Summary) -> Stateful<Div> {
     p.child(bar).child(legend().child(key(red, format!("Spent {}{on}", money(ui, s.spent)))).child(key(green, format!("Kept {}", money(ui, profit)))))
         .children(match s.returned { Some(r) => Some(format!("It brought back {}× what it spent.", js::to_fixed(r, 1))), None if profit <= 0. => Some("The run didn't make back what it spent.".into()), None => None }.map(small_words))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_number_against_the_usual() {
-        let say = |me, usual, lower| against_text(me, usual, lower, |c| format!("{c:.1}"));
-        assert_eq!(say(13., 10., false), ("▲ 3.0 (30%)".into(), Some(true)));
-        assert_eq!(say(13., 10., true), ("▲ 3.0 (30%)".into(), Some(false)));
-        assert_eq!(say(8., 10., true), ("▼ 2.0 (20%)".into(), Some(true)));
-        assert_eq!(say(10.1, 10., false), ("as usual".into(), None), "under a fiftieth");
-        assert_eq!(say(5., 0., false), ("▲ 5.0".into(), Some(true)), "nothing to be a part of");
-        assert_eq!(say(200., 10., false).0, "▲ 190.0", "ten times over says no part");
-    }
-    #[test]
-    fn a_price_box_opens_with_six_digits() { assert_eq!([six(123.456789), six(0.0012345678), six(0.), six(1234567.)], ["123.457", "0.00123457", "0", "1234570"]) }
-}

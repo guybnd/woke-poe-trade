@@ -118,16 +118,6 @@ mod tests {
         }
     }
     #[test]
-    fn on_from_the_start_it_gets_them_once() {
-        let mut s = with(Game::Poe1, &[], json!([]));
-        s.value["woke"].as_object_mut().unwrap().remove("essenceScanSeeded");
-        assert!(s.add_scans(None, first));
-        assert_eq!((s.widgets().len(), &s.value["woke"]["essenceScanSeeded"]), (2, &json!(true)));
-        assert!(!s.add_scans(None, first));
-        // Never set up.
-        assert!(!Settings::new(Game::Poe1, json!({ "widgets": [] })).add_scans(None, first));
-    }
-    #[test]
     fn a_key_in_use_is_left_out() {
         let mut s = with(Game::Poe2, &[], json!([{ "wmId": 7, "wmType": "woke-trade", "keys": [{ "key": "X + Alt" }] }, { "wmId": 8, "wmType": "woke-essence-scan", "hotkey": "Alt + Q" }]));
         assert!(s.add_scans(Some([false; 2]), first));

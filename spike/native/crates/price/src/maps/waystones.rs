@@ -122,7 +122,9 @@ pub fn stash_waystones(rows: &[Row], ticked: &Ticked, plan: &Plan, mods: &[Famil
 
 /// The trade site's name for a mod: by its lines, then its first line, then
 /// with its lowest rolls in them ("for 3 out of every 10 seconds").
-pub fn trade_id(data: &GameData, m: &Family) -> Option<String> {
+pub fn trade_id(data: &GameData, m: &Family) -> Option<String> { trade_ids(data, m).into_iter().next() }
+/// All of them: the site keeps some mods under two.
+pub fn trade_ids(data: &GameData, m: &Family) -> Vec<String> {
     let fill = |t: &str| {
         let Some(rolls) = m.tiers.first().filter(|r| !r.is_empty()) else { return t.to_owned() };
         let mut parts = t.split('#');
@@ -133,9 +135,9 @@ pub fn trade_id(data: &GameData, m: &Family) -> Option<String> {
     let all = m.lines.join("\n");
     [all.clone(), m.key().into(), fill(&all), fill(m.key())].iter().find_map(|text| {
         let stat = data.stat_by_match(text)?.0;
-        let id = |kind: &str| stat.trade.ids.get(kind).and_then(|i| i.first()).cloned();
+        let id = |kind: &str| stat.trade.ids.get(kind).filter(|i| !i.is_empty()).map(|i| i.to_vec());
         id("desecrated").filter(|_| m.desecrated()).or_else(|| id("explicit"))
-    })
+    }).unwrap_or_default()
 }
 pub fn trade_waystones(rows: &[Row], ticked: &Ticked, plan: &Plan, avoid: &[Row]) -> Option<Value> {
     let stats = trade_stats(rows, ticked, &plan.counts, avoid, None)?;

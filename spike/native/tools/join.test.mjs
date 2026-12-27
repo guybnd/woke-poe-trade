@@ -27,7 +27,7 @@ test('a feature is joined with what others did, tested once, and its own branch 
   p.write(p.here, 'b.txt', '1', 'Map box: tighter'); p.run(p.here, 'push', '-q', 'origin', 'map-box')
   p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
   assert.equal(p.go({ test: () => { tests++; return 0 } }), 0, p.said.join('\n'))
-  assert.equal(p.tip(), 'Map box: tighter [skip ci]'); assert.equal(tests, 1)
+  assert.equal(p.tip(), 'Map box: tighter'); assert.equal(tests, 1)
   assert.match(p.said.at(-1), /^Joined: \w+ is in native-release-prep\.\n\d+ s from start to here\n[^]*joining/)
   assert.deepEqual(p.run(p.far, 'ls-tree', '--name-only', 'native-release-prep').split('\n'), ['a.txt', 'b.txt', 'c.txt'])
   assert.equal(p.run(p.far, 'branch', '--list', 'map-box'), '')
@@ -50,24 +50,24 @@ test('somebody else is quicker: theirs goes in and is tested too', t => {
   const p = place(t); let tests = 0
   p.write(p.here, 'b.txt', '1', 'Mine')
   const slow = () => { if (++tests === 1) { p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep') } return 0 }
-  assert.equal(p.go({ test: slow }), 0); assert.equal(tests, 2); assert.equal(p.tip(), 'Mine [skip ci]')
+  assert.equal(p.go({ test: slow }), 0); assert.equal(tests, 2); assert.equal(p.tip(), 'Mine')
   assert.ok(p.run(p.far, 'ls-tree', '--name-only', 'native-release-prep').includes('c.txt'))
 })
 test('--try pushes nothing, and what it tested is not tested again', t => {
   const p = place(t)
   p.write(p.here, 'b.txt', '1', 'Mine'); assert.equal(p.go({ dry: true }), 0); assert.equal(p.tip(), 'a.txt')
-  assert.equal(p.go({ test: () => assert.fail('tested twice') }), 0); assert.equal(p.tip(), 'Mine [skip ci]')
+  assert.equal(p.go({ test: () => assert.fail('tested twice') }), 0); assert.equal(p.tip(), 'Mine')
 })
 test('it is named after its own newest commit, also when the release branch was merged in by hand', t => {
   const p = place(t); p.write(p.here, 'b.txt', '1', 'A tick only when it was copied')
   p.write(p.other, 'c.txt', '1', 'Somebody else'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
   p.run(p.here, 'fetch', '-q'); p.run(p.here, 'merge', '-q', '--no-edit', 'origin/native-release-prep')
-  assert.equal(p.go(), 0, p.said.join('\n')); assert.equal(p.tip(), 'A tick only when it was copied [skip ci]')
+  assert.equal(p.go(), 0, p.said.join('\n')); assert.equal(p.tip(), 'A tick only when it was copied')
 })
 test('what reaches no module is joined without a test, whatever the others did meanwhile', t => {
   const p = place(t); p.write(p.here, 'tool.mjs', '1', 'A tool')
   p.write(p.other, 'c.txt', '1'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
-  assert.equal(p.go({ test: () => assert.fail('tested'), reaches: files => files.some(f => f.endsWith('.txt')) }), 0); assert.equal(p.tip(), 'A tool [skip ci]')
+  assert.equal(p.go({ test: () => assert.fail('tested'), reaches: files => files.some(f => f.endsWith('.txt')) }), 0); assert.equal(p.tip(), 'A tool')
 })
 test('a script test that fails stops it, also when no module is reached', t => {
   const p = place(t); p.write(p.here, 'tool.mjs', '1', 'A tool'); const was = p.tip(); let seen

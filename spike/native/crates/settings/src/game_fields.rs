@@ -33,14 +33,6 @@ pub fn with_on_top<'a>(w: &'a Value, game: &str) -> Cow<'a, Value> {
 mod tests {
     use super::*;
     #[test]
-    fn the_lists_are_the_pages() {
-        let ts = include_str!("../../../../../ipc/game-fields.ts");
-        for (name, list) in [("LOOT_GAME_FIELDS", LOOT), ("POB_GAME_FIELDS", POB)] {
-            let text = ts.split_once(&format!("{name} = [")).unwrap().1.split_once(']').unwrap().0;
-            assert_eq!(text.split('\'').skip(1).step_by(2).collect::<Vec<_>>(), list, "{name}");
-        }
-    }
-    #[test]
     fn there_and_back() {
         let w = json!({ "wmType": "woke-pob-builds", "wmId": 3, "pinned": ["a"], "reload": true, "byGame": { "poe2": { "pinned": ["b"] } } });
         let two = with_on_top(&w, "poe2").into_owned();

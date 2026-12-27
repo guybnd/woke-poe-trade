@@ -92,3 +92,8 @@ test('what only Windows can test goes there, and nothing else', () => {
   assert.deepEqual(of(['net/src/http.rs', 'net/src/cookies.rs'], ['net', 'panel']), ['net']); assert.deepEqual(of(['net/src/cookies.rs'], ['net']), [])
   assert.deepEqual(of(['setup/src/windows.rs', 'loot/src/files.rs'], ['setup']), ['setup', 'loot']); assert.deepEqual(of(['window/src/lib.rs'], ['window']), [])
 })
+test('a test file is its own module\'s business, but for who borrows it', () => {
+  const own = of('crates/sessions/tests/feature.rs'); assert.deepEqual([own.changed, own.tests, own.check], [['sessions'], ['sessions'], []])
+  assert.deepEqual(of('crates/loot/tests/common/mod.rs').tests, ['filter-ui', 'loot'])
+  assert.ok(of('crates/app/src/asked.rs').tests.includes('pages'), 'pages tests files of app')
+})

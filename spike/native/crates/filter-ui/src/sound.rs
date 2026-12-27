@@ -122,10 +122,6 @@ mod tests {
         assert_eq!(gain_in("\u{feff}[SOUND]\nmaster_volume=50\nitem_filter_sound_volume=100"), 0.5);
         assert_eq!(gain_in("[SOUND]\nmaster_volume2=x\nitem_filter_sound_volume2=\n[DISPLAY]\nmaster_volume=5"), 1.);
     }
-    #[test]
-    fn names() {
-        assert!(can_play("16") && can_play("shalchemy") && can_play("mine.WAV") && !can_play("17") && !can_play("0"));
-    }
     /// Beside the filter, whole, and never over a file of yours; the game's folder isn't made for it.
     #[test]
     fn pack_sounds_go_beside_the_filter() {

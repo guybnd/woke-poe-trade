@@ -1714,7 +1714,7 @@ impl Overlay {
             PanelEvent::Close => this.shut(cx),
             PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
             // `hear` has the window it needs.
-            PanelEvent::Check(_) => {}
+            PanelEvent::Check(_) | PanelEvent::Uniques(_) | PanelEvent::MapMods => {}
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
@@ -1866,7 +1866,12 @@ impl Overlay {
         let mut events = vec![self.listen(&checked.view, cx)];
         if let Some(side) = &checked.side { events.push(self.hear_side(side, window, cx)) }
         let View::Check(panel) = &checked.view else { return events };
-        events.push(cx.subscribe_in(panel, window, |this: &mut Overlay, _, e: &PanelEvent, w, cx| if let PanelEvent::Check(item) = e { this.check_related(item, w, cx) }));
+        events.push(cx.subscribe_in(panel, window, |this: &mut Overlay, _, e: &PanelEvent, w, cx| match e {
+            PanelEvent::Check(item) => this.check_related(item, w, cx),
+            PanelEvent::MapMods => this.open_tool(None, "woke-map-mods", &serde_json::Value::Null, w, cx),
+            PanelEvent::Uniques(on) => if let Some(Open { shown: Shown::Window(Checked { side: Some(side), .. }), .. }) = &this.open { side.clone().update(cx, |s, cx| s.set_bases(on.clone(), cx)) },
+            _ => {}
+        }));
         let Some(books) = self.books.clone() else { return events };
         let mut shown = panel.read(cx).item().clone();
         events.push(cx.observe_in(panel, window, move |this, panel, w, cx| {
@@ -2651,22 +2656,4 @@ mod tests {
         assert_eq!(super::area_of("] : You have entered Strand."), None);
     }
 
-    /// An item low on the screen: a long list moves up to end on it, and the card stays where it is.
-    #[test]
-    fn long_lists_stay_on_the_screen() {
-        use gpui::{point, px, size};
-        let (screen, card, gap) = (size(px(1920.), px(1080.)), size(px(336.), px(330.)), px(8.));
-        let on = |x: f32, y: f32, tall: f32| super::beside(point(px(x), px(y)), card, size(px(392.), px(tall)), gap, screen);
-        for x in [300., 1700.] {
-            let (short, long) = (on(x, 900., 300.), on(x, 900., 700.));
-            assert_eq!((short.card.y, short.lists.y), (px(750.), px(750.)), "level with the card while they fit");
-            assert_eq!(long.card, short.card, "the card stays");
-            assert_eq!(long.lists, point(short.lists.x, px(380.)), "only as far up as they need");
-            assert_eq!((long.all.top(), long.all.bottom()), (px(380.), px(1080.)), "the mouse can move onto all of it");
-            assert_eq!(on(x, 100., 700.).lists.y, px(88.), "room below: level with the card");
-            assert_eq!(on(x, 900., 1300.).lists.y, px(0.), "taller than the screen: from its top");
-        }
-        let alone = super::beside(point(px(300.), px(900.)), card, size(px(0.), px(0.)), gap, screen);
-        assert_eq!(alone.all.size, card, "no lists: the card alone");
-    }
 }

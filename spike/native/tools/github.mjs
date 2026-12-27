@@ -12,7 +12,7 @@ import { alike } from './test/png.mjs'
 
 export const WORKFLOW = '.github/workflows/native-check.yml'
 /** Until GitHub has made a run of it: a few seconds. */
-const APPEARS = 90_000
+const APPEARS = 120_000
 /** Until a machine has begun with it. Longer, and waiting costs more than it saves. */
 const BEGINS = 10 * 60_000
 const ENDS = 45 * 60_000
@@ -38,7 +38,11 @@ export function state ({ status, jobs }) {
   return checks.some(j => j.status === 'in_progress') ? 'busy' : 'none'
 }
 
-const gh = (cwd, ...a) => { const r = spawnSync('gh', a, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 }); return { code: r.status ?? 1, text: (r.stdout ?? '').trim(), error: (r.stderr ?? String(r.error ?? '')).trim() } }
+/** The repository that origin is. Left to itself, gh asks the one this was forked from where that is a remote too, as on
+    the devbox: every run of ours was missing there. */
+export const repoOf = url => url.trim().match(/[/:]([^/:]+\/[^/]+?)(\.git)?\/?$/)?.[1]
+const repo = cwd => { try { return repoOf(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd, encoding: 'utf8' })) } catch { return undefined } }
+const gh = (cwd, ...a) => { const GH_REPO = repo(cwd), r = spawnSync('gh', a, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, ...(GH_REPO ? { GH_REPO } : {}) } }); return { code: r.status ?? 1, text: (r.stdout ?? '').trim(), error: (r.stderr ?? String(r.error ?? '')).trim() } }
 
 /**
  * 0: passed there. 1: failed there. 3 or 4: nothing was checked, and it has said why.
@@ -61,7 +65,7 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
     while (!id) {
       const r = call(cwd, 'run', 'list', '--commit', commit, '--json', 'databaseId,workflowName,url')
       const run = r.code ? null : JSON.parse(r.text || '[]').find(x => x.workflowName === 'Native check')
-      if (run) { id = String(run.databaseId); url = run.url } else if (Date.now() - from > APPEARS) return say(`NOTHING WAS CHECKED. GitHub started no check${r.error ? `: ${r.error}` : ', or nothing in spike/native is different.'}`), 3
+      if (run) { id = String(run.databaseId); url = run.url } else if (Date.now() - from > APPEARS) return say(`NOTHING WAS CHECKED. GitHub shows no run of ${commit.slice(0, 9)} on ${branch} after ${APPEARS / 1000} s${r.error ? `: ${r.error}` : ': nothing in spike/native is different, or it was asked about another repository.'}`), 3
       else pause(2000)
     }
     say(`On GitHub: ${url}`)
