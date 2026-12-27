@@ -16,7 +16,6 @@ woke-regex-library = { path = "../regex-library" }
 woke-choices = { path = "../choices" }
 woke-sessions = { path = "../sessions" }
 woke-search-rows = { path = "../search-rows" }
-woke-searches = { path = "../searches" }
 woke-tree = { path = "../tree" }
 woke-ui = { path = "../ui" }
 woke-window = { path = "../window" }

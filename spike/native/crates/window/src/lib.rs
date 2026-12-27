@@ -15,8 +15,8 @@ pub use frame::{Frame, NoteLeft, edges, grips, let_go_back, lifted, pressed};
 use futures::StreamExt;
 use gpui::{AnyElement, AnyView, App, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, Render, Rgba, SharedString, Subscription, Window};
 use serde_json::Value;
-use woke_feature::{Feature, Handle};
-use woke_ui::parts::On;
+use woke_feature::{Feature, Handle, Note};
+use woke_ui::parts::{On, on};
 use woke_ui::parts::popup::Popups;
 use woke_ui::text_input::Field;
 
@@ -161,6 +161,23 @@ pub trait Body: Render + Focusable + EventEmitter<Say> + Sized + 'static {
 pub fn follow<F: Feature, B: 'static>(handle: &Handle<F>, cx: &mut Context<B>) {
     let mut rings = handle.watch();
     cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |_, cx| cx.notify()).is_err() { break } }).detach();
+}
+
+/// The same, with something to do first.
+pub fn follow_with<F: Feature, B: 'static>(handle: &Handle<F>, cx: &mut Context<B>, hear: fn(&mut B, &mut Context<B>)) {
+    let mut rings = handle.watch();
+    cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |b, cx| { hear(b, cx); cx.notify() }).is_err() { break } }).detach();
+}
+/// How long the frame shows a feature's note.
+const NOTE: std::time::Duration = std::time::Duration::from_millis(5200);
+/// A new note goes to the window's foot; its Undo and its end go back to the feature. `told`: the last one that did.
+pub fn pass_on<F: Feature, B: EventEmitter<Say>>(note: Option<Note>, told: &mut u32, feature: &Handle<F>, undo: fn(u32) -> F::Do, over: fn(u32) -> F::Do, cx: &mut Context<B>) {
+    let Some(note) = note.filter(|n| n.n != *told) else { return };
+    *told = note.n;
+    let (n, f) = (note.n, feature.clone());
+    cx.emit(Say::Note(note.text.into(), note.undo.then(|| on(move |(), _: &mut Window, _: &mut App| f.act(undo(n))))));
+    let f = feature.clone();
+    cx.spawn(async move |_, cx| { cx.background_executor().timer(NOTE).await; f.act(over(n)) }).detach();
 }
 
 /// A body, whichever it is.

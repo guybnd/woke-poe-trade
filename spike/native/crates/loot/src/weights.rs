@@ -37,10 +37,6 @@ pub fn step_of(weight: f64, need: f64, loud: &[f64]) -> Step {
         1
     }
 }
-/// The step of a weight at the default loudness.
-pub fn step_of_default(weight: f64, need: f64) -> Step {
-    step_of(weight, need, &loud_default())
-}
 pub fn step_actions(step: Step) -> Vec<Action> {
     match step {
         0 => vec![act!("SetFontSize", "18"), act!("DisableDropSound", "True")],

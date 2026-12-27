@@ -53,7 +53,6 @@ fn copy_key(from: &str, to: &str) -> std::result::Result<(), String> {
     }
 }
 fn has_key(sub: &str) -> bool { text(HKEY_CURRENT_USER, sub, "UninstallString").is_some() }
-pub fn has_saved(over: &Over) -> bool { has_key(&saved(over).1) }
 pub fn save(over: &Over) -> std::result::Result<(), String> { let (now, kept) = saved(over); if has_key(&now) { copy_key(&now, &kept) } else { Ok(()) } }
 pub fn restore(over: &Over) -> std::result::Result<(), String> {
     let (now, kept) = saved(over);
