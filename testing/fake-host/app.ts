@@ -25,7 +25,7 @@ import { filterUnlisted, listFilters, writeFilter } from '../../main/src/woke/lo
 import { clearMarketStore } from '../../main/src/woke/market-store'
 import { KeyToElectron, RESCUE_HOTKEY } from '../../ipc/KeyToCode'
 import type { IpcEvent } from '../../ipc/types'
-import type { AppUpdater } from '../../main/src/woke/setup'
+import type { AppUpdater } from '../../main/src/updater'
 import { decodePng } from './png'
 import { OcrWorker } from '../../main/src/vision/link-main'
 import { tradeAllowance } from '../../main/src/woke/trade-allowance'
