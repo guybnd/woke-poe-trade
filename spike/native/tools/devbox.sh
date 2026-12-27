@@ -1,0 +1,42 @@
+# Runs on the devbox, sent there by devbox.mjs: the check of one commit, and does everything still compile for Windows?
+#   bash -s <its work folder> <name> <commit> <base> [what check.mjs is asked]
+# What it says goes to stderr; the pictures, packed, are all there is on stdout. Ends with 1 when something failed.
+# Two folders, so that Overseer's compile checks and this don't hold each other up; one check at a time in each.
+set -uo pipefail
+work=$1 name=$2 commit=$3 base=$4; shift 4
+repo=$work/native-checks; here=$work/native-tests
+exec 3>&1 1>&2
+trap 'git -C $repo update-ref -d refs/checks/$name; rm -f /tmp/check-$name.*' EXIT
+turn () { exec 9> "$1.lock"; flock -n 9 || { echo "Another check has the devbox: this one is next."; flock 9; }; }
+. $work/rust/env.sh
+export WOKE_NATIVE_KEPT=$work/native-kept WOKE_HEAVY=short CARGO_PROFILE_QUICK_DEBUG=false CARGO_TERM_COLOR=never
+
+compiles () {
+  turn $repo
+  cd $repo && git checkout -q --detach -f "$commit" && cd spike/native || return 1
+  export GPUI_SHADERS_DIR=$work/native-installer-tmp/fxc/out PATH=$(ls -d $work/native-builds-tmp/mingw/*/bin | head -1):$PATH
+  # Always the whole app: a single crate is built with other settings and starts over.
+  $work/heavy --gb 5 cargo check --workspace --all-targets --keep-going --target x86_64-pc-windows-gnullvm > /tmp/check-$name.windows 2>&1
+}
+from=$(date +%s)
+( compiles; echo "$? $(( $(date +%s) - from ))" > /tmp/check-$name.code ) &
+
+turn $here
+[ -d $here ] || git -C $repo worktree add -q --detach $here "$commit"
+cd $here && git checkout -q --detach -f "$commit" && cd spike/native && rm -rf out/check || exit 3
+if [ ! -d out/assets/fonts ] || ! cmp -s $here/renderer/package-lock.json out/assets.lock; then
+  $work/heavy bash -c 'cd ../../renderer && npm ci --ignore-scripts --no-audit --no-fund > /dev/null && cd ../spike/native && node tools/assets/pack.mjs > /dev/null' && cp $here/renderer/package-lock.json out/assets.lock
+fi
+WOKE_CHECK_AWAY=1 $work/heavy --gb 6 node tools/check.mjs --base "$base" --no-check "$@"
+code=$?
+wait
+read -r windows took < /tmp/check-$name.code
+if [ "$windows" = 0 ]; then echo "  windows  $(printf %5d "$took") s  the whole app and all tests compile"
+else
+  grep -E '^error' -A12 /tmp/check-$name.windows | head -120 || tail -20 /tmp/check-$name.windows
+  echo "FAILED: it doesn't compile for Windows ($took s)"; [ $code = 0 ] && code=1
+fi
+[ -d out/check ] && tar -C out/check -c . >&3
+# Over 60 GB it starts afresh, so it never fills the disk.
+for t in $repo $here; do gb=$(du -s --block-size=1G $t/spike/native/target 2> /dev/null | cut -f1); [ "${gb:-0}" -gt 60 ] && rm -rf $t/spike/native/target; done
+exit $code

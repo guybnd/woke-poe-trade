@@ -3,7 +3,9 @@
 //   node tools/check.mjs            the tests of the modules you changed, and their pictures in both games
 //   node tools/check.mjs p1-map     only the pictures with that in their name
 //   node tools/check.mjs --base <commit>   what changed since that commit, instead of all this branch changed
-//   node tools/check.mjs --github [p1-map]  your last commit, on the devbox or GitHub's machine: when the game is open
+//   node tools/check.mjs --devbox [p1-map]  on Guy's devbox, and compiled for Windows there. By itself when the game is
+//                                           open or the PC is busy; needs Guy's own network (devbox.mjs)
+//   node tools/check.mjs --github [p1-map]  your last commit, on GitHub: when there is no way to the devbox
 //   --joined: also what join.mjs has to know, the tests and compile check of all that uses your module
 // One build, not optimised, the same files as for the preview and join.mjs: a module's tests and its pictures are one
 // program. Tests and pictures run at the same time. It names the
@@ -20,6 +22,7 @@ import { remember, sum } from './passed.mjs'
 import { note } from './times.mjs'
 import { alike } from './test/png.mjs'
 import { asked, onGithub } from './github.mjs'
+import { onDevbox } from './devbox.mjs'
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const LIMIT = 60
@@ -76,18 +79,27 @@ async function pictures (program, only) {
 }
 
 async function main (argv) {
-  if (argv.includes('--github')) {
-    const from = Date.now(), code = onGithub(native, { args: argv.filter(a => a !== '--github'), to: path.join(native, 'out/github') })
+  const away = (where, args) => {
+    const from = Date.now(), code = where(native, { args, to: path.join(native, 'out/away') })
     if (code < 3) note(native, 'check', from)
     return code
   }
-  // Sent there by onGithub: the commit says what to do, and what is printed goes back in a file.
-  if (!process.env.GITHUB_ACTIONS) return check(argv)
+  if (argv.includes('--github')) return away(onGithub, argv.filter(a => a !== '--github'))
+  if (argv.includes('--devbox')) return away(onDevbox, argv.filter(a => a !== '--devbox'))
+  if (!process.env.GITHUB_ACTIONS && !process.env.WOKE_CHECK_AWAY) {
+    const code = await check(argv)
+    if (![3, 4].includes(code) || argv.includes('--base')) return code
+    const there = away(onDevbox, argv)
+    if (there === 3) console.log('NOTHING WAS CHECKED. Commit, then node tools/check.mjs --github does it there.')
+    return there
+  }
+  // This is another machine: what is printed goes back in a file. On GitHub the commit says what to do.
   const from = Date.now(), text = [], log = console.log
-  console.log = (...a) => { text.push(a.join(' ')); log(...a) }
-  const code = await check([...argv, ...asked(execFileSync('git', ['log', '-1', '--format=%B'], { cwd: native, encoding: 'utf8' }))])
+  // Without the pictures' names: they are looked at, and compared, where they are sent to.
+  console.log = (...a) => { const l = a.join(' '); if (/^ {11}\S/.test(l)) return; text.push(l.replace(/, \d+ look different from last time/, '')); log(text.at(-1)) }
+  const code = await check(process.env.WOKE_CHECK_AWAY ? argv : [...argv, ...asked(execFileSync('git', ['log', '-1', '--format=%B'], { cwd: native, encoding: 'utf8' }))])
   fs.mkdirSync(path.join(native, 'out/check'), { recursive: true })
-  fs.writeFileSync(path.join(native, 'out/check/check.json'), JSON.stringify({ code, ms: Date.now() - from, platform: process.platform, text: text.join('\n').split('\n').filter(l => !/^ {11}\S/.test(l)).join('\n') }))
+  fs.writeFileSync(path.join(native, 'out/check/check.json'), JSON.stringify({ code, ms: Date.now() - from, platform: process.platform, text: text.join('\n') }))
   return code
 }
 
@@ -97,7 +109,7 @@ async function check (argv) {
   const which = a.changed.length ? a.changed : a.tests
   if (!which.length) { console.log('No module changed: nothing to check.'); return 0 }
   const was = sum(native), lines = [], said = [], build = await run('cargo', ['test', '--profile', 'quick', '--tests', '--no-run', '--message-format=json-render-diagnostics', ...which.flatMap(m => ['-p', all[m].package])], { env: { ...process.env, WOKE_TURN_PATIENCE: '2', WOKE_TURN_NO_WAIT: '1' }, each: l => { (l.startsWith('{') ? lines : said).push(l); return true } })
-  if ([3, 4].includes(build.code)) { console.log(`NOTHING WAS CHECKED. ${said.filter(l => /Path of Exile|for the PC/.test(l)).at(-1) ?? 'The PC is busy.'}\nOn another machine: commit, then node tools/check.mjs --github`); return build.code }
+  if ([3, 4].includes(build.code)) { console.log(said.filter(l => /Path of Exile|for the PC/.test(l)).at(-1) ?? 'The PC is busy.'); return build.code }
   if (build.out.some(l => l.includes('ENOENT'))) { console.log('cargo was not found: source env.sh first.'); return 1 }
   if (build.code) { console.log(errors(said).join('\n\n') || said.slice(-20).join('\n')); console.log(`\nThe build FAILED after ${s(build.ms).trim()}.`); return 1 }
   const found = programs(lines), draws = found.filter(p => p.lib && fs.existsSync(path.join(p.dir, 'pictures.txt')))
@@ -121,7 +133,8 @@ async function check (argv) {
   }
   if (bad.length || drawn.some(d => d.code)) return 1
   if (!argv.includes('--joined')) return 0
-  const joined = await run(process.execPath, ['tools/affected.mjs', '--run', '--profile', 'quick', ...base])
+  // --no-check: the devbox compiles all of it for Windows meanwhile.
+  const joined = await run(process.execPath, ['tools/affected.mjs', '--run', '--profile', 'quick', ...base, ...argv.filter(a => a === '--no-check')])
   console.log(`  joined   ${s(joined.ms)}  ${joined.code ? 'FAILED: what uses it' : 'what uses it compiles, and its tests pass'}`)
   if (joined.code) console.log(errors(joined.out).join('\n\n') || joined.out.slice(-40).join('\n'))
   return joined.code ? 1 : 0
