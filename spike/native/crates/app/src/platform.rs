@@ -40,7 +40,7 @@ use windows::Win32::UI::Input::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::PCWSTR;
 pub use woke_settings::{Action, Shortcut};
-use woke_desktop::{answers::{self, Beat, Look, Opening}, front::{self, Before, Last}, keyboard, lifted::{End, Lifted}, meaning, quick, snip, through::Through, turns::Turns};
+use woke_desktop::{answers::{self, Beat, Look, Opening}, front::{self, Before, Last}, keyboard::{self, Opened}, lifted::{End, Lifted}, meaning, quick, snip, through::Through, turns::Turns};
 use woke_pages::Said;
 use woke_web::above;
 use woke_settings::keys::RESCUE;
@@ -1773,27 +1773,27 @@ fn open_now() {
     if busy > 0 { emit(Event::Busy(busy)); std::thread::sleep(Duration::from_millis(busy as u64 / 4)) }
     let given = !plays_on && !REFUSES.load(Ordering::Relaxed) && (!REFUSES_PLAIN.load(Ordering::Relaxed) && force_foreground(hwnd(ov)) || ask_as_the_game(ov));
     let (game, fg) = (with(|s| s.game), unsafe { GetForegroundWindow() }.0 as isize);
+    let front = if fg == 0 { front::Front::Nobody } else if fg == game { front::Front::Game } else if elsewhere() { front::Front::Other } else { front::Front::Ours };
+    let came = keyboard::opened(given, front, game != 0);
     // Known before the bare key is given back: over the game it stays ours, without a moment between.
-    let stays = game != 0 && (fg == game || fg == 0 && !given);
+    let stays = came == Opened::Kept;
     with(|s| { s.again.opens(false); if stays && s.open { s.kept = true; s.again.kept(true) } });
     check_again();
     // The game closed or the player went elsewhere while that waited, and it is shut.
     if !with(|s| s.open) { return on_foreground() }
     let own = with(|s| std::mem::take(&mut s.own_opens));
     with(|s| (s.own_front, s.check_front) = (own.then_some(ticks() as u32), (!own).then_some(ticks() as u32)));
-    // Nobody in front: the game had it last, and the hotkeys are the way back to it.
     if stays {
         register();
         log("the overlay is open without the keyboard: Escape shuts it, a click on it takes the keyboard");
     } else {
         unregister();
-        // It would lie over that program and take its clicks.
-        if !given && elsewhere() { return on_foreground() }
+        if came == Opened::Elsewhere { return on_foreground() }
     }
     escape_as_kept();
     // An Escape until here was the game's, and still shuts it.
     with(|s| if s.kept { *if own { &mut s.own_front } else { &mut s.check_front } = Some(ticks() as u32) });
-    COMES.store(given && fg == 0, Ordering::SeqCst);
+    COMES.store(came == Opened::Comes, Ordering::SeqCst);
     // Refused the front, or on top already, the overlay's window hears of no move.
     send(Cmd::Lift);
     // Looked at once more, should Windows have said yes and done nothing.
