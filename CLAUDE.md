@@ -6,10 +6,10 @@ Guy's rules of 27 December 2026, for every thread on every machine. The app is t
 
 From `spike/native`, in Git Bash, after `source env.sh`:
 
-1. **Start:** a worktree of your own from `origin/native-release-prep`, then copy the compiled files (`spike/native/README.md`, "Building").
+1. **Start:** on the devbox with `lane.sh take` ("Where to run things"). Elsewhere a worktree of your own from `origin/native-release-prep`, then copy the compiled files (`spike/native/README.md`, "Building").
 2. **Look at it in the live preview**, on every machine, not in a build of the whole app. Linux: `./look.sh live filter poe2`. A new tool comes with its view in the preview (`crates/look`). `GAP: the preview on Windows is being built.`
 3. **Check once, when the work is done:** `node tools/affected.mjs --run`, only the changed feature's tests. `GAP: the check that stays under 1 minute is being built.`
-4. **Merge at once:** take in `origin/native-release-prep`, push to it with `[skip ci]` in the newest commit's message. `GAP: one command for this is being built.`
+4. **Merge at once:** commit, then `node tools/join.mjs`. It takes in the newest `native-release-prep`, runs the picked tests on the joined code unless they passed already, and pushes. On a conflict it changes nothing and names the files. `--try` does all but the push.
 5. **Report it with the total time**, design to merged.
 
 - **Only the changed feature's tests.** Resizing a trade search never tests the screen reading.
@@ -30,7 +30,16 @@ When something looks wrong and isn't settled, flag it as open until Guy confirms
 
 # Where to run things
 
-**Use whichever machine is free: the devbox, the home PC or GitHub, the laptop last.** `GAP: the native checks don't run on the devbox yet, and the home PC has no runner registered now.`
+**New feature threads for the native app run on the devbox**, three at most. Threads already going finish where they are.
+
+- **Start there** with `~/work/native-tools/lane.sh take <branch>`: a kept workspace, already compiled, on a new branch from `native-release-prep`. `GAP: the workspaces are being compiled for the first time.`
+- **When it has landed:** `lane.sh free <branch>`. No other worktrees or build folders for the native app there. Build folders (`target`) unused for 3 days are deleted at night, workspaces and their files are not.
+- **Everything heavy there goes through `~/work/heavy`**: the machine is shared with other projects.
+- **A thread on the laptop checks on the devbox too.** `GAP: check.mjs, which does that, isn't joined yet.`
+- **Only what needs real Windows goes to GitHub:** on-screen tests, Windows-only parts, the release. `GAP: the on-screen tests' GitHub job isn't proven yet.`
+- **Other work** goes to whichever machine is free, the laptop last. `GAP: the home PC has no runner registered now.`
+
+Everywhere:
 
 - **Never sleep or poll.** Start a slow command in the background once and do other work; you're told when it ends.
 - **On master** (website, item data, the old overlay) run checks with `scripts\woke-check.cmd`, not npm/npx: it tests what the branch reaches, here or, with PoE open, on GitHub ("Checks while playing" in DEVELOPING.md). One test while writing is fine: `npx vitest run <file>` from `renderer/` or `testing/`.
