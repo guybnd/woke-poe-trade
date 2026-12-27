@@ -25,6 +25,9 @@ const HELP: &str = "Tunes this price check's search. Nothing is searched until y
 /// About how high a row of the list is, until it's drawn.
 const NEAR: f32 = 30.;
 const LIST: f32 = 300.;
+/// How wide a farming button's name is while it's typed, and about how wide a letter of it is.
+const NAMING: f32 = 96.;
+const LETTER: f32 = 7.;
 
 /// The open list of every mod.
 pub(crate) struct Picking {
@@ -185,42 +188,54 @@ impl Panel {
             None => self.orb("Exalted Orb", size),
         }
     }
-    /// Four to a line once there are saved ones, else all on one.
+    /// One joined bar, as one of them is in use at a time; saved ones that don't fit go on another below.
     fn farm_buttons(&mut self, f: &Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let keeps = self.keeps();
         let naming = self.maps.naming.as_ref().map(|n| (n.field.clone(), n.of.clone()));
-        let box_ = |id: gpui::ElementId| div().seen(id).flex_1().min_w_0().h(look::tall(44.)).px(px(2.)).flex().flex_col().items_center().justify_center().gap(px(3.)).border_1().rounded(px(2.)).label(px(12.)).line_height(px(13.));
+        let part = |id: gpui::ElementId| div().seen(id).min_w_0().h(look::tall(24.)).px(px(5.)).flex().items_center().justify_center().gap(px(4.)).label(px(12.)).line_height(px(16.)).text_color(DIM);
         let field = |field: Entity<Field>| {
             let lit = field.read(cx).is_focused(window);
-            div().seen("farm-name").on_click(|_, _, cx| cx.stop_propagation()).w_full().h(look::tall(18.)).px(px(3.)).num(XS).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).child(field).into_any_element()
+            div().seen("farm-name").on_click(|_, _, cx| cx.stop_propagation()).flex_none().w(px(NAMING)).h(look::tall(18.)).px(px(3.)).num(XS).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).text_color(FG).child(field).into_any_element()
         };
-        let mut cells: Vec<AnyElement> = vec![];
+        // Each with about how wide it is.
+        let mut cells: Vec<(f32, gpui::Stateful<gpui::Div>)> = vec![];
         for (i, b) in f.farms.iter().enumerate() {
             let (id, menu, on) = (b.id.clone(), b.clone(), b.on);
             let renamed = naming.as_ref().filter(|(_, of)| of.as_ref() == Some(&b.id)).map(|(n, _)| field(n.clone()));
             let more = if b.goal.is_none() { "Right-click to replace, rename or delete" } else { "Right-click to change what it asks for" };
-            cells.push(box_(("farm", i).into()).cursor_pointer().bg(RAISED).border_color(LINE).text_color(DIM)
-                .map(|d| if on { d.border_color(ACCENT).bg(ACCENT_SOFT).text_color(GOLD_HI) } else { d.hover(|s| s.text_color(FG).border_color(LINE_STRONG)) })
+            let pictured = b.goal != Some(Goal::Any);
+            let wide = 11. + if pictured { 20. } else { 0. } + if renamed.is_some() { NAMING } else { b.name.chars().count() as f32 * LETTER * gpui::text_scale() };
+            cells.push((wide, part(("farm", i).into()).cursor_pointer()
+                .map(|d| if on { d.bg(ACCENT).text_color(ON_ACCENT) } else { d.bg(RAISED).hover(|s| s.text_color(FG).bg(CHIP_GROUND)) })
                 .tooltip(tip(if keeps { format!("{}\n\n{more}", b.title) } else { b.title.clone() }))
-                .child(self.goal_icon(b.goal, 18.))
-                .child(renamed.unwrap_or_else(|| div().max_w_full().truncate().child(b.name.clone()).into_any_element()))
+                .when(pictured, |d| d.child(self.goal_icon(b.goal, 16.)))
+                .child(renamed.unwrap_or_else(|| div().min_w_0().truncate().child(b.name.clone()).into_any_element()))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_farm(&id, cx)))
                 .when(keeps, |d| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                     cx.stop_propagation();
                     this.maps.menu = Some(MapMenu::Farm { at: e.position, of: menu.clone() });
                     cx.notify();
-                }))).into_any_element());
+                })))));
         }
-        let saved = f.farms.iter().any(|b| b.goal.is_none());
-        if !keeps { return rows_of(cells, if saved { 4 } else { usize::MAX }) }
-        let new = naming.as_ref().filter(|(_, of)| of.is_none()).map(|(n, _)| field(n.clone()));
-        let save = box_("save-template".into()).border_dashed().border_color(LINE_STRONG).text_color(DIM).tooltip(tip("Save this search (numbers, Must have, Never and the chips) as a farming button"))
-            .child(icon('\u{2b}', px(12.)).text_color(GOLD));
-        cells.push(match new {
-            Some(n) => save.child(n),
-            None => save.cursor_pointer().hover(|s| s.text_color(FG).border_color(ACCENT)).child("Save").on_click(cx.listener(|this, _, w, cx| this.start_naming(None, w, cx))),
-        }.into_any_element());
-        rows_of(cells, if saved { 4 } else { usize::MAX })
+        if keeps {
+            let new = naming.as_ref().filter(|(_, of)| of.is_none()).map(|(n, _)| field(n.clone()));
+            let save = part("save-template".into()).bg(RAISED).tooltip(tip("Save this search (numbers, Must have, Never and the chips) as a farming button"))
+                .child(icon('\u{2b}', px(12.)).text_color(GOLD));
+            cells.push(match new {
+                Some(n) => (30. + NAMING, save.child(n)),
+                None => (30., save.px(px(9.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).on_click(cx.listener(|this, _, w, cx| this.start_naming(None, w, cx)))),
+            });
+        }
+        let mut bars: Vec<Vec<gpui::Stateful<gpui::Div>>> = vec![];
+        for (bar, (_, cell)) in bars_of(&cells.iter().map(|c| c.0).collect::<Vec<_>>(), self.frame.inner() - 20., keeps).into_iter().zip(cells) {
+            if bar == bars.len() { bars.push(vec![]) }
+            bars[bar].push(cell);
+        }
+        div().flex().flex_col().gap(px(4.)).children(bars.into_iter().enumerate().map(|(n, bar)| {
+            // The first is as wide as the box, the others as their words.
+            div().seen(("farm-bar", n)).flex().when(n > 0, |d| d.self_start()).max_w_full().border_1().border_color(LINE_STRONG).rounded(px(2.)).overflow_hidden()
+                .children(bar.into_iter().enumerate().map(|(i, d)| d.map(|d| if n == 0 { d.flex_auto() } else { d.flex_initial() }).when(i > 0, |d| d.border_l_1().border_color(LINE_STRONG))))
+        })).into_any_element()
     }
 
     // ---- numbers ----
@@ -237,12 +252,21 @@ impl Panel {
         let on = t.on;
         // As high as you want it, by Map mods.
         let meets = ["Rarity", "Pack", "Waystones", "Revives"].iter().position(|l| *l == label).and_then(|i| self.maps.poe2.as_ref()?.meets[i]);
-        div().seen(label).flex_1().min_w_0().flex().flex_col().gap(px(2.)).px(px(6.)).pt(px(3.)).pb(px(4.)).border_1().rounded(px(2.)).bg(RAISED).cursor_pointer().tooltip(tip(t.title.clone()))
-            .map(|d| if on { d.border_color(ACCENT).bg(ACCENT_SOFT).text_color(FG) } else { d.border_dashed().border_color(LINE_STRONG).text_color(DIM).hover(|s| s.text_color(FG)) })
-            .child(div().flex().items_center().gap(px(5.)).min_w_0().text_size(SM).child(self.prop_icon(label, 16.)).child(div().min_w_0().truncate().child(board::tile_name(label))))
-            .child(div().flex().items_center().justify_between().h(look::tall(18.)).num(SM)
-                .child(div().semibold().when(meets == Some(true), |d| d.text_color(UP)).children(t.value.map(|v| format!("{}{unit}", num(v)))))
-                .child(match min { Some(m) => div().w(look::tall(50.)).child(m).into_any_element(), None => div().text_color(DIM).child("any").into_any_element() }))
+        let own = t.value.map(|v| format!("{}{unit}", num(v)));
+        // Its own number makes way for the least asked for.
+        let title = match &own { Some(v) if on => format!("{}\n\nThis {} has {v}", t.title, if self.data.is_poe2() { "waystone" } else { "map" }), _ => t.title.clone() };
+        let good = meets == Some(true);
+        // Beside a number there is room for the farming button's word, not for the whole name.
+        let name = match label { "Waystones" => "Stones", "Mon. rarity" => "Monsters", _ => board::tile_name(label) };
+        div().seen(label).flex_1().min_w_0().h(look::tall(26.)).flex().items_center().gap(px(4.)).pl(px(5.)).pr(px(3.)).text_size(SM).border_1().rounded(px(2.)).bg(RAISED).cursor_pointer().tooltip(tip(title))
+            .map(|d| if on { d.border_color(ACCENT).text_color(FG) } else { d.border_color(LINE_STRONG).text_color(DIM).hover(|s| s.text_color(FG)) })
+            .child(self.prop_icon(label, 16.))
+            .child(div().flex_1().min_w_0().truncate().when(on && good, |d| d.text_color(UP)).child(name))
+            .child(match min {
+                Some(m) => div().flex_none().w(look::tall(42.)).child(m).into_any_element(),
+                None => div().flex_none().min_w(look::tall(34.)).h(look::tall(18.)).px(px(4.)).flex().items_center().justify_end().num(SM).border_1().border_color(LINE).rounded(px(2.)).bg(ZONE)
+                    .map(|d| match own { Some(v) => d.semibold().text_color(if good { UP } else { FG }).child(v), None => d.child("any") }).into_any_element(),
+            })
             .on_click(cx.listener(move |this, _, _, cx| this.board_step(cx, |s, at, _, _, _| s.press_tile(at, label))))
             .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| this.wheel_number(label, e, cx)))
             .into_any_element()
@@ -460,6 +484,33 @@ fn headline(c: &woke_price::maps::check::MapCheck) -> String {
     let n = |r: Rating, one: &str, many: &str| Some(c.rated(r)).filter(|n| *n > 0).map(|n| woke_price::maps::count(n, one, many));
     let unread = Some(c.unknown.len()).filter(|n| *n > 0).map(|n| woke_price::maps::count(n, "mod I couldn't read", "mods I couldn't read"));
     [n(Rating::Deadly, "mod your build can't run", "mods your build can't run"), n(Rating::Warn, "risky mod", "risky mods"), n(Rating::Good, "wanted mod", "wanted mods"), unread].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ")
+}
+/// The bar each farming button goes on, by their widths and the room there is.
+/// `plus`: the last is the one that saves, which never stands alone.
+fn bars_of(wide: &[f32], room: f32, plus: bool) -> Vec<usize> {
+    let (mut bar, mut used) = (0, 0f32);
+    let mut out: Vec<usize> = wide.iter().map(|&w| {
+        if used > 0. && used + w > room { (bar, used) = (bar + 1, 0.) }
+        used += w;
+        bar
+    }).collect();
+    if plus && let [.., a, b, c] = &mut out[..] && a == b && b < c { *b = *c }
+    out
+}
+#[cfg(test)]
+mod tests {
+    use super::bars_of;
+    #[test]
+    fn farming_buttons_go_on_another_bar_when_full() {
+        assert_eq!(bars_of(&[100., 100., 100., 30.], 396., true), [0, 0, 0, 0]);
+        assert_eq!(bars_of(&[100., 100., 100., 100., 30.], 396., true), [0, 0, 0, 1, 1]);
+        // The + takes one along.
+        assert_eq!(bars_of(&[100., 100., 100., 80., 30.], 396., true), [0, 0, 0, 1, 1]);
+        assert_eq!(bars_of(&[100., 100., 100., 80., 30.], 396., false), [0, 0, 0, 0, 1]);
+        // One wider than the box has a bar to itself, and none is left empty.
+        assert_eq!(bars_of(&[500., 30.], 396., true), [0, 1]);
+        assert!(bars_of(&[], 396., true).is_empty());
+    }
 }
 /// Cells of one width, so many to a line; a short last line keeps that width.
 fn rows_of(cells: Vec<AnyElement>, wide: usize) -> AnyElement {

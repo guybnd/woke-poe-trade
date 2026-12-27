@@ -3612,6 +3612,11 @@ mod map_search {
         assert!(o.cx.debug_bounds("map-head").is_none() && o.cx.debug_bounds("mod-list").is_none());
         press(&mut o, "farm-0");
         assert!(board(&o).farms[0].on && board(&o).tiles.iter().any(|t| t.on));
+        // The buttons are one joined bar, and a number is one line, asked for or not.
+        let mut at = |what: &'static str| o.cx.debug_bounds(what).unwrap_or_else(|| panic!("no {what}"));
+        let (bar, first, save) = (at("farm-bar-0"), at("farm-0"), at("save-template"));
+        assert!(first.origin.y == save.origin.y && bar.contains(&first.center()) && bar.contains(&save.center()));
+        for label in ["Rarity", "Pack"] { assert!(at(label).size.height <= gpui::px(27.), "{label}: {:?}", at(label)) }
         // The list stays open while mods are put on both sides.
         press(&mut o, "add-map-mod");
         assert!(o.cx.debug_bounds("mod-list").is_some() && o.cx.debug_bounds("farm-0").is_none());
