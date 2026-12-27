@@ -27,7 +27,11 @@ compiles () {
 from=$(date +%s)
 ( compiles; echo "$? $(( $(date +%s) - from ))" > /tmp/check-$name.code ) & compiling=$!
 
-for here in $work/native-tests $work/native-tests-2; do exec 9> $here.lock; flock -n 9 && break; done || { here=$work/native-tests; turn $here; }
+# Whichever is free first.
+said=; while :; do
+  for here in $work/native-tests $work/native-tests-2; do exec 9> $here.lock; flock -n 9 && break 2; done
+  [ -n "$said" ] || echo "Two checks have the devbox: this one is next."; said=1; sleep 1
+done
 [ -d $here ] || git -C $repo worktree add -q --detach $here "$commit"
 cd $here && git checkout -q --detach -f "$commit" && cd spike/native && rm -rf out/check || exit 3
 if [ ! -d out/assets/fonts ] || ! cmp -s $here/renderer/package-lock.json out/assets.lock; then
