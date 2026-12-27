@@ -1,7 +1,5 @@
 //! What you change in the loot filter's window is kept, taken back, brought again and saved. Both games.
-#[path = "../../loot/tests/common/mod.rs"]
-mod common;
-use common::*;
+use crate::common::*;
 use gpui::{Focusable as _, Modifiers, TestAppContext, VisualTestContext, point, px, size};
 use std::sync::Arc;
 use std::time::Duration;
