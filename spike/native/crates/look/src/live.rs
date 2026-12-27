@@ -215,7 +215,14 @@ pub fn open(title: String, (size, loads): (Size<Pixels>, bool), cx: &mut App, ma
         if let Some(file) = pic { std::process::exit(pictured(win, (size, loads), &file, cx).await) }
         #[cfg(not(windows))]
         let _ = (pic, loads);
-        let Some(folder) = folder else { return };
+        let Some(folder) = folder else {
+            // look.sh takes the picture, once this is said.
+            if let Some(words) = std::env::var("LOOK_DO").ok().and_then(|w| serde_json::from_str::<Vec<String>>(&w).ok()) {
+                places::on();
+                match work(win, &words, cx).await { Ok(()) => println!("look done"), Err(e) => println!("{e}\nlook wrong") }
+            }
+            return
+        };
         settled(win, 40, cx).await;
         let did = before.map(|b| b["did"].as_array().cloned().unwrap_or_default()).unwrap_or_default();
         // What a tool reads first may take a while; what an edit took out never comes.

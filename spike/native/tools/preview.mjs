@@ -8,7 +8,7 @@
 //   node tools/preview.mjs see <folder>                                 the one open on the devbox, in this PC's browser
 //
 // <do>: click <what>, right <what>, hover <what>, scroll <what> <lines>, key <key>, type <text>, one after the other.
-// <what> is a place in the picture ("200,100") or, on Windows, a name or a word in the window.
+// <what> is a name or a word in the window, or a place in its picture ("200,100").
 // How it works, and the views: crates/look/README.md.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -35,26 +35,6 @@ export function plan (args) {
   return { views, games, item: items[0], does }
 }
 
-const KEYS = { escape: 'Escape', enter: 'Return', tab: 'Tab', space: 'space', backspace: 'BackSpace', delete: 'Delete', up: 'Up', down: 'Down', left: 'Left', right: 'Right', home: 'Home', end: 'End', pageup: 'Prior', pagedown: 'Next' }
-/** The same words for xdotool. */
-export function xdotool (does) {
-  const out = [], all = [...does]
-  while (all.length) {
-    const what = all.shift(), to = all.shift()
-    if (to === undefined) throw new Wrong(`${what} what?`)
-    if (what === 'key') { const parts = to.split('-'), key = parts.pop() || '-'; out.push('key', [...parts, KEYS[key] ?? key].join('+')); continue }
-    if (what === 'type') { out.push('type', '--args', '1', to); continue }
-    if (!['click', 'right', 'hover', 'scroll'].includes(what)) throw new Wrong(`${what}? One of click, right, hover, scroll, key, type.`)
-    const at = to.match(/^(\d+),(\d+)$/)
-    if (!at) throw new Wrong(`${what} ${to}: on Linux a place is "x,y" in the picture.`)
-    out.push('mousemove', at[1], at[2])
-    if (what === 'click') out.push('click', '1')
-    if (what === 'right') out.push('click', '3')
-    if (what === 'scroll') { const n = Number(all.shift()); if (!n) throw new Wrong('scroll <where> <lines>'); out.push('click', '--repeat', String(Math.ceil(Math.abs(n))), n > 0 ? '4' : '5') }
-  }
-  return out
-}
-
 /** The first of these in a folder above, whichever machine this is. */
 function above (...parts) {
   for (let d = native; ; d = path.dirname(d)) {
@@ -72,6 +52,8 @@ const onPath = (name, env) => (env.PATH ?? '').split(path.delimiter).some(d => d
 
 /** Everything the build and the window need, or in one line what is missing and how to get it. */
 function machine () {
+  // There look.sh has seen to the tools.
+  if (!windows) return { ...process.env, WOKE_NATIVE_ASSETS: assets() }
   const env = {}
   for (const [k, v] of Object.entries(process.env)) env[k.toUpperCase() === 'PATH' ? 'PATH' : k] = v
   const rust = above('tools', 'rust', 'cargo', 'bin', 'cargo.exe')
@@ -107,8 +89,10 @@ function playing () {
  * of the preview may skip that while the game is closed. The first build may not, nor one with other settings.
  */
 function cargo (small) {
+  // A shared machine has its own line, for the big ones.
+  if (!windows) return !small && process.env.HEAVY ? [process.env.HEAVY, '--gb', '5', 'cargo'] : ['cargo']
   const real = small && above('tools', 'rust', 'cargo', 'real', 'cargo.exe')
-  return real && !playing() ? real : 'cargo'
+  return [real && !playing() ? real : 'cargo']
 }
 
 /** Builds only what these views need. Never throws for code that doesn't compile: `errors` has what the compiler says. */
@@ -117,7 +101,8 @@ function build (views, env, say, small = false) {
   return new Promise((resolve, reject) => {
     const began = Date.now(), errors = []
     let exe, fresh = true, left = '', told = '', inLine = 0
-    const c = spawn(cargo(small), ['build', '--profile', 'quick', '-p', 'woke-look', '--no-default-features', '--features', parts.join(','), '--message-format', 'json'], { cwd: native, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+    const [program, ...first] = cargo(small)
+    const c = spawn(program, [...first, 'build', '--profile', 'quick', '-p', 'woke-look', '--no-default-features', '--features', parts.join(','), '--message-format', 'json'], { cwd: native, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     c.stdout.setEncoding('utf8').on('data', t => {
       const lines = (left + t).split('\n'); left = lines.pop()
       for (const l of lines) {
@@ -160,7 +145,7 @@ async function live ({ views, games, item }, env) {
 
   /** Opens the new one over the old one, which only goes once the new one is there. */
   const open = exe => new Promise(resolve => {
-    const own = path.join(box, `woke-look-${++n}.exe`)
+    const own = path.join(box, `woke-look-${++n}${windows ? '.exe' : ''}`)
     fs.copyFileSync(exe, own) // Windows doesn't let a running program be built again.
     const c = spawn(own, look.split(' '), { env: { ...env, LOOK: look, LOOK_BOX: box }, stdio: ['pipe', 'pipe', 'pipe'] })
     let told = '', there = false
@@ -235,11 +220,12 @@ async function pictures (folder, { views, games, item, does }, env) {
   if (!b.ok) throw new Wrong(`${b.errors.join('\n')}\nIt doesn't compile.`)
   const start = Date.now()
   const all = views.flatMap(v => (games.length ? games : ['poe1', 'poe2']).map(g => [v, g]))
-  const own = path.join(work, `pictures-${process.pid}.exe`)
+  const own = path.join(work, `pictures-${process.pid}${windows ? '.exe' : ''}`)
   fs.copyFileSync(b.exe, own)
   let wrong = 0
   const one = ([v, g]) => new Promise(resolve => {
-    const c = spawn(own, [v, g, item].filter(Boolean), { env: { ...env, LOOK_PIC: path.resolve(folder, `${v}-${g}.png`), LOOK_DO: JSON.stringify(does) }, stdio: ['ignore', 'inherit', 'inherit'] })
+    const file = path.resolve(folder, `${v}-${g}.png`), look = [v, g, item].filter(Boolean)
+    const c = spawn(...(windows ? [own, look] : ['bash', [path.join(native, 'look.sh'), 'pic', file, own, ...look]]), { env: { ...env, ...(windows && { LOOK_PIC: file }), LOOK_DO: JSON.stringify(does) }, stdio: ['ignore', 'inherit', 'inherit'] })
     const late = setTimeout(() => { console.error(`${v} ${g}: no picture in 60 s.`); c.kill() }, 60_000)
     c.on('error', e => { console.error(e.message); wrong++; clearTimeout(late); resolve() }).on('exit', code => { clearTimeout(late); if (code !== 0) { console.error(`${v} ${g}: failed.`); wrong++ } resolve() })
   })
@@ -263,14 +249,13 @@ async function ask (what) {
   throw new Wrong('The window did not answer in 30 s.')
 }
 
-const sh = (...args) => { const r = spawnSync('bash', [path.join(native, 'look.sh'), ...args], { stdio: 'inherit', env: { ...process.env, ...shEnv } }); if (r.status !== 0) process.exitCode = r.status ?? 1 }
-
-const shEnv = {}
+const sh = (...args) => { const r = spawnSync('bash', [path.join(native, 'look.sh'), ...args], { stdio: 'inherit' }); if (r.status !== 0) process.exitCode = r.status ?? 1 }
 
 async function main ([what, ...rest]) {
+  const words = [what, ...rest]
   if (!what || /^(-h|--help|help)$/.test(what)) return console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 12).map(l => l.replace(/^\/\/ ?/, '')).join('\n'))
-  if (what === 'stop') return windows ? console.log(await stop() ? 'Closed.' : 'Nothing is open.') : sh('stop')
-  if (what === 'do') return windows ? ask({ words: rest }) : sh('do', ...xdotool(rest))
+  if (what === 'stop') return console.log(await stop() ? 'Closed.' : 'Nothing is open.')
+  if (what === 'do') return ask({ words: rest })
   if (what === 'shot') {
     if (!rest[0]) throw new Wrong('shot <file.png>')
     return windows ? ask({ words: [], shot: path.resolve(rest[0]) }) : sh('shot', path.resolve(rest[0]))
@@ -285,22 +270,16 @@ async function main ([what, ...rest]) {
     process.exitCode = await ended
     return
   }
+  // What builds and draws: on Linux with look.sh's tools, and a screen nobody sees.
+  if (!windows && !process.env.LOOK_WITHIN) { plan(what === 'pictures' ? rest.slice(1) : words); return sh(what === 'pictures' ? 'tools' : 'within', process.execPath, fileURLToPath(import.meta.url), ...words) }
   if (what === 'pictures') {
     if (!rest[0] || Object.hasOwn(VIEWS, rest[0])) throw new Wrong('pictures <folder> <view...>: which folder?')
     const p = plan(rest.slice(1)), folder = path.resolve(rest[0])
-    if (windows) return pictures(folder, p, machine())
-    fs.mkdirSync(folder, { recursive: true })
-    shEnv.WOKE_NATIVE_ASSETS = assets()
-    const does = xdotool(p.does)
-    for (const v of p.views) for (const g of p.games.length ? p.games : ['poe1', 'poe2']) sh('pic', path.join(folder, `${v}-${g}.png`), v, g, ...(p.item ? [p.item] : []), ...(does.length ? ['--', ...does] : []))
-    return
+    return pictures(folder, p, machine())
   }
   const p = plan([what, ...rest])
   if (p.does.length) throw new Wrong('Open it first, then: node tools/preview.mjs do <do>')
-  if (windows) return live(p, machine())
-  // Only what this view uses is built, here too.
-  Object.assign(shEnv, { WOKE_NATIVE_ASSETS: assets(), LOOK_PARTS: VIEWS[p.views[0]] })
-  sh('live', p.views[0], p.games[0] ?? 'poe1', ...(p.item ? [p.item] : []))
+  return live(p, machine())
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
