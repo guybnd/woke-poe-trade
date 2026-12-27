@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { both, changedPictures, errors, failures, inTurn, programs } from './check.mjs'
+import { both, changedPictures, errors, failures, inTurn, programs, there } from './check.mjs'
 import { madeFrom, outOfDate } from './dock-data.mjs'
 
 test('only test programs are run, and the module they belong to is known', () => {
@@ -18,11 +18,16 @@ test('no more programs at once than allowed, and the answers in the order asked'
   assert.deepEqual([got, most], [[60, 10, 40, 2, 20], 2])
 })
 test('two machines at once: both have to pass, a failure on the devbox ends the other, and without the devbox GitHub does it all', async () => {
-  const go = async codes => { const said = []; const code = await both(async (...a) => { said.push(a.join(' ')); return codes[a.join(' ')] }, () => said.push('stop')); return [code, said.slice(2)] }
-  assert.deepEqual(await go({ '--devbox --linux': 0, '--github --windows': 0 }), [0, []])
-  assert.deepEqual(await go({ '--devbox --linux': 0, '--github --windows': 1 }), [1, []])
-  assert.deepEqual(await go({ '--devbox --linux': 1, '--github --windows': 3 }), [1, ['stop']])
-  assert.deepEqual(await go({ '--devbox --linux': 3, '--github --windows': 3, '--github': 0 }), [0, ['stop', '--github']])
+  const go = async (codes, need = ['app', 'web']) => { const said = []; const code = await both(async (...a) => { said.push(a.join(' ')); return codes[a.join(' ')] }, () => said.push('stop'), need); return [code, said.slice(2)] }
+  assert.deepEqual(await go({ '--devbox --linux': 0, '--github --windows=app,web': 0 }), [0, []])
+  assert.deepEqual(await go({ '--devbox --linux': 0, '--github --windows=app,web': 1 }), [1, []])
+  assert.deepEqual(await go({ '--devbox --linux': 1, '--github --windows=app,web': 3 }), [1, ['stop']])
+  assert.deepEqual(await go({ '--devbox --linux': 3, '--github --windows=app,web': 3, '--github': 0 }), [0, ['stop', '--github']])
+  assert.deepEqual(await go({ '--devbox': 1 }, []), [1, []])
+})
+test('on GitHub it compares with the commit it was sent for, not with what the workflow says', () => {
+  assert.deepEqual(there(['--base', 'abc'], 'Check of x\n\nCheck: --joined --windows=signin'), ['--base', 'HEAD^', '--joined', '--windows=signin'])
+  assert.deepEqual(there(['--base', 'abc'], 'A feature'), ['--base', 'abc'])
 })
 test('the tests that failed are named', () => {
   assert.deepEqual(failures(['failures:', '', '---- a::b stdout ----', 'why', '', 'failures:', '    a::b', '    c', '', 'test result: FAILED. 1 passed; 2 failed']), ['a::b', 'c'])

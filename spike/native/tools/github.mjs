@@ -91,7 +91,7 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
       if (to && there) keepPictures(got, path.join(to, there.platform), say)
       if (code < 3) call(cwd, 'run', 'cancel', id)
       // All that join.mjs would test: it needn't again.
-      if (!code && args.includes('--joined') && !args.includes('--windows')) remember(cwd, was)
+      if (!code && args.includes('--joined') && !args.some(a => a.startsWith('--windows='))) remember(cwd, was)
       return code
     } finally { fs.rmSync(got, { recursive: true, force: true }) }
   } finally { try { git('push', '-q', 'origin', '--delete', branch) } catch {} }
