@@ -140,6 +140,7 @@ const TAKE_OVER: usize = 9;
 const TAB: usize = 10;
 const TAB_LINK: usize = 11;
 const NEXT: usize = 12;
+const BEFORE: usize = 13;
 
 unsafe fn menu(window: HWND) {
     let now = shared().now.clone();
@@ -165,6 +166,7 @@ unsafe fn menu(window: HWND) {
         let back = crate::updates::menu();
         for (i, (words, _)) in back.iter().enumerate() { row(BACK + i * 100, words, true) }
         if crate::next::waits() { row(NEXT, "Restart on the new version", true) }
+        if let Some(title) = crate::next::before() { row(BEFORE, &format!("Back to: {title}"), true) }
         row(QUIT, "Quit", true);
         let mut at = POINT::default();
         let _ = GetCursorPos(&mut at);
@@ -175,7 +177,8 @@ unsafe fn menu(window: HWND) {
         let _ = DestroyMenu(m);
         if picked != 0 { crate::updates::used() }
         if picked >= BACK && (picked - BACK) % 100 == 0 && let Some((_, op)) = back.get((picked - BACK) / 100) { return crate::updates::picked(op) }
-        let word = match picked { SETTINGS => Word::OpenSettings, SETUP => Word::OpenSetup, TAB => Word::OpenTab, TAB_LINK => Word::TabLink, TAKE_OVER => Word::TakeOver, NEXT => Word::Restart, KEY => Word::ResetKey, FOLDER => Word::OpenFolder, QUIT => Word::Quit, ADMIN => return crate::admin::restart(), ALWAYS_ADMIN => return crate::admin::turn_always(), _ => return };
+        if picked == BEFORE { crate::next::go_back() }
+        let word = match picked { SETTINGS => Word::OpenSettings, SETUP => Word::OpenSetup, TAB => Word::OpenTab, TAB_LINK => Word::TabLink, TAKE_OVER => Word::TakeOver, NEXT | BEFORE => Word::Restart, KEY => Word::ResetKey, FOLDER => Word::OpenFolder, QUIT => Word::Quit, ADMIN => return crate::admin::restart(), ALWAYS_ADMIN => return crate::admin::turn_always(), _ => return };
         TELL.with(|t| if let Some(t) = &*t.borrow() { let _ = t.unbounded_send(word); });
     }
 }

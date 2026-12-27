@@ -85,6 +85,7 @@ The steps and limits: "How a feature is made here" in `CLAUDE.md`. In Git Bash, 
 |---|---|
 | A new worktree on the laptop | nothing to copy or build first: `check.mjs` and `join.mjs` go to the devbox by themselves |
 | What the live preview can't show | `node tools/turn.mjs cargo build --profile fast -p woke-app --bin woke-app` |
+| For Guy to try it while playing | `node tools/dev.mjs "What is new"` on the laptop, `--from <folder>` for a workspace on the devbox: it waits on the dock of their dev copy, and one press there restarts into it. Nothing to install |
 | While writing | the one test: `node tools/turn.mjs cargo test --profile quick -p woke-panel <name>` |
 | A release, or measuring speed | `node tools/turn.mjs cargo build --release -p woke-app --bin woke-app` |
 
