@@ -11,7 +11,6 @@ use crate::KIND;
 use crate::feature::{Atlas, Do, Shown, first};
 use crate::strategies::{Edit, Sort, Strategy};
 use bits::{plural, price, thread_picture};
-use futures::StreamExt;
 use gpui::{AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, ScrollHandle, SharedString, Task, Window, div, point, prelude::*, px};
 use import::ImportBox;
 use loadout::{Did, Loadout};
@@ -35,12 +34,10 @@ use woke_ui::parts::states::{Tone, banner, empty_with, no_match};
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::widgets::{button, picture, tip, tip_acts};
-use woke_window::{Age, At, Beside, Body, Head, Room, Say, Spec, Tall};
+use woke_window::{Age, At, Beside, Body, Head, Room, Say, Spec, Tall, follow_with, pass_on};
 
 pub use dock::AtlasIcon;
 
-/// How long the frame shows a note.
-const NOTE: Duration = Duration::from_millis(5200);
 /// What the maps take, and the tree before the player gives it another size.
 const LOADOUT: f32 = 368.;
 const TREE: f32 = 704.;
@@ -81,8 +78,7 @@ impl Focusable for AtlasWindow { fn focus_handle(&self, _: &App) -> FocusHandle 
 
 impl AtlasWindow {
     pub fn new(at: At, feature: Handle<Atlas>, w: &mut Window, cx: &mut Context<Self>) -> AtlasWindow {
-        let mut rings = feature.watch();
-        cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.hear(cx); cx.notify() }).is_err() { break } }).detach();
+        follow_with(&feature, cx, Self::hear);
         let filter = cx.new(|cx| Field::new("Filter by name, Thread, folder…", w, cx));
         cx.subscribe(&filter, |this, _, e, cx| if matches!(e, FieldEvent::Changed) { this.went_on(); this.saved.filtered(); cx.notify() }).detach();
         let saved = SavedTree::new(&at.popups, w, cx);
@@ -95,12 +91,7 @@ impl AtlasWindow {
         // One that came in puts its box away.
         if s.import.done != self.imported { self.imported = s.import.done; self.import = None; self.typed("", cx) }
         self.ask_over(cx);
-        let Some(note) = s.note.clone().filter(|n| self.seen && n.n != self.told) else { return };
-        self.told = note.n;
-        let (n, feature) = (note.n, self.feature.clone());
-        cx.emit(Say::Note(note.text.into(), note.undo.then(|| on(move |(), _: &mut Window, _: &mut App| feature.act(Do::Undo(n))))));
-        let feature = self.feature.clone();
-        cx.spawn(async move |_, cx| { cx.background_executor().timer(NOTE).await; feature.act(Do::NoteOver(n)) }).detach();
+        pass_on(s.note.clone().filter(|_| self.seen), &mut self.told, &self.feature, Do::Undo, Do::NoteOver, cx);
     }
     fn typed(&mut self, words: &str, cx: &mut Context<Self>) {
         self.filter.update(cx, |f, cx| f.set(words.to_string(), cx));

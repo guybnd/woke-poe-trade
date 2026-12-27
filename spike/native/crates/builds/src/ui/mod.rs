@@ -14,7 +14,6 @@ mod tree;
 mod whole;
 
 use crate::feature::{Build, Builds, Do, KIND, Shown};
-use futures::StreamExt;
 use gpui::{AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyDownEvent, Render, RenderImage, ScrollHandle, Task, Window, div, prelude::*, px};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -35,12 +34,11 @@ use woke_ui::parts::states::{Tone, banner, empty_with, no_match, sign, skeleton}
 use woke_ui::places::{Placed as _, word};
 use woke_ui::text_input::{Field, FieldEvent, Paste, well};
 use woke_ui::widgets::{button, tip, tip_acts};
-use woke_window::{At, Beside, Body, Head, Room, Say, Spec, Tall};
+use woke_window::{At, Beside, Body, Head, Room, Say, Spec, Tall, follow_with, pass_on};
 
 pub use dock::BuildIcon;
 
 pub(super) const PAD: f32 = 12.;
-const NOTE: Duration = Duration::from_millis(5200);
 /// A size of its own, so the list keeps its width when the build is there too.
 const DETAIL: f32 = 480.;
 /// The tree beside it, before the player gives it another size.
@@ -101,8 +99,7 @@ impl Focusable for BuildsWindow { fn focus_handle(&self, _: &App) -> FocusHandle
 
 impl BuildsWindow {
     pub fn new(at: At, feature: Handle<Builds>, searches: Option<Handle<Searches>>, w: &mut Window, cx: &mut Context<Self>) -> BuildsWindow {
-        let mut rings = feature.watch();
-        cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |this, cx| { this.hear(cx); cx.notify() }).is_err() { break } }).detach();
+        follow_with(&feature, cx, Self::hear);
         let filter = cx.new(|cx| Field::new("Filter by name, class, skill, folder…", w, cx));
         cx.subscribe(&filter, |this, _, e, cx| if matches!(e, FieldEvent::Changed) { this.saved.filtered(); cx.notify() }).detach();
         let link = cx.new(|cx| Field::new("Build link (pobb.in, poe.ninja, maxroll…) or PoB code", w, cx));
@@ -123,12 +120,7 @@ impl BuildsWindow {
             self.imported = s.imported.0;
             if matches!(s.imported.1, Some(Ok(_))) { self.importing = false; self.pasted = None; self.link.update(cx, |f, cx| f.set("", cx)) }
         }
-        let Some(note) = s.note.clone().filter(|n| self.seen && n.n != self.told && !n.over_game) else { return };
-        self.told = note.n;
-        let (n, feature) = (note.n, self.feature.clone());
-        cx.emit(Say::Note(note.text.into(), note.undo.then(|| on(move |(), _: &mut Window, _: &mut App| feature.act(Do::Undo(n))))));
-        let feature = self.feature.clone();
-        cx.spawn(async move |_, cx| { cx.background_executor().timer(NOTE).await; feature.act(Do::NoteOver(n)) }).detach();
+        pass_on(s.note.clone().filter(|n| self.seen && !n.over_game), &mut self.told, &self.feature, Do::Undo, Do::NoteOver, cx);
     }
     fn import(&mut self, cx: &mut Context<Self>) {
         let text = self.link.read(cx).text().to_string();

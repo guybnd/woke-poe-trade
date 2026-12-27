@@ -1,20 +1,81 @@
 # The native app
 
-Today's app in Rust, Windows only: price check, loot filter, dock and settings native, the other windows as today's pages in WebView2. Guy went for it on 24 December 2026. Features join `native-release-prep`, a release is built from a `native-release` branch cut from that, and master gets it once per release. Nothing is released without him.
+The app players have: Rust, drawn with gpui, Windows only, PoE 1 and PoE 2. Features join `native-release-prep`, a release is built from a `native-release` branch cut from that, and master gets it once per release. Nothing is released without Guy. How a change is made, checked and merged: "How a feature is made here" in the root `CLAUDE.md`. How a tool is built: [SHARED.md](SHARED.md).
 
-`start.cmd` starts a release build from this checkout as a player would.
+## Find the file
 
-**Start with [STATUS.md](STATUS.md).** What the other tools need: [WINDOWS.md](WINDOWS.md).
+Every file says on its first line what it holds. So look there first, before you search the code:
 
-- `source env.sh` in Git Bash first. The toolchain sits in `C:\GitHub\woke\tools`; no admin, no Windows SDK.
-- `crates/core`: game data, item reader, price check filters, trade requests. No drawing, no Windows calls.
-- `crates/base`: whole-file writes, time and text helpers every crate may use. No packages.
-- `crates/loot`: loot filter logic: prices, weights, steps, the filter file text. No drawing.
-- `crates/app`: the program: windows, hotkeys, screens (gpui).
-- `goldens/`: scripts that run today's TypeScript and save its answers, which the Rust tests compare with.
-- `FEATURES-*.md`: what each feature does today; ticked when the native one does it.
-- Each worktree has its own target folder. On the PC Guy plays on, one build at a time: see below.
-- The app keeps its own data folder and never touches today's app's settings or PoE's filter folder.
+```
+grep -rm1 '^//!' crates/panel/src          # what each file of a module is for
+grep -rm1 '^//!' crates/*/src | grep -i 'chat line'
+```
+
+A tool is one module: `src/feature.rs` (what it knows and does, no drawing), `src/ui/` (its window). `crates/app/src/features.rs` starts them all.
+
+| What the player sees | Module | Its name in settings |
+|---|---|---|
+| Price check: the rules, which filters, the trade request | `price` | |
+| Price check: the window | `panel` | `price-check` |
+| Price check: listings, leagues, poe.ninja prices, rate limits | `net`, `allowance` | |
+| Reading a copied item | `core` | |
+| Loot filter: the written file / its window | `loot` / `filter-ui` | `woke-loot-filter` |
+| Toolbar, its menus and cards, icons over the game | `dock` | |
+| Settings, first setup, All tools | `settings-window` (window), `options` (what a tool's page is made of), `settings` (the file), `choices` | `settings` |
+| Ctrl + Space search | `search` (finds), `search-box` (window), `search-rows` (what tools offer it) | `woke-search` |
+| Atlas strategies | `atlas` | `woke-atlas-strategies` |
+| Boss runs | `boss-runs` | `woke-boss-runs` |
+| Builds | `builds`, `pob` (reads Path of Building) | `woke-pob-builds` |
+| What is left to take, on the game's own tree | `on-tree` | |
+| Campaign guide, run timer, lab | `campaign` | `woke-campaign`, `woke-run-timer`, `woke-lab` |
+| Challenges | `challenges` | `woke-challenges` |
+| Craft, Lab gems | `craft` | `woke-craft`, `woke-lab-gems` |
+| Item info | `item-info` | `item-check` |
+| Jewel searcher, Watcher's Eye | `jewels` | `woke-megalo`, `woke-watchers-eye` |
+| Map mods and its check | `map-mods` | `woke-map-mods`, `woke-map-check` |
+| Market, flips, dust, stacked decks | `market` | `woke-market-tracker`, `woke-scarab-flip`, `woke-disenchant`, `woke-stacked-decks` |
+| League mechanics | `mechanics` | `woke-mechanics` |
+| Net worth | `net-worth` | `woke-net-worth` |
+| Essence, Soul core, Wickerman and Runeshape scans | `screen` (reads the picture), `reads` (windows), `over` (marks on the game) | `woke-essence-scan`, `woke-soul-cores`, `woke-wickerman`, `woke-runeshape-scan` |
+| Regex library | `regex-library` | `woke-regex-library` |
+| Scrying | `scrying` | `woke-scrying` |
+| Sessions | `sessions` | `woke-session-analytics` |
+| Trades / Trade searches | `trades` / `searches` | `woke-trade` / `woke-trade-searches` |
+| Updates and the installer | `install`, `setup` (what comes over from the old app) | |
+
+| Shared by all | Module |
+|---|---|
+| Buttons, fields, rows, tooltips, colours | `ui` |
+| The frame every tool's window stands in | `window` |
+| What a tool is: its thread, files, hotkeys, prices; notes with Undo | `feature` |
+| Saved lists in folders | `tree` |
+| Whole-file writes, times, small texts | `base`, `clock` |
+| Hotkeys, focus, finding the game (all Windows calls) | `app/src/platform.rs`, rules in `desktop` |
+| What a hotkey does to the game (chat, stash search, copy) | `app/src/game_actions.rs` |
+| The window over the game, and what opens on it | `app/src/overlay.rs` and `app/src/overlay/` |
+| The one pathofexile.com login; sites in a window | `signin`; `web` |
+
+Smaller ones: `play` (what the game's log says), `live` (new league data without a new version), `background` (work with no window), `capture` (a picture of the game), `home` and `prefs-lock` (whose files, one writer at a time), `look` and `pictures` (seeing a window without the app), `made-up` (the test build's own PC), `pages` and `tab` (the old web page, and "Open in Browser").
+
+## Where a usual change goes
+
+| Change | Files |
+|---|---|
+| A chip or number row on a price check | `price/src/filters/item_filters.rs` (chips) or `stat_filters.rs` (mods); what starts ticked: `tweaks.rs`; what is sent: `price/src/trade/request.rs` |
+| A column or a row of the listings | `net/src/table/columns.rs`, `rows.rs`; drawn in `panel/src/listings.rs`, its words in `listing_words.rs` |
+| The search box of maps and waystones | `price/src/maps/`, drawn in `panel/src/map_board.rs`, `map_strip.rs` |
+| A setting of a tool | `options.rs` in the tool's own module (how: `options/src/lib.rs`), drawn by `settings-window/src/ui/rows.rs` |
+| An icon over the game | `dock/src/play/tools/`, one file each |
+
+## The papers here
+
+| File | For |
+|---|---|
+| [SHARED.md](SHARED.md) | How a tool is built. Read it before a new one |
+| `FEATURES-price-check.md`, `FEATURES-loot-filter.md` | Every rule of the two, line by line. Far too long to read whole: search them |
+| [GAPS.md](GAPS.md), [WINDOWS-LIST.md](WINDOWS-LIST.md) | What was missing in December, and what is proven on real Windows |
+| [PAGE-NEEDS.md](PAGE-NEEDS.md) | Written by a test, not by hand |
+| [old/](old) | How the app came to be, 24 December 2026. **Not how it is now** |
 
 ## Building
 
@@ -45,25 +106,5 @@ The steps and limits: "How a feature is made here" in `CLAUDE.md`. In Git Bash, 
       cd /c/GitHub/woke/wt/native-warm/spike/native && source env.sh && node tools/turn.mjs node tools/warm.mjs save
 
 - A build script or `include_bytes!` must not use a full path inside the worktree (`OUT_DIR`, `CARGO_MANIFEST_DIR`): every module that uses it is then built again in each new worktree, or worse, watches the wrong one's files.
-
-## The built-in trade window
-
-`crates/web` opens pages in WebView2, the browser engine Windows already has, only when asked. Measured on GitHub's Windows machine, with `crates/web/examples/open.rs`:
-
-| | llvm-mingw build | MSVC build |
-|---|---|---|
-| First window open | 1281 ms | 5361 ms (it ran first, on a fresh machine: 5045 ms was the engine's start) |
-| Second window open | 417 ms | 410 ms |
-| While open | 6 processes, 86–87 MB private (253–256 MB with shared pages counted in each) | the same |
-| Left in our own process | 1.5 MB, once | the same |
-| All of it gone after closing | 274–376 ms, nothing killed by force | the same |
-
-- A program not built with MSVC carries `WebView2Loader.dll` in itself (`crates/web/build.rs`): nothing to copy beside it.
-- Settings are in `apt-data/config.json` in the app's own folder, copied from today's app at the first start. `app/src/host.rs` is their one owner; `builtinBrowser` and `stashReader` come from there.
-- What breaks leaves a report in `crash-reports` there. A panic costs the part it was in (`vendor/README.md`); after a crash a second process starts the app again (`app/src/faults.rs`), unless it was started with a flag.
-
-Only written, never run:
-
-- Every trade and poe.ninja call now goes through our own cookies and redirects over WinHTTP: try one normal search first.
-- A real sign-in, the account check after it, and a real travel to a hideout.
-- `app/src/web.rs` and `Cmd::Friend` over a game: focus, what is on top, hiding and coming back, the listings asked for again after a sign-in.
+- The toolchain on the laptop sits in `C:\GitHub\woke\tools`; no admin and no Windows SDK needed.
+- The app keeps its own data folder and never touches the old app's settings.

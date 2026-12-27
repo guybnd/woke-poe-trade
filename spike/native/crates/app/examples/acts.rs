@@ -2849,7 +2849,7 @@ fn fast_keys(t: &mut Try, item: &std::path::Path) {
     works_again(t, "after all that");
 }
 
-/// Windows never tells the raw keyboard of a press that is a hotkey (`rawkey.rs`). Wine does, which hid faults.
+/// Windows never tells the raw keyboard of a press that is a hotkey (desktop/src/quick.rs). Wine does, which hid faults.
 const AS_WINDOWS: &str = "hotkeys-only on";
 /// Every part runs so. `WOKE_RAW_DOWNS`: as Wine has it, one more run.
 fn usual() -> &'static str { if std::env::var_os("WOKE_RAW_DOWNS").is_some() { "hotkeys-only off" } else { AS_WINDOWS } }

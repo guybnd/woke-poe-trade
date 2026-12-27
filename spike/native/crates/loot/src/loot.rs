@@ -794,8 +794,3 @@ pub fn apply<'c>(cx: &Ctx<'c>, doc: &mut Doc, c: &'c Currency, items: &'c Edits,
     }
     all
 }
-
-/// The step an item's price gives it now, for a list or a matcher.
-pub fn row_step(eff: &Eff, r: &Row, stack: f64) -> (u8, Mode) {
-    (eff.step_of(r, stack), mode_of(eff, r))
-}

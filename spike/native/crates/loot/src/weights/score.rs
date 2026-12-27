@@ -111,10 +111,6 @@ pub fn look_in_game(cx: &Ctx, k: Look) -> bool {
 pub fn first_level(cx: &Ctx) -> i64 {
     ilvl(cx).i68
 }
-/// The item level the top row starts at: 86, or 82.
-pub fn top_level(cx: &Ctx) -> i64 {
-    ilvl(cx).i86
-}
 pub fn is_mark(k: Wk) -> bool {
     (Infl..=Cruc).contains(&k) || matches!(k, L4 | L5 | L6 | Rgb)
 }
@@ -356,10 +352,6 @@ pub fn look_of(cx: &Ctx, it: &Item, look: &Looks, step: Step) -> Vec<Action> {
     let splits = Channel::ALL.iter().any(|ch| look.get(*ch).contains(&Look::Score) && step_paint(*ch, step).is_some());
     out.extend(if it.rank == X1 && splits { top_actions(step) } else { step_actions(step) });
     out
-}
-/// The look row a channel shows for this item, if any.
-pub fn look_key(cx: &Ctx, it: &Item, look: &Looks, ch: Channel, step: Step) -> Option<Look> {
-    with_top(look, ch).find(|k| if *k == Look::Score { step_paint(ch, step).is_some() } else { alt_colour(cx, it, *k, ch, true).is_some() })
 }
 
 // ---- points ----------------------------------------------------------------------

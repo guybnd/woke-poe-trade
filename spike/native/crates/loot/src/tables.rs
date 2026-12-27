@@ -57,12 +57,6 @@ pub struct SpecialMap {
     pub guess: Option<f64>,
     pub conds: &'static [SCond],
 }
-pub struct MapKind {
-    pub cat: Str,
-    pub prefix: Str,
-    pub ninja: Str,
-    pub cond: Str,
-}
 pub struct ChaseLook {
     pub id: Str,
     pub text: [f64; 3],
