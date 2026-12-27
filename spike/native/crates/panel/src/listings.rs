@@ -4,7 +4,7 @@ mod drawn;
 use drawn::coin;
 use super::Panel;
 use super::travel::{Way, Ways, trade_links};
-use super::listed::now_ms;
+pub(crate) use super::listed::now_ms;
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
 use super::listing_words as words;
 use super::maps::rating_box;
@@ -190,6 +190,8 @@ pub(crate) struct Listings {
     columns: Vec<Column>,
     /// The rows as searched, to know when the table is of an older search.
     pub(crate) asked: serde_json::Value,
+    /// When, by the PC's clock.
+    pub(crate) made_at: f64,
     /// Its name in the player's own price checks.
     pub(crate) name: String,
     searched: Vec<StatRow>,
@@ -224,6 +226,11 @@ pub(crate) struct Listings {
 }
 
 impl Listings {
+    fn new(search: ListingSearch, query: ListingQuery, columns: Vec<Column>, asked: serde_json::Value, name: String, searched: Vec<StatRow>) -> Listings {
+        Listings {
+            search, query, columns, asked, made_at: now_ms().round(), name, searched, now: Results::Current, want: Arc::new(Mutex::new((false, false, Coins::All, 0))), before: None, to_come: None, bulk: false, least: 0, open: HashSet::new(), keep: false, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
+        }
+    }
     /// Whose lines are lit.
     pub(crate) fn lit(&self) -> Option<&str> {
         let x = &self.table.listings[self.table.lines.get(self.over?)?.row.members[0]].listing;
@@ -232,6 +239,10 @@ impl Listings {
     #[cfg(test)]
     pub(crate) fn lines(&self) -> usize { self.table.lines.len() }
     pub(crate) fn league(&self) -> &str { &self.query.search.league }
+    /// They were found by a search of before, at this time: one looked back at.
+    pub(crate) fn then(&self) -> Option<f64> { self.table.view.then }
+    pub(crate) fn found(&self) -> Option<&woke_net::trade::listing::SearchResult> { self.table.view.result.as_deref() }
+    pub(crate) fn loaded(&self) -> &[Listing] { &self.table.view.listings }
     /// The trade site refused the newer search: these are of the one before.
     pub(crate) fn is_put_back(&self) -> bool { self.table.view.limit_old }
     /// Seconds until Load more can be pressed.
@@ -331,27 +342,49 @@ impl Panel {
         let bulk = self.listings.as_ref().is_some_and(|l| l.to_come.unwrap_or(l.bulk));
         self.run_search(bulk, false, true, cx);
     }
-    fn run_search(&mut self, bulk: bool, fresh: bool, again: bool, cx: &mut Context<Self>) {
-        // A header number you emptied is off, though its box still has the keyboard.
-        for id in self.boxes.keys().copied().collect::<Vec<_>>() { self.left_box(id, cx) }
-        if self.asks_which() || self.answered_elsewhere(cx) { return }
-        let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
-        let (columns, name) = (self.columns(), self.log_name());
-        let p = self.preset();
-        let rows = stat_rows(&p.stats, self.data.is_poe2());
-        let trade = p.filters.trade.clone();
-        let (data, category, shown) = (self.data.clone(), self.item.category.clone(), columns.clone());
-        let query = ListingQuery {
+    fn query_of(&self, body: &serde_json::Value, columns: &[Column], fresh: bool) -> ListingQuery {
+        let trade = &self.preset().filters.trade;
+        let (data, category, shown) = (self.data.clone(), self.item.category.clone(), columns.to_vec());
+        ListingQuery {
             search: Search { body: body.clone(), league: trade.league.clone(), fresh, as_is: true },
             item: Arc::as_ptr(&self.item) as usize as u64,
             currency: trade.currency.clone(),
             collapse_merchant: trade.collapse_merchant,
             sellers_once: trade.counts_sellers_once(),
             same: Arc::new(move |a, b| {
-                let of = |l: &woke_net::trade::listing::Listing| (beast_keep(category.as_ref(), &l.listed_item), joined(&values(&data, &l.listed_item, category.as_ref(), &shown)));
+                let of = |l: &Listing| (beast_keep(category.as_ref(), &l.listed_item), joined(&values(&data, &l.listed_item, category.as_ref(), &shown)));
                 of(a) == of(b)
             }),
-        };
+        }
+    }
+    fn new_search(&self, market: &Market, cx: &mut Context<Self>) -> ListingSearch {
+        let (tell, mut heard) = futures::channel::mpsc::unbounded();
+        cx.spawn(async move |this, cx| {
+            while heard.next().await.is_some() {
+                while heard.try_recv().is_ok() {}
+                if this.update(cx, |this: &mut Panel, cx| this.recount(cx)).is_err() { break }
+            }
+        }).detach();
+        ListingSearch::new(&market.client, move || { let _ = tell.unbounded_send(()); })
+    }
+    /// What this very search found another day, at `then`. The trade site isn't asked.
+    pub(crate) fn show_past(&mut self, found: &woke_net::trade::listing::SearchResult, listings: Vec<Listing>, then: f64, cx: &mut Context<Self>) {
+        let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
+        let (columns, name) = (self.columns(), self.log_name());
+        let (rows, query) = (stat_rows(self.stats(), self.data.is_poe2()), self.query_of(&body, &columns, false));
+        self.chart_gives_way(cx);
+        let search = self.new_search(&market, cx);
+        search.put_back(&query, found.clone(), listings, then);
+        self.listings = Some(Listings::new(search, query, columns, body, name, rows));
+        self.recount(cx);
+    }
+    fn run_search(&mut self, bulk: bool, fresh: bool, again: bool, cx: &mut Context<Self>) {
+        // A header number you emptied is off, though its box still has the keyboard.
+        for id in self.boxes.keys().copied().collect::<Vec<_>>() { self.left_box(id, cx) }
+        if self.asks_which() || self.answered_elsewhere(cx) { return }
+        let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
+        let (columns, name) = (self.columns(), self.log_name());
+        let (rows, query) = (stat_rows(self.stats(), self.data.is_poe2()), self.query_of(&body, &columns, fresh));
         market.prices.want();
         market.client.count_as(woke_net::trade::allowance::type_label(&self.item));
         let keep = self.listings.as_ref().is_some_and(|l| l.keep);
@@ -361,22 +394,11 @@ impl Panel {
         self.log.last = None;
         let search = match self.listings.take() {
             Some(l) => l.search,
-            None => {
-                let (tell, mut heard) = futures::channel::mpsc::unbounded();
-                cx.spawn(async move |this, cx| {
-                    while heard.next().await.is_some() {
-                        while heard.try_recv().is_ok() {}
-                        if this.update(cx, |this: &mut Panel, cx| this.recount(cx)).is_err() { break }
-                    }
-                }).detach();
-                ListingSearch::new(&market.client, move || { let _ = tell.unbounded_send(()); })
-            }
+            None => self.new_search(&market, cx),
         };
         let least = self.kit.maps.bulk_least();
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
-        self.listings = Some(Listings {
-            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All, least))), before, to_come: None, bulk, least, open: HashSet::new(), keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), rated: false, over: None,
-        });
+        self.listings = Some(Listings { before, keep, bulk, least, want: Arc::new(Mutex::new((bulk, keep, Coins::All, least))), ..Listings::new(search, query, columns, body, name, rows) });
         self.recount(cx);
         self.count_up(cx);
         if bulk { self.load_enough(Spot::Bulk, cx) }
@@ -432,14 +454,15 @@ impl Panel {
         let columns = own.as_deref().unwrap_or(&l.columns);
         let worth = Worth::of_listings(&market.prices.book(), self.kit.unit(), &l.query.search.league);
         let rated = worth.rates.divine.is_some();
-        let now = now_ms();
+        // As old as they were then, for a search looked back at.
+        let now = view.then.unwrap_or_else(now_ms);
         let times: HashMap<String, u32> = grouped.iter().map(|g| (g.listing.id.clone(), g.listed_times)).collect();
         let plain: Vec<_> = grouped.iter().map(|g| g.listing.clone()).collect();
         // A seller with many listings doesn't move the price: only their cheapest counts.
         let once = l.query.sellers_once;
         let cheapest = |all: &[Listing]| -> Vec<Listing> { rows::cheapest_of_each(all, |x| worth.listing(x)).into_iter().map(|i| all[i].clone()).collect() };
         let found: Insight = if once { insight::build(&cheapest(&plain), |_| 1, &worth, now) } else { insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now) };
-        let asks = (self.listed.is_shown() && l.query.search.league == self.title).then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league), once));
+        let asks = (view.then.is_none() && self.listed.is_shown() && l.query.search.league == self.title).then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &Worth::of_sales(&market.prices.book(), self.kit.unit(), &l.query.search.league), once));
         let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
         let mut listings: Vec<Grouped> = grouped.iter().filter(|g| coins.holds(&g.listing.price_currency)).cloned().collect();
         let in_coin = listings.len();
@@ -567,7 +590,7 @@ impl Panel {
         let wait = table.view.limit_wait.as_deref().and_then(wait_named);
         let Some(l) = self.listings.as_mut() else { return };
         (l.table, l.rated) = (table, rated);
-        let settled = l.table.view.result.is_some() && !l.table.view.fetching;
+        let settled = l.table.view.result.is_some() && !l.table.view.fetching && l.table.view.then.is_none();
         let starts = wait.is_some() && l.wait.is_none();
         match wait {
             Some(s) if starts => l.wait = Some((Instant::now(), Duration::from_secs_f64(s as f64))),
@@ -578,6 +601,7 @@ impl Panel {
         if starts { self.count_down(cx) }
         self.tell_mark(judged.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
         self.log_check(settled.then_some(&judged), cx);
+        self.keep_past(settled.then_some(&judged), cx);
         if let Some(asks) = asks { self.tell_asks(asks, cx) }
         self.tell_worth(settled.then_some(judged));
         cx.notify();
@@ -808,6 +832,8 @@ impl Panel {
         let Some(l) = self.listings.as_ref() else { return };
         let live = stat_rows(self.stats(), self.data.is_poe2());
         let now = local::compare(Some(&l.asked.to_string()), &l.searched, &live, |changes| self.body_with(changes));
+        // Old listings aren't filtered as if they were today's: another filter asks for a new search.
+        let now = if l.then().is_some() && matches!(now, Results::Narrowed(_)) { Results::Stale } else { now };
         let recount = l.table.blank != self.is_blank() || matches!(l.now, Results::Narrowed(_)) || matches!(now, Results::Narrowed(_));
         if let Some(l) = self.listings.as_mut() { l.now = now }
         if recount { self.recount(cx) }

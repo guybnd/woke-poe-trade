@@ -39,3 +39,7 @@ p2-weapon-runes | poe2 | poe2/BowThreeAugments | 1000
 p1-mods-folded | poe1 | items/rare-ring | 500 | mods-fold
 p1-as-base | poe1 | items/rare-ring | 1000 | base
 p2-hidden | poe2 | poe2/RareBuckler | 1100 | hidden
+p1-past-list | poe1 | items/rare-ring | 760 | past
+p1-past-preview | poe1 | items/rare-ring | 900 | past | point 0
+p1-past-settled | poe1 | items/rare-ring | 900 | past | pick 0
+p2-past-settled | poe2 | poe2/RareItem | 900 | past | pick 0

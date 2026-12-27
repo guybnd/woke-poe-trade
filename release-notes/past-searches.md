@@ -1,0 +1,1 @@
+- **Price check:** a clock button on the window opens your past searches: the last 200 in each game, with the item, its mods and the price then. Point at one to see its filters and the listings it found, click to keep it open, and press Search again for today's prices. Looking back never asks the trade site. The list starts with the searches you make from this version on.

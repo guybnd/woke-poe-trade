@@ -32,6 +32,7 @@ mod listed;
 mod listing_tip;
 mod listings;
 mod maps;
+mod past;
 mod pickers;
 mod related;
 mod rows;

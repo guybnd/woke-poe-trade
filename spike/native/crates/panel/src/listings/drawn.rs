@@ -235,7 +235,7 @@ impl Panel {
                 d.text_color(ACCENT).child("You")
             } else { d.text_color(DIM).child(if by == Seller::Character { x.ign.clone() } else { x.account_name.clone() }) })).child(last.flex_none()).into_any_element(),
         };
-        let fade = if line.row.dropped.is_some() { 0.4 } else { 1. };
+        let fade = if line.row.dropped.is_some() { 0.4 } else if t.view.then.is_some() { 0.6 } else { 1. };
         let stale = if fade < 1. || line.row.band != AgeBand::Stale || t.all_stale { 1. } else if l.over == Some(i) { 0.85 } else { 0.5 };
         self.cells(t, stale, price.into_any_element(), second.into_any_element(), |w| match w {
             "stack" => right(x.stack_size.map(woke_net::client::number_text)),
@@ -309,10 +309,11 @@ impl Panel {
                 .into_any_element());
         }
         let loading = v.fetching && t.lines.is_empty();
-        let settled = !v.fetching && v.result.is_some();
+        let settled = !v.fetching && v.result.is_some() && v.then.is_none();
         let trade = &self.preset().filters.trade;
         let merchant = trade.merchant_only && !trade.offline;
         let old = self.is_old();
+        let then = l.then();
         let total = v.result.as_ref().map(|r| r.total);
         let whites = total.filter(|t| settled && !old && *t < FEW_WHITES && self.preset().filters.rarity.as_ref().is_some_and(|r| !r.disabled && r.value == "normal"));
         let short = self.matched().filter(|m| settled && m.0 < SHORT_LIST);
@@ -332,7 +333,7 @@ impl Panel {
         let more = v.result.is_some() && !old && !loading && (l.loading_more || (!v.fetching && (!t.lines.is_empty() || failed.is_some()) && (v.more_pages || v.source_capped)));
         Some(div().mt(px(8.)).when(matches!(l.now, Results::Stale), |d| d.opacity(0.45))
             .when(self.item.info.exchangeable == Some(true), |d| d.child(div().mb(px(8.)).num(px(12.)).text_color(DIM).child(words::EXCHANGE)))
-            .when(!old, |d| d.child(self.bar(l, cx))).children(wait).children(v.no_answer.then(|| silent_strip(v.limit_old, cx.listener(|this, _, _, cx| this.try_again(cx)), link(cx))))
+            .when(!old, |d| d.child(match then { Some(ts) => self.past_strip(l, ts, cx), None => self.bar(l, cx) })).children(wait).children(v.no_answer.then(|| silent_strip(v.limit_old, cx.listener(|this, _, _, cx| this.try_again(cx)), link(cx))))
             .children(self.unanswered().then(|| l.slow.strip(l.search.stage(), cx.listener(|this, _, _, cx| this.ask_again(cx)))).flatten())
             .child(self.head(t)).when(t.fit > 0 || (!t.columns.is_empty() && (self.shows_level() || self.six_sockets() || t.runes > 0)), |d| d.child(self.own(t)))
             .map(|d| if loading {
@@ -342,6 +343,7 @@ impl Panel {
                 d.children((0..t.lines.len()).map(|i| self.listing_line(l, i, cx)))
             })
             .when(no_coin, |d| d.child(self.notice_of(format!("No listings priced in {} among the {} loaded.", l.coins.what(), t.loaded))))
+            .when(then.is_some() && total == Some(0.), |d| d.child(self.notice_of("It found no listings then.")))
             .when(settled && !old && total == Some(0.) && whites.is_none(), |d| d.child(self.notice()
                 .child(if merchant { "No listings from Merchant sellers." } else { "No listings." })
                 .children(self.lower_first().map(|w| div().placed("lower-first").debug_selector(|| "lower-first".into()).max_w_full().text_color(FG).child(w)))

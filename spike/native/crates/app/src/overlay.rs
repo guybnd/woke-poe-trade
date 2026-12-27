@@ -34,6 +34,7 @@ mod prefs;
 mod tool_ties;
 mod games;
 mod loot_filter;
+mod past;
 mod price_check;
 mod drawn;
 mod start;
@@ -303,6 +304,8 @@ pub struct Overlay {
     active: bool,
     /// The last check in the window, for the key with nothing under the mouse.
     last: Option<Checked>,
+    /// The list of past searches beside the check, while it's open.
+    past: Option<past::PastOpen>,
     /// The small card came after it: its item, where, and whether it was opened to be used, for the window it comes back as.
     carded: Option<(String, (i32, i32), bool)>,
     /// The side list's groups the player keeps open or folded.
@@ -316,6 +319,8 @@ pub struct Overlay {
     place: Option<Position>,
     drag: Option<place::Drag>,
     drawn: Rc<Cell<Bounds<Pixels>>>,
+    /// What stands beside the check, as last drawn.
+    beside_drawn: Rc<Cell<Bounds<Pixels>>>,
     leagues: Option<Leagues>,
     /// The list was read this launch; it is being asked for now.
     leagues_read: bool,
@@ -545,6 +550,8 @@ impl Overlay {
 
     fn close(&mut self, cx: &mut Context<Self>) {
         let Some(was) = self.open.take() else { return };
+        self.past = None;
+        if let Some(Checked { view: View::Check(p), .. }) = &self.last { p.update(cx, |p, cx| p.past_open(false, cx)) }
         self.show_trade(false, cx);
         if let Shown::Card { card, .. } = &was.shown { let span = card.read(cx).span(); self.keep_span(span) }
         if let Shown::Rule { card, .. } = &was.shown { card.update(cx, |c, _| c.put_away()) }

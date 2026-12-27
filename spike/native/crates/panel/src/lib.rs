@@ -49,6 +49,7 @@ mod online;
 mod poe2_strip;
 mod patch_marks;
 pub use patch_marks::{heard as game_version, open_seen as open_game_versions};
+pub mod past;
 mod prices;
 pub mod rate_chip;
 pub mod related;
@@ -142,6 +143,10 @@ pub enum PanelEvent {
     Craft { text: String, at: Point<Pixels> },
     /// `Frame::menu` is another: a menu opened, moved or shut.
     MenuMoved,
+    /// The list of past searches, open or shut.
+    Past,
+    /// This search is among them now.
+    PastKept,
 }
 
 /// What the mouse is doing while a button is held.
@@ -221,6 +226,7 @@ pub struct Panel {
     pub frame: Frame,
     shelf: Option<docs::Shelf>,
     log: check_log::CheckLog,
+    past: past::Keeping,
     listed: listed::Listed,
     /// Net worth is on, which keeps what you have for sale.
     lists: bool,
@@ -251,7 +257,7 @@ impl Panel {
         let mut check = check;
         let plain = maps::one_search(&check.item, &mut check.presets);
         let mut panel = Panel {
-            frame, shelf: None, log: Default::default(), listed: Default::default(), lists: false, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
+            frame, shelf: None, log: Default::default(), past: Default::default(), listed: Default::default(), lists: false, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_at: std::time::Instant::now(), noted: 0, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),

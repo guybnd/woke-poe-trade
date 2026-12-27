@@ -40,6 +40,18 @@ fn draw() {
     let shots = wanted.into_iter().map(|l| {
         let (kit, steps) = (kits[(l[1] == "poe2") as usize].clone(), l[4..].to_vec());
         let check = check(&kit, &at, l[2]);
+        // With the list of past searches beside it.
+        if steps.first() == Some(&"past") {
+            use crate::past::sample;
+            let texts: Vec<String> = if l[1] == "poe2" { ["poe2/BowThreeAugments", "poe2/UniqueItem", "poe2/RareRingResLife"] } else { ["items/unique-headhunter", "items/gem-enlighten", "items/rare-sword-ele-chaos"] }.iter().map(|f| std::fs::read_to_string(at.fixtures.join(format!("{f}.txt"))).unwrap()).collect();
+            let (shelf, market) = (sample::shelf(), sample::market(&kit, &at.kept, &at.public.join("data")));
+            sample::fill(&kit, &shelf, &texts);
+            return Shot { name: l[0].into(), size: (crate::WIDTH + crate::related::SIDE_COLUMN, l[3].parse().unwrap()), open: Box::new(move |w, cx| {
+                let beside = cx.new(|cx| sample::Beside::new(kit, check, shelf, market, w, cx));
+                beside.update(cx, |b, cx| b.step_now(steps[1..].first().copied().unwrap_or(""), cx));
+                (beside.into(), Box::new(|_, _| ()))
+            }) }
+        }
         Shot { name: l[0].into(), size: (crate::WIDTH, l[3].parse().unwrap()), open: Box::new(move |_, cx| {
             let panel = cx.new(|cx| { let mut p = Panel::new(kit, check, LEAGUE.into(), cx); p.picks_now(); p });
             (panel.clone().into(), Box::new(move |w, cx| for s in steps { panel.update(cx, |p, cx| p.show(s, w, cx)) }))
