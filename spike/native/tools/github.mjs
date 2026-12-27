@@ -7,21 +7,39 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { note } from './times.mjs'
+import { remember } from './passed.mjs'
 import { alike } from './test/png.mjs'
 
 export const WORKFLOW = '.github/workflows/native-check.yml'
 /** Until GitHub has made a run of it: a few seconds. */
 const APPEARS = 90_000
+/** Until a machine has begun with it. Longer, and waiting costs more than it saves. */
+const BEGINS = 10 * 60_000
+const ENDS = 45 * 60_000
 const wait = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 
 /** What check.mjs is asked to do there, from the commit's message. */
 export const asked = message => message.match(/^Check: *(.*)$/m)?.[1].split(/\s+/).filter(Boolean) ?? []
 export const branchFor = own => `native-now-${own.replace(/^native-/, '').replace(/[^\w.-]+/g, '-')}`
 
+/**
+ * What the run's jobs say: `none` while no machine has begun, `busy`, then `passed`, `failed`, or `broken` when it ended without
+ * a check. Not the run's own end: a job that only watches may still wait for a machine then. The devbox's job also ends
+ * well when GitHub's machine was quicker; its step "The check" was skipped then.
+ */
+export function state ({ status, jobs }) {
+  const checks = jobs.filter(j => ['On the devbox', 'On GitHub'].includes(j.name) && j.conclusion !== 'skipped')
+  const step = j => j.steps?.find(s => s.name === 'The check' && s.status === 'completed' && s.conclusion !== 'skipped')
+  const did = checks.find(j => j.status === 'completed' && step(j))
+  if (did) return did.conclusion === 'success' ? 'passed' : 'failed'
+  if (status === 'completed' || checks.some(j => j.status === 'completed' && j.conclusion !== 'success')) return 'broken'
+  return checks.some(j => j.status === 'in_progress') ? 'busy' : 'none'
+}
+
 const gh = (cwd, ...a) => { const r = spawnSync('gh', a, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 }); return { code: r.status ?? 1, text: (r.stdout ?? '').trim(), error: (r.stderr ?? String(r.error ?? '')).trim() } }
 
 /**
- * 0: passed there. 1: failed there. 3: nothing was checked, and it has said why.
+ * 0: passed there. 1: failed there. 3 or 4: nothing was checked, and it has said why.
  * `args` for check.mjs there; `to`: a folder for the pictures; `call` is gh, for the test of this.
  */
 export function onGithub (cwd, { args = [], to, onto, say = console.log, call = gh, pause = wait } = {}) {
@@ -30,6 +48,7 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
   const top = git('rev-parse', '--show-toplevel')
   if (!fs.existsSync(path.join(top, WORKFLOW))) return say('NOTHING WAS CHECKED. This branch has no check on GitHub yet: merge origin/native-release-prep.'), 3
   if (git('status', '--porcelain')) return say('NOTHING WAS CHECKED. Commit first: only committed files go to GitHub.'), 3
+  const was = git('rev-parse', 'HEAD^{tree}')
   onto ??= git('merge-base', 'origin/native-release-prep', 'HEAD')
   const own = git('rev-parse', '--abbrev-ref', 'HEAD'), branch = branchFor(own)
   // No [skip ci] in it: that would start nothing.
@@ -44,7 +63,17 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
       else pause(2000)
     }
     say(`On GitHub: ${url}`)
-    const code = call(cwd, 'run', 'watch', id, '--interval', '5', '--exit-status').code ? 1 : 0
+    let is = 'none'
+    while (['none', 'busy'].includes(is)) {
+      const r = call(cwd, 'run', 'view', id, '--json', 'status,jobs')
+      if (!r.code) is = state(JSON.parse(r.text))
+      if (Date.now() - from > (is === 'none' ? BEGINS : ENDS)) {
+        call(cwd, 'run', 'cancel', id)
+        return say(`NOTHING WAS CHECKED. ${is === 'none' ? 'No machine was free' : 'It wasn\'t done'} after ${Math.round((Date.now() - from) / 60_000)} minutes. Tell Guy.`), 4
+      }
+      if (['none', 'busy'].includes(is)) pause(10_000)
+    }
+    const code = is === 'passed' ? 0 : is === 'failed' ? 1 : 3
     const got = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-check-'))
     try {
       call(cwd, 'run', 'download', id, '-n', 'pictures', '-D', got)
@@ -55,8 +84,11 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
       note(cwd, 'build', from, from + all, { waited: all - ran, command: 'check on GitHub' })
       if (there) say(there.text)
       else say(call(cwd, 'run', 'view', id, '--log-failed').text.split('\n').slice(-60).map(l => l.split('\t').slice(2).join(' ').replace(/^\S+Z /, '')).join('\n'))
-      say(`${code ? 'FAILED' : 'Fine'} there: ${Math.round(all / 1000)} s in all, ${Math.round((all - ran) / 1000)} of them waiting and setting up.`)
+      say(`${['Fine', 'FAILED'][code] ?? 'NOTHING WAS CHECKED: setting up failed'} there: ${Math.round(all / 1000)} s in all, ${Math.round((all - ran) / 1000)} of them waiting and setting up.`)
       if (to && there) keepPictures(got, path.join(to, there.platform), say)
+      if (code < 3) call(cwd, 'run', 'cancel', id)
+      // All that join.mjs would test: it needn't again.
+      if (!code && args.includes('--joined')) remember(cwd, was)
       return code
     } finally { fs.rmSync(got, { recursive: true, force: true }) }
   } finally { try { git('push', '-q', 'origin', '--delete', branch) } catch {} }

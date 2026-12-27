@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { passed, remember, sum } from './passed.mjs'
 import { keep, lines, note, now } from './times.mjs'
 import { onGithub } from './github.mjs'
+import { affected, modules } from './affected.mjs'
 
 const TARGET = 'native-release-prep'
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -27,8 +28,10 @@ const BUSY = [3, 4]
 const here = () => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--profile', 'quick', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status
 const check = theirs => { const code = here(); return BUSY.includes(code) ? onGithub(native, { args: ['--joined'], onto: theirs }) : code }
 
+const reaches = files => { const a = affected(files, modules()); return a.everything || a.tests.length + a.check.length > 0 || files.some(f => f.endsWith('Cargo.lock')) }
+
 /** `test`: 0 when the tests passed, for the test of this. */
-export function join (cwd, { dry = false, test = check, say = console.log } = {}) {
+export function join (cwd, { dry = false, test = check, reaches, say = console.log } = {}) {
   const began = Date.now()
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const ok = (...a) => { try { git(...a); return true } catch { return false } }
@@ -46,10 +49,10 @@ export function join (cwd, { dry = false, test = check, say = console.log } = {}
       return say(`STOPPED: conflicts in\n  ${files.replaceAll('\n', '\n  ')}\nNothing was changed. Merge origin/${TARGET} by hand, then start this again.`), 1
     }
     const was = sum(cwd)
-    if (passed(cwd, was)) say('These very files passed their tests already.')
+    if (passed(cwd, was, reaches)) say('What the tests need passed them already.')
     else {
       const code = test(theirs)
-      if (BUSY.includes(code)) return say('STOPPED: nothing was tested, as the PC is busy (see above). Nothing was pushed.'), code
+      if (BUSY.includes(code)) return say('STOPPED: nothing was tested, as every machine is busy (see above). Nothing was pushed.'), code
       if (code) return say('STOPPED: the tests failed on the joined code. Nothing was pushed.'), 1
       remember(cwd, was)
     }
@@ -72,4 +75,4 @@ export function join (cwd, { dry = false, test = check, say = console.log } = {}
   return say('STOPPED: the release branch moved three times. Start this again.'), 1
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = join(native, { dry: process.argv.includes('--try') })
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = join(native, { dry: process.argv.includes('--try'), reaches })

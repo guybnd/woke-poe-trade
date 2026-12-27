@@ -22,7 +22,11 @@ export function sum (cwd) {
 /** The newest first. */
 function all (cwd) { try { return fs.readFileSync(at(cwd, 'woke-passed'), 'utf8').split('\n').filter(Boolean).reverse().map(l => { const [tree, modules] = l.split(' '); return { tree, modules: modules?.split(',') } }) } catch { return [] } }
 
-export const passed = (cwd, now = sum(cwd)) => all(cwd).some(p => !p.modules && p.tree === now)
+/** `reaches`: whether a change of these files can reach any module at all. Else what passed before them still counts. */
+export const passed = (cwd, now = sum(cwd), reaches = () => true) => all(cwd).filter(p => !p.modules).slice(0, 5).some(({ tree }) => {
+  if (tree === now) return true
+  try { return !reaches(git(cwd, ['diff', '--name-only', tree, now]).split('\n').filter(Boolean)) } catch { return false }
+})
 /** Nothing is noted when a file was changed while the tests ran. */
 export function remember (cwd, was, modules) { if (was === sum(cwd)) fs.appendFileSync(at(cwd, 'woke-passed'), was + (modules ? ` ${modules.join(',')}` : '') + '\n') }
 

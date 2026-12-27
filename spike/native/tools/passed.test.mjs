@@ -21,6 +21,7 @@ test('files that passed before the commit count after it, and staging is left al
   remember(at, was); assert.ok(passed(at)); assert.equal(git('diff', '--cached', '--name-only'), '')
   git('add', '.'); git('commit', '-qm', '2'); assert.equal(sum(at), was); assert.ok(passed(at))
   write('b', '2'); assert.ok(!passed(at))
+  assert.ok(passed(at, sum(at), files => files.includes('a'))); assert.ok(!passed(at, sum(at), files => files.includes('b')))
 })
 test('a file changed while the tests ran: nothing is noted', t => {
   const { at, write } = place(t), was = sum(at)

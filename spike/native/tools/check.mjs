@@ -78,7 +78,7 @@ async function pictures (program, only) {
 async function main (argv) {
   if (argv.includes('--github')) {
     const from = Date.now(), code = onGithub(native, { args: argv.filter(a => a !== '--github'), to: path.join(native, 'out/github') })
-    if (code !== 3) note(native, 'check', from)
+    if (code < 3) note(native, 'check', from)
     return code
   }
   // Sent there by onGithub: the commit says what to do, and what is printed goes back in a file.
