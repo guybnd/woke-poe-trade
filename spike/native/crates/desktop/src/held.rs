@@ -1,7 +1,7 @@
 //! What becomes of the keys the player holds as a hotkey is pressed, and which keys the app presses itself to copy an item.
 //!
 //! Only the answers are here, with no Windows, so a fault is a list of keys in a test below. The keys themselves are sent
-//! by `pressed` and `copy_keys` in `crates/app/src/platform.rs`. What happens to them during the copy is
+//! by `pressed`, `copy_keys` and `alt_keys` in `crates/app/src/platform.rs`. What happens to them during the copy is
 //! `lifted.rs`. The same in both games.
 
 /// Which keys of a hotkey the app lets go of as it is pressed, the last one first, so that the game and what is typed next
@@ -56,6 +56,43 @@ impl Copying {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Mods { pub ctrl: bool, pub shift: bool, pub alt: bool }
+/// A hotkey as [`without_alt`] needs it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Hotkey {
+    pub mods: Mods,
+    /// Its key is the C.
+    pub c: bool,
+    /// The one just pressed.
+    pub last: bool,
+    /// Its Ctrl, Shift and Alt stay down.
+    pub keeps: bool,
+}
+/// A hotkey to take without its Alt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Taken {
+    /// Its place in the list.
+    pub i: usize,
+    pub mods: Mods,
+    /// Its Ctrl is the copy's, not the player's.
+    pub our_ctrl: bool,
+}
+/// The hotkeys with an Alt, for as long as the player holds one that is up for a copy: Windows hears them without it. The
+/// one just pressed comes first, as Windows gives a key to the first that asks. `copy_has_ctrl`: the copy's Ctrl is down.
+pub fn without_alt(keys: &[Hotkey], copy_has_ctrl: bool) -> Vec<Taken> {
+    let (last, others): (Vec<_>, Vec<_>) = keys.iter().enumerate().filter(|k| k.1.mods.alt).partition(|k| k.1.last);
+    last.into_iter().chain(others).flat_map(|(i, k)| {
+        // Of one that doesn't keep them its Shift and Ctrl are up too.
+        let mods = if k.last && !k.keeps { Mods::default() } else { Mods { alt: false, ..k.mods } };
+        // With ours down the player holds none, so one with a Ctrl of its own can't be meant.
+        let plain = (!(copy_has_ctrl && mods.ctrl)).then_some(Taken { i, mods, our_ctrl: false });
+        let ours = (copy_has_ctrl && !mods.ctrl).then_some(Taken { i, mods: Mods { ctrl: true, ..mods }, our_ctrl: true });
+        // Our own Ctrl + C would set that one off.
+        [plain, ours].into_iter().flatten().filter(|t| !(k.c && t.mods.ctrl))
+    }).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,5 +123,19 @@ mod tests {
         assert_eq!(sent(Before { right_alt: true, ..alt }, true), "+Ctrl +C -C");
         assert_eq!(sent(Before { alt_is_up: true, copy_has_ctrl: true, ..alt }, true), "+C -C", "during the copy before");
         assert_eq!(sent(Before { left_alt: true, ..none }, true), "+Ctrl +C -C", "an Alt that isn't the hotkey's");
+    }
+
+    #[test]
+    fn hotkeys_with_an_alt_work_while_it_is_up() {
+        let of = |s: &str, last, keeps| { let has = |k| s.contains(k); Hotkey { mods: Mods { ctrl: has("Ctrl"), shift: has("Shift"), alt: has("Alt") }, c: s.ends_with("+ C"), last, keeps } };
+        let said = |keys: &[Hotkey], ctrl| without_alt(keys, ctrl).iter().map(|t| format!("{}{}{}{}", t.i, if t.mods.ctrl { " Ctrl" } else { "" }, if t.mods.shift { " Shift" } else { "" }, if t.our_ctrl { " ours" } else { "" })).collect::<Vec<_>>().join(", ");
+        let keys = [of("Ctrl + D", false, true), of("Alt + F", false, true), of("Shift + Alt + Q", true, true)];
+        assert_eq!(said(&keys, false), "2 Shift, 1", "the one just pressed first, and none without an Alt");
+        assert_eq!(said(&keys, true), "2 Shift, 2 Ctrl Shift ours, 1, 1 Ctrl ours", "with the copy's Ctrl down too");
+        assert_eq!(said(&[of("Ctrl + Alt + W", true, false)], false), "0", "its Ctrl went up with the press");
+        assert_eq!(said(&[of("Ctrl + Alt + W", false, true)], false), "0 Ctrl");
+        assert_eq!(said(&[of("Ctrl + Alt + W", false, true)], true), "", "the player holds no Ctrl of their own");
+        assert_eq!(said(&[of("Alt + C", false, true)], true), "0", "our own Ctrl + C would set it off");
+        assert_eq!(said(&[of("Ctrl + Alt + C", false, true)], false), "");
     }
 }

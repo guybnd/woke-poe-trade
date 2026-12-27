@@ -1872,18 +1872,21 @@ fn alt_keys() {
     if !wants { return }
     let (keys, by) = with(|s| (s.hotkeys.clone(), s.alt_by.clone()));
     let mut on = vec![];
-    // The one just pressed first. Of one that doesn't keep them its Shift and Ctrl are up too.
-    let mut order: Vec<usize> = (0..keys.len()).collect();
-    order.sort_by_key(|i| by.as_ref() != Some(&keys[*i]));
-    for i in order {
-        let Some((m, vk)) = parse_keys(&keys[i].shortcut).filter(|k| k.0.contains(MOD_ALT)) else { continue };
-        let m = if by.as_ref() == Some(&keys[i]) && !keys[i].keep_mod_keys { MOD_NOREPEAT } else { HOT_KEY_MODIFIERS(m.0 & !MOD_ALT.0) };
-        // Those with a Ctrl of their own: with ours down the player holds none.
-        for (id, m, now) in [(ALT_ID, m, !(ctrl && m.contains(MOD_CONTROL))), (CTRL_ALT_ID, m | MOD_CONTROL, ctrl && !m.contains(MOD_CONTROL))] {
-            // Our own Ctrl + C would set that one off. And one taken by another of ours: see `with_its_alt`.
-            if !now || vk == b'C' as u32 && m.contains(MOD_CONTROL) { continue }
-            if unsafe { RegisterHotKey(None, id + i as i32, m, vk) }.is_ok() { on.push((id + i as i32, vk as u16, m.contains(MOD_SHIFT))) }
-        }
+    let read: Vec<_> = keys.iter().map(|h| parse_keys(&h.shortcut)).collect();
+    let all: Vec<held::Hotkey> = keys.iter().zip(&read).map(|(h, k)| {
+        // One Windows can't take has no Alt either, and is passed over.
+        let (m, vk) = k.unwrap_or_default();
+        held::Hotkey { mods: held::Mods { ctrl: m.contains(MOD_CONTROL), shift: m.contains(MOD_SHIFT), alt: m.contains(MOD_ALT) }, c: vk == b'C' as u32, last: by.as_ref() == Some(h), keeps: h.keep_mod_keys }
+    }).collect();
+    let taken = held::without_alt(&all, ctrl);
+    for t in taken {
+        let Some((_, vk)) = read[t.i] else { continue };
+        let mut m = MOD_NOREPEAT;
+        if t.mods.ctrl { m |= MOD_CONTROL }
+        if t.mods.shift { m |= MOD_SHIFT }
+        let id = if t.our_ctrl { CTRL_ALT_ID } else { ALT_ID } + t.i as i32;
+        // One taken by another of ours: see `with_its_alt`.
+        if unsafe { RegisterHotKey(None, id, m, vk) }.is_ok() { on.push((id, vk as u16, t.mods.shift)) }
     }
     with(|s| (s.alt_on, s.alt_with_ctrl) = (on, ctrl));
 }
