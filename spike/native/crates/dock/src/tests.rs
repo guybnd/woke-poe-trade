@@ -26,6 +26,8 @@ impl Open<'_> {
             DockEvent::Settings(kind) => format!("settings {kind}"),
             DockEvent::Search(text) => format!("search {text}"),
             DockEvent::Peek { kind, .. } => format!("peek {kind}"),
+            DockEvent::Updates => "updates".into(),
+            DockEvent::Restart => "restart".into(),
             DockEvent::Page(v) => format!("{} {}", v["do"].as_str().unwrap(), v["arg"].as_str().unwrap()),
         })).detach());
         Open { dock, settings, said, cx }
@@ -73,6 +75,24 @@ fn enter_opens_the_right_one(game: Game, cx: &mut TestAppContext) {
 fn enter_poe1(cx: &mut TestAppContext) { enter_opens_the_right_one(Game::Poe1, cx) }
 #[gpui::test]
 fn enter_poe2(cx: &mut TestAppContext) { enter_opens_the_right_one(Game::Poe2, cx) }
+
+#[gpui::test]
+fn an_update_fills_its_icon_and_then_restarts(cx: &mut TestAppContext) {
+    let mut o = Open::new(Game::Poe2, cx, |_| ());
+    let fetching = |p| Some(Update::Fetching { version: "2.0.3".into(), part: p });
+    o.act(|d, _, cx| d.set_update(fetching(None), cx));
+    o.act(|d, _, _| d.tip = Some(Tip { name: "Downloading 2.0.3".into(), open: false, keys: None, at: Bounds::default() }));
+    o.act(|d, _, cx| d.set_update(fetching(Some(0.4)), cx));
+    assert_eq!(o.act(|d, _, _| d.tip.as_ref().unwrap().name.clone()), "Downloading 2.0.3 · 40%", "the tip counts along");
+    o.act(|d, _, cx| d.update_clicked(cx));
+    assert_eq!(o.said(), ["updates"], "nothing restarts before it's here");
+    o.act(|d, _, cx| d.set_update(Some(Update::Ready { version: "2.0.3".into() }), cx));
+    o.act(|d, _, cx| d.update_clicked(cx));
+    assert_eq!(o.said(), ["restart"]);
+    o.act(|d, _, cx| d.set_update(None, cx));
+    o.act(|d, _, cx| d.update_clicked(cx));
+    assert!(o.said().is_empty());
+}
 
 fn prices_need_the_market(game: Game, cx: &mut TestAppContext) {
     let mut o = Open::new(game, cx, |s| s.set_module("market", false));

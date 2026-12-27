@@ -12,7 +12,7 @@ impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().bg(woke_ui::look::Look::behind(0x30363c)).children(self.0.clone()) }
 }
 type Setup = fn(&mut Settings);
-struct Shot { name: &'static str, game: Game, setup: Setup, open: Option<fn(&Settings) -> Popup> }
+struct Shot { name: &'static str, game: Game, setup: Setup, open: Option<fn(&Settings) -> Popup>, update: Option<woke_dock::Update> }
 
 fn placed(s: &mut Settings) {
     for k in ["woke-market-tracker", "woke-boss-runs", "woke-map-mods", "woke-loot-filter", "woke-trade"] { if s.book().tool(k).is_some() { let id = s.place(k); if !s.pinned().contains(&id) && k != "woke-trade" { s.toggle_pin(id) } } }
@@ -51,13 +51,20 @@ fn main() {
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
     let mut shots = vec![];
     for (game, n) in [(Game::Poe1, 0), (Game::Poe2, 1)] {
-        let mut add = |names: [&'static str; 2], setup: Setup, open| shots.push(Shot { name: names[n], game, setup, open });
+        let mut add = |names: [&'static str; 2], setup: Setup, open| shots.push(Shot { name: names[n], game, setup, open, update: None });
         add(["rail-poe1", "rail-poe2"], placed, None);
         add(["flat-poe1", "flat-poe2"], flat, None);
         add(["launcher-poe1", "launcher-poe2"], placed, Some(|_| Popup::Launcher));
         add(["launcher-right-poe1", "launcher-right-poe2"], right, Some(|_| Popup::Launcher));
         add(["layout-poe1", "layout-poe2"], placed, Some(|_| Popup::Layout));
         add(["menu-poe1", "menu-poe2"], placed, Some(menu));
+        let v = || "2.0.3".to_string();
+        for (names, setup, update) in [
+            (["update-start-poe1", "update-start-poe2"], placed as Setup, woke_dock::Update::Fetching { version: v(), part: None }),
+            (["update-half-poe1", "update-half-poe2"], placed as Setup, woke_dock::Update::Fetching { version: v(), part: Some(0.55) }),
+            (["update-ready-poe1", "update-ready-poe2"], placed as Setup, woke_dock::Update::Ready { version: v() }),
+            (["update-flat-poe1", "update-flat-poe2"], flat as Setup, woke_dock::Update::Fetching { version: v(), part: Some(0.55) }),
+        ] { shots.push(Shot { name: names[n], game, setup, open: None, update: Some(update) }) }
     }
     run(move |cx| {
         woke_ui::init(assets.as_ref(), cx);
@@ -77,6 +84,7 @@ fn main() {
                     (shot.setup)(&mut s);
                     let popup = shot.open.map(|f| f(&s));
                     let dock = cx.new(|cx| Dock::new(Rc::new(RefCell::new(s)), w, cx));
+                    dock.update(cx, |d, cx| d.set_update(shot.update.clone(), cx));
                     if let Some(p) = popup { dock.update(cx, |d, cx| d.show(p, point(px(90.), px(330.)), w, cx)) }
                     view.downcast::<Stage>().unwrap().update(cx, |st, cx| { st.0 = Some(dock); cx.notify() });
                 }).unwrap();

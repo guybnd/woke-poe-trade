@@ -1,0 +1,1 @@
+- Updates: Settings, Install & updates shows how far the download is. While an update downloads, the toolbar has an icon for it that fills up, and once it's here that icon is the button that restarts the app on the new version.
