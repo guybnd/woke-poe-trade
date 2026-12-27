@@ -77,7 +77,7 @@ test('the programs for Windows come back packed; when they do not compile there 
   put(main, 'spike/native/tools/built.mjs', "import fs from 'node:fs'; if (process.argv[2] === '--pack') { fs.writeFileSync('app.exe', process.argv[3]); console.log('app.exe') } else console.log('-p woke-app')")
   assert.equal(ask(), to); assert.equal(execFileSync('tar', ['-xzOf', path.basename(to)], { cwd: dir, encoding: 'utf8' }), 'app'); assert.match(said.at(-1), /programs are ready/)
   // The whole is compiled by the check beside it, in this workspace's folder; the programs in one that says nothing about anybody.
-  assert.equal(check(), 0); const [a, b] = asked(); assert.equal(a, b === 'native-checks' ? '1' : b.slice(-1)); assert.equal(asked().length, 2)
+  assert.equal(check(), 0); const [a, b] = asked(); assert.deepEqual([a, b], ['1', 'native-checks']); assert.equal(asked().length, 2)
   assert.ok(fs.existsSync(path.join(dir, 'neutral', a, 'spike/native/crates/a.rs')))
   // Nor does the archive say whose files they were.
   assert.match(execFileSync('tar', ['-tvzf', path.basename(to)], { cwd: dir, encoding: 'utf8' }), /\s0[\s/]+0\s/)
