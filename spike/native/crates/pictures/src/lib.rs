@@ -5,11 +5,9 @@ use gpui::*;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::time::Duration;
 use woke_net::art::Pictures;
-use woke_net::http::{Transport, WinHttp};
 
 /// What is done to a view once it stands: menus opened, words typed.
 pub type After = Box<dyn FnOnce(&mut Window, &mut App)>;
@@ -50,7 +48,11 @@ const TOGETHER: usize = 8;
 pub fn draw(at: Places, shots: Vec<Shot>) {
     assert!(!shots.is_empty(), "no picture has that in its name");
     std::fs::create_dir_all(&at.out).unwrap();
-    let (icons, kept) = (at.fixtures.join("icons"), Pictures { dir: at.kept.join("pictures"), http: WinHttp::new("woke pictures").ok().map(|h| Arc::new(h) as Arc<dyn Transport>) });
+    #[cfg(windows)]
+    let http = woke_net::http::WinHttp::new("woke pictures").ok().map(|h| std::sync::Arc::new(h) as std::sync::Arc<dyn woke_net::http::Transport>);
+    #[cfg(not(windows))]
+    let http = None;
+    let (icons, kept) = (at.fixtures.join("icons"), Pictures { dir: at.kept.join("pictures"), http });
     woke_ui::art::set_fetch(move |url| {
         READING.fetch_add(1, SeqCst);
         ASKED.fetch_add(1, SeqCst);
