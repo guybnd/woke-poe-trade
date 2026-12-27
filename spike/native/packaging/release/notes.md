@@ -1,6 +1,21 @@
-**Version 2.0.4, made for PoE 1: 3.30 · PoE 2: 1.0**
+**Version 2.0.5, made for PoE 1: 3.30 · PoE 2: 1.0**
 
-### New in 2.0.4
+### New in 2.0.5
+
+- **Account name:** once you're signed in to pathofexile.com you no longer have to type it. Your own listings light up in the price check, and the challenge guide syncs with the account you're signed in with. A name typed in Settings still goes first.
+- **Toolbar:** click a line beside the icons to open that icon's card. A trade line opens Trades with that buyer in front.
+- **Trades:** the newest whisper is in front on the icon's card, not the oldest one still open. A buyer who is in your hideout still goes first, and with the card open the buyer in front stays put.
+- **Price check:** the hover texts on the DPS, defence and mod buttons are down to the facts, such as "Elemental DPS 282, 240 to 328".
+
+### Fixed in 2.0.5
+
+- **Overlay:** on some PCs the whole game turned black behind the open overlay. Two ways that can happen are closed. If you still see it, please tell us.
+- **Trades (PoE 2):** Check price finds your own listing again. It searched everybody's listings instead of yours.
+- **Sessions:** the bar over the game and tonight's card show profit in divines once it's worth one, instead of thousands of exalts.
+- **Last searches:** no price on the toolbar icon any more. It looked like something was waiting for you.
+- **The icon by the clock:** its menu no longer offers to go back to 1.330.47, the old app. Settings › Install & updates still has it.
+
+### New in 2.0.4, if you skipped it
 
 - **Past searches:** a clock button on the price check opens your last 200 searches in each game, with the item, its mods and the price then. Point at one to see its filters and the listings it found, click to keep it open, and press Search again for today's prices. Looking back never asks the trade site. The list starts with the searches you make from this version on.
 - **Last searches while you play:** they have an icon among those you see while playing. It comes with your first search and shows the item and its price. Point at it for the last five, and click one to open it as it was. The × takes it away until you search again.
@@ -8,7 +23,7 @@
 - **Trades:** buyers of the same item share one card, with your own item's tooltip. Check price compares it with similar listings, and can set a better price or tell the buyer it was a mistake. The "Offer rows" setting is gone.
 - **Price charts:** the box at your mouse shows coins instead of words. On the league view, this league and the last stand one under the other.
 
-### Fixed in 2.0.4
+### Fixed in 2.0.4, if you skipped it
 
 - **Price check:** the button to save a search now always shows next to Trade. It was missing until you had opened Trade searches once.
 - **"Running as admin":** the app no longer says this about Path of Exile when the game only stands still while it loads.
