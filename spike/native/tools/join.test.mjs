@@ -92,3 +92,15 @@ test('clean-up goes behind, a tool has nothing to wait for; what everything is b
   const row = of('crates/panel/src/lib.rs'); assert.ok(!row.behind && row.tests.includes('panel') && row.reaches.includes('app')); assert.ok(of('crates/panel/src/lib.rs', true).behind)
   assert.deepEqual(of('Cargo.toml').reaches, ['*'])
 })
+test('--into: a release that is being made gets that change alone, and not what waits for the next one', t => {
+  const p = place(t), into = 'native-release-2.0.3', tip = b => p.run(p.far, 'log', '-1', '--format=%s', b)
+  p.run(p.other, 'push', '-q', 'origin', `HEAD:${into}`); p.write(p.other, 'next.txt', '1', 'For the next one'); p.run(p.other, 'push', '-q', 'origin', 'native-release-prep')
+  p.write(p.here, 'b.txt', '1', 'A fix'); let base
+  assert.equal(p.go({ into, test: theirs => { base = theirs; return 1 } }), 1); assert.equal(tip(into), 'a.txt', 'failed tests push nothing')
+  assert.equal(p.go({ into, test: () => 0 }), 0, p.said.join('\n')); assert.equal(base, p.run(p.far, 'rev-parse', `${into}^1`))
+  assert.match(p.said.at(-1), /^Joined: \w+ is in native-release-2\.0\.3\./); assert.equal(tip(into), 'A fix'); assert.equal(tip('native-release-prep'), 'For the next one')
+  p.run(p.here, 'fetch', '-q'); p.run(p.here, 'checkout', '-q', '-b', 'late', 'origin/native-release-prep'); p.write(p.here, 'c.txt', '1', 'Late')
+  assert.equal(p.go({ into, test: () => assert.fail('tested') }), 2); assert.match(p.said.at(-1), /1 commits in here are in native-release-prep and not in native-release-2\.0\.3/)
+  for (const wrong of ['native-release-9.9.9', 'master', '']) { assert.equal(p.go({ into: wrong }), 2); assert.match(p.said.at(-1), /no release branch/) }
+  assert.equal(tip(into), 'A fix')
+})

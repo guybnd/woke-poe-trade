@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { failed, runnerTests, scriptTests } from './script-tests.mjs'
 
 const named = f => f.map(x => 'spike/native/' + x)
-test('the two that read all source always, and a script\'s own', () => {
-  const always = ['tools/test/source.test.mjs', 'tools/test/words.test.mjs'], of = (...f) => scriptTests(named(f), f => !/nothing/.test(f))
+test('those that read the source always, and a script\'s own', () => {
+  const always = ['tools/test/source.test.mjs', 'tools/test/words.test.mjs', 'tools/affected.test.mjs', 'tools/ready.test.mjs'], of = (...f) => scriptTests(named(f), f => !/nothing/.test(f))
   assert.deepEqual(of('crates/panel/src/row.rs'), always); assert.deepEqual(of(), always); assert.deepEqual(of('tools/test/run.mjs'), always)
   assert.deepEqual(of('tools/join.mjs', 'tools/nothing.mjs', 'tools/check.test.mjs'), [...always, 'tools/join.test.mjs', 'tools/check.test.mjs'])
   assert.deepEqual(of('tools/line/cargo.mjs', 'tools/keep-dates.mjs'), always)

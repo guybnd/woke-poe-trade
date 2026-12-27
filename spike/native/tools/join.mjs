@@ -3,6 +3,9 @@
 //   node tools/join.mjs             the newest release branch goes into this one, the picked tests run on the
 //                                   joined code (affected.mjs), then it is pushed
 //   node tools/join.mjs --try       all of it but the push
+//   node tools/join.mjs --into native-release-2.0.3    into a release that is being made, and nowhere else. Never push there by
+//                                   hand: a help line too long stopped 2.0.3 that way. Its branch starts from that
+//                                   release's, with your own commits picked onto it (git cherry-pick)
 //   node tools/join.mjs --behind    lets every feature in line go first: for clean-up. What tests nothing, as most
 //                                   tools, waits for nobody
 //
@@ -24,7 +27,7 @@ import { passed, remember, sum } from './passed.mjs'
 import { keep, lines, note, now } from './times.mjs'
 import { compiled, devbox } from './devbox.mjs'
 import { takePlace } from './place.mjs'
-import { madeFrom } from './dock-data.mjs'
+import { looks } from './ready.mjs'
 import { runnerTests, runScriptTests } from './script-tests.mjs'
 import { affected, changedFiles, modules } from './affected.mjs'
 
@@ -33,10 +36,10 @@ const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 /** What turn.mjs ends with when it didn't build: the game is open, or its patience was over. */
 const BUSY = [3, 4]
-const here = () => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--profile', 'quick', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status
-const check = theirs => { const box = devbox(native), { files } = changedFiles(['--base', theirs]), code = (box && (!box.host || !compiled(native))) || madeFrom(files) || runnerTests(files).length ? 3 : here(); if (!BUSY.includes(code)) return code; return spawnSync(process.execPath, ['tools/check.mjs', '--both', '--joined', '--onto', theirs], { cwd: native, stdio: 'inherit' }).status ?? 1 }
+const here = theirs => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--profile', 'quick', '--base', theirs], { cwd: native, stdio: 'inherit' }).status
+const check = theirs => { const box = devbox(native), { files } = changedFiles(['--base', theirs]), code = (box && (!box.host || !compiled(native))) || looks(files).length || runnerTests(files).length ? 3 : here(theirs); if (!BUSY.includes(code)) return code; return spawnSync(process.execPath, ['tools/check.mjs', '--both', '--joined', '--onto', theirs], { cwd: native, stdio: 'inherit' }).status ?? 1 }
 
-const reaches = files => { const a = affected(files, modules()); return a.everything || a.tests.length + a.check.length > 0 || madeFrom(files) || runnerTests(files).length > 0 || files.some(f => f.endsWith('Cargo.lock')) }
+const reaches = files => { const a = affected(files, modules()); return a.everything || a.tests.length + a.check.length > 0 || looks(files).length > 0 || runnerTests(files).length > 0 || files.some(f => f.endsWith('Cargo.lock')) }
 
 /** The place in line of a change of these files. */
 export function placeOf (files, behind, all = modules()) {
@@ -50,24 +53,31 @@ export function join (cwd, how = {}) {
   let place
   try { return joined(cwd, { ...how, line: (...a) => { place = how.line?.(...a); return place } }) } finally { place?.done() }
 }
-function joined (cwd, { dry = false, test = check, scripts = () => 0, reaches, line, say = console.log }) {
+function joined (cwd, { into = TARGET, dry = false, test = check, scripts = () => 0, reaches, line, say = console.log }) {
   const began = Date.now()
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const ok = (...a) => { try { git(...a); return true } catch { return false } }
   const branch = git('rev-parse', '--abbrev-ref', 'HEAD')
   if (branch === 'HEAD' || branch === 'master' || branch.startsWith('native-release')) return say(`STOPPED: ${branch} isn't a feature's branch`), 2
   if (git('status', '--porcelain')) return say('STOPPED: commit your changes first'), 2
+  if (!/^native-release-(prep|\d+\.\d+\.\d+)$/.test(into) || !git('ls-remote', '--heads', 'origin', into)) return say(`STOPPED: there is no release branch ${into}`), 2
+  // All that waits for the next release would come along.
+  if (into !== TARGET) {
+    git('fetch', '-q', 'origin', TARGET, into)
+    const own = (...not) => Number(git('rev-list', '--count', '--no-merges', 'HEAD', '--not', `origin/${into}`, ...not)), more = own() - own(`origin/${TARGET}`)
+    if (more) return say(`STOPPED: ${more} commits in here are in ${TARGET} and not in ${into}. Start a branch from origin/${into}, pick your own commits onto it (git cherry-pick), and join that.`), 2
+  }
   let place
   for (let round = 1; round <= ROUNDS; round++) {
-    git('fetch', '-q', 'origin', TARGET)
-    const theirs = git('rev-parse', `origin/${TARGET}`)
+    git('fetch', '-q', 'origin', into)
+    const theirs = git('rev-parse', `origin/${into}`)
     if (ok('merge-base', '--is-ancestor', 'HEAD', theirs)) return say('It is in the release branch already.'), 0
     // Of its own commits only: the release branch's are in here too once it was merged.
     const own = (git('log', '-1', '--no-merges', '--format=%s', `${theirs}..HEAD`) || git('log', '-1', '--format=%s')).replace(/ *\[skip ci\]/g, '')
     // A feature's branch that is pushed starts a check at GitHub: not for this.
-    if (!ok('merge-base', '--is-ancestor', theirs, 'HEAD') && !ok('merge', '-q', '--no-edit', '-m', `Join ${TARGET} into ${branch} [skip ci]`, theirs)) {
+    if (!ok('merge-base', '--is-ancestor', theirs, 'HEAD') && !ok('merge', '-q', '--no-edit', '-m', `Join ${into} into ${branch} [skip ci]`, theirs)) {
       const files = git('diff', '--name-only', '--diff-filter=U'); ok('merge', '--abort')
-      return say(`STOPPED: conflicts in\n  ${files.replaceAll('\n', '\n  ')}\nNothing was changed. Merge origin/${TARGET} by hand, then start this again.`), 1
+      return say(`STOPPED: conflicts in\n  ${files.replaceAll('\n', '\n  ')}\nNothing was changed. Merge origin/${into} by hand, then start this again.`), 1
     }
     const was = sum(cwd), files = git('diff', '--name-only', theirs, 'HEAD').split('\n').filter(Boolean)
     if (!dry) place ??= line(branch, files) ?? { turn: () => false }
@@ -82,13 +92,13 @@ function joined (cwd, { dry = false, test = check, scripts = () => 0, reaches, l
     }
     // One commit on the release branch per feature.
     const commit = git('commit-tree', 'HEAD^{tree}', '-p', theirs, '-p', 'HEAD', '-m', own, '-m', `Joined from ${branch}.`)
-    if (dry) return say(`Would push ${commit.slice(0, 9)} to ${TARGET}: ${own}`), 0
+    if (dry) return say(`Would push ${commit.slice(0, 9)} to ${into}: ${own}`), 0
     // Those ahead may have gone in meanwhile: then theirs comes in first. That is no round of its own.
-    if (place.turn()) { git('fetch', '-q', 'origin', TARGET); if (git('rev-parse', `origin/${TARGET}`) !== theirs) { round--; continue } }
-    if (ok('push', '-q', 'origin', `${commit}:refs/heads/${TARGET}`)) {
+    if (place.turn()) { git('fetch', '-q', 'origin', into); if (git('rev-parse', `origin/${into}`) !== theirs) { round--; continue } }
+    if (ok('push', '-q', 'origin', `${commit}:refs/heads/${into}`)) {
       note(cwd, 'join', began)
       const times = now(cwd)
-      say([`Joined: ${commit.slice(0, 9)} is in ${TARGET}.`, ...lines(times)].join('\n'))
+      say([`Joined: ${commit.slice(0, 9)} is in ${into}.`, ...lines(times)].join('\n'))
       keep(cwd, own, times)
       note(cwd, 'joined')
       // It landed, so its own branch on GitHub isn't needed any more.
@@ -101,4 +111,7 @@ function joined (cwd, { dry = false, test = check, scripts = () => 0, reaches, l
   return say(`STOPPED: the release branch moved ${ROUNDS} times. Start this again.`), 1
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = join(native, { dry: process.argv.includes('--try'), line: (branch, files) => takePlace(native, { branch, ...placeOf(files, process.argv.includes('--behind')) }), scripts: runScriptTests, reaches })
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  const said = process.argv.indexOf('--into'), into = said < 0 || process.argv[said + 1] === TARGET ? undefined : process.argv[said + 1] ?? ''
+  process.exitCode = join(native, { into, dry: process.argv.includes('--try'), line: (branch, files) => takePlace(native, { branch, into, ...placeOf(files, process.argv.includes('--behind')) }), scripts: runScriptTests, reaches })
+}

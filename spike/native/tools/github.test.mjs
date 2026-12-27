@@ -58,6 +58,28 @@ test('finished programs go along with the files there, and leave nothing here', 
   files.length = 0; pack('made in /home/somebody/work'); p.go({ args: ['--windows=app'], packet, call: (cwd, ...a) => { if (a[1] === 'list') files.push(...p.run(p.far, 'ls-tree', '-r', '--name-only', 'native-now-map-box').split('\n')); return seen(cwd, ...a) } })
   assert.ok(files.includes('a.txt') && !files.includes(PACKET), String(files)); assert.match(p.said.join('\n'), /STAY HERE.*home folder is in windows-tests\.json/)
 })
+test('no machine begins: the other kind is asked for too, and the first that begins does it', t => {
+  const p = place(t), packet = path.join(p.here, '../programs.tgz'), there = () => p.run(p.far, 'branch', '--list', 'native-now-*'), views = []
+  fs.writeFileSync(path.join(p.here, '../windows-tests.json'), '{}'); execFileSync('tar', ['--format=ustar', '--owner=0', '--group=0', '--numeric-owner', '-czf', 'programs.tgz', 'windows-tests.json'], { cwd: path.join(p.here, '..') })
+  /** The run with this number begins, the other never. */
+  const go = (begins, more) => {
+    let n = 0; const messages = [], cancelled = [], base = p.gh(0, { 'check.json': json() }); views.length = 0
+    const code = p.go({ args: ['--windows=app'], packet, slow: -1, ...more, call: (cwd, ...a) => {
+      if (a[1] === 'list') { messages.push(p.run(p.far, 'log', '-1', '--format=%B', a[3])); return { code: 0, text: JSON.stringify([{ databaseId: ++n, workflowName: 'Native check', url: 'u' + n }]) } }
+      if (a[1] === 'view' && a.includes('--json')) { views.push(a[2]); return { code: 0, text: JSON.stringify({ status: 'queued', jobs: [a[2] === begins && views.length > 3 ? job('On GitHub', 'completed', 'success') : job('On GitHub', 'queued')] }) } }
+      if (a[1] === 'cancel') cancelled.push(a[2])
+      return base(cwd, ...a)
+    } })
+    return { code, messages, cancelled }
+  }
+  for (const [begins, other] of [['2', '1'], ['1', '2']]) {
+    const { code, messages, cancelled } = go(begins); assert.equal(code, 0, p.said.join('\n'))
+    assert.doesNotMatch(messages[0], /Machine/); assert.match(messages[1], /^Machine: windows-latest$/m); assert.deepEqual(asked(messages[1]), ['--windows=app'])
+    assert.deepEqual(cancelled, [other, begins]); assert.equal(there(), '')
+  }
+  // Not before its time.
+  assert.equal(go('1', { slow: 60_000 }).messages.length, 1)
+})
 test('failed there is failed here, also when it could write nothing down', t => {
   const p = place(t)
   assert.equal(p.go({ call: p.gh(1, { 'check.json': json({ code: 1, text: 'panel FAILED' }) }) }), 1); assert.match(p.said.join('\n'), /panel FAILED/); assert.ok(!passed(p.here))
@@ -86,7 +108,7 @@ test('names', () => {
 test('a check of this branch that is still going is ended, and no other', t => {
   const p = place(t), asked = []
   stopGithub(p.here, ['--joined'], (cwd, ...a) => { asked.push(a.join(' ')); return { code: 0, text: JSON.stringify([{ databaseId: 1, status: 'completed' }, { databaseId: 2, status: 'in_progress' }]) } })
-  assert.match(asked[0], /--branch native-now-\S+-joined /); assert.deepEqual(asked.slice(1), ['run cancel 2'])
+  assert.match(asked[0], /--branch native-now-\S+-joined /); assert.equal(asked[1], 'run cancel 2'); assert.match(asked[2], /--branch native-now-\S+-joined-2 /)
 })
 test('it says so when the saved build is gone or there is no room for it', () => {
   const of = (keys, gb) => savedBuild('.', (cwd, what) => ({ code: 0, text: JSON.stringify(what === 'cache' ? keys : { active_caches_size_in_bytes: gb * 2 ** 30 }) })).map(l => l.slice(0, 30))

@@ -86,12 +86,9 @@ impl Panel {
         let unread_unique = unknown && self.item.rarity == Some(woke_core::parser::item::ItemRarity::Unique);
         let rowless = self.stats().is_empty() && self.on_strip() || bare;
         if rowless || (self.stats().is_empty() && !unread_unique && !self.has_lookup() && !self.can_add() && self.searches().len() < 2) { return div().into_any_element() }
-        let own_line = (self.tab_fit == TabFit::Apart).then(|| div().flex().flex_wrap().items_center().gap(px(5.)).pt(px(6.))
-            .children(self.filter_chip.clone()).child(div().ml_auto().children(self.roll_strip(false, cx))));
         // Folded, they are all there is.
         if !self.list_open {
-            let line = div().flex().items_center().gap(px(8.)).h(look::tall(22.)).mx(px(-6.)).px(px(7.)).label(MD).bg(PANEL_SOLID).border_1().border_color(CHIP_LINE).rounded(px(2.));
-            return div().children(own_line).pt(look::tall(6.)).child(line.children(self.tab_parts(self.tab_fit, cx))).into_any_element()
+            return div().pt(look::tall(ABOVE)).child(div().mx(px(-6.)).bg(PANEL_SOLID).border_1().border_color(CHIP_LINE).rounded(px(2.)).overflow_hidden().child(self.mod_bar(cx))).into_any_element()
         }
         let rows: Vec<FilterOrGroup> = self.stats().to_vec();
         let mut list: Vec<AnyElement> = Vec::new();
@@ -127,63 +124,45 @@ impl Panel {
         if unknown { list.extend(self.unknown_lines()) } else if !layout.lines.iter().any(|l| matches!(l, Line::Row { .. })) && layout.chips.is_empty() && layout.tiles.is_none() && self.preset().filters.mageblood.is_none() && self.preset().filters.picker.is_none() {
             list.push(div().px(px(6.)).py(px(8.)).border_b_1().border_color(c(0x4a5568)).label(px(14.)).debug_selector(|| "no-stats".into()).child("No relevant stats were found").into_any_element());
         }
+        list.extend(self.hidden_line(cx));
         let added = self.added(window, cx);
         let foot = self.tip_line(cx);
-        let edge = |d: gpui::Div| d.absolute().left_0().flex().items_center().whitespace_nowrap().bg(PANEL_SOLID).label(px(12.));
-        // It takes the reminder's place while the mouse is over the mods, and moves nothing.
-        let tab = edge(div()).top_0().h(look::tall(18.)).px(self.tab_fit.gap()).gap(self.tab_fit.gap()).border_1().border_color(CHIP_LINE).rounded(px(2.))
-            .opacity(0.).group_hover("mods", |s| s.opacity(1.)).children(self.tab_parts(self.tab_fit, cx));
-        let told = self.reminder();
-        let told = (!told.is_empty()).then(|| edge(div()).top(look::tall(1.)).left(px(4.)).h(look::tall(14.)).px(px(6.)).gap(px(8.)).text_color(DIM)
-            .group_hover("mods", |s| s.opacity(0.)).children(told));
         div().flex().flex_col()
-            .children(own_line)
-            .child(div().group("mods").relative().pt(look::tall(9.))
-                .child(div().mx(px(-6.)).pt(look::tall(8.)).pb(px(6.)).flex().flex_col().bg(PANEL_SOLID).border_1().border_color(CHIP_LINE).rounded(px(2.)).shadow(vec![shadow(0., 0., 0., 1., c(0), true)])
-                    .children(self.tiles(window, cx)).children(list).child(added))
-                .children(told).child(tab))
+            .child(div().pt(look::tall(ABOVE))
+                .child(div().mx(px(-6.)).pb(px(6.)).flex().flex_col().bg(PANEL_SOLID).border_1().border_color(CHIP_LINE).rounded(px(2.)).shadow(vec![shadow(0., 0., 0., 1., c(0), true)])
+                    .child(self.mod_bar(cx).mb(px(4.)).border_b_1().border_color(CHIP_LINE)).children(self.tiles(window, cx)).children(list).child(added)))
             .children(foot)
             .into_any_element()
     }
 
-    /// What rests on the box's edge: mods left out of view, and the roll button that is
-    /// on, unless the check opened with it. Both can change the price.
-    pub(crate) fn reminded(&self) -> Vec<String> {
-        let hidden = self.layout.hidden;
-        let lit = self.roll_now().filter(|_| self.tab_fit != TabFit::Apart);
-        (hidden > 0 && !self.hidden_too).then(|| format!("+{hidden} hidden")).into_iter().chain(lit.filter(|_| lit != self.opened_with()).map(Into::into)).collect()
-    }
-    fn reminder(&self) -> Vec<AnyElement> {
-        self.reminded().into_iter().map(|word| div().children(woke_ui::places::word(|| word.clone())).when(!word.starts_with('+'), |d| d.text_color(GOLD)).child(word).into_any_element()).collect()
-    }
-
-    /// All, how many mods are ticked, the hidden ones, and the roll buttons where they fit.
-    fn tab_parts(&self, fit: TabFit, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// The mod box's first line, lower than a row: how many mods are ticked, and the roll buttons.
+    fn mod_bar(&self, cx: &mut Context<Self>) -> gpui::Div {
         let l = &self.layout;
         let some_off = self.preset().filters.picker.as_ref().is_some_and(|p| p.kind.is_mods() && !p.disabled && !p.off.is_empty());
         let all = match self.facts.all.unwrap_or(AllState::None) { AllState::None => AllState::None, _ if some_off => AllState::Mixed, all => all };
         let none = all == AllState::None;
-        let glyph = match all { AllState::Mixed => icon('\u{f146}', px(11.)), _ => tick_box(!none, px(11.)) };
-        let hidden = l.hidden;
-        let quiet = |d: gpui::Stateful<gpui::Div>| d.flex_none().cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG));
-        let mut out = vec![];
-        if !self.stats().is_empty() {
-            out.push(quiet(div().placed("all").flex().items_center().gap(px(5.))).when(!none, |d| d.text_color(FG)).child(glyph).child("All")
+        let glyph = match all { AllState::Mixed => icon('\u{f146}', px(10.)), _ => tick_box(!none, px(10.)) };
+        let has_all = !self.stats().is_empty() && l.counted > 0;
+        div().flex().flex_wrap().items_center().min_h(look::tall(BAR)).whitespace_nowrap().label(px(11.5)).line_height(look::tall(BAR)).bg(CHIP_GROUND)
+            .children(has_all.then(|| div().placed("all").flex().flex_none().items_center().h(look::tall(BAR)).pl(px(8.)).pr(px(6.)).cursor_pointer()
+                .text_color(if none { DIM } else { FG }).hover(|s| s.text_color(GOLD_HI)).child(glyph)
                 .tooltip(tip(if !none { "Untick every mod. Searches only when you press Search." } else { "Tick the mods back. Searches only when you press Search." }))
-                .on_click(cx.listener(|this, _, _, cx| { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) })).into_any_element());
-        }
-        out.push(div().placed("fold").folds(self.list_open).flex().flex_none().items_center().gap(px(5.)).cursor_pointer().text_color(FG)
-            .child(self.counted()).child(icon(if self.list_open { '\u{f077}' } else { '\u{f078}' }, px(9.)).text_color(DIM))
-            .tooltip(tip(if self.list_open { "Fold the mods away. Doesn't change the search." } else { "Show the mods" }))
-            .on_click(cx.listener(|this, _, _, cx| { this.list_open = !this.list_open; cx.notify() })).into_any_element());
-        if self.list_open && hidden > 0 {
-            let more = match fit { TabFit::Short | TabFit::Tight => "", _ => " hidden" };
-            out.push(quiet(div().placed("hidden")).child(if self.hidden_too { format!("Hide {hidden}") } else { format!("+{hidden}{more}") })
-                .tooltip(tip("Hidden filters, such as rolls that can't vary. Click to show them. Doesn't change the search."))
-                .on_click(cx.listener(|this, _, _, cx| { this.hidden_too = !this.hidden_too; this.changed(cx) })).into_any_element());
-        }
-        if fit != TabFit::Apart { out.extend(self.roll_strip(true, cx)) }
-        out
+                .on_click(cx.listener(|this, _, _, cx| { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
+            .child(div().placed("fold").folds(self.list_open).flex().flex_none().items_center().gap(px(5.)).pr(px(8.)).when(!has_all, |d| d.pl(px(8.))).cursor_pointer()
+                .text_color(FG).hover(|s| s.text_color(GOLD_HI))
+                .child(self.counted()).child(icon(if self.list_open { '\u{f077}' } else { '\u{f078}' }, px(8.)).text_color(DIM))
+                .tooltip(tip(if self.list_open { "Fold the mods away. Doesn't change the search." } else { "Show the mods" }))
+                .on_click(cx.listener(|this, _, _, cx| { this.list_open = !this.list_open; cx.notify() })))
+            .children(self.roll_strip(cx))
+    }
+    /// Under the last mod, where the ones it shows come.
+    fn hidden_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let hidden = self.layout.hidden;
+        let word = if hidden == 1 { "filter" } else { "filters" };
+        (hidden > 0).then(|| div().placed("hidden").flex().justify_center().items_center().h(look::tall(BAR)).label(px(11.5)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(GOLD_HI))
+            .child(if self.hidden_too { format!("Hide {hidden} {word}") } else { format!("+ {hidden} hidden {word}") })
+            .tooltip(tip("Hidden filters, such as rolls that can't vary. Click to show them. Doesn't change the search."))
+            .on_click(cx.listener(|this, _, _, cx| { this.hidden_too = !this.hidden_too; this.changed(cx) })).into_any_element())
     }
     fn counted(&self) -> String {
         let (mut ticked, mut counted) = (self.layout.ticked, self.layout.counted);
@@ -192,23 +171,8 @@ impl Panel {
             if !p.disabled { ticked = ticked - 1 + p.searched().len() }
             counted = counted - 1 + p.picks.len();
         }
-        if counted == 0 { "No mods".into() } else if self.searches().len() > 1 { format!("{ticked} of {counted}") } else { format!("Mods {ticked} of {counted}") }
+        match counted { 0 => "No mods".into(), 1 => format!("{ticked} of 1 mod"), _ => format!("{ticked} of {counted} mods") }
     }
-    /// Whether the roll buttons fit on the box's edge. Measured again only when a word on it changed.
-    pub(crate) fn fit_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let words = self.roll_words();
-        let key = (gpui::text_scale().to_bits(), self.frame.inner().to_bits(), format!("{}{:?}{}{}{words:?}", self.counted(), self.layout.hidden, self.hidden_too, self.list_open));
-        if self.tab_key.as_ref() == Some(&key) { return }
-        self.tab_key = Some(key);
-        self.tab_fit = TabFit::Whole;
-        if words.is_empty() { return }
-        let room = px(self.frame.inner() - 4.);
-        self.tab_fit = [TabFit::Whole, TabFit::Short, TabFit::Tight].into_iter().find(|fit| {
-            let mut tab = div().flex().whitespace_nowrap().px(fit.gap() + px(1.)).gap(fit.gap()).label(px(12.)).children(self.tab_parts(*fit, cx)).into_any_element();
-            tab.layout_as_root(gpui::size(gpui::AvailableSpace::MaxContent, gpui::AvailableSpace::MaxContent), window, cx).width <= room
-        }).unwrap_or(TabFit::Apart);
-    }
-
     fn side_head(&self, side: AffixSide, slots: Option<SideSlots>, empty: Option<usize>, cx: &mut Context<Self>) -> AnyElement {
         // The rows a check makes itself are of an item that can still take a mod.
         let has_button = empty.is_some() && slots.is_some_and(|s| s.open > 0) && !self.item.is_corrupted && !self.item.is_mirrored;
@@ -350,62 +314,54 @@ impl Panel {
     /// The buttons there are to set every ticked mod, in both games.
     pub(crate) fn roll_words(&self) -> Vec<&'static str> {
         let stats = self.stats();
-        // The base search is one already.
-        let base = self.presets.active != BASE_ITEM && !self.item.is_unidentified && woke_net::prices::lookup::is_valuable_base(&self.item);
-        if !base && !rolls::can_use_presets(stats) { return vec![] }
-        [(BASE, base), (ANY, true), (NEAR, true), (TOP, rolls::can_use_top(stats)), (BY_VALUE, self.has_worth() || self.wanted_mods().is_some())].into_iter().filter(|w| w.1).map(|w| w.0).collect()
+        if !self.can_price_as_base() && !rolls::can_use_presets(stats) { return vec![] }
+        [(ANY, true), (MINE, true), (TOP, rolls::can_use_top(stats)), (SMART, self.has_worth() || self.wanted_mods().is_some())].into_iter().filter(|w| w.1).map(|w| w.0).collect()
     }
-    /// The one that is on.
+    /// It has a bare base worth a search of its own. The base search is one already.
+    pub(crate) fn can_price_as_base(&self) -> bool {
+        self.presets.active != BASE_ITEM && !self.item.is_unidentified && woke_net::prices::lookup::is_valuable_base(&self.item)
+    }
+    /// The one that is on: none while it's priced as its base, which has the mods off.
     pub(crate) fn roll_now(&self) -> Option<&'static str> {
-        if self.facts.base { return Some(BASE) }
-        if self.is_by_value() { return Some(BY_VALUE) }
-        rolls::active(self.stats()).map(|p| match p { RollPreset::Any => ANY, RollPreset::Near => NEAR, RollPreset::Top => TOP })
+        if self.facts.base { return None }
+        if self.is_by_value() { return Some(SMART) }
+        rolls::active(self.stats()).map(|p| match p { RollPreset::Any => ANY, RollPreset::Near => MINE, RollPreset::Top => TOP })
     }
-    /// Base, Any, Near, Top and By value for every ticked mod.
-    fn roll_strip(&self, on_edge: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// Any, Mine, Top and Smart for every ticked mod.
+    fn roll_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let now = self.roll_now();
         let options: Vec<_> = self.roll_words().into_iter().map(|word| {
             let help = match word {
-                BASE => "Price it as its base: base, item level, influence, quality over 20; mods off. Click again to undo.",
                 ANY => "Any roll of each ticked mod. Runs the search.",
-                NEAR => "Close to this item's rolls (map stats: this roll or better). Runs the search.",
+                MINE => "Close to this item's rolls (map stats: this roll or better). Runs the search.",
                 TOP => "The best quarter of each ticked mod's range. Runs the search.",
                 _ if self.has_worth() => super::worth::BY_VALUE,
                 _ => super::worth::BY_WANTED,
             };
-            segment(word, now == Some(word), on_edge).when(word == BY_VALUE, |d| d.gap(px(4.)).child(div().font_family(NUM).child("\u{2248}"))).tooltip(tip(help))
+            segment(word, now == Some(word)).tooltip(tip(help))
                 .on_click(cx.listener(move |this, _, _, cx| match word {
-                    BASE => this.price_as_base(cx),
                     ANY => this.roll_all(RollPreset::Any, cx),
-                    NEAR => this.roll_all(RollPreset::Near, cx),
+                    MINE => this.roll_all(RollPreset::Near, cx),
                     TOP => this.roll_all(RollPreset::Top, cx),
                     _ => this.roll_by_value(cx),
                 }))
         }).collect();
-        (!options.is_empty()).then(|| strip(options, on_edge))
+        (!options.is_empty()).then(|| div().flex().flex_none().items_center().ml_auto().child(div().pr(px(7.)).text_color(DIM).child("Rolls"))
+            .children(options.into_iter().map(|o| o.border_l_1().border_color(CHIP_LINE))).into_any_element())
     }
 }
 
-/// How the roll buttons fit on the mod box's edge: beside "+1 hidden", beside "+1", the same closer together, or not, and then on their own line.
-#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
-pub(crate) enum TabFit { #[default] Whole, Short, Tight, Apart }
-impl TabFit {
-    fn gap(self) -> gpui::Pixels { px(if self == TabFit::Tight { 3. } else { 7. }) }
-}
+/// How high the mod box's first line is, and its last: about two thirds of a row.
+const BAR: f32 = 17.;
+/// Between the box and what's above it.
+const ABOVE: f32 = 4.;
 
-const BASE: &str = "Base";
 const ANY: &str = "Any";
-const NEAR: &str = "Near";
+const MINE: &str = "Mine";
 const TOP: &str = "Top";
-const BY_VALUE: &str = "By value";
+const SMART: &str = "Smart";
 
-fn segment(word: &'static str, on: bool, on_edge: bool) -> gpui::Stateful<gpui::Div> {
-    let d = div().placed(gpui::SharedString::from(format!("all-{word}"))).flex().items_center().cursor_pointer();
-    if on_edge { d.h(look::tall(16.)).px(px(6.)) } else { d.h(look::tall(22.)).px(px(8.)).label(MD) }
-        .map(|d| if on { d.bg(vertical(c(0xe8c470), c(0xa8792a))).text_color(c(0x1a1209)) } else { d.when(!on_edge, |d| d.bg(vertical(c(0x211a12), c(0x16110c)))).text_color(c(0x8f897e)).hover(|s| s.text_color(c(0xe8dcc0))) }).child(word)
-}
-/// Joined buttons that set every ticked mod, the one they all have lit (poe-mode.css, `[data-roll-presets]`).
-fn strip(options: Vec<gpui::Stateful<gpui::Div>>, on_edge: bool) -> AnyElement {
-    div().flex().flex_none().when(!on_edge, |d| d.h(look::tall(24.)).rounded(px(2.)).border_1().border_color(c(0x3a2c18)).bg(c(0x0f0b07)).overflow_hidden())
-        .children(options.into_iter().enumerate().map(|(i, o)| o.when(i > 0, |d| d.border_l_1().border_color(c(0x2a2014))))).into_any_element()
+fn segment(word: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
+    div().placed(gpui::SharedString::from(format!("all-{word}"))).flex().items_center().h(look::tall(BAR)).px(px(8.)).cursor_pointer().child(word)
+        .map(|d| if on { d.bg(ACCENT).text_color(c(0x1a1209)) } else { d.text_color(DIM).hover(|s| s.text_color(GOLD_HI).bg(CHIP_ON)) })
 }

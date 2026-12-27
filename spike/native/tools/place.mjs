@@ -7,6 +7,7 @@
 // - What tests nothing and changes nothing that others test, as most tools, waits for nobody: it costs the others seconds,
 //   and waited 13 minutes itself, as each new feature went first.
 // - A feature goes past others when neither changes anything the other has to test.
+// - Who joins another release's branch (--into) has nothing to do with it.
 // - No devbox, or it doesn't answer: there is no line, and joining goes as it did without one.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -22,7 +23,7 @@ export function ahead (me, others, now, limit) {
   const hit = (a, b) => a.length && b.length && (a.includes('*') || b.includes('*') || a.some(m => b.includes(m)))
   const before = (a, b) => a.behind !== b.behind ? !a.behind : a.since !== b.since ? a.since < b.since : a.pid < b.pid
   if (now - me.since > limit || !(me.tests.length + me.reaches.length)) return []
-  return others.filter(o => o.pid !== me.pid && now - o.since <= limit && before(o, me) && (me.behind || hit(o.tests, me.reaches) || hit(me.tests, o.reaches)))
+  return others.filter(o => o.pid !== me.pid && o.into === me.into && now - o.since <= limit && before(o, me) && (me.behind || hit(o.tests, me.reaches) || hit(me.tests, o.reaches)))
 }
 /** Runs there as long as the join does: when that ends, stdin does too. Says who is ahead, every 5 s and when it changes. */
 function hold ({ dir, limit, ...me }, ahead) {
@@ -49,7 +50,7 @@ function hold ({ dir, limit, ...me }, ahead) {
   look(); setInterval(look, 500)
 }
 
-/** `me`: { branch, behind, tests, reaches }. Null without a line. `turn` waits until nobody is ahead: true when it had to. */
+/** `me`: { branch, into, behind, tests, reaches }. Null without a line. `turn` waits until nobody is ahead: true when it had to. */
 export function takePlace (cwd, me, { box = devbox(cwd), say = console.log, limit = LIMIT, patience = 12_000, pause = wait } = {}) {
   if (!box) return null
   const got = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-line-')), file = path.join(got, 'line'), out = fs.openSync(file, 'w')
