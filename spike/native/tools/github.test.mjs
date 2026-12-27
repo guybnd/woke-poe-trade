@@ -21,7 +21,7 @@ function place (t) {
   const said = [], pushed = [], cancelled = []
   /** gh, as far as this asks it. */
   const gh = (end, files) => (cwd, ...a) => {
-    if (a[1] === 'list') { pushed.push(run(far, 'log', '-1', '--format=%P %B', 'native-now-map-box')); return { code: 0, text: JSON.stringify([{ databaseId: 7, workflowName: 'Native check', url: 'u' }]) } }
+    if (a[1] === 'list') { pushed.push(run(far, 'log', '-1', '--format=%P %B', '--branches=native-now-map-box*')); return { code: 0, text: JSON.stringify([{ databaseId: 7, workflowName: 'Native check', url: 'u' }]) } }
     if (a[1] === 'view' && a.includes('--json')) return { code: 0, text: JSON.stringify({ status: 'queued', jobs: [job('The devbox took it', 'queued'), job('On the devbox', 'completed', end ? 'failure' : 'success')] }) }
     if (a[1] === 'cancel') cancelled.push(a[2])
     if (a[1] === 'download') for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(a.at(-1), f)), { recursive: true }); fs.writeFileSync(path.join(a.at(-1), f), text) }

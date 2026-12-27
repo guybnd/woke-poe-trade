@@ -50,7 +50,7 @@ export function onGithub (cwd, { args = [], to, onto, say = console.log, call = 
   if (git('status', '--porcelain')) return say('NOTHING WAS CHECKED. Commit first: only committed files go to GitHub.'), 3
   const was = git('rev-parse', 'HEAD^{tree}')
   onto ??= git('merge-base', 'origin/native-release-prep', 'HEAD')
-  const own = git('rev-parse', '--abbrev-ref', 'HEAD'), branch = branchFor(own)
+  const own = git('rev-parse', '--abbrev-ref', 'HEAD'), branch = branchFor(own) + (args.includes('--joined') ? '-joined' : '')
   // No [skip ci] in it: that would start nothing.
   const commit = git('commit-tree', 'HEAD^{tree}', '-p', onto, '-m', `Check of ${own}`, '-m', `Check: ${args.join(' ')}`)
   git('push', '-q', '-f', 'origin', `${commit}:refs/heads/${branch}`)
