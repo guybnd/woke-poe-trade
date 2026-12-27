@@ -1460,6 +1460,7 @@ fn on_foreground() {
     if snipping(is_game, is_overlay, was_game, was_open || with(|s| s.typing)) { return }
     used(fg);
     if fg != 0 && !is_game && !is_overlay && process_of(hwnd(fg)) != std::process::id() && lock(&OPENING).left() { not_opened(false) }
+    let minimised = unsafe { IsIconic(hwnd(game)) }.as_bool();
     let (was, now) = with(|s| (
         front::Seen { game: was_game, open: was_open, kept: s.kept, typing: s.typing },
         keyboard::Moment {
@@ -1468,7 +1469,7 @@ fn on_foreground() {
             boxed: s.touch.typing(),
             asked: s.asked_front.is_some(),
             coming: COMES.load(Ordering::SeqCst) || LEAVING.load(Ordering::SeqCst),
-            minimised: unsafe { IsIconic(hwnd(game)) }.as_bool(),
+            minimised,
         },
     ));
     let turn = keyboard::turn(was, now);
