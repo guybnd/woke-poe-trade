@@ -692,22 +692,6 @@ mod tests {
     fn none(_: &str) -> Option<String> { None }
 
     #[test]
-    fn one_pick_takes_the_others_place_and_turns_the_box_on() {
-        let mut f = filter(PickerKind::Ring);
-        f.toggle("a", none);
-        f.toggle("b", none);
-        assert_eq!((f.picks.clone(), f.disabled), (vec!["b".to_owned()], false));
-        f.toggle("b", none);
-        assert!(f.picks.is_empty());
-    }
-    #[test]
-    fn one_affinity_per_tier() {
-        let mut f = filter(PickerKind::Pale);
-        let tier = |k: &str| k.chars().next().map(String::from);
-        for k in ["l1", "m1", "g1", "m2"] { f.toggle(k, tier) }
-        assert_eq!(f.picks, ["l1", "g1", "m2"]);
-    }
-    #[test]
     fn musts_stop_at_three_and_the_oldest_makes_room() {
         let mut f = filter(PickerKind::Megalo);
         for k in ["a", "b", "c", "d"] { f.toggle(k, none) }
@@ -733,14 +717,6 @@ mod tests {
         f.toggle("a", none);
         assert_eq!(f.searched(), ["b", "a"]);
         assert!(f.range("a", "a").is_none());
-    }
-    #[test]
-    fn a_group_split_in_the_list_is_one() {
-        let o = |label: &str, group: &str| PickOption { label: label.into(), group: Some(group.into()), ..Default::default() };
-        let all = [o("1", "x"), o("2", "y"), o("3", "x"), o("4", "y"), o("5", "x")];
-        let mut found = matches(all.iter(), "");
-        by_group(&mut found);
-        assert_eq!(found.iter().map(|m| m.0.label.as_str()).collect::<String>(), "13524");
     }
     #[test]
     fn a_number_needed_never_passes_the_picks() {

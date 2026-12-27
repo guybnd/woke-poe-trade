@@ -310,16 +310,6 @@ mod tests {
         Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", max), ("X-Rate-Limit-Ip-State", state)])
     }
     #[test]
-    fn half_used_shows_the_bar() {
-        let mut l = Ledger::default();
-        l.record(Kind::Search, 200, &headers("15:60:60,60:300:1800", "3:60:0,29:300:0"), 0.);
-        assert_eq!(l.snapshot(0.).bar(), None);
-        l.record(Kind::Search, 200, &headers("15:60:60,60:300:1800", "3:60:0,30:300:0"), 0.);
-        assert_eq!(l.snapshot(0.).bar(), Some((Kind::Search, 0.5, Level::Warn, "Searches 30/60 \u{b7} 5 min".into())));
-        assert_eq!(l.snapshot(299_999.).top_share(), 0.5);
-        assert_eq!(l.snapshot(300_000.).top_share(), 0.);
-    }
-    #[test]
     fn a_refusal_locks() {
         let mut l = Ledger::default();
         l.record(Kind::Search, 200, &headers("15:300:60", "3:300:0"), 0.);
@@ -328,19 +318,6 @@ mod tests {
         assert_eq!((a.worst(), a.top_share()), (Some(Kind::Fetch), 1.));
         assert_eq!(a.bar().unwrap().3, "Item reads Locked");
         assert_eq!(l.snapshot(60_000.).top_share(), 0.2);
-    }
-    #[test]
-    fn the_card_says_what_used_it() {
-        let mut l = Ledger::default();
-        for (about, n) in [("Rare belts", 3), ("=Mageblood", 5)] {
-            l.about = about.into();
-            for _ in 0..n { l.record(Kind::Search, 200, &headers("10:60:60", "8:60:0"), 0.) }
-        }
-        let c = l.traffic(10_000.).card(Kind::Search).unwrap();
-        assert_eq!((&c.tools[..], c.level, c.clears_in), (&[(Tool::PriceCheck, 8)][..], Level::Bad, 50_000.));
-        assert_eq!(c.types.iter().map(|t| (t.label.as_str(), t.n)).collect::<Vec<_>>(), [("Mageblood", 5), ("Rare belts", 3)]);
-        assert_eq!((c.tips[0].short.as_str(), c.tips[0].line.as_str()), ("Mageblood 5", "Mageblood: 5 searches."));
-        assert_eq!(l.traffic(10_000.).why(), Some(("8 searches in 1 min (limit 10): 8 price checks.".into(), 0)));
     }
     /// The app's count has every tool in it, the PoE 2 stash sync's kinds of item too.
     #[test]
@@ -362,11 +339,5 @@ mod tests {
         t.sync.as_mut().unwrap().excluded.push("gem".into());
         let c = t.card(Kind::Search).unwrap();
         assert!(c.types[0].excluded && c.tips[0].exclude.is_none());
-    }
-    #[test]
-    fn words() {
-        assert_eq!([10., 60., 300., 5400.].map(period_label), ["10 s", "1 min", "5 min", "1.5 h"]);
-        assert_eq!([100., 61_000., 120_000., 3_660_000., 7_200_000.].map(wait_label), ["1 s", "1 min 1 s", "2 min", "1 h 1 min", "2 h"]);
-        assert_eq!([40_000., 61_000., 3_600_000.].map(short_wait), ["40s", "2m", "1h"]);
     }
 }

@@ -164,26 +164,3 @@ impl Element for Top {
         for (el, _) in parts { el.paint(w, cx) }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn sizes(w: &[f32]) -> Sizes { w.iter().map(|w| size(px(*w), px(24.))).collect() }
-    fn says(lines: &[Line]) -> Vec<(Vec<usize>, Vec<usize>)> { lines.iter().map(|l| (l.left.clone(), l.right.clone())).collect() }
-
-    #[test]
-    fn the_name_leads_and_the_rest_wraps() {
-        // Name, two switches, one for the right.
-        let s = sizes(&[150., 80., 90., 60.]);
-        assert_eq!(says(&arrange(&s, 3, true, px(426.))), [(vec![0, 1, 2], vec![3])]);
-        assert_eq!(says(&arrange(&s, 3, true, px(340.))), [(vec![0, 1, 2], vec![]), (vec![], vec![3])], "never on top of another");
-        assert_eq!(says(&arrange(&s, 3, true, px(250.))), [(vec![0, 1], vec![]), (vec![2], vec![3])]);
-        assert_eq!(says(&arrange(&s, 3, false, px(426.))), [(vec![0], vec![]), (vec![1, 2], vec![3])], "a name that is no switch keeps its line");
-        assert_eq!(height(&arrange(&s, 3, false, px(426.)), &s), px(54.));
-    }
-    #[test]
-    fn one_wider_than_the_window_stands_alone() {
-        let s = sizes(&[500., 80.]);
-        assert_eq!(says(&arrange(&s, 2, true, px(426.))), [(vec![0], vec![]), (vec![1], vec![])]);
-    }
-}

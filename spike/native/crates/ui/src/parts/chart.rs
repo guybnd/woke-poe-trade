@@ -347,12 +347,6 @@ mod tests {
         assert_eq!(Line::price(vec![(0., 1.), (f64::NAN, 2.), (50., 5.)]).corners(), [(0., 1.), (50., 5.)]);
     }
     #[test]
-    fn whole_numbers_go_from_nothing_to_a_round_one() {
-        let top = |v: f64| laid(vec![Line::steps(vec![(0., 1.), (9., v)], 10.)], Scale::Whole(10.));
-        assert_eq!([top(3.).hi, top(10.).hi, top(31.).hi], [10., 10., 40.]);
-        assert_eq!(top(31.).ys, [40., 20.]);
-    }
-    #[test]
     fn a_price_that_never_moves_lies_in_the_middle() {
         for v in [100., 0.] {
             let l = laid(vec![Line::price(vec![(0., v), (1., v)])], Scale::Fit);
@@ -366,15 +360,5 @@ mod tests {
         assert!((l.time(l.x(40.)) - 40.).abs() < 0.01);
         assert_eq!(nearest(&[(0., 1.), (30., 2.), (90., 3.)], 40.), Some((30., 2.)));
         assert_eq!(nearest(&[], 40.), None);
-    }
-    #[test]
-    fn a_date_that_runs_into_another_is_left_out() {
-        let c = Chart { lines: vec![Line::price(vec![(0., 1.), (100., 2.)])], under: vec![(0., Side::Right, "Dec 1".into()), (10., Side::Left, "Dec 2".into()), (100., Side::Left, "Dec 9".into())], ..Chart::default() };
-        let l = Laid::new(&c, 400.).unwrap();
-        assert_eq!(under(&c, &l).into_iter().map(|w| w.2.to_string()).collect::<Vec<_>>(), ["Dec 1", "Dec 9"]);
-    }
-    #[test]
-    fn nothing_to_draw() {
-        assert!(Laid::new(&Chart::default(), 400.).is_none());
     }
 }

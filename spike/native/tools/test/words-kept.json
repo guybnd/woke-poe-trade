@@ -150,11 +150,6 @@
   "why": "Older than the check. Shorten it when you change it."
  },
  {
-  "file": "map-mods/src/ui/mods.rs",
-  "text": "Rates every unrated mod with this bonus as want; your own ratings stay. The stash search can't tell a T17 mod from a regular one on the same line.",
-  "why": "Older than the check. Shorten it when you change it."
- },
- {
   "file": "map-mods/src/ui/planner.rs",
   "text": "Each mod is searched by a short piece of its text. Rarely, that also matches a rare map's random name. Tick fewer mods for longer text.",
   "why": "Older than the check. Shorten it when you change it."

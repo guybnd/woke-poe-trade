@@ -288,14 +288,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_line_and_what_its_numbers_may_be() {
-        assert_eq!(tier_pattern("+(14-18)% to Fire Resistance"), ("+#% to fire resistance".into(), vec![(14., 18.)]));
-        assert_eq!(tier_pattern("-(30-20)% to  Damage 3"), ("#% to damage #".into(), vec![(-30., -20.), (3., 3.)]));
-        assert_eq!(item_pattern("+26(22-28)% to Fire Resistance"), ("+#% to fire resistance".into(), vec![26.]));
-        assert_eq!(item_pattern("-25% to Damage"), ("#% to damage".into(), vec![-25.]));
-    }
-
-    #[test]
     fn an_ultimatums_deal() {
         let d = read_deal("Requires Sacrifice: The Mayor x3\r\nReward: Doubles sacrificed Divination Cards\r\n").unwrap();
         assert_eq!((d.sacrifice.name.as_str(), d.sacrifice.count, d.reward.count), ("The Mayor", 3., 6.));

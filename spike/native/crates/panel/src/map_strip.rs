@@ -38,7 +38,7 @@ impl Panel {
         } else if self.maps.facts.is_some() {
             vec![self.map_strip(worth, window, cx)]
         } else {
-            [self.poe2_strip(cx), self.valdo_strip(window, cx), worth].into_iter().flatten().collect()
+            [self.tablet_board(window, cx), self.poe2_strip(cx), self.valdo_strip(window, cx), worth].into_iter().flatten().collect()
         };
         if parts.is_empty() { return None }
         Some(div().flex().flex_col().gap(px(8.)).pt(px(8.)).children(parts).children(self.map_menu(cx)).into_any_element())
@@ -176,12 +176,13 @@ impl Panel {
 
     // ---- numbers ----
 
-    /// Each number's own sign (tools/assets/signs.mjs), the same wherever it stands.
+    /// Each number's own picture: a game item, some in gold. The same wherever it stands.
     pub(crate) fn prop_icon(&self, label: &str, size: f32) -> AnyElement {
         picture(match label {
-            "Drops" => "maps/sign-drops.png", "Quant" => "maps/sign-quant.png", "Rarity" => "maps/sign-rarity.png", "Pack" => "maps/sign-pack.png",
-            "Currency" => "maps/sign-currency.png", "Threads" => "maps/sign-threads.png", "Maps" => "maps/sign-maps.png", "Waystones" => "maps/sign-waystones.png",
-            "Mon. rarity" => "maps/sign-monsters.png", "Effect" => "maps/sign-effect.png", "Revives" => "maps/sign-revives.png", _ => "maps/sign-cards.png",
+            "Rarity" if self.data.is_poe2() => "maps/num-rarity2.png",
+            "Drops" => "maps/num-drops.png", "Quant" => "maps/num-quant.png", "Rarity" => "maps/num-rarity.png", "Pack" => "maps/num-pack.png",
+            "Currency" => "maps/num-currency.png", "Threads" => "maps/num-threads.png", "Maps" => "maps/num-maps.png", "Waystones" => "maps/num-waystones.png",
+            "Mon. rarity" => "maps/num-monsters.png", "Effect" => "maps/sign-effect.png", "Revives" => "maps/num-revives.png", _ => "maps/num-cards.png",
         }, size)
     }
     fn map_tiles(&mut self, f: &strip::Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

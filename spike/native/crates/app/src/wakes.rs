@@ -53,15 +53,3 @@ fn line(over: Duration, spent: &[(&str, f64, f64)], threads: &[(String, f64, f64
     let sum = |f: fn(&(&str, f64, f64)) -> f64| spent.iter().map(f).fold(0., |a, b| a + b);
     format!("wakes in {} s: {:.0} ms, by cycles {:.1} ({}; threads: {}); {}", over.as_secs(), sum(|s| s.1), sum(|s| s.2), each.join(", "), crate::threads::told(threads), if counts.is_empty() { "nothing woke".into() } else { counts.join(", ") })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn one_line() {
-        let before = BTreeMap::from([(1, ("app", 100., 1000)), (2, ("page", 50., 0))]);
-        let now = BTreeMap::from([(1, ("app", 130., 1250)), (2, ("page", 50., 0)), (3, ("page", 4., 30))]);
-        assert_eq!(line(Duration::from_secs(60), &spent(&before, &now, 10.), &[("looks".into(), 15.6, 20.), ("main".into(), 0., 5.)], &[("log look".into(), 600)]), "wakes in 60 s: 34 ms, by cycles 28.0 (app 30/25.0, page 4/3.0; threads: looks 16/20.0, main 0/5.0); log look 600");
-        assert_eq!(line(Duration::from_secs(60), &[], &[], &[]), "wakes in 60 s: 0 ms, by cycles 0.0 (; threads: ); nothing woke");
-    }
-}

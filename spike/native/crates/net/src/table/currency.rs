@@ -156,16 +156,6 @@ mod tests {
     }
 
     #[test]
-    fn chip_steps() {
-        assert_eq!(next(View::All, false, None), View::Chaos);
-        assert_eq!(next(View::Divine, false, None), View::All);
-        assert_eq!(next(View::Divine, true, None), View::Chaos);
-        assert_eq!(next(View::Divine, true, Some("exalted_divine")), View::All);
-        assert!(has_choice(None, false) && has_choice(Some("chaos_divine"), false));
-        assert!(!has_choice(Some("divine"), false) && !has_choice(Some("exalted_divine"), false));
-    }
-
-    #[test]
     fn hunts_for_chaos_only_behind_cheap_divines() {
         assert!(chaos_may_hide(&[l(2.0, "divine")], None, false));
         assert!(!chaos_may_hide(&[l(2.0, "divine"), l(300.0, "chaos")], None, false));

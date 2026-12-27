@@ -120,14 +120,18 @@ export function modules (root = native) {
       const m = line.match(/path = "\.\.\/([^"/]+)"/)
       if (m) (section.includes('dev-dependencies') ? forTests : uses).add(m[1])
     }
-    out[name] = { package: text.match(/^name = "([^"]+)"/m)[1], uses, forTests, files: rust(path.join(root, 'crates', name)) }
+    const files = rust(path.join(root, 'crates', name))
+    // Files of another module that this one takes in by their path, as "app/src/held.rs": its tests change with them.
+    const borrows = [...new Set(files.flatMap(t => [...t.matchAll(/"\/?(?:\.\.\/)+([a-z][a-z-]*\/[^"{]+)/g)].map(m => m[1].replace(/mod\.rs$/, ''))))]
+    out[name] = { package: text.match(/^name = "([^"]+)"/m)[1], uses, forTests, files, borrows }
   }
   return out
 }
 
 /** `files` as git names them, from the repository's root. `outside`: what newVersions said, if somebody asked it. */
 export function affected (files, all, outside) {
-  const changed = new Set(), reads = new Set(), unknown = []
+  // `felt`: those that others notice. A module's test files are its own business.
+  const changed = new Set(), felt = new Set(), reads = new Set(), unknown = []
   // Nothing says which modules feel it: all of them are compiled, and a few are tested.
   let everything = false
   for (const full of files) {
@@ -139,13 +143,19 @@ export function affected (files, all, outside) {
     if (/^Cargo\.(toml|lock)$/.test(f)) { everything = true; BASICS.forEach(m => reads.add(m)); continue }
     if (f.startsWith('vendor/')) { if (!/\.md$/.test(f)) { everything = true; DRAWING.forEach(m => reads.add(m)) } continue }
     const module = f.match(/^crates\/([^/]+)\//)?.[1]
-    if (module && all[module]) { if (!/\.md$/.test(f)) changed.add(module); continue }
+    if (module && all[module]) {
+      if (/\.md$/.test(f)) continue
+      changed.add(module)
+      if (!f.startsWith(`crates/${module}/tests/`)) felt.add(module)
+      for (const m in all) if (m !== module && all[m].borrows?.some(b => f.startsWith(`crates/${b}`))) reads.add(m)
+      continue
+    }
     if (!NOTHING.some(r => r.test(f))) unknown.push(f)
   }
   const tests = new Set([...changed, ...reads])
-  for (const m of changed) for (const s of SHOWS[m] ?? []) tests.add(s)
+  for (const m of felt) for (const s of SHOWS[m] ?? []) tests.add(s)
   // Whatever uses a changed module, straight or through another; then those whose tests use any of these.
-  const reached = new Set(changed), queue = [...changed]
+  const reached = new Set(felt), queue = [...felt]
   while (queue.length) {
     const m = queue.pop()
     for (const [name, x] of Object.entries(all)) if (x.uses.has(m) && !reached.has(name)) { reached.add(name); queue.push(name) }
@@ -156,7 +166,7 @@ export function affected (files, all, outside) {
     changed: [...changed].sort(),
     tests: [...tests].sort(),
     check: [...reached].filter(m => !tests.has(m)).sort(),
-    parts: [...new Set([...changed].flatMap(m => PARTS[m] ?? []))].sort(),
+    parts: [...new Set([...felt].flatMap(m => PARTS[m] ?? []))].sort(),
     unknown
   }
 }
@@ -189,9 +199,10 @@ export function changedFiles (argv) {
 export const runsHere = m => process.platform === 'win32' || !['app', 'web'].includes(m)
 /** Those with tests that only run on Windows. */
 const ON_WINDOWS = ['app', 'capture', 'install', 'pages', 'pob', 'screen', 'signin', 'web']
-/** Whether a change has to be tested on Windows: it reaches such a module, or one of its files is for Windows only or has tests for it. */
-export function needsWindows (files, tests, read = f => { try { return fs.readFileSync(path.join(native, '../..', f), 'utf8') } catch { return '' } }) {
-  return tests.some(m => ON_WINDOWS.includes(m)) || files.some(f => f.startsWith(PREFIX) && f.endsWith('.rs') && (/\/win(dows)?(\.rs$|\/)/.test(f) || /^#!\[cfg\(windows\)\]|cfg\(all\(test, windows\)\)|^#\[cfg\(windows\)\]\r?\n(pub(\(crate\))? )?mod \w+ \{/m.test(read(f))))
+/** The modules a change has to have tested on Windows: it reaches one with such tests, or one of its files is for Windows only or has tests for it. */
+export function onWindows (files, tests, read = f => { try { return fs.readFileSync(path.join(native, '../..', f), 'utf8') } catch { return '' } }) {
+  const own = files.filter(f => f.startsWith(PREFIX + 'crates/') && f.endsWith('.rs') && (/\/win(dows)?(\.rs$|\/)/.test(f) || /^#!\[cfg\(windows\)\]|cfg\(all\(test, windows\)\)|^#\[cfg\(windows\)\]\r?\n(pub(\(crate\))? )?mod \w+ \{/m.test(read(f)))).map(f => f.slice(PREFIX.length).split('/')[1])
+  return [...new Set([...tests.filter(m => ON_WINDOWS.includes(m)), ...own])]
 }
 
 /** What a change picks, and of that what passed already (`was`: the files as they are now) and nothing since could change. */
@@ -200,8 +211,8 @@ export function picked (argv, all, was) {
   const at = c => execFileSync('git', ['show', `${c}:${PREFIX}Cargo.lock`], { cwd: native, encoding: 'utf8', maxBuffer: 1 << 28 })
   const since = (files, base) => files.includes(PREFIX + 'Cargo.lock') ? newVersions(at(base), argv.includes('--commit') ? at(argv[argv.indexOf('--commit') + 1]) : fs.readFileSync(path.join(native, 'Cargo.lock'), 'utf8')) : undefined
   const outside = since(files, base), a = affected(files, all, outside)
-  const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was) : new Set()
-  return { a, outside, done }
+  const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was, Object.keys(all)) : new Set()
+  return { files, a, outside, done }
 }
 
 async function main (argv) {

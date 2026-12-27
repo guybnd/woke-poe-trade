@@ -4,14 +4,17 @@ name: Native release
 # It publishes nothing: that is a person's step on their own PC, with the words
 # (spike/native/packaging/release/rollout.mjs).
 #
-# By itself, when something lands on a native-release... branch: the version that notes.md names is
-# built ahead, so it is ready before anybody says go. The files wait in a draft release named
-# native-ahead-<version>, which only who may write to the repository can see. A commit with
-# [skip ci] in its message starts nothing. If notes.md still names a version that is out, only the
-# tests run.
+# It starts only when somebody asks for a release, once per release. A push or a merge starts nothing.
 #
-# By hand: a dry run builds, checks, prints the checksums and keeps nothing. With the words
-# "publish native <version>" typed in, it keeps the files with the run.
+#   gh workflow run native-release.yml --ref native-release-prep -f words="publish native <version>"
+#
+# Nothing else should run beside a release: GitHub gives this account about 20 machines at once, a release
+# takes 11 of them, and whatever finds none waits.
+#
+# With those words the files wait in a draft release named native-ahead-<version>, which only who may
+# write to the repository can see. Without them it is a dry run: it builds, checks, prints the
+# checksums and keeps nothing. The version is the one notes.md names, and the one before it is what
+# players have now, unless others are typed in.
 #
 # A file gets GitHub's record of who built it (gh attestation verify <file> -R guybnd/woke-poe-trade)
 # only when all tests passed, and rollout.mjs puts nothing out without that record. So a failed test
@@ -21,29 +24,33 @@ name: Native release
 # Master has a small file of this name that only refuses: GitHub starts by hand only what has a
 # file there, and then runs the chosen branch's own.
 on:
-  push:
-    branches: ['native-release*']
   workflow_dispatch:
     inputs:
-      version:
-        description: Version, 2.0.0 or later (native's own numbers)
-        required: true
-      before:
-        description: The native version before it (empty for the very first)
-        required: false
-        default: ''
       words:
         description: Empty for a dry run. For a build that may go out, "publish native <version>"
+        required: false
+        default: ''
+      version:
+        description: Version, 2.0.0 or later (empty for the one notes.md names)
+        required: false
+        default: ''
+      before:
+        description: The native version before it (empty for the one players have now)
         required: false
         default: ''
 
 permissions:
   contents: read
 
-# Ahead: only the newest commit of a branch counts. One started by hand is never cut off.
+# One at a time per branch, and a newer one never cuts off one that is going.
 concurrency:
-  group: native-release${{ github.event_name == 'push' && format('-{0}', github.ref) || '' }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  group: native-release-${{ github.ref }}
+  cancel-in-progress: false
+
+# A download of the code that stands still for a minute is given up and tried again: one stood for 10.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
 
 jobs:
   asked:
@@ -53,7 +60,6 @@ jobs:
     outputs:
       version: ${{ steps.asked.outputs.version }}
       before: ${{ steps.asked.outputs.before }}
-      build: ${{ steps.asked.outputs.build }}
       publish: ${{ steps.asked.outputs.publish }}
     env:
       GH_TOKEN: ${{ github.token }}
@@ -68,31 +74,30 @@ jobs:
         sparse-checkout: spike/native/packaging/release
     - id: asked
       run: |
-        build=yes publish=no
-        if [ "$GITHUB_EVENT_NAME" = push ]; then
-          VERSION=$(sed -nE '1s/^\*\*Version ([0-9.]+), made for .*/\1/p' spike/native/packaging/release/notes.md)
-          BEFORE=$(gh api "repos/$GH_REPO/contents/native.json?ref=native-feed" -H 'Accept: application/vnd.github.raw' --jq .version)
-          publish=yes
-        fi
+        publish=no
+        [ -n "$VERSION" ] || VERSION=$(sed -nE '1s/^\*\*Version ([0-9.]+), made for .*/\1/p' spike/native/packaging/release/notes.md)
+        [ -n "$BEFORE" ] || BEFORE=$(gh api "repos/$GH_REPO/contents/native.json?ref=native-feed" -H 'Accept: application/vnd.github.raw' --jq .version)
         number='^([2-9]|[1-8][0-9])\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
         [[ "$VERSION" =~ $number ]] || { echo "::error::\"$VERSION\" isn't one of native's numbers"; exit 1; }
-        [[ -z "$BEFORE" || "$BEFORE" =~ $number ]] || { echo "::error::\"$BEFORE\" isn't one of native's numbers"; exit 1; }
-        if [ "$GITHUB_EVENT_NAME" = push ]; then
-          tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION" --jq "[.[] | select(.ref == \"refs/tags/v$VERSION\")] | length")
-          if [ "$tag" != 0 ]; then echo "::notice::$VERSION is out already, so only the tests run. Name the next version in notes.md to have it built."; build=no publish=no; fi
-        elif [ -z "$WORDS" ]; then echo "A dry run: nothing is published or kept."
+        [[ "$BEFORE" =~ $number ]] || { echo "::error::\"$BEFORE\" isn't one of native's numbers"; exit 1; }
+        [ "$VERSION" != "$BEFORE" ] || { echo "::error::Players have $VERSION already. Name the next version in notes.md, or type one in"; exit 1; }
+        if [ -z "$WORDS" ]; then echo "A dry run: nothing is published or kept."
         else
           [ "$WORDS" = "publish native $VERSION" ] || { echo "::error::Those aren't the words. Leave them empty for a dry run."; exit 1; }
           [[ "$GITHUB_REF" == refs/heads/native-release* ]] || { echo "::error::Only a native-release branch is built to go out"; exit 1; }
+          tag=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION" --jq "[.[] | select(.ref == \"refs/tags/v$VERSION\")] | length")
+          [ "$tag" = 0 ] || { echo "::error::$VERSION is out already. Name the next version in notes.md"; exit 1; }
           publish=yes
         fi
-        { echo "version=$VERSION"; echo "before=$BEFORE"; echo "build=$build"; echo "publish=$publish"; } | tee -a "$GITHUB_OUTPUT"
+        { echo "version=$VERSION"; echo "before=$BEFORE"; echo "publish=$publish"; } | tee -a "$GITHUB_OUTPUT"
 
   build:
     needs: asked
-    if: needs.asked.outputs.build == 'yes'
     runs-on: windows-2022
     timeout-minutes: 240
+    permissions:
+      contents: read
+      actions: read
     outputs:
       sums: ${{ steps.sums.outputs.sums }}
     defaults:
@@ -133,12 +138,27 @@ jobs:
       run: npm ci --ignore-scripts --no-audit --no-fund
       working-directory: renderer
     - name: Build and check every file
-      run: spike/native/packaging/release/make.sh "$VERSION" "$RUNNER_TEMP/release" $BEFORE
+      env:
+        TOKEN: ${{ github.token }}
+      run: |
+        token=$TOKEN; unset TOKEN
+        # "parts" is long done by the time the app is compiled. Fetched beside it; make.sh waits for "ready".
+        ( for _ in {1..240}; do
+            if GH_TOKEN=$token gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n parts -D "$RUNNER_TEMP/parts" 2> /dev/null; then touch "$RUNNER_TEMP/parts/ready"; break; fi
+            rm -rf "$RUNNER_TEMP/parts"
+            # That machine found something wrong: the compile here is for nothing, so it ends now.
+            if [ "$(GH_TOKEN=$token gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name == "The page and the starter") | .conclusion' 2> /dev/null)" = failure ]; then
+              echo "::error::Stopped: \"The page and the starter\" failed, see there"
+              MSYS_NO_PATHCONV=1 taskkill /F /IM cargo.exe /IM rustc.exe > /dev/null 2>&1; break; fi
+            sleep 15
+          done ) &
+        unset token
+        WOKE_PARTS="$RUNNER_TEMP/parts" spike/native/packaging/release/make.sh "$VERSION" "$RUNNER_TEMP/release" $BEFORE
     - id: sums
       run: |
         cat "$RUNNER_TEMP/release/SHA256SUMS.txt"
         { echo 'sums<<END'; grep -E '\.(exe|pack)$' "$RUNNER_TEMP/release/SHA256SUMS.txt"; echo END; } >> "$GITHUB_OUTPUT"
-    # Never in a dry run: whoever can see this page could take the setup from it. Built ahead, it is
+    # Never in a dry run: whoever can see this page could take the setup from it. Otherwise it is
     # taken off this page again at once: "keep", then "clear".
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       if: needs.asked.outputs.publish == 'yes'
@@ -146,14 +166,43 @@ jobs:
         name: native-release
         path: ${{ runner.temp }}/release
         if-no-files-found: error
-        retention-days: ${{ github.event_name == 'push' && 1 || 14 }}
+        retention-days: 1
 
-  # Built ahead: from this run's page, which everybody can see, into a draft, which nobody else can.
+  # The page, the starter and the packer: a second machine makes them while "build" compiles the app, also
+  # from nothing. Off the public page again with the rest: "clear".
+  parts:
+    name: The page and the starter
+    needs: asked
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - *ends
+    - *code
+    - *node
+    - *rust
+    - *packages
+    # It also makes and checks a whole release around a stand-in for the app, and throws that away: what is wrong
+    # beside the app turns this red within minutes. "build" makes the same checks again on the real one.
+    - run: spike/native/packaging/release/make.sh parts "$RUNNER_TEMP/parts" "$VERSION" $BEFORE
+      env:
+        VERSION: ${{ needs.asked.outputs.version }}
+        BEFORE: ${{ needs.asked.outputs.before }}
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: parts
+        path: ${{ runner.temp }}/parts
+        if-no-files-found: error
+        retention-days: 1
+
+  # From this run's page, which everybody can see, into a draft, which nobody else can.
   # It runs nothing of the branch: it only moves files.
   keep:
     name: Into a draft
     needs: [asked, build]
-    if: github.event_name == 'push'
+    if: needs.asked.outputs.publish == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -180,11 +229,11 @@ jobs:
           --notes "Built from $GITHUB_SHA by $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID. Never publish this draft: rollout.mjs makes the release from its files. It may go out only if that run's tests passed." release/*
         while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done < old.txt
 
-  # Also when "keep" failed or a newer push ended this run: nothing of a build ahead stays on a public page.
+  # Also when "keep" failed or somebody ended this run: nothing of the build stays on a public page.
   clear:
     name: Off the public page
-    needs: [asked, build, keep]
-    if: always() && github.event_name == 'push' && needs.build.result != 'skipped'
+    needs: [asked, build, parts, keep]
+    if: always() && needs.build.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -198,17 +247,27 @@ jobs:
         while read -r id; do gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id"; done < left.txt
 
   # Every test there is, with the release's own toolchain. A new module is in "rest" by itself.
+  # Nothing is kept from one release to the next. Nine copies of the libraries took 4.5 of the 10 GB that GitHub
+  # has room for, and it threw out the one every feature's check starts from. They saved the tests about 10
+  # minutes, and a release few or none: the players' build beside them takes about as long.
   tests:
     name: Tests, ${{ matrix.name }}
+    needs: asked
     strategy:
       fail-fast: false
       matrix:
-        name: [price, loot, app, tools, windows, rest]
+        name: [price, loot, setup, tools, reads, windows, search, app, rest]
     runs-on: windows-2022
-    timeout-minutes: 90
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
+    env:
+      TRIPLE: x86_64-pc-windows-gnullvm
+      CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER: x86_64-w64-mingw32-clang
+      # Each machine compiles once and is gone: nothing to go on from, and no debugger.
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: 'false'
     steps:
     - *ends
     - *code
@@ -218,32 +277,40 @@ jobs:
     - run: node tools/assets/pack.mjs
       working-directory: spike/native
     - run: node --test tools/affected.test.mjs tools/join.test.mjs tools/keep-dates.test.mjs tools/turn.test.mjs tools/warm.test.mjs
-      if: matrix.name == 'rest'
+      if: matrix.name == 'price'
       working-directory: spike/native
     # The answers the tests compare with were recorded in this time zone.
     - run: tzutil /s "AUS Eastern Standard Time"
       shell: cmd
-    - run: |
+    - name: Which modules
+      run: |
         which=()
         case $GROUP in
-          rest) which=(--workspace); for m in $PRICE $LOOT $APP $TOOLS $WINDOWS; do which+=(--exclude "woke-$m"); done ;;
+          rest) which=(--workspace); for m in $PRICE $LOOT $SETUP $TOOLS $READS $WINDOWS $SEARCH $APP; do which+=(--exclude "woke-$m"); done ;;
           app) which=(-p woke-app --bin woke-app) ;;
           *) list=${GROUP^^}; for m in ${!list}; do which+=(-p "woke-$m"); done ;;
         esac
-        cargo test --locked --no-fail-fast --target x86_64-pc-windows-gnullvm "${which[@]}"
-      working-directory: spike/native
+        echo "WHICH=${which[*]}" | tee -a "$GITHUB_ENV"
       env:
         GROUP: ${{ matrix.name }}
         PRICE: core price net panel settings base pages
         LOOT: loot filter-ui live
+        SETUP: setup signin install background web
+        TOOLS: market campaign challenges craft net-worth trades
+        READS: reads mechanics regex-library scrying map-mods searches jewels
+        WINDOWS: atlas boss-runs sessions builds
+        SEARCH: search search-box settings-window look
         APP: app
-        TOOLS: market campaign challenges craft net-worth trades reads mechanics regex-library scrying map-mods searches builds jewels
-        WINDOWS: atlas boss-runs sessions search search-box settings-window look
-        CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER: x86_64-w64-mingw32-clang
+    - name: Compile the tests
+      run: cargo test --locked --no-run --target "$TRIPLE" $WHICH
+      working-directory: spike/native
+    - name: Run the tests
+      run: cargo test --locked --no-fail-fast --target "$TRIPLE" $WHICH
+      working-directory: spike/native
 
   # The record that GitHub built these files. Only when every test passed.
   sign:
-    needs: [asked, build, tests]
+    needs: [asked, build, parts, tests]
     if: needs.asked.outputs.publish == 'yes' && startsWith(github.ref, 'refs/heads/native-release')
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -1,14 +1,18 @@
 //! A summary that a tool puts up over the middle of the game by itself, for a
 //! few seconds: one at a time, the newest. It leaves the mouse to the game
-//! until that rests on it, and stays as long as it does. After
+//! until that rests on it for a moment, and stays as long as it does. After
 //! session-story/MapToast.vue. And the thin bars that stand there as long as
 //! their tool says so.
-use super::{Core, Id, REST, Spot};
+use super::{Core, Id, Spot};
 
 /// So long after the mouse left it.
 const LEFT: f64 = 2_500.;
 /// It came up under a mouse that was there already: the next click is meant for what is under it.
 const UNDER: f64 = 400.;
+/// Clicks are its own once the mouse was on it this long: short, or a quick click on it goes to the game.
+const REST: f64 = 100.;
+/// The same with the mouse there first: time enough to see it.
+const SEEN: f64 = 800.;
 
 /// What the tool has in it; the frame, its title and its close button are drawn for it.
 pub struct Popped {
@@ -39,7 +43,7 @@ pub(super) struct Pop {
     pub n: u64,
     since: f64,
     until: f64,
-    /// The mouse was there first, and hasn't left yet.
+    /// The mouse was there first, and hasn't left yet: it goes by itself all the same.
     under: bool,
     /// The mouse is on it: when it takes that.
     rest: Option<f64>,
@@ -54,7 +58,8 @@ impl Core {
     pub(super) fn put_pop(&mut self, id: Id, ms: f64) {
         let now = self.world.now;
         self.pops += 1;
-        self.pop = Some(Pop { id, n: self.pops, since: now, until: now + ms, under: self.over.contains(&Spot::Pop), rest: None, held: false, carried: false, takes: false });
+        let under = self.over.contains(&Spot::Pop);
+        self.pop = Some(Pop { id, n: self.pops, since: now, until: now + ms, under, rest: under.then_some(now + SEEN), held: false, carried: false, takes: false });
     }
     pub(super) fn end_pop(&mut self, id: Id) { if self.pop.as_ref().is_some_and(|p| p.id == id) { self.shut_pop() } }
     pub fn shut_pop(&mut self) { self.pop = None; self.over.remove(&Spot::Pop); }
@@ -71,11 +76,14 @@ impl Core {
             (p.under, p.held, p.rest, p.takes) = (false, false, None, false);
         } else if !p.held && !p.under {
             // With the overlay open the mouse is ours anyway, and moves only over what is there.
-            if !active && now - p.since < UNDER { p.under = true; return }
+            if !active && now - p.since < UNDER { (p.under, p.rest) = (true, Some(now + SEEN)); return }
             (p.held, p.rest) = (true, Some(now + REST));
         }
     }
-    pub(super) fn pop_next(&self) -> Option<f64> { self.pop.as_ref().and_then(|p| if p.held || p.carried { p.rest } else { Some(p.until).filter(|t| t.is_finite()) }) }
+    pub(super) fn pop_next(&self) -> Option<f64> { self.pop.as_ref().and_then(|p| {
+        let ends = Some(p.until).filter(|t| t.is_finite() && !p.held && !p.carried);
+        p.rest.into_iter().chain(ends).min_by(f64::total_cmp)
+    }) }
     pub(super) fn pop_tick(&mut self) {
         let now = self.world.now;
         let Some(p) = &mut self.pop else { return };
@@ -85,6 +93,8 @@ impl Core {
     pub(super) fn carry_pop(&mut self, on: bool) {
         let Some(p) = &mut self.pop else { return };
         p.carried = on;
+        // Whoever drags it has seen it: it stays as long as the mouse does.
+        if on && std::mem::take(&mut p.under) { p.held = true }
         if !on { self.pop_mouse() }
     }
     /// Those up now.

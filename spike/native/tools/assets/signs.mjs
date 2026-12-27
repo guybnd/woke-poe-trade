@@ -1,4 +1,4 @@
-// Draws the map search's own signs into renderer/public/images/maps/sign-*.png:
+// Draws the map search's two own signs (its numbers' other pictures, num-*.png, are game items) into renderer/public/images/maps/sign-*.png:
 // `node tools/assets/signs.mjs`, or with a file name one sheet of all, to look at.
 // Drawn on a grid of 16, saved at 32, so a screen at 100% or 200% shows each line whole.
 import fs from 'node:fs'
@@ -6,29 +6,10 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 
-const GEM = 'M5 2.5H11L14.5 6.5 8 14 1.5 6.5Z'
-const STONE = 'M5 1.5H11L14 5V11L11 14.5H5L2 11V5Z'
-const HEART = 'M8 14C2.5 10.2 1.4 7.6 1.4 5.6 1.4 1.8 6.4 1.2 8 4.6 9.6 1.2 14.6 1.8 14.6 5.6 14.6 7.6 13.5 10.2 8 14Z'
-const SKULL = 'M4 7.4C4 4.8 5.6 3.8 8 3.8 10.4 3.8 12 4.8 12 7.4V10L10.4 11.4V14.2H5.6V11.4L4 10Z'
-const BACK = 'M3.8 14C3.8 8.4 12.2 8.4 12.2 14Z'
-const FOLDED = 'M1.6 4L6 2.2 10 4 14.4 2.2V12L10 13.8 6 12 1.6 13.8Z'
-const CARD = 'M6.4 4.6H13.6V14.4H6.4Z'
 const MARK = 'M4 1.8H12V14.2L8 10.8 4 14.2Z'
-const TOP = 'M8 1.8L14.4 5.2 8 8.6 1.6 5.2Z'
 /** `tint`: filled faintly, `full`: filled, `line`: drawn. A circle is [x, y, radius]. */
 const SIGNS = {
-  rarity: { tint: [GEM], line: [GEM, 'M1.5 6.5H14.5', 'M5.4 6.5L8 14 10.6 6.5'] },
-  pack: { tint: [BACK, [8, 5, 2.3]], line: [BACK, [8, 5, 2.3], 'M1 12.4C1 10.8 1.6 9.9 2.8 9.6', 'M15 12.4C15 10.8 14.4 9.9 13.2 9.6'], full: [[2.9, 6.9, 1.4], [13.1, 6.9, 1.4]] },
-  waystones: { tint: [STONE], line: [STONE, 'M8 4.4V11.6', 'M5.6 6.8L8 4.4 10.4 6.8', 'M6 9.6H10'] },
-  monsters: { tint: [SKULL], line: [SKULL, 'M4.3 6C1.8 5.6 1 3.8 1.4 1.4 2.4 3 3.8 3.8 5.6 4', 'M11.7 6C14.2 5.6 15 3.8 14.6 1.4 13.6 3 12.2 3.8 10.4 4', 'M8 12.2V14'], full: [[6.3, 8.1, 1.05], [9.7, 8.1, 1.05]] },
   effect: { line: ['M2.8 8.2L8 3 13.2 8.2', 'M2.8 13.2L8 8 13.2 13.2'], thick: 1.8 },
-  revives: { tint: [HEART], line: [HEART, 'M8 6.6V10.6', 'M6 8.6H10'] },
-  drops: { line: ['M8 1.4V9.2', 'M4.6 6.2L8 9.6 11.4 6.2', 'M1.8 9.6V14H14.2V9.6'], thick: 1.6 },
-  quant: { tint: [TOP], line: [TOP, 'M1.6 8.4L8 11.8 14.4 8.4', 'M1.6 11.4L8 14.8 14.4 11.4'] },
-  currency: { tint: [[6.2, 6.2, 4.6]], line: [[6.2, 6.2, 4.6], 'M12.2 6C15 7.4 15.4 11 13.4 13 11.4 15 8 14.8 6.6 12.4'], full: ['M6.2 3.8L8.2 6.2 6.2 8.6 4.2 6.2Z'] },
-  maps: { tint: [FOLDED], line: [FOLDED, 'M6 2.2V12', 'M10 4V13.8'] },
-  cards: { tint: [CARD], line: [CARD, 'M4.6 12.4L1.8 3.4 8.8 1.4 9.4 3'], full: ['M10 7.2L11.8 9.5 10 11.8 8.2 9.5Z'] },
-  threads: { line: ['M3 2.2H13', 'M3 13.8H13', 'M5 2.2V13.8', 'M11 2.2V13.8', 'M5 6.4L11 4.8', 'M5 9.1L11 7.5', 'M5 11.8L11 10.2'], thick: 1.2 },
   saved: { tint: [MARK], line: [MARK] },
 }
 

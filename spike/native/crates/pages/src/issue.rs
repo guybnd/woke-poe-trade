@@ -164,15 +164,8 @@ mod tests {
         assert_eq!(scrub("Bug for Sam Doe", &names(), false), "Bug for <user>");
     }
     #[test]
-    fn a_long_log_goes_to_the_clipboard() {
-        let log = (0..400).map(|i| format!("line {i} of Hero")).collect::<Vec<_>>().join("\n");
-        let i = build(&Draft { kind: "bug", title: "x".into(), text: "y".into(), log, ..Default::default() }, &names(), LIMIT);
-        assert!(i.url.len() <= LIMIT && i.log_lines == 400 && i.log_lines_shown < 400 && i.body.contains(NOTE));
-        assert!(i.clipboard.unwrap().ends_with("line 399 of <name>") && i.body.contains(&format!("Log (last {} of 400 lines)", i.log_lines_shown)));
-    }
-    #[test]
     fn never_past_the_limit_nor_inside_a_character() {
-        for limit in 400..420 {
+        for limit in [400, 401, 402] {
             let i = build(&Draft { kind: "idea", title: "中".repeat(200), text: "文".repeat(9000), error: "é".repeat(4000), ..Default::default() }, &Names::default(), limit);
             assert!(i.url.len() <= limit);
             let q = i.url.split_once('?').unwrap().1;

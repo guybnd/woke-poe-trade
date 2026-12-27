@@ -48,9 +48,7 @@ fn waystone_ratings() {
     let kept = |mods: &[(&str, f64)], unknown: &[&str]| Run { mods: mods.iter().map(|(m, r)| Mod { matcher: m.to_string(), roll: Some(*r) }).collect(), unknown: unknown.iter().map(|u| u.to_string()).collect(), ..Run::default() };
     let of = |run: &Run, all: Option<&WaystoneMods>, now: Ratings| { let mut set = MapMods::default(); set.poe2.waystone.ratings = now; of_run(Some(run), true, Some(&set), Some(&data), all).rated };
 
-    let mut now = MapMods::default().poe2.waystone.ratings;
-    now.0.retain(|r| r.0 != "#% more Monster Life");
-    now.0.push(("#% more Monster Life".into(), Rating::Deadly));
+    let now = Ratings::of([("Players have #% less Recovery Rate of Life and Energy Shield", Rating::Warn), ("#% more Monster Life", Rating::Deadly)]);
     let r = of(&kept(&[("Players have #% less Recovery Rate of Life and Energy Shield", 40.), ("#% more Monster Life", 22.)], &["+26% to Monster Critical Damage Bonus", "Something new"]), Some(&all), now);
     assert_eq!(r.iter().map(|r| (&*r.text, r.rating)).collect::<Vec<_>>(), [
         ("22% more Monster Life", Rating::Deadly), ("Players have 40% less Recovery Rate of Life and Energy Shield", Rating::Warn), ("+26% to Monster Critical Damage Bonus", Rating::Ok), ("Something new", Rating::Ok),

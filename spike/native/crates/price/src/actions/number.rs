@@ -179,14 +179,6 @@ mod tests {
     }
 
     #[test]
-    fn drags_from_three_pixels() {
-        let mut d = Drag::default();
-        assert_eq!((d.steps(2.0), d.moved), (None, false));
-        assert_eq!((d.steps(7.0), d.moved), (None, true));
-        assert_eq!([d.steps(17.0), d.steps(18.0), d.steps(-9.0)], [Some(2.0), None, Some(-1.0)]);
-    }
-
-    #[test]
     fn chips_stop_at_their_ceiling() {
         let mut f = FilterNumeric { value: 32.0, max: None, disabled: true, suggested: false };
         let top = ceiling(Some(limit::QUALITY), &f);

@@ -29,6 +29,16 @@ compiles () {
 from=$(date +%s)
 ( compiles; echo "$? $(( $(date +%s) - from ))" > /tmp/check-$name.code ) & compiling=$!
 
+whole () {
+  wait $compiling
+  read -r windows took < /tmp/check-$name.code
+  if [ "$windows" = 0 ]; then echo "  windows  $(printf %5d "$took") s  the whole app and all tests compile"; return 0; fi
+  grep -E '^error' -A12 /tmp/check-$name.windows | head -120 || tail -20 /tmp/check-$name.windows
+  echo "FAILED: it doesn't compile for Windows ($took s)"; return 1
+}
+# Every test passed before, and nothing since could change one: no need to wait for a folder.
+case " $* " in *" --compile "*) whole; exit;; esac
+
 # Whichever is free first.
 said=; while :; do
   for here in $work/native-tests $work/native-tests-2; do exec 9> $here.lock; flock -n 9 && break 2; done
@@ -36,18 +46,15 @@ said=; while :; do
 done
 [ -d $here ] || git -C $repo worktree add -q --detach $here "$commit"
 cd $here && git checkout -q --detach -f "$commit" && cd spike/native && rm -rf out/check || exit 3
-if [ ! -d out/assets/fonts ] || ! cmp -s $here/renderer/package-lock.json out/assets.lock; then
-  $work/heavy bash -c 'cd ../../renderer && npm ci --ignore-scripts --no-audit --no-fund > /dev/null && cd ../spike/native && node tools/assets/pack.mjs > /dev/null' && cp $here/renderer/package-lock.json out/assets.lock
+mkdir -p out
+if ! cmp -s $here/renderer/package-lock.json out/assets.lock; then
+  $work/heavy bash -c 'cd ../../renderer && npm ci --ignore-scripts --no-audit --no-fund > /dev/null' && cp $here/renderer/package-lock.json out/assets.lock
 fi
+# New art too, else it is blank in the pictures.
+node tools/assets/pack.mjs --if-changed > /dev/null
 WOKE_CHECK_AWAY=1 $work/heavy --gb 6 node tools/check.mjs --base "$base" --no-check "$@"
 code=$?
-wait $compiling
-read -r windows took < /tmp/check-$name.code
-if [ "$windows" = 0 ]; then echo "  windows  $(printf %5d "$took") s  the whole app and all tests compile"
-else
-  grep -E '^error' -A12 /tmp/check-$name.windows | head -120 || tail -20 /tmp/check-$name.windows
-  echo "FAILED: it doesn't compile for Windows ($took s)"; [ $code = 0 ] && code=1
-fi
+whole || { [ $code = 0 ] && code=1; }
 [ -d out/check ] && tar -C out/check -c . >&3
 # Over 60 GB it starts afresh, so it never fills the disk.
 for t in $repo $here; do

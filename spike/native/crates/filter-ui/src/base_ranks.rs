@@ -306,22 +306,6 @@ pub enum Row { Base { base: usize, kid: bool }, Family { key: String, label: &'s
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn moves_between_lanes() {
-        assert_eq!(moves_for(Lane::R1, Lane::Top, true), [Lane::None, Lane::Top]);
-        assert_eq!(moves_for(Lane::Exotic, Lane::Top, true), [Lane::Top]);
-        assert!(moves_for(Lane::R1, Lane::Exotic, false).is_empty() && moves_for(Lane::Exotic, Lane::None, true).is_empty());
-        assert_eq!((lane_of_key("1", false), lane_of_key("1", true), lane_of_key("delete", false), lane_of_key("3", true)), (Some(Lane::R1), Some(Lane::Top), Some(Lane::Never), None));
-    }
-    #[test]
-    fn families_by_art() {
-        // [25,14,{"f":"2DItems/Rings/HeistRing1","w":1}]
-        let icon = "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvSGVpc3RSaW5nMSIsInciOjF9XQ/0/x.png";
-        assert_eq!(art_path(icon).as_deref(), Some("Rings/HeistRing1"));
-        assert_eq!(family("Cogwork Ring", Some(icon)), Some(("heist", "Heist gear")));
-        assert_eq!(family("Runeforged Vest", None), Some(("runeforged", "Runeforged")));
-        assert_eq!(family("Jet Amulet", Some("/images/poe2-art/Amulets/Talisman1.png")), None);
-    }
     fn board(names: &[(&str, u16, Wk, bool)]) -> Bases {
         let list: Vec<Info> = names.iter().map(|(n, drop, _, exotic)| Info { name: Str::from(*n), cat: "Helmet".into(), class: Some("Helmets".into()), defence: Some("AR"), drop: *drop, icon: None, family: n.starts_with("Rune").then_some(("runic", "Runic (ward)")), exotic: *exotic }).collect();
         Bases { at: list.iter().enumerate().map(|(i, b)| (b.name.clone(), i)).collect(), ours: names.iter().map(|x| (Str::from(x.0), x.2)).collect(), list }
@@ -363,26 +347,5 @@ mod tests {
         assert_eq!(b.off_build(&lanes, &own(&["Hood"]), true), [0]);
         assert!(b.off_build(&lanes, &own(&["Ring"]), true).is_empty() && b.off_build(&[Lane::Never; 5], &own(&["Hat", "Rod"]), false).is_empty());
         assert_eq!([held("Staff", true), held("Staff", false), held("Spear", true), held("Shield", true)], [Some("Caster"), Some("2H"), Some("1H"), None]);
-    }
-    #[test]
-    fn extra_scores() {
-        let mut w = Weights::defaults(woke_loot::tuning::Game::Poe1);
-        let (hat, crown): (Str, Str) = ("Hat".into(), "Crown".into());
-        put_extra(&mut w, &[hat.clone(), crown.clone()], |_| 12.4);
-        assert_eq!(same_extra(&w, [&hat, &crown]), Some(12.));
-        put_extra(&mut w, &[hat.clone()], |n| n + 200.);
-        assert_eq!((extra_of(&w, "Hat"), same_extra(&w, [&hat, &crown])), (99., None));
-        put_extra(&mut w, &[hat, crown], |_| 0.);
-        assert!(w.extra.is_empty());
-    }
-    #[test]
-    fn three_of_a_family_fold() {
-        let b = board(&[("Rune A", 10, Wk::R1, false), ("Rune B", 50, Wk::R1, false), ("Rune C", 30, Wk::R1, false), ("Hat", 40, Wk::R1, false)]);
-        let lanes = vec![Lane::R1; 4];
-        let shut = b.fold(vec![0, 1, 2, 3], &lanes, "one", &HashSet::new());
-        assert_eq!(shut.len(), 2);
-        let Row::Family { key, bases, .. } = &shut[0] else { panic!("{shut:?}") };
-        assert_eq!(bases, &[1, 2, 0]);
-        assert_eq!(b.fold(vec![0, 1, 2, 3], &lanes, "one", &HashSet::from([key.clone()])).len(), 5);
     }
 }

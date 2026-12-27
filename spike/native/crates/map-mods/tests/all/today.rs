@@ -16,7 +16,7 @@ use woke_map_mods::token::Search;
 use woke_map_mods::card;
 use woke_price::maps::check::{Verdict, heist_rows};
 use woke_price::maps::poe2::{Tab, WaystoneMods};
-use woke_price::maps::settings::{Goal, Mode, Ratings};
+use woke_price::maps::settings::{Goal, HIGH_VALUE, Mode, Ratings};
 
 fn native() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().find(|p| p.join("goldens").is_dir()).expect("spike folder").to_path_buf() }
 fn public() -> PathBuf { native().join("../../renderer/public") }
@@ -57,7 +57,13 @@ fn entry_line(told: &mut Told, g: &Value, heist: &std::collections::HashMap<Stri
     entry::fill(&mut w, Some(&Old { check: &g["check"], heist }));
     told.hold("entry", w.clone(), &g["now"]);
     entry::fill_poe2(&mut w);
-    told.hold("its PoE 2 part", w["poe2"].clone(), &g["poe2"]);
+    // The old app rated two waystone mods Care for everybody. Here nothing is rated until the player does it.
+    let mut today = g["poe2"].clone();
+    if g["entry"]["poe2"]["waystone"].is_null() {
+        let r = today["waystone"]["ratings"].as_object_mut().unwrap();
+        for two in ["#% maximum Player Resistances", "Players have #% less Recovery Rate of Life and Energy Shield"] { assert_eq!(r.remove(two), Some(json!("warn"))) }
+    }
+    told.hold("its PoE 2 part", w["poe2"].clone(), &today);
     let once = w.clone();
     entry::fill(&mut w, Some(&Old { check: &g["check"], heist }));
     entry::fill_poe2(&mut w);
@@ -158,9 +164,17 @@ fn poe2() {
             let mut w = window(&json!({ "id": 1, "name": "D" }));
             w["poe2"] = g["set"].clone();
             let c = card::waystone(g["text"].as_str().unwrap(), &mods, &Entry::new(w).unwrap()).unwrap();
+            // The old app rated no tablet mod by itself. Here the High value ones are Good until the player says otherwise.
+            let mut today = g["mods"].clone();
+            if c.tab == Tab::Tablet {
+                for m in today.as_array_mut().unwrap() {
+                    let high = m[1].as_str().is_some_and(|k| HIGH_VALUE.contains(&k) && g["set"]["tablet"]["ratings"][k].is_null());
+                    if high { assert_eq!(m[2], "ok"); m[2] = json!("good") }
+                }
+            }
             let facts = [g["base"].as_str().filter(|b| g["name"] != **b).unwrap_or("").to_owned(), g["uses"].as_f64().map_or(String::new(), |n| format!("{n} {} left", if n == 1. { "use" } else { "uses" }))];
             told.hold(&g["card"], json!([c.tab == Tab::Tablet, c.name, c.facts, verdict(c.verdict), c.headline, c.lines.iter().map(|l| json!([l.text, l.family.as_ref().map(|f| f.key()), l.rating])).collect::<Vec<_>>(), c.mins.iter().map(|m| json!([m.0.key(), m.1, c.value(m.0), c.meets(m.0)])).collect::<Vec<_>>()]),
-                &json!([g["text"].as_str().unwrap().contains("Tablet"), g["name"], facts.iter().filter(|f| !f.is_empty()).cloned().collect::<Vec<_>>().join(" · "), g["verdict"], g["headline"], g["mods"], g["mins"]]));
+                &json!([g["text"].as_str().unwrap().contains("Tablet"), g["name"], facts.iter().filter(|f| !f.is_empty()).cloned().collect::<Vec<_>>().join(" · "), g["verdict"], g["headline"], today, g["mins"]]));
         } else { entry_line(&mut told, &g, &Default::default()) }
     }
     told.end(140);
