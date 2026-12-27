@@ -586,8 +586,8 @@ const window = {
     of('map-and-item-strips', 60, "A map's mods and warnings stand over its check, each with its texts.", 'Whether each warning is the right one.', async (c, finds, ctx) => {
       const { p } = ctx
       for (const [what, file, need, over] of ctx.game === 1
-        ? [['a deadly map', 'items/map-rare-t16-deadly.txt', ['map-head', 'goal-0', 'map-mod-0', 'map-mod-3'], 'map-mod-text-0'], ['an Originator map', 'items/map-originator-t16.txt', ['map-head', 'map-mod-0', 'map-mod-2'], 'map-mod-text-0']]
-        : [['a corrupted waystone', 'poe2/RareWaystoneT15Corrupted.txt', ['headline', 'number-0', 'line-0'], 'line-0'], ['a tablet', 'poe2/TabletRareRemnant.txt', ['headline'], 'headline']]) {
+        ? [['a deadly map', 'items/map-rare-t16-deadly.txt', ['map-head', 'farm-0', 'map-mod-0', 'map-mod-3', 'add-map-mod'], 'map-mod-text-0'], ['an Originator map', 'items/map-originator-t16.txt', ['map-head', 'map-mod-0', 'map-mod-2'], 'map-mod-text-0']]
+        : [['a corrupted waystone', 'poe2/RareWaystoneT15Corrupted.txt', ['headline', 'farm-0', 'map-mod-0', 'add-map-mod'], 'map-mod-text-0'], ['a tablet', 'poe2/TabletRareRemnant.txt', ['headline'], 'headline']]) {
         await c.window(file)
         for (const n of need) finds.check(`${what} has its ${n}`, p.place(O, n))
         const box = p.place(O, need[0])
@@ -597,6 +597,38 @@ const window = {
         await c.rest()
       }
     }),
+    of('map-and-item-strips/by-name', 90, 'A map or waystone picked in Ctrl + Space opens on its search box with nothing asked but the tier. A farming button ticks numbers; the list of mods stays open while one goes to Must have and one to Never; the search asks for all of it.', 'Which numbers a button should tick.', async (c, finds, ctx) => {
+      const { p } = ctx
+      const name = ctx.game === 1 ? 'Map' : 'Waystone (Tier 15)'
+      await openSearch(p, name)
+      const row = () => searchRow(p, name)
+      if (!await p.wait(row, 6000)) throw new NotReached(`the search has no row ${name}`)
+      await p.click(middle(row().at))
+      await sleep(250)
+      await p.key('Enter')
+      if (!finds.check('Enter opens its search box', await p.at(O, 'map-board', 8000))) return
+      await c.quiet()
+      if (p.place(O, 'tour-end')) { await p.tap(O, 'tour-end'); await c.quiet() }
+      finds.check('no mod is picked yet', !p.place(O, 'must-mod-0') && !p.place(O, 'never-mod-0'))
+      await c.tells('a farming button', 'farm-0', /Right-click/)
+      await p.keep('blank')
+      await p.tap(O, 'farm-0')
+      await p.tap(O, 'add-map-mod')
+      if (!finds.check('the list of mods opens', await p.at(O, 'listed-0'))) return
+      const box = i => p.place(O, `listed-set-${i}`)
+      await p.click(middle(box(0)))
+      await c.quiet()
+      finds.check('one goes to Must have, and the list stays', p.place(O, 'must-mod-0') && p.place(O, 'listed-0'))
+      await p.click(middle(box(3)))
+      await c.quiet()
+      finds.check('one goes to Never', p.place(O, 'never-mod-0'))
+      await p.keep('picked')
+      c.mark()
+      const q = await c.search()
+      const of = type => (q?.query?.stats ?? []).filter(g => g.type === type && !g.disabled).flatMap(g => g.filters.filter(f => !f.disabled))
+      finds.check('the search asks for both', of('and').length >= 1 && of('not').length === 1, JSON.stringify(q))
+      finds.check('and for the number', Object.entries(q?.query?.filters?.map_filters?.filters ?? {}).some(([k, v]) => k !== 'map_tier' && v.min > 0), JSON.stringify(q))
+    }, { covers: [] }),
     of('jewel-and-ring-pickers', 60, 'What a jewel or ring can have is picked from a list: typing filters it, a pick goes into the search.', null, async (c, finds, ctx) => {
       const { p } = ctx
       await c.window(ctx.game === 1 ? 'items/unique-forbidden-flame-unnatural-strength.txt' : 'poe2/PrismOfBelief.txt')
@@ -656,7 +688,8 @@ const window = {
       await c.window('poe2/UniqueMageblood.txt')
       await c.list()
       const legacies = q => c.stats(q).filter(f => f.id.startsWith('explicit.stat_264262054|')).map(f => f.id.split('|')[1]).sort().join(',')
-      const was = legacies(c.asked().at(-1)?.query)
+      // Another part may have checked this belt just now: then its answer is shown again and nothing is asked.
+      const was = legacies(await c.search())
       finds.check("the item's own are searched", was.split(',').length === 4, was)
       await p.tap(O, 'legacies-fold')
       if (!finds.check('its list opens', await p.at(O, 'legacy-1'))) return
@@ -1391,6 +1424,59 @@ const down = {
     })
   ]
 }
+/** What one seller asks for three different rings, among sellers with one ring each. In the order the site has them: cheapest first. */
+const THREE = [['Three#1111', 11, 'First Ring'], ['Two#2222', 12, 'Another Ring'], ['Three#1111', 13, 'Second Ring'], ['One#3333', 14, 'Other Ring'], ['Three#1111', 15, 'Third Ring']]
+const COIN = ['chaos', 'exalted']
+/** The trade site's answers: those five, then more sellers with one each. */
+const threeOfOne = (web, game) => {
+  const file = path.join(web, game === 2 ? 'poe2-trade2/fetch-gold-rings.json' : 'http/www.pathofexile.com/api/trade/fetch/_any.json')
+  const one = JSON.parse(fs.readFileSync(file, 'utf8')).result[0]
+  const item = game === 2 ? one.item : { ...one.item, typeLine: 'Gold Ring', baseType: 'Gold Ring', rarity: 'Rare', frameType: 2, identified: true, explicitMods: ['+40 to maximum Life'] }
+  const rows = Array.from({ length: 40 }, (_, i) => THREE[i] ?? [`Single${i}#4444`, 20 + i, `Ring ${i}`])
+  put(file, { result: rows.map(([who, amount, name]) => ({ ...one, item: { ...item, name }, listing: { ...one.listing, price: { ...one.listing.price, amount, currency: COIN[game - 1] }, account: { ...one.listing.account, name: who } } })) })
+}
+const sellers = {
+  name: 'price-check-sellers', page: true, start: 60000,
+  // Also a settings file from before: it still has the switch that is gone.
+  open: open(() => ({ saved: threeOfOne, change: c => { settings(c); widget(c, 'price-check').collapseListings = 'app' } })),
+  parts: [
+    of('seller-row-opens', 90, "A seller with three different listings has one row with their count. A click shows the others, each with its own price and item, and another folds them. Bulk keeps that seller and hides those with one listing.", 'The listings are made up. How the real site answers.', async (c, finds, ctx) => {
+      const { p } = ctx, coin = COIN[ctx.game - 1]
+      await c.window(c.of('ring'))
+      await c.list()
+      /** What the rows ask, from the top. */
+      const asks = () => p.places(O, 'words').filter(a => a[0].startsWith('asks ')).sort((a, b) => a[1][1] - b[1][1]).map(a => a[0].slice(5))
+      const are = async (...want) => { const w = want.map(n => `${n} ${coin}`); return [await p.wait(() => { const now = asks(); return w.every((x, i) => now[i] === x) }, 4000), `wanted ${w.join(', ')}, there is ${asks().slice(0, 6).join(', ')}`] }
+      const counts = () => p.places(O, 'words').filter(a => /^×/.test(a[0])).map(a => a[0]).join(' ')
+      finds.check('each seller has one row, their cheapest', ...await are(11, 12, 14, 25))
+      finds.check('the one with three says so, and no other has a count', counts() === '×3', counts())
+      await p.keep('folded')
+      await p.tap(O, 'listing-0')
+      if (!finds.check('a click shows the others under it', ...await are(11, 13, 15, 12))) return
+      await c.quiet()
+      await c.away()
+      await p.keep('open')
+      for (const [i, name, who] of [[0, 'First Ring', 'Three'], [1, 'Second Ring', 'Three'], [2, 'Third Ring', 'Three'], [3, 'Another Ring', 'Two']]) {
+        const t = await c.hint(`listing-${i}`)
+        finds.check(`row ${i + 1} has its own item's tooltip`, t?.words.includes(`item ${name}`) && t.words.some(w => w.startsWith(`Sold by ${who}`)), `wanted ${name} of ${who}, there is ${t?.words.join(' | ')}`)
+        if (i === 1) await p.keep('second-item')
+      }
+      await c.away()
+      await p.tap(O, 'listing-0')
+      finds.check('another click folds them', ...await are(11, 12, 14, 25))
+      await p.tap(O, 'bulk-only')
+      finds.check('Bulk keeps that seller and hides those with one listing', await p.wait(() => asks().join() === `11 ${coin}`, 6000), asks().slice(0, 6).join(', '))
+      await c.quiet()
+      finds.check('also with all of them loaded', asks().join() === `11 ${coin}`, asks().slice(0, 6).join(', '))
+      await p.keep('bulk')
+      await p.tap(O, 'listing-0')
+      finds.check('the seller opens there too', ...await are(11, 13, 15))
+      finds.check('and nobody else is there', asks().length === 3, asks().join(', '))
+      await p.tap(O, 'bulk-only')
+      finds.check('without Bulk the others are back', await p.wait(() => asks().length > 3, 4000), asks().slice(0, 6).join(', '))
+    }, { covers: [] })
+  ]
+}
 const errors = {
   name: 'price-check-errors', page: true, start: 60000,
   open: open(() => ({ saved: web => { for (const f of ['http/www.pathofexile.com/api/trade/fetch/_any.json', 'poe2-trade2/fetch-gold-rings.json']) fs.rmSync(path.join(web, f)) } })),
@@ -1420,13 +1506,24 @@ const HEAVY = [
   ['poe2/ItemAllTheModifierTypes.txt', 'poe2/RareTrap.txt', 'poe2/RareWaystoneT15Corrupted.txt', 'poe2/BowThreeAugments.txt', 'poe2/UniqueScreamcatcher.txt']
 ]
 const MOST = 150
+/** What the app itself takes for a check, from its line "steps:", ms: when its first picture was handed to Windows, and
+ * the drawing of all of them together. Windows' own wait between two pictures is in neither. Null: no such line. */
+export const drawingOf = lines => {
+  const line = lines.findLast(l => l.includes('app: steps: '))
+  let from = null, first = null, drawing = 0
+  for (const [, what, ms] of line?.matchAll(/(render|painted) ([\d.]+)/g) ?? []) {
+    if (what === 'render') from = +ms
+    else if (from !== null) { first ??= +ms; drawing += ms - from; from = null }
+  }
+  return first === null ? null : { first, drawing: Math.round(drawing * 10) / 10 }
+}
 const speed = {
   name: 'price-check-speed', page: true, start: 60000,
   // As in tools/compare: nothing fades, and no search starts by itself while it's timed.
   open: open(() => ({ env: { READS: '1', WOKE_FADE: '0' }, change: c => { settings(c); c.animations = false; Object.assign(widget(c, 'price-check'), { smartInitialSearch: false, lockedInitialSearch: false }) } })),
   parts: [
     of('price-check-window/speed', 120, `The heaviest items are readable within ${MOST} ms of the key, the first check after the start too.`, "Today's app beside it: tools/compare.", async (c, finds, ctx) => {
-      const { p } = ctx, { w, h } = ctx.screen, times = []
+      const { p } = ctx, { w, h } = ctx.screen, times = [], owns = []
       const black = await p.act(`scene ${w}x${h} 0,0 ${path.join(ctx.repo, 'testing/fixtures/unid-art', fs.readdirSync(path.join(ctx.repo, 'testing/fixtures/unid-art')).find(f => f.endsWith('.png')))}`)
       if (black.startsWith('none')) throw new NotReached(`the game shows no picture: ${black}`)
       for (let pass = 0; pass < 3; pass++) {
@@ -1440,12 +1537,17 @@ const speed = {
           const up = p.said('check: copied') && c.up() && other > 10000
           if (!finds.check(`${f}: it comes and is timed`, up && Number.isFinite(ms) && ms > 0, `${ms} ms, ${other} pixels`)) return
           times.push([f, pass, ms])
+          // Said some pictures later.
+          await p.wait(() => drawingOf(p.since()), 1000)
+          owns.push([f, drawingOf(p.since())])
           await c.rest()
         }
       }
       const slow = times.toSorted((a, b) => b[2] - a[2])
       finds.check(`none takes ${MOST} ms`, slow[0][2] < MOST, slow.map(t => `${path.basename(t[0], '.txt')} ${t[2]}`).join(', '))
       fs.appendFileSync(path.join(ctx.results, 'check-times.md'), `PoE ${ctx.game}, key to readable, ms: ${times.map(t => `${path.basename(t[0], '.txt')} ${t[2]}`).join(', ')}\n\n`)
+      // Beside it, never in its place: a slow screen makes the time above longer, and not these.
+      fs.appendFileSync(path.join(ctx.results, 'check-times.md'), `PoE ${ctx.game}, the app's own part, ms to its first picture / all its drawing: ${owns.map(([f, o]) => `${path.basename(f, '.txt')} ${o ? `${o.first} / ${o.drawing}` : 'not said'}`).join(', ')}\n\n`)
     }, { app: true, covers: [] })
   ]
 }
@@ -1454,7 +1556,10 @@ const beside = {
   name: 'price-check-beside', page: true, start: 60000,
   open: async ctx => {
     const web = await site(), entries = [{ id: 1, name: 'Ring', url: web.url, category: '', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }]
-    const list = mine => ({ levelling: true, entries: mine ? entries : [] })
+    // Enough that fit one letter to make the list longer than its window, in a folded folder: till then one row more.
+    const more = Array.from({ length: 40 }, (_, i) => ({ ...entries[0], id: 2 + i, name: `Spare ${i + 1}`, category: 'Spare' }))
+    // The ready-made Levelling folder counts as added: without it here there is none.
+    const list = mine => ({ levelling: true, entries: mine ? [...entries, ...more] : [], folders: mine ? [{ name: 'Spare' }] : [], closedFolders: mine ? ['Spare'] : [] })
     try {
       const s = await open(() => ({ env: { WOKE_PAGE_DONE: 'all' }, change: c => { settings(c); wants(c, SEARCHES, { anchor: { pos: 'tl', x: 4, y: 8 }, liveAlert: true, followLeague: false, ...list(ctx.game === 1), poe2: list(ctx.game === 2) }) } }))(ctx)
       const { after } = s
@@ -1542,22 +1647,19 @@ const beside = {
       const top = seen()
       await tapIn(p, SEARCHES, 'saved-1')
       if (!await spot(p, SEARCHES, 'beside', 6000) || !await p.wait(() => said.includes('up'), 20000)) throw new NotReached(`no page beside the saved searches: ${there()}; the page: ${said}`)
-      // A letter that fits the search opened and so many of those the app comes with that the list is longer than the window.
-      let was = null
-      for (const letter of 'rea') {
-        await tapIn(p, SEARCHES, 'filter')
-        await p.key('Ctrl+A')
-        await p.act(`type ${letter}`)
-        await c.quiet()
-        const list = await spot(p, SEARCHES, 'list'), typed = seen()
-        if (!list || typed === top) throw new NotReached(`nothing came of typing ${letter}: ${there()}`)
-        await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
-        for (let i = 0; i < 2; i++) await p.act('wheel -120')
-        await p.act('move 5 5')
-        await c.quiet()
-        if (seen() !== typed) { was = seen(); break }
-      }
-      if (was === null) throw new NotReached('the list has nothing to scroll')
+      // A letter that fits the search opened and the spare ones.
+      await tapIn(p, SEARCHES, 'filter')
+      await p.key('Ctrl+A')
+      await p.act('type r')
+      await c.quiet()
+      const list = await spot(p, SEARCHES, 'list'), typed = seen()
+      if (!list || typed === top) throw new NotReached(`nothing came of typing r: ${there()}`)
+      await p.act(`move ${middle(list).map(Math.round).join(' ')}`)
+      for (let i = 0; i < 2; i++) await p.act('wheel -120')
+      await p.act('move 5 5')
+      await c.quiet()
+      const was = seen()
+      if (was === typed) throw new NotReached(`the list has nothing to scroll: ${was.slice(0, 600)}`)
       const [x, y] = middle(pane()), hits = () => p.act(`hits ${Math.round(x)} ${Math.round(y)}`), site = await hits()
       await p.keep('before')
       const same = async what => {
@@ -1602,4 +1704,4 @@ const beside = {
     }, { app: true, covers: [] })
   ]
 }
-export default [speed, window, own, limit, down, errors, sync, tools, beside]
+export default [speed, window, own, limit, down, sellers, errors, sync, tools, beside]

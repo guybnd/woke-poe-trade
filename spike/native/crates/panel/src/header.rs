@@ -141,7 +141,7 @@ impl Panel {
 
     fn switches(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let f = &self.preset().filters;
-        let mut out: Vec<AnyElement> = self.cluster_scope(cx).into_iter().collect();
+        let mut out: Vec<AnyElement> = self.cluster_scope(cx).into_iter().chain(self.kind_chip(cx)).collect();
         if let Some(r) = &f.rarity && has_rarity_chip(&self.item) {
             let poe2 = self.data.is_poe2();
             let step = Step::of(r);
@@ -172,6 +172,7 @@ impl Panel {
             let word = match k.search {
                 CorruptedSearch::NotCorrupted => "Not corrupted",
                 CorruptedSearch::Corrupted if k.twice => "Twice Corrupted",
+                CorruptedSearch::Any if self.maps.board.is_some() => "Corrupted: any",
                 _ => "Corrupted",
             };
             let red = k.search == CorruptedSearch::Corrupted;
@@ -192,6 +193,7 @@ impl Panel {
                     this.changed(cx);
                 })).into_any_element());
         }
+        out.extend(self.many_chip(cx));
         let exact = match &f.search_relaxed { Some(r) if !r.disabled => &r.search, _ => &f.search_exact };
         if let Some(sub) = &exact.sub {
             let name = sub.search.name.clone().or_else(|| sub.search.base_type.clone()).unwrap_or_default();
@@ -283,7 +285,7 @@ impl Panel {
                 .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_search(*on, cx)))
                 .on_click(cx.listener(|this, _, _, cx| { this.on_search = false; this.submit(cx) }))))
             .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::bevel("bulk").h(look::tall(26.)).child("Search bulk")
-                .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
+                .tooltip(tip("Search, then show only sellers with 2 or more listings. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
             .when_some(matched, |d, (fit, loaded, total)| d.child(div().placed("matched").min_w_0().truncate().mx(px(4.)).num(SM).text_color(INFO).flex().gap(px(4.))
                 .tooltip(tip(format!("The cheapest that fit, out of the {loaded} loaded. No new search. The search found {total}.")))

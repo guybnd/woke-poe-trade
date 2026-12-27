@@ -268,6 +268,14 @@ mod tests {
     }
 
     #[test]
+    fn a_sellers_cheapest_stands_for_them() {
+        let list = [l("1", "a", 3.0), l("2", "b", 1.0), l("3", "a", 2.0), l("4", "", 5.0), l("5", "", 5.0), l("6", "a", 2.0), l("7", "c", 0.0)];
+        let got = crate::table::rows::cheapest_of_each(&list, |l| Some(l.price_amount).filter(|p| *p > 0.0));
+        // Sellers without a name are never one, and one whose price can't be valued still counts.
+        assert_eq!(got.into_iter().map(|i| list[i].id.as_str()).collect::<Vec<_>>(), ["2", "3", "4", "5", "7"]);
+    }
+
+    #[test]
     fn groups_a_sellers_copies() {
         let same = |_: &Listing, _: &Listing| true;
         let list = [l("1", "a", 1.0), l("2", "b", 1.0), l("3", "c", 1.0), l("4", "a", 1.0), l("5", "a", 2.0), l("6", "c", 9.0)];

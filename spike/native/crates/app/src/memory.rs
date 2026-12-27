@@ -285,6 +285,14 @@ pub fn weigh() -> (String, f64) {
     found.sort_by(|a, b| b.1.total_cmp(&a.1));
     (short(&found), largest(&found))
 }
+/// The first of these a minute into the game: of the processes known already, so not every one on the PC is gone through.
+pub fn weigh_known() -> String {
+    gpui::wakes::count("memory weighed");
+    if std::env::var_os("WOKE_MEMORY").is_some() || cfg!(feature = "heap") { return line() }
+    let mut found = each(woke_pages::desk::ours().into_iter().chain(woke_screen::apart::running()));
+    found.sort_by(|a, b| b.1.total_cmp(&a.1));
+    short(&found)
+}
 /// The second of these alone.
 pub fn page() -> f64 { largest(&processes()) }
 fn largest(all: &[(&'static str, f64)]) -> f64 { all.iter().filter(|p| p.0 == "page").map(|p| p.1).fold(0., f64::max) }
@@ -293,10 +301,12 @@ fn short(all: &[(&'static str, f64)]) -> String {
 }
 
 /// Each process of ours by what it is, and its MB. Takes some 10 ms.
-fn processes() -> Vec<(&'static str, f64)> {
+fn processes() -> Vec<(&'static str, f64)> { each(woke_pages::desk::family(|_| true)) }
+/// Of these processes, what each is and its MB.
+fn each(ids: impl IntoIterator<Item = u32>) -> Vec<(&'static str, f64)> {
     let me = unsafe { GetCurrentProcessId() };
     // SAFETY: a plain struct whose size is given, and every handle closed.
-    woke_pages::desk::family(|_| true).into_iter().filter_map(|id| unsafe {
+    ids.into_iter().filter_map(|id| unsafe {
         let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?;
         let mut m = PROCESS_MEMORY_COUNTERS_EX::default();
         let got = GetProcessMemoryInfo(p, (&raw mut m).cast::<PROCESS_MEMORY_COUNTERS>(), size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32).is_ok();

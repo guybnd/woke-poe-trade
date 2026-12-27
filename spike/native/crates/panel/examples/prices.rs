@@ -705,10 +705,10 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     ]).chain([
         ("map-bad", false, map("map-rare-t16-deadly"), Site::Offers, &["map=bad=Hexproof", "map=want=two Unique"][..]),
         ("map-picked", false, map("map-originator-elder"), Site::Offers, &["map=has=Accuracy", "map=not=Poison", "map=tile=Drops"]),
-        ("map-goal", false, map("map-originator-more"), Site::Offers, &["map=goal=Currency", "map=name"]),
+        ("map-goal", false, map("map-originator-more"), Site::Offers, &["map=goal=Currency", "map=save=Mine", "map=farm-menu=Mine"]),
         ("map-kinds", false, map("map-citadel"), Site::Offers, &["map=kinds"]),
-        ("map-extras", false, map("map-citadel"), Site::Offers, &["map=extras", "map=fold"]),
-        ("map-added", false, map("map-rare-t16"), Site::Offers, &["add=reflect"]),
+        ("map-list", false, map("map-citadel"), Site::Offers, &["map=list"]),
+        ("map-added", false, map("map-rare-t16"), Site::Offers, &["map=not=Chilled Ground", "map=list=reflect"]),
         ("map-chart", false, map("chart-sandy-seabed"), Site::Offers, &[]),
         ("map-nightmare", false, map("map-nightmare-330"), Site::Offers, &[]),
         ("map-nightmare-mods", false, map("map-nightmare-330"), Site::Offers, &["map=fold"]),
@@ -718,6 +718,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("map-valdo-reward", false, map("map-valdo-void"), Site::Offers, &["map=reward=head"]),
         ("map-poe2-waystone", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &[]),
         ("map-poe2-bad", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &["map=bad=less Recovery"]),
+        ("map-poe2-list", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &["map=has=Abyss", "map=list=Prefix"]),
         ("map-poe2-tablet", true, poe2("TabletCorruptedFiveMods"), Site::Offers, &[]),
         ("map-poe2-logbook", true, poe2("Logbook"), Site::Offers, &[]), ("map-poe2-saga", true, poe2("SagaOlroth"), Site::Offers, &[]),
         ("window-doors", false, armour.clone(), Site::Doors, &["search"] as &'static [&'static str]), ("window-doors-over", false, armour.clone(), Site::Doors, &["search", "over=3"]),
@@ -902,7 +903,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
                     return (vec![Part::Window(odd.into())], false);
                 }
             };
-            let presets = create_presets(&shop.data, &kit.tables, &item, &Options::new(league)).unwrap();
+            let presets = create_presets(&shop.data, &kit.tables, &item, &Options { map_search: true, ..Options::new(league) }).unwrap();
             let panel = cx.new(|cx| Panel::new(kit, Check { item: Arc::new(item), presets }, league.into(), cx).with_unid(cx).with_market(market).with_prices(sources, cx));
             if name.starts_with("top-") {
                 let chip = cx.new(|_| FilterChip::default());

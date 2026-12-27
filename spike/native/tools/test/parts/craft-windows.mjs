@@ -130,8 +130,11 @@ const pin = part('craft-pin', 120, 'Pinned, Craft stays on the screen when you g
   await p.key('Alt+C')
   if (!await p.at(O, CRAFT, 8000) || !await holds(p, name)) throw new NotReached(`Craft didn't open with ${name}: ${names(p)}`)
   // In your hand: used once.
-  // It can be there still from the part before: a click on the orb then puts it down, as in today's app.
-  if (!await p.wait(() => inHand(p), 1000)) await press(p, CRAFT, 'orb-chaos')
+  // Still picked from the part before, it isn't on the mouse any more, so a click on the item does nothing. A click on
+  // the orb then puts it down, as in today's app, and another takes it up.
+  if (await p.wait(() => inHand(p), 1000)) { await press(p, CRAFT, 'orb-chaos'); await p.wait(() => !inHand(p), 2000) }
+  await press(p, CRAFT, 'orb-chaos')
+  if (!await p.wait(() => inHand(p), 2000)) throw new NotReached(`the Chaos Orb wasn't taken up: ${names(p, within(p, 'picked'))}`)
   await use(p)
   if (!await p.wait(() => now(p) === 'step-1', 4000)) throw new NotReached(`the Chaos Orb was not used: at ${now(p)}`)
   await press(p, CRAFT, 'pin')

@@ -426,6 +426,13 @@ impl Core {
         }
     }
     pub fn shown(&self) -> &[Shown] { &self.shown }
+    /// Every icon as it is now, while nothing else of the dock is there: no card, menu, line, note, pin or bar.
+    pub fn only_icons(&self) -> Option<(bool, Vec<(Id, Look)>)> {
+        let more = self.card.is_some() || self.menu.is_some() || self.asking.is_some() || self.dragged.is_some() || self.item_menu.is_some() || self.pop.is_some()
+            || !self.open.is_empty() || !self.held.is_empty() || !self.bars.is_empty() || self.kept().is_some() || !self.pinned().is_empty()
+            || self.lines.values().any(|l| !l.list.is_empty()) || self.notes.shown().next().is_some();
+        (!more).then(|| (self.wanted(), self.shown.iter().map(|s| (s.id, s.look.clone())).collect()))
+    }
     pub fn look(&self, id: Id) -> Option<&Look> { self.shown.iter().find(|s| s.id == id).map(|s| &s.look) }
     pub fn groups(&self) -> Vec<Group<'_>> { if self.blocked { vec![] } else { look::groups(&self.shown, |id| self.pins.has(id)) } }
     /// Pins whose icon could show: a card is never up where its icon isn't.

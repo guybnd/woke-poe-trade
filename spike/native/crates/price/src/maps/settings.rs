@@ -131,7 +131,51 @@ impl Default for Weights {
 /// What you farm: which map numbers start on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Goal { Currency, Atlas, #[default] Any }
+pub enum Goal { Currency, Atlas, #[default] Any, /** PoE 2's, with Any. */ Rarity, Pack, Waystones, Monsters }
+
+/// The farming buttons of one game: the one in use, and the saved ones.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Farms {
+    pub goal: Goal,
+    /// A built-in button saved over has the button's own id here (`Goal::id`).
+    pub farm_templates: Vec<Template>,
+    /// The template in use.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub farm_template: Option<String>,
+}
+impl Farms {
+    pub fn template(&self) -> Option<&Template> {
+        let id = self.farm_template.as_ref()?;
+        self.farm_templates.iter().find(|t| t.id == *id)
+    }
+    /// A name not used yet: "Farm 1", "Farm 2".
+    pub fn next_template_name(&self) -> String {
+        (1..).map(|n| format!("Farm {n}")).find(|n| self.farm_templates.iter().all(|t| t.name != *n)).unwrap_or_default()
+    }
+    /// Keeps a template and uses it. One of the same name is replaced, in its place.
+    pub fn save_template(&mut self, t: Template) {
+        self.farm_template = Some(t.id.clone());
+        match self.farm_templates.iter().position(|o| o.id == t.id || o.name == t.name && !o.is_built_in() && !t.is_built_in()) {
+            Some(at) => self.farm_templates[at] = t,
+            None => self.farm_templates.push(t),
+        }
+    }
+    /// Takes a template out; what it takes to put it back.
+    pub fn delete_template(&mut self, id: &str) -> Option<Deleted> {
+        let at = self.farm_templates.iter().position(|t| t.id == id)?;
+        let was_active = self.farm_template.as_deref() == Some(id);
+        if was_active { self.farm_template = None }
+        Some(Deleted { at, template: self.farm_templates.remove(at), was_active })
+    }
+    /// `picked`: another goal or template was picked since.
+    pub fn put_back(&mut self, d: Deleted, picked: bool) {
+        if self.farm_templates.iter().any(|t| t.id == d.template.id || t.name == d.template.name && !t.is_built_in()) { return }
+        if d.was_active && !picked && self.farm_template.is_none() { self.farm_template = Some(d.template.id.clone()) }
+        let at = d.at.min(self.farm_templates.len());
+        self.farm_templates.insert(at, d.template);
+    }
+}
 
 /// Your own Farming button: the strip's picks, saved.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -153,8 +197,19 @@ pub struct Template {
     pub kind: Option<String>,
     /// Map mods set to Not, by their stat.
     pub not: Vec<String>,
-    /// "Exclude my bad mods" is on.
+    /// The `not` mods are left out of every search, not only where the map has them.
     pub exclude_not: bool,
+    /// Every number's own min, for a map that hasn't got it to take a percent of.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub min: BTreeMap<String, f64>,
+    /// Mods the map must have, by their stat.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub has: Vec<String>,
+    /// Only maps with 8 mods or more, and what the corrupted chip said: for a search by name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub many: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub corrupted: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -165,6 +220,8 @@ pub struct Tab { pub ratings: Ratings }
 #[serde(default)]
 pub struct Poe2 {
     pub waystone: Tab, pub tablet: Tab, pub expedition: Tab,
+    #[serde(flatten)]
+    pub farms: Farms,
     /// The least you want of a waystone's rarity, pack size, waystones and revives; none while the search lights up those to skip. Set in Map mods only.
     #[serde(skip)]
     pub least: [Option<f64>; 4],
@@ -175,7 +232,7 @@ impl Default for Poe2 {
             ("#% maximum Player Resistances", Rating::Warn),
             ("Players have #% less Recovery Rate of Life and Energy Shield", Rating::Warn),
         ]);
-        Poe2 { waystone: Tab { ratings }, tablet: Tab::default(), expedition: Tab::default(), least: [None; 4] }
+        Poe2 { waystone: Tab { ratings }, tablet: Tab::default(), expedition: Tab::default(), farms: Farms::default(), least: [None; 4] }
     }
 }
 
@@ -190,11 +247,9 @@ pub struct MapMods {
     pub active_profile: u32,
     pub profiles: Vec<Profile>,
     pub weights: Weights,
-    pub goal: Goal,
-    pub farm_templates: Vec<Template>,
-    /// The template in use.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub farm_template: Option<String>,
+    /// PoE 1's; PoE 2's are in `poe2`.
+    #[serde(flatten)]
+    pub farms: Farms,
     /// Valdo mods met so far, for "Add a mod".
     pub valdo_seen: Vec<String>,
     pub poe2: Poe2,
@@ -202,8 +257,8 @@ pub struct MapMods {
 impl Default for MapMods {
     fn default() -> MapMods {
         MapMods {
-            on: true, strip_on_price_check: true, active_profile: 1, profiles: vec![Profile::default()], weights: Weights::default(), goal: Goal::Any,
-            farm_templates: vec![], farm_template: None, valdo_seen: vec![], poe2: Poe2::default(),
+            on: true, strip_on_price_check: true, active_profile: 1, profiles: vec![Profile::default()], weights: Weights::default(),
+            farms: Farms::default(), valdo_seen: vec![], poe2: Poe2::default(),
         }
     }
 }
@@ -225,34 +280,12 @@ impl MapMods {
         let at = self.at();
         &mut self.profiles[at]
     }
-    pub fn template(&self) -> Option<&Template> {
-        let id = self.farm_template.as_ref()?;
-        self.farm_templates.iter().find(|t| t.id == *id)
-    }
-    /// A name not used yet: "Farm 1", "Farm 2".
-    pub fn next_template_name(&self) -> String {
-        (1..).map(|n| format!("Farm {n}")).find(|n| self.farm_templates.iter().all(|t| t.name != *n)).unwrap_or_default()
-    }
-    /// Keeps a template and uses it. One of the same name is replaced.
-    pub fn save_template(&mut self, t: Template) {
-        self.farm_template = Some(t.id.clone());
-        self.farm_templates.retain(|o| o.name != t.name);
-        self.farm_templates.push(t);
-    }
-    /// Takes a template out; what it takes to put it back.
-    pub fn delete_template(&mut self, id: &str) -> Option<Deleted> {
-        let at = self.farm_templates.iter().position(|t| t.id == id)?;
-        let was_active = self.farm_template.as_deref() == Some(id);
-        if was_active { self.farm_template = None }
-        Some(Deleted { at, template: self.farm_templates.remove(at), was_active })
-    }
-    /// `picked`: another goal or template was picked since.
-    pub fn put_back(&mut self, d: Deleted, picked: bool) {
-        if self.farm_templates.iter().any(|t| t.id == d.template.id || t.name == d.template.name) { return }
-        if d.was_active && !picked && self.farm_template.is_none() { self.farm_template = Some(d.template.id.clone()) }
-        let at = d.at.min(self.farm_templates.len());
-        self.farm_templates.insert(at, d.template);
-    }
+    pub fn farms(&self, poe2: bool) -> &Farms { if poe2 { &self.poe2.farms } else { &self.farms } }
+    pub fn farms_mut(&mut self, poe2: bool) -> &mut Farms { if poe2 { &mut self.poe2.farms } else { &mut self.farms } }
+}
+impl Template {
+    /// One saved over a built-in button.
+    fn is_built_in(&self) -> bool { self.id.starts_with("goal-") }
 }
 #[derive(Debug, Clone)]
 pub struct Deleted { at: usize, pub template: Template, was_active: bool }
@@ -274,15 +307,15 @@ mod tests {
     #[test]
     fn a_deleted_template_comes_back_to_its_place() {
         let mut m = MapMods::default();
-        for n in ["a", "b", "c"] { m.save_template(Template { id: n.into(), name: n.into(), ..Default::default() }) }
-        m.farm_template = Some("b".into());
-        let gone = m.delete_template("b").unwrap();
-        assert_eq!(m.farm_template, None);
-        m.put_back(gone.clone(), false);
-        assert_eq!((m.farm_templates[1].name.as_str(), m.farm_template.as_deref()), ("b", Some("b")));
-        m.put_back(gone, false);
-        assert_eq!(m.farm_templates.len(), 3);
-        assert_eq!(m.next_template_name(), "Farm 1");
+        for n in ["a", "b", "c"] { m.farms.save_template(Template { id: n.into(), name: n.into(), ..Default::default() }) }
+        m.farms.farm_template = Some("b".into());
+        let gone = m.farms.delete_template("b").unwrap();
+        assert_eq!(m.farms.farm_template, None);
+        m.farms.put_back(gone.clone(), false);
+        assert_eq!((m.farms.farm_templates[1].name.as_str(), m.farms.farm_template.as_deref()), ("b", Some("b")));
+        m.farms.put_back(gone, false);
+        assert_eq!(m.farms.farm_templates.len(), 3);
+        assert_eq!(m.farms.next_template_name(), "Farm 1");
     }
 
     #[test]

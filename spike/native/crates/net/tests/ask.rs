@@ -63,7 +63,7 @@ fn rig(poe2: bool) -> (Client, Site) {
     (client, site)
 }
 fn query(name: &str) -> ListingQuery {
-    ListingQuery { search: Search { body: json!({ "query": { "name": name } }), league: "Covens".into(), ..Default::default() }, item: 1, currency: None, collapse_merchant: true, same: Arc::new(|_, _| true) }
+    ListingQuery { search: Search { body: json!({ "query": { "name": name } }), league: "Covens".into(), ..Default::default() }, item: 1, currency: None, collapse_merchant: true, sellers_once: false, same: Arc::new(|_, _| true) }
 }
 fn settled(s: &ListingSearch) -> View { until("the search ends", || Some(s.view()).filter(|v| !v.fetching)) }
 

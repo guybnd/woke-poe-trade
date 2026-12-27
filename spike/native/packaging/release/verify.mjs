@@ -7,8 +7,8 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const REAL = fileURLToPath(new URL('../real.json', import.meta.url))
-/** Anything of a test build, or of the programs that only try things. */
-const NEVER = ['Woke test build', 'Woke Wine build', 'woke-native-test-pc']
+/** Anything of a test build, or of the programs that only try things. "Native test build" stood in the note at every player's start. */
+const NEVER = ['Woke test build', 'Native test build', 'Woke Wine build', 'woke-native-test-pc']
 /** Without one of these the app opens with something missing. */
 const NEEDS = ['woke-app.exe', 'woke-start.exe', 'THIRD_PARTY_NOTICES.txt', 'page/index.html', 'assets/', 'public/data/en/', 'public/data/poe2/en/', 'public/images/app-icons/', 'public/images/poe2-art/', 'public/images/poe2-tree/', 'public/spare-tree/assets/', 'public/spare-tree/data.json', 'public/sounds/game/', 'public/sounds/neversink/']
 /** The loot filter's tables and both games' data, each by name: 2.0.0 went out without the first, and its loot filter didn't open. */

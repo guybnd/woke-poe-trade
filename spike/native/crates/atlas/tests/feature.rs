@@ -150,6 +150,9 @@ fn a_text_and_a_short_link_come_in() {
     import("https://poeplanner.com/a/NOPE", "", "");
     let s = r.until("no such", |s| s.import.error.is_some());
     assert_eq!((s.import.error.as_deref(), s.import.busy, s.library.all.len()), (Some("Couldn't open the poeplanner link …/a/NOPE"), false, 3));
+    import("https://www.pathofexile.com/fullscreen-atlas-skill-tree/AAAA", "", "");
+    let s = r.until("no tree in it", |s| s.import.error.as_deref() == Some("Tree link is too short"));
+    assert_eq!((s.import.busy, s.library.all.len()), (false, 3));
     import(&shared, "", "Shared");
     let s = r.until("a code", |s| s.import.done == 3);
     assert_eq!((s.library.all.len(), s.note.as_ref().unwrap().text.as_str(), s.library.selected), (6, "Imported 3 strategies", Some(s.library.all[3].id)));

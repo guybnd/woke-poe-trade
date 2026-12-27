@@ -309,13 +309,25 @@ impl Play {
     /// That icon shows something of this feature too.
     pub fn also<F: woke_feature::Feature>(&mut self, n: usize, of: &woke_feature::Handle<F>, cx: &mut Context<Self>) {
         let mut rings = of.watch();
-        cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |p, cx| p.with(cx, |c| c.changed(n))).is_err() { break } }).detach();
+        cx.spawn(async move |this, cx| while rings.next().await.is_some() { if this.update(cx, |p, cx| p.heard(n, cx)).is_err() { break } }).detach();
+    }
+    /// A feature has something new. It says so too when it lets go of what nobody looks at: with only the icons there,
+    /// and all of them as they were, nothing is drawn for that.
+    fn heard(&mut self, n: usize, cx: &mut Context<Self>) {
+        let was = self.core.only_icons();
+        self.run(cx, |c| c.changed(n));
+        if was.is_none() || was != self.core.only_icons() { cx.notify() }
     }
     /// From now on `PlayEvent::Where` says where everything is.
     pub fn tell_where(&mut self) { self.words = Some(Words::default()) }
 
     /// The one way to change anything: what comes of it goes to the app, and the clock is set again.
     pub fn with<R>(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Core) -> R) -> R {
+        let r = self.run(cx, f);
+        cx.notify();
+        r
+    }
+    fn run<R>(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Core) -> R) -> R {
         self.core.world.now = self.still.unwrap_or_else(clock);
         let r = f(&mut self.core);
         self.off_card();
@@ -330,7 +342,6 @@ impl Play {
         // Nothing of ours is laid out while it isn't seen, so nothing would say the areas are gone.
         if !self.core.wanted() && !self.sent.is_empty() { self.sent.clear(); cx.emit(PlayEvent::Areas(vec![])) }
         self.arm(cx);
-        cx.notify();
         r
     }
     fn arm(&mut self, cx: &mut Context<Self>) {

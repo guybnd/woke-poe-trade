@@ -16,6 +16,7 @@ use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::Duration;
 
@@ -53,6 +54,11 @@ fn receive(from: &mut impl Read) -> Option<(Value, Vec<u8>)> {
     Some((serde_json::from_slice(&head).ok()?, get(from, body)?))
 }
 
+/// The reader's process, 0 for none.
+static RUNNING: AtomicU32 = AtomicU32::new(0);
+/// Its id while it runs, to weigh it with the app.
+pub fn running() -> Option<u32> { Some(RUNNING.load(Relaxed)).filter(|id| *id != 0) }
+
 /// The process as the app sees it. Dropped, it's gone.
 pub(crate) struct Apart { child: Child, to: Option<ChildStdin>, answers: Receiver<Value>, late: Duration, first: bool, _tied: tie::Tie }
 impl Apart {
@@ -69,6 +75,7 @@ impl Apart {
         let made = std::thread::Builder::new().name("woke-reader".into()).spawn(move || while let Some((v, _)) = receive(&mut from) { if tell.send(v).is_err() { break } });
         let me = Apart { child, to, answers, late, first: true, _tied: tied };
         made.map_err(|e| e.to_string())?;
+        RUNNING.store(me.id(), Relaxed);
         Ok(me)
     }
     /// The answer, or `Err` once the process is no use any more.
@@ -93,6 +100,8 @@ impl Apart {
 impl Drop for Apart {
     fn drop(&mut self) {
         self.to = None;
+        // Unless another has started since.
+        let _ = RUNNING.compare_exchange(self.id(), 0, Relaxed, Relaxed);
         let _ = self.child.kill();
         let _ = self.child.wait();
     }

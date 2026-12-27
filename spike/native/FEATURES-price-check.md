@@ -1732,7 +1732,7 @@ After the list: [Module map](#module-map), [How to capture goldens](#how-to-capt
 - [ ] PC-1400 (both) `query.status.option` = `securable` (instant buyout) when not offline and Merchant Only is on (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
 - [ ] PC-1401 (both) `query.status.option` = `available` when not offline and Merchant Only is off (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
 - [ ] PC-1402 (both) A picked currency goes to `trade_filters.filters.price.option` (`chaos`, `divine`, `exalted`, `chaos_divine`, `exalted_divine`); Any sends nothing (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
-- [ ] PC-1403 (both) `trade_filters.filters.collapse.option` = `"true"` (a string) when setting collapseListings is `api` and (offline, or not Merchant Only, or trade.collapseMerchant) (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
+- [ ] PC-1403 (both) `trade_filters.filters.collapse` is never sent, whatever collapseListings says: every listing of a seller is asked for, so Bulk can tell who has several (`renderer/src/web/price-check/trade/request.ts`)
 - [ ] PC-1404 (both) A picked listed time goes to `trade_filters.filters.indexed.option` (`1day`, `3days`, `1week`, `2weeks`, `1month`, `2months`) (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
 - [ ] PC-1405 (both) The search uses searchRelaxed when present and not disabled, else searchExact (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)
 - [ ] PC-1406 (both) If the chosen search has a `sub` search that is not disabled, that sub replaces it (`renderer/src/web/price-check/trade/pathofexile-trade.ts`)

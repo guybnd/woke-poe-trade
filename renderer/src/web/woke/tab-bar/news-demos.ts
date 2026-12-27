@@ -316,6 +316,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // An item with no sockets: the Sockets box (PoE 2), and a 3-link chest's Links box (PoE 1).
   'price-check-socket-box-poe2': { check: { name: 'The Eternal Spark', rarity: 'unique', base: 'Crystal Focus', text: NO_SOCKETS_POE2 }, spot: 'socket-box' },
   'price-check-links-box': { check: { name: 'Foulborn Carcass Jack', rarity: 'unique', base: 'Varnished Coat', text: THREE_LINK_CHEST }, spot: 'links-box' },
+  'map-search-box': { search: 'Map' },
+  'map-search-box-poe2': { search: 'Waystone (Tier 15)' },
   // Worth knowing lines (worth-knowing.ts).
   'wk-mod-ctrl-click': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'mod-tiers' },
   'wk-search-sums': { search: '2 div + 30c' },

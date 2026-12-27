@@ -133,6 +133,8 @@ impl Overlay {
     pub(super) fn back_on_check(&mut self, cx: &mut Context<Self>) {
         cx.stop_propagation();
         if self.pinned { return platform::send(Cmd::FocusGame) }
-        if !self.shut_side_menu(cx) { self.close(cx) }
+        if self.shut_side_menu(cx) { return }
+        self.close(cx);
+        if !self.active { platform::send(Cmd::FocusGame) }
     }
 }

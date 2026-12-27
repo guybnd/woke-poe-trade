@@ -92,6 +92,11 @@ pub struct TradeOptions {
     pub collapse_listings: Collapse,
     pub collapse_merchant: bool,
 }
+impl TradeOptions {
+    /// Prices go by each seller's cheapest: many of these from one seller say no more than one. Merchants' uniques
+    /// count each listing, as anyone can buy those.
+    pub fn counts_sellers_once(&self) -> bool { self.offline || !self.merchant_only || self.collapse_merchant }
+}
 
 /// `None` is a filter the item has no use for, so no chip and nothing sent.
 #[derive(Debug, Clone, PartialEq)]

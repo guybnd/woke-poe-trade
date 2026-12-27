@@ -165,7 +165,7 @@ const taking = part('taking-over-your-settings', 260, 'The first start brings ov
   try {
     q = await ctx.again({ before: kept => { empty(kept); held = hold(lost, 120, 'None') } })
     const why = json(path.join(s.kept, 'takeover.json'))
-    finds.check('with a file held, the log says that not all came over', q.said('Took over the settings of the app you had, not all of it.'), show(why))
+    finds.check('with a file held, the log says that not all came over', q.said("Brought over only some of your old settings. One file couldn't be read: woke-trades/Made up.json"), show([why, q.session.log.filter(l => /old settings|the app you had/.test(l))]))
     finds.check('and names the file', why?.partly === true && /woke-trades\/Made up\.json/.test(why.why), show(why))
     finds.check('it is not there', !fs.existsSync(path.join(s.kept, 'woke-trades/Made up.json')))
     await q.overlay(true)
@@ -404,7 +404,7 @@ const lootFilter = part('taking-over-your-settings/your-loot-filter', 120, "Nati
 
 const tooOld = part('old-settings-files', 90, "With settings of an older version in today's folder it says to start today's app first, takes nothing and changes nothing there.", '', async (p, finds, ctx, s) => {
   const from = old(s.user), was = before.get(s.kept).from, why = json(path.join(s.kept, 'takeover.json'))
-  finds.check("the log says why, and to start today's app", p.said("Couldn't take over the settings of the app you had: Those settings are from an older version. Update today's app, start it once and try again."), s.log.filter(l => /the app you had/.test(l)).join(' | '))
+  finds.check("the log says why, and to start today's app", p.said("Couldn't take over the settings of the app you had: Those settings are from an older version. Update the app you had, start it once and try again."), s.log.filter(l => /the app you had/.test(l)).join(' | '))
   finds.check('it is written down, to be offered again', /older version/.test(why?.why ?? '') && why.partly === false, show(why))
   finds.check('nothing came over', !fs.existsSync(path.join(s.kept, 'woke-trades')) && !fs.existsSync(path.join(s.kept, 'woke-docs/made-up')) && config(s)?.fontSize !== 18, fs.readdirSync(s.kept).join(', '))
   await p.keep('too-old')

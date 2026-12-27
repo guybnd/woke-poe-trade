@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Player } from './player.mjs'
+import { SWITCHES } from './run.mjs'
 import { doubled, says, waited, ways } from './waited.mjs'
 
 const NATIVE = fileURLToPath(new URL('../../', import.meta.url))
@@ -41,6 +42,15 @@ test('the player has all that the parts ask of it', () => {
   }
   assert.ok(asked > 1500, `only ${asked} calls read`)
   assert.deepEqual([...new Set(missing)], [])
+})
+
+// ACTS_KEYS=off never reached acts.exe: such a run looked like proof and was played as always.
+test('each switch that acts.exe asks for gets through the run', () => {
+  const asked = new Set([...fs.readFileSync(path.join(NATIVE, 'crates/app/examples/acts.rs'), 'utf8').matchAll(/env::var(?:_os)?\("(ACTS_\w+)"\)/g)].map(m => m[1]))
+  // The first is the run's own --game-moves, the second for a start by hand (tools/stand-in.md).
+  for (const own of ['ACTS_GAME_MOVES', 'ACTS_ALL']) assert.ok(asked.delete(own), own)
+  assert.ok(asked.has('ACTS_KEYS') && asked.has('ACTS_LATE_ESC'), [...asked].join())
+  assert.deepEqual([...asked].filter(k => !SWITCHES.test(k)), [])
 })
 
 // The window's thread keeps its state behind one borrow. Windows calls the mouse hook from within calls of its own
@@ -88,10 +98,14 @@ test('no lock stays broken after a panic', () => {
 
 // "not opened, this start calls no real site" went to the app's file alone after it was moved to the log, and Item
 // info's and Labyrinth's parts waited for it in vain. A part hears the app by its console, and counts what it hears.
-const own = () => code('crates').filter(f => /[\\/]src[\\/]/.test(f) && !/tests?\.rs$|testing/.test(f)).map(f => fs.readFileSync(f, 'utf8').split(/^#\[cfg\((?:all\()?test\b.*\]\s*\n(?:.*\n)?(?:pub(?:\([a-z]+\))? )?mod \w+ \{/m)[0])
+/** With Linux's line ends: on Windows a file can have the other ones, and a pattern's `.` stops before them. */
+const lined = f => fs.readFileSync(f, 'utf8').replaceAll('\r\n', '\n')
+const own = () => code('crates').filter(f => /[\\/]src[\\/]/.test(f) && !/tests?\.rs$|testing/.test(f)).map(f => lined(f).split(/^#\[cfg\((?:all\()?test\b.*\]\s*\n(?:.*\n)?(?:pub(?:\([a-z]+\))? )?mod \w+ \{/m)[0])
 /** Made in one file and said in another, and how: `drawn` is a note's words, which the script has from `overlay where`. */
 const ELSEWHERE = [
-  ['Took over the settings of the app you had', 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
+  // Whole, to its full stop: the start of it alone once let a part wait for an end that was reworded.
+  ['Took over the settings of the app you had.', 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
+  ['Brought over only some of your old settings. ', 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
   ["Couldn't take over the settings of the app you had: ", 'setup/src/takeover.rs', 'app/src/host.rs', 'Word::Log(said)'],
   ['wakes in ', 'app/src/wakes.rs', 'app/src/wakes.rs', 'crate::faults::note(&line('],
   ['its browser is up', 'web/src/window.rs', 'app/src/tools.rs', 'cx.emit(ToolsEvent::Log(format!("tools: {e}")))'],
@@ -101,9 +115,9 @@ const ELSEWHERE = [
   ['Open the passive tree first', 'on-tree/src/feature.rs', 'drawn'], ['Watching ', 'panel/src/item_menu.rs', 'drawn']
 ]
 test('each line that a part waits for is one the app prints with --log, once', () => {
-  const read = f => fs.readFileSync(path.join(NATIVE, 'crates', f), 'utf8'), all = says(own())
+  const read = f => lined(path.join(NATIVE, 'crates', f)), all = says(own())
   assert.ok(all.noted.length > 200 && all.printed.length > 10, `${all.noted.length} noted, ${all.printed.length} printed`)
-  const parts = path.join(NATIVE, 'tools/test/parts'), lines = waited(Object.fromEntries(fs.readdirSync(parts).map(f => [f, fs.readFileSync(path.join(parts, f), 'utf8')])))
+  const parts = path.join(NATIVE, 'tools/test/parts'), lines = waited(Object.fromEntries(fs.readdirSync(parts).map(f => [f, lined(path.join(parts, f))])))
   assert.ok(lines.length > 60, `only ${lines.length} lines read`)
   const odd = lines.flatMap(({ file, line }) => {
     const far = ELSEWHERE.find(e => line.startsWith(e[0]))

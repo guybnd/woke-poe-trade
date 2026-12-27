@@ -37,6 +37,31 @@ pub fn is_key(key: u16, held: Held) -> bool {
     key == PRINT_SCREEN && held == Held::default() || key == S && held == Held { win: true, shift: true, ..Held::default() }
 }
 
+/// How long after Win and Shift were seen held an S that is let go still counts with them.
+const TOGETHER: u64 = 1_000;
+/// The player's keys as they are told. Windows may tell nothing of a press that is a hotkey of its own, as Win +
+/// Shift + S is, but only that the key was let go: that counts then.
+#[derive(Debug, Default)]
+pub struct Keys {
+    /// The key that went down last, until it's let go.
+    down: u16,
+    /// When Win and Shift alone were last seen held.
+    ready: Option<u64>,
+}
+impl Keys {
+    /// True: a snip is asked for. `held`: what is held with the key now.
+    pub fn told(&mut self, key: u16, down: bool, held: Held, now: u64) -> bool {
+        const S: u16 = 0x53;
+        let both = Held { win: true, shift: true, ..Held::default() };
+        if down {
+            if held == both { self.ready = Some(now) }
+            return std::mem::replace(&mut self.down, key) != key && is_key(key, held)
+        }
+        if self.down == key { self.down = 0; return false }
+        is_key(key, held) || key == S && self.ready.take().is_some_and(|at| now.saturating_sub(at) <= TOGETHER)
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Hold {
     /// Until when a hide waits; none while nothing was pressed.
@@ -114,6 +139,13 @@ pub fn in_front() -> String {
     }
     let path = String::from_utf16_lossy(&path[..len as usize]);
     std::path::Path::new(&path).file_stem().map_or(String::new(), |n| n.to_string_lossy().into_owned())
+}
+/// Whether Win + Shift + S is held now, whatever was told of it.
+#[cfg(windows)]
+pub fn is_held() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    // SAFETY: only asks.
+    unsafe { GetAsyncKeyState(0x53) < 0 && is_key(0x53, held()) }
 }
 /// What is held with the key that just went down.
 #[cfg(windows)]

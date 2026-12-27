@@ -14,7 +14,7 @@ import jewelWindows, { EYE, JEWELS } from './jewel-windows.mjs'
 import { HOST, LIB, moveWindow, mustLibrary, siteIn, withSite } from './library-window.mjs'
 import marketWindows, { DECKS, DUST, FLIPS, MARKET } from './market-windows.mjs'
 import { CORES, ESSENCE, SOLVER, WICKER } from './scan-results.mjs'
-import { IN, ITEMS, button, config, page as settingsPage, shutSettings, text as settingsText, write as writeRow } from './settings-page.mjs'
+import { IN, ITEMS, button, config, of, page as settingsPage, shutSettings, text as settingsText, write as writeRow } from './settings-page.mjs'
 import tradeWindows, { ENDS } from './trade-windows.mjs'
 import { O, SEARCHES, TRADES, inBox, names, mustWindow, openWindow, says, shutWindow, tapIn, spot, windowOf, wordsIn } from './trades-read.mjs'
 import { wants } from './windows.mjs'
@@ -159,8 +159,8 @@ const link = part('regex-and-search-tools', 80, 'A trade link added in the setti
   const url = `${SITE(ctx.game)}/WokeTest1`, saved = () => listOf(keptOf(s, SEARCHES) ?? {}, ctx.game).find(e => e.name === 'Woke test link')
   await settingsPage(p, 'Trade searches')
   await button(p, 'Add a search')
-  await writeRow(p, 'Link', url)
-  await writeRow(p, 'Name', 'Woke test link')
+  await writeRow(p, of('Link'), url)
+  await writeRow(p, of('Name'), 'Woke test link')
   finds.check('the link is in the settings file', await kept(p, s, SEARCHES, () => saved()?.url === url), show(listOf(keptOf(s, SEARCHES) ?? {}, ctx.game).slice(-1)))
   await shutSettings(p)
   await mustWindow(p, SEARCHES, 'trade searches')
@@ -319,6 +319,8 @@ const over = part('overlay-on-the-game', 200, "With the game moved, made smaller
       if (!finds.check(`${name}: its key opens it again`, await p.overlay(true) && await p.wait(whole, 4000))) return
       return await lies(name, to)
     }
+    // One that goes down right as the overlay opens is a game in fullscreen, and the overlay stays over that.
+    await sleep(1200)
     await did('minimise')
     await away(p, finds, 'minimised', whole, spots)
     await did('restore')

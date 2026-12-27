@@ -1320,7 +1320,8 @@ fn scene(what: &str) -> Result<(i32, i32), String> {
     if w > sw || h > sh { return Err(format!("{w}x{h} on a screen of {sw}x{sh}")) }
     *SCREEN.lock().unwrap() = Some((pic.into_raw(), w, h));
     let game = HWND(GAME.load(Ordering::SeqCst) as *mut _);
-    unsafe { let _ = SetWindowPos(game, None, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE); let _ = InvalidateRect(Some(game), None, true); }
+    // Drawn over what was there: wiped first, the app could look in between and see a game with nothing on it.
+    unsafe { let _ = SetWindowPos(game, None, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE); let _ = InvalidateRect(Some(game), None, false); }
     Ok((w, h))
 }
 /// "Ctrl + Alt + Q" pressed and let go, as a player does. The clock starts with the last key.

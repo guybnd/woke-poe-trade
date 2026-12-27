@@ -14,12 +14,21 @@ pub mod theme;
 pub mod tips;
 pub mod widgets;
 
-use gpui::App;
+use gpui::{App, MouseMoveEvent, PlatformInput, Window};
 use std::borrow::Cow;
 use std::path::Path;
 
 /// In the player's own browser; a start on saved answers only writes it down.
 pub fn open_link(url: &str, cx: &App) { if woke_base::links::may_open(url) { cx.open_url(url) } }
+
+/// Once what is asked for now is drawn, a mouse that rests meets it as if it had moved.
+/// An event is in the window's own pixels, also when a part drawn bigger or smaller asks.
+pub fn meet_again(w: &Window) {
+    w.on_next_frame(|w, _| w.on_next_frame(|w, cx| w.at_zoom(1., |w| {
+        let e = MouseMoveEvent { position: w.mouse_position(), pressed_button: None, modifiers: w.modifiers() };
+        w.dispatch_event(PlatformInput::MouseMove(e), cx);
+    })))
+}
 
 /// Loads the fonts and binds the field keys. `assets` is the packed folder (tools/assets).
 pub fn init(assets: &Path, cx: &mut App) {
