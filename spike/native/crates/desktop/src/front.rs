@@ -258,10 +258,6 @@ mod tests {
     const PLAYING: Seen = Seen { game: true, ..SHUT };
     const OPEN: Seen = Seen { open: true, ..SHUT };
 
-    /// What `on_foreground` makes of an event, in short.
-    fn told(front: Front, seen: Seen) -> Seen {
-        match front { Front::Game => PLAYING, Front::Ours => OPEN, Front::Other => SHUT, Front::Nobody => seen }
-    }
 
     #[test]
     fn the_games_own_window_is_the_one_in_both_games() {

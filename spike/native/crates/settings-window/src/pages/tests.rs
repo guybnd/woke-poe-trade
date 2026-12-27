@@ -156,6 +156,10 @@ fn all_here(poe2: bool, alone: &[&str]) {
 }
 /// Only for one who signed in; only with runs saved; one mechanic is open at a time; the summary after a map and the bar came back here only.
 const NOT_YET: [&str; 8] = ["woke-session-analytics after", "woke-session-analytics bar", "woke-pob-builds marks", "woke-pob-builds read", "woke-pob-builds live", "woke-campaign again", "woke-run-timer clear", "woke-mechanics "];
+#[test]
+fn every_control_of_todays_tools_is_here_in_poe1() { all_here(false, &[&NOT_YET[..], &["woke-scarab-flip ", "woke-map-mods profile", "woke-map-mods profiles", "woke-map-mods gone", "woke-stacked-decks weights"]].concat()) }
+#[test]
+fn every_control_of_todays_tools_is_here_in_poe2() { all_here(true, &[&NOT_YET[..], &["woke-runeshape-scan glyphs"]].concat()) }
 
 /// A size that moves this window under the mouse waits until it's let go: Panel size jumped from 160 % to 85 %.
 #[test]
@@ -266,6 +270,10 @@ fn general_here(poe2: bool) {
     assert!(missing.is_empty(), "{} of {n}:\n{}", missing.len(), missing.join("\n"));
     println!("{n} controls");
 }
+#[test]
+fn every_general_control_is_here_in_poe1() { general_here(false) }
+#[test]
+fn every_general_control_is_here_in_poe2() { general_here(true) }
 
 #[test]
 fn half_of_the_icon_rows_settings_is_never_saved() {

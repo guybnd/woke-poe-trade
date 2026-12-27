@@ -3,7 +3,6 @@ use gpui::{Context, EventEmitter, FocusHandle, Focusable, TestAppContext, Window
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Duration;
 use woke_window::{Body, Say, Spec, Tall, Windows};
 
 type Told = Rc<RefCell<Vec<(bool, bool)>>>;

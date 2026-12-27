@@ -137,6 +137,26 @@ fn counted_once_with_no_window() {
     until("kept", || (next.tool()["session"]["draws"].as_array()?.len() == 4).then_some(()));
     end(&all, &next);
 }
+/// The log is read back from the last card's second on: those of the second before aren't new.
+#[test]
+fn cards_a_second_apart_are_counted_once() {
+    let t = now_ms() / 1000 * 1000;
+    let drawn = vec![line(t - MIN - 1000, "The Doctor"), line(t - MIN - 1000 + 1, "The Nurse"), line(t - MIN, "Rain of Chaos")];
+    let (mut tool, mut starts) = (tool(json!({})), vec![]);
+    for _ in 0..3 {
+        let (app, all, h) = made(tool, "L", fine);
+        *app.old.lock().unwrap() = drawn.clone();
+        all.settings(&on(KIND));
+        all.prices(priced());
+        open(&all, 1);
+        at(&h, "read back", |_| true);
+        std::thread::sleep(Duration::from_millis(60));
+        starts.push((h.state().unwrap().now.as_ref().map_or(0, |n| n.decks), saved(&app).len()));
+        end(&all, &app);
+        tool = app.tool();
+    }
+    assert_eq!(starts, [(3, 0); 3]);
+}
 #[test]
 fn an_old_one_waits_for_the_log_and_for_prices() {
     let t = now_ms();

@@ -249,13 +249,6 @@ pub fn load(entry: &mut Value, poe2: bool, build: &str, name: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn a_mod(key: &str, prefix: bool, text: &str, on: u8, tags: &[&'static str]) -> Mod { Mod { key: key.into(), prefix, text: text.into(), span: Some((5., 10.)), tags: tags.to_vec(), on, from: Made::Roll, emotions: vec![] } }
-    fn rares() -> Arc<Rares> {
-        let list = vec![a_mod("a", true, "(5-10)% increased Fire Damage", 1, &["Fire"]), a_mod("b", true, "(5-10)% increased Cold Damage", 2, &["Cold"]), a_mod("m", true, "Upgrades Radius", 7, &["Meta"]), a_mod("s", false, "+(5-10)% to Fire Resistance", 7, &["Fire", "Defence"])];
-        let stats = list.iter().map(|m| (m.key != "b").then(|| (format!("explicit.{}", m.key), false))).collect();
-        Arc::new(Rares { pools: [list, vec![]], stats: [stats, vec![]] })
-    }
-    fn view(tool: &Value, query: &str, pins: &Pins) -> View { View::of(&From { tool: Arc::new(tool.clone()), read: rares(), poe2: false, build: vec!["Ignite"], query: query.into(), pins: pins.clone() }) }
 
     #[test]
     fn saved_with_the_build_or_for_all() {

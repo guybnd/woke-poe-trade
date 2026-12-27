@@ -37,6 +37,29 @@ const TWO: &[&str] = &[
     "vaal orb", "trial of chaos", "tribulation", "last death", "breach tablet 10 us",
 ];
 #[test]
+fn as_today() {
+    for (game, words) in [("poe1", ONE), ("poe2", TWO)] {
+        let app = App::new(game);
+        let searches = app.searches.of(words);
+        let (mut wrong, mut kinds) = (vec![], BTreeMap::<&str, usize>::new());
+        for l in &searches {
+            let q = l["q"].as_str().unwrap();
+            // Found with the tool's own entry in the settings, as it was placed.
+            let ours: Vec<Value> = ask(&app, q, Some(json!({}))).iter().map(|c| even(&serde_json::to_value(c).unwrap())).collect();
+            let mine = ["boss:", "drop:", "nightmare:", "poe2-boss:", "poe2-drop:"];
+            let of = |c: &Value| mine.iter().find(|m| c["id"].as_str().is_some_and(|id| id.starts_with(**m))).copied();
+            let today: Vec<Value> = l["found"].as_array().unwrap().iter().flat_map(|s| s["entries"].as_array().unwrap()).map(|e| &e["card"]).filter(|c| of(c).is_some()).map(even).collect();
+            for c in &today { *kinds.entry(of(c).unwrap()).or_default() += 1 }
+            // The groups stand elsewhere in the list, each in its own order.
+            let sorted = |l: &[Value]| { let mut l = l.to_vec(); l.sort_by_key(|c| c["group"].as_str().map(String::from)); l };
+            if sorted(&ours) != sorted(&today) { wrong.push(format!("{q:?}\n  ours  {}\n  today {}", json!(sorted(&ours)), json!(sorted(&today)))) }
+        }
+        println!("{kinds:?}");
+        assert!(kinds.values().sum::<usize>() >= 17);
+        assert!(wrong.is_empty(), "{} of {} differ\n{}", wrong.len(), searches.len(), wrong.iter().take(4).map(|w| w.chars().take(6000).collect::<String>()).collect::<Vec<_>>().join("\n"));
+    }
+}
+#[test]
 fn off_and_own_numbers() {
     let app = App::new("poe1");
     let ids = |q: &str, tool: Option<Value>| ask(&app, q, tool).into_iter().map(|c| c.id).collect::<Vec<_>>();

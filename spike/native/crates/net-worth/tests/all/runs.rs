@@ -5,7 +5,6 @@ use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::sync::LazyLock;
 use woke_net::trade::listing::{Listing, StashSpot};
-use woke_net_worth::glance::{Glance, Shows, since};
 use woke_net_worth::listed::{self, Check, Cheapest, Counted, Listed, Ninja, Read, Target, Totals, Trust};
 use woke_net_worth::marks::Times;
 use woke_net_worth::outside;

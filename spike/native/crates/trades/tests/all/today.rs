@@ -2,7 +2,7 @@
 use serde_json::{Value, json};
 use std::{collections::HashMap, io::Read, sync::LazyLock};
 use woke_core::Game;
-use woke_trades::{book::*, read::{self, Event}, replies, sales::{self, Sale, Totals}};
+use woke_trades::{book::*, read::{self, Event}, replies, sales::{self, Sale}};
 
 static ANSWERS: LazyLock<Vec<Value>> = LazyLock::new(|| {
     let mut text = String::new();

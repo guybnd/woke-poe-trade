@@ -282,6 +282,8 @@ fn room(poe2: bool, bases: &[(&str, [i32; 2])]) {
         assert_eq!(counts(&d.bench()), *want, "{name}, full");
     }
 }
+#[test]
+fn room_poe1() { room(false, &[("Manifold Ring", [4, 1]), ("Composite Ring", [6, 0])]) }
 
 /// Onto a base with less room, and one of another kind of gear with a rune's room.
 #[test]

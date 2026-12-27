@@ -12,7 +12,6 @@ fn answers(kind: &str) -> Vec<Value> {
     assert!(!all.is_empty());
     all
 }
-fn s(v: &Value) -> &str { v.as_str().unwrap() }
 fn row(r: &Row) -> Value { json!({ "n": r.n, "name": r.name, "anchor": r.anchor, "done": r.done, "have": r.have, "need": r.need }) }
 
 #[test]

@@ -30,3 +30,25 @@ fn the_build_in_use_answers_as_today() {
     }
     assert!(found > 200, "{found}");
 }
+#[test]
+fn your_character_answers_as_today() {
+    let r = made::run("yours", woke_settings::Game::Poe2, &[], json!({}), json!({}));
+    let mut s = (*r.until("a list", |s| !s.loading)).clone();
+    s.passives = Some(Arc::new(Passives::load(&made::public(), true).unwrap()));
+    let all: Vec<_> = golden("loot/build-poe2.json.gz")["xmls"].as_array().unwrap().iter().take(21).map(|x| Arc::new(details(x.as_str().unwrap()))).collect();
+    let mut found = 0;
+    for c in golden("builds/search-character.json.gz").as_array().unwrap() {
+        s.me = Me { name: c["name"].as_str().unwrap().into(), ..Me::default() };
+        s.character.looked = c["looked"] == true;
+        s.character.import = c["you"].as_u64().map(|y| Arc::new(Import { rel: "My import.xml".into(), name: "My import".into(), mtime: 1., d: all[y as usize].clone() }));
+        let rel = c["rel"].as_str();
+        s.tool = Arc::new(json!({ "fieldsGame": "poe2", "activeBuild": rel, "loadouts": if c["pick"].is_object() { json!({ rel.unwrap(): c["pick"] }) } else { json!({}) } }));
+        s.in_use = rel.map(|rel| Arc::new(Open::new(rel, all[c["x"].as_u64().unwrap() as usize].clone(), &With { poe2: true, ..Default::default() })));
+        for a in c["asked"].as_array().unwrap() {
+            let ours: Vec<_> = yours(&s, a[0].as_str().unwrap()).into_iter().collect();
+            assert_eq!(serde_json::to_value(ours).unwrap(), a[1], "build {} against {} in {} as \"{}\": \"{}\"", c["x"], c["you"], c["rel"], s.me.name, a[0]);
+            found += a[1].as_array().unwrap().len();
+        }
+    }
+    assert!(found > 200, "{found}");
+}

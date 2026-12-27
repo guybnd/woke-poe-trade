@@ -126,6 +126,48 @@ fn rows() {
 }
 
 #[test]
+fn hours() {
+    let table = || Table::read(&std::fs::read(public().join("data/poe2/areas.json")).unwrap()).unwrap();
+    let (mut mapped, mut fought) = (0, 0);
+    for (n, v) in of("hours").iter().enumerate() {
+        let at = |what: &str| format!("{n} {what}");
+        let rules = if v["poe2"] == true { Rules::poe2(Some(table())) } else { Rules::poe1() };
+        let mut w = Where::new(v["from"].as_i64().unwrap());
+        for text in v["log"].as_array().unwrap() {
+            let text = text.as_str().unwrap();
+            w.hear(&rules, &woke_feature::Line::new(text, 0, woke_clock::line_time(text), rules.in_poe2()));
+        }
+        let now = v["now"].as_i64().unwrap();
+        let marks = w.until(now);
+        let shown = |m: &[(i64, woke_play::stretch::State)]| m.iter().map(|m| json!({ "at": m.0, "s": format!("{:?}", m.1).to_lowercase() })).collect::<Value>();
+        // Only runs of a kit ask for the fights, and PoE 2 has none.
+        let fights = |w: &Where| if rules.in_poe2() { vec![] } else { w.fights.clone() };
+        same(&at("marks"), json!([shown(&marks), w.maps, fights(&w)]), &json!([v["marks"], v["maps"], v["fights"]]));
+        (mapped, fought) = (mapped + w.maps.len(), fought + fights(&w).len());
+        let reads: Vec<rates::Read> = v["reads"].as_array().unwrap().iter().map(|r| (r["at"].as_i64().unwrap(), f(&r["netChaos"]))).collect();
+        let from_log = v["fromLog"] == true;
+        for r in v["rates"].as_array().unwrap() {
+            let t = match r["t"].as_str().unwrap() { "play" => RateTime::Play, "hub" => RateTime::Hub, _ => RateTime::All };
+            let got = Rates::of(&reads, &marks, now, from_log, t, &w.maps);
+            for (i, key) in rates::WINDOWS.iter().enumerate() {
+                let x = &r["x"][*key];
+                let Rate { per_hour, chaos, rate_chaos, rate_ms, hub_chaos, hub_only_ms, hub_only, times, maps, median_map } = &got.each[i];
+                same(&at(key), json!([per_hour, chaos, rate_chaos, rate_ms, hub_chaos, hub_only_ms, hub_only, times.map, times.play, times.hub, times.off, maps, median_map]),
+                    &json!([x["perHour"], x["chaos"], x["rateChaos"], x["rateMs"], x["hubChaos"], x["hubOnlyMs"], x["hubOnly"], x["mapMs"], x["otherMs"], x["hubMs"], x["offMs"], x["maps"], x["medianMapMs"]]));
+                assert_eq!(rates::tip(i, &got.each[i], got.from_log, t, |c| woke_net::js::num(woke_net::js::round(c))), r["tips"][i].as_str().unwrap(), "{n} {key}");
+            }
+            same(&at("share"), reads.windows(2).map(|w| json!(rates::share(&marks, true, t, w[0].0, w[1].0))).collect(), &r["share"]);
+        }
+        assert_eq!(rates::log_from(now, reads.iter().map(|r| r.0)), v["logFrom"].as_i64().unwrap(), "{n}");
+        let ms = f(&v["spans"]).unwrap();
+        same(&at("words"), json!([rates::short_span(ms), rates::span(ms), rates::short_span(ms / 100.)]), &v["short"]);
+        w.trim(v["cut"].as_i64().unwrap());
+        same(&at("trimmed"), json!([shown(&w.marks), w.maps, fights(&w)]), &v["trimmed"]);
+    }
+    assert!(mapped > 0 && fought > 0, "{mapped} {fought}");
+}
+
+#[test]
 fn sales() {
     let uniques = Uniques::read(&data(false));
     for (n, v) in of("sales").iter().enumerate() {
@@ -212,6 +254,22 @@ fn syncs() {
         }
     }
     assert!(gains > 0 && off > 0, "{gains} {off}");
+}
+/// The answer read straight from its text has what the general way has: every item of a sale's fields, old files' gaps, and what isn't an item at all.
+#[test]
+fn a_sync_read_from_its_text() {
+    let mut whole = 0;
+    let same = |v: &Value| { let (a, b) = (Sync::of(&v.to_string()), Sync::read(v.clone())); if a.is_some() { assert_eq!(a, b, "{v}") } (a.is_some(), b) };
+    let full = json!({ "id": "1", "name": "A", "typeLine": "B", "baseType": "C", "frameType": 3, "icon": "i", "stack": 2, "ilvl": 80, "corrupted": true, "gemLevel": 20, "quality": 19.5, "mapTier": 3, "links": 6, "tip": { "z": [1, 0.1] }, "tab": "T", "x": 1, "y": 2, "ask": { "amount": 0.3, "currency": "divine" }, "indexed": 5, "readAt": 6, "category": "gem", "later": { "a": 1 } });
+    let reply = |items: Value| json!({ "league": "L", "readAt": 7, "items": items });
+    let (fast, s) = same(&reply(json!([full, {}, { "id": 5, "stack": null, "tab": null, "ask": "x", "x": "y", "frameType": 5.0 }])));
+    let h = &s.as_ref().unwrap().items[0];
+    assert_eq!({ let sale: sale::Sale = read(&full); sale::Sale { at: 5, price: sale::Price::new(0.3, "divine"), tab: h.sale.tab.clone(), ..sale } }, h.sale);
+    whole += fast as usize;
+    // The general way skips those; the quick one leaves it all to that.
+    for odd in [json!([full, 7]), json!([null, full]), json!({}), json!(null)] { let (fast, s) = same(&reply(odd.clone())); assert!(!fast, "{odd}"); assert_eq!(s.map(|s| s.items.len()), odd.as_array().map(|_| 1), "{odd}") }
+    for v in [json!({ "off": true }), json!({ "league": "L", "statusOnly": true, "running": true }), json!(null), json!({ "league": null, "items": [] })] { assert!(!same(&v).0, "{v}") }
+    assert_eq!(whole, 1);
 }
 
 /// Before there is anything to show, it says what to do, or why nothing came and when it can try again.

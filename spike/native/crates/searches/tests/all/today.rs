@@ -47,3 +47,55 @@ fn views_sorts_filter_and_icons() {
         }
     }
 }
+
+#[test]
+fn builds_follow_a_folder() {
+    for v in answers("builds") {
+        let (from, to) = (s(&v["from"]), s(&v["to"]));
+        for poe2 in [false, true] {
+            let here = if poe2 { "poe2" } else { "poe1" };
+            let there = if poe2 { "poe1" } else { "poe2" };
+            // Whichever game's are on top.
+            let top = |g: &str, own: &Value, other: &Value| json!({ "widgets": [{ "wmType": "woke-trade-searches" }, if g == here { json!({ "wmType": "woke-pob-builds", "fieldsGame": here, "tradeFolders": own, "byGame": { there: { "tradeFolders": other } } }) }
+                else { json!({ "wmType": "woke-pob-builds", "fieldsGame": there, "tradeFolders": other, "byGame": { here: { "tradeFolders": own } } }) }] });
+            for g in ["poe1", "poe2"] {
+                let mut settings = top(g, &v["was"], &v["was"]);
+                change::move_build_links(&mut settings, poe2, from, to);
+                assert_eq!(settings, top(g, &v["now"], &v["was"]), "{from} {to}");
+            }
+            for none in [json!({}), json!({ "widgets": [{ "wmType": "woke-pob-builds", "fieldsGame": there }] })] {
+                let mut settings = none.clone();
+                change::move_build_links(&mut settings, poe2, from, to);
+                assert_eq!(settings["widgets"], none["widgets"]);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_ready_made_folder() {
+    for v in answers("levelling") {
+        let mut was = v["was"].clone();
+        levelling::add(&mut was, v["game"] == "poe2", s(&v["league"]));
+        assert_eq!(was, v["now"], "{}", v["was"]);
+        // Once: what the player removed stays away.
+        was["entries"] = json!([]);
+        let left = was.clone();
+        levelling::add(&mut was, v["game"] == "poe2", "Mirage");
+        assert_eq!(was, left);
+    }
+}
+
+#[test]
+fn the_search_finds_them() {
+    for v in answers("box") {
+        for poe2 in [false, true] {
+            let saved = Saved::read(&list(&v["list"], poe2), poe2);
+            for f in v["found"].as_array().unwrap() {
+                let (typed, want) = (s(&f[0]), &f[1]);
+                let got = if typed.trim().encode_utf16().count() < 3 { vec![] } else { woke_search_rows::saved::find(woke_searches::search_box::kept(&saved), typed) };
+                assert_eq!(json!(got), *want, "{typed:?} {}", v["list"]);
+            }
+        }
+    }
+}

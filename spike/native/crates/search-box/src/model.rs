@@ -182,7 +182,6 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
     use woke_search_rows::Card;
     fn card(group: &str, name: &str) -> Entry { Entry::card(Card::new(name, group, name, "", "")) }
     fn list(group: &str, n: usize) -> Section { Section::new(group, (0..n).map(|i| card(group, &format!("{group} {i}"))).collect()) }

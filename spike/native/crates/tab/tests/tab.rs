@@ -310,6 +310,18 @@ fn a_tab_that_only_hears_is_still_asked_whether_it_is_there() {
     talks.join().unwrap();
 }
 #[test]
+fn this_computers_own_link_is_soon_used_up() {
+    let seen: Arc<Seen> = Arc::default();
+    let make = move || { seen.apps.fetch_add(1, SeqCst); Arc::new(Page(seen.clone())) as Arc<dyn App> };
+    let s = Server::start_within(Options { listen: None, key_file: folder("used").join("key"), make: Arc::new(make), idle: LONG }, Duration::from_millis(500)).unwrap();
+    let link = s.link().unwrap();
+    let path = &link[link.find("/open").unwrap()..];
+    assert_eq!(status(&get(s.port(), path, "")), 200);
+    assert_eq!(status(&get(s.port(), path, "")), 200, "a browser may load it twice");
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(status(&get(s.port(), path, "")), 403);
+}
+#[test]
 fn with_listen_it_stays_and_a_device_stays_in() {
     let (s, seen) = start("listen", Some("127.0.0.1"), Duration::from_millis(100));
     let key = enter(&s);

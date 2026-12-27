@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 use woke_feature::*;
 use woke_map_mods::entry::Entry;
 use woke_map_mods::feature::{CARD, Card, Count, Do, KIND, List, MapMods, Shown};
-use woke_map_mods::poe2::trials::Danger;
 use woke_map_mods::token::Min;
 use woke_price::maps::settings::Rating;
 use woke_settings::Game;

@@ -3,7 +3,6 @@
 use super::facts::Facts;
 use super::notes::Place;
 use super::pins::Pins;
-use super::zone::{self, Said};
 use super::*;
 use std::cell::{Cell, RefCell};
 use std::io::Read;
@@ -605,14 +604,6 @@ impl Tool for Offers {
             match n { "key" => w.hold("trade"), "sold" => w.unpeek("trade", Some("1")), n => w.peek_as("trade", n, &format!("offer {n}"), Some(if n == "2" { 1_000. } else { f64::INFINITY })) }
         }
     }
-}
-/// Counts in sight only.
-struct Clock(Rc<RefCell<Vec<bool>>>);
-impl Tool for Clock {
-    fn id(&self) -> Id { "campaign" }
-    fn look(&self, w: &World) -> Look { Look::of(w.facts, "campaign", "Campaign", true) }
-    fn card(&self, _: &World, _: &Ink) -> gpui::AnyElement { unreachable!() }
-    fn sight(&mut self, w: &mut World) { self.0.borrow_mut().push(w.seen.contains("campaign")) }
 }
 #[test]
 fn an_icon_from_another_crate() {

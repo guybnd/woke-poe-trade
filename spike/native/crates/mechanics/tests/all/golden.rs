@@ -5,7 +5,7 @@ use std::path::Path;
 use woke_feature::log::Line;
 use woke_mechanics::betrayal::{self, Advice};
 use woke_mechanics::rows::{Price, Rank, Row, Shown, prices, rows, scarabs};
-use woke_mechanics::table::{Of, beast, table};
+use woke_mechanics::table::table;
 use woke_mechanics::zone::Zone;
 use woke_net::prices::book::PriceBook;
 

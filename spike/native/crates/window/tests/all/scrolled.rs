@@ -4,7 +4,6 @@ use gpui::{AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusabl
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::Duration;
 use woke_pages::sites::Ask;
 use woke_ui::text_input::Field;
 use woke_window::site::{self, Front, Site, pane};

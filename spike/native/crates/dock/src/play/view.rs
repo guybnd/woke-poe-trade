@@ -1027,7 +1027,6 @@ impl Render for Play {
 mod tests {
     use super::*;
     use super::hovered::AWAY;
-    use super::super::picture::Part;
     use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext};
     use serde_json::json;
     use std::prelude::v1::test;

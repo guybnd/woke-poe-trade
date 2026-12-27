@@ -408,6 +408,41 @@ fn entries_of_an_older_version() {
     }
 }
 
+/// Everything heard as it's written, with one of the two switched off for a third of it.
+#[test]
+fn one_switched_off_and_on_misses_nothing() {
+    for ((game, scene), kind) in EVENINGS.into_iter().zip([GUIDE, TIMER]) {
+        let lines = evening(game, scene);
+        let play = |off: bool| {
+            let app = fake(game, &lines);
+            let d = Desk::new(&app, game);
+            d.open(game, 0);
+            let [a, b] = [1, 2].map(|n| cut(&lines, lines.len() * n / 3));
+            for (n, part) in [0..a, a..b, b..lines.len()].into_iter().enumerate() {
+                if off && n > 0 {
+                    let modules = |k: &str| woke_settings::Book::of(game).modules.iter().filter(|m| m.widgets.iter().any(|w| w == k)).map(|m| m.id.clone()).collect::<Vec<_>>();
+                    app.change(&mut |s| s["woke"] = json!({ "off": if n == 1 { modules(kind) } else { vec![] } }));
+                    d.told(game);
+                    let is = |on: bool| on == (n == 2);
+                    d.until("switched", |s| if kind == GUIDE { is(s.guide.is_some()) } else { is(s.timer.is_some()) });
+                }
+                let text: Vec<String> = lines[part.clone()].iter().map(|l| l.0.clone()).collect();
+                d.all.log_lines(path(game), &text, |t| woke_background::line_time(t.as_bytes()), part.end as u64);
+            }
+            d.end();
+            app
+        };
+        let [whole, parts] = [play(false), play(true)];
+        // When each line came isn't the same twice: where you are and what was reached is.
+        let what = |app: &Fake| {
+            let (g, st) = (entry(app, GUIDE, game), store(app, game));
+            let run = |r: &Run| json!([r.char_name, r.level, r.act, r.zone, r.finished, r.splits.iter().map(|s| s.act).collect::<Vec<_>>()]);
+            json!({ "step": g["step"], "zone": g["state"]["zone"], "level": g["state"]["level"], "who": g["state"]["charName"], "run": st.run.as_ref().map(run) })
+        };
+        assert_eq!(what(&whole), what(&parts), "{game:?} {scene} {kind}");
+    }
+}
+
 #[test]
 fn a_guide_never_used_starts_from_the_last_hours() {
     let day = 24 * 3_600_000;

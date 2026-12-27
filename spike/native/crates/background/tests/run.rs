@@ -227,6 +227,37 @@ fn turning_it_off_holds_up_nothing_else_and_quitting_waits_for_it() {
     }
 }
 
+/// The answer to "who is signed in" comes while the player signs out: some
+/// times over, each a little later in it.
+#[test]
+fn a_late_answer_does_not_sign_you_in_again() {
+    let dir = folder("late", Game::Poe1);
+    signed_in(&dir);
+    let (tell, told) = channel();
+    let tell = Mutex::new(tell);
+    let w = Arc::new(World::new(move |_| {
+        let _ = tell.lock().unwrap().send(());
+        reply(200, &[], ME)
+    }));
+    let app = app(&dir, Game::Poe1, &w);
+    ask(&app, "personal-flag", Value::Null);
+    for round in 0..20 {
+        app.login_now(LoginNow::Kept);
+        let it = app.clone();
+        let asking = std::thread::spawn(move || ask(&it, "stash-auth-status", json!({ "verify": true })));
+        told.recv_timeout(Duration::from_secs(5)).expect("the site was asked");
+        let from = Instant::now();
+        while from.elapsed() < Duration::from_micros(round * 15) {
+            std::hint::spin_loop();
+        }
+        ask(&app, "stash-sign-out", Value::Null);
+        asking.join().unwrap();
+        assert_eq!(read(&dir, "woke-personal/account.json")["account"], Value::Null, "round {round}");
+        assert_eq!(ask(&app, "stash-auth-status", Value::Null)["signedIn"], false, "round {round}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The same without luck: the sign-out comes while the answer is being taken
 /// in, and has to wait for the end of that, or its half would be undone.
 #[test]
