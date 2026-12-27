@@ -36,3 +36,10 @@ test('a module that passed counts until something it needs is changed', t => {
   write('b', '2'); assert.deepEqual([...still(at, reached)], ['ui'])
   write('lock', '2'); assert.deepEqual([...still(at, f => f.includes('lock') ? null : [])], [])
 })
+test('two folders on one machine share what passed', t => {
+  const { at, git } = place(t), other = at + '-2', file = path.join(at, '.git/shared')
+  git('worktree', 'add', '-q', '--detach', other); t.after(() => { fs.rmSync(other, { recursive: true, force: true, maxRetries: 5 }); delete process.env.WOKE_PASSED })
+  process.env.WOKE_PASSED = file; remember(at, sum(at), ['ui'])
+  assert.deepEqual([...still(other, () => [])], ['ui'])
+  delete process.env.WOKE_PASSED; assert.deepEqual([...still(other, () => [])], [])
+})
