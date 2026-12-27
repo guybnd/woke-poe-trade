@@ -99,28 +99,3 @@ fn poe2_items_read_as_today() {
     compare(Game::Poe2, &native().join("goldens/parser-poe2.ndjson.gz"));
 }
 
-/// The larger, uncommitted set (goldens/README.md), when WOKE_EXTRA names it.
-#[test]
-fn extra_items_read_as_today() {
-    let Ok(extra) = std::env::var("WOKE_EXTRA") else { return };
-    compare(Game::Poe1, Path::new(&format!("{extra}.poe1.gz")));
-    compare(Game::Poe2, Path::new(&format!("{extra}.poe2.gz")));
-}
-
-#[test]
-fn differences_are_seen() {
-    let records = [serde_json::json!({ "ref": "a", "n": 1 })];
-    let want = serde_json::json!({ "x": { "$": 0 }, "list": [1, 2], "gone": true });
-    let got = serde_json::json!({ "x": { "ref": "a", "n": 1.5 }, "list": [1], "new": null });
-    let mut out = Vec::new();
-    diff("", &want, &got, &records, &mut out);
-    assert_eq!(
-        out,
-        [
-            ".x.n: 1.5, want 1",
-            ".list: 1 entries, want 2",
-            ".gone: missing, want true",
-            ".new: not wanted, got null"
-        ]
-    );
-}

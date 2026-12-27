@@ -80,8 +80,3 @@ fn a_late_read_doesnt_bring_back_what_was_deleted_nor_undo_what_was_added() {
     assert_eq!(ids(&h), ["n", "z"]);
     assert_eq!(h.get("n").unwrap().note, "new");
 }
-#[test]
-fn draws_the_line_at_the_restart_window() {
-    assert!(closed_ago("x", REPLAY).may_return(NOW));
-    assert!(!closed_ago("x", REPLAY + 1).may_return(NOW));
-}

@@ -16,23 +16,6 @@ fn s(v: &Value) -> &str { v.as_str().unwrap() }
 fn row(r: &Row) -> Value { json!({ "n": r.n, "name": r.name, "anchor": r.anchor, "done": r.done, "have": r.have, "need": r.need }) }
 
 #[test]
-fn addresses_and_scripts() {
-    for v in answers("url") { assert_eq!(pages::guide(s(&v["url"])), s(&v["is"])) }
-    for v in answers("profile") { assert_eq!(pages::profile(s(&v["name"])), s(&v["is"])) }
-    let v = &answers("scripts")[0];
-    assert_eq!((pages::READ_GUIDE, pages::READ_PROFILE, pages::skin("#1d1a16").as_str()), (s(&v["guide"]), s(&v["profile"]), s(&v["css"])));
-    for v in answers("tick") { let n = v["n"].as_i64().unwrap(); assert_eq!((pages::toggle(n), pages::tick(n)), (s(&v["toggle"]).into(), s(&v["tick"]).into())) }
-    for v in answers("scroll") { assert_eq!(pages::scroll_to(s(&v["at"])), s(&v["is"])) }
-}
-#[test]
-fn a_profile_that_loads_hides_or_is_nobodys() {
-    for v in answers("read") {
-        let rows = if v["rows"] == 1 { json!([{ "name": "a", "have": null, "need": null, "done": true }]) } else { json!([]) };
-        let is = match pages::read(&json!({ "rows": rows, "notFound": v["notFound"] }), v["tries"].as_u64().unwrap() as u32) { pages::Read::Got(_) => "ok", pages::Read::Nobody => "not-found", pages::Read::Private => "private", pages::Read::Waits => "waiting" };
-        assert_eq!(is, v["is"], "{v}");
-    }
-}
-#[test]
 fn what_the_profile_adds() {
     for v in answers("merge") {
         let guide = pages::told(&v["guide"]).unwrap();

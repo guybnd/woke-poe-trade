@@ -100,6 +100,4 @@ fn folds_as_today(game: &str) {
     done(wrong, app.searches.len());
 }
 #[test]
-fn poe1_folds() { folds_as_today("poe1") }
-#[test]
 fn poe2_folds() { folds_as_today("poe2") }

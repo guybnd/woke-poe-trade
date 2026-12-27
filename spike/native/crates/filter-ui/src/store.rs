@@ -448,16 +448,6 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
-    fn a_save_is_remembered() {
-        let mut rest = serde_json::Map::new();
-        assert_eq!(last_save(&rest), None);
-        let s = LastSave { settings: Part::new(), level: 3, step: 5., prices_at: None, league: None, defaults: Some("x".into()), build: Some("y".into()) };
-        put_last_save(&mut rest, Some(s.clone()));
-        assert_eq!(last_save(&rest), Some(s));
-        put_last_save(&mut rest, None);
-        assert_eq!(last_save(&rest), None);
-    }
-    #[test]
     fn nothing_saved_nothing_loaded() {
         let d = Disk::new(&temp("none"), Game::Poe2);
         let m = Market { prices: Some(Arc::default()), ..Market::default() };

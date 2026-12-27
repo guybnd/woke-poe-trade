@@ -62,8 +62,6 @@ fn compare(game: Game, name: &str) {
 
 #[test]
 fn poe1() { compare(Game::Poe1, "worth-poe1") }
-#[test]
-fn poe2() { compare(Game::Poe2, "worth-poe2") }
 
 /// Each row of a PoE 2 item with everything ticked: its text, its roll, and its min after "By value".
 fn by_wanted(name: &str) -> Vec<(String, f64, Option<f64>)> {

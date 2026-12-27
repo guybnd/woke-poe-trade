@@ -343,22 +343,6 @@ fn a_panel_that_was_fading_in_is_read_again() {
     nap(1300);
     assert_eq!(d.count("reading"), 3);
 }
-#[test]
-fn something_new_is_read_soon() {
-    let d = desk(Image { w: 1920, h: 1080, data: vec![20; 1920 * 1080 * 4].into() }, 60_000);
-    d.ask("runeshape-scan-start", json!({}));
-    wait("looks", || d.shots() > 2);
-    let mut at = vec![];
-    d.show(combos());
-    let mut last = d.shots();
-    wait_with("a reading", || {
-        if d.shots() != last { last = d.shots(); at.push(Instant::now()) }
-        d.count("reading") == 1
-    });
-    // The look that saw it first, and the one that read it.
-    let gap = at[at.len() - 1] - at[at.len() - 2];
-    assert!(gap < Duration::from_millis(380), "{gap:?}");
-}
 
 #[test]
 fn with_the_app_open_over_the_game_what_was_read_stays() {

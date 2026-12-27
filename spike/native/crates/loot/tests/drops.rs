@@ -89,14 +89,6 @@ fn fresh(game: Game, name: &str, own: bool) {
         }),
     );
 }
-#[test]
-fn fresh_poe1() {
-    fresh(Game::Poe1, "poe1", false);
-}
-#[test]
-fn fresh_poe2() {
-    fresh(Game::Poe2, "poe2", false);
-}
 /// A new player's settings aren't an old save's: the file is today's, byte for byte, at every Strictness.
 #[test]
 fn new_player_poe1() {

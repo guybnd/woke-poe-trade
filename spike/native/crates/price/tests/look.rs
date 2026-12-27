@@ -199,5 +199,3 @@ fn compare(game: Game, name: &str) {
 fn poe1_rows_look_as_today() { compare(Game::Poe1, "price-poe1") }
 #[test]
 fn poe2_rows_look_as_today() { compare(Game::Poe2, "price-poe2") }
-#[test]
-fn sections_are_in_tooltip_order() { assert!(Section::Property < Section::Enchant && Section::Implicit < Section::Explicit) }

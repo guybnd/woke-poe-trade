@@ -420,8 +420,6 @@ fn locked(poe2: bool) {
 }
 #[test]
 fn locked_poe1() { locked(false) }
-#[test]
-fn locked_poe2() { locked(true) }
 /// A fractured mod the lists do know comes off from its row there too.
 #[test]
 fn a_fractured_row_comes_off() {

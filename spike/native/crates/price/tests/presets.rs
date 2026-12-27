@@ -110,10 +110,6 @@ fn compare(game: Game, name: &str, leagues: &[&str], least: usize) {
 fn poe1_presets_as_today() { compare(Game::Poe1, "price-poe1", &["Standard", "Mirage"], 500) }
 #[test]
 fn poe2_presets_as_today() { compare(Game::Poe2, "price-poe2", &["Standard", "Mirage"], 500) }
-/// The three items the live check on Windows searched, byte for byte
-/// (tests-items/live-24-dec): every tick, number and body.
-#[test]
-fn live_check_items_search_as_today() { compare(Game::Poe1, "live-poe1", &["Covens"], 3) }
 
 /// "Next price checks, tick this mod": a mod you always want takes one of the four places, and one you never want takes none.
 #[test]

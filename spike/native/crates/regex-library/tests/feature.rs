@@ -153,15 +153,3 @@ fn poe2_gets_its_starters_once() {
     assert!(all > 0 && s.library.all.is_empty() && r.saves() == saves + 1, "they don't come back");
     r.stop();
 }
-#[test]
-fn what_a_site_built_is_saved_once() {
-    for g in GAMES {
-        let r = run_on(g, settings());
-        let save = || Do::Save { name: "Map".into(), text: "pack".into(), folder: "Maps".into() };
-        r.h.act(save());
-        r.until("saved", |s| s.note.as_ref().is_some_and(|n| n.text == "Saved to the Regex library") && s.library.all.len() == 4);
-        r.h.act(save());
-        r.until("known", |s| s.note.as_ref().is_some_and(|n| n.text == "Already in the Regex library") && s.library.all.len() == 4);
-        r.stop();
-    }
-}

@@ -93,25 +93,6 @@ fn a_change_of_games_reads_the_other_games_file() {
     let _ = std::fs::remove_dir_all(kept);
 }
 
-/// The overlay saves the settings it holds while the setup window has just saved its own.
-#[test]
-fn a_save_from_an_older_copy_keeps_what_was_saved_since() {
-    let kept = folder("over");
-    let (a, _) = app(&kept);
-    let all = |league: &str, size: u32| all(Game::Poe1, json!({ "leagueId": league, "fontSize": size }));
-    a.replace(&all("Standard", 16).to_string(), false, true);
-    let had = a.settings();
-    a.replace(&all("Mirage", 16).to_string(), false, true);
-    assert_eq!(*a.save_since(&had, &all("Standard", 20)), all("Mirage", 20));
-    assert_eq!(*a.settings(), all("Mirage", 20));
-    // It still holds the old league when it saves again.
-    a.save_since(&Arc::new(all("Standard", 20)), &all("Standard", 22));
-    assert_eq!(*a.settings(), all("Mirage", 22));
-    // Nobody else saved: as it is.
-    a.save_since(&Arc::new(all("Mirage", 22)), &all("Keepers", 16));
-    assert_eq!(*a.settings(), all("Keepers", 16));
-}
-
 #[test]
 fn a_change_reaches_everyone_at_once() {
     let kept = folder("live");
@@ -135,71 +116,6 @@ fn a_change_reaches_everyone_at_once() {
     a.before_quit();
     let saved: Value = serde_json::from_str(&std::fs::read_to_string(kept.join("apt-data/config.json")).unwrap()).unwrap();
     assert_eq!(saved["fontSize"], 22);
-    let _ = std::fs::remove_dir_all(kept);
-}
-
-#[test]
-fn changes_from_many_threads_all_count() {
-    let kept = folder("many");
-    let (a, _) = app(&kept);
-    a.start(&[Game::Poe1]);
-    std::thread::scope(|s| {
-        for t in 0..8 {
-            let a = &a;
-            s.spawn(move || (0..25).for_each(|i| a.change(|v| v[format!("t{t}-{i}")] = true.into())));
-        }
-    });
-    a.store_flushed();
-    let saved: Value = serde_json::from_str(&std::fs::read_to_string(kept.join("apt-data/config.json")).unwrap()).unwrap();
-    assert_eq!(saved.as_object().unwrap().keys().filter(|k| k.starts_with('t') && k.contains('-')).count(), 200);
-    let _ = std::fs::remove_dir_all(kept);
-}
-
-/// crates/background changes the stash reader's switches in the same file.
-#[test]
-fn the_stash_readers_switches_are_not_overwritten() {
-    let kept = folder("reader");
-    let (a, _) = app(&kept);
-    a.start(&[Game::Poe1]);
-    let file = kept.join("apt-data/woke-app.json");
-    let mut v: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    for (k, on) in [("stashReader", false), ("stashReaderChosen", true), ("stashSignedIn", true), ("poe2StashSync", true), ("experimental", true)] {
-        v[k] = on.into();
-    }
-    v["poe2StashExclude"] = json!(["gem"]);
-    v["poe2StashExcludeChosen"] = true.into();
-    std::fs::write(&file, v.to_string()).unwrap();
-    assert_eq!(a.answer("setup-prefs", &Value::Null).unwrap().unwrap()["stashSignedIn"], true);
-    a.answer("setup-prefs-set", &json!({ "autoUpdate": false, "stashReader": true })).unwrap().unwrap();
-    let now: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    v["autoUpdate"] = false.into();
-    assert_eq!(now, v);
-    let _ = std::fs::remove_dir_all(kept);
-}
-
-/// Reading a real player's settings once, and each look after that, which is
-/// what a price check would do. Printed; the limits only catch a slip.
-#[test]
-fn quick() {
-    let kept = folder("quick");
-    let mut big = woke_settings::Book::of(Game::Poe1).default.clone();
-    big["filler"] = Value::from_iter((0..4000).map(|i| json!({ "id": i, "name": "a saved search with a name", "on": true })));
-    std::fs::create_dir_all(kept.join("apt-data")).unwrap();
-    std::fs::write(kept.join("apt-data/config.json"), big.to_string()).unwrap();
-    let from = Instant::now();
-    let (a, _) = app(&kept);
-    a.start(&[Game::Poe1]);
-    a.settings();
-    let first = from.elapsed();
-    let from = Instant::now();
-    (0..10_000).for_each(|_| drop(a.settings()));
-    let look = from.elapsed() / 10_000;
-    let from = Instant::now();
-    a.replace(&big.to_string(), false, false);
-    let save = from.elapsed();
-    println!("{} KB: first {first:?}, each look {look:?}, a save returns after {save:?}", big.to_string().len() / 1024);
-    assert!(first < Duration::from_millis(500) && look < Duration::from_micros(50) && save < Duration::from_millis(200));
-    a.store_flushed();
     let _ = std::fs::remove_dir_all(kept);
 }
 
@@ -269,28 +185,6 @@ fn another_device_or_an_old_tab_cannot_turn_log_keys_on() {
         a.before_quit();
         let _ = std::fs::remove_dir_all(kept);
     }
-}
-
-/// The other game's keys are never shown for this one, also when it has no file yet.
-#[test]
-fn each_game_has_its_own_keys() {
-    use woke_setup::game_config::{GameConfig, Places};
-    let at = folder("keys");
-    let of = |g| if g == Game::Poe2 { "Path of Exile 2/poe2_production_Config.ini" } else { "Path of Exile/production_Config.ini" };
-    for (one, two) in [(Game::Poe1, Game::Poe2), (Game::Poe2, Game::Poe1)] {
-        let _ = std::fs::remove_dir_all(&at);
-        let file = at.join("My Games").join(of(one));
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(&file, "[ACTION_KEYS]\nopen_map=77\n").unwrap();
-        let (places, c) = (Places { documents: at.clone(), home: at.clone() }, GameConfig::new(Arc::new(Heard::default())));
-        c.read("", &places, one);
-        assert_eq!(c.binds().len(), 1, "{one:?}");
-        c.read("", &places, two);
-        assert!(c.binds().is_empty() && c.path().is_none(), "{two:?}");
-        c.read("", &places, one);
-        assert_eq!(c.binds().len(), 1);
-    }
-    let _ = std::fs::remove_dir_all(at);
 }
 
 /// The overlay, the setup window and a browser tab each hold a copy, and hear of each

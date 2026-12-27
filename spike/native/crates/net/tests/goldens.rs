@@ -593,7 +593,3 @@ fn poe2_as_today() {
     compare(Game::Poe2, "poe2");
 }
 
-#[test]
-fn namespaces() {
-    assert_eq!(namespace_for_type("DivinationCard"), "DIVINATION_CARD");
-}

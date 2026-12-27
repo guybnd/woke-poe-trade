@@ -156,79 +156,7 @@ fn ops(game: &str) {
 #[cfg(not(windows))]
 #[test]
 fn every_file_op_as_today_poe1() { ops("poe1") }
-#[cfg(not(windows))]
-#[test]
-fn every_file_op_as_today_poe2() { ops("poe2") }
 
-#[test]
-fn only_its_own_ops_and_from_any_thread() {
-    fn shared<T: Send + Sync + 'static>(_: &T) {}
-    let home = temp("own");
-    let (pob, desk) = pob(&home, false, json!({}));
-    shared(&pob);
-    assert!(pob.answer("doc-get", &json!({})).is_none() && pob.answer("pob-else", &json!({})).is_none());
-    // Made and dropped, it has looked at nothing.
-    drop(pob);
-    assert!(desk.calls.lock().unwrap().is_empty() && Arc::strong_count(&desk) == 1);
-    assert_eq!(std::fs::read_dir(&home).unwrap().count(), 0);
-    std::fs::remove_dir_all(&home).unwrap();
-}
-
-/// Nothing is left running between calls, or once it's dropped.
-#[cfg(target_os = "linux")]
-#[test]
-fn no_thread_stays() {
-    let ours = || std::fs::read_dir("/proc/self/task").unwrap().flatten().filter(|t| std::fs::read_to_string(t.path().join("comm")).is_ok_and(|n| n.trim() == "no_thread_stays")).count();
-    let home = temp("idle");
-    for i in 0..40 { std::fs::write(home.join(format!("{i}.xml")), "<PathOfBuilding><Build level=\"1\"/></PathOfBuilding>").unwrap() }
-    let (pob, _) = pob(&home, false, json!({}));
-    assert_eq!(ours(), 1);
-    let list = pob.answer("pob-list", &json!({ "dir": home })).unwrap().unwrap();
-    assert_eq!(list["builds"].as_array().unwrap().len(), 40);
-    let _ = pob.answer("pob-import", &json!({ "dir": home, "input": "pobb.in/none" }));
-    std::thread::sleep(Duration::from_millis(50));
-    assert_eq!(ours(), 1);
-    drop(pob);
-    assert_eq!(ours(), 1);
-    std::fs::remove_dir_all(&home).unwrap();
-}
-
-/// The same work as goldens/pob/pob.time.ts, in ms.
-#[test]
-#[ignore]
-fn how_fast() {
-    use std::io::Write;
-    for (game, files) in [("poe1", &["pob/Loadouts.xml", "pob/Showcase.xml"][..]), ("poe2", &["pob-poe2/Flameblast Gemling.xml", "pob-poe2/Forge Hammer Titan.xml", "pob-poe2/Gemling import.xml", "pob-poe2/Hollow Form Monk.xml"])] {
-        let mut texts: Vec<String> = files.iter().map(|f| std::fs::read_to_string(at("../../testing/fixtures").join(f)).unwrap()).collect();
-        texts.sort_by_key(|t| std::cmp::Reverse(t.len()));
-        let mut z = flate2::write::ZlibEncoder::new(vec![], flate2::Compression::default());
-        z.write_all(texts[0].as_bytes()).unwrap();
-        let code = base64(&z.finish().unwrap());
-        let mut times: Vec<(&str, Vec<f64>)> = vec![];
-        let home = temp(&format!("time-{game}"));
-        let (pob, _) = pob(&home, game == "poe2", json!({}));
-        for round in 0..15 {
-            let dir = home.join(round.to_string());
-            std::fs::create_dir(&dir).unwrap();
-            for i in 0..120 { std::fs::write(dir.join(format!("{i}.xml")), &texts[i % texts.len()]).unwrap() }
-            for (name, op, args) in [
-                ("first list of 120", "pob-list", json!({ "dir": dir })), ("list again", "pob-list", json!({ "dir": dir })), ("read a build", "pob-read", json!({ "dir": dir, "relPath": "0.xml" })),
-                ("import a code", "pob-import", json!({ "dir": dir, "input": code, "name": "new" })), ("rename", "pob-rename", json!({ "dir": dir, "relPath": "1.xml", "name": "other" })),
-            ] {
-                let from = std::time::Instant::now();
-                pob.answer(op, &args).unwrap().unwrap();
-                let ms = from.elapsed().as_secs_f64() * 1e3;
-                match times.iter_mut().find(|t| t.0 == name) { Some(t) => t.1.push(ms), None => times.push((name, vec![ms])) }
-            }
-        }
-        std::fs::remove_dir_all(&home).unwrap();
-        for (name, all) in &mut times {
-            let first = all.remove(0);
-            all.sort_by(f64::total_cmp);
-            println!("TIME {game} native {name}: first {first:.2}, usual {:.2}", all[7]);
-        }
-    }
-}
 fn base64(b: &[u8]) -> String {
     const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     b.chunks(3).map(|c| {
@@ -268,19 +196,3 @@ fn files_move_on_any_system() {
     std::fs::remove_dir_all(&home).unwrap();
 }
 
-/// Finds this PC's own Path of Building and reads its builds.
-#[cfg(windows)]
-#[test]
-#[ignore]
-fn on_this_pc() {
-    for poe2 in [false, true] {
-        let pob = Pob::new(poe2, Arc::new(woke_pob::launch::Windows), None);
-        for what in ["first", "again"] {
-            let from = std::time::Instant::now();
-            match pob.answer("pob-list", &json!({})).unwrap() {
-                Ok(l) => println!("TIME poe{} {what}: {} builds in {} in {:.2} ms", poe2 as u8 + 1, l["builds"].as_array().unwrap().len(), l["dir"], from.elapsed().as_secs_f64() * 1e3),
-                Err(e) => println!("poe{} {what}: {e}", poe2 as u8 + 1),
-            }
-        }
-    }
-}

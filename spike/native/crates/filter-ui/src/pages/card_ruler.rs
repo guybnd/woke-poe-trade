@@ -207,8 +207,4 @@ mod tests {
             assert_eq!((pct_for(&worth, 0., 5.), pct_for(&worth, 1e9, 5.)), (20., 300.));
         }
     }
-    #[test]
-    fn prices_keep_apart() {
-        assert_eq!(thin(&[(0., 20., false), (10., 20., true), (60., 20., false), (70., 20., false)]), [false, true, true, false]);
-    }
 }

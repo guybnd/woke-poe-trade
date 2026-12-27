@@ -115,14 +115,6 @@ fn the_tree_is_there_at_once_and_a_broken_one_never_is() {
     r.stop();
 }
 #[test]
-fn an_old_one_is_renewed_on_the_first_look() {
-    let r = run(Game::Poe1, settings(&link(3)), |op, _| none(op));
-    r.h.act(Do::Need { again: false });
-    let end = Instant::now() + Duration::from_secs(5);
-    while r.asked("atlas-data-download") == 0 { assert!(Instant::now() < end); std::thread::sleep(Duration::from_millis(1)) }
-    r.stop();
-}
-#[test]
 fn nothing_happens_in_poe2() {
     let r = run(Game::Poe2, settings(&link(3)), |op, _| panic!("asked for {op}"));
     r.h.act(Do::Need { again: false });

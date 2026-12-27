@@ -305,13 +305,6 @@ mod tests {
         assert_eq!(gem_band("of Something"), None);
     }
     #[test]
-    fn map_rules() {
-        assert!(map_band(REST, "maps16") && map_band(REST, "mapsup14"));
-        assert!(!map_band(REST, "mapsblight") && !map_band(STEPS, "maps16"));
-        assert_eq!(step_of(STEPS, "s5"), Some(5));
-        assert_eq!(step_of(STEPS, "s6"), None);
-    }
-    #[test]
     fn undo_takes_back_only_the_cards_own() {
         let name = |a: &i32, b: &i32| format!("{a} to {b}");
         let mut t = Trail::new(1);

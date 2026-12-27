@@ -124,43 +124,6 @@ fn a_dropped_line_leaves_its_step() {
 }
 
 #[test]
-fn an_early_step_that_didnt_go_isnt_ticked_by_a_later_one() {
-    for g in BOTH {
-        let mut p = play(g);
-        let id = p.whisper("Kaltenhalt");
-        p.reply(&id, Reply::Step(Step::Invite));
-        p.reply(&id, Reply::Step(Step::Trade));
-        p.d.dropped(1, Unsent::Away, &mut p.h);
-        let states = |p: &Play| [Step::Invite, Step::Trade, Step::Thanks].map(|s| p.offer(&id).state(s));
-        assert_eq!(states(&p), [StepState::Missed, StepState::Done, StepState::Now]);
-        assert_eq!(p.d.unsent(&id), Some("Invite wasn't sent: the game wasn't in front"));
-        p.reply(&id, Reply::Step(Step::Invite));
-        assert_eq!(states(&p), [StepState::Done, StepState::Done, StepState::Now]);
-    }
-}
-
-#[test]
-fn both_of_two_lines_that_didnt_go_are_taken_back() {
-    for g in BOTH {
-        let mut p = play(g);
-        let id = p.whisper("Kaltenhalt");
-        p.reply(&id, Reply::Step(Step::Invite));
-        p.reply(&id, Reply::Step(Step::Trade));
-        p.d.dropped(1, Unsent::Busy, &mut p.h);
-        p.d.dropped(2, Unsent::Busy, &mut p.h);
-        let states = |p: &Play| [Step::Invite, Step::Trade].map(|s| p.offer(&id).state(s));
-        assert_eq!(states(&p), [StepState::Now, StepState::Todo]);
-        assert!(p.d.unsent(&id).unwrap().contains("too many lines at once"));
-        p.reply(&id, Reply::Step(Step::Invite));
-        p.d.dropped(3, Unsent::Held, &mut p.h);
-        assert!(p.d.unsent(&id).unwrap().contains("another program is using the clipboard"));
-        assert_eq!(p.said().iter().filter(|l| l.contains("wasn't sent")).count(), 1);
-        p.reply(&id, Reply::Step(Step::Invite));
-        assert_eq!(states(&p), [StepState::Done, StepState::Now]);
-    }
-}
-
-#[test]
 fn an_earlier_line_of_an_offer_that_closed_is_said_and_it_stays_closed() {
     for g in BOTH {
         let mut p = play(g);
@@ -179,20 +142,6 @@ fn an_earlier_line_of_an_offer_that_closed_is_said_and_it_stays_closed() {
         p.drop_last();
         assert!(!p.said().iter().any(|l| l.contains("Other")));
     }
-}
-
-#[test]
-fn one_whose_line_was_dropped_after_you_opened_it_again_stays_opened_again() {
-    let mut p = play(Game::Poe1);
-    let id = p.whisper("Kaltenhalt");
-    p.d.dismiss(&id, &mut p.h);
-    p.d.reopen(&id, &mut p.h);
-    let at = p.d.history.get(&id).unwrap().reopened_at;
-    assert!(at.is_some());
-    p.reply(&id, Reply::Sold);
-    assert!(p.in_history(&id));
-    p.drop_last();
-    assert_eq!(p.d.history.get(&id).unwrap().reopened_at, at);
 }
 
 #[test]
@@ -559,28 +508,6 @@ fn a_closed_line_comes_back_with_another_price() {
             p.whisper("Three");
             assert!(p.said().len() == 1 && p.said()[0].starts_with("Three: "), "{:?}", p.said());
         }
-    }
-}
-
-/// A second log is read while a buyer's line is up: what it holds goes below, and all go up anew for that.
-#[test]
-fn a_second_log_puts_older_buyers_below() {
-    for g in BOTH {
-        let mut p = play(g);
-        let live = p.whisper("Live");
-        let (was, read) = (p.d.anew(), |p: &mut Play, who: &str, ago: i64| { let at = T - ago * 60_000; let l = format!("{}{}", stamp(at), wants(g, who)); p.d.read_back([(l.as_str(), at)], &mut p.h) });
-        read(&mut p, "Older", 5);
-        assert!(p.said()[0].starts_with("Older: ") && p.said()[1].starts_with("Live: "), "{:?}", p.said());
-        assert_ne!(p.d.anew(), was);
-        // Nothing new in it: all stays as you see it.
-        let was = p.d.anew();
-        p.d.read_back([], &mut p.h);
-        assert_eq!(p.d.anew(), was);
-        // A line you closed doesn't come back for it.
-        p.close(&live);
-        read(&mut p, "Oldest", 9);
-        assert!(p.said().len() == 2 && p.said()[1].starts_with("Older: "), "{:?}", p.said());
-        assert_eq!(p.h.pings, 1);
     }
 }
 

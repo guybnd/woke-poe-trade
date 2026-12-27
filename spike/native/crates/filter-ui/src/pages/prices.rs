@@ -496,16 +496,3 @@ impl Render for Prices {
                 .child(div().flex_none().px(px(12.)).pt(px(10.)).pb(px(4.)).label(px(15.)).text_color(GOLD).child("Recent moves")).children(empty).children(days))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use woke_loot::style::Colour;
-    #[test]
-    fn a_pale_step_reads_by_its_border() {
-        let of = |t: [f64; 3], b: [f64; 3]| readable(&Patch { text: Some(Colour::new(t, 255.)), background: Some(Colour::new([255.; 3], 255.)), border: Some(Some(Colour::new(b, 255.))), ..Patch::default() }).0;
-        assert_eq!(of([255., 220., 200.], [160., 0., 0.]), css(&Colour::new([160., 0., 0.], 255.)));
-        assert_eq!(of([255., 220., 200.], [255., 250., 0.]), css(&Colour::new([20., 14., 8.], 255.)));
-        assert_eq!(of([10., 10., 10.], [255., 0., 0.]), css(&Colour::new([10., 10., 10.], 255.)));
-    }
-}

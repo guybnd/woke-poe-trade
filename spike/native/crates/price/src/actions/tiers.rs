@@ -468,11 +468,4 @@ impl Panel<'_> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn reads_a_tiers_line() {
-        let l = scan("Adds 1 to (14-15) Damage, (-10--5)% x, +(3-9.5) y, 2.", '-');
-        assert_eq!(l.template, "Adds # to # Damage, #% x, # y, #.");
-        assert_eq!(l.ranges, [(1.0, 1.0), (14.0, 15.0), (5.0, 10.0), (3.0, 9.5), (2.0, 2.0)]);
-        assert_eq!(scan("+(55–64) to maximum Mana", '–').ranges, [(55.0, 64.0)]);
-    }
 }

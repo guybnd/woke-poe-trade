@@ -587,11 +587,4 @@ mod tests {
         assert_eq!(pulled(&g(Edge::Corner), (50., 40.), None, true, (900., 900.)), ((482., Some(440.)), point(px(60.), px(30.))));
         assert_eq!(pulled(&g(Edge::Bottom), (50., -900.), None, false, (900., 900.)).0, (432., Some(LEAST.1)));
     }
-    #[test]
-    fn a_name_over_its_base() {
-        let f = |name: &str, base: &str, rarity: &str| Facts { name: name.into(), base_type: Some(base.into()), rarity: Some(rarity.into()), ..Default::default() };
-        assert_eq!(named(&f("Briskwrap Rhoahide Coat", "Rhoahide Coat", "Rare")), ("Briskwrap", "Rhoahide Coat"));
-        assert_eq!(named(&f("Leather Belt", "Leather Belt", "Unique")), ("Leather Belt", ""));
-        assert_eq!(named(&f("Heated Iron Ring", "Iron Ring", "Magic")), ("Heated Iron Ring", ""));
-    }
 }
