@@ -1,4 +1,4 @@
-# What `examples/draw.rs` draws: name | game | item | height | steps, as Panel::show takes them.
+# What `node tools/check.mjs` draws: name | game | item | height | steps, as Panel::show takes them.
 # The item: a file of testing/fixtures without .txt, or name: and what Ctrl search calls it.
 p1-details | poe1 | items/rare-body-armour-tiers | 1000 | details
 p1-menu | poe1 | items/rare-body-armour-tiers | 1000 | menu=Life
@@ -25,3 +25,6 @@ p2-map-menu | poe2 | name:Waystone (Tier 15) | 800 | map=replace=Rarity | map=fa
 p1-map-copied | poe1 | items/map-rare-t16-deadly | 1200 | map=goal=Currency
 p2-map-copied | poe2 | poe2/RareWaystoneT15Corrupted | 1200 | map=goal=Rarity
 p1-map-many | poe1 | name:Map | 800 | map=many | map=kinds
+p1-map-bad | poe1 | items/map-rare-t16-deadly | 1200 | map=bad=Hexproof
+p2-map-numbers | poe2 | poe2/RareWaystoneT15Corrupted | 1200 | map=min=Stones 100 | map=save=Juicy 16s | map=min=Rarity 60 | map=save=Cheap runs
+p2-map-sort | poe2 | poe2/RareWaystoneT15Corrupted | 1200 | map=list | map=sort=Pack
