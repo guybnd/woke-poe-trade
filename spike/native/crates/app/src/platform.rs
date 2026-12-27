@@ -1217,7 +1217,7 @@ fn find_game() {
         // All of that title: a folder can have the game's name too.
         let mut last = None;
         while let Ok(h) = unsafe { FindWindowExW(None, last, None, PCWSTR(wide.as_ptr())) } && !h.is_invalid() {
-            if front::is_one(&named(h), unsafe { GetForegroundWindow() } == h) {
+            if !front::stands_in(&class_of(h)) && front::is_one(&named(h), unsafe { GetForegroundWindow() } == h) {
                 set_game(h);
                 on_foreground();
                 return;
@@ -1253,7 +1253,7 @@ fn follow(w: HWND) {
     // this one, with the hotkeys and the mouse hook.
     if w.0.is_null() || w == game || process_of(w) == std::process::id() { return }
     let title = title_of(w);
-    if !with(|s| s.titles.contains(&title)) { return }
+    if !with(|s| s.titles.contains(&title)) || front::stands_in(&class_of(w)) { return }
     let old = (!game.0.is_null() && unsafe { IsWindow(Some(game)) }.as_bool()).then(|| named(game));
     if front::follows(old.as_ref(), &named(w)) { set_game(w) }
 }
