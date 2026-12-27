@@ -11,7 +11,7 @@ trap 'git -C $repo update-ref -d refs/checks/$name; rm -f /tmp/check-$name.*' EX
 # Stopped on the laptop, it stops here too: else it would hold its folder, and the memory it asked for, to the end.
 trap 'exit 143' TERM
 # The programs for Windows go to the public repository, and a compiler writes its folders into what it makes: these
-# say nothing about anybody. One beside each folder that is compiled in.
+# say nothing about anybody. Three, and which workspace has which, as for the check of the whole.
 neutral=${WOKE_NEUTRAL:-/var/tmp/woke}
 me=$$ up=$PPID; [ $up -gt 1 ] && ( while kill -0 $me 2> /dev/null; do kill -0 $up 2> /dev/null || kill -TERM -- -$me; sleep 2; done ) &
 turn () { exec 9> "$1.lock"; flock -n 9 || { echo "Another check has the devbox: this one is next."; flock 9; }; }
@@ -31,20 +31,20 @@ known () { [ -n "$same" ] && grep -qxF "$same" $compiled 2> /dev/null; }
 
 compiles () {
   [ -z "$programs" ] && known && { echo before > /tmp/check-$name.turn; return 0; }
-  # GitHub waits for the programs, which another run of this compiles: they go first.
-  [ -n "$beside" ] && sleep 4
-  turn $repo; date +%s > /tmp/check-$name.turn
+  local homes=($repo $repo-2 $repo-3) turns=$repo
+  # The programs have a turn of their own, or everybody's check would wait for them: minutes, after others have joined.
+  if [ -n "$programs" ]; then
+    homes=($neutral/1 $neutral/2 $neutral/3) turns=$neutral/programs
+    mkdir -p $neutral && ln -sfn $work/rust/cargo $neutral/cargo && export CARGO_HOME=$neutral/cargo || return 1
+  fi
+  turn $turns; date +%s > /tmp/check-$name.turn
   # Another check may have compiled the very same meanwhile.
   [ -z "$programs" ] && known && { echo before > /tmp/check-$name.turn; return 0; }
   local who=${name%-*} at= d
-  for d in $repo $repo-2 $repo-3; do [ "$(cat $d.last 2> /dev/null)" = "$who" ] && at=$d; done
+  for d in ${homes[@]}; do [ "$(cat $d.last 2> /dev/null)" = "$who" ] && at=$d; done
   # Else the one unused the longest, one never used first.
-  [ -n "$at" ] || at=$(for d in $repo $repo-2 $repo-3; do echo "$(stat -c %Y $d.last 2> /dev/null || echo 0) $d"; done | sort -n | head -1 | cut -d' ' -f2)
+  [ -n "$at" ] || at=$(for d in ${homes[@]}; do echo "$(stat -c %Y $d.last 2> /dev/null || echo 0) $d"; done | sort -n | head -1 | cut -d' ' -f2)
   echo "$who" > $at.last
-  if [ -n "$programs" ]; then
-    case $at in $repo) at=$neutral/1;; *) at=$neutral/${at##*-};; esac
-    mkdir -p $neutral && ln -sfn $work/rust/cargo $neutral/cargo && export CARGO_HOME=$neutral/cargo || return 1
-  fi
   [ -d $at ] || git -C $repo worktree add -q --detach $at "$commit"
   cd $at && git checkout -q --detach -f "$commit" && cd spike/native || return 1
   export GPUI_SHADERS_DIR=$work/native-installer-tmp/fxc/out PATH=$(ls -d $work/native-builds-tmp/mingw/*/bin | head -1):$PATH
@@ -61,7 +61,7 @@ build () {
   node tools/built.mjs --pack "$programs" /tmp/check-$name.said "$(git rev-parse --show-toplevel)" > /tmp/check-$name.list && tar --format=ustar --owner=0 --group=0 --numeric-owner -czf - -T /tmp/check-$name.list >&3 || return 1
   echo "  programs $(printf %5d $(( $(date +%s) - t ))) s  $programs, compiled for Windows"
 }
-programs= beside=; for a in "$@"; do case $a in --programs=*) programs=${a#*=};; --linux) beside=1;; esac; done
+programs=; for a in "$@"; do case $a in --programs=*) programs=${a#*=};; esac; done
 if [ -n "$programs" ]; then
   # What doesn't compile for Windows is told by the check of the whole, which runs after this.
   compiles || { grep -E '^error' -A12 /tmp/check-$name.built | head -40; exit 1; }
