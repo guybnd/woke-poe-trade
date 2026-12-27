@@ -494,9 +494,9 @@ impl Feature for Trades {
     }
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
         match what.clone() {
-            Do::Ping(on) => return cx.change_tool(KIND, |w| w["ping"] = on.into()),
-            Do::OnLog(on) => return cx.change_tool(KIND, |w| w["tab"] = if on { "log" } else { "offers" }.into()),
-            Do::HistoryOpen(on) => return cx.change_tool(KIND, |w| w["historyOpen"] = on.into()),
+            Do::Ping(on) => return cx.set_tool(KIND, |w| w["ping"] = on.into()),
+            Do::OnLog(on) => return cx.set_tool(KIND, |w| w["tab"] = if on { "log" } else { "offers" }.into()),
+            Do::HistoryOpen(on) => return cx.set_tool(KIND, |w| w["historyOpen"] = on.into()),
             Do::Settings => return cx.open("settings", json!({ "page": "Trades" })),
             Do::Check(id) => return self.check(&id, cx),
             Do::SetPrice(id) => return self.set_price(&id, cx),
