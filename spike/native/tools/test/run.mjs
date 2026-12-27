@@ -1,12 +1,13 @@
-// Tests the native app on Windows by itself, in both games, over a stand-in game.
-//   node tools/test/run.mjs                 everything
+// Tests the native app on Windows by itself, in both games, over a stand-in game. It plays on a machine of GitHub's:
+// on a PC where somebody works it starts only with --on-this-pc, when Guy asks for that.
+//   node tools/test/run.mjs                 everything but the parts that are only played by name
 //   node tools/test/run.mjs --failed        what failed or wasn't reached last time
 //   node tools/test/run.mjs --only a,b      these parts; --game 1 or 2 for one game
 //   --only a,b --repeat 5                   each of them 5 times, each with a fresh start; it passes only if all do
 //   node tools/test/run.mjs --list          which parts there are
-//   --windows-list <file>  another list of what is to be proven than windows-list.json
 //   --game-moves  the stand-in game of the parts in parts/game.mjs draws at every frame, as a real game does
 //   --live also plays what asks the real internet (off by default)
+// It ends by itself at 5 minutes, both games together, and says what was slowest.
 // See README.md beside this. It takes the keyboard and the mouse; Ctrl+C ends it.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -16,43 +17,21 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Halt, Shut, play } from './runner.mjs'
 import { Session, within } from './session.mjs'
 import { KNOWS_TEST, OPEN, STOPS, TEST, badFolder, badMoment, changed, filters, inside, look, mayStart, real, unnamed } from './safe.mjs'
+import basics from './parts/basics.mjs'
 import game from './parts/game.mjs'
-import keys from './parts/keys.mjs'
-import hungPage from './parts/hung-page.mjs'
-import reads from './parts/reads.mjs'
 import stops from './parts/stops.mjs'
-import others from './parts/windows.mjs'
-import pointers from './parts/pointers.mjs'
-import priceCheck from './parts/price-check.mjs'
-import toolWindows from './parts/tool-windows.mjs'
-import toolbar from './parts/toolbar.mjs'
-import settings from './parts/settings.mjs'
-import lootFilter from './parts/loot-filter.mjs'
-import lootEditor from './parts/loot-editor.mjs'
-import log from './parts/log.mjs'
-import playKeys from './parts/play-keys.mjs'
-import screenshots from './parts/screenshots.mjs'
-import idleCost from './parts/idle-cost.mjs'
-import memoryRounds from './parts/memory-rounds.mjs'
-import campaign from './parts/campaign.mjs'
-import ctrlSpace from './parts/ctrl-space.mjs'
-import keysAndText from './parts/keys-and-text.mjs'
-import bossRuns from './parts/boss-runs.mjs'
-import smallTools from './parts/small-tools.mjs'
-import sessions from './parts/sessions.mjs'
-import mapMods from './parts/map-mods.mjs'
-import itemInfo from './parts/item-info.mjs'
-import scanResults from './parts/scan-results.mjs'
-import atlas from './parts/atlas.mjs'
-import builds from './parts/builds.mjs'
-import menus from './parts/menus.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...hungPage, ...others, ...pointers, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost, ...memoryRounds, ...campaign, ...bossRuns, ...mapMods, ...itemInfo, ...scanResults, ...sessions, ...smallTools, ...builds, ...atlas, ...menus, ...ctrlSpace, ...keysAndText]
+/** The tools, the price check and the loot filter have theirs in one file, so that this list stays as it is. */
+const TOOLS = path.join(here, 'parts/tools.mjs'), tools = fs.existsSync(TOOLS) ? (await import(pathToFileURL(TOOLS).href)).default : []
+export const AREAS = [...stops, ...game, ...basics, ...tools]
 
 /** Variables for acts.exe: which of its steps is played, how often, and whether the app's log has the keys. */
 export const SWITCHES = /^ACTS_(AGAIN|WAY|ESC|KEYS|LATE_ESC)$/
+
+/** Whether somebody may sit at this PC. Only a machine of GitHub's own is nobody's: one that GitHub merely uses may be Guy's laptop. */
+export const somebodys = env => !(env.GITHUB_ACTIONS === 'true' && env.RUNNER_ENVIRONMENT === 'github-hosted')
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
@@ -60,7 +39,7 @@ export function windows () {
   const known = names => execFileSync('powershell', ['-NoProfile', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8;foreach($n in ${names.map(n => `'${n}'`)}){[Environment]::GetFolderPath($n) + ';'}`], { encoding: 'utf8' }).split(';').map(s => s.trim())
   const target = process.env.CARGO_TARGET_DIR ?? path.join(native, 'target')
   return {
-    bin: path.join(target, 'release'), exe: '.exe', out: path.join(native, 'out/test'),
+    somebodys: somebodys(process.env), bin: path.join(target, 'release'), exe: '.exe', out: path.join(native, 'out/test'),
     tasks: () => {
       const all = JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8;Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 2 ** 28 }))
       return all.map(t => ({ name: t.Name ?? '', path: t.ExecutablePath, cmd: t.CommandLine, pid: t.ProcessId, parent: t.ParentProcessId }))
@@ -129,7 +108,7 @@ function buildingElsewhere () {
 }
 
 function options (argv) {
-  const o = { games: [1, 2], only: null, repeat: 1, failed: false, live: false, list: false, moves: false, app: null, windowsList: null }
+  const o = { games: [1, 2], only: null, repeat: 1, failed: false, live: false, list: false, moves: false, here: false, app: null }
   for (let i = 0; i < argv.length; i++) {
     const next = () => { const v = argv[++i]; if (v === undefined) throw new Error(`${argv[i - 1]} needs something after it.`); return v }
     if (argv[i] === '--game') { o.games = next().split(',').map(Number); if (!o.games.every(g => g === 1 || g === 2)) throw new Error('--game is 1, 2 or 1,2.') } else if (argv[i] === '--only') o.only = next().split(',').map(s => s.trim()).filter(Boolean)
@@ -137,7 +116,7 @@ function options (argv) {
     else if (argv[i] === '--live') o.live = true
     else if (argv[i] === '--list') o.list = true
     else if (argv[i] === '--game-moves') o.moves = true
-    else if (argv[i] === '--windows-list') o.windowsList = path.resolve(next())
+    else if (argv[i] === '--on-this-pc') o.here = true
     else if (argv[i] === '--app') o.app = next()
     else throw new Error(`What is ${argv[i]}? See the top of run.mjs.`)
   }
@@ -156,49 +135,30 @@ function keep (from, to) {
   }
 }
 
-/**
- * What is wrong with the names of the parts, before anything starts: several people write them at once.
- * A part proves what `covers` names on the list, or, without it, its own id there. One that is on no list says `covers: []`.
- */
-export function badNames (areas, list) {
-  const out = [], at = new Map(), on = new Set(list.map(p => p.id)), who = new Map()
-  for (const a of areas) {
-    for (const p of a.parts) {
-      if (at.has(p.id)) out.push(`two parts are called "${p.id}": one in the area ${at.get(p.id)}, one in ${a.name}.`)
-      at.set(p.id, a.name)
-      if (!list.length) continue
-      for (const id of p.covers ?? [p.id]) {
-        if (!on.has(id)) { out.push(p.covers ? `"${p.id}" says it covers "${id}", which isn't on the list.` : `"${p.id}" isn't on the list. Spell it as there, or say covers: [...], empty for one that is on no list.`); continue }
-        for (const g of p.games ?? a.games ?? [1, 2]) {
-          const k = `${id} in PoE ${g}`
-          if (who.has(k) && who.get(k) !== p.id) out.push(`both "${who.get(k)}" and "${p.id}" say they prove ${k}.`)
-          who.set(k, p.id)
-        }
-      }
-    }
+/** Two parts of one name, before anything starts: several people write them at once. */
+export function badNames (areas) {
+  const out = [], at = new Map()
+  for (const a of areas) for (const p of a.parts) {
+    if (at.has(p.id)) out.push(`two parts are called "${p.id}": one in the area ${at.get(p.id)}, one in ${a.name}.`)
+    at.set(p.id, a.name)
   }
   return out
 }
 /** The answer is the exit code: 0 all well, 1 something failed, 2 it never started. */
 export async function main (argv, pc, areas = AREAS, say = console.log) {
+  const since = Date.now()
   let o, folders
   try { o = options(argv) } catch (e) { say(e.message); return 2 }
   // The app's own guard is tried once a run, before all else.
   areas = areas.map(a => (a.first ? { ...a, games: [o.games[0]] } : a))
   const parts = areas.flatMap(a => a.parts.map(p => ({ ...p, games: p.games ?? a.games ?? [1, 2] })))
-  const listFile = o.windowsList ?? pc.list ?? path.join(native, 'windows-list.json')
-  if (o.windowsList && !fs.existsSync(listFile)) { say(`There is no ${listFile}.`); return 2 }
-  const whole = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, 'utf8')).parts : []
-  const wrong = badNames(areas, whole)
+  const wrong = badNames(areas)
   if (wrong.length) { say(`Not started: the parts' names are wrong.\n${wrong.map(w => `- ${w}`).join('\n')}`); return 2 }
-  const proved = (id, game) => parts.some(q => (q.covers ?? [q.id]).includes(id) && q.games.includes(game))
-  const wantedList = whole.filter(p => p.who === 'script'), byHand = whole.filter(p => p.who === 'guy' || p.who === 'person').map(p => p.id)
-  const waits = p => (p.needs ? `it waits for: ${p.needs}` : null)
   if (o.list) {
-    for (const p of parts) say(`${p.id.padEnd(24)} PoE ${p.games.join(' and ')}. ${p.proves.shows}${p.proves.not ? ` Not: ${p.proves.not}` : ''}`)
-    for (const [p, left] of wantedList.map(p => [p, p.games.filter(g => !proved(p.id, g))])) if (left.length) say(`${p.id.padEnd(24)} PoE ${left.join(' and ')}. Not written yet.${waits(p) ? ` ${waits(p)}.` : ''}`)
+    for (const p of parts) say(`${p.id.padEnd(24)} PoE ${p.games.join(' and ')}${p.named ? ', only by name' : ''}. ${p.proves.shows}${p.proves.not ? ` Not: ${p.proves.not}` : ''}`)
     return 0
   }
+  if (pc.somebodys && !o.here) { say("Not started: it would take the mouse and the keyboard from whoever works here. On-screen tests play on GitHub: README.md says how. Only when Guy asks for it here: --on-this-pc."); return 2 }
   for (const id of o.only ?? []) if (!parts.some(p => p.id === id)) { say(`There is no part "${id}". --list has them all.`); return 2 }
   const runs = fs.existsSync(pc.out) ? fs.readdirSync(pc.out).filter(d => /^\d{8}-\d{6}$/.test(d) && fs.existsSync(path.join(pc.out, d, 'results.json'))).sort() : []
   const last = runs.at(-1), earlier = o.failed && last ? JSON.parse(fs.readFileSync(path.join(pc.out, last, 'results.json'), 'utf8')) : null
@@ -261,7 +221,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   let folderNo = 0, running = null
   const two = v => String(v).padStart(2, '0')
   const ctx = {
-    live: o.live, screen: { w, h, dpi }, repo, native, tool, keys: pc.keys ?? path.join(native, 'tools/drive/keys.mjs'),
+    live: o.live, screen: { w, h, dpi }, repo, native, tool,
     /** A folder of its own for one start of the app, away once that is over. */
     folder: name => { const d = path.join(home, `${name}-${++folderNo}`); fs.mkdirSync(d, { recursive: true }); made.add(real(d)); return d },
     /** Whether this program has the word for starts without a title. */ knows,
@@ -370,11 +330,10 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   process.on('SIGINT', stop); process.on('SIGTERM', stop)
   try {
     const done = await play({
-      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, lights, say, times, past: was,
+      since, areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, lights, say, times, past: was,
       wanted: (p, g) => p.id === 'guard-stops' || live(p) && (o.only ? o.only.includes(p.id) : redo || !p.named) && (!redo || redo.has(`${p.id} poe${g}`)),
       earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
-      unwritten: o.only ? [] : wantedList.flatMap(p => p.games.filter(g => !proved(p.id, g)).map(g => ({ id: p.id, game: g, why: waits(p) }))),
-      about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand, filters: () => { const [was, now] = [before, all()].map(filters); const many = new Set([...now].map(([n, v]) => path.basename(n) + v)).size
+      about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, filters: () => { const [was, now] = [before, all()].map(filters); const many = new Set([...now].map(([n, v]) => path.basename(n) + v)).size
         return `Loot filters in the real game folders: ${many}, ${changed(was, now).length ? 'and something there CHANGED' : 'unchanged'}.` } }
     })
     const gone = pc.tasks().filter(t => ['woke-app.exe', 'acts.exe', 'press.exe', 'guard.exe'].includes(t.name.toLowerCase()))
