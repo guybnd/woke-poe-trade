@@ -3,10 +3,10 @@
 //! saving does to the saved window. PoE 2's list is that window's own `poe2`.
 use crate::{FilterNumeric, FilterOrGroup, FilterTag};
 use crate::filters::waystone;
-use crate::filters::pick_list::locale_cmp;
 use regex::Regex;
 use serde_json::{Value, json};
 use std::sync::LazyLock;
+use woke_base::text::locale_cmp;
 use woke_core::parser::item::ItemRarity;
 use woke_core::{GameData, Namespace, ParsedItem};
 

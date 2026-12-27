@@ -406,13 +406,5 @@ impl Strip {
 pub(super) fn tile_title(label: &str, on: bool) -> String {
     format!("{label}: {}\n\n{}", raises(label), if on { "In the search. Scroll, drag or type to change it, higher than this one has too. Click to leave it out." } else { "Click to search at least this. Scroll or drag to change it." })
 }
-pub(super) fn base36(mut n: u64) -> String {
-    let mut out = Vec::new();
-    loop {
-        out.push(char::from_digit((n % 36) as u32, 36).unwrap_or('0'));
-        n /= 36;
-        if n == 0 { return out.iter().rev().collect() }
-    }
-}
 /// A number tile's text: "84%", or a dash for one the map hasn't got.
 pub fn tile_text(t: &Tile) -> String { t.value.map_or("\u{2013}".into(), |v| format!("{}%", num(v))) }

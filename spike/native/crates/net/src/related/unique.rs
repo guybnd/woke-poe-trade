@@ -14,14 +14,7 @@ pub const MOST_EXPLICITS: usize = 12;
 const MOST_SOURCES: usize = 4;
 const NOT_A_MOD: &str = "Item sells for much more to vendors";
 
-/// "[Keyword|Shown]" and "[Keyword]" are links in the data, plain text in game.
-pub fn plain_line(line: &str) -> String {
-    if !line.contains('[') {
-        return line.into();
-    }
-    let shown = re!(r"\[([^\]|]*)\|([^\]]*)\]").replace_all(line, "$2");
-    re!(r"\[([^\]]*)\]").replace_all(&shown, "$1").into_owned()
-}
+pub use woke_base::text::without_links as plain_line;
 
 /// A line with its numbers taken out: two rolls of one mod read the same.
 pub fn mod_shape(line: &str) -> String {

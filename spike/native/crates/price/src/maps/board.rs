@@ -7,7 +7,7 @@ use super::num;
 use super::poe2::{self, WaystoneMods};
 use super::settings::{Farms, Goal, MapMods, Mode, Rating, Template};
 use super::strip::{
-    AnyOfBox, At, Kind, KindFacts, Strip, Tile, base36, family, is_line, label_of, min_of, prop, prop_mut, rows, rows_mut, state_of, tile_title,
+    AnyOfBox, At, Kind, KindFacts, Strip, Tile, family, is_line, label_of, min_of, prop, prop_mut, rows, rows_mut, state_of, tile_title,
 };
 use super::waystones::trade_id;
 use super::{State, rounded};
@@ -16,6 +16,7 @@ use crate::filters::presets::VIRTUAL;
 use crate::filters::types::*;
 use crate::filters::waystone::{MANY_MODS, TOP_TIER};
 use std::collections::{HashMap, HashSet};
+use woke_base::text::base36;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory;
 

@@ -23,19 +23,7 @@ pub struct Mark { pub line: String, pub parts: Vec<(String, bool)>, pub kind: Ki
 struct Line { unique: Arc<str>, line: Box<str>, text: Box<str>, kind: Kind, pool: bool, slot: Option<&'static str> }
 pub struct Index(Vec<Line>);
 
-/// "[Keyword|Shown]" and "[Keyword]" are links in the data, plain words in the game.
-pub fn plain_line(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut rest = line;
-    while let Some(at) = rest.find('[') {
-        let Some(end) = rest[at..].find(']').map(|e| at + e) else { break };
-        out.push_str(&rest[..at]);
-        let inside = &rest[at + 1..end];
-        out.push_str(inside.split_once('|').map_or(inside, |s| s.1));
-        rest = &rest[end + 1..];
-    }
-    out + rest
-}
+pub use woke_base::text::without_links as plain_line;
 
 const WEAPONS: [&str; 14] = ["Claw", "Bow", "Sceptre", "Wand", "Staff", "Warstaff", "Dagger", "Rune Dagger", "One-Handed Axe", "Two-Handed Axe", "One-Handed Mace", "Two-Handed Mace", "One-Handed Sword", "Two-Handed Sword"];
 /// Words that name a kind of item, the classes they keep, and how the heading says it.

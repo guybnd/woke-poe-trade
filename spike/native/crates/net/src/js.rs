@@ -1,7 +1,7 @@
 //! JavaScript's number and text rules, where today's app shows their result.
 
 pub use woke_base::time::{civil_from_days, days_from_civil};
-pub use woke_base::text::base64;
+pub use woke_base::text::{base64, halves_out};
 pub use woke_core::js::{number, parse_float, parse_int, round, sign, trim, truthy};
 
 /// Digits after the point when `x` sits exactly halfway between two results.
@@ -97,35 +97,6 @@ pub fn json(v: &serde_json::Value) -> String {
         Object(o) => format!("{{{}}}", o.iter().map(|(k, v)| format!("{}:{}", serde_json::Value::from(k.as_str()), json(v))).collect::<Vec<_>>().join(",")),
         _ => v.to_string(),
     }
-}
-
-/// JavaScript cuts text between the two halves of an emoji without a word, and
-/// writes the half as "\ud83d", which isn't a character to anybody else.
-pub fn halves_out(s: &str) -> String {
-    let b = s.as_bytes();
-    let code = |at: usize| -> Option<u32> {
-        if b.get(at..at + 2)? != b"\\u" { return None }
-        u32::from_str_radix(s.get(at + 2..at + 6)?, 16).ok()
-    };
-    let (mut out, mut from, mut i) = (String::with_capacity(s.len()), 0, 0);
-    while i < b.len() {
-        if b[i] != b'\\' {
-            i += 1;
-            continue;
-        }
-        match code(i) {
-            Some(0xd800..=0xdbff) if matches!(code(i + 6), Some(0xdc00..=0xdfff)) => i += 12,
-            Some(0xd800..=0xdfff) => {
-                out.push_str(&s[from..i]);
-                out.push_str("\\ufffd");
-                i += 6;
-                from = i;
-            }
-            _ => i += 2,
-        }
-    }
-    out.push_str(&s[from..]);
-    out
 }
 
 /// `JSON.parse` of a file's or a page's message's bytes: whatever today's app
