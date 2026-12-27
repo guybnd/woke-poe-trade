@@ -7,7 +7,8 @@
 // - Conflicts: nothing changes, it names the files. Merge origin/native-release-prep by hand and start it again.
 // - Code that affected.mjs --run has passed already isn't tested twice.
 // - Somebody else was quicker: it takes theirs in and tests again, three times at most.
-// - The push starts nothing on GitHub: all tests run there once per release, and nobody waits for them.
+// - The push starts nothing on GitHub, as no workflow listens to this branch: all tests run there once per release, and
+//   nobody waits for them. So its commits carry no [skip ci]: with that, the release's pull request would get no checks.
 // - It ends with where the feature's time went (times.mjs). When its first line says TELL GUY, do that at once.
 // - The game is open, or another build has had the PC for two minutes: the tests run on Guy's devbox instead
 //   (devbox.mjs), or on GitHub (github.mjs) where that can't be reached or a module has tests that only
