@@ -1,4 +1,4 @@
-//! What Boss runs and Net worth need of the rest of the app: the trade site, its
+//! What Boss runs, Net worth and Trades need of the rest of the app: the trade site, its
 //! prices of unidentified uniques, which the price check looks up and keeps too, and PoE 2's tables.
 use crate::host::lock;
 use crate::items;
@@ -40,6 +40,10 @@ impl Asks {
     pub fn data(&self, game: Game) -> Option<Arc<GameData>> { items::of(game, self.root) }
 }
 impl woke_jewels::feature::Outside for Asks {
+    fn data(&self, game: Game) -> Option<Arc<GameData>> { self.data(game) }
+    fn client(&self, poe2: bool) -> Option<Client> { Some(lock(&OPEN).as_ref().filter(|o| o.poe2 == poe2)?.client.clone()) }
+}
+impl woke_trades::feature::Outside for Asks {
     fn data(&self, game: Game) -> Option<Arc<GameData>> { self.data(game) }
     fn client(&self, poe2: bool) -> Option<Client> { Some(lock(&OPEN).as_ref().filter(|o| o.poe2 == poe2)?.client.clone()) }
 }

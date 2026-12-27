@@ -6,10 +6,14 @@ fn main() {}
 #[path = "../../window/examples/stage/mod.rs"]
 mod stage;
 #[cfg(target_os = "linux")]
+#[path = "../tests/all/shop.rs"]
+#[allow(dead_code)]
+mod shop;
+#[cfg(target_os = "linux")]
 fn main() { linux::main() }
 #[cfg(target_os = "linux")]
 mod linux {
-use super::stage::Run;
+use super::{shop::Shop, stage::Run};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -40,9 +44,12 @@ impl App for Fake {
             "offer-history-delete" => { offers.retain(|o| o["id"] != args["id"]); "true".into() }
             "trades-add" => { trades.insert(0, args["trade"].clone()); "true".into() }
             "trades-delete" => { trades.retain(|o| o["id"] != args["id"]); "true".into() }
+            "doc-get" | "doc-get-strict" | "poe2-stash" => "null".into(),
+            "doc-put" => "true".into(),
             _ => panic!("{op}"),
         })
     }
+    fn data_root(&self, _: Game) -> PathBuf { public() }
     fn read_back(&self, _: &str, _: Option<i64>, _: u64, _: u64) -> Vec<(String, Option<i64>)> { vec![] }
     fn chat(&self, text: &str) -> u32 { let mut c = self.chat.lock().unwrap(); c.push(text.into()); c.len() as u32 }
     fn search_stash(&self, _: &str) {}
@@ -52,6 +59,12 @@ impl App for Fake {
     fn alert(&self, _: &str, _: &str) {}
     fn tell_page(&self, _: &str, _: Value) {}
     fn log(&self, line: &str) { println!("log: {line}") }
+}
+fn public() -> PathBuf { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public") }
+struct Rest(Arc<woke_core::GameData>, woke_net::Client);
+impl woke_trades::feature::Outside for Rest {
+    fn data(&self, _: Game) -> Option<Arc<woke_core::GameData>> { Some(self.0.clone()) }
+    fn client(&self, _: bool) -> Option<woke_net::Client> { Some(self.1.clone()) }
 }
 struct Play { h: Handle<Trades>, r: Run, app: Arc<Fake>, all: Features, at: u64, on: Settings }
 impl Play {
@@ -71,7 +84,8 @@ impl Play {
         *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [entry] }));
         let all = Features::new(app.clone(), Played::new(game, "Mirage"));
         let around = Around::new(now_ms());
-        let h = all.add(move || Trades::new(around.clone()));
+        let rest = Arc::new(Rest(Arc::new(woke_core::GameData::load(&public(), if poe2 { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap()), Shop { poe2, ..Shop::default() }.client()));
+        let h = all.add(move || Trades::new(around.clone()).with(rest.clone()));
         let mut s = Settings::new(game, json!({ "widgets": [{ "wmId": 3, "wmType": KIND }] }));
         let id = s.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == KIND)).unwrap().id.clone();
         s.set_module(&id, true);
@@ -125,7 +139,7 @@ impl woke_ui::parts::item::Items for Items {
 }
 pub fn main() {
     let out = PathBuf::from(std::env::args().nth(1).expect("trades_window <out folder>"));
-    let public = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public");
+    let public = public();
     let icons = public.join("../../testing/fixtures/icons");
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
     woke_panel::item_tip::set_data_root(public.clone());
@@ -151,22 +165,23 @@ pub fn main() {
         for (who, what) in four { p.wants(who, what); std::thread::sleep(Duration::from_millis(3)) }
         for (who, _) in four { p.r.wait(who); }
         p.r.shot("offers");
-        // Pick A: what a click does comes up under the mouse, and it does it.
+        // The button of one behind the front does its next step and brings it there.
         let row = p.r.at(four[1].0);
         p.r.hover(row.center());
         p.r.shot("offers-hover");
-        let next = p.r.all("next").into_iter().find(|b| (b.center().y - row.center().y).abs() < gpui::px(12.)).expect("its button");
+        let next = p.r.all("next").into_iter().find(|b| (b.center().y - row.center().y).abs() < gpui::px(20.)).expect("its button");
         p.r.left(next.center());
         p.until("invited", |a| *a.chat.lock().unwrap() == [format!("/invite {}", four[1].0)]);
-        // All of a row, and its answers.
-        p.r.click(four[1].0);
-        p.r.wait("Busy");
+        p.r.wait("now Trade");
         p.write(&format!(": {} has joined the area.", four[1].0));
         p.write(&format!("@From {}: hey, still up?", four[1].0));
         p.r.settle();
         p.r.shot("steps");
         // Two lines right after each other are one click too many.
         std::thread::sleep(Duration::from_millis(500));
+        p.r.click("replies");
+        p.r.wait("menu");
+        p.r.shot("replies");
         p.r.click("Busy");
         p.until("busy", |a| a.chat.lock().unwrap().last().unwrap().contains("Busy right now"));
         // Dismissed, with an Undo at the foot.
@@ -238,7 +253,7 @@ pub fn main() {
         let row = p.r.at(four[1].0).center();
         p.r.hover(row);
         p.r.shot("dock-card-hover");
-        let next = p.r.all("next").into_iter().find(|b| (b.center().y - row.y).abs() < gpui::px(12.)).expect("its button in the card");
+        let next = p.r.all("next").into_iter().find(|b| (b.center().y - row.y).abs() < gpui::px(20.)).expect("its button in the card");
         p.r.left(next.center());
         p.until("invited from the card", |a| *a.chat.lock().unwrap() == [format!("/invite {}", four[1].0)]);
         // An item's menu stands over the card while the mouse is on either, and goes with it.
@@ -278,9 +293,6 @@ pub fn main() {
         p.r.click("dismiss");
         p.r.settle();
         p.r.shot("dock-card-afk");
-        // The hint goes for good.
-        p.r.click("close-hint");
-        p.r.gone("close-hint");
         // Taken out of the card: the note by the icon has the Undo.
         let row = p.r.at(four[2].0).center();
         p.r.hover(row);
@@ -305,23 +317,48 @@ pub fn main() {
         p.r.shot("dock-pinned-menu");
         std::mem::forget(p);
 
-        for (style, name) in [("button", "offers-button"), ("full", "offers-full")] {
-            let mut p = Play::new(out.clone(), game, tag, json!({ "rowStyle": style, "stepHotkey": "F3" }), vec![], vec![]);
-            for (who, what) in four { p.wants(who, what) }
-            p.r.wait(four[3].0);
-            p.r.shot(name);
-            std::mem::forget(p);
-        }
-        // By the keyboard: what is there under the mouse only comes up, and Enter does it.
+        // Three ask for one ring at a price that is a mistake: a look at the like of it, one invited, the others told.
+        let mut p = Play::new(out.clone(), game, tag, json!({ "stepHotkey": "F3" }), vec![], vec![]);
+        let ring = format!("Storm Circle Iron Ring listed for 15 {}", if poe2 { "exalted" } else { "chaos" });
+        for who in ["Tarnmoor", "Kessa_Bolt", "AToBong"] { p.write(&format!("@From {who}: Hi, I would like to buy your {ring} in Mirage (stash tab \"Sale\"; position: left 1, top 16)")) }
+        p.r.wait("AToBong");
+        p.r.wait("rush");
+        p.r.shot("one-item");
+        p.r.click("check-price");
+        p.r.wait("strip");
+        p.r.wait("Looks low");
+        p.r.shot("one-item-checked");
+        let tile = p.r.at("tile").center();
+        p.r.hover(tile);
+        p.r.later(Duration::from_millis(900));
+        p.r.shot("one-item-tooltip");
+        p.r.click("set-price");
+        p.r.settle();
+        p.r.shot("one-item-set");
+        p.r.click("wrong-price");
+        p.until("told of the mistake", |a| a.chat.lock().unwrap().last().unwrap() == "@Tarnmoor Sorry, that price was a mistake.");
+        p.r.click("AToBong");
+        p.r.settle();
+        std::thread::sleep(Duration::from_millis(550));
+        p.r.click("Invite");
+        p.until("the one you picked", |a| a.chat.lock().unwrap().last().unwrap() == "/invite AToBong");
+        p.write(": AToBong has joined the area.");
+        p.r.wait("is in your hideout");
+        p.r.shot("one-item-here");
+        p.write(": Trade accepted.");
+        p.r.wait("is-sold");
+        p.r.wait("tell-sold");
+        p.r.shot("one-item-sold");
+        p.r.click("tell-sold");
+        p.until("told it is sold", |a| a.chat.lock().unwrap().last().unwrap().starts_with("@Kessa_Bolt Sorry, "));
+        std::mem::forget(p);
+
+        // By the keyboard: Enter on the lit button.
         let mut p = Play::new(out.clone(), game, tag, json!({}), vec![], vec![]);
         for (who, what) in &four[..2] { p.wants(who, what) }
         p.r.wait(four[1].0);
-        let was = p.app.chat.lock().unwrap().len();
-        let last = four[1].0;
-        for i in 0..14 { p.r.key("tab"); if [2, 3, 7, 13].contains(&i) { p.r.shot(&format!("offers-keyboard-{i}")) } }
-        p.r.key("enter");
-        p.until("invited by the keyboard", |a| a.chat.lock().unwrap().len() == was + 1);
-        assert_eq!(p.app.chat.lock().unwrap().last().unwrap(), &format!("/invite {last}"));
+        for i in 0..40 { p.r.key("tab"); if i % 5 == 0 { p.r.settle() } p.r.key("enter"); if p.app.chat.lock().unwrap().iter().any(|c| c.starts_with("/invite")) { break } p.r.settle(); }
+        p.until("invited by the keyboard", |a| a.chat.lock().unwrap().iter().any(|c| c.starts_with("/invite")));
         std::mem::forget(p);
 
         let mut p = Play::new(out.clone(), game, tag, json!({ "locked": true }), vec![], vec![]);

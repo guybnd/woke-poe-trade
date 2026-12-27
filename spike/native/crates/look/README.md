@@ -21,7 +21,7 @@ It says in one line what is missing and how to get it. Start it in the backgroun
 | `map` | The same of a map or waystone: the map box |
 | `filter`, `card` | The loot filter's window, and its card (Alt + F) |
 | `dock`, `notes` | The dock, and the notes over the game. In place of an item the dock takes `flat`, `welcome` and `names` (`dock poe2 flat+welcome`) |
-| `map-mods`, `settings`, `market`, `boss-runs`, `net-worth` | That tool's window |
+| `map-mods`, `settings`, `market`, `boss-runs`, `net-worth`, `trades` | That tool's window |
 
 Prices are the saved ones the checks use and nothing is fetched. Settings and filters are the preview's own, never the real ones.
 
