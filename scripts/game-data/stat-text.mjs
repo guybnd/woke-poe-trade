@@ -133,8 +133,8 @@ export function wordings (files) {
      * Stats with no wording (most flags) give no line, nor does a line whose
      * stats are all 0, nor a value no wording fits.
      * @param {Record<string, number | [number, number]>} values a value, or a mod's [min, max] roll range
-     * @param {{ quality?: boolean, fileOrder?: boolean }} [opts] quality: a gem's quality line:
-     *   its own wording when it has one, '#' for the value. fileOrder: lines
+     * @param {{ quality?: boolean, numbers?: boolean, fileOrder?: boolean }} [opts] quality: a gem's quality line:
+     *   its own wording when it has one, '#' for the value (numbers: the value itself). fileOrder: lines
      *   in the description files' order instead, as the game lists an item's
      *   mod lines (a Ruby Flask's maximum Fire Resistance before its Fire
      *   Resistance). withIds: [the line's stat ids, line] pairs. template:
@@ -190,7 +190,7 @@ export function wordings (files) {
         // lines), the sign the wording shows kept in front unless the number is below 0.
         const plus = (i) => { const x = handle(lo[i], i); return (x instanceof Fixed ? x.v : x) >= 0 }
         const slot = (i) => `${w.format[i] === '+#' && plus(i) ? '+' : ''}{${[e.ids[i], ...w.index_handlers[i]].join('/')}}`
-        const line = w.string.replace(/\{(\d+)\}/g, (_, i) => opts.template ? slot(Number(i)) : opts.quality ? '#' : text(Number(i)))
+        const line = w.string.replace(/\{(\d+)\}/g, (_, i) => opts.template ? slot(Number(i)) : opts.quality && !opts.numbers ? '#' : text(Number(i)))
         if (line.trim()) out.push(opts.withIds ? [e.ids, line] : line)
       }
       return out

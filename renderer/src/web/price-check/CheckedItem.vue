@@ -105,7 +105,7 @@
       <!-- woke: TradeListing says here whether the old results were filtered here or need a search. -->
       <div ref="searchStatusSlot" class="w-pc-status-slot" />
       <trade-links v-if="tradeAPI === 'trade'"
-        :get-link="makeTradeLink" :suggest-name="() => proposeSearchName(item, itemStats)" />
+        :get-link="makeTradeLink" :suggest-name="() => proposeSearchName(item, itemStats, itemFilters?.mapTier)" />
     </div>
     <!-- woke: shows the last search until the next one, however the filters change meanwhile. -->
     <trade-listing

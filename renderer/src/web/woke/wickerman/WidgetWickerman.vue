@@ -66,6 +66,7 @@ import { popupAnchor } from '../ui/window-anchor'
 import { ninjaArt } from '../market/ninja-icons'
 import { actLine, levelTier, levelTierLabel, searchViscera } from './viscera'
 import { useZone } from '../shared/zone'
+import { fillTool } from '../shared/fill-defaults'
 import type { Viscera } from './viscera'
 import { useVisceraHere, useVisceraPrices, useVisceraTable } from './here'
 import type { WickermanWidget } from './widget'
@@ -74,13 +75,12 @@ import { formatPrice } from '../ui/format'
 const props = defineProps<{ config: WickermanWidget }>()
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Wickerman'
-  props.config.anchor = popupAnchor()
-  props.config.slot = 'all'
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Wickerman'
+  w.anchor = popupAnchor()
+  w.slot = 'all'
+})) wm.show(props.config.wmId)
 props.config.slot ??= 'all'
 
 const SLOTS = [

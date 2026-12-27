@@ -1,0 +1,26 @@
+[package]
+name = "woke-signin"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-base = { path = "../base" }
+woke-background = { path = "../background" }
+woke-net = { path = "../net" }
+serde_json = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+woke-web = { path = "../web" }
+woke-pages = { path = "../pages" }
+
+[dev-dependencies]
+# The background part against the same made-up site.
+woke-core = { path = "../core" }
+woke-pages = { path = "../pages" }
+# tests/folders.rs takes in the app's own paths.rs.
+woke-home = { path = "../home" }
+woke-made-up = { path = "../made-up" }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security_Cryptography", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }

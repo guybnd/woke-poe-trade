@@ -2,6 +2,7 @@
   <span :class="$style.wrap">
     <button ref="btn" type="button" :class="[$style.cell, { [$style.rec]: recording, [$style.empty]: !modelValue, [$style.bad]: problem }]"
       :title="recording ? 'Press the new key. Esc cancels, Backspace clears.' : 'Click, then press a key'"
+      :data-takes-hotkey="recording ? 'all' : null"
       @click="start" @blur="recording = false" @keydown="onKeydown" @keyup="onKeyup">
       <template v-if="recording">Press a key…</template>
       <w-kbd v-else-if="modelValue" :keys="modelValue" />

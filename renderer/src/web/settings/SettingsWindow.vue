@@ -25,8 +25,10 @@ export default {
 <script setup lang="ts">
 import { nextTick } from 'vue'
 import { WokeSettings } from '@/web/woke'
+import { inNativeApp } from '@/web/woke/shared/native'
 
 const props = defineProps<{ config: Widget }>()
-// Settings that were open when the app closed don't open with it.
-nextTick(() => { props.config.wmWants = 'hide' })
+// Settings that were open when the app closed don't open with it. The native
+// app starts with every window shut: open here means just clicked.
+if (!inNativeApp()) nextTick(() => { props.config.wmWants = 'hide' })
 </script>

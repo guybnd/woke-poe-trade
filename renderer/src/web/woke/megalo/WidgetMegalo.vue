@@ -18,6 +18,7 @@ import { defineAsyncComponent, inject, shallowRef, watch } from 'vue'
 import Widget from '@/web/overlay/Widget.vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { onSavedOpen } from '../shared/saved-open'
+import { keepFilled } from '../shared/fill-defaults'
 import { openForbidden } from '../forbidden/open'
 import { MEGALO_TYPE, initMegaloWidget } from './widget'
 import type { MegaloWidget } from './widget'
@@ -30,7 +31,7 @@ const props = defineProps<{
 
 // One made from the tool list starts bare, and a config can lack fields added
 // later: fill in whatever is missing, keeping what's there.
-{
+keepFilled(() => {
   const c = props.config as unknown as Record<string, unknown>
   const defaults = initMegaloWidget(props.config.wmId) as unknown as Record<string, unknown>
   const fresh = !Array.isArray(c.wmFlags) || (c.wmFlags as string[]).includes('uninitialized')
@@ -40,7 +41,7 @@ const props = defineProps<{
   }
   // It was the Megalomaniac searcher: the title follows the new name.
   if (c.wmTitle === 'Megalomaniac searcher') c.wmTitle = 'Jewel searcher'
-}
+})
 
 const wm = inject<WidgetManager>('wm')!
 // The search palette: "forbidden" or "forbidden:<notable>" opens that tab

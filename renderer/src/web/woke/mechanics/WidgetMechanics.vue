@@ -96,14 +96,14 @@
               </div>
             </template>
             <!-- Folds to its heading with a count; kept as you left it (ui/fold.ts). -->
-            <div class="w-group-label" :class="$style.tipsHead">
+            <div v-if="mech.tips.length" class="w-group-label" :class="$style.tipsHead">
               <WFoldHead fold="mechanics-tips">
                 Rules of thumb <span class="w-faint" :class="$style.count">{{ mech.tips.length }}</span>
                 <!-- Remove when WOKEPOET-156 rewrites the guide for 3.30. -->
                 <span v-if="!poe2" class="w-chip" :class="$style.verChip" title="Written for 3.29: many mechanics change in 3.30, and this guide is being updated." data-guide-version>3.29</span>
               </WFoldHead>
             </div>
-            <ul v-if="tipsOpen" class="w-slot" :class="$style.tips">
+            <ul v-if="tipsOpen && mech.tips.length" class="w-slot" :class="$style.tips">
               <li v-for="tip in mech.tips" :key="tip">{{ tip }}</li>
             </ul>
           </div>
@@ -141,7 +141,7 @@
 
 <script lang="ts">
 import { widgetMechanicsSpec } from '../widget-specs'
-import type { MechanicsWidget } from './widget'
+import { newMechanicsWidget, type MechanicsWidget } from './widget'
 import type { Mechanic } from './data'
 
 export default { widget: widgetMechanicsSpec }
@@ -155,6 +155,9 @@ import { toast, WInfo, WPanel, WTabs, WButton, WPrice, WField, WSelect, WIcon, W
 import WFoldHead from '../ui/WFoldHead.vue'
 import { useFold } from '../ui/fold'
 import WTipLine from '../ui/WTipLine.vue'
+import { inNativeApp } from '../shared/native'
+import { configTaken } from '../shared/apply-config'
+import { fillDefaults } from '../shared/fill-defaults'
 import { retireHint } from '../shared/hints'
 import { MainProcess } from '@/web/background/IPC'
 import { RUNESHAPE_SCAN_TYPE, parseRuneshapeHotkeyTarget } from '../runeshape/widget'
@@ -188,20 +191,14 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'League mechanics'
-  // Above the stash and inventory panels, so the glance never covers them,
-  // and clear of the tool rail.
-  props.config.anchor = mechanicsAnchor()
-  props.config.posChecked = true
-  props.config.tab = 'delve'
-  props.config.expanded = false
-  props.config.autoSwitch = true
-  props.config.hidden = []
-  props.config.betrayalStars = []
-  props.config.betrayalOverrides = {}
-}
+// Above the stash and inventory panels, so the glance never covers them,
+// and clear of the tool rail.
+if (props.config.wmFlags[0] === 'uninitialized') props.config.posChecked = true
+// One saved without some of its fields showed nothing at all in PoE 1. Another
+// page's save can bring that in too.
+const fill = () => { fillDefaults(props.config, id => newMechanicsWidget(id, mechanicsAnchor())) }
+fill()
+watch(configTaken, fill, { flush: 'sync' })
 
 // What's new › Show me: the full panel on that mechanic. Before the check
 // below, so a window Show me just made isn't hidden as a collapsed icon.
@@ -236,7 +233,11 @@ hideWhilePlaying(props.config)
 
 // Open means the panel is showing, so the launcher opens it. The dock icon
 // doesn't depend on this: it stays while the widget is hidden.
-if (!props.config.expanded && props.config.wmWants === 'show') wm.hide(props.config.wmId)
+// The native app starts with every window shut: open already was just clicked.
+if (!props.config.expanded && props.config.wmWants === 'show') {
+  if (inNativeApp()) props.config.expanded = true
+  else wm.hide(props.config.wmId)
+}
 watch(() => [props.config.wmWants, props.config.expanded] as const, ([wants, expanded], [wantsBefore]) => {
   if (wants !== 'show') return
   if (wantsBefore !== 'show') props.config.expanded = true

@@ -12,7 +12,7 @@ import { game } from './game'
 import { fakeHook } from './stubs/native-addon'
 import { registeredShortcuts, shellCalls, site } from 'electron'
 import { uIOhook, UiohookKey, EventType } from '../../main/native/uiohook'
-import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed, appPageCookie, browserLink } from '../../main/src/server'
+import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed, appPageCookie, browserLink, freshConfig } from '../../main/src/server'
 import { Logger } from '../../main/src/RemoteLogger'
 import { GameWindow } from '../../main/src/windowing/GameWindow'
 import { OverlayWindow } from '../../main/src/windowing/OverlayWindow'
@@ -51,7 +51,9 @@ const CLIENT_EVENTS: Array<IpcEvent['name']> = [
   'OVERLAY->MAIN::track-area',
   'OVERLAY->MAIN::stop-track-area',
   'OVERLAY->MAIN::woke-open-overlay',
-  'OVERLAY->MAIN::woke-hover-zones'
+  'OVERLAY->MAIN::woke-hover-zones',
+  'OVERLAY->MAIN::woke-dock',
+  'CLIENT->MAIN::config-flushed'
 ]
 
 const UiohookToName = Object.fromEntries(Object.entries(UiohookKey).map(([k, v]) => [v, k]))
@@ -74,10 +76,12 @@ export class FakeApp {
   logWatcher: GameLogWatcher | null = null
   overlayWindow: OverlayWindow | null = null
   // What the 'draw-mode' op answers: false is a start without the graphics card.
-  gpuDrawing = true
+  gpuDrawing = process.env.WOKE_NO_GPU !== '1'
   // The game is running and only lists filter files it has seen: a new one
   // comes back as created, as on Windows with the game open. Reset per boot.
   newFilterFiles = false
+  // What a window that asks for the settings gets instead of them, while set. Reset per boot.
+  freshSettings: string | null = null
   readonly unlistedFilters = new Set<string>()
   // Settles once the log watcher is following clientLogPath.
   logWatcherReady: Promise<unknown> = Promise.resolve()
@@ -88,6 +92,7 @@ export class FakeApp {
   setGame (g: Game) {
     setActiveGame(g)
     this.newFilterFiles = false
+    this.freshSettings = null
     this.unlistedFilters.clear()
     this.setup = { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null }
   }
@@ -216,6 +221,8 @@ export class FakeApp {
     eventPipe.sendEventTo('broadcast', event)
   }
 
+  // The dock icons as last told: a test that clears what came in still has them.
+  dockTold: { icons: Array<{ id: string, show: boolean }> } | null = null
   clearReceived () { this.received.length = 0 }
 
   async waitForReceived (name: string, pred: (payload: any) => boolean = () => true, timeoutMs = 5000) { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -281,8 +288,11 @@ export class FakeApp {
   // worth instead of the sign-in (the welcome card's flake).
   // PoE 2 stash sync goes off, with its left-out kinds as at first: left on, the
   // next test's press on its switch turned it off instead of asking.
+  // A scan a test left on reads on in this process, and the next test's card said Always on.
   // Not a full reset: the experimental rows stay as set.
   async signOut () {
+    await runWokeHandler('runeshape-scan-stop', null)
+    await runWokeHandler('essence-scan-stop', null)
     site.reply = null
     site.requests.length = 0
     await runWokeHandler('personal-set', { on: false })
@@ -363,6 +373,7 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   for (const name of CLIENT_EVENTS) {
     eventPipe.onEventAnyClient(name, (payload: unknown) => {
       app.received.push({ name, payload, at: Date.now() })
+      if (name === 'OVERLAY->MAIN::woke-dock' && (payload as { icons?: unknown }).icons) app.dockTold = payload as FakeApp['dockTold']
     })
   }
 
@@ -381,6 +392,7 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   registerWokeHandler('setup-game-logs', async (args: { game?: Game } | null) =>
     app.setup.logs[args?.game ?? activeGame()].map(path => ({ path, source: 'steam' as const, modified: Date.now(), size: 1 })))
   registerWokeHandler('setup-finish', async (args: { game?: Game } | null) => { app.setup.finished = args ?? {}; return true })
+  registerWokeHandler('config-fresh', async (args) => app.freshSettings ?? await freshConfig(args?.waitMs))
   registerWokeHandler('filter-write', async (args) => {
     const isNew = !(await listFilters(args)).files.some(f => f.name.toLowerCase() === args.name.toLowerCase())
     const res = await writeFilter(args)

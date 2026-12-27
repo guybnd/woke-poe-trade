@@ -1,0 +1,57 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: game: Woke reads 1
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.71    app: data: read in 11.8 ms
+   0.72    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   1.31    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon pob-builds",[1299,1325,43,43]]],"words":[]}
+   2.67    app: tools: none open, the browser window rests
+  21.68    app: hotkey Ctrl + Alt + E
+  21.80    app: window kept up by: marks, dock
+  22.78    app: hotkey Ctrl + Alt + E
+  32.69    app: memory: spare parts given back in 0.2 ms
+  32.94    app: window kept up by: dock
+  33.02  {"read":"essence-17","pass":0,"marks":127.9,"changed":1219,"blink":171.1,"moved":0,"cleared":true}
+  34.10    app: hotkey Ctrl + Alt + E
+  34.18    app: window kept up by: marks, dock
+  35.20    app: hotkey Ctrl + Alt + E
+  40.73    app: memory: spare parts given back in 0.1 ms
+  45.35    app: window kept up by: dock
+  45.43  {"read":"essence-18","pass":0,"marks":94,"changed":1919,"blink":158.6,"moved":0,"cleared":true}
+  46.51    app: hotkey Ctrl + Alt + E
+  46.59    app: window kept up by: marks, dock
+  47.62    app: hotkey Ctrl + Alt + E
+  57.78    app: window kept up by: dock
+  57.85  {"read":"essence-20","pass":0,"marks":90.8,"changed":2480,"blink":158.8,"moved":0,"cleared":true}
+  58.93    app: hotkey Ctrl + Alt + E
+  59.01    app: window kept up by: marks, dock
+  60.03    app: hotkey Ctrl + Alt + E
+  60.76    app: memory a minute after launch: 252 MB (app 89, page 52, browser 35, reader 29, graphics 24, network 13, storage 7, crash 4); app: heaps 43 of 54, pieces 16+16+14+13+10+7+5, graphics card 74 its own, 74 its own, 74 its own
+  62.71    app: memory with no tool open: 241 MB (app 82, page 52, browser 33, reader 27, graphics 24, network 13, storage 7, crash 3); app: heaps 43 of 46, pieces 16+16+13+10+7+7+4, graphics card 74 its own, 74 its own, 74 its own
+  70.19    app: window kept up by: dock
+  70.27  {"read":"essence-23","pass":0,"marks":83.1,"changed":1715,"blink":167.3,"moved":0,"cleared":true}
+  71.36    app: hotkey Ctrl + Alt + E
+  71.49    app: window kept up by: marks, dock
+  72.47    app: hotkey Ctrl + Alt + E
+  82.67    app: window kept up by: dock
+  82.74  {"read":"essence-two","pass":0,"marks":140.8,"changed":2664,"blink":179.3,"moved":0,"cleared":true}
+  83.81    app: hotkey Alt + T
+  83.99    app: window kept up by: marks, dock
+  84.92    app: window kept up by: dock
+  84.92    app: hotkey Alt + T
+  84.96  {"read":"passive-out","pass":0,"marks":215,"changed":25984,"blink":null,"moved":null,"cleared":true}
+  86.06    app: hotkey Alt + T
+  86.36    app: window kept up by: marks, dock
+  87.20    app: window kept up by: dock
+  87.20    app: hotkey Alt + T
+  87.24  {"read":"atlas-out","pass":0,"marks":323.7,"changed":20101,"blink":null,"moved":null,"cleared":true}
+  88.32    app: hotkey Alt + T
+  88.41    app: window kept up by: marks, dock
+  89.43    app: window kept up by: dock
+  89.43    app: hotkey Alt + T
+  89.48  {"read":"atlas-in","pass":0,"marks":140.9,"changed":39421,"blink":null,"moved":null,"cleared":true}
+  89.81  ## left keys=[] clipboard=untouched

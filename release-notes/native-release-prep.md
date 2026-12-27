@@ -1,0 +1,1 @@
+- **The app is rebuilt from the ground up**, for PoE 1 and PoE 2, and comes as a normal update. Your settings, filters, history and lists come along; sign in to pathofexile.com once more. You can go back to the old app in Settings › Install & updates. It has no portable version: run the setup instead.

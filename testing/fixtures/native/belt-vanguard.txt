@@ -1,0 +1,9 @@
+Item Class: Belts
+Rarity: Rare
+Woe Loop
+Vanguard Belt
+--------
+Item Level: 84
+--------
+{ Prefix Modifier "Fecund" (Tier: 1) — Life }
++115(110-129) to maximum Life

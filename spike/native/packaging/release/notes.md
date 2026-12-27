@@ -1,0 +1,115 @@
+**Version 2.0.2, made for PoE 1: 3.30 · PoE 2: 1.0**
+
+### New in 2.0.2
+
+- **Map search:** searching for maps and waystones has a new box, in both games. Pick what you farm, set the numbers, and put mods in Must have or Never from a list of every mod it can have. A map or waystone picked in Ctrl search opens it too. Right-click a farming button to save your own search on it.
+- **Less text:** explanations under settings, lists and switches are gone or behind a hover, and about 120 texts across the app are shorter and clearer.
+- **League mechanics:** the Rules of thumb are rewritten for both games, with real advice for Ritual, Conquerors, Expedition, Abyss and more. Mechanics with nothing useful to say no longer show the section.
+- **Loot filter, chancing bases:** a base now also shows when any one unique a Chance Orb can make on it is worth 50 div or more (you can change the number), so Heavy Belt and Leather Belt are back while Mageblood and Headhunter are dear. They get a gold border, a yellow map icon and a yellow beam. This is on for everyone: a PoE 1 filter you already have gains the two belts at its next update, unless you left them out. Everything else you set there stays.
+- **Price check, sellers:** the table has one row per seller, their cheapest. A seller with more has a count: click the row to see their other listings, each with its own price and item. Prices still count each seller once. The setting "Show indication on collapsed listings" is gone, as every search does it now.
+- **Bulk** works again on maps, waystones and gear, where it always came up empty. It shows sellers with 2 or more listings, and stays on when the trade site makes the search wait.
+- **Settings, About:** a "Support Woke PoE Trade" section with a Ko-fi link takes the place of the list of Awakened PoE Trade's Patreon supporters. Awakened PoE Trade is still credited there and on Credits.
+
+### Fixed in 2.0.2
+
+- **Price check:** menus that hang over the edge of a pinned window can be clicked there. Emptying a number in the header turns it off instead of searching for 0. Mods you set to Always or Never count towards the four ticked on a rare. "Pinned size" works again, and pinned cards from the old app come over. poe.ninja's chart stays open between checks if you left it open.
+- **Add a mod** finds the mods of PoE 2 waystones; it found nothing for them before. It no longer offers lines the trade site doesn't have, and searches both passives when two share a name.
+- **PoE 2, waystones:** a waystone's numbers go green or red by your own minimums.
+- **Loot filter:** Undo gives back the same settings, and the safety net list is kept without a save. On the item card (Alt + F), "Go to rule" pressed right after the app starts waits for prices and opens the item's own row, and the card tells you when a rule you set to or from Minimal isn't in the game yet.
+- **Net worth:** Liquid counts fragments, and a late answer no longer lands in another league. In PoE 2 the dock's number follows the tabs and kinds you count at once.
+- **The overlay's key** pressed right after Escape always opens the overlay again. While the app was busy, that press could get lost. So could an Escape pressed while the overlay was still opening: it closes it now.
+- **Minimising the game** with the overlay open takes the overlay along. Its windows stayed on the desktop before.
+- **The mouse's Back button** goes back in the tool under it instead of closing everything. Over a price check it closes only the check.
+- **Win + Shift + S** keeps the overlay in view for your picture.
+- **Atlas:** a tree link that can't be read is refused and says why, instead of adding an empty strategy.
+- **Atlas tree, build tree and timeless jewels:** a passive keeps its ring and tooltip while your mouse rests on it. They went away at once on screens taller than 1080p, or with a changed panel or interface size.
+- **Copy buttons:** a copy arrives even while another program is using the clipboard. It could get lost, though the button showed a tick.
+- **Prices** from poe.ninja stay fresh with any tool open.
+- **Smaller things:** The note at the start shows the version instead of "Native test build". Boss runs no longer count times of 0, the Labyrinth window can switch between the layout and poelab's whole page again, price charts mark a new patch at your first start on it, and a change of Windows' scaling is noticed with the game standing still.
+
+### Fixed in 2.0.1, if you skipped it
+
+- **The loot filter opens again, in PoE 1 and PoE 2.** 2.0.0 came without the filter's tables and said "The filter's tables didn't load". Its sounds were missing too.
+- **PoE 1:** the atlas tree has its built-in copy again, for when the newest one can't be downloaded.
+- **PoE 2, Grip of Kulemak:** three of its mods were missing from the price check. All of them are lines like any other mod now, under each lord's heading, and can be unticked and take ranges. Unrevealed desecrated mods are searched by how many there are.
+- **Price card:** a long list beside it, such as Forgemarks & Bloodmarks, no longer runs off the bottom of the screen, and its heading stays on one line.
+- **Price check:** the Merchant Only panel stays open while you move the mouse to it.
+- **PoE 2, waystones:** the Waystone Tier box finds the tier you set, 1 to 16; changing it used to find nothing. With the box off, every tier is searched. Rare and magic waystones have a "# Modifiers" row, on by itself from 8 mods, and a Mods column in the listings.
+
+If you have 2.0.0 or 2.0.1, this comes in by itself. Everything below is for who comes from 1.330.47.
+
+### New in 2.0
+
+**Woke PoE Trade is rebuilt from the ground up**, for PoE 1 and PoE 2. It comes as a normal update, brings your things along, and the download is a little over half the size.
+
+### What you need to do
+
+- **Sign in to pathofexile.com once more**, if you use Net worth or anything else that reads your stash. The old sign-in can't be carried over.
+- That's all. Your hotkeys, settings, loot filters, Net worth history, sessions, trades, notes, regexes, saved searches, builds list, pinned cards and window places come along, for both games.
+- **Want the old app back?** Right-click the icon by the clock › **Go back to 1.330.47**, then close the game. It's as you left it. If the new app doesn't start, the old one comes back by itself. [By hand, and more](#if-you-want-the-old-app-back) below.
+- **Your loot filter:** the file your game uses stays as it is until you save your filter or change its Strictness in the new app. Until then it gets no new prices either. A copy of the old file is kept first. From then on the app keeps it up to date with new prices by itself, as before.
+
+### If you want the old app back
+
+**From the app:** Settings › Install & updates › **The app before this one: Go back**, or a right-click on the icon by the clock › **Go back to 1.330.47**. It changes over once Path of Exile has been closed for 3 minutes, and you find the old app as you left it.
+
+**By itself:** if the new app crashes three times in its first minute, or never comes up, the old one is put back and opens, and a box says so.
+
+**If the new app doesn't open at all,** put the old one back by hand:
+
+1. Press Windows + R, paste this line and press Enter. It tells the old app to leave the new one alone; without it, the new one comes in again by itself.
+   `cmd /c echo {"skip":"99.0.0"}>"%APPDATA%\woke-poe-trade\apt-data\woke-rollback.json"`
+2. Download [Woke-PoE-Trade-Setup-1.330.47.exe](https://github.com/guybnd/woke-poe-trade/releases/download/v1.330.47/Woke-PoE-Trade-Setup-1.330.47.exe) and run it. Your settings are where they were.
+
+Good to know:
+
+- **For 14 days the first two need no download and no internet.** After that the old app may have to be downloaded again first (153 MB). Without internet that fails, and the new app stays as it is.
+- What you change or record in the new app stays there.
+- **After going back, the old app stays as it is and gets no updates, also not a repaired new app.** To get it, press Undo beside "Skipping 99.0.0" in the old app's Settings › Install & updates and then quit the app: it comes in on the way out or at the next start. Or run the new setup from the releases page.
+- **If you come to the new app again,** the old app's settings win: hotkeys, notes, regexes, saved searches, builds list and loot filter settings are as they are in the old app then, and what you had changed in the new one is replaced. It isn't deleted: it is kept in a folder named "before-import-…" with the app's files. What the new app recorded is added to the old app's: trades, sessions, deaths, Net worth history and price history.
+
+### Did you ever turn on "Record all key presses"?
+
+It is off unless you turned it on in Settings › Debug. In 1.330.47 and before it wrote down every key you pressed, in any program, **so passwords and chat messages can be in that log**. The log itself was never saved as a file, but its last lines went into every crash report, and into Report an issue when the log was ticked. If you had it on:
+
+- **Look at the issues you sent on GitHub.** Anybody can read them. If something you typed is in there, delete it, and change any password that was in it.
+- **Delete the old crash reports on your PC:** the files in `%APPDATA%\woke-poe-trade\crash-reports`. The new app doesn't take them along and doesn't delete them.
+
+Now what you type only shows as "a key", unless it is one of your hotkeys or you hold Ctrl or Alt.
+
+### Other faults of 1.330.47 that are gone
+
+- **The overlay goes away when you leave the game.** It could stay on top of other programs, or bring the game in front of them, after a price check. Hotkeys keep working when Windows leaves the keyboard with the game.
+- **Chat lines and replies aren't lost.** Two clicked right after each other both go out, a double click still sends once, and one the game never got says so and stays to do in Trades.
+- **A slow trade site no longer hangs the price check.** Try again after 5 seconds, it stops by itself at 10, and it waits no longer than the trade site asks.
+- **Unidentified uniques aren't named for you from their picture**, which could be wrong. You get the list of what it can be, with prices, and the likely one first.
+- **PoE 1:** Wombgifts are priced and filtered by their level. Full stacks of Chaos, Divine, Exalted, Vaal and Regal Orbs count as 20 in the loot filter.
+- **PoE 2:** the items, runes and boss of patch 1.0.1 are known, and piles of Greater and Perfect orbs are judged by their real full stack.
+
+### New
+
+- **Craft:** set any item to Normal, Magic or Rare, uncorrupt it, or add sockets and runes, and see what comes out. PoE 1 also lists what a Vaal Orb can do to it.
+- **Sessions** is one tool for your play sessions, every map and your deaths. The bar during a map and the summary after it are still there, and you can turn each off on the spot.
+
+### Gone
+
+Say so if you miss one of these.
+
+- **Small tools:** Map scan (Alt + S, Alt + R; the map check on Alt + M gives the same rating), Drop counter, Stopwatch, Cheat sheets pictures, Delve grid. Your cheat sheet pictures stay in the old app's folder.
+- **Price check:** the poeprices.info guess, the Harvest swap button, the Rows and Classic layouts, the summary over bulk offers, the comparison with what your build wears, the row with prices of a unique's 6-link, corrupted, Foil and Foulborn copies, and the extra tables on the quick price card.
+- **Builds:** comparing two builds, and pinning parts of a build.
+- **Loot filter:** building on top of another filter file. The app only makes its own filter now. If yours was built on another file, your Strictness and settings come along and changes to that file's own rules don't: after your first save, check which file is picked in the game's options.
+- **Net worth › Runs (PoE 1):** adding lines by hand and Alt + H. Lines you added before stay and still count.
+- **Flips:** the outlines on your stash tab and the Sell for tab. That was its only tab in PoE 2, so Flips is a PoE 1 tool now.
+- **Sessions:** the card when you log off, and the totals of the mods you die to.
+- **Looks:** two are left, one for each game. Your own colours stay.
+- **Languages (PoE 1):** the app and the game client in English only.
+
+### Not in this version
+
+- **The portable version.** Run the setup instead; your settings are found. Going back from there gives you the installed 1.330.47, not your portable copy. Windows 10 or 11, 64-bit, is needed.
+- The start options `--no-overlay` and `--no-updates`. Updates are switched off in Settings.
+
+### Installing by hand
+
+Run `Woke-PoE-Trade-Setup-….exe`. Windows SmartScreen may warn on first run because the app is not code-signed: click **More info > Run anyway**. The other files are for updates. To check a download: `gh attestation verify <file> -R guybnd/woke-poe-trade`, or compare with `SHA256SUMS.txt`.

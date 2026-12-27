@@ -284,7 +284,8 @@ export async function reload (overlay: Overlay, open = true) {
 
 export async function openNetWorth (overlay: Overlay) {
   const win = overlay.page.locator('[id^="widget-"]').filter({ has: overlay.page.getByRole('tab', { name: 'Runs' }) })
-  if (!await win.count()) {
+  // One that was left open may still be loading: All tools would then cover it, and its button.
+  if (!await win.waitFor({ state: 'attached', timeout: 1500 }).then(() => true, () => false)) {
     await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
     await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
   }

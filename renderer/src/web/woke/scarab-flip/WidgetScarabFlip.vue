@@ -262,6 +262,7 @@ import { DEFAULT_LIFEFORCE_PER_ITEM, FAMILIES, RANGE_NOTE, bestFlip, knownFamily
 import type { Exchanges, FlipMethodId } from './families'
 import type { ScarabFlipWidget } from './widget'
 import { ninjaGet, overviewUrl } from '../shared/ninja-overview'
+import { fillTool } from '../shared/fill-defaults'
 import { tattooProfitEach, tribeIconItem } from './tattoos'
 import { useGoto } from '../tab-bar/goto'
 import { divineChaos, inDivines } from '../ui/small-unit'
@@ -273,16 +274,15 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Flips'
-  props.config.anchor = popupAnchor()
-  props.config.tab = 'buy'
-  props.config.sellDiscount = 0
-  props.config.reroll = false
-  props.config.hideUntraded = true
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Flips'
+  w.anchor = popupAnchor()
+  w.tab = 'buy'
+  w.sellDiscount = 0
+  w.reroll = false
+  w.hideUntraded = true
+})) wm.show(props.config.wmId)
 // Placed back when the panel only did scarabs.
 if (props.config.wmTitle === 'Scarab flip') props.config.wmTitle = 'Flips'
 

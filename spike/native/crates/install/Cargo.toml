@@ -1,0 +1,44 @@
+[package]
+name = "woke-install"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "woke_install"
+
+# Stays at a fixed place, opens the version in use and watches it.
+[[bin]]
+name = "woke-start"
+path = "src/bin/start.rs"
+
+# Makes the two files a release has.
+[[bin]]
+name = "woke-pack"
+path = "src/bin/pack.rs"
+
+[dependencies]
+woke-base = { path = "../base" }
+woke-made-up = { path = "../made-up" }
+woke-home = { path = "../home" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { version = "0.11", default-features = false }
+flate2 = "1"
+
+[features]
+# As in crates/app: a starter that only takes the test app.
+test-build = ["woke-made-up/on"]
+# The real app's name and folders, in Wine only.
+wine-build = ["woke-made-up/wine"]
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation", "Win32_Networking_WinHttp", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust",
+  "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Kernel",
+  "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging",
+] }
+
+# For the test program alone (examples/test-installer): pictures, keys and ending what it started.
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62", features = ["Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Storage_Xps", "Win32_System_JobObjects", "Win32_System_Power", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse"] }

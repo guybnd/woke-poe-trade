@@ -30,6 +30,9 @@
       <w-setting-row v-if="hasBackdrop" label="Click the dark area to go back to the game" :reset="resets.backdropClose">
         <w-toggle v-model="config.overlayBackgroundClose" />
       </w-setting-row>
+      <w-setting-row label="Animations" :reset="resets.animations">
+        <w-toggle :model-value="config.animations !== false" @update:model-value="config.animations = $event" />
+      </w-setting-row>
       <w-setting-row label="Say when the overlay is ready" :reset="resets.attach">
         <w-toggle v-model="config.showAttachNotification" />
       </w-setting-row>
@@ -72,6 +75,7 @@ const resets = computed(() => ({
   solid: resetTo(panelSolidOnHover.value, true, v => { panelSolidOnHover.value = v }, onOffText),
   backdrop: resetTo(backdropPct.value, backdropPercent(DEF.overlayBackground), () => { props.config.overlayBackground = DEF.overlayBackground }, pct),
   backdropClose: resetTo(props.config.overlayBackgroundClose, DEF.overlayBackgroundClose, v => { props.config.overlayBackgroundClose = v }, onOffText),
+  animations: resetTo(props.config.animations !== false, true, v => { props.config.animations = v }, onOffText),
   attach: resetTo(props.config.showAttachNotification, DEF.showAttachNotification, v => { props.config.showAttachNotification = v }, onOffText),
   clipboard: resetTo(props.config.restoreClipboard, DEF.restoreClipboard, v => { props.config.restoreClipboard = v }, onOffText)
 }))

@@ -1,0 +1,108 @@
+  app: rescue hotkey Ctrl + Shift + Alt + Space is taken
+  app: game: Woke acts 1
+  app: rig focus game=true overlay=false
+  app: data: read in 43.7 ms
+  app: ready
+  app: tools: none open, the browser window rests
+  app: rig did areas on: open=false active=false pinned=false hidden=false
+PASS the window shows and the game keeps the keyboard: 
+  app: rig over [1]
+  app: rig click 1
+  app: rig let go 1
+FAIL OPEN QUESTION 1a: a click on a place reaches our window, and the game keeps the keyboard: app ["rig over [1]", "rig click 1", "rig let go 1"], game [], game in front false
+  app: rig over []
+  app: rig over [3]
+  app: rig click 3
+  app: rig let go 3
+PASS OPEN QUESTION 1b: our window comes to the front after such a click: ["rig over [3]", "rig click 3", "rig let go 3"], ours in front true
+  app: rig typed a
+  app: rig typed b
+  app: rig typed enter
+PASS typing lands in the box, and Enter gives the keyboard back: ["rig typed a", "rig typed b", "rig typed enter"]
+PASS the game got none of it, and the overlay didn't open: []
+PASS no key stuck after a box: the game thinks [], Windows says []
+  app: rig over []
+  app: rig over [1]
+  app: rig hangs
+FAIL OPEN QUESTION 2: with our window hung, a click off every place reaches the game: [], 223 ms into the click
+  app: rig did hang 4000: open=false active=false pinned=false hidden=false
+  app: rig over []
+  app: the window doesn't answer: it's hidden so the game gets its clicks
+  app: rig over [1]
+  app: rig click 1
+  app: rig let go 1
+PASS after the hang the place works again and is drawn: ["rig over [1]", "rig click 1", "rig let go 1"]
+  app: rig over []
+PASS a click beside the places is the game's: ["press", "let go"]
+  app: rig did areas on: open=false active=false pinned=false hidden=false
+  app: rig alt true
+  app: rig alt false
+PASS Alt held alone hides everything and lets it back: ["rig alt true", "rig alt false"]
+  app: rig alt true
+  app: rig alt false
+PASS Ctrl and Alt together hide nothing: 
+  app: rig alt true
+  app: rig alt false
+  app: rig focus game=false overlay=false
+  app: rig focus game=true overlay=false
+PASS Alt let go in another program doesn't leave it hidden: ["rig alt true", "rig alt false", "rig focus game=false overlay=false", "rig focus game=true overlay=false"]
+FAIL no key stuck after Alt: the game thinks ["Alt"], Windows says []
+  app: rig did restore on: open=false active=false pinned=false hidden=false
+  app: hotkey F5
+PASS F5 types /hideout once: Enter Ctrl V paste[/hideout] Enter Enter Up Up Esc
+PASS the clipboard is put back: MINE
+PASS no key stuck after F5: the game thinks [], Windows says []
+  app: hotkey F5
+PASS a picture is put back too: 
+  app: hotkey F5
+  app: hotkey F5
+PASS F5 held for a second types one line: 1
+  app: hotkey F5
+  app: dropped a chat line: too soon after the last
+  app: hotkey F5
+PASS F5 twice within a quarter of a second types one line: 1
+  app: rig did stash life: open=false active=false pinned=false hidden=false
+PASS a page's stash search with the game in front and Shift held: ["+Shift", "-Shift", "+Ctrl", "+F", "-F", "-Ctrl", "+Ctrl", "+V", "paste[life]", "-V", "-Ctrl", "+Enter", "-Enter"]
+PASS no key stuck after a stash search: the game thinks [], Windows says []
+  app: rig focus game=false overlay=true
+  app: hotkey Shift + Space
+  app: rig did stash life: open=false active=true pinned=false hidden=false
+  app: rig focus game=true overlay=false
+PASS a page's stash search with the overlay open and Shift held: ["-Shift", "+Ctrl", "+F", "-F", "-Ctrl", "+Ctrl", "+V", "paste[life]", "-V", "-Ctrl", "+Enter", "-Enter"]
+PASS no key stuck after a stash search: the game thinks [], Windows says []
+  app: rig focus game=false overlay=false
+  app: rig did stash life: open=false active=false pinned=false hidden=false
+  app: dropped a stash search: the game doesn't have the keyboard
+  app: rig did chat hello: open=false active=false pinned=false hidden=false
+  app: dropped a chat line: the game doesn't have the keyboard
+  app: rig dropped hello
+FAIL another program in front: nothing is typed anywhere, and the page is told: game [], other ["+t", "-t"], app ["rig focus game=false overlay=false", "rig did stash life: open=false active=false pinned=false hidden=false", "dropped a stash search: the game doesn't have the keyboard", "rig did chat hello: open=false active=false pinned=false hidden=false", "dropped a chat line: the game doesn't have the keyboard", "rig dropped hello"]
+  app: rig focus game=true overlay=false
+  app: rig alt true
+  app: hotkey Alt + I
+  app: rig alt false
+  app: tools: none open, the browser window rests
+  app: rig focus game=false overlay=true
+PASS Alt + I copies the item once: ["+Alt", "-I", "-I", "-Alt", "+Ctrl", "+C", "-C", "-Ctrl"]
+PASS no key stuck after an item key with Alt held: the game thinks [], Windows says []
+  app: rig focus game=true overlay=false
+  app: rig alt true
+  app: hotkey Alt + I
+  app: rig alt false
+  app: no item text for item-check
+  app: check: copied 0.0 ms, built 0.0 ms
+  app: steps: frame 2.2, render 2.2, painted 3.8, frame 35.6, render 35.6, painted 35.7, frame 68.9, render 68.9, painted 69.0, frame 102.5, frame 135.9, frame 169.0, frame 202.5, frame 235.5, frame 268.8
+PASS no item under the mouse: the clipboard is as it was: "MINE", ["rig alt true", "hotkey Alt + I", "rig alt false", "no item text for item-check", "check: copied 0.0 ms, built 0.0 ms", "steps: frame 2.2, render 2.2, painted 3.8, frame 35.6, render 35.6, painted 35.7, frame 68.9, render 68.9, painted 69.0, frame 102.5, frame 135.9, frame 169.0, frame 202.5, frame 235.5, frame 268.8"]
+  app: rig did areas off: open=true active=false pinned=false hidden=false
+  app: panels hidden
+  app: rig did hide: open=true active=false pinned=false hidden=true
+PASS hide all keeps its note on screen in the game: ["rig did areas off: open=true active=false pinned=false hidden=false", "panels hidden", "rig did hide: open=true active=false pinned=false hidden=true"]
+  app: panels shown again
+  app: rig did hide: open=true active=false pinned=false hidden=false
+FAIL and nothing once it's pressed again: 
+  app: rig focus game=false overlay=true
+  app: hotkey Shift + Space
+  app: rig focus game=true overlay=false
+PASS the mouse's Back beside everything goes back to the game: game in front true
+PASS no crash: 
+SOME FAILED

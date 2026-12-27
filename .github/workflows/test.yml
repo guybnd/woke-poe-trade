@@ -213,6 +213,10 @@ jobs:
               .github/workflows/*|scripts/woke-check.*|scripts/woke-dev.*|scripts/pc-runner.*|scripts/devbox-runner/*|scripts/windows-runner/*) ;;
               # A unit test checks the README's module table.
               README.md) unit=true ;;
+              # The native app has tests of its own (native-tests.yml). These
+              # parts of it the page's tests read (ci-scope.mjs, NATIVE_READ).
+              spike/native/crates/pages/src/*.js|spike/native/crates/settings/data/*|spike/native/tools/test/*|spike/native/goldens/loot/build-*) unit=true; game=true ;;
+              spike/native/*) ;;
               # Release notes and other top-level docs: nothing runs them.
               release-notes/*|*.md) ;;
               *) unit=true; game=true ;;

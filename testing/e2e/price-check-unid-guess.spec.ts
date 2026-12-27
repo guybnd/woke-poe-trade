@@ -81,6 +81,7 @@ function screenWith (game: { bounds: { width: number, height: number }, screen: 
 }
 
 test('the art puts its unique first, highlighted: nothing is picked until a click, and Change picks another', async ({ overlay, fakeApp }) => {
+  test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws the price check, and guesses by art itself (crates/panel)')
   expect(CRIMSON.length).toBeGreaterThan(10)
   fakeApp.site.reply = (url) => {
     const png = iconPng(url)
@@ -172,6 +173,7 @@ test('no art to read: the picker, priciest first, no poe.ninja price for rolled 
 })
 
 test('art that names no unique (a chat link): the picker, no best match', async ({ overlay, fakeApp }) => {
+  test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws the price check, and guesses by art itself (crates/panel)')
   fakeApp.site.reply = (url) => {
     const png = iconPng(url)
     return png ? { status: 200, body: png } : null

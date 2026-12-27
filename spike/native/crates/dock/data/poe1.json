@@ -1,0 +1,1033 @@
+{
+ "version": "1.330.47",
+ "arenas": {
+  "areas": {
+   "mapatziri1": [
+    "atziri"
+   ],
+   "mapatziri2": [
+    "uber-atziri"
+   ],
+   "mapworldsshapersrealm": [
+    "shaper",
+    "uber-shaper"
+   ],
+   "mapworldselderarena": [
+    "elder"
+   ],
+   "mapworldselderarenauber": [
+    "uber-elder",
+    "uber-uber-elder"
+   ],
+   "mapworldsprimordialboss1": [
+    "infinite-hunger"
+   ],
+   "mapworldsprimordialboss2": [
+    "black-star"
+   ],
+   "settlersbossalleyway": [
+    "sasan"
+   ],
+   "settlersbosspiratecove": [
+    "lazeth"
+   ],
+   "settlersbossfallenstar": [
+    "black-knight"
+   ],
+   "faridunleagueboss": [
+    "saresh"
+   ],
+   "azmerileagueboss": [
+    "king-in-the-mists"
+   ],
+   "mapworldsprimordialboss3": [
+    "exarch",
+    "uber-exarch"
+   ],
+   "mapworldsprimordialboss4": [
+    "eater",
+    "uber-eater"
+   ],
+   "mavenboss": [
+    "maven",
+    "uber-maven"
+   ],
+   "mavenhub": [
+    "feared"
+   ],
+   "atlasexilesboss5": [
+    "sirus",
+    "uber-sirus"
+   ],
+   "synthesis_mapboss": [
+    "venarius",
+    "uber-cortex"
+   ],
+   "mapworldsmemoryboss1": [
+    "incarnation-of-fear",
+    "uber-incarnation-of-fear"
+   ],
+   "mapworldsmemoryboss1_uber": [
+    "incarnation-of-fear",
+    "uber-incarnation-of-fear"
+   ],
+   "mapworldsmemoryboss2": [
+    "incarnation-of-neglect",
+    "uber-incarnation-of-neglect"
+   ],
+   "mapworldsmemoryboss2_uber": [
+    "incarnation-of-neglect",
+    "uber-incarnation-of-neglect"
+   ],
+   "mapworldsmemoryboss3": [
+    "incarnation-of-dread",
+    "uber-incarnation-of-dread"
+   ],
+   "mapworldsmemoryboss3_uber": [
+    "incarnation-of-dread",
+    "uber-incarnation-of-dread"
+   ]
+  },
+  "names": {
+   "The Apex of Sacrifice": [
+    "atziri"
+   ],
+   "The Alluring Abyss": [
+    "uber-atziri"
+   ],
+   "The Shaper's Realm": [
+    "shaper",
+    "uber-shaper"
+   ],
+   "Absence of Value and Meaning": [
+    "uber-elder",
+    "uber-uber-elder"
+   ],
+   "Seething Chyme": [
+    "infinite-hunger"
+   ],
+   "Polaric Void": [
+    "black-star"
+   ],
+   "Abandoned Port": [
+    "sasan"
+   ],
+   "Sailor's Folly": [
+    "lazeth"
+   ],
+   "Starfall Crater": [
+    "black-knight"
+   ],
+   "The Black Barya": [
+    "saresh"
+   ],
+   "Crux of Nothingness": [
+    "king-in-the-mists"
+   ],
+   "Absence of Patience and Wisdom": [
+    "exarch",
+    "uber-exarch"
+   ],
+   "Absence of Symmetry and Harmony": [
+    "eater",
+    "uber-eater"
+   ],
+   "Absence of Mercy and Empathy": [
+    "maven",
+    "uber-maven"
+   ],
+   "The Maven's Crucible": [
+    "feared"
+   ],
+   "Eye of the Storm": [
+    "sirus",
+    "uber-sirus"
+   ],
+   "Cortex": [
+    "venarius",
+    "uber-cortex"
+   ],
+   "The Feared": [
+    "feared"
+   ],
+   "Moment of Trauma": [
+    "incarnation-of-fear",
+    "uber-incarnation-of-fear"
+   ],
+   "Moment of Loneliness": [
+    "incarnation-of-neglect",
+    "uber-incarnation-of-neglect"
+   ],
+   "Moment of Reverence": [
+    "incarnation-of-dread",
+    "uber-incarnation-of-dread"
+   ]
+  }
+ },
+ "kinds": {},
+ "news": [
+  {
+   "id": "loot-chancing-chase",
+   "since": "2.0.2",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: a base also shows for chancing when one unique on it is worth 50 div, like Heavy Belt for Mageblood",
+   "spot": "loot-chancing",
+   "show": true
+  },
+  {
+   "id": "map-search-box",
+   "since": "2.0.2",
+   "games": [
+    "poe1"
+   ],
+   "wmType": "price-check",
+   "topic": "Maps",
+   "name": "Price check",
+   "note": "New: search maps by what you farm, with Must have and Never lists. Pick Map in Ctrl search to start blank",
+   "search": "Map",
+   "show": true
+  },
+  {
+   "id": "craft-by-hand",
+   "since": "2.0.0",
+   "wmType": "woke-craft",
+   "name": "Craft",
+   "note": "New: reset any item to Normal, Magic or Rare, uncorrupt it, or add sockets and runes to see what they do",
+   "show": false
+  },
+  {
+   "id": "native-app",
+   "since": "2.0.0",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "settings",
+   "settingsPage": "Install & updates",
+   "name": "Woke PoE Trade",
+   "note": "New: the whole app is rebuilt. Sign in to pathofexile.com once more. You can go back to the old one here",
+   "show": true
+  },
+  {
+   "id": "loot-base-extra-score",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: give a base or a whole class, such as all Bows, an extra score, plus or minus, in Base ranks",
+   "spot": "base-extra",
+   "show": true
+  },
+  {
+   "id": "craft-tip-focus",
+   "since": "1.330.47",
+   "wmType": "woke-craft",
+   "name": "Craft",
+   "note": "New: an essence, alloy or rune tooltip puts the line for the item you're crafting first, lit gold",
+   "show": false
+  },
+  {
+   "id": "craft-bench-locks",
+   "since": "1.330.47",
+   "games": [
+    "poe1"
+   ],
+   "wmType": "woke-craft",
+   "name": "Craft",
+   "note": "New: follows the bench mods that lock your prefixes or suffixes or block attack or caster modifiers",
+   "show": false
+  },
+  {
+   "id": "net-worth-default",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-net-worth",
+   "goto": "holdings",
+   "name": "Net worth",
+   "note": "New: Net worth is in All tools from the start. Sign in from its window to see your stash or sales",
+   "show": true
+  },
+  {
+   "id": "price-check-load-more",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: scroll to the last listing and click Load more for the next 20",
+   "show": false
+  },
+  {
+   "id": "price-check-req-level",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: the small arrows on the iLvl chip swap it to level requirement, for gear a levelling character can wear",
+   "check": {
+    "name": "Two-Stone Ring",
+    "rarity": "magic",
+    "base": "Two-Stone Ring",
+    "text": "Item Class: Rings\nRarity: Magic\nRotund Two-Stone Ring of Tzteosh\n--------\nRequirements:\nLevel: 56\n--------\nItem Level: 84\n--------\n{ Implicit Modifier — Elemental, Fire, Cold, Resistance }\n+14(12-16)% to Fire and Cold Resistances\n--------\n{ Prefix Modifier \"Rotund\" (Tier: 3) — Life }\n+64(60-69) to maximum Life\n{ Suffix Modifier \"of Tzteosh\" (Tier: 1) — Elemental, Lightning, Resistance }\n+46(46-48)% to Lightning Resistance"
+   },
+   "spot": "req-level",
+   "show": true
+  },
+  {
+   "id": "loot-filter-price-apply-now",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: Apply now on Price updates moves an item without waiting a day; lists sort by column",
+   "spot": "price-review",
+   "show": true
+  },
+  {
+   "id": "loot-filter-price-log",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: the Price updates tab lists what moved each day and what moves next, in Automatic too",
+   "spot": "price-log",
+   "show": true
+  },
+  {
+   "id": "price-check-rolled-unique-untick",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: untick Unidentified on a unique from Ctrl+Space to pick its rolled mods",
+   "show": false
+  },
+  {
+   "id": "price-check-picker-effect-search",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: picker search finds notables by what they do (\"attack speed\")",
+   "show": false
+  },
+  {
+   "id": "timeless-seeds",
+   "since": "1.330.47",
+   "wmType": "woke-megalo",
+   "goto": "timeless",
+   "name": "Jewel searcher",
+   "note": "New: a Timeless tab ranks every Timeless jewel seed for the stats you want, and looks up prices",
+   "show": true
+  },
+  {
+   "id": "price-check-add-mod-build",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: Add a mod lists your build's stats first, or popular ones when no build is in use",
+   "check": {
+    "name": "Two-Stone Ring",
+    "rarity": "magic",
+    "base": "Two-Stone Ring",
+    "text": "Item Class: Rings\nRarity: Magic\nRotund Two-Stone Ring of Tzteosh\n--------\nRequirements:\nLevel: 56\n--------\nItem Level: 84\n--------\n{ Implicit Modifier — Elemental, Fire, Cold, Resistance }\n+14(12-16)% to Fire and Cold Resistances\n--------\n{ Prefix Modifier \"Rotund\" (Tier: 3) — Life }\n+64(60-69) to maximum Life\n{ Suffix Modifier \"of Tzteosh\" (Tier: 1) — Elemental, Lightning, Resistance }\n+46(46-48)% to Lightning Resistance"
+   },
+   "spot": "add-mod",
+   "show": true
+  },
+  {
+   "id": "search-affix-names",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: type an affix name with a base or gear type, like dictator bow, to search trade for that tier",
+   "search": "dictator bow",
+   "show": true
+  },
+  {
+   "id": "search-trade-max-level",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: max level 30 in a trade search finds only gear a level 30 can wear; dps works too",
+   "search": "trade boots 20 ms max level 30",
+   "show": true
+  },
+  {
+   "id": "trade-searches-levelling",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-trade-searches",
+   "goto": "list",
+   "name": "Trade searches",
+   "note": "New: a Levelling folder with ready-made searches for level 30, level 60 and cheap uniques",
+   "spot": "levelling",
+   "show": true
+  },
+  {
+   "id": "price-check-links-box",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: a Links box on body armour and two-handers under 5 links, so a 4-link can search for 6-links",
+   "check": {
+    "name": "Foulborn Carcass Jack",
+    "rarity": "unique",
+    "base": "Varnished Coat",
+    "text": "Item Class: Body Armours\nRarity: Unique\nFoulborn Carcass Jack\nVarnished Coat\n--------\nEvasion Rating: 812 (augmented)\nEnergy Shield: 168 (augmented)\n--------\nRequirements:\nLevel: 62\nDex: 96\nInt: 96\n--------\nSockets: B-G-B\n--------\nItem Level: 84\n--------\n{ Unique Modifier — Defences, Evasion, Energy Shield }\n140(120-150)% increased Evasion and Energy Shield\n{ Unique Modifier — Life }\n+62(50-70) to maximum Life\n{ Unique Modifier — Elemental, Fire, Cold, Lightning, Resistance }\n+11(9-12)% to all Elemental Resistances\n{ Foulborn Unique Modifier — Gem }\nSocketed Gems are Supported by Level 20 Intensify\n{ Unique Modifier — Damage }\n45(40-50)% increased Area Damage\n{ Unique Modifier }\nExtra gore\n--------\n\"...The discomfort shown by the others is amusing, but none\ncan deny that my work has made quite the splash...\"\n- Maligaro's Journal"
+   },
+   "spot": "links-box",
+   "show": true
+  },
+  {
+   "id": "price-check-rarity-more-items",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: the rarity chip on maps, flasks, relics and heist items",
+   "show": false
+  },
+  {
+   "id": "price-check-item-pickers",
+   "since": "1.330.46",
+   "games": [
+    "poe1"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: pick a Thread of Hope ring, Impossible Escape keystone, cluster or Forbidden notables and more",
+   "check": {
+    "name": "Thread of Hope",
+    "text": "Item Class: Jewels\nRarity: Unique\nThread of Hope\nCrimson Jewel\n--------\nLimited to: 1\nRadius: Variable\n--------\nItem Level: 84\n--------\n{ Unique Modifier }\nOnly affects Passives in Large Ring\n{ Unique Modifier }\nPassives in Radius can be Allocated without being connected to your tree\n{ Unique Modifier — Elemental, Fire, Cold, Lightning, Resistance }\n-17(-20--10)% to all Elemental Resistances\n--------\nThough it was the end of the line, Willa pressed on...\n--------\nPlace into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket."
+   },
+   "spot": "item-picker",
+   "show": true
+  },
+  {
+   "id": "icon-row-message-shelf",
+   "since": "1.330.46",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "settings",
+   "settingsPage": "Icon row",
+   "name": "Icon row",
+   "note": "New: messages sit in one strip under the icons and count down 30 seconds; the icons never move",
+   "show": true
+  },
+  {
+   "id": "price-check-white-base",
+   "since": "1.330.46",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: white bases search whites; Normal on the rarity chip checks any gear base as a white",
+   "check": {
+    "name": "Glorious Plate",
+    "text": "Item Class: Body Armours\nRarity: Normal\nGlorious Plate\n--------\nArmour: 776\n--------\nRequirements:\nLevel: 68\nStr: 191\n--------\nItem Level: 84"
+   },
+   "spot": "rarity-chip",
+   "show": true
+  },
+  {
+   "id": "run-timer-leave-out",
+   "since": "1.330.45",
+   "wmType": "woke-run-timer",
+   "goto": "splits",
+   "name": "Run timer",
+   "note": "New: leave town, hideout and AFK time out of your splits, and open Splits or Past runs from the Campaign card",
+   "spot": "leave-out",
+   "show": true
+  },
+  {
+   "id": "price-check-jewel-tiers",
+   "since": "1.330.45",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Tooltips",
+   "note": "New: jewel and abyss jewel mods show their tier",
+   "show": false
+  },
+  {
+   "id": "price-check-imbued-price",
+   "since": "1.330.45",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: imbued gems show poe.ninja's price on the quick price card",
+   "check": {
+    "name": "Cyclone",
+    "text": "Item Class: Skill Gems\nRarity: Gem\nCyclone\n--------\nAttack, AoE, Movement, Melee, Channelling, Physical\nLevel: 20 (Max)\nCost & Reservation Multiplier: 30%\nAttack Speed: 400% of base\nAttack Damage: 87.5% of base\nQuality: +20% (augmented)\n--------\nRequirements:\nLevel: 70\nStr: 98\nDex: 68\n--------\nChannel this skill to move towards a targeted location while spinning constantly, attacking nearby enemies.\n--------\nSupported by Level 1 Fortify\n--------\nExperience: 1/1\n--------\nPlace into an item socket of the right colour to gain this skill. Right click to remove from a socket.\n--------\nCorrupted"
+   },
+   "spot": "ninja-price",
+   "show": true
+  },
+  {
+   "id": "price-check-scrying-orb",
+   "since": "1.330.45",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: Scrying Orbs show poe.ninja's price for their map on the quick price card",
+   "check": {
+    "name": "Scrying Orb",
+    "text": "Item Class: Stackable Currency\nRarity: Currency\nScrying Orb\n--------\nStack Size: 1/10\n--------\nMap Area: Desert Spring\n--------\nRight click this item then left click a non-unique Map with a bonus objective to change the area it leads to."
+   },
+   "spot": "ninja-price",
+   "show": true
+  },
+  {
+   "id": "scrying-ninja-orbs",
+   "since": "1.330.45",
+   "wmType": "woke-scrying",
+   "name": "Scrying",
+   "note": "New: every Scrying Orb poe.ninja prices shows at once; trade only for the maps it doesn't",
+   "show": false
+  },
+  {
+   "id": "tooltip-compare",
+   "since": "1.330.45",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: drop one kept tooltip onto another to compare them; lines the other lacks light up",
+   "search": "Mageblood",
+   "show": true
+  },
+  {
+   "id": "tooltip-over-game",
+   "since": "1.330.45",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: the pin on a kept tooltip leaves it over the game while you play; hold Alt to move or close it",
+   "search": "Mageblood",
+   "show": true
+  },
+  {
+   "id": "tooltip-number-breakdown",
+   "since": "1.330.45",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Tooltips",
+   "note": "New: hold Alt over a listing's Armour, Energy Shield or Physical Damage to see its base, mods and quality",
+   "show": false
+  },
+  {
+   "id": "loot-chancing-bases",
+   "since": "1.330.42",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: white bases worth chancing by today's unique prices, on their own page, each with a tick",
+   "spot": "loot-chancing",
+   "show": true
+  },
+  {
+   "id": "loot-always-show-pin",
+   "since": "1.330.40",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: pin a Loot tab row to always show it, every stack at least Small, or click the striped part of its bar",
+   "spot": "loot-pin",
+   "show": true
+  },
+  {
+   "id": "loot-filter-price-review",
+   "since": "1.330.40",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: Review price moves on the Prices tab: Apply, Keep or ask tomorrow, or review just the drops",
+   "spot": "price-review",
+   "show": true
+  },
+  {
+   "id": "pob-leveling-gem-view",
+   "since": "1.330.35",
+   "wmType": "woke-pob-builds",
+   "name": "PoB builds",
+   "goto": "builds",
+   "note": "New: a build's Leveling tab switches between skills (supports under each) and the gem list; PoE 2 gem icons",
+   "spot": "gem-view",
+   "needs": "build",
+   "show": true
+  },
+  {
+   "id": "table-keys",
+   "since": "1.330.27",
+   "wmType": "woke-net-worth",
+   "goto": "holdings",
+   "name": "Net worth",
+   "note": "New: the same keys in every table: / search, ↑ ↓ move, Shift + ← → time window",
+   "spot": "table-keys",
+   "show": true
+  },
+  {
+   "id": "price-check-seller-hover",
+   "since": "1.330.25",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: point at a Listed time to see its seller, and their other listings light up",
+   "check": {
+    "name": "Tabula Rasa",
+    "rarity": "unique"
+   },
+   "spot": "seller-hover",
+   "show": true
+  },
+  {
+   "id": "price-check-card-set",
+   "since": "1.330.24",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: a div card's quick price card shows what its full set gives, and both prices",
+   "check": {
+    "name": "The Doctor",
+    "text": "Item Class: Divination Cards\nRarity: Divination Card\nThe Doctor\n--------\nStack Size: 1/8\n--------\nHeadhunter\nLeather Belt\n--------\nA mind unfettered, a body freed of shackles.\n"
+   },
+   "spot": "card-set",
+   "show": true
+  },
+  {
+   "id": "pob-import-all-sites",
+   "since": "1.330.22",
+   "wmType": "woke-pob-builds",
+   "goto": "builds",
+   "name": "PoB builds",
+   "note": "New: import poe.ninja, maxroll and pob.codes build links; your list follows PoB's own builds folder",
+   "spot": "import",
+   "show": true
+  },
+  {
+   "id": "atlas-results-from-runs",
+   "since": "1.330.22",
+   "wmType": "woke-atlas-strategies",
+   "goto": "strategies",
+   "name": "Atlas strategies",
+   "note": "New: each strategy shows what your strategy runs of the same name earn per hour and per map",
+   "spot": "results",
+   "show": true
+  },
+  {
+   "id": "search-keys-list",
+   "since": "1.330.21",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: type \"keys\" for every hotkey you have set and every mouse trick, in one list",
+   "search": "keys",
+   "show": true
+  },
+  {
+   "id": "search-recent-queries",
+   "since": "1.330.20",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: your last 3 searches wait under Recent, even ones you only looked at. Enter or a click puts one back",
+   "show": false
+  },
+  {
+   "id": "price-check-related-upgrades",
+   "since": "1.330.20",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Related",
+   "note": "New: beside a unique, its upgrade, where it drops and the cards that give it, with prices",
+   "check": {
+    "name": "Xoph's Inception",
+    "rarity": "unique"
+   },
+   "spot": "related",
+   "show": true
+  },
+  {
+   "id": "price-check-unique-recipe",
+   "since": "1.330.20",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Related",
+   "note": "New: a recipe part (Lost Unity rings) lists the other parts and what they make, with prices",
+   "check": {
+    "name": "The Will of Uul-Netol",
+    "rarity": "unique"
+   },
+   "spot": "related",
+   "show": true
+  },
+  {
+   "id": "price-check-ninja-trust",
+   "since": "1.330.19",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: the instant card says when poe.ninja's price looks fake, with the item's usual price",
+   "show": false
+  },
+  {
+   "id": "listed-still-cheapest",
+   "since": "1.330.19",
+   "wmType": "woke-net-worth",
+   "name": "Net worth",
+   "goto": "listed",
+   "note": "New: Check on a Listed row says if anyone sells it cheaper (one trade search)",
+   "spot": "still-cheapest",
+   "show": true
+  },
+  {
+   "id": "div-card-map-chance",
+   "since": "1.330.19",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: type a map to see how likely each of its cards is, and what one is worth on average",
+   "search": "Strand Map",
+   "show": true
+  },
+  {
+   "id": "net-worth-listed",
+   "since": "1.330.18",
+   "wmType": "woke-net-worth",
+   "name": "Net worth",
+   "goto": "listed",
+   "note": "New: a Listed tab: what you have up at Faustus, unsold, and for how long",
+   "spot": "stale",
+   "show": true
+  }
+ ],
+ "worth": [
+  {
+   "id": "wk-mod-ctrl-click",
+   "wmType": "price-check",
+   "name": "Price check",
+   "note": "Ctrl + Click a mod to search only that one. Right-click it for its tiers",
+   "retiredBy": "price-check-mod-keys",
+   "byName": true,
+   "check": {
+    "name": "Twilight Regalia",
+    "rarity": "rare",
+    "base": "Twilight Regalia",
+    "text": "Item Class: Body Armours\nRarity: Rare\nDoom Shell\nTwilight Regalia\n--------\nEnergy Shield: 1050 (augmented)\n--------\nItem Level: 84\n--------\n{ Prefix Modifier \"Unassailable\" (Tier: 2) — Defences, Energy Shield }\n96(92-100)% increased Energy Shield\n{ Prefix Modifier \"Rapturous\" (Tier: 2) — Life }\n+170(160-174) to maximum Life\n{ Suffix Modifier \"of Tzteosh\" (Tier: 1) — Elemental, Fire, Resistance }\n+47(46-48)% to Fire Resistance"
+   },
+   "spot": "mod-tiers",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-search-sums",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type 2 div + 30c in Ctrl + Space to add up prices",
+   "search": "2 div + 30c",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-search-drops",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type an item in Ctrl + Space to see where it drops",
+   "search": "awakened enlighten",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-own-price",
+   "wmType": "woke-net-worth",
+   "name": "Net worth",
+   "goto": "holdings",
+   "note": "Click a price with a dashed line to set your own",
+   "retiredBy": "line-item-clicks",
+   "reader": true,
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-search-map-cards",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type a map in Ctrl + Space for its div cards, their odds and value",
+   "sameAs": "div-card-map-chance",
+   "search": "dunes map",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-search-keys",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type \"keys\" in Ctrl + Space for every hotkey and mouse trick",
+   "sameAs": "search-keys-list",
+   "search": "keys",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-hotkeys",
+   "wmType": "settings",
+   "name": "Settings",
+   "settingsPage": "Hotkeys",
+   "note": "Every tool has a hotkey. Set them all on one page",
+   "since": "",
+   "show": true
+  }
+ ],
+ "toolIcons": {
+  "woke-loot-filter": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
+   "fa": "fa-filter"
+  },
+  "price-check": {
+   "name": "",
+   "art": null,
+   "fa": "fa-window-maximize"
+  },
+  "woke-craft": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
+   "fa": "fa-hammer"
+  },
+  "settings": {
+   "name": "",
+   "art": null,
+   "fa": "fa-cog"
+  },
+  "woke-net-worth": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MX1d/8d7fea29d1/CurrencyDuplicate.png",
+   "fa": "fa-scale-balanced"
+  },
+  "woke-megalo": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL05ld0dlbUJhc2UyIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/78f6bf8356/NewGemBase2.png",
+   "fa": "fa-circle-nodes"
+  },
+  "woke-search": {
+   "name": "",
+   "art": null,
+   "fa": "fa-search"
+  },
+  "woke-trade-searches": {
+   "name": "",
+   "art": "/images/exa.png",
+   "fa": "fa-search-dollar"
+  },
+  "woke-run-timer": {
+   "name": "",
+   "art": null,
+   "fa": "fa-stopwatch"
+  },
+  "woke-scrying": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2NyeWluZ09yYiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/045d452175/ScryingOrb.png",
+   "fa": "fa-eye"
+  },
+  "woke-pob-builds": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9TdXBwb3J0L0VubGlnaHRlbiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/05a949e270/Enlighten.png",
+   "fa": "fa-diagram-project"
+  },
+  "woke-atlas-strategies": {
+   "name": "",
+   "art": "/images/art/atlas-maps-wheel.png",
+   "fa": "fa-globe"
+  }
+ },
+ "modules": [
+  "market",
+  "scarab-flip",
+  "disenchant",
+  "soul-cores",
+  "stacked-decks",
+  "session-analytics",
+  "wickerman",
+  "scrying",
+  "boss-runs",
+  "map-mods",
+  "essence-scan",
+  "loot-filter",
+  "atlas",
+  "mechanics",
+  "campaign",
+  "run-timer",
+  "lab",
+  "lab-gems",
+  "challenges",
+  "pob-builds",
+  "trade-searches",
+  "trade",
+  "megalo",
+  "craft",
+  "watchers-eye",
+  "regex-library"
+ ],
+ "icons": {
+  "toolkit": {
+   "name": "Toolkit health",
+   "art": null,
+   "fa": "fas fa-exclamation"
+  },
+  "whats-new": {
+   "name": "What's new",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVmFsZG9zUHV6emxlQm94Iiwic2NhbGUiOjF9XQ/bed9b1b28b/ValdosPuzzleBox.png",
+   "fa": "fas fa-gift"
+  },
+  "trade": {
+   "name": "Trades",
+   "art": "/images/art/bust-of-emperor-caspiro.png",
+   "fa": "fas fa-handshake"
+  },
+  "campaign": {
+   "name": "Campaign",
+   "art": "/images/art/admiral-darnaws-papers.png",
+   "fa": "fas fa-route"
+  },
+  "run-timer": {
+   "name": "Run timer",
+   "art": null,
+   "fa": "fas fa-stopwatch"
+  },
+  "lab": {
+   "name": "Labyrinth",
+   "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9MYWJ5cmludGgiLCJzY2FsZSI6MX1d/24fe6dc261/Labyrinth.png",
+   "fa": "fas fa-dungeon"
+  },
+  "lab-gems": {
+   "name": "Lab gems",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lHZW1RdWFsaXR5Iiwic2NhbGUiOjF9XQ/dbe9678a28/CurrencyGemQuality.png",
+   "fa": "fas fa-gem"
+  },
+  "challenges": {
+   "name": "Challenge guide",
+   "art": "/images/art/ez-myrae-tome.png",
+   "fa": "fas fa-trophy"
+  },
+  "mechanics": {
+   "name": "League mechanics",
+   "art": "/images/incursion.png",
+   "fa": "fas fa-puzzle-piece"
+  },
+  "stacked-decks": {
+   "name": "Stacked decks",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvRGl2aW5hdGlvbi9EZWNrIiwic2NhbGUiOjF9XQ/8e83aea79a/Deck.png",
+   "fa": "fas fa-layer-group"
+  },
+  "boss-runs": {
+   "name": "Boss runs",
+   "art": "/images/maven-witness.png",
+   "fa": "fas fa-skull"
+  },
+  "session-analytics": {
+   "name": "Sessions",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9UZW1wbGVNYXAiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/9be10cc6b3/TempleMap.png",
+   "fa": "fas fa-chart-bar"
+  },
+  "essence-scan": {
+   "name": "Essence scan",
+   "art": "/images/essence.png",
+   "fa": "fas fa-flask"
+  },
+  "runeshape-scan": {
+   "name": "Expedition Solver",
+   "art": null,
+   "fa": "fas fa-window-maximize"
+  },
+  "trade-live": {
+   "name": "Live search",
+   "art": "/images/exa.png",
+   "fa": "fas fa-bolt"
+  },
+  "atlas": {
+   "name": "Atlas strategy",
+   "art": "/images/art/atlas-maps-wheel.png",
+   "fa": "fas fa-globe"
+  },
+  "regex-library": {
+   "name": "Regex library",
+   "art": "/images/stash.png",
+   "fa": "fas fa-search"
+  },
+  "market": {
+   "name": "Market movers",
+   "art": "/images/divine.png",
+   "fa": "fas fa-chart-line"
+  },
+  "scarab-flip": {
+   "name": "Flips",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2NhcmFicy9MZXNzZXJTY2FyYWJIYXJ2ZXN0Iiwic2NhbGUiOjF9XQ/976dcf6526/LesserScarabHarvest.png",
+   "fa": "fas fa-recycle"
+  },
+  "loot-filter": {
+   "name": "Loot filter",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
+   "fa": "fas fa-filter"
+  },
+  "wickerman": {
+   "name": "Wickerman",
+   "art": null,
+   "fa": "fas fa-bone"
+  },
+  "pob-builds": {
+   "name": "PoB builds",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9TdXBwb3J0L0VubGlnaHRlbiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/05a949e270/Enlighten.png",
+   "fa": "fas fa-diagram-project"
+  },
+  "net-worth": {
+   "name": "Net worth",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MX1d/8d7fea29d1/CurrencyDuplicate.png",
+   "fa": "fas fa-scale-balanced"
+  }
+ }
+}

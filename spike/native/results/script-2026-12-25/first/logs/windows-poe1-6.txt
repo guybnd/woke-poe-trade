@@ -1,0 +1,200 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: game: Woke windows 1
+   0.68    app: window kept up by: dock
+   0.68    app: dock over the game: whats-new
+   0.69    app: data: read in 11.4 ms
+   0.71    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.71    app: ready
+   1.58  did front true
+   2.66    app: tools: none open, the browser window rests
+   4.13  did front true
+   4.14    app: window kept up by: the open overlay
+   4.14    app: dock over the game: put away
+   4.14    app: hotkey Shift + Space
+   4.17  did key 
+   4.17  did front false
+   4.27  did click 
+   4.29    app: overlay where {"areas":[["popup",[107,151,2040,876]]],"words":[]}
+   4.74    app: overlay where {"areas":[["popup",[107,151,2040,624]]],"words":[]}
+   4.77    app: overlay where {"areas":[["popup",[107,151,2040,309]]],"words":[]}
+   5.14  did type 
+   5.50    app: tools: 6 opens the browser window, shown
+   5.51    app: overlay where {"areas":[],"words":[]}
+   5.54  did key 
+   6.27  did click 
+   6.31  did key 
+   6.37  did move 
+   6.89  did click 
+   6.93  did key 
+   6.99  did move 
+   7.40  did front false
+   7.46  did move 
+   7.46  did up 
+   7.46  did up 
+   7.46  did up 
+   7.46  did front false
+   7.90    app: tools: none open, the browser window rests
+   8.03  did front false
+   8.04  did front false
+   8.04    app: window kept up by: dock
+   8.04    app: dock over the game: whats-new
+   8.08  did key 
+   8.08  did front true
+   8.14  did move 
+   8.14  did got 
+   8.14  did front true
+   8.14  did front true
+   8.15    app: window kept up by: the open overlay
+   8.15    app: dock over the game: put away
+   8.15    app: hotkey Shift + Space
+   8.18  did key 
+   8.18  did front false
+   8.29  did click 
+   8.29    app: overlay where {"areas":[["popup",[107,151,2040,309]]],"words":[]}
+   8.30    app: overlay where {"areas":[["popup",[107,151,2040,876]]],"words":[]}
+   8.75    app: overlay where {"areas":[["popup",[107,151,2040,624]]],"words":[]}
+   8.78    app: overlay where {"areas":[["popup",[107,151,2040,309]]],"words":[]}
+   9.15  did type 
+   9.51    app: tools: 6 opens the browser window, shown
+   9.52    app: overlay where {"areas":[],"words":[]}
+   9.55  did key 
+  10.17  did click 
+  10.26  did type 
+  10.30  did key 
+  11.05  did key 
+  11.81  did key 
+  12.56  did key 
+  13.27  did down 
+  13.27  did wheel 
+  13.27  did wheel 
+  13.27  did up 
+  13.84  did shot 
+  14.09  did key 
+  14.85  did shot 
+  15.18  did click 
+  15.22  did key 
+  15.27  did key 
+  15.31  did key 
+  15.35  did key 
+  15.39  did key 
+  15.43  did key 
+  15.95  did right 
+  15.96    app: window kept up by: dock
+  15.96    app: dock over the game: whats-new
+  15.97    app: tools: the browser window goes, the overlay is away or a check is up
+  16.00  did key 
+  16.00  did got 
+  16.07  did move 
+  16.07  did up 
+  16.07  did up 
+  16.07  did up 
+  16.07  did front true
+  16.08    app: window kept up by: the open overlay
+  16.08    app: dock over the game: put away
+  16.08    app: tools: the browser window comes back
+  16.08    app: hotkey Shift + Space
+  16.11  did key 
+  16.11  did front false
+  16.55    app: tools: none open, the browser window rests
+  16.68  did front false
+  16.69  did front false
+  16.69    app: window kept up by: dock
+  16.69    app: dock over the game: whats-new
+  16.73  did key 
+  16.73  did front true
+  16.79  did move 
+  16.79  did got 
+  16.79  did front true
+  16.79  did front true
+  16.80    app: window kept up by: the open overlay
+  16.80    app: dock over the game: put away
+  16.80    app: hotkey Shift + Space
+  16.84  did key 
+  16.84  did front false
+  16.94  did click 
+  16.94    app: overlay where {"areas":[["popup",[107,151,2040,309]]],"words":[]}
+  16.95    app: overlay where {"areas":[["popup",[107,151,2040,876]]],"words":[]}
+  17.41    app: overlay where {"areas":[["popup",[107,151,2040,624]]],"words":[]}
+  17.44    app: overlay where {"areas":[["popup",[107,151,2040,309]]],"words":[]}
+  17.80  did type 
+  18.17    app: tools: 6 opens the browser window, shown
+  18.17    app: overlay where {"areas":[],"words":[]}
+  18.20  did key 
+  18.82  did click 
+  18.82    app: tools: the page opened woke-poe-re (11)
+  20.69  did front false
+  21.21  did click 
+  21.24  did type 
+  21.24    app: window kept up by: dock
+  21.24    app: dock over the game: whats-new
+  21.25    app: tools: the browser window goes, the overlay is away or a check is up
+  21.28  did key 
+  21.28  did front true
+  21.28  did front true
+  21.29    app: window kept up by: the open overlay
+  21.29    app: dock over the game: put away
+  21.29    app: tools: the browser window comes back
+  21.29    app: hotkey Shift + Space
+  21.32  did key 
+  21.32  did front false
+  21.84  did click 
+  21.87  did type 
+  21.87    app: window kept up by: dock
+  21.87    app: dock over the game: whats-new
+  21.87    app: tools: the browser window goes, the overlay is away or a check is up
+  21.91  did key 
+  21.91  did front true
+  21.91  did front true
+  21.92    app: window kept up by: the open overlay
+  21.92    app: dock over the game: put away
+  21.92    app: tools: the browser window comes back
+  21.92    app: hotkey Shift + Space
+  21.95  did key 
+  21.95  did front false
+  22.46  did click 
+  22.49  did type 
+  22.49    app: window kept up by: dock
+  22.49    app: dock over the game: whats-new
+  22.50    app: tools: the browser window goes, the overlay is away or a check is up
+  22.53  did key 
+  22.53  did front true
+  22.53  did front true
+  22.54    app: window kept up by: the open overlay
+  22.54    app: dock over the game: put away
+  22.54    app: tools: the browser window comes back
+  22.54    app: hotkey Shift + Space
+  22.58  did key 
+  22.58  did front false
+  23.09  did click 
+  23.12  did type 
+  23.16  did key 
+  26.21    app: window kept up by: dock
+  26.21    app: dock over the game: whats-new
+  26.21    app: tools: the browser window goes, the overlay is away or a check is up
+  26.25  did key 
+  26.26  ## picture taken
+  26.72  did move 
+  26.72  did up 
+  26.72  did up 
+  26.72  did up 
+  26.72  did front true
+  26.73    app: window kept up by: the open overlay
+  26.73    app: dock over the game: put away
+  26.73    app: tools: the browser window comes back
+  26.73    app: hotkey Shift + Space
+  26.76  did key 
+  26.76  did front false
+  27.23    app: tools: none open, the browser window rests
+  27.33  did front false
+  27.33  did front false
+  27.34    app: window kept up by: dock
+  27.34    app: dock over the game: whats-new
+  27.38  did key 
+  27.38  did front true
+  27.44  did move 
+  27.44  did got 
+  27.44  did front true
+  27.75  ## left keys=[] clipboard=put back

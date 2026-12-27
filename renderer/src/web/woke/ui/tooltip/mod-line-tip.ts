@@ -8,6 +8,7 @@
 // It waits a moment, as the price check's does, so passing over rows shows
 // nothing. The element gets data-mod-tip; a title on it or a parent is
 // silenced, since the tooltip says it.
+import { afterRest, isHovered } from '../app-hover'
 import type { ObjectDirective } from 'vue'
 import type { LookupTip, TipContent } from './tooltip'
 import { hideTip, showTipAt, tip } from './tooltip'
@@ -60,8 +61,8 @@ function show (el: HTMLElement) {
 function enter (el: HTMLElement) {
   hovered = el
   clearTimeout(timer)
-  timer = setTimeout(() => {
-    if (hovered === el && el.isConnected && el.matches(':hover')) show(el)
+  timer = afterRest(() => {
+    if (hovered === el && el.isConnected && isHovered(el)) show(el)
   }, DELAY)
 }
 
@@ -81,7 +82,7 @@ function watchHovered () {
   watch = setInterval(() => {
     const el = hovered
     if (!el || !shown) { clearInterval(watch); return }
-    if (!el.isConnected || el.offsetParent === null || !el.matches(':hover')) leave()
+    if (!el.isConnected || el.offsetParent === null || !isHovered(el)) leave()
   }, 400)
 }
 

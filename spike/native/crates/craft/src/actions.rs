@@ -1,0 +1,224 @@
+//! What each currency and omen does to an item, as data. A new currency is a new
+//! row here, not new code, as long as it does one of the things of `Op`.
+//! The least modifier levels of PoE 2's Greater and Perfect orbs are the game's
+//! (poe2db's item pages, 1.0, December 2026).
+use crate::Str;
+use crate::item::{Mark, Rarity};
+use crate::pool::{Essence, Gen};
+use std::sync::LazyLock;
+use woke_core::Game;
+use Game::{Poe1, Poe2};
+use Rarity::{Magic, Normal, Rare, Unique};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Op {
+    /** Adds `count` random mods. */ Add,
+    /** Takes every mod but fractured ones and rolls new ones (Alteration, Chaos in PoE 1). */ Reroll,
+    /** Takes one random mod, then adds one (Chaos in PoE 2). */ Swap,
+    /** Takes `count` random mods (Annulment). */ Remove,
+    /** Takes every mod but fractured ones (Scouring). */ Clear,
+    /** Rerolls the numbers (Divine). */ Values,
+    /** Vaal Orb. */ Corrupt,
+    /** Fracturing Orb. */ Fracture,
+    /** Architect's Orb: a second enchantment on a corrupted item, or it's destroyed. */ Architect,
+    /** Vaal Cultivation Orb: a corrupted Vaal unique's mods from its own pool. */ Cultivate,
+    /** Orb of Sacrifice: a corrupted rare's enchantment upgraded, a mod gone. */ Sacrifice,
+    /** An essence, alloy or Liquid Emotion: its own mod. */ Essence,
+    /** An abyssal bone: an unrevealed desecrated mod. */ Desecrate,
+    /** A Forgemark on the mod you click: the Reforging Bench turns every mark into a fractured mod. */ Forgemark,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Group { Basic, Other, Bone, Forge }
+
+/// The item classes a currency takes, by the copy's "Item Class:": these, and those with one of these words.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Classes { are: &'static [&'static [&'static str]], have: &'static [&'static str] }
+impl Classes { pub fn takes(&self, class: &str) -> bool { self.are.iter().any(|l| l.contains(&class)) || self.have.iter().any(|w| class.contains(w)) } }
+const HELD: &[&str] = &["Bows", "Crossbows", "Wands", "Staves", "Sceptres", "Quarterstaves", "Flails", "Daggers", "Spears", "Claws", "Talismans", "Traps"];
+const BLADES: &[&str] = &["Mace", "Sword", "Axe"];
+const WORN: &[&str] = &["Body Armours", "Helmets", "Gloves", "Boots", "Shields", "Bucklers", "Foci"];
+
+#[derive(Clone, Debug)]
+pub struct Action {
+    pub id: Str,
+    /// The item's name, for its icon, price and tooltip.
+    pub name: Str,
+    pub game: Game,
+    pub group: Group,
+    pub takes: &'static [Rarity],
+    pub op: Op,
+    pub becomes: Option<Rarity>,
+    /// Mods added or removed.
+    pub count: Option<usize>,
+    /// How many a reroll rolls, from and to.
+    pub rolls: Option<(usize, usize)>,
+    /// A mod's level must be at least this.
+    pub min_level: Option<i32>,
+    /// Needs this many mods on the item (Fracturing Orb: 4).
+    pub min_mods: Option<usize>,
+    /// The highest item level it takes (Gnawed bones: 64).
+    pub max_level: Option<i32>,
+    pub classes: Option<Classes>,
+    pub mark: Option<Mark>,
+    pub vial: Option<&'static str>,
+    pub text: Str,
+}
+impl Action {
+    pub fn new(game: Game, id: &str, name: &str, group: Group, takes: &'static [Rarity], op: Op, text: &str) -> Action {
+        Action { id: id.into(), name: name.into(), game, group, takes, op, becomes: None, count: None, rolls: None, min_level: None, min_mods: None, max_level: None, classes: None, mark: None, vial: None, text: text.into() }
+    }
+    /// "exalt:greater" is "exalt", "bone:ancient-rib" is "bone": what omens go by.
+    pub fn family(&self) -> &str { if self.op == Op::Desecrate { "bone" } else { self.id.split(':').next().unwrap_or("") } }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Omen {
+    pub name: &'static str,
+    /// The families it changes.
+    pub(crate) on: &'static [&'static str],
+    /** Adds or removes only mods of this side. */ pub side: Option<Gen>,
+    /** So many instead. */ pub count: Option<usize>,
+    /** Chaos: takes the lowest level mod. */ pub lowest: bool,
+    /** Annulment: takes only desecrated mods. */ pub desecrated: bool,
+    /** Alchemy: the side that gets the most mods. */ pub most: Option<Gen>,
+    /** A bone: only this Abyss lord's at the Well of Souls. */ pub lord: Option<&'static str>,
+    pub text: &'static str,
+}
+
+/// Greater and Perfect versions of a PoE 2 orb: the same with a least modifier level.
+fn tiered(out: &mut Vec<Action>, a: Action, greater: i32, perfect: i32) {
+    let up = |name: &str, level| Action { id: format!("{}:{}", a.id, name.to_lowercase()).into(), name: format!("{name} {}", a.name).into(), min_level: Some(level), ..a.clone() };
+    out.extend([a.clone(), up("Greater", greater), up("Perfect", perfect)]);
+}
+
+fn poe2() -> Vec<Action> {
+    let basic = |id, name, takes, op, text| Action::new(Poe2, id, name, Group::Basic, takes, op, text);
+    let other = |id, name, takes, op, text| Action::new(Poe2, id, name, Group::Other, takes, op, text);
+    const ALL: &[Rarity] = &[Normal, Magic, Rare, Unique];
+    let mut out = vec![];
+    tiered(&mut out, Action { becomes: Some(Magic), count: Some(1), ..basic("transmute", "Orb of Transmutation", &[Normal], Op::Add, "Upgrades a Normal item to a Magic item with 1 modifier") }, 44, 70);
+    tiered(&mut out, Action { count: Some(1), ..basic("aug", "Orb of Augmentation", &[Magic], Op::Add, "Augments a Magic item with a new random modifier") }, 44, 70);
+    tiered(&mut out, Action { becomes: Some(Rare), count: Some(1), ..basic("regal", "Regal Orb", &[Magic], Op::Add, "Upgrades a Magic item to a Rare item, adding 1 modifier") }, 35, 50);
+    out.push(Action { becomes: Some(Rare), rolls: Some((4, 4)), ..basic("alch", "Orb of Alchemy", &[Normal, Magic], Op::Reroll, "Upgrades a Normal or Magic item to a Rare item with 4 random modifiers") });
+    tiered(&mut out, Action { count: Some(1), ..basic("exalt", "Exalted Orb", &[Rare], Op::Add, "Augments a Rare item with a new random modifier") }, 35, 50);
+    tiered(&mut out, Action { count: Some(1), ..basic("chaos", "Chaos Orb", &[Rare], Op::Swap, "Removes a random modifier and augments a Rare item with a new random modifier") }, 35, 50);
+    out.extend([
+        Action { count: Some(1), ..other("annul", "Orb of Annulment", &[Magic, Rare], Op::Remove, "Removes a random modifier from an item") },
+        other("divine", "Divine Orb", &[Magic, Rare, Unique], Op::Values, "Randomises the numeric values of the random modifiers on an item"),
+        Action { min_mods: Some(4), ..other("fracture", "Fracturing Orb", &[Rare], Op::Fracture, "Fractures a random modifier on a Rare item with at least 4 modifiers, locking it in place") },
+        other("vaal", "Vaal Orb", ALL, Op::Corrupt, "Corrupts an item, modifying it unpredictably"),
+        other("architect", "Architect's Orb", ALL, Op::Architect, "Modifies a Corrupted Equipment or Jewel item unpredictably or destroys it"),
+        other("cultivate", "Vaal Cultivation Orb", &[Unique], Op::Cultivate, "Replaces up to 2 modifiers on a Corrupted Vaal Unique; replaces other Uniques with a Corrupted Unique of the same Item Class"),
+    ]);
+    const SACRIFICES: [(&str, &[&[&str]], &[&str]); 4] = [("Kamasa", &[&["Amulets", "Rings", "Belts"]], &[]), ("Kopec", &[WORN], &[]), ("Yaomac", &[&["Quivers"], HELD], BLADES), ("Yugul", &[&["Jewels"]], &[])];
+    for (who, are, have) in SACRIFICES {
+        out.push(Action { classes: Some(Classes { are, have }), ..Action::new(Poe2, &format!("sacrifice-{}", who.to_lowercase()), &format!("{who}'s Orb of Sacrifice"), Group::Other, &[Rare], Op::Sacrifice, "Upgrades a Corruption Enchantment and removes a random Modifier") });
+    }
+    // Abyssal bones: one for each kind of gear; Ancient ones roll mods of level 40 or more.
+    // poe2db: Gnawed "Maximum Item Level: 64"; Ancient "Minimum Modifier Level: 40".
+    for (bone, are, have, what) in [("Jawbone", &[HELD, &["Quivers"]][..], &["Sword", "Axe", "Mace", "Spear", "Flail", "Dagger", "Claw"][..], "Weapon or Quiver"), ("Rib", &[WORN], &[], "Armour"), ("Collarbone", &[&["Amulets", "Rings", "Belts"]], &[], "Amulet, Ring or Belt")] {
+        for (age, min_level, max_level) in [("Gnawed", None, Some(64)), ("Preserved", None, None), ("Ancient", Some(40), None)] {
+            out.push(Action {
+                count: Some(1), min_level, max_level, classes: Some(Classes { are, have }),
+                ..Action::new(Poe2, &format!("bone:{}-{}", age.to_lowercase(), bone.to_lowercase()), &format!("{age} {bone}"), Group::Bone, &[Rare], Op::Desecrate, &format!("Desecrates a Rare {what}: adds an unrevealed modifier you pick at the Well of Souls"))
+            });
+        }
+    }
+    forgemarks(&mut out);
+    out
+}
+
+/// Conquerors of Wraeclast's metals, hides and gold (poe2db, 1.0), and the Bloodvials
+/// (their gear: the game's ConquerorsCurrencyTypes). Greater marks reveal mods of level 35
+/// or more, Perfect 50; the Sanguar ones take items up to level 35; a Bloodvial marks a suffix.
+fn forgemarks(out: &mut Vec<Action>) {
+    let mut mark = |id: &str, name: &str, are, have, kind, min_level, max_level, vial, text: &str| out.push(Action {
+        classes: Some(Classes { are, have }), mark: Some(kind), min_level, max_level, vial, ..Action::new(Poe2, id, name, Group::Forge, &[Rare], Op::Forgemark, text)
+    });
+    for (id, are, have, what, low, greater, perfect, up) in [
+        ("iron", &[HELD, &["Quivers"]][..], BLADES, "a Weapon or Quiver", "Crimson Iron", "Sanguine Iron", "Sovereign Iron", "Sanguar Resin"),
+        ("hide", &[WORN, &["Belts"]], &[][..], "an Armour or Belt", "Scarlet Hide", "Incurable Hide", "Undying Hide", "Sanguar Thread"),
+        ("gold", &[&["Amulets", "Rings"]], &[], "an Amulet or Ring", "Vermilion Gold", "Auric Gold", "Eternal Gold", "Sanguar Oil"),
+    ] {
+        mark(&format!("forge-{id}"), low, are, have, Mark::Forge, None, None, None, &format!("Applies a Forgemark in place of a modifier of your choice on {what}"));
+        mark(&format!("forge-{id}:greater"), greater, are, have, Mark::Forge, Some(35), None, None, &format!("Applies a Greater Forgemark in place of a modifier of your choice on {what}"));
+        mark(&format!("forge-{id}:perfect"), perfect, are, have, Mark::Forge, Some(50), None, None, &format!("Applies a Perfect Forgemark in place of a modifier of your choice on {what}"));
+        mark(&format!("upgrade-{id}"), up, are, have, Mark::Upgrade, None, Some(35), None, &format!("Applies an Upgrading Forgemark to a modifier of your choice on {what}: the Reforging Bench raises its tier by one"));
+    }
+    mark("forge-bloodstone", "Raw Bloodstone", &[&["Jewels"]], &[], Mark::Forge, None, None, None, "Applies a Forgemark in place of a modifier of your choice on a rare Jewel");
+    for (vial, are, have, what) in [("Komaki", &[HELD][..], BLADES, "a Weapon"), ("Eldra", &[&["Body Armours", "Helmets", "Gloves", "Boots"]], &[], "an Armour item"), ("Rithva", &[&["Amulets", "Rings"]], &[], "an Amulet or Ring"), ("Sevira", &[&["Amulets", "Belts"]], &[], "an Amulet or Belt")] {
+        mark(&format!("blood-{}", vial.to_lowercase()), &format!("Bloodvial of {vial}"), are, have, Mark::Blood, Some(65), None, Some(vial), &format!("Applies a Bloodmark in place of a suffix of your choice on {what}: it becomes an exclusive Bloodforged suffix"));
+    }
+}
+
+fn poe1() -> Vec<Action> {
+    let basic = |id, name, takes, op, text| Action::new(Poe1, id, name, Group::Basic, takes, op, text);
+    let other = |id, name, takes, op, text| Action::new(Poe1, id, name, Group::Other, takes, op, text);
+    vec![
+        Action { becomes: Some(Magic), rolls: Some((1, 2)), ..basic("transmute", "Orb of Transmutation", &[Normal], Op::Reroll, "Upgrades a normal item to a magic item") },
+        Action { rolls: Some((1, 2)), ..basic("alt", "Orb of Alteration", &[Magic], Op::Reroll, "Reforges a magic item with new random modifiers") },
+        Action { count: Some(1), ..basic("aug", "Orb of Augmentation", &[Magic], Op::Add, "Enchants a magic item with a new random modifier") },
+        Action { becomes: Some(Rare), count: Some(1), ..basic("regal", "Regal Orb", &[Magic], Op::Add, "Upgrades a magic item to a rare item") },
+        Action { becomes: Some(Rare), rolls: Some((4, 6)), ..basic("alch", "Orb of Alchemy", &[Normal], Op::Reroll, "Upgrades a normal item to a rare item") },
+        Action { rolls: Some((4, 6)), ..basic("chaos", "Chaos Orb", &[Rare], Op::Reroll, "Reforges a rare item with new random modifiers") },
+        Action { count: Some(1), ..basic("exalt", "Exalted Orb", &[Rare], Op::Add, "Enchants a rare item with a new random modifier") },
+        Action { count: Some(1), ..other("annul", "Orb of Annulment", &[Magic, Rare], Op::Remove, "Removes a random modifier from an item") },
+        Action { becomes: Some(Normal), ..other("scour", "Orb of Scouring", &[Magic, Rare], Op::Clear, "Removes all modifiers from an item") },
+        other("divine", "Divine Orb", &[Magic, Rare, Unique], Op::Values, "Randomises the numeric values of the random modifiers on an item"),
+        other("vaal", "Vaal Orb", &[Normal, Magic, Rare, Unique], Op::Corrupt, "Corrupts an item, modifying it unpredictably"),
+    ]
+}
+
+pub fn actions(game: Game) -> &'static [Action] {
+    static ONE: LazyLock<Vec<Action>> = LazyLock::new(poe1);
+    static TWO: LazyLock<Vec<Action>> = LazyLock::new(poe2);
+    if game == Poe2 { &TWO } else { &ONE }
+}
+pub fn action(game: Game, id: &str) -> Option<&'static Action> { actions(game).iter().find(|a| &*a.id == id) }
+
+static OMENS: LazyLock<Vec<Omen>> = LazyLock::new(|| {
+    const P: Option<Gen> = Some(Gen::Prefix);
+    const S: Option<Gen> = Some(Gen::Suffix);
+    let o = |name, on, text| Omen { name, on, text, ..Omen::default() };
+    vec![
+        Omen { side: P, ..o("Omen of Sinistral Exaltation", &["exalt"], "Exalted Orb adds only prefixes") },
+        Omen { side: S, ..o("Omen of Dextral Exaltation", &["exalt"], "Exalted Orb adds only suffixes") },
+        Omen { count: Some(2), ..o("Omen of Greater Exaltation", &["exalt"], "Exalted Orb adds two modifiers") },
+        o("Omen of Homogenising Exaltation", &["exalt"], "Exalted Orb adds a modifier of the same type as one on the item (not counted in the chances)"),
+        Omen { side: P, ..o("Omen of Sinistral Coronation", &["regal"], "Regal Orb adds only a prefix") },
+        Omen { side: S, ..o("Omen of Dextral Coronation", &["regal"], "Regal Orb adds only a suffix") },
+        o("Omen of Homogenising Coronation", &["regal"], "Regal Orb adds a modifier of the same type as one on the item (not counted in the chances)"),
+        Omen { most: P, ..o("Omen of Sinistral Alchemy", &["alch"], "Orb of Alchemy rolls the most prefixes it can") },
+        Omen { most: S, ..o("Omen of Dextral Alchemy", &["alch"], "Orb of Alchemy rolls the most suffixes it can") },
+        Omen { side: P, ..o("Omen of Sinistral Annulment", &["annul"], "Orb of Annulment removes only a prefix") },
+        Omen { side: S, ..o("Omen of Dextral Annulment", &["annul"], "Orb of Annulment removes only a suffix") },
+        Omen { count: Some(2), ..o("Omen of Greater Annulment", &["annul"], "Orb of Annulment removes two modifiers") },
+        Omen { desecrated: true, ..o("Omen of Light", &["annul"], "Orb of Annulment removes only desecrated modifiers") },
+        Omen { side: P, ..o("Omen of Sinistral Erasure", &["chaos"], "Chaos Orb removes only a prefix") },
+        Omen { side: S, ..o("Omen of Dextral Erasure", &["chaos"], "Chaos Orb removes only a suffix") },
+        Omen { lowest: true, ..o("Omen of Whittling", &["chaos"], "Chaos Orb removes the lowest level modifier") },
+        Omen { side: P, ..o("Omen of Sinistral Crystallisation", &["essence"], "A Perfect or corrupted essence removes only a prefix") },
+        Omen { side: S, ..o("Omen of Dextral Crystallisation", &["essence"], "A Perfect or corrupted essence removes only a suffix") },
+        Omen { side: P, ..o("Omen of Sinistral Necromancy", &["bone"], "An abyssal bone adds only a prefix") },
+        Omen { side: S, ..o("Omen of Dextral Necromancy", &["bone"], "An abyssal bone adds only a suffix") },
+        // Which lord each guarantees: the omens' own text (poe2db, 1.0).
+        Omen { lord: Some("Ulaman"), ..o("Omen of the Sovereign", &["bone"], "A bone on a weapon or jewellery reveals only Ulaman modifiers") },
+        Omen { lord: Some("Amanamu"), ..o("Omen of the Liege", &["bone"], "A bone on a weapon or jewellery reveals only Amanamu modifiers") },
+        Omen { lord: Some("Kurgal"), ..o("Omen of the Blackblooded", &["bone"], "A bone on a weapon or jewellery reveals only Kurgal modifiers") },
+    ]
+});
+pub fn omens(game: Game) -> &'static [Omen] { if game == Poe2 { &OMENS } else { &[] } }
+/// Those that change this action. A lord's is for the "next Weapon or Jewellery Desecration
+/// attempt" (its own text): not a Rib's, which takes armour.
+pub fn omens_of(a: &Action) -> impl Iterator<Item = &'static Omen> {
+    let (family, rib) = (a.family().to_owned(), a.id.ends_with("-rib"));
+    omens(a.game).iter().filter(move |o| o.on.contains(&family.as_str()) && !(o.lord.is_some() && rib))
+}
+
+/// What holding an essence, alloy or Liquid Emotion does.
+pub fn essence_action(e: &Essence, game: Game) -> Action {
+    let made = |id, takes, text| Action::new(game, id, &e.essence, Group::Other, takes, Op::Essence, text);
+    if e.emotion.is_some() { made("emotion", &[Rare], "Removes a random modifier from a rare jewel and adds its own, crafted") }
+    else if e.alloy { made("essence", &[Rare], "Removes a random modifier from a rare item and adds this one") }
+    else { made("essence", &[Normal, Magic, Rare], if game == Poe1 { "Rerolls the item as a rare with this mod" } else { "Adds this mod: a magic item turns rare; Perfect ones swap a mod on a rare" }) }
+}

@@ -13,7 +13,7 @@ import { readCopy } from '@/web/woke/craft/read'
 import { rarityFor } from '@/web/woke/craft/engine'
 import { corruptShape, freeOf, freeSockets, press, type SimItem } from '@/web/woke/craft/sim'
 import { implicitsFor, type ImplicitFile } from '@/web/woke/craft/implicits'
-import { MAX_SOCKETS, addStep, emptySocketsStep, levelStep, qualityStep, resetStep, runeStep, socketStep, uncorrupted, uncorruptStep, unsocketStep } from '@/web/woke/craft/edits'
+import { MAX_SOCKETS, addStep, emptySocketsStep, levelStep, qualityStep, rarityStep, removeStep, resetStep, runeStep, socketStep, uncorrupted, uncorruptStep, unsocketStep } from '@/web/woke/craft/edits'
 import { modRows, poolRows } from '@/web/woke/craft/rows'
 import { numbersOf, statLines } from '@/web/woke/craft/numbers'
 import type { CraftGame, CraftModFile } from '@/web/woke/craft/pool'
@@ -141,6 +141,23 @@ describe('poe2: corrupted, then not', () => {
     expect(out.item.mods).toEqual(item.mods)
     expect(out.item.name).toBe(item.name)
     expect(out.note).toContain('no room for')
+  })
+
+  it('a mod that gave room takes the mod past it along; only a Rare keeps a bone\'s mods and marks', () => {
+    const { item } = read('poe2', 'poe2/RareRingResLife.txt')
+    const suffix = item.mods.find(m => m.gen === 'suffix')!
+    const prefix = item.mods.find(m => m.gen === 'prefix')!
+    const giver = { ...prefix, lines: ['+1 Suffix Modifier allowed'] }
+    const full: SimItem = { ...item, extraSlots: { suffix: 1 }, mods: [giver, { ...suffix }, { ...suffix }, { ...suffix }, { ...suffix }] }
+    const out = removeStep(full, giver)
+    expect([out.item.mods.length, out.item.extraSlots]).toEqual([3, undefined])
+    expect(out.note).toContain('no room for')
+    const magic = (...mods: SimItem['mods']) => rarityStep({ ...item, mods }, 'magic')
+    expect(magic(prefix, { ...suffix, desecrated: true }).item.mods).toEqual([prefix])
+    expect(magic(prefix, { ...suffix, lines: [], desecrated: true, unrevealed: true }).note).toBe('Made magic: the unrevealed suffix came off')
+    expect(magic({ ...prefix, lines: [], mark: { kind: 'forge' } }).note).toBe('Made magic: the Forgemark came off')
+    const up = magic({ ...prefix, mark: { kind: 'upgrade' } }).item.mods
+    expect([up.length, up[0].mark]).toEqual([1, undefined])
   })
 
   it('a desecrated mod makes any item Rare at once; a charm takes none', () => {

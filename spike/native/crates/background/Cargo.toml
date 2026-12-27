@@ -1,0 +1,28 @@
+[package]
+name = "woke-background"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-base = { path = "../base" }
+woke-clock = { path = "../clock" }
+woke-made-up = { path = "../made-up" }
+woke-core = { path = "../core" }
+woke-net = { path = "../net" }
+woke-prefs-lock = { path = "../prefs-lock" }
+woke-home = { path = "../home" }
+foldhash = "0.2"
+memchr = "2"
+memmap2 = "0.9"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip", "raw_value"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Registry", "Win32_System_Threading",
+] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }

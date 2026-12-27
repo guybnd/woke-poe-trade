@@ -1,14 +1,16 @@
 // What a line of the game's log called you back for, kept over a new load of the
 // page: a whisper or a big card written while the page was away is still news,
 // and one you heard isn't said again. A reload and a crashed page keep
-// sessionStorage; the app started again has none.
+// sessionStorage; the native app hands it to a new browser too (native.ts).
+import { heardBefore, tellHeard } from './native'
+
 const KEY = 'woke-heard'
 // Older than this is no news any more: a log found later, a long wait for prices.
 const NEWS_MS = 60_000
 
 export interface UnheardCard { line: string, name: string, deck: number, session: string, at: number }
 interface Kept {
-  // When the app's first page began: what was written before is no news.
+  // When the app started, or its first page: what was written before is no news.
   from: number
   // Each line that was heard, and when.
   lines: Array<[string, number]>
@@ -16,12 +18,21 @@ interface Kept {
   cards: UnheardCard[]
 }
 
-function read (): Partial<Kept> {
-  try { return JSON.parse(sessionStorage.getItem(KEY) ?? '{}') ?? {} } catch { return {} }
+function read (text: string | null | undefined): Partial<Kept> {
+  try { return JSON.parse(text ?? '{}') ?? {} } catch { return {} }
 }
 
-// The log has whole seconds.
-const kept: Kept = { from: Math.floor(performance.timeOrigin / 1000) * 1000, lines: [], cards: [], ...read() }
+const kept = ((): Kept => {
+  const all = [read(sessionStorage.getItem(KEY)), read(heardBefore())]
+  // The log has whole seconds.
+  const first = Math.floor(performance.timeOrigin / 1000) * 1000
+  return {
+    from: Math.min(first, ...all.map(k => k.from ?? first)),
+    lines: all.flatMap(k => k.lines ?? []),
+    // The page's own are the later ones.
+    cards: all.find(k => k.cards)?.cards ?? []
+  }
+})()
 // Announced on this page, heard or about to be.
 const announced = new Set(kept.lines.map(([line]) => line))
 
@@ -29,7 +40,9 @@ function save () {
   const now = Date.now()
   // The clock can have been a little ahead of the log's.
   kept.lines = kept.lines.filter(([, at]) => now - at < 2 * NEWS_MS)
-  sessionStorage.setItem(KEY, JSON.stringify(kept))
+  const text = JSON.stringify(kept)
+  sessionStorage.setItem(KEY, text)
+  tellHeard(text)
 }
 save()
 

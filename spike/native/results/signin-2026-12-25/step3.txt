@@ -1,0 +1,65 @@
+
+---- starts ----
+  ok      one browser for the tools
+  ok      it ends with its window
+passed
+
+---- browser-breaks-poe1 ----
+  Window(33229370)
+  Changed
+  the trade site in a tool: the browser ended by itself
+  ok      its browser was ended by force, and the live search went on
+  Changed
+  ok      signed out during a live search
+  login.bin: gone, left: 0
+  ok      it is over and says so, and nothing is left
+passed
+
+---- browser-breaks-poe2 ----
+  Window(33360442)
+  Changed
+  the trade site in a tool: the browser ended by itself
+  ok      its browser was ended by force, and the live search went on
+  Changed
+  ok      signed out during a live search
+  login.bin: gone, left: 0
+  ok      it is over and says so, and nothing is left
+passed
+
+---- memory-poe1 ----
+  Window(33491514)
+  Changed
+MEMORY  poe1, before opening                                   79.4 MB,  258.8 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+MEMORY  poe1, open and awake                                  173.8 MB,  548.7 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  FAILED  out of sight, its page falls asleep
+MEMORY  poe1, open, out of sight and asleep                   176.4 MB,  315.4 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  ok      its browser ended with the tool
+MEMORY  poe1, tool closed                                      83.6 MB,  283.1 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+  ok      a live search keeps its browser
+MEMORY  poe1, tool closed, a live search running              162.7 MB,  536.6 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  ok      which ends after the search
+MEMORY  poe1, the live search over                             84.2 MB,  281.9 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+FAILED, see above
+
+---- memory-poe2 ----
+  Window(33622586)
+  Changed
+MEMORY  poe2, before opening                                   82.8 MB,  270.3 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+MEMORY  poe2, open and awake                                  169.5 MB,  541.5 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  FAILED  out of sight, its page falls asleep
+MEMORY  poe2, open, out of sight and asleep                   172.2 MB,  306.8 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  ok      its browser ended with the tool
+MEMORY  poe2, tool closed                                      86.1 MB,  287.5 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+  ok      a live search keeps its browser
+MEMORY  poe2, tool closed, a live search running              167.7 MB,  546.0 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  ok      which ends after the search
+MEMORY  poe2, the live search over                             85.6 MB,  286.8 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+FAILED, see above
+
+==== signin-tool, 181 s ====
+starts                       passed
+browser-breaks-poe1          passed
+browser-breaks-poe2          passed
+memory-poe1                  FAILED, see above
+memory-poe2                  FAILED, see above
+3 passed, 2 failed, 0 skipped

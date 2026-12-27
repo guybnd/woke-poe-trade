@@ -1,0 +1,1403 @@
+{
+ "version": "1.330.47",
+ "arenas": {
+  "areas": {
+   "mapatziri1": [
+    "atziri"
+   ],
+   "mapatziri2": [
+    "uber-atziri"
+   ],
+   "mapworldsshapersrealm": [
+    "shaper",
+    "uber-shaper"
+   ],
+   "mapworldselderarena": [
+    "elder"
+   ],
+   "mapworldselderarenauber": [
+    "uber-elder",
+    "uber-uber-elder"
+   ],
+   "mapworldsprimordialboss1": [
+    "infinite-hunger"
+   ],
+   "mapworldsprimordialboss2": [
+    "black-star"
+   ],
+   "settlersbossalleyway": [
+    "sasan"
+   ],
+   "settlersbosspiratecove": [
+    "lazeth"
+   ],
+   "settlersbossfallenstar": [
+    "black-knight"
+   ],
+   "faridunleagueboss": [
+    "saresh"
+   ],
+   "azmerileagueboss": [
+    "king-in-the-mists"
+   ],
+   "mapworldsprimordialboss3": [
+    "exarch",
+    "uber-exarch"
+   ],
+   "mapworldsprimordialboss4": [
+    "eater",
+    "uber-eater"
+   ],
+   "mavenboss": [
+    "maven",
+    "uber-maven"
+   ],
+   "mavenhub": [
+    "feared"
+   ],
+   "atlasexilesboss5": [
+    "sirus",
+    "uber-sirus"
+   ],
+   "synthesis_mapboss": [
+    "venarius",
+    "uber-cortex"
+   ],
+   "mapworldsmemoryboss1": [
+    "incarnation-of-fear",
+    "uber-incarnation-of-fear"
+   ],
+   "mapworldsmemoryboss1_uber": [
+    "incarnation-of-fear",
+    "uber-incarnation-of-fear"
+   ],
+   "mapworldsmemoryboss2": [
+    "incarnation-of-neglect",
+    "uber-incarnation-of-neglect"
+   ],
+   "mapworldsmemoryboss2_uber": [
+    "incarnation-of-neglect",
+    "uber-incarnation-of-neglect"
+   ],
+   "mapworldsmemoryboss3": [
+    "incarnation-of-dread",
+    "uber-incarnation-of-dread"
+   ],
+   "mapworldsmemoryboss3_uber": [
+    "incarnation-of-dread",
+    "uber-incarnation-of-dread"
+   ]
+  },
+  "names": {
+   "The Apex of Sacrifice": [
+    "atziri"
+   ],
+   "The Alluring Abyss": [
+    "uber-atziri"
+   ],
+   "The Shaper's Realm": [
+    "shaper",
+    "uber-shaper"
+   ],
+   "Absence of Value and Meaning": [
+    "uber-elder",
+    "uber-uber-elder"
+   ],
+   "Seething Chyme": [
+    "infinite-hunger"
+   ],
+   "Polaric Void": [
+    "black-star"
+   ],
+   "Abandoned Port": [
+    "sasan"
+   ],
+   "Sailor's Folly": [
+    "lazeth"
+   ],
+   "Starfall Crater": [
+    "black-knight"
+   ],
+   "The Black Barya": [
+    "saresh"
+   ],
+   "Crux of Nothingness": [
+    "king-in-the-mists"
+   ],
+   "Absence of Patience and Wisdom": [
+    "exarch",
+    "uber-exarch"
+   ],
+   "Absence of Symmetry and Harmony": [
+    "eater",
+    "uber-eater"
+   ],
+   "Absence of Mercy and Empathy": [
+    "maven",
+    "uber-maven"
+   ],
+   "The Maven's Crucible": [
+    "feared"
+   ],
+   "Eye of the Storm": [
+    "sirus",
+    "uber-sirus"
+   ],
+   "Cortex": [
+    "venarius",
+    "uber-cortex"
+   ],
+   "The Feared": [
+    "feared"
+   ],
+   "Moment of Trauma": [
+    "incarnation-of-fear",
+    "uber-incarnation-of-fear"
+   ],
+   "Moment of Loneliness": [
+    "incarnation-of-neglect",
+    "uber-incarnation-of-neglect"
+   ],
+   "Moment of Reverence": [
+    "incarnation-of-dread",
+    "uber-incarnation-of-dread"
+   ]
+  }
+ },
+ "kinds": {
+  "Abyss_Boss1": "boss",
+  "Abyss_Boss2": "boss",
+  "Abyss_Depths1": "league",
+  "Abyss_Depths2": "league",
+  "Abyss_Depths3": "league",
+  "Abyss_Hub": "league",
+  "Abyss_Intro": "league",
+  "Abyss_Pinnacle": "pinnacle",
+  "BreachDomain_01": "pinnacle",
+  "ChayulaLeague": "league",
+  "ChayulaLeague_Tower": "league",
+  "ChayulaLeague_TowerBoss": "boss",
+  "Conquerors_Caravan": "league",
+  "Conquerors_Caravan_Endgame": "map",
+  "Conquerors_Carver": "league",
+  "Conquerors_Carver_Endgame": "map",
+  "Conquerors_Castle_Ezomyte": "map",
+  "Conquerors_Castle_EzomytePvP": "map",
+  "Conquerors_Castle_Karui": "map",
+  "Conquerors_Castle_KaruiPvP": "map",
+  "Conquerors_Castle_Maraketh": "map",
+  "Conquerors_Castle_MarakethPvP": "map",
+  "Conquerors_Castle_Unclaimed": "map",
+  "Conquerors_Castle_Vampire": "map",
+  "Conquerors_Castle_Vampire_Arena": "pinnacle",
+  "Conquerors_Docks": "league",
+  "Conquerors_Docks_Endgame": "map",
+  "Conquerors_EstateSiege": "league",
+  "Conquerors_EstateSiege_Endgame": "map",
+  "Conquerors_FaridunGates": "league",
+  "Conquerors_FaridunGates_Endgame": "map",
+  "Conquerors_FaridunQimah": "league",
+  "Conquerors_FaridunQimah_Endgame": "map",
+  "Conquerors_ForestCamp": "league",
+  "Conquerors_ForestCamp_Endgame": "map",
+  "Conquerors_GoblinCamp": "league",
+  "Conquerors_GoblinCamp_Endgame": "map",
+  "Conquerors_Karui_Defence": "league",
+  "Conquerors_Karui_Defence_Endgame": "league",
+  "Conquerors_Karui_Offence": "league",
+  "Conquerors_Karui_Offence_Endgame": "map",
+  "Conquerors_Lighthouse": "league",
+  "Conquerors_Lighthouse2": "league",
+  "Conquerors_Lighthouse_Endgame": "map",
+  "Conquerors_LostMen_Ritual": "league",
+  "Conquerors_LostMen_Ritual_Endgame": "map",
+  "Conquerors_NobleCemetery": "league",
+  "Conquerors_NobleCemetery_Endgame": "map",
+  "Conquerors_Picts_Ritual": "league",
+  "Conquerors_Picts_Ritual_Endgame": "map",
+  "Conquerors_Picts_Village": "league",
+  "Conquerors_Picts_Village2": "league",
+  "Conquerors_Picts_Village_Endgame": "map",
+  "Conquerors_Prison": "league",
+  "Conquerors_Prison_Endgame": "map",
+  "Conquerors_QuarryCamp": "league",
+  "Conquerors_QuarryCamp_Endgame": "map",
+  "Conquerors_SerpentClan": "league",
+  "Conquerors_SerpentClan_Endgame": "map",
+  "Conquerors_Temples": "league",
+  "Conquerors_Temples_Endgame": "map",
+  "Conquerors_Village_Defence": "league",
+  "Conquerors_Village_Defence_Endgame": "league",
+  "Conquerors_Village_Offense": "league",
+  "Conquerors_Village_Offense_Endgame": "map",
+  "Conquerors_Village_Offense_Endgame_Story": "map",
+  "Conquerors_WaterTemple": "league",
+  "Conquerors_WaterTemple_Endgame": "league",
+  "Conquerors_Ziggurat": "league",
+  "Conquerors_Ziggurat_Endgame": "league",
+  "Delirium_Act1Town": "league",
+  "Delirium_Act1Town_Quest": "league",
+  "Delirium_Act2Reveal": "league",
+  "Delirium_Act3Town": "league",
+  "Delirium_HungerBoss": "boss",
+  "EndgameDoodad_BeastGroundZero": "league",
+  "EndgameDoodad_MeteorCrater": "league",
+  "ExpeditionLeagueBoss": "boss",
+  "ExpeditionLogBook_Atoll": "league",
+  "ExpeditionLogBook_Basin": "league",
+  "ExpeditionLogBook_Digsite": "league",
+  "ExpeditionLogBook_Gully": "league",
+  "ExpeditionLogBook_Heath": "league",
+  "ExpeditionLogBook_Peninsula": "league",
+  "ExpeditionLogBook_Prairie": "league",
+  "ExpeditionLogBook_Reef": "league",
+  "ExpeditionLogBook_Tropical": "league",
+  "ExpeditionLogBook_Tundra": "league",
+  "ExpeditionLogBook_Wastes": "league",
+  "ExpeditionSubArea_BlackKnightBoss": "league",
+  "ExpeditionSubArea_Catacomb": "league",
+  "ExpeditionSubArea_Cavern": "league",
+  "ExpeditionSubArea_Fissure": "league",
+  "ExpeditionSubArea_Kalguur": "league",
+  "ExpeditionSubArea_Kalguur_Act1": "league",
+  "ExpeditionSubArea_Kalguur_Act2": "league",
+  "ExpeditionSubArea_Kalguur_Act3": "league",
+  "ExpeditionSubArea_Kalguur_Act4": "league",
+  "ExpeditionSubArea_Laboratory": "league",
+  "ExpeditionSubArea_Lair": "league",
+  "ExpeditionSubArea_MedvedBoss": "league",
+  "ExpeditionSubArea_OlrothBoss": "league",
+  "ExpeditionSubArea_Pond": "league",
+  "ExpeditionSubArea_Precursor": "league",
+  "ExpeditionSubArea_Sanctuary": "league",
+  "ExpeditionSubArea_Siren": "league",
+  "ExpeditionSubArea_UhtredBoss": "league",
+  "ExpeditionSubArea_Vein": "league",
+  "ExpeditionSubArea_Volcano": "league",
+  "ExpeditionSubArea_VoranaBoss": "league",
+  "G1_1": "act",
+  "G1_10": "act",
+  "G1_11": "act",
+  "G1_12": "act",
+  "G1_13_1": "act",
+  "G1_13_2": "act",
+  "G1_14": "act",
+  "G1_15": "act",
+  "G1_2": "act",
+  "G1_3": "act",
+  "G1_4": "act",
+  "G1_5": "act",
+  "G1_6": "act",
+  "G1_7": "act",
+  "G1_8": "act",
+  "G1_9": "act",
+  "G1_town": "town",
+  "G2_1": "act",
+  "G2_10_1": "act",
+  "G2_10_2": "act",
+  "G2_11": "act",
+  "G2_12": "act",
+  "G2_13": "trial",
+  "G2_2": "act",
+  "G2_3": "act",
+  "G2_3a": "act",
+  "G2_3s": "act",
+  "G2_4_1": "act",
+  "G2_4_2": "act",
+  "G2_4_3": "act",
+  "G2_5_1": "act",
+  "G2_5_2": "act",
+  "G2_6": "act",
+  "G2_7": "act",
+  "G2_8": "act",
+  "G2_8a": "act",
+  "G2_9_1": "act",
+  "G2_9_2": "act",
+  "G2_town": "town",
+  "G3_1": "act",
+  "G3_10": "trial",
+  "G3_10_Airlock": "trial",
+  "G3_11": "act",
+  "G3_12": "act",
+  "G3_14": "act",
+  "G3_15": "act",
+  "G3_16": "act",
+  "G3_17": "act",
+  "G3_2_1": "act",
+  "G3_2_2": "act",
+  "G3_3": "act",
+  "G3_4": "act",
+  "G3_5": "act",
+  "G3_6_1": "act",
+  "G3_6_2": "act",
+  "G3_7": "act",
+  "G3_8": "act",
+  "G3_9": "act",
+  "G3_town": "town",
+  "G4_10": "act",
+  "G4_11_1a": "act",
+  "G4_11_1b": "act",
+  "G4_11_2": "act",
+  "G4_13": "act",
+  "G4_14": "act",
+  "G4_1_1": "act",
+  "G4_1_2": "act",
+  "G4_2_1": "act",
+  "G4_2_2": "act",
+  "G4_3_1": "act",
+  "G4_3_2": "act",
+  "G4_4_1": "act",
+  "G4_4_2": "act",
+  "G4_4_3": "trial",
+  "G4_5_1": "act",
+  "G4_5_2": "act",
+  "G4_7": "act",
+  "G4_8a": "act",
+  "G4_8b": "act",
+  "G4_9_": "act",
+  "G4_town": "town",
+  "G5_1": "act",
+  "G5_10": "act",
+  "G5_11": "act",
+  "G5_12": "act",
+  "G5_13": "act",
+  "G5_14": "act",
+  "G5_15": "act",
+  "G5_16": "act",
+  "G5_2": "act",
+  "G5_3_1": "act",
+  "G5_4": "act",
+  "G5_5": "act",
+  "G5_6": "act",
+  "G5_7": "act",
+  "G5_8_1": "act",
+  "G5_8_2": "act",
+  "G5_9": "act",
+  "G5_town": "town",
+  "G6_1": "act",
+  "G6_2": "act",
+  "G6_3": "act",
+  "G6_4": "act",
+  "G6_5": "act",
+  "G6_6_1": "act",
+  "G6_6_2": "act",
+  "G6_town": "town",
+  "G_Endgame_Town": "town",
+  "GallowsLoginFilming": "town",
+  "GuildHideout__": "hideout",
+  "HideoutArcaneIsle": "hideout",
+  "HideoutArenaBlackStar_": "hideout",
+  "HideoutArenaEaterOfWorlds": "hideout",
+  "HideoutArenaElder": "hideout",
+  "HideoutArenaGraveyardTrio": "hideout",
+  "HideoutArenaIncursion": "hideout",
+  "HideoutArenaInfiniteHunger": "hideout",
+  "HideoutArenaKulemak": "hideout",
+  "HideoutArenaMaven": "hideout",
+  "HideoutArenaSearingExarch": "hideout",
+  "HideoutAtziriArena": "hideout",
+  "HideoutAzuriteCave": "hideout",
+  "HideoutBeaconOfSalvation": "hideout",
+  "HideoutBird": "hideout",
+  "HideoutBlankAbyss": "hideout",
+  "HideoutBlankBlack": "hideout",
+  "HideoutBlankCity": "hideout",
+  "HideoutBlankClouds": "hideout",
+  "HideoutBlankCrypt": "hideout",
+  "HideoutBlankDesert": "hideout",
+  "HideoutBlankDesert2": "hideout",
+  "HideoutBlankDirt": "hideout",
+  "HideoutBlankFire": "hideout",
+  "HideoutBlankGrass": "hideout",
+  "HideoutBlankIce": "hideout",
+  "HideoutBlankJungle": "hideout",
+  "HideoutBlankMountain": "hideout",
+  "HideoutBlankSea": "hideout",
+  "HideoutBlankSnow": "hideout",
+  "HideoutBlankUrban": "hideout",
+  "HideoutBlankVolcanicCave": "hideout",
+  "HideoutCanal": "hideout",
+  "HideoutCanopy": "hideout",
+  "HideoutCave": "hideout",
+  "HideoutChaos": "hideout",
+  "HideoutChiyouSpring": "hideout",
+  "HideoutColossalTitan": "hideout",
+  "HideoutCosmicAtlas": "hideout",
+  "HideoutDaressoArena": "hideout",
+  "HideoutDark": "hideout",
+  "HideoutDarkwood": "hideout",
+  "HideoutDivine": "hideout",
+  "HideoutDominusArena": "hideout",
+  "HideoutDoomguard": "hideout",
+  "HideoutDreadnought": "hideout",
+  "HideoutEstate": "hideout",
+  "HideoutExilecon2026": "hideout",
+  "HideoutExilecon23": "hideout",
+  "HideoutFarmlands": "hideout",
+  "HideoutFelled": "hideout",
+  "HideoutGardens": "hideout",
+  "HideoutGrinding": "hideout",
+  "HideoutHasina": "hideout",
+  "HideoutHourglass": "hideout",
+  "HideoutHumanoidPet": "hideout",
+  "HideoutInnocenceArena": "hideout",
+  "HideoutJungle": "hideout",
+  "HideoutKaomArena": "hideout",
+  "HideoutKitavaArenaAct10": "hideout",
+  "HideoutLight": "hideout",
+  "HideoutLimestone": "hideout",
+  "HideoutLunarisSolarisArena": "hideout",
+  "HideoutMaze": "hideout",
+  "HideoutMembrane": "hideout",
+  "HideoutMonolith": "hideout",
+  "HideoutOlrothArena": "hideout",
+  "HideoutOrianasDream": "hideout",
+  "HideoutPietyArena": "hideout",
+  "HideoutPillarsOfArun": "hideout",
+  "HideoutPrison": "hideout",
+  "HideoutRacetrack": "hideout",
+  "HideoutRemidusMonastery_": "hideout",
+  "HideoutRitualLeague": "hideout",
+  "HideoutRooftop": "hideout",
+  "HideoutSacrifice": "hideout",
+  "HideoutShaperArena": "hideout",
+  "HideoutShip": "hideout",
+  "HideoutShipgraveyard": "hideout",
+  "HideoutShipwreck": "hideout",
+  "HideoutShoreline": "hideout",
+  "HideoutShrine": "hideout",
+  "HideoutSnake": "hideout",
+  "HideoutSpace": "hideout",
+  "HideoutSummit": "hideout",
+  "HideoutSunkenPalace": "hideout",
+  "HideoutSunspire": "hideout",
+  "HideoutSynthesisHub": "hideout",
+  "HideoutTencentApocalypse": "hideout",
+  "HideoutThaumaturgy": "hideout",
+  "HideoutTranscendent": "hideout",
+  "HideoutTwisted": "hideout",
+  "HideoutVampireManor": "hideout",
+  "HideoutVerdant": "hideout",
+  "HideoutVeritaniaArena": "hideout",
+  "HideoutYaochi": "hideout",
+  "IncursionHub": "league",
+  "IncursionHubEndgame": "league",
+  "IncursionTemple": "league",
+  "IncursionTemplePresent": "league",
+  "MapAcademy": "map",
+  "MapAlpineRidge": "map",
+  "MapAmphitheatre": "map",
+  "MapArchives": "map",
+  "MapAridPlains": "map",
+  "MapArroyo": "map",
+  "MapAshlands": "map",
+  "MapAsylum": "map",
+  "MapAugury": "map",
+  "MapAzmerianRanges": "map",
+  "MapBackwash": "map",
+  "MapBastille": "map",
+  "MapBazaar": "map",
+  "MapBirdColony": "map",
+  "MapBloodwood": "map",
+  "MapBloomingField": "map",
+  "MapBluff": "map",
+  "MapBurialBog": "map",
+  "MapCabaret": "map",
+  "MapCaldera": "map",
+  "MapCanyon": "map",
+  "MapCatacombs": "map",
+  "MapCavernCity": "map",
+  "MapCenotes": "map",
+  "MapChannel": "map",
+  "MapChasm": "map",
+  "MapChateau": "map",
+  "MapCircuit": "map",
+  "MapCliffside": "map",
+  "MapCloister": "map",
+  "MapCreek": "map",
+  "MapCrimsonShores": "map",
+  "MapCrossing": "map",
+  "MapCrypt": "map",
+  "MapDecay": "map",
+  "MapDeforestation": "map",
+  "MapDerelictMansion": "map",
+  "MapDeserted": "map",
+  "MapDivineHeights": "map",
+  "MapDocks": "map",
+  "MapDomes": "map",
+  "MapDomicile": "map",
+  "MapEpitaph": "map",
+  "MapExcavation": "map",
+  "MapFetid": "map",
+  "MapFlotsam": "map",
+  "MapForge": "map",
+  "MapFortress": "map",
+  "MapFrozenFalls": "map",
+  "MapGeode": "map",
+  "MapGhetto": "map",
+  "MapGreenhouse": "map",
+  "MapGrimhaven": "map",
+  "MapHeadland": "map",
+  "MapHiddenGrotto": "map",
+  "MapHideoutCanal_Claimable": "hideout",
+  "MapHideoutEstate_Claimable": "hideout",
+  "MapHideoutFarmlands_Claimable": "hideout",
+  "MapHideoutFelled_Claimable": "hideout",
+  "MapHideoutGardens_Claimable": "hideout",
+  "MapHideoutJungle_Claimable": "hideout",
+  "MapHideoutLimestone_Claimable": "hideout",
+  "MapHideoutPrison_Claimable": "hideout",
+  "MapHideoutRooftop_Claimable": "hideout",
+  "MapHideoutShoreline_Claimable": "hideout",
+  "MapHideoutShrine_Claimable": "hideout",
+  "MapHive": "map",
+  "MapIceCave": "map",
+  "MapInferno": "map",
+  "MapKarst": "map",
+  "MapKingdomsEdge": "map",
+  "MapLeaguePortal": "hub",
+  "MapLoftySummit": "map",
+  "MapLostTowers": "map",
+  "MapMarooned": "map",
+  "MapMarrow": "map",
+  "MapMausoleum": "map",
+  "MapMesa": "map",
+  "MapMezzanine": "map",
+  "MapMineshaft": "map",
+  "MapMire": "map",
+  "MapMonument": "map",
+  "MapMortuary": "map",
+  "MapMothersoul_Female": "map",
+  "MapMothersoul_Female_Quest": "map",
+  "MapMothersoul_Male": "map",
+  "MapMothersoul_Male_Quest": "map",
+  "MapNecropolis": "map",
+  "MapOasis": "map",
+  "MapOrbalasCrossing": "map",
+  "MapOrnateChambers": "map",
+  "MapOutlands": "map",
+  "MapOvergrown": "map",
+  "MapOverlook": "map",
+  "MapPenitentiary": "map",
+  "MapPit": "map",
+  "MapPlantation": "map",
+  "MapPlaza": "map",
+  "MapPort": "map",
+  "MapPrecipice": "map",
+  "MapPrecursorTower": "map",
+  "MapPrecursorTowerDesert": "map",
+  "MapPrecursorTowerForest": "map",
+  "MapPrecursorTowerGrass": "map",
+  "MapPrecursorTowerMountain": "map",
+  "MapPrecursorTowerSwamp": "map",
+  "MapRavine": "map",
+  "MapRazedFields": "map",
+  "MapReservoir": "map",
+  "MapRiverhold": "map",
+  "MapRiverside": "map",
+  "MapRockpools": "map",
+  "MapRugosa": "map",
+  "MapRupture": "map",
+  "MapRustbowl": "map",
+  "MapSanctuary": "map",
+  "MapSandspit": "map",
+  "MapSavanna": "map",
+  "MapSeepage": "map",
+  "MapSeptic": "map",
+  "MapSevenWaters": "map",
+  "MapSinkhole": "map",
+  "MapSinterRift": "map",
+  "MapSlash": "map",
+  "MapSlick": "map",
+  "MapSnowfall": "map",
+  "MapSpiderWoods": "map",
+  "MapSpring_": "map",
+  "MapSteamingSprings": "map",
+  "MapSteppe": "map",
+  "MapStronghold": "map",
+  "MapSuburb": "map",
+  "MapSulphuricCaverns": "map",
+  "MapSump": "map",
+  "MapSunTemple": "map",
+  "MapSwampTower": "map",
+  "MapSwarm": "map",
+  "MapTerrace": "map",
+  "MapTrail": "map",
+  "MapTrenches": "map",
+  "MapUberBoss_CopperCitadel": "boss",
+  "MapUberBoss_CopperCitadel_Quest": "boss",
+  "MapUberBoss_Delirium": "pinnacle",
+  "MapUberBoss_Divinity": "pinnacle",
+  "MapUberBoss_FallenStar": "pinnacle",
+  "MapUberBoss_IronCitadel": "boss",
+  "MapUberBoss_IronCitadel_Quest": "boss",
+  "MapUberBoss_JadeCitadel": "boss",
+  "MapUberBoss_Monolith": "pinnacle",
+  "MapUberBoss_Ritual": "pinnacle",
+  "MapUberBoss_StoneCitadel": "boss",
+  "MapUberBoss_StoneCitadel_Quest": "boss",
+  "MapUniqueCastaway": "unique-map",
+  "MapUniqueFreight_": "unique-map",
+  "MapUniqueInitialTower": "unique-map",
+  "MapUniqueLake": "unique-map",
+  "MapUniqueMegalith": "unique-map",
+  "MapUniqueMerchant01_Chimeral": "unique-map",
+  "MapUniqueMerchant01_Oasis": "unique-map",
+  "MapUniqueMerchant01_Sandswept": "unique-map",
+  "MapUniqueMerchant02_Crimson": "unique-map",
+  "MapUniqueMerchant02_Farmland": "unique-map",
+  "MapUniqueMerchant03_Beach": "unique-map",
+  "MapUniqueMerchant03_Raft": "unique-map",
+  "MapUniqueMerchant03_Tropical": "unique-map",
+  "MapUniqueMerchant04_PirateShip": "unique-map",
+  "MapUniqueMerchant05": "unique-map",
+  "MapUniqueMerchant06": "unique-map",
+  "MapUniqueReactor_01": "unique-map",
+  "MapUniqueReactor_02": "unique-map",
+  "MapUniqueReactor_03": "unique-map",
+  "MapUniqueReactor_04": "unique-map",
+  "MapUniqueSelenite": "unique-map",
+  "MapUniqueUntaintedParadise": "unique-map",
+  "MapUniqueVault": "unique-map",
+  "MapUniqueWildwood": "unique-map",
+  "MapUrbanPark": "map",
+  "MapVaalCity": "map",
+  "MapVaalFactory": "map",
+  "MapVaalFoundry": "map",
+  "MapVaalVault": "map",
+  "MapVaalVillage": "map",
+  "MapVoidReliquary": "vault",
+  "MapWaywardIsle": "map",
+  "MapWetlands": "map",
+  "MapWharf": "map",
+  "MapWillow": "map",
+  "MapWoodland": "map",
+  "Map_HildaCampsite": "unique-map",
+  "PersonalHideout": "hideout",
+  "PlayerAtlasHideout": "hideout",
+  "PlayerAtlasHideoutInert": "hideout",
+  "PrecursorVault": "league",
+  "RitualLeagueBoss": "boss",
+  "Sanctum_1": "trial",
+  "Sanctum_1_Foyer_1": "trial",
+  "Sanctum_1_Foyer_2": "trial",
+  "Sanctum_1_Foyer_3": "trial",
+  "Sanctum_2": "trial",
+  "Sanctum_2_Foyer_1": "trial",
+  "Sanctum_2_Foyer_2": "trial",
+  "Sanctum_2_Foyer_3": "trial",
+  "Sanctum_3": "trial",
+  "Sanctum_3_Foyer_1": "trial",
+  "Sanctum_3_Foyer_2": "trial",
+  "Sanctum_3_Foyer_3": "trial",
+  "Sanctum_4": "trial",
+  "Sanctum_4_Foyer_1": "trial",
+  "Sanctum_4_Foyer_2": "trial",
+  "Sanctum_4_Foyer_3": "trial"
+ },
+ "news": [
+  {
+   "id": "loot-chancing-chase",
+   "since": "2.0.2",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: a base also shows for chancing when one unique on it is worth 50 div, like Heavy Belt for Mageblood",
+   "spot": "loot-chancing",
+   "show": true
+  },
+  {
+   "id": "map-search-box-poe2",
+   "since": "2.0.2",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "topic": "Maps",
+   "name": "Price check",
+   "note": "New: search waystones by what you farm, with Must have and Never lists. Pick one in Ctrl search to start blank",
+   "search": "Waystone (Tier 15)",
+   "show": true
+  },
+  {
+   "id": "native-app",
+   "since": "2.0.0",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "settings",
+   "settingsPage": "Install & updates",
+   "name": "Woke PoE Trade",
+   "note": "New: the whole app is rebuilt. Sign in to pathofexile.com once more. You can go back to the old one here",
+   "show": true
+  },
+  {
+   "id": "boss-runs-sevira",
+   "since": "2.0.0",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-boss-runs",
+   "name": "Boss runs",
+   "note": "New: Sevira, Sovereign of Silas, with the three Signets the fight takes and its unique drops",
+   "search": "sevira",
+   "show": true
+  },
+  {
+   "id": "loot-base-extra-score",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: give a base or a whole class, such as all Bows, an extra score, plus or minus, in Base ranks",
+   "spot": "base-extra",
+   "show": true
+  },
+  {
+   "id": "net-worth-default",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-net-worth",
+   "goto": "holdings",
+   "name": "Net worth",
+   "note": "New: Net worth is in All tools from the start. Sign in from its window to see your stash or sales",
+   "show": true
+  },
+  {
+   "id": "campaign-poe2-acts-5-6",
+   "since": "1.330.47",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-campaign",
+   "name": "Campaign",
+   "note": "New: step-by-step guide for Acts 5 and 6",
+   "show": false
+  },
+  {
+   "id": "price-check-load-more",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: scroll to the last listing and click Load more for the next 20",
+   "show": false
+  },
+  {
+   "id": "price-check-req-level-poe2",
+   "since": "1.330.47",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: the small arrows on the iLvl chip swap it to level requirement, for gear a levelling character can wear",
+   "check": {
+    "name": "Topaz Ring",
+    "rarity": "magic",
+    "base": "Topaz Ring",
+    "text": "Item Class: Rings\nRarity: Magic\nRobust Topaz Ring of Expertise\n--------\nRequires: Level 30\n--------\nItem Level: 52\n--------\n{ Implicit Modifier — Elemental, Lightning, Resistance }\n+21(20-30)% to Lightning Resistance\n--------\n{ Prefix Modifier \"Robust\" (Tier: 3) — Life }\n+96(80-99) to maximum Life\n{ Suffix Modifier \"of Expertise\" (Tier: 3) — Caster, Speed }\n16(15-16)% increased Cast Speed"
+   },
+   "spot": "req-level",
+   "show": false
+  },
+  {
+   "id": "loot-filter-price-apply-now",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: Apply now on Price updates moves an item without waiting a day; lists sort by column",
+   "spot": "price-review",
+   "show": true
+  },
+  {
+   "id": "loot-filter-price-log",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: the Price updates tab lists what moved each day and what moves next, in Automatic too",
+   "spot": "price-log",
+   "show": true
+  },
+  {
+   "id": "price-check-add-mod-build-poe2",
+   "since": "1.330.47",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: Add a mod lists your build's stats first, or popular ones when no build is in use",
+   "check": {
+    "name": "Topaz Ring",
+    "rarity": "magic",
+    "base": "Topaz Ring",
+    "text": "Item Class: Rings\nRarity: Magic\nRobust Topaz Ring of Expertise\n--------\nRequires: Level 30\n--------\nItem Level: 52\n--------\n{ Implicit Modifier — Elemental, Lightning, Resistance }\n+21(20-30)% to Lightning Resistance\n--------\n{ Prefix Modifier \"Robust\" (Tier: 3) — Life }\n+96(80-99) to maximum Life\n{ Suffix Modifier \"of Expertise\" (Tier: 3) — Caster, Speed }\n16(15-16)% increased Cast Speed"
+   },
+   "spot": "add-mod",
+   "show": false
+  },
+  {
+   "id": "price-check-tablet-uses-poe2",
+   "since": "1.330.47",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: a Uses box on tablets, so a 10-use tablet is not priced against 1-use ones",
+   "check": {
+    "name": "Irradiated Tablet",
+    "text": "Item Class: Tablet\nRarity: Normal\nIrradiated Tablet\n--------\nItem Level: 65\n--------\n{ Implicit Modifier }\nAdds Irradiated to a Map\n10 uses remaining\n--------\nCan be used in a personal Map Device to add modifiers to a Map."
+   },
+   "spot": "uses-box",
+   "show": false
+  },
+  {
+   "id": "search-affix-names",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: type an affix name with a base or gear type, like dictator bow, to search trade for that tier",
+   "search": "dictator bow",
+   "show": true
+  },
+  {
+   "id": "search-trade-max-level",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: max level 30 in a trade search finds only gear a level 30 can wear; dps works too",
+   "search": "trade boots 20 ms max level 30",
+   "show": true
+  },
+  {
+   "id": "trade-searches-levelling",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-trade-searches",
+   "goto": "list",
+   "name": "Trade searches",
+   "note": "New: a Levelling folder with ready-made searches for level 30, level 60 and cheap uniques",
+   "spot": "levelling",
+   "show": true
+  },
+  {
+   "id": "price-check-socket-box-poe2",
+   "since": "1.330.47",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: a Sockets box on all gear, so an item with no sockets can search for 2",
+   "check": {
+    "name": "The Eternal Spark",
+    "rarity": "unique",
+    "base": "Crystal Focus",
+    "text": "Item Class: Foci\nRarity: Unique\nThe Eternal Spark\nCrystal Focus\n--------\nEnergy Shield: 44 (augmented)\n--------\nRequires: Level 26, 43 (augmented) Int\n--------\nItem Level: 81\n--------\n{ Unique Modifier — Defences }\n56(50-70)% increased Energy Shield\n{ Unique Modifier — Mana }\n40% increased Mana Regeneration Rate while stationary\n{ Unique Modifier — Elemental, Lightning, Resistance }\n+26(20-30)% to Lightning Resistance\n{ Unique Modifier — Elemental, Lightning, Resistance }\n+5% to Maximum Lightning Resistance\n{ Unique Modifier — Mana }\n40% increased Mana Regeneration Rate"
+   },
+   "spot": "socket-box",
+   "show": false
+  },
+  {
+   "id": "price-check-rarity-more-items-poe2",
+   "since": "1.330.47",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: the rarity chip on tablets, waystones, charms and relics; a white tablet searches white tablets",
+   "show": false
+  },
+  {
+   "id": "price-check-unique-mods-by-name-poe2",
+   "since": "1.330.47",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: a unique price checked from Ctrl+Space or a list gets its mods as rows to filter by",
+   "show": false
+  },
+  {
+   "id": "price-check-item-pickers-poe2",
+   "since": "1.330.46",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: pick a jewel ring, From Nothing keystone, Prism skill, Pale Affinities or Kulemak mods",
+   "check": {
+    "name": "Prism of Belief",
+    "text": "Item Class: Jewels\nRarity: Unique\nPrism of Belief\nDiamond\n--------\nItem Level: 81\n--------\n{ Unique Modifier }\n+3(1-3) to Level of all Shadow Extraction Skills\n--------\nPlace into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.\n--------\nCorrupted"
+   },
+   "spot": "item-picker",
+   "show": false
+  },
+  {
+   "id": "icon-row-message-shelf",
+   "since": "1.330.46",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "settings",
+   "settingsPage": "Icon row",
+   "name": "Icon row",
+   "note": "New: messages sit in one strip under the icons and count down 30 seconds; the icons never move",
+   "show": true
+  },
+  {
+   "id": "price-check-mageblood-lookup-poe2",
+   "since": "1.330.46",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: Mageblood lookup: tick the legacies you want and how many extra copies, like 3 and 1 extra",
+   "check": {
+    "name": "Mageblood",
+    "text": "Item Class: Belts\nRarity: Unique\nMageblood\nUtility Belt\n--------\nRequires: Level 55\n--------\nItem Level: 82\n--------\n{ Implicit Modifier }\n20% of Flask Recovery applied Instantly\n{ Implicit Modifier — Charm }\nHas 2(1-2) Charm Slots\n--------\n{ Unique Modifier }\nLegacy of Topaz(Amethyst-Topaz) — Unscalable Value\n{ Unique Modifier }\nLegacy of Topaz(Amethyst-Topaz) — Unscalable Value\n{ Unique Modifier }\nLegacy of Bismuth(Amethyst-Topaz) — Unscalable Value\n{ Unique Modifier }\nLegacy of Bismuth(Amethyst-Topaz) — Unscalable Value\n{ Unique Modifier }\nAll Mage's Legacies have 25(25-50)% increased effect per duplicate Mage's Legacy you have\n--------\nRivers of power coursed through their veins.\nNow, that power is yours, for good or ill."
+   },
+   "spot": "mageblood-lookup",
+   "show": false
+  },
+  {
+   "id": "price-check-white-base-poe2",
+   "since": "1.330.46",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: white bases search whites; Normal on the rarity chip checks any gear base as a white",
+   "check": {
+    "name": "Fierce Greathelm",
+    "text": "Item Class: Helmets\nRarity: Normal\nFierce Greathelm\n--------\nArmour: 128\n--------\nItem Level: 62"
+   },
+   "spot": "rarity-chip",
+   "show": false
+  },
+  {
+   "id": "loot-chancing-bases",
+   "since": "1.330.42",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: white bases worth chancing by today's unique prices, on their own page, each with a tick",
+   "spot": "loot-chancing",
+   "show": true
+  },
+  {
+   "id": "loot-exceptional-rows",
+   "since": "1.330.42",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: set the exceptional unique multipliers yourself on the Uniques page",
+   "spot": "exceptional-uniques",
+   "show": true
+  },
+  {
+   "id": "loot-always-show-pin",
+   "since": "1.330.40",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: pin a Loot tab row to always show it, every stack at least Small, or click the striped part of its bar",
+   "spot": "loot-pin",
+   "show": true
+  },
+  {
+   "id": "loot-filter-price-review",
+   "since": "1.330.40",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: Review price moves on the Prices tab: Apply, Keep or ask tomorrow, or review just the drops",
+   "spot": "price-review",
+   "show": true
+  },
+  {
+   "id": "pob-poe2-uncut-gems",
+   "since": "1.330.32",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-pob-builds",
+   "name": "PoB builds",
+   "goto": "builds",
+   "note": "New: in PoE 2, a build's Leveling tab lists its gems by the uncut gem and level that cuts each",
+   "spot": "uncut-gems",
+   "needs": "build",
+   "show": true
+  },
+  {
+   "id": "pob-poe2-weapon-sets",
+   "since": "1.330.32",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-pob-builds",
+   "name": "PoB builds",
+   "goto": "builds",
+   "note": "New: in PoE 2, the passive tree rings weapon set passives, and Totals counts the set you pick",
+   "spot": "weapon-sets",
+   "needs": "build",
+   "show": true
+  },
+  {
+   "id": "map-mods-trials-poe2",
+   "since": "1.330.26",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-map-mods",
+   "goto": "trials",
+   "name": "Map mods",
+   "note": "New: in PoE 2, a Trials tab: rate each trial modifier and affliction; Ctrl+Space shows your ratings",
+   "show": true
+  },
+  {
+   "id": "map-mods-juice-poe2",
+   "since": "1.330.26",
+   "games": [
+    "poe2"
+   ],
+   "wmType": "woke-map-mods",
+   "goto": "juice",
+   "name": "Map mods",
+   "note": "New: in PoE 2, a Juice tab: pick a goal (rarity, Breach) for the tablet and waystone mods that give it",
+   "show": true
+  }
+ ],
+ "worth": [
+  {
+   "id": "wk-mod-ctrl-click",
+   "wmType": "price-check",
+   "name": "Price check",
+   "note": "Ctrl + Click a mod to search only that one. Right-click it for its tiers",
+   "retiredBy": "price-check-mod-keys",
+   "byName": true,
+   "check": {
+    "name": "Twilight Regalia",
+    "rarity": "rare",
+    "base": "Twilight Regalia",
+    "text": "Item Class: Body Armours\nRarity: Rare\nDoom Shell\nTwilight Regalia\n--------\nEnergy Shield: 1050 (augmented)\n--------\nItem Level: 84\n--------\n{ Prefix Modifier \"Unassailable\" (Tier: 2) — Defences, Energy Shield }\n96(92-100)% increased Energy Shield\n{ Prefix Modifier \"Rapturous\" (Tier: 2) — Life }\n+170(160-174) to maximum Life\n{ Suffix Modifier \"of Tzteosh\" (Tier: 1) — Elemental, Fire, Resistance }\n+47(46-48)% to Fire Resistance"
+   },
+   "spot": "mod-tiers",
+   "since": "",
+   "show": false
+  },
+  {
+   "id": "wk-search-sums",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type 2 div + 30c in Ctrl + Space to add up prices",
+   "search": "2 div + 30c",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-search-drops",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type an item in Ctrl + Space to see where it drops",
+   "search": "awakened enlighten",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-own-price",
+   "wmType": "woke-net-worth",
+   "name": "Net worth",
+   "goto": "holdings",
+   "note": "Click a price with a dashed line to set your own",
+   "retiredBy": "line-item-clicks",
+   "reader": true,
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-search-map-cards",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type a map in Ctrl + Space for its div cards, their odds and value",
+   "sameAs": "div-card-map-chance",
+   "search": "dunes map",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-search-keys",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type \"keys\" in Ctrl + Space for every hotkey and mouse trick",
+   "sameAs": "search-keys-list",
+   "search": "keys",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-hotkeys",
+   "wmType": "settings",
+   "name": "Settings",
+   "settingsPage": "Hotkeys",
+   "note": "Every tool has a hotkey. Set them all on one page",
+   "since": "",
+   "show": true
+  }
+ ],
+ "toolIcons": {
+  "woke-loot-filter": {
+   "name": "",
+   "art": null,
+   "fa": "fa-filter"
+  },
+  "price-check": {
+   "name": "",
+   "art": null,
+   "fa": "fa-window-maximize"
+  },
+  "settings": {
+   "name": "",
+   "art": null,
+   "fa": "fa-cog"
+  },
+  "woke-boss-runs": {
+   "name": "",
+   "art": "/images/maven-witness.png",
+   "fa": "fa-skull"
+  },
+  "woke-net-worth": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/26bc31680e/CurrencyDuplicate.png",
+   "fa": "fa-scale-balanced"
+  },
+  "woke-campaign": {
+   "name": "",
+   "art": "/images/art/admiral-darnaws-papers.png",
+   "fa": "fa-route"
+  },
+  "woke-search": {
+   "name": "",
+   "art": null,
+   "fa": "fa-search"
+  },
+  "woke-trade-searches": {
+   "name": "",
+   "art": "/images/poe2/exa.png",
+   "fa": "fa-search-dollar"
+  },
+  "woke-pob-builds": {
+   "name": "",
+   "art": null,
+   "fa": "fa-diagram-project"
+  },
+  "woke-map-mods": {
+   "name": "",
+   "art": null,
+   "fa": "fa-map"
+  }
+ },
+ "modules": [
+  "market",
+  "session-analytics",
+  "boss-runs",
+  "map-mods",
+  "runeshape-scan",
+  "loot-filter",
+  "mechanics",
+  "campaign",
+  "run-timer",
+  "pob-builds",
+  "trade-searches",
+  "trade",
+  "megalo",
+  "craft",
+  "regex-library"
+ ],
+ "icons": {
+  "toolkit": {
+   "name": "Toolkit health",
+   "art": null,
+   "fa": "fas fa-exclamation"
+  },
+  "whats-new": {
+   "name": "What's new",
+   "art": null,
+   "fa": "fas fa-gift"
+  },
+  "trade": {
+   "name": "Trades",
+   "art": "/images/art/bust-of-emperor-caspiro.png",
+   "fa": "fas fa-handshake"
+  },
+  "campaign": {
+   "name": "Campaign",
+   "art": "/images/art/admiral-darnaws-papers.png",
+   "fa": "fas fa-route"
+  },
+  "run-timer": {
+   "name": "Run timer",
+   "art": null,
+   "fa": "fas fa-stopwatch"
+  },
+  "lab": {
+   "name": "Labyrinth",
+   "art": null,
+   "fa": "fas fa-window-maximize"
+  },
+  "lab-gems": {
+   "name": "Lab gems",
+   "art": null,
+   "fa": "fas fa-window-maximize"
+  },
+  "challenges": {
+   "name": "Challenge guide",
+   "art": null,
+   "fa": "fas fa-window-maximize"
+  },
+  "mechanics": {
+   "name": "League mechanics",
+   "art": "/images/incursion.png",
+   "fa": "fas fa-puzzle-piece"
+  },
+  "stacked-decks": {
+   "name": "Stacked decks",
+   "art": null,
+   "fa": "fas fa-window-maximize"
+  },
+  "boss-runs": {
+   "name": "Boss runs",
+   "art": "/images/maven-witness.png",
+   "fa": "fas fa-skull"
+  },
+  "session-analytics": {
+   "name": "Sessions",
+   "art": null,
+   "fa": "fas fa-chart-bar"
+  },
+  "essence-scan": {
+   "name": "Essence scan",
+   "art": null,
+   "fa": "fas fa-window-maximize"
+  },
+  "runeshape-scan": {
+   "name": "Expedition Solver",
+   "art": "/images/runeshape/power.png",
+   "fa": "fas fa-gem"
+  },
+  "trade-live": {
+   "name": "Live search",
+   "art": "/images/poe2/exa.png",
+   "fa": "fas fa-bolt"
+  },
+  "atlas": {
+   "name": "Atlas strategy",
+   "art": null,
+   "fa": "fas fa-window-maximize"
+  },
+  "regex-library": {
+   "name": "Regex library",
+   "art": "/images/stash.png",
+   "fa": "fas fa-search"
+  },
+  "market": {
+   "name": "Market movers",
+   "art": "/images/poe2/divine.png",
+   "fa": "fas fa-chart-line"
+  },
+  "scarab-flip": {
+   "name": "Flips",
+   "art": null,
+   "fa": "fas fa-window-maximize"
+  },
+  "loot-filter": {
+   "name": "Loot filter",
+   "art": null,
+   "fa": "fas fa-filter"
+  },
+  "wickerman": {
+   "name": "Wickerman",
+   "art": null,
+   "fa": "fas fa-window-maximize"
+  },
+  "pob-builds": {
+   "name": "PoB builds",
+   "art": null,
+   "fa": "fas fa-diagram-project"
+  },
+  "net-worth": {
+   "name": "Net worth",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/26bc31680e/CurrencyDuplicate.png",
+   "fa": "fas fa-scale-balanced"
+  }
+ }
+}

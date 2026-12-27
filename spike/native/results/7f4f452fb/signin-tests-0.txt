@@ -1,0 +1,162 @@
+   Compiling stable_deref_trait v1.2.1
+   Compiling litemap v0.8.3
+   Compiling writeable v0.6.4
+   Compiling syn v3.0.10
+   Compiling regex-syntax v0.8.12
+   Compiling serde_json v1.0.157
+   Compiling windows v0.62.2
+   Compiling smallvec v1.16.7
+   Compiling windows-sys v0.61.2
+   Compiling form_urlencoded v1.2.3
+   Compiling regex-automata v0.4.19
+   Compiling synstructure v0.14.0
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling displaydoc v0.2.7
+   Compiling thiserror-impl v2.0.23
+   Compiling serde_derive v1.0.230
+   Compiling zerofrom v0.1.8
+   Compiling yoke v0.8.4
+   Compiling regex v1.13.2
+   Compiling thiserror v2.0.23
+   Compiling zerovec v0.11.9
+   Compiling zerotrie v0.2.5
+   Compiling webview2-com-sys v0.39.1
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling serde v1.0.230
+   Compiling icu_collections v2.4.0
+   Compiling icu_locale_core v2.4.0
+   Compiling woke-core v0.0.0 (C:\GitHub\woke\wt\native-app\spike\native\crates\core)
+   Compiling icu_provider v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling woke-net v0.0.0 (C:\GitHub\woke\wt\native-app\spike\native\crates\net)
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling url v2.5.9
+   Compiling woke-background v0.0.0 (C:\GitHub\woke\wt\native-app\spike\native\crates\background)
+   Compiling webview2-com v0.39.1
+   Compiling woke-web v0.0.0 (C:\GitHub\woke\wt\native-app\spike\native\crates\web)
+   Compiling woke-pages v0.0.0 (C:\GitHub\woke\wt\native-app\spike\native\crates\pages)
+   Compiling woke-signin v0.0.0 (C:\GitHub\woke\wt\native-app\spike\native\crates\signin)
+    Finished `release` profile [optimized] target(s) in 1m 26s
+     Running unittests src\lib.rs (target\release\build\woke-signin/17b89d7359912326\out\woke_signin-17b89d7359912326.exe)
+
+running 3 tests
+test ask::tests::waits ... ok
+test ask::tests::reasons_to_ask ... ok
+test ask::tests::only_the_site_ends_a_login ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\both_games.rs (target\release\build\woke-signin/9da705eadb7cffba\out\both_games-9da705eadb7cffba.exe)
+
+running 5 tests
+test both_games_in_turn_on_one_login ... ok
+test travel_goes_with_the_login ... ok
+test a_sign_in_from_a_price_check_is_net_worths_too ... ok
+test a_sign_in_from_net_worth_is_everyones ... ok
+test a_private_profile_is_not_signed_out ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.06s
+
+     Running tests\folders.rs (target\release\build\woke-signin/02f9200567677029\out\folders-02f9200567677029.exe)
+
+running 2 tests
+test a_start ... ignored, started by the other test
+test the_login_is_where_the_app_keeps_its_things ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests\from_before.rs (target\release\build\woke-signin/d559c27030d97dce\out\from_before-d559c27030d97dce.exe)
+
+running 1 test
+test it_is_taken_up_and_left_alone ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\pages.rs (target\release\build\woke-signin/42647601f21920cd\out\pages-42647601f21920cd.exe)
+
+running 9 tests
+test a_slow_save_holds_nobody_up_and_no_sign_out_back ... ok
+test a_game_started_later_knows ... ok
+test a_page_that_missed_it_asks_and_knows ... ok
+test an_unfinished_sign_out_is_said ... ok
+test net_worth_and_trades_have_all_their_answers ... ok
+test a_page_with_no_window_open_hears_of_it ... ok
+test a_reader_turned_on_later_knows ... FAILED
+test a_call_is_counted_once ... ok
+test a_login_without_a_name_is_net_worths_too ... ok
+
+failures:
+
+---- a_reader_turned_on_later_knows stdout ----
+
+thread 'a_reader_turned_on_later_knows' (9424) panicked at crates\signin\tests\pages.rs:198:9:
+assertion `left == right` failed
+  left: Bool(false)
+ right: true
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_reader_turned_on_later_knows
+
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+error: test failed, to rerun pass `-p woke-signin --test pages`
+     Running tests\service.rs (target\release\build\woke-signin/db35045ab8db7f6f\out\service-db35045ab8db7f6f.exe)
+
+running 25 tests
+test an_unreadable_login_is_said_and_not_deleted ... ok
+test offline_says_nothing_about_the_login ... ok
+test closed_just_as_the_login_came ... ok
+test signing_out_clears_everything ... ok
+test signing_in_with_the_window ... ok
+test called_off_during_a_slow_answer ... ok
+test another_run_of_the_app_signed_in ... ok
+test an_old_refusal_after_a_fresh_sign_in ... ok
+test an_old_question_after_a_fresh_sign_in ... ok
+test a_replaced_login_outlasts_a_busy_site ... ok
+test a_sign_out_that_could_not_finish ... ok
+test a_cookie_the_site_gives ... ok
+test signing_out_during_a_sign_in ... ok
+test the_player_closes_it_or_it_is_called_off ... ok
+test a_login_from_before_is_taken_up_and_left_alone ... ok
+test the_login_goes_nowhere_else_and_into_no_words ... FAILED
+test two_login_cookies ... ok
+test signing_out_during_a_call_brings_nothing_back ... ok
+test a_window_left_open_closes ... ok
+test asked_twice_there_is_one_window ... ok
+test asked_again_after_closing_it ... ok
+test two_login_cookies_and_a_busy_site ... ok
+test many_refusals_ask_once ... ok
+test a_site_that_does_not_answer_us_while_the_browser_is_let_in ... ok
+test only_a_real_end_signs_out ... ok
+
+failures:
+
+---- the_login_goes_nowhere_else_and_into_no_words stdout ----
+
+thread 'the_login_goes_nowhere_else_and_into_no_words' (18956) panicked at crates\signin\tests\service.rs:400:5:
+[Changed, Changed, Window(7), Changed, Changed] Out
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_login_goes_nowhere_else_and_into_no_words
+
+test result: FAILED. 24 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.25s
+
+error: test failed, to rerun pass `-p woke-signin --test service`
+   Doc-tests woke_signin
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: 2 targets failed:
+    `-p woke-signin --test pages`
+    `-p woke-signin --test service`

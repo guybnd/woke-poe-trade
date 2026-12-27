@@ -104,7 +104,7 @@
       </div>
     </WPanel>
     <Teleport to="body">
-      <div v-if="running && combos" :class="$style.layer" data-testid="runeshape-marks">
+      <div v-if="!marksNative && running && combos" :class="$style.layer" data-testid="runeshape-marks">
         <template v-for="(row, ri) in combos" :key="ri">
           <div v-for="(k, ki) in row.keys" :key="`${ri}-${ki}`"
             :class="[$style.mark, $style[k.mark], { [$style.pick]: k.topPick }]" :style="rectStyle(k.rect)"
@@ -122,7 +122,7 @@
           </div>
         </template>
       </div>
-      <div v-if="running && rumours && config.showRumours" :class="$style.layer" data-testid="runeshape-rumours">
+      <div v-if="!marksNative && running && rumours && config.showRumours" :class="$style.layer" data-testid="runeshape-rumours">
         <div v-for="(l, i) in rumours.lines" :key="i" :class="$style.rumour" :style="rumourStyle(l.rect)">
           <template v-if="l.rumour">
             <span :class="$style.rmap">{{ l.rumour.map }}</span>
@@ -134,7 +134,7 @@
           <span v-else class="w-faint">Can't read this one</span>
         </div>
       </div>
-      <div v-if="running && mapTip && config.showRumours" :class="$style.layer" data-testid="runeshape-map-tip">
+      <div v-if="!marksNative && running && mapTip && config.showRumours" :class="$style.layer" data-testid="runeshape-map-tip">
         <div :class="[$style.rumour, $style.big]" :style="mapTipStyle(mapTip)">
           <template v-if="mapTip.rumour">
             <span :class="$style.rmap">{{ mapTip.rumour.name }}</span>
@@ -169,6 +169,7 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { WPanel, WButton, WChip, WKbd, WPrice, toast, vItemTip } from '../ui'
 import { hostRequest } from '../shared/host'
+import { drawnNatively, tellBox } from '../shared/native'
 import { itemChaos } from '../shared/price-row'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
@@ -182,6 +183,7 @@ import { isPoe2Data } from '@/assets/data'
 import type { ScannedRow, ScoredKey, ScoredRow } from './runes'
 import { initRuneshapeScanWidget, normalizeRuneshapeScanWidget, parseRuneshapeHotkeyTarget } from './widget'
 import type { RuneshapeScanWidget } from './widget'
+import { keepFilled } from '../shared/fill-defaults'
 
 const props = defineProps<{ config: RuneshapeScanWidget }>()
 const wm = inject<WidgetManager>('wm')!
@@ -190,7 +192,7 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   initRuneshapeScanWidget(props.config)
   wm.show(props.config.wmId)
 }
-normalizeRuneshapeScanWidget(props.config)
+keepFilled(() => { normalizeRuneshapeScanWidget(props.config) })
 hideWhilePlaying(props.config)
 
 type Frac = { x: number, y: number, width: number, height: number }
@@ -385,13 +387,17 @@ hostRequest('ocr-check', null)
   .then(c => { setupProblem.value = c.ok ? null : c.message })
   .catch(() => {})
 
+// The native app draws the marks over the game itself.
+const marksNative = drawnNatively('scan-marks')
+
 const events = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
   if (topic !== 'runeshape-scan') return
-  const d = data as { type: string, running?: boolean, paused?: boolean, message?: string, reading?: { data?: Panel }, at?: { x: number, y: number } }
+  const d = data as { type: string, running?: boolean, paused?: boolean, once?: boolean, message?: string, reading?: { data?: Panel }, at?: { x: number, y: number } }
   if (d.type === 'state') {
     running.value = Boolean(d.running)
     paused.value = Boolean(d.paused)
     message.value = d.message ?? null
+    tellOnce(d.once)
     if (!running.value) panelRead.value = null
   } else if (d.type === 'clear') {
     panelRead.value = null
@@ -431,6 +437,17 @@ async function toggle (once?: boolean) {
 // reads again; off, it scans until the panel or tooltip is gone (or nothing
 // shows at all), then stops by itself. Pressed again while reading: stops.
 const readOnce = shallowRef(false)
+// Started from here, so stopped from here. The native app takes the key itself,
+// stops its own reads, and says with each state which kind runs.
+let ownRead = false
+function tellOnce (once: boolean | undefined) {
+  if (once == null || !running.value) return
+  readOnce.value = once
+  if (once) return
+  ownRead = false
+  if (readTimer) clearTimeout(readTimer)
+  readTimer = null
+}
 let readTimer: ReturnType<typeof setTimeout> | null = null
 // Nothing of ours on screen this long after the key: the read stops.
 const NOTHING_MS = 3000
@@ -453,16 +470,17 @@ async function readNow () {
   }
   if (running.value) { await toggle(); return }
   readOnce.value = true
+  ownRead = true
   await toggle(true)
   // The first reading may be here already (it can beat the start's reply):
   // then the panel is up, and its going away stops the read.
   // Still a one-off read while it runs (main stops it at the next click):
   // only a read that didn't start is over.
-  if (!running.value) readOnce.value = false
+  if (!running.value) readOnce.value = ownRead = false
   else if (!panelRead.value) armReadStop(NOTHING_MS)
 }
 watch(panelRead, (p, was) => {
-  if (!readOnce.value) return
+  if (!readOnce.value || !ownRead) return
   if (p) {
     if (readTimer) clearTimeout(readTimer)
     readTimer = null
@@ -470,7 +488,7 @@ watch(panelRead, (p, was) => {
 })
 watch(running, (r) => {
   if (r) return
-  readOnce.value = false
+  readOnce.value = ownRead = false
   if (readTimer) clearTimeout(readTimer)
   readTimer = null
 })
@@ -514,7 +532,7 @@ const hotkeys = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
 })
 
 hostRequest('runeshape-scan-status', null)
-  .then(s => { running.value = s.running; paused.value = Boolean(s.paused) })
+  .then(s => { running.value = s.running; paused.value = Boolean(s.paused); tellOnce(s.once) })
   .catch(() => {})
 
 onUnmounted(() => {
@@ -538,6 +556,8 @@ watch(() => props.config.area, (area) => {
 // The box needs the mouse: the overlay opens with it (from the dock menu it
 // isn't open), and back in the game the box goes, so it never sits there.
 watch(() => wm.active.value, (a) => { if (!a) areaInitial.value = null })
+watch(() => areaInitial.value != null, (on) => { tellBox('scan-area', on) })
+onUnmounted(() => { tellBox('scan-area', false) })
 
 async function startAreaSetup () {
   openOverlay()

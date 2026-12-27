@@ -24,6 +24,9 @@ export async function saveSnapshot (snapshot: Snapshot): Promise<void> {
   latestCache.set(snapshot.league, Promise.resolve(snapshot))
 }
 
+/** The native app saved a newer one itself. */
+export function forgetLatest (league: string): void { latestCache.delete(league) }
+
 export async function latestSnapshots (league: string, count: number): Promise<Snapshot[]> {
   if (count === 1) {
     let cached = latestCache.get(league)

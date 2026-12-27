@@ -26,4 +26,9 @@ describe('configForDisk', () => {
     expect(saved.widgets[1].wmWants).toBe('hide')
     expect(saved.widgets[2].wmWants).toBe('show')
   })
+
+  it('says which popup is open for the native app, which goes by it', () => {
+    const saved = JSON.parse(configForDisk(config(), true)) as ReturnType<typeof config>
+    expect(saved.widgets.map(w => w.wmWants)).toEqual(['show', 'hide', 'show'])
+  })
 })

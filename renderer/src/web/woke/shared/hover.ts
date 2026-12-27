@@ -15,6 +15,7 @@ export function hoverZonesMoved () { zonesMoved.value++ }
 // One slow check for every zone, not a timer each: a dock icon that stays up
 // through a map has three zones, and timers wake the overlay while you play.
 const CHECK_MS = 6000
+const NONE = '[]'
 const checks = new Set<() => void>()
 let checkTimer: ReturnType<typeof setInterval> | null = null
 function addCheck (fn: () => void) {
@@ -133,17 +134,22 @@ export function useHoverZone (
 
   // Widgets move by changing their anchor, which also changes the rect;
   // a cheap periodic check covers drags and window moves (sent only if changed).
-  const resend = () => { lastSent = null; send() }
+  // A zone that is off, and told as off, has nothing to check: every wake-up
+  // costs while you play.
+  const check = () => {
+    send()
+    if (opts.enabled() || lastSent !== NONE) addCheck(check); else removeCheck(check)
+  }
+  const resend = () => { lastSent = null; check() }
 
   onMounted(() => {
     observer = new ResizeObserver(() => send())
     bind(el.value)
-    send()
-    addCheck(send)
+    check()
     addResend(resend)
   })
   watch(el, (node) => { bind(node); send() })
-  watch(() => [opts.enabled(), opts.activate?.()], () => send())
+  watch(() => [opts.enabled(), opts.activate?.()], check)
   watch(zonesMoved, () => { nextTick(send).catch(() => {}) })
 
   onUnmounted(() => {
@@ -152,7 +158,7 @@ export function useHoverZone (
     contextListener.abort()
     bind(null)
     observer?.disconnect()
-    removeCheck(send)
+    removeCheck(check)
     resends.delete(resend)
     lastSent = null
     post([])

@@ -1,0 +1,19 @@
+[package]
+name = "woke-pages-host"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+heap = ["dep:backtrace"]
+
+[dependencies]
+backtrace = { version = "0.3", optional = true }
+woke-background = { path = "../background" }
+woke-net = { path = "../net" }
+woke-pages = { path = "../pages" }
+woke-pob = { path = "../pob" }
+woke-screen = { path = "../screen" }
+woke-setup = { path = "../setup" }
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde_json = { workspace = true }

@@ -1,0 +1,287 @@
+  app: rescue hotkey Ctrl + Shift + Alt + Space is taken
+  app: game: Woke acts 2
+  app: rig focus game=true overlay=false
+  app: data: read in 7.0 ms
+  app: ready
+  app: tools: none open, the browser window rests
+  app: rig did areas on: open=false active=false pinned=false hidden=false
+PASS the window shows and the game keeps the keyboard: 
+  app: rig over [1]
+  app: rig hover 1 true
+  app: rig click 1
+  app: rig pressed 1 at 200,250
+  app: rig let go outside 2
+  app: rig let go outside 3
+  app: rig let go 1
+  app: click on a place: in front is the game (0x200089e), the overlay is shut
+PASS OPEN QUESTION 1a: a click on a place reaches our window, and the game keeps the keyboard: app ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place: in front is the game (0x200089e), the overlay is shut"], game [], in front WokeActsGame 0x200089e of process 24992
+  app: rig over []
+  app: rig hover 1 false
+  app: rig over [3]
+  app: rig hover 3 true
+  app: rig click 3
+  app: rig pressed 3 at 200,550
+  app: the overlay (0xe209ce) is made active while shut: in front is the overlay (0xe209ce), the overlay is shut
+  app: rig let go outside 1
+  app: rig let go outside 2
+  app: rig let go 3
+  app: click on a place: in front is the overlay (0xe209ce), the overlay is shut
+PASS OPEN QUESTION 1b: our window comes to the front after such a click: ["rig over [3]", "rig hover 3 true", "rig click 3", "rig pressed 3 at 200,550", "the overlay (0xe209ce) is made active while shut: in front is the overlay (0xe209ce), the overlay is shut", "rig let go outside 1", "rig let go outside 2", "rig let go 3", "click on a place: in front is the overlay (0xe209ce), the overlay is shut"], in front Zed::Window 0xe209ce of process 29476
+  app: rig typed a
+  app: rig hover 3 false
+  app: rig typed b
+  app: rig typed enter
+PASS typing lands in the box, and Enter gives the keyboard back: ["rig typed a", "rig hover 3 false", "rig typed b", "rig typed enter"]
+PASS the game got none of it, and the overlay didn't open: []
+PASS no key stuck after a box: the game thinks [], Windows says []
+  app: rig over []
+  app: rig over [1]
+  app: rig hover 1 true
+  app: rig hangs
+PASS OPEN QUESTION 2: with our window hung, clicks off every place reach the game, at once and later: at once ["press", "let go"], a second later ["press", "let go"], in front WokeActsGame 0x200089e of process 24992
+  app: rig did hang 4000: open=false active=false pinned=false hidden=false
+  app: rig hover 1 false
+  app: rig over []
+  app: rig over [1]
+  app: rig hover 1 true
+  app: rig click 1
+  app: rig pressed 1 at 200,250
+  app: rig let go outside 2
+  app: rig let go outside 3
+  app: rig let go 1
+  app: click on a place: in front is the game (0x200089e), the overlay is shut
+PASS after the hang the place works again and is drawn: ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place: in front is the game (0x200089e), the overlay is shut"]
+  app: rig over []
+  app: rig hover 1 false
+PASS a click beside the places is the game's: ["press", "let go"]
+  app: rig over [1]
+  app: rig hover 1 true
+PASS the mouse on a place is seen there, with the hand as its pointer: ["rig over [1]", "rig hover 1 true"], hand true
+  app: rig click 1
+  app: rig pressed 1 at 241,273
+  app: rig let go outside 2
+  app: rig let go outside 3
+  app: rig let go 1
+  app: click on a place: in front is the game (0x200089e), the overlay is shut
+PASS a click lands where the mouse is: ["rig click 1", "rig pressed 1 at 241,273", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place: in front is the game (0x200089e), the overlay is shut"]
+  app: rig right 1 at 241,273
+  app: rig wheel 1 up at 241,273
+  app: rig wheel 1 down at 241,273
+PASS so do a right click and the wheel, up and down: app ["rig right 1 at 241,273", "rig wheel 1 up at 241,273", "rig wheel 1 down at 241,273"], game [], in front WokeActsGame 0x200089e of process 24992
+  app: rig over []
+  app: rig hover 1 false
+PASS the mouse gone from the place is seen too: ["rig over []", "rig hover 1 false"]
+  app: rig over [1]
+  app: rig hover 1 true
+  app: rig click 1
+  app: rig pressed 1 at 200,250
+  app: rig over []
+  app: rig hover 1 false
+  app: rig let go outside 1
+  app: rig let go outside 2
+  app: rig let go outside 3
+  app: click on a place: in front is the game (0x200089e), the overlay is shut
+PASS a drag from a place ends outside it for us, and the game gets nothing of it: app ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig over []", "rig hover 1 false", "rig let go outside 1", "rig let go outside 2", "rig let go outside 3", "click on a place: in front is the game (0x200089e), the overlay is shut"], game [], in front WokeActsGame 0x200089e of process 24992
+PASS the next click there is the game's again: ["press", "let go"]
+PASS the wheel beside the places isn't ours: []
+  app: rig did moves: open=false active=false pinned=false hidden=false
+  app: rig over [1]
+  app: rig hover 1 true
+  app: rig click 1
+  app: rig pressed 1 at 200,250
+  app: rig over []
+  app: rig hover 1 false
+  app: rig over [1]
+  app: rig hover 1 true
+  app: rig over []
+  app: rig hover 1 false
+  app: rig over [1]
+  app: rig hover 1 true
+  app: rig over []
+  app: rig hover 1 false
+  app: rig over [1]
+  app: rig hover 1 true
+  app: rig let go outside 2
+  app: rig let go outside 3
+  app: rig dragged to 1000,550
+  app: rig let go 1
+  app: click on a place: in front is the game (0x200089e), the overlay is shut
+PASS a place dragged across the screen goes along to the end: app ["rig did moves: open=false active=false pinned=false hidden=false", "rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig over []", "rig hover 1 false", "rig over [1]", "rig hover 1 true", "rig over []", "rig hover 1 false", "rig over [1]", "rig hover 1 true", "rig over []", "rig hover 1 false", "rig over [1]", "rig hover 1 true", "rig let go outside 2", "rig let go outside 3", "rig dragged to 1000,550", "rig let go 1", "click on a place: in front is the game (0x200089e), the overlay is shut"], game [], in front WokeActsGame 0x200089e of process 24992
+  app: rig click 1
+  app: rig pressed 1 at 1110,610
+  app: rig let go outside 2
+  app: rig let go outside 3
+  app: rig dragged to 1000,550
+  app: rig let go 1
+  app: click on a place: in front is the game (0x200089e), the overlay is shut
+PASS and takes clicks where it is now: app ["rig click 1", "rig pressed 1 at 1110,610", "rig let go outside 2", "rig let go outside 3", "rig dragged to 1000,550", "rig let go 1", "click on a place: in front is the game (0x200089e), the overlay is shut"], game []
+  app: rig did areas on: open=false active=false pinned=false hidden=false
+  app: rig over []
+  app: rig hover 1 false
+  app: rig over [2]
+  app: rig did takes on: open=false active=false pinned=false hidden=false
+  app: rig hover 2 true
+  app: rig click 2
+  app: rig pressed 2 at 200,400
+  app: rig let go outside 1
+  app: rig let go outside 3
+  app: rig let go 2
+  app: click on a place: in front is the game (0x200089e), the overlay is shut
+PASS a place that starts taking clicks under a still mouse has the next one: app ["rig over [2]", "rig did takes on: open=false active=false pinned=false hidden=false", "rig hover 2 true", "rig click 2", "rig pressed 2 at 200,400", "rig let go outside 1", "rig let go outside 3", "rig let go 2", "click on a place: in front is the game (0x200089e), the overlay is shut"], game [], in front WokeActsGame 0x200089e of process 24992
+  app: rig did areas on: open=false active=false pinned=false hidden=false
+  app: rig hover 2 false
+  app: rig over []
+  app: rig over [1]
+  app: rig hover 1 true
+  app: rig click 1
+  app: rig pressed 1 at 200,250
+  app: rig did areas off: open=false active=false pinned=false hidden=false
+  app: rig over []
+  app: rig let go outside 1
+  app: rig let go outside 2
+  app: rig let go outside 3
+  app: rig hover 1 false
+  app: rig hover 1 true
+  app: rig let go outside 2
+  app: rig let go outside 3
+  app: rig let go 1
+  app: click on a place: in front is the game (0x200089e), the overlay is shut
+PASS the place gone in the middle of a press leaves nothing behind: ["press", "let go"]
+  app: rig did areas on: open=false active=false pinned=false hidden=false
+  app: rig did says /invite Someone: open=false active=false pinned=false hidden=false
+  app: rig over [1]
+  app: rig click 1
+  app: rig pressed 1 at 200,250
+  app: rig line 1 asked
+  app: rig line 1 sent
+  app: rig let go outside 2
+  app: rig let go outside 3
+  app: rig let go 1
+  app: click on a place: in front is the game (0x200089e), the overlay is shut
+PASS a click on a place that types a line: once, with the game in front all along: app ["rig did says /invite Someone: open=false active=false pinned=false hidden=false", "rig over [1]", "rig click 1", "rig pressed 1 at 200,250", "rig line 1 asked", "rig line 1 sent", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place: in front is the game (0x200089e), the overlay is shut"], game ["+Enter", "-Enter", "+Ctrl", "+V", "paste[/invite Someone]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x200089e of process 24992
+PASS no key stuck after a line asked for by a click: the game thinks [], Windows says []
+  app: rig did areas on: open=false active=false pinned=false hidden=false
+  app: rig over []
+  app: rig hover 1 false
+  app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  app: hotkey F5
+PASS nobody in front: F5 brings the game back and types its line once: app ["nobody had the front, so the game was asked back: SetForegroundWindow returned true", "hotkey F5"], game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x200089e of process 24992
+PASS no key stuck after F5 with nobody in front: the game thinks [], Windows says []
+  app: rig did says /invite Someone: open=false active=false pinned=false hidden=false
+  app: rig over [1]
+  app: rig hover 1 true
+  app: rig click 1
+  app: rig pressed 1 at 200,250
+  app: rig line 2 asked
+  app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  app: rig let go outside 2
+  app: rig let go outside 3
+  app: rig let go 1
+  app: click on a place: in front is the game (0x200089e), the overlay is shut
+  app: rig line 2 sent
+PASS nobody in front: a click on a place brings the game back and types its line once: app ["rig over [1]", "rig hover 1 true", "rig click 1", "rig pressed 1 at 200,250", "rig line 2 asked", "nobody had the front, so the game was asked back: SetForegroundWindow returned true", "rig let go outside 2", "rig let go outside 3", "rig let go 1", "click on a place: in front is the game (0x200089e), the overlay is shut", "rig line 2 sent"], game ["+Enter", "-Enter", "+Ctrl", "+V", "paste[/invite Someone]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x200089e of process 24992
+PASS no key stuck after a click on a place with nobody in front: the game thinks [], Windows says []
+  app: rig did areas on: open=false active=false pinned=false hidden=false
+  app: rig over []
+  app: rig hover 1 false
+  app: rig did chat hello: open=false active=false pinned=false hidden=false
+  app: nobody had the front, so the game was asked back: SetForegroundWindow returned false
+  app: dropped a chat line: the game didn't take the keyboard
+  app: rig dropped hello
+PASS nobody in front: a line with no key or click behind it is dropped and told, and not typed later: app ["rig did chat hello: open=false active=false pinned=false hidden=false", "nobody had the front, so the game was asked back: SetForegroundWindow returned false", "dropped a chat line: the game didn't take the keyboard", "rig dropped hello"], game ["press", "let go"], in front WokeActsGame 0x200089e of process 24992
+  app: rig did chat hello: open=false active=false pinned=false hidden=false
+  app: nobody had the front, so the game was asked back: SetForegroundWindow returned false
+  app: dropped a chat line: the game didn't take the keyboard
+  app: rig dropped hello
+  app: nobody had the front, so the game was asked back: SetForegroundWindow returned true
+  app: hotkey F5
+PASS nobody in front: F5 still works after such a line, and types only its own: app ["rig did chat hello: open=false active=false pinned=false hidden=false", "nobody had the front, so the game was asked back: SetForegroundWindow returned false", "dropped a chat line: the game didn't take the keyboard", "rig dropped hello", "nobody had the front, so the game was asked back: SetForegroundWindow returned true", "hotkey F5"], game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc"], in front WokeActsGame 0x200089e of process 24992
+PASS no key stuck after F5 after a refused line: the game thinks [], Windows says []
+  app: rig focus game=false overlay=false
+  app: rig did chat hello: open=false active=false pinned=false hidden=false
+  app: dropped a chat line: the game doesn't have the keyboard
+  app: rig dropped hello
+PASS another program in front: a line doesn't pull the game over it: app ["rig focus game=false overlay=false", "rig did chat hello: open=false active=false pinned=false hidden=false", "dropped a chat line: the game doesn't have the keyboard", "rig dropped hello"], game [], in front WokeActsOther 0x1d209c0 of process 24992
+  app: rig did areas on: open=false active=false pinned=false hidden=false
+  app: rig focus game=true overlay=false
+  app: rig alt true
+  app: rig alt false
+PASS Alt held alone hides everything and lets it back: ["rig alt true", "rig alt false"]
+PASS no key stuck after Alt held alone, the game in front all along: the game thinks [], Windows says []
+  app: rig alt true
+  app: rig alt false
+PASS Ctrl and Alt together hide nothing: 
+PASS no key stuck after Ctrl and Alt, the game in front all along: the game thinks [], Windows says []
+  app: rig alt true
+  app: rig alt false
+  app: rig focus game=false overlay=false
+  app: rig focus game=true overlay=false
+PASS Alt let go in another program doesn't leave it hidden: ["rig alt true", "rig alt false", "rig focus game=false overlay=false", "rig focus game=true overlay=false"]
+PASS and that program got the key-up, the game nothing more: other ["-Alt"], game ["+Alt"]
+  app: rig alt true
+  app: rig alt false
+PASS no key stuck after Alt let go elsewhere and pressed once more in the game: the game thinks [], Windows says []
+  app: rig did restore on: open=false active=false pinned=false hidden=false
+  app: hotkey F5
+PASS F5 types /hideout once: Enter Ctrl V paste[/hideout] Enter Enter Up Up Esc
+PASS the clipboard is put back: MINE
+PASS no key stuck after F5: the game thinks [], Windows says []
+  app: hotkey F5
+PASS a picture is put back too: 
+  app: hotkey F5
+  app: hotkey F5
+PASS F5 held for a second types one line: 1
+  app: hotkey F5
+  app: dropped a chat line: too soon after the last
+  app: hotkey F5
+PASS F5 twice within a quarter of a second types one line: 1
+  app: rig did stash life: open=false active=false pinned=false hidden=false
+PASS a page's stash search with the game in front and Shift held: ["+Shift", "-Shift", "+Ctrl", "+F", "-F", "-Ctrl", "+Ctrl", "+V", "paste[life]", "-V", "-Ctrl", "+Enter", "-Enter"]
+PASS no key stuck after a stash search: the game thinks [], Windows says []
+  app: rig focus game=false overlay=true
+  app: hotkey Shift + Space
+  app: rig did stash life: open=false active=true pinned=false hidden=false
+  app: rig focus game=true overlay=false
+PASS a page's stash search with the overlay open and Shift held: ["-Shift", "+Ctrl", "+F", "-F", "-Ctrl", "+Ctrl", "+V", "paste[life]", "-V", "-Ctrl", "+Enter", "-Enter"]
+PASS no key stuck after a stash search: the game thinks [], Windows says []
+  app: rig focus game=false overlay=false
+  app: rig did stash life: open=false active=false pinned=false hidden=false
+  app: dropped a stash search: the game doesn't have the keyboard
+  app: rig did chat hello: open=false active=false pinned=false hidden=false
+  app: dropped a chat line: the game doesn't have the keyboard
+  app: rig dropped hello
+PASS another program in front: nothing is typed anywhere, and the page is told: game [], other ["+F5", "-F5"], app ["rig focus game=false overlay=false", "rig did stash life: open=false active=false pinned=false hidden=false", "dropped a stash search: the game doesn't have the keyboard", "rig did chat hello: open=false active=false pinned=false hidden=false", "dropped a chat line: the game doesn't have the keyboard", "rig dropped hello"]
+  app: rig focus game=true overlay=false
+  app: rig alt true
+  app: hotkey Alt + I
+  app: rig alt false
+  app: tools: the page opened item-check (5)
+  app: rig focus game=false overlay=true
+  app: tools: the browser window comes back
+PASS Alt + I copies the item once: ["+Alt", "-I", "-I", "-Alt", "+Ctrl", "+C", "-C", "-Ctrl"]
+PASS no key stuck after an item key with Alt held: the game thinks [], Windows says []
+  app: rig focus game=true overlay=false
+  app: tools: the browser window goes, the overlay is away or a check is up
+  app: tools: none open, the browser window rests
+  app: rig alt true
+  app: hotkey Alt + I
+  app: rig alt false
+  app: no item text for item-check
+  app: check: copied 0.0 ms, built 0.0 ms
+  app: steps: frame 3.0, render 3.0, painted 4.1, frame 36.3, render 36.3, painted 36.5, frame 69.7, render 69.7, painted 69.9, frame 103.2, frame 136.3, frame 169.6, frame 203.1, frame 236.3, frame 269.7
+PASS no item under the mouse: the clipboard is as it was: "MINE", ["rig alt true", "hotkey Alt + I", "rig alt false", "no item text for item-check", "check: copied 0.0 ms, built 0.0 ms", "steps: frame 3.0, render 3.0, painted 4.1, frame 36.3, render 36.3, painted 36.5, frame 69.7, render 69.7, painted 69.9, frame 103.2, frame 136.3, frame 169.6, frame 203.1, frame 236.3, frame 269.7"]
+  app: rig did areas off: open=true active=false pinned=false hidden=false
+  app: memory a minute after launch: 216 MB (app 77, page 56, browser 36, graphics 24, network 12, storage 7, crash 4); app: heaps 39 of 41, pieces 16+16+12+9+7, graphics card 72 its own, 72 its own, 72 its own
+FAIL nothing of ours is on screen once the last note is gone: after 8051 ms
+  app: panels hidden
+  app: rig did hide: open=false active=false pinned=false hidden=true
+PASS hide all keeps its note on screen in the game: ["panels hidden", "rig did hide: open=false active=false pinned=false hidden=true"]
+  app: panels shown again
+  app: rig did hide: open=false active=false pinned=false hidden=false
+FAIL and nothing once it's pressed again: ["panels shown again", "rig did hide: open=false active=false pinned=false hidden=false"]
+  app: rig focus game=false overlay=true
+  app: hotkey Shift + Space
+  app: rig focus game=true overlay=false
+PASS the mouse's Back beside everything goes back to the game: game in front true
+PASS no crash: 
+SOME FAILED

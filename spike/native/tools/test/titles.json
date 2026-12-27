@@ -1,0 +1,40 @@
+{
+  "poe1": {
+    "woke-atlas-strategies": "Atlas strategies",
+    "woke-boss-runs": "Boss runs",
+    "woke-challenges": "Challenges",
+    "woke-craft": "Craft",
+    "woke-disenchant": "Disenchant",
+    "woke-essence-scan": "Essence scan",
+    "woke-lab-gems": "Lab gems",
+    "woke-map-mods": "Map mods",
+    "woke-market-tracker": "Market",
+    "woke-mechanics": "League mechanics",
+    "woke-megalo": "Jewel searcher",
+    "woke-pob-builds": "PoB builds",
+    "woke-regex-library": "Regex library",
+    "woke-scarab-flip": "Flips",
+    "woke-scrying": "Scrying",
+    "woke-session-analytics": "Sessions",
+    "woke-soul-cores": "Soul cores",
+    "woke-stacked-decks": "Stacked decks",
+    "woke-trade": "Trades",
+    "woke-trade-searches": "Trade searches",
+    "woke-watchers-eye": "Watcher's Eye finder",
+    "woke-wickerman": "Wickerman"
+  },
+  "poe2": {
+    "woke-boss-runs": "Boss runs",
+    "woke-craft": "Craft",
+    "woke-map-mods": "Map mods",
+    "woke-market-tracker": "Market",
+    "woke-mechanics": "League mechanics",
+    "woke-megalo": "Jewel searcher",
+    "woke-pob-builds": "PoB builds",
+    "woke-regex-library": "Regex library",
+    "woke-runeshape-scan": "Expedition Solver",
+    "woke-session-analytics": "Sessions",
+    "woke-trade": "Trades",
+    "woke-trade-searches": "Trade searches"
+  }
+}

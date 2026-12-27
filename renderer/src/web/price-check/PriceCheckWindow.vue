@@ -152,6 +152,7 @@ import { useHoverZone } from '@/web/woke/shared/hover'
 import { hasLastCheck, pinFlags, pricePinned, PINNED_OPACITY, PRICE_PIN_TARGET, reopensOnMiss } from './pin'
 import { useOnePiece } from './one-piece'
 import { whenIdle } from '@/web/woke/shared/perf'
+import { drawnNatively } from '@/web/woke/shared/native'
 
 type ParseError = { name: string; message: string; rawText: ParsedItem['rawText']; unsupported?: boolean }
 const UNSUPPORTED = 'woke.unsupported'
@@ -361,6 +362,8 @@ export default defineComponent({
       warmStop = watch(wm.active, (on) => { if (!on) warmSoon() })
     }
     function warmSoon () {
+      // The native app draws the price check itself: this one never shows.
+      if (drawnNatively('price-check')) return
       warmStop?.()
       warmStop = null
       clearTimeout(warmTimer)

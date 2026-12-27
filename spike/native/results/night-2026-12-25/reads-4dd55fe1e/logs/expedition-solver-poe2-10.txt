@@ -1,0 +1,217 @@
+   0.03  ## screen 2560 1440 144
+   0.59  screen 2560x1440, stand-in in front: true
+   0.70    app: marks say {}
+   0.70    app: overlay where {"areas":[],"words":[]}
+   0.70    app: dock where {"areas":[],"words":[]}
+   0.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile
+   0.70    app: game: Woke reads 2
+   0.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+   0.70    app: window kept up by: dock
+   0.70    app: dock over the game: whats-new
+   0.70    app: info [personal] stash reader on.
+   0.71    app: data: read in 7.9 ms
+   0.73    app: overlay where {"areas":[["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]]]}
+   0.73    app: dock where {"areas":[["icon whats-new",[953,916,43,44]]],"words":[]}
+   0.73    app: ready
+   0.73    app: hotkeys taken: Alt + G
+   0.74    app: overlay where {"areas":[],"words":[]}
+   0.74    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.77    app: league: Standard
+   1.18    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+   1.18    app: hotkeys taken: Alt + G
+   1.27    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+   1.27    app: hotkeys taken: Alt + G
+   1.30    app: dock where {"areas":[["icon toolkit",[1248,1325,43,43]],["icon whats-new",[1299,1325,43,43]]],"words":[]}
+   2.71    app: tools: none open, the browser window rests
+   2.71    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+   2.71    app: hotkeys taken: Alt + G
+  20.65    app: dock where {"areas":[["icon toolkit",[934,994,35,34]],["icon whats-new",[974,994,34,34]]],"words":[]}
+  21.67    app: hotkey Alt + Q
+  21.73    app: marks read runeshape-scan {"lines":["combos"],"at":{"x":0.7296875,"y":0.8333333333333334},"sig":"c:7/8/1.5|21/6/2|28/5/2|36/4/2","ocrMs":57,"data":{"kind":"combos","rows":[{"text":"10x Divine Orb i","textRect":{"x":0.21302083333333333,"y":0.1824074074074074,"width":0.06770833333333333,"height":0.021296296296296296},"cellCount":8,"keys":[{"cellIndex":1,"cellCount":8,"rect":{"x":0.06770833333333333,"y":0.14537037037037037,"width":0.017708333333333333,"height":0.03148148148148148},"hash":"ab339b9bd5535353","hue":1},{"cellIndex":5,"cellCount":8,"rect":{"x":0.1546875,"y":0.14537037037037037,"width":0.020833333333333332,"height":0.03148148148148148},"hash":"744874365674983e","hue":1}]},{"text":"3x Divine orb","textRect":{"x":0.21822916666666667,"y":0.2574074074074074,"width":0.06302083333333333,"height":0.022222222222222223},"cellCount":6,"keys":[{"cellIndex":2,"cellCount":6,"rect":{"x":0.0703125,"y":0.21388888888888888,"width":0.020833333333333332,"height":0.03796296296296296},"hash":"55968eb2aed47457","hue":-1}]},{"text":"2x Divine Orb","textRect":{"x":0.2171875,"y":0.29814814814814816,"width":0.06354166666666666,"height":0.021296296296296296},"cellCount":5,"keys":[{"cellIndex":2,"cellCount":5,"rect":{"x":0.0703125,"y":0.2935185185185185,"width":0.020833333333333332,"height":0.03333333333333333},"hash":"53d4b2c8b2ccd432","hue":-1}]},{"text":"x Divine Orb s","textRect":{"x":0.21979166666666666,"y":0.3425925925925926,"width":0.06145833333333333,"height":0.021296296296296296},"cellCount":4,"keys":[{"cellIndex":2,"cellCount":4,"rect":{"x":0.0703125,"y":0.337037037037037,"width":0.020833333333333332,"height":0.03425925925925926},"hash":"5354b24cb2ccd43a","hue":-1}]}]}}
+  21.73    app: window kept up by: marks, dock
+  21.73    app: marks say {"essence":{"card":null,"pins":[]},"expedition":{"rows":[{"pays":{"name":"Divine Orb","quantity":10},"chaos":140.5,"keys":[{"says":"Unknown rune (new, weight 1)\nNot named yet: name it in the Expedition Solver panel","mark":"new","top":false,"at":[0.07656249999999999,0.16111111111111112]},{"says":"Unknown rune (new, weight 1)\nNot named yet: name it in the Expedition Solver panel","mark":"new","top":false,"at":[0.16510416666666666,0.16111111111111112]}]},{"pays":{"name":"Divine Orb","quantity":3},"chaos":42.150000000000006,"keys":[{"says":"Power Rune: Empowered (best pick here, weight 18)","mark":"valuable","top":true,"at":[0.08072916666666667,0.23287037037037037]}]},{"pays":{"name":"Divine Orb","quantity":2},"chaos":28.1,"keys":[{"says":"Power Rune: Empowered (worth carrying, weight 18)","mark":"valuable","top":false,"at":[0.08072916666666667,0.3101851851851852]}]},{"pays":{"name":"Divine Orb","quantity":1},"chaos":14.05,"keys":[{"says":"Power Rune: Empowered (worth carrying, weight 18)","mark":"valuable","top":false,"at":[0.08072916666666667,0.35416666666666663]}]}],"best":140.5},"trees":{"build":null,"atlas":null}}
+  21.73    app: marks where [[109,136,76,76],[276,136,82,76],[398,186,152,45],[541,174,134,68],[114,210,82,83],[551,267,71,45],[114,296,82,78],[551,311,71,45],[114,343,82,79],[551,359,71,45]]
+  22.74    app: hotkey Ctrl + Alt + Q
+  22.75    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  22.75    app: hotkeys taken: Alt + G
+  22.78    app: dock where {"areas":[["icon toolkit",[914,994,35,34]],["icon whats-new",[954,994,35,34]],["icon runeshape-scan",[994,994,34,34]]],"words":[]}
+  24.07    app: hotkey Ctrl + Alt + Q
+  24.07    app: marks say {}
+  24.07    app: window kept up by: dock
+  24.07    app: marks where []
+  24.11  {"read":"combos-1080p","pass":0,"marks":73.1,"changed":4161,"blink":12.9,"moved":0,"dock":[1019,943],"under":0,"cleared":true}
+  24.14    app: dock where {"areas":[["icon toolkit",[1234,1325,34,34]],["icon whats-new",[1274,1325,34,34]],["icon runeshape-scan",[1314,1325,34,34]]],"words":[]}
+  24.20    app: dock where {"areas":[["icon toolkit",[1222,1325,43,43]],["icon whats-new",[1273,1325,43,43]],["icon runeshape-scan",[1324,1325,43,43]]],"words":[]}
+  24.81    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  24.81    app: hotkeys taken: Alt + G
+  25.19    app: hotkey Alt + Q
+  25.25    app: marks read runeshape-scan {"lines":["combos"],"at":{"x":0.742578125,"y":0.8333333333333334},"sig":"c:10/6/2|28/6/2|46/6/2|56/4/2|66/4/2|77/4/2","ocrMs":51,"data":{"kind":"combos","rows":[{"text":"3x Greater Regal Orb","textRect":{"x":0.1875,"y":0.18472222222222223,"width":0.09296875,"height":0.01875},"cellCount":6,"keys":[{"cellIndex":2,"cellCount":6,"rect":{"x":0.069921875,"y":0.1423611111111111,"width":0.020703125,"height":0.034722222222222224},"hash":"deecd2b2acadc919","hue":1}]},{"text":"3x Greater Chaos Orb","textRect":{"x":0.184765625,"y":0.25972222222222224,"width":0.095703125,"height":0.018055555555555554},"cellCount":6,"keys":[{"cellIndex":2,"cellCount":6,"rect":{"x":0.0703125,"y":0.21736111111111112,"width":0.0203125,"height":0.034722222222222224},"hash":"cff5c98888aeacac","hue":1}]},{"text":"3x Greater Exalted Orb","textRect":{"x":0.1796875,"y":0.3347222222222222,"width":0.101171875,"height":0.018055555555555554},"cellCount":6,"keys":[{"cellIndex":2,"cellCount":6,"rect":{"x":0.0703125,"y":0.2923611111111111,"width":0.0203125,"height":0.034722222222222224},"hash":"eb997a325acaac93","hue":9}]},{"text":"x Greater Chaos Orb","textRect":{"x":0.185546875,"y":0.375,"width":0.094921875,"height":0.018055555555555554},"cellCount":4,"keys":[{"cellIndex":2,"cellCount":4,"rect":{"x":0.0703125,"y":0.36736111111111114,"width":0.0203125,"height":0.034722222222222224},"hash":"dff5c98988aeac8d","hue":-1}]},{"text":"1x Greater Exalted Orb","textRect":{"x":0.18046875,"y":0.41875,"width":0.1,"height":0.018055555555555554},"cellCount":4,"keys":[{"cellIndex":2,"cellCount":4,"rect":{"x":0.0703125,"y":0.4111111111111111,"width":0.019921875,"height":0.034722222222222224},"hash":"eb997a325acaecd1","hue":9}]},{"text":"x Greater Regal Ord","textRect":{"x":0.188671875,"y":0.4625,"width":0.091796875,"height":0.018055555555555554},"cellCount":4,"keys":[{"cellIndex":2,"cellCount":4,"rect":{"x":0.0703125,"y":0.45555555555555555,"width":0.0203125,"height":0.034027777777777775},"hash":"dbb176d474b6d4d1","hue":9}]}]}}
+  25.25    app: window kept up by: marks, dock
+  25.26    app: marks say {"essence":{"card":null,"pins":[]},"expedition":{"rows":[{"pays":{"name":"Greater Regal Orb","quantity":3},"chaos":1.212234,"keys":[{"says":"Momentum Rune: Increased Movement Speed; Movement Speed cannot be slowed below base (new, weight 2)","mark":"new","top":false,"at":[0.08027343749999999,0.1597222222222222]}]},{"pays":{"name":"Greater Chaos Orb","quantity":3},"chaos":11.3805,"keys":[{"says":"Rage Rune: Periodically Enrage (new, weight 2)","mark":"new","top":false,"at":[0.08046875,0.23472222222222222]}]},{"pays":{"name":"Greater Exalted Orb","quantity":3},"chaos":2.827845,"keys":[{"says":"Bond Rune: Rare Monsters may transfer a Mod on death (best pick here, weight 12)","mark":"valuable","top":true,"at":[0.08046875,0.30972222222222223]}]},{"pays":{"name":"Greater Chaos Orb","quantity":1},"chaos":3.7935,"keys":[{"says":"Rage Rune: Periodically Enrage (new, weight 2)","mark":"new","top":false,"at":[0.08046875,0.38472222222222224]}]},{"pays":{"name":"Greater Exalted Orb","quantity":1},"chaos":0.942615,"keys":[{"says":"Bond Rune: Rare Monsters may transfer a Mod on death (worth carrying, weight 12)","mark":"valuable","top":false,"at":[0.0802734375,0.4284722222222222]}]},{"pays":{"name":"Greater Regal Orb","quantity":1},"chaos":0.404078,"keys":[{"says":"Life Rune: Shared Life (worth carrying, weight 10)","mark":"valuable","top":false,"at":[0.08046875,0.47256944444444443]}]}],"best":11.3805},"trees":{"build":null,"atlas":null}}
+  25.27    app: marks where [[158,184,95,92],[730,257,86,45],[159,292,94,92],[462,363,267,48],[720,353,149,68],[159,400,94,92],[730,472,86,45],[159,508,94,92],[730,530,101,45],[159,571,93,92],[730,593,86,45],[159,635,94,91],[730,656,86,45]]
+  26.14    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  26.14    app: tools: none open, the browser window rests
+  26.14    app: hotkeys taken: Alt + G
+  26.29    app: hotkey Ctrl + Alt + Q
+  26.29    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  26.29    app: hotkeys taken: Alt + G
+  27.62    app: hotkey Ctrl + Alt + Q
+  27.62    app: marks say {}
+  27.62    app: window kept up by: dock
+  27.63    app: marks where []
+  27.66  {"read":"combos-1440p","pass":0,"marks":79.4,"changed":6331,"blink":0,"moved":0,"dock":[164,0],"under":0,"cleared":true}
+  27.69    app: dock where {"areas":[["icon toolkit",[642,828,44,43]],["icon whats-new",[693,828,43,43]],["icon runeshape-scan",[744,828,43,43]]],"words":[]}
+  27.76    app: dock where {"areas":[["icon toolkit",[654,828,35,35]],["icon whats-new",[694,828,34,35]],["icon runeshape-scan",[734,828,35,35]]],"words":[]}
+  28.34    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  28.34    app: hotkeys taken: Alt + G
+  28.72    app: hotkey Alt + Q
+  28.78    app: marks read runeshape-scan {"lines":["rumours"],"at":{"x":0.9292857142857143,"y":0.8888888888888888},"sig":"r:165,53/60.69.78","ocrMs":61,"data":{"kind":"rumours","body":{"x":0.6435714285714286,"y":0.38555555555555554,"width":0.28214285714285714,"height":0.16555555555555557},"lines":[{"text":"Cod as ice.","rect":{"x":0.7292857142857143,"y":0.3988888888888889,"width":0.10285714285714286,"height":0.03}},{"text":"Nothin' to drink...","rect":{"x":0.7085714285714285,"y":0.45666666666666667,"width":0.1442857142857143,"height":0.03222222222222222}},{"text":"Stavdrinkey:","rect":{"x":0.7278571428571429,"y":0.52,"width":0.18071428571428572,"height":0.03111111111111111}}]}}
+  28.78    app: window kept up by: marks, dock
+  28.79    app: marks say {"essence":{"card":null,"pins":[]},"expedition":{"rumours":[["Cold as ice","Frigid Bluffs","A+"],["Nothing to drink","Stagnant Basin","A"],["Stardrinker","Secluded Temple","A"]],"best":0},"trees":{"build":null,"atlas":null}}
+  28.79    app: marks where [[476,305,461,149],[598,358,339,149],[535,415,402,149]]
+  29.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  29.69    app: tools: none open, the browser window rests
+  29.69    app: hotkeys taken: Alt + G
+  29.79    app: hotkey Ctrl + Alt + Q
+  29.80    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  29.80    app: hotkeys taken: Alt + G
+  31.10    app: hotkey Ctrl + Alt + Q
+  31.10    app: marks say {}
+  31.10    app: window kept up by: dock
+  31.11    app: marks where []
+  31.14  {"read":"rumours","pass":0,"marks":85.6,"changed":16927,"blink":0,"moved":0,"dock":[85,85],"under":0,"cleared":true}
+  31.86    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  31.86    app: hotkeys taken: Alt + G
+  32.19    app: hotkey Alt + Q
+  32.25    app: marks read runeshape-scan {"lines":["map"],"at":{"x":0.7221428571428572,"y":0.2777777777777778},"sig":"m:115,52,45","ocrMs":59,"data":{"kind":"map","title":"Sloughed Gully","rect":{"x":0.49142857142857144,"y":0.3466666666666667,"width":0.19071428571428573,"height":0.028888888888888888},"mods":{"x":0.375,"y":0.4577777777777778,"width":0.4228571428571429,"height":0.027777777777777776}}}
+  32.25    app: window kept up by: marks, dock
+  32.26    app: marks say {"essence":{"card":null,"pins":[]},"expedition":{"map":"Sloughed Gully","rumour":["It's Dry At Least","Sloughed Gully","D"]},"trees":{"build":null,"atlas":null}}
+  32.26    app: marks where [[1109,247,662,172]]
+  33.17    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  33.17    app: tools: none open, the browser window rests
+  33.17    app: hotkeys taken: Alt + G
+  33.26    app: hotkey Ctrl + Alt + Q
+  33.27    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  33.27    app: hotkeys taken: Alt + G
+  34.57    app: hotkey Ctrl + Alt + Q
+  34.57    app: marks say {}
+  34.57    app: window kept up by: dock
+  34.57    app: marks where []
+  34.61  {"read":"map","pass":0,"marks":73.8,"changed":3920,"blink":0,"moved":0,"dock":[91,0],"under":0,"cleared":true}
+  34.70    app: dock where {"areas":[["icon toolkit",[1222,1325,43,43]],["icon whats-new",[1273,1325,43,43]],["icon runeshape-scan",[1324,1325,43,43]]],"words":[]}
+  35.33    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  35.33    app: hotkeys taken: Alt + G
+  35.72    app: hotkey Alt + Q
+  35.82    app: marks read runeshape-scan {"lines":["map"],"at":{"x":0.267578125,"y":0.6673611111111111},"sig":"m:226,178,35/169,90,39","ocrMs":104,"data":{"kind":"map","title":"Bleached Shoals","rect":{"x":0.39609375,"y":0.3729166666666667,"width":0.090625,"height":0.018055555555555554},"mods":{"x":0.33828125,"y":0.4340277777777778,"width":0.20546875,"height":0.03263888888888889}}}
+  35.82    app: window kept up by: marks, dock
+  35.82    app: marks say {"essence":{"card":null,"pins":[]},"expedition":{"map":"Bleached Shoals","rumour":["Something Fishy","Bleached Shoals","B"]},"trees":{"build":null,"atlas":null}}
+  35.82    app: marks where [[1406,472,461,171]]
+  36.63    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  36.63    app: tools: none open, the browser window rests
+  36.63    app: hotkeys taken: Alt + G
+  36.83    app: hotkey Ctrl + Alt + Q
+  36.84    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  36.84    app: hotkeys taken: Alt + G
+  38.19    app: hotkey Ctrl + Alt + Q
+  38.20    app: marks say {}
+  38.20    app: window kept up by: dock
+  38.20    app: marks where []
+  38.24  {"read":"island","pass":0,"marks":116.2,"changed":7017,"blink":0,"moved":0,"dock":[147,147],"under":0,"cleared":true}
+  38.28    app: dock where {"areas":[["icon toolkit",[902,993,43,44]],["icon whats-new",[953,993,43,44]],["icon runeshape-scan",[1004,993,43,44]]],"words":[]}
+  38.33    app: dock where {"areas":[["icon toolkit",[914,994,35,34]],["icon whats-new",[954,994,35,34]],["icon runeshape-scan",[994,994,34,34]]],"words":[]}
+  38.89    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  38.90    app: hotkeys taken: Alt + G
+  39.31    app: hotkey Alt + Q
+  39.34    app: marks read runeshape-scan {"lines":["combos"],"at":{"x":0.7296875,"y":0.8333333333333334},"sig":"c:7/8/1.5|21/6/2|28/5/2|36/4/2","ocrMs":35,"data":{"kind":"combos","rows":[{"text":"10x Divine Orb i","textRect":{"x":0.21302083333333333,"y":0.1824074074074074,"width":0.06770833333333333,"height":0.021296296296296296},"cellCount":8,"keys":[{"cellIndex":1,"cellCount":8,"rect":{"x":0.06770833333333333,"y":0.14537037037037037,"width":0.017708333333333333,"height":0.03148148148148148},"hash":"ab339b9bd5535353","hue":1},{"cellIndex":5,"cellCount":8,"rect":{"x":0.1546875,"y":0.14537037037037037,"width":0.020833333333333332,"height":0.03148148148148148},"hash":"744874365674983e","hue":1}]},{"text":"3x Divine orb","textRect":{"x":0.21822916666666667,"y":0.2574074074074074,"width":0.06302083333333333,"height":0.022222222222222223},"cellCount":6,"keys":[{"cellIndex":2,"cellCount":6,"rect":{"x":0.0703125,"y":0.21388888888888888,"width":0.020833333333333332,"height":0.03796296296296296},"hash":"55968eb2aed47457","hue":-1}]},{"text":"2x Divine Orb","textRect":{"x":0.2171875,"y":0.29814814814814816,"width":0.06354166666666666,"height":0.021296296296296296},"cellCount":5,"keys":[{"cellIndex":2,"cellCount":5,"rect":{"x":0.0703125,"y":0.2935185185185185,"width":0.020833333333333332,"height":0.03333333333333333},"hash":"53d4b2c8b2ccd432","hue":-1}]},{"text":"x Divine Orb s","textRect":{"x":0.21979166666666666,"y":0.3425925925925926,"width":0.06145833333333333,"height":0.021296296296296296},"cellCount":4,"keys":[{"cellIndex":2,"cellCount":4,"rect":{"x":0.0703125,"y":0.337037037037037,"width":0.020833333333333332,"height":0.03425925925925926},"hash":"5354b24cb2ccd43a","hue":-1}]}]}}
+  39.34    app: window kept up by: marks, dock
+  39.35    app: marks say {"essence":{"card":null,"pins":[]},"expedition":{"rows":[{"pays":{"name":"Divine Orb","quantity":10},"chaos":140.5,"keys":[{"says":"Unknown rune (new, weight 1)\nNot named yet: name it in the Expedition Solver panel","mark":"new","top":false,"at":[0.07656249999999999,0.16111111111111112]},{"says":"Unknown rune (new, weight 1)\nNot named yet: name it in the Expedition Solver panel","mark":"new","top":false,"at":[0.16510416666666666,0.16111111111111112]}]},{"pays":{"name":"Divine Orb","quantity":3},"chaos":42.150000000000006,"keys":[{"says":"Power Rune: Empowered (best pick here, weight 18)","mark":"valuable","top":true,"at":[0.08072916666666667,0.23287037037037037]}]},{"pays":{"name":"Divine Orb","quantity":2},"chaos":28.1,"keys":[{"says":"Power Rune: Empowered (worth carrying, weight 18)","mark":"valuable","top":false,"at":[0.08072916666666667,0.3101851851851852]}]},{"pays":{"name":"Divine Orb","quantity":1},"chaos":14.05,"keys":[{"says":"Power Rune: Empowered (worth carrying, weight 18)","mark":"valuable","top":false,"at":[0.08072916666666667,0.35416666666666663]}]}],"best":140.5},"trees":{"build":null,"atlas":null}}
+  39.35    app: marks where [[109,136,76,76],[276,136,82,76],[398,186,152,45],[541,174,134,68],[114,210,82,83],[551,267,71,45],[114,296,82,78],[551,311,71,45],[114,343,82,79],[551,359,71,45]]
+  40.25    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  40.25    app: tools: none open, the browser window rests
+  40.25    app: hotkeys taken: Alt + G
+  40.34    app: hotkey Ctrl + Alt + Q
+  40.35    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  40.35    app: hotkeys taken: Alt + G
+  40.73    app: memory: spare parts given back in 3.1 ms
+  41.61    app: hotkey Ctrl + Alt + Q
+  41.61    app: marks say {}
+  41.61    app: window kept up by: dock
+  41.61    app: marks where []
+  41.65  {"read":"combos-1080p","pass":1,"marks":48.4,"changed":4161,"blink":0,"moved":0,"dock":[93,0],"under":0,"cleared":true}
+  41.75    app: dock where {"areas":[["icon toolkit",[1222,1325,43,43]],["icon whats-new",[1273,1325,43,43]],["icon runeshape-scan",[1324,1325,43,43]]],"words":[]}
+  42.40    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  42.40    app: hotkeys taken: Alt + G
+  42.74    app: hotkey Alt + Q
+  42.80    app: marks read runeshape-scan {"lines":["combos"],"at":{"x":0.742578125,"y":0.8333333333333334},"sig":"c:10/6/2|28/6/2|46/6/2|56/4/2|66/4/2|77/4/2","ocrMs":52,"data":{"kind":"combos","rows":[{"text":"3x Greater Regal Orb","textRect":{"x":0.1875,"y":0.18472222222222223,"width":0.09296875,"height":0.01875},"cellCount":6,"keys":[{"cellIndex":2,"cellCount":6,"rect":{"x":0.069921875,"y":0.1423611111111111,"width":0.020703125,"height":0.034722222222222224},"hash":"deecd2b2acadc919","hue":1}]},{"text":"3x Greater Chaos Orb","textRect":{"x":0.184765625,"y":0.25972222222222224,"width":0.095703125,"height":0.018055555555555554},"cellCount":6,"keys":[{"cellIndex":2,"cellCount":6,"rect":{"x":0.0703125,"y":0.21736111111111112,"width":0.0203125,"height":0.034722222222222224},"hash":"cff5c98888aeacac","hue":1}]},{"text":"3x Greater Exalted Orb","textRect":{"x":0.1796875,"y":0.3347222222222222,"width":0.101171875,"height":0.018055555555555554},"cellCount":6,"keys":[{"cellIndex":2,"cellCount":6,"rect":{"x":0.0703125,"y":0.2923611111111111,"width":0.0203125,"height":0.034722222222222224},"hash":"eb997a325acaac93","hue":9}]},{"text":"x Greater Chaos Orb","textRect":{"x":0.185546875,"y":0.375,"width":0.094921875,"height":0.018055555555555554},"cellCount":4,"keys":[{"cellIndex":2,"cellCount":4,"rect":{"x":0.0703125,"y":0.36736111111111114,"width":0.0203125,"height":0.034722222222222224},"hash":"dff5c98988aeac8d","hue":-1}]},{"text":"1x Greater Exalted Orb","textRect":{"x":0.18046875,"y":0.41875,"width":0.1,"height":0.018055555555555554},"cellCount":4,"keys":[{"cellIndex":2,"cellCount":4,"rect":{"x":0.0703125,"y":0.4111111111111111,"width":0.019921875,"height":0.034722222222222224},"hash":"eb997a325acaecd1","hue":9}]},{"text":"x Greater Regal Ord","textRect":{"x":0.188671875,"y":0.4625,"width":0.091796875,"height":0.018055555555555554},"cellCount":4,"keys":[{"cellIndex":2,"cellCount":4,"rect":{"x":0.0703125,"y":0.45555555555555555,"width":0.0203125,"height":0.034027777777777775},"hash":"dbb176d474b6d4d1","hue":9}]}]}}
+  42.80    app: window kept up by: marks, dock
+  42.81    app: marks say {"essence":{"card":null,"pins":[]},"expedition":{"rows":[{"pays":{"name":"Greater Regal Orb","quantity":3},"chaos":1.212234,"keys":[{"says":"Momentum Rune: Increased Movement Speed; Movement Speed cannot be slowed below base (new, weight 2)","mark":"new","top":false,"at":[0.08027343749999999,0.1597222222222222]}]},{"pays":{"name":"Greater Chaos Orb","quantity":3},"chaos":11.3805,"keys":[{"says":"Rage Rune: Periodically Enrage (new, weight 2)","mark":"new","top":false,"at":[0.08046875,0.23472222222222222]}]},{"pays":{"name":"Greater Exalted Orb","quantity":3},"chaos":2.827845,"keys":[{"says":"Bond Rune: Rare Monsters may transfer a Mod on death (best pick here, weight 12)","mark":"valuable","top":true,"at":[0.08046875,0.30972222222222223]}]},{"pays":{"name":"Greater Chaos Orb","quantity":1},"chaos":3.7935,"keys":[{"says":"Rage Rune: Periodically Enrage (new, weight 2)","mark":"new","top":false,"at":[0.08046875,0.38472222222222224]}]},{"pays":{"name":"Greater Exalted Orb","quantity":1},"chaos":0.942615,"keys":[{"says":"Bond Rune: Rare Monsters may transfer a Mod on death (worth carrying, weight 12)","mark":"valuable","top":false,"at":[0.0802734375,0.4284722222222222]}]},{"pays":{"name":"Greater Regal Orb","quantity":1},"chaos":0.404078,"keys":[{"says":"Life Rune: Shared Life (worth carrying, weight 10)","mark":"valuable","top":false,"at":[0.08046875,0.47256944444444443]}]}],"best":11.3805},"trees":{"build":null,"atlas":null}}
+  42.81    app: marks where [[158,184,95,92],[730,257,86,45],[159,292,94,92],[462,363,267,48],[720,353,149,68],[159,400,94,92],[730,472,86,45],[159,508,94,92],[730,530,101,45],[159,571,93,92],[730,593,86,45],[159,635,94,91],[730,656,86,45]]
+  43.67    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  43.67    app: tools: none open, the browser window rests
+  43.67    app: hotkeys taken: Alt + G
+  43.78    app: hotkey Ctrl + Alt + Q
+  43.78    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  43.78    app: hotkeys taken: Alt + G
+  45.05    app: hotkey Ctrl + Alt + Q
+  45.05    app: marks say {}
+  45.05    app: window kept up by: dock
+  45.05    app: marks where []
+  45.09  {"read":"combos-1440p","pass":1,"marks":75.1,"changed":6331,"blink":0,"moved":0,"dock":[164,0],"under":0,"cleared":true}
+  45.12    app: dock where {"areas":[["icon toolkit",[642,828,44,43]],["icon whats-new",[693,828,43,43]],["icon runeshape-scan",[744,828,43,43]]],"words":[]}
+  45.19    app: dock where {"areas":[["icon toolkit",[654,828,35,35]],["icon whats-new",[694,828,34,35]],["icon runeshape-scan",[734,828,35,35]]],"words":[]}
+  45.84    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  45.84    app: hotkeys taken: Alt + G
+  46.15    app: hotkey Alt + Q
+  46.21    app: marks read runeshape-scan {"lines":["rumours"],"at":{"x":0.9292857142857143,"y":0.8888888888888888},"sig":"r:165,53/60.69.78","ocrMs":60,"data":{"kind":"rumours","body":{"x":0.6435714285714286,"y":0.38555555555555554,"width":0.28214285714285714,"height":0.16555555555555557},"lines":[{"text":"Cod as ice.","rect":{"x":0.7292857142857143,"y":0.3988888888888889,"width":0.10285714285714286,"height":0.03}},{"text":"Nothin' to drink...","rect":{"x":0.7085714285714285,"y":0.45666666666666667,"width":0.1442857142857143,"height":0.03222222222222222}},{"text":"Stavdrinkey:","rect":{"x":0.7278571428571429,"y":0.52,"width":0.18071428571428572,"height":0.03111111111111111}}]}}
+  46.21    app: window kept up by: marks, dock
+  46.22    app: marks say {"essence":{"card":null,"pins":[]},"expedition":{"rumours":[["Cold as ice","Frigid Bluffs","A+"],["Nothing to drink","Stagnant Basin","A"],["Stardrinker","Secluded Temple","A"]],"best":0},"trees":{"build":null,"atlas":null}}
+  46.22    app: marks where [[476,305,461,149],[598,358,339,149],[535,415,402,149]]
+  47.11    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  47.11    app: tools: none open, the browser window rests
+  47.11    app: hotkeys taken: Alt + G
+  47.18    app: hotkey Ctrl + Alt + Q
+  47.19    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  47.19    app: hotkeys taken: Alt + G
+  48.46    app: hotkey Ctrl + Alt + Q
+  48.46    app: marks say {}
+  48.46    app: window kept up by: dock
+  48.46    app: marks where []
+  48.49  {"read":"rumours","pass":1,"marks":77.2,"changed":16927,"blink":0,"moved":0,"dock":[85,85],"under":0,"cleared":true}
+  49.25    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  49.25    app: hotkeys taken: Alt + G
+  49.55    app: hotkey Alt + Q
+  49.60    app: marks read runeshape-scan {"lines":["map"],"at":{"x":0.7221428571428572,"y":0.2777777777777778},"sig":"m:115,52,45","ocrMs":57,"data":{"kind":"map","title":"Sloughed Gully","rect":{"x":0.49142857142857144,"y":0.3466666666666667,"width":0.19071428571428573,"height":0.028888888888888888},"mods":{"x":0.375,"y":0.4577777777777778,"width":0.4228571428571429,"height":0.027777777777777776}}}
+  49.60    app: window kept up by: marks, dock
+  49.61    app: marks say {"essence":{"card":null,"pins":[]},"expedition":{"map":"Sloughed Gully","rumour":["It's Dry At Least","Sloughed Gully","D"]},"trees":{"build":null,"atlas":null}}
+  49.61    app: marks where [[1109,247,662,172]]
+  50.52    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  50.52    app: tools: none open, the browser window rests
+  50.52    app: hotkeys taken: Alt + G
+  50.58    app: hotkey Ctrl + Alt + Q
+  50.58    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  50.59    app: hotkeys taken: Alt + G
+  51.85    app: hotkey Ctrl + Alt + Q
+  51.85    app: marks say {}
+  51.85    app: window kept up by: dock
+  51.85    app: marks where []
+  51.88  {"read":"map","pass":1,"marks":74.3,"changed":3920,"blink":0,"moved":0,"dock":[91,0],"under":0,"cleared":true}
+  51.98    app: dock where {"areas":[["icon toolkit",[1222,1325,43,43]],["icon whats-new",[1273,1325,43,43]],["icon runeshape-scan",[1324,1325,43,43]]],"words":[]}
+  52.64    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  52.64    app: hotkeys taken: Alt + G
+  52.99    app: hotkey Alt + Q
+  53.10    app: marks read runeshape-scan {"lines":["map"],"at":{"x":0.267578125,"y":0.6673611111111111},"sig":"m:226,178,35/169,90,39","ocrMs":104,"data":{"kind":"map","title":"Bleached Shoals","rect":{"x":0.39609375,"y":0.3729166666666667,"width":0.090625,"height":0.018055555555555554},"mods":{"x":0.33828125,"y":0.4340277777777778,"width":0.20546875,"height":0.03263888888888889}}}
+  53.10    app: window kept up by: marks, dock
+  53.10    app: marks say {"essence":{"card":null,"pins":[]},"expedition":{"map":"Bleached Shoals","rumour":["Something Fishy","Bleached Shoals","B"]},"trees":{"build":null,"atlas":null}}
+  53.10    app: marks where [[1406,472,461,171]]
+  53.91    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  53.91    app: tools: none open, the browser window rests
+  53.91    app: hotkeys taken: Alt + G
+  54.04    app: hotkey Ctrl + Alt + Q
+  54.05    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\expedition-solver-poe2-10-18\user\Documents\My Games\Path of Exile 2
+  54.05    app: hotkeys taken: Alt + G
+  55.31    app: hotkey Ctrl + Alt + Q
+  55.31    app: marks say {}
+  55.31    app: window kept up by: dock
+  55.32    app: marks where []
+  55.36  {"read":"island","pass":1,"marks":112.1,"changed":7017,"blink":0,"moved":0,"dock":[147,0],"under":0,"cleared":true}
+  55.69  ## left keys=[] clipboard=untouched

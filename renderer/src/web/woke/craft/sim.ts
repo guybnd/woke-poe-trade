@@ -4,7 +4,7 @@
 // item out. Both games; PoE 2's bones, the Well of Souls and runes included.
 import type { CraftAction, CraftOmen } from './actions'
 import { boneReplaces, clearedRarity, emotionPairs, essenceOutcome, essenceSides, limitsFor, markable, outcomeOf, rollsOf } from './engine'
-import type { CraftItem, ItemMod } from './item'
+import { roomIn, type CraftItem, type ItemMod } from './item'
 import { keptMods, metamodsOf, sidesText } from './metamods'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
 import { essenceAsMod, familyParts, itemLineWording, sidesOf, template } from './pool'
@@ -283,7 +283,7 @@ function pressed (item: SimItem, pool: ModPool, action: CraftAction, omens: Craf
     case 'reroll': {
       // Fractured mods and a locked side's stay; the rest roll anew, lo to hi mods.
       let next: SimItem = { ...item, rarity: becomes, mods: keptMods(item) }
-      const [lo, hi] = rollsOf(action, item.kind)
+      const [lo, hi] = rollsOf(action, item.kind, limitsFor(next))
       const n = lo + Math.floor(rnd() * (hi - lo + 1))
       const most = omens.find(o => o.most)?.most
       const added: string[] = []
@@ -529,7 +529,7 @@ function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra):
   const done: SimItem = { ...item, corrupted: true }
   // As a Rare it is its base, with that base's mods.
   const white = item.rarity === 'unique' ? extra.white : null
-  const asBase = white ? { kind: white.item.kind, base: white.item.base, cannotRoll: white.item.cannotRoll } : {}
+  const asBase = white ? { kind: white.item.kind, base: white.item.base, cannotRoll: white.item.cannotRoll, baseRoom: white.item.baseRoom } : {}
   switch (o.id) {
     case 'enchant':
     case 'headhunter': {
@@ -733,22 +733,10 @@ export function anointStep (item: SimItem, recipe: { name: string, oils: string[
   }
 }
 
-// "1 Suffix Modifier allowed" (a PoE 2 rune), "+1 Prefix Modifier allowed" (a
-// crafted Liquid Emotion mod): more room on that side.
-const ROOM = /^([+-]?\d+) (Prefix|Suffix) Modifiers? allowed$/
-
 /** The extra room a copy has from its socketed runes' lines and its own mods'
- *  lines; undefined when none. (An implicit's room, "-1 Prefix Modifier
- *  allowed" on some amulets, isn't read: implicits aren't in `mods`.) */
+ *  lines; undefined when none. (Its base's own is `baseRoom`.) */
 export function copiedExtraSlots (mods: readonly ItemMod[], runeLines: readonly string[]): Partial<Record<Gen, number>> | undefined {
-  let out: Partial<Record<Gen, number>> | undefined
-  for (const line of [...runeLines, ...mods.flatMap(m => m.lines)]) {
-    const r = ROOM.exec(line.trim())
-    if (!r) continue
-    const side: Gen = r[2] === 'Prefix' ? 'prefix' : 'suffix'
-    out = { ...out, [side]: (out?.[side] ?? 0) + Number(r[1]) }
-  }
-  return out
+  return roomIn([...runeLines, ...mods.flatMap(m => m.lines)])
 }
 
 export function simItemOf (item: CraftItem, sockets: number, runeLines: string[]): SimItem {

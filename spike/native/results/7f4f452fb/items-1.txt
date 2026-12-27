@@ -1,0 +1,375 @@
+screen 2560x1440, stand-in in front: true
+  app: rescue hotkey Ctrl + Shift + Alt + Space is taken
+  app: game: Woke window test 1
+  app: data: read in 11.3 ms
+  app: ready
+  app: tools: none open, the browser window rests
+stand-in in front: true
+memory: 7 processes, working set 543 MB, private 268 MB
+{"memory":"rest","working":543,"private":268}
+exact frame times: true
+  app: hotkey Ctrl + D
+  app: check: copied 14.2 ms, built 14.4 ms
+  app: steps: frame 16.5, render 16.5, painted 64.8, render 67.9, painted 68.4, frame 80.5, render 81.4, painted 82.5, frame 83.6, frame 86.7, frame 91.2, frame 95.5, frame 99.2, frame 103.3, frame 108.0
+{"item":"beast-black-morrigan","pass":0,"n":1,"clean":true,"shown":true,"first":74.8,"readable":95.8,"last":95.8,"steps":2,"looks":180}
+  app: hotkey Ctrl + D
+  app: check: copied 14.4 ms, built 14.6 ms
+  app: steps: frame 16.5, render 16.5, painted 18.0, render 25.4, painted 25.9, frame 32.0, render 32.1, painted 32.8, frame 35.2, render 35.2, painted 35.7, frame 38.7, render 38.8, painted 39.4, frame 43.1, render 43.2, painted 43.9, frame 47.3, render 47.3, painted 47.8, frame 52.1, render 52.2, painted 52.7, frame 56.1, render 56.2, painted 56.7, frame 60.5
+{"item":"beast-craicic-vassal","pass":0,"n":2,"clean":true,"shown":true,"first":30.9,"readable":43.5,"last":85.7,"steps":6,"looks":151}
+  app: hotkey Ctrl + D
+  app: check: copied 14.6 ms, built 14.7 ms
+  app: steps: frame 17.5, render 17.6, painted 18.8, render 24.6, painted 25.1, frame 30.7, render 30.7, painted 31.6, frame 33.8, render 33.9, painted 34.4, frame 38.3, render 38.4, painted 39.1, frame 42.4, render 42.5, painted 43.2, frame 47.8, render 47.9, painted 48.7, frame 52.0, render 52.0, painted 52.9, frame 54.4, render 54.4, painted 55.1, frame 59.8
+{"item":"beast-fenumal-plagued-arachnid","pass":0,"n":3,"clean":true,"shown":true,"first":25.6,"readable":42.6,"last":75.8,"steps":6,"looks":143}
+  app: hotkey Ctrl + D
+  app: check: copied 15.2 ms, built 15.4 ms
+  app: steps: frame 19.4, render 19.5, painted 20.9, render 34.6, painted 35.2, frame 42.7, render 42.7, painted 43.4, frame 45.9, render 45.9, painted 46.6, frame 48.7, render 48.8, painted 49.4, frame 52.9, render 53.0, painted 53.6, frame 56.7, render 56.7, painted 57.2, frame 60.4, render 60.5, painted 61.2, frame 65.8, render 65.8, painted 66.3, frame 68.9
+{"item":"beast-wild-hellion-alpha-keep","pass":0,"n":4,"clean":true,"shown":true,"first":35.8,"readable":56.3,"last":90,"steps":5,"looks":161}
+  app: hotkey Ctrl + D
+  app: check: copied 15.4 ms, built 15.5 ms
+  app: steps: frame 17.5, render 17.5, painted 19.3, render 28.4, painted 29.0, frame 35.9, render 35.9, painted 37.3, frame 39.0, render 39.0, painted 39.9, frame 41.0, render 41.0, painted 41.5, frame 45.5, render 45.5, painted 46.0, frame 49.2, render 49.2, painted 49.7, frame 53.7, render 53.7, painted 54.4, frame 58.0, render 58.1, painted 58.6, frame 62.6
+{"item":"card-the-calling","pass":0,"n":5,"clean":true,"shown":true,"first":28.7,"readable":49.6,"last":83.4,"steps":5,"looks":167}
+  app: hotkey Ctrl + D
+  app: check: copied 13.8 ms, built 13.9 ms
+  app: steps: frame 16.3, render 16.3, painted 18.1, render 25.0, painted 25.8, frame 31.0, render 31.0, painted 31.7, frame 34.9, render 34.9, painted 35.5, frame 37.7, render 37.7, painted 38.2, frame 42.6, render 42.6, painted 43.1, frame 46.1, render 46.1, painted 46.6, frame 50.2, render 50.2, painted 50.7, frame 56.9, render 56.9, painted 57.4, frame 59.1
+{"item":"card-the-doctor","pass":0,"n":6,"clean":true,"shown":true,"first":25.9,"readable":46.5,"last":96.7,"steps":6,"looks":227}
+  app: hotkey Ctrl + D
+  app: check: copied 14.4 ms, built 15.2 ms
+  app: steps: frame 17.1, render 17.2, painted 28.3, render 34.0, painted 35.5, frame 40.2, render 40.3, painted 41.4, frame 42.7, render 42.7, painted 43.7, frame 45.8, render 45.8, painted 46.9, frame 49.5, render 49.6, painted 50.6, frame 54.5, render 54.5, painted 55.4, frame 58.6, render 58.6, painted 59.5, frame 67.3, render 67.3, painted 68.3, frame 71.5
+{"item":"chart-sandy-seabed","pass":0,"n":7,"clean":true,"shown":true,"first":42.2,"readable":59,"last":92.1,"steps":5,"looks":182}
+  app: hotkey Ctrl + D
+  app: check: copied 15.4 ms, built 15.6 ms
+  app: steps: frame 17.6, render 17.7, painted 22.2, render 27.0, painted 27.9, frame 30.8, render 30.8, painted 31.6, frame 35.3, render 35.3, painted 36.6, frame 38.7, render 38.8, painted 39.9, frame 42.7, render 42.8, painted 44.0, frame 46.7, render 46.7, painted 47.8, frame 52.0, render 52.1, painted 53.0, frame 55.3, render 55.3, painted 56.4, frame 60.0
+{"item":"chronicle-atzoatl","pass":0,"n":8,"clean":true,"shown":true,"first":34.4,"readable":46.9,"last":84.4,"steps":6,"looks":192}
+  app: hotkey Ctrl + D
+  app: check: copied 12.9 ms, built 13.0 ms
+  app: steps: frame 14.8, render 14.8, painted 16.1, render 22.6, painted 23.1, frame 29.3, render 29.3, painted 30.3, frame 33.2, render 33.2, painted 33.7, frame 36.6, render 36.6, painted 37.1, frame 41.0, render 41.1, painted 41.7, frame 45.7, render 45.7, painted 46.2, frame 49.9, render 50.0, painted 50.6, frame 54.9, render 55.0, painted 55.8, frame 61.1
+{"item":"currency-chaos","pass":0,"n":9,"clean":true,"shown":true,"first":29.2,"readable":50.3,"last":79.1,"steps":5,"looks":202}
+  app: hotkey Ctrl + D
+  app: check: copied 15.8 ms, built 15.9 ms
+  app: steps: frame 17.8, render 17.8, painted 19.4, render 27.8, painted 28.3, frame 33.0, render 33.0, painted 33.7, frame 36.3, render 36.3, painted 36.9, frame 41.0, render 41.0, painted 41.8, frame 44.2, render 44.2, painted 44.9, frame 48.5, render 48.6, painted 49.4, frame 53.7, render 53.7, painted 54.9, frame 56.6, render 56.7, painted 57.3, frame 61.8
+{"item":"currency-divine","pass":0,"n":10,"clean":true,"shown":true,"first":31.4,"readable":44.4,"last":77.8,"steps":5,"looks":213}
+  app: hotkey Ctrl + D
+  app: check: copied 13.1 ms, built 13.2 ms
+  app: steps: frame 15.9, render 15.9, painted 17.1, render 24.4, painted 25.0, frame 29.0, render 29.0, painted 29.6, frame 33.5, render 33.6, painted 34.6, frame 37.7, render 37.8, painted 38.6, frame 41.3, render 41.3, painted 42.1, frame 46.1, render 46.2, painted 46.9, frame 50.1, render 50.1, painted 50.8, frame 54.4, render 54.5, painted 55.2, frame 58.1
+{"item":"currency-orb-of-intention","pass":0,"n":11,"clean":true,"shown":true,"first":29.4,"readable":50.8,"last":75.9,"steps":6,"looks":194}
+  app: hotkey Ctrl + D
+  app: check: copied 15.3 ms, built 15.5 ms
+  app: steps: frame 17.7, render 17.7, painted 19.7, render 28.1, painted 28.8, frame 34.5, render 34.5, painted 35.0, frame 37.7, render 37.8, painted 38.4, frame 42.2, render 42.3, painted 42.8, frame 45.6, render 45.7, painted 46.2, frame 50.6, render 50.7, painted 51.5, frame 56.0, render 56.2, painted 57.1, frame 59.1, render 59.2, painted 59.9, frame 63.4
+{"item":"currency-originators-exalted","pass":0,"n":12,"clean":true,"shown":true,"first":25.2,"readable":46,"last":88,"steps":6,"looks":204}
+  app: hotkey Ctrl + D
+  app: check: copied 14.2 ms, built 14.3 ms
+  app: steps: frame 17.0, render 17.1, painted 18.4, render 26.7, painted 27.3, frame 33.0, render 33.0, painted 34.0, frame 36.3, render 36.4, painted 37.5, frame 39.1, render 39.1, painted 40.1, frame 43.0, render 43.0, painted 43.7, frame 46.0, render 46.0, painted 46.5, frame 50.2, render 50.3, painted 50.9, frame 55.5, render 55.5, painted 56.4, frame 59.9
+{"item":"currency-stacked-deck","pass":0,"n":13,"clean":true,"shown":true,"first":29.8,"readable":43,"last":83.6,"steps":5,"looks":220}
+  app: hotkey Ctrl + D
+  app: check: copied 14.6 ms, built 14.8 ms
+  app: steps: frame 16.7, render 16.7, painted 18.0, render 27.5, painted 27.9, frame 33.9, render 34.0, painted 34.8, frame 36.6, render 36.7, painted 37.2, frame 39.9, render 39.9, painted 40.5, frame 44.1, render 44.1, painted 44.7, frame 48.1, render 48.1, painted 48.6, frame 52.3, render 52.4, painted 53.1, frame 56.6, render 56.6, painted 57.2, frame 61.9
+{"item":"essence-deafening-misery","pass":0,"n":14,"clean":true,"shown":true,"first":27.3,"readable":48.1,"last":77.7,"steps":4,"looks":204}
+  app: hotkey Ctrl + D
+  app: check: copied 13.8 ms, built 13.9 ms
+  app: steps: frame 16.5, render 16.5, painted 17.9, render 27.3, painted 27.9, frame 34.2, render 34.2, painted 35.0, frame 36.6, render 36.6, painted 37.0, frame 40.7, render 40.7, painted 41.2, frame 45.8, render 45.9, painted 46.8, frame 49.2, render 49.2, painted 49.9, frame 54.6, render 54.6, painted 55.5, frame 57.6, render 57.6, painted 58.3, frame 62.8
+{"item":"fragment-sacrifice-at-dawn","pass":0,"n":15,"clean":true,"shown":true,"first":28.9,"readable":49.9,"last":79.5,"steps":5,"looks":212}
+  app: hotkey Ctrl + D
+  app: check: copied 12.9 ms, built 13.0 ms
+  app: steps: frame 14.7, render 14.7, painted 16.0, render 24.9, painted 25.5, frame 31.4, render 31.4, painted 32.2, frame 34.1, render 34.1, painted 34.8, frame 38.7, render 38.7, painted 39.3, frame 42.1, render 42.2, painted 42.8, frame 46.6, render 46.6, painted 47.4, frame 51.9, render 52.0, painted 52.9, frame 55.3, render 55.3, painted 56.1, frame 60.0
+{"item":"gem-enlighten","pass":0,"n":16,"clean":true,"shown":true,"first":25.9,"readable":52.1,"last":72.3,"steps":4,"looks":220}
+  app: hotkey Ctrl + D
+  app: check: copied 14.6 ms, built 14.7 ms
+  app: steps: frame 16.7, render 16.7, painted 18.3, render 26.2, painted 26.7, frame 29.5, render 29.5, painted 30.2, frame 33.0, render 33.0, painted 33.9, frame 37.6, render 37.6, painted 38.4, frame 41.3, render 41.3, painted 42.2, frame 47.4, render 47.5, painted 48.4, frame 49.7, render 49.7, painted 50.2, frame 55.0, render 55.0, painted 56.0, frame 58.5
+{"item":"gem-transfigured","pass":0,"n":17,"clean":true,"shown":true,"first":33.1,"readable":49.9,"last":75.1,"steps":5,"looks":218}
+  app: hotkey Ctrl + D
+  app: check: copied 12.5 ms, built 12.8 ms
+  app: steps: frame 14.4, render 14.5, painted 17.1, render 22.4, painted 23.6, frame 28.8, render 28.8, painted 30.0, frame 33.3, render 33.3, painted 35.4, frame 37.8, render 37.8, painted 42.9, frame 43.5, render 43.5, painted 44.4, frame 46.2, render 46.2, painted 47.7, frame 50.6, render 50.6, painted 52.1, frame 53.6, render 53.6, painted 55.1, frame 58.8
+{"item":"magic-flask","pass":0,"n":18,"clean":true,"shown":true,"first":29.2,"readable":47,"last":71.1,"steps":4,"looks":224}
+  app: hotkey Ctrl + D
+  app: check: copied 12.8 ms, built 13.0 ms
+  app: steps: frame 14.9, render 14.9, painted 19.1, render 30.0, painted 31.3, frame 34.5, render 34.5, painted 35.6, frame 38.0, render 38.0, painted 39.2, frame 44.0, render 44.0, painted 45.4, frame 46.1, render 46.1, painted 47.4, frame 50.8, render 50.8, painted 52.3, frame 54.5, render 54.5, painted 55.9, frame 58.4, render 58.4, painted 60.1, frame 62.7
+{"item":"magic-ring","pass":0,"n":19,"clean":true,"shown":true,"first":33.2,"readable":45.9,"last":79.9,"steps":6,"looks":223}
+  app: hotkey Ctrl + D
+  app: check: copied 17.4 ms, built 18.1 ms
+  app: steps: frame 18.9, render 19.0, painted 23.2, render 31.3, painted 32.5, frame 35.2, render 35.2, painted 36.5, frame 38.6, render 38.6, painted 39.7, frame 43.7, render 43.7, painted 44.7, frame 46.1, render 46.1, painted 47.0, frame 50.4, render 50.4, painted 51.6, frame 55.0, render 55.1, painted 56.1, frame 64.3, render 64.3, painted 66.6, frame 68.5
+{"item":"map-citadel","pass":0,"n":20,"clean":true,"shown":true,"first":38.4,"readable":55.2,"last":80.6,"steps":4,"looks":217}
+  app: hotkey Ctrl + D
+  app: check: copied 12.8 ms, built 13.0 ms
+  app: steps: frame 16.2, render 16.3, painted 21.4, render 25.5, painted 26.5, frame 32.0, render 32.1, painted 33.0, frame 35.0, render 35.0, painted 36.3, frame 37.0, render 37.0, painted 37.8, frame 40.7, render 40.7, painted 42.2, frame 46.0, render 46.1, painted 47.5, frame 49.2, render 49.2, painted 50.6, frame 52.6, render 52.7, painted 53.8, frame 57.4
+{"item":"map-nightmare-330","pass":0,"n":21,"clean":true,"shown":true,"first":32.1,"readable":45.6,"last":78.3,"steps":5,"looks":202}
+  app: hotkey Ctrl + D
+  app: check: copied 13.4 ms, built 13.9 ms
+  app: steps: frame 16.2, render 16.2, painted 23.5, render 27.4, painted 29.0, frame 32.9, render 32.9, painted 34.5, frame 35.6, render 35.6, painted 36.8, frame 38.7, render 38.7, painted 40.4, frame 43.8, render 43.9, painted 45.8, frame 46.8, render 46.8, painted 48.5, frame 51.2, render 51.3, painted 52.9, frame 54.9, render 54.9, painted 56.3, frame 59.3
+{"item":"map-originator-elder","pass":0,"n":22,"clean":true,"shown":true,"first":33.7,"readable":46.5,"last":79.9,"steps":6,"looks":222}
+  app: hotkey Ctrl + D
+  app: check: copied 13.2 ms, built 13.6 ms
+  app: steps: frame 15.8, render 15.9, painted 19.1, render 27.7, painted 28.9, frame 34.4, render 34.5, painted 36.2, frame 37.5, render 37.6, painted 38.7, frame 41.2, render 41.2, painted 42.5, frame 44.6, render 44.7, painted 45.5, frame 48.9, render 48.9, painted 50.3, frame 54.4, render 54.4, painted 55.6, frame 57.2, render 57.2, painted 58.6, frame 62.4
+{"item":"map-originator-implicit","pass":0,"n":23,"clean":true,"shown":true,"first":32,"readable":53,"last":82.7,"steps":4,"looks":224}
+  app: hotkey Ctrl + D
+  app: check: copied 11.7 ms, built 12.1 ms
+  app: steps: frame 14.3, render 14.4, painted 17.7, render 23.7, painted 24.6, frame 27.9, render 28.0, painted 29.1, frame 30.1, render 30.1, painted 31.0, frame 33.0, render 33.0, painted 34.2, frame 36.2, render 36.2, painted 37.2, frame 40.8, render 40.9, painted 41.7, frame 44.5, render 44.6, painted 46.3, frame 49.7, render 49.8, painted 51.2, frame 53.2
+{"item":"map-originator-more","pass":0,"n":24,"clean":true,"shown":true,"first":28.1,"readable":41.1,"last":79,"steps":6,"looks":221}
+  app: hotkey Ctrl + D
+  app: check: copied 13.6 ms, built 14.1 ms
+  app: steps: frame 17.5, render 17.5, painted 24.9, render 28.2, painted 29.5, frame 32.2, render 32.2, painted 33.6, frame 35.3, render 35.4, painted 36.9, frame 37.9, render 37.9, painted 39.2, frame 40.9, render 40.9, painted 42.0, frame 45.5, render 45.5, painted 46.5, frame 50.9, render 51.0, painted 52.6, frame 54.0, render 54.1, painted 55.8, frame 61.8
+{"item":"map-originator-special","pass":0,"n":25,"clean":true,"shown":true,"first":37.7,"readable":59,"last":88,"steps":5,"looks":210}
+  app: hotkey Ctrl + D
+  app: check: copied 13.0 ms, built 13.5 ms
+  app: steps: frame 15.3, render 15.3, painted 18.3, render 23.2, painted 24.6, frame 27.4, render 27.5, painted 29.1, frame 30.0, render 30.0, painted 31.2, frame 32.3, render 32.3, painted 33.5, frame 35.8, render 35.8, painted 36.8, frame 41.0, render 41.1, painted 42.2, frame 44.8, render 44.9, painted 46.0, frame 54.1, render 54.1, painted 55.4, frame 63.5
+{"item":"map-originator-t16","pass":0,"n":26,"clean":true,"shown":true,"first":28.3,"readable":44.9,"last":87,"steps":6,"looks":218}
+  app: hotkey Ctrl + D
+  app: check: copied 11.5 ms, built 11.8 ms
+  app: steps: frame 13.9, render 14.0, painted 16.8, render 22.5, painted 23.7, frame 26.6, render 26.6, painted 27.6, frame 30.4, render 30.5, painted 31.7, frame 35.0, render 35.0, painted 36.1, frame 37.7, render 37.7, painted 39.2, frame 42.0, render 42.0, painted 42.9, frame 47.2, render 47.2, painted 49.1, frame 51.5, render 51.5, painted 53.1, frame 55.8
+{"item":"map-rare-t16-330","pass":0,"n":27,"clean":true,"shown":true,"first":30,"readable":51.7,"last":80.4,"steps":5,"looks":215}
+  app: memory a minute after launch: 248 MB (app 88, page 72, browser 40, graphics 24, network 14, storage 8, crash 3); app: heaps 46 of 49, pieces 16+16+13+12+8+7+7, graphics card 77 its own, 77 its own, 77 its own
+  app: hotkey Ctrl + D
+  app: check: copied 11.9 ms, built 12.3 ms
+  app: steps: frame 13.3, render 13.3, painted 17.2, render 25.2, painted 26.4, frame 31.1, render 31.2, painted 32.5, frame 33.3, render 33.3, painted 34.4, frame 37.8, render 37.9, painted 39.2, frame 43.3, render 43.4, painted 44.7, frame 45.9, render 45.9, painted 47.2, frame 50.7, render 50.7, painted 51.8, frame 54.3, render 54.3, painted 55.7, frame 59.5
+{"item":"map-rare-t16-deadly","pass":0,"n":28,"clean":true,"shown":true,"first":33.6,"readable":54.6,"last":84,"steps":4,"looks":213}
+  app: memory with no tool open: 245 MB (app 88, page 72, browser 37, graphics 24, network 13, storage 8, crash 3); app: heaps 46 of 50, pieces 16+16+13+12+8+7+7, graphics card 77 its own, 77 its own, 77 its own
+  app: hotkey Ctrl + D
+  app: check: copied 13.9 ms, built 14.4 ms
+  app: steps: frame 18.6, render 18.6, painted 22.5, render 29.9, painted 31.2, frame 39.7, render 39.8, painted 41.6, frame 43.0, render 43.0, painted 44.5, frame 47.4, render 47.5, painted 49.8, frame 51.3, render 51.3, painted 54.1, frame 55.2, render 55.2, painted 56.9, frame 58.4, render 58.4, painted 60.7, frame 62.7, render 62.7, painted 64.6, frame 67.4
+{"item":"map-rare-t16","pass":0,"n":29,"clean":true,"shown":true,"first":33.7,"readable":55.3,"last":84.1,"steps":5,"looks":214}
+  app: hotkey Ctrl + D
+  app: check: copied 14.0 ms, built 14.4 ms
+  app: steps: frame 16.5, render 16.6, painted 19.4, render 28.2, painted 29.6, frame 33.8, render 33.9, painted 35.6, frame 38.2, render 38.2, painted 40.4, frame 41.8, render 41.8, painted 44.1, frame 46.6, render 46.6, painted 48.8, frame 49.6, render 49.6, painted 51.1, frame 53.4, render 53.4, painted 55.4, frame 58.6, render 58.6, painted 60.5, frame 62.4
+{"item":"map-sentinel-t16","pass":0,"n":30,"clean":true,"shown":true,"first":28.6,"readable":46.2,"last":83.5,"steps":5,"looks":205}
+  app: hotkey Ctrl + D
+  app: check: copied 15.5 ms, built 16.2 ms
+  app: steps: frame 19.0, render 19.0, painted 22.9, render 31.6, painted 32.6, frame 41.2, render 41.2, painted 42.2, frame 43.5, render 43.5, painted 44.8, frame 47.3, render 47.3, painted 48.2, frame 51.5, render 51.5, painted 52.4, frame 55.3, render 55.3, painted 56.2, frame 59.7, render 59.8, painted 61.7, frame 64.3, render 64.3, painted 65.7, frame 68.9
+{"item":"map-valdo-void","pass":0,"n":31,"clean":true,"shown":true,"first":30.3,"readable":55.4,"last":89,"steps":5,"looks":190}
+  app: hotkey Ctrl + D
+  app: check: copied 12.2 ms, built 12.6 ms
+  app: steps: frame 14.4, render 14.5, painted 17.4, render 28.8, painted 29.8, frame 37.3, render 37.3, painted 38.6, frame 41.0, render 41.0, painted 42.6, frame 46.7, render 46.8, painted 48.6, frame 49.7, render 49.7, painted 50.8, frame 54.5, render 54.6, painted 55.9, frame 58.4, render 58.4, painted 59.4, frame 62.7, render 62.7, painted 64.0, frame 66.8
+{"item":"map-valdo","pass":0,"n":32,"clean":true,"shown":true,"first":28.8,"readable":58.6,"last":82.9,"steps":4,"looks":213}
+  app: hotkey Ctrl + D
+  app: check: copied 13.0 ms, built 13.3 ms
+  app: steps: frame 14.9, render 14.9, painted 18.8, render 25.8, painted 26.8, frame 29.8, render 29.8, painted 30.7, frame 33.1, render 33.1, painted 34.2, frame 36.5, render 36.5, painted 37.4, frame 41.6, render 41.7, painted 42.5, frame 45.4, render 45.4, painted 46.2, frame 49.9, render 50.0, painted 51.4, frame 54.4, render 54.4, painted 55.4, frame 59.4
+{"item":"normal-glorious-plate","pass":0,"n":33,"clean":true,"shown":true,"first":29.1,"readable":45.8,"last":87.5,"steps":6,"looks":220}
+  app: hotkey Ctrl + D
+  app: check: copied 14.1 ms, built 14.4 ms
+  app: steps: frame 16.3, render 16.3, painted 21.3, render 28.4, painted 29.8, frame 33.6, render 33.7, painted 35.0, frame 36.7, render 36.7, painted 38.3, frame 39.2, render 39.2, painted 40.5, frame 42.2, render 42.2, painted 43.5, frame 47.4, render 47.4, painted 48.9, frame 52.0, render 52.0, painted 53.2, frame 60.1, render 60.1, painted 61.7, frame 64.3
+{"item":"rare-belt-catalysed","pass":0,"n":34,"clean":true,"shown":true,"first":34.6,"readable":51.4,"last":93.3,"steps":5,"looks":213}
+  app: hotkey Ctrl + D
+  app: check: copied 15.7 ms, built 16.0 ms
+  app: steps: frame 17.7, render 17.7, painted 23.1, render 35.8, painted 37.6, frame 46.0, render 46.1, painted 48.4, frame 50.2, render 50.2, painted 51.6, frame 54.3, render 54.3, painted 55.6, frame 58.2, render 58.3, painted 59.4, frame 62.4, render 62.4, painted 63.6, frame 66.5, render 66.5, painted 68.0, frame 71.3, render 71.3, painted 72.7, frame 78.8
+{"item":"rare-body-armour-ar-ev-es","pass":0,"n":35,"clean":true,"shown":true,"first":38.2,"readable":71.5,"last":88.5,"steps":3,"looks":158}
+  app: hotkey Ctrl + D
+the clipboard was busy for 1 ms, open: true
+  app: check: copied 17.0 ms, built 17.4 ms
+  app: steps: frame 18.7, render 18.8, painted 22.5, render 26.7, painted 28.3, frame 33.1, render 33.1, painted 34.9, frame 37.3, render 37.3, painted 38.6, frame 40.9, render 40.9, painted 42.0, frame 45.4, render 45.4, painted 47.1, frame 49.4, render 49.4, painted 51.1, frame 54.5, render 54.6, painted 56.7, frame 58.3, render 58.3, painted 60.0, frame 63.7
+{"item":"rare-body-armour-ar-ev","pass":0,"n":36,"clean":true,"shown":true,"first":33.2,"readable":58.6,"last":96.5,"steps":5,"looks":217}
+  app: hotkey Ctrl + D
+  app: check: copied 12.7 ms, built 13.2 ms
+  app: steps: frame 15.3, render 15.4, painted 20.9, render 25.8, painted 28.0, frame 30.6, render 30.6, painted 32.4, frame 35.1, render 35.2, painted 37.0, frame 39.0, render 39.0, painted 40.6, frame 43.3, render 43.3, painted 45.2, frame 48.1, render 48.1, painted 50.3, frame 52.2, render 52.3, painted 54.5, frame 56.9, render 56.9, painted 59.4, frame 61.0
+{"item":"rare-body-armour-es-crusader","pass":0,"n":37,"clean":true,"shown":true,"first":35.3,"readable":52.3,"last":90.3,"steps":6,"looks":201}
+  app: hotkey Ctrl + D
+  app: check: copied 13.6 ms, built 14.1 ms
+  app: steps: frame 15.5, render 15.5, painted 20.8, render 24.1, painted 26.0, frame 30.8, render 30.8, painted 33.0, frame 34.5, render 34.5, painted 36.1, frame 41.2, render 41.3, painted 43.4, frame 46.5, render 46.5, painted 48.0, frame 50.7, render 50.8, painted 53.0, frame 55.4, render 55.5, painted 58.1, frame 59.6, render 59.6, painted 62.2, frame 64.0
+{"item":"rare-body-armour-es","pass":0,"n":38,"clean":true,"shown":true,"first":34.2,"readable":59.9,"last":84.6,"steps":4,"looks":219}
+  app: hotkey Ctrl + D
+  app: check: copied 13.2 ms, built 13.7 ms
+  app: steps: frame 14.9, render 14.9, painted 19.0, render 26.5, painted 28.1, frame 31.0, render 31.1, painted 32.6, frame 34.1, render 34.1, painted 35.6, frame 38.5, render 38.6, painted 40.1, frame 41.8, render 41.8, painted 43.6, frame 46.6, render 46.6, painted 48.2, frame 51.0, render 51.0, painted 52.4, frame 59.6, render 59.6, painted 61.4, frame 67.8
+{"item":"rare-body-armour-tiers","pass":0,"n":39,"clean":true,"shown":true,"first":34.4,"readable":51.2,"last":96.8,"steps":6,"looks":225}
+  app: hotkey Ctrl + D
+  app: check: copied 13.5 ms, built 14.0 ms
+  app: steps: frame 15.3, render 15.3, painted 19.6, render 25.5, painted 26.9, frame 30.4, render 30.5, painted 31.9, frame 33.8, render 33.8, painted 35.4, frame 37.0, render 37.0, painted 38.2, frame 41.1, render 41.1, painted 42.8, frame 46.7, render 46.8, painted 48.7, frame 50.0, render 50.0, painted 51.6, frame 54.7, render 54.8, painted 57.0, frame 58.7
+{"item":"rare-body-fractured-fire-res","pass":0,"n":40,"clean":true,"shown":true,"first":33.3,"readable":50.5,"last":79.5,"steps":5,"looks":217}
+  app: hotkey Ctrl + D
+  app: check: copied 14.1 ms, built 14.5 ms
+  app: steps: frame 16.3, render 16.3, painted 21.3, render 32.6, painted 33.7, frame 41.9, render 41.9, painted 43.5, frame 45.4, render 45.4, painted 47.4, frame 48.6, render 48.7, painted 49.7, frame 53.0, render 53.0, painted 54.1, frame 57.2, render 57.2, painted 59.1, frame 61.8, render 61.9, painted 63.3, frame 68.2, render 68.2, painted 69.6, frame 70.8
+{"item":"rare-cluster-large","pass":0,"n":41,"clean":true,"shown":true,"first":37,"readable":67.6,"last":79.2,"steps":3,"looks":220}
+  app: hotkey Ctrl + D
+  app: check: copied 13.4 ms, built 13.8 ms
+  app: steps: frame 15.6, render 15.6, painted 19.3, render 23.9, painted 25.1, frame 27.8, render 27.9, painted 29.0, frame 30.3, render 30.3, painted 31.6, frame 32.6, render 32.7, painted 33.9, frame 36.7, render 36.7, painted 37.8, frame 41.7, render 41.7, painted 42.8, frame 45.5, render 45.5, painted 46.8, frame 49.5, render 49.5, painted 50.8, frame 56.9
+{"item":"rare-eldritch","pass":0,"n":42,"clean":true,"shown":true,"first":33.2,"readable":50.4,"last":87.6,"steps":5,"looks":221}
+  app: hotkey Ctrl + D
+  app: check: copied 11.7 ms, built 12.2 ms
+  app: steps: frame 13.4, render 13.5, painted 16.9, render 24.3, painted 25.8, frame 29.6, render 29.6, painted 31.3, frame 34.1, render 34.2, painted 35.3, frame 38.4, render 38.4, painted 39.7, frame 41.4, render 41.4, painted 42.9, frame 46.4, render 46.4, painted 47.3, frame 51.7, render 51.7, painted 53.0, frame 54.4, render 54.5, painted 56.2, frame 59.4
+{"item":"rare-fractured","pass":0,"n":43,"clean":true,"shown":true,"first":34,"readable":50.2,"last":88.4,"steps":5,"looks":221}
+  app: hotkey Ctrl + D
+  app: check: copied 12.6 ms, built 12.9 ms
+  app: steps: frame 14.5, render 14.6, painted 18.1, render 24.4, painted 26.2, frame 31.4, render 31.4, painted 33.3, frame 34.6, render 34.6, painted 35.8, frame 39.4, render 39.4, painted 40.8, frame 42.0, render 42.1, painted 43.2, frame 46.3, render 46.3, painted 47.6, frame 51.7, render 51.7, painted 53.8, frame 55.9, render 56.0, painted 58.1, frame 60.0
+{"item":"rare-jewel-cobalt","pass":0,"n":44,"clean":true,"shown":true,"first":34.4,"readable":60.1,"last":80.3,"steps":4,"looks":221}
+  app: hotkey Ctrl + D
+  app: check: copied 11.9 ms, built 12.1 ms
+  app: steps: frame 13.9, render 13.9, painted 16.9, render 23.3, painted 24.5, frame 27.8, render 27.8, painted 28.9, frame 31.4, render 31.4, painted 32.6, frame 34.5, render 34.6, painted 35.8, frame 38.2, render 38.2, painted 39.3, frame 42.8, render 42.9, painted 44.0, frame 46.7, render 46.7, painted 47.8, frame 55.5, render 55.5, painted 56.9, frame 59.3
+{"item":"rare-murderous-eye-jewel","pass":0,"n":45,"clean":true,"shown":true,"first":30.5,"readable":46.9,"last":80.9,"steps":4,"looks":216}
+  app: hotkey Ctrl + D
+  app: check: copied 11.9 ms, built 12.1 ms
+  app: steps: frame 13.7, render 13.8, painted 16.0, render 24.6, painted 25.6, frame 30.4, render 30.5, painted 31.5, frame 34.0, render 34.0, painted 35.0, frame 39.3, render 39.3, painted 40.2, frame 41.3, render 41.3, painted 42.5, frame 46.2, render 46.2, painted 47.3, frame 50.3, render 50.3, painted 51.2, frame 57.9, render 57.9, painted 59.7, frame 61.4
+{"item":"rare-onyx-amulet-anointed","pass":0,"n":46,"clean":true,"shown":true,"first":29.9,"readable":50.6,"last":84.4,"steps":5,"looks":213}
+  app: hotkey Ctrl + D
+  app: check: copied 12.2 ms, built 12.6 ms
+  app: steps: frame 14.3, render 14.3, painted 17.4, render 22.6, painted 23.7, frame 27.0, render 27.0, painted 28.2, frame 30.7, render 30.7, painted 32.1, frame 34.9, render 34.9, painted 36.3, frame 38.6, render 38.6, painted 39.6, frame 42.6, render 42.6, painted 44.2, frame 48.0, render 48.1, painted 49.4, frame 51.5, render 51.5, painted 53.1, frame 56.6
+{"item":"rare-ring-fractured","pass":0,"n":47,"clean":true,"shown":true,"first":30.7,"readable":51.8,"last":80.9,"steps":5,"looks":212}
+  app: hotkey Ctrl + D
+  app: check: copied 14.3 ms, built 14.7 ms
+  app: steps: frame 16.9, render 16.9, painted 21.1, render 25.7, painted 27.1, frame 30.3, render 30.3, painted 31.8, frame 34.3, render 34.3, painted 35.9, frame 38.1, render 38.2, painted 39.5, frame 42.2, render 42.2, painted 43.4, frame 46.2, render 46.2, painted 47.6, frame 52.0, render 52.0, painted 53.1, frame 55.2, render 55.3, painted 56.8, frame 63.7
+{"item":"rare-ring","pass":0,"n":48,"clean":true,"shown":true,"first":34.2,"readable":59.4,"last":84.4,"steps":4,"looks":222}
+  app: hotkey Ctrl + D
+  app: check: copied 13.6 ms, built 14.1 ms
+  app: steps: frame 15.6, render 15.6, painted 24.0, render 27.8, painted 29.2, frame 33.5, render 33.5, painted 35.1, frame 35.9, render 35.9, painted 37.3, frame 37.8, render 37.9, painted 39.1, frame 41.7, render 41.7, painted 42.9, frame 46.4, render 46.5, painted 47.7, frame 50.2, render 50.3, painted 51.7, frame 55.1, render 55.1, painted 57.2, frame 59.8
+{"item":"rare-shield-fractured-res","pass":0,"n":49,"clean":true,"shown":true,"first":34.2,"readable":59.6,"last":84.4,"steps":4,"looks":223}
+  app: hotkey Ctrl + D
+  app: check: copied 12.7 ms, built 13.1 ms
+  app: steps: frame 14.9, render 14.9, painted 20.5, render 24.9, painted 26.6, frame 29.4, render 29.4, painted 31.4, frame 33.8, render 33.9, painted 36.6, frame 39.7, render 39.7, painted 44.3, frame 45.5, render 45.5, painted 47.9, frame 48.6, render 48.6, painted 51.0, frame 52.1, render 52.1, painted 54.6, frame 55.7, render 55.8, painted 58.7, frame 59.5
+{"item":"rare-sword-ele-chaos","pass":0,"n":50,"clean":true,"shown":true,"first":33.5,"readable":46.3,"last":92.3,"steps":6,"looks":221}
+  app: hotkey Ctrl + D
+  app: check: copied 12.6 ms, built 13.1 ms
+  app: steps: frame 14.8, render 14.8, painted 18.6, render 27.3, painted 28.8, frame 34.3, render 34.3, painted 36.2, frame 38.5, render 38.5, painted 39.9, frame 42.5, render 42.5, painted 43.8, frame 46.9, render 46.9, painted 48.1, frame 51.3, render 51.4, painted 53.0, frame 55.3, render 55.3, painted 57.0, frame 59.1, render 59.2, painted 61.1, frame 64.5
+{"item":"rare-sword-local-phys","pass":0,"n":51,"clean":true,"shown":true,"first":34.3,"readable":59.5,"last":80.2,"steps":4,"looks":216}
+  app: hotkey Ctrl + D
+  app: check: copied 12.8 ms, built 13.0 ms
+  app: steps: frame 15.0, render 15.0, painted 17.5, render 24.2, painted 25.1, frame 29.3, render 29.4, painted 30.3, frame 32.9, render 32.9, painted 33.6, frame 37.0, render 37.1, painted 38.3, frame 41.6, render 41.6, painted 42.7, frame 45.9, render 46.0, painted 47.1, frame 50.7, render 50.8, painted 52.1, frame 54.2, render 54.2, painted 55.2, frame 59.1
+{"item":"rare-unid-gloves","pass":0,"n":52,"clean":true,"shown":true,"first":28.7,"readable":41.8,"last":75.4,"steps":5,"looks":215}
+  app: hotkey Ctrl + D
+  app: check: copied 12.2 ms, built 12.6 ms
+  app: steps: frame 13.9, render 13.9, painted 16.6, render 24.9, painted 26.3, frame 30.0, render 30.0, painted 31.3, frame 34.3, render 34.3, painted 36.3, frame 38.2, render 38.2, painted 39.8, frame 42.5, render 42.5, painted 44.3, frame 47.6, render 47.7, painted 49.1, frame 51.3, render 51.3, painted 53.1, frame 55.2, render 55.2, painted 56.9, frame 59.3
+{"item":"rare-viridian-jewel","pass":0,"n":53,"clean":true,"shown":true,"first":29.6,"readable":38.4,"last":80.4,"steps":6,"looks":218}
+  app: hotkey Ctrl + D
+  app: check: copied 13.2 ms, built 13.3 ms
+  app: steps: frame 14.5, render 14.5, painted 15.5, render 22.9, painted 23.4, frame 28.5, render 28.6, painted 29.3, frame 31.7, render 31.7, painted 32.2, frame 34.8, render 34.9, painted 35.4, frame 37.9, render 37.9, painted 38.5, frame 41.8, render 41.9, painted 42.8, frame 46.9, render 47.0, painted 47.6, frame 50.6, render 50.7, painted 51.3, frame 56.4
+{"item":"scarab-ambush-containment-329","pass":0,"n":54,"clean":true,"shown":true,"first":21.7,"readable":47,"last":88.3,"steps":6,"looks":224}
+  app: hotkey Ctrl + D
+  app: check: copied 12.5 ms, built 12.6 ms
+  app: steps: frame 14.4, render 14.4, painted 15.9, render 22.6, painted 23.2, frame 28.6, render 28.7, painted 29.5, frame 32.5, render 32.6, painted 33.4, frame 37.0, render 37.1, painted 37.7, frame 41.2, render 41.2, painted 42.0, frame 47.7, render 47.8, painted 48.5, frame 49.4, render 49.4, painted 49.9, frame 53.6, render 53.6, painted 54.4, frame 59.2
+{"item":"ultimatum-cards","pass":0,"n":55,"clean":true,"shown":true,"first":24.4,"readable":37.2,"last":83,"steps":6,"looks":223}
+  app: hotkey Ctrl + D
+  app: check: copied 14.2 ms, built 14.4 ms
+  app: steps: frame 16.4, render 16.4, painted 17.3, render 24.2, painted 24.6, frame 30.2, render 30.2, painted 30.9, frame 34.4, render 34.4, painted 35.0, frame 37.6, render 37.6, painted 38.1, frame 41.4, render 41.5, painted 41.9, frame 45.4, render 45.4, painted 45.8, frame 50.2, render 50.2, painted 50.9, frame 54.3, render 54.3, painted 55.0, frame 59.6
+{"item":"ultimatum-currency","pass":0,"n":56,"clean":true,"shown":true,"first":25.4,"readable":54.6,"last":79.8,"steps":5,"looks":225}
+  app: hotkey Ctrl + D
+  app: check: copied 11.7 ms, built 11.8 ms
+  app: steps: frame 13.8, render 13.8, painted 15.1, render 21.2, painted 21.6, frame 27.8, render 27.8, painted 28.5, frame 31.0, render 31.1, painted 31.6, frame 36.0, render 36.1, painted 36.6, frame 39.8, render 39.9, painted 40.4, frame 44.7, render 44.8, painted 45.5, frame 50.0, render 50.1, painted 51.1, frame 52.6, render 52.7, painted 53.4, frame 57.9
+{"item":"ultimatum-unique","pass":0,"n":57,"clean":true,"shown":true,"first":23.5,"readable":40.1,"last":81.8,"steps":6,"looks":224}
+  app: hotkey Ctrl + D
+  app: check: copied 12.3 ms, built 12.5 ms
+  app: steps: frame 13.9, render 13.9, painted 16.7, render 21.4, painted 22.1, frame 27.9, render 27.9, painted 28.9, frame 32.4, render 32.4, painted 33.3, frame 36.5, render 36.6, painted 37.8, frame 40.6, render 40.7, painted 41.6, frame 45.4, render 45.5, painted 46.8, frame 48.8, render 48.9, painted 49.7, frame 54.2, render 54.3, painted 55.6, frame 57.3
+{"item":"unique-baleful-dominion","pass":0,"n":58,"clean":true,"shown":true,"first":27.9,"readable":40.7,"last":74.1,"steps":6,"looks":216}
+  app: hotkey Ctrl + D
+  app: check: copied 12.3 ms, built 12.6 ms
+  app: steps: frame 14.1, render 14.1, painted 17.8, render 22.0, painted 23.1, frame 28.4, render 28.5, painted 29.7, frame 32.5, render 32.6, painted 33.6, frame 36.1, render 36.1, painted 37.0, frame 41.0, render 41.0, painted 42.1, frame 45.4, render 45.4, painted 46.3, frame 49.6, render 49.6, painted 50.8, frame 54.8, render 54.8, painted 55.8, frame 57.9
+{"item":"unique-belt-catalysed","pass":0,"n":59,"clean":true,"shown":true,"first":28.6,"readable":45.7,"last":92,"steps":6,"looks":213}
+  app: hotkey Ctrl + D
+  app: check: copied 10.7 ms, built 10.9 ms
+  app: steps: frame 12.8, render 12.8, painted 15.3, render 23.0, painted 24.1, frame 28.7, render 28.8, painted 30.0, frame 33.2, render 33.2, painted 34.4, frame 37.2, render 37.2, painted 38.7, frame 41.6, render 41.7, painted 43.4, frame 45.2, render 45.2, painted 46.4, frame 50.0, render 50.1, painted 51.8, frame 54.1, render 54.1, painted 55.3, frame 58.3
+{"item":"unique-belt-twice-corrupted","pass":0,"n":60,"clean":true,"shown":true,"first":28.8,"readable":45.6,"last":78.8,"steps":5,"looks":216}
+  app: hotkey Ctrl + D
+  app: check: copied 12.6 ms, built 12.9 ms
+  app: steps: frame 14.2, render 14.2, painted 16.3, render 24.4, painted 25.3, frame 29.6, render 29.6, painted 30.7, frame 34.3, render 34.4, painted 35.3, frame 38.9, render 38.9, painted 39.9, frame 42.7, render 42.8, painted 44.0, frame 47.0, render 47.1, painted 48.5, frame 50.4, render 50.4, painted 51.8, frame 55.1, render 55.2, painted 56.2, frame 59.6
+{"item":"unique-brutal-restraint-330","pass":0,"n":61,"clean":true,"shown":true,"first":29.7,"readable":42.9,"last":80.3,"steps":5,"looks":220}
+  app: hotkey Ctrl + D
+  app: check: copied 11.7 ms, built 12.1 ms
+  app: steps: frame 13.7, render 13.7, painted 16.2, render 23.9, painted 25.1, frame 30.2, render 30.3, painted 31.4, frame 34.6, render 34.7, painted 35.7, frame 38.5, render 38.5, painted 40.1, frame 42.3, render 42.4, painted 43.5, frame 47.3, render 47.4, painted 48.5, frame 50.9, render 50.9, painted 51.9, frame 56.3, render 56.3, painted 58.0, frame 59.9
+{"item":"unique-bubonic-trail","pass":0,"n":62,"clean":true,"shown":true,"first":30,"readable":51,"last":76.9,"steps":5,"looks":222}
+  app: hotkey Ctrl + D
+  app: check: copied 12.8 ms, built 13.1 ms
+  app: steps: frame 14.5, render 14.5, painted 17.3, render 21.9, painted 22.8, frame 29.4, render 29.5, painted 30.9, frame 32.8, render 32.8, painted 33.7, frame 36.2, render 36.3, painted 37.5, frame 40.9, render 40.9, painted 41.7, frame 45.3, render 45.3, painted 46.6, frame 49.8, render 49.9, painted 50.9, frame 54.8, render 54.8, painted 56.1, frame 57.9
+{"item":"unique-carcass-jack-6l","pass":0,"n":63,"clean":true,"shown":true,"first":28.7,"readable":45.5,"last":83.1,"steps":5,"looks":195}
+  app: hotkey Ctrl + D
+  app: check: copied 12.1 ms, built 12.6 ms
+  app: steps: frame 14.1, render 14.1, painted 17.5, render 24.4, painted 26.1, frame 29.8, render 29.8, painted 31.3, frame 33.1, render 33.1, painted 34.4, frame 37.2, render 37.2, painted 38.8, frame 41.9, render 41.9, painted 43.1, frame 45.3, render 45.3, painted 46.7, frame 52.0, render 52.0, painted 53.8, frame 66.5, render 66.6, painted 67.8, frame 69.4
+{"item":"unique-carcass-jack-foulborn","pass":0,"n":64,"clean":true,"shown":true,"first":33.3,"readable":58.3,"last":91.9,"steps":5,"looks":208}
+  app: hotkey Ctrl + D
+  app: check: copied 18.9 ms, built 19.4 ms
+  app: steps: frame 22.7, render 22.7, painted 26.9, render 47.0, painted 48.1, frame 58.9, render 58.9, painted 60.2, frame 63.0, render 63.0, painted 64.7, frame 67.0, render 67.1, painted 68.6, frame 70.7, render 70.7, painted 72.0, frame 74.0, render 74.1, painted 75.7, frame 78.9, frame 82.7, frame 86.8
+{"item":"unique-dawnbreaker","pass":0,"n":65,"clean":true,"shown":true,"first":46.4,"readable":71.3,"last":83.2,"steps":3,"looks":198}
+  app: hotkey Ctrl + D
+  app: check: copied 13.0 ms, built 13.3 ms
+  app: steps: frame 15.5, render 15.5, painted 18.2, render 26.7, painted 27.5, frame 31.1, render 31.1, painted 31.9, frame 34.4, render 34.4, painted 35.8, frame 38.7, render 38.7, painted 39.7, frame 42.9, render 43.0, painted 44.4, frame 46.8, render 46.8, painted 48.1, frame 50.7, render 50.7, painted 51.9, frame 54.7, render 54.7, painted 55.5, frame 59.0
+{"item":"unique-ebers-unification-zwsp","pass":0,"n":66,"clean":true,"shown":true,"first":29.3,"readable":38.8,"last":79.9,"steps":6,"looks":228}
+  app: hotkey Ctrl + D
+  app: check: copied 12.5 ms, built 12.8 ms
+  app: steps: frame 14.8, render 14.8, painted 17.0, render 25.4, painted 26.4, frame 29.3, render 29.4, painted 31.0, frame 32.3, render 32.3, painted 33.2, frame 36.2, render 36.2, painted 36.8, frame 40.6, render 40.7, painted 41.5, frame 43.5, render 43.5, painted 44.4, frame 48.7, render 48.7, painted 49.5, frame 52.9, render 53.0, painted 54.3, frame 57.2
+{"item":"unique-forbidden-flame-unnatural-strength","pass":0,"n":67,"clean":true,"shown":true,"first":31.3,"readable":52.7,"last":81.4,"steps":5,"looks":221}
+  app: hotkey Ctrl + D
+  app: check: copied 12.3 ms, built 12.6 ms
+  app: steps: frame 14.4, render 14.4, painted 16.2, render 24.0, painted 24.8, frame 31.0, render 31.0, painted 32.5, frame 35.2, render 35.2, painted 36.0, frame 38.3, render 38.3, painted 39.0, frame 43.5, render 43.5, painted 44.4, frame 47.9, render 47.9, painted 49.6, frame 51.4, render 51.4, painted 52.3, frame 55.9, render 55.9, painted 57.1, frame 60.7
+{"item":"unique-forbidden-flesh-vile-bastion","pass":0,"n":68,"clean":true,"shown":true,"first":26.6,"readable":51.7,"last":81.4,"steps":5,"looks":223}
+  app: hotkey Ctrl + D
+  app: check: copied 12.2 ms, built 14.4 ms
+  app: steps: frame 14.9, render 15.0, painted 17.0, render 24.5, painted 25.4, frame 29.6, render 29.6, painted 30.7, frame 34.1, render 34.2, painted 35.1, frame 38.2, render 38.2, painted 39.4, frame 42.3, render 42.4, painted 43.6, frame 46.8, render 46.9, painted 48.0, frame 51.1, render 51.2, painted 52.3, frame 55.4, render 55.5, painted 56.8, frame 59.0
+{"item":"unique-glorious-vanity-historic","pass":0,"n":69,"clean":true,"shown":true,"first":29.8,"readable":47.1,"last":80.5,"steps":5,"looks":226}
+  app: hotkey Ctrl + D
+  app: check: copied 12.1 ms, built 12.4 ms
+  app: steps: frame 14.1, render 14.1, painted 15.7, render 22.8, painted 23.8, frame 29.6, render 29.6, painted 30.6, frame 33.3, render 33.3, painted 34.2, frame 38.1, render 38.2, painted 39.3, frame 41.1, render 41.2, painted 42.3, frame 46.2, render 46.3, painted 47.4, frame 50.5, render 50.6, painted 51.8, frame 54.0, render 54.0, painted 54.8, frame 59.1
+{"item":"unique-grand-spectrum-endurance","pass":0,"n":70,"clean":true,"shown":true,"first":29,"readable":46.5,"last":70.9,"steps":5,"looks":205}
+  app: hotkey Ctrl + D
+  app: check: copied 12.0 ms, built 12.2 ms
+  app: steps: frame 13.9, render 13.9, painted 15.3, render 22.7, painted 23.5, frame 32.1, render 32.1, painted 32.9, frame 34.3, render 34.4, painted 35.6, frame 38.4, render 38.4, painted 39.0, frame 42.0, render 42.0, painted 42.9, frame 46.7, render 46.8, painted 47.6, frame 51.4, render 51.5, painted 52.1, frame 54.5, render 54.6, painted 55.7, frame 59.7
+{"item":"unique-grand-spectrum-minion-crit","pass":0,"n":71,"clean":true,"shown":true,"first":25.8,"readable":51.5,"last":72,"steps":4,"looks":215}
+  app: hotkey Ctrl + D
+  app: check: copied 13.0 ms, built 13.2 ms
+  app: steps: frame 15.4, render 15.5, painted 17.6, render 24.3, painted 24.9, frame 27.1, render 27.1, painted 27.8, frame 30.0, render 30.0, painted 31.1, frame 32.7, render 32.8, painted 33.5, frame 36.1, render 36.1, painted 36.9, frame 40.0, render 40.0, painted 41.1, frame 45.4, render 45.5, painted 46.4, frame 49.4, render 49.5, painted 50.4, frame 53.4
+{"item":"unique-hale-negator","pass":0,"n":72,"clean":true,"shown":true,"first":27.9,"readable":49.5,"last":83,"steps":6,"looks":225}
+  app: hotkey Ctrl + D
+  app: check: copied 12.6 ms, built 12.8 ms
+  app: steps: frame 14.3, render 14.3, painted 15.6, render 23.8, painted 24.4, frame 29.6, render 29.7, painted 30.6, frame 34.3, render 34.3, painted 35.0, frame 37.9, render 38.0, painted 38.7, frame 42.3, render 42.3, painted 42.9, frame 48.0, render 48.0, painted 48.6, frame 50.3, render 50.4, painted 51.0, frame 55.3, render 55.3, painted 56.0, frame 60.2
+{"item":"unique-headhunter","pass":0,"n":73,"clean":true,"shown":true,"first":25.7,"readable":46.2,"last":72.1,"steps":4,"looks":225}
+  app: hotkey Ctrl + D
+  app: check: copied 12.4 ms, built 12.8 ms
+  app: steps: frame 15.3, render 15.3, painted 19.9, render 25.1, painted 26.4, frame 29.5, render 29.5, painted 30.7, frame 33.2, render 33.2, painted 34.5, frame 36.2, render 36.2, painted 37.9, frame 40.0, render 40.0, painted 41.4, frame 44.8, render 44.9, painted 46.8, frame 48.8, render 48.8, painted 50.4, frame 53.1, render 53.2, painted 54.7, frame 57.8
+{"item":"unique-impresence-fire","pass":0,"n":74,"clean":true,"shown":true,"first":31.8,"readable":49.1,"last":90.4,"steps":6,"looks":222}
+  app: hotkey Ctrl + D
+  app: check: copied 12.8 ms, built 13.2 ms
+  app: steps: frame 14.8, render 14.8, painted 17.1, render 24.8, painted 25.7, frame 29.8, render 29.8, painted 31.0, frame 34.2, render 34.2, painted 35.2, frame 38.4, render 38.5, painted 40.0, frame 42.2, render 42.3, painted 43.7, frame 47.1, render 47.2, painted 48.5, frame 50.2, render 50.3, painted 51.7, frame 55.9, render 55.9, painted 57.5, frame 59.1
+{"item":"unique-kaoms-heart-corrupted","pass":0,"n":75,"clean":true,"shown":true,"first":30,"readable":42.6,"last":71.8,"steps":4,"looks":224}
+  app: hotkey Ctrl + D
+  app: check: copied 12.5 ms, built 12.7 ms
+  app: steps: frame 14.0, render 14.0, painted 15.8, render 23.8, painted 24.9, frame 29.3, render 29.3, painted 30.4, frame 34.0, render 34.1, painted 34.9, frame 36.7, render 36.7, painted 37.5, frame 41.1, render 41.1, painted 42.2, frame 45.8, render 45.8, painted 46.4, frame 50.6, render 50.6, painted 51.4, frame 58.8, render 58.8, painted 60.1, frame 61.7
+{"item":"unique-kaoms-heart-foulborn","pass":0,"n":76,"clean":true,"shown":true,"first":33.5,"readable":50,"last":75.1,"steps":4,"looks":218}
+  app: hotkey Ctrl + D
+  app: check: copied 12.0 ms, built 12.4 ms
+  app: steps: frame 13.8, render 13.9, painted 16.2, render 23.7, painted 24.8, frame 29.4, render 29.4, painted 30.5, frame 33.2, render 33.2, painted 34.2, frame 37.3, render 37.3, painted 38.5, frame 41.0, render 41.0, painted 42.6, frame 45.9, render 46.0, painted 47.1, frame 50.3, render 50.3, painted 51.7, frame 53.9, render 53.9, painted 55.1, frame 58.9
+{"item":"unique-kaoms-heart","pass":0,"n":77,"clean":true,"shown":true,"first":29.2,"readable":46.3,"last":75.2,"steps":4,"looks":219}
+  app: hotkey Ctrl + D
+  app: check: copied 11.9 ms, built 12.2 ms
+  app: steps: frame 13.5, render 13.5, painted 16.2, render 23.0, painted 24.0, frame 30.1, render 30.2, painted 31.3, frame 34.0, render 34.0, painted 34.9, frame 37.5, render 37.5, painted 38.3, frame 42.1, render 42.1, painted 42.9, frame 45.9, render 45.9, painted 46.8, frame 50.4, render 50.5, painted 51.2, frame 55.8, render 55.9, painted 57.0, frame 63.1
+{"item":"unique-mageblood-4-flasks","pass":0,"n":78,"clean":true,"shown":true,"first":29.9,"readable":54.5,"last":80.3,"steps":4,"looks":207}
+  app: hotkey Ctrl + D
+  app: check: copied 12.5 ms, built 12.8 ms
+  app: steps: frame 15.2, render 15.2, painted 17.4, render 23.5, painted 24.2, frame 27.7, render 27.8, painted 28.5, frame 31.5, render 31.6, painted 32.6, frame 35.2, render 35.2, painted 36.0, frame 39.9, render 39.9, painted 40.6, frame 44.4, render 44.4, painted 45.2, frame 50.2, render 50.2, painted 51.0, frame 54.2, render 54.2, painted 54.8, frame 57.1
+{"item":"unique-mageblood-5-flasks","pass":0,"n":79,"clean":true,"shown":true,"first":27.7,"readable":44.1,"last":85.8,"steps":6,"looks":222}
+  app: hotkey Ctrl + D
+  app: check: copied 20.7 ms, built 21.3 ms
+  app: steps: frame 21.9, render 21.9, painted 24.2, render 29.5, painted 30.5, frame 34.4, render 34.5, painted 35.8, frame 38.3, render 38.3, painted 39.4, frame 42.2, render 42.2, painted 43.7, frame 46.7, render 46.7, painted 47.9, frame 50.8, render 50.9, painted 52.1, frame 55.4, render 55.4, painted 56.7, frame 59.3, render 59.3, painted 60.9, frame 63.7
+{"item":"unique-mageblood-unid","pass":0,"n":80,"clean":true,"shown":true,"first":38.6,"readable":46.8,"last":89.1,"steps":6,"looks":205}
+  app: hotkey Ctrl + D
+  app: check: copied 12.7 ms, built 13.0 ms
+  app: steps: frame 14.6, render 14.6, painted 16.0, render 21.5, painted 22.1, frame 26.9, render 26.9, painted 27.9, frame 29.3, render 29.3, painted 30.0, frame 34.1, render 34.2, painted 35.1, frame 38.0, render 38.1, painted 39.4, frame 42.1, render 42.1, painted 43.1, frame 46.7, render 46.8, painted 47.8, frame 50.8, render 50.8, painted 52.1, frame 55.3
+{"item":"unique-prismweave","pass":0,"n":81,"clean":true,"shown":true,"first":25.6,"readable":38.5,"last":72,"steps":5,"looks":214}
+  app: hotkey Ctrl + D
+  app: check: copied 12.4 ms, built 12.7 ms
+  app: steps: frame 14.2, render 14.2, painted 17.3, render 24.0, painted 25.0, frame 29.2, render 29.2, painted 30.3, frame 32.7, render 32.7, painted 33.8, frame 37.0, render 37.1, painted 38.2, frame 41.7, render 41.8, painted 43.0, frame 45.6, render 45.7, painted 47.2, frame 50.2, render 50.2, painted 51.3, frame 54.4, render 54.4, painted 55.9, frame 58.1
+{"item":"unique-skin-of-the-lords","pass":0,"n":82,"clean":true,"shown":true,"first":28.6,"readable":41.7,"last":79,"steps":5,"looks":225}
+  app: hotkey Ctrl + D
+  app: check: copied 13.1 ms, built 13.4 ms
+  app: steps: frame 15.2, render 15.2, painted 16.9, render 22.4, painted 23.3, frame 29.2, render 29.2, painted 30.3, frame 34.8, render 34.8, painted 35.8, frame 36.9, render 36.9, painted 37.6, frame 41.7, render 41.8, painted 42.7, frame 45.6, render 45.7, painted 46.8, frame 50.8, render 50.8, painted 52.2, frame 54.9, render 54.9, painted 55.9, frame 59.1
+{"item":"unique-three-step-assault","pass":0,"n":83,"clean":true,"shown":true,"first":25.3,"readable":42,"last":83.9,"steps":6,"looks":223}
+  app: hotkey Ctrl + D
+  app: check: copied 11.8 ms, built 12.0 ms
+  app: steps: frame 14.1, render 14.1, painted 16.5, render 23.1, painted 24.0, frame 27.2, render 27.2, painted 28.2, frame 31.2, render 31.2, painted 32.5, frame 35.0, render 35.0, painted 36.0, frame 38.1, render 38.2, painted 39.1, frame 43.1, render 43.1, painted 43.8, frame 46.9, render 46.9, painted 47.7, frame 55.2, render 55.2, painted 56.4, frame 58.8
+{"item":"unique-watchers-eye","pass":0,"n":84,"clean":true,"shown":true,"first":31.1,"readable":47.2,"last":77,"steps":4,"looks":219}
+  app: hotkey Ctrl + D
+  app: check: copied 12.7 ms, built 12.8 ms
+  app: steps: frame 14.7, render 14.8, painted 16.5, render 24.9, painted 25.5, frame 28.2, render 28.3, painted 28.9, frame 31.1, render 31.1, painted 32.1, frame 34.8, render 34.8, painted 35.4, frame 39.3, render 39.3, painted 39.9, frame 43.2, render 43.3, painted 43.9, frame 47.7, render 47.7, painted 48.6, frame 52.1, render 52.1, painted 53.1, frame 56.8
+{"item":"unique-will-of-uul-netol","pass":0,"n":85,"clean":true,"shown":true,"first":26.8,"readable":43.5,"last":68.6,"steps":4,"looks":223}
+  app: hotkey Ctrl + D
+  app: check: copied 12.5 ms, built 13.0 ms
+  app: steps: frame 14.3, render 14.4, painted 16.9, render 25.7, painted 26.6, frame 30.1, render 30.2, painted 31.1, frame 33.2, render 33.2, painted 34.3, frame 36.6, render 36.6, painted 37.3, frame 41.4, render 41.5, painted 42.3, frame 45.4, render 45.5, painted 46.3, frame 50.1, render 50.2, painted 51.5, frame 54.9, render 54.9, painted 55.7, frame 59.0
+{"item":"viscera-ghostly-claw","pass":0,"n":86,"clean":true,"shown":true,"first":28.9,"readable":45.6,"last":79.7,"steps":5,"looks":225}
+  app: hotkey Ctrl + D
+  app: check: copied 13.5 ms, built 13.8 ms
+  app: steps: frame 15.0, render 15.1, painted 17.0, render 24.9, painted 26.0, frame 31.4, render 31.4, painted 32.8, frame 34.3, render 34.3, painted 35.1, frame 38.2, render 38.2, painted 39.1, frame 42.3, render 42.3, painted 43.1, frame 46.3, render 46.3, painted 47.1, frame 51.2, render 51.3, painted 52.1, frame 55.1, render 55.1, painted 56.1, frame 60.4
+{"item":"viscera-greater-skeletal-leg","pass":0,"n":87,"clean":true,"shown":true,"first":30.4,"readable":42.7,"last":80.7,"steps":6,"looks":228}
+  app: hotkey Ctrl + D
+  app: check: copied 12.9 ms, built 13.1 ms
+  app: steps: frame 14.9, render 14.9, painted 16.6, render 22.3, painted 23.2, frame 29.5, render 29.6, painted 30.5, frame 33.2, render 33.3, painted 33.9, frame 36.7, render 36.7, painted 37.9, frame 41.0, render 41.0, painted 41.6, frame 45.5, render 45.6, painted 46.3, frame 50.0, render 50.0, painted 51.2, frame 54.0, render 54.0, painted 54.9, frame 59.0
+{"item":"viscera-lesser-skeletal-leg","pass":0,"n":88,"clean":true,"shown":true,"first":29.2,"readable":46,"last":71.5,"steps":5,"looks":213}
+  app: hotkey Ctrl + D
+  app: check: copied 12.6 ms, built 12.8 ms
+  app: steps: frame 14.6, render 14.6, painted 16.2, render 24.7, painted 25.6, frame 30.9, render 30.9, painted 31.7, frame 34.1, render 34.1, painted 34.9, frame 37.8, render 37.9, painted 38.5, frame 42.7, render 42.7, painted 43.4, frame 46.5, render 46.5, painted 47.3, frame 51.2, render 51.3, painted 52.5, frame 54.7, render 54.8, painted 55.6, frame 59.7
+{"item":"viscera-mavens-orrery","pass":0,"n":89,"clean":true,"shown":true,"first":30,"readable":46.7,"last":72,"steps":4,"looks":210}
+  app: hotkey Ctrl + D
+  app: check: copied 12.0 ms, built 12.2 ms
+  app: steps: frame 13.8, render 13.8, painted 15.8, render 23.6, painted 24.6, frame 29.9, render 29.9, painted 31.2, frame 34.9, render 34.9, painted 35.9, frame 38.9, render 39.0, painted 40.4, frame 42.6, render 42.6, painted 43.9, frame 47.4, render 47.5, painted 48.7, frame 51.8, render 51.8, painted 53.1, frame 55.4, render 55.5, painted 56.8, frame 60.4
+{"item":"viscera-molten-core","pass":0,"n":90,"clean":true,"shown":true,"first":25.8,"readable":39.1,"last":71.7,"steps":5,"looks":225}
+memory: 7 processes, working set 230 MB, private 237 MB
+{"memory":"after","working":230,"private":237}

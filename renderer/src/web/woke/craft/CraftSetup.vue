@@ -43,7 +43,7 @@
     </template>
     </template>
     <button class="w-btn" :class="$style.reset" :disabled="!item.corrupted" title="As it was before it was corrupted. A copied item: its corruption's own lines come off" data-craft-uncorrupt @click="emit('uncorrupt')">Uncorrupt</button>
-    <button class="w-icon-btn" :disabled="!canReset || (item.rarity === 'normal' && !item.corrupted && !item.mods.some(m => !m.fractured))" title="Back to white: takes every mod off but fractured ones, and any corruption" aria-label="Back to white" data-craft-white @click="emit('white')"><i class="fas fa-eraser" /></button>
+    <button class="w-icon-btn" :disabled="!canReset || (item.rarity === 'normal' && !item.corrupted && !item.mods.length)" title="Back to white: takes every mod off, and any corruption" aria-label="Back to white" data-craft-white @click="emit('white')"><i class="fas fa-eraser" /></button>
   </div>
 </template>
 

@@ -1,0 +1,34 @@
+[package]
+name = "woke-campaign"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-base = { path = "../base" }
+woke-background = { path = "../background" }
+woke-clock = { path = "../clock" }
+woke-core = { path = "../core" }
+woke-dock = { path = "../dock" }
+woke-net = { path = "../net" }
+woke-on-tree = { path = "../on-tree" }
+woke-pob = { path = "../pob" }
+woke-search-rows = { path = "../search-rows" }
+woke-feature = { path = "../feature" }
+woke-settings = { path = "../settings" }
+woke-ui = { path = "../ui" }
+woke-window = { path = "../window" }
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+indexmap = { version = "2", features = ["serde"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+flate2 = "1"
+woke-pages = { path = "../pages" }
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
+image = "0.25"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_renderer_wgpu = { version = "=0.3.0", default-features = false, features = ["test-support"] }

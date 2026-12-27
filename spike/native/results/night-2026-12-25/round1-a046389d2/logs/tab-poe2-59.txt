@@ -1,0 +1,40 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 11716 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke looks 2" --listen=127.0.0.1:57544
+   0.69    app: marks say {}
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tab-poe2-59-71\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke looks 2
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tab-poe2-59-71\user\Documents\My Games\Path of Exile 2
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: tab: listening on port 57544
+   0.69    app: info [personal] stash reader on.
+   0.70    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   0.70    app: data: read in 7.5 ms
+   0.72    app: overlay where {"areas":[["row-grip",[923,917,22,40]],["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]]]}
+   0.72    app: dock where {"areas":[["icon whats-new",[953,916,43,44]]],"words":[]}
+   0.72    app: ready
+   0.72    app: hotkeys taken: Alt + G
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   0.73    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.75    app: league: Standard
+   1.15    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tab-poe2-59-71\user\Documents\My Games\Path of Exile 2
+   1.15    app: hotkeys taken: Alt + G
+   1.28    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.28    app: dock where {"areas":[["icon toolkit",[1248,1325,43,43]],["icon whats-new",[1299,1325,43,43]]],"words":[]}
+   1.58  did front true
+   2.67    app: tools: none open, the browser window rests
+   2.67    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tab-poe2-59-71\user\Documents\My Games\Path of Exile 2
+   2.67    app: hotkeys taken: Alt + G
+   4.11  did browser up
+   5.26    app: warn [settings] Log keys stays off: this tab is from before the app started again. The rest was saved.
+   5.26    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tab-poe2-59-71\user\Documents\My Games\Path of Exile 2
+   5.26    app: hotkeys taken: Alt + G
+   5.28    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tab-poe2-59-71\user\Documents\My Games\Path of Exile 2
+   5.28    app: hotkeys taken: Alt + G
+   5.28    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\tab-poe2-59-71\user\Documents\My Games\Path of Exile 2
+   5.28    app: hotkeys taken: Alt + G
+   9.91  did browser 
+  10.23  ## left keys=[] clipboard=untouched

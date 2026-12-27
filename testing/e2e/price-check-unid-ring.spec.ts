@@ -51,6 +51,7 @@ async function routeNinja (overlay: Overlay, game: Game) {
 for (const game of ['poe1', 'poe2'] as const) {
   for (const where of ['chat', 'slot'] as const) {
     test(`${game}: an unidentified Original Sin in a ${where === 'chat' ? 'chat link: nothing highlighted' : 'slot: first and highlighted'}, not picked`, async ({ overlay, fakeApp }) => {
+      test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws the price check, and guesses by art itself (crates/panel)')
       const files = art(game)
       expect(files.size).toBe(icons[game].length)
       fakeApp.site.reply = (url) => files.has(url) ? { status: 200, body: fs.readFileSync(files.get(url)!) } : null

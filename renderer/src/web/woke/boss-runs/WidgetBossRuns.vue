@@ -327,6 +327,7 @@ import { ESTIMATE_SOURCE_LABEL, estimateUrl } from './estimates'
 import { useTradePrices } from '../shared/unid-prices'
 import { usePoeninja } from '@/web/background/Prices'
 import { divineRate } from '../shared/price-row'
+import { fillTool } from '../shared/fill-defaults'
 import { isPoe2Data } from '@/assets/data'
 import { gamePrefs } from './game-prefs'
 import type { Poe2BossRuns } from './poe2/runtime'
@@ -340,24 +341,23 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Boss runs'
-  props.config.anchor = popupAnchor()
-  props.config.selected = BOSSES[0].id
-  props.config.sort = 'hour'
-  props.config.tier = 'all'
-  props.config.runSeconds = {}
-  props.config.rates = {}
-  props.config.extraDrops = {}
-  props.config.kills = {}
-  props.config.ownEntry = false
-  props.config.plannedRuns = 0
-  props.config.dropToggles = {}
-  props.config.priceModes = {}
-  props.config.customPrices = {}
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Boss runs'
+  w.anchor = popupAnchor()
+  w.selected = BOSSES[0].id
+  w.sort = 'hour'
+  w.tier = 'all'
+  w.runSeconds = {}
+  w.rates = {}
+  w.extraDrops = {}
+  w.kills = {}
+  w.ownEntry = false
+  w.plannedRuns = 0
+  w.dropToggles = {}
+  w.priceModes = {}
+  w.customPrices = {}
+})) wm.show(props.config.wmId)
 // Fields added after the first version of this widget.
 props.config.plannedRuns ??= 0
 props.config.dropToggles ??= {}

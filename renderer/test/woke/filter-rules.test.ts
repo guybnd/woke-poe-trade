@@ -106,7 +106,7 @@ describe('the rule builder', () => {
 describe('presets', () => {
   const all: Presets = {
     cheapCurrency: { on: true, chaos: 5 },
-    chancing: { on: true, div: 2, off: [], extra: [] },
+    chancing: { on: true, div: 2, chase: 50, off: [], extra: [] },
     chaosRecipe: { on: true, slots: RECIPE_SLOTS.map(s => s.key) },
     clusterPrices: { on: true, top: 100, good: 15, pins: {} },
     quiet: { on: true, keepTiers: 2 },

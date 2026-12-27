@@ -79,7 +79,7 @@ async function checkChips (overlay: Overlay, label: string) {
 for (const art of ['poe1', 'poe2']) {
   test(`PoE 1 magic ring, ${art} look: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
     await fakeTrade(overlay.page)
-    await overlay.page.addInitScript(a => { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) }, art)
+    await overlay.page.addInitScript(a => { try { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) } catch {} }, art)
     await overlay.boot()
     await overlay.copyItem('items/magic-ring.txt')
     await checkChips(overlay, `poe1 in ${art} look`)
@@ -87,7 +87,7 @@ for (const art of ['poe1', 'poe2']) {
 
   test(`PoE 2 magic ring, ${art} look: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
     await fakeTrade(overlay.page)
-    await overlay.page.addInitScript(a => { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) }, art)
+    await overlay.page.addInitScript(a => { try { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) } catch {} }, art)
     await overlay.boot({ game: 'poe2' })
     await overlay.copyItem('poe2/MagicRingLifeCast.txt')
     await checkChips(overlay, `poe2 in ${art} look`)

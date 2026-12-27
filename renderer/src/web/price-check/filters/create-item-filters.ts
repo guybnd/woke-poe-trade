@@ -10,6 +10,7 @@ import { SPECIAL_SUPPORT_GEM } from '@/web/woke/shared/gem-ninja-name'
 import { tradeTag } from '../trade/common'
 import { CATEGORY_TO_TRADE_ID, VISCERA_SLOT_TRADE_ID } from '../trade/trade-ids'
 import type { FilterNumeric, ItemFilters } from './interfaces'
+import { waystoneTier } from './waystone-tier'
 
 export interface CreateOptions {
   league: string
@@ -246,7 +247,8 @@ function gearChips (item: ParsedItem, opts: CreateOptions): Chips {
     unidentified: item.isUnidentified ? { value: true, disabled: !isUnique }
       : item.unidUnticked ? { value: true, disabled: true }
         : undefined,
-    veiled: item.isVeiled
+    // PoE 2 has no veiled mods to name: its rows count the unrevealed ones (affix-slots.ts).
+    veiled: item.isVeiled && !isPoe2Data()
       ? { statRefs: item.statsByType.filter(calc => calc.type === ModifierType.Veiled).map(calc => calc.stat.ref), disabled: false }
       : undefined,
     foulborn: isUnique ? { value: Boolean(item.isFoulborn) } : undefined,
@@ -254,7 +256,10 @@ function gearChips (item: ParsedItem, opts: CreateOptions): Chips {
   }
 }
 
-function mapChips ({ info, mapCompletionReward: reward, mapTier }: ParsedItem): Chips {
+function mapChips (item: ParsedItem): Chips {
+  const { info, mapCompletionReward: reward } = item
+  // A magic waystone's own name hides the tier ("Waystone (Tier 2) of Smothering"): its base has it.
+  const mapTier = item.mapTier ?? waystoneTier(info.refName)
   const blighted = { 'Map': false, 'Blighted Map': 'Blighted', 'Blight-ravaged Map': 'Blight-ravaged' } as const
   return {
     mapBlighted: info.refName in blighted ? { value: blighted[info.refName as keyof typeof blighted] } : undefined,

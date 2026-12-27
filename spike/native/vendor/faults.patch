@@ -1,0 +1,635 @@
+--- a/vendor/gpui/Cargo.toml
++++ b/vendor/gpui/Cargo.toml
+@@ -88,202 +88,6 @@
+ name = "gpui"
+ path = "src/gpui.rs"
+ 
+-[[example]]
+-name = "a11y"
+-path = "examples/a11y.rs"
+-
+-[[example]]
+-name = "active_state_bug"
+-path = "examples/active_state_bug.rs"
+-
+-[[example]]
+-name = "anchor"
+-path = "examples/anchor.rs"
+-
+-[[example]]
+-name = "animation"
+-path = "examples/animation.rs"
+-
+-[[example]]
+-name = "data_table"
+-path = "examples/data_table.rs"
+-
+-[[example]]
+-name = "drag_drop"
+-path = "examples/drag_drop.rs"
+-
+-[[example]]
+-name = "focus_visible"
+-path = "examples/focus_visible.rs"
+-
+-[[example]]
+-name = "gif_viewer"
+-path = "examples/gif_viewer.rs"
+-
+-[[example]]
+-name = "gradient"
+-path = "examples/gradient.rs"
+-
+-[[example]]
+-name = "grid_layout"
+-path = "examples/grid_layout.rs"
+-
+-[[example]]
+-name = "hello_world"
+-path = "examples/hello_world.rs"
+-
+-[[example]]
+-name = "image"
+-path = "examples/image/image.rs"
+-
+-[[example]]
+-name = "image_gallery"
+-path = "examples/image_gallery.rs"
+-
+-[[example]]
+-name = "image_loading"
+-path = "examples/image_loading.rs"
+-
+-[[example]]
+-name = "input"
+-path = "examples/input.rs"
+-
+-[[example]]
+-name = "layer_shell"
+-path = "examples/layer_shell.rs"
+-
+-[[example]]
+-name = "list_example"
+-path = "examples/list_example.rs"
+-
+-[[example]]
+-name = "mouse_pressure"
+-path = "examples/mouse_pressure.rs"
+-
+-[[example]]
+-name = "move_entity_between_windows"
+-path = "examples/move_entity_between_windows.rs"
+-
+-[[example]]
+-name = "native_view"
+-path = "examples/native_view.rs"
+-
+-[[example]]
+-name = "native_view_appkit_field"
+-path = "examples/native_view_appkit_field.rs"
+-
+-[[example]]
+-name = "on_window_close_quit"
+-path = "examples/on_window_close_quit.rs"
+-
+-[[example]]
+-name = "opacity"
+-path = "examples/opacity.rs"
+-
+-[[example]]
+-name = "ownership_post"
+-path = "examples/ownership_post.rs"
+-
+-[[example]]
+-name = "painting"
+-path = "examples/painting.rs"
+-
+-[[example]]
+-name = "paths_bench"
+-path = "examples/paths_bench.rs"
+-
+-[[example]]
+-name = "pattern"
+-path = "examples/pattern.rs"
+-
+-[[example]]
+-name = "popover"
+-path = "examples/popover.rs"
+-
+-[[example]]
+-name = "scrollable"
+-path = "examples/scrollable.rs"
+-
+-[[example]]
+-name = "set_menus"
+-path = "examples/set_menus.rs"
+-
+-[[example]]
+-name = "shadow"
+-path = "examples/shadow.rs"
+-
+-[[example]]
+-name = "svg"
+-path = "examples/svg/svg.rs"
+-
+-[[example]]
+-name = "svg_animation"
+-path = "examples/svg_animation.rs"
+-
+-[[example]]
+-name = "system_notifications"
+-path = "examples/system_notifications.rs"
+-
+-[[example]]
+-name = "tab_stop"
+-path = "examples/tab_stop.rs"
+-
+-[[example]]
+-name = "testing"
+-path = "examples/testing.rs"
+-
+-[[example]]
+-name = "text"
+-path = "examples/text.rs"
+-
+-[[example]]
+-name = "text_layout"
+-path = "examples/text_layout.rs"
+-
+-[[example]]
+-name = "text_wrapper"
+-path = "examples/text_wrapper.rs"
+-
+-[[example]]
+-name = "toggle_headless"
+-path = "examples/toggle_headless.rs"
+-
+-[[example]]
+-name = "tree"
+-path = "examples/tree.rs"
+-
+-[[example]]
+-name = "uniform_list"
+-path = "examples/uniform_list.rs"
+-
+-[[example]]
+-name = "view_example"
+-path = "examples/view_example/view_example_main.rs"
+-
+-[[example]]
+-name = "window"
+-path = "examples/window.rs"
+-
+-[[example]]
+-name = "window_movable"
+-path = "examples/window_movable.rs"
+-
+-[[example]]
+-name = "window_positioning"
+-path = "examples/window_positioning.rs"
+-
+-[[example]]
+-name = "window_shadow"
+-path = "examples/window_shadow.rs"
+-
+-[[test]]
+-name = "action_macros"
+-path = "tests/action_macros.rs"
+-
+-[[test]]
+-name = "eq_hash"
+-path = "tests/eq_hash.rs"
+-
+ [dependencies.accesskit]
+ version = "0.24.0"
+ features = ["enumn"]
+--- a/vendor/gpui/src/app/context.rs
++++ b/vendor/gpui/src/app/context.rs
+@@ -934,5 +934,10 @@
+     cx: &mut App,
+     listener: &dyn Fn(&mut T, &mut Window, &mut Context<T>),
+ ) {
+-    view.update(cx, |view, cx| listener(view, window, cx)).ok();
++    let done = view.update(cx, |view, cx| {
++        crate::fault::caught(|| listener(view, window, cx)).is_some()
++    });
++    if matches!(done, Ok(false)) {
++        window.refresh();
++    }
+ }
+--- a/vendor/gpui/src/app.rs
++++ b/vendor/gpui/src/app.rs
+@@ -1557,9 +1557,7 @@
+     #[inline(always)]
+     pub(crate) fn update<R>(&mut self, update: impl FnOnce(&mut Self) -> R) -> R {
+         self.start_update();
+-        let result = update(self);
+-        self.finish_update();
+-        result
++        crate::fault::and_then_always(self, update, Self::finish_update)
+     }
+ 
+     pub(crate) fn start_update(&mut self) {
+@@ -1569,7 +1567,12 @@
+     #[inline(never)]
+     pub(crate) fn finish_update(&mut self) {
+         if self.pending_updates == 1 {
+-            self.flush_effects();
++            // One that panics costs only itself.
++            for _ in 0..100 {
++                if crate::fault::caught(|| self.flush_effects()).is_some() {
++                    break;
++                }
++            }
+         }
+         self.pending_updates -= 1;
+     }
+@@ -2528,7 +2531,9 @@
+ 
+         self.observers
+             .clone()
+-            .retain(&emitter, |handler| handler(self));
++            .retain(&emitter, |handler| {
++                crate::fault::caught(|| handler(self)).unwrap_or(true)
++            });
+     }
+ 
+     fn apply_emit_effect(&mut self, emitter: EntityId, event_type: TypeId, event: &dyn Any) {
+@@ -2536,7 +2541,7 @@
+             .clone()
+             .retain(&emitter, |(stored_type, handler)| {
+                 if *stored_type == event_type {
+-                    handler(event, self)
++                    crate::fault::caught(|| handler(event, self)).unwrap_or(true)
+                 } else {
+                     true
+                 }
+@@ -2556,7 +2561,9 @@
+         self.pending_global_notifications.remove(&type_id);
+         self.global_observers
+             .clone()
+-            .retain(&type_id, |observer| observer(self));
++            .retain(&type_id, |observer| {
++                crate::fault::caught(|| observer(self)).unwrap_or(true)
++            });
+     }
+ 
+     fn apply_defer_effect(&mut self, callback: Box<dyn FnOnce(&mut Self) + 'static>) {
+@@ -3552,7 +3559,11 @@
+                 display_id: window.display_id(),
+                 pending_image_drops: Vec::new(),
+             });
+-            update(Some((root_view, &mut window, cx)));
++            let depth = cx.window_update_stack.len();
++            if crate::fault::caught(|| update(Some((root_view, &mut window, cx)))).is_none() {
++                cx.window_update_stack.truncate(depth);
++                window.refresh();
++            }
+             if let Some(entry) = cx.window_update_stack.pop() {
+                 for image in entry.pending_image_drops {
+                     window.drop_image(image).log_err();
+@@ -3609,9 +3620,18 @@
+         update: &mut dyn FnMut(&mut dyn Any, &mut App),
+     ) {
+         self.update(|cx| {
+-            let mut lease = cx.entities.lease_erased(handle, entity_type);
+-            update(lease.entity.as_deref_mut().unwrap(), cx);
+-            cx.entities.end_lease_erased(handle.entity_id, lease);
++            let lease = cx.entities.lease_erased(handle, entity_type);
++            // Without its entity every later use of it would panic too.
++            crate::fault::and_then_always(
++                &mut (cx, Some(lease)),
++                |(cx, lease)| {
++                    let entity = lease.as_mut().unwrap().entity.as_deref_mut().unwrap();
++                    update(entity, cx);
++                },
++                |(cx, lease)| {
++                    cx.entities.end_lease_erased(handle.entity_id, lease.take().unwrap());
++                },
++            );
+         });
+     }
+ 
+--- a/vendor/gpui/src/elements/canvas.rs
++++ b/vendor/gpui/src/elements/canvas.rs
+@@ -60,7 +60,8 @@
+         window: &mut Window,
+         cx: &mut App,
+     ) -> Option<T> {
+-        Some(self.prepaint.take().unwrap()(bounds, window, cx))
++        let prepaint = self.prepaint.take().unwrap();
++        window.caught(cx, |window, cx| prepaint(bounds, window, cx))
+     }
+ 
+     fn paint(
+@@ -73,9 +74,12 @@
+         window: &mut Window,
+         cx: &mut App,
+     ) {
+-        let prepaint = prepaint.take().unwrap();
++        let Some(prepaint) = prepaint.take() else {
++            return;
++        };
+         style.paint(bounds, window, cx, |window, cx| {
+-            (self.paint.take().unwrap())(bounds, prepaint, window, cx)
++            let paint = self.paint.take().unwrap();
++            window.caught(cx, |window, cx| paint(bounds, prepaint, window, cx));
+         });
+     }
+ }
+--- a/vendor/gpui/src/fault.rs
++++ b/vendor/gpui/src/fault.rs
+@@ -0,0 +1,153 @@
++//! Not in the published crate: a panic costs the part it happened in, not the app.
++//!
++//! Where it is caught: a view's render, a canvas' callbacks, a listener, an
++//! observer or subscriber, a deferred call, a task (the platform's dispatcher)
++//! and, for the rest, the whole window update. The panic hook has run by then,
++//! so a report is written either way. Out of the middle of a draw nothing is
++//! caught: the window's state is half built, so the app ends there.
++use crate::{AnyElement, App, Context, IntoElement, ParentElement, Styled, Window, div};
++use std::cell::Cell;
++use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
++
++/// Draws what stands in for a part that couldn't be drawn.
++pub type FaultView = fn(&mut Window, &mut App) -> AnyElement;
++
++thread_local! {
++    static VIEW: Cell<Option<FaultView>> = const { Cell::new(None) };
++}
++
++/// Sets what is drawn in place of a view whose render panicked.
++pub fn set_fault_view(view: FaultView) {
++    VIEW.set(Some(view));
++}
++
++/// Runs `f`; `None` when it panicked.
++pub fn caught<R>(f: impl FnOnce() -> R) -> Option<R> {
++    catch_unwind(AssertUnwindSafe(f)).ok()
++}
++
++/// Runs `f` and then `after`, also when `f` panicked: the panic goes on from there.
++pub(crate) fn and_then_always<A, R>(
++    state: &mut A,
++    f: impl FnOnce(&mut A) -> R,
++    after: impl FnOnce(&mut A),
++) -> R {
++    let result = catch_unwind(AssertUnwindSafe(|| f(state)));
++    after(state);
++    match result {
++        Ok(result) => result,
++        Err(panic) => resume_unwind(panic),
++    }
++}
++
++/// Ends the app when a panic leaves the middle of a draw.
++pub(crate) struct WholeDraw;
++
++impl Drop for WholeDraw {
++    fn drop(&mut self) {
++        if std::thread::panicking() {
++            std::process::abort()
++        }
++    }
++}
++
++/// How deep the window's stacks were.
++struct Depths {
++    ids: usize,
++    texts: usize,
++    offsets: usize,
++    masks: usize,
++    images: usize,
++    opacity: f32,
++    layers: usize,
++}
++
++impl Window {
++    fn depths(&self) -> Depths {
++        Depths {
++            ids: self.element_id_stack.len(),
++            texts: self.text_style_stack.len(),
++            offsets: self.element_offset_stack.len(),
++            masks: self.content_mask_stack.len(),
++            images: self.image_cache_stack.len(),
++            opacity: self.element_opacity,
++            layers: self.next_frame.scene.open_layers(),
++        }
++    }
++
++    fn back_to(&mut self, was: Depths) {
++        self.element_id_stack.truncate(was.ids);
++        self.text_style_stack.truncate(was.texts);
++        self.element_offset_stack.truncate(was.offsets);
++        self.content_mask_stack.truncate(was.masks);
++        self.image_cache_stack.truncate(was.images);
++        self.element_opacity = was.opacity;
++        while self.next_frame.scene.open_layers() > was.layers {
++            self.next_frame.scene.pop_layer();
++        }
++    }
++
++    /// Runs `f`, and puts the window's stacks back when it panicked half way.
++    pub(crate) fn caught<R>(
++        &mut self,
++        cx: &mut App,
++        f: impl FnOnce(&mut Window, &mut App) -> R,
++    ) -> Option<R> {
++        let was = self.depths();
++        let result = caught(|| f(self, cx));
++        if result.is_none() {
++            self.back_to(was);
++        }
++        result
++    }
++
++    fn fault_view(&mut self, cx: &mut App) -> AnyElement {
++        let own = VIEW.get().and_then(|view| caught(|| view(self, cx)));
++        own.unwrap_or_else(|| {
++            let words = "This part couldn't be drawn.";
++            div().p_2().child(words).into_any_element()
++        })
++    }
++
++    /// A view's render, or what stands in for it.
++    pub(crate) fn drawn(
++        &mut self,
++        cx: &mut App,
++        render: impl FnOnce(&mut Window, &mut App) -> AnyElement,
++    ) -> AnyElement {
++        match self.caught(cx, render) {
++            Some(element) => element,
++            None => self.fault_view(cx),
++        }
++    }
++}
++
++impl<T: 'static> Context<'_, T> {
++    /// One part of a render that builds several: only this one is lost when it panics.
++    pub fn part<E: IntoElement>(
++        &mut self,
++        this: &mut T,
++        window: &mut Window,
++        draw: impl FnOnce(&mut T, &mut Window, &mut Self) -> E,
++    ) -> AnyElement {
++        let draw = |this: &mut T, window: &mut Window, cx: &mut Self| Some(draw(this, window, cx));
++        self.part_if_any(this, window, draw).unwrap()
++    }
++
++    /// [`Context::part`] for one that isn't always there.
++    pub fn part_if_any<E: IntoElement>(
++        &mut self,
++        this: &mut T,
++        window: &mut Window,
++        draw: impl FnOnce(&mut T, &mut Window, &mut Self) -> Option<E>,
++    ) -> Option<AnyElement> {
++        let was = window.depths();
++        match caught(|| draw(this, window, self).map(IntoElement::into_any_element)) {
++            Some(element) => element,
++            None => {
++                window.back_to(was);
++                Some(window.fault_view(self))
++            }
++        }
++    }
++}
+--- a/vendor/gpui/src/gpui.rs
++++ b/vendor/gpui/src/gpui.rs
+@@ -1,5 +1,4 @@
+-#![doc = include_str!("../README.md")]
+-#![warn(missing_docs)]
++#![allow(missing_docs)]
+ #![allow(clippy::type_complexity)] // Not useful, GPUI makes heavy use of callbacks
+ 
+ pub extern crate accesskit;
+@@ -35,6 +34,7 @@
+ mod element;
+ mod elements;
+ mod executor;
++mod fault;
+ mod geometry;
+ mod gestures;
+ mod global;
+@@ -119,6 +119,7 @@
+ pub use element::*;
+ pub use elements::*;
+ pub use executor::*;
++pub use fault::{FaultView, caught, set_fault_view};
+ pub use geometry::*;
+ pub use gestures::*;
+ pub use global::*;
+--- a/vendor/gpui/src/scene.rs
++++ b/vendor/gpui/src/scene.rs
+@@ -144,6 +144,10 @@
+         self.paint_operations.push(PaintOperation::StartLayer);
+     }
+ 
++    pub(crate) fn open_layers(&self) -> usize {
++        self.layer_stack.len()
++    }
++
+     pub fn pop_layer(&mut self) {
+         self.layer_stack.pop();
+         if self.layer_stack.is_empty() {
+--- a/vendor/gpui/src/view.rs
++++ b/vendor/gpui/src/view.rs
+@@ -493,7 +493,7 @@
+                 (layout_id, None)
+             }
+             _ => {
+-                let mut element = render(window, cx);
++                let mut element = window.drawn(cx, |window, cx| render(window, cx));
+                 let layout_id = element.request_layout(window, cx);
+                 (layout_id, Some(element))
+             }
+@@ -509,7 +509,7 @@
+     render: &mut dyn FnMut(&mut Window, &mut App) -> AnyElement,
+ ) -> (LayoutId, Option<AnyElement>) {
+     window.with_id(ElementId::from(name), |window| {
+-        let mut element = render(window, cx);
++        let mut element = window.drawn(cx, |window, cx| render(window, cx));
+         let layout_id = element.request_layout(window, cx);
+         (layout_id, Some(element))
+     })
+@@ -562,7 +562,7 @@
+                 let refreshing = mem::replace(&mut window.refreshing, true);
+                 let prepaint_start = window.prepaint_index();
+                 let (element, accessed_entities) = cx.detect_accessed_entities(|cx| {
+-                    let mut element = render(window, cx);
++                    let mut element = window.drawn(cx, |window, cx| render(window, cx));
+                     element.layout_as_root(Size::<AvailableSpace>::from(bounds.size), window, cx);
+                     element.prepaint_at(bounds.origin, window, cx);
+                     element
+--- a/vendor/gpui/src/window.rs
++++ b/vendor/gpui/src/window.rs
+@@ -1000,6 +1000,15 @@
+ }
+ 
+ impl ElementIdStack {
++    pub(crate) fn len(&self) -> usize {
++        self.ids.len()
++    }
++
++    pub(crate) fn truncate(&mut self, len: usize) {
++        self.ids.truncate(len);
++        self.hashes.truncate(len);
++    }
++
+     pub(crate) fn push(&mut self, id: ElementId) {
+         self.hashes.push(self.hash().extend(&id));
+         self.ids.push(id);
+@@ -4184,6 +4193,7 @@
+     /// the contents of the new [`Scene`], use [`Self::present`].
+     #[profiling::function]
+     pub fn draw(&mut self, cx: &mut App) -> ArenaClearNeeded {
++        let _whole = crate::fault::WholeDraw;
+         // Drain every draw in profiler builds so a previous frame's
+         // first-invalidation timestamp can't be attributed to this one.
+         #[cfg(feature = "profiler")]
+--- a/vendor/gpui_platform_windows/src/dispatcher.rs
++++ b/vendor/gpui_platform_windows/src/dispatcher.rs
+@@ -93,7 +93,8 @@
+         let location = runnable.metadata().location;
+         let spawned = runnable.metadata().spawned;
+         gpui::profiler::update_running_task(spawned, location);
+-        runnable.run();
++        // A panic ends its task, not the app; the hook has seen it.
++        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| runnable.run()));
+         gpui::profiler::save_task_timing();
+     }
+ }
+--- a/vendor/gpui_platform_windows/src/platform.rs
++++ b/vendor/gpui_platform_windows/src/platform.rs
+@@ -1856,15 +1856,10 @@
+     }
+     let inner = unsafe { &*ptr };
+     let result = if let Some(inner) = inner.upgrade() {
+-        if cfg!(debug_assertions) {
+-            let inner = std::panic::AssertUnwindSafe(inner);
+-            match std::panic::catch_unwind(|| { inner }.handle_msg(hwnd, msg, wparam, lparam)) {
+-                Ok(result) => result,
+-                Err(_) => std::process::abort(),
+-            }
+-        } else {
++        let handled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+             inner.handle_msg(hwnd, msg, wparam, lparam)
+-        }
++        }));
++        handled.unwrap_or_default()
+     } else {
+         unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+     };
+--- a/vendor/gpui_platform_windows/src/window.rs
++++ b/vendor/gpui_platform_windows/src/window.rs
+@@ -1501,7 +1501,10 @@
+         if msg == WM_NCDESTROY {
+             inner.dialog_owner.close();
+         }
+-        inner.handle_msg(hwnd, msg, wparam, lparam)
++        let handled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++            inner.handle_msg(hwnd, msg, wparam, lparam)
++        }));
++        handled.unwrap_or_default()
+     } else {
+         unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+     };

@@ -1,0 +1,232 @@
+// What the app does with lines of the game's log: the sessions, the offers, and
+// that it goes on with no tool open. The log is a made-up Client.txt of the test's
+// own folder, as are the settings.
+import fs from 'node:fs'
+import path from 'node:path'
+import { NotReached } from '../runner.mjs'
+import { middle, part, start } from '../player.mjs'
+import { cross } from '../png.mjs'
+import { sleep } from '../session.mjs'
+import { history, long, open as openSessions, tile } from './sessions.mjs'
+import { O, TRADES, cardOf, chat, inBox, mustWindow, nextOf, offerOf, pressStep, shutWindow, tapIn, whisper, windowOf, wordsIn } from './trades-read.mjs'
+
+const ICON = { sessions: 'icon session-analytics', trades: 'icon trade' }
+/** The lines are to show within this. */
+const SOON = 1000
+const show = v => JSON.stringify(v)
+
+// ---- lines of the game ----
+
+/** How the game says that an area is entered: PoE 2 names it by its scene. */
+const enter = (game, id, name, level, seed) => [`Generating level ${level} area "${id}" with seed ${seed}`, game === 2 ? `[SCENE] Set Source [${name}]` : `: You have entered ${name}.`]
+const MAPS = {
+  1: [['MapWorldsStrand', 'Strand', 83, 3912385001], ['MapWorldsCemetery', 'Cemetery', 83, 4100229978]],
+  2: [['MapBastille', 'Bastille', 79, 1604051667], ['MapRiverhold', 'Riverhold', 79, 2811930457]]
+}
+const map = (game, n) => enter(game, ...MAPS[game][n])
+
+// ---- a start with a log ----
+
+/** Trades is there as when a player put it on the toolbar and shut its window: a bare one opens itself at the first start. */
+const withTrades = c => { c.widgets.push({ wmId: Math.max(...c.widgets.map(w => w.wmId)) + 1, wmType: TRADES, wmTitle: 'Trades', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tr', x: 98, y: 15 }, stepHotkey: null, busyHotkey: null, skipHotkey: null, ping: true, trackBuying: true, tab: 'offers' }) }
+const open = change => start(({ game }) => ({ run: 'log', title: `Woke log ${game}`, change }))
+const logOf = (s, game) => path.join(s.kept, `Client${game}.txt`)
+const writer = (s, ctx) => (...said) => ctx.logged(s.kept, ctx.game, said)
+
+// ---- the dock over the game ----
+
+/** Writes lines; whether `seen` came true soon enough after it, and after how long. */
+async function soon (p, finds, name, happens, seen) {
+  const from = Date.now()
+  happens()
+  const ok = await p.wait(seen, 5000, 25), ms = Date.now() - from
+  return finds.check(`${name} within ${SOON / 1000} s`, ok && ms <= SOON, ok ? `${ms} ms` : `not in ${ms} ms. The dock's places: ${p.places('dock').map(a => a[0]).join(', ') || 'none'}`)
+}
+/** The mouse on an icon until its card is open. */
+async function card (p, of) {
+  const seen = await p.wait(() => p.place('dock', ICON[of]), 3000)
+  if (!seen) throw new Error(`no ${ICON[of]} on the dock. Its places: ${p.places('dock').map(a => a[0]).join(', ') || 'none'}`)
+  // The row is in the middle: an icon that just came moves the others, so where it stands is asked until it stays.
+  let icon = seen
+  for (let i = 0, was = ''; i < 10 && String(icon) !== was; i++) { was = String(icon); await sleep(300); icon = p.place('dock', ICON[of]) ?? icon }
+  const name = ICON[of].replace('icon', 'card')
+  await p.act(`move ${middle(icon).map(Math.round).join(' ')}`)
+  if (!await p.wait(() => p.place('dock', name), 3000)) throw new Error(`${name} didn't open under the mouse`)
+  await sleep(400)
+}
+const wordsOf = (p, of) => { const at = p.place('dock', ICON[of].replace('icon', 'card')); return at ? [...p.places('dock', 'words'), ...p.places('overlay', 'words')].filter(a => { const c = cross(a[1], at); return c[2] > 0 && c[3] > 0 }) : [] }
+const text = (p, of) => (of === 'trades' ? wordsIn(p, cardOf(p)).join(' ') : wordsOf(p, of).map(a => a[0]).join(' '))
+
+/** The next step of an offer on the card. */
+const now = (p, who) => nextOf(offerOf(p, who))
+
+// ---- the sessions ----
+
+const two = v => String(v).padStart(2, '0')
+const stamp = ms => { const d = new Date(ms); return `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}` }
+/** The lines of a saved evening, moved so that the last one is written now. */
+function evening (repo, game) {
+  const file = fs.readFileSync(path.join(repo, 'testing/fixtures/client-logs', game === 1 ? 'mapping-session.txt' : 'poe2-real-nights.txt'), 'utf8')
+  const lines = (game === 1 ? file : file.split(/^# NIGHT \d\r?$/m)[1]).split(/\r?\n/).filter(l => l && !l.startsWith('#'))
+  // Days and hours as if there were no summer time, so that no stretch grows or shrinks by an hour.
+  const at = l => { const [y, mo, d, h, mi, s] = l.slice(0, 19).split(/[/ :]/).map(Number); return Date.UTC(y, mo - 1, d, h, mi, s) }
+  const d = new Date(), by = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()) - at(lines.at(-1))
+  return lines.map(l => new Date(at(l) + by).toISOString().slice(0, 19).replaceAll('-', '/').replace('T', ' ') + l.slice(19))
+}
+/**
+ * What today's code makes of those files (session-story's MapLog and NightTracker), newest map first. `left` is
+ * the last one: it's saved only once the next one starts, so with the log emptied it's gone from the list after a
+ * restart. The session's card has it.
+ */
+const EVENING = {
+  1: { card: '11m · 2 maps', avg: '3:05', left: 'Cemetery 2:20', rows: ['Strand 3:50'] },
+  2: {
+    card: '7h 03m · 22 maps', avg: '14:15', left: 'Site of the Chosen 0:32',
+    rows: ['Grazed Prairie 10:15', 'Grazed Prairie 7:03', 'Scorched Cay 27:18', 'Lush Isle 11:18', 'Frigid Bluffs 31:35', 'The Assembly 27:36', 'Secluded Temple 1:42', 'Marrow 8:09', 'Overgrown 41:13', 'Obscure Island 1:18', 'Bastille 8:22', 'Snowfall 46:24', 'Riverhold 25:36', 'The Assembly 4:53', 'Sump 6:39', 'Razed Fields 5:54', 'Riverhold 6:36', 'Stagnant Basin 7:49', 'Lush Isle 8:31', 'Barren Atoll 9:15', 'Frigid Bluffs 15:38'].reverse()
+  }
+}
+async function sameEvening (p, finds, want, when) {
+  await openSessions(p, 'Map history')
+  await p.wait(() => long(p) === want.card && tile(p, 'Avg map') === want.avg, 6000, 200)
+  const seen = { card: long(p), avg: tile(p, 'Avg map'), ...await history(p) }
+  finds.check(`the session's time and number of maps are right${when}`, seen.card === want.card, `${seen.card}; it should be ${want.card}`)
+  finds.check(`the average map is right${when}`, seen.avg === want.avg, `${seen.avg}; it should be ${want.avg}`)
+  const wrong = want.rows.map((r, i) => (seen.rows[i] === r ? null : `${i + 1}: ${seen.rows[i] ?? 'nothing'}, not ${r}`)).filter(Boolean)
+  finds.check(`Map history has each map once, with its time${when}`, !wrong.length && seen.rows.length === want.rows.length, `${seen.rows.length} of ${want.rows.length} maps. ${wrong.slice(0, 6).join('; ')}`)
+  finds.check(`the days' own counts add up to them${when}`, seen.days.reduce((a, b) => a + b, 0) === want.rows.length, `${seen.days.join(' and ')} of ${want.rows.length}`)
+}
+
+const log = [
+  part('game-log', 90, 'An area, a level, a whisper and an accepted trade each show within a second. After the log gets shorter, new lines still come, and nothing is counted twice.', 'The log is shortened by the test: whether the game ever does that is not looked at.', async (p, finds, ctx, s) => {
+    const g = ctx.game, who = 'Log_buyer', next = 'Log_second', file = logOf(s, g), write = writer(s, ctx)
+    const level = ': Log_exile (Witch) is now level 92'
+    await soon(p, finds, 'an area shows on the dock', () => write(...map(g, 0)), () => p.place('dock', ICON.sessions))
+    const short = fs.statSync(file).size
+    await card(p, 'sessions')
+    finds.check('the session has one map', await p.wait(() => /\b1 map\b/.test(text(p, 'sessions')), 2000), text(p, 'sessions'))
+    await soon(p, finds, "a level shows on the session's card", () => write(level), () => /91 → 92/.test(text(p, 'sessions')))
+    await p.act('move 5 5')
+    await soon(p, finds, 'a whisper shows on the dock', () => write(whisper(g, who)), () => p.place('dock', ICON.trades))
+    await card(p, 'trades')
+    write(`: ${who} has joined the area.`)
+    await p.wait(() => now(p, who) === 'trade', 3000)
+    await soon(p, finds, 'an accepted trade shows on the offer', () => write(': Trade accepted.'), () => now(p, who) === 'thanks')
+    await p.keep('before-short')
+
+    // The start and the first map stay in it: they are read again, as today, and must not count again.
+    fs.truncateSync(file, short)
+    await sleep(1500)
+    await card(p, 'sessions')
+    finds.check('the shorter log adds no map and no level', /\b1 map\b/.test(text(p, 'sessions')) && /91 → 92/.test(text(p, 'sessions')), text(p, 'sessions'))
+    await soon(p, finds, 'the next area is added after that', () => write(...map(g, 1)), () => /\b2 maps\b/.test(text(p, 'sessions')))
+    await p.act('move 5 5')
+    await sleep(500)
+    await card(p, 'trades')
+    await soon(p, finds, 'the next whisper is added after that', () => write(whisper(g, next)), () => offerOf(p, next))
+    const [a, b] = [offerOf(p, who), offerOf(p, next)]
+    finds.check('each buyer has one offer, that says nothing of a second whisper', a?.listed === 1 && b?.listed === 1 && !a.again && !b.again, `${show(a)}, ${show(b)}`)
+    await p.keep('after-short')
+  }),
+  part('trades', 120, 'An offer goes on by itself as the buyer comes and the trade is accepted. Invite, Trade and Thanks on the dock\'s card write one chat line each, and the trade is in the log of Trades after.', 'The game is a stand-in: it takes the lines, nobody is invited. A finished trade is in the Log tab; History holds offers that ended without one, as today.', async (p, finds, ctx, s) => {
+    const g = ctx.game, who = 'Trade_buyer', by = 'Trade_second', write = writer(s, ctx)
+    write(whisper(g, who))
+    await card(p, 'trades')
+    // Another offer may be open above it.
+    if (!await p.wait(() => now(p, who), 2000)) { const o = offerOf(p, who); if (o) await p.click(middle(p.inside(O, o.at, 'item'))); await sleep(500) }
+    finds.check('the offer is there, and Invite is next', await p.wait(() => now(p, who) === 'invite', 2000), show(offerOf(p, who)))
+    await p.got()
+    const press = async (word, line) => {
+      await pressStep(p, word, offerOf(p, who).at)
+      // Two presses within half a second count as one. A line written twice has come by then too.
+      await sleep(1200)
+      const { lines, clicks, got } = await chat(p)
+      finds.check(`${word} writes "${line}" once`, show(lines) === show([line]), got || 'nothing')
+      finds.check(`the click on ${word} doesn't reach the game, which stays in front`, !clicks && await p.front(), got)
+    }
+    await press('Invite', `/invite ${who}`)
+    finds.check('after Invite, Trade is next', now(p, who) === 'trade', show(offerOf(p, who)))
+    write(`: ${who} has joined the area.`)
+    finds.check('the buyer is seen to be here', await p.wait(() => offerOf(p, who)?.here, 2000), show(offerOf(p, who)))
+    await press('Trade', `/tradewith ${who}`)
+    write(': Trade accepted.')
+    finds.check('once the trade is accepted, Thanks is next', await p.wait(() => now(p, who) === 'thanks', 2000), show(offerOf(p, who)))
+    await p.keep('accepted')
+    await press('Thanks', `@${who} Thanks, have fun!`)
+    write(`: ${who} has left the area.`)
+    finds.check('the buyer leaves, and the offer is done', await p.wait(() => { const o = offerOf(p, who); return !o || !Object.keys(o.steps).length }, 3000), show(offerOf(p, who)))
+
+    write(whisper(g, by))
+    await p.wait(() => now(p, by) === 'invite', 3000)
+    write(`: ${by} has joined the area.`)
+    finds.check('one who comes uninvited: Trade is next, with nothing pressed', await p.wait(() => now(p, by) === 'trade', 2000), show(offerOf(p, by)))
+    const { got } = await chat(p)
+    finds.check('the log alone writes nothing to the game', !got, got)
+
+    await mustWindow(p, TRADES, 'trades')
+    await tapIn(p, TRADES, 'tab-Log')
+    const rows = () => inBox(p, windowOf(p, TRADES)).filter(a => a[0].startsWith('sale-')).map(a => wordsIn(p, a[1]))
+    await p.wait(() => rows().some(r => r.includes(who)), 3000)
+    const all = rows()
+    finds.check('the trade is in the log once, with its price', all.filter(r => r.includes(who)).length === 1 && all.find(r => r.includes(who)).includes(`+5 ${g === 1 ? 'c' : 'ex'}`) && all.find(r => r.includes(who)).some(w => w.includes('Tabula Rasa')), show(all))
+    finds.check('the one that never traded is not', !all.some(r => r.includes(by)), show(all))
+    await p.keep('trades-log')
+    await tapIn(p, TRADES, 'tab-Offers')
+    await shutWindow(p, TRADES)
+  })
+]
+
+const sessions = [
+  part('sessions', 150, "An evening of maps, line by line: the number of maps, their names and times are what today's app makes of the same log. After a restart with an empty log they are still there.", "The log is written faster than the game would.", async (p, finds, ctx, s) => {
+    const g = ctx.game, lines = evening(ctx.repo, g), file = logOf(s, g), at = fs.statSync(file).size, each = g === 1 ? 1 : 20
+    for (let i = 0; i < lines.length; i += each) { fs.appendFileSync(file, lines.slice(i, i + each).map(l => l + '\r\n').join('')); await sleep(g === 1 ? 60 : 110) }
+    await sleep(1500)
+    await sameEvening(p, finds, { ...EVENING[g], rows: [EVENING[g].left, ...EVENING[g].rows] }, '')
+    await p.keep('sessions')
+    await p.overlay(false)
+    // Started again without the lines: what is there after can only come from what was saved.
+    const p2 = await ctx.again({ before: () => fs.truncateSync(file, at) })
+    await sameEvening(p2, finds, EVENING[g], ' after a restart')
+    await p2.keep('sessions-restart')
+  })
+]
+
+const quiet = [
+  // Its 6 minutes are what it is about: on purpose the longest part.
+  part('work-with-no-tool-open', 600, 'After 6 minutes with no tool open, an area and a whisper show on the dock within a second. After the game was closed and opened again it goes on, with no tool opened.', '', async (p, finds, ctx, s) => {
+    const g = ctx.game, title = `Woke log ${g}`, write = writer(s, ctx)
+    // From the settings: over the game the page says of no tool that it shows.
+    const shown = () => { try { return JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')).widgets.filter(w => w.wmType.startsWith('woke-') && w.wmWants === 'show').map(w => w.wmType) } catch { return ['the settings are unread'] } }
+    await p.act('move 5 5')
+    const end = Date.now() + 6 * 60_000
+    while (Date.now() < end && !p.session.over) await sleep(1000)
+    if (!finds.check('the app ran all the time', !p.session.over)) return
+    finds.check('no tool was open, and the game in front', !shown().length && await p.front(), shown().join(', '))
+    await soon(p, finds, 'an area shows on the dock', () => write(...map(g, 0)), () => p.place('dock', ICON.sessions))
+    await soon(p, finds, 'a whisper shows on the dock', () => write(whisper(g, 'Quiet_buyer')), () => p.place('dock', ICON.trades))
+    await p.keep('quiet')
+    p.mark()
+    if (await p.act('leave') !== 'true') throw new NotReached("the stand-in's window didn't shut")
+    await sleep(3000)
+    await p.act(`enter ${title}`)
+    finds.check('the app finds the game again', await p.wait(() => p.said(`game: ${title}`), 8000))
+    await sleep(3000)
+    write(...map(g, 1), whisper(g, 'Quiet_second'))
+    await card(p, 'sessions')
+    finds.check('the next map is added to the session', await p.wait(() => /\b2 maps\b/.test(text(p, 'sessions')), 3000), text(p, 'sessions'))
+    await p.act('move 5 5')
+    await sleep(500)
+    await card(p, 'trades')
+    finds.check('both buyers are on the card', await p.wait(() => /Quiet_buyer/.test(text(p, 'trades')) && /Quiet_second/.test(text(p, 'trades')), 3000), text(p, 'trades'))
+    await p.keep('quiet-again')
+    await p.act('move 5 5')
+    // Settings are written a moment later.
+    await sleep(3000)
+    finds.check('no tool was opened for it, and the game is in front', !shown().length && await p.front(), shown().join(', '))
+  })
+]
+
+export default [
+  { name: 'log', page: true, start: 90000, open: open(withTrades), parts: log },
+  { name: 'log-sessions', page: true, start: 90000, open: open(), parts: sessions },
+  { name: 'log-quiet', page: true, start: 90000, open: open(withTrades), parts: quiet }
+]

@@ -177,6 +177,12 @@
   .w-toast-enter-active, .w-toast-leave-active, .w-tab-lit { transition: none !important; }
   .w-hold-gap::after { animation: none; }
 }
+/* Settings › Look, "Animations" off (motion-setting.ts): everything is at its end at once. */
+:root[data-woke-motion="off"] { --w-dur-in: 0ms; --w-dur-out: 0ms; --w-dur-bg-in: 0ms; --w-dur-bg-out: 0ms; --w-rise: 0px; --w-dur-hover: 0ms; --w-dur-press: 0ms; }
+:root[data-woke-motion="off"] *, :root[data-woke-motion="off"] *::before, :root[data-woke-motion="off"] *::after {
+  transition-duration: 0s !important; transition-delay: 0s !important;
+  animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+}
 /* Drawing without the graphics card: no layer motions (ui/draw-mode.ts). */
 :root[data-woke-draw="cpu"] .w-tab-lit { transition: none !important; }
 :root[data-woke-draw="cpu"] .w-hold-gap::after { animation: none; }

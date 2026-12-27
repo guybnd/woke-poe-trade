@@ -1,0 +1,1232 @@
+{
+ "build": "f3badcd9c9af",
+ "screen": "2560x1440 at 150 %",
+ "last": "20261225-021827",
+ "live": false,
+ "byHand": [
+  "travel-and-whispers",
+  "your-build-in-the-filter/real-points",
+  "path-of-building-files/open",
+  "sites-in-tools/signed-in",
+  "price-alerts-in-windows",
+  "work-with-no-tool-open/sound",
+  "net-worth",
+  "poe-2-stash-sync",
+  "character-sync",
+  "sign-in",
+  "game-as-admin",
+  "tray-icon",
+  "start-with-windows/login",
+  "taskbar-icon",
+  "hotkeys/real-game",
+  "overlay-on-the-game/real-game",
+  "dock-while-playing/real-game",
+  "essence-scan/real-game",
+  "expedition-solver/real-game"
+ ],
+ "started": "2026-12-24T15:24:42.945Z",
+ "ended": "2026-12-24T15:30:57.370Z",
+ "stopped": null,
+ "left": [],
+ "results": [
+  {
+   "id": "guard-stops",
+   "game": 1,
+   "area": "guard",
+   "proves": {
+    "shows": "Started as a test without a made-up user's folder or one of its own, the app ends with code 78 at once, keeps nothing, and no real folder changed.",
+    "not": "Real folders given by name: only the unit tests of crates/home try those."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 407 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 365 ms"
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 365 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 365 ms"
+    },
+    {
+     "name": "both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/guard-poe1-1.txt",
+   "seconds": 8.1
+  },
+  {
+   "id": "essence-scan",
+   "game": 1,
+   "area": "essence-scan",
+   "proves": {
+    "shows": "Essence scan on five saved screenshots: every essence by name with its price, a pin at each monolith, Corrupt only where one is flagged. Read again the marks stay, and they go.",
+    "not": "Colours and looks of the marks: their pictures are in files/, for a person to look at. How long each read took is in read-times.md."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "essence-17: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":0,\"marks\":163.9,\"changed\":1497,\"blink\":162.7,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17: a pin for each monolith, with its essences",
+     "ok": true,
+     "saw": "[[\"Screaming Essence of Doubt\",\"Wailing Essence of Anger\"]], there are [[\"Screaming Essence of Doubt\",\"Wailing Essence of Anger\"]]"
+    },
+    {
+     "name": "essence-17: each pin is where today's app has it",
+     "ok": true,
+     "saw": "[[0.689257800579071,0.1059027761220932]]"
+    },
+    {
+     "name": "essence-17: with the prices of poe.ninja",
+     "ok": true,
+     "saw": "[[\"Wailing Essence of Anger\",2],[\"Screaming Essence of Doubt\",3]]"
+    },
+    {
+     "name": "essence-17: \"Corrupt\" only where a flagged essence is",
+     "ok": true,
+     "saw": "[\"open\"]"
+    },
+    {
+     "name": "essence-17: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":0,\"marks\":163.9,\"changed\":1497,\"blink\":162.7,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":0,\"marks\":163.9,\"changed\":1497,\"blink\":162.7,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":0,\"marks\":94.8,\"changed\":3680,\"blink\":167.1,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18: a pin for each monolith, with its essences",
+     "ok": true,
+     "saw": "[[\"Wailing Essence of Spite\",\"Weeping Essence of Woe\"]], there are [[\"Wailing Essence of Spite\",\"Weeping Essence of Woe\"]]"
+    },
+    {
+     "name": "essence-18: each pin is where today's app has it",
+     "ok": true,
+     "saw": "[[0.3189453184604645,0.0902777761220932]]"
+    },
+    {
+     "name": "essence-18: with the prices of poe.ninja",
+     "ok": true,
+     "saw": "[[\"Weeping Essence of Woe\",1],[\"Wailing Essence of Spite\",2]]"
+    },
+    {
+     "name": "essence-18: \"Corrupt\" only where a flagged essence is",
+     "ok": true,
+     "saw": "[\"open\"]"
+    },
+    {
+     "name": "essence-18: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":0,\"marks\":94.8,\"changed\":3680,\"blink\":167.1,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":0,\"marks\":94.8,\"changed\":3680,\"blink\":167.1,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":0,\"marks\":100.5,\"changed\":4276,\"blink\":167.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20: a pin for each monolith, with its essences",
+     "ok": true,
+     "saw": "[[\"Wailing Essence of Doubt\",\"Wailing Essence of Greed\",\"Weeping Essence of Hatred\"]], there are [[\"Wailing Essence of Doubt\",\"Wailing Essence of Greed\",\"Weeping Essence of Hatred\"]]"
+    },
+    {
+     "name": "essence-20: each pin is where today's app has it",
+     "ok": true,
+     "saw": "[[0.6800781488418579,0.2864583432674408]]"
+    },
+    {
+     "name": "essence-20: with the prices of poe.ninja",
+     "ok": true,
+     "saw": "[[\"Wailing Essence of Doubt\",2],[\"Weeping Essence of Hatred\",1],[\"Wailing Essence of Greed\",2]]"
+    },
+    {
+     "name": "essence-20: \"Corrupt\" only where a flagged essence is",
+     "ok": true,
+     "saw": "[\"open\"]"
+    },
+    {
+     "name": "essence-20: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":0,\"marks\":100.5,\"changed\":4276,\"blink\":167.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":0,\"marks\":100.5,\"changed\":4276,\"blink\":167.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":0,\"marks\":92.8,\"changed\":3565,\"blink\":162.6,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23: a pin for each monolith, with its essences",
+     "ok": true,
+     "saw": "[[\"Screaming Essence of Envy\",\"Weeping Essence of Greed\"]], there are [[\"Screaming Essence of Envy\",\"Weeping Essence of Greed\"]]"
+    },
+    {
+     "name": "essence-23: each pin is where today's app has it",
+     "ok": true,
+     "saw": "[[0.694531261920929,0.17777778208255768]]"
+    },
+    {
+     "name": "essence-23: with the prices of poe.ninja",
+     "ok": true,
+     "saw": "[[\"Weeping Essence of Greed\",1],[\"Screaming Essence of Envy\",3]]"
+    },
+    {
+     "name": "essence-23: \"Corrupt\" only where a flagged essence is",
+     "ok": true,
+     "saw": "[\"corrupt\"]"
+    },
+    {
+     "name": "essence-23: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":0,\"marks\":92.8,\"changed\":3565,\"blink\":162.6,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":0,\"marks\":92.8,\"changed\":3565,\"blink\":162.6,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":0,\"marks\":146.6,\"changed\":4101,\"blink\":200,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two: a pin for each monolith, with its essences",
+     "ok": true,
+     "saw": "[[\"Screaming Essence of Doubt\",\"Wailing Essence of Anger\"],[\"Screaming Essence of Misery\",\"Screaming Essence of Rage\",\"Screaming Essence of Scorn\"]], there are [[\"Screaming Essence of Misery\",\"Screaming Essence of Rage\",\"Screaming Essence of Scorn\"],[\"Screaming Essence of Doubt\",\"Wailing Essence of Anger\"]]"
+    },
+    {
+     "name": "essence-two: each pin is where today's app has it",
+     "ok": true,
+     "saw": "[[0.689257800579071,0.1059027761220932],[0.20839843153953552,0.4923610985279083]]"
+    },
+    {
+     "name": "essence-two: with the prices of poe.ninja",
+     "ok": true,
+     "saw": "[[\"Wailing Essence of Anger\",2],[\"Screaming Essence of Doubt\",3],[\"Screaming Essence of Misery\",3],[\"Screaming Essence of Rage\",3],[\"Screaming Essence of Scorn\",3]]"
+    },
+    {
+     "name": "essence-two: \"Corrupt\" only where a flagged essence is",
+     "ok": true,
+     "saw": "[\"open\",\"corrupt\"]"
+    },
+    {
+     "name": "essence-two: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":0,\"marks\":146.6,\"changed\":4101,\"blink\":200,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":0,\"marks\":146.6,\"changed\":4101,\"blink\":200,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":1,\"marks\":90.5,\"changed\":1497,\"blink\":158.9,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":1,\"marks\":90.5,\"changed\":1497,\"blink\":158.9,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":1,\"marks\":90.5,\"changed\":1497,\"blink\":158.9,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":1,\"marks\":90.8,\"changed\":3680,\"blink\":129.8,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":1,\"marks\":90.8,\"changed\":3680,\"blink\":129.8,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":1,\"marks\":90.8,\"changed\":3680,\"blink\":129.8,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":1,\"marks\":97.5,\"changed\":4276,\"blink\":129.4,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":1,\"marks\":97.5,\"changed\":4276,\"blink\":129.4,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":1,\"marks\":97.5,\"changed\":4276,\"blink\":129.4,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":1,\"marks\":89.1,\"changed\":3565,\"blink\":162.9,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":1,\"marks\":89.1,\"changed\":3565,\"blink\":162.9,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":1,\"marks\":89.1,\"changed\":3565,\"blink\":162.9,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":1,\"marks\":136.1,\"changed\":4101,\"blink\":179.4,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":1,\"marks\":136.1,\"changed\":4101,\"blink\":179.4,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":1,\"marks\":136.1,\"changed\":4101,\"blink\":179.4,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/essence-scan-poe1-2.txt",
+   "seconds": 145.6
+  },
+  {
+   "id": "build-on-the-tree",
+   "game": 1,
+   "area": "build-on-the-tree",
+   "proves": {
+    "shows": "A build's points on the passive tree, in line with the picture, and gone at the second press. PoE 1 only, as in today's app.",
+    "not": "Colours and looks of the marks: their pictures are in files/, for a person to look at. How long each read took is in read-times.md."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "passive-out: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"passive-out\",\"pass\":0,\"marks\":253,\"changed\":25984,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "passive-out: its marks were drawn",
+     "ok": true,
+     "saw": "{\"zoom\":0.14399999380111694,\"ox\":989.7000122070312,\"oy\":15.699999809265137,\"width\":2560,\"lines\":182,\"rings\":160,\"note\":\"160 to take\",\"under\":\"\"}"
+    },
+    {
+     "name": "passive-out: in line with the picture",
+     "ok": true,
+     "saw": "{\"zoom\":0.14399999380111694,\"ox\":989.7000122070312,\"oy\":15.699999809265137,\"width\":2560,\"lines\":182,\"rings\":160,\"note\":\"160 to take\",\"under\":\"\"}, today {\"zoom\":0.144,\"ox\":989.7,\"oy\":15.700000000000045,\"score\":6.579988483174411,\"hits\":0.96}"
+    },
+    {
+     "name": "passive-out: it says what's left to take",
+     "ok": true,
+     "saw": "\"160 to take\""
+    },
+    {
+     "name": "passive-out: they go",
+     "ok": true,
+     "saw": "{\"read\":\"passive-out\",\"pass\":0,\"marks\":253,\"changed\":25984,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "passive-out, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"passive-out\",\"pass\":1,\"marks\":131.9,\"changed\":25984,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "passive-out, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"passive-out\",\"pass\":1,\"marks\":131.9,\"changed\":25984,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/build-on-the-tree-poe1-3.txt",
+   "seconds": 25.5
+  },
+  {
+   "id": "atlas-tree",
+   "game": 1,
+   "area": "atlas-tree",
+   "proves": {
+    "shows": "An atlas strategy's points on the atlas tree, zoomed out and in, in line with the picture, and gone at the second press.",
+    "not": "Colours and looks of the marks: their pictures are in files/, for a person to look at. How long each read took is in read-times.md."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "atlas-out: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-out\",\"pass\":0,\"marks\":410.4,\"changed\":20101,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-out: its marks were drawn",
+     "ok": true,
+     "saw": "{\"zoom\":0.08100000023841858,\"ox\":1278.800048828125,\"oy\":1241.300048828125,\"width\":2560,\"lines\":104,\"rings\":100,\"note\":\"94 to take · 6 to refund · Breach threads\",\"under\":\"TormentSacred FloraSettlers of KalguurMercenariesRogue ExilesShrinesEssenceMapsExpeditionBlightBestiaryThreadsAbyssGoldBetrayalLegion\"}"
+    },
+    {
+     "name": "atlas-out: in line with the picture",
+     "ok": true,
+     "saw": "{\"zoom\":0.08100000023841858,\"ox\":1278.800048828125,\"oy\":1241.300048828125,\"width\":2560,\"lines\":104,\"rings\":100,\"note\":\"94 to take · 6 to refund · Breach threads\",\"under\":\"TormentSacred FloraSettlers of KalguurMercenariesRogue ExilesShrinesEssenceMapsExpeditionBlightBestiaryThreadsAbyssGoldBetrayalLegion\"}, today {\"zoom\":0.081,\"ox\":1278.8,\"oy\":1241.3,\"score\":7.746661732329739,\"hits\":0.9923150816522575}"
+    },
+    {
+     "name": "atlas-out: it says what's left to take",
+     "ok": true,
+     "saw": "\"94 to take · 6 to refund · Breach threads\""
+    },
+    {
+     "name": "atlas-out: they go",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-out\",\"pass\":0,\"marks\":410.4,\"changed\":20101,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-in: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-in\",\"pass\":0,\"marks\":136.3,\"changed\":39421,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-in: its marks were drawn",
+     "ok": true,
+     "saw": "{\"zoom\":0.351500004529953,\"ox\":1041.697509765625,\"oy\":3317.91748046875,\"width\":2560,\"lines\":100,\"rings\":98,\"note\":\"98 to take · Breach threads\",\"under\":\"TormentSacred FloraSettlers of KalguurMercenariesRogue ExilesShrinesEssenceMapsExpeditionBlightBestiaryThreadsAbyssGoldBetrayalLegion\"}"
+    },
+    {
+     "name": "atlas-in: in line with the picture",
+     "ok": true,
+     "saw": "{\"zoom\":0.351500004529953,\"ox\":1041.697509765625,\"oy\":3317.91748046875,\"width\":2560,\"lines\":100,\"rings\":98,\"note\":\"98 to take · Breach threads\",\"under\":\"TormentSacred FloraSettlers of KalguurMercenariesRogue ExilesShrinesEssenceMapsExpeditionBlightBestiaryThreadsAbyssGoldBetrayalLegion\"}, today {\"zoom\":0.3515,\"ox\":1041.6975000000007,\"oy\":3317.9175,\"score\":6.292120267234795,\"hits\":0.9540816326530612}"
+    },
+    {
+     "name": "atlas-in: it says what's left to take",
+     "ok": true,
+     "saw": "\"98 to take · Breach threads\""
+    },
+    {
+     "name": "atlas-in: they go",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-in\",\"pass\":0,\"marks\":136.3,\"changed\":39421,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-out, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-out\",\"pass\":1,\"marks\":115.1,\"changed\":20101,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-out, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-out\",\"pass\":1,\"marks\":115.1,\"changed\":20101,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-in, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-in\",\"pass\":1,\"marks\":136.6,\"changed\":39421,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-in, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-in\",\"pass\":1,\"marks\":136.6,\"changed\":39421,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/atlas-tree-poe1-4.txt",
+   "seconds": 30.1
+  },
+  {
+   "id": "quick-rescans",
+   "game": 1,
+   "area": "looks",
+   "proves": {
+    "shows": "While a scan watches, another picture has its own marks within about a second, and one that stays the same is not read again.",
+    "not": "The game is a still picture that is swapped, not a game that moves."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the first picture has its marks",
+     "ok": true,
+     "saw": "[{\"kind\":\"read\",\"of\":\"essence-scan\",\"is\":{\"lines\":[\"Increased Area of Effect\",\"Wailing Essence of Anger\",\"Screaming Essence of Doubt\"],\"at\":{\"x\":0.687890625,\"y\":0.20833333333333334},\"sig\":\"200,19:zxof3o\",\"ocrMs\":62},\"at\":3.15},{\"kind\":\"say\",\"of\":\"\",\"is\":{\"essence\":{\"card\":{\"at\":[0.6878906488418579,0.2083333283662796],\"verdict\":\"open\",\"total\":5,\"rows\":[[\"Wailing Essence of Anger\",2,false],[\"Screaming Essence of Doubt\",3,false]]},\"pins\":[]},\"expedition\":null,\"trees\":{\"build\":null,\"atlas\":null}},\"at\":3.15}]"
+    },
+    {
+     "name": "the second picture has its own marks within about a second",
+     "ok": true,
+     "saw": "355 ms after the mouse was there"
+    },
+    {
+     "name": "and the first again",
+     "ok": true,
+     "saw": "370 ms after the mouse was there"
+    },
+    {
+     "name": "the same picture is not read again",
+     "ok": true,
+     "saw": "0 reads in 3.5 s"
+    },
+    {
+     "name": "its marks stayed",
+     "ok": true,
+     "saw": "[]"
+    },
+    {
+     "name": "the key ends it",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/looks-poe1-5.txt",
+   "seconds": 11.1
+  },
+  {
+   "id": "scan-tooltips",
+   "game": 1,
+   "area": "looks",
+   "proves": {
+    "shows": "With the overlay open a mark's tooltip comes under the mouse. While you play, a right-click on a rune takes it along (PoE 2), and the game still has every click.",
+    "not": "What a tooltip looks like: tooltip-... in files/."
+   },
+   "result": "FAIL",
+   "why": "a pin says why it is worth opening or corrupting (and 1 more)",
+   "checks": [
+    {
+     "name": "the game has a click while the marks are up",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a pin says why it is worth opening or corrupting",
+     "ok": false,
+     "saw": "null at [1679,95,171,-8]"
+    },
+    {
+     "name": "an essence on the card has its item's tooltip",
+     "ok": false,
+     "saw": "[] at [1679,95,171,-8]"
+    }
+   ],
+   "pictures": [
+    "pictures\\scan-tooltips-poe1-1.png",
+    "pictures\\scan-tooltips-poe1-2.png"
+   ],
+   "noPicture": [],
+   "log": "logs/looks-poe1-6.txt",
+   "lines": [
+    "   6.18  did up ",
+    "   6.18  did up ",
+    "   6.18  did up ",
+    "   6.18  did front true",
+    "   6.19    app: window kept up by: the open overlay, marks",
+    "   6.19    app: dock over the game: put away",
+    "   6.19    app: tools: the browser window comes back",
+    "   6.19    app: hotkey Shift + Space",
+    "   6.23  did key ",
+    "   6.23  did front false",
+    "   6.53  did front false",
+    "   6.53    app: window kept up by: marks, dock",
+    "   6.53    app: dock over the game: whats-new, pob-builds",
+    "   6.54    app: tools: the browser window goes, the overlay is away or a check is up",
+    "   6.54    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\looks-poe1-6-11\\user\\Documents\\My Games\\Path of Exile",
+    "   6.57  did key ",
+    "   6.57  did front true",
+    "   6.63  did move ",
+    "   6.64  did got ",
+    "   6.64  did front true"
+   ],
+   "seconds": 7.2
+  },
+  {
+   "id": "unidentified-uniques",
+   "game": 1,
+   "area": "looks",
+   "proves": {
+    "shows": "An unidentified ring checked on its slot: every unique it can be with its price, the one its art shows first and marked, and none taken for the player.",
+    "not": "The ring is one of six (PoE 1) or four (PoE 2) on its base, over a rebuilt inventory slot."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the uniques it can be show",
+     "ok": true,
+     "saw": "the words there: [\"unid 0: Original Sin, best match, 90c\",\"unid 1: Blackflame, 1 div\",\"unid 2: Ming's Heart, 5c\",\"unid 3: Circle of Nostalgia, no price\",\"unid 4: Coiling Whisper, no price\",\"unid 5: Death Rush, no price\",\"Amethyst Ring\",\"\"]"
+    },
+    {
+     "name": "the one its art shows is first, and marked",
+     "ok": true,
+     "saw": "[{\"name\":\"Original Sin\",\"best\":true,\"price\":\"90c\"},{\"name\":\"Blackflame\",\"best\":false,\"price\":\"1 div\"},{\"name\":\"Ming's Heart\",\"best\":false,\"price\":\"5c\"},{\"name\":\"Circle of Nostalgia\",\"best\":false,\"price\":\"no price\"},{\"name\":\"Coiling Whisper\",\"best\":false,\"price\":\"no price\"},{\"name\":\"Death Rush\",\"best\":false,\"price\":\"no price\"}]"
+    },
+    {
+     "name": "no other is marked",
+     "ok": true,
+     "saw": "[{\"name\":\"Original Sin\",\"best\":true,\"price\":\"90c\"},{\"name\":\"Blackflame\",\"best\":false,\"price\":\"1 div\"},{\"name\":\"Ming's Heart\",\"best\":false,\"price\":\"5c\"},{\"name\":\"Circle of Nostalgia\",\"best\":false,\"price\":\"no price\"},{\"name\":\"Coiling Whisper\",\"best\":false,\"price\":\"no price\"},{\"name\":\"Death Rush\",\"best\":false,\"price\":\"no price\"}]"
+    },
+    {
+     "name": "they have their prices",
+     "ok": true,
+     "saw": "[{\"name\":\"Original Sin\",\"best\":true,\"price\":\"90c\"},{\"name\":\"Blackflame\",\"best\":false,\"price\":\"1 div\"},{\"name\":\"Ming's Heart\",\"best\":false,\"price\":\"5c\"},{\"name\":\"Circle of Nostalgia\",\"best\":false,\"price\":\"no price\"},{\"name\":\"Coiling Whisper\",\"best\":false,\"price\":\"no price\"},{\"name\":\"Death Rush\",\"best\":false,\"price\":\"no price\"}]"
+    },
+    {
+     "name": "none was taken for the player",
+     "ok": true,
+     "saw": "[\"unid-0\",\"unid-name-0\",\"unid-1\",\"unid-name-1\",\"unid-2\",\"unid-name-2\",\"unid-3\",\"unid-name-3\",\"unid-4\",\"unid-name-4\",\"unid-5\",\"unid-name-5\",\"unidentified\"]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/looks-poe1-7.txt",
+   "seconds": 4.3
+  },
+  {
+   "id": "map-mods-off-the-screen",
+   "game": 1,
+   "area": "map-mods",
+   "proves": {
+    "shows": "Entering a map with the game's own mod list open: Sessions has every mod of the picture for that map.",
+    "not": "A map's tooltip isn't read, in today's app neither: its mods come from the copied item. The read waits 3 seconds by design, so it isn't timed."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the map was saved with mods read off the screen",
+     "ok": true,
+     "saw": "{\"deaths\":[],\"runs\":[{\"key\":\"MapWorldsBeach:43\",\"name\":\"Beach\",\"level\":83,\"at\":1798126133000,\"mods\":[{\"matcher\":\"Area contains many Totems\"},{\"matcher\":\"Players are Cursed with Elemental Weakness\"},{\"matcher\":\"Monsters Poison on Hit\"},{\"matcher\":\"Monsters deal #% extra Physical Damage as Lightning\",\"roll\":137},{\"matcher\":\"Monsters take #% reduced Extra Damage from Critical Strikes\",\"roll\":54},{\"ma"
+    },
+    {
+     "name": "they are the ones in the picture",
+     "ok": true,
+     "saw": "[\"All Monster Damage from Hits always Ignites\",\"Area contains many Totems\",\"Buffs on Players expire #% faster\",\"Monsters Poison on Hit\",\"Monsters deal #% extra Physical Damage as Lightning\",\"Monsters take #% reduced Extra Damage from Critical Strikes\",\"Players are Cursed with Elemental Weakness\",\"Unique Bosses are Possessed\"], there are [\"All Monster Damage from Hits always Ignites\",\"Area contains many Totems\",\"Buffs on Players expire #% faster\",\"Monsters Poison on Hit\",\"Monsters deal #% extra Physical Damage as Lightning\",\"Monsters take #% reduced Extra Damage from Critical Strikes\",\"Players are Cursed with Elemental Weakness\",\"Unique Bosses are Possessed\"]"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/map-mods-poe1-8.txt",
+   "seconds": 14.2
+  },
+  {
+   "id": "app-in-a-browser-tab",
+   "game": 1,
+   "area": "tab",
+   "proves": {
+    "shows": "A browser with the app's key loads the page with the player's settings, for the game that runs; without it, only a word on how to open it. What is changed there shows in the app.",
+    "not": "The link at the icon by the clock isn't pressed: it would open the player's own browser. The change is saved as the page does it, not by a click."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "without the key it only says how to open it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with it the page is up",
+     "ok": true,
+     "saw": "265 ms"
+    },
+    {
+     "name": "it runs for PoE 1",
+     "ok": true,
+     "saw": "11 data files, 0 of PoE 2's"
+    },
+    {
+     "name": "the page can't read its key",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it has the player's settings",
+     "ok": true,
+     "saw": "[\"Test 1\",\"Test 2\",\"Test 3\"]"
+    },
+    {
+     "name": "a change there shows in the app",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and it is kept",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "neither page threw an error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/tab-poe1-9.txt",
+   "seconds": 9.6
+  },
+  {
+   "id": "expedition-solver",
+   "game": 2,
+   "area": "expedition-solver",
+   "proves": {
+    "shows": "Expedition Solver on five saved screenshots: the same rows, runes, rumours and islands as today's app reads, with what each pays or is worth.",
+    "not": "Colours and looks of the marks: their pictures are in files/, for a person to look at. How long each read took is in read-times.md."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "combos-1080p: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1080p\",\"pass\":0,\"marks\":73.1,\"changed\":4161,\"blink\":12.9,\"moved\":0,\"dock\":[1019,943],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1080p: it was read, and drawn",
+     "ok": true,
+     "saw": "4 lines about the marks"
+    },
+    {
+     "name": "combos-1080p: the same rows in the same order as today's app",
+     "ok": true,
+     "saw": "[[\"10x Divine Orb i\",2],[\"3x Divine orb\",1],[\"2x Divine Orb\",1],[\"x Divine Orb s\",1]], today [[\"10x Divine Orb i\",2],[\"3x Divine orb\",1],[\"2x Divine Orb\",1],[\"x Divine Orb s\",1]]"
+    },
+    {
+     "name": "combos-1080p: the same gilded runes, at the same places",
+     "ok": true,
+     "saw": "[[1,5],[2],[2],[2]]"
+    },
+    {
+     "name": "combos-1080p: each has its mark, and one is the best pick",
+     "ok": true,
+     "saw": "[\"Unknown rune (new, weight 1)\\nNot named yet: name it in the Expedition Solver panel\",\"Unknown rune (new, weight 1)\\nNot named yet: name it in the Expedition Solver panel\",\"Power Rune: Empowered (best pick here, weight 18)\",\"Power Rune: Empowered (worth carrying, weight 18)\",\"Power Rune: Empowered (worth carrying, weight 18)\"]"
+    },
+    {
+     "name": "combos-1080p: rows that pay say what",
+     "ok": true,
+     "saw": "[[\"Divine Orb\",10,140.5],[\"Divine Orb\",3,42.150000000000006],[\"Divine Orb\",2,28.1],[\"Divine Orb\",1,14.05]]"
+    },
+    {
+     "name": "combos-1080p: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1080p\",\"pass\":0,\"marks\":73.1,\"changed\":4161,\"blink\":12.9,\"moved\":0,\"dock\":[1019,943],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1080p: they go",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1080p\",\"pass\":0,\"marks\":73.1,\"changed\":4161,\"blink\":12.9,\"moved\":0,\"dock\":[1019,943],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1440p: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1440p\",\"pass\":0,\"marks\":79.4,\"changed\":6331,\"blink\":0,\"moved\":0,\"dock\":[164,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1440p: it was read, and drawn",
+     "ok": true,
+     "saw": "3 lines about the marks"
+    },
+    {
+     "name": "combos-1440p: the same rows in the same order as today's app",
+     "ok": true,
+     "saw": "[[\"3x Greater Regal Orb\",1],[\"3x Greater Chaos Orb\",1],[\"3x Greater Exalted Orb\",1],[\"x Greater Chaos Orb\",1],[\"1x Greater Exalted Orb\",1],[\"x Greater Regal Ord\",1]], today [[\"3x Greater Regal Orb\",1],[\"3x Greater Chaos Orb\",1],[\"3x Greater Exalted Orb\",1],[\"x Greater Chaos Orb\",1],[\"1x Greater Exalted Orb\",1],[\"x Greater Regal Ord\",1]]"
+    },
+    {
+     "name": "combos-1440p: the same gilded runes, at the same places",
+     "ok": true,
+     "saw": "[[2],[2],[2],[2],[2],[2]]"
+    },
+    {
+     "name": "combos-1440p: each has its mark, and one is the best pick",
+     "ok": true,
+     "saw": "[\"Momentum Rune: Increased Movement Speed; Movement Speed cannot be slowed below base (new, weight 2)\",\"Rage Rune: Periodically Enrage (new, weight 2)\",\"Bond Rune: Rare Monsters may transfer a Mod on death (best pick here, weight 12)\",\"Rage Rune: Periodically Enrage (new, weight 2)\",\"Bond Rune: Rare Monsters may transfer a Mod on death (worth carrying, weight 12)\",\"Life Rune: Shared Life (worth carrying, weight 10)\"]"
+    },
+    {
+     "name": "combos-1440p: rows that pay say what",
+     "ok": true,
+     "saw": "[[\"Greater Regal Orb\",3,1.212234],[\"Greater Chaos Orb\",3,11.3805],[\"Greater Exalted Orb\",3,2.827845],[\"Greater Chaos Orb\",1,3.7935],[\"Greater Exalted Orb\",1,0.942615],[\"Greater Regal Orb\",1,0.404078]]"
+    },
+    {
+     "name": "combos-1440p: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1440p\",\"pass\":0,\"marks\":79.4,\"changed\":6331,\"blink\":0,\"moved\":0,\"dock\":[164,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1440p: they go",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1440p\",\"pass\":0,\"marks\":79.4,\"changed\":6331,\"blink\":0,\"moved\":0,\"dock\":[164,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "rumours: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"rumours\",\"pass\":0,\"marks\":85.6,\"changed\":16927,\"blink\":0,\"moved\":0,\"dock\":[85,85],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "rumours: it was read, and drawn",
+     "ok": true,
+     "saw": "3 lines about the marks"
+    },
+    {
+     "name": "rumours: the same lines as today's app",
+     "ok": true,
+     "saw": "[\"Cod as ice.\",\"Nothin' to drink...\",\"Stavdrinkey:\"], today [\"Cod as ice.\",\"Nothin' to drink...\",\"Stavdrinkey:\"]"
+    },
+    {
+     "name": "rumours: rated, and the best starred",
+     "ok": true,
+     "saw": "{\"rumours\":[[\"Cold as ice\",\"Frigid Bluffs\",\"A+\"],[\"Nothing to drink\",\"Stagnant Basin\",\"A\"],[\"Stardrinker\",\"Secluded Temple\",\"A\"]],\"best\":0}"
+    },
+    {
+     "name": "rumours: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"rumours\",\"pass\":0,\"marks\":85.6,\"changed\":16927,\"blink\":0,\"moved\":0,\"dock\":[85,85],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "rumours: they go",
+     "ok": true,
+     "saw": "{\"read\":\"rumours\",\"pass\":0,\"marks\":85.6,\"changed\":16927,\"blink\":0,\"moved\":0,\"dock\":[85,85],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "map: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"map\",\"pass\":0,\"marks\":73.8,\"changed\":3920,\"blink\":0,\"moved\":0,\"dock\":[91,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "map: it was read, and drawn",
+     "ok": true,
+     "saw": "3 lines about the marks"
+    },
+    {
+     "name": "map: the same island as today's app",
+     "ok": true,
+     "saw": "\"Sloughed Gully\", today \"Sloughed Gully\""
+    },
+    {
+     "name": "map: it says how good that is",
+     "ok": true,
+     "saw": "{\"map\":\"Sloughed Gully\",\"rumour\":[\"It's Dry At Least\",\"Sloughed Gully\",\"D\"]}"
+    },
+    {
+     "name": "map: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"map\",\"pass\":0,\"marks\":73.8,\"changed\":3920,\"blink\":0,\"moved\":0,\"dock\":[91,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "map: they go",
+     "ok": true,
+     "saw": "{\"read\":\"map\",\"pass\":0,\"marks\":73.8,\"changed\":3920,\"blink\":0,\"moved\":0,\"dock\":[91,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "island: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"island\",\"pass\":0,\"marks\":116.2,\"changed\":7017,\"blink\":0,\"moved\":0,\"dock\":[147,147],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "island: it was read, and drawn",
+     "ok": true,
+     "saw": "3 lines about the marks"
+    },
+    {
+     "name": "island: the same island as today's app",
+     "ok": true,
+     "saw": "\"Bleached Shoals\", today \"Bleached Shoals\""
+    },
+    {
+     "name": "island: it says how good that is",
+     "ok": true,
+     "saw": "{\"map\":\"Bleached Shoals\",\"rumour\":[\"Something Fishy\",\"Bleached Shoals\",\"B\"]}"
+    },
+    {
+     "name": "island: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"island\",\"pass\":0,\"marks\":116.2,\"changed\":7017,\"blink\":0,\"moved\":0,\"dock\":[147,147],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "island: they go",
+     "ok": true,
+     "saw": "{\"read\":\"island\",\"pass\":0,\"marks\":116.2,\"changed\":7017,\"blink\":0,\"moved\":0,\"dock\":[147,147],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1080p, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1080p\",\"pass\":1,\"marks\":48.4,\"changed\":4161,\"blink\":0,\"moved\":0,\"dock\":[93,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1080p, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1080p\",\"pass\":1,\"marks\":48.4,\"changed\":4161,\"blink\":0,\"moved\":0,\"dock\":[93,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1080p, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1080p\",\"pass\":1,\"marks\":48.4,\"changed\":4161,\"blink\":0,\"moved\":0,\"dock\":[93,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1440p, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1440p\",\"pass\":1,\"marks\":75.1,\"changed\":6331,\"blink\":0,\"moved\":0,\"dock\":[164,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1440p, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1440p\",\"pass\":1,\"marks\":75.1,\"changed\":6331,\"blink\":0,\"moved\":0,\"dock\":[164,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1440p, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1440p\",\"pass\":1,\"marks\":75.1,\"changed\":6331,\"blink\":0,\"moved\":0,\"dock\":[164,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "rumours, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"rumours\",\"pass\":1,\"marks\":77.2,\"changed\":16927,\"blink\":0,\"moved\":0,\"dock\":[85,85],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "rumours, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"rumours\",\"pass\":1,\"marks\":77.2,\"changed\":16927,\"blink\":0,\"moved\":0,\"dock\":[85,85],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "rumours, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"rumours\",\"pass\":1,\"marks\":77.2,\"changed\":16927,\"blink\":0,\"moved\":0,\"dock\":[85,85],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "map, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"map\",\"pass\":1,\"marks\":74.3,\"changed\":3920,\"blink\":0,\"moved\":0,\"dock\":[91,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "map, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"map\",\"pass\":1,\"marks\":74.3,\"changed\":3920,\"blink\":0,\"moved\":0,\"dock\":[91,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "map, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"map\",\"pass\":1,\"marks\":74.3,\"changed\":3920,\"blink\":0,\"moved\":0,\"dock\":[91,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "island, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"island\",\"pass\":1,\"marks\":112.1,\"changed\":7017,\"blink\":0,\"moved\":0,\"dock\":[147,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "island, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"island\",\"pass\":1,\"marks\":112.1,\"changed\":7017,\"blink\":0,\"moved\":0,\"dock\":[147,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "island, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"island\",\"pass\":1,\"marks\":112.1,\"changed\":7017,\"blink\":0,\"moved\":0,\"dock\":[147,0],\"under\":0,\"cleared\":true}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/expedition-solver-poe2-10.txt",
+   "seconds": 55.9
+  },
+  {
+   "id": "quick-rescans",
+   "game": 2,
+   "area": "looks",
+   "proves": {
+    "shows": "While a scan watches, another picture has its own marks within about a second, and one that stays the same is not read again.",
+    "not": "The game is a still picture that is swapped, not a game that moves."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the first picture has its marks",
+     "ok": true,
+     "saw": "[{\"kind\":\"read\",\"of\":\"runeshape-scan\",\"is\":{\"lines\":[\"rumours\"],\"at\":{\"x\":0.9292857142857143,\"y\":0.8888888888888888},\"sig\":\"r:165,53/60.69.78\",\"ocrMs\":68,\"data\":{\"kind\":\"rumours\",\"body\":{\"x\":0.6435714285714286,\"y\":0.38555555555555554,\"width\":0.28214285714285714,\"height\":0.16555555555555557},\"lines\":[{\"text\":\"Cod as ice.\",\"rect\":{\"x\":0.7292857142857143,\"y\":0.3988888888888889,\"width\":0.10285714285714286,\"height\":0.03}},{\"text\":\"Nothin' to drink...\",\"rect\":{\"x\":0.7085714285714285,\"y\":0.45666666666666667,\"width\":0.1442857142857143,\"height\":0.03222222222222222}},{\"text\":\"Stavdrinkey:\",\"rect\":{\"x\":0.7278571428571429,\"y\":0.52,\"width\":0.18071428571428572,\"height\":0.03111111111111111}}]}},\"at\":3.16},{\"kind\":\"say\",\"of\":\"\",\"is\":{\"essence\":{\"card\":null,\"pins\":[]},\"expedition\":{\"rumours\":[[\"Cold as ice\",\"Frigid Bluffs\",\"A+\"],[\"Nothing to drink\",\"Stagnant Basin\",\"A\"],[\"Stardrinker\",\"Secluded Temple\",\"A\"]],\"best\":0},\"trees\":{\"build\":null,\"atlas\":null}},\"at\":3.19}]"
+    },
+    {
+     "name": "the second picture has its own marks within about a second",
+     "ok": true,
+     "saw": "961 ms after the mouse was there"
+    },
+    {
+     "name": "and the first again",
+     "ok": true,
+     "saw": "642 ms after the mouse was there"
+    },
+    {
+     "name": "the same picture is not read again",
+     "ok": true,
+     "saw": "0 reads in 3.5 s"
+    },
+    {
+     "name": "its marks stayed",
+     "ok": true,
+     "saw": "[]"
+    },
+    {
+     "name": "the key ends it",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/looks-poe2-11.txt",
+   "seconds": 12
+  },
+  {
+   "id": "scan-tooltips",
+   "game": 2,
+   "area": "looks",
+   "proves": {
+    "shows": "With the overlay open a mark's tooltip comes under the mouse. While you play, a right-click on a rune takes it along (PoE 2), and the game still has every click.",
+    "not": "What a tooltip looks like: tooltip-... in files/."
+   },
+   "result": "FAIL",
+   "why": "a rune says what it is and why it is marked (and 3 more)",
+   "checks": [
+    {
+     "name": "a rune says what it is and why it is marked",
+     "ok": false,
+     "saw": "null, it is \"Unknown rune (new, weight 1)\\nNot named yet: name it in the Expedition Solver panel\""
+    },
+    {
+     "name": "a price has its item's own tooltip",
+     "ok": false,
+     "saw": "null, it is for Divine Orb at 140.5 chaos"
+    },
+    {
+     "name": "a right-click takes the rune along",
+     "ok": false,
+     "saw": "new"
+    },
+    {
+     "name": "the game had that click too",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "another takes it off the list",
+     "ok": false,
+     "saw": "carried"
+    },
+    {
+     "name": "beside the marks the game has the click",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\scan-tooltips-poe2-1.png",
+    "pictures\\scan-tooltips-poe2-2.png",
+    "pictures\\scan-tooltips-poe2-3.png"
+   ],
+   "noPicture": [],
+   "log": "logs/looks-poe2-12.txt",
+   "lines": [
+    "  14.29  did up ",
+    "  14.29  did up ",
+    "  14.29  did front true",
+    "  14.30    app: window kept up by: the open overlay",
+    "  14.30    app: dock over the game: put away",
+    "  14.30    app: tools: the browser window comes back",
+    "  14.30    app: hotkey Shift + Space",
+    "  14.34  did key ",
+    "  14.34  did front false",
+    "  14.65  did front false",
+    "  14.65    app: window kept up by: dock",
+    "  14.65    app: dock over the game: toolkit, whats-new, runeshape-scan",
+    "  14.65    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  14.66    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\looks-poe2-12-22\\user\\Documents\\My Games\\Path of Exile 2",
+    "  14.67    app: hotkeys taken: Alt + G",
+    "  14.69  did key ",
+    "  14.69  did front true",
+    "  14.75  did move ",
+    "  14.75  did got ",
+    "  14.75  did front true"
+   ],
+   "seconds": 15.3
+  },
+  {
+   "id": "unidentified-uniques",
+   "game": 2,
+   "area": "looks",
+   "proves": {
+    "shows": "An unidentified ring checked on its slot: every unique it can be with its price, the one its art shows first and marked, and none taken for the player.",
+    "not": "The ring is one of six (PoE 1) or four (PoE 2) on its base, over a rebuilt inventory slot."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the uniques it can be show",
+     "ok": true,
+     "saw": "the words there: [\"unid 0: Original Sin, best match, 6.4 div\",\"unid 1: Blackflame, 13 div\",\"unid 2: Ming's Heart, 144 ex\",\"unid 3: Veilpiercer, no price\",\"Amethyst Ring\",\"\"]"
+    },
+    {
+     "name": "the one its art shows is first, and marked",
+     "ok": true,
+     "saw": "[{\"name\":\"Original Sin\",\"best\":true,\"price\":\"6.4 div\"},{\"name\":\"Blackflame\",\"best\":false,\"price\":\"13 div\"},{\"name\":\"Ming's Heart\",\"best\":false,\"price\":\"144 ex\"},{\"name\":\"Veilpiercer\",\"best\":false,\"price\":\"no price\"}]"
+    },
+    {
+     "name": "no other is marked",
+     "ok": true,
+     "saw": "[{\"name\":\"Original Sin\",\"best\":true,\"price\":\"6.4 div\"},{\"name\":\"Blackflame\",\"best\":false,\"price\":\"13 div\"},{\"name\":\"Ming's Heart\",\"best\":false,\"price\":\"144 ex\"},{\"name\":\"Veilpiercer\",\"best\":false,\"price\":\"no price\"}]"
+    },
+    {
+     "name": "they have their prices",
+     "ok": true,
+     "saw": "[{\"name\":\"Original Sin\",\"best\":true,\"price\":\"6.4 div\"},{\"name\":\"Blackflame\",\"best\":false,\"price\":\"13 div\"},{\"name\":\"Ming's Heart\",\"best\":false,\"price\":\"144 ex\"},{\"name\":\"Veilpiercer\",\"best\":false,\"price\":\"no price\"}]"
+    },
+    {
+     "name": "none was taken for the player",
+     "ok": true,
+     "saw": "[\"unid-0\",\"unid-name-0\",\"unid-1\",\"unid-name-1\",\"unid-2\",\"unid-name-2\",\"unid-3\",\"unid-name-3\",\"unidentified\"]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/looks-poe2-13.txt",
+   "seconds": 4.4
+  },
+  {
+   "id": "app-in-a-browser-tab",
+   "game": 2,
+   "area": "tab",
+   "proves": {
+    "shows": "A browser with the app's key loads the page with the player's settings, for the game that runs; without it, only a word on how to open it. What is changed there shows in the app.",
+    "not": "The link at the icon by the clock isn't pressed: it would open the player's own browser. The change is saved as the page does it, not by a click."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "without the key it only says how to open it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with it the page is up",
+     "ok": true,
+     "saw": "260 ms"
+    },
+    {
+     "name": "it runs for PoE 2",
+     "ok": true,
+     "saw": "11 data files, 8 of PoE 2's"
+    },
+    {
+     "name": "the page can't read its key",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it has the player's settings",
+     "ok": true,
+     "saw": "[\"Test 1\",\"Test 2\",\"Test 3\"]"
+    },
+    {
+     "name": "a change there shows in the app",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and it is kept",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "neither page threw an error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/tab-poe2-14.txt",
+   "seconds": 9.8
+  }
+ ]
+}

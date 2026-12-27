@@ -1,0 +1,203 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: game: Woke windows 2
+   0.68    app: window kept up by: dock
+   0.68    app: dock over the game: whats-new
+   0.68    app: data: read in 8.1 ms
+   0.70    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.70    app: ready
+   1.58  did front true
+   2.66    app: tools: none open, the browser window rests
+   4.09  did front true
+   4.10    app: window kept up by: the open overlay
+   4.10    app: dock over the game: put away
+   4.10    app: hotkey Shift + Space
+   4.13  did key 
+   4.13  did front false
+   4.23  did click 
+   4.25    app: overlay where {"areas":[["popup",[107,151,2040,624]]],"words":[]}
+   4.70    app: overlay where {"areas":[["popup",[107,151,2040,561]]],"words":[]}
+   4.73    app: overlay where {"areas":[["popup",[107,151,2040,309]]],"words":[]}
+   5.10  did type 
+   5.46    app: tools: 6 opens the browser window, shown
+   5.47    app: overlay where {"areas":[],"words":[]}
+   5.50  did key 
+   6.14  did click 
+   6.26  did type 
+   6.26    app: tools: the browser window goes, the overlay is away or a check is up
+   6.28  did leave true
+   8.79    app: game: Woke windows 2
+   8.79    app: window kept up by: dock
+   8.79    app: dock over the game: whats-new
+   8.80    app: data: read in 8.5 ms
+   8.81    app: ready
+   8.81  did enter true
+  11.31  did front true
+  11.35  did key 
+  11.36  did front true
+  11.42  did front true
+  11.48  did front true
+  11.55  did front true
+  11.61  did front true
+  11.67  did front true
+  11.73  did front true
+  11.80  did front true
+  11.86  did front true
+  11.93  did front true
+  11.99  did front true
+  12.05  did front true
+  12.11  did front true
+  12.18  did front true
+  12.24  did front true
+  12.30  did front true
+  12.37  did front true
+  12.43  did front true
+  12.49  did front true
+  12.55  did front true
+  12.62  did front true
+  12.68  did front true
+  12.74  did front true
+  12.81  did front true
+  12.87  did front true
+  12.93  did front true
+  12.99  did front true
+  13.06  did front true
+  13.12  did front true
+  13.19  did front true
+  13.25  did front true
+  13.31  did front true
+  13.37  did front true
+  13.44  did front true
+  13.50  did front true
+  13.56  did front true
+  13.62  did front true
+  13.69  did front true
+  13.75  did front true
+  13.81  did front true
+  13.87  did front true
+  13.94  did front true
+  14.00  did front true
+  14.06  did front true
+  14.13  did front true
+  14.19  did front true
+  14.25  did front true
+  14.31  did front true
+  14.38  did front true
+  14.38  did front true
+  14.42  ## picture taken
+  14.46  did key 
+  14.46  did front true
+  14.53  did front true
+  14.60  did front true
+  14.66  did front true
+  14.72  did front true
+  14.78  did front true
+  14.85  did front true
+  14.91  did front true
+  14.97  did front true
+  15.04  did front true
+  15.10  did front true
+  15.16  did front true
+  15.22  did front true
+  15.29  did front true
+  15.35  did front true
+  15.41  did front true
+  15.47  did front true
+  15.54  did front true
+  15.60  did front true
+  15.66  did front true
+  15.72  did front true
+  15.79  did front true
+  15.85  did front true
+  15.91  did front true
+  15.97  did front true
+  16.04  did front true
+  16.10  did front true
+  16.16  did front true
+  16.23  did front true
+  16.29  did front true
+  16.35  did front true
+  16.41  did front true
+  16.47  did front true
+  16.54  did front true
+  16.60  did front true
+  16.66  did front true
+  16.72  did front true
+  16.79  did front true
+  16.85  did front true
+  16.91  did front true
+  16.97  did front true
+  17.03  did front true
+  17.10  did front true
+  17.16  did front true
+  17.22  did front true
+  17.29  did front true
+  17.35  did front true
+  17.41  did front true
+  17.47  did front true
+  17.58  did click 
+  18.43  did type 
+  18.82  did key 
+  29.42  ## picture taken
+  29.48  did move 
+  29.48  did up 
+  29.48  did up 
+  29.48  did up 
+  29.48  did front true
+  29.52  did key 
+  29.52  did front true
+  29.60  did front true
+  29.66  did front true
+  29.73  did front true
+  29.79  did front true
+  29.85  did front true
+  29.91  did front true
+  29.98  did front true
+  30.04  did front true
+  30.10  did front true
+  30.16  did front true
+  30.23  did front true
+  30.29  did front true
+  30.35  did front true
+  30.41  did front true
+  30.48  did front true
+  30.54  did front true
+  30.60  did front true
+  30.66  did front true
+  30.73  did front true
+  30.79  did front true
+  30.85  did front true
+  30.91  did front true
+  30.97  did front true
+  31.04  did front true
+  31.10  did front true
+  31.16  did front true
+  31.22  did front true
+  31.28  did front true
+  31.35  did front true
+  31.41  did front true
+  31.47  did front true
+  31.54  did front true
+  31.60  did front true
+  31.66  did front true
+  31.73  did front true
+  31.79  did front true
+  31.85  did front true
+  31.92  did front true
+  31.98  did front true
+  32.04  did front true
+  32.10  did front true
+  32.17  did front true
+  32.23  did front true
+  32.29  did front true
+  32.35  did front true
+  32.41  did front true
+  32.48  did front true
+  32.54  did front true
+  32.85  did front true
+  32.91  did move 
+  32.91  did got     click R E G E X   L I B R A R Y Enter  
+  32.91  did front true
+  33.23  ## left keys=[] clipboard=untouched

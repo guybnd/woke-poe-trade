@@ -217,3 +217,37 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(overlay.errors).toEqual([])
   })
 }
+
+// Its dock icon says a live search runs. Only the native app ends one from
+// outside (you signed out, or its page kept crashing): the icon goes with it.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game === 'poe1' ? 'PoE 1' : 'PoE 2'}: a live search whose page is gone for good is over, dock icon and all`, async ({ overlay }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    const site = `https://www.pathofexile.com/${game === 'poe2' ? 'trade2/search/poe2' : 'trade/search'}/Standard`
+    const one = { category: 'Rings', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }
+    const list = { levelling: true, entries: [{ id: 1, name: 'Live one', url: `${site}/a/live`, ...one }, { id: 2, name: 'Plain one', url: `${site}/b`, ...one }] }
+    await overlay.boot({
+      game,
+      overlayActive: true,
+      ...(game === 'poe2' ? { patch: poe2League } : {}),
+      widgets: [{ wmType: 'woke-trade-searches', wmWants: 'show', wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 5, y: 5 }, ...(game === 'poe2' ? { entries: [], poe2: list } : list) }]
+    })
+    const w = overlay.widget('woke-trade-searches')
+    const view = w.locator('webview')
+    const gone = () => view.dispatchEvent('woke-over')
+    await w.locator('[data-row="s:1"]').getByText('Live one').click()
+    await expect(overlay.dockIcon('trade-live')).toBeVisible()
+    await gone()
+    await expect(overlay.dockIcon('trade-live')).toHaveCount(0)
+    await expect(view).toHaveCount(0)
+    await expect(overlay.page.getByText('The live search stopped')).toBeVisible()
+    // Opened again it runs again; any other search isn't its business.
+    await w.locator('[data-row="s:1"]').getByText('Live one').click()
+    await expect(overlay.dockIcon('trade-live')).toBeVisible()
+    await w.locator('[data-row="s:2"]').getByText('Plain one').click()
+    await expect(overlay.dockIcon('trade-live')).toHaveCount(0)
+    await gone()
+    await expect(view).toHaveCount(1)
+    expect(overlay.errors).toEqual([])
+  })
+}

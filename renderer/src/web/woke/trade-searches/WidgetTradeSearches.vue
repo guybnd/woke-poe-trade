@@ -125,7 +125,7 @@
           </button>
         </template>
         <webview ref="webviewEl" class="pointer-events-auto w-full h-full flex"
-          width="100%" height="100%" />
+          width="100%" height="100%" @woke-over="onSiteOver" />
       </WPanel>
     </div>
   </Widget>
@@ -166,7 +166,7 @@ import { copyText } from '../ui/copy'
 import { playAlert } from '../shared/alert-sound'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
-import { hideWhilePlaying, openSettingsPage, saveDock } from '../dock/dock'
+import { every, hideWhilePlaying, openSettingsPage, saveDock } from '../dock/dock'
 import { useLeagues } from '@/web/background/Leagues'
 import { FOLDER_ICONS, TRADE_SEARCHES_TYPE, ensureFolder, folderIcon, inView, isLiveSearch, isValidUrl, matchesFilter, parseHotkeyTarget, pinnedFirst, sortEntries } from './widget'
 import { gameLeagueOf, gameList, gameWithLeague } from './game-list'
@@ -174,6 +174,7 @@ import { isPoe2Data } from '@/assets/data'
 import { moveBuildFolderLinks } from './build-links'
 import type { OpenTarget, SearchSort, TradeSearchEntry } from './widget'
 import { folderMenuEntries } from '../shared/folder-menu'
+import { fillTool } from '../shared/fill-defaults'
 
 // The window's "?": the saved list's keys.
 const LIST_KEYS = [...savedListKeys({ copy: true }), { keys: 'P', label: 'Pin to the top (again: unpin)' }]
@@ -184,14 +185,13 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Trade searches'
-  props.config.anchor = popupAnchor()
-  props.config.enableHotkeys = true
-  props.config.entries = []
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Trade searches'
+  w.anchor = popupAnchor()
+  w.enableHotkeys = true
+  w.entries = []
+})) wm.show(props.config.wmId)
 
 // PoE 1's list, or PoE 2's own in PoE 2.
 // PoE 2's list is made here, before the computed reads it.
@@ -282,11 +282,11 @@ async function pollLive () {
     }
   } catch {}
 }
-let livePoll: ReturnType<typeof setInterval> | undefined
+let livePoll: (() => void) | undefined
 function onCard (open: boolean) {
   if (!open) unseen.value = 0
 }
-onUnmounted(() => { clearInterval(livePoll) })
+onUnmounted(() => { livePoll?.() })
 
 function ping () {
   flashing.value = true
@@ -465,10 +465,10 @@ watch(() => props.config.enableHotkeys, () => { pushHostConfig() })
 
 const liveOpen = computed(() => !!openEntry.value && isLiveSearch(openEntry.value.url))
 watch(liveOpen, (open) => {
-  clearInterval(livePoll)
+  livePoll?.()
   livePoll = undefined
   lastCount = -1
-  if (open) livePoll = setInterval(pollLive, 1500)
+  if (open) livePoll = every(pollLive, 1500)
 }, { immediate: true })
 
 // The list and an open search both go away with the overlay and come back
@@ -508,6 +508,13 @@ onSavedOpen(TRADE_SEARCHES_TYPE, (id) => {
 
 function closeBrowser () {
   openId.value = null
+}
+// Only the native app says this: the page of a live search is gone for good (you
+// signed out, or it kept crashing). Its icon would go on counting nothing.
+function onSiteOver () {
+  if (!liveOpen.value) return
+  closeBrowser()
+  toast('The live search stopped. Open it again from the list.', { anchor: panel.value?.el })
 }
 
 const hotkeyController = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {

@@ -1,0 +1,25 @@
+[package]
+name = "woke-dock"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-base = { path = "../base" }
+woke-settings = { path = "../settings" }
+woke-feature = { path = "../feature" }
+woke-ui = { path = "../ui" }
+woke-net = { path = "../net" }
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+futures = { version = "0.3", default-features = false }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
+image = "0.25"
+flate2 = "1"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_renderer_wgpu = { version = "=0.3.0", default-features = false, features = ["test-support"] }

@@ -4,8 +4,11 @@
 import { installNumberWheel } from './number-wheel'
 import { installTitleTips } from './title-tip'
 import { installFoldGlide } from './motion'
+import { followMotionSetting } from './motion-setting'
 
 installNumberWheel()
 installTitleTips()
 // Folds glide open and shut.
 installFoldGlide()
+// Settings › Look, "Animations".
+followMotionSetting()

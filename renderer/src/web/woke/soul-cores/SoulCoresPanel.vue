@@ -92,6 +92,7 @@ import WFoldHead from '../ui/WFoldHead.vue'
 import { formatChaos, formatSigned } from '../ui/format'
 import { popupAnchor } from '../ui/window-anchor'
 import { divineRate } from '../shared/price-row'
+import { fillTool } from '../shared/fill-defaults'
 import { listVersions, type NinjaGemRow } from '../gem-versions/versions'
 import { CORES, MIN_LISTINGS, coreResult, rankSkills, rollGroups, type CoreId } from './imbue'
 import { imbuedError, imbuedPrices, loadImbuedPrices, loadSoulCoreData, pricesFor, soulCoreData, useCorePrices } from './useImbue'
@@ -105,13 +106,12 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Soul cores'
-  props.config.anchor = popupAnchor()
-  initSoulCores(props.config)
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Soul cores'
+  w.anchor = popupAnchor()
+  initSoulCores(w)
+})) wm.show(props.config.wmId)
 
 const PAGE = 60
 const ROLLS = 6

@@ -1,6 +1,7 @@
 // Display info for the overlay tab bar: icon, name and group per widget type.
 import { MODULES, MODULE_GROUPS, ModuleGroup } from '@/web/woke/modules'
 import type { Anchor, WidgetMenu } from '@/web/overlay/widgets'
+import type { OtherNames } from './tool-names'
 import { gameIcon, moduleIconForWidget } from '../ui/game-icons'
 
 // Stored on the menu widget's own config. Older configs have neither field.
@@ -188,6 +189,19 @@ export function launcherEntries<T extends { wmId: number, wmType: string, name: 
     }]
   })
   return [...entries, ...tabs.filter(tab => !known.has(tab.wmType)).map(placed)]
+}
+
+/** The tools `q` (lower case) finds: by the name shown first, then by another name
+ * of its own. A shared Settings page's name only counts when nothing else does, so
+ * "market" doesn't list Soul cores. */
+export function findTools<T extends { name: string }> (q: string, entries: T[], namesOf: (entry: T) => OtherNames): { shown: T[], other: T[] } {
+  if (!q) return { shown: entries, other: [] }
+  const has = (name: string | undefined) => !!name?.toLowerCase().includes(q)
+  const shown = entries.filter(e => has(e.name))
+  const rest = entries.filter(e => !shown.includes(e)).map(e => ({ e, names: namesOf(e) }))
+  const own = rest.filter(r => r.names.own.some(has)).map(r => r.e)
+  if (shown.length || own.length) return { shown, other: own }
+  return { shown, other: rest.filter(r => has(r.names.page)).map(r => r.e) }
 }
 
 export interface ModuleGroupOf<T> {

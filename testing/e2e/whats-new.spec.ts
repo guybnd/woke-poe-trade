@@ -66,7 +66,9 @@ test('lines fold under their tool: one group open at a time, × on a heading dis
   const heads = icon.locator('[data-whats-new-group-head]')
   // Price check splits by topic; the group with the newest line starts open.
   // Of two topics in the list, we open whichever isn't open yet (`other`).
-  const [topicA, topicB] = [...new Set(NEWS.filter(n => n.wmType === 'price-check').map(n => n.topic!))]
+  // A topic with one line has no heading to fold.
+  const topics = NEWS.filter(n => n.wmType === 'price-check').map(n => n.topic!)
+  const [topicA, topicB] = [...new Set(topics)].filter(t => topics.filter(x => x === t).length > 1)
   const groupA = groups.filter({ has: overlay.page.getByText(`· ${topicA}`) })
   await expect(icon.locator('[data-open]')).toHaveCount(1)
   const otherTopic = await groupA.getAttribute('data-open') == null ? topicA : topicB

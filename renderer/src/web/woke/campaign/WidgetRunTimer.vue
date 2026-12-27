@@ -225,6 +225,7 @@ import { useWindowKeys } from '../ui/window-keys'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { dockIconShowing, hideWhilePlaying, tickWhile } from '../dock/dock'
+import { inNativeApp } from '../shared/native'
 import type { LogEvent } from './log-parse'
 import RunReview from './RunReview.vue'
 import { openMenu } from '../ui/layer'
@@ -246,6 +247,7 @@ import { isWidgetTypeOn } from '../modules'
 import { followChar } from './follow-char'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
+import { fillTool, showNew, keepFilled } from '../shared/fill-defaults'
 import type { CampaignRun, RunTimerStore } from './run-timer'
 
 const props = defineProps<{
@@ -254,22 +256,23 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Run timer'
-  props.config.anchor = { pos: 'tc', x: 50, y: 1 }
-  props.config.autoStart = true
-  props.config.charName = ''
-  props.config.expanded = false
-  props.config.compareTo = null
-  props.config.run = null
-  props.config.history = []
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Run timer'
+  w.anchor = { pos: 'tc', x: 50, y: 1 }
+  w.autoStart = true
+  w.charName = ''
+  w.expanded = false
+  w.compareTo = null
+  w.run = null
+  w.history = []
+})) {
   // Placed by Campaign it's open already: showing it would close Search or
   // Settings opened while it was still loading.
   if (props.config.wmWants === 'show') wm.bringToTop(props.config.wmId)
-  else wm.show(props.config.wmId)
+  else showNew(wm, props.config)
 }
-migrateRunTimer(props.config)
+keepFilled(() => { migrateRunTimer(props.config) })
 hideWhilePlaying(props.config)
 if (!props.config.lastLogAt) props.config.lastLogAt = Date.now()
 // This start's game: PoE 1 or PoE 2 rules, and that game's runs and PB.
@@ -301,19 +304,57 @@ function pastCampaign () {
 let byHand = false
 let back = false
 function onOpen () { if (docked.value && !back) props.config.expanded = true }
-watch(() => props.config.wmWants, (wants) => {
-  if (wants === 'show') {
-    if (!back) byHand = docked.value
-    back = false
-    return
+if (!inNativeApp()) {
+  watch(() => props.config.wmWants, (wants) => {
+    if (wants === 'show') {
+      if (!back) byHand = docked.value
+      back = false
+      return
+    }
+    const { expanded } = props.config
+    // Past the campaign no strip is coming back.
+    if (!docked.value || (expanded && (byHand || pastCampaign()))) return
+    back = true
+    props.config.expanded = !expanded
+    wm.show(props.config.wmId)
+  })
+} else {
+  // Its clicks come as a change of the settings, or open the page itself, which
+  // then still reads where you are in the campaign. A window with nothing to see
+  // is shut there, and comes back with its strip.
+  const START = 10_000
+  const since = Date.now()
+  let putAway = false
+  const putAwayStrip = () => {
+    putAway = true
+    props.config.stripWaits = true
+    wm.hide(props.config.wmId)
   }
-  const { expanded } = props.config
-  // Past the campaign no strip is coming back.
-  if (!docked.value || (expanded && (byHand || pastCampaign()))) return
-  back = true
-  props.config.expanded = !expanded
-  wm.show(props.config.wmId)
-})
+  byHand = props.config.wmWants === 'show' && docked.value && !props.config.stripWaits
+  watch(() => props.config.wmWants === 'show', (shown) => {
+    if (shown) {
+      byHand = docked.value && !props.config.stripWaits
+      onOpen()
+    } else if (!putAway) {
+      const waits = docked.value && !byHand && !pastCampaign()
+      props.config.stripWaits = waits
+      if (waits) props.config.expanded = false
+    }
+    putAway = false
+  })
+  watch(() => props.config.expanded, (expanded) => {
+    if (!expanded && docked.value && props.config.wmWants === 'show') putAwayStrip()
+  })
+  watch(docked, (on, was) => {
+    if (!on) {
+      if (was && props.config.stripWaits && props.config.wmWants === 'hide') wm.show(props.config.wmId)
+      if (was) props.config.stripWaits = false
+    } else if (props.config.wmWants === 'show' && !props.config.expanded) {
+      if (Date.now() - since < START) onOpen()
+      else putAwayStrip()
+    }
+  }, { immediate: true })
+}
 
 const tab = shallowRef<'splits' | 'timeline' | 'history'>('splits')
 // Timeline: the run you're on, zone by zone, as it goes.

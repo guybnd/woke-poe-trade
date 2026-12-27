@@ -1,0 +1,425 @@
+{
+ "Annihilation Support": {
+  "sub": "Drops from Sirus",
+  "text": [
+   "Drops from Sirus, Awakener of Worlds, normal or Uber."
+  ],
+  "voidstone": true
+ },
+ "Awakened Empower Support": {
+  "sub": "Drops from Uber Maven",
+  "text": [
+   "Drops only from the Uber Maven."
+  ],
+  "voidstone": true
+ },
+ "Awakened Enhance Support": {
+  "sub": "Drops from Uber Maven",
+  "text": [
+   "Drops only from the Uber Maven."
+  ],
+  "voidstone": true
+ },
+ "Awakened Enlighten Support": {
+  "sub": "Drops from Uber Maven",
+  "text": [
+   "Drops only from the Uber Maven."
+  ],
+  "voidstone": true
+ },
+ "Bloodsoaked Banner Support": {
+  "sub": "Drops from Kosis (Simulacrum)",
+  "text": [
+   "Drops from Kosis, The Revelation, the Delirium boss in a Simulacrum."
+  ],
+  "voidstone": true
+ },
+ "Bonespire Support": {
+  "sub": "Drops from Vruun (Breach)",
+  "text": [
+   "Drops from Vruun, Marshal of Xesht, in a stabilised Unstable Breach. A Breach Scarab of the Marshal always spawns him."
+  ],
+  "voidstone": true
+ },
+ "Cast on Ward Break Support": {
+  "sub": "Drops from Nightmare of Uhtred",
+  "text": [
+   "Drops from the Nightmare of Uhtred, the boss of the Citadel Map, a Nightmare map."
+  ],
+  "voidstone": true
+ },
+ "Communion Support": {
+  "sub": "Drops from Catarina",
+  "text": [
+   "Drops from Catarina, Master of Undeath (Syndicate Mastermind), and from the Nightmare of Catarina in the Ziggurat Map, a Nightmare map."
+  ],
+  "voidstone": true
+ },
+ "Companionship Support": {
+  "sub": "Drops from Aukuna (Legion)",
+  "text": [
+   "Drops from Aukuna, the Black Sekhema, in the Domain of Timeless Conflict (Legion splinters), or in a Legion encounter in maps."
+  ],
+  "voidstone": true
+ },
+ "Congregation Support": {
+  "sub": "Drops from Incarnation of Dread",
+  "text": [
+   "Drops from the Incarnation of Dread, normal or Uber."
+  ],
+  "voidstone": true
+ },
+ "Cooldown Recovery Support": {
+  "sub": "Found in Arkhon's Vault",
+  "text": [
+   "Found in the Arkhon's Vault, opened by completing a Shaped Region in the south-east of the Atlas."
+  ],
+  "voidstone": true
+ },
+ "Coursing Current Support": {
+  "sub": "No longer drops",
+  "text": [
+   "It dropped from Velka, the Tide Witch (Curse of the Allflame). That content did not go core in 3.30, so it is drop disabled for now. Buy one."
+  ]
+ },
+ "Crystalfall Support": {
+  "sub": "Drops from Zorath (Abyss)",
+  "text": [
+   "Drops from Zorath, Vile Assembled, the Abyss pinnacle boss (four Zorath's Eye fragments)."
+  ],
+  "voidstone": true
+ },
+ "Cull the Weak Support": {
+  "sub": "Drops from Beidat (Beyond)",
+  "text": [
+   "Drops from Beidat, Archangel of Death, a Beyond demon lord: can spawn from a Beyond portal in maps."
+  ],
+  "voidstone": true
+ },
+ "Divine Sentinel Support": {
+  "sub": "Drops from Cardinal Sanctus Vox (Legion)",
+  "text": [
+   "Drops from Cardinal Sanctus Vox, in the Domain of Timeless Conflict (Legion splinters), or in a Legion encounter in maps."
+  ],
+  "voidstone": true
+ },
+ "Eclipse Support": {
+  "sub": "Drops from Uber Maven",
+  "text": [
+   "Drops only from the Uber Maven."
+  ],
+  "voidstone": true
+ },
+ "Eldritch Blasphemy Support": {
+  "sub": "Drops from the Elder",
+  "text": [
+   "Drops from the Elder (Absence of Value and Meaning)."
+  ],
+  "voidstone": true
+ },
+ "Fissure Support": {
+  "sub": "Drops from K'tash (Beyond)",
+  "text": [
+   "Drops from K'tash, the Hate Shepherd, a Beyond demon lord: can spawn from a Beyond portal in maps."
+  ],
+  "voidstone": true
+ },
+ "Foulgrasp Support": {
+  "sub": "Drops from the Hive Colony",
+  "text": [
+   "Drops from It That Was Tul and It That Was Esh in the Hive Colony (use a Hivebrain Gland in your Map Device)."
+  ],
+  "voidstone": true
+ },
+ "Frostmage Support": {
+  "sub": "Drops from Incarnation of Neglect",
+  "text": [
+   "Drops from the Incarnation of Neglect, normal or Uber."
+  ],
+  "voidstone": true
+ },
+ "Gluttony Support": {
+  "sub": "Drops from the Eater of Worlds",
+  "text": [
+   "Drops from the Eater of Worlds, normal or Uber."
+  ],
+  "voidstone": true
+ },
+ "Greater Ancestral Call Support": {
+  "sub": "Drops from Ghorr (Beyond)",
+  "text": [
+   "Drops from Ghorr, the Grasping Maw, a Beyond demon lord: can spawn from a Beyond portal in maps."
+  ],
+  "voidstone": true
+ },
+ "Greater Chain Support": {
+  "sub": "Drops from Queen Hyrri (Legion)",
+  "text": [
+   "Drops from Queen Hyrri Ngamaku, in the Domain of Timeless Conflict (Legion splinters), or in a Legion encounter in maps."
+  ],
+  "voidstone": true
+ },
+ "Greater Devour Support": {
+  "sub": "Drops from Incarnation of Fear",
+  "text": [
+   "Drops from the Incarnation of Fear, normal or Uber."
+  ],
+  "voidstone": true
+ },
+ "Greater Fork Support": {
+  "sub": "Drops from General Lioneye (Legion)",
+  "text": [
+   "Drops from General Marceus Lioneye, in the Domain of Timeless Conflict (Legion splinters), or in a Legion encounter in maps."
+  ],
+  "voidstone": true
+ },
+ "Greater Kinetic Instability Support": {
+  "sub": "Drops from Venarius",
+  "text": [
+   "Drops from Venarius (the Cortex), normal or Uber."
+  ],
+  "voidstone": true
+ },
+ "Greater Multistrike Support": {
+  "sub": "Found in Zealot's Vault",
+  "text": [
+   "Found in the Zealot's Vault, opened by completing a Shaped Region in the north-east of the Atlas."
+  ],
+  "voidstone": true
+ },
+ "Greater Spell Cascade Support": {
+  "sub": "Found in Arkhon's Vault",
+  "text": [
+   "Found in the Arkhon's Vault, opened by completing a Shaped Region in the south-east of the Atlas."
+  ],
+  "voidstone": true
+ },
+ "Greater Spell Echo Support": {
+  "sub": "Drops from Uber Atziri",
+  "text": [
+   "Drops from Uber Atziri: Atziri in the Temple of Atzoatl when it has a Cradle of Creation (area level 84)."
+  ],
+  "voidstone": true
+ },
+ "Greater Unleash Support": {
+  "sub": "Drops from Oshabi (Harvest)",
+  "text": [
+   "Drops from Oshabi, Avatar of the Grove."
+  ],
+  "voidstone": true
+ },
+ "Hexpass Support": {
+  "sub": "Drops from the King in the Mists",
+  "text": [
+   "Drops from the King in the Mists (An Audience With The King, from Ritual)."
+  ],
+  "voidstone": true
+ },
+ "Hextoad Support": {
+  "sub": "Drops from the King in the Mists",
+  "text": [
+   "Drops from the King in the Mists (An Audience With The King, from Ritual)."
+  ],
+  "voidstone": true
+ },
+ "Hiveborn Support": {
+  "sub": "Drops from the Hive Colony",
+  "text": [
+   "Drops from It That Was Tul and It That Was Esh in the Hive Colony (use a Hivebrain Gland in your Map Device)."
+  ],
+  "voidstone": true
+ },
+ "Invention Support": {
+  "sub": "Found in Zealot's Vault",
+  "text": [
+   "Found in the Zealot's Vault, opened by completing a Shaped Region in the north-east of the Atlas."
+  ],
+  "voidstone": true
+ },
+ "Invert the Rules Support": {
+  "sub": "Drops from the Maven",
+  "text": [
+   "Drops from the Maven, normal or Uber."
+  ],
+  "voidstone": true
+ },
+ "Lethal Dose Support": {
+  "sub": "Drops from Viper Napuatzi (Legion)",
+  "text": [
+   "Drops from Viper Napuatzi, in the Domain of Timeless Conflict (Legion splinters), or in a Legion encounter in maps."
+  ],
+  "voidstone": true
+ },
+ "Machinations Support": {
+  "sub": "Drops from the Trialmaster",
+  "text": [
+   "Drops from the Trialmaster (Ultimatum in area level 81+, or any map with an Ultimatum Scarab of Dueling)."
+  ],
+  "voidstone": true
+ },
+ "Overheat Support": {
+  "sub": "Drops from the Searing Exarch",
+  "text": [
+   "Drops from the Searing Exarch, normal or Uber."
+  ],
+  "voidstone": true
+ },
+ "Overloaded Intensity Support": {
+  "sub": "Drops from Nightmare of the Unbreakable",
+  "text": [
+   "Drops from the Nightmare of the Unbreakable, the boss of the Fortress Map, a Nightmare map."
+  ],
+  "voidstone": true
+ },
+ "Pacifism Support": {
+  "sub": "Drops from Oshabi (Harvest)",
+  "text": [
+   "Drops from Oshabi, Avatar of the Grove."
+  ],
+  "voidstone": true
+ },
+ "Pact of Beidat": {
+  "sub": "Drops from Beidat (Beyond)",
+  "text": [
+   "Drops from Beidat, Archangel of Death, a Beyond demon lord: can spawn from a Beyond portal in maps."
+  ],
+  "voidstone": true
+ },
+ "Pact of Ghorr": {
+  "sub": "Drops from Ghorr (Beyond)",
+  "text": [
+   "Drops from Ghorr, the Grasping Maw, a Beyond demon lord: can spawn from a Beyond portal in maps."
+  ],
+  "voidstone": true
+ },
+ "Pact of K'Tash": {
+  "sub": "Drops from K'tash (Beyond)",
+  "text": [
+   "Drops from K'tash, the Hate Shepherd, a Beyond demon lord: can spawn from a Beyond portal in maps."
+  ],
+  "voidstone": true
+ },
+ "Pact of Lycia": {
+  "sub": "Drops from Lycia",
+  "text": [
+   "Drops from Lycia, Herald of the Scourge, in the Forbidden Sanctum, and from the Nightmare of Lycia in the Sanctuary Map, a Nightmare map."
+  ],
+  "voidstone": true
+ },
+ "Pyre Support": {
+  "sub": "Drops from Vruun (Breach)",
+  "text": [
+   "Drops from Vruun, Marshal of Xesht, in a stabilised Unstable Breach. A Breach Scarab of the Marshal always spawns him."
+  ],
+  "voidstone": true
+ },
+ "Scornful Herald Support": {
+  "sub": "Drops from Nightmare of Lycia",
+  "text": [
+   "Drops from the Nightmare of Lycia, the boss of the Sanctuary Map, a Nightmare map."
+  ],
+  "voidstone": true
+ },
+ "Transfusion Support": {
+  "sub": "Drops from Saresh (Mirage)",
+  "text": [
+   "Drops from Saresh, of the Weeping Black, in the Black Barya (from Ridan, of the Afarud, in Mirages)."
+  ],
+  "voidstone": true
+ },
+ "Unholy Trinity Support": {
+  "sub": "Drops from Nightmare of the Depraved Trinity",
+  "text": [
+   "Drops from the Nightmare of the Depraved Trinity, the boss of the Abomination Map, a Nightmare map."
+  ],
+  "voidstone": true
+ },
+ "Vaal Sacrifice Support": {
+  "sub": "Drops from Uber Atziri",
+  "text": [
+   "Drops from Uber Atziri: Atziri in the Temple of Atzoatl when it has a Cradle of Creation (area level 84)."
+  ],
+  "voidstone": true
+ },
+ "Vaal Temptation Support": {
+  "sub": "Drops from the Trialmaster",
+  "text": [
+   "Drops from the Trialmaster (Ultimatum in area level 81+, or any map with an Ultimatum Scarab of Dueling)."
+  ],
+  "voidstone": true
+ },
+ "Void Shockwave Support": {
+  "sub": "Drops from Uber Elder",
+  "text": [
+   "Drops from the Uber Elder fight in the Shaper's Realm, normal or Uber."
+  ],
+  "voidstone": true
+ },
+ "Voidstorm Support": {
+  "sub": "Drops from the Shaper",
+  "text": [
+   "Drops from the Shaper, normal or Uber."
+  ],
+  "voidstone": true
+ },
+ "Empower Support": {
+  "sub": "Drops anywhere (area level 38+)",
+  "text": [
+   "Drops anywhere from area level 38. The Divine Font in the Merciless or Eternal Labyrinth sometimes offers to swap a support gem for a random Empower, Enhance or Enlighten. 3 Gemcutter's Mercy cards give one of the three."
+  ]
+ },
+ "Enhance Support": {
+  "sub": "Drops anywhere (area level 38+)",
+  "text": [
+   "Drops anywhere from area level 38. The Divine Font in the Merciless or Eternal Labyrinth sometimes offers to swap a support gem for a random Empower, Enhance or Enlighten. 3 Gemcutter's Mercy cards give one of the three."
+  ]
+ },
+ "Enlighten Support": {
+  "sub": "Drops anywhere (area level 38+)",
+  "text": [
+   "Drops anywhere from area level 38. The Divine Font in the Merciless or Eternal Labyrinth sometimes offers to swap a support gem for a random Empower, Enhance or Enlighten. 3 Gemcutter's Mercy cards give one of the three."
+  ]
+ },
+ "Portal": {
+  "sub": "Drops anywhere",
+  "text": [
+   "No quest or vendor gives it: it drops anywhere from area level 10. 5 The Realm cards give one with quality."
+  ]
+ },
+ "Block Chance Reduction Support": {
+  "sub": "Vendor recipe",
+  "text": [
+   "Vendor recipe only: Puncture plus any Dexterity shield with 20% quality."
+  ]
+ },
+ "Elemental Penetration Support": {
+  "sub": "Vendor recipe",
+  "text": [
+   "Vendor recipe only: Replica Bitterdream (a Grand Heist unique) plus level 20 Fire, Cold and Lightning Penetration."
+  ]
+ },
+ "Ancestral Protector": {
+  "sub": "Removed from the game",
+  "text": [
+   "Melee totems were removed in 3.25. Only old copies remain."
+  ]
+ },
+ "Ancestral Warchief": {
+  "sub": "Removed from the game",
+  "text": [
+   "Melee totems were removed in 3.25. Only old copies remain."
+  ]
+ },
+ "Vaal Ancestral Warchief": {
+  "sub": "Removed from the game",
+  "text": [
+   "Melee totems were removed in 3.25. Only old copies remain."
+  ]
+ },
+ "Earthbreaker Support": {
+  "sub": "Removed from the game",
+  "text": [
+   "The gem was removed in 3.25. Dawnstrider is now the only source of Earthbreaker."
+  ]
+ }
+}

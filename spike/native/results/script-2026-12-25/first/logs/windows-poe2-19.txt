@@ -1,0 +1,32 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: game: Woke windows 2
+   0.68    app: window kept up by: dock
+   0.68    app: dock over the game: whats-new
+   0.69    app: data: read in 7.2 ms
+   0.70    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.70    app: ready
+   1.58  did front true
+   2.64    app: tools: none open, the browser window rests
+   4.09    app: price alert: Woke test item: 5 div is at or above your 4 div alert
+   4.15  did move 
+   4.15  did up 
+   4.15  did up 
+   4.15  did up 
+   4.15  did front true
+   4.16    app: window kept up by: the open overlay
+   4.16    app: dock over the game: put away
+   4.16    app: hotkey Shift + Space
+   4.19  did key 
+   4.19  did front false
+   4.50  did front false
+   4.50    app: window kept up by: dock
+   4.50    app: dock over the game: whats-new
+   4.54  did key 
+   4.54  did front true
+   4.60  did move 
+   4.60  did got 
+   4.60  did front true
+   4.92  ## left keys=[] clipboard=untouched

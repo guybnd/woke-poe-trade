@@ -2,6 +2,7 @@
 // hotkey does while the page is open.
 import { shallowRef } from 'vue'
 import type { ParsedItem } from '@/parser'
+import { lookupNatively } from '../shared/native'
 
 export type LookupTab = 'wiki' | 'poedb' | 'coe'
 
@@ -45,6 +46,14 @@ export const BOOKMARKS_TARGET = 'item-lookup-bookmarks'
 
 // Read by the item info widget, which shows the panel.
 export const lookupRequest = shallowRef<LookupRequest | null>(null)
+
+// Opens an item's page: in the item info widget, or in the native app's own window.
+export function askLookup (item: ParsedItem, tab: LookupTab, position?: { x: number, y: number }) {
+  const { name, refName } = item.info
+  const right = position && position.x > window.screenX + window.innerWidth / 2
+  if (lookupNatively(tab, { name, refName, text: item.rawText, craft: canCraft(item) }, right)) return
+  lookupRequest.value = { item, tab, position }
+}
 
 export type UrlItem = Pick<ParsedItem, 'rawText'> & { info: Pick<ParsedItem['info'], 'refName'> }
 export type LookupUrlFn = (tab: LookupTab, item: UrlItem) => string

@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const START = new Date(2026, 11, 25, 12, 0, 0).getTime()
+type W = { wokeHeard?: string, wokeTell?: (what: { heard: string }) => void }
+const w = globalThis as W
 const store = new Map<string, string>()
 const sessionStorage = {
   getItem: (k: string) => store.get(k) ?? null,
@@ -19,8 +21,11 @@ const inLog = (at: number) => Math.floor(at / 1000) * 1000
 
 beforeEach(() => {
   vi.useFakeTimers({ now: START, toFake: ['Date'] })
+  vi.stubGlobal('window', globalThis)
   vi.stubGlobal('sessionStorage', sessionStorage)
   sessionStorage.clear()
+  delete w.wokeHeard
+  delete w.wokeTell
 })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
@@ -72,6 +77,27 @@ test('a card not checked or heard yet is left to the next page', async () => {
   const old = await page()
   old.keepCards([{ line: 'c', name: 'The Doctor', deck: 3, session: 's', at: START }])
   const now = await page()
+  expect(now.keptCards().map(c => c.line)).toEqual(['c'])
+  now.heard(['c'])
+  expect((await page()).keptCards()).toEqual([])
+})
+
+test("the native app's word counts when the browser itself ended", async () => {
+  let told = ''
+  w.wokeTell = (what) => { told = what.heard }
+  w.wokeHeard = JSON.stringify({ from: START - 5000 })
+  const old = await page()
+  // Written while the app started.
+  expect(old.isNews('early', START - 4000)).toBe(true)
+  expect(old.isNews('before', START - 6000)).toBe(false)
+  old.heard(['a'])
+  old.keepCards([{ line: 'c', name: 'The Doctor', deck: 3, session: 's', at: START }])
+  sessionStorage.clear()
+  w.wokeHeard = told
+  vi.setSystemTime(START + 4000)
+  const now = await page()
+  expect(now.isNews('a', START)).toBe(false)
+  expect(now.isNews('b', START)).toBe(true)
   expect(now.keptCards().map(c => c.line)).toEqual(['c'])
   now.heard(['c'])
   expect((await page()).keptCards()).toEqual([])

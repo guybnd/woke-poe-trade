@@ -1,0 +1,35 @@
+screen 2560x1440, stand-in in front: true
+  app: marks say {}
+  app: overlay where {"areas":[],"words":[]}
+  app: dock where {"areas":[],"words":[]}
+  app: filters where C:\GitHub\woke\scratch\native-test\first\1-1798130884322-home\Documents\My Games\Path of Exile
+  app: rescue hotkey Ctrl + Shift + Alt + Space is taken
+  app: game: Woke window test 1
+  app: filters where C:\GitHub\woke\scratch\native-test\first\1-1798130884322-home\Documents\My Games\Path of Exile
+  app: window kept up by: dock
+  app: dock over the game: whats-new
+  app: error [GameConfig] Failed to find game configuration file in the default location.
+  app: error [GameConfig] Failed to find game configuration file in the default location.
+  app: overlay where {"areas":[["row-grip",[843,903,22,40]]],"words":[]}
+  app: data: read in 11.5 ms
+  app: dock where {"areas":[["icon whats-new",[1167,1319,43,43]]],"words":[]}
+  app: ready
+  app: overlay where {"areas":[["row-grip",[1137,1319,22,40]]],"words":[]}
+  app: filters where C:\GitHub\woke\scratch\native-test\first\1-1798130884322-home\Documents\My Games\Path of Exile
+  app: tools: none open, the browser window rests
+  app: filters where C:\GitHub\woke\scratch\native-test\first\1-1798130884322-home\Documents\My Games\Path of Exile
+  app: window kept up by: the open overlay
+  app: dock over the game: put away
+  app: hotkey Shift + Space
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["grip",[9,847,64,26]],["row-grip",[1137,1319,22,40]]],"words":[]}
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["grip",[9,847,64,26]],["tip Market",[92,505,107,48]],["row-grip",[1137,1319,22,40]]],"words":[]}
+  app: filters where C:\GitHub\woke\scratch\native-test\first\1-1798130884322-home\Documents\My Games\Path of Exile
+  app: filters where C:\GitHub\woke\scratch\native-test\first\1-1798130884322-home\Documents\My Games\Path of Exile
+  app: tools: 23 opens the browser window, shown
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["grip",[9,847,64,26]],["row-grip",[1137,1319,22,40]]],"words":[]}
+  app: filters where C:\GitHub\woke\scratch\native-test\first\1-1798130884322-home\Documents\My Games\Path of Exile
+  app: filters where C:\GitHub\woke\scratch\native-test\first\1-1798130884322-home\Documents\My Games\Path of Exile
+  app: tools: drawn 44 ms after it was opened, the page took 39, 0 files
+  app: filters where C:\GitHub\woke\scratch\native-test\first\1-1798130884322-home\Documents\My Games\Path of Exile
+  app: filters where C:\GitHub\woke\scratch\native-test\first\1-1798130884322-home\Documents\My Games\Path of Exile
+exit 0

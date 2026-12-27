@@ -15,6 +15,7 @@ import { configTaken } from '../shared/apply-config'
 import { endOfToday, hereEnded, hereScope, timeLeft } from './dismiss-rules'
 import type { HereScope } from './dismiss-rules'
 import type { DockMessage } from './shelf'
+import { nativeClock, nativeDock, pageDock } from './native'
 
 export type DockTone = 'accent' | 'up' | 'down' | 'warn'
 export type DockLed = 'on' | 'warn' | 'error'
@@ -428,7 +429,11 @@ export function openSettingsPage (wm: WidgetManager, page: string) {
 
 // Where an undo note from a menu sits: over the icon.
 export function dockIconEl (id: string): Element | null {
-  return document.querySelector(`[data-dock="${id}"]`)
+  if (pageDock) return document.querySelector(`[data-dock="${id}"]`)
+  // The app draws the icon: this only says which one, for a note about it.
+  const el = document.createElement('span')
+  el.dataset.dock = id
+  return el
 }
 
 // Panels show only with the overlay open; their dock icon covers play.
@@ -439,11 +444,17 @@ export function hideWhilePlaying (config: { wmFlags: string[] }) {
 
 // Ticks `fn` every `ms` while `on()` is true (a dock card is open, say).
 export function tickWhile (on: () => boolean, fn: () => void, ms: number): () => void {
-  let timer: ReturnType<typeof setInterval> | undefined
+  let end: (() => void) | undefined
   const stop = watch(on, (yes) => {
-    clearInterval(timer)
-    timer = undefined
-    if (yes) { fn(); timer = setInterval(fn, ms) }
+    end?.()
+    end = undefined
+    if (yes) { fn(); end = every(fn, ms) }
   }, { immediate: true })
-  return () => { stop(); clearInterval(timer) }
+  return () => { stop(); end?.() }
+}
+// setInterval, or the native app's clock: a page off screen has slow timers.
+export function every (fn: () => void, ms: number): () => void {
+  if (nativeDock) return nativeClock(fn, ms)
+  const timer = setInterval(fn, ms)
+  return () => { clearInterval(timer) }
 }

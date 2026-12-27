@@ -52,6 +52,11 @@ test('PoE 1 Chancing bases page: bases at 2 div, the line moves the list, a base
   await card.scrollIntoViewIfNeeded()
   // No Runemastered or Runeforged base on the list.
   await expect(card.locator('[data-chancing-base]', { hasText: /Runemastered|Runeforged/ })).toHaveCount(0)
+  // Mageblood is far over 50 div in the recorded prices: Heavy Belt shows
+  // on that alone, with a crown (WOKEPOET-1049). Siege Axe has none.
+  const belt = card.locator('[data-chancing-list] [data-chancing-base]', { hasText: 'Heavy Belt' })
+  await expect(belt.locator('[data-chancing-crown]')).toContainText('50 div+')
+  await expect(row.locator('[data-chancing-crown]')).toHaveCount(0)
   await overlay.snap('poe1 chancing bases page at 2 div')
 
   // A line above Soul Taker's 11 div takes Siege Axe off the list.
@@ -78,20 +83,22 @@ test('PoE 1 Chancing bases page: bases at 2 div, the line moves the list, a base
   const out = path.join(folder, 'NeverSink (woke).filter')
   const rule = () => {
     const text = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : ''
-    return /Show # \$type->woke->chancing[^\n]*\n(\t[^\n]*\n)*/.exec(text)?.[0] ?? ''
+    return /Show # \$type->woke->chancing \$tier->bases[^\n]*\n(\t[^\n]*\n)*/.exec(text)?.[0] ?? ''
   }
   await expect.poll(() => rule().includes('"Siege Axe"') && rule().includes('Rarity Normal'), { timeout: 20_000 }).toBe(true)
   await expect.poll(() => fs.existsSync(path.join(folder, '7chancing.mp3'))).toBe(true)
+  // The crowned bases have their own gold-bordered rule.
+  expect(fs.readFileSync(out, 'utf8')).toMatch(/\$type->woke->chancing \$tier->chase[^\n]*\n(\t[^\n]*\n)*?\tBaseType == [^\n]*"Heavy Belt"/)
 })
 
 test('PoE 2 Chancing bases page: bases from PoE 2 prices', async ({ overlay, fakeApp }) => {
   await routePoe2(overlay)
-  // Original Sin on Amethyst Ring at 50 divines (poe.ninja's PoE 2 lines are in divines).
+  // Original Sin on Amethyst Ring, well over 50 divines.
   await overlay.page.route('**/poe.ninja/poe2/api/economy/stash/current/item/overview*', route => {
     const type = new URL(route.request().url()).searchParams.get('type') ?? ''
     if (type !== 'UniqueAccessories') return route.fallback()
     const json = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe2-ninja', 'UniqueAccessories.json'), 'utf8'))
-    json.lines.push({ id: 9001, name: 'Original Sin', baseType: 'Amethyst Ring', primaryValue: 50, listingCount: 40 })
+    json.lines.push({ id: 9001, name: 'Original Sin', baseType: 'Amethyst Ring', primaryValue: 300, listingCount: 40 })
     return route.fulfill({ json })
   })
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
@@ -105,6 +112,7 @@ test('PoE 2 Chancing bases page: bases from PoE 2 prices', async ({ overlay, fak
   const row = card.locator('[data-chancing-base]', { hasText: 'Amethyst Ring' })
   await expect(row).toBeVisible({ timeout: 20_000 })
   await expect(row).toContainText('Original Sin')
+  await expect(row.locator('[data-chancing-crown]')).toContainText('50 div+')
   // Veilpiercer only drops from a boss: a Chance Orb can't make it.
   await expect(row).not.toContainText('Veilpiercer')
   await expect(card.locator('[data-chancing-base]', { hasText: /Runemastered|Runeforged/ })).toHaveCount(0)

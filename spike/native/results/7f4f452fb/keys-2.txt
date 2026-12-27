@@ -1,0 +1,35 @@
+PASS poe2 Shift + Space opens the overlay 
+PASS poe2 and shuts it 
+PASS poe2 Escape shuts All tools, not the overlay 
+PASS poe2 Escape again goes back to the game 
+PASS poe2 a click beside everything goes back to the game 
+PASS poe2 the Regex library opens 
+PASS poe2 a click beside it goes back to the game 
+PASS poe2 and it is out of sight 
+     the game got: 
+PASS poe2 Shift + Space brings it back 
+PASS poe2 its box takes typing 
+PASS poe2 Escape in it goes back to the game 
+PASS poe2 its × closes it 
+PASS poe2 the game got none of those keys 
+     F5 gave the game: Enter paste[/hideout] Enter Enter Up Up Esc
+     Ctrl + wheel gave the game: Ctrl+Right Ctrl+Left
+     Ctrl + D gave the game:  | the game in front: false
+PASS poe2 Escape after the check: the game is in front 
+PASS poe2 Alt + ] keeps the game in front 
+     and gave the game: 
+PASS poe2 Alt + [ keeps the game in front 
+     and gave the game: 
+  app: hotkey Shift + Space
+  app: hotkey Shift + Space
+  app: hotkey Shift + Space
+  app: hotkey Shift + Space
+  app: hotkey Shift + Space
+  app: hotkey Shift + Space
+  app: hotkey F5
+  app: hotkey Ctrl + D
+  app: hotkey Alt + BracketRight
+  app: Loot filter: Semi-strict
+  app: hotkey Alt + BracketLeft
+  app: Loot filter: Regular
+page errors: 0 []

@@ -1,0 +1,314 @@
+
+---- starts ----
+  ok      one browser for the tools
+  ok      it ends with its window
+passed
+
+---- one-window-poe1 ----
+  ok      the site's colour on screen, in its place in the tool
+  ok      all of its place and no more
+  ok      it follows the tools' window
+  ok      it follows its tool, and its size
+  ok      another tool lies over it
+  ok      and is gone again
+  ok      a window of the app lies over it
+  ok      clicked, the app has the keyboard
+  ok      the site has it, as the app is told
+  ok      it lies in front now
+  ok      Escape on it is the app's
+  ok      gone with the tools
+  ok      and doesn't keep the keyboard
+  ok      back with them
+  ok      gone when the tools rest
+  ok      back after that
+  this screen: 2560 by 1440 at 150 %
+  ok      gone with its tool
+passed
+
+---- one-window-poe2 ----
+  ok      the site's colour on screen, in its place in the tool
+  ok      all of its place and no more
+  ok      it follows the tools' window
+  ok      it follows its tool, and its size
+  ok      another tool lies over it
+  ok      and is gone again
+  ok      a window of the app lies over it
+  ok      clicked, the app has the keyboard
+  ok      the site has it, as the app is told
+  ok      it lies in front now
+  ok      Escape on it is the app's
+  ok      gone with the tools
+  ok      and doesn't keep the keyboard
+  ok      back with them
+  ok      gone when the tools rest
+  ok      back after that
+  this screen: 2560 by 1440 at 150 %
+  ok      gone with its tool
+passed
+
+---- signed-in-poe1 ----
+  ok      a visitor at first
+  Window(24774748)
+  Changed
+  ok      signed in elsewhere: its next page is signed in
+  ok      one browser for the tools, one with the login
+  ok      counts its results
+  ok      runs no other script
+  ok      the price check's site is in the same browser, signed in
+  ok      back from sleep as it was
+passed
+
+---- signed-in-poe2 ----
+  ok      a visitor at first
+  Window(17958906)
+  Changed
+  ok      signed in elsewhere: its next page is signed in
+  ok      one browser for the tools, one with the login
+  ok      counts its results
+  ok      runs no other script
+  ok      the price check's site is in the same browser, signed in
+  ok      back from sleep as it was
+passed
+
+---- elsewhere-poe1 ----
+  Window(14091992)
+  Changed
+  ok      no pop-up opened
+  ok      a link out is followed
+  ok      in the browser without the login
+  ok      another site never had the login
+  ok      nor a frame on it
+  ok      back on the site it is signed in
+passed
+
+---- elsewhere-poe2 ----
+  Window(14223064)
+  Changed
+  ok      no pop-up opened
+  ok      a link out is followed
+  ok      in the browser without the login
+  ok      another site never had the login
+  ok      nor a frame on it
+  ok      back on the site it is signed in
+passed
+
+---- login-ends-poe1 ----
+  Window(14354136)
+  Changed
+  ok      a login the site has ended shows as ended
+  Changed
+  ok      signed out with it open
+  ok      the login is deleted
+  after the sign-out it came back as a visitor's, 1 calls
+  ok      it came back as a visitor's
+  Changed
+  ok      signed in on the site itself, and the app knows
+  ok      and keeps it
+passed
+
+---- login-ends-poe2 ----
+  Window(22678090)
+  Changed
+  ok      a login the site has ended shows as ended
+  Changed
+  ok      signed out with it open
+  ok      the login is deleted
+  after the sign-out it came back as a visitor's, 1 calls
+  ok      it came back as a visitor's
+  Changed
+  ok      signed in on the site itself, and the app knows
+  ok      and keeps it
+passed
+
+---- tool-closes-poe1 ----
+  Window(22809162)
+  Changed
+  ok      its browser ends with the tool
+  ok      opened again: signed in, on the same address
+  ok      a live search runs on with the tool closed
+  ok      and its browser ends soon after it
+  the trade site in a tool: The operation completed successfully. (0x00000000)
+  Changed
+  ok      closed mid-load, four times, and signed out
+  login.bin: gone, left: 0
+  ok      nothing left
+passed
+
+---- tool-closes-poe2 ----
+  Window(22940234)
+  Changed
+  ok      its browser ends with the tool
+  ok      opened again: signed in, on the same address
+  ok      a live search runs on with the tool closed
+  ok      and its browser ends soon after it
+  the trade site in a tool: The operation completed successfully. (0x00000000)
+  Changed
+  ok      closed mid-load, four times, and signed out
+  login.bin: gone, left: 0
+  ok      nothing left
+passed
+
+---- browser-breaks-poe1 ----
+  Window(23071306)
+  Changed
+  the trade site in a tool: the browser ended by itself
+  ok      its browser was ended by force, and the live search went on
+  Changed
+  ok      signed out during a live search
+  login.bin: gone, left: 0
+  ok      it is over and says so, and nothing is left
+passed
+
+---- browser-breaks-poe2 ----
+  Window(23202378)
+  Changed
+  the trade site in a tool: the browser ended by itself
+  ok      its browser was ended by force, and the live search went on
+  Changed
+  ok      signed out during a live search
+  login.bin: gone, left: 0
+  ok      it is over and says so, and nothing is left
+passed
+
+---- put-back-poe1 ----
+  Window(23333450)
+  Changed
+  ok      the browser has the login
+  ok      the browser ended by itself
+  ok      it is back
+  ok      with the very first call
+  ok      the browser ended by itself
+  ok      the price check's site has it too
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  Changed
+  login.bin: gone, left: 0
+  ok      signed out
+  ok      a visitor after a sign-out
+passed
+
+---- put-back-poe2 ----
+  Window(32243880)
+  Changed
+  ok      the browser has the login
+  ok      the browser ended by itself
+  ok      it is back
+  ok      with the very first call
+  ok      the browser ended by itself
+  ok      the price check's site has it too
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  Changed
+  login.bin: gone, left: 0
+  ok      signed out
+  ok      a visitor after a sign-out
+passed
+
+---- memory-poe1 ----
+  Window(32115284)
+  Changed
+MEMORY  poe1, before opening                                   79.6 MB,  259.0 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+MEMORY  poe1, open and awake                                  164.9 MB,  535.3 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  FAILED  out of sight, its page falls asleep
+MEMORY  poe1, open, out of sight and asleep                   167.7 MB,  303.9 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  ok      its browser ended with the tool
+MEMORY  poe1, tool closed                                      84.0 MB,  283.2 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+  ok      a live search keeps its browser
+MEMORY  poe1, tool closed, a live search running              162.0 MB,  540.4 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  ok      which ends after the search
+MEMORY  poe1, the live search over                             82.1 MB,  279.9 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+FAILED, see above
+
+---- memory-poe2 ----
+  Window(32246356)
+  Changed
+MEMORY  poe2, before opening                                   82.0 MB,  266.2 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+MEMORY  poe2, open and awake                                  164.6 MB,  532.5 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  FAILED  out of sight, its page falls asleep
+MEMORY  poe2, open, out of sight and asleep                   168.4 MB,  302.4 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  ok      its browser ended with the tool
+MEMORY  poe2, tool closed                                      84.4 MB,  283.7 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+  ok      a live search keeps its browser
+MEMORY  poe2, tool closed, a live search running              165.9 MB,  545.4 MB of it and of shared files in the PC's memory, in 12 processes, 2 browsers
+  ok      which ends after the search
+MEMORY  poe2, the live search over                             84.4 MB,  282.6 MB of it and of shared files in the PC's memory, in 6 processes, 1 browsers
+FAILED, see above
+
+---- old-login ----
+  ok      both logins are there
+  ok      the browser ended by itself
+  ok      both are there after a restart
+  ok      the site's storage too
+  ok      one cookie dropped
+  ok      its storage is gone
+  ok      the site gets no login now
+  ok      one more dropped
+  ok      the site gets none again
+  ok      the browser ended by itself
+  ok      it isn't back after a restart
+  ok      the other site's is still there
+  ok      the browser ended by itself
+passed
+
+---- app-closes ----
+  Window(23398346)
+  Changed
+  ok      both browsers end with the tools' window
+passed
+
+---- app-crashes-start ----
+  Window(31458042)
+  Changed
+  ok      the other run had both browsers
+  ok      opened right after a crash, signed in
+  ok      the crashed run's browsers end
+  after 0.7 s at most
+passed
+
+---- app-crashes-sign-out ----
+  Window(28379120)
+  Changed
+  ok      the other run had both browsers
+  Changed
+  signed out right after a crash: Ok(())
+  login.bin: gone, left: 0
+  ok      nothing is left, at the second try at the latest
+  ok      the crashed run's browsers end
+  after 0.2 s at most
+passed
+
+==== signin-tool, 296 s ====
+starts                       passed
+one-window-poe1              passed
+one-window-poe2              passed
+signed-in-poe1               passed
+signed-in-poe2               passed
+elsewhere-poe1               passed
+elsewhere-poe2               passed
+login-ends-poe1              passed
+login-ends-poe2              passed
+tool-closes-poe1             passed
+tool-closes-poe2             passed
+browser-breaks-poe1          passed
+browser-breaks-poe2          passed
+put-back-poe1                passed
+put-back-poe2                passed
+memory-poe1                  FAILED, see above
+memory-poe2                  FAILED, see above
+old-login                    passed
+app-closes                   passed
+app-crashes-start            passed
+app-crashes-sign-out         passed
+19 passed, 2 failed, 0 skipped

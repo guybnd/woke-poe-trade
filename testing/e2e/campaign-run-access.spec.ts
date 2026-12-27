@@ -71,6 +71,7 @@ for (const game of ['poe1', 'poe2'] as const) {
   // Its window can also be open already with nothing in it: then its icon is on
   // the rail, and a click there opens the splits too.
   for (const [from, wmWants] of [['All tools', 'hide'], ['All tools, open before', 'show'], ['the rail', 'show']] as const) test(`${game}: opened from ${from} beside the campaign icon, the run timer shows its splits`, async ({ overlay }) => {
+    test.skip(!!process.env.WOKE_NATIVE_HOST && wmWants === 'show', 'the native app starts with every window shut')
     await overlay.boot({ game, widgets: [CAMPAIGN, { ...RUN_TIMER, wmWants }], overlayActive: true })
     if (game === 'poe1') await overlay.replayLog('client-logs/campaign-act1.txt')
     else await overlay.log([...enter('poe2', T0, 'G1_1', 'The Riverbank'), ...enter('poe2', T0 + MIN, 'G1_2', 'Clearfell')])
@@ -293,16 +294,18 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.page.evaluate(() => document.documentElement.style.setProperty('--w-ui-scale', '1.4'))
     await expect(strip).toHaveCSS('zoom', '1.4')
     // The key works over the game, the strip shows only with the overlay open.
+    // The native app draws the note itself (crates/app overlay/marks.rs): the page then has none.
     const note = overlay.page.getByText('Toolkit panels hidden')
+    const noted = () => process.env.WOKE_NATIVE_HOST ? expect(note).toHaveCount(0) : expect(note).toBeVisible()
     const pressOverGame = async () => {
       overlay.app.focusGame(true)
       await expect(strip).toBeHidden()
       await overlay.pressHotkey('Alt + H')
     }
     await pressOverGame()
-    await expect(note).toBeVisible()
+    await noted()
     await overlay.pressHotkey(overlay.config.overlayKey)
-    await expect(note).toBeVisible()
+    await noted()
     await expect(strip).toBeHidden()
     await pressOverGame()
     await expect(note).toBeHidden()

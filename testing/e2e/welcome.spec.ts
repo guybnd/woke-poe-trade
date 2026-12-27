@@ -10,6 +10,7 @@ import { MODULES } from './woke-modules'
 const NEWS = ALL_NEWS.filter(n => newsInGame(n, 'poe1'))
 
 test('first open after setup: the welcome card, then the rail names its buttons', async ({ overlay, fakeApp }) => {
+  test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws the toolbar and its welcome card (crates/dock)')
   await overlay.boot({ patch: c => { c.woke.welcome = { due: true, labelOpens: 2 } } })
   const page = overlay.page
   // Nothing while playing.
@@ -48,6 +49,7 @@ test('first open after setup: the welcome card, then the rail names its buttons'
 })
 
 test('opening a tool puts the welcome card away', async ({ overlay, fakeApp }) => {
+  test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws the toolbar and its welcome card (crates/dock)')
   await overlay.boot({ overlayActive: true, patch: c => { c.woke.welcome = { due: true, labelOpens: 0 } } })
   const page = overlay.page
   const card = page.locator('[data-welcome-card]')
@@ -60,6 +62,7 @@ test('opening a tool puts the welcome card away', async ({ overlay, fakeApp }) =
 })
 
 test('the welcome card\'s Try it opens search on a real query', async ({ overlay, fakeApp }) => {
+  test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws the toolbar and its welcome card (crates/dock)')
   await overlay.boot({ overlayActive: true, patch: c => { c.woke.welcome = { due: true, labelOpens: 0 } } })
   const page = overlay.page
   const card = page.locator('[data-welcome-card]')
@@ -74,6 +77,7 @@ test('the welcome card\'s Try it opens search on a real query', async ({ overlay
 const inPoe2 = (type: string) => MODULES.find(m => m.widgetTypes.includes(type))?.games?.includes('poe2') ?? false
 
 test('PoE 2: the welcome card names only what runs in PoE 2, then the rail names its buttons', async ({ overlay, fakeApp }) => {
+  test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws the toolbar and its welcome card (crates/dock)')
   await overlay.boot({ game: 'poe2', patch: c => { c.woke.welcome = { due: true, labelOpens: 1 } } })
   const page = overlay.page
   await overlay.pressHotkey(overlay.config.overlayKey)
@@ -99,6 +103,7 @@ test('PoE 2: the welcome card names only what runs in PoE 2, then the rail names
 })
 
 test('PoE 2: Try it opens search on Mageblood, from PoE 2\'s own data', async ({ overlay, fakeApp }) => {
+  test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws the toolbar and its welcome card (crates/dock)')
   await overlay.boot({ game: 'poe2', overlayActive: true, patch: c => { c.woke.welcome = { due: true, labelOpens: 0 } } })
   const page = overlay.page
   await page.locator('[data-welcome-card] [data-welcome-try]').click()
@@ -159,6 +164,7 @@ test('a fresh install has nothing new', async ({ overlay }) => {
 // ---- Starter pins (tab-bar/tools.ts pickStarterPins) ----
 
 test('a fresh install starts with tools on the rail, loaded only once clicked', async ({ overlay, fakeApp }) => {
+  test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws the toolbar and its welcome card (crates/dock)')
   await overlay.boot({ overlayActive: true, patch: c => { c.woke.welcome = { due: true, labelOpens: 0 } } })
   const page = overlay.page
   const starters = page.locator('[data-starter-pin]')

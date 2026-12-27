@@ -120,6 +120,7 @@ test('text cut short with "…" shows its whole text in the card, and text that 
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
   await tipsReady(overlay.page)
   const page = overlay.page
+  await tipsReady(page)
   const LONG = 'Vendor recipes and Harvest rerolls worth doing right now'
   await page.evaluate((long) => {
     for (const [id, text, width] of [['cut', long, '90px'], ['fits', 'Short', '200px']]) {
@@ -147,6 +148,7 @@ test('a cut label inside a titled button shows the button\'s title, not the labe
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
   await tipsReady(overlay.page)
   const page = overlay.page
+  await tipsReady(page)
   await page.evaluate(() => {
     const btn = document.createElement('button')
     btn.id = 'titled'
@@ -209,6 +211,7 @@ test('an SVG title shows in the card, follows its text and comes back as the pag
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
   await tipsReady(overlay.page)
   const page = overlay.page
+  await tipsReady(page)
   const shape = await svgShape(page, 'svg-tip', false)
   // The page's own reference to the node, as Vue keeps one.
   await page.evaluate(() => { (window as any).__t = document.querySelector('#svg-tip title') })

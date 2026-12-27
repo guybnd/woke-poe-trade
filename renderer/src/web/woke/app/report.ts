@@ -6,6 +6,7 @@ import { AppConfig } from '@/web/Config'
 import type { WokeIssue } from '@ipc/woke-ops'
 import { MODULES, isModuleOn } from '../modules'
 import { hostRequest } from '../shared/host'
+import { noteDrawError } from '../shared/empty-window'
 import { gameProfile } from '../game'
 
 export function toolsContext (): string {
@@ -16,6 +17,7 @@ export function toolsContext (): string {
 // The players' Discord server: Settings, About and Ctrl+Space.
 export const DISCORD_URL = 'https://discord.gg/XrUcvXrt4e'
 export function openDiscord () { window.open(DISCORD_URL) }
+export function openKofi () { window.open('https://ko-fi.com/wheks') }
 
 // "Report an issue" dialog: open or not, shown while the overlay is.
 export const reportDialogOpen = shallowRef(false)
@@ -81,6 +83,7 @@ function send (text: string) {
 // without this they never reach the window handlers below or the log.
 export function captureVueError (err: unknown, instance: ComponentPublicInstance | null, info: string) {
   console.error(err)
+  noteDrawError(`${String(err)} (${info})`, instance)
   const where = instance?.$options.name ?? instance?.$options.__name ?? 'app'
   send(`Vue error in <${where}> (${info}): ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`)
 }

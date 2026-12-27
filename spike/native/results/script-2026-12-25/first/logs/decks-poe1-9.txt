@@ -1,0 +1,78 @@
+   0.02  ## screen 2560 1440 144
+   0.57  screen 2560x1440, stand-in in front: true
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: game: Woke windows 1
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: info [personal] stash reader on.
+   0.70    app: data: read in 12.1 ms
+   0.72    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   0.75    app: league: Testleague
+   1.58  did front true
+   2.66    app: tools: none open, the browser window rests
+   4.12    app: window kept up by: marks, dock
+   4.18    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]]],"words":[]}
+   4.27  did move 
+   4.35    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]],["card stacked-decks",[1299,1193,476,124]]],"words":[]}
+   4.42    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]],["card stacked-decks",[1299,897,476,420]]],"words":[["Result",[1335,962,41,17]],["—",[1335,987,20,24]],["Opened",[1474,962,50,17]],["2",[1474,988,11,22]],["Spent",[1570,962,37,17]],["—",[1570,988,18,22]],["Got",[1665,962,23,17]],["5 div",[1665,988,41,22]],["without",[1323,1028,53,17]],["—",[1409,1028,15,18]],["deck price waits",[1350,1063,108,17]],["The Doctor",[1353,1165,87,20]],["×1",[1622,1164,23,22]],["5 div",[1709,1164,41,22]],["1 card under 2 c",[1353,1198,124,20]],["0.5 c",[1654,1197,42,22]],["New session",[1497,1241,97,20]]]}
+   4.45    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]],["card stacked-decks",[1299,897,476,420]]],"words":[["Result",[1335,962,41,17]],["—",[1335,987,20,24]],["Opened",[1474,962,50,17]],["2",[1474,988,11,22]],["Spent",[1570,962,37,17]],["—",[1570,988,18,22]],["Got",[1665,962,23,17]],["5 div",[1665,988,41,22]],["without",[1323,1028,53,17]],["—",[1409,1028,15,18]],["deck price waits",[1354,1063,108,17]],["The Doctor",[1353,1165,87,20]],["×1",[1622,1164,23,22]],["5 div",[1709,1164,41,22]],["1 card under 2 c",[1353,1198,124,20]],["0.5 c",[1654,1197,42,22]],["New session",[1499,1241,97,20]]]}
+   4.89  did got 
+   5.00  did click 
+   5.00  did front true
+   5.00    app: click on a place: in front is the game (0x9a06f4), the overlay is shut
+   5.03    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]],["card stacked-decks",[1299,897,476,420]]],"words":[["Result",[1335,962,41,17]],["—",[1335,987,20,24]],["Opened",[1474,962,50,17]],["2",[1474,988,11,22]],["Spent",[1570,962,37,17]],["—",[1570,988,18,22]],["Got",[1665,962,23,17]],["5 div",[1665,988,41,22]],["without",[1323,1028,53,17]],["—",[1409,1028,15,18]],["deck price waits",[1354,1063,108,17]],["The Doctor",[1353,1165,87,20]],["×1",[1622,1164,23,22]],["1 card under 2 c",[1353,1198,124,20]],["0.5 c",[1654,1197,42,22]],["New session",[1499,1241,97,20]]]}
+   5.04    app: the overlay (0x8608a6) is made active while shut: in front is the overlay (0x8608a6), the overlay is shut
+   5.07  did front false
+   5.11  did key 
+   5.20  did type 
+   5.20    app: dock: stacked-decks press Escape
+   5.20    app: dock: stacked-decks blur 
+   5.21    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]],["card stacked-decks",[1299,897,476,420]]],"words":[["Result",[1335,962,41,17]],["—",[1335,987,20,24]],["Opened",[1474,962,50,17]],["2",[1474,988,11,22]],["Spent",[1570,962,37,17]],["—",[1570,988,18,22]],["Got",[1665,962,23,17]],["5 div",[1665,988,41,22]],["without",[1323,1028,53,17]],["—",[1409,1028,15,18]],["deck price waits",[1354,1063,108,17]],["The Doctor",[1353,1165,87,20]],["×1",[1622,1164,23,22]],["5 div",[1709,1164,41,22]],["1 card under 2 c",[1353,1198,124,20]],["0.5 c",[1654,1197,42,22]],["New session",[1499,1241,97,20]]]}
+   5.24  did key 
+   5.24  did front false
+   5.32  did front true
+   5.38  did move 
+   5.58    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]]],"words":[]}
+   6.14  did move 
+   6.21    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]],["card stacked-decks",[1299,897,476,420]]],"words":[["Result",[1335,962,41,17]],["—",[1335,987,20,24]],["Opened",[1474,962,50,17]],["2",[1474,988,11,22]],["Spent",[1570,962,37,17]],["—",[1570,988,18,22]],["Got",[1665,962,23,17]],["5 div",[1665,988,41,22]],["without",[1323,1028,53,17]],["—",[1409,1028,15,18]],["deck price waits",[1354,1063,108,17]],["The Doctor",[1353,1165,87,20]],["×1",[1622,1164,23,22]],["5 div",[1709,1164,41,22]],["1 card under 2 c",[1353,1198,124,20]],["0.5 c",[1654,1197,42,22]],["New session",[1499,1241,97,20]]]}
+   6.99  did click 
+   6.99  did front true
+   6.99    app: click on a place: in front is the game (0x9a06f4), the overlay is shut
+   7.02    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]],["card stacked-decks",[1299,897,476,420]]],"words":[["Result",[1335,962,41,17]],["—",[1335,987,20,24]],["Opened",[1474,962,50,17]],["2",[1474,988,11,22]],["Spent",[1570,962,37,17]],["—",[1570,988,18,22]],["Got",[1665,962,23,17]],["5 div",[1665,988,41,22]],["without",[1323,1028,53,17]],["—",[1409,1028,15,18]],["deck price waits",[1354,1063,108,17]],["The Doctor",[1353,1165,87,20]],["×1",[1622,1164,23,22]],["1 card under 2 c",[1353,1198,124,20]],["0.5 c",[1654,1197,42,22]],["New session",[1499,1241,97,20]]]}
+   7.02    app: the overlay (0x8608a6) is made active while shut: in front is the overlay (0x8608a6), the overlay is shut
+   7.05  did front false
+   7.09  did key 
+   7.18  did type 
+   7.18    app: dock: stacked-decks press Enter
+   7.20    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]],["card stacked-decks",[1299,897,476,420]]],"words":[["Result",[1335,962,41,17]],["—",[1335,987,20,24]],["Opened",[1474,962,50,17]],["2",[1474,988,11,22]],["Spent",[1570,962,37,17]],["—",[1570,988,18,22]],["Got",[1665,962,23,17]],["4.3 div",[1665,988,57,22]],["without",[1323,1028,53,17]],["—",[1409,1028,15,18]],["deck price waits",[1354,1063,108,17]],["The Doctor",[1353,1165,87,20]],["×1",[1622,1164,23,22]],["4.3 div",[1693,1164,57,22]],["1 card under 2 c",[1353,1198,124,20]],["0.5 c",[1654,1197,42,22]],["New session",[1499,1241,97,20]]]}
+   7.22  did key 
+   7.22  did front false
+   7.30  did front true
+   7.36  did move 
+   7.57    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]]],"words":[]}
+   8.13  did move 
+   8.20    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]],["card stacked-decks",[1299,897,476,420]]],"words":[["Result",[1335,962,41,17]],["—",[1335,987,20,24]],["Opened",[1474,962,50,17]],["2",[1474,988,11,22]],["Spent",[1570,962,37,17]],["—",[1570,988,18,22]],["Got",[1665,962,23,17]],["4.3 div",[1665,988,57,22]],["without",[1323,1028,53,17]],["—",[1409,1028,15,18]],["deck price waits",[1354,1063,108,17]],["The Doctor",[1353,1165,87,20]],["×1",[1622,1164,23,22]],["4.3 div",[1693,1164,57,22]],["1 card under 2 c",[1353,1198,124,20]],["0.5 c",[1654,1197,42,22]],["New session",[1499,1241,97,20]]]}
+   8.86  did got 
+   8.91  ## picture taken
+   8.97  did move 
+   8.97  did up 
+   8.97  did up 
+   8.97  did up 
+   8.97  did front true
+   8.98    app: window kept up by: the open overlay, marks
+   8.98    app: dock over the game: put away
+   8.98    app: hotkey Shift + Space
+   8.99    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon stacked-decks",[1299,1325,43,43]]],"words":[]}
+   9.01  did key 
+   9.01  did front false
+   9.32  did front false
+   9.32    app: window kept up by: marks, dock
+   9.32    app: dock over the game: whats-new, stacked-decks
+   9.36  did key 
+   9.36  did front true
+   9.42  did move 
+   9.42  did got 
+   9.42  did front true
+   9.73  ## left keys=[] clipboard=untouched

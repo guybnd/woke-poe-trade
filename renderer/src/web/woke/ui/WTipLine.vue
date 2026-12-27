@@ -21,6 +21,8 @@ const onScreen = shallowRef(typeof IntersectionObserver === 'undefined')
 let io: IntersectionObserver | undefined
 onMounted(() => {
   if (onScreen.value || !probe.value) return
+  // A card the native app draws is never on the page's own screen.
+  if (probe.value.closest('[data-native-card]')) { onScreen.value = true; return }
   io = new IntersectionObserver(entries => { onScreen.value = entries[entries.length - 1].isIntersecting })
   io.observe(probe.value)
 })

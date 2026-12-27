@@ -1,6 +1,7 @@
 // Every outside project the toolkit forks, ports from, reads data from or took
 // an idea from. Shown on the Credits page in settings; add a row when a new
-// source comes in. `license` is only for projects that publish one.
+// source comes in. `license` is only for projects that publish one. The website
+// reads this file too, so it brings nothing else in.
 export interface Credit {
   name: string
   url: string
@@ -14,7 +15,23 @@ export interface CreditGroup {
   credits: Credit[]
 }
 
-export const CREDIT_GROUPS: CreditGroup[] = [
+// What only one of the two apps is made of: today's, and the native one that
+// shows this same page in Microsoft's browser.
+const TODAY_ONLY: Credit[] = [
+  { name: 'Electron', url: 'https://www.electronjs.org/', use: 'Runs the app.', license: 'MIT' },
+  { name: 'electron-overlay-window', url: 'https://github.com/SnosMe/electron-overlay-window', use: 'Keeps the overlay on top of the game.', license: 'MIT' },
+  { name: 'uiohook-napi', url: 'https://github.com/SnosMe/uiohook-napi', use: 'Global hotkeys, from Node.', license: 'MIT' },
+  { name: 'libuiohook', url: 'https://github.com/kwhat/libuiohook', use: 'The keyboard and mouse hook underneath uiohook-napi.', license: 'LGPL-3.0' },
+  { name: 'OpenCV', url: 'https://opencv.org/', use: 'The colour and scaling sums our scans follow.', license: 'Apache-2.0' }
+]
+const NATIVE_ONLY: Credit[] = [
+  { name: 'GPUI', url: 'https://www.gpui.rs/', use: 'Draws the price check, the loot filter and the toolbar.', license: 'Apache-2.0' },
+  { name: 'Rust', url: 'https://www.rust-lang.org/', use: 'The language the app is written in, and its libraries.', license: 'MIT, Apache-2.0' },
+  { name: 'WebView2', url: 'https://developer.microsoft.com/microsoft-edge/webview2/', use: 'Microsoft\'s browser inside Windows: draws the other tools.' },
+  { name: 'Leptonica', url: 'http://www.leptonica.org/', use: 'Prepares pictures of the screen for reading.', license: 'BSD-2-Clause' }
+]
+
+export const creditGroups = (native: boolean): CreditGroup[] => [
   {
     id: 'built-on',
     title: 'Built on',
@@ -80,12 +97,8 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     id: 'libraries',
     title: 'Libraries',
     credits: [
-      { name: 'Electron', url: 'https://www.electronjs.org/', use: 'Runs the app.', license: 'MIT' },
+      ...(native ? NATIVE_ONLY : TODAY_ONLY),
       { name: 'Vue', url: 'https://vuejs.org/', use: 'Draws the interface.', license: 'MIT' },
-      { name: 'electron-overlay-window', url: 'https://github.com/SnosMe/electron-overlay-window', use: 'Keeps the overlay on top of the game.', license: 'MIT' },
-      { name: 'uiohook-napi', url: 'https://github.com/SnosMe/uiohook-napi', use: 'Global hotkeys, from Node.', license: 'MIT' },
-      { name: 'libuiohook', url: 'https://github.com/kwhat/libuiohook', use: 'The keyboard and mouse hook underneath uiohook-napi.', license: 'LGPL-3.0' },
-      { name: 'OpenCV', url: 'https://opencv.org/', use: 'The colour and scaling sums our scans follow.', license: 'Apache-2.0' },
       { name: 'Tesseract', url: 'https://github.com/tesseract-ocr/tesseract', use: 'Reads text on screen for scans.', license: 'Apache-2.0' },
       { name: 'Font Awesome Free', url: 'https://fontawesome.com/', use: 'Interface icons.', license: 'CC BY 4.0, OFL-1.1, MIT' },
       { name: 'Inter', url: 'https://rsms.me/inter/', use: 'The interface font.', license: 'OFL-1.1' },
@@ -97,5 +110,6 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     ]
   }
 ]
+export const CREDIT_GROUPS = creditGroups(false)
 
 export const CREDIT_NAMES = CREDIT_GROUPS.flatMap(g => g.credits.map(c => c.name))

@@ -1,0 +1,44 @@
+ok   poe2 Settings: 609 ms, again 427 ms , closed, 1707x960 at 0,0, 1454 letters: Settings Undo Ctrl F General Game & league Hotkeys Search Lo
+        app: tools: 2 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 2 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe2 Market: 532 ms, again 567 ms , closed, 897x767 at 170,115, 2749 letters: Market ? Prices Map Movers Watchlist 0 3h 6h 12h 24h 2d 3d 7
+        app: tools: 23 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 23 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe2 Sessions: 585 ms, again 402 ms , closed, 489x282 at 170,115, 256 letters: Sessions ? Map history Play sessions 7 days League All Per h
+        app: tools: 24 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 24 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe2 Boss runs: 552 ms, again 496 ms , closed, 979x572 at 170,115, 1559 letters: Boss runs ? Per hour Per run Safest Profitable now The King 
+        app: tools: 25 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 25 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe2 Map mods: 441 ms, again 389 ms , closed, 863x815 at 421,96, 3972 letters: Map mods ? Waystones 2 Tablets Planner Juice Trials Expediti
+        app: tools: 26 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 26 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe2 Expedition Solver: 495 ms, again 538 ms , closed, 302x168 at 1370,288, 91 letters: Expedition Solver ? Area: auto Read once Alt Q Watch + key T
+        app: tools: 22 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 22 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe2 League mechanics: 445 ms, again 526 ms , closed, 575x479 at 170,76, 640 letters: League mechanics ? Skip low confidence Catalysts Refined Nec
+        app: tools: 27 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: memory a minute after launch: 381 MB (page 205, app 88, browser 37, graphics 25, network 14, storage 7, crash 4); app: heaps 46 of 52, pieces 25+16+12+7+7+6+4, graphics card 74 its own, 74 its own, 74 its own
+        app: tools: 27 opens the browser window, shown
+        app: tools: none open, the browser window rests
+LOOK poe2 Run timer: 520 ms, again undefined ms NOT BACK, -, 189x30 at 758,9, 13 letters: The Riverbank
+        app: tools: 28 opens the browser window, shown
+ok   poe2 PoB builds: 352 ms, again 283 ms , closed, 287x131 at 170,115, 86 letters: PoB builds (names left out)
+ok   poe2 Trade searches: 319 ms, again 307 ms , closed, 547x671 at 170,115, 633 letters: Trade searches ? All 23 Pinned Recently opened Live searches
+ok   poe2 Trades: 325 ms, again 273 ms , closed, 374x223 at 1298,144, 77 letters: Trades ? Offers 0 Log No open offers Set next-step key reply
+ok   poe2 Jewel searcher: 301 ms, again 285 ms , closed, 532x287 at 170,115, 374 letters: Jewel searcher ? Megalomaniac Pale Sovereign Rare jewels Tag
+ok   poe2 Regex library: 283 ms, again 292 ms , closed, 316x671 at 170,115, 658 letters: Regex library ? New PoE 2 13 Rares 5 Item level 82+ craft "m
+memory 907 490 | keys the game got: 

@@ -110,6 +110,7 @@ import {
   profileUrl, readProfile, rewardNotches, rewardTip, scrollToJs, summarize, tickJs, toggleTickJs
 } from './widget'
 import type { GuideRow, ProfilePage, ProfileRow } from './widget'
+import { fillTool } from '../shared/fill-defaults'
 
 const props = defineProps<{
   config: ChallengesWidget
@@ -124,17 +125,16 @@ const RESYNC_MS = 5 * 60 * 1000
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Challenges'
-  props.config.anchor = popupAnchor()
-  props.config.url = ''
-  props.config.hotkey = null
-  props.config.dockIcon = false
-  props.config.summary = null
-  props.config.lastSynced = null
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Challenges'
+  w.anchor = popupAnchor()
+  w.url = ''
+  w.hotkey = null
+  w.dockIcon = false
+  w.summary = null
+  w.lastSynced = null
+})) wm.show(props.config.wmId)
 hideWhilePlaying(props.config)
 
 const url = computed(() => guideUrl(props.config.url))

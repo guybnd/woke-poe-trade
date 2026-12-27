@@ -30,7 +30,8 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 export const FIXTURES = path.resolve(here, '../fixtures')
 // The app's OCR files (tesseract): `npm run get:ocr`.
 export const OCR_DIR = process.env.WOKE_OCR_DIR ?? path.resolve(here, '../.cache/cv-ocr')
-export const haveOcr = fs.existsSync(path.join(OCR_DIR, 'tesseract-core-simd.js'))
+// The native side reads with its own, which needs none of today's files.
+export const haveOcr = !!process.env.WOKE_NATIVE_HOST || fs.existsSync(path.join(OCR_DIR, 'tesseract-core-simd.js'))
 const require = createRequire(import.meta.url)
 
 // Typed loosely: the bundle is built from TypeScript sources at test time.
@@ -307,6 +308,7 @@ export class Overlay {
     this.app.setGame(opts.game ?? 'poe1')
     this.app.newClientLog(typeof opts.logBefore === 'string' ? logFixture(opts.logBefore) : opts.logBefore ?? [])
     this.app.clearReceived()
+    this.app.dockTold = null
     this.app.game.resetInputLog()
     this.firstCheck = true
     this.ninjaDoneAt = 0
@@ -353,6 +355,13 @@ export class Overlay {
   // A module's icon in the dock (the row of icons shown while you play).
   dockIcon (moduleId: string) {
     return this.page.locator(`[data-dock="${moduleId}"]`)
+  }
+
+  // Icons in the page's row that its last word to the native app doesn't show.
+  async untoldIcons (): Promise<string[]> {
+    const row = await this.page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-dock]')].filter(e => e.offsetWidth > 0).map(e => e.dataset.dock!))
+    const told = new Set(this.app.dockTold?.icons.filter(i => i.show).map(i => i.id))
+    return row.filter(id => !told.has(id))
   }
 
   // A tool's message lines in the shelf beside the icon row (newest first).
@@ -561,7 +570,7 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
   ownApp: [false, { scope: 'worker', option: true }],
   fakeApp: [async ({ ownApp: _ownApp }, use, workerInfo) => {
     const userData = fs.mkdtempSync(path.join(os.tmpdir(), `woke-e2e-${workerInfo.workerIndex}-`))
-    if (haveOcr) {
+    if (fs.existsSync(OCR_DIR)) {
       fs.cpSync(OCR_DIR, path.join(userData, 'apt-data', 'cv-ocr'), { recursive: true })
     }
     const app = await loadFakeApp().startFakeApp({ userData, httpFixtures: path.join(FIXTURES, 'http') })
@@ -585,6 +594,10 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
       if (!file) return await route.fulfill({ status: 404 })
       await route.fulfill({ path: file, contentType: 'image/png' })
     })
+    // Without a connection (WOKE_OFFLINE=1) every item picture is the app's icon.
+    if (process.env.WOKE_OFFLINE) {
+      await page.route('https://web.poecdn.com/**', async (route) => { await route.fulfill({ path: path.join(FIXTURES, '../../renderer/public/icon.png'), contentType: 'image/png' }) })
+    }
     // The fake app lives for the whole worker: poe.ninja prices an earlier test
     // routed would be this one's until its own are in (the essence outlines
     // flake). Here, not in boot(): a test may write its own prices before it.
@@ -597,6 +610,11 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
     }
     fakeApp.requests.length = 0
     expect(overlay.errors, 'errors in the overlay page').toEqual([])
+    // On the native parts: the app draws the icons, from what the page tells it.
+    // Every one in the page's own row has to be told as shown.
+    if (process.env.WOKE_NATIVE_HOST && overlay.config && !page.isClosed()) {
+      await expect.poll(async () => await overlay.untoldIcons(), { message: 'dock icons the native app was not told of', timeout: 5000 }).toEqual([])
+    }
     // An item named on screen shows the item tooltip on hover. Put
     // v-item-tip (or WItemRow) on its row; see tip-audit.ts for the rare
     // name that rightly has none.

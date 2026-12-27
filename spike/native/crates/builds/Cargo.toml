@@ -1,0 +1,42 @@
+[package]
+name = "woke-builds"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+tiny-skia = "0.12"
+woke-base = { path = "../base" }
+woke-core = { path = "../core" }
+woke-choices = { path = "../choices" }
+woke-dock = { path = "../dock" }
+woke-feature = { path = "../feature" }
+woke-on-tree = { path = "../on-tree" }
+woke-net = { path = "../net" }
+woke-pob = { path = "../pob" }
+woke-search-rows = { path = "../search-rows" }
+woke-searches = { path = "../searches" }
+woke-settings = { path = "../settings" }
+woke-price = { path = "../price" }
+woke-tree = { path = "../tree" }
+woke-ui = { path = "../ui" }
+woke-window = { path = "../window" }
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+futures = { version = "0.3", default-features = false }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha1 = { version = "0.11", default-features = false }
+indexmap = { version = "2", features = ["serde"] }
+
+[dev-dependencies]
+flate2 = "1"
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
+image = "0.25"
+woke-panel = { path = "../panel" }
+woke-screen = { path = "../screen" }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_renderer_wgpu = { version = "=0.3.0", default-features = false, features = ["test-support"] }

@@ -63,7 +63,8 @@ export function initMapModsWidget (w: MapModsWidget) {
   w.wmTitle = 'Map mods'
   w.wmFlags = ['invisible-on-blur']
   w.anchor = { pos: 'tc', x: 50, y: 10 }
-  w.hotkey = 'Alt + M'
+  // The native app's Settings places it with the key picked there, or none.
+  if (w.hotkey === undefined) w.hotkey = 'Alt + M'
   w.regexHotkey = null
   w.regexText = ''
   w.stripOnPriceCheck = true

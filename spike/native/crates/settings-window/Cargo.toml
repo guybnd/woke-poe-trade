@@ -1,0 +1,46 @@
+[package]
+name = "woke-settings-window"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-base = { path = "../base" }
+woke-choices = { path = "../choices" }
+woke-core = { path = "../core" }
+woke-feature = { path = "../feature" }
+woke-mechanics = { path = "../mechanics" }
+woke-net = { path = "../net" }
+woke-options = { path = "../options" }
+woke-regex-library = { path = "../regex-library" }
+woke-searches = { path = "../searches" }
+woke-settings = { path = "../settings" }
+woke-trades = { path = "../trades" }
+woke-tree = { path = "../tree" }
+woke-ui = { path = "../ui" }
+woke-window = { path = "../window" }
+futures = { version = "0.3", default-features = false }
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+flate2 = "1"
+gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
+image = "0.25"
+woke-panel = { path = "../panel" }
+woke-boss-runs = { path = "../boss-runs" }
+woke-builds = { path = "../builds" }
+woke-campaign = { path = "../campaign" }
+woke-challenges = { path = "../challenges" }
+woke-craft = { path = "../craft" }
+woke-filter-ui = { path = "../filter-ui" }
+woke-item-info = { path = "../item-info" }
+woke-map-mods = { path = "../map-mods" }
+woke-market = { path = "../market" }
+woke-reads = { path = "../reads" }
+woke-scrying = { path = "../scrying" }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_renderer_wgpu = { version = "=0.3.0", default-features = false, features = ["test-support"] }

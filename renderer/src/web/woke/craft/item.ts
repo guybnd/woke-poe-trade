@@ -51,8 +51,42 @@ export interface CraftItem {
   kind: string | null
   // More room than the rarity gives (a PoE 2 rune: "1 Suffix Modifier allowed").
   extraSlots?: Partial<Record<Gen, number>>
+  // The room its base gives or takes, of an implicit ("-1 Prefix Modifier allowed" on a Gloam Ring).
+  baseRoom?: Partial<Record<Gen, number>>
   // The mod types its implicit keeps off it (PoE 1: "Cannot roll Caster Modifiers" on a Kinetic Wand).
   cannotRoll?: BlockedType[]
+}
+
+// "1 Suffix Modifier allowed" (a PoE 2 rune), "+1 Prefix Modifier allowed" (a crafted Liquid
+// Emotion mod), "-3 Suffix Modifiers allowed" (a base's implicit): more or less room on that side.
+const ROOM = /^([+-]?\d+) (Prefix|Suffix) Modifiers? allowed$/
+
+/** The room these lines give or take; undefined when they say nothing of it. */
+export function roomIn (lines: readonly string[]): Partial<Record<Gen, number>> | undefined {
+  let out: Partial<Record<Gen, number>> | undefined
+  for (const line of lines) {
+    const r = ROOM.exec(line.trim())
+    if (!r) continue
+    const side: Gen = r[2] === 'Prefix' ? 'prefix' : 'suffix'
+    out = { ...out, [side]: (out?.[side] ?? 0) + Number(r[1]) }
+  }
+  return out
+}
+
+type Room = Partial<Record<Gen, number>> | undefined
+/** Room taken back. */
+export function lessRoom (has: Room, x: Room): Room {
+  if (!x) return has
+  const prefix = (has?.prefix ?? 0) - (x.prefix ?? 0)
+  const suffix = (has?.suffix ?? 0) - (x.suffix ?? 0)
+  return prefix || suffix ? { prefix, suffix } : undefined
+}
+/** With other mods, changed by hand: the room one gave goes with it, and it's
+ *  a fractured item only while one of them is. */
+export function changed<T extends CraftItem> (item: T, mods: ItemMod[]): T {
+  const now = roomIn(mods.flatMap(m => m.lines))
+  const gave = lessRoom(roomIn(item.mods.flatMap(m => m.lines)), now)
+  return { ...item, mods, fractured: stillFractured(item, mods), extraSlots: lessRoom(item.extraSlots, gave) }
 }
 
 const RARITY: Partial<Record<ItemRarity, Rarity>> = {
@@ -129,7 +163,7 @@ export function enchantLines (text: string): string[] {
 /** Whether the item is still a fractured one with these mods: one of them is, or
  *  its copy says "Fractured Item" without marking which mod. */
 export const stillFractured = (item: Pick<CraftItem, 'fractured' | 'mods'>, mods: readonly ItemMod[]) =>
-  mods.some(m => m.fractured) || (item.fractured && !item.mods.some(m => m.fractured))
+  mods.some(m => m.fractured) || (item.fractured && mods.length > 0 && !item.mods.some(m => m.fractured))
 
 /** An item's kind of gear in the data ("Helmets_str_int"), or null. PoE 2's
  *  is poe2/kind.ts, loaded on demand. */
@@ -163,7 +197,9 @@ const SHIELDS_2 = /^(?:Tower Shields|Targes|Crest Shields)$/
 
 export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, file: CraftModFile, kindOf: KindOf): CraftItem {
   const itemClass = itemClassOf(text) || (item.category ?? '')
-  const cannotRoll = implicitBlocks(game, implicitLines(text))
+  const implicits = implicitLines(text)
+  const cannotRoll = implicitBlocks(game, implicits)
+  const baseRoom = roomIn(implicits)
   return {
     game,
     name: nameOf(text) || item.info.refName,
@@ -177,7 +213,8 @@ export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, 
     quality: Number(/^Quality: \+(\d+)%/m.exec(text)?.[1] ?? 0),
     mods: readItemMods(text),
     kind: kindOf(item, file),
-    ...(cannotRoll.length ? { cannotRoll } : {})
+    ...(cannotRoll.length ? { cannotRoll } : {}),
+    ...(baseRoom ? { baseRoom } : {})
   }
 }
 

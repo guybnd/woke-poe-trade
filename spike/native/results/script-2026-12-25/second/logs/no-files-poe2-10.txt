@@ -1,0 +1,26 @@
+   0.03  ## screen 2560 1440 144
+   0.70    app: overlay where {"areas":[],"words":[]}
+   0.70    app: dock where {"areas":[],"words":[]}
+   0.70    app: game: Woke test 2
+   0.70    app: rig focus game=true overlay=false
+   0.70    app: window kept up by: nothing
+   0.70    app: error [GameConfig] Failed to read game configuration file.
+   0.70    app: error [GameConfig] Failed to read game configuration file.
+   0.71    app: data: read in 7.1 ms
+   0.73    app: ready
+   2.67    app: tools: none open, the browser window rests
+   8.92  ## ready
+   9.04  PASS game files missing: nothing of ours is on screen at first: window kept up by: nothing; 
+  31.93    app: window kept up by: dock
+  31.93    app: dock over the game: toolkit
+  31.97    app: dock where {"areas":[["icon toolkit",[1273,1325,43,43]]],"words":[]}
+  31.97  PASS game files missing: the dock names the Toolkit icon: after 22 s more, window kept up by: dock; dock over the game: toolkit
+  32.68    app: memory: spare parts given back in 2.8 ms
+  34.02  PASS game files missing: the window is up and something is drawn where the icons go (toolkit-after): window up: true, 2606 pixels changed, within Some((1271, 1316, 1324, 1374)), window kept up by: dock; dock over the game: toolkit
+  40.74    app: memory: spare parts given back in 1.5 ms
+  44.08  PASS game files missing: the window is up and something is drawn where the icons go (toolkit-later): window up: true, 2606 pixels changed, within Some((1271, 1316, 1324, 1374)), window kept up by: dock; dock over the game: toolkit
+  44.08    app: rig did areas off: open=false active=false pinned=false hidden=false
+  44.23    app: rig did restore on: open=false active=false pinned=false hidden=false
+  54.56    app: rig did state: open=false active=false pinned=false hidden=false
+  54.71  ## end toolkit-no-files something of ours still shows: window kept up by: dock; dock over the game: toolkit
+  55.03  ## left keys=[] clipboard=put back

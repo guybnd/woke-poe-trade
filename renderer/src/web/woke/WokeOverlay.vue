@@ -1,17 +1,21 @@
 <template>
   <HiddenNote />
-  <Dock />
-  <PinLayer />
+  <!-- The native app draws the icons, their cards and the pins itself. -->
+  <NativeDock v-if="nativeDock" />
+  <template v-if="pageDock">
+    <Dock />
+    <PinLayer />
+  </template>
   <ToolkitHealth />
-  <WhatsNew v-if="newsUnseen" />
-  <TreeOverlay />
-  <AtlasOverlay />
+  <WhatsNew v-if="newsUnseen || newsAsked != null" />
+  <TreeOverlay v-if="!windowIsNative(POB_BUILDS_TYPE)" />
+  <AtlasOverlay v-if="!windowIsNative(ATLAS_TYPE)" />
   <OverlayLayer />
   <GameTooltip />
   <!-- Tooltips dragged off their row while pinned (tooltip.ts parkTip). -->
   <GameTooltip v-for="p in parkedTips" :key="p.id" :parked="p" />
   <HelpCard />
-  <AppNotices />
+  <AppNotices v-if="!drawnNatively('notices')" />
   <ReportDialog v-if="reportDialogOpen" />
   <NewFilePopup v-if="newFilePopup" />
   <!-- 3.30 Wickerman module (remove with the league). -->
@@ -21,15 +25,19 @@
 <script setup lang="ts">
 import HiddenNote from './switchboard/HiddenNote.vue'
 import Dock from './dock/Dock.vue'
+import { nativeDock, newsAsked, pageDock } from './dock/native'
 import PinLayer from './pins/PinLayer.vue'
 import ToolkitHealth from './dock/ToolkitHealth.vue'
 import OverlayLayer from './ui/OverlayLayer.vue'
 import TreeOverlay from './pob-builds/TreeOverlay.vue'
+import { POB_BUILDS_TYPE } from './pob-builds/widget'
 import AtlasOverlay from './atlas/AtlasOverlay.vue'
+import { ATLAS_TYPE } from './atlas/widget'
 import GameTooltip from './ui/tooltip/GameTooltip.vue'
 import { parkedTips } from './ui/tooltip/tooltip'
 import HelpCard from './ui/HelpCard.vue'
 import AppNotices from './app/AppNotices.vue'
+import { drawnNatively, inNativeApp, tellBox, windowIsNative } from './shared/native'
 import { reportDialogOpen } from './app/report'
 import { MainProcess } from '@/web/background/IPC'
 import { AppConfig, pushHostConfig, saveConfigQuietly } from '@/web/Config'
@@ -74,9 +82,16 @@ watch([overlayOpen, () => zone.kind], ([open, kind]) => {
   if (refreshWorth(woke.hints, dayOf(new Date()), worthCtx(woke))) saveConfigQuietly()
 }, { immediate: true })
 
+// Up without a tool: from search, or left behind by the tool it came from.
+if (inNativeApp()) {
+  watch(reportDialogOpen, (on) => { tellBox('report', on) })
+  watch(() => parkedTips.value.length > 0, (on) => { tellBox('tips', on) })
+}
+
 // Loaded when first opened: kept out of the startup JS (perf budget).
 const ReportDialog = defineAsyncComponent(() => import('./app/ReportDialog.vue'))
 const NewFilePopup = defineAsyncComponent(() => import('./loot-filter/NewFilePopup.vue'))
+const NativeDock = defineAsyncComponent(() => import('./dock/NativeDock.vue'))
 const WickermanDock = defineAsyncComponent(() => import('./wickerman/WickermanDock.vue'))
 const wickermanOn = computed(() => isModuleOn(AppConfig(), 'wickerman'))
 

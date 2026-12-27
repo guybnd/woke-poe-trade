@@ -1,0 +1,1321 @@
+      - Expect "toBeVisible" getByText('Toolkit panels hidden') with timeout 8000ms
+fail e2e/native-dock-cards.spec.ts:229:1 › hiding every panel stops the strategy on the atlas tree
+fail e2e/toolkit.spec.ts:83:1 › hide-all hotkey hides the toolkit (dock included) and brings it back
+pass e2e/alert-sounds.spec.ts:107:3 › poe1: a whisper written while the page loads is shown and heard, once
+pass e2e/alert-sounds.spec.ts:107:3 › poe2: a whisper written while the page loads is shown and heard, once
+pass e2e/alert-sounds.spec.ts:131:3 › poe1: a live search's new result is heard, counted and named, once, with the overlay shut
+pass e2e/alert-sounds.spec.ts:131:3 › poe2: a live search's new result is heard, counted and named, once, with the overlay shut
+pass e2e/alert-sounds.spec.ts:194:1 › a big card drawn before the first prices came is heard and shown, once
+pass e2e/alert-sounds.spec.ts:210:1 › a big card drawn while the page loads is heard and shown, once
+pass e2e/alert-sounds.spec.ts:222:1 › notes planned before a late start wait for it
+pass e2e/alert-sounds.spec.ts:82:3 › poe1: a whisper is heard, once
+pass e2e/alert-sounds.spec.ts:82:3 › poe2: a whisper is heard, once
+pass e2e/alert-sounds.spec.ts:93:3 › poe1: a whisper is heard when the PC's sound starts late
+pass e2e/alert-sounds.spec.ts:93:3 › poe2: a whisper is heard when the PC's sound starts late
+pass e2e/altf-card-head.spec.ts:14:1 › Alt+F head in PoE 1: unique art
+pass e2e/altf-card-head.spec.ts:31:1 › Alt+F head in PoE 2: unique name over its base, art
+pass e2e/altf-card-head.spec.ts:70:37 › Alt+F rare card in PoE 1: an identified rare changes its base rank
+pass e2e/altf-card-head.spec.ts:70:37 › Alt+F rare card in PoE 1: an identified rare with no mod table
+pass e2e/altf-card-head.spec.ts:84:1 › Alt+F rare card in PoE 2: an identified rare names its rule
+pass e2e/app-colors.spec.ts:8:1 › own app colours restyle the frame and leave the tool panels alone
+pass e2e/app-icon.spec.ts:5:1 › Eternal Orb by default; a picked icon reaches the tab bar and the host
+pass e2e/atlas-strategies.spec.ts:110:1 › the tree edits the strategy: hover shows the path, a click takes it
+pass e2e/atlas-strategies.spec.ts:164:1 › Save as makes a new strategy and leaves the first as it was
+pass e2e/atlas-strategies.spec.ts:217:1 › unsaved changes: a gold frame and label on the tree, and closing asks first
+pass e2e/atlas-strategies.spec.ts:259:1 › the tree button in the loadout asks too, and an answered draft isn't asked about again
+pass e2e/atlas-strategies.spec.ts:276:1 › closing without saving keeps the tree edit for next time
+pass e2e/atlas-strategies.spec.ts:290:1 › Threads, regexes in the library, and importing a guide
+pass e2e/atlas-strategies.spec.ts:327:1 › mechanics light up on the tree
+pass e2e/atlas-strategies.spec.ts:343:1 › Tree totals in the loadout add up the taken passives, and fold
+pass e2e/atlas-strategies.spec.ts:357:1 › a notable with types opens its types to take it with one, and to change or refund it
+pass e2e/atlas-strategies.spec.ts:397:1 › the points slider steps back through the plan in the order it was taken
+pass e2e/atlas-strategies.spec.ts:419:1 › the list: loose strategies first, drag and drop, Alt + arrows, several at once
+pass e2e/atlas-strategies.spec.ts:480:1 › screenshots of the atlas tree import as a new strategy (pick B)
+pass e2e/atlas-strategies.spec.ts:515:1 › a strategy shows what Net worth runs of its name earned
+pass e2e/atlas-strategies.spec.ts:533:1 › What's new's Show me opens the strategy with runs and flashes its results
+pass e2e/atlas-strategies.spec.ts:99:1 › GGG's export gone, nothing cached: the tree the app ships, with its art
+pass e2e/base-uniques.spec.ts:101:1 › PoE 1: a rare Heavy Belt lists its uniques beside the check
+pass e2e/base-uniques.spec.ts:113:1 › PoE 1: Ctrl+Space puts every unique under its base row
+pass e2e/base-uniques.spec.ts:55:1 › PoE 2: a normal Fierce Greathelm lists Blood Price beside the check
+pass e2e/base-uniques.spec.ts:65:1 › PoE 2: a magic Temple Maul lists Shyaba at its price
+pass e2e/base-uniques.spec.ts:78:1 › PoE 2: Ctrl+Space puts Blood Price under the Fierce Greathelm row
+pass e2e/base-uniques.spec.ts:90:1 › PoE 2: Ctrl+Space puts a priced unique under its base too
+pass e2e/beast-altar.spec.ts:111:1 › captured beast: no unsearchable mods, its keep chance on the check and the listings
+pass e2e/beast-altar.spec.ts:128:1 › a beast without the keep mod shows no keep line
+pass e2e/beast-altar.spec.ts:136:1 › Keep only: shows the loaded beast listings with the keep mod, and says it filters what loaded
+pass e2e/beast-altar.spec.ts:159:1 › one seller: keep and plain beasts at one price stay apart, so Keep only shows just the keep ones
+pass e2e/beast-altar.spec.ts:31:1 › captured beast: the full price check shows the recipes beside the window
+pass e2e/beast-altar.spec.ts:45:1 › captured beast: Space on the card opens the trade window, the recipes still beside it
+pass e2e/beast-altar.spec.ts:59:1 › captured beast poe.ninja has no price for: the trade window opens at once
+pass e2e/beast-altar.spec.ts:71:1 › unique beast poe.ninja prices: the quick card, like any other priced beast
+pass e2e/beast-altar.spec.ts:8:1 › captured beast: the instant card lists its Blood Altar recipes
+pass e2e/boss-unid-prices.spec.ts:25:1 › Boss runs: unidentified jewel prices and estimated chances
+pass e2e/button-frame.spec.ts:44:1 › PoE 1 framed buttons: the whole frame at both ends
+pass e2e/button-frame.spec.ts:55:1 › PoE 2 framed buttons: the whole frame at both ends
+pass e2e/campaign-run-access.spec.ts:102:1 › PoE 2: an item named in a step of the guide has its tooltip
+pass e2e/campaign-run-access.spec.ts:116:3 › poe1: the Town switch leaves town time out of the splits and PB
+pass e2e/campaign-run-access.spec.ts:116:3 › poe2: the Town switch leaves town time out of the splits and PB
+pass e2e/campaign-run-access.spec.ts:159:3 › poe1: the Town switch reaches Timeline and fills in runs timed before it
+pass e2e/campaign-run-access.spec.ts:159:3 › poe2: the Town switch reaches Timeline and fills in runs timed before it
+pass e2e/campaign-run-access.spec.ts:206:3 › poe1: without the campaign tracker, only the splits window has a frame
+pass e2e/campaign-run-access.spec.ts:206:3 › poe2: without the campaign tracker, only the splits window has a frame
+pass e2e/campaign-run-access.spec.ts:214:3 › poe1: the strip follows the panel size and the hide-all key
+pass e2e/campaign-run-access.spec.ts:214:3 › poe2: the strip follows the panel size and the hide-all key
+pass e2e/campaign-run-access.spec.ts:51:1 › PoE 1: the card's Runs button opens Past runs, Splits opens Splits
+pass e2e/campaign-run-access.spec.ts:69:1 › PoE 1: no run going, the card shows your best and Runs
+pass e2e/campaign-run-access.spec.ts:81:1 › PoE 2: no run yet, the card says where the timer starts
+pass e2e/campaign.spec.ts:100:1 › run timer catches up on lines logged while the app was closed, using the log clock
+pass e2e/campaign.spec.ts:11:1 › tracker follows zones, act and level from Client.txt while you play
+pass e2e/campaign.spec.ts:113:1 › a burst of settings saves leaves the newest settings on disk
+pass e2e/campaign.spec.ts:128:1 › the run timer comes with the campaign tracker, once
+pass e2e/campaign.spec.ts:134:1 › the run timer draws no empty box while the campaign card holds it
+pass e2e/campaign.spec.ts:28:1 › tracker sleeps after a map: no icon in towns, and the route stays put
+pass e2e/campaign.spec.ts:48:1 › nothing from the tracker on screen with the overlay open but the icon, and a click pins the card
+pass e2e/campaign.spec.ts:68:1 › pinned values stay on the icon and go when the route sleeps; the menu opens settings
+pass e2e/campaign.spec.ts:84:1 › run timer splits act 1 when act 2 starts, with the run time on the tracker card
+pass e2e/card-drops.spec.ts:29:1 › a div card says which maps it drops in, and a map chip lists its cards
+pass e2e/card-drops.spec.ts:57:1 › a map name lists the cards that drop there, priciest first
+pass e2e/card-drops.spec.ts:79:1 › the price check of a div card shows where it drops
+pass e2e/catalyst-slider.spec.ts:26:1 › poe2: the catalyst-only part of the slider is marked
+pass e2e/catalyst-slider.spec.ts:6:1 › the catalyst-only part of the slider is marked
+pass e2e/chart-patch-marks.spec.ts:135:3 › poe1: a patch mark's hover shows in the app's framed card
+pass e2e/chart-patch-marks.spec.ts:135:3 › poe2: a patch mark's hover shows in the app's framed card
+pass e2e/chart-patch-marks.spec.ts:193:1 › PoE 1: a patch only the downloaded list has gets its mark, and a PoE 2 one never shows
+pass e2e/chart-patch-marks.spec.ts:212:1 › PoE 2: a patch only the downloaded list has gets its mark, and a PoE 1 one never shows
+pass e2e/chart-patch-marks.spec.ts:43:1 › PoE 1: the Prices lines carry a thin mark at a game patch, named on hover
+pass e2e/chart-patch-marks.spec.ts:74:1 › PoE 1: the price check's Price history marks a game patch, the version beside the line
+pass e2e/chart-patch-marks.spec.ts:99:1 › PoE 2: the Prices lines mark a PoE 2 patch, and a PoE 1 one never shows
+pass e2e/cluster-type.spec.ts:110:1 › each notable says where it sits on the jewel, front first
+pass e2e/cluster-type.spec.ts:131:1 › PoE 2: a jewel gets no cluster type picker or spot tags
+pass e2e/cluster-type.spec.ts:8:1 › a cluster jewel title picks a size and type, typed or clicked, and only Search searches
+pass e2e/config-recovery.spec.ts:11:1 › settings too old to read fall back to defaults, and stay untouched
+pass e2e/config-recovery.spec.ts:5:1 › settings from a newer version open, say so, and stay untouched
+pass e2e/craft-alloys.spec.ts:18:1 › Alloys, poe2: a rare ring lists its alloys; Runic Alloy swaps a mod for Runic Ward
+pass e2e/craft-alloys.spec.ts:36:1 › Alloys, poe1: a PoE 1 item has no alloy row
+pass e2e/craft-alloys.spec.ts:45:1 › Alloys, poe2: Runic Alloy on an amulet, its Amulet line moves first and lit
+pass e2e/craft-alloys.spec.ts:59:1 › Essences, poe1: an essence on a belt, its Belt line first and lit
+pass e2e/craft-anoint.spec.ts:22:3 › Craft, poe1: anoint an amulet from the row under its card
+pass e2e/craft-anoint.spec.ts:22:3 › Craft, poe2: instil an amulet from the row under its card
+pass e2e/craft-anoint.spec.ts:40:1 › Craft: body armour has no anoint row
+pass e2e/craft-bench-locks.spec.ts:20:1 › Bench locks, poe1: a Chaos Orb says it keeps the suffixes, and does
+pass e2e/craft-bench-locks.spec.ts:35:1 › Bench locks, poe2: no currency says it
+pass e2e/craft-by-hand.spec.ts:22:3 › Craft by hand, poe1: to Normal, then clicked mods make it Magic and Rare
+pass e2e/craft-by-hand.spec.ts:22:3 › Craft by hand, poe2: to Normal, then clicked mods make it Magic and Rare
+pass e2e/craft-by-hand.spec.ts:51:3 › Craft by hand, poe1: corrupted by a Vaal Orb, uncorrupted in a click
+pass e2e/craft-by-hand.spec.ts:51:3 › Craft by hand, poe2: corrupted by a Vaal Orb, uncorrupted in a click
+pass e2e/craft-by-hand.spec.ts:72:3 › Craft by hand, poe1: a unique becomes its base at any rarity, and Undo brings it back
+pass e2e/craft-by-hand.spec.ts:72:3 › Craft by hand, poe2: a unique becomes its base at any rarity, and Undo brings it back
+pass e2e/craft-by-hand.spec.ts:82:1 › Craft by hand, poe2: sockets added, a rune in and out, its line on the card
+pass e2e/craft-emotions.spec.ts:18:1 › Liquid Emotions, poe2: a Ruby lists them with its own mods; Paranoia swaps Attack Damage in
+pass e2e/craft-emotions.spec.ts:41:1 › Liquid Emotions, poe1: a PoE 1 item has no Delirium list
+pass e2e/craft-entry.spec.ts:22:3 › Price check, poe1: the Craft button opens Craft on the checked item
+pass e2e/craft-entry.spec.ts:22:3 › Price check, poe2: the Craft button opens Craft on the checked item
+pass e2e/craft-entry.spec.ts:35:1 › Price check: a map has no Craft button
+pass e2e/craft-entry.spec.ts:43:1 › Search, PoE 2: Craft on a base opens it Normal at item level 82
+pass e2e/craft-entry.spec.ts:58:1 › Search, PoE 2: the Craft key opens Craft on the picked base
+pass e2e/craft-entry.spec.ts:69:1 › Search, PoE 1: Craft on a unique opens it with its mods
+pass e2e/craft-fixes.spec.ts:28:3 › Craft, poe1: picking another currency while one is held changes the cursor to it
+pass e2e/craft-fixes.spec.ts:28:3 › Craft, poe2: picking another currency while one is held changes the cursor to it
+pass e2e/craft-fixes.spec.ts:45:5 › Craft, poe2: omens show their tooltip while a currency is held
+pass e2e/craft-fixes.spec.ts:55:3 › Craft, poe1: undo leaves another window's press alone; a mod's menu closes on undo
+pass e2e/craft-fixes.spec.ts:55:3 › Craft, poe2: undo leaves another window's press alone; a mod's menu closes on undo
+pass e2e/craft-fixes.spec.ts:98:3 › Craft, poe1: an unidentified item asks to be identified
+pass e2e/craft-fixes.spec.ts:98:3 › Craft, poe2: an unidentified item asks to be identified
+pass e2e/craft-genesis.spec.ts:18:1 › Genesis pools, poe2: a rare ring lists the caster and minion mods the tree births
+pass e2e/craft-genesis.spec.ts:43:1 › Genesis pools, poe1: a PoE 1 item has none
+pass e2e/craft-jewels.spec.ts:23:3 › Jewels, poe1: Alt + C on Corpse Eye opens it with its mods and chances
+pass e2e/craft-jewels.spec.ts:23:3 › Jewels, poe1: Alt + C on Grim Glance opens it with its mods and chances
+pass e2e/craft-jewels.spec.ts:39:3 › Jewels, poe1: the type menu's Jewels group starts a Searching Eye Jewel
+pass e2e/craft-jewels.spec.ts:39:3 › Jewels, poe2: the type menu's Jewels group starts a Sapphire
+pass e2e/craft-odds-unknown.spec.ts:18:1 › Odds unknown, poe2: a rare Ruby says so, and its list has no odds column
+pass e2e/craft-odds-unknown.spec.ts:36:1 › Odds unknown, poe1: a rare body armour keeps its share of the pool
+pass e2e/craft-polish-pass.spec.ts:23:3 › Craft polish pass, poe1: rows, rail keys, history, essence grid, loose ends
+pass e2e/craft-polish-pass.spec.ts:23:3 › Craft polish pass, poe2: rows, rail keys, history, essence grid, loose ends
+pass e2e/craft-polish-pass.spec.ts:68:1 › Craft polish pass, poe2: a full side fades its rows and keeps their odds, no lock
+pass e2e/craft-polish.spec.ts:101:1 › Craft polish, poe2: I / II / III grades, the mouse wheel switches one
+pass e2e/craft-polish.spec.ts:120:1 › Craft polish, poe1: orbs without grades show no grade mark
+pass e2e/craft-polish.spec.ts:133:3 › Craft polish, poe1: letting go of an orb, and dragging a roll bar
+pass e2e/craft-polish.spec.ts:133:3 › Craft polish, poe2: letting go of an orb, and dragging a roll bar
+pass e2e/craft-polish.spec.ts:187:3 › Craft left side, poe1: essence grid, held outcomes, craft log, rail icons, sides
+pass e2e/craft-polish.spec.ts:187:3 › Craft left side, poe2: essence grid, held outcomes, craft log, rail icons, sides
+pass e2e/craft-polish.spec.ts:22:3 › Craft polish, poe1: strip, quality, roll bars, history, pips, outcomes
+pass e2e/craft-polish.spec.ts:22:3 › Craft polish, poe2: strip, quality, roll bars, history, pips, outcomes
+pass e2e/craft-polish.spec.ts:252:3 › Craft left column, poe1: scrolls on its own; rows on one line
+pass e2e/craft-polish.spec.ts:252:3 › Craft left column, poe2: scrolls on its own; rows on one line
+pass e2e/craft-polish.spec.ts:285:3 › Craft roll bars, poe1: two rolls on one line fit, with their ends
+pass e2e/craft-polish.spec.ts:285:3 › Craft roll bars, poe2: two rolls on one line fit, with their ends
+pass e2e/craft-row-tidy.spec.ts:107:3 › Craft keys, poe1: 1 after the Craft key picks up the first orb, no search opens
+pass e2e/craft-row-tidy.spec.ts:107:3 › Craft keys, poe2: 1 after the Craft key picks up the first orb, no search opens
+pass e2e/craft-row-tidy.spec.ts:122:1 › Craft essences, poe2: Perfect Essence of Command sits under Suffixes on a sceptre
+pass e2e/craft-row-tidy.spec.ts:18:1 › Craft rows, poe2: a Time-Lost Sapphire shows Notable / Small tags and only the mod text
+pass e2e/craft-row-tidy.spec.ts:45:1 › Craft rows, poe2: a ring keeps its tier column (T1-T8) and odds
+pass e2e/craft-row-tidy.spec.ts:61:1 › Craft rows, poe1: a Cobalt Jewel drops the T1 column and keeps its odds
+pass e2e/craft-row-tidy.spec.ts:75:3 › Craft split, poe1: dragging the bar widens the left side, double-click resets it
+pass e2e/craft-row-tidy.spec.ts:75:3 › Craft split, poe2: dragging the bar widens the left side, double-click resets it
+pass e2e/craft-setup.spec.ts:103:3 › Base rows, poe1: weapons show their damage and DPS, rings their implicit
+pass e2e/craft-setup.spec.ts:103:3 › Base rows, poe2: weapons show their damage and DPS, rings their implicit
+pass e2e/craft-setup.spec.ts:13:3 › Craft from scratch, poe1: pick a type, a base and an item level, then set it up
+pass e2e/craft-setup.spec.ts:13:3 › Craft from scratch, poe2: pick a type, a base and an item level, then set it up
+pass e2e/craft-setup.spec.ts:84:1 › Craft setup on a hovered PoE 1 rare: Magic drops mods, Back to my item undoes it
+pass e2e/craft.spec.ts:112:1 › Craft, PoE 1: carry an orb to the item, open a mod from the card, change one, and what a Divine does
+pass e2e/craft.spec.ts:157:1 › Craft, PoE 1: a weapon shows its damage and DPS
+pass e2e/craft.spec.ts:166:1 › Craft, PoE 2: a rare ring, Greater Exalted Orb, an omen, and a bone revealed at the Well of Souls
+pass e2e/craft.spec.ts:216:1 › Craft, PoE 2: with no lord omen, the Well also offers the item's own mods, listed with their chance
+pass e2e/craft.spec.ts:238:1 › Craft, PoE 2: a dagger takes a rune, shown on the card with its DPS change
+pass e2e/craft.spec.ts:273:1 › Craft, PoE 2: a unique opens, a Divine and a Vaal Orb work on it, then an Architect's Orb
+pass e2e/craft.spec.ts:28:1 › Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed and undone
+pass e2e/craft.spec.ts:313:1 › Craft, PoE 2: a corrupted unique takes a Vaal Cultivation Orb; one that is no Vaal unique is replaced
+pass e2e/craft.spec.ts:328:1 › Craft, PoE 2: a waystone has no mod list, and says so
+pass e2e/craft.spec.ts:337:1 › Craft, PoE 1: a rare map has no mod list, and says so
+pass e2e/craft.spec.ts:346:1 › Craft, PoE 2: a Forgemark on a clicked mod, and the Reforging Bench fractures what it becomes
+pass e2e/craft.spec.ts:365:1 › Craft, PoE 2: a held Forgemark lists what it can become, with chances, and the mods it can go on
+pass e2e/craft.spec.ts:378:1 › Craft, PoE 2: an essence picked from the list goes on the mouse; a click on the item uses it
+pass e2e/craft.spec.ts:387:1 › Craft, PoE 1: an essence picked from the list goes on the mouse; a click on the item uses it
+pass e2e/craft.spec.ts:397:1 › Craft, PoE 1: no Forgemarks
+pass e2e/craft.spec.ts:403:1 › Craft, PoE 2: clicking an essence-only mod on a rare picks the essence that adds it
+pass e2e/craft.spec.ts:416:1 › Craft, PoE 2: the essence grid under the card: a row per type, its ranks in columns
+pass e2e/craft.spec.ts:433:1 › Craft, PoE 2: a new item drops the Architect's Orb kept from a corrupted one; a Vaal Orb then shows its own outcomes
+pass e2e/craft.spec.ts:455:1 › Craft, PoE 1: a new item drops a currency it doesn't take
+pass e2e/craft.spec.ts:470:1 › Craft, PoE 1: Implicits on top, a Vaal Orb lights them, a tier click adds the mod
+pass e2e/craft.spec.ts:487:1 › Craft, PoE 2: a body armour's Soul modifiers, each naming Medved's Tending; Bloodforged and Desecrated fold under Suffixes
+pass e2e/craft.spec.ts:520:3 › Craft, PoE 1: the card has the game's header bar with a small art beside the name
+pass e2e/craft.spec.ts:520:3 › Craft, PoE 2: the card has the game's header bar with a small art beside the name
+pass e2e/craft.spec.ts:539:1 › Craft, PoE 2: a body armour shows its base Energy Shield before the total
+pass e2e/craft.spec.ts:549:3 › Craft, PoE 1: hovering a mod on the item offers remove; a click takes it off
+pass e2e/craft.spec.ts:549:3 › Craft, PoE 2: hovering a mod on the item offers remove; a click takes it off
+pass e2e/craft-steady.spec.ts:101:3 › Craft results, poe1: a Vaal Orb's and a Divine Orb's results fill the two boxes on the right
+pass e2e/craft-steady.spec.ts:101:3 › Craft results, poe2: a Vaal Orb's and a Divine Orb's results fill the two boxes on the right
+pass e2e/craft-steady.spec.ts:149:1 › Craft faded rows, poe2: a bone and a Forgemark list every mod; a lord's omen and a Bloodvial only their own
+pass e2e/craft-steady.spec.ts:194:1 › Craft held box, poe2: a Bloodvial, a Perfect orb and an essence the item can't take
+pass e2e/craft-steady.spec.ts:213:1 › Craft marks, both parts of a fractured line sit level with its text
+pass e2e/craft-steady.spec.ts:228:1 › Craft held box, poe2: every omen fits the narrowest left side
+pass e2e/craft-steady.spec.ts:253:3 › Craft tiers, poe1: the item card and the lists agree
+pass e2e/craft-steady.spec.ts:253:3 › Craft tiers, poe2: the item card and the lists agree
+pass e2e/craft-steady.spec.ts:44:3 › Craft steady, poe1, rare-body-armour-tiers: no currency, grade, omen or tab moves anything
+pass e2e/craft-steady.spec.ts:44:3 › Craft steady, poe1, rare-sword-ele-chaos: no currency, grade, omen or tab moves anything
+pass e2e/craft-steady.spec.ts:44:3 › Craft steady, poe2, FracturedCraftedDagger: no currency, grade, omen or tab moves anything
+pass e2e/craft-steady.spec.ts:44:3 › Craft steady, poe2, RareFlail: no currency, grade, omen or tab moves anything
+pass e2e/craft-steady.spec.ts:44:3 › Craft steady, poe2, RareRingResLife: no currency, grade, omen or tab moves anything
+pass e2e/craft-uniques.spec.ts:17:1 › Craft uniques, poe2: Briskwrap (corrupted, 3 sockets): one view, Architect and Cultivation, crafting-only runes folded
+pass e2e/craft-uniques.spec.ts:43:1 › Craft uniques, poe2: The Eternal Spark (not corrupted): the Vaal Orb block; holding the orb lights it and unfolds its lists
+pass e2e/craft-uniques.spec.ts:60:1 › Craft uniques, poe1: Carcass Jack: one view, no Socketed, the Vaal Orb block
+pass e2e/disenchant.spec.ts:24:1 › disenchant: uniques ranked by dust per chaos, listing counts on request, ticks
+pass e2e/disenchant.spec.ts:87:1 › disenchant: price check shows dust per chaos only when switched on
+pass e2e/dock-menu.spec.ts:119:1 › a click on a menu row leaves no card behind
+pass e2e/dock-menu.spec.ts:136:1 › undoing one dismissal leaves another alone
+pass e2e/dock-menu.spec.ts:158:1 › dismissed for 30 minutes: the note can undo it, and it survives a restart
+pass e2e/dock-menu.spec.ts:174:1 › the grip brings a dismissed icon back, with the overlay open
+pass e2e/dock-menu.spec.ts:190:1 › turning off the module from its icon can be undone
+pass e2e/dock-menu.spec.ts:40:1 › right-click on an icon in game opens its menu in place of the card, and it goes when you leave
+pass e2e/dock-menu.spec.ts:55:1 › a right-click passing over the icon before the mouse is taken stays with the game
+pass e2e/dock-menu.spec.ts:65:1 › a stash search row runs from the click, with no overlay key
+pass e2e/dock-menu.spec.ts:72:1 › dismissed for this map: gone through the hideout and back, back with the next map
+pass e2e/dock-menu.spec.ts:97:1 › a new offer brings a dismissed icon back, but not one dismissed for good
+pass e2e/dock-shelf.spec.ts:103:1 › poe2: "Always" unpins the step and its hint
+pass e2e/dock-shelf.spec.ts:23:3 › poe1: offers go in the shelf, newest on top, and the icon doesn't grow
+pass e2e/dock-shelf.spec.ts:23:3 › poe2: offers go in the shelf, newest on top, and the icon doesn't grow
+pass e2e/dock-shelf.spec.ts:51:1 › three messages: two show, then "+1 more" opens the rest
+pass e2e/dock-shelf.spec.ts:64:1 › a high row gets the shelf under it
+pass e2e/dock-shelf.spec.ts:78:1 › poe1: the pinned step is a steady shelf line, hidden for this run from its x
+pass e2e/draw-mode.spec.ts:40:5 › poe1: loot filter page swaps show at once without the graphics card
+pass e2e/draw-mode.spec.ts:40:5 › poe1: loot filter page swaps slide and glide with the graphics card
+pass e2e/draw-mode.spec.ts:40:5 › poe2: loot filter page swaps show at once without the graphics card
+pass e2e/draw-mode.spec.ts:40:5 › poe2: loot filter page swaps slide and glide with the graphics card
+pass e2e/essence-scan.spec.ts:9:1 › Alt+V reads a monolith with Misery and Scorn: CORRUPT, with the flagged essences
+pass e2e/every-tool-opens.spec.ts:40:3 › every tool in Ctrl + Space opens (poe1)
+pass e2e/every-tool-opens.spec.ts:40:3 › every tool in Ctrl + Space opens (poe2)
+pass e2e/every-tool-opens.spec.ts:88:1 › PoE 2: Open Campaign on a zone in Ctrl + Space opens its settings
+pass e2e/expedition-card.spec.ts:30:1 › Expedition card: prices, vendor here on top, no scarab chips or arrows
+pass e2e/expedition-runeshape-hint.spec.ts:19:1 › PoE 2 Expedition card: the scan key tip, gone for good with ×
+pass e2e/expedition-runeshape-hint.spec.ts:41:1 › PoE 2 Expedition card: pressing the read key retires the tip
+pass e2e/expedition-runeshape-hint.spec.ts:58:1 › PoE 2 Expedition card: no tip without a scan key
+pass e2e/expedition-runeshape-hint.spec.ts:68:1 › PoE 1 Expedition card: no Runeshape tip
+pass e2e/feel-pass.spec.ts:144:1 › a fold glides open
+pass e2e/feel-pass.spec.ts:158:1 › a dragged window stays solid and lifts
+pass e2e/feel-pass.spec.ts:174:3 › poe1: Ctrl+Space keeps one size while you type
+pass e2e/feel-pass.spec.ts:174:3 › poe2: Ctrl+Space keeps one size while you type
+pass e2e/feel-pass.spec.ts:61:3 › poe1: the price check shows in one piece and fades shut
+pass e2e/feel-pass.spec.ts:61:3 › poe2: the price check shows in one piece and fades shut
+pass e2e/feel-pass.spec.ts:99:1 › tool tabs: the page slides in from the tab's side, the lit bar glides, and each tab keeps its height
+pass e2e/folds.spec.ts:4:1 › a fold stays as left when its page is opened again
+pass e2e/forbidden-pair.spec.ts:8:1 › a notable found in Ctrl+Space opens the finder on its class, and Price shows the cheapest pair
+pass e2e/gem-instant-card.spec.ts:109:1 › PoE 1: a 15/20 gem gets the window and its search, not the level 1 row on a card
+pass e2e/gem-instant-card.spec.ts:121:1 › PoE 1: a corrupted gem shows its own price
+pass e2e/gem-instant-card.spec.ts:130:1 › PoE 2: a lineage support gets the instant card, Space searches trade2 for it
+pass e2e/gem-instant-card.spec.ts:163:1 › PoE 2: a 1.0 lineage support with no level line (Silas' Hunger) gets the instant card
+pass e2e/gem-instant-card.spec.ts:68:1 › PoE 1: a clean gem shows its price on the instant card, Space searches
+pass e2e/gem-versions.spec.ts:155:1 › a version that matches the copied filters still searches on its first click
+pass e2e/gem-versions.spec.ts:174:1 › a gem shows what a Vaal Orb on its 20/20 gives, outcomes on hover, and spends no search
+pass e2e/gem-versions.spec.ts:76:1 › a gem lists its other versions with poe.ninja prices and searches one only on a click
+pass e2e/help-hint.spec.ts:31:1 › the card closes when the game takes focus, even with the mouse still on the ?
+pass e2e/help-hint.spec.ts:43:1 › clicking a ? inside a label does not go to its field
+pass e2e/help-hint.spec.ts:5:1 › a setting's hint sits behind a ?, and a warning stays on screen
+pass e2e/help-hint.spec.ts:56:1 › a long ? reads as a lead line and bullets, with bold names and boxed keys
+pass e2e/imbue-chip.spec.ts:111:1 › the quick price card shows the Soul Core chip on a clean skill gem
+pass e2e/imbue-chip.spec.ts:123:1 › Soul cores: skill gems ranked by what each core pays, rolls on a click
+pass e2e/imbue-chip.spec.ts:148:1 › with no clean gem price the chip shows no profit, never one that leaves the gem out
+pass e2e/imbue-chip.spec.ts:157:1 › a gem under level 20 has no imbue chip and asks for nothing
+pass e2e/imbue-chip.spec.ts:60:1 › a clean skill gem shows which Soul Core pays on it, with the cores and best rolls on hover
+pass e2e/imbue-chip.spec.ts:87:1 › a corrupted gem has no imbue chip
+pass e2e/imbue-chip.spec.ts:98:1 › PoE 2: a skill gem gets no imbue chip and never asks for imbued prices
+pass e2e/in-game.spec.ts:106:1 › boss runs icon: The Alluring Abyss shows Uber Atziri, and a click opens its drops
+pass e2e/in-game.spec.ts:141:1 › boss runs icon: a click opens the arena boss that has a drop list
+pass e2e/in-game.spec.ts:151:1 › boss runs icon: a click with the overlay open shows that boss despite the tier filter
+pass e2e/in-game.spec.ts:180:1 › a click on an icon opens its full window straight away, and the card makes way
+pass e2e/in-game.spec.ts:204:1 › a card's Open row opens the full window
+pass e2e/in-game.spec.ts:22:1 › regex library icon: resting on it opens the card, and its strings can be clicked without the overlay key
+pass e2e/in-game.spec.ts:222:1 › moving from icon to icon shows one card at a time
+pass e2e/in-game.spec.ts:243:1 › with hover switched off, a card opens only on a click
+pass e2e/in-game.spec.ts:45:3 › two searches clicked right after each other both reach the stash, and a lost one is said (poe1)
+pass e2e/in-game.spec.ts:45:3 › two searches clicked right after each other both reach the stash, and a lost one is said (poe2)
+pass e2e/in-game.spec.ts:77:1 › league mechanics icon: shows in a mechanic zone, hides in the hideout
+pass e2e/in-game.spec.ts:9:1 › regex library: clicking a saved string searches the stash in game
+pass e2e/item-copy-failed.spec.ts:4:1 › a price check with no item under the mouse says so
+pass e2e/item-lookup.spec.ts:57:1 › Item lookup in PoE 1: tab glyphs and key caps, footer keys, failure card with Try again
+pass e2e/item-lookup.spec.ts:63:1 › Item lookup in PoE 2: tab glyphs and key caps, footer keys, failure card with Try again
+pass e2e/item-menu.spec.ts:5:1 › right-clicking an item gives its strip: price check, stash search, watch
+pass e2e/item-rows.spec.ts:31:1 › Search: a base's uniques show their tooltip and menu, a click opens the unique
+pass e2e/item-rows.spec.ts:56:1 › Loot row: the uniques a base can drop as
+pass e2e/item-rows.spec.ts:71:1 › price check side window: a row shows its tooltip and menu, a click price checks it
+pass e2e/item-tip.spec.ts:121:1 › a unique's base in the loot filter lists the uniques it can drop as, with their prices
+pass e2e/item-tip.spec.ts:149:1 › a panel brought to the front a thousand times still draws under the tooltip of its rows (on load)
+pass e2e/item-tip.spec.ts:41:1 › hovering a market row shows the item at the cursor, with its price
+pass e2e/jewel-searcher.spec.ts:117:1 › PoE 2: Rare jewels lights a tag, ticks Want and Must with a Min and a weight, saves and searches trade2
+pass e2e/jewel-searcher.spec.ts:220:1 › PoE 1: Rare jewels has Crimson, Viridian and Cobalt, and an Abyss pool that searches Abyss jewels
+pass e2e/jewel-searcher.spec.ts:23:1 › PoE 2: the Pale Sovereign tab ticks Affinities by tier and searches one per tier
+pass e2e/jewel-searcher.spec.ts:265:3 › PoE 1: Megalomaniac's group box ticks every notable in a tag, and the Notables box every fit
+pass e2e/jewel-searcher.spec.ts:265:3 › PoE 2: Megalomaniac's group box ticks every notable in a tag, and the Notables box every fit
+pass e2e/jewel-searcher.spec.ts:94:1 › PoE 1: the Jewel searcher has Megalomaniac and Forbidden Flame and Flesh, no Pale Sovereign
+pass e2e/lab-bubble.spec.ts:100:1 › Lab layout: leaving the lab ends the icon
+pass e2e/lab-bubble.spec.ts:110:1 › Lab layout: the first room corrects the difficulty, because every plaza logs level 33
+pass e2e/lab-bubble.spec.ts:118:1 › Lab layout: with the icon switched off, the hotkey still opens and closes the layout
+pass e2e/lab-bubble.spec.ts:134:1 › Lab layout: the plaza guesses the lab you ran last, and its card lets you pick another
+pass e2e/lab-bubble.spec.ts:43:1 › Lab layout: goes with the overlay, comes back with it, and leaves a map on hover
+pass e2e/lab-bubble.spec.ts:73:1 › Lab layout: a new page knows the mouse is already on the icon
+pass e2e/lab-bubble.spec.ts:90:1 › Lab layout: the hotkey holds the card open in play, and never opens the window
+pass e2e/lab-gems.spec.ts:20:1 › Lab gems: Skip low confidence takes thin gems out of the list, EV and specific picks
+pass e2e/launch-toast.spec.ts:37:1 › the launch toast stays off when its setting is off
+pass e2e/league-range-ninja-fallback.spec.ts:134:1 › PoE 1: poe.ninja's mark is icon only on the name line, and opens the chart under it
+pass e2e/league-range-ninja-fallback.spec.ts:147:1 › PoE 1: saved Market prices win, poe.ninja isn't asked; chaos labels fit
+pass e2e/league-range-ninja-fallback.spec.ts:201:1 › PoE 2: Mageblood asks poe.ninja nothing (no unique details), div labels fit
+pass e2e/league-range-ninja-fallback.spec.ts:215:1 › PoE 2: a cheap Mageblood's chart reads in ex, and those labels fit too
+pass e2e/league-range-ninja-fallback.spec.ts:226:1 › PoE 2: poe.ninja's mark is icon only on the name line, and opens the chart under it
+pass e2e/league-range-ninja-fallback.spec.ts:81:1 › PoE 1: no saved prices, the League chart draws poe.ninja's Covens days
+pass e2e/levelling-polish.spec.ts:104:3 › poe1: a paused run gets the amber edge and no "paused" word
+pass e2e/levelling-polish.spec.ts:104:3 › poe2: a paused run gets the amber edge and no "paused" word
+pass e2e/levelling-polish.spec.ts:113:1 › PoE 2: runs quit early fold under their own heading; their menu shows on hover
+pass e2e/levelling-polish.spec.ts:138:1 › PoE 1: with no finished run yet, quit runs are the list itself
+pass e2e/levelling-polish.spec.ts:46:1 › PoE 1: steps carry a marker column, the XP chip and the run line in the strip look
+pass e2e/levelling-polish.spec.ts:61:1 › PoE 2: a route that fails to load says so, and Try again loads it
+pass e2e/levelling-polish.spec.ts:96:3 › poe1: the idle strip names the start zone
+pass e2e/levelling-polish.spec.ts:96:3 › poe2: the idle strip names the start zone
+pass e2e/listing-tooltip.spec.ts:116:3 › the price check's Size grows its text and its tooltips
+pass e2e/listing-tooltip.spec.ts:116:3 › the price check's Size grows its text and its tooltips at 1440p
+pass e2e/listing-tooltip.spec.ts:144:1 › a tall tooltip from the price check fits the screen at a big Size
+pass e2e/listing-tooltip.spec.ts:34:1 › a listing shows tiers, rolls and its numbers on hover
+pass e2e/listing-tooltip.spec.ts:88:1 › a cluster jewel listing says where each notable sits on hover
+pass e2e/listing-your-unit.spec.ts:46:3 › poe1: a listing in another unit shows yours dimmed beside it
+pass e2e/listing-your-unit.spec.ts:46:3 › poe2: a listing in another unit shows yours dimmed beside it
+pass e2e/loot-filter-chancing.spec.ts:120:1 › What's new: Show me opens the Chancing bases page
+pass e2e/loot-filter-chancing.spec.ts:26:1 › PoE 1 Chancing bases page: bases at 2 div, the line moves the list, a base unticks, the filter has the rule
+pass e2e/loot-filter-chancing.spec.ts:87:1 › PoE 2 Chancing bases page: bases from PoE 2 prices
+pass e2e/loot-filter-editor.spec.ts:105:1 › history: names your last change, and Undo and Redo step over it
+pass e2e/loot-filter-editor.spec.ts:11:1 › preview drops a pile of loot through the filter, and compares with our base as it came
+pass e2e/loot-filter-editor.spec.ts:132:1 › pasting a copied item into the search box opens its rule card
+pass e2e/loot-filter-editor.spec.ts:147:1 › search: any item, drawn by the filter; on Preview it lands on the ground
+pass e2e/loot-filter-editor.spec.ts:182:1 › Alt + F: a card alone for the hovered item, a key hides it
+pass e2e/loot-filter-editor.spec.ts:201:1 › Alt + F: keys do nothing while the card is hidden behind another window
+pass e2e/loot-filter-editor.spec.ts:42:1 › a rule of your own: its conditions, sound, beam and map icon end up in the saved filter
+pass e2e/loot-filter-editor.spec.ts:79:1 › sliders set earlier still reach every rule in the saved filter, until Back to 100%
+pass e2e/loot-filter-exceptional.spec.ts:42:1 › PoE 2 What's new: Show me opens the Uniques page and flashes the boxes
+pass e2e/loot-filter-exceptional.spec.ts:56:1 › PoE 1 Uniques page has no exceptional unique boxes
+pass e2e/loot-filter-exceptional.spec.ts:9:1 › PoE 2 Uniques page: set a multiplier, it stays, and undo puts the built-in one back
+pass e2e/loot-filter-extra-score.spec.ts:25:3 › poe1: an extra score for one base, several, undo, and the Alt + F card
+pass e2e/loot-filter-extra-score.spec.ts:25:3 › poe2: an extra score for one base, several, undo, and the Alt + F card
+pass e2e/loot-filter-extra-score.spec.ts:89:3 › poe1: What's new's Show me opens a class and flashes its extra score
+pass e2e/loot-filter-extra-score.spec.ts:89:3 › poe2: What's new's Show me opens a class and flashes its extra score
+pass e2e/loot-filter-extra-socket.spec.ts:20:1 › PoE 2 Rare gear: Special lists Extra socket, pinned
+pass e2e/loot-filter-extra-socket.spec.ts:31:1 › PoE 1 Rare gear: Special has no Extra socket row
+pass e2e/loot-filter-new-file.spec.ts:50:1 › PoE 1: the first save says how to reload the game's filter list
+pass e2e/loot-filter-new-file.spec.ts:55:1 › PoE 2: the first save says how to reload the game's filter list
+pass e2e/loot-filter-noapp.spec.ts:13:1 › PoE 1: No-app copy writes our filter one looser to its own file
+pass e2e/loot-filter-noapp.spec.ts:38:1 › PoE 1: a saved filter with prices 5 days old offers a rebuild
+pass e2e/loot-filter-own.spec.ts:13:1 › Gold: Small squeezed out by Very strict turns on from the ruler
+pass e2e/loot-filter-own.spec.ts:34:1 › Currency weights: categories fold open, an item opens its editor, and the ground pile opens an item
+pass e2e/loot-filter-own.spec.ts:428:1 › Always on: lists Always sections and rows you set, and Reset takes one back
+pass e2e/loot-filter-own.spec.ts:477:1 › our own filter: no file needed, strictness on the Loot tab, saved as our file
+pass e2e/loot-filter-own.spec.ts:570:1 › our own filter: a Preview label or a search pick opens its Loot row, not the old tier editor
+pass e2e/loot-filter-own.spec.ts:603:1 › our own filter: Alt + F on a normal T16 map is its tier row on the Loot tab
+pass e2e/loot-filter-own.spec.ts:652:1 › tutorial: the first window shows a six-card tour, ? explains each part with Show me, and the first Alt + F has three cards
+pass e2e/loot-filter-pin.spec.ts:100:1 › PoE 1 What's new: Show me on the pin line flashes the pin of the row it opens
+pass e2e/loot-filter-pin.spec.ts:84:1 › PoE 1 Loot tab: the pin keeps every stack of a cheap item showing
+pass e2e/loot-filter-pin.spec.ts:91:1 › PoE 2 Loot tab: the pin keeps every stack of a cheap currency showing
+pass e2e/loot-filter-poe2-weights.spec.ts:17:1 › PoE 2 first start: Rare weights start on, at PoE 2's own defaults
+pass e2e/loot-filter-poe2-weights.spec.ts:34:1 › PoE 1 first start: Rare weights start on (unchanged)
+pass e2e/loot-filter-poe2-weights.spec.ts:49:1 › PoE 2 Alt + F at Strict: Large counts nothing, as the filter has it
+pass e2e/loot-filter-poe2-weights.spec.ts:59:1 › PoE 1 Alt + F at Strict: Large still counts
+pass e2e/loot-filter-polish.spec.ts:76:1 › PoE 1 Loot filter editor polish: notches, one search, quiet rail, icon heads, rows, preview
+pass e2e/loot-filter-polish.spec.ts:84:1 › PoE 2 Loot filter editor polish: notches, one search, quiet rail, icon heads, rows, preview
+pass e2e/loot-filter-tiers.spec.ts:11:1 › dock card: its button goes straight to the notice's tab, without the overlay key
+pass e2e/loot-filter-tiers.spec.ts:121:1 › a short panel scrolls its columns: nothing runs under the footer
+pass e2e/loot-filter-tiers.spec.ts:142:1 › a save nobody asked to reload waits on the dock icon, and one key sends it once
+pass e2e/loot-filter-tiers.spec.ts:181:1 › back from a rule returns to the same pile, by button and by the mouse back button
+pass e2e/loot-filter-tiers.spec.ts:218:1 › a taller window: the list fills it to the bottom
+pass e2e/loot-filter-tiers.spec.ts:228:1 › a window never resized keeps a short tab short
+pass e2e/loot-filter-tiers.spec.ts:33:1 › dock icon: a click goes straight to the first notice's tab
+pass e2e/loot-filter-tiers.spec.ts:51:1 › dock card: click or scroll a strictness, then reload from there
+pass e2e/loot-filter-weights.spec.ts:127:1 › Base ranks: the paper doll, rank filters, bulk picks, keys, a drag and families
+pass e2e/loot-filter-weights.spec.ts:15:3 › price check: a hidden item's filter chip says so and goes to its rule
+pass e2e/loot-filter-weights.spec.ts:15:3 › price check: a shown item's filter chip says so and goes to its rule
+pass e2e/loot-filter-weights.spec.ts:184:1 › Alt + F on currency: shown or hidden, why, its price, and a key per step
+pass e2e/loot-filter-weights.spec.ts:226:1 › Go to rule opens the row: the rule path picks the level, Show it, a typed price, the ruler and a needle you drag for the bias
+pass e2e/loot-filter-weights.spec.ts:351:1 › Currency weights: By price estimate on an item beats the section Always show
+pass e2e/loot-filter-weights.spec.ts:369:1 › Currency weights: the look box on a section edits the section look
+pass e2e/loot-filter-weights.spec.ts:40:1 › price check: a unique's side list shows its drop tier and filter tier in the label's look, and opens to its rule
+pass e2e/loot-filter-weights.spec.ts:416:1 › Currency weights: at Uber plus, Small and Normal stay on the ruler and turn back on
+pass e2e/loot-filter-weights.spec.ts:466:1 › Currency weights: Go to rule on an Alt + F card opens that item on its own Loot page
+pass e2e/loot-filter-weights.spec.ts:491:1 › Rare weights: Alt + F on an unidentified rare shows its score, and Go to rule the Gear tab
+pass e2e/loot-filter-weights.spec.ts:605:1 › Rare weights: an identified rare counts its base rank (Guy, 2026-11-29)
+pass e2e/loot-filter-weights.spec.ts:623:1 › Rare weights: Alt + F on a utility flask scores it the same way
+pass e2e/loot-filter-weights.spec.ts:63:1 › sharing: a code holds the whole filter; an older code with one part changes only that part
+pass e2e/loot-filter-weights.spec.ts:640:1 › Loot legend: the page header opens it, section headers show their ladder
+pass e2e/loot-filter-weights.spec.ts:96:1 › profiles: copy the filter as a named profile that saves to its own file, and switch back
+pass e2e/loot-filter-wheel.spec.ts:57:1 › PoE 1 Rare gear: a wheel step on a clicked-into points number saves without Enter; hovered, the page scrolls
+pass e2e/loot-filter-wheel.spec.ts:64:1 › PoE 2 Rare gear: a wheel step on a clicked-into points number saves without Enter; hovered, the page scrolls
+pass e2e/magic-base-start.spec.ts:22:3 › poe1: a magic ring remembers its base, and the menu sets every group
+pass e2e/magic-base-start.spec.ts:22:3 › poe2: a magic ring remembers its base, and the menu sets every group
+pass e2e/magic-base-start.spec.ts:84:1 › poe1: a rare item has no pin and no base menu
+pass e2e/map-check-late.spec.ts:41:1 › PoE 1: a map check you left before it loaded stays closed
+pass e2e/map-check-late.spec.ts:48:1 › PoE 2: a waystone check you left before it loaded stays closed
+pass e2e/map-check-late.spec.ts:59:3 › PoE 1: Craft you left before it loaded stays closed
+pass e2e/map-check-late.spec.ts:59:3 › PoE 2: Craft you left before it loaded stays closed
+pass e2e/map-check-late.spec.ts:73:3 › PoE 1: a pinned Craft you left before it loaded still opens
+pass e2e/map-check-late.spec.ts:73:3 › PoE 2: a pinned Craft you left before it loaded still opens
+pass e2e/map-check-late.spec.ts:87:3 › PoE 1: Ctrl+Space you left before it loaded stays closed
+pass e2e/map-check-late.spec.ts:87:3 › PoE 2: Ctrl+Space you left before it loaded stays closed
+pass e2e/map-history.spec.ts:19:1 › map history groups maps by day, names its range and shows the map on hover
+pass e2e/map-history.spec.ts:72:1 › PoE 2: map history lists waystone maps under the four summary cells
+pass e2e/map-mods-bonuses.spec.ts:37:1 › the Planner lists T17 mods by bonus and builds a counted search
+pass e2e/map-mods-bonuses.spec.ts:6:1 › rows show their bonuses, sort by one and want them all
+pass e2e/map-mod-search.spec.ts:137:1 › map: No Elder starts on; Exchange lists the bulk exchange entry, and back
+pass e2e/map-mod-search.spec.ts:237:1 › map: Base map unticks every chip and mod, and brings them back
+pass e2e/map-mod-search.spec.ts:25:1 › map: no search until Search, then each mod searches as has or not
+pass e2e/map-mod-search.spec.ts:282:1 › map: Base map and the Bulk tab keep the map's influence
+pass e2e/map-mod-search.spec.ts:304:1 › map: the farming goal picks which number chips start on
+pass e2e/map-mod-search.spec.ts:357:1 › map: a farming goal shows its More X tiles off on a map without them
+pass e2e/map-mod-search.spec.ts:405:1 › map: Sentinels start Any; an Evocator searches any of the three, or this one
+pass e2e/map-mod-search.spec.ts:443:1 › map: the kind is one switch, the list holds only mods, and the numbers are tiles
+pass e2e/map-mod-search.spec.ts:488:1 › map: the + tile adds a number this map hasn't got, with its own minimum
+pass e2e/map-mod-search.spec.ts:528:1 › map: rare-only mods sit in the one list, yellow and searchable, any Sentinel kind
+pass e2e/map-mod-search.spec.ts:629:1 › map: Save keeps the picks as a Farming button for the next maps
+pass e2e/map-mod-search.spec.ts:686:1 › map: Exclude my bad mods searches the template's Not mods on every map
+pass e2e/map-mod-search.spec.ts:721:1 › map: Trade search opens on every check, even after folding it on the last map
+pass e2e/map-mod-search.spec.ts:87:1 › map: every number is a chip filter, typed min goes into the search
+pass e2e/map-mods-poe2-planner.spec.ts:5:1 › the PoE 2 Planner picks waystone mods by reward and builds the searches
+pass e2e/map-mods-polish.spec.ts:14:1 › PoE 1: a failed reward file says so and Try again loads it
+pass e2e/map-mods-polish.spec.ts:32:1 › PoE 1: Planner loading failure offers Try again
+pass e2e/map-mods-polish.spec.ts:45:1 › PoE 2: a failed waystone file says so and Try again loads it
+pass e2e/map-mods-polish.spec.ts:62:1 › PoE 2: reward columns, the minimums lock chip and Save into the Regex library
+pass e2e/map-mods-polish.spec.ts:94:1 › PoE 2: a search too long is trimmed, and the trimmed chip lists what was left out
+pass e2e/map-mods-rewards.spec.ts:47:1 › saving a search asks for a name, and a second save renames it
+pass e2e/map-mods-rewards.spec.ts:6:1 › rewards set in Map mods show on the map check card
+pass e2e/map-mods-save.spec.ts:38:1 › the saved searches unfold at full height, so scrolling meanwhile moves no row
+pass e2e/map-mods-save.spec.ts:7:1 › stash search comes first, and Save overwrites a picked saved search
+pass e2e/map-mods-tabs.spec.ts:43:1 › checking a chart shows the verdict card with its mods
+pass e2e/map-mods-tabs.spec.ts:5:1 › tabs switch the list, picks sort to the top, the T17 switch hides T17 mods
+pass e2e/market-alerts-div.spec.ts:10:1 › PoE 2: an alert saved at 60 ex still reads 60 ex, and in divines once Divines is picked
+pass e2e/market-alerts-div.spec.ts:45:1 › PoE 1: an alert saved at 45c still reads 45c, and in divines once Divines is picked
+pass e2e/market-browser.spec.ts:155:1 › a Viscera tooltip lists each of its effects with its price
+pass e2e/market-browser.spec.ts:16:1 › the Prices tab lists every category and filters and sorts one
+pass e2e/market-browser.spec.ts:182:1 › PoE 2: every category and item is listed, priced or not
+pass e2e/market-map.spec.ts:101:1 › PoE 1: the Map tab sizes tiles by traded value and opens price history
+pass e2e/market-map.spec.ts:192:1 › a hidden Market window on the Map tab asks poe.ninja nothing
+pass e2e/market-map.spec.ts:207:1 › a minimized Market window on the Map tab asks poe.ninja nothing
+pass e2e/market-map.spec.ts:223:1 › PoE 1: a category that does not load is named, the rest still show
+pass e2e/market-map.spec.ts:237:1 › PoE 2: the Map tab reads the volumes that come with its prices
+pass e2e/mechanics-poe2.spec.ts:107:1 › PoE 2's Abyss card shows the Abyss omens and every group, not only the bones
+pass e2e/mechanics-poe2.spec.ts:30:1 › PoE 2's league mechanics: its own list, prices and tips
+pass e2e/mechanics-poe2.spec.ts:52:1 › A fresh PoE 2 League mechanics panel opens clear of the tool rail at 1920x1080
+pass e2e/mechanics-poe2.spec.ts:60:1 › A fresh PoE 2 window opens on Breach, not the league's Conquerors card
+pass e2e/mechanics-poe2.spec.ts:70:1 › PoE 2's Conquerors league: a castle switches to its card, priced once poe.ninja lists its items
+pass e2e/mechanics-poe2.spec.ts:84:1 › Ctrl+Space shows a PoE 2 mechanic's prices
+pass e2e/mechanics-rail-names.spec.ts:34:1 › a fresh League mechanics panel opens clear of the tool rail at 1920x1080
+pass e2e/mechanics-rail-names.spec.ts:7:1 › rail toggle switches art-only slots and full names, buttons never clipped
+pass e2e/mechanics-settings.spec.ts:26:1 › settings explain each mechanic; the Betrayal editor stays under Betrayal
+pass e2e/mechanics-settings.spec.ts:5:1 › the launcher opens the full panel, also after collapsing it
+pass e2e/menu-look.spec.ts:42:1 › poe1: the mod menu has icons, the tick switch and Search only this
+pass e2e/menu-look.spec.ts:48:1 › poe2: the mod menu has icons, the tick switch and Search only this
+pass e2e/merc-warrant.spec.ts:11:1 › a warrant's skill rows show the gem tooltip
+pass e2e/mod-tip.spec.ts:5:1 › a mod row shows its tier ladder on hovering its tier
+pass e2e/mouse-shortcuts.spec.ts:118:3 › mouse Back closes Settings, as Esc does (poe1)
+pass e2e/mouse-shortcuts.spec.ts:118:3 › mouse Back closes Settings, as Esc does (poe2)
+pass e2e/mouse-shortcuts.spec.ts:129:3 › mouse Back closes the price check, and on empty space goes back to the game (poe1)
+pass e2e/mouse-shortcuts.spec.ts:129:3 › mouse Back closes the price check, and on empty space goes back to the game (poe2)
+pass e2e/mouse-shortcuts.spec.ts:37:3 › Ctrl+click a mod line searches it alone, with a lens while Ctrl is held (poe1)
+pass e2e/mouse-shortcuts.spec.ts:37:3 › Ctrl+click a mod line searches it alone, with a lens while Ctrl is held (poe2)
+pass e2e/mouse-shortcuts.spec.ts:60:3 › paint to tick: hold on a mod, sweep, release sets them all (poe1)
+pass e2e/mouse-shortcuts.spec.ts:60:3 › paint to tick: hold on a mod, sweep, release sets them all (poe2)
+pass e2e/mouse-shortcuts.spec.ts:93:3 › middle-click a listing copies its whisper (poe1)
+pass e2e/mouse-shortcuts.spec.ts:93:3 › middle-click a listing copies its whisper (poe2)
+pass e2e/native-app-page.spec.ts:16:3 › a hotkey field takes Alt, the overlay's own key and a tool's key (poe1)
+pass e2e/native-app-page.spec.ts:16:3 › a hotkey field takes Alt, the overlay's own key and a tool's key (poe2)
+pass e2e/native-beside.spec.ts:32:3 › a price alert goes to Windows once, with its item and price (poe1)
+pass e2e/native-beside.spec.ts:32:3 › a price alert goes to Windows once, with its item and price (poe2)
+pass e2e/native-beside.spec.ts:48:3 › Report an issue from search is told while it's up (poe1)
+pass e2e/native-beside.spec.ts:48:3 › Report an issue from search is told while it's up (poe2)
+pass e2e/native-beside.spec.ts:68:3 › the overlay's key pressed on a site goes back to the game (poe1)
+pass e2e/native-beside.spec.ts:68:3 › the overlay's key pressed on a site goes back to the game (poe2)
+pass e2e/native-beside.spec.ts:85:1 › PoE 2: Set scan area from the icon is told while its box is up
+pass e2e/native-dock-cards.spec.ts:128:3 › poe1: the campaign card held by a click has its buttons
+pass e2e/native-dock-cards.spec.ts:128:3 › poe2: the campaign card held by a click has its buttons
+pass e2e/native-dock-cards.spec.ts:152:3 › poe1: the Sessions card says what is under the mouse
+pass e2e/native-dock-cards.spec.ts:152:3 › poe2: the Sessions card says what is under the mouse
+pass e2e/native-dock-cards.spec.ts:178:1 › the chart on the Net worth card follows the mouse, and a click keeps its point
+pass e2e/native-dock-cards.spec.ts:215:1 › letters the app hands over open one search
+pass e2e/native-dock-cards.spec.ts:23:1 › a price typed in a card: Escape leaves it alone, Enter keeps it
+pass e2e/native-dock-cards.spec.ts:68:3 › poe1: right-click, Alt and Log a kill from a card
+pass e2e/native-dock-cards.spec.ts:68:3 › poe2: right-click, Alt and Log a kill from a card
+pass e2e/native-notes.spec.ts:15:3 › a note goes to the app while the page is hidden, and its Undo works there (poe1)
+pass e2e/native-notes.spec.ts:15:3 › a note goes to the app while the page is hidden, and its Undo works there (poe2)
+pass e2e/native-sites.spec.ts:16:3 › a site follows its window, and is cut where another window or a menu lies over it (poe1)
+pass e2e/native-sites.spec.ts:16:3 › a site follows its window, and is cut where another window or a menu lies over it (poe2)
+pass e2e/native-sites.spec.ts:95:3 › the app is told which site opens in which tool, and that it shut (poe1)
+pass e2e/native-sites.spec.ts:95:3 › the app is told which site opens in which tool, and that it shut (poe2)
+pass e2e/net-worth-basket.spec.ts:19:1 › the inflation line says chaos fell against the basket
+pass e2e/net-worth-default.spec.ts:22:3 › poe1: Net worth asks to sign in, and nothing goes to the site before that
+pass e2e/net-worth-default.spec.ts:22:3 › poe2: Net worth asks to sign in, and nothing goes to the site before that
+pass e2e/net-worth-default.spec.ts:65:3 › poe1: turned off, it stays off, and signs you out
+pass e2e/net-worth-default.spec.ts:65:3 › poe2: turned off, it stays off, and signs you out
+pass e2e/net-worth.spec.ts:28:1 › Net worth is on from the start, asks the site nothing until you sign in, then reads the picked tabs, and Net worth prices them
+pass e2e/net-worth-sync-hint.spec.ts:24:1 › PoE 2: Net worth hints at stash sync, and its Settings page turns it on
+pass e2e/net-worth-sync-hint.spec.ts:61:1 › PoE 1: Net worth's Settings page has no PoE 2 stash sync row
+pass e2e/new-defaults.spec.ts:110:3 › poe1: Settings › Hotkeys: the main tools come after Price check, each key with a "?"
+pass e2e/new-defaults.spec.ts:110:3 › poe2: Settings › Hotkeys: the main tools come after Price check, each key with a "?"
+pass e2e/new-defaults.spec.ts:17:3 › poe1: Ctrl + D's price check stays open when the mouse moves away
+pass e2e/new-defaults.spec.ts:17:3 › poe2: Ctrl + D's price check stays open when the mouse moves away
+pass e2e/new-defaults.spec.ts:42:3 › poe1: Ctrl + D on empty space brings the last check back, and lets go of Ctrl as it opens
+pass e2e/new-defaults.spec.ts:42:3 › poe2: Ctrl + D on empty space brings the last check back, and lets go of Ctrl as it opens
+pass e2e/new-defaults.spec.ts:58:3 › poe1: the icon row is bottom middle, and stays where it's dragged
+pass e2e/new-defaults.spec.ts:58:3 › poe2: the icon row is bottom middle, and stays where it's dragged
+pass e2e/new-defaults.spec.ts:83:3 › poe1: notes and pinned cards stand above the icon row, on screen
+pass e2e/new-defaults.spec.ts:83:3 › poe2: notes and pinned cards stand above the icon row, on screen
+pass e2e/new-league.spec.ts:20:1 › a new transfigured gem shows a note and searches nothing
+pass e2e/new-league.spec.ts:5:1 › a new league's unique is searched by name until the item data has it
+pass e2e/nightmare-maps.spec.ts:135:1 › Nightmare Map with Map mods: the map section, then Worth running
+pass e2e/nightmare-maps.spec.ts:165:1 › Boss runs: Nightmare tab with estimated fragment chances
+pass e2e/nightmare-maps.spec.ts:67:1 › Nightmare Map price check: five maps ranked by fragment value
+pass e2e/no-divine-rate.spec.ts:35:1 › PoE 2: poe.ninja's Currency reply fails, the divine rate comes from the others
+pass e2e/no-divine-rate.spec.ts:45:1 › PoE 2: poe.ninja down, every listing in divines shows as it is
+pass e2e/no-divine-rate.spec.ts:55:1 › PoE 1: poe.ninja down, every listing in divines shows as it is
+pass e2e/number-tiles.spec.ts:101:1 › scrolling down on an empty max leaves it empty, and up gives one
+pass e2e/number-tiles.spec.ts:14:1 › number chips stop at game limits, drag from the number, and a click still types
+pass e2e/number-tiles.spec.ts:81:1 › scrolling a switched-off chip already at its limit leaves it off
+pass e2e/number-wheel.spec.ts:45:1 › price check: the wheel steps a mod row min and max boxes without a click
+pass e2e/number-wheel.spec.ts:81:1 › price check: boxes that had their own wheel still step once a notch
+pass e2e/overlay-cursor.spec.ts:17:3 › one game cursor on a whole price check line, gold glow on hover (poe1)
+pass e2e/overlay-cursor.spec.ts:17:3 › one game cursor on a whole price check line, gold glow on hover (poe2)
+pass e2e/panel-layers.spec.ts:9:1 › an opened panel keeps no live animation, and a drag moves it without promoting it to a layer
+pass e2e/patch-label-placement.spec.ts:113:3 › PoE 1: a price peak at a patch, the label sits clear of the price line (Text size 100%)
+pass e2e/patch-label-placement.spec.ts:113:3 › PoE 1: a price peak at a patch, the label sits clear of the price line (Text size 130%)
+pass e2e/patch-label-placement.spec.ts:148:1 › PoE 2: a price peak at a patch on the 7 days chart, the label sits clear of the line
+pass e2e/picks.spec.ts:5:1 › Atlas strategies: a click opens one, Ctrl + click picks more, Shift + click picks a run
+pass e2e/pins.spec.ts:138:3 › poe1: pins saved before only dock cards could be pinned are gone, and the dock card stays put
+pass e2e/pins.spec.ts:138:3 › poe2: pins saved before only dock cards could be pinned are gone, and the dock card stays put
+pass e2e/pins.spec.ts:179:3 › poe1: the PoB icon's menu pins its card, and offers no pieces of the build
+pass e2e/pins.spec.ts:179:3 › poe2: the PoB icon's menu pins its card, and offers no pieces of the build
+pass e2e/pins.spec.ts:22:1 › a dock card pins off the dock, drags, fades, and keeps a spot per place
+pass e2e/pob-builds.spec.ts:176:1 › a picked loadout reaches the other windows, is saved, and Auto undoes it
+pass e2e/pob-builds.spec.ts:229:1 › a build that is not in use is a preview, and Use build glows
+pass e2e/pob-builds.spec.ts:246:1 › a build named after your character switches once, and Undo stops it coming back
+pass e2e/pob-builds.spec.ts:277:1 › the passive tree opens in the overlay, on the next tree, with what it adds
+pass e2e/pob-builds.spec.ts:341:1 › the build in use has a dock icon, with its links on hover
+pass e2e/pob-builds.spec.ts:349:1 › the Gear tab says what each stage costs
+pass e2e/pob-builds.spec.ts:357:1 › a build that can't be read says so inside the detail, with Try again
+pass e2e/pob-builds.spec.ts:37:1 › at 1440p, where panels are zoomed, the item tooltip stays at the cursor and on screen
+pass e2e/pob-builds.spec.ts:53:1 › a gear row opens the price check on that item, with its stats and resistance total
+pass e2e/pob-builds.spec.ts:65:1 › the tooltip goes away when the overlay closes
+pass e2e/pob-builds.spec.ts:77:1 › gems by level have tooltips with no campaign widget, where their rows are disabled
+pass e2e/pob-builds.spec.ts:91:1 › gem colours, item art and tooltips
+pass e2e/pob-list.spec.ts:18:1 › PoB builds: your order is kept, a new file comes after it, a folder rename moves the folder
+pass e2e/pob-poe2.spec.ts:116:1 › the tree button draws PoE 2's tree with the build's points
+pass e2e/pob-poe2.spec.ts:175:1 › Ctrl+Space finds a skill of the build in use
+pass e2e/pob-poe2.spec.ts:193:1 › the Character tab compares the build with your character's PoB import
+pass e2e/pob-poe2.spec.ts:213:1 › Ctrl+Space shows the build against your character's import
+pass e2e/pob-poe2.spec.ts:227:1 › PoE 2's stat strip: Life, ES and each resist in its colour; Mine and the gem list tick boxes
+pass e2e/pob-poe2.spec.ts:45:1 › lists PoE 2's builds; the panel has PoE 2's parts only
+pass e2e/pob-poe2.spec.ts:97:1 › the Filter tab sets PoE 2's build rules: no gem or link rows
+pass e2e/poe2-base-tips.spec.ts:111:1 › a rune: its card has the tooltip's 1.0 numbers
+pass e2e/poe2-base-tips.spec.ts:25:1 › a PoE 2 base: evasion, requirements, top tiers and the uniques on it
+pass e2e/poe2-base-tips.spec.ts:46:1 › a PoE 2 trap: the skill it grants, from the game files
+pass e2e/poe2-base-tips.spec.ts:59:1 › a 1.0 Legacy rune: its slot and bonded lines
+pass e2e/poe2-base-tips.spec.ts:79:1 › a PoE 2 base listed more than once: each version's defences, the same on its card
+pass e2e/poe2-base-tips.spec.ts:96:1 › a PoE 2 body armour: requirements, its implicit, one top tier a line
+pass e2e/poe2-loot-filter-port.spec.ts:13:1 › PoE 2 editor: PoE 1's Loot tab with PoE 2's pages, sections and exalt prices
+pass e2e/poe2-loot-filter-port.spec.ts:142:1 › PoE 2 editor: opening the Loot tab for the first time puts nothing in History
+pass e2e/poe2-loot-filter-port.spec.ts:157:1 › Alt+F card drags by its title bar and opens where you left it, in PoE 2
+pass e2e/poe2-loot-filter-port.spec.ts:192:1 › Alt+F on a PoE 2 magic waystone reads its tier and Go to rule opens Waystones
+pass e2e/poe2-mageblood-lookup.spec.ts:36:1 › Mageblood: opens folded with the belt's legacies; the grid ticks and its last tile switches to any legacy
+pass e2e/poe2-map-mods-juice.spec.ts:43:1 › What's new Show me opens Map mods on the Juice tab
+pass e2e/poe2-map-mods-juice.spec.ts:7:1 › Juice tab: a goal lists its tablet and waystone mods, and the goal is kept
+pass e2e/poe2-map-mods-presets.spec.ts:7:1 › Waystones tab: a preset chip rates its mods together
+pass e2e/poe2-map-mods-trials.spec.ts:64:1 › What's new Show me opens Map mods on the Trials tab
+pass e2e/poe2-map-mods-trials.spec.ts:8:1 › Trials tab: rate a modifier and the rating sticks
+pass e2e/poe2-price-check-chips.spec.ts:43:1 › rare ring: the rarity chip searches trade2 by rarity; no Roll presets or Base price
+pass e2e/poe2-price-check-chips.spec.ts:63:1 › unique: no High roll chip in PoE 2
+pass e2e/poe2-price-check-chips.spec.ts:74:1 › unidentified Linen Wraps: Killjoy at poe.ninja's price, live offers on a click
+pass e2e/poe2-price-check.spec.ts:128:1 › bulk: one seller online says too few to trust
+pass e2e/poe2-price-check.spec.ts:144:1 › window: a PoE 2 check reads a divine in exalts, and its trade page is PoE 2's
+pass e2e/poe2-price-check.spec.ts:167:1 › rows: a PoE 2 bow with three augment sockets shows a Sockets box, not its raw key
+pass e2e/poe2-price-check.spec.ts:183:1 › gems: a listing's level from corruption shows beside its level
+pass e2e/poe2-price-check.spec.ts:216:1 › a fractured bow switches to Base item, a rare waystone to Bulk
+pass e2e/poe2-price-check.spec.ts:25:1 › listings: a PoE 2 rare is searched on the PoE 2 trade site and its listings priced in exalts
+pass e2e/poe2-price-check.spec.ts:50:1 › mod filters: a PoE 2 rare's mods search by their own stat ids, and an unticked one drops out
+pass e2e/poe2-price-check.spec.ts:81:1 › instant card: a PoE 2 Divine Orb shows poe.ninja's price in exalts, with no search
+pass e2e/poe2-price-check.spec.ts:98:1 › bulk: Space on the card asks PoE 2's Currency Exchange, exalts first
+pass e2e/poe2-price-window.spec.ts:26:1 › Stone of Lazhwar in Conquerors: short title, every mod read
+pass e2e/poe2-price-window.spec.ts:44:1 › no Merchant listings: the window says so, and one click searches every online seller
+pass e2e/poe2-price-window.spec.ts:61:1 › PoE 1: the same empty search line and its one click, on a unique belt
+pass e2e/poe2-regex-library.spec.ts:39:1 › PoE 2: the library lists PoE 2's strings only, and Generate opens poe2.re
+pass e2e/poe2-regex-library.spec.ts:83:1 › PoE 2: a player who used the library in PoE 2 before keeps their own strings
+pass e2e/poe2-regex-library.spec.ts:99:1 › PoE 1: the library and poe.re are as before
+pass e2e/poe2-search-answers.spec.ts:21:1 › omen guide: every omen by the craft it changes, and a craft's omens with what each does
+pass e2e/poe2-search-atlas.spec.ts:21:1 › atlas progress: the card answers "atlas progress"
+pass e2e/poe2-search-exchange.spec.ts:21:1 › Currency Exchange: the flips card answers "flip"
+pass e2e/poe2-search-instill.spec.ts:21:1 › instilling: the notables that give it, cheapest emotions first
+pass e2e/poe2-search-juice.spec.ts:21:1 › juice advisor: tablet and waystone mods for a goal
+pass e2e/poe2-search-parity.spec.ts:133:1 › a gem's level table heads its columns with the game's words and lights the levels a stat steps at
+pass e2e/poe2-search-parity.spec.ts:157:1 › a gem's tooltip shows the uncut gem that cuts it as a badge in its corner
+pass e2e/poe2-search-parity.spec.ts:181:1 › a base's affix row opens to every tier, from PoE 2's 1.0 mod tiers
+pass e2e/poe2-search-parity.spec.ts:31:1 › map card: a map by its name and by its boss, and the unique maps
+pass e2e/poe2-search-parity.spec.ts:41:1 › essences: life on boots, each tier priced
+pass e2e/poe2-search-parity.spec.ts:50:1 › Vaal Orb: a slot's enchantments, and the slots for a mod
+pass e2e/poe2-search-parity.spec.ts:59:1 › things to try: PoE 2's own examples on "?"
+pass e2e/poe2-search-parity.spec.ts:69:1 › PoE 1 keeps its own examples and has none of the PoE 2 answers
+pass e2e/poe2-search-parity.spec.ts:80:1 › every PoE 2 example gives an answer
+pass e2e/poe2-search-parity.spec.ts:95:1 › a gem's card: its tooltip, the wheel moves its level, numbers by level to 40
+pass e2e/poe2-search-socketables.spec.ts:21:1 › socketables: runes for a slot, each with what it gives there
+pass e2e/poe2-search-trials.spec.ts:21:1 › trial guide: Trial of Chaos modifiers with their danger, and one by name
+pass e2e/poe2-search-uncut.spec.ts:21:1 › uncut gems: every level of each, with the tiers it makes
+pass e2e/poe2-stash-listed.spec.ts:49:1 › PoE 2: Listed shows your priced public-tab items, and the price check knows one is yours
+pass e2e/poe2-stash-sync.spec.ts:24:1 › PoE 2: stash sync asks first, then Net worth values your public tabs
+pass e2e/poe2-tools.spec.ts:131:1 › Item lookup: the wiki and poedb keys open PoE 2's own sites, and Ctrl+Space searches poe2wiki
+pass e2e/poe2-tools.spec.ts:15:1 › Boss runs: a PoE 2 pinnacle arena shows its boss, and the panel lists the PoE 2 bosses
+pass e2e/poe2-tools.spec.ts:165:1 › New item search: a PoE 2 unique the data doesn't know is searched by name on the PoE 2 trade site
+pass e2e/poe2-tools.spec.ts:198:1 › League mechanics: a zone entered before its PoE 2 data is in still counts
+pass e2e/poe2-tools.spec.ts:32:1 › Boss runs panel: PoE 2's pinnacle bosses, unknown entries under Needs data
+pass e2e/poe2-tools.spec.ts:45:1 › Boss runs: no card on a temple run (Atziri's arena is unknown); a citadel boss's card
+pass e2e/poe2-tools.spec.ts:63:1 › Boss runs panel: PoE 2's new bosses and the four entries now known
+pass e2e/poe2-tools.spec.ts:77:1 › Loot filter: Alt+F on a PoE 2 item opens the same card as PoE 1 on our own PoE 2 filter
+pass e2e/poe2-tools.spec.ts:93:1 › Megalomaniac: a PoE 2 notable searches the PoE 2 trade site by its Allocates option
+pass e2e/popover-drag-list.spec.ts:21:3 › the listing filter opens on hover and closes when the pointer leaves (poe1)
+pass e2e/popover-drag-list.spec.ts:21:3 › the listing filter opens on hover and closes when the pointer leaves (poe2)
+pass e2e/popover-drag-list.spec.ts:58:3 › a saved search is dragged to another place by its handle (poe1)
+pass e2e/popover-drag-list.spec.ts:58:3 › a saved search is dragged to another place by its handle (poe2)
+pass e2e/price-check-add-mod.spec.ts:160:1 › poe1: + group with nothing added opens the first group's menu, no empty And above it
+pass e2e/price-check-add-mod.spec.ts:160:1 › poe2: + group with nothing added opens the first group's menu, no empty And above it
+pass e2e/price-check-add-mod.spec.ts:16:1 › an added mod waits for Search, then searches with the item
+pass e2e/price-check-add-mod.spec.ts:69:1 › a new item drops the added mods
+pass e2e/price-check-add-mod.spec.ts:94:1 › poe1: added mods search as Count and Weighted sum v2 groups
+pass e2e/price-check-add-mod.spec.ts:94:1 › poe2: added mods search as Count and Weighted sum v2 groups
+pass e2e/price-check-augment.spec.ts:27:1 › PoE 2: right-click a rune chip, Leave it out; add Iron Rune by name
+pass e2e/price-check-augment.spec.ts:77:1 › PoE 1: Add a mod has no Augment kind
+pass e2e/price-check-augment.spec.ts:98:1 › PoE 2: Add a mod lists mods the item can roll first, the rest under Not usually on this item
+pass e2e/price-check-bulk.spec.ts:111:1 › Pricier searches again from the priciest loaded listing and adds the new ones
+pass e2e/price-check-bulk.spec.ts:51:1 › Bulk shows only multi-copy sellers and loads more pages on the click
+pass e2e/price-check-bulk.spec.ts:90:1 › Search bulk: one search, Bulk on, more pages loaded right away
+pass e2e/price-check-chip-on.spec.ts:106:3 › poe1 rare ring: the first look hugs its filters
+pass e2e/price-check-chip-on.spec.ts:106:3 › poe2 rare ring: the first look hugs its filters
+pass e2e/price-check-chip-on.spec.ts:80:3 › PoE 1 magic ring, poe1 look: chips are lit while they apply, dim while they don't
+pass e2e/price-check-chip-on.spec.ts:80:3 › PoE 1 magic ring, poe2 look: chips are lit while they apply, dim while they don't
+pass e2e/price-check-chip-on.spec.ts:88:3 › PoE 2 magic ring, poe1 look: chips are lit while they apply, dim while they don't
+pass e2e/price-check-chip-on.spec.ts:88:3 › PoE 2 magic ring, poe2 look: chips are lit while they apply, dim while they don't
+pass e2e/price-check-compact.spec.ts:43:3 › poe1: compact layout on a phys-only weapon
+pass e2e/price-check-compact.spec.ts:43:3 › poe2: compact layout on a phys-only weapon
+pass e2e/price-check-defence-row.spec.ts:16:3 › poe1: defence row, box hovers, roll picks, one range bar
+pass e2e/price-check-defence-row.spec.ts:16:3 › poe2: defence row, box hovers, roll picks, one range bar
+pass e2e/price-check-empty-mod.spec.ts:125:1 › Rows look, PoE 2: the same headings and chip
+pass e2e/price-check-empty-mod.spec.ts:137:1 › Rows look, PoE 1: the same headings and chip
+pass e2e/price-check-empty-mod.spec.ts:52:1 › PoE 1: mods under Prefixes and Suffixes; the "1 empty" chip adds the open prefix row
+pass e2e/price-check-empty-mod.spec.ts:93:1 › PoE 2: "2 empty" on Suffixes adds "1 Empty Suffix"; its count is the min box
+pass e2e/price-check-frac-tag.spec.ts:31:1 › PoE 2: the "fractured" chip switches the fracture, not the row
+pass e2e/price-check-frac-tag.spec.ts:6:1 › PoE 1: the "fractured" chip switches the fracture, not the row
+pass e2e/price-check-header.spec.ts:110:1 › PoE 2: the divine rate is an orb and its exalts, a click changes nothing, right-click switches the unit, and the league stays centred
+pass e2e/price-check-header.spec.ts:158:1 › PoE 2: the loot filter chip reads Filter: ✓ or Filter: ✗, and opens its menu
+pass e2e/price-check-header.spec.ts:75:1 › PoE 1: the league is in the middle of the bar, and captions name the corrupted and rarity chips
+pass e2e/price-check-item-pickers.spec.ts:103:1 › PoE 2: Prism of Belief picks its skill, at its level
+pass e2e/price-check-item-pickers.spec.ts:118:1 › PoE 2: Pale Sovereign's Demand: one Affinity per tier
+pass e2e/price-check-item-pickers.spec.ts:31:1 › PoE 1: Thread of Hope picks its ring from chips, and the search asks for it
+pass e2e/price-check-item-pickers.spec.ts:49:1 › PoE 1: Megalomaniac lists its notables as Musts, and the Add box narrows as you type
+pass e2e/price-check-item-pickers.spec.ts:67:1 › PoE 1: a cluster jewel's box offers only its enchant's other notables
+pass e2e/price-check-item-pickers.spec.ts:82:1 › PoE 2: Megalomaniac asks for at least 2 of its picks, or 3 with the switch
+pass e2e/price-check-level-chip.spec.ts:32:3 › poe1: a rare's one level chip: its label only switches on and off, ⇄ swaps iLvl and Req ≤
+pass e2e/price-check-level-chip.spec.ts:32:3 › poe2: a rare's one level chip: its label only switches on and off, ⇄ swaps iLvl and Req ≤
+pass e2e/price-check-load-more.spec.ts:108:1 › PoE 1: a trade wait stops Load more and counts down on the button
+pass e2e/price-check-load-more.spec.ts:131:1 › PoE 1: a page that failed to load is asked for again by Load more, with no hole in the list
+pass e2e/price-check-load-more.spec.ts:150:1 › the sticky Yours row is solid: listings never show through it
+pass e2e/price-check-load-more.spec.ts:170:1 › PoE 2: Load more adds the next listings of a trade2 search and goes once all are in
+pass e2e/price-check-load-more.spec.ts:66:1 › PoE 1: Load more under the last listing adds 20 per click, then names the 100 cap and offers Pricier
+pass e2e/price-check-local-filter.spec.ts:48:1 › a raised min filters the loaded listings here; a lowered one asks for a new search
+pass e2e/price-check-next-unique.spec.ts:70:1 › PoE 2: The Taming after The Searing Touch shows The Taming
+pass e2e/price-check-next-unique.spec.ts:83:1 › PoE 2: The Taming on its own
+pass e2e/price-check-next-unique.spec.ts:92:1 › PoE 1: a second unique replaces the first
+pass e2e/price-check-pin.spec.ts:22:3 › poe1: pinned, the window stays while you play, see-through, and close unpins it
+pass e2e/price-check-pin.spec.ts:22:3 › poe2: pinned, the window stays while you play, see-through, and close unpins it
+pass e2e/price-check-pin.spec.ts:60:3 › poe1: the price check key with nothing under the mouse brings the last check back
+pass e2e/price-check-pin.spec.ts:60:3 › poe2: the price check key with nothing under the mouse brings the last check back
+pass e2e/price-check-pin.spec.ts:90:1 › with no check yet, the key on empty space still says there is no item
+pass e2e/price-check-poe-first.spec.ts:6:1 › a unique priced from search searches on the first check
+pass e2e/price-check-poekit-fallback.spec.ts:9:3 › poe1: the rows' chunk failing says so, and Reload brings the price check
+pass e2e/price-check-poekit-fallback.spec.ts:9:3 › poe2: the rows' chunk failing says so, and Reload brings the price check
+pass e2e/price-check-poe-mode.spec.ts:108:1 › the catalyst Q tag shows on picked rows and unpicked lines, and searches only on a click
+pass e2e/price-check-poe-mode.spec.ts:137:1 › other items keep their features
+pass e2e/price-check-poe-mode.spec.ts:15:1 › unpicked mods are tooltip lines, clicking one picks it
+pass e2e/price-check-poe-mode.spec.ts:160:1 › +N hidden and Mod details stay on one line at a big size
+pass e2e/price-check-poe-mode.spec.ts:187:1 › Mod details shows the mods behind totals, once, and turns off
+pass e2e/price-check-poe-mode.spec.ts:216:1 › the local Energy Shield mod behind the total is listed, once
+pass e2e/price-check-poe-mode.spec.ts:227:1 › added damage lines read with both numbers
+pass e2e/price-check-poe-mode.spec.ts:235:1 › a foulborn mod shows in its own colour among the explicit mods
+pass e2e/price-check-poe-mode.spec.ts:247:1 › a picked influence mod keeps its icon on the same line as the text
+pass e2e/price-check-poe-mode.spec.ts:57:1 › number chips toggle on the label and change by wheel without a search
+pass e2e/price-check-poe-mode.spec.ts:86:1 › a fractured item's fractured mod leads with its "fractured" chip on
+pass e2e/price-check-ready.spec.ts:42:3 › poe1: readied after launch, unseen, and without asking a website about the samples
+pass e2e/price-check-ready.spec.ts:42:3 › poe2: readied after launch, unseen, and without asking a website about the samples
+pass e2e/price-check-ready.spec.ts:68:3 › poe1: waits while you use the overlay, and leaves the tooltip you're reading alone
+pass e2e/price-check-ready.spec.ts:68:3 › poe2: waits while you use the overlay, and leaves the tooltip you're reading alone
+pass e2e/price-check-ready.spec.ts:95:5 › poe1: the first check has no code left to load and fades in: items/currency-divine.txt
+pass e2e/price-check-ready.spec.ts:95:5 › poe1: the first check has no code left to load and fades in: items/rare-ring.txt
+pass e2e/price-check-ready.spec.ts:95:5 › poe1: the first check has no code left to load and fades in: items/unique-watchers-eye.txt
+pass e2e/price-check-ready.spec.ts:95:5 › poe2: the first check has no code left to load and fades in: Item Class: Belts Rarity: Unique Mageblo
+pass e2e/price-check-ready.spec.ts:95:5 › poe2: the first check has no code left to load and fades in: Item Class: Rings Rarity: Rare Glyph Tur
+pass e2e/price-check-ready.spec.ts:95:5 › poe2: the first check has no code left to load and fades in: Item Class: Stackable Currency Rarity: C
+pass e2e/price-check-retired.spec.ts:17:1 › PoE 1: an old scarab reads Retired item and never searches
+pass e2e/price-check-retired.spec.ts:38:1 › PoE 1: a Sacrifice fragment reads Retired item; a Stacked Deck does not
+pass e2e/price-check-retired.spec.ts:50:1 › PoE 2: a currency never reads Retired item
+pass e2e/price-check-retired.spec.ts:62:1 › PoE 2: an exchange item with a Normal rarity has no mods box
+pass e2e/price-check-rows-error.spec.ts:21:1 › PoE 1: rows that fail show the error box, not the previous item
+pass e2e/price-check-rows-error.spec.ts:48:1 › PoE 1: the first check after start failing shows the error box
+pass e2e/price-check-rows-error.spec.ts:61:1 › PoE 2: rows that fail show the error box, not the previous item
+pass e2e/price-check-seller-hover.spec.ts:105:1 › a seller with several listings is marked, and pointing at any of their rows lights the rest
+pass e2e/price-check-seller-hover.spec.ts:119:1 › PoE 2: a repeat seller is marked and lit from any of their rows
+pass e2e/price-check-seller-hover.spec.ts:37:1 › pointing at a Listed time names the seller and lights up their rows
+pass e2e/price-check-socket-box.spec.ts:29:1 › PoE 2: a unique focus with no sockets asks for 2, Corrupted untouched
+pass e2e/price-check-socket-box.spec.ts:57:1 › PoE 1: a 3-link Carcass Jack shows Links 3, off, and asks for 6; a 4-link helmet has none
+pass e2e/price-check-socket-colours.spec.ts:124:1 › the colour tiles from right-click wrap inside the window
+pass e2e/price-check-socket-colours.spec.ts:70:1 › Skin of the Lords searches its socket colours, and each colour tile turns off
+pass e2e/price-check-socket-colours.spec.ts:93:1 › right-click Links shows colour tiles on any linked item, off until switched on
+pass e2e/price-check-special-items.spec.ts:131:1 › Chronicle of Atzoatl: tick several rooms on the strip, one search asks for all of them
+pass e2e/price-check-special-items.spec.ts:233:1 › Chronicle of Atzoatl: a pending strip search stays with its Chronicle
+pass e2e/price-check-special-items.spec.ts:257:1 › PoE 2: an Inscribed Ultimatum shows no deal
+pass e2e/price-check-special-items.spec.ts:53:1 › Inscribed Ultimatum: reward, sacrifice and verdict in one line
+pass e2e/price-check-special-items.spec.ts:79:1 › Chronicle of Atzoatl: open rooms priced, a room opens its own trade search
+pass e2e/price-check.spec.ts:109:1 › currency: with the instant card off, the window shows poe.ninja's price without a search
+pass e2e/price-check.spec.ts:117:1 › divination card: the instant card shows the poe.ninja price and no trade search runs
+pass e2e/price-check.spec.ts:134:1 › divination card poe.ninja has no price for: the quick card shows its set, and Space searches
+pass e2e/price-check.spec.ts:151:1 › divination card: the window says a live check uses one trade search, and runs none
+pass e2e/price-check.spec.ts:158:1 › currency: the price check hotkey again on the same item opens live offers
+pass e2e/price-check.spec.ts:168:1 › currency: the locked price check key shows the card too
+pass e2e/price-check.spec.ts:17:1 › currency: Ctrl+D shows the poe.ninja price by the item, and exchange offers on a click
+pass e2e/price-check.spec.ts:181:1 › currency: once the card closed, the hotkey on the same item shows the card again
+pass e2e/price-check.spec.ts:194:1 › currency: with poe.ninja first off, Ctrl+D searches right away
+pass e2e/price-check.spec.ts:207:1 › the window can be dragged, resized, saved and put back
+pass e2e/price-check.spec.ts:281:1 › a price check right after closing the window draws no broken chart
+pass e2e/price-check.spec.ts:301:1 › rare: roll presets search with the item's rolls
+pass e2e/price-check.spec.ts:327:1 › rare: clicking the title switches Generic / Base, and the search follows
+pass e2e/price-check.spec.ts:353:1 › unique: the Corrupted chip cycles Any, Corr, Not at one width
+pass e2e/price-check.spec.ts:389:1 › number chips change by scrolling or dragging
+pass e2e/price-check.spec.ts:453:1 › map: price check shows the map mod verdict strip
+pass e2e/price-check.spec.ts:463:1 › map check hotkey (Alt+M) opens the verdict card, even before the widget is placed
+pass e2e/price-check.spec.ts:474:1 › unique: same prices from one seller share a row with a count
+pass e2e/price-check.spec.ts:504:1 › the 3rd price check shows a short tour once, and the mod tip waits for it
+pass e2e/price-check.spec.ts:537:1 › the poe.ninja card folds into the title bar and stays as left
+pass e2e/price-check.spec.ts:563:1 › a rare shows no poe.ninja chip: poe.ninja only prices its base
+pass e2e/price-check.spec.ts:571:1 › an item price check can't read offers its copied text to copy
+pass e2e/price-check.spec.ts:621:1 › bulk: a held-back chaos side costs no search until picked, then shows the cheaper chaos offers
+pass e2e/price-check.spec.ts:654:1 › bulk: when the picked chaos offers fail to load, it says so and Retry gets them
+pass e2e/price-check.spec.ts:671:1 › clicking into a mod number peeks that the wheel steps it, with a wheel icon
+pass e2e/price-check.spec.ts:685:1 › an Expedition Logbook switches between its areas
+pass e2e/price-check.spec.ts:704:1 › a rare ring switches to Base item and back
+pass e2e/price-check.spec.ts:72:1 › currency: a Chaos Orb gets the instant card
+pass e2e/price-check.spec.ts:725:1 › a rare map switches to Bulk and back
+pass e2e/price-check.spec.ts:740:1 › a finished item offers no preset switch
+pass e2e/price-check.spec.ts:86:1 › currency: in the window, the cached price reads per divine with Divines picked
+pass e2e/price-check-steady.spec.ts:42:1 › searching, and unticking mods over old results, leaves the filters where they are
+pass e2e/price-check-tidy.spec.ts:125:3 › poe1: a row's tier ladder opens from its tier, not its text
+pass e2e/price-check-tidy.spec.ts:125:3 › poe2: a row's tier ladder opens from its tier, not its text
+pass e2e/price-check-tidy.spec.ts:146:3 › poe1: a total's wide tier doesn't touch its text
+pass e2e/price-check-tidy.spec.ts:146:3 › poe2: a total's wide tier doesn't touch its text
+pass e2e/price-check-tidy.spec.ts:33:1 › PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows one line
+pass e2e/price-check-tidy.spec.ts:88:1 › PoE 1 rare armour: a picked number is lit in the header and a one-line row in the list
+pass e2e/price-check-top-lines.spec.ts:109:1 › PoE 1: a 6-link unique: name, then Corrupted | Links Quality, then dust, no price row
+pass e2e/price-check-top-lines.spec.ts:127:1 › PoE 1: a rare body armour: switches and its socket numbers share line 2, no facts line
+pass e2e/price-check-top-lines.spec.ts:143:1 › PoE 2: Mageblood: poe.ninja's mark in the title bar, icon only, opens the chart under the name
+pass e2e/price-check-top-lines.spec.ts:192:1 › PoE 1: the divine rate never runs into the league's plaque
+pass e2e/price-check-top-lines.spec.ts:199:1 › PoE 2: the divine rate never runs into the league's plaque
+pass e2e/price-check-top-lines.spec.ts:207:1 › PoE 1: two numbers keep the switches' size; the colour tiles leave the influence its word
+pass e2e/price-check-top-lines.spec.ts:231:1 › PoE 2: a waystone: Corrupted on the left, Waystone Tier as a small chip on the right
+pass e2e/price-check-top-lines.spec.ts:247:1 › PoE 1: the listings' warnings show under the table: every listing from one seller
+pass e2e/price-check-top-lines.spec.ts:264:1 › PoE 2: the listings' warnings show under the table: every listing from one seller
+pass e2e/price-check-trade-wait.spec.ts:100:1 › PoE 2: a refused search keeps the listings under a wait strip that searches again at 0
+pass e2e/price-check-trade-wait.spec.ts:119:3 › poe1: a slow trade site is named while the listings are awaited
+pass e2e/price-check-trade-wait.spec.ts:119:3 › poe2: a slow trade site is named while the listings are awaited
+pass e2e/price-check-trade-wait.spec.ts:153:3 › poe1: a trade site that never answers is given up on, and Try again loads the listings
+pass e2e/price-check-trade-wait.spec.ts:153:3 › poe2: a trade site that never answers is given up on, and Try again loads the listings
+pass e2e/price-check-trade-wait.spec.ts:181:1 › a slow bulk exchange is named too
+pass e2e/price-check-trade-wait.spec.ts:72:1 › PoE 1: a refused search keeps the listings under a wait strip that searches again at 0; the count is said once
+pass e2e/price-check-travel-sign-in.spec.ts:107:1 › PoE 2: login ran out, merchant rows get the sign-in door
+pass e2e/price-check-travel-sign-in.spec.ts:127:1 › PoE 2: signed in (a pass on the rows), no sign-in door
+pass e2e/price-check-travel-sign-in.spec.ts:71:1 › PoE 1: never signed in: no door at all, as before
+pass e2e/price-check-travel-sign-in.spec.ts:81:1 › PoE 1: login ran out: merchant rows get a sign-in door
+pass e2e/price-check-travel.spec.ts:113:1 › with no count column, the slid-out door leaves the Corrupted tag clear
+pass e2e/price-check-travel.spec.ts:142:1 › in demand and a rate limit show on the door, the Listed time stays
+pass e2e/price-check-travel.spec.ts:57:1 › hovering a buyout row slides its door out to "Travel" without moving anything
+pass e2e/price-check-unid-guess-poe2.spec.ts:158:1 › a Linen Wraps is Killjoy: the other unique on it is gone from the game
+pass e2e/price-check-unid-guess-poe2.spec.ts:171:1 › "unid <base>" lists what an unidentified one can be
+pass e2e/price-check-unid-guess.spec.ts:149:1 › no art to read: the picker, priciest first, no poe.ninja price for rolled jewels
+pass e2e/price-check-unid-guess.spec.ts:203:1 › the influence names the unique: a Shaper unid Prismatic Jewel is Sublime Vision
+pass e2e/price-check-unique-by-name.spec.ts:4:1 › a unique priced from search lists its mods, and a ticked one goes into the search
+pass e2e/price-check-untick-all.spec.ts:4:1 › the stats header box unticks all mods and brings them back, without searching
+pass e2e/price-currency-chip.spec.ts:122:1 › only divines on the first pages: later pages load until a chaos listing shows
+pass e2e/price-currency-chip.spec.ts:50:1 › currency chip: Chaos, then Divine, filters the loaded listings without a search
+pass e2e/price-history-last-league.spec.ts:202:1 › PoE 2: an exchange item searched as listings gets Forbidden Rites as last league
+pass e2e/price-history-last-league.spec.ts:237:1 › PoE 2 unique: no last-league line and nothing asked of poe.ninja for it
+pass e2e/price-history-last-league.spec.ts:275:1 › PoE 1 at 130% text: the hover card fits beside the chart and names both leagues
+pass e2e/price-history-last-league.spec.ts:71:1 › PoE 1: last league as a dashed line on the League chart, "day 9" at today
+pass e2e/price-review.spec.ts:299:1 › PoE 1 Prices tab: moves waiting, ticked, applied, undone, snoozed
+pass e2e/price-review.spec.ts:309:1 › PoE 2 Prices tab: moves waiting, ticked, applied, undone, snoozed
+pass e2e/price-review.spec.ts:326:1 › PoE 1 What's new: Show me on Review price moves opens the Prices tab in Automatic
+pass e2e/price-stat-columns.spec.ts:59:1 › a seller's stash listings with different stats keep their own rows
+pass e2e/price-stat-columns.spec.ts:71:1 › ticked stats get columns, coloured against the checked item
+pass e2e/price-unit.spec.ts:18:1 › PoE 1: right-click a price, pick Divines, every price reads in divines
+pass e2e/price-unit.spec.ts:43:1 › PoE 2: right-click a price, pick Divines, then Chaos
+pass e2e/quest-items.spec.ts:21:1 › PoE 1 price check: Baleful Gem shows its quest and quest log
+pass e2e/quest-items.spec.ts:33:1 › PoE 2 price check: Sacrificial Heart says what it gives and where it drops
+pass e2e/quest-items.spec.ts:54:3 › poe1 Ctrl+Space: finds Baleful Gem by name
+pass e2e/quest-items.spec.ts:54:3 › poe2 Ctrl+Space: finds Sacrificial Heart by name
+pass e2e/rarity-chip.spec.ts:100:1 › white base: opens on Normal, few whites offers any rarity
+pass e2e/rarity-chip.spec.ts:127:1 › PoE 2 white base: opens on Normal, one white listed offers any rarity
+pass e2e/rarity-chip.spec.ts:149:1 › PoE 2 normal tablet: the chip opens on Normal and steps to Magic, Rare, Any
+pass e2e/rarity-chip.spec.ts:170:1 › PoE 2 charm: the chip skips Rare (charms are never rare)
+pass e2e/rarity-chip.spec.ts:18:1 › rare armour: the rarity chip searches magic, then rare, then any
+pass e2e/rarity-chip.spec.ts:184:1 › PoE 1 rare map: the chip is there and searches Normal
+pass e2e/rarity-chip.spec.ts:70:1 › rare armour: Magic with two prefixes ticked turns the chip amber
+pass e2e/rarity-chip.spec.ts:89:1 › uniques have no rarity chip
+pass e2e/readable-headers.spec.ts:29:1 › PoE 1: a unique's name isn't cut for its base
+pass e2e/readable-headers.spec.ts:37:1 › PoE 2: a unique's name isn't cut for its base
+pass e2e/readable-headers.spec.ts:45:1 › PoE 1: a tooltip's sockets sit under the item's name
+pass e2e/readable-headers.spec.ts:77:1 › PoE 1: the map check card keeps its title and buttons
+pass e2e/readable-headers.spec.ts:85:1 › PoE 2: the waystone check card keeps its title and buttons
+pass e2e/regex-library-edit.spec.ts:100:1 › "Generate on poe.re" opens the in-app poe.re window
+pass e2e/regex-library-edit.spec.ts:23:1 › a row's pencil edits it in place, and the edit is kept
+pass e2e/regex-library-edit.spec.ts:51:1 › Cancel leaves the entry as it was
+pass e2e/regex-library-edit.spec.ts:64:1 › New adds an entry from the window
+pass e2e/regex-library-edit.spec.ts:89:1 › the bin removes a row, and Undo brings it back
+pass e2e/regex-tree.spec.ts:18:1 › regex library: folders Atlas strategies and PoB builds file into stay put
+pass e2e/regex-tree.spec.ts:4:1 › regex library: folders hold their strings; a click on one searches the stash
+pass e2e/related-click.spec.ts:6:1 › side window: clicking a related row price checks that item
+pass e2e/related-recipe.spec.ts:11:1 › side window: a Lost Unity ring lists the recipe with prices
+pass e2e/related-recipe.spec.ts:114:1 › side window: the Abyss conquest jewels show the keystone each gives
+pass e2e/related-recipe.spec.ts:130:1 › side window: Dawnbreaker drops from the invitation, a click, with the boss's other drops
+pass e2e/related-recipe.spec.ts:148:1 › instant card: a card's Full set line stands in for the Full stack group, and checks the reward
+pass e2e/related-recipe.spec.ts:163:1 › instant card: the side list ends after its rows, or reaches the graph box when it nearly does
+pass e2e/related-recipe.spec.ts:187:1 › side window: a card shows what its full stack gives, and the gain
+pass e2e/related-recipe.spec.ts:205:1 › side window: a transfigured gem lists its base and the other kinds, priced
+pass e2e/related-recipe.spec.ts:231:1 › side window: a normal base lists the uniques an Orb of Chance can make
+pass e2e/related-recipe.spec.ts:243:1 › side window: a Templar Vault reward lists its vault and the other rewards
+pass e2e/related-recipe.spec.ts:258:1 › side window: a Delve boss unique drops from its boss, with the boss's others
+pass e2e/related-recipe.spec.ts:270:1 › side window: a Foulborn unique lists its Foulborn kinds, priced, its own lit, and its Vestigial mod
+pass e2e/related-recipe.spec.ts:323:1 › side window: a unique with many Foulborn kinds shows the first 3, one line per mod, until "N more"
+pass e2e/related-recipe.spec.ts:347:1 › side window: a unique with versions lists each, priced, its own lit; a click checks that version
+pass e2e/related-recipe.spec.ts:41:1 › side window: a Breach unique lists its Flesh of Xesht upgrade
+pass e2e/related-recipe.spec.ts:53:1 › side window: Headhunter lists the cards that give it, priced as a stack
+pass e2e/related-recipe.spec.ts:68:1 › side window: a Timeless jewel lists its conquerors' keystones and the emblems
+pass e2e/related-recipe.spec.ts:98:1 › number boxes: the × keeps the line and empties both
+pass e2e/report-issue.spec.ts:102:1 › Join the Discord: from Settings
+pass e2e/report-issue.spec.ts:114:1 › Join the Discord: from Ctrl+Space
+pass e2e/report-issue.spec.ts:18:1 › from Settings: preview shows what is sent, and Open on GitHub opens the scrubbed issue
+pass e2e/report-issue.spec.ts:57:1 › from Ctrl+Space: "bug" finds Report an issue, and an idea goes out labelled enhancement
+pass e2e/roll-bar-right-click.spec.ts:64:1 › poe1: the roll bar takes a right-click on its numbers or just below it, and drags by its handles
+pass e2e/roll-bar-right-click.spec.ts:70:1 › poe2: the roll bar takes a right-click on its numbers or just below it, and drags by its handles
+pass e2e/roll-wheel-past-tier.spec.ts:22:3 › the roll wheel goes past the copy's tier (poe1)
+pass e2e/roll-wheel-past-tier.spec.ts:22:3 › the roll wheel goes past the copy's tier (poe2)
+pass e2e/runeshape-card.spec.ts:27:1 › PoE 2: the card says what each key does, shows the marks legend and the list
+pass e2e/runeshape-card.spec.ts:57:1 › PoE 2: the switch goes Passive to Always on and back
+pass e2e/runeshape-card.spec.ts:84:1 › PoE 2: the card lines up at text size 100%: step circles centred on their first line, even line height, legend marks centred, Empty. like the rest
+pass e2e/runeshape-card.spec.ts:84:1 › PoE 2: the card lines up at text size 130%: step circles centred on their first line, even line height, legend marks centred, Empty. like the rest
+pass e2e/runeshape-scan.spec.ts:112:1 › PoE 2: the Area chip shows the box at the built-in place; a moved box is saved, Automatic undoes it
+pass e2e/runeshape-scan.spec.ts:13:1 › PoE 2: gilded runes get marked, the carry key slashes one, rumours get tiers
+pass e2e/runeshape-scan.spec.ts:159:1 › PoE 2: Alt + Q reads the panel once; a click in the game puts it away
+pass e2e/runeshape-scan.spec.ts:176:1 › PoE 2: once Expedition mode was on, its icon stays; a click turns it off and on
+pass e2e/runeshape-scan.spec.ts:207:1 › PoE 2: Alt + Q, then Expedition mode: a click in the game no longer stops it
+pass e2e/runeshape-scan.spec.ts:228:1 › PoE 2: Esc takes the marks down at once; a panel still open shows them again
+pass e2e/runeshape-scan.spec.ts:267:1 › PoE 2: the panel's Watch tile is Expedition mode: a click in the game doesn't stop it
+pass e2e/runeshape-scan.spec.ts:294:5 › PoE 2: Expedition mode keeps marking the next panel after one is closed (click, then atlas-tree-planner)
+pass e2e/runeshape-scan.spec.ts:294:5 › PoE 2: Expedition mode keeps marking the next panel after one is closed (click, then runeshape-map-tooltip)
+pass e2e/runeshape-scan.spec.ts:294:5 › PoE 2: Expedition mode keeps marking the next panel after one is closed (Esc, then atlas-tree-planner)
+pass e2e/runeshape-scan.spec.ts:294:5 › PoE 2: Expedition mode keeps marking the next panel after one is closed (Esc, then runeshape-map-tooltip)
+pass e2e/runeshape-scan.spec.ts:319:1 › PoE 1: no Expedition Solver, and its key does nothing
+pass e2e/runeshape-scan.spec.ts:85:1 › PoE 2: the best-paying reward is outlined green, its chip lit; chips read at 1440p
+pass e2e/run-timeline-poe2.spec.ts:33:1 › PoE 2: the run you're on has a live Timeline tab
+pass e2e/run-timeline-poe2.spec.ts:73:1 › PoE 2: a past run is rebuilt from Client.txt, interludes in the order played
+pass e2e/run-timeline.spec.ts:108:1 › the run you are on has its own live Timeline tab
+pass e2e/run-timeline.spec.ts:22:1 › a finished run keeps its zones, levels and deaths, and opens from Past runs
+pass e2e/run-timeline.spec.ts:55:1 › a run saved before timelines is rebuilt from Client.txt when opened
+pass e2e/run-timeline.spec.ts:77:1 › finished campaign card steps are saved with the run
+pass e2e/saved-empty.spec.ts:14:3 › League mechanics saved without its contents (poe1)
+pass e2e/saved-empty.spec.ts:14:3 › League mechanics saved without its contents (poe2)
+pass e2e/saved-empty.spec.ts:26:3 › every tool saved without its contents (poe1)
+pass e2e/saved-empty.spec.ts:26:3 › every tool saved without its contents (poe2)
+pass e2e/saved-empty.spec.ts:8:3 › Campaign saved without its contents (poe1)
+pass e2e/saved-empty.spec.ts:8:3 › Campaign saved without its contents (poe2)
+pass e2e/saved-list-parity.spec.ts:95:3 › Atlas strategies: folders, filter, rename, remove, picks, Alt + arrows, drag, menu
+pass e2e/saved-list-parity.spec.ts:95:3 › PoB builds: folders, filter, rename, remove, picks, Alt + arrows, drag, menu
+pass e2e/saved-list-parity.spec.ts:95:3 › Regex library: folders, filter, rename, remove, picks, Alt + arrows, drag, menu
+pass e2e/saved-list-parity.spec.ts:95:3 › Trade searches: folders, filter, rename, remove, picks, Alt + arrows, drag, menu
+pass e2e/saved-lists-2.spec.ts:21:1 › Atlas strategies: F2 renames in place, Delete removes, Undo brings it back
+pass e2e/saved-lists-2.spec.ts:38:1 › Atlas strategies: Ctrl + C on a row copies its strategy code
+pass e2e/saved-lists.spec.ts:24:1 › trade searches: Delete removes a row, Undo puts it back where it was
+pass e2e/saved-lists.spec.ts:40:1 › trade searches: F2 renames a row in place
+pass e2e/saved-lists.spec.ts:51:1 › regex library: Delete removes a row, Undo brings it back; F2 renames it in place
+pass e2e/scarab-flip.spec.ts:104:1 › flips: a Harvest reroll tab and a known-result tab
+pass e2e/scarab-flip.spec.ts:152:1 › flips: headers sort the buy list, profit each first
+pass e2e/scarab-flip.spec.ts:185:1 › flips: the lifeforce cost set in settings changes the panel, and blank goes back to the default
+pass e2e/scarab-flip.spec.ts:210:1 › flips: Settings sets your own Thread weight
+pass e2e/scarab-flip.spec.ts:236:1 › flips: Ctrl+Space says whether a Thread is worth flipping
+pass e2e/scarab-flip.spec.ts:253:1 › flips: a panel left on the old Sell for tab opens on the first one
+pass e2e/scarab-flip.spec.ts:264:1 › flips: PoE 2 has no Flips anywhere, and the PoE 1 setup is kept
+pass e2e/scarab-flip.spec.ts:66:1 › flips: the Threads tab shows each recipe as a range, not an average
+pass e2e/scrying.spec.ts:105:1 › Scrying shows poe.ninja's orb price at once, and Price orbs skips those maps
+pass e2e/scrying.spec.ts:24:1 › Scrying ranks maps by card value, and Price orbs shows the orb and its payback
+pass e2e/search-groups.spec.ts:111:1 › chips show one kind of result in full, and Ctrl + Left / Right steps through them
+pass e2e/search-groups.spec.ts:160:1 › Settings > Search holds the same list, found from the search box
+pass e2e/search-groups.spec.ts:177:1 › PoE 2: Settings > Search lists its own groups only
+pass e2e/search-groups.spec.ts:194:1 › a row far down the list shows its tooltip when hovered, though the list scrolls to it
+pass e2e/search-groups.spec.ts:39:1 › a group shows its top 3, "+N more" opens the rest, and its rows keep their tooltips
+pass e2e/search-groups.spec.ts:73:1 › the cog sets a group Open or Off, and an off group is one click away
+pass e2e/search-ideas-b.spec.ts:29:1 › PoE 2: dps, xp, history, compare
+pass e2e/search-ideas-b.spec.ts:37:1 › PoE 1: dps, xp, history, compare
+pass e2e/search-ideas.spec.ts:34:1 › PoE 2: the new lists
+pass e2e/search-ideas.spec.ts:45:1 › PoE 1: the new lists
+pass e2e/search-keywords.spec.ts:31:1 › PoE 1: "onslaught" shows the keyword and the uniques that mention it
+pass e2e/search-keywords.spec.ts:39:1 › PoE 2: "freeze" shows the keyword with uniques, gems and mods
+pass e2e/search-polish.spec.ts:38:1 › PoE 1: a typo finds its closest name, picked, above the web rows
+pass e2e/search-polish.spec.ts:61:1 › PoE 1: mod hits keep the line's width, headings count, keys in the footer
+pass e2e/search-polish.spec.ts:95:1 › PoE 2: a typo finds its closest name, headings count, keys and the price dot
+pass e2e/search-price-check.spec.ts:41:1 › Enter price checks a base with no saved price: Manifold Ring
+pass e2e/search-price-check.spec.ts:8:1 › a Viscera from search opens its price check: Maven's Orrery
+pass e2e/search-recent.spec.ts:20:1 › a search typed and closed without opening anything is offered again
+pass e2e/search-recent.spec.ts:52:1 › a Recent line can be saved to stay on top, or removed with × or Delete
+pass e2e/search-settings.spec.ts:10:1 › "settings" lists Open settings and every page, and a page opens
+pass e2e/search-settings.spec.ts:35:1 › a setting by name opens its page and flashes its row
+pass e2e/search-settings.spec.ts:57:1 › "check for updates" runs the check and shows the answer on the Install page
+pass e2e/search.spec.ts:156:1 › the launcher lists prices, and a click opens the palette on them
+pass e2e/search.spec.ts:175:1 › Market searches every price, whatever the filters
+pass e2e/search.spec.ts:208:1 › hovering a result shows the item, with its price or its range
+pass e2e/search.spec.ts:239:1 › currency maths and countdowns answer first, and the web is always offered
+pass e2e/search.spec.ts:258:1 › a boss card shows its entry and drops, and an item says where it drops
+pass e2e/search.spec.ts:276:1 › a div card compares its full set with the reward
+pass e2e/search.spec.ts:292:1 › a vendor recipe shows what to sell and what you get
+pass e2e/search.spec.ts:316:1 › amulet anoints list their oils with prices, cheapest first
+pass e2e/search.spec.ts:32:1 › the hotkey opens the palette ready to type, and Esc leaves it
+pass e2e/search.spec.ts:367:1 › a bench mod lists its tiers, and a Harvest craft its lifeforce
+pass e2e/search.spec.ts:391:1 › a gem says where to get it in the campaign
+pass e2e/search.spec.ts:406:1 › a keystone says what it does, and a Betrayal member lists their rewards
+pass e2e/search.spec.ts:425:1 › the ? button lists things to try, and picking one searches it
+pass e2e/search.spec.ts:442:1 › an empty search box shows things to try
+pass e2e/search.spec.ts:456:1 › a base lists its uniques with their prices
+pass e2e/search.spec.ts:497:1 › a mod lists the uniques that have it, priced, with the matched words lit
+pass e2e/search.spec.ts:547:1 › Trade site opens the price check's listings: Instant buyout, no Foulborn copies for a plain unique, a unique map on its Map base
+pass e2e/search.spec.ts:579:1 › a unique's details: variants, Foulborn kinds with what they replace, and its Vestigial mod
+pass e2e/search.spec.ts:59:1 › the palette drags by its search bar and keeps the spot
+pass e2e/search.spec.ts:614:1 › the palette resizes from its corner, adding room, and keeps its size
+pass e2e/search.spec.ts:667:62 › poe1: letters typed at once all reach search, in order
+pass e2e/search.spec.ts:667:62 › poe1: letters typed while it opens all reach search, in order
+pass e2e/search.spec.ts:667:62 › poe2: letters typed at once all reach search, in order
+pass e2e/search.spec.ts:667:62 › poe2: letters typed while it opens all reach search, in order
+pass e2e/search.spec.ts:688:1 › typing in the overlay opens search with it, and says the key for next time
+pass e2e/search.spec.ts:722:1 › "keys" lists the hotkeys you have set and the mouse tricks
+pass e2e/search.spec.ts:95:1 › prices are grouped, and the detail shows every variant and its actions
+pass e2e/sessions-deaths.spec.ts:121:1 › Death recap's and Session story's saved files from before show in Sessions
+pass e2e/sessions-deaths.spec.ts:165:1 › reads the game's mod list on entering a map, with no check
+pass e2e/sessions-deaths.spec.ts:190:1 › PoE 2: a death marks its map's row, with the checked waystone's mods
+pass e2e/sessions-deaths.spec.ts:40:1 › a death marks its map's row, with the checked map's mods under it
+pass e2e/settings-polish.spec.ts:100:3 › sidebar: a module's On/Off switches it without opening its page (poe1)
+pass e2e/settings-polish.spec.ts:100:3 › sidebar: a module's On/Off switches it without opening its page (poe2)
+pass e2e/settings-polish.spec.ts:116:3 › hotkeys: a clash names the other action and jumps to it (poe1)
+pass e2e/settings-polish.spec.ts:116:3 › hotkeys: a clash names the other action and jumps to it (poe2)
+pass e2e/settings-polish.spec.ts:131:3 › league: one chip row, "+ Private" turns into a name field (poe1)
+pass e2e/settings-polish.spec.ts:131:3 › league: one chip row, "+ Private" turns into a name field (poe2)
+pass e2e/settings-polish.spec.ts:145:3 › updates: About links to Install & updates, the one place with the check (poe1)
+pass e2e/settings-polish.spec.ts:145:3 › updates: About links to Install & updates, the one place with the check (poe2)
+pass e2e/settings-polish.spec.ts:37:3 › search: results grouped by page, the value beside each, arrow keys and Enter (poe1)
+pass e2e/settings-polish.spec.ts:37:3 › search: results grouped by page, the value beside each, arrow keys and Enter (poe2)
+pass e2e/settings-polish.spec.ts:60:3 › a change: tick beside the row, Undo in the title bar, the changed mark resets it (poe1)
+pass e2e/settings-polish.spec.ts:60:3 › a change: tick beside the row, Undo in the title bar, the changed mark resets it (poe2)
+pass e2e/settlers-tattoos.spec.ts:39:1 › flips: the Tattoos tab ranks tribes by 3 for 1 and opens a tribe
+pass e2e/settlers-tattoos.spec.ts:65:1 › league mechanics: the Settlers tab lists Tattoos by tribe and Runegrafts
+pass e2e/setup-game.spec.ts:109:1 › going Back and switching game switches every step again, and keeps each game's league
+pass e2e/setup-game.spec.ts:135:3 › Automatic with both games installed (poe1 running): a league for each
+pass e2e/setup-game.spec.ts:135:3 › Automatic with both games installed (poe2 running): a league for each
+pass e2e/setup-game.spec.ts:155:1 › Automatic with only Path of Exile 2 installed: setup is for PoE 2
+pass e2e/setup-game.spec.ts:167:1 › a pick that could not be saved goes back, and works on the next try
+pass e2e/setup-game.spec.ts:70:1 › Path of Exile 2 picked while the app runs for PoE 1: every step is PoE 2's
+pass e2e/setup-game.spec.ts:97:1 › Path of Exile picked while the app runs for PoE 2: every step is PoE 1's
+pass e2e/shell-polish.spec.ts:34:3 › poe1: a hotkey problem shows on the Toolkit icon only, in a bag slot with the one badge
+pass e2e/shell-polish.spec.ts:34:3 › poe2: a hotkey problem shows on the Toolkit icon only, in a bag slot with the one badge
+pass e2e/shell-polish.spec.ts:64:3 › poe1: What's new keeps Dismiss all in its card head, with no hint line
+pass e2e/shell-polish.spec.ts:64:3 › poe2: What's new keeps Dismiss all in its card head, with no hint line
+pass e2e/smarter-search.spec.ts:101:1 › PoE 1: affix names on a base, and the Max level box
+pass e2e/smarter-search.spec.ts:132:1 › PoE 2: affix names, max level and a tablet with uses left
+pass e2e/smarter-search.spec.ts:153:3 › poe1: an empty Trade searches starts with the Levelling folder
+pass e2e/smarter-search.spec.ts:153:3 › poe2: an empty Trade searches starts with the Levelling folder
+pass e2e/smarter-search.spec.ts:165:3 › poe1: a list with searches gets the folder last and folded
+pass e2e/smarter-search.spec.ts:165:3 › poe2: a list with searches gets the folder last and folded
+pass e2e/smarter-search.spec.ts:26:5 › poe1: Add a mod opens with ones like the picks and popular ones
+pass e2e/smarter-search.spec.ts:26:5 › poe1: Add a mod opens with the build's stats first, marked
+pass e2e/smarter-search.spec.ts:26:5 › poe2: Add a mod opens with ones like the picks and popular ones
+pass e2e/smarter-search.spec.ts:26:5 › poe2: Add a mod opens with the build's stats first, marked
+pass e2e/smarter-search.spec.ts:63:1 › PoE 2 tablet: its uses are a box beside the level, searched from the start
+pass e2e/stacked-decks.spec.ts:102:1 › cheap cards can be left out of Got and Result
+pass e2e/stacked-decks.spec.ts:129:1 › a card poe.ninja priced on one day only doesn't count, or pop up as a big hit
+pass e2e/stacked-decks.spec.ts:156:1 › a quiet session is saved and shows in Sessions
+pass e2e/stacked-decks.spec.ts:197:1 › price check of a Stacked Deck says whether to open or sell
+pass e2e/stacked-decks.spec.ts:37:1 › cards from the log add up on the dock card, and a big hit pops up
+pass e2e/stat-header.spec.ts:117:3 › poe1 Total DPS: every picked tile has its full row, and works like any line
+pass e2e/stat-header.spec.ts:117:3 › poe2 Armour:: every picked tile has its full row, and works like any line
+pass e2e/stat-header.spec.ts:117:3 › poe2 Total DPS: every picked tile has its full row, and works like any line
+pass e2e/stat-header.spec.ts:174:1 › poe1: a number that never rolls, searched from the row menu, asks for at least this one
+pass e2e/stat-header.spec.ts:187:1 › poe2: rune and skill tiles say their words on hover
+pass e2e/stat-header.spec.ts:42:1 › armour header: one number per defence
+pass e2e/stat-header.spec.ts:57:3 › poe1: the DPS bar marks where the value sits in its range
+pass e2e/stat-header.spec.ts:57:3 › poe2: the DPS bar marks where the value sits in its range
+pass e2e/stat-header.spec.ts:7:1 › weapon header: DPS split, click to pick and unpick, no search
+pass e2e/stat-header.spec.ts:88:3 › poe1: armour, evasion and ES on one line as AR / EV / ES
+pass e2e/stat-header.spec.ts:88:3 › poe2: armour, evasion and ES on one line as AR / EV / ES
+pass e2e/table-keys.spec.ts:107:1 › PoE 1 Market prices: /, arrows, Enter and Shift + arrows
+pass e2e/table-keys.spec.ts:113:1 › PoE 2 Market prices: the same keys
+pass e2e/table-keys.spec.ts:138:1 › PoE 1 Market prices: a Mirror reads 90,000 with a separator
+pass e2e/table-keys.spec.ts:151:1 › PoE 2 Market prices: no bare 4-digit prices either
+pass e2e/table-keys.spec.ts:159:1 › a minimized or hidden Market window (still mounted) takes no keys
+pass e2e/tab-rail.spec.ts:127:1 › the launcher opens toward the screen when the rail is on the right
+pass e2e/tab-rail.spec.ts:140:1 › an item pasted into the launcher goes to the price check, other text is a search
+pass e2e/tab-rail.spec.ts:160:1 › Ctrl V anywhere in the overlay price checks a copied item
+pass e2e/tab-rail.spec.ts:170:1 › Ctrl V does nothing while the overlay is closed
+pass e2e/tab-rail.spec.ts:185:1 › opening a tool from the launcher gets the launcher out of the way
+pass e2e/tab-rail.spec.ts:200:1 › Ctrl V with the launcher open and focus off its box closes the launcher
+pass e2e/tab-rail.spec.ts:213:1 › Ctrl V leaves Settings alone
+pass e2e/tab-rail.spec.ts:225:1 › the launcher lists tools not placed yet, and clicking one opens it
+pass e2e/tab-rail.spec.ts:237:1 › a switched-off tool is listed as off, and clicking it turns it on and opens it
+pass e2e/tab-rail.spec.ts:252:1 › a tool placed from the launcher gets its default hotkeys straight away
+pass e2e/tab-rail.spec.ts:263:1 › a pinned icon drags to a new place, and a plain click still opens it
+pass e2e/tab-rail.spec.ts:283:1 › the settings button appears on hover, and flips and resizes the rail with the mouse alone
+pass e2e/tab-rail.spec.ts:317:1 › a rail on the far right lays flat at full length, on screen
+pass e2e/tab-rail.spec.ts:331:1 › dropping the rail on the top edge lays it flat under the buffs, and on a side stands it up
+pass e2e/tab-rail.spec.ts:54:1 › an old bar becomes a short rail on the left edge, below the buffs
+pass e2e/tab-rail.spec.ts:68:1 › a rail that was moved stays moved
+pass e2e/tab-rail.spec.ts:79:1 › hovering names the tool, on top of the windows
+pass e2e/tab-rail.spec.ts:88:1 › clicking an open tool that is not pinned closes it and takes it off the rail
+pass e2e/tab-rail.spec.ts:96:1 › the launcher lists every tool, finds them, opens them and pins them
+pass e2e/text-size.spec.ts:10:1 › Text size grows the text of price check and panels, not their width
+pass e2e/text-size.spec.ts:30:1 › Settings offers Text size and Price check window size, each doing its job
+pass e2e/theme-switch.spec.ts:25:3 › poe1: a saved Modern theme opens on the game's own look
+pass e2e/theme-switch.spec.ts:25:3 › poe2: a saved Modern theme opens on the game's own look
+pass e2e/theme-switch.spec.ts:43:1 › the price check palette switches the look, and closes with the window
+pass e2e/theme-switch.spec.ts:8:1 › the rail layout popup switches the theme
+pass e2e/timeless-seeds.spec.ts:120:1 › PoE 1: the Timeless tab lists the best seeds for your jewel and socket, and prices them in one search
+pass e2e/timeless-seeds.spec.ts:232:1 › PoE 1: an Abyss jewel, no build: every passive its seed reaches counts
+pass e2e/timeless-seeds.spec.ts:247:1 › PoE 1: Zorath's jewel follows your way to the start, and says which ascendancy notable each seed changes
+pass e2e/timeless-seeds.spec.ts:286:1 › PoE 1: picks still save after Settings replaced the whole config
+pass e2e/timeless-seeds.spec.ts:308:1 › PoE 2: the Jewel searcher has no Timeless tab, even when PoE 1 left it open
+pass e2e/title-tip.spec.ts:112:1 › text cut short with "…" shows its whole text in the card, and text that fits shows none
+pass e2e/title-tip.spec.ts:12:3 › poe1: the title card wears the game look's bronze frame
+pass e2e/title-tip.spec.ts:12:3 › poe2: the title card wears the game look's bronze frame
+pass e2e/title-tip.spec.ts:139:1 › a cut label inside a titled button shows the button's title, not the label
+pass e2e/title-tip.spec.ts:167:1 › a title card in Settings is as big as Settings at a bigger Size
+pass e2e/title-tip.spec.ts:200:1 › an SVG title shows in the card, follows its text and comes back as the page left it
+pass e2e/title-tip.spec.ts:224:1 › data-native-title on a parent keeps an SVG title on the browser
+pass e2e/title-tip.spec.ts:29:1 › a title hover shows the app card under the pointer and puts the title back
+pass e2e/title-tip.spec.ts:60:1 › pressing a titled button hides the card until the pointer leaves, and the title comes back
+pass e2e/title-tip.spec.ts:81:1 › the settings Close button stays put while hovered
+pass e2e/toolkit-health.spec.ts:9:3 › poe1: a click on a Toolkit problem line opens its Settings page
+pass e2e/toolkit-health.spec.ts:9:3 › poe2: a click on a Toolkit problem line opens its Settings page
+pass e2e/toolkit.spec.ts:10:1 › every module's widget mounts and shows without errors
+pass e2e/toolkit.spec.ts:31:1 › a module switched off: no widget, no hotkeys
+pass e2e/toolkit.spec.ts:46:1 › first run: the setup window picks tools; the overlay shows no second picker
+pass e2e/toolkit.spec.ts:65:1 › setup never saves its old copy over what the overlay saved meanwhile
+pass e2e/tooltip-colours.spec.ts:42:1 › PoE 2: the Perfect Essence of Flames shows a line per gear group with tags, and Fire in its colour
+pass e2e/tooltip-colours.spec.ts:58:1 › PoE 1: Dawnbreaker colours Cold, Lightning, Physical, Fire and Scorch; an essence gets gear tags
+pass e2e/tooltip-colours.spec.ts:74:1 › PoE 1: a buff keyword (Onslaught) is gold and still opens its tooltip
+pass e2e/tooltip-drag.spec.ts:103:1 › PoE 1: a pinned tooltip drags by its name and stays; Esc closes it
+pass e2e/tooltip-drag.spec.ts:107:1 › PoE 2: a pinned tooltip drags by its name and stays; Esc closes it
+pass e2e/tooltip-drag.spec.ts:114:3 › poe1: a pinned tooltip stays as it was when prices land
+pass e2e/tooltip-drag.spec.ts:114:3 › poe2: a pinned tooltip stays as it was when prices land
+pass e2e/tooltip-drag.spec.ts:167:1 › PoE 2: an essence lines its gear groups up as a table
+pass e2e/tooltip-drag.spec.ts:175:1 › PoE 1: an essence lines its gear groups up as a table
+pass e2e/tooltip-inspect.spec.ts:134:1 › PoE 1: a unique's Onslaught opens the game's Onslaught tooltip once pinned
+pass e2e/tooltip-inspect.spec.ts:174:1 › PoE 2: gem, unique, base and currency tooltips in the game's look
+pass e2e/tooltip-inspect.spec.ts:211:1 › PoE 2: a listed skill gem shows the game's gem tooltip with a ring per support socket
+pass e2e/tooltip-inspect.spec.ts:28:1 › PoE 2: a gem's tooltip has the game's tabs and keywords
+pass e2e/tooltip-inspect.spec.ts:67:1 › PoE 2: held Alt inspects a hover tooltip; Alt+click keeps a keyword past the release
+pass e2e/tooltip-picks.spec.ts:167:1 › PoE 1: two kept tooltips dropped together compare
+pass e2e/tooltip-picks.spec.ts:171:1 › PoE 2: two kept tooltips dropped together compare
+pass e2e/tooltip-picks.spec.ts:46:1 › PoE 1: Alt over a listing number shows how it is made
+pass e2e/tooltip-picks.spec.ts:76:1 › PoE 2: Alt over Morior Invictus Armour works back to its 182 base
+pass e2e/trade-searches.spec.ts:121:1 › the rail picks a view; folders with icons are in the list, and a drag moves a search into one
+pass e2e/trade-searches.spec.ts:190:3 › PoE 1: the list's rows are drawn only while it's on screen, and come back as you left them
+pass e2e/trade-searches.spec.ts:190:3 › PoE 2: the list's rows are drawn only while it's on screen, and come back as you left them
+pass e2e/trade-searches.spec.ts:224:3 › PoE 1: a live search whose page is gone for good is over, dock icon and all
+pass e2e/trade-searches.spec.ts:224:3 › PoE 2: a live search whose page is gone for good is over, dock icon and all
+pass e2e/trade-searches.spec.ts:73:3 › poe1: no saved searches shows art, a short line and a button to paste a trade link
+pass e2e/trade-searches.spec.ts:73:3 › poe2: no saved searches shows art, a short line and a button to paste a trade link
+pass e2e/trade-searches.spec.ts:8:1 › the save box offers the item as the name and saves into a folder
+pass e2e/trade-searches.spec.ts:94:3 › poe1: the save box keeps Cancel and Save on one line, its chip above them
+pass e2e/trade-searches.spec.ts:94:3 › poe2: the save box keeps Cancel and Save on one line, its chip above them
+pass e2e/trade.spec.ts:112:3 › a line the game didn't take leaves its step to do (poe1)
+pass e2e/trade.spec.ts:112:3 › a line the game didn't take leaves its step to do (poe2)
+pass e2e/trade.spec.ts:148:3 › an early step the game didn't take isn't ticked when a later one goes out (poe1)
+pass e2e/trade.spec.ts:148:3 › an early step the game didn't take isn't ticked when a later one goes out (poe2)
+pass e2e/trade.spec.ts:172:1 › two lines on their way when the game never comes: both steps are taken back, folded rows say so
+pass e2e/trade.spec.ts:188:1 › replies on their way together all go out, in the order clicked
+pass e2e/trade.spec.ts:202:1 › offers close on click, show the next step on hover, and a dismissed one can be reopened
+pass e2e/trade.spec.ts:22:1 › a buyer whispers: the trade icon peeks, and one key invites, trades, thanks and kicks
+pass e2e/trade.spec.ts:245:1 › the row style setting: next step always shown, or two lines
+pass e2e/trade.spec.ts:255:1 › two-line rows have no next step button and close on click too
+pass e2e/trade.spec.ts:269:1 › the bubble stays past the old five seconds and through a hover
+pass e2e/trade.spec.ts:281:1 › with a short bubble time the bubble ends, and the icon stays while offers are open
+pass e2e/trade.spec.ts:291:1 › by default the bubble counts down 30 seconds, and the icon stays
+pass e2e/trade.spec.ts:311:3 › poe1: an offer you haven't looked at leaves a ! on the icon once the bubble ends
+pass e2e/trade.spec.ts:311:3 › poe2: an offer you haven't looked at leaves a ! on the icon once the bubble ends
+pass e2e/trade.spec.ts:332:1 › an offer open since before a restart shows the bubble
+pass e2e/trade.spec.ts:346:1 › each open offer gets a line, the newest on top, and reopening brings one back
+pass e2e/trade.spec.ts:382:1 › the card hints link to Settings and close for good
+pass e2e/trade.spec.ts:402:1 › the Settings link opens the Trades page
+pass e2e/trade.spec.ts:411:1 › the history keeps old offers across restarts and reopens them
+pass e2e/trade.spec.ts:434:1 › a history row shows its age until hovered, and its × removes it with an undo
+pass e2e/trade.spec.ts:472:1 › an offer reopened before a restart comes back open, old as it is
+pass e2e/trade.spec.ts:488:1 › whispers you send show under the offers; the sales log shows the sale
+pass e2e/trade.spec.ts:525:1 › tr-status: in the hideout is one icon chip, with its word on the open row and in the hover on a folded one
+pass e2e/trade.spec.ts:550:1 › PoE 2: an offer shows its steps as a path and the buyer in your hideout as an icon chip
+pass e2e/trade.spec.ts:569:3 › poe1: the empty Offers tab has art, a short line, and Set next-step key when none is set
+pass e2e/trade.spec.ts:569:3 › poe2: the empty Offers tab has art, a short line, and Set next-step key when none is set
+pass e2e/trade.spec.ts:584:1 › PoE 2: the Log tab has the stat strip, a head per day and item art on rows
+pass e2e/trade.spec.ts:63:1 › the trade card lists offers with the stash spot, and its buttons send replies
+pass e2e/twice-corrupted.spec.ts:51:1 › twice corrupted: the chip and each such listing say so
+pass e2e/twice-corrupted.spec.ts:79:1 › the listings line up: counts keep a slot, corrupted tags share a width, coins share an edge
+pass e2e/ui-size.spec.ts:16:1 › UI size grows the price check window and the panel zoom together, never the root font
+pass e2e/ui-size.spec.ts:44:1 › The price check palette sizes that window
+pass e2e/ui-size.spec.ts:61:1 › Settings shows UI size first, with the part sizes folded under it
+pass e2e/valdo-map.spec.ts:178:1 › a Valdo map without the Void mod still shows the Void line, set No void
+pass e2e/valdo-map.spec.ts:18:1 › a Valdo map searches its reward and Void, and can pick another reward
+pass e2e/valdo-map.spec.ts:188:1 › "valdo headhunter" in Search opens a Valdo map price check for that reward
+pass e2e/valdo-map.spec.ts:85:1 › a Valdo map hides listings with a mod you skip, with no new search
+pass e2e/viscera-versions.spec.ts:19:1 › Maven's Orrery: hover and click a version to price it, and back
+pass e2e/watchers-eye.spec.ts:8:1 › an aura in Ctrl+Space opens the Watcher's Eye finder, and Price check searches the picked mods
+pass e2e/welcome.spec.ts:118:1 › players who updated get no welcome card
+pass e2e/welcome.spec.ts:127:1 › All tools counts what is new; pointing at a tool clears its seal; Net worth is there from the start
+pass e2e/welcome.spec.ts:158:1 › a fresh install has nothing new
+pass e2e/welcome.spec.ts:188:1 › a starter tool a fresh config already places is pinned at once
+pass e2e/welcome.spec.ts:197:1 › players who updated keep their rail as it was
+pass e2e/whats-new.spec.ts:108:3 › Show me on "run-timer-leave-out" opens Run timer on its tab
+pass e2e/whats-new.spec.ts:108:3 › Show me on "timeless-seeds" opens Jewel searcher on its tab
+pass e2e/whats-new.spec.ts:120:1 › Show me on the PoB builds import line opens its import box and flashes it
+pass e2e/whats-new.spec.ts:131:1 › Show me on a switched-off tool turns it on and opens the line's tab
+pass e2e/whats-new.spec.ts:140:1 › signed in to pathofexile.com, each Net worth line's Show me opens its tab
+pass e2e/whats-new.spec.ts:166:1 › Show me on the map cards line opens Ctrl+Space with a map typed
+pass e2e/whats-new.spec.ts:178:3 › Show me on "price-check-related-upgrades" opens a sample check with its side list flashed
+pass e2e/whats-new.spec.ts:178:3 › Show me on "price-check-unique-recipe" opens a sample check with its side list flashed
+pass e2e/whats-new.spec.ts:18:1 › players who update get a What's new icon in the dock; a hover lists the lines
+pass e2e/whats-new.spec.ts:190:1 › a line with nothing to show has no Show me, only dismiss
+pass e2e/whats-new.spec.ts:204:1 › Worth knowing: from the third day, one line for everyone; Show me runs it and it goes
+pass e2e/whats-new.spec.ts:225:1 › Worth knowing waits two days on a new install
+pass e2e/whats-new.spec.ts:28:1 › with the overlay open: Show me opens the tool, dismiss takes a line off, the last one takes the icon
+pass e2e/whats-new.spec.ts:60:1 › lines fold under their tool: one group open at a time, × on a heading dismisses the lot
+pass e2e/whats-new.spec.ts:97:1 › a fresh install gets no What's new icon, even before setup is finished
+pass e2e/wickerman-dock.spec.ts:8:1 › the Wickerman icon shows only where a boss drops a Viscera
+pass e2e/wickerman-window.spec.ts:5:1 › each Viscera row shows its mod for your level, every version on hover
+pass e2e/window-drag.spec.ts:12:3 › poe1: a dragged price check follows the cursor and lands where it was drawn
+pass e2e/window-drag.spec.ts:12:3 › poe2: a dragged price check follows the cursor and lands where it was drawn
+pass e2e/window-drag.spec.ts:79:5 › poe1: a price check from the inventory drags to every screen edge, the circle stays put
+pass e2e/window-drag.spec.ts:79:5 › poe1: a price check from the stash drags to every screen edge, the circle stays put
+pass e2e/window-drag.spec.ts:79:5 › poe2: a price check from the inventory drags to every screen edge, the circle stays put
+pass e2e/window-drag.spec.ts:79:5 › poe2: a price check from the stash drags to every screen edge, the circle stays put
+pass e2e/window-first-open.spec.ts:10:3 › poe1: a window is empty until opened, then keeps what you typed
+pass e2e/window-first-open.spec.ts:10:3 › poe2: a window is empty until opened, then keeps what you typed
+pass e2e/window-first-open.spec.ts:50:3 › poe1: Map mods is built while the overlay is idle, before it's opened
+pass e2e/window-first-open.spec.ts:50:3 › poe2: Map mods is built while the overlay is idle, before it's opened
+pass e2e/window-keys.spec.ts:18:3 › Settings opened just as the overlay saves stays open (poe1)
+pass e2e/window-keys.spec.ts:18:3 › Settings opened just as the overlay saves stays open (poe2)
+pass e2e/window-keys.spec.ts:39:1 › loot filter: Ctrl + Z and Ctrl + Y step a change back and forth
+pass e2e/window-keys.spec.ts:6:1 › Esc closes Settings
+pass e2e/window-menu-hide.spec.ts:6:1 › window menu: Hide window hides it, Undo brings it back
+pass e2e/worth-selling.spec.ts:13:1 › a holding falling all week shows under the Falling chip and in Ctrl+Space
+skip e2e/feel-pass.spec.ts:211:3 › poe1: the backdrop fades in with the price check and out when the game takes focus back
+skip e2e/feel-pass.spec.ts:211:3 › poe2: the backdrop fades in with the price check and out when the game takes focus back
+skip e2e/landing-highlights.spec.ts:1005:1 › market: a poe.ninja-style price list
+skip e2e/landing-highlights.spec.ts:1021:1 › on screen: the Wickerman window
+skip e2e/landing-highlights.spec.ts:1035:1 › on screen: the run timer and its timeline
+skip e2e/landing-highlights.spec.ts:1067:1 › price check: saved trade searches
+skip e2e/landing-highlights.spec.ts:1101:1 › market: stacked decks, counted from the log
+skip e2e/landing-highlights.spec.ts:1163:1 › profit: buys and sales from the trade history
+skip e2e/landing-highlights.spec.ts:1173:1 › profit: a strategy run, from its start to now
+skip e2e/landing-highlights.spec.ts:1186:1 › profit: every map timed, with stash reads between
+skip e2e/landing-highlights.spec.ts:1285:1 › filter: Alt+F on an unidentified unique
+skip e2e/landing-highlights.spec.ts:1315:1 › filter: the Loot tab, one Strictness for every drop
+skip e2e/landing-highlights.spec.ts:1324:1 › filter: currency by today's price
+skip e2e/landing-highlights.spec.ts:1335:1 › filter: the Gear page, bases ranked by slot
+skip e2e/landing-highlights.spec.ts:1346:1 › price check: poe.ninja's price first, on a card
+skip e2e/landing-highlights.spec.ts:1357:1 › answers: Vaal it? every corruption outcome, priced
+skip e2e/landing-highlights.spec.ts:1371:1 › answers: a div card stack against what it turns into
+skip e2e/landing-highlights.spec.ts:1383:1 › answers: a captured beast's Blood Altar recipes
+skip e2e/landing-highlights.spec.ts:1394:1 › answers: today's price against the same day last league
+skip e2e/landing-highlights.spec.ts:1427:1 › net worth: total, per hour, what changed and where it is
+skip e2e/landing-highlights.spec.ts:1483:1 › poe2: a ring against its listings, a listing's tooltip and the mod menu
+skip e2e/landing-highlights.spec.ts:1511:1 › poe2: Ctrl+Space, every omen by the craft it changes
+skip e2e/landing-highlights.spec.ts:1527:1 › poe2: the loot filter editor on our own PoE 2 filter
+skip e2e/landing-highlights.spec.ts:161:1 › price check: competing listings, each stat against yours
+skip e2e/landing-highlights.spec.ts:174:1 › price check: a listing's tooltip, tiers and rolls
+skip e2e/landing-highlights.spec.ts:223:1 › search: any price, now and a week ago
+skip e2e/landing-highlights.spec.ts:236:1 › search: tools and settings by name
+skip e2e/landing-highlights.spec.ts:246:1 › search: hover a result to see the item
+skip e2e/landing-highlights.spec.ts:264:1 › filter: Alt+F from the item to its rule
+skip e2e/landing-highlights.spec.ts:304:1 › pob: gear with an item tooltip, and the build's links
+skip e2e/landing-highlights.spec.ts:314:1 › pob: gems by level
+skip e2e/landing-highlights.spec.ts:333:1 › pob: the build in use, on one small icon
+skip e2e/landing-highlights.spec.ts:342:1 › pob: what each stage costs
+skip e2e/landing-highlights.spec.ts:451:1 › pob: the build against your own character
+skip e2e/landing-highlights.spec.ts:498:1 › pob: what changes at the next step
+skip e2e/landing-highlights.spec.ts:505:1 › pob: the passive tree in the overlay
+skip e2e/landing-highlights.spec.ts:524:1 › market: uniques worth disenchanting
+skip e2e/landing-highlights.spec.ts:546:1 › on screen: trade offers waiting
+skip e2e/landing-highlights.spec.ts:556:1 › on screen: the Expedition card knows who is here
+skip e2e/landing-highlights.spec.ts:644:3 › on screen: League mechanics folder, hl-mech-bestiary
+skip e2e/landing-highlights.spec.ts:644:3 › on screen: League mechanics folder, hl-mech-blight
+skip e2e/landing-highlights.spec.ts:644:3 › on screen: League mechanics folder, hl-mech-delirium
+skip e2e/landing-highlights.spec.ts:644:3 › on screen: League mechanics folder, hl-mech-delve
+skip e2e/landing-highlights.spec.ts:644:3 › on screen: League mechanics folder, hl-mech-harvest
+skip e2e/landing-highlights.spec.ts:659:1 › on screen: League mechanics folder, Ritual omens
+skip e2e/landing-highlights.spec.ts:673:1 › on screen: the campaign chip and its card
+skip e2e/landing-highlights.spec.ts:686:1 › on screen: today's lab stays one hover away
+skip e2e/landing-highlights.spec.ts:709:1 › on screen: challenges, your count and what is next
+skip e2e/landing-highlights.spec.ts:732:1 › market: Divine Font gem values
+skip e2e/landing-highlights.spec.ts:746:1 › regex: the maker writes the stash search
+skip e2e/landing-highlights.spec.ts:753:1 › regex: the clipboard of saved searches
+skip e2e/landing-highlights.spec.ts:772:1 › maps: essence scan says whether to corrupt
+skip e2e/landing-highlights.spec.ts:801:1 › maps: atlas strategies keep tree, scarabs and regex together
+skip e2e/landing-highlights.spec.ts:832:1 › on screen: Betrayal, the slots worth having
+skip e2e/landing-highlights.spec.ts:847:1 › setup: pick how you play
+skip e2e/landing-highlights.spec.ts:864:1 › price check: right-click a mod for its menu
+skip e2e/landing-highlights.spec.ts:882:1 › price check: socket colour tiles
+skip e2e/landing-highlights.spec.ts:947:1 › price check: a gem's other versions, priced
+skip e2e/landing-highlights.spec.ts:993:1 › search: anoints, crafts and recipes
+skip e2e/landing-scenes.spec.ts:112:1 › poe1: Blight and Harvest in the League mechanics window
+skip e2e/landing-scenes.spec.ts:127:3 › poe1: the run timer in the middle of a run
+skip e2e/landing-scenes.spec.ts:127:3 › poe2: the run timer in the middle of a run
+skip e2e/landing-scenes.spec.ts:152:1 › poe2: an evening of maps in Map history
+skip e2e/landing-scenes.spec.ts:179:1 › poe2: the campaign guide a few zones in
+skip e2e/landing-scenes.spec.ts:196:1 › poe1: an unidentified jewel, one of many
+skip e2e/landing-scenes.spec.ts:237:3 › poe1: the Travel button on a listing
+skip e2e/landing-scenes.spec.ts:237:3 › poe2: the Travel button on a listing
+skip e2e/landing-scenes.spec.ts:267:3 › poe1: the trade log after a few evenings
+skip e2e/landing-scenes.spec.ts:267:3 › poe2: the trade log after a few evenings
+skip e2e/landing-scenes.spec.ts:294:1 › poe2: a build's loot filter rules, the build in use
+skip e2e/landing-scenes.spec.ts:315:1 › poe2: Boss runs, a boss opened
+skip e2e/landing-scenes.spec.ts:327:1 › poe2: a normal amulet lists its uniques
+skip e2e/landing-scenes.spec.ts:352:1 › poe2: Net worth and Listed from the public tabs
+skip e2e/landing-scenes.spec.ts:478:1 › poe2: the Genesis Tree's mods for a ring
+skip e2e/landing-scenes.spec.ts:495:1 › poe2: an omen beside the others for its craft
+skip e2e/landing-scenes.spec.ts:512:1 › poe2: Ritual and Expedition in the League mechanics window
+skip e2e/landing-scenes.spec.ts:528:1 › poe2: Strictness on the dock card
+skip e2e/landing-scenes.spec.ts:547:1 › poe2: why a rare base shows, from Alt+F
+skip e2e/landing-scenes.spec.ts:572:1 › poe2: a build's cost
+skip e2e/landing-scenes.spec.ts:591:1 › poe1: a build's loot filter rules, the build in use
+skip e2e/landing-scenes.spec.ts:614:1 › poe1: Your listings at Faustus, the ones that sat too long marked
+skip e2e/landing-scenes.spec.ts:657:3 › poe1: a build's gems, by where each comes from
+skip e2e/landing-scenes.spec.ts:657:3 › poe2: a build's gems, by where each comes from
+skip e2e/landing-scenes.spec.ts:67:3 › poe1: a pinned price check over the game
+skip e2e/landing-scenes.spec.ts:67:3 › poe2: a pinned price check over the game
+skip e2e/landing-scenes.spec.ts:693:1 › poe2: the mods behind a total
+skip e2e/landing-scenes.spec.ts:706:1 › poe2: a catalyst in a roll
+skip e2e/landing-scenes.spec.ts:720:3 › poe1: the Craft log of a few steps
+skip e2e/landing-scenes.spec.ts:720:3 › poe2: the Craft log of a few steps
+skip e2e/landing-scenes.spec.ts:748:1 › poe1: the Market map with a day of trade
+skip e2e/landing-scenes.spec.ts:796:1 › poe1: an atlas strategy, its tree, setup and what its runs earned
+skip e2e/landing-scenes.spec.ts:88:1 › poe1: a map's mods rated for a build
+skip e2e/landing-shots.spec.ts:144:1 › tour: boss runs, every boss priced by its drops
+skip e2e/landing-shots.spec.ts:180:1 › readme banner
+skip e2e/landing-shots.spec.ts:97:1 › tour: market movers, with the item under the cursor
+skip e2e/landing-website.spec.ts:118:3 › poe1: Quick search, query by query
+skip e2e/landing-website.spec.ts:118:3 › poe2: Quick search, query by query
+skip e2e/landing-website.spec.ts:155:1 › poe2: windows other specs only show in PoE 1
+skip e2e/landing-website.spec.ts:200:1 › poe2: All tools
+skip e2e/landing-website.spec.ts:207:1 › poe2: a currency's own look, from Alt+F
+skip e2e/landing-website.spec.ts:236:1 › poe2: the Market, its map and an item's menu
+skip e2e/landing-website.spec.ts:263:1 › poe2: a waystone's mods rated with Alt+M
+skip e2e/landing-website.spec.ts:271:1 › poe2: first start
+skip e2e/landing-website.spec.ts:37:3 › poe1: the loot filter editor, page by page
+skip e2e/landing-website.spec.ts:37:3 › poe2: the loot filter editor, page by page
+skip e2e/launch-toast.spec.ts:7:1 › the launch toast names the overlay key and version, never takes the mouse and leaves on its own
+skip e2e/native-first-open.spec.ts:30:3 › every tool saved bare fills in at the next start (poe1)
+skip e2e/native-first-open.spec.ts:30:3 › every tool saved bare fills in at the next start (poe2)
+skip e2e/native-first-open.spec.ts:71:3 › a tool opened from the dock for the first time keeps drawing (poe1)
+skip e2e/native-first-open.spec.ts:71:3 › a tool opened from the dock for the first time keeps drawing (poe2)
+skip e2e/native-opens-itself.spec.ts:106:3 › a tool opened from another, and Settings, say so too (poe1)
+skip e2e/native-opens-itself.spec.ts:106:3 › a tool opened from another, and Settings, say so too (poe2)
+skip e2e/native-opens-itself.spec.ts:76:3 › keys and items open their tool in a hidden page, and it says so (poe1)
+skip e2e/native-opens-itself.spec.ts:76:3 › keys and items open their tool in a hidden page, and it says so (poe2)
+skip e2e/native-scan-results.spec.ts:30:1 › PoE 1: a big hit goes to the native app, and the page draws none
+skip e2e/native-scan-results.spec.ts:53:1 › PoE 1: with the popup off the native app hears nothing
+skip e2e/native-scan-results.spec.ts:61:1 › PoE 1: today's app draws the popup itself and sends nothing
+skip e2e/native-scan-results.spec.ts:68:1 › PoE 2: a read the native app started shows as Read once, and the page leaves it running
+skip e2e/native-settings.spec.ts:104:3 › Escape puts Settings away with the overlay, and it's back with it (poe1)
+skip e2e/native-settings.spec.ts:104:3 › Escape puts Settings away with the overlay, and it's back with it (poe2)
+skip e2e/native-settings.spec.ts:124:3 › a tool opened from the dock takes Settings' place (poe1)
+skip e2e/native-settings.spec.ts:124:3 › a tool opened from the dock takes Settings' place (poe2)
+skip e2e/native-settings.spec.ts:136:3 › today's app: settings from another page close Settings, and it is saved closed (poe1)
+skip e2e/native-settings.spec.ts:136:3 › today's app: settings from another page close Settings, and it is saved closed (poe2)
+skip e2e/native-settings.spec.ts:44:3 › the first click opens Settings, and both sides know (poe1)
+skip e2e/native-settings.spec.ts:44:3 › the first click opens Settings, and both sides know (poe2)
+skip e2e/native-settings.spec.ts:66:3 › Settings clicked before the page is ready opens with it (poe1)
+skip e2e/native-settings.spec.ts:66:3 › Settings clicked before the page is ready opens with it (poe2)
+skip e2e/native-settings.spec.ts:75:3 › another setting changing leaves Settings open, with the edits in it (poe1)
+skip e2e/native-settings.spec.ts:75:3 › another setting changing leaves Settings open, with the edits in it (poe2)
+skip e2e/native-setup.spec.ts:154:5 › first start, set up for poe1 with poe1 running, and the next start has it all
+skip e2e/native-setup.spec.ts:154:5 › first start, set up for poe1 with poe2 running, and the next start has it all
+skip e2e/native-setup.spec.ts:154:5 › first start, set up for poe2 with poe1 running, and the next start has it all
+skip e2e/native-setup.spec.ts:154:5 › first start, set up for poe2 with poe2 running, and the next start has it all
+skip e2e/native-setup.spec.ts:178:3 › what is changed in Settings reaches the native parts, and stays (poe1)
+skip e2e/native-setup.spec.ts:178:3 › what is changed in Settings reaches the native parts, and stays (poe2)
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 1: alert-live-search
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 1: market
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 1: other-tool-windows
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 1: other-tool-windows/campaign
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 1: path-of-building-files
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 1: poe-1-tool-windows
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 1: regex-and-search-tools
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 1: save-from-poe-re
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 1: stacked-decks
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 1: tool-data
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 2: alert-live-search
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 2: market
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 2: other-tool-windows
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 2: other-tool-windows/campaign
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 2: path-of-building-files
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 2: regex-and-search-tools
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 2: save-from-poe-re
+skip e2e/native-windows-parts.spec.ts:217:9 › PoE 2: tool-data
+skip e2e/price-check-unid-guess-poe2.spec.ts:132:1 › art that shows no belt clearly: the list, no best match
+skip e2e/price-check-unid-guess-poe2.spec.ts:96:1 › a two-cell belt: the one its art shows is first, highlighted, and not picked
+skip e2e/price-check-unid-guess.spec.ts:175:1 › art that names no unique (a chat link): the picker, no best match
+skip e2e/price-check-unid-guess.spec.ts:83:1 › the art puts its unique first, highlighted: nothing is picked until a click, and Change picks another
+skip e2e/price-check-unid-ring.spec.ts:53:5 › poe1: an unidentified Original Sin in a chat link: nothing highlighted, not picked
+skip e2e/price-check-unid-ring.spec.ts:53:5 › poe1: an unidentified Original Sin in a slot: first and highlighted, not picked
+skip e2e/price-check-unid-ring.spec.ts:53:5 › poe2: an unidentified Original Sin in a chat link: nothing highlighted, not picked
+skip e2e/price-check-unid-ring.spec.ts:53:5 › poe2: an unidentified Original Sin in a slot: first and highlighted, not picked
+skip e2e/trade-allowance.spec.ts:31:1 › PoE 1: the price check bar past half, its card by tool and item type, and a lockout that says why
+skip e2e/trade-allowance.spec.ts:83:1 › PoE 2: Exclude a stash sync type and Pause sync from the card; the Net worth meter
+skip e2e/welcome.spec.ts:105:1 › PoE 2: Try it opens search on Mageblood, from PoE 2's own data
+skip e2e/welcome.spec.ts:12:1 › first open after setup: the welcome card, then the rail names its buttons
+skip e2e/welcome.spec.ts:166:1 › a fresh install starts with tools on the rail, loaded only once clicked
+skip e2e/welcome.spec.ts:51:1 › opening a tool puts the welcome card away
+skip e2e/welcome.spec.ts:64:1 › the welcome card's Try it opens search on a real query
+skip e2e/welcome.spec.ts:79:1 › PoE 2: the welcome card names only what runs in PoE 2, then the rail names its buttons
+      - waiting for getByText('Toolkit panels hidden')

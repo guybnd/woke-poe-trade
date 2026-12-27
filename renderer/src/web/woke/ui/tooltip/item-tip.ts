@@ -4,6 +4,7 @@
 //
 // `type` is the poe.ninja row type; leave it out and it's worked out from the
 // name. The text loads from public/data/tips on the first hover.
+import { afterRest, isHovered } from '../app-hover'
 import { statLines } from '../../shared/stat-lines'
 import type { ObjectDirective } from 'vue'
 import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
@@ -70,9 +71,12 @@ const loading = new Map<keyof TipPack, Promise<void>>()
 // woke: newer tooltips downloaded: read them on the next hover.
 // A read still running from before is dropped, not kept.
 let generation = 0
+// Kinds of item whose files are in, or on their way.
+const begun = new Set<string>()
 onSharedDataChange(() => {
   generation++
   loading.clear()
+  begun.clear()
   for (const key of Object.keys(pack)) Reflect.deleteProperty(pack, key)
 })
 
@@ -492,7 +496,7 @@ function reshow () {
   stale = null
   // :hover is the browser's own: it clears when the pointer leaves the window
   // or the row slides away from under it.
-  if (el && el === hovered && document.hasFocus() && el.offsetParent !== null && el.matches(':hover')) enter(el)
+  if (el && el === hovered && document.hasFocus() && el.offsetParent !== null && isHovered(el)) enter(el)
 }
 
 // A row closed while the pointer is still on it (hidden, re-sorted, right-clicked)
@@ -516,7 +520,7 @@ function watchHovered () {
   watch = setInterval(() => {
     const el = hovered
     if (!el) { clearInterval(watch); return }
-    if (!el.isConnected || el.offsetParent === null || !el.matches(':hover')) leave()
+    if (!el.isConnected || el.offsetParent === null || !isHovered(el)) leave()
   }, 400)
 }
 
@@ -535,10 +539,16 @@ function enter (el: HTMLElement) {
   // Its right-click opens the item's menu: the tooltip's key line says so.
   const opts = { menu: menuOwner(el) != null }
   if (own) {
-    timer = setTimeout(() => { if (mine === seq && el.isConnected) showTipAt(el, own, opts) }, wait)
+    timer = afterRest(() => { if (mine === seq && el.isConnected) showTipAt(el, own, opts) }, wait)
     return
   }
-  timer = setTimeout(() => {
+  // The first of its kind reads its files while the mouse comes to rest.
+  const kind = ref.type ?? kindOfName(ref.name)
+  if (!begun.has(kind)) {
+    begun.add(kind)
+    tipFor(ref).catch(() => {})
+  }
+  timer = afterRest(() => {
     tipFor(ref).then(({ model, market, uniques, effects }) => {
       if (mine !== seq || !el.isConnected) return
       const note = ref.note ? [ref.note.split('\n').map(text => [{ text, tone: 'dim' as const }])] : []
@@ -689,7 +699,7 @@ function menuOwner (target: EventTarget | null): HTMLElement | null {
  *  (a trade listing's): shown at `el` once loaded, if the pointer is still on it. */
 export async function showRefTipAt (el: HTMLElement, ref: ItemTipRef): Promise<void> {
   const { model, market } = await tipFor(ref)
-  if (!model || !el.isConnected || !el.matches(':hover')) return
+  if (!model || !el.isConnected || !isHovered(el)) return
   showTipAt(el, { kind: 'lookup', model, market })
 }
 

@@ -91,17 +91,17 @@ describe('PoE 2 property columns on real listings', () => {
     const l = LISTINGS.find(x => x.name === name)!
     return pickStatColumns(preset.stats).map(c => `${c.label} ${formatStatValue(listingStatValue(l, c, item.category), c)}`)
   }
-  it('a waystone shows Rarity, Pack and Drop Chance by default', () => {
+  it('a waystone with 8 mods shows Rarity, Pack, Drop Chance and Mods by default', () => {
     const { item, preset } = presetOf('poe2/RareWaystoneT15Corrupted.txt')
-    expect(pickStatColumns(preset.stats).map(c => [c.label, c.yours])).toEqual([['Rarity', 56], ['Pack', 15], ['Drop', 125]])
-    expect(row('Secluded Choice', preset, item)).toEqual(['Rarity 27', 'Pack 17', 'Drop 95'])
+    expect(pickStatColumns(preset.stats).map(c => [c.label, c.yours])).toEqual([['Rarity', 56], ['Pack', 15], ['Drop', 125], ['Mods', 8]])
+    expect(row('Secluded Choice', preset, item)).toEqual(['Rarity 27', 'Pack 17', 'Drop 95', 'Mods –'])
   })
   it('Monster Rarity, Monster Effectiveness and Revives get theirs when ticked', () => {
     const { item, preset } = presetOf('poe2/RareWaystoneT15Corrupted.txt')
     for (const f of preset.stats) if (!f.group && f.tradeId[0].startsWith('item.map_')) f.disabled = false
-    expect(row('Secluded Choice', preset, item)).toEqual(['Rarity 27', 'Pack 17', 'Drop 95', 'Rares 19', 'Effect 16'])
+    expect(row('Secluded Choice', preset, item)).toEqual(['Rarity 27', 'Pack 17', 'Drop 95', 'Rares 19', 'Effect 16', 'Mods –'])
     // A listing without Monster Rarity: the usual empty mark.
-    expect(row('Mystic Control', preset, item)).toEqual(['Rarity 39', 'Pack 7', 'Drop 85', 'Rares –', 'Effect 26'])
+    expect(row('Mystic Control', preset, item)).toEqual(['Rarity 39', 'Pack 7', 'Drop 85', 'Rares –', 'Effect 26', 'Mods –'])
     // This copy has Revives, and the older "Rare Monsters" wording.
     const old = presetOf('poe2/RareMap.txt')
     for (const f of old.preset.stats) if (!f.group && f.tradeId[0].startsWith('item.map_')) f.disabled = false

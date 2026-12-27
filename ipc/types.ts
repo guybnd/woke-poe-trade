@@ -102,6 +102,7 @@ export type IpcEvent =
   IpcWokeEvent |
   IpcWokePanelKeys |
   IpcWokeHoverZones |
+  IpcWokeDock |
   IpcWokeHover |
   IpcWokeHoverClick |
   IpcWokeHoverContext
@@ -157,6 +158,12 @@ type IpcSaveConfig =
     isTemporary: boolean
     // woke: write it without telling the page, which would swap its config.
     quiet?: boolean
+    // woke: the settings this copy was made from: what this page last loaded,
+    // saved or was sent. Null: it had none. Main keeps what others changed since.
+    had: string | null
+    // woke: those settings as the page held them before anyone changed something,
+    // when that's another text: brought to today's shape, with its own defaults.
+    from?: string
   }>
 
 // woke: the app is quitting: write anything not saved yet, then answer.
@@ -191,6 +198,8 @@ type IpcItemText =
     focusOverlay: boolean
     // woke: asked for from inside the overlay, so it wants live listings.
     live?: boolean
+    // woke: the listing of yours it is for (Net worth's Reprice), for the native price check.
+    listing?: string
     // woke: how long after the key press this was sent; the window's fade-in ends in time for it.
     pressedMs?: number
   }>
@@ -271,8 +280,57 @@ type IpcWokePanelKeys =
   Event<'OVERLAY->MAIN::woke-panel-keys', { keys: string[] }> |
   Event<'MAIN->OVERLAY::woke-panel-key', { key: string }>
 
+// To the native app only: what the page finds and the app draws over the game.
+// null: the big-hit popup goes (the sample from "Place the big-hit popup" is over).
+export interface DeckHit {
+  name: string
+  art: string | null
+  chaos: number
+  // Which card of the session it was.
+  deck: number
+  // The session's result in chaos, null when it can't be told.
+  result: number | null
+  // As the popup writes them.
+  chaosText: string
+  resultText: string
+  // Stays until null comes or another hit; a real one goes after 6 s.
+  sample: boolean
+}
+// A build or an atlas strategy on the game's own tree. Its places are the
+// tree's, `view` says where the tree is on the game's picture. The app moves it
+// along with a drag by itself (the scan's `move` and `hide`).
+export interface TreeMarks {
+  view: { zoom: number, ox: number, oy: number, width: number, height: number }
+  // Drawn in this order.
+  strokes: TreeStroke[]
+  note: TreeNote
+}
+export interface TreeStroke {
+  colour: string
+  // Straight: ax, ay, bx, by. Along an orbit: cx, cy, r, from, to (radians).
+  lines?: number[][]
+  // Around nodes: x, y, r.
+  rings?: number[][]
+  // Half as thick again.
+  bold?: boolean
+  // With a cross in each ring.
+  cross?: boolean
+}
+export interface TreeNote {
+  // How far down the screen, as a share.
+  top: number
+  line: Array<{ text: string, colour?: string }>
+  under: Array<{ text: string, colour: string }>
+  underBold: boolean
+}
+type IpcWokeDock =
+  Event<'OVERLAY->MAIN::woke-dock', { kind: 'deck-hit', hit: DeckHit | null } | { kind: 'tree-marks', of: 'build' | 'atlas', marks: TreeMarks | null } | { kind: 'essence-labels', labels: Array<{ lines: string[], at: { x: number, y: number } }> }>
+
 type IpcWokeHoverZones =
   Event<'OVERLAY->MAIN::woke-open-overlay', undefined> |
+  // The native app's dock (spike/native): what the icons show, and what was clicked there.
+  Event<'OVERLAY->MAIN::woke-dock', unknown> |
+  Event<'MAIN->OVERLAY::woke-dock', { do: string, id?: string, arg?: string, on?: boolean, key?: string, n?: number, at?: number[] }> |
   Event<'OVERLAY->MAIN::woke-hover-zones', {
     // Replaces all zones owned by `owner`. Rects in CSS pixels, screen space.
     owner: string

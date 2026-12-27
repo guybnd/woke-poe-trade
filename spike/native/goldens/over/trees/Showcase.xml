@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding>
+	<Build level="72" targetVersion="3_0" className="Witch" ascendClassName="Elementalist" mainSocketGroup="1"/>
+	<Skills activeSkillSet="1">
+		<SkillSet id="1" title="Act 1">
+			<Skill enabled="true" label="" slot="Body Armour">
+				<Gem nameSpec="Arc" gemId="Metadata/Items/Gems/SkillGemArc" skillId="Arc" level="20" quality="20" enabled="true"/>
+				<Gem nameSpec="Added Fire Damage" gemId="Metadata/Items/Gems/SupportGemAddedFireDamage" skillId="SupportAddedFireDamage" level="20" quality="0" enabled="true"/>
+				<Gem nameSpec="Faster Attacks" gemId="Metadata/Items/Gems/SupportGemFasterAttacks" skillId="SupportFasterAttacks" level="1" quality="0" enabled="true"/>
+				<Gem nameSpec="Controlled Destruction" gemId="Metadata/Items/Gems/SupportGemControlledDestruction" skillId="SupportControlledDestruction" level="1" quality="0" enabled="false"/>
+			</Skill>
+			<Skill enabled="true" label="Utility" slot="Boots">
+				<Gem nameSpec="Portal" gemId="Metadata/Items/Gems/SkillGemPortal" skillId="Portal" level="1" quality="0" enabled="true"/>
+				<Gem nameSpec="Vaal Grace" gemId="Metadata/Items/Gems/SkillGemVaalGrace" skillId="VaalGrace" level="1" quality="0" enabled="true"/>
+			</Skill>
+		</SkillSet>
+	</Skills>
+	<Items activeItemSet="1">
+		<Item id="1">
+			Rarity: RARE
+Dread Shell
+Vaal Regalia
+Crusader Item
+Hunter Item
+Item Level: 86
+Quality: 20
+Energy Shield: 412
+Sockets: B-B-B-R-G-W
+LevelReq: 68
+Implicits: 1
++12% to Lightning Resistance
+{crafted}+40 to maximum Energy Shield
+{fractured}82% increased Energy Shield
++62 to maximum Life
++30% to Fire Resistance
+Corrupted
+			<ModRange range="0.5" id="1"/>
+		</Item>
+		<Item id="2">
+			Rarity: UNIQUE
+Kaom&apos;s Binding
+Heavy Belt
+Item Level: 80
+LevelReq: 8
+Implicits: 1
++25 to Strength
++30 to Strength
+10% chance to Avoid being Stunned
+		</Item>
+		<Item id="3">
+			Rarity: MAGIC
+Seething Divine Life Flask of Staunching
+Item Level: 84
+Quality: 20
+Implicits: 0
+Instant Recovery when on Low Life
+Grants Immunity to Bleeding
+		</Item>
+		<Item id="4">
+			Rarity: NORMAL
+Sapphire Ring
+Implicits: 1
++20% to Cold Resistance
+		</Item>
+		<ItemSet id="1" title="Default">
+			<Slot name="Body Armour" itemId="1"/>
+			<Slot name="Belt" itemId="2"/>
+			<Slot name="Flask 1" itemId="3"/>
+			<Slot name="Ring 1" itemId="4"/>
+		</ItemSet>
+	</Items>
+	<Notes>^xFF5555Fire^7 first, then ^x55FFFFcold^7.
+^0Black reads as plain text.</Notes>
+	<Tree activeSpec="1">
+		<Spec title="Endgame" classId="4" ascendClassId="0" nodes="47389,39725,42911,5612,63649,24377,40867,39211,35568,49806,56803,476,48513,59718,50306,6580,62694,24865,30691,34009,51856,45227,19711,11651,48807,6741,34031,50515,56920,8904,28498,42086,43374,12236,50360,18302,43412,20010,17201,60529,8410,50041,5408,58214,24641,28265,30155,25933,14056,17818,40841,23199,57257,25324,29933,49109,43303,56001,27605,56370,16245,49407,49167,35756,24544,20402,27422,2355,31080,40907,22703,49178,64816,46730,49538,54776,48438,30842,34666,23471,10808,36704,55392,17383,22423,29185,36222,34191,17020,25355,8566,34510,930,63139,56589,11497,29359,39085,51976,3009,25456,60002,47030,487,34601,11700,36945,47785,18025,34400,53292,13498,11568,13273,19782,1325,21435,36972,11859,6139,1340,54862,2599,64226,23834,12033,53558,49412,50340,16380,15451,30733,28475,34959,27140,3469,15027,5237,40287,23237,36874,53002,9171,54872,55085,14813,4565,58803,52632,33582,34284,42720,48823,29089,13231,15837,53882,61306,43787,26365"><URL>https://www.pathofexile.com/passive-skill-tree/AAAA</URL></Spec>
+	</Tree>
+</PathOfBuilding>

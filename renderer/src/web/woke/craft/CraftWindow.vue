@@ -194,7 +194,7 @@
                         v-if="r.state === 'on'"
                         class="w-num"
                         :class="[$style.onNote, removable(r) && css.canRemove]"
-                        :title="removable(r) ? 'Click to remove it from the item' : r.onMod?.fractured ? 'Fractured: it stays on the item' : undefined"
+                        :title="removable(r) ? 'Click to remove it from the item' : undefined"
                         data-craft-on-note
                         :data-craft-remove="removable(r) ? '' : undefined"
                         @click="removable(r) && removeRowMod(r, $event)"><span :class="css.onWord">on item</span><span v-if="removable(r)" :class="css.rmWord"><i class="fas fa-xmark" /> remove</span></span>
@@ -297,11 +297,11 @@
               <WIcon :item="fx.name" size="lg" fallback="fas fa-coins" title="" />
             </div>
             <div v-if="menu" :class="$style.menu" :style="{ left: `${menu.x}px`, top: `${menu.y}px` }" data-craft-menu @click.stop @contextmenu.prevent.stop>
-              <div :class="$style.menuHead"><CraftText :text="menu.mod.lines.map(cleanLine).join(' / ')" /></div>
+              <div :class="$style.menuHead"><CraftText :text="menu.title" /></div>
               <button :class="$style.menuItem" data-craft-menu-remove @click="editMod('remove')">Remove it</button>
-              <button :class="$style.menuItem" data-craft-menu-fracture @click="editMod('fracture')">{{ menu.mod.fractured ? 'Unfracture it' : 'Fracture it (keeps it through rerolls)' }}</button>
-              <button :class="$style.menuItem" data-craft-menu-reroll @click="editMod('reroll')">Reroll its numbers</button>
-              <button :class="$style.menuItem" @click="editMod('max')">Best roll of its tier</button>
+              <button v-if="menu.locks" :class="$style.menuItem" data-craft-menu-fracture @click="editMod('fracture')">{{ menu.mod.fractured ? 'Remove the fracture' : 'Fracture it (keeps it through rerolls)' }}</button>
+              <button v-if="menu.turns" :class="$style.menuItem" data-craft-menu-reroll @click="editMod('reroll')">Reroll its numbers</button>
+              <button v-if="menu.turns" :class="$style.menuItem" @click="editMod('max')">Best roll of its tier</button>
               <div v-if="menu.tiers.length > 1" :class="$style.menuTiers">
                 <span class="w-dim" :class="css.small">Tier:</span>
                 <button
@@ -372,7 +372,7 @@ import { flip, isShut, shut } from './folds'
 import { useCraftKeys } from './keys'
 import { LEFT_MIN, MAIN_MIN, useLeftColumn } from './left-column'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
-import { rollDragBusy } from './rolls'
+import { rollDragBusy, rollsOf, withRange } from './rolls'
 import css from './craft-lists.module.css'
 
 const props = defineProps<{ config: CraftWidget, press: CraftPress | null }>()
@@ -823,16 +823,31 @@ function focusMod (m: ItemMod) {
   setTimeout(() => { if (flash.value === row.key) flash.value = null }, 1400)
   nextTick(() => document.querySelector(`[data-craft-key="${CSS.escape(row.key)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
 }
-const menu = shallowRef<{ x: number, y: number, mod: ItemMod, tiers: CraftMod[] } | null>(null)
+const menu = shallowRef<{ x: number, y: number, mod: ItemMod, tiers: CraftMod[], title: string, locks: boolean, turns: boolean } | null>(null)
 function openMenu (m: ItemMod, e: MouseEvent) {
   const i = item.value
   const p = pool.value
-  if (!i || !p || !m.mod) return
+  // A unique's own are what it is.
+  if (!i || !p || m.unique) return
   held.value = false
-  const tpl = template(m.mod.text)
-  const tiers = p.mods.filter(x => x.gen === m.gen && x.family === m.mod!.family && template(x.text) === tpl && x.level <= i.itemLevel).sort((a, b) => a.tier - b.tier)
+  // One the lists don't know (an essence's, a new one) has no tiers.
+  const own = m.mod
+  const tpl = own ? template(own.text) : ''
+  const tiers = own ? p.mods.filter(x => x.gen === m.gen && x.family === own.family && template(x.text) === tpl && x.level <= i.itemLevel).sort((a, b) => a.tier - b.tier) : []
+  // A mark, or one not revealed yet, has nothing to change.
+  const empty = m.unrevealed || (!!m.mark && m.mark.kind !== 'upgrade')
+  const title = m.unrevealed ? `Unrevealed Desecrated ${m.gen === 'prefix' ? 'Prefix' : 'Suffix'}` : empty ? markLabel(m) : m.lines.map(cleanLine).join(' / ')
   const s = scale()
-  menu.value = { x: Math.min(e.clientX / s, window.innerWidth / s - 300), y: Math.min(e.clientY / s, window.innerHeight / s - 220), mod: m, tiers }
+  menu.value = {
+    x: Math.min(e.clientX / s, window.innerWidth / s - 300),
+    y: Math.min(e.clientY / s, window.innerHeight / s - 220),
+    mod: m,
+    tiers,
+    title,
+    // "Desecrated Modifiers cannot be Fractured" (keywords.json).
+    locks: !empty && (m.fractured || !m.desecrated),
+    turns: !empty && (!!own || m.lines.some(l => rollsOf(withRange(l)).length > 0))
+  }
 }
 function editMod (how: ModEdit, tier?: CraftMod) {
   const m = menu.value?.mod
@@ -1209,8 +1224,8 @@ function rowClick (r: ModRow) {
   else if (addable(r)) addMod(r.mod ?? r.tiers.find(t => !t.tooHigh)!.mod)
 }
 // A mod on the item comes off by hand from its row, as the card's right-click
-// Remove does; a fractured one stays, as in the game.
-const removable = (r: ModRow) => r.state === 'on' && !!r.onMod && !r.onMod.fractured && !!item.value?.mods.includes(r.onMod)
+// Remove does, a fractured one too: it's locked for currency, not for you.
+const removable = (r: ModRow) => r.state === 'on' && !!r.onMod && !!item.value?.mods.includes(r.onMod)
 function removeRowMod (r: ModRow, e: MouseEvent) {
   e.stopPropagation()
   if (item.value && r.onMod && removable(r)) push(removeStep(item.value, r.onMod))

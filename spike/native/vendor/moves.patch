@@ -1,0 +1,2288 @@
+diff --git a/spike/native/vendor/gpui/src/bars.rs b/spike/native/vendor/gpui/src/bars.rs
+index 53a837f3f..7857321a0 100644
+--- a/spike/native/vendor/gpui/src/bars.rs
++++ b/spike/native/vendor/gpui/src/bars.rs
+@@ -15,7 +15,7 @@ use std::rc::Rc;
+ pub trait ScrollBars {
+     /// How wide it is, and how much less room there is beside it.
+     fn width(&self) -> Pixels;
+-    /// `lit`: the mouse is on the thumb, or holds it.
++    /// `lit`: the mouse is on the thumb, or holds it. The thumb is painted in [`Window::with_thumb`].
+     fn paint(&self, bar: Bounds<Pixels>, thumb: Bounds<Pixels>, lit: bool, window: &mut Window);
+ }
+ thread_local! { static NOW: RefCell<Option<Rc<dyn ScrollBars>>> = const { RefCell::new(None) }; }
+@@ -167,7 +167,7 @@ impl Bar {
+         Bar { bars, hitbox, most, held: state.held.clone() }
+     }
+     /// `at`: how far down it is. `go` scrolls it to there.
+-    pub fn paint(self, at: Pixels, go: impl Fn(Pixels) + 'static, window: &mut Window) {
++    pub fn paint(self, at: Pixels, glided: Option<&crate::wheel::Glided>, go: impl Fn(Pixels) + 'static, window: &mut Window) {
+         let (bar, most) = (self.hitbox.bounds, f32::from(self.most));
+         let high = f32::from(bar.size.height);
+         if high < 1. || most <= 0. {
+@@ -177,7 +177,9 @@ impl Bar {
+         let thumb = Bounds::new(point(bar.left(), bar.top() + px(down)), size(bar.size.width, px(long)));
+         let on = move |window: &Window, hitbox: &Hitbox| hitbox.is_hovered(window) && thumb.contains(&window.mouse_position());
+         let lit = self.held.get().is_some() || on(window, &self.hitbox);
++        window.thumb = glided.map(|g| g.along((high - long) / most));
+         self.bars.paint(bar, thumb, lit, window);
++        window.thumb = None;
+         window.set_cursor_style(crate::CursorStyle::Arrow, &self.hitbox);
+         let to = Rc::new(move |y: Pixels, grab: Pixels, window: &mut Window| {
+             let part = f32::from(y - grab - bar.top()) / (high - long).max(1.);
+diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
+index 6b7dc3e81..e24829ad7 100644
+--- a/spike/native/vendor/gpui/src/elements/div.rs
++++ b/spike/native/vendor/gpui/src/elements/div.rs
+@@ -2183,6 +2183,7 @@ impl Element for Div {
+             .as_mut()
+             .map(|provider| provider.provide(window, cx));
+ 
++        let all_high = self.interactivity.content_size.height;
+         window.with_image_cache(image_cache, |window| {
+             self.interactivity.paint(
+                 global_id,
+@@ -2197,9 +2198,11 @@ impl Element for Div {
+                         return;
+                     }
+ 
++                    let (heads, begun) = window.boxes_begin();
+                     for child in &mut self.children {
+                         child.paint(window, cx);
+                     }
++                    window.box_ends(heads, begun, bounds, (style.overflow.y == Overflow::Scroll).then_some(all_high));
+                 },
+             )
+         });
+@@ -2274,6 +2277,8 @@ pub struct Interactivity {
+     pub(crate) mouse_exit_listeners: Vec<MouseExitListener>,
+     pub(crate) file_drop_exit_listeners: Vec<FileDropExitListener>,
+     pub(crate) bar: Option<crate::bars::Bar>,
++    /// It's on its way to where it was scrolled.
++    pub(crate) glided: Option<crate::wheel::Glided>,
+     pub(crate) scroll_listeners: Vec<ScrollListener>,
+     pub(crate) pinch_listeners: Vec<PinchListener>,
+     pub(crate) back_gesture_listeners: Vec<BackGestureListener>,
+@@ -2535,9 +2540,22 @@ impl Interactivity {
+                             {
+                                 window.tips_scrolled(cx);
+                             }
++                            self.glided = self.scroll_offset.as_ref().and_then(|o| crate::wheel::glided(&crate::scroll_keys::Of::of(o), window, cx));
++                            let glides = self.glided.is_some();
++                            if self.scroll_offset.is_some()
++                                && let Some(element_state) = element_state.as_mut()
++                            {
++                                let under = element_state.grown.see(self.content_size.height, bounds.size.height, cx);
++                                self.glided = crate::wheel::roomier(self.glided.take(), under);
++                            }
+                             let result = window.with_element_opacity(style.opacity, |window| {
+                                 let _told = crate::cut_off::told(self.tooltip_builder.is_some());
+-                                f(&style, scroll_offset, hitbox, window, cx)
++                                let glided = self.glided.take();
++                                let result = window.reaching(glided.as_ref(), |window| f(&style, scroll_offset, hitbox, window, cx));
++                                // It was sent to one of its rows meanwhile: that is where it is.
++                                let elsewhere = glides && self.scroll_offset.as_ref().is_some_and(|o| crate::wheel::glided(&crate::scroll_keys::Of::of(o), window, cx).is_none());
++                                self.glided = glided.filter(|_| !elsewhere);
++                                result
+                             });
+                             if let Some(element_state) = element_state.as_mut()
+                                 && self.scroll_offset.is_some()
+@@ -2805,12 +2823,13 @@ impl Interactivity {
+                                             }
+                                         }
+ 
+-                                        f(&style, window, cx);
++                                        let glided = self.glided.take();
++                                        window.gliding(glided.as_ref(), |window| f(&style, window, cx));
+                                         if let Some(bar) = self.bar.take()
+                                             && let Some(scroll) = &self.scroll_offset
+                                         {
+                                             let (at, scroll) = (-scroll.borrow().y, scroll.clone());
+-                                            bar.paint(at, move |to| scroll.borrow_mut().y = -to, window);
++                                            bar.paint(at, glided.as_ref(), move |to| scroll.borrow_mut().y = -to, window);
+                                         }
+ 
+                                         if let Some(_hitbox) = hitbox {
+@@ -3549,14 +3568,16 @@ impl Interactivity {
+             let overflow = style.overflow;
+             let allow_concurrent_scroll = style.allow_concurrent_scroll;
+             let restrict_scroll_to_axis = style.restrict_scroll_to_axis;
+-            let line_height = window.line_height();
++            let size = hitbox.bounds.size;
++            let most = self.scroll_most(hitbox.bounds, style, window);
+             let hitbox = hitbox.clone();
+             let current_view = window.current_view();
++            let of = crate::scroll_keys::Of::of(&scroll_offset);
+             window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+                 if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
+                     let mut scroll_offset = scroll_offset.borrow_mut();
+                     let old_scroll_offset = *scroll_offset;
+-                    let mut delta = event.delta.pixel_delta(line_height);
++                    let (mut delta, glides) = crate::wheel::far(&event.delta, size.height);
+ 
+                     if restrict_scroll_to_axis
+                         && event.delta.precise()
+@@ -3594,8 +3615,20 @@ impl Interactivity {
+                     }
+                     scroll_offset.y += delta_y;
+                     scroll_offset.x += delta_x;
++                    // No further than its end, which is where it glides to.
++                    if !delta_y.is_zero() {
++                        scroll_offset.y = scroll_offset.y.clamp(-most.y, px(0.));
++                    }
++                    if !delta_x.is_zero() {
++                        scroll_offset.x = scroll_offset.x.clamp(-most.x, px(0.));
++                    }
+                     if *scroll_offset != old_scroll_offset {
+                         crate::scroll_keys::moved();
++                        let by = *scroll_offset - old_scroll_offset;
++                        drop(scroll_offset);
++                        if glides {
++                            crate::wheel::went(&of, by, size, crate::wheel::How::Wheel, window, cx);
++                        }
+                         cx.notify(current_view);
+                     }
+                 }
+@@ -3847,6 +3880,7 @@ pub struct InteractiveElementState {
+     scrolled_to: Option<Point<Pixels>>,
+     long_press_tooltip_active: Option<Rc<Cell<bool>>>,
+     bar: crate::bars::BarState,
++    grown: crate::folds::Grown,
+ }
+ 
+ impl InteractiveElementState {
+@@ -4578,6 +4612,15 @@ impl ScrollHandle {
+         *self.0.borrow().offset.borrow()
+     }
+ 
++    /// Not in the published crate: where the first and the last of it lie that are seen, or will be on its way
++    /// to where it was scrolled. From its top; for one that draws only those.
++    pub fn in_reach(&self, cx: &App) -> (Pixels, Pixels) {
++        let state = self.0.borrow();
++        let left = crate::wheel::left(&crate::scroll_keys::Of::of(&state.offset), None, cx).y;
++        let top = -state.offset.borrow().y;
++        (top - left.max(px(0.)), top + state.bounds.size.height + (-left).max(px(0.)))
++    }
++
+     /// Get the maximum scroll offset.
+     pub fn max_offset(&self) -> Point<Pixels> {
+         self.0.borrow().max_offset
+diff --git a/spike/native/vendor/gpui/src/elements/list.rs b/spike/native/vendor/gpui/src/elements/list.rs
+index 208edcbd2..4de20cdbd 100644
+--- a/spike/native/vendor/gpui/src/elements/list.rs
++++ b/spike/native/vendor/gpui/src/elements/list.rs
+@@ -79,6 +79,8 @@ struct StateInner {
+     item_measurement_ready: Option<Box<dyn Fn(usize, &App) -> bool>>,
+     follow_state: FollowState,
+     bar: crate::bars::BarState,
++    /// So much over its top and under its foot is drawn too, while it glides.
++    over: (Pixels, Pixels),
+ }
+ 
+ #[derive(Clone, Copy)]
+@@ -218,6 +220,8 @@ pub enum ListHorizontalSizingBehavior {
+ struct LayoutItemsResponse {
+     max_item_width: Pixels,
+     scroll_top: ListOffset,
++    /// How much of them lies over the top.
++    above: Pixels,
+     item_layouts: VecDeque<ItemLayout>,
+ }
+ 
+@@ -232,6 +236,7 @@ pub struct ListPrepaintState {
+     hitbox: Hitbox,
+     layout: LayoutItemsResponse,
+     bar: Option<crate::bars::Bar>,
++    glided: Option<crate::wheel::Glided>,
+ }
+ 
+ #[derive(Clone)]
+@@ -331,6 +336,7 @@ impl ListState {
+             item_measurement_ready: None,
+             follow_state: FollowState::default(),
+             bar: crate::bars::BarState::likely(),
++            over: Default::default(),
+         })))
+     }
+ 
+@@ -941,6 +947,11 @@ impl StateInner {
+             })
+     }
+ 
++    fn top_now(&self) -> Pixels {
++        // At its foot it counts from behind its last row.
++        self.scroll_top(&self.logical_scroll_top()).min(self.max_scroll_offset())
++    }
++
+     fn scroll_top(&self, logical_scroll_top: &ListOffset) -> Pixels {
+         let (start, ..) = self.items.find::<ListItemSummary, _>(
+             (),
+@@ -1090,12 +1101,12 @@ impl StateInner {
+         cursor.seek(&Count(scroll_top.item_ix), Bias::Right);
+         for (ix, item) in cursor.by_ref().enumerate() {
+             let visible_height = rendered_height - scroll_top.offset_in_item;
+-            if visible_height >= available_height + self.overdraw {
++            if visible_height >= available_height + self.overdraw.max(self.over.1) {
+                 break;
+             }
+ 
+             let item_index = scroll_top.item_ix + ix;
+-            let (size, ready) = if visible_height >= available_height
++            let (size, ready) = if visible_height >= available_height + self.over.1
+                 && let Some(size) = item.size()
+             {
+                 (size, self.is_item_ready(item_index, cx))
+@@ -1115,7 +1126,7 @@ impl StateInner {
+                     anchor.position = scroll_top;
+                 }
+ 
+-                if visible_height < available_height {
++                if visible_height < available_height + self.over.1 {
+                     item_layouts.push_back(ItemLayout {
+                         index: item_index,
+                         element,
+@@ -1203,15 +1214,25 @@ impl StateInner {
+         }
+ 
+         // Measure items in the leading overdraw
++        let mut above = px(0.);
+         if !provisional {
+             let mut leading_overdraw = scroll_top.offset_in_item;
+-            while leading_overdraw < self.overdraw {
++            while leading_overdraw < self.overdraw.max(self.over.0) {
+                 cursor.prev();
+                 if let Some(item) = cursor.item() {
+-                    let size = if let ListItem::Measured { size, .. } = item {
++                    let index = cursor.start().0;
++                    let size = if leading_overdraw < self.over.0 {
++                        // It's seen on the way.
++                        let mut element = render_item(index, window, cx);
++                        let size = element.layout_as_root(available_item_space, window, cx);
++                        above += size.height;
++                        item_layouts.push_front(ItemLayout { index, element, size });
++                        rendered_focused_item |= item.contains_focused(window, cx);
++                        size
++                    } else if let ListItem::Measured { size, .. } = item {
+                         *size
+                     } else {
+-                        let mut element = render_item(cursor.start().0, window, cx);
++                        let mut element = render_item(index, window, cx);
+                         element.layout_as_root(available_item_space, window, cx)
+                     };
+ 
+@@ -1269,6 +1290,7 @@ impl StateInner {
+         LayoutItemsResponse {
+             max_item_width,
+             scroll_top,
++            above,
+             item_layouts,
+         }
+     }
+@@ -1306,11 +1328,14 @@ impl StateInner {
+             // Only paint the visible items, if there is actually any space for them (taking padding into account)
+             if bounds.size.height > padding.top + padding.bottom {
+                 let mut item_origin = bounds.origin + Point::new(padding.left, padding.top);
+-                item_origin.y -= layout_response.scroll_top.offset_in_item;
++                item_origin.y -= layout_response.scroll_top.offset_in_item + layout_response.above;
+                 for item in &mut layout_response.item_layouts {
++                    let (was, over) = (window.reach, self.over);
++                    (window.reach.top, window.reach.bottom) = (was.top + over.0, was.bottom + over.1);
+                     window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                         item.element.prepaint_at(item_origin, window, cx);
+                     });
++                    window.reach = was;
+ 
+                     if let Some(autoscroll_bounds) = window.take_autoscroll()
+                         && autoscroll
+@@ -1547,7 +1572,11 @@ impl Element for List {
+         window: &mut Window,
+         cx: &mut App,
+     ) -> ListPrepaintState {
+-        let state = &mut *self.state.0.borrow_mut();
++        let of = crate::scroll_keys::Of::List(self.state.downgrade());
++        let glided = crate::wheel::glided(&of, window, cx);
++        let mut borrowed = self.state.0.borrow_mut();
++        let state = &mut *borrowed;
++        state.over = glided.as_ref().map_or((px(0.), px(0.)), |g| (g.over.top, g.over.bottom));
+         state.reset = false;
+ 
+         let mut style = Style::default();
+@@ -1615,7 +1644,11 @@ impl Element for List {
+             }
+             (most >= px(1.)).then(|| crate::bars::Bar::place(bars, whole, most, &state.bar, window))
+         });
+-        ListPrepaintState { hitbox, layout, bar }
++        drop(borrowed);
++        if glided.is_some() {
++            crate::wheel::settle(&of, window);
++        }
++        ListPrepaintState { hitbox, layout, bar, glided }
+     }
+ 
+     fn paint(
+@@ -1636,6 +1669,7 @@ impl Element for List {
+         // to prevent the list from scrolling. This matches the ordering of
+         // div-based scroll containers.
+         let list_state = self.state.clone();
++        let of = crate::scroll_keys::Of::List(self.state.downgrade());
+         let height = bounds.size.height;
+         let scroll_top = prepaint.layout.scroll_top;
+         let hitbox_id = prepaint.hitbox.id;
+@@ -1644,8 +1678,10 @@ impl Element for List {
+         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+             if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
+                 accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
+-                let pixel_delta = accumulated_scroll_delta.pixel_delta(px(20.));
++                let (pixel_delta, glides) = crate::wheel::far(&accumulated_scroll_delta, height);
++                let glides = glides && crate::wheel::far(&event.delta, height).1;
+                 crate::scroll_keys::moved();
++                let was = list_state.0.borrow().top_now();
+                 list_state.0.borrow_mut().scroll(
+                     &scroll_top,
+                     height,
+@@ -1653,18 +1689,25 @@ impl Element for List {
+                     current_view,
+                     window,
+                     cx,
+-                )
++                );
++                let by = was - list_state.0.borrow().top_now();
++                if glides && by != px(0.) {
++                    crate::wheel::went(&of, point(px(0.), by), bounds.size, crate::wheel::How::Wheel, window, cx);
++                }
+             }
+         });
+ 
+-        window.with_content_mask(Some(ContentMask { bounds }), |window| {
++        window.with_content_mask(Some(ContentMask { bounds }), |window| window.gliding(prepaint.glided.as_ref(), |window| {
++            let (heads, begun) = window.boxes_begin();
+             for item in &mut prepaint.layout.item_layouts {
+                 item.element.paint(window, cx);
+             }
+-        });
++            let all_high = self.state.0.borrow().items.summary().height;
++            window.box_ends(heads, begun, bounds, Some(all_high));
++        }));
+         if let Some(bar) = prepaint.bar.take() {
+             let (at, state) = (-self.state.scroll_px_offset_for_scrollbar().y, self.state.clone());
+-            bar.paint(at, move |to| state.set_offset_from_scrollbar(point(px(0.), -to)), window);
++            bar.paint(at, prepaint.glided.as_ref(), move |to| state.set_offset_from_scrollbar(point(px(0.), -to)), window);
+         }
+     }
+ }
+diff --git a/spike/native/vendor/gpui/src/elements/uniform_list.rs b/spike/native/vendor/gpui/src/elements/uniform_list.rs
+index e1967b076..ac2b1a034 100644
+--- a/spike/native/vendor/gpui/src/elements/uniform_list.rs
++++ b/spike/native/vendor/gpui/src/elements/uniform_list.rs
+@@ -473,9 +473,14 @@ impl Element for UniformList {
+ 
+                     let scroll_top = -scroll_offset.y.to_f64();
+                     let item_height_f64 = item_height.to_f64();
+-                    let first_visible_element_ix =
+-                        ((scroll_top - padding.top.to_f64()) / item_height_f64).floor() as usize;
++                    let over = window.reach;
++                    let first_visible_element_ix = ((scroll_top
++                        - padding.top.to_f64()
++                        - over.top.to_f64())
++                        / item_height_f64)
++                        .floor() as usize;
+                     let last_visible_element_ix = ((scroll_top
++                        + over.bottom.to_f64()
+                         + padded_bounds.size.height.to_f64())
+                         / item_height_f64)
+                         .ceil() as usize;
+@@ -560,9 +565,11 @@ impl Element for UniformList {
+             window,
+             cx,
+             |_, window, cx| {
++                let (heads, begun) = window.boxes_begin();
+                 for item in &mut request_layout.items {
+                     item.paint(window, cx);
+                 }
++                window.box_ends(heads, begun, bounds, Some(bounds.size.height));
+                 for decoration in &mut request_layout.decorations {
+                     decoration.paint(window, cx);
+                 }
+diff --git a/spike/native/vendor/gpui/src/fault.rs b/spike/native/vendor/gpui/src/fault.rs
+index 60c8827fc..a3c13d6dd 100644
+--- a/spike/native/vendor/gpui/src/fault.rs
++++ b/spike/native/vendor/gpui/src/fault.rs
+@@ -60,6 +60,9 @@ struct Depths {
+     images: usize,
+     opacity: f32,
+     layers: usize,
++    moves: usize,
++    heads: usize,
++    reach: crate::Edges<crate::Pixels>,
+ }
+ 
+ impl Window {
+@@ -72,6 +75,9 @@ impl Window {
+             images: self.image_cache_stack.len(),
+             opacity: self.element_opacity,
+             layers: self.next_frame.scene.open_layers(),
++            moves: self.next_frame.scene.groups.depth(),
++            heads: self.fold_heads.len(),
++            reach: self.reach,
+         }
+     }
+ 
+@@ -82,6 +88,10 @@ impl Window {
+         self.content_mask_stack.truncate(was.masks);
+         self.image_cache_stack.truncate(was.images);
+         self.element_opacity = was.opacity;
++        self.next_frame.scene.groups.back_to(was.moves);
++        self.fold_heads.truncate(was.heads);
++        self.reach = was.reach;
++        self.thumb = None;
+         while self.next_frame.scene.open_layers() > was.layers {
+             self.next_frame.scene.pop_layer();
+         }
+diff --git a/spike/native/vendor/gpui/src/folds.rs b/spike/native/vendor/gpui/src/folds.rs
+new file mode 100644
+index 000000000..73b40994d
+--- /dev/null
++++ b/spike/native/vendor/gpui/src/folds.rs
+@@ -0,0 +1,269 @@
++//! Not in the published crate: a part that opens or shuts under its head glides, with nothing laid out for it.
++//!
++//! All is drawn as it will be in the end. The first box around the head that got higher or lower is the one that
++//! glides: it's seen down to where its foot was and opens from there, what it showed anew comes out of nothing, and what is
++//! under it comes from where it was, as does the foot of every box around both. That ends at the first box
++//! around them that is as high as before, or that scrolls. In a long list, whose rows all lie in the one box that scrolls,
++//! it's the rows after the head that glide, by as much as the list got longer or shorter. (`moves.rs` has how a finished picture is moved.)
++use crate::moves::{Group, Groups};
++use crate::{App, Bounds, GlobalElementId, Moving, Pixels, ScaledPixels, Window, point, px};
++use std::cell::RefCell;
++use std::ops::Range;
++use std::rc::Rc;
++use std::time::Duration;
++
++/// How far out the box may be that changed, and how far out its height is still known.
++const NEAR: usize = 4;
++const FAR: usize = 12;
++/// The level of a list's rows, which have no box of their own.
++const ROWS: usize = usize::MAX;
++
++/// What a head knows from one frame to the next.
++#[derive(Default)]
++struct Was {
++    open: bool,
++    /// How high the boxes around it are, from the nearest on.
++    high: [f32; FAR],
++    known: usize,
++    /// How high all is that the box around them scrolls.
++    all: Option<f32>,
++    glide: Option<Glide>,
++}
++#[derive(Clone)]
++struct Glide {
++    way: Moving,
++    comes: Moving,
++    /// The box, and how much higher it got.
++    level: usize,
++    by: f32,
++    /// The box around all that moves with it.
++    last: usize,
++}
++/// A head that was painted, while the boxes around it still are.
++pub(crate) struct Head {
++    was: Rc<RefCell<Was>>,
++    /// Itself: the first box around the mark.
++    own: bool,
++    /// What had been painted when it was.
++    at: usize,
++    foot: Pixels,
++    level: usize,
++    high: [f32; FAR],
++    turned: Option<(Duration, fn(f32) -> f32)>,
++    /// The last box around it so far: what was painted in it, and what could be seen of it.
++    within: Option<(Range<usize>, Bounds<Pixels>)>,
++    found: Option<(Glide, Bounds<Pixels>, Range<usize>)>,
++}
++/// One that glides, in the finished picture. In the screen's pixels.
++pub(crate) struct Fold {
++    way: Moving,
++    comes: Moving,
++    by: f32,
++    head: f32,
++    /// The box that glides, and what was painted in it.
++    is: Bounds<ScaledPixels>,
++    inside: Range<usize>,
++    rows: bool,
++    /// The one around all that moves with it.
++    all: Range<usize>,
++    seen: Bounds<ScaledPixels>,
++}
++#[derive(Clone, Copy, PartialEq)]
++pub(crate) enum Part { New, Inside, Around, Under }
++
++/// What a box that scrolls knows of all that is in it: when that got higher, what lay at its foot may be pushed out
++/// under it, and is seen on its way there.
++#[derive(Default)]
++pub(crate) struct Grown {
++    high: Option<Pixels>,
++    by: Option<(Pixels, gpui_scheduler::Instant)>,
++}
++impl Grown {
++    /// So much more under its foot is worth drawing now.
++    pub fn see(&mut self, high: Pixels, seen: Pixels, cx: &App) -> Pixels {
++        let more = self.high.replace(high).map_or(px(0.), |was| high - was);
++        if cx.reduce_motion() {
++            self.by = None;
++            return px(0.);
++        }
++        let now = cx.background_executor().now();
++        self.by.take_if(|(_, since)| crate::moves::gone(*since, now) > PUSHED);
++        if more >= px(1.) {
++            let had = self.by.map_or(px(0.), |b| b.0);
++            self.by = Some(((had + more).min(seen), now));
++        }
++        self.by.map_or(px(0.), |b| b.0)
++    }
++}
++/// A little longer than any of them glides.
++const PUSHED: Duration = Duration::from_millis(200);
++
++impl Fold {
++    pub fn way(&self) -> &Moving {
++        &self.way
++    }
++    /// How a shape there takes part in it.
++    pub fn part(&self, index: usize, b: &Bounds<ScaledPixels>, is_box: bool) -> Option<Part> {
++        if !self.all.contains(&index) {
++            return None;
++        }
++        let (top, foot) = (b.origin.y.0, b.origin.y.0 + b.size.height.0);
++        let (is, is_foot) = (self.is, self.is.origin.y.0 + self.is.size.height.0);
++        let (right, is_right) = (b.origin.x.0 + b.size.width.0, is.origin.x.0 + is.size.width.0);
++        if is_box && b.origin.x.0 <= is.origin.x.0 + 1. && right >= is_right - 1. && top <= is.origin.y.0 + 1. && foot >= is_foot - 1. {
++            return Some(Part::Around);
++        }
++        let inside = self.inside.contains(&index);
++        // By its middle: a row may start a little under the head's foot, and each letter is a shape of its own.
++        let middle = (top + foot) / 2.;
++        if (inside || self.rows && index >= self.inside.end) && self.by > 0. && top >= self.head - 1. && middle < self.head + self.by {
++            return Some(Part::New);
++        }
++        if inside {
++            return (self.by > 0.).then_some(Part::Inside);
++        }
++        (index >= self.inside.end && top >= is_foot - 1. && b.origin.x.0 < is_right && right > is.origin.x.0).then_some(Part::Under)
++    }
++    pub fn group(&self, part: Part, outer: u16, groups: &mut Groups) -> u16 {
++        let way = |outer| Group::new(self.way.clone(), outer);
++        let clipped = |outer| {
++            let mut to = self.is;
++            // Down to its foot, and nothing else of it.
++            to.size.height.0 += to.origin.y.0 + 1e6;
++            (to.origin.x.0, to.origin.y.0, to.size.width.0) = (-1e6, -1e6, 2e6);
++            way(outer).within(to, self.by)
++        };
++        match part {
++            Part::Around => groups.add(way(outer).low(self.by)),
++            Part::Inside => groups.add(clipped(outer)),
++            Part::New => {
++                let outer = groups.add(clipped(outer));
++                groups.add(Group::new(self.comes.clone(), outer))
++            }
++            Part::Under => groups.add(way(outer).from(-self.by).within(self.seen, 0.)),
++        }
++    }
++}
++
++impl Window {
++    /// The box that is painted now is the head of a part that is open or shut. Painted in it, before it ends.
++    pub fn fold_head(&mut self, id: &GlobalElementId, bounds: Bounds<Pixels>, open: bool, takes: Duration, ease: fn(f32) -> f32, cx: &App) {
++        let still = cx.reduce_motion();
++        let (was, new) = self.with_element_state(id, |was: Option<Rc<RefCell<Was>>>, _| {
++            let new = was.is_none();
++            let was = was.unwrap_or_default();
++            ((was.clone(), new), was)
++        });
++        let turned = {
++            let mut was = was.borrow_mut();
++            was.glide.take_if(|g| still || g.way.done(cx));
++            // On its way already: from where it is now.
++            let turned = std::mem::replace(&mut was.open, open) != open && !new && !still;
++            if turned && let Some(g) = was.glide.take() {
++                let left = g.by * g.way.off(cx);
++                match was.high.get_mut(g.level) {
++                    Some(high) => *high -= left,
++                    None => was.all = was.all.map(|all| all - left),
++                }
++            }
++            turned
++        };
++        let turned = turned.then_some((takes, ease));
++        let at = self.next_frame.scene.len();
++        self.fold_heads.push(Head { was, own: true, at, foot: bounds.bottom(), level: 0, high: [0.; FAR], turned, within: None, found: None });
++    }
++    /// A box is about to paint what is in it.
++    pub(crate) fn boxes_begin(&self) -> (usize, usize) {
++        (self.fold_heads.len(), self.next_frame.scene.len())
++    }
++    /// It has. `heads` and `begun`: what `boxes_begin` said.
++    pub(crate) fn box_ends(&mut self, heads: usize, begun: usize, bounds: Bounds<Pixels>, scrolls: Option<Pixels>) {
++        if self.fold_heads.len() <= heads {
++            return;
++        }
++        let end = self.next_frame.scene.len();
++        let seen = self.content_mask().bounds;
++        let mut at = heads;
++        while let Some(head) = self.fold_heads.get_mut(at) {
++            if std::mem::take(&mut head.own) {
++                at += 1;
++                continue;
++            }
++            let (level, high) = (head.level, f32::from(bounds.size.height));
++            head.within = Some((begun..end, seen));
++            head.high[level] = high;
++            head.level += 1;
++            let mut was = head.was.borrow_mut();
++            let by = if level < was.known { high - was.high[level] } else { 0. };
++            // One that scrolls may get higher itself, with those around it.
++            let goes_on = head.turned.is_none() && was.glide.as_ref().is_some_and(|g| g.last > level && g.last < FAR);
++            let mut last = scrolls.is_some() && by.abs() < 1. && !goes_on || head.level == FAR;
++            let glides = |by: f32, level, takes, ease| Glide { way: Moving::new().slide(point(px(0.), px(-by)), takes, ease), comes: Moving::new().fade(0., 1., takes, crate::evenly), level, by, last: FAR };
++            if head.found.is_some() {
++                last |= match head.turned { Some(_) => by.abs() < 1., None => was.glide.as_ref().is_some_and(|g| g.last == level) };
++            } else if let Some((takes, ease)) = head.turned {
++                if level < NEAR && by.abs() >= 1. {
++                    let glide = glides(by, level, takes, ease);
++                    was.glide = Some(glide.clone());
++                    head.found = Some((glide, bounds, begun..end));
++                }
++            } else if let Some(glide) = was.glide.as_ref().filter(|g| g.level == level) {
++                head.found = Some((glide.clone(), bounds, begun..end));
++            }
++            let all = scrolls.map(f32::from);
++            let had = was.all;
++            if all.is_some() {
++                was.all = all;
++            }
++            if !last {
++                at += 1;
++                continue;
++            }
++            if head.found.is_none() {
++                let by = all.zip(had).map_or(0., |(all, was)| all - was);
++                if let Some((takes, ease)) = head.turned.filter(|_| by.abs() >= 1.) {
++                    was.glide = Some(glides(by, ROWS, takes, ease));
++                }
++                if let Some(glide) = was.glide.as_ref().filter(|g| g.level == ROWS && all.is_some()) {
++                    let mut rows = bounds;
++                    rows.origin.y = head.foot - px(1.);
++                    rows.size.height = px(glide.by.max(0.) + 1.);
++                    head.found = Some((glide.clone(), rows, head.at..head.at));
++                }
++            }
++            drop(was);
++            let head = self.fold_heads.remove(at);
++            self.head_ends(head);
++        }
++    }
++    /// All is painted: a head with only a few boxes around it, and none that scrolls, has seen all of them.
++    pub(crate) fn folds_end(&mut self) {
++        for head in std::mem::take(&mut self.fold_heads) {
++            self.head_ends(head);
++        }
++    }
++    fn head_ends(&mut self, head: Head) {
++        let Some((all, seen)) = head.within.clone() else { return };
++        let scale = self.scale_factor();
++        {
++            let mut was = head.was.borrow_mut();
++            (was.high, was.known) = (head.high, head.level);
++            if head.turned.is_some() && let Some(g) = &mut was.glide {
++                g.last = head.level - 1;
++            }
++        }
++        {
++            let Some((glide, is, inside)) = head.found else { return };
++            let is = is.scale(scale);
++            let folds = &mut self.next_frame.scene.folds;
++            // Two heads of one box: the first has it.
++            if folds.iter().any(|f| f.is == is) {
++                return;
++            }
++            folds.push(Fold {
++                way: glide.way, comes: glide.comes, by: glide.by * scale, head: f32::from(head.foot) * scale,
++                is, inside, rows: glide.level == ROWS, all, seen: seen.scale(scale),
++            });
++        }
++    }
++}
+diff --git a/spike/native/vendor/gpui/src/gpui.rs b/spike/native/vendor/gpui/src/gpui.rs
+index cc80d0f1f..acbab42b2 100644
+--- a/spike/native/vendor/gpui/src/gpui.rs
++++ b/spike/native/vendor/gpui/src/gpui.rs
+@@ -64,8 +64,11 @@ mod view;
+ mod window;
+ mod bars;
+ mod cut_off;
++mod folds;
+ pub mod scroll_keys;
+ pub mod select;
++mod moves;
++mod wheel;
+ mod outline;
+ mod tips;
+ mod zoom;
+@@ -141,6 +144,7 @@ pub use input::*;
+ pub use inspector::*;
+ pub use interactive::*;
+ pub use keymap::*;
++pub use moves::{Moving, bezier, evenly, from_below};
+ pub use path_builder::*;
+ pub(crate) use path_winding::*;
+ pub use platform::*;
+diff --git a/spike/native/vendor/gpui/src/moves.rs b/spike/native/vendor/gpui/src/moves.rs
+new file mode 100644
+index 000000000..b0d988f4d
+--- /dev/null
++++ b/spike/native/vendor/gpui/src/moves.rs
+@@ -0,0 +1,429 @@
++//! Not in the published crate: things that come into place, or fade away, without being drawn anew.
++//!
++//! A part is painted once, where it belongs and as it will be. What moves is only the picture: before
++//! each frame is shown its shapes are shifted and made fainter in the finished scene, as the published crate
++//! does with a turning icon (`Scene::advance_animations`). So nothing is laid out, no view is rendered and no
++//! text is shaped for it, a click finds everything in its place from the first frame on, and when it's over the window
++//! rests. A frame that is drawn meanwhile, since something else changed, goes on where the movement was.
++//!
++//! - [`Window::with_moving`]: a part that comes into place.
++//! - [`Window::with_moving_within`]: the same, not seen left or right of a box on its way.
++//! - [`Window::with_kept`] and [`Window::paint_kept`]: a part that isn't there any more, as it was last painted.
++use crate::{App, Bounds, Pixels, Point, ScaledPixels, Window, point, px};
++use gpui_scheduler::Instant;
++use std::cell::Cell;
++use std::ops::Range;
++use std::rc::Rc;
++use std::time::Duration;
++
++/// No more frames than this for a movement: 60 a second on a screen of 60, half of them on one of 144.
++pub(crate) const EVERY: Duration = Duration::from_millis(12);
++/// The first frame isn't the start itself, with nothing to be seen, but this far on.
++const AHEAD: Duration = Duration::from_millis(8);
++
++/// `WOKE_SLOW_MOVES=30` has all of them take 30 times as long, for the pictures of a test.
++fn slower() -> f32 {
++    static SLOWER: std::sync::LazyLock<f32> = std::sync::LazyLock::new(|| std::env::var("WOKE_SLOW_MOVES").ok().and_then(|v| v.parse().ok()).filter(|v| *v >= 1. && *v <= 100.).unwrap_or(1.));
++    *SLOWER
++}
++/// How much of a movement's own time went by since it began.
++pub(crate) fn gone(began: Instant, now: Instant) -> Duration {
++    now.saturating_duration_since(began).div_f32(slower())
++}
++
++#[derive(Clone, Copy)]
++enum Ease {
++    By(fn(f32) -> f32),
++    /// Chromium's for what scrolls: CSS's `ease-in-out`, but as fast at first as this.
++    On(f32),
++}
++impl Ease {
++    fn at(&self, x: f32) -> f32 {
++        match self {
++            Ease::By(f) => f(x),
++            // Not past its end, whatever it was on.
++            Ease::On(slope) => bezier(0.42, 0.42 * slope, 0.58, 1., x).clamp(0., 1.),
++        }
++    }
++    /// How fast it is there.
++    fn slope(&self, x: f32) -> f32 {
++        let Ease::On(slope) = self else { return 1. };
++        let t = bezier_part(0.42, 0.58, x);
++        let turn = |a: f32, b: f32| 3. * a * (1. - t) * (1. - t) + 6. * (b - a) * t * (1. - t) + 3. * (1. - b) * t * t;
++        turn(0.42 * slope, 1.) / turn(0.42, 0.58).max(1e-4)
++    }
++}
++
++/// A movement that runs once. Its clock starts with the first frame that is shown.
++#[derive(Clone)]
++pub struct Moving(Rc<Of>);
++struct Of {
++    /// From how far off it comes, and in what time.
++    slide: Option<(Point<Pixels>, Duration, Ease)>,
++    /// How wide it is at first, against what it is in the end, from its left side on. Boxes and their shadows only.
++    wide: f32,
++    /// How much of it is seen, at first and at last.
++    fade: Option<(f32, f32, Duration, fn(f32) -> f32)>,
++    began: Cell<Option<Instant>>,
++}
++impl Default for Moving {
++    fn default() -> Self {
++        Moving::new()
++    }
++}
++impl Moving {
++    /// One that does nothing yet.
++    pub fn new() -> Moving {
++        Moving(Rc::new(Of { slide: None, wide: 1., fade: None, began: Cell::new(None) }))
++    }
++    fn with(self, f: impl FnOnce(&mut Of)) -> Moving {
++        let mut of = Of { slide: self.0.slide, wide: self.0.wide, fade: self.0.fade, began: Cell::new(None) };
++        f(&mut of);
++        Moving(Rc::new(of))
++    }
++    /// It comes from `from` its place.
++    pub fn slide(self, from: Point<Pixels>, takes: Duration, ease: fn(f32) -> f32) -> Moving {
++        self.with(|of| of.slide = Some((from, takes, Ease::By(ease))))
++    }
++    /// The same for what scrolls, already as fast as this: the whole way in the whole time is 1.
++    pub(crate) fn slide_on(self, from: Point<Pixels>, takes: Duration, slope: f32) -> Moving {
++        self.with(|of| of.slide = Some((from, takes, Ease::On(slope))))
++    }
++    pub(crate) fn from(&self) -> Point<Pixels> {
++        self.0.slide.map_or(Point::default(), |s| s.0)
++    }
++    /// It doesn't wait for its first frame.
++    pub(crate) fn begin_at(&self, now: Instant) {
++        self.0.began.set(Some(now));
++    }
++    pub(crate) fn off_at(&self, now: Instant) -> f32 {
++        self.at(now).0
++    }
++    /// How fast it slides, against the whole way in the whole time.
++    pub(crate) fn slope(&self, now: Instant) -> f32 {
++        let (Some(began), Some((_, takes, ease))) = (self.0.began.get(), self.0.slide) else { return 0. };
++        ease.slope((gone(began, now).as_secs_f32() / takes.as_secs_f32()).min(1.))
++    }
++    /// It comes from `from` to `to`, two places on one plane, and grows or shrinks sideways to it. For plain boxes.
++    pub fn glide(self, from: Bounds<Pixels>, to: Bounds<Pixels>, takes: Duration, ease: fn(f32) -> f32) -> Moving {
++        self.with(|of| {
++            of.slide = Some((from.origin - to.origin, takes, Ease::By(ease)));
++            of.wide = if to.size.width > px(0.) { from.size.width / to.size.width } else { 1. };
++        })
++    }
++    /// How far off it is of the whole way: 1 before it's shown, 0 at its end.
++    pub fn off(&self, cx: &App) -> f32 {
++        if self.0.began.get().is_none() { 1. } else { self.at(cx.background_executor().now()).0 }
++    }
++    /// From so much of it to so much, 0 to 1.
++    pub fn fade(self, from: f32, to: f32, takes: Duration, ease: fn(f32) -> f32) -> Moving {
++        self.with(|of| of.fade = Some((from, to, takes, ease)))
++    }
++    /// How long it goes on.
++    pub fn lasts(&self) -> Duration {
++        self.takes().mul_f32(slower())
++    }
++    fn takes(&self) -> Duration {
++        self.0.slide.map_or(Duration::ZERO, |s| s.1).max(self.0.fade.map_or(Duration::ZERO, |f| f.2))
++    }
++    pub(crate) fn is_over(&self, now: Instant) -> bool {
++        self.0.began.get().is_some_and(|began| gone(began, now) >= self.takes())
++    }
++    /// It came to its end.
++    pub fn done(&self, cx: &App) -> bool {
++        self.is_over(cx.background_executor().now())
++    }
++    /// How far off it is of the whole way, how much of it is seen, and whether it goes on.
++    fn at(&self, now: Instant) -> (f32, f32, bool) {
++        let began = self.0.began.get().unwrap_or_else(|| {
++            let began = now.checked_sub(AHEAD).unwrap_or(now);
++            self.0.began.set(Some(began));
++            began
++        });
++        let gone = gone(began, now);
++        let part = |takes: Duration, ease: Ease| {
++            if gone >= takes { 1. } else { ease.at(gone.as_secs_f32() / takes.as_secs_f32()) }
++        };
++        let off = self.0.slide.map_or(0., |(_, takes, ease)| 1. - part(takes, ease));
++        let seen = self.0.fade.map_or(1., |(from, to, takes, ease)| from + (to - from) * part(takes, Ease::By(ease)));
++        (off, seen, gone < self.takes())
++    }
++}
++
++/// No movement.
++pub(crate) const STILL: u16 = u16::MAX;
++/// One of a scene.
++pub(crate) struct Group {
++    of: Moving,
++    /// From how far off, in the screen's pixels.
++    from: Point<f32>,
++    /// It isn't seen outside of this.
++    within: Option<Bounds<ScaledPixels>>,
++    /// Not when it's there either.
++    always: bool,
++    /// Where it's wider or narrower from.
++    left: f32,
++    /// So much of `within` isn't open yet, at its foot.
++    shut: f32,
++    /// So much lower than in the end are its boxes.
++    low: f32,
++    /// The movement it's in.
++    outer: u16,
++}
++impl Group {
++    pub fn outer_of(&self) -> u16 {
++        self.outer
++    }
++    pub fn new(of: Moving, outer: u16) -> Group {
++        Group { of, from: point(0., 0.), within: None, always: false, left: 0., shut: 0., low: 0., outer }
++    }
++    pub fn from(self, down: f32) -> Group {
++        Group { from: point(0., down), ..self }
++    }
++    pub fn within(self, within: Bounds<ScaledPixels>, shut: f32) -> Group {
++        Group { within: Some(within), shut, ..self }
++    }
++    pub fn always_within(self, within: Bounds<ScaledPixels>) -> Group {
++        Group { within: Some(within), always: true, ..self }
++    }
++    /// From as far off as its movement says.
++    pub fn slides(self, scale: f32) -> Group {
++        let from = self.of.0.slide.map_or(point(0., 0.), |(from, ..)| point(f32::from(from.x) * scale, f32::from(from.y) * scale));
++        Group { from, ..self }
++    }
++    pub fn low(self, low: f32) -> Group {
++        Group { low, ..self }
++    }
++    /// Both are the one movement.
++    pub fn is_of(&self, other: &Group) -> bool {
++        Rc::ptr_eq(&self.of.0, &other.of.0)
++    }
++    /// The same in another scene.
++    pub fn again(&self, outer: u16) -> Group {
++        Group { of: self.of.clone(), from: self.from, within: self.within, always: self.always, left: self.left, shut: self.shut, low: self.low, outer }
++    }
++}
++/// The movements of a scene.
++#[derive(Default)]
++pub(crate) struct Groups {
++    pub all: Vec<Group>,
++    open: Vec<u16>,
++    /// At least one goes on.
++    pub going: bool,
++    /// When they were last put where they are.
++    pub shown: Option<Instant>,
++}
++impl Groups {
++    pub fn clear(&mut self) {
++        self.all.clear();
++        self.open.clear();
++        self.going = false;
++        self.shown = None;
++    }
++    pub fn now(&self) -> u16 {
++        self.open.last().copied().unwrap_or(STILL)
++    }
++    pub fn depth(&self) -> usize {
++        self.open.len()
++    }
++    pub fn back_to(&mut self, depth: usize) {
++        self.open.truncate(depth)
++    }
++    /// That movement or one it's in is this one.
++    pub fn is_in(&self, mut at: u16, way: &Moving) -> bool {
++        while let Some(g) = self.all.get(at as usize) {
++            if Rc::ptr_eq(&g.of.0, &way.0) {
++                return true;
++            }
++            at = g.outer;
++        }
++        false
++    }
++    /// Its number. Past the most there can be, the one that is open.
++    pub fn add(&mut self, group: Group) -> u16 {
++        if self.all.len() >= STILL as usize {
++            return self.now();
++        }
++        self.all.push(group);
++        self.going = true;
++        self.all.len() as u16 - 1
++    }
++    pub fn enter(&mut self, group: u16) {
++        self.open.push(group)
++    }
++    pub fn begin(&mut self, group: Group) {
++        let group = self.add(group);
++        self.enter(group)
++    }
++    /// All that a shape in this may cover on its way.
++    pub fn covers(&self, mut at: u16, bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
++        let mut all = bounds;
++        while let Some(g) = self.all.get(at as usize) {
++            let mut far = all;
++            far.size.width.0 *= g.of.0.wide.max(1.);
++            far.origin.x.0 += g.from.x;
++            far.origin.y.0 += g.from.y;
++            all = all.union(&far);
++            // One that was higher.
++            all.size.height.0 += (-g.low).max(0.);
++            at = g.outer;
++        }
++        all
++    }
++    /// Where each has its shapes now.
++    pub fn poses(&mut self, now: Instant) -> Vec<Pose> {
++        self.going = false;
++        self.shown = Some(now);
++        self.all.iter().map(|g| {
++            let (off, seen, goes) = g.of.at(now);
++            self.going |= goes;
++            let wide = (g.of.0.wide != 1. && goes).then(|| (g.left, 1. + (g.of.0.wide - 1.) * off));
++            Pose { wide, by: point((g.from.x * off).round(), (g.from.y * off).round()), seen, low: (g.low * off).round(), outer: g.outer, within: g.within.filter(|_| goes || g.always).map(|mut within| {
++                within.size.height.0 -= (g.shut * off).round();
++                within
++            }) }
++        }).collect()
++    }
++}
++pub(crate) struct Pose {
++    /// From this side on, and how wide against what it was painted.
++    wide: Option<(f32, f32)>,
++    low: f32,
++    by: Point<f32>,
++    seen: f32,
++    within: Option<Bounds<ScaledPixels>>,
++    outer: u16,
++}
++/// How far a shape of this movement is off now, how much of it is seen, and its new mask.
++pub(crate) fn placed(poses: &[Pose], mut at: u16, mask: Bounds<ScaledPixels>) -> (Point<f32>, f32, Bounds<ScaledPixels>) {
++    let (mut by, mut seen, mut mask) = (point(0., 0.), 1., mask);
++    while let Some(p) = poses.get(at as usize) {
++        by = point(by.x + p.by.x, by.y + p.by.y);
++        mask.origin.x.0 += p.by.x;
++        mask.origin.y.0 += p.by.y;
++        if let Some(within) = p.within {
++            mask = mask.intersect(&within);
++        }
++        seen *= p.seen;
++        at = p.outer;
++    }
++    (by, seen, mask)
++}
++
++/// A box of this movement as wide and as high as it is now.
++pub(crate) fn widened(poses: &[Pose], mut at: u16, mut bounds: Bounds<ScaledPixels>) -> Bounds<ScaledPixels> {
++    if let Some((left, wide)) = poses.get(at as usize).and_then(|p| p.wide) {
++        bounds.origin.x.0 = left + (bounds.origin.x.0 - left) * wide;
++        bounds.size.width.0 *= wide;
++    }
++    while let Some(p) = poses.get(at as usize) {
++        bounds.size.height.0 = (bounds.size.height.0 - p.low).max(0.);
++        at = p.outer;
++    }
++    bounds
++}
++
++/// A part as it was painted, by its number.
++pub(crate) struct Kept {
++    key: u64,
++    scene: Range<usize>,
++    images: Range<usize>,
++    scale: f32,
++}
++
++impl Window {
++    fn begin_moving(&mut self, moving: &Moving, within: Option<Bounds<Pixels>>) {
++        let scale = self.scale_factor();
++        let within = within.map(|within| {
++            let mut within = within.scale(scale);
++            // Only its sides: down it's as long as what is in it.
++            (within.origin.y.0, within.size.height.0) = (-1e6, 2e6);
++            within
++        });
++        let outer = self.next_frame.scene.groups.now();
++        let group = Group { within, ..Group::new(moving.clone(), outer).slides(scale) };
++        self.next_frame.scene.groups.begin(group);
++    }
++    /// Paints a part that comes into place, or goes.
++    pub fn with_moving<R>(&mut self, moving: &Moving, f: impl FnOnce(&mut Self) -> R) -> R {
++        self.moving(moving, None, 0., f)
++    }
++    /// The same, not seen left or right of this box until it's there.
++    pub fn with_moving_within<R>(&mut self, moving: &Moving, within: Bounds<Pixels>, f: impl FnOnce(&mut Self) -> R) -> R {
++        self.moving(moving, Some(within), 0., f)
++    }
++    /// Paints boxes that [`Moving::glide`] to where they are; `to` as they were given to it, on the window.
++    pub fn with_glide<R>(&mut self, moving: &Moving, to: Bounds<Pixels>, f: impl FnOnce(&mut Self) -> R) -> R {
++        self.moving(moving, None, f32::from(to.origin.x) * self.scale_factor(), f)
++    }
++    fn moving<R>(&mut self, moving: &Moving, within: Option<Bounds<Pixels>>, left: f32, f: impl FnOnce(&mut Self) -> R) -> R {
++        let depth = self.next_frame.scene.groups.depth();
++        self.begin_moving(moving, within);
++        if let Some(group) = self.next_frame.scene.groups.all.last_mut() {
++            group.left = left;
++        }
++        let result = f(self);
++        self.next_frame.scene.groups.back_to(depth);
++        result
++    }
++    /// Paints a part so that it can be painted once more when it's gone.
++    pub fn with_kept<R>(&mut self, key: u64, f: impl FnOnce(&mut Self) -> R) -> R {
++        let (scene, images) = (self.next_frame.scene.len(), self.next_frame.painted_images.len());
++        let result = f(self);
++        self.keep(key, scene, images);
++        result
++    }
++    fn keep(&mut self, key: u64, scene: usize, images: usize) {
++        let scene = scene..self.next_frame.scene.len();
++        let images = images..self.next_frame.painted_images.len();
++        self.next_frame.kept.push(Kept { key, scene, images, scale: self.scale_factor });
++    }
++    /// The picture of that part from the frame before, without anything that hears the mouse. False: there is none.
++    pub fn paint_kept(&mut self, key: u64, moving: &Moving) -> bool {
++        let Some(was) = self.rendered_frame.kept.iter().find(|k| k.key == key && k.scale == self.scale_factor) else { return false };
++        let (scene, images) = (was.scene.clone(), was.images.clone());
++        let begun = (self.next_frame.scene.len(), self.next_frame.painted_images.len());
++        let depth = self.next_frame.scene.groups.depth();
++        self.begin_moving(moving, None);
++        self.next_frame.scene.replay_picture(scene, &self.rendered_frame.scene);
++        self.next_frame.painted_images.extend_from_slice(&self.rendered_frame.painted_images[images]);
++        self.next_frame.scene.groups.back_to(depth);
++        self.keep(key, begun.0, begun.1);
++        true
++    }
++    /// Something moves, or is about to.
++    pub fn is_moving(&self) -> bool {
++        self.rendered_frame.scene.groups.going
++    }
++    /// What the pictures of this frame look like so much later than now, for a test that draws without a screen.
++    #[cfg(any(test, feature = "test-support"))]
++    pub fn show_at(&mut self, later: Duration, cx: &App) {
++        let now = cx.background_executor().now() + later;
++        self.rendered_frame.scene.move_groups(now);
++    }
++}
++
++fn bezier_at(a: f32, b: f32, t: f32) -> f32 {
++    3. * a * t * (1. - t) * (1. - t) + 3. * b * t * t * (1. - t) + t * t * t
++}
++/// How far along the curve `x` is.
++fn bezier_part(x1: f32, x2: f32, x: f32) -> f32 {
++    let (mut from, mut to) = (0f32, 1f32);
++    for _ in 0..14 {
++        let half = (from + to) / 2.;
++        if bezier_at(x1, x2, half) < x { from = half } else { to = half }
++    }
++    (from + to) / 2.
++}
++/// CSS's `cubic-bezier(x1, y1, x2, y2)` at `x`.
++pub fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, x: f32) -> f32 {
++    bezier_at(y1, y2, bezier_part(x1, x2, x))
++}
++/// As it goes by the clock.
++pub fn evenly(x: f32) -> f32 {
++    x
++}
++/// So far under its place.
++pub fn from_below(by: f32) -> Point<Pixels> {
++    point(px(0.), px(by))
++}
+diff --git a/spike/native/vendor/gpui/src/scene.rs b/spike/native/vendor/gpui/src/scene.rs
+index 6a19ab74d..61cb242c8 100644
+--- a/spike/native/vendor/gpui/src/scene.rs
++++ b/spike/native/vendor/gpui/src/scene.rs
+@@ -8,6 +8,7 @@ use crate::{
+     AtlasTextureId, AtlasTile, Background, Bounds, ContentMask, Corners, Edges, HitboxId, Hsla,
+     NativeViewId, Path, PathTiles, Pixels, Point, Radians, ScaledPixels, Size, TimedTransformation,
+     bounds_tree::BoundsTree,
++    moves::{Groups, STILL, placed, widened},
+ };
+ use smallvec::SmallVec;
+ use std::{
+@@ -65,6 +66,39 @@ pub struct Scene {
+     pub surfaces: Vec<PaintSurface>,
+     pub native_views: Vec<PaintNativeView>,
+     animations: Vec<SpriteAnimation>,
++    /// See `moves.rs`.
++    pub(crate) groups: Groups,
++    moved: Moved,
++    /// See `folds.rs`.
++    pub(crate) folds: Vec<crate::folds::Fold>,
++}
++
++/// The shapes of a scene's movements as they were painted: where each is in the scene's list, and its movement.
++#[derive(Default)]
++struct Moved {
++    shadows: Vec<(u32, u16, Shadow)>,
++    quads: Vec<(u32, u16, Quad)>,
++    paths: Vec<(u32, u16, PaintedPath)>,
++    underlines: Vec<(u32, u16, Underline)>,
++    monochrome_sprites: Vec<(u32, u16, MonochromeSprite)>,
++    subpixel_sprites: Vec<(u32, u16, SubpixelSprite)>,
++    polychrome_sprites: Vec<(u32, u16, PolychromeSprite)>,
++}
++
++/// The list is about to be sorted by `key`: where each of `moved` will be then.
++fn follow<T>(list: &[T], moved: &mut [(u32, u16, T)], key: impl Fn(&T) -> (u32, u32)) {
++    if moved.is_empty() {
++        return;
++    }
++    let mut order: Vec<u32> = (0..list.len() as u32).collect();
++    order.sort_by_key(|index| key(&list[*index as usize]));
++    let mut place = vec![0u32; list.len()];
++    for (to, from) in order.into_iter().enumerate() {
++        place[from as usize] = to as u32;
++    }
++    for (index, ..) in moved {
++        *index = place[*index as usize];
++    }
+ }
+ 
+ #[expect(missing_docs)]
+@@ -101,6 +135,64 @@ impl Scene {
+         self.surfaces.clear();
+         self.native_views.clear();
+         self.animations.clear();
++        self.groups.clear();
++        self.moved = Moved::default();
++        self.folds.clear();
++    }
++
++    /// Shows everything that moves where it is at that time.
++    pub(crate) fn move_groups(&mut self, now: gpui_scheduler::Instant) {
++        if self.groups.all.is_empty() {
++            return;
++        }
++        let poses = self.groups.poses(now);
++        macro_rules! place {
++            ($list:ident, |$to:ident, $was:ident, $seen:ident| $faint:expr) => {
++                for (index, group, $was) in &self.moved.$list {
++                    let Some($to) = self.$list.get_mut(*index as usize) else { continue };
++                    let (by, $seen, mask) = placed(&poses, *group, $was.content_mask.bounds);
++                    $to.bounds = shifted(widened(&poses, *group, $was.bounds), by);
++                    $to.content_mask.bounds = mask;
++                    $faint
++                }
++            };
++        }
++        place!(shadows, |to, was, seen| {
++            
++            to.color = was.color.opacity(seen);
++        });
++        for (index, group, was) in &self.moved.shadows {
++            let Some(to) = self.shadows.get_mut(*index as usize) else { continue };
++            let (by, ..) = placed(&poses, *group, was.content_mask.bounds);
++            to.shape_bounds = shifted(widened(&poses, *group, was.shape_bounds), by);
++        }
++        place!(quads, |to, was, seen| {
++            to.background = was.background.opacity(seen);
++            to.border_color = was.border_color.opacity(seen);
++        });
++        place!(underlines, |to, was, seen| to.color = was.color.opacity(seen));
++        place!(subpixel_sprites, |to, was, seen| to.color = was.color.opacity(seen));
++        place!(polychrome_sprites, |to, was, seen| to.opacity = was.opacity * seen);
++        for (index, group, was) in &self.moved.monochrome_sprites {
++            let Some(to) = self.monochrome_sprites.get_mut(*index as usize) else { continue };
++            let (by, seen, mask) = placed(&poses, *group, was.content_mask.bounds);
++            // One that turns has just been turned to where it is now.
++            let (color, turned) = if to.animation == SpriteAnimationId::NONE { (was.color, was.transformation) } else { (to.color, to.transformation) };
++            to.color = color.opacity(seen);
++            to.transformation = turned;
++            to.transformation.translation[0] += by.x;
++            to.transformation.translation[1] += by.y;
++            to.content_mask.bounds = mask;
++        }
++        for (index, group, was) in &self.moved.paths {
++            let Some(to) = self.paths.get_mut(*index as usize) else { continue };
++            let (by, seen, mask) = placed(&poses, *group, was.paint.content_mask.bounds);
++            to.bounds = shifted(was.bounds, by);
++            to.paint.bounds = shifted(was.paint.bounds, by);
++            to.paint.content_mask.bounds = mask;
++            to.paint.color = was.paint.color.opacity(seen);
++            to.by = by;
++        }
+     }
+ 
+     /// Inserts a sprite that [`Self::advance_animations`] keeps moving. The
+@@ -121,7 +213,8 @@ impl Scene {
+     /// its animations need a frame: `None` when nothing in it animates, and
+     /// zero when an animation wants every frame.
+     pub(crate) fn animation_frame_interval(&self) -> Option<Duration> {
+-        self.animations
++        let moves = self.groups.going.then_some(crate::moves::EVERY);
++        let turns = self.animations
+             .iter()
+             .map(|animation| {
+                 animation
+@@ -129,7 +222,8 @@ impl Scene {
+                     .min_frame_interval()
+                     .unwrap_or_default()
+             })
+-            .min()
++            .min();
++        moves.into_iter().chain(turns).min()
+     }
+ 
+     /// Moves every animated sprite to its pose at `elapsed` time on the app's
+@@ -187,9 +281,9 @@ impl Scene {
+             self.primitive_bounds
+                 .insert(layer.bounds, layer.max_kind, layer.max_shared_kind);
+         for index in layer.primitives.into_iter().flatten() {
+-            if let PaintOperation::Primitive(primitive) = &self.paint_operations[index] {
+-                let primitive = primitive.clone();
+-                self.push_primitive(primitive, order);
++            if let PaintOperation::Primitive(primitive, group) = &self.paint_operations[index] {
++                let (primitive, group) = (primitive.clone(), *group);
++                self.push_primitive(primitive, order, group);
+             }
+         }
+     }
+@@ -203,38 +297,38 @@ impl Scene {
+     fn insert_layer_around_native_views(&mut self, layer: Layer) {
+         let mut part = Vec::new();
+         for index in layer.primitives.into_iter().flatten() {
+-            let PaintOperation::Primitive(primitive) = &self.paint_operations[index] else {
++            let PaintOperation::Primitive(primitive, group) = &self.paint_operations[index] else {
+                 continue;
+             };
+-            let primitive = primitive.clone();
++            let (primitive, group) = (primitive.clone(), *group);
+             if primitive.kind() == PrimitiveKind::NativeView {
+                 self.insert_layer_part(std::mem::take(&mut part));
+-                self.insert_layer_part(vec![primitive]);
++                self.insert_layer_part(vec![(primitive, group)]);
+             } else {
+-                part.push(primitive);
++                part.push((primitive, group));
+             }
+         }
+         self.insert_layer_part(part);
+     }
+ 
+-    fn insert_layer_part(&mut self, primitives: Vec<Primitive>) {
+-        let Some(first) = primitives.first() else {
++    fn insert_layer_part(&mut self, primitives: Vec<(Primitive, u16)>) {
++        let Some((first, group)) = primitives.first() else {
+             return;
+         };
+-        let mut bounds = first.clipped_bounds();
++        let mut bounds = self.groups.covers(*group, first.clipped_bounds());
+         let mut max_kind = PrimitiveKind::Shadow;
+         let mut max_shared_kind = PrimitiveKind::NativeView;
+-        for primitive in &primitives {
++        for (primitive, group) in &primitives {
+             let kind = primitive.kind();
+-            bounds = bounds.join(&primitive.clipped_bounds());
++            bounds = bounds.join(&self.groups.covers(*group, primitive.clipped_bounds()));
+             max_kind = max_kind.max(kind);
+             max_shared_kind = max_shared_kind.min(kind.max_shared_kind());
+         }
+         let order = self
+             .primitive_bounds
+             .insert(bounds, max_kind, max_shared_kind);
+-        for primitive in primitives {
+-            self.push_primitive(primitive, order);
++        for (primitive, group) in primitives {
++            self.push_primitive(primitive, order, group);
+         }
+     }
+ 
+@@ -249,6 +343,9 @@ impl Scene {
+             return false;
+         }
+ 
++        let group = self.groups.now();
++        // On its way it may lie over what it's clear of in the end.
++        let clipped_bounds = if group == STILL { clipped_bounds } else { self.groups.covers(group, clipped_bounds) };
+         let kind = primitive.kind();
+         if let Some(&layer) = self.layer_stack.last()
+             && let Some(layer) = self.layers.get_mut(layer)
+@@ -266,14 +363,27 @@ impl Scene {
+             let order = self
+                 .primitive_bounds
+                 .insert(clipped_bounds, kind, kind.max_shared_kind());
+-            self.push_primitive(primitive.clone(), order);
++            self.push_primitive(primitive.clone(), order, group);
+         }
+         self.paint_operations
+-            .push(PaintOperation::Primitive(primitive));
++            .push(PaintOperation::Primitive(primitive, group));
+         true
+     }
+ 
+-    fn push_primitive(&mut self, primitive: Primitive, order: DrawOrder) {
++    fn push_primitive(&mut self, primitive: Primitive, order: DrawOrder, group: u16) {
++        if group != STILL {
++            match &primitive {
++                Primitive::Shadow(x) => self.moved.shadows.push((self.shadows.len() as u32, group, *x)),
++                Primitive::Quad(x) => self.moved.quads.push((self.quads.len() as u32, group, *x)),
++                Primitive::Path(x) => self.moved.paths.push((self.paths.len() as u32, group, x.clone())),
++                Primitive::Underline(x) => self.moved.underlines.push((self.underlines.len() as u32, group, *x)),
++                Primitive::MonochromeSprite(x) => self.moved.monochrome_sprites.push((self.monochrome_sprites.len() as u32, group, *x)),
++                Primitive::SubpixelSprite(x) => self.moved.subpixel_sprites.push((self.subpixel_sprites.len() as u32, group, *x)),
++                Primitive::PolychromeSprite(x) => self.moved.polychrome_sprites.push((self.polychrome_sprites.len() as u32, group, *x)),
++                // Another program's picture stays in its place.
++                Primitive::Surface(_) | Primitive::NativeView(_) => {}
++            }
++        }
+         match primitive {
+             Primitive::Shadow(shadow) => self.shadows.push(Shadow { order, ..shadow }),
+             Primitive::Quad(quad) => self.quads.push(Quad { order, ..quad }),
+@@ -305,9 +415,43 @@ impl Scene {
+     }
+ 
+     pub fn replay(&mut self, range: Range<usize>, prev_scene: &Scene) {
++        self.replay_with(range, prev_scene, true)
++    }
++
++    /// The same without other programs' pictures.
++    pub(crate) fn replay_picture(&mut self, range: Range<usize>, prev_scene: &Scene) {
++        self.replay_with(range, prev_scene, false)
++    }
++
++    /// That movement of the scene before, in this one. `known`: those that are here already.
++    fn group_again(&mut self, was: u16, prev_scene: &Scene, base: u16, known: &mut Vec<(u16, u16)>) -> u16 {
++        let Some(group) = prev_scene.groups.all.get(was as usize) else {
++            return base;
++        };
++        // One that fades away is painted from its last picture, which was in the same movement: not twice in it.
++        if self.groups.all.get(base as usize).is_some_and(|open| open.is_of(group)) {
++            return base;
++        }
++        if let Some((_, now)) = known.iter().find(|(old, _)| *old == was) {
++            return *now;
++        }
++        let outer = self.group_again(group.outer_of(), prev_scene, base, known);
++        let now = self.groups.add(group.again(outer));
++        known.push((was, now));
++        now
++    }
++
++    fn replay_with(&mut self, range: Range<usize>, prev_scene: &Scene, native: bool) {
++        let (base, mut known) = (self.groups.now(), Vec::new());
+         for operation in &prev_scene.paint_operations[range] {
+             match operation {
+-                PaintOperation::Primitive(primitive) => {
++                PaintOperation::Primitive(Primitive::NativeView(_) | Primitive::Surface(_), _) if !native => {}
++                PaintOperation::Primitive(primitive, group) => {
++                    let depth = self.groups.depth();
++                    if *group != STILL {
++                        let group = self.group_again(*group, prev_scene, base, &mut known);
++                        self.groups.enter(group);
++                    }
+                     // Animation ids index the scene they were inserted into.
+                     if let Primitive::MonochromeSprite(sprite) = primitive
+                         && let Some(animation) =
+@@ -317,6 +461,53 @@ impl Scene {
+                     } else {
+                         self.insert_primitive(primitive.clone());
+                     }
++                    self.groups.back_to(depth);
++                }
++                PaintOperation::StartLayer => self.push_layer(),
++                PaintOperation::EndLayer => self.pop_layer(),
++            }
++        }
++    }
++
++    /// Paints all of it once more, with the parts that a fold moves in their movements.
++    fn fold(&mut self) {
++        let folds = std::mem::take(&mut self.folds);
++        let was = std::mem::take(self);
++        let mut known = Vec::new();
++        let mut groups = was.groups;
++        groups.back_to(0);
++        self.groups = groups;
++        for (index, operation) in was.paint_operations.into_iter().enumerate() {
++            match operation {
++                PaintOperation::Primitive(primitive, mut group) => {
++                    let is_box = matches!(primitive, Primitive::Quad(_) | Primitive::Shadow(_));
++                    for (n, fold) in folds.iter().enumerate() {
++                        let Some(part) = fold.part(index, primitive.bounds(), is_box) else { continue };
++                        // Painted again as it was, in it.
++                        if self.groups.is_in(group, fold.way()) {
++                            continue;
++                        }
++                        let key = (n, part, group);
++                        group = match known.iter().find(|(k, _)| *k == key) {
++                            Some((_, to)) => *to,
++                            None => {
++                                let to = fold.group(part, group, &mut self.groups);
++                                known.push((key, to));
++                                to
++                            }
++                        };
++                    }
++                    if group != STILL {
++                        self.groups.enter(group);
++                    }
++                    if let Primitive::MonochromeSprite(sprite) = &primitive
++                        && let Some(animation) = was.animations.get(sprite.animation.0 as usize).copied()
++                    {
++                        self.insert_animated_sprite(*sprite, animation);
++                    } else {
++                        self.insert_primitive(primitive);
++                    }
++                    self.groups.back_to(0);
+                 }
+                 PaintOperation::StartLayer => self.push_layer(),
+                 PaintOperation::EndLayer => self.pop_layer(),
+@@ -326,7 +517,17 @@ impl Scene {
+ 
+     pub fn finish(&mut self) {
+         debug_assert!(self.layer_stack.is_empty(), "unbalanced scene layers");
++        if !self.folds.is_empty() {
++            self.fold();
++        }
+         let keys = &mut Vec::new();
++        follow(&self.shadows, &mut self.moved.shadows, |shadow| (shadow.order, 0));
++        follow(&self.quads, &mut self.moved.quads, |quad| (quad.order, 0));
++        follow(&self.paths, &mut self.moved.paths, |path| (path.order, 0));
++        follow(&self.underlines, &mut self.moved.underlines, |underline| (underline.order, 0));
++        follow(&self.monochrome_sprites, &mut self.moved.monochrome_sprites, |sprite| (sprite.order, sprite.tile.texture_id.index));
++        follow(&self.subpixel_sprites, &mut self.moved.subpixel_sprites, |sprite| (sprite.order, sprite.tile.texture_id.index));
++        follow(&self.polychrome_sprites, &mut self.moved.polychrome_sprites, |sprite| (sprite.order, sprite.tile.texture_id.index));
+         sort_in_place(&mut self.shadows, keys, |shadow| (shadow.order, 0));
+         sort_in_place(&mut self.quads, keys, |quad| (quad.order, 0));
+         self.paths.sort_by_key(|path| path.order);
+@@ -373,7 +574,7 @@ impl Scene {
+         }
+         let mut first_painted: Vec<(NativeViewId, HitboxId)> = Vec::new();
+         for operation in &self.paint_operations {
+-            if let PaintOperation::Primitive(Primitive::NativeView(native_view)) = operation
++            if let PaintOperation::Primitive(Primitive::NativeView(native_view), _) = operation
+                 && !first_painted.iter().any(|(id, _)| *id == native_view.id)
+             {
+                 first_painted.push((native_view.id, native_view.hitbox_id));
+@@ -414,6 +615,10 @@ impl Scene {
+     }
+ }
+ 
++fn shifted(bounds: Bounds<ScaledPixels>, by: Point<f32>) -> Bounds<ScaledPixels> {
++    Bounds { origin: Point::new(ScaledPixels(bounds.origin.x.0 + by.x), ScaledPixels(bounds.origin.y.0 + by.y)), size: bounds.size }
++}
++
+ /// Sorts small `(key, index)` pairs instead of the primitives themselves, then moves each
+ /// primitive into place once. Primitives are large, so a comparison sort that shuffles them
+ /// directly spends most of its time copying. Ties keep insertion order, as `sort_by_key`
+@@ -504,7 +709,8 @@ impl PrimitiveKind {
+ }
+ 
+ pub(crate) enum PaintOperation {
+-    Primitive(Primitive),
++    /// With the movement it's in.
++    Primitive(Primitive, u16),
+     StartLayer,
+     EndLayer,
+ }
+@@ -1275,6 +1481,8 @@ pub struct PaintedPath {
+     bounds: Bounds<ScaledPixels>,
+     tiles: Rc<PathTiles>,
+     paint: PathPaint,
++    /// How far off its curves are, on its way.
++    by: Point<f32>,
+ }
+ 
+ #[expect(missing_docs)]
+@@ -1301,6 +1509,7 @@ impl PaintedPath {
+             bounds: tiles.painted_bounds(),
+             tiles: Rc::new(tiles),
+             paint,
++            by: Point::default(),
+         }
+     }
+ 
+@@ -1317,10 +1526,23 @@ impl PaintedPath {
+         let paint_index = paints.len() as u32;
+         let curve_start = curves.len() as u32;
+         paints.push(self.paint);
+-        curves.extend_from_slice(self.tiles.curves());
++        if self.by == Point::default() {
++            curves.extend_from_slice(self.tiles.curves());
++        } else {
++            curves.extend(self.tiles.curves().iter().map(|curve| PathCurve {
++                p0: curve.p0 + self.by,
++                p1: curve.p1 + self.by,
++                ..*curve
++            }));
++        }
+         tiles.extend(self.tiles.tiles().iter().map(|tile| PathTile {
+             paint: paint_index,
+             curve_start: curve_start + tile.curve_start,
++            top_left: tile.top_left + self.by,
++            bottom_right: tile.bottom_right + self.by,
++            reference: tile.reference + self.by,
++            curves_top_left: tile.curves_top_left + self.by,
++            curves_bottom_right: tile.curves_bottom_right + self.by,
+             ..*tile
+         }));
+     }
+diff --git a/spike/native/vendor/gpui/src/scroll_keys.rs b/spike/native/vendor/gpui/src/scroll_keys.rs
+index 3d0186840..5dee6744a 100644
+--- a/spike/native/vendor/gpui/src/scroll_keys.rs
++++ b/spike/native/vendor/gpui/src/scroll_keys.rs
+@@ -3,7 +3,7 @@
+ //! under the mouse; at its end the one around it.
+ use crate::key_dispatch::DispatchNodeId;
+ use crate::{ListState, WeakListState};
+-use crate::{Bounds, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Window, WindowId, point, px};
++use crate::{App, Bounds, EntityId, Hitbox, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Size, Window, WindowId, point, px};
+ use std::cell::{Cell, RefCell};
+ use std::rc::{Rc, Weak};
+ use std::time::Instant;
+@@ -11,16 +11,28 @@ use std::time::Instant;
+ pub(crate) type Offset = Rc<RefCell<Point<Pixels>>>;
+ /// What holds how far a part is: a scrolling box, or a `list`, which counts in its rows.
+ #[derive(Clone)]
+-enum Of { Box(Weak<RefCell<Point<Pixels>>>), List(WeakListState) }
++pub(crate) enum Of { Box(Weak<RefCell<Point<Pixels>>>), List(WeakListState) }
+ impl Of {
+-    fn same(&self, other: &Of) -> bool {
++    pub fn of(offset: &Offset) -> Of { Of::Box(Rc::downgrade(offset)) }
++    pub fn same(&self, other: &Of) -> bool {
+         match (self, other) { (Of::Box(a), Of::Box(b)) => a.ptr_eq(b), (Of::List(a), Of::List(b)) => a.same(b), _ => false }
+     }
+-    fn is_there(&self) -> bool { match self { Of::Box(o) => o.strong_count() > 0, Of::List(l) => l.upgrade().is_some() } }
+-    fn now(&self) -> Option<Pixels> {
++    pub fn is_there(&self) -> bool { match self { Of::Box(o) => o.strong_count() > 0, Of::List(l) => l.upgrade().is_some() } }
++    pub fn now(&self) -> Option<Pixels> {
+         Some(match self { Of::Box(o) => -o.upgrade()?.borrow().y, Of::List(l) => -l.upgrade()?.scroll_px_offset_for_scrollbar().y })
+     }
+-    fn go(&self, to: Pixels) {
++    /// Where it is, as it counts itself: a list by its rows, since their heights are only known once they were seen.
++    pub fn put(&self) -> Option<(usize, Point<Pixels>)> {
++        Some(match self { Of::Box(o) => (0, *o.upgrade()?.borrow()), Of::List(l) => { let at = l.upgrade()?.logical_scroll_top(); (at.item_ix, point(px(0.), at.offset_in_item)) } })
++    }
++    /// Its content comes so much further down or to the right.
++    pub fn shift(&self, by: Point<Pixels>) {
++        match self {
++            Of::Box(o) => if let Some(o) = o.upgrade() { let mut o = o.borrow_mut(); *o = *o + by },
++            Of::List(l) => if let Some(l) = l.upgrade() { l.scroll_by(-by.y) },
++        }
++    }
++    pub fn go(&self, to: Pixels) {
+         match self {
+             Of::Box(o) => if let Some(o) = o.upgrade() { o.borrow_mut().y = -to },
+             Of::List(l) => if let Some(l) = l.upgrade() { l.set_offset_from_scrollbar(point(px(0.), -to)) },
+@@ -28,7 +40,7 @@ impl Of {
+     }
+ }
+ /// Something that scrolls down, as it was last drawn.
+-struct Part { window: WindowId, /** Its place among what may have the keyboard. */ node: Option<DispatchNodeId>, of: Of, hitbox: Hitbox, most: Pixels, high: Pixels }
++struct Part { window: WindowId, /** Its place among what may have the keyboard. */ node: Option<DispatchNodeId>, of: Of, hitbox: Hitbox, most: Pixels, size: Size<Pixels>, view: EntityId }
+ thread_local! {
+     /// Those of this frame, an outer one before what is in it.
+     static PARTS: RefCell<Vec<Part>> = const { RefCell::new(vec![]) };
+@@ -52,35 +64,48 @@ pub(crate) fn drawn(offset: &Offset, hitbox: &Hitbox, most: Pixels, bounds: Boun
+ pub(crate) fn drawn_list(state: &ListState, hitbox: &Hitbox, bounds: Bounds<Pixels>, window: &mut Window) { add(Of::List(state.downgrade()), hitbox, state.max_offset_for_scrollbar().y, bounds, window) }
+ fn add(of: Of, hitbox: &Hitbox, most: Pixels, bounds: Bounds<Pixels>, window: &mut Window) {
+     let id = window.handle.window_id();
+-    PARTS.with_borrow_mut(|p| p.push(Part { window: id, node: window.next_frame.dispatch_tree.active_node_id(), of: of.clone(), hitbox: hitbox.clone(), most, high: bounds.size.height }));
++    let view = window.current_view();
++    PARTS.with_borrow_mut(|p| p.push(Part { window: id, node: window.next_frame.dispatch_tree.active_node_id(), of: of.clone(), hitbox: hitbox.clone(), most, size: bounds.size, view }));
+     let hitbox = hitbox.clone();
+     window.on_mouse_event(move |e: &MouseDownEvent, phase, window, _| if phase.capture() && e.button == MouseButton::Left && hitbox.is_hovered(window) { PRESSED.with_borrow_mut(|p| p.push(of.clone())) });
+ }
+ /// Before the parts hear of a press.
+ pub(crate) fn press(e: &MouseDownEvent) { if e.button == MouseButton::Left { PRESSED.with_borrow_mut(Vec::clear) } }
+ 
++/// A screenful but for a strip of what was there, as Chromium.
++pub(crate) fn page(high: Pixels) -> Pixels { (high * 0.875).max(high - px(40.)).max(px(1.)) }
++/// The innermost one under the mouse that has anywhere to go.
++pub(crate) fn under_mouse(window: &Window) -> Option<Of> {
++    let id = window.handle.window_id();
++    PARTS.with_borrow(|p| p.iter().rev().find(|p| p.window == id && p.most >= px(1.) && p.hitbox.should_handle_scroll(window)).map(|p| p.of.clone()))
++}
++/// The view that draws it, its size and how far down it goes.
++pub(crate) fn part(of: &Of, window: WindowId) -> Option<(EntityId, Size<Pixels>, Pixels)> {
++    PARTS.with_borrow(|p| p.iter().rev().find(|p| p.window == window && p.of.same(of)).map(|p| (p.view, p.size, p.most)))
++}
++
+ /// The key moves it: false when it isn't one of these, or it's at its end.
+-fn scroll(of: &Of, e: &KeyDownEvent) -> bool {
++fn scroll(of: &Of, e: &KeyDownEvent, window: &Window, cx: &App) -> bool {
+     let m = e.keystroke.modifiers;
+     if m.control || m.alt || m.platform || m.shift || m.function { return false }
+-    let Some((most, high)) = PARTS.with_borrow(|p| p.iter().rev().find(|p| p.of.same(of)).map(|p| (p.most, p.high))) else { return false };
++    let Some((most, size)) = PARTS.with_borrow(|p| p.iter().rev().find(|p| p.of.same(of)).map(|p| (p.most, p.size))) else { return false };
+     let Some(now) = of.now() else { return false };
+-    // A screenful but for a strip of what was there, as Chromium.
+-    let page = (high * 0.875).max(high - px(40.)).max(px(1.));
++    let page = page(size.height);
+     let to = match e.keystroke.key.as_str() { "pagedown" => now + page, "pageup" => now - page, "home" => px(0.), "end" => most, _ => return false }.clamp(px(0.), most);
+     if to == now { return false }
+     of.go(to);
++    crate::wheel::went(of, point(px(0.), now - to), size, crate::wheel::How::Key, window, cx);
+     true
+ }
+ /// A key that nothing took, and what the keyboard is in, the outermost first. True when it scrolled something.
+-pub(crate) fn key(e: &KeyDownEvent, path: &[DispatchNodeId], window: &mut Window) -> bool {
++pub(crate) fn key(e: &KeyDownEvent, path: &[DispatchNodeId], window: &mut Window, cx: &App) -> bool {
+     let id = window.handle.window_id();
+     let inside: Vec<_> = PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.node.is_some_and(|n| path.contains(&n))).map(|p| p.of.clone()).collect());
+     let pressed: Vec<_> = PRESSED.with_borrow(|w| PARTS.with_borrow(|p| w.iter().rev().filter(|w| p.iter().any(|p| p.window == id && p.of.same(w))).cloned().collect()));
+     let parts = if !inside.is_empty() { inside } else if !pressed.is_empty() { pressed } else {
+         PARTS.with_borrow(|p| p.iter().rev().filter(|p| p.window == id && p.hitbox.should_handle_scroll(window)).map(|p| p.of.clone()).collect())
+     };
+-    let took = parts.iter().any(|p| scroll(p, e));
++    let took = parts.iter().any(|p| scroll(p, e, window, cx));
+     if took { window.refresh() }
+     took
+ }
+diff --git a/spike/native/vendor/gpui/src/wheel.rs b/spike/native/vendor/gpui/src/wheel.rs
+new file mode 100644
+index 000000000..1193cce98
+--- /dev/null
++++ b/spike/native/vendor/gpui/src/wheel.rs
+@@ -0,0 +1,393 @@
++//! Not in the published crate: what scrolls glides there, as in the web, and the middle button pans it.
++//!
++//! A turn of the wheel moves what scrolls to where it ends at once: it's laid out and drawn there, one time, with the
++//! strip it comes from as well. What glides is the finished picture (`moves.rs`). A turn meanwhile starts from where it's
++//! seen and as fast as it goes, so a quick spin is never behind by more than one glide. A press stops it where it is
++//! seen: what is under the mouse is what is pressed.
++//!
++//! The curve, the times and how far a notch goes are Chromium's (`scroll_offset_animation_curve.cc`,
++//! `web_input_event_builders_win.cc`), as is how fast the middle button pans (`autoscroll_controller.cc`).
++use crate::moves::Group;
++use crate::scroll_keys::Of;
++use crate::{
++    App, Bounds, ContentMask, CursorStyle, Edges, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
++    MouseUpEvent, Moving, Pixels, Point, ScrollDelta, ScrollEvent, Size, Task, Window, WindowId, point, px,
++};
++use std::any::Any;
++use std::cell::RefCell;
++use std::time::Duration;
++
++/// What the wheel's line is worth: three of them are a notch.
++const LINE: f32 = 100. / 3.;
++/// Less than this at a time is a wheel without notches, or a touchpad: that is smooth by itself.
++const FINE: f32 = 30.;
++/// How long a key takes.
++const KEY: Duration = Duration::from_millis(150);
++/// Nothing pans while the mouse is this near to where the button went down.
++const REST: f32 = 15.;
++/// The picture of a pan reaches so far on, and is drawn anew this often.
++const AHEAD: f32 = 150.;
++const ANEW: Duration = Duration::from_millis(100);
++/// The same with nothing that glides.
++const JUMPS: Duration = Duration::from_millis(50);
++
++/// How it goes to its new place.
++pub(crate) enum How {
++    Wheel,
++    Key,
++    /// As fast all the way.
++    Even(Duration),
++}
++struct Glide {
++    window: WindowId,
++    of: Of,
++    way: Moving,
++    /// From how far off.
++    from: Point<Pixels>,
++    takes: Duration,
++    /// Where it was put, to know when something else moved it.
++    put: (usize, Point<Pixels>),
++}
++#[derive(PartialEq)]
++enum Held {
++    /// It went down.
++    Down,
++    /// It went off with the button down, which ends it.
++    Drags,
++    /// The button is up again: the next press ends it.
++    Stays,
++}
++struct Pan {
++    window: WindowId,
++    of: Of,
++    from: Point<Pixels>,
++    held: Held,
++    /// Pixels in a millisecond, down.
++    speed: f32,
++    next: Option<Task<()>>,
++}
++thread_local! {
++    static GLIDES: RefCell<Vec<Glide>> = const { RefCell::new(vec![]) };
++    static PAN: RefCell<Option<Pan>> = const { RefCell::new(None) };
++}
++
++/// How far it goes, and whether it glides there. `high`: of what scrolls.
++pub(crate) fn far(delta: &ScrollDelta, high: Pixels) -> (Point<Pixels>, bool) {
++    let ScrollDelta::Lines(lines) = delta else { return (delta.pixel_delta(px(LINE)), false) };
++    // Windows can be told to go a page at a time, and says that with its largest number.
++    let of = |l: f32| if l.abs() > 1e6 { crate::scroll_keys::page(high) * (l / u32::MAX as f32) } else { px(l * LINE) };
++    let by = point(of(lines.x), of(lines.y));
++    (by, by.x.abs().max(by.y.abs()) >= px(FINE))
++}
++/// The larger of both, with its sign.
++fn most(p: Point<Pixels>) -> f32 {
++    let (x, y) = (f32::from(p.x), f32::from(p.y));
++    if x.abs() > y.abs() { x } else { y }
++}
++/// How long the wheel's glide takes: the shorter the further.
++fn takes(far: f32) -> Duration {
++    Duration::from_secs_f32((14. - far.abs() / 60.).clamp(6., 12.) / 60.)
++}
++
++/// It has just been moved by `by`, in a view of this size: it glides there.
++pub(crate) fn went(of: &Of, by: Point<Pixels>, high: Size<Pixels>, how: How, window: &Window, cx: &App) {
++    let id = window.handle.window_id();
++    GLIDES.with_borrow_mut(|all| {
++        let now = cx.background_executor().now();
++        let old = all.iter().position(|g| g.window == id && g.of.same(of)).map(|i| all.swap_remove(i)).filter(|g| !g.way.is_over(now));
++        all.retain(|g| g.of.is_there() && !g.way.is_over(now));
++        let Some(put) = of.put().filter(|_| !cx.reduce_motion()) else { return };
++        let left = old.as_ref().map_or(Point::default(), |g| g.from * g.way.off(cx));
++        // What it shows on its way is never further off than what one can see.
++        let from = left - by;
++        let from = point(from.x.clamp(-high.width, high.width), from.y.clamp(-high.height, high.height));
++        let to_go = -most(from);
++        if to_go.abs() < 0.5 {
++            return;
++        }
++        let (takes, even) = match how {
++            How::Wheel => (takes(to_go), false),
++            How::Key => (KEY, false),
++            How::Even(takes) => (takes, true),
++        };
++        let way = Moving::new();
++        let (way, takes) = if even {
++            (way.slide(from, takes, crate::evenly), takes)
++        } else {
++            // Pixels a second.
++            let speed = old.map_or(0., |g| -most(g.from) * g.way.slope(now) / g.takes.as_secs_f32());
++            // Back the other way it starts from rest.
++            let speed = if speed * to_go > 0. { speed } else { 0. };
++            let takes = if speed == 0. { takes } else { takes.min(Duration::from_secs_f32(to_go / speed * 2.5)) };
++            (way.slide_on(from, takes, speed * takes.as_secs_f32() / to_go), takes)
++        };
++        way.begin_at(now);
++        all.push(Glide { window: id, of: of.clone(), way, from, takes, put });
++    })
++}
++
++/// One that glides, while it's drawn.
++#[derive(Clone)]
++pub(crate) struct Glided {
++    way: Moving,
++    /// How far past its edges it's seen on its way.
++    pub over: Edges<Pixels>,
++}
++impl Glided {
++    /// What goes along with it, the other way and so much less far.
++    pub fn along(&self, part: f32) -> (Moving, f32) {
++        (self.way.clone(), -f32::from(self.way.from().y) * part)
++    }
++}
++/// More of it is drawn under its foot: what a part that opens in it pushes out there.
++pub(crate) fn roomier(glided: Option<Glided>, under: Pixels) -> Option<Glided> {
++    if under <= px(0.) {
++        return glided;
++    }
++    let mut g = glided.unwrap_or_else(|| Glided { way: Moving::new(), over: Edges::default() });
++    g.over.bottom += under;
++    Some(g)
++}
++/// How this glides now. Asked once a frame, before what is in it has its place.
++pub(crate) fn glided(of: &Of, window: &Window, cx: &App) -> Option<Glided> {
++    let id = window.handle.window_id();
++    GLIDES.with_borrow_mut(|all| {
++        let i = all.iter().position(|g| g.window == id && g.of.same(of))?;
++        let g = &all[i];
++        // It's somewhere else by now: that jumps.
++        let elsewhere = of.put().is_none_or(|(n, at)| n != g.put.0 || (at.x - g.put.1.x).abs() > px(0.5) || (at.y - g.put.1.y).abs() > px(0.5));
++        if elsewhere || g.way.done(cx) || cx.reduce_motion() {
++            all.swap_remove(i);
++            return None;
++        }
++        let left = g.from * g.way.off(cx);
++        let over = Edges { top: left.y.max(px(0.)), bottom: (-left.y).max(px(0.)), left: left.x.max(px(0.)), right: (-left.x).max(px(0.)) };
++        Some(Glided { way: g.way.clone(), over })
++    })
++}
++/// How far off this is seen from its place, for a part that draws only what can be seen.
++pub(crate) fn left(of: &Of, window: Option<WindowId>, cx: &App) -> Point<Pixels> {
++    GLIDES.with_borrow(|all| all.iter().find(|g| g.of.same(of) && window.is_none_or(|w| g.window == w)).map_or(Point::default(), |g| g.from * g.way.off(cx)))
++}
++/// It was laid out, and its place is counted otherwise now.
++pub(crate) fn settle(of: &Of, window: &Window) {
++    let id = window.handle.window_id();
++    GLIDES.with_borrow_mut(|all| if let Some(g) = all.iter_mut().find(|g| g.window == id && g.of.same(of)) && let Some(put) = of.put() { g.put = put })
++}
++/// All that glides in this window stays where it's seen. True: there was something.
++fn stop(window: &Window) -> bool {
++    let id = window.handle.window_id();
++    // Not shown yet at all: it's where it was.
++    let seen = window.rendered_frame.scene.groups.shown;
++    let mine: Vec<_> = GLIDES.with_borrow_mut(|all| all.extract_if(.., |g| g.window == id).collect());
++    let mut any = false;
++    for g in mine {
++        let left = g.from * seen.map_or(1., |seen| g.way.off_at(seen));
++        if most(left).abs() >= 0.5 && !seen.is_some_and(|seen| g.way.is_over(seen)) {
++            g.of.shift(left);
++            any = true;
++        }
++    }
++    any
++}
++
++impl Window {
++    /// What is worth drawing here: all that can be seen, and what a part that glides shows on its way.
++    /// For what draws only that; asked while it gets its place.
++    pub fn in_reach(&self) -> Bounds<Pixels> {
++        self.content_mask().bounds.extend(self.reach)
++    }
++    /// What is in a part that glides gets its place.
++    pub(crate) fn reaching<R>(&mut self, g: Option<&Glided>, f: impl FnOnce(&mut Self) -> R) -> R {
++        let Some(g) = g else { return f(self) };
++        let was = self.reach;
++        // A wide reach of the one around it is of no use past this one's own edge.
++        self.reach = Edges { top: was.top + g.over.top, right: was.right + g.over.right, bottom: was.bottom + g.over.bottom, left: was.left + g.over.left };
++        let result = f(self);
++        self.reach = was;
++        result
++    }
++    /// Paints what is in it, on its way.
++    pub(crate) fn gliding<R>(&mut self, g: Option<&Glided>, f: impl FnOnce(&mut Self) -> R) -> R {
++        let Some(g) = g else { return f(self) };
++        let seen = self.content_mask().bounds;
++        let depth = self.next_frame.scene.groups.depth();
++        let outer = self.next_frame.scene.groups.now();
++        let scale = self.scale_factor();
++        self.next_frame.scene.groups.begin(Group::new(g.way.clone(), outer).slides(scale).always_within(seen.scale(scale)));
++        // Not cut to what was seen before: the picture is, once it's in its place.
++        self.content_mask_stack.push(ContentMask { bounds: seen.extend(g.over) });
++        let result = f(self);
++        self.content_mask_stack.pop();
++        self.next_frame.scene.groups.back_to(depth);
++        result
++    }
++
++    /// Paints the thumb of a scroll bar ([`crate::ScrollBars`]): it goes along with what glides.
++    pub fn with_thumb<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
++        let Some((way, from)) = self.thumb.take() else { return f(self) };
++        let depth = self.next_frame.scene.groups.depth();
++        let (outer, scale) = (self.next_frame.scene.groups.now(), self.scale_factor());
++        self.next_frame.scene.groups.begin(Group::new(way, outer).from(from * scale));
++        let result = f(self);
++        self.next_frame.scene.groups.back_to(depth);
++        result
++    }
++
++    /// Before the parts hear of it. True: none of them does.
++    pub(crate) fn wheel_hears(&mut self, event: &dyn Any, cx: &mut App) -> bool {
++        let id = self.handle.window_id();
++        let pans = PAN.with_borrow(|p| p.as_ref().is_some_and(|p| p.window == id));
++        if event.is::<MouseDownEvent>() {
++            let ends = pans && end_pan();
++            if stop(self) {
++                self.refresh();
++                self.draw(cx).clear(cx);
++            }
++            if ends {
++                self.reset_cursor_style(cx);
++            }
++            return ends;
++        }
++        if !pans {
++            return false;
++        }
++        if event.is::<ScrollEvent>() {
++            self.pan_ends(cx);
++        } else if let Some(e) = event.downcast_ref::<MouseMoveEvent>() {
++            self.pan_to(e.position, cx);
++        } else if let Some(e) = event.downcast_ref::<MouseUpEvent>() {
++            let ends = PAN.with_borrow_mut(|p| p.as_mut().is_some_and(|p| {
++                if p.held == Held::Down && e.button == MouseButton::Middle {
++                    p.held = Held::Stays;
++                }
++                p.held == Held::Drags
++            }));
++            if ends {
++                self.pan_ends(cx);
++            }
++        }
++        false
++    }
++    /// Where it's seen it stays, and the mouse has its own sign again.
++    pub(crate) fn pan_ends(&mut self, cx: &mut App) {
++        let id = self.handle.window_id();
++        if !PAN.with_borrow(|p| p.as_ref().is_some_and(|p| p.window == id)) {
++            return;
++        }
++        end_pan();
++        if stop(self) {
++            self.refresh();
++        }
++        self.reset_cursor_style(cx);
++    }
++    /// After a draw: what panned isn't there any more.
++    pub(crate) fn pan_seen(&mut self) {
++        let id = self.handle.window_id();
++        if PAN.with_borrow(|p| p.as_ref().is_some_and(|p| p.window == id && crate::scroll_keys::part(&p.of, id).is_none())) {
++            end_pan();
++        }
++    }
++    /// A press that nothing took.
++    pub(crate) fn wheel_pressed(&mut self, e: &MouseDownEvent) {
++        if e.button != MouseButton::Middle {
++            return;
++        }
++        let Some(of) = crate::scroll_keys::under_mouse(self) else { return };
++        let window = self.handle.window_id();
++        PAN.set(Some(Pan { window, of, from: e.position, held: Held::Down, speed: 0., next: None }));
++    }
++    fn pan_to(&mut self, at: Point<Pixels>, cx: &mut App) {
++        let starts = PAN.with_borrow_mut(|p| {
++            let p = p.as_mut()?;
++            let by = f32::from(at.y - p.from.y);
++            let speed = speed(by);
++            if speed == p.speed {
++                return None;
++            }
++            if p.held == Held::Down {
++                p.held = Held::Drags;
++            }
++            let turned = speed * p.speed <= 0.;
++            p.speed = speed;
++            // One that goes takes its new speed with its next picture.
++            (turned || p.next.is_none()).then_some(())
++        });
++        if starts.is_some() {
++            self.pan(cx);
++        }
++    }
++    /// The next bit of the way.
++    fn pan(&mut self, cx: &mut App) {
++        let id = self.handle.window_id();
++        let Some((of, speed)) = PAN.with_borrow_mut(|p| p.as_mut().filter(|p| p.window == id).map(|p| { p.next = None; (p.of.clone(), p.speed) })) else { return };
++        let Some((view, size, end)) = crate::scroll_keys::part(&of, id) else { return self.pan_ends(cx) };
++        let Some(now) = of.now() else { return self.pan_ends(cx) };
++        let left = left(&of, Some(id), cx);
++        // Where it's seen, and where that will be.
++        let seen = now - left.y;
++        let still = cx.reduce_motion();
++        let far = speed * if still { JUMPS.as_millis() as f32 } else { AHEAD };
++        let far = far.clamp(-f32::from(size.height), f32::from(size.height));
++        let to = (seen + px(far)).clamp(px(0.), end);
++        let goes = (to - seen).abs();
++        if (to - now).abs() > px(0.01) || left.y != px(0.) {
++            of.go(to);
++            crate::scroll_keys::moved();
++            let takes = if speed == 0. { 0. } else { f32::from(goes) / speed.abs() };
++            went(&of, point(px(0.), now - to), size, How::Even(Duration::from_secs_f32(takes.max(1.) / 1000.)), self, cx);
++            cx.notify(view);
++        }
++        if speed == 0. || goes < px(0.01) {
++            return;
++        }
++        let next = self.spawn(cx, async move |cx| {
++            cx.background_executor().timer(if still { JUMPS } else { ANEW }).await;
++            cx.update(|window, cx| window.pan(cx)).ok();
++        });
++        PAN.with_borrow_mut(|p| if let Some(p) = p { p.next = Some(next) });
++    }
++}
++/// Pixels in a millisecond, for so far from where the button went down.
++fn speed(by: f32) -> f32 {
++    if by.abs() <= REST { 0. } else { by.abs().powf(2.2) * 0.000008 * by.signum() }
++}
++fn end_pan() -> bool {
++    PAN.take().is_some()
++}
++/// A key ends it too, and is heard all the same.
++pub(crate) fn key(_: &KeyDownEvent, window: &mut Window, cx: &mut App) {
++    window.pan_ends(cx);
++}
++/// The mouse's sign while the middle button pans.
++pub(crate) fn cursor(window: WindowId) -> Option<CursorStyle> {
++    PAN.with_borrow(|p| p.as_ref().filter(|p| p.window == window).map(|p| match p.speed {
++        s if s < 0. => CursorStyle::ResizeUp,
++        s if s > 0. => CursorStyle::ResizeDown,
++        _ => CursorStyle::ResizeUpDown,
++    }))
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn a_notch_is_as_far_as_in_the_web() {
++        let notch = |lines| far(&ScrollDelta::Lines(point(0., lines)), px(400.));
++        assert_eq!((notch(-3.).0.y, notch(-3.).1), (px(-100.), true));
++        assert!(!notch(-0.5).1, "a wheel without notches doesn't glide");
++        // A page at a time.
++        assert_eq!(f32::from(notch(-(u32::MAX as f32)).0.y).round(), -360.);
++        assert_eq!(far(&ScrollDelta::Pixels(point(px(0.), px(-70.))), px(400.)), (point(px(0.), px(-70.)), false));
++    }
++    #[test]
++    fn the_further_the_faster() {
++        let ms = |far| takes(far).as_secs_f32() * 1000.;
++        assert_eq!([ms(100.).round(), ms(-300.).round(), ms(600.).round()], [200., 150., 100.]);
++    }
++    #[test]
++    fn it_pans_faster_further_off() {
++        assert_eq!([speed(10.), speed(-15.)], [0., 0.]);
++        assert!((speed(100.) - 0.201).abs() < 0.001 && (speed(-300.) + 2.25).abs() < 0.01);
++    }
++}
+diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
+index f2d570bd3..a4225e9b4 100644
+--- a/spike/native/vendor/gpui/src/window.rs
++++ b/spike/native/vendor/gpui/src/window.rs
+@@ -1080,6 +1080,8 @@ pub(crate) struct Frame {
+     pub(crate) tooltip_requests: Vec<Option<TooltipRequest>>,
+     pub(crate) cursor_styles: Vec<CursorStyleRequest>,
+     pub(crate) painted_images: Vec<RenderImageParams>,
++    /// See `moves.rs`.
++    pub(crate) kept: Vec<crate::moves::Kept>,
+     #[cfg(any(test, feature = "test-support"))]
+     pub(crate) debug_bounds: FxHashMap<String, Bounds<Pixels>>,
+     #[cfg(any(test, feature = "test-support"))]
+@@ -1138,6 +1140,7 @@ impl Frame {
+             tooltip_requests: Vec::new(),
+             cursor_styles: Vec::new(),
+             painted_images: Vec::new(),
++            kept: Vec::new(),
+ 
+             #[cfg(any(test, feature = "test-support"))]
+             debug_bounds: FxHashMap::default(),
+@@ -1163,6 +1166,7 @@ impl Frame {
+         self.tooltip_requests.clear();
+         self.cursor_styles.clear();
+         self.painted_images.clear();
++        self.kept.clear();
+         self.hitboxes.clear();
+         self.window_control_hitboxes.clear();
+         self.deferred_draws.clear();
+@@ -1579,6 +1583,12 @@ pub struct Window {
+     pub(crate) rendered_entity_stack: Vec<EntityId>,
+     pub(crate) element_offset_stack: Vec<Point<Pixels>>,
+     pub(crate) element_opacity: f32,
++    /// See `wheel.rs`.
++    pub(crate) reach: Edges<Pixels>,
++    /// How the thumb of the bar that is painted moves.
++    pub(crate) thumb: Option<(crate::Moving, f32)>,
++    /// See `folds.rs`.
++    pub(crate) fold_heads: Vec<crate::folds::Head>,
+     pub(crate) content_mask_stack: Vec<ContentMask<Pixels>>,
+     pub(crate) requested_autoscroll: Option<Bounds<Pixels>>,
+     /// The [`TextInputConfiguration`] most recently forwarded to the platform
+@@ -2418,6 +2428,7 @@ impl Window {
+                                     .window_profiler
+                                     .record_frame_signal(request_frame_options.signal_at);
+                                 if force_render {
++                                    window.rendered_frame.kept.clear();
+                                     // Bypass cached view reuse so we don't replay stale
+                                     // atlas tile references after a GPU device recovery.
+                                     window.refresh();
+@@ -2589,6 +2600,7 @@ impl Window {
+                     .update(&mut cx, |_, window, cx| {
+                         window.active.set(active);
+                         if !active {
++                            window.pan_ends(cx);
+                             window.shut_tips();
+                             window.pointer_away = false;
+                         }
+@@ -2824,6 +2836,9 @@ impl Window {
+             element_offset_stack: Vec::new(),
+             content_mask_stack: Vec::new(),
+             element_opacity: 1.0,
++            fold_heads: Vec::new(),
++            reach: Default::default(),
++            thumb: None,
+             requested_autoscroll: None,
+             last_text_input_configuration: None,
+             focused_text_input: None,
+@@ -3483,8 +3498,13 @@ impl Window {
+     }
+ 
+     pub(crate) fn advance_scene_animations(&mut self, cx: &App) {
+-        let elapsed = cx.background_executor().now() - cx.synced_animation_epoch;
+-        self.rendered_frame.scene.advance_animations(elapsed);
++        let now = cx.background_executor().now();
++        self.rendered_frame.scene.advance_animations(now - cx.synced_animation_epoch);
++        if self.rendered_frame.scene.groups.going {
++            self.rendered_frame.scene.move_groups(now);
++            self.scene_animation_interval
++                .set(self.rendered_frame.scene.animation_frame_interval());
++        }
+     }
+ 
+     /// Runs all callbacks scheduled via [`Self::on_next_frame`], returning how many ran.
+@@ -4292,6 +4312,7 @@ impl Window {
+         let arena_scope = ElementArenaScope::enter(&cx.element_arena);
+ 
+         if self.platform_window.prepare_frame() {
++            self.rendered_frame.kept.clear();
+             self.refresh();
+         }
+         self.invalidate_entities();
+@@ -4330,12 +4351,16 @@ impl Window {
+                     AtlasKey::Image(_) => false,
+                 });
+                 self.sprite_atlas.take_glyphs_invalidated();
++                self.rendered_frame.kept.clear();
+                 self.glyph_cache.clear();
+                 self.last_atlas_scale_factor = scale_factor;
+             } else if self.sprite_atlas.take_glyphs_invalidated() {
++                self.rendered_frame.kept.clear();
+                 self.glyph_cache.clear();
+             }
+             self.draw_roots(cx);
++            self.folds_end();
++            self.pan_seen();
+             crate::select::end(self);
+             #[cfg(feature = "profiler")]
+             {
+@@ -4557,6 +4582,7 @@ impl Window {
+         self.tips.quiet = false;
+         crate::cut_off::begin();
+         crate::scroll_keys::begin(self);
++        self.reach = Default::default();
+         crate::select::begin(self);
+ 
+         self.a11y.sync_active_flag();
+@@ -6831,12 +6857,13 @@ impl Window {
+         subscription
+     }
+ 
+-    fn reset_cursor_style(&self, cx: &mut App) {
++    pub(crate) fn reset_cursor_style(&self, cx: &mut App) {
+         // Set the cursor only if we're the active window.
+         if self.is_window_hovered() {
+             // A drag can start before the next paint records its cursor in the frame.
+             let style = cx
+                 .active_drag_cursor_style()
++                .or_else(|| crate::wheel::cursor(self.handle.window_id()))
+                 .or_else(|| self.rendered_frame.cursor_style(self))
+                 .unwrap_or(CursorStyle::Arrow);
+             cx.platform.set_cursor_style(style);
+@@ -7242,6 +7269,9 @@ impl Window {
+     }
+ 
+     fn dispatch_mouse_event(&mut self, event: &dyn Any, cx: &mut App) {
++        if self.wheel_hears(event, cx) {
++            return;
++        }
+         self.mouse_hit_test = self.rendered_frame.hit_test(self.mouse_position());
+ 
+         #[cfg(any(feature = "inspector", debug_assertions))]
+@@ -7280,6 +7310,11 @@ impl Window {
+         }
+ 
+         self.rendered_frame.mouse_listeners = mouse_listeners;
++        if let Some(press) = event.downcast_ref::<crate::MouseDownEvent>()
++            && cx.propagate_event
++        {
++            self.wheel_pressed(press);
++        }
+ 
+         if cx.has_active_drag() {
+             if event.is::<MouseMoveEvent>() {
+@@ -7326,6 +7361,9 @@ impl Window {
+     }
+ 
+     fn dispatch_key_event(&mut self, event: &dyn Any, cx: &mut App) {
++        if let Some(press) = event.downcast_ref::<KeyDownEvent>() {
++            crate::wheel::key(press, self, cx);
++        }
+         if self.invalidator.is_dirty() {
+             self.draw(cx).clear(cx);
+         }
+@@ -7560,7 +7598,7 @@ impl Window {
+         }
+ 
+         if let Some(event) = event.downcast_ref::<KeyDownEvent>()
+-            && (crate::select::key(event, self, cx) || crate::scroll_keys::key(event, &dispatch_path, self))
++            && (crate::select::key(event, self, cx) || crate::scroll_keys::key(event, &dispatch_path, self, cx))
+         {
+             cx.propagate_event = false;
+             return;

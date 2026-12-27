@@ -2,8 +2,11 @@
 // (reads). Files live in the main process (main/src/woke/trade-log.ts).
 import { shallowRef } from 'vue'
 import { createGlobalState } from '@/util/vue'
+import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
+import { windowIsNative } from '../shared/native'
 import { replayCouldReopen } from './book'
+import { TRADE_TYPE } from './widget'
 import type { Offer, TradeRecord } from './book'
 
 export const useTradeLog = createGlobalState(() => {
@@ -36,6 +39,13 @@ export const useTradeLog = createGlobalState(() => {
   async function remove (t: TradeRecord): Promise<void> {
     trades.value = trades.value.filter(x => x.id !== t.id)
     await hostRequest('trades-delete', { id: t.id, league: t.league })
+  }
+
+  // The native app writes the trades down itself, and says so.
+  if (windowIsNative(TRADE_TYPE)) {
+    MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic }) => {
+      if (topic === 'trades-changed' && loading) load(true)
+    })
   }
 
   return { trades, loaded, error, load, add, remove }

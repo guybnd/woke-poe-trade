@@ -98,7 +98,7 @@
         <filter-btn-numeric :limit="NUMERIC_LIMITS.links"
           :filter="filters.linkedSockets" :name="t('item.linked_sockets')" />
       </span>
-      <filter-btn-numeric v-if="filters.mapTier" :limit="NUMERIC_LIMITS.mapTier"
+      <filter-btn-numeric v-if="filters.mapTier" :limit="poe2 ? NUMERIC_LIMITS.waystoneTier : NUMERIC_LIMITS.mapTier"
         :filter="filters.mapTier" :name="poe2 ? 'Waystone Tier' : t('item.map_tier')" />
       <filter-btn-numeric v-if="filters.areaLevel" :limit="NUMERIC_LIMITS.areaLevel"
         :filter="filters.areaLevel" :name="t('item.area_level')" />
@@ -150,6 +150,7 @@ import { magicBasePrefs, startsOnBase } from '@/web/woke/price-insight/magic-bas
 import ClusterTypePick from '@/web/woke/cluster-type/ClusterTypePick.vue'
 import { socketBoxFilter, socketBoxRow, socketMin } from './socket-box'
 import { usesRow } from './uses-box'
+import { asksTopTier, atTier, topTierChanged, waystoneTier } from './waystone-tier'
 
 const SOCKET_COLOURS = ['r', 'g', 'b'] as const
 
@@ -185,8 +186,12 @@ export default defineComponent({
       const { filters } = props
       return (filters.searchRelaxed && !filters.searchRelaxed.disabled)
         ? filters.searchRelaxed
-        : filters.searchExact
+        : atTier(filters.searchExact, filters.mapTier)
     })
+    // Another item or preset is not the tier moving.
+    watch(() => [props.filters, asksTopTier(props.filters)] as const, ([filters, top], [was, wasTop]) => {
+      if (filters === was && top !== wasTop) topTierChanged(filters, props.stats ?? [], top)
+    }, { flush: 'sync' })
 
     // The title is what the search looks for, so clicking it to switch scope changes it.
     const label = computed(() => {
@@ -198,6 +203,8 @@ export default defineComponent({
       if (search.baseType) {
         return search.baseType
       }
+      // Any tier (its box off).
+      if (search.category === ItemCategory.Map && isPoe2Data()) return 'Waystone'
       if (search.category) {
         const tradeId = search.categoryTrade ?? CATEGORY_TO_TRADE_ID.get(search.category)!
         return t(`item_category.${tradeId.replace('.', '_')}`)
@@ -210,7 +217,7 @@ export default defineComponent({
       const { item, filters } = props
       // The game names the base "Vestigial Great Crown".
       if (item.uniqueBase) return item.isVestigial ? `Vestigial ${item.uniqueBase.name}` : item.uniqueBase.name
-      if (filters.searchRelaxed) return ''
+      if (filters.searchRelaxed || waystoneTier(item.info.refName) != null) return ''
       return (item.info.name !== label.value) ? item.info.name : ''
     })
 

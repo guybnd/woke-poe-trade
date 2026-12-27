@@ -1,0 +1,1 @@
+- Settings, About: a "Support Woke PoE Trade" section with a Ko-fi link takes the place of the list of Awakened PoE Trade's Patreon supporters. Awakened PoE Trade is still credited there and on Credits.

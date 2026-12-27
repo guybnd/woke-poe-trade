@@ -54,7 +54,8 @@ export default defineComponent({
     const confirmClear = shallowRef(false)
     // PoE 2 keeps its own runs and PB; this page shows and clears the game's own.
     const poe2 = computed(() => runRules.value.game === 'poe2')
-    const savedRuns = computed(() => timerStore(props.configWidget)?.history.length ?? 0)
+    // One Campaign just added has nothing yet: its window fills it in a moment later.
+    const savedRuns = computed(() => (timerStore(props.configWidget)?.history as unknown[] | undefined)?.length ?? 0)
     return {
       confirmClear,
       poe2,

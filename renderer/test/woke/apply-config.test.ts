@@ -36,6 +36,16 @@ describe('applyConfig', () => {
     expect(copy(live).widgets[1]).toMatchObject({ presets: { look: { size: 32 } }, rules: [{ id: 1 }, { id: 2 }] })
   })
 
+  it('a window filled in since it was added stays filled when it comes back bare', () => {
+    const live = reactive(sample())
+    const next = sample()
+    next.fontSize = 17
+    next.widgets[1] = { wmId: 2, wmType: 'loot', wmTitle: '', wmWants: 'show', wmZorder: null, wmFlags: ['uninitialized'] }
+    applyConfig(live, copy(next))
+    expect(live.fontSize).toBe(17)
+    expect(live.widgets[1]).toEqual({ ...sample().widgets[1], wmWants: 'show' })
+  })
+
   it('a widget keeps its object through a reorder; new ones join, missing ones go', () => {
     const live = reactive(sample())
     const [menu, loot] = live.widgets

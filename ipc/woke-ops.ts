@@ -18,7 +18,8 @@ interface Op<A, R> { args: A, result: R }
 export interface ScanArea { x: number, y: number, width: number, height: number }
 
 type Ok = boolean
-type ScanStatus = { running: boolean, paused?: boolean, auto?: boolean }
+// once: only the native app says it. True for a one-off read, whoever started it.
+type ScanStatus = { running: boolean, paused?: boolean, auto?: boolean, once?: boolean }
 type PobArgs = { dir?: string, relPath: string }
 type FilterDir = { dir?: string }
 type DocKey = { collection: string, key: string }

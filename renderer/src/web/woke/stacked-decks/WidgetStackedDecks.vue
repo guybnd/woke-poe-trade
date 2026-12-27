@@ -76,18 +76,21 @@ import { computed, inject, onUnmounted, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { beforeQuitSave, saveConfig } from '@/web/Config'
+import { Host } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
 import { WButton, WEmpty, WIcon, WPanel, WTabs, lineToast, toast, vItemTip } from '../ui'
 import { formatChaos, formatSigned, formatTimeOfDay } from '../ui/format'
 import { itemArt, ninjaIcon } from '../ui/game-icons'
 import { popupAnchor } from '../ui/window-anchor'
 import DockItem from '../dock/DockItem.vue'
+import { drawnNatively } from '../shared/native'
 import { dockIconEl, openOverlay, showWithOverlay, tickWhile } from '../dock/dock'
 import { dragSpot, spotStyle } from '../ui/drag-spot'
 import type { DockMenuAction } from '../dock/dock'
 import { followGameLog } from '../shared/game-log'
 import { announcing, heard, isNews, keepCards, keptCards, wasAnnounced } from '../shared/heard'
 import type { UnheardCard } from '../shared/heard'
+import { fillTool } from '../shared/fill-defaults'
 import { lineTime } from '../campaign/log-tail'
 import DeckSummary from './DeckSummary.vue'
 import DeckHistory from './DeckHistory.vue'
@@ -104,13 +107,12 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Stacked decks'
-  props.config.anchor = popupAnchor()
-  initStackedDecks(props.config)
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Stacked decks'
+  w.anchor = popupAnchor()
+  initStackedDecks(w)
+})) wm.show(props.config.wmId)
 
 const store = useDeckStore()
 store.load()
@@ -295,16 +297,30 @@ const placing = shallowRef(false)
 function placeHit () {
   clearTimeout(hitTimer)
   placing.value = true
-  hit.value = { key: ++hitKey, name: 'The Doctor', chaos: 900, deck: 1, result: null }
+  putHit({ name: 'The Doctor', chaos: 900, deck: 1, result: null }, true)
+}
+// The native app draws the popup itself: it gets the hit, and none is drawn here.
+function putHit (h: Omit<Hit, 'key'> | null, sample = false) {
+  if (!drawnNatively('big-hit')) {
+    hit.value = h && { ...h, key: ++hitKey }
+    return
+  }
+  Host.sendEvent({
+    name: 'OVERLAY->MAIN::woke-dock',
+    payload: {
+      kind: 'deck-hit',
+      hit: h && { ...h, art: art(h.name) ?? null, chaosText: money(h.chaos), resultText: h.result != null ? signed(h.result) : '—', sample }
+    }
+  })
 }
 watch(() => wm.active.value, (on) => {
-  if (!on && placing.value) { placing.value = false; hit.value = null }
+  if (!on && placing.value) { placing.value = false; putHit(null) }
 })
 function showHit (h: Omit<Hit, 'key'>, lines: string[]) {
   // A real hit ends the sample, shown or not.
-  if (placing.value) { placing.value = false; hit.value = null }
+  if (placing.value) { placing.value = false; putHit(null) }
   if (props.config.hitPopup) {
-    hit.value = { ...h, key: ++hitKey }
+    putHit(h)
     clearTimeout(hitTimer)
     hitTimer = setTimeout(() => { hit.value = null }, 6_000)
   }

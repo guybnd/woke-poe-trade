@@ -1,0 +1,563 @@
+{
+ "configVersion": 18,
+ "widgets": [
+  {
+   "wmId": 1,
+   "wmType": "menu",
+   "wmTitle": "",
+   "wmWants": "show",
+   "wmZorder": 1,
+   "wmFlags": [
+    "invisible-on-blur",
+    "menu::skip"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 5,
+    "y": 5
+   },
+   "alwaysShow": false
+  },
+  {
+   "wmId": 2,
+   "wmType": "settings",
+   "wmTitle": "{icon=fa-cog}",
+   "wmWants": "hide",
+   "wmZorder": "exclusive",
+   "wmFlags": [
+    "invisible-on-blur",
+    "ignore-ui-visibility"
+   ]
+  },
+  {
+   "wmId": 3,
+   "wmType": "item-search",
+   "wmTitle": "{icon=fa-search}",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 20
+   }
+  },
+  {
+   "wmId": 4,
+   "wmType": "price-check",
+   "wmTitle": "",
+   "wmWants": "hide",
+   "wmZorder": "exclusive",
+   "wmFlags": [
+    "hide-on-blur",
+    "menu::skip"
+   ],
+   "showRateLimitState": false,
+   "apiLatencySeconds": 2,
+   "collapseListings": "api",
+   "smartInitialSearch": true,
+   "lockedInitialSearch": true,
+   "activateStockFilter": false,
+   "builtinBrowser": false,
+   "hotkey": null,
+   "hotkeyHold": "Ctrl",
+   "hotkeyLocked": "Ctrl + D",
+   "showSeller": false,
+   "searchStatRange": 10,
+   "showCursor": true,
+   "merchantOnly": true,
+   "defaultCurrency": null
+  },
+  {
+   "wmId": 5,
+   "wmType": "item-check",
+   "wmTitle": "",
+   "wmWants": "hide",
+   "wmZorder": "exclusive",
+   "wmFlags": [
+    "hide-on-blur",
+    "menu::skip"
+   ],
+   "hotkey": null,
+   "wikiKey": null,
+   "poedbKey": null,
+   "craftOfExileKey": null,
+   "stashSearchKey": null,
+   "bookmarksKey": null,
+   "bookmarks": [],
+   "maps": {
+    "profile": 1,
+    "showNewStats": false,
+    "selectedStats": [
+     {
+      "matcher": "Players have #% to all maximum Resistances",
+      "decision": "w--"
+     },
+     {
+      "matcher": "Monsters reflect #% of Physical Damage",
+      "decision": "d--"
+     },
+     {
+      "matcher": "Monsters reflect #% of Elemental Damage",
+      "decision": "d--"
+     },
+     {
+      "matcher": "Area contains two Unique Bosses",
+      "decision": "g--"
+     }
+    ]
+   }
+  },
+  {
+   "wmId": 6,
+   "wmType": "woke-regex-library",
+   "wmTitle": "Regex library",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   },
+   "enableHotkeys": true,
+   "entries": [
+    {
+     "id": 1,
+     "hotkey": null,
+     "name": "No reflect",
+     "text": "\"!eflec\"",
+     "category": "Maps",
+     "tags": [
+      "safe"
+     ],
+     "notes": "Highlights maps without physical or elemental reflect."
+    },
+    {
+     "id": 2,
+     "hotkey": null,
+     "name": "No reflect, no regen",
+     "text": "\"!eflec|t regen\"",
+     "category": "Maps",
+     "tags": [
+      "safe"
+     ],
+     "notes": "Also skips \"Players cannot Regenerate…\"."
+    },
+    {
+     "id": 3,
+     "hotkey": null,
+     "name": "Atlas Drops 80%+",
+     "text": "\"ops: \\+([89]\\d|\\d{3})%\"",
+     "category": "Maps",
+     "tags": [
+      "juice"
+     ],
+     "notes": "Atlas Drops (Item Quantity before 3.30) of 80% or more."
+    },
+    {
+     "id": 4,
+     "hotkey": null,
+     "name": "Pack size 30%+",
+     "text": "\"ze: \\+([3-9]\\d|\\d{3})%\"",
+     "category": "Maps",
+     "tags": [
+      "juice"
+     ],
+     "notes": "Monster Pack Size of 30% or more."
+    },
+    {
+     "id": 5,
+     "hotkey": null,
+     "name": "Chaos recipe (ilvl 60-74)",
+     "text": "\"m level: (6\\d|7[0-4])\"",
+     "category": "Dump sorting",
+     "tags": [
+      "vendor"
+     ],
+     "notes": "Item level 60 to 74, for the chaos recipe."
+    },
+    {
+     "id": 6,
+     "hotkey": null,
+     "name": "Unidentified",
+     "text": "unidentified",
+     "category": "Dump sorting",
+     "tags": [
+      "vendor"
+     ],
+     "notes": ""
+    },
+    {
+     "id": 7,
+     "hotkey": null,
+     "name": "20% quality",
+     "text": "\"quality: \\+20%\"",
+     "category": "Dump sorting",
+     "tags": [
+      "vendor"
+     ],
+     "notes": "Gems and flasks for the quality recipe."
+    }
+   ]
+  },
+  {
+   "wmId": 7,
+   "wmType": "woke-stacked-decks",
+   "wmTitle": "Stacked decks",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tc",
+    "x": 50,
+    "y": 12
+   },
+   "session": null,
+   "seenUntil": 1798112249057,
+   "seenLines": [],
+   "ended": [],
+   "hitDiv": 1,
+   "hitPopup": true,
+   "hitSound": false,
+   "cheapUnder": 2,
+   "countCheap": true
+  },
+  {
+   "wmId": 8,
+   "wmType": "woke-map-check",
+   "wmTitle": "",
+   "wmWants": "hide",
+   "wmZorder": "exclusive",
+   "wmFlags": [
+    "hide-on-blur",
+    "menu::skip"
+   ],
+   "anchor": {
+    "pos": "cl",
+    "x": 50,
+    "y": 50
+   },
+   "moved": false
+  },
+  {
+   "wmId": 9,
+   "wmType": "woke-session-analytics",
+   "wmTitle": "Sessions",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   },
+   "unit": "div",
+   "range": "league",
+   "bosses": true
+  },
+  {
+   "wmId": 10,
+   "wmType": "woke-search",
+   "wmTitle": "",
+   "wmWants": "hide",
+   "wmZorder": "exclusive",
+   "wmFlags": [
+    "hide-on-blur",
+    "menu::skip"
+   ],
+   "anchor": {
+    "pos": "tc",
+    "x": 50,
+    "y": 16
+   },
+   "hotkey": "Ctrl + Space"
+  },
+  {
+   "wmId": 11,
+   "wmType": "woke-poe-re",
+   "wmTitle": "poe.re",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur",
+    "menu::skip"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   }
+  },
+  {
+   "wmId": 12,
+   "wmType": "woke-megalo",
+   "wmTitle": "Jewel searcher",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   },
+   "source": "pob",
+   "edits": {},
+   "picks": {},
+   "mode": "count",
+   "need": 2,
+   "minWeight": null,
+   "maxDiv": null,
+   "tab": "megalo",
+   "pale": {
+    "tags": [],
+    "picks": [],
+    "mode": "tier",
+    "need": 2,
+    "maxDiv": null
+   },
+   "rare": {
+    "poe1": {
+     "pool": "jewels",
+     "tags": null,
+     "picks": {},
+     "mode": "weight",
+     "need": 2,
+     "minWeight": null,
+     "maxDiv": null
+    },
+    "poe2": {
+     "pool": "jewels",
+     "tags": null,
+     "picks": {},
+     "mode": "weight",
+     "need": 2,
+     "minWeight": null,
+     "maxDiv": null
+    },
+    "saved": {}
+   },
+   "timeless": {
+    "jewel": null,
+    "conqueror": null,
+    "socket": null,
+    "whole": false,
+    "maxDiv": null,
+    "wants": {}
+   }
+  },
+  {
+   "wmId": 13,
+   "wmType": "woke-forbidden",
+   "wmTitle": "Forbidden pair finder",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   },
+   "source": "pob",
+   "pickClass": "Witch"
+  },
+  {
+   "wmId": 14,
+   "wmType": "woke-scrying",
+   "wmTitle": "Scrying",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   },
+   "selected": null,
+   "sort": "gain",
+   "cardsPerMap": 3,
+   "fromMap": null
+  },
+  {
+   "wmId": 15,
+   "wmType": "woke-watchers-eye",
+   "wmTitle": "Watcher's Eye finder",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "invisible-on-blur"
+   ],
+   "anchor": {
+    "pos": "tl",
+    "x": 10,
+    "y": 12
+   },
+   "auras": [],
+   "offAuras": [],
+   "picks": [],
+   "atLeast": null,
+   "saved": []
+  },
+  {
+   "wmId": 16,
+   "wmType": "woke-craft",
+   "wmTitle": "Craft",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "hide-on-blur"
+   ],
+   "anchor": {
+    "pos": "cl",
+    "x": 50,
+    "y": 50
+   },
+   "moved": false,
+   "hotkey": "Alt + C",
+   "pinned": false,
+   "action": null,
+   "omens": [],
+   "lastBase": null,
+   "lastLevel": null,
+   "keysCV": true
+  },
+  {
+   "wmId": 17,
+   "wmType": "delve-grid",
+   "wmTitle": "",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [
+    "hide-on-focus",
+    "menu::skip"
+   ],
+   "toggleKey": null
+  },
+  {
+   "wmId": 900,
+   "wmType": "woke-loot-filter",
+   "wmTitle": "",
+   "wmWants": "hide",
+   "wmZorder": null,
+   "wmFlags": [],
+   "anchor": {
+    "pos": "tl",
+    "x": 5,
+    "y": 5
+   },
+   "fieldsGame": "poe2",
+   "presets": {
+    "currency": {
+     "on": true
+    }
+   },
+   "neversink": {
+    "level": 3
+   },
+   "edits": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Made up 2"
+    }
+   ],
+   "activeProfile": 1,
+   "byGame": {
+    "poe1": {
+     "neversink": {
+      "level": 5
+     },
+     "presets": {
+      "weights": {
+       "on": true
+      }
+     },
+     "profiles": [
+      {
+       "id": 1,
+       "name": "Made up 1"
+      },
+      {
+       "id": 2,
+       "name": "Made up other",
+       "data": {}
+      }
+     ],
+     "activeProfile": 1
+    }
+   }
+  }
+ ],
+ "language": "en",
+ "realm": "pc-ggg",
+ "useIntlSite": false,
+ "accountName": "",
+ "windowTitle": "Path of Exile",
+ "clientLog": null,
+ "gameConfig": null,
+ "overlayKey": "Shift + Space",
+ "overlayBackground": "rgba(129, 139, 149, 0.15)",
+ "overlayBackgroundClose": true,
+ "showAttachNotification": true,
+ "fontSize": 17,
+ "commands": [
+  {
+   "text": "/hideout",
+   "hotkey": "F5",
+   "send": true
+  },
+  {
+   "text": "/exit",
+   "hotkey": "F9",
+   "send": true
+  },
+  {
+   "text": "@last ty",
+   "hotkey": null,
+   "send": true
+  },
+  {
+   "text": "/invite @last",
+   "hotkey": null,
+   "send": true
+  },
+  {
+   "text": "/tradewith @last",
+   "hotkey": null,
+   "send": true
+  },
+  {
+   "text": "/hideout @last",
+   "hotkey": null,
+   "send": true
+  },
+  {
+   "text": "/made-up",
+   "hotkey": null,
+   "send": true
+  }
+ ],
+ "restoreClipboard": false,
+ "stashScroll": true,
+ "logKeys": false,
+ "woke": {
+  "setupDone": true,
+  "version": 5,
+  "off": []
+ },
+ "league": "Standard"
+}

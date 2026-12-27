@@ -116,7 +116,7 @@ import type { ItemTipRef } from '../ui'
 import { moduleIcon } from '../ui/game-icons'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
-import { closeTip, dockIconEl, hideWhilePlaying, openSettingsPage, saveDock, tipClosed } from '../dock/dock'
+import { closeTip, dockIconEl, hideWhilePlaying, openSettingsPage, saveDock, tickWhile, tipClosed } from '../dock/dock'
 import { usePriceIndex } from '../market/price-index'
 import { priceResolver } from '../boss-runs/calc'
 import { useLeagues } from '@/web/background/Leagues'
@@ -136,6 +136,7 @@ import type { PriceLookup } from './value'
 import { isPoe2Data } from '@/assets/data'
 import { formatChaos, formatSigned, formatTimeOfDay, nowMinute } from '../ui/format'
 import { usePriceText } from '../shared/price'
+import { fillTool } from '../shared/fill-defaults'
 import { tradeTotals, tradesInRange, useOfferHistory, useTradeLog } from './log-store'
 // The header shows the module's own art, the same as the dock and tab bar.
 const panelIcon = moduleIcon('trade').art ?? 'divine'
@@ -156,19 +157,18 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Trades'
-  props.config.anchor = { pos: 'tr', x: 98, y: 15 }
-  props.config.stepHotkey ??= null
-  props.config.busyHotkey ??= null
-  props.config.skipHotkey ??= null
-  props.config.replies ??= { ...DEFAULT_REPLIES }
-  props.config.ping ??= true
-  props.config.trackBuying ??= true
-  props.config.tab ??= 'offers'
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Trades'
+  w.anchor = { pos: 'tr', x: 98, y: 15 }
+  w.stepHotkey ??= null
+  w.busyHotkey ??= null
+  w.skipHotkey ??= null
+  w.replies ??= { ...DEFAULT_REPLIES }
+  w.ping ??= true
+  w.trackBuying ??= true
+  w.tab ??= 'offers'
+})) wm.show(props.config.wmId)
 props.config.replies ??= { ...DEFAULT_REPLIES }
 props.config.tab ??= 'offers'
 hideWhilePlaying(props.config)
@@ -263,18 +263,10 @@ const now = shallowRef(Date.now())
 const cardOpen = shallowRef(false)
 const agesOnScreen = computed(() => historyOpen.value && older.value.length > 0 &&
   (cardOpen.value || (wm.active.value && props.config.wmWants === 'show')))
-let clock: ReturnType<typeof setInterval> | undefined
-watch(() => book.offers.length > 0 || agesOnScreen.value, (any) => {
-  clearInterval(clock)
-  clock = undefined
-  if (any) {
-    now.value = Date.now()
-    clock = setInterval(() => {
-      now.value = Date.now()
-      prune(book, now.value)
-    }, 1000)
-  }
-}, { immediate: true })
+const stopClock = tickWhile(() => book.offers.length > 0 || agesOnScreen.value, () => {
+  now.value = Date.now()
+  prune(book, now.value)
+}, 1000)
 
 // --- Client.txt ---
 const dockRef = shallowRef<InstanceType<typeof DockItem> | null>(null)
@@ -716,7 +708,7 @@ onUnmounted(() => {
   stopFollowing?.()
   stopPoe2Prices?.()
   hotkeys.abort()
-  clearInterval(clock)
+  stopClock()
   chatDropped.abort()
   clearTimeout(lingerTimer)
 })

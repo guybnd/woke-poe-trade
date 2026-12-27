@@ -285,6 +285,7 @@ import type { StrategyRow, Unit } from './stats'
 import type { AnalyticsWidget, MapRun, SavedLoot, SessionRecord } from './types'
 import { rateTime } from '../shared/rate-time-now'
 import RateTimePick from '../shared/RateTimePick.vue'
+import { fillTool } from '../shared/fill-defaults'
 // What the Per hour choice counts here: saved sessions keep hideout and AFK
 // as one time, so + Hideout and All read the same.
 const ANALYTICS_TIME = {
@@ -301,10 +302,9 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  Object.assign(props.config, initAnalyticsWidget(props.config.wmId))
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  Object.assign(w, initAnalyticsWidget(w.wmId))
+})) wm.show(props.config.wmId)
 hideWhilePlaying(props.config)
 
 // A config may hold two of these windows (older versions placed copies): one records.

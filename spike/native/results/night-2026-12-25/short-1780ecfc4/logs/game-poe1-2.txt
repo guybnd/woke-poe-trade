@@ -1,0 +1,57 @@
+   0.02  ## screen 2560 1440 144
+   0.85    app: overlay where {"areas":[],"words":[]}
+   0.85    app: dock where {"areas":[],"words":[]}
+   0.85    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-2-5\user\Documents\My Games\Path of Exile
+   0.85    app: game: Woke test 1
+   0.85    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-2-5\user\Documents\My Games\Path of Exile
+   0.85    app: rig focus game=true overlay=false
+   0.85    app: window kept up by: nothing
+   0.86    app: data: read in 12.0 ms
+   0.88    app: overlay where {"areas":[["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["corrupted",[929,141,106,34]],["influence-0",[1046,141,135,34]],["rarity",[1192,141,134,34]],["num-0",[1406,80,162,23]],["word",[1418,77,47,29]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,200,53,31]],["fold",[993,198,144,36]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["es",[930,297,298,45]],["base",[1236,297,331,45]],["row-1",[930,363,637,87]],["tier-1",[936,376,30,27]],["text",[1064,372,213,29]],["compared-1",[1290,379,41,21]],["worth-1",[1344,378,60,24]],["min-1",[1411,373,70,34]],["box min",[1411,374,70,31]],["max-1",[1484,373,70,34]],["box max",[1484,374,70,31]],["any-value-1",[1383,373,26,34]],["Any",[1412,416,45,23]],["Near",[1457,416,51,23]],["Top",[1509,416,44,23]],["row-6",[929,507,639,38]],["tier-6",[938,512,30,27]],["words-6",[1094,511,309,30]],["row-5",[930,549,637,87]],["tier-5",[936,562,30,27]],["text",[1071,558,273,29]],["worth-5",[1344,564,60,24]],["min-5",[1411,559,70,34]],["box min",[1411,560,70,31]],["max-5",[1484,559,70,34]],["box max",[1484,560,70,31]],["any-value-5",[1383,559,26,34]],["Any",[1412,602,45,23]],["Near",[1457,602,51,23]],["Top",[1509,602,44,23]],["row-3",[930,678,637,87]],["tier-3",[936,691,30,27]],["text",[984,687,360,29]],["worth-3",[1344,693,60,24]],["min-3",[1411,688,70,34]],["box min",[1411,689,70,31]],["max-3",[1484,688,70,34]],["box max",[1484,689,70,31]],["any-value-3",[1383,688,26,34]],["Any",[1412,731,45,23]],["Near",[1457,731,51,23]],["Top",[1509,731,44,23]],["add-0",[920,769,551,45]],["box Add a mod to search for…",[968,773,464,41]],["new-group",[1481,777,95,32]],["search",[929,837,118,37]],["bulk",[1055,837,134,37]],["trade",[1481,838,87,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,890]],["edge-bottom",[900,908,697,7]],["corner",[1591,897,18,18]]],"words":[["Body Armour",[928,79,148,36]],["1",[1161,81,21,31]],["1",[1254,81,21,31]],["6",[1346,81,21,31]],["6",[1525,76,21,31]],["86",[1513,104,33,31]],["20",[1513,132,33,31]],["Energy Shield: #",[1070,372,201,29]],["1089",[1411,374,70,31]],["",[1484,374,70,31]],["#% increased Energy Shield",[1094,511,309,30]],["+# total maximum Life ",[1077,558,261,29]],["110",[1411,560,70,31]],["",[1484,560,70,31]],["+#% total Elemental Resistance ",[990,687,348,29]],["31",[1411,689,70,31]],["",[1484,689,70,31]],["",[968,773,464,41]]]}
+   0.88    app: ready
+   2.85    app: tools: none open, the browser window rests
+   2.85    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-2-5\user\Documents\My Games\Path of Exile
+   9.07  ## ready
+   9.07    app: rig did restore on: open=false active=false pinned=false hidden=false
+   9.35    app: rig did refuse on: open=false active=false pinned=false hidden=false
+   9.50    app: rig did open: open=false active=false pinned=false hidden=false
+   9.50    app: overlay where {"areas":[],"words":[]}
+   9.50    app: rig focus game=false overlay=true
+  10.15    app: rig did state: open=false active=true pinned=false hidden=false
+  10.30  PASS refused the front, the overlay is open over the game, which keeps the keyboard: open: true, in front WokeActsGame 0x27609f0 of process 8064
+  10.30    app: rig focus game=true overlay=false
+  10.30    app: hotkey F5
+  11.54    app: rig did state: open=false active=false pinned=false hidden=false
+  11.69  PASS F5 works there: its line reaches the game once, and the overlay shuts: open: false, game ["-F5", "+Enter", "-Enter", "+Ctrl", "+V", "paste[/hideout]", "-V", "-Ctrl", "+Enter", "-Enter", "+Enter", "-Enter", "+Up", "-Up", "+Up", "-Up", "+Esc", "-Esc", "-F5"]
+  11.69  PASS no key stuck after F5 with a refused overlay: the game thinks [], Windows says []
+  11.81    app: rig did refuse on: open=false active=false pinned=false hidden=false
+  11.96    app: rig did open: open=false active=false pinned=false hidden=false
+  11.96    app: rig focus game=false overlay=true
+  12.61    app: rig did stash life: open=false active=true pinned=false hidden=false
+  12.61    app: rig focus game=true overlay=false
+  13.96    app: rig did state: open=false active=false pinned=false hidden=false
+  14.11  PASS so does a page's stash search: open: false, game ["+Ctrl", "+F", "-F", "-Ctrl", "+Ctrl", "+V", "paste[life]", "-V", "-Ctrl", "+Enter", "-Enter"]
+  14.23    app: rig did refuse on: open=false active=false pinned=false hidden=false
+  14.38    app: rig did open: open=false active=false pinned=false hidden=false
+  14.38    app: rig focus game=false overlay=true
+  15.03    app: rig did refuse off: open=false active=true pinned=false hidden=false
+  15.19    app: rig focus game=true overlay=false
+  15.19    app: hotkey Shift + Space
+  15.93    app: rig did state: open=false active=false pinned=false hidden=false
+  16.09    app: rig focus game=false overlay=true
+  16.09    app: hotkey Shift + Space
+  16.82  PASS its key shuts it, and the next press gets the front: shut: true, in front Zed::Window 0x1b40a54 of process 29016
+  16.83    app: rig focus game=true overlay=false
+  17.68    app: rig did refuse on: open=false active=false pinned=false hidden=false
+  17.83    app: rig did open: open=false active=false pinned=false hidden=false
+  17.83    app: rig focus game=false overlay=true
+  18.49    app: rig focus game=false overlay=false
+  19.93  PASS then to another program: the overlay is gone and the hotkeys are that program's: shows: false, game [], other ["+F5", "-F5"]
+  19.93    app: rig did refuse off: open=false active=false pinned=false hidden=false
+  20.21    app: rig focus game=true overlay=false
+  20.61  PASS no key stuck after a refused overlay: the game thinks [], Windows says []
+  20.61    app: rig did areas off: open=false active=false pinned=false hidden=false
+  20.76    app: rig did restore on: open=false active=false pinned=false hidden=false
+  21.03    app: rig did state: open=false active=false pinned=false hidden=false
+  21.18  ## end refused-front rested
+  21.49  ## left keys=[] clipboard=put back

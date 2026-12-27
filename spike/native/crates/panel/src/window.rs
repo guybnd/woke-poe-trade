@@ -1,0 +1,110 @@
+//! The price check in its window: what is in it, top to bottom.
+use woke_ui::places::Placed as _;
+use super::allowance::{Meter, Metered};
+use super::frame::{Frame, Framed, note_box, plaque_left, shell};
+use super::{Escape, Panel};
+use gpui::{AnyElement, Context, MouseButton, Window, div, prelude::*, px};
+use woke_price::frame::Stop;
+use woke_ui::theme::*;
+
+impl Framed for Panel {
+    fn frame(&mut self) -> &mut Frame { &mut self.frame }
+    fn pinned(&self) -> bool { self.pinned }
+    fn league(&self) -> String { self.title.clone() }
+}
+impl Metered for Panel {
+    fn meter(&mut self) -> &mut Meter { &mut self.frame.meter }
+    fn client(&self) -> Option<woke_net::Client> { self.frame.client.clone() }
+    fn poe2(&self) -> bool { self.frame.is_poe2() }
+    fn told(&mut self, words: &'static str, undo: super::ties::Undo, cx: &mut Context<Self>) { self.say_with(words, Some(undo), cx) }
+}
+
+impl Panel {
+    #[cfg(test)]
+    pub(crate) fn frame_shut(&self) -> bool { self.frame.is_shut() }
+    /// Escape shuts what lies over the check first: a menu, a list, the box for a saved
+    /// search, or the line being added. False: there was nothing. The window that holds
+    /// the check asks too: a click on a menu's button leaves the keyboard outside of it.
+    pub fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.item_menu.take().is_some() | self.menu.take().is_some() || self.magic_menu.take().is_some() || self.cluster.take().is_some() { cx.notify(); return true }
+        if self.shut_save(cx) || self.shut_unit_menu(cx) || self.shut_online(cx) || self.shut_map_parts(w, cx) { return true }
+        if self.frame.shut() || self.shut_picker(w, cx) { cx.notify(); return true }
+        self.clear_add_line(w, cx)
+    }
+    /// Its listings are often for signed-in players only.
+    fn warrant_hint(&self) -> Option<gpui::Div> {
+        (self.item.info.ref_name == "Mercenary Warrant" && self.listings.is_none() && !self.web.builtin).then(|| div().mt(px(16.)).child(
+            note_box(INFO, '\u{f05a}', "You'll likely need the built-in browser on and your account signed in.", vec![]).bg(WELL).border_color(WELL).py(px(8.)).pr(px(12.)).pl(px(8.)),
+        ))
+    }
+    /// The game always copies the mods with their kinds. A text without those
+    /// comes from elsewhere, and searching it as if it had no mods would mislead.
+    pub(crate) fn mods_lost_note(&self) -> Option<gpui::Div> {
+        self.item.mods_lost.then(|| div().mb(px(8.)).child(
+            note_box(WARN, '\u{f06a}', "This item was copied without its mods, so the search leaves them out. Check it again in the game.", vec![]),
+        ))
+    }
+}
+
+impl Panel {
+    fn note_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let words = self.note.clone()?;
+        let undo = self.undo.as_ref().map(|_| woke_ui::widgets::undo_word("note-undo").on_click(cx.listener(|this, _, _, cx| this.undo_note(cx))));
+        Some(woke_ui::widgets::note(words.clone(), undo).occlude().children(woke_ui::places::word(|| format!("note {words}"))).into_any_element())
+    }
+}
+impl Render for Panel {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.tour_turn();
+        woke_ui::look::draws(self.data.is_poe2());
+        // The scroll bar came or went: the table and the chart have that much less room, or have it back.
+        let bar = f32::from(self.scroll.bar_room());
+        if std::mem::replace(&mut self.frame.bar, bar) != bar { self.width_changed(cx) }
+        // Until one of several uniques is picked there is no item to show or price: only the pick.
+        let asking = self.asks_which();
+        // Each on its own: a fault in one leaves the others.
+        let head = cx.part(self, window, |t, w, cx| t.header(w, cx));
+        let mods = cx.part(self, window, |t, w, cx| t.mods(w, cx));
+        let maps = cx.part_if_any(self, window, |t, w, cx| t.map_strips(w, cx));
+        let search = cx.part_if_any(self, window, |t, _, cx| t.search_row(cx));
+        let results = cx.part_if_any(self, window, |t, w, cx| t.results(w, cx));
+        let save = cx.part_if_any(self, window, |t, w, cx| t.save_layer(w, cx));
+        let mut some = |t: &mut Self, draw: fn(&mut Self, &mut Context<Self>) -> Option<AnyElement>| cx.part_if_any(t, window, |t, _, cx| draw(t, cx));
+        let menu = some(self, |t, cx| t.menu_layer(cx));
+        let unit_menu = some(self, |t, cx| t.unit_menu(cx));
+        let online = some(self, |t, cx| t.online_menu(cx));
+        let item_menu = some(self, |t, cx| t.item_menu_layer(cx));
+        let hover_card = some(self, |t, _| t.hover_card());
+        let runes_card = some(self, |t, cx| t.runes_card(cx));
+        let magic_menu = some(self, |t, cx| t.magic_menu_layer(cx));
+        let strips: [fn(&mut Self, &mut Context<Self>) -> Option<AnyElement>; 5] = [|t, cx| t.gem_strip(cx), |t, cx| t.viscera_strip(cx), |t, _| t.deal_strip(), |t, cx| t.temple_strip(cx), |t, _| t.drops_strip()];
+        let strips = strips.into_iter().filter_map(|s| some(self, s)).collect::<Vec<_>>();
+        let (verdict, chart) = (some(self, |t, cx| t.price_verdict(cx)), some(self, |t, cx| t.chart(cx)));
+        let (unid, tour) = (some(self, |t, cx| t.unid_part(cx)), some(self, |t, cx| t.tour_card(cx)));
+        let listed = cx.part_if_any(self, window, |t, w, cx| t.listed_bar(w, cx)).filter(|_| !asking);
+        let bulk = cx.part_if_any(self, window, |t, _, _| t.bulk());
+        let plaque = self.frame.at.get().origin.x + px(plaque_left(&self.frame, &self.title, window));
+        self.fit_rate(plaque, cx);
+        let (rate, note, scroll) = (self.rate_chip(), self.note_line(cx), self.scroll.clone());
+        let right = [self.craft_button(cx), self.mark()].into_iter().flatten().collect::<Vec<_>>();
+        let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
+        let content = div().flex().flex_col().children(unid)
+            .when(!asking, |d| d.child(div().p(px(16.)).pt(px(5.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
+                .child(div().placed("filters").debug_selector(|| "filters".into()).on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
+                    .child(head).children(chart).children(maps)
+                    .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
+                    .child(div().relative().child(mods).children(mods_spot)))
+                .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line())));
+        // The bar for a new price stays in view under a long list.
+        shell(self, &scroll, rate, right, content, listed, note.map(|n| (self.noted, n)), window, cx)
+            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.back_out(w, cx) {}
+                // Out of the box typed in first; the next one closes the check.
+                else if w.context_stack().iter().any(|c| c.contains("Field")) { w.blur(cx) } else { cx.propagate() }))
+            .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
+            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
+            .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
+            .on_mouse_up_out(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
+            .children(menu).children(unit_menu).children(online).children(item_menu).children(hover_card).children(runes_card).children(magic_menu).children(save).children(tour)
+    }
+}

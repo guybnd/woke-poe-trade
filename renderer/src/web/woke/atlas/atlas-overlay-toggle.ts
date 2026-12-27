@@ -7,6 +7,8 @@ export interface AtlasDrawer {
   isOn: () => boolean
   // A strategy with a tree is selected: there's something to draw.
   ready: () => boolean
+  // Loads what `start` needs, so it doesn't wait for it.
+  prepare: () => void
   // quiet: no note when the atlas tree isn't open. Whether it drew.
   start: (quiet?: boolean) => Promise<boolean>
   stop: () => void

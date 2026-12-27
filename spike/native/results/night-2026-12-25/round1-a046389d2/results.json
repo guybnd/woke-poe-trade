@@ -1,0 +1,3710 @@
+{
+ "build": "fdd32d6a5790",
+ "screen": "2560x1440 at 150 %",
+ "last": "20261225-022442",
+ "live": false,
+ "byHand": [
+  "travel-and-whispers",
+  "your-build-in-the-filter/real-points",
+  "path-of-building-files/open",
+  "sites-in-tools/signed-in",
+  "price-alerts-in-windows",
+  "work-with-no-tool-open/sound",
+  "net-worth",
+  "poe-2-stash-sync",
+  "character-sync",
+  "sign-in",
+  "game-as-admin",
+  "tray-icon",
+  "start-with-windows/login",
+  "taskbar-icon",
+  "hotkeys/real-game",
+  "overlay-on-the-game/real-game",
+  "dock-while-playing/real-game",
+  "essence-scan/real-game",
+  "expedition-solver/real-game"
+ ],
+ "started": "2026-12-24T15:50:10.075Z",
+ "ended": "2026-12-24T16:21:49.474Z",
+ "stopped": null,
+ "left": [],
+ "results": [
+  {
+   "id": "guard-stops",
+   "game": 1,
+   "area": "guard",
+   "proves": {
+    "shows": "Started as a test without a made-up user's folder or one of its own, the app ends with code 78 at once, keeps nothing, and no real folder changed.",
+    "not": "Real folders given by name: only the unit tests of crates/home try those."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 415 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 363 ms"
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 362 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 363 ms"
+    },
+    {
+     "name": "both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 363 ms"
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 361 ms"
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 359 ms"
+    },
+    {
+     "name": "--test, both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/guard-poe1-1.txt",
+   "seconds": 14
+  },
+  {
+   "id": "game-lines",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "Different lines close together all go out in order, a double click is one, and what comes too late is told and never typed.",
+    "not": "What the real game does with the keys."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a whisper, a stash search and F5 close together all go out, in order",
+     "ok": true,
+     "saw": "[\"paste[@Ann hi]\", \"paste[life]\", \"paste[/hideout]\"], app [\"rig did chat @Ann hi: open=false active=false pinned=false hidden=false\", \"rig did stash life: open=false active=false pinned=false hidden=false\", \"hotkey F5\"], clipboard MINE"
+    },
+    {
+     "name": "no key stuck after three lines close together",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a double click sends once (chat @Ann hi)",
+     "ok": true,
+     "saw": "[\"paste[@Ann hi]\"]"
+    },
+    {
+     "name": "a double click sends once (stash life)",
+     "ok": true,
+     "saw": "[\"paste[life]\"]"
+    },
+    {
+     "name": "five searches at once",
+     "ok": true,
+     "saw": "the first ones in order, the rest told with one note over the game and never typed: typed [\"paste[a]\", \"paste[b]\", \"paste[c]\"], dropped [\"rig dropped d\", \"rig dropped e\"], later [], notes [\"note: Not sent: the stash search. Too many at once, try again.\", \"note: Not sent: the stash search. Too many at once, try again.\"], at one time 1, on screen: window kept up by: dock; dock over the game: a note"
+    },
+    {
+     "name": "no key stuck after five searches at once",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 24.9
+  },
+  {
+   "id": "undo-with-nothing-open",
+   "game": 1,
+   "area": "windows",
+   "proves": {
+    "shows": "A saved search is removed and its window, the last one, shut: Undo on the note brings it back, with the overlay open.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "one is gone",
+     "ok": true,
+     "saw": "7, then 6"
+    },
+    {
+     "name": "the overlay is still open",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is back",
+     "ok": true,
+     "saw": "7, now 7"
+    },
+    {
+     "name": "the note goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe1-3.txt",
+   "seconds": 8.1
+  },
+  {
+   "id": "notes-over-the-game",
+   "game": 1,
+   "area": "windows",
+   "proves": {
+    "shows": "The same with the overlay shut: the note shows over the game, Undo works there, and the game gets no click.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "it is back (and 1 more)",
+   "checks": [
+    {
+     "name": "the overlay shuts",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is back",
+     "ok": false,
+     "saw": "7, now 6"
+    },
+    {
+     "name": "the game got nothing, and stays in front",
+     "ok": false,
+     "saw": "click"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\notes-over-the-game-poe1-1.png",
+    "pictures\\notes-over-the-game-poe1-2.png"
+   ],
+   "noPicture": [],
+   "log": "logs/windows-poe1-4.txt",
+   "lines": [
+    "   9.50    app: dock where {\"areas\":[[\"icon whats-new\",[1273,1325,43,43]]],\"words\":[]}",
+    "   9.52  did key ",
+    "   9.52  did front false",
+    "   9.96    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\windows-poe1-4-10\\user\\Documents\\My Games\\Path of Exile",
+    "   9.96    app: tools: none open, the browser window rests",
+    "   9.96    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   9.96    app: note: Removed \"Chaos recipe (ilvl 60-74)\"",
+    "   9.97    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]],[\"button undo\",[558,892,50,27]]],\"words\":[[\"Removed \\\"Chaos recipe (ilvl 60-74)\\\"\",[301,892,246,27]]]}",
+    "   9.97    app: dock where {\"areas\":[[\"icon whats-new\",[1273,1325,43,43]],[\"button 91\",[288,885,411,41]]],\"words\":[]}",
+    "  10.08  did front false",
+    "  10.09  did front false",
+    "  10.09    app: window kept up by: dock",
+    "  10.09    app: dock over the game: whats-new, a note",
+    "  10.09    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"button undo\",[558,892,50,27]]],\"words\":[[\"Removed \\\"Chaos recipe (ilvl 60-74)\\\"\",[301,892,246,27]]]}",
+    "  10.09    app: dock where {\"areas\":[[\"icon whats-new\",[1273,1325,43,43]]],\"words\":[]}",
+    "  10.13  did key ",
+    "  10.13  did front true",
+    "  10.19  did move ",
+    "  10.19  did got ",
+    "  10.19  did front true"
+   ],
+   "seconds": 10.7
+  },
+  {
+   "id": "dock-while-playing",
+   "game": 1,
+   "area": "toolbar-play",
+   "proves": {
+    "shows": "Each icon that is there opens its card under the mouse and shuts it after, the game stays in front; Invite on an offer types its line; an icon dismissed for this map is back in the next.",
+    "not": "What the cards say: that is in the pictures. The real game's own reaction to the keys."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the trade icon comes",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics, wickerman"
+    },
+    {
+     "name": "the boss-runs icon comes",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics, wickerman"
+    },
+    {
+     "name": "the whats-new icon comes",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics, wickerman"
+    },
+    {
+     "name": "whats-new: its card opens under the mouse",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics, wickerman"
+    },
+    {
+     "name": "whats-new: the game stays in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "whats-new: its card shuts after",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, icon boss-runs, icon session-analytics, icon wickerman, button 1, button 2"
+    },
+    {
+     "name": "trade: its card opens under the mouse",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics, wickerman"
+    },
+    {
+     "name": "trade: the game stays in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "trade: its card shuts after",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, icon boss-runs, icon session-analytics, icon wickerman, button 1, button 2"
+    },
+    {
+     "name": "boss-runs: its card opens under the mouse",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics, wickerman"
+    },
+    {
+     "name": "boss-runs: the game stays in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "boss-runs: its card shuts after",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, icon boss-runs, icon session-analytics, icon wickerman, button 1, button 2"
+    },
+    {
+     "name": "session-analytics: its card opens under the mouse",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics, wickerman"
+    },
+    {
+     "name": "session-analytics: the game stays in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "session-analytics: its card shuts after",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, icon boss-runs, icon session-analytics, icon wickerman, button 1, button 2"
+    },
+    {
+     "name": "wickerman: its card opens under the mouse",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics, wickerman"
+    },
+    {
+     "name": "wickerman: the game stays in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "wickerman: its card shuts after",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, icon boss-runs, icon session-analytics, icon wickerman, button 1, button 2"
+    },
+    {
+     "name": "the game got no click and no key from that",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the offer has Invite",
+     "ok": true,
+     "saw": "Kaltenhalt | 0:07 | Headhunter Leather Belt | 5 c | Tab | \"~price\" | left 1, top 2 | Invite | Trade | Thanks | Kick | Busy | Still? | Sold | set key"
+    },
+    {
+     "name": "Invite types its line into the game",
+     "ok": true,
+     "saw": "Enter paste[/invite Kaltenhalt] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "and the click itself stays with the card",
+     "ok": true,
+     "saw": "Enter paste[/invite Kaltenhalt] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "dismissed for this map, the icon goes",
+     "ok": true,
+     "saw": "trade, boss-runs, session-analytics, wickerman"
+    },
+    {
+     "name": "and is back in the next area",
+     "ok": true,
+     "saw": "whats-new, trade, session-analytics, essence-scan, wickerman"
+    },
+    {
+     "name": "the game got neither click",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-play-poe1-5.txt",
+   "seconds": 13.8
+  },
+  {
+   "id": "pins",
+   "game": 1,
+   "area": "toolbar-play",
+   "proves": {
+    "shows": "A pinned card lets a quick click through to the game, takes the mouse after a rest, does its button, moves by its head with a place for maps and one for hideouts, turns see-through and is unpinned.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "in the hideout it stands where it was before",
+   "checks": [
+    {
+     "name": "the card is pinned",
+     "ok": true,
+     "saw": "pin whats-new, icon whats-new, icon session-analytics, icon essence-scan, icon wickerman"
+    },
+    {
+     "name": "a click on the way goes to the game",
+     "ok": true,
+     "saw": "click"
+    },
+    {
+     "name": "its button works",
+     "ok": true,
+     "saw": "0 seen, then 1"
+    },
+    {
+     "name": "its head moves it",
+     "ok": true,
+     "saw": "[1199,410,958,962] to [1460,571,959,869], by [260,160]"
+    },
+    {
+     "name": "the place is saved",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the wheel on the half-moon makes it more or less see-through",
+     "ok": true,
+     "saw": "85%, then 80%"
+    },
+    {
+     "name": "in the hideout it stands where it was before",
+     "ok": false,
+     "saw": "[1460,571,959,869], now [1460,571,959,869]"
+    },
+    {
+     "name": "and in a map again where it was dragged",
+     "ok": true,
+     "saw": "[1460,571,959,869], now [1460,571,959,869]"
+    },
+    {
+     "name": "unpinned it goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got none of that, and stays in front",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\pins-poe1-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-play-poe1-6.txt",
+   "lines": [
+    "  20.57  did front true",
+    "  20.59    app: window kept up by: the open overlay",
+    "  20.59    app: dock over the game: put away",
+    "  20.59    app: tools: the browser window comes back",
+    "  20.59    app: hotkey Shift + Space",
+    "  20.59    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-18\",[11,780,79,79]],[\"tool-91\",[11,866,79,79]],[\"tool-92\",[11,952,79,79]],[\"tool-94\",[11,1038,79,79]],[\"grip\",[11,1124,79,33]],[\"row-grip\",[1167,1325,22,40]]],\"words\":[]}",
+    "  20.61  did key ",
+    "  20.61  did front false",
+    "  20.72    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-play-poe1-6-12\\user\\Documents\\My Games\\Path of Exile",
+    "  20.93  did front false",
+    "  20.93    app: window kept up by: dock",
+    "  20.93    app: dock over the game: whats-new, session-analytics, essence-scan, wickerman",
+    "  20.93    app: overlay where {\"areas\":[[\"row-grip\",[1167,1325,22,40]]],\"words\":[]}",
+    "  20.93    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  20.97  did key ",
+    "  20.97  did front true",
+    "  20.97    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-play-poe1-6-12\\user\\Documents\\My Games\\Path of Exile",
+    "  21.03  did move ",
+    "  21.03  did got ",
+    "  21.03  did front true"
+   ],
+   "seconds": 21.5
+  },
+  {
+   "id": "wickerman-icon",
+   "game": 1,
+   "area": "toolbar-play",
+   "proves": {
+    "shows": "The Wickerman icon is there in a map whose boss drops a Viscera, and gone in the next.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the icon comes in Tropical Island",
+     "ok": true,
+     "saw": "whats-new, session-analytics, essence-scan, wickerman"
+    },
+    {
+     "name": "its card names the drop",
+     "ok": true,
+     "saw": "Tropical Island Primate Foot · Lower Limb Spirit of Aidan Low (4-6)% increased Movement Speed while Ignited Med (8-10)% increased Movement Speed while Ignited High (5-6)% increased Action Speed while Ignited"
+    },
+    {
+     "name": "it goes in Scriptorium",
+     "ok": true,
+     "saw": "whats-new, session-analytics, essence-scan"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-play-poe1-7.txt",
+   "seconds": 5
+  },
+  {
+   "id": "small-toolbar-bits",
+   "game": 1,
+   "area": "toolbar-play",
+   "proves": {
+    "shows": "Up and Down on a pin's half-moon change it by 5; PoE 1: the Challenges card's chip explains itself.",
+    "not": "Hide all during a tree scan: the stand-in shows no tree. A note's Undo by Ctrl + Z is in small-toolbar-bits/undo-and-arrows."
+   },
+   "result": "NOT REACHED",
+   "why": "a right click on the whats-new icon opened no menu",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-play-poe1-8.txt",
+   "seconds": 6.4
+  },
+  {
+   "id": "filter-dock-icon",
+   "game": 1,
+   "area": "toolbar-play",
+   "proves": {
+    "shows": "With the overlay open the Loot filter icon's card takes a level by a click and one more by the wheel, and it's saved.",
+    "not": "Rebuild: it needs prices newer than the filter. That the icon is there at once after a start in a map is in dock-layout."
+   },
+   "result": "NOT REACHED",
+   "why": "no loot-filter icon. Those there: whats-new, session-analytics, essence-scan, wickerman",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-play-poe1-9.txt",
+   "seconds": 12.9
+  },
+  {
+   "id": "dock-cards",
+   "game": 1,
+   "area": "toolbar-cards",
+   "proves": {
+    "shows": "The whole Campaign card with Step done and its buttons; a right click on an item's name and Copy name; Log a kill opens its form.",
+    "not": "Step done, the character switch and the gems are only looked for and in the picture: they aren't pressed."
+   },
+   "result": "FAIL",
+   "why": "it has Step done",
+   "checks": [
+    {
+     "name": "a click holds the Campaign card",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it has Step done",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\dock-cards-poe1-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-cards-poe1-10.txt",
+   "lines": [
+    "   9.63    app: tools: the browser window goes, the overlay is away or a check is up",
+    "   9.63    app: dock where {\"areas\":[[\"icon whats-new\",[1222,1325,43,43]],[\"icon campaign\",[1273,1325,43,43]],[\"icon wickerman\",[1324,1325,43,43]],[\"button 1\",[1227,1284,27,27]],[\"button 2\",[1533,1283,30,30]]],\"words\":[]}",
+    "   9.66  did key ",
+    "   9.66  did front true",
+    "   9.71    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-cards-poe1-10-16\\user\\Documents\\My Games\\Path of Exile",
+    "   9.72  did move ",
+    "   9.73    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-cards-poe1-10-16\\user\\Documents\\My Games\\Path of Exile",
+    "   9.73    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-cards-poe1-10-16\\user\\Documents\\My Games\\Path of Exile",
+    "   9.76    app: overlay where {\"areas\":[[\"row-grip\",[1192,1325,22,40]]],\"words\":[]}",
+    "   9.79    app: overlay where {\"areas\":[[\"row-grip\",[1167,1325,22,40]]],\"words\":[]}",
+    "   9.80    app: dock where {\"areas\":[[\"icon whats-new\",[1197,1325,43,43]],[\"icon boss-runs\",[1248,1325,43,43]],[\"icon session-analytics\",[1299,1325,43,43]],[\"icon wickerman\",[1350,1325,43,43]]],\"words\":[]}",
+    "  10.26  did front true",
+    "  10.27    app: window kept up by: the open overlay",
+    "  10.27    app: dock over the game: put away",
+    "  10.27    app: tools: the browser window comes back",
+    "  10.27    app: hotkey Shift + Space",
+    "  10.27    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-18\",[11,780,79,79]],[\"tool-91\",[11,866,79,79]],[\"tool-92\",[11,952,79,79]],[\"tool-94\",[11,1038,79,79]],[\"grip\",[11,1124,79,33]],[\"row-grip\",[1167,1325,22,40]]],\"words\":[]}",
+    "  10.30  did key ",
+    "  10.30  did front false",
+    "  10.77  did move "
+   ],
+   "seconds": 14.7
+  },
+  {
+   "id": "dock-cards/hovers",
+   "game": 1,
+   "area": "toolbar-cards",
+   "proves": {
+    "shows": "Each tile of the Sessions card says what it is under the mouse.",
+    "not": "PoE 1's Net worth chart: it needs prices of a signed-in stash, which a test start doesn't have."
+   },
+   "result": "FAIL",
+   "why": "tiles say what they are",
+   "checks": [
+    {
+     "name": "tiles say what they are",
+     "ok": false,
+     "saw": "0 of 24 places on the card had a tooltip"
+    },
+    {
+     "name": "it goes with the mouse",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\dock-cards\\hovers-poe1-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-cards-poe1-11.txt",
+   "lines": [
+    "  26.55  did front false",
+    "  26.70    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-cards-poe1-11-17\\user\\Documents\\My Games\\Path of Exile",
+    "  26.82  did front false",
+    "  26.96    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-cards-poe1-11-17\\user\\Documents\\My Games\\Path of Exile",
+    "  26.97    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-92\",[11,780,79,79]],[\"tool-94\",[11,866,79,79]],[\"grip\",[11,952,79,33]],[\"row-grip\",[1167,1325,22,40]]],\"words\":[]}",
+    "  27.08  did front false",
+    "  27.23    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-cards-poe1-11-17\\user\\Documents\\My Games\\Path of Exile",
+    "  27.23    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-94\",[11,780,79,79]],[\"grip\",[11,866,79,33]],[\"row-grip\",[1167,1325,22,40]]],\"words\":[]}",
+    "  27.35  did front false",
+    "  27.35  did front false",
+    "  27.35    app: window kept up by: dock",
+    "  27.35    app: dock over the game: whats-new, session-analytics, essence-scan, wickerman",
+    "  27.35    app: overlay where {\"areas\":[[\"row-grip\",[1167,1325,22,40]]],\"words\":[]}",
+    "  27.35    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  27.36    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-cards-poe1-11-17\\user\\Documents\\My Games\\Path of Exile",
+    "  27.39  did key ",
+    "  27.39  did front true",
+    "  27.45  did move ",
+    "  27.45  did got ",
+    "  27.45  did front true"
+   ],
+   "seconds": 28
+  },
+  {
+   "id": "kept-tooltips/toolbar",
+   "game": 1,
+   "area": "toolbar-cards",
+   "proves": {
+    "shows": "An item's tooltip dragged off a card with Alt held stays, and a second one dropped on it stands beside it.",
+    "not": "The word's own card (Alt + click): it's tried, and in the pictures, only where the drop has a word that has one."
+   },
+   "result": "NOT REACHED",
+   "why": "the boss-runs card didn't open",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-cards-poe1-12.txt",
+   "seconds": 9.1
+  },
+  {
+   "id": "small-toolbar-bits/undo-and-arrows",
+   "game": 1,
+   "area": "toolbar-cards",
+   "proves": {
+    "shows": "Two icons dismissed show two notes; Ctrl + Z brings back the last first, then the other. The grip's menu by its keys opens Settings on Icon row, and Escape shuts only the menu.",
+    "not": ""
+   },
+   "result": "NOT REACHED",
+   "why": "a right click on the whats-new icon opened no menu",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-cards-poe1-13.txt",
+   "seconds": 9.6
+  },
+  {
+   "id": "all-tools-search",
+   "game": 1,
+   "area": "toolbar",
+   "proves": {
+    "shows": "Part of an item's name in All tools shows its price as you type; a click opens the search on that item.",
+    "not": "The prices are the saved ones."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the item is there with its price",
+     "ok": true,
+     "saw": "popup, layout, all-tools, tool-2, tool-3, tool-19, tool-90, tool-18, tool-91, tool-92, tool-94, grip, box Find a tool or an item, or paste an item (Ctrl V), price-0, row-grip"
+    },
+    {
+     "name": "the search opens",
+     "ok": true,
+     "saw": "woke-search"
+    },
+    {
+     "name": "on that item",
+     "ok": true,
+     "saw": "Divine Orb"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-poe1-14.txt",
+   "seconds": 10.5,
+   "fresh": "still open: woke-run-timer"
+  },
+  {
+   "id": "all-tools-search/help",
+   "game": 1,
+   "area": "toolbar",
+   "proves": {
+    "shows": "A question the search knows is answered in words.",
+    "not": "It is asked in Ctrl + Space, where today's answers are."
+   },
+   "result": "NOT REACHED",
+   "why": "Ctrl + Space didn't open the search",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-poe1-15.txt",
+   "seconds": 9.7
+  },
+  {
+   "id": "what-s-new",
+   "game": 1,
+   "area": "toolbar",
+   "proves": {
+    "shows": "Every line's Show me opens something, and Dismiss all empties the icon.",
+    "not": "That each one lands on its own spot: a picture of each is kept."
+   },
+   "result": "NOT REACHED",
+   "why": "the whats-new card didn't open",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-poe1-16.txt",
+   "seconds": 9
+  },
+  {
+   "id": "dock-size-and-theme",
+   "game": 1,
+   "area": "toolbar",
+   "proves": {
+    "shows": "The layout button's size and theme change the toolbar, a tool and Settings, and hold after a restart.",
+    "not": "How a tool and Settings look: pictures of both, and of the toolbar before, after and after the restart."
+   },
+   "result": "FAIL",
+   "why": "settings opens",
+   "checks": [
+    {
+     "name": "size XXL changes the toolbar",
+     "ok": true,
+     "saw": "79, then 97"
+    },
+    {
+     "name": "the page's look follows",
+     "ok": true,
+     "saw": "1 1  {\"wokePanelHover\":\"solid\",\"wokeArt\":\"poe1\",\"wokeDraw\":\"cpu\"}, then 1 1.05  {\"wokePanelHover\":\"solid\",\"wokeArt\":\"poe2\",\"wokeDraw\":\"cpu\"}"
+    },
+    {
+     "name": "regex library opens",
+     "ok": true,
+     "saw": "woke-regex-library, woke-trade, woke-boss-runs, woke-wickerman, woke-challenges, woke-run-timer"
+    },
+    {
+     "name": "settings opens",
+     "ok": false,
+     "saw": "woke-run-timer"
+    },
+    {
+     "name": "both are the same after a restart",
+     "ok": true,
+     "saw": "[97,\"1 1.05  {\\\"wokePanelHover\\\":\\\"solid\\\",\\\"wokeArt\\\":\\\"poe2\\\",\\\"wokeDraw\\\":\\\"cpu\\\"}\"], then [97,\"1 1.05  {\\\"wokePanelHover\\\":\\\"solid\\\",\\\"wokeArt\\\":\\\"poe2\\\",\\\"wokeDraw\\\":\\\"cpu\\\"}\"]"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\dock-size-and-theme-poe1-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-poe1-17.txt",
+   "lines": [
+    "   6.18    app: dock where {\"areas\":[[\"icon whats-new\",[1273,1325,43,43]]],\"words\":[]}",
+    "   6.53  did click ",
+    "   6.89  did click ",
+    "   6.89    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe1-17-23\\user\\Documents\\My Games\\Path of Exile",
+    "   6.89    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"grip\",[11,750,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   6.89    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe1-17-23\\user\\Documents\\My Games\\Path of Exile",
+    "   7.21  did move ",
+    "   7.21  did up ",
+    "   7.21  did up ",
+    "   7.21  did up ",
+    "   7.21  did front false",
+    "   7.52  did front false",
+    "   7.53    app: window kept up by: dock",
+    "   7.53    app: dock over the game: whats-new",
+    "   7.53    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.56  did key ",
+    "   7.56  did front true",
+    "   7.63  did move ",
+    "   7.63  did got ",
+    "   7.63  did front true"
+   ],
+   "seconds": 41.1
+  },
+  {
+   "id": "dock-layout",
+   "game": 1,
+   "area": "toolbar",
+   "proves": {
+    "shows": "Tools pinned from All tools, one moved along the row, one unpinned, and the whole row dragged: all as left after a restart, in a map, with the Loot filter icon there at once.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "with the same tools in the same order (and 1 more)",
+   "checks": [
+    {
+     "name": "Regex library is pinned from All tools",
+     "ok": true,
+     "saw": "tool-2, tool-3, tool-19, tool-90, tool-6, tool-18, tool-91, tool-92, tool-94"
+    },
+    {
+     "name": "Craft is pinned from All tools",
+     "ok": true,
+     "saw": "tool-2, tool-3, tool-19, tool-90, tool-6, tool-16, tool-18, tool-91, tool-92, tool-94"
+    },
+    {
+     "name": "dragged, the lower one goes above the other",
+     "ok": true,
+     "saw": "tool-2, tool-3, tool-19, tool-90, tool-16, tool-6, tool-18, tool-91, tool-92, tool-94"
+    },
+    {
+     "name": "unpinned by its menu, the other goes",
+     "ok": true,
+     "saw": "tool-2, tool-3, tool-19, tool-90, tool-16, tool-18, tool-91, tool-92, tool-94"
+    },
+    {
+     "name": "the grip moves the toolbar",
+     "ok": true,
+     "saw": "[11,260,79,79], then [431,240,79,79]"
+    },
+    {
+     "name": "after a restart it stands there",
+     "ok": true,
+     "saw": "[431,240,79,79], now [431,240,79,79]"
+    },
+    {
+     "name": "with the same tools in the same order",
+     "ok": false,
+     "saw": "tool-2, tool-3, tool-19, tool-90, tool-16, tool-18, tool-91, tool-92, tool-94; now tool-2, tool-3, tool-19, tool-90, tool-16"
+    },
+    {
+     "name": "the Loot filter icon is there, the area known from before",
+     "ok": false,
+     "saw": "whats-new, session-analytics, essence-scan, wickerman"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\dock-layout-poe1-1.png",
+    "pictures\\dock-layout-poe1-2.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-poe1-18.txt",
+   "lines": [
+    "  10.33    app: overlay where {\"areas\":[[\"layout\",[431,147,79,56]],[\"all-tools\",[431,240,79,79]],[\"tool-2\",[431,356,79,79]],[\"tool-3\",[431,442,79,79]],[\"tool-19\",[431,558,79,79]],[\"tool-90\",[431,644,79,79]],[\"tool-16\",[431,730,79,79]],[\"grip\",[431,816,79,33]],[\"Vertical\",[552,227,151,37]],[\"Horizontal\",[711,227,151,37]],[\"S\",[552,314,56,37]],[\"M\",[616,314,55,37]],[\"L\",[679,314,56,37]],[\"XL\",[743,314,55,37]],[\"XXL\",[806,314,56,37]],[\"PoE 1\",[552,453,151,37]],[\"PoE 2\",[711,453,151,37]],[\"Everything smaller\",[552,540,99,37]],[\"Everything bigger\",[763,540,99,37]],[\"Reset toolbar position and size\"",
+    "  10.33    app: overlay where {\"areas\":[[\"popup\",[527,131,360,524]],[\"layout\",[431,147,79,56]],[\"all-tools\",[431,240,79,79]],[\"tool-2\",[431,356,79,79]],[\"tool-3\",[431,442,79,79]],[\"tool-19\",[431,558,79,79]],[\"tool-90\",[431,644,79,79]],[\"tool-16\",[431,730,79,79]],[\"grip\",[431,816,79,33]],[\"Vertical\",[552,227,151,37]],[\"Horizontal\",[711,227,151,37]],[\"S\",[552,314,56,37]],[\"M\",[616,314,55,37]],[\"L\",[679,314,56,37]],[\"XL\",[743,314,55,37]],[\"XXL\",[806,314,56,37]],[\"PoE 1\",[552,453,151,37]],[\"PoE 2\",[711,453,151,37]],[\"Everything smaller\",[552,540,99,37]],[\"Everything bigger\",[763,540,99,37]],[\"Rese",
+    "  10.69  did click ",
+    "  10.70    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe1-18-24\\user\\Documents\\My Games\\Path of Exile",
+    "  10.70    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-16\",[11,750,79,79]],[\"grip\",[11,836,79,33]],[\"row-grip\",[1167,1325,22,40]]],\"words\":[]}",
+    "  10.70    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe1-18-24\\user\\Documents\\My Games\\Path of Exile",
+    "  11.01  did move ",
+    "  11.01  did up ",
+    "  11.01  did up ",
+    "  11.01  did up ",
+    "  11.01  did front false",
+    "  11.33  did front false",
+    "  11.33    app: window kept up by: dock",
+    "  11.33    app: dock over the game: whats-new, session-analytics, essence-scan, wickerman",
+    "  11.33    app: overlay where {\"areas\":[[\"row-grip\",[1167,1325,22,40]]],\"words\":[]}",
+    "  11.37  did key ",
+    "  11.37  did front true",
+    "  11.43  did move ",
+    "  11.43  did got ",
+    "  11.43  did front true"
+   ],
+   "seconds": 28.7
+  },
+  {
+   "id": "dock-layout/typing-and-pasting",
+   "game": 1,
+   "area": "toolbar",
+   "proves": {
+    "shows": "Letters typed on the open overlay all reach the search; an item copied from the game, one of Path of Building's and one as a site writes it are each price checked by Ctrl + V; a note shows at the foot over the check, which stays.",
+    "not": ""
+   },
+   "result": "UNPROVEN",
+   "why": "the key for a stricter filter made no note, so there was none over the check",
+   "checks": [
+    {
+     "name": "the search has all four letters",
+     "ok": true,
+     "saw": "head"
+    },
+    {
+     "name": "no check is up before the one of the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an item of the game is price checked",
+     "ok": true,
+     "saw": "row-grip, scroll, filters, name, corrupted, rarity, uncatalysed, num-6, word, swap, less, box , more, Pseudo, Base item, all, fold, details, Base, Any, Near, Top, By value, hidden, empty-7, row-5, tier-5, text, worth-5, min-5, box min, max-5, box max, any-value-5, row-6, tier-6, worth-6, min-6, max-6, any-value-6, row-1, tier-1, worth-1, min-1, max-1, any-value-1, add-0, box Add a mod to search for…, new-group, tip-gone, search, bulk, trade, bar, league, pin, divine-rate, craft, look, close"
+    },
+    {
+     "name": "no check is up before the one of Path of Building",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an item of Path of Building is price checked",
+     "ok": true,
+     "saw": "row-grip, scroll, filters, name, corrupted, rarity, uncatalysed, all, fold, details, Base, Any, Near, By value, row-1, tier-1, words-1, row-2, tier-2, text, worth-2, min-2, box min, max-2, box max, any-value-2, row-3, tier-3, words-3, add-0, box Add a mod to search for…, new-group, tip-gone, search, bulk, trade, bar, league, pin, divine-rate, look, close, edge-right, edge-bottom, corner, head/chance, list/chance, chance/chance:Mageblood, price/chance/chance:Mageblood, chance/chance:Belt of the Deceiver, price/chance/chance:Belt of the Deceiver, none/chance/chance:Belt of the Deceiver, chance/chance:Bisco's Leash, price/chance/chance:Bisco's Leash, none/chance/chance:Bisco's Leash, chance/chance:Doryani's Invitation, price/chance/chance:Doryani's Invitation, none/chance/chance:Doryani's Invitation, chance/chance:Dyadian Dawn, price/chance/chance:Dyadian Dawn"
+    },
+    {
+     "name": "no check is up before the one of a site",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an item of a site is price checked",
+     "ok": true,
+     "saw": "row-grip, scroll, ninja-badge, live, filters, name, search, bulk, trade, bar, league, pin, divine-rate, look, close, edge-right, edge-bottom, corner, altar, recipe/0, recipe/1, beast/1/0, tour, tour-end, tour-got"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-poe1-19.txt",
+   "seconds": 19.9,
+   "fresh": "still open: woke-run-timer"
+  },
+  {
+   "id": "cut-off-names-on-the-toolbar",
+   "game": 1,
+   "area": "toolbar",
+   "proves": {
+    "shows": "A name too long for its line in All tools, and one on the shelf over the game, show whole on hover.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "the shelf's line shows whole on hover",
+   "checks": [
+    {
+     "name": "the tool has the long name",
+     "ok": true,
+     "saw": "Market | Flips | Disenchant | Net worth | Soul cores | Sessions | Wickerman | Scrying | Boss runs | Stacked decks | Map mods | Essence scan | Loot filter | Atlas strategies | League mechanics | Run timer | Labyrinth | Lab gems | Challenges | PoB builds | Trade searches | Trades | Jewel searcher | Watcher's Eye finder | my regexes with a name far too long to fit in one column of all tools | Craft"
+    },
+    {
+     "name": "it shows whole on hover",
+     "ok": true,
+     "saw": "tip my regexes with a name far too long to fit in one column of all tools"
+    },
+    {
+     "name": "the shelf's line shows whole on hover",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\cut-off-names-on-the-toolbar-poe1-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-poe1-20.txt",
+   "lines": [
+    "  15.63    app: hotkey Shift + Space",
+    "  15.64    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-94\",[11,780,79,79]],[\"grip\",[11,866,79,33]],[\"row-grip\",[1192,1325,22,40]],[\"shelf-icon-1\",[1227,1284,27,27]],[\"shelf-close-1\",[1878,1283,30,30]]],\"words\":[[\"Buyer_two: Headhunter Leather Belt of the very long name that no line of the shelf has room for · 5 c\",[1262,1284,571,27]]]}",
+    "  15.67  did key ",
+    "  15.67  did front false",
+    "  15.93  did front false",
+    "  16.19  did front false",
+    "  16.46  did front false",
+    "  16.72  did front false",
+    "  16.97  did front false",
+    "  17.24  did front false",
+    "  17.24  did front false",
+    "  17.24    app: window kept up by: dock",
+    "  17.24    app: dock over the game: whats-new, trade, regex-library",
+    "  17.25    app: overlay where {\"areas\":[[\"row-grip\",[1192,1325,22,40]],[\"shelf-icon-1\",[1227,1284,27,27]],[\"shelf-close-1\",[1878,1283,30,30]]],\"words\":[[\"Buyer_two: Headhunter Leather Belt of the very long name that no line of the shelf has room for · 5 c\",[1262,1284,571,27]]]}",
+    "  17.25    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  17.26    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe1-20-26\\user\\Documents\\My Games\\Path of Exile",
+    "  17.28  did key ",
+    "  17.28  did front true",
+    "  17.34  did move ",
+    "  17.34  did got "
+   ],
+   "seconds": 17.9,
+   "fresh": "still open: woke-run-timer"
+  },
+  {
+   "id": "first-run-help",
+   "game": 1,
+   "area": "toolbar-first",
+   "proves": {
+    "shows": "A new player's first opening has the welcome card, whose Try it opens the search; later openings have the names beside the buttons, and then neither.",
+    "not": "The setup before it: the settings say it is done."
+   },
+   "result": "FAIL",
+   "why": "Try it opens the search (and 8 more)",
+   "checks": [
+    {
+     "name": "the welcome card is there",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, tool-19, tool-90, tool-18, woke-market-tracker, woke-map-mods, woke-atlas-strategies, woke-pob-builds, tool-91, tool-92, tool-94, welcome-try, welcome-help-in, welcome-discord-in, welcome-done, welcome-fold, row-grip"
+    },
+    {
+     "name": "Try it opens the search",
+     "ok": false,
+     "saw": "woke-trade, woke-boss-runs, woke-wickerman, woke-challenges, woke-run-timer"
+    },
+    {
+     "name": "and the card is gone",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 2 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 3 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 4 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 5 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 6 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 7 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the names were beside the buttons",
+     "ok": false,
+     "saw": "0 times"
+    },
+    {
+     "name": "and no longer come",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\first-run-help-poe1-1.png",
+    "pictures\\first-run-help-poe1-2.png",
+    "pictures\\first-run-help-poe1-3.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-first-poe1-21.txt",
+   "lines": [
+    "  25.02    app: hotkey Shift + Space",
+    "  25.02    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-18\",[11,750,79,79]],[\"woke-market-tracker\",[11,836,79,79]],[\"woke-map-mods\",[11,922,79,79]],[\"woke-atlas-strategies\",[11,1008,79,79]],[\"woke-pob-builds\",[11,1094,79,79]],[\"tool-94\",[11,1210,79,79]],[\"grip\",[11,1296,79,33]],[\"welcome-try\",[529,263,68,25]],[\"welcome-help-in\",[153,412,85,25]],[\"welcome-discord-in\",[249,412,117,25]],[\"welcome-done\",[388,406,104,38]],[\"welcome-fold\",[560,172,30",
+    "  25.05  did key ",
+    "  25.05  did front false",
+    "  25.31  did front false",
+    "  25.58  did front false",
+    "  25.84  did front false",
+    "  26.11  did front false",
+    "  26.37  did front false",
+    "  26.64  did front false",
+    "  26.64  did front false",
+    "  26.64    app: window kept up by: dock",
+    "  26.64    app: dock over the game: whats-new",
+    "  26.64    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  26.65    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  26.66    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-first-poe1-21-27\\user\\Documents\\My Games\\Path of Exile",
+    "  26.68  did key ",
+    "  26.68  did front true",
+    "  26.74  did move ",
+    "  26.74  did got "
+   ],
+   "seconds": 27.3,
+   "fresh": "still open: woke-run-timer"
+  },
+  {
+   "id": "taken-key-warning",
+   "game": 1,
+   "area": "toolbar-key-taken",
+   "proves": {
+    "shows": "With a key of the settings held by another program at the start, the log and the Toolkit icon say which; started again with the key free, neither does.",
+    "not": ""
+   },
+   "result": "NOT REACHED",
+   "why": "the toolkit card didn't open",
+   "checks": [
+    {
+     "name": "the log says which key is taken",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the Toolkit icon comes",
+     "ok": true,
+     "saw": "toolkit, whats-new, challenges"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-key-taken-poe1-22.txt",
+   "seconds": 6.7
+  },
+  {
+   "id": "taken-key-warning/goes",
+   "game": 1,
+   "area": "toolbar-key-taken",
+   "proves": {
+    "shows": "Once the other program lets the key go, the warning goes when the game is left and come back to, without a restart.",
+    "not": "The game is left by its window closing and opening, not by Alt + Tab."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the log says which key is taken",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the Toolkit icon comes",
+     "ok": true,
+     "saw": "toolkit, whats-new, challenges"
+    },
+    {
+     "name": "its card says which key",
+     "ok": true,
+     "saw": "Toolkit | Held by another program: Ctrl + Alt + J"
+    },
+    {
+     "name": "the icons are there again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the warning is gone",
+     "ok": true,
+     "saw": "whats-new"
+    },
+    {
+     "name": "and no key is taken any more",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-key-taken-poe1-23.txt",
+   "seconds": 6.2
+  },
+  {
+   "id": "game-log",
+   "game": 1,
+   "area": "log",
+   "proves": {
+    "shows": "An area, a level, a whisper and an accepted trade each show within a second. After the log gets shorter, new lines still come, and nothing is counted twice.",
+    "not": "The log is shortened by the test: whether the game ever does that is not looked at."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "an area shows on the dock within 1 s",
+     "ok": true,
+     "saw": "188 ms"
+    },
+    {
+     "name": "the session has one map",
+     "ok": true,
+     "saw": "This session since 02:56 0m · 1 map Profit — Per hour — Per map — Avg map 0:00 Maps/h — Hideout 0m Other — AFK — Break — Deaths 0 Play + Hideout All"
+    },
+    {
+     "name": "a level shows on the session's card within 1 s",
+     "ok": true,
+     "saw": "126 ms"
+    },
+    {
+     "name": "a whisper shows on the dock within 1 s",
+     "ok": true,
+     "saw": "599 ms"
+    },
+    {
+     "name": "an accepted trade shows on the offer within 1 s",
+     "ok": true,
+     "saw": "90 ms"
+    },
+    {
+     "name": "the page was told each line once",
+     "ok": true,
+     "saw": "[1,1,1,1]"
+    },
+    {
+     "name": "the shorter log adds no map and no level",
+     "ok": true,
+     "saw": "This session since 02:56 0m · 1 map Profit — Per hour — Per map — Avg map 0:02 Maps/h — Hideout 0m Other — AFK — Break — Deaths 0 Play + Hideout All Level 91 → 92"
+    },
+    {
+     "name": "nothing that is gone from it came again",
+     "ok": true,
+     "saw": "[1,1,1,1]"
+    },
+    {
+     "name": "the next area is added after that within 1 s",
+     "ok": true,
+     "saw": "153 ms"
+    },
+    {
+     "name": "the next whisper is added after that within 1 s",
+     "ok": true,
+     "saw": "140 ms"
+    },
+    {
+     "name": "each buyer has one offer, that says nothing of a second whisper",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"done\",\"trade\":\"done\",\"thanks\":\"now\",\"kick\":\"todo\"},\"here\":false,\"listed\":1,\"text\":\"Log_buyer traded0:04Tabula Rasa Simple Robe5 cTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}, {\"steps\":{},\"here\":false,\"listed\":1,\"text\":\"Log_secondTabula Rasa Simple Robe5 c0:00Invite\"}"
+    },
+    {
+     "name": "the page was told each new line once",
+     "ok": true,
+     "saw": "[1,1,1]"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/log-poe1-24.txt",
+   "seconds": 11.1
+  },
+  {
+   "id": "trades",
+   "game": 1,
+   "area": "log",
+   "proves": {
+    "shows": "An offer goes on by itself as the buyer comes and the trade is accepted. Invite, Trade and Thanks on the dock's card write one chat line each, and the trade is in the log of Trades after.",
+    "not": "The game is a stand-in: it takes the lines, nobody is invited. A finished trade is in the Log tab; History holds offers that ended without one, as today."
+   },
+   "result": "FAIL",
+   "why": "Thanks writes \"@Trade_buyer Thanks, have fun!\" once",
+   "checks": [
+    {
+     "name": "the offer is there, and Invite is next",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"now\",\"trade\":\"todo\",\"thanks\":\"todo\",\"kick\":\"todo\"},\"here\":false,\"listed\":1,\"text\":\"Trade_buyer0:00Tabula Rasa Simple Robe5 cTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}"
+    },
+    {
+     "name": "Invite writes \"/invite Trade_buyer\" once",
+     "ok": true,
+     "saw": "Enter paste[/invite Trade_buyer] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the click on Invite doesn't reach the game, which stays in front",
+     "ok": true,
+     "saw": "Enter paste[/invite Trade_buyer] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "after Invite, Trade is next",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"done\",\"trade\":\"now\",\"thanks\":\"todo\",\"kick\":\"todo\"},\"here\":false,\"listed\":1,\"text\":\"Trade_buyer0:01Tabula Rasa Simple Robe5 cTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}"
+    },
+    {
+     "name": "the buyer is seen to be here",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"done\",\"trade\":\"now\",\"thanks\":\"todo\",\"kick\":\"todo\"},\"here\":true,\"listed\":1,\"text\":\"Trade_buyer in your hideout0:02Tabula Rasa Simple Robe5 cTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}"
+    },
+    {
+     "name": "Trade writes \"/tradewith Trade_buyer\" once",
+     "ok": true,
+     "saw": "Enter paste[/tradewith Trade_buyer] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the click on Trade doesn't reach the game, which stays in front",
+     "ok": true,
+     "saw": "Enter paste[/tradewith Trade_buyer] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "once the trade is accepted, Thanks is next",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"done\",\"trade\":\"done\",\"thanks\":\"now\",\"kick\":\"todo\"},\"here\":true,\"listed\":1,\"text\":\"Trade_buyer in your hideout0:03Tabula Rasa Simple Robe5 cTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}"
+    },
+    {
+     "name": "Thanks writes \"@Trade_buyer Thanks, have fun!\" once",
+     "ok": false,
+     "saw": "Enter paste[?] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the click on Thanks doesn't reach the game, which stays in front",
+     "ok": true,
+     "saw": "Enter paste[?] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the buyer leaves, and the offer is done",
+     "ok": true,
+     "saw": "{\"steps\":{},\"here\":false,\"listed\":1,\"text\":\"Trade_buyerTabula Rasa Simple Robe5 c0:00\"}"
+    },
+    {
+     "name": "one who comes uninvited: Trade is next, with nothing pressed",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"done\",\"trade\":\"now\",\"thanks\":\"todo\",\"kick\":\"todo\"},\"here\":true,\"listed\":1,\"text\":\"Trade_second in your hideout0:00Tabula Rasa Simple Robe5 cTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}"
+    },
+    {
+     "name": "the log alone writes nothing to the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the trade is in the log once, with its price",
+     "ok": true,
+     "saw": "[\"02:57Tabula Rasa Simple RobeTrade_buyer+5 c\"]"
+    },
+    {
+     "name": "the one that never traded is not",
+     "ok": true,
+     "saw": "[\"02:57Tabula Rasa Simple RobeTrade_buyer+5 c\"]"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\trades-poe1-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/log-poe1-25.txt",
+   "lines": [
+    "  11.26  did shot 0 0",
+    "  11.32  did move ",
+    "  11.32  did up ",
+    "  11.32  did up ",
+    "  11.32  did up ",
+    "  11.32  did front false",
+    "  11.78    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\log-poe1-25-31\\user\\Documents\\My Games\\Path of Exile",
+    "  11.78    app: tools: none open, the browser window rests",
+    "  11.78    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1653,1283,30,30]]],\"words\":[[\"Trade_second: Tabula Rasa Simple Robe · 5 c\",[1288,1284,320,27]]]}",
+    "  11.80    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\log-poe1-25-31\\user\\Documents\\My Games\\Path of Exile",
+    "  11.90  did front false",
+    "  11.91  did front false",
+    "  11.91    app: window kept up by: dock",
+    "  11.91    app: dock over the game: whats-new, trade",
+    "  11.91    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1653,1283,30,30]]],\"words\":[[\"Trade_second: Tabula Rasa Simple Robe · 5 c\",[1288,1284,320,27]]]}",
+    "  11.95  did key ",
+    "  11.95  did front true",
+    "  12.01  did move ",
+    "  12.01  did got ",
+    "  12.01  did front true"
+   ],
+   "seconds": 12.6
+  },
+  {
+   "id": "sessions",
+   "game": 1,
+   "area": "log-sessions",
+   "proves": {
+    "shows": "An evening of maps, line by line: the number of maps, their names and times are what today's app makes of the same log. After a restart with an empty log they are still there.",
+    "not": "The log is written faster than the game would."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the session's time and number of maps are right",
+     "ok": true,
+     "saw": "11m · 2 maps; it should be 11m · 2 maps"
+    },
+    {
+     "name": "the average map is right",
+     "ok": true,
+     "saw": "3:05; it should be 3:05"
+    },
+    {
+     "name": "Map history has each map once, with its time",
+     "ok": true,
+     "saw": "1 of 1 maps. "
+    },
+    {
+     "name": "the session's time and number of maps are right after a restart",
+     "ok": true,
+     "saw": "11m · 2 maps; it should be 11m · 2 maps"
+    },
+    {
+     "name": "the average map is right after a restart",
+     "ok": true,
+     "saw": "3:05; it should be 3:05"
+    },
+    {
+     "name": "Map history has each map once, with its time after a restart",
+     "ok": true,
+     "saw": "1 of 1 maps. "
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/log-sessions-poe1-26.txt",
+   "seconds": 19
+  },
+  {
+   "id": "work-with-no-tool-open",
+   "game": 1,
+   "area": "log-quiet",
+   "proves": {
+    "shows": "After 6 minutes with no tool open, an area and a whisper show on the dock within a second. After the game was closed and opened again it goes on, with no tool opened.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the app ran all the time",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "no tool was open, and the game in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an area shows on the dock within 1 s",
+     "ok": true,
+     "saw": "124 ms"
+    },
+    {
+     "name": "a whisper shows on the dock within 1 s",
+     "ok": true,
+     "saw": "597 ms"
+    },
+    {
+     "name": "the app finds the game again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the next map is added to the session",
+     "ok": true,
+     "saw": "This session since 03:03 0m · 2 maps Profit — Per hour — Per map — Avg map 0:03 Maps/h — Hideout 0m Other — AFK — Break — Deaths 0 Play + Hideout All"
+    },
+    {
+     "name": "both buyers are on the card",
+     "ok": true,
+     "saw": "Quiet_buyer 0:08 Tabula Rasa Simple Robe 5 c Tab \"Sale\" left 1, top 2 Invite Trade Thanks Kick Busy Still? Sold Quiet_second Tabula Rasa Simple Robe 5 c 0:01 set key"
+    },
+    {
+     "name": "no tool was opened for it, and the game is in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/log-quiet-poe1-27.txt",
+   "seconds": 377.2
+  },
+  {
+   "id": "essence-scan",
+   "game": 1,
+   "area": "essence-scan",
+   "proves": {
+    "shows": "Essence scan on five saved screenshots: every essence by name with its price, a pin at each monolith, Corrupt only where one is flagged. Read again the marks stay, and they go.",
+    "not": "Colours and looks of the marks: their pictures are in files/, for a person to look at. How long each read took is in read-times.md."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "essence-17: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":0,\"marks\":148.3,\"changed\":1497,\"blink\":187.7,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17: a pin for each monolith, with its essences",
+     "ok": true,
+     "saw": "[[\"Screaming Essence of Doubt\",\"Wailing Essence of Anger\"]], there are [[\"Screaming Essence of Doubt\",\"Wailing Essence of Anger\"]]"
+    },
+    {
+     "name": "essence-17: each pin is where today's app has it",
+     "ok": true,
+     "saw": "[[0.689257800579071,0.1059027761220932]]"
+    },
+    {
+     "name": "essence-17: with the prices of poe.ninja",
+     "ok": true,
+     "saw": "[[\"Wailing Essence of Anger\",2],[\"Screaming Essence of Doubt\",3]]"
+    },
+    {
+     "name": "essence-17: \"Corrupt\" only where a flagged essence is",
+     "ok": true,
+     "saw": "[\"open\"]"
+    },
+    {
+     "name": "essence-17: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":0,\"marks\":148.3,\"changed\":1497,\"blink\":187.7,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":0,\"marks\":148.3,\"changed\":1497,\"blink\":187.7,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":0,\"marks\":97.6,\"changed\":3680,\"blink\":179,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18: a pin for each monolith, with its essences",
+     "ok": true,
+     "saw": "[[\"Wailing Essence of Spite\",\"Weeping Essence of Woe\"]], there are [[\"Wailing Essence of Spite\",\"Weeping Essence of Woe\"]]"
+    },
+    {
+     "name": "essence-18: each pin is where today's app has it",
+     "ok": true,
+     "saw": "[[0.3189453184604645,0.0902777761220932]]"
+    },
+    {
+     "name": "essence-18: with the prices of poe.ninja",
+     "ok": true,
+     "saw": "[[\"Weeping Essence of Woe\",1],[\"Wailing Essence of Spite\",2]]"
+    },
+    {
+     "name": "essence-18: \"Corrupt\" only where a flagged essence is",
+     "ok": true,
+     "saw": "[\"open\"]"
+    },
+    {
+     "name": "essence-18: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":0,\"marks\":97.6,\"changed\":3680,\"blink\":179,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":0,\"marks\":97.6,\"changed\":3680,\"blink\":179,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":0,\"marks\":92.9,\"changed\":4276,\"blink\":175.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20: a pin for each monolith, with its essences",
+     "ok": true,
+     "saw": "[[\"Wailing Essence of Doubt\",\"Wailing Essence of Greed\",\"Weeping Essence of Hatred\"]], there are [[\"Wailing Essence of Doubt\",\"Wailing Essence of Greed\",\"Weeping Essence of Hatred\"]]"
+    },
+    {
+     "name": "essence-20: each pin is where today's app has it",
+     "ok": true,
+     "saw": "[[0.6800781488418579,0.2864583432674408]]"
+    },
+    {
+     "name": "essence-20: with the prices of poe.ninja",
+     "ok": true,
+     "saw": "[[\"Wailing Essence of Doubt\",2],[\"Weeping Essence of Hatred\",1],[\"Wailing Essence of Greed\",2]]"
+    },
+    {
+     "name": "essence-20: \"Corrupt\" only where a flagged essence is",
+     "ok": true,
+     "saw": "[\"open\"]"
+    },
+    {
+     "name": "essence-20: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":0,\"marks\":92.9,\"changed\":4276,\"blink\":175.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":0,\"marks\":92.9,\"changed\":4276,\"blink\":175.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":0,\"marks\":93,\"changed\":3565,\"blink\":175.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23: a pin for each monolith, with its essences",
+     "ok": true,
+     "saw": "[[\"Screaming Essence of Envy\",\"Weeping Essence of Greed\"]], there are [[\"Screaming Essence of Envy\",\"Weeping Essence of Greed\"]]"
+    },
+    {
+     "name": "essence-23: each pin is where today's app has it",
+     "ok": true,
+     "saw": "[[0.694531261920929,0.17777778208255768]]"
+    },
+    {
+     "name": "essence-23: with the prices of poe.ninja",
+     "ok": true,
+     "saw": "[[\"Weeping Essence of Greed\",1],[\"Screaming Essence of Envy\",3]]"
+    },
+    {
+     "name": "essence-23: \"Corrupt\" only where a flagged essence is",
+     "ok": true,
+     "saw": "[\"corrupt\"]"
+    },
+    {
+     "name": "essence-23: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":0,\"marks\":93,\"changed\":3565,\"blink\":175.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":0,\"marks\":93,\"changed\":3565,\"blink\":175.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":0,\"marks\":142.9,\"changed\":4101,\"blink\":212.4,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two: a pin for each monolith, with its essences",
+     "ok": true,
+     "saw": "[[\"Screaming Essence of Doubt\",\"Wailing Essence of Anger\"],[\"Screaming Essence of Misery\",\"Screaming Essence of Rage\",\"Screaming Essence of Scorn\"]], there are [[\"Screaming Essence of Misery\",\"Screaming Essence of Rage\",\"Screaming Essence of Scorn\"],[\"Screaming Essence of Doubt\",\"Wailing Essence of Anger\"]]"
+    },
+    {
+     "name": "essence-two: each pin is where today's app has it",
+     "ok": true,
+     "saw": "[[0.689257800579071,0.1059027761220932],[0.20839843153953552,0.4923610985279083]]"
+    },
+    {
+     "name": "essence-two: with the prices of poe.ninja",
+     "ok": true,
+     "saw": "[[\"Wailing Essence of Anger\",2],[\"Screaming Essence of Doubt\",3],[\"Screaming Essence of Misery\",3],[\"Screaming Essence of Rage\",3],[\"Screaming Essence of Scorn\",3]]"
+    },
+    {
+     "name": "essence-two: \"Corrupt\" only where a flagged essence is",
+     "ok": true,
+     "saw": "[\"open\",\"corrupt\"]"
+    },
+    {
+     "name": "essence-two: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":0,\"marks\":142.9,\"changed\":4101,\"blink\":212.4,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":0,\"marks\":142.9,\"changed\":4101,\"blink\":212.4,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":1,\"marks\":87.4,\"changed\":1497,\"blink\":174.9,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":1,\"marks\":87.4,\"changed\":1497,\"blink\":174.9,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":1,\"marks\":87.4,\"changed\":1497,\"blink\":174.9,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":1,\"marks\":98.2,\"changed\":3680,\"blink\":166.7,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":1,\"marks\":98.2,\"changed\":3680,\"blink\":166.7,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":1,\"marks\":98.2,\"changed\":3680,\"blink\":166.7,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":1,\"marks\":90.6,\"changed\":4276,\"blink\":179.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":1,\"marks\":90.6,\"changed\":4276,\"blink\":179.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":1,\"marks\":90.6,\"changed\":4276,\"blink\":179.2,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":1,\"marks\":90,\"changed\":3565,\"blink\":170.8,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":1,\"marks\":90,\"changed\":3565,\"blink\":170.8,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":1,\"marks\":90,\"changed\":3565,\"blink\":170.8,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":1,\"marks\":133.5,\"changed\":4101,\"blink\":216.6,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two, the second time: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":1,\"marks\":133.5,\"changed\":4101,\"blink\":216.6,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":1,\"marks\":133.5,\"changed\":4101,\"blink\":216.6,\"moved\":0,\"dock\":[0,0],\"under\":0,\"cleared\":true}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/essence-scan-poe1-28.txt",
+   "seconds": 145.8
+  },
+  {
+   "id": "atlas-tree",
+   "game": 1,
+   "area": "atlas-tree",
+   "proves": {
+    "shows": "An atlas strategy's points on the atlas tree, zoomed out and in, in line with the picture, and gone at the second press.",
+    "not": "Colours and looks of the marks: their pictures are in files/, for a person to look at. How long each read took is in read-times.md."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "atlas-out: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-out\",\"pass\":0,\"marks\":336,\"changed\":20101,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-out: its marks were drawn",
+     "ok": true,
+     "saw": "{\"zoom\":0.08100000023841858,\"ox\":1278.800048828125,\"oy\":1241.300048828125,\"width\":2560,\"lines\":104,\"rings\":100,\"note\":\"94 to take · 6 to refund · Breach threads\",\"under\":\"TormentSacred FloraSettlers of KalguurMercenariesRogue ExilesShrinesEssenceMapsExpeditionBlightBestiaryThreadsAbyssGoldBetrayalLegion\"}"
+    },
+    {
+     "name": "atlas-out: in line with the picture",
+     "ok": true,
+     "saw": "{\"zoom\":0.08100000023841858,\"ox\":1278.800048828125,\"oy\":1241.300048828125,\"width\":2560,\"lines\":104,\"rings\":100,\"note\":\"94 to take · 6 to refund · Breach threads\",\"under\":\"TormentSacred FloraSettlers of KalguurMercenariesRogue ExilesShrinesEssenceMapsExpeditionBlightBestiaryThreadsAbyssGoldBetrayalLegion\"}, today {\"zoom\":0.081,\"ox\":1278.8,\"oy\":1241.3,\"score\":7.746661732329739,\"hits\":0.9923150816522575}"
+    },
+    {
+     "name": "atlas-out: it says what's left to take",
+     "ok": true,
+     "saw": "\"94 to take · 6 to refund · Breach threads\""
+    },
+    {
+     "name": "atlas-out: they go",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-out\",\"pass\":0,\"marks\":336,\"changed\":20101,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-in: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-in\",\"pass\":0,\"marks\":133.1,\"changed\":39421,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-in: its marks were drawn",
+     "ok": true,
+     "saw": "{\"zoom\":0.351500004529953,\"ox\":1041.697509765625,\"oy\":3317.91748046875,\"width\":2560,\"lines\":100,\"rings\":98,\"note\":\"98 to take · Breach threads\",\"under\":\"TormentSacred FloraSettlers of KalguurMercenariesRogue ExilesShrinesEssenceMapsExpeditionBlightBestiaryThreadsAbyssGoldBetrayalLegion\"}"
+    },
+    {
+     "name": "atlas-in: in line with the picture",
+     "ok": true,
+     "saw": "{\"zoom\":0.351500004529953,\"ox\":1041.697509765625,\"oy\":3317.91748046875,\"width\":2560,\"lines\":100,\"rings\":98,\"note\":\"98 to take · Breach threads\",\"under\":\"TormentSacred FloraSettlers of KalguurMercenariesRogue ExilesShrinesEssenceMapsExpeditionBlightBestiaryThreadsAbyssGoldBetrayalLegion\"}, today {\"zoom\":0.3515,\"ox\":1041.6975000000007,\"oy\":3317.9175,\"score\":6.292120267234795,\"hits\":0.9540816326530612}"
+    },
+    {
+     "name": "atlas-in: it says what's left to take",
+     "ok": true,
+     "saw": "\"98 to take · Breach threads\""
+    },
+    {
+     "name": "atlas-in: they go",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-in\",\"pass\":0,\"marks\":133.1,\"changed\":39421,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-out, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-out\",\"pass\":1,\"marks\":159.9,\"changed\":20101,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-out, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-out\",\"pass\":1,\"marks\":159.9,\"changed\":20101,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-in, the second time: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-in\",\"pass\":1,\"marks\":132.3,\"changed\":39421,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-in, the second time: they go",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-in\",\"pass\":1,\"marks\":132.3,\"changed\":39421,\"blink\":null,\"moved\":null,\"dock\":[null,0],\"under\":0,\"cleared\":true}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/atlas-tree-poe1-29.txt",
+   "seconds": 30
+  },
+  {
+   "id": "scan-tooltips",
+   "game": 1,
+   "area": "looks",
+   "proves": {
+    "shows": "With the overlay open a mark's tooltip comes under the mouse. While you play, a right-click on a rune takes it along (PoE 2), and the game still has every click.",
+    "not": "What a tooltip looks like: tooltip-... in files/."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the game has a click while the marks are up",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a pin says why it is worth opening or corrupting",
+     "ok": true,
+     "saw": "\"Open it as it is: nothing flagged to corrupt\" at [1679,95,171,37]"
+    },
+    {
+     "name": "the card stays up with the overlay open",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an essence on the card has its item's tooltip",
+     "ok": true,
+     "saw": "[\"Wailing Essence of Anger\"] at [1916,42,358,155]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/looks-poe1-30.txt",
+   "seconds": 6.9
+  },
+  {
+   "id": "app-in-a-browser-tab",
+   "game": 1,
+   "area": "tab",
+   "proves": {
+    "shows": "A browser with the app's key loads the page with the player's settings, for the game that runs; without it, only a word on how to open it. What is changed there shows in the app.",
+    "not": "The link at the icon by the clock isn't pressed: it would open the player's own browser. The change is saved as the page does it, not by a click."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "without the key it only says how to open it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with it the page is up",
+     "ok": true,
+     "saw": "280 ms"
+    },
+    {
+     "name": "it runs for PoE 1",
+     "ok": true,
+     "saw": "11 data files, 0 of PoE 2's"
+    },
+    {
+     "name": "the page can't read its key",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it has the player's settings",
+     "ok": true,
+     "saw": "[\"Test 1\",\"Test 2\",\"Test 3\"]"
+    },
+    {
+     "name": "a change there shows in the app",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and it is kept",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "neither page threw an error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/tab-poe1-31.txt",
+   "seconds": 9.1
+  },
+  {
+   "id": "app-in-a-browser-tab/log-keys",
+   "game": 1,
+   "area": "tab",
+   "proves": {
+    "shows": "With Log keys on, no key typed in another program reaches a tab or the log file, while those in the game do. No start finds Log keys on.",
+    "not": "A tab on another device, which this PC can't be: crates/tab's tests have that one. That Settings › Debug does have them. The other program is a second window of the test's."
+   },
+   "result": "NOT REACHED",
+   "why": "Log keys can't be turned on from a tab of this PC",
+   "checks": [
+    {
+     "name": "it was on in the file, and the start turned it off",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/tab-poe1-32.txt",
+   "seconds": 10.2
+  },
+  {
+   "id": "game-lines",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "Different lines close together all go out in order, a double click is one, and what comes too late is told and never typed.",
+    "not": "What the real game does with the keys."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a whisper, a stash search and F5 close together all go out, in order",
+     "ok": true,
+     "saw": "[\"paste[@Ann hi]\", \"paste[life]\", \"paste[/hideout]\"], app [\"rig did chat @Ann hi: open=false active=false pinned=false hidden=false\", \"rig did stash life: open=false active=false pinned=false hidden=false\", \"hotkey F5\"], clipboard MINE"
+    },
+    {
+     "name": "no key stuck after three lines close together",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a double click sends once (chat @Ann hi)",
+     "ok": true,
+     "saw": "[\"paste[@Ann hi]\"]"
+    },
+    {
+     "name": "a double click sends once (stash life)",
+     "ok": true,
+     "saw": "[\"paste[life]\"]"
+    },
+    {
+     "name": "five searches at once",
+     "ok": true,
+     "saw": "the first ones in order, the rest told with one note over the game and never typed: typed [\"paste[a]\", \"paste[b]\", \"paste[c]\"], dropped [\"rig dropped d\", \"rig dropped e\"], later [], notes [\"note: Not sent: the stash search. Too many at once, try again.\", \"note: Not sent: the stash search. Too many at once, try again.\"], at one time 1, on screen: window kept up by: dock; dock over the game: a note"
+    },
+    {
+     "name": "no key stuck after five searches at once",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-33.txt",
+   "seconds": 24.6
+  },
+  {
+   "id": "undo-with-nothing-open",
+   "game": 2,
+   "area": "windows",
+   "proves": {
+    "shows": "A saved search is removed and its window, the last one, shut: Undo on the note brings it back, with the overlay open.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "one is gone",
+     "ok": true,
+     "saw": "3, then 2"
+    },
+    {
+     "name": "the overlay is still open",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is back",
+     "ok": true,
+     "saw": "3, now 3"
+    },
+    {
+     "name": "the note goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe2-34.txt",
+   "seconds": 7.8
+  },
+  {
+   "id": "notes-over-the-game",
+   "game": 2,
+   "area": "windows",
+   "proves": {
+    "shows": "The same with the overlay shut: the note shows over the game, Undo works there, and the game gets no click.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "it is back (and 1 more)",
+   "checks": [
+    {
+     "name": "the overlay shuts",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is back",
+     "ok": false,
+     "saw": "3, now 2"
+    },
+    {
+     "name": "the game got nothing, and stays in front",
+     "ok": false,
+     "saw": "click"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\notes-over-the-game-poe2-1.png",
+    "pictures\\notes-over-the-game-poe2-2.png"
+   ],
+   "noPicture": [],
+   "log": "logs/windows-poe2-35.txt",
+   "lines": [
+    "   9.41    app: dock where {\"areas\":[[\"icon whats-new\",[1273,1325,43,43]]],\"words\":[]}",
+    "   9.43  did key ",
+    "   9.43  did front false",
+    "   9.88    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\windows-poe2-35-44\\user\\Documents\\My Games\\Path of Exile 2",
+    "   9.88    app: tools: none open, the browser window rests",
+    "   9.88    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   9.89    app: note: Removed \"Test 1\"",
+    "   9.89    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]],[\"button undo\",[495,584,50,27]]],\"words\":[[\"Removed \\\"Test 1\\\"\",[365,584,119,27]]]}",
+    "   9.89    app: dock where {\"areas\":[[\"icon whats-new\",[1273,1325,43,43]],[\"button 91\",[352,577,284,41]]],\"words\":[]}",
+    "  10.01  did front false",
+    "  10.01  did front false",
+    "  10.01    app: window kept up by: dock",
+    "  10.01    app: dock over the game: whats-new, a note",
+    "  10.02    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"button undo\",[495,584,50,27]]],\"words\":[[\"Removed \\\"Test 1\\\"\",[365,584,119,27]]]}",
+    "  10.02    app: dock where {\"areas\":[[\"icon whats-new\",[1273,1325,43,43]]],\"words\":[]}",
+    "  10.05  did key ",
+    "  10.05  did front true",
+    "  10.11  did move ",
+    "  10.11  did got ",
+    "  10.11  did front true"
+   ],
+   "seconds": 10.6
+  },
+  {
+   "id": "dock-while-playing",
+   "game": 2,
+   "area": "toolbar-play",
+   "proves": {
+    "shows": "Each icon that is there opens its card under the mouse and shuts it after, the game stays in front; Invite on an offer types its line; an icon dismissed for this map is back in the next.",
+    "not": "What the cards say: that is in the pictures. The real game's own reaction to the keys."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the trade icon comes",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics"
+    },
+    {
+     "name": "the boss-runs icon comes",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics"
+    },
+    {
+     "name": "the whats-new icon comes",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics"
+    },
+    {
+     "name": "whats-new: its card opens under the mouse",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics"
+    },
+    {
+     "name": "whats-new: the game stays in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "whats-new: its card shuts after",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, icon boss-runs, icon session-analytics, button 1, button 2"
+    },
+    {
+     "name": "trade: its card opens under the mouse",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics"
+    },
+    {
+     "name": "trade: the game stays in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "trade: its card shuts after",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, icon boss-runs, icon session-analytics, button 1, button 2"
+    },
+    {
+     "name": "boss-runs: its card opens under the mouse",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics"
+    },
+    {
+     "name": "boss-runs: the game stays in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "boss-runs: its card shuts after",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, icon boss-runs, icon session-analytics, button 1, button 2"
+    },
+    {
+     "name": "session-analytics: its card opens under the mouse",
+     "ok": true,
+     "saw": "whats-new, trade, boss-runs, session-analytics"
+    },
+    {
+     "name": "session-analytics: the game stays in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "session-analytics: its card shuts after",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, icon boss-runs, icon session-analytics, button 1, button 2"
+    },
+    {
+     "name": "the game got no click and no key from that",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the offer has Invite",
+     "ok": true,
+     "saw": "Kaltenhalt | 0:06 | Headhunter Leather Belt | 5 ex | Tab | \"~price\" | left 1, top 2 | Invite | Trade | Thanks | Kick | Busy | Still? | Sold | set key"
+    },
+    {
+     "name": "Invite types its line into the game",
+     "ok": true,
+     "saw": "Enter paste[/invite Kaltenhalt] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "and the click itself stays with the card",
+     "ok": true,
+     "saw": "Enter paste[/invite Kaltenhalt] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "dismissed for this map, the icon goes",
+     "ok": true,
+     "saw": "trade, boss-runs, session-analytics"
+    },
+    {
+     "name": "and is back in the next area",
+     "ok": true,
+     "saw": "whats-new, trade, session-analytics"
+    },
+    {
+     "name": "the game got neither click",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-play-poe2-36.txt",
+   "seconds": 12.9
+  },
+  {
+   "id": "pins",
+   "game": 2,
+   "area": "toolbar-play",
+   "proves": {
+    "shows": "A pinned card lets a quick click through to the game, takes the mouse after a rest, does its button, moves by its head with a place for maps and one for hideouts, turns see-through and is unpinned.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "in the hideout it stands where it was before",
+   "checks": [
+    {
+     "name": "the card is pinned",
+     "ok": true,
+     "saw": "pin whats-new, icon whats-new, icon session-analytics"
+    },
+    {
+     "name": "a click on the way goes to the game",
+     "ok": true,
+     "saw": "click"
+    },
+    {
+     "name": "its button works",
+     "ok": true,
+     "saw": "0 seen, then 1"
+    },
+    {
+     "name": "its head moves it",
+     "ok": true,
+     "saw": "[1250,329,958,879] to [1510,491,959,879], by [260,160]"
+    },
+    {
+     "name": "the place is saved",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the wheel on the half-moon makes it more or less see-through",
+     "ok": true,
+     "saw": "85%, then 80%"
+    },
+    {
+     "name": "in the hideout it stands where it was before",
+     "ok": false,
+     "saw": "[1510,491,959,879], now [1510,491,959,879]"
+    },
+    {
+     "name": "and in a map again where it was dragged",
+     "ok": true,
+     "saw": "[1510,491,959,879], now [1510,491,959,879]"
+    },
+    {
+     "name": "unpinned it goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got none of that, and stays in front",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\pins-poe2-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-play-poe2-37.txt",
+   "lines": [
+    "  20.59  did front true",
+    "  20.61    app: window kept up by: the open overlay",
+    "  20.61    app: dock over the game: put away",
+    "  20.61    app: tools: the browser window comes back",
+    "  20.61    app: hotkey Shift + Space",
+    "  20.61    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-18\",[11,780,79,79]],[\"tool-92\",[11,866,79,79]],[\"grip\",[11,952,79,33]],[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  20.63  did key ",
+    "  20.64  did front false",
+    "  20.68    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-play-poe2-37-46\\user\\Documents\\My Games\\Path of Exile 2",
+    "  20.94  did front false",
+    "  20.94    app: window kept up by: dock",
+    "  20.94    app: dock over the game: whats-new, session-analytics",
+    "  20.94    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  20.94    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  20.96    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-play-poe2-37-46\\user\\Documents\\My Games\\Path of Exile 2",
+    "  20.98  did key ",
+    "  20.98  did front true",
+    "  21.04  did move ",
+    "  21.04  did got ",
+    "  21.04  did front true"
+   ],
+   "seconds": 21.6
+  },
+  {
+   "id": "small-toolbar-bits",
+   "game": 2,
+   "area": "toolbar-play",
+   "proves": {
+    "shows": "Up and Down on a pin's half-moon change it by 5; PoE 1: the Challenges card's chip explains itself.",
+    "not": "Hide all during a tree scan: the stand-in shows no tree. A note's Undo by Ctrl + Z is in small-toolbar-bits/undo-and-arrows."
+   },
+   "result": "FAIL",
+   "why": "Up changes it by 5 (and 2 more)",
+   "checks": [
+    {
+     "name": "Up changes it by 5",
+     "ok": false,
+     "saw": "NaN, then NaN"
+    },
+    {
+     "name": "and the other key back",
+     "ok": false,
+     "saw": "NaN"
+    },
+    {
+     "name": "unpinned it goes",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\small-toolbar-bits-poe2-1.png",
+    "pictures\\small-toolbar-bits-poe2-2.png",
+    "pictures\\small-toolbar-bits-poe2-3.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-play-poe2-38.txt",
+   "lines": [
+    "  10.56  ## picture taken",
+    "  10.67  did click ",
+    "  14.05  ## picture taken",
+    "  14.11  did move ",
+    "  14.11  did up ",
+    "  14.11  did up ",
+    "  14.11  did up ",
+    "  14.11  did front false",
+    "  14.41  did front false",
+    "  14.41    app: window kept up by: dock",
+    "  14.41    app: dock over the game: whats-new, session-analytics, whats-new pinned",
+    "  14.42    app: overlay where {\"areas\":[[\"pin-head\",[1250,329,958,48]],[\"pin-help\",[2072,335,36,36]],[\"pin-fade\",[2117,342,36,22]],[\"pin-close\",[2162,342,40,22]],[\"pin-own\",[2056,381,118,36]],[\"show-boss-runs-sevira\",[2025,455,105,33]],[\"seen-boss-runs-sevira\",[2136,455,38,33]],[\"fold-woke-loot-filter\",[1284,536,846,34]],[\"group-woke-loot-filter\",[2136,536,38,33]],[\"show-loot-base-extra-score\",[2025,589,105,33]],[\"seen-loot-base-extra-score\",[2136,589,38,33]],[\"show-loot-filter-price-apply-now\",[2025,658,105,33]],[\"seen-loot-filter-price-apply-now\",[2136,658,38,33]],[\"show-loot-filter-price-lo",
+    "  14.42    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  14.44    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-play-poe2-38-47\\user\\Documents\\My Games\\Path of Exile 2",
+    "  14.44    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-play-poe2-38-47\\user\\Documents\\My Games\\Path of Exile 2",
+    "  14.45  did key ",
+    "  14.45  did front true",
+    "  14.52  did move ",
+    "  14.52  did got ",
+    "  14.52  did front true"
+   ],
+   "seconds": 15
+  },
+  {
+   "id": "filter-dock-icon",
+   "game": 2,
+   "area": "toolbar-play",
+   "proves": {
+    "shows": "With the overlay open the Loot filter icon's card takes a level by a click and one more by the wheel, and it's saved.",
+    "not": "Rebuild: it needs prices newer than the filter. That the icon is there at once after a start in a map is in dock-layout."
+   },
+   "result": "NOT REACHED",
+   "why": "no loot-filter icon. Those there: whats-new, session-analytics",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-play-poe2-39.txt",
+   "seconds": 12.9
+  },
+  {
+   "id": "dock-cards",
+   "game": 2,
+   "area": "toolbar-cards",
+   "proves": {
+    "shows": "The whole Campaign card with Step done and its buttons; a right click on an item's name and Copy name; Log a kill opens its form.",
+    "not": "Step done, the character switch and the gems are only looked for and in the picture: they aren't pressed."
+   },
+   "result": "FAIL",
+   "why": "a right click on Darkness Enthroned opens its menu (and 1 more)",
+   "checks": [
+    {
+     "name": "a click holds the Campaign card",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it has Step done",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a right click on Darkness Enthroned opens its menu",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the icon's menu has Log a kill",
+     "ok": true,
+     "saw": "Log a kill | Pin card on screen | Open Boss runs | Turn off Boss runs"
+    },
+    {
+     "name": "it opens the form",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\dock-cards-poe2-1.png",
+    "pictures\\dock-cards-poe2-2.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-cards-poe2-40.txt",
+   "lines": [
+    "  20.51    app: hotkey Shift + Space",
+    "  20.51    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-92\",[11,780,79,79]],[\"grip\",[11,866,79,33]],[\"row-grip\",[1167,1325,22,40]]],\"words\":[]}",
+    "  20.54  did key ",
+    "  20.54  did front false",
+    "  20.80  did front false",
+    "  21.07  did front false",
+    "  21.32  did front false",
+    "  21.59  did front false",
+    "  21.84  did front false",
+    "  22.09  did front false",
+    "  22.09  did front false",
+    "  22.09    app: window kept up by: dock",
+    "  22.09    app: dock over the game: whats-new, run-timer, boss-runs, session-analytics",
+    "  22.10    app: overlay where {\"areas\":[[\"row-grip\",[1167,1325,22,40]]],\"words\":[]}",
+    "  22.10    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  22.11    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-cards-poe2-40-49\\user\\Documents\\My Games\\Path of Exile 2",
+    "  22.13  did key ",
+    "  22.13  did front true",
+    "  22.19  did move ",
+    "  22.19  did got "
+   ],
+   "seconds": 22.7,
+   "fresh": "still open: woke-run-timer"
+  },
+  {
+   "id": "dock-cards/hovers",
+   "game": 2,
+   "area": "toolbar-cards",
+   "proves": {
+    "shows": "Each tile of the Sessions card says what it is under the mouse.",
+    "not": "PoE 1's Net worth chart: it needs prices of a signed-in stash, which a test start doesn't have."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "tiles say what they are",
+     "ok": true,
+     "saw": "15 of 24 places on the card had a tooltip"
+    },
+    {
+     "name": "it goes with the mouse",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-cards-poe2-41.txt",
+   "seconds": 19.6,
+   "fresh": "still open: woke-run-timer"
+  },
+  {
+   "id": "kept-tooltips/toolbar",
+   "game": 2,
+   "area": "toolbar-cards",
+   "proves": {
+    "shows": "An item's tooltip dragged off a card with Alt held stays, and a second one dropped on it stands beside it.",
+    "not": "The word's own card (Alt + click): it's tried, and in the pictures, only where the drop has a word that has one."
+   },
+   "result": "NOT REACHED",
+   "why": "no tooltip on Darkness Enthroned",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-cards-poe2-42.txt",
+   "seconds": 10.3
+  },
+  {
+   "id": "small-toolbar-bits/undo-and-arrows",
+   "game": 2,
+   "area": "toolbar-cards",
+   "proves": {
+    "shows": "Two icons dismissed show two notes; Ctrl + Z brings back the last first, then the other. The grip's menu by its keys opens Settings on Icon row, and Escape shuts only the menu.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the first icon goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the second goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both notes stand, each with its Undo",
+     "ok": true,
+     "saw": "2: What's new dismissed for this map | Trades dismissed for this map"
+    },
+    {
+     "name": "Ctrl + Z brings the last one back, alone",
+     "ok": true,
+     "saw": "trade, session-analytics"
+    },
+    {
+     "name": "and again the first",
+     "ok": true,
+     "saw": "whats-new, trade, session-analytics"
+    },
+    {
+     "name": "the grip's menu opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape shuts only it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Up and Enter open Settings",
+     "ok": true,
+     "saw": "settings, woke-trade, woke-boss-runs, woke-run-timer"
+    },
+    {
+     "name": "on Icon row",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-cards-poe2-43.txt",
+   "seconds": 13.9,
+   "fresh": "still open: woke-run-timer"
+  },
+  {
+   "id": "all-tools-search",
+   "game": 2,
+   "area": "toolbar",
+   "proves": {
+    "shows": "Part of an item's name in All tools shows its price as you type; a click opens the search on that item.",
+    "not": "The prices are the saved ones."
+   },
+   "result": "FAIL",
+   "why": "the item is there with its price",
+   "checks": [
+    {
+     "name": "the item is there with its price",
+     "ok": false,
+     "saw": "popup, layout, all-tools, tool-2, tool-3, tool-19, tool-90, tool-18, tool-92, grip, box Find a tool or an item, or paste an item (Ctrl V), clear, row-grip"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\all-tools-search-poe2-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-poe2-44.txt",
+   "lines": [
+    "  12.98  did front false",
+    "  13.25    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-92\",[11,780,79,79]],[\"grip\",[11,866,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  13.29  did key ",
+    "  13.29  did front false",
+    "  13.54  did front false",
+    "  13.81  did front false",
+    "  14.08  did front false",
+    "  14.35  did front false",
+    "  14.60  did front false",
+    "  14.86  did front false",
+    "  14.86  did front false",
+    "  14.87    app: window kept up by: dock",
+    "  14.87    app: dock over the game: whats-new",
+    "  14.87    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  14.87    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  14.88    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe2-44-53\\user\\Documents\\My Games\\Path of Exile 2",
+    "  14.90  did key ",
+    "  14.90  did front true",
+    "  14.97  did move ",
+    "  14.97  did got "
+   ],
+   "seconds": 15.5,
+   "fresh": "still open: woke-run-timer"
+  },
+  {
+   "id": "what-s-new",
+   "game": 2,
+   "area": "toolbar",
+   "proves": {
+    "shows": "Every line's Show me opens something, and Dismiss all empties the icon.",
+    "not": "That each one lands on its own spot: a picture of each is kept."
+   },
+   "result": "NOT REACHED",
+   "why": "the whats-new card didn't open",
+   "checks": [
+    {
+     "name": "boss-runs-sevira: Show me opens something",
+     "ok": true,
+     "saw": "woke-trade, woke-boss-runs, woke-run-timer"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-poe2-45.txt",
+   "seconds": 14.6
+  },
+  {
+   "id": "dock-size-and-theme",
+   "game": 2,
+   "area": "toolbar",
+   "proves": {
+    "shows": "The layout button's size and theme change the toolbar, a tool and Settings, and hold after a restart.",
+    "not": "How a tool and Settings look: pictures of both, and of the toolbar before, after and after the restart."
+   },
+   "result": "FAIL",
+   "why": "settings opens",
+   "checks": [
+    {
+     "name": "size XXL changes the toolbar",
+     "ok": true,
+     "saw": "79, then 97"
+    },
+    {
+     "name": "the page's look follows",
+     "ok": true,
+     "saw": "1 1  {\"wokePanelHover\":\"solid\",\"wokeArt\":\"poe2\",\"wokeDraw\":\"cpu\"}, then 1 1.05  {\"wokePanelHover\":\"solid\",\"wokeArt\":\"poe1\",\"wokeDraw\":\"cpu\"}"
+    },
+    {
+     "name": "regex library opens",
+     "ok": true,
+     "saw": "woke-regex-library, woke-trade, woke-boss-runs, woke-run-timer"
+    },
+    {
+     "name": "settings opens",
+     "ok": false,
+     "saw": "woke-run-timer"
+    },
+    {
+     "name": "both are the same after a restart",
+     "ok": true,
+     "saw": "[97,\"1 1.05  {\\\"wokePanelHover\\\":\\\"solid\\\",\\\"wokeArt\\\":\\\"poe1\\\",\\\"wokeDraw\\\":\\\"cpu\\\"}\"], then [97,\"1 1.05  {\\\"wokePanelHover\\\":\\\"solid\\\",\\\"wokeArt\\\":\\\"poe1\\\",\\\"wokeDraw\\\":\\\"cpu\\\"}\"]"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\dock-size-and-theme-poe2-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-poe2-46.txt",
+   "lines": [
+    "   6.18    app: dock where {\"areas\":[[\"icon whats-new\",[1273,1325,43,43]]],\"words\":[]}",
+    "   6.53  did click ",
+    "   6.89  did click ",
+    "   6.89    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe2-46-55\\user\\Documents\\My Games\\Path of Exile 2",
+    "   6.89    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"grip\",[11,750,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   6.89    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe2-46-55\\user\\Documents\\My Games\\Path of Exile 2",
+    "   7.21  did move ",
+    "   7.21  did up ",
+    "   7.21  did up ",
+    "   7.21  did up ",
+    "   7.21  did front false",
+    "   7.53  did front false",
+    "   7.53    app: window kept up by: dock",
+    "   7.53    app: dock over the game: whats-new",
+    "   7.53    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.57  did key ",
+    "   7.57  did front true",
+    "   7.63  did move ",
+    "   7.63  did got ",
+    "   7.63  did front true"
+   ],
+   "seconds": 41
+  },
+  {
+   "id": "dock-layout",
+   "game": 2,
+   "area": "toolbar",
+   "proves": {
+    "shows": "Tools pinned from All tools, one moved along the row, one unpinned, and the whole row dragged: all as left after a restart, in a map, with the Loot filter icon there at once.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "with the same tools in the same order (and 1 more)",
+   "checks": [
+    {
+     "name": "Regex library is pinned from All tools",
+     "ok": true,
+     "saw": "tool-2, tool-3, tool-19, tool-90, tool-6, tool-18, tool-92"
+    },
+    {
+     "name": "Craft is pinned from All tools",
+     "ok": true,
+     "saw": "tool-2, tool-3, tool-19, tool-90, tool-6, tool-16, tool-18, tool-92"
+    },
+    {
+     "name": "dragged, the lower one goes above the other",
+     "ok": true,
+     "saw": "tool-2, tool-3, tool-19, tool-90, tool-16, tool-6, tool-18, tool-92"
+    },
+    {
+     "name": "unpinned by its menu, the other goes",
+     "ok": true,
+     "saw": "tool-2, tool-3, tool-19, tool-90, tool-16, tool-18, tool-92"
+    },
+    {
+     "name": "the grip moves the toolbar",
+     "ok": true,
+     "saw": "[11,260,79,79], then [431,240,79,79]"
+    },
+    {
+     "name": "after a restart it stands there",
+     "ok": true,
+     "saw": "[431,240,79,79], now [431,240,79,79]"
+    },
+    {
+     "name": "with the same tools in the same order",
+     "ok": false,
+     "saw": "tool-2, tool-3, tool-19, tool-90, tool-16, tool-18, tool-92; now tool-2, tool-3, tool-19, tool-90, tool-16"
+    },
+    {
+     "name": "the Loot filter icon is there, the area known from before",
+     "ok": false,
+     "saw": "whats-new, session-analytics"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\dock-layout-poe2-1.png",
+    "pictures\\dock-layout-poe2-2.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-poe2-47.txt",
+   "lines": [
+    "  10.34    app: overlay where {\"areas\":[[\"layout\",[431,147,79,56]],[\"all-tools\",[431,240,79,79]],[\"tool-2\",[431,356,79,79]],[\"tool-3\",[431,442,79,79]],[\"tool-19\",[431,558,79,79]],[\"tool-90\",[431,644,79,79]],[\"tool-16\",[431,730,79,79]],[\"grip\",[431,816,79,33]],[\"Vertical\",[552,227,151,37]],[\"Horizontal\",[711,227,151,37]],[\"S\",[552,314,56,37]],[\"M\",[616,314,55,37]],[\"L\",[679,314,56,37]],[\"XL\",[743,314,55,37]],[\"XXL\",[806,314,56,37]],[\"PoE 1\",[552,453,151,37]],[\"PoE 2\",[711,453,151,37]],[\"Everything smaller\",[552,540,99,37]],[\"Everything bigger\",[763,540,99,37]],[\"Reset toolbar position and size\"",
+    "  10.35    app: overlay where {\"areas\":[[\"popup\",[527,131,360,524]],[\"layout\",[431,147,79,56]],[\"all-tools\",[431,240,79,79]],[\"tool-2\",[431,356,79,79]],[\"tool-3\",[431,442,79,79]],[\"tool-19\",[431,558,79,79]],[\"tool-90\",[431,644,79,79]],[\"tool-16\",[431,730,79,79]],[\"grip\",[431,816,79,33]],[\"Vertical\",[552,227,151,37]],[\"Horizontal\",[711,227,151,37]],[\"S\",[552,314,56,37]],[\"M\",[616,314,55,37]],[\"L\",[679,314,56,37]],[\"XL\",[743,314,55,37]],[\"XXL\",[806,314,56,37]],[\"PoE 1\",[552,453,151,37]],[\"PoE 2\",[711,453,151,37]],[\"Everything smaller\",[552,540,99,37]],[\"Everything bigger\",[763,540,99,37]],[\"Rese",
+    "  10.71  did click ",
+    "  10.71    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe2-47-56\\user\\Documents\\My Games\\Path of Exile 2",
+    "  10.71    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-16\",[11,750,79,79]],[\"grip\",[11,836,79,33]],[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  10.71    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe2-47-56\\user\\Documents\\My Games\\Path of Exile 2",
+    "  11.02  did move ",
+    "  11.02  did up ",
+    "  11.02  did up ",
+    "  11.02  did up ",
+    "  11.02  did front false",
+    "  11.34  did front false",
+    "  11.34    app: window kept up by: dock",
+    "  11.34    app: dock over the game: whats-new, session-analytics",
+    "  11.34    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  11.38  did key ",
+    "  11.38  did front true",
+    "  11.44  did move ",
+    "  11.44  did got ",
+    "  11.44  did front true"
+   ],
+   "seconds": 28.2
+  },
+  {
+   "id": "dock-layout/typing-and-pasting",
+   "game": 2,
+   "area": "toolbar",
+   "proves": {
+    "shows": "Letters typed on the open overlay all reach the search; an item copied from the game, one of Path of Building's and one as a site writes it are each price checked by Ctrl + V; a note shows at the foot over the check, which stays.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "an item of the game is price checked (and 2 more)",
+   "checks": [
+    {
+     "name": "the search has all four letters",
+     "ok": true,
+     "saw": "head"
+    },
+    {
+     "name": "no check is up before the one of the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an item of the game is price checked",
+     "ok": false,
+     "saw": "row-grip, leagues-retry, leagues-browser, bar, league, pin, look, close, edge-right, edge-bottom, corner"
+    },
+    {
+     "name": "no check is up before the one of Path of Building",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an item of Path of Building is price checked",
+     "ok": false,
+     "saw": "row-grip, leagues-retry, leagues-browser, bar, league, pin, look, close, edge-right, edge-bottom, corner"
+    },
+    {
+     "name": "no check is up before the one of a site",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an item of a site is price checked",
+     "ok": false,
+     "saw": "row-grip, leagues-retry, leagues-browser, bar, league, pin, look, close, edge-right, edge-bottom, corner"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\dock-layout\\typing-and-pasting-poe2-1.png",
+    "pictures\\dock-layout\\typing-and-pasting-poe2-2.png",
+    "pictures\\dock-layout\\typing-and-pasting-poe2-3.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-poe2-48.txt",
+   "lines": [
+    "  32.63    app: hotkey Shift + Space",
+    "  32.63    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-92\",[11,780,79,79]],[\"grip\",[11,866,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  32.66  did key ",
+    "  32.66  did front false",
+    "  32.92  did front false",
+    "  33.19  did front false",
+    "  33.44  did front false",
+    "  33.71  did front false",
+    "  33.96  did front false",
+    "  34.21  did front false",
+    "  34.21  did front false",
+    "  34.21    app: window kept up by: dock",
+    "  34.21    app: dock over the game: whats-new",
+    "  34.21    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  34.22    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  34.23    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe2-48-57\\user\\Documents\\My Games\\Path of Exile 2",
+    "  34.25  did key ",
+    "  34.25  did front true",
+    "  34.31  did move ",
+    "  34.31  did got "
+   ],
+   "seconds": 34.8,
+   "fresh": "still open: woke-run-timer"
+  },
+  {
+   "id": "cut-off-names-on-the-toolbar",
+   "game": 2,
+   "area": "toolbar",
+   "proves": {
+    "shows": "A name too long for its line in All tools, and one on the shelf over the game, show whole on hover.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "the shelf's line shows whole on hover",
+   "checks": [
+    {
+     "name": "the tool has the long name",
+     "ok": true,
+     "saw": "Market | Sessions | Boss runs | Net worth | Map mods | Expedition Solver | Loot filter | League mechanics | Run timer | PoB builds | Trade searches | Trades | Jewel searcher | my regexes with a name far too long to fit in one column of all tools | Craft"
+    },
+    {
+     "name": "it shows whole on hover",
+     "ok": true,
+     "saw": "tip my regexes with a name far too long to fit in one column of all tools"
+    },
+    {
+     "name": "the shelf's line shows whole on hover",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\cut-off-names-on-the-toolbar-poe2-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-poe2-49.txt",
+   "lines": [
+    "  15.59    app: hotkey Shift + Space",
+    "  15.59    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-92\",[11,780,79,79]],[\"grip\",[11,866,79,33]],[\"row-grip\",[1192,1325,22,40]],[\"shelf-icon-1\",[1227,1284,27,27]],[\"shelf-close-1\",[1878,1283,30,30]]],\"words\":[[\"Buyer_two: Headhunter Leather Belt of the very long name that no line of the shelf has room for · 5 ex\",[1262,1284,571,27]]]}",
+    "  15.62  did key ",
+    "  15.62  did front false",
+    "  15.88  did front false",
+    "  16.13  did front false",
+    "  16.40  did front false",
+    "  16.66  did front false",
+    "  16.93  did front false",
+    "  17.19  did front false",
+    "  17.19  did front false",
+    "  17.20    app: window kept up by: dock",
+    "  17.20    app: dock over the game: whats-new, trade, regex-library",
+    "  17.20    app: overlay where {\"areas\":[[\"row-grip\",[1192,1325,22,40]],[\"shelf-icon-1\",[1227,1284,27,27]],[\"shelf-close-1\",[1878,1283,30,30]]],\"words\":[[\"Buyer_two: Headhunter Leather Belt of the very long name that no line of the shelf has room for · 5 ex\",[1262,1284,571,27]]]}",
+    "  17.20    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  17.21    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-poe2-49-58\\user\\Documents\\My Games\\Path of Exile 2",
+    "  17.23  did key ",
+    "  17.23  did front true",
+    "  17.30  did move ",
+    "  17.30  did got "
+   ],
+   "seconds": 17.8,
+   "fresh": "still open: woke-run-timer"
+  },
+  {
+   "id": "first-run-help",
+   "game": 2,
+   "area": "toolbar-first",
+   "proves": {
+    "shows": "A new player's first opening has the welcome card, whose Try it opens the search; later openings have the names beside the buttons, and then neither.",
+    "not": "The setup before it: the settings say it is done."
+   },
+   "result": "FAIL",
+   "why": "Try it opens the search (and 8 more)",
+   "checks": [
+    {
+     "name": "the welcome card is there",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, tool-19, tool-90, tool-18, tool-92, woke-market-tracker, woke-map-mods, woke-pob-builds, grip, welcome-try, welcome-help-in, welcome-discord-in, welcome-done, welcome-fold, row-grip"
+    },
+    {
+     "name": "Try it opens the search",
+     "ok": false,
+     "saw": "woke-trade, woke-boss-runs, woke-run-timer"
+    },
+    {
+     "name": "and the card is gone",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 2 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 3 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 4 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 5 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 6 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "opening 7 has no welcome card",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the names were beside the buttons",
+     "ok": false,
+     "saw": "0 times"
+    },
+    {
+     "name": "and no longer come",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\first-run-help-poe2-1.png",
+    "pictures\\first-run-help-poe2-2.png",
+    "pictures\\first-run-help-poe2-3.png"
+   ],
+   "noPicture": [],
+   "log": "logs/toolbar-first-poe2-50.txt",
+   "lines": [
+    "  24.96    app: hotkey Shift + Space",
+    "  24.96    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-19\",[11,578,79,79]],[\"tool-90\",[11,664,79,79]],[\"tool-18\",[11,750,79,79]],[\"tool-92\",[11,836,79,79]],[\"woke-market-tracker\",[11,922,79,79]],[\"woke-map-mods\",[11,1008,79,79]],[\"woke-pob-builds\",[11,1094,79,79]],[\"grip\",[11,1180,79,33]],[\"welcome-try\",[529,263,68,25]],[\"welcome-help-in\",[153,412,85,25]],[\"welcome-discord-in\",[249,412,117,25]],[\"welcome-done\",[388,406,114,38]],[\"welcome-fold\",[560,172,30,30]],[\"row-grip\",[1243,1325,22,40]]],\"wor",
+    "  25.00  did key ",
+    "  25.00  did front false",
+    "  25.25  did front false",
+    "  25.52  did front false",
+    "  25.77  did front false",
+    "  26.04  did front false",
+    "  26.30  did front false",
+    "  26.55  did front false",
+    "  26.55  did front false",
+    "  26.56    app: window kept up by: dock",
+    "  26.56    app: dock over the game: whats-new",
+    "  26.56    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  26.56    app: tools: the browser window goes, the overlay is away or a check is up",
+    "  26.57    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-first-poe2-50-59\\user\\Documents\\My Games\\Path of Exile 2",
+    "  26.59  did key ",
+    "  26.59  did front true",
+    "  26.66  did move ",
+    "  26.66  did got "
+   ],
+   "seconds": 27.2,
+   "fresh": "still open: woke-run-timer"
+  },
+  {
+   "id": "taken-key-warning",
+   "game": 2,
+   "area": "toolbar-key-taken",
+   "proves": {
+    "shows": "With a key of the settings held by another program at the start, the log and the Toolkit icon say which; started again with the key free, neither does.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the log says which key is taken",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the Toolkit icon comes",
+     "ok": true,
+     "saw": "toolkit, whats-new"
+    },
+    {
+     "name": "its card says which key",
+     "ok": true,
+     "saw": "Toolkit | Held by another program: Ctrl + Alt + J"
+    },
+    {
+     "name": "the app started again",
+     "ok": true,
+     "saw": "   1.59  did front true |    2.66    app: tools: none open, the browser window rests |    2.66    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\toolbar-key-taken-poe2-51-60\\user\\Documents\\My Games\\Path of Exile 2"
+    },
+    {
+     "name": "its log says nothing of a taken key",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and there is no Toolkit icon",
+     "ok": true,
+     "saw": "whats-new"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/toolbar-key-taken-poe2-51.txt",
+   "seconds": 11.6
+  },
+  {
+   "id": "taken-key-warning/goes",
+   "game": 2,
+   "area": "toolbar-key-taken",
+   "proves": {
+    "shows": "Once the other program lets the key go, the warning goes when the game is left and come back to, without a restart.",
+    "not": "The game is left by its window closing and opening, not by Alt + Tab."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the log says which key is taken",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the Toolkit icon comes",
+     "ok": true,
+     "saw": "toolkit, whats-new"
+    },
+    {
+     "name": "its card says which key",
+     "ok": true,
+     "saw": "Toolkit | Held by another program: Ctrl + Alt + J"
+    },
+    {
+     "name": "the icons are there again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the warning is gone",
+     "ok": true,
+     "saw": "whats-new"
+    },
+    {
+     "name": "and no key is taken any more",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [
+    "toolbar-key-taken-poe2-52-warning-gone.png: a window of explorer.exe lies over the stand-in"
+   ],
+   "log": "logs/toolbar-key-taken-poe2-52.txt",
+   "seconds": 6.3
+  },
+  {
+   "id": "game-log",
+   "game": 2,
+   "area": "log",
+   "proves": {
+    "shows": "An area, a level, a whisper and an accepted trade each show within a second. After the log gets shorter, new lines still come, and nothing is counted twice.",
+    "not": "The log is shortened by the test: whether the game ever does that is not looked at."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "an area shows on the dock within 1 s",
+     "ok": true,
+     "saw": "186 ms"
+    },
+    {
+     "name": "the session has one map",
+     "ok": true,
+     "saw": "This session since 03:14 0m · 1 map Profit — Per hour — Per map — Avg map 0:00 Maps/h — Hideout 0m Other — AFK — Break — Deaths 0 Play + Hideout All"
+    },
+    {
+     "name": "a level shows on the session's card within 1 s",
+     "ok": true,
+     "saw": "124 ms"
+    },
+    {
+     "name": "a whisper shows on the dock within 1 s",
+     "ok": true,
+     "saw": "561 ms"
+    },
+    {
+     "name": "an accepted trade shows on the offer within 1 s",
+     "ok": true,
+     "saw": "111 ms"
+    },
+    {
+     "name": "the page was told each line once",
+     "ok": true,
+     "saw": "[1,1,1,1]"
+    },
+    {
+     "name": "the shorter log adds no map and no level",
+     "ok": true,
+     "saw": "This session since 03:14 0m · 1 map Profit — Per hour — Per map — Avg map 0:02 Maps/h — Hideout 0m Other — AFK — Break — Deaths 0 Play + Hideout All Level 91 → 92"
+    },
+    {
+     "name": "nothing that is gone from it came again",
+     "ok": true,
+     "saw": "[1,1,1,1]"
+    },
+    {
+     "name": "the next area is added after that within 1 s",
+     "ok": true,
+     "saw": "155 ms"
+    },
+    {
+     "name": "the next whisper is added after that within 1 s",
+     "ok": true,
+     "saw": "140 ms"
+    },
+    {
+     "name": "each buyer has one offer, that says nothing of a second whisper",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"done\",\"trade\":\"done\",\"thanks\":\"now\",\"kick\":\"todo\"},\"here\":false,\"listed\":1,\"text\":\"Log_buyer traded0:04Tabula Rasa Garment5 exTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}, {\"steps\":{},\"here\":false,\"listed\":1,\"text\":\"Log_secondTabula Rasa Garment5 ex0:00Invite\"}"
+    },
+    {
+     "name": "the page was told each new line once",
+     "ok": true,
+     "saw": "[1,1,1]"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/log-poe2-53.txt",
+   "seconds": 11.1
+  },
+  {
+   "id": "trades",
+   "game": 2,
+   "area": "log",
+   "proves": {
+    "shows": "An offer goes on by itself as the buyer comes and the trade is accepted. Invite, Trade and Thanks on the dock's card write one chat line each, and the trade is in the log of Trades after.",
+    "not": "The game is a stand-in: it takes the lines, nobody is invited. A finished trade is in the Log tab; History holds offers that ended without one, as today."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the offer is there, and Invite is next",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"now\",\"trade\":\"todo\",\"thanks\":\"todo\",\"kick\":\"todo\"},\"here\":false,\"listed\":1,\"text\":\"Trade_buyer0:00Tabula Rasa Garment5 exTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}"
+    },
+    {
+     "name": "Invite writes \"/invite Trade_buyer\" once",
+     "ok": true,
+     "saw": "Enter paste[/invite Trade_buyer] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the click on Invite doesn't reach the game, which stays in front",
+     "ok": true,
+     "saw": "Enter paste[/invite Trade_buyer] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "after Invite, Trade is next",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"done\",\"trade\":\"now\",\"thanks\":\"todo\",\"kick\":\"todo\"},\"here\":false,\"listed\":1,\"text\":\"Trade_buyer0:01Tabula Rasa Garment5 exTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}"
+    },
+    {
+     "name": "the buyer is seen to be here",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"done\",\"trade\":\"now\",\"thanks\":\"todo\",\"kick\":\"todo\"},\"here\":true,\"listed\":1,\"text\":\"Trade_buyer in your hideout0:02Tabula Rasa Garment5 exTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}"
+    },
+    {
+     "name": "Trade writes \"/tradewith Trade_buyer\" once",
+     "ok": true,
+     "saw": "Enter paste[/tradewith Trade_buyer] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the click on Trade doesn't reach the game, which stays in front",
+     "ok": true,
+     "saw": "Enter paste[/tradewith Trade_buyer] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "once the trade is accepted, Thanks is next",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"done\",\"trade\":\"done\",\"thanks\":\"now\",\"kick\":\"todo\"},\"here\":true,\"listed\":1,\"text\":\"Trade_buyer in your hideout0:03Tabula Rasa Garment5 exTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}"
+    },
+    {
+     "name": "Thanks writes \"@Trade_buyer Thanks, have fun!\" once",
+     "ok": true,
+     "saw": "Enter paste[@Trade_buyer Thanks, have fun!] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the click on Thanks doesn't reach the game, which stays in front",
+     "ok": true,
+     "saw": "Enter paste[@Trade_buyer Thanks, have fun!] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the buyer leaves, and the offer is done",
+     "ok": true,
+     "saw": "{\"steps\":{},\"here\":false,\"listed\":1,\"text\":\"Trade_buyerTabula Rasa Garment5 ex0:00\"}"
+    },
+    {
+     "name": "one who comes uninvited: Trade is next, with nothing pressed",
+     "ok": true,
+     "saw": "{\"steps\":{\"invite\":\"done\",\"trade\":\"now\",\"thanks\":\"todo\",\"kick\":\"todo\"},\"here\":true,\"listed\":1,\"text\":\"Trade_second in your hideout0:00Tabula Rasa Garment5 exTab \\\"Sale\\\"left 1, top 2InviteTradeThanksKickBusyStill?Sold\"}"
+    },
+    {
+     "name": "the log alone writes nothing to the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the trade is in the log once, with its price",
+     "ok": true,
+     "saw": "[\"03:14Tabula Rasa GarmentTrade_buyer+5 ex\"]"
+    },
+    {
+     "name": "the one that never traded is not",
+     "ok": true,
+     "saw": "[\"03:14Tabula Rasa GarmentTrade_buyer+5 ex\"]"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/log-poe2-54.txt",
+   "seconds": 12.5
+  },
+  {
+   "id": "sessions",
+   "game": 2,
+   "area": "log-sessions",
+   "proves": {
+    "shows": "An evening of maps, line by line: the number of maps, their names and times are what today's app makes of the same log. After a restart with an empty log they are still there.",
+    "not": "The log is written faster than the game would."
+   },
+   "result": "FAIL",
+   "why": "Map history has each map once, with its time (and 1 more)",
+   "checks": [
+    {
+     "name": "the session's time and number of maps are right",
+     "ok": true,
+     "saw": "7h 03m · 22 maps; it should be 7h 03m · 22 maps"
+    },
+    {
+     "name": "the average map is right",
+     "ok": true,
+     "saw": "14:15; it should be 14:15"
+    },
+    {
+     "name": "Map history has each map once, with its time",
+     "ok": false,
+     "saw": "11 of 21 maps. 12: nothing, not Obscure Island 1:18; 13: nothing, not Overgrown 41:13; 14: nothing, not Marrow 8:09; 15: nothing, not Secluded Temple 1:42; 16: nothing, not The Assembly 27:36; 17: nothing, not Frigid Bluffs 31:35"
+    },
+    {
+     "name": "the session's time and number of maps are right after a restart",
+     "ok": true,
+     "saw": "7h 03m · 22 maps; it should be 7h 03m · 22 maps"
+    },
+    {
+     "name": "the average map is right after a restart",
+     "ok": true,
+     "saw": "14:15; it should be 14:15"
+    },
+    {
+     "name": "Map history has each map once, with its time after a restart",
+     "ok": false,
+     "saw": "11 of 21 maps. 12: nothing, not Obscure Island 1:18; 13: nothing, not Overgrown 41:13; 14: nothing, not Marrow 8:09; 15: nothing, not Secluded Temple 1:42; 16: nothing, not The Assembly 27:36; 17: nothing, not Frigid Bluffs 31:35"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\sessions-poe2-1.png",
+    "pictures\\sessions-poe2-2.png"
+   ],
+   "noPicture": [],
+   "log": "logs/log-sessions-poe2-55.txt",
+   "lines": [
+    "  12.28  did shot 0 0",
+    "  12.34  did move ",
+    "  12.34  did up ",
+    "  12.34  did up ",
+    "  12.34  did up ",
+    "  12.34  did front false",
+    "  12.78    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\log-sessions-poe2-55-64\\user\\Documents\\My Games\\Path of Exile 2",
+    "  12.78    app: tools: none open, the browser window rests",
+    "  12.78    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  12.80    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\log-sessions-poe2-55-64\\user\\Documents\\My Games\\Path of Exile 2",
+    "  12.90  did front false",
+    "  12.91  did front false",
+    "  12.91    app: window kept up by: dock",
+    "  12.91    app: dock over the game: whats-new, session-analytics",
+    "  12.91    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  12.95  did key ",
+    "  12.95  did front true",
+    "  13.01  did move ",
+    "  13.01  did got ",
+    "  13.01  did front true"
+   ],
+   "seconds": 34.3
+  },
+  {
+   "id": "work-with-no-tool-open",
+   "game": 2,
+   "area": "log-quiet",
+   "proves": {
+    "shows": "After 6 minutes with no tool open, an area and a whisper show on the dock within a second. After the game was closed and opened again it goes on, with no tool opened.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the app ran all the time",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "no tool was open, and the game in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an area shows on the dock within 1 s",
+     "ok": true,
+     "saw": "155 ms"
+    },
+    {
+     "name": "a whisper shows on the dock within 1 s",
+     "ok": true,
+     "saw": "559 ms"
+    },
+    {
+     "name": "the app finds the game again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the next map is added to the session",
+     "ok": true,
+     "saw": "This session since 03:21 0m · 2 maps Profit — Per hour — Per map — Avg map 0:03 Maps/h — Hideout 0m Other — AFK — Break — Deaths 0 Play + Hideout All"
+    },
+    {
+     "name": "both buyers are on the card",
+     "ok": true,
+     "saw": "Quiet_buyer 0:08 Tabula Rasa Garment 5 ex Tab \"Sale\" left 1, top 2 Invite Trade Thanks Kick Busy Still? Sold Quiet_second Tabula Rasa Garment 5 ex 0:01 set key"
+    },
+    {
+     "name": "no tool was opened for it, and the game is in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/log-quiet-poe2-56.txt",
+   "seconds": 377.2
+  },
+  {
+   "id": "scan-tooltips",
+   "game": 2,
+   "area": "looks",
+   "proves": {
+    "shows": "With the overlay open a mark's tooltip comes under the mouse. While you play, a right-click on a rune takes it along (PoE 2), and the game still has every click.",
+    "not": "What a tooltip looks like: tooltip-... in files/."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a rune says what it is and why it is marked",
+     "ok": true,
+     "saw": "\"Unknown rune (new, weight 1)\\nNot named yet: name it in the Expedition Solver panel\", it is \"Unknown rune (new, weight 1)\\nNot named yet: name it in the Expedition Solver panel\""
+    },
+    {
+     "name": "a price has its item's own tooltip",
+     "ok": true,
+     "saw": "\"Divine Orb\", it is for Divine Orb at 140.5 chaos"
+    },
+    {
+     "name": "a right-click takes the rune along",
+     "ok": true,
+     "saw": "carried"
+    },
+    {
+     "name": "the game had that click too",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "another takes it off the list",
+     "ok": true,
+     "saw": "new"
+    },
+    {
+     "name": "beside the marks the game has the click",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/looks-poe2-57.txt",
+   "seconds": 7.8
+  },
+  {
+   "id": "app-in-a-browser-tab",
+   "game": 2,
+   "area": "tab",
+   "proves": {
+    "shows": "A browser with the app's key loads the page with the player's settings, for the game that runs; without it, only a word on how to open it. What is changed there shows in the app.",
+    "not": "The link at the icon by the clock isn't pressed: it would open the player's own browser. The change is saved as the page does it, not by a click."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "without the key it only says how to open it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with it the page is up",
+     "ok": true,
+     "saw": "260 ms"
+    },
+    {
+     "name": "it runs for PoE 2",
+     "ok": true,
+     "saw": "11 data files, 8 of PoE 2's"
+    },
+    {
+     "name": "the page can't read its key",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it has the player's settings",
+     "ok": true,
+     "saw": "[\"Test 1\",\"Test 2\",\"Test 3\"]"
+    },
+    {
+     "name": "a change there shows in the app",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and it is kept",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "neither page threw an error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/tab-poe2-58.txt",
+   "seconds": 9.4
+  },
+  {
+   "id": "app-in-a-browser-tab/log-keys",
+   "game": 2,
+   "area": "tab",
+   "proves": {
+    "shows": "With Log keys on, no key typed in another program reaches a tab or the log file, while those in the game do. No start finds Log keys on.",
+    "not": "A tab on another device, which this PC can't be: crates/tab's tests have that one. That Settings › Debug does have them. The other program is a second window of the test's."
+   },
+   "result": "NOT REACHED",
+   "why": "Log keys can't be turned on from a tab of this PC",
+   "checks": [
+    {
+     "name": "it was on in the file, and the start turned it off",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/tab-poe2-59.txt",
+   "seconds": 10.4
+  }
+ ]
+}

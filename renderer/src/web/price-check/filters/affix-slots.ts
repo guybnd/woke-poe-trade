@@ -64,3 +64,26 @@ export function emptyAffixRow (side: 'prefix' | 'suffix', open: number): StatFil
     }
   }
 }
+
+/** PoE 2's unrevealed desecrated mods: at least as many as this copy has. With some on
+ *  both sides the total is ticked, and each side has an unticked row of its own. */
+export function unrevealedRows (item: ParsedItem): StatFilter[] {
+  const on = (gen: 'prefix' | 'suffix') =>
+    item.newMods.filter(mod => mod.info.type === ModifierType.Veiled && mod.info.generation === gen).length
+  const [prefix, suffix] = [on('prefix'), on('suffix')]
+  const both = prefix > 0 && suffix > 0
+  const row = (id: string, name: string, n: number, disabled: boolean): StatFilter => ({
+    tradeId: [`pseudo.pseudo_number_of_unrevealed_${id}`],
+    text: name,
+    statRef: name,
+    disabled,
+    tag: FilterTag.Pseudo,
+    sources: [],
+    roll: { value: n, min: n, max: undefined, default: { min: n, max: n }, dp: false, isNegated: false }
+  })
+  return [
+    ...(both ? [row('mods', '# Unrevealed Modifiers', prefix + suffix, false)] : []),
+    ...(prefix ? [row('prefix_mods', '# Unrevealed Prefix Modifiers', prefix, both)] : []),
+    ...(suffix ? [row('suffix_mods', '# Unrevealed Suffix Modifiers', suffix, both)] : [])
+  ]
+}

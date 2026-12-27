@@ -1,0 +1,78 @@
+ok   poe1 Settings: 125 ms, again 45 ms , closed, 1707x960 at 0,0, 1514 letters: Settings Undo Ctrl F General Game & league Hotkeys Search Lo
+        app: tools: 2 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 2 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 Market: 73 ms, again 47 ms , closed, 897x767 at 170,115, 4082 letters: Market ? Prices Map Movers Watchlist 0 3h 6h 12h 24h 2d 3d 7
+        app: tools: 23 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 23 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 Flips: 37 ms, again 6 ms , closed, 489x507 at 170,115, 513 letters: Flips ? Threads Catalysts Delirium Fossils Essences Oils Run
+        app: tools: 24 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 24 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 Disenchant: 74 ms, again 7 ms , closed, 575x719 at 170,115, 3351 letters: Disenchant ? 997 Dust/c With gold Per slot Per gold Skip low
+        app: tools: 25 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 25 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 Soul cores: 25 ms, again 32 ms , closed, 719x719 at 170,115, 2672 letters: Soul cores ? Instability 5.1 Might 17 Finesse 16 Intellect 2
+        app: tools: 26 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 26 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 Sessions: 34 ms, again 6 ms , closed, 489x346 at 170,115, 348 letters: Sessions ? Map history Play sessions Stacked decks 7 days Le
+        app: tools: 27 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 27 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 Wickerman: 891 ms, again 743 ms , closed, 547x671 at 170,115, 19250 letters: Wickerman ? All slots Plain ? 164 Adherent's Crown Head Pray
+        app: tools: 28 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 28 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 Scrying: 54 ms, again 25 ms , closed, 863x547 at 170,115, 5400 letters: Scrying ? Gain / map Pays back 3 cards Price orbs Your map N
+        app: tools: 17 opens the browser window, shown
+        app: memory a minute after launch: 315 MB (page 132, app 95, browser 38, graphics 25, network 14, storage 7, crash 4); app: heaps 52 of 56, pieces 23+16+12+9+8+7+4, graphics card 76 its own, 76 its own, 76 its own
+        app: tools: none open, the browser window rests
+        app: tools: 17 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 Boss runs: 190 ms, again 26 ms , closed, 979x576 at 170,115, 3125 letters: Boss runs ? All Uber Normal Nightmare Per hour Per run Safes
+        app: tools: 29 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 29 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 Map mods: 95 ms, again 49 ms , closed, 863x815 at 421,96, 3869 letters: Map mods ? Build Default Maps 6 Heist 0 Charts 0 Planner All
+        app: tools: 30 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 30 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 Essence scan: 11 ms, again 18 ms , closed, 345x153 at 1327,288, 94 letters: Essence scan ? Read once Start Alt V Hover a monolith 0 read
+        app: tools: 21 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 21 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 Atlas strategies: 103 ms, again 10 ms , closed, 316x234 at 170,115, 138 letters: Atlas strategies ? No strategies yet. Start one and click pa
+        app: tools: 31 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 31 opens the browser window, shown
+        app: tools: none open, the browser window rests
+ok   poe1 League mechanics: 87 ms, again 9 ms , closed, 575x479 at 170,76, 458 letters: League mechanics ? Skip low confidence Fossils Hollow Fossil
+        app: tools: 32 opens the browser window, shown
+        app: tools: none open, the browser window rests
+        app: tools: 32 opens the browser window, shown
+        app: tools: none open, the browser window rests
+LOOK poe1 Run timer: 69 ms, again undefined ms NOT BACK, -, 232x30 at 737,9, 19 letters: The Twilight Strand
+        app: tools: 33 opens the browser window, shown
+ok   poe1 Labyrinth: 57 ms, again 4 ms , closed, 201x186 at 170,115, 60 letters: Labyrinth ? 14h 30m Normal 33 Cruel 55 Merciless 68 Uber 75
+ok   poe1 Lab gems: 64 ms, again 7 ms , closed, 431x719 at 170,115, 747 letters: Lab gems ? Colour roll Specific gem Bring 1 / 0% 1 / 20% 20 
+ok   poe1 Challenges: 72 ms, again 5 ms , closed, 1195x815 at 170,115, 986 letters: Challenges ? 0 40 Set your account name in Settings under Ch
+ok   poe1 PoB builds: 83 ms, again 5 ms , closed, 287x200 at 170,115, 156 letters: PoB builds (names left out)
+ok   poe1 Trade searches: 53 ms, again 24 ms , closed, 547x671 at 170,115, 630 letters: Trade searches ? All 23 Pinned Recently opened Live searches
+ok   poe1 Trades: 54 ms, again 11 ms , closed, 374x223 at 1298,144, 71 letters: Trades ? Offers 0 Log No open offers Set next-step key reply
+ok   poe1 Jewel searcher: 69 ms, again 3 ms , closed, 532x267 at 170,115, 355 letters: Jewel searcher ? Megalomaniac Forbidden Flame and Flesh Rare
+ok   poe1 Watcher's Eye finder: 45 ms, again 5 ms , closed, 489x159 at 170,115, 141 letters: Watcher's Eye finder ? No PoB build in use: add the auras yo
+ok   poe1 Regex library: 15 ms, again 8 ms , closed, 316x484 at 170,115, 348 letters: Regex library ? New Dump sorting 3 Chaos recipe (ilvl 60-74)
+memory 783 366 | keys the game got: 

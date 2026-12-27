@@ -12,6 +12,7 @@ import { poe2PriceRows } from '../filters/poe2-hooks'
 import { kindToQuery } from '../filters/pseudo/map-kind'
 import { decodeFamilyFromSource, SearchMode } from '../filters/pseudo/mercenary'
 import { emptyModCount } from '../filters/row-label'
+import { atTier } from '../filters/waystone-tier'
 import { CATEGORY_TO_TRADE_ID } from './trade-ids'
 
 interface Range { min?: number, max?: number }
@@ -108,17 +109,14 @@ const numberOr = <T>(n: number | '' | undefined, none: T) => typeof n === 'numbe
 
 function tradeBox (query: Query, { trade }: ItemFilters) {
   if (trade.currency) put(query, 'trade_filters', 'price', { option: trade.currency })
-  const onlyMerchants = trade.merchantOnly && !trade.offline
-  if (trade.collapseListings === 'api' && (!onlyMerchants || trade.collapseMerchant)) {
-    put(query, 'trade_filters', 'collapse', yesNo(true))
-  }
+  // Never "collapse": it gives one listing of each seller, so Bulk finds nobody.
   if (trade.listed) put(query, 'trade_filters', 'indexed', { option: trade.listed })
 }
 
 function itemName (query: Query, filters: ItemFilters) {
   const { searchExact, searchRelaxed, rarity, foil } = filters
   const picked = searchRelaxed && !searchRelaxed.disabled ? searchRelaxed : searchExact
-  const search = picked.sub && !picked.sub.disabled ? picked.sub : picked
+  const search = atTier(picked.sub && !picked.sub.disabled ? picked.sub : picked, filters.mapTier)
 
   const named = (name: string): Named => search.discriminatorTrade
     ? { discriminator: search.discriminatorTrade, option: name }

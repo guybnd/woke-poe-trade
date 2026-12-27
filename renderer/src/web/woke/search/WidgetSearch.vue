@@ -216,6 +216,7 @@ import type { PriceItem } from '../market/types'
 import { savedStep } from '../price-insight/ninja-trust'
 import { heldText } from '../shared/price-trust'
 import type { HeldPrice } from '../shared/price-trust'
+import { showMeNatively, windowIsNative } from '../shared/native'
 import { savedOpenRequest } from '../shared/saved-open'
 import { useHint } from '../shared/hints'
 import { cursorPoint } from '../ui/tooltip/item-price-check'
@@ -755,6 +756,8 @@ function toggleWatch (item: PriceItem) {
 function openInMarket (name: string) {
   const w = tracker.value
   if (!w) return
+  // The native app draws Market itself: the word goes with it.
+  if (windowIsNative(w.wmType) && showMeNatively(w.wmType, undefined, `search:${name}`, w.wmId)) return
   marketSearchRequest.value = name
   wm.show(w.wmId)
 }

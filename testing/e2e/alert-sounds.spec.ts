@@ -143,7 +143,7 @@ const steps = (from: number, to: number) => {
   const all = Array.from({ length: (to - from) / 100 + 1 }, (_, i) => from + i * 100)
   return process.env.WOKE_EVERY_STEP ? all : all.filter((_, i) => i % 5 === 0)
 }
-type Ends = 'reload' | 'twice' | 'crash'
+type Ends = 'reload' | 'twice' | 'crash' | 'browser'
 async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[], freq: number, write: (i: number) => string, shown: (i: number) => Promise<void>) {
   // A page that ends 0.1 s into the sound leaves a click: the next one plays it
   // again. Up to 0.25 s it can go either way, each time the page ends.
@@ -153,7 +153,29 @@ async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[],
     const long = all.filter(n => n.freq === freq).map(n => (n.end ?? Infinity) - n.at)
     return { whole: long.filter(ms => ms > 250).length, cut: long.filter(ms => ms >= 100 && ms <= 250).length }
   }
+  let kept: string | undefined
+  if (ends === 'browser') {
+    // As the native app does when its browser ends: the page's own storage is
+    // gone, and the next one is handed what the last one told.
+    await page.exposeFunction('wokeKeeps', (what: { heard?: string }) => { kept = what.heard ?? kept })
+  }
   const wrong: string[] = []
+  const comesBack = () => page.addInitScript((text) => {
+    // The empty page between the two has no storage.
+    if (location.protocol === 'about:') return
+    const w = window as unknown as { wokeHeard?: string, wokeKeeps: (what: object) => void }
+    sessionStorage.clear()
+    Object.defineProperty(w, 'wokeHeard', { get: () => text, set: () => {}, configurable: true })
+    let tell: ((what: object) => void) | undefined
+    Object.defineProperty(w, 'wokeTell', { get: () => (what: object) => { w.wokeKeeps(what); tell?.(what) }, set: (t) => { tell = t }, configurable: true })
+  }, kept)
+  if (ends === 'browser') {
+    // One that tells, first.
+    await comesBack()
+    await page.reload()
+    await expect.poll(() => kept).toBeTruthy()
+    await page.waitForTimeout(1500)
+  }
   for (const [i, step] of at.entries()) {
     const end = Math.ceil(Date.now() / 1000) * 1000 + 2000 + (i * 370) % 1000
     const before = await times()
@@ -172,7 +194,14 @@ async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[],
       await new Promise(resolve => setTimeout(resolve, 2000))
       page.goto(url, { waitUntil: 'commit' }).catch(() => {})
     }
-    if (ends !== 'crash') await page.reload({ waitUntil: 'commit' })
+    if (ends === 'browser') {
+      // The old browser ends first, and the app hands the new one all it was told by then.
+      const url = page.url()
+      await page.goto('about:blank')
+      await comesBack()
+      page.goto(url, { waitUntil: 'commit' }).catch(() => {})
+    }
+    if (ends === 'reload' || ends === 'twice') await page.reload({ waitUntil: 'commit' })
     if (ends === 'twice') {
       // Once more soon after: before the page is up, while it reads the log,
       // or as the sound starts.
@@ -196,6 +225,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     ['reload', 'loads again', steps(-1500, 2000), 0],
     ['twice', 'loads again twice', steps(-1500, 2000), 0],
     ['reload', 'loads again, with a sound that starts late,', steps(-1500, 2000), 1200],
+    ['browser', 'comes back in a new browser, as after a switch of games,', steps(-1500, 2000), 0],
     ['crash', 'crashed', steps(-1500, 3000), 0]
   ] as Array<[Ends, string, number[], number]>) {
     test(`${game}: a whisper around the moment the page ${name} is heard once`, async ({ overlay, page, fakeApp }) => {
@@ -338,6 +368,7 @@ for (const [ends, name, at, late] of [
   ['reload', 'loads again', steps(-1500, 2000), 0],
   ['twice', 'loads again twice', steps(-1500, 2000), 0],
   ['reload', 'loads again, with a sound that starts late,', steps(-1500, 2000), 1200],
+  ['browser', 'comes back in a new browser, as after a switch of games,', steps(-1500, 2000), 0],
   ['crash', 'crashed', steps(-1500, 3000), 0]
 ] as Array<[Ends, string, number[], number]>) {
   test(`a big card around the moment the page ${name} is heard once`, async ({ overlay, page, fakeApp }) => {

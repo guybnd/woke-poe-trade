@@ -8,7 +8,7 @@ import { sidesOf, template } from './pool'
 import { blockedBy, type BlockedType } from './metamods'
 import type { ItemMod, Rarity, CraftItem } from './item'
 import { limitsFor } from './engine'
-import { POE1_JEWEL_KIND } from './item'
+import { POE1_JEWEL_KIND, changed } from './item'
 
 export interface CraftBase {
   name: string
@@ -190,17 +190,25 @@ export function carryMods (mods: ItemMod[], pool: ModPool, cannotRoll: readonly 
   return { keep, gone }
 }
 
-/** The item at another rarity: the mods past its room come off, last first. */
-export function withRarity<T extends CraftItem> (item: T, rarity: Rarity): { item: T, gone: ItemMod[] } {
+/** The item at another rarity, by hand: what it has no room for comes off, last
+ *  first. A white one has no mods at all. A fractured one is the first to stay on
+ *  a Magic one (what Scouring leaves in PoE 1); a bone's mods and the marks are a
+ *  Rare's only. */
+export function withRarity<T extends CraftItem> (was: T, rarity: Rarity): { item: T, gone: ItemMod[] } {
+  // An Upgrading Forgemark lies on a mod that can stay without it.
+  const item: T = rarity === 'rare' ? was : { ...was, mods: was.mods.map(m => m.mark?.kind === 'upgrade' ? { ...m, mark: undefined } : m) }
   const room = limitsFor(item, rarity)
   const used = { prefix: 0, suffix: 0 }
-  const kept: ItemMod[] = []
-  const gone: ItemMod[] = []
-  // Fractured mods first: they stay whatever happens, as Back to white keeps them.
+  const kept = new Set<ItemMod>()
+  const can = (m: ItemMod) => rarity === 'rare' || !(m.desecrated || m.unrevealed || m.mark)
   for (const m of [...item.mods.filter(m => m.fractured), ...item.mods.filter(m => !m.fractured)]) {
-    if (m.unique || m.fractured || used[m.gen] < room[m.gen]) { used[m.gen]++; kept.push(m) } else gone.push(m)
+    if (rarity !== 'normal' && (m.unique || (can(m) && used[m.gen] < room[m.gen]))) { used[m.gen]++; kept.add(m) }
   }
-  kept.sort((a, b) => item.mods.indexOf(a) - item.mods.indexOf(b))
+  const gone = item.mods.filter(m => !kept.has(m))
   // A rare made here has no name of its own yet: it shows its base.
-  return { item: { ...item, rarity, name: rarity === 'rare' && item.rarity === 'rare' ? item.name : item.base, mods: kept }, gone }
+  const next: T = { ...changed(item, item.mods.filter(m => kept.has(m))), rarity, name: rarity === 'rare' && item.rarity === 'rare' ? item.name : item.base }
+  // The room one of them gave went with it.
+  if (next.extraSlots?.prefix === item.extraSlots?.prefix && next.extraSlots?.suffix === item.extraSlots?.suffix) return { item: next, gone }
+  const more = withRarity(next, rarity)
+  return { item: more.item, gone: [...gone, ...more.gone] }
 }

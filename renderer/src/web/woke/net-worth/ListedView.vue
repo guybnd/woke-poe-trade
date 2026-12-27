@@ -291,7 +291,7 @@ async function reprice (r: PendingRow, e: MouseEvent) {
   const [{ openPriceCheck }, { pobMenuRef }] = await Promise.all([import('../ui/tooltip/item-price-check'), import('../pob-builds/item-menu-ref')])
   const unique = l.frameType === 3 || l.frameType === 9
   const ref = pobMenuRef(saleItem(l)) ?? { name: l.name || l.typeLine, ...(unique ? { rarity: 'unique' as const } : {}) }
-  const opened = await openPriceCheck(ref, at).catch(() => false)
+  const opened = await openPriceCheck(ref, at, undefined, l.id).catch(() => false)
   if (!opened) { repricing.value = null; toast(props.poe2 ? "Can't price check this one by name: price check it from your stash in game" : "Can't price check this one by name: Ctrl+D it at Faustus in game") }
 }
 </script>

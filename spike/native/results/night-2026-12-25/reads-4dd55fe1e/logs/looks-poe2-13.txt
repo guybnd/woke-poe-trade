@@ -1,0 +1,68 @@
+   0.03  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.70    app: marks say {}
+   0.70    app: overlay where {"areas":[],"words":[]}
+   0.70    app: dock where {"areas":[],"words":[]}
+   0.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\looks-poe2-13-24\user\Documents\My Games\Path of Exile
+   0.70    app: game: Woke looks 2
+   0.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\looks-poe2-13-24\user\Documents\My Games\Path of Exile 2
+   0.70    app: window kept up by: dock
+   0.70    app: dock over the game: whats-new
+   0.70    app: info [personal] stash reader on.
+   0.71    app: data: read in 7.4 ms
+   0.72    app: overlay where {"areas":[["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]]]}
+   0.72    app: dock where {"areas":[["icon whats-new",[942,907,43,44]]],"words":[]}
+   0.72    app: ready
+   0.73    app: hotkeys taken: Alt + G
+   0.74    app: overlay where {"areas":[],"words":[]}
+   0.74    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.76    app: league: Standard
+   1.16    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\looks-poe2-13-24\user\Documents\My Games\Path of Exile 2
+   1.16    app: hotkeys taken: Alt + G
+   1.24    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\looks-poe2-13-24\user\Documents\My Games\Path of Exile 2
+   1.25    app: hotkeys taken: Alt + G
+   1.28    app: dock where {"areas":[["icon toolkit",[1248,1325,43,43]],["icon whats-new",[1299,1325,43,43]]],"words":[]}
+   1.59  did front true
+   2.31  did scene 1920 1080
+   2.36    app: dock where {"areas":[["icon toolkit",[934,994,35,34]],["icon whats-new",[974,994,34,34]]],"words":[]}
+   2.37  did move 
+   2.37  did item 
+   2.67    app: tools: none open, the browser window rests
+   2.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\looks-poe2-13-24\user\Documents\My Games\Path of Exile 2
+   2.68    app: hotkeys taken: Alt + G
+   3.09    app: hotkey Ctrl + D
+   3.10    app: check: copied 15.7 ms, built 20.3 ms
+   3.11    app: overlay where {"areas":[["scroll",[548,61,689,743]],["filters",[572,435,641,294]],["name",[572,435,218,36]],["corrupted",[573,497,106,34]],["unidentified",[690,497,141,34]],["uncatalysed",[842,497,153,34]],["fold",[572,556,115,36]],["add-0",[564,674,551,45]],["box Add a mod to search for…",[612,678,464,41]],["new-group",[1125,682,95,32]],["search",[573,742,118,37]],["bulk",[699,742,134,37]],["trade",[1125,743,87,34]],["bar",[532,1,721,60]],["league",[833,1,119,60]],["pin",[619,10,36,36]],["divine-rate",[655,10,119,36]],["look",[1103,10,36,36]],["close",[1199,11,33,33]],["edge-right",[1246,13,7,795]],["edge-bottom",[544,813,697,7]],["corner",[1235,802,18,18]]],"words":[["Amethyst Ring",[572,435,194,36]],["",[612,678,464,41]]]}
+   3.11    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\looks-poe2-13-24\user\Documents\My Games\Path of Exile 2
+   3.13  did key 
+   3.13    app: window kept up by: a price check, the open overlay
+   3.13    app: dock over the game: put away
+   3.16    app: steps: frame 21.2, render 21.2, painted 26.2, render 32.8, painted 33.6, render 47.7, painted 48.9, frame 49.6, frame 51.8, frame 56.1, frame 59.9, frame 63.9, frame 68.0, frame 72.2, frame 76.2
+   3.22    app: overlay where {"areas":[["scroll",[548,61,689,741]],["unid-0",[573,184,312,96]],["unid-name-0",[675,209,198,24]],["unid-1",[899,184,313,96]],["unid-name-1",[1001,209,199,24]],["unid-2",[573,294,312,96]],["unid-name-2",[675,319,198,24]],["unid-3",[899,294,313,96]],["unid-name-3",[1001,319,199,24]],["filters",[572,433,641,294]],["name",[572,433,218,36]],["corrupted",[573,495,106,34]],["unidentified",[690,495,141,34]],["uncatalysed",[842,495,153,34]],["fold",[572,554,115,36]],["add-0",[564,672,551,45]],["box Add a mod to search for…",[612,676,464,41]],["new-group",[1125,680,95,32]],["search",[573,740,118,37]],["bulk",[699,740,134,37]],["trade",[1125,741,87,34]],["bar",[532,1,721,60]],["league",[833,1,119,60]],["pin",[619,10,36,36]],["divine-rate",[655,10,119,36]],["look",[1103,10,36,36]],["close",[1199,11,33,33]],["edge-right",[1246,13,7,793]],["edge-bottom",[544,811,697,7]],["corner",[1235,800,18,18]]],"words":[["unid 0: Original Sin, best match, 6.4 div",[573,184,312,96]],["unid 1: Blackflame, 13 div",[899,184,313,96]],["unid 2: Ming's Heart, 144 ex",[573,294,312,96]],["unid 3: Veilpiercer, no price",[899,294,313,96]],["Amethyst Ring",[572,433,194,36]],["",[612,676,464,41]]]}
+   3.26  did shot 0 0
+   3.27    app: window kept up by: a price check, dock
+   3.27    app: window kept up by: dock
+   3.27    app: dock over the game: toolkit, whats-new
+   3.27    app: overlay where {"areas":[],"words":[]}
+   3.28    app: hotkeys taken: Alt + G
+   3.31  did key 
+   3.37  did move 
+   3.37  did up 
+   3.37  did up 
+   3.37  did up 
+   3.37  did front true
+   3.38    app: window kept up by: the open overlay
+   3.38    app: dock over the game: put away
+   3.38    app: hotkey Shift + Space
+   3.41  did key 
+   3.41  did front false
+   3.73  did front false
+   3.73    app: window kept up by: dock
+   3.73    app: dock over the game: toolkit, whats-new
+   3.74    app: hotkeys taken: Alt + G
+   3.77  did key 
+   3.77  did front true
+   3.83  did move 
+   3.83  did got 
+   3.83  did front true
+   4.14  ## left keys=[] clipboard=put back

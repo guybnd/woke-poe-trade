@@ -1,0 +1,12 @@
+[package]
+name = "woke-tree"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-base = { path = "../base" }
+
+[dev-dependencies]
+flate2 = "1"
+serde_json = { workspace = true }

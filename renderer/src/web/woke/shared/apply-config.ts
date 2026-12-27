@@ -77,7 +77,9 @@ function patch (live: Obj, next: Obj, seen: Set<object>, skip?: string) {
   }
 }
 
-interface AnyWidget { wmId: number, wmType: string }
+interface AnyWidget { wmId: number, wmType: string, wmFlags?: unknown, wmWants?: unknown }
+// As the tool list adds one: the window's own code fills in the rest once, when it mounts.
+const isBare = (w: AnyWidget) => Array.isArray(w.wmFlags) && w.wmFlags.includes('uninitialized')
 
 // `live` (the page's reactive config) becomes what `next` says. `next` is this
 // call's to keep: parts of it are used as they are. Widgets are matched by id.
@@ -94,6 +96,12 @@ export function applyConfig<T extends { widgets: AnyWidget[] }> (live: T, next: 
       // Another tool can have taken a removed one's id.
       if (!w || w.wmType !== n.wmType) return n
       byId.delete(n.wmId)
+      // Filled in here already, and whoever sent this hasn't heard: bare again,
+      // the mounted window would have none of the settings it draws from.
+      if (isBare(n) && !isBare(w)) {
+        if (w.wmWants !== n.wmWants) (reactive(w) as AnyWidget).wmWants = n.wmWants
+        return w
+      }
       patch(w as unknown as Obj, n as unknown as Obj, seen)
       return w
     })
