@@ -17,7 +17,7 @@ pub use sections::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Sub,
 pub use page::{item_url, wiki_url};
 pub use tips::Tips;
 
-use std::cmp::Ordering;
+pub use woke_base::text::locale_cmp;
 
 /// A pattern, made once.
 macro_rules! re {
@@ -27,18 +27,4 @@ macro_rules! re {
     }};
 }
 pub(crate) use re;
-
-/// `localeCompare` for item names: marks before digits before letters, accents
-/// only as a tie-break, then lower case first.
-pub fn locale_cmp(a: &str, b: &str) -> Ordering {
-    use unicode_normalization::UnicodeNormalization;
-    const MARKS: &str = "\t\n\r _-,;:!?.'\"()[]{}@*/\\&#%+<=>|~$";
-    let rank = |c: char| match c {
-        _ if c.is_alphabetic() => (3, c.to_lowercase().next().unwrap_or(c) as u32),
-        _ if c.is_ascii_digit() => (2, c as u32),
-        _ => (1, MARKS.find(c).map_or(1000 + c as u32, |i| i as u32)),
-    };
-    let letters = |s: &str| s.nfd().filter(|c| !('\u{300}'..='\u{36f}').contains(c)).map(rank).collect::<Vec<_>>();
-    letters(a).cmp(&letters(b)).then_with(|| a.chars().map(char::is_uppercase).cmp(b.chars().map(char::is_uppercase)))
-}
 

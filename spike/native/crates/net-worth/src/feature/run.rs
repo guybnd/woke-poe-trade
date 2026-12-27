@@ -7,6 +7,7 @@ use crate::outside;
 use crate::runs::{Final, MOST};
 use crate::summary::Last;
 use crate::{ledger, site};
+use woke_base::text::base36;
 use woke_sessions::maps::MapRun;
 use woke_sessions::saved::rows;
 
@@ -29,7 +30,6 @@ pub struct Spent { pub time: Times, pub maps: f64, pub fights: f64 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shown { pub id: String, pub maps: Vec<MapRun>, pub spent: Option<Spent>, pub to: i64 }
 
-fn base36(mut n: i64) -> String { let mut s = vec![]; while n > 0 { s.push(char::from_digit((n % 36) as u32, 36).unwrap()); n /= 36 } s.iter().rev().collect() }
 fn spent_in(w: &Where, from: i64, to: i64) -> Spent {
     let n = |l: &[i64]| l.iter().filter(|at| **at >= from && **at <= to).count() as f64;
     Spent { time: crate::marks::time_in(&w.until(to), from, to), maps: n(&w.maps), fights: n(&w.fights) }
@@ -51,7 +51,7 @@ pub fn kit_price(worth: Option<&Worth>, book: &PriceBook, key: Option<&str>, nam
 }
 
 impl NetWorth {
-    fn id(&mut self, now: i64) -> String { self.ids += 1; format!("{}{}", base36(now), base36(self.ids)) }
+    fn id(&mut self, now: i64) -> String { self.ids += 1; format!("{}{}", base36(now as u64), base36(self.ids as u64)) }
     pub(super) fn runs(&self) -> Option<&Runs> { self.books.first()?.full.as_ref().filter(|f| f.runs.ready()).map(|f| &**f.runs.get()) }
     fn points(&self) -> Vec<ledger::Point> { self.books.first().and_then(|b| Some(b.full.as_ref()?.line(b.poe2).into_owned())).unwrap_or_default() }
     fn poe2(&self) -> bool { self.books.first().is_some_and(|b| b.poe2) }

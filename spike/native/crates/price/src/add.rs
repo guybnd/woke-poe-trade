@@ -6,11 +6,10 @@ use crate::actions::runes;
 use crate::filters::types::*;
 use crate::suggest::key;
 use serde::Deserialize;
-use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
-use woke_base::text::utf16;
+use woke_base::text::{locale_cmp, utf16};
 use crate::maps::check::tagged;
 use woke_core::data::{Namespace, Stat, StatGroupResolver, StatOrGroup};
 use woke_core::parser::meta::ItemCategory;
@@ -458,21 +457,6 @@ pub fn set_type(f: &mut ItemFilters, id: u32, to: AddedGroupType) {
     // A count and a total mean different numbers: the range starts blank.
     if range(g.kind) != range(to) { (g.min, g.max) = (None, None) }
     g.kind = to;
-}
-
-/// ICU's order for the letters stats and runes are written with: marks before
-/// digits before letters, then lower before upper.
-fn locale_cmp(a: &str, b: &str) -> Ordering {
-    const MARKS: &str = "\t\n\r _-–—,;:!?.'‘’\"“”()[]{}@*/\\&#%`´^¯¨°©®+±÷×<=>|~$";
-    let base = |c: char| match c { 'ö' | 'ó' => 'o', 'Ö' => 'O', 'á' | 'ä' | 'â' | 'ā' => 'a', 'é' | 'è' => 'e', 'ü' | 'û' => 'u', 'í' => 'i', c => c };
-    let key = |c: char| {
-        let c = base(c);
-        if c.is_ascii_alphabetic() { 1000 + c.to_ascii_lowercase() as u32 } else if c.is_ascii_digit() { 500 + c as u32 }
-        else { MARKS.chars().position(|m| m == c).map_or(2000 + c as u32, |i| i as u32) }
-    };
-    a.chars().map(key).cmp(b.chars().map(key))
-        .then_with(|| a.chars().map(|c| base(c) != c).cmp(b.chars().map(|c| base(c) != c)))
-        .then_with(|| a.chars().map(|c| c.is_uppercase()).cmp(b.chars().map(|c| c.is_uppercase())))
 }
 
 impl runes::Pools {

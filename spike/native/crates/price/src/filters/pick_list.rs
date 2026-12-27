@@ -5,10 +5,9 @@
 use super::pickers::{is_affinity, is_keystone, is_start, key_filters, stat_key, stat_id, SPLIT_REFS, PRISM_REF, between};
 use super::types::{PickRange, PickerFilter, PickerKind};
 use serde::Deserialize;
-use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
-use woke_base::text::utf16;
+use woke_base::text::{locale_cmp, utf16, without_accent};
 use regex::Regex;
 use woke_core::data::{GameData, Namespace, Stat, StatOrGroup};
 use woke_core::parser::item::ParsedItem;
@@ -616,12 +615,7 @@ impl PickerFilter {
 /// An option a query lists, with the line of its effect that has the words.
 pub type Match<'o> = (&'o PickOption, Option<&'o str>);
 
-fn fold(text: &str) -> String {
-    text.chars().map(|c| match c {
-        'à'..='å' | 'ā' | 'ă' | 'ą' => 'a', 'ç' | 'ć' | 'č' => 'c', 'è'..='ë' | 'ē' | 'ę' | 'ě' => 'e', 'ì'..='ï' | 'ī' => 'i', 'ñ' | 'ń' => 'n',
-        'ò'..='ö' | 'ō' | 'ő' => 'o', 'ù'..='ü' | 'ū' | 'ů' | 'ű' => 'u', 'ý' | 'ÿ' => 'y', c => c,
-    }).collect()
-}
+fn fold(text: &str) -> String { text.chars().map(without_accent).collect() }
 /// `normText`: lower case, no accents or apostrophes, single spaces.
 fn norm(text: &str) -> String {
     let bare: String = fold(&text.to_lowercase()).chars().filter(|c| !matches!(c, '\'' | '’')).collect();
@@ -667,19 +661,6 @@ pub fn by_group(found: &mut [Match]) {
     let mut groups: Vec<Option<String>> = Vec::new();
     for (o, _) in &found[..names] { if !groups.contains(&o.group) { groups.push(o.group.clone()) } }
     found[..names].sort_by_key(|(o, _)| groups.iter().position(|g| *g == o.group));
-}
-
-/// `localeCompare` for option names: marks before digits before letters, accents
-/// only as a tie-break, then lower case first.
-pub(crate) fn locale_cmp(a: &str, b: &str) -> Ordering {
-    const MARKS: &str = " _-,;:!?.'\"()[]{}@*/\\&#%+<=>|~$";
-    let rank = |c: char| match c {
-        _ if c.is_alphabetic() => (3, c as u32),
-        _ if c.is_ascii_digit() => (2, c as u32),
-        _ => (1, MARKS.find(c).map_or(1000 + c as u32, |i| i as u32)),
-    };
-    let letters = |s: &str| fold(&s.to_lowercase()).chars().map(rank).collect::<Vec<_>>();
-    letters(a).cmp(&letters(b)).then_with(|| a.chars().map(char::is_uppercase).cmp(b.chars().map(char::is_uppercase)))
 }
 
 #[cfg(test)]

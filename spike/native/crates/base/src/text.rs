@@ -83,13 +83,39 @@ pub fn halves_out(json: &str) -> String {
     out
 }
 
-/// `(n >>> 0).toString(36)`.
-pub fn base36(mut n: u32) -> String {
-    let mut out = vec![];
+/// `n.toString(36)`: a number as a short id.
+pub fn base36(n: impl Into<u64>) -> String {
+    let (mut n, mut out) = (n.into(), vec![]);
     loop {
-        out.push(char::from_digit(n % 36, 36).expect("a digit"));
+        out.push(char::from_digit((n % 36) as u32, 36).expect("a digit"));
         n /= 36;
         if n == 0 { return out.into_iter().rev().collect() }
+    }
+}
+
+/// "[Keyword|Shown]" and "[Keyword]" are links in the game's data and on the trade site, plain words in the game.
+pub fn without_links(text: &str) -> String {
+    let (mut out, mut rest) = (String::with_capacity(text.len()), text);
+    while let Some(open) = rest.find('[') {
+        out.push_str(&rest[..open]);
+        let link = &rest[open + 1..];
+        let Some(close) = link.find(']').filter(|c| *c > 0) else {
+            out.push('[');
+            rest = link;
+            continue
+        };
+        out.push_str(link[..close].split_once('|').map_or(&link[..close], |(_, shown)| shown));
+        rest = &link[close + 1..];
+    }
+    out + rest
+}
+
+/// A small letter without its accent.
+pub fn without_accent(c: char) -> char {
+    match c {
+        'à'..='å' | 'ā' | 'ă' | 'ą' => 'a', 'ç' | 'ć' | 'č' => 'c', 'è'..='ë' | 'ē' | 'ę' | 'ě' => 'e', 'ì'..='ï' | 'ī' => 'i', 'ñ' | 'ń' => 'n',
+        'ò'..='ö' | 'ō' | 'ő' => 'o', 'ù'..='ü' | 'ū' | 'ů' | 'ű' => 'u', 'ý' | 'ÿ' => 'y',
+        'ź' | 'ż' | 'ž' => 'z', 'ś' | 'š' => 's', 'ř' => 'r', 'ď' => 'd', 'ť' => 't', 'ğ' => 'g', 'ё' => 'е', c => c,
     }
 }
 
@@ -130,35 +156,31 @@ pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> { std::os::windows::ffi:
 // digits before letters, accents only as a tie-break, then lower before upper.
 
 fn primary(c: char) -> (u16, u8, u8) {
-    let (base, accent) = match c {
-        'ö' => ('o', 1),
-        'Ö' => ('O', 1),
-        'ó' => ('o', 2),
-        'á' => ('a', 4),
-        'é' => ('e', 1),
-        'è' => ('e', 2),
-        'ä' => ('a', 1),
-        'ü' => ('u', 1),
-        'û' => ('u', 2),
-        'í' => ('i', 1),
-        'ñ' => ('n', 1),
-        'â' => ('a', 2),
-        'ā' => ('a', 3),
-        _ => (c, 0),
+    let small = c.to_lowercase().next().unwrap_or(c);
+    let base = without_accent(small);
+    let accent = match small {
+        'ö' | 'é' | 'ä' | 'ü' | 'í' | 'ñ' => 1,
+        'ó' | 'è' | 'û' | 'â' => 2,
+        'ā' => 3,
+        'á' => 4,
+        _ if base != small => 9,
+        _ => 0,
     };
     const MARKS: &str = "\t\n\r _-–—,;:!?.'‘’\"“”()[]{}@*/\\&#%`´^¯¨°©®+±÷×<=>|~$";
     let p = if base.is_ascii_alphabetic() {
-        1000 + (base.to_ascii_lowercase() as u16)
+        1000 + base as u16
     } else if base.is_ascii_digit() {
         500 + base as u16
     } else if let Some(i) = MARKS.chars().position(|m| m == base) {
         i as u16 + 1
     } else {
+        // Other alphabets, each letter as Unicode has it, small and big alike.
         2000u16.saturating_add((base as u32).min(60000) as u16)
     };
-    (p, accent, base.is_ascii_uppercase() as u8)
+    (p, accent, c.is_uppercase() as u8)
 }
 
+/// `localeCompare`: the order of names in every list.
 pub fn locale_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     let by = |pick: fn((u16, u8, u8)) -> u16| a.chars().map(|c| pick(primary(c))).cmp(b.chars().map(|c| pick(primary(c))));
     by(|k| k.0).then_with(|| by(|k| k.1 as u16)).then_with(|| by(|k| k.2 as u16))
@@ -179,6 +201,18 @@ mod tests {
         assert_eq!(finished("[DNT] Hits with [Parry]"), Some("Hits with [Parry]"));
         for none in ["DNT Description", "[DNT]", "DNT-UNUSED Blasphemy has no Reservation", "[DNT-UNUSED] Howl"] { assert_eq!(finished(none), None, "{none}") }
         for same in ["", "Deals 5 Damage", "DNTs"] { assert_eq!(finished(same), Some(same)) }
+    }
+    #[test]
+    fn names_in_order() {
+        let mut names = ["Żmij", "ящик", "Zeta", "alpha", "Ящик", "Alpha", "10 Div", "Maelström", "Maelstrom Staff", "(old)", "Maelstrom", "Бак", "-x"];
+        names.sort_by(|a, b| locale_cmp(a, b));
+        assert_eq!(names, ["-x", "(old)", "10 Div", "alpha", "Alpha", "Maelstrom", "Maelström", "Maelstrom Staff", "Zeta", "Żmij", "Бак", "ящик", "Ящик"]);
+    }
+    #[test]
+    fn links_and_short_ids() {
+        assert_eq!(without_links("Gain [Rage|10 Rage] on [Melee] Hit"), "Gain 10 Rage on Melee Hit");
+        for same in ["", "[", "a [b", "[]", "50% more"] { assert_eq!(without_links(same), same) }
+        assert_eq!((base36(0_u32), base36(35_u32), base36(1_766_800_000_000_u64)), ("0".into(), "z".into(), "mjnn3oxs".into()));
     }
     #[test]
     fn half_an_emoji_goes() {
