@@ -66,20 +66,6 @@ pub fn opened(given: bool, front: Front, game: bool) -> Opened {
 /// Whether the rest of the app hears of it. Not of a box on the dock: for it the game was in front all along.
 pub fn is_told(was: Seen, is: Seen) -> bool { !(is.typing || was.typing && is.game) }
 
-/// Which keys of a hotkey the app lets go of as it is pressed, the last one first, so that the game and what is typed next
-/// don't see them held. `keeps`: the hotkey is one whose Ctrl, Shift and Alt stay down. `copies`: it copies an item, whose
-/// Alt goes up for the copy itself and is watched from then on. `copy_has_ctrl`: the Ctrl that is down is that of a copy
-/// under way.
-pub fn lets_go<'a>(keys: &[&'a str], keeps: bool, copies: bool, copy_has_ctrl: bool) -> Vec<&'a str> {
-    let stays = |k: &str| match k {
-        "Ctrl" => keeps || copies && copy_has_ctrl,
-        "Alt" => keeps || copies,
-        "Shift" => keeps,
-        _ => false,
-    };
-    keys.iter().rev().copied().filter(|k| !stays(k)).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,15 +154,5 @@ mod tests {
                 assert!(then != seen && !missed(now.front, then), "{seen:?} {now:?} {then:?}");
             }
         }
-    }
-
-    #[test]
-    fn a_hotkey_lets_go_of_its_keys_but_those_a_copy_needs() {
-        assert_eq!(lets_go(&["Ctrl", "Shift", "F5"], false, false, false), ["F5", "Shift", "Ctrl"]);
-        assert_eq!(lets_go(&["Ctrl", "D"], true, true, false), ["D"], "the check's Ctrl stays down");
-        assert_eq!(lets_go(&["Alt", "I"], false, true, false), ["I"], "the copy itself lifts the Alt");
-        assert_eq!(lets_go(&["Ctrl", "Alt", "I"], false, true, false), ["I", "Ctrl"]);
-        assert_eq!(lets_go(&["Ctrl", "Alt", "I"], false, true, true), ["I"], "a copy under way still needs its Ctrl");
-        assert_eq!(lets_go(&["Ctrl", "Alt", "I"], false, false, true), ["I", "Alt", "Ctrl"]);
     }
 }

@@ -40,7 +40,7 @@ use windows::Win32::UI::Input::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::PCWSTR;
 pub use woke_settings::{Action, Shortcut};
-use woke_desktop::{answers::{self, Beat, Look, Opening}, front::{self, Before, Last}, keyboard::{self, Opened}, lifted::{End, Lifted}, meaning, quick, snip, through::Through, turns::Turns};
+use woke_desktop::{answers::{self, Beat, Look, Opening}, front::{self, Before, Last}, held::{self, Copying}, keyboard::{self, Opened}, lifted::{End, Lifted}, meaning, quick, snip, through::Through, turns::Turns};
 use woke_pages::Said;
 use woke_web::above;
 use woke_settings::keys::RESCUE;
@@ -2344,7 +2344,7 @@ fn pressed(hk: &Shortcut, at: u32, actions: &mut GameActions, pc: &mut Windows) 
     let copies = matches!(hk.action, Action::CopyItem { .. });
     // The Ctrl that is down is that of a copy under way.
     let ours = with(|s| s.lifted.has_ctrl());
-    let ups = keyboard::lets_go(&parts, hk.keep_mod_keys, copies, ours);
+    let ups = held::lets_go(&parts, hk.keep_mod_keys, copies, ours);
     let up: Vec<INPUT> = ups.iter().filter_map(|k| mod_vk(k).or(vk_of(k).map(|v| v as u16))).map(|v| key(v, false)).collect();
     // Alt among them: it isn't pressed again.
     if !hk.keep_mod_keys && !copies { with(|s| s.lifted.forget(End::Taken)); check_again() }
@@ -2407,9 +2407,9 @@ fn copy_keys(ctrl_held: bool, alt_held: bool) {
     // First, so that no key goes up between the look at it and the hook.
     let ctrl_held = ctrl_held && down(0x11);
     if alt_held || !ctrl_held { hook_keys() }
-    // Right Alt isn't lifted: that copy just fails, as in today's app.
-    let lift = alt_held && !with(|s| s.lifted.is_up()) && down(VK_LMENU.0) && !down(VK_RMENU.0);
-    let press = !with(|s| s.lifted.has_ctrl()) && !ctrl_held;
+    let (alt_is_up, copy_has_ctrl) = with(|s| (s.lifted.is_up(), s.lifted.has_ctrl()));
+    let copying = Copying::of(held::Before { ctrl: ctrl_held, alt: alt_held, left_alt: down(VK_LMENU.0), right_alt: down(VK_RMENU.0), alt_is_up, copy_has_ctrl });
+    let Copying { lift, press } = copying;
     // Without the hook nobody lets go of it before the player's next key.
     let stays = press && with(|s| s.key_hook.is_some());
     // The mouse too: a click beside it would be a Ctrl + click, which moves an item.
@@ -2419,11 +2419,8 @@ fn copy_keys(ctrl_held: bool, alt_held: bool) {
     if lift { with(|s| s.lifted.alt_up()) }
     // The keys beside Alt are ours before it goes up.
     check_again();
-    let mut k = vec![];
-    if lift { k.push(key(VK_LMENU.0, false)) }
-    if press { k.push(key(0x11, true)) }
-    k.extend([key(b'C' as u16, true), key(b'C' as u16, false)]);
-    if press && !stays { k.push(key(0x11, false)) }
+    let vk = |k| match k { held::Key::LeftAlt => VK_LMENU.0, held::Key::Ctrl => 0x11, held::Key::C => b'C' as u16 };
+    let k: Vec<INPUT> = copying.keys(stays).into_iter().map(|(k, down)| key(vk(k), down)).collect();
     let sent = send_keys(&k);
     // A key of the player's came by among ours, and Ctrl was let go of before ours was down.
     if with(|s| s.lifted.sent()) { send_keys(&[key(0x11, false)]); }
