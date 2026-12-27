@@ -378,7 +378,7 @@ pub(crate) fn view(data: &GameData, mut s: Says, window: &mut Window, cx: &mut A
 mod tests {
     use super::*;
     use crate::files::{CARDS, POE2_TEXTS};
-    use crate::testing::public;
+    use crate::testing::{game_data, public};
     use woke_core::Game;
 
     fn texts() -> std::sync::Arc<crate::files::Poe2Texts> { crate::item_tip::set_data_root(public()); POE2_TEXTS.read().unwrap() }
@@ -422,7 +422,7 @@ mod tests {
     #[test]
     fn every_slot_has_a_base_to_show() {
         for (game, all) in [(Game::Poe1, &ART1[..]), (Game::Poe2, &ART2[..])] {
-            let data = GameData::load(&public(), game).unwrap();
+            let data = game_data(game);
             for (slot, base) in all { assert!(data.items_by_ref(Namespace::Item, base).is_some_and(|l| !l[0].icon.is_empty()), "{slot}: {base}") }
         }
     }

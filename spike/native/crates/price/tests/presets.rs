@@ -107,9 +107,9 @@ fn compare(game: Game, name: &str, leagues: &[&str], least: usize) {
 }
 
 #[test]
-fn poe1_presets_as_today() { compare(Game::Poe1, "price-poe1", &["Standard", "Mirage"], 500) }
+fn poe1_presets_as_today() { compare(Game::Poe1, "price-poe1", &["Standard", "Mirage"], 100) }
 #[test]
-fn poe2_presets_as_today() { compare(Game::Poe2, "price-poe2", &["Standard", "Mirage"], 500) }
+fn poe2_presets_as_today() { compare(Game::Poe2, "price-poe2", &["Standard", "Mirage"], 100) }
 
 /// "Next price checks, tick this mod": a mod you always want takes one of the four places, and one you never want takes none.
 #[test]

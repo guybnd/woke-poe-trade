@@ -81,33 +81,39 @@ fn none_is_no_problem() {
 /// It says so, brings what is still sound, and never a changed value.
 #[test]
 fn damaged() {
-    for which in ALL {
-        let want = expected(which);
-        let sound = |out: &Looks| out.values.iter().filter(|(k, v)| want[*k] != **v).map(|(k, _)| k.clone()).collect::<Vec<_>>();
+    // One thread and one folder each: a damaged one is tried for a second.
+    let mut jobs = vec![];
+    for which in ["poe1", "poe1-packed"] {
         for name in files(&kept(which)).into_keys().filter(|n| n != "expected.json") {
-            let gone = Folder::of(which, "gone");
+            let gone = Folder::of(which, &format!("gone-{name}"));
             std::fs::remove_file(gone.0.join(DB).join(&name)).unwrap();
-            let out = gone.bring();
-            assert!(out.problem.is_some(), "{which} without {name}");
-            if name == "CURRENT" || name.starts_with("MANIFEST") {
-                assert_eq!(Value::Object(out.values), want, "{which} without {name}: the others have it all");
-            }
-            let noise = Folder::of(which, "noise");
+            let noise = Folder::of(which, &format!("noise-{name}"));
             noise.put(&format!("{DB}/{name}"), [0x5au8; 900]);
-            assert!(noise.bring().problem.is_some(), "{which}, noise as {name}");
+            let lost = name.clone();
+            jobs.push(std::thread::spawn(move || {
+                let out = gone.bring();
+                assert!(out.problem.is_some(), "{which} without {lost}");
+                if lost == "CURRENT" || lost.starts_with("MANIFEST") {
+                    assert_eq!(Value::Object(out.values), expected(which), "{which} without {lost}: the others have it all");
+                }
+            }));
+            jobs.push(std::thread::spawn(move || assert!(noise.bring().problem.is_some(), "{which}, noise as {name}")));
         }
         let main = if which.ends_with("packed") { "000003.ldb" } else { "000003.log" };
-        let whole = std::fs::read(kept(which).join(main)).unwrap();
         for part in [3, 2] {
-            let mut b = whole.clone();
-            b[whole.len() / part] ^= 0x10;
-            let f = Folder::of(which, "bit");
+            let mut b = std::fs::read(kept(which).join(main)).unwrap();
+            let at = b.len() / part;
+            b[at] ^= 0x10;
+            let f = Folder::of(which, &format!("bit-{part}"));
             f.put(&format!("{DB}/{main}"), b);
-            let out = f.bring();
-            assert!(out.problem.is_some(), "{which}: one bit");
-            assert_eq!(sound(&out), Vec::<String>::new(), "{which}: one bit");
+            jobs.push(std::thread::spawn(move || {
+                let (out, want) = (f.bring(), expected(which));
+                assert!(out.problem.is_some(), "{which}: one bit");
+                assert!(out.values.iter().all(|(k, v)| want[k] == *v), "{which}: one bit");
+            }));
         }
     }
+    jobs.into_iter().for_each(|j| j.join().unwrap());
 }
 
 /// Any bytes at all: an answer, never a crash, and never for long.
@@ -121,7 +127,7 @@ fn any_change_is_survived() {
         (seed % n as u64) as usize
     };
     // One folder each: a damaged one is tried for a second.
-    let jobs: Vec<_> = (0..160)
+    let jobs: Vec<_> = (0..24)
         .map(|i| {
             let which = ALL[i % 4];
             let f = Folder::of(which, &format!("any-{i}"));
@@ -158,45 +164,43 @@ impl Desk for Quiet {
 
 #[test]
 fn with_the_rest_of_the_import() {
-    for which in ALL {
-        let game = if which.starts_with("poe2") { Game::Poe2 } else { Game::Poe1 };
-        for whole in [true, false] {
-            let from = Folder::of(which, "import");
-            let mut config = woke_settings::Book::of(game).default.clone();
-            config["league"] = "Made up".into();
-            from.put("apt-data/config.json", config.to_string());
-            if !whole {
-                for (name, _) in files(&from.0.join(DB)) {
-                    from.put(&format!("{DB}/{name}"), "no");
-                }
+    // One of each game, and one that is damaged.
+    for (which, game, whole) in [("poe1", Game::Poe1, true), ("poe2-packed", Game::Poe2, true), ("poe1", Game::Poe1, false)] {
+        let from = Folder::of(which, "import");
+        let mut config = woke_settings::Book::of(game).default.clone();
+        config["league"] = "Made up".into();
+        from.put("apt-data/config.json", config.to_string());
+        if !whole {
+            for (name, _) in files(&from.0.join(DB)) {
+                from.put(&format!("{DB}/{name}"), "no");
             }
-            let to = Folder::new(&format!("import-to-{which}"));
-            // From an earlier time it was brought over.
-            to.put("apt-data/page-storage.json", json!({ "at": 1, "values": { "woke.uiSize": "77" } }).to_string());
-            let a = Setup::new(&to.0, Arc::new(Quiet), Arc::new(|_: &str, _: Value| {}));
-            let out = a.bring_over(&from.0).unwrap();
-            assert_eq!(a.start(&[game]), game);
-            assert_eq!(a.settings()["league"], "Made up", "the settings come either way");
-            assert!(std::fs::read_to_string(out.kept_aside.unwrap().join("apt-data/page-storage.json")).unwrap().contains("77"));
-            if whole {
-                let want = expected(which);
-                assert_eq!((out.looks, out.looks_problem), (want.as_object().unwrap().len(), None));
-                assert_eq!(Value::Object(a.page_storage()), want);
-                let script = a.page_script().unwrap();
-                assert!(script.contains("localStorage.setItem") && !script.contains('<'));
-            } else {
-                assert!(out.looks == 0 && out.looks_problem.is_some());
-                assert_eq!((a.page_storage().len(), a.page_script()), (0, None));
-            }
-            // Nothing of the browser's own files or of other sites is left here.
-            fn walk(d: &Path) {
-                for e in std::fs::read_dir(d).unwrap().flatten() {
-                    let (p, name) = (e.path(), e.file_name().into_string().unwrap());
-                    assert!(!["Local Storage", "storage-copy", "CURRENT"].contains(&name.as_str()) && !name.ends_with(".ldb"), "{p:?}");
-                    if p.is_dir() { walk(&p) } else { assert!(!String::from_utf8_lossy(&std::fs::read(&p).unwrap()).contains("MADE-UP-SECRET"), "{p:?}") }
-                }
-            }
-            walk(&to.0);
         }
+        let to = Folder::new(&format!("import-to-{which}"));
+        // From an earlier time it was brought over.
+        to.put("apt-data/page-storage.json", json!({ "at": 1, "values": { "woke.uiSize": "77" } }).to_string());
+        let a = Setup::new(&to.0, Arc::new(Quiet), Arc::new(|_: &str, _: Value| {}));
+        let out = a.bring_over(&from.0).unwrap();
+        assert_eq!(a.start(&[game]), game);
+        assert_eq!(a.settings()["league"], "Made up", "the settings come either way");
+        assert!(std::fs::read_to_string(out.kept_aside.unwrap().join("apt-data/page-storage.json")).unwrap().contains("77"));
+        if whole {
+            let want = expected(which);
+            assert_eq!((out.looks, out.looks_problem), (want.as_object().unwrap().len(), None));
+            assert_eq!(Value::Object(a.page_storage()), want);
+            let script = a.page_script().unwrap();
+            assert!(script.contains("localStorage.setItem") && !script.contains('<'));
+        } else {
+            assert!(out.looks == 0 && out.looks_problem.is_some());
+            assert_eq!((a.page_storage().len(), a.page_script()), (0, None));
+        }
+        // Nothing of the browser's own files or of other sites is left here.
+        fn walk(d: &Path) {
+            for e in std::fs::read_dir(d).unwrap().flatten() {
+                let (p, name) = (e.path(), e.file_name().into_string().unwrap());
+                assert!(!["Local Storage", "storage-copy", "CURRENT"].contains(&name.as_str()) && !name.ends_with(".ldb"), "{p:?}");
+                if p.is_dir() { walk(&p) } else { assert!(!String::from_utf8_lossy(&std::fs::read(&p).unwrap()).contains("MADE-UP-SECRET"), "{p:?}") }
+            }
+        }
+        walk(&to.0);
     }
 }

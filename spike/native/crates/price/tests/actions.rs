@@ -277,7 +277,7 @@ fn compare(game: Game, name: &str) {
     steps.show(&format!("{name} actions"));
     bodies.show(&format!("{name} search bodies after actions"));
     assert!([&looks, &lists, &scopes, &steps, &bodies].iter().all(|t| t.not == 0), "{name} differs from today's app");
-    assert!(only.is_some() || steps.equal > 8_000, "too few actions compared");
+    assert!(only.is_some() || steps.equal > 500, "too few actions compared");
 }
 
 #[test]

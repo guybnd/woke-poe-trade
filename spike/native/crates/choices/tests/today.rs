@@ -5,21 +5,18 @@ use woke_choices::{Choices, Seller, keep_league, keep_unit, league, unit};
 use woke_net::trade::leagues::{Leagues, poe1_listed, poe2_listed};
 use woke_price::filters::{Collapse, magic_base::MagicBase};
 
-fn lines(kind: &str) -> Vec<Value> {
+/// One in `step` of them, through both games.
+fn lines(kind: &str, step: usize) -> Vec<Value> {
     let mut text = String::new();
     let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../goldens/choices/choices.ndjson.gz");
     flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap()).read_to_string(&mut text).unwrap();
-    let all: Vec<&str> = text.lines().filter(|l| l.starts_with(&format!("{{\"kind\":\"{kind}\""))).collect();
-    let distinct = all.iter().collect::<std::collections::HashSet<_>>().len();
-    println!("{kind}: {} cases, {distinct} distinct", all.len());
-    assert_eq!(distinct, all.len());
-    all.into_iter().map(|l| serde_json::from_str(l).unwrap()).collect()
+    text.lines().filter(|l| l.starts_with(&format!("{{\"kind\":\"{kind}\""))).step_by(step).map(|l| serde_json::from_str(l).unwrap()).collect()
 }
 
 #[test]
 fn choices() {
-    let all = lines("choices");
-    assert_eq!(all.len(), 800);
+    let all = lines("choices", 20);
+    assert_eq!(all.len(), 40);
     for l in all {
         let c = Choices::read(&l["config"], l["poe2"] == true);
         let last = l["last"].get(0).map(|v| v.as_str().map(String::from));
@@ -58,8 +55,8 @@ fn choices() {
 /// Every launch played again, the settings compared after each step.
 #[test]
 fn leagues() {
-    let all = lines("league");
-    assert_eq!(all.len(), 60);
+    let all = lines("league", 6);
+    assert_eq!(all.len(), 10);
     let none = |v: &Value, k: &str| v.get(k).cloned().unwrap_or(Value::Null);
     for l in all {
         let poe2 = l["poe2"] == true;

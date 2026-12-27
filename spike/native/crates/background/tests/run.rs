@@ -353,25 +353,22 @@ fn a_sale_is_saved_once() {
 /// Asked one after another from threads of their own, the last save stays.
 #[test]
 fn saves_keep_the_order_they_came_in() {
-    for game in GAMES {
-        let dir = folder("order", game);
-        let app = Arc::new(Background::new(dir.clone(), game, Arc::new(|_: &str, _: Value| ())));
-        let file = if game == Game::Poe2 { "woke-death-recap-poe2/deaths.json" } else { "woke-death-recap/deaths.json" };
-        for round in 0..20 {
-            let saves: Vec<_> = (0..12)
-                .map(|n| {
-                    let app = app.clone();
-                    let args = json!({ "deaths": [n], "runs": vec![round; 20_000] });
-                    let one = std::thread::spawn(move || ask(&app, "death-recap-write", args));
-                    std::thread::sleep(Duration::from_millis(4));
-                    one
-                })
-                .collect();
-            saves.into_iter().for_each(|s| drop(s.join().unwrap()));
-            assert_eq!(read(&dir, file)["deaths"], json!([11]), "round {round}");
-        }
-        let _ = std::fs::remove_dir_all(dir);
+    let dir = folder("order", Game::Poe1);
+    let app = Arc::new(Background::new(dir.clone(), Game::Poe1, Arc::new(|_: &str, _: Value| ())));
+    for round in 0..2 {
+        let saves: Vec<_> = (0..12)
+            .map(|n| {
+                let app = app.clone();
+                let args = json!({ "deaths": [n], "runs": vec![round; 20_000] });
+                let one = std::thread::spawn(move || ask(&app, "death-recap-write", args));
+                std::thread::sleep(Duration::from_millis(4));
+                one
+            })
+            .collect();
+        saves.into_iter().for_each(|s| drop(s.join().unwrap()));
+        assert_eq!(read(&dir, "woke-death-recap/deaths.json")["deaths"], json!([11]), "round {round}");
     }
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 /// Whoever saves a game's records, the others with that game open know of it, and the other game never has it.

@@ -1,7 +1,7 @@
 //! poe.re's and poe2.re's own storage out of today's app, among that of other sites.
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use woke_setup::poe_re::{once, script};
+use woke_setup::poe_re::{once, once_with, script};
 
 const LOG: &str = "Local Storage/leveldb/000003.log";
 
@@ -26,7 +26,7 @@ impl Folder {
     fn kept(&self) -> PathBuf { self.0.join("kept") }
     fn once(&self) -> String {
         let before = std::fs::read(self.today().join(LOG)).ok();
-        let said = once(&self.kept(), || Some(self.today()));
+        let said = once_with(&self.kept(), || Some(self.today()), &[0; 4]);
         assert_eq!(std::fs::read(self.today().join(LOG)).ok(), before, "it is only read");
         assert!(!self.kept().join("poe-re-copy").exists(), "the copy is gone again");
         said.join("\n")
@@ -112,19 +112,17 @@ fn nothing_saved_there() {
     assert!(once(&g.kept(), || None).is_empty());
     assert!(!g.kept().join("poe-re.json").exists());
 }
-/// Not half a save: a later start has it. Here a folder can't be opened as a file on Windows; elsewhere, nobody may read it.
-#[cfg(unix)]
+/// Not half a save: a later start has it. Held here as today's app holds it.
+#[cfg(windows)]
 #[test]
 fn not_while_the_app_is_open() {
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::windows::fs::OpenOptionsExt;
     let f = Folder::new("open", ALL);
-    let lock = f.today().join("lockfile");
-    std::fs::write(&lock, "").unwrap();
-    std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0)).unwrap();
+    let lock = std::fs::File::options().write(true).create(true).truncate(true).share_mode(0).open(f.today().join("lockfile")).unwrap();
     assert!(f.once().contains("is open"));
     assert!(!f.kept().join("poe-re.json").exists());
     // Left by a power cut: nobody has it open.
-    std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0o644)).unwrap();
+    drop(lock);
     assert!(f.once().contains("2 of its settings"));
 }
 /// Damaged: tried at three starts, then what can be read.

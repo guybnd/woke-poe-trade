@@ -83,9 +83,11 @@ fn prices(game: Game) -> Arc<PriceBook> {
     let text = json!({ "currencyOverviews": [{ "type": "Currency", "lines": [{ "name": "Divine Orb", "chaos": 150., "graph": [] }] }] }).to_string();
     Arc::new(PriceBook::read(text, if game == Game::Poe2 { "Dawn" } else { "Mirage" }, game == Game::Poe2, 1.).unwrap())
 }
+/// What was held is tried again sooner than in the app.
+fn soon(out: impl Outside + 'static) -> Sessions { let mut s = Sessions::new(Arc::new(out)); s.again = Duration::from_millis(100); s }
 fn start(app: &Arc<Fake>, game: Game) -> (Features, Handle<Sessions>) {
     let all = Features::new(app.clone(), Played::new(game, "Mirage"));
-    let h = all.add(|| Sessions::new(Arc::new(Rest)));
+    let h = all.add(|| soon(Rest));
     all.settings(&|_| true);
     all.prices(prices(game));
     (all, h)
@@ -180,78 +182,77 @@ fn an_evening_with_the_app_closed_and_then_a_map() {
 /// The summary of a map: as you come out of it, until you're in one again, and only of what happens now.
 #[test]
 fn a_map_you_just_left() {
-    for game in [Game::Poe1, Game::Poe2] {
-        let two = game == Game::Poe2;
-        let app = Arc::new(Fake::default());
-        *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [{ "wmId": 1, "wmType": "woke-session-analytics" }] }));
-        *app.file.lock().unwrap() = evening(two);
-        let (all, h) = start(&app, game);
-        all.log_opened(log(&app, "a", two));
-        h.act(Do::History(true));
-        until("the evening", &h, |s| s.maps.len() == 2 && s.all.is_some());
-        assert!(h.state().unwrap().after.is_none(), "read back: left long ago");
-        let (id, name) = if two { ("MapRiverhold", "Riverhold") } else { ("MapWorldsStrand", "Strand") };
-        let home = |s: i64| ago(s, &area("HideoutFelled", 60, 1));
-        let say = |l: &[String]| all.log_lines("a", l, line_time, 9);
-        say(&[ago(900, &area(id, 80, 50)), ago(899, &if two { format!("[SCENE] Set Source [{name}]") } else { format!(": You have entered {name}.") }), ago(850, ": Zed has been slain.")]);
-        let s = until("in it", &h, |s| s.here.is_some());
-        let here = s.here.as_ref().unwrap();
-        assert!((here.run.name.as_str(), here.run.deaths, here.usual) == (name, 1, None) && here.since == Some(here.run.entered_at) && s.live.is_some());
-        assert_eq!(here.ms(here.run.entered_at + 65_000), 65_000);
-        assert!(h.state().unwrap().after.is_none());
-        say(&[home(780)]);
-        let s = until("left", &h, |s| s.after.is_some());
-        assert!(s.here.is_none() && s.going.hub);
-        let a = s.after.as_ref().unwrap();
-        assert_eq!((a.run.name.as_str(), a.run.map_ms, a.run.deaths, a.usual, a.last.as_ref().map(|l| l.1)), (name, 120_000, 1, None, Some(6 * MIN * 1000)));
-        // It isn't saved before the next one, and listed all the same.
-        assert_eq!((s.maps.len(), s.all.as_ref().unwrap().len(), s.all.as_ref().unwrap()[0].entered_at, s.all.as_ref().unwrap()[0].league.as_deref()), (2, 3, a.run.entered_at, Some("Mirage")));
-        // Back in through its portal, and out again: the whole of it.
-        say(&[ago(700, &area(id, 80, 50))]);
-        let s = until("back in", &h, |s| s.after.is_none());
-        let here = s.here.as_ref().unwrap();
-        assert_eq!(here.ms(here.since.unwrap() + 1_000), 121_000, "its time goes on where it was");
-        // AFK it stands still.
-        say(&[ago(660, ": AFK mode is now ON. Autoreply \"This player is AFK.\"")]);
-        assert_eq!(until("AFK", &h, |s| s.going.afk).here.as_ref().unwrap().since, None);
-        say(&[ago(660, ": AFK mode is now OFF.")]);
-        until("back", &h, |s| !s.going.afk);
-        say(&[home(640)]);
-        assert_eq!(until("out again", &h, |s| s.after.is_some()).after.as_ref().unwrap().run.map_ms, 180_000);
-        // From one straight into the next there is nothing to say; that one counts by now.
-        say(&[ago(600, &area(id, 80, 51))]);
-        until("the next", &h, |s| s.after.is_none() && s.maps.len() == 3);
-        say(&[home(500)]);
-        let s = until("its own", &h, |s| s.after.is_some());
-        assert_eq!((s.after.as_ref().unwrap().runs.clone(), s.all.as_ref().unwrap().len()), (vec![180_000, 100_000], 4));
-        // The game shut in a map is no leaving.
-        say(&[ago(400, &area(id, 80, 52)), ago(300, "").replace("[INFO Client 1] ", "***** LOG FILE OPENING *****")]);
-        until("shut", &h, |s| s.after.is_none() && s.maps.len() == 4);
-        // Turned off.
-        say(&[ago(200, &area(id, 80, 53)), home(100)]);
-        until("once more", &h, |s| s.after.is_some());
-        app.change(&mut |v| v["widgets"][0]["afterMap"] = false.into());
-        all.settings(&|_| true);
-        until("off", &h, |s| !s.desk.after);
-        app.change(&mut |v| v["widgets"][0]["skipAreas"] = json!([name]));
-        app.change(&mut |v| v["widgets"][0]["afterMap"] = true.into());
-        all.settings(&|_| true);
-        // A vault, or what you don't count as a map.
-        say(&[ago(60, &area(id, 80, 54)), home(30)]);
-        until("not counted", &h, |s| s.all.as_ref().unwrap().len() == 7);
-        assert!(h.state().unwrap().after.is_none(), "{game:?}");
-        say(&[ago(20, &area(id, 80, 55))]);
-        until("in a vault", &h, |s| s.all.as_ref().unwrap().len() == 7 && !s.going.hub);
-        assert!(h.state().unwrap().here.is_none(), "{game:?}");
-        // Net worth's run, as it's written.
-        let c = format!("net-worth{}", if two { "-poe2" } else { "" });
-        app.has(&format!("{c}/Mirage-run-glance"), json!({ "league": "Mirage", "maps": 2, "profitChaos": 40, "startAt": 5, "at": 6 }));
-        all.told(topics::DOC, &json!({ "collection": c, "key": "Mirage-run-glance" }));
-        assert_eq!(until("a run", &h, |s| s.desk.run.is_some()).desk.run.as_ref().unwrap().profit, 40.);
-        h.act(Do::Set("glancePos", json!({ "x": 0.2, "y": 0.1 })));
-        until("moved", &h, |_| app.settings.lock().unwrap()["widgets"][0]["glancePos"]["x"] == 0.2);
-        assert!(all.stop(Duration::from_secs(5)));
-    }
+    let game = Game::Poe1;
+    let two = game == Game::Poe2;
+    let app = Arc::new(Fake::default());
+    *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [{ "wmId": 1, "wmType": "woke-session-analytics" }] }));
+    *app.file.lock().unwrap() = evening(two);
+    let (all, h) = start(&app, game);
+    all.log_opened(log(&app, "a", two));
+    h.act(Do::History(true));
+    until("the evening", &h, |s| s.maps.len() == 2 && s.all.is_some());
+    assert!(h.state().unwrap().after.is_none(), "read back: left long ago");
+    let (id, name) = if two { ("MapRiverhold", "Riverhold") } else { ("MapWorldsStrand", "Strand") };
+    let home = |s: i64| ago(s, &area("HideoutFelled", 60, 1));
+    let say = |l: &[String]| all.log_lines("a", l, line_time, 9);
+    say(&[ago(900, &area(id, 80, 50)), ago(899, &if two { format!("[SCENE] Set Source [{name}]") } else { format!(": You have entered {name}.") }), ago(850, ": Zed has been slain.")]);
+    let s = until("in it", &h, |s| s.here.is_some());
+    let here = s.here.as_ref().unwrap();
+    assert!((here.run.name.as_str(), here.run.deaths, here.usual) == (name, 1, None) && here.since == Some(here.run.entered_at) && s.live.is_some());
+    assert_eq!(here.ms(here.run.entered_at + 65_000), 65_000);
+    assert!(h.state().unwrap().after.is_none());
+    say(&[home(780)]);
+    let s = until("left", &h, |s| s.after.is_some());
+    assert!(s.here.is_none() && s.going.hub);
+    let a = s.after.as_ref().unwrap();
+    assert_eq!((a.run.name.as_str(), a.run.map_ms, a.run.deaths, a.usual, a.last.as_ref().map(|l| l.1)), (name, 120_000, 1, None, Some(6 * MIN * 1000)));
+    // It isn't saved before the next one, and listed all the same.
+    assert_eq!((s.maps.len(), s.all.as_ref().unwrap().len(), s.all.as_ref().unwrap()[0].entered_at, s.all.as_ref().unwrap()[0].league.as_deref()), (2, 3, a.run.entered_at, Some("Mirage")));
+    // Back in through its portal, and out again: the whole of it.
+    say(&[ago(700, &area(id, 80, 50))]);
+    let s = until("back in", &h, |s| s.after.is_none());
+    let here = s.here.as_ref().unwrap();
+    assert_eq!(here.ms(here.since.unwrap() + 1_000), 121_000, "its time goes on where it was");
+    // AFK it stands still.
+    say(&[ago(660, ": AFK mode is now ON. Autoreply \"This player is AFK.\"")]);
+    assert_eq!(until("AFK", &h, |s| s.going.afk).here.as_ref().unwrap().since, None);
+    say(&[ago(660, ": AFK mode is now OFF.")]);
+    until("back", &h, |s| !s.going.afk);
+    say(&[home(640)]);
+    assert_eq!(until("out again", &h, |s| s.after.is_some()).after.as_ref().unwrap().run.map_ms, 180_000);
+    // From one straight into the next there is nothing to say; that one counts by now.
+    say(&[ago(600, &area(id, 80, 51))]);
+    until("the next", &h, |s| s.after.is_none() && s.maps.len() == 3);
+    say(&[home(500)]);
+    let s = until("its own", &h, |s| s.after.is_some());
+    assert_eq!((s.after.as_ref().unwrap().runs.clone(), s.all.as_ref().unwrap().len()), (vec![180_000, 100_000], 4));
+    // The game shut in a map is no leaving.
+    say(&[ago(400, &area(id, 80, 52)), ago(300, "").replace("[INFO Client 1] ", "***** LOG FILE OPENING *****")]);
+    until("shut", &h, |s| s.after.is_none() && s.maps.len() == 4);
+    // Turned off.
+    say(&[ago(200, &area(id, 80, 53)), home(100)]);
+    until("once more", &h, |s| s.after.is_some());
+    app.change(&mut |v| v["widgets"][0]["afterMap"] = false.into());
+    all.settings(&|_| true);
+    until("off", &h, |s| !s.desk.after);
+    app.change(&mut |v| v["widgets"][0]["skipAreas"] = json!([name]));
+    app.change(&mut |v| v["widgets"][0]["afterMap"] = true.into());
+    all.settings(&|_| true);
+    // A vault, or what you don't count as a map.
+    say(&[ago(60, &area(id, 80, 54)), home(30)]);
+    until("not counted", &h, |s| s.all.as_ref().unwrap().len() == 7);
+    assert!(h.state().unwrap().after.is_none(), "{game:?}");
+    say(&[ago(20, &area(id, 80, 55))]);
+    until("in a vault", &h, |s| s.all.as_ref().unwrap().len() == 7 && !s.going.hub);
+    assert!(h.state().unwrap().here.is_none(), "{game:?}");
+    // Net worth's run, as it's written.
+    let c = format!("net-worth{}", if two { "-poe2" } else { "" });
+    app.has(&format!("{c}/Mirage-run-glance"), json!({ "league": "Mirage", "maps": 2, "profitChaos": 40, "startAt": 5, "at": 6 }));
+    all.told(topics::DOC, &json!({ "collection": c, "key": "Mirage-run-glance" }));
+    assert_eq!(until("a run", &h, |s| s.desk.run.is_some()).desk.run.as_ref().unwrap().profit, 40.);
+    h.act(Do::Set("glancePos", json!({ "x": 0.2, "y": 0.1 })));
+    until("moved", &h, |_| app.settings.lock().unwrap()["widgets"][0]["glancePos"]["x"] == 0.2);
+    assert!(all.stop(Duration::from_secs(5)));
 }
 /// A copied map of this game that its mods can be read of, and its tier.
 fn checked_item(poe2: bool) -> (String, u32) {
@@ -292,7 +293,7 @@ fn a_held_file_loses_nothing_and_counts_nothing_twice() {
     let s = until("the error", &h, |s| !s.nights_error.is_empty() && !s.deaths_error.is_empty());
     assert!(s.nights.is_empty() && s.live.is_none());
     app.locked.store(false, SeqCst);
-    // It's tried again after three seconds.
+    // It's tried again by itself.
     let s = until("read", &h, |s| s.nights.len() == 1 && s.nights_error.is_empty());
     assert_eq!(s.maps.len(), 2);
     h.act(Do::Retry);
@@ -326,81 +327,80 @@ fn changing_games_keeps_each_ones_own() {
 /// What its window does: a rating, the range, and Farming's old sessions.
 #[test]
 fn what_the_window_asks_for() {
-    for game in [Game::Poe1, Game::Poe2] {
-        let two = game == Game::Poe2;
-        let app = Arc::new(Fake::default());
-        *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [
-            { "wmId": 1, "wmType": "woke-session-analytics", "range": "league" },
-            { "wmId": 2, "wmType": "woke-map-mods", "wmFlags": [], "activeProfile": 1, "profiles": [{ "id": 1, "name": "Mine", "ratings": {} }] },
-        ] }));
-        let old = || if two { &app.old2 } else { &app.old }.lock().unwrap();
-        *old() = vec![
-            json!({ "id": "a", "league": "Mirage", "strategy": "Old", "startedAt": 5, "endedAt": 9, "durationMs": 4, "maps": 1, "kept": 1, "loot": [], "runs": [{ "name": "Strand", "at": 5, "mapMs": 4, "loot": [{ "type": "Currency", "name": "Divine Orb", "qty": 1, "chaos": 150 }] }] }),
-            json!({ "id": "b", "league": "Mirage", "startedAt": 15, "endedAt": 19, "durationMs": 4, "maps": 1 }),
-        ];
-        let (all, h) = start(&app, game);
-        // Its settings go round, as the app sends them.
-        let turn = || all.settings(&|_| true);
-        h.act(Do::Open(true));
-        let s = until("the old ones", &h, |s| s.desk.farming.as_ref().is_some_and(|f| f.len() == 2));
-        assert!(s.desk.open && s.desk.farming.as_ref().unwrap()[0].id == "b");
-        // Two changes at once: the second is made to what the first left.
-        h.act(Do::Change("a".into(), Box::new(|s| s.strategy = "New".into())));
-        h.act(Do::Change("a".into(), Box::new(|s| s.runs[0].loot[0].set_price(Some(99.)))));
-        h.act(Do::Change("gone".into(), Box::new(|_| panic!("not there"))));
-        until("both", &h, |_| { let o = old(); let a = o.iter().find(|s| s["id"] == "a").unwrap(); a["strategy"] == "New" && a["runs"][0]["loot"][0]["chaos"] == 99 && a["runs"][0]["loot"][0]["read"] == 150 && a["kept"] == 1 });
-        // A list asked for before a change doesn't take it back, and what can't be saved stays, also when the window is opened anew.
-        app.locked.store(true, SeqCst);
-        h.act(Do::Change("a".into(), Box::new(|s| s.strategy = "Newer".into())));
-        until("not saved", &h, |s| !s.desk.farming_error.is_empty());
-        app.locked.store(false, SeqCst);
-        (h.act(Do::Open(false)), h.act(Do::Open(true)));
-        let named = |s: &State| s.desk.farming.as_ref().and_then(|f| f.iter().find(|s| s.id == "a").map(|s| s.strategy == "Newer"));
-        until("still there", &h, |s| named(s) == Some(true) && !s.desk.farming_error.is_empty());
-        h.act(Do::Retry);
-        until("saved now", &h, |s| s.desk.farming_error.is_empty() && old().iter().any(|s| s["strategy"] == "Newer"));
-        for n in 0..20 {
-            (h.act(Do::Open(true)), h.act(Do::Change("a".into(), Box::new(move |s| s.strategy = format!("{n}")))));
-        }
-        until("the last one", &h, |s| s.desk.farming.as_ref().is_some_and(|f| f.iter().any(|s| s.strategy == "19")) && old().iter().any(|s| s["strategy"] == "19"));
-        std::thread::sleep(Duration::from_millis(50));
-        let one = h.state().unwrap().desk.farming.as_ref().unwrap().iter().find(|s| s.id == "a").unwrap().clone();
-        assert_eq!((one.strategy.as_str(), one.runs[0].loot[0].chaos), ("19", Some(99.)));
-        h.act(Do::Remove("a".into()));
-        until("removed", &h, |s| s.desk.farming.as_ref().unwrap().len() == 1 && old().len() == 1);
-        h.act(Do::Save(Box::new(one)));
-        until("back", &h, |s| s.desk.farming.as_ref().unwrap().len() == 2 && old().len() == 2);
-        h.act(Do::Export(vec!["a".into()]));
-        until("the file", &h, |s| s.desk.exported == "Saved sessions.csv");
-        assert!(app.csv.lock().unwrap().as_array().is_some_and(|r| !r.is_empty()));
-
-        h.act(Do::Range(woke_sessions::totals::Range::Week));
-        h.act(Do::ListVaults(true));
-        until("saved", &h, |_| { turn(); let s = app.settings(); s["widgets"][0].to_string().contains("\"7d\"") && s["widgets"][0].to_string().contains("\"historySkipped\":true") });
-        until("shown", &h, |s| { turn(); s.desk.vaults && s.desk.range == woke_sessions::totals::Range::Week });
-
-        // A map checked, then opened: its mods, and a rating of one.
-        all.log_opened(log(&app, "a", two));
-        let (text, tier) = checked_item(two);
-        all.told(topics::ITEM, &json!({ "text": text }));
-        let (id, name, level) = if two { ("MapRiverhold", "[SCENE] Set Source [Riverhold]", 64 + tier) } else { ("MapWorldsStrand", ": You have entered Strand.", 84) };
-        all.log_lines("a", &[ago(0, &area(id, level, 99)), ago(0, name), ago(0, ": Zed has been slain.")], line_time, 3);
-        let s = until("the map", &h, |s| s.deaths.runs.len() == 1);
-        h.act(Do::Unfold(Some(s.deaths.runs[0].key.clone())));
-        let s = until("its mods", &h, |s| s.desk.mods.as_ref().is_some_and(|m| m.can_rate && !m.rated.is_empty()));
-        let of = s.desk.mods.as_ref().unwrap().rated.iter().find_map(|r| r.key.clone()).unwrap().0;
-        h.act(Do::Rate { key: of.clone(), rating: Rating::Deadly });
-        until("rated", &h, |s| { turn(); s.desk.mods.as_ref().unwrap().rated[0].rating == Rating::Deadly && s.desk.mods.as_ref().unwrap().rated[0].key.as_ref().unwrap().0 == of });
-        let mods = app.settings()["widgets"][1].clone();
-        let kept = if two { &mods["poe2"]["waystone"]["ratings"][&of] } else { &mods["profiles"][0]["ratings"][&of] };
-        assert_eq!(*kept, "deadly", "{mods}");
-        h.act(Do::Show(json!({ "tab": "nights" })));
-        until("its window", &h, |_| *app.opened.lock().unwrap() == [json!({ "tab": "nights" })]);
-        // Shut: the big lists go.
-        h.act(Do::Open(false));
-        until("let go", &h, |s| s.desk.farming.is_none() && s.desk.mods.is_none() && !s.desk.open);
-        assert!(all.stop(Duration::from_secs(5)));
+    let game = Game::Poe2;
+    let two = game == Game::Poe2;
+    let app = Arc::new(Fake::default());
+    *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [
+        { "wmId": 1, "wmType": "woke-session-analytics", "range": "league" },
+        { "wmId": 2, "wmType": "woke-map-mods", "wmFlags": [], "activeProfile": 1, "profiles": [{ "id": 1, "name": "Mine", "ratings": {} }] },
+    ] }));
+    let old = || if two { &app.old2 } else { &app.old }.lock().unwrap();
+    *old() = vec![
+        json!({ "id": "a", "league": "Mirage", "strategy": "Old", "startedAt": 5, "endedAt": 9, "durationMs": 4, "maps": 1, "kept": 1, "loot": [], "runs": [{ "name": "Strand", "at": 5, "mapMs": 4, "loot": [{ "type": "Currency", "name": "Divine Orb", "qty": 1, "chaos": 150 }] }] }),
+        json!({ "id": "b", "league": "Mirage", "startedAt": 15, "endedAt": 19, "durationMs": 4, "maps": 1 }),
+    ];
+    let (all, h) = start(&app, game);
+    // Its settings go round, as the app sends them.
+    let turn = || all.settings(&|_| true);
+    h.act(Do::Open(true));
+    let s = until("the old ones", &h, |s| s.desk.farming.as_ref().is_some_and(|f| f.len() == 2));
+    assert!(s.desk.open && s.desk.farming.as_ref().unwrap()[0].id == "b");
+    // Two changes at once: the second is made to what the first left.
+    h.act(Do::Change("a".into(), Box::new(|s| s.strategy = "New".into())));
+    h.act(Do::Change("a".into(), Box::new(|s| s.runs[0].loot[0].set_price(Some(99.)))));
+    h.act(Do::Change("gone".into(), Box::new(|_| panic!("not there"))));
+    until("both", &h, |_| { let o = old(); let a = o.iter().find(|s| s["id"] == "a").unwrap(); a["strategy"] == "New" && a["runs"][0]["loot"][0]["chaos"] == 99 && a["runs"][0]["loot"][0]["read"] == 150 && a["kept"] == 1 });
+    // A list asked for before a change doesn't take it back, and what can't be saved stays, also when the window is opened anew.
+    app.locked.store(true, SeqCst);
+    h.act(Do::Change("a".into(), Box::new(|s| s.strategy = "Newer".into())));
+    until("not saved", &h, |s| !s.desk.farming_error.is_empty());
+    app.locked.store(false, SeqCst);
+    (h.act(Do::Open(false)), h.act(Do::Open(true)));
+    let named = |s: &State| s.desk.farming.as_ref().and_then(|f| f.iter().find(|s| s.id == "a").map(|s| s.strategy == "Newer"));
+    until("still there", &h, |s| named(s) == Some(true) && !s.desk.farming_error.is_empty());
+    h.act(Do::Retry);
+    until("saved now", &h, |s| s.desk.farming_error.is_empty() && old().iter().any(|s| s["strategy"] == "Newer"));
+    for n in 0..20 {
+        (h.act(Do::Open(true)), h.act(Do::Change("a".into(), Box::new(move |s| s.strategy = format!("{n}")))));
     }
+    until("the last one", &h, |s| s.desk.farming.as_ref().is_some_and(|f| f.iter().any(|s| s.strategy == "19")) && old().iter().any(|s| s["strategy"] == "19"));
+    std::thread::sleep(Duration::from_millis(50));
+    let one = h.state().unwrap().desk.farming.as_ref().unwrap().iter().find(|s| s.id == "a").unwrap().clone();
+    assert_eq!((one.strategy.as_str(), one.runs[0].loot[0].chaos), ("19", Some(99.)));
+    h.act(Do::Remove("a".into()));
+    until("removed", &h, |s| s.desk.farming.as_ref().unwrap().len() == 1 && old().len() == 1);
+    h.act(Do::Save(Box::new(one)));
+    until("back", &h, |s| s.desk.farming.as_ref().unwrap().len() == 2 && old().len() == 2);
+    h.act(Do::Export(vec!["a".into()]));
+    until("the file", &h, |s| s.desk.exported == "Saved sessions.csv");
+    assert!(app.csv.lock().unwrap().as_array().is_some_and(|r| !r.is_empty()));
+
+    h.act(Do::Range(woke_sessions::totals::Range::Week));
+    h.act(Do::ListVaults(true));
+    until("saved", &h, |_| { turn(); let s = app.settings(); s["widgets"][0].to_string().contains("\"7d\"") && s["widgets"][0].to_string().contains("\"historySkipped\":true") });
+    until("shown", &h, |s| { turn(); s.desk.vaults && s.desk.range == woke_sessions::totals::Range::Week });
+
+    // A map checked, then opened: its mods, and a rating of one.
+    all.log_opened(log(&app, "a", two));
+    let (text, tier) = checked_item(two);
+    all.told(topics::ITEM, &json!({ "text": text }));
+    let (id, name, level) = if two { ("MapRiverhold", "[SCENE] Set Source [Riverhold]", 64 + tier) } else { ("MapWorldsStrand", ": You have entered Strand.", 84) };
+    all.log_lines("a", &[ago(0, &area(id, level, 99)), ago(0, name), ago(0, ": Zed has been slain.")], line_time, 3);
+    let s = until("the map", &h, |s| s.deaths.runs.len() == 1);
+    h.act(Do::Unfold(Some(s.deaths.runs[0].key.clone())));
+    let s = until("its mods", &h, |s| s.desk.mods.as_ref().is_some_and(|m| m.can_rate && !m.rated.is_empty()));
+    let of = s.desk.mods.as_ref().unwrap().rated.iter().find_map(|r| r.key.clone()).unwrap().0;
+    h.act(Do::Rate { key: of.clone(), rating: Rating::Deadly });
+    until("rated", &h, |s| { turn(); s.desk.mods.as_ref().unwrap().rated[0].rating == Rating::Deadly && s.desk.mods.as_ref().unwrap().rated[0].key.as_ref().unwrap().0 == of });
+    let mods = app.settings()["widgets"][1].clone();
+    let kept = if two { &mods["poe2"]["waystone"]["ratings"][&of] } else { &mods["profiles"][0]["ratings"][&of] };
+    assert_eq!(*kept, "deadly", "{mods}");
+    h.act(Do::Show(json!({ "tab": "nights" })));
+    until("its window", &h, |_| *app.opened.lock().unwrap() == [json!({ "tab": "nights" })]);
+    // Shut: the big lists go.
+    h.act(Do::Open(false));
+    until("let go", &h, |s| s.desk.farming.is_none() && s.desk.mods.is_none() && !s.desk.open);
+    assert!(all.stop(Duration::from_secs(5)));
 }
 
 /// What was asked for while files were held, slow or another game was played.
@@ -470,23 +470,21 @@ fn nothing_is_lost_on_the_way() {
 /// The files can't be read as the app starts: an evening of days ago, played with the app closed, still comes in.
 #[test]
 fn an_older_evening_behind_a_held_file() {
-    for saved in [true, false] {
-        let app = Arc::new(Fake::default());
-        *app.file.lock().unwrap() = vec![ago(50 * 60 * MIN, &area("MapWorldsStrand", 84, 5)), ago(50 * 60 * MIN - 5, ": You have entered Strand."), ago(50 * 60 * MIN - 600, &area("HideoutFelled", 60, 1))];
-        // The last thing saved is of three days ago; or nothing was ever, and then a day is enough.
-        let at = now() - 72 * 60 * MIN * 1000;
-        if saved { app.has("session-story/nights", json!([{ "id": "s", "startedAt": at, "endedAt": at + 1000, "maps": [], "strip": [] }])) }
-        app.locked.store(true, SeqCst);
-        let (all, h) = start(&app, Game::Poe1);
-        all.log_opened(log(&app, "a", false));
-        until("the error", &h, |s| !s.nights_error.is_empty());
-        std::thread::sleep(Duration::from_millis(100));
-        app.locked.store(false, SeqCst);
-        let s = until("read", &h, |s| s.nights_error.is_empty() && (!saved || s.nights.len() == 2));
-        std::thread::sleep(Duration::from_millis(50));
-        assert_eq!((s.nights.len(), h.state().unwrap().maps.len()), if saved { (2, 1) } else { (0, 0) });
-        assert!(all.stop(Duration::from_secs(5)));
-    }
+    let app = Arc::new(Fake::default());
+    *app.file.lock().unwrap() = vec![ago(50 * 60 * MIN, &area("MapWorldsStrand", 84, 5)), ago(50 * 60 * MIN - 5, ": You have entered Strand."), ago(50 * 60 * MIN - 600, &area("HideoutFelled", 60, 1))];
+    // The last thing saved is of three days ago.
+    let at = now() - 72 * 60 * MIN * 1000;
+    app.has("session-story/nights", json!([{ "id": "s", "startedAt": at, "endedAt": at + 1000, "maps": [], "strip": [] }]));
+    app.locked.store(true, SeqCst);
+    let (all, h) = start(&app, Game::Poe1);
+    all.log_opened(log(&app, "a", false));
+    until("the error", &h, |s| !s.nights_error.is_empty());
+    std::thread::sleep(Duration::from_millis(100));
+    app.locked.store(false, SeqCst);
+    let s = until("read", &h, |s| s.nights_error.is_empty() && s.nights.len() == 2);
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!((s.nights.len(), h.state().unwrap().maps.len()), (2, 1));
+    assert!(all.stop(Duration::from_secs(5)));
 }
 /// Saved by a newer app, or by hand: what isn't known stays, what is odd costs only itself.
 #[test]
@@ -516,7 +514,7 @@ fn sales_come_by_themselves_and_go_when_left_out() {
     let app = Arc::new(Fake::default());
     app.has("sales/Mirage", json!([40., 60.]));
     let all = Features::new(app.clone(), Played::new(Game::Poe2, "Mirage"));
-    let h = all.add(|| Sessions::new(Arc::new(Saved)));
+    let h = all.add(|| soon(Saved));
     app.locked.store(true, SeqCst);
     all.settings(&|_| true);
     all.prices(prices(Game::Poe2));

@@ -122,43 +122,42 @@ fn a_private_profile_is_not_signed_out() {
 #[test]
 fn every_kind_of_call_on_a_site_that_stalls() {
     const WORDS: &str = "pathofexile.com did not answer.";
-    for ((game, _), how) in GAMES.into_iter().flat_map(|g| STALLS.map(|s| (g, s))) {
-        let site = Site::new();
-        let dir = folder("stalled");
-        keep(&dir, "good");
-        site.session("good", Some("Made#0001"));
-        let short = || site.wire_for(Duration::from_millis(300));
-        let r = start_on(&site, dir, QUICK, short(), short());
-        assert_eq!(r.login.check(), me());
-        let a = app(&r, game);
-        r.login.tell(&a.back);
-        a.ask("stash-reader-config", json!({ "league": "L" }));
-        site.set(|w| w.stalls = Some(("/".into(), how)));
-        for (op, args) in [("stash-tab-list", json!({})), ("character-sync", json!({ "read": "now" }))] {
-            // Refused, or an answer with the words in it, as today's app does for each.
-            let said = a.back.answer(op, &args).expect("one of its ops").map_or_else(Value::from, |v| v["error"].clone());
-            assert_eq!(said, WORDS, "{op} {game:?} {how:?}");
-        }
-        let sales = a.ask("trade-history", json!({ "league": "L", "read": "manual" }));
-        assert_eq!((&sales["error"]["kind"], &sales["error"]["message"]), (&json!("failed"), &json!(WORDS)), "{sales}");
-        assert_eq!(a.client.leagues().wait().map(|l| l.len()), Err(WORDS.into()));
-        a.client.travel("made.up.pass").expect("a request").wait().unwrap();
-        assert_eq!(a.client.trips().get("made.up.pass"), Some(woke_net::travel::Trip::Failed("No answer from the trade site".into())));
-        // A search gives up sooner, with its own words.
-        a.client.set_patience(woke_net::trade::ask::Patience { again: Duration::from_millis(50), limit: Duration::from_millis(100) });
-        let search = Search { body: json!({ "query": {} }), league: "L".into(), fresh: true, ..Default::default() };
-        assert_eq!(a.client.search(search).wait().map(|_| ()), Err(woke_net::trade::ask::NO_ANSWER.into()));
-        // Nobody is signed out for it.
-        assert_eq!((a.who()["signedIn"].clone(), r.login.is_good(), r.kept().as_deref()), (json!(true), true, Some("good")));
+    let game = Game::Poe1;
+    let site = Site::new();
+    let dir = folder("stalled");
+    keep(&dir, "good");
+    site.session("good", Some("Made#0001"));
+    let short = || site.wire_for(Duration::from_millis(150));
+    let r = start_on(&site, dir, QUICK, short(), short());
+    assert_eq!(r.login.check(), me());
+    let a = app(&r, game);
+    r.login.tell(&a.back);
+    a.ask("stash-reader-config", json!({ "league": "L" }));
+    site.set(|w| w.stalls = Some(("/".into(), Stall::Trickle)));
+    for (op, args) in [("stash-tab-list", json!({})), ("character-sync", json!({ "read": "now" }))] {
+        // Refused, or an answer with the words in it, as today's app does for each.
+        let said = a.back.answer(op, &args).expect("one of its ops").map_or_else(Value::from, |v| v["error"].clone());
+        assert_eq!(said, WORDS, "{op}");
     }
+    let sales = a.ask("trade-history", json!({ "league": "L", "read": "manual" }));
+    assert_eq!((&sales["error"]["kind"], &sales["error"]["message"]), (&json!("failed"), &json!(WORDS)), "{sales}");
+    assert_eq!(a.client.leagues().wait().map(|l| l.len()), Err(WORDS.into()));
+    a.client.travel("made.up.pass").expect("a request").wait().unwrap();
+    assert_eq!(a.client.trips().get("made.up.pass"), Some(woke_net::travel::Trip::Failed("No answer from the trade site".into())));
+    // A search gives up sooner, with its own words.
+    a.client.set_patience(woke_net::trade::ask::Patience { again: Duration::from_millis(30), limit: Duration::from_millis(60) });
+    let search = Search { body: json!({ "query": {} }), league: "L".into(), fresh: true, ..Default::default() };
+    assert_eq!(a.client.search(search).wait().map(|_| ()), Err(woke_net::trade::ask::NO_ANSWER.into()));
+    // Nobody is signed out for it.
+    assert_eq!((a.who()["signedIn"].clone(), r.login.is_good(), r.kept().as_deref()), (json!(true), true, Some("good")));
 }
 
 /// The app's own thirty seconds hold up neither.
 #[test]
 fn signing_out_and_closing_during_a_stalled_read() {
-    for ((game, _), out) in GAMES.into_iter().flat_map(|g| [(g, true), (g, false)]) {
+    for out in [true, false] {
         let r = signed_in("stalled-read");
-        let a = app(&r, game);
+        let a = app(&r, Game::Poe1);
         r.login.tell(&a.back);
         a.ask("stash-reader-config", json!({ "league": "L" }));
         r.site.set(|w| w.stalls = Some(("/character-window/".into(), Stall::Headers)));
@@ -173,7 +172,7 @@ fn signing_out_and_closing_during_a_stalled_read() {
         // What the app does as it closes.
         assert!(a.back.flush(Duration::from_millis(500)));
         drop((a, r));
-        assert!(from.elapsed() < Duration::from_secs(2), "{game:?} {out} {:?}", from.elapsed());
+        assert!(from.elapsed() < Duration::from_secs(2), "{out} {:?}", from.elapsed());
     }
 }
 

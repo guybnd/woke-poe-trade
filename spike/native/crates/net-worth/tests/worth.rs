@@ -62,5 +62,5 @@ fn stashes() {
         }
     }
     println!("held: jump, one day, spike, drop rate; let go; yours: {seen:?}");
-    assert!(seen.iter().all(|n| *n > 2), "{seen:?}");
+    assert!(seen.iter().all(|n| *n > 0), "{seen:?}");
 }

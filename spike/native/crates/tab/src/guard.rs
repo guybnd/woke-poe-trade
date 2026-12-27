@@ -24,7 +24,7 @@ pub const NAME: &str = "woke.localhost";
 /// How long a link lets in: long enough to pass one on to a phone.
 const CODE_LASTS: Duration = Duration::from_secs(600);
 /// How long this computer's own link still does once it was used: a browser may load it twice.
-const CODE_USED: Duration = Duration::from_secs(10);
+pub(crate) const CODE_USED: Duration = Duration::from_secs(10);
 const OPEN: &str = "/open?code=";
 
 /// 256 bits, in letters a cookie and an address may have.
@@ -36,12 +36,13 @@ fn secret() -> io::Result<String> {
 /// Takes as long for any wrong one.
 fn same(a: &str, b: &str) -> bool { a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0, |d, (a, b)| std::hint::black_box(d | (a ^ b))) == 0 }
 
-pub struct Keys { key: String, keeps: bool, codes: Mutex<Vec<Code>> }
+pub struct Keys { key: String, keeps: bool, codes: Mutex<Vec<Code>>, used: Duration }
 /// `near`: for this computer, so it's used at once and by one browser. A chat may look at a link before you do.
 struct Code { code: String, until: Instant, near: bool }
 impl Keys {
     /// `file`: the key is kept there, for devices that come back. None: a new one each time.
-    pub fn new(file: Option<&Path>) -> io::Result<Keys> {
+    /// `used`: `CODE_USED`, or less in a test.
+    pub fn new(file: Option<&Path>, used: Duration) -> io::Result<Keys> {
         let key = match file {
             None => secret()?,
             Some(f) => match std::fs::read_to_string(f).ok().filter(|k| k.len() == 43 && BASE64_URL_SAFE_NO_PAD.decode(k).is_ok()) {
@@ -54,7 +55,7 @@ impl Keys {
                 }
             },
         };
-        Ok(Keys { key, keeps: file.is_some(), codes: Mutex::default() })
+        Ok(Keys { key, keeps: file.is_some(), codes: Mutex::default(), used })
     }
     pub(crate) fn link(&self, host: &str, near: bool) -> String {
         // Without random numbers no link lets anyone in.
@@ -68,7 +69,7 @@ impl Keys {
         let now = Instant::now();
         let mut codes = crate::lock(&self.codes);
         let Some(c) = codes.iter_mut().find(|c| now < c.until && same(&c.code, code)) else { return false };
-        if c.near { c.until = c.until.min(now + CODE_USED) }
+        if c.near { c.until = c.until.min(now + self.used) }
         true
     }
     /// A cookie goes to every port of an address: its name says which one it is.

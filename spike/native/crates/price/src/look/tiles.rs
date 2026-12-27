@@ -277,9 +277,3 @@ fn line_number(line: &str) -> &str {
     if line[to..].starts_with('%') { to += 1 }
     &line[from..to]
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-}

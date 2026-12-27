@@ -1,14 +1,17 @@
 //! Against what today's app makes of the same lists and links (goldens/searches).
 use serde_json::{Value, json};
-use std::io::Read;
+use std::{io::Read, sync::LazyLock};
 use woke_core::{Game, GameData};
 use woke_searches::{art, change, levelling, link, saved::{Saved, Sort, View}};
 
-fn answers(kind: &str) -> Vec<Value> {
-    let mut text = String::new();
-    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../goldens/searches/searches.ndjson.gz");
-    flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap()).read_to_string(&mut text).unwrap();
-    let all: Vec<Value> = text.lines().map(|l| serde_json::from_str::<Value>(l).unwrap()).filter(|v| v["kind"] == kind).collect();
+fn answers(kind: &str) -> Vec<&'static Value> {
+    static ALL: LazyLock<Vec<Value>> = LazyLock::new(|| {
+        let mut text = String::new();
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../goldens/searches/searches.ndjson.gz");
+        flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap()).read_to_string(&mut text).unwrap();
+        text.lines().map(|l| serde_json::from_str(l).unwrap()).collect()
+    });
+    let all: Vec<&Value> = ALL.iter().filter(|v| v["kind"] == kind).collect();
     assert!(!all.is_empty());
     all
 }

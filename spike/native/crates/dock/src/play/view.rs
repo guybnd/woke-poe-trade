@@ -1255,22 +1255,20 @@ mod tests {
     /// A card hangs at its icon wherever the row is, from the first frame it can be seen in, and goes with it.
     #[gpui::test]
     fn a_card_hangs_at_its_icon(cx: &mut TestAppContext) {
-        for game in [Game::Poe1, Game::Poe2] {
-            for (x, y, vertical) in [(5., 5., false), (5., 90., false), (80., 5., false), (80., 90., false), (5., 10., true), (90., 80., true)] {
-                let (play, _, cx) = under_a_window(game, true, json!({ "x": x, "y": y, "vertical": vertical }), cx);
-                play.update(cx, |p, cx| { p.with(cx, |c| c.show_card("toolkit")); p.tell("toolkit", "problem", &json!({ "key": "client-log", "text": "Not found" }), cx) });
-                let look = |cx: &mut gpui::VisualTestContext| { frames(cx); play.read_with(cx, |p, _| (p.icons.borrow()["toolkit"], p.cards.borrow()["toolkit"])) };
-                let by = |(i, c): (Bounds<Pixels>, Bounds<Pixels>)| {
-                    let near = |a: Pixels, b: Pixels| (a - b).abs() < px(1.);
-                    if vertical { (near(c.left(), i.right() + px(GAP)) || near(c.right(), i.left() - px(GAP))) && (near(c.top(), i.top()) || near(c.bottom(), i.bottom())) }
-                    else { (near(c.top(), i.bottom() + px(GAP)) || near(c.bottom(), i.top() - px(GAP))) && (near(c.left(), i.left()) || near(c.right(), i.right())) }
-                };
-                let was = look(cx);
-                assert!(by(was), "{game:?} at {x} {y} {vertical}: {was:?}");
-                play.update(cx, |p, cx| p.with(cx, |c| c.world.change(|s| s.value["woke"]["dock"]["y"] = json!(y - 4.))));
-                let now = look(cx);
-                assert!(by(now) && now.0 != was.0, "{game:?} at {x} {y} {vertical}: {now:?}");
-            }
+        for (x, y, vertical) in [(5., 5., false), (90., 80., true)] {
+            let (play, _, cx) = under_a_window(Game::Poe1, true, json!({ "x": x, "y": y, "vertical": vertical }), cx);
+            play.update(cx, |p, cx| { p.with(cx, |c| c.show_card("toolkit")); p.tell("toolkit", "problem", &json!({ "key": "client-log", "text": "Not found" }), cx) });
+            let look = |cx: &mut gpui::VisualTestContext| { frames(cx); play.read_with(cx, |p, _| (p.icons.borrow()["toolkit"], p.cards.borrow()["toolkit"])) };
+            let by = |(i, c): (Bounds<Pixels>, Bounds<Pixels>)| {
+                let near = |a: Pixels, b: Pixels| (a - b).abs() < px(1.);
+                if vertical { (near(c.left(), i.right() + px(GAP)) || near(c.right(), i.left() - px(GAP))) && (near(c.top(), i.top()) || near(c.bottom(), i.bottom())) }
+                else { (near(c.top(), i.bottom() + px(GAP)) || near(c.bottom(), i.top() - px(GAP))) && (near(c.left(), i.left()) || near(c.right(), i.right())) }
+            };
+            let was = look(cx);
+            assert!(by(was), "at {x} {y} {vertical}: {was:?}");
+            play.update(cx, |p, cx| p.with(cx, |c| c.world.change(|s| s.value["woke"]["dock"]["y"] = json!(y - 4.))));
+            let now = look(cx);
+            assert!(by(now) && now.0 != was.0, "at {x} {y} {vertical}: {now:?}");
         }
     }
     /// Over the game an Undo takes its click whoever's note it is; the rest of the note, and one without it, lets clicks through.

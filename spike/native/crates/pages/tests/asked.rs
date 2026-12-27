@@ -2,7 +2,7 @@
 //! asks this; the app itself only builds for Windows).
 #[path = "../../app/src/asked.rs"]
 mod asked;
-use asked::{Asked, Next, OPENS};
+use asked::{Asked, Next};
 use std::time::{Duration, Instant};
 
 const MS: Duration = Duration::from_millis(1);

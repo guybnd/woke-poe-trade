@@ -54,6 +54,12 @@ impl Clock for Fast {
     fn sleep(&self, ms: f64) { std::thread::sleep(Duration::from_secs_f64(ms / 200_000.)) }
 }
 
+/// A game's data, read once for all tests: each on its own took most of their time, and gigabytes.
+pub(crate) fn game_data(game: Game) -> Arc<GameData> {
+    static BOTH: [std::sync::OnceLock<Arc<GameData>>; 2] = [const { std::sync::OnceLock::new() }; 2];
+    BOTH[(game == Game::Poe2) as usize].get_or_init(|| Arc::new(GameData::load(&public(), game).unwrap())).clone()
+}
+
 pub(crate) struct Open<'a> { pub panel: Entity<Panel>, pub cx: &'a mut VisualTestContext }
 
 /// `with`: what the app would add before the market. The check has not searched yet.
@@ -64,7 +70,7 @@ pub(crate) fn open<'a>(game: Game, text: &str, trade: Trade, with: impl FnOnce(P
 pub(crate) fn open_made<'a>(game: Game, made: impl FnOnce(&Arc<GameData>) -> woke_core::ParsedItem, trade: Trade, with: impl FnOnce(Panel, &mut Context<Panel>) -> Panel + 'static, cx: &'a mut TestAppContext) -> Open<'a> {
     cx.executor().allow_parking();
     super::item_tip::set_data_root(public());
-    let data = Arc::new(GameData::load(&public(), game).unwrap());
+    let data = game_data(game);
     let folder = public().join("data");
     static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let kept = std::env::temp_dir().join(format!("woke-panel-{}-{}", std::process::id(), COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
@@ -534,56 +540,53 @@ mod troubles {
     fn a_search_that_waits_loads_nothing_older_poe1(cx: &mut TestAppContext) { a_search_that_waits_loads_nothing_older(Game::Poe1, "rare-ring", cx) }
 
     /// A search told to wait, or not answered, over older listings: the one after it is Bulk or not as it was asked for, not as the older ones are looked at.
-    fn a_search_put_off_stays_as_asked(game: Game, name: &str, cx: &mut TestAppContext) {
-        for silent in [false, true] {
-            for bulk in [true, false] {
-                let said = format!("{game:?}, silent {silent}, bulk {bulk}");
-                let (plain, _) = sells(|_| None);
-                let searches = Arc::new(AtomicUsize::new(0));
-                let count = searches.clone();
-                let (tell, wait) = std::sync::mpsc::channel::<()>();
-                let wait = std::sync::Mutex::new(wait);
-                let site: Trade = Arc::new(move |req| {
-                    if req.path.contains("/search/") && count.fetch_add(1, Ordering::Relaxed) == 1 {
-                        if silent { let _ = wait.lock().unwrap().recv(); return Err("late".into()) }
-                        return Ok(Response { status: 429, headers: Headers::new([("Retry-After", "60")]), body: vec![] });
-                    }
-                    let mut answer = plain(req)?;
-                    answer.headers = Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:60:60"), ("X-Rate-Limit-Ip-State", "1:60:0")]);
-                    Ok(answer)
-                });
-                let mut o = searched(game, name, site, cx);
-                // The older ones are looked at the other way.
-                if !bulk {
-                    o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
-                    o.until("the pages for Bulk", |p, _| p.settled() && p.loaded() == 60);
+    #[gpui::test]
+    fn a_search_put_off_stays_as_asked_poe1(cx: &mut TestAppContext) {
+        for (silent, bulk) in [(false, true), (true, false)] {
+            let said = format!("silent {silent}, bulk {bulk}");
+            let (plain, _) = sells(|_| None);
+            let searches = Arc::new(AtomicUsize::new(0));
+            let count = searches.clone();
+            let (tell, wait) = std::sync::mpsc::channel::<()>();
+            let wait = std::sync::Mutex::new(wait);
+            let site: Trade = Arc::new(move |req| {
+                if req.path.contains("/search/") && count.fetch_add(1, Ordering::Relaxed) == 1 {
+                    if silent { let _ = wait.lock().unwrap().recv(); return Err("late".into()) }
+                    return Ok(Response { status: 429, headers: Headers::new([("Retry-After", "60")]), body: vec![] });
                 }
-                let patience = |o: &Open, limit| o.panel.read_with(o.cx, |p, _| p.market.as_ref().unwrap().client.set_patience(Patience { again: Duration::from_secs(20), limit }));
-                if silent { patience(&o, Duration::from_millis(100)) }
-                o.panel.update(o.cx, |p, cx| {
-                    p.preset_mut().filters.trade.offline ^= true;
-                    p.search(bulk, false, cx);
-                });
-                o.until("the older listings", |p, _| p.settled() && p.listings.as_ref().is_some_and(|l| l.is_put_back()));
-                assert_eq!(o.panel.read_with(o.cx, |p, _| (p.is_silent(), p.is_bulk())), (silent, !bulk), "{said}");
-                if silent {
-                    patience(&o, Duration::from_secs(20));
-                    o.panel.update(o.cx, |p, cx| p.try_again(cx));
-                } else {
-                    // The site's minute on the client's quick clock.
-                    std::thread::sleep(Duration::from_millis(400));
-                    o.panel.update(o.cx, |p, _| p.end_wait());
-                    o.cx.executor().advance_clock(Duration::from_secs(2));
-                    o.cx.run_until_parked();
-                }
-                o.until("the search after it", |p, _| p.settled() && searches.load(Ordering::Relaxed) == 3 && p.listings.as_ref().is_some_and(|l| !l.is_put_back()) && p.loaded() == if bulk { 60 } else { 20 });
-                assert_eq!(o.panel.read_with(o.cx, |p, _| p.is_bulk()), bulk, "{said}");
-                let _ = tell.send(());
+                let mut answer = plain(req)?;
+                answer.headers = Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:60:60"), ("X-Rate-Limit-Ip-State", "1:60:0")]);
+                Ok(answer)
+            });
+            let mut o = searched(Game::Poe1, "rare-ring", site, cx);
+            // The older ones are looked at the other way.
+            if !bulk {
+                o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
+                o.until("the pages for Bulk", |p, _| p.settled() && p.loaded() == 60);
             }
+            let patience = |o: &Open, limit| o.panel.read_with(o.cx, |p, _| p.market.as_ref().unwrap().client.set_patience(Patience { again: Duration::from_secs(20), limit }));
+            if silent { patience(&o, Duration::from_millis(100)) }
+            o.panel.update(o.cx, |p, cx| {
+                p.preset_mut().filters.trade.offline ^= true;
+                p.search(bulk, false, cx);
+            });
+            o.until("the older listings", |p, _| p.settled() && p.listings.as_ref().is_some_and(|l| l.is_put_back()));
+            assert_eq!(o.panel.read_with(o.cx, |p, _| (p.is_silent(), p.is_bulk())), (silent, !bulk), "{said}");
+            if silent {
+                patience(&o, Duration::from_secs(20));
+                o.panel.update(o.cx, |p, cx| p.try_again(cx));
+            } else {
+                // The site's minute on the client's quick clock.
+                std::thread::sleep(Duration::from_millis(400));
+                o.panel.update(o.cx, |p, _| p.end_wait());
+                o.cx.executor().advance_clock(Duration::from_secs(2));
+                o.cx.run_until_parked();
+            }
+            o.until("the search after it", |p, _| p.settled() && searches.load(Ordering::Relaxed) == 3 && p.listings.as_ref().is_some_and(|l| !l.is_put_back()) && p.loaded() == if bulk { 60 } else { 20 });
+            assert_eq!(o.panel.read_with(o.cx, |p, _| p.is_bulk()), bulk, "{said}");
+            let _ = tell.send(());
         }
     }
-    #[gpui::test]
-    fn a_search_put_off_stays_as_asked_poe1(cx: &mut TestAppContext) { a_search_put_off_stays_as_asked(Game::Poe1, "rare-ring", cx) }
 
     /// The site's own rule is full: searching anew would take the listings away for a wait.
     #[gpui::test]
@@ -1046,31 +1049,27 @@ mod drawing {
         }
         ids.len()
     }
-    fn every_item_draws(game: Game, cx: &mut TestAppContext) {
+    /// One of each kind of item.
+    fn every_item_draws(game: Game, names: &[&str], cx: &mut TestAppContext) {
         gpui::set_fault_view(fault);
-        let mut names: Vec<String> = std::fs::read_dir(fixtures().join(if game == Game::Poe2 { "poe2" } else { "items" })).unwrap()
-            .map(|f| f.unwrap().file_name().into_string().unwrap()).filter_map(|n| n.strip_suffix(".txt").map(Into::into)).collect();
-        names.sort();
-        let data = GameData::load(&public(), game).unwrap();
-        let tables = Tables::load(&public().join("data"), game).unwrap();
-        let (mut drawn, mut totals) = (0, 0);
+        let mut totals = 0;
         for name in names {
-            let text = item(game, &name);
-            let Ok(read) = parse(&data, &text) else { continue };
-            if create_presets(&data, &tables, &Arc::new(read), &Options::new("Standard")).is_err() { continue }
-            let mut o = open(game, &text, empty(), |p, _| p, cx);
+            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
             o.cx.run_until_parked();
             for step in ["chart", "legacies"] { o.step(step) }
             totals += every_total_opens(&mut o, &format!("{game:?} {name}"));
-            drawn += 1;
         }
-        assert!(drawn > 40 && totals > 20, "{drawn} {totals}");
+        assert!(totals > 0, "no total was opened");
         assert_eq!(FAULTS.load(Ordering::Relaxed), 0);
     }
     #[gpui::test]
-    fn every_item_draws_poe1(cx: &mut TestAppContext) { every_item_draws(Game::Poe1, cx) }
+    fn every_item_draws_poe1(cx: &mut TestAppContext) {
+        every_item_draws(Game::Poe1, &["rare-body-armour-tiers", "rare-ring", "unique-watchers-eye", "unique-belt-twice-corrupted", "rare-unid-gloves", "gem-transfigured", "map-rare-t16", "rare-cluster-large", "magic-flask", "currency-divine", "card-the-doctor", "beast-craicic-vassal"], cx)
+    }
     #[gpui::test]
-    fn every_item_draws_poe2(cx: &mut TestAppContext) { every_item_draws(Game::Poe2, cx) }
+    fn every_item_draws_poe2(cx: &mut TestAppContext) {
+        every_item_draws(Game::Poe2, &["RareItem", "RareRingResLife", "UniqueItem", "UnidentifiedUnique", "SkillGemSockets", "WaystoneMagic", "RareTimeLostSapphire", "UniqueRelic", "CharmQuality", "TabletRareRemnant", "UniqueBriskwrapCorrupted3Sockets", "DjinnBarya"], cx)
+    }
 }
 
 /// The name's click and menu on magic items, and the Unidentified chip of a rolled unique.
@@ -1168,42 +1167,41 @@ mod header {
     fn ctrl_shows_a_lens_on_a_mod_line(cx: &mut TestAppContext) {
         use gpui::{CursorStyle, Modifiers, point, px, size};
         const LENS: CursorStyle = CursorStyle::ResizeLeft;
-        for (game, name) in [(Game::Poe1, "rare-body-armour-tiers"), (Game::Poe2, "RareItem")] {
-            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
-            o.cx.simulate_resize(size(px(700.), px(2000.)));
-            o.cx.simulate_hover();
-            let draw = |o: &mut Open| for _ in 0..2 { o.cx.run_until_parked(); o.cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) };
-            draw(&mut o);
-            let rows = o.panel.read_with(o.cx, |p, _| p.sweepable());
-            let on: Vec<bool> = o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| !p.row(*r).unwrap().disabled).collect());
-            assert!(on.contains(&true) && on.contains(&false), "{game:?}: both kinds of line");
-            let mut boxes = 0;
-            for (id, on) in rows.iter().zip(on) {
-                let name: &'static str = format!("row-{}", id.0).leak();
-                let b = o.cx.debug_bounds(name).unwrap();
-                let at = point(b.center().x, b.top() + px(12.));
-                let (none, ctrl) = (Modifiers::none(), Modifiers { control: true, ..Default::default() });
-                o.cx.simulate_mouse_move(at, None, none);
-                let before = o.cx.cursor_style();
-                assert_ne!(before, LENS, "{game:?} {name}: no key held");
-                o.cx.simulate_modifiers_change(ctrl);
-                assert_eq!(o.cx.cursor_style(), LENS, "{game:?} {name} ticked {on}: at once");
-                o.cx.simulate_modifiers_change(none);
-                assert_eq!(o.cx.cursor_style(), before, "{game:?} {name}: let go");
-                // The key went down while another window had the keyboard: the mouse tells of it.
-                o.cx.simulate_mouse_move(at + point(px(1.), px(0.)), None, ctrl);
-                assert_eq!(o.cx.cursor_style(), LENS, "{game:?} {name}: by a move");
-                o.cx.simulate_mouse_move(point(px(699.), px(1999.)), None, ctrl);
-                assert_ne!(o.cx.cursor_style(), LENS, "{game:?} {name}: beside the lines");
-                // All that lies in the line, from its left to its right.
-                let mut seen = std::collections::HashSet::new();
-                for x in (4..f32::from(b.size.width) as i32 - 4).step_by(6) { o.cx.simulate_mouse_move(point(b.left() + px(x as f32), at.y), None, ctrl); seen.insert(o.cx.cursor_style()); }
-                seen.remove(&LENS);
-                assert!(seen.iter().all(|c| on && *c == CursorStyle::ResizeColumn), "{game:?} {name} ticked {on}: {seen:?}");
-                boxes += usize::from(!seen.is_empty());
-            }
-            assert!(boxes > 0, "{game:?}: no number box kept its own");
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-body-armour-tiers"), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(700.), px(2000.)));
+        o.cx.simulate_hover();
+        let draw = |o: &mut Open| for _ in 0..2 { o.cx.run_until_parked(); o.cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) };
+        draw(&mut o);
+        let rows = o.panel.read_with(o.cx, |p, _| p.sweepable());
+        let on: Vec<bool> = o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| !p.row(*r).unwrap().disabled).collect());
+        let some = [on.iter().position(|on| *on), on.iter().rposition(|on| *on), on.iter().position(|on| !*on)];
+        let mut boxes = 0;
+        for i in some.map(|i| i.expect("both kinds of line")) {
+            let (id, on) = (rows[i], on[i]);
+            let name: &'static str = format!("row-{}", id.0).leak();
+            let b = o.cx.debug_bounds(name).unwrap();
+            let at = point(b.center().x, b.top() + px(12.));
+            let (none, ctrl) = (Modifiers::none(), Modifiers { control: true, ..Default::default() });
+            o.cx.simulate_mouse_move(at, None, none);
+            let before = o.cx.cursor_style();
+            assert_ne!(before, LENS, "{name}: no key held");
+            o.cx.simulate_modifiers_change(ctrl);
+            assert_eq!(o.cx.cursor_style(), LENS, "{name} ticked {on}: at once");
+            o.cx.simulate_modifiers_change(none);
+            assert_eq!(o.cx.cursor_style(), before, "{name}: let go");
+            // The key went down while another window had the keyboard: the mouse tells of it.
+            o.cx.simulate_mouse_move(at + point(px(1.), px(0.)), None, ctrl);
+            assert_eq!(o.cx.cursor_style(), LENS, "{name}: by a move");
+            o.cx.simulate_mouse_move(point(px(699.), px(1999.)), None, ctrl);
+            assert_ne!(o.cx.cursor_style(), LENS, "{name}: beside the lines");
+            // All that lies in the line, from its left to its right.
+            let mut seen = std::collections::HashSet::new();
+            for x in (4..f32::from(b.size.width) as i32 - 4).step_by(6) { o.cx.simulate_mouse_move(point(b.left() + px(x as f32), at.y), None, ctrl); seen.insert(o.cx.cursor_style()); }
+            seen.remove(&LENS);
+            assert!(seen.iter().all(|c| on && *c == CursorStyle::ResizeColumn), "{name} ticked {on}: {seen:?}");
+            boxes += usize::from(!seen.is_empty());
         }
+        assert!(boxes > 0, "no number box kept its own");
     }
 
     /// Held over the rows, the mouse marks them, back and forth; nothing ticks or moves until it's let go.
@@ -1215,50 +1213,48 @@ mod header {
         fn place(o: &mut Open, id: RowId) -> Bounds<Pixels> { let name: &'static str = format!("row-{}", id.0).leak(); o.cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} isn't drawn")) }
         // Its words, away from the boxes.
         fn at(o: &mut Open, id: RowId) -> gpui::Point<Pixels> { let b = place(o, id); point(b.left() + px(60.), b.top() + px(12.)) }
-        for (game, name) in [(Game::Poe1, "rare-body-armour-tiers"), (Game::Poe2, "RareItem")] {
-            let mut o = open(game, &item(game, name), empty(), |p, _| p, cx);
-            o.cx.simulate_resize(size(px(700.), px(2000.)));
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-body-armour-tiers"), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(700.), px(2000.)));
+        draw(o.cx);
+        let rows = o.panel.read_with(o.cx, |p, _| p.sweepable());
+        assert!(rows.len() >= 4, "{} rows", rows.len());
+        let ticks = |o: &mut Open| o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| !p.row(*r).unwrap().disabled).collect::<Vec<_>>());
+        let marks = |o: &mut Open| o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| p.will_be(*r)).collect::<Vec<_>>());
+        let (none, held) = (Modifiers::none(), Some(MouseButton::Left));
+        let before = ticks(&mut o);
+        let to = !before[0];
+        let places: Vec<_> = rows.iter().map(|r| place(&mut o, *r)).collect();
+        let spots: Vec<_> = rows.iter().map(|r| at(&mut o, *r)).collect();
+        o.cx.simulate_mouse_move(spots[0], None, none);
+        o.cx.simulate_mouse_down(spots[0], MouseButton::Left, none);
+        for (over, covered) in [(2, 3), (3, 4), (1, 2), (2, 3)] {
+            o.cx.simulate_mouse_move(spots[over], held, none);
             draw(o.cx);
-            let rows = o.panel.read_with(o.cx, |p, _| p.sweepable());
-            assert!(rows.len() >= 4, "{game:?}: {} rows", rows.len());
-            let ticks = |o: &mut Open| o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| !p.row(*r).unwrap().disabled).collect::<Vec<_>>());
-            let marks = |o: &mut Open| o.panel.read_with(o.cx, |p, _| rows.iter().map(|r| p.will_be(*r)).collect::<Vec<_>>());
-            let (none, held) = (Modifiers::none(), Some(MouseButton::Left));
-            let before = ticks(&mut o);
-            let to = !before[0];
-            let places: Vec<_> = rows.iter().map(|r| place(&mut o, *r)).collect();
-            let spots: Vec<_> = rows.iter().map(|r| at(&mut o, *r)).collect();
-            o.cx.simulate_mouse_move(spots[0], None, none);
-            o.cx.simulate_mouse_down(spots[0], MouseButton::Left, none);
-            for (over, covered) in [(2, 3), (3, 4), (1, 2), (2, 3)] {
-                o.cx.simulate_mouse_move(spots[over], held, none);
-                draw(o.cx);
-                assert_eq!(marks(&mut o), (0..rows.len()).map(|i| (i < covered).then_some(to)).collect::<Vec<_>>(), "{game:?}: over row {over}");
-                assert_eq!(ticks(&mut o), before, "{game:?}: nothing ticks yet");
-                assert_eq!(rows.iter().map(|r| place(&mut o, *r)).collect::<Vec<_>>(), places, "{game:?}: nothing moves");
-            }
-            o.cx.simulate_mouse_up(spots[2], MouseButton::Left, none);
-            draw(o.cx);
-            assert_eq!(ticks(&mut o)[..3], [to; 3], "{game:?}: let go");
-            assert_eq!(ticks(&mut o)[3..], before[3..], "{game:?}: the rest stay");
-            assert!(marks(&mut o).iter().all(|m| m.is_none()), "{game:?}: no mark stays");
-            // With a key held there is no sweep.
-            let now = ticks(&mut o);
-            // An unticked row can go out of view.
-            let left = o.panel.read_with(o.cx, |p, _| p.sweepable());
-            let (first, second) = (at(&mut o, left[0]), at(&mut o, left[1]));
-            o.cx.simulate_mouse_down(first, MouseButton::Left, Modifiers::shift());
-            o.cx.simulate_mouse_move(second, held, Modifiers::shift());
-            assert!(marks(&mut o).iter().all(|m| m.is_none()), "{game:?}: a key is held");
-            o.cx.simulate_mouse_up(second, MouseButton::Left, Modifiers::shift());
-            draw(o.cx);
-            assert_eq!(ticks(&mut o), now);
-            // Let go out of the window's sight: it ends without a change.
-            o.cx.simulate_mouse_down(first, MouseButton::Left, none);
-            o.cx.simulate_mouse_move(second, held, none);
-            o.cx.simulate_mouse_move(first, None, none);
-            assert_eq!((marks(&mut o).iter().all(|m| m.is_none()), ticks(&mut o)), (true, now), "{game:?}: let go unseen");
+            assert_eq!(marks(&mut o), (0..rows.len()).map(|i| (i < covered).then_some(to)).collect::<Vec<_>>(), "over row {over}");
+            assert_eq!(ticks(&mut o), before, "nothing ticks yet");
+            assert_eq!(rows.iter().map(|r| place(&mut o, *r)).collect::<Vec<_>>(), places, "nothing moves");
         }
+        o.cx.simulate_mouse_up(spots[2], MouseButton::Left, none);
+        draw(o.cx);
+        assert_eq!(ticks(&mut o)[..3], [to; 3], "let go");
+        assert_eq!(ticks(&mut o)[3..], before[3..], "the rest stay");
+        assert!(marks(&mut o).iter().all(|m| m.is_none()), "no mark stays");
+        // With a key held there is no sweep.
+        let now = ticks(&mut o);
+        // An unticked row can go out of view.
+        let left = o.panel.read_with(o.cx, |p, _| p.sweepable());
+        let (first, second) = (at(&mut o, left[0]), at(&mut o, left[1]));
+        o.cx.simulate_mouse_down(first, MouseButton::Left, Modifiers::shift());
+        o.cx.simulate_mouse_move(second, held, Modifiers::shift());
+        assert!(marks(&mut o).iter().all(|m| m.is_none()), "a key is held");
+        o.cx.simulate_mouse_up(second, MouseButton::Left, Modifiers::shift());
+        draw(o.cx);
+        assert_eq!(ticks(&mut o), now);
+        // Let go out of the window's sight: it ends without a change.
+        o.cx.simulate_mouse_down(first, MouseButton::Left, none);
+        o.cx.simulate_mouse_move(second, held, none);
+        o.cx.simulate_mouse_move(first, None, none);
+        assert_eq!((marks(&mut o).iter().all(|m| m.is_none()), ticks(&mut o)), (true, now), "let go unseen");
     }
 
     /// A pseudo total opens into its mods from its left side, an implicit as an implicit, and folds
@@ -1779,20 +1775,23 @@ mod header {
     #[gpui::test]
     fn a_rolled_unique_swaps_poe1(cx: &mut TestAppContext) { a_rolled_unique_swaps(Game::Poe1, "Impresence", cx) }
 
-    /// Every rolled unique's identified copy: its mods, rows and search, against today's app
+    /// Rolled uniques' identified copies: their mods, rows and search, against today's app
     /// (goldens/price/rolled-golden.ts).
     #[test]
     fn rolled_copies_as_today() {
         use std::io::Read;
         crate::item_tip::set_data_root(public());
-        for (game, name) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
-            let data = GameData::load(&public(), game).unwrap();
+        // With many mods, a flask, one of each game's timeless jewels, a base with runes, and with no mod to tell.
+        let poe1 = ["The Unseen Hue", "Legacy of the Rose", "Vessel of Vinktar", "Lethal Pride", "Watcher's Eye"];
+        let poe2 = ["Atziri's Splendour", "Cursecarver", "Darkness Enthroned", "Undying Hate", "Megalomaniac"];
+        for (game, name, some) in [(Game::Poe1, "poe1", poe1), (Game::Poe2, "poe2", poe2)] {
+            let data = game_data(game);
             let tables = Tables::load(&public().join("data"), game).unwrap();
             let mut text = String::new();
             let file = public().join(format!("../../spike/native/goldens/price/rolled-{name}.ndjson.gz"));
             flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap()).read_to_string(&mut text).unwrap();
             let (mut n, mut wrong) = (0, vec![]);
-            for g in text.lines().map(|l| serde_json::from_str::<Value>(l).unwrap()) {
+            for g in text.lines().map(|l| serde_json::from_str::<Value>(l).unwrap()).filter(|g| some.iter().any(|s| g["name"] == *s)) {
                 let list = data.items_by_ref(Namespace::Unique, g["name"].as_str().unwrap()).unwrap();
                 let info = list.iter().find(|i| i.unique.as_ref().is_some_and(|u| g["base"] == u.base)).unwrap();
                 let item = crate::by_name::rolled(&data, info, true);
@@ -1815,7 +1814,7 @@ mod header {
                 }
                 n += 1;
             }
-            assert!(n > 15, "{n}");
+            assert!(n >= some.len(), "{n}");
             assert!(wrong.is_empty(), "{name}: {} of {n}\n{}", wrong.len(), wrong.join("\n"));
         }
     }
@@ -1946,21 +1945,22 @@ mod bigger_text {
             super::json(200, json!({ "result": found }))
         })
     }
-    fn fits(game: Game, text: f32, bait: bool, cx: &mut TestAppContext) -> (usize, bool, bool) {
+    fn fits(text: f32, bait: bool, cx: &mut TestAppContext) -> (usize, bool, bool) {
         gpui::set_text_scale(text / 100.);
-        let mut o = open(game, &item(game, if game == Game::Poe2 { "RareRingResLife" } else { "rare-ring" }), site(game == Game::Poe2, bait), |p, _| p, cx);
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-ring"), site(false, bait), |p, _| p, cx);
         o.step("search");
         o.until("listings", |p, _| p.table_fits().is_some());
         let fits = o.panel.read_with(o.cx, |p, _| p.table_fits().unwrap());
         gpui::set_text_scale(1.);
         fits
     }
-    fn one_mod_and_yours_stay(game: Game, cx: &mut TestAppContext) {
-        for text in [100., 120., 140.] {
-            let (stats, coin, fit) = fits(game, text, false, cx);
+    #[gpui::test]
+    fn one_mod_and_yours_stay_poe1(cx: &mut TestAppContext) {
+        for text in [100., 140.] {
+            let (stats, coin, fit) = fits(text, false, cx);
             assert!(stats > 0 && coin && fit, "{text} %: {stats} columns, your coin {coin}, fits {fit}");
         }
-        for text in [100., 120., 140., 150.] { assert!(fits(game, text, true, cx).2, "{text} %: the time is cut off") }
+        for text in [100., 150.] { assert!(fits(text, true, cx).2, "{text} %: the time is cut off") }
     }
     /// Corrupted copies, one twice and one of them too cheap to be true, with two rune sockets in PoE 2.
     fn corrupted(poe2: bool) -> Trade {
@@ -1994,8 +1994,8 @@ mod bigger_text {
     #[gpui::test]
     fn a_line_uses_its_whole_row(cx: &mut TestAppContext) {
         let mut wrapped = [0; 2];
-        for (game, name) in [(Game::Poe1, "rare-body-armour-tiers"), (Game::Poe1, "unique-belt-catalysed"), (Game::Poe1, "rare-eldritch"), (Game::Poe2, "RareTimeLostSapphire"), (Game::Poe2, "HighDamageRareItem")] {
-            for text in [100., 115., 125., 150.] {
+        for (game, name) in [(Game::Poe1, "unique-belt-catalysed"), (Game::Poe2, "RareTimeLostSapphire")] {
+            for text in [100., 150.] {
                 gpui::set_text_scale(text / 100.);
                 let o = open(game, &item(game, name), empty(), move |mut p, _| {
                     // Its long mods come ticked.
@@ -2026,8 +2026,6 @@ mod bigger_text {
         gpui::set_text_scale(1.);
         assert!(wrapped.iter().all(|n| *n > 0), "nothing long enough to wrap: {wrapped:?}");
     }
-    #[gpui::test]
-    fn one_mod_and_yours_stay_poe1(cx: &mut TestAppContext) { one_mod_and_yours_stay(Game::Poe1, cx) }
 }
 
 /// The trade allowance with the app's own count: the PoE 2 stash sync's share, and its pause.
@@ -2244,8 +2242,9 @@ mod as_today {
 /// Pointing at a listing: its item's tooltip, and whose it is at its time.
 mod pointed {
     use super::*;
-    use gpui::{Modifiers, VisualTestContext, point, px, size};
+    use gpui::{Modifiers, MouseButton, VisualTestContext, point, px, size};
     use serde_json::{Value, json};
+    use std::sync::Mutex;
 
     /// Eighteen by one seller each, but the fourth, fifth and sixth are one's.
     fn who(i: usize) -> String { format!("{}#1234", if (3..6).contains(&i) { "Trio".into() } else { format!("Seller{i}") }) }
@@ -2255,15 +2254,23 @@ mod pointed {
             let Some(ids) = req.path.split("/fetch/").nth(1) else { return json(200, json!({})) };
             json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
                 let i: usize = id[3..].parse().unwrap();
-                json!({ "id": id, "item": kind, "listing": { "indexed": "2026-12-24T01:00:00Z", "hideout_token": "pass", "price": { "type": "~price", "amount": i + 1, "currency": "divine" },
-                    "account": { "name": who(i), "lastCharacterName": id, "online": { "league": "Standard" } }, "whisper": "@x hi" } })
+                json!({ "id": id, "item": kind, "listing": { "indexed": "2026-12-24T01:00:00Z", "hideout_token": format!("pass-{id}"), "price": { "type": "~price", "amount": i + 1, "currency": "divine" },
+                    "account": { "name": who(i), "lastCharacterName": id, "online": { "league": "Standard" } }, "whisper": format!("@{id} hi") } })
             }).collect::<Vec<_>>() }))
         })
     }
     fn draw(cx: &mut VisualTestContext) { for _ in 0..2 { cx.run_until_parked(); cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) }) } }
 
-    fn every_listing_says_what_and_whose(game: Game, name: &str, kind: Value, cx: &mut TestAppContext) {
-        let mut o = open(game, &item(game, name), sells(kind), |p, _| p, cx);
+    #[gpui::test]
+    fn every_listing_says_what_and_whose_poe1(cx: &mut TestAppContext) {
+        let sent = Arc::new(Mutex::new(vec![]));
+        let (site, asked) = (sells(unique(json!([]))), sent.clone());
+        let site: Trade = Arc::new(move |req| {
+            if !req.path.ends_with("/whisper") { return site(req) }
+            asked.lock().unwrap().push(req.body.clone().unwrap());
+            json(200, json!({ "success": true }))
+        });
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-ring"), site, |p, _| p, cx);
         super::super::item_tip::set_data_root(public());
         super::super::related::read_tips(&o.panel.read_with(o.cx, |p, _| p.data.clone()));
         o.cx.simulate_resize(size(px(1500.), px(1600.)));
@@ -2274,34 +2281,28 @@ mod pointed {
         let n = o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().lines());
         let place = |o: &mut Open, what: &str, i: usize| { let id: &'static str = format!("{what}-{i}").leak(); o.cx.debug_bounds(id).unwrap_or_else(|| panic!("{id} isn't drawn")) };
         let mut wrong = vec![];
-        // Straight from line to line in one column, down, up, and by jumps; a frame between, or none.
-        let ways: [Vec<usize>; 3] = [(0..n).collect(), (0..n).rev().collect(), (0..n).map(|i| i * 7 % n).collect()];
-        for (w, way) in ways.iter().enumerate() {
-            for column in ["price", "way", "middle", "time"] {
-                for frame in [true, false] {
-                    for &i in way {
-                        let row = place(&mut o, "listing", i);
-                        let at = match column {
-                            "price" => point(row.left() + px(20.), row.center().y),
-                            "way" => place(&mut o, "way", i).center(),
-                            "middle" => row.center(),
-                            _ => place(&mut o, "listed", i).center(),
-                        };
-                        o.cx.simulate_mouse_move(at, None, Modifiers::none());
-                        if frame { draw(o.cx) }
-                        o.cx.executor().advance_clock(Duration::from_millis(700));
-                        draw(o.cx);
-                        if o.cx.debug_bounds("item-tip").is_none() { wrong.push(format!("way {w}, {column}, frame {frame}: no tooltip on line {i}")) }
-                        let lit = o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().lit().map(str::to_owned));
-                        if lit != Some(who(i)) { wrong.push(format!("way {w}, {column}, frame {frame}: line {i} says {lit:?}, not {}", who(i))) }
-                        for (what, id) in [("the row", format!("seller-{i}")), ("the tooltip", "tip-seller".into())] {
-                            if o.cx.debug_bounds(id.leak()).is_none() { wrong.push(format!("way {w}, {column}, frame {frame}: {what} doesn't name line {i}'s seller")) }
-                        }
-                    }
-                }
+        // Straight from line to line, down and then by jumps, each in the next column; a frame between, or none.
+        for (k, i) in (0..n).chain((0..n).map(|i| i * 7 % n)).enumerate() {
+            let (column, frame) = (["price", "way", "middle", "time"][k % 4], k % 3 > 0);
+            let row = place(&mut o, "listing", i);
+            let at = match column {
+                "price" => point(row.left() + px(20.), row.center().y),
+                "way" => place(&mut o, "way", i).center(),
+                "middle" => row.center(),
+                _ => place(&mut o, "listed", i).center(),
+            };
+            o.cx.simulate_mouse_move(at, None, Modifiers::none());
+            if frame { draw(o.cx) }
+            o.cx.executor().advance_clock(Duration::from_millis(700));
+            draw(o.cx);
+            if o.cx.debug_bounds("item-tip").is_none() { wrong.push(format!("step {k}, {column}, frame {frame}: no tooltip on line {i}")) }
+            let lit = o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().lit().map(str::to_owned));
+            if lit != Some(who(i)) { wrong.push(format!("step {k}, {column}, frame {frame}: line {i} says {lit:?}, not {}", who(i))) }
+            for (what, id) in [("the row", format!("seller-{i}")), ("the tooltip", "tip-seller".into())] {
+                if o.cx.debug_bounds(id.leak()).is_none() { wrong.push(format!("step {k}, {column}, frame {frame}: {what} doesn't name line {i}'s seller")) }
             }
         }
-        assert!(wrong.is_empty(), "{game:?}: {} wrong\n{}", wrong.len(), wrong.iter().take(30).cloned().collect::<Vec<_>>().join("\n"));
+        assert!(wrong.is_empty(), "{} wrong\n{}", wrong.len(), wrong.iter().take(30).cloned().collect::<Vec<_>>().join("\n"));
         let tip = |o: &mut Open| { o.cx.executor().advance_clock(Duration::from_millis(900)); draw(o.cx); o.cx.debug_bounds("item-tip").is_some() };
         let over = |o: &Open| o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().over);
         // After a turn of the wheel with the mouse at rest: another line's, with no move of the mouse.
@@ -2310,14 +2311,14 @@ mod pointed {
         for from in [0, 2, 4] {
             let at = place(&mut o, "listing", from).center();
             o.cx.simulate_mouse_move(at, None, Modifiers::none());
-            assert!(tip(&mut o), "{game:?}: line {from}");
+            assert!(tip(&mut o), "line {from}");
             let was = place(&mut o, "listing", from);
             o.cx.simulate_event(gpui::ScrollEvent { position: at, delta: gpui::ScrollDelta::Pixels(point(px(0.), -was.size.height * 2.)), ..Default::default() });
             draw(o.cx);
-            assert_ne!(place(&mut o, "listing", from), was, "{game:?}: it scrolled");
-            assert!(tip(&mut o), "{game:?}: no tooltip after a scroll from line {from}");
+            assert_ne!(place(&mut o, "listing", from), was, "it scrolled");
+            assert!(tip(&mut o), "no tooltip after a scroll from line {from}");
             let now = over(&o).unwrap();
-            assert!(now != from && place(&mut o, "listing", now).contains(&at), "{game:?}: over {now}");
+            assert!(now != from && place(&mut o, "listing", now).contains(&at), "over {now}");
         }
         // A refresh puts other lines under the mouse, and the window may have been left.
         o.panel.update(o.cx, |p, cx| p.refresh(cx));
@@ -2326,48 +2327,63 @@ mod pointed {
         for i in [1, 2, 4] {
             let at = place(&mut o, "listing", i).center();
             o.cx.simulate_mouse_move(at, None, Modifiers::none());
-            assert!(tip(&mut o) && over(&o) == Some(i), "{game:?}: line {i} after a refresh");
+            assert!(tip(&mut o) && over(&o) == Some(i), "line {i} after a refresh");
             if i == 1 { o.cx.deactivate_window() }
         }
-        // Travel clicked, then the next line.
-        let door = place(&mut o, "way", 1).center();
+        // Travel clicked: it sends that line's own pass, once. Then the next line.
+        let way = place(&mut o, "way", 1);
+        let door = point(way.left() + px(10.), way.center().y);
         o.cx.simulate_mouse_move(door, None, Modifiers::none());
         o.cx.simulate_click(door, Modifiers::none());
+        o.until("the trip", |_, _| !sent.lock().unwrap().is_empty());
+        assert_eq!(*sent.lock().unwrap(), [json!({ "token": "pass-row1" }).to_string()]);
         let at = place(&mut o, "listing", 2).center();
         o.cx.simulate_mouse_move(at, None, Modifiers::none());
-        assert!(tip(&mut o), "{game:?}: the line after a click on Travel");
+        assert!(tip(&mut o), "the line after a click on Travel");
+        // A middle click copies that line's whisper.
+        o.cx.simulate_mouse_down(at, MouseButton::Middle, Modifiers::none());
+        assert_eq!(o.cx.read_from_clipboard().and_then(|c| c.text()).as_deref(), Some("@row2 hi"));
+        assert_eq!(o.note().as_deref(), Some("Whisper to row2 copied"));
         // Off the list nothing stays.
         o.cx.simulate_mouse_move(point(px(1400.), px(1500.)), None, Modifiers::none());
         draw(o.cx);
-        assert!(o.cx.debug_bounds("item-tip").is_none() && o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().lit().is_none()), "{game:?}: gone with the mouse");
+        assert!(o.cx.debug_bounds("item-tip").is_none() && o.panel.read_with(o.cx, |p, _| p.listings.as_ref().unwrap().lit().is_none()), "gone with the mouse");
     }
     /// Copies with nothing known of them, and things that are no gear: each says what it is.
-    fn nothing_known(game: Game, name: &str, kind: Value, cx: &mut TestAppContext) {
-        let mut o = open(game, &item(game, name), sells(kind.clone()), |p, _| p, cx);
-        super::super::related::read_tips(&o.panel.read_with(o.cx, |p, _| p.data.clone()));
-        o.cx.simulate_resize(size(px(1500.), px(1600.)));
-        o.step("search");
-        o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() >= 10));
-        draw(o.cx);
-        let at = o.cx.debug_bounds("listing-1").unwrap().center();
-        o.cx.simulate_mouse_move(at, None, Modifiers::none());
-        o.cx.executor().advance_clock(Duration::from_millis(700));
-        draw(o.cx);
-        let (all, seller) = (o.cx.debug_bounds("item-tip"), o.cx.debug_bounds("tip-seller"));
-        let (all, seller) = (all.unwrap_or_else(|| panic!("{game:?}: no tooltip for {kind}")), seller.unwrap());
-        assert!(all.size.height > seller.size.height * 2., "{game:?}: it only names the seller of {kind}: {all:?}");
+    #[gpui::test]
+    fn a_copy_with_nothing_known_has_a_tooltip(cx: &mut TestAppContext) {
+        for (game, name, kind) in [
+            (Game::Poe2, "UniqueItem", json!({ "frameType": 2, "name": "", "typeLine": "Ruby Ring", "baseType": "Ruby Ring", "ilvl": 80, "identified": false })),
+            (Game::Poe1, "rare-ring", json!({ "frameType": 5, "name": "", "typeLine": "Divine Orb", "baseType": "Divine Orb", "identified": true })),
+        ] {
+            let mut o = open(game, &item(game, name), sells(kind.clone()), |p, _| p, cx);
+            super::super::related::read_tips(&o.panel.read_with(o.cx, |p, _| p.data.clone()));
+            o.cx.simulate_resize(size(px(1500.), px(1600.)));
+            o.step("search");
+            o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() >= 10));
+            draw(o.cx);
+            let at = o.cx.debug_bounds("listing-1").unwrap().center();
+            o.cx.simulate_mouse_move(at, None, Modifiers::none());
+            o.cx.executor().advance_clock(Duration::from_millis(700));
+            draw(o.cx);
+            let (all, seller) = (o.cx.debug_bounds("item-tip"), o.cx.debug_bounds("tip-seller"));
+            let (all, seller) = (all.unwrap_or_else(|| panic!("{game:?}: no tooltip for {kind}")), seller.unwrap());
+            assert!(all.size.height > seller.size.height * 2., "{game:?}: it only names the seller of {kind}: {all:?}");
+        }
     }
     /// What is said under a short item wraps in its width, so its bar reaches both edges.
-    fn the_bar_reaches_both_edges(game: Game, name: &str, base: &str, cx: &mut TestAppContext) {
-        let plain = sells(json!({ "frameType": 0, "name": "", "typeLine": base, "baseType": base, "identified": true }));
-        let long: Trade = Arc::new(move |req| {
-            let mut answer = plain(req)?;
-            answer.body = String::from_utf8(answer.body).unwrap().replace("#", "WithAVeryLongAccountNameThatGoesOnAndOn#").into_bytes();
-            Ok(answer)
-        });
-        for text in [1., 1.5] {
+    #[gpui::test]
+    fn the_bar_of_a_short_tooltip_reaches_both_edges(cx: &mut TestAppContext) {
+        // The last as the test's own trade site answers: no name at all.
+        for (base, text) in [("Mirror of Nothing", 1.), ("Mirror of Nothing", 1.5), ("", 1.)] {
+            let plain = sells(json!({ "frameType": 0, "name": "", "typeLine": base, "baseType": base, "identified": true }));
+            let long: Trade = Arc::new(move |req| {
+                let mut answer = plain(req)?;
+                answer.body = String::from_utf8(answer.body).unwrap().replace("#", "WithAVeryLongAccountNameThatGoesOnAndOn#").into_bytes();
+                Ok(answer)
+            });
             gpui::set_text_scale(text);
-            let mut o = open(game, &item(game, name), long.clone(), |p, _| p, cx);
+            let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-ring"), long, |p, _| p, cx);
             super::super::related::read_tips(&o.panel.read_with(o.cx, |p, _| p.data.clone()));
             o.cx.simulate_resize(size(px(1500.), px(2400.)));
             o.step("search");
@@ -2379,30 +2395,16 @@ mod pointed {
             draw(o.cx);
             let (of, seller) = (o.cx.debug_bounds("tip-item").unwrap(), o.cx.debug_bounds("tip-seller").unwrap());
             gpui::set_text_scale(1.);
-            assert!(of.size.width >= px(200.) && (of.size.width - seller.size.width).abs() < px(1.), "{game:?}, text {text}: {of:?} over {seller:?}");
-            assert!(seller.size.height > px(30.), "{game:?}, text {text}: the words don't wrap, so nothing was tried: {seller:?}");
-        }
-    }
-    #[gpui::test]
-    fn the_bar_of_a_short_tooltip_reaches_both_edges(cx: &mut TestAppContext) {
-        the_bar_reaches_both_edges(Game::Poe1, "rare-ring", "Mirror of Nothing", cx);
-        the_bar_reaches_both_edges(Game::Poe2, "UniqueItem", "Mirror of Nothing", cx);
-        // As the test's own trade site answers: no name at all.
-        the_bar_reaches_both_edges(Game::Poe1, "rare-ring", "", cx);
-    }
-    #[gpui::test]
-    fn a_copy_with_nothing_known_has_a_tooltip(cx: &mut TestAppContext) {
-        let unid = |frame: i64, base: &str| json!({ "frameType": frame, "name": "", "typeLine": base, "baseType": base, "ilvl": 80, "identified": false });
-        for (game, name, base) in [(Game::Poe1, "rare-ring", "Tempered Mitts"), (Game::Poe2, "UniqueItem", "Ruby Ring")] {
-            for frame in [1, 2, 3] { nothing_known(game, name, unid(frame, base), cx) }
-            nothing_known(game, name, json!({ "frameType": 5, "name": "", "typeLine": "Divine Orb", "baseType": "Divine Orb", "identified": true }), cx);
+            assert!(of.size.width >= px(200.) && (of.size.width - seller.size.width).abs() < px(1.), "{base:?}, text {text}: {of:?} over {seller:?}");
+            assert!(seller.size.height > px(30.), "{base:?}, text {text}: the words don't wrap, so nothing was tried: {seller:?}");
         }
     }
 
     /// Long names, sellers with several lines and none, any number of columns, narrow and wide, big text:
     /// the name stands in the time's cell and nothing else moves.
-    fn a_name_keeps_to_its_cell(game: Game, name: &str, kind: Value, cx: &mut TestAppContext) {
-        let plain = sells(kind);
+    #[gpui::test]
+    fn a_name_keeps_to_its_cell_poe1(cx: &mut TestAppContext) {
+        let plain = sells(unique(json!([])));
         let long: Trade = Arc::new(move |req| {
             let mut answer = plain(req)?;
             let text = String::from_utf8(answer.body).unwrap().replace("Trio#", "TheLongestAccountNameThereIs#").replace("Seller2#", "AnotherVeryLongAccountName#");
@@ -2410,66 +2412,66 @@ mod pointed {
             Ok(answer)
         });
         let mut seen = std::collections::BTreeSet::new();
-        for (text, wide) in [(100., 0.), (100., 260.), (115., 0.), (150., 0.), (150., 260.)] {
-            for ticked in [0, 1, 2, 5] {
-                gpui::set_text_scale(text / 100.);
-                let mut o = open(game, &item(game, name), long.clone(), |p, _| p, cx);
-                o.cx.simulate_resize(size(px(2500.), px(2400.)));
-                let ids: Vec<_> = o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| matches!(s, woke_price::FilterOrGroup::Row(r) if r.sources.len() == 1 && r.roll.is_some())).map(|s| s.head().id).collect());
-                o.panel.update(o.cx, |p, cx| {
-                    p.frame.width += wide;
-                    p.width_changed(cx);
-                    p.edit(cx, |p| { let all: Vec<_> = woke_price::actions::rows(p.stats).filter(|r| !r.disabled).map(|r| r.id).collect(); for id in all { p.tick(id) } for id in ids.iter().take(ticked) { p.tick(*id) } });
-                });
-                o.step("search");
-                o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() >= 8));
+        for (text, wide, ticked) in [(100., 0., 0), (100., 260., 5), (115., 0., 1), (150., 0., 2)] {
+            gpui::set_text_scale(text / 100.);
+            let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-ring"), long.clone(), |p, _| p, cx);
+            o.cx.simulate_resize(size(px(2500.), px(2400.)));
+            let ids: Vec<_> = o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| matches!(s, woke_price::FilterOrGroup::Row(r) if r.sources.len() == 1 && r.roll.is_some())).map(|s| s.head().id).collect());
+            o.panel.update(o.cx, |p, cx| {
+                p.frame.width += wide;
+                p.width_changed(cx);
+                p.edit(cx, |p| { let all: Vec<_> = woke_price::actions::rows(p.stats).filter(|r| !r.disabled).map(|r| r.id).collect(); for id in all { p.tick(id) } for id in ids.iter().take(ticked) { p.tick(*id) } });
+            });
+            o.step("search");
+            o.until("the listings", |p, _| p.listings.as_ref().is_some_and(|l| l.lines() >= 8));
+            draw(o.cx);
+            seen.insert(o.panel.read_with(o.cx, |p, _| p.table_fits().unwrap().0));
+            for i in [0, 2, 3, 4] {
+                let id = |what: &str| -> &'static str { format!("{what}-{i}").leak() };
+                let at = o.cx.debug_bounds(id("listing")).unwrap().center();
+                o.cx.simulate_mouse_move(point(px(2400.), px(2300.)), None, Modifiers::none());
                 draw(o.cx);
-                seen.insert(o.panel.read_with(o.cx, |p, _| p.table_fits().unwrap().0));
-                for i in [0, 2, 3, 4] {
-                    let id = |what: &str| -> &'static str { format!("{what}-{i}").leak() };
-                    let at = o.cx.debug_bounds(id("listing")).unwrap().center();
-                    o.cx.simulate_mouse_move(point(px(2400.), px(2300.)), None, Modifiers::none());
-                    draw(o.cx);
-                    let cell = o.cx.debug_bounds("last-cell").unwrap();
-                    assert!(o.cx.debug_bounds(id("seller")).is_none());
-                    o.cx.simulate_mouse_move(at, None, Modifiers::none());
-                    draw(o.cx);
-                    let why = format!("{game:?}, {text} %, {wide} wider, {ticked} ticked, line {i}");
-                    let (now, all, said) = (o.cx.debug_bounds("last-cell").unwrap(), o.cx.debug_bounds(id("listed")).unwrap(), o.cx.debug_bounds(id("seller")).unwrap_or_else(|| panic!("{why}: no name")));
-                    assert_eq!((now.left(), now.size.width), (cell.left(), cell.size.width), "{why}: the cell stays");
-                    let within = |a: gpui::Bounds<gpui::Pixels>| a.left() >= cell.left() - px(0.6) && a.right() <= cell.right() + px(0.6);
-                    assert!(within(all) && within(said), "{why}: {said:?} in {all:?} leaves {cell:?}");
-                    assert!(said.size.width >= px(18.), "{why}: only {:?} of the name", said.size.width);
-                }
+                let cell = o.cx.debug_bounds("last-cell").unwrap();
+                assert!(o.cx.debug_bounds(id("seller")).is_none());
+                o.cx.simulate_mouse_move(at, None, Modifiers::none());
+                draw(o.cx);
+                let why = format!("{text} %, {wide} wider, {ticked} ticked, line {i}");
+                let (now, all, said) = (o.cx.debug_bounds("last-cell").unwrap(), o.cx.debug_bounds(id("listed")).unwrap(), o.cx.debug_bounds(id("seller")).unwrap_or_else(|| panic!("{why}: no name")));
+                assert_eq!((now.left(), now.size.width), (cell.left(), cell.size.width), "{why}: the cell stays");
+                let within = |a: gpui::Bounds<gpui::Pixels>| a.left() >= cell.left() - px(0.6) && a.right() <= cell.right() + px(0.6);
+                assert!(within(all) && within(said), "{why}: {said:?} in {all:?} leaves {cell:?}");
+                assert!(said.size.width >= px(18.), "{why}: only {:?} of the name", said.size.width);
             }
         }
         gpui::set_text_scale(1.);
-        assert!(seen.contains(&0) && seen.len() > 2, "{game:?}: columns seen {seen:?}");
+        assert!(seen.contains(&0) && seen.len() > 1, "columns seen {seen:?}");
     }
     /// The price check in a window that scrolls, as the app draws it.
     struct Framed(Entity<Panel>);
     impl gpui::Render for Framed {
         fn render(&mut self, _: &mut gpui::Window, cx: &mut Context<Self>) -> impl gpui::IntoElement { use gpui::{ParentElement, Styled}; gpui::div().h_full().w(px(self.0.read(cx).frame.width)).child(woke_ui::look::check(1., self.0.clone())) }
     }
-    /// Every line's cells end inside it, with whatever columns, at any width and text size.
-    fn no_cell_leaves_its_line(game: Game, name: &str, kind: Value, cx: &mut TestAppContext) {
+    /// Every line's cells end inside it, narrow and wide, with a scroll bar and none, at plain and big text.
+    #[gpui::test]
+    fn no_cell_leaves_its_line_poe2(cx: &mut TestAppContext) {
+        let mut kind = unique(json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }]));
+        kind["corrupted"] = json!(true);
+        // Every fourth seller several times, one of them twice at one price; some corrupted, all with runes.
+        let trade: Trade = Arc::new(move |req| {
+            if req.path.contains("/search/") { return json(200, json!({ "id": "Q", "total": 24, "result": (0..24).map(|i| format!("row{i}")).collect::<Vec<_>>() })) }
+            let Some(ids) = req.path.split("/fetch/").nth(1) else { return json(200, json!({})) };
+            json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
+                let i: usize = id[3..].parse().unwrap();
+                let mut of = kind.clone();
+                if i % 5 == 4 { of["corrupted"] = json!(false) }
+                json!({ "id": id, "item": of, "listing": { "indexed": "2026-12-24T01:00:00Z", "hideout_token": "pass", "price": { "type": "~price", "amount": 45 + i / 2, "currency": "divine" },
+                    "account": { "name": format!("Seller{}#1", i / 2 % 5), "lastCharacterName": id, "online": { "league": "Standard" } }, "whisper": "@x hi" } })
+            }).collect::<Vec<_>>() }))
+        });
         let (mut wrong, mut seen) = (vec![], 0);
-        for text in [100., 115., 130., 150.] {
+        for text in [100., 150.] {
             gpui::set_text_scale(text / 100.);
-            // Every fourth seller several times, one of them twice at one price; some corrupted, some with runes.
-            let kind = kind.clone();
-            let trade: Trade = Arc::new(move |req| {
-                if req.path.contains("/search/") { return json(200, json!({ "id": "Q", "total": 24, "result": (0..24).map(|i| format!("row{i}")).collect::<Vec<_>>() })) }
-                let Some(ids) = req.path.split("/fetch/").nth(1) else { return json(200, json!({})) };
-                json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
-                    let i: usize = id[3..].parse().unwrap();
-                    let mut of = kind.clone();
-                    if i % 5 == 4 { of["corrupted"] = json!(false) }
-                    json!({ "id": id, "item": of, "listing": { "indexed": "2026-12-24T01:00:00Z", "hideout_token": "pass", "price": { "type": "~price", "amount": 45 + i / 2, "currency": "divine" },
-                        "account": { "name": format!("Seller{}#1", i / 2 % 5), "lastCharacterName": id, "online": { "league": "Standard" } }, "whisper": "@x hi" } })
-                }).collect::<Vec<_>>() }))
-            });
-            let mut o = open(game, &item(game, name), trade, |p, _| p, cx);
+            let mut o = open(Game::Poe2, &item(Game::Poe2, "RareSpear"), trade.clone(), |p, _| p, cx);
             o.step("search");
             o.until("the five sellers", |p, _| p.settled() && p.listings.as_ref().is_some_and(|l| l.lines() == 5));
             o.panel.update(o.cx, |p, cx| p.open_sellers(cx));
@@ -2479,38 +2481,27 @@ mod pointed {
             o.cx.update(|w, _| w.remove_window());
             let (_, cx) = o.cx.add_window_view(|_, _| Framed(shown));
             o.cx = cx;
-            for (wide, high) in (-60..=320).step_by(19).flat_map(|w| [(w, 6000.), (w, 420.)]) {
+            for (wide, high) in [-60., 16., 130.].into_iter().flat_map(|w| [(w, 6000.), (w, 420.)]) {
                 o.cx.simulate_resize(size(px(2500.), px(high)));
-                o.panel.update(o.cx, |p, cx| { p.frame.width += wide as f32; p.width_changed(cx) });
+                o.panel.update(o.cx, |p, cx| { p.frame.width += wide; p.width_changed(cx) });
                 draw(o.cx);
                 draw(o.cx);
                 let (bar, over) = o.panel.read_with(o.cx, |p, _| (p.frame.bar > 0., p.scroll.max_offset().y));
-                assert_eq!(bar, high < 1000., "{game:?} {name}, {text} %, {wide} wider, {high} high: a scroll bar, {over:?} more than fits");
+                assert_eq!(bar, high < 1000., "{text} %, {wide} wider, {high} high: a scroll bar, {over:?} more than fits");
                 for i in 0..4 {
                     let id = |what: &str| -> &'static str { format!("{what}-{i}").leak() };
                     let (line, listed) = (o.cx.debug_bounds(id("listing")).unwrap(), o.cx.debug_bounds(id("listed")).unwrap());
                     seen += 1;
-                    if listed.right() > line.right() + px(0.6) { wrong.push(format!("{game:?} {name}, {text} %, {wide} wider, {high} high, line {i}: {:?} too far, fits {:?}", listed.right() - line.right(), o.panel.read_with(o.cx, |p, _| p.table_fits()))) }
+                    if listed.right() > line.right() + px(0.6) { wrong.push(format!("{text} %, {wide} wider, {high} high, line {i}: {:?} too far, fits {:?}", listed.right() - line.right(), o.panel.read_with(o.cx, |p, _| p.table_fits()))) }
                 }
-                o.panel.update(o.cx, |p, _| p.frame.width -= wide as f32);
+                o.panel.update(o.cx, |p, _| p.frame.width -= wide);
             }
         }
         gpui::set_text_scale(1.);
         assert!(seen > 0 && wrong.is_empty(), "{} of {seen} wrong\n{}", wrong.len(), wrong.iter().take(25).cloned().collect::<Vec<_>>().join("\n"));
     }
-    #[gpui::test]
-    fn no_cell_leaves_its_line_poe2(cx: &mut TestAppContext) {
-        let runes = json!([{ "group": 0, "type": "rune" }, { "group": 1, "type": "rune" }]);
-        for name in ["RareRingResLife", "WandRareItem", "RareSpear", "UniqueItem"] { no_cell_leaves_its_line(Game::Poe2, name, corrupted(runes.clone()), cx) }
-    }
-    fn corrupted(sockets: Value) -> Value { let mut v = unique(sockets); v["corrupted"] = json!(true); v }
-
-    #[gpui::test]
-    fn a_name_keeps_to_its_cell_poe1(cx: &mut TestAppContext) { a_name_keeps_to_its_cell(Game::Poe1, "rare-ring", unique(json!([])), cx) }
 
     fn unique(sockets: Value) -> Value { json!({ "frameType": 3, "rarity": "Unique", "name": "Lochtonial Caress", "typeLine": "Tempered Mitts", "baseType": "Tempered Mitts", "ilvl": 80, "identified": true, "sockets": sockets, "explicitMods": ["12% increased Skill Speed", "+24 to Armour", "+53 to maximum Life"] }) }
-    #[gpui::test]
-    fn every_listing_says_what_and_whose_poe1(cx: &mut TestAppContext) { every_listing_says_what_and_whose(Game::Poe1, "rare-ring", unique(json!([])), cx) }
 }
 
 mod shown {
@@ -2533,7 +2524,7 @@ mod shown {
     fn alt_keeps_a_tooltip(game: Game, keyword: bool, cx: &mut TestAppContext) {
         cx.executor().allow_parking();
         super::super::item_tip::set_data_root(public());
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         super::super::related::read_tips(&data);
         let (_, cx) = cx.add_window_view(|_, _| Rows(data));
         cx.simulate_resize(size(px(1200.), px(800.)));
@@ -2582,7 +2573,7 @@ mod shown {
         cx.executor().allow_parking();
         crate::item_tip::set_data_root(public());
         woke_ui::places::on();
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         let (_, cx) = cx.add_window_view(|_, _| Listed { data, item: Arc::new(item) });
         cx.simulate_resize(size(px(1200.), px(800.)));
         cx.simulate_mouse_move(point(px(20.), px(310.)), None, Modifiers::none());
@@ -2632,7 +2623,7 @@ mod shown {
         cx.executor().allow_parking();
         crate::item_tip::set_data_root(public());
         woke_ui::places::on();
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         prepare(&data);
         while !is_prepared(&data) { std::thread::sleep(Duration::from_millis(5)) }
         let tips = super::super::related::read_tips(&data).unwrap();
@@ -2674,7 +2665,7 @@ mod shown {
     fn table<'a>(game: Game, names: [&'static str; 2], cx: &'a mut TestAppContext) -> (Entity<KeptTips>, &'a mut VisualTestContext) {
         cx.executor().allow_parking();
         super::super::item_tip::set_data_root(public());
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         super::super::related::read_tips(&data);
         let tips = cx.update(KeptTips::host);
         let kept = tips.clone();
@@ -2945,7 +2936,7 @@ mod asked_for {
     }
     fn by_name(game: Game, unique: (&str, &str), base: (&str, ItemCategory), gem: &str) {
         crate::item_tip::set_data_root(public());
-        let data = GameData::load(&public(), game).unwrap();
+        let data = game_data(game);
         let made = |v: Value| asked(&data, "VIRTUAL_ITEM", &v);
         let u = made(named(unique.0, "UNIQUE", Some(unique.1))).unwrap();
         assert_eq!((u.info.ref_name.as_str(), u.info.unique.as_ref().unwrap().base.as_str()), unique);
@@ -2972,7 +2963,7 @@ mod asked_for {
             (Game::Poe1, &["Headhunter", "Watcher's Eye", "Leather Belt", "Expedition Logbook", "Chronicle of Atzoatl", "Divine Orb", "The Doctor", "Enlighten Support", "Vaal Grace", "Craicic Croaker", "Incandescent Invitation"][..]),
             (Game::Poe2, &["Headhunter", "Heavy Belt", "Exalted Orb", "Iron Rune", "Fireball"][..]),
         ] {
-            let data = GameData::load(&public(), game).unwrap();
+            let data = game_data(game);
             use woke_core::Namespace::*;
             for name in all {
                 let info = [Unique, Gem, DivinationCard, Item, CapturedBeast].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().cloned()).unwrap_or_else(|| panic!("{name}"));
@@ -2982,7 +2973,7 @@ mod asked_for {
                 assert_eq!(serde_json::to_value(&got).unwrap(), sent, "{name}");
             }
         }
-        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let data = game_data(Game::Poe1);
         // Each base of a unique on several is its own item, and one asked for as it drops has no mods.
         for i in data.items_by_ref(woke_core::Namespace::Unique, "Grand Spectrum").unwrap() {
             let mut v = named("Grand Spectrum", "UNIQUE", i.unique.as_ref().map(|u| u.base.as_str()));

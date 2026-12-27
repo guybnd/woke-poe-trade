@@ -3,13 +3,13 @@
 
 use flate2::read::GzDecoder;
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use woke_core::{Game, GameData, ParsedItem, parse};
-use woke_net::prices::book::{PriceBook, Query, Row, namespace_for_type};
+use woke_net::prices::book::{PriceBook, Query, Row};
 use woke_net::prices::history::{self, ChartRange, Point, Reading};
 use woke_net::prices::poe2::{self as poe2_prices, PriceDays};
 use woke_net::prices::trust::{self, CardChances, Category};
@@ -37,6 +37,26 @@ fn native() -> PathBuf {
 fn lines(file: &Path) -> impl Iterator<Item = String> {
     let f = File::open(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
     BufReader::new(GzDecoder::new(f)).lines().map(|l| l.expect("golden file"))
+}
+
+/// Some forty cases of each function, spread over all that were written down.
+fn some(name: &str) -> Vec<Map<String, Value>> {
+    let all: Vec<String> = lines(&native().join(format!("goldens/net/net-{name}.ndjson.gz"))).collect();
+    // {"f":"tip","i":...
+    let of = |line: &str| line.split('"').nth(3).unwrap_or("").to_string();
+    let mut there = HashMap::<String, usize>::new();
+    all.iter().for_each(|l| *there.entry(of(l)).or_default() += 1);
+    let mut seen = HashMap::<String, usize>::new();
+    all.iter()
+        .filter(|l| {
+            let f = of(l);
+            let step = there[&f].div_ceil(40);
+            let n = seen.entry(f).or_default();
+            *n += 1;
+            (*n - 1) % step == 0
+        })
+        .map(|l| serde_json::from_str(l).expect("case"))
+        .collect()
 }
 
 /// Where two answers part. Null, false and missing are one, as an absent field is there.
@@ -163,14 +183,16 @@ struct Run {
 }
 
 impl Run {
-    fn new(game: Game) -> Run {
+    /// With the items these cases ask about.
+    fn new(game: Game, cases: &[Map<String, Value>]) -> Run {
         let public = native().join("../../renderer/public");
         let data = GameData::load(&public, game).expect("game data");
         let name = if game == Game::Poe2 { "poe2" } else { "poe1" };
+        let wanted: HashSet<&str> = cases.iter().filter_map(|c| c["i"]["id"].as_str().or(c["i"].as_str())).collect();
         let mut items = HashMap::new();
         for line in lines(&native().join(format!("goldens/parser-{name}.ndjson.gz"))).skip(1) {
             let v: Value = serde_json::from_str(&line).expect("item");
-            if let Ok(item) = parse(&data, v["text"].as_str().expect("text")) {
+            if wanted.contains(v["id"].as_str().expect("id")) && let Ok(item) = parse(&data, v["text"].as_str().expect("text")) {
                 items.insert(text(&v["id"]), item);
             }
         }
@@ -546,13 +568,13 @@ fn book(i: &Value, want: &Value, poe2: bool) -> Vec<String> {
 }
 
 fn compare(game: Game, name: &str) {
-    let mut run = Run::new(game);
+    let cases = some(name);
+    let mut run = Run::new(game, &cases);
     let poe2 = game == Game::Poe2;
     // Cases, those that differ, and the first places they part, by function.
     let mut tally: BTreeMap<String, (usize, usize, BTreeMap<String, usize>)> = BTreeMap::new();
     let mut wrong = vec![];
-    for line in lines(&native().join(format!("goldens/net/net-{name}.ndjson.gz"))) {
-        let case: Map<String, Value> = serde_json::from_str(&line).expect("case");
+    for case in &cases {
         let f = text(&case["f"]);
         let mut parts = vec![];
         let want = case.get("o").cloned().unwrap_or_default();
@@ -592,4 +614,3 @@ fn poe1_as_today() {
 fn poe2_as_today() {
     compare(Game::Poe2, "poe2");
 }
-

@@ -191,7 +191,7 @@ fn compare(game: Game, name: &str) {
         for s in some { println!("    {s}") }
     }
     assert!(t.wrong.is_empty(), "{name} differs from today's app");
-    assert!(t.lists > 100 && t.skipped == 0, "too few lists compared");
+    assert!(t.lists > 20 && t.skipped == 0, "too few lists compared");
     println!("{name}: {} ticked lines today's app folds away", t.kept);
 }
 

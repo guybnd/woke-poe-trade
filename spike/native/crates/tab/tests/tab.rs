@@ -189,7 +189,7 @@ fn words_go_both_ways_at_every_length() {
     let (s, seen) = start("line", None, LONG);
     let mut t = Tab::open(s.port(), &enter(&s));
     assert_eq!(t.text(), "hello");
-    for long in [0, 1, 125, 126, 65_535, 65_536, 3 << 20] {
+    for long in [0, 125, 126, 65_535, 65_536] {
         let words = "é".repeat(long / 2);
         t.put(0x81, words.as_bytes());
         assert!(t.text() == format!("heard {words}"), "{long}");

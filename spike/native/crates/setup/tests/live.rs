@@ -3,7 +3,6 @@
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 use woke_setup::{Desk, Events, Game, Keys, Places, Setup};
 
 struct Quiet;

@@ -257,19 +257,16 @@ impl Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::{game_data, public};
     use gpui::{Entity, TestAppContext, VisualTestContext};
     use serde_json::{Value, json};
-    use std::path::PathBuf;
     use std::sync::Mutex;
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
-    use woke_core::{Game, GameData, parse};
+    use woke_core::{Game, parse};
     use woke_price::tables::Tables;
 
     const RING: &str = "Item Class: Rings\r\nRarity: Unique\r\nTwo-Stone Ring\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n";
-    fn public() -> PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().map(|p| p.join("renderer/public")).find(|p| p.is_dir()).expect("renderer/public")
-    }
     fn text(game: Game) -> String {
         if game == Game::Poe1 { return RING.into() }
         std::fs::read_to_string(public().join("../../testing/fixtures/poe2/UnidentifiedUnique.txt")).unwrap()
@@ -277,7 +274,7 @@ mod tests {
     struct Open<'a> { panel: Entity<Panel>, cx: &'a mut VisualTestContext, names: Vec<String> }
     fn open<'a>(game: Game, look: Option<ArtLook>, cx: &'a mut TestAppContext) -> Open<'a> {
         cx.executor().allow_parking();
-        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        let data = game_data(game);
         let folder = public().join("data");
         let kept = std::env::temp_dir().join(format!("woke-unid-{}", std::process::id()));
         let kit = Arc::new(Kit::new(data.clone(), Tables::load(&folder, game).unwrap(), &folder, &kept));

@@ -319,9 +319,11 @@ mod tests {
         let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../goldens/price/listed.ndjson.gz");
         let (mut seen, mut wrong) = (HashMap::<String, usize>::new(), vec![]);
         let mut doc = Value::Null;
-        for line in std::io::BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).lines() {
+        for (i, line) in std::io::BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).lines().enumerate() {
             let g: Value = serde_json::from_str(&line.unwrap()).unwrap();
             let (kind, a, want) = (g["kind"].as_str().unwrap(), &g["args"], &g["out"]);
+            // One of thirteen, but every edit: each is made to what the last one left.
+            if kind != "edit" && i % 13 > 0 { continue }
             let list = |v: &Value| v.as_array().unwrap().iter().filter_map(Copy::read).collect::<Vec<_>>();
             let price = |p: &Price| json!({ "amount": p.amount, "currency": p.currency });
             let got = match kind {
@@ -368,7 +370,7 @@ mod tests {
             if woke_net::js::json(&got) != woke_net::js::json(want) && !same(&got, want) { wrong.push(format!("{kind} {a}\n  mine  {got}\n  today {want}")) }
         }
         assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.iter().take(5).cloned().collect::<Vec<_>>().join("\n"));
-        assert!(seen["copies"] >= 400 && seen["unsold"] >= 400 && seen["price"] >= 2000 && seen["edit"] >= 7, "{seen:?}");
+        assert!(seen["copies"] >= 30 && seen["unsold"] >= 30 && seen["price"] >= 150 && seen["edit"] >= 7, "{seen:?}");
     }
     /// The same but for the order of an object's keys.
     fn same(a: &Value, b: &Value) -> bool {

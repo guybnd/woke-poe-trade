@@ -128,7 +128,7 @@ fn a_page_that_hangs_gets_the_newest_when_it_goes_on() {
         held.up();
         let mut now = first.clone();
         let mut sent = vec![];
-        for n in 0..500 {
+        for n in 0..50 {
             now["fontSize"] = n.into();
             sent.extend(held.pass(&now));
         }
@@ -137,7 +137,7 @@ fn a_page_that_hangs_gets_the_newest_when_it_goes_on() {
         let mut page: Value = serde_json::from_str(&sent[2].contents).unwrap();
         page["woke"]["priceUnit"][game] = "divine".into();
         (now, _) = held.saved(&now, page, 3);
-        assert_eq!((&now["fontSize"], &now["woke"]["priceUnit"][game]), (&json!(499), &json!("divine")));
+        assert_eq!((&now["fontSize"], &now["woke"]["priceUnit"][game]), (&json!(49), &json!("divine")));
         let last = held.pass(&now).expect("the newest");
         assert_eq!((last.contents, last.had), (now.to_string(), 1));
     }

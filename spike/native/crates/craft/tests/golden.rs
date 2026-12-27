@@ -1,4 +1,4 @@
-//! Real items of both games, each with some presses and edits, against what today's
+//! Real items of both games, one for each kind of item, press and edit, against what today's
 //! Craft says of them (goldens/craft). When a sum differs: make the goldens again with
 //! WOKE_CRAFT_FULL=<folder> and run this with it set, and it says where.
 use serde_json::{Value, json};
@@ -46,6 +46,10 @@ fn random(mut seed: i32) -> impl FnMut() -> f64 {
         (t ^ u(t, 14)) as u32 as f64 / 4294967296.
     }
 }
+
+/// All it needs of an item text that was written down.
+#[derive(serde::Deserialize)]
+struct Copied { text: String }
 
 struct World { game: Game, data: GameData, file: ModFile, extras: Extras, bases: Vec<CraftBase>, runes: Vec<BaseType> }
 #[derive(Clone)]
@@ -269,7 +273,7 @@ fn run(game: Game) {
         let got = heads(&w, h[0].as_str().unwrap(), &lines[0]["kinds"]);
         if let Err(e) = full.check(&format!("{name} {}", ["bases", "types", "actions", "omens", "runes", "pools"][k]), &got, h[1].as_str().unwrap(), h[2].as_u64().unwrap() as usize) { wrong.push(e) }
     }
-    let copies: Vec<Value> = read(&format!("parser-{}", if game == Game::Poe2 { "poe2" } else { "poe1" })).iter().skip(1).map(|l| { let v: Value = serde_json::from_str(l).unwrap(); let t = v["text"].as_str().unwrap(); json!([takes_copy(game, t), anoint_lines(t)]) }).collect();
+    let copies: Vec<Value> = read(&format!("parser-{}", if game == Game::Poe2 { "poe2" } else { "poe1" })).iter().skip(1).map(|l| { let t = serde_json::from_str::<Copied>(l).unwrap().text; json!([takes_copy(game, &t), anoint_lines(&t)]) }).collect();
     if sum(&js::json(&json!(copies))) != lines[0]["copies"] { wrong.push(format!("{name}: which copies it takes")) }
     let next = std::sync::atomic::AtomicUsize::new(1);
     let bad = std::sync::Mutex::new(wrong);

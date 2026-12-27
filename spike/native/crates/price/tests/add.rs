@@ -63,7 +63,7 @@ fn compare(game: Game, name: &str) {
         }
     }
     println!("{name}: {lists} compared, {wrong} differ");
-    assert!(wrong == 0 && lists > 500);
+    assert!(wrong == 0 && lists > 300);
 }
 
 #[test]

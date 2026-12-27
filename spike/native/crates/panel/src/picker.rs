@@ -399,8 +399,6 @@ impl Panel {
         self.picking.read().zip(self.picker()).map(|(l, f)| self.found(l, f, cx).iter().map(|m| m.0.group.clone()).collect()).unwrap_or_default()
     }
     #[cfg(test)]
-    pub(crate) fn picks_asked(&self) -> bool { self.picking.asked }
-    #[cfg(test)]
     pub(crate) fn picks_read(&self) -> bool { self.picking.read().is_some() }
     pub(crate) fn take_pick(&mut self, cx: &mut Context<Self>) {
         let key = self.picking.read().zip(self.picker()).and_then(|(l, f)| self.found(l, f, cx).into_iter().take(SHOWN).nth(self.picking.sel).map(|m| m.0.key.clone()));

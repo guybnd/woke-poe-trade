@@ -1,6 +1,5 @@
 //! The client against a stand-in site and a clock the tests move.
 
-use woke_settings::played::Played;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -8,9 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_net::client::{Clock, Search};
 use woke_net::http::{Headers, Request, Response, Transport};
-use woke_net::prices::book::Query;
 use woke_net::prices::history::{History, NinjaItem};
-use woke_net::prices::store::Prices;
 use woke_net::prices::unid::{Next, Quote, Quotes};
 use woke_net::prices::units::Rates;
 use woke_net::prices::worth::Worth;
@@ -248,8 +245,6 @@ fn a_replaced_bulk_search_is_not_sent() {
     // An app's own search waits instead of failing.
     assert!(client.bulk(q("d"), true).wait().is_ok());
 }
-
-const BLOB: &str = r#"{"currencyOverviews":[{"type":"Currency","lines":[{"name":"Divine Orb","chaos":180,"graph":[0,1,2,2,3,4,5]}]}],"itemOverviews":[]}"#;
 
 #[test]
 fn daily_history_is_asked_for_once_a_day() {

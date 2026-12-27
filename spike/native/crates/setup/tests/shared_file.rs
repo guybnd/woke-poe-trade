@@ -31,6 +31,8 @@ fn their_save(file: &Path, exclude: &str) {
     std::fs::rename(tmp, file).unwrap();
 }
 
+const ROUNDS: usize = 60;
+
 #[test]
 fn neither_undoes_the_other() {
     // Also from a file of an older version, whose first read writes it.
@@ -54,7 +56,7 @@ fn neither_undoes_the_other() {
         let theirs = {
             let (done, now, file) = (done.clone(), now.clone(), file.clone());
             move || {
-                for i in 0..1500 {
+                for i in 0..ROUNDS {
                     their_save(&file, &i.to_string());
                     assert_eq!(now()["poe2StashExclude"], json!([i.to_string()]), "theirs was undone");
                 }
@@ -62,7 +64,7 @@ fn neither_undoes_the_other() {
             }
         };
         let ours = move || {
-            for i in 0..1500 {
+            for i in 0..ROUNDS {
                 a.change_prefs(&json!({ "autoUpdate": i % 2 == 0, "updateWhilePlaying": i % 3 == 0 })).unwrap();
                 let p = now();
                 assert_eq!((&p["autoUpdate"], &p["updateWhilePlaying"]), (&json!(i % 2 == 0), &json!(i % 3 == 0)), "ours was undone");
@@ -75,7 +77,7 @@ fn neither_undoes_the_other() {
         }
         both.into_iter().for_each(|t| t.join().unwrap());
         let p: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-        assert_eq!((&p["poe2StashExclude"], &p["autoUpdate"], &p["stashSignedIn"]), (&json!(["1499"]), &json!(false), &json!(true)));
+        assert_eq!((&p["poe2StashExclude"], &p["autoUpdate"], &p["stashSignedIn"]), (&json!([(ROUNDS - 1).to_string()]), &json!(false), &json!(true)));
         let _ = std::fs::remove_dir_all(kept);
     }
 }

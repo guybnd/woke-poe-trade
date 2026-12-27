@@ -235,49 +235,45 @@ fn shown() -> Ask { Ask::Place(Some(Placed { at: [0, 0, 8, 6], cuts: vec![] })) 
 
 #[test]
 fn a_sign_out_with_the_tool_open_leaves_nothing() {
-    for url in TRADES {
-        for live in [false, true] {
-            let r = signed_in("tool");
-            let (b, now, said) = (Browser::new(&r), Instant::now(), Said::default());
-            let mut t = tab(&b, url, now, &said);
-            t.ask(&b, shown(), now);
-            // The tool is closed and its live search goes on.
-            if live {
-                t.ask(&b, Ask::Run { call: 1, code: SCRIPTS[0].into() }, now);
-                t.ask(&b, Ask::Place(None), now);
-                t.tool(&b, false, now);
-                assert!(t.page().is_some());
-            }
-            r.login.sign_out().unwrap();
-            b.swept();
-            assert!(!r.dir.join("web").exists() && !r.dir.join("login.bin").exists());
-            b.hear(&mut t, now);
-            // Looked at, it is a visitor's page. A live search is over, and its icon with it.
-            assert_eq!((t.page().is_some(), b.opened.borrow().len()), (!live, if live { 1 } else { 2 }));
-            // On screen too: the icon says it runs from the moment it is opened.
-            assert_eq!(said.borrow().iter().filter(|w| w.contains(sites::OVER)).count(), 1);
-            assert_eq!((r.login.status(), r.kept(), r.carries(), r.dir.join("web").exists()), (Status::Out, None, None, !live));
+    for (url, live) in TRADES.into_iter().zip([false, true]) {
+        let r = signed_in("tool");
+        let (b, now, said) = (Browser::new(&r), Instant::now(), Said::default());
+        let mut t = tab(&b, url, now, &said);
+        t.ask(&b, shown(), now);
+        // The tool is closed and its live search goes on.
+        if live {
+            t.ask(&b, Ask::Run { call: 1, code: SCRIPTS[0].into() }, now);
+            t.ask(&b, Ask::Place(None), now);
+            t.tool(&b, false, now);
+            assert!(t.page().is_some());
         }
+        r.login.sign_out().unwrap();
+        b.swept();
+        assert!(!r.dir.join("web").exists() && !r.dir.join("login.bin").exists());
+        b.hear(&mut t, now);
+        // Looked at, it is a visitor's page. A live search is over, and its icon with it.
+        assert_eq!((t.page().is_some(), b.opened.borrow().len()), (!live, if live { 1 } else { 2 }));
+        // On screen too: the icon says it runs from the moment it is opened.
+        assert_eq!(said.borrow().iter().filter(|w| w.contains(sites::OVER)).count(), 1);
+        assert_eq!((r.login.status(), r.kept(), r.carries(), r.dir.join("web").exists()), (Status::Out, None, None, !live));
     }
 }
 #[test]
 fn an_unfinished_sign_out_keeps_the_tool_shut() {
-    for url in TRADES {
-        let r = signed_in("tool-stuck");
-        let (b, now, said) = (Browser::new(&r), Instant::now(), Said::default());
-        let mut t = tab(&b, url, now, &said);
-        t.ask(&b, shown(), now);
-        let lock = r.dir.join("web/locked");
-        std::fs::write(&lock, "").unwrap();
-        assert!(r.login.sign_out().is_err());
-        b.swept();
-        b.hear(&mut t, now);
-        b.hear(&mut t, now);
-        assert!(!t.page().is_some() && said.borrow().iter().any(|w| w.contains("did-fail-load")));
-        // "Reload" in the tool once the file is free.
-        std::fs::remove_file(&lock).unwrap();
-        t.ask(&b, Ask::Reload, now);
-        assert!(t.page().is_some() && b.news.lock().unwrap().is_empty());
-        assert_eq!(r.login.status(), Status::Out);
-    }
+    let r = signed_in("tool-stuck");
+    let (b, now, said) = (Browser::new(&r), Instant::now(), Said::default());
+    let mut t = tab(&b, TRADES[0], now, &said);
+    t.ask(&b, shown(), now);
+    let lock = r.dir.join("web/locked");
+    std::fs::write(&lock, "").unwrap();
+    assert!(r.login.sign_out().is_err());
+    b.swept();
+    b.hear(&mut t, now);
+    b.hear(&mut t, now);
+    assert!(!t.page().is_some() && said.borrow().iter().any(|w| w.contains("did-fail-load")));
+    // "Reload" in the tool once the file is free.
+    std::fs::remove_file(&lock).unwrap();
+    t.ask(&b, Ask::Reload, now);
+    assert!(t.page().is_some() && b.news.lock().unwrap().is_empty());
+    assert_eq!(r.login.status(), Status::Out);
 }

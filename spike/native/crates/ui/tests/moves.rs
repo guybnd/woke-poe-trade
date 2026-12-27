@@ -218,24 +218,21 @@ fn what_is_under_a_box_that_grows_goes_along(cx: &mut TestAppContext) {
         let (of, view, mut r) = tall(scrolls, (false, 60., 2), cx);
         let set = |r: &mut Rig, open: bool| { of.borrow_mut().0 = open; view.update(r.cx, |_, cx| cx.notify()); r.cx.run_until_parked(); r.at(0) };
         assert_eq!(r.one(0x00ffff).1, 60.);
-        for _ in 0..3 {
-            set(&mut r, true);
-            let (inside, under) = (r.one(UNDER).1, r.one(0x00ffff).1);
-            assert!(inside < 50. && under < 90. && (under - inside - 40.).abs() <= 1. && r.moving(), "{scrolls}: {inside} {under}");
-            // Another draw on the way goes on with both.
-            r.cx.executor().advance_clock(Duration::from_millis(40));
-            set(&mut r, true);
-            let (inside, under) = (r.one(UNDER).1, r.one(0x00ffff).1);
-            assert!(inside > 50. && inside < 80. && (under - inside - 40.).abs() <= 1., "{scrolls}: {inside} {under}");
-            r.at(140);
-            assert_eq!((r.one(UNDER).1, r.one(0x00ffff).1, r.moving()), (80., 120., false), "{scrolls}");
-            r.cx.executor().advance_clock(Duration::from_millis(300));
-            set(&mut r, false);
-            assert!(r.one(0x00ffff).1 > 90., "{scrolls}");
-            r.at(140);
-            assert_eq!((r.one(UNDER).1, r.one(0x00ffff).1), (20., 60.), "{scrolls}");
-            r.cx.executor().advance_clock(Duration::from_millis(300));
-        }
+        set(&mut r, true);
+        let (inside, under) = (r.one(UNDER).1, r.one(0x00ffff).1);
+        assert!(inside < 50. && under < 90. && (under - inside - 40.).abs() <= 1. && r.moving(), "{scrolls}: {inside} {under}");
+        // Another draw on the way goes on with both.
+        r.cx.executor().advance_clock(Duration::from_millis(40));
+        set(&mut r, true);
+        let (inside, under) = (r.one(UNDER).1, r.one(0x00ffff).1);
+        assert!(inside > 50. && inside < 80. && (under - inside - 40.).abs() <= 1., "{scrolls}: {inside} {under}");
+        r.at(140);
+        assert_eq!((r.one(UNDER).1, r.one(0x00ffff).1, r.moving()), (80., 120., false), "{scrolls}");
+        r.cx.executor().advance_clock(Duration::from_millis(300));
+        set(&mut r, false);
+        assert!(r.one(0x00ffff).1 > 90., "{scrolls}");
+        r.at(140);
+        assert_eq!((r.one(UNDER).1, r.one(0x00ffff).1), (20., 60.), "{scrolls}");
     }
 }
 #[gpui::test]

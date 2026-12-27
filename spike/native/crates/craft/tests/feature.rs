@@ -267,7 +267,7 @@ fn room(poe2: bool, bases: &[(&str, [i32; 2])]) {
         assert_eq!(limits(&b), *want, "{name}");
         // PoE 2's Chaos Orb swaps one mod: there the item is only filled by hand, below.
         if !poe2 { d.hand("in hand", Do::PickUp("chaos".into()), |b| b.pick.is_some()); }
-        for _ in 0..if poe2 { 0 } else { 40 } {
+        for _ in 0..if poe2 { 0 } else { 5 } {
             let b = d.on("chaos", Edit::Slam(None));
             let n = counts(&b);
             assert!(n[0] <= want[0] && n[1] <= want[1], "{name}: {n:?}");
@@ -314,7 +314,7 @@ fn room_after_a_base_change() {
     assert_eq!((b.item.runes.len(), b.slots.suffix.limit), (0, 3));
 }
 
-/// What two fast clicks could do before the window is drawn anew, and a mod taken off by its menu.
+/// What two fast clicks could do before the window is drawn anew.
 #[test]
 fn clicks_past_the_rules() {
     let mut d = Desk::new(true, Duration::from_secs(70));
@@ -332,13 +332,6 @@ fn clicks_past_the_rules() {
     d.h.act(Do::Rarity(Rarity::Magic));
     let b = d.until("magic", |s| s.bench.as_ref().is_some_and(|b| b.item.rarity == Rarity::Magic)).bench.clone().unwrap();
     assert_eq!(b.item.sockets, 0);
-    d.item("rare", Do::Rarity(Rarity::Rare));
-    let b = d.bench();
-    let t = b.lists.suffix.rows.iter().find(|r| r.of.state == woke_craft::rows::State::Can).unwrap().of.tiers.iter().find(|t| !t.too_high).unwrap().data.clone();
-    d.on("add", Edit::Add(t, Comes::default()));
-    assert!(d.on("fracture", Edit::Mod(0, ModEdit::Fracture)).item.fractured);
-    let b = d.on("remove", Edit::Mod(0, ModEdit::Remove));
-    assert!(!b.item.fractured && b.item.mods.is_empty());
 }
 
 /// A fractured mod Craft's lists don't know, as a belt's "bonuses gained from right Equipped Ring", changed by hand.

@@ -256,18 +256,3 @@ fn empty_label(f: &StatFilter) -> String {
     let label = label.replacen('1', &n.to_string(), 1);
     if label.ends_with("Modifier") { label + "s" } else { label + "es" }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn show(parts: &[(String, Part)]) -> String {
-        parts.iter().map(|(t, p)| match p {
-            Part::Plain => t.clone(),
-            Part::Word(w) => format!("[{w:?}:{t}]"),
-            Part::Roll => format!("<{t}>"),
-            Part::Range => format!("{{{t}}}"),
-        }).collect()
-    }
-
-}

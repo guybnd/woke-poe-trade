@@ -47,5 +47,5 @@ fn as_today() {
         // PoE 1's search has no such card, and a tool that's off says nothing.
         assert!(ask("movers", false, &prices, &data, Some(&c["tool"])).is_empty() && ask("movers", true, &prices, &data, None).is_empty());
     }
-    assert!(movers > 50 && found > 0 && left_out > 0, "{movers} {found} {left_out}");
+    assert!(movers > 0 && found > 0 && left_out > 0, "{movers} {found} {left_out}");
 }

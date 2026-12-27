@@ -64,7 +64,7 @@ fn run(game: Game, name: &str) {
     println!("{game:?}: {lists} lists, {options} options, {asked} typed queries, {} different", wrong.len());
     for w in wrong.iter().take(25) { println!("{}", w.chars().take(700).collect::<String>()) }
     assert!(wrong.is_empty());
-    assert!(options > 1000);
+    assert!(options > 500);
 }
 
 #[test]

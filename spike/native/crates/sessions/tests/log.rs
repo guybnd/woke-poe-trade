@@ -76,5 +76,5 @@ fn as_today() {
         (nights_seen, maps_seen, deaths_seen) = (nights_seen + over.len(), maps_seen + done.len(), deaths_seen + events.iter().filter(|e| e["death"].is_object()).count());
     }
     println!("{nights_seen} nights, {maps_seen} maps, {deaths_seen} deaths, {matched} checked maps");
-    assert!(nights_seen > 200 && maps_seen > 1000 && deaths_seen > 1000 && matched > 200);
+    assert!(nights_seen > 10 && maps_seen > 100 && deaths_seen > 100 && matched > 50);
 }

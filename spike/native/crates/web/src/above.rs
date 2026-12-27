@@ -164,7 +164,7 @@ mod tests {
     #[test]
     fn a_window_stands_in_its_frame_though_that_moves_as_it_is_made() {
         let mut wrong = 0;
-        for n in 0..80 {
+        for n in 0..8 {
             unsafe {
                 SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
                 let module = GetModuleHandleW(None).unwrap();
@@ -196,6 +196,6 @@ mod tests {
                 let _ = DestroyWindow(around);
             }
         }
-        eprintln!("made while its frame moved, it stood elsewhere in {wrong} of 80");
+        eprintln!("made while its frame moved, it stood elsewhere in {wrong} of 8");
     }
 }

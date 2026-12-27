@@ -82,8 +82,3 @@ impl Unid {
         format!("This {} is unidentified. Which unique is it?", self.item.info.name)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-}

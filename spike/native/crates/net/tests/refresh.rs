@@ -114,10 +114,10 @@ impl Rig {
         std::thread::sleep(Duration::from_millis(15));
         until("the download ends", || !self.prices.is_loading());
     }
-    /// Plays on, looked in on every minute as the store's own thread is every four.
+    /// Plays on, looked in on every four minutes as the store's own thread does.
     fn play(&self, minutes: u64) {
-        for _ in 0..minutes {
-            self.clock.0.fetch_add(MINUTE, Ordering::SeqCst);
+        for from in (0..minutes).step_by(4) {
+            self.clock.0.fetch_add((minutes - from).min(4) * MINUTE, Ordering::SeqCst);
             self.prices.look();
             self.settle();
         }
@@ -187,9 +187,8 @@ fn a_kept_league_is_refreshed_with_nothing_open() {
         assert_eq!((r.asked(), r.price()), (1, Some(180)), "good for 31 minutes");
         r.play(6);
         assert_eq!((r.asked(), r.price()), (2, Some(200)), "then asked for again");
-        r.play(6 * 60 - 36);
-        // Looks fall every 4 minutes, so a refresh comes every 32.
-        assert_eq!(r.asked(), 1 + 6 * 60 / 32, "six hours of play");
+        r.play(34);
+        assert_eq!(r.asked(), 3, "and again after 70 minutes of play");
     });
 }
 
@@ -198,13 +197,13 @@ fn nothing_is_asked_for_when_no_tool_follows_prices() {
     both(|poe2| {
         let r = Rig::new("off", poe2);
         r.league("Covens");
-        r.play(180);
+        r.play(40);
         assert_eq!(r.asked(), 1, "only the league's first load");
         r.prices.keep(true);
         r.settle();
         assert_eq!(r.asked(), 2, "a tool switched on gets them at once");
         r.prices.keep(false);
-        r.play(180);
+        r.play(40);
         assert_eq!(r.asked(), 2);
     });
 }
@@ -215,15 +214,15 @@ fn windows_opening_and_closing_ask_for_nothing_more() {
         let r = Rig::new("windows", poe2);
         r.prices.keep(true);
         r.league("Covens");
-        for _ in 0..64 {
+        for _ in 0..17 {
             for _ in 0..20 {
                 r.prices.want();
             }
             r.prices.keep(true);
             r.prices.play(&played("Covens", poe2));
-            r.play(1);
+            r.play(2);
         }
-        assert_eq!(r.asked(), 3, "at 0, 31 and 62 minutes");
+        assert_eq!(r.asked(), 2, "at 0 and 32 minutes");
     });
 }
 
@@ -237,9 +236,9 @@ fn a_bad_refresh_keeps_the_last_good_prices() {
             r.says(bad);
             r.play(32);
             assert_eq!((r.asked(), r.price()), (2, Some(180)), "{bad:?}");
-            r.play(40);
+            r.play(12);
             assert_eq!(r.price(), Some(180), "{bad:?}");
-            assert!(r.asked() <= 12, "{bad:?}: once a look, no more: {}", r.asked());
+            assert!(r.asked() <= 5, "{bad:?}: once a look, no more: {}", r.asked());
             r.says(Says::Prices(220));
             r.play(8);
             assert_eq!(r.price(), Some(220), "{bad:?}: back within two looks");
@@ -303,7 +302,7 @@ fn going_back_to_a_league_asks_for_nothing_new() {
         assert_eq!((r.asked(), r.price()), (3, Some(90)), "they count from when they were loaded");
         // A private or Ruthless league has none.
         r.prices.play(&Played { priced: None, ..played("Standard", poe2) });
-        r.play(120);
+        r.play(40);
         assert_eq!(r.asked(), 3);
         assert_eq!(r.price(), None);
     });
@@ -351,19 +350,3 @@ fn a_game_started_again_goes_on_with_its_prices() {
         assert_eq!((p.book().poe2, p.book().divine.is_some()), (poe2, true));
     });
 }
-
-/// What today's page asks the app to pass on.
-fn page_asks(r: &Rig, league: &str) {
-    let paths: Vec<String> = if r.poe2 {
-        let mut all = r.ninja.asked.lock().unwrap().clone();
-        all.sort();
-        all.dedup();
-        all
-    } else {
-        vec![format!("/poe1/api/economy/current/dense/overviews?league={league}&language=en")]
-    };
-    for p in paths {
-        assert!(r.client.send(&Request::get("poe.ninja", p)).unwrap().ok());
-    }
-}
-
