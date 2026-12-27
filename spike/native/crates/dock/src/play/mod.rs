@@ -71,6 +71,8 @@ pub enum PlayEvent {
     Undo(Own),
     /// For the page whose icon it is.
     Page(Value),
+    /// The app starts again, on the update that waits.
+    Restart,
     /// The loot filter: "level" with its number, "auto", "reload" and so on.
     Filter(String, String),
 }
@@ -313,7 +315,10 @@ impl Core {
     pub fn game(&mut self, game: Game) {
         self.world.facts = Facts::of(game);
         self.world.zone = Zone::default();
+        // An update is of the app, whatever the game: nobody tells of it again.
+        let update = self.tools.iter().position(|t| t.id() == tools::update::ID).map(|i| self.tools.swap_remove(i));
         self.tools = tools::all();
+        if let Some(u) = update { self.tools.retain(|t| t.id() != u.id()); self.tools.push(u) }
         (self.told_held, self.told_lines) = (HashMap::new(), HashMap::new());
         for i in 0..self.given.len() { self.make(i) }
         self.page.clear();
@@ -738,7 +743,7 @@ impl Core {
         let s = self.world.settings.borrow();
         s.book().modules.iter().find(|m| m.id == own && self.world.facts.modules.contains(&m.id)).map(|m| (m.id.clone(), m.name.clone()))
     }
-    pub fn name(&self, id: Id) -> String { self.world.facts.icons.get(id).filter(|_| id != "pob-builds").map(|i| i.name.clone()).or_else(|| self.look(id).map(|l| l.title.clone())).unwrap_or_default() }
+    pub fn name(&self, id: Id) -> String { if id == tools::update::ID { return "App update".into() } self.world.facts.icons.get(id).filter(|_| id != "pob-builds").map(|i| i.name.clone()).or_else(|| self.look(id).map(|l| l.title.clone())).unwrap_or_default() }
     pub fn dismiss(&mut self, id: Id, how: For) {
         self.close();
         let Some(title) = self.look(id).map(|l| l.title.clone()) else { return };

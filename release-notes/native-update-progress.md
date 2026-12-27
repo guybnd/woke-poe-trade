@@ -1,0 +1,1 @@
+- Updates: while an update downloads, an icon among the ones over your game shows how far it is, and once it's here that icon is the button that restarts the app on the new version. Settings, Install & updates shows the percentage too.
