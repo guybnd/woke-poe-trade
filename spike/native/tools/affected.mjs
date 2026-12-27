@@ -227,7 +227,7 @@ export function picked (argv, all, was) {
   const at = c => execFileSync('git', ['show', `${c}:${PREFIX}Cargo.lock`], { cwd: native, encoding: 'utf8', maxBuffer: 1 << 28 })
   const since = (files, base) => files.includes(PREFIX + 'Cargo.lock') ? newVersions(at(base), argv.includes('--commit') ? at(argv[argv.indexOf('--commit') + 1]) : fs.readFileSync(path.join(native, 'Cargo.lock'), 'utf8')) : undefined
   const outside = since(files, base), a = affected(files, all, outside)
-  const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was) : new Set()
+  const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was, Object.keys(all)) : new Set()
   return { files, a, outside, done }
 }
 

@@ -35,10 +35,12 @@ export function remember (cwd, was, modules) { if (was === sum(cwd)) fs.appendFi
 /**
  * The modules whose tests passed and would give the same again: nothing they are built from or read is different now.
  * `reached`: the modules that a change of these files can reach, from the files as they were then.
+ * `every`: the names of all modules. Where all that a change picks has passed, a module it didn't pick is as it is on the
+ * release branch, so it counts too, until something reaches it.
  */
-export function still (cwd, reached, now = sum(cwd)) {
+export function still (cwd, reached, now = sum(cwd), every = []) {
   const ok = new Set()
-  for (const { tree, modules } of all(cwd).filter(p => p.modules).slice(0, 20)) {
+  for (const { tree, modules = every } of all(cwd).slice(0, 20)) {
     let files
     try { files = tree === now ? [] : git(cwd, ['diff', '--name-only', tree, now]).split('\n').filter(Boolean) } catch { continue }
     const hit = files.length ? reached(files, tree) : []
