@@ -106,6 +106,34 @@ const filter = part('filter-first-save', 60, "The loot filter's key opens its wi
   await p.overlay(false)
 }, { covers: [] })
 
+/**
+ * At rest: ms of processor time in ten seconds, and MB of memory of its own, all processes of the app together. Measured on
+ * GitHub's machines (see README.md) with room above it. Raise one only for something that is worth it to a player.
+ */
+export const REST = { ms: 60, mb: 100 }
+/** The app's line of a stretch at rest, by `WOKE_WAKES` (crates/app/src/wakes.rs), or null. By cycles: Windows' own clock counts in steps of 15.6 ms. */
+export const atRest = line => { const m = /app: wakes in (\d+) s: \d+ ms, by cycles ([\d.]+) \((.*)$/.exec(line ?? ''); return m && { seconds: +m[1], ms: +m[2], by: m[3] } }
+const idle = part('idle-over-the-game', 60, 'With the price check and the loot filter used and shut, the app sits still over the game: in ten seconds it takes next to no processor time, and its memory is within its limit.', "Animations, and memory that grows over hours. Nor how much a tool takes while it's open.", async (p, finds, ctx, s) => {
+  await p.overlay(false)
+  await p.act('move 5 5')
+  if (!await p.front()) throw new NotReached("the game isn't in front")
+  const lines = () => s.log.filter(l => atRest(l)), from = lines().length
+  // The stretch that is under way began before this. One with too much is looked at once more: waste goes on, a slow moment doesn't.
+  let rest = null
+  for (const n of [2, 3]) {
+    if (!await p.wait(() => lines().length >= from + n, 25000, 500)) throw new NotReached("the app didn't write what it took")
+    rest = atRest(lines()[from + n - 1])
+    finds.note(`at rest it took ${rest.ms} ms in ${rest.seconds} s`)
+    if (rest.ms <= REST.ms) break
+  }
+  finds.check(`it takes ${REST.ms} ms or less in ${rest.seconds} s`, rest.ms <= REST.ms, `${rest.ms} ms: ${rest.by}`)
+  const mb = Number((await p.act('memory')).split(' ')[1])
+  if (!(mb > 0)) throw new NotReached('no memory was read')
+  finds.note(`at rest it holds ${mb} MB`)
+  finds.check(`it holds ${REST.mb} MB or less`, mb <= REST.mb, `${mb} MB`)
+  finds.check('and the game is still in front', await p.front())
+}, { covers: [] })
+
 // Last: its picture stays the game's from then on.
 const scan = part('scan-key-from-the-start', 30, "A scan that is on and was never used has its key: Essence scan in PoE 1, Expedition Solver in PoE 2. The key reads what the game shows, and the game doesn't get it.", 'What is read off a picture: the tests of crates/screen and crates/reads.', async (p, finds, ctx, s) => {
   const { type, key, topic, prop, png, mouse } = SCAN[ctx.game], screens = path.join(ctx.repo, 'testing/fixtures/screens')
@@ -131,8 +159,8 @@ export default [{
   name: 'tools', page: true, start: 60000,
   // Every answer is a saved one, so a check may search by itself, as a player's does.
   open: start(({ game }) => ({
-    run: 'check', title: `Woke tools ${game}`, saved: true, change: c => settings(c, game), env: { WOKE_NO_SEARCH: undefined },
+    run: 'check', title: `Woke tools ${game}`, saved: true, change: c => settings(c, game), env: { WOKE_NO_SEARCH: undefined, WOKE_WAKES: '10' },
     before: kept => fs.mkdirSync(gameFolder(kept, game), { recursive: true })
   })),
-  parts: [check, filter, scan]
+  parts: [check, filter, idle, scan]
 }]

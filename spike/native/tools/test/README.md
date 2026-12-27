@@ -122,6 +122,18 @@ tests of the runner and of the parts play nothing on the screen (some are for Li
 
 ## What the app costs at rest
 
+The part `idle-over-the-game` holds the app to it: with its windows used and shut, it sits still over the game for ten seconds.
+Over 60 ms of processor time or 100 MB of memory of its own, with all it started, the part fails. Those limits
+(`REST` in `parts/tools.mjs`) come from two GitHub machines on 27 December 2026, both games:
+
+| | processor time in 10 s | memory |
+|---|---|---|
+| after the price check and the loot filter were used, 4 times | 14 to 20 ms | 55 to 64 MB |
+| freshly started, nothing used: so it is when the part is played by name, 18 times | 6 to 7 ms | 40 to 44 MB |
+| the same with an app made to waste: 2 ms of every 50, and 60 MB | 402 to 406 ms | 101 to 104 MB, fails |
+
+It doesn't cover animations, or memory that grows over hours. A higher limit needs new figures here.
+
 `cost` reads any program from outside, by Windows' own figure:
 
     cargo build --release -p woke-app --example cost

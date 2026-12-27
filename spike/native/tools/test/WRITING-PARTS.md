@@ -14,7 +14,7 @@ What the script does and how it's run: `README.md`. A small whole part to copy f
 | `stops.mjs` | the guard, first in every run |
 | `game.mjs` | the game and its keys: the price check's key, the clipboard, who has the keyboard, a hung overlay. PoE 1. The long ones are `named` |
 | `basics.mjs` | a second start, the overlay, a site in a tool, an offer in the game's log, falling over, and the other game. PoE 2, then PoE 1 |
-| `tools.mjs` | the price check's window, the first save of the loot filter, and a scan key that reads the screen. One start a game |
+| `tools.mjs` | the price check's window, the first save of the loot filter, what the app takes at rest, and a scan key that reads the screen. One start a game |
 | `settings-page.mjs`, `windows.mjs` | No parts: the pages of Settings, and tools a player has had for a while |
 | `library-window.mjs`, `site-page.mjs` | No parts: the Regex library's window, and a made-up page at a real site's address |
 | `trades-read.mjs` | No parts: reads a tool's window, and the offers on Trades' card |

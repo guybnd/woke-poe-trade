@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import areas from './parts/tools.mjs'
+import areas, { REST, atRest } from './parts/tools.mjs'
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url)), PLACE = [100, 100, 20, 20]
 const WHOLE = `# WOKE-LOOT-FILTER-EDITOR\n${'Show\n'.repeat(1001)}Show # $type->woke->rest $tier->unknown\n\tSetBackgroundColor 100 0 100 255\n`
@@ -32,7 +32,7 @@ function made (game, how, kept) {
   }
   const p = {
     wait: async (what, ms) => { for (const end = Date.now() + Math.min(ms, 60); ;) { const v = await what(); if (v || Date.now() > end) return v; await new Promise(resolve => setTimeout(resolve, 10)) } },
-    act: async line => { if (line === 'clip') return clip; if (line.startsWith('clip ')) clip = line.slice(5); return 'true' },
+    act: async line => { if (line === 'clip') return clip; if (line.startsWith('clip ')) clip = line.slice(5); return line === 'memory' ? `900 ${how === 'holds-much' ? REST.mb + 1 : REST.mb}` : 'true' },
     item: async name => assert.ok(fs.existsSync(path.join(repo, 'testing/fixtures', name)), name),
     key: async k => { assert.ok(keys[k], `the key ${k}`); keys[k]() }, tap: async (_, name) => { assert.ok(places[name], name); taps[name]() },
     front: async () => front, overlay: async on => { front = !on }, got: async () => { const all = got.join(' '); got = []; return all },
@@ -47,15 +47,25 @@ async function played (id, game, how = '') {
   const kept = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-tools-')), checks = []
   try {
     const p = made(game, how, kept), one = areas[0].parts.find(q => q.id === id)
-    await one.run({ player: p, kept }, { check: (name, ok) => { checks.push({ name, ok: !!ok }); return !!ok }, note: n => { checks.notes = [...checks.notes ?? [], n] } }, { game, repo, screen: { w: 2560, h: 1440, dpi: 144 } })
+    // A line more each time it's looked at. The first is of what came before, and one slow moment is let go.
+    const took = [REST.ms * 9, REST.ms * 9, how === 'never-rests' ? REST.ms + 1 : 4], lines = []
+    const s = { player: p, kept, get log () { lines.push(`  app: wakes in 10 s: 31 ms, by cycles ${took[Math.min(lines.length, 2)]} (app 31/4.0; threads: main 0/1.0); nothing woke`); return [...lines] } }
+    await one.run(s, { check: (name, ok) => { checks.push({ name, ok: !!ok }); return !!ok }, note: n => { checks.notes = [...checks.notes ?? [], n] } }, { game, repo, screen: { w: 2560, h: 1440, dpi: 144 } })
     return checks
   } finally { fs.rmSync(kept, { recursive: true, force: true }) }
 }
 const WRONG = {
   'price-check-window': [['keeps-clipboard', /clipboard is as it was/], ['no-listings', /listings come/], ['copies-other', /only the copy/], ['unpinned', /window stays/], ['pin-stays', /pin key again/]],
   'filter-first-save': [['half', /writes the whole filter/], ['types-early', /nothing is typed before/], ['twice', /typed, once/]],
+  'idle-over-the-game': [['never-rests', /ms or less/], ['holds-much', /MB or less/]],
   'scan-key-from-the-start': [['no-entry', /entry is saved/], ['deaf', /reads the screen.*not the game's/]]
 }
+test('the line of a rest is read as the app writes it', () => {
+  const by = fs.readFileSync(path.join(repo, 'spike/native/crates/app/src/wakes.rs'), 'utf8')
+  assert.ok(by.includes('"wakes in {} s: {:.0} ms, by cycles {:.1} ({}; threads: {}); {}"'))
+  assert.deepEqual({ ...atRest('   9.00    app: wakes in 10 s: 31 ms, by cycles 4.2 (app 31/4.2; threads: main 0/1.0); nothing woke') }, { seconds: 10, ms: 4.2, by: 'app 31/4.2; threads: main 0/1.0); nothing woke' })
+  assert.equal(atRest('app: ready'), null)
+})
 describe('the tools on the real screen', { concurrency: 16 }, () => {
   test('every part is tried here', () => assert.deepEqual(areas.flatMap(a => a.parts.map(p => p.id)), Object.keys(WRONG)))
   for (const [id, all] of Object.entries(WRONG)) {

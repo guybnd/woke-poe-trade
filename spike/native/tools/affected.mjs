@@ -39,8 +39,8 @@ export const SHOWS = {
 
 /** The on-screen parts (tools/test, by name) that show what only real Windows can show of a module. Most need none. */
 export const PARTS = {
-  app: ['overlay-and-check', 'alt-see-through', 'hung-open', 'refused-by-windows', 'other-game'],
-  background: ['second-start', 'crash'],
+  app: ['overlay-and-check', 'idle-over-the-game', 'alt-see-through', 'hung-open', 'refused-by-windows', 'other-game'],
+  background: ['second-start', 'crash', 'idle-over-the-game'],
   desktop: ['item-keys', 'game-typing', 'other-program'],
   dock: ['dock-mouse'],
   'filter-ui': ['filter-first-save'],
