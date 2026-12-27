@@ -13,7 +13,7 @@ up() { local d=$PWD; while [ "$d" != / ]; do d=$(dirname "$d"); [ -e "$d/$1" ] &
 found=$(up rust/env.sh); TOOLS=${LOOK_TOOLS:-${found%/env.sh}}
 [ -f "$TOOLS/env.sh" ] && . "$TOOLS/env.sh"
 X=$TOOLS/x11/usr
-export PATH=$PATH:$X/bin LD_LIBRARY_PATH=$X/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+export PYTHONDONTWRITEBYTECODE=1 PATH=$PATH:$X/bin LD_LIBRARY_PATH=$X/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 export WOKE_NATIVE_DATA=$(readlink -f ../../renderer/public) WOKE_NATIVE_ASSETS=${WOKE_NATIVE_ASSETS:-$PWD/out/assets}
 export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}
 HEAVY=$(command -v heavy || up heavy)
