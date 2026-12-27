@@ -91,6 +91,18 @@ impl<F: Feature> Cx<F> {
     }
     /// The same for what `tool` reads. Nothing happens when there is none.
     pub fn change_tool(&self, kind: &str, f: impl FnOnce(&mut Value)) { self.change(|v| if let Some(w) = self.tool_in(v, kind) { f(w) }) }
+    /// The same for what a player sets on a tool's card, where its window may never have been opened: with no entry
+    /// it gets the one its window would begin with.
+    pub fn set_tool(&self, kind: &str, f: impl FnOnce(&mut Value)) {
+        self.change(|v| {
+            if self.tool_in(v, kind).is_none() {
+                let mut all = woke_settings::Settings::new(self.played.game, v.take());
+                all.place(kind);
+                *v = all.value;
+            }
+            if let Some(w) = self.tool_in(v, kind) { f(w) }
+        })
+    }
     /// What `tool` reads, in the settings that `change` has at hand: for a change of more than that.
     pub fn tool_in<'a>(&self, settings: &'a mut Value, kind: &str) -> Option<&'a mut Value> { let is = self.is_it(kind); settings["widgets"].as_array_mut()?.iter_mut().find(|w| is(w)) }
 

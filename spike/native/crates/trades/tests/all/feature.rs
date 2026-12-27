@@ -174,6 +174,30 @@ fn history_stays_folded_or_open_as_in_the_app_before() {
 }
 
 #[test]
+fn history_opens_on_the_card_of_one_who_never_opened_the_window() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let app: Arc<Fake> = Arc::default();
+        *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [{ "wmId": 1, "wmType": "menu" }] }));
+        let all = Features::new(app.clone(), Played::new(g, "Mirage"));
+        let h = all.add(|| Trades::new(Around::new(now())));
+        all.settings(&|_| true);
+        let r = Run { app: app.clone(), all, h, at: [0; 2], game: g };
+        assert!(!r.until("up", |s| s.sales_read).history_open);
+        for open in [true, false] {
+            r.h.act(Do::HistoryOpen(open));
+            let end = Instant::now() + Duration::from_secs(60);
+            while app.settings()["widgets"][1]["historyOpen"] != open { assert!(Instant::now() < end, "{g:?}: not kept"); std::thread::sleep(Duration::from_millis(5)) }
+            r.all.settings(&|_| true);
+            r.until("folded or open", |s| s.history_open == open);
+        }
+        // One entry, and its window stays shut.
+        let kept = app.settings();
+        assert_eq!((kept["widgets"].as_array().unwrap().len(), &kept["widgets"][1]["wmType"], &kept["widgets"][1]["wmWants"]), (2, &json!(KIND), &json!("hide")));
+        r.stop();
+    }
+}
+
+#[test]
 fn a_restart_reads_the_log_and_the_files() {
     let g = Game::Poe2;
     let mut r = run(g, Arc::default());
