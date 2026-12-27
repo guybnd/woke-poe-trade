@@ -47,7 +47,7 @@ export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = c
     note(cwd, 'build', from, from + all, { waited: Math.max(0, all - (there?.ms ?? all)), command: 'check on the devbox' })
     if (to && there) keepPictures(got, path.join(to, there.platform), say)
     say(`${code ? 'FAILED' : 'Fine'} on the devbox: ${Math.round(all / 1000)} s in all.`)
-    if (!code && args.includes('--joined')) remember(cwd, was)
+    if (!code && args.includes('--joined') && !args.includes('--linux')) remember(cwd, was)
     return code ? 1 : 0
   } finally { fs.rmSync(got, { recursive: true, force: true }) }
 }

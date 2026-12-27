@@ -20,7 +20,9 @@ import { passed, remember, sum } from './passed.mjs'
 import { keep, lines, note, now } from './times.mjs'
 import { onGithub } from './github.mjs'
 import { devbox, onDevbox } from './devbox.mjs'
-import { affected, changedFiles, modules, needsWindows } from './affected.mjs'
+import { madeFrom } from './dock-data.mjs'
+import { runScriptTests } from './script-tests.mjs'
+import { affected, changedFiles, modules, onWindows } from './affected.mjs'
 
 const TARGET = 'native-release-prep'
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -28,12 +30,12 @@ const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 /** What turn.mjs ends with when it didn't build: the game is open, or its patience was over. */
 const BUSY = [3, 4]
 const here = () => spawnSync('node', ['tools/turn.mjs', '--short', '--patience', '2', '--no-wait', 'node', 'tools/affected.mjs', '--run', '--profile', 'quick', '--base', `origin/${TARGET}`], { cwd: native, stdio: 'inherit' }).status
-const check = theirs => { const box = devbox(native), code = box && !box.host ? 3 : here(); if (!BUSY.includes(code)) return code; const { files } = changedFiles(['--base', theirs]), there = needsWindows(files, affected(files, modules()).tests) ? 3 : onDevbox(native, { args: ['--joined'], onto: theirs }); return there === 3 ? onGithub(native, { args: ['--joined'], onto: theirs }) : there }
+const check = theirs => { const box = devbox(native), { files } = changedFiles(['--base', theirs]), code = (box && !box.host) || madeFrom(files) ? 3 : here(); if (!BUSY.includes(code)) return code; if (onWindows(files, affected(files, modules()).tests).length) return spawnSync(process.execPath, ['tools/check.mjs', '--both', '--joined', '--onto', theirs], { cwd: native, stdio: 'inherit' }).status ?? 1; const there = onDevbox(native, { args: ['--joined'], onto: theirs }); return there === 3 ? onGithub(native, { args: ['--joined'], onto: theirs }) : there }
 
-const reaches = files => { const a = affected(files, modules()); return a.everything || a.tests.length + a.check.length > 0 || files.some(f => f.endsWith('Cargo.lock')) }
+const reaches = files => { const a = affected(files, modules()); return a.everything || a.tests.length + a.check.length > 0 || madeFrom(files) || files.some(f => f.endsWith('Cargo.lock')) }
 
-/** `test`: 0 when the tests passed, for the test of this. */
-export function join (cwd, { dry = false, test = check, reaches, say = console.log } = {}) {
+/** `test`: 0 when the tests passed, for the test of this. `scripts`: the same for the script tests, by the files that changed. */
+export function join (cwd, { dry = false, test = check, scripts = () => 0, reaches, say = console.log } = {}) {
   const began = Date.now()
   const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const ok = (...a) => { try { git(...a); return true } catch { return false } }
@@ -51,8 +53,9 @@ export function join (cwd, { dry = false, test = check, reaches, say = console.l
       const files = git('diff', '--name-only', '--diff-filter=U'); ok('merge', '--abort')
       return say(`STOPPED: conflicts in\n  ${files.replaceAll('\n', '\n  ')}\nNothing was changed. Merge origin/${TARGET} by hand, then start this again.`), 1
     }
-    const was = sum(cwd)
-    if (reaches && !reaches(git('diff', '--name-only', theirs, 'HEAD').split('\n').filter(Boolean))) say('Nothing here that a test could notice.')
+    const was = sum(cwd), files = git('diff', '--name-only', theirs, 'HEAD').split('\n').filter(Boolean)
+    if (scripts(files)) return say('STOPPED: a script test failed on the joined code (see above). Nothing was pushed.'), 1
+    if (reaches && !reaches(files)) say('Nothing here that a test could notice.')
     else if (passed(cwd, was, reaches)) say('What the tests need passed them already.')
     else {
       const code = test(theirs)
@@ -79,4 +82,4 @@ export function join (cwd, { dry = false, test = check, reaches, say = console.l
   return say('STOPPED: the release branch moved three times. Start this again.'), 1
 }
 
-if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = join(native, { dry: process.argv.includes('--try'), reaches })
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) process.exitCode = join(native, { dry: process.argv.includes('--try'), scripts: runScriptTests, reaches })
