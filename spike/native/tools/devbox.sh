@@ -7,9 +7,15 @@ work=$1 name=$2 commit=$3 base=$4; shift 4
 repo=$work/native-checks
 exec 3>&1 1>&2
 trap 'git -C $repo update-ref -d refs/checks/$name; rm -f /tmp/check-$name.*' EXIT
+# Stopped on the laptop, it stops here too: else it would hold its folder, and the memory it asked for, to the end.
+trap 'exit 143' TERM
+me=$$ up=$PPID; [ $up -gt 1 ] && ( while kill -0 $me 2> /dev/null; do kill -0 $up 2> /dev/null || kill -TERM -- -$me; sleep 2; done ) &
 turn () { exec 9> "$1.lock"; flock -n 9 || { echo "Another check has the devbox: this one is next."; flock 9; }; }
+# A short check may use the whole machine; long compiles there take 4 (lane.sh).
+export CARGO_BUILD_JOBS=14
 . $work/rust/env.sh
-export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json WOKE_NATIVE_KEPT=$work/native-kept WOKE_HEAVY=short CARGO_PROFILE_QUICK_DEBUG=false CARGO_TERM_COLOR=never
+# The answers the tests compare with were recorded in this time zone.
+export TZ=Australia/Sydney VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json WOKE_NATIVE_KEPT=$work/native-kept WOKE_HEAVY=short CARGO_PROFILE_QUICK_DEBUG=false CARGO_TERM_COLOR=never
 
 compiles () {
   turn $repo
@@ -19,7 +25,7 @@ compiles () {
   $work/heavy --gb 5 cargo check --workspace --all-targets --keep-going --target x86_64-pc-windows-gnullvm > /tmp/check-$name.windows 2>&1
 }
 from=$(date +%s)
-( compiles; echo "$? $(( $(date +%s) - from ))" > /tmp/check-$name.code ) &
+( compiles; echo "$? $(( $(date +%s) - from ))" > /tmp/check-$name.code ) & compiling=$!
 
 for here in $work/native-tests $work/native-tests-2; do exec 9> $here.lock; flock -n 9 && break; done || { here=$work/native-tests; turn $here; }
 [ -d $here ] || git -C $repo worktree add -q --detach $here "$commit"
@@ -29,7 +35,7 @@ if [ ! -d out/assets/fonts ] || ! cmp -s $here/renderer/package-lock.json out/as
 fi
 WOKE_CHECK_AWAY=1 $work/heavy --gb 6 node tools/check.mjs --base "$base" --no-check "$@"
 code=$?
-wait
+wait $compiling
 read -r windows took < /tmp/check-$name.code
 if [ "$windows" = 0 ]; then echo "  windows  $(printf %5d "$took") s  the whole app and all tests compile"
 else

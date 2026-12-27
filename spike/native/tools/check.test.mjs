@@ -4,12 +4,17 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { changedPictures, errors, programs } from './check.mjs'
+import { changedPictures, errors, inTurn, programs } from './check.mjs'
 
 test('only test programs are run, and the module they belong to is known', () => {
   const a = (test, executable, kind) => JSON.stringify({ reason: 'compiler-artifact', profile: { test }, executable, manifest_path: path.join('crates', 'panel', 'Cargo.toml'), target: { name: 'woke_panel', kind: [kind] } })
   const got = programs([a(false, null, 'lib'), a(true, 'x.exe', 'lib'), a(true, 'y.exe', 'test'), '   Compiling woke-panel', JSON.stringify({ reason: 'build-finished' })])
   assert.deepEqual(got.map(p => [p.file, p.lib, p.dir]), [['x.exe', true, path.join('crates', 'panel')], ['y.exe', false, path.join('crates', 'panel')]])
+})
+test('no more programs at once than allowed, and the answers in the order asked', async () => {
+  let now = 0, most = 0
+  const got = await inTurn([30, 5, 20, 1, 10], 2, async ms => { most = Math.max(most, ++now); await new Promise(resolve => setTimeout(resolve, ms)); now--; return ms * 2 })
+  assert.deepEqual([got, most], [[60, 10, 40, 2, 20], 2])
 })
 test('of a failed build only the errors are shown', () => {
   const said = ['   Compiling a', 'warning: unused', ' --> a.rs', '', 'error[E0308]: mismatched types', ' --> b.rs:3:1', '  | long', '', 'error: could not compile', '']
