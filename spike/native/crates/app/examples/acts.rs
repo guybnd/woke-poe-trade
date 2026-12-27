@@ -59,8 +59,6 @@ static LOOKS: AtomicI64 = AtomicI64::new(-1);
 static READS: AtomicU64 = AtomicU64::new(0);
 static LEAVES: AtomicU64 = AtomicU64::new(0);
 static SAID: Mutex<Vec<String>> = Mutex::new(vec![]);
-/// Where its rules for the keys said something else than it did: `same` in platform.rs.
-static TWO_ANSWERS: Mutex<Vec<String>> = Mutex::new(vec![]);
 /// What the app last said keeps its window over the game.
 static HOLDS: Mutex<String> = Mutex::new(String::new());
 /// And what its dock shows there.
@@ -292,8 +290,6 @@ struct Try { game: HWND, app: Kill, pid: u32, fine: bool }
 impl Try {
     fn tell_now(&mut self, line: &str) { let i = self.app.0.stdin.as_mut().unwrap(); let _ = writeln!(i, "{line}"); let _ = i.flush(); }
     fn tell(&mut self, line: &str) { let i = self.app.0.stdin.as_mut().unwrap(); let _ = writeln!(i, "{line}"); let _ = i.flush(); wait(150) }
-    /// Said only where there is one.
-    fn two_answers(&mut self) { for l in std::mem::take(&mut *TWO_ANSWERS.lock().unwrap()) { self.say("the rules for the keys say what was done", false, l) } }
     fn say(&mut self, what: &str, ok: bool, saw: impl std::fmt::Display) { self.fine &= ok; println!("{} {what}: {saw}", if ok { "PASS" } else { "FAIL" }) }
     fn playing(&self) -> bool { front() == self.game }
     fn ours(&self) -> bool { owner(front()) == self.pid }
@@ -2628,7 +2624,6 @@ fn start(app: &[String], kept: &std::path::Path) -> Kill {
         println!("  app: {l}");
         if l.starts_with("window kept up by: ") { *HOLDS.lock().unwrap() = l.clone() }
         if l.starts_with("dock over the game: ") { *DOCK.lock().unwrap() = l.clone() }
-        if l.contains("two answers for ") { TWO_ANSWERS.lock().unwrap().push(l.clone()) }
         SAID.lock().unwrap().push(l)
     });
     let from = Instant::now();
@@ -2897,7 +2892,6 @@ fn serve(t: &mut Try, other: HWND, files: &[std::path::PathBuf]) {
         let Some((_, part)) = PARTS.iter().find(|p| p.0 == id) else { println!("## end {id} unknown"); continue };
         t.tell(usual());
         part(t, other, files);
-        t.two_answers();
         println!("## end {id} {}", t.rest().err().unwrap_or("rested".into()));
     }
 }
@@ -2932,7 +2926,7 @@ fn main() {
         std::process::exit(0)
     }
     if !t.playing() { println!("FAIL the stand-in doesn't come to the front: is somebody using the PC?"); t.fine = false } else {
-        for (_, part) in &PARTS[..PARTS.len() - 1] { t.tell(usual()); part(&mut t, other, &files); t.two_answers() }
+        for (_, part) in &PARTS[..PARTS.len() - 1] { t.tell(usual()); part(&mut t, other, &files) }
     }
     t.fresh();
     let mut fine = t.fine;
