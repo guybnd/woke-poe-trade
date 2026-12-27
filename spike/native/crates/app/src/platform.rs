@@ -40,7 +40,7 @@ use windows::Win32::UI::Input::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::PCWSTR;
 pub use woke_settings::{Action, Shortcut};
-use woke_desktop::{answers::{self, Beat, Look, Opening}, front::{self, Before, Last}, lifted::{End, Lifted}, meaning, quick, snip, through::Through, turns::Turns};
+use woke_desktop::{answers::{self, Beat, Look, Opening}, front::{self, Before, Last}, keyboard, lifted::{End, Lifted}, meaning, quick, snip, through::Through, turns::Turns};
 use woke_pages::Said;
 use woke_web::above;
 use woke_settings::keys::RESCUE;
@@ -1460,26 +1460,30 @@ fn on_foreground() {
     if snipping(is_game, is_overlay, was_game, was_open || with(|s| s.typing)) { return }
     used(fg);
     if fg != 0 && !is_game && !is_overlay && process_of(hwnd(fg)) != std::process::id() && lock(&OPENING).left() { not_opened(false) }
-    // Nobody has it, or not yet: the game was the last, and stays that until a window
-    // has it. Its hotkeys are the way back, see `game_from_nobody`.
-    let (kept, asked) = with(|s| (s.kept, s.asked_front.is_some()));
-    // Windows may tell of the game once more right after it refused the overlay.
-    if is_game && front::told_again(kept, asked) { return place() }
-    // Asked for, and the one to have it hasn't taken it yet: this is about the one before.
-    if fg == 0 && (COMES.load(Ordering::SeqCst) || LEAVING.load(Ordering::SeqCst)) { return place() }
-    if fg == 0 && (was_game || kept) && !unsafe { IsIconic(hwnd(game)) }.as_bool() { return place() }
-    if kept { with(|s| s.kept = false); if !is_game { unregister() } }
+    let (was, now) = with(|s| (
+        front::Seen { game: was_game, open: was_open, kept: s.kept, typing: s.typing },
+        keyboard::Moment {
+            front: if fg == 0 { front::Front::Nobody } else if is_game { front::Front::Game } else if is_overlay { front::Front::Ours } else { front::Front::Other },
+            overlay: fg == overlay,
+            boxed: s.touch.typing(),
+            asked: s.asked_front.is_some(),
+            coming: COMES.load(Ordering::SeqCst) || LEAVING.load(Ordering::SeqCst),
+            minimised: unsafe { IsIconic(hwnd(game)) }.as_bool(),
+        },
+    ));
+    let turn = keyboard::turn(was, now);
+    // The game's hotkeys stay on, the way back with nobody in front: see `game_from_nobody`.
+    let Some(is) = turn else { return place() };
+    if was.kept { with(|s| s.kept = false); if !is_game { unregister() } }
     escape_as_kept();
     // The overlay covers the whole game: in front, it would take their clicks. It may still be on its
     // way up: then `Cmd::Lift` follows.
     if fg == overlay {
         above::lift(&friends);
     }
-    // In front for a box on the dock: that doesn't open it.
-    let typing = fg == overlay && overlay != 0 && !was_open && with(|s| s.touch.typing());
-    let was_typing = with(|s| std::mem::replace(&mut s.typing, typing));
-    let open = is_overlay && !typing;
-    if is_game == was_game && open == was_open && typing == was_typing { place(); return }
+    let (open, was_typing) = (is.open, was.typing);
+    with(|s| s.typing = is.typing);
+    if is == (front::Seen { kept: false, ..was }) { return place() }
     with(|s| { s.game_active = is_game; s.open = open });
     // By a click on a window of ours beside it, with no opening of its own.
     if open && !was_open { *lock(&OPENED) = Some(Instant::now()); with(|s| s.before.opens(was_game || was_typing)) }
@@ -1506,9 +1510,7 @@ fn on_foreground() {
     place();
     // Which window took the keyboard, and when, is what tells why a hotkey wasn't heard.
     log(format!("another one in front: {}", in_front()));
-    // For the rest of the app the game was in front all along.
-    if typing || was_typing && is_game { return }
-    emit(Event::Focus { game: is_game, overlay: open });
+    if keyboard::is_told(was, is) { emit(Event::Focus { game: is_game, overlay: open }) }
 }
 
 /// The overlay has the keyboard, for the window's own thread.
