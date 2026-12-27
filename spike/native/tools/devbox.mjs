@@ -9,6 +9,7 @@ import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { keepPictures } from './github.mjs'
+import { unpack } from './parcel.mjs'
 import { note } from './times.mjs'
 import { sum } from './passed.mjs'
 
@@ -34,7 +35,7 @@ export const reach = box => ['-i', box.key, '-o', 'IdentitiesOnly=yes', '-o', 'B
 /** Has devbox.sh go through these files there. What it packs is in `to`. Its code, or null when it can't be reached. */
 function send (cwd, { args, to, onto, box, say }) {
   const git = (a, env = {}) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }).trim()
-  const how = reach(box), [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'bash'] : process.platform === 'linux' ? ['setsid', '--wait', 'bash'] : ['bash']
+  const how = reach(box), [shell, ...via] = box.host ? ['ssh', ...how, box.host, 'WOKE_FAR=1 bash'] : process.platform === 'linux' ? ['setsid', '--wait', 'bash'] : ['bash']
   onto ??= git(['merge-base', 'origin/native-release-prep', 'HEAD'])
   const was = sum(cwd)
   const commit = git(['commit-tree', was, '-p', onto, '-m', 'Check'])
@@ -63,7 +64,7 @@ export function onDevbox (cwd, { args = [], to, onto, box = devbox(cwd), say = c
     const packed = path.join(got, 'pictures.tar'), code = send(cwd, { args, to: packed, onto, box, say })
     if (code === null) return 3
     if (code === 255) return say('The devbox went away while it checked. Nothing is known.'), 3
-    if (fs.statSync(packed).size) { spawnSync('tar', ['-xf', 'pictures.tar'], { cwd: got }); fs.rmSync(packed) }
+    if (fs.statSync(packed).size) { if (box.host) { try { unpack(fs.readFileSync(packed), got) } catch { say('The pictures did not arrive whole.') } } else spawnSync('tar', ['-xf', 'pictures.tar'], { cwd: got }); fs.rmSync(packed) }
     let there
     try { there = JSON.parse(fs.readFileSync(path.join(got, 'check.json'), 'utf8')) } catch {}
     const all = Date.now() - from
