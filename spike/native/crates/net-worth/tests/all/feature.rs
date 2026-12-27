@@ -802,7 +802,10 @@ fn synced(league: &str, at: i64, items: Value) -> Value { json!({ "version": 1, 
 fn again(app: &Fake, h: &Handle<NetWorth>) -> Arc<State> {
     h.act(Do::Shown(false));
     rests(app);
+    let woke = app.clocks.load(SeqCst);
     h.act(Do::Shown(true));
+    // On a busy PC it may not have begun yet, and that looks like rest.
+    until("it wakes and has a total", h, |s| app.clocks.load(SeqCst) > woke && s.two.is_some());
     rests(app);
     h.state().unwrap()
 }
