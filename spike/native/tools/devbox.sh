@@ -9,7 +9,7 @@ exec 3>&1 1>&2
 trap 'git -C $repo update-ref -d refs/checks/$name; rm -f /tmp/check-$name.*' EXIT
 turn () { exec 9> "$1.lock"; flock -n 9 || { echo "Another check has the devbox: this one is next."; flock 9; }; }
 . $work/rust/env.sh
-export WOKE_NATIVE_KEPT=$work/native-kept WOKE_HEAVY=short CARGO_PROFILE_QUICK_DEBUG=false CARGO_TERM_COLOR=never
+export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json WOKE_NATIVE_KEPT=$work/native-kept WOKE_HEAVY=short CARGO_PROFILE_QUICK_DEBUG=false CARGO_TERM_COLOR=never
 
 compiles () {
   turn $repo

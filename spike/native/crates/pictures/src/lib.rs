@@ -61,12 +61,22 @@ fn end(failed: usize) -> ! {
 #[cfg(not(target_os = "linux"))]
 const TOGETHER: usize = 8;
 
+/// The app's own way to the internet is Windows' only.
+#[cfg(not(windows))]
+struct Curl;
+#[cfg(not(windows))]
+impl woke_net::http::Transport for Curl {
+    fn send(&self, r: &woke_net::http::Request) -> Result<woke_net::http::Response, String> {
+        let got = std::process::Command::new("curl").args(["-sf", "--max-time", "8", "--", &format!("https://{}{}", r.host, r.path)]).output().map_err(|e| e.to_string())?;
+        Ok(woke_net::http::Response { status: if got.status.success() { 200 } else { 404 }, body: got.stdout, ..Default::default() })
+    }
+}
 /// Art comes from testing/fixtures/icons, else from what was kept, else once from the game's picture site, as in the app.
 fn art(at: &Places) {
     #[cfg(windows)]
     let http = woke_net::http::WinHttp::new("woke pictures").ok().map(|h| std::sync::Arc::new(h) as std::sync::Arc<dyn woke_net::http::Transport>);
     #[cfg(not(windows))]
-    let http = None;
+    let http = Some(std::sync::Arc::new(Curl) as std::sync::Arc<dyn woke_net::http::Transport>);
     let (icons, kept) = (at.fixtures.join("icons"), Pictures { dir: at.kept.join("pictures"), http });
     woke_ui::art::set_fetch(move |url| {
         READING.fetch_add(1, SeqCst);
@@ -160,7 +170,8 @@ pub fn draw(at: Places, shots: Vec<Shot>) {
         let mut still = Still::default();
         for _ in 0..ROUNDS {
             cx.run_until_parked();
-            cx.update(|cx| win.update(cx, |_, w, cx| again(w, cx))).unwrap();
+            // Not the handle that knows the view: it holds it, and drawing needs it too.
+            cx.update(|cx| AnyWindowHandle::from(win).update(cx, |_, w, cx| again(w, cx))).unwrap();
             if still.is() { break }
             cx.advance_clock(ROUND);
             if READING.load(SeqCst) > 0 { std::thread::sleep(ROUND) }
