@@ -49,17 +49,43 @@ fn listen(w: &mut Window) {
     if BOX.with_borrow(|b| b.is_none()) { return }
     let at = |p: Point<Pixels>| json!([f32::from(p.x), f32::from(p.y)]);
     let button = |b: MouseButton| match b { MouseButton::Left => 0, MouseButton::Right => 1, MouseButton::Middle => 2, _ => 3 };
-    w.on_mouse_event(move |e: &MouseDownEvent, phase, w, _| if phase.capture() { note(json!({ "down": at(e.position), "button": button(e.button), "count": e.click_count, "mods": mods(&e.modifiers) }), w) });
-    w.on_mouse_event(move |e: &MouseUpEvent, phase, w, _| if phase.capture() { note(json!({ "up": at(e.position), "button": button(e.button), "count": e.click_count, "mods": mods(&e.modifiers) }), w) });
+    w.on_mouse_event(move |e: &MouseDownEvent, phase, w, _| if phase.capture() { note_at(e.position, json!({ "down": at(e.position), "button": button(e.button), "count": e.click_count, "mods": mods(&e.modifiers) }), w) });
+    w.on_mouse_event(move |e: &MouseUpEvent, phase, w, _| if phase.capture() { note_at(e.position, json!({ "up": at(e.position), "button": button(e.button), "count": e.click_count, "mods": mods(&e.modifiers) }), w) });
     // Only a drag: where the mouse went otherwise does nothing that stays.
-    w.on_mouse_event(move |e: &MouseMoveEvent, phase, w, _| if phase.capture() && let Some(b) = e.pressed_button { note(json!({ "drag": at(e.position), "button": button(b) }), w) });
+    w.on_mouse_event(move |e: &MouseMoveEvent, phase, w, _| if phase.capture() && let Some(b) = e.pressed_button { note_at(e.position, json!({ "drag": at(e.position), "button": button(b) }), w) });
     w.on_mouse_event(move |e: &ScrollEvent, phase, w, _| if phase.capture() {
         let (lines, by) = match e.delta { ScrollDelta::Lines(p) => (true, [p.x, p.y]), ScrollDelta::Pixels(p) => (false, [f32::from(p.x), f32::from(p.y)]) };
-        note(json!({ "scroll": at(e.position), "lines": lines, "by": by, "mods": mods(&e.modifiers) }), w)
+        note_at(e.position, json!({ "scroll": at(e.position), "lines": lines, "by": by, "mods": mods(&e.modifiers) }), w)
     });
 }
 fn mods(m: &Modifiers) -> Value { json!([m.control, m.alt, m.shift]) }
 fn mods_of(v: &Value) -> Modifiers { Modifiers { control: v[0] == true, alt: v[1] == true, shift: v[2] == true, ..Default::default() } }
+/// The smallest thing with a name at `p`: `{"in": its name, "nth" of that name, "from": its corner}`.
+fn named(p: Point<Pixels>, scale: f32) -> Option<Value> {
+    let (x, y) = (f32::from(p.x) * scale, f32::from(p.y) * scale);
+    WHERE.with_borrow(|all| {
+        let all: Vec<_> = all.iter().flatten().collect();
+        let at = |i: &usize| all[*i].1.map(|v| v as f32);
+        let n = (0..all.len()).filter(|i| { let [l, t, w, h] = at(i); x >= l && y >= t && x < l + w && y < t + h }).min_by_key(|i| { let [_, _, w, h] = at(i); (w * h) as u64 })?;
+        let ([l, t, ..], name) = (at(&n), &all[n].0);
+        Some(json!({ "in": name, "nth": all[..n].iter().filter(|p| p.0 == *name).count(), "from": [(x - l) / scale, (y - t) / scale] }))
+    })
+}
+/// What was done, at where its thing is now. None: that isn't there.
+fn moved_with(e: &Value, scale: f32) -> Option<Value> {
+    let Some(name) = e["on"]["in"].as_str() else { return Some(e.clone()) };
+    let nth = e["on"]["nth"].as_u64().unwrap_or(0) as usize;
+    let [l, t, w, h] = WHERE.with_borrow(|all| all.iter().flatten().filter(|p| p.0 == name).nth(nth).map(|p| p.1.map(|v| v as f32 / scale)))?;
+    let from = |i: usize, most: f32| (e["on"]["from"][i].as_f64().unwrap_or(0.) as f32).min(most - 1.).max(0.);
+    let mut e = e.clone();
+    for k in ["down", "up", "drag", "scroll"] { if e.get(k).is_some() { e[k] = json!([l + from(0, w), t + from(1, h)]) } }
+    Some(e)
+}
+/// Notes what was done at `p`.
+fn note_at(p: Point<Pixels>, mut what: Value, w: &Window) {
+    if let Some(on) = named(p, w.scale_factor()) { what["on"] = on }
+    note(what, w)
+}
 fn note(what: Value, w: &Window) {
     DID.with_borrow_mut(|all| {
         // Many turns of the wheel in one place are one, and of a drag only the way it took lately.
@@ -176,7 +202,8 @@ pub fn open(title: String, size: Size<Pixels>, cx: &mut App, make: impl FnOnce(&
     let named = title.clone();
     let opened = cx.open_window(WindowOptions {
         window_bounds: Some(bounds), focus, show: pic.is_none(),
-        titlebar: Some(TitlebarOptions { title: Some(title.into()), ..Default::default() }), ..Default::default()
+        kind: if pic.is_some() { WindowKind::PopUp } else { WindowKind::Normal },
+        titlebar: pic.is_none().then(|| TitlebarOptions { title: Some(title.into()), ..Default::default() }), ..Default::default()
     }, move |w, cx| { let stage = make(w, cx); cx.new(|_| stage) });
     // The one that started this is gone, so nobody would ever close it.
     if folder.is_some() { std::thread::spawn(|| { let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink()); std::process::exit(0) }); }
@@ -184,13 +211,26 @@ pub fn open(title: String, size: Size<Pixels>, cx: &mut App, make: impl FnOnce(&
         let stage = opened.await.unwrap_or_else(|e| panic!("no window: {e}"));
         let win: AnyWindowHandle = stage.into();
         #[cfg(windows)]
-        if let Some(file) = pic { std::process::exit(pictured(win, &file, cx).await) }
+        if let Some(file) = pic { std::process::exit(pictured(win, size, &file, cx).await) }
         #[cfg(not(windows))]
         let _ = pic;
         let Some(folder) = folder else { return };
         settled(win, 40, cx).await;
         let did = before.map(|b| b["did"].as_array().cloned().unwrap_or_default()).unwrap_or_default();
-        for e in &did { let _ = win.update(cx, |_, w, cx| again(e, w, cx)); drawn(win, cx).await }
+        // What a tool reads first may take a while; what an edit took out never comes.
+        let end = Instant::now() + Duration::from_secs(3);
+        for e in &did {
+            let now = loop {
+                let now = win.update(cx, |_, w, _| moved_with(e, w.scale_factor())).ok().flatten();
+                if now.is_some() || Instant::now() > end { break now }
+                drawn(win, cx).await;
+            };
+            match now {
+                Some(e) => { let _ = win.update(cx, |_, w, cx| again(&e, w, cx)); }
+                None => if e.get("up").is_none() { println!("Not done again, it isn't there now: {}", e["on"]["in"]) }
+            }
+            drawn(win, cx).await
+        }
         if !did.is_empty() { settled(win, 40, cx).await; }
         // From here on it's noted. What was done again is what there was.
         DID.set(did);
@@ -231,12 +271,18 @@ pub fn open(title: String, size: Size<Pixels>, cx: &mut App, make: impl FnOnce(&
 #[cfg(windows)]
 async fn shot(win: AnyWindowHandle, file: &Path, rest: u64, cx: &mut AsyncApp) -> Result<(), String> {
     let p = settled(win, rest, cx).await.ok_or("no picture")?;
+    // Nothing drawn would pass for a picture.
+    if p.pixels().all(|x| x == p.get_pixel(0, 0)) { return Err(format!("{}: nothing is drawn, {}x{}", file.display(), p.width(), p.height())) }
     p.save(file).map_err(|e| format!("{}: {e}", file.display()))?;
     println!("{} {}x{}", file.display(), p.width(), p.height());
     Ok(())
 }
 #[cfg(windows)]
-async fn pictured(win: AnyWindowHandle, file: &Path, cx: &mut AsyncApp) -> i32 {
+async fn pictured(win: AnyWindowHandle, size: Size<Pixels>, file: &Path, cx: &mut AsyncApp) -> i32 {
+    // Never shown, a window has no size of its own yet.
+    let _ = win.update(cx, |_, w, _| w.resize(size));
+    let end = Instant::now() + Duration::from_secs(5);
+    while win.update(cx, |_, w, _| w.viewport_size().width < size.width - px(1.)).unwrap_or(false) && Instant::now() < end { cx.background_executor().timer(Duration::from_millis(10)).await }
     let words: Vec<String> = std::env::var("LOOK_DO").ok().and_then(|w| serde_json::from_str(&w).ok()).unwrap_or_default();
     let went = match work(win, &words, cx).await { Ok(()) => shot(win, file, 250, cx).await, e => e };
     went.map_or_else(|e| { eprintln!("{e}"); 1 }, |_| 0)
