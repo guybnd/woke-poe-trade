@@ -5,7 +5,7 @@
 //   node tools/preview.mjs do <do>                                        works the open one
 //   node tools/preview.mjs shot <file.png>                                its picture now
 //   node tools/preview.mjs stop
-//   node tools/preview.mjs see <folder>                                 the one open on the devbox, in this PC's browser
+//   node tools/preview.mjs see [folder]                                 the one open on the devbox, in this PC's browser
 //
 // <do>: click <what>, right <what>, hover <what>, scroll <what> <lines>, key <key>, type <text>, one after the other.
 // <what> is a name or a word in the window, or a place in its picture ("200,100").
@@ -268,9 +268,8 @@ async function main ([what, ...rest]) {
     const { see, devbox } = await import('./preview-see.mjs')
     const there = devbox(above)
     if (!there) throw new Wrong('Which machine? Put in WOKE_DEVBOX the path of a script that runs its argument there.')
-    if (!rest[0]) throw new Wrong('see <the folder there>, for example ~/work/native-lane-1')
     const { url, ended } = await see(there, rest[0])
-    console.log(`The window open in ${rest[0]}: ${url}\nOnly this computer can open that address. End this program to close it.`)
+    console.log(`Open this in a browser: ${url}\nOnly this computer can. Ctrl+C here ends it; the thread's preview stays open.`)
     process.exitCode = await ended
     return
   }
