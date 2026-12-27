@@ -46,12 +46,17 @@ pub struct Store {
     set: Mutex<MapMods>,
     tell: OnceLock<Tell>,
     folds: Mutex<BTreeMap<String, bool>>,
+    /// How many a seller has at least to count as a bulk one.
+    bulk: Mutex<u32>,
     waystone: OnceLock<Option<WaystoneMods>>,
     /// Every map mod: PoE 1's, PoE 2's.
     lists: [OnceLock<Option<Arc<Catalog>>>; 2],
     remnants: OnceLock<Option<Remnants>>,
     vaults: OnceLock<Vaults>,
 }
+const BULK_FILE: &str = "bulk-least.json";
+const BULK_LEAST: u32 = 5;
+const BULK_RANGE: (u32, u32) = (2, 50);
 const BROUGHT: &str = "map-mods-brought";
 fn bytes(file: PathBuf) -> Vec<u8> { std::fs::read(file).unwrap_or_default() }
 
@@ -60,6 +65,7 @@ impl Store {
         Store {
             set: Mutex::default(), tell: OnceLock::new(),
             folds: Mutex::new(serde_json::from_slice(&bytes(kept.join("folds.json"))).unwrap_or_default()),
+            bulk: Mutex::new(serde_json::from_slice::<u32>(&bytes(kept.join(BULK_FILE))).map_or(BULK_LEAST, |n| n.clamp(BULK_RANGE.0, BULK_RANGE.1))),
             kept: kept.into(), data: data.into(), waystone: OnceLock::new(), lists: Default::default(), remnants: OnceLock::new(), vaults: OnceLock::new(),
         }
     }
@@ -97,6 +103,14 @@ impl Store {
         if let Some(tell) = self.tell.get() { tell(was, set.clone()) }
         out
     }
+    pub(crate) fn bulk_least(&self) -> u32 { *lock(&self.bulk) }
+    /// True: it's another number.
+    pub(crate) fn set_bulk_least(&self, n: f64) -> bool {
+        let to = n.clamp(BULK_RANGE.0.into(), BULK_RANGE.1.into()) as u32;
+        if std::mem::replace(&mut *lock(&self.bulk), to) == to { return false }
+        self.write(BULK_FILE, serde_json::to_vec(&to));
+        true
+    }
     pub(crate) fn is_open(&self, name: &str, start: bool) -> bool {
         lock(&self.folds).get(name).copied().unwrap_or(start)
     }
@@ -133,6 +147,8 @@ type Box_ = (Entity<Field>, Subscription);
 
 #[derive(Default)]
 pub(crate) struct Maps {
+    /// It opens as the plain map: white and magic ones have nothing to ask for.
+    pub plain: bool,
     pub strip: strip::Strip,
     pub facts: Option<Rc<strip::Facts>>,
     /// Kept until a rating changes.
@@ -174,6 +190,15 @@ pub(crate) struct Maps {
     pub vault: Option<String>,
 }
 
+/// A map has one search, and a button that asks for nothing but the map: its Bulk search was the same thing. True: it was to open on that.
+pub(crate) fn one_search(item: &woke_core::ParsedItem, all: &mut woke_price::Presets) -> bool {
+    const BULK: &str = "filters.preset_bulk";
+    let Some(i) = all.presets.iter().position(|p| p.id == BULK).filter(|_| all.presets.len() > 1 && item.category == Some(woke_core::parser::meta::ItemCategory::Map)) else { return false };
+    all.presets.remove(i);
+    let plain = all.active == BULK;
+    if plain { all.active = all.presets[0].id }
+    plain
+}
 impl Maps {
     pub(crate) fn shut_lists(&mut self) {
         self.kinds_open = false;
@@ -212,6 +237,7 @@ impl Panel {
                 let with = board::With { list, families: data.is_poe2().then(|| kit.maps.waystone()).flatten() };
                 // What you farm decides what starts on: once a preset, before anything is clicked.
                 self.maps.strip.open_board(&mut at, &with, &set, &|f| kit.choices.get(f).is_some());
+                if std::mem::take(&mut self.maps.plain) { self.maps.strip.toggle_base(&mut at) }
                 self.maps.board = Some(Rc::new(self.maps.strip.board(&at, &with, &set)));
             } else if !data.is_poe2() { self.maps.facts = Some(Rc::new(self.maps.strip.facts(&at))) }
         }
