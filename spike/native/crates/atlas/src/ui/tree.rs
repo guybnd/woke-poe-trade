@@ -8,7 +8,7 @@ use crate::model::Model;
 use crate::plan::{Mark, Mechanic, Plan, lit, marks, mechanics};
 use crate::strategies::{Edit, Library, Strategy};
 use crate::tree::same;
-use gpui::{Animation, AnimationExt as _, AnyElement, App, ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, IntoElement, KeyDownEvent, Pixels, Point, Render, RenderImage, ScrollHandle, Stateful, Task, Window, div, prelude::*, px, relative};
+use gpui::{Animation, AnimationExt as _, AnyElement, App, Context, Div, Entity, EventEmitter, FontWeight, IntoElement, KeyDownEvent, Pixels, Point, Render, RenderImage, ScrollHandle, Stateful, Task, Window, div, prelude::*, px, relative};
 use std::collections::{HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -229,7 +229,7 @@ impl TreeView {
         cx.notify()
     }
     fn copy(&mut self, link: String, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(link));
+        if !woke_ui::copy(link, cx) { return self.feature.act(Do::Say(woke_ui::NOT_COPIED.into())) }
         self.copied = Some(cx.spawn(async move |this, cx| { cx.background_executor().timer(COPIED).await; let _ = this.update(cx, |this, cx| { this.copied = None; cx.notify() }); }));
         cx.notify()
     }

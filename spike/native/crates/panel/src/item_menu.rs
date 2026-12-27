@@ -6,7 +6,7 @@ use super::ninja::{coin_file, price_text};
 use super::ties::{self, Undo};
 use super::by_name::name_tip;
 use super::item_tip::inspect::with_menu;
-use gpui::{AnyElement, AnyView, App, ClipboardItem, Context, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Window, anchored, deferred, div, prelude::*, px};
+use gpui::{AnyElement, AnyView, App, Context, Div, Entity, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Window, anchored, deferred, div, prelude::*, px};
 use std::rc::Rc;
 use std::sync::Arc;
 use woke_core::{BaseType, GameData, Namespace, ParsedItem, parser::item::ItemRarity};
@@ -146,7 +146,7 @@ pub(crate) trait MenuHost: Sized + 'static {
 
 /// The clicks that need no window: what to say of it, and its way back.
 pub(crate) fn copy_or_wiki(act: Act, item: &Entry, cx: &mut App) -> Option<(String, Option<Undo>)> {
-    let said = |words: String| Some((words, None));
+    let copied = |text: &str, says: String, cx: &App| Some((if woke_ui::copy(text, cx) { says } else { woke_ui::NOT_COPIED.into() }, None));
     let ties = || ties::menu(cx);
     match act {
         Act::Stash => { ties()?.stash(&item.name); None }
@@ -156,8 +156,8 @@ pub(crate) fn copy_or_wiki(act: Act, item: &Entry, cx: &mut App) -> Option<(Stri
             Some((if on { format!("Watching {} in Market", item.name) } else { format!("Stopped watching {}", item.name) }, Some(undo)))
         }
         Act::Wiki => { match ties() { Some(t) => t.wiki(&item.plate, cx), None => woke_ui::open_link(&item.wiki, cx) } None }
-        Act::Copy => { cx.write_to_clipboard(ClipboardItem::new_string(item.name.clone())); said(format!("Copied \"{}\"", item.name)) }
-        Act::Text => { cx.write_to_clipboard(ClipboardItem::new_string(item.text.clone()?)); said("Copied the item text".into()) }
+        Act::Copy => copied(&item.name, format!("Copied \"{}\"", item.name), cx),
+        Act::Text => copied(item.text.as_ref()?, "Copied the item text".into(), cx),
         Act::Price | Act::Trade => None,
     }
 }

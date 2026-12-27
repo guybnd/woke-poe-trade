@@ -1,7 +1,7 @@
 //! What Performance shows under Advanced: this session's numbers, in tables.
 use crate::says::{self, each, ms, n, playing};
 use crate::ui::hint;
-use gpui::{AnyElement, App, ClipboardItem, Div, FontWeight, IntoElement, SharedString, StyledText, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, FontWeight, IntoElement, SharedString, StyledText, Window, div, prelude::*, px};
 use serde_json::Value;
 use std::time::Duration;
 use woke_ui::parts::look::*;
@@ -31,7 +31,7 @@ pub fn numbers(p: &Value, w: &mut Window, cx: &mut App) -> AnyElement {
     let copied = w.use_keyed_state("report-copied", cx, |_, _| 0u32);
     let (says, state, text) = (if *copied.read(cx) > 0 { "Copied" } else { "Copy report" }, copied, report.clone());
     let copy = chip_button("own.report-copy", false).text_color(GOLD_HI).children(word(|| says)).child(says).on_click(move |_, _, cx| {
-        cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+        if !woke_ui::copy(text.clone(), cx) { return }
         state.update(cx, |n, cx| {
             *n += 1;
             cx.notify();
