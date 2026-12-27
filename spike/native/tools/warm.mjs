@@ -16,7 +16,7 @@ const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const BUILDS = [
   ['build', '--offline', '--profile', 'fast', '-p', 'woke-app', '--bin', 'woke-app'],
   // A module whose tests don't compile doesn't cost the others theirs: it's only not there to take over.
-  ['test', '--offline', '--workspace', '--no-run', '--no-fail-fast'],
+  ['test', '--tests', '--offline', '--workspace', '--no-run', '--no-fail-fast'],
   ['check', '--offline', '--workspace', '--tests', '--keep-going']
 ]
 const FOLDERS = ['fast', 'debug']

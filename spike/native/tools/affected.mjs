@@ -224,7 +224,7 @@ async function main (argv) {
   const was = argv.includes('--run') ? sum(native) : null
   // What check.mjs has tested already, and nothing since could change.
   const done = was ? still(native, (files, tree) => { const x = affected(files, all, since(files, tree)); return x.everything ? null : [...x.tests, ...x.check] }, was) : new Set()
-  const left = a.tests.filter(m => !done.has(m)), test = left.length ? ['test', ...profile, ...p(left)] : null
+  const left = a.tests.filter(m => !done.has(m)), test = left.length ? ['test', '--tests', ...profile, ...p(left)] : null
   const check = a.check.length ? ['check', ...profile, '--tests', ...p(a.check)] : null
   console.log(`changed  ${[a.everything ? `something every module is built from${outside?.length ? ` (${outside.join(', ')})` : ''}` : '', a.changed.join(', ')].filter(Boolean).join(', ') || 'only files that tests read'}`)
   console.log(`tests    ${a.tests.length} of ${Object.keys(all).length} modules: ${a.tests.join(', ')}${left.length < a.tests.length ? `; passed already: ${a.tests.filter(m => done.has(m)).join(', ')}` : ''}`)
